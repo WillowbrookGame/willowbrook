@@ -7,11 +7,10 @@ const LOT := Vector3(19,0,3)
 const BAY := Vector3(-20,0,5)
 const SCOOTER_SPOTS := [Vector3(-22,0.08,3.5),Vector3(-20,0.08,3.5),Vector3(-18,0.08,3.5)]
 const CAR_PARK := Vector3(19,0.10,11.25)
-const CAR_PATHS := [
-	preload("res://game/town_assets/kenney-cars/sedan.glb"),
-	preload("res://game/town_assets/kenney-cars/sedan.glb"),
-	preload("res://game/town_assets/kenney-cars/sedan-sports.glb"),
-]
+const HATCHBACK_VISUAL = preload("res://game/vehicles/hatchback_visual.gd")
+const STARTER_CAR := 0
+const BLUE_CAR_ART = preload("res://game/town_assets/kenney-cars/sedan.glb")
+const SPORTY_CAR_ART = preload("res://game/town_assets/kenney-cars/sedan-sports.glb")
 const CAR_NAMES := ["Town Car","Blue Town Car","Sporty Car"]
 const COSTS := [30,60,100]
 const VEHICLE_LAYER := 2
@@ -240,11 +239,15 @@ func _sync_shared(delta: float) -> void:
 			body=_make_vehicle(scooter,at,float(raw.yaw),tier)
 			body.set_meta("sharedId",id)
 			_shared_bodies[id]=body
-			if not scooter: _make_open_car(body,tier)
+			if not scooter and tier != STARTER_CAR: _make_open_car(body,tier)
 		else:
-			body.position=at if body.position.distance_to(at)>5.0 else body.position.lerp(at,blend)
-			body.rotation.y=lerp_angle(body.rotation.y,float(raw.yaw),blend)
-		if not scooter:
+			var previous := body.position
+			var previous_yaw := body.rotation.y
+			var snapped := previous.distance_to(at) > 5.0
+			body.position=at if snapped else previous.lerp(at,blend)
+			body.rotation.y=lerp_angle(previous_yaw,float(raw.yaw),blend)
+			_animate_car(body,previous,previous_yaw,delta,snapped)
+		if not scooter and tier != STARTER_CAR:
 			var occupied: bool = raw.get("driver")!=null or raw.get("passenger")!=null
 			body.get_child(1).visible=not occupied
 			body.get_node("OpenCabin").visible=occupied
@@ -288,6 +291,8 @@ func step_drive(throttle: float, steer: float, delta: float) -> void:
 	var dt := minf(delta,0.2)
 	var steps := maxi(1,ceili(dt/0.025))
 	var step := dt / steps
+	var previous := driven.position
+	var previous_yaw := driven.rotation.y
 	for i in steps:
 		speed = clampf(speed+throttle*7.0*step,-3.5 if scooter else -4.0,7.0 if scooter else 10.0)
 		if is_zero_approx(throttle):
@@ -302,6 +307,7 @@ func step_drive(throttle: float, steer: float, delta: float) -> void:
 			speed = 0.0
 		elif driven.move_and_collide(motion) != null:
 			speed = 0.0
+	_animate_car(driven,previous,previous_yaw,dt)
 	player.global_position = driven.global_position + Vector3.UP*(0.22 if scooter else 0.53)
 	if scooter:
 		avatar.rotation.y = wrapf(driven.rotation.y-player.rotation.y+_old_avatar_yaw,-PI,PI)
@@ -468,8 +474,21 @@ func _make_vehicle(scooter: bool, at: Vector3, yaw: float, tier: int = -1) -> Ch
 	return body
 
 
+func _animate_car(body: CharacterBody3D, previous: Vector3, previous_yaw: float, delta: float, snapped := false) -> void:
+	var visual := body.get_node_or_null("HatchbackVisual") as HATCHBACK_VISUAL
+	if visual == null:
+		return
+	var travel := 0.0 if snapped else -(body.position - previous).dot(body.basis.z)
+	visual.animate_motion(travel,angle_difference(previous_yaw,body.rotation.y),delta)
+
+
 func _make_car_art(body: CharacterBody3D,tier: int) -> void:
-	var art := CAR_PATHS[tier].instantiate() as Node3D
+	if tier == STARTER_CAR:
+		var visual := HATCHBACK_VISUAL.new()
+		visual.name = "HatchbackVisual"
+		body.add_child(visual)
+		return
+	var art := (BLUE_CAR_ART if tier == 1 else SPORTY_CAR_ART).instantiate() as Node3D
 	body.add_child(art)
 	var bounds := AABB()
 	var first := true
