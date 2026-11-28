@@ -529,7 +529,7 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	for field in _wind_fields:
 		field.animate_ribbons(_elapsed)
-	$Scenery/Waterfall/Foam.position.y = -7.35 + sin(_elapsed * 3.0) * 0.06
+	$Scenery/Waterfall.animate_motion(_elapsed)
 	_camera_pose(1.0 - exp(-5.0 * delta))
 	atmosphere.tick(delta, state == State.FLYING, flight.speed, flight.bank, flight.lift)
 	_update_route_guide()

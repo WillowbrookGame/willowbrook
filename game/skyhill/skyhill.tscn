@@ -13,10 +13,11 @@
 [ext_resource type="PackedScene" path="res://game/skyhill/art/skyhill-creek.glb" id="creek"]
 [ext_resource type="PackedScene" path="res://game/skyhill/art/landing-field.glb" id="field"]
 [ext_resource type="PackedScene" path="res://game/skyhill/art/cedar-launch-deck.glb" id="cedar"]
-[ext_resource type="PackedScene" path="res://game/skyhill/art/cascade-water.glb" id="falls"]
+[ext_resource type="PackedScene" path="res://game/skyhill/art/skyhill-cascade-curtain.glb" id="falls"]
 [ext_resource type="PackedScene" path="res://game/skyhill/art/cascade-spray.glb" id="spray"]
 [ext_resource type="PackedScene" path="res://game/skyhill/art/cascade-pool.glb" id="pool"]
-[ext_resource type="PackedScene" path="res://game/skyhill/art/curling-wind-ribbon.glb" id="ribbon"]
+[ext_resource type="Script" path="res://game/skyhill/waterfall_visual.gd" id="waterfall_visual"]
+[ext_resource type="PackedScene" path="res://game/skyhill/art/skyhill-lift-wisps.glb" id="ribbon"]
 [ext_resource type="PackedScene" path="res://game/skyhill/windsock.tscn" id="sock"]
 [ext_resource type="PackedScene" path="res://game/skyhill/art/distant-ridges.glb" id="skyline"]
 
@@ -390,6 +391,7 @@ scale = Vector3(2.3, 2.4, 2.1)
 
 [node name="Waterfall" type="Node3D" parent="Scenery"]
 position = Vector3(34, 7.5, -32)
+script = ExtResource("waterfall_visual")
 
 [node name="Cascade" parent="Scenery/Waterfall" instance=ExtResource("falls")]
 
