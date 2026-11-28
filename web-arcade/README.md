@@ -21,3 +21,7 @@ Air Hockey requires account multiplayer transport and a second player. HOOPS '88
 The last test uses installed Chromium and loopback fixture accounts/transport; it does not replace a full Godot/WebAssembly integration test.
 
 See [THIRD_PARTY.md](THIRD_PARTY.md) and retain each third-party copyright, license, and relevant source note.
+
+## Tablet controls
+
+Drag the Air Hockey paddle directly on the rink in portrait or landscape. Tap the cards in Memory Match. Road Crossing and Claw Machine use the cabinet’s own controls. HOOPS and Blastemoids have on-screen move/action controls. Cosmic Breakout and Basic Survivors are not part of this edition.
