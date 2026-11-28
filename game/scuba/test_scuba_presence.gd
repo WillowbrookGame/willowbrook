@@ -144,9 +144,11 @@ func _remote_at(y: float) -> bool:
 func _remote_gear() -> bool:
 	if session._ghosts.size()!=1: return false
 	var ghost: Dictionary=session._ghosts.values()[0]
+	var left: Node = ghost.model.find_child("LeftDiveFin",true,false)
+	var right: Node = ghost.model.find_child("RightDiveFin",true,false)
 	return ghost.model.find_child("DiveTanks",true,false)!=null \
-		and ghost.model.find_child("LeftDiveFin",true,false)!=null \
-		and ghost.model.find_child("RightDiveFin",true,false)!=null \
+		and left!=null and left.get_parent().bone_name=="ankle-left" \
+		and right!=null and right.get_parent().bone_name=="ankle-right" \
 		and ghost.animation!=null and ghost.animation.has_animation(SWIM.STROKE) \
 		and ghost.companion==null
 
