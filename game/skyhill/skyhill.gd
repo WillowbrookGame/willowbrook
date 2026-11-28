@@ -2,6 +2,7 @@ extends Node3D
 ## Standalone first-flight prototype. Open skyhill.tscn and run current scene.
 
 const ATMOSPHERE := preload("res://game/skyhill/flight_atmosphere.gd")
+const GAMEPAD := preload("res://game/gamepad_state.gd")
 const GOALS := preload("res://game/skyhill/flight_goals.gd")
 const WIND := preload("res://game/skyhill/wind_field.gd")
 const FLIGHT := preload("res://game/skyhill/flight_model.gd")
@@ -17,6 +18,7 @@ const POLE_MASK := 2
 const WING_OFFSET := Vector3(0.0, 0.65, 0.75)
 const FLIGHT_KEYS := [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_S, KEY_UP, KEY_DOWN]
 const CLIMB_ABOVE_LAUNCH := 4.0
+const PAD_HINT := "Left stick: steer, up to descend, down to climb."
 const KEY_HINT := "A/D or Left/Right to steer. W descends, S climbs."
 const TOUCH_HINT := "Drag left/right to steer, up to descend, down to climb."
 const ROUTE_HINT := "\nFollow the teal rings to the meadow, or gold toward the lifts."
@@ -70,6 +72,8 @@ var _pole_wing := BoxShape3D.new()
 var _pole_query := PhysicsShapeQueryParameters3D.new()
 
 var _flight_keys := {}
+var _pad := GAMEPAD.new()
+var _pad_back_held := false
 var _app_unfocused := false
 var _tab_hidden := false
 var _paused := false
@@ -89,6 +93,8 @@ func _ready() -> void:
 	action.pressed.connect(_action)
 	town_return.pressed.connect(_return_to_town)
 	_touch_seen = DisplayServer.is_touchscreen_available()
+	Input.joy_connection_changed.connect(_controller_changed)
+	_select_connected_pad()
 	_cue = AudioStreamPlayer.new()
 	add_child(_cue)
 	_cue.volume_db = -14.0
@@ -135,6 +141,7 @@ func can_open_network_menu() -> bool:
 
 func set_zone_modal(value: bool) -> void:
 	_network_modal = value
+	_pad.suspend()
 	_flight_keys.clear()
 	_clear_stick()
 
@@ -166,6 +173,8 @@ func _update_suspension() -> void:
 	var unavailable := _app_unfocused or _tab_hidden
 	atmosphere.set_suspended(unavailable or _paused)
 	if unavailable:
+		goals.silence()
+		_pad.suspend()
 		_flight_keys.clear()
 		_clear_stick()
 		if not _paused and state in [State.FLYING, State.LANDING, State.CRASHED]:
@@ -176,11 +185,51 @@ func _update_suspension() -> void:
 			guide.hide()
 			stick.hide()
 			prompt.text = "Flight paused. Resume when you are ready."
-			action.text = "Resume" if _touch_seen else "Resume (E)"
+			action.text = _action_label("Resume")
 	action.disabled = unavailable
 	town_return.disabled = unavailable
 
+func _select_connected_pad() -> void:
+	var previous := _pad.device
+	_pad.follow_connected()
+	if _pad.device != previous:
+		_pad_back_held = Input.is_joy_button_pressed(_pad.device, JOY_BUTTON_B)
+
+func _controller_changed(id: int, connected: bool) -> void:
+	if not connected and id == _pad.device:
+		_pad.detach_device(id)
+		_pad_back_held = false
+	_select_connected_pad()
+	if is_node_ready():
+		_refresh_input_labels()
+
+func _handle_pad(event: InputEvent) -> bool:
+	var is_back: bool = event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B
+	if not is_back and not GAMEPAD.accepts(event):
+		return false
+	var blocked := _network_modal or _app_unfocused or _tab_hidden
+	var previous := _pad.device
+	var intent := _pad.update(event, blocked or (_paused and not event is InputEventJoypadButton))
+	if previous != _pad.device:
+		_refresh_input_labels()
+	if event.device != _pad.device:
+		return true
+	if is_back:
+		var tapped: bool = event.pressed and not _pad_back_held
+		_pad_back_held = event.pressed
+		if tapped and not blocked and not _paused:
+			_return_to_town()
+	elif event is InputEventJoypadButton and event.button_index == JOY_BUTTON_X:
+		# The edge detector must see X while paused; only a fresh press may resume.
+		if intent == "interact" and not blocked:
+			_action()
+	return true
+
 func _input(event: InputEvent) -> void:
+	var viewport := get_viewport()
+	if _handle_pad(event):
+		viewport.set_input_as_handled()
+		return
 	if _network_modal:
 		return
 	if event is InputEventKey and event.physical_keycode in FLIGHT_KEYS:
@@ -236,17 +285,17 @@ func _refresh_deck_hud() -> void:
 	var can_sit: bool = not can_launch and walker.nearby_seat() != null
 	var verb := "Stand up" if is_seated else ("Sit" if can_sit else "Launch")
 	action.visible = can_launch or is_seated or can_sit
-	action.text = verb if _touch_seen else verb + " (E)"
-	town_return.text = "Back to Town" if _touch_seen else "Back to Town (R)"
+	action.text = _action_label(verb)
+	town_return.text = _action_label("Back to Town", "B", "R")
 	walk_stick.visible = _touch_seen and not is_seated
 	if is_seated:
 		prompt.text = "Enjoy the view. Stand up when you’re ready to walk."
 	elif can_sit:
 		prompt.text = "Take a seat and enjoy the view."
 	elif can_launch:
-		prompt.text = "In flight: " + (TOUCH_HINT if _touch_seen else KEY_HINT)
+		prompt.text = "In flight: " + _flight_controls()
 	else:
-		prompt.text = "Use the stick to walk over to the glider." if _touch_seen else "Use WASD or the arrow keys to walk over to the glider."
+		prompt.text = "Use the stick to walk over to the glider." if _touch_seen or _pad.device >= 0 else "Use WASD or the arrow keys to walk over to the glider."
 
 func _set_touch(point: Vector2) -> void:
 	var travel := (point - stick.get_global_rect().get_center()) / 40.0
@@ -280,6 +329,8 @@ func _action() -> void:
 		atmosphere.set_suspended(false)
 		prompt.text = _pause_prompt
 		action.text = _pause_action
+		_pad.suspend()
+		_refresh_input_labels()
 		stick.visible = _touch_seen and state == State.FLYING
 		return
 	match state:
@@ -289,6 +340,7 @@ func _action() -> void:
 			elif walker.toggle_sitting():
 				_flight_keys.clear()
 				_clear_stick()
+				_pad.suspend()
 				_refresh_deck_hud()
 		State.FLYING, State.LANDING, State.MEADOW, State.CRASHED: _on_deck()
 
@@ -316,7 +368,7 @@ func _on_deck() -> void:
 	$Glider/RiderAnchor.visible = not _town_visit
 	_glider_pose()
 	_camera_pose(1.0)
-	_set_hud(TOUCH_HINT if _touch_seen else KEY_HINT, "Launch" if _touch_seen else "Launch (E)")
+	_set_hud(_flight_controls(), "Launch")
 	if _walking_deck():
 		_refresh_deck_hud()
 
@@ -330,7 +382,7 @@ func _launch() -> void:
 	walker.set_walking(false)
 	$Glider/RiderAnchor.show()
 	flight.reset(launch.global_position, launch.global_rotation.y)
-	_set_hud(_flight_instructions(), "Return to deck (E)")
+	_set_hud(_flight_instructions(), "Return to deck")
 
 func _land(where: Vector3) -> void:
 	state = State.LANDING
@@ -354,7 +406,7 @@ func _land(where: Vector3) -> void:
 			distance = maxf(0.0, touchdown.distance_to(obstacle.position) - 0.5)
 	flight.begin_runout(touchdown, distance)
 	_glider_pose()
-	_set_hud("Touching down...", "Return to deck (E)")
+	_set_hud("Touching down...", "Return to deck")
 
 func _crash(at_rest: Vector3, message: String, normal := Vector3.UP) -> void:
 	state = State.CRASHED
@@ -372,7 +424,7 @@ func _crash(at_rest: Vector3, message: String, normal := Vector3.UP) -> void:
 	_cue.stop()
 	_glider_pose()
 	guide.hide()
-	_set_hud(message, "Back to deck" if _touch_seen else "Back to deck (E)")
+	_set_hud(message, "Back to deck")
 
 func _step_crash(delta: float) -> void:
 	_crash_elapsed += delta
@@ -391,14 +443,15 @@ func _set_hud(label_text: String, button_text: String) -> void:
 		_presence.set_skyhill_controls_available(self, state == State.DECK)
 	$GroundShadow.set_active(state != State.DECK)
 	_flight_keys.clear()
+	_pad.suspend()
 	_clear_stick()
 	_active_lift = null
 	prompt.text = label_text
-	action.text = button_text
+	action.text = _action_label(button_text)
 	action.show()
 	town_return.visible = _walking_deck()
 	walk_stick.visible = _walking_deck() and _touch_seen
-	town_return.text = "Back to Town" if _touch_seen else "Back to Town (R)"
+	town_return.text = _action_label("Back to Town", "B", "R")
 	stick.visible = _touch_seen and state == State.FLYING
 
 func lift_at(point: Vector3) -> float:
@@ -423,8 +476,11 @@ func _physics_process(delta: float) -> void:
 		return
 	var keys := float(_flight_keys.has(KEY_D) or _flight_keys.has(KEY_RIGHT)) - float(_flight_keys.has(KEY_A) or _flight_keys.has(KEY_LEFT))
 	var pitch_keys := float(_flight_keys.has(KEY_S) or _flight_keys.has(KEY_DOWN)) - float(_flight_keys.has(KEY_W) or _flight_keys.has(KEY_UP))
+	var movement := Vector2(keys, pitch_keys)
+	if movement.is_zero_approx():
+		movement = _pad.move()
 	if _walking_deck():
-		walker.step(delta, _walk_touch if touch_index >= 0 else Vector2(keys, pitch_keys))
+		walker.step(delta, _walk_touch if touch_index >= 0 else movement)
 		_refresh_deck_hud()
 		return
 	if state == State.CRASHED:
@@ -432,7 +488,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if state != State.FLYING and state != State.LANDING:
 		return
-	step_flight(delta, touch_steer if touch_index >= 0 else keys, touch_pitch if touch_index >= 0 else pitch_keys)
+	step_flight(delta, touch_steer if touch_index >= 0 else movement.x, touch_pitch if touch_index >= 0 else movement.y)
 
 func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 	if _paused or _app_unfocused or _tab_hidden:
@@ -442,7 +498,8 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 		_glider_pose()
 		if stopped:
 			state = State.MEADOW
-			_set_hud(goals.landing_text + " Ready for another flight?", "Ride back up (E)")
+			_set_hud(goals.landing_text + " Ready for another flight?", "Ride back up")
+			goals.celebrate_landing(landing_target.global_position)
 		return
 	if state != State.FLYING:
 		return
@@ -534,8 +591,30 @@ func _process(delta: float) -> void:
 	atmosphere.tick(delta, state == State.FLYING, flight.speed, flight.bank, flight.lift)
 	_update_route_guide()
 
+func _action_label(label: String, pad_button := "X", keyboard := "E") -> String:
+	if _pad.device >= 0:
+		return "%s (%s)" % [label, pad_button]
+	return label if _touch_seen else "%s (%s)" % [label, keyboard]
+
+func _flight_controls() -> String:
+	if _pad.device >= 0:
+		return PAD_HINT
+	return TOUCH_HINT if _touch_seen else KEY_HINT
+
+func _refresh_input_labels() -> void:
+	if _walking_deck():
+		_refresh_deck_hud()
+		return
+	var text_label := action.text.get_slice(" (", 0)
+	action.text = _action_label(text_label)
+	if not _paused:
+		if state == State.FLYING:
+			prompt.text = _flight_instructions()
+		elif state == State.DECK:
+			prompt.text = _flight_controls()
+
 func _flight_instructions() -> String:
-	var controls := TOUCH_HINT if _touch_seen else KEY_HINT
+	var controls := _flight_controls()
 	match _last_lift:
 		lift_zone: return controls + "\nEast ridge next. Circle there to climb, or follow the windsocks to land."
 		ridge_lift: return controls + "\nCircle to climb, then cross to the west ridge."

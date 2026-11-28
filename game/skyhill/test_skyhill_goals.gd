@@ -60,12 +60,18 @@ func _run() -> void:
 	level._launch()
 	level.flight.heading = -PI*.5
 	level._land(center+Vector3.RIGHT*3.8)
+	check(not goals.landing_celebrated and not goals.sparkle.visible, "Bullseye celebration waits until after the roll-out")
 	for _i in 120:
 		level.step_flight(DT,0)
+	check(goals.landing_celebrated and goals.sparkle.visible, "Bullseye triggers a local sparkle after coming to rest")
+	goals.silence()
+	check(not goals.sparkle.visible, "Pausing hides the celebration")
+	goals.celebrate_landing(center)
+	check(not goals.sparkle.visible, "The same landing cannot replay its celebration")
 	check(level.flight.position.x > center.x+9.0 and level.prompt.text.begins_with("Bullseye landing!"),"Grade must remain based on first contact, not the endpoint of the coast")
 	level._launch()
 	level._crash(center,"Crash test")
-	check(goals.landing_text.is_empty() and not level.goal_status.visible,"A crash cannot be graded as a landing")
+	check(goals.landing_text.is_empty() and not level.goal_status.visible and not goals.sparkle.visible and not goals.landing_celebrated,"A crash cannot be graded as a landing")
 	level._launch()
 	for route in goals.routes:
 		var first: Node3D = route[0]

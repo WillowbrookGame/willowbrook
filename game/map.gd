@@ -985,8 +985,9 @@ func _route_gamepad(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	if GAMEPAD.accepts(event):
-		_route_gamepad(event)
+		# Interact can immediately leave Town for another scene.
 		get_viewport().set_input_as_handled()
+		_route_gamepad(event)
 		return
 	if _consume_zone_input(event):
 		get_viewport().set_input_as_handled()
