@@ -34,6 +34,7 @@ const ROUTE_HINT := "\nFollow the teal rings to the meadow, or gold toward the l
 @onready var goals: GOALS = $Course/FlightGoals
 @onready var landing_target: Marker3D = $Course/MeadowCenter/LandingTarget
 @onready var goal_status: Label = $HUD/Top/GoalStatus
+@onready var _progress_color := goal_status.get_theme_color("font_color")
 @onready var flight_boundary: CollisionShape3D = $Course/FlightBounds/HorizontalBounds
 @onready var glider: Node3D = $Glider
 @onready var camera: Camera3D = $Camera3D
@@ -361,7 +362,7 @@ func _on_deck() -> void:
 	atmosphere.reset_flight()
 	goals.reset_flight()
 	goal_status.hide()
-	goal_status.remove_theme_color_override("font_color")
+	goal_status.add_theme_color_override("font_color", _progress_color)
 	_last_lift = null
 	state = State.DECK
 	flight.reset(launch.global_position, launch.global_rotation.y)
@@ -378,7 +379,7 @@ func _launch() -> void:
 	atmosphere.play_cue("launch")
 	goals.reset_flight()
 	goal_status.hide()
-	goal_status.remove_theme_color_override("font_color")
+	goal_status.add_theme_color_override("font_color", _progress_color)
 	state = State.FLYING
 	_last_lift = null
 	walker.set_walking(false)
