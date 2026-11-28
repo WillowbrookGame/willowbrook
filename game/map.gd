@@ -34,6 +34,7 @@ var room_id := ""
 var room_plot := -1
 var guest_variant := ""
 var guest_decor: Array = []
+var guest_pet_species: Array = []
 var _last_guest_scene := 0
 var home_locked: Variant = null
 var room: Node3D
@@ -1216,12 +1217,19 @@ func apply_home_scene(scene: Dictionary) -> void:
 		if scene.decor!=guest_decor:
 			guest_decor=scene.decor
 			room.refresh_guest_decor()
+		var next_pets: Array = scene.get("petSpecies",[])
+		if next_pets != guest_pet_species:
+			guest_pet_species = next_pets
+			room.refresh_guest_pets(guest_pet_species)
 	elif scene.owner and home_locked!=scene.locked:
 		home_locked=scene.locked
 		room.refresh_home_lock()
 
 func visit_ejected() -> void:
 	if not guest_variant.is_empty() and not changing:
+		guest_pet_species = []
+		if room != null:
+			room.refresh_guest_pets([])
 		go_to_town()
 
 func _room_resource(destination: String) -> String:

@@ -134,6 +134,10 @@ export function createPreviewPets(store){
    p.petHome=null;
   }
  }
- return {snapshot,apply,moved,companion:p=>{const pets=petSnapshot(p);return pets.owned.find(row=>row.id===pets.activeId)?.species??null;}};
+ // Share only model names with admitted home visitors, never saved IDs or state.
+ function homePetSpecies(p){
+  return [...new Map(petSnapshot(p).owned.map(row=>[row.id,row.species])).values()].slice(0,48).sort();
+ }
+ return {snapshot,apply,moved,homePetSpecies,companion:p=>{const pets=petSnapshot(p);return pets.owned.find(row=>row.id===pets.activeId)?.species??null;}};
 }
 

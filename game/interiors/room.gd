@@ -54,7 +54,9 @@ func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, roo
 	art.build(id,_snapshot())
 	_create_hud()
 	var account := _account()
-	if _visiting(): return
+	if _visiting():
+		_create_indoor_pets()
+		return
 	if account!=null and account.has_signal("pet_result"):
 		account.pet_result.connect(_pet_result)
 		account.pet_snapshot_changed.connect(_sync_pet_actors)
@@ -63,10 +65,7 @@ func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, roo
 	if _uses_furniture_account() and account!=null and account.has_signal("furniture_result"):
 		account.furniture_result.connect(_on_furniture_result)
 	if id=="home":
-		pets = PET_ACTORS.new()
-		pets.name = "IndoorPets"
-		add_child(pets)
-		pets.configure(player,HOUSING_PLACEMENT.room_count(_snapshot()))
+		_create_indoor_pets()
 		_sync_pet_actors()
 	if id != "home":
 		job_art = JOB_ART.new()
@@ -116,6 +115,23 @@ func is_modal_open() -> bool:
 
 func _visiting() -> bool:
 	return id=="home" and is_instance_valid(host) and host.get("guest_variant") is String and not str(host.guest_variant).is_empty()
+
+func _create_indoor_pets() -> void:
+	pets = PET_ACTORS.new()
+	pets.name = "IndoorPets"
+	add_child(pets)
+	pets.configure(player,HOUSING_PLACEMENT.room_count(_snapshot()))
+
+func refresh_guest_pets(species: Array) -> void:
+	if not _visiting() or not is_instance_valid(pets): return
+	var display_rows: Array[Dictionary] = []
+	var counts := {}
+	for kind: Variant in species:
+		if kind not in PETS.SPECIES: continue
+		var index: int = counts.get(kind,0)
+		counts[kind] = index + 1
+		display_rows.append({"id":"guest-%s-%d" % [kind,index],"species":kind})
+	pets.synchronize({"owned":display_rows})
 
 func refresh_guest_decor() -> void:
 	if _visiting(): art.redraw_decor(_snapshot())
