@@ -107,12 +107,26 @@ try{
       const right=panel+'.querySelector("[data-arcade-action=right]")';
       const claw=shadow('.hori-btn');
       await waitFor(()=>evaluate('!!'+claw+'?.querySelector(".hori-btn.active")'));
-      const touchPoint=await waitFor(()=>locationOf(right));
-      await touch('touchStart',[touchPoint]);
-      await sleep(180);
-      await touch('touchEnd',[]);
+      const cancelMenu=target=>evaluate('!('+target+').dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,composed:true}))');
+      const nativeRight=claw+'.querySelector(".hori-btn")';
+      const nativeUp=claw+'.querySelector(".vert-btn")';
+      for(const button of [right,nativeRight,nativeUp]){
+        assert.equal(await cancelMenu(button),true,'gameplay buttons suppress the context menu');
+        assert.equal(await evaluate('getComputedStyle('+button+').userSelect'),'none');
+      }
+      assert.equal(await cancelMenu(panel+'.querySelector(".arcade-status")'),false,'outside gameplay buttons retains the context menu');
+      const hold=async button=>{
+        const point=await waitFor(()=>locationOf(button));
+        await touch('touchStart',[point]);
+        await sleep(800);
+        assert.equal(await cancelMenu(button),true,'context menu is canceled during a touch hold');
+        await touch('touchEnd',[]);
+      };
+      await hold(right);
       await waitFor(()=>evaluate('!!'+claw+'?.querySelector(".vert-btn.active")'));
-      console.log('PASS Claw Machine touch hold and release advances to drop');
+      await hold(nativeUp);
+      await waitFor(()=>evaluate('!'+nativeUp+'.classList.contains("active")'));
+      console.log('PASS Claw Machine long holds in the shell and cabinet, release, and scoped context menus');
     }
     if(id==='air-hockey'){
       const join=await waitFor(()=>evaluate('sent.some(p=>p.type==="airHockey"&&p.action==="join")'));
