@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-birds/town_birds.tscn" id="wb_town_birds"]
+
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-bend-square.glb" id="1_iganx"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-straight.glb" id="2_7a0df"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-intersection.glb" id="3_qd4uu"]
@@ -4698,5 +4700,7 @@ scale = Vector3(1.31, 1.35, 0.96)
 position = Vector3(37, -0.2, -145)
 rotation_degrees = Vector3(0, -6.31, 0)
 scale = Vector3(1.23, 1.34, 0.95)
+
+[node name="TownBirds" parent="." instance=ExtResource("wb_town_birds")]
 
 [editable path="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]

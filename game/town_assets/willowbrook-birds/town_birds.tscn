@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/town_assets/willowbrook-birds/ambient_bird.gd" id="1_flight"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-birds/valley-bird.glb" id="2_bird"]
+
+[sub_resource type="Curve3D" id="Curve3D_village_green"]
+bake_interval = 0.25
+_data = {
+"points": PackedVector3Array(0, -0.14934, -1.23046, 0, 0.14934, 1.23046, 20.964, 7.11163, -24,
+0.91894, -0.04791, -0.87006, -0.91894, 0.04791, 0.87006, 19.51008, 7.42371, -20.6766,
+1.29958, 0.08158, 0, -1.29958, -0.08158, 0, 16, 7.37043, -19.3,
+0.91894, 0.16329, 0.87006, -0.91894, -0.16329, -0.87006, 12.48992, 6.983, -20.6766,
+0, 0.14934, 1.23046, 0, -0.14934, -1.23046, 11.036, 6.48837, -24,
+-0.91894, 0.04791, 0.87006, 0.91894, -0.04791, -0.87006, 12.48992, 6.17629, -27.3234,
+-1.29958, -0.08158, 0, 1.29958, 0.08158, 0, 16, 6.22957, -28.7,
+-0.91894, -0.16329, -0.87006, 0.91894, 0.16329, 0.87006, 19.51008, 6.617, -27.3234,
+0, -0.14934, -1.23046, 0, 0.14934, 1.23046, 20.964, 7.11163, -24),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 9
+
+[sub_resource type="Curve3D" id="Curve3D_rooftops"]
+bake_interval = 0.5
+_data = {
+"points": PackedVector3Array(1.04807, -0.17813, -3.51215, -1.04807, 0.17813, 3.51215, 35.12312, 18.33681, -8.995,
+4.46629, 0.12152, -1.37182, -4.46629, -0.12152, 1.37182, 26.39841, 18.42638, -1.2677,
+5.26822, 0.34998, 1.5721, -5.26822, -0.34998, -1.5721, 10.99667, 17.68039, -1.58459,
+2.9841, 0.37343, 3.59511, -2.9841, -0.37343, -3.59511, -2.05998, 16.53584, -9.76004,
+-1.04807, 0.17813, 3.51215, 1.04807, -0.17813, -3.51215, -5.12312, 15.66319, -21.005,
+-4.46629, -0.12152, 1.37182, 4.46629, 0.12152, -1.37182, 3.60159, 15.57362, -28.7323,
+-5.26822, -0.34998, -1.5721, 5.26822, 0.34998, 1.5721, 19.00333, 16.31961, -28.41541,
+-2.9841, -0.37343, -3.59511, 2.9841, 0.37343, 3.59511, 32.05998, 17.46416, -20.23996,
+1.04807, -0.17813, -3.51215, -1.04807, 0.17813, 3.51215, 35.12312, 18.33681, -8.995),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 9
+
+[node name="TownBirds" type="Node3D"]
+
+[node name="VillageGreenLoop" type="Path3D" parent="."]
+position = Vector3(0, 0.55, 3.1)
+curve = SubResource("Curve3D_village_green")
+
+[node name="Follow" type="PathFollow3D" parent="VillageGreenLoop"]
+rotation_mode = 3
+use_model_front = false
+script = ExtResource("1_flight")
+speed = 4.8
+start_fraction = 0.62
+flap_phase = 0.8
+
+[node name="Bird" parent="VillageGreenLoop/Follow" instance=ExtResource("2_bird")]
+scale = Vector3(0.62, 0.62, 0.62)
+
+[node name="RooftopLoop" type="Path3D" parent="."]
+curve = SubResource("Curve3D_rooftops")
+
+[node name="Follow" type="PathFollow3D" parent="RooftopLoop"]
+rotation_mode = 3
+use_model_front = false
+script = ExtResource("1_flight")
+speed = 7.5
+start_fraction = 0.38
+flap_phase = 3.6
+
+[node name="Bird" parent="RooftopLoop/Follow" instance=ExtResource("2_bird")]
+scale = Vector3(0.76, 0.76, 0.76)
