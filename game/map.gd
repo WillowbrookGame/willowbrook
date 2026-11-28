@@ -440,7 +440,7 @@ func _build_ui() -> void:
 		jump_button.add_theme_font_size_override("font_size",roundi(15.0*s))
 		var button_width := clampf(physical_width-175.0,96.0,185.0) if narrow else 185.0
 		hud_fit.right_button(enter_button,Vector2(button_width,48),0,s,true)
-		hud_fit.right_button(jump_button,Vector2(82,46),174.0 if beach else 58.0,s,true)
+		hud_fit.right_button(jump_button,Vector2(82,46),174.0 if beach else 58.0,s,true,beach)
 	get_viewport().size_changed.connect(resize_hud)
 	resize_hud.call()
 	if indoor and room != null:
