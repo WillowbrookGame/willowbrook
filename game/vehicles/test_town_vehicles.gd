@@ -78,7 +78,7 @@ func _run() -> void:
 	module.purchase.pressed.emit()
 	_check(wallet.profile.stars==90 and wallet.profile.ownedCar.tier==0 and wallet.profile.fish.size()==1 and module.owned_car!=null,"30-star purchase atomically persists vehicle and stars")
 	var car: CharacterBody3D = module.owned_car
-	var visual := car.get_node_or_null("HatchbackVisual") as Node3D
+	var visual := car.get_node_or_null("CarVisual") as Node3D
 	var hub := car.find_child("SpinFL", true, false) as Node3D
 	_check(visual != null and hub != null, "Starter car imports the authored model and wheel pivots")
 	_check((car.get_node("VehicleCollision").shape as BoxShape3D).size == Vector3(1.9,1.03,3.62), "Vehicle collider is unchanged")
@@ -89,7 +89,7 @@ func _run() -> void:
 		module.step_drive(1.0,0.0,0.1)
 	_check(car.position.x < start.x-2.0,"Car drives along its road")
 	_check(hub != null and not is_zero_approx(hub.rotation.x), "Native drive spins the same parked car's wheels")
-	_check(car.get_node_or_null("HatchbackVisual") == visual, "Mounting does not replace starter art")
+	_check(car.get_node_or_null("CarVisual") == visual, "Mounting does not replace starter art")
 	_check(body.global_position.is_equal_approx(car.to_global(VEHICLES.car_seat_offset("driver"))), "Native driver follows the visible seat")
 	for i in 28:
 		module.step_drive(0.0,0.0,0.1)
@@ -106,17 +106,32 @@ func _run() -> void:
 	world.add_child(reloaded)
 	reloaded.setup(wallet,body,avatar,hud)
 	_check(reloaded.owned_car.get_meta("tier")==1 and is_equal_approx(reloaded.owned_car.position.x,parked_at.x),"Reload reconstructs car and parked position")
+	body.position = VEHICLES.LOT
+	wallet.profile.stars = 150
+	_check(reloaded.interact(), "Convertible owner can open the final upgrade")
+	reloaded.purchase.pressed.emit()
+	_check(wallet.profile.stars==50 and wallet.profile.ownedCar.tier==2 and is_equal_approx(reloaded.owned_car.position.x,parked_at.x), "Sporty upgrade costs 100 Stars and retains the parking spot")
+	var sporty: CharacterBody3D = reloaded.owned_car
+	var sporty_art := sporty.get_node("CarVisual")
+	_check(sporty_art.model.resource_path.ends_with("town-sporty.glb"), "Sporty upgrade uses its authored model")
+	body.position = sporty.position + Vector3(0,0,1.3)
+	_check(reloaded.interact() and reloaded.vehicle_sitting() and avatar.visible, "Sporty driver is visible on entry")
+	reloaded.step_drive(1.0,0.0,0.1)
+	_check(sporty.get_node("CarVisual") == sporty_art and avatar.visible, "Sporty driver and mesh remain visible during motion")
+	reloaded.speed = 0.0
+	_check(reloaded.interact() and not reloaded.is_driving() and avatar.visible, "Sporty driver exits normally")
 	var feed := VehicleFeed.new()
 	world.add_child(feed)
 	reloaded._shared = feed
 	feed.rows = [
 		{"id":"starter", "kind":"car", "tier":0, "x":19.0, "z":11.0, "yaw":0.0, "speed":0.0},
 		{"id":"convertible", "kind":"car", "tier":1, "x":23.0, "z":11.0, "yaw":0.0, "speed":0.0},
-		{"id":"sport", "kind":"car", "tier":2, "x":27.0, "z":11.0, "yaw":0.0}
+		{"id":"sport", "kind":"car", "tier":2, "x":27.0, "z":11.0, "yaw":0.0, "speed":0.0}
 	]
 	reloaded._sync_shared(0.1)
+	var parked_sport_visual: Node3D = reloaded.rendered_car("sport").get_node("CarVisual")
 	var observed: CharacterBody3D = reloaded._shared_bodies["starter"]
-	var parked_visual := observed.get_node_or_null("HatchbackVisual") as Node3D
+	var parked_visual := observed.get_node_or_null("CarVisual") as Node3D
 	var front := observed.find_child("SteerFL", true, false) as Node3D
 	var remote_hub := observed.find_child("SpinFL", true, false) as Node3D
 	_check(parked_visual != null and front != null and remote_hub != null, "Shared parked starter uses the wheel rig")
@@ -127,10 +142,10 @@ func _run() -> void:
 	_check(parked_visual != null and parked_visual.visible and observed.get_node_or_null("OpenCabin") == null, "Observed occupied starter stays in its parked art")
 	_check(remote_hub != null and remote_hub.rotation.x < 0.0 and front != null and front.rotation.y < 0.0, "Observed forward turn animates both wheel axes")
 	var convertible := reloaded.rendered_car("convertible")
-	var drop_top: Node3D = convertible.get_node_or_null("HatchbackVisual")
+	var drop_top: Node3D = convertible.get_node_or_null("CarVisual")
 	_check(reloaded.rendered_car("starter") == observed and drop_top != null and drop_top.visible and convertible.get_node_or_null("OpenCabin") == null, "Convertible keeps its authored art when occupied")
-	_check(reloaded.rendered_car("sport") == null and reloaded._shared_bodies["sport"].get_node("OpenCabin").visible, "Unchanged sport tier keeps its legacy occupied art")
-	for car_id in ["convertible", "starter"]:
+	_check(reloaded.rendered_car("sport").get_node("CarVisual") == parked_sport_visual and parked_sport_visual.visible and reloaded.rendered_car("sport").get_node_or_null("OpenCabin") == null, "Sporty keeps the same art when someone boards")
+	for car_id in ["convertible", "starter", "sport"]:
 		var shared_car := reloaded.rendered_car(car_id)
 		for seat in ["driver", "passenger"]:
 			feed.own = {"car": car_id, "seat": seat}
@@ -151,7 +166,7 @@ func _run() -> void:
 	observer._bound = wallet
 	observer._ghost_root = Node3D.new()
 	world.add_child(observer._ghost_root)
-	for car_id in ["starter", "convertible"]:
+	for car_id in ["starter", "convertible", "sport"]:
 		var watched := reloaded.rendered_car(car_id)
 		observer.rows = {
 			21: {"position":Vector3.ZERO,"yaw":0.0,"grounded":true,"moving":false,"alias":"Driver","vehicleSeat":true,"carRide":car_id,"carSeat":"driver"},

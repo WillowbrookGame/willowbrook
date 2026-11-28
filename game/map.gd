@@ -547,8 +547,6 @@ func _physics_process(delta: float) -> void:
 			vehicles.fit_car_rider_pose()
 		if fishing_ui != null:
 			fishing_ui.tick(delta,arena_avatar.visible)
-		if vehicles != null and vehicles.hides_avatar():
-			arena_avatar.hide()
 	_tick_zone(delta)
 
 func fit_town_activity_weather(y: float, scale: float) -> void:

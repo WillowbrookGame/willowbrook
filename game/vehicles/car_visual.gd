@@ -1,7 +1,8 @@
 extends Node3D
-## Visual-only wheel rig shared by both authored Town cars.
+## Visual-only wheel rig shared by the three Town cars.
 const HATCHBACK = preload("res://game/vehicles/art/town-hatchback.glb")
 const CONVERTIBLE = preload("res://game/vehicles/art/town-convertible.glb")
+const SPORTY = preload("res://game/vehicles/art/town-sporty.glb")
 var model: PackedScene = HATCHBACK
 const TIRE_RADIUS := 0.32
 const WHEELBASE := 2.22
