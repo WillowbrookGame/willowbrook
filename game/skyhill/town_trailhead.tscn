@@ -1,18 +1,13 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://game/skyhill/art/skyhill-trailhead-sign.glb" id="plaque"]
+
 [sub_resource type="StandardMaterial3D" id="Wood"]
 albedo_color = Color(0.30, 0.17, 0.09, 1)
-
-[sub_resource type="StandardMaterial3D" id="Green"]
-albedo_color = Color(0.10, 0.29, 0.23, 1)
 
 [sub_resource type="BoxMesh" id="Post"]
 material = SubResource("Wood")
 size = Vector3(0.16, 2.65, 0.16)
-
-[sub_resource type="BoxMesh" id="Board"]
-material = SubResource("Green")
-size = Vector3(2.95, 0.95, 0.16)
 
 [sub_resource type="BoxShape3D" id="PostShape"]
 size = Vector3(0.16, 2.65, 0.16)
@@ -46,20 +41,21 @@ mesh = SubResource("Post")
 [node name="Collision" type="CollisionShape3D" parent="Sign/RightPost"]
 shape = SubResource("PostShape")
 
-[node name="Board" type="MeshInstance3D" parent="Sign"]
-position = Vector3(0, 2.15, 0)
-mesh = SubResource("Board")
+[node name="CarvedPlaque" parent="Sign" instance=ExtResource("plaque")]
+position = Vector3(0, 2.15, 0.055)
 
 [node name="Title" type="Label3D" parent="Sign"]
-position = Vector3(0, 2.31, 0.085)
+position = Vector3(0.36, 2.27, 0.147)
 text = "SKYHILL PARK"
-font_size = 40
-pixel_size = 0.005
+font_size = 42
+pixel_size = 0.0044
+modulate = Color(1, 0.90, 0.68, 1)
 outline_size = 4
 
 [node name="Subtitle" type="Label3D" parent="Sign"]
-position = Vector3(0, 1.95, 0.085)
+position = Vector3(0.36, 2.03, 0.147)
 text = "HANG GLIDING TRAILHEAD"
-font_size = 23
-pixel_size = 0.005
+font_size = 25
+pixel_size = 0.0040
+modulate = Color(0.90, 0.94, 0.80, 1)
 outline_size = 3
