@@ -43,6 +43,7 @@ func _test() -> void:
 	await physics_frame
 	await physics_frame
 	_check(starter.visible and _hit(space,home_center) == starter_body,"Returning to starter restores authored facade and collision")
+	_check_sign_kit(scenery)
 	town.free()
 
 	var edited := SCENERY.instantiate()
@@ -71,8 +72,27 @@ func _test() -> void:
 	for issue in failures:
 		push_error(issue)
 	if failures.is_empty():
-		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision.")
+		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision, and 30 editable sign faces.")
 	quit(0 if failures.is_empty() else 1)
+
+
+func _check_sign_kit(scenery: Node) -> void:
+	var art := scenery.find_children("SignArt", "Node3D", true, false)
+	_check(art.size() == 30, "All 30 Town sign faces should instance the authored sign kit")
+	for sign: Node3D in art:
+		_check(sign.scene_file_path.begins_with("res://game/town_assets/willowbrook-signs/"), "Expected standalone editable sign art at " + str(sign.get_path()))
+		_check(sign.find_children("*", "CollisionObject3D", true, false).is_empty()
+			and sign.find_children("*", "Light3D", true, false).is_empty(), "Sign art cannot change collisions or add lights")
+	var arcade := scenery.get_node("ArcadeExterior/Sign_WillowArcade/Label3D1") as Label3D
+	_check(arcade != null and arcade.text == "WILLOW ARCADE", "The marquee's lettering remains editable")
+	var street := scenery.get_node("StreetLandmarks/StreetSignPost/Sign_MarketStreet")
+	var labels := street.find_children("*", "Label3D", false, false)
+	_check(labels.size() == 2 and labels[0].text == labels[1].text
+		and labels[0].basis.z.dot(labels[1].basis.z) < -.99, "Street lettering stays readable in both directions")
+	for house in range(6):
+		var side := -1 if house < 3 else 1
+		var label := scenery.get_node("ShopsAndLots/RoadFacingMailbox_%d_%d/HouseNumberPlate/HouseNumber" % [side, house % 3]) as Label3D
+		_check(label.text == str(house+1), "Mailbox must keep its existing number")
 
 
 func _hit(space: PhysicsDirectSpaceState3D, at: Vector3) -> Object:
