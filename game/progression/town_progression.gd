@@ -224,7 +224,7 @@ func _show_park_prop(marker: Dictionary) -> void:
 		_park_props[_park_prop_kind].hide()
 	_park_prop_kind = kind
 	_marker_ring.visible = kind.is_empty()
-	if kind.is_empty():
+	if kind.is_empty() or kind == "recycling":
 		return
 	if not _park_props.has(kind):
 		_park_props[kind] = PARK_ART.make_prop(kind)

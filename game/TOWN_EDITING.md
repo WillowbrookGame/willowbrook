@@ -11,6 +11,10 @@ Open `game/town_scenery.tscn` in Godot for fixed placements. It is the same scen
 
 - The **Hills** group instances three original Blender ridge meshes. Move or rotate their scene roots outside Town's playable bounds, keeping the ferry's sightline open. Rebuild them with `blender --background --factory-startup --python game/town_assets/willowbrook-ridges/build_town_ridges.py`.
 
+- Move **VillageGreen → VillageGreenFountain** to keep the model, ripple pool, and existing collider together. The pool ripples are visual only. Rebuild the GLB with `blender --background --factory-startup --python game/town_assets/willowbrook-fountain/build_willow_fountain.py`. To also save an editable Blender file, append `-- --blend /path/to/willow-fountain.blend` and keep it outside the Godot import tree.
+
+- **VillageGreen → RecyclingBin** stays beside the northeast bench even when no cleanup task is active. Its **DropOffSpot** is the walk-up point for both cleanup routes. If you move it, update the two drop-off entries in `game/progression/web_tasks.json` and `parkRecycleSpot` in the browser runtime's `public/starter-quests.js`; refresh the standalone runtime manifest. The paper and cup only appear as task props. Rebuild the three GLBs with `blender --background --factory-startup --python game/town_assets/willowbrook-cleanup/build_cleanup_props.py`.
+
 After importing the project, verify the edited scene and its routes:
 
 ```sh

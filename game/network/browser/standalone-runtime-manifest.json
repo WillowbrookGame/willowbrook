@@ -50,8 +50,8 @@
       "sha256": "3f454783f24062d6cec103a653f1df2f8b630f4e74f3753174831261499cc532"
     },
     "public/expanded-jobs.js": {
-      "bytes": 3164,
-      "sha256": "73f71e441998fa841ca0d46625e0025eb64703bae19be4986fcefba014736f21"
+      "bytes": 3304,
+      "sha256": "f72c5174881122843c16bd3ac5a044b347d8572032b16eb8de98a805e85cfa10"
     },
     "public/furniture-catalog.js": {
       "bytes": 2728,
@@ -90,8 +90,8 @@
       "sha256": "b6ea2c913c8509fb000e427b2458be7a328b13e484189f1d842a841552c48707"
     },
     "public/starter-quests.js": {
-      "bytes": 1442,
-      "sha256": "a537311f7614ebfa2be53def2338af961bf461294429edbb6a8701192ec01fb9"
+      "bytes": 1622,
+      "sha256": "8e80dbc1d667ca1ed7a86cb453a03e00505a89e3c06ebf35752f54c883be4b31"
     },
     "public/town-layout.js": {
       "bytes": 1998,

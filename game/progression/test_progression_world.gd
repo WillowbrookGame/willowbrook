@@ -1,6 +1,7 @@
 extends SceneTree
 const TOWN = preload("res://game/town_layout.gd")
 var current: Node3D
+const PARK_BIN := "TownLayout/TownScenery/VillageGreen/RecyclingBin"
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -18,11 +19,12 @@ func _run() -> void:
 	await scene_changed
 	current = current_scene
 	if not require(current.profile != null and current.town_progress != null,"Town didn't initialize the profile/Job Board"): return
+	if not await _check_recycling_bin(): return
 	var profile: RefCounted = current.profile
 	var checks := [
 		["cafe",Vector3(0,0,-3.4),Vector3(2.5,0,-.5)],
 		["store",Vector3(3,0,2),Vector3(3.7,0,-.5)],
-		["town",Vector3(11,0,-24),Vector3(21,0,-24)],
+		["town",Vector3(11,0,-24),Vector3(20,0,-27)],
 		["town",Vector3(18.5,0,47),Vector3(21.5,0,51)]
 	]
 	for row in checks:
@@ -75,6 +77,22 @@ func _run() -> void:
 	print("PASS: actual town and business scenes share profile; four starter routes, Mayor hiring and all three outdoor shifts, Librarian UI purchases all tiers, top-tier shift pays 10")
 	quit()
 
+func _check_recycling_bin() -> bool:
+	var bin := current.get_node_or_null(PARK_BIN) as Node3D
+	if not require(bin != null and bin.is_visible_in_tree(), "Recycling bin must be present before a shift"): return false
+	var bench := bin.get_parent().get_node("Bench_22_28") as Node3D
+	if not require(bin.global_position.distance_to(bench.global_position) < 2.1, "Recycling bin belongs beside the bench"): return false
+	await physics_frame
+	var spot := bin.get_node("DropOffSpot") as Marker3D
+	var space := bin.get_world_3d().direct_space_state
+	var start := bin.global_position + Vector3.UP
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start-Vector3.UP*.9))
+	if not require(hit.get("collider") == bin.get_node("SolidBody"), "Recycling bin should be solid"): return false
+	start = spot.global_position + Vector3.UP
+	hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start-Vector3.UP*1.2))
+	return require(hit.get("collider") != bin.get_node("SolidBody") and not hit.is_empty(), "The drop-off approach must have ground and be outside the bin")
+
+
 func _find_button(node: Node, caption: String) -> Button:
 	for candidate in node.get_children():
 		if candidate is Button and candidate.text == caption: return candidate
@@ -112,6 +130,19 @@ func _start_outdoor(id: String, employer: Vector3, station: Vector3, route: Arra
 
 func _task(zone: String, pos: Vector3) -> bool:
 	current.player.position = pos+Vector3.UP*.04
+	if zone == "town" and pos == Vector3(20,0,-27):
+		var marker: Dictionary = current.profile.current_marker("town")
+		var bin := current.get_node(PARK_BIN) as Node3D
+		var at := (bin.get_node("DropOffSpot") as Marker3D).global_position
+		var target: Vector3 = marker.get("position", Vector3.INF)
+		if not require(Vector2(target.x,target.z).is_equal_approx(Vector2(at.x,at.z)), "Both park routes must point to the permanent bin"): return false
+		current.town_progress._sync_marker()
+		if not require(current.town_progress._marker_label.is_visible_in_tree() and not current.town_progress._marker_ring.visible and not current.town_progress._park_props.has("recycling"), "Show just the prompt at the permanent bin"): return false
+	elif zone == "town" and pos in [Vector3(11,0,-24),Vector3(12,0,-22),Vector3(20,0,-22)]:
+		current.town_progress._sync_marker()
+		var expected := "cup" if pos.x == 20.0 else "paper"
+		var prop: Node3D = current.town_progress._park_props.get(expected)
+		if not require(prop != null and prop.is_visible_in_tree() and not current.town_progress._marker_ring.visible and prop.get_child(0).scene_file_path.contains("willowbrook-cleanup"), "Ground litter must use the authored prop"): return false
 	if not require(not current._interaction_text().is_empty(),"Task prompt missing at %s %s" % [zone,pos]): return false
 	current._interact()
 	# Real action passes wall time to service; advance explicitly to avoid sleeping for each task.

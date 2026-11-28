@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import {mkdtemp} from 'node:fs/promises';
+import {mkdtemp,readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
@@ -9,6 +9,13 @@ const source=resolve(process.argv[2]);
 const load=name=>import(pathToFileURL(join(source,name)).href);
 const [{businessDefinitions},{employerFor},jobTaskRules,starterRules,{makeStore,workReward}]=await Promise.all([
  load('public/business-interiors.js'),load('public/employers.js'),load('public/job-tasks.js'),load('public/starter-quests.js'),load('world-store.mjs')]);
+const nativeTasks=JSON.parse(await readFile(new URL('../../progression/web_tasks.json',import.meta.url),'utf8'));
+const parkStarter=starterRules.starterQuests.park.steps[1];
+const parkWork=jobTaskRules.workTaskDefinitions.park.tasks.at(-1);
+const spot=({x,z})=>({x,z});
+assert.deepEqual(spot(parkStarter),spot(parkWork),'Browser starter and paid jobs must share one recycling bin');
+assert.deepEqual(spot(parkStarter),spot(nativeTasks.starterQuests.park.steps[1]),'Browser and native starter drop-off must agree');
+assert.deepEqual(spot(parkWork),spot(nativeTasks.workTaskDefinitions.park.tasks.at(-1)),'Browser and native paid drop-off must agree');
 const dir=await mkdtemp(join(tmpdir(),'willowbrook-jobs-test-'));
 const file=join(dir,'disposable-jobs.json');
 const a={type:'register',username:'local_jobs_qa',password:'disposable jobs qa password'};

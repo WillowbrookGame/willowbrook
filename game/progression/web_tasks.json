@@ -449,7 +449,7 @@
         },
         {
           "id": "recycle-litter",
-          "label": "Sort the litter into the recycling bin",
+          "label": "Put the litter in the recycling bin by the bench",
           "x": 20,
           "z": -27,
           "radius": 1.8,
@@ -740,9 +740,9 @@
         },
         {
           "id": "recycle",
-          "label": "Put it in the recycling bin",
-          "x": 21,
-          "z": -24,
+          "label": "Put it in the recycling bin by the bench",
+          "x": 20,
+          "z": -27,
           "interiorBusiness": null,
           "radius": 1.7,
           "durationMs": 2000

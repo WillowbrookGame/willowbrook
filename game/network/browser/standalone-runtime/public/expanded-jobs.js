@@ -1,4 +1,5 @@
 import {workDefinitions} from './economy.js';
+import {parkRecycleSpot} from './starter-quests.js';
 // Authoritative world-space work spots. Props sit just beyond these walkable spots.
 const task=(name,id,label,dx,dz,kind,durationMs=2000)=>{const b=workDefinitions[name];return Object.freeze({id,label,x:b.x+dx,z:b.z+dz,radius:1.8,interiorBusiness:b.business,durationMs,kind});};
 const job=(name,title,start,steps)=>Object.freeze({title,station:task(name,'work-start-'+name,start[0],start[1],start[2],start[3],0),tasks:Object.freeze(steps.map(s=>task(name,...s)))});
@@ -16,7 +17,7 @@ export const expandedJobs=Object.freeze({
  bank:job('bank','Bank coin sorting shift',['Collect the coin sorting tray',-3,4,'coins'],[
   ['sort-copper','Sort the copper coins',-3,1.6,'copper-coins'],['sort-silver','Sort the silver coins',-3,-2,'silver-coins'],['count-stars','Count the gold star coins',3,-2,'gold-coins'],['pack-coins','Pack the sorted coins for the teller',3,3,'coin-pouch']]),
  park:job('park','Park cleanup shift',['Collect the cleanup basket',-3,4,'basket'],[
-  ['collect-paper','Pick up the paper near the bench',-4,2,'paper'],['collect-cup','Pick up the empty cup',4,2,'cup'],['recycle-litter','Sort the litter into the recycling bin',4,-3,'bin']]),
+  ['collect-paper','Pick up the paper near the bench',-4,2,'paper'],['collect-cup','Pick up the empty cup',4,2,'cup'],['recycle-litter','Put the litter in the recycling bin by the bench',parkRecycleSpot.x-workDefinitions.park.x,parkRecycleSpot.z-workDefinitions.park.z,'bin']]),
  singing:job('singing','Stage melody shift',['Pick up the song card',0,3,'song-card'],[
   ['note-red','Play the red note: Do',-2,1,'note-red',1500],['note-yellow','Play the yellow note: Mi',0,1,'note-yellow',1500],['note-blue','Play the blue note: Sol',2,1,'note-blue',1500],['take-bow','Take a bow at the microphone',0,-.5,'microphone',1500]])
 });
