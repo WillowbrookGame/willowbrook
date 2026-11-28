@@ -91,4 +91,4 @@ The GLBs in `game/town_assets/willowbrook-ridges/` are original Willowbrook art,
 
 ## Willowbrook Town cars
 
-The hatchback and convertible GLBs in `game/vehicles/art/` are original art generated in Blender by the adjacent `build_town_hatchback.py`. They use simple materials and no third-party models or textures.
+The hatchback, convertible, and Sporty Car GLBs in `game/vehicles/art/` are original art generated in Blender by the adjacent `build_town_hatchback.py`. They use simple materials and no third-party models or textures.

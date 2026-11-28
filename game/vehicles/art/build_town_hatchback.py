@@ -1,4 +1,4 @@
-"""Rebuild Willowbrook's hatchback and convertible with Blender's Python runner."""
+"""Rebuild Willowbrook's hatchback, convertible, and Sporty Car with Blender's Python runner."""
 import math
 import sys
 from pathlib import Path
@@ -8,7 +8,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 args = sys.argv[sys.argv.index("--") + 1:]
 out = Path(args[0]).resolve()
 closed = args[1] == "hatchback"
-assert args[1] in {"hatchback", "convertible"}
+sport = args[1] == "sporty"
+assert args[1] in {"hatchback", "convertible", "sporty"}
 out.mkdir(parents=True, exist_ok=True)
 
 def material(name, color, roughness=.6):
@@ -20,7 +21,8 @@ def material(name, color, roughness=.6):
     shader.inputs["Roughness"].default_value = roughness
     return m
 
-paint = material("Lagoon enamel" if closed else "Apricot enamel", ((.10, .50, .42) if closed else (.75, .29, .13)), .36)
+paint = material("Cherry sport enamel" if sport else ("Lagoon enamel" if closed else "Apricot enamel"),
+                 (.62,.045,.073) if sport else ((.10,.50,.42) if closed else (.75,.29,.13)),.36)
 cream = material("Buttercream trim", (.91, .76, .48), .46)
 rubber = material("Tire charcoal", (.033, .041, .055))
 cabin = material("Cocoa upholstery", (.15, .074, .055))
@@ -69,16 +71,35 @@ def pivot(name, position, parent=None):
     return obj
 
 # +Y front in Blender becomes -Z front in Godot; tires meet the ground at 0.
-loft("Rounded lower body", [( .31,.64,1.53,.17,0),(.43,.75,1.69,.18,0),(.65,.79,1.72,.19,0),(.76,.75,1.67,.20,0)], paint)
-box("Sculpted hood",(0,1.11,.765),(1.47,1.02,.22),paint,.105,-.06)
-box("Hatch sill" if closed else "Rear deck",(0,-1.25,.78),(1.47,.75,.26),paint,.12,.04)
-box("Front bumper",(0,1.69,.36),(1.44,.25,.18),cream,.078)
-box("Rear bumper",(0,-1.69,.36),(1.44,.25,.18),cream,.078)
-box("Nose grille",(0,1.717,.575),(.54,.07,.15),rubber,.044)
-box("Rear badge",(0,-1.657,.71),(.33,.08,.15),plate,.04)
+if sport:
+    # Wide roadster, low wedge-shaped nose, twin cream stripes, and a raised tail wing.
+    loft("Sporty wide shell",[(.29,.66,1.54,.23,0),(.39,.81,1.77,.22,0),
+                             (.58,.83,1.73,.23,0),(.70,.77,1.64,.20,-.04)],paint)
+    box("Sloping hood",(0,1.095,.716),(1.50,1.13,.15),paint,.061,-.125)
+    box("Short fastback deck",(0,-1.265,.75),(1.54,.83,.24),paint,.075,.04)
+    box("Front splitter",(0,1.69,.345),(1.54,.26,.11),rubber,.048)
+    box("Rear diffuser",(0,-1.65,.365),(1.51,.235,.13),rubber,.051)
+    box("Wide intake",(0,1.714,.515),(.85,.085,.16),rubber,.052)
+    box("Rear badge",(0,-1.678,.71),(.30,.08,.13),plate,.037)
+    for x in [-.17,.17]:
+        box("Cream bonnet stripe",(x,1.098,.792),(.15,.98,.027),cream,.010,-.125)
+        box("Cream deck stripe",(x,-1.265,.872),(.15,.70,.027),cream,.010,.04)
+    for x in [-.49,.49]:
+        box("Rear wing post",(x,-1.43,.93),(.105,.115,.28),rubber,.036)
+    box("Rear wing",(0,-1.47,1.072),(1.68,.34,.125),paint,.052,.10)
+    for x in [-.76,.76]:
+        box("Rear wing end",(x,-1.47,1.085),(.105,.34,.115),cream,.033,.10)
+else:
+    loft("Rounded lower body", [( .31,.64,1.53,.17,0),(.43,.75,1.69,.18,0),(.65,.79,1.72,.19,0),(.76,.75,1.67,.20,0)], paint)
+    box("Sculpted hood",(0,1.11,.765),(1.47,1.02,.22),paint,.105,-.06)
+    box("Hatch sill" if closed else "Rear deck",(0,-1.25,.78),(1.47,.75,.26),paint,.12,.04)
+    box("Front bumper",(0,1.69,.36),(1.44,.25,.18),cream,.078)
+    box("Rear bumper",(0,-1.69,.36),(1.44,.25,.18),cream,.078)
+    box("Nose grille",(0,1.717,.575),(.54,.07,.15),rubber,.044)
+    box("Rear badge",(0,-1.657,.71),(.33,.08,.15),plate,.04)
 if not closed:
-    box("Windshield frame",(0,.61,1.01),(1.34,.11,.37),cream,.055,.37)
-    box("Windshield glass",(0,.649,1.017),(1.21,.064,.265),glass,.03,.37)
+    box("Windshield frame",(0,.61,.955 if sport else 1.01),(1.34,.11,.26 if sport else .37),cream,.048 if sport else .055,.48 if sport else .37)
+    box("Windshield glass",(0,.649,.960 if sport else 1.017),(1.21,.064,.17 if sport else .265),glass,.03,.48 if sport else .37)
 else:
     pane = material("Transparent sea glass", (.20,.45,.51),.24)
     pane.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = .22
@@ -110,12 +131,12 @@ for sign, side in [(-1,"Left"),(1,"Right")]:
     box(side+" cream stripe",(sign*.793,-.085,.735),(.036,1.23,.070),cream,.017)
     box(side+" door handle",(sign*.802,-.42,.825),(.033,.22,.040),cream,.012)
     box(side+" mirror",(sign*.852,.55,.95),(.18,.155,.12),paint,.035)
-    box(side+" headlamp",(sign*.558,1.662,.706),(.335,.18,.18),head,.075)
+    box(side+" headlamp",(sign*.558,1.662,.706),(.335,.18,.095 if sport else .18),head,.04 if sport else .075)
     box(side+" taillamp",(sign*.554,-1.638,.72),(.255,.13,.17),tail,.048)
     box(side+" seat base",(sign*.43,-.052,.762),(.48,.53,.11),cabin,.05)
     box(side+" seat back",(sign*.43,-.36,.855),(.48,.16,.30),cabin,.052,.17)
 
-# Both variants have a small dashboard and a real steering wheel on the driver side.
+# All variants have a small dashboard and a real steering wheel on the driver side.
 box("Dashboard",(0,.59,.85),(1.28,.31,.12),cabin,.045)
 bpy.ops.mesh.primitive_torus_add(major_segments=16,minor_segments=6,location=(-.48,.43,.99),major_radius=.128,minor_radius=.024)
 steering=bpy.context.object

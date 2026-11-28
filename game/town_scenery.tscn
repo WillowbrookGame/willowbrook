@@ -57,7 +57,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/3dassets-notice-board/notice-board-godot.glb" id="51_hgupm"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scooter-rack/rack-godot.glb" id="52_mlixl"]
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-hatchback.glb" id="53_6mal4"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-cars/sedan-sports.glb" id="54_phws1"]
+[ext_resource type="PackedScene" path="res://game/vehicles/art/town-sporty.glb" id="54_phws1"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-furniture/desk.glb" id="55_blxf2"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/address.glb" id="wb_sign_address"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/arcade.glb" id="wb_sign_arcade"]
@@ -4557,11 +4557,11 @@ shape = SubResource("BoxShape3D_dhyau")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.2, 0.088, 2.3441176)
 
 [node name="Art" type="Node3D" parent="VehicleBays/SedanSports"]
-transform = Transform3D(1.7647059, 0, 0, 0, 1.7647059, 0, 0, 0, 1.7647059, 0, 0, 0)
+transform = Transform3D(-1.22, 0, 0, 0, 1.22, 0, 0, 0, -1.22, 0, 0, 0)
 metadata/layout_size = Vector3(2.2941177, 1.9411763, 4.5)
 metadata/layout_anchor = Vector3(28.2, 0.088, 2.3)
 
-[node name="sedan-sports" type="Node3D" parent="VehicleBays/SedanSports/Art" instance=ExtResource("54_phws1")]
+[node name="TownSporty" type="Node3D" parent="VehicleBays/SedanSports/Art" instance=ExtResource("54_phws1")]
 
 [node name="SolidBody" type="StaticBody3D" parent="VehicleBays/SedanSports"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.472, -0.04411769)

@@ -396,7 +396,7 @@ func _process(delta: float) -> void:
 
 const PET_CATALOG = preload("res://game/pets/catalog.gd")
 const PET_ACTORS = preload("res://game/pets/actors.gd")
-const CAR_VISUAL = preload("res://game/vehicles/hatchback_visual.gd")
+const CAR_VISUAL = preload("res://game/vehicles/car_visual.gd")
 
 func _presence_motion() -> Vector2:
 	if zone == "reef" and is_instance_valid(_bound) and _bound.has_method("network_presence_motion"):
