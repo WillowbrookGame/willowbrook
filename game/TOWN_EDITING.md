@@ -15,6 +15,8 @@ Open `game/town_scenery.tscn` in Godot for fixed placements. It is the same scen
 
 - **VillageGreen → RecyclingBin** stays beside the northeast bench even when no cleanup task is active. Its **DropOffSpot** is the walk-up point for both cleanup routes. If you move it, update the two drop-off entries in `game/progression/web_tasks.json` and `parkRecycleSpot` in the browser runtime's `public/starter-quests.js`; refresh the standalone runtime manifest. The paper and cup only appear as task props. Rebuild the three GLBs with `blender --background --factory-startup --python game/town_assets/willowbrook-cleanup/build_cleanup_props.py`.
 
+- The ambient birds have two editable paths in `game/town_assets/willowbrook-birds/town_birds.tscn`. **VillageGreenLoop** keeps one bird close to the fountain; **RooftopLoop** sends the other over the shops. Keep the first and last curve points together and leave room for the wings. Run `res://game/test_town_birds.gd` after adjusting a route.
+
 After importing the project, verify the edited scene and its routes:
 
 ```sh
