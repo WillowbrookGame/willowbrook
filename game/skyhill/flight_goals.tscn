@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/skyhill/flight_goals.gd" id="logic"]
+[ext_resource type="PackedScene" path="res://game/skyhill/art/skyhill-landing-firework.glb" id="firework"]
 
 [sub_resource type="StandardMaterial3D" id="Meadow"]
 shading_mode = 0
@@ -15,15 +16,6 @@ inner_radius = 1
 outer_radius = 1.068
 rings = 32
 ring_segments = 8
-
-[sub_resource type="StandardMaterial3D" id="SparkMaterial"]
-shading_mode = 0
-billboard_mode = 1
-albedo_color = Color(1, 0.81, 0.39, 1)
-
-[sub_resource type="QuadMesh" id="SparkMesh"]
-material = SubResource("SparkMaterial")
-size = Vector2(0.13, 0.13)
 
 [node name="FlightGoals" type="Node3D"]
 script = ExtResource("logic")
@@ -144,20 +136,5 @@ cast_shadow = 0
 material_override = SubResource("Ridge")
 mesh = SubResource("Hoop")
 
-[node name="LandingSparkle" type="CPUParticles3D" parent="."]
+[node name="LandingFirework" parent="." instance=ExtResource("firework")]
 visible = false
-cast_shadow = 0
-emitting = false
-amount = 20
-lifetime = 0.9
-one_shot = true
-explosiveness = 0.92
-randomness = 0.12
-direction = Vector3(0, 1, 0)
-spread = 72.0
-gravity = Vector3(0, -4, 0)
-initial_velocity_min = 2.0
-initial_velocity_max = 4.6
-scale_amount_min = 0.75
-scale_amount_max = 1.6
-mesh = SubResource("SparkMesh")

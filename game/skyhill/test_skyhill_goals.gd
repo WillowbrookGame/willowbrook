@@ -34,6 +34,7 @@ func _run() -> void:
 			break
 		level.step_flight(DT,0.0)
 	check(level.state == level.State.MEADOW and goals.next == [2,0], "Hands-off flight should land cleanly and clear only the first two teal rings; " + goals.progress_line())
+	check(goals.landing_text == "Great landing!" and not goals.firework.visible, "Hands-off flight stops outside the bullseye and still earns Great")
 	level._on_deck()
 	level._launch()
 	var max_steer := 0.0
@@ -49,29 +50,43 @@ func _run() -> void:
 		max_steer = maxf(max_steer, absf(steer))
 		level.step_flight(DT, steer)
 	check(level.state == level.State.MEADOW and goals.next == [6,0] and max_steer > .05, "Gentle steering alone should finish the teal trail and land cleanly; " + goals.progress_line())
-	check(level.goal_status.text.contains("Meadow rings: complete!"),"Completed trail result remains visible at landing")
+	check(level.goal_status.text.contains("Meadow rings: complete!") and level.goal_status.get_theme_color("font_color") == GOALS.TRIUMPH_COLOR,"Completed trail stays highlighted at landing")
 	check(goals.routes[0].all(func(ring): return not ring.visible),"Completed hoops clear the view")
 	level._on_deck()
 	check(goals.next == [0,0] and not level.goal_status.visible and goals.landing_text.is_empty(),"Return clears all goal state")
 	var center: Vector3 = level.landing_target.global_position
 	for case in [[4.0,"Bullseye landing!"],[4.1,"Great landing!"],[9.0,"Great landing!"],[9.1,"Nice landing!"]]:
-		goals.score_touchdown(center+Vector3.RIGHT*float(case[0])+Vector3.UP*.85,center)
-		check(goals.landing_text==case[1],"Incorrect touchdown grade at %s meters" % case[0])
+		goals.score_landing(center+Vector3.RIGHT*float(case[0])+Vector3.UP*.85,center)
+		check(goals.landing_text==case[1],"Incorrect at-rest grade at %s meters" % case[0])
 	level._launch()
 	level.flight.heading = -PI*.5
-	level._land(center+Vector3.RIGHT*3.8)
-	check(not goals.landing_celebrated and not goals.sparkle.visible, "Bullseye celebration waits until after the roll-out")
+	level._land(center)
 	for _i in 120:
 		level.step_flight(DT,0)
-	check(goals.landing_celebrated and goals.sparkle.visible, "Bullseye triggers a local sparkle after coming to rest")
+	check(level.flight.position.x > center.x+4.0 and not goals.bullseye and not goals.firework.visible, "Touching the bullseye and rolling past it is not a bullseye")
+	level._launch()
+	level.flight.heading = -PI*.5
+	level._land(center-Vector3.RIGHT*level.flight.speed*level.FLIGHT.RUNOUT_TIME*.5)
+	check(goals.landing_text.is_empty() and not goals.landing_celebrated and not goals.firework.visible, "Scoring and celebration wait until the glider stops")
+	for _i in 120:
+		level.step_flight(DT,0)
+	check(goals.landing_celebrated and goals.firework.visible, "Bullseye triggers a local firework after coming to rest")
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, level.flight.heading)
+	check(ahead.dot(goals.firework.global_position - level.flight.position) > 2.9, "Firework is ahead of the glider, not at the bullseye left behind")
+	level._camera_pose(1.0)
+	check(not level.camera.is_position_behind(goals.firework.global_position) and level.camera.get_viewport().get_visible_rect().has_point(level.camera.unproject_position(goals.firework.global_position)), "The camera can see the firework after a long rollout")
+	check(level.prompt.get_theme_color("font_color") == GOALS.TRIUMPH_COLOR, "A clean bullseye is highlighted without needing audio")
+	check(goals.firework_clip.current_animation == &"Unfurl" and goals.firework_clip.current_animation_length >= 1.9, "Blender firework imports and plays as a one-shot")
+	goals.firework_clip.advance(3.0)
+	check(not goals.firework.visible and not goals.is_processing(), "Finished firework hides and stops updating")
 	goals.silence()
-	check(not goals.sparkle.visible, "Pausing hides the celebration")
+	check(not goals.firework.visible, "Pausing hides the celebration")
 	goals.celebrate_landing(center)
-	check(not goals.sparkle.visible, "The same landing cannot replay its celebration")
-	check(level.flight.position.x > center.x+9.0 and level.prompt.text.begins_with("Bullseye landing!"),"Grade must remain based on first contact, not the endpoint of the coast")
+	check(not goals.firework.visible, "The same landing cannot replay its celebration")
+	check(level.flight.position.distance_to(center+Vector3.UP*level.GROUND_CLEARANCE) < .1 and level.prompt.text.begins_with("Bullseye landing!"),"Rolling onto the bullseye earns the best grade")
 	level._launch()
 	level._crash(center,"Crash test")
-	check(goals.landing_text.is_empty() and not level.goal_status.visible and not goals.sparkle.visible and not goals.landing_celebrated,"A crash cannot be graded as a landing")
+	check(goals.landing_text.is_empty() and not level.goal_status.visible and not goals.firework.visible and not goals.landing_celebrated,"A crash cannot be graded as a landing")
 	level._launch()
 	for route in goals.routes:
 		var first: Node3D = route[0]
@@ -95,5 +110,5 @@ func _run() -> void:
 	second.free()
 	level.free()
 	if failures==0:
-		print("PASS Skyhill goals: swept ordered passes, personal progress, hands-off landing and gently steered meadow trail, touchdown not runout, reset and crash isolation")
+		print("PASS Skyhill goals: swept ordered passes, personal progress, hands-off landing and gently steered meadow trail, runout not touchdown, reset and crash isolation")
 	quit(0 if failures==0 else 1)

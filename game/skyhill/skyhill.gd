@@ -34,6 +34,7 @@ const ROUTE_HINT := "\nFollow the teal rings to the meadow, or gold toward the l
 @onready var goals: GOALS = $Course/FlightGoals
 @onready var landing_target: Marker3D = $Course/MeadowCenter/LandingTarget
 @onready var goal_status: Label = $HUD/Top/GoalStatus
+@onready var _progress_color := goal_status.get_theme_color("font_color")
 @onready var flight_boundary: CollisionShape3D = $Course/FlightBounds/HorizontalBounds
 @onready var glider: Node3D = $Glider
 @onready var camera: Camera3D = $Camera3D
@@ -361,6 +362,7 @@ func _on_deck() -> void:
 	atmosphere.reset_flight()
 	goals.reset_flight()
 	goal_status.hide()
+	goal_status.add_theme_color_override("font_color", _progress_color)
 	_last_lift = null
 	state = State.DECK
 	flight.reset(launch.global_position, launch.global_rotation.y)
@@ -377,6 +379,7 @@ func _launch() -> void:
 	atmosphere.play_cue("launch")
 	goals.reset_flight()
 	goal_status.hide()
+	goal_status.add_theme_color_override("font_color", _progress_color)
 	state = State.FLYING
 	_last_lift = null
 	walker.set_walking(false)
@@ -388,7 +391,6 @@ func _land(where: Vector3) -> void:
 	state = State.LANDING
 	atmosphere.play_cue("touchdown")
 	var touchdown := Vector3(where.x, meadow.global_position.y + GROUND_CLEARANCE, where.z)
-	goals.score_touchdown(touchdown, landing_target.global_position)
 	var direction := Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
 	var distance := flight.speed * FLIGHT.RUNOUT_TIME * 0.5
 	# Leave room at the edge even when landing diagonally across the meadow.
@@ -446,6 +448,7 @@ func _set_hud(label_text: String, button_text: String) -> void:
 	_pad.suspend()
 	_clear_stick()
 	_active_lift = null
+	prompt.remove_theme_color_override("font_color")
 	prompt.text = label_text
 	action.text = _action_label(button_text)
 	action.show()
@@ -498,8 +501,13 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 		_glider_pose()
 		if stopped:
 			state = State.MEADOW
+			goals.score_landing(flight.position, landing_target.global_position)
 			_set_hud(goals.landing_text + " Ready for another flight?", "Ride back up")
-			goals.celebrate_landing(landing_target.global_position)
+			if goals.bullseye:
+				prompt.add_theme_color_override("font_color", GOALS.TRIUMPH_COLOR)
+				# The scoring marker is often behind the camera after rollout.
+				var ahead := Vector3.FORWARD.rotated(Vector3.UP, flight.heading) * 3.0
+				goals.celebrate_landing(flight.position + ahead + Vector3.UP * 1.5)
 		return
 	if state != State.FLYING:
 		return
@@ -562,6 +570,8 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 func _track_goals(from: Vector3, to: Vector3) -> void:
 	if goals.step_segment(from, to):
 		goal_status.text = goals.progress_line()
+		if goals.has_completed_trail():
+			goal_status.add_theme_color_override("font_color", GOALS.TRIUMPH_COLOR)
 		goal_status.show()
 
 func _pole_wing_contact(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, old_rotation: Vector3) -> float:
