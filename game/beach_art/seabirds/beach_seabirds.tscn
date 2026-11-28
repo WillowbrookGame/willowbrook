@@ -1,0 +1,129 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/beach_art/seabirds/beach_seabirds.gd" id="1_flock"]
+[ext_resource type="Script" path="res://game/town_assets/willowbrook-birds/ambient_bird.gd" id="2_flight"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-birds/valley-bird.glb" id="3_bird"]
+
+[sub_resource type="Curve3D" id="Curve3D_WestShore"]
+bake_interval = 0.35
+_data = {
+"points": PackedVector3Array(0.10461, -0.20496, -1.30481, -0.10461, 0.20496, 1.30481, -10.04158, 6.53101, -6.96111,
+2.47283, -0.08366, -0.73032, -2.47283, 0.08366, 0.73032, -14.11955, 6.98765, -3.74117,
+3.39251, 0.08666, 0.27198, -3.39251, -0.08666, -0.27198, -23.39957, 6.9829, -3.01599,
+2.3249, 0.20621, 1.11496, -2.3249, -0.20621, -1.11496, -32.44553, 6.51954, -5.21038,
+-0.10461, 0.20496, 1.30481, 0.10461, -0.20496, -1.30481, -35.95842, 5.86899, -9.03889,
+-2.47283, 0.08366, 0.73032, 2.47283, -0.08366, -0.73032, -31.88045, 5.41235, -12.25883,
+-3.39251, -0.08666, -0.27198, 3.39251, 0.08666, 0.27198, -22.60043, 5.4171, -12.98401,
+-2.3249, -0.20621, -1.11496, 2.3249, 0.20621, 1.11496, -13.55447, 5.88046, -10.78962,
+0.10461, -0.20496, -1.30481, -0.10461, 0.20496, 1.30481, -10.04158, 6.53101, -6.96111),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 9
+
+[sub_resource type="Curve3D" id="Curve3D_FishingPier"]
+bake_interval = 0.35
+_data = {
+"points": PackedVector3Array(-0.4342, -0.09961, -1.45503, 0.4342, 0.09961, 1.45503, 14.49893, 9.17864, -16.43143,
+1.82166, 0.11073, -1.66409, -1.82166, -0.11073, 1.66409, 12.30372, 9.16104, -11.49642,
+3.01041, 0.25621, -0.89835, -3.01041, -0.25621, 0.89835, 4.65852, 8.58048, -7.44219,
+2.43571, 0.2516, 0.39364, -2.43571, -0.2516, -0.39364, -3.95822, 7.77703, -6.64365,
+0.4342, 0.09961, 1.45503, -0.4342, -0.09961, -1.45503, -8.49893, 7.22136, -9.56857,
+-1.82166, -0.11073, 1.66409, 1.82166, 0.11073, -1.66409, -6.30372, 7.23896, -14.50358,
+-3.01041, -0.25621, 0.89835, 3.01041, 0.25621, -0.89835, 1.34148, 7.81952, -18.55781,
+-2.43571, -0.2516, -0.39364, 2.43571, 0.2516, 0.39364, 9.95822, 8.62297, -19.35635,
+-0.4342, -0.09961, -1.45503, 0.4342, 0.09961, 1.45503, 14.49893, 9.17864, -16.43143),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 9
+
+[sub_resource type="Curve3D" id="Curve3D_EastShore"]
+bake_interval = 0.35
+_data = {
+"points": PackedVector3Array(0.25026, 0.13878, -1.55073, -0.25026, -0.13878, 1.55073, 41.84673, 9.70637, -10.08818,
+2.37003, 0.26592, -0.74262, -2.37003, -0.26592, 0.74262, 37.70097, 9.06607, -6.45969,
+3.10147, 0.23729, 0.50051, -3.10147, -0.23729, -0.50051, 29.04409, 8.26991, -6.07664,
+2.01611, 0.06966, 1.45045, -2.01611, -0.06966, -1.45045, 20.94717, 7.78427, -9.16341,
+-0.25026, -0.13878, 1.55073, 0.25026, 0.13878, -1.55073, 18.15327, 7.89363, -13.91182,
+-2.37003, -0.26592, 0.74262, 2.37003, 0.26592, -0.74262, 22.29903, 8.53393, -17.54031,
+-3.10147, -0.23729, -0.50051, 3.10147, 0.23729, 0.50051, 30.95591, 9.33009, -17.92336,
+-2.01611, -0.06966, -1.45045, 2.01611, 0.06966, 1.45045, 39.05283, 9.81573, -14.83659,
+0.25026, 0.13878, -1.55073, -0.25026, -0.13878, 1.55073, 41.84673, 9.70637, -10.08818),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 9
+
+[sub_resource type="Curve3D" id="Curve3D_Offshore"]
+bake_interval = 0.35
+_data = {
+"points": PackedVector3Array(-0.23757, -0.40993, -1.81713, 0.23757, 0.40993, 1.81713, 31.78061, 12.66201, -36.37049,
+4.60452, -0.16731, -1.90885, -4.60452, 0.16731, 1.90885, 24.8713, 13.5753, -30.47531,
+6.74935, 0.17331, -0.88239, -6.74935, -0.17331, 0.88239, 6.90744, 13.5658, -26.05907,
+4.94049, 0.41241, 0.66096, -4.94049, -0.41241, -0.66096, -11.58799, 12.63908, -25.70872,
+0.23757, 0.40993, 1.81713, -0.23757, -0.40993, -1.81713, -19.78061, 11.33799, -29.62951,
+-4.60452, 0.16731, 1.90885, 4.60452, -0.16731, -1.90885, -12.8713, 10.4247, -35.52469,
+-6.74935, -0.17331, 0.88239, 6.74935, 0.17331, -0.88239, 5.09256, 10.4342, -39.94093,
+-4.94049, -0.41241, -0.66096, 4.94049, 0.41241, 0.66096, 23.58799, 11.36092, -40.29128,
+-0.23757, -0.40993, -1.81713, 0.23757, 0.40993, 1.81713, 31.78061, 12.66201, -36.37049),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 9
+
+[node name="BeachSeabirds" type="Node3D"]
+script = ExtResource("1_flock")
+
+[node name="SeabirdCalls" type="AudioStreamPlayer3D" parent="."]
+volume_db = -16.0
+unit_size = 15.0
+max_distance = 70.0
+
+[node name="WestShore" type="Path3D" parent="."]
+curve = SubResource("Curve3D_WestShore")
+
+[node name="Follow" type="PathFollow3D" parent="WestShore"]
+rotation_mode = 3
+script = ExtResource("2_flight")
+speed = 5.2
+start_fraction = 0.21
+flap_phase = 0.4
+
+[node name="Bird" parent="WestShore/Follow" instance=ExtResource("3_bird")]
+scale = Vector3(0.69, 0.69, 0.69)
+
+[node name="FishingPier" type="Path3D" parent="."]
+curve = SubResource("Curve3D_FishingPier")
+
+[node name="Follow" type="PathFollow3D" parent="FishingPier"]
+rotation_mode = 3
+script = ExtResource("2_flight")
+speed = 5.8
+start_fraction = 0.68
+flap_phase = 2.2
+
+[node name="Bird" parent="FishingPier/Follow" instance=ExtResource("3_bird")]
+scale = Vector3(0.65, 0.65, 0.65)
+
+[node name="EastShore" type="Path3D" parent="."]
+curve = SubResource("Curve3D_EastShore")
+
+[node name="Follow" type="PathFollow3D" parent="EastShore"]
+rotation_mode = 3
+script = ExtResource("2_flight")
+speed = 6.5
+start_fraction = 0.04
+flap_phase = 3.5
+
+[node name="Bird" parent="EastShore/Follow" instance=ExtResource("3_bird")]
+scale = Vector3(0.72, 0.72, 0.72)
+
+[node name="Offshore" type="Path3D" parent="."]
+curve = SubResource("Curve3D_Offshore")
+
+[node name="Follow" type="PathFollow3D" parent="Offshore"]
+rotation_mode = 3
+script = ExtResource("2_flight")
+speed = 8
+start_fraction = 0.58
+flap_phase = 5.4
+
+[node name="Bird" parent="Offshore/Follow" instance=ExtResource("3_bird")]
+scale = Vector3(0.76, 0.76, 0.76)
