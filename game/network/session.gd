@@ -421,7 +421,7 @@ func _draw_ghosts(delta: float) -> void:
 			_ghost_root.add_child(root)
 			root.global_position = row.position
 			root.rotation.y = row.yaw
-			var model := AVATAR_CATALOG.instantiate(character)
+			var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate(character)
 			root.add_child(model)
 			model.rotation.y = PI
 			model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
