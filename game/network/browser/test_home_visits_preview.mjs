@@ -47,6 +47,9 @@ try{
  assert.equal(store.bank(a,{action:'apply',home:0},{interiorBusiness:'bank',x:-54,z:-48}),null);
  assert.equal(store.bank(c,{action:'apply',home:1},{interiorBusiness:'bank',x:-54,z:-48}),null);
  store.state.homes[0].furniture.push({id:'000000000000000000000001',kind:'scavengerTrophy',room:0,x:2,z:0,rotation:0});
+ a.ownedPets.push('dog');
+ a.previewPets={owned:[{id:'pet-cat-public-fixture',species:'cat'},{id:'pet-cat-second-fixture',species:'cat'}],activeId:'pet-cat-public-fixture'};
+ c.ownedPets.push('tiger');
  store.save();
  await start(true);
  const stranger=await connect();
@@ -62,6 +65,8 @@ try{
  assert.equal(guest.homeScene.owner,false);
  assert.deepEqual(guest.homeScene.decor,[{id:'decor-0',kind:'scavengerTrophy',room:0,x:2,z:0,y:0,rotation:0}]);
  assert.deepEqual(guest.players,[]);
+ assert.deepEqual(guest.homeScene.petSpecies,['cat','cat','dog']);
+ assert.ok(!JSON.stringify(guest.homeScene).includes('pet-cat'));
  assert.equal((await g.act('lock',{locked:true})).ok,false);
  for(const m of [
   {action:'housing',operation:'repay',amount:1,loanId:'x',requestId:'qa-auth-a'},
@@ -78,11 +83,13 @@ try{
  const ownerView=await o.get(m=>m.homeScene?.visitors.some(x=>x.alias===users[1].username));
  assert.equal(ownerView.homeScene.visitors[0].x,2.25);
  assert.ok(!ownerView.homeScene.decor);
+ assert.ok(!Object.hasOwn(ownerView.homeScene,'petSpecies'));
  assert.ok(!Object.hasOwn(ownerView.homeScene.visitors[0],'stars'));
  const guestView=await g.get(m=>m.homeScene?.visitors.some(x=>x.alias===users[0].username));
  assert.equal(guestView.homeScene.visitors[0].z,2);
  const otherView=await n.get(m=>m.homeScene?.owner);
  assert.deepEqual(otherView.homeScene.visitors,[]);
+ assert.ok(!Object.hasOwn(otherView.homeScene,'petSpecies'));
  assert.ok(otherView.presence.every(x=>!x.place.includes('Home')&&!Object.hasOwn(x,'plot')));
  const ejectAt=g.mark();
  assert.equal((await o.act('lock',{locked:true})).locked,true);
@@ -95,7 +102,7 @@ try{
  const o2=await connect(users[0]);await enterOwner(o2,0,-51,-19);
  const unlocked=await o2.act('lock',{locked:false});assert.equal(unlocked.ok,true);assert.equal(unlocked.locked,false);
  o2.ws.close();await wait(150);
- assert.ok((await visit(g2,0,-51,-19)).homeScene);
+ assert.deepEqual((await visit(g2,0,-51,-19)).homeScene.petSpecies,['cat','cat','dog']);
  assert.equal((await g2.act('leave')).ok,true);
  assert.equal((await g2.move('town',-51,-17)).homeScene,undefined);
  await stop();

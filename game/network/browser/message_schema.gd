@@ -3,6 +3,7 @@ extends RefCounted
 ## Validate backend packets once, before they reach account views or the arcade relay.
 const MAX_PACKET_BYTES := 1048576
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
+const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","private"]
 
 
@@ -140,7 +141,8 @@ static func _home_scene(v: Variant) -> bool:
 	if not v is Dictionary or v.get("variant") not in ["starter","cottage","family"] or not v.get("owner") is bool: return false
 	if not _rows(v.get("visitors"),15,func(row):
 		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false
-	if v.owner: return v.get("locked") is bool and not v.has("decor")
+	if v.owner: return v.get("locked") is bool and not v.has("decor") and not v.has("petSpecies")
+	if v.has("petSpecies") and not _rows(v.petSpecies,48,func(kind): return kind is String and kind in PET_CATALOG.SPECIES): return false
 	return not v.has("locked") and _rows(v.get("decor"),20,func(row):
 		return row is Dictionary and _text(row.get("id"),12) and _text(row.get("kind"),48) and _whole(row.get("room"),0,2) and _num(row.get("x"),-5,5) and _num(row.get("y"),0,4) and _num(row.get("z"),-4,4) and _whole(row.get("rotation"),0,3))
 

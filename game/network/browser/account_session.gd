@@ -373,6 +373,9 @@ func _schedule_reconnect() -> void:
 	_set_status("Connection lost. Reconnecting... (%d of %d)" % [_reconnect_attempt + 1, RECONNECT_DELAYS.size()])
 
 func _transport_lost(code: int) -> void:
+	# Home visits belong to a single socket, not the saved account session.
+	if is_instance_valid(_bound) and _bound.is_inside_tree() and _bound.has_method("visit_ejected"):
+		_bound.visit_ejected.call_deferred()
 	# Explicit sign-out, suspension and replaced sessions must not reconnect.
 	if code == 1008:
 		_store_token("")

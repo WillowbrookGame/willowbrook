@@ -12,10 +12,10 @@ const variant=h=>h&&has(rooms,h.variant)?h.variant:null;
 const inside=(v,x,z)=>number(x,-5.85,(rooms[v]-1)*12+5.85)&&number(z,-4.86,4.86);
 const ownPlot=p=>p.petHome?.inRoom&&p.zone==='private'?p.petHome.plot:null;
 
-export function createHomeVisits({store,admitted,send,furnitureCatalog,character}){
+export function createHomeVisits({store,admitted,send,furnitureCatalog,character,homePetSpecies}){
  const guests=new Map(), poses=new Map();
  const home=i=>Number.isInteger(i)&&doors[i]?store.state.homes[i]:null;
- const enabledOwner=h=>h?.owner!=null&&Object.values(store.state.profiles).some(p=>p.id===h.owner&&!p.disabled&&!p.mustChangePassword);
+ const enabledOwner=h=>h?.owner==null?null:Object.values(store.state.profiles).find(p=>p.id===h.owner&&!p.disabled&&!p.mustChangePassword)??null;
  function release(p){guests.delete(p);poses.delete(p);}
  function eject(p){
   release(p);
@@ -98,7 +98,7 @@ export function createHomeVisits({store,admitted,send,furnitureCatalog,character
    const {x,y,z,yaw,moving,grounded}=row;
    visitors.push({id:other.profile.id,alias:other.profile.username,character:character(other.profile),x,y,z,yaw,moving,grounded});
   }
-  return {variant:h.variant,owner:state.owner,...(state.owner?{locked:h.locked===true}:{decor:decor(h)}),visitors};
+  return {variant:h.variant,owner:state.owner,...(state.owner?{locked:h.locked===true}:{decor:decor(h),petSpecies:homePetSpecies(enabledOwner(h))}),visitors};
  }
  return {trim,request,moved,release,snapshot,guest:p=>guests.has(p)};
 }

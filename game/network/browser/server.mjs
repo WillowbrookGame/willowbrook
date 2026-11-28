@@ -137,7 +137,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
 
  const playground=createPlayground({admitted});
  const paintballRewards=accounts?createPaintballRewards(accounts):null;
- const homeVisits=accounts&&enableHomeVisits===true?createHomeVisits({store:accounts,admitted,send:(p,m)=>send(p.ws,m),furnitureCatalog:(await load('public/furniture-catalog.js')).furnitureCatalog,character}):null;
+ const homeVisits=accounts&&enableHomeVisits===true?createHomeVisits({store:accounts,admitted,send:(p,m)=>send(p.ws,m),furnitureCatalog:(await load('public/furniture-catalog.js')).furnitureCatalog,character,homePetSpecies:p=>p?pets.homePetSpecies(p):[]}):null;
  // Explicit local-only opt-in. An absent or unhealthy worker keeps the arena on its solo route.
  let worker=null,matches=null;
  if(accounts&&enablePaintballLobbyTransport===true&&paintballWorker){
