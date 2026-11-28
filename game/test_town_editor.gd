@@ -44,6 +44,7 @@ func _test() -> void:
 	await physics_frame
 	_check(starter.visible and _hit(space,home_center) == starter_body,"Returning to starter restores authored facade and collision")
 	_check_sign_kit(scenery)
+	_check_skyline(scenery)
 	town.free()
 
 	var edited := SCENERY.instantiate()
@@ -72,7 +73,7 @@ func _test() -> void:
 	for issue in failures:
 		push_error(issue)
 	if failures.is_empty():
-		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision, and 30 editable sign faces.")
+		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision, 30 editable sign faces, and decorative skyline.")
 	quit(0 if failures.is_empty() else 1)
 
 
@@ -93,6 +94,27 @@ func _check_sign_kit(scenery: Node) -> void:
 		var side := -1 if house < 3 else 1
 		var label := scenery.get_node("ShopsAndLots/RoadFacingMailbox_%d_%d/HouseNumberPlate/HouseNumber" % [side, house % 3]) as Label3D
 		_check(label.text == str(house+1), "Mailbox must keep its existing number")
+
+
+func _check_skyline(scenery: Node) -> void:
+	var hills := scenery.get_node("Hills")
+	_check(hills.get_child_count() == 15, "Town should instance the layered skyline")
+	_check(hills.find_children("*", "CollisionObject3D", true, false).is_empty()
+		and hills.find_children("*", "Light3D", true, false).is_empty(), "Skyline art stays decorative")
+	var meshes := hills.find_children("*", "MeshInstance3D", true, false)
+	_check(meshes.size() == 15, "Each ridge instance uses one mesh")
+	for ridge: MeshInstance3D in meshes:
+		_check(ridge.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			and ridge.mesh.get_surface_count() == 1, "Each ridge uses one surface and casts no shadow")
+		var palette := ridge.mesh.surface_get_material(0) as StandardMaterial3D
+		_check(palette != null and palette.vertex_color_use_as_albedo, "Godot must render the baked ridge palette")
+		var arrays := ridge.mesh.surface_get_arrays(0)
+		_check(not arrays[Mesh.ARRAY_COLOR].is_empty(), "Ridge palette is baked into its mesh without textures")
+		for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			var world := ridge.to_global(vertex)
+			if absf(world.x) <= 80.0 and absf(world.z) <= 62.0:
+				_check(false, "Ridge art must stay outside the playable Town")
+				break
 
 
 func _hit(space: PhysicsDirectSpaceState3D, at: Vector3) -> Object:

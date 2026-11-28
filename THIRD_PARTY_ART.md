@@ -83,3 +83,7 @@ The owner-retained Collectible Run GLB has 1,761,132 bytes and SHA-256 `f5edf3fa
 ## Willowbrook Town sign kit
 
 The GLBs in `game/town_assets/willowbrook-signs/` are original Willowbrook art, generated in Blender by the adjacent `build_town_signs.py`. They contain no third-party textures or lettering. Godot renders the existing editable labels separately.
+
+## Willowbrook Town skyline kit
+
+The GLBs in `game/town_assets/willowbrook-ridges/` are original Willowbrook art, generated in Blender by the adjacent `build_town_ridges.py`. The meshes use vertex colors and no third-party textures.

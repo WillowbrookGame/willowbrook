@@ -71,6 +71,10 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/vet.glb" id="wb_sign_vet"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/wheels.glb" id="wb_sign_wheels"]
 
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/shoulder.glb" id="wb_ridge_shoulder"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/double.glb" id="wb_ridge_double"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/coastal.glb" id="wb_ridge_coastal"]
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e2sn0"]
 albedo_color = Color(0.5803922, 0.7294118, 0.46666667, 1)
 
@@ -1050,87 +1054,6 @@ size = Vector3(0.12, 3.6, 0.12)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_mit44"]
 size = Vector3(0.12, 3.6, 0.12)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_terc5"]
-albedo_color = Color(0.5686275, 0.7254902, 0.627451, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_xju65"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_4fbuh"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 13.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_oqum1"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 16.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_j8ads"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_iogo8"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 13.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_k2o1m"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 16.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_sfahd"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_gu25u"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 13.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_gswle"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 16.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_mbg85"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_g3h4s"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 13.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_40ftg"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 16.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_1042u"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
 
 [node name="TownScenery" type="Node3D"]
 
@@ -4658,82 +4581,79 @@ outline_size = 4
 
 [node name="Hills" type="Node3D" parent="."]
 
-[node name="MeshInstance3D1" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 125, 2, 0)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_xju65")
+[node name="Skyline01" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(120, -0.2, 1)
+rotation_degrees = Vector3(0, -98.48, 0)
+scale = Vector3(1.11, 0.96, 0.95)
 
-[node name="MeshInstance3D2" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 115.48494, 2, 42.095177)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_4fbuh")
+[node name="Skyline02" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(114, -0.2, 48)
+rotation_degrees = Vector3(0, -112.83, 0)
+scale = Vector3(1.04, 0.93, 0.88)
 
-[node name="MeshInstance3D3" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 88.38835, 2, 77.781746)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_oqum1")
+[node name="Skyline03" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(90, -0.2, 84)
+rotation_degrees = Vector3(0, -125.03, 0)
+scale = Vector3(1.05, 0.81, 0.9)
 
-[node name="MeshInstance3D4" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -88.38835, 2, 77.781746)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_j8ads")
+[node name="Skyline04" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(-92, -0.2, 87)
+rotation_degrees = Vector3(0, 125.40, 0)
+scale = Vector3(1, 0.92, 0.9)
 
-[node name="MeshInstance3D5" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -115.48494, 2, 42.095177)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_iogo8")
+[node name="Skyline05" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(-118, -0.2, 46)
+rotation_degrees = Vector3(0, 111.30, 0)
+scale = Vector3(1.05, 0.76, 1)
 
-[node name="MeshInstance3D6" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -125, 2, 1.347067e-14)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_k2o1m")
+[node name="Skyline06" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(-124, -0.2, 1)
+rotation_degrees = Vector3(0, 98.46, 0)
+scale = Vector3(1.1, 1.08, 1)
 
-[node name="MeshInstance3D7" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -115.48494, 2, -42.095177)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_sfahd")
+[node name="Skyline07" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(-115, -0.2, -47)
+rotation_degrees = Vector3(0, 59.77, 0)
+scale = Vector3(1.04, 0.94, 1)
 
-[node name="MeshInstance3D8" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -88.38835, 2, -77.781746)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_gu25u")
+[node name="Skyline08" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(-94, -0.2, -84)
+rotation_degrees = Vector3(0, 48.22, 0)
+scale = Vector3(1.15, 0.88, 1)
 
-[node name="MeshInstance3D9" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -47.83543, 2, -101.62675)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_gswle")
+[node name="Skyline09" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(-52, -0.2, -113)
+rotation_degrees = Vector3(0, 32.71, 0)
+scale = Vector3(1.19, 1.02, 0.95)
 
-[node name="MeshInstance3D10" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2961369e-14, 2, -110)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_mbg85")
+[node name="Skyline10" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(-1, -0.2, -123)
+rotation_degrees = Vector3(0, -7.53, 0)
+scale = Vector3(1.15, 1.02, 0.95)
 
-[node name="MeshInstance3D11" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47.83543, 2, -101.62675)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_g3h4s")
+[node name="Skyline11" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(47, -0.2, -111)
+rotation_degrees = Vector3(0, -22.95, 0)
+scale = Vector3(1.18, 0.97, 0.95)
 
-[node name="MeshInstance3D12" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 88.38835, 2, -77.781746)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_40ftg")
+[node name="Skyline12" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(94, -0.2, -83)
+rotation_degrees = Vector3(0, -40.56, 0)
+scale = Vector3(1.06, 0.86, 0.92)
 
-[node name="MeshInstance3D13" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 115.48494, 2, -42.095177)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_1042u")
+[node name="Skyline13" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(120, -0.2, -47)
+rotation_degrees = Vector3(0, -76.61, 0)
+scale = Vector3(1.09, 0.89, 1)
+
+[node name="FarSkyline14" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(-30, -0.2, -143)
+rotation_degrees = Vector3(0, 11.85, 0)
+scale = Vector3(1.31, 1.35, 0.96)
+
+[node name="FarSkyline15" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(37, -0.2, -145)
+rotation_degrees = Vector3(0, -6.31, 0)
+scale = Vector3(1.23, 1.34, 0.95)
 
 [editable path="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
