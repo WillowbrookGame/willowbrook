@@ -58,6 +58,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/scooter-rack/rack-godot.glb" id="52_mlixl"]
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-hatchback.glb" id="53_6mal4"]
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-sporty.glb" id="54_phws1"]
+[ext_resource type="PackedScene" path="res://game/vehicles/art/town-convertible.glb" id="wb_town_convertible"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-furniture/desk.glb" id="55_blxf2"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/address.glb" id="wb_sign_address"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/arcade.glb" id="wb_sign_arcade"]
@@ -1024,7 +1025,7 @@ size = Vector3(3.06, 0.065, 0.135)
 albedo_color = Color(0.7764706, 0.7764706, 0.73333335, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_j8rvh"]
-size = Vector3(13.8, 0.05, 7.7)
+size = Vector3(18.4, 0.05, 7.9)
 
 [sub_resource type="BoxMesh" id="BoxMesh_fqlab"]
 size = Vector3(3, 0.05, 0.3)
@@ -4501,122 +4502,153 @@ material_override = SubResource("StandardMaterial3D_gcvmw")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_owbmk")
 
-[node name="WillowWheels" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.9, 0.026, 1.85)
+[node name="WillowWheels" type="Node3D" parent="VehicleBays"]
+position = Vector3(-5, 0, -1.75)
+
+[node name="Apron" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.6, 0.026, 1.75)
 material_override = SubResource("StandardMaterial3D_w1br4")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_j8rvh")
 
-[node name="MeshInstance3D9" type="MeshInstance3D" parent="VehicleBays"]
+[node name="SalesWalkupStripe" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 0.035, 5.85)
 material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_fqlab")
 
-[node name="MeshInstance3D10" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.066, 2.3)
+[node name="HatchbackPad" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.6, 0.066, 2.3)
 material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_b376p")
 
-[node name="MeshInstance3D11" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.102, 5)
+[node name="HatchbackStop" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.6, 0.102, 5)
 material_override = SubResource("StandardMaterial3D_yg5af")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_mrq76")
 
-[node name="MeshInstance3D12" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.2, 0.066, 2.3)
+[node name="SportyPad" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.2, 0.066, 2.3)
 material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_hvfsr")
 
-[node name="MeshInstance3D13" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.2, 0.102, 5)
+[node name="SportyStop" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.2, 0.102, 5)
 material_override = SubResource("StandardMaterial3D_yg5af")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_cfei3")
 
-[node name="Sedan" type="Node3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.088, 2.3441176)
+[node name="DisplayHatchback" type="Node3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.6, 0.088, 2.3441176)
 
-[node name="Art" type="Node3D" parent="VehicleBays/Sedan"]
+[node name="Art" type="Node3D" parent="VehicleBays/WillowWheels/DisplayHatchback"]
 transform = Transform3D(-1.22, 0, 0, 0, 1.22, 0, 0, 0, -1.22, 0, 0, 0)
 metadata/layout_size = Vector3(2.647059, 2.2941177, 4.5)
-metadata/layout_anchor = Vector3(24, 0.088, 2.3)
+metadata/layout_anchor = Vector3(23.6, 0.088, 2.3)
 
-[node name="TownHatchback" type="Node3D" parent="VehicleBays/Sedan/Art" instance=ExtResource("53_6mal4")]
+[node name="TownHatchback" type="Node3D" parent="VehicleBays/WillowWheels/DisplayHatchback/Art" instance=ExtResource("53_6mal4")]
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/Sedan"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/DisplayHatchback"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.472, -0.04411769)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/Sedan/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/DisplayHatchback/SolidBody"]
 shape = SubResource("BoxShape3D_dhyau")
 
-[node name="SedanSports" type="Node3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.2, 0.088, 2.3441176)
+[node name="ConvertiblePad" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.9, 0.066, 2.3)
+material_override = SubResource("StandardMaterial3D_28if8")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_b376p")
 
-[node name="Art" type="Node3D" parent="VehicleBays/SedanSports"]
+[node name="ConvertibleStop" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.9, 0.102, 5)
+material_override = SubResource("StandardMaterial3D_yg5af")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mrq76")
+
+[node name="DisplayConvertible" type="Node3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.9, 0.088, 2.3441176)
+
+[node name="Art" type="Node3D" parent="VehicleBays/WillowWheels/DisplayConvertible"]
 transform = Transform3D(-1.22, 0, 0, 0, 1.22, 0, 0, 0, -1.22, 0, 0, 0)
 metadata/layout_size = Vector3(2.2941177, 1.9411763, 4.5)
-metadata/layout_anchor = Vector3(28.2, 0.088, 2.3)
+metadata/layout_anchor = Vector3(27.9, 0.088, 2.3)
 
-[node name="TownSporty" type="Node3D" parent="VehicleBays/SedanSports/Art" instance=ExtResource("54_phws1")]
+[node name="TownConvertible" type="Node3D" parent="VehicleBays/WillowWheels/DisplayConvertible/Art" instance=ExtResource("wb_town_convertible")]
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/SedanSports"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/DisplayConvertible"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.472, -0.04411769)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/SedanSports/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/DisplayConvertible/SolidBody"]
 shape = SubResource("BoxShape3D_eg0vb")
 
-[node name="SalesDesk" type="Node3D" parent="VehicleBays"]
+[node name="DisplaySporty" type="Node3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.2, 0.088, 2.3441176)
+
+[node name="Art" type="Node3D" parent="VehicleBays/WillowWheels/DisplaySporty"]
+transform = Transform3D(-1.22, 0, 0, 0, 1.22, 0, 0, 0, -1.22, 0, 0, 0)
+metadata/layout_size = Vector3(2.2941177, 1.9411763, 4.5)
+metadata/layout_anchor = Vector3(32.2, 0.088, 2.3)
+
+[node name="TownSporty" type="Node3D" parent="VehicleBays/WillowWheels/DisplaySporty/Art" instance=ExtResource("54_phws1")]
+
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/DisplaySporty"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.472, -0.04411769)
+
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/DisplaySporty/SolidBody"]
+shape = SubResource("BoxShape3D_eg0vb")
+
+[node name="SalesDesk" type="Node3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.2646, 0.05, 0.0491817)
 
-[node name="Art" type="Node3D" parent="VehicleBays/SalesDesk"]
+[node name="Art" type="Node3D" parent="VehicleBays/WillowWheels/SalesDesk"]
 transform = Transform3D(-3.5399413, 0, -3.094715e-07, 0, 3.5399413, 0, 3.094715e-07, 0, -3.5399413, 0, 0, 0)
 metadata/layout_size = Vector3(2.6000001, 1.3607801, 1.3887192)
 metadata/layout_anchor = Vector3(19, 0.05, 0.7)
 
-[node name="desk" type="Node3D" parent="VehicleBays/SalesDesk/Art" instance=ExtResource("55_blxf2")]
+[node name="desk" type="Node3D" parent="VehicleBays/WillowWheels/SalesDesk/Art" instance=ExtResource("55_blxf2")]
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/SalesDesk"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/SalesDesk"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2646008, 0.59999996, 0.6508183)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/SalesDesk/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/SalesDesk/SolidBody"]
 shape = SubResource("BoxShape3D_f5gxr")
 
-[node name="MeshInstance3D17" type="MeshInstance3D" parent="VehicleBays"]
+[node name="MeshInstance3D17" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 3.6, -0.1)
 material_override = SubResource("StandardMaterial3D_i3u5n")
 mesh = SubResource("BoxMesh_4elqf")
 
-[node name="MeshInstance3D18" type="MeshInstance3D" parent="VehicleBays"]
+[node name="MeshInstance3D18" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.7, 1.8, -1.5)
 material_override = SubResource("StandardMaterial3D_5074g")
 mesh = SubResource("BoxMesh_dmrp0")
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/MeshInstance3D18"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/MeshInstance3D18"]
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/MeshInstance3D18/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/MeshInstance3D18/SolidBody"]
 shape = SubResource("BoxShape3D_0xper")
 
-[node name="MeshInstance3D19" type="MeshInstance3D" parent="VehicleBays"]
+[node name="MeshInstance3D19" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.3, 1.8, -1.5)
 material_override = SubResource("StandardMaterial3D_5074g")
 mesh = SubResource("BoxMesh_ry4ur")
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/MeshInstance3D19"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/MeshInstance3D19"]
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/MeshInstance3D19/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/MeshInstance3D19/SolidBody"]
 shape = SubResource("BoxShape3D_mit44")
 
-[node name="Sign_WillowWheels" type="Node3D" parent="VehicleBays"]
+[node name="Sign_WillowWheels" type="Node3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 3.6, 1.66)
 
-[node name="SignArt" parent="VehicleBays/Sign_WillowWheels" instance=ExtResource("wb_sign_wheels")]
+[node name="SignArt" parent="VehicleBays/WillowWheels/Sign_WillowWheels" instance=ExtResource("wb_sign_wheels")]
 scale = Vector3(4.4, 0.54, 0.1)
 
-[node name="Label3D1" type="Label3D" parent="VehicleBays/Sign_WillowWheels"]
+[node name="Label3D1" type="Label3D" parent="VehicleBays/WillowWheels/Sign_WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
 pixel_size = 0.0045310343
 modulate = Color(1, 0.9490196, 0.7921569, 1)

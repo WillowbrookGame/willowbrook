@@ -62,6 +62,32 @@ func _test() -> void:
 		var ride := scenery.find_child(item[0],true,false) as Node3D
 		if ride == null or ride.find_child(item[1],true,false) == null:
 			failures.append("Missing original animated playground mesh %s" % item[1])
+	var lot := scenery.get_node("VehicleBays/WillowWheels") as Node3D
+	var apron := _footprint(lot.get_node("Apron"))
+	var sign := _footprint(lot.get_node("Sign_WillowWheels"))
+	var canopy := _footprint(lot.get_node("MeshInstance3D17"))
+	var street_edges: Array[Rect2] = []
+	for road in ["Road_2_1","Road_2_-1","Road_3_0"]:
+		street_edges.append(_footprint(scenery.get_node("Roads/"+road)))
+	var occupied: Array[Rect2] = []
+	for bay in ["Hatchback","Convertible","Sporty"]:
+		var display := lot.get_node("Display"+bay) as Node3D
+		var pad := _footprint(lot.get_node(bay+"Pad"))
+		var bounds := _footprint(display.get_node("Art"))
+		if not apron.encloses(pad) or not pad.encloses(bounds):
+			failures.append("Display %s extends past its paved bay" % bay)
+		if bounds.intersects(sign) or bounds.intersects(canopy):
+			failures.append("Display %s overlaps the Willow Wheels sign or canopy" % bay)
+		for rect in occupied + street_edges:
+			if bounds.grow(0.25).intersects(rect):
+				failures.append("Display %s touches a neighbor or sidewalk" % bay)
+		occupied.append(bounds)
+		if not display.has_node("SolidBody/CollisionShape3D1"):
+			failures.append("Display %s has no authored collision" % bay)
+	var shop: Vector3 = TOWN.OUTDOOR_ROLES["car_lot"]
+	for distance in [0.0,1.0,2.0,3.0,4.5]:
+		if not _capsule_clear(space,shop+Vector3(0,0.75,distance)):
+			failures.append("Willow Wheels walk-up is blocked at +Z %s" % distance)
 	var roads := 0
 	for child in scenery.get_node("Roads").get_children():
 		if child.name.begins_with("Road_"):
@@ -72,7 +98,7 @@ func _test() -> void:
 		if scenery.get_node_or_null("Roads/"+cell) == null:
 			failures.append("Missing original junction %s" % cell)
 	if failures.is_empty():
-		print("Town layout passed: original road grid, scale and portal walk-ups.")
+		print("Town layout passed: original roads, portal walk-ups, and three clear Willow Wheels display bays.")
 	else:
 		for problem in failures:
 			push_error(problem)
@@ -86,3 +112,16 @@ func _capsule_clear(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
 	cast.shape = player
 	cast.transform = Transform3D(Basis.IDENTITY,at)
 	return space.intersect_shape(cast,1).is_empty()
+
+func _footprint(node: Node3D) -> Rect2:
+	var all := AABB()
+	var first := true
+	var meshes := node.find_children("*","MeshInstance3D",true,false)
+	if node is MeshInstance3D:
+		meshes.push_front(node)
+	for mesh: MeshInstance3D in meshes:
+		var bounds: AABB = mesh.global_transform * mesh.get_aabb()
+		all = bounds if first else all.merge(bounds)
+		first = false
+	assert(not first, "No mesh footprint: " + str(node.get_path()))
+	return Rect2(Vector2(all.position.x,all.position.z),Vector2(all.size.x,all.size.z))

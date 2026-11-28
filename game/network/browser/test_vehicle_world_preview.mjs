@@ -1,3 +1,4 @@
+import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -47,7 +48,7 @@ try{
  const a=await connect(users[0]),b=await connect(users[1]);
  const carId='a'+a.welcome.id;
  const car=(peer=a)=>peer.world?.vehicles?.rows.find(row=>row.id===carId);
- a.move(19,3);b.move(17,12);
+ a.move(carLot.x,carLot.z);b.move(17,12);
  a.send({type:'progress',action:'vehicles',operation:'buy',expectedTier:-1,requestId:'fixture-purchase-01'});
  const bought=await a.take(x=>x.type==='progress'&&x.action==='vehicles');
  assert.equal(bought.stars,90);
@@ -97,7 +98,7 @@ try{
  const saved=await wait(()=>renewed.world?.vehicles?.rows.find(row=>row.id===carId));
  assert.ok(approx(saved.x,bPose.x));assert.equal(saved.driver,null);
  assert.equal(renewed.welcome.progress.stars,90);assert.equal(renewed.welcome.progress.vehicleOffer.tier,0);
- renewed.move(19,3);await sleep(110);
+ renewed.move(carLot.x,carLot.z);await sleep(110);
  assert.equal((await renewed.action('recall',{destination:'lot'})).ok,true);
  await wait(()=>approx(car(renewed)?.x,24));
  renewed.move(-40.1,-19.6);await sleep(110);

@@ -3,7 +3,8 @@ extends Node3D
 signal dialog_opened
 signal dialog_closed
 
-const LOT := Vector3(19,0,3)
+const ROUTES = preload("res://game/town_routes.gd")
+const LOT := ROUTES.WILLOW_WHEELS
 const BAY := Vector3(-20,0,5)
 const SCOOTER_SPOTS := [Vector3(-22,0.08,3.5),Vector3(-20,0.08,3.5),Vector3(-18,0.08,3.5)]
 const CAR_PARK := Vector3(19,0.10,11.25)
