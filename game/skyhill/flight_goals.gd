@@ -7,7 +7,8 @@ const NOTE_GAIN := -15.0
 const CELEBRATION_GAIN := -8.5
 const BULLSEYE_RADIUS := 4.0
 const GREAT_RADIUS := 9.0
-@onready var sparkle: CPUParticles3D = $LandingSparkle
+@onready var firework: Node3D = $LandingFirework
+@onready var firework_clip: AnimationPlayer = $LandingFirework/AnimationPlayer
 var routes: Array[Array] = []
 var next := [0,0]
 var _original_materials: Array[Material] = []
@@ -43,12 +44,25 @@ func _ready() -> void:
 		_landing_chord = _make_note(392.0, true)
 		_chime.volume_db = NOTE_GAIN
 	add_child(_chime)
+	for mesh: MeshInstance3D in firework.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	firework_clip.animation_finished.connect(_hide_firework)
 	reset_flight()
 
 func silence() -> void:
 	_chime.stop()
-	sparkle.emitting = false
-	sparkle.hide()
+	firework_clip.stop()
+	_hide_firework(&"")
+
+func _hide_firework(_animation: StringName) -> void:
+	firework.hide()
+	set_process(false)
+
+func _process(_delta: float) -> void:
+	# Face the actual view, not the heading, even while the chase camera settles.
+	var view := get_viewport().get_camera_3d()
+	if view != null:
+		firework.global_basis = view.global_basis.orthonormalized()
 
 func reset_flight() -> void:
 	silence()
@@ -100,7 +114,7 @@ static func segment_hit(from: Vector3, to: Vector3) -> float:
 	var at := from.lerp(to, fraction)
 	return fraction if Vector2(at.x,at.z).length_squared() <= 1.0 else -1.0
 
-func score_touchdown(at: Vector3, target: Vector3) -> void:
+func score_landing(at: Vector3, target: Vector3) -> void:
 	var offset := Vector2(at.x-target.x,at.z-target.z).length()
 	bullseye = offset <= BULLSEYE_RADIUS
 	if bullseye:
@@ -120,10 +134,12 @@ func celebrate_landing(visible_origin: Vector3) -> void:
 	if not bullseye or landing_celebrated:
 		return
 	landing_celebrated = true
-	sparkle.global_position = visible_origin
-	sparkle.show()
-	sparkle.restart()
-	sparkle.emitting = true
+	firework.global_position = visible_origin
+	_process(0.0)
+	firework.show()
+	firework_clip.play(&"Unfurl")
+	firework_clip.advance(0.0)
+	set_process(true)
 	if _landing_chord != null:
 		_play_feedback(_landing_chord, true)
 

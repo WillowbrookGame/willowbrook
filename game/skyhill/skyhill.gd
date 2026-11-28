@@ -391,7 +391,6 @@ func _land(where: Vector3) -> void:
 	state = State.LANDING
 	atmosphere.play_cue("touchdown")
 	var touchdown := Vector3(where.x, meadow.global_position.y + GROUND_CLEARANCE, where.z)
-	goals.score_touchdown(touchdown, landing_target.global_position)
 	var direction := Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
 	var distance := flight.speed * FLIGHT.RUNOUT_TIME * 0.5
 	# Leave room at the edge even when landing diagonally across the meadow.
@@ -502,12 +501,13 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 		_glider_pose()
 		if stopped:
 			state = State.MEADOW
+			goals.score_landing(flight.position, landing_target.global_position)
 			_set_hud(goals.landing_text + " Ready for another flight?", "Ride back up")
 			if goals.bullseye:
 				prompt.add_theme_color_override("font_color", GOALS.TRIUMPH_COLOR)
 				# The scoring marker is often behind the camera after rollout.
 				var ahead := Vector3.FORWARD.rotated(Vector3.UP, flight.heading) * 3.0
-				goals.celebrate_landing(flight.position + ahead + Vector3.UP * .5)
+				goals.celebrate_landing(flight.position + ahead + Vector3.UP * 1.5)
 		return
 	if state != State.FLYING:
 		return
