@@ -79,3 +79,7 @@ The owner-retained Collectible Run GLB has 1,761,132 bytes and SHA-256 `f5edf3fa
 3. Ship this notice and applicable license text alongside both source and compiled releases. The current export excludes Markdown and its packed art does not itself supply a complete notice set. Validate notices are visible and included in the exact archive and download; a file in the development tree alone is not enough.
 4. Complete separate audio, dependency, secret, player-data and history gates. This inventory covers art only.
 
+
+## Willowbrook Town sign kit
+
+The GLBs in `game/town_assets/willowbrook-signs/` are original Willowbrook art, generated in Blender by the adjacent `build_town_signs.py`. They contain no third-party textures or lettering. Godot renders the existing editable labels separately.

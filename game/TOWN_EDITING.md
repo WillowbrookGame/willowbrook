@@ -7,6 +7,8 @@ Open `game/town_scenery.tscn` in Godot for fixed placements. It is the same scen
 - Leave road, building entrances, driveways, ferry and playground route landmarks aligned with their current routes. Their gameplay anchors are maintained separately and are not moved by scenery edits. Where a structure spans several pieces, move the area root rather than leaving its collision or approach behind, and update and test the matching routes.
 - The houses shown in the editor are starter exteriors. Save-driven exterior upgrades, NPCs, quests, weather, vehicles, and the ferry boat and gangway still run in code. The garden sign and watering marker only appear in the browser when the garden feature is active.
 
+- Town signs use Blender-authored GLB instances named **SignArt**. Edit the adjacent Label3D for wording, or move the sign parent to move the face and lettering together. The signs add no lights or collisions. Rebuild the shapes with `blender --background --factory-startup --python game/town_assets/willowbrook-signs/build_town_signs.py`.
+
 After importing the project, verify the edited scene and its routes:
 
 ```sh
