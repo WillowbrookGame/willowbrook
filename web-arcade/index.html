@@ -14,6 +14,17 @@ button{cursor:pointer;font:inherit;color:#24334b;border:1px solid #d3c3a6;border
 #arcadeNetworkNotice button{min-height:44px}
 #arcadeNetworkNotice h2{margin:0 0 .5rem}
 .arcade-practice-note{margin:0;font-size:.85rem;color:#46546b}
+
+#arcadePanel{height:min(760px,calc(100dvh - 24px));padding:clamp(8px,2vw,14px)!important;gap:6px!important}
+#arcadePanel h2{font-size:clamp(1.15rem,3.2vw,1.5rem);margin:0!important;flex:none}
+.arcade-stage{position:relative}
+.arcade-controls{display:flex;gap:4px;flex-wrap:nowrap;flex:none}
+.arcade-controls button{flex:1;min-width:0!important;padding:0 3px;font-size:clamp(.73rem,2.8vw,.95rem)}
+.arcade-footer button{min-width:0!important}
+@media (max-height:500px){
+  #arcadePanel{width:min(710px,calc(100vw - 20px))!important;max-height:calc(100dvh - 12px)!important;height:calc(100dvh - 12px)!important}
+  .arcade-status{font-size:.8rem;min-height:1.15em!important;max-height:2.4em!important}
+}
 </style>
 <main id="arcadeHost"></main>
 <script type="module" src="./page.js"></script>

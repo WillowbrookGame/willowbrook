@@ -10,7 +10,7 @@ const root = resolve(process.argv[2]);
 const held = new Set(['survivors','brick-breaker']);
 const chrome = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const noFile = new Set(), errors = [];
-const fixture = '<!doctype html><canvas tabindex="0"></canvas><script src="./web-arcade/shell.js"></script>';
+const fixture = '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><canvas tabindex="0"></canvas><script src="./web-arcade/shell.js"></script>';
 const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png'};
 const server=http.createServer(async(req,res)=>{
   const path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
@@ -46,6 +46,8 @@ try{
     return r.result?.value;
   };
   await call('Runtime.enable');
+  await call('Emulation.setDeviceMetricsOverride',{mobile:true,width:390,height:740,deviceScaleFactor:1});
+  await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
   await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/fixture'});
   await waitFor(()=>evaluate('!!window.WillowbrookArcade'));
   await evaluate('document.querySelector("canvas").focus();window.sent=[];window.arcadeCloseCount=0;true');
@@ -55,6 +57,14 @@ try{
     'brick-breaker':'Cosmic Breakout', 'survivors':'Basic Survivors',
   };
   const panel='document.querySelector("iframe").contentDocument.getElementById("arcadePanel")';
+  const touch=(type,touchPoints)=>call('Input.dispatchTouchEvent',{type,touchPoints});
+  const locationOf=target=>evaluate('(() => {const e='+target+';if(!e)return null;const r=e.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;return r.width>0&&r.height>0&&e.contains(e.getRootNode().elementFromPoint(x,y))?{x,y,id:1}:null})()');
+  const tap=async target=>{
+    const pos=await waitFor(()=>locationOf(target));
+    await touch('touchStart',[pos]);
+    await touch('touchEnd',[]);
+  };
+  const shadow=(selector)=>'[...'+panel+'.querySelectorAll("div")].find(d=>d.shadowRoot?.querySelector('+JSON.stringify(selector)+'))?.shadowRoot';
   for(const [id,name] of Object.entries(expected)){
     assert.equal(await evaluate('window.WillowbrookArcade.open('+JSON.stringify(id)+','+JSON.stringify(name)+',()=>arcadeCloseCount++,(packet,ticket)=>{sent.push(JSON.parse(packet));WillowbrookArcade.reportSent(ticket,true)},true)'),true);
     if (held.has(id)) {
@@ -74,12 +84,92 @@ try{
     await sleep(250);
     const status=await evaluate(panel+'.textContent');
     assert.ok(!(status.includes('This cabinet could not load')||status.includes('This table could not load')),status);
+    if(id==='road-hop'){
+      const road=panel;
+      await tap(road+'?.querySelector("#forward")');
+      await waitFor(()=>evaluate(road+'?.querySelector("#score").textContent==="1"'));
+      console.log('PASS Road Crossing touch button moves the character');
+    }
+    if(id==='maze-chase'){
+      const maze=shadow('#btn-play');
+      await tap(maze+'?.querySelector("#btn-play")');
+      const thrust=panel+'.querySelector("[data-arcade-action=up]")';
+      const fire=panel+'.querySelector("[data-arcade-action=action]")';
+      await evaluate(maze+'.addEventListener("keydown",e=>{window.arcadeKeys??=[];arcadeKeys.push(e.code)});true');
+      const a=await waitFor(()=>locationOf(thrust)), b=await waitFor(()=>locationOf(fire));
+      await touch('touchStart',[a]);
+      await touch('touchStart',[a,{...b,id:2}]);
+      await waitFor(()=>evaluate('window.arcadeKeys?.includes("ArrowUp")&&window.arcadeKeys?.includes("Space")'));
+      await touch('touchEnd',[]);
+      console.log('PASS Blastemoids can thrust and fire with two fingers');
+    }
+    if(id==='claw'){
+      const right=panel+'.querySelector("[data-arcade-action=right]")';
+      const claw=shadow('.hori-btn');
+      await waitFor(()=>evaluate('!!'+claw+'?.querySelector(".hori-btn.active")'));
+      const touchPoint=await waitFor(()=>locationOf(right));
+      await touch('touchStart',[touchPoint]);
+      await sleep(180);
+      await touch('touchEnd',[]);
+      await waitFor(()=>evaluate('!!'+claw+'?.querySelector(".vert-btn.active")'));
+      console.log('PASS Claw Machine touch hold and release advances to drop');
+    }
     if(id==='air-hockey'){
       const join=await waitFor(()=>evaluate('sent.some(p=>p.type==="airHockey"&&p.action==="join")'));
       assert.ok(join,'original hockey sends join through parent transport');
+      const roster={t:'roster',you:0,players:[
+        {id:0,team:0,name:'Test A',color:'#ffaaaa'},
+        {id:1,team:1,name:'Test B',color:'#aaffaa'},
+      ]};
+      const rosterPacket={type:'airHockeyFrame',frame:{encoding:'text',data:JSON.stringify(roster)}};
+      await evaluate('WillowbrookArcade.receive('+JSON.stringify(JSON.stringify(rosterPacket))+')');
+      const gameRoot='[...'+panel+'.querySelectorAll("div")].find(d=>d.shadowRoot?.querySelector("canvas")).shadowRoot';
+      const geometry='(() => {const c='+gameRoot+'.querySelector("canvas"); const r=c.getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height,visible:c.getRootNode().elementFromPoint(r.left+r.width*.23,r.top+r.height*.48)===c};})()';
+      const touches=(type,touchPoints)=>call('Input.dispatchTouchEvent',{type,touchPoints});
+      const frames='sent.filter(p=>p.type==="airHockey"&&p.action==="frame")';
+      for (const [width,height] of [[390,740],[740,390]]) {
+        await call('Emulation.setDeviceMetricsOverride',{mobile:true,width,height,deviceScaleFactor:1,
+          screenOrientation:{type:width>height?'landscapePrimary':'portraitPrimary',angle:width>height?90:0}});
+        await sleep(160);
+        const r=await evaluate(geometry);
+        assert.ok(r.visible && r.width>220 && r.height>85, 'rink is hittable, not covered: '+JSON.stringify(r));
+        await evaluate('sent.length=0');
+        const finger={x:r.left+r.width*.23,y:r.top+r.height*.48,id:1};
+        await touches('touchStart',[finger]);
+        const first=await waitFor(()=>evaluate(frames+'.at(-1)?.frame.data'));
+        await touches('touchMove',[{...finger,x:r.left+r.width*.31,y:r.top+r.height*.60}]);
+        const next=await waitFor(()=>evaluate('(()=>{const data='+frames+'.at(-1)?.frame.data;return data!=='+JSON.stringify(first)+'&&data})()'));
+        const a=Buffer.from(first,'base64'), b=Buffer.from(next,'base64');
+        assert.ok(b.readUInt16BE(1)>a.readUInt16BE(1)&&b.readUInt16BE(3)>a.readUInt16BE(3),'drag tracks both axes');
+        const edgeFinger={...finger,x:r.left+r.width*.29,y:r.top-4};
+        await touches('touchMove',[edgeFinger]);
+        await waitFor(()=>evaluate(frames+'.at(-1)?.frame.data!=='+JSON.stringify(next)));
+        await touches('touchCancel',[]);
+        const stopped=await evaluate(frames+'.length');
+        await sleep(100);
+        assert.equal(await evaluate(frames+'.length'),stopped,'cancel ends drag');
+        console.log('PASS Air Hockey physical-style touch events through iframe',width,height);
+      }
+      const r=await evaluate(geometry);
+      const prior=await evaluate(frames+'.length');
+      await call('Emulation.setTouchEmulationEnabled',{enabled:false});
+      await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:r.left+r.width*.30,y:r.top+r.height*.55});
+      await waitFor(()=>evaluate(frames+'.length>'+prior));
+      console.log('PASS Air Hockey mouse hover remains active without clicking');
+      await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
+      await call('Emulation.setDeviceMetricsOverride',{mobile:true,width:390,height:740,deviceScaleFactor:1,
+        screenOrientation:{type:'portraitPrimary',angle:0}});
+
     }
     if(id==='memory'){
-      await evaluate(panel+'.querySelector("canvas").dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,code:"Space",key:" "}));true');
+      const canvas=panel+'.querySelector("canvas")';
+      const pixel=canvas+'.getContext("2d").getImageData(42,55,1,1).data.join(",")';
+      await waitFor(()=>evaluate(pixel+'==="65,111,130,255"'));
+      const card=await evaluate('(() => {const r='+canvas+'.getBoundingClientRect();const scale=Math.min(r.width/480,r.height/360);return {x:r.left+(r.width-480*scale)/2+78*scale,y:r.top+(r.height-360*scale)/2+87*scale,id:1}})()');
+      await touch('touchStart',[card]);
+      await touch('touchEnd',[]);
+      await waitFor(()=>evaluate(pixel+'!=="65,111,130,255"'));
+      console.log('PASS Memory Match touch flips the card directly');
     }
     if(id==='claw'){
       await evaluate('[...'+panel+'.querySelectorAll("button")].find(b=>b.textContent==="Done").click();true');
@@ -112,6 +202,12 @@ try{
         await evaluate(hoopView+'.getElementById("startBtn").click();true');
         await waitFor(()=>evaluate(hoopView+'.getElementById("startScreen").classList.contains("hidden")'));
         await waitFor(()=>evaluate(Number(0) + ' || Number('+hoopView+'.getElementById("time").textContent)<60'));
+        const shot=await waitFor(()=>locationOf(panel+'.querySelector("[data-arcade-action=action]")'));
+        await touch('touchStart',[shot]);
+        await sleep(700);
+        await touch('touchEnd',[]);
+        console.log('PASS HOOPS shoot button receives a touch hold and release');
+
       } else {
         await waitFor(()=>evaluate('(() => {const p='+panel+';return [...p.querySelectorAll("canvas")].some(c=>c.getClientRects().length>0)||[...p.querySelectorAll("div")].some(d=>d.shadowRoot?.querySelector("canvas"));})()'));
       }
