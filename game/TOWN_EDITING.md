@@ -9,6 +9,8 @@ Open `game/town_scenery.tscn` in Godot for fixed placements. It is the same scen
 
 - Town signs use Blender-authored GLB instances named **SignArt**. Edit the adjacent Label3D for wording, or move the sign parent to move the face and lettering together. The signs add no lights or collisions. Rebuild the shapes with `blender --background --factory-startup --python game/town_assets/willowbrook-signs/build_town_signs.py`.
 
+- The **Hills** group instances three original Blender ridge meshes. Move or rotate their scene roots outside Town's playable bounds, keeping the ferry's sightline open. Rebuild them with `blender --background --factory-startup --python game/town_assets/willowbrook-ridges/build_town_ridges.py`.
+
 After importing the project, verify the edited scene and its routes:
 
 ```sh
