@@ -1,11 +1,14 @@
-"""Rebuild Willowbrook's open-roof Town Car with Blender's Python runner."""
+"""Rebuild Willowbrook's hatchback and convertible with Blender's Python runner."""
 import math
 import sys
 from pathlib import Path
 import bpy
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-out = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
+args = sys.argv[sys.argv.index("--") + 1:]
+out = Path(args[0]).resolve()
+closed = args[1] == "hatchback"
+assert args[1] in {"hatchback", "convertible"}
 out.mkdir(parents=True, exist_ok=True)
 
 def material(name, color, roughness=.6):
@@ -17,7 +20,7 @@ def material(name, color, roughness=.6):
     shader.inputs["Roughness"].default_value = roughness
     return m
 
-paint = material("Apricot enamel", (.75, .29, .13), .36)
+paint = material("Lagoon enamel" if closed else "Apricot enamel", ((.10, .50, .42) if closed else (.75, .29, .13)), .36)
 cream = material("Buttercream trim", (.91, .76, .48), .46)
 rubber = material("Tire charcoal", (.033, .041, .055))
 cabin = material("Cocoa upholstery", (.15, .074, .055))
@@ -68,13 +71,40 @@ def pivot(name, position, parent=None):
 # +Y front in Blender becomes -Z front in Godot; tires meet the ground at 0.
 loft("Rounded lower body", [( .31,.64,1.53,.17,0),(.43,.75,1.69,.18,0),(.65,.79,1.72,.19,0),(.76,.75,1.67,.20,0)], paint)
 box("Sculpted hood",(0,1.11,.765),(1.47,1.02,.22),paint,.105,-.06)
-box("Hatch deck",(0,-1.25,.78),(1.47,.75,.26),paint,.12,.04)
+box("Hatch sill" if closed else "Rear deck",(0,-1.25,.78),(1.47,.75,.26),paint,.12,.04)
 box("Front bumper",(0,1.69,.36),(1.44,.25,.18),cream,.078)
 box("Rear bumper",(0,-1.69,.36),(1.44,.25,.18),cream,.078)
 box("Nose grille",(0,1.717,.575),(.54,.07,.15),rubber,.044)
 box("Rear badge",(0,-1.657,.71),(.33,.08,.15),plate,.04)
-box("Windshield frame",(0,.61,1.01),(1.34,.11,.37),cream,.055,.37)
-box("Windshield glass",(0,.649,1.017),(1.21,.064,.265),glass,.03,.37)
+if not closed:
+    box("Windshield frame",(0,.61,1.01),(1.34,.11,.37),cream,.055,.37)
+    box("Windshield glass",(0,.649,1.017),(1.21,.064,.265),glass,.03,.37)
+else:
+    pane = material("Transparent sea glass", (.20,.45,.51),.24)
+    pane.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = .22
+    def beam(name, a, b, width):
+        from mathutils import Vector
+        a,b = Vector(a),Vector(b)
+        part=box(name,(a+b)/2,(width,width,(b-a).length),paint,.022)
+        part.rotation_euler=(b-a).to_track_quat("Z","Y").to_euler()
+    def window(name, corners):
+        mesh=bpy.data.meshes.new(name)
+        mesh.from_pydata(corners,[],[(0,1,2,3)])
+        mesh.update()
+        obj=bpy.data.objects.new(name,mesh)
+        bpy.context.collection.objects.link(obj)
+        finish(obj,pane)
+    # An actual hollow glasshouse rather than painted windows on a solid block.
+    floor = [(-.73,-1.57,.84),(.73,-1.57,.84),(.73,.83,.88),(-.73,.83,.88)]
+    roof = [(-.65,-1.34,1.71),(.65,-1.34,1.71),(.65,.39,1.71),(-.65,.39,1.71)]
+    loft("Rounded hatchback roof",[(1.68,.67,.91,.14,-.49),(1.76,.66,.91,.15,-.49),(1.82,.61,.86,.15,-.49)],cream)
+    for i in range(4):
+        j=(i+1)%4
+        beam("Corner pillar",floor[i],roof[i],.105)
+        window(["Rear hatch glass","Right door glass","Windscreen","Left door glass"][i],[floor[i],floor[j],roof[j],roof[i]])
+    for sign in [-1,1]:
+        beam("Door pillar",(sign*.73,-.57,.85),(sign*.65,-.56,1.73),.075)
+    box("Hatch handle",(0,-1.605,.87),(.29,.07,.06),cream,.024)
 for sign, side in [(-1,"Left"),(1,"Right")]:
     box(side+" beltline",(sign*.727,-.105,.75),(.18,1.26,.27),paint,.075)
     box(side+" cream stripe",(sign*.793,-.085,.735),(.036,1.23,.070),cream,.017)
@@ -83,7 +113,16 @@ for sign, side in [(-1,"Left"),(1,"Right")]:
     box(side+" headlamp",(sign*.558,1.662,.706),(.335,.18,.18),head,.075)
     box(side+" taillamp",(sign*.554,-1.638,.72),(.255,.13,.17),tail,.048)
     box(side+" seat base",(sign*.43,-.052,.762),(.48,.53,.11),cabin,.05)
-    box(side+" seat back",(sign*.43,-.36,.855),(.48,.16,.37),cabin,.055,.17)
+    box(side+" seat back",(sign*.43,-.36,.855),(.48,.16,.30),cabin,.052,.17)
+
+# Both variants have a small dashboard and a real steering wheel on the driver side.
+box("Dashboard",(0,.59,.85),(1.28,.31,.12),cabin,.045)
+bpy.ops.mesh.primitive_torus_add(major_segments=16,minor_segments=6,location=(-.48,.43,.99),major_radius=.128,minor_radius=.024)
+steering=bpy.context.object
+steering.name="Steering wheel"
+steering.rotation_euler.x=.91
+finish(steering,rubber)
+box("Steering wheel spoke",(-.48,.43,.99),(.20,.028,.04),rubber,.012)
 
 def cylinder(name, parent, pos, radius, depth, mat, bevel):
     bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=radius, depth=depth)
@@ -126,4 +165,4 @@ for name, parts in groups.items():
 for spin in [o for o in bpy.context.scene.objects if o.name.startswith("Spin")]:
     batch_by_material(list(spin.children))
 bpy.ops.object.select_all(action="DESELECT")
-bpy.ops.export_scene.gltf(filepath=str(out/"town-hatchback.glb"),export_format="GLB",export_yup=True)
+bpy.ops.export_scene.gltf(filepath=str(out/("town-"+args[1]+".glb")),export_format="GLB",export_yup=True)

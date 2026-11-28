@@ -2,10 +2,14 @@ extends SceneTree
 
 const VEHICLES = preload("res://game/vehicles/town_vehicles.gd")
 const PLAYER = preload("res://game/player.gd")
+const SESSION = preload("res://game/network/session.gd")
 
-class Wallet extends Node:
+class Wallet extends Node3D:
 	var profile := {"stars":120,"fish":["goldfish"]}
 	var allow_commit := true
+	var vehicle_view: Node
+	func car_for_peer(id: String) -> CharacterBody3D:
+		return vehicle_view.rendered_car(id)
 	func profile_snapshot() -> Dictionary:
 		return profile.duplicate(true)
 	func profile_commit(next: Dictionary) -> bool:
@@ -13,11 +17,14 @@ class Wallet extends Node:
 			return false
 		profile = next.duplicate(true)
 		return true
+	func _reset_input_context() -> void:
+		pass
 
 class VehicleFeed extends Node:
 	var rows: Array[Dictionary] = []
+	var own: Variant
 	func town_vehicle_state() -> Dictionary:
-		return {"rows": rows}
+		return {"rows": rows, "self": own}
 
 
 var failures := 0
@@ -76,17 +83,18 @@ func _run() -> void:
 	_check(visual != null and hub != null, "Starter car imports the authored model and wheel pivots")
 	_check((car.get_node("VehicleCollision").shape as BoxShape3D).size == Vector3(1.9,1.03,3.62), "Vehicle collider is unchanged")
 	body.position = car.position + Vector3(0,0,1.3)
-	_check(module.interaction_prompt()=="Drive My Car" and module.interact() and module.hides_avatar(),"Purchased car becomes drivable")
+	_check(module.interaction_prompt()=="Drive My Car" and module.interact() and module.vehicle_sitting() and avatar.visible,"Purchased car becomes drivable with a visible seated driver")
 	var start := car.position
 	for i in 10:
 		module.step_drive(1.0,0.0,0.1)
 	_check(car.position.x < start.x-2.0,"Car drives along its road")
 	_check(hub != null and not is_zero_approx(hub.rotation.x), "Native drive spins the same parked car's wheels")
 	_check(car.get_node_or_null("HatchbackVisual") == visual, "Mounting does not replace starter art")
+	_check(body.global_position.is_equal_approx(car.to_global(VEHICLES.car_seat_offset("driver"))), "Native driver follows the visible seat")
 	for i in 28:
 		module.step_drive(0.0,0.0,0.1)
 	var parked_at := car.position
-	_check(module.interact() and not module.is_driving(),"Car can park and driver can exit")
+	_check(module.interact() and not module.is_driving() and avatar.visible and not module.vehicle_sitting(),"Car can park and driver gets out visibly")
 	_check(is_equal_approx(float(wallet.profile.ownedCar.x),parked_at.x),"Parking persists the car position")
 	body.position = VEHICLES.LOT
 	module.interact()
@@ -102,8 +110,9 @@ func _run() -> void:
 	world.add_child(feed)
 	reloaded._shared = feed
 	feed.rows = [
-		{"id":"starter", "kind":"car", "tier":0, "x":19.0, "z":11.0, "yaw":0.0},
-		{"id":"blue", "kind":"car", "tier":1, "x":23.0, "z":11.0, "yaw":0.0}
+		{"id":"starter", "kind":"car", "tier":0, "x":19.0, "z":11.0, "yaw":0.0, "speed":0.0},
+		{"id":"convertible", "kind":"car", "tier":1, "x":23.0, "z":11.0, "yaw":0.0, "speed":0.0},
+		{"id":"sport", "kind":"car", "tier":2, "x":27.0, "z":11.0, "yaw":0.0}
 	]
 	reloaded._sync_shared(0.1)
 	var observed: CharacterBody3D = reloaded._shared_bodies["starter"]
@@ -113,15 +122,52 @@ func _run() -> void:
 	_check(parked_visual != null and front != null and remote_hub != null, "Shared parked starter uses the wheel rig")
 	feed.rows[0].merge({"driver": {}, "passenger": {}, "z":10.5, "yaw":-0.15}, true)
 	feed.rows[1]["driver"] = {}
+	feed.rows[2]["driver"] = {}
 	reloaded._sync_shared(0.1)
 	_check(parked_visual != null and parked_visual.visible and observed.get_node_or_null("OpenCabin") == null, "Observed occupied starter stays in its parked art")
 	_check(remote_hub != null and remote_hub.rotation.x < 0.0 and front != null and front.rotation.y < 0.0, "Observed forward turn animates both wheel axes")
-	_check(reloaded._shared_bodies["blue"].get_node("OpenCabin").visible, "Unchanged blue tier still uses its occupied art")
+	var convertible := reloaded.rendered_car("convertible")
+	var drop_top: Node3D = convertible.get_node_or_null("HatchbackVisual")
+	_check(reloaded.rendered_car("starter") == observed and drop_top != null and drop_top.visible and convertible.get_node_or_null("OpenCabin") == null, "Convertible keeps its authored art when occupied")
+	_check(reloaded.rendered_car("sport") == null and reloaded._shared_bodies["sport"].get_node("OpenCabin").visible, "Unchanged sport tier keeps its legacy occupied art")
+	for car_id in ["convertible", "starter"]:
+		var shared_car := reloaded.rendered_car(car_id)
+		for seat in ["driver", "passenger"]:
+			feed.own = {"car": car_id, "seat": seat}
+			reloaded._sync_shared(0.1)
+			_check(avatar.visible and reloaded.vehicle_sitting() and body.global_position.is_equal_approx(shared_car.to_global(VEHICLES.car_seat_offset(seat))), "Shared %s %s remains visible in the correct seat" % [car_id,seat])
+			feed.own = null
+			reloaded._sync_shared(0.1)
+			_check(avatar.visible and not reloaded.vehicle_sitting(), "Exiting the shared car restores standing")
 	if remote_hub != null:
 		var roll := remote_hub.rotation.x
 		feed.rows[0].merge({"driver": null, "passenger": null, "z":22.0}, true)
 		reloaded._sync_shared(0.1)
 		_check(is_equal_approx(remote_hub.rotation.x, roll), "Parking recall snap does not spin the wheels")
+	wallet.vehicle_view = reloaded
+	var observer := SESSION.new()
+	world.add_child(observer)
+	observer.zone = "town"
+	observer._bound = wallet
+	observer._ghost_root = Node3D.new()
+	world.add_child(observer._ghost_root)
+	for car_id in ["starter", "convertible"]:
+		var watched := reloaded.rendered_car(car_id)
+		observer.rows = {
+			21: {"position":Vector3.ZERO,"yaw":0.0,"grounded":true,"moving":false,"alias":"Driver","vehicleSeat":true,"carRide":car_id,"carSeat":"driver"},
+			22: {"position":Vector3.ZERO,"yaw":0.0,"grounded":true,"moving":false,"alias":"Guest","character":"female-a","vehicleSeat":true,"carRide":car_id,"carSeat":"passenger"}
+		}
+		observer._draw_ghosts(0.1)
+		var driver_model: Node3D = observer._ghosts[21].model
+		var guest_model: Node3D = observer._ghosts[22].model
+		_check(driver_model.visible and guest_model.visible and driver_model.global_position.distance_to(guest_model.global_position) > 0.6, "An observer sees both %s riders at separate seats" % car_id)
+		watched.position += Vector3(-.3,0,.1)
+		watched.rotation.y += 0.2
+		observer._draw_ghosts(0.1)
+		_check(guest_model.global_position.is_equal_approx(watched.to_global(Vector3(.34,.58,.06))), "Observed passenger follows the rendered car through a turn")
+		observer.rows[22].merge({"carRide":"","vehicleSeat":false},true)
+		observer._draw_ghosts(0.1)
+		_check(guest_model.position.is_zero_approx() and guest_model.scale.is_equal_approx(Vector3.ONE*2.5), "Observer restores walking model when passenger exits")
 	print("Town vehicle checks: ", failures, " failures")
 	quit(failures)
 
