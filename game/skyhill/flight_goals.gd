@@ -4,6 +4,7 @@ const ROUTE_NAMES := ["Meadow rings", "Ridge rings"]
 const NOTES := [523.25,587.33,659.25,698.46,783.99,880.0,987.77,1046.50]
 const BULLSEYE_RADIUS := 4.0
 const GREAT_RADIUS := 9.0
+@onready var sparkle: CPUParticles3D = $LandingSparkle
 var routes: Array[Array] = []
 var next := [0,0]
 var _original_materials: Array[Material] = []
@@ -11,6 +12,10 @@ var _preview_materials: Array[Material] = []
 var _chime := AudioStreamPlayer.new()
 var _tones: Array[AudioStreamWAV] = []
 var landing_text := ""
+var bullseye := false
+var landing_celebrated := false
+var _endings: Array[AudioStreamWAV] = []
+var _landing_chord: AudioStreamWAV
 
 func _ready() -> void:
 	for route: Node3D in [$MeadowTrail,$RidgeTrail]:
@@ -29,13 +34,24 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		for frequency in NOTES:
 			_tones.append(_make_note(float(frequency)))
+		for rings in routes:
+			var last := clampi(rings.size() - 1, 0, NOTES.size() - 1)
+			_endings.append(_make_note(float(NOTES[last]), true))
+		_landing_chord = _make_note(392.0, true)
 		_chime.volume_db = -15.0
 	add_child(_chime)
 	reset_flight()
 
-func reset_flight() -> void:
+func silence() -> void:
 	_chime.stop()
+	sparkle.emitting = false
+	sparkle.hide()
+
+func reset_flight() -> void:
+	silence()
 	landing_text = ""
+	bullseye = false
+	landing_celebrated = false
 	for i in routes.size():
 		next[i] = 0
 		_refresh_trail(i)
@@ -65,7 +81,7 @@ func step_segment(from: Vector3, to: Vector3) -> bool:
 				break
 			low_t = hit
 			if next[i] < _tones.size():
-				_chime.stream = _tones[next[i]]
+				_chime.stream = _endings[i] if next[i] + 1 == routes[i].size() else _tones[next[i]]
 				_chime.play()
 			next[i] += 1
 			_refresh_trail(i)
@@ -83,22 +99,37 @@ static func segment_hit(from: Vector3, to: Vector3) -> float:
 
 func score_touchdown(at: Vector3, target: Vector3) -> void:
 	var offset := Vector2(at.x-target.x,at.z-target.z).length()
-	if offset <= BULLSEYE_RADIUS:
+	bullseye = offset <= BULLSEYE_RADIUS
+	if bullseye:
 		landing_text = "Bullseye landing!"
 	elif offset <= GREAT_RADIUS:
 		landing_text = "Great landing!"
 	else:
 		landing_text = "Nice landing!"
 
-func _make_note(frequency: float) -> AudioStreamWAV:
+func celebrate_landing(world_target: Vector3) -> void:
+	if not bullseye or landing_celebrated:
+		return
+	landing_celebrated = true
+	sparkle.global_position = world_target + Vector3.UP * .22
+	sparkle.show()
+	sparkle.restart()
+	sparkle.emitting = true
+	if _landing_chord != null:
+		_chime.stream = _landing_chord
+		_chime.play()
+
+func _make_note(frequency: float, chord := false) -> AudioStreamWAV:
 	const RATE := 22050
 	var pcm := PackedByteArray()
-	var samples := int(RATE * .17)
+	var samples := int(RATE * (.47 if chord else .17))
 	pcm.resize(samples * 2)
 	for i in samples:
 		var t := float(i)/RATE
 		var envelope := minf(1.0,t*170.0)*pow(1.0-float(i)/samples,2.2)
 		var value := sin(TAU*frequency*t)*.65 + sin(TAU*frequency*t*2.0)*.18
+		if chord:
+			value = value * .60 + sin(TAU*frequency*1.259921*t)*.19 + sin(TAU*frequency*1.498307*t)*.15
 		pcm.encode_s16(i*2,roundi(value*envelope*32767.0))
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
