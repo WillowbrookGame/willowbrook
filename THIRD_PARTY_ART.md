@@ -88,3 +88,7 @@ The GLBs in `game/town_assets/willowbrook-signs/` are original Willowbrook art, 
 ## Willowbrook Town skyline kit
 
 The GLBs in `game/town_assets/willowbrook-ridges/` are original Willowbrook art, generated in Blender by the adjacent `build_town_ridges.py`. The meshes use vertex colors and no third-party textures.
+
+## Willowbrook Town cars
+
+The hatchback and convertible GLBs in `game/vehicles/art/` are original art generated in Blender by the adjacent `build_town_hatchback.py`. They use simple materials and no third-party models or textures.

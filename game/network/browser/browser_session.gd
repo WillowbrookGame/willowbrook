@@ -233,9 +233,12 @@ func _on_web_message(m: Dictionary) -> void:
 					_bound.sync_town_rides(m.playground)
 			var visible: Array = []
 			var scooter_drivers := {}
+			var car_seats := {}
 			for body: Dictionary in _town_vehicle_state.get("rows",[]):
 				if body.get("kind")=="scooter" and body.get("driver")!=null:
 					scooter_drivers[str(body.id)]=int(body.driver)
+				elif body.get("kind")=="car":
+					car_seats[str(body.id)]=body
 			for row: Variant in m.get("players",[]):
 				if not row is Dictionary or row.get("zone") != zone:
 					continue
@@ -244,7 +247,12 @@ func _on_web_message(m: Dictionary) -> void:
 				var scooter_id := str(seat.get("car","")) if seat is Dictionary and seat.get("seat")=="driver" else ""
 				if not scooter_drivers.has(scooter_id) or scooter_drivers[scooter_id]!=int(row.id):
 					scooter_id=""
-				visible.append({"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"character":AVATAR_CATALOG.sanitize(row.get("character")),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+				var car_id := str(seat.get("car","")) if seat is Dictionary else ""
+				var seat_role := str(seat.get("seat","")) if seat is Dictionary else ""
+				var car: Dictionary = car_seats.get(car_id,{})
+				if seat_role not in ["driver","passenger"] or car.get(seat_role)!=row.id:
+					car_id=""
+				visible.append({"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"character":AVATAR_CATALOG.sanitize(row.get("character")),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
 		"playground":
 			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("town_ride_error"):

@@ -7,12 +7,11 @@ const LOT := Vector3(19,0,3)
 const BAY := Vector3(-20,0,5)
 const SCOOTER_SPOTS := [Vector3(-22,0.08,3.5),Vector3(-20,0.08,3.5),Vector3(-18,0.08,3.5)]
 const CAR_PARK := Vector3(19,0.10,11.25)
-const CAR_PATHS := [
-	preload("res://game/town_assets/kenney-cars/sedan.glb"),
-	preload("res://game/town_assets/kenney-cars/sedan.glb"),
-	preload("res://game/town_assets/kenney-cars/sedan-sports.glb"),
-]
-const CAR_NAMES := ["Town Car","Blue Town Car","Sporty Car"]
+const HATCHBACK_VISUAL = preload("res://game/vehicles/hatchback_visual.gd")
+const STARTER_CAR := 0
+const CONVERTIBLE := 1
+const SPORTY_CAR_ART = preload("res://game/town_assets/kenney-cars/sedan-sports.glb")
+const CAR_NAMES := ["Town Hatchback","Town Convertible","Sporty Car"]
 const COSTS := [30,60,100]
 const VEHICLE_LAYER := 2
 const SCOOTER_RIDER = preload("res://game/vehicles/scooter_rider.gd")
@@ -76,7 +75,7 @@ func is_driving() -> bool:
 
 
 func hides_avatar() -> bool:
-	return _shared == null and is_driving() and not bool(driven.get_meta("scooter"))
+	return _shared == null and is_driving() and not bool(driven.get_meta("scooter")) and not _has_authored_art(driven)
 
 
 func is_modal_open() -> bool:
@@ -173,8 +172,26 @@ func rendered_scooter(id: String) -> Node3D:
 	var body: Node3D = _shared_bodies.get(id)
 	return body if is_instance_valid(body) and bool(body.get_meta("scooter",false)) else null
 
-func shared_vehicle_sitting() -> bool:
-	return _shared != null and not _shared_seat.is_empty() and scooter_mount() == null
+func rendered_car(id: String) -> CharacterBody3D:
+	var body: CharacterBody3D = _shared_bodies.get(id)
+	return body if is_instance_valid(body) and _has_authored_art(body) else null
+
+
+func fit_car_rider_pose() -> void:
+	if is_driving() and _has_authored_art(driven):
+		HATCHBACK_VISUAL.fit_pose(avatar,_shared_seat != "passenger")
+
+
+func vehicle_sitting() -> bool:
+	return is_driving() and scooter_mount() == null and not hides_avatar()
+
+
+func _has_authored_art(body: CharacterBody3D) -> bool:
+	return int(body.get_meta("tier",-1)) in [STARTER_CAR, CONVERTIBLE]
+
+
+static func car_seat_offset(seat: String) -> Vector3:
+	return Vector3(.50 if seat == "passenger" else -.50,.40,0)
 
 func _shared_action(op: String, fields: Dictionary = {}) -> bool:
 	if Time.get_ticks_msec() < _shared_action_until: return true
@@ -203,6 +220,7 @@ func _release_shared(at: Vector3) -> void:
 	player.movement_locked=false
 	player.set_physics_process(true)
 	avatar.rotation.y=_old_avatar_yaw
+	HATCHBACK_VISUAL.clear_rider(avatar)
 	avatar.show()
 
 func _make_open_car(body: CharacterBody3D, tier: int) -> void:
@@ -240,11 +258,15 @@ func _sync_shared(delta: float) -> void:
 			body=_make_vehicle(scooter,at,float(raw.yaw),tier)
 			body.set_meta("sharedId",id)
 			_shared_bodies[id]=body
-			if not scooter: _make_open_car(body,tier)
+			if not scooter and not _has_authored_art(body): _make_open_car(body,tier)
 		else:
-			body.position=at if body.position.distance_to(at)>5.0 else body.position.lerp(at,blend)
-			body.rotation.y=lerp_angle(body.rotation.y,float(raw.yaw),blend)
-		if not scooter:
+			var previous := body.position
+			var previous_yaw := body.rotation.y
+			var snapped := previous.distance_to(at) > 5.0
+			body.position=at if snapped else previous.lerp(at,blend)
+			body.rotation.y=lerp_angle(previous_yaw,float(raw.yaw),blend)
+			_animate_car(body,previous,previous_yaw,delta,snapped)
+		if not scooter and not _has_authored_art(body):
 			var occupied: bool = raw.get("driver")!=null or raw.get("passenger")!=null
 			body.get_child(1).visible=not occupied
 			body.get_node("OpenCabin").visible=occupied
@@ -267,9 +289,11 @@ func _sync_shared(delta: float) -> void:
 			_enter_vehicle(body)
 			_shared_seat=own.seat
 			if _shared_seat=="passenger": _note("Riding along. The driver controls this car.")
-		var offset := Vector3(-.50 if _shared_seat=="driver" else .50,.40,0) if not bool(body.get_meta("scooter")) else Vector3(0,.18,0)
+		var offset := car_seat_offset(_shared_seat) if not bool(body.get_meta("scooter")) else Vector3(0,.18,0)
 		player.global_position=body.to_global(offset)
 		avatar.rotation.y=wrapf(body.rotation.y-player.rotation.y+_old_avatar_yaw,-PI,PI)
+		if _has_authored_art(body):
+			HATCHBACK_VISUAL.present_rider(avatar,body,_shared_seat)
 		speed=float(_shared_rows[own.car].speed)
 	elif is_driving():
 		_release_shared(player.global_position+Vector3(1.5,0,0))
@@ -288,6 +312,8 @@ func step_drive(throttle: float, steer: float, delta: float) -> void:
 	var dt := minf(delta,0.2)
 	var steps := maxi(1,ceili(dt/0.025))
 	var step := dt / steps
+	var previous := driven.position
+	var previous_yaw := driven.rotation.y
 	for i in steps:
 		speed = clampf(speed+throttle*7.0*step,-3.5 if scooter else -4.0,7.0 if scooter else 10.0)
 		if is_zero_approx(throttle):
@@ -302,9 +328,15 @@ func step_drive(throttle: float, steer: float, delta: float) -> void:
 			speed = 0.0
 		elif driven.move_and_collide(motion) != null:
 			speed = 0.0
-	player.global_position = driven.global_position + Vector3.UP*(0.22 if scooter else 0.53)
-	if scooter:
+	_animate_car(driven,previous,previous_yaw,dt)
+	if not scooter and _has_authored_art(driven):
+		player.global_position = driven.to_global(car_seat_offset("driver"))
+	else:
+		player.global_position = driven.global_position + Vector3.UP*(0.22 if scooter else 0.53)
+	if scooter or _has_authored_art(driven):
 		avatar.rotation.y = wrapf(driven.rotation.y-player.rotation.y+_old_avatar_yaw,-PI,PI)
+	if _has_authored_art(driven):
+		HATCHBACK_VISUAL.present_rider(avatar,driven,"driver")
 
 
 static func steer_rate(current_speed: float,scooter: bool) -> float:
@@ -367,7 +399,10 @@ func _enter_vehicle(vehicle: CharacterBody3D) -> void:
 	player.collision_mask = 0
 	if hides_avatar():
 		avatar.hide()
-	player.global_position = driven.global_position + Vector3.UP*(0.53 if hides_avatar() else 0.22)
+	if _shared == null and _has_authored_art(driven):
+		player.global_position = driven.to_global(car_seat_offset("driver"))
+	else:
+		player.global_position = driven.global_position + Vector3.UP*(0.53 if hides_avatar() else 0.22)
 	_note("Drive with WASD or the touch thumbstick. Stop before getting off.")
 
 
@@ -397,6 +432,7 @@ func _exit_vehicle() -> void:
 	player.movement_locked = false
 	player.set_physics_process(true)
 	avatar.rotation.y = _old_avatar_yaw
+	HATCHBACK_VISUAL.clear_rider(avatar)
 	avatar.show()
 
 
@@ -468,8 +504,22 @@ func _make_vehicle(scooter: bool, at: Vector3, yaw: float, tier: int = -1) -> Ch
 	return body
 
 
+func _animate_car(body: CharacterBody3D, previous: Vector3, previous_yaw: float, delta: float, snapped := false) -> void:
+	var visual := body.get_node_or_null("HatchbackVisual") as HATCHBACK_VISUAL
+	if visual == null:
+		return
+	var travel := 0.0 if snapped else -(body.position - previous).dot(body.basis.z)
+	visual.animate_motion(travel,angle_difference(previous_yaw,body.rotation.y),delta)
+
+
 func _make_car_art(body: CharacterBody3D,tier: int) -> void:
-	var art := CAR_PATHS[tier].instantiate() as Node3D
+	if _has_authored_art(body):
+		var visual := HATCHBACK_VISUAL.new()
+		visual.name = "HatchbackVisual"
+		visual.model = HATCHBACK_VISUAL.CONVERTIBLE if tier == CONVERTIBLE else HATCHBACK_VISUAL.HATCHBACK
+		body.add_child(visual)
+		return
+	var art := SPORTY_CAR_ART.instantiate() as Node3D
 	body.add_child(art)
 	var bounds := AABB()
 	var first := true
@@ -484,10 +534,6 @@ func _make_car_art(body: CharacterBody3D,tier: int) -> void:
 		# The Kenney models face +Z; the driving basis points along -Z.
 		art.rotation.y += PI
 		art.position = Vector3(center.x,-bounds.position.y,center.z)*factor
-	if tier == 1:
-		# Built-in blue trim; leave imported material and textures shared.
-		_box_art(body,Vector3(0,0.20,-1.65),Vector3(1.25,0.13,0.29),Color("#4f96de"))
-		_box_art(body,Vector3(0,0.20,1.65),Vector3(1.25,0.13,0.29),Color("#4f96de"))
 
 
 func _make_scooter_art(body: CharacterBody3D) -> void:

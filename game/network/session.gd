@@ -396,6 +396,7 @@ func _process(delta: float) -> void:
 
 const PET_CATALOG = preload("res://game/pets/catalog.gd")
 const PET_ACTORS = preload("res://game/pets/actors.gd")
+const CAR_VISUAL = preload("res://game/vehicles/hatchback_visual.gd")
 
 func _presence_motion() -> Vector2:
 	if zone == "reef" and is_instance_valid(_bound) and _bound.has_method("network_presence_motion"):
@@ -471,10 +472,24 @@ func _draw_ghosts(delta: float) -> void:
 				animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 			SCOOTER_RIDER.clear(model)
 			model.position = Vector3(0,-.02625*model.scale.y,.02875*model.scale.z) if sitting else Vector3.ZERO
+		var car_id: String = row.get("carRide","") if zone == "town" else ""
+		var car: Node3D = _bound.car_for_peer(car_id) if not car_id.is_empty() and is_instance_valid(_bound) and _bound.has_method("car_for_peer") else null
+		var was_in_car := model.has_meta("pre_car_scale")
+		if is_instance_valid(car):
+			CAR_VISUAL.present_rider(model,car,row.carSeat)
+			model.rotation.y = wrapf(PI+car.rotation.y-ghost.rotation.y,-PI,PI)
+		else:
+			CAR_VISUAL.clear_rider(model)
 		var clip := "idle" if standing else ("sit" if sitting or row.get("vehicleSeat",false) else ("fall" if not row.grounded else ("walk" if row.moving else "idle")))
 		if animator.current_animation != clip and animator.has_animation(clip):
 			animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 			animator.play(clip, 0.0 if standing else .1)
+		if is_instance_valid(car):
+			animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			animator.advance(delta)
+			CAR_VISUAL.fit_pose(model,row.carSeat=="driver")
+		elif was_in_car and not standing:
+			animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 		if standing:
 			animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			if not model.has_meta(SCOOTER_RIDER.ACTIVE):

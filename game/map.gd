@@ -529,7 +529,7 @@ func _physics_process(delta: float) -> void:
 			next_clip = "idle" if room != null and room.get("rest_pose") == "lie" else "sit"
 		elif scooter != null:
 			next_clip = "idle"
-		elif vehicles != null and vehicles.shared_vehicle_sitting():
+		elif vehicles != null and vehicles.vehicle_sitting():
 			next_clip = "sit"
 		elif playground != null and not playground.ride.is_empty():
 			next_clip = playground.animation_name()
@@ -543,6 +543,8 @@ func _physics_process(delta: float) -> void:
 			if not arena_avatar.has_meta(SCOOTER_RIDER.ACTIVE):
 				arena_animation.advance(0.0)
 			SCOOTER_RIDER.present(arena_avatar,scooter.to_global(SCOOTER_RIDER.STAND))
+		if vehicles != null:
+			vehicles.fit_car_rider_pose()
 		if fishing_ui != null:
 			fishing_ui.tick(delta,arena_avatar.visible)
 		if vehicles != null and vehicles.hides_avatar():
@@ -552,6 +554,10 @@ func _physics_process(delta: float) -> void:
 func fit_town_activity_weather(y: float, scale: float) -> void:
 	_activity_weather_y=y
 	if _weather_badge!=null: _weather_badge.position=Vector2(12,y)*scale
+
+func car_for_peer(id: String) -> CharacterBody3D:
+	return vehicles.rendered_car(id) if vehicles != null else null
+
 
 func scooter_for_peer(id: String) -> Node3D:
 	return vehicles.rendered_scooter(id) if vehicles != null else null
