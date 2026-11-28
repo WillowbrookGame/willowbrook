@@ -1,5 +1,7 @@
 [gd_scene format=4]
 
+[ext_resource type="PackedScene" path="res://game/beach_art/seabirds/beach_seabirds.tscn" id="wb_beach_birds"]
+
 [ext_resource type="PackedScene" path="res://game/beach_base.tscn" id="1_r52te"]
 [ext_resource type="Texture2D" path="res://game/beach_art/beach-town-backdrop/town-from-beach.png" id="2_k8duq"]
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-fishing/Dock_Long.glb" id="3_pr8pi"]
@@ -1147,3 +1149,5 @@ collision_mask = 0
 
 [node name="BoxCollision" type="CollisionShape3D" parent="IslandBoundaries/LandwardEdge" unique_id=1414261548]
 shape = SubResource("BoxShape3D_djg38")
+
+[node name="BeachSeabirds" parent="." instance=ExtResource("wb_beach_birds")]
