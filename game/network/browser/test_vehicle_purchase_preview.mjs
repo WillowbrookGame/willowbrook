@@ -1,3 +1,4 @@
+import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -46,12 +47,16 @@ try{
  server=await startLocalServer(options);
  const a=await connect(users[0]),b=await connect(users[1]);
  snapshot(a.welcome.progress,200,-1);snapshot(b.welcome.progress,25,-1);
- assert.match((await a.action(op('buy',-1,'outside'))).error,/Walk/);
- a.move(19,3);b.move(19,3);
+ a.move(19,3);
+ assert.match((await a.action(op('buy',-1,'old-lot'))).error,/Walk/);
+ await new Promise(r=>setTimeout(r,55));
+ a.move(carLot.x-2.2,-2.55);b.move(carLot.x,carLot.z);
  const buy=op('buy',-1,'buy');const upgrade=op('upgrade',0,'blue');
  snapshot(await a.action(buy),170,0);
  assert.match((await a.action(buy)).text,/already saved/);
  assert.match((await a.action(op('upgrade',0,'buy'))).error,/different offer/);
+ await new Promise(r=>setTimeout(r,55));
+ a.move(carLot.x+2.2,-2.55);
  snapshot(await a.action(upgrade),110,1);
  snapshot(await a.action(op('upgrade',1,'sport')),10,2);
  assert.match((await a.action(op('upgrade',1,'old-tier'))).error,/selection changed/);
@@ -62,7 +67,7 @@ try{
  await close();server=await startLocalServer(options);
  const restored=await connect(users[0]),other=await connect(users[1]);
  snapshot(restored.welcome.progress,10,2);snapshot(other.welcome.progress,25,-1);
- restored.move(19,3);snapshot(await restored.action(upgrade),10,2);
+ restored.move(carLot.x,carLot.z);snapshot(await restored.action(upgrade),10,2);
  await new Promise(r=>setTimeout(r,55));
  restored.move(20,49);
  restored.send({type:'progress',action:'tendGarden'});

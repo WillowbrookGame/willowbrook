@@ -2,6 +2,7 @@ extends Node3D
 ## Physical outdoor neighbors. TownProgression owns conversations and job state.
 const PROX = preload("res://game/npc_proximity.gd")
 const TALK_RANGE := 3.65
+const ROUTES = preload("res://game/town_routes.gd")
 # Stage platform top is 0.421m after fitted asset scale/offset.
 # Raise only the visible actor; dialogue, approach and collision stay anchored.
 const STAGE_HOST_ART_LIFT := .39
@@ -15,7 +16,7 @@ const ROLES := [
 		"avatar":"female-d","yaw":-PI/2.0,"radius":1.7,"color":Color("#638a67")},
 	{"id":"singing","label":"Stage host","where":Vector3(49,0.05,-49),"talk":Vector3(49,0,-47.5),
 		"avatar":"male-e","yaw":0.0,"radius":1.7,"color":Color("#a468b6")},
-	{"id":"car_lot","label":"Car dealer","where":Vector3(19,0.05,-0.8),"talk":Vector3(19,0,3),
+	{"id":"car_lot","label":"Car dealer","where":ROUTES.WILLOW_WHEELS_DEALER,"talk":ROUTES.WILLOW_WHEELS,
 		"avatar":"male-b","yaw":0.0,"radius":2.0,"color":Color("#608e9a")},
 ]
 
@@ -49,11 +50,20 @@ func nearby(player_position: Vector3) -> String:
 		var actor: Node3D = actors[role.id]
 		var target := actor.global_position
 		var distance := Vector2(player_position.x-target.x,player_position.z-target.z).length()
-		var own_body := actor.get_node("NeighborCollision") as CollisionObject3D
-		if distance < closest and PROX.visible_from(self,player_position,target,(4.3 if role.id == "car_lot" else TALK_RANGE),target,[own_body.get_rid()]):
+		if distance < closest and can_talk_to(role.id,player_position):
 			closest = distance
 			best = String(role.id)
 	return best
+
+func can_talk_to(id: String, player_position: Vector3) -> bool:
+	var actor: Node3D = actors.get(id)
+	if not is_instance_valid(actor):
+		return false
+	var target := actor.global_position
+	var own_body := actor.get_node("NeighborCollision") as CollisionObject3D
+	var radius := ROUTES.WILLOW_WHEELS_TALK_RANGE if id == "car_lot" else TALK_RANGE
+	return PROX.visible_from(self,player_position,target,radius,target,[own_body.get_rid()])
+
 
 func hire_in_reach(id: String, player_position: Vector3) -> bool:
 	var role: Dictionary = roles_by_id.get(id,{})

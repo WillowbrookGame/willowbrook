@@ -3,7 +3,8 @@ extends Node3D
 signal dialog_opened
 signal dialog_closed
 
-const LOT := Vector3(19,0,3)
+const ROUTES = preload("res://game/town_routes.gd")
+const LOT := ROUTES.WILLOW_WHEELS
 const BAY := Vector3(-20,0,5)
 const SCOOTER_SPOTS := [Vector3(-22,0.08,3.5),Vector3(-20,0.08,3.5),Vector3(-18,0.08,3.5)]
 const CAR_PARK := Vector3(19,0.10,11.25)
@@ -680,8 +681,20 @@ func _update_offer() -> void:
 	purchase.show()
 
 
+func _in_purchase_reach() -> bool:
+	if is_driving():
+		return false
+	if _planar_distance(player.position,LOT) <= 2.9:
+		return true
+	var neighbors := host.get_node_or_null("TownLayout/TownNpcs")
+	return neighbors != null and neighbors.can_talk_to("car_lot",player.global_position)
+
+
 func _purchase() -> void:
-	if not is_modal_open() or _planar_distance(player.position,LOT) > 2.9:
+	if not is_modal_open():
+		return
+	if not _in_purchase_reach():
+		_on_saved_purchase("Step closer to the dealer and try again.")
 		return
 	if _account_shop != null:
 		if _account_shop.vehicle_purchase():

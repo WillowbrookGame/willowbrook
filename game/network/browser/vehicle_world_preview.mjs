@@ -1,3 +1,4 @@
+import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import {readFileSync} from 'node:fs';
 
@@ -131,7 +132,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
    return {text:seat==='driver'?'Drive with WASD or the thumbstick. Release to stop.':'Riding along. Wait until stopped to get out.'};
   }
   if(m.operation==='recall'){
-   const dest=m.destination==='lot'&&distance(p,{x:19,z:3})<=3?parking(own):m.destination==='home'?ownedDriveway(p):null;
+   const dest=m.destination==='lot'&&distance(p,carLot)<=carLot.radius?parking(own):m.destination==='home'?ownedDriveway(p):null;
    if(!own||!fresh(p,now)||c||!dest||m.destination==='home'&&distance(p,dest)>5||own.driver!=null||own.passenger!=null||!open(dest.x,dest.z,own,4.4))
     return {error:'Walk to the lot or your own driveway. All car seats must be empty.'};
    const old={x:own.x,z:own.z,yaw:own.yaw};

@@ -30,7 +30,7 @@ const PLAYGROUND_ENTRIES := {
 const OUTDOOR_ROLES := {
 	"nursery": Vector3(-23,0,46.6), "park": Vector3(24,0,-26),
 	"singing": Vector3(49,0,-47.5), "job_board": Vector3(10,0,4),
-	"car_lot": Vector3(19,0,3), "scooter_bay": Vector3(-20,0,5),
+	"car_lot": ROUTES.WILLOW_WHEELS, "scooter_bay": Vector3(-20,0,5),
 }
 const BEACH_DOOR := ROUTES.BEACH_DOOR
 const BEACH_RETURN := ROUTES.BEACH_RETURN
