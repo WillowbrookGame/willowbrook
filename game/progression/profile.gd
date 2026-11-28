@@ -153,7 +153,7 @@ func starter_checklist(now: float = -1.0) -> Array[Dictionary]:
 	var hints := {
 		"cafe":"Find the snack tray in Sunny Cafe.",
 		"store":"Find the stock box inside Town Store.",
-		"park":"Find litter in the park east of the fountain.",
+		"park":"Find litter on the path west of the fountain.",
 		"garden":"Find the watering can at the southeast garden."
 	}
 	for id: String in _data.starterQuests:

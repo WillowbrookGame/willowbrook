@@ -20,7 +20,9 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="18_d4eno"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/planter.glb" id="19_54vcp"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/building-type-a.glb" id="20_j8teq"]
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/fountain.gltf" id="21_qatsl"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-fountain/willow-fountain.glb" id="21_qatsl"]
+[ext_resource type="Shader" path="res://game/town_assets/willowbrook-fountain/fountain_water.gdshader" id="wb_fountain_water"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-cleanup/park-recycling-bin.glb" id="wb_recycling_bin"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/bench.gltf" id="22_5sviy"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/street_lantern.gltf" id="23_0k1j1"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/lily_large.glb" id="24_vgk4m"]
@@ -296,6 +298,21 @@ size = Vector3(3, 0.11, 12)
 
 [sub_resource type="BoxMesh" id="BoxMesh_xhhcu"]
 size = Vector3(20, 0.11, 3)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_willow_pool"]
+shader = ExtResource("wb_fountain_water")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_willow_pool"]
+material = SubResource("ShaderMaterial_willow_pool")
+top_radius = 1.225
+bottom_radius = 1.225
+height = 0.012
+radial_segments = 24
+rings = 0
+cap_bottom = false
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_recycling_bin"]
+size = Vector3(0.76, 0.88, 0.6)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jw018"]
 size = Vector3(3.1, 0.7, 3.1)
@@ -2211,11 +2228,15 @@ mesh = SubResource("BoxMesh_xhhcu")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.999993, 0.10999997, -24)
 
 [node name="Art" type="Node3D" parent="VillageGreen/VillageGreenFountain"]
-transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)
 metadata/layout_size = Vector3(4.8, 1.9199991, 4.8)
 metadata/layout_anchor = Vector3(16, 0.11, -24)
 
-[node name="fountain2" type="Node3D" parent="VillageGreen/VillageGreenFountain/Art" instance=ExtResource("21_qatsl")]
+[node name="WillowFountainModel" parent="VillageGreen/VillageGreenFountain/Art" instance=ExtResource("21_qatsl")]
+
+[node name="RipplePool" type="MeshInstance3D" parent="VillageGreen/VillageGreenFountain/Art"]
+position = Vector3(0, 0.362, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_willow_pool")
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/VillageGreenFountain"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.67572e-06, 0.24000002, 0)
@@ -2254,6 +2275,28 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.07582283)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="VillageGreen/Bench_22_28/SolidBody"]
 shape = SubResource("BoxShape3D_mel0p")
+
+[node name="RecyclingBin" type="Node3D" parent="VillageGreen"]
+position = Vector3(20, 0.105, -27.924177)
+
+[node name="Art" parent="VillageGreen/RecyclingBin" instance=ExtResource("wb_recycling_bin")]
+
+[node name="RecycleLabel" type="Label3D" parent="VillageGreen/RecyclingBin"]
+position = Vector3(0, 0.53, 0.302)
+pixel_size = 0.0025
+modulate = Color(0.96, 0.98, 0.85, 1)
+text = "RECYCLE"
+font_size = 27
+outline_size = 0
+
+[node name="DropOffSpot" type="Marker3D" parent="VillageGreen/RecyclingBin"]
+position = Vector3(0, 0.005, 0.924177)
+
+[node name="SolidBody" type="StaticBody3D" parent="VillageGreen/RecyclingBin"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="VillageGreen/RecyclingBin/SolidBody"]
+position = Vector3(0, 0.45, 0)
+shape = SubResource("BoxShape3D_recycling_bin")
 
 [node name="Bench_10_20" type="Node3D" parent="VillageGreen"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.1, -20.075823)

@@ -49,7 +49,7 @@ func _run() -> void:
 	_finish_step(profile,"cafe",Vector3(2.5,0,-0.5),108.0)
 	check(profile.get_stars() == 1,"Cafe starter awards 1 star")
 	_complete_starter(profile,"store",Vector3(3,0,2),Vector3(3.7,0,-0.5),112.0)
-	_complete_starter(profile,"town",Vector3(11,0,-24),Vector3(21,0,-24),120.0)
+	_complete_starter(profile,"town",Vector3(11,0,-24),Vector3(20,0,-27),120.0)
 	_complete_starter(profile,"town",Vector3(18.5,0,47),Vector3(21.5,0,51),128.0)
 	check(profile.starter_eligible() and profile.get_stars() == 5,"Four starter activities unlock paid jobs; combined total is 5")
 	_complete_starter(profile,"town",Vector3(18.5,0,47),Vector3(21.5,0,51),140.0)
