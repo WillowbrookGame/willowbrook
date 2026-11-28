@@ -48,9 +48,10 @@ func _run() -> void:
 		return
 	var trail := town.get_node("TownLayout/SkyhillTrailhead")
 	town.player.global_position = trail.get_node("TownReturn").global_position
-	town.player.rotation.y = PI
+	town.look_yaw = trail.global_rotation.y + PI
+	town.player.rotation.y = town.look_yaw
 	axis(JOY_AXIS_LEFT_Y, -1.0)
-	for _i in 25:
+	for _i in 45:
 		await physics_frame
 	axis(JOY_AXIS_LEFT_Y, 0)
 	verify(town._interaction_text() == "Visit Skyhill Park", "Controller can walk up to the Town trailhead")

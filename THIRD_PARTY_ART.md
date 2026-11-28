@@ -92,4 +92,5 @@ The owner-retained Collectible Run GLB has 1,761,132 bytes and SHA-256 `f5edf3fa
 | `game/skyhill/art/{skyhill-cascade-curtain,skyhill-lift-wisps}.glb` | Original Willowbrook water curtain and lift-wisp meshes, created in Blender and reproducible with the adjacent `build_waterfall_flow.py`. No third-party art or textures. |
 | `game/skyhill/art/skyhill-landing-firework.glb` | Original Willowbrook celebration mesh and animation, created in Blender and reproducible with the adjacent `build_landing_firework.py`. No third-party art or textures. |
 | `game/skyhill/art/skyhill-trailhead-sign.glb` | Original Willowbrook carved wooden plaque, authored in Blender and reproducible with `build_trailhead_sign.py`. No third-party art or textures. |
+| `game/skyhill/art/skyhill-town-trail.glb` | Original Willowbrook dirt trail mesh, authored in Blender and reproducible with `build_town_trail.py`. No third-party art or textures. |
 | Other GLBs in `game/skyhill/art/` | Original low-poly scenery created for Willowbrook, including terrain, deck, waterfall, windsock and wind cues. Reproducible from the adjacent `build_skyhill_art.py` source; no additional third-party art. |
