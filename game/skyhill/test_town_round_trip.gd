@@ -65,10 +65,18 @@ func _run() -> void:
 	var point: Vector3 = trail.get_node("InteractPoint").global_position
 	var arrival: Vector3 = trail.get_node("TownReturn").global_position
 	var avatar: CharacterBody3D = town.player
+	check(not trail.to_local(point).is_zero_approx() and is_equal_approx(trail.to_local(point).z, trail.get_node("Sign").position.z), "The interaction marker sits directly under the sign")
+	var scenery: Node3D = trail.get_node("TrailScenery")
+	check(scenery.find_children("*", "CollisionObject3D", true, false).is_empty(), "The dirt trail and distant trees are scenery only")
+	avatar.global_position = Vector3(64, 0.08, 44)
+	check(town._zone_exit_prompt().is_empty(), "The old location cannot open Skyhill")
+	avatar.global_position = trail.to_global(Vector3(0, 0.08, 5.4))
+	check(town._zone_exit_prompt().is_empty(), "The decorative path beyond the sign cannot open Skyhill")
 	avatar.global_position = arrival
-	avatar.rotation.y = PI
+	town.look_yaw = trail.global_rotation.y + PI
+	avatar.rotation.y = town.look_yaw
 	avatar.held["up"] = true
-	for _i in 25:
+	for _i in 45:
 		await physics_frame
 	avatar.held.clear()
 	check(avatar.is_on_floor(), "The approach to the trailhead should be walkable")

@@ -13,4 +13,5 @@ script = ExtResource("2")
 [node name="TownScenery" parent="TownLayout" instance=ExtResource("3")]
 
 [node name="SkyhillTrailhead" parent="TownLayout" instance=ExtResource("skyhill_trail")]
-position = Vector3(64, 0, 44)
+position = Vector3(76, 0, 45.5)
+rotation_degrees = Vector3(0, 30, 0)
