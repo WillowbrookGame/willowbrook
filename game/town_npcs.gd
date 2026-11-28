@@ -50,11 +50,20 @@ func nearby(player_position: Vector3) -> String:
 		var actor: Node3D = actors[role.id]
 		var target := actor.global_position
 		var distance := Vector2(player_position.x-target.x,player_position.z-target.z).length()
-		var own_body := actor.get_node("NeighborCollision") as CollisionObject3D
-		if distance < closest and PROX.visible_from(self,player_position,target,(4.3 if role.id == "car_lot" else TALK_RANGE),target,[own_body.get_rid()]):
+		if distance < closest and can_talk_to(role.id,player_position):
 			closest = distance
 			best = String(role.id)
 	return best
+
+func can_talk_to(id: String, player_position: Vector3) -> bool:
+	var actor: Node3D = actors.get(id)
+	if not is_instance_valid(actor):
+		return false
+	var target := actor.global_position
+	var own_body := actor.get_node("NeighborCollision") as CollisionObject3D
+	var radius := ROUTES.WILLOW_WHEELS_TALK_RANGE if id == "car_lot" else TALK_RANGE
+	return PROX.visible_from(self,player_position,target,radius,target,[own_body.get_rid()])
+
 
 func hire_in_reach(id: String, player_position: Vector3) -> bool:
 	var role: Dictionary = roles_by_id.get(id,{})

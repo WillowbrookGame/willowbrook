@@ -50,11 +50,13 @@ try{
  a.move(19,3);
  assert.match((await a.action(op('buy',-1,'old-lot'))).error,/Walk/);
  await new Promise(r=>setTimeout(r,55));
- a.move(carLot.x,carLot.z);b.move(carLot.x,carLot.z);
+ a.move(carLot.x-2.2,-2.55);b.move(carLot.x,carLot.z);
  const buy=op('buy',-1,'buy');const upgrade=op('upgrade',0,'blue');
  snapshot(await a.action(buy),170,0);
  assert.match((await a.action(buy)).text,/already saved/);
  assert.match((await a.action(op('upgrade',0,'buy'))).error,/different offer/);
+ await new Promise(r=>setTimeout(r,55));
+ a.move(carLot.x+2.2,-2.55);
  snapshot(await a.action(upgrade),110,1);
  snapshot(await a.action(op('upgrade',1,'sport')),10,2);
  assert.match((await a.action(op('upgrade',1,'old-tier'))).error,/selection changed/);

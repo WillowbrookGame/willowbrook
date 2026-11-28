@@ -9,3 +9,4 @@ const BEACH_DOOR := Vector3(-5, 0, 58)
 const BEACH_RETURN := Vector3(-5, 0.04, 55)
 const WILLOW_WHEELS := Vector3(14, 0, 1.25)
 const WILLOW_WHEELS_DEALER := WILLOW_WHEELS + Vector3(0, 0.05, -3.8)
+const WILLOW_WHEELS_TALK_RANGE := 4.3

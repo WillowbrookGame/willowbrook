@@ -1,4 +1,4 @@
-import {carLot} from './standalone-runtime/public/car-economy.js';
+import {inCarPurchaseArea} from './standalone-runtime/public/car-economy.js';
 import {readFileSync} from 'node:fs';
 
 const validRequestId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(id);
@@ -17,7 +17,7 @@ export function createPreviewVehicles(store){
      !Number.isInteger(m.expectedTier)||m.expectedTier < -1||m.expectedTier>1||
      Object.keys(m).some(k=>!fields.has(k)))return fail('Choose a current Willow Wheels offer.');
   if(p.zone!=='town'||!p.grounded||Math.abs(p.y)>=1||now-p.updated>2500||
-     !Number.isFinite(p.x)||!Number.isFinite(p.z)||Math.hypot(p.x-carLot.x,p.z-carLot.z)>carLot.radius)return fail('Walk to Willow Wheels on foot first.');
+     !inCarPurchaseArea(p))return fail('Walk to Willow Wheels on foot first.');
   const old={stars:profile.stars,ownedCar:structuredClone(profile.ownedCar),carReceipts:structuredClone(profile.carReceipts)};
   const original=old.carReceipts.find(r=>r.requestId===m.requestId);
   if(original)return original.action===m.operation&&original.expectedTier===m.expectedTier
