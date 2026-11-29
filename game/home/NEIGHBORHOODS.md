@@ -2,7 +2,7 @@
 
 The six existing Town homes retain their IDs, door locations and saved state.
 The hosted browser code now resolves those addresses from one catalog. No save
-migration, player-cap change or extra claimable lots are enabled in this slice.
+migration, player-cap change or extra claimable lots are enabled for browser clients yet.
 
 ## Walkthrough preview
 
@@ -12,12 +12,23 @@ Edit `neighborhood_block.tscn` for the green and layout, or `neighborhood_lot.ts
 for the shared starter lot. Do not renumber the eight lot IDs. This preview does
 not claim homes, connect to the server, or write saves.
 
-## Next slice: seventh home
+## Store milestone: seventh home
+
+The opt-in store allocates the first eight-lot block when Town is full, then
+fills its empty lots before opening another block. This is exercised only by
+the disposable store test. The normal server does not enable or offer it yet.
+The original six homes and their mortgages survive loading and adding blocks.
+An expanded save requires the opt-in store; restore the backup if rolling back
+to a build without neighborhood support.
+
+Run: `node game/network/browser/test_neighborhood_store.mjs`.
+
+## Next slice: playable neighborhood
 
 - Reuse the editable Godot neighborhood block: two rows of four lots around a
   small green, each with named door, safe exit, mailbox and yard markers.
 - Keep the home ID separate from its address (zone, block, lot). Add the server-side
-  assignment and save schema together with the playable scene. Keep existing
+  assignment to the Bank UI only when the scene and home routes are ready. Keep existing
   home IDs, owners, mortgages, furniture, locks, yards, pets and pending deliveries.
 - Make the Bank, My Home and Visit a Friend use server-provided addresses. Load
   only the block being visited. Scope outdoor presence to the specific block,

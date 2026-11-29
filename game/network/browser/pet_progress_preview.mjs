@@ -127,10 +127,12 @@ export function createPreviewPets(store){
  }
  function moved(p,pose,now){
   if(!p.petHome)return;
+  const address=townHomeAddress(p.petHome.plot);
+  if(!address){p.petHome=null;return;}
   if(pose.zone==='private'){
-   if(p.petHome.inRoom||p.zone==='town'&&now-p.petHome.at<=5000)p.petHome.inRoom=true;
+   if(p.petHome.inRoom||p.zone===address.zone&&now-p.petHome.at<=5000)p.petHome.inRoom=true;
    else p.petHome=null;
-  }else if(!(p.zone==='town'&&pose.zone==='town'&&!p.petHome.inRoom&&now-p.petHome.at<=5000&&Math.hypot(pose.x-doors[p.petHome.plot][0],pose.z-doors[p.petHome.plot][1])<=3.0)){
+  }else if(!(p.zone===address.zone&&pose.zone===address.zone&&!p.petHome.inRoom&&now-p.petHome.at<=5000&&Math.hypot(pose.x-address.door[0],pose.z-address.door[1])<=3.0)){
    p.petHome=null;
   }
  }
