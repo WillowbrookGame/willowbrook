@@ -69,4 +69,4 @@ mouse_filter = 2
 
 [node name="Controls" type="Label" parent="PreviewHUD/Banner"]
 mouse_filter = 2
-text = "  Skate park preview | WASD / arrows to walk\n  Right-click / C: mouse look | Esc: release\n  Space: hop | R: reset"
+text = "  E: ride starter board | WASD / arrows: walk | Space: hop\n  Right-click / C: mouse look | Esc: release | R: reset"

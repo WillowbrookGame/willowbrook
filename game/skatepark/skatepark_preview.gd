@@ -1,6 +1,8 @@
 extends Node3D
 ## Standalone desktop walkthrough for F6. The editable layout has no preview code.
 const BOARD_DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
+const SKATE_MOTION := preload("res://game/skatepark/skate_motion.gd")
+const SKATE_RIDER := preload("res://game/skatepark/skate_rider.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 
 ## Local Y level for void recovery; keep below the lowest playable surface.
@@ -13,6 +15,10 @@ const AVATARS := preload("res://game/avatars/catalog.gd")
 var avatar: Node3D
 var animator: AnimationPlayer
 var look_pitch := -0.28
+var skating := false
+var skate := SKATE_MOTION.new()
+var rider: Node3D
+@onready var controls: Label = $PreviewHUD/Banner/Controls
 
 func _ready() -> void:
 	player.world_bounds = Vector2(64, 27)
@@ -24,6 +30,11 @@ func _ready() -> void:
 	player.add_child(avatar)
 	animator = AVATARS.animator(avatar)
 	$SkateParkLayout/Arrival/WorkbenchProp.add_child(BOARD_DISPLAY.instantiate())
+	rider = SKATE_RIDER.new()
+	rider.name = "SkateRider"
+	player.add_child(rider)
+	rider.hide()
+	_update_controls()
 
 func _input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -45,8 +56,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toggle_look()
 			KEY_ESCAPE:
 				_release_look()
+			KEY_E:
+				if player.is_on_floor():
+					_set_skating(not skating)
 			KEY_SPACE:
-				player.request_jump()
+				if skating:
+					skate.ollie()
+				else:
+					player.request_jump()
 			KEY_R:
 				_reset_preview()
 
@@ -76,18 +93,58 @@ func _notification(what: int) -> void:
 func _exit_tree() -> void:
 	_release_look()
 
-func _physics_process(_delta: float) -> void:
+func _set_skating(enabled: bool) -> void:
+	if skating == enabled:
+		return
+	skating = enabled
+	player.set_physics_process(not enabled)
+	player.velocity = Vector3.ZERO
+	player.jump_buffer = 0.0
+	if enabled:
+		skate.begin(player.rotation.y)
+		rider.global_basis = Basis(Vector3.UP, skate.heading)
+		rider.present(0.0, skate.heading, Vector3.UP, 0.0, 0.0, 0.0, false, false)
+	avatar.visible = not enabled
+	rider.visible = enabled
+	_update_controls()
+
+func _update_controls() -> void:
+	if skating:
+		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie\n  Right-click / C: mouse look | Esc: release | R: reset"
+	else:
+		controls.text = "  E: ride starter board | WASD / arrows: walk | Space: hop\n  Right-click / C: mouse look | Esc: release | R: reset"
+
+func _skate_command() -> Vector2:
+	var motion := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if Input.is_physical_key_pressed(KEY_A) or player.held.has("left"):
+		motion.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D) or player.held.has("right"):
+		motion.x += 1.0
+	if Input.is_physical_key_pressed(KEY_W) or player.held.has("up"):
+		motion.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_S) or player.held.has("down"):
+		motion.y += 1.0
+	return Vector2(clampf(motion.x, -1.0, 1.0), clampf(motion.y, -1.0, 1.0))
+
+func _physics_process(delta: float) -> void:
 	if player.position.y < void_reset_y:
 		_reset_preview()
-	var motion := player.get_real_velocity()
-	motion.y = 0.0
-	var walking := motion.length_squared() > 0.18
-	if walking:
-		# The Kenney avatar faces its local positive Z.
-		avatar.rotation.y = atan2(motion.x, motion.z) - player.rotation.y
-	var clip := "walk" if walking else "idle"
-	if animator != null and animator.has_animation(clip) and animator.current_animation != clip:
-		animator.play(clip, 0.14)
+	if skating:
+		var yaw_delta := skate.step(player, delta, _skate_command())
+		player.rotation.y = wrapf(player.rotation.y + yaw_delta, -PI, PI)
+		var grounded := player.is_on_floor()
+		var up := player.get_floor_normal() if grounded else Vector3.UP
+		rider.present(delta, skate.heading, up, 0.014, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded)
+	else:
+		var motion := player.get_real_velocity()
+		motion.y = 0.0
+		var walking := motion.length_squared() > 0.18
+		if walking:
+			# The Kenney avatar faces its local positive Z.
+			avatar.rotation.y = atan2(motion.x, motion.z) - player.rotation.y
+		var clip := "walk" if walking else "idle"
+		if animator != null and animator.has_animation(clip) and animator.current_animation != clip:
+			animator.play(clip, 0.14)
 	# Keep the preview camera on the near side of park walls and props.
 	var start := pivot.global_position
 	var desired := pivot.to_global(Vector3(0, 0, 5.6))
@@ -97,6 +154,7 @@ func _physics_process(_delta: float) -> void:
 	camera.position.z = 5.6 if hit.is_empty() else clampf(start.distance_to(hit.position) - 0.2, 0.25, 5.6)
 
 func _reset_preview() -> void:
+	_set_skating(false)
 	player.global_position = spawn.global_position
 	player.velocity = Vector3.ZERO
 	player.rotation.y = 0.0
