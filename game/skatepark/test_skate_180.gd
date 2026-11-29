@@ -127,7 +127,8 @@ func _check_wipeout_stages(park: Node3D) -> void:
 	_check(peak > board_start.y + 0.10 and board.global_position.y < peak, "The loose board jumps and falls under physics")
 	if park.use_physics_ragdoll:
 		var physics_root: Node3D = park.wipeout.ragdoll._root
-		_check(park.wipeout.ragdoll.active() and physics_root.get_child_count() == 15, "Eight bodies and seven joints are simulating")
+		_check(park.wipeout.ragdoll.active() and physics_root.get_child_count() == 19 and physics_root.find_children("*", "HingeJoint3D", false, false).size() == 2,
+			"Ten bodies and nine joints, including two elbows, are simulating")
 		var torso: RigidBody3D = park.wipeout.ragdoll._parts["torso"]
 		var head: RigidBody3D = park.wipeout.ragdoll._parts["head"]
 		var rig: Skeleton3D = park.rider.skeleton
@@ -136,6 +137,16 @@ func _check_wipeout_stages(park: Node3D) -> void:
 			"Physics torso tips over and comes to the pavement instead of passing through")
 		_check(chest.distance_to(torso.global_position) < 0.36 and torso.global_position.distance_to(head.global_position) < 0.65,
 			"Simulated bodies move the visual rig without separating at the joints")
+		for side in ["left", "right"]:
+			var upper: RigidBody3D = park.wipeout.ragdoll._parts["arm-" + side]
+			var lower: RigidBody3D = park.wipeout.ragdoll._parts["elbow-" + side]
+			var elbow := rig.find_bone("elbow-" + side)
+			var data: Array = park.wipeout.ragdoll._by_index[elbow]
+			var bone_from_body: Transform3D = lower.global_transform * data[1]
+			var visual_elbow := rig.to_global(rig.get_bone_global_pose(elbow).origin)
+			_check(visual_elbow.distance_to(bone_from_body.origin) < 0.07
+				and lower.global_position.distance_to(upper.global_position) < 0.48,
+				side + " forearm stays connected and drives the skinned elbow")
 	else:
 		_check(not park.wipeout.ragdoll.active() and absf(model.global_basis.y.normalized().y) < 0.4,
 			"The scripted fallback still tumbles without physics proxies")

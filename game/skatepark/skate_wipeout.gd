@@ -8,6 +8,8 @@ const TUCK := {
 	"head": Vector3(0.12, 0.0, 0.18),
 	"arm-left": Vector3(-0.65, 0.0, -0.72),
 	"arm-right": Vector3(-0.38, 0.0, 0.89),
+	"elbow-left": Vector3(0.0, 0.0, 0.71),
+	"elbow-right": Vector3(0.0, 0.0, -0.89),
 	"leg-left": Vector3(-0.55, 0.0, -0.18),
 	"leg-right": Vector3(-0.20, 0.0, 0.22),
 	"knee-left": Vector3(1.02, 0.0, 0.0),
