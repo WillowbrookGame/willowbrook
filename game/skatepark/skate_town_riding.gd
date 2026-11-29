@@ -89,9 +89,14 @@ func _touch_trick(id: int) -> void:
 			motion.request_trick(id)
 
 func _ensure_rider() -> void:
-	if rider != null:
-		return
+	var character := str(world.arena_avatar.get_meta("avatar_id", "male-a"))
+	if is_instance_valid(rider):
+		if rider.avatar_id == character:
+			return
+		player.remove_child(rider)
+		rider.queue_free()
 	rider = RIDER.new()
+	rider.avatar_id = character
 	rider.name = "TownSkateRider"
 	player.add_child(rider)
 	rider.hide()

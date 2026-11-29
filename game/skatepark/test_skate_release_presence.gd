@@ -5,6 +5,8 @@ const PARK := preload("res://game/skatepark/skatepark_preview.tscn")
 const QUEST := preload("res://game/skatepark/skate_quest.gd")
 const SKATE := preload("res://game/skatepark/skate_presence.gd")
 const SCHEMA := preload("res://game/network/browser/message_schema.gd")
+const RIDER := preload("res://game/skatepark/skate_rider.gd")
+const AVATARS := preload("res://game/avatars/catalog.gd")
 const AIR := preload("res://game/skatepark/skate_air_tricks.gd")
 var failures := 0
 
@@ -14,12 +16,26 @@ func _initialize() -> void:
 func _run() -> void:
 	root.content_scale_size = Vector2i.ZERO
 	set_meta("willowbrook_profile",PROFILE.new("user://test_skate_presence_%d.cfg" % OS.get_process_id()))
+	var account := root.get_node("WillowbrookBrowserSession")
+	account._character = "female-b"
 	set_meta(QUEST.ENTER,true)
 	var park := PARK.instantiate()
 	root.add_child(park)
 	current_scene = park
 	park._build_touch_hud()
 	park.set_physics_process(false)
+	_check(park.avatar.get_meta("avatar_id") == "female-b" and park.rider.model.get_meta("avatar_id") == "female-b",
+		"park walking avatar and articulate rider both keep the selected skin")
+	for id: String in AVATARS.MODELS:
+		var rider := RIDER.new()
+		rider.avatar_id = id
+		root.add_child(rider)
+		_check(rider.model.get_meta("avatar_id") == id, "skate preset exists for " + id)
+		for limb in ["elbow","wrist","knee","ankle"]:
+			for side in ["left","right"]:
+				_check(rider.skeleton.find_bone(limb + "-" + side) >= 0, "%s preserves %s-%s" % [id,limb,side])
+		rider.present(0.1,0.0,Vector3.UP,0.0,1.0,0.15,false,true)
+		rider.free()
 	var session := root.get_node("WillowbrookSession")
 	_check(session.zone == "skatepark","entered park binds shared presence")
 	var notice: Label = park.visit.checklist_notice
@@ -67,7 +83,7 @@ func _run() -> void:
 	_check(SKATE.valid(ride) and ride.trick == 1,"real park adapter captures a trick")
 	var at: Vector3 = park.player.global_position
 	var row := {"id":2,"alias":"Other skater","zone":"skatepark","position":at,"yaw":0.0,
-		"moving":true,"grounded":false,"skate":ride}
+		"moving":true,"grounded":false,"skate":ride,"character":"robot"}
 	var web := {"id":2,"alias":"Other skater","zone":"skatepark","x":at.x,"y":at.y,"z":at.z,"yaw":0.0,"moving":true,"grounded":false,"skate":ride}
 	_check(SCHEMA._pose(web),"browser schema accepts the same ride snapshot")
 	_check(not SCHEMA._pose(web.merged({"zone":"reef"},true)),"browser schema scopes skate cosmetics to skating areas")
@@ -75,6 +91,7 @@ func _run() -> void:
 	session._draw_ghosts(0.1)
 	var ghost: Dictionary = session._ghosts[2]
 	_check(ghost.get("skateRider") != null and not ghost.model.visible,"receiving peer renders upgraded skate rider")
+	_check(ghost.skateRider.model.get_meta("avatar_id") == "robot","peer rides with the same character it walks with")
 	_check(is_equal_approx(ghost.skateRider._board.rotation.z,1.14),"receiving peer renders deck flip")
 	park._drop_board()
 	var drop: Dictionary = park.network_skate_pose()

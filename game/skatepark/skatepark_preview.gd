@@ -69,7 +69,12 @@ func _ready() -> void:
 	player.world_bounds = Vector2(64, 27)
 	player.jump_enabled = true
 	player.global_position = spawn.global_position
-	avatar = AVATARS.instantiate(AVATARS.DEFAULT)
+	var character := AVATARS.DEFAULT
+	if get_tree().has_meta(QUEST.ENTER):
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		if is_instance_valid(account):
+			character = AVATARS.sanitize(account.player_avatar_id())
+	avatar = AVATARS.instantiate(character)
 	avatar.scale = Vector3.ONE * 2.8
 	avatar.rotation.y = PI
 	player.add_child(avatar)
@@ -88,6 +93,7 @@ func _ready() -> void:
 	else:
 		$SkateParkLayout/Arrival/WorkbenchProp.add_child(BOARD_DISPLAY.instantiate())
 	rider = SKATE_RIDER.new()
+	rider.avatar_id = character
 	rider.name = "SkateRider"
 	player.add_child(rider)
 	rider.hide()
