@@ -77,6 +77,10 @@
       "bytes": 2189,
       "sha256": "b805fccf2db1a4a648555b167946b1df8de8cc32ae729b5926786305c3e37ffe"
     },
+    "public/neighborhood-housing.js": {
+      "bytes": 629,
+      "sha256": "a70ff07551cc11e6a00d9a0e5cb0f900bb74c5973a5386515eea10baca9ae6f5"
+    },
     "public/scavenger-hunt.js": {
       "bytes": 4449,
       "sha256": "8e0ccf86039560386e80ea461fffadef02d88b13e594d022fce20aa35afa462d"
@@ -190,8 +194,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 56176,
-      "sha256": "6a253e604edc8c37bdd33eb61384f952ac5f8ae9fa348a3df2dd9b1b9f9c2645"
+      "bytes": 56534,
+      "sha256": "3f645eed9d21fa4bcf1c049ce1056e68e6089c5a5979e0d02c3518497150c327"
     }
   }
 }

@@ -563,6 +563,8 @@ func _on_web_message(message: Dictionary) -> void:
 		"world":
 			if admitted and _hide_enabled:
 				_hide_receive(message.get("hideSeek"))
+			if admitted and zone=="neighborhood" and message.get("zone")=="neighborhood" and is_instance_valid(_bound) and _bound.has_method("sync_neighborhood_lots") and message.get("housingBlock")==_bound.neighborhood_block_id():
+				_bound.sync_neighborhood_lots(message.get("neighborhoodLots",[]))
 			if admitted and message.get("zone")=="town":
 				_town_home_exteriors = message.get("homeExteriors",[])
 			if message.get("zone") == "town" and message.get("yards") is Array and message.yards != _yard_public:
@@ -684,7 +686,7 @@ func yard_waiting() -> bool:
 	return _yard_until > Time.get_ticks_msec()
 
 func buy_yard(kind: String) -> bool:
-	if not yard_eligible() or (zone!="town" and not zone.begins_with("home:")) or yard_waiting():
+	if not yard_eligible() or (zone not in ["town","neighborhood"] and not zone.begins_with("home:")) or yard_waiting():
 		return false
 	if _yard_retry.get("kind") != kind:
 		_yard_retry = {"kind":kind,"id":Crypto.new().generate_random_bytes(16).hex_encode()}
@@ -716,7 +718,7 @@ func furniture_waiting() -> bool:
 	return _furniture_waiting_until > Time.get_ticks_msec()
 
 func furniture_command(operation: String, args: Dictionary) -> bool:
-	var right_zone := (zone == "store" if operation in ["buy","sell"] else zone == "town" if operation=="pickup" else zone.begins_with("home:"))
+	var right_zone := (zone == "store" if operation in ["buy","sell"] else zone in ["town","neighborhood"] if operation=="pickup" else zone.begins_with("home:"))
 	if not furniture_available() or not right_zone or furniture_waiting():
 		return false
 	_send_pose()

@@ -47,15 +47,20 @@ async function connect(user){
   send({type:'progress',action:'housing',operation,...fields});
   return get(m=>m.type==='progress'&&m.action==='housing'&&m.operation===operation,start);
  }
+ async function progress(action,operation,fields={}){
+  const start=mark();
+  send({type:'progress',action,operation,...fields});
+  return get(m=>m.type==='progress'&&m.action===action&&m.operation===operation,start);
+ }
  async function visit(action,fields={}){
   const start=mark();
   send({type:'homeVisit',action,...fields});
   return get(m=>m.type==='homeVisit'&&m.action===action,start);
  }
  send({type:'login',...user});
- return {welcome:await get(m=>m.type==='welcome'),send,get,mark,move,house,visit};
+ return {welcome:await get(m=>m.type==='welcome'),send,get,mark,move,house,visit,progress};
 }
-const door={x:-27,z:-12.42};
+const door={x:-27,z:-12.42},mailbox={x:-24.8,z:-8.6};
 try{
  await start({seedAccounts:users});
  await stop();
@@ -65,6 +70,7 @@ try{
  for(let i=0;i<users.length;i++){
   const profile=store.state.profiles[users[i].username];
   profile.hasJob=true;
+  if(i>=6)profile.stars=1000;
   if(i<6)assert.equal(store.bank(profile,{action:'apply',home:i},bank),null);
  }
  store.save();
@@ -104,6 +110,33 @@ try{
  assert.equal(inside.homeScene.variant,'starter');
  assert.equal((await guest.visit('leave')).ok,true);
  await guest.move('neighborhood',{x:-27,z:-10.7,housingBlock:0});
+ await owner.house('leave');
+ await owner.move('store',{z:-4});
+ const bought=await owner.progress('furniture','buy',{kind:'chair',quantity:1,requestId:'neighborhood-buy-chair'});
+ assert.equal(bought.ok,true,JSON.stringify(bought));
+ const deliveryId=bought.furniture.deliveries[0].id;
+ const pickup={deliveryId,requestId:'neighborhood-pickup-chair'};
+ await owner.move('neighborhood',{...mailbox,housingBlock:1});
+ assert.equal((await owner.progress('furniture','pickup',pickup)).ok,false);
+ await owner.move('neighborhood',{...mailbox,housingBlock:0});
+ assert.equal((await owner.progress('furniture','pickup',pickup)).ok,true);
+ await owner.move('bank');
+ let status=await owner.house('claimNeighborhood',{requestId:'neighborhood-retry-claim'});
+ for(const variant of ['cottage','family']){
+  const paid=await owner.house('repay',{loanId:status.mortgage.id,amount:status.mortgage.balance,requestId:'neighborhood-repay-'+variant});
+  assert.equal(paid.ok,true);
+  status=await owner.house('upgrade',{plot:6,variant,loanId:paid.mortgage.id,requestId:'neighborhood-upgrade-'+variant});
+  assert.equal(status.ok,true);
+ }
+ status=await owner.house('repay',{loanId:status.mortgage.id,amount:status.mortgage.balance,requestId:'neighborhood-repay-family-final'});
+ assert.equal(status.ok,true);
+ await owner.move('neighborhood',{...door,housingBlock:1});
+ const yard={kind:'fence',requestId:'neighborhood-yard-fence'};
+ assert.equal((await owner.progress('yard','buy',yard)).ok,false);
+ await owner.move('neighborhood',{...door,housingBlock:0});
+ assert.equal((await owner.progress('yard','buy',yard)).ok,true);
+ const publicLot=await guest.get(m=>m.type==='world'&&m.neighborhoodLots?.some(l=>l.lot===0&&l.variant==='family'&&l.fence));
+ assert.equal(publicLot.housingBlock,0);
  const ownerUser=users.slice(6)[peers.indexOf(owner)];
  await stop();
 
@@ -112,6 +145,8 @@ try{
  for(const h of claimed)assert.deepEqual(saved.state.homes[h.plot].address,h.address);
  await start({enableNeighborhoods:true});
  const back=await connect(ownerUser);
- assert.deepEqual(back.welcome.progress.home,{plot:6,variant:'starter',address:{zone:'neighborhood',block:0,lot:0}});
- console.log('PASS neighborhood socket claims, cross-block isolation, owner/guest visits, exit, and restart');
+ assert.deepEqual(back.welcome.progress.home,{plot:6,variant:'family',address:{zone:'neighborhood',block:0,lot:0}});
+ assert.equal(saved.state.homes[6].yardUpgrades.fence,true);
+ assert.equal(back.welcome.progress.furniture.stock.find(row=>row.kind==='chair').quantity,1);
+ console.log('PASS neighborhood claims, scope, visits, mailbox pickup, home upgrades, and restart');
 }finally{await stop();await rm(accountsDir,{recursive:true,force:true});}

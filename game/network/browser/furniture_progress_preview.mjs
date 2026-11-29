@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 const ids=/^[a-f0-9]{24}$/;
 const request=/^[A-Za-z0-9_-]{8,64}$/;
-import {townHomeAddress} from './housing_addresses.mjs';
+import {resolveHome,atHomeZone} from './housing_addresses.mjs';
 const fields=(m,...keys)=>Object.keys(m).every(k=>['type','action','operation',...keys].includes(k));
 const isId=x=>typeof x==='string'&&ids.test(x);
 const reject=error=>({error});
@@ -10,7 +10,7 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
  const {interiorRoomAt,canMoveInside,homeVariants}=housingRules;
  const {furnitureBounds,furnitureCatalog,furnitureShop}=catalogRules;
  const known=k=>typeof k==='string'&&Object.hasOwn(furnitureCatalog,k);
- const own=p=>store.state.homes.find(h=>h.owner===p.id&&townHomeAddress(h.id));
+ const own=p=>store.state.homes.find(h=>h.owner===p.id&&resolveHome(store,h.id));
  const lease=p=>p.zone==='private'&&p.petHome?.inRoom&&own(p.profile)?.id===p.petHome.plot?p.petHome:null;
  const ownedFields=['stars','furnitureInventory','furnitureDeliveries','furnitureReceipts'];
  function snapshot(profile){
@@ -63,12 +63,12 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
    const delivery=profile.furnitureDeliveries.find(row=>row.id===m.deliveryId&&known(row.kind)&&row.homeId===h.id);
    const replay=profile.furnitureReceipts.some(r=>r.requestId===m.requestId&&r.payload===JSON.stringify(['pickup',m.deliveryId]));
    if(!delivery&&!replay)return reject('This delivery is not waiting at your home.');
-   const address=townHomeAddress(h.id),[x,z]=address.door;
-   if(p.zone!==address.zone||!p.grounded||Math.abs(p.y)>1.25||now-p.updated>2500||Math.hypot(x-p.x,z-p.z)>4)return reject('Walk to your own front-door package.');
+   const address=resolveHome(store,h.id).address,[x,z]=address.mailbox??address.door;
+   if(!atHomeZone(p,address)||!p.grounded||Math.abs(p.y)>1.25||now-p.updated>2500||Math.hypot(x-p.x,z-p.z)>4)return reject('Walk to your own front-door package.');
    // Earlier route established the authored Godot door. Translate the front
    // marker to the corresponding legacy yard coordinate expected by the store.
-   const legacyDoorZ=z-5+homeVariants[h.variant].d/2;
-   const out=atomic(profile,h,()=>store.furniturePickup(profile,{requestId:m.requestId,deliveryId:m.deliveryId},{x,z:legacyDoorZ}));
+   const position=address.zone==='town'?{x,z:z-5+homeVariants[h.variant].d/2}:{x:p.x,z:p.z,zone:p.zone,housingBlock:p.housingBlock};
+   const out=atomic(profile,h,()=>store.furniturePickup(profile,{requestId:m.requestId,deliveryId:m.deliveryId},position));
    return out.error?out:{text:'Furniture package collected.'};
   }
   const inside=lease(p), point=inside?.furniturePose;

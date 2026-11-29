@@ -16,17 +16,17 @@ export {plots,activities,questDefinitions};
 import {atLibraryDesk,classTiers,workReward,atVetDesk,furniturePrices,petPrice,jobBoard,workDefinitions,economy} from './public/economy.js';
 export {classTiers,workReward,furniturePrices,petPrice,jobBoard,workDefinitions,economy};
 import {atBankTeller,bank as bankLocation,starterMortgage,homeVariants,housing,roomsForHome,interiorRoomAt} from './public/housing.js';
-export {housing};
+import {blockSize,blockLimit,neighborhoodLotAddress,neighborhoodDoor} from './public/neighborhood-housing.js';
+export {housing,neighborhoodLotAddress};
 export const palette=[0xe7ad64,0x729ed1,0xc17da7,0x7eae79,0xa28ace,0xde896a];
 export const appearancePalette=Object.freeze([0x3b2b26,0x6d5146,0xc99551,0xe5c88c,0x303a52,0x527d86,0x9b638d,0xe7ad64]);
 export const characters=Object.freeze(['male-a','male-b','male-c','male-d','male-e','male-f','male-g','female-a','female-b','female-c','female-d','female-e','female-f','alien','knight','raider','robot','soldier','worker','zombie']);
 const presentations=['classic','feminine'],pets=['none','cat','dog','bunny','chick','parrot'],vehicles=['walk','scooter'];
-const blockSize=8, blockLimit=13; // Covers the current 100-profile ceiling.
-export function neighborhoodLotAddress(id){
- if(!Number.isSafeInteger(id))return null;
- const index=id-plots.length;
- if(index<0||index>=blockSize*blockLimit)return null;
- return {zone:'neighborhood',block:Math.floor(index/blockSize),lot:index%blockSize};
+function nearNeighborhoodDoor(home,position,radius,useMailbox=false){
+ const door=neighborhoodDoor(home.id);
+ return !!door&&position?.zone==='neighborhood'&&position.housingBlock===door.block&&
+  position.interiorHome==null&&position.interiorBusiness==null&&position.carId==null&&
+  [position.x,position.z].every(Number.isFinite)&&Math.hypot(position.x-(useMailbox?door.mailbox[0]:door.x),position.z-(useMailbox?door.mailbox[1]:door.z))<=radius;
 }
 function defaults(p,homeCount=plots.length){
  normalizeFishProfile(p);
@@ -165,7 +165,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!yardUpgradeEligible(h,p.id))return 'Only the owner of a top family home can improve its yard';
   const old=p.yardReceipts.find(r=>r.requestId===m.requestId);
   if(old)return old.home===m.home&&old.kind===m.kind?null:'Yard purchase request already used';
-  if(!atYardHome(h,position))return 'Visit your own home or front yard to improve it';
+  if(!(atYardHome(h,position)||nearNeighborhoodDoor(h,position,7)))return 'Visit your own home or front yard to improve it';
   if(h.yardUpgrades[m.kind])return 'This yard improvement is already installed';
   if(p.stars<item.price)return 'Earn '+item.price+' stars for this yard improvement';
   p.stars-=item.price;h.yardUpgrades[m.kind]=true;p.yardReceipts.push({requestId:m.requestId,home:m.home,kind:m.kind});save();return null;
@@ -203,9 +203,11 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   const receipt=furnitureReceipt(p,m,['pickup',m.deliveryId]);if(receipt.error||receipt.replay)return receipt.error;
   const index=p.furnitureDeliveries.findIndex(d=>d.id===m.deliveryId),delivery=p.furnitureDeliveries[index],home=delivery&&state.homes[delivery.homeId];
   if(!home||home.owner!==p.id)return 'This delivery is not waiting at your home';
-  const loc=plots[home.id];if(!loc)return 'Use the neighborhood delivery route';
-  const doorZ=loc[1]+homeVariants[home.variant].d/2;
-  if(!position||position.interiorHome!=null||position.interiorBusiness!=null||position.carId!=null||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-doorZ)>4)return 'Walk outside to your own front-door package';
+  const loc=plots[home.id];
+  if(loc){
+   const doorZ=loc[1]+homeVariants[home.variant].d/2;
+   if(!position||position.interiorHome!=null||position.interiorBusiness!=null||position.carId!=null||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-doorZ)>4)return 'Walk outside to your own front-door package';
+  }else if(!nearNeighborhoodDoor(home,position,4,true))return 'Walk outside to your own front-door package';
   if(!Number.isSafeInteger((p.furnitureInventory[delivery.kind]||0)+delivery.quantity))return 'Furniture inventory is full';p.furnitureInventory[delivery.kind]=(p.furnitureInventory[delivery.kind]||0)+delivery.quantity;p.furnitureDeliveries.splice(index,1);p.furnitureReceipts.push({requestId:m.requestId,payload:receipt.payload});save();return null;
  }
  function carShop(p,m,position){

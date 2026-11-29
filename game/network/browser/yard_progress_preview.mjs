@@ -1,9 +1,9 @@
 import {readFileSync} from 'node:fs';
 const keys=['fence','trees','decor'];
-import {townHomeAddress} from './housing_addresses.mjs';
+import {townHomeAddress,resolveHome,atHomeZone} from './housing_addresses.mjs';
 const clean=h=>Object.fromEntries(keys.map(k=>[k,h?.yardUpgrades?.[k]===true]));
 export function createPreviewYards({store,rules}){
- const own=profile=>store.state.homes.find(h=>h.owner===profile.id&&townHomeAddress(h.id));
+ const own=profile=>store.state.homes.find(h=>h.owner===profile.id&&resolveHome(store,h.id));
  function snapshot(profile){const h=own(profile);return {eligible:rules.yardUpgradeEligible(h,profile.id),flags:clean(h)};}
  function town(){return store.state.homes.filter(h=>townHomeAddress(h.id)&&h.owner!==null&&h.variant==='family').map(h=>({plot:h.id,...clean(h)})).filter(h=>keys.some(k=>h[k]));}
  function apply(seat,m,now){
@@ -14,9 +14,9 @@ export function createPreviewYards({store,rules}){
   const prior=profile.yardReceipts.find(r=>r.requestId===m.requestId);
   if(prior)return prior.home===h.id&&prior.kind===m.kind?{text:'This yard purchase was already saved.'}:bad('This yard request was already used.');
   let position;
-  const address=townHomeAddress(h.id),[x,z]=address.door;
-  if(seat.zone===address.zone&&seat.grounded&&Math.abs(seat.y)<1.25&&now-seat.updated<=2500&&Math.hypot(seat.x-x,seat.z-z)<=7)
-   position={x:seat.x,z:seat.z};
+  const address=resolveHome(store,h.id).address,[x,z]=address.door;
+  if(atHomeZone(seat,address)&&seat.grounded&&Math.abs(seat.y)<1.25&&now-seat.updated<=2500&&Math.hypot(seat.x-x,seat.z-z)<=7)
+   position={x:seat.x,z:seat.z,zone:seat.zone,housingBlock:seat.housingBlock};
   const local=seat.petHome?.furniturePose;
   if(seat.zone==='private'&&seat.petHome?.plot===h.id&&seat.petHome.inRoom&&local&&now-local.at<=2000&&local.y<1.3)
    position={interiorHome:h.id,x:local.x,z:local.z};

@@ -1,3 +1,5 @@
+import {neighborhoodDoor} from './standalone-runtime/public/neighborhood-housing.js';
+
 // The numeric IDs for the original six homes are part of existing saves.
 const townDoorCoordinates = [
  [-51,-19],[-51,5],[-51,29],[51,-19],[51,5],[51,29]
@@ -26,8 +28,10 @@ export function resolveHome(store,id){
  const addr=home.address;
  const lot=addr?.lot,block=addr?.block;
  if(addr?.zone!=='neighborhood'||!neighborhoodAddress(block,lot)||id!==townHomeAddresses.length+block*neighborhoodBlockSize+lot)return null;
- const x=[-27,-9,9,27][lot%4], side=lot<4?1:-1;
- return {home,address:{...addr,id,door:[x,-12.42*side],safeExit:[x,-10.7*side]}};
+ const coordinates=neighborhoodDoor(id);
+ if(!coordinates)return null;
+ const {x,z,side,mailbox}=coordinates;
+ return {home,address:{...addr,id,door:[x,z],mailbox,safeExit:[x,-10.7*side]}};
 }
 
 export function resolveTownHome(store,id){

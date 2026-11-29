@@ -26,6 +26,11 @@ func _run() -> void:
 		var street := current_scene
 		check(street.current_zone_id()=="neighborhood" and street.neighborhood_block_id()==1,"Expected block two")
 		var lot := street.get_node("Block/Lots/"+lot_name)
+		var slot := int(lot.get_meta("lot"))
+		street.sync_neighborhood_lots([{"lot":slot,"variant":"family","fence":true,"trees":false,"decor":false}])
+		check(lot.has_node("UpgradedFacade") and not lot.get_node("StarterExterior").visible,"Family exterior must replace starter")
+		check(lot.get_node("HouseWalls/Shape").shape.size.x > 10.0,"Family collision must cover the wider house")
+		check(street._yards._groups.has("%d:fence" % slot),"Family yard should be projected at its lot")
 		var door: Vector3 = lot.get_node("Door").global_position
 		var safe: Vector3 = lot.get_node("SafeExit").global_position
 		var id := 14 + int(lot.get_meta("lot"))
