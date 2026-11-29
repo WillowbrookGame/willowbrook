@@ -5,6 +5,7 @@ signal roster_changed
 signal status_changed(message: String)
 const SCOOTER_RIDER = preload("res://game/vehicles/scooter_rider.gd")
 const AVATAR_CATALOG = preload("res://game/avatars/catalog.gd")
+const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const DIVER_VIEW := preload("res://game/scuba/diver_presentation.gd")
 const HOCKEY = preload("res://game/network/hockey_match.gd")
 const PORT := 24861
@@ -63,6 +64,10 @@ func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: Canv
 	host.add_child(_ghost_root)
 	_build_menu(hud)
 	_elapsed = PERIOD
+
+
+func zone_menu_button() -> Button:
+	return _zone_menu_button
 
 
 func set_zone_book_open(host: Node3D, open: bool) -> void:
@@ -206,7 +211,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef"]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","skatepark"]
 
 
 func _new_entry(alias: String) -> Dictionary:
@@ -280,12 +285,12 @@ func _join_reply(accepted: bool, assigned_name: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _pose(candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool) -> void:
+func _pose(candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, skate: Dictionary) -> void:
 	if hosting:
-		_apply_pose(multiplayer.get_remote_sender_id(), candidate, pos, yaw, moving, grounded)
+		_apply_pose(multiplayer.get_remote_sender_id(), candidate, pos, yaw, moving, grounded, skate)
 
 
-func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool) -> void:
+func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, skate := {}) -> void:
 	if not _entries.has(id) or (not candidate.is_empty() and not _network_zone(candidate)) or not pos.is_finite() or not is_finite(yaw):
 		return
 	if absf(pos.x) > 240 or absf(pos.z) > 240 or pos.y < (-22.0 if candidate == "reef" else -10.0) or pos.y > 25:
@@ -296,7 +301,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	if row.zone == "arcade" and candidate != "arcade":
 		hockey.leave(id)
-	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now}, true)
+	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate if candidate in ["town","skatepark"] and SKATE_PRESENCE.valid(skate) else {}}, true)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
@@ -335,6 +340,7 @@ func _share(now: int) -> void:
 		match String(row.zone):
 			"beach": place = "At the beach"
 			"reef": place = "At the reef"
+			"skatepark": place = "At the skate park"
 			"arcade": place = "At the arcade"
 			"town": pass
 			"": place = "In another activity"
@@ -347,7 +353,7 @@ func _share(now: int) -> void:
 			for id: int in _entries.keys():
 				var row: Dictionary = _entries[id]
 				if viewer != id and row.zone == viewer_zone:
-					visible.append({"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded})
+					visible.append({"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded,"skate":row.get("skate",{})})
 		if hockey.side(viewer) >= 0:
 			if viewer == 1:
 				_set_hockey(hockey.state(viewer,_entries))
@@ -380,15 +386,16 @@ func _process(delta: float) -> void:
 			var motion := _presence_motion()
 			var y := motion.x
 			var walk := motion.y > .0225
+			var skate := _presence_skate()
 			if hosting:
-				_apply_pose(1, zone, p, y, walk, _player.is_on_floor())
+				_apply_pose(1, zone, p, y, walk, _player.is_on_floor(), skate)
 			else:
-				_pose.rpc_id(1, zone, p, y, walk, _player.is_on_floor())
+				_pose.rpc_id(1, zone, p, y, walk, _player.is_on_floor(), skate)
 		elif admitted and not _network_zone(zone):
 			if hosting:
 				_apply_pose(1,"",Vector3.ZERO,0.0,false,true)
 			else:
-				_pose.rpc_id(1,"",Vector3.ZERO,0.0,false,true)
+				_pose.rpc_id(1,"",Vector3.ZERO,0.0,false,true,{})
 		if hosting:
 			_share(now)
 	_draw_ghosts(delta)
@@ -403,6 +410,11 @@ func _presence_motion() -> Vector2:
 		return _bound.network_presence_motion()
 	return Vector2(_player.rotation.y, Vector2(_player.velocity.x,_player.velocity.z).length_squared())
 
+
+func _presence_skate() -> Dictionary:
+	if zone in ["town","skatepark"] and is_instance_valid(_bound) and _bound.has_method("network_skate_pose"):
+		return _bound.network_skate_pose()
+	return {}
 
 func _draw_ghosts(delta: float) -> void:
 	if not is_instance_valid(_ghost_root) or not _ghost_root.is_inside_tree():
@@ -447,7 +459,13 @@ func _draw_ghosts(delta: float) -> void:
 		if zone == "reef":
 			DIVER_VIEW.animate(_ghosts[id].animation, bool(row.moving))
 			continue
-		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach"] and not row.get("vehicleSeat",false) else ""
+		var remote := _ghosts[id] as Dictionary
+		var riding := false
+		if zone in ["town","skatepark"]:
+			var skin_state: Dictionary = row.get("skate",{}) if not row.get("vehicleSeat",false) else {}
+			riding = SKATE_PRESENCE.draw(remote, skin_state, row.position, delta)
+			remote.model.visible = not riding
+		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach"] and not row.get("vehicleSeat",false) and not riding else ""
 		if active_kind not in PET_CATALOG.SPECIES: active_kind=""
 		var view: Dictionary = _ghosts[id]
 		if active_kind!=view.kind:
@@ -460,6 +478,8 @@ func _draw_ghosts(delta: float) -> void:
 				companion.configure(ghost,0)
 				companion.synchronize({"owned":[{"id":"other","species":active_kind}],"activeId":"other"})
 				view.companion=companion
+		if riding:
+			continue
 		var animator: AnimationPlayer = _ghosts[id].animation
 		var sitting: bool = row.get("rest") == "sit" and zone in ["bank","vet","salon","store","cafe","library"]
 		var model: Node3D = view.model

@@ -3,6 +3,7 @@ extends RefCounted
 ## Assign a touch once. A tap reserved by a visible HUD button never becomes a look drag.
 var _hud: CanvasLayer
 var _player: CharacterBody3D
+var utility_button: Button
 var _jump: Button
 var _jump_action: Callable
 var _look_stick: Control
@@ -65,6 +66,8 @@ func _hit(button: Button, point: Vector2) -> bool:
 func _button_at(point: Vector2) -> Button:
 	# In a HUD the direct controls are jump/interact, fishing buttons, and utility menus.
 	# Modal windows deliberately keep native Godot GUI rather than this action routing.
+	if _hit(utility_button,point):
+		return utility_button
 	if not is_instance_valid(_hud):
 		return null
 	for i in range(_hud.get_child_count() - 1,-1,-1):

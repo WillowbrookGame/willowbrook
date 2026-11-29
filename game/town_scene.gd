@@ -11,6 +11,7 @@ var skate_town: SKATE_TOWN
 const GUARD_DIALOGUE := preload("res://game/town_guard_dialogue.gd")
 const SKATE_PERMIT_REFERRAL := "Nice board! You'll need a permit to skate in Town. Talk to Riley at the skate park workbench to find out how to get one."
 var _guard_dialogue: GUARD_DIALOGUE
+const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const TOWN_SKATING := preload("res://game/skatepark/skate_town_riding.gd")
 var town_skating: TOWN_SKATING
 
@@ -190,6 +191,11 @@ func _request_world_jump() -> void:
 
 func _zone_jump_active() -> bool:
 	return (town_skating != null and town_skating.riding) or super._zone_jump_active()
+
+func network_skate_pose() -> Dictionary:
+	if town_skating == null:
+		return {}
+	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
 	if get_tree().has_meta(SKATE_QUEST.RETURN):

@@ -63,12 +63,20 @@ func _setup_checklist_notice() -> void:
 	checklist_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	checklist_notice.offset_left = 16.0
 	checklist_notice.offset_right = -16.0
-	checklist_notice.offset_top = 169.0
+	fit_checklist(false)
 	checklist_notice.hide()
+
+func fit_checklist(compact: bool) -> void:
+	checklist_notice.add_theme_font_size_override("font_size", 15 if compact else 19)
+	checklist_notice.offset_top = 159.0 if compact else 169.0
+	checklist_notice.offset_bottom = 211.0 if compact else 228.0
+	checklist_notice.clip_contents = compact
+	checklist_notice.offset_left = 108.0 if compact else 16.0
+	checklist_notice.offset_right = -108.0 if compact else -16.0
 
 func _process(delta: float) -> void:
 	_checklist_notice_time = maxf(0.0, _checklist_notice_time - delta)
-	checklist_notice.visible = _checklist_notice_time > 0.0 and not modal_open() and not celebration.active
+	checklist_notice.visible = _checklist_notice_time > 0.0 and not park.zone_modal and not modal_open() and not celebration.active
 	if Time.get_ticks_msec() >= _next_refresh:
 		_next_refresh = Time.get_ticks_msec() + 250
 		_refresh()

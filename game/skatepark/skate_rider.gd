@@ -130,13 +130,16 @@ func present_invert(anchor: Vector3, outward: Vector3, approach: Basis, weight: 
 	global_basis = approach.slerp(planted, weight)
 	# Reach overhead in rider space, then pivot the rig about the palm
 	# in world space. The capsule stays clear of the coping.
-	_reach_for_deck("right", Vector3(0.18, 1.46, -0.13), weight)
+	pose_invert_arm(weight)
 	var wrist := skeleton.find_bone("wrist-right")
 	var elbow := skeleton.find_bone("elbow-right")
 	var wrist_at := skeleton.to_global(skeleton.get_bone_global_pose(wrist).origin)
 	var elbow_at := skeleton.to_global(skeleton.get_bone_global_pose(elbow).origin)
 	var palm := wrist_at + (wrist_at - elbow_at).normalized() * 0.05
 	global_position += (anchor - palm) * weight
+
+func pose_invert_arm(weight: float) -> void:
+	_reach_for_deck("right", Vector3(0.18, 1.46, -0.13), weight)
 
 func _look_along_travel(travel: Vector3, heading: float) -> void:
 	# Switch and airborne spins rotate the body, not the direction of travel.

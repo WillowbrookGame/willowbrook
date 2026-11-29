@@ -4,7 +4,8 @@ extends RefCounted
 const MAX_PACKET_BYTES := 1048576
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","private"]
+const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","skatepark","private"]
 
 
 static func parse(packet: PackedByteArray) -> Dictionary:
@@ -47,7 +48,7 @@ static func _alias_row(v: Variant) -> bool:
 
 
 static func _pose(v: Variant) -> bool:
-	return v is Dictionary and v.get("zone") in ZONES and _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-240,240) and _num(v.get("y"),-22 if v.get("zone") == "reef" else -10,25) and _num(v.get("z"),-240,240) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat))
+	return v is Dictionary and v.get("zone") in ZONES and _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-240,240) and _num(v.get("y"),-22 if v.get("zone") == "reef" else -10,25) and _num(v.get("z"),-240,240) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
