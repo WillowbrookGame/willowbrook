@@ -2,6 +2,7 @@ import {privateHttpsSite,requestMatchesSite} from './https_site_policy.mjs';
 import {createHideSeekPrototype} from './hide_seek_prototype.mjs';
 import {createPreviewYards} from './yard_progress_preview.mjs';
 import {createHomeVisits} from './home_visits_preview.mjs';
+import {townHomeAddress} from './housing_addresses.mjs';
 import {createPreviewFurniture} from './furniture_progress_preview.mjs';
 import {createPreviewNeighborQuests} from './neighbor_quest_preview.mjs';
 import {createPreviewClasses} from './class_progress_preview.mjs';
@@ -186,7 +187,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   hideSeek?.tick();
   const environment=enableWeather===true&&accounts?environmentAt(now):null;
   const homeExteriors=accounts?accounts.state.homes
-   .filter(h=>Number.isInteger(h.id)&&h.id>=0&&h.id<6&&h.owner!=null&&['cottage','family'].includes(h.variant))
+   .filter(h=>townHomeAddress(h.id)&&h.owner!=null&&['cottage','family'].includes(h.variant))
    .map(h=>({plot:h.id,variant:h.variant})):null;
   const townRides=all.some(p=>p.zone==='town')?playground.active(now):null;
   for(const q of all){
