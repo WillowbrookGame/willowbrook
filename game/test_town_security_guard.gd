@@ -1,6 +1,7 @@
 extends SceneTree
 
 const TOWN := preload("res://game/town.tscn")
+const QUEST := preload("res://game/skatepark/skate_quest.gd")
 const SKATE_RIG := preload("res://game/skatepark/rig/male-a-skate.glb")
 var failures := 0
 
@@ -67,9 +68,11 @@ func _run() -> void:
 		routes[str(path)] = true
 	_check(routes.size() > 1, "seeded patrol legs choose different approaches")
 	user.global_position = guard.global_position + Vector3(0.0, 0.02, 1.75)
-	_check(town._interaction_text() == "Talk to the security guard", "normal Town prompt selects the guard")
+	_check(town._interaction_text() == "Talk to Sam", "normal Town prompt selects the guard")
 	town._interact()
 	_check(town.zone_modal and town._guard_dialogue != null and user.movement_locked, "normal interaction opens a local popup")
+	_check(town._guard_dialogue.speaker_name == "Sam" and town._guard_dialogue.message.contains("fountain"),
+		"Sam uses his usual patrol greeting before the quest")
 	var paused_at := guard.global_position
 	var paused_stop: int = guard.waypoint
 	for i in 45:
@@ -82,8 +85,18 @@ func _run() -> void:
 	escape.pressed = true
 	root.push_input(escape)
 	_check(not town.zone_modal and not user.movement_locked and town._guard_dialogue == null, "Escape closes the popup and returns player controls")
+	_check(QUEST.begin(town), "can start the board quest")
+	for part in [QUEST.DECK, QUEST.TRUCKS, QUEST.WHEELS]:
+		_check(QUEST.collect(town, part), "can collect a starter-board part")
+	_check(QUEST.assemble(town, 7), "can assemble the starter board")
 	town._interact()
-	_check(town.zone_modal, "guard can be approached again")
+	_check(town.zone_modal and town._guard_dialogue.message.contains("fountain"),
+		"unclaimed board at the workbench does not change the greeting")
+	town._guard_dialogue.dismiss()
+	_check(QUEST.claim_board(town), "can claim the starter board")
+	town._interact()
+	_check(town.zone_modal and town._guard_dialogue.message.contains("permit") and town._guard_dialogue.message.contains("Riley")
+		and town._guard_dialogue.message.contains("workbench"), "claimed board unlocks Sam's permit referral")
 	var pad := InputEventJoypadButton.new()
 	pad.device = 0
 	pad.button_index = JOY_BUTTON_X

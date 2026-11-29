@@ -9,7 +9,10 @@ const SKATE_TOWN := preload("res://game/skatepark/skate_town.gd")
 const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
 var skate_town: SKATE_TOWN
 const GUARD_DIALOGUE := preload("res://game/town_guard_dialogue.gd")
+const SKATE_PERMIT_REFERRAL := "Nice board! You'll need a permit to skate in Town. Talk to Riley at the skate park workbench to find out how to get one."
 var _guard_dialogue: GUARD_DIALOGUE
+const TOWN_SKATING := preload("res://game/skatepark/skate_town_riding.gd")
+var town_skating: TOWN_SKATING
 
 var paintball_lobby_view: Node
 
@@ -42,6 +45,9 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	skate_town.name = "SkateTownQuest"
 	add_child(skate_town)
 	skate_town.setup(self, hud)
+	town_skating = TOWN_SKATING.new()
+	add_child(town_skating)
+	town_skating.setup(self, hud)
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -65,10 +71,12 @@ func _build_town_features(hud: CanvasLayer) -> void:
 
 
 func _town_extra_prompt() -> String:
+	if town_skating != null and town_skating.can_recover_board():
+		return "Pick up your skateboard"
 	var skate_prompt := skate_town.prompt() if skate_town != null else ""
 	if not skate_prompt.is_empty():
 		return skate_prompt
-	return "Talk to the security guard" if $TownSecurityGuard.can_talk(player) else ""
+	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
 	if skate_town != null and skate_town.interact():
@@ -78,6 +86,16 @@ func _town_extra_interact() -> bool:
 	set_zone_modal(true)
 	_guard_dialogue = GUARD_DIALOGUE.new()
 	_guard_dialogue.name = "GuardConversation"
+	_guard_dialogue.speaker_name = $TownSecurityGuard.DISPLAY_NAME
+	var skate := SKATE_QUEST.state(self)
+	if skate.permit:
+		_guard_dialogue.message = "You're all set to skate in Town. Have fun and watch out for folks on foot!"
+	elif skate.certificate:
+		_guard_dialogue.message = "Back from Riley? Let me see your certificate and I'll issue your Town skating permit."
+		_guard_dialogue.action_label = "Show certificate"
+		_guard_dialogue.accepted.connect(town_skating.award_permit)
+	elif skate.claimed:
+		_guard_dialogue.message = SKATE_PERMIT_REFERRAL
 	_guard_dialogue.dismissed.connect(_end_guard_conversation)
 	get_node("WorldHUD").add_child(_guard_dialogue)
 	return true
@@ -99,9 +117,60 @@ func _route_gamepad(event: InputEvent) -> void:
 		return
 	var action := _gamepad.update(event, _gamepad_blurred)
 	_gamepad.suspend()
-	if action in ["jump", "interact"]:
+	if action == "interact" and not _guard_dialogue.action_label.is_empty():
+		_guard_dialogue.confirm()
+	elif action in ["jump", "interact"]:
 		_guard_dialogue.dismiss()
 
+
+func _physics_process(delta: float) -> void:
+	if town_skating != null and town_skating.reward.active:
+		town_skating.tick_reward(delta)
+		return
+	super._physics_process(delta)
+
+func _tick_zone(delta: float) -> void:
+	if town_skating != null:
+		town_skating.step(delta)
+
+func _update_zone_controls(blocked: bool) -> void:
+	if town_skating != null:
+		town_skating.fit_controls(blocked)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if town_skating != null and not _world_input_blocked() and event is InputEventKey and event.pressed and not event.echo and town_skating.key(event):
+		get_viewport().set_input_as_handled()
+		return
+	super._unhandled_key_input(event)
+
+func _zone_owns_interaction() -> bool:
+	if town_skating == null or not town_skating.riding:
+		return false
+	return true
+
+func _interact() -> void:
+	if town_skating != null:
+		if town_skating.wipeout.active():
+			return
+		if not _world_input_blocked() and town_skating.try_recover_board():
+			return
+		if town_skating.riding:
+			town_skating.toggle()
+			return
+	super._interact()
+
+func _zone_blocks_world() -> bool:
+	return town_skating != null and town_skating.wipeout.active()
+
+func _request_world_jump() -> void:
+	if town_skating != null and town_skating.riding:
+		if not _world_input_blocked():
+			town_skating.motion.ollie()
+		return
+	super._request_world_jump()
+
+func _zone_jump_active() -> bool:
+	return (town_skating != null and town_skating.riding) or super._zone_jump_active()
 
 func _setup_zone_player() -> void:
 	if get_tree().has_meta(SKATE_QUEST.RETURN):

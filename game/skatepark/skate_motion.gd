@@ -39,6 +39,8 @@ var grind_balance_bail := false
 var air_spin := 0.0
 var switch_stance := false
 var landed_spin_degrees := 0
+var landed_ollie := false
+var _ollie_chain := false
 var sideways_bail := false
 var _flat_air_drift := Vector3.ZERO
 var _air_face: Node3D
@@ -79,6 +81,8 @@ func begin(yaw: float) -> void:
 	_grind_distance = 0.0
 	air_tricks.reset()
 	air_tricks.reversed = false
+	_ollie_chain = false
+	landed_ollie = false
 	incomplete_board_bail = false
 	air_spin = 0.0
 	switch_stance = false
@@ -108,9 +112,9 @@ func ollie(jump_out := false) -> void:
 func request_trick(trick: int) -> bool:
 	return trick_air and not invert.active and air_tricks.request(trick)
 
-func request_grind() -> void:
+func request_grind(window := 0.45) -> void:
 	if trick_air and not invert.active and grind.rail == null:
-		grind.buffer = 0.45
+		grind.buffer = window
 
 func request_invert() -> void:
 	if grind.rail == null and (vert_air or not trick_air):
@@ -140,6 +144,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	var grounded := body.is_on_floor()
 	var old_heading := heading
 	landed_spin_degrees = 0
+	landed_ollie = false
 	air_tricks.landed = ""
 	grind.tick(delta)
 	invert.tick(delta)
@@ -309,6 +314,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		if ollie_buffer > 0.0 and not climbing:
 			vertical = OLLIE_SPEED + maxf(0.0, tangent.y * speed * 0.4)
 			_begin_air(Basis.looking_at(forward, Vector3.UP))
+			_ollie_chain = true
 			_flat_air_drift = horizontal
 			ollie_buffer = 0.0
 		elif on_transition:
@@ -403,6 +409,7 @@ func _step_grind(body: CharacterBody3D, delta: float, balance_input: float) -> v
 			bail_spin = forward * 3.0 * signf(grind.balance)
 			grind.reset()
 			_linked_tricks = ""
+			_ollie_chain = false
 			speed = 0.0
 			return
 		var distance := minf(speed * delta, grind.remaining)
@@ -421,6 +428,7 @@ func _step_grind(body: CharacterBody3D, delta: float, balance_input: float) -> v
 		# through the object or leaving the rider stuck in grind state.
 		grind.reset()
 		_linked_tricks = ""
+		_ollie_chain = false
 		speed = 0.0
 		return
 	if _grind_distance >= 0.28:
@@ -452,6 +460,7 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 	_entry_speed = speed
 	_air_peak = body.global_position.y
 	var wants_pop := _lip_ollie or ollie_buffer > 0.0
+	_ollie_chain = wants_pop
 	var jump_out := _lip_exit if _lip_ollie else _want_exit
 	_clear_lip_ollie()
 	_boosted = false
@@ -495,6 +504,8 @@ func _spin_step(command: float, delta: float) -> void:
 func _finish_board_tricks() -> void:
 	incomplete_board_bail = not bailed and not air_tricks.can_land()
 	bailed = bailed or incomplete_board_bail
+	landed_ollie = _ollie_chain and not bailed
+	_ollie_chain = false
 	if bailed:
 		landed_spin_degrees = 0
 	invert.reset()

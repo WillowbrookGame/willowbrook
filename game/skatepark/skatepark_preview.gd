@@ -14,7 +14,6 @@ const TRICK_KEYS := {
 	KEY_V: AIR_TRICKS.Trick.INDY, KEY_B: AIR_TRICKS.Trick.MELON,
 }
 const LOOSE_BOARD := preload("res://game/skatepark/skate_loose_board.gd")
-const RAGDOLL := preload("res://game/skatepark/skate_ragdoll.gd")
 const SKATE_WIPEOUT := preload("res://game/skatepark/skate_wipeout.gd")
 const SKATE_RIDER := preload("res://game/skatepark/skate_rider.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
@@ -314,7 +313,7 @@ func _physics_process(delta: float) -> void:
 	if visit != null and visit.celebration.active:
 		if _touch_hud != null:
 			_touch_hud.hide()
-		visit.celebration.update(self, delta)
+		visit.celebration.update(delta)
 		return
 	if visit != null and visit.modal_open():
 		_grind_meter.hide()
@@ -370,6 +369,8 @@ func _physics_process(delta: float) -> void:
 			rider.present(delta, skate.heading, up, height, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance, skate.air_tricks.board_basis(), skate.air_tricks.pose_weight(), skate.air_tricks.active, player.get_real_velocity(), grinding, skate.grind.balance)
 			if skate.invert.active:
 				rider.present_invert(skate.invert.anchor, skate.invert.outward, skate.trick_basis(), skate.invert.pose_weight())
+		if visit != null and not skate.bailed:
+			visit.record_landing(skate.landed_ollie, skate.landed_spin_degrees, skate.air_tricks.landed)
 		if skate.trick_air or grinding:
 			_trick_notice_time = 0.0
 			var label: String = skate.live_trick_label()
@@ -378,6 +379,10 @@ func _physics_process(delta: float) -> void:
 		elif skate.landed_spin_degrees > 0 or not skate.air_tricks.landed.is_empty():
 			_trick_notice_time = 1.4
 			trick_notice.text = skate.trick_label(skate.landed_spin_degrees, skate.air_tricks.landed) + " LANDED!"
+			trick_notice.show()
+		elif visit != null and skate.landed_ollie:
+			_trick_notice_time = 1.4
+			trick_notice.text = "Ollie LANDED!"
 			trick_notice.show()
 		elif _trick_notice_time <= 0.0:
 			trick_notice.hide()
@@ -425,20 +430,9 @@ func _interact() -> void:
 	_set_skating(not skating)
 
 func _drop_board() -> void:
-	var normal: Vector3 = skate.bail_surface_normal
-	var impact: Vector3 = skate.bail_impact
-	var compression := minf(impact.dot(normal), 0.0)
-	var tangent := (impact - normal * compression).slide(Vector3.UP)
-	var side := wipeout.direction.cross(Vector3.UP)
-	var speed := RAGDOLL.soft_limit(tangent.length() * 0.9, 5.8, 8.2)
-	var at: Transform3D = rider._board.global_transform
-	# Seed the impact once and let gravity and park collisions do the rest.
-	var lift := clampf(1.25 - compression * 0.11, 1.25, 2.4)
-	at.origin = player.global_position + Vector3.UP * 0.27 + normal * 0.18
-	var launch := wipeout.direction * speed + side * (0.5 + 0.1 * speed) + Vector3.UP * lift
-	var spin: Vector3 = skate.bail_spin * 0.65 + side * (3.0 + 0.35 * speed)
 	dropped_board = LOOSE_BOARD.new()
-	dropped_board.drop(self, player, at, launch, spin)
+	dropped_board.drop_from_impact(self, player, rider._board.global_transform, skate.bail_impact,
+		skate.bail_surface_normal, skate.bail_spin, wipeout.direction)
 	rider._board.hide()
 
 func _recover_lost_board() -> void:
