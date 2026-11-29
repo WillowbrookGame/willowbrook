@@ -394,7 +394,7 @@ func _try_invert(body: CharacterBody3D) -> bool:
 	return true
 
 func _try_grind(body: CharacterBody3D, delta: float) -> bool:
-	if not grind.capture(body, body.velocity, -trick_basis().z, delta):
+	if not air_tricks.can_land() or not grind.capture(body, body.velocity, -trick_basis().z, delta):
 		return false
 	_attach_grind(body)
 	return true
@@ -416,7 +416,7 @@ func _attach_grind(body: CharacterBody3D) -> void:
 	_pool_follow = false
 	_clear_lip_ollie()
 	_coping_pop_y = INF
-	air_tricks.finish(air_tricks.can_land())
+	air_tricks.finish(true)
 	_linked_tricks = _join_tricks(_linked_tricks, trick_label(landed_spin_degrees, air_tricks.landed))
 	landed_spin_degrees = 0
 	air_tricks.landed = ""
