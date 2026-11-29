@@ -40,18 +40,60 @@ func _run() -> void:
 	_check(avatar.set_outfit("security") and avatar.animator == animation and avatar._parts.SecurityHead.visible and not avatar._parts.BaseHead.visible and not avatar._parts.BaseHairCrown.visible
 		and avatar.model.find_child("BaseHandLeft",true,false).visible and avatar.model.find_child("BaseHandRight",true,false).visible,
 		"security cap uses the trimmed head; outfit swaps preserve the hands and animator")
+	# Put a solid prop in the direct first leg. The guard must walk around it,
+	# not give up, reverse direction, or teleport to the next stop.
+	var blocker := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.5, 1.5, 2.5)
+	shape.shape = box
+	blocker.add_child(shape)
+	blocker.position = Vector3(15, 0.8, -17)
+	town.add_child(blocker)
+	var user: CharacterBody3D = town.player
+	_check(not guard.can_talk(user) and not guard.begin_conversation(user), "distant player can't stop the guard")
+	for i in 65:
+		await physics_frame
+	user.global_position = guard.global_position + Vector3(0.0, 0.02, 1.75)
+	_check(town._interaction_text() == "Talk to the security guard", "normal Town prompt selects the guard")
+	town._interact()
+	_check(town.zone_modal and town._guard_dialogue != null and user.movement_locked, "normal interaction opens a local popup")
+	var paused_at := guard.global_position
+	var paused_stop: int = guard.waypoint
+	for i in 45:
+		await physics_frame
+	_check(guard.global_position.distance_to(paused_at) < 0.05 and guard.waypoint == paused_stop
+		and animation.current_animation == "idle", "guard pauses the active leg while talking")
+	_check(absf(angle_difference(avatar.rotation.y, 0.0)) < 0.05, "guard faces the player")
+	var escape := InputEventKey.new()
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape)
+	_check(not town.zone_modal and not user.movement_locked and town._guard_dialogue == null, "Escape closes the popup and returns player controls")
+	town._interact()
+	_check(town.zone_modal, "guard can be approached again")
+	var pad := InputEventJoypadButton.new()
+	pad.device = 0
+	pad.button_index = JOY_BUTTON_X
+	pad.pressed = true
+	root.push_input(pad)
+	_check(not town.zone_modal and not user.movement_locked, "gamepad dismisses the popup without sending a world action")
+	var detoured := false
 	var seen := {}
 	var saw_walk := false
 	var saw_idle := false
 	for i in 4300:
 		await physics_frame
 		seen[guard.waypoint] = true
+		if guard.waypoint == 1 and guard.global_position.x > 13.75 and guard.global_position.x < 16.25:
+			detoured = detoured or absf(guard.global_position.z + 17.0) > 1.53
 		saw_walk = saw_walk or animation.current_animation == "walk"
 		saw_idle = saw_idle or animation.current_animation == "idle"
 		if guard.completed_laps > 0:
 			break
 	_check(guard.completed_laps > 0 and seen.size() == guard._points.size(), "guard walks every waypoint and loops; stopped at %s near %s" % [guard.waypoint,guard.global_position])
 	_check(saw_walk and saw_idle, "patrol alternates walking and resting")
+	_check(detoured, "guard found a walkable route around the blocker after the conversation")
 	if failures == 0:
 		print("TOWN_SECURITY_GUARD_PASSED")
 	quit(0 if failures == 0 else 1)
