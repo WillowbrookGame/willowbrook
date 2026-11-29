@@ -1,20 +1,21 @@
 import {readFileSync} from 'node:fs';
 
-import {resolveTownHome,townHomeAddress} from './housing_addresses.mjs';
+import {resolveHome,atHomeZone} from './housing_addresses.mjs';
 const rooms={starter:1,cottage:2,family:3};
 const has=(o,k)=>Object.hasOwn(o,k);
 const no=error=>({error});
 const unavailable=()=>no('This home is not available to visit.');
 const exact=(m,...keys)=>Object.keys(m).length===keys.length+2&&keys.every(k=>has(m,k));
 const number=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
-const near=(p,address,now)=>p.zone===address.zone&&p.grounded&&number(p.y,-.8,.8)&&now-p.updated<=2000&&p.updated<=now&&Math.hypot(p.x-address.door[0],p.z-address.door[1])<=3;
+const near=(p,address,now)=>atHomeZone(p,address)&&p.grounded&&number(p.y,-.8,.8)&&now-p.updated<=2000&&p.updated<=now&&Math.hypot(p.x-address.door[0],p.z-address.door[1])<=3;
 const variant=h=>h&&has(rooms,h.variant)?h.variant:null;
 const inside=(v,x,z)=>number(x,-5.85,(rooms[v]-1)*12+5.85)&&number(z,-4.86,4.86);
 const ownPlot=p=>p.petHome?.inRoom&&p.zone==='private'?p.petHome.plot:null;
 
 export function createHomeVisits({store,admitted,send,furnitureCatalog,character,homePetSpecies}){
  const guests=new Map(), poses=new Map();
- const home=i=>resolveTownHome(store,i)?.home??null;
+ const lookup=i=>resolveHome(store,i);
+ const home=i=>lookup(i)?.home??null;
  const enabledOwner=h=>h?.owner==null?null:Object.values(store.state.profiles).find(p=>p.id===h.owner&&!p.disabled&&!p.mustChangePassword)??null;
  function release(p){guests.delete(p);poses.delete(p);}
  function eject(p){
@@ -59,8 +60,8 @@ export function createHomeVisits({store,admitted,send,furnitureCatalog,character
   if(m.action==='pose'){remember(p,m,now);return {silent:true};}
   if(m.action==='leave'&&exact(m)){release(p);return {};}
   if(m.action==='enter'&&exact(m,'plot')){
-   const h=home(m.plot);
-   if(!variant(h)||h.owner===p.profile.id||h.locked===true||!enabledOwner(h)||busy||p.carId!=null||p.vehicleSeat!=null||!near(p,townHomeAddress(m.plot),now)||guests.has(p))return unavailable();
+   const entry=lookup(m.plot),h=entry?.home;
+   if(!variant(h)||h.owner===p.profile.id||h.locked===true||!enabledOwner(h)||busy||p.carId!=null||p.vehicleSeat!=null||!near(p,entry.address,now)||guests.has(p))return unavailable();
    p.petHome=null;
    guests.set(p,{plot:m.plot,owner:h.owner,variant:h.variant,at:now,inside:false});
    return {plot:m.plot,variant:h.variant};
@@ -78,10 +79,11 @@ export function createHomeVisits({store,admitted,send,furnitureCatalog,character
  function moved(p,pose,now){
   const g=guests.get(p);
   if(!g){if(pose.zone!=='private')poses.delete(p);return;}
-  const address=townHomeAddress(g.plot);
+  const address=lookup(g.plot)?.address;
+  if(!address){release(p);return;}
   if(pose.zone==='private'&&!g.inside&&now-g.at<=5500&&near(p,address,now)){g.inside=true;return;}
   if(pose.zone==='private'&&g.inside)return;
-  if(pose.zone===address.zone&&!g.inside&&now-g.at<=5500&&Math.hypot(pose.x-address.door[0],pose.z-address.door[1])<=3)return;
+  if(atHomeZone(pose,address)&&!g.inside&&now-g.at<=5500&&Math.hypot(pose.x-address.door[0],pose.z-address.door[1])<=3)return;
   release(p);
  }
  function decor(h){

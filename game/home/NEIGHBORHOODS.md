@@ -15,13 +15,16 @@ not claim homes, connect to the server, or write saves.
 ## Store milestone: seventh home
 
 The opt-in store allocates the first eight-lot block when Town is full, then
-fills its empty lots before opening another block. This is exercised only by
-the disposable store test. The normal server does not enable or offer it yet.
+fills its empty lots before opening another block. This is exercised by
+disposable store and WebSocket tests. The preview flag cannot be enabled on
+the private HTTPS family instance and is off by default. The Godot client
+does not yet offer neighborhood claims or travel.
 The original six homes and their mortgages survive loading and adding blocks.
 An expanded save requires the opt-in store; restore the backup if rolling back
 to a build without neighborhood support.
 
-Run: `node game/network/browser/test_neighborhood_store.mjs`.
+Run: `node game/network/browser/test_neighborhood_store.mjs` and
+`node game/network/browser/test_neighborhood_preview.mjs`.
 
 ## Next slice: playable neighborhood
 
@@ -33,9 +36,10 @@ Run: `node game/network/browser/test_neighborhood_store.mjs`.
 - Make the Bank, My Home and Visit a Friend use server-provided addresses. Load
   only the block being visited. Scope outdoor presence to the specific block,
   and return players to the correct door after an interior visit.
-- Test a backed-up legacy fixture, two simultaneous claims, seventh-home visit
-  and exit, and a fresh login after a server restart. Open the next block when
-  all eight lots are assigned; never move existing owners to make space.
+- Verify the real game entry path: claim from the Bank UI, walk to the seventh
+  door with a friend, visit, exit to the safe marker, and log in after restart.
+  The socket test covers simultaneous claims, block isolation, owner and guest
+  authorization, exit packets and persistent addresses.
 
 ## Release test: simulated players
 

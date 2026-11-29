@@ -9,7 +9,7 @@ export const townHomeAddresses = Object.freeze(townDoorCoordinates.map(([x,z],lo
 export const townHomeAddress = id => Number.isSafeInteger(id) && id>=0 ? townHomeAddresses[id] ?? null : null;
 
 // Neighborhood addresses are stable even when their scene isn't loaded.
-// These identify lots; they do not make the lots claimable until the map is wired up.
+// The scene contract is checked by test_neighborhood_block.gd.
 export const neighborhoodBlockSize = 8;
 export function neighborhoodAddress(block,lot){
  if(!Number.isSafeInteger(block)||block<0||
@@ -17,9 +17,22 @@ export function neighborhoodAddress(block,lot){
  return {zone:'neighborhood',block,lot};
 }
 
-export function resolveTownHome(store,id){
- const address=townHomeAddress(id);
- if(!address)return null;
+export function resolveHome(store,id){
+ if(!Number.isSafeInteger(id)||id<0)return null;
  const home=store.state.homes[id];
- return home?.id===id ? {address,home} : null;
+ if(home?.id!==id)return null;
+ const town=townHomeAddress(id);
+ if(town)return {address:town,home};
+ const addr=home.address;
+ const lot=addr?.lot,block=addr?.block;
+ if(addr?.zone!=='neighborhood'||!neighborhoodAddress(block,lot)||id!==townHomeAddresses.length+block*neighborhoodBlockSize+lot)return null;
+ const x=[-27,-9,9,27][lot%4], side=lot<4?1:-1;
+ return {home,address:{...addr,id,door:[x,-12.42*side],safeExit:[x,-10.7*side]}};
 }
+
+export function resolveTownHome(store,id){
+ return townHomeAddress(id) ? resolveHome(store,id) : null;
+}
+
+export const atHomeZone=(pose,address)=>pose?.zone===address.zone&&
+ (address.zone!=='neighborhood'||pose.housingBlock===address.block);
