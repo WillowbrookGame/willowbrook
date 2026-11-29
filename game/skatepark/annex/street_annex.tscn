@@ -1,0 +1,605 @@
+[gd_scene load_steps=53 format=3]
+
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/rail-curve.glb" id="a0"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/rail-curve.tres" id="c0"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/rail-slope.glb" id="a1"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/rail-slope.tres" id="c1"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/rail-slope-smooth.glb" id="a2"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/rail-slope-smooth.tres" id="c2"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/steps-rail.glb" id="a3"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/steps-rail.tres" id="c3"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/ramp-rail.glb" id="a4"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/ramp-rail.tres" id="c4"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/obstacle-box-grind.glb" id="a5"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/obstacle-box-grind.tres" id="c5"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/obstacle-box.glb" id="a6"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/obstacle-box.tres" id="c6"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/pallet.glb" id="a7"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/pallet.tres" id="c7"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/plank.glb" id="a8"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/plank.tres" id="c8"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/slope-smooth.glb" id="a9"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/slope-smooth.tres" id="c9"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/bowl-platform.glb" id="a10"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/bowl-platform.tres" id="c10"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/benches.glb" id="a11"]
+[ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/benches.tres" id="c11"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/scooter.glb" id="a12"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/skateboard.glb" id="a13"]
+
+[sub_resource type="StandardMaterial3D" id="Paving"]
+albedo_color = Color(0.59, 0.66, 0.64, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Fence"]
+albedo_color = Color(0.25, 0.33, 0.36, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Pad"]
+size = Vector3(31, 0.08, 52)
+material = SubResource("Paving")
+
+[sub_resource type="BoxShape3D" id="PadShape"]
+size = Vector3(31, 0.08, 52)
+
+[sub_resource type="BoxMesh" id="SideRail"]
+size = Vector3(0.12, 0.11, 50)
+material = SubResource("Fence")
+
+[sub_resource type="BoxMesh" id="EndRail"]
+size = Vector3(27.5, 0.11, 0.12)
+material = SubResource("Fence")
+
+[sub_resource type="BoxMesh" id="Post"]
+size = Vector3(0.19, 1.34, 0.19)
+material = SubResource("Fence")
+
+[sub_resource type="BoxShape3D" id="SideFence"]
+size = Vector3(0.22, 1.7, 50.2)
+
+[sub_resource type="BoxShape3D" id="EndFence"]
+size = Vector3(27.6, 1.7, 0.22)
+
+[sub_resource type="Curve3D" id="StairSetEdge0"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 1.87, -1.649, 0, 0, 0, 0, 0, 0, 0, 1.87, 0, 0, 0, 0, 0, 0, 0, 0, 1.8496, 0.1938, 0, 0, 0, 0, 0, 0, 0, 1.8054, 0.34, 0, 0, 0, 0, 0, 0, 0, 1.6796, 0.578, 0, 0, 0, 0, 0, 0, 0, 1.6014, 0.68, 0, 0, 0, 0, 0, 0, 0, 1.2614, 1.02, 0, 0, 0, 0, 0, 0, 0, 0.9214, 1.36, 0, 0, 0, 0, 0, 0, 0, 0.8636, 1.513, 0, 0, 0, 0, 0, 0, 0, 0.8534, 1.666),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 10
+
+[sub_resource type="Curve3D" id="StairSetEdge1"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.6592, 1.02, -1.632, 0, 0, 0, 0, 0, 0, -1.6592, 1.02, -0.646),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="StairSetEdge2"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 1.6592, 1.02, -1.632, 0, 0, 0, 0, 0, 0, 1.6592, 1.02, -0.646),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="RampRailEdge0"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 1.76, -1.552, 0, 0, 0, 0, 0, 0, 0, 1.76, 0, 0, 0, 0, 0, 0, 0, 0, 1.7408, 0.1824, 0, 0, 0, 0, 0, 0, 0, 1.6992, 0.32, 0, 0, 0, 0, 0, 0, 0, 1.5808, 0.544, 0, 0, 0, 0, 0, 0, 0, 1.5072, 0.64, 0, 0, 0, 0, 0, 0, 0, 1.1872, 0.96, 0, 0, 0, 0, 0, 0, 0, 0.8672, 1.28, 0, 0, 0, 0, 0, 0, 0, 0.8128, 1.424, 0, 0, 0, 0, 0, 0, 0, 0.8032, 1.568),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 10
+
+[sub_resource type="Curve3D" id="RampRailEdge1"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.5616, 0.96, -1.536, 0, 0, 0, 0, 0, 0, -1.5616, 0.96, -0.08),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="RampRailEdge2"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 1.5616, 0.96, -1.536, 0, 0, 0, 0, 0, 0, 1.5616, 0.96, -0.08),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="SlopedRailEdge0"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0.9834, -1.067, 0, 0, 0, 0, 0, 0, 0, 0.5566, 1.067),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="SmoothSlopeRailEdge0"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 1.215, -1.3095, 0, 0, 0, 0, 0, 0, 0, 1.2069, -1.08, 0, 0, 0, 0, 0, 0, 0, 1.1799, -0.81, 0, 0, 0, 0, 0, 0, 0, 1.1313, -0.54, 0, 0, 0, 0, 0, 0, 0, 1.0557, -0.27, 0, 0, 0, 0, 0, 0, 0, 0.9558, 0, 0, 0, 0, 0, 0, 0, 0, 0.8505, 0.27, 0, 0, 0, 0, 0, 0, 0, 0.7668, 0.54, 0, 0, 0, 0, 0, 0, 0, 0.7128, 0.81, 0, 0, 0, 0, 0, 0, 0, 0.6831, 1.08, 0, 0, 0, 0, 0, 0, 0, 0.675, 1.3095),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 11
+
+[sub_resource type="Curve3D" id="CurveRailEdge0"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0.85, 1.649, 0, 0, 0, 0, 0, 0, 0.0578, 0.85, 1.2614, 0, 0, 0, 0, 0, 0, 0.2278, 0.85, 0.85, 0, 0, 0, 0, 0, 0, 0.4981, 0.85, 0.4981, 0, 0, 0, 0, 0, 0, 0.85, 0.85, 0.2278, 0, 0, 0, 0, 0, 0, 1.2614, 0.85, 0.0578, 0, 0, 0, 0, 0, 0, 1.649, 0.85, 0),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 7
+
+[sub_resource type="Curve3D" id="LowGrindBoxEdge0"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -0.582, 0.63, -1.455, 0, 0, 0, 0, 0, 0, -0.582, 0.63, 1.455),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="LowGrindBoxEdge1"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0.582, 0.63, -1.455, 0, 0, 0, 0, 0, 0, 0.582, 0.63, 1.455),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="RollOverBoxEdge0"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -0.72, 0.6432, -0.768, 0, 0, 0, 0, 0, 0, -0.72, 0.6432, 0.768),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="RollOverBoxEdge1"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0.72, 0.6432, -0.768, 0, 0, 0, 0, 0, 0, 0.72, 0.6432, 0.768),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="PlatformEdge0"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.5584, 0.576, -1.504, 0, 0, 0, 0, 0, 0, -1.5584, 0.576, 1.504),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="PlatformEdge1"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 1.5584, 0.576, -1.504, 0, 0, 0, 0, 0, 0, 1.5584, 0.576, 1.504),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="PlatformEdge2"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.504, 0.576, -1.5584, 0, 0, 0, 0, 0, 0, 1.504, 0.576, -1.5584),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="PlatformEdge3"]
+bake_interval = 0.12
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.504, 0.576, 1.5584, 0, 0, 0, 0, 0, 0, 1.504, 0.576, 1.5584),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[node name="StreetAnnex" type="Node3D"]
+
+[node name="Pavement" type="StaticBody3D" parent="."]
+position = Vector3(-44, -0.01, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Pavement"]
+mesh = SubResource("Pad")
+cast_shadow = 0
+
+[node name="Collision" type="CollisionShape3D" parent="Pavement"]
+shape = SubResource("PadShape")
+
+[node name="Boundary" type="Node3D" parent="."]
+
+[node name="Obstacles" type="Node3D" parent="."]
+
+[node name="RestArea" type="Node3D" parent="."]
+
+[node name="West" type="StaticBody3D" parent="Boundary"]
+position = Vector3(-59.5, 0.85, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="Boundary/West"]
+shape = SubResource("SideFence")
+
+[node name="Rail0" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.49, 0)
+mesh = SubResource("SideRail")
+cast_shadow = 0
+
+[node name="Rail1" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.07, 0)
+mesh = SubResource("SideRail")
+cast_shadow = 0
+
+[node name="Rail2" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, 0.34, 0)
+mesh = SubResource("SideRail")
+cast_shadow = 0
+
+[node name="Post0" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, -25)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post1" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, -20)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post2" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, -15)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post3" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, -10)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post4" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, -5)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post5" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post6" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, 5)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post7" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, 10)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post8" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, 15)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post9" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, 20)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post10" type="MeshInstance3D" parent="Boundary/West"]
+position = Vector3(0, -0.18, 25)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="North" type="StaticBody3D" parent="Boundary"]
+position = Vector3(-45.75, 0.85, -25)
+
+[node name="Collision" type="CollisionShape3D" parent="Boundary/North"]
+shape = SubResource("EndFence")
+
+[node name="Rail0" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(0, -0.49, 0)
+mesh = SubResource("EndRail")
+cast_shadow = 0
+
+[node name="Rail1" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(0, -0.07, 0)
+mesh = SubResource("EndRail")
+cast_shadow = 0
+
+[node name="Rail2" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(0, 0.34, 0)
+mesh = SubResource("EndRail")
+cast_shadow = 0
+
+[node name="Post0" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(-13.75, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post1" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(-9.16667, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post2" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(-4.58333, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post3" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(0, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post4" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(4.58333, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post5" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(9.16667, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post6" type="MeshInstance3D" parent="Boundary/North"]
+position = Vector3(13.75, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="South" type="StaticBody3D" parent="Boundary"]
+position = Vector3(-45.75, 0.85, 25)
+
+[node name="Collision" type="CollisionShape3D" parent="Boundary/South"]
+shape = SubResource("EndFence")
+
+[node name="Rail0" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(0, -0.49, 0)
+mesh = SubResource("EndRail")
+cast_shadow = 0
+
+[node name="Rail1" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(0, -0.07, 0)
+mesh = SubResource("EndRail")
+cast_shadow = 0
+
+[node name="Rail2" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(0, 0.34, 0)
+mesh = SubResource("EndRail")
+cast_shadow = 0
+
+[node name="Post0" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(-13.75, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post1" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(-9.16667, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post2" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(-4.58333, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post3" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(0, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post4" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(4.58333, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post5" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(9.16667, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="Post6" type="MeshInstance3D" parent="Boundary/South"]
+position = Vector3(13.75, -0.18, 0)
+mesh = SubResource("Post")
+cast_shadow = 0
+
+[node name="StairSet" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-50, 0.03, -2)
+
+[node name="Art" parent="Obstacles/StairSet" instance=ExtResource("a3")]
+scale = Vector3(3.4, 3.4, 3.4)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/StairSet"]
+shape = ExtResource("c3")
+
+[node name="Grind0" type="Path3D" parent="Obstacles/StairSet" groups=["skate_grind_rail"]]
+curve = SubResource("StairSetEdge0")
+metadata/grind_catch_width = 0.57
+
+[node name="Grind1" type="Path3D" parent="Obstacles/StairSet" groups=["skate_grind_rail"]]
+curve = SubResource("StairSetEdge1")
+metadata/grind_catch_width = 0.57
+
+[node name="Grind2" type="Path3D" parent="Obstacles/StairSet" groups=["skate_grind_rail"]]
+curve = SubResource("StairSetEdge2")
+metadata/grind_catch_width = 0.57
+
+[node name="StairRunup" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-50, 0.03, -7.1)
+rotation = Vector3(0, 3.141592653589793, 0)
+
+[node name="Art" parent="Obstacles/StairRunup" instance=ExtResource("a9")]
+scale = Vector3(3.4, 1.275, 3.4)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/StairRunup"]
+shape = ExtResource("c9")
+
+[node name="RampRail" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-38.5, 0.03, -4.5)
+
+[node name="Art" parent="Obstacles/RampRail" instance=ExtResource("a4")]
+scale = Vector3(3.2, 3.2, 3.2)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/RampRail"]
+shape = ExtResource("c4")
+
+[node name="Grind0" type="Path3D" parent="Obstacles/RampRail" groups=["skate_grind_rail"]]
+curve = SubResource("RampRailEdge0")
+metadata/grind_catch_width = 0.57
+
+[node name="Grind1" type="Path3D" parent="Obstacles/RampRail" groups=["skate_grind_rail"]]
+curve = SubResource("RampRailEdge1")
+metadata/grind_catch_width = 0.57
+
+[node name="Grind2" type="Path3D" parent="Obstacles/RampRail" groups=["skate_grind_rail"]]
+curve = SubResource("RampRailEdge2")
+metadata/grind_catch_width = 0.57
+
+[node name="SlopedRail" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-46, 0.03, -15)
+
+[node name="Art" parent="Obstacles/SlopedRail" instance=ExtResource("a1")]
+scale = Vector3(2.2, 2.2, 2.2)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/SlopedRail"]
+shape = ExtResource("c1")
+
+[node name="Grind0" type="Path3D" parent="Obstacles/SlopedRail" groups=["skate_grind_rail"]]
+curve = SubResource("SlopedRailEdge0")
+metadata/grind_catch_width = 0.57
+
+[node name="SmoothSlopeRail" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-39, 0.03, -15)
+
+[node name="Art" parent="Obstacles/SmoothSlopeRail" instance=ExtResource("a2")]
+scale = Vector3(2.7, 2.7, 2.7)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/SmoothSlopeRail"]
+shape = ExtResource("c2")
+
+[node name="Grind0" type="Path3D" parent="Obstacles/SmoothSlopeRail" groups=["skate_grind_rail"]]
+curve = SubResource("SmoothSlopeRailEdge0")
+metadata/grind_catch_width = 0.57
+
+[node name="CurveRail" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-44.5, 0.03, 7.5)
+
+[node name="Art" parent="Obstacles/CurveRail" instance=ExtResource("a0")]
+scale = Vector3(3.4, 3.4, 3.4)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/CurveRail"]
+shape = ExtResource("c0")
+
+[node name="Grind0" type="Path3D" parent="Obstacles/CurveRail" groups=["skate_grind_rail"]]
+curve = SubResource("CurveRailEdge0")
+metadata/grind_catch_width = 0.53
+
+[node name="LowGrindBox" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-50.5, 0.03, 8)
+
+[node name="Art" parent="Obstacles/LowGrindBox" instance=ExtResource("a5")]
+scale = Vector3(3, 3, 3)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/LowGrindBox"]
+shape = ExtResource("c5")
+
+[node name="Grind0" type="Path3D" parent="Obstacles/LowGrindBox" groups=["skate_grind_rail"]]
+curve = SubResource("LowGrindBoxEdge0")
+metadata/grind_catch_width = 0.57
+
+[node name="Grind1" type="Path3D" parent="Obstacles/LowGrindBox" groups=["skate_grind_rail"]]
+curve = SubResource("LowGrindBoxEdge1")
+metadata/grind_catch_width = 0.57
+
+[node name="RollOverBox" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-51, 0.03, 16)
+
+[node name="Art" parent="Obstacles/RollOverBox" instance=ExtResource("a6")]
+scale = Vector3(3.2, 3.2, 3.2)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/RollOverBox"]
+shape = ExtResource("c6")
+
+[node name="Grind0" type="Path3D" parent="Obstacles/RollOverBox" groups=["skate_grind_rail"]]
+curve = SubResource("RollOverBoxEdge0")
+metadata/grind_catch_width = 0.57
+
+[node name="Grind1" type="Path3D" parent="Obstacles/RollOverBox" groups=["skate_grind_rail"]]
+curve = SubResource("RollOverBoxEdge1")
+metadata/grind_catch_width = 0.57
+
+[node name="Platform" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-42, 0.03, 16)
+
+[node name="Art" parent="Obstacles/Platform" instance=ExtResource("a10")]
+scale = Vector3(3.2, 0.72, 3.2)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Platform"]
+shape = ExtResource("c10")
+
+[node name="Grind0" type="Path3D" parent="Obstacles/Platform" groups=["skate_grind_rail"]]
+curve = SubResource("PlatformEdge0")
+metadata/grind_catch_width = 0.57
+
+[node name="Grind1" type="Path3D" parent="Obstacles/Platform" groups=["skate_grind_rail"]]
+curve = SubResource("PlatformEdge1")
+metadata/grind_catch_width = 0.57
+
+[node name="Grind2" type="Path3D" parent="Obstacles/Platform" groups=["skate_grind_rail"]]
+curve = SubResource("PlatformEdge2")
+metadata/grind_catch_width = 0.57
+
+[node name="Grind3" type="Path3D" parent="Obstacles/Platform" groups=["skate_grind_rail"]]
+curve = SubResource("PlatformEdge3")
+metadata/grind_catch_width = 0.57
+
+[node name="Pallet" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-37.5, 0.03, 7.5)
+
+[node name="Art" parent="Obstacles/Pallet" instance=ExtResource("a7")]
+scale = Vector3(2.1, 2.1, 2.1)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Pallet"]
+shape = ExtResource("c7")
+
+[node name="LowPlank" type="StaticBody3D" parent="Obstacles"]
+position = Vector3(-37.5, 0.03, 11)
+rotation = Vector3(0, 1.5707963267948966, 0)
+
+[node name="Art" parent="Obstacles/LowPlank" instance=ExtResource("a8")]
+scale = Vector3(2.4, 2.4, 2.4)
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/LowPlank"]
+shape = ExtResource("c8")
+
+[node name="RestBenches" type="StaticBody3D" parent="RestArea"]
+position = Vector3(-56, 0.03, 2)
+rotation = Vector3(0, 1.5707963267948966, 0)
+
+[node name="Art" parent="RestArea/RestBenches" instance=ExtResource("a11")]
+scale = Vector3(2.2, 2.2, 2.2)
+
+[node name="Collision" type="CollisionShape3D" parent="RestArea/RestBenches"]
+shape = ExtResource("c11")
+
+[node name="ParkedScooter" type="Node3D" parent="RestArea"]
+position = Vector3(-56, 0.03, 4.5)
+rotation = Vector3(0, -0.35, 0)
+
+[node name="Art" parent="RestArea/ParkedScooter" instance=ExtResource("a12")]
+scale = Vector3(2.3, 2.3, 2.3)
+
+[node name="SpareBoard" type="Node3D" parent="RestArea"]
+position = Vector3(-56.6, 0.03, 5.7)
+rotation = Vector3(0, 0.98, 0)
+
+[node name="Art" parent="RestArea/SpareBoard" instance=ExtResource("a13")]
+scale = Vector3(1.9, 1.9, 1.9)
+
+[node name="AnnexSign" type="Label3D" parent="."]
+position = Vector3(-52.1, 1.35, 23.4)
+text = "WEST STREET"
+font_size = 51
+pixel_size = 0.013
+outline_size = 7
+modulate = Color(1, 0.96, 0.82, 1)
+billboard = 2

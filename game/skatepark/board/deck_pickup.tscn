@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://game/skatepark/board/maple_deck.glb" id="deck"]
+
+[node name="MapleDeckPickup" type="Node3D"]
+
+[node name="Deck" parent="." instance=ExtResource("deck")]
+position = Vector3(0, 0.004, 0)

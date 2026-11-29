@@ -1,5 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://game/skatepark/skate_town_entrance.tscn" id="skate_entry"]
+[ext_resource type="PackedScene" path="res://game/skatepark/town_street_rail.tscn" id="town_street_rail"]
+[ext_resource type="PackedScene" path="res://game/skatepark/concrete_grind_ledge.tscn" id="town_street_ledge"]
+
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-birds/town_birds.tscn" id="wb_town_birds"]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-bend-square.glb" id="1_iganx"]
@@ -45,9 +49,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/seesaw_small.gltf" id="39_2menl"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/sandbox_round_decorated.gltf" id="40_5clh4"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/picnic_table.gltf" id="41_t8fgo"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/half-pipe-low.glb" id="42_liw8n"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/ramp.glb" id="43_4typ7"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/rail-low.glb" id="44_34yc7"]
 [ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/canopy.glb" id="45_feu1i"]
 [ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/platform.glb" id="46_ibci0"]
 [ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/backdrop.glb" id="47_x02vl"]
@@ -865,24 +866,6 @@ size = Vector3(3.26, 0.065, 0.135)
 [sub_resource type="BoxMesh" id="BoxMesh_f0xwi"]
 size = Vector3(3.26, 0.065, 0.135)
 
-[sub_resource type="BoxMesh" id="BoxMesh_t4ivc"]
-size = Vector3(0.19, 1.92, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_6pc2o"]
-size = Vector3(0.235, 0.14, 0.235)
-
-[sub_resource type="BoxMesh" id="BoxMesh_hdsnl"]
-size = Vector3(0.19, 1.92, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_b6dcr"]
-size = Vector3(0.235, 0.14, 0.235)
-
-[sub_resource type="BoxMesh" id="BoxMesh_g7tm1"]
-size = Vector3(3.46, 0.065, 0.135)
-
-[sub_resource type="BoxMesh" id="BoxMesh_n0bf5"]
-size = Vector3(3.46, 0.065, 0.135)
-
 [sub_resource type="BoxMesh" id="BoxMesh_j5m3f"]
 size = Vector3(3, 0.12, 3)
 
@@ -900,15 +883,6 @@ size = Vector3(1.1, 0.8, 3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_yim0q"]
 size = Vector3(2.3, 0.9, 2.3)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_tmhcv"]
-size = Vector3(5.1, 0.8, 3.1)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_o0e31"]
-size = Vector3(3.2, 0.75, 3.2)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_m3eam"]
-size = Vector3(2.8, 0.55, 0.36)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ykt8j"]
 size = Vector3(0.9, 1.6, 0.9)
@@ -2278,6 +2252,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.07582283)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="VillageGreen/Bench_22_28/SolidBody"]
 shape = SubResource("BoxShape3D_mel0p")
+
 
 [node name="RecyclingBin" type="Node3D" parent="VillageGreen"]
 position = Vector3(20, 0.105, -27.924177)
@@ -3818,7 +3793,7 @@ material_override = SubResource("StandardMaterial3D_gkjmq")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_iia67")
 
-[node name="SkateCorner" type="MeshInstance3D" parent="Recreation"]
+[node name="SkateTrailPlaza" type="MeshInstance3D" parent="Recreation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49, 0.04, 50)
 material_override = SubResource("StandardMaterial3D_0j5f1")
 cast_shadow = 0
@@ -3872,53 +3847,21 @@ material_override = SubResource("StandardMaterial3D_gcvmw")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_f0xwi")
 
-[node name="Sign_SkateCorner" type="Node3D" parent="Recreation"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -57, 1.63, 43.5)
+[node name="SkateEntrance" parent="Recreation" instance=ExtResource("skate_entry")]
+position = Vector3(-49, 0, 46)
 
-[node name="SignArt" parent="Recreation/Sign_SkateCorner" instance=ExtResource("wb_sign_civic")]
-scale = Vector3(3.4, 0.62, 0.1)
+[node name="TrailheadPracticeRail" parent="Recreation" instance=ExtResource("town_street_rail")]
+position = Vector3(-42.7, 0.10, 52.6)
 
-[node name="Label3D1" type="Label3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
-pixel_size = 0.005202299
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "SKATE CORNER"
-font_size = 58
-outline_size = 4
+[node name="TrailheadPracticeLedge" parent="Recreation" instance=ExtResource("town_street_ledge")]
+position = Vector3(-54, 0.10, 51.9)
 
-[node name="PlaquePostLeft" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.224, -0.69, -0.103)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-mesh = SubResource("BoxMesh_t4ivc")
+[node name="PlaygroundEdgeRail" parent="Recreation" instance=ExtResource("town_street_rail")]
+position = Vector3(60, 0.11, 53.0)
 
-[node name="PostCap" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner/PlaquePostLeft"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
-material_override = SubResource("StandardMaterial3D_t4hkj")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_6pc2o")
-
-[node name="PlaquePostRight" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.224, -0.69, -0.103)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-mesh = SubResource("BoxMesh_hdsnl")
-
-[node name="PostCap" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner/PlaquePostRight"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
-material_override = SubResource("StandardMaterial3D_t4hkj")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_b6dcr")
-
-[node name="CrownRail" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.315, -0.012)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_g7tm1")
-
-[node name="BottomRail" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.315, -0.012)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_n0bf5")
+[node name="GardenSideRail" parent="VillageGreen" instance=ExtResource("town_street_rail")]
+position = Vector3(16, 0.10, -18.9)
+rotation = Vector3(0, 1.5707963, 0)
 
 [node name="MeshInstance3D5" type="MeshInstance3D" parent="Recreation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49, 0.069, 43.5)
@@ -4002,54 +3945,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45000005, 0)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="Recreation/PlaygroundPicnic/SolidBody"]
 shape = SubResource("BoxShape3D_yim0q")
-
-[node name="HalfPipeLow" type="Node3D" parent="Recreation"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -47, 0.085, 48)
-
-[node name="Art" type="Node3D" parent="Recreation/HalfPipeLow"]
-transform = Transform3D(-2.6226832e-07, 0, 6, 0, 6, 0, -6, 0, -2.6226832e-07, 0, 0, 0)
-metadata/layout_size = Vector3(6, 2.4, 6)
-metadata/layout_anchor = Vector3(-47, 0.085, 48)
-
-[node name="half-pipe-low2" type="Node3D" parent="Recreation/HalfPipeLow/Art" instance=ExtResource("42_liw8n")]
-
-[node name="SolidBody" type="StaticBody3D" parent="Recreation/HalfPipeLow"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="Recreation/HalfPipeLow/SolidBody"]
-shape = SubResource("BoxShape3D_tmhcv")
-
-[node name="Ramp" type="Node3D" parent="Recreation"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -55, 0.085, 50)
-
-[node name="Art" type="Node3D" parent="Recreation/Ramp"]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
-metadata/layout_size = Vector3(4, 1.2592801, 4)
-metadata/layout_anchor = Vector3(-55, 0.085, 50)
-
-[node name="ramp2" type="Node3D" parent="Recreation/Ramp/Art" instance=ExtResource("43_4typ7")]
-
-[node name="SolidBody" type="StaticBody3D" parent="Recreation/Ramp"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.375, 0)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="Recreation/Ramp/SolidBody"]
-shape = SubResource("BoxShape3D_o0e31")
-
-[node name="RailLow" type="Node3D" parent="Recreation"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 0.085, 55)
-
-[node name="Art" type="Node3D" parent="Recreation/RailLow"]
-transform = Transform3D(2.9999998, 0, 0, 0, 2.9999998, 0, 0, 0, 2.9999998, 0, 0, 0)
-metadata/layout_size = Vector3(0.32999995, 0.74999994, 3)
-metadata/layout_anchor = Vector3(-46, 0.085, 55)
-
-[node name="rail-low2" type="Node3D" parent="Recreation/RailLow/Art" instance=ExtResource("44_34yc7")]
-
-[node name="SolidBody" type="StaticBody3D" parent="Recreation/RailLow"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.275, 0)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="Recreation/RailLow/SolidBody"]
-shape = SubResource("BoxShape3D_m3eam")
 
 [node name="StarlightStageGrounds" type="Node3D" parent="."]
 
@@ -4438,6 +4333,16 @@ material_override = SubResource("StandardMaterial3D_xkktq")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_qqpeg")
 
+[node name="ScooterWestRail" parent="VehicleBays" instance=ExtResource("town_street_rail")]
+position = Vector3(-25.6, 0.06, 3.1)
+
+[node name="ScooterEastRail" parent="VehicleBays" instance=ExtResource("town_street_rail")]
+position = Vector3(-14.4, 0.06, 3.1)
+
+[node name="ScooterBackRail" parent="VehicleBays" instance=ExtResource("town_street_rail")]
+position = Vector3(-20, 0.06, -0.25)
+rotation = Vector3(0, 1.5707963, 0)
+
 [node name="ScooterRack" type="Node3D" parent="VehicleBays"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.00145, 0.05980873, 1.35)
 
@@ -4736,3 +4641,39 @@ scale = Vector3(1.23, 1.34, 0.95)
 [node name="TownBirds" parent="." instance=ExtResource("wb_town_birds")]
 
 [editable path="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_10_28" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.57
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_10_28/GrindSeatEdge"]
+position = Vector3(-1.20, 0.75, 0.34)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_10_28/GrindSeatEdge"]
+position = Vector3(1.20, 0.75, 0.34)
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_22_28" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.57
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_22_28/GrindSeatEdge"]
+position = Vector3(-1.20, 0.75, 0.34)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_22_28/GrindSeatEdge"]
+position = Vector3(1.20, 0.75, 0.34)
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_10_20" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.57
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_10_20/GrindSeatEdge"]
+position = Vector3(-1.20, 0.75, 0.34)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_10_20/GrindSeatEdge"]
+position = Vector3(1.20, 0.75, 0.34)
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_22_20" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.57
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_22_20/GrindSeatEdge"]
+position = Vector3(-1.20, 0.75, 0.34)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_22_20/GrindSeatEdge"]
+position = Vector3(1.20, 0.75, 0.34)

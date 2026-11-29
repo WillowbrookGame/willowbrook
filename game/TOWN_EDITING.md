@@ -17,6 +17,8 @@ Open `game/town_scenery.tscn` in Godot for fixed placements. It is the same scen
 
 - The ambient birds have two editable paths in `game/town_assets/willowbrook-birds/town_birds.tscn`. **VillageGreenLoop** keeps one bird close to the fountain; **RooftopLoop** sends the other over the shops. Keep the first and last curve points together and leave room for the wings. Run `res://game/test_town_birds.gd` after adjusting a route.
 
+- Edit the security guard's **Patrol** markers in `game/town_security_guard.tscn` to change his destinations. Keep them on flat, connected ground, with consecutive stops close enough to navigate in a local patch. Between landmark stops the guard sometimes chooses a short detour around solid colliders. Purely decorative props do not affect the route. Run `res://game/test_town_security_guard.gd` after moving stops.
+
 After importing the project, verify the edited scene and its routes:
 
 ```sh

@@ -1,0 +1,70 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/town_security_guard.gd" id="1"]
+
+[sub_resource type="CapsuleShape3D" id="body"]
+radius = 0.27
+height = 1.55
+
+[node name="TownSecurityGuard" type="CharacterBody3D"]
+collision_layer = 0
+collision_mask = 1
+floor_snap_length = 0.32
+script = ExtResource("1")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.78, 0)
+shape = SubResource("body")
+
+[node name="Patrol" type="Node3D" parent="."]
+
+[node name="FountainWest" type="Marker3D" parent="Patrol"]
+position = Vector3(7, 0.11, -17)
+
+[node name="VillageGreenEast" type="Marker3D" parent="Patrol"]
+position = Vector3(23, 0.11, -17)
+
+[node name="Paintball" type="Marker3D" parent="Patrol"]
+position = Vector3(36, 0.11, -41)
+
+[node name="StarlightStage" type="Marker3D" parent="Patrol"]
+position = Vector3(49, 0.11, -43)
+
+[node name="EastNeighborhood" type="Marker3D" parent="Patrol"]
+position = Vector3(43, 0.11, 7)
+
+[node name="Playground" type="Marker3D" parent="Patrol"]
+position = Vector3(41, 0.11, 42)
+
+[node name="FerryApproach" type="Marker3D" parent="Patrol"]
+position = Vector3(-4, 0.11, 52)
+
+[node name="Nursery" type="Marker3D" parent="Patrol"]
+position = Vector3(-23, 0.11, 48)
+
+[node name="SkatePark" type="Marker3D" parent="Patrol"]
+position = Vector3(-45, 0.11, 44)
+
+[node name="WestNeighborhood" type="Marker3D" parent="Patrol"]
+position = Vector3(-43, 0.11, 6)
+
+[node name="GeneralStore" type="Marker3D" parent="Patrol"]
+position = Vector3(-16, 0.11, 17)
+
+[node name="Cafe" type="Marker3D" parent="Patrol"]
+position = Vector3(16, 0.11, 17)
+
+[node name="Library" type="Marker3D" parent="Patrol"]
+position = Vector3(-16, 0.11, -15)
+
+[node name="Bank" type="Marker3D" parent="Patrol"]
+position = Vector3(-54, 0.11, -40)
+
+[node name="Vet" type="Marker3D" parent="Patrol"]
+position = Vector3(-20, 0.11, -41)
+
+[node name="Arcade" type="Marker3D" parent="Patrol"]
+position = Vector3(0, 0.11, -42)
+
+[node name="Salon" type="Marker3D" parent="Patrol"]
+position = Vector3(16, 0.11, -41)
