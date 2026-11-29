@@ -52,6 +52,11 @@ var _chat_toggle_cb: JavaScriptObject
 var _chat_modal_owner: Node3D
 var _chat_over_cabinet := false
 var _chat_available := false
+var _skate_account_id := 0
+
+func skate_profile_id() -> int:
+	return _skate_account_id if admitted else 0
+
 var _character := AVATAR_CATALOG.DEFAULT
 var _html_gate: JavaScriptObject
 var _html_gate_open := false
@@ -455,6 +460,7 @@ func _on_web_message(message: Dictionary) -> void:
 				_store_token("")
 				_web_leave("This server is not the account playtest.")
 				return
+			_skate_account_id = int(message.id)
 			var return_to_town := _reconnect_attempt >= 0 and not _network_zone(zone)
 			_reconnect_attempt = -1
 			_reconnect_at = 0

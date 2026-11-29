@@ -212,6 +212,13 @@ func _build_town_features(_hud: CanvasLayer) -> void:
 	pass
 
 
+func _town_extra_prompt() -> String:
+	return ""
+
+func _town_extra_interact() -> bool:
+	return false
+
+
 # Optional scene hooks keep the shared camera, controls and HUD independent of
 # the objects that implement a particular zone's activities.
 func _build_zone_geometry() -> void:
@@ -685,6 +692,9 @@ func _normal_interaction_text() -> String:
 			var garden_hint: String = account.garden_prompt()
 			if not garden_hint.is_empty():
 				return garden_hint
+		var extra := _town_extra_prompt()
+		if not extra.is_empty():
+			return extra
 		if town_progress != null:
 			var work_prompt := str(town_progress.interaction_prompt())
 			if not work_prompt.is_empty():
@@ -765,6 +775,8 @@ func _interact() -> void:
 		var account := get_node_or_null("/root/WillowbrookBrowserSession")
 		if OS.has_feature("web") and account != null and account.has_method("garden_prompt") and account.garden_approach():
 			account.tend_garden()
+			return
+		if _town_extra_interact():
 			return
 		if town_progress != null and not str(town_progress.interaction_prompt()).is_empty():
 			town_progress.interact()

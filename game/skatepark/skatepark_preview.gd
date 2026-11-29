@@ -1,5 +1,9 @@
 extends Node3D
 ## Standalone desktop walkthrough for F6. The editable layout has no preview code.
+const VISIT := preload("res://game/skatepark/skate_park_visit.gd")
+const QUEST := preload("res://game/skatepark/skate_quest.gd")
+const STICK := preload("res://game/movement_thumbstick.gd")
+const TOUCH := preload("res://game/touch_router.gd")
 const BOARD_DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
 const SKATE_MOTION := preload("res://game/skatepark/skate_motion.gd")
 const SKATE_CAMERA := preload("res://game/skatepark/skate_camera.gd")
@@ -23,6 +27,14 @@ const AVATARS := preload("res://game/avatars/catalog.gd")
 @onready var pivot: Node3D = $PreviewPlayer/Orbit
 @onready var camera: Camera3D = $PreviewPlayer/Orbit/Camera3D
 @onready var spawn: Marker3D = $SkateParkLayout/Arrival/PlayerSpawn
+var visit: VISIT
+var _touches := TOUCH.new()
+var _touch_hud: CanvasLayer
+var _touch_stick: STICK
+var _look_stick: STICK
+var _touch_action: Button
+var _touch_jump: Button
+var _touch_tricks: Array[Button] = []
 var avatar: Node3D
 var animator: AnimationPlayer
 var look_pitch := -0.28
@@ -47,14 +59,101 @@ func _ready() -> void:
 	avatar.rotation.y = PI
 	player.add_child(avatar)
 	animator = AVATARS.animator(avatar)
-	$SkateParkLayout/Arrival/WorkbenchProp.add_child(BOARD_DISPLAY.instantiate())
+	if get_tree().has_meta(QUEST.ENTER):
+		get_tree().remove_meta(QUEST.ENTER)
+		visit = VISIT.new()
+		add_child(visit)
+		var quest_hud := CanvasLayer.new()
+		quest_hud.name = "QuestHUD"
+		quest_hud.layer = 15
+		add_child(quest_hud)
+		visit.setup(self)
+		if DisplayServer.is_touchscreen_available():
+			_build_touch_hud()
+	else:
+		$SkateParkLayout/Arrival/WorkbenchProp.add_child(BOARD_DISPLAY.instantiate())
 	rider = SKATE_RIDER.new()
 	rider.name = "SkateRider"
 	player.add_child(rider)
 	rider.hide()
 	_update_controls()
 
+func _build_touch_hud() -> void:
+	if _touch_hud != null:
+		return
+	_touch_hud = CanvasLayer.new()
+	add_child(_touch_hud)
+	_touch_stick = STICK.new()
+	_touch_hud.add_child(_touch_stick)
+	_touch_stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_look_stick = STICK.new()
+	_look_stick.camera_control = true
+	_touch_hud.add_child(_look_stick)
+	_look_stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	get_viewport().size_changed.connect(_fit_sticks)
+	_fit_sticks()
+	_touch_action = _touch_button("Interact", -16, -199, func(): _interact_requested = true)
+	_touch_jump = _touch_button("Jump", -16, -253, _jump_action)
+	_build_touch_tricks()
+	_touches.configure(_touch_hud, player, _touch_jump, _jump_action, _touch_stick, _look_stick)
+
+func _build_touch_tricks() -> void:
+	var names := ["Kick", "Heel", "Shove", "Indy", "Melon"]
+	var keys := [KEY_Z, KEY_X, KEY_F, KEY_V, KEY_B]
+	for i in names.size():
+		var button := Button.new()
+		button.text = names[i]
+		button.focus_mode = Control.FOCUS_NONE
+		_touch_hud.add_child(button)
+		button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		button.offset_left = -140.0 + 56 * i
+		button.offset_right = button.offset_left + 54.0
+		button.offset_top = -190.0
+		button.offset_bottom = -144.0
+		var trick: int = TRICK_KEYS[keys[i]]
+		button.pressed.connect(func():
+			if skating: skate.request_trick(trick))
+		button.hide()
+		_touch_tricks.append(button)
+
+func _fit_sticks() -> void:
+	var width := get_viewport().get_visible_rect().size.x
+	_touch_stick.fit_hud(width, 1.0)
+	_look_stick.fit_hud(width, 1.0)
+
+func _touch_button(title: String, right: float, bottom: float, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.focus_mode = Control.FOCUS_NONE
+	_touch_hud.add_child(button)
+	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.offset_left = right - 92
+	button.offset_right = right
+	button.offset_top = bottom - 48
+	button.offset_bottom = bottom
+	button.pressed.connect(action)
+	return button
+
+func _jump_action() -> void:
+	if skating:
+		skate.ollie()
+	else:
+		player.request_jump()
+
 func _input(event: InputEvent) -> void:
+	if visit != null:
+		if visit.modal_open():
+			if _touch_hud != null:
+				_touches.reset()
+			if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+				visit.close()
+				get_viewport().set_input_as_handled()
+			return
+		if event is InputEventScreenTouch and _touch_hud == null:
+			_build_touch_hud()
+		if _touch_hud != null and _touches.route(event, false):
+			get_viewport().set_input_as_handled()
+			return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseButton and event.device != -1 and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
@@ -65,6 +164,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if visit != null and visit.modal_open():
+		return
 	if event is InputEventMouseButton and event.device != -1 and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		_toggle_look()
 		get_viewport().set_input_as_handled()
@@ -109,13 +210,14 @@ func _release_look() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_touches.reset()
 		_release_look()
 
 func _exit_tree() -> void:
 	_release_look()
 
 func _set_skating(enabled: bool) -> void:
-	if skating == enabled or (enabled and is_instance_valid(dropped_board)):
+	if skating == enabled or (enabled and (is_instance_valid(dropped_board) or (visit != null and not visit.has_board()))):
 		return
 	skating = enabled
 	_pending_skate_yaw = 0.0
@@ -135,16 +237,20 @@ func _set_skating(enabled: bool) -> void:
 	_update_controls()
 
 func _update_controls() -> void:
-	if skating:
+	if skating and _touch_hud != null:
+		controls.text = "  Stick up: push · Down: brake · Left/right: steer or spin"
+	elif skating:
 		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: spin\n  Z/X: flip | F: shove-it | V/B: grab (in air)\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
 	elif is_instance_valid(dropped_board):
 		var close: bool = dropped_board.can_pick_up(player)
 		controls.text = "  E: pick up your skateboard | R: reset" if close else "  Walk to your skateboard to pick it up | R: reset"
+	elif visit != null:
+		controls.text = "  " + visit.prompt() if _touch_hud != null else "  E: %s  |  WASD to walk · Right-click / C to look" % visit.prompt()
 	else:
 		controls.text = "  E: ride starter board | WASD / arrows: walk | Space: hop\n  Right-click / C: mouse look | Esc: release | R: reset"
 
 func _skate_command() -> Vector2:
-	var motion := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	var motion: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") + player.analog_motion()
 	if Input.is_physical_key_pressed(KEY_A) or player.held.has("left"):
 		motion.x -= 1.0
 	if Input.is_physical_key_pressed(KEY_D) or player.held.has("right"):
@@ -156,6 +262,21 @@ func _skate_command() -> Vector2:
 	return Vector2(clampf(motion.x, -1.0, 1.0), clampf(motion.y, -1.0, 1.0))
 
 func _physics_process(delta: float) -> void:
+	if visit != null and visit.modal_open():
+		if _touch_hud != null:
+			_touch_hud.hide()
+		return
+	if _touch_hud != null:
+		_touch_hud.show()
+		_touch_action.text = "Step off" if skating else "Interact"
+		_touch_jump.text = "Ollie" if skating else "Jump"
+		for button in _touch_tricks:
+			button.visible = skating
+			button.disabled = not skate.trick_air
+	if not _touches.look_motion.is_zero_approx():
+		_turn_view(_touches.look_motion * delta * 650.0)
+	if visit != null and not skating and not wipeout.active():
+		_update_controls()
 	if _interact_requested:
 		_interact_requested = false
 		_interact()
@@ -224,6 +345,8 @@ func _interact() -> void:
 		if dropped_board.try_pick_up(player):
 			dropped_board = null
 			_update_controls()
+		return
+	if not skating and visit != null and visit.interact():
 		return
 	_set_skating(not skating)
 
