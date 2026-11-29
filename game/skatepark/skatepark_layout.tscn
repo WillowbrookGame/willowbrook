@@ -1,4 +1,4 @@
-[gd_scene load_steps=76 format=3]
+[gd_scene load_steps=77 format=3]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/ramp.glb" id="ramp"]
 
@@ -25,6 +25,8 @@
 [ext_resource type="PackedScene" path="res://game/skatepark/long_grind_rail.tscn" id="long_grind"]
 
 [ext_resource type="PackedScene" path="res://game/skatepark/concrete_grind_ledge.tscn" id="concrete_grind"]
+
+[ext_resource type="PackedScene" path="res://game/skatepark/annex/street_annex.tscn" id="street_annex"]
 
 [sub_resource type="StandardMaterial3D" id="MatGrass"]
 albedo_color = Color(0.4666666666666667, 0.6392156862745098, 0.3803921568627451, 1)
@@ -942,7 +944,7 @@ rotation = Vector3(0, 3.5, 0)
 scale = Vector3(2.1, 2.1, 2.1)
 
 [node name="Shrub7" parent="Landscape" instance=ExtResource("bush")]
-position = Vector3(-31, 0, 1)
+position = Vector3(-61, 0, 1)
 rotation = Vector3(0, 4.199999999999999, 0)
 scale = Vector3(2.1, 2.1, 2.1)
 
@@ -1049,82 +1051,6 @@ cast_shadow = 0
 
 [node name="RearPost13" type="MeshInstance3D" parent="Boundary"]
 position = Vector3(62, 0.68, -25)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="West" type="StaticBody3D" parent="Boundary"]
-position = Vector3(-32, 0.85, 0)
-
-[node name="Collision" type="CollisionShape3D" parent="Boundary/West"]
-shape = SubResource("Shape12")
-
-[node name="WestRail36" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.36, 0)
-mesh = SubResource("Mesh19")
-cast_shadow = 0
-
-[node name="WestRail78" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.78, 0)
-mesh = SubResource("Mesh19")
-cast_shadow = 0
-
-[node name="WestRail119" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 1.19, 0)
-mesh = SubResource("Mesh19")
-cast_shadow = 0
-
-[node name="WestPost0" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, -25)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost1" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, -20)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost2" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, -15)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost3" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, -10)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost4" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, -4.999999999999999)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost5" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, 0)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost6" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, 4.999999999999999)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost7" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, 9.999999999999998)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost8" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, 15.000000000000002)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost9" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, 20)
-mesh = SubResource("Mesh18")
-cast_shadow = 0
-
-[node name="WestPost10" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(-32, 0.68, 25)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
@@ -1347,12 +1273,12 @@ mesh = SubResource("BackdropGrassMesh")
 cast_shadow = 0
 
 [node name="BackdropTree1" parent="Landscape" instance=ExtResource("tree")]
-position = Vector3(-40, -0.07, 2)
+position = Vector3(-63.8, -0.07, 2)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(11, 11, 11)
 
 [node name="BackdropTree2" parent="Landscape" instance=ExtResource("tree")]
-position = Vector3(-39, -0.07, -17)
+position = Vector3(-65, -0.07, -17)
 rotation = Vector3(0, 0.71, 0)
 scale = Vector3(12.8, 12.8, 12.8)
 
@@ -1417,12 +1343,12 @@ rotation = Vector3(0, 9.23, 0)
 scale = Vector3(12.8, 12.8, 12.8)
 
 [node name="BackdropTree15" parent="Landscape" instance=ExtResource("tree")]
-position = Vector3(-39, -0.07, 14)
+position = Vector3(-64.3, -0.07, 14)
 rotation = Vector3(0, 9.94, 0)
 scale = Vector3(14.6, 14.6, 14.6)
 
 [node name="BackdropTree16" parent="Landscape" instance=ExtResource("tree")]
-position = Vector3(-46, -0.07, -9)
+position = Vector3(-68, -0.07, -9)
 rotation = Vector3(0, 10.65, 0)
 scale = Vector3(16.4, 16.4, 16.4)
 
@@ -1618,3 +1544,5 @@ font_size = 44
 pixel_size = 0.0075
 modulate = Color(1, 0.95, 0.85, 1)
 outline_size = 4
+
+[node name="StreetAnnex" parent="." instance=ExtResource("street_annex")]

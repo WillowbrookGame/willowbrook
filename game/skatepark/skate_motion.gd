@@ -316,7 +316,7 @@ func _attach_grind(body: CharacterBody3D) -> void:
 	if half_turns % 2 == 1:
 		switch_stance = not switch_stance
 	landed_spin_degrees = half_turns * 180
-	var incoming := body.velocity.dot(grind.direction)
+	var incoming := body.velocity.slide(Vector3.UP).dot(grind.direction.slide(Vector3.UP).normalized())
 	vert_air = false
 	exit_air = false
 	_pool_follow = false
@@ -340,7 +340,7 @@ func _step_grind(body: CharacterBody3D, delta: float, balance_input: float) -> v
 	var pop := ollie_buffer > 0.0
 	ollie_buffer = 0.0
 	if not pop and grind.remaining > 0.005 and speed >= 1.8:
-		speed = maxf(0.0, speed - 0.8 * delta)
+		speed = clampf(speed - (0.8 + forward.y * 6.0) * delta, 0.0, MAX_SPEED)
 		if not grind.update_balance(speed, balance_input, delta):
 			var side := forward.cross(Vector3.UP) * signf(grind.balance)
 			bailed = true
@@ -359,7 +359,7 @@ func _step_grind(body: CharacterBody3D, delta: float, balance_input: float) -> v
 		if body.global_position.distance_to(target) < 0.018:
 			grind.advance(distance)
 			if travel.length_squared() > 0.000001:
-				grind.direction = travel.slide(Vector3.UP).normalized()
+				grind.direction = travel.normalized()
 				heading = atan2(-grind.direction.x, -grind.direction.z)
 			_grind_distance += distance
 			return
@@ -372,10 +372,10 @@ func _step_grind(body: CharacterBody3D, delta: float, balance_input: float) -> v
 	if _grind_distance >= 0.28:
 		_grind_chain = _join_tricks(_grind_chain, "50-50 Grind")
 	grind.reset()
-	_begin_air(Basis.looking_at(forward, Vector3.UP))
-	_flat_air_drift = forward * speed
+	_begin_air(Basis.looking_at(forward.slide(Vector3.UP).normalized(), Vector3.UP))
+	_flat_air_drift = forward.slide(Vector3.UP) * speed
 	# A small clearance lift at the end, a proper ollie when requested.
-	body.velocity = _flat_air_drift + Vector3.UP * (GRIND.POP if pop else 0.95)
+	body.velocity = _flat_air_drift + Vector3.UP * ((GRIND.POP if pop else 0.95) + forward.y * speed)
 	body.move_and_slide()
 
 func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_heading: float, lift_bonus: float, face: Node3D) -> float:

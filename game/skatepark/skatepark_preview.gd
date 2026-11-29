@@ -336,6 +336,8 @@ func _physics_process(delta: float) -> void:
 			_grind_meter.hide()
 		var grounded := player.is_on_floor() and not grinding
 		var up := player.get_floor_normal() if grounded else Vector3.UP
+		if grinding:
+			up = Vector3.UP.slide(skate.grind.direction).normalized()
 		if not skate.bailed:
 			var height := -0.067 if grinding else 0.014
 			rider.present(delta, skate.heading, up, height, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance, skate.air_tricks.board_basis(), skate.air_tricks.pose_weight(), skate.air_tricks.active, player.get_real_velocity(), grinding, skate.grind.balance)
