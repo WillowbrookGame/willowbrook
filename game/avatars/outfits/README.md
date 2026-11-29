@@ -6,7 +6,7 @@ This prototype derives from Kenney Mini Characters 2.0 **male-c** (CC0). No shar
 - `casual`: rust sweatshirt with a pocket and denim.
 - `base`: neutral underlying body for fitting future garments.
 
-Run Godot from Town with `-- --guard-outfit=casual` for a local comparison. The default is security. Edit the waypoint markers in `game/town_security_guard.tscn` to change his Village Green loop. This NPC has no job, dialogue, or quest rules yet. His movement is local; it isn't synchronized between clients.
+Run Godot from Town with `-- --guard-outfit=casual` for a local comparison. The default is security. Edit the Patrol markers in `game/town_security_guard.tscn` to change his stops across Town. He varies the approach between stops and pauses for a short greeting when approached. There are no job or quest rules. His movement and dialogue are local; they are not synchronized between clients.
 
 Rebuild the GLB from the checkout root with Blender 5:
 
