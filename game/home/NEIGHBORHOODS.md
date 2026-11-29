@@ -28,15 +28,32 @@ not claim homes, connect to the server, or write saves.
 
 ## Release test: simulated players
 
-Run against a disposable server and save directory, never a family instance.
+Run capacity and stress benchmarks against a disposable server and save directory, never the live family instance.
 Drive the regular browser WebSocket protocol using distinct test accounts.
 Start with 6, 12 and 16 concurrent players; once the connection cap is configurable,
 also try 24 and 32. Use a crowded Town run plus a run spread across Town and
 multiple neighborhood blocks. Include movement, zone changes, housing visits,
 save acknowledgements and reconnects. Record CPU, memory, update delay, outbound
-traffic and save/reconnect errors. Set the recommended cap from measured results
+traffic and save/reconnect errors. Compare the same player count in Town alone and with an active Paintball match; record per-process CPU, median and p95 world-update gaps, and save acknowledgment times. Set the recommended cap from measured results
 with headroom; these counts are test targets, not capacity promises.
 
 Run one real tablet alongside the simulated players for FPS, input responsiveness
 and reconnect checks. Keep account limits and minigame room sizes separate from
 the server concurrency setting.
+
+## Post-deploy smoke test: Wi-Fi tablet and cellular phone
+
+- [ ] Pass the disposable laptop benchmark first. Check the family build and its
+      backup before running a short live test at a load already verified.
+- [ ] Sign into separate accounts: a tablet on home Wi-Fi and a phone on cellular
+      with Wi-Fi disabled. Stand in the same spot in Town at the same time. Record
+      whether the tablet uses a direct LAN URL or the family tunnel; Wi-Fi alone
+      does not mean the tunnel was bypassed.
+- [ ] During the same bounded bot run, compare visible movement smoothness,
+      input responsiveness, and reconnect behavior on both devices. Note any
+      stutter timestamps alongside server CPU and world-update gaps. If only
+      the phone stutters, check the cellular path and device before blaming
+      the server.
+- [ ] Stop if regular players see disruption. Use tagged temporary bot accounts
+      that do not claim lots. Disconnect them, remove only their test accounts
+      and data, and verify existing family saves are unaffected.
