@@ -41,7 +41,7 @@ func join_web(alias: String, code: String, endpoint := "") -> bool:
 		_set_status("No browser multiplayer server is configured.")
 		return false
 	var next := WebSocketPeer.new()
-	next.inbound_buffer_size = 32768
+	next.inbound_buffer_size = 131072
 	next.outbound_buffer_size = 32768
 	if next.connect_to_url(endpoint) != OK:
 		_set_status("Could not open the browser multiplayer connection.")

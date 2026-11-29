@@ -46,8 +46,7 @@ Run: `node game/network/browser/test_neighborhood_store.mjs` and
 
 Run capacity and stress benchmarks against a disposable server and save directory, never the live family instance.
 Drive the regular browser WebSocket protocol using distinct test accounts.
-Start with 6, 12 and 16 concurrent players; once the connection cap is configurable,
-also try 24 and 32. Use a crowded Town run plus a run spread across Town and
+Start with 6, 12 and 16 concurrent players; also try 24 and 32 after the original cap passes. The server still defaults to 16; the preview cap can be overridden for tests. Use a crowded Town run plus a run spread across Town and
 multiple neighborhood blocks. Include movement, zone changes, housing visits,
 save acknowledgements and reconnects. Record CPU, memory, update delay, outbound
 traffic and save/reconnect errors. Compare the same player count in Town alone and with an active Paintball match; record per-process CPU, median and p95 world-update gaps, and save acknowledgment times. Set the recommended cap from measured results
@@ -76,3 +75,14 @@ the server concurrency setting.
 
 The Godot route test covers safe exits from both rows and the return to Town:
 `godot --headless --path . --script res://game/home/neighborhood/test_neighborhood_routes.gd`.
+
+For the isolated Town-only baseline, run:
+
+```sh
+node game/network/browser/benchmark_world_preview.mjs 16 30
+node game/network/browser/benchmark_world_preview.mjs 32 30
+```
+
+The harness starts its own loopback server and disposable accounts in a
+separate process. It has no option to target the family server. Run the mixed
+Paintball and actual device tests separately before a live capacity decision.

@@ -2,6 +2,7 @@
 extends RefCounted
 ## Validate backend packets once, before they reach account views or the arcade relay.
 const MAX_PACKET_BYTES := 1048576
+const MAX_BROWSER_CONNECTIONS := 64
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
@@ -151,7 +152,7 @@ static func _fish_shadow(v: Variant) -> bool:
 
 static func _home_scene(v: Variant) -> bool:
 	if not v is Dictionary or v.get("variant") not in ["starter","cottage","family"] or not v.get("owner") is bool: return false
-	if not _rows(v.get("visitors"),15,func(row):
+	if not _rows(v.get("visitors"),MAX_BROWSER_CONNECTIONS-1,func(row):
 		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false
 	if v.owner: return v.get("locked") is bool and not v.has("decor") and not v.has("petSpecies")
 	if v.has("petSpecies") and not _rows(v.petSpecies,48,func(kind): return kind is String and kind in PET_CATALOG.SPECIES): return false
@@ -370,12 +371,13 @@ static func valid(message: Variant) -> bool:
 		"paintballLobby": return _pb_lobby(m)
 		"paintballMatch": return _pb_match(m)
 		"world":
+			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
 			if m.get("zone")=="neighborhood":
 				if not _whole(m.get("housingBlock"),0,12): return false
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"]): return false
 			if m.has("yards") and (m.get("zone")!="town" or not _yard_public(m.yards)):
 				return false
-			return (not m.has("vehicles") or (m.get("zone")=="town" and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),16,_pose) and _rows(m.get("presence"),16,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
+			return (not m.has("vehicles") or (m.get("zone")=="town" and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),MAX_BROWSER_CONNECTIONS-1,_pose) and _rows(m.get("presence"),MAX_BROWSER_CONNECTIONS,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
 		"progress":
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)

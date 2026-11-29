@@ -561,6 +561,7 @@ func _on_web_message(message: Dictionary) -> void:
 					_bound.call_deferred("visit_ejected")
 				home_visit_notice.emit(message)
 		"world":
+			if admitted and _neighborhoods_enabled: _housing_blocks = int(message.get("housingBlocks",_housing_blocks))
 			if admitted and _hide_enabled:
 				_hide_receive(message.get("hideSeek"))
 			if admitted and zone=="neighborhood" and message.get("zone")=="neighborhood" and is_instance_valid(_bound) and _bound.has_method("sync_neighborhood_lots") and message.get("housingBlock")==_bound.neighborhood_block_id():
