@@ -47,8 +47,15 @@ static func state(host: Node) -> Dictionary:
 static func _save(host: Node, next: Dictionary) -> bool:
 	if OS.has_feature("web"):
 		var key := _browser_key(host)
-		return not key.is_empty() and JavaScriptBridge.eval(
-			"try { localStorage.setItem(%s,%s); true } catch { false }" % [JSON.stringify(key),JSON.stringify(JSON.stringify(next))], true) == true
+		if key.is_empty():
+			return false
+		var payload := JSON.stringify(next)
+		# Verify the actual value stored. A JavaScriptBridge eval result is
+		# not a reliable acknowledgement when comparing a JS boolean to true.
+		var saved: Variant = JavaScriptBridge.eval(
+			"(() => { try { const key = %s; localStorage.setItem(key, %s); return localStorage.getItem(key); } catch { return null; } })()" %
+			[JSON.stringify(key), JSON.stringify(payload)], true)
+		return saved is String and saved == payload
 	var profile := _profile(host)
 	if profile == null:
 		return false
