@@ -1,6 +1,6 @@
 extends RefCounted
-## A bounded, procedural tumble. It uses the same rig as skating without
-## adding simulated bodies or joints to the character or gameplay collisions.
+## Physics fall plus controlled recovery. The older authored fall is a fallback.
+const RAGDOLL := preload("res://game/skatepark/skate_ragdoll.gd")
 const DURATION := 1.22
 const TUCK := {
 	"torso": Vector3(-0.22, 0.12, -0.38),
@@ -24,12 +24,19 @@ var _start_offset := Vector3.ZERO
 var _start_pose: Array[Transform3D] = []
 var _model_home := Transform3D.IDENTITY
 var _board_home := Transform3D.IDENTITY
+var ragdoll := RAGDOLL.new()
+var _recovering_physics := false
+var _recovery_pose: Array[Transform3D] = []
+var _recovery_model := Transform3D.IDENTITY
+var _impact_at := Vector3.ZERO
+var _recovery_started := 0.0
 
 func active() -> bool:
 	return elapsed < DURATION
 
-func start(player: CharacterBody3D, rider: Node3D, impact: Vector3) -> void:
+func start(player: CharacterBody3D, rider: Node3D, impact: Vector3, use_physics: bool) -> void:
 	elapsed = 0.0
+	_impact_at = player.global_position
 	var model: Node3D = rider.model
 	var board: Node3D = rider._board
 	var rig: Skeleton3D = rider.skeleton
@@ -48,9 +55,29 @@ func start(player: CharacterBody3D, rider: Node3D, impact: Vector3) -> void:
 	_board_velocity = direction * clampf(travel.length() * 0.52, 1.3, 4.8) + direction.cross(Vector3.UP) * 1.45
 	_board_at = board.global_position
 	_board_yaw = atan2(board.global_basis.z.x, board.global_basis.z.z)
+	_recovering_physics = false
+	if use_physics:
+		ragdoll.start(player, rig, impact, direction)
 
 func advance(player: CharacterBody3D, rider: Node3D, delta: float) -> void:
 	elapsed = minf(elapsed + delta, DURATION)
+	if ragdoll.active():
+		# Let the regular camera follow the fall without making the physics
+		# proxies children of a moving gameplay body.
+		var torso := ragdoll.torso_position()
+		var target := _impact_at + (torso - _impact_at).slide(Vector3.UP).limit_length(2.1)
+		var model_world: Transform3D = rider.model.global_transform
+		player.move_and_collide(((target - player.global_position) * delta * 10.0).limit_length(0.12))
+		rider.model.global_transform = model_world
+		ragdoll.pose(rider.skeleton)
+		if elapsed >= RAGDOLL.AIR_SETTLE or torso.distance_to(_impact_at) > 2.75:
+			_begin_recovery(rider)
+		_loose_board(player, rider._board, delta)
+		return
+	if _recovering_physics:
+		_recover(player, rider, delta)
+		_loose_board(player, rider._board, delta)
+		return
 	var vertical := -0.65 if player.is_on_floor() else player.velocity.y - 19.0 * delta
 	player.velocity = _slide + Vector3.UP * vertical
 	player.move_and_slide()
@@ -59,6 +86,31 @@ func advance(player: CharacterBody3D, rider: Node3D, delta: float) -> void:
 	_slide = _slide.move_toward(Vector3.ZERO, 10.5 * delta)
 	_pose(player, rider)
 	_loose_board(player, rider._board, delta)
+
+func _begin_recovery(rider: Node3D) -> void:
+	var model: Node3D = rider.model
+	var rig: Skeleton3D = rider.skeleton
+	_recovery_model = model.global_transform
+	rig.force_update_all_bone_transforms()
+	_recovery_pose.clear()
+	for bone in rig.get_bone_count():
+		_recovery_pose.append(rig.get_bone_pose(bone))
+	ragdoll.stop()
+	_recovery_started = elapsed
+	_recovering_physics = true
+
+func _recover(player: CharacterBody3D, rider: Node3D, delta: float) -> void:
+	var rig: Skeleton3D = rider.skeleton
+	var progress := smoothstep(_recovery_started, DURATION, elapsed)
+	player.velocity = Vector3.UP * (-0.65 if player.is_on_floor() else player.velocity.y - 19.0 * delta)
+	player.move_and_slide()
+	var goal := Transform3D(Basis(Vector3.UP, atan2(direction.x, direction.z)).scaled(Vector3.ONE * rider.AVATAR_SCALE), player.global_position)
+	rider.model.global_transform = _recovery_model.interpolate_with(goal, progress)
+	for bone in rig.get_bone_count():
+		var from := _recovery_pose[bone]
+		var rest := rig.get_bone_rest(bone)
+		rig.set_bone_pose_position(bone, from.origin.lerp(rest.origin, progress))
+		rig.set_bone_pose_rotation(bone, from.basis.get_rotation_quaternion().slerp(rest.basis.get_rotation_quaternion(), progress))
 
 func _pose(player: CharacterBody3D, rider: Node3D) -> void:
 	var model: Node3D = rider.model
@@ -106,6 +158,9 @@ func _loose_board(player: CharacterBody3D, board: Node3D, delta: float) -> void:
 	board.global_transform = Transform3D((Basis(Vector3.UP, _board_yaw) * Basis(Vector3.FORWARD, lean)).scaled(Vector3.ONE * _board_home.basis.get_scale().x), _board_at)
 
 func finish(rider: Node3D) -> void:
+	ragdoll.stop()
+	_recovering_physics = false
+	_recovery_pose.clear()
 	if _start_pose.is_empty():
 		return
 	rider.model.transform = _model_home

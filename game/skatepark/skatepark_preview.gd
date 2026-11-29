@@ -9,6 +9,8 @@ const AVATARS := preload("res://game/avatars/catalog.gd")
 
 ## Local Y level for void recovery; keep below the lowest playable surface.
 @export var void_reset_y := -6.0
+## Disable to compare the original animated wipeout.
+@export var use_physics_ragdoll := true
 
 @onready var player: CharacterBody3D = $PreviewPlayer
 @onready var pivot: Node3D = $PreviewPlayer/Orbit
@@ -182,7 +184,7 @@ func _physics_process(delta: float) -> void:
 	_camera_orbit.update(camera, pivot, player, look_pitch - pivot.rotation.x, delta)
 
 func _bail() -> void:
-	wipeout.start(player, rider, skate.bail_impact)
+	wipeout.start(player, rider, skate.bail_impact, use_physics_ragdoll)
 	_set_skating(false)
 	player.set_physics_process(false)
 	avatar.hide()

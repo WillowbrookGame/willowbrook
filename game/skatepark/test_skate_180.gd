@@ -14,6 +14,10 @@ func _run() -> void:
 	await _run_air(park, "half-pipe", false, 360)
 	await _run_air(park, "pool", false, 540)
 	await _run_air(park, "pool", true, 360)
+	park.use_physics_ragdoll = false
+	await _run_air(park, "flat", true)
+	park.use_physics_ragdoll = true
+	await _check_reset_during_ragdoll(park)
 	park.queue_free()
 	await process_frame
 	if failures == 0:
@@ -116,18 +120,47 @@ func _check_wipeout_stages(park: Node3D) -> void:
 		"The same rider remains visible and walking input is disabled at impact")
 	for i in 22:
 		await physics_frame
-	_check(park.wipeout.active() and absf(model.global_basis.y.normalized().y) < 0.4, "Rider tips over into the tumble")
-	_check(player.position.distance_to(impact_at) > 0.15 and player.position.distance_to(impact_at) < 1.05, "Rider slides a short, bounded distance")
+	if park.use_physics_ragdoll:
+		var physics_root: Node3D = park.wipeout.ragdoll._root
+		_check(park.wipeout.ragdoll.active() and physics_root.get_child_count() == 15, "Eight bodies and seven joints are simulating")
+		var torso: RigidBody3D = park.wipeout.ragdoll._parts["torso"]
+		var head: RigidBody3D = park.wipeout.ragdoll._parts["head"]
+		var rig: Skeleton3D = park.rider.skeleton
+		var chest := rig.to_global(rig.get_bone_global_pose(rig.find_bone("torso")).origin)
+		_check(absf(torso.global_basis.y.y) < 0.7 and torso.global_position.y - impact_at.y < 0.32 and torso.global_position.y >= impact_at.y,
+			"Physics torso tips over and comes to the pavement instead of passing through")
+		_check(chest.distance_to(torso.global_position) < 0.36 and torso.global_position.distance_to(head.global_position) < 0.65,
+			"Simulated bodies move the visual rig without separating at the joints")
+	else:
+		_check(not park.wipeout.ragdoll.active() and absf(model.global_basis.y.normalized().y) < 0.4,
+			"The scripted fallback still tumbles without physics proxies")
+	_check(player.position.distance_to(impact_at) > 0.15 and player.position.distance_to(impact_at) < 1.2,
+		"The camera and player recovery point follow the fall by a bounded distance")
 	_check(board.global_position.distance_to(board_start) > 0.38 and board.global_position.distance_to(player.global_position) > 0.3,
 		"Board slides away independently")
 	for i in 52:
 		await physics_frame
-	_check(not park.wipeout.active() and player.is_physics_processing() and park.avatar.visible and not park.rider.visible,
+	_check(not park.wipeout.active() and not park.wipeout.ragdoll.active() and park.get_node_or_null("SkateRagdoll") == null
+		and player.is_physics_processing() and park.avatar.visible and not park.rider.visible,
 		"Recovery restores walking and hides the loose board")
 	park._set_skating(true)
 	_check(park.rider._board.position.length() < 0.02 and park.rider.visible, "Remount restores the board under the rider")
 	park._reset_preview()
 	_check(not park.wipeout.active() and not park.rider.visible and park.avatar.visible, "Reset clears all wipeout state")
+
+func _check_reset_during_ragdoll(park: Node3D) -> void:
+	for i in 12:
+		await physics_frame
+	park._set_skating(true)
+	park.skate.bail_impact = Vector3(0, -4, -5)
+	park._bail()
+	await physics_frame
+	_check(park.wipeout.ragdoll.active(), "Ragdoll is active before reset")
+	park._reset_preview()
+	await physics_frame
+	await physics_frame
+	_check(not park.wipeout.ragdoll.active() and park.get_node_or_null("SkateRagdoll") == null
+		and park.player.is_physics_processing() and park.avatar.visible, "Reset frees all ragdoll bodies and returns control")
 
 func _check(ok: bool, what: String) -> void:
 	if not ok:
