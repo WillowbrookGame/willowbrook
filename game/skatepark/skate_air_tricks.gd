@@ -3,7 +3,8 @@ extends RefCounted
 enum Trick { NONE, KICKFLIP, HEELFLIP, POP_SHOVE_IT, INDY, MELON }
 
 const NAMES := ["", "Kickflip", "Heelflip", "Pop Shove-it", "Indy Grab", "Melon Grab"]
-const TIMES := [0.0, 0.43, 0.43, 0.38, 0.48, 0.48]
+# Grabs complete their reach, hold, and release in a shorter window than flips.
+const TIMES := [0.0, 0.43, 0.43, 0.38, 0.28, 0.28]
 var active := Trick.NONE
 var elapsed := 0.0
 var reversed := false
@@ -45,8 +46,8 @@ func finish(clean: bool) -> void:
 	active = Trick.NONE
 
 func can_land() -> bool:
-	# Grabs are released at contact; a half-flipped or sideways deck is not.
-	return active == Trick.NONE or active >= Trick.INDY
+	# Every trick must finish before contact, including releasing either grab.
+	return active == Trick.NONE
 
 func progress() -> float:
 	return 0.0 if active == Trick.NONE else clampf(elapsed / TIMES[active], 0.0, 1.0)

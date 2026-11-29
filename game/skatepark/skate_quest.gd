@@ -103,9 +103,16 @@ static func record_landing(host: Node, ollie: bool, spin_degrees: int, combo: St
 	if spin_degrees >= 180:
 		progress.tricks |= 2
 	for part in combo.split(" + ", false):
-		if part.is_valid_int() and int(part) >= 180:
+		var label := part
+		var spin := part.split("°", true, 1)
+		# Linked tricks use display labels such as "360° Kickflip"
+		# (or "360°" on its own). Credit both pieces of the clean combo.
+		if spin.size() == 2 and spin[0].is_valid_int() and int(spin[0]) >= 180:
 			progress.tricks |= 2
-		var index := TRICKS.find(part)
+			label = spin[1].strip_edges()
+		elif part.is_valid_int() and int(part) >= 180:
+			progress.tricks |= 2
+		var index := TRICKS.find(label)
 		if index >= 2:
 			progress.tricks |= 1 << index
 	var added: int = progress.tricks ^ before

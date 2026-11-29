@@ -3,6 +3,7 @@ extends SceneTree
 const TOWN := preload("res://game/town.tscn")
 const QUEST := preload("res://game/skatepark/skate_quest.gd")
 const PROFILE := preload("res://game/progression/profile.gd")
+const AIR := preload("res://game/skatepark/skate_air_tricks.gd")
 var failures := 0
 
 func _initialize() -> void:
@@ -52,11 +53,20 @@ func _run() -> void:
 	await _wait(49)
 	_check(not park.visit.checklist_notice.visible and park.trick_notice.text == "Ollie LANDED!",
 		"repeat ollie still has a landing callout but does not check off twice")
+	park.skate.ollie()
+	await _wait(23)
+	_check(park.skate.request_trick(AIR.Trick.MELON), "late Melon starts while airborne")
+	await _wait(28)
+	var melon := 1 << QUEST.TRICKS.find("Melon Grab")
+	_check(park.trick_notice.text == "Melon Grab LANDED!" and QUEST.state(park).tricks == (1 | melon),
+		"a Melon grab made before touchdown banks instead of only showing Ollie")
+	_check(park.visit.checklist_notice.text == "Checked off: Melon Grab (2/9)", "Riley's checklist credits the landed grab")
 	park._set_skating(false)
-	park.visit.record_landing(false, 0, "360 + Kickflip + Heelflip + Pop Shove-it + Indy Grab + Melon Grab + 50-50 Grind + Invert")
-	_check(QUEST.state(park).tricks == QUEST.ALL_TRICKS, "all eight remaining tricks can be recorded from clean linked results")
+	park.visit.record_landing(false, 0, "360° Kickflip + Heelflip + Pop Shove-it + Indy Grab + 50-50 Grind + Invert")
+	_check(QUEST.state(park).tricks == QUEST.ALL_TRICKS, "the remaining tricks can be recorded from clean linked results")
 	for trick in QUEST.TRICKS.slice(1):
-		_check(park.visit.checklist_notice.text.contains(trick), "combo check-off names " + trick)
+		if trick != "Melon Grab":
+			_check(park.visit.checklist_notice.text.contains(trick), "combo check-off names " + trick)
 	_check(park.visit.checklist_notice.visible and park.visit.checklist_notice.text.contains("(9/9)")
 		and park.visit.checklist_notice.text.contains("Talk to Riley"), "the last check-off tells the player where to go")
 	set_meta("willowbrook_profile", PROFILE.new(path))

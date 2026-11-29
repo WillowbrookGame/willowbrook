@@ -41,18 +41,42 @@ func _run() -> void:
 	_press(park, KEY_V)
 	await _land(park)
 	_check(park.skating and park.trick_notice.text == "Pop Shove-it + Indy Grab LANDED!", "chains two tricks on a vert air")
-	await _launch(park)
-	for i in 22:
-		await physics_frame
-	_press(park, KEY_Z)
-	await _land(park)
-	_check(not park.skating and park.skate.incomplete_board_bail and not park.trick_notice.visible and is_instance_valid(park.dropped_board), "late flip wipes out with no credit and drops the board")
-	await _launch(park)
-	for i in 22:
-		await physics_frame
-	_press(park, KEY_V)
-	await _land(park)
-	_check(park.skating and not park.trick_notice.visible, "late grab releases safely without credit")
+	for key in [KEY_Z, KEY_X, KEY_F]:
+		await _launch(park)
+		for i in 24:
+			await physics_frame
+		_press(park, key)
+		await _land(park)
+		_check(not park.skating and park.skate.incomplete_board_bail and not park.trick_notice.visible and is_instance_valid(park.dropped_board),
+			"unfinished flip or shove-it wipes out with no credit: " + str(key))
+	for pair in [[KEY_V, "Indy Grab"], [KEY_B, "Melon Grab"]]:
+		await _launch(park)
+		for i in 22:
+			await physics_frame
+		_press(park, pair[0])
+		await _land(park)
+		_check(park.skating and park.trick_notice.text == pair[1] + " LANDED!", "the shorter grab can still finish before a clean landing: " + pair[1])
+	for key in [KEY_V, KEY_B]:
+		await _launch(park)
+		for i in 29:
+			await physics_frame
+		_press(park, key)
+		var reached_pose := false
+		for i in 30:
+			await physics_frame
+			reached_pose = reached_pose or park.skate.air_tricks.pose_weight() > 0.99
+			if not park.skate.trick_air:
+				break
+		_check(reached_pose and not park.skating and park.skate.incomplete_board_bail and not park.trick_notice.visible,
+			"touching down before releasing the grab wipes out, even if the rider reached the pose: " + str(key))
+	var tricks := AIR.new()
+	tricks.request(AIR.Trick.MELON)
+	tricks.step(0.13)
+	_check(not tricks.can_land(), "reaching the grab pose is not enough until it releases")
+	tricks.step(0.20)
+	_check(tricks.can_land(), "a finished grab permits a clean landing")
+	tricks.finish(false)
+	_check(tricks.landed.is_empty(), "a fully completed grab still gets no credit on a wipeout")
 	park.queue_free()
 	await process_frame
 	if failures == 0:
