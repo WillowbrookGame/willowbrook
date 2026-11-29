@@ -111,39 +111,16 @@ func _run() -> void:
 	root.push_input(mount)
 	_check(town.town_skating.riding and town.town_skating.rider.skeleton.find_bone("wrist-right") >= 0 and not town.player.is_physics_processing(),
 		"T mounts the full skate rig and replaces walking movement")
-	var rail: Node3D = town.get_node("TownLayout/TownScenery/VillageGreen/Bench_10_28/GrindSeatEdge")
-	var marker: Node3D = rail.get_node("GrindStart")
-	var bench_y := marker.global_position.y
-	town.town_skating.motion.speed = 5.6
-	town.town_skating.motion.ollie()
-	var caught := false
-	for i in 85:
-		await physics_frame
-		if town.player.velocity.y < 0.0 and town.player.global_position.y < bench_y + 0.48:
-			town.town_skating.motion.request_grind()
-		if town.town_skating.motion.grind.rail == rail:
-			caught = true
-	_check(caught, "a moving ollie catches the Village Green bench edge")
-	await _wait(50)
-	town._interact()
-	_check(not town.town_skating.riding and town.player.is_physics_processing(), "step-off restores walking")
-	town.player.global_position = Vector3(-42.7, 0.16, 59.7)
-	town.look_yaw = 0.0
-	await _wait(18)
-	town.town_skating.toggle()
-	town.town_skating.motion.speed = 9.5
-	town.player.held["up"] = true
-	var tried := false
-	var planted := false
-	for i in 155:
-		await physics_frame
-		if town.town_skating.motion.vert_air and not tried:
-			town.town_skating.motion.request_invert()
-			tried = true
-		planted = planted or town.town_skating.motion.invert.active
-		if planted and not town.town_skating.motion.trick_air:
-			break
-	_check(planted and town.town_skating._notice.text == "Invert LANDED!", "the Town practice coping supports a clean invert")
+	var scenery: Node3D = town.get_node("TownLayout/TownScenery")
+	_check(not scenery.has_node("Recreation/PracticeCoping"), "Town's quarter-pipe was replaced with the street set")
+	town.town_skating.dismount()
+	for bench in ["Bench_10_28", "Bench_22_28", "Bench_10_20", "Bench_22_20"]:
+		await _queue_and_land_grind(town, scenery.get_node("VillageGreen/" + bench + "/GrindSeatEdge"), 0.43)
+	await _queue_and_land_grind(town, scenery.get_node("Recreation/TrailheadPracticeRail"), 0.20)
+	await _queue_and_land_grind(town, scenery.get_node("Recreation/TrailheadPracticeLedge/Edge0"), 0.16)
+	await _queue_and_land_grind(town, scenery.get_node("VillageGreen/GardenSideRail"), 0.16)
+	await _queue_and_land_grind(town, scenery.get_node("Recreation/PlaygroundEdgeRail"), 0.18, true)
+	await _check_wipeout(town)
 	set_meta("willowbrook_profile", PROFILE.new(""))
 	_check(not QUEST.state(town).permit, "permit belongs to the active profile")
 	for file in [path, path + ".bak"]:
@@ -152,6 +129,73 @@ func _run() -> void:
 	if failures == 0:
 		print("SKATE_TOWN_PERMIT_PASSED")
 	quit(0 if failures == 0 else 1)
+
+func _queue_and_land_grind(town: Node3D, edge: Node3D, offset: float, reversed := false) -> void:
+	var a: Vector3 = edge.get_node("GrindEnd" if reversed else "GrindStart").global_position
+	var b: Vector3 = edge.get_node("GrindStart" if reversed else "GrindEnd").global_position
+	var direction := (b - a).slide(Vector3.UP).normalized()
+	var approach := a - direction * 2.1 + direction.cross(Vector3.UP) * offset
+	town.player.global_position = Vector3(approach.x, 0.18, approach.z)
+	town.look_yaw = atan2(-direction.x, -direction.z)
+	await _wait(18)
+	town.town_skating.toggle()
+	_check(town.town_skating.riding, "can mount near " + edge.name)
+	town.town_skating.motion.speed = 5.8
+	_press(KEY_SPACE)
+	_press(KEY_G)
+	var caught := false
+	var landed := false
+	for i in 115:
+		await physics_frame
+		caught = caught or town.town_skating.motion.grind.rail == edge
+		landed = landed or town.town_skating._notice.text == "50-50 Grind LANDED!"
+		if caught and landed:
+			break
+	_check(caught and landed, "one early grind input catches and banks " + str(edge.get_path()))
+	town.town_skating.dismount()
+	_check(town.player.is_physics_processing(), "step-off restores walking")
+
+func _check_wipeout(town: Node3D) -> void:
+	town.player.global_position = Vector3(-50, 0.18, 55.6)
+	town.look_yaw = PI * 0.5
+	town.first_person = true
+	await _wait(18)
+	_press(KEY_T)
+	town.town_skating.motion.speed = 5.0
+	_press(KEY_SPACE)
+	await _wait(5)
+	town.player.held["left"] = true
+	await _wait(11)
+	town.player.held.clear()
+	for i in 55:
+		await physics_frame
+		if town.town_skating.wipeout.active():
+			break
+	_check(town.town_skating.wipeout.active() and town.town_skating.wipeout.ragdoll.active()
+		and not town.player.is_physics_processing() and not town.first_person, "a sideways Town landing starts the full ragdoll")
+	var board: RigidBody3D = town.town_skating.dropped_board
+	_check(is_instance_valid(board) and board.linear_velocity.length() > 1.0, "the wipeout launches a separate board")
+	if board == null:
+		return
+	_press(KEY_T)
+	_check(not town.town_skating.riding, "can't skip the fall by remounting")
+	await _wait(152)
+	_check(not town.town_skating.wipeout.active() and town.player.is_physics_processing() and town.first_person, "recovery restores walking and the camera setting")
+	_check(not town.town_skating.riding and is_instance_valid(town.town_skating.dropped_board), "board waits for its owner")
+	var parked: Vector3 = board.global_position
+	town.player.global_position = Vector3(parked.x, 0.18, parked.z + 0.7)
+	await _wait(18)
+	_press(KEY_E)
+	_check(town.town_skating.dropped_board == null and not town.town_skating.riding, "E picks up the board without mounting")
+	_press(KEY_T)
+	_check(town.town_skating.riding and town.town_skating.rider._board.visible, "recovered board can be mounted again")
+	town.town_skating.dismount()
+
+func _press(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = true
+	root.push_input(event)
 
 func _wait(frames: int) -> void:
 	for i in frames:

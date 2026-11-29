@@ -71,6 +71,8 @@ func _build_town_features(hud: CanvasLayer) -> void:
 
 
 func _town_extra_prompt() -> String:
+	if town_skating != null and town_skating.can_recover_board():
+		return "Pick up your skateboard"
 	var skate_prompt := skate_town.prompt() if skate_town != null else ""
 	if not skate_prompt.is_empty():
 		return skate_prompt
@@ -147,10 +149,18 @@ func _zone_owns_interaction() -> bool:
 	return true
 
 func _interact() -> void:
-	if town_skating != null and town_skating.riding:
-		town_skating.toggle()
-		return
+	if town_skating != null:
+		if town_skating.wipeout.active():
+			return
+		if not _world_input_blocked() and town_skating.try_recover_board():
+			return
+		if town_skating.riding:
+			town_skating.toggle()
+			return
 	super._interact()
+
+func _zone_blocks_world() -> bool:
+	return town_skating != null and town_skating.wipeout.active()
 
 func _request_world_jump() -> void:
 	if town_skating != null and town_skating.riding:

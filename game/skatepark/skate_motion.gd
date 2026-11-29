@@ -112,9 +112,9 @@ func ollie(jump_out := false) -> void:
 func request_trick(trick: int) -> bool:
 	return trick_air and not invert.active and air_tricks.request(trick)
 
-func request_grind() -> void:
+func request_grind(window := 0.45) -> void:
 	if trick_air and not invert.active and grind.rail == null:
-		grind.buffer = 0.45
+		grind.buffer = window
 
 func request_invert() -> void:
 	if grind.rail == null and (vert_air or not trick_air):

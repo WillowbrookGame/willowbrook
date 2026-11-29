@@ -2,6 +2,7 @@ extends RigidBody3D
 ## A visible world prop with an owner. The preview binds ownership to the
 ## player node; a future park session must bind it to authority-side identity.
 const BOARD := preload("res://game/skatepark/board/starter_skateboard.tscn")
+const RAGDOLL := preload("res://game/skatepark/skate_ragdoll.gd")
 const PICKUP_RANGE := 1.45
 const VISUAL_SCALE := 1.18
 var _owner_id := 0
@@ -35,6 +36,17 @@ func drop(world: Node3D, owner_player: CharacterBody3D, at: Transform3D, launch:
 	add_collision_exception_with(owner_player)
 	linear_velocity = launch
 	angular_velocity = spin
+
+func drop_from_impact(world: Node3D, player: CharacterBody3D, at: Transform3D, impact: Vector3, normal: Vector3, turn: Vector3, direction: Vector3) -> void:
+	var compression := minf(impact.dot(normal), 0.0)
+	var tangent := (impact - normal * compression).slide(Vector3.UP)
+	var side := direction.cross(Vector3.UP)
+	var speed := RAGDOLL.soft_limit(tangent.length() * 0.9, 5.8, 8.2)
+	var lift := clampf(1.25 - compression * 0.11, 1.25, 2.4)
+	at.origin = player.global_position + Vector3.UP * 0.27 + normal * 0.18
+	var launch := direction * speed + side * (0.5 + 0.1 * speed) + Vector3.UP * lift
+	var spin := turn * 0.65 + side * (3.0 + 0.35 * speed)
+	drop(world, player, at, launch, spin)
 
 func can_pick_up(requester: CharacterBody3D) -> bool:
 	return not _claimed and is_instance_valid(requester) and requester.get_instance_id() == _owner_id and requester.is_on_floor() and requester.global_position.distance_to(global_position) <= PICKUP_RANGE
