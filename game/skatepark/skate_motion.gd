@@ -11,6 +11,8 @@ const LIP_OLLIE_SPEED := 2.15
 const VERT_CHAIN_SPEED := 16.2
 const NORMAL_FLOOR_ANGLE := PI / 4.0
 const TRANSITION_FLOOR_ANGLE := PI * 0.45
+const SPIN_SPEED := 8.5
+const MAX_LANDING_YAW_ERROR := deg_to_rad(34.0)
 const MIN_WHEELS_DOWN_DOT := 0.84
 const TRANSITION_GROUP := &"skate_transition"
 var heading := 0.0
@@ -23,7 +25,12 @@ var _vert_drift := Vector3.ZERO
 var _out_dir := Vector3.ZERO
 var _air_time := 0.0
 var _air_inward := Vector3.ZERO
-var _air_yaw_rate := 0.0
+var trick_air := false
+var air_spin := 0.0
+var switch_stance := false
+var landed_spin_degrees := 0
+var sideways_bail := false
+var _flat_air_drift := Vector3.ZERO
 var _air_face: Node3D
 var _pool_rim := POOL_RIM.new()
 var _pool_follow := false
@@ -50,6 +57,12 @@ func begin(yaw: float) -> void:
 	pushing = false
 	ollie_buffer = 0.0
 	vert_air = false
+	trick_air = false
+	air_spin = 0.0
+	switch_stance = false
+	landed_spin_degrees = 0
+	sideways_bail = false
+	_flat_air_drift = Vector3.ZERO
 	bailed = false
 	exit_air = false
 	_want_exit = false
@@ -69,11 +82,13 @@ func ollie(jump_out := false) -> void:
 func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	var grounded := body.is_on_floor()
 	var old_heading := heading
+	landed_spin_degrees = 0
 	_vert_flow_time = maxf(0.0, _vert_flow_time - delta)
 	_reentry_lock = maxf(0.0, _reentry_lock - delta)
 	steer = move_toward(steer, command.x, 7.5 * delta)
 	var yaw_rate := lerpf(1.85, 0.90, clampf(speed / MAX_SPEED, 0.0, 1.0))
-	heading = wrapf(heading - steer * yaw_rate * delta * (0.3 if vert_air else (1.0 if grounded else 0.65)), -PI, PI)
+	if not trick_air:
+		heading = wrapf(heading - steer * yaw_rate * delta * (1.0 if grounded else 0.65), -PI, PI)
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, heading)
 	var surface := _transition_at(body, body.global_position)
 	var ahead := _transition_at(body, body.global_position + forward * clampf(speed * delta + 0.16, 0.16, 0.36))
@@ -106,8 +121,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			var target := 0.0 if vertical > 0.0 else 2.35
 			var acceleration := 22.0 if vertical > 0.0 else 14.0
 			_vert_drift += _air_inward * (move_toward(inward_speed, target, acceleration * delta) - inward_speed)
-		air_basis = air_basis.rotated(Vector3.UP, _air_yaw_rate * delta)
-		_air_yaw_rate = lerpf(_air_yaw_rate, -steer * yaw_rate, minf(delta * 2.2, 1.0))
+		_spin_step(command.x, delta)
 		body.velocity = _vert_drift + Vector3.UP * vertical
 		if vertical < 0.0:
 			_prepare_reentry(body, delta)
@@ -116,7 +130,15 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		if vertical < 0.0 and (body.is_on_floor() or body.is_on_wall()):
 			var support := body.get_floor_normal() if body.is_on_floor() else body.get_wall_normal()
 			var wheels_aligned := air_basis.y.dot(support) >= MIN_WHEELS_DOWN_DOT
+			var rolling := _vert_drift.slide(support)
 			bailed = not wheels_aligned or not body.is_on_floor()
+			if not bailed:
+				var landing_travel := (_vert_drift + Vector3.UP * vertical).slide(support)
+				_land_spin(support, landing_travel)
+				if landed_spin_degrees > 0:
+					rolling = landing_travel
+			trick_air = false
+			steer = 0.0
 			vert_air = false
 			if bailed:
 				speed = 0.0
@@ -130,13 +152,26 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 				var headroom := 1.0 - smoothstep(10.0, VERT_CHAIN_SPEED, _entry_speed)
 				speed = minf(_entry_speed + gain * headroom, VERT_CHAIN_SPEED)
 				_vert_flow_time = 2.4 if _boosted else 0.0
-			var rolling := _vert_drift.slide(support)
 			if rolling.length_squared() > 0.02:
 				heading = atan2(-rolling.x, -rolling.z)
 			exit_air = false
 			_pool_follow = false
 			_clear_lip_ollie()
 			_reentry_lock = 0.38
+		return angle_difference(old_heading, heading)
+	if trick_air:
+		_spin_step(command.x, delta)
+		body.velocity = _flat_air_drift + Vector3.UP * vertical
+		body.move_and_slide()
+		if body.is_on_wall():
+			_flat_air_drift = _flat_air_drift.slide(body.get_wall_normal()).slide(Vector3.UP)
+			speed = minf(speed, _flat_air_drift.length())
+		if vertical <= 0.0 and body.is_on_floor():
+			_land_spin(body.get_floor_normal(), _flat_air_drift)
+			trick_air = false
+			steer = 0.0
+			if bailed:
+				speed = 0.0
 		return angle_difference(old_heading, heading)
 	var horizontal := forward * speed
 	if not grounded:
@@ -176,7 +211,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		# Air above a steep lip returns to the same face with momentum rather
 		# than crossing the coping. A timed ollie gives extra lift.
 		if climbing and vert_normal.y < launch_cos and speed > 4.7 and _reentry_lock <= 0.0 and _near_lip(body, vert_face, down):
-			return _launch_vert(body, forward, down, old_heading, lift_bonus, face_body, delta)
+			return _launch_vert(body, forward, down, old_heading, lift_bonus, face_body)
 		if on_transition and normal.y < 0.82 and toward_lip > 0.5 and (speed < 1.4 or command.y > 0.1) and _reentry_lock <= 0.0:
 			# Without enough speed to reach the lip, let gravity take the board
 			# back down instead of pinning it to the wall.
@@ -192,6 +227,8 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		# floor hop against the wall. Flat-ground ollies are unchanged.
 		if ollie_buffer > 0.0 and not climbing:
 			vertical = OLLIE_SPEED + maxf(0.0, tangent.y * speed * 0.4)
+			_begin_air(Basis.looking_at(forward, Vector3.UP))
+			_flat_air_drift = horizontal
 			ollie_buffer = 0.0
 		elif on_transition:
 			# Keep a small inward bias on the authored face to follow its
@@ -205,16 +242,15 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		speed *= clampf(along_wall, 0.14, 1.0)
 	return angle_difference(old_heading, heading)
 
-func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_heading: float, lift_bonus: float, face: Node3D, delta: float) -> float:
+func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_heading: float, lift_bonus: float, face: Node3D) -> float:
 	vert_air = true
 	exit_air = false
 	_air_face = face
 	_air_inward = down
 	_air_time = 0.0
-	_air_yaw_rate = angle_difference(old_heading, heading) / delta
 	var lip_up := body.get_floor_normal()
 	var incline := forward.slide(lip_up).normalized()
-	air_basis = Basis.looking_at(incline, lip_up)
+	_begin_air(Basis.looking_at(incline, lip_up))
 	var carry := incline * speed
 	var lateral := carry.slide(down)
 	lateral.y = 0.0
@@ -247,6 +283,42 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 	body.velocity = _vert_drift + Vector3.UP * lift
 	body.move_and_slide()
 	return angle_difference(old_heading, heading)
+
+func _begin_air(attitude: Basis) -> void:
+	trick_air = true
+	air_spin = 0.0
+	air_basis = attitude
+
+func _spin_step(command: float, delta: float) -> void:
+	# Rotate rider and board only. The chosen flight path and camera yaw
+	# still follow rolling momentum, even when the rider ends up switch.
+	air_spin -= command * SPIN_SPEED * delta
+
+func completed_spin_degrees() -> int:
+	return floori((absf(air_spin) + 0.000001) / PI) * 180
+
+func trick_basis() -> Basis:
+	return air_basis * Basis(Vector3.UP, air_spin + (PI if switch_stance else 0.0))
+
+func _land_spin(support: Vector3, travel: Vector3) -> void:
+	var turn := absf(air_spin)
+	if turn < 0.01:
+		return
+	var board_axis := (-trick_basis().z).slide(support).normalized()
+	var rolling_axis := travel.slide(support).normalized()
+	if rolling_axis.is_zero_approx():
+		rolling_axis = (-air_basis.z).slide(support).normalized()
+	var aligned := absf(board_axis.dot(rolling_axis)) >= cos(MAX_LANDING_YAW_ERROR)
+	var half_turns := roundi(turn / PI)
+	var yaw_error := absf(turn - half_turns * PI)
+	sideways_bail = not aligned or yaw_error > MAX_LANDING_YAW_ERROR
+	bailed = sideways_bail
+	if half_turns > 0 and not bailed:
+		# Keep the touchdown tolerance for an almost-straight board.
+		# An odd number of halves changes stance; an even number does not.
+		if half_turns % 2 == 1:
+			switch_stance = not switch_stance
+		landed_spin_degrees = half_turns * 180
 
 func _sample_pool(at: Vector3) -> Dictionary:
 	var local := _air_face.to_local(at)

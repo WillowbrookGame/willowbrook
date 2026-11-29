@@ -18,10 +18,12 @@ var animator: AnimationPlayer
 var look_pitch := -0.28
 var skating := false
 var _bail_time := 0.0
+var _trick_notice_time := 0.0
 var _pending_skate_yaw := 0.0
 var skate := SKATE_MOTION.new()
 var rider: Node3D
 var _camera_orbit := SKATE_CAMERA.new()
+@onready var trick_notice: Label = $PreviewHUD/TrickNotice
 @onready var controls: Label = $PreviewHUD/Banner/Controls
 
 func _ready() -> void:
@@ -118,7 +120,7 @@ func _set_skating(enabled: bool) -> void:
 
 func _update_controls() -> void:
 	if skating:
-		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
+		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: spin\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
 	else:
 		controls.text = "  E: ride starter board | WASD / arrows: walk | Space: hop\n  Right-click / C: mouse look | Esc: release | R: reset"
 
@@ -135,6 +137,9 @@ func _skate_command() -> Vector2:
 	return Vector2(clampf(motion.x, -1.0, 1.0), clampf(motion.y, -1.0, 1.0))
 
 func _physics_process(delta: float) -> void:
+	if _trick_notice_time > 0.0:
+		_trick_notice_time = maxf(0.0, _trick_notice_time - delta)
+		trick_notice.visible = _trick_notice_time > 0.0
 	if _bail_time > 0.0:
 		_bail_time = maxf(_bail_time - delta, 0.0)
 		if _bail_time == 0.0:
@@ -151,7 +156,18 @@ func _physics_process(delta: float) -> void:
 		player.rotation.y = wrapf(player.rotation.y + camera_turn, -PI, PI)
 		var grounded := player.is_on_floor()
 		var up := player.get_floor_normal() if grounded else Vector3.UP
-		rider.present(delta, skate.heading, up, 0.014, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.air_basis, skate.vert_air)
+		rider.present(delta, skate.heading, up, 0.014, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance)
+		if skate.trick_air:
+			_trick_notice_time = 0.0
+			var degrees: int = skate.completed_spin_degrees()
+			trick_notice.visible = degrees > 0
+			trick_notice.text = "%d°" % degrees if degrees > 0 else ""
+		elif skate.landed_spin_degrees > 0:
+			_trick_notice_time = 1.4
+			trick_notice.text = "%d° LANDED!" % skate.landed_spin_degrees
+			trick_notice.show()
+		elif _trick_notice_time <= 0.0:
+			trick_notice.hide()
 		if skate.bailed:
 			_bail()
 	else:
@@ -171,9 +187,13 @@ func _bail() -> void:
 	_bail_time = 0.65
 	player.set_physics_process(false)
 	avatar.rotation.z = -1.26
-	controls.text = "  Wipeout! Getting back up..."
+	_trick_notice_time = 0.0
+	trick_notice.hide()
+	controls.text = "  Sideways landing! Getting back up..." if skate.sideways_bail else "  Wipeout! Getting back up..."
 
 func _reset_preview() -> void:
+	_trick_notice_time = 0.0
+	trick_notice.hide()
 	_bail_time = 0.0
 	player.set_physics_process(true)
 	avatar.rotation.z = 0.0
