@@ -503,6 +503,6 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const enablePaintballLobbyTransport=process.argv.includes('--enable-paintball-lobby');
  const exe=option('--paintball-worker-exe')[0],project=option('--paintball-worker-project')[0];
  const paintballWorker=enablePaintballLobbyTransport&&exe&&project?{exe,project}:null;
- const local=await startLocalServer({source,port,maxConnections,enablePaintballLobbyTransport,paintballWorker,privateHttpsOrigin:httpsOrigins[0]??null,origins:option('--origin'),webRoot:option('--web-root')[0],accountsDir,seedAccounts,chatEnabled:process.argv.includes('--enable-family-chat'),enableWeather:process.argv.includes('--enable-town-weather'),enableHomeVisits:process.argv.includes('--enable-home-visits'),parentDeskFile:option('--parent-desk-file')[0]??null,log:data=>console.log(JSON.stringify(data))});
+ const local=await startLocalServer({source,port,maxConnections,enablePaintballLobbyTransport,paintballWorker,privateHttpsOrigin:httpsOrigins[0]??null,origins:option('--origin'),webRoot:option('--web-root')[0],accountsDir,seedAccounts,chatEnabled:process.argv.includes('--enable-family-chat'),enableWeather:process.argv.includes('--enable-town-weather'),enableHomeVisits:process.argv.includes('--enable-home-visits'),enableNeighborhoods:process.argv.includes('--enable-neighborhoods'),parentDeskFile:option('--parent-desk-file')[0]??null,log:data=>console.log(JSON.stringify(data))});
  process.on('SIGINT',async()=>{await local.close();process.exit();});
 }

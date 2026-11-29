@@ -24,7 +24,17 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	var markers := {}
 	for lot: Node3D in $Block/Lots.get_children():
 		var id := 6+8*_block_id+int(lot.get_meta("lot"))
-		_lots[int(lot.get_meta("lot"))] = lot
+		var slot := int(lot.get_meta("lot"))
+		_lots[slot] = lot
+		var number := Label3D.new()
+		number.name = "LotNumber"
+		number.text = "Lot %d" % (slot+1)
+		number.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		number.font_size = 26
+		number.outline_size = 6
+		number.pixel_size = 0.014
+		lot.add_child(number)
+		number.position = lot.get_node("Mailbox").position + Vector3(0,1.25,0)
 		markers[id] = {"door":lot.get_node("Door").global_position,"mailbox":lot.get_node("Mailbox").global_position,"yard":lot.get_node("Yard").global_position}
 	home_lot = HOME_LOT.new()
 	add_child(home_lot)

@@ -117,16 +117,20 @@ func _online_bank(reset: bool,account: Node) -> void:
 	_open_panel("bank","Willow Bank","Play stars only. The 100-star starter mortgage has no upfront cost, interest, deadlines, fees, or penalties.",reset)
 	_label("You have %d saved stars." % account.saved_stars())
 	_hire_button("bank")
+	var home: Dictionary = account.saved_home()
+	var address: Dictionary = home.get("address",{})
 	var block_count: int = account.neighborhood_count()
 	if block_count > 0:
 		var blocks := OptionButton.new()
 		for i in range(block_count): blocks.add_item("Neighborhood block %d" % (i+1),i)
 		fields.add_child(blocks)
+		var owned_block := int(address.get("block",-1))
+		if owned_block>=0 and owned_block<block_count: blocks.select(owned_block)
 		_button("Visit neighborhood",func(): host.go_to_neighborhood(blocks.get_selected_id()))
-	var home: Dictionary = account.saved_home()
 	if not home.is_empty():
 		var mortgage: Dictionary = account.saved_mortgage()
-		_label("You own plot %d (%s)." % [int(home.plot)+1,str(home.variant).capitalize()])
+		var where := "plot %d" % (int(home.plot)+1) if address.is_empty() else "Block %d, Lot %d" % [int(address.block)+1,int(address.lot)+1]
+		_label("You own %s (%s)." % [where,str(home.variant).capitalize()])
 		if mortgage.is_empty():
 			_label("No current mortgage information is available.")
 			return
@@ -163,6 +167,7 @@ func _online_bank(reset: bool,account: Node) -> void:
 		if not bool(row.available): continue
 		plots.add_item("Plot %d" % (int(row.plot)+1),int(row.plot))
 	fields.add_child(plots)
+	plots.visible = plots.item_count>0
 	var eligible: bool = account.eligible_for_home()
 	if not eligible: _label("Get hired for a regular job to qualify for a starter home.")
 	if plots.item_count==0 and account.neighborhood_available():
