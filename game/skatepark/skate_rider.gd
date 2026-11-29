@@ -4,6 +4,12 @@ const BOARD := preload("res://game/skatepark/board/starter_skateboard.tscn")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const AVATAR_SCALE := 2.8
 const BOARD_SCALE := 1.18
+const PUSH_PLANT := 0.24
+const PUSH_RELEASE := 0.60
+# The upgraded avatar's ankle is this far above the sole in its neutral pose.
+const ANKLE_ABOVE_SOLE := 0.144
+const PUSH_CATCH := Vector3(0.225, ANKLE_ABOVE_SOLE, -0.045)
+const PUSH_FINISH := Vector3(0.225, ANKLE_ABOVE_SOLE, 0.455)
 @onready var _board: Node3D = BOARD.instantiate()
 var model: Node3D
 var skeleton: Skeleton3D
@@ -11,10 +17,15 @@ var _wheels: Array[Node3D] = []
 var _lean := 0.0
 var _push_phase := 0.0
 var _push_weight := 0.0
+var _front_ankle := Vector3.ZERO
+var _rear_ankle := Vector3.ZERO
 
 func _ready() -> void:
 	add_child(_board)
 	_board.scale = Vector3.ONE * BOARD_SCALE
+	var deck_ankle_offset := Vector3(-0.086, 0.128, 0.0)
+	_front_ankle = (_board.get_node("FrontFoot") as Marker3D).position * BOARD_SCALE + deck_ankle_offset
+	_rear_ankle = (_board.get_node("RearFoot") as Marker3D).position * BOARD_SCALE + deck_ankle_offset
 	for key in ["FrontLeftWheel", "FrontRightWheel", "RearLeftWheel", "RearRightWheel"]:
 		_wheels.append(_board.get_node(key) as Node3D)
 	var path := "res://game/scuba/rigs/%s.glb" % AVATARS.DEFAULT
@@ -31,31 +42,64 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 	global_basis = global_basis.orthonormalized().slerp(target, minf(delta * 14.0, 1.0))
 	position.y = ground_height
 	_lean = lerpf(_lean, steer * minf(speed / 5.0, 1.0), minf(delta * 10.0, 1.0))
-	if pushing:
-		_push_phase = fposmod(_push_phase + delta * 1.9, 1.0)
-		_push_weight = move_toward(_push_weight, 1.0, delta * 8.0)
+	# Finish a grounded stroke after letting go of push, but pull both feet
+	# onto the deck quickly when the board leaves the ground.
+	if not airborne and (pushing or _push_phase > 0.0):
+		var cadence := lerpf(1.55, 2.25, clampf(speed / 11.0, 0.0, 1.0))
+		_push_phase += delta * cadence
+		if _push_phase >= 1.0:
+			_push_phase = fposmod(_push_phase, 1.0) if pushing else 0.0
+		_push_weight = 1.0
+	elif airborne:
+		_push_weight = move_toward(_push_weight, 0.0, delta * 15.0)
+		if _push_weight <= 0.0:
+			_push_phase = 0.0
 	else:
-		_push_weight = move_toward(_push_weight, 0.0, delta * 8.0)
-	var pedal := sin(PI * _push_phase) * _push_weight
+		_push_weight = 0.0
+	var phase := _push_phase
+	var commitment := _push_weight * smoothstep(0.0, PUSH_PLANT, phase) * (1.0 - smoothstep(PUSH_RELEASE, 0.96, phase))
+	var stride := smoothstep(PUSH_PLANT, PUSH_RELEASE, phase)
 	var depth := 0.020 if airborne else 0.0
-	model.position = Vector3(0.06 * pedal, 0.015 - depth - 0.09 * pedal, 0.0)
-	_bend("torso", -0.19 - depth * 3.0, 0.14 * _lean, 0.18)
-	_bend("head", 0.04, -0.06 * _lean, 0.66)
-	_bend("arm-left", -0.21 - 0.27 * pedal, -0.32)
-	_bend("arm-right", 0.15 + 0.27 * pedal, 0.30)
-	var front_foot := _board.get_node("FrontFoot") as Marker3D
-	var rear_foot := _board.get_node("RearFoot") as Marker3D
-	_foot("left", front_foot.position * BOARD_SCALE + Vector3(-0.086, 0.128, 0))
-	_foot("right", rear_foot.position * BOARD_SCALE + Vector3(-0.086 + 0.255 * pedal, 0.128 - 0.151 * pedal, 0.115 * pedal))
+	# Sink into the standing knee and shift the hips forward for the catch,
+	# then let them travel slightly back as the push leg extends.
+	model.position = Vector3(0.116 * commitment, 0.015 - depth - 0.18 * commitment, lerpf(-0.145, 0.025, stride) * commitment)
+	_bend("torso", -0.19 - depth * 3.0, 0.14 * _lean - 0.32 * commitment, 0.18 + 0.16 * commitment)
+	_bend("head", 0.04, -0.06 * _lean + 0.18 * commitment, 0.66)
+	_bend("arm-left", -0.21 - 0.32 * commitment, -0.32 + 0.25 * stride * commitment)
+	_bend("arm-right", 0.15 + 0.37 * commitment, 0.30 - 0.46 * stride * commitment)
+	var toe_yaw := 1.45 * _push_weight * smoothstep(0.02, PUSH_PLANT, phase) * (1.0 - smoothstep(0.74, 1.0, phase))
+	_foot("left", _front_ankle)
+	_foot("right", _rear_ankle.lerp(_push_ankle(phase), _push_weight), toe_yaw)
 	for wheel in _wheels:
 		wheel.rotate_x(-speed * delta / (0.044 * BOARD_SCALE))
+
+func reset_push() -> void:
+	_push_phase = 0.0
+	_push_weight = 0.0
+
+func _push_ankle(phase: float) -> Vector3:
+	if phase < PUSH_PLANT:
+		var t := phase / PUSH_PLANT
+		var reach := _rear_ankle.lerp(PUSH_CATCH, smoothstep(0.0, 1.0, t))
+		# Step outward first to clear the edge of the board.
+		reach.x += 0.13 * sin(PI * t)
+		reach.y += 0.11 * sin(PI * t)
+		return reach
+	if phase <= PUSH_RELEASE:
+		# The sole stays level with the ground through the power stroke.
+		return PUSH_CATCH.lerp(PUSH_FINISH, inverse_lerp(PUSH_PLANT, PUSH_RELEASE, phase))
+	var t := inverse_lerp(PUSH_RELEASE, 1.0, phase)
+	var recovery := PUSH_FINISH.lerp(_rear_ankle, smoothstep(0.0, 1.0, t))
+	recovery.x += 0.085 * sin(PI * t)
+	recovery.y += 0.18 * sin(PI * t)
+	return recovery
 
 func _bend(name: String, x: float, z: float, y: float = 0.0) -> void:
 	var index := skeleton.find_bone(name)
 	if index >= 0:
 		skeleton.set_bone_pose_rotation(index, skeleton.get_bone_rest(index).basis.get_rotation_quaternion() * Quaternion.from_euler(Vector3(x, y, z)))
 
-func _foot(side: String, ankle_on_board: Vector3) -> void:
+func _foot(side: String, ankle_on_board: Vector3, toe_yaw := 0.0) -> void:
 	var hip := skeleton.find_bone("leg-" + side)
 	var knee := skeleton.find_bone("knee-" + side)
 	var ankle := skeleton.find_bone("ankle-" + side)
@@ -72,11 +116,11 @@ func _foot(side: String, ankle_on_board: Vector3) -> void:
 		return
 	var reach := clampf(wanted.length(), absf(upper - lower) + 0.002, upper + lower - 0.002)
 	var along := (upper * upper - lower * lower + reach * reach) / (2.0 * reach)
-	var bend := Vector3.BACK.slide(direction).normalized()
+	var bend := Vector3.BACK.rotated(Vector3.UP, toe_yaw).slide(direction).normalized()
 	var knee_position := h.origin + direction * along + bend * sqrt(maxf(0.0, upper * upper - along * along))
 	var ankle_position := h.origin + direction * reach
 	var hip_rotation := Quaternion((k.origin - h.origin).normalized(), (knee_position - h.origin).normalized())
 	var knee_rotation := Quaternion((a.origin - k.origin).normalized(), (ankle_position - knee_position).normalized())
 	skeleton.set_bone_global_pose(hip, Transform3D(Basis(hip_rotation) * h.basis, h.origin))
 	skeleton.set_bone_global_pose(knee, Transform3D(Basis(knee_rotation) * k.basis, knee_position))
-	skeleton.set_bone_global_pose(ankle, Transform3D(a.basis, ankle_position))
+	skeleton.set_bone_global_pose(ankle, Transform3D(a.basis.rotated(Vector3.UP, toe_yaw), ankle_position))

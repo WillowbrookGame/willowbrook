@@ -108,6 +108,7 @@ func _set_skating(enabled: bool) -> void:
 		_bail_time = 0.0
 		avatar.rotation.z = 0.0
 		skate.begin(player.rotation.y)
+		rider.reset_push()
 		rider.global_basis = Basis(Vector3.UP, skate.heading)
 		rider.present(0.0, skate.heading, Vector3.UP, 0.0, 0.0, 0.0, false, false)
 	avatar.visible = not enabled
