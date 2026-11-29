@@ -2,6 +2,7 @@ extends Node3D
 ## Pose only the upgraded rider. The walking avatar and the reef are untouched.
 const BOARD := preload("res://game/skatepark/board/starter_skateboard.tscn")
 const AIR_TRICKS := preload("res://game/skatepark/skate_air_tricks.gd")
+const AVATARS := preload("res://game/avatars/catalog.gd")
 const SKATE_MODEL := preload("res://game/skatepark/rig/male-a-skate.glb")
 const AVATAR_SCALE := 2.8
 const BOARD_SCALE := 1.18
@@ -12,6 +13,7 @@ const ANKLE_ABOVE_SOLE := 0.144
 const PUSH_CATCH := Vector3(0.225, ANKLE_ABOVE_SOLE, -0.045)
 const PUSH_FINISH := Vector3(0.225, ANKLE_ABOVE_SOLE, 0.455)
 @onready var _board: Node3D = BOARD.instantiate()
+var avatar_id := AVATARS.DEFAULT
 var model: Node3D
 var skeleton: Skeleton3D
 var _head := -1
@@ -31,7 +33,16 @@ func _ready() -> void:
 	_rear_ankle = (_board.get_node("RearFoot") as Marker3D).position * BOARD_SCALE + deck_ankle_offset
 	for key in ["FrontLeftWheel", "FrontRightWheel", "RearLeftWheel", "RearRightWheel"]:
 		_wheels.append(_board.get_node(key) as Node3D)
-	model = SKATE_MODEL.instantiate() as Node3D
+	avatar_id = AVATARS.sanitize(avatar_id)
+	var template := SKATE_MODEL
+	if avatar_id != AVATARS.DEFAULT:
+		var path := "res://game/skatepark/rig/%s-skate.glb" % avatar_id
+		if ResourceLoader.exists(path, "PackedScene"):
+			template = load(path) as PackedScene
+		else:
+			avatar_id = AVATARS.DEFAULT
+	model = template.instantiate() as Node3D
+	model.set_meta("avatar_id", avatar_id)
 	model.scale = Vector3.ONE * AVATAR_SCALE
 	model.rotation.y = PI / 2.0
 	model.position.y = 0.015

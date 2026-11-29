@@ -9,6 +9,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	root.get_node("WillowbrookBrowserSession")._character = "female-b"
 	var path := "user://test_skate_permit_%d.cfg" % OS.get_process_id()
 	set_meta("willowbrook_profile", PROFILE.new(path))
 	var town := TOWN.instantiate()
@@ -109,7 +110,7 @@ func _run() -> void:
 	mount.physical_keycode = KEY_T
 	mount.pressed = true
 	root.push_input(mount)
-	_check(town.town_skating.riding and town.town_skating.rider.skeleton.find_bone("wrist-right") >= 0 and not town.player.is_physics_processing(),
+	_check(town.town_skating.riding and town.town_skating.rider.skeleton.find_bone("wrist-right") >= 0 and town.town_skating.rider.model.get_meta("avatar_id") == "female-b" and not town.player.is_physics_processing(),
 		"T mounts the full skate rig and replaces walking movement")
 	var scenery: Node3D = town.get_node("TownLayout/TownScenery")
 	_check(not scenery.has_node("Recreation/PracticeCoping"), "Town's quarter-pipe was replaced with the street set")
