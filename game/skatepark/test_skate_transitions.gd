@@ -60,6 +60,7 @@ func _run() -> void:
 
 	await _test_vert_chain(park)
 	await _test_brake_cancels_ollie(park)
+	await _test_early_wall_tap(park)
 
 	var momentum_heights: Array[float] = []
 	for pace: float in [10.0, 13.0]:
@@ -109,6 +110,9 @@ func _test_lip_controls(park: Node3D, spot: Vector3, pace: float, pool: bool) ->
 		var entry_speed: float = park.skate.speed
 		var height := player.position.y
 		var pop_y := -INF
+		var max_inward_on_rise := 0.0
+		var max_actual_inward := 0.0
+		var launch_basis: Vector3 = park.skate._air_inward
 		if boosted:
 			_check(not park.skate._boosted and height > pressed_at + 0.15, "%s stays on the upper wall until reaching the lip" % name)
 		else:
@@ -116,12 +120,16 @@ func _test_lip_controls(park: Node3D, spot: Vector3, pace: float, pool: bool) ->
 		for i in 110:
 			await physics_frame
 			height = maxf(height, player.position.y)
+			if park.skate.vert_air and player.velocity.y > 0.3:
+				max_inward_on_rise = maxf(max_inward_on_rise, park.skate._vert_drift.dot(launch_basis))
+				max_actual_inward = maxf(max_actual_inward, player.get_real_velocity().dot(launch_basis))
 			if boosted and pop_y == -INF and park.skate._boosted:
 				pop_y = player.position.y
 			if not park.skate.vert_air:
 				break
 		if boosted:
 			_check(absf(pop_y - (0.0 if pool else 3.238)) < 0.32, "%s adds the ollie impulse at coping height" % name)
+		_check(max_inward_on_rise < 0.01 and max_actual_inward < 0.3, "%s does not push the board back away from the wall on the rise" % name)
 		heights.append(height)
 		_check(player.is_on_floor() and player.position.z > (-13.5 if pool else -15.9) and park.skate.speed > entry_speed + (0.7 if boosted else 0.25), "%s returns to its ramp with a speed gain" % name)
 	_check(heights[1] > heights[0] + 0.3, "%s gets extra height from Space at the lip" % name)
@@ -226,6 +234,28 @@ func _test_brake_cancels_ollie(park: Node3D) -> void:
 	await physics_frame
 	await physics_frame
 	_check(not park.skate._lip_ollie and not park.skate.vert_air, "Braking on the upper wall cancels the pending ollie")
+
+func _test_early_wall_tap(park: Node3D) -> void:
+	await _start(park, Vector3(19, 0.16, -6.9), 0.0, 9.5)
+	var player: CharacterBody3D = park.player
+	player.held["up"] = true
+	var tapped := false
+	for i in 110:
+		await physics_frame
+		if player.is_on_floor() and player.position.y >= 1.60:
+			park.skate.ollie()
+			tapped = true
+			break
+	_check(tapped, "The early-tap case reaches the wall below the upper third")
+	for i in 3:
+		await physics_frame
+		_check(player.is_on_floor() and not park.skate.vert_air, "An early wall tap keeps the wheels on the transition")
+	_check(await _wait_for_air(park), "The early-tap ride still reaches takeoff")
+	for i in 20:
+		await physics_frame
+		if park.skate._boosted:
+			return
+	_check(false, "A tap just before the upper third buffers through to the coping")
 
 func _wait_for_air(park: Node3D) -> bool:
 	for i in 110:

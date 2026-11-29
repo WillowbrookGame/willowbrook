@@ -91,10 +91,13 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			_coping_pop_y = INF
 		_air_time += delta
 		if not exit_air:
-			# Shape only the across-ramp component. Travel along the coping
-			# is real momentum: it can carry the rider past the end.
+			# Let outward motion ease to zero as the ramp goes vertical.
+			# Guide the rider back only on descent, without touching the
+			# momentum along the coping, even when a queued ollie fires.
 			var inward_speed := _vert_drift.dot(_air_inward)
-			_vert_drift += _air_inward * (move_toward(inward_speed, 1.8, 14.0 * delta) - inward_speed)
+			var target := 0.0 if vertical > 0.0 else 2.35
+			var acceleration := 22.0 if vertical > 0.0 else 14.0
+			_vert_drift += _air_inward * (move_toward(inward_speed, target, acceleration * delta) - inward_speed)
 		air_basis = air_basis.rotated(Vector3.UP, _air_yaw_rate * delta)
 		_air_yaw_rate = lerpf(_air_yaw_rate, -steer * yaw_rate, minf(delta * 2.2, 1.0))
 		body.velocity = _vert_drift + Vector3.UP * vertical
@@ -175,7 +178,10 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			_reentry_lock = 0.3
 		vertical = 0.0
 		horizontal = forward * speed
-		if ollie_buffer > 0.0:
+		# A slightly early tap on a climbing wall can reach the upper
+		# window during its short input buffer. Do not turn it into a
+		# floor hop against the wall. Flat-ground ollies are unchanged.
+		if ollie_buffer > 0.0 and not climbing:
 			vertical = OLLIE_SPEED + maxf(0.0, tangent.y * speed * 0.4)
 			ollie_buffer = 0.0
 		elif on_transition:
