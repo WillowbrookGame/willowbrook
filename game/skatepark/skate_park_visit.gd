@@ -17,9 +17,12 @@ var _status := {}
 var _next_refresh := 0
 var _transitioning := false
 var celebration := CELEBRATION.new()
+var checklist_notice := Label.new()
+var _checklist_notice_time := 0.0
 
 func setup(host: Node3D) -> void:
 	park = host
+	_setup_checklist_notice()
 	var arrival: Node3D = park.get_node("SkateParkLayout/Arrival")
 	npc = arrival.get_node("GateNPC")
 	bench = arrival.get_node("WorkbenchProp")
@@ -47,7 +50,25 @@ func _sign(at: Node3D, label: String, height: float) -> void:
 	text.position.y = height
 	at.add_child(text)
 
-func _process(_delta: float) -> void:
+func _setup_checklist_notice() -> void:
+	checklist_notice.name = "PermitChecklistNotice"
+	checklist_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	checklist_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	checklist_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	checklist_notice.add_theme_font_size_override("font_size", 19)
+	checklist_notice.add_theme_color_override("font_color", Color("#c1ffae"))
+	checklist_notice.add_theme_color_override("font_outline_color", Color("#162523"))
+	checklist_notice.add_theme_constant_override("outline_size", 8)
+	park.get_node("QuestHUD").add_child(checklist_notice)
+	checklist_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	checklist_notice.offset_left = 16.0
+	checklist_notice.offset_right = -16.0
+	checklist_notice.offset_top = 169.0
+	checklist_notice.hide()
+
+func _process(delta: float) -> void:
+	_checklist_notice_time = maxf(0.0, _checklist_notice_time - delta)
+	checklist_notice.visible = _checklist_notice_time > 0.0 and not modal_open() and not celebration.active
 	if Time.get_ticks_msec() >= _next_refresh:
 		_next_refresh = Time.get_ticks_msec() + 250
 		_refresh()
@@ -132,9 +153,25 @@ func interact() -> bool:
 	return not has_board()
 
 func record_landing(ollie: bool, spin: int, combo: String) -> void:
-	if _status.get("lesson", false) and not _status.get("certificate", false):
-		if QUEST.record_landing(self, ollie, spin, combo) != 0:
-			_refresh()
+	if not _status.get("lesson", false) or _status.get("certificate", false):
+		return
+	var added := QUEST.record_landing(self, ollie, spin, combo)
+	if added == 0:
+		return
+	_refresh()
+	var names := PackedStringArray()
+	var completed := 0
+	for i in QUEST.TRICKS.size():
+		var bit := 1 << i
+		if (added & bit) != 0:
+			names.append(QUEST.TRICKS[i])
+		if (_status.tricks & bit) != 0:
+			completed += 1
+	checklist_notice.text = "Checked off: %s (%d/%d)" % [", ".join(names), completed, QUEST.TRICKS.size()]
+	if _status.tricks == QUEST.ALL_TRICKS:
+		checklist_notice.text += "\nChecklist complete! Talk to Riley."
+	_checklist_notice_time = 3.4 if names.size() == 1 and _status.tricks != QUEST.ALL_TRICKS else 5.0
+	checklist_notice.show()
 
 func _talk_permit() -> void:
 	_refresh()

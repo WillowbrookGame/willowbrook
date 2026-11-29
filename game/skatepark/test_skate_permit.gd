@@ -43,9 +43,21 @@ func _run() -> void:
 	park.skate.ollie()
 	await _wait(58)
 	_check(QUEST.state(park).tricks == 1, "a real clean ollie credits the lesson")
+	_check(park.visit.checklist_notice.visible and park.visit.checklist_notice.text == "Checked off: Ollie (1/9)",
+		"real ollie shows a checklist popup with its name and count")
+	await _wait(218)
+	_check(not park.visit.checklist_notice.visible, "check-off popup expires")
+	park.skate.ollie()
+	await _wait(49)
+	_check(not park.visit.checklist_notice.visible and park.trick_notice.text == "Ollie LANDED!",
+		"repeat ollie still has a landing callout but does not check off twice")
 	park._set_skating(false)
 	park.visit.record_landing(false, 0, "360 + Kickflip + Heelflip + Pop Shove-it + Indy Grab + Melon Grab + 50-50 Grind + Invert")
 	_check(QUEST.state(park).tricks == QUEST.ALL_TRICKS, "all eight remaining tricks can be recorded from clean linked results")
+	for trick in QUEST.TRICKS.slice(1):
+		_check(park.visit.checklist_notice.text.contains(trick), "combo check-off names " + trick)
+	_check(park.visit.checklist_notice.visible and park.visit.checklist_notice.text.contains("(9/9)")
+		and park.visit.checklist_notice.text.contains("Talk to Riley"), "the last check-off tells the player where to go")
 	set_meta("willowbrook_profile", PROFILE.new(path))
 	_check(QUEST.state(park).tricks == QUEST.ALL_TRICKS and not QUEST.state(park).certificate, "checklist survives reloading; certificate is not automatic")
 	park.player.global_position = Vector3(park.visit.npc.global_position.x, 0.16, park.visit.npc.global_position.z + 0.8)

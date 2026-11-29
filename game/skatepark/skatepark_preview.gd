@@ -381,6 +381,10 @@ func _physics_process(delta: float) -> void:
 			_trick_notice_time = 1.4
 			trick_notice.text = skate.trick_label(skate.landed_spin_degrees, skate.air_tricks.landed) + " LANDED!"
 			trick_notice.show()
+		elif visit != null and skate.landed_ollie:
+			_trick_notice_time = 1.4
+			trick_notice.text = "Ollie LANDED!"
+			trick_notice.show()
 		elif _trick_notice_time <= 0.0:
 			trick_notice.hide()
 		if skate.bailed:
