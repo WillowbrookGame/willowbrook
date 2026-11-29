@@ -23,6 +23,10 @@ func _run() -> void:
 		if not park.skate.trick_air:
 			break
 
+	park.skate.grind.buffer = 0.30
+	park.skate._begin_air(Basis.IDENTITY)
+	_check(park.skate.grind.buffer == 0.0, "missed grind input cannot leak into the next jump")
+
 	await _launch(park, rail, false, 0.85)
 	_check(park.skate.grind.rail == null, "nearby but misaligned jump does not snap sideways")
 

@@ -421,6 +421,8 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 	return angle_difference(old_heading, heading)
 
 func _begin_air(attitude: Basis) -> void:
+	# A missed grind attempt belongs to the previous jump.
+	grind.buffer = 0.0
 	air_tricks.reset()
 	incomplete_board_bail = false
 	trick_air = true
