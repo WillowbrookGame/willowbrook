@@ -10,6 +10,8 @@ const TRUCKS := 2
 const WHEELS := 4
 const ALL := DECK | TRUCKS | WHEELS
 const LABELS := {DECK: "Maple Deck", TRUCKS: "Truck Pair", WHEELS: "Wheel Set"}
+const TRICKS := ["Ollie", "Spin (180+)", "Kickflip", "Heelflip", "Pop Shove-it", "Indy Grab", "Melon Grab", "50-50 Grind", "Invert"]
+const ALL_TRICKS := 511
 const CLUES := {DECK: "the deck by the Village Green fountain", TRUCKS: "the trucks near the nursery", WHEELS: "the wheels by the playground picnic table"}
 
 static func _profile(host: Node) -> RefCounted:
@@ -22,11 +24,17 @@ static func _browser_key(host: Node) -> String:
 
 static func _clean(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or raw.get("started") != true:
-		return {"started":false,"parts":0,"board":"","claimed":false}
+		raw = {}
 	var bits: Variant = raw.get("parts", 0)
 	var parts := int(bits) if typeof(bits) in [TYPE_INT, TYPE_FLOAT] and bits >= 0 and bits <= ALL and float(bits) == floorf(float(bits)) else 0
 	var board := "maple_starter" if parts == ALL and raw.get("board") == "maple_starter" else ""
-	return {"started":true,"parts":parts,"board":board,"claimed":not board.is_empty() and raw.get("claimed") == true}
+	var claimed: bool = not board.is_empty() and raw.get("claimed") == true
+	var lesson: bool = claimed and raw.get("lesson") == true
+	var mask: Variant = raw.get("tricks", 0)
+	var tricks := int(mask) if lesson and typeof(mask) in [TYPE_INT, TYPE_FLOAT] and mask >= 0 and mask <= ALL_TRICKS and float(mask) == floorf(float(mask)) else 0
+	var certificate: bool = tricks == ALL_TRICKS and raw.get("certificate") == true
+	return {"started":raw.get("started") == true,"parts":parts,"board":board,"claimed":claimed,
+		"lesson":lesson,"tricks":tricks,"certificate":certificate,"permit":certificate and raw.get("permit") == true}
 
 static func state(host: Node) -> Dictionary:
 	if OS.has_feature("web"):
@@ -75,6 +83,54 @@ static func claim_board(host: Node) -> bool:
 		return false
 	progress.claimed = true
 	return _save(host, progress)
+
+static func start_lesson(host: Node) -> bool:
+	var progress := state(host)
+	if not progress.claimed or progress.lesson:
+		return false
+	progress.lesson = true
+	return _save(host, progress)
+
+static func record_landing(host: Node, ollie: bool, spin_degrees: int, combo: String) -> int:
+	if not ollie and spin_degrees < 180 and combo.is_empty():
+		return 0
+	var progress := state(host)
+	if not progress.lesson or progress.certificate:
+		return 0
+	var before: int = progress.tricks
+	if ollie:
+		progress.tricks |= 1
+	if spin_degrees >= 180:
+		progress.tricks |= 2
+	for part in combo.split(" + ", false):
+		if part.is_valid_int() and int(part) >= 180:
+			progress.tricks |= 2
+		var index := TRICKS.find(part)
+		if index >= 2:
+			progress.tricks |= 1 << index
+	var added: int = progress.tricks ^ before
+	return added if added != 0 and _save(host, progress) else 0
+
+static func award_certificate(host: Node) -> bool:
+	var progress := state(host)
+	if progress.tricks != ALL_TRICKS or progress.certificate:
+		return false
+	progress.certificate = true
+	return _save(host, progress)
+
+static func issue_permit(host: Node) -> bool:
+	var progress := state(host)
+	if not progress.certificate or progress.permit:
+		return false
+	progress.permit = true
+	return _save(host, progress)
+
+static func missing_tricks(mask: int) -> String:
+	var names := PackedStringArray()
+	for i in TRICKS.size():
+		if (mask & (1 << i)) == 0:
+			names.append(TRICKS[i])
+	return ", ".join(names)
 
 static func clue(progress: Dictionary) -> String:
 	var missing: Array[String] = []

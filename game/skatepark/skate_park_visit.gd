@@ -4,6 +4,7 @@ const QUEST := preload("res://game/skatepark/skate_quest.gd")
 const BENCH := preload("res://game/skatepark/skate_bench.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const CELEBRATION := preload("res://game/skatepark/board/board_claim_celebration.gd")
+const CERTIFICATE := preload("res://game/skatepark/board/skate_certificate.tscn")
 const DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
 var park: Node3D
 var npc: Node3D
@@ -111,7 +112,7 @@ func interact() -> bool:
 			elif not _status.claimed:
 				_card("Riley", "Your board is on the workbench. Pick it up when you are ready to ride.")
 			else:
-				_card("Riley", "Nice work! That's your board now. Ride it any time.")
+				_talk_permit()
 			return true
 		"bench":
 			_refresh()
@@ -129,6 +130,29 @@ func interact() -> bool:
 				_open_bench()
 			return true
 	return not has_board()
+
+func record_landing(ollie: bool, spin: int, combo: String) -> void:
+	if _status.get("lesson", false) and not _status.get("certificate", false):
+		if QUEST.record_landing(self, ollie, spin, combo) != 0:
+			_refresh()
+
+func _talk_permit() -> void:
+	_refresh()
+	if _status.permit:
+		_card("Riley", "You've got a Town permit! Come back and skate here any time.")
+	elif _status.certificate:
+		_card("Riley", "Take your Skate Skills Certificate to Sam in Town. He'll issue the permit.")
+	elif _status.tricks == QUEST.ALL_TRICKS:
+		if QUEST.award_certificate(self):
+			_refresh()
+			celebration.start(park, "Skate Skills Certificate earned!", CERTIFICATE)
+		else:
+			_card("Riley", "I couldn't save your certificate. Talk to me again to retry.")
+	elif _status.lesson or QUEST.start_lesson(self):
+		_refresh()
+		_card("Riley", "Want a Town skating permit? Land each trick once here in the park, then come see me for your certificate. A wipeout doesn't count.\n\nStill to land: " + QUEST.missing_tricks(_status.tricks))
+	else:
+		_card("Riley", "I couldn't save your lesson. Talk to me again to retry.")
 
 func _go_to_town() -> void:
 	if _transitioning:

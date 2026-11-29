@@ -17,69 +17,105 @@ var _fov := 63.0
 var _board_transform: Transform3D
 var _notice: Label
 var _banner_was_visible := true
+var _document: Node3D
+var _banner: Control
+var _original_avatar: Node3D
+var _rider: Node3D
+var _camera: Camera3D
+var _player: CharacterBody3D
 static var _jingle: AudioStreamWAV
 
-func start(park: Node3D) -> void:
+func start(park: Node3D, title := "Your first skateboard!", document: PackedScene = null) -> void:
+	if active:
+		return
+	park._interact_requested = false
+	park._release_look()
+	park._touches.reset()
+	start_reward(park.player, park.rider, park.avatar, park.camera, park.get_node("QuestHUD"), title, document, park.controls.get_parent())
+
+func start_reward(player: CharacterBody3D, rider: Node3D, avatar: Node3D, camera: Camera3D, hud: CanvasLayer, title: String, document: PackedScene, banner: Control = null) -> void:
 	if active:
 		return
 	active = true
 	elapsed = 0.0
-	_fov = park.camera.fov
-	_board_transform = park.rider._board.transform
-	park._interact_requested = false
-	park._release_look()
-	park._touches.reset()
-	park.player.movement_locked = true
-	park.player.held.clear()
-	park.player.velocity = Vector3.ZERO
-	park.avatar.hide()
-	park.rider.show()
-	park.rider._board.show()
-	_banner_was_visible = park.controls.get_parent().visible
-	park.controls.get_parent().hide()
-	_notice = park.trick_notice.duplicate() as Label
-	_notice.name = "FirstBoardNotice"
-	_notice.text = "Your first skateboard!"
+	_player = player
+	_rider = rider
+	_original_avatar = avatar
+	_camera = camera
+	_banner = banner
+	_fov = camera.fov
+	_board_transform = rider._board.transform
+	player.movement_locked = true
+	player.held.clear()
+	player.velocity = Vector3.ZERO
+	avatar.hide()
+	rider.show()
+	rider._board.visible = document == null
+	if document != null:
+		_document = document.instantiate()
+		rider.add_child(_document)
+	if _banner != null:
+		_banner_was_visible = _banner.visible
+		_banner.hide()
+	_notice = Label.new()
+	_notice.name = "SkateRewardNotice"
+	_notice.text = title
 	_notice.modulate.a = 0.0
-	park.get_node("QuestHUD").add_child(_notice)
-	_notice.show()
-	_present(park)
+	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice.add_theme_font_size_override("font_size", 26)
+	_notice.add_theme_color_override("font_color", Color("#ffe58c"))
+	_notice.add_theme_color_override("font_outline_color", Color("#172235"))
+	_notice.add_theme_constant_override("outline_size", 8)
+	hud.add_child(_notice)
+	_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_notice.offset_left = 14.0
+	_notice.offset_right = -14.0
+	_notice.offset_top = 84.0
+	_present()
 	if DisplayServer.get_name() != "headless":
 		var audio := AudioStreamPlayer.new()
-		park.add_child(audio)
+		hud.add_child(audio)
 		audio.stream = jingle()
 		audio.finished.connect(audio.queue_free)
 		audio.play()
 
-func update(park: Node3D, delta: float) -> void:
+func update(delta: float) -> void:
 	elapsed += delta
 	if elapsed >= DURATION:
-		finish(park)
+		finish()
 	else:
-		_present(park)
+		_present()
 
-func finish(park: Node3D) -> void:
+func finish() -> void:
 	if not active:
 		return
 	active = false
 	_notice.hide()
 	_notice.queue_free()
-	park.camera.fov = _fov
-	park.controls.get_parent().visible = _banner_was_visible
-	park.rider._board.transform = _board_transform
-	park.rider.skeleton.reset_bone_poses()
-	park.rider.hide()
-	park.avatar.show()
-	park.player.held.clear()
-	park.player.movement_locked = false
+	_camera.fov = _fov
+	if _banner != null:
+		_banner.visible = _banner_was_visible
+	if _document != null:
+		_document.hide()
+		_document.queue_free()
+		_document = null
+	_rider._board.transform = _board_transform
+	_rider._board.show()
+	_rider.skeleton.reset_bone_poses()
+	_rider.hide()
+	_original_avatar.show()
+	_player.held.clear()
+	_player.movement_locked = false
 
-func _present(park: Node3D) -> void:
+func _present() -> void:
 	var lift := smoothstep(0.0, 0.40, elapsed) * (1.0 - smoothstep(1.38, DURATION, elapsed))
-	var camera_side: Vector3 = (park.camera.global_position - park.player.global_position).slide(Vector3.UP)
-	park.rider.present_board_reward(atan2(-camera_side.z, camera_side.x), lift)
-	var size: Vector2 = park.get_viewport().get_visible_rect().size
+	var camera_side := (_camera.global_position - _player.global_position).slide(Vector3.UP)
+	_rider.present_board_reward(atan2(-camera_side.z, camera_side.x), lift, _document)
+	var size := _player.get_viewport().get_visible_rect().size
 	var zoom := 10.0 if size.x >= size.y * 0.8 and camera_side.length() > 3.2 else 0.0
-	park.camera.fov = _fov - zoom * lift
+	_camera.fov = _fov - zoom * lift
 	_notice.modulate.a = smoothstep(0.18, 0.44, elapsed) * (1.0 - smoothstep(1.47, DURATION, elapsed))
 
 static func jingle() -> AudioStreamWAV:

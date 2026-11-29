@@ -314,7 +314,7 @@ func _physics_process(delta: float) -> void:
 	if visit != null and visit.celebration.active:
 		if _touch_hud != null:
 			_touch_hud.hide()
-		visit.celebration.update(self, delta)
+		visit.celebration.update(delta)
 		return
 	if visit != null and visit.modal_open():
 		_grind_meter.hide()
@@ -370,6 +370,8 @@ func _physics_process(delta: float) -> void:
 			rider.present(delta, skate.heading, up, height, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance, skate.air_tricks.board_basis(), skate.air_tricks.pose_weight(), skate.air_tricks.active, player.get_real_velocity(), grinding, skate.grind.balance)
 			if skate.invert.active:
 				rider.present_invert(skate.invert.anchor, skate.invert.outward, skate.trick_basis(), skate.invert.pose_weight())
+		if visit != null and not skate.bailed:
+			visit.record_landing(skate.landed_ollie, skate.landed_spin_degrees, skate.air_tricks.landed)
 		if skate.trick_air or grinding:
 			_trick_notice_time = 0.0
 			var label: String = skate.live_trick_label()

@@ -1,6 +1,8 @@
 extends ColorRect
 ## Local conversation UI. The patrol owns the pause, not the popup.
 signal dismissed
+signal accepted
+var action_label := ""
 const GREETING := "Hi there! I'm on my rounds. If you get turned around, the fountain is a good place to meet up."
 var speaker_name: String
 var message := GREETING
@@ -37,6 +39,13 @@ func _ready() -> void:
 	line.text = message
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(line)
+	if not action_label.is_empty():
+		var action := Button.new()
+		action.text = action_label
+		action.custom_minimum_size.y = 48
+		action.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(action)
+		action.pressed.connect(confirm)
 	var close := Button.new()
 	close.text = "Thanks!"
 	close.custom_minimum_size.y = 48
@@ -44,6 +53,12 @@ func _ready() -> void:
 	close.pressed.connect(dismiss)
 	column.add_child(close)
 	close.grab_focus()
+
+func confirm() -> void:
+	if action_label.is_empty() or is_queued_for_deletion():
+		return
+	dismiss()
+	accepted.emit()
 
 func dismiss() -> void:
 	if is_queued_for_deletion():

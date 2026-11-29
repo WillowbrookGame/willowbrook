@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://game/skatepark/skate_town_entrance.tscn" id="skate_entry"]
+[ext_resource type="PackedScene" path="res://game/skatepark/town_practice_coping.tscn" id="town_practice_coping"]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-birds/town_birds.tscn" id="wb_town_birds"]
 
@@ -2251,6 +2252,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.07582283)
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="VillageGreen/Bench_22_28/SolidBody"]
 shape = SubResource("BoxShape3D_mel0p")
 
+
 [node name="RecyclingBin" type="Node3D" parent="VillageGreen"]
 position = Vector3(20, 0.105, -27.924177)
 
@@ -3847,6 +3849,9 @@ mesh = SubResource("BoxMesh_f0xwi")
 [node name="SkateEntrance" parent="Recreation" instance=ExtResource("skate_entry")]
 position = Vector3(-49, 0, 46)
 
+[node name="PracticeCoping" parent="Recreation" instance=ExtResource("town_practice_coping")]
+position = Vector3(-42.7, 0.038, 52.6)
+
 [node name="MeshInstance3D5" type="MeshInstance3D" parent="Recreation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49, 0.069, 43.5)
 material_override = SubResource("StandardMaterial3D_4wj84")
@@ -4615,3 +4620,39 @@ scale = Vector3(1.23, 1.34, 0.95)
 [node name="TownBirds" parent="." instance=ExtResource("wb_town_birds")]
 
 [editable path="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_10_28" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.38
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_10_28/GrindSeatEdge"]
+position = Vector3(-1.06, 0.73, 0.27)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_10_28/GrindSeatEdge"]
+position = Vector3(1.06, 0.73, 0.27)
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_22_28" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.38
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_22_28/GrindSeatEdge"]
+position = Vector3(-1.06, 0.73, 0.27)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_22_28/GrindSeatEdge"]
+position = Vector3(1.06, 0.73, 0.27)
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_10_20" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.38
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_10_20/GrindSeatEdge"]
+position = Vector3(-1.06, 0.73, 0.27)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_10_20/GrindSeatEdge"]
+position = Vector3(1.06, 0.73, 0.27)
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_22_20" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.38
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_22_20/GrindSeatEdge"]
+position = Vector3(-1.06, 0.73, 0.27)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_22_20/GrindSeatEdge"]
+position = Vector3(1.06, 0.73, 0.27)

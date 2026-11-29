@@ -101,19 +101,26 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 	for wheel in _wheels:
 		wheel.rotate_x((-1.0 if not switched else 1.0) * speed * delta / (0.044 * BOARD_SCALE))
 
-func present_board_reward(facing: float, lift: float) -> void:
+func present_board_reward(facing: float, lift: float, document: Node3D = null) -> void:
 	position = Vector3.ZERO
 	global_basis = Basis(Vector3.UP, facing)
 	model.position = Vector3(0, 0.015, 0)
 	skeleton.reset_bone_poses()
 	_reach_for_deck("left", Vector3(0.03, 0.25, -0.37), 1.0)
-	_reach_for_deck("right", Vector3(lerpf(0.20, 0.37, lift), lerpf(0.39, 1.50, lift), lerpf(0.63, 0.52, lift)), 1.0)
+	var target := Vector3(lerpf(0.20, 0.37, lift), lerpf(0.39, 1.50, lift), lerpf(0.63, 0.52, lift))
+	if document != null:
+		# The flat award must clear the cap and stay readable from the camera.
+		target = Vector3(lerpf(0.37, 0.57, lift), lerpf(0.53, 1.51, lift), lerpf(0.69, 0.87, lift))
+	_reach_for_deck("right", target, 1.0)
 	var wrist := skeleton.get_bone_global_pose(skeleton.find_bone("wrist-right")).origin
 	var elbow := skeleton.get_bone_global_pose(skeleton.find_bone("elbow-right")).origin
 	var palm := to_local(skeleton.to_global(wrist + (wrist - elbow).normalized() * 0.019))
 	_board.basis = (Basis(Vector3.RIGHT, lerpf(0.48, -1.12, lift)) * Basis(Vector3.BACK, lerpf(0.35, 0.84, lift))).scaled(Vector3.ONE * BOARD_SCALE)
 	# Grip the tail so the deck clears the silhouette and rises above the cap.
 	_board.position = palm - _board.basis * Vector3(0.0, 0.083, -0.31)
+	if document != null:
+		document.basis = Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.FORWARD, lerpf(-0.32, -0.12, lift))
+		document.position = palm + Vector3(0.08, 0.17, 0.07)
 
 func present_invert(anchor: Vector3, outward: Vector3, approach: Basis, weight: float) -> void:
 	if weight <= 0.0:
