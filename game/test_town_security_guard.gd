@@ -1,6 +1,7 @@
 extends SceneTree
 
 const TOWN := preload("res://game/town.tscn")
+const SKATE_RIG := preload("res://game/skatepark/rig/male-a-skate.glb")
 var failures := 0
 
 func _initialize() -> void:
@@ -16,7 +17,18 @@ func _run() -> void:
 	var rig := avatar.model.find_child("Skeleton3D",true,false) as Skeleton3D
 	_check(avatar.outfit == "security", "Town uses the security uniform")
 	_check(avatar.animator.has_animation("idle") and avatar.animator.has_animation("walk"), "both original motion clips survived the new rig export")
-	for name in ["BaseHead","BaseHairCrown","BaseHands","BaseBody","SecurityUniform","SecurityInsignia","SecurityCap","CasualOutfit","CasualPocket"]:
+	var template := SKATE_RIG.instantiate()
+	var reference := template.find_child("Skeleton3D",true,false) as Skeleton3D
+	for part in ["elbow","wrist","knee","ankle"]:
+		for side in ["left","right"]:
+			var name: String = "%s-%s" % [part,side]
+			var actual := rig.find_bone(name)
+			var original := reference.find_bone(name)
+			_check(actual >= 0 and original >= 0 and rig.get_bone_name(rig.get_bone_parent(actual)) == reference.get_bone_name(reference.get_bone_parent(original))
+				and rig.get_bone_global_rest(actual).origin.distance_to(reference.get_bone_global_rest(original).origin) < 0.003,
+				"guard matches the skate rig's " + name)
+	template.free()
+	for name in ["BaseHead","BaseHairCrown","BaseHandLeft","BaseHandRight","SecurityHead","BaseBody","SecurityUniform","SecurityInsignia","SecurityCap","CasualOutfit","CasualPocket"]:
 		var part: MeshInstance3D = avatar.model.find_child(name,true,false)
 		_check(part != null and part.get_node_or_null(part.skeleton) == rig and part.skin != null, "%s uses the shared skeleton" % name)
 	var animation: AnimationPlayer = avatar.animator
@@ -25,8 +37,9 @@ func _run() -> void:
 	_check(avatar.set_outfit("base") and avatar._parts.BaseBody.visible and not avatar._parts.CasualOutfit.visible,
 		"undressed base is independent of both outfits")
 	_check(not avatar.set_outfit("unregistered") and avatar.outfit == "base", "unknown outfit leaves current rig unchanged")
-	_check(avatar.set_outfit("security") and avatar.animator == animation and avatar.model.find_child("BaseHead",true,false).visible
-		and avatar.model.find_child("BaseHands",true,false).visible, "changing clothes preserves actor, face, hands, and animator")
+	_check(avatar.set_outfit("security") and avatar.animator == animation and avatar._parts.SecurityHead.visible and not avatar._parts.BaseHead.visible and not avatar._parts.BaseHairCrown.visible
+		and avatar.model.find_child("BaseHandLeft",true,false).visible and avatar.model.find_child("BaseHandRight",true,false).visible,
+		"security cap uses the trimmed head; outfit swaps preserve the hands and animator")
 	var seen := {}
 	var saw_walk := false
 	var saw_idle := false

@@ -2,9 +2,9 @@ extends Node3D
 ## Outfit meshes share one animated rig. Exposed skin stays visible in every outfit.
 const MODEL := preload("res://game/avatars/outfits/town-guard.glb")
 const OUTFITS := {
-	"base": [&"BaseBody"],
-	"security": [&"SecurityUniform", &"SecurityInsignia", &"SecurityCap"],
-	"casual": [&"CasualOutfit", &"CasualPocket"],
+	"base": [&"BaseBody", &"BaseHead", &"BaseHairCrown"],
+	"security": [&"SecurityUniform", &"SecurityInsignia", &"SecurityCap", &"SecurityHead"],
+	"casual": [&"CasualOutfit", &"CasualPocket", &"BaseHead", &"BaseHairCrown"],
 }
 var model: Node3D
 var animator: AnimationPlayer

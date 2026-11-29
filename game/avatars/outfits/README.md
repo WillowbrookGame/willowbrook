@@ -1,6 +1,6 @@
 # Modular Town guard
 
-This prototype derives from Kenney Mini Characters 2.0 **male-c** (CC0). No shared avatar file is changed. One skeleton and its original idle and walk clips animate the head, hair, hands, base layer and both outfit sets. The original baseball cap was removed so a hat belongs to an outfit rather than the face. Switching the outfit hides the covered base mesh instead of drawing two overlapping bodies.
+This prototype derives from Kenney Mini Characters 2.0 **male-c** (CC0). No shared avatar file is changed. One skeleton with the same elbows, wrists, knees, and ankles as the skate rig retains the original Town idle and walk clips and animates the head, hair, hands, base layer and both outfit sets. The original baseball cap was removed so a hat belongs to an outfit rather than the face. The security cap swaps in a trimmed head mesh so hair cannot break through the crown. Hands and sleeves are trimmed along matching planes and retain the same skin weights at the cuffs. Switching the outfit hides the covered base mesh instead of drawing two overlapping bodies.
 
 - `security`: navy uniform, cap, badge, nameplate, belt and radio.
 - `casual`: rust sweatshirt with a pocket and denim.

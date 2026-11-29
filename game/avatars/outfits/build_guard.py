@@ -45,6 +45,68 @@ for track in list(rig.animation_data.nla_tracks):
 for bone in rig.pose.bones:
     bone.matrix_basis.identity()
 
+def apply_skate_rig():
+    """Copy the joint definitions from the shipping skate rig onto male-c."""
+    before = set(bpy.context.scene.objects)
+    bpy.ops.import_scene.gltf(filepath=str(GAME / "skatepark/rig/male-a-skate.glb"))
+    imported = set(bpy.context.scene.objects) - before
+    template, = (o for o in imported if o.type == "ARMATURE")
+    names = [f"{name}-{side}" for side in ("left","right")
+             for name in ("knee","ankle","elbow","wrist")]
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name in names:
+        source = template.data.bones[name]
+        parent = rig.data.edit_bones[source.parent.name]
+        bone = rig.data.edit_bones.new(name)
+        bone.parent = parent
+        bone.head = source.head_local
+        bone.tail = source.tail_local
+        bone.align_roll(source.matrix_local.to_3x3().col[2])
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for obj in imported:
+        bpy.data.objects.remove(obj, do_unlink=True)
+
+    def smooth(value, center, half_width):
+        u = max(0.0,min(1.0,.5 + (value-center)/(2*half_width)))
+        return u*u*(3-2*u)
+
+    # The rig is the same; skin weights still need fitting to male-c's mesh.
+    to_rig = rig.matrix_world.inverted() @ body.matrix_world
+    for side, sign in (("left",1),("right",-1)):
+        for parent, mid, end in (("leg","knee","ankle"),("arm","elbow","wrist")):
+            upper = body.vertex_groups[f"{parent}-{side}"]
+            lower = body.vertex_groups.new(name=f"{mid}-{side}")
+            distal = body.vertex_groups.new(name=f"{end}-{side}")
+            pivot = rig.data.bones[lower.name].head_local
+            tip = rig.data.bones[distal.name].head_local
+            counts = [0,0]
+            for v in body.data.vertices:
+                weight = next((item.weight for item in v.groups if item.group==upper.index),0.0)
+                if weight <= 0:
+                    continue
+                p = to_rig @ v.co
+                if parent == "leg":
+                    below = smooth(-p.z, -pivot.z, .045)
+                    foot = smooth(-p.z, -tip.z, .014)
+                else:
+                    below = smooth(p.x*sign, pivot.x*sign, .043)
+                    foot = smooth(p.x*sign, tip.x*sign-.0035, .0235)
+                for group, share in ((upper,1-below),(lower,below*(1-foot)),(distal,below*foot)):
+                    if share > 0:
+                        group.add([v.index],weight*share,"REPLACE")
+                    elif group == upper:
+                        group.remove([v.index])
+                counts[0] += weight*below*(1-foot) > .05
+                counts[1] += weight*below*foot > .05
+            if min(counts) < 8:
+                raise RuntimeError(f"Insufficient weights on {lower.name}/{distal.name}: {counts}")
+
+
+apply_skate_rig()
+
 def mat(name, color, metal=0):
     material = bpy.data.materials.new(name)
     material.use_nodes = True
@@ -66,48 +128,55 @@ cool = mat("Rust sweatshirt", (.52,.158,.065))
 hair = mat("Warm brown hair", (.36,.137,.066))
 denim = mat("Soft denim", (.076,.17,.236))
 
-to_rig = rig.matrix_world.inverted() @ body.matrix_world
-centers = [sum(((to_rig @ body.data.vertices[i].co) for i in poly.vertices), Vector()) / len(poly.vertices)
-           for poly in body.data.polygons]
-hands = {i for i,p in enumerate(centers) if abs(p.x) > .308}
-if len(hands) < 25:
-    raise RuntimeError("The source arm geometry changed")
+# Clip the actual mesh along the same wrist planes on both sides of the
+# seam. Selecting triangles by their centers leaves skin wedges in the sleeves.
+WRIST = .306
+HAIRLINE = .612
 
-def split_mesh(name, hand_only, colors=None):
-    obj = body.copy()
-    obj.data = body.data.copy()
+def clipped(source, name, planes):
+    obj = source.copy()
+    obj.data = source.data.copy()
     obj.name = name
     bpy.context.collection.objects.link(obj)
-    if colors:
-        obj.data.materials.clear()
-        for material in colors:
-            obj.data.materials.append(material)
+    to_rig = rig.matrix_world.inverted() @ source.matrix_world
     bm = bmesh.new()
     bm.from_mesh(obj.data)
-    bm.faces.ensure_lookup_table()
-    remove = []
-    for face in bm.faces:
-        i = face.index
-        if (i in hands) != hand_only:
-            remove.append(face)
-        elif colors:
-            p = centers[i]
-            if p.z < .053:
-                face.material_index = 2
-            elif p.z < .177 and abs(p.x) < .19:
-                face.material_index = 1
-            elif len(colors) == 4 and abs(p.x) > .245:
-                face.material_index = 3
-            else:
-                face.material_index = 0
-    bmesh.ops.delete(bm, geom=remove, context="FACES")
+    bmesh.ops.transform(bm, matrix=to_rig, verts=list(bm.verts))
+    for origin, normal in planes:
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+                              dist=.00001, plane_co=origin, plane_no=normal,
+                              clear_outer=True)
+        if not bm.faces or any((vert.co - Vector(origin)).dot(Vector(normal)) > .00005 for vert in bm.verts):
+            raise RuntimeError(f"{name}: failed to trim the covered mesh")
+    bmesh.ops.transform(bm, matrix=to_rig.inverted(), verts=list(bm.verts))
     bm.to_mesh(obj.data)
     bm.free()
     return obj
 
-meshes = [head, split_mesh("BaseHands",True), split_mesh("BaseBody",False,[undersuit,undersuit_bottom,boots]),
-          split_mesh("SecurityUniform",False,[navy,trousers,boots,trim]),
-          split_mesh("CasualOutfit",False,[cool,denim,boots])]
+def garment(name, colors):
+    obj = clipped(body, name, [((WRIST,0,0),(1,0,0)),((-WRIST,0,0),(-1,0,0))])
+    to_rig = rig.matrix_world.inverted() @ obj.matrix_world
+    obj.data.materials.clear()
+    for material in colors:
+        obj.data.materials.append(material)
+    for face in obj.data.polygons:
+        p = to_rig @ face.center
+        if p.z < .053:
+            face.material_index = 2
+        elif p.z < .177 and abs(p.x) < .19:
+            face.material_index = 1
+        elif len(colors) == 4 and abs(p.x) > .268:
+            face.material_index = 3
+        else:
+            face.material_index = 0
+    return obj
+
+meshes = [head, clipped(head,"SecurityHead",[((0,0,HAIRLINE),(0,0,1))]),
+          clipped(body,"BaseHandLeft",[((WRIST,0,0),(-1,0,0))]),
+          clipped(body,"BaseHandRight",[((-WRIST,0,0),(1,0,0))]),
+          garment("BaseBody",[undersuit,undersuit_bottom,boots]),
+          garment("SecurityUniform",[navy,trousers,boots,trim]),
+          garment("CasualOutfit",[cool,denim,boots])]
 
 def detail(name, bone, materials, primitives):
     verts, faces, ids = [], [], []
