@@ -22,7 +22,7 @@ var _torso: RigidBody3D
 func active() -> bool:
 	return is_instance_valid(_root) and not _root.is_queued_for_deletion()
 
-func start(player: CharacterBody3D, rig: Skeleton3D, impact: Vector3, direction: Vector3) -> bool:
+func start(player: CharacterBody3D, rig: Skeleton3D, along_surface: Vector3, compression: float, spin: Vector3, direction: Vector3) -> bool:
 	for spec in BODY_SPECS:
 		if rig.find_bone(spec[0]) < 0 or (not spec[2].is_empty() and rig.find_bone(spec[2]) < 0):
 			return false
@@ -32,8 +32,10 @@ func start(player: CharacterBody3D, rig: Skeleton3D, impact: Vector3, direction:
 	player.get_parent().add_child(_root)
 	var skin := PhysicsMaterial.new()
 	skin.friction = 0.85
-	var velocity := impact.slide(Vector3.UP).limit_length(3.5) * 0.66 + Vector3.UP * clampf(impact.y * 0.15, -2.0, 0.0)
-	var tumble := Vector3.UP.cross(direction)
+	var carried_speed := soft_limit(along_surface.slide(Vector3.UP).length() * 0.82, 6.0, 9.0)
+	var velocity := direction * carried_speed + Vector3.UP * clampf(along_surface.y * 0.65 + compression * 0.12, -4.5, 1.1)
+	var tumble_speed := minf(6.3, 0.8 + carried_speed * 0.5 - compression * 0.20)
+	var angular := Vector3.UP.cross(direction) * tumble_speed + spin.limit_length(8.5) * 0.52
 	for spec in BODY_SPECS:
 		var index := rig.find_bone(spec[0])
 		var bone := _world_pose(rig, index)
@@ -68,8 +70,8 @@ func start(player: CharacterBody3D, rig: Skeleton3D, impact: Vector3, direction:
 		_root.add_child(body)
 		body.global_transform = body_pose
 		body.add_collision_exception_with(player)
-		body.linear_velocity = velocity + tumble.cross(body_pose.origin - player.global_position - Vector3.UP * 0.44) * 2.8
-		body.angular_velocity = tumble * 3.5
+		body.linear_velocity = velocity + angular.cross(body_pose.origin - player.global_position - Vector3.UP * 0.55)
+		body.angular_velocity = angular
 		_parts[spec[0]] = body
 		_indices.append(index)
 		_by_index[index] = [body, body_pose.affine_inverse() * bone]
@@ -106,6 +108,11 @@ func stop() -> void:
 	_indices.clear()
 	_parts.clear()
 	_by_index.clear()
+
+static func soft_limit(speed: float, knee: float, ceiling: float) -> float:
+	if speed <= knee:
+		return speed
+	return knee + (ceiling - knee) * (1.0 - exp(-(speed - knee) / (ceiling - knee)))
 
 func _world_pose(rig: Skeleton3D, index: int) -> Transform3D:
 	var pose := rig.global_transform * rig.get_bone_global_pose(index)

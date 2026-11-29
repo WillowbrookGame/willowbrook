@@ -184,7 +184,7 @@ func _physics_process(delta: float) -> void:
 	_camera_orbit.update(camera, pivot, player, look_pitch - pivot.rotation.x, delta)
 
 func _bail() -> void:
-	wipeout.start(player, rider, skate.bail_impact, use_physics_ragdoll)
+	wipeout.start(player, rider, skate.bail_impact, skate.bail_surface_normal, skate.bail_spin, use_physics_ragdoll)
 	_set_skating(false)
 	player.set_physics_process(false)
 	avatar.hide()

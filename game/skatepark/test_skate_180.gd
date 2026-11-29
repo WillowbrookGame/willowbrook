@@ -18,6 +18,7 @@ func _run() -> void:
 	await _run_air(park, "flat", true)
 	park.use_physics_ragdoll = true
 	await _check_reset_during_ragdoll(park)
+	await _check_wipeout_momentum(park)
 	park.queue_free()
 	await process_frame
 	if failures == 0:
@@ -134,7 +135,7 @@ func _check_wipeout_stages(park: Node3D) -> void:
 	else:
 		_check(not park.wipeout.ragdoll.active() and absf(model.global_basis.y.normalized().y) < 0.4,
 			"The scripted fallback still tumbles without physics proxies")
-	_check(player.position.distance_to(impact_at) > 0.15 and player.position.distance_to(impact_at) < 1.2,
+	_check(player.position.distance_to(impact_at) > 0.15 and player.position.distance_to(impact_at) < 2.5,
 		"The camera and player recovery point follow the fall by a bounded distance")
 	_check(board.global_position.distance_to(board_start) > 0.38 and board.global_position.distance_to(player.global_position) > 0.3,
 		"Board slides away independently")
@@ -161,6 +162,37 @@ func _check_reset_during_ragdoll(park: Node3D) -> void:
 	await physics_frame
 	_check(not park.wipeout.ragdoll.active() and park.get_node_or_null("SkateRagdoll") == null
 		and park.player.is_physics_processing() and park.avatar.visible, "Reset frees all ragdoll bodies and returns control")
+
+func _check_wipeout_momentum(park: Node3D) -> void:
+	var player: CharacterBody3D = park.player
+	var body_speeds: Array[float] = []
+	var board_speeds: Array[float] = []
+	var distances: Array[float] = []
+	var direction := Vector3(0.35, 0.0, -1.0).normalized()
+	for pace: float in [2.0, 5.0, 10.0]:
+		park._reset_preview()
+		player.position = Vector3(-10, 0.16, 16)
+		for i in 15:
+			await physics_frame
+		park._set_skating(true)
+		park.skate.bail_impact = direction * pace - Vector3.UP * 4.0
+		park.skate.bail_spin = Vector3.UP * (5.0 if pace == 10.0 else 0.0)
+		park._bail()
+		var torso: RigidBody3D = park.wipeout.ragdoll._parts["torso"]
+		body_speeds.append(torso.linear_velocity.dot(direction))
+		board_speeds.append(park.wipeout._board_velocity.dot(direction))
+		if pace == 10.0:
+			_check(torso.angular_velocity.y > 1.0 and park.wipeout._board_spin > 1.0, "The fall and board inherit the player's spin")
+		var origin := torso.global_position
+		for i in 18:
+			await physics_frame
+		distances.append((torso.global_position - origin).dot(direction))
+	_check(body_speeds[0] < body_speeds[1] - 1.0 and body_speeds[1] < body_speeds[2] - 1.0,
+		"Slow, medium and fast impacts give the ragdoll visibly different launch speeds")
+	_check(board_speeds[0] < board_speeds[1] - 1.0 and board_speeds[1] < board_speeds[2] - 1.0,
+		"The loose board carries distinct speeds rather than hitting a low shared cap")
+	_check(distances[2] > distances[1] + 0.2 and distances[1] > distances[0] + 0.15,
+		"Faster impacts physically carry the rider farther along their actual travel direction")
 
 func _check(ok: bool, what: String) -> void:
 	if not ok:
