@@ -105,6 +105,8 @@ func _set_skating(enabled: bool) -> void:
 	player.velocity = Vector3.ZERO
 	player.jump_buffer = 0.0
 	if enabled:
+		_bail_time = 0.0
+		avatar.rotation.z = 0.0
 		skate.begin(player.rotation.y)
 		rider.global_basis = Basis(Vector3.UP, skate.heading)
 		rider.present(0.0, skate.heading, Vector3.UP, 0.0, 0.0, 0.0, false, false)
@@ -114,7 +116,7 @@ func _set_skating(enabled: bool) -> void:
 
 func _update_controls() -> void:
 	if skating:
-		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie\n  At lip: Shift+Space jumps out | Right-click / C: look | R: reset"
+		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
 	else:
 		controls.text = "  E: ride starter board | WASD / arrows: walk | Space: hop\n  Right-click / C: mouse look | Esc: release | R: reset"
 

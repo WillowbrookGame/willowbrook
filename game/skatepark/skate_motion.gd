@@ -1,11 +1,14 @@
 extends RefCounted
 ## Arcade movement for the standalone preview. Only authored transitions allow vert airs.
+const POOL_RIM := preload("res://game/skatepark/pool/pool_rim.gd")
 const MAX_SPEED := 13.0
 const PUSH_ACCEL := 7.7
 const BRAKE_ACCEL := 16.0
 const ROLL_DRAG := 1.15
 const GRAVITY := 19.0
 const OLLIE_SPEED := 6.4
+const LIP_OLLIE_SPEED := 2.15
+const VERT_CHAIN_SPEED := 16.2
 const NORMAL_FLOOR_ANGLE := PI / 4.0
 const TRANSITION_FLOOR_ANGLE := PI * 0.45
 const MIN_WHEELS_DOWN_DOT := 0.84
@@ -17,18 +20,26 @@ var pushing := false
 var ollie_buffer := 0.0
 var vert_air := false
 var _vert_drift := Vector3.ZERO
-var _return_dir := Vector3.ZERO
 var _out_dir := Vector3.ZERO
 var _air_time := 0.0
 var _air_inward := Vector3.ZERO
 var _air_yaw_rate := 0.0
-var _air_face: Node
+var _air_face: Node3D
+var _pool_rim := POOL_RIM.new()
+var _pool_follow := false
+var _pool_along_speed := 0.0
+var _pool_takeoff_inset := 0.0
 var air_basis := Basis.IDENTITY
 var bailed := false
 var _boosted := false
 var _want_exit := false
 var exit_air := false
 var _entry_speed := 0.0
+var _lip_ollie := false
+var _lip_exit := false
+var _lip_face: Node
+var _coping_pop_y := INF # Apply the queued kick at coping height, not capsule separation.
+var _vert_flow_time := 0.0
 var _air_peak := 0.0
 var _reentry_lock := 0.0
 
@@ -43,7 +54,11 @@ func begin(yaw: float) -> void:
 	exit_air = false
 	_want_exit = false
 	_vert_drift = Vector3.ZERO
+	_pool_follow = false
 	_entry_speed = 0.0
+	_clear_lip_ollie()
+	_coping_pop_y = INF
+	_vert_flow_time = 0.0
 	_air_peak = 0.0
 	_reentry_lock = 0.0
 
@@ -54,6 +69,7 @@ func ollie(jump_out := false) -> void:
 func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	var grounded := body.is_on_floor()
 	var old_heading := heading
+	_vert_flow_time = maxf(0.0, _vert_flow_time - delta)
 	_reentry_lock = maxf(0.0, _reentry_lock - delta)
 	steer = move_toward(steer, command.x, 7.5 * delta)
 	var yaw_rate := lerpf(1.85, 0.90, clampf(speed / MAX_SPEED, 0.0, 1.0))
@@ -69,17 +85,27 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		if ollie_buffer > 0.0 and not exit_air and vertical > 1.5:
 			if _want_exit:
 				_set_jump_out()
+				_coping_pop_y = INF
 				vertical = maxf(vertical + 2.3, 8.15)
-			elif not _boosted:
-				_boosted = true
-				vertical += 1.6
+		# A fresh plain Space tap in the air cannot add a second impulse.
 		ollie_buffer = 0.0
+		if vertical > 0.0 and body.global_position.y + vertical * delta + 0.02 >= _coping_pop_y:
+			vertical += _lip_impulse(_entry_speed)
+			_coping_pop_y = INF
+			_boosted = true
+		elif vertical <= 0.0:
+			_coping_pop_y = INF
 		_air_time += delta
-		if not exit_air:
-			# Shape only the across-ramp component. Travel along the coping
-			# is real momentum: it can carry the rider past the end.
+		if not exit_air and _pool_follow:
+			_follow_pool_rim(body.global_position, vertical, delta)
+		elif not exit_air and not _air_face.has_meta("pool_lip"):
+			# Let outward motion ease to zero as the ramp goes vertical.
+			# Guide the rider back only on descent, without touching the
+			# momentum along the coping, even when a queued ollie fires.
 			var inward_speed := _vert_drift.dot(_air_inward)
-			_vert_drift += _air_inward * (move_toward(inward_speed, 1.8, 14.0 * delta) - inward_speed)
+			var target := 0.0 if vertical > 0.0 else 2.35
+			var acceleration := 22.0 if vertical > 0.0 else 14.0
+			_vert_drift += _air_inward * (move_toward(inward_speed, target, acceleration * delta) - inward_speed)
 		air_basis = air_basis.rotated(Vector3.UP, _air_yaw_rate * delta)
 		_air_yaw_rate = lerpf(_air_yaw_rate, -steer * yaw_rate, minf(delta * 2.2, 1.0))
 		body.velocity = _vert_drift + Vector3.UP * vertical
@@ -94,33 +120,51 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			vert_air = false
 			if bailed:
 				speed = 0.0
-			elif exit_air or _transition_at(body, body.global_position).is_empty():
+			elif exit_air or (_air_face.has_meta("pool_lip") and not _pool_follow) or _transition_at(body, body.global_position).is_empty():
 				speed = minf(_vert_drift.length(), MAX_SPEED)
 			else:
 				var drop := maxf(0.0, _air_peak - body.global_position.y)
-				speed = minf(_entry_speed + clampf(0.48 * drop, 0.0, 1.55), MAX_SPEED + 1.55)
+				# Clean re-entry transfers some of the drop back into rolling
+				# speed. More of that energy is lost at the fastest speeds.
+				var gain := clampf(drop * (1.25 if _boosted else 0.48), 0.0, 3.5 if _boosted else 1.55)
+				var headroom := 1.0 - smoothstep(10.0, VERT_CHAIN_SPEED, _entry_speed)
+				speed = minf(_entry_speed + gain * headroom, VERT_CHAIN_SPEED)
+				_vert_flow_time = 2.4 if _boosted else 0.0
 			var rolling := _vert_drift.slide(support)
 			if rolling.length_squared() > 0.02:
 				heading = atan2(-rolling.x, -rolling.z)
 			exit_air = false
+			_pool_follow = false
+			_clear_lip_ollie()
 			_reentry_lock = 0.38
 		return angle_difference(old_heading, heading)
 	var horizontal := forward * speed
+	if not grounded:
+		_clear_lip_ollie()
 	if grounded:
-		var speed_cap := maxf(MAX_SPEED, speed - delta * 1.55)
+		var speed_cap := VERT_CHAIN_SPEED if _vert_flow_time > 0.0 else maxf(MAX_SPEED, speed - delta * 1.25)
 		var normal := body.get_floor_normal()
 		var tangent := forward.slide(normal).normalized()
 		var vert_face := ahead if not ahead.is_empty() else surface
 		var vert_normal: Vector3 = vert_face.get("normal", Vector3.UP)
-		var launch_cos := 0.64
+		var launch_cos := 0.70
 		var lift_bonus := 0.0
+		var face_body: Node3D
 		if not vert_face.is_empty():
-			var face_body := vert_face.collider as Node
+			face_body = vert_face.collider as Node3D
 			launch_cos = float(face_body.get_meta("vert_launch_normal", launch_cos))
 			lift_bonus = float(face_body.get_meta("vert_lift_bonus", lift_bonus))
 		var down := Vector3(vert_normal.x, 0.0, vert_normal.z).normalized()
 		var toward_lip := -down.dot(forward)
 		var rising := tangent.y
+		var climbing := face_body != null and toward_lip > 0.50 and rising > 0.12 and command.y <= 0.1
+		if not climbing or face_body != _lip_face:
+			_clear_lip_ollie()
+		if climbing and ollie_buffer > 0.0 and _upper_third(face_body, vert_face.position):
+			_lip_face = face_body
+			_lip_ollie = true
+			_lip_exit = _want_exit
+			ollie_buffer = 0.0
 		var grade_accel := (-11.0 if on_transition else -8.0) * rising if speed > 0.4 or pushing else 0.0
 		if command.y > 0.1:
 			speed = move_toward(speed, 0.0, BRAKE_ACCEL * delta)
@@ -131,18 +175,22 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			speed = clampf(speed + (grade_accel - drag) * delta, 0.0, speed_cap)
 		# Air above a steep lip returns to the same face with momentum rather
 		# than crossing the coping. A timed ollie gives extra lift.
-		if on_transition and vert_normal.y < launch_cos and toward_lip > 0.50 and speed > 4.7 and _reentry_lock <= 0.0 and command.y <= 0.1:
-			return _launch_vert(body, forward, down, old_heading, lift_bonus, vert_face.collider, delta)
+		if climbing and vert_normal.y < launch_cos and speed > 4.7 and _reentry_lock <= 0.0 and _near_lip(body, vert_face, down):
+			return _launch_vert(body, forward, down, old_heading, lift_bonus, face_body, delta)
 		if on_transition and normal.y < 0.82 and toward_lip > 0.5 and (speed < 1.4 or command.y > 0.1) and _reentry_lock <= 0.0:
 			# Without enough speed to reach the lip, let gravity take the board
 			# back down instead of pinning it to the wall.
 			heading = atan2(-down.x, -down.z)
 			forward = down
 			tangent = forward.slide(normal).normalized()
+			_clear_lip_ollie()
 			_reentry_lock = 0.3
 		vertical = 0.0
 		horizontal = forward * speed
-		if ollie_buffer > 0.0:
+		# A slightly early tap on a climbing wall can reach the upper
+		# window during its short input buffer. Do not turn it into a
+		# floor hop against the wall. Flat-ground ollies are unchanged.
+		if ollie_buffer > 0.0 and not climbing:
 			vertical = OLLIE_SPEED + maxf(0.0, tangent.y * speed * 0.4)
 			ollie_buffer = 0.0
 		elif on_transition:
@@ -157,7 +205,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		speed *= clampf(along_wall, 0.14, 1.0)
 	return angle_difference(old_heading, heading)
 
-func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_heading: float, lift_bonus: float, face: Node, delta: float) -> float:
+func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_heading: float, lift_bonus: float, face: Node3D, delta: float) -> float:
 	vert_air = true
 	exit_air = false
 	_air_face = face
@@ -170,27 +218,98 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 	var carry := incline * speed
 	var lateral := carry.slide(down)
 	lateral.y = 0.0
+	if lateral.length_squared() < 0.03:
+		lateral = Vector3.ZERO # Ignore mesh seam noise on a straight run.
 	_vert_drift = lateral - down * clampf(-carry.dot(down) * 0.55, 1.3, 3.1)
 	_out_dir = -down
 	_entry_speed = speed
 	_air_peak = body.global_position.y
-	_boosted = ollie_buffer > 0.0
+	var wants_pop := _lip_ollie or ollie_buffer > 0.0
+	var jump_out := _lip_exit if _lip_ollie else _want_exit
+	_clear_lip_ollie()
+	_boosted = false
+	var is_pool := face.has_meta("pool_lip")
+	var lip_height := 0.0 if is_pool else float(face.get_meta("vert_rise", 3.2))
+	_coping_pop_y = face.to_global(Vector3.UP * lip_height).y if wants_pop else INF
+	_pool_follow = false
+	if is_pool:
+		var rim := _sample_pool(body.global_position)
+		_pool_along_speed = lateral.dot(rim.tangent)
+		_pool_takeoff_inset = clampf(rim.inset, 0.55, 1.1)
+		_pool_follow = rim.entrance < 0.9
 	var lift := maxf(carry.y, speed * 0.66) + lift_bonus
-	if _boosted:
-		lift += 1.3
-		if _want_exit:
-			_set_jump_out()
-			lift = maxf(lift, 10.5)
+	if wants_pop and jump_out:
+		_set_jump_out()
+		_coping_pop_y = INF
+		lift = maxf(lift + _lip_impulse(speed), 10.5)
 	ollie_buffer = 0.0
 	pushing = false
 	body.velocity = _vert_drift + Vector3.UP * lift
 	body.move_and_slide()
 	return angle_difference(old_heading, heading)
 
+func _sample_pool(at: Vector3) -> Dictionary:
+	var local := _air_face.to_local(at)
+	var sample := _pool_rim.sample(Vector2(local.x, local.z))
+	var t: Vector2 = sample.tangent
+	var n: Vector2 = sample.inward
+	sample.tangent = (_air_face.global_basis * Vector3(t.x, 0.0, t.y)).normalized()
+	sample.inward = (_air_face.global_basis * Vector3(n.x, 0.0, n.y)).normalized()
+	return sample
+
+func _follow_pool_rim(at: Vector3, vertical: float, delta: float) -> void:
+	var rim := _sample_pool(at)
+	if rim.entrance >= 0.9:
+		# Leave the shallow walk-out to normal collision/landing.
+		_pool_follow = false
+		return
+	var desired_inset := _pool_takeoff_inset if vertical > 0.0 else maxf(_pool_takeoff_inset, 1.05)
+	var inward: Vector3 = rim.inward
+	var along: Vector3 = rim.tangent
+	var correction := clampf((desired_inset - float(rim.inset)) * 7.0, -2.0, 0.35 if vertical > 0.0 else 3.4)
+	var target := along * _pool_along_speed + inward * correction
+	# Fade the guide as the lip flattens at the walk-out, never teleport.
+	var weight := 1.0 - smoothstep(0.45, 0.9, float(rim.entrance))
+	_vert_drift = _vert_drift.move_toward(target, 26.0 * weight * delta)
+	_air_inward = inward
+	_out_dir = -inward
+
+func _clear_lip_ollie() -> void:
+	_lip_face = null
+	_lip_ollie = false
+	_lip_exit = false
+
+func _lip_impulse(approach_speed: float) -> float:
+	return LIP_OLLIE_SPEED * lerpf(1.0, 0.52, smoothstep(9.0, VERT_CHAIN_SPEED, approach_speed))
+
+func _upper_third(face: Node3D, surface: Vector3) -> bool:
+	var local := face.to_local(surface)
+	if face.has_meta("pool_lip"):
+		# Match the basin author's shallow-to-deep profile.
+		var depth := lerpf(3.65, 1.55, clampf((local.z + 9.0) / 18.0, 0.0, 1.0))
+		# Capsule contact sits slightly inward of the board nose on steep walls.
+		return local.y >= -depth / 3.0 - 0.44
+	return local.y >= float(face.get_meta("vert_rise", 3.2)) * 2.0 / 3.0
+
+func _near_lip(body: CharacterBody3D, surface: Dictionary, down: Vector3) -> bool:
+	# The tagged geometry is steep until the deck begins. Probe just across
+	# the coping, not along the player's heading, so angled airs still work.
+	var start: Vector3 = surface.position
+	var p := start - down * 0.35
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 2.0, p - Vector3.UP * 0.55)
+	q.exclude = [body.get_rid()]
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return false
+	if hit.collider == surface.collider:
+		return hit.normal.y > 0.87 and hit.position.y >= start.y
+	return hit.normal.y > 0.87 and hit.position.y >= start.y and hit.position.y - start.y <= 1.55
+
 func _set_jump_out() -> void:
 	exit_air = true
+	_pool_follow = false
 	_boosted = true
-	_vert_drift = _vert_drift.slide(_out_dir) + _out_dir * clampf(speed * 0.55, 5.5, 7.0)
+	_vert_drift = _vert_drift.slide(_out_dir) + _out_dir * clampf(speed * 0.43, 4.6, 5.7)
 
 func _prepare_reentry(body: CharacterBody3D, delta: float) -> void:
 	# Aim the board at a reachable transition, not at the position we left.
@@ -203,6 +322,8 @@ func _prepare_reentry(body: CharacterBody3D, delta: float) -> void:
 	var hit := body.get_world_3d().direct_space_state.intersect_ray(q)
 	var up := Vector3.UP
 	if not exit_air:
+		if _air_face.has_meta("pool_lip") and not _pool_follow:
+			return
 		if hit.is_empty() or hit.collider != _air_face or hit.normal.y > 0.92:
 			return
 		up = hit.normal
