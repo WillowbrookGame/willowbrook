@@ -13,7 +13,10 @@ func _run() -> void:
 	var ledge := park.get_node("SkateParkLayout/StreetLines/StreetLedgeRail")
 	await _approach(park, rail)
 	_press(park, KEY_G)
-	_check(park.skate.grind.buffer == 0.0, "grounded Grind cannot latch")
+	_check(park.skate.grind.buffer > 0.0 and park.skate.grind.rail == null, "grounded Grind queues intent without latching")
+	for i in 64:
+		await physics_frame
+	_check(park.skate.grind.buffer == 0.0, "early Grind expires without an ollie")
 	_press(park, KEY_SPACE)
 	await physics_frame
 	await physics_frame
@@ -28,7 +31,16 @@ func _run() -> void:
 	_check(park.skate.grind.buffer == 0.0, "missed grind input cannot leak into the next jump")
 
 	await _launch(park, rail, false, 0.85)
-	_check(park.skate.grind.rail == null, "nearby but misaligned jump does not snap sideways")
+	_check(park.skate.grind.rail == null, "a jump outside the catch radius does not snap")
+	_check(park.skate.grind.buffer == 0.0, "missed Grind expires at landing")
+	await _approach(park, rail)
+	_press(park, KEY_G)
+	for i in 8:
+		await physics_frame
+	_press(park, KEY_SPACE)
+	_check(await _wait_for_grind(park, rail), "Grind pressed before the ollie can catch on descent")
+
+	await _check_proximity(park, rail)
 
 	await _launch(park, rail)
 	_check(park.skate.grind.rail == rail and park.skate.speed > 6.0, "intended jump catches first rail and preserves speed")
@@ -133,6 +145,32 @@ func _run() -> void:
 	if failures == 0:
 		print("SKATE_GRIND_PASSED")
 	quit(0 if failures == 0 else 1)
+
+func _wait_for_grind(park: Node3D, rail: Node3D) -> bool:
+	for i in 40:
+		await physics_frame
+		if park.skate.grind.rail == rail:
+			return true
+	return false
+
+func _check_proximity(park: Node3D, rail: Node3D) -> void:
+	var points: PackedVector3Array = park.skate.grind._path(rail)
+	var at: Vector3 = points[0].lerp(points[1], 0.5)
+	var across: Vector3 = (points[1] - points[0]).normalized().cross(Vector3.UP)
+	for item in [[0.19, 2.5, true], [0.19, -2.5, true], [1.0, 0.0, false], [-0.30, 0.0, false]]:
+		park._reset_preview()
+		park._set_skating(true)
+		park.player.global_position = at + across * 0.55 + Vector3.UP * float(item[0])
+		park.skate._begin_air(Basis.looking_at(-across, Vector3.UP))
+		park.skate._flat_air_drift = -across * 4.5
+		park.player.velocity = -across * 4.5 + Vector3.UP * float(item[1])
+		_press(park, KEY_G)
+		await physics_frame
+		await physics_frame
+		_check((park.skate.grind.rail == rail) == item[2],
+			"side-on approach at height %s and vertical speed %s, expected capture: %s" % item)
+		if item[2]:
+			_check(park.skate.speed >= GRIND.MIN_SPEED, "side-on catch retains enough speed to roll")
 
 func _descend_to_edge(park: Node3D, point: Vector3, forward: Vector3, vert_face: Node3D = null) -> void:
 	park.player.held.clear()

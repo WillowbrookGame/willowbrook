@@ -3,8 +3,12 @@ extends RefCounted
 const GROUP := &"skate_grind_rail"
 const CLEARANCE := 0.035
 const MIN_SPEED := 2.4
+const INPUT_WINDOW := 0.95
 const MAX_SIDE := 0.50
-const ALIGNMENT := 0.85
+const SIDE_ASSIST := 0.22
+const HEIGHT_ASSIST := 0.28
+const BELOW_TOLERANCE := 0.025
+const MIN_RUN := 0.22
 const POP := 5.5
 
 var rail: Node3D
@@ -54,11 +58,9 @@ func _path(candidate: Node3D) -> PackedVector3Array:
 	return PackedVector3Array([a.global_position, b.global_position]) if a != null and b != null else PackedVector3Array()
 
 func capture(body: CharacterBody3D, motion: Vector3, board_axis: Vector3, delta: float) -> bool:
-	if buffer <= 0.0 or motion.y >= 0.0:
+	if buffer <= 0.0:
 		return false
 	var travel := motion.slide(Vector3.UP)
-	if travel.length_squared() < MIN_SPEED * MIN_SPEED:
-		return false
 	board_axis = board_axis.slide(Vector3.UP).normalized()
 	var here := body.global_position
 	var next := here + motion * delta
@@ -73,7 +75,8 @@ func capture(body: CharacterBody3D, motion: Vector3, board_axis: Vector3, delta:
 		var cumulative := PackedFloat32Array([0.0])
 		for i in range(1, path.size()):
 			cumulative.append(cumulative[-1] + path[i - 1].distance_to(path[i]))
-		var limit := float(candidate.get_meta("grind_catch_width", MAX_SIDE))
+		var authored_width := float(candidate.get_meta("grind_catch_width", MAX_SIDE))
+		var limit := maxf(authored_width, minf(authored_width + SIDE_ASSIST, 0.90))
 		for i in range(1, path.size()):
 			var span := cumulative[i] - cumulative[i - 1]
 			var segment := path[i] - path[i - 1]
@@ -81,32 +84,37 @@ func capture(body: CharacterBody3D, motion: Vector3, board_axis: Vector3, delta:
 			if span < 0.001 or flat.length_squared() < 0.000001:
 				continue
 			var axis := segment / span
+			var start := path[i - 1] + Vector3.UP * CLEARANCE
+			var end := path[i] + Vector3.UP * CLEARANCE
+			var here_on_edge := Geometry3D.get_closest_point_to_segment(here, start, end)
+			var next_on_edge := Geometry3D.get_closest_point_to_segment(next, start, end)
+			var h0 := here.y - here_on_edge.y
+			var h1 := next.y - next_on_edge.y
+			# An airborne rider can catch on the way up or down, but not
+			# through the underside of the rail. See this frame's approach too.
+			if maxf(h0, h1) < -BELOW_TOLERANCE or minf(h0, h1) > HEIGHT_ASSIST:
+				continue
+			var sample := 0.0
+			if h0 > HEIGHT_ASSIST:
+				sample = inverse_lerp(h0, h1, HEIGHT_ASSIST)
+			elif h0 < -BELOW_TOLERANCE:
+				sample = inverse_lerp(h0, h1, -BELOW_TOLERANCE)
+			var cross := here.lerp(next, sample)
+			var at := Geometry3D.get_closest_point_to_segment(cross, start, end)
 			var flat_axis := flat.normalized()
-			var travel_sign := 1.0 if flat_axis.dot(travel) > 0.0 else -1.0
-			if absf(board_axis.dot(flat_axis)) < ALIGNMENT or absf(travel.normalized().dot(flat_axis)) < 0.78 or absf(travel.dot(flat_axis)) < MIN_SPEED:
+			var along_speed := flat_axis.dot(travel)
+			var preferred_direction := along_speed if absf(along_speed) > 0.2 else flat_axis.dot(board_axis)
+			var offset := cumulative[i - 1] + start.distance_to(at)
+			var travel_sign := 1.0 if preferred_direction >= 0.0 else -1.0
+			if (cumulative[-1] - offset if travel_sign > 0.0 else offset) < MIN_RUN:
+				travel_sign = -travel_sign
+			if (cumulative[-1] - offset if travel_sign > 0.0 else offset) < MIN_RUN:
 				continue
-			# Intersect the descent with the line's local height. Project the
-			# approach onto the segment in XZ so banked/graduated rails work.
-			var along_here := (here - path[i - 1]).dot(flat) / flat.length_squared()
-			var along_next := (next - path[i - 1]).dot(flat) / flat.length_squared()
-			var over := here.y - (path[i - 1].y + segment.y * along_here + CLEARANCE)
-			var under := next.y - (path[i - 1].y + segment.y * along_next + CLEARANCE)
-			if over < -0.004 or under > 0.0 or over - under <= 0.00001:
-				continue
-			var cross := here.lerp(next, clampf(over / (over - under), 0.0, 1.0))
-			var projected := lerpf(along_here, along_next, clampf(over / (over - under), 0.0, 1.0))
-			if projected < -0.015 or projected > 1.015:
-				continue
-			var along := clampf(projected, 0.0, 1.0) * span
-			var offset := cumulative[i - 1] + along
-			var from_start := offset if travel_sign > 0.0 else cumulative[-1] - offset
-			if from_start < 0.05 or cumulative[-1] - from_start < 0.22:
-				continue
-			var at := path[i - 1] + axis * along + Vector3.UP * CLEARANCE
 			var side := Vector2(at.x - cross.x, at.z - cross.z).length()
-			if side >= minf(best, limit) or body.test_move(body.global_transform, at - here):
+			var distance := at.distance_squared_to(cross)
+			if side >= limit or distance >= best or body.test_move(body.global_transform, at - here):
 				continue
-			best = side
+			best = distance
 			target = at
 			rail = candidate
 			direction = axis * travel_sign

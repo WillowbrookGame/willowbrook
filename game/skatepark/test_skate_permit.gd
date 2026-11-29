@@ -113,6 +113,7 @@ func _run() -> void:
 	_check(town.town_skating.riding and town.town_skating.rider.skeleton.find_bone("wrist-right") >= 0 and town.town_skating.rider.model.get_meta("avatar_id") == "female-b" and not town.player.is_physics_processing(),
 		"T mounts the full skate rig and replaces walking movement")
 	var scenery: Node3D = town.get_node("TownLayout/TownScenery")
+	await _check_grind_touch(town)
 	_check(not scenery.has_node("Recreation/PracticeCoping"), "Town's quarter-pipe was replaced with the street set")
 	town.town_skating.dismount()
 	for bench in ["Bench_10_28", "Bench_22_28", "Bench_10_20", "Bench_22_20"]:
@@ -148,6 +149,25 @@ func _run() -> void:
 		print("SKATE_TOWN_PERMIT_PASSED")
 	quit(0 if failures == 0 else 1)
 
+func _check_grind_touch(town: Node3D) -> void:
+	root.size = Vector2i(640, 360)
+	await process_frame
+	town.movement_thumbstick.show()
+	town.town_skating.fit_controls(false)
+	await process_frame
+	var grind_button: Button = town.town_skating._tricks.get_child(-1)
+	var event := InputEventScreenTouch.new()
+	event.index = 3
+	event.position = grind_button.get_global_rect().get_center()
+	event.pressed = true
+	_check(town._touches._button_at(event.position) == grind_button, "Town touch can reach Grind inside its button row")
+	root.push_input(event, true)
+	_check(town.town_skating.motion.grind.buffer > 0.0, "touching Grind in Town queues it while grounded (riding=%s, blocked=%s, touch=%s)" % [town.town_skating.riding, town._world_input_blocked(), town._touches._touches])
+	town.town_skating.motion.grind.buffer = 0.0
+	event.pressed = false
+	root.push_input(event, true)
+	_check(town.town_skating.motion.grind.buffer == 0.0, "Town touch release does not requeue Grind")
+
 func _check_scooter_exit(town: Node3D) -> void:
 	for x in [-22.0, -20.0, -18.0]:
 		var pose := Transform3D(Basis.IDENTITY, Vector3(x, 0.18, 3.5))
@@ -173,8 +193,8 @@ func _queue_and_land_grind(town: Node3D, edge: Node3D, offset: float, reversed :
 	town.town_skating.toggle()
 	_check(town.town_skating.riding, "can mount near " + edge.name)
 	town.town_skating.motion.speed = 5.8
-	_press(KEY_SPACE)
 	_press(KEY_G)
+	_press(KEY_SPACE)
 	var caught := false
 	var landed := false
 	var grind_frames := 0

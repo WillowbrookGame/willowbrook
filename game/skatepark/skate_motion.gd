@@ -7,6 +7,9 @@ const POOL_RIM := preload("res://game/skatepark/pool/pool_rim.gd")
 const MAX_SPEED := 13.0
 const PUSH_ACCEL := 7.7
 const BRAKE_ACCEL := 16.0
+const REVERSE_MAX := 1.5
+const REVERSE_ACCEL := 3.5
+const REVERSE_STOP := 9.0
 const ROLL_DRAG := 1.15
 const GRAVITY := 19.0
 const OLLIE_SPEED := 6.4
@@ -20,6 +23,7 @@ const MIN_WHEELS_DOWN_DOT := 0.84
 const TRANSITION_GROUP := &"skate_transition"
 var heading := 0.0
 var speed := 0.0
+var _reverse_speed := 0.0
 var steer := 0.0
 var pushing := false
 var ollie_buffer := 0.0
@@ -69,6 +73,7 @@ var _reentry_lock := 0.0
 func begin(yaw: float) -> void:
 	heading = yaw
 	speed = 0.0
+	_reverse_speed = 0.0
 	steer = 0.0
 	pushing = false
 	ollie_buffer = 0.0
@@ -105,6 +110,9 @@ func begin(yaw: float) -> void:
 	_air_peak = 0.0
 	_reentry_lock = 0.0
 
+func rolling_speed() -> float:
+	return speed - _reverse_speed
+
 func ollie(jump_out := false) -> void:
 	ollie_buffer = 0.17
 	_want_exit = jump_out
@@ -112,9 +120,10 @@ func ollie(jump_out := false) -> void:
 func request_trick(trick: int) -> bool:
 	return trick_air and not invert.active and air_tricks.request(trick)
 
-func request_grind(window := 0.45) -> void:
-	if trick_air and not invert.active and grind.rail == null:
-		grind.buffer = window
+func request_grind() -> void:
+	# A tap can precede the ollie, but only an airborne rider can latch.
+	if not bailed and not invert.active and grind.rail == null:
+		grind.buffer = GRIND.INPUT_WINDOW
 
 func skate_pad_action(action: String) -> void:
 	match action:
@@ -181,7 +190,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	var ahead := _transition_at(body, body.global_position + forward * clampf(speed * delta + 0.16, 0.16, 0.36))
 	var on_transition := not surface.is_empty() or not ahead.is_empty()
 	body.floor_max_angle = TRANSITION_FLOOR_ANGLE if on_transition else NORMAL_FLOOR_ANGLE
-	pushing = grounded and not vert_air and command.y < -0.15 and speed < MAX_SPEED - 0.2
+	pushing = grounded and not vert_air and _reverse_speed <= 0.0 and command.y < -0.15 and speed < MAX_SPEED - 0.2
 	var vertical := body.velocity.y - GRAVITY * delta
 	if vert_air:
 		if ollie_buffer > 0.0 and not exit_air and vertical > 1.5:
@@ -270,9 +279,10 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 				_record_impact(_flat_air_drift + Vector3.UP * vertical, body.get_floor_normal())
 				speed = 0.0
 		return angle_difference(old_heading, heading)
-	var horizontal := forward * speed
 	if not grounded:
 		_clear_lip_ollie()
+		_reverse_speed = move_toward(_reverse_speed, 0.0, REVERSE_STOP * delta)
+	var horizontal := forward * rolling_speed()
 	if grounded:
 		var speed_cap := VERT_CHAIN_SPEED if _vert_flow_time > 0.0 else maxf(MAX_SPEED, speed - delta * 1.25)
 		var normal := body.get_floor_normal()
@@ -298,7 +308,15 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			_lip_exit = _want_exit
 			ollie_buffer = 0.0
 		var grade_accel := (-11.0 if on_transition else -8.0) * rising if speed > 0.4 or pushing else 0.0
-		if command.y > 0.1:
+		var braking := command.y > 0.1
+		# Brake against forward momentum first. A held brake then creeps
+		# backwards on rollable ground without changing the rider's heading.
+		var reverse_target := 0.0
+		if braking and speed <= 0.0 and (not on_transition or normal.y >= 0.82):
+			reverse_target = REVERSE_MAX * clampf(inverse_lerp(0.1, 1.0, command.y), 0.0, 1.0)
+		var reverse_accel := REVERSE_ACCEL if reverse_target > _reverse_speed else REVERSE_STOP
+		_reverse_speed = move_toward(_reverse_speed, reverse_target, reverse_accel * delta)
+		if braking:
 			speed = move_toward(speed, 0.0, BRAKE_ACCEL * delta)
 		elif pushing:
 			speed = clampf(speed + (PUSH_ACCEL * -command.y + grade_accel) * delta, 0.0, speed_cap)
@@ -318,20 +336,21 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			_clear_lip_ollie()
 			_reentry_lock = 0.3
 		vertical = 0.0
-		horizontal = forward * speed
+		horizontal = forward * rolling_speed()
 		# A slightly early tap on a climbing wall can reach the upper
 		# window during its short input buffer. Do not turn it into a
 		# floor hop against the wall. Flat-ground ollies are unchanged.
 		if ollie_buffer > 0.0 and not climbing:
 			vertical = OLLIE_SPEED + maxf(0.0, tangent.y * speed * 0.4)
-			_begin_air(Basis.looking_at(forward, Vector3.UP))
+			_begin_air(Basis.looking_at(forward, Vector3.UP), true)
 			_ollie_chain = true
 			_flat_air_drift = horizontal
+			_reverse_speed = 0.0
 			ollie_buffer = 0.0
 		elif on_transition:
 			# Keep a small inward bias on the authored face to follow its
 			# tessellation when transferring from a gentle to a steeper slope.
-			horizontal = tangent * speed - normal * 0.35
+			horizontal = tangent * rolling_speed() - normal * 0.35
 	ollie_buffer = maxf(0.0, ollie_buffer - delta)
 	body.velocity = horizontal + Vector3.UP * vertical
 	body.move_and_slide()
@@ -375,25 +394,29 @@ func _try_invert(body: CharacterBody3D) -> bool:
 	return true
 
 func _try_grind(body: CharacterBody3D, delta: float) -> bool:
-	var spin_ready := absf(air_spin - roundf(air_spin / PI) * PI) <= MAX_LANDING_YAW_ERROR
-	if not spin_ready or not air_tricks.can_land() or not grind.capture(body, body.velocity, -trick_basis().z, delta):
+	if not grind.capture(body, body.velocity, -trick_basis().z, delta):
 		return false
 	_attach_grind(body)
 	return true
 
 func _attach_grind(body: CharacterBody3D) -> void:
-	# Glide intake uses the accepted grind yaw, not ground landing's spin rule.
+	# The rail straightens the board, but that assist does not complete tricks.
 	var half_turns := roundi(absf(air_spin) / PI)
+	if absf(absf(air_spin) - half_turns * PI) > MAX_LANDING_YAW_ERROR:
+		half_turns = 0
 	if half_turns % 2 == 1:
 		switch_stance = not switch_stance
 	landed_spin_degrees = half_turns * 180
-	var incoming := body.velocity.slide(Vector3.UP).dot(grind.direction.slide(Vector3.UP).normalized())
+	var travel := body.velocity.slide(Vector3.UP)
+	var along := maxf(0.0, travel.dot(grind.direction.slide(Vector3.UP).normalized()))
+	# Preserve speed on a straight approach; softer redirects are slower.
+	var incoming := clampf(maxf(along, travel.length() * 0.65), GRIND.MIN_SPEED, MAX_SPEED)
 	vert_air = false
 	exit_air = false
 	_pool_follow = false
 	_clear_lip_ollie()
 	_coping_pop_y = INF
-	air_tricks.finish(true)
+	air_tricks.finish(air_tricks.can_land())
 	_linked_tricks = _join_tricks(_linked_tricks, trick_label(landed_spin_degrees, air_tricks.landed))
 	landed_spin_degrees = 0
 	air_tricks.landed = ""
@@ -460,7 +483,7 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 	invert.used = false
 	var lip_up := body.get_floor_normal()
 	var incline := forward.slide(lip_up).normalized()
-	_begin_air(Basis.looking_at(incline, lip_up))
+	_begin_air(Basis.looking_at(incline, lip_up), true)
 	var carry := incline * speed
 	var lateral := carry.slide(down)
 	lateral.y = 0.0
@@ -495,9 +518,9 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 	body.move_and_slide()
 	return angle_difference(old_heading, heading)
 
-func _begin_air(attitude: Basis) -> void:
-	# A missed grind attempt belongs to the previous jump.
-	grind.buffer = 0.0
+func _begin_air(attitude: Basis, from_ground := false) -> void:
+	if not from_ground:
+		grind.buffer = 0.0
 	air_tricks.reset()
 	incomplete_board_bail = false
 	trick_air = true
@@ -513,6 +536,8 @@ func _spin_step(command: float, delta: float) -> void:
 	air_tricks.step(delta)
 
 func _finish_board_tricks() -> void:
+	# A missed request never carries over from one landing to another.
+	grind.buffer = 0.0
 	incomplete_board_bail = not bailed and not air_tricks.can_land()
 	bailed = bailed or incomplete_board_bail
 	landed_ollie = _ollie_chain and not bailed

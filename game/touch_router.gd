@@ -4,6 +4,7 @@ extends RefCounted
 var _hud: CanvasLayer
 var _player: CharacterBody3D
 var utility_button: Button
+var extra_button_row: Control
 var _jump: Button
 var _jump_action: Callable
 var _look_stick: Control
@@ -68,6 +69,11 @@ func _button_at(point: Vector2) -> Button:
 	# Modal windows deliberately keep native Godot GUI rather than this action routing.
 	if _hit(utility_button,point):
 		return utility_button
+	if is_instance_valid(extra_button_row) and extra_button_row.is_visible_in_tree():
+		for i in range(extra_button_row.get_child_count() - 1, -1, -1):
+			var button := extra_button_row.get_child(i) as Button
+			if _hit(button, point):
+				return button
 	if not is_instance_valid(_hud):
 		return null
 	for i in range(_hud.get_child_count() - 1,-1,-1):
@@ -142,6 +148,9 @@ func route(event: InputEvent, blocked: bool) -> bool:
 			if button == _jump:
 				_touches[finger] = {"kind":"idle"}
 				_jump_action.call()
+			elif button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS:
+				_touches[finger] = {"kind":"idle"}
+				button.pressed.emit()
 			else:
 				_touches[finger] = {"kind":"button","button":button}
 		elif is_instance_valid(_stick) and _stick.contains_point(event.position):

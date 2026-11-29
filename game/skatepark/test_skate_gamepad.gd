@@ -31,10 +31,11 @@ func _run() -> void:
 	await _wait(18)
 	_press(JOY_BUTTON_LEFT_STICK)
 	_check(park.skating and park.controls.text.contains("RT: grind"), "park left-stick click mounts and shows Xbox controls")
-	_press(JOY_BUTTON_A)
 	_send_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await _wait(4)
+	_press(JOY_BUTTON_A)
 	await _wait(3)
-	_check(park.skate.trick_air and park.skate.grind.buffer > 0.0, "A ollies; an immediate RT pull is buffered on takeoff in the park")
+	_check(park.skate.trick_air and park.skate.grind.buffer > 0.0, "an early RT pull is buffered through the ollie in the park")
 	_send_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
 	_check_tricks(park.skate)
 	root.push_input(_button(JOY_BUTTON_RIGHT_SHOULDER, true))
@@ -48,7 +49,15 @@ func _run() -> void:
 	var yaw: float = park.player.rotation.y
 	await _wait(6)
 	_check(absf(angle_difference(yaw, park.player.rotation.y)) > 0.025, "right stick changes the park view")
+	await _wait(45)
+	var turned: float = park.player.rotation.y
+	_check(absf(angle_difference(yaw, turned)) > 0.60, "holding right stick keeps panning")
 	_send_axis(JOY_AXIS_RIGHT_X, 0.0)
+	await _wait(32)
+	_check(absf(angle_difference(turned, park.player.rotation.y)) < 0.02, "right-stick release starts a short pause")
+	await _wait(175)
+	_check(absf(angle_difference(park.skate.heading, park.player.rotation.y)) < 0.03, "right-stick orbit eases back behind the rider")
+	await _check_park_grind(park)
 	park.queue_free()
 	await process_frame
 
@@ -92,6 +101,21 @@ func _run() -> void:
 			banked = true
 			break
 	_check(caught and banked, "controller A and RT catch and land a real Town grind")
+	_send_axis(JOY_AXIS_RIGHT_X, 0.70)
+	await _wait(30)
+	_check(absf(angle_difference(town.town_skating.motion.heading, town.look_yaw)) > 0.2, "Town skating allows manual orbit")
+	_send_axis(JOY_AXIS_RIGHT_X, 0.0)
+	await _wait(160)
+	_check(absf(angle_difference(town.town_skating.motion.heading, town.look_yaw)) < 0.03, "Town skating also recenters")
+	var position: Vector3 = town.player.global_position
+	var facing := Vector3.FORWARD.rotated(Vector3.UP, town.town_skating.motion.heading)
+	_send_axis(JOY_AXIS_LEFT_Y, 0.85)
+	await _wait(42)
+	_check(town.town_skating.motion.rolling_speed() < -0.6 and (town.player.global_position - position).dot(facing) < -0.25,
+		"holding left stick down rolls backward slowly in Town")
+	_send_axis(JOY_AXIS_LEFT_Y, 0.0)
+	await _wait(15)
+	_check(is_zero_approx(town.town_skating.motion.rolling_speed()), "releasing the stick stops the reverse creep")
 	_check_tricks(town.town_skating.motion)
 	town.town_skating.motion.trick_air = false
 	_press(JOY_BUTTON_Y)
@@ -113,6 +137,30 @@ func _run() -> void:
 	if failed == 0:
 		print("SKATE_GAMEPAD_PASSED")
 	quit(0 if failed == 0 else 1)
+
+func _check_park_grind(park: Node3D) -> void:
+	park._reset_preview()
+	var rail := park.get_node("SkateParkLayout/StreetLines/StreetRail")
+	var a: Vector3 = rail.get_node("GrindStart").global_position
+	var b: Vector3 = rail.get_node("GrindEnd").global_position
+	var forward := (b - a).normalized()
+	park.player.global_position = Vector3(a.x, 0.13, a.z) - forward * 2.85 + forward.cross(Vector3.UP) * 0.52
+	park.player.rotation.y = atan2(-forward.x, -forward.z)
+	await _wait(18)
+	_press(JOY_BUTTON_LEFT_STICK)
+	_check(park.skating, "controller mounts the standalone board near the rail")
+	park.skate.speed = 8.0
+	_press(JOY_BUTTON_A)
+	await _wait(5)
+	_send_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_send_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	var caught := false
+	for i in 55:
+		await physics_frame
+		if park.skate.grind.rail == rail:
+			caught = true
+			break
+	_check(caught and park.trick_notice.text == "50-50 Grind", "A and a tap of RT catch a real rail off-center in the standalone park")
 
 func _check_tricks(motion: RefCounted) -> void:
 	var trials := [
