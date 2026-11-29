@@ -129,6 +129,34 @@ func _run() -> void:
 	_check(park.visit.has_board() and not park.skating and not park.visit.display.get_node("Assembled").visible,
 		"pickup unlocks riding, removes the board from the bench and does not mount")
 	_check(not QUEST.claim_board(park),"the same board cannot be collected twice")
+	_check(park.visit.celebration.active and park.player.movement_locked and park.rider.visible and not park.avatar.visible,
+		"first pickup starts the short presentation before mounting")
+	var camera_fov: float = park.visit.celebration._fov
+	var low: float = park.rider._board.global_position.y
+	var feet: Vector3 = park.player.global_position
+	root.push_input(key,true)
+	await _wait()
+	await _wait()
+	_check(not park.skating and park.player.global_position.distance_to(feet) < 0.05 and not park._touch_hud.visible,
+		"interaction and touch controls stay suspended during the pose")
+	_check(park.rider._board.global_position.y > low + 0.8 and park.rider._board.global_position.y > feet.y + 1.35,
+		"the assembled board rises overhead")
+	var sound: AudioStreamWAV = park.visit.CELEBRATION.jingle()
+	var peak := 0
+	for i in range(0, sound.data.size(), 2):
+		peak = maxi(peak, absi(sound.data.decode_s16(i)))
+	_check(sound.get_length() > 1.0 and sound.get_length() < 1.3 and peak > 5000 and peak < 32767,
+		"the one-shot jingle has audible, unclipped samples")
+	for i in 120:
+		await physics_frame
+		if not park.visit.celebration.active:
+			break
+	await _wait()
+	_check(not park.visit.celebration.active and not park.player.movement_locked and park.avatar.visible and not park.rider.visible
+		and park._touch_hud.visible and is_equal_approx(park.camera.fov, camera_fov), "celebration restores normal view and controls")
+	park._interact()
+	_check(park.skating and not park.visit.celebration.active, "interacting again at the bench mounts without replaying")
+	park._set_skating(false)
 	_teleport(park.player,Vector3(0,0.16,17))
 	await _wait()
 	park._interact()

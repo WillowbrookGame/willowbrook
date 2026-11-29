@@ -178,6 +178,9 @@ func _jump_action() -> void:
 		player.request_jump()
 
 func _input(event: InputEvent) -> void:
+	if visit != null and visit.celebration.active:
+		get_viewport().set_input_as_handled()
+		return
 	if visit != null:
 		if visit.modal_open():
 			if _touch_hud != null:
@@ -201,7 +204,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visit != null and visit.modal_open():
+	if visit != null and (visit.modal_open() or visit.celebration.active):
 		return
 	if event is InputEventMouseButton and event.device != -1 and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		_toggle_look()
@@ -308,6 +311,11 @@ func _skate_command() -> Vector2:
 	return Vector2(clampf(motion.x, -1.0, 1.0), clampf(motion.y, -1.0, 1.0))
 
 func _physics_process(delta: float) -> void:
+	if visit != null and visit.celebration.active:
+		if _touch_hud != null:
+			_touch_hud.hide()
+		visit.celebration.update(self, delta)
+		return
 	if visit != null and visit.modal_open():
 		_grind_meter.hide()
 		if _touch_hud != null:
@@ -331,7 +339,7 @@ func _physics_process(delta: float) -> void:
 	if _interact_requested:
 		_interact_requested = false
 		_interact()
-		if not is_inside_tree() or (visit != null and visit.modal_open()):
+		if not is_inside_tree() or (visit != null and (visit.modal_open() or visit.celebration.active)):
 			return
 	if _trick_notice_time > 0.0:
 		_trick_notice_time = maxf(0.0, _trick_notice_time - delta)

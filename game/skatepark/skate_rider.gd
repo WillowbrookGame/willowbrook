@@ -101,6 +101,20 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 	for wheel in _wheels:
 		wheel.rotate_x((-1.0 if not switched else 1.0) * speed * delta / (0.044 * BOARD_SCALE))
 
+func present_board_reward(facing: float, lift: float) -> void:
+	position = Vector3.ZERO
+	global_basis = Basis(Vector3.UP, facing)
+	model.position = Vector3(0, 0.015, 0)
+	skeleton.reset_bone_poses()
+	_reach_for_deck("left", Vector3(0.03, 0.25, -0.37), 1.0)
+	_reach_for_deck("right", Vector3(lerpf(0.20, 0.37, lift), lerpf(0.39, 1.50, lift), lerpf(0.63, 0.52, lift)), 1.0)
+	var wrist := skeleton.get_bone_global_pose(skeleton.find_bone("wrist-right")).origin
+	var elbow := skeleton.get_bone_global_pose(skeleton.find_bone("elbow-right")).origin
+	var palm := to_local(skeleton.to_global(wrist + (wrist - elbow).normalized() * 0.019))
+	_board.basis = (Basis(Vector3.RIGHT, lerpf(0.48, -1.12, lift)) * Basis(Vector3.BACK, lerpf(0.35, 0.84, lift))).scaled(Vector3.ONE * BOARD_SCALE)
+	# Grip the tail so the deck clears the silhouette and rises above the cap.
+	_board.position = palm - _board.basis * Vector3(0.0, 0.083, -0.31)
+
 func present_invert(anchor: Vector3, outward: Vector3, approach: Basis, weight: float) -> void:
 	if weight <= 0.0:
 		return
