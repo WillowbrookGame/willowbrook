@@ -54,7 +54,7 @@ func _test() -> void:
 		if not _capsule_clear(space,at + Vector3.UP*0.75):
 			failures.append("Blocked original progression position at %s" % at)
 	for landmark in ["VillageGreenFountain","WillowArcade","Playground","PlaygroundSlide",
-			"PlaygroundSwing","PlaygroundSeesaw","SkateCorner","StarlightStage","LittleNursery",
+			"PlaygroundSwing","PlaygroundSeesaw","SkateEntrance","SkateTrailPlaza","StarlightStage","LittleNursery",
 			"CommunityGarden","HiringNoticeBoard","WillowWheels","ScooterRack","DistantBeachSnapshot","FerryPier","TownBayWater"]:
 		if scenery.find_child(landmark,true,false) == null:
 			failures.append("Missing exterior landmark %s" % landmark)

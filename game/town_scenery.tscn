@@ -4333,6 +4333,16 @@ material_override = SubResource("StandardMaterial3D_xkktq")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_qqpeg")
 
+[node name="ScooterWestRail" parent="VehicleBays" instance=ExtResource("town_street_rail")]
+position = Vector3(-25.6, 0.06, 3.1)
+
+[node name="ScooterEastRail" parent="VehicleBays" instance=ExtResource("town_street_rail")]
+position = Vector3(-14.4, 0.06, 3.1)
+
+[node name="ScooterBackRail" parent="VehicleBays" instance=ExtResource("town_street_rail")]
+position = Vector3(-20, 0.06, -0.25)
+rotation = Vector3(0, 1.5707963, 0)
+
 [node name="ScooterRack" type="Node3D" parent="VehicleBays"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.00145, 0.05980873, 1.35)
 

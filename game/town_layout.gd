@@ -38,6 +38,7 @@ const SCENERY := preload("res://game/town_scenery.tscn")
 const FERRY := preload("res://game/ferry_landing.gd")
 const NPC_SCRIPT := preload("res://game/town_npcs.gd")
 const SUBURBAN := ROOT + "kenney-suburban/"
+const CURB_GRINDS := preload("res://game/skatepark/town_curb_grinds.gd")
 const SIDE_DRIVEWAYS := preload("res://game/vehicles/side_driveways.gd")
 const DRIVEWAY_ROWS := [-24.0,0.0,24.0]
 
@@ -58,6 +59,11 @@ func _ready() -> void:
 		scenery = SCENERY.instantiate()
 		add_child(scenery)
 	_apply_scenery_finish()
+	var curb_gaps: Array[Rect2] = [Rect2(-23, 4.0, 6, 4.2)]
+	for side in [-1, 1]:
+		for row: float in DRIVEWAY_ROWS:
+			curb_gaps.append(driveway_rect(side, row))
+	CURB_GRINDS.install(scenery.get_node("Roads"), curb_gaps)
 	for plot in HOME_DOORS.size():
 		var starter := scenery.get_node("StarterHomes/HouseExterior_%d" % (plot+1)) as Node3D
 		_starter_facades.append(starter)

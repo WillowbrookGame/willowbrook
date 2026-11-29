@@ -120,6 +120,23 @@ func _run() -> void:
 	await _queue_and_land_grind(town, scenery.get_node("Recreation/TrailheadPracticeLedge/Edge0"), 0.16)
 	await _queue_and_land_grind(town, scenery.get_node("VillageGreen/GardenSideRail"), 0.16)
 	await _queue_and_land_grind(town, scenery.get_node("Recreation/PlaygroundEdgeRail"), 0.18, true)
+	for side in ["West", "East", "Back"]:
+		await _queue_and_land_grind(town, scenery.get_node("VehicleBays/Scooter" + side + "Rail"), 0.18)
+	_check_scooter_exit(town)
+	var curbs: Node3D = scenery.get_node("Roads/CurbGrinds")
+	_check(curbs.get_child_count() > 30, "Town builds curb paths across the street grid")
+	var school_side := _curb_at(curbs, Vector2(-48, 7.2))
+	_check(school_side != null and school_side == _curb_at(curbs, Vector2(-53, 7.2)),
+		"a curb grind can cross a road tile seam")
+	_check(_curb_at(curbs, Vector2(-20, 7.2)) == null, "scooter entrance stays a gap in the curb")
+	_check(_curb_at(curbs, Vector2(42.35, 7.2)) == null, "house driveway stays a gap in the curb")
+	_check(_curb_at(curbs, Vector2(0, 7.2)) == null, "the crossroads does not connect incompatible curb runs")
+	if school_side != null:
+		await _queue_and_land_grind(town, school_side, 0.14)
+	var vertical := _curb_at(curbs, Vector2(-31.2, 0.0))
+	_check(vertical != null, "north-south streets also have curb grinds")
+	if vertical != null:
+		await _queue_and_land_grind(town, vertical, 0.14)
 	await _check_wipeout(town)
 	set_meta("willowbrook_profile", PROFILE.new(""))
 	_check(not QUEST.state(town).permit, "permit belongs to the active profile")
@@ -129,6 +146,20 @@ func _run() -> void:
 	if failures == 0:
 		print("SKATE_TOWN_PERMIT_PASSED")
 	quit(0 if failures == 0 else 1)
+
+func _check_scooter_exit(town: Node3D) -> void:
+	for x in [-22.0, -20.0, -18.0]:
+		var pose := Transform3D(Basis.IDENTITY, Vector3(x, 0.18, 3.5))
+		_check(not town.player.test_move(pose, Vector3(0, 0, 4.0)), "scooter slot at %s has an open line to the road" % x)
+
+func _curb_at(curbs: Node3D, at: Vector2) -> Node3D:
+	for edge: Node3D in curbs.get_children():
+		var a: Vector3 = edge.get_node("GrindStart").global_position
+		var b: Vector3 = edge.get_node("GrindEnd").global_position
+		var p := Geometry2D.get_closest_point_to_segment(at, Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if at.distance_squared_to(p) < 0.0001:
+			return edge
+	return null
 
 func _queue_and_land_grind(town: Node3D, edge: Node3D, offset: float, reversed := false) -> void:
 	var a: Vector3 = edge.get_node("GrindEnd" if reversed else "GrindStart").global_position
@@ -145,13 +176,18 @@ func _queue_and_land_grind(town: Node3D, edge: Node3D, offset: float, reversed :
 	_press(KEY_G)
 	var caught := false
 	var landed := false
-	for i in 115:
+	var grind_frames := 0
+	for i in 135:
 		await physics_frame
-		caught = caught or town.town_skating.motion.grind.rail == edge
+		if town.town_skating.motion.grind.rail == edge:
+			caught = true
+			grind_frames += 1
+			if grind_frames == 27 and edge.get_parent().name == &"CurbGrinds":
+				_press(KEY_SPACE)
 		landed = landed or town.town_skating._notice.text == "50-50 Grind LANDED!"
 		if caught and landed:
 			break
-	_check(caught and landed, "one early grind input catches and banks " + str(edge.get_path()))
+	_check(caught and landed, "one early grind input catches and banks %s (caught=%s, landed=%s, from=%s, to=%s)" % [edge.name, caught, landed, a, b])
 	town.town_skating.dismount()
 	_check(town.player.is_physics_processing(), "step-off restores walking")
 
