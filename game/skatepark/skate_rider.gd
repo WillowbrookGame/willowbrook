@@ -36,9 +36,10 @@ func _ready() -> void:
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
 
-func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false) -> void:
+func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false, switched := false) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, heading).slide(ground_up).normalized()
-	var target := air_attitude if use_air_attitude else Basis.looking_at(forward, ground_up)
+	var stance_yaw := PI if switched else 0.0
+	var target := air_attitude if use_air_attitude else Basis.looking_at(forward, ground_up) * Basis(Vector3.UP, stance_yaw)
 	global_basis = global_basis.orthonormalized().slerp(target, minf(delta * 14.0, 1.0))
 	position.y = ground_height
 	_lean = lerpf(_lean, steer * minf(speed / 5.0, 1.0), minf(delta * 10.0, 1.0))
@@ -62,34 +63,42 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 	var depth := 0.020 if airborne else 0.0
 	# Sink into the standing knee and shift the hips forward for the catch,
 	# then let them travel slightly back as the push leg extends.
-	model.position = Vector3(0.116 * commitment, 0.015 - depth - 0.18 * commitment, lerpf(-0.145, 0.025, stride) * commitment)
-	_bend("torso", -0.19 - depth * 3.0, 0.14 * _lean - 0.32 * commitment, 0.18 + 0.16 * commitment)
+	model.position = Vector3(0.116 * commitment, 0.015 - depth - 0.18 * commitment, lerpf(-0.145, 0.025, stride) * commitment * (-1.0 if switched else 1.0))
+	_bend("torso", -0.19 - depth * 3.0, 0.14 * _lean - 0.32 * commitment * (-1.0 if switched else 1.0), 0.18 + 0.16 * commitment)
 	_bend("head", 0.04, -0.06 * _lean + 0.18 * commitment, 0.66)
 	_bend("arm-left", -0.21 - 0.32 * commitment, -0.32 + 0.25 * stride * commitment)
 	_bend("arm-right", 0.15 + 0.37 * commitment, 0.30 - 0.46 * stride * commitment)
 	var toe_yaw := 1.45 * _push_weight * smoothstep(0.02, PUSH_PLANT, phase) * (1.0 - smoothstep(0.74, 1.0, phase))
-	_foot("left", _front_ankle)
-	_foot("right", _rear_ankle.lerp(_push_ankle(phase), _push_weight), toe_yaw)
+	if switched:
+		_foot("right", _rear_ankle)
+		_foot("left", _front_ankle.lerp(_push_ankle(phase, true), _push_weight), -toe_yaw)
+	else:
+		_foot("left", _front_ankle)
+		_foot("right", _rear_ankle.lerp(_push_ankle(phase), _push_weight), toe_yaw)
 	for wheel in _wheels:
-		wheel.rotate_x(-speed * delta / (0.044 * BOARD_SCALE))
+		wheel.rotate_x((-1.0 if not switched else 1.0) * speed * delta / (0.044 * BOARD_SCALE))
 
 func reset_push() -> void:
 	_push_phase = 0.0
 	_push_weight = 0.0
 
-func _push_ankle(phase: float) -> Vector3:
+func _push_ankle(phase: float, switched := false) -> Vector3:
+	var mirror := Vector3(1.0, 1.0, -1.0 if switched else 1.0)
+	var deck := _front_ankle if switched else _rear_ankle
+	var catch := PUSH_CATCH * mirror
+	var finish := PUSH_FINISH * mirror
 	if phase < PUSH_PLANT:
 		var t := phase / PUSH_PLANT
-		var reach := _rear_ankle.lerp(PUSH_CATCH, smoothstep(0.0, 1.0, t))
+		var reach := deck.lerp(catch, smoothstep(0.0, 1.0, t))
 		# Step outward first to clear the edge of the board.
 		reach.x += 0.13 * sin(PI * t)
 		reach.y += 0.11 * sin(PI * t)
 		return reach
 	if phase <= PUSH_RELEASE:
 		# The sole stays level with the ground through the power stroke.
-		return PUSH_CATCH.lerp(PUSH_FINISH, inverse_lerp(PUSH_PLANT, PUSH_RELEASE, phase))
+		return catch.lerp(finish, inverse_lerp(PUSH_PLANT, PUSH_RELEASE, phase))
 	var t := inverse_lerp(PUSH_RELEASE, 1.0, phase)
-	var recovery := PUSH_FINISH.lerp(_rear_ankle, smoothstep(0.0, 1.0, t))
+	var recovery := finish.lerp(deck, smoothstep(0.0, 1.0, t))
 	recovery.x += 0.085 * sin(PI * t)
 	recovery.y += 0.18 * sin(PI * t)
 	return recovery

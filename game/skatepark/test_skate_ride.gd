@@ -93,6 +93,11 @@ func _test_push_pose() -> void:
 	for i in 6:
 		rider.present(1.0 / 60.0, 0.0, Vector3.UP, 0.0, 3.0, 0.0, false, true)
 	_check(_ankle_position(rider, "right").distance_to(legs[0]) < 0.015, "An ollie brings both feet back to the board")
+	rider._push_phase = 0.42
+	rider.present(0.0, 0.0, Vector3.UP, 0.0, 3.0, 0.0, true, false, Basis.IDENTITY, false, true)
+	var switch_foot := _ankle_position(rider, "left")
+	_check(_ankle_position(rider, "right").distance_to(rider._rear_ankle) < 0.015 and absf(switch_foot.y - RIDER.ANKLE_ABOVE_SOLE) < 0.018
+		and switch_foot.z < -0.15, "Switch pushes in the rolling direction using the other foot")
 	rider.free()
 
 func _ankle_position(rider: Node3D, side: String) -> Vector3:
