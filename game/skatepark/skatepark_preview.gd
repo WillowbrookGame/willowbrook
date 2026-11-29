@@ -182,15 +182,26 @@ func _fit_sticks() -> void:
 	if _touch_invert == null:
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
-	var compact := viewport_size.y < 460.0 and width >= 556.0
+	# At 480 px the upper action buttons still cross the checklist. At
+	# 320 px a bottom-anchored trick row must not rise into the notices.
+	var compact := viewport_size.y < 530.0 and width >= 556.0
+	var side_shift := maxf(0.0, 360.0 - viewport_size.y) if compact else 0.0
 	for button in [_touch_invert, _touch_grind]:
 		button.anchor_left = 0.0 if compact else 0.5
 		button.anchor_right = button.anchor_left
 		button.offset_left = 16.0 if compact else -44.0
 		button.offset_right = 104.0 if compact else 44.0
+	_touch_invert.offset_top = -296.0 + side_shift
+	_touch_invert.offset_bottom = -250.0 + side_shift
+	_touch_grind.offset_top = -244.0 + side_shift
+	_touch_grind.offset_bottom = -198.0 + side_shift
+	_touch_action.offset_top = -247.0 + side_shift
+	_touch_action.offset_bottom = -199.0 + side_shift
+	_touch_jump.offset_top = -301.0 + side_shift
+	_touch_jump.offset_bottom = -253.0 + side_shift
 	for button in _touch_tricks:
-		button.offset_top = -142.0 if compact else -190.0
-		button.offset_bottom = -96.0 if compact else -144.0
+		button.offset_top = maxf(-142.0, 218.0 - viewport_size.y) if compact else -190.0
+		button.offset_bottom = button.offset_top + 46.0
 	trick_notice.add_theme_font_size_override("font_size", 17 if compact else 27)
 	trick_notice.offset_left = 108.0 if compact else 20.0
 	trick_notice.offset_right = -trick_notice.offset_left

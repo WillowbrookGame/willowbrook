@@ -19,6 +19,9 @@ var _transitioning := false
 var celebration := CELEBRATION.new()
 var checklist_notice := Label.new()
 var _checklist_notice_time := 0.0
+var _compact_checklist := false
+var _checklist_full := ""
+var _checklist_short := ""
 
 func setup(host: Node3D) -> void:
 	park = host
@@ -67,6 +70,8 @@ func _setup_checklist_notice() -> void:
 	checklist_notice.hide()
 
 func fit_checklist(compact: bool) -> void:
+	_compact_checklist = compact
+	checklist_notice.text = _checklist_short if compact else _checklist_full
 	checklist_notice.add_theme_font_size_override("font_size", 15 if compact else 19)
 	checklist_notice.offset_top = 159.0 if compact else 169.0
 	checklist_notice.offset_bottom = 211.0 if compact else 228.0
@@ -175,10 +180,18 @@ func record_landing(ollie: bool, spin: int, combo: String) -> void:
 			names.append(QUEST.TRICKS[i])
 		if (_status.tricks & bit) != 0:
 			completed += 1
-	checklist_notice.text = "Checked off: %s (%d/%d)" % [", ".join(names), completed, QUEST.TRICKS.size()]
-	if _status.tricks == QUEST.ALL_TRICKS:
-		checklist_notice.text += "\nChecklist complete! Talk to Riley."
-	_checklist_notice_time = 3.4 if names.size() == 1 and _status.tricks != QUEST.ALL_TRICKS else 5.0
+	_show_checklist(names, completed)
+
+func _show_checklist(names: PackedStringArray, completed: int) -> void:
+	var total := QUEST.TRICKS.size()
+	var summary := "%s + %d more" % [names[0], names.size() - 1] if names.size() > 1 else names[0]
+	_checklist_full = "Checked off: %s (%d/%d)" % [", ".join(names), completed, total]
+	_checklist_short = "Checked off: %s (%d/%d)" % [summary, completed, total]
+	if completed == total:
+		_checklist_full += "\nChecklist complete! Talk to Riley."
+		_checklist_short += "\nTalk to Riley for your certificate."
+	checklist_notice.text = _checklist_short if _compact_checklist else _checklist_full
+	_checklist_notice_time = 3.4 if names.size() == 1 and completed != total else 5.0
 	checklist_notice.show()
 
 func _talk_permit() -> void:

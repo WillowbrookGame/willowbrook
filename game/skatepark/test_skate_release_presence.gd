@@ -23,9 +23,8 @@ func _run() -> void:
 	var session := root.get_node("WillowbrookSession")
 	_check(session.zone == "skatepark","entered park binds shared presence")
 	var notice: Label = park.visit.checklist_notice
+	park.visit._show_checklist(PackedStringArray(["Pop Shove-it", "Kickflip", "Heelflip", "180 Spin"]), 9)
 	park.visit._checklist_notice_time = 90.0
-	notice.text = "Checked off: 180 Spin, Kickflip, Heelflip, Pop Shove-it\nChecklist complete! Talk to Riley."
-	notice.show()
 	park.trick_notice.text = "180 + Kickflip + Heelflip LANDED!"
 	park.trick_notice.show()
 	park._grind_meter.show()
@@ -33,11 +32,18 @@ func _run() -> void:
 	buttons.append_array(park._touch_tricks)
 	for button: Button in buttons:
 		button.show()
-	for size in [Vector2i(640,360),Vector2i(360,640),Vector2i(768,1024),Vector2i(640,360)]:
+	for size in [Vector2i(640,360),Vector2i(360,640),Vector2i(768,1024),Vector2i(800,480),Vector2i(568,320),Vector2i(640,360)]:
 		root.size = size
 		await process_frame
 		await process_frame
 		var viewport := root.get_visible_rect()
+		_check(notice.text.contains("Talk to Riley"), "final reminder survives %s" % str(size))
+		_check(notice.get_combined_minimum_size().y <= notice.size.y, "checklist text fits in its notice")
+		for button: Button in buttons:
+			_check(viewport.encloses(button.get_global_rect()), "%s stays on screen at %s" % [button.text,size])
+			for other: Control in [park._touch_stick,park._look_stick,session.zone_menu_button()]:
+				_check(not button.get_global_rect().intersects(other.get_global_rect()),
+					"%s overlaps %s at %s" % [button.text,other.name,size])
 		for feedback: Control in [notice,park.trick_notice,park._grind_meter]:
 			_check(viewport.encloses(feedback.get_global_rect()),"notice stays on screen at %s" % str(size))
 			for input: Control in buttons:
@@ -47,12 +53,14 @@ func _run() -> void:
 					"%s overlaps %s at %s" % [feedback.name,input.text,size])
 	_check(park._touches._button_at(session.zone_menu_button().get_global_rect().get_center()) == session.zone_menu_button(),
 		"touch router reaches Multiplayer")
-	session._toggle_menu(true)
-	_check(park.zone_modal and park.player.movement_locked,"Multiplayer locks park movement")
+	await _tap(session.zone_menu_button().get_global_rect().get_center())
+	_check(park.zone_modal and park.player.movement_locked,"tapping Multiplayer locks park movement")
 	session._toggle_menu(false)
 	_check(not park.zone_modal and not park.player.movement_locked,"closing Multiplayer releases movement")
 	park.skating = true
-	park.skate.air_tricks.request(AIR.Trick.KICKFLIP)
+	park.skate.trick_air = true
+	await _tap(park._touch_tricks[0].get_global_rect().get_center())
+	_check(park.skate.air_tricks.active == AIR.Trick.KICKFLIP,"a real touch reaches the trick button with the checklist still visible")
 	park.skate.air_tricks.step(0.15)
 	park.rider._board.rotation.z = 1.14
 	var ride: Dictionary = park.network_skate_pose()
@@ -92,6 +100,15 @@ func _run() -> void:
 	if failures == 0:
 		print("PASS skate HUD portrait/landscape, menu, trick snapshots, and passive board lifecycle")
 	quit(failures)
+
+func _tap(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.index = 0
+		touch.position = at
+		touch.pressed = pressed
+		Input.parse_input_event(touch)
+		await process_frame
 
 func _check(ok: bool, label: String) -> void:
 	if not ok:
