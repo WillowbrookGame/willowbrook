@@ -280,6 +280,8 @@ func _physics_process(delta: float) -> void:
 	if _interact_requested:
 		_interact_requested = false
 		_interact()
+		if not is_inside_tree() or (visit != null and visit.modal_open()):
+			return
 	if _trick_notice_time > 0.0:
 		_trick_notice_time = maxf(0.0, _trick_notice_time - delta)
 		trick_notice.visible = _trick_notice_time > 0.0

@@ -22,10 +22,11 @@ static func _browser_key(host: Node) -> String:
 
 static func _clean(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or raw.get("started") != true:
-		return {"started":false,"parts":0,"board":""}
+		return {"started":false,"parts":0,"board":"","claimed":false}
 	var bits: Variant = raw.get("parts", 0)
 	var parts := int(bits) if typeof(bits) in [TYPE_INT, TYPE_FLOAT] and bits >= 0 and bits <= ALL and float(bits) == floorf(float(bits)) else 0
-	return {"started":true,"parts":parts,"board":"maple_starter" if parts == ALL and raw.get("board") == "maple_starter" else ""}
+	var board := "maple_starter" if parts == ALL and raw.get("board") == "maple_starter" else ""
+	return {"started":true,"parts":parts,"board":board,"claimed":not board.is_empty() and raw.get("claimed") == true}
 
 static func state(host: Node) -> Dictionary:
 	if OS.has_feature("web"):
@@ -66,6 +67,13 @@ static func assemble(host: Node, fitted_count: int) -> bool:
 	if not progress.started or progress.parts != ALL or fitted_count != 7 or not progress.board.is_empty():
 		return false
 	progress.board = "maple_starter"
+	return _save(host, progress)
+
+static func claim_board(host: Node) -> bool:
+	var progress := state(host)
+	if progress.board.is_empty() or progress.claimed:
+		return false
+	progress.claimed = true
 	return _save(host, progress)
 
 static func clue(progress: Dictionary) -> String:

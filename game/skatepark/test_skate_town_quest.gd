@@ -19,7 +19,7 @@ func _run() -> void:
 	_check(not QUEST.state(town).started, "new profile has no active hunt")
 	_check(not town.has_node("TownLayout/TownScenery/Recreation/HalfPipeLow"), "temporary half-pipe removed")
 	_check(not town.skate_town._actors[QUEST.DECK].visible, "parts stay hidden until Riley starts hunt")
-	_check(not QUEST.collect(town, QUEST.DECK) and not QUEST.assemble(town,7), "cannot skip dialogue and collecting")
+	_check(not QUEST.collect(town, QUEST.DECK) and not QUEST.assemble(town,7) and not QUEST.claim_board(town), "cannot skip dialogue and collecting")
 	_teleport(town.player,town.skate_town.gate.global_position)
 	await _wait()
 	_check(town._interaction_text() == "Visit the Skate Park", "Town's normal interaction finds the open entrance")
@@ -31,6 +31,23 @@ func _run() -> void:
 	park._build_touch_hud()
 	park._set_skating(true)
 	_check(not park.skating, "cannot skate before building a board")
+	# First visits can also leave without ever talking to Riley.
+	_teleport(park.player, Vector3(2.7,0.16,20.8))
+	await _wait()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_E
+	key.pressed = true
+	root.push_input(key,true)
+	await scene_changed
+	town = current_scene
+	await _wait()
+	_check(not QUEST.state(town).started, "the arch returns to Town without requiring any dialogue")
+	_teleport(town.player,town.skate_town.gate.global_position)
+	await _wait()
+	town._interact()
+	await scene_changed
+	park = current_scene
+	await _wait()
 	_teleport(park.player, park.visit.bench.global_position + Vector3(0,0,1.2))
 	await _wait()
 	park._interact()
@@ -39,11 +56,19 @@ func _run() -> void:
 	_teleport(park.player,park.visit.npc.global_position + Vector3(0,0,0.95))
 	await _wait()
 	park._interact()
-	_check(park.visit.modal_open() and QUEST.state(park).started, "talking to Riley starts the search")
-	park.visit.close()
-	_teleport(park.player,park.visit.exit.global_position)
-	await _wait()
-	park._interact()
+	_check(park.visit.modal_open() and QUEST.state(park).started, "the first Riley conversation starts the search")
+	await process_frame
+	var popup := park.visit.overlay.find_child("ConversationPopup",true,false) as PanelContainer
+	_check(popup != null and popup.size.x < park.visit.overlay.size.x, "Riley uses a centered dialogue popup rather than a fullscreen card")
+	var leave: Button
+	for button: Button in park.visit.overlay.find_children("*","Button",true,false):
+		if button.text == "Head to Town":
+			leave = button
+	_check(leave != null,"first talk offers a direct trip to Town")
+	if leave == null:
+		quit(1)
+		return
+	leave.pressed.emit()
 	await scene_changed
 	town = current_scene
 	await _wait()
@@ -64,6 +89,11 @@ func _run() -> void:
 	park._build_touch_hud()
 	await _wait()
 	_check(park.visit.display.get_node("MapleDeck").visible and not park.visit.display.get_node("Assembled").visible, "collected parts appear scattered on workbench")
+	# The exit is also easy to reach if the player chose to leave on foot.
+	for x in [-2.7,0.0,2.7]:
+		_teleport(park.player, Vector3(x,0.16,20.8))
+		await _wait()
+		_check(park.visit.prompt() == "Return to Town","exit prompt spans the arch, x=%s" % x)
 	_teleport(park.player,park.visit.bench.global_position + Vector3(0,0,1.2))
 	await _wait()
 	park._interact()
@@ -83,16 +113,29 @@ func _run() -> void:
 	_drag(board,2,1)
 	for i in [6,3,5,4]:
 		_drag(board,i,i, i==6)
-	_check(board.fitted.size() == 7 and park.visit.has_board(),"correct drag order and placement unlock skating")
+	_check(board.fitted.size() == 7 and not park.visit.has_board(),"assembly by itself does not unlock riding")
 	_check(park.visit.display.get_node("Assembled").visible and not park.visit.display.get_node("WheelSet").visible, "assembled display replaces the loose parts")
 	park.visit.close()
+	set_meta("willowbrook_profile",PROFILE.new(save_path))
+	_check(QUEST.state(park).board == "maple_starter" and not park.visit.has_board(), "assembled but unclaimed board survives reloading")
+	_teleport(park.player,Vector3(0,0.16,17))
+	await _wait()
+	park._interact()
+	_check(not park.skating,"riding away from the bench cannot skip pickup")
+	_teleport(park.player,park.visit.bench.global_position + Vector3(0,0,1.2))
+	await _wait()
+	_check(park.visit.prompt() == "Pick up your skateboard","finished board has a separate pickup prompt")
+	park._interact()
+	_check(park.visit.has_board() and not park.skating and not park.visit.display.get_node("Assembled").visible,
+		"pickup unlocks riding, removes the board from the bench and does not mount")
+	_check(not QUEST.claim_board(park),"the same board cannot be collected twice")
 	_teleport(park.player,Vector3(0,0.16,17))
 	await _wait()
 	park._interact()
 	_check(park.skating,"owner can mount away from the bench")
 	var reloaded := PROFILE.new(save_path)
 	set_meta("willowbrook_profile",reloaded)
-	_check(QUEST.state(park).board == "maple_starter" and reloaded.snapshot().stars == 0, "board persists after save reload without Stars")
+	_check(QUEST.state(park).claimed and reloaded.snapshot().stars == 0, "board persists after save reload without Stars")
 	set_meta("willowbrook_profile",PROFILE.new(""))
 	_check(not park.visit.has_board(), "a different profile cannot use this player's board")
 	for path in [save_path, save_path+".bak"]:
