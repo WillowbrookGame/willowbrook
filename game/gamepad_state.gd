@@ -3,21 +3,23 @@ extends RefCounted
 const DEADZONE := .19
 const TRIGGER_ON := .58
 const TRIGGER_OFF := .33
+const SKATE_BUTTONS := [JOY_BUTTON_B, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_STICK]
 var device := -1
 var _left := Vector2.ZERO
 var _right := Vector2.ZERO
 var _trigger := 0.0
 var _a := false
 var _x := false
+var _extra := {}
 var _left_ready := true
 var _right_ready := true
 var _trigger_ready := true
 
-static func accepts(event: InputEvent) -> bool:
+static func accepts(event: InputEvent, skate_controls := false) -> bool:
 	if event is InputEventJoypadMotion:
 		return event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y,JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y,JOY_AXIS_TRIGGER_RIGHT]
 	if event is InputEventJoypadButton:
-		return event.button_index in [JOY_BUTTON_A,JOY_BUTTON_X]
+		return event.button_index in [JOY_BUTTON_A,JOY_BUTTON_X] or (skate_controls and event.button_index in SKATE_BUTTONS)
 	return false
 
 static func _deadzone(raw: Vector2) -> Vector2:
@@ -52,6 +54,9 @@ func attach(id: int) -> void:
 	_trigger = Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT)
 	_a = Input.is_joy_button_pressed(id,JOY_BUTTON_A)
 	_x = Input.is_joy_button_pressed(id,JOY_BUTTON_X)
+	_extra.clear()
+	for button: int in SKATE_BUTTONS:
+		_extra[button] = Input.is_joy_button_pressed(id, button)
 	suspend()
 
 func detach_device(id: int) -> void:
@@ -63,9 +68,10 @@ func detach_device(id: int) -> void:
 	_trigger = 0.0
 	_a = false
 	_x = false
+	_extra.clear()
 	suspend()
 
-func update(event: InputEvent, blocked: bool) -> String:
+func update(event: InputEvent, blocked: bool, skate_controls := false, skating := false) -> String:
 	if device == -1:
 		device = event.device
 	if event.device != device:
@@ -74,12 +80,26 @@ func update(event: InputEvent, blocked: bool) -> String:
 	if event is InputEventJoypadButton:
 		if event.button_index == JOY_BUTTON_A:
 			if event.pressed and not _a:
-				action = "jump"
+				action = "jump_out" if skating and _extra.get(JOY_BUTTON_RIGHT_SHOULDER, false) else "jump"
 			_a = event.pressed
 		elif event.button_index == JOY_BUTTON_X:
 			if event.pressed and not _x:
 				action = "interact"
+				if skating:
+					action = "shove" if _extra.get(JOY_BUTTON_RIGHT_SHOULDER, false) else ("heel" if _extra.get(JOY_BUTTON_LEFT_SHOULDER, false) else "kick")
 			_x = event.pressed
+		elif skate_controls and event.button_index in SKATE_BUTTONS:
+			var button: int = event.button_index
+			var edge: bool = event.pressed and not bool(_extra.get(button, false))
+			_extra[button] = event.pressed
+			if edge:
+				var alternate: bool = _extra.get(JOY_BUTTON_LEFT_SHOULDER, false)
+				match button:
+					JOY_BUTTON_B: action = ("melon" if alternate else "indy") if skating else "skate_back"
+					JOY_BUTTON_Y:
+						if skating:
+							action = "invert"
+					JOY_BUTTON_LEFT_STICK: action = "skate_toggle"
 	elif event is InputEventJoypadMotion:
 		var value := clampf(event.axis_value,-1.0,1.0)
 		match event.axis:
@@ -93,7 +113,7 @@ func update(event: InputEvent, blocked: bool) -> String:
 					_trigger_ready = true
 				elif _trigger_ready and value >= TRIGGER_ON:
 					_trigger_ready = false
-					action = "primary"
+					action = "grind" if skating else "primary"
 		if _left.length() <= DEADZONE:
 			_left_ready = true
 		if _right.length() <= DEADZONE:

@@ -116,6 +116,17 @@ func request_grind(window := 0.45) -> void:
 	if trick_air and not invert.active and grind.rail == null:
 		grind.buffer = window
 
+func skate_pad_action(action: String) -> void:
+	match action:
+		"jump": ollie()
+		"jump_out": ollie(true)
+		"kick": request_trick(AIR_TRICKS.Trick.KICKFLIP)
+		"heel": request_trick(AIR_TRICKS.Trick.HEELFLIP)
+		"shove": request_trick(AIR_TRICKS.Trick.POP_SHOVE_IT)
+		"indy": request_trick(AIR_TRICKS.Trick.INDY)
+		"melon": request_trick(AIR_TRICKS.Trick.MELON)
+		"invert": request_invert()
+
 func request_invert() -> void:
 	if grind.rail == null and (vert_air or not trick_air):
 		invert.request()
