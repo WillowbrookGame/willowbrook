@@ -16,6 +16,7 @@ var avatar: Node3D
 var animator: AnimationPlayer
 var look_pitch := -0.28
 var skating := false
+var _bail_time := 0.0
 var _pending_skate_yaw := 0.0
 var skate := SKATE_MOTION.new()
 var rider: Node3D
@@ -58,7 +59,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				_release_look()
 			KEY_E:
-				if player.is_on_floor():
+				if player.is_on_floor() and _bail_time <= 0.0:
 					_set_skating(not skating)
 			KEY_SPACE:
 				if skating:
@@ -130,6 +131,12 @@ func _skate_command() -> Vector2:
 	return Vector2(clampf(motion.x, -1.0, 1.0), clampf(motion.y, -1.0, 1.0))
 
 func _physics_process(delta: float) -> void:
+	if _bail_time > 0.0:
+		_bail_time = maxf(_bail_time - delta, 0.0)
+		if _bail_time == 0.0:
+			player.set_physics_process(true)
+			avatar.rotation.z = 0.0
+			_update_controls()
 	if player.position.y < void_reset_y:
 		_reset_preview()
 	if skating:
@@ -140,7 +147,9 @@ func _physics_process(delta: float) -> void:
 		player.rotation.y = wrapf(player.rotation.y + camera_turn, -PI, PI)
 		var grounded := player.is_on_floor()
 		var up := player.get_floor_normal() if grounded else Vector3.UP
-		rider.present(delta, skate.heading, up, 0.014, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded)
+		rider.present(delta, skate.heading, up, 0.014, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.air_basis, skate.vert_air)
+		if skate.bailed:
+			_bail()
 	else:
 		var motion := player.get_real_velocity()
 		motion.y = 0.0
@@ -159,7 +168,18 @@ func _physics_process(delta: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	camera.position.z = 5.6 if hit.is_empty() else clampf(start.distance_to(hit.position) - 0.2, 0.25, 5.6)
 
+func _bail() -> void:
+	_set_skating(false)
+	_bail_time = 0.65
+	player.set_physics_process(false)
+	avatar.rotation.z = -1.26
+	controls.text = "  Wipeout! Getting back up..."
+
 func _reset_preview() -> void:
+	_bail_time = 0.0
+	player.set_physics_process(true)
+	avatar.rotation.z = 0.0
+	_update_controls()
 	_set_skating(false)
 	player.global_position = spawn.global_position
 	player.velocity = Vector3.ZERO

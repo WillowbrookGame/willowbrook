@@ -8,6 +8,7 @@ const GRAVITY := 19.0
 const OLLIE_SPEED := 6.4
 const NORMAL_FLOOR_ANGLE := PI / 4.0
 const TRANSITION_FLOOR_ANGLE := PI * 0.45
+const MIN_WHEELS_DOWN_DOT := 0.84
 const TRANSITION_GROUP := &"skate_transition"
 var heading := 0.0
 var speed := 0.0
@@ -18,7 +19,12 @@ var vert_air := false
 var _vert_drift := Vector3.ZERO
 var _return_dir := Vector3.ZERO
 var _out_dir := Vector3.ZERO
-var _rise_time := 0.0
+var _air_time := 0.0
+var _air_inward := Vector3.ZERO
+var _air_yaw_rate := 0.0
+var _air_face: Node
+var air_basis := Basis.IDENTITY
+var bailed := false
 var _boosted := false
 var _want_exit := false
 var exit_air := false
@@ -33,6 +39,7 @@ func begin(yaw: float) -> void:
 	pushing = false
 	ollie_buffer = 0.0
 	vert_air = false
+	bailed = false
 	exit_air = false
 	_want_exit = false
 	_vert_drift = Vector3.ZERO
@@ -67,23 +74,34 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 				_boosted = true
 				vertical += 1.6
 		ollie_buffer = 0.0
-		_rise_time = maxf(0.0, _rise_time - delta)
-		if not exit_air and _rise_time <= 0.0:
-			_vert_drift = _return_dir * (0.12 if vertical > 0.0 else 0.75)
-			if vertical <= 0.0:
-				heading = atan2(-_return_dir.x, -_return_dir.z)
+		_air_time += delta
+		if not exit_air:
+			# Shape only the across-ramp component. Travel along the coping
+			# is real momentum: it can carry the rider past the end.
+			var inward_speed := _vert_drift.dot(_air_inward)
+			_vert_drift += _air_inward * (move_toward(inward_speed, 1.8, 14.0 * delta) - inward_speed)
+		air_basis = air_basis.rotated(Vector3.UP, _air_yaw_rate * delta)
+		_air_yaw_rate = lerpf(_air_yaw_rate, -steer * yaw_rate, minf(delta * 2.2, 1.0))
 		body.velocity = _vert_drift + Vector3.UP * vertical
+		if vertical < 0.0:
+			_prepare_reentry(body, delta)
 		body.move_and_slide()
 		_air_peak = maxf(_air_peak, body.global_position.y)
-		if body.is_on_floor() and vertical < 0.0:
+		if vertical < 0.0 and (body.is_on_floor() or body.is_on_wall()):
+			var support := body.get_floor_normal() if body.is_on_floor() else body.get_wall_normal()
+			var wheels_aligned := air_basis.y.dot(support) >= MIN_WHEELS_DOWN_DOT
+			bailed = not wheels_aligned or not body.is_on_floor()
 			vert_air = false
-			if exit_air:
-				speed = minf(_vert_drift.length() + 1.7, MAX_SPEED)
+			if bailed:
+				speed = 0.0
+			elif exit_air or _transition_at(body, body.global_position).is_empty():
+				speed = minf(_vert_drift.length(), MAX_SPEED)
 			else:
-				heading = atan2(-_return_dir.x, -_return_dir.z)
 				var drop := maxf(0.0, _air_peak - body.global_position.y)
-				# Preserve approach speed, plus a bounded boost from the actual drop.
 				speed = minf(_entry_speed + clampf(0.48 * drop, 0.0, 1.55), MAX_SPEED + 1.55)
+			var rolling := _vert_drift.slide(support)
+			if rolling.length_squared() > 0.02:
+				heading = atan2(-rolling.x, -rolling.z)
 			exit_air = false
 			_reentry_lock = 0.38
 		return angle_difference(old_heading, heading)
@@ -114,7 +132,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		# Air above a steep lip returns to the same face with momentum rather
 		# than crossing the coping. A timed ollie gives extra lift.
 		if on_transition and vert_normal.y < launch_cos and toward_lip > 0.50 and speed > 4.7 and _reentry_lock <= 0.0 and command.y <= 0.1:
-			return _launch_vert(body, forward, down, old_heading, lift_bonus, vert_face.collider)
+			return _launch_vert(body, forward, down, old_heading, lift_bonus, vert_face.collider, delta)
 		if on_transition and normal.y < 0.82 and toward_lip > 0.5 and (speed < 1.4 or command.y > 0.1) and _reentry_lock <= 0.0:
 			# Without enough speed to reach the lip, let gravity take the board
 			# back down instead of pinning it to the wall.
@@ -139,20 +157,25 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		speed *= clampf(along_wall, 0.14, 1.0)
 	return angle_difference(old_heading, heading)
 
-func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_heading: float, lift_bonus: float, face: Node) -> float:
+func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_heading: float, lift_bonus: float, face: Node, delta: float) -> float:
 	vert_air = true
 	exit_air = false
-	_return_dir = forward.bounce(down).lerp(down, 0.28).normalized()
-	_out_dir = forward.lerp(-down, 0.65).normalized()
-	# Climb toward the lip on the rise, already slowing horizontal motion.
-	# Pull back inward only after reaching it, so the air reads as vertical.
-	_rise_time = 0.28
-	var travel := _rise_distance(body, _out_dir, face)
-	_vert_drift = _out_dir * (travel / _rise_time)
+	_air_face = face
+	_air_inward = down
+	_air_time = 0.0
+	_air_yaw_rate = angle_difference(old_heading, heading) / delta
+	var lip_up := body.get_floor_normal()
+	var incline := forward.slide(lip_up).normalized()
+	air_basis = Basis.looking_at(incline, lip_up)
+	var carry := incline * speed
+	var lateral := carry.slide(down)
+	lateral.y = 0.0
+	_vert_drift = lateral - down * clampf(-carry.dot(down) * 0.55, 1.3, 3.1)
+	_out_dir = -down
 	_entry_speed = speed
 	_air_peak = body.global_position.y
 	_boosted = ollie_buffer > 0.0
-	var lift := clampf(2.1 + speed * 0.53, 4.7, 9.65) + lift_bonus
+	var lift := maxf(carry.y, speed * 0.66) + lift_bonus
 	if _boosted:
 		lift += 1.3
 		if _want_exit:
@@ -167,20 +190,25 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 func _set_jump_out() -> void:
 	exit_air = true
 	_boosted = true
-	heading = atan2(-_out_dir.x, -_out_dir.z)
-	_vert_drift = _out_dir * clampf(speed * 0.55, 5.5, 7.0)
+	_vert_drift = _vert_drift.slide(_out_dir) + _out_dir * clampf(speed * 0.55, 5.5, 7.0)
 
-func _rise_distance(body: CharacterBody3D, out: Vector3, face: Node) -> float:
-	var distance := 0.0
-	for i in range(1, 15):
-		var p := body.global_position + out * (i * 0.14)
-		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 5.0, p - Vector3.UP * 0.4)
-		q.exclude = [body.get_rid()]
-		var hit := body.get_world_3d().direct_space_state.intersect_ray(q)
-		if hit.is_empty() or hit.collider != face or hit.normal.y > 0.9:
-			break
-		distance = i * 0.14
-	return clampf(distance - 0.18, 0.0, 1.35)
+func _prepare_reentry(body: CharacterBody3D, delta: float) -> void:
+	# Aim the board at a reachable transition, not at the position we left.
+	# A missed ramp keeps its air pose unless the player deliberately exits.
+	var here := body.global_position
+	var lead := minf(_air_time * 0.35, 0.18)
+	var p := here + _vert_drift * lead
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.3, p - Vector3.UP * 5.0)
+	q.exclude = [body.get_rid()]
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(q)
+	var up := Vector3.UP
+	if not exit_air:
+		if hit.is_empty() or hit.collider != _air_face or hit.normal.y > 0.92:
+			return
+		up = hit.normal
+	var direction := (body.velocity if not exit_air else _vert_drift).slide(up).normalized()
+	if direction.length_squared() > 0.01:
+		air_basis = air_basis.slerp(Basis.looking_at(direction, up), minf(delta * 10.0, 1.0))
 
 func _transition_at(body: CharacterBody3D, at: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.85, at - Vector3.UP * 0.60)

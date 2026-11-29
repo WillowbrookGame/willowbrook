@@ -25,9 +25,9 @@ func _ready() -> void:
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
 
-func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool) -> void:
+func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, heading).slide(ground_up).normalized()
-	var target := Basis.looking_at(forward, ground_up)
+	var target := air_attitude if use_air_attitude else Basis.looking_at(forward, ground_up)
 	global_basis = global_basis.orthonormalized().slerp(target, minf(delta * 14.0, 1.0))
 	position.y = ground_height
 	_lean = lerpf(_lean, steer * minf(speed / 5.0, 1.0), minf(delta * 10.0, 1.0))

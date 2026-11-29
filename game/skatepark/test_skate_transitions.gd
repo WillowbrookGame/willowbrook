@@ -55,6 +55,9 @@ func _run() -> void:
 	await _test_lip_controls(park, Vector3(19, 0.16, -6.9), 9.5, false)
 	await _test_lip_controls(park, Vector3(45, -1.35, 3), 10.5, true)
 
+	await _test_angled_air(park, 17.5, false)
+	await _test_angled_air(park, 20.0, true)
+
 	var momentum_heights: Array[float] = []
 	for pace: float in [10.0, 13.0]:
 		await _start(park, Vector3(19, 0.18, -9.1), 0.0, pace)
@@ -122,6 +125,35 @@ func _test_lip_controls(park: Node3D, spot: Vector3, pace: float, pool: bool) ->
 		if not park.skate.vert_air:
 			break
 	_check(player.is_on_floor() and player.position.z < (-14 if pool else -17.6) and player.position.y > -0.1 and park.skating, "%s jump-out lands on the deck, outside the transition" % name)
+
+func _test_angled_air(park: Node3D, start_x: float, expect_bail: bool) -> void:
+	var player: CharacterBody3D = park.player
+	await _start(park, Vector3(start_x, 0.18, -10.5), -0.39, 12.0)
+	_check(await _wait_for_air(park), "An angled approach reaches vert air")
+	var launch := player.position
+	var takeoff_basis: Basis = park.skate.air_basis
+	var previous := takeoff_basis
+	var smooth := absf(takeoff_basis.y.y) < 0.95
+	var apex_x := launch.x
+	for i in 150:
+		await physics_frame
+		if not park.skate.vert_air:
+			break
+		var frame_basis: Basis = park.skate.air_basis
+		smooth = smooth and previous.get_rotation_quaternion().angle_to(frame_basis.get_rotation_quaternion()) < 0.5
+		previous = frame_basis
+		if player.velocity.y > 0.0:
+			apex_x = player.position.x
+	_check(smooth, "Air starts inclined and rotates smoothly from the ramp")
+	_check(apex_x > launch.x + 0.6 and player.position.x > apex_x + 0.5, "Air carries sideways travel on both sides of the apex")
+	_check(not park.skate.vert_air, "Angled air ends on contact")
+	if expect_bail:
+		_check(player.position.x > 23.0 and park.skate.bailed and not park.skating, "Missing the end lands off the ramp and wipes out")
+		for i in 45:
+			await physics_frame
+		_check(player.is_physics_processing() and park.avatar.rotation.z == 0.0, "Wipeout recovers to walking")
+	else:
+		_check(player.is_on_floor() and park.skating and not park.skate.bailed and park.skate.speed > 4.0, "Angled air that reaches the ramp rides away with speed")
 
 func _wait_for_air(park: Node3D) -> bool:
 	for i in 110:
