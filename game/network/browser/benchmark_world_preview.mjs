@@ -27,12 +27,25 @@ if(process.argv[2]==='--internal-child'){
  const hz=pid&&process.platform==='linux'?Number(execFileSync('getconf',['CLK_TCK'],{encoding:'utf8'})):null;
  function workerStats(){
   if(!hz)return null;
-  try{
-   const stat=readFileSync('/proc/'+pid+'/stat','utf8');
-   const fields=stat.slice(stat.lastIndexOf(')')+2).split(' ');
-   const status=readFileSync('/proc/'+pid+'/status','utf8');
-   return {cpuSecs:(Number(fields[11])+Number(fields[12]))/hz,rssMiB:Number(/^VmRSS:\s+(\d+)/m.exec(status)?.[1]??0)/1024};
-  }catch{return null;}
+  const result={cpuSecs:0,rssMiB:0};
+  // Some Linux installs use a shell wrapper with real POSIX pipes for Godot.
+  // Include descendants so the wrapper's tiny CPU usage is not mistaken for the game.
+  const nodes=[pid],seen=new Set();
+  while(nodes.length&&seen.size<24){
+   const child=nodes.shift();
+   if(!Number.isSafeInteger(child)||child<1||seen.has(child))continue;
+   seen.add(child);
+   try{
+    const stat=readFileSync('/proc/'+child+'/stat','utf8');
+    const fields=stat.slice(stat.lastIndexOf(')')+2).split(' ');
+    const status=readFileSync('/proc/'+child+'/status','utf8');
+    result.cpuSecs+=(Number(fields[11])+Number(fields[12]))/hz;
+    result.rssMiB+=Number(/^VmRSS:\s+(\d+)/m.exec(status)?.[1]??0)/1024;
+    const children=readFileSync('/proc/'+child+'/task/'+child+'/children','utf8').trim();
+    if(children)nodes.push(...children.split(/\s+/).map(Number));
+   }catch{if(child===pid)return null;}
+  }
+  return result;
  }
  const shutdown=async()=>{jitter.disable();await server.close();process.exit(0)};
  process.once('disconnect',shutdown);
@@ -101,14 +114,14 @@ if(process.argv[2]==='--internal-child'){
   if(mixed){
    const racers=sockets.slice(-2);
    for(const ws of racers){
-    let joined=false;
+    let joined=false,lastError='';
     for(let i=0;i<45&&!joined;i++){
      send(ws,{type:'move',zone:'town',x:36,y:0,z:-46,yaw:0,grounded:true,moving:false});
      const reply=expect(ws,m=>m.type==='paintballLobby'&&m.action==='join');
-     send(ws,{type:'paintballLobby',action:'join'});joined=(await reply).ok===true;
+     send(ws,{type:'paintballLobby',action:'join'});const response=await reply;joined=response.ok===true;lastError=response.error||'';
      if(!joined)await wait(250);
     }
-    assert.ok(joined,'Could not join the isolated Paintball match');
+    assert.ok(joined,'Could not join the isolated Paintball match: '+lastError);
    }
    const entries=racers.map(ws=>expect(ws,m=>m.type==='paintballMatch'&&m.action==='enter'&&m.ok,15000));
    for(const ws of racers)send(ws,{type:'paintballLobby',action:'ready',ready:true});
