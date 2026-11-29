@@ -16,6 +16,7 @@ var avatar: Node3D
 var animator: AnimationPlayer
 var look_pitch := -0.28
 var skating := false
+var _pending_skate_yaw := 0.0
 var skate := SKATE_MOTION.new()
 var rider: Node3D
 @onready var controls: Label = $PreviewHUD/Banner/Controls
@@ -97,6 +98,8 @@ func _set_skating(enabled: bool) -> void:
 	if skating == enabled:
 		return
 	skating = enabled
+	_pending_skate_yaw = 0.0
+	player.floor_max_angle = SKATE_MOTION.NORMAL_FLOOR_ANGLE
 	player.set_physics_process(not enabled)
 	player.velocity = Vector3.ZERO
 	player.jump_buffer = 0.0
@@ -131,7 +134,10 @@ func _physics_process(delta: float) -> void:
 		_reset_preview()
 	if skating:
 		var yaw_delta := skate.step(player, delta, _skate_command())
-		player.rotation.y = wrapf(player.rotation.y + yaw_delta, -PI, PI)
+		_pending_skate_yaw += yaw_delta
+		var camera_turn := clampf(_pending_skate_yaw, -7.5 * delta, 7.5 * delta)
+		_pending_skate_yaw -= camera_turn
+		player.rotation.y = wrapf(player.rotation.y + camera_turn, -PI, PI)
 		var grounded := player.is_on_floor()
 		var up := player.get_floor_normal() if grounded else Vector3.UP
 		rider.present(delta, skate.heading, up, 0.014, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded)

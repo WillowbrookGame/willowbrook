@@ -15,7 +15,9 @@ mesh = ExtResource("DeckMesh")
 [node name="Collision" type="CollisionShape3D" parent="Deck"]
 shape = ExtResource("DeckShape")
 
-[node name="Basin" type="StaticBody3D" parent="."]
+[node name="Basin" type="StaticBody3D" parent="." groups=["skate_transition"]]
+metadata/vert_launch_normal = 0.49
+metadata/vert_lift_bonus = 0.8
 
 [node name="Mesh" type="MeshInstance3D" parent="Basin"]
 mesh = ExtResource("BasinMesh")

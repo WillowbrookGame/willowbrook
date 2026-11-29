@@ -455,7 +455,7 @@ position = Vector3(0, 0, 0)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(8, 8, 8)
 
-[node name="Body" type="StaticBody3D" parent="HalfPipeCourt/NorthTransition"]
+[node name="Body" type="StaticBody3D" parent="HalfPipeCourt/NorthTransition" groups=["skate_transition"]]
 
 [node name="Collision" type="CollisionShape3D" parent="HalfPipeCourt/NorthTransition/Body"]
 scale = Vector3(8, 8, 8)
@@ -470,7 +470,7 @@ position = Vector3(0, 0, 0)
 rotation = Vector3(0, 0, 0)
 scale = Vector3(8, 8, 8)
 
-[node name="Body" type="StaticBody3D" parent="HalfPipeCourt/SouthTransition"]
+[node name="Body" type="StaticBody3D" parent="HalfPipeCourt/SouthTransition" groups=["skate_transition"]]
 
 [node name="Collision" type="CollisionShape3D" parent="HalfPipeCourt/SouthTransition/Body"]
 scale = Vector3(8, 8, 8)
