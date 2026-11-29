@@ -3,6 +3,7 @@ extends Node3D
 const PLAYER = preload("res://game/player.gd")
 const ZONE_GEOMETRY = preload("res://game/zone_geometry.gd")
 const TOWN := "res://game/town.tscn"
+const NEIGHBORHOOD := "res://game/home/neighborhood/neighborhood.tscn"
 const BEACH := "res://game/beach.tscn"
 const DIVE_DOOR := Vector3(-24.15,0,12.45)
 const DIVE_ROOM_SCENE := "res://game/scuba/shop.tscn"
@@ -1272,13 +1273,31 @@ func _enter_room_confirmed(target: Dictionary) -> void:
 	tree.set_meta("room_destination",str(target.id))
 	tree.set_meta("room_plot",int(target.get("plot",-1)))
 	if target.has("guestVariant"): tree.set_meta("room_guest_variant",target.guestVariant)
-	tree.set_meta("town_room_return",{"at":at + Vector3(0,0.04,side * 2.0),"yaw":PI if side > 0.0 else 0.0})
+	tree.set_meta("town_room_return",{"at":target.get("housingReturn",at + Vector3(0,0.04,side * 2.0)),"yaw":PI if side > 0.0 else 0.0})
+	if target.has("housingReturn"): tree.set_meta("neighborhood_resume_at_door",true)
 	_change_zone(ROOM)
 	if not changing:
 		tree.remove_meta("room_destination")
 		tree.remove_meta("room_plot")
 		tree.remove_meta("room_guest_variant")
 		tree.remove_meta("town_room_return")
+		if target.has("housingReturn"): tree.remove_meta("neighborhood_resume_at_door")
+
+
+func go_to_neighborhood(block: int) -> bool:
+	var account := _pets_account()
+	if changing or room_id!="bank" or account==null or block<0 or block>=account.neighborhood_count(): return false
+	var tree := get_tree()
+	var back: Dictionary = tree.get_meta("town_room_return",{"at":TOWN_ROUTES.SPAWN,"yaw":0.0})
+	if tree.has_meta("town_room_return"): tree.remove_meta("town_room_return")
+	tree.set_meta("neighborhood_town_return",back)
+	tree.set_meta("neighborhood_block",block)
+	_change_zone(NEIGHBORHOOD)
+	if not changing:
+		tree.set_meta("town_room_return",back)
+		tree.remove_meta("neighborhood_town_return")
+		tree.remove_meta("neighborhood_block")
+	return changing
 
 
 func go_to_town() -> void:
@@ -1290,7 +1309,7 @@ func go_to_town() -> void:
 		if room_id=="home" and account!=null and account.pets_available():
 			if account.has_method("home_visit_command") and account.home_visits_available(): account.home_visit_command("leave")
 			if guest_variant.is_empty(): account.pet_command("housing","leave")
-		_change_zone(TOWN)
+		_change_zone(NEIGHBORHOOD if room_id=="home" and get_tree().has_meta("neighborhood_resume_at_door") else TOWN)
 
 
 func can_open_network_menu() -> bool:

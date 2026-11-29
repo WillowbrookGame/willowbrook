@@ -41,7 +41,7 @@ func _before_close_panel() -> void:
 	if active_panel == "bank": feedback("Have a nice day!")
 
 func _on_room_service_success(action: String, operation: String) -> void:
-	if active_panel=="bank" and action=="housing" and operation=="claim": _bank_menu(false)
+	if active_panel=="bank" and action=="housing" and operation in ["claim","claimNeighborhood"]: _bank_menu(false)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player) or not is_instance_valid(host): return
@@ -117,6 +117,12 @@ func _online_bank(reset: bool,account: Node) -> void:
 	_open_panel("bank","Willow Bank","Play stars only. The 100-star starter mortgage has no upfront cost, interest, deadlines, fees, or penalties.",reset)
 	_label("You have %d saved stars." % account.saved_stars())
 	_hire_button("bank")
+	var block_count: int = account.neighborhood_count()
+	if block_count > 0:
+		var blocks := OptionButton.new()
+		for i in range(block_count): blocks.add_item("Neighborhood block %d" % (i+1),i)
+		fields.add_child(blocks)
+		_button("Visit neighborhood",func(): host.go_to_neighborhood(blocks.get_selected_id()))
 	var home: Dictionary = account.saved_home()
 	if not home.is_empty():
 		var mortgage: Dictionary = account.saved_mortgage()
@@ -159,6 +165,11 @@ func _online_bank(reset: bool,account: Node) -> void:
 	fields.add_child(plots)
 	var eligible: bool = account.eligible_for_home()
 	if not eligible: _label("Get hired for a regular job to qualify for a starter home.")
+	if plots.item_count==0 and account.neighborhood_available():
+		_label("Town is full. The next open neighborhood lot is available.")
+		var neighborhood_claim := _button("Apply for a neighborhood home",func(): _online_pet_action("housing","claimNeighborhood",null))
+		neighborhood_claim.disabled = not eligible
+		return
 	if plots.item_count==0: _label("No starter plots are available.")
 	var claim := _button("Apply for starter home",func(): _online_pet_action("housing","claim",plots.get_selected_id()))
 	claim.disabled = not eligible or plots.item_count==0

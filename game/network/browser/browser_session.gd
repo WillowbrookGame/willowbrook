@@ -134,6 +134,10 @@ func _accept_weather(packet: Variant) -> void:
 	_weather_kind = String(packet.weather)
 
 
+func _network_zone(candidate: String) -> bool:
+	return candidate == "neighborhood" or super._network_zone(candidate)
+
+
 func _send_pose() -> void:
 	var public_zone := _network_zone(zone) and is_instance_valid(_player) and _player.is_inside_tree()
 	var pos: Vector3 = _player.global_position if public_zone else Vector3.ZERO
@@ -141,6 +145,9 @@ func _send_pose() -> void:
 	var yaw := wrapf(motion.x,-PI,PI)
 	var moving := public_zone and motion.y > .0225
 	var packet := {"type":"move","zone":zone if public_zone else "private","x":pos.x,"y":pos.y,"z":pos.z,"yaw":yaw,"moving":moving,"grounded":not public_zone or _player.is_on_floor()}
+	if public_zone and zone=="neighborhood":
+		if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id"): return
+		packet.housingBlock = _bound.neighborhood_block_id()
 	if public_zone and is_instance_valid(_bound) and zone in ["bank","vet","salon","store","cafe","library"]:
 		var indoor_room := _bound.get("room") as Node
 		if is_instance_valid(indoor_room) and indoor_room.has_method("network_rest_pose") and indoor_room.network_rest_pose()=="sit":
@@ -228,6 +235,8 @@ func _on_web_message(m: Dictionary) -> void:
 		"world":
 			if not admitted:
 				return
+			if zone=="neighborhood" and m.get("zone")=="neighborhood":
+				if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or m.get("housingBlock")!=_bound.neighborhood_block_id(): return
 			_world_at = Time.get_ticks_msec()
 			_accept_weather(m.get("environment"))
 			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone=="town" else {}

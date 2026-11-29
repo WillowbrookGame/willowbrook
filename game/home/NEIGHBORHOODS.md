@@ -2,7 +2,7 @@
 
 The six existing Town homes retain their IDs, door locations and saved state.
 The hosted browser code now resolves those addresses from one catalog. No save
-migration, player-cap change or extra claimable lots are enabled for browser clients yet.
+migration, player-cap change or extra claimable lots are enabled on the normal server.
 
 ## Walkthrough preview
 
@@ -17,8 +17,9 @@ not claim homes, connect to the server, or write saves.
 The opt-in store allocates the first eight-lot block when Town is full, then
 fills its empty lots before opening another block. This is exercised by
 disposable store and WebSocket tests. The preview flag cannot be enabled on
-the private HTTPS family instance and is off by default. The Godot client
-does not yet offer neighborhood claims or travel.
+the private HTTPS family instance and is off by default. In the opt-in
+browser preview, the Bank offers an application once the six Town homes
+are claimed and lets players travel to an open block.
 The original six homes and their mortgages survive loading and adding blocks.
 An expanded save requires the opt-in store; restore the backup if rolling back
 to a build without neighborhood support.
@@ -26,7 +27,7 @@ to a build without neighborhood support.
 Run: `node game/network/browser/test_neighborhood_store.mjs` and
 `node game/network/browser/test_neighborhood_preview.mjs`.
 
-## Next slice: playable neighborhood
+## Playable preview and remaining release checks
 
 - Reuse the editable Godot neighborhood block: two rows of four lots around a
   small green, each with named door, safe exit, mailbox and yard markers.
@@ -72,3 +73,6 @@ the server concurrency setting.
 - [ ] Stop if regular players see disruption. Use tagged temporary bot accounts
       that do not claim lots. Disconnect them, remove only their test accounts
       and data, and verify existing family saves are unaffected.
+
+The Godot route test covers safe exits from both rows and the return to Town:
+`godot --headless --path . --script res://game/home/neighborhood/test_neighborhood_routes.gd`.

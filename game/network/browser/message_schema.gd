@@ -106,6 +106,7 @@ static func _home_address(home: Dictionary) -> bool:
 
 static func _pet_payload(progress: Dictionary) -> bool:
 	if not progress.has("pets"): return true
+	if progress.has("housingBlocks") and not _whole(progress.housingBlocks,0,13): return false
 	var ours: Variant = progress.pets
 	if not ours is Dictionary or not _rows(ours.get("owned"),20000,_pet_row): return false
 	if ours.get("activeId")!=null and not _text(ours.activeId,64): return false
