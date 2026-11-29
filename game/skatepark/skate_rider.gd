@@ -14,6 +14,8 @@ const PUSH_FINISH := Vector3(0.225, ANKLE_ABOVE_SOLE, 0.455)
 @onready var _board: Node3D = BOARD.instantiate()
 var model: Node3D
 var skeleton: Skeleton3D
+var _head := -1
+var _head_face_offset := Basis.IDENTITY
 var _wheels: Array[Node3D] = []
 var _lean := 0.0
 var _push_phase := 0.0
@@ -35,8 +37,11 @@ func _ready() -> void:
 	model.position.y = 0.015
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
+	_head = skeleton.find_bone("head")
+	var axes := (skeleton.global_basis.inverse() * model.global_basis).orthonormalized()
+	_head_face_offset = axes.inverse() * skeleton.get_bone_global_rest(_head).basis
 
-func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false, switched := false, board_attitude := Basis.IDENTITY, trick_weight := 0.0, trick := AIR_TRICKS.Trick.NONE) -> void:
+func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false, switched := false, board_attitude := Basis.IDENTITY, trick_weight := 0.0, trick := AIR_TRICKS.Trick.NONE, travel := Vector3.ZERO) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, heading).slide(ground_up).normalized()
 	var stance_yaw := PI if switched else 0.0
 	var target := air_attitude if use_air_attitude else Basis.looking_at(forward, ground_up) * Basis(Vector3.UP, stance_yaw)
@@ -67,7 +72,7 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 	# then let them travel slightly back as the push leg extends.
 	model.position = Vector3(0.116 * commitment, 0.015 - depth - 0.18 * commitment, lerpf(-0.145, 0.025, stride) * commitment * (-1.0 if switched else 1.0))
 	_bend("torso", -0.19 - depth * 3.0, 0.14 * _lean - 0.32 * commitment * (-1.0 if switched else 1.0), 0.18 + 0.16 * commitment)
-	_bend("head", 0.04, -0.06 * _lean + 0.18 * commitment, 0.66)
+	_look_along_travel(travel, heading)
 	_bend("arm-left", -0.21 - 0.32 * commitment, -0.32 + 0.25 * stride * commitment)
 	_bend("arm-right", 0.15 + 0.37 * commitment, 0.30 - 0.46 * stride * commitment)
 	_relax_elbow("left", 0.22 + commitment * 0.32 + trick_weight * 0.20)
@@ -93,6 +98,17 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 		_foot("right", rear.lerp(_push_ankle(phase), _push_weight), toe_yaw)
 	for wheel in _wheels:
 		wheel.rotate_x((-1.0 if not switched else 1.0) * speed * delta / (0.044 * BOARD_SCALE))
+
+func _look_along_travel(travel: Vector3, heading: float) -> void:
+	# Switch and airborne spins rotate the body, not the direction of travel.
+	# Use horizontal motion so the rider looks ahead rather than down at the deck.
+	var ahead := travel.slide(Vector3.UP)
+	if ahead.length_squared() < 0.16:
+		ahead = Vector3.FORWARD.rotated(Vector3.UP, heading)
+	var facing := Basis.looking_at(ahead.normalized(), Vector3.UP, true)
+	var parent := skeleton.get_bone_global_pose(skeleton.get_bone_parent(_head)).basis.orthonormalized()
+	var local := parent.inverse() * skeleton.global_basis.orthonormalized().inverse() * facing * _head_face_offset
+	skeleton.set_bone_pose_rotation(_head, local.get_rotation_quaternion())
 
 func _relax_elbow(side: String, angle: float) -> void:
 	var index := skeleton.find_bone("elbow-" + side)

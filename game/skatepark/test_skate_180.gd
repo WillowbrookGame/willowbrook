@@ -54,6 +54,7 @@ func _run_air(park: Node3D, area: String, sideways: bool, degrees := 180) -> voi
 	var key := "right" if area == "pool" else "left"
 	player.held[key] = true
 	var peak_spin := 0.0
+	var looks_while_spinning := true
 	var announced_in_air := false
 	var air_counts: Array[String] = []
 	var spin_goal := degrees if not sideways else (degrees + 90 if degrees > 180 else 90)
@@ -66,9 +67,13 @@ func _run_air(park: Node3D, area: String, sideways: bool, degrees := 180) -> voi
 		if park.trick_notice.visible and not air_counts.has(park.trick_notice.text):
 			air_counts.append(park.trick_notice.text)
 		peak_spin = maxf(peak_spin, absf(park.skate.air_spin))
+		var motion := player.get_real_velocity().slide(Vector3.UP)
+		if motion.length() > 0.8:
+			looks_while_spinning = looks_while_spinning and _face_forward(park.rider).dot(motion.normalized()) > 0.97
 		if peak_spin >= requested_turn:
 			player.held.erase(key)
 	player.held.clear()
+	_check(looks_while_spinning, area + " follows actual travel with the head during the spin")
 	_check(not announced_in_air, area + " does not award an airborne trick before wheels down")
 	if sideways:
 		_check(absf(peak_spin - requested_turn) < 0.22, area + " holds the partial spin without auto-finishing")
@@ -89,6 +94,8 @@ func _run_air(park: Node3D, area: String, sideways: bool, degrees := 180) -> voi
 	_check(peak_spin >= requested_turn and park.skating and player.is_on_floor() and park.skate.switch_stance == expected_switch
 		and park.trick_notice.visible and park.trick_notice.text == "%d° LANDED!" % degrees and not park.skate.bailed,
 		"%s banks a clean %d on contact" % [area, degrees])
+	_check(_face_forward(park.rider).dot(player.get_real_velocity().slide(Vector3.UP).normalized()) > 0.97,
+		area + " head already faces travel on the landing frame")
 	var landed := player.position
 	var roll := Vector3.FORWARD.rotated(Vector3.UP, park.skate.heading)
 	if area == "flat":
@@ -97,6 +104,8 @@ func _run_air(park: Node3D, area: String, sideways: bool, degrees := 180) -> voi
 	for i in 10:
 		await physics_frame
 	_check((player.position - landed).dot(roll) > 0.2, area + " continues rolling after the spin")
+	_check(_face_forward(park.rider).dot((player.position - landed).slide(Vector3.UP).normalized()) > 0.97,
+		area + " head still faces travel while rolling away")
 	var rider_normal: Vector3 = -park.rider.global_basis.z
 	_check(rider_normal.slide(Vector3.UP).normalized().dot(roll) * (-1.0 if expected_switch else 1.0) > 0.75, area + " rider keeps the proper stance without changing travel")
 	if area == "flat":
@@ -111,6 +120,13 @@ func _run_air(park: Node3D, area: String, sideways: bool, degrees := 180) -> voi
 		for i in 18:
 			await physics_frame
 		_check(park.skating and not park.skate.switch_stance, "A second clean flat 180 returns to regular stance")
+
+func _face_forward(rider: Node3D) -> Vector3:
+	var rig: Skeleton3D = rider.skeleton
+	var head := rig.find_bone("head")
+	var rest_forward: Vector3 = rig.global_basis.inverse() * rider.model.global_basis.z
+	var local_forward := rig.get_bone_global_rest(head).basis.inverse() * rest_forward
+	return (rig.global_basis * rig.get_bone_global_pose(head).basis * local_forward).normalized()
 
 func _check_wipeout_stages(park: Node3D) -> void:
 	var player: CharacterBody3D = park.player
