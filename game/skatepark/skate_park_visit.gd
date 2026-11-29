@@ -3,6 +3,7 @@ extends Node
 const QUEST := preload("res://game/skatepark/skate_quest.gd")
 const BENCH := preload("res://game/skatepark/skate_bench.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
+const CELEBRATION := preload("res://game/skatepark/board/board_claim_celebration.gd")
 const DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
 var park: Node3D
 var npc: Node3D
@@ -14,6 +15,7 @@ var planner: Control
 var _status := {}
 var _next_refresh := 0
 var _transitioning := false
+var celebration := CELEBRATION.new()
 
 func setup(host: Node3D) -> void:
 	park = host
@@ -91,7 +93,7 @@ func prompt() -> String:
 	return "Find Riley by the workbench"
 
 func interact() -> bool:
-	if modal_open() or _transitioning:
+	if modal_open() or _transitioning or celebration.active:
 		return true
 	match _target():
 		"exit":
@@ -118,6 +120,7 @@ func interact() -> bool:
 			if not _status.board.is_empty():
 				if QUEST.claim_board(self):
 					_refresh()
+					celebration.start(park)
 				else:
 					_card("Skate Workbench", "Could not save your pickup. Please try again.")
 			elif not _status.started or _status.parts != QUEST.ALL:
