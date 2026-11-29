@@ -2,6 +2,7 @@ extends Node3D
 ## Standalone desktop walkthrough for F6. The editable layout has no preview code.
 const BOARD_DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
 const SKATE_MOTION := preload("res://game/skatepark/skate_motion.gd")
+const SKATE_CAMERA := preload("res://game/skatepark/skate_camera.gd")
 const SKATE_RIDER := preload("res://game/skatepark/skate_rider.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 
@@ -20,6 +21,7 @@ var _bail_time := 0.0
 var _pending_skate_yaw := 0.0
 var skate := SKATE_MOTION.new()
 var rider: Node3D
+var _camera_orbit := SKATE_CAMERA.new()
 @onready var controls: Label = $PreviewHUD/Banner/Controls
 
 func _ready() -> void:
@@ -76,7 +78,6 @@ func _turn_view(relative: Vector2) -> void:
 
 func _apply_pitch() -> void:
 	pivot.rotation.x = clampf(look_pitch, -0.48, 0.14)
-	camera.rotation.x = look_pitch - pivot.rotation.x
 
 func _toggle_look() -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -163,13 +164,7 @@ func _physics_process(delta: float) -> void:
 		var clip := "walk" if walking else "idle"
 		if animator != null and animator.has_animation(clip) and animator.current_animation != clip:
 			animator.play(clip, 0.14)
-	# Keep the preview camera on the near side of park walls and props.
-	var start := pivot.global_position
-	var desired := pivot.to_global(Vector3(0, 0, 5.6))
-	var query := PhysicsRayQueryParameters3D.create(start, desired)
-	query.exclude = [player.get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	camera.position.z = 5.6 if hit.is_empty() else clampf(start.distance_to(hit.position) - 0.2, 0.25, 5.6)
+	_camera_orbit.update(camera, pivot, player, look_pitch - pivot.rotation.x, delta)
 
 func _bail() -> void:
 	_set_skating(false)
@@ -188,4 +183,5 @@ func _reset_preview() -> void:
 	player.velocity = Vector3.ZERO
 	player.rotation.y = 0.0
 	look_pitch = -0.28
+	_camera_orbit.reset()
 	_apply_pitch()
