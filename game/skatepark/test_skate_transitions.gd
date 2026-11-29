@@ -199,7 +199,7 @@ func _test_angled_air(park: Node3D, start_x: float, expect_bail: bool) -> void:
 	_check(not park.skate.vert_air, "Angled air ends on contact")
 	if expect_bail:
 		_check(player.position.x > 23.0 and park.skate.bailed and not park.skating, "Missing the end lands off the ramp and wipes out")
-		for i in 45:
+		for i in 84:
 			await physics_frame
 		_check(player.is_physics_processing() and park.avatar.rotation.z == 0.0, "Wipeout recovers to walking")
 	else:

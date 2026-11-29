@@ -69,6 +69,8 @@ func _run_air(park: Node3D, area: String, sideways: bool, degrees := 180) -> voi
 		_check(park.skate.sideways_bail and not park.skating and not park.trick_notice.visible,
 			area + " rejects wheels-down but sideways contact")
 		_check(park.controls.text.contains("Sideways"), area + " explains the wipeout")
+		if area == "flat":
+			await _check_wipeout_stages(park)
 		if degrees == 360:
 			_check(air_counts == ["180°", "360°"], "A sideways 450 shows the live count but never banks it")
 		return
@@ -103,6 +105,29 @@ func _run_air(park: Node3D, area: String, sideways: bool, degrees := 180) -> voi
 		for i in 18:
 			await physics_frame
 		_check(park.skating and not park.skate.switch_stance, "A second clean flat 180 returns to regular stance")
+
+func _check_wipeout_stages(park: Node3D) -> void:
+	var player: CharacterBody3D = park.player
+	var impact_at := player.position
+	var board: Node3D = park.rider._board
+	var model: Node3D = park.rider.model
+	var board_start := board.global_position
+	_check(park.wipeout.active() and park.rider.visible and not park.avatar.visible and not player.is_physics_processing(),
+		"The same rider remains visible and walking input is disabled at impact")
+	for i in 22:
+		await physics_frame
+	_check(park.wipeout.active() and absf(model.global_basis.y.normalized().y) < 0.4, "Rider tips over into the tumble")
+	_check(player.position.distance_to(impact_at) > 0.15 and player.position.distance_to(impact_at) < 1.05, "Rider slides a short, bounded distance")
+	_check(board.global_position.distance_to(board_start) > 0.38 and board.global_position.distance_to(player.global_position) > 0.3,
+		"Board slides away independently")
+	for i in 52:
+		await physics_frame
+	_check(not park.wipeout.active() and player.is_physics_processing() and park.avatar.visible and not park.rider.visible,
+		"Recovery restores walking and hides the loose board")
+	park._set_skating(true)
+	_check(park.rider._board.position.length() < 0.02 and park.rider.visible, "Remount restores the board under the rider")
+	park._reset_preview()
+	_check(not park.wipeout.active() and not park.rider.visible and park.avatar.visible, "Reset clears all wipeout state")
 
 func _check(ok: bool, what: String) -> void:
 	if not ok:
