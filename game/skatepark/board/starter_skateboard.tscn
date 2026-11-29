@@ -1,0 +1,38 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://game/skatepark/board/maple_deck.glb" id="deck"]
+[ext_resource type="PackedScene" path="res://game/skatepark/board/starter_truck.glb" id="truck"]
+[ext_resource type="PackedScene" path="res://game/skatepark/board/cream_wheel.glb" id="wheel"]
+
+[node name="StarterSkateboard" type="Node3D"]
+
+[node name="Deck" parent="." instance=ExtResource("deck")]
+position = Vector3(0, 0.106, 0)
+
+[node name="FrontTruck" parent="." instance=ExtResource("truck")]
+position = Vector3(0, 0.044, -0.265)
+
+[node name="RearTruck" parent="." instance=ExtResource("truck")]
+position = Vector3(0, 0.044, 0.265)
+rotation = Vector3(0, 3.141592653589793, 0)
+
+[node name="FrontLeftWheel" parent="." instance=ExtResource("wheel")]
+position = Vector3(-0.116, 0.044, -0.265)
+
+[node name="FrontRightWheel" parent="." instance=ExtResource("wheel")]
+position = Vector3(0.116, 0.044, -0.265)
+
+[node name="RearLeftWheel" parent="." instance=ExtResource("wheel")]
+position = Vector3(-0.116, 0.044, 0.265)
+
+[node name="RearRightWheel" parent="." instance=ExtResource("wheel")]
+position = Vector3(0.116, 0.044, 0.265)
+
+[node name="Nose" type="Marker3D" parent="."]
+position = Vector3(0, 0.11, -0.476)
+
+[node name="FrontFoot" type="Marker3D" parent="."]
+position = Vector3(0, 0.133, -0.16)
+
+[node name="RearFoot" type="Marker3D" parent="."]
+position = Vector3(0, 0.133, 0.17)

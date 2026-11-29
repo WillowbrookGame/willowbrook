@@ -1,5 +1,6 @@
 extends Node3D
 ## Standalone desktop walkthrough for F6. The editable layout has no preview code.
+const BOARD_DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 
 ## Local Y level for void recovery; keep below the lowest playable surface.
@@ -22,6 +23,7 @@ func _ready() -> void:
 	avatar.rotation.y = PI
 	player.add_child(avatar)
 	animator = AVATARS.animator(avatar)
+	$SkateParkLayout/Arrival/WorkbenchProp.add_child(BOARD_DISPLAY.instantiate())
 
 func _input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
