@@ -2,6 +2,7 @@ extends Node3D
 ## Standalone desktop walkthrough for F6. The editable layout has no preview code.
 const VISIT := preload("res://game/skatepark/skate_park_visit.gd")
 const QUEST := preload("res://game/skatepark/skate_quest.gd")
+const GAMEPAD := preload("res://game/gamepad_state.gd")
 const STICK := preload("res://game/movement_thumbstick.gd")
 const TOUCH := preload("res://game/touch_router.gd")
 const BOARD_DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
@@ -29,6 +30,10 @@ const AVATARS := preload("res://game/avatars/catalog.gd")
 @onready var spawn: Marker3D = $SkateParkLayout/Arrival/PlayerSpawn
 var visit: VISIT
 var _touches := TOUCH.new()
+var _gamepad := GAMEPAD.new()
+var _using_gamepad := false
+var _gamepad_blurred := false
+var _pad_grind_pending := false
 var _touch_hud: CanvasLayer
 var _touch_stick: STICK
 var _look_stick: STICK
@@ -54,6 +59,10 @@ var _camera_orbit := SKATE_CAMERA.new()
 @onready var controls: Label = $PreviewHUD/Banner/Controls
 
 func _ready() -> void:
+	_gamepad.follow_connected()
+	Input.joy_connection_changed.connect(_on_pad_connection)
+	get_window().focus_exited.connect(_suspend_pad)
+	get_window().focus_entered.connect(_resume_pad)
 	player.world_bounds = Vector2(64, 27)
 	player.jump_enabled = true
 	player.global_position = spawn.global_position
@@ -177,6 +186,13 @@ func _jump_action() -> void:
 		player.request_jump()
 
 func _input(event: InputEvent) -> void:
+	if GAMEPAD.accepts(event, true):
+		_route_pad(event)
+		get_viewport().set_input_as_handled()
+		return
+	if _using_gamepad and ((event is InputEventKey and event.pressed) or (event is InputEventScreenTouch and event.pressed)):
+		_using_gamepad = false
+		_update_controls()
 	if visit != null and visit.celebration.active:
 		get_viewport().set_input_as_handled()
 		return
@@ -237,6 +253,62 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R:
 				_reset_preview()
 
+func _route_pad(event: InputEvent) -> void:
+	var dialog := visit != null and visit.modal_open()
+	var blocked := _gamepad_blurred or wipeout.active() or (visit != null and visit.celebration.active)
+	var action := _gamepad.update(event, blocked, true, skating and not dialog)
+	if event.device != _gamepad.device:
+		return
+	if not blocked and not _using_gamepad and (event is InputEventJoypadButton or absf(event.axis_value) > GAMEPAD.DEADZONE):
+		_using_gamepad = true
+		_update_controls()
+	if dialog:
+		_gamepad.suspend()
+		player.gamepad_motion = Vector2.ZERO
+		if action == "skate_back" or action == "interact":
+			visit.close()
+		return
+	player.gamepad_motion = Vector2.ZERO if blocked else _gamepad.move()
+	if blocked:
+		return
+	if action == "skate_toggle":
+		if player.is_on_floor() and (not skating or (not skate.trick_air and not is_instance_valid(skate.grind.rail))):
+			if is_instance_valid(dropped_board):
+				_interact_requested = true
+			else:
+				_set_skating(not skating)
+	elif skating:
+		if action == "grind":
+			if skate.trick_air:
+				skate.request_grind(0.76)
+			elif skate.ollie_buffer > 0.0:
+				_pad_grind_pending = true
+		else:
+			skate.skate_pad_action(action)
+	elif action == "interact":
+		_interact_requested = true
+	elif action == "jump":
+		player.request_jump()
+
+func _suspend_pad() -> void:
+	_gamepad_blurred = true
+	_gamepad.suspend()
+	if is_instance_valid(player):
+		player.gamepad_motion = Vector2.ZERO
+
+func _resume_pad() -> void:
+	_gamepad_blurred = false
+
+func _on_pad_connection(id: int, connected: bool) -> void:
+	if connected:
+		_gamepad.follow_connected()
+	elif id == _gamepad.device:
+		_gamepad.detach_device(id)
+		player.gamepad_motion = Vector2.ZERO
+		_using_gamepad = false
+		_gamepad.follow_connected()
+		_update_controls()
+
 func _turn_view(relative: Vector2) -> void:
 	player.rotation.y = wrapf(player.rotation.y - relative.x * 0.003, -PI, PI)
 	look_pitch = clampf(look_pitch - relative.y * 0.003, -1.05, 0.65)
@@ -259,6 +331,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_touches.reset()
 		_release_look()
+		_suspend_pad()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_resume_pad()
 
 func _exit_tree() -> void:
 	_release_look()
@@ -267,6 +342,7 @@ func _set_skating(enabled: bool) -> void:
 	if skating == enabled or (enabled and (is_instance_valid(dropped_board) or (visit != null and not visit.has_board()))):
 		return
 	skating = enabled
+	_pad_grind_pending = false
 	_grind_meter.hide()
 	_pending_skate_yaw = 0.0
 	player.floor_max_angle = SKATE_MOTION.NORMAL_FLOOR_ANGLE
@@ -285,7 +361,9 @@ func _set_skating(enabled: bool) -> void:
 	_update_controls()
 
 func _update_controls() -> void:
-	if skating and _touch_hud != null:
+	if skating and _using_gamepad:
+		controls.text = "  A: ollie | RT: grind | Y: invert | LS click: step off\n  X / LB+X / RB+X: kickflip / heelflip / shove-it\n  B / LB+B: Indy / Melon | RB+A: jump out"
+	elif skating and _touch_hud != null:
 		controls.text = "  Stick up: push · Down: brake · Left/right: steer, spin, or balance"
 	elif skating:
 		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: spin\n  Z/X: flip | F: shove-it | V/B: grab | G: grind | A/D on rail: balance\n  Upper wall: Space queues lip ollie | Shift+Space exits | H: invert | C: look | R: reset"
@@ -293,7 +371,9 @@ func _update_controls() -> void:
 		var close: bool = dropped_board.can_pick_up(player)
 		controls.text = "  E: pick up your skateboard | R: reset" if close else "  Walk to your skateboard to pick it up | R: reset"
 	elif visit != null:
-		controls.text = "  " + visit.prompt() if _touch_hud != null else "  E: %s  |  WASD to walk · Right-click / C to look" % visit.prompt()
+		controls.text = ("  X: %s | LS click: mount" % visit.prompt()) if _using_gamepad else "  " + visit.prompt() if _touch_hud != null else "  E: %s  |  WASD to walk · Right-click / C to look" % visit.prompt()
+	elif _using_gamepad:
+		controls.text = "  LS click or X: ride | Left stick: move | Right stick: look"
 	else:
 		controls.text = "  E: ride starter board | WASD / arrows: walk | Space: hop\n  Right-click / C: mouse look | Esc: release | R: reset"
 
@@ -311,11 +391,15 @@ func _skate_command() -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	if visit != null and visit.celebration.active:
+		_gamepad.suspend()
+		player.gamepad_motion = Vector2.ZERO
 		if _touch_hud != null:
 			_touch_hud.hide()
 		visit.celebration.update(delta)
 		return
 	if visit != null and visit.modal_open():
+		_gamepad.suspend()
+		player.gamepad_motion = Vector2.ZERO
 		_grind_meter.hide()
 		if _touch_hud != null:
 			_touch_hud.hide()
@@ -331,8 +415,10 @@ func _physics_process(delta: float) -> void:
 		for button in _touch_tricks:
 			button.visible = skating
 			button.disabled = not skate.trick_air
-	if not _touches.look_motion.is_zero_approx():
-		_turn_view(_touches.look_motion * delta * 650.0)
+	var pad_look := _gamepad.look() if not _gamepad_blurred and not wipeout.active() else Vector2.ZERO
+	var combined_look := (_touches.look_motion + pad_look).limit_length()
+	if not combined_look.is_zero_approx():
+		_turn_view(combined_look * delta * 650.0)
 	if visit != null and not skating and not wipeout.active():
 		_update_controls()
 	if _interact_requested:
@@ -351,6 +437,10 @@ func _physics_process(delta: float) -> void:
 			_finish_wipeout()
 	elif skating:
 		var yaw_delta := skate.step(player, delta, _skate_command())
+		if _pad_grind_pending and skate.trick_air:
+			skate.request_grind(0.76)
+		if skate.trick_air or skate.ollie_buffer <= 0.0:
+			_pad_grind_pending = false
 		_pending_skate_yaw += yaw_delta
 		var camera_turn := clampf(_pending_skate_yaw, -7.5 * delta, 7.5 * delta)
 		_pending_skate_yaw -= camera_turn
@@ -426,6 +516,9 @@ func _interact() -> void:
 			_update_controls()
 		return
 	if not skating and visit != null and visit.interact():
+		if visit.modal_open() or visit.celebration.active:
+			_gamepad.suspend()
+			player.gamepad_motion = Vector2.ZERO
 		return
 	_set_skating(not skating)
 

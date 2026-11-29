@@ -111,15 +111,34 @@ func _consume_zone_input(event: InputEvent) -> bool:
 		return true
 	return false
 
+func _input(event: InputEvent) -> void:
+	if GAMEPAD.accepts(event, true) and not GAMEPAD.accepts(event):
+		_route_gamepad(event)
+		get_viewport().set_input_as_handled()
+		return
+	super._input(event)
+
 func _route_gamepad(event: InputEvent) -> void:
 	if not is_instance_valid(_guard_dialogue):
-		super._route_gamepad(event)
+		if town_skating == null or (not town_skating.riding and GAMEPAD.accepts(event)):
+			super._route_gamepad(event)
+			return
+		var blocked := _gamepad_input_blocked()
+		var skate_action := _gamepad.update(event, blocked, true, town_skating.riding)
+		player.gamepad_motion = Vector2.ZERO if blocked else _gamepad.move()
+		if skate_action == "skate_toggle":
+			town_skating.toggle(true)
+		elif town_skating.riding:
+			if skate_action == "grind":
+				town_skating.request_grind()
+			elif skate_action != "invert": # No vert features are authored in Town.
+				town_skating.motion.skate_pad_action(skate_action)
 		return
-	var action := _gamepad.update(event, _gamepad_blurred)
+	var action := _gamepad.update(event, _gamepad_blurred, true)
 	_gamepad.suspend()
 	if action == "interact" and not _guard_dialogue.action_label.is_empty():
 		_guard_dialogue.confirm()
-	elif action in ["jump", "interact"]:
+	elif action in ["jump", "interact", "skate_back"]:
 		_guard_dialogue.dismiss()
 
 

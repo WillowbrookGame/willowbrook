@@ -111,7 +111,7 @@ func fit_controls(blocked: bool) -> void:
 	if world.jump_button != null:
 		world.jump_button.text = "Ollie" if riding else "Jump"
 
-func toggle() -> void:
+func toggle(from_pad := false) -> void:
 	if world._world_input_blocked():
 		return
 	if riding:
@@ -144,7 +144,10 @@ func toggle() -> void:
 	rider.global_basis = Basis(Vector3.UP, motion.heading)
 	rider.show()
 	world.arena_avatar.hide()
-	show_notice("T / E: step off  |  Space: ollie  |  G: grind")
+	if from_pad:
+		show_notice("Left-stick click: step off | A: ollie | X: flip | B: grab | RT: grind", 3.6)
+	else:
+		show_notice("T / E: step off  |  Space: ollie  |  G: grind")
 
 func dismount() -> void:
 	if not riding:
