@@ -1,4 +1,5 @@
 extends SceneTree
+const RIDER := preload("res://game/skatepark/skate_rider.gd")
 const PREVIEW := preload("res://game/skatepark/skatepark_preview.tscn")
 var failures := 0
 
@@ -6,6 +7,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	_test_push_pose()
 	var park := PREVIEW.instantiate()
 	root.add_child(park)
 	await _ticks(14)
@@ -68,6 +70,36 @@ func _run() -> void:
 	if failures == 0:
 		print("SKATE_RIDE_PASSED")
 	quit(0 if failures == 0 else 1)
+
+func _test_push_pose() -> void:
+	var rider := RIDER.new()
+	root.add_child(rider)
+	var legs: Array[Vector3] = []
+	for phase: float in [0.0, 0.14, RIDER.PUSH_PLANT, 0.42, RIDER.PUSH_RELEASE, 0.79]:
+		rider._push_phase = phase
+		rider.present(0.0, 0.0, Vector3.UP, 0.0, 3.0, 0.0, true, false)
+		_check(_ankle_position(rider, "left").distance_to(rider._front_ankle) < 0.015, "Front foot stays planted through the push")
+		legs.append(_ankle_position(rider, "right"))
+	_check(legs[1].x > 0.15 and legs[1].y > 0.23, "Push foot clears the deck on the way out")
+	for i in range(2, 5):
+		_check(absf(legs[i].y - RIDER.ANKLE_ABOVE_SOLE) < 0.018, "Push foot stays at pavement height during the power stroke")
+	_check(legs[2].z < 0.0 and legs[3].z > legs[2].z + 0.15 and legs[4].z > legs[3].z + 0.15, "The grounded foot sweeps back in a full stroke")
+	_check(legs[5].y > 0.30, "Push foot lifts on the return swing")
+	for i in 45:
+		rider.present(1.0 / 60.0, 0.0, Vector3.UP, 0.0, 3.0, 0.0, false, false)
+	_check(_ankle_position(rider, "right").distance_to(legs[0]) < 0.015 and rider._push_phase == 0.0, "Coasting finishes the stroke without starting another")
+	rider._push_phase = 0.42
+	rider.present(0.0, 0.0, Vector3.UP, 0.0, 3.0, 0.0, true, false)
+	for i in 6:
+		rider.present(1.0 / 60.0, 0.0, Vector3.UP, 0.0, 3.0, 0.0, false, true)
+	_check(_ankle_position(rider, "right").distance_to(legs[0]) < 0.015, "An ollie brings both feet back to the board")
+	rider.free()
+
+func _ankle_position(rider: Node3D, side: String) -> Vector3:
+	var rig: Skeleton3D = rider.skeleton
+	rig.force_update_all_bone_transforms()
+	var origin := rig.get_bone_global_pose(rig.find_bone("ankle-" + side)).origin
+	return rider.to_local(rig.to_global(origin))
 
 func _ticks(count: int) -> void:
 	for i in count:
