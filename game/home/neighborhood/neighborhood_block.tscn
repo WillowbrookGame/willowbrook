@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://game/home/neighborhood/neighborhood_lot.tscn" id="Lot"]
+[ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/bench.gltf" id="Bench"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-large.glb" id="Tree"]
+
+[sub_resource type="StandardMaterial3D" id="Lawn"]
+albedo_color = Color(0.38, 0.60, 0.31, 1)
+roughness = 1.0
+[sub_resource type="StandardMaterial3D" id="Walk"]
+albedo_color = Color(0.72, 0.66, 0.51, 1)
+roughness = 1.0
+[sub_resource type="StandardMaterial3D" id="Green"]
+albedo_color = Color(0.46, 0.69, 0.33, 1)
+roughness = 1.0
+[sub_resource type="BoxMesh" id="Grass"]
+material = SubResource("Lawn")
+size = Vector3(88, 1, 60)
+[sub_resource type="BoxMesh" id="OuterWalk"]
+material = SubResource("Walk")
+size = Vector3(76, 0.035, 2.5)
+[sub_resource type="BoxMesh" id="EndWalk"]
+material = SubResource("Walk")
+size = Vector3(2.5, 0.035, 15)
+[sub_resource type="BoxMesh" id="GreenMesh"]
+material = SubResource("Green")
+size = Vector3(30, 0.045, 8)
+[sub_resource type="BoxMesh" id="CenterWalk"]
+material = SubResource("Walk")
+size = Vector3(3, 0.045, 8)
+[sub_resource type="BoxShape3D" id="GroundShape"]
+size = Vector3(88, 1, 60)
+
+[node name="NeighborhoodBlock" type="Node3D"]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+
+[node name="Grass" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Grass")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("GroundShape")
+
+[node name="NorthWalk" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, -7)
+mesh = SubResource("OuterWalk")
+
+[node name="SouthWalk" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 7)
+mesh = SubResource("OuterWalk")
+
+[node name="WestWalk" type="MeshInstance3D" parent="."]
+position = Vector3(-37, 0.012, 0)
+mesh = SubResource("EndWalk")
+
+[node name="EastWalk" type="MeshInstance3D" parent="."]
+position = Vector3(37, 0.012, 0)
+mesh = SubResource("EndWalk")
+
+[node name="VillageGreen" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 0)
+mesh = SubResource("GreenMesh")
+
+[node name="Crosswalk" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("CenterWalk")
+
+[node name="Lots" type="Node3D" parent="."]
+
+[node name="Lot01" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(-27, 0, -16)
+metadata/lot = 0
+
+[node name="Lot02" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(-9, 0, -16)
+metadata/lot = 1
+
+[node name="Lot03" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(9, 0, -16)
+metadata/lot = 2
+
+[node name="Lot04" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(27, 0, -16)
+metadata/lot = 3
+
+[node name="Lot05" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(-27, 0, 16)
+rotation = Vector3(0, 3.14159265, 0)
+metadata/lot = 4
+
+[node name="Lot06" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(-9, 0, 16)
+rotation = Vector3(0, 3.14159265, 0)
+metadata/lot = 5
+
+[node name="Lot07" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(9, 0, 16)
+rotation = Vector3(0, 3.14159265, 0)
+metadata/lot = 6
+
+[node name="Lot08" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(27, 0, 16)
+rotation = Vector3(0, 3.14159265, 0)
+metadata/lot = 7
+
+[node name="GreenTree1" parent="." instance=ExtResource("Tree")]
+position = Vector3(-9, 0, 1.8)
+scale = Vector3(5, 5, 5)
+
+[node name="GreenBench1" parent="." instance=ExtResource("Bench")]
+position = Vector3(-9, 0, -1.2)
+scale = Vector3(2.7, 2.7, 2.7)
+
+[node name="GreenTree2" parent="." instance=ExtResource("Tree")]
+position = Vector3(9, 0, 1.8)
+scale = Vector3(5, 5, 5)
+
+[node name="GreenBench2" parent="." instance=ExtResource("Bench")]
+position = Vector3(9, 0, -1.2)
+scale = Vector3(2.7, 2.7, 2.7)
+
+[node name="Arrival" type="Node3D" parent="."]
+
+[node name="PlayerSpawn" type="Marker3D" parent="Arrival"]
+position = Vector3(37, 0.12, 0)
+rotation = Vector3(0, 1.5707963, 0)
+
+[node name="TownReturn" type="Marker3D" parent="Arrival"]
+position = Vector3(42, 0.12, 0)
