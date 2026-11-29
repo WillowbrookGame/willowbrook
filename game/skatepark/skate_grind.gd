@@ -70,27 +70,34 @@ func capture(body: CharacterBody3D, motion: Vector3, board_axis: Vector3, delta:
 		var path := _path(candidate)
 		if path.size() < 2:
 			continue
-		var height := path[0].y + CLEARANCE
-		if here.y < height - 0.004 or next.y > height:
-			continue
-		var cross := here.lerp(next, clampf((here.y - height) / (here.y - next.y), 0.0, 1.0))
 		var cumulative := PackedFloat32Array([0.0])
 		for i in range(1, path.size()):
-			if absf(path[i].y - path[0].y) > 0.015:
-				break
 			cumulative.append(cumulative[-1] + path[i - 1].distance_to(path[i]))
-		if cumulative.size() != path.size():
-			continue
 		var limit := float(candidate.get_meta("grind_catch_width", MAX_SIDE))
 		for i in range(1, path.size()):
 			var span := cumulative[i] - cumulative[i - 1]
-			if span < 0.001:
+			var segment := path[i] - path[i - 1]
+			var flat := segment.slide(Vector3.UP)
+			if span < 0.001 or flat.length_squared() < 0.000001:
 				continue
-			var axis := (path[i] - path[i - 1]).normalized()
-			var travel_sign := 1.0 if axis.dot(travel) > 0.0 else -1.0
-			if absf(board_axis.dot(axis)) < ALIGNMENT or absf(travel.normalized().dot(axis)) < 0.78 or absf(travel.dot(axis)) < MIN_SPEED:
+			var axis := segment / span
+			var flat_axis := flat.normalized()
+			var travel_sign := 1.0 if flat_axis.dot(travel) > 0.0 else -1.0
+			if absf(board_axis.dot(flat_axis)) < ALIGNMENT or absf(travel.normalized().dot(flat_axis)) < 0.78 or absf(travel.dot(flat_axis)) < MIN_SPEED:
 				continue
-			var along := clampf((cross - path[i - 1]).dot(axis), 0.0, span)
+			# Intersect the descent with the line's local height. Project the
+			# approach onto the segment in XZ so banked/graduated rails work.
+			var along_here := (here - path[i - 1]).dot(flat) / flat.length_squared()
+			var along_next := (next - path[i - 1]).dot(flat) / flat.length_squared()
+			var over := here.y - (path[i - 1].y + segment.y * along_here + CLEARANCE)
+			var under := next.y - (path[i - 1].y + segment.y * along_next + CLEARANCE)
+			if over < -0.004 or under > 0.0 or over - under <= 0.00001:
+				continue
+			var cross := here.lerp(next, clampf(over / (over - under), 0.0, 1.0))
+			var projected := lerpf(along_here, along_next, clampf(over / (over - under), 0.0, 1.0))
+			if projected < -0.015 or projected > 1.015:
+				continue
+			var along := clampf(projected, 0.0, 1.0) * span
 			var offset := cumulative[i - 1] + along
 			var from_start := offset if travel_sign > 0.0 else cumulative[-1] - offset
 			if from_start < 0.05 or cumulative[-1] - from_start < 0.22:
