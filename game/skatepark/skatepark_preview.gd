@@ -3,6 +3,8 @@ extends Node3D
 const BOARD_DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
 const SKATE_MOTION := preload("res://game/skatepark/skate_motion.gd")
 const SKATE_CAMERA := preload("res://game/skatepark/skate_camera.gd")
+const LOOSE_BOARD := preload("res://game/skatepark/skate_loose_board.gd")
+const RAGDOLL := preload("res://game/skatepark/skate_ragdoll.gd")
 const SKATE_WIPEOUT := preload("res://game/skatepark/skate_wipeout.gd")
 const SKATE_RIDER := preload("res://game/skatepark/skate_rider.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
@@ -21,6 +23,8 @@ var animator: AnimationPlayer
 var look_pitch := -0.28
 var skating := false
 var wipeout := SKATE_WIPEOUT.new()
+var dropped_board: RigidBody3D
+var _interact_requested := false
 var _trick_notice_time := 0.0
 var _pending_skate_yaw := 0.0
 var skate := SKATE_MOTION.new()
@@ -66,8 +70,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				_release_look()
 			KEY_E:
-				if player.is_on_floor() and not wipeout.active():
-					_set_skating(not skating)
+				if not wipeout.active():
+					_interact_requested = true
 			KEY_SPACE:
 				if skating:
 					skate.ollie(event.shift_pressed)
@@ -102,7 +106,7 @@ func _exit_tree() -> void:
 	_release_look()
 
 func _set_skating(enabled: bool) -> void:
-	if skating == enabled:
+	if skating == enabled or (enabled and is_instance_valid(dropped_board)):
 		return
 	skating = enabled
 	_pending_skate_yaw = 0.0
@@ -114,6 +118,7 @@ func _set_skating(enabled: bool) -> void:
 		wipeout.finish(rider)
 		skate.begin(player.rotation.y)
 		rider.reset_push()
+		rider._board.show()
 		rider.global_basis = Basis(Vector3.UP, skate.heading)
 		rider.present(0.0, skate.heading, Vector3.UP, 0.0, 0.0, 0.0, false, false)
 	avatar.visible = not enabled
@@ -123,6 +128,9 @@ func _set_skating(enabled: bool) -> void:
 func _update_controls() -> void:
 	if skating:
 		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: spin\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
+	elif is_instance_valid(dropped_board):
+		var close: bool = dropped_board.can_pick_up(player)
+		controls.text = "  E: pick up your skateboard | R: reset" if close else "  Walk to your skateboard to pick it up | R: reset"
 	else:
 		controls.text = "  E: ride starter board | WASD / arrows: walk | Space: hop\n  Right-click / C: mouse look | Esc: release | R: reset"
 
@@ -139,6 +147,9 @@ func _skate_command() -> Vector2:
 	return Vector2(clampf(motion.x, -1.0, 1.0), clampf(motion.y, -1.0, 1.0))
 
 func _physics_process(delta: float) -> void:
+	if _interact_requested:
+		_interact_requested = false
+		_interact()
 	if _trick_notice_time > 0.0:
 		_trick_notice_time = maxf(0.0, _trick_notice_time - delta)
 		trick_notice.visible = _trick_notice_time > 0.0
@@ -172,6 +183,9 @@ func _physics_process(delta: float) -> void:
 		if skate.bailed:
 			_bail()
 	else:
+		if is_instance_valid(dropped_board):
+			_recover_lost_board()
+			_update_controls()
 		var motion := player.get_real_velocity()
 		motion.y = 0.0
 		var walking := motion.length_squared() > 0.18
@@ -185,6 +199,7 @@ func _physics_process(delta: float) -> void:
 
 func _bail() -> void:
 	wipeout.start(player, rider, skate.bail_impact, skate.bail_surface_normal, skate.bail_spin, use_physics_ragdoll)
+	_drop_board()
 	_set_skating(false)
 	player.set_physics_process(false)
 	avatar.hide()
@@ -192,6 +207,42 @@ func _bail() -> void:
 	_trick_notice_time = 0.0
 	trick_notice.hide()
 	controls.text = "  Sideways landing! Getting back up..." if skate.sideways_bail else "  Wipeout! Getting back up..."
+
+func _interact() -> void:
+	if wipeout.active() or not player.is_on_floor():
+		return
+	if is_instance_valid(dropped_board):
+		if dropped_board.try_pick_up(player):
+			dropped_board = null
+			_update_controls()
+		return
+	_set_skating(not skating)
+
+func _drop_board() -> void:
+	var normal: Vector3 = skate.bail_surface_normal
+	var impact: Vector3 = skate.bail_impact
+	var compression := minf(impact.dot(normal), 0.0)
+	var tangent := (impact - normal * compression).slide(Vector3.UP)
+	var side := wipeout.direction.cross(Vector3.UP)
+	var speed := RAGDOLL.soft_limit(tangent.length() * 0.9, 5.8, 8.2)
+	var at: Transform3D = rider._board.global_transform
+	# Seed the impact once and let gravity and park collisions do the rest.
+	var lift := clampf(1.25 - compression * 0.11, 1.25, 2.4)
+	at.origin = player.global_position + Vector3.UP * 0.27 + normal * 0.18
+	var launch := wipeout.direction * speed + side * (0.5 + 0.1 * speed) + Vector3.UP * lift
+	var spin: Vector3 = skate.bail_spin * 0.65 + side * (3.0 + 0.35 * speed)
+	dropped_board = LOOSE_BOARD.new()
+	dropped_board.drop(self, player, at, launch, spin)
+	rider._board.hide()
+
+func _recover_lost_board() -> void:
+	var at := dropped_board.global_position
+	if at.y > void_reset_y and absf(at.x) <= player.world_bounds.x and absf(at.z) <= player.world_bounds.y:
+		return
+	dropped_board.queue_free()
+	dropped_board = LOOSE_BOARD.new()
+	var safe := spawn.global_position + Vector3(1.0, 0.12, -1.0)
+	dropped_board.drop(self, player, Transform3D(Basis.IDENTITY, safe), Vector3.ZERO, Vector3.ZERO)
 
 func _finish_wipeout() -> void:
 	avatar.rotation.y = atan2(wipeout.direction.x, wipeout.direction.z) - player.rotation.y
@@ -203,6 +254,10 @@ func _finish_wipeout() -> void:
 	_update_controls()
 
 func _reset_preview() -> void:
+	_interact_requested = false
+	if is_instance_valid(dropped_board):
+		dropped_board.queue_free()
+		dropped_board = null
 	_trick_notice_time = 0.0
 	trick_notice.hide()
 	wipeout.finish(rider)

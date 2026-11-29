@@ -304,7 +304,7 @@ func _space(shift: bool) -> void:
 	Input.parse_input_event(released)
 
 func _start(park: Node3D, spot: Vector3, yaw: float, pace: float) -> void:
-	park._set_skating(false)
+	park._reset_preview()
 	var player: CharacterBody3D = park.player
 	player.held.clear()
 	player.position = spot
