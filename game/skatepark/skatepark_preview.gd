@@ -36,6 +36,7 @@ var _look_stick: STICK
 var _touch_action: Button
 var _touch_jump: Button
 var _touch_grind: Button
+var _touch_invert: Button
 var _touch_tricks: Array[Button] = []
 var avatar: Node3D
 var animator: AnimationPlayer
@@ -119,6 +120,18 @@ func _build_touch_hud() -> void:
 	_touch_grind.pressed.connect(func():
 		if skating: skate.request_grind())
 	_touch_grind.hide()
+	_touch_invert = Button.new()
+	_touch_invert.text = "Invert"
+	_touch_invert.focus_mode = Control.FOCUS_NONE
+	_touch_hud.add_child(_touch_invert)
+	_touch_invert.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_touch_invert.offset_left = -44.0
+	_touch_invert.offset_right = 44.0
+	_touch_invert.offset_top = -296.0
+	_touch_invert.offset_bottom = -250.0
+	_touch_invert.pressed.connect(func():
+		if skating: skate.request_invert())
+	_touch_invert.hide()
 	_touches.configure(_touch_hud, player, _touch_jump, _jump_action, _touch_stick, _look_stick)
 
 func _build_touch_tricks() -> void:
@@ -211,6 +224,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				if skating:
 					skate.request_trick(TRICK_KEYS[event.physical_keycode])
 					get_viewport().set_input_as_handled()
+			KEY_H:
+				if skating:
+					skate.request_invert()
+					get_viewport().set_input_as_handled()
 			KEY_G:
 				if skating:
 					skate.request_grind()
@@ -269,7 +286,7 @@ func _update_controls() -> void:
 	if skating and _touch_hud != null:
 		controls.text = "  Stick up: push · Down: brake · Left/right: steer, spin, or balance"
 	elif skating:
-		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: spin\n  Z/X: flip | F: shove-it | V/B: grab | G: grind | A/D on rail: balance\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
+		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: spin\n  Z/X: flip | F: shove-it | V/B: grab | G: grind | A/D on rail: balance\n  Upper wall: Space queues lip ollie | Shift+Space exits | H: invert | C: look | R: reset"
 	elif is_instance_valid(dropped_board):
 		var close: bool = dropped_board.can_pick_up(player)
 		controls.text = "  E: pick up your skateboard | R: reset" if close else "  Walk to your skateboard to pick it up | R: reset"
@@ -300,6 +317,8 @@ func _physics_process(delta: float) -> void:
 		_touch_hud.show()
 		_touch_action.text = "Step off" if skating else "Interact"
 		_touch_jump.text = "Ollie" if skating else "Jump"
+		_touch_invert.visible = skating
+		_touch_invert.disabled = (skate.trick_air and not skate.vert_air) or skate.invert.active
 		_touch_grind.visible = skating
 		_touch_grind.disabled = not skate.trick_air
 		for button in _touch_tricks:
@@ -341,6 +360,8 @@ func _physics_process(delta: float) -> void:
 		if not skate.bailed:
 			var height := -0.067 if grinding else 0.014
 			rider.present(delta, skate.heading, up, height, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance, skate.air_tricks.board_basis(), skate.air_tricks.pose_weight(), skate.air_tricks.active, player.get_real_velocity(), grinding, skate.grind.balance)
+			if skate.invert.active:
+				rider.present_invert(skate.invert.anchor, skate.invert.outward, skate.trick_basis(), skate.invert.pose_weight())
 		if skate.trick_air or grinding:
 			_trick_notice_time = 0.0
 			var label: String = skate.live_trick_label()

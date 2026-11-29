@@ -1,5 +1,6 @@
 extends RefCounted
 ## Arcade movement for the standalone preview. Only authored transitions allow vert airs.
+const INVERT := preload("res://game/skatepark/skate_invert.gd")
 const GRIND := preload("res://game/skatepark/skate_grind.gd")
 const AIR_TRICKS := preload("res://game/skatepark/skate_air_tricks.gd")
 const POOL_RIM := preload("res://game/skatepark/pool/pool_rim.gd")
@@ -30,7 +31,8 @@ var _air_inward := Vector3.ZERO
 var trick_air := false
 var air_tricks := AIR_TRICKS.new()
 var grind := GRIND.new()
-var _grind_chain := ""
+var invert := INVERT.new()
+var _linked_tricks := ""
 var _grind_distance := 0.0
 var incomplete_board_bail := false
 var grind_balance_bail := false
@@ -71,8 +73,9 @@ func begin(yaw: float) -> void:
 	vert_air = false
 	trick_air = false
 	grind.reset()
+	invert.reset()
 	grind_balance_bail = false
-	_grind_chain = ""
+	_linked_tricks = ""
 	_grind_distance = 0.0
 	air_tricks.reset()
 	air_tricks.reversed = false
@@ -103,11 +106,15 @@ func ollie(jump_out := false) -> void:
 	_want_exit = jump_out
 
 func request_trick(trick: int) -> bool:
-	return trick_air and air_tricks.request(trick)
+	return trick_air and not invert.active and air_tricks.request(trick)
 
 func request_grind() -> void:
-	if trick_air and grind.rail == null:
+	if trick_air and not invert.active and grind.rail == null:
 		grind.buffer = 0.45
+
+func request_invert() -> void:
+	if grind.rail == null and (vert_air or not trick_air):
+		invert.request()
 
 func _join_tricks(first: String, second: String) -> String:
 	if first.is_empty():
@@ -117,9 +124,11 @@ func _join_tricks(first: String, second: String) -> String:
 	return first + " + " + second
 
 func live_trick_label() -> String:
+	if invert.active:
+		return _join_tricks(_linked_tricks, "Invert")
 	if grind.rail != null:
-		return _join_tricks(_grind_chain, "50-50 Grind")
-	return _join_tricks(_grind_chain, trick_label(completed_spin_degrees(), air_tricks.live_label()))
+		return _join_tricks(_linked_tricks, "50-50 Grind")
+	return _join_tricks(_linked_tricks, trick_label(completed_spin_degrees(), air_tricks.live_label()))
 
 func trick_label(degrees: int, board_tricks: String) -> String:
 	if degrees == 0:
@@ -133,6 +142,15 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	landed_spin_degrees = 0
 	air_tricks.landed = ""
 	grind.tick(delta)
+	invert.tick(delta)
+	if invert.active:
+		# Pause the existing vert trajectory, not the entire world. Resume
+		# with the same momentum after the board and rider have untucked.
+		ollie_buffer = 0.0
+		if invert.advance(delta):
+			return 0.0
+		body.velocity = invert.carried_velocity
+		_linked_tricks = _join_tricks(_linked_tricks, "Invert")
 	if is_instance_valid(grind.rail):
 		_step_grind(body, delta, command.x)
 		return angle_difference(old_heading, heading)
@@ -174,8 +192,10 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			var target := 0.0 if vertical > 0.0 else 2.35
 			var acceleration := 22.0 if vertical > 0.0 else 14.0
 			_vert_drift += _air_inward * (move_toward(inward_speed, target, acceleration * delta) - inward_speed)
-		_spin_step(command.x, delta)
 		body.velocity = _vert_drift + Vector3.UP * vertical
+		if _try_invert(body):
+			return angle_difference(old_heading, heading)
+		_spin_step(command.x, delta)
 		if _try_grind(body, delta):
 			return angle_difference(old_heading, heading)
 		if vertical < 0.0:
@@ -303,6 +323,40 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		speed *= clampf(along_wall, 0.14, 1.0)
 	return angle_difference(old_heading, heading)
 
+func _try_invert(body: CharacterBody3D) -> bool:
+	if invert.used or invert.buffer <= 0.0 or exit_air or not is_instance_valid(_air_face):
+		return false
+	if absf(air_spin) > 0.16 or not air_tricks.live_label().is_empty():
+		return false
+	var here := body.global_position
+	var plant := Vector3.ZERO
+	var inward := _air_inward
+	if _air_face.has_meta("pool_lip"):
+		var rim := _sample_pool(here)
+		if rim.entrance >= 0.82 or rim.inset < -0.12:
+			return false
+		var edge: Vector2 = rim.edge
+		plant = _air_face.to_global(Vector3(edge.x, 0.0, edge.y))
+		inward = rim.inward
+	else:
+		var lip := _air_face.get_parent().get_node_or_null("CopingGrind")
+		if lip == null:
+			return false
+		var start := (lip.get_node("GrindStart") as Marker3D).global_position
+		var end := (lip.get_node("GrindEnd") as Marker3D).global_position
+		var span := end - start
+		var t := (here - start).dot(span) / span.length_squared() if span.length_squared() > 0.01 else -1.0
+		if t < 0.04 or t > 0.96:
+			return false
+		plant = start + span * t
+	var distance := (here - plant).slide(Vector3.UP)
+	if distance.length() > 1.45 or distance.dot(inward) < -0.15 or absf(plant.y - here.y) > 0.40:
+		return false
+	invert.start(plant, -inward.normalized(), body.velocity)
+	grind.buffer = 0.0
+	body.velocity = Vector3.ZERO
+	return true
+
 func _try_grind(body: CharacterBody3D, delta: float) -> bool:
 	var spin_ready := absf(air_spin - roundf(air_spin / PI) * PI) <= MAX_LANDING_YAW_ERROR
 	if not spin_ready or not air_tricks.can_land() or not grind.capture(body, body.velocity, -trick_basis().z, delta):
@@ -323,7 +377,7 @@ func _attach_grind(body: CharacterBody3D) -> void:
 	_clear_lip_ollie()
 	_coping_pop_y = INF
 	air_tricks.finish(true)
-	_grind_chain = _join_tricks(_grind_chain, trick_label(landed_spin_degrees, air_tricks.landed))
+	_linked_tricks = _join_tricks(_linked_tricks, trick_label(landed_spin_degrees, air_tricks.landed))
 	landed_spin_degrees = 0
 	air_tricks.landed = ""
 	_grind_distance = 0.0
@@ -348,7 +402,7 @@ func _step_grind(body: CharacterBody3D, delta: float, balance_input: float) -> v
 			_record_impact(forward * speed + side * 2.5, Vector3.UP)
 			bail_spin = forward * 3.0 * signf(grind.balance)
 			grind.reset()
-			_grind_chain = ""
+			_linked_tricks = ""
 			speed = 0.0
 			return
 		var distance := minf(speed * delta, grind.remaining)
@@ -366,11 +420,11 @@ func _step_grind(body: CharacterBody3D, delta: float, balance_input: float) -> v
 		# A foreign collider on the rail ends the combo instead of clipping
 		# through the object or leaving the rider stuck in grind state.
 		grind.reset()
-		_grind_chain = ""
+		_linked_tricks = ""
 		speed = 0.0
 		return
 	if _grind_distance >= 0.28:
-		_grind_chain = _join_tricks(_grind_chain, "50-50 Grind")
+		_linked_tricks = _join_tricks(_linked_tricks, "50-50 Grind")
 	grind.reset()
 	_begin_air(Basis.looking_at(forward.slide(Vector3.UP).normalized(), Vector3.UP))
 	_flat_air_drift = forward.slide(Vector3.UP) * speed
@@ -384,6 +438,7 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 	_air_face = face
 	_air_inward = down
 	_air_time = 0.0
+	invert.used = false
 	var lip_up := body.get_floor_normal()
 	var incline := forward.slide(lip_up).normalized()
 	_begin_air(Basis.looking_at(incline, lip_up))
@@ -442,11 +497,12 @@ func _finish_board_tricks() -> void:
 	bailed = bailed or incomplete_board_bail
 	if bailed:
 		landed_spin_degrees = 0
+	invert.reset()
 	air_tricks.finish(not bailed)
-	if not bailed and not _grind_chain.is_empty():
-		air_tricks.landed = _join_tricks(_grind_chain, trick_label(landed_spin_degrees, air_tricks.landed))
+	if not bailed and not _linked_tricks.is_empty():
+		air_tricks.landed = _join_tricks(_linked_tricks, trick_label(landed_spin_degrees, air_tricks.landed))
 		landed_spin_degrees = 0
-	_grind_chain = ""
+	_linked_tricks = ""
 
 func _record_impact(velocity: Vector3, support: Vector3) -> void:
 	bail_impact = velocity

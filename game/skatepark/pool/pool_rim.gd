@@ -48,4 +48,4 @@ func sample(point: Vector2) -> Dictionary:
 	# A central derivative gives continuous tangent turns across baked segments.
 	var tangent := (edge_at(angle + 0.012) - edge_at(angle - 0.012)).normalized()
 	var inward := Vector2(-tangent.y, tangent.x)
-	return {"tangent": tangent, "inward": inward, "inset": (point - nearest).dot(inward), "entrance": entrance_at(angle)}
+	return {"edge": nearest, "tangent": tangent, "inward": inward, "inset": (point - nearest).dot(inward), "entrance": entrance_at(angle)}
