@@ -1,0 +1,96 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="civic"]
+
+[sub_resource type="StandardMaterial3D" id="blue"]
+albedo_color = Color(0.105, 0.32, 0.41, 1)
+
+[sub_resource type="StandardMaterial3D" id="sand"]
+albedo_color = Color(0.71, 0.54, 0.32, 1)
+
+[sub_resource type="BoxMesh" id="post"]
+material = SubResource("blue")
+size = Vector3(0.34, 2.95, 0.44)
+
+[sub_resource type="BoxMesh" id="sign"]
+material = SubResource("blue")
+size = Vector3(4.95, 0.78, 0.45)
+
+[sub_resource type="BoxMesh" id="wing"]
+material = SubResource("sand")
+size = Vector3(3.0, 0.85, 0.36)
+
+[sub_resource type="BoxShape3D" id="post_shape"]
+size = Vector3(0.34, 2.95, 0.44)
+
+[sub_resource type="BoxShape3D" id="wing_shape"]
+size = Vector3(3.0, 0.85, 0.36)
+
+[node name="SkateEntrance" type="Node3D"]
+
+[node name="Gate" type="Marker3D" parent="."]
+position = Vector3(0, 0.08, -0.65)
+
+[node name="Return" type="Marker3D" parent="."]
+position = Vector3(0, 0.13, -3.0)
+
+[node name="Arch" type="StaticBody3D" parent="."]
+
+[node name="LeftPost" type="MeshInstance3D" parent="Arch"]
+position = Vector3(-2.21, 1.475, 0)
+mesh = SubResource("post")
+
+[node name="LeftPostCollision" type="CollisionShape3D" parent="Arch"]
+position = Vector3(-2.21, 1.475, 0)
+shape = SubResource("post_shape")
+
+[node name="RightPost" type="MeshInstance3D" parent="Arch"]
+position = Vector3(2.21, 1.475, 0)
+mesh = SubResource("post")
+
+[node name="RightPostCollision" type="CollisionShape3D" parent="Arch"]
+position = Vector3(2.21, 1.475, 0)
+shape = SubResource("post_shape")
+
+[node name="Header" type="MeshInstance3D" parent="Arch"]
+position = Vector3(0, 2.85, 0)
+mesh = SubResource("sign")
+
+[node name="SignArt" parent="Arch" instance=ExtResource("civic")]
+position = Vector3(0, 2.85, -0.228)
+rotation = Vector3(0, 3.141593, 0)
+scale = Vector3(4.83, 0.72, 0.12)
+
+[node name="ParkName" type="Label3D" parent="Arch"]
+position = Vector3(0, 2.85, -0.305)
+rotation = Vector3(0, 3.141593, 0)
+text = "WILLOWBROOK SKATE PARK"
+font_size = 55
+pixel_size = 0.0048
+modulate = Color(1, 0.95, 0.80, 1)
+outline_size = 5
+
+[node name="LeftWall" type="MeshInstance3D" parent="Arch"]
+position = Vector3(-3.88, 0.425, 0)
+mesh = SubResource("wing")
+
+[node name="LeftWallCollision" type="CollisionShape3D" parent="Arch"]
+position = Vector3(-3.88, 0.425, 0)
+shape = SubResource("wing_shape")
+
+[node name="RightWall" type="MeshInstance3D" parent="Arch"]
+position = Vector3(3.88, 0.425, 0)
+mesh = SubResource("wing")
+
+[node name="RightWallCollision" type="CollisionShape3D" parent="Arch"]
+position = Vector3(3.88, 0.425, 0)
+shape = SubResource("wing_shape")
+
+[node name="DeckSpot" type="Marker3D" parent="."]
+position = Vector3(61.5, 0.13, -68.0)
+
+[node name="TrucksSpot" type="Marker3D" parent="."]
+position = Vector3(24, 0.13, -1.5)
+
+[node name="WheelsSpot" type="Marker3D" parent="."]
+position = Vector3(108.5, 0.13, 0.6)

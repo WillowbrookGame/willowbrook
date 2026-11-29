@@ -524,7 +524,7 @@ outline_size = 5
 position = Vector3(0, 0.13, 23.1)
 
 [node name="TownReturn" type="Marker3D" parent="Arrival"]
-position = Vector3(-2, 0.04, 24)
+position = Vector3(0, 0.04, 22.6)
 
 [node name="GateInteraction" type="Marker3D" parent="Arrival"]
 position = Vector3(0, 0.04, 20.8)

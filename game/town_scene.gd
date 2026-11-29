@@ -5,6 +5,10 @@ const ARENA := "res://game/arena.tscn"
 const TOWN_LAYOUT = preload("res://game/town_layout.gd")
 
 
+const SKATE_TOWN := preload("res://game/skatepark/skate_town.gd")
+const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
+var skate_town: SKATE_TOWN
+
 var paintball_lobby_view: Node
 
 
@@ -32,6 +36,10 @@ func _build_town() -> void:
 
 
 func _build_town_features(hud: CanvasLayer) -> void:
+	skate_town = SKATE_TOWN.new()
+	skate_town.name = "SkateTownQuest"
+	add_child(skate_town)
+	skate_town.setup(self, hud)
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -54,7 +62,18 @@ func _build_town_features(hud: CanvasLayer) -> void:
 		vehicles.dialog_closed.connect(_on_beach_dialog_closed)
 
 
+func _town_extra_prompt() -> String:
+	return skate_town.prompt() if skate_town != null else ""
+
+func _town_extra_interact() -> bool:
+	return skate_town != null and skate_town.interact()
+
 func _setup_zone_player() -> void:
+	if get_tree().has_meta(SKATE_QUEST.RETURN):
+		get_tree().remove_meta(SKATE_QUEST.RETURN)
+		player.position = $TownLayout/TownScenery/Recreation/SkateEntrance/Return.global_position
+		look_yaw = 0.0
+		player.rotation.y = look_yaw
 	if get_tree().has_meta("paintball_town_return"):
 		get_tree().remove_meta("paintball_town_return")
 		player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
