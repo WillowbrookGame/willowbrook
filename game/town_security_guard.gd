@@ -4,7 +4,7 @@ const NAVIGATION := preload("res://game/town_patrol_navigation.gd")
 const DRESSABLE := preload("res://game/avatars/outfits/dressable_guard.gd")
 @export_enum("security", "casual", "base") var initial_outfit := "security"
 @export var speed := 2.2
-@export var pause_seconds := 0.65
+@export var pause_seconds := 2.0
 var character: DRESSABLE
 var waypoint := 0
 var completed_laps := 0
@@ -12,6 +12,7 @@ var _points: Array[Vector3] = []
 var _wait := 0.0
 var _time_blocked := 0.0
 var _navigation := NAVIGATION.new()
+var _route_rng := RandomNumberGenerator.new()
 var _path := PackedVector3Array()
 var _leg_cursor := 0
 var _route_dirty := true
@@ -66,8 +67,13 @@ func _physics_process(delta: float) -> void:
 	if speaking:
 		_face(_speaker.global_position - global_position, delta)
 	else:
+		if _rebuild_grid and _points.size() >= 2:
+			_navigation.begin_scan(self, global_position, _points[waypoint], _points[0].y)
+			_rebuild_grid = false
+		if _navigation.scanning():
+			_navigation.scan_step(get_world_3d().direct_space_state)
 		_wait = maxf(0.0, _wait - delta)
-		if _wait <= 0.0:
+		if _wait <= 0.0 and not _navigation.scanning():
 			desired = _patrol_velocity(delta)
 	velocity.x = desired.x
 	velocity.z = desired.z
@@ -90,10 +96,7 @@ func _patrol_velocity(delta: float) -> Vector3:
 	if _points.size() < 2:
 		return Vector3.ZERO
 	if _route_dirty:
-		if _rebuild_grid:
-			_navigation.rebuild(self, _points)
-			_rebuild_grid = false
-		_path = _navigation.route(global_position, _points[waypoint])
+		_path = _navigation.route(global_position, _points[waypoint], _route_rng)
 		_leg_cursor = 0
 		_route_dirty = false
 		if _path.is_empty():
@@ -111,8 +114,9 @@ func _patrol_velocity(delta: float) -> Vector3:
 	if next == 1:
 		completed_laps += 1
 	waypoint = next
-	_wait = pause_seconds
+	_wait = pause_seconds + _route_rng.randf_range(0.0, 0.55)
 	_route_dirty = true
+	_rebuild_grid = true
 	_time_blocked = 0.0
 	return Vector3.ZERO
 

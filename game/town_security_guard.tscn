@@ -18,26 +18,53 @@ shape = SubResource("body")
 
 [node name="Patrol" type="Node3D" parent="."]
 
-[node name="Stop1" type="Marker3D" parent="Patrol"]
+[node name="FountainWest" type="Marker3D" parent="Patrol"]
 position = Vector3(7, 0.11, -17)
 
-[node name="Stop2" type="Marker3D" parent="Patrol"]
+[node name="VillageGreenEast" type="Marker3D" parent="Patrol"]
 position = Vector3(23, 0.11, -17)
 
-[node name="Stop3" type="Marker3D" parent="Patrol"]
-position = Vector3(26, 0.11, -21)
+[node name="Paintball" type="Marker3D" parent="Patrol"]
+position = Vector3(36, 0.11, -41)
 
-[node name="Stop4" type="Marker3D" parent="Patrol"]
-position = Vector3(27, 0.11, -30)
+[node name="StarlightStage" type="Marker3D" parent="Patrol"]
+position = Vector3(49, 0.11, -43)
 
-[node name="Stop5" type="Marker3D" parent="Patrol"]
-position = Vector3(24, 0.11, -33)
+[node name="EastNeighborhood" type="Marker3D" parent="Patrol"]
+position = Vector3(43, 0.11, 7)
 
-[node name="Stop6" type="Marker3D" parent="Patrol"]
-position = Vector3(8, 0.11, -33)
+[node name="Playground" type="Marker3D" parent="Patrol"]
+position = Vector3(41, 0.11, 42)
 
-[node name="Stop7" type="Marker3D" parent="Patrol"]
-position = Vector3(6, 0.11, -29)
+[node name="FerryApproach" type="Marker3D" parent="Patrol"]
+position = Vector3(-4, 0.11, 52)
 
-[node name="Stop8" type="Marker3D" parent="Patrol"]
-position = Vector3(6, 0.11, -21)
+[node name="Nursery" type="Marker3D" parent="Patrol"]
+position = Vector3(-23, 0.11, 48)
+
+[node name="SkatePark" type="Marker3D" parent="Patrol"]
+position = Vector3(-45, 0.11, 44)
+
+[node name="WestNeighborhood" type="Marker3D" parent="Patrol"]
+position = Vector3(-43, 0.11, 6)
+
+[node name="GeneralStore" type="Marker3D" parent="Patrol"]
+position = Vector3(-16, 0.11, 17)
+
+[node name="Cafe" type="Marker3D" parent="Patrol"]
+position = Vector3(16, 0.11, 17)
+
+[node name="Library" type="Marker3D" parent="Patrol"]
+position = Vector3(-16, 0.11, -15)
+
+[node name="Bank" type="Marker3D" parent="Patrol"]
+position = Vector3(-54, 0.11, -40)
+
+[node name="Vet" type="Marker3D" parent="Patrol"]
+position = Vector3(-20, 0.11, -41)
+
+[node name="Arcade" type="Marker3D" parent="Patrol"]
+position = Vector3(0, 0.11, -42)
+
+[node name="Salon" type="Marker3D" parent="Patrol"]
+position = Vector3(16, 0.11, -41)

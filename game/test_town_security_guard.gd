@@ -13,6 +13,10 @@ func _run() -> void:
 	root.add_child(town)
 	current_scene = town
 	var guard: CharacterBody3D = town.get_node("TownSecurityGuard")
+	guard._route_rng.seed = 91
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--patrol-seed="):
+			guard._route_rng.seed = int(arg.trim_prefix("--patrol-seed="))
 	var avatar: Node3D = guard.character
 	var rig := avatar.model.find_child("Skeleton3D",true,false) as Skeleton3D
 	_check(avatar.outfit == "security", "Town uses the security uniform")
@@ -54,6 +58,14 @@ func _run() -> void:
 	_check(not guard.can_talk(user) and not guard.begin_conversation(user), "distant player can't stop the guard")
 	for i in 65:
 		await physics_frame
+	var routes := {}
+	var rng := RandomNumberGenerator.new()
+	for seed_value in range(1, 13):
+		rng.seed = seed_value
+		var path: PackedVector3Array = guard._navigation.route(guard._points[0], guard._points[1], rng)
+		_check(not path.is_empty(), "every sampled detour can reach the same landmark")
+		routes[str(path)] = true
+	_check(routes.size() > 1, "seeded patrol legs choose different approaches")
 	user.global_position = guard.global_position + Vector3(0.0, 0.02, 1.75)
 	_check(town._interaction_text() == "Talk to the security guard", "normal Town prompt selects the guard")
 	town._interact()
@@ -79,12 +91,18 @@ func _run() -> void:
 	root.push_input(pad)
 	_check(not town.zone_modal and not user.movement_locked, "gamepad dismisses the popup without sending a world action")
 	var detoured := false
+	_check(guard._points.size() >= 16, "patrol includes the major Town districts")
 	var seen := {}
 	var saw_walk := false
 	var saw_idle := false
-	for i in 4300:
+	var last_stop: int = guard.waypoint
+	for i in 26000:
 		await physics_frame
-		seen[guard.waypoint] = true
+		if guard.waypoint != last_stop:
+			seen[last_stop] = true
+			_check(guard.global_position.distance_to(guard._points[last_stop]) < 2.0, "guard reached the landmark before advancing: %d" % last_stop)
+			_check(guard._wait >= 2.0 and guard._wait <= 2.55 and animation.current_animation == "idle", "landmark gets a brief idle pause")
+			last_stop = guard.waypoint
 		if guard.waypoint == 1 and guard.global_position.x > 13.75 and guard.global_position.x < 16.25:
 			detoured = detoured or absf(guard.global_position.z + 17.0) > 1.53
 		saw_walk = saw_walk or animation.current_animation == "walk"
