@@ -1,4 +1,4 @@
-[gd_scene load_steps=63 format=3]
+[gd_scene load_steps=74 format=3]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/ramp.glb" id="ramp"]
 
@@ -13,6 +13,8 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/bench.gltf" id="bench"]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-furniture/trashcan.glb" id="bin"]
+
+[ext_resource type="PackedScene" path="res://game/skatepark/pool/skate_pool.tscn" id="pool"]
 
 [ext_resource type="Shape3D" path="res://game/skatepark/collision/ramp_collision.tres" id="ramp_shape"]
 
@@ -70,10 +72,10 @@ roughness = 0.92
 
 [sub_resource type="BoxMesh" id="Mesh0"]
 material = SubResource("MatGrass")
-size = Vector3(70, 0.5, 54)
+size = Vector3(66, 0.5, 54)
 
 [sub_resource type="BoxShape3D" id="Shape0"]
-size = Vector3(70, 0.5, 54)
+size = Vector3(66, 0.5, 54)
 
 [sub_resource type="BoxMesh" id="Mesh1"]
 material = SubResource("MatConcrete")
@@ -210,7 +212,43 @@ size = Vector3(1.85, 1, 0.82)
 
 [sub_resource type="BoxMesh" id="BackdropGrassMesh"]
 material = SubResource("MatGrass")
-size = Vector3(225, 0.4, 225)
+size = Vector3(143, 0.4, 225)
+
+[sub_resource type="BoxMesh" id="ExpansionGrass"]
+material = SubResource("MatGrass")
+size = Vector3(28, 0.5, 9)
+
+[sub_resource type="BoxShape3D" id="ExpansionGrassShape"]
+size = Vector3(28, 0.5, 9)
+
+[sub_resource type="BoxMesh" id="FarSideGrass"]
+material = SubResource("MatGrass")
+size = Vector3(6, 0.5, 54)
+
+[sub_resource type="BoxShape3D" id="FarSideGrassShape"]
+size = Vector3(6, 0.5, 54)
+
+[sub_resource type="BoxMesh" id="EastBackdrop"]
+material = SubResource("MatGrass")
+size = Vector3(54, 0.4, 225)
+
+[sub_resource type="BoxMesh" id="PoolSideBackdrop"]
+material = SubResource("MatGrass")
+size = Vector3(28, 0.4, 94.5)
+
+[sub_resource type="BoxMesh" id="ExtraFenceRail"]
+material = SubResource("MatSteel")
+size = Vector3(30, 0.12, 0.22)
+
+[sub_resource type="BoxShape3D" id="ExtraFenceWall"]
+size = Vector3(30, 1.7, 0.22)
+
+[sub_resource type="BoxMesh" id="FlatBottomMesh"]
+material = SubResource("MatHalfPipe")
+size = Vector3(8, 0.016, 4.025)
+
+[sub_resource type="BoxShape3D" id="FlatBottomShape"]
+size = Vector3(8, 0.016, 4.025)
 
 [node name="SkateParkLayout" type="Node3D"]
 
@@ -233,7 +271,7 @@ size = Vector3(225, 0.4, 225)
 [node name="FutureConnections" type="Node3D" parent="."]
 
 [node name="ParkSurface" type="StaticBody3D" parent="Ground"]
-position = Vector3(0, -0.25, 0)
+position = Vector3(-2, -0.25, 0)
 
 [node name="Collision" type="CollisionShape3D" parent="Ground/ParkSurface"]
 shape = SubResource("Shape0")
@@ -409,19 +447,33 @@ scale = Vector3(3.2, 3.2, 3.2)
 scale = Vector3(3.2, 3.2, 3.2)
 shape = ExtResource("rail_shape")
 
-[node name="ValleyHalfPipe" type="Node3D" parent="HalfPipeCourt"]
-position = Vector3(19, 0.038, -8)
-rotation = Vector3(0, 1.5707963267948966, 0)
+[node name="NorthTransition" type="Node3D" parent="HalfPipeCourt"]
+position = Vector3(19, 0.038, -14)
 
-[node name="Art" parent="HalfPipeCourt/ValleyHalfPipe" instance=ExtResource("pipe")]
+[node name="Art" parent="HalfPipeCourt/NorthTransition" instance=ExtResource("pipe")]
 position = Vector3(0, 0, 0)
 rotation = Vector3(0, 0, 0)
-scale = Vector3(9, 9, 9)
+scale = Vector3(8, 8, 8)
 
-[node name="Body" type="StaticBody3D" parent="HalfPipeCourt/ValleyHalfPipe"]
+[node name="Body" type="StaticBody3D" parent="HalfPipeCourt/NorthTransition"]
 
-[node name="Collision" type="CollisionShape3D" parent="HalfPipeCourt/ValleyHalfPipe/Body"]
-scale = Vector3(9, 9, 9)
+[node name="Collision" type="CollisionShape3D" parent="HalfPipeCourt/NorthTransition/Body"]
+scale = Vector3(8, 8, 8)
+shape = ExtResource("pipe_shape")
+
+[node name="SouthTransition" type="Node3D" parent="HalfPipeCourt"]
+position = Vector3(19, 0.038, -2)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="Art" parent="HalfPipeCourt/SouthTransition" instance=ExtResource("pipe")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(8, 8, 8)
+
+[node name="Body" type="StaticBody3D" parent="HalfPipeCourt/SouthTransition"]
+
+[node name="Collision" type="CollisionShape3D" parent="HalfPipeCourt/SouthTransition/Body"]
+scale = Vector3(8, 8, 8)
 shape = ExtResource("pipe_shape")
 
 [node name="GatePost1" type="StaticBody3D" parent="Arrival"]
@@ -920,7 +972,7 @@ mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="RearPost13" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, -25)
+position = Vector3(62, 0.68, -25)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
@@ -1001,78 +1053,78 @@ mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="East" type="StaticBody3D" parent="Boundary"]
-position = Vector3(32, 0.85, 0)
+position = Vector3(62, 0.85, 0)
 
 [node name="Collision" type="CollisionShape3D" parent="Boundary/East"]
 shape = SubResource("Shape12")
 
 [node name="EastRail36" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.36, 0)
+position = Vector3(62, 0.36, 0)
 mesh = SubResource("Mesh19")
 cast_shadow = 0
 
 [node name="EastRail78" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.78, 0)
+position = Vector3(62, 0.78, 0)
 mesh = SubResource("Mesh19")
 cast_shadow = 0
 
 [node name="EastRail119" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 1.19, 0)
+position = Vector3(62, 1.19, 0)
 mesh = SubResource("Mesh19")
 cast_shadow = 0
 
 [node name="EastPost0" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, -25)
+position = Vector3(62, 0.68, -25)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost1" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, -20)
+position = Vector3(62, 0.68, -20)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost2" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, -15)
+position = Vector3(62, 0.68, -15)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost3" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, -10)
+position = Vector3(62, 0.68, -10)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost4" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, -4.999999999999999)
+position = Vector3(62, 0.68, -4.999999999999999)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost5" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, 0)
+position = Vector3(62, 0.68, 0)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost6" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, 4.999999999999999)
+position = Vector3(62, 0.68, 4.999999999999999)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost7" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, 9.999999999999998)
+position = Vector3(62, 0.68, 9.999999999999998)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost8" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, 15.000000000000002)
+position = Vector3(62, 0.68, 15.000000000000002)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost9" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, 20)
+position = Vector3(62, 0.68, 20)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EastPost10" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, 25)
+position = Vector3(62, 0.68, 25)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
@@ -1184,7 +1236,7 @@ mesh = SubResource("Mesh18")
 cast_shadow = 0
 
 [node name="EntryEastPost6" type="MeshInstance3D" parent="Boundary"]
-position = Vector3(32, 0.68, 25)
+position = Vector3(62, 0.68, 25)
 mesh = SubResource("Mesh18")
 cast_shadow = 0
 
@@ -1214,7 +1266,7 @@ position = Vector3(0.74, 0.45, 0)
 mesh = SubResource("WorkbenchLegMesh")
 
 [node name="BackdropGrass" type="MeshInstance3D" parent="Landscape"]
-position = Vector3(0, -0.27, 0)
+position = Vector3(-40.5, -0.27, 0)
 mesh = SubResource("BackdropGrassMesh")
 cast_shadow = 0
 
@@ -1274,17 +1326,17 @@ rotation = Vector3(0, 7.1, 0)
 scale = Vector3(14.6, 14.6, 14.6)
 
 [node name="BackdropTree12" parent="Landscape" instance=ExtResource("tree")]
-position = Vector3(38, -0.07, -26)
+position = Vector3(66, -0.07, -26)
 rotation = Vector3(0, 7.81, 0)
 scale = Vector3(16.4, 16.4, 16.4)
 
 [node name="BackdropTree13" parent="Landscape" instance=ExtResource("tree")]
-position = Vector3(40, -0.07, -16)
+position = Vector3(68, -0.07, -16)
 rotation = Vector3(0, 8.52, 0)
 scale = Vector3(11, 11, 11)
 
 [node name="BackdropTree14" parent="Landscape" instance=ExtResource("tree")]
-position = Vector3(39, -0.07, 8)
+position = Vector3(67, -0.07, 8)
 rotation = Vector3(0, 9.23, 0)
 scale = Vector3(12.8, 12.8, 12.8)
 
@@ -1299,6 +1351,194 @@ rotation = Vector3(0, 10.65, 0)
 scale = Vector3(16.4, 16.4, 16.4)
 
 [node name="BackdropTree17" parent="Landscape" instance=ExtResource("tree")]
-position = Vector3(46, -0.07, -9)
+position = Vector3(74, -0.07, -9)
 rotation = Vector3(0, 11.36, 0)
 scale = Vector3(11, 11, 11)
+
+[node name="PoolCourt" type="Node3D" parent="."]
+
+
+[node name="DrainedPool" parent="PoolCourt" instance=ExtResource("pool")]
+position = Vector3(45, 0, 0)
+
+[node name="PoolChallenge" type="Marker3D" parent="FutureConnections"]
+position = Vector3(45, 0.03, 16.2)
+
+[node name="PoolNorthLawn" type="StaticBody3D" parent="Ground"]
+position = Vector3(45, -0.25, -22.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground/PoolNorthLawn"]
+mesh = SubResource("ExpansionGrass")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground/PoolNorthLawn"]
+shape = SubResource("ExpansionGrassShape")
+
+[node name="PoolSouthLawn" type="StaticBody3D" parent="Ground"]
+position = Vector3(45, -0.25, 22.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground/PoolSouthLawn"]
+mesh = SubResource("ExpansionGrass")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground/PoolSouthLawn"]
+shape = SubResource("ExpansionGrassShape")
+
+[node name="PoolEastLawn" type="StaticBody3D" parent="Ground"]
+position = Vector3(62, -0.25, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground/PoolEastLawn"]
+mesh = SubResource("FarSideGrass")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground/PoolEastLawn"]
+shape = SubResource("FarSideGrassShape")
+
+[node name="HalfPipeFlat" type="StaticBody3D" parent="HalfPipeCourt"]
+position = Vector3(19, 0.03, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="HalfPipeCourt/HalfPipeFlat"]
+mesh = SubResource("FlatBottomMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="HalfPipeCourt/HalfPipeFlat"]
+shape = SubResource("FlatBottomShape")
+
+[node name="EastBackdropGrass" type="MeshInstance3D" parent="Landscape"]
+position = Vector3(86, -0.27, 0)
+mesh = SubResource("EastBackdrop")
+cast_shadow = 0
+
+[node name="NorthBackdropGrass" type="MeshInstance3D" parent="Landscape"]
+position = Vector3(45, -0.27, -65.25)
+mesh = SubResource("PoolSideBackdrop")
+cast_shadow = 0
+
+[node name="SouthBackdropGrass" type="MeshInstance3D" parent="Landscape"]
+position = Vector3(45, -0.27, 65.25)
+mesh = SubResource("PoolSideBackdrop")
+cast_shadow = 0
+
+[node name="PoolRear" type="StaticBody3D" parent="Boundary"]
+position = Vector3(47, 0.85, -25)
+
+[node name="Collision" type="CollisionShape3D" parent="Boundary/PoolRear"]
+shape = SubResource("ExtraFenceWall")
+
+[node name="Rail0" type="MeshInstance3D" parent="Boundary/PoolRear"]
+position = Vector3(0, -0.49, 0)
+mesh = SubResource("ExtraFenceRail")
+cast_shadow = 0
+
+[node name="Rail1" type="MeshInstance3D" parent="Boundary/PoolRear"]
+position = Vector3(0, -0.06999999999999995, 0)
+mesh = SubResource("ExtraFenceRail")
+cast_shadow = 0
+
+[node name="Rail2" type="MeshInstance3D" parent="Boundary/PoolRear"]
+position = Vector3(0, 0.33999999999999997, 0)
+mesh = SubResource("ExtraFenceRail")
+cast_shadow = 0
+
+[node name="Post1" type="MeshInstance3D" parent="Boundary/PoolRear"]
+position = Vector3(-10, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post2" type="MeshInstance3D" parent="Boundary/PoolRear"]
+position = Vector3(-5, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post3" type="MeshInstance3D" parent="Boundary/PoolRear"]
+position = Vector3(0, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post4" type="MeshInstance3D" parent="Boundary/PoolRear"]
+position = Vector3(5, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post5" type="MeshInstance3D" parent="Boundary/PoolRear"]
+position = Vector3(10, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post6" type="MeshInstance3D" parent="Boundary/PoolRear"]
+position = Vector3(15, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="PoolFront" type="StaticBody3D" parent="Boundary"]
+position = Vector3(47, 0.85, 25)
+
+[node name="Collision" type="CollisionShape3D" parent="Boundary/PoolFront"]
+shape = SubResource("ExtraFenceWall")
+
+[node name="Rail0" type="MeshInstance3D" parent="Boundary/PoolFront"]
+position = Vector3(0, -0.49, 0)
+mesh = SubResource("ExtraFenceRail")
+cast_shadow = 0
+
+[node name="Rail1" type="MeshInstance3D" parent="Boundary/PoolFront"]
+position = Vector3(0, -0.06999999999999995, 0)
+mesh = SubResource("ExtraFenceRail")
+cast_shadow = 0
+
+[node name="Rail2" type="MeshInstance3D" parent="Boundary/PoolFront"]
+position = Vector3(0, 0.33999999999999997, 0)
+mesh = SubResource("ExtraFenceRail")
+cast_shadow = 0
+
+[node name="Post1" type="MeshInstance3D" parent="Boundary/PoolFront"]
+position = Vector3(-10, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post2" type="MeshInstance3D" parent="Boundary/PoolFront"]
+position = Vector3(-5, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post3" type="MeshInstance3D" parent="Boundary/PoolFront"]
+position = Vector3(0, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post4" type="MeshInstance3D" parent="Boundary/PoolFront"]
+position = Vector3(5, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post5" type="MeshInstance3D" parent="Boundary/PoolFront"]
+position = Vector3(10, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="Post6" type="MeshInstance3D" parent="Boundary/PoolFront"]
+position = Vector3(15, -0.17, 0)
+mesh = SubResource("Mesh18")
+cast_shadow = 0
+
+[node name="PoolSignPost" type="StaticBody3D" parent="PoolCourt"]
+position = Vector3(36, 0.67, 16)
+
+[node name="Mesh" type="MeshInstance3D" parent="PoolCourt/PoolSignPost"]
+mesh = SubResource("Mesh13")
+
+[node name="Collision" type="CollisionShape3D" parent="PoolCourt/PoolSignPost"]
+shape = SubResource("Shape6")
+
+[node name="PoolSignBoard" type="StaticBody3D" parent="PoolCourt"]
+position = Vector3(36, 1.04, 16)
+
+[node name="Mesh" type="MeshInstance3D" parent="PoolCourt/PoolSignBoard"]
+mesh = SubResource("Mesh14")
+
+[node name="Collision" type="CollisionShape3D" parent="PoolCourt/PoolSignBoard"]
+shape = SubResource("Shape7")
+
+[node name="PoolSignText" type="Label3D" parent="PoolCourt"]
+position = Vector3(36, 1.04, 16.071)
+text = "DRAINED POOL"
+font_size = 44
+pixel_size = 0.0075
+modulate = Color(1, 0.95, 0.85, 1)
+outline_size = 4

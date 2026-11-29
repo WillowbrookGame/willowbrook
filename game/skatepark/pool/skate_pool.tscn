@@ -1,0 +1,27 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="ArrayMesh" path="res://game/skatepark/pool/deck_mesh.tres" id="DeckMesh"]
+[ext_resource type="ArrayMesh" path="res://game/skatepark/pool/basin_mesh.tres" id="BasinMesh"]
+[ext_resource type="Shape3D" path="res://game/skatepark/pool/deck_collision.tres" id="DeckShape"]
+[ext_resource type="Shape3D" path="res://game/skatepark/pool/basin_collision.tres" id="BasinShape"]
+
+[node name="DrainedPool" type="Node3D"]
+
+[node name="Deck" type="StaticBody3D" parent="."]
+
+[node name="Mesh" type="MeshInstance3D" parent="Deck"]
+mesh = ExtResource("DeckMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="Deck"]
+shape = ExtResource("DeckShape")
+
+[node name="Basin" type="StaticBody3D" parent="."]
+
+[node name="Mesh" type="MeshInstance3D" parent="Basin"]
+mesh = ExtResource("BasinMesh")
+
+[node name="Collision" type="CollisionShape3D" parent="Basin"]
+shape = ExtResource("BasinShape")
+
+[node name="ShallowWalkOut" type="Marker3D" parent="."]
+position = Vector3(1.6, 0, 14.4)

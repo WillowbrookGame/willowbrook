@@ -8,9 +8,10 @@ const AVATARS := preload("res://game/avatars/catalog.gd")
 @onready var spawn: Marker3D = $SkateParkLayout/Arrival/PlayerSpawn
 var avatar: Node3D
 var animator: AnimationPlayer
+var look_pitch := -0.28
 
 func _ready() -> void:
-	player.world_bounds = Vector2(34, 27)
+	player.world_bounds = Vector2(64, 27)
 	player.jump_enabled = true
 	player.global_position = spawn.global_position
 	avatar = AVATARS.instantiate(AVATARS.DEFAULT)
@@ -19,15 +20,56 @@ func _ready() -> void:
 	player.add_child(avatar)
 	animator = AVATARS.animator(avatar)
 
+func _input(event: InputEvent) -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if event is InputEventMouseButton and event.device != -1 and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		_release_look()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and event.device != -1:
+		_turn_view(event.screen_relative)
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		player.rotate_y(-event.relative.x * 0.004)
-		pivot.rotation.x = clampf(pivot.rotation.x - event.relative.y * 0.004, -0.9, -0.11)
+	if event is InputEventMouseButton and event.device != -1 and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		_toggle_look()
+		get_viewport().set_input_as_handled()
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_SPACE:
-			player.request_jump()
-		elif event.physical_keycode == KEY_R:
-			_reset_preview()
+		match event.physical_keycode:
+			KEY_C:
+				_toggle_look()
+			KEY_ESCAPE:
+				_release_look()
+			KEY_SPACE:
+				player.request_jump()
+			KEY_R:
+				_reset_preview()
+
+func _turn_view(relative: Vector2) -> void:
+	player.rotation.y = wrapf(player.rotation.y - relative.x * 0.003, -PI, PI)
+	look_pitch = clampf(look_pitch - relative.y * 0.003, -1.05, 0.65)
+	_apply_pitch()
+
+func _apply_pitch() -> void:
+	pivot.rotation.x = clampf(look_pitch, -0.48, 0.14)
+	camera.rotation.x = look_pitch - pivot.rotation.x
+
+func _toggle_look() -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_release_look()
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _release_look() -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_release_look()
+
+func _exit_tree() -> void:
+	_release_look()
 
 func _physics_process(_delta: float) -> void:
 	if player.position.y < -3.0:
@@ -53,4 +95,5 @@ func _reset_preview() -> void:
 	player.global_position = spawn.global_position
 	player.velocity = Vector3.ZERO
 	player.rotation.y = 0.0
-	pivot.rotation.x = -0.28
+	look_pitch = -0.28
+	_apply_pitch()
