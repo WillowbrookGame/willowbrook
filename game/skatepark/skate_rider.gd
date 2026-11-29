@@ -41,11 +41,11 @@ func _ready() -> void:
 	var axes := (skeleton.global_basis.inverse() * model.global_basis).orthonormalized()
 	_head_face_offset = axes.inverse() * skeleton.get_bone_global_rest(_head).basis
 
-func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false, switched := false, board_attitude := Basis.IDENTITY, trick_weight := 0.0, trick := AIR_TRICKS.Trick.NONE, travel := Vector3.ZERO) -> void:
+func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false, switched := false, board_attitude := Basis.IDENTITY, trick_weight := 0.0, trick := AIR_TRICKS.Trick.NONE, travel := Vector3.ZERO, grinding := false) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, heading).slide(ground_up).normalized()
 	var stance_yaw := PI if switched else 0.0
 	var target := air_attitude if use_air_attitude else Basis.looking_at(forward, ground_up) * Basis(Vector3.UP, stance_yaw)
-	global_basis = global_basis.orthonormalized().slerp(target, minf(delta * 14.0, 1.0))
+	global_basis = global_basis.orthonormalized().slerp(target, minf(delta * (26.0 if grinding else 14.0), 1.0))
 	position.y = ground_height
 	_lean = lerpf(_lean, steer * minf(speed / 5.0, 1.0), minf(delta * 10.0, 1.0))
 	# Finish a grounded stroke after letting go of push, but pull both feet
@@ -68,6 +68,8 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 	var stride := smoothstep(PUSH_PLANT, PUSH_RELEASE, phase)
 	var grabbing := trick == AIR_TRICKS.Trick.INDY or trick == AIR_TRICKS.Trick.MELON
 	var depth := (0.020 + (0.27 if grabbing else 0.17) * trick_weight) if airborne else 0.0
+	if grinding:
+		depth = 0.105
 	# Sink into the standing knee and shift the hips forward for the catch,
 	# then let them travel slightly back as the push leg extends.
 	model.position = Vector3(0.116 * commitment, 0.015 - depth - 0.18 * commitment, lerpf(-0.145, 0.025, stride) * commitment * (-1.0 if switched else 1.0))

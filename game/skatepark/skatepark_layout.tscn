@@ -417,22 +417,28 @@ scale = Vector3(5.2, 5.2, 5.2)
 scale = Vector3(5.2, 5.2, 5.2)
 shape = ExtResource("ramp_shape")
 
-[node name="StreetRail" type="Node3D" parent="StreetLines"]
+[node name="StreetRail" type="Node3D" parent="StreetLines" groups=["skate_grind_rail"]]
 position = Vector3(4, 0.038, 2)
 rotation = Vector3(0, 0, 0)
 
 [node name="Art" parent="StreetLines/StreetRail" instance=ExtResource("rail")]
 position = Vector3(0, 0, 0)
 rotation = Vector3(0, 0, 0)
-scale = Vector3(4.8, 4.8, 4.8)
+scale = Vector3(3.5, 3.5, 3.5)
 
 [node name="Body" type="StaticBody3D" parent="StreetLines/StreetRail"]
 
 [node name="Collision" type="CollisionShape3D" parent="StreetLines/StreetRail/Body"]
-scale = Vector3(4.8, 4.8, 4.8)
+scale = Vector3(3.5, 3.5, 3.5)
 shape = ExtResource("rail_shape")
 
-[node name="StreetLedgeRail" type="Node3D" parent="StreetLines"]
+[node name="GrindStart" type="Marker3D" parent="StreetLines/StreetRail"]
+position = Vector3(0, 0.875, -1.75)
+
+[node name="GrindEnd" type="Marker3D" parent="StreetLines/StreetRail"]
+position = Vector3(0, 0.875, 1.75)
+
+[node name="StreetLedgeRail" type="Node3D" parent="StreetLines" groups=["skate_grind_rail"]]
 position = Vector3(-4, 0.038, 6)
 rotation = Vector3(0, 1.5707963267948966, 0)
 
@@ -446,6 +452,12 @@ scale = Vector3(3.2, 3.2, 3.2)
 [node name="Collision" type="CollisionShape3D" parent="StreetLines/StreetLedgeRail/Body"]
 scale = Vector3(3.2, 3.2, 3.2)
 shape = ExtResource("rail_shape")
+
+[node name="GrindStart" type="Marker3D" parent="StreetLines/StreetLedgeRail"]
+position = Vector3(0, 0.8, -1.6)
+
+[node name="GrindEnd" type="Marker3D" parent="StreetLines/StreetLedgeRail"]
+position = Vector3(0, 0.8, 1.6)
 
 [node name="NorthTransition" type="Node3D" parent="HalfPipeCourt"]
 position = Vector3(19, 0.038, -14)
