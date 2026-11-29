@@ -62,7 +62,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_set_skating(not skating)
 			KEY_SPACE:
 				if skating:
-					skate.ollie()
+					skate.ollie(event.shift_pressed)
 				else:
 					player.request_jump()
 			KEY_R:
@@ -113,7 +113,7 @@ func _set_skating(enabled: bool) -> void:
 
 func _update_controls() -> void:
 	if skating:
-		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie\n  Right-click / C: mouse look | Esc: release | R: reset"
+		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie\n  At lip: Shift+Space jumps out | Right-click / C: look | R: reset"
 	else:
 		controls.text = "  E: ride starter board | WASD / arrows: walk | Space: hop\n  Right-click / C: mouse look | Esc: release | R: reset"
 

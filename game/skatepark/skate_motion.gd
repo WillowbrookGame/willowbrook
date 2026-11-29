@@ -16,7 +16,14 @@ var pushing := false
 var ollie_buffer := 0.0
 var vert_air := false
 var _vert_drift := Vector3.ZERO
-var _reentry_speed := 0.0
+var _return_dir := Vector3.ZERO
+var _out_dir := Vector3.ZERO
+var _rise_time := 0.0
+var _boosted := false
+var _want_exit := false
+var exit_air := false
+var _entry_speed := 0.0
+var _air_peak := 0.0
 var _reentry_lock := 0.0
 
 func begin(yaw: float) -> void:
@@ -26,12 +33,16 @@ func begin(yaw: float) -> void:
 	pushing = false
 	ollie_buffer = 0.0
 	vert_air = false
+	exit_air = false
+	_want_exit = false
 	_vert_drift = Vector3.ZERO
-	_reentry_speed = 0.0
+	_entry_speed = 0.0
+	_air_peak = 0.0
 	_reentry_lock = 0.0
 
-func ollie() -> void:
-	ollie_buffer = 0.14
+func ollie(jump_out := false) -> void:
+	ollie_buffer = 0.17
+	_want_exit = jump_out
 
 func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	var grounded := body.is_on_floor()
@@ -48,15 +59,37 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	pushing = grounded and not vert_air and command.y < -0.15 and speed < MAX_SPEED - 0.2
 	var vertical := body.velocity.y - GRAVITY * delta
 	if vert_air:
+		if ollie_buffer > 0.0 and not exit_air and vertical > 1.5:
+			if _want_exit:
+				_set_jump_out()
+				vertical = maxf(vertical + 2.3, 8.15)
+			elif not _boosted:
+				_boosted = true
+				vertical += 1.6
+		ollie_buffer = 0.0
+		_rise_time = maxf(0.0, _rise_time - delta)
+		if not exit_air and _rise_time <= 0.0:
+			_vert_drift = _return_dir * (0.12 if vertical > 0.0 else 0.75)
+			if vertical <= 0.0:
+				heading = atan2(-_return_dir.x, -_return_dir.z)
 		body.velocity = _vert_drift + Vector3.UP * vertical
 		body.move_and_slide()
+		_air_peak = maxf(_air_peak, body.global_position.y)
 		if body.is_on_floor() and vertical < 0.0:
 			vert_air = false
-			speed = _reentry_speed
+			if exit_air:
+				speed = minf(_vert_drift.length() + 1.7, MAX_SPEED)
+			else:
+				heading = atan2(-_return_dir.x, -_return_dir.z)
+				var drop := maxf(0.0, _air_peak - body.global_position.y)
+				# Preserve approach speed, plus a bounded boost from the actual drop.
+				speed = minf(_entry_speed + clampf(0.48 * drop, 0.0, 1.55), MAX_SPEED + 1.55)
+			exit_air = false
 			_reentry_lock = 0.38
 		return angle_difference(old_heading, heading)
 	var horizontal := forward * speed
 	if grounded:
+		var speed_cap := maxf(MAX_SPEED, speed - delta * 1.55)
 		var normal := body.get_floor_normal()
 		var tangent := forward.slide(normal).normalized()
 		var vert_face := ahead if not ahead.is_empty() else surface
@@ -74,14 +107,14 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		if command.y > 0.1:
 			speed = move_toward(speed, 0.0, BRAKE_ACCEL * delta)
 		elif pushing:
-			speed = clampf(speed + (PUSH_ACCEL * -command.y + grade_accel) * delta, 0.0, MAX_SPEED)
+			speed = clampf(speed + (PUSH_ACCEL * -command.y + grade_accel) * delta, 0.0, speed_cap)
 		else:
 			var drag := 0.3 if on_transition else ROLL_DRAG
-			speed = clampf(speed + (grade_accel - drag) * delta, 0.0, MAX_SPEED)
+			speed = clampf(speed + (grade_accel - drag) * delta, 0.0, speed_cap)
 		# Air above a steep lip returns to the same face with momentum rather
 		# than crossing the coping. A timed ollie gives extra lift.
 		if on_transition and vert_normal.y < launch_cos and toward_lip > 0.50 and speed > 4.7 and _reentry_lock <= 0.0 and command.y <= 0.1:
-			return _launch_vert(body, forward, down, old_heading, lift_bonus)
+			return _launch_vert(body, forward, down, old_heading, lift_bonus, vert_face.collider)
 		if on_transition and normal.y < 0.82 and toward_lip > 0.5 and (speed < 1.4 or command.y > 0.1) and _reentry_lock <= 0.0:
 			# Without enough speed to reach the lip, let gravity take the board
 			# back down instead of pinning it to the wall.
@@ -106,20 +139,48 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		speed *= clampf(along_wall, 0.14, 1.0)
 	return angle_difference(old_heading, heading)
 
-func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_heading: float, lift_bonus: float) -> float:
+func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_heading: float, lift_bonus: float, face: Node) -> float:
 	vert_air = true
-	var exit := forward.bounce(down).lerp(down, 0.28).normalized()
-	heading = atan2(-exit.x, -exit.z)
-	_vert_drift = exit * 0.9
-	_reentry_speed = clampf(speed * 0.90, 6.2, MAX_SPEED)
-	var lift := clampf(6.2 + speed * 0.22, 7.0, 9.0) + lift_bonus
-	if ollie_buffer > 0.0:
-		lift += 1.1
+	exit_air = false
+	_return_dir = forward.bounce(down).lerp(down, 0.28).normalized()
+	_out_dir = forward.lerp(-down, 0.65).normalized()
+	# Climb toward the lip on the rise, already slowing horizontal motion.
+	# Pull back inward only after reaching it, so the air reads as vertical.
+	_rise_time = 0.28
+	var travel := _rise_distance(body, _out_dir, face)
+	_vert_drift = _out_dir * (travel / _rise_time)
+	_entry_speed = speed
+	_air_peak = body.global_position.y
+	_boosted = ollie_buffer > 0.0
+	var lift := clampf(2.1 + speed * 0.53, 4.7, 9.65) + lift_bonus
+	if _boosted:
+		lift += 1.3
+		if _want_exit:
+			_set_jump_out()
+			lift = maxf(lift, 10.5)
 	ollie_buffer = 0.0
 	pushing = false
 	body.velocity = _vert_drift + Vector3.UP * lift
 	body.move_and_slide()
 	return angle_difference(old_heading, heading)
+
+func _set_jump_out() -> void:
+	exit_air = true
+	_boosted = true
+	heading = atan2(-_out_dir.x, -_out_dir.z)
+	_vert_drift = _out_dir * clampf(speed * 0.55, 5.5, 7.0)
+
+func _rise_distance(body: CharacterBody3D, out: Vector3, face: Node) -> float:
+	var distance := 0.0
+	for i in range(1, 15):
+		var p := body.global_position + out * (i * 0.14)
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 5.0, p - Vector3.UP * 0.4)
+		q.exclude = [body.get_rid()]
+		var hit := body.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty() or hit.collider != face or hit.normal.y > 0.9:
+			break
+		distance = i * 0.14
+	return clampf(distance - 0.18, 0.0, 1.35)
 
 func _transition_at(body: CharacterBody3D, at: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.85, at - Vector3.UP * 0.60)
