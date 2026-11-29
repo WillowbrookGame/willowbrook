@@ -2,17 +2,12 @@ extends SceneTree
 ## Rebuild the editable deck/basin mesh and matching collision resources.
 ## godot --headless --path . --script res://game/skatepark/author_pool.gd
 const OUTPUT := "res://game/skatepark/pool/"
-const STEPS := 80
-const HALF_WIDTH := 14.0
-const HALF_LENGTH := 18.0
+const RIM := preload("res://game/skatepark/pool/pool_rim.gd")
+const HALF_WIDTH := RIM.HALF_WIDTH
+const HALF_LENGTH := RIM.HALF_LENGTH
 
 func _initialize() -> void:
-	var angles: Array[float] = []
-	for i in STEPS:
-		angles.append(TAU * i / STEPS)
-	for corner in [Vector2(HALF_WIDTH, HALF_LENGTH), Vector2(-HALF_WIDTH, HALF_LENGTH), Vector2(-HALF_WIDTH, -HALF_LENGTH), Vector2(HALF_WIDTH, -HALF_LENGTH)]:
-		angles.append(fposmod(corner.angle(), TAU))
-	angles.sort()
+	var angles := RIM.angles()
 	var stone := _material(Color("#b39d80"))
 	var coping := _material(Color("#d5c2b1"))
 	var tile := _material(Color("#588c97"))
@@ -29,12 +24,9 @@ func _initialize() -> void:
 		rings.append([] as Array[Vector3])
 	for angle in angles:
 		var ray := Vector2(cos(angle), sin(angle))
-		# Offset waist and asymmetric lobes give the opening a kidney shape.
-		var notch := exp(-pow((ray.y - 0.13) / 0.30, 2.0)) * maxf(0.0, ray.x)
-		var width := 10.5 * (1.0 - 0.26 * notch + 0.06 * sin(3.0 * angle))
-		var edge := Vector2(ray.x * width + 1.6 * ray.y, ray.y * (13.5 + 0.8 * cos(angle)))
+		var edge := RIM.edge_at(angle)
 		var inward := -edge.normalized()
-		var exit_blend := smoothstep(0.78, 1.0, ray.y)
+		var exit_blend := RIM.entrance_at(angle)
 		var inset := lerpf(3.2, 7.3, exit_blend)
 		var plane: Vector2 = ray * minf(HALF_WIDTH / maxf(absf(ray.x), 0.00001), HALF_LENGTH / maxf(absf(ray.y), 0.00001))
 		outer.append(Vector3(plane.x, 0, plane.y))

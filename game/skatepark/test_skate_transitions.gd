@@ -1,4 +1,5 @@
 extends SceneTree
+const POOL_RIM := preload("res://game/skatepark/pool/pool_rim.gd")
 const PREVIEW := preload("res://game/skatepark/skatepark_preview.tscn")
 var failures := 0
 
@@ -52,6 +53,8 @@ func _run() -> void:
 			break
 	_check(side_air and side_reentry, "The curved side of the bowl routes the board back inward")
 
+	await _test_pool_outline(park)
+
 	await _test_lip_controls(park, Vector3(19, 0.16, -6.9), 9.5, false)
 	await _test_lip_controls(park, Vector3(45, -1.35, 3), 10.5, true)
 
@@ -96,6 +99,31 @@ func _run() -> void:
 		print("SKATE_TRANSITIONS_PASSED")
 	quit(0 if failures == 0 else 1)
 
+func _test_pool_outline(park: Node3D) -> void:
+	var player: CharacterBody3D = park.player
+	for yaw: float in [-0.48, 0.48]:
+		await _start(park, Vector3(45, -1.25, 3), yaw, 12.2)
+		player.held["up"] = true
+		_check(await _wait_for_air(park), "Angled pool run launches")
+		var start := player.position
+		var first_normal: Vector3 = park.skate._air_inward
+		var distance_inside := INF
+		var rotation := 0.0
+		for i in 150:
+			await physics_frame
+			if not park.skate.vert_air:
+				break
+			rotation = maxf(rotation, first_normal.angle_to(park.skate._air_inward))
+			distance_inside = minf(distance_inside, park.skate._sample_pool(player.position).inset)
+		_check(rotation > 0.65 and absf(player.position.x - start.x) > 4.0, "The air carries speed around the curved coping in either direction")
+		_check(distance_inside > 0.2 and park.skating and player.is_on_floor()
+			and not park.skate.bailed and not park.skate.vert_air, "Angled air stays inside the coping and rolls away")
+
+	var rim := POOL_RIM.new()
+	var entrance := POOL_RIM.edge_at(PI / 2.0)
+	_check(rim.sample(entrance * 0.95).entrance >= 0.9, "The shallow walk-out is marked as unguided")
+	_check(rim.sample(POOL_RIM.edge_at(-PI / 2.0) * 0.95).entrance < 0.1, "The deep wall retains its guide")
+
 func _test_lip_controls(park: Node3D, spot: Vector3, pace: float, pool: bool) -> void:
 	var player: CharacterBody3D = park.player
 	var name := "Pool" if pool else "Half-pipe"
@@ -121,15 +149,16 @@ func _test_lip_controls(park: Node3D, spot: Vector3, pace: float, pool: bool) ->
 			await physics_frame
 			height = maxf(height, player.position.y)
 			if park.skate.vert_air and player.velocity.y > 0.3:
-				max_inward_on_rise = maxf(max_inward_on_rise, park.skate._vert_drift.dot(launch_basis))
-				max_actual_inward = maxf(max_actual_inward, player.get_real_velocity().dot(launch_basis))
+				var inward: Vector3 = park.skate._sample_pool(player.position).inward if pool else launch_basis
+				max_inward_on_rise = maxf(max_inward_on_rise, park.skate._vert_drift.dot(inward))
+				max_actual_inward = maxf(max_actual_inward, player.get_real_velocity().dot(inward))
 			if boosted and pop_y == -INF and park.skate._boosted:
 				pop_y = player.position.y
 			if not park.skate.vert_air:
 				break
 		if boosted:
 			_check(absf(pop_y - (0.0 if pool else 3.238)) < 0.32, "%s adds the ollie impulse at coping height" % name)
-		_check(max_inward_on_rise < 0.01 and max_actual_inward < 0.3, "%s does not push the board back away from the wall on the rise" % name)
+		_check(max_inward_on_rise < (0.48 if pool else 0.01) and max_actual_inward < (0.55 if pool else 0.3), "%s does not push the board back away from the wall on the rise" % name)
 		heights.append(height)
 		_check(player.is_on_floor() and player.position.z > (-13.5 if pool else -15.9) and park.skate.speed > entry_speed + (0.7 if boosted else 0.25), "%s returns to its ramp with a speed gain" % name)
 	_check(heights[1] > heights[0] + 0.3, "%s gets extra height from Space at the lip" % name)
@@ -140,7 +169,7 @@ func _test_lip_controls(park: Node3D, spot: Vector3, pace: float, pool: bool) ->
 	_space(true)
 	await physics_frame
 	await physics_frame
-	_check(park.skate.exit_air, "%s recognizes Shift+Space as a jump-out" % name)
+	_check(park.skate.exit_air and not park.skate._pool_follow, "%s recognizes Shift+Space as an unguided jump-out" % name)
 	for i in 145:
 		await physics_frame
 		if not park.skate.vert_air:
