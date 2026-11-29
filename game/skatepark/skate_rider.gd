@@ -46,7 +46,7 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 	var stance_yaw := PI if switched else 0.0
 	var target := air_attitude if use_air_attitude else Basis.looking_at(forward, ground_up) * Basis(Vector3.UP, stance_yaw)
 	global_basis = global_basis.orthonormalized().slerp(target, minf(delta * (26.0 if grinding else 14.0), 1.0))
-	position.y = ground_height
+	position = Vector3(0.0, ground_height, 0.0)
 	_lean = lerpf(_lean, steer * minf(speed / 5.0, 1.0), minf(delta * 10.0, 1.0))
 	# Finish a grounded stroke after letting go of push, but pull both feet
 	# onto the deck quickly when the board leaves the ground.
@@ -100,6 +100,22 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 		_foot("right", rear.lerp(_push_ankle(phase), _push_weight), toe_yaw)
 	for wheel in _wheels:
 		wheel.rotate_x((-1.0 if not switched else 1.0) * speed * delta / (0.044 * BOARD_SCALE))
+
+func present_invert(anchor: Vector3, outward: Vector3, approach: Basis, weight: float) -> void:
+	if weight <= 0.0:
+		return
+	var upright := Basis.looking_at(outward, Vector3.UP)
+	var planted := upright * Basis(Vector3.RIGHT, deg_to_rad(158.0)) * Basis(Vector3.FORWARD, 0.22)
+	global_basis = approach.slerp(planted, weight)
+	# Reach overhead in rider space, then pivot the rig about the palm
+	# in world space. The capsule stays clear of the coping.
+	_reach_for_deck("right", Vector3(0.18, 1.46, -0.13), weight)
+	var wrist := skeleton.find_bone("wrist-right")
+	var elbow := skeleton.find_bone("elbow-right")
+	var wrist_at := skeleton.to_global(skeleton.get_bone_global_pose(wrist).origin)
+	var elbow_at := skeleton.to_global(skeleton.get_bone_global_pose(elbow).origin)
+	var palm := wrist_at + (wrist_at - elbow_at).normalized() * 0.05
+	global_position += (anchor - palm) * weight
 
 func _look_along_travel(travel: Vector3, heading: float) -> void:
 	# Switch and airborne spins rotate the body, not the direction of travel.
