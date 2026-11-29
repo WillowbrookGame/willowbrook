@@ -38,6 +38,10 @@ var _pool_along_speed := 0.0
 var _pool_takeoff_inset := 0.0
 var air_basis := Basis.IDENTITY
 var bailed := false
+var bail_impact := Vector3.ZERO
+var bail_surface_normal := Vector3.UP
+var bail_spin := Vector3.ZERO
+var _spin_rate := 0.0
 var _boosted := false
 var _want_exit := false
 var exit_air := false
@@ -64,6 +68,10 @@ func begin(yaw: float) -> void:
 	sideways_bail = false
 	_flat_air_drift = Vector3.ZERO
 	bailed = false
+	bail_impact = Vector3.ZERO
+	bail_surface_normal = Vector3.UP
+	bail_spin = Vector3.ZERO
+	_spin_rate = 0.0
 	exit_air = false
 	_want_exit = false
 	_vert_drift = Vector3.ZERO
@@ -141,6 +149,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			steer = 0.0
 			vert_air = false
 			if bailed:
+				_record_impact(_vert_drift + Vector3.UP * vertical, support)
 				speed = 0.0
 			elif exit_air or (_air_face.has_meta("pool_lip") and not _pool_follow) or _transition_at(body, body.global_position).is_empty():
 				speed = minf(_vert_drift.length(), MAX_SPEED)
@@ -171,6 +180,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			trick_air = false
 			steer = 0.0
 			if bailed:
+				_record_impact(_flat_air_drift + Vector3.UP * vertical, body.get_floor_normal())
 				speed = 0.0
 		return angle_difference(old_heading, heading)
 	var horizontal := forward * speed
@@ -287,12 +297,19 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 func _begin_air(attitude: Basis) -> void:
 	trick_air = true
 	air_spin = 0.0
+	_spin_rate = 0.0
 	air_basis = attitude
 
 func _spin_step(command: float, delta: float) -> void:
 	# Rotate rider and board only. The chosen flight path and camera yaw
 	# still follow rolling momentum, even when the rider ends up switch.
-	air_spin -= command * SPIN_SPEED * delta
+	_spin_rate = -command * SPIN_SPEED
+	air_spin += _spin_rate * delta
+
+func _record_impact(velocity: Vector3, support: Vector3) -> void:
+	bail_impact = velocity
+	bail_surface_normal = support
+	bail_spin = air_basis.y * _spin_rate
 
 func completed_spin_degrees() -> int:
 	return floori((absf(air_spin) + 0.000001) / PI) * 180
