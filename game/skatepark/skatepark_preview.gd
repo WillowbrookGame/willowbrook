@@ -34,7 +34,6 @@ var _touches := TOUCH.new()
 var _gamepad := GAMEPAD.new()
 var _using_gamepad := false
 var _gamepad_blurred := false
-var _pad_grind_pending := false
 var _touch_hud: CanvasLayer
 var zone_modal := false
 var _presence: Node
@@ -58,6 +57,7 @@ var _pending_skate_yaw := 0.0
 var skate := SKATE_MOTION.new()
 var rider: Node3D
 var _camera_orbit := SKATE_CAMERA.new()
+var _camera_follow := SKATE_CAMERA.FollowYaw.new()
 @onready var trick_notice: Label = $PreviewHUD/TrickNotice
 @onready var controls: Label = $PreviewHUD/Banner/Controls
 
@@ -137,6 +137,7 @@ func _build_touch_hud() -> void:
 	_touch_grind = Button.new()
 	_touch_grind.text = "Grind"
 	_touch_grind.focus_mode = Control.FOCUS_NONE
+	_touch_grind.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_touch_hud.add_child(_touch_grind)
 	_touch_grind.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_touch_grind.offset_left = -44.0
@@ -330,10 +331,7 @@ func _route_pad(event: InputEvent) -> void:
 				_set_skating(not skating)
 	elif skating:
 		if action == "grind":
-			if skate.trick_air:
-				skate.request_grind(0.76)
-			elif skate.ollie_buffer > 0.0:
-				_pad_grind_pending = true
+			skate.request_grind()
 		else:
 			skate.skate_pad_action(action)
 	elif action == "interact":
@@ -342,6 +340,7 @@ func _route_pad(event: InputEvent) -> void:
 		player.request_jump()
 
 func _suspend_pad() -> void:
+	skate.grind.buffer = 0.0
 	_gamepad_blurred = true
 	_gamepad.suspend()
 	if is_instance_valid(player):
@@ -361,6 +360,8 @@ func _on_pad_connection(id: int, connected: bool) -> void:
 		_update_controls()
 
 func _turn_view(relative: Vector2) -> void:
+	if not relative.is_zero_approx():
+		_camera_follow.note_look()
 	player.rotation.y = wrapf(player.rotation.y - relative.x * 0.003, -PI, PI)
 	look_pitch = clampf(look_pitch - relative.y * 0.003, -1.05, 0.65)
 	_apply_pitch()
@@ -412,9 +413,9 @@ func _set_skating(enabled: bool) -> void:
 	if skating == enabled or (enabled and (is_instance_valid(dropped_board) or (visit != null and not visit.has_board()))):
 		return
 	skating = enabled
-	_pad_grind_pending = false
 	_grind_meter.hide()
 	_pending_skate_yaw = 0.0
+	_camera_follow.note_look()
 	player.floor_max_angle = SKATE_MOTION.NORMAL_FLOOR_ANGLE
 	player.set_physics_process(not enabled)
 	player.velocity = Vector3.ZERO
@@ -470,6 +471,7 @@ func _physics_process(delta: float) -> void:
 		visit.celebration.update(delta)
 		return
 	if zone_modal or (visit != null and visit.modal_open()):
+		skate.grind.buffer = 0.0
 		_gamepad.suspend()
 		player.gamepad_motion = Vector2.ZERO
 		_grind_meter.hide()
@@ -483,7 +485,7 @@ func _physics_process(delta: float) -> void:
 		_touch_invert.visible = skating
 		_touch_invert.disabled = (skate.trick_air and not skate.vert_air) or skate.invert.active
 		_touch_grind.visible = skating
-		_touch_grind.disabled = not skate.trick_air
+		_touch_grind.disabled = is_instance_valid(skate.grind.rail) or skate.invert.active
 		for button in _touch_tricks:
 			button.visible = skating
 			button.disabled = not skate.trick_air
@@ -509,14 +511,12 @@ func _physics_process(delta: float) -> void:
 			_finish_wipeout()
 	elif skating:
 		var yaw_delta := skate.step(player, delta, _skate_command())
-		if _pad_grind_pending and skate.trick_air:
-			skate.request_grind(0.76)
-		if skate.trick_air or skate.ollie_buffer <= 0.0:
-			_pad_grind_pending = false
 		_pending_skate_yaw += yaw_delta
 		var camera_turn := clampf(_pending_skate_yaw, -7.5 * delta, 7.5 * delta)
 		_pending_skate_yaw -= camera_turn
 		player.rotation.y = wrapf(player.rotation.y + camera_turn, -PI, PI)
+		if not _gamepad_blurred and not skate.bailed and absf(_pending_skate_yaw) < 0.05:
+			player.rotation.y = _camera_follow.step(player.rotation.y, skate.heading, delta)
 		var grinding: bool = is_instance_valid(skate.grind.rail)
 		if grinding:
 			_grind_meter.show_balance(skate.grind.balance)
@@ -528,7 +528,7 @@ func _physics_process(delta: float) -> void:
 			up = Vector3.UP.slide(skate.grind.direction).normalized()
 		if not skate.bailed:
 			var height := -0.067 if grinding else 0.014
-			rider.present(delta, skate.heading, up, height, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance, skate.air_tricks.board_basis(), skate.air_tricks.pose_weight(), skate.air_tricks.active, player.get_real_velocity(), grinding, skate.grind.balance)
+			rider.present(delta, skate.heading, up, height, skate.rolling_speed() if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance, skate.air_tricks.board_basis(), skate.air_tricks.pose_weight(), skate.air_tricks.active, player.get_real_velocity(), grinding, skate.grind.balance)
 			if skate.invert.active:
 				rider.present_invert(skate.invert.anchor, skate.invert.outward, skate.trick_basis(), skate.invert.pose_weight())
 		if visit != null and not skate.bailed:

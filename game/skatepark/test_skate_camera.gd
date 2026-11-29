@@ -45,6 +45,24 @@ func _run() -> void:
 	await _ticks(6)
 	_check(_camera_clear(player, camera) and camera.global_position.distance_to(pivot.global_position) > 2.4, "Camera clears a low obstacle")
 	rail.queue_free()
+	await _ticks(5)
+	park._set_skating(true)
+	var heading: float = park.skate.heading
+	# Use the same relative pan consumed by the captured mouse path.
+	park._turn_view(Vector2(440, 0))
+	var yaw: float = player.rotation.y
+	await _ticks(35)
+	_check(absf(angle_difference(yaw, player.rotation.y)) < 0.015, "mouse orbit stays put during the idle delay")
+	await _ticks(32)
+	var remaining := absf(angle_difference(heading, player.rotation.y))
+	_check(remaining > 0.60 and remaining < 1.30, "camera begins an eased return instead of snapping")
+	park._turn_view(Vector2(140, 0))
+	yaw = player.rotation.y
+	await _ticks(30)
+	_check(absf(angle_difference(yaw, player.rotation.y)) < 0.015, "moving the mouse again interrupts the return")
+	await _ticks(150)
+	_check(absf(angle_difference(heading, player.rotation.y)) < 0.015, "camera returns behind the rider after input stops")
+	_check(is_equal_approx(heading, park.skate.heading), "returning the camera never changes the skate direction")
 	park.queue_free()
 	await process_frame
 	if failures == 0:

@@ -74,6 +74,19 @@ func _run() -> void:
 	session._toggle_menu(false)
 	_check(not park.zone_modal and not park.player.movement_locked,"closing Multiplayer releases movement")
 	park.skating = true
+	park._touch_grind.disabled = false
+	var touch := InputEventScreenTouch.new()
+	touch.index = 1
+	touch.position = park._touch_grind.get_global_rect().get_center()
+	touch.pressed = true
+	Input.parse_input_event(touch)
+	await process_frame
+	_check(park.skate.grind.buffer > 0.0, "touch Grind queues on contact, before release or an ollie")
+	park.skate.grind.buffer = 0.0
+	touch.pressed = false
+	Input.parse_input_event(touch)
+	await process_frame
+	_check(park.skate.grind.buffer == 0.0, "releasing Grind does not queue it a second time")
 	park.skate.trick_air = true
 	await _tap(park._touch_tricks[0].get_global_rect().get_center())
 	_check(park.skate.air_tricks.active == AIR.Trick.KICKFLIP,"a real touch reaches the trick button with the checklist still visible")

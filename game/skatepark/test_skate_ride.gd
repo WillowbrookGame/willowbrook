@@ -42,9 +42,13 @@ func _run() -> void:
 	await _ticks(45)
 	_check(player.is_on_floor(), "Board lands back on the map")
 	player.held["down"] = true
+	await _ticks(4)
+	_check(park.skate.rolling_speed() > 0.0, "S brakes forward motion before beginning reverse")
 	await _ticks(36)
+	_check(park.skate.speed == 0.0, "S brakes all the way to a stop")
 	player.held.clear()
-	_check(park.skate.speed < 0.1, "S brakes to a stop")
+	await _ticks(14)
+	_check(is_zero_approx(park.skate.rolling_speed()), "release settles the board without drifting back")
 	_key(KEY_E)
 	await _ticks(3)
 	_check(not park.skating and player.is_physics_processing() and park.avatar.visible, "E steps off and restores walking")
@@ -65,11 +69,41 @@ func _run() -> void:
 	_key(KEY_R)
 	await _ticks(3)
 	_check(not park.skating and player.position.distance_to(park.spawn.position) < 0.2, "R resets to entrance and resumes walking")
+	await _check_reverse_escape(park, player)
 	park.queue_free()
 	await process_frame
 	if failures == 0:
 		print("SKATE_RIDE_PASSED")
 	quit(0 if failures == 0 else 1)
+
+func _check_reverse_escape(park: Node3D, player: CharacterBody3D) -> void:
+	player.global_position = Vector3(-33, 0.15, 17)
+	await _ticks(14)
+	park._set_skating(true)
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(4.0, 3.0, 0.2)
+	collision.shape = shape
+	wall.add_child(collision)
+	park.add_child(wall)
+	wall.global_position = Vector3(-33, 1.5, 16.05)
+	player.held["up"] = true
+	await _ticks(60)
+	player.held.clear()
+	var blocked_z: float = player.global_position.z
+	_check(blocked_z < 16.9 and blocked_z > 16.05, "fixture gets the rider stuck against a wall")
+	var heading: float = park.skate.heading
+	player.held["down"] = true
+	await _ticks(52)
+	_check(player.global_position.z > blocked_z + 0.55 and player.is_on_floor(), "holding S backs away from the wall on the board")
+	_check(absf(park.skate.rolling_speed() + 1.5) < 0.03 and is_equal_approx(park.skate.heading, heading), "reverse is slow and doesn't turn the rider around")
+	player.held.clear()
+	player.held["up"] = true
+	await _ticks(22)
+	_check(park.skate.rolling_speed() > 1.0, "forward push smoothly takes over from reverse")
+	player.held.clear()
+	wall.queue_free()
 
 func _test_push_pose() -> void:
 	var rider := RIDER.new()

@@ -58,7 +58,7 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 	var target := air_attitude if use_air_attitude else Basis.looking_at(forward, ground_up) * Basis(Vector3.UP, stance_yaw)
 	global_basis = global_basis.orthonormalized().slerp(target, minf(delta * (26.0 if grinding else 14.0), 1.0))
 	position = Vector3(0.0, ground_height, 0.0)
-	_lean = lerpf(_lean, steer * minf(speed / 5.0, 1.0), minf(delta * 10.0, 1.0))
+	_lean = lerpf(_lean, steer * minf(absf(speed) / 5.0, 1.0), minf(delta * 10.0, 1.0))
 	# Finish a grounded stroke after letting go of push, but pull both feet
 	# onto the deck quickly when the board leaves the ground.
 	if not airborne and (pushing or _push_phase > 0.0):

@@ -2,10 +2,10 @@ extends Node
 ## Town adapter for the same movement and full-body presentation used in the park.
 const QUEST := preload("res://game/skatepark/skate_quest.gd")
 const MOTION := preload("res://game/skatepark/skate_motion.gd")
+const CAMERA := preload("res://game/skatepark/skate_camera.gd")
 const RIDER := preload("res://game/skatepark/skate_rider.gd")
 const WIPEOUT := preload("res://game/skatepark/skate_wipeout.gd")
 const LOOSE_BOARD := preload("res://game/skatepark/skate_loose_board.gd")
-const GRIND_INPUT_WINDOW := 0.76
 const REWARD := preload("res://game/skatepark/board/board_claim_celebration.gd")
 const PERMIT := preload("res://game/skatepark/board/town_skate_permit.tscn")
 const METER := preload("res://game/skatepark/skate_grind_meter.gd")
@@ -22,7 +22,6 @@ var riding := false
 var wipeout := WIPEOUT.new()
 var dropped_board: LOOSE_BOARD
 var _wipeout_first_person := false
-var _grind_on_takeoff := false
 var _has_permit := false
 var _has_board := false
 var _next_refresh := 0
@@ -32,6 +31,7 @@ var _action: Button
 var _tricks: HBoxContainer
 var _notice_timer := 0.0
 var _yaw_pending := 0.0
+var camera_follow := CAMERA.FollowYaw.new()
 var _last_grounded := Vector3.ZERO
 
 func setup(town: Node3D, layer: CanvasLayer) -> void:
@@ -76,6 +76,8 @@ func setup(town: Node3D, layer: CanvasLayer) -> void:
 		var button := Button.new()
 		button.text = entry[0]
 		button.focus_mode = Control.FOCUS_NONE
+		if entry[1] == 0:
+			button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		button.pressed.connect(_touch_trick.bind(entry[1]))
 		_tricks.add_child(button)
 	_tricks.hide()
@@ -112,7 +114,12 @@ func fit_controls(blocked: bool) -> void:
 	_action.visible = _has_board and (touch or _has_permit) and not blocked and not driving
 	var action_title := "Step off" if riding else ("Pick up board" if is_instance_valid(dropped_board) else "Skateboard")
 	_action.text = action_title + ("" if touch else " [T]")
-	_tricks.visible = touch and riding and not blocked and motion.trick_air
+	_tricks.visible = touch and riding and not blocked
+	if _tricks.visible:
+		for button: Button in _tricks.get_children():
+			var is_grind := button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS
+			button.visible = is_grind or motion.trick_air
+			button.disabled = is_grind and is_instance_valid(motion.grind.rail)
 	if world.jump_button != null:
 		world.jump_button.text = "Ollie" if riding else "Jump"
 
@@ -142,10 +149,10 @@ func toggle(from_pad := false) -> void:
 	player.velocity = Vector3.ZERO
 	player.jump_buffer = 0.0
 	_yaw_pending = 0.0
+	camera_follow.note_look()
 	motion.begin(world.look_yaw)
 	rider.reset_push()
 	rider._board.show()
-	_grind_on_takeoff = false
 	rider.global_basis = Basis(Vector3.UP, motion.heading)
 	rider.show()
 	world.arena_avatar.hide()
@@ -182,10 +189,8 @@ func key(event: InputEventKey) -> bool:
 	return true
 
 func request_grind() -> void:
-	if motion.trick_air:
-		motion.request_grind(GRIND_INPUT_WINDOW)
-	elif motion.ollie_buffer > 0.0:
-		_grind_on_takeoff = true
+	if riding:
+		motion.request_grind()
 
 func can_recover_board() -> bool:
 	return is_instance_valid(dropped_board) and not wipeout.active() and dropped_board.can_pick_up(player)
@@ -264,10 +269,6 @@ func step(delta: float) -> void:
 		if Input.is_physical_key_pressed(keycode[0]) or player.held.has(keycode[1]):
 			command += keycode[2]
 	_yaw_pending += motion.step(player, delta, command.clamp(-Vector2.ONE, Vector2.ONE))
-	if _grind_on_takeoff and motion.trick_air:
-		motion.request_grind(GRIND_INPUT_WINDOW)
-	if motion.trick_air or motion.ollie_buffer <= 0.0:
-		_grind_on_takeoff = false
 	player.position.x = clampf(player.position.x, -player.world_bounds.x, player.world_bounds.x)
 	player.position.z = clampf(player.position.z, -player.world_bounds.y, player.world_bounds.y)
 	if player.position.y < -6.0:
@@ -280,6 +281,8 @@ func step(delta: float) -> void:
 	var turn := clampf(_yaw_pending, -7.5 * delta, 7.5 * delta)
 	_yaw_pending -= turn
 	world.look_yaw = wrapf(world.look_yaw + turn, -PI, PI)
+	if not world.first_person and not world._gamepad_blurred and not motion.bailed and absf(_yaw_pending) < 0.05:
+		world.look_yaw = camera_follow.step(world.look_yaw, motion.heading, delta)
 	player.rotation.y = world.look_yaw
 	var grinding := is_instance_valid(motion.grind.rail)
 	var grounded := player.is_on_floor() and not grinding
@@ -293,7 +296,7 @@ func step(delta: float) -> void:
 		_start_wipeout()
 		return
 	var pose_height := -0.067 if grinding else 0.014
-	rider.present(delta, motion.heading, up, pose_height, motion.speed if grounded else 0.0, motion.steer, motion.pushing, not grounded,
+	rider.present(delta, motion.heading, up, pose_height, motion.rolling_speed() if grounded else 0.0, motion.steer, motion.pushing, not grounded,
 		motion.trick_basis(), motion.trick_air, motion.switch_stance, motion.air_tricks.board_basis(), motion.air_tricks.pose_weight(),
 		motion.air_tricks.active, player.get_real_velocity(), grinding, motion.grind.balance)
 	world.arena_avatar.hide()

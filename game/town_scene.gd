@@ -49,6 +49,7 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	town_skating = TOWN_SKATING.new()
 	add_child(town_skating)
 	town_skating.setup(self, hud)
+	_touches.extra_button_row = town_skating._tricks
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -148,6 +149,16 @@ func _physics_process(delta: float) -> void:
 		town_skating.tick_reward(delta)
 		return
 	super._physics_process(delta)
+
+func _turn_arena_view(relative: Vector2, sensitivity: float) -> void:
+	super._turn_arena_view(relative, sensitivity)
+	if town_skating != null and town_skating.riding and not relative.is_zero_approx():
+		town_skating.camera_follow.note_look()
+
+func _reset_zone_inputs() -> void:
+	super._reset_zone_inputs()
+	if town_skating != null:
+		town_skating.motion.grind.buffer = 0.0
 
 func _tick_zone(delta: float) -> void:
 	if town_skating != null:

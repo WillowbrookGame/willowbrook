@@ -5,6 +5,25 @@ const CLEARANCE := 0.27
 const COMFORT := 2.4
 const SWEEP_ANGLES := [32.0, 58.0, 84.0, 108.0, 135.0, 160.0, 180.0]
 
+class FollowYaw extends RefCounted:
+	const DELAY := 0.85
+	const RAMP := 0.24
+	const RATE := 4.0
+	const MAX_TURN := 2.65
+	var _idle := 0.0
+
+	func note_look() -> void:
+		_idle = 0.0
+
+	func step(yaw: float, heading: float, delta: float) -> float:
+		_idle = minf(_idle + delta, DELAY + RAMP)
+		var weight := smoothstep(DELAY, DELAY + RAMP, _idle)
+		if weight == 0.0:
+			return yaw
+		var error := angle_difference(yaw, heading)
+		var turn := error * (1.0 - exp(-RATE * weight * delta))
+		return wrapf(yaw + clampf(turn, -MAX_TURN * weight * delta, MAX_TURN * weight * delta), -PI, PI)
+
 var _shape := SphereShape3D.new()
 var _offset := Vector2.ZERO # Orbit yaw offset and extra elevation.
 var _distance := DISTANCE
