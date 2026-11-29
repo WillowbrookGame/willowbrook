@@ -4,6 +4,7 @@ const SESSION_KEY := "willowbrook-account-preview-session"
 const TOWN_HUD_FIT = preload("res://game/hud_fit.gd")
 const TOWN_SCENE := "res://game/town.tscn"
 const HUNT = preload("res://game/scavenger/client.gd")
+const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
 signal class_result(ok: bool, message: String)
 var _class_state: Dictionary = {}
 var _bank_request: Dictionary = {}
@@ -53,6 +54,26 @@ var _chat_modal_owner: Node3D
 var _chat_over_cabinet := false
 var _chat_available := false
 var _skate_account_id := 0
+var _skate_account_progress: Dictionary = {}
+var _skate_sync_at := 0
+
+func skate_account_progress() -> Dictionary:
+	return _skate_account_progress if admitted else {}
+
+func queue_skate_progress() -> void:
+	if not _skate_account_progress.is_empty() and _skate_sync_at == 0:
+		_skate_sync_at = Time.get_ticks_msec() + 1
+
+func _sync_skate_progress(now: int) -> void:
+	if not admitted or _skate_sync_at == 0 or now < _skate_sync_at:
+		return
+	var pending := SKATE_QUEST.browser_progress(self, _skate_account_progress)
+	if pending == SKATE_QUEST._clean(_skate_account_progress.progress):
+		_skate_sync_at = 0
+		return
+	_skate_sync_at = now + 1200
+	_send_packet({"type":"progress","action":"skateQuest","operation":"sync",
+		"epoch":_skate_account_progress.epoch,"skate":pending})
 
 func skate_profile_id() -> int:
 	return _skate_account_id if admitted else 0
@@ -280,6 +301,9 @@ func _sign_out() -> void:
 	_web_leave("Signed out. Sign in to play.")
 	
 func _web_leave(message: String) -> void:
+	_skate_account_id = 0
+	_skate_account_progress.clear()
+	_skate_sync_at = 0
 	_hide_enabled = false
 	_hide_invite_id = ""
 	if _hide_bridge != null:
@@ -411,6 +435,7 @@ func _process(delta: float) -> void:
 						_auth.clear()
 				_poll_browser_messages()
 	var now := Time.get_ticks_msec()
+	_sync_skate_progress(now)
 	if _neighbor_retry_at>0 and now>=_neighbor_retry_at:
 		_neighbor_retry_at=0
 		if _neighbor_ui!=null and not _neighbor_request.is_empty():
@@ -461,6 +486,8 @@ func _on_web_message(message: Dictionary) -> void:
 				_web_leave("This server is not the account playtest.")
 				return
 			_skate_account_id = int(message.id)
+			_skate_account_progress.clear()
+			_skate_sync_at = 0
 			var return_to_town := _reconnect_attempt >= 0 and not _network_zone(zone)
 			_reconnect_attempt = -1
 			_reconnect_at = 0
@@ -851,6 +878,9 @@ func class_command(course: String, amount: int) -> bool:
 	return false
 
 func _update_progress(data: Dictionary) -> void:
+	if data.get("skateQuest") is Dictionary and _skate_account_progress != data.skateQuest:
+		_skate_account_progress = data.skateQuest.duplicate(true)
+		queue_skate_progress()
 	if data.get("yard") is Dictionary:
 		_yard = data.yard
 	if data.get("furniture") is Dictionary and _furniture != data.furniture:

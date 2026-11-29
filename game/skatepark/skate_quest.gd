@@ -36,11 +36,31 @@ static func _clean(raw: Variant) -> Dictionary:
 	return {"started":raw.get("started") == true,"parts":parts,"board":board,"claimed":claimed,
 		"lesson":lesson,"tricks":tricks,"certificate":certificate,"permit":certificate and raw.get("permit") == true}
 
+static func _browser_raw(host: Node) -> Variant:
+	var key := _browser_key(host)
+	var raw: Variant = JavaScriptBridge.eval("try { localStorage.getItem(%s) } catch { null }" % JSON.stringify(key), true) if not key.is_empty() else null
+	return JSON.parse_string(raw) if raw is String else null
+
+static func browser_progress(host: Node, server: Dictionary) -> Dictionary:
+	var local: Variant = _browser_raw(host)
+	if server.is_empty():
+		return _clean(local) # Older account servers still use the browser save.
+	var remote := _clean(server.progress)
+	if not local is Dictionary or local.get("_epoch", 0) != server.epoch:
+		return remote # An explicit server reset must not re-import a stale save.
+	var pending := _clean(local)
+	remote.parts |= pending.parts
+	remote.tricks |= pending.tricks
+	if remote.board.is_empty():
+		remote.board = pending.board
+	for flag in ["started", "claimed", "lesson", "certificate", "permit"]:
+		remote[flag] = remote[flag] or pending[flag]
+	return _clean(remote)
+
 static func state(host: Node) -> Dictionary:
 	if OS.has_feature("web"):
-		var key := _browser_key(host)
-		var raw: Variant = JavaScriptBridge.eval("try { localStorage.getItem(%s) } catch { null }" % JSON.stringify(key), true) if not key.is_empty() else null
-		return _clean(JSON.parse_string(raw) if raw is String else null)
+		var session := host.get_node_or_null("/root/WillowbrookBrowserSession")
+		return browser_progress(host, session.skate_account_progress() if session != null else {})
 	var profile := _profile(host)
 	return _clean(profile.snapshot().get(KEY) if profile != null else null)
 
@@ -49,13 +69,21 @@ static func _save(host: Node, next: Dictionary) -> bool:
 		var key := _browser_key(host)
 		if key.is_empty():
 			return false
-		var payload := JSON.stringify(next)
+		var session := host.get_node("/root/WillowbrookBrowserSession")
+		var server: Dictionary = session.skate_account_progress()
+		var cached := next.duplicate()
+		if not server.is_empty():
+			cached["_epoch"] = server.epoch
+		var payload := JSON.stringify(cached)
 		# Verify the actual value stored. A JavaScriptBridge eval result is
 		# not a reliable acknowledgement when comparing a JS boolean to true.
 		var saved: Variant = JavaScriptBridge.eval(
 			"(() => { try { const key = %s; localStorage.setItem(key, %s); return localStorage.getItem(key); } catch { return null; } })()" %
 			[JSON.stringify(key), JSON.stringify(payload)], true)
-		return saved is String and saved == payload
+		if not saved is String or saved != payload:
+			return false
+		session.queue_skate_progress()
+		return true
 	var profile := _profile(host)
 	if profile == null:
 		return false
