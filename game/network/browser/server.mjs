@@ -481,7 +481,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);}).catch(e=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);hockey.close();worker?.close();wss.close();throw e;});
  const address=server.address();
  log(accounts?{mode:'accounts',url:'ws://127.0.0.1:'+address.port+'/play'}:{invite,url:'ws://127.0.0.1:'+address.port+'/play',origins});
- return {invite,address,disableFamilyChat:()=>chat.disable(),close:async()=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);hockey.close();worker?.close();for(const p of peers.values()){clearVehicle(p);p.ws.terminate();}wss.close();await new Promise(resolve=>server.close(resolve));}};
+ return {invite,address,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close:async()=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);hockey.close();worker?.close();for(const p of peers.values()){clearVehicle(p);p.ws.terminate();}wss.close();await new Promise(resolve=>server.close(resolve));}};
  }catch(e){releaseDeskWriter();throw e;}
 }
 

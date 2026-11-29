@@ -85,4 +85,7 @@ node game/network/browser/benchmark_world_preview.mjs 32 30
 
 The harness starts its own loopback server and disposable accounts in a
 separate process. It has no option to target the family server. Run the mixed
-Paintball and actual device tests separately before a live capacity decision.
+Paintball and actual device tests before a live capacity decision. For the
+matching mixed baseline, add `--paintball /absolute/godot /absolute/project`.
+The last two simulated accounts enter an actual worker-backed match. Linux
+reports the worker CPU and memory separately from Node.
