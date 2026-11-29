@@ -55,8 +55,11 @@ func _run() -> void:
 	await _test_lip_controls(park, Vector3(19, 0.16, -6.9), 9.5, false)
 	await _test_lip_controls(park, Vector3(45, -1.35, 3), 10.5, true)
 
-	await _test_angled_air(park, 17.5, false)
+	await _test_angled_air(park, 15.9, false)
 	await _test_angled_air(park, 20.0, true)
+
+	await _test_vert_chain(park)
+	await _test_brake_cancels_ollie(park)
 
 	var momentum_heights: Array[float] = []
 	for pace: float in [10.0, 13.0]:
@@ -99,16 +102,26 @@ func _test_lip_controls(park: Node3D, spot: Vector3, pace: float, pool: bool) ->
 	for boosted: bool in [false, true]:
 		await _start(park, spot, 0.0, pace)
 		player.held["up"] = true
+		var pressed_at := -INF
+		if boosted:
+			pressed_at = await _queue_at_upper_wall(park, pool)
 		_check(await _wait_for_air(park), "%s reaches the lip" % name)
 		var entry_speed: float = park.skate.speed
 		var height := player.position.y
+		var pop_y := -INF
 		if boosted:
-			_space(false)
+			_check(not park.skate._boosted and height > pressed_at + 0.15, "%s stays on the upper wall until reaching the lip" % name)
+		else:
+			_space(false) # Tapping after takeoff must not add height.
 		for i in 110:
 			await physics_frame
 			height = maxf(height, player.position.y)
+			if boosted and pop_y == -INF and park.skate._boosted:
+				pop_y = player.position.y
 			if not park.skate.vert_air:
 				break
+		if boosted:
+			_check(absf(pop_y - (0.0 if pool else 3.238)) < 0.32, "%s adds the ollie impulse at coping height" % name)
 		heights.append(height)
 		_check(player.is_on_floor() and player.position.z > (-13.5 if pool else -15.9) and park.skate.speed > entry_speed + (0.7 if boosted else 0.25), "%s returns to its ramp with a speed gain" % name)
 	_check(heights[1] > heights[0] + 0.3, "%s gets extra height from Space at the lip" % name)
@@ -154,6 +167,65 @@ func _test_angled_air(park: Node3D, start_x: float, expect_bail: bool) -> void:
 		_check(player.is_physics_processing() and park.avatar.rotation.z == 0.0, "Wipeout recovers to walking")
 	else:
 		_check(player.is_on_floor() and park.skating and not park.skate.bailed and park.skate.speed > 4.0, "Angled air that reaches the ramp rides away with speed")
+
+func _queue_at_upper_wall(park: Node3D, pool: bool) -> float:
+	for i in 160:
+		await physics_frame
+		var player: CharacterBody3D = park.player
+		if park.skate.vert_air:
+			break
+		if player.is_on_floor() and player.get_floor_normal().y < 0.88 and (player.position.y >= (-1.92 if pool else 2.0)) and player.position.z < (-11.0 if pool else -14.0):
+			park.skate.ollie()
+			return player.position.y
+	_check(false, "Reached the upper wall on wheels before takeoff")
+	return INF
+
+func _test_vert_chain(park: Node3D) -> void:
+	await _start(park, Vector3(19, 0.16, -6.9), 0.0, 8.2)
+	var player: CharacterBody3D = park.player
+	player.held["up"] = true
+	var peaks: Array[float] = []
+	var peak := 0.0
+	var in_air := false
+	var pressed := false
+	for i in 1650:
+		await physics_frame
+		if not park.skating:
+			break
+		if park.skate.vert_air:
+			if not in_air:
+				peak = player.position.y
+			peak = maxf(peak, player.position.y)
+			in_air = true
+		elif in_air:
+			_check(park.skate._boosted, "Each chained air fires its own buffered ollie")
+			peaks.append(peak)
+			in_air = false
+			pressed = false
+			if peaks.size() == 7:
+				break
+		elif not pressed and player.is_on_floor() and player.position.y >= 2.0 and player.velocity.y > 1.0:
+			park.skate.ollie()
+			pressed = true
+	print("CHAIN_PEAKS ", peaks)
+	_check(peaks.size() == 7, "Seven successive ollies link through the half-pipe")
+	if peaks.size() == 7:
+		_check(peaks[2] > peaks[0] + 0.15, "Linked airs gain height through clean returns")
+		_check(absf(peaks[6] - peaks[5]) < 0.15 and peaks.max() < 9.5, "Chained airs settle near a finite height")
+
+func _test_brake_cancels_ollie(park: Node3D) -> void:
+	await _start(park, Vector3(19, 0.16, -6.9), 0.0, 9.5)
+	var player: CharacterBody3D = park.player
+	player.held["up"] = true
+	await _queue_at_upper_wall(park, false)
+	await physics_frame
+	await physics_frame
+	_check(park.skate._lip_ollie, "A climbing ollie before the lip is pending")
+	player.held.clear()
+	player.held["down"] = true
+	await physics_frame
+	await physics_frame
+	_check(not park.skate._lip_ollie and not park.skate.vert_air, "Braking on the upper wall cancels the pending ollie")
 
 func _wait_for_air(park: Node3D) -> bool:
 	for i in 110:
