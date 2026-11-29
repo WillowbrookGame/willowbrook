@@ -5,7 +5,7 @@ const MAX_PACKET_BYTES := 1048576
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","skatepark","private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","skatepark","neighborhood","private"]
 
 
 static func parse(packet: PackedByteArray) -> Dictionary:
@@ -94,13 +94,23 @@ static func _hunt_state(v: Variant) -> bool:
 static func _pet_row(v: Variant) -> bool:
 	return v is Dictionary and _text(v.get("id"),64) and not v.id.is_empty() and _text(v.get("species"),16)
 
+static func _home_address(home: Dictionary) -> bool:
+	var plot: Variant = home.get("plot")
+	if not _whole(plot,0,109) or home.get("variant") not in ["starter","cottage","family"]:
+		return false
+	if int(plot) < 6:
+		return not home.has("address")
+	var address: Variant = home.get("address")
+	return address is Dictionary and address.size()==3 and address.get("zone")=="neighborhood" and _whole(address.get("block"),0,12) and _whole(address.get("lot"),0,7) and int(plot)==6+8*int(address.block)+int(address.lot)
+
+
 static func _pet_payload(progress: Dictionary) -> bool:
 	if not progress.has("pets"): return true
 	var ours: Variant = progress.pets
 	if not ours is Dictionary or not _rows(ours.get("owned"),20000,_pet_row): return false
 	if ours.get("activeId")!=null and not _text(ours.activeId,64): return false
 	var home: Variant = progress.get("home")
-	if home!=null and (not home is Dictionary or not _whole(home.get("plot"),0,5) or not _text(home.get("variant"),20)): return false
+	if home!=null and (not home is Dictionary or not _home_address(home)): return false
 	var mortgage: Variant = progress.get("mortgage")
 	if mortgage!=null:
 		if not mortgage is Dictionary or not _text(mortgage.get("id"),32) or mortgage.id.length()!=32 or not _whole(mortgage.get("principal"),12,300) or int(mortgage.principal) not in [12,100,200,300]: return false
@@ -152,7 +162,7 @@ static func _visit_reply(v: Dictionary) -> bool:
 	if op in ["eject","readOnly"]: return _text(v.get("text"),120)
 	if op not in ["enter","leave","lock","invalid"] or not v.get("ok") is bool: return false
 	if not v.ok: return _text(v.get("error"),120)
-	if op=="enter": return _whole(v.get("plot"),0,5) and v.get("variant") in ["starter","cottage","family"]
+	if op=="enter": return _whole(v.get("plot"),0,109) and v.get("variant") in ["starter","cottage","family"]
 	if op=="lock": return v.get("locked") is bool
 	return op=="leave"
 
@@ -359,6 +369,7 @@ static func valid(message: Variant) -> bool:
 		"paintballLobby": return _pb_lobby(m)
 		"paintballMatch": return _pb_match(m)
 		"world":
+			if m.get("zone")=="neighborhood" and not _whole(m.get("housingBlock"),0,12): return false
 			if m.has("yards") and (m.get("zone")!="town" or not _yard_public(m.yards)):
 				return false
 			return (not m.has("vehicles") or (m.get("zone")=="town" and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),16,_pose) and _rows(m.get("presence"),16,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
