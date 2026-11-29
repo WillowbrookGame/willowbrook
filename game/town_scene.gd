@@ -8,6 +8,8 @@ const TOWN_LAYOUT = preload("res://game/town_layout.gd")
 const SKATE_TOWN := preload("res://game/skatepark/skate_town.gd")
 const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
 var skate_town: SKATE_TOWN
+const GUARD_DIALOGUE := preload("res://game/town_guard_dialogue.gd")
+var _guard_dialogue: GUARD_DIALOGUE
 
 var paintball_lobby_view: Node
 
@@ -63,10 +65,43 @@ func _build_town_features(hud: CanvasLayer) -> void:
 
 
 func _town_extra_prompt() -> String:
-	return skate_town.prompt() if skate_town != null else ""
+	var skate_prompt := skate_town.prompt() if skate_town != null else ""
+	if not skate_prompt.is_empty():
+		return skate_prompt
+	return "Talk to the security guard" if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
-	return skate_town != null and skate_town.interact()
+	if skate_town != null and skate_town.interact():
+		return true
+	if is_instance_valid(_guard_dialogue) or not $TownSecurityGuard.begin_conversation(player):
+		return false
+	set_zone_modal(true)
+	_guard_dialogue = GUARD_DIALOGUE.new()
+	_guard_dialogue.name = "GuardConversation"
+	_guard_dialogue.dismissed.connect(_end_guard_conversation)
+	get_node("WorldHUD").add_child(_guard_dialogue)
+	return true
+
+func _end_guard_conversation() -> void:
+	_guard_dialogue = null
+	$TownSecurityGuard.end_conversation()
+	set_zone_modal(false)
+
+func _consume_zone_input(event: InputEvent) -> bool:
+	if is_instance_valid(_guard_dialogue) and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		_guard_dialogue.dismiss()
+		return true
+	return false
+
+func _route_gamepad(event: InputEvent) -> void:
+	if not is_instance_valid(_guard_dialogue):
+		super._route_gamepad(event)
+		return
+	var action := _gamepad.update(event, _gamepad_blurred)
+	_gamepad.suspend()
+	if action in ["jump", "interact"]:
+		_guard_dialogue.dismiss()
+
 
 func _setup_zone_player() -> void:
 	if get_tree().has_meta(SKATE_QUEST.RETURN):
