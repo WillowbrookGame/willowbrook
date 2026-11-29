@@ -120,7 +120,7 @@ func _set_skating(enabled: bool) -> void:
 
 func _update_controls() -> void:
 	if skating:
-		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: 180\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
+		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: spin\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
 	else:
 		controls.text = "  E: ride starter board | WASD / arrows: walk | Space: hop\n  Right-click / C: mouse look | Esc: release | R: reset"
 
@@ -157,9 +157,17 @@ func _physics_process(delta: float) -> void:
 		var grounded := player.is_on_floor()
 		var up := player.get_floor_normal() if grounded else Vector3.UP
 		rider.present(delta, skate.heading, up, 0.014, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance)
-		if skate.landed_180:
+		if skate.trick_air:
+			_trick_notice_time = 0.0
+			var degrees: int = skate.completed_spin_degrees()
+			trick_notice.visible = degrees > 0
+			trick_notice.text = "%d°" % degrees if degrees > 0 else ""
+		elif skate.landed_spin_degrees > 0:
 			_trick_notice_time = 1.4
+			trick_notice.text = "%d° LANDED!" % skate.landed_spin_degrees
 			trick_notice.show()
+		elif _trick_notice_time <= 0.0:
+			trick_notice.hide()
 		if skate.bailed:
 			_bail()
 	else:

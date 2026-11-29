@@ -28,7 +28,7 @@ var _air_inward := Vector3.ZERO
 var trick_air := false
 var air_spin := 0.0
 var switch_stance := false
-var landed_180 := false
+var landed_spin_degrees := 0
 var sideways_bail := false
 var _flat_air_drift := Vector3.ZERO
 var _air_face: Node3D
@@ -60,7 +60,7 @@ func begin(yaw: float) -> void:
 	trick_air = false
 	air_spin = 0.0
 	switch_stance = false
-	landed_180 = false
+	landed_spin_degrees = 0
 	sideways_bail = false
 	_flat_air_drift = Vector3.ZERO
 	bailed = false
@@ -82,7 +82,7 @@ func ollie(jump_out := false) -> void:
 func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	var grounded := body.is_on_floor()
 	var old_heading := heading
-	landed_180 = false
+	landed_spin_degrees = 0
 	_vert_flow_time = maxf(0.0, _vert_flow_time - delta)
 	_reentry_lock = maxf(0.0, _reentry_lock - delta)
 	steer = move_toward(steer, command.x, 7.5 * delta)
@@ -135,7 +135,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			if not bailed:
 				var landing_travel := (_vert_drift + Vector3.UP * vertical).slide(support)
 				_land_spin(support, landing_travel)
-				if landed_180:
+				if landed_spin_degrees > 0:
 					rolling = landing_travel
 			trick_air = false
 			steer = 0.0
@@ -292,7 +292,10 @@ func _begin_air(attitude: Basis) -> void:
 func _spin_step(command: float, delta: float) -> void:
 	# Rotate rider and board only. The chosen flight path and camera yaw
 	# still follow rolling momentum, even when the rider ends up switch.
-	air_spin = clampf(air_spin - command * SPIN_SPEED * delta, -PI, PI)
+	air_spin -= command * SPIN_SPEED * delta
+
+func completed_spin_degrees() -> int:
+	return floori((absf(air_spin) + 0.000001) / PI) * 180
 
 func trick_basis() -> Basis:
 	return air_basis * Basis(Vector3.UP, air_spin + (PI if switch_stance else 0.0))
@@ -306,12 +309,16 @@ func _land_spin(support: Vector3, travel: Vector3) -> void:
 	if rolling_axis.is_zero_approx():
 		rolling_axis = (-air_basis.z).slide(support).normalized()
 	var aligned := absf(board_axis.dot(rolling_axis)) >= cos(MAX_LANDING_YAW_ERROR)
-	var close_to_half_turn := PI - turn <= MAX_LANDING_YAW_ERROR
-	sideways_bail = not aligned or (not close_to_half_turn and turn > MAX_LANDING_YAW_ERROR)
+	var half_turns := roundi(turn / PI)
+	var yaw_error := absf(turn - half_turns * PI)
+	sideways_bail = not aligned or yaw_error > MAX_LANDING_YAW_ERROR
 	bailed = sideways_bail
-	if close_to_half_turn and not bailed:
-		switch_stance = not switch_stance
-		landed_180 = true
+	if half_turns > 0 and not bailed:
+		# Keep the touchdown tolerance for an almost-straight board.
+		# An odd number of halves changes stance; an even number does not.
+		if half_turns % 2 == 1:
+			switch_stance = not switch_stance
+		landed_spin_degrees = half_turns * 180
 
 func _sample_pool(at: Vector3) -> Dictionary:
 	var local := _air_face.to_local(at)

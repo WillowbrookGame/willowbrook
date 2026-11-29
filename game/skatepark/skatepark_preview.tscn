@@ -85,5 +85,5 @@ theme_override_colors/font_color = Color(1, 0.89, 0.56, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.12, 0.16, 1)
 theme_override_constants/outline_size = 7
 theme_override_font_sizes/font_size = 27
-text = "180 landed!"
+text = ""
 horizontal_alignment = 1
