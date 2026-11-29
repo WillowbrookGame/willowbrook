@@ -1,9 +1,11 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="ArrayMesh" path="res://game/skatepark/pool/deck_mesh.tres" id="DeckMesh"]
 [ext_resource type="ArrayMesh" path="res://game/skatepark/pool/basin_mesh.tres" id="BasinMesh"]
 [ext_resource type="Shape3D" path="res://game/skatepark/pool/deck_collision.tres" id="DeckShape"]
 [ext_resource type="Shape3D" path="res://game/skatepark/pool/basin_collision.tres" id="BasinShape"]
+
+[ext_resource type="Script" path="res://game/skatepark/pool/pool_grind_edge.gd" id="GrindEdge"]
 
 [node name="DrainedPool" type="Node3D"]
 
@@ -28,3 +30,7 @@ shape = ExtResource("BasinShape")
 
 [node name="ShallowWalkOut" type="Marker3D" parent="."]
 position = Vector3(1.6, 0, 14.4)
+
+[node name="CopingGrind" type="Node3D" parent="." groups=["skate_grind_rail"]]
+script = ExtResource("GrindEdge")
+metadata/grind_catch_width = 1.35

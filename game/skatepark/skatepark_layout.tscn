@@ -1,4 +1,4 @@
-[gd_scene load_steps=74 format=3]
+[gd_scene load_steps=76 format=3]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/ramp.glb" id="ramp"]
 
@@ -21,6 +21,10 @@
 [ext_resource type="Shape3D" path="res://game/skatepark/collision/pipe_collision.tres" id="pipe_shape"]
 
 [ext_resource type="Shape3D" path="res://game/skatepark/collision/rail_collision.tres" id="rail_shape"]
+
+[ext_resource type="PackedScene" path="res://game/skatepark/long_grind_rail.tscn" id="long_grind"]
+
+[ext_resource type="PackedScene" path="res://game/skatepark/concrete_grind_ledge.tscn" id="concrete_grind"]
 
 [sub_resource type="StandardMaterial3D" id="MatGrass"]
 albedo_color = Color(0.4666666666666667, 0.6392156862745098, 0.3803921568627451, 1)
@@ -402,6 +406,24 @@ scale = Vector3(9.5, 9.5, 9.5)
 scale = Vector3(9.5, 9.5, 9.5)
 shape = ExtResource("ramp_shape")
 
+[node name="TopGrind0" type="Node3D" parent="Warmup/PracticeRamp" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.66
+
+[node name="GrindStart" type="Marker3D" parent="Warmup/PracticeRamp/TopGrind0"]
+position = Vector3(-4.5410, 2.8500, -4.5600)
+
+[node name="GrindEnd" type="Marker3D" parent="Warmup/PracticeRamp/TopGrind0"]
+position = Vector3(-4.5410, 2.8500, -0.12)
+
+[node name="TopGrind1" type="Node3D" parent="Warmup/PracticeRamp" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.66
+
+[node name="GrindStart" type="Marker3D" parent="Warmup/PracticeRamp/TopGrind1"]
+position = Vector3(4.5410, 2.8500, -4.5600)
+
+[node name="GrindEnd" type="Marker3D" parent="Warmup/PracticeRamp/TopGrind1"]
+position = Vector3(4.5410, 2.8500, -0.12)
+
 [node name="StreetRamp" type="Node3D" parent="StreetLines"]
 position = Vector3(-3.5, 0.038, -7.5)
 rotation = Vector3(0, 3.141592653589793, 0)
@@ -416,6 +438,24 @@ scale = Vector3(5.2, 5.2, 5.2)
 [node name="Collision" type="CollisionShape3D" parent="StreetLines/StreetRamp/Body"]
 scale = Vector3(5.2, 5.2, 5.2)
 shape = ExtResource("ramp_shape")
+
+[node name="TopGrind0" type="Node3D" parent="StreetLines/StreetRamp" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.66
+
+[node name="GrindStart" type="Marker3D" parent="StreetLines/StreetRamp/TopGrind0"]
+position = Vector3(-2.4856, 1.5600, -2.4960)
+
+[node name="GrindEnd" type="Marker3D" parent="StreetLines/StreetRamp/TopGrind0"]
+position = Vector3(-2.4856, 1.5600, -0.12)
+
+[node name="TopGrind1" type="Node3D" parent="StreetLines/StreetRamp" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.66
+
+[node name="GrindStart" type="Marker3D" parent="StreetLines/StreetRamp/TopGrind1"]
+position = Vector3(2.4856, 1.5600, -2.4960)
+
+[node name="GrindEnd" type="Marker3D" parent="StreetLines/StreetRamp/TopGrind1"]
+position = Vector3(2.4856, 1.5600, -0.12)
 
 [node name="StreetRail" type="Node3D" parent="StreetLines" groups=["skate_grind_rail"]]
 position = Vector3(4, 0.038, 2)
@@ -459,6 +499,12 @@ position = Vector3(0, 0.8, -1.6)
 [node name="GrindEnd" type="Marker3D" parent="StreetLines/StreetLedgeRail"]
 position = Vector3(0, 0.8, 1.6)
 
+[node name="LongGrindRail" parent="StreetLines" instance=ExtResource("long_grind")]
+position = Vector3(-0.2, 0.038, -1.5)
+
+[node name="ConcreteLedge" parent="StreetLines" instance=ExtResource("concrete_grind")]
+position = Vector3(-7, 0.038, 1)
+
 [node name="NorthTransition" type="Node3D" parent="HalfPipeCourt"]
 position = Vector3(19, 0.038, -14)
 
@@ -487,6 +533,24 @@ scale = Vector3(8, 8, 8)
 [node name="Collision" type="CollisionShape3D" parent="HalfPipeCourt/SouthTransition/Body"]
 scale = Vector3(8, 8, 8)
 shape = ExtResource("pipe_shape")
+
+[node name="CopingGrind" type="Node3D" parent="HalfPipeCourt/NorthTransition" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.78
+
+[node name="GrindStart" type="Marker3D" parent="HalfPipeCourt/NorthTransition/CopingGrind"]
+position = Vector3(-3.83, 3.2, -1.744)
+
+[node name="GrindEnd" type="Marker3D" parent="HalfPipeCourt/NorthTransition/CopingGrind"]
+position = Vector3(3.83, 3.2, -1.744)
+
+[node name="CopingGrind" type="Node3D" parent="HalfPipeCourt/SouthTransition" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.78
+
+[node name="GrindStart" type="Marker3D" parent="HalfPipeCourt/SouthTransition/CopingGrind"]
+position = Vector3(-3.83, 3.2, -1.744)
+
+[node name="GrindEnd" type="Marker3D" parent="HalfPipeCourt/SouthTransition/CopingGrind"]
+position = Vector3(3.83, 3.2, -1.744)
 
 [node name="GatePost1" type="StaticBody3D" parent="Arrival"]
 position = Vector3(-3.6, 1.75, 20.8)

@@ -33,6 +33,7 @@ var grind := GRIND.new()
 var _grind_chain := ""
 var _grind_distance := 0.0
 var incomplete_board_bail := false
+var grind_balance_bail := false
 var air_spin := 0.0
 var switch_stance := false
 var landed_spin_degrees := 0
@@ -70,6 +71,7 @@ func begin(yaw: float) -> void:
 	vert_air = false
 	trick_air = false
 	grind.reset()
+	grind_balance_bail = false
 	_grind_chain = ""
 	_grind_distance = 0.0
 	air_tricks.reset()
@@ -104,7 +106,7 @@ func request_trick(trick: int) -> bool:
 	return trick_air and air_tricks.request(trick)
 
 func request_grind() -> void:
-	if trick_air and not vert_air and grind.rail == null:
+	if trick_air and grind.rail == null:
 		grind.buffer = 0.45
 
 func _join_tricks(first: String, second: String) -> String:
@@ -132,7 +134,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	air_tricks.landed = ""
 	grind.tick(delta)
 	if is_instance_valid(grind.rail):
-		_step_grind(body, delta)
+		_step_grind(body, delta, command.x)
 		return angle_difference(old_heading, heading)
 	_vert_flow_time = maxf(0.0, _vert_flow_time - delta)
 	_reentry_lock = maxf(0.0, _reentry_lock - delta)
@@ -174,6 +176,8 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			_vert_drift += _air_inward * (move_toward(inward_speed, target, acceleration * delta) - inward_speed)
 		_spin_step(command.x, delta)
 		body.velocity = _vert_drift + Vector3.UP * vertical
+		if _try_grind(body, delta):
+			return angle_difference(old_heading, heading)
 		if vertical < 0.0:
 			_prepare_reentry(body, delta)
 		body.move_and_slide()
@@ -215,9 +219,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	if trick_air:
 		_spin_step(command.x, delta)
 		body.velocity = _flat_air_drift + Vector3.UP * vertical
-		var spin_ready := absf(air_spin - roundf(air_spin / PI) * PI) <= MAX_LANDING_YAW_ERROR
-		if spin_ready and air_tricks.can_land() and grind.capture(body, body.velocity, -trick_basis().z, delta):
-			_attach_grind(body)
+		if _try_grind(body, delta):
 			return angle_difference(old_heading, heading)
 		body.move_and_slide()
 		if body.is_on_wall():
@@ -301,8 +303,25 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 		speed *= clampf(along_wall, 0.14, 1.0)
 	return angle_difference(old_heading, heading)
 
+func _try_grind(body: CharacterBody3D, delta: float) -> bool:
+	var spin_ready := absf(air_spin - roundf(air_spin / PI) * PI) <= MAX_LANDING_YAW_ERROR
+	if not spin_ready or not air_tricks.can_land() or not grind.capture(body, body.velocity, -trick_basis().z, delta):
+		return false
+	_attach_grind(body)
+	return true
+
 func _attach_grind(body: CharacterBody3D) -> void:
-	_land_spin(Vector3.UP, grind.direction * speed)
+	# Glide intake uses the accepted grind yaw, not ground landing's spin rule.
+	var half_turns := roundi(absf(air_spin) / PI)
+	if half_turns % 2 == 1:
+		switch_stance = not switch_stance
+	landed_spin_degrees = half_turns * 180
+	var incoming := body.velocity.dot(grind.direction)
+	vert_air = false
+	exit_air = false
+	_pool_follow = false
+	_clear_lip_ollie()
+	_coping_pop_y = INF
 	air_tricks.finish(true)
 	_grind_chain = _join_tricks(_grind_chain, trick_label(landed_spin_degrees, air_tricks.landed))
 	landed_spin_degrees = 0
@@ -312,24 +331,37 @@ func _attach_grind(body: CharacterBody3D) -> void:
 	steer = 0.0
 	pushing = false
 	ollie_buffer = 0.0
-	speed = _flat_air_drift.dot(grind.direction)
+	speed = incoming
 	heading = atan2(-grind.direction.x, -grind.direction.z)
 	body.velocity = grind.direction * speed
 
-func _step_grind(body: CharacterBody3D, delta: float) -> void:
+func _step_grind(body: CharacterBody3D, delta: float, balance_input: float) -> void:
 	var forward: Vector3 = grind.direction
 	var pop := ollie_buffer > 0.0
 	ollie_buffer = 0.0
 	if not pop and grind.remaining > 0.005 and speed >= 1.8:
 		speed = maxf(0.0, speed - 0.8 * delta)
+		if not grind.update_balance(speed, balance_input, delta):
+			var side := forward.cross(Vector3.UP) * signf(grind.balance)
+			bailed = true
+			grind_balance_bail = true
+			_record_impact(forward * speed + side * 2.5, Vector3.UP)
+			bail_spin = forward * 3.0 * signf(grind.balance)
+			grind.reset()
+			_grind_chain = ""
+			speed = 0.0
+			return
 		var distance := minf(speed * delta, grind.remaining)
-		body.velocity = forward * distance / delta
-		var before := body.global_position
+		var target := grind.target_at(distance)
+		var travel := target - body.global_position
+		body.velocity = travel / delta
 		body.move_and_slide()
-		var actual := (body.global_position - before).dot(forward)
-		grind.remaining -= actual
-		_grind_distance += maxf(actual, 0.0)
-		if actual > distance * 0.75:
+		if body.global_position.distance_to(target) < 0.018:
+			grind.advance(distance)
+			if travel.length_squared() > 0.000001:
+				grind.direction = travel.slide(Vector3.UP).normalized()
+				heading = atan2(-grind.direction.x, -grind.direction.z)
+			_grind_distance += distance
 			return
 		# A foreign collider on the rail ends the combo instead of clipping
 		# through the object or leaving the rider stuck in grind state.
