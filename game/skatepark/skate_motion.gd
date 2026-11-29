@@ -1,5 +1,6 @@
 extends RefCounted
 ## Arcade movement for the standalone preview. Only authored transitions allow vert airs.
+const AIR_TRICKS := preload("res://game/skatepark/skate_air_tricks.gd")
 const POOL_RIM := preload("res://game/skatepark/pool/pool_rim.gd")
 const MAX_SPEED := 13.0
 const PUSH_ACCEL := 7.7
@@ -26,6 +27,8 @@ var _out_dir := Vector3.ZERO
 var _air_time := 0.0
 var _air_inward := Vector3.ZERO
 var trick_air := false
+var air_tricks := AIR_TRICKS.new()
+var incomplete_board_bail := false
 var air_spin := 0.0
 var switch_stance := false
 var landed_spin_degrees := 0
@@ -62,6 +65,9 @@ func begin(yaw: float) -> void:
 	ollie_buffer = 0.0
 	vert_air = false
 	trick_air = false
+	air_tricks.reset()
+	air_tricks.reversed = false
+	incomplete_board_bail = false
 	air_spin = 0.0
 	switch_stance = false
 	landed_spin_degrees = 0
@@ -87,10 +93,20 @@ func ollie(jump_out := false) -> void:
 	ollie_buffer = 0.17
 	_want_exit = jump_out
 
+func request_trick(trick: int) -> bool:
+	return trick_air and air_tricks.request(trick)
+
+func trick_label(degrees: int, board_tricks: String) -> String:
+	if degrees == 0:
+		return board_tricks
+	var spin_label := "%d°" % degrees
+	return spin_label if board_tricks.is_empty() else spin_label + " " + board_tricks
+
 func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 	var grounded := body.is_on_floor()
 	var old_heading := heading
 	landed_spin_degrees = 0
+	air_tricks.landed = ""
 	_vert_flow_time = maxf(0.0, _vert_flow_time - delta)
 	_reentry_lock = maxf(0.0, _reentry_lock - delta)
 	steer = move_toward(steer, command.x, 7.5 * delta)
@@ -145,6 +161,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 				_land_spin(support, landing_travel)
 				if landed_spin_degrees > 0:
 					rolling = landing_travel
+			_finish_board_tricks()
 			trick_air = false
 			steer = 0.0
 			vert_air = false
@@ -177,6 +194,7 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			speed = minf(speed, _flat_air_drift.length())
 		if vertical <= 0.0 and body.is_on_floor():
 			_land_spin(body.get_floor_normal(), _flat_air_drift)
+			_finish_board_tricks()
 			trick_air = false
 			steer = 0.0
 			if bailed:
@@ -295,6 +313,8 @@ func _launch_vert(body: CharacterBody3D, forward: Vector3, down: Vector3, old_he
 	return angle_difference(old_heading, heading)
 
 func _begin_air(attitude: Basis) -> void:
+	air_tricks.reset()
+	incomplete_board_bail = false
 	trick_air = true
 	air_spin = 0.0
 	_spin_rate = 0.0
@@ -305,6 +325,14 @@ func _spin_step(command: float, delta: float) -> void:
 	# still follow rolling momentum, even when the rider ends up switch.
 	_spin_rate = -command * SPIN_SPEED
 	air_spin += _spin_rate * delta
+	air_tricks.step(delta)
+
+func _finish_board_tricks() -> void:
+	incomplete_board_bail = not bailed and not air_tricks.can_land()
+	bailed = bailed or incomplete_board_bail
+	if bailed:
+		landed_spin_degrees = 0
+	air_tricks.finish(not bailed)
 
 func _record_impact(velocity: Vector3, support: Vector3) -> void:
 	bail_impact = velocity

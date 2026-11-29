@@ -1,6 +1,7 @@
 extends Node3D
 ## Pose only the upgraded rider. The walking avatar and the reef are untouched.
 const BOARD := preload("res://game/skatepark/board/starter_skateboard.tscn")
+const AIR_TRICKS := preload("res://game/skatepark/skate_air_tricks.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const AVATAR_SCALE := 2.8
 const BOARD_SCALE := 1.18
@@ -36,7 +37,7 @@ func _ready() -> void:
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
 
-func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false, switched := false) -> void:
+func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false, switched := false, board_attitude := Basis.IDENTITY, trick_weight := 0.0, trick := AIR_TRICKS.Trick.NONE) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, heading).slide(ground_up).normalized()
 	var stance_yaw := PI if switched else 0.0
 	var target := air_attitude if use_air_attitude else Basis.looking_at(forward, ground_up) * Basis(Vector3.UP, stance_yaw)
@@ -57,10 +58,11 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 			_push_phase = 0.0
 	else:
 		_push_weight = 0.0
+	_board.basis = board_attitude.scaled(Vector3.ONE * BOARD_SCALE)
 	var phase := _push_phase
 	var commitment := _push_weight * smoothstep(0.0, PUSH_PLANT, phase) * (1.0 - smoothstep(PUSH_RELEASE, 0.96, phase))
 	var stride := smoothstep(PUSH_PLANT, PUSH_RELEASE, phase)
-	var depth := 0.020 if airborne else 0.0
+	var depth := (0.020 + 0.17 * trick_weight) if airborne else 0.0
 	# Sink into the standing knee and shift the hips forward for the catch,
 	# then let them travel slightly back as the push leg extends.
 	model.position = Vector3(0.116 * commitment, 0.015 - depth - 0.18 * commitment, lerpf(-0.145, 0.025, stride) * commitment * (-1.0 if switched else 1.0))
@@ -69,14 +71,37 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 	_bend("arm-left", -0.21 - 0.32 * commitment, -0.32 + 0.25 * stride * commitment)
 	_bend("arm-right", 0.15 + 0.37 * commitment, 0.30 - 0.46 * stride * commitment)
 	var toe_yaw := 1.45 * _push_weight * smoothstep(0.02, PUSH_PLANT, phase) * (1.0 - smoothstep(0.74, 1.0, phase))
+	var front := _front_ankle
+	var rear := _rear_ankle
+	if trick == AIR_TRICKS.Trick.INDY or trick == AIR_TRICKS.Trick.MELON:
+		var indy := trick == AIR_TRICKS.Trick.INDY
+		# Follow the edge tilt, not the deck's nose/tail orientation after a shove-it.
+		var tilt := Basis(Vector3.FORWARD, trick_weight * (0.32 if indy else -0.32))
+		front = tilt * front
+		rear = tilt * rear
+		_reach_for_deck("right" if indy else "left", tilt * Vector3(0.14 if indy else -0.14, 0.035, 0.0), trick_weight)
+	elif trick_weight > 0.0:
+		front += Vector3(-0.07, 0.24, -0.045) * trick_weight
+		rear += Vector3(0.08, 0.29, 0.08) * trick_weight
 	if switched:
-		_foot("right", _rear_ankle)
-		_foot("left", _front_ankle.lerp(_push_ankle(phase, true), _push_weight), -toe_yaw)
+		_foot("right", rear)
+		_foot("left", front.lerp(_push_ankle(phase, true), _push_weight), -toe_yaw)
 	else:
-		_foot("left", _front_ankle)
-		_foot("right", _rear_ankle.lerp(_push_ankle(phase), _push_weight), toe_yaw)
+		_foot("left", front)
+		_foot("right", rear.lerp(_push_ankle(phase), _push_weight), toe_yaw)
 	for wheel in _wheels:
 		wheel.rotate_x((-1.0 if not switched else 1.0) * speed * delta / (0.044 * BOARD_SCALE))
+
+func _reach_for_deck(side: String, at: Vector3, weight: float) -> void:
+	var index := skeleton.find_bone("arm-" + side)
+	if index < 0 or weight <= 0.0:
+		return
+	var arm := skeleton.get_bone_global_pose(index)
+	var wanted := (skeleton.to_local(to_global(at)) - arm.origin).normalized()
+	if not wanted.is_zero_approx():
+		var aim := Quaternion(-arm.basis.y.normalized(), wanted)
+		arm.basis = Basis(Quaternion.IDENTITY.slerp(aim, weight)) * arm.basis
+		skeleton.set_bone_global_pose(index, arm)
 
 func reset_push() -> void:
 	_push_phase = 0.0
