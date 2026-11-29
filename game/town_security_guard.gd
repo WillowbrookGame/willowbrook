@@ -1,6 +1,7 @@
 extends CharacterBody3D
 ## Town guard with editable patrol destinations, local navigation and conversation.
 const NAVIGATION := preload("res://game/town_patrol_navigation.gd")
+const DISPLAY_NAME := "Sam"
 const DRESSABLE := preload("res://game/avatars/outfits/dressable_guard.gd")
 @export_enum("security", "casual", "base") var initial_outfit := "security"
 @export var speed := 2.2
@@ -36,7 +37,7 @@ func _ready() -> void:
 	character.set_outfit(outfit)
 	character.play_patrol("idle")
 	var tag := Label3D.new()
-	tag.text = "Security Guard"
+	tag.text = DISPLAY_NAME
 	tag.modulate = Color("#f4edcf")
 	tag.position.y = 2.38
 	tag.font_size = 34

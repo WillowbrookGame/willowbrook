@@ -9,6 +9,7 @@ const SKATE_TOWN := preload("res://game/skatepark/skate_town.gd")
 const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
 var skate_town: SKATE_TOWN
 const GUARD_DIALOGUE := preload("res://game/town_guard_dialogue.gd")
+const SKATE_PERMIT_REFERRAL := "Nice board! You'll need a permit to skate in Town. Talk to Riley at the skate park workbench to find out how to get one."
 var _guard_dialogue: GUARD_DIALOGUE
 
 var paintball_lobby_view: Node
@@ -68,7 +69,7 @@ func _town_extra_prompt() -> String:
 	var skate_prompt := skate_town.prompt() if skate_town != null else ""
 	if not skate_prompt.is_empty():
 		return skate_prompt
-	return "Talk to the security guard" if $TownSecurityGuard.can_talk(player) else ""
+	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
 	if skate_town != null and skate_town.interact():
@@ -78,6 +79,9 @@ func _town_extra_interact() -> bool:
 	set_zone_modal(true)
 	_guard_dialogue = GUARD_DIALOGUE.new()
 	_guard_dialogue.name = "GuardConversation"
+	_guard_dialogue.speaker_name = $TownSecurityGuard.DISPLAY_NAME
+	if SKATE_QUEST.state(self).claimed:
+		_guard_dialogue.message = SKATE_PERMIT_REFERRAL
 	_guard_dialogue.dismissed.connect(_end_guard_conversation)
 	get_node("WorldHUD").add_child(_guard_dialogue)
 	return true

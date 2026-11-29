@@ -1,6 +1,9 @@
 extends ColorRect
 ## Local conversation UI. The patrol owns the pause, not the popup.
 signal dismissed
+const GREETING := "Hi there! I'm on my rounds. If you get turned around, the fountain is a good place to meet up."
+var speaker_name: String
+var message := GREETING
 
 func _ready() -> void:
 	color = Color("#101c2852")
@@ -26,12 +29,12 @@ func _ready() -> void:
 	resized.connect(fit)
 	fit.call()
 	var title := Label.new()
-	title.text = "Security Guard"
+	title.text = speaker_name
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 23)
 	column.add_child(title)
 	var line := Label.new()
-	line.text = "Hi there! I'm on my rounds. If you get turned around, the fountain is a good place to meet up."
+	line.text = message
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(line)
 	var close := Button.new()
