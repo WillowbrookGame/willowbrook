@@ -1,6 +1,6 @@
 extends RigidBody3D
-## A visible world prop with an owner. The preview binds ownership to the
-## player node; a future park session must bind it to authority-side identity.
+## Only the owning player simulates this board or can pick it up.
+## Multiplayer peers see a separate visual replica without a physics body.
 const BOARD := preload("res://game/skatepark/board/starter_skateboard.tscn")
 const RAGDOLL := preload("res://game/skatepark/skate_ragdoll.gd")
 const PICKUP_RANGE := 1.45

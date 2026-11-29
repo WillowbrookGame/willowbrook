@@ -146,6 +146,10 @@ func _send_pose() -> void:
 		if is_instance_valid(indoor_room) and indoor_room.has_method("network_rest_pose") and indoor_room.network_rest_pose()=="sit":
 			packet.rest = "sit"
 			packet.yaw = wrapf(float(indoor_room.network_rest_yaw()),-PI,PI)
+	if public_zone:
+		var skate := _presence_skate()
+		if not skate.is_empty():
+			packet.skate = skate
 	_send_packet(packet)
 
 
@@ -252,7 +256,7 @@ func _on_web_message(m: Dictionary) -> void:
 				var car: Dictionary = car_seats.get(car_id,{})
 				if seat_role not in ["driver","passenger"] or car.get(seat_role)!=row.id:
 					car_id=""
-				visible.append({"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"character":AVATAR_CATALOG.sanitize(row.get("character")),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+				visible.append({"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
 		"playground":
 			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("town_ride_error"):

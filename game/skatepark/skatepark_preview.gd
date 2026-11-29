@@ -16,6 +16,7 @@ const TRICK_KEYS := {
 }
 const LOOSE_BOARD := preload("res://game/skatepark/skate_loose_board.gd")
 const SKATE_WIPEOUT := preload("res://game/skatepark/skate_wipeout.gd")
+const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const SKATE_RIDER := preload("res://game/skatepark/skate_rider.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 
@@ -35,6 +36,8 @@ var _using_gamepad := false
 var _gamepad_blurred := false
 var _pad_grind_pending := false
 var _touch_hud: CanvasLayer
+var zone_modal := false
+var _presence: Node
 var _touch_stick: STICK
 var _look_stick: STICK
 var _touch_action: Button
@@ -97,6 +100,15 @@ func _ready() -> void:
 	_grind_meter.offset_top = 129.0
 	_grind_meter.offset_bottom = 157.0
 	_grind_meter.hide()
+	if visit != null:
+		_presence = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+		if is_instance_valid(_presence):
+			_presence.bind_zone("skatepark", self, player, $PreviewHUD)
+			_touches.utility_button = _presence.zone_menu_button()
+			controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var banner: Control = $PreviewHUD/Banner
+			banner.anchor_right = 1.0
+			banner.offset_right = -150.0
 	_update_controls()
 
 func _build_touch_hud() -> void:
@@ -141,6 +153,8 @@ func _build_touch_hud() -> void:
 		if skating: skate.request_invert())
 	_touch_invert.hide()
 	_touches.configure(_touch_hud, player, _touch_jump, _jump_action, _touch_stick, _look_stick)
+	_fit_sticks()
+	_update_controls()
 
 func _build_touch_tricks() -> void:
 	var names := ["Kick", "Heel", "Shove", "Indy", "Melon"]
@@ -165,6 +179,35 @@ func _fit_sticks() -> void:
 	var width := get_viewport().get_visible_rect().size.x
 	_touch_stick.fit_hud(width, 1.0)
 	_look_stick.fit_hud(width, 1.0)
+	if _touch_invert == null:
+		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	# At 480 px the upper action buttons still cross the checklist. At
+	# 320 px a bottom-anchored trick row must not rise into the notices.
+	var compact := viewport_size.y < 530.0 and width >= 556.0
+	var side_shift := maxf(0.0, 360.0 - viewport_size.y) if compact else 0.0
+	for button in [_touch_invert, _touch_grind]:
+		button.anchor_left = 0.0 if compact else 0.5
+		button.anchor_right = button.anchor_left
+		button.offset_left = 16.0 if compact else -44.0
+		button.offset_right = 104.0 if compact else 44.0
+	_touch_invert.offset_top = -296.0 + side_shift
+	_touch_invert.offset_bottom = -250.0 + side_shift
+	_touch_grind.offset_top = -244.0 + side_shift
+	_touch_grind.offset_bottom = -198.0 + side_shift
+	_touch_action.offset_top = -247.0 + side_shift
+	_touch_action.offset_bottom = -199.0 + side_shift
+	_touch_jump.offset_top = -301.0 + side_shift
+	_touch_jump.offset_bottom = -253.0 + side_shift
+	for button in _touch_tricks:
+		button.offset_top = maxf(-142.0, 218.0 - viewport_size.y) if compact else -190.0
+		button.offset_bottom = button.offset_top + 46.0
+	trick_notice.add_theme_font_size_override("font_size", 17 if compact else 27)
+	trick_notice.offset_left = 108.0 if compact else 20.0
+	trick_notice.offset_right = -trick_notice.offset_left
+	trick_notice.clip_contents = compact
+	if visit != null:
+		visit.fit_checklist(compact)
 
 func _touch_button(title: String, right: float, bottom: float, action: Callable) -> Button:
 	var button := Button.new()
@@ -186,6 +229,8 @@ func _jump_action() -> void:
 		player.request_jump()
 
 func _input(event: InputEvent) -> void:
+	if zone_modal:
+		return
 	if GAMEPAD.accepts(event, true):
 		_route_pad(event)
 		get_viewport().set_input_as_handled()
@@ -335,7 +380,26 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_resume_pad()
 
+func network_skate_pose() -> Dictionary:
+	return SKATE_PRESENCE.capture(player, rider, skate, skating, dropped_board)
+
+func can_open_network_menu() -> bool:
+	return not zone_modal and (visit == null or (not visit.modal_open() and not visit.celebration.active))
+
+func set_zone_modal(open: bool) -> void:
+	zone_modal = open
+	player.movement_locked = open
+	if open:
+		_touches.reset()
+		_gamepad.suspend()
+		player.held.clear()
+		player.gamepad_motion = Vector2.ZERO
+		_interact_requested = false
+		_release_look()
+
 func _exit_tree() -> void:
+	if is_instance_valid(_presence):
+		_presence.suspend_zone_for(self)
 	_release_look()
 
 func _set_skating(enabled: bool) -> void:
@@ -361,7 +425,9 @@ func _set_skating(enabled: bool) -> void:
 	_update_controls()
 
 func _update_controls() -> void:
-	if skating and _using_gamepad:
+	if skating and _using_gamepad and _touch_hud != null and get_viewport().get_visible_rect().size.x < 520.0:
+		controls.text = "Gamepad: A ollie, RT grind, Y invert; LS click to step off."
+	elif skating and _using_gamepad:
 		controls.text = "  A: ollie | RT: grind | Y: invert | LS click: step off\n  X / LB+X / RB+X: kickflip / heelflip / shove-it\n  B / LB+B: Indy / Melon | RB+A: jump out"
 	elif skating and _touch_hud != null:
 		controls.text = "  Stick up: push · Down: brake · Left/right: steer, spin, or balance"
@@ -397,7 +463,7 @@ func _physics_process(delta: float) -> void:
 			_touch_hud.hide()
 		visit.celebration.update(delta)
 		return
-	if visit != null and visit.modal_open():
+	if zone_modal or (visit != null and visit.modal_open()):
 		_gamepad.suspend()
 		player.gamepad_motion = Vector2.ZERO
 		_grind_meter.hide()
