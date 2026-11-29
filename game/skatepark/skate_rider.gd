@@ -1,7 +1,8 @@
 extends Node3D
 ## Pose only the upgraded rider. The walking avatar and the reef are untouched.
 const BOARD := preload("res://game/skatepark/board/starter_skateboard.tscn")
-const AVATARS := preload("res://game/avatars/catalog.gd")
+const AIR_TRICKS := preload("res://game/skatepark/skate_air_tricks.gd")
+const SKATE_MODEL := preload("res://game/skatepark/rig/male-a-skate.glb")
 const AVATAR_SCALE := 2.8
 const BOARD_SCALE := 1.18
 const PUSH_PLANT := 0.24
@@ -13,6 +14,8 @@ const PUSH_FINISH := Vector3(0.225, ANKLE_ABOVE_SOLE, 0.455)
 @onready var _board: Node3D = BOARD.instantiate()
 var model: Node3D
 var skeleton: Skeleton3D
+var _head := -1
+var _head_face_offset := Basis.IDENTITY
 var _wheels: Array[Node3D] = []
 var _lean := 0.0
 var _push_phase := 0.0
@@ -28,15 +31,17 @@ func _ready() -> void:
 	_rear_ankle = (_board.get_node("RearFoot") as Marker3D).position * BOARD_SCALE + deck_ankle_offset
 	for key in ["FrontLeftWheel", "FrontRightWheel", "RearLeftWheel", "RearRightWheel"]:
 		_wheels.append(_board.get_node(key) as Node3D)
-	var path := "res://game/scuba/rigs/%s.glb" % AVATARS.DEFAULT
-	model = (load(path) as PackedScene).instantiate() as Node3D
+	model = SKATE_MODEL.instantiate() as Node3D
 	model.scale = Vector3.ONE * AVATAR_SCALE
 	model.rotation.y = PI / 2.0
 	model.position.y = 0.015
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
+	_head = skeleton.find_bone("head")
+	var axes := (skeleton.global_basis.inverse() * model.global_basis).orthonormalized()
+	_head_face_offset = axes.inverse() * skeleton.get_bone_global_rest(_head).basis
 
-func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false, switched := false) -> void:
+func present(delta: float, heading: float, ground_up: Vector3, ground_height: float, speed: float, steer: float, pushing: bool, airborne: bool, air_attitude := Basis.IDENTITY, use_air_attitude := false, switched := false, board_attitude := Basis.IDENTITY, trick_weight := 0.0, trick := AIR_TRICKS.Trick.NONE, travel := Vector3.ZERO) -> void:
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, heading).slide(ground_up).normalized()
 	var stance_yaw := PI if switched else 0.0
 	var target := air_attitude if use_air_attitude else Basis.looking_at(forward, ground_up) * Basis(Vector3.UP, stance_yaw)
@@ -57,26 +62,97 @@ func present(delta: float, heading: float, ground_up: Vector3, ground_height: fl
 			_push_phase = 0.0
 	else:
 		_push_weight = 0.0
+	_board.basis = board_attitude.scaled(Vector3.ONE * BOARD_SCALE)
 	var phase := _push_phase
 	var commitment := _push_weight * smoothstep(0.0, PUSH_PLANT, phase) * (1.0 - smoothstep(PUSH_RELEASE, 0.96, phase))
 	var stride := smoothstep(PUSH_PLANT, PUSH_RELEASE, phase)
-	var depth := 0.020 if airborne else 0.0
+	var grabbing := trick == AIR_TRICKS.Trick.INDY or trick == AIR_TRICKS.Trick.MELON
+	var depth := (0.020 + (0.27 if grabbing else 0.17) * trick_weight) if airborne else 0.0
 	# Sink into the standing knee and shift the hips forward for the catch,
 	# then let them travel slightly back as the push leg extends.
 	model.position = Vector3(0.116 * commitment, 0.015 - depth - 0.18 * commitment, lerpf(-0.145, 0.025, stride) * commitment * (-1.0 if switched else 1.0))
 	_bend("torso", -0.19 - depth * 3.0, 0.14 * _lean - 0.32 * commitment * (-1.0 if switched else 1.0), 0.18 + 0.16 * commitment)
-	_bend("head", 0.04, -0.06 * _lean + 0.18 * commitment, 0.66)
+	_look_along_travel(travel, heading)
 	_bend("arm-left", -0.21 - 0.32 * commitment, -0.32 + 0.25 * stride * commitment)
 	_bend("arm-right", 0.15 + 0.37 * commitment, 0.30 - 0.46 * stride * commitment)
+	_relax_elbow("left", 0.22 + commitment * 0.32 + trick_weight * 0.20)
+	_relax_elbow("right", 0.26 + commitment * 0.40 + trick_weight * 0.16)
 	var toe_yaw := 1.45 * _push_weight * smoothstep(0.02, PUSH_PLANT, phase) * (1.0 - smoothstep(0.74, 1.0, phase))
+	var front := _front_ankle
+	var rear := _rear_ankle
+	if grabbing:
+		var indy := trick == AIR_TRICKS.Trick.INDY
+		# Follow the edge tilt, not the deck's nose/tail orientation after a shove-it.
+		var tilt := Basis(Vector3.FORWARD, trick_weight * (0.32 if indy else -0.32))
+		front = tilt * front
+		rear = tilt * rear
+		_reach_for_deck("right" if indy else "left", tilt * Vector3(0.146 if indy else -0.146, 0.137, 0.0), trick_weight)
+	elif trick_weight > 0.0:
+		front += Vector3(-0.07, 0.24, -0.045) * trick_weight
+		rear += Vector3(0.08, 0.29, 0.08) * trick_weight
 	if switched:
-		_foot("right", _rear_ankle)
-		_foot("left", _front_ankle.lerp(_push_ankle(phase, true), _push_weight), -toe_yaw)
+		_foot("right", rear)
+		_foot("left", front.lerp(_push_ankle(phase, true), _push_weight), -toe_yaw)
 	else:
-		_foot("left", _front_ankle)
-		_foot("right", _rear_ankle.lerp(_push_ankle(phase), _push_weight), toe_yaw)
+		_foot("left", front)
+		_foot("right", rear.lerp(_push_ankle(phase), _push_weight), toe_yaw)
 	for wheel in _wheels:
 		wheel.rotate_x((-1.0 if not switched else 1.0) * speed * delta / (0.044 * BOARD_SCALE))
+
+func _look_along_travel(travel: Vector3, heading: float) -> void:
+	# Switch and airborne spins rotate the body, not the direction of travel.
+	# Use horizontal motion so the rider looks ahead rather than down at the deck.
+	var ahead := travel.slide(Vector3.UP)
+	if ahead.length_squared() < 0.16:
+		ahead = Vector3.FORWARD.rotated(Vector3.UP, heading)
+	var facing := Basis.looking_at(ahead.normalized(), Vector3.UP, true)
+	var parent := skeleton.get_bone_global_pose(skeleton.get_bone_parent(_head)).basis.orthonormalized()
+	var local := parent.inverse() * skeleton.global_basis.orthonormalized().inverse() * facing * _head_face_offset
+	skeleton.set_bone_pose_rotation(_head, local.get_rotation_quaternion())
+
+func _relax_elbow(side: String, angle: float) -> void:
+	var index := skeleton.find_bone("elbow-" + side)
+	var wrist := skeleton.find_bone("wrist-" + side)
+	var rest := skeleton.get_bone_rest(index)
+	var forward := rest.basis.inverse() * (skeleton.get_bone_global_rest(skeleton.get_bone_parent(index)).basis.inverse() * Vector3.BACK)
+	var along := skeleton.get_bone_rest(wrist).origin.normalized()
+	var axis := along.cross(forward).normalized()
+	skeleton.set_bone_pose_rotation(index, rest.basis.get_rotation_quaternion() * Quaternion(axis, angle))
+
+func _reach_for_deck(side: String, at: Vector3, weight: float) -> void:
+	if weight <= 0.0:
+		return
+	var shoulder := skeleton.find_bone("arm-" + side)
+	var elbow := skeleton.find_bone("elbow-" + side)
+	var wrist := skeleton.find_bone("wrist-" + side)
+	var upper := skeleton.get_bone_global_pose(shoulder)
+	var lower := skeleton.get_bone_global_pose(elbow)
+	var hand := skeleton.get_bone_global_pose(wrist)
+	var a := lower.origin - upper.origin
+	var b := hand.origin - lower.origin
+	var palm_length := b.length() + 0.019
+	var palm := lower.origin + b.normalized() * palm_length
+	var reach := palm.lerp(skeleton.to_local(to_global(at)), weight) - upper.origin
+	if reach.is_zero_approx():
+		return
+	var direction := reach.normalized()
+	var length := clampf(reach.length(), absf(a.length() - palm_length) + 0.002, a.length() + palm_length - 0.004)
+	var along := (a.length_squared() + length * length - palm_length * palm_length) / (2.0 * length)
+	var sign_side := 1.0 if side == "right" else -1.0
+	var flare := skeleton.to_local(to_global(Vector3(-0.20, 0.56, sign_side * 0.33)))
+	var elbow_out := (lower.origin.lerp(flare, weight) - upper.origin).slide(direction)
+	if elbow_out.length_squared() < 0.000001:
+		elbow_out = direction.cross(Vector3.BACK)
+	if elbow_out.length_squared() < 0.000001:
+		elbow_out = direction.cross(Vector3.RIGHT)
+	var bend := elbow_out.normalized()
+	var joint := upper.origin + direction * along + bend * sqrt(maxf(0.0, a.length_squared() - along * along))
+	var lower_dir := (upper.origin + direction * length - joint).normalized()
+	upper.basis = Basis(Quaternion(a.normalized(), (joint - upper.origin).normalized())) * upper.basis
+	lower.basis = Basis(Quaternion(b.normalized(), lower_dir)) * lower.basis
+	lower.origin = joint
+	skeleton.set_bone_global_pose(shoulder, upper)
+	skeleton.set_bone_global_pose(elbow, lower)
 
 func reset_push() -> void:
 	_push_phase = 0.0

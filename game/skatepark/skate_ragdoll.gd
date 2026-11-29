@@ -7,8 +7,10 @@ const BODY_SPECS := [
 	["knee-left", "leg-left", "ankle-left", 0.075, 0.85, 0.73],
 	["leg-right", "torso", "knee-right", 0.09, 1.2, 0.70],
 	["knee-right", "leg-right", "ankle-right", 0.075, 0.85, 0.73],
-	["arm-left", "torso", "", 0.066, 0.65, 0.90],
-	["arm-right", "torso", "", 0.066, 0.65, 0.90],
+	["arm-left", "torso", "elbow-left", 0.061, 0.39, 0.90],
+	["elbow-left", "arm-left", "wrist-left", 0.052, 0.26, 1.0],
+	["arm-right", "torso", "elbow-right", 0.061, 0.39, 0.90],
+	["elbow-right", "arm-right", "wrist-right", 0.052, 0.26, 1.0],
 	["head", "torso", "", 0.135, 1.1, 0.42],
 ]
 const AIR_SETTLE := 0.77
@@ -78,11 +80,28 @@ func start(player: CharacterBody3D, rig: Skeleton3D, along_surface: Vector3, com
 		if spec[1].is_empty():
 			_torso = body
 			continue
-		var joint := ConeTwistJoint3D.new()
-		joint.swing_span = spec[5]
-		joint.twist_span = 0.32
+		var joint: Joint3D
+		var joint_basis := bone.basis
+		if String(spec[0]).begins_with("elbow-"):
+			var upper_axis := (start - _world_pose(rig, rig.find_bone(spec[1])).origin).normalized()
+			var hinge_axis := upper_axis.cross(axis).normalized()
+			if hinge_axis.is_zero_approx():
+				hinge_axis = right
+			joint_basis = Basis(upper_axis, hinge_axis.cross(upper_axis).normalized(), hinge_axis)
+			var hinge := HingeJoint3D.new()
+			hinge.set_flag(HingeJoint3D.FLAG_USE_LIMIT, true)
+			# Hinge zero is the current pose, so allow less extension when already straight.
+			var flex := upper_axis.angle_to(axis)
+			hinge.set_param(HingeJoint3D.PARAM_LIMIT_LOWER, -maxf(0.05, flex))
+			hinge.set_param(HingeJoint3D.PARAM_LIMIT_UPPER, maxf(0.05, 2.27 - flex))
+			joint = hinge
+		else:
+			var socket := ConeTwistJoint3D.new()
+			socket.swing_span = spec[5]
+			socket.twist_span = 0.32
+			joint = socket
 		_root.add_child(joint)
-		joint.global_transform = Transform3D(bone.basis, start)
+		joint.global_transform = Transform3D(joint_basis, start)
 		joint.node_a = joint.get_path_to(_parts[spec[1]])
 		joint.node_b = joint.get_path_to(body)
 	_indices.sort()

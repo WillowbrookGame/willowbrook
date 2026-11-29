@@ -3,6 +3,11 @@ extends Node3D
 const BOARD_DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
 const SKATE_MOTION := preload("res://game/skatepark/skate_motion.gd")
 const SKATE_CAMERA := preload("res://game/skatepark/skate_camera.gd")
+const AIR_TRICKS := preload("res://game/skatepark/skate_air_tricks.gd")
+const TRICK_KEYS := {
+	KEY_Z: AIR_TRICKS.Trick.KICKFLIP, KEY_X: AIR_TRICKS.Trick.HEELFLIP, KEY_F: AIR_TRICKS.Trick.POP_SHOVE_IT,
+	KEY_V: AIR_TRICKS.Trick.INDY, KEY_B: AIR_TRICKS.Trick.MELON,
+}
 const LOOSE_BOARD := preload("res://game/skatepark/skate_loose_board.gd")
 const RAGDOLL := preload("res://game/skatepark/skate_ragdoll.gd")
 const SKATE_WIPEOUT := preload("res://game/skatepark/skate_wipeout.gd")
@@ -77,6 +82,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					skate.ollie(event.shift_pressed)
 				else:
 					player.request_jump()
+			KEY_Z, KEY_X, KEY_F, KEY_V, KEY_B:
+				if skating:
+					skate.request_trick(TRICK_KEYS[event.physical_keycode])
+					get_viewport().set_input_as_handled()
 			KEY_R:
 				_reset_preview()
 
@@ -127,7 +136,7 @@ func _set_skating(enabled: bool) -> void:
 
 func _update_controls() -> void:
 	if skating:
-		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: spin\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
+		controls.text = "  E: step off | W: push | A/D: turn | S: brake | Space: ollie | A/D in air: spin\n  Z/X: flip | F: shove-it | V/B: grab (in air)\n  Upper wall: Space queues lip ollie | Shift+Space exits | C: look | R: reset"
 	elif is_instance_valid(dropped_board):
 		var close: bool = dropped_board.can_pick_up(player)
 		controls.text = "  E: pick up your skateboard | R: reset" if close else "  Walk to your skateboard to pick it up | R: reset"
@@ -168,15 +177,15 @@ func _physics_process(delta: float) -> void:
 		var grounded := player.is_on_floor()
 		var up := player.get_floor_normal() if grounded else Vector3.UP
 		if not skate.bailed:
-			rider.present(delta, skate.heading, up, 0.014, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance)
+			rider.present(delta, skate.heading, up, 0.014, skate.speed if grounded else 0.0, skate.steer, skate.pushing, not grounded, skate.trick_basis(), skate.trick_air, skate.switch_stance, skate.air_tricks.board_basis(), skate.air_tricks.pose_weight(), skate.air_tricks.active, player.get_real_velocity())
 		if skate.trick_air:
 			_trick_notice_time = 0.0
-			var degrees: int = skate.completed_spin_degrees()
-			trick_notice.visible = degrees > 0
-			trick_notice.text = "%d°" % degrees if degrees > 0 else ""
-		elif skate.landed_spin_degrees > 0:
+			var label: String = skate.trick_label(skate.completed_spin_degrees(), skate.air_tricks.live_label())
+			trick_notice.visible = not label.is_empty()
+			trick_notice.text = label
+		elif skate.landed_spin_degrees > 0 or not skate.air_tricks.landed.is_empty():
 			_trick_notice_time = 1.4
-			trick_notice.text = "%d° LANDED!" % skate.landed_spin_degrees
+			trick_notice.text = skate.trick_label(skate.landed_spin_degrees, skate.air_tricks.landed) + " LANDED!"
 			trick_notice.show()
 		elif _trick_notice_time <= 0.0:
 			trick_notice.hide()
@@ -206,7 +215,7 @@ func _bail() -> void:
 	rider.show()
 	_trick_notice_time = 0.0
 	trick_notice.hide()
-	controls.text = "  Sideways landing! Getting back up..." if skate.sideways_bail else "  Wipeout! Getting back up..."
+	controls.text = "  Sideways landing! Getting back up..." if skate.sideways_bail else ("  Board not ready for landing! Getting back up..." if skate.incomplete_board_bail else "  Wipeout! Getting back up...")
 
 func _interact() -> void:
 	if wipeout.active() or not player.is_on_floor():
