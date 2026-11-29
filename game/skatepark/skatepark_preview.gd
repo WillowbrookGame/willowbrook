@@ -2,6 +2,9 @@ extends Node3D
 ## Standalone desktop walkthrough for F6. The editable layout has no preview code.
 const AVATARS := preload("res://game/avatars/catalog.gd")
 
+## Local Y level for void recovery; keep below the lowest playable surface.
+@export var void_reset_y := -6.0
+
 @onready var player: CharacterBody3D = $PreviewPlayer
 @onready var pivot: Node3D = $PreviewPlayer/Orbit
 @onready var camera: Camera3D = $PreviewPlayer/Orbit/Camera3D
@@ -72,7 +75,7 @@ func _exit_tree() -> void:
 	_release_look()
 
 func _physics_process(_delta: float) -> void:
-	if player.position.y < -3.0:
+	if player.position.y < void_reset_y:
 		_reset_preview()
 	var motion := player.get_real_velocity()
 	motion.y = 0.0

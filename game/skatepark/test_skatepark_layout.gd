@@ -79,6 +79,26 @@ func _run() -> void:
 	player.held.clear()
 	_check(player.global_position.z > 15 and player.global_position.y > -0.08 and player.is_on_floor(), "Player walks out of the shallow pool without resetting")
 
+	var pool_start := Vector3(46.0, _height_at(park, 46.0, -11.0) + 0.18, -11.0)
+	player.global_position = pool_start
+	player.velocity = Vector3.ZERO
+	for i in 22:
+		await physics_frame
+	_check(player.is_on_floor() and player.global_position.y < -3.1 and player.global_position.x > 40, "Player settles below the old reset height without respawning")
+	player.held["down"] = true
+	var crossed_pool_without_reset := true
+	for i in 205:
+		await physics_frame
+		if player.global_position.x < 40:
+			crossed_pool_without_reset = false
+			break
+	player.held.clear()
+	_check(crossed_pool_without_reset and player.global_position.z > 15 and player.global_position.y > -0.08, "Player walks from the deep end to the deck without being reset")
+	player.position.y = -7.0
+	await physics_frame
+	await physics_frame
+	_check(player.global_position.distance_to(spawn.global_position) < 0.25, "Falling below the map still resets the player")
+
 	park.queue_free()
 	await process_frame
 	if failures.is_empty():
