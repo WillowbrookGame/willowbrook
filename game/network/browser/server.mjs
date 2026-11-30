@@ -338,7 +338,9 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(result.travel){
      for(const rider of result.riders){
       chat.update(rider);
-      send(rider.ws,{type:'vehicleEvent',ok:true,text:result.text,travel:result.travel});
+      // A travel acknowledgment changes the client's scene and has no retry.
+      // Do not discard it at the soft backpressure limit used for world snapshots.
+      if(rider.ws.readyState===1)rider.ws.send(JSON.stringify({type:'vehicleEvent',ok:true,text:result.text,travel:result.travel}));
      }
     }else{
      send(ws,{type:'vehicleEvent',ok:!result.error,text:result.error??result.text,...(result.exit?{exit:result.exit}:{})});
