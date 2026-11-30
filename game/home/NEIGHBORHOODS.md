@@ -26,7 +26,10 @@ library intersection. Each block gets a stable name and uses the same
 editable layout. The lane offers a destination picker when two or more
 neighborhoods are open and preselects the owner's home block.
 Travel on foot or stop an owned car under the sign and interact.
-Passengers go with the driver in the same seat on both legs. Returning on
+Passengers go with the driver in the same seat on both legs. At the west end,
+turn around the little park; its benches work like the other seats. Every
+lot has a driveway that supports the owner's Park at Home and Call Car Home
+actions. Returning on
 foot goes back to the entrance you used; cars return to the west street.
 The original six homes and their mortgages survive loading and adding blocks.
 An expanded save requires the opt-in store; restore the backup if rolling back

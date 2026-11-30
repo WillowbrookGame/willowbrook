@@ -26,6 +26,9 @@ func _run() -> void:
 		var slot: int = lot.get_meta("lot", -1)
 		check(slot >= 0 and slot < 8 and not slots.has(slot), "Each authored lot needs a unique slot 0–7")
 		slots[slot] = true
+		var pad: Node3D = block.get_node("Driveways/" + str(lot.name))
+		var side := -1.0 if slot < 4 else 1.0
+		check(pad.position.is_equal_approx(Vector3(lot.position.x+6.9,0,side*10.6)),"Driveway scene and server positions must agree")
 		var door: Marker3D = lot.get_node("Door")
 		var safe_exit: Marker3D = lot.get_node("SafeExit")
 		check(safe_exit.global_position.distance_to(door.global_position) < 2.0, "Exit should be near the door")

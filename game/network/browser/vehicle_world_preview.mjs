@@ -20,9 +20,19 @@ const atBay=(x,z)=>(x>=-25&&x<=-15&&z>=0.5&&z<=5.5)||(x>=-23&&x<=-17&&z>=5&&z<=9
 export const drivewayPlot=(x,z)=>PLOT_ROWS.findIndex(d=>Math.abs(x-d.x)<=layout.width*0.5&&z>=d.row+layout.rowStartZ&&z<=d.row+layout.rowEndZ);
 const formerPad=(x,z,d)=>!!d&&Math.abs(x-d.side*layout.oldCenterX)<=layout.oldHalfX&&Math.abs(z-d.row-layout.oldZ)<=layout.oldHalfZ;
 const sameArea=(a,b)=>a.zone===b.zone&&(a.zone!=='neighborhood'||a.housingBlock===b.housingBlock);
+export function neighborhoodDriveway(lot,block){
+ if(!Number.isInteger(lot)||lot<0||lot>7)return null;
+ const side=lot<4?-1:1;
+ return {x:[-27,-9,9,27][lot%4]+6.9,z:side*10.6,yaw:side<0?0:Math.PI,zone:'neighborhood',housingBlock:block};
+}
+const lanes=Array.from({length:8},(_,lot)=>neighborhoodDriveway(lot,0));
 export function neighborhoodVehicleGround(x,z){
- return Number.isFinite(x)&&Number.isFinite(z)&&((x>=-39.5&&x<=41&&Math.abs(z)<=3.6)||
-  (Math.abs(Math.abs(x)-36)<=3.25&&Math.abs(z)<=9.6));
+ if(!Number.isFinite(x)||!Number.isFinite(z))return false;
+ // Match the authored TurnaroundPark at (-34, 0) and keep the car out of
+ // the island. The main street opens directly into the ring from the east.
+ const radius=Math.hypot(x+34,z);
+ return (x>=-29.85&&x<=41&&Math.abs(z)<=3.6)||(radius>=4.05&&radius<=7.78)||
+  lanes.some(l=>Math.sign(l.z)===Math.sign(z)&&Math.abs(z)>=3.0&&Math.abs(z)<=13.35&&Math.abs(x-l.x)<=(Math.abs(z)<6.1?2.9:2.03));
 }
 const samePose=(a,b)=>!!a&&!!b&&['x','z','yaw'].every(k=>a[k]===b[k]);
 function clearOfHomes(c,x,z,yaw){
@@ -45,7 +55,13 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  const vehicleZone=p=>p.zone==='town'||(p.zone==='neighborhood'&&validBlock(p.housingBlock));
  const ground=(area,x,z)=>area.zone==='neighborhood'?neighborhoodVehicleGround(x,z):
   validVehicleGround(x,z)||(hasRoute()&&x>=-79.4&&x<=-72&&Math.abs(z+12)<=3.6);
- const clear=(c,x,z,yaw)=>c.zone==='neighborhood'||clearOfHomes(c,x,z,yaw);
+ const clear=(c,x,z,yaw)=>{
+  if(c.zone!=='neighborhood')return clearOfHomes(c,x,z,yaw);
+  const hx=.98*Math.abs(Math.cos(yaw))+1.84*Math.abs(Math.sin(yaw));
+  const hz=1.84*Math.abs(Math.cos(yaw))+.98*Math.abs(Math.sin(yaw));
+  // Keep the hull away from facades (including their largest upgrade).
+  return Math.abs(z)+hz<12.4||[-27,-9,9,27].every(col=>Math.abs(x-col)>=5.5+hx);
+ };
  const cars=new Map();
  BAY.forEach(([x,z],i)=>cars.set('s'+i,{id:'s'+i,kind:'scooter',tier:0,...town,x,z,yaw:Math.PI,speed:0,driver:null,passenger:null,input:null}));
  const carFor=p=>cars.get('a'+p.profile?.id);
@@ -58,7 +74,9 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  };
  const ownedDriveway=p=>{
   const h=store.state.homes.find(plot=>plot.owner===p.profile.id);
-  return h&&Number.isInteger(h.id)?(PLOT_ROWS[h.id]??null):null;
+  if(!h||!Number.isInteger(h.id))return null;
+  if(h.address?.zone==='neighborhood'&&validBlock(h.address.block))return neighborhoodDriveway(h.address.lot,h.address.block);
+  return PLOT_ROWS[h.id]?{...PLOT_ROWS[h.id],...town}:null;
  };
  function sync(p){
   const owned=p.profile?.ownedCar;
@@ -170,17 +188,18 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
    return {text:seat==='driver'?'Drive with WASD or the thumbstick. Release to stop.':'Riding along. Wait until stopped to get out.'};
   }
   if(m.operation==='recall'){
-   const dest=m.destination==='lot'&&distance(p,carLot)<=carLot.radius?parking(own):m.destination==='home'?ownedDriveway(p):null;
-   if(!own||p.zone!=='town'||!fresh(p,now)||c||!dest||m.destination==='home'&&distance(p,dest)>5||own.driver!=null||own.passenger!=null||!open(dest.x,dest.z,own,4.4))
+   const lot=m.destination==='lot'&&p.zone==='town'&&distance(p,carLot)<=carLot.radius?parking(own):null;
+   const dest=lot?{...lot,...town}:m.destination==='home'?ownedDriveway(p):null;
+   if(!own||!fresh(p,now)||c||!dest||!sameArea(p,dest)||m.destination==='home'&&distance(p,dest)>5||own.driver!=null||own.passenger!=null||!open(dest.x,dest.z,own,4.4,dest))
     return {error:'Walk to the lot or your own driveway. All car seats must be empty.'};
    const old={x:own.x,z:own.z,yaw:own.yaw,zone:own.zone,housingBlock:own.housingBlock};
    Object.assign(own,town,dest);
    if(!persist(own)){Object.assign(own,old);return {error:'Could not save the recalled position.'};}
    return {text:'Your car is parked nearby.'};
   }
-  if(m.operation==='park'&&c===own&&p.zone==='town'&&p.vehicleSeat?.seat==='driver'){
+  if(m.operation==='park'&&c===own&&p.vehicleSeat?.seat==='driver'){
    const home=ownedDriveway(p);
-   if(!home||distance(c,home)>5||Math.abs(c.speed)>OVER||c.passenger!==null||!open(home.x,home.z,c,4.4))return {error:'Stop near your empty home driveway and let the passenger out first.'};
+   if(!home||!sameArea(c,home)||distance(c,home)>5||Math.abs(c.speed)>OVER||c.passenger!==null||!open(home.x,home.z,c,4.4,home))return {error:'Stop near your empty home driveway and let the passenger out first.'};
    const old={x:c.x,z:c.z,yaw:c.yaw};
    Object.assign(c,home);
    const answer=release(p);
@@ -226,8 +245,9 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  function view(viewer){
   const own=carFor(viewer);
   const ableRecall=own&&own.driver===null&&own.passenger===null;
-  const home=viewer.zone==='town'?ownedDriveway(viewer):null;
-  const parkHome=own?.zone==='town'&&!!home&&own?.driver===viewer.profile.id&&own.passenger===null&&Math.abs(own.speed)<=OVER&&distance(own,home)<=5;
+  const address=ownedDriveway(viewer);
+  const home=address&&sameArea(viewer,address)?address:null;
+  const parkHome=!!home&&!!own&&sameArea(own,home)&&own?.driver===viewer.profile.id&&own.passenger===null&&Math.abs(own.speed)<=OVER&&distance(own,home)<=5;
   return {rows:[...cars.values()].filter(c=>sameArea(c,viewer)).map(c=>({id:c.id,kind:c.kind,tier:c.tier,x:c.x,z:c.z,yaw:c.yaw,speed:c.speed,driver:c.driver,passenger:c.passenger,canDrive:c.kind==='scooter'||c.owner===viewer.profile.id})),
    self:viewer.vehicleSeat??null,recallHome:!!ableRecall&&!!home&&distance(viewer,home)<=5,parkHome};
  }

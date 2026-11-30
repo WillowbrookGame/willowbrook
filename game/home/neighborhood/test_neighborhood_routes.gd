@@ -36,7 +36,7 @@ func _run() -> void:
 	await scene_changed
 	for bench_name in ["GreenBench1","GreenBench2"]:
 		var street := current_scene
-		var bench: Node3D = street.get_node("Block/"+bench_name)
+		var bench: Node3D = street.get_node("Block/TurnaroundPark/"+bench_name)
 		var stand: Vector3 = bench.get_node("Stand").global_position
 		var seat: Vector3 = bench.get_node("Seat").global_position
 		street.player.position = stand

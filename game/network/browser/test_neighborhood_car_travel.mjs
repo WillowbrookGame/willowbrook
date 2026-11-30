@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {setTimeout as wait} from 'node:timers/promises';
 import {selectRuntime} from './runtime_source.mjs';
 import {startLocalServer} from './server.mjs';
+import {createVehicleWorld,neighborhoodDriveway,neighborhoodVehicleGround} from './vehicle_world_preview.mjs';
 
 const runtime=await selectRuntime(process.argv[2]);
 const {makeStore}=await runtime.load('world-store.mjs');
@@ -107,5 +108,53 @@ try{
  }
  assert.equal((await passenger.action('exit')).ok,true);
  assert.equal((await driver.action('exit')).ok,true);
+ // Can turn completely around the park; no access through the island or old stubs.
+ for(let i=0;i<72;i++){
+  const a=i*Math.PI/36;
+  assert.equal(neighborhoodVehicleGround(-34+5.9*Math.cos(a),5.9*Math.sin(a)),true);
+ }
+ assert.equal(neighborhoodVehicleGround(-34,0),false);
+ assert.equal(neighborhoodVehicleGround(36,7),false);
+ for(let i=0;i<8;i++){
+  const pad=neighborhoodDriveway(i,1);
+  for(let z=3;z<=10.6;z+=.1)assert.equal(neighborhoodVehicleGround(pad.x,Math.sign(pad.z)*z),true);
+ }
+ // Run the same server vehicle simulation through a complete turn.
+ const demo={id:1,username:'loop_driver',ownedCar:{tier:0,x:16,z:12,yaw:Math.PI/2}};
+ demo.previewVehicleParkingV1={x:-34,z:5.9,yaw:Math.PI/2,zone:'neighborhood',housingBlock:0,legacy:{x:16,z:12,yaw:Math.PI/2}};
+ const demoPeer={profile:demo,zone:'neighborhood',housingBlock:0,x:-34,z:5.9,y:0,grounded:true,updated:0};
+ const loop=createVehicleWorld({state:{homes:[],profiles:{loop_driver:demo}},save(){}},()=>[demoPeer],()=>false,()=>true,true);
+ loop.sync(demoPeer);
+ assert.ok(!loop.call(demoPeer,{operation:'enter',car:'a1',seat:'driver'},0).error);
+ const body=loop.get(demoPeer);
+ body.speed=3;
+ let traveled=0;
+ for(let i=1;i<=252;i++){
+  const k=(body.speed-2)/8;
+  const steerRate=1.8+(.85-1.8)*k*k*(3-2*k);
+  loop.input(demoPeer,{throttle:.001,steer:body.speed/5.9/steerRate},i*50);
+  const {x,z}=body;
+  loop.tick(i*50,.05);
+  traveled+=Math.hypot(body.x-x,body.z-z);
+  assert.ok(body.speed>2.9);
+ }
+ assert.ok(traveled>Math.PI*11.8&&Math.hypot(body.x+34,body.z-5.9)<2);
+ const pad=neighborhoodDriveway(0,1);
+ await observer.move('neighborhood',pad.x,pad.z,0);
+ assert.equal((await observer.action('recall',{destination:'home'})).ok,false);
+ await driver.move('neighborhood',pad.x,pad.z+2.3,1);
+ assert.equal((await driver.action('recall',{destination:'home'})).ok,true);
+ assert.equal((await driver.action('enter',{car,seat:'driver'})).ok,true);
+ await driver.get(m=>m.type==='world'&&m.zone==='neighborhood'&&m.vehicles?.parkHome===true);
+ assert.equal((await driver.action('park')).ok,true);
+ await stop();
+ server=await startLocalServer(options);
+ const rejoined=await connect(users[14]);
+ const afterRestart=await rejoined.move('neighborhood',pad.x,pad.z+2.3,1);
+ const stowed=afterRestart.vehicles.rows.find(row=>row.id===car);
+ assert.ok(stowed);
+ assert.ok(Math.abs(stowed.x-pad.x)<.01&&Math.abs(stowed.z-pad.z)<.01);
+ assert.equal(stowed.driver,null);
+ console.log('PASS turnaround ring, eight connected driveways, owner-only home recall and parking after restart');
  console.log('PASS Town to owner block and back in the same car/seats, passenger cannot trigger, other block cannot see or enter, and both can dismount');
 }finally{await stop();await rm(dir,{recursive:true,force:true,maxRetries:4});}

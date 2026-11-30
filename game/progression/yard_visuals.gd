@@ -70,7 +70,7 @@ func _build_neighborhood(group: Node3D, kind: String) -> void:
 			_piece(group,"tree",Vector2(6.5,-2.8),1.3)
 		"decor":
 			_piece(group,"bench_A",Vector2(-3.8,5.6),1.6,PI/2)
-			_piece(group,"foliage_A",Vector2(5.8,3.4),0.8)
+			_piece(group,"foliage_A",Vector2(4.9,3.4),0.8)
 			_piece(group,"doormat",Vector2(0,4.2),1.2)
 
 func _piece(owner_node: Node3D,file: String,spot: Vector2,w: float,yaw := 0.0) -> void:

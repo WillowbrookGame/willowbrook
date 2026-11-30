@@ -579,6 +579,7 @@ func _build_hud(hud: CanvasLayer) -> void:
 	status.add_theme_constant_override("outline_size",4)
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(status)
+	if _shared != null: _build_parking_button(hud)
 	if not _has_dealer: return
 	overlay = CenterContainer.new()
 	hud.add_child(overlay)
@@ -613,20 +614,23 @@ func _build_hud(hud: CanvasLayer) -> void:
 		_recall_button.custom_minimum_size.y=42
 		_recall_button.pressed.connect(func(): _shared_action("recall",{"destination":"lot"}))
 		column.add_child(_recall_button)
-		_town_action=Button.new()
-		_town_action.custom_minimum_size=Vector2(138,44)
-		_town_action.focus_mode=Control.FOCUS_NONE
-		hud.add_child(_town_action)
-		_town_action.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_MINSIZE,16)
-		_town_action.position.y-=111
-		_town_action.hide()
-		_town_action.pressed.connect(func(): _shared_action("park" if is_driving() else "recall",{"destination":"home"}))
 	var back := Button.new()
 	back.text = "Back"
 	back.custom_minimum_size.y = 44
 	back.pressed.connect(close_modal)
 	column.add_child(back)
 	overlay.hide()
+
+
+func _build_parking_button(hud: CanvasLayer) -> void:
+	_town_action=Button.new()
+	_town_action.custom_minimum_size=Vector2(138,44)
+	_town_action.focus_mode=Control.FOCUS_NONE
+	hud.add_child(_town_action)
+	_town_action.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_MINSIZE,16)
+	_town_action.position.y-=111
+	_town_action.hide()
+	_town_action.pressed.connect(func(): _shared_action("park" if is_driving() else "recall",{"destination":"home"}))
 
 
 func _open_purchase() -> void:

@@ -148,11 +148,15 @@ func _town_extra_prompt() -> String:
 
 func _near_bench() -> Node3D:
 	if not player.is_on_floor(): return null
-	for bench: Node3D in [$Block/GreenBench1,$Block/GreenBench2]:
+	var nearest: Node3D
+	var closest := 1.5
+	for bench: Node3D in [$Block/TurnaroundPark/GreenBench1,$Block/TurnaroundPark/GreenBench2]:
 		var stand: Marker3D = bench.get_node("Stand")
-		if _near_at(stand.global_position,1.5) and bench.to_local(player.global_position).z >= 0.65:
-			return bench
-	return null
+		var reach := player.global_position.distance_to(stand.global_position)
+		if reach < closest and bench.to_local(player.global_position).z >= 0.65:
+			closest = reach
+			nearest = bench
+	return nearest
 
 func _town_extra_interact() -> bool:
 	if is_instance_valid(_rest_bench):
