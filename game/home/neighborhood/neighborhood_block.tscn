@@ -31,6 +31,9 @@ size = Vector3(3, 0.045, 8)
 [sub_resource type="BoxShape3D" id="GroundShape"]
 size = Vector3(88, 1, 60)
 
+[sub_resource type="BoxShape3D" id="BenchShape"]
+size = Vector3(1.97, 0.42, 1.10)
+
 [node name="NeighborhoodBlock" type="Node3D"]
 
 [node name="Ground" type="StaticBody3D" parent="."]
@@ -108,17 +111,45 @@ metadata/lot = 7
 position = Vector3(-9, 0, 1.8)
 scale = Vector3(5, 5, 5)
 
-[node name="GreenBench1" parent="." instance=ExtResource("Bench")]
+[node name="GreenBench1" type="Node3D" parent="."]
 position = Vector3(-9, 0, -1.2)
-scale = Vector3(2.7, 2.7, 2.7)
+
+[node name="Art" parent="GreenBench1" instance=ExtResource("Bench")]
+scale = Vector3(1.00, 0.83, 1.00)
+
+[node name="Solid" type="StaticBody3D" parent="GreenBench1"]
+position = Vector3(0, 0.21, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="GreenBench1/Solid"]
+shape = SubResource("BenchShape")
+
+[node name="Seat" type="Marker3D" parent="GreenBench1"]
+position = Vector3(0, 0.41, 0.25)
+
+[node name="Stand" type="Marker3D" parent="GreenBench1"]
+position = Vector3(0, 0.06, 1.22)
 
 [node name="GreenTree2" parent="." instance=ExtResource("Tree")]
 position = Vector3(9, 0, 1.8)
 scale = Vector3(5, 5, 5)
 
-[node name="GreenBench2" parent="." instance=ExtResource("Bench")]
+[node name="GreenBench2" type="Node3D" parent="."]
 position = Vector3(9, 0, -1.2)
-scale = Vector3(2.7, 2.7, 2.7)
+
+[node name="Art" parent="GreenBench2" instance=ExtResource("Bench")]
+scale = Vector3(1.00, 0.83, 1.00)
+
+[node name="Solid" type="StaticBody3D" parent="GreenBench2"]
+position = Vector3(0, 0.21, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="GreenBench2/Solid"]
+shape = SubResource("BenchShape")
+
+[node name="Seat" type="Marker3D" parent="GreenBench2"]
+position = Vector3(0, 0.41, 0.25)
+
+[node name="Stand" type="Marker3D" parent="GreenBench2"]
+position = Vector3(0, 0.06, 1.22)
 
 [node name="Arrival" type="Node3D" parent="."]
 
@@ -127,4 +158,14 @@ position = Vector3(37, 0.12, 0)
 rotation = Vector3(0, 1.5707963, 0)
 
 [node name="TownReturn" type="Marker3D" parent="Arrival"]
-position = Vector3(42, 0.12, 0)
+position = Vector3(39.25, 0.12, 0)
+
+[node name="TownReturnSign" type="Label3D" parent="Arrival/TownReturn"]
+position = Vector3(0.75, 1.65, -4.7)
+billboard = 1
+modulate = Color(1, 0.92, 0.68, 1)
+outline_modulate = Color(0.19, 0.27, 0.19, 1)
+text = "Back to Town"
+font_size = 43
+outline_size = 12
+pixel_size = 0.009

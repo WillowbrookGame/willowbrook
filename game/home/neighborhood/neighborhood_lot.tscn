@@ -32,7 +32,7 @@ mesh = SubResource("Walk")
 
 [node name="MailboxArt" parent="." instance=ExtResource("Mailbox")]
 position = Vector3(2.2, 0, 7.4)
-scale = Vector3(1.8, 1.8, 1.8)
+scale = Vector3(0.51, 0.51, 0.51)
 
 [node name="YardTree" parent="." instance=ExtResource("Tree")]
 position = Vector3(-5.6, 0, -2)

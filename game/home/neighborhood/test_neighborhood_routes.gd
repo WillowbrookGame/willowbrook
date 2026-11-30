@@ -22,6 +22,38 @@ func _run() -> void:
 		quit(1)
 		return
 	await scene_changed
+	var visitor := current_scene
+	check(visitor._town_extra_prompt()=="Return to Town","A visitor must see the return prompt on arrival, without a home")
+	visitor._interact()
+	await scene_changed
+	check(current_scene.current_zone_id()=="town","Bank visitor should return without owning a home")
+	check(current_scene.player.position.is_equal_approx(town_return),"Visitor should arrive outside the Bank")
+	set_meta("neighborhood_block",1)
+	set_meta("neighborhood_town_return",{"at":town_return,"yaw":0.0})
+	if change_scene_to_file(NEIGHBORHOOD) != OK:
+		quit(1)
+		return
+	await scene_changed
+	for bench_name in ["GreenBench1","GreenBench2"]:
+		var street := current_scene
+		var bench: Node3D = street.get_node("Block/"+bench_name)
+		var stand: Vector3 = bench.get_node("Stand").global_position
+		var seat: Vector3 = bench.get_node("Seat").global_position
+		street.player.position = stand
+		for i in range(24): await physics_frame
+		check(street._town_extra_prompt()=="Sit on bench","Both benches should offer a seat")
+		street._interact()
+		check(street.room_seated and not street.player.is_physics_processing(),"Sit should hold player and use sitting pose")
+		check(street.player.position.is_equal_approx(seat),"Player should sit on authored seat")
+		check(street._town_extra_prompt()=="Stand up","A seated player should be able to stand")
+		if bench_name=="GreenBench1":
+			street._interact()
+		else:
+			street.player.gamepad_motion = Vector2(1,0)
+			street._tick_zone(0.016)
+			street.player.gamepad_motion = Vector2.ZERO
+		check(not street.room_seated and street.player.is_physics_processing(),"Stand should restore player input")
+		check(street.player.position.is_equal_approx(stand),"Stand should put the player in front of the bench")
 	for lot_name in ["Lot01","Lot08"]:
 		var street := current_scene
 		check(street.current_zone_id()=="neighborhood" and street.neighborhood_block_id()==1,"Expected block two")
@@ -42,11 +74,12 @@ func _run() -> void:
 		await scene_changed
 		check(current_scene.neighborhood_block_id()==1,"The guest should return to block two")
 		check(current_scene.player.position.is_equal_approx(safe),"The guest must return to the authored safe exit")
-	current_scene.go_to_town()
+	current_scene.player.position = current_scene.get_node("Block/Arrival/TownReturn").global_position
+	current_scene._interact()
 	await scene_changed
 	check(current_scene.current_zone_id()=="town","Town return should load Town")
 	check(current_scene.player.position.is_equal_approx(town_return),"Town return should use the saved doorway")
 	check(not has_meta("neighborhood_block"),"Town should not retain a block")
 	if failures==0:
-		print("PASS Godot neighborhood: both rows return to the correct door, then back to Town")
+		print("PASS Godot neighborhood: visitor can return to Town, both benches work, and home doors round-trip")
 	quit(0 if failures==0 else 1)

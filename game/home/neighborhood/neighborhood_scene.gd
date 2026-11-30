@@ -7,6 +7,8 @@ var _block_id := 0
 var _lots := {}
 var _exterior_state: Array = []
 var _yards: Node3D
+var _rest_bench: Node3D
+var _rest_visual: Transform3D
 
 func _setup_zone_player() -> void:
 	var tree := get_tree()
@@ -34,7 +36,7 @@ func _build_town_features(hud: CanvasLayer) -> void:
 		number.outline_size = 6
 		number.pixel_size = 0.014
 		lot.add_child(number)
-		number.position = lot.get_node("Mailbox").position + Vector3(0,1.25,0)
+		number.position = lot.get_node("Mailbox").position + Vector3(0,1.35,0)
 		markers[id] = {"door":lot.get_node("Door").global_position,"mailbox":lot.get_node("Mailbox").global_position,"yard":lot.get_node("Yard").global_position}
 	home_lot = HOME_LOT.new()
 	add_child(home_lot)
@@ -118,13 +120,64 @@ func _town_room_at() -> Dictionary:
 	return {}
 
 func _town_extra_prompt() -> String:
-	return "Return to Town" if _near_at($Block/Arrival/TownReturn.global_position,2.8) else ""
+	if is_instance_valid(_rest_bench):
+		return "Stand up"
+	if _near_at($Block/Arrival/TownReturn.global_position,2.8):
+		return "Return to Town"
+	return "Sit on bench" if _near_bench() != null else ""
+
+func _near_bench() -> Node3D:
+	if not player.is_on_floor(): return null
+	for bench: Node3D in [$Block/GreenBench1,$Block/GreenBench2]:
+		var stand: Marker3D = bench.get_node("Stand")
+		if _near_at(stand.global_position,1.5) and bench.to_local(player.global_position).z >= 0.65:
+			return bench
+	return null
 
 func _town_extra_interact() -> bool:
-	if _town_extra_prompt().is_empty():
-		return false
-	go_to_town()
+	if is_instance_valid(_rest_bench):
+		_stand_from_bench()
+		return true
+	if _near_at($Block/Arrival/TownReturn.global_position,2.8):
+		go_to_town()
+		return true
+	var bench := _near_bench()
+	if bench == null: return false
+	_rest_bench = bench
+	_rest_visual = arena_avatar.transform
+	player.velocity = Vector3.ZERO
+	player.held.clear()
+	player.set_physics_process(false)
+	var seat: Marker3D = bench.get_node("Seat")
+	player.global_position = seat.global_position
+	set_room_seated(true)
+	_align_bench_avatar()
 	return true
+
+func _align_bench_avatar() -> void:
+	var seat: Marker3D = _rest_bench.get_node("Seat")
+	var yaw := wrapf(seat.global_rotation.y-player.global_rotation.y,-PI,PI)
+	arena_avatar.rotation = Vector3(0,yaw,0)
+	arena_avatar.position = _rest_visual.origin + (Vector3(0,-.02625,.02875)*arena_avatar.scale).rotated(Vector3.UP,yaw)
+
+func _tick_zone(_delta: float) -> void:
+	if not is_instance_valid(_rest_bench): return
+	if not _world_input_blocked():
+		var keys := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+		if keys.length_squared() > .1 or player.analog_motion().length_squared() > .1 or not player.held.is_empty() or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D):
+			_stand_from_bench()
+			return
+	_align_bench_avatar()
+
+func _stand_from_bench() -> void:
+	var stand: Marker3D = _rest_bench.get_node("Stand")
+	player.global_position = stand.global_position
+	player.velocity = Vector3.ZERO
+	player.held.clear()
+	arena_avatar.transform = _rest_visual
+	_rest_bench = null
+	set_room_seated(false)
+	player.set_physics_process(true)
 
 func go_to_town() -> void:
 	if changing: return
