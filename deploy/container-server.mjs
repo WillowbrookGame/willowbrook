@@ -33,7 +33,7 @@ export async function startContainer({privateLan=false}={}) {
  }
  const local=await startLocalServer({port:24863,webRoot:'/web',accountsDir:state,
   parentDeskFile:state+'/.willowbrook-family-desk-opt-in',privateHttpsOrigin:site?.origin??null,
-  ...containerFamilyFeatures,...paintball});
+  ...containerFamilyFeatures,enableNeighborhoods:process.env.WILLOWBROOK_NEIGHBORHOODS==='1',...paintball});
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await local.close();process.exit();});
  console.log(site?'Willowbrook ready behind the private HTTPS edge.':'Willowbrook ready on loopback.');
 }

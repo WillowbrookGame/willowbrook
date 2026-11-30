@@ -17,9 +17,10 @@ not claim homes, connect to the server, or write saves.
 Cedar Grove is visitable on day one without creating housing records.
 The opt-in store allocates its eight lots when Town is full, then
 fills its empty lots before opening another block. This is exercised by
-disposable store and WebSocket tests. The preview flag cannot be enabled on
-the private HTTPS family instance and is off by default. In the opt-in
-browser preview, the Bank offers an application once the six Town homes
+disposable store and WebSocket tests. Neighborhoods are off by default.
+An authenticated private HTTPS Family Desk deployment can opt in explicitly
+with --enable-neighborhoods (or WILLOWBROOK_NEIGHBORHOODS=1 for Compose).
+In an opted-in world, the Bank offers an application once the six Town homes
 are claimed and lets players travel to an open block. Once a block opens, there is also a
 signed Neighborhood Lane at the west end of Town, on the street by the
 library intersection. Each block gets a stable name and uses the same

@@ -26,3 +26,13 @@ jobs:
           node game/network/browser/test_neighborhood_store.mjs
           node game/network/browser/test_neighborhood_preview.mjs
           node game/network/browser/test_neighborhood_car_travel.mjs
+      - name: Private HTTPS neighborhood opt-in
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          mkdir "$scratch/web"
+          printf '<title>Disposable HTTPS fixture</title>\n' > "$scratch/web/index.html"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=willowbrook.test \
+            -addext subjectAltName=DNS:willowbrook.test \
+            -keyout "$scratch/key.pem" -out "$scratch/cert.pem"
+          node deploy/test-private-https.mjs "$scratch/web" "$scratch/cert.pem" "$scratch/key.pem"
