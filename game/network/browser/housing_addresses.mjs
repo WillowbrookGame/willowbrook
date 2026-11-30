@@ -13,6 +13,11 @@ export const townHomeAddress = id => Number.isSafeInteger(id) && id>=0 ? townHom
 // Neighborhood addresses are stable even when their scene isn't loaded.
 // The scene contract is checked by test_neighborhood_block.gd.
 export const neighborhoodBlockSize = 8;
+
+// Cedar Grove exists as a visitable map before its first home is assigned.
+// Derive later destinations from the append-only store, not from session state.
+export const openNeighborhoodCount = homes => homes ? Math.max(1,(homes.length-townHomeAddresses.length)/neighborhoodBlockSize) : 0;
+export const isOpenNeighborhood = (homes,block) => Number.isSafeInteger(block) && block>=0 && block<openNeighborhoodCount(homes);
 export function neighborhoodAddress(block,lot){
  if(!Number.isSafeInteger(block)||block<0||
     !Number.isSafeInteger(lot)||lot<0||lot>=neighborhoodBlockSize)return null;

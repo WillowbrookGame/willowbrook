@@ -173,10 +173,10 @@ func town_ride(action: String, target := "") -> bool:
 
 
 func town_vehicle_state() -> Dictionary:
-	return _town_vehicle_state if admitted and zone=="town" else {}
+	return _town_vehicle_state if admitted and zone in ["town","neighborhood"] else {}
 
 func send_vehicle(message: Dictionary) -> bool:
-	if not admitted or zone!="town" or message.get("type") not in ["vehicleAction","vehicleInput"]: return false
+	if not admitted or zone not in ["town","neighborhood"] or message.get("type") not in ["vehicleAction","vehicleInput"]: return false
 	if message.type=="vehicleAction" and message.get("operation") in ["enter","recall"]: _send_pose()
 	return _send_packet(message)
 
@@ -239,7 +239,7 @@ func _on_web_message(m: Dictionary) -> void:
 				if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or m.get("housingBlock")!=_bound.neighborhood_block_id(): return
 			_world_at = Time.get_ticks_msec()
 			_accept_weather(m.get("environment"))
-			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone=="town" else {}
+			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone in ["town","neighborhood"] else {}
 			if m.get("zone")=="town" and zone=="town":
 				_town_rides_available = m.get("playground") is Dictionary
 				if _town_rides_available and is_instance_valid(_bound) and _bound.has_method("sync_town_rides"):
@@ -271,7 +271,12 @@ func _on_web_message(m: Dictionary) -> void:
 			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("town_ride_error"):
 				_bound.town_ride_error(str(m.get("error","Could not use this spot.")))
 		"vehicleEvent":
-			if admitted and zone=="town": shared_vehicle_event.emit(m)
+			if admitted and zone in ["town","neighborhood"]:
+				if m.get("travel") is Dictionary and is_instance_valid(_bound) and _bound.has_method("follow_vehicle_travel"):
+					_town_vehicle_state.clear()
+					_bound.follow_vehicle_travel(m.travel)
+				else:
+					shared_vehicle_event.emit(m)
 		"airHockeyFrame","airHockeyError","hoops88":
 			if admitted and zone == "arcade":
 				arcade_message.emit(m)

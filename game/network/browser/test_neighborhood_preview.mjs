@@ -84,6 +84,11 @@ try{
  await start({enableNeighborhoods:true});
  const peers=[];
  for(const user of users.slice(6))peers.push(await connect(user));
+ assert.equal(peers[0].welcome.progress.housingBlocks,1);
+ const empty=await peers[0].move('neighborhood',{x:37,z:0,housingBlock:0});
+ assert.deepEqual(empty.neighborhoodLots,[]);
+ assert.equal(empty.housingBlocks,1);
+ assert.equal(makeStore(file).state.homes.length,6);
  assert.equal(peers[0].welcome.neighborhoodsEnabled,true);
  assert.equal((await peers[0].house('claimNeighborhood',{requestId:'qa-preview-bad-location'})).ok,false);
  for(const peer of peers)await peer.move('bank');

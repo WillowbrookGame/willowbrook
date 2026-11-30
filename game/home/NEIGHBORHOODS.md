@@ -14,12 +14,20 @@ not claim homes, connect to the server, or write saves.
 
 ## Store milestone: seventh home
 
-The opt-in store allocates the first eight-lot block when Town is full, then
+Cedar Grove is visitable on day one without creating housing records.
+The opt-in store allocates its eight lots when Town is full, then
 fills its empty lots before opening another block. This is exercised by
 disposable store and WebSocket tests. The preview flag cannot be enabled on
 the private HTTPS family instance and is off by default. In the opt-in
 browser preview, the Bank offers an application once the six Town homes
-are claimed and lets players travel to an open block.
+are claimed and lets players travel to an open block. Once a block opens, there is also a
+signed Neighborhood Lane at the west end of Town, on the street by the
+library intersection. Each block gets a stable name and uses the same
+editable layout. The lane offers a destination picker when two or more
+neighborhoods are open and preselects the owner's home block.
+Travel on foot or stop an owned car under the sign and interact.
+Passengers go with the driver in the same seat on both legs. Returning on
+foot goes back to the entrance you used; cars return to the west street.
 The original six homes and their mortgages survive loading and adding blocks.
 An expanded save requires the opt-in store; restore the backup if rolling back
 to a build without neighborhood support.

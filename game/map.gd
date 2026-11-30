@@ -220,6 +220,27 @@ func _town_extra_interact() -> bool:
 	return false
 
 
+func _vehicle_route_prompt() -> String:
+	return ""
+
+
+func _try_vehicle_route() -> bool:
+	return not _vehicle_route_prompt().is_empty() and vehicles.request_map_travel()
+
+
+func follow_vehicle_travel(route: Dictionary) -> void:
+	if changing: return
+	var tree := get_tree()
+	if route.zone == "neighborhood":
+		tree.set_meta("neighborhood_town_return",{"at":$NeighborhoodLane/TownArrival.global_position,"yaw":$NeighborhoodLane/TownArrival.global_rotation.y})
+		tree.set_meta("neighborhood_block",int(route.housingBlock))
+		_change_zone(NEIGHBORHOOD)
+	else:
+		tree.set_meta("neighborhood_town_return",{"at":Vector3(route.x,0.12,route.z),"yaw":float(route.yaw)})
+		go_to_town()
+
+
+
 # Optional scene hooks keep the shared camera, controls and HUD independent of
 # the objects that implement a particular zone's activities.
 func _build_zone_geometry() -> void:
@@ -368,6 +389,7 @@ func _build_ui() -> void:
 	hud.name = "WorldHUD"
 	add_child(hud)
 	var title := Label.new()
+	title.name = "ZoneTitle"
 	title.text = "Warehouse Yard" if arena else ("Willowbrook Island" if beach else (str(ROOM_NAMES.get(room_id,"Willowbrook")) if indoor else "Willowbrook"))
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_constant_override("outline_size", 6)
@@ -669,7 +691,8 @@ func _normal_interaction_text() -> String:
 	if zone_modal:
 		return ""
 	if vehicles != null and vehicles.is_driving():
-		return vehicles.interaction_prompt()
+		var route := _vehicle_route_prompt()
+		return vehicles.interaction_prompt() if route.is_empty() else route
 	if not _beach_is_sliding() and (playground == null or playground.ride.is_empty()):
 		var hunt := get_node_or_null("/root/WillowbrookBrowserSession")
 		if OS.has_feature("web") and hunt != null and hunt.has_method("hunt_prompt"):
@@ -748,6 +771,8 @@ func _interact() -> void:
 			go_to_town()
 		return
 	if vehicles != null and vehicles.is_driving():
+		if _try_vehicle_route():
+			return
 		vehicles.interact()
 		if not vehicles.is_driving():
 			_touches.reset_movement()
@@ -1285,16 +1310,23 @@ func _enter_room_confirmed(target: Dictionary) -> void:
 
 
 func go_to_neighborhood(block: int) -> bool:
-	var account := _pets_account()
-	if changing or room_id!="bank" or account==null or block<0 or block>=account.neighborhood_count(): return false
+	if room_id!="bank": return false
 	var tree := get_tree()
 	var back: Dictionary = tree.get_meta("town_room_return",{"at":TOWN_ROUTES.SPAWN,"yaw":0.0})
+	return _travel_to_neighborhood(block,back)
+
+
+func _travel_to_neighborhood(block: int, back: Dictionary) -> bool:
+	var account := _pets_account()
+	if changing or account==null or block<0 or block>=account.neighborhood_count(): return false
+	var tree := get_tree()
+	var previous: Dictionary = tree.get_meta("town_room_return",{})
 	if tree.has_meta("town_room_return"): tree.remove_meta("town_room_return")
 	tree.set_meta("neighborhood_town_return",back)
 	tree.set_meta("neighborhood_block",block)
 	_change_zone(NEIGHBORHOOD)
 	if not changing:
-		tree.set_meta("town_room_return",back)
+		if not previous.is_empty(): tree.set_meta("town_room_return",previous)
 		tree.remove_meta("neighborhood_town_return")
 		tree.remove_meta("neighborhood_block")
 	return changing

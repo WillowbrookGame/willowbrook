@@ -492,7 +492,7 @@ func _draw_ghosts(delta: float) -> void:
 				animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 			SCOOTER_RIDER.clear(model)
 			model.position = Vector3(0,-.02625*model.scale.y,.02875*model.scale.z) if sitting else Vector3.ZERO
-		var car_id: String = row.get("carRide","") if zone == "town" else ""
+		var car_id: String = row.get("carRide","") if zone in ["town","neighborhood"] else ""
 		var car: Node3D = _bound.car_for_peer(car_id) if not car_id.is_empty() and is_instance_valid(_bound) and _bound.has_method("car_for_peer") else null
 		var was_in_car := model.has_meta("pre_car_scale")
 		if is_instance_valid(car):

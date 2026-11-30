@@ -1,5 +1,7 @@
 extends "res://game/map.gd"
 ## Playable residential exterior. Editor-authored lot markers are the source for door and exit placement.
+const NEIGHBORHOOD_NAMES := preload("res://game/home/neighborhood/neighborhood_names.gd")
+const VEHICLES := preload("res://game/vehicles/town_vehicles.gd")
 const HOME_LOT := preload("res://game/progression/home_lot.gd")
 const YARDS := preload("res://game/progression/yard_visuals.gd")
 const FACADES := preload("res://game/town_layout.gd").HOME_FACADES
@@ -38,6 +40,11 @@ func _build_town_features(hud: CanvasLayer) -> void:
 		lot.add_child(number)
 		number.position = lot.get_node("Mailbox").position + Vector3(0,1.35,0)
 		markers[id] = {"door":lot.get_node("Door").global_position,"mailbox":lot.get_node("Mailbox").global_position,"yard":lot.get_node("Yard").global_position}
+	if OS.has_feature("web"):
+		vehicles = VEHICLES.new()
+		vehicles.name = "NeighborhoodVehicles"
+		add_child(vehicles)
+		vehicles.setup(self,player,arena_avatar,hud)
 	home_lot = HOME_LOT.new()
 	add_child(home_lot)
 	home_lot.setup(self,player,hud,[],markers)
@@ -99,6 +106,13 @@ func _set_facade(lot: Node3D, variant: String) -> void:
 	walls.position = shifted+Vector3(0,1.6,0)
 	collider.shape = box
 
+func _setup_zone(hud: CanvasLayer) -> void:
+	# Keep the named location apparent once the shared title has been built.
+	var title := hud.get_node_or_null("ZoneTitle") as Label
+	if title != null:
+		title.text = NEIGHBORHOOD_NAMES.name_for(_block_id)
+
+
 func neighborhood_block_id() -> int:
 	return _block_id
 
@@ -118,6 +132,12 @@ func _town_room_at() -> Dictionary:
 		var safe_exit: Marker3D = lot.get_node("SafeExit")
 		return {"id":"home","plot":id,"at":door.global_position,"side":signf(safe_exit.global_position.z-door.global_position.z),"guest":int(home.get("plot",-1))!=id,"housingReturn":safe_exit.global_position}
 	return {}
+
+func _vehicle_route_prompt() -> String:
+	if vehicles == null or not vehicles.can_travel_map(): return ""
+	var car: Vector3 = vehicles.driven.position
+	return "Drive back to Town" if car.x >= 37.7 and absf(car.z) <= 2.65 else ""
+
 
 func _town_extra_prompt() -> String:
 	if is_instance_valid(_rest_bench):

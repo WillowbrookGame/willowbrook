@@ -3,6 +3,9 @@
 [ext_resource type="PackedScene" path="res://game/home/neighborhood/neighborhood_lot.tscn" id="Lot"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/bench.gltf" id="Bench"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-large.glb" id="Tree"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-straight.glb" id="Street"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-intersection.glb" id="Intersection"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-crossroad.glb" id="Crossing"]
 
 [sub_resource type="StandardMaterial3D" id="Lawn"]
 albedo_color = Color(0.38, 0.60, 0.31, 1)
@@ -24,7 +27,7 @@ material = SubResource("Walk")
 size = Vector3(2.5, 0.035, 15)
 [sub_resource type="BoxMesh" id="GreenMesh"]
 material = SubResource("Green")
-size = Vector3(30, 0.045, 8)
+size = Vector3(30, 0.045, 2.9)
 [sub_resource type="BoxMesh" id="CenterWalk"]
 material = SubResource("Walk")
 size = Vector3(3, 0.045, 8)
@@ -62,12 +65,75 @@ position = Vector3(37, 0.012, 0)
 mesh = SubResource("EndWalk")
 
 [node name="VillageGreen" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.012, 0)
+position = Vector3(0, 0.012, -5.0)
 mesh = SubResource("GreenMesh")
 
-[node name="Crosswalk" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.025, 0)
-mesh = SubResource("CenterWalk")
+[node name="SouthGreen" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.012, 5.0)
+mesh = SubResource("GreenMesh")
+
+[node name="Streets" type="Node3D" parent="."]
+
+[node name="WestJunction" parent="Streets" instance=ExtResource("Intersection")]
+position = Vector3(-36, 0.031, 0)
+rotation = Vector3(0, 1.57079632679, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainWest" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(-24, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainWestInner" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(-12, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainCenter" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(0, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainEastInner" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(12, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainEast" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(24, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="EastJunction" parent="Streets" instance=ExtResource("Crossing")]
+position = Vector3(36, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="EastExit" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(48, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="NorthWest" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(-36, 0.031, -12)
+rotation = Vector3(0, 1.57079632679, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="SouthWest" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(-36, 0.031, 12)
+rotation = Vector3(0, 1.57079632679, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="NorthEast" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(36, 0.031, -12)
+rotation = Vector3(0, 1.57079632679, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="SouthEast" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(36, 0.031, 12)
+rotation = Vector3(0, 1.57079632679, 0)
+scale = Vector3(12, 1, 12)
+
 
 [node name="Lots" type="Node3D" parent="."]
 
@@ -108,11 +174,11 @@ rotation = Vector3(0, 3.14159265, 0)
 metadata/lot = 7
 
 [node name="GreenTree1" parent="." instance=ExtResource("Tree")]
-position = Vector3(-9, 0, 1.8)
+position = Vector3(-11, 0, -5.5)
 scale = Vector3(5, 5, 5)
 
 [node name="GreenBench1" type="Node3D" parent="."]
-position = Vector3(-9, 0, -1.2)
+position = Vector3(-7, 0, -5.7)
 
 [node name="Art" parent="GreenBench1" instance=ExtResource("Bench")]
 scale = Vector3(1.00, 0.83, 1.00)
@@ -130,11 +196,11 @@ position = Vector3(0, 0.41, 0.25)
 position = Vector3(0, 0.06, 1.22)
 
 [node name="GreenTree2" parent="." instance=ExtResource("Tree")]
-position = Vector3(9, 0, 1.8)
+position = Vector3(11, 0, 5.5)
 scale = Vector3(5, 5, 5)
 
 [node name="GreenBench2" type="Node3D" parent="."]
-position = Vector3(9, 0, -1.2)
+position = Vector3(7, 0, 5.0)
 
 [node name="Art" parent="GreenBench2" instance=ExtResource("Bench")]
 scale = Vector3(1.00, 0.83, 1.00)

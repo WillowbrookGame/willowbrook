@@ -1,5 +1,7 @@
 extends "res://game/interiors/room.gd"
 
+const NEIGHBORHOOD_NAMES := preload("res://game/home/neighborhood/neighborhood_names.gd")
+
 const BANK_LAYOUT := preload("res://game/bank/room_layout.tscn")
 const CLERK_PROMPT := "Talk to the teller"
 var _bank_request_until := 0
@@ -122,14 +124,14 @@ func _online_bank(reset: bool,account: Node) -> void:
 	var block_count: int = account.neighborhood_count()
 	if block_count > 0:
 		var blocks := OptionButton.new()
-		for i in range(block_count): blocks.add_item("Neighborhood block %d" % (i+1),i)
+		for i in range(block_count): blocks.add_item(NEIGHBORHOOD_NAMES.name_for(i),i)
 		fields.add_child(blocks)
 		var owned_block := int(address.get("block",-1))
 		if owned_block>=0 and owned_block<block_count: blocks.select(owned_block)
 		_button("Visit neighborhood",func(): host.go_to_neighborhood(blocks.get_selected_id()))
 	if not home.is_empty():
 		var mortgage: Dictionary = account.saved_mortgage()
-		var where := "plot %d" % (int(home.plot)+1) if address.is_empty() else "Block %d, Lot %d" % [int(address.block)+1,int(address.lot)+1]
+		var where := "plot %d" % (int(home.plot)+1) if address.is_empty() else "%s, Lot %d" % [NEIGHBORHOOD_NAMES.name_for(int(address.block)),int(address.lot)+1]
 		_label("You own %s (%s)." % [where,str(home.variant).capitalize()])
 		if mortgage.is_empty():
 			_label("No current mortgage information is available.")
