@@ -87,6 +87,17 @@ For Dockge, put the same files inside a new dedicated stack directory and use th
 Compose files above. Use the terminal for one-time provisioning and the explicit
 two-file HTTPS command; do not paste a password into the stack editor. The starter stack leaves optional Family Chat off.
 
+## Optional housing neighborhoods
+
+Set WILLOWBROOK_NEIGHBORHOODS=1 when running Compose to enable Neighborhood
+Lane and Cedar Grove for signed-in players. This works on loopback and private
+LAN HTTPS. New lots are allocated only after the first six Town homes are
+claimed. Connection and household account limits do not change.
+
+Back up the volume before opting in. After an additional lot has been allocated,
+keep the option enabled when restarting or rolling back to a compatible build.
+Older builds and instances without the option will not open the expanded save.
+
 ## Included household features
 
 Both Docker configurations enable shared Town weather, Home Visits, and Hide

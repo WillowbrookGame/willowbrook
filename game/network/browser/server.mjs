@@ -72,7 +72,8 @@ function cleanPose(m,homes=null){
 export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
- if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits||httpsSite))throw Error('Neighborhood preview requires local accounts and Home Visits.');
+ if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
+ if(enableNeighborhoods&&httpsSite&&parentDeskFile==null)throw Error('Private HTTPS neighborhoods require Family Desk.');
  if(httpsSite&&(!accountsDir||!webRoot||origins.length))throw Error('Private HTTPS requires distinct accounts and Web directories, without the preview Origin override.');
  let releaseDeskWriter=()=>{};
  try{
