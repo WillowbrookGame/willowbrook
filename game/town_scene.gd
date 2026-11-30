@@ -16,9 +16,13 @@ const TOWN_SKATING := preload("res://game/skatepark/skate_town_riding.gd")
 var town_skating: TOWN_SKATING
 
 var paintball_lobby_view: Node
+const NEIGHBORHOOD_PICKER := preload("res://game/home/neighborhood/neighborhood_picker.gd")
+var _neighborhood_picker: Control
 
 
 func _sync_town_home_exteriors() -> void:
+	$NeighborhoodLane.visible = _neighborhood_gate_block() >= 0
+	$"TownLayout/TownScenery/Roads/Road_-6_-1".visible = not $NeighborhoodLane.visible
 	var town_layout := get_node_or_null("TownLayout")
 	if town_layout == null:
 		return
@@ -72,7 +76,57 @@ func _build_town_features(hud: CanvasLayer) -> void:
 		vehicles.dialog_closed.connect(_on_beach_dialog_closed)
 
 
+func _neighborhood_gate_block() -> int:
+	var account := _pets_account()
+	if account == null or account.neighborhood_count() <= 0: return -1
+	var address: Dictionary = account.saved_home().get("address",{})
+	var own_block := int(address.get("block",0))
+	return own_block if own_block >= 0 and own_block < account.neighborhood_count() else 0
+
+
+func _choose_neighborhood(by_car: bool) -> bool:
+	var account := _pets_account()
+	if account == null or account.neighborhood_count() <= 0: return false
+	if is_instance_valid(_neighborhood_picker): return true
+	if account.neighborhood_count()==1:
+		return _enter_neighborhood_from_street(0,by_car)
+	_neighborhood_picker = NEIGHBORHOOD_PICKER.new()
+	get_node("WorldHUD").add_child(_neighborhood_picker)
+	var home: Dictionary = account.saved_home()
+	var preferred := int(home.get("address",{}).get("block",-1))
+	_neighborhood_picker.setup(account.neighborhood_count(),preferred,"Choose a neighborhood")
+	set_zone_modal(true)
+	_neighborhood_picker.completed.connect(func(block: int):
+		_neighborhood_picker.hide()
+		_neighborhood_picker.queue_free()
+		_neighborhood_picker = null
+		set_zone_modal(false)
+		if block>=0: _enter_neighborhood_from_street(block,by_car))
+	return true
+
+
+func _enter_neighborhood_from_street(block: int, by_car: bool) -> bool:
+	if by_car: return vehicles != null and vehicles.request_map_travel(block)
+	var arrival: Marker3D = $NeighborhoodLane/TownArrival
+	return _travel_to_neighborhood(block,{"at":arrival.global_position,"yaw":arrival.global_rotation.y})
+
+
+func _try_vehicle_route() -> bool:
+	return not _vehicle_route_prompt().is_empty() and _choose_neighborhood(true)
+
+
+func _near_neighborhood_gate() -> bool:
+	return $NeighborhoodLane.visible and _near_at($NeighborhoodLane.global_position,3.0)
+
+
+func _vehicle_route_prompt() -> String:
+	if not $NeighborhoodLane.visible or vehicles == null or not vehicles.can_travel_map(): return ""
+	var car: Vector3 = vehicles.driven.position
+	return "Drive to the neighborhood" if car.x <= -74.6 and absf(car.z+12.0) <= 2.65 else ""
+
+
 func _town_extra_prompt() -> String:
+	if _near_neighborhood_gate(): return "Visit the neighborhood"
 	if town_skating != null and town_skating.can_recover_board():
 		return "Pick up your skateboard"
 	var skate_prompt := skate_town.prompt() if skate_town != null else ""
@@ -81,6 +135,8 @@ func _town_extra_prompt() -> String:
 	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
+	if _near_neighborhood_gate() and _choose_neighborhood(false):
+		return true
 	if skate_town != null and skate_town.interact():
 		return true
 	if is_instance_valid(_guard_dialogue) or not $TownSecurityGuard.begin_conversation(player):
@@ -108,12 +164,24 @@ func _end_guard_conversation() -> void:
 	set_zone_modal(false)
 
 func _consume_zone_input(event: InputEvent) -> bool:
+	if is_instance_valid(_neighborhood_picker) and event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_ESCAPE: _neighborhood_picker.cancel()
+			KEY_UP: _neighborhood_picker.cycle(-1)
+			KEY_DOWN: _neighborhood_picker.cycle(1)
+			KEY_ENTER, KEY_E: _neighborhood_picker.confirm()
+			_: return false
+		return true
 	if is_instance_valid(_guard_dialogue) and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		_guard_dialogue.dismiss()
 		return true
 	return false
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(_neighborhood_picker) and event is InputEventJoypadButton:
+		_route_gamepad(event)
+		get_viewport().set_input_as_handled()
+		return
 	if GAMEPAD.accepts(event, true) and not GAMEPAD.accepts(event):
 		_route_gamepad(event)
 		get_viewport().set_input_as_handled()
@@ -121,6 +189,14 @@ func _input(event: InputEvent) -> void:
 	super._input(event)
 
 func _route_gamepad(event: InputEvent) -> void:
+	if is_instance_valid(_neighborhood_picker):
+		if event is InputEventJoypadButton and event.pressed:
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP: _neighborhood_picker.cycle(-1)
+				JOY_BUTTON_DPAD_DOWN: _neighborhood_picker.cycle(1)
+				JOY_BUTTON_A, JOY_BUTTON_X: _neighborhood_picker.confirm()
+				JOY_BUTTON_B: _neighborhood_picker.cancel()
+		return
 	if not is_instance_valid(_guard_dialogue):
 		if town_skating == null or (not town_skating.riding and GAMEPAD.accepts(event)):
 			super._route_gamepad(event)

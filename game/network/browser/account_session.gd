@@ -41,6 +41,8 @@ var _pet_store: Dictionary = {}
 var _owned_home: Dictionary = {}
 var _mortgage: Dictionary = {}
 var _home_plots: Array = []
+var _neighborhoods_enabled := false
+var _housing_blocks := 0
 var _bank_eligible := false
 var _has_pet_service := false
 var _pet_retry: Dictionary = {}
@@ -346,6 +348,8 @@ func _web_leave(message: String) -> void:
 	_owned_home.clear()
 	_mortgage.clear()
 	_home_plots.clear()
+	_neighborhoods_enabled = false
+	_housing_blocks = 0
 	_bank_eligible = false
 	pet_snapshot_changed.emit()
 	_chat_available = false
@@ -495,6 +499,7 @@ func _on_web_message(message: Dictionary) -> void:
 			_store_token(token)
 			_hide_enabled = message.get("hideSeekEnabled") == true
 			_home_visits = message.get("homeVisits") == true
+			_neighborhoods_enabled = message.get("neighborhoodsEnabled") == true
 			_character = AVATAR_CATALOG.sanitize(message.get("character"))
 			if is_instance_valid(_bound) and zone == "town" and _bound.has_method("_apply_player_avatar"):
 				_bound._apply_player_avatar(_character)
@@ -556,8 +561,11 @@ func _on_web_message(message: Dictionary) -> void:
 					_bound.call_deferred("visit_ejected")
 				home_visit_notice.emit(message)
 		"world":
+			if admitted and _neighborhoods_enabled: _housing_blocks = int(message.get("housingBlocks",_housing_blocks))
 			if admitted and _hide_enabled:
 				_hide_receive(message.get("hideSeek"))
+			if admitted and zone=="neighborhood" and message.get("zone")=="neighborhood" and is_instance_valid(_bound) and _bound.has_method("sync_neighborhood_lots") and message.get("housingBlock")==_bound.neighborhood_block_id():
+				_bound.sync_neighborhood_lots(message.get("neighborhoodLots",[]))
 			if admitted and message.get("zone")=="town":
 				_town_home_exteriors = message.get("homeExteriors",[])
 			if message.get("zone") == "town" and message.get("yards") is Array and message.yards != _yard_public:
@@ -648,7 +656,7 @@ func home_visit_command(action: String, value: Variant = null) -> bool:
 	if not home_visits_available(): return false
 	match action:
 		"enter":
-			if zone!="town" or not is_instance_valid(_player) or not _player.is_on_floor(): return false
+			if zone not in ["town","neighborhood"] or not is_instance_valid(_player) or not _player.is_on_floor(): return false
 			_send_pose()
 			return _send_packet({"type":"homeVisit","action":"enter","plot":int(value)})
 		"lock":
@@ -679,7 +687,7 @@ func yard_waiting() -> bool:
 	return _yard_until > Time.get_ticks_msec()
 
 func buy_yard(kind: String) -> bool:
-	if not yard_eligible() or (zone!="town" and not zone.begins_with("home:")) or yard_waiting():
+	if not yard_eligible() or (zone not in ["town","neighborhood"] and not zone.begins_with("home:")) or yard_waiting():
 		return false
 	if _yard_retry.get("kind") != kind:
 		_yard_retry = {"kind":kind,"id":Crypto.new().generate_random_bytes(16).hex_encode()}
@@ -711,7 +719,7 @@ func furniture_waiting() -> bool:
 	return _furniture_waiting_until > Time.get_ticks_msec()
 
 func furniture_command(operation: String, args: Dictionary) -> bool:
-	var right_zone := (zone == "store" if operation in ["buy","sell"] else zone == "town" if operation=="pickup" else zone.begins_with("home:"))
+	var right_zone := (zone == "store" if operation in ["buy","sell"] else zone in ["town","neighborhood"] if operation=="pickup" else zone.begins_with("home:"))
 	if not furniture_available() or not right_zone or furniture_waiting():
 		return false
 	_send_pose()
@@ -733,6 +741,12 @@ func pet_state() -> Dictionary:
 
 func homes_for_bank() -> Array:
 	return _home_plots
+
+func neighborhood_available() -> bool:
+	return admitted and _neighborhoods_enabled
+
+func neighborhood_count() -> int:
+	return _housing_blocks if neighborhood_available() else 0
 
 func saved_home() -> Dictionary:
 	return _owned_home
@@ -778,7 +792,7 @@ func pet_command(feature: String, operation: String, argument: Variant = null) -
 	if not pets_available(): return false
 	_send_pose()
 	var message: Dictionary = {"type":"progress","action":feature,"operation":operation}
-	if operation in ["adopt","equip","claim"]:
+	if operation in ["adopt","equip","claim","claimNeighborhood"]:
 		if _pet_retry.get("operation")!=operation or _pet_retry.get("argument")!=argument:
 			_pet_retry={"operation":operation,"argument":argument,"id":Crypto.new().generate_random_bytes(16).hex_encode()}
 		message.requestId=_pet_retry.id
@@ -908,6 +922,7 @@ func _update_progress(data: Dictionary) -> void:
 		_mortgage = data.mortgage if data.get("mortgage") is Dictionary else {}
 		_home_plots = data.homePlots if data.get("homePlots") is Array else []
 		_bank_eligible = bool(data.get("bankEligible",false))
+		_housing_blocks = clampi(int(data.get("housingBlocks",0)),0,13)
 		if changed: pet_snapshot_changed.emit()
 	if data.get("scavenger") is Dictionary:
 		_hunt_state = data.scavenger

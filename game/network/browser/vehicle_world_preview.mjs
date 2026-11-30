@@ -1,6 +1,7 @@
 import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import {readFileSync} from 'node:fs';
+import {isOpenNeighborhood} from './housing_addresses.mjs';
 
 const BAY=[[-22,3.5],[-20,3.5],[-18,3.5]];
 const ROAD_Z=[-36,-12,12,36], ROAD_X=[-72,-36,0,36,72];
@@ -18,6 +19,21 @@ const coast=(v,n)=>Math.sign(v)*Math.max(0,Math.abs(v)-n);
 const atBay=(x,z)=>(x>=-25&&x<=-15&&z>=0.5&&z<=5.5)||(x>=-23&&x<=-17&&z>=5&&z<=9);
 export const drivewayPlot=(x,z)=>PLOT_ROWS.findIndex(d=>Math.abs(x-d.x)<=layout.width*0.5&&z>=d.row+layout.rowStartZ&&z<=d.row+layout.rowEndZ);
 const formerPad=(x,z,d)=>!!d&&Math.abs(x-d.side*layout.oldCenterX)<=layout.oldHalfX&&Math.abs(z-d.row-layout.oldZ)<=layout.oldHalfZ;
+const sameArea=(a,b)=>a.zone===b.zone&&(a.zone!=='neighborhood'||a.housingBlock===b.housingBlock);
+export function neighborhoodDriveway(lot,block){
+ if(!Number.isInteger(lot)||lot<0||lot>7)return null;
+ const side=lot<4?-1:1;
+ return {x:[-27,-9,9,27][lot%4]+6.9,z:side*10.6,yaw:side<0?0:Math.PI,zone:'neighborhood',housingBlock:block};
+}
+const lanes=Array.from({length:8},(_,lot)=>neighborhoodDriveway(lot,0));
+export function neighborhoodVehicleGround(x,z){
+ if(!Number.isFinite(x)||!Number.isFinite(z))return false;
+ // Match the authored TurnaroundPark at (-34, 0) and keep the car out of
+ // the island. The main street opens directly into the ring from the east.
+ const radius=Math.hypot(x+34,z);
+ return (x>=-29.85&&x<=41&&Math.abs(z)<=3.6)||(radius>=4.05&&radius<=7.78)||
+  lanes.some(l=>Math.sign(l.z)===Math.sign(z)&&Math.abs(z)>=3.0&&Math.abs(z)<=13.35&&Math.abs(x-l.x)<=(Math.abs(z)<6.1?2.9:2.03));
+}
 const samePose=(a,b)=>!!a&&!!b&&['x','z','yaw'].every(k=>a[k]===b[k]);
 function clearOfHomes(c,x,z,yaw){
  const width=c.kind==='car'?.98:.27,length=c.kind==='car'?1.84:.61;
@@ -32,11 +48,24 @@ export function validVehicleGround(x,z){
  return ROAD_X.some(col=>Math.abs(x-col)<=4.2&&ROAD_Z.some(row=>Math.abs(z-row)<=4.2)||Math.abs(x-col)<=3.6&&Math.abs(z)<=40.2);
 }
 
-export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()=>false){
+export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()=>false,neighborhoods=false){
+ const validBlock=block=>neighborhoods&&isOpenNeighborhood(store.state.homes,block);
+ const hasRoute=()=>validBlock(0);
+ const town={zone:'town',housingBlock:null};
+ const vehicleZone=p=>p.zone==='town'||(p.zone==='neighborhood'&&validBlock(p.housingBlock));
+ const ground=(area,x,z)=>area.zone==='neighborhood'?neighborhoodVehicleGround(x,z):
+  validVehicleGround(x,z)||(hasRoute()&&x>=-79.4&&x<=-72&&Math.abs(z+12)<=3.6);
+ const clear=(c,x,z,yaw)=>{
+  if(c.zone!=='neighborhood')return clearOfHomes(c,x,z,yaw);
+  const hx=.98*Math.abs(Math.cos(yaw))+1.84*Math.abs(Math.sin(yaw));
+  const hz=1.84*Math.abs(Math.cos(yaw))+.98*Math.abs(Math.sin(yaw));
+  // Keep the hull away from facades (including their largest upgrade).
+  return Math.abs(z)+hz<12.4||[-27,-9,9,27].every(col=>Math.abs(x-col)>=5.5+hx);
+ };
  const cars=new Map();
- BAY.forEach(([x,z],i)=>cars.set('s'+i,{id:'s'+i,kind:'scooter',tier:0,x,z,yaw:Math.PI,speed:0,driver:null,passenger:null,input:null}));
+ BAY.forEach(([x,z],i)=>cars.set('s'+i,{id:'s'+i,kind:'scooter',tier:0,...town,x,z,yaw:Math.PI,speed:0,driver:null,passenger:null,input:null}));
  const carFor=p=>cars.get('a'+p.profile?.id);
- const open=(x,z,except,gap)=>![...cars.values()].some(c=>c!==except&&distance(c,{x,z})<gap);
+ const open=(x,z,except,gap,area=town)=>![...cars.values()].some(c=>c!==except&&sameArea(c,area)&&distance(c,{x,z})<gap);
  const parking=except=>{
   for(const z of [12,-12,36,-36])for(const x of [24,16,32,8,40,48,56,-8,-16,-24,-32,-40,-48,-56]){
    if(open(x,z,except,4.6))return {x,z,yaw:-Math.PI/2};
@@ -45,7 +74,9 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  };
  const ownedDriveway=p=>{
   const h=store.state.homes.find(plot=>plot.owner===p.profile.id);
-  return h&&Number.isInteger(h.id)?(PLOT_ROWS[h.id]??null):null;
+  if(!h||!Number.isInteger(h.id))return null;
+  if(h.address?.zone==='neighborhood'&&validBlock(h.address.block))return neighborhoodDriveway(h.address.lot,h.address.block);
+  return PLOT_ROWS[h.id]?{...PLOT_ROWS[h.id],...town}:null;
  };
  function sync(p){
   const owned=p.profile?.ownedCar;
@@ -55,20 +86,20 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   const own=ownedDriveway(p);
   const saved=p.profile[SLOT];
   const modern=Number.isFinite(saved?.yaw)&&samePose(saved?.legacy,owned)
-   ?pose(saved.x,saved.z,wrap(saved.yaw)):null;
-  const original=pose(owned.x,owned.z,wrap(owned.yaw+Math.PI));
+   ?{...pose(saved.x,saved.z,wrap(saved.yaw)),...(saved.zone==='neighborhood'?{zone:'neighborhood',housingBlock:saved.housingBlock}:town)}:null;
+  const original={...pose(owned.x,owned.z,wrap(owned.yaw+Math.PI)),...town};
   const wasPad=PLOT_ROWS.some(d=>formerPad(original.x,original.z,d));
-  const candidate=modern??(formerPad(original.x,original.z,own)?pose(own.x,own.z,own.yaw):wasPad?null:original);
-  const loc=candidate&&validVehicleGround(candidate.x,candidate.z)&&clearOfHomes({kind:'car'},candidate.x,candidate.z,candidate.yaw)&&open(candidate.x,candidate.z,null,4.4)?candidate:parking(null);
-  if(loc)cars.set('a'+p.profile.id,{id:'a'+p.profile.id,kind:'car',owner:p.profile.id,tier:owned.tier,...loc,speed:0,driver:null,passenger:null,input:null});
+  const candidate=modern??(formerPad(original.x,original.z,own)?{...pose(own.x,own.z,own.yaw),...town}:wasPad?null:original);
+  const loc=candidate&&vehicleZone(candidate)&&ground(candidate,candidate.x,candidate.z)&&clear({...candidate,kind:'car'},candidate.x,candidate.z,candidate.yaw)&&open(candidate.x,candidate.z,null,4.4,candidate)?candidate:parking(null);
+  if(loc)cars.set('a'+p.profile.id,{id:'a'+p.profile.id,kind:'car',owner:p.profile.id,tier:owned.tier,...town,...loc,speed:0,driver:null,passenger:null,input:null});
  }
  function persist(c){
   if(c.kind!=='car')return true;
   const owner=Object.values(store.state.profiles).find(p=>p.id===c.owner);
   if(!owner?.ownedCar)return false;
   const old={...owner.ownedCar},previous=owner[SLOT];
-  const modern=pose(c.x,c.z,wrap(c.yaw));
-  let legacy=pose(c.x,c.z,wrap(c.yaw+Math.PI));
+  const modern={...pose(c.x,c.z,wrap(c.yaw)),...(c.zone==='neighborhood'?{zone:c.zone,housingBlock:c.housingBlock}:{})};
+  let legacy=c.zone==='neighborhood'?pose(old.x,old.z,old.yaw):pose(c.x,c.z,wrap(c.yaw+Math.PI));
   if(!legacyValid(legacy)){
    // The old save reader may sanitize a new side lane back to its road.
    // Keep a legal compatibility pose without losing the exact current position.
@@ -81,14 +112,14 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   try{store.save();return true;}catch{
    try{
     const saved=JSON.parse(readFileSync(store.accountFile,'utf8')).profiles?.[owner.username];
-    if(saved&&samePose(saved.ownedCar,owner.ownedCar)&&saved.ownedCar.tier===owner.ownedCar.tier&&samePose(saved[SLOT],modern)&&samePose(saved[SLOT].legacy,legacy))return true;
+    if(saved&&samePose(saved.ownedCar,owner.ownedCar)&&saved.ownedCar.tier===owner.ownedCar.tier&&samePose(saved[SLOT],modern)&&saved[SLOT].zone===modern.zone&&saved[SLOT].housingBlock===modern.housingBlock&&samePose(saved[SLOT].legacy,legacy))return true;
    }catch{}
    owner.ownedCar=old;
    if(previous===undefined)delete owner[SLOT];else owner[SLOT]=previous;
    return false;
   }
  }
- const fresh=(p,now)=>p.zone==='town'&&p.grounded&&Math.abs(p.y)<1&&now-p.updated<=2500;
+ const fresh=(p,now)=>vehicleZone(p)&&p.grounded&&Math.abs(p.y)<1&&now-p.updated<=2500;
  const get=p=>p.vehicleSeat?cars.get(p.vehicleSeat.car):null;
  function position(c,seat){
   const side=c.kind==='car'?(seat==='driver'?-.50:.50):0;
@@ -101,7 +132,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   const cos=Math.cos(c.yaw),sin=Math.sin(c.yaw);
   for(const [a,b] of [[radius*side,0],[-radius*side,0],[radius*side,1.5],[-radius*side,1.5],[0,-2.3],[0,2.3]]){
    const x=c.x+cos*a+sin*b,z=c.z-sin*a+cos*b;
-   if(validVehicleGround(x,z)&&open(x,z,c,2.1)&&!online().some(q=>q!==p&&q.zone==='town'&&!q.vehicleSeat&&distance(q,{x,z})<.8))return {x,z};
+   if(ground(c,x,z)&&open(x,z,c,2.1,c)&&!online().some(q=>q!==p&&sameArea(q,c)&&!q.vehicleSeat&&distance(q,{x,z})<.8))return {x,z};
   }
   return null;
  }
@@ -119,12 +150,37 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   const saved=persist(c);
   return {text:saved?'Back on foot.':'Back on foot. Parking position could not be saved.',exit:{x:p.x,z:p.z}};
  }
+ function travel(p,c,own,requested){
+  if(!hasRoute()||!c||c!==own||c.kind!=='car'||p.vehicleSeat?.seat!=='driver'||!sameArea(p,c)||Math.abs(c.speed)>OVER)
+   return {error:'Stop your car by the neighborhood sign to travel.'};
+  const toNeighborhood=c.zone==='town';
+  if(toNeighborhood?(c.x> -74.5||Math.abs(c.z+12)>2.7):(c.zone!=='neighborhood'||c.x<37.6||Math.abs(c.z)>2.7))
+   return {error:'Stop your car by the neighborhood sign to travel.'};
+  const home=store.state.homes.find(h=>h.owner===p.profile.id);
+  if(requested!==undefined&&(!toNeighborhood||!validBlock(requested)))return {error:'Choose an open neighborhood.'};
+  const block=requested??(validBlock(home?.address?.block)?home.address.block:0);
+  const area=toNeighborhood?{zone:'neighborhood',housingBlock:block}:town;
+  const riders=online().filter(q=>q.vehicleSeat?.car===c.id&&sameArea(q,c));
+  if(!riders.includes(p)||riders.length!==(c.passenger===null?1:2))return {error:'Wait for everyone in the car to reconnect.'};
+  const bays=toNeighborhood?[[37,0],[32,0],[27,0]]:[[-72,-12],[-66,-12],[-61,-12]];
+  const slot=bays.find(([x,z])=>open(x,z,c,4.4,area)&&!online().some(q=>sameArea(q,area)&&!q.vehicleSeat&&distance(q,{x,z})<2.2));
+  if(!slot)return {error:'The road is blocked on the other side. Try again in a moment.'};
+  const before={...c};
+  Object.assign(c,area,{x:slot[0],z:slot[1],yaw:toNeighborhood?Math.PI/2:-Math.PI/2,speed:0,input:null});
+  if(!persist(c)){Object.assign(c,before);return {error:'Could not save the car transfer. Nobody was moved.'};}
+  for(const rider of riders){
+   Object.assign(rider,area,{interiorBusiness:null,skate:null,rest:'',updated:0});
+   broadcastPose(rider,c);
+  }
+  return {text:'Arrived.',travel:{...area,x:c.x,z:c.z,yaw:c.yaw},riders};
+ }
  function call(p,m,now){
   const own=carFor(p), c=get(p);
+  if(m.operation==='travel')return travel(p,c,own,m.housingBlock);
   if(m.operation==='exit')return release(p);
   if(m.operation==='enter'){
    const target=cars.get(m.car), seat=m.seat;
-   if(c||playing(p)||!fresh(p,now)||!target||!['driver','passenger'].includes(seat)||distance(p,target)>3.2||
+   if(c||playing(p)||!fresh(p,now)||!target||!sameArea(p,target)||!['driver','passenger'].includes(seat)||distance(p,target)>3.2||
       Math.abs(target.speed)>OVER||target[seat]!==null||
       (seat==='passenger'?target.kind!=='car':target.owner!=null&&target.owner!==p.profile.id))
     return {error:'Choose an empty seat on a stopped vehicle nearby.'};
@@ -132,17 +188,18 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
    return {text:seat==='driver'?'Drive with WASD or the thumbstick. Release to stop.':'Riding along. Wait until stopped to get out.'};
   }
   if(m.operation==='recall'){
-   const dest=m.destination==='lot'&&distance(p,carLot)<=carLot.radius?parking(own):m.destination==='home'?ownedDriveway(p):null;
-   if(!own||!fresh(p,now)||c||!dest||m.destination==='home'&&distance(p,dest)>5||own.driver!=null||own.passenger!=null||!open(dest.x,dest.z,own,4.4))
+   const lot=m.destination==='lot'&&p.zone==='town'&&distance(p,carLot)<=carLot.radius?parking(own):null;
+   const dest=lot?{...lot,...town}:m.destination==='home'?ownedDriveway(p):null;
+   if(!own||!fresh(p,now)||c||!dest||!sameArea(p,dest)||m.destination==='home'&&distance(p,dest)>5||own.driver!=null||own.passenger!=null||!open(dest.x,dest.z,own,4.4,dest))
     return {error:'Walk to the lot or your own driveway. All car seats must be empty.'};
-   const old={x:own.x,z:own.z,yaw:own.yaw};
-   Object.assign(own,dest);
+   const old={x:own.x,z:own.z,yaw:own.yaw,zone:own.zone,housingBlock:own.housingBlock};
+   Object.assign(own,town,dest);
    if(!persist(own)){Object.assign(own,old);return {error:'Could not save the recalled position.'};}
    return {text:'Your car is parked nearby.'};
   }
   if(m.operation==='park'&&c===own&&p.vehicleSeat?.seat==='driver'){
    const home=ownedDriveway(p);
-   if(!home||distance(c,home)>5||Math.abs(c.speed)>OVER||c.passenger!==null||!open(home.x,home.z,c,4.4))return {error:'Stop near your empty home driveway and let the passenger out first.'};
+   if(!home||!sameArea(c,home)||distance(c,home)>5||Math.abs(c.speed)>OVER||c.passenger!==null||!open(home.x,home.z,c,4.4,home))return {error:'Stop near your empty home driveway and let the passenger out first.'};
    const old={x:c.x,z:c.z,yaw:c.yaw};
    Object.assign(c,home);
    const answer=release(p);
@@ -163,7 +220,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  }
  function input(p,m,now){
   const c=get(p);
-  if(c&&p.vehicleSeat.seat==='driver'&&c.driver===p.profile?.id&&p.zone==='town'&&
+  if(c&&p.vehicleSeat.seat==='driver'&&c.driver===p.profile?.id&&sameArea(c,p)&&vehicleZone(p)&&
     [m.throttle,m.steer].every(n=>Number.isFinite(n)&&Math.abs(n)<=1))c.input={throttle:m.throttle,steer:m.steer,at:now};
  }
  function tick(now,dt){
@@ -177,10 +234,10 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
     const k=clamp((Math.abs(c.speed)-2)/(limit-2),0,1),curve=k*k*(3-2*k);
     const steer=1.8+((c.kind==='scooter'?1.05:.85)-1.8)*curve;
     const turned=wrap(c.yaw-impulse.steer*steer*step*(c.speed<-.01?-1:1));
-    if(clearOfHomes(c,c.x,c.z,turned))c.yaw=turned;
+    if(clear(c,c.x,c.z,turned))c.yaw=turned;
     const x=c.x-Math.sin(c.yaw)*c.speed*step,z=c.z-Math.cos(c.yaw)*c.speed*step;
     const gap=.58*(c.kind==='car'?3.7:1.2);
-    if(validVehicleGround(x,z)&&clearOfHomes(c,x,z,c.yaw)&&open(x,z,c,gap)){c.x=x;c.z=z;}else{c.speed=0;break;}
+    if(ground(c,x,z)&&clear(c,x,z,c.yaw)&&open(x,z,c,gap,c)){c.x=x;c.z=z;}else{c.speed=0;break;}
    }
   }
   for(const p of online()){const c=get(p);if(c)broadcastPose(p,c);}
@@ -188,9 +245,10 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  function view(viewer){
   const own=carFor(viewer);
   const ableRecall=own&&own.driver===null&&own.passenger===null;
-  const home=ownedDriveway(viewer);
-  const parkHome=!!home&&own?.driver===viewer.profile.id&&own.passenger===null&&Math.abs(own.speed)<=OVER&&distance(own,home)<=5;
-  return {rows:[...cars.values()].map(c=>({id:c.id,kind:c.kind,tier:c.tier,x:c.x,z:c.z,yaw:c.yaw,speed:c.speed,driver:c.driver,passenger:c.passenger,canDrive:c.kind==='scooter'||c.owner===viewer.profile.id})),
+  const address=ownedDriveway(viewer);
+  const home=address&&sameArea(viewer,address)?address:null;
+  const parkHome=!!home&&!!own&&sameArea(own,home)&&own?.driver===viewer.profile.id&&own.passenger===null&&Math.abs(own.speed)<=OVER&&distance(own,home)<=5;
+  return {rows:[...cars.values()].filter(c=>sameArea(c,viewer)).map(c=>({id:c.id,kind:c.kind,tier:c.tier,x:c.x,z:c.z,yaw:c.yaw,speed:c.speed,driver:c.driver,passenger:c.passenger,canDrive:c.kind==='scooter'||c.owner===viewer.profile.id})),
    self:viewer.vehicleSeat??null,recallHome:!!ableRecall&&!!home&&distance(viewer,home)<=5,parkHome};
  }
  return {sync,call,input,tick,view,release,get,canPurchase:p=>!get(p)&&!playing(p)&&(!carFor(p)||carFor(p).driver===null&&carFor(p).passenger===null), parkingAvailable:()=>!!parking(null)};

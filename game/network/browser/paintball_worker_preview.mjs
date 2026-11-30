@@ -75,5 +75,5 @@ export function startPaintballWorker({exe,project,now=()=>performance.now(),spaw
  child.stdout.on('error',fail);child.stdin.on('error',fail);
  child.on('error',fail);child.on('exit',()=>{fail();clearTimeout(killTimer);});
  starting=setTimeout(fail,8000);starting.unref();
- return {healthy:()=>healthy&&!dead&&freshness(),call,close:fail};
+ return {pid:child.pid,healthy:()=>healthy&&!dead&&freshness(),call,close:fail};
 }

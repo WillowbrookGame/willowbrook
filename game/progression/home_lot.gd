@@ -14,6 +14,7 @@ var _profile: RefCounted
 var _account: Node
 var _player: CharacterBody3D
 var _doors: Array
+var _markers: Dictionary = {}
 var _packet: Node3D
 var _packet_label: Label3D
 var _notice: Label
@@ -22,11 +23,12 @@ var _plot := -1
 var _first_delivery: Dictionary = {}
 
 
-func setup(host: Node3D, player: CharacterBody3D, hud: CanvasLayer, doors: Array) -> void:
+func setup(host: Node3D, player: CharacterBody3D, hud: CanvasLayer, doors: Array, markers: Dictionary = {}) -> void:
 	_profile = host.profile
 	_host = host
 	_player = player
 	_doors = doors.duplicate()
+	_markers = markers.duplicate()
 	_create_packet()
 	_notice = Label.new()
 	_notice.position = Vector2(18,148)
@@ -42,10 +44,11 @@ func setup(host: Node3D, player: CharacterBody3D, hud: CanvasLayer, doors: Array
 		_account.furniture_result.connect(_account_result)
 		_account.pet_snapshot_changed.connect(_refresh)
 	if _account != null and _account.has_signal("yard_public_changed"):
-		_yard_visuals = YARD_VISUALS.new()
-		add_child(_yard_visuals)
-		_yard_visuals.configure(_doors)
-		_account.yard_public_changed.connect(_refresh_yard_visuals)
+		if _markers.is_empty():
+			_yard_visuals = YARD_VISUALS.new()
+			add_child(_yard_visuals)
+			_yard_visuals.configure(_doors)
+			_account.yard_public_changed.connect(_refresh_yard_visuals)
 		_account.yard_result.connect(_yard_reply)
 		_create_yard_menu(hud)
 		_refresh_yard_visuals()
@@ -120,14 +123,16 @@ func _own_plot(state: Dictionary) -> int:
 	if not home is Dictionary:
 		return -1
 	var plot: Variant = home.get("plot")
-	return int(plot) if (plot is int or plot is float) and int(plot) >= 0 and int(plot) < _doors.size() else -1
+	if not (plot is int or plot is float): return -1
+	var id := int(plot)
+	return id if (_markers.has(id) or (id >= 0 and id < _doors.size())) else -1
 
 
 func _near(plot: int) -> bool:
 	if plot < 0:
 		return false
 	var p: Vector3 = _player.position
-	var door: Vector3 = _doors[plot]
+	var door: Vector3 = _markers[plot].mailbox if _markers.has(plot) else _doors[plot]
 	return absf(p.y) < 2.0 and Vector2(p.x-door.x,p.z-door.z).length() <= PICKUP_RADIUS
 
 
@@ -169,7 +174,7 @@ func _refresh() -> void:
 			_yard_sign.position = _yard_anchor() + Vector3.UP
 	_packet.visible = count > 0
 	if _packet.visible:
-		_packet.position = _doors[plot] + Vector3(1.35,0.03,1.15)
+		_packet.position = _markers[plot].mailbox if _markers.has(plot) else _doors[plot] + Vector3(1.35,0.03,1.15)
 		_packet_label.text = "Delivery (%d)" % count
 
 
@@ -178,7 +183,7 @@ func _refresh_yard_visuals() -> void:
 		_yard_visuals.update_rows(_account.yard_exterior())
 
 func _yard_anchor() -> Vector3:
-	return _doors[_plot] + Vector3(4.2,0,2.5)
+	return _markers[_plot].yard if _markers.has(_plot) else _doors[_plot] + Vector3(4.2,0,2.5)
 
 func _near_yard() -> bool:
 	if not is_instance_valid(_yard_panel) or _yard_panel.visible or _plot<0 or not _account.yard_eligible():

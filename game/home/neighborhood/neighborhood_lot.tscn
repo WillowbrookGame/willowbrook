@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/building-type-a.glb" id="House"]
+[ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="Mailbox"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-small.glb" id="Tree"]
+
+[sub_resource type="StandardMaterial3D" id="Sand"]
+albedo_color = Color(0.72, 0.66, 0.51, 1)
+roughness = 1.0
+[sub_resource type="BoxMesh" id="Walk"]
+material = SubResource("Sand")
+size = Vector3(1.8, 0.045, 5.6)
+[sub_resource type="BoxShape3D" id="HouseShape"]
+size = Vector3(6.9, 3.2, 6.8)
+
+[node name="NeighborhoodLot" type="Node3D"]
+
+[node name="StarterExterior" parent="." instance=ExtResource("House")]
+position = Vector3(0, 0, -0.27)
+rotation = Vector3(0, 3.14159265, 0)
+scale = Vector3(5.384615, 7.1982064, 6.808425)
+
+[node name="HouseWalls" type="StaticBody3D" parent="."]
+position = Vector3(0, 1.6, -0.54)
+
+[node name="Shape" type="CollisionShape3D" parent="HouseWalls"]
+shape = SubResource("HouseShape")
+
+[node name="FrontPath" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.01, 6.4)
+mesh = SubResource("Walk")
+
+[node name="MailboxArt" parent="." instance=ExtResource("Mailbox")]
+position = Vector3(2.2, 0, 7.4)
+scale = Vector3(0.51, 0.51, 0.51)
+
+[node name="YardTree" parent="." instance=ExtResource("Tree")]
+position = Vector3(-5.6, 0, -2)
+scale = Vector3(3.4, 3.4, 3.4)
+
+[node name="Door" type="Marker3D" parent="."]
+position = Vector3(0, 0, 3.58)
+
+[node name="SafeExit" type="Marker3D" parent="."]
+position = Vector3(0, 0.12, 5.3)
+
+[node name="Mailbox" type="Marker3D" parent="."]
+position = Vector3(2.2, 0.05, 7.4)
+
+[node name="Yard" type="Marker3D" parent="."]
+position = Vector3(4.6, 0.05, 5.2)

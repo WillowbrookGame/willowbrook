@@ -2,10 +2,11 @@
 extends RefCounted
 ## Validate backend packets once, before they reach account views or the arcade relay.
 const MAX_PACKET_BYTES := 1048576
+const MAX_BROWSER_CONNECTIONS := 64
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","skatepark","private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","skatepark","neighborhood","private"]
 
 
 static func parse(packet: PackedByteArray) -> Dictionary:
@@ -94,13 +95,24 @@ static func _hunt_state(v: Variant) -> bool:
 static func _pet_row(v: Variant) -> bool:
 	return v is Dictionary and _text(v.get("id"),64) and not v.id.is_empty() and _text(v.get("species"),16)
 
+static func _home_address(home: Dictionary) -> bool:
+	var plot: Variant = home.get("plot")
+	if not _whole(plot,0,109) or home.get("variant") not in ["starter","cottage","family"]:
+		return false
+	if int(plot) < 6:
+		return not home.has("address")
+	var address: Variant = home.get("address")
+	return address is Dictionary and address.size()==3 and address.get("zone")=="neighborhood" and _whole(address.get("block"),0,12) and _whole(address.get("lot"),0,7) and int(plot)==6+8*int(address.block)+int(address.lot)
+
+
 static func _pet_payload(progress: Dictionary) -> bool:
 	if not progress.has("pets"): return true
+	if progress.has("housingBlocks") and not _whole(progress.housingBlocks,0,13): return false
 	var ours: Variant = progress.pets
 	if not ours is Dictionary or not _rows(ours.get("owned"),20000,_pet_row): return false
 	if ours.get("activeId")!=null and not _text(ours.activeId,64): return false
 	var home: Variant = progress.get("home")
-	if home!=null and (not home is Dictionary or not _whole(home.get("plot"),0,5) or not _text(home.get("variant"),20)): return false
+	if home!=null and (not home is Dictionary or not _home_address(home)): return false
 	var mortgage: Variant = progress.get("mortgage")
 	if mortgage!=null:
 		if not mortgage is Dictionary or not _text(mortgage.get("id"),32) or mortgage.id.length()!=32 or not _whole(mortgage.get("principal"),12,300) or int(mortgage.principal) not in [12,100,200,300]: return false
@@ -140,7 +152,7 @@ static func _fish_shadow(v: Variant) -> bool:
 
 static func _home_scene(v: Variant) -> bool:
 	if not v is Dictionary or v.get("variant") not in ["starter","cottage","family"] or not v.get("owner") is bool: return false
-	if not _rows(v.get("visitors"),15,func(row):
+	if not _rows(v.get("visitors"),MAX_BROWSER_CONNECTIONS-1,func(row):
 		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false
 	if v.owner: return v.get("locked") is bool and not v.has("decor") and not v.has("petSpecies")
 	if v.has("petSpecies") and not _rows(v.petSpecies,48,func(kind): return kind is String and kind in PET_CATALOG.SPECIES): return false
@@ -152,7 +164,7 @@ static func _visit_reply(v: Dictionary) -> bool:
 	if op in ["eject","readOnly"]: return _text(v.get("text"),120)
 	if op not in ["enter","leave","lock","invalid"] or not v.get("ok") is bool: return false
 	if not v.ok: return _text(v.get("error"),120)
-	if op=="enter": return _whole(v.get("plot"),0,5) and v.get("variant") in ["starter","cottage","family"]
+	if op=="enter": return _whole(v.get("plot"),0,109) and v.get("variant") in ["starter","cottage","family"]
 	if op=="lock": return v.get("locked") is bool
 	return op=="leave"
 
@@ -348,7 +360,9 @@ static func valid(message: Variant) -> bool:
 			return m.get("ok") is bool and (not m.has("error") or _text(m.error,100))
 		"vehicleEvent":
 			var exit: Variant = m.get("exit")
-			return m.get("ok") is bool and _text(m.get("text"),160) and (exit==null or (exit is Dictionary and _num(exit.get("x"),-256,256) and _num(exit.get("z"),-256,256)))
+			var travel: Variant = m.get("travel")
+			var travel_ok: bool = travel == null or (m.get("ok")==true and travel is Dictionary and travel.get("zone") in ["town","neighborhood"] and _num(travel.get("x"),-85,85) and _num(travel.get("z"),-45,45) and _num(travel.get("yaw"),-3.2,3.2) and (travel.zone=="town" or _whole(travel.get("housingBlock"),0,12)))
+			return travel_ok and m.get("ok") is bool and _text(m.get("text"),160) and (exit==null or (exit is Dictionary and _num(exit.get("x"),-256,256) and _num(exit.get("z"),-256,256)))
 		"hideSeekInvite":
 			return _text(m.get("id"),16) and m.id.length() == 16 and _text(m.get("host"),32) and (not m.has("remainingMs") or _whole(m.remainingMs,0,60000))
 		"hideSeekInviteClosed":
@@ -359,9 +373,13 @@ static func valid(message: Variant) -> bool:
 		"paintballLobby": return _pb_lobby(m)
 		"paintballMatch": return _pb_match(m)
 		"world":
+			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
+			if m.get("zone")=="neighborhood":
+				if not _whole(m.get("housingBlock"),0,12): return false
+				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"]): return false
 			if m.has("yards") and (m.get("zone")!="town" or not _yard_public(m.yards)):
 				return false
-			return (not m.has("vehicles") or (m.get("zone")=="town" and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),16,_pose) and _rows(m.get("presence"),16,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
+			return (not m.has("vehicles") or (m.get("zone") in ["town","neighborhood"] and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),MAX_BROWSER_CONNECTIONS-1,_pose) and _rows(m.get("presence"),MAX_BROWSER_CONNECTIONS,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
 		"progress":
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
