@@ -44,7 +44,7 @@ func _build_town_features(hud: CanvasLayer) -> void:
 		vehicles = VEHICLES.new()
 		vehicles.name = "NeighborhoodVehicles"
 		add_child(vehicles)
-		vehicles.setup(self,player,arena_avatar,hud)
+		vehicles.setup(self,player,arena_avatar,hud,false)
 	home_lot = HOME_LOT.new()
 	add_child(home_lot)
 	home_lot.setup(self,player,hud,[],markers)

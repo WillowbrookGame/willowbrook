@@ -47,9 +47,9 @@ var _recall_home := false
 var _saved_feedback: Label
 var _has_dealer := true
 
-func setup(town: Node, body: CharacterBody3D, character: Node3D, hud: CanvasLayer) -> void:
+func setup(town: Node, body: CharacterBody3D, character: Node3D, hud: CanvasLayer, show_dealer := true) -> void:
 	host = town
-	_has_dealer = town.current_zone_id() == "town"
+	_has_dealer = show_dealer
 	player = body
 	# Pedestrians see parked vehicle hulls;
 	# mount masks the rider, and dismount restores this same walking mask.
