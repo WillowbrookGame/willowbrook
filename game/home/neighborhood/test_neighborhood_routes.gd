@@ -24,6 +24,13 @@ func _run() -> void:
 	await scene_changed
 	var visitor := current_scene
 	check(visitor._town_extra_prompt()=="Return to Town","A visitor must see the return prompt on arrival, without a home")
+	var arrival: Vector3 = visitor.player.position
+	visitor.player.position = Vector3.ZERO
+	check(not visitor._near_door(),"An unset door cannot act like a neighborhood Paintball entrance")
+	check(visitor._interaction_text().is_empty(),"Neighborhood origin must not show a phantom Paintball action")
+	visitor._interact()
+	check(not visitor.changing,"Interact at neighborhood origin must not change the map")
+	visitor.player.position = arrival
 	visitor._interact()
 	await scene_changed
 	check(current_scene.current_zone_id()=="town","Bank visitor should return without owning a home")
@@ -80,6 +87,12 @@ func _run() -> void:
 	check(current_scene.current_zone_id()=="town","Town return should load Town")
 	check(current_scene.player.position.is_equal_approx(town_return),"Town return should use the saved doorway")
 	check(not has_meta("neighborhood_block"),"Town should not retain a block")
+	var town := current_scene
+	town.player.position = town.door_position
+	check(town._near_door() and town._interaction_text()=="Enter paintball","Town's real arena entrance must still prompt")
+	town._interact()
+	await scene_changed
+	check(current_scene.current_zone_id()=="paintball","The real Town entrance still opens Paintball")
 	if failures==0:
 		print("PASS Godot neighborhood: visitor can return to Town, both benches work, and home doors round-trip")
 	quit(0 if failures==0 else 1)

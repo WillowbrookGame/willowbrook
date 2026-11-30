@@ -649,6 +649,9 @@ func _camera_clear_distance(origin: Vector3, motion: Vector3) -> float:
 
 
 func _near_door() -> bool:
+	# Only the arena and Town have an outdoor Paintball door. Other
+	# outdoor scenes may inherit the default, unassigned door position.
+	if not indoor and current_zone_id() not in ["town","paintball"]: return false
 	var at := Vector2(player.position.x, player.position.z)
 	return at.distance_to(Vector2(door_position.x, door_position.z)) <= INTERACT_RANGE
 
@@ -843,7 +846,7 @@ func _interact() -> void:
 		_try_door()
 
 func _near_ferry() -> bool:
-	if arena or indoor or player.position.y > 1.15 or player.position.y < -0.20:
+	if current_zone_id() not in ["town","beach"] or player.position.y > 1.15 or player.position.y < -0.20:
 		return false
 	return _near_at(door_position if beach else TOWN_ROUTES.BEACH_DOOR,2.7)
 
