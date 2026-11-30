@@ -1,5 +1,7 @@
 extends "res://game/interiors/room.gd"
 
+const NEIGHBORHOOD_NAMES := preload("res://game/home/neighborhood/neighborhood_names.gd")
+
 const BANK_LAYOUT := preload("res://game/bank/room_layout.tscn")
 const CLERK_PROMPT := "Talk to the teller"
 var _bank_request_until := 0
@@ -41,7 +43,7 @@ func _before_close_panel() -> void:
 	if active_panel == "bank": feedback("Have a nice day!")
 
 func _on_room_service_success(action: String, operation: String) -> void:
-	if active_panel=="bank" and action=="housing" and operation=="claim": _bank_menu(false)
+	if active_panel=="bank" and action=="housing" and operation in ["claim","claimNeighborhood"]: _bank_menu(false)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player) or not is_instance_valid(host): return
@@ -118,9 +120,19 @@ func _online_bank(reset: bool,account: Node) -> void:
 	_label("You have %d saved stars." % account.saved_stars())
 	_hire_button("bank")
 	var home: Dictionary = account.saved_home()
+	var address: Dictionary = home.get("address",{})
+	var block_count: int = account.neighborhood_count()
+	if block_count > 0:
+		var blocks := OptionButton.new()
+		for i in range(block_count): blocks.add_item(NEIGHBORHOOD_NAMES.name_for(i),i)
+		fields.add_child(blocks)
+		var owned_block := int(address.get("block",-1))
+		if owned_block>=0 and owned_block<block_count: blocks.select(owned_block)
+		_button("Visit neighborhood",func(): host.go_to_neighborhood(blocks.get_selected_id()))
 	if not home.is_empty():
 		var mortgage: Dictionary = account.saved_mortgage()
-		_label("You own plot %d (%s)." % [int(home.plot)+1,str(home.variant).capitalize()])
+		var where := "plot %d" % (int(home.plot)+1) if address.is_empty() else "%s, Lot %d" % [NEIGHBORHOOD_NAMES.name_for(int(address.block)),int(address.lot)+1]
+		_label("You own %s (%s)." % [where,str(home.variant).capitalize()])
 		if mortgage.is_empty():
 			_label("No current mortgage information is available.")
 			return
@@ -157,8 +169,14 @@ func _online_bank(reset: bool,account: Node) -> void:
 		if not bool(row.available): continue
 		plots.add_item("Plot %d" % (int(row.plot)+1),int(row.plot))
 	fields.add_child(plots)
+	plots.visible = plots.item_count>0
 	var eligible: bool = account.eligible_for_home()
 	if not eligible: _label("Get hired for a regular job to qualify for a starter home.")
+	if plots.item_count==0 and account.neighborhood_available():
+		_label("Town is full. The next open neighborhood lot is available.")
+		var neighborhood_claim := _button("Apply for a neighborhood home",func(): _online_pet_action("housing","claimNeighborhood",null))
+		neighborhood_claim.disabled = not eligible
+		return
 	if plots.item_count==0: _label("No starter plots are available.")
 	var claim := _button("Apply for starter home",func(): _online_pet_action("housing","claim",plots.get_selected_id()))
 	claim.disabled = not eligible or plots.item_count==0

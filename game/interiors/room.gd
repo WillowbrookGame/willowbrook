@@ -388,7 +388,7 @@ func _online_pet_action(feature: String,operation: String,argument: Variant) -> 
 	feedback("Checking with the town server…")
 
 func _pet_result(action: String,operation: String,ok: bool,text: String) -> void:
-	if operation not in ["adopt","equip","claim"]: return
+	if operation not in ["adopt","equip","claim","claimNeighborhood"]: return
 	_pet_request_until=0
 	if ok:
 		_sync_pet_actors()

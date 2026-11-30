@@ -45,11 +45,13 @@ var _recall_button: Button
 var _town_action: Button
 var _recall_home := false
 var _saved_feedback: Label
+var _has_dealer := true
 
 func setup(town: Node, body: CharacterBody3D, character: Node3D, hud: CanvasLayer) -> void:
 	host = town
+	_has_dealer = town.current_zone_id() == "town"
 	player = body
-	# This module exists only in town. Pedestrians see parked vehicle hulls;
+	# Pedestrians see parked vehicle hulls;
 	# mount masks the rider, and dismount restores this same walking mask.
 	player.collision_mask |= VEHICLE_LAYER
 	avatar = character
@@ -57,7 +59,7 @@ func setup(town: Node, body: CharacterBody3D, character: Node3D, hud: CanvasLaye
 		var account := get_node_or_null("/root/WillowbrookBrowserSession")
 		if account!=null and account.has_method("vehicle_shop_available"):
 			_account_shop = account
-			account.vehicle_result.connect(_on_saved_purchase)
+			if _has_dealer: account.vehicle_result.connect(_on_saved_purchase)
 			if account.has_method("town_vehicle_state"):
 				_shared=account
 				account.shared_vehicle_event.connect(_on_vehicle_event)
@@ -73,6 +75,14 @@ func is_driving() -> bool:
 	return is_instance_valid(driven)
 
 
+func can_travel_map() -> bool:
+	return _shared != null and vehicle_sitting() and _shared_seat == "driver" and absf(speed) <= STOP_SPEED
+
+
+func request_map_travel(block := -1) -> bool:
+	return can_travel_map() and _shared_action("travel",{"housingBlock":block} if block>=0 else {})
+
+
 func is_modal_open() -> bool:
 	return overlay != null and overlay.visible
 
@@ -86,7 +96,7 @@ func interaction_prompt() -> String:
 		if bool(driven.get_meta("scooter")) and in_scooter_bay(driven.position):
 			return "Return Scooter"
 		return "Get Off Scooter" if bool(driven.get_meta("scooter")) else "Exit Car"
-	if _planar_distance(player.position,LOT) <= 2.9:
+	if _has_dealer and _planar_distance(player.position,LOT) <= 2.9:
 		return "Shop at Willow Wheels"
 	var nearby := _near_vehicle()
 	if nearby != null:
@@ -106,7 +116,7 @@ func interact() -> bool:
 		if is_driving():
 			var op := "return" if bool(driven.get_meta("scooter")) and in_scooter_bay(driven.position) and _shared_seat=="driver" else "exit"
 			return _shared_action(op)
-		if _planar_distance(player.position,LOT)<=2.9:
+		if _has_dealer and _planar_distance(player.position,LOT)<=2.9:
 			_open_purchase()
 			return true
 		var candidate := _near_vehicle()
@@ -122,7 +132,7 @@ func interact() -> bool:
 		else:
 			_exit_vehicle()
 		return true
-	if _planar_distance(player.position,LOT) <= 2.9:
+	if _has_dealer and _planar_distance(player.position,LOT) <= 2.9:
 		_open_purchase()
 		return true
 	var nearby := _near_vehicle()
@@ -569,6 +579,8 @@ func _build_hud(hud: CanvasLayer) -> void:
 	status.add_theme_constant_override("outline_size",4)
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(status)
+	if _shared != null: _build_parking_button(hud)
+	if not _has_dealer: return
 	overlay = CenterContainer.new()
 	hud.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -602,20 +614,23 @@ func _build_hud(hud: CanvasLayer) -> void:
 		_recall_button.custom_minimum_size.y=42
 		_recall_button.pressed.connect(func(): _shared_action("recall",{"destination":"lot"}))
 		column.add_child(_recall_button)
-		_town_action=Button.new()
-		_town_action.custom_minimum_size=Vector2(138,44)
-		_town_action.focus_mode=Control.FOCUS_NONE
-		hud.add_child(_town_action)
-		_town_action.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_MINSIZE,16)
-		_town_action.position.y-=111
-		_town_action.hide()
-		_town_action.pressed.connect(func(): _shared_action("park" if is_driving() else "recall",{"destination":"home"}))
 	var back := Button.new()
 	back.text = "Back"
 	back.custom_minimum_size.y = 44
 	back.pressed.connect(close_modal)
 	column.add_child(back)
 	overlay.hide()
+
+
+func _build_parking_button(hud: CanvasLayer) -> void:
+	_town_action=Button.new()
+	_town_action.custom_minimum_size=Vector2(138,44)
+	_town_action.focus_mode=Control.FOCUS_NONE
+	hud.add_child(_town_action)
+	_town_action.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_MINSIZE,16)
+	_town_action.position.y-=111
+	_town_action.hide()
+	_town_action.pressed.connect(func(): _shared_action("park" if is_driving() else "recall",{"destination":"home"}))
 
 
 func _open_purchase() -> void:

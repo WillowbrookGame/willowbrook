@@ -1,0 +1,102 @@
+# Housing neighborhoods and capacity
+
+The six existing Town homes retain their IDs, door locations and saved state.
+The hosted browser code now resolves those addresses from one catalog. No save
+migration, player-cap change or extra claimable lots are enabled on the normal server.
+
+## Walkthrough preview
+
+Open `game/home/neighborhood/neighborhood_preview.tscn` and press F6 after
+importing the project. Use WASD or the arrows to walk and right-drag to look.
+Edit `neighborhood_block.tscn` for the green and layout, or `neighborhood_lot.tscn`
+for the shared starter lot. Do not renumber the eight lot IDs. This preview does
+not claim homes, connect to the server, or write saves.
+
+## Store milestone: seventh home
+
+Cedar Grove is visitable on day one without creating housing records.
+The opt-in store allocates its eight lots when Town is full, then
+fills its empty lots before opening another block. This is exercised by
+disposable store and WebSocket tests. The preview flag cannot be enabled on
+the private HTTPS family instance and is off by default. In the opt-in
+browser preview, the Bank offers an application once the six Town homes
+are claimed and lets players travel to an open block. Once a block opens, there is also a
+signed Neighborhood Lane at the west end of Town, on the street by the
+library intersection. Each block gets a stable name and uses the same
+editable layout. The lane offers a destination picker when two or more
+neighborhoods are open and preselects the owner's home block.
+Travel on foot or stop an owned car under the sign and interact.
+Passengers go with the driver in the same seat on both legs. At the west end,
+turn around the little park; its benches work like the other seats. Every
+lot has a driveway that supports the owner's Park at Home and Call Car Home
+actions. Returning on
+foot goes back to the entrance you used; cars return to the west street.
+The original six homes and their mortgages survive loading and adding blocks.
+An expanded save requires the opt-in store; restore the backup if rolling back
+to a build without neighborhood support.
+
+Run: `node game/network/browser/test_neighborhood_store.mjs` and
+`node game/network/browser/test_neighborhood_preview.mjs`.
+
+## Playable preview and remaining release checks
+
+- Reuse the editable Godot neighborhood block: two rows of four lots around a
+  small green, each with named door, safe exit, mailbox and yard markers.
+- Keep the home ID separate from its address (zone, block, lot). Add the server-side
+  assignment to the Bank UI only when the scene and home routes are ready. Keep existing
+  home IDs, owners, mortgages, furniture, locks, yards, pets and pending deliveries.
+- Make the Bank, My Home and Visit a Friend use server-provided addresses. Load
+  only the block being visited. Scope outdoor presence to the specific block,
+  and return players to the correct door after an interior visit.
+- Verify the real game entry path: claim from the Bank UI, walk to the seventh
+  door with a friend, visit, exit to the safe marker, and log in after restart.
+  The socket test covers simultaneous claims, block isolation, owner and guest
+  authorization, exit packets and persistent addresses.
+
+## Release test: simulated players
+
+Run capacity and stress benchmarks against a disposable server and save directory, never the live family instance.
+Drive the regular browser WebSocket protocol using distinct test accounts.
+Start with 6, 12 and 16 concurrent players; also try 24 and 32 after the original cap passes. The server still defaults to 16; the preview cap can be overridden for tests. Use a crowded Town run plus a run spread across Town and
+multiple neighborhood blocks. Include movement, zone changes, housing visits,
+save acknowledgements and reconnects. Record CPU, memory, update delay, outbound
+traffic and save/reconnect errors. Compare the same player count in Town alone and with an active Paintball match; record per-process CPU, median and p95 world-update gaps, and save acknowledgment times. Set the recommended cap from measured results
+with headroom; these counts are test targets, not capacity promises.
+
+Run one real tablet alongside the simulated players for FPS, input responsiveness
+and reconnect checks. Keep account limits and minigame room sizes separate from
+the server concurrency setting.
+
+## Post-deploy smoke test: Wi-Fi tablet and cellular phone
+
+- [ ] Pass the disposable laptop benchmark first. Check the family build and its
+      backup before running a short live test at a load already verified.
+- [ ] Sign into separate accounts: a tablet on home Wi-Fi and a phone on cellular
+      with Wi-Fi disabled. Stand in the same spot in Town at the same time. Record
+      whether the tablet uses a direct LAN URL or the family tunnel; Wi-Fi alone
+      does not mean the tunnel was bypassed.
+- [ ] During the same bounded bot run, compare visible movement smoothness,
+      input responsiveness, and reconnect behavior on both devices. Note any
+      stutter timestamps alongside server CPU and world-update gaps. If only
+      the phone stutters, check the cellular path and device before blaming
+      the server.
+- [ ] Stop if regular players see disruption. Use tagged temporary bot accounts
+      that do not claim lots. Disconnect them, remove only their test accounts
+      and data, and verify existing family saves are unaffected.
+
+The Godot route test covers safe exits from both rows and the return to Town:
+`godot --headless --path . --script res://game/home/neighborhood/test_neighborhood_routes.gd`.
+
+For the isolated Town-only baseline, run:
+
+```sh
+node game/network/browser/benchmark_world_preview.mjs 16 30
+node game/network/browser/benchmark_world_preview.mjs 32 30
+```
+
+The harness starts its own loopback server and disposable accounts in a
+separate process. It has no option to target the family server. Run the mixed
+Paintball and actual device tests before a live capacity decision. For the
+matching mixed baseline, add `--paintball /absolute/godot /absolute/project`.
+The last two simulated accounts enter an actual worker-backed match. Linux
+reports the worker CPU and memory separately from Node.

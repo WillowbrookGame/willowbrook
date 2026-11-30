@@ -21,3 +21,8 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node game/network/browser/test-standalone-runtime.mjs
+      - name: Neighborhood claims, visits, and car travel
+        run: |
+          node game/network/browser/test_neighborhood_store.mjs
+          node game/network/browser/test_neighborhood_preview.mjs
+          node game/network/browser/test_neighborhood_car_travel.mjs

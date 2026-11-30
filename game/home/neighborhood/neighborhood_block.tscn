@@ -1,0 +1,338 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://game/home/neighborhood/neighborhood_lot.tscn" id="Lot"]
+[ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/bench.gltf" id="Bench"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-large.glb" id="Tree"]
+[ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-straight.glb" id="Street"]
+
+[sub_resource type="StandardMaterial3D" id="Lawn"]
+albedo_color = Color(0.38, 0.60, 0.31, 1)
+roughness = 1.0
+[sub_resource type="StandardMaterial3D" id="Walk"]
+albedo_color = Color(0.72, 0.66, 0.51, 1)
+roughness = 1.0
+[sub_resource type="StandardMaterial3D" id="Green"]
+albedo_color = Color(0.46, 0.69, 0.33, 1)
+roughness = 1.0
+[sub_resource type="BoxMesh" id="Grass"]
+material = SubResource("Lawn")
+size = Vector3(88, 1, 60)
+[sub_resource type="BoxMesh" id="OuterWalk"]
+material = SubResource("Walk")
+size = Vector3(68, 0.035, 2.5)
+[sub_resource type="BoxShape3D" id="GroundShape"]
+size = Vector3(88, 1, 60)
+
+[sub_resource type="BoxShape3D" id="BenchShape"]
+size = Vector3(1.97, 0.42, 1.10)
+
+[sub_resource type="StandardMaterial3D" id="Asphalt"]
+albedo_color = Color(0.29, 0.31, 0.38, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Curb"]
+albedo_color = Color(0.83, 0.81, 0.75, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="TurnaroundRoad"]
+material = SubResource("Asphalt")
+top_radius = 8.4
+bottom_radius = 8.4
+height = 0.06
+radial_segments = 48
+rings = 0
+
+[sub_resource type="CylinderMesh" id="ParkCurb"]
+material = SubResource("Curb")
+top_radius = 2.95
+bottom_radius = 2.95
+height = 0.075
+radial_segments = 32
+rings = 0
+
+[sub_resource type="CylinderMesh" id="ParkGrass"]
+material = SubResource("Green")
+top_radius = 2.72
+bottom_radius = 2.72
+height = 0.075
+radial_segments = 32
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="DrivewayConcrete"]
+albedo_color = Color(0.66, 0.65, 0.63, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="DrivewaySurface"]
+material = SubResource("DrivewayConcrete")
+size = Vector3(4.2, 0.024, 10.1)
+
+[sub_resource type="BoxMesh" id="DrivewayApron"]
+material = SubResource("DrivewayConcrete")
+size = Vector3(5.8, 0.022, 1.7)
+
+[node name="NeighborhoodBlock" type="Node3D"]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+
+[node name="Grass" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Grass")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("GroundShape")
+
+[node name="NorthWalk" type="MeshInstance3D" parent="."]
+position = Vector3(4, 0.012, -7)
+mesh = SubResource("OuterWalk")
+
+[node name="SouthWalk" type="MeshInstance3D" parent="."]
+position = Vector3(4, 0.012, 7)
+mesh = SubResource("OuterWalk")
+
+[node name="Streets" type="Node3D" parent="."]
+
+[node name="MainWest" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(-24, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainWestInner" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(-12, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainCenter" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(0, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainEastInner" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(12, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainEast" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(24, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="MainEastOuter" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(36, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="EastExit" parent="Streets" instance=ExtResource("Street")]
+position = Vector3(48, 0.031, 0)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(12, 1, 12)
+
+[node name="Lots" type="Node3D" parent="."]
+
+[node name="Lot01" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(-27, 0, -16)
+metadata/lot = 0
+
+[node name="Lot02" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(-9, 0, -16)
+metadata/lot = 1
+
+[node name="Lot03" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(9, 0, -16)
+metadata/lot = 2
+
+[node name="Lot04" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(27, 0, -16)
+metadata/lot = 3
+
+[node name="Lot05" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(-27, 0, 16)
+rotation = Vector3(0, 3.14159265, 0)
+metadata/lot = 4
+
+[node name="Lot06" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(-9, 0, 16)
+rotation = Vector3(0, 3.14159265, 0)
+metadata/lot = 5
+
+[node name="Lot07" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(9, 0, 16)
+rotation = Vector3(0, 3.14159265, 0)
+metadata/lot = 6
+
+[node name="Lot08" parent="Lots" instance=ExtResource("Lot")]
+position = Vector3(27, 0, 16)
+rotation = Vector3(0, 3.14159265, 0)
+metadata/lot = 7
+
+[node name="Driveways" type="Node3D" parent="."]
+
+[node name="Lot01" type="Node3D" parent="Driveways"]
+position = Vector3(-20.1, 0, -10.6)
+rotation = Vector3(0, 0, 0)
+
+[node name="Lane" type="MeshInstance3D" parent="Driveways/Lot01"]
+position = Vector3(0, 0.066, 2.250000)
+mesh = SubResource("DrivewaySurface")
+
+[node name="Apron" type="MeshInstance3D" parent="Driveways/Lot01"]
+position = Vector3(0, 0.047, 6.62)
+mesh = SubResource("DrivewayApron")
+
+[node name="Lot02" type="Node3D" parent="Driveways"]
+position = Vector3(-2.0999999999999996, 0, -10.6)
+rotation = Vector3(0, 0, 0)
+
+[node name="Lane" type="MeshInstance3D" parent="Driveways/Lot02"]
+position = Vector3(0, 0.066, 2.250000)
+mesh = SubResource("DrivewaySurface")
+
+[node name="Apron" type="MeshInstance3D" parent="Driveways/Lot02"]
+position = Vector3(0, 0.047, 6.62)
+mesh = SubResource("DrivewayApron")
+
+[node name="Lot03" type="Node3D" parent="Driveways"]
+position = Vector3(15.9, 0, -10.6)
+rotation = Vector3(0, 0, 0)
+
+[node name="Lane" type="MeshInstance3D" parent="Driveways/Lot03"]
+position = Vector3(0, 0.066, 2.250000)
+mesh = SubResource("DrivewaySurface")
+
+[node name="Apron" type="MeshInstance3D" parent="Driveways/Lot03"]
+position = Vector3(0, 0.047, 6.62)
+mesh = SubResource("DrivewayApron")
+
+[node name="Lot04" type="Node3D" parent="Driveways"]
+position = Vector3(33.9, 0, -10.6)
+rotation = Vector3(0, 0, 0)
+
+[node name="Lane" type="MeshInstance3D" parent="Driveways/Lot04"]
+position = Vector3(0, 0.066, 2.250000)
+mesh = SubResource("DrivewaySurface")
+
+[node name="Apron" type="MeshInstance3D" parent="Driveways/Lot04"]
+position = Vector3(0, 0.047, 6.62)
+mesh = SubResource("DrivewayApron")
+
+[node name="Lot05" type="Node3D" parent="Driveways"]
+position = Vector3(-20.1, 0, 10.6)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="Lane" type="MeshInstance3D" parent="Driveways/Lot05"]
+position = Vector3(0, 0.066, 2.250000)
+mesh = SubResource("DrivewaySurface")
+
+[node name="Apron" type="MeshInstance3D" parent="Driveways/Lot05"]
+position = Vector3(0, 0.047, 6.62)
+mesh = SubResource("DrivewayApron")
+
+[node name="Lot06" type="Node3D" parent="Driveways"]
+position = Vector3(-2.0999999999999996, 0, 10.6)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="Lane" type="MeshInstance3D" parent="Driveways/Lot06"]
+position = Vector3(0, 0.066, 2.250000)
+mesh = SubResource("DrivewaySurface")
+
+[node name="Apron" type="MeshInstance3D" parent="Driveways/Lot06"]
+position = Vector3(0, 0.047, 6.62)
+mesh = SubResource("DrivewayApron")
+
+[node name="Lot07" type="Node3D" parent="Driveways"]
+position = Vector3(15.9, 0, 10.6)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="Lane" type="MeshInstance3D" parent="Driveways/Lot07"]
+position = Vector3(0, 0.066, 2.250000)
+mesh = SubResource("DrivewaySurface")
+
+[node name="Apron" type="MeshInstance3D" parent="Driveways/Lot07"]
+position = Vector3(0, 0.047, 6.62)
+mesh = SubResource("DrivewayApron")
+
+[node name="Lot08" type="Node3D" parent="Driveways"]
+position = Vector3(33.9, 0, 10.6)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="Lane" type="MeshInstance3D" parent="Driveways/Lot08"]
+position = Vector3(0, 0.066, 2.250000)
+mesh = SubResource("DrivewaySurface")
+
+[node name="Apron" type="MeshInstance3D" parent="Driveways/Lot08"]
+position = Vector3(0, 0.047, 6.62)
+mesh = SubResource("DrivewayApron")
+
+[node name="TurnaroundPark" type="Node3D" parent="."]
+position = Vector3(-34, 0, 0)
+
+[node name="Road" type="MeshInstance3D" parent="TurnaroundPark"]
+position = Vector3(0, 0.003, 0)
+mesh = SubResource("TurnaroundRoad")
+
+[node name="Curb" type="MeshInstance3D" parent="TurnaroundPark"]
+position = Vector3(0, 0.029, 0)
+mesh = SubResource("ParkCurb")
+
+[node name="Grass" type="MeshInstance3D" parent="TurnaroundPark"]
+position = Vector3(0, 0.036, 0)
+mesh = SubResource("ParkGrass")
+
+[node name="ParkTree" parent="TurnaroundPark" instance=ExtResource("Tree")]
+position = Vector3(-1.26, 0.074, 0)
+scale = Vector3(2.8, 2.8, 2.8)
+
+[node name="GreenBench1" type="Node3D" parent="TurnaroundPark"]
+position = Vector3(0.51, 0.074, -1.59)
+
+[node name="Art" parent="TurnaroundPark/GreenBench1" instance=ExtResource("Bench")]
+scale = Vector3(1.00, 0.83, 1.00)
+
+[node name="Solid" type="StaticBody3D" parent="TurnaroundPark/GreenBench1"]
+position = Vector3(0, 0.21, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="TurnaroundPark/GreenBench1/Solid"]
+shape = SubResource("BenchShape")
+
+[node name="Seat" type="Marker3D" parent="TurnaroundPark/GreenBench1"]
+position = Vector3(0, 0.41, 0.25)
+
+[node name="Stand" type="Marker3D" parent="TurnaroundPark/GreenBench1"]
+position = Vector3(0, 0.06, 1.22)
+
+[node name="GreenBench2" type="Node3D" parent="TurnaroundPark"]
+position = Vector3(0.51, 0.074, 1.59)
+rotation = Vector3(0, 3.14159265, 0)
+
+[node name="Art" parent="TurnaroundPark/GreenBench2" instance=ExtResource("Bench")]
+scale = Vector3(1.00, 0.83, 1.00)
+
+[node name="Solid" type="StaticBody3D" parent="TurnaroundPark/GreenBench2"]
+position = Vector3(0, 0.21, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="TurnaroundPark/GreenBench2/Solid"]
+shape = SubResource("BenchShape")
+
+[node name="Seat" type="Marker3D" parent="TurnaroundPark/GreenBench2"]
+position = Vector3(0, 0.41, 0.25)
+
+[node name="Stand" type="Marker3D" parent="TurnaroundPark/GreenBench2"]
+position = Vector3(0, 0.06, 1.22)
+
+[node name="Arrival" type="Node3D" parent="."]
+
+[node name="PlayerSpawn" type="Marker3D" parent="Arrival"]
+position = Vector3(37, 0.12, 0)
+rotation = Vector3(0, 1.5707963, 0)
+
+[node name="TownReturn" type="Marker3D" parent="Arrival"]
+position = Vector3(39.25, 0.12, 0)
+
+[node name="TownReturnSign" type="Label3D" parent="Arrival/TownReturn"]
+position = Vector3(0.75, 1.65, -4.7)
+billboard = 1
+modulate = Color(1, 0.92, 0.68, 1)
+outline_modulate = Color(0.19, 0.27, 0.19, 1)
+text = "Back to Town"
+font_size = 43
+outline_size = 12
+pixel_size = 0.009

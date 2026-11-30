@@ -16,12 +16,19 @@ export {plots,activities,questDefinitions};
 import {atLibraryDesk,classTiers,workReward,atVetDesk,furniturePrices,petPrice,jobBoard,workDefinitions,economy} from './public/economy.js';
 export {classTiers,workReward,furniturePrices,petPrice,jobBoard,workDefinitions,economy};
 import {atBankTeller,bank as bankLocation,starterMortgage,homeVariants,housing,roomsForHome,interiorRoomAt} from './public/housing.js';
-export {housing};
+import {blockSize,blockLimit,neighborhoodLotAddress,neighborhoodDoor} from './public/neighborhood-housing.js';
+export {housing,neighborhoodLotAddress};
 export const palette=[0xe7ad64,0x729ed1,0xc17da7,0x7eae79,0xa28ace,0xde896a];
 export const appearancePalette=Object.freeze([0x3b2b26,0x6d5146,0xc99551,0xe5c88c,0x303a52,0x527d86,0x9b638d,0xe7ad64]);
 export const characters=Object.freeze(['male-a','male-b','male-c','male-d','male-e','male-f','male-g','female-a','female-b','female-c','female-d','female-e','female-f','alien','knight','raider','robot','soldier','worker','zombie']);
 const presentations=['classic','feminine'],pets=['none','cat','dog','bunny','chick','parrot'],vehicles=['walk','scooter'];
-function defaults(p){
+function nearNeighborhoodDoor(home,position,radius,useMailbox=false){
+ const door=neighborhoodDoor(home.id);
+ return !!door&&position?.zone==='neighborhood'&&position.housingBlock===door.block&&
+  position.interiorHome==null&&position.interiorBusiness==null&&position.carId==null&&
+  [position.x,position.z].every(Number.isFinite)&&Math.hypot(position.x-(useMailbox?door.mailbox[0]:door.x),position.z-(useMailbox?door.mailbox[1]:door.z))<=radius;
+}
+function defaults(p,homeCount=plots.length){
  normalizeFishProfile(p);
  if(p.hoopsBest===undefined)p.hoopsBest=null;
  if(p.hoopsBest!==null&&(!Number.isSafeInteger(p.hoopsBest.score)||p.hoopsBest.score<0||p.hoopsBest.score>100000||!Number.isSafeInteger(p.hoopsBest.finishedAt)||p.hoopsBest.finishedAt<0))throw Error('Invalid hoops best save; preserve file and restore backup');
@@ -34,7 +41,7 @@ function defaults(p){
  const inventory=p.furnitureInventory&&typeof p.furnitureInventory==='object'?p.furnitureInventory:{};p.furnitureInventory=Object.fromEntries(Object.keys(furnitureCatalog).map(k=>[k,Number.isSafeInteger(inventory[k])&&inventory[k]>=0?inventory[k]:0]));
  if(!Array.isArray(p.furnitureDeliveries))p.furnitureDeliveries=[];
  if(!Array.isArray(p.furnitureReceipts))p.furnitureReceipts=[];
- const deliveryIds=new Set();for(const d of p.furnitureDeliveries){if(!d||typeof d.id!=='string'||!/^[a-f0-9]{24}$/.test(d.id)||deliveryIds.has(d.id)||typeof d.kind!=='string'||!Object.hasOwn(furnitureCatalog,d.kind)||!Number.isInteger(d.quantity)||d.quantity<1||d.quantity>10||!Number.isInteger(d.homeId)||d.homeId<0||d.homeId>=6)throw Error('Invalid furniture delivery save; preserve file and restore backup');deliveryIds.add(d.id);}
+ const deliveryIds=new Set();for(const d of p.furnitureDeliveries){if(!d||typeof d.id!=='string'||!/^[a-f0-9]{24}$/.test(d.id)||deliveryIds.has(d.id)||typeof d.kind!=='string'||!Object.hasOwn(furnitureCatalog,d.kind)||!Number.isInteger(d.quantity)||d.quantity<1||d.quantity>10||!Number.isInteger(d.homeId)||d.homeId<0||d.homeId>=homeCount)throw Error('Invalid furniture delivery save; preserve file and restore backup');deliveryIds.add(d.id);}
  if(!appearancePalette.includes(p.hairColor))p.hairColor=0x6d5146;
  if(!appearancePalette.includes(p.pantsColor))p.pantsColor=0x527d86;
  if(!presentations.includes(p.presentation))p.presentation='classic';
@@ -87,15 +94,27 @@ function defaults(p){
  for(const name of ['feed','play','rest'])if(!Number.isSafeInteger(p.petCare[name])||p.petCare[name]<0)p.petCare[name]=0;
  if(!p.petCare.last||typeof p.petCare.last!=='object'||Array.isArray(p.petCare.last))p.petCare.last={};
 }
-export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomInt}={}){
+export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomInt,enableNeighborhoods=false}={}){
  let state={version:1,nextProfile:1,profiles:{},sessions:{},homes:plots.map((_,i)=>({id:i,owner:null,open:false,locked:false,furniture:[]}))};
- if(file&&fs.existsSync(file)){state=JSON.parse(fs.readFileSync(file,'utf8'));if(state.version!==1||!Array.isArray(state.homes)||state.homes.length!==6)throw Error('Unsupported town save; preserve file and restore backup');}
+ if(file&&fs.existsSync(file)){state=JSON.parse(fs.readFileSync(file,'utf8'));if(state.version!==1||!Array.isArray(state.homes))throw Error('Unsupported town save; preserve file and restore backup');
+  const extra=state.homes.length-plots.length;
+  const validSize=state.housingVersion===2
+   ? enableNeighborhoods&&extra>=blockSize&&extra%blockSize===0&&extra<=blockSize*blockLimit
+   : extra===0;
+  if(!validSize)throw Error('Unsupported town save; preserve file and restore backup');
+  for(const [id,h] of state.homes.entries()){
+   if(h?.id!==id)throw Error('Invalid home ID; preserve file and restore backup');
+   if(id<plots.length)continue;
+   const a=neighborhoodLotAddress(id);
+   if(h.address?.zone!==a.zone||h.address.block!==a.block||h.address.lot!==a.lot)
+    throw Error('Invalid neighborhood address; preserve file and restore backup');
+  }}
  if(!state.settings||typeof state.settings!=='object'||Array.isArray(state.settings))state.settings={};
  if(typeof state.settings.chatEnabled!=='boolean')state.settings.chatEnabled=process.env.CHAT_ENABLED!=='false';
  if(typeof state.settings.registrationEnabled!=='boolean')state.settings.registrationEnabled=process.env.REGISTRATION_ENABLED!=='false';
- for(const p of Object.values(state.profiles))defaults(p);
+ for(const p of Object.values(state.profiles))defaults(p,state.homes.length);
  const legacyHousing=state.housingVersion===undefined;
- if(!legacyHousing&&state.housingVersion!==1)throw Error('Unsupported housing save; preserve file and restore backup');
+ if(!legacyHousing&&state.housingVersion!==1&&state.housingVersion!==2)throw Error('Unsupported housing save; preserve file and restore backup');
  for(const h of state.homes){
   h.yardUpgrades=Object.fromEntries(Object.keys(yardUpgrades).map(k=>[k,h.yardUpgrades?.[k]===true]));
   if(legacyHousing)h.variant=h.owner!==null?'family':'starter';else if(h.variant===undefined)h.variant='starter';
@@ -127,7 +146,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   h.paidOff=loan.balance===0;
  }
  for(const h of state.homes)if(typeof h.paidOff!=='boolean'||(h.owner!==null&&!h.paidOff&&!Object.values(state.profiles).some(p=>p.id===h.owner&&p.mortgage?.homeId===h.id)))throw Error('Invalid housing save; preserve file and restore backup');
- state.housingVersion=1;
+ state.housingVersion=state.homes.length>plots.length?2:1;
  function save(){
   if(!file)return;
   fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=file+'.tmp';
@@ -146,7 +165,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!yardUpgradeEligible(h,p.id))return 'Only the owner of a top family home can improve its yard';
   const old=p.yardReceipts.find(r=>r.requestId===m.requestId);
   if(old)return old.home===m.home&&old.kind===m.kind?null:'Yard purchase request already used';
-  if(!atYardHome(h,position))return 'Visit your own home or front yard to improve it';
+  if(!(atYardHome(h,position)||nearNeighborhoodDoor(h,position,7)))return 'Visit your own home or front yard to improve it';
   if(h.yardUpgrades[m.kind])return 'This yard improvement is already installed';
   if(p.stars<item.price)return 'Earn '+item.price+' stars for this yard improvement';
   p.stars-=item.price;h.yardUpgrades[m.kind]=true;p.yardReceipts.push({requestId:m.requestId,home:m.home,kind:m.kind});save();return null;
@@ -184,8 +203,11 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   const receipt=furnitureReceipt(p,m,['pickup',m.deliveryId]);if(receipt.error||receipt.replay)return receipt.error;
   const index=p.furnitureDeliveries.findIndex(d=>d.id===m.deliveryId),delivery=p.furnitureDeliveries[index],home=delivery&&state.homes[delivery.homeId];
   if(!home||home.owner!==p.id)return 'This delivery is not waiting at your home';
-  const loc=plots[home.id],doorZ=loc[1]+homeVariants[home.variant].d/2;
-  if(!position||position.interiorHome!=null||position.interiorBusiness!=null||position.carId!=null||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-doorZ)>4)return 'Walk outside to your own front-door package';
+  const loc=plots[home.id];
+  if(loc){
+   const doorZ=loc[1]+homeVariants[home.variant].d/2;
+   if(!position||position.interiorHome!=null||position.interiorBusiness!=null||position.carId!=null||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-doorZ)>4)return 'Walk outside to your own front-door package';
+  }else if(!nearNeighborhoodDoor(home,position,4,true))return 'Walk outside to your own front-door package';
   if(!Number.isSafeInteger((p.furnitureInventory[delivery.kind]||0)+delivery.quantity))return 'Furniture inventory is full';p.furnitureInventory[delivery.kind]=(p.furnitureInventory[delivery.kind]||0)+delivery.quantity;p.furnitureDeliveries.splice(index,1);p.furnitureReceipts.push({requestId:m.requestId,payload:receipt.payload});save();return null;
  }
  function carShop(p,m,position){
@@ -383,17 +405,57 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   save();return null;
  }
  function archiveMortgage(p){const loan=p.mortgage;if(loan&&loan.balance===0&&!p.mortgageHistory.some(paid=>paid.id===loan.id))p.mortgageHistory.push({id:loan.id,homeId:loan.homeId,principal:loan.principal});}
+ // Opt-in store operation only. The browser does not advertise it until the
+ // neighborhood travel, exterior and interior routes can use these addresses.
+ function claimNeighborhood(p,position){
+  if(!enableNeighborhoods)return 'The neighborhood is not open';
+  if(!p||state.profiles[p.username]!==p)return 'Join the town first';
+  if(position?.interiorHome!=null||!atBankTeller(position))return 'Visit the bank teller to continue';
+  if(!p.hasJob)return 'Get hired for a job first';
+  if(p.mortgage?.balance>0)return 'You already have a starter mortgage';
+  if(state.homes.some(h=>h.owner===p.id))return 'You already have a home';
+  if(state.homes.slice(0,plots.length).some(h=>h.owner===null))return 'Choose an available Town home first';
+  const initialCount=state.homes.length,initialVersion=state.housingVersion;
+  let home=state.homes.slice(plots.length).find(h=>h.owner===null);
+  if(!home&&!neighborhoodLotAddress(initialCount))return 'No neighborhood lots are available';
+  const loanId=randomBytes(16).toString('hex');
+  if(!home){
+   for(let id=initialCount;id<initialCount+blockSize;id++)
+    state.homes.push({id,owner:null,open:false,locked:false,furniture:[],variant:'starter',paidOff:false,
+     yardUpgrades:{fence:false,trees:false,decor:false},address:neighborhoodLotAddress(id)});
+   state.housingVersion=2;
+   home=state.homes[initialCount];
+  }
+  const before={...home},mortgage=p.mortgage;
+  p.mortgage={id:loanId,homeId:home.id,principal:starterMortgage,balance:starterMortgage,repayments:[]};
+  Object.assign(home,{owner:p.id,open:true,locked:false,paidOff:false,variant:'starter'});
+  try{save();}
+  catch{
+   // A backup error after the atomic rename does not undo a committed claim.
+   try{
+    const disk=JSON.parse(fs.readFileSync(file,'utf8'));
+    if(disk.homes[home.id]?.owner===p.id&&disk.profiles[p.username]?.mortgage?.id===loanId)return null;
+   }catch{}
+   p.mortgage=mortgage;
+   Object.assign(home,before);
+   state.homes.length=initialCount;
+   state.housingVersion=initialVersion;
+   return 'Could not save the home. Nothing was changed';
+  }
+  return null;
+ }
  function bankStatus(p){return {hasJob:p.hasJob,jobMembership:p.jobMembership,bankEligible:p.hasJob,mortgage:p.mortgage?{id:p.mortgage.id,homeId:p.mortgage.homeId,principal:p.mortgage.principal,balance:p.mortgage.balance}:null};}
  function bank(p,m,position){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
-  if(!m||!['apply','repay','upgrade'].includes(m.action))return 'Choose a bank action';
+  if(!m||!['apply','repay','upgrade','claimNeighborhood'].includes(m.action))return 'Choose a bank action';
   if(position?.interiorHome!=null)return 'Exit your home before visiting the bank';
   if(!atBankTeller(position))return 'Visit the bank teller to continue';
+  if(m.action==='claimNeighborhood')return claimNeighborhood(p,position);
   if(m.action==='apply'){
    if(!p.hasJob)return 'Get hired for a job first';
    if(p.mortgage?.balance>0)return 'You already have a starter mortgage';
    if(state.homes.some(h=>h.owner===p.id))return 'You already have a home';
-   const h=Number.isInteger(m.home)?state.homes[m.home]:null;
+   const h=Number.isInteger(m.home)&&m.home>=0&&m.home<plots.length?state.homes[m.home]:null;
    if(!h)return 'Choose a home';if(h.owner!==null)return 'This home is already claimed';
    p.mortgage={id:randomBytes(16).toString('hex'),homeId:h.id,principal:starterMortgage,balance:starterMortgage,repayments:[]};
    h.owner=p.id;h.open=true;h.locked=false;h.paidOff=false;h.variant='starter';save();return null;
@@ -479,14 +541,14 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   p.petCare[action]=Math.min(Number.MAX_SAFE_INTEGER,p.petCare[action]+1);p.petCare.last[action]=now;save();return null;
  }
  function insideHome(h,position){return position?.interiorHome===h.id&&interiorRoomAt(h.variant,position.x,position.z)!==null;}
- function nearHome(h,position){const loc=plots[h.id];return position?.interiorHome==null&&position?.interiorBusiness==null&&position&&[position.x,position.z].every(Number.isFinite)&&Math.hypot(position.x-loc[0],position.z-loc[1]-homeVariants[h.variant].d/2)<=7;}
+ function nearHome(h,position){const loc=plots[h.id];return !!loc&&position?.interiorHome==null&&position?.interiorBusiness==null&&position&&[position.x,position.z].every(Number.isFinite)&&Math.hypot(position.x-loc[0],position.z-loc[1]-homeVariants[h.variant].d/2)<=7;}
  function entry(p,home,position){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
   const h=Number.isInteger(home)?state.homes[home]:null;if(!h)return 'Choose a home';
   if(position?.interiorHome!=null||position?.interiorBusiness!=null)return 'Exit your current building first';
   if(position?.carId!=null)return 'Leave the car before entering a home';
   if(h.owner===null)return 'This home needs an owner first';
-  const loc=plots[h.id];if(!position||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-loc[1]-homeVariants[h.variant].d/2)>5)return 'Get closer to this home doorway';
+  const loc=plots[h.id];if(!loc||!position||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-loc[1]-homeVariants[h.variant].d/2)>5)return 'Get closer to this home doorway';
   return null;
  }
  function action(p,m,position){const h=Number.isInteger(m?.home)?state.homes[m.home]:null;if(!p||state.profiles[p.username]!==p)return 'Join the town first';if(!m||typeof m!=='object')return 'Unknown action';

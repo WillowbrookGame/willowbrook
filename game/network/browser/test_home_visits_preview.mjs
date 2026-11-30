@@ -30,7 +30,9 @@ async function enterOwner(p,plot,x,z){
  await p.move('town',x,z);
  const n=p.mark();p.send({type:'progress',action:'housing',operation:'enter',plot});
  const r=await p.get(m=>m.type==='progress'&&m.action==='housing'&&m.operation==='enter',n);
- assert.equal(r.ok,true);return p.move('private');
+ assert.equal(r.ok,true);
+ await p.move('town',x,z); // A normal pose can arrive while the home scene is loading.
+ return p.move('private');
 }
 async function visit(p,plot,x,z){
  await p.move('town',x,z);const r=await p.act('enter',{plot});assert.equal(r.ok,true);assert.equal(r.plot,plot);
