@@ -608,6 +608,7 @@ func _update_camera(delta := 0.0) -> void:
 	if town_flight != null and town_flight.active():
 		town_flight.camera_pose(camera,delta)
 		return
+	if flight_gear != null and flight_gear.flight_camera(camera,delta): return
 	_update_walking_camera(delta)
 
 func _update_walking_camera(delta := 0.0, check_collision := false) -> void:

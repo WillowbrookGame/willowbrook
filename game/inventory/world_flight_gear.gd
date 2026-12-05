@@ -21,6 +21,11 @@ var _need_release := true
 var _mouse_boost := false
 var _hint: Label
 var _hint_left := 0.0
+var _heading := 0.0
+var _view_heading := 0.0
+var _drive_heading := 0.0
+var _flight_blend := 0.0
+var _steering := false
 
 func setup(world: Node3D, hud: CanvasLayer) -> void:
 	host = world
@@ -28,6 +33,7 @@ func setup(world: Node3D, hud: CanvasLayer) -> void:
 	has_glider = BAG.licensed(get_tree(),"hang_glider")
 	has_jetpack = BAG.licensed(get_tree(),"jetpack")
 	walker.flight_step = vertical_step
+	walker.flight_horizontal = horizontal_step
 	walker.flight_contact = contact
 	host.jump_button.button_down.connect(func(): _mouse_boost = enabled() and not host._world_input_blocked())
 	host.jump_button.button_up.connect(func(): _mouse_boost = false)
@@ -80,6 +86,7 @@ func _process(delta: float) -> void:
 		_hint.hide()
 
 func recover_from_water() -> void:
+	_restore_walk_heading()
 	flying = false
 	falling = false
 	_crash_left = 0.0
@@ -91,9 +98,54 @@ func recover_from_water() -> void:
 	if not host.zone_modal: walker.movement_locked = false
 	notice("Splash! Back on shore.")
 
+func horizontal_step(input: Vector2, normal: Vector3) -> Vector3:
+	if not flying: return normal
+	if input.length_squared() < .012:
+		_steering = false
+		return Vector3.ZERO
+	if not _steering:
+		_steering = true
+		_drive_heading = _view_heading
+	return Vector3(input.x,0,input.y).rotated(Vector3.UP,_drive_heading)*8.25
+
 func animate(delta: float) -> void:
 	if flying and is_instance_valid(_last_avatar):
+		var planar := walker.velocity.slide(Vector3.UP)
+		if planar.length_squared() > .12:
+			var direction := atan2(-planar.x,-planar.z)
+			_heading = lerp_angle(_heading,direction,1.0-exp(-7.0*delta))
+		_last_avatar.global_rotation.y = _heading+PI
 		_air.step(delta,_last_avatar.global_basis.orthonormalized().inverse()*walker.velocity)
+
+func flight_camera(camera: Camera3D, delta: float) -> bool:
+	if not flying: return false
+	var dt := maxf(delta,0.0)
+	_flight_blend = minf(1.0,_flight_blend+dt/.52)
+	_view_heading = rotate_toward(_view_heading,_heading,deg_to_rad(93.0)*dt)
+	var frame := Basis(Vector3.UP,_view_heading)
+	var pivot := walker.global_position+Vector3.UP*1.17
+	var arm := frame*Vector3(0,1.05,4.25)
+	var clear: float = host._camera_clear_distance(pivot,arm)
+	var destination := pivot+arm.normalized()*clear
+	var step := (1.0-exp(-8.0*dt))*smoothstep(0.0,.38,_flight_blend)
+	var point := camera.global_position.lerp(destination,step)
+	var eased_arm := point-pivot
+	var allowed: float = host._camera_clear_distance(pivot,eased_arm)
+	if allowed < eased_arm.length(): point = pivot+eased_arm.normalized()*allowed
+	var focus := pivot-frame.z*.36
+	if point.distance_squared_to(focus) > .005:
+		var orientation := Transform3D(Basis.IDENTITY,point).looking_at(focus).basis
+		camera.global_transform = Transform3D(camera.global_basis.orthonormalized().slerp(orientation,step),point)
+	camera.near = .06
+	host.arena_avatar.visible = clear > .8
+	return true
+
+func _restore_walk_heading() -> void:
+	if not flying: return
+	host.look_yaw = _view_heading
+	host.look_pitch = 0.0
+	walker.rotation.y = _view_heading
+	if is_instance_valid(_last_avatar): _last_avatar.rotation.y = PI
 
 func vertical_step(delta: float, normal: float) -> float:
 	if not enabled(): return normal
@@ -103,6 +155,11 @@ func vertical_step(delta: float, normal: float) -> float:
 	var burn := held and allowed and not _need_release and fuel > 0.0
 	if not flying and burn and walker.is_on_floor():
 		flying = true
+		_heading = host.look_yaw
+		_view_heading = _heading
+		_drive_heading = _heading
+		_steering = false
+		_flight_blend = 0.0
 		_air.reset()
 	if is_instance_valid(own_pack):
 		for id in ["ExhaustL","ExhaustR"]: own_pack.get_node(id).visible = flying and burn
@@ -115,6 +172,7 @@ func vertical_step(delta: float, normal: float) -> float:
 
 func contact(impact_velocity: float) -> void:
 	if not flying or not walker.is_on_floor() or impact_velocity > 0.0: return
+	_restore_walk_heading()
 	flying = false
 	_air.reset()
 	_need_release = true

@@ -25,7 +25,9 @@ The schools loan gear to students. From the moment a license is awarded,
 only personally owned gear is usable for that school. Speak to its
 instructor for a replay; unscored free flight has no training rings or
 bullseye. Use I/Y or the gear button to switch between owned equipment
-on foot in Skyhill. The Academy's Boost control and compatible ledges
+on foot in Skyhill. With a personal jetpack, land on the marked upper
+cable-car apron and choose **Enter Jetpack Academy** to skip the ride.
+The Academy's Boost control and compatible ledges
 allow direct use of owned equipment there.
 
 On the Windows development machine use `Open-Willowbrook-Flight-Gear.ps1`.

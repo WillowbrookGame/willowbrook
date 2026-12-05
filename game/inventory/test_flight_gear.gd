@@ -176,6 +176,7 @@ func run() -> void:
 	check(town.arena_animation.current_animation == &"walk","Pilot is mid-stride before boost")
 	pad(true)
 	await frames(3)
+	var flight_start_view: float = pack._view_heading
 	var boot_rig: Skeleton3D = pack._air._rig
 	for label in pack._air.BONES:
 		var boot := boot_rig.find_bone(label)
@@ -183,6 +184,7 @@ func run() -> void:
 		check(down.dot(Vector3.DOWN)>.97,"Takeoff drops the boot below the pilot instead of holding its walk angle")
 	lateral(0.0)
 	await frames(132)
+	check(absf(angle_difference(flight_start_view,pack._view_heading))>.12,"Town camera eases behind the pilot instead of holding the takeoff heading")
 	check(pack.flying and town.player.global_position.y > start_y + 6.0,"Controller boost climbs from ordinary ground")
 	pad(false)
 	for i in 240:

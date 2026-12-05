@@ -73,6 +73,7 @@ var _keys := {}
 var _pad_boost := false
 var _need_boost_release := false
 var _touch_boost := false
+var _boost_touch_id := -1
 var _touch_move := Vector2.ZERO
 var _touch_id := -1
 var _look_touch_id := -1
@@ -107,6 +108,10 @@ func _ready() -> void:
 	progress = SAVE.new(scope, "", "jetpack", COURSE.LABELS.size())
 	_build_world()
 	_build_walker()
+	if visit.get("fly_in",false) and _has_jetpack_license() and _own_pack:
+		walker.global_position = ride.departure.to_global(Vector3(0,.06,-3.58))
+		var toward := COACH-walker.global_position
+		walker.body.rotation.y = atan2(toward.x,toward.z)
 	_build_hud()
 	coach.setup(self,hud)
 	coach.actor.position = COACH
@@ -123,7 +128,7 @@ func _ready() -> void:
 	_camera(0.0,true)
 	walker.reset_physics_interpolation()
 	camera.reset_physics_interpolation()
-	if visit.get("cable_car",false):
+	if visit.get("cable_car",false) or visit.get("fly_in",false):
 		RIDE.reveal(self)
 	_refresh()
 
@@ -334,7 +339,15 @@ func _input(event: InputEvent) -> void:
 		if not _touch_seen:
 			_touch_seen = true
 			_fit_touch_camera()
-		if event.pressed and _look_touch_id < 0 and look_stick.contains_point(event.position):
+		if (not event.pressed or event.canceled) and event.index == _boost_touch_id:
+			_boost_touch_id = -1
+			_touch_boost = false
+			get_viewport().set_input_as_handled()
+		elif event.pressed and not event.canceled and _boost_touch_id < 0 and boost_button.visible and boost_button.get_global_rect().has_point(event.position):
+			_boost_touch_id = event.index
+			_touch_boost = true
+			get_viewport().set_input_as_handled()
+		elif event.pressed and _look_touch_id < 0 and look_stick.contains_point(event.position):
 			_look_touch_id = event.index
 			_touch_look = look_stick.aim_at(event.position)
 			get_viewport().set_input_as_handled()
@@ -421,6 +434,7 @@ func _clear_controls() -> void:
 	_keys.clear()
 	_pad_boost = false
 	_touch_boost = false
+	_boost_touch_id = -1
 	_movement_engaged = false
 	pad.suspend()
 	_release_touch()
@@ -532,7 +546,7 @@ func _turn_pilot(motion: Vector2, delta: float, walking := false) -> void:
 func _camera(delta: float, snap := false) -> void:
 	var yaw: float = walker.body.rotation.y
 	var feet := walker.global_position
-	var eye := .68 if mode == Mode.RESULT and course.hard_landing else 1.20
+	var eye := .68 if mode == Mode.RESULT and course.hard_landing else (1.32 if mode == Mode.FLY else 1.20)
 	# Reset on scripted teleports only. Strafe/turn transitions never snap.
 	if snap or feet.distance_squared_to(_camera_anchor) > 64.0:
 		_follow_yaw = yaw
@@ -563,7 +577,7 @@ func _camera(delta: float, snap := false) -> void:
 		_camera_height = lerpf(_camera_height,eye,1.0-exp(-7.0*delta))
 	var forward := Vector3.BACK.rotated(Vector3.UP,_follow_yaw)
 	var pivot := _camera_anchor + Vector3.UP*1.42
-	var boom := (-forward*FOLLOW_DISTANCE + Vector3.UP*.82).rotated(forward.cross(Vector3.UP),_camera_pitch)
+	var boom := (-forward*FOLLOW_DISTANCE + Vector3.UP*(.82+(_camera_height-1.20)*1.8)).rotated(forward.cross(Vector3.UP),_camera_pitch)
 	var query := PhysicsRayQueryParameters3D.create(pivot,pivot+boom,1,[walker.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var clear := 1.0 if hit.is_empty() else clampf((pivot.distance_to(hit.position)-.22)/boom.length(),0.0,1.0)
