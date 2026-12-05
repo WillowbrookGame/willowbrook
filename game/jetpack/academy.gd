@@ -20,6 +20,8 @@ const INSTRUCTOR := preload("res://game/skyhill/flight_instructor.gd")
 const SAVE := preload("res://game/skyhill/license_progress.gd")
 const CELEBRATE := preload("res://game/skyhill/license_celebration.gd")
 const PAD := preload("res://game/gamepad_state.gd")
+const MENU_PAD := preload("res://game/controller_menu.gd")
+var _dialog_pad := MENU_PAD.new()
 const STICK := preload("res://game/movement_thumbstick.gd")
 const LINK := preload("res://game/skyhill/town_link.gd")
 const META := &"jetpack_academy_visit"
@@ -294,13 +296,13 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadButton:
 		if PAD.accepts(event):
-			var intent := pad.update(event,coach.panel.visible)
+			var intent := pad.update(event,false)
 			if event.device == pad.device:
 				if event.button_index == JOY_BUTTON_A:
 					_pad_boost = event.pressed and not coach.panel.visible and intent == "jump" if event.pressed else false
-					if coach.panel.visible and event.pressed: coach.choose_focused()
+					if coach.panel.visible and intent == "jump": coach.choose_focused()
 				elif event.button_index == JOY_BUTTON_X and event.pressed:
-					if coach.panel.visible: coach.choose_focused()
+					if coach.panel.visible and intent == "interact": coach.choose_focused()
 					elif intent == "interact": _interact()
 			get_viewport().set_input_as_handled()
 		elif event.pressed and (pad.device < 0 or event.device == pad.device) and event.button_index in [JOY_BUTTON_B,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
@@ -309,6 +311,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadMotion and PAD.accepts(event):
 		pad.update(event,coach.panel.visible)
+		if coach.panel.visible and event.device == pad.device and MENU_PAD.accepts(event):
+			var move := _dialog_pad.direction(event)
+			if move.y != 0: coach.move_focus(move.y)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey:
 		if event.physical_keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE]:
@@ -687,6 +692,7 @@ func _license_dialogue() -> void:
 	_open("You earned your jetpack license! Keep your pack on and boost from open ground whenever you like.",[["Go fly",_dismiss],["Replay a test",_replay]])
 
 func _open(copy: String, choices: Array) -> void:
+	_dialog_pad.reset(pad.left_axes())
 	_clear_controls()
 	coach.open(copy,choices,"Jetpack Instructor")
 	_refresh()

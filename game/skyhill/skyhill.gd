@@ -17,6 +17,8 @@ var _kit_button: Button
 ## Skyhill flight school. Can run from Town or as a standalone playtest.
 
 const ATMOSPHERE := preload("res://game/skyhill/flight_atmosphere.gd")
+const MENU_PAD := preload("res://game/controller_menu.gd")
+var _dialog_pad := MENU_PAD.new()
 const GAMEPAD := preload("res://game/gamepad_state.gd")
 const GOALS := preload("res://game/skyhill/flight_goals.gd")
 const WIND := preload("res://game/skyhill/wind_field.gd")
@@ -284,6 +286,9 @@ func _input(event: InputEvent) -> void:
 	if _instructor.panel.visible or _celebration.active:
 		if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 			var intent := _pad.update(event, false) if GAMEPAD.accepts(event) else ""
+			if event is InputEventJoypadMotion and event.device == _pad.device and MENU_PAD.accepts(event) and _instructor.panel.visible and not _app_unfocused and not _tab_hidden and not _network_modal:
+				var move := _dialog_pad.direction(event)
+				if move.y != 0: _instructor.move_focus(move.y)
 			if _instructor.panel.visible and event.device == _pad.device and event is InputEventJoypadButton and event.pressed and not _app_unfocused and not _tab_hidden and not _network_modal:
 				match event.button_index:
 					JOY_BUTTON_DPAD_UP: _instructor.move_focus(-1)
@@ -1040,6 +1045,7 @@ func _lesson_intro(lesson: int) -> String:
 		_: return "Ready for the long run? Follow all eight gold rings in order. Use the rising air along the ridge, then touch down and stop on the marked runway."
 
 func _open_instructor(copy: String, actions: Array, heading := "Skyhill Flight Instructor") -> void:
+	_dialog_pad.reset(_pad.left_axes())
 	walker.velocity = Vector3.ZERO
 	_flight_keys.clear()
 	_pad.suspend()

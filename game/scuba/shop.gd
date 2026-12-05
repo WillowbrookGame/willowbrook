@@ -65,6 +65,11 @@ func interact() -> bool:
 			return true
 	return false
 
+func controller_panel() -> Control:
+	if is_instance_valid(_trip): return _trip
+	if is_instance_valid(_book) and _book.visible: return _book
+	return _panel
+
 func is_modal_open() -> bool:
 	return is_instance_valid(_panel) or is_instance_valid(_trip) or (is_instance_valid(_book) and _book.visible)
 

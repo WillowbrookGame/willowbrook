@@ -72,7 +72,13 @@ func run() -> void:
 	pad(JOY_BUTTON_Y)
 	check(backpack.is_open() and backpack.item_ids.size() == 2,"Controller opens the populated backpack grid")
 	check(backpack._slot_icons[0].texture != null and backpack._slot_icons[1].texture != null and backpack._slot_icons[0].texture != backpack._slot_icons[1].texture and backpack._slot_counts[1].text.ends_with("3"),"Icon slots show distinct items and the stack quantity")
-	pad(JOY_BUTTON_DPAD_RIGHT)
+	var stick := InputEventJoypadMotion.new()
+	stick.device = 79
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = .9
+	root.push_input(stick)
+	stick.axis_value = 0.0
+	root.push_input(stick)
 	pad(JOY_BUTTON_A)
 	check(backpack.model.snapshot().selected == "garden_seeds","Controller selects a second item to carry")
 	pad(JOY_BUTTON_B)

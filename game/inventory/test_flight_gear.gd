@@ -39,6 +39,24 @@ func pad(down: bool) -> void:
 	ev.pressed = down
 	root.push_input(ev)
 
+func menu_button(button: JoyButton, down := true) -> void:
+	var ev := InputEventJoypadButton.new()
+	ev.device = 42
+	ev.button_index = button
+	ev.pressed = down
+	root.push_input(ev)
+
+func tap_menu(button: JoyButton) -> void:
+	menu_button(button)
+	menu_button(button,false)
+
+func menu_axis(value: float) -> void:
+	var ev := InputEventJoypadMotion.new()
+	ev.device = 42
+	ev.axis = JOY_AXIS_LEFT_Y
+	ev.axis_value = value
+	root.push_input(ev)
+
 func lateral(value: float) -> void:
 	var ev := InputEventJoypadMotion.new()
 	ev.device = 42
@@ -68,31 +86,57 @@ func run() -> void:
 	await scene_changed
 	var indoors := current_scene
 	await at(indoors,Vector3(0,.03,-1.55))
-	indoors._interact()
+	tap_menu(JOY_BUTTON_X)
+	await frames(3)
 	var room: Node3D = indoors.room
 	var gear_shop := buy_button(room,"Shop Flight Gear")
 	check(gear_shop != null,"Shop opens in real shopkeeper UI")
 	if gear_shop == null:
 		quit(1)
 		return
-	gear_shop.pressed.emit()
+	check(root.gui_get_focus_owner() == gear_shop,"Controller X opens Store and focuses Flight Gear")
+	tap_menu(JOY_BUTTON_A)
+	await frames(3)
+	check(room.active_panel == "gear","A activates the highlighted menu item")
 	check(room.art.get_node("FlightGearDisplay").get_child_count() == 4,"Both models and shelf labels visible")
 	check(buy_button(room,"Hang Glider").disabled and buy_button(room,"Jetpack").disabled,"Both products have independent license gates")
+	check(root.gui_get_focus_owner().text == "Back to General Store","Both locked products are skipped")
+	tap_menu(JOY_BUTTON_B)
+	await frames(3)
+	check(room.active_panel == "store","B backs out one level")
+	tap_menu(JOY_BUTTON_A)
+	await frames(2)
 	room._buy_gear("jetpack")
 	check(progress.snapshot().stars == 300,"Rejected action does not debit Stars")
 	award(LIC.new("local"),3)
 	room._flight_gear_menu(false)
+	await frames(3)
 	check(not buy_button(room,"Hang Glider").disabled and buy_button(room,"Jetpack").disabled,"Glider license unlocks only the glider")
-	buy_button(room,"Hang Glider").pressed.emit()
+	menu_axis(1.0)
+	check(root.gui_get_focus_owner().text == "Back to General Store","Stick moves one item and skips locked Jetpack")
+	menu_axis(.8)
+	check(root.gui_get_focus_owner().text == "Back to General Store" and indoors.player.gamepad_motion.is_zero_approx(),"A held stick neither repeats nor moves the character")
+	menu_axis(0.0)
+	tap_menu(JOY_BUTTON_DPAD_UP)
+	check(root.gui_get_focus_owner() == buy_button(room,"Hang Glider"),"D-pad highlights the available glider")
+	menu_button(JOY_BUTTON_A)
+	await frames(3)
+	menu_button(JOY_BUTTON_A)
+	check(room.active_panel == "gear","Held A does not also activate the next panel")
+	menu_button(JOY_BUTTON_A,false)
 	check(progress.snapshot().stars == 240 and progress.snapshot().backpack.items.has("hang_glider"),"Actual glider checkout buys and persists")
 	award(LIC.new("local","","jetpack",6),6)
 	room._flight_gear_menu(false)
+	await frames(3)
 	check(not buy_button(room,"Jetpack").disabled,"Jetpack license unlocks pack")
-	buy_button(room,"Jetpack").pressed.emit()
+	tap_menu(JOY_BUTTON_A)
 	room._buy_gear("jetpack")
 	var reloaded := PROFILE.new()
 	check(reloaded.snapshot().stars == 120 and reloaded.snapshot().backpack.items.size() == 2,"Both gear and correct debit survive reload and duplicate call")
-	room.close_modal()
+	tap_menu(JOY_BUTTON_B)
+	await frames(3)
+	tap_menu(JOY_BUTTON_B)
+	check(not room.is_modal_open() and not indoors.player.movement_locked and indoors.player.jump_buffer == 0.0,"B closes and restores walking without jumping")
 	await at(indoors,Vector3(0,.04,6.6))
 	indoors._interact()
 	await scene_changed

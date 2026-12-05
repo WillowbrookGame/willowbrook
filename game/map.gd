@@ -7,6 +7,9 @@ var backpack: BACKPACK
 var town_flight: TOWN_FLIGHT
 var flight_gear: FLIGHT_GEAR
 
+const MENU_PAD := preload("res://game/controller_menu.gd")
+var _menu_pad := MENU_PAD.new()
+
 const PLAYER = preload("res://game/player.gd")
 const ZONE_GEOMETRY = preload("res://game/zone_geometry.gd")
 const TOWN := "res://game/town.tscn"
@@ -931,6 +934,7 @@ func _release_look() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _reset_input_context() -> void:
+	_menu_pad.reset(_gamepad.left_axes())
 	if flight_gear != null: flight_gear.reset_controls()
 	_gamepad.suspend()
 	if is_instance_valid(player):
@@ -958,6 +962,7 @@ func _on_window_focus() -> void:
 	_gamepad_blurred = false
 
 func _on_controller_connection(id: int, connected: bool) -> void:
+	_menu_pad.reset()
 	if connected:
 		if _gamepad.device < 0:
 			_gamepad.attach(id)
@@ -1034,6 +1039,31 @@ func _route_gamepad(event: InputEvent) -> void:
 		"primary":
 			_world_primary_action()
 
+func _modal_controller_owner() -> Node:
+	for node in [room,fishing_ui,vehicles,town_progress]:
+		if is_instance_valid(node) and node.has_method("controller_panel") and node.is_modal_open():
+			return node
+	return null
+
+func _focus_world_menu() -> void:
+	var owner := _modal_controller_owner()
+	if owner != null and _gamepad.device >= 0:
+		_menu_pad.focus_first(owner.controller_panel())
+
+func _handle_modal_controller(event: InputEvent) -> bool:
+	if not MENU_PAD.accepts(event): return false
+	var owner := _modal_controller_owner()
+	if owner == null: return false
+	var panel := owner.controller_panel() as Control
+	if not is_instance_valid(panel) or not panel.is_visible_in_tree(): return false
+	if (_gamepad.device < 0 or _gamepad.device == event.device) and not _gamepad_blurred and not _zone_local_actions_paused():
+		var accept: bool = event is InputEventJoypadButton and event.button_index == JOY_BUTTON_A and event.pressed and not _gamepad.jump_held()
+		_gamepad.update(event,true)
+		player.gamepad_motion = Vector2.ZERO
+		var back := Callable(owner,"controller_back" if owner.has_method("controller_back") else "close_modal")
+		_menu_pad.handle(panel,event,accept,back)
+	return true
+
 func _input(event: InputEvent) -> void:
 	if backpack != null:
 		if event is InputEventKey and event.pressed and not event.echo:
@@ -1059,18 +1089,19 @@ func _input(event: InputEvent) -> void:
 				if event.pressed: backpack.toggle()
 				get_viewport().set_input_as_handled()
 				return
-			if backpack.is_open() and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
-				if event.button_index == JOY_BUTTON_A: _gamepad.update(event,true)
-				if event.pressed:
-					match event.button_index:
-						JOY_BUTTON_A: backpack.choose_current()
-						JOY_BUTTON_B: backpack.close()
-						JOY_BUTTON_DPAD_UP: backpack.navigate(Vector2i.UP)
-						JOY_BUTTON_DPAD_DOWN: backpack.navigate(Vector2i.DOWN)
-						JOY_BUTTON_DPAD_LEFT: backpack.navigate(Vector2i.LEFT)
-						JOY_BUTTON_DPAD_RIGHT: backpack.navigate(Vector2i.RIGHT)
-				get_viewport().set_input_as_handled()
-				return
+		if backpack.is_open() and MENU_PAD.accepts(event):
+			if (_gamepad.device < 0 or _gamepad.device == event.device) and not _gamepad_blurred:
+				var select: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A and not _gamepad.jump_held()
+				_gamepad.update(event,true)
+				var step := _menu_pad.direction(event)
+				if select: backpack.choose_current()
+				elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B: backpack.close()
+				elif step != Vector2i.ZERO: backpack.navigate(step)
+			get_viewport().set_input_as_handled()
+			return
+	if _handle_modal_controller(event):
+		get_viewport().set_input_as_handled()
+		return
 	if town_flight != null and town_flight.active() and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:
 		_route_gamepad(event)
 		get_viewport().set_input_as_handled()
@@ -1236,6 +1267,9 @@ func set_zone_modal(open: bool) -> void:
 	player.movement_locked = open
 	if open:
 		_reset_input_context()
+		_focus_world_menu.call_deferred()
+	else:
+		_menu_pad.reset(_gamepad.left_axes())
 
 
 func current_zone_id() -> String:

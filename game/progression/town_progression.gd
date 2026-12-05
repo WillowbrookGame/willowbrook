@@ -130,6 +130,9 @@ func tick(delta: float) -> void:
 			_refresh_board()
 
 
+func controller_panel() -> Control:
+	return _overlay
+
 func is_modal_open() -> bool:
 	return is_instance_valid(_overlay) and _overlay.visible
 

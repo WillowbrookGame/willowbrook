@@ -111,6 +111,12 @@ func close_modal() -> void:
 func _before_close_panel() -> void:
 	pass
 
+func controller_panel() -> Control:
+	return panel
+
+func controller_back() -> void:
+	close_modal()
+
 func is_modal_open() -> bool:
 	return is_instance_valid(panel) and panel.visible
 

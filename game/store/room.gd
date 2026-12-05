@@ -69,6 +69,10 @@ func _near_clerk() -> bool:
 		return PROX.visible_from(self,at,npc_at,4.75,Vector3(0,0,-2.35),[player.get_rid()])
 	return PROX.visible_from(self,at,npc_at,4.75,npc_at,[player.get_rid()])
 
+func controller_back() -> void:
+	if active_panel == "gear": _store_menu()
+	else: super.controller_back()
+
 func _flight_gear_menu(reset := true) -> void:
 	var bag := BAG.new(BAG.for_world(get_tree(),_service()))
 	var account := _account()
