@@ -136,8 +136,9 @@ func run() -> void:
 	check(k.walking==WORLD.Walk.ORDERING and k.order.text.contains("Grilled cheese") and k.patron.position.distance_to(WORLD.TRAVEL.back())<.03,"Customer walks to the counter and orders in the scene")
 	for id in ["board","skillet","plate","serve","butter","cheese","lid","spatula"]:
 		check(root.get_visible_rect().has_point(k.point_for(id)),"Camera covers the real "+id+" asset")
+	check(k.glow.visible and k.station_glow.visible,"A new grilled-cheese cook sees both guidance rings")
 	touch_drag(k,"pot","pot")
-	check(k.at_soup,"Tapping the actual stockpot selects the soup station")
+	check(k.at_soup and k.glow.visible and k.station_glow.visible,"The unlearned soup station still shows its guidance rings")
 	drag(k,"tomatoes","soup_bowl")
 	check(k.model.soup_started<0.0,"Tomatoes do not cook in a serving bowl")
 	drag(k,"tomatoes","pot")
@@ -189,6 +190,7 @@ func run() -> void:
 		check(root.get_texture().get_image().save_png(args[0])==OK,"Rendered 3D handoff capture")
 	await frames(55)
 	check(k.handoff==0 and k.cook.global_basis.z.normalized().dot(facing)>.98,"Cook automatically faces the skillet again")
+	check(not k.glow.visible and not k.station_glow.visible,"Both grilled-cheese rings disappear after the first successful handoff")
 	var standing:=player.position
 	event_key(KEY_ESCAPE)
 	await frames(7)
@@ -205,6 +207,10 @@ func run() -> void:
 	await frames(3)
 	check(k.model.missed==1 and map.profile.get_stars()==2,"Missed order neither pays nor deducts")
 	check(await next_order(k),"Third customer arrives after a missed order")
+	tap_pad_a(k,"pot")
+	check(k.station_glow.visible,"Missing the soup order did not remove the soup guidance")
+	tap_pad_a(k,"skillet")
+	check(not k.glow.visible and not k.station_glow.visible,"Switching back to grilled cheese does not bring back learned hints")
 	drag(k,"butter","board")
 	drag(k,"cheese","board")
 	drag(k,"lid","board")
@@ -234,6 +240,7 @@ func run() -> void:
 			await cook_and_serve(k,i==2)
 		check(k.model.served==i+2 and map.profile.get_stars()==2*(i+2),"Each additional clean serve pays 2 Stars")
 		check(await next_order(k),"Customers keep arriving past the old three-order limit")
+	check(not k.glow.visible and not k.station_glow.visible,"The soup circles are gone after serving soup")
 	check(k.model.soup_order and k.model.soup_portions==1,"Soup survives a timeout, repeat orders, and another sandwich")
 	await cook_soup(k,"")
 	check(k.model.soup_portions==0 and map.profile.get_stars()==10,"The same pot feeds exactly three paid soup orders")
@@ -244,7 +251,9 @@ func run() -> void:
 	check(k.model.soup_started>=0.0 and not k.model.soup_ready(),"After three bowls, fresh tomatoes start a new batch")
 	check(not k.model.finished and k.active,"Shift stays open after seven resolved orders")
 	k._settle()
-	check(PROFILE.new(save_path).get_stars()==10,"Re-settling does not pay twice and pay survives reload")
+	var reloaded:=PROFILE.new(save_path)
+	check(reloaded.get_stars()==10,"Re-settling does not pay twice and pay survives reload")
+	check(reloaded.cafe_recipes()=={"grilled_cheese":true,"tomato_soup":true},"Each recipe's first completed order is remembered after reload")
 	event_key(KEY_ESCAPE)
 	player.position=Vector3(4.5,.04,-3.7)
 	event_key(KEY_E)
@@ -255,13 +264,14 @@ func run() -> void:
 	player.position=WORLD.WORK+Vector3.UP*.04
 	event_key(KEY_E)
 	check(await next_order(k,false),"A new shift's first customer arrives")
+	check(not k.glow.visible and not k.station_glow.visible,"A new shift does not turn the circles back on")
 	k.model.customer_since=k.model.time-RECIPE.ORDER_LIMIT
 	await frames(3)
 	check(k.model.missed==1 and k.walking==WORLD.Walk.LEAVING,"The first customer actually leaves if their timer expires")
 	k.model.served=1
 	k._settle()
 	check(map.profile.get_stars()==10,"Practice never pays Stars")
-	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, shuffled orders, clickable stations, three-bowl prep-ahead batches, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
+	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, shuffled orders, clickable stations, three-bowl prep-ahead batches, recipe-specific tutorial completion, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
 	quit(failed)
 
 func next_order(k: Node3D, require_new := true) -> bool:

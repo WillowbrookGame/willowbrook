@@ -45,7 +45,7 @@ func _defaults() -> Dictionary:
 		"stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
-		"work":{}, "work_completed":{}, "starter":{"completed":{},"rewarded":{},"run":{}}
+		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}
 	}
 
 
@@ -54,8 +54,11 @@ func _valid(value: Dictionary) -> bool:
 		return false
 	if typeof(value.get("fishing_migrated")) != TYPE_BOOL or typeof(value.get("employed")) != TYPE_STRING:
 		return false
-	for field in ["classes","home","loan","pet","furniture_stock","portfolio","job","work","work_completed","starter"]:
+	for field in ["classes","home","loan","pet","furniture_stock","portfolio","job","work","work_completed","cafe_recipes","starter"]:
 		if not value.get(field) is Dictionary:
+			return false
+	for dish: Variant in value.cafe_recipes:
+		if dish not in ["grilled_cheese","tomato_soup"] or value.cafe_recipes[dish]!=true:
 			return false
 	for field in ["fish","fish_discovered","reef_photos","furniture","deliveries","memberships"]:
 		if not value.get(field) is Array:
@@ -132,6 +135,23 @@ func _write(candidate: Dictionary) -> bool:
 
 func get_stars() -> int:
 	return _state.stars
+
+
+func cafe_recipes() -> Dictionary:
+	return _state.cafe_recipes.duplicate()
+
+
+func save_cafe_progress(learned: Dictionary, earned: int) -> bool:
+	var amount:=clampi(earned,0,MAX_STARS-get_stars())
+	var current: Dictionary=_state.cafe_recipes
+	var merged:=current.duplicate()
+	for dish in ["grilled_cheese","tomato_soup"]:
+		if learned.get(dish)==true: merged[dish]=true
+	if amount==0 and merged==current: return true
+	var next:=snapshot()
+	next.cafe_recipes=merged
+	next.stars+=amount
+	return commit(next)
 
 
 func change_stars(delta: int) -> bool:

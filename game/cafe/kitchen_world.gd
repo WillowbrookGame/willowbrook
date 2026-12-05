@@ -51,6 +51,7 @@ var pan_smoke: Array[MeshInstance3D] = []
 var direction: Node3D
 var glow: MeshInstance3D
 var station_glow: MeshInstance3D
+var learned_recipes: Dictionary = {}
 var flip := .0
 var handoff := .0
 var order_rng := RandomNumberGenerator.new()
@@ -88,6 +89,8 @@ var save_failed := false
 func configure(map: Node3D, walker: CharacterBody3D) -> void:
 	host=map
 	player=walker
+	var profile: RefCounted=host.get("profile")
+	if profile!=null: learned_recipes=profile.cafe_recipes()
 	order_rng.randomize()
 	name="CafeShift3D"
 	var kit := ART.instantiate() as Node3D
@@ -542,7 +545,9 @@ func _animate_serve(delta: float) -> void:
 	else:
 		if before<PAY_TIME:
 			var served: bool=model.serve_soup() if model.soup_order else model.drop("plated","serve")
-			if served: _settle()
+			if served:
+				learned_recipes[_recipe_id(model.soup_order)]=true
+				_settle()
 			order.text="Thanks!"
 			order.modulate=Color("#fff3ce")
 		var eased:=smoothstep(PAY_TIME,SERVE_TIME,handoff)
@@ -560,15 +565,18 @@ func _animate_serve(delta: float) -> void:
 		back.disabled=false
 		_leave_customer()
 
+func _recipe_id(soup: bool) -> String:
+	return "tomato_soup" if soup else "grilled_cheese"
+
 func _settle() -> void:
-	if not active or not pays_stars or model.served<=paid_orders: return
+	if not active or model.served<=paid_orders: return
 	var profile: RefCounted=host.get("profile")
 	if profile==null: return
-	var reward: int=2*(model.served-paid_orders)
+	var reward: int=2*(model.served-paid_orders) if pays_stars else 0
 	var before: int=profile.get_stars()
 	# Credit the same local wallet used by other jobs, without exceeding its limit.
 	var amount := mini(reward,9007199254740991-before)
-	if amount==0 or profile.change_stars(amount):
+	if profile.save_cafe_progress(learned_recipes,amount):
 		paid_orders=model.served
 		paid_stars+=amount
 		save_failed=false
@@ -631,9 +639,10 @@ func _props() -> void:
 	cook_hint.modulate=Color("#ff9b77") if warning or overdone else Color("#fff3ce")
 	cook_hint.visible=focused and not cook_hint.text.is_empty()
 	glow.visible=false
-	station_glow.visible=focused and handoff<=0
+	var show_guides: bool=focused and handoff<=0 and not learned_recipes.has(_recipe_id(at_soup))
+	station_glow.visible=show_guides
 	station_glow.position=_work_target()+Vector3.UP*.12
-	if focused and not model.finished and handoff<=0:
+	if show_guides and not model.finished:
 		var e:Array[String]=model.soup_expected() if at_soup else model.expected()
 		if not e.is_empty():
 			var ready:bool=at_soup or state not in [RECIPE.SIDE_ONE,RECIPE.SIDE_TWO] or model.golden()

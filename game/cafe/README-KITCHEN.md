@@ -23,7 +23,9 @@ stations (aim and tap A on controller). Tomatoes can go in the pot before a soup
 customer arrives, and the batch simmers even while you use the skillet. One pot
 fills three bowls. Ladle into the bowl when ready and tap it to hand it over to a
 soup customer. The stockpot keeps leftovers between orders. Both meals still
-pay 2 Stars; combo orders are not part of this playtest.
+pay 2 Stars; combo orders are not part of this playtest. The guidance circles
+stop after the first successful handoff of each recipe and do not return when
+you start another shift.
 The desktop playtest saves pay to the local wallet; the online version remains
 practice until server-authoritative payouts are available.
 
