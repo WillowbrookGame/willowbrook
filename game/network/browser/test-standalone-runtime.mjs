@@ -144,6 +144,11 @@ if(process.argv[2]!=='--relocated-fixture'){
   await b.take(m=>m.type==='world'&&m.zone==='skyhill'&&m.players.some(p=>p.id===a.welcome.id&&p.rest==='sit')&&m.presence.some(p=>p.place==='At Skyhill Park'));
   b.send({...flight,x:24,y:89});
   await a.take(m=>m.type==='world'&&m.zone==='skyhill'&&m.players.some(p=>p.id===b.welcome.id&&p.x===23));
+  b.send({...flight,x:280,z:-276});
+  await a.take(m=>m.type==='world'&&m.zone==='skyhill'&&m.players.some(p=>p.id===b.welcome.id&&p.x===280&&p.z===-276&&p.glide));
+  b.send({...flight,x:301});
+  b.send({...deck,x:280});
+  await a.take(m=>m.type==='world'&&m.zone==='skyhill'&&m.players.some(p=>p.id===b.welcome.id&&p.x===280&&p.z===-276&&p.glide));
   b.send({...deck,x:-1,z:-130});
   await a.take(m=>m.type==='world'&&m.zone==='skyhill'&&m.players.some(p=>p.id===b.welcome.id&&p.x===-1&&p.rest===''&&!p.glide));
   b.send({...move('town',0,12),y:89});

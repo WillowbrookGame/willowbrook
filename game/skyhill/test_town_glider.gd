@@ -124,8 +124,19 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(not glider._edge.label.visible, "Parallel flight does not warn about the nearby side wall")
-	glider.flight.position = Vector3(76.9, 87.0, 0.0)
-	glider.flight.heading = -PI * .5
+	# Wait more than two seconds, then steer back after crossing the old cutoff.
+	glider.flight.reset(Vector3(47.5, 87.0, 0.0), -PI * .5)
+	key(KEY_W)
+	for i in 138:
+		await physics_frame
+	key(KEY_W, false)
+	check(glider.flight.position.x > 77.0 and glider.state == glider.State.FLYING and glider._edge.label.visible, "At dive speed there is still time to turn past the old Town edge")
+	key(KEY_A)
+	for i in 204:
+		await physics_frame
+	key(KEY_A, false)
+	check(glider.state == glider.State.FLYING and not glider._edge.active and not glider._edge.label.visible, "Steering back from outside the old edge avoids the cloud")
+	glider.flight.reset(Vector3(76.9 + glider.EDGE.TURNAROUND_BUFFER, 87.0, 0.0), -PI * .5)
 	for i in 4:
 		await physics_frame
 	check(glider.state == glider.State.FADING and not glider._edge.label.visible, "Flying past Town begins the cloud return")

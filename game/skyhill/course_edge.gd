@@ -1,6 +1,8 @@
 extends RefCounted
 ## Soft heads-up and one-shot, opaque midpoint for returning from the course edge.
 const WARNING_RANGE := 30.0
+# Keep the warning at the original course edge and give pilots extra turning room beyond it.
+const TURNAROUND_BUFFER := 60.0
 const WARNING_RED := Color("#ff4a55")
 const WARNING_LOW := Color("#bc2037")
 const WARNING_PULSE_MS := 1250.0

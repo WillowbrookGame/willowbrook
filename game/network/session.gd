@@ -310,7 +310,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (-22.0 if candidate == "reef" else -10.0)
 	var max_y := SKYHILL.MAX_Y if candidate in ["town", SKYHILL.ZONE] else 25.0
-	if absf(pos.x) > 240 or absf(pos.z) > 240 or pos.y < min_y or pos.y > max_y:
+	var max_xz := SKYHILL.MAX_GLIDE_XZ if candidate == SKYHILL.ZONE and SKYHILL.valid_glide(details.get("glide")) else 240.0
+	if absf(pos.x) > max_xz or absf(pos.z) > max_xz or pos.y < min_y or pos.y > max_y:
 		return
 	var now := Time.get_ticks_msec()
 	var row: Dictionary = _entries[id]

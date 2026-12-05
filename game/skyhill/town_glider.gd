@@ -332,7 +332,7 @@ func _step_air(delta: float) -> void:
 			_info.text = FLIGHT_HINT
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
 	var extents := ROUTES.WORLD_BOUNDS - Vector2.ONE * EDGE_INSET
-	if absf(next.x) >= extents.x or absf(next.z) >= extents.y:
+	if maxf(absf(next.x) - extents.x, absf(next.z) - extents.y) >= EDGE.TURNAROUND_BUFFER:
 		_begin_return(true)
 		return
 	if next.y < -1.5:
@@ -349,6 +349,10 @@ func _step_air(delta: float) -> void:
 			return
 	var below := _floor_below(next) if next.y < 3.6 else {}
 	if not below.is_empty() and next.y <= below.position.y + CLEARANCE and next.y < before.y:
+		# The extra room is for flight only; don't leave a walking player outside Town.
+		if absf(next.x) >= extents.x or absf(next.z) >= extents.y:
+			_begin_return(true)
+			return
 		if below.normal.y < .72 or below.position.y > 1.5 or FLIGHT.classify_touchdown(-flight.climb, flight.pitch, flight.bank) != FLIGHT.Touchdown.CLEAN:
 			_crash("Bumpy landing! Heading back to the roof.")
 			return
