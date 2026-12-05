@@ -333,7 +333,8 @@ func run() -> void:
 	await wait_frames(122)
 	check(SAVE.new("local","","jetpack",6).licensed and SAVE.new("local").licensed,"Both licenses reload independently")
 	tap(JOY_BUTTON_B)
-	academy.walker.global_position = COURSE.HOME+Vector3.UP*.04
+	var runway_start := Vector3(-5,.04,-4)
+	academy.walker.global_position = runway_start
 	academy._camera(0.0,true)
 	key(KEY_D,true)
 	await wait_frames(10)
@@ -341,10 +342,12 @@ func run() -> void:
 	var rig: Skeleton3D = academy.impact_ragdoll.skeleton
 	var arm_id := rig.find_bone("arm-left")
 	var stride_arm := rig.get_bone_pose_rotation(arm_id)
-	check(animator.current_animation == &"walk","Licensed pilot is mid-stride before takeoff")
+	check(animator.current_animation == &"walk" and academy.gear.visible,"Licensed pilot is walking normally with the pack on")
+	var takeoff_spot: Vector3 = academy.walker.global_position
 	button(JOY_BUTTON_A,true)
 	await wait_frames(20)
-	check(academy.mode == academy.Mode.FLY and academy.course.airborne,"Boost launches directly while the pilot is still walking")
+	check(academy.mode == academy.Mode.FLY and academy.course.airborne,"Boost launches directly from open ground while the pilot is still walking")
+	check(academy.course.position.distance_to(takeoff_spot) < 1.7 and not COURSE.flat(academy.course.position).is_zero_approx(),"Free flight starts at the player, not at the bullseye")
 	check(animator.current_animation == &"idle" and stride_arm.angle_to(rig.get_bone_pose_rotation(arm_id)) > .04,"Flight drops the frozen walking pose")
 	check(not academy.air_legs._rotations.is_empty(),"In-flight leg motion still takes over at liftoff")
 	button(JOY_BUTTON_A,false)
@@ -356,6 +359,21 @@ func run() -> void:
 	await wait_frames(10)
 	check(academy.mode == academy.Mode.WALK and animator.current_animation == &"walk","Walking animation resumes after leaving flight")
 	key(KEY_D,false)
+	var hop_start := Vector3(8,.04,-12)
+	academy.walker.global_position = hop_start
+	await wait_frames(6)
+	key(KEY_SPACE,true)
+	await wait_frames(13)
+	key(KEY_SPACE,false)
+	await wait_frames(55)
+	check(academy.mode == academy.Mode.WALK and academy.course.passed and not academy.coach.panel.visible,"A soft free-flight landing returns straight to walking")
+	check(academy.gear.visible and academy.walker.global_position.distance_to(hop_start) < .2,"Pilot keeps the pack and walks from the landing spot")
+	key(KEY_SPACE,true)
+	await wait_frames(13)
+	check(academy.mode == academy.Mode.FLY and academy.course.airborne,"Pilot can relaunch from the same spot")
+	key(KEY_SPACE,false)
+	await wait_frames(55)
+	check(academy.mode == academy.Mode.WALK,"Second soft landing returns the controls again")
 	var upper: Node3D = academy.ride.departure
 	academy.set_physics_process(false)
 	academy.walker.global_position = upper.to_global(Vector3(0,.04,-4.9))

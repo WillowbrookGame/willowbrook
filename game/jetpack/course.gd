@@ -60,9 +60,9 @@ func needs_landing_brake() -> bool:
 		return false
 	return velocity.y * velocity.y + 2.0 * GRAVITY * position.y > MAX_SAFE_SINK * MAX_SAFE_SINK
 
-func begin(index: int) -> void:
+func begin(index: int, free_start := HOME) -> void:
 	lesson = index
-	position = HOME
+	position = Vector3(free_start.x,0,free_start.z) if index < 0 else HOME
 	velocity = Vector3.ZERO
 	fuel = 1.0
 	tank_seconds = 10.5 if lesson == 3 else (15.0 if lesson == 5 else 18.0)
