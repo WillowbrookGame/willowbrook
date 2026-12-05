@@ -7,6 +7,7 @@ const DATA_PATH := "res://game/progression/web_tasks.json"
 const PROFILE_VERSION := 1
 const MAX_STARS := 9007199254740991
 const MAX_FISH := 500
+const BACKPACK := preload("res://game/inventory/backpack.gd")
 const PETS := preload("res://game/pets/catalog.gd")
 
 var _save_path: String
@@ -41,7 +42,7 @@ func _defaults() -> Dictionary:
 		"stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
-		"work":{}, "work_completed":{}, "starter":{"completed":{},"rewarded":{},"run":{}}
+		"work":{}, "work_completed":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
 	}
 
 
@@ -76,6 +77,8 @@ func _valid(value: Dictionary) -> bool:
 				return false
 			ids[row.id]=true
 		if pet_state.get("activeId")!=null and not ids.has(pet_state.activeId): return false
+	if not BACKPACK.valid(value.get("backpack")):
+		return false
 	var starter: Dictionary = value.starter
 	if not starter.get("completed") is Dictionary or not starter.get("rewarded") is Dictionary or not starter.get("run") is Dictionary:
 		return false

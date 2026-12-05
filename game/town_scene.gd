@@ -11,6 +11,8 @@ var town_flight: TOWN_FLIGHT
 const FLIGHT_DECK := preload("res://game/skyhill/town_flight_deck.gd")
 @onready var flight_deck: FLIGHT_DECK = $TownLayout/TownScenery/ShopsAndLots/WillowBank/BankFlightDeck
 var paintball_lobby_view: Node
+const BACKPACK := preload("res://game/inventory/town_backpack.gd")
+var backpack: BACKPACK
 
 
 func _sync_town_home_exteriors() -> void:
@@ -44,6 +46,10 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	town_flight.name = "TownGlider"
 	add_child(town_flight)
 	town_flight.setup(self, flight_deck, hud)
+	backpack = BACKPACK.new()
+	backpack.name = "TownBackpack"
+	add_child(backpack)
+	backpack.setup(self,player,hud)
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -121,6 +127,27 @@ func _town_room_at() -> Dictionary:
 	return super._town_room_at()
 
 func _input(event: InputEvent) -> void:
+	if backpack != null:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.physical_keycode == KEY_I or (backpack.is_open() and event.physical_keycode == KEY_ESCAPE):
+				backpack.toggle()
+				get_viewport().set_input_as_handled()
+				return
+		elif event is InputEventJoypadButton and (_gamepad.device < 0 or _gamepad.device == event.device) and not _gamepad_blurred:
+			if event.button_index == JOY_BUTTON_Y:
+				if event.pressed: backpack.toggle()
+				get_viewport().set_input_as_handled()
+				return
+			if backpack.is_open() and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+				if event.button_index == JOY_BUTTON_A: _gamepad.update(event,true)
+				if event.pressed:
+					match event.button_index:
+						JOY_BUTTON_A: backpack.choose_current()
+						JOY_BUTTON_B: backpack.close()
+						JOY_BUTTON_DPAD_UP: backpack.navigate(-1)
+						JOY_BUTTON_DPAD_DOWN: backpack.navigate(1)
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:
 		if (town_flight != null and town_flight.active()) or (flight_deck != null and flight_deck.notice.visible):
 			_route_gamepad(event)
@@ -150,6 +177,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	super._unhandled_key_input(event)
+
+func _normal_interaction_text() -> String:
+	var existing := super._normal_interaction_text()
+	if not existing.is_empty() or backpack == null or _world_input_blocked():
+		return existing
+	return backpack.prompt()
+
+func _interact() -> void:
+	if backpack != null and not _world_input_blocked() and super._normal_interaction_text().is_empty() and backpack.pickup():
+		return
+	super._interact()
 
 func _zone_exit_prompt() -> String:
 	var elevator := flight_deck.prompt()
