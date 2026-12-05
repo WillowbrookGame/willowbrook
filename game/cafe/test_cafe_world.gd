@@ -175,6 +175,26 @@ func run() -> void:
 	await frames(3)
 	check(k.model.missed==1 and map.profile.get_stars()==2,"Missed order neither pays nor deducts")
 	check(await next_order(k),"Third customer arrives after a missed order")
+	drag(k,"butter","board")
+	drag(k,"cheese","board")
+	drag(k,"lid","board")
+	drag(k,"sandwich","skillet")
+	k.model.tick(RECIPE.SIDE_ONE_TIME+.10)
+	k._props()
+	check(k.model.golden() and not k.pan_smoke[0].visible,"Golden toast has a grace period with no smoke")
+	k.model.tick(RECIPE.BURN_WINDOW-WORLD.SMOKE_WARNING+.43)
+	k._props()
+	check(k.model.golden() and k.pan_smoke[0].visible and k.cook_hint.text=="Flip now!","Smoke warns early without burning the sandwich")
+	if args.size()>1 and DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(args[1])==OK,"Rendered burn-warning capture")
+	k.model.tick(WORLD.SMOKE_WARNING-.38)
+	k._props()
+	check(k.model.stage==RECIPE.BURNT and k.assets.OverdoneSandwich.visible and k.cook_hint.text.contains("Scrap"),"Burnt toast is visibly distinct")
+	drag(k,"sandwich","plate")
+	check(k.model.stage==RECIPE.BURNT and map.profile.get_stars()==2,"Overdone toast cannot be plated, and burns do not deduct Stars")
+	drag(k,"sandwich","scrap")
+	check(k.model.stage==RECIPE.PREP and not k.pan_smoke[0].visible,"Scrapping toast clears the smoke and lets you remake it")
 	for i in 3:
 		await cook_and_serve(k,i==2)
 		check(k.model.served==i+2 and map.profile.get_stars()==2*(i+2),"Each additional clean serve pays 2 Stars")
@@ -198,7 +218,7 @@ func run() -> void:
 	k.model.served=1
 	k._settle()
 	check(map.profile.get_stars()==8,"Practice never pays Stars")
-	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, timed customers, animated handoff by mouse/touch/controller, and correct Stars.")
+	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, timed customers, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
 	quit(failed)
 
 func next_order(k: Node3D, require_new := true) -> bool:

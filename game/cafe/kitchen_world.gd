@@ -11,6 +11,8 @@ const PICK_TIME := .33
 const TURN_TIME := .79
 const PAY_TIME := 1.13
 const SERVE_TIME := 1.87
+const SMOKE_WARNING := 3.0 # Portion of the existing golden window with a visible warning.
+const SMOKE_COUNT := 7
 const TRAVEL := [
 	Vector3(0,.02,6.48),Vector3(-1.48,.02,5.40),Vector3(-1.48,.02,-1.79),
 	Vector3(-3.13,.02,-2.18),Vector3(-5.45,.02,-2.55)
@@ -40,6 +42,7 @@ var anim: AnimationPlayer
 var order: Label3D
 var route := 0
 var cook_hint: Label3D
+var pan_smoke: Array[MeshInstance3D] = []
 var direction: Node3D
 var glow: MeshInstance3D
 var flip := .0
@@ -109,7 +112,8 @@ func configure(map: Node3D, walker: CharacterBody3D) -> void:
 	direction.hide()
 	glow=_ring(self,.32,.013)
 	glow.hide()
-	cook_hint=_sign(self,"",Vector3(-5.73,1.67,-5.87),30,.009)
+	cook_hint=_sign(self,"",Vector3(-5.57,1.68,-5.79),30,.009)
+	_build_pan_smoke()
 	camera=Camera3D.new()
 	camera.name="OnLocationPrepCamera"
 	camera.keep_aspect=Camera3D.KEEP_HEIGHT
@@ -166,6 +170,58 @@ func _sign(parent: Node3D, copy: String, at: Vector3, pt: int, units: float) -> 
 	parent.add_child(label)
 	label.position=at
 	return label
+
+func _build_pan_smoke() -> void:
+	# Small camera-facing wisps, independent of the renderer's particle support.
+	var falloff:=Gradient.new()
+	falloff.offsets=PackedFloat32Array([0.0,.32,.68,1.0])
+	falloff.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.86),Color(1,1,1,.22),Color(1,1,1,0)])
+	var texture:=GradientTexture2D.new()
+	texture.width=64
+	texture.height=64
+	texture.gradient=falloff
+	texture.fill=GradientTexture2D.FILL_RADIAL
+	texture.fill_from=Vector2(.5,.5)
+	texture.fill_to=Vector2(1,.5)
+	var quad:=QuadMesh.new()
+	quad.size=Vector2.ONE
+	for i in SMOKE_COUNT:
+		var puff:=MeshInstance3D.new()
+		puff.name="SkilletSmoke%d" % i
+		puff.mesh=quad
+		puff.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var paint:=StandardMaterial3D.new()
+		paint.albedo_texture=texture
+		paint.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+		paint.billboard_keep_scale=true
+		puff.material_override=paint
+		add_child(puff)
+		puff.hide()
+		pan_smoke.append(puff)
+
+func _update_pan_smoke(overdone: bool) -> bool:
+	var in_pan: bool=model.stage in [RECIPE.SIDE_ONE,RECIPE.SIDE_TWO,RECIPE.BURNT]
+	# A burnt first side differs by .6s; subtract the real cook duration while still cooking.
+	var preburn_at: float=model.cook_duration()+RECIPE.BURN_WINDOW-SMOKE_WARNING
+	var age: float=model.elapsed()-preburn_at
+	var warning: bool=active and in_pan and age>=0.0 and not overdone
+	var smokey: bool=warning or (active and overdone)
+	for i in pan_smoke.size():
+		var puff:=pan_smoke[i]
+		var stagger:=i*.17
+		puff.visible=smokey and age>=stagger
+		if not puff.visible: continue
+		var life:=fposmod(age-stagger,1.21)/1.21
+		var drift:=sin(i*2.40+life*2.5)*lerpf(.04,.24,life)
+		puff.position=SET.skillet+Vector3(drift-.23*life,.10+.67*life,-.20*life)
+		puff.scale=Vector3.ONE*lerpf(.12,.59,life)*(1.2 if overdone else 1.0)
+		var paint:=puff.material_override as StandardMaterial3D
+		var color:=Color("#4e4551") if overdone else Color("#776a74")
+		color.a=sin(life*PI)*(.78 if overdone else .59)
+		paint.albedo_color=color
+	return warning
 
 func _hud_label(px: int) -> Label:
 	var label:=Label.new()
@@ -502,7 +558,10 @@ func _props() -> void:
 	_place("OverdoneSandwich",SET.skillet+Vector3.UP*.055,active and state==RECIPE.BURNT)
 	_place("Plate",tray_at if handoff>0 else SET.plate,true)
 	var hot:bool=active and in_pan and state!=RECIPE.BURNT
-	cook_hint.text=("Golden! Flip." if state==RECIPE.SIDE_ONE else "Golden! Plate.") if model.golden() else ("Cooking..." if hot else ("Overdone" if state==RECIPE.BURNT else ""))
+	var overdone: bool=state==RECIPE.BURNT
+	var warning:=_update_pan_smoke(overdone)
+	cook_hint.text=("Flip now!" if state==RECIPE.SIDE_ONE else "Plate now!") if warning else (("Golden! Flip." if state==RECIPE.SIDE_ONE else "Golden! Plate.") if model.golden() else ("Cooking..." if hot else ("Burnt! Scrap it." if overdone else "")))
+	cook_hint.modulate=Color("#ff9b77") if warning or overdone else Color("#fff3ce")
 	cook_hint.visible=focused and not cook_hint.text.is_empty()
 	glow.visible=false
 	if focused and not model.finished and handoff<=0 and walking==Walk.ORDERING:

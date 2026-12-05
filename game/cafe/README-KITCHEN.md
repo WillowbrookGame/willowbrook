@@ -10,7 +10,9 @@ sandwich in the skillet. Drag the spatula over the skillet once the first
 side is golden. Finish the second side, drag the toast to the plate, then
 click or tap the plate to serve (aim and tap A on controller). The cook turns
 from the skillet to hand it to the customer, then turns back. Drag overdone
-toast to the scrap bowl. Every customer has a visible 38-second countdown,
+toast to the scrap bowl. Smoke and a Flip now / Plate now prompt warn you
+three seconds before it burns; the existing six-second golden window is unchanged.
+Every customer has a visible 38-second countdown,
 including the first. Cooking and the countdown pause
 when you step away. Each correctly served order pays 2 Stars immediately.
 Missed orders don't pay and never deduct Stars. Customers keep coming until
