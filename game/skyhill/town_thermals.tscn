@@ -1,0 +1,144 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/skyhill/wind_field.gd" id="wind"]
+[ext_resource type="PackedScene" path="res://game/skyhill/art/skyhill-lift-wisps.glb" id="wisp"]
+
+[sub_resource type="CylinderShape3D" id="ThermalBounds"]
+height = 88.0
+radius = 30.0
+
+[node name="TownThermals" type="Node3D"]
+
+[node name="MarketThermal" type="Marker3D" parent="." node_paths=PackedStringArray("ribbons")]
+position = Vector3(-18, 44, -21)
+script = ExtResource("wind")
+caption = "Market thermal"
+ribbons = NodePath("Ribbons")
+
+[node name="LiftArea" type="Area3D" parent="MarketThermal"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+
+[node name="LiftBounds" type="CollisionShape3D" parent="MarketThermal/LiftArea"]
+shape = SubResource("ThermalBounds")
+
+[node name="Ribbons" type="Node3D" parent="MarketThermal"]
+
+[node name="Wisp1" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-6, -37, 1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp2" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(5, -31, -5)
+rotation_degrees = Vector3(0, 89, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp3" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-5, -24, -5)
+rotation_degrees = Vector3(0, 178, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp4" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(7, -19, 5)
+rotation_degrees = Vector3(0, 267, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp5" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-7, -11, 5)
+rotation_degrees = Vector3(0, 356, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp6" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(6, -3, -3)
+rotation_degrees = Vector3(0, 445, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp7" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-2, 9, -7)
+rotation_degrees = Vector3(0, 534, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp8" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(2, 21, 4)
+rotation_degrees = Vector3(0, 623, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp9" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-4, 32, 1)
+rotation_degrees = Vector3(0, 712, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp10" parent="MarketThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(4, 39, -1)
+rotation_degrees = Vector3(0, 801, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="EastThermal" type="Marker3D" parent="." node_paths=PackedStringArray("ribbons")]
+position = Vector3(34, 44, 13)
+script = ExtResource("wind")
+caption = "East Town thermal"
+ribbons = NodePath("Ribbons")
+
+[node name="LiftArea" type="Area3D" parent="EastThermal"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+
+[node name="LiftBounds" type="CollisionShape3D" parent="EastThermal/LiftArea"]
+shape = SubResource("ThermalBounds")
+
+[node name="Ribbons" type="Node3D" parent="EastThermal"]
+
+[node name="Wisp1" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-6, -37, 1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp2" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(5, -31, -5)
+rotation_degrees = Vector3(0, 89, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp3" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-5, -24, -5)
+rotation_degrees = Vector3(0, 178, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp4" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(7, -19, 5)
+rotation_degrees = Vector3(0, 267, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp5" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-7, -11, 5)
+rotation_degrees = Vector3(0, 356, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp6" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(6, -3, -3)
+rotation_degrees = Vector3(0, 445, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp7" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-2, 9, -7)
+rotation_degrees = Vector3(0, 534, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp8" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(2, 21, 4)
+rotation_degrees = Vector3(0, 623, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp9" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(-4, 32, 1)
+rotation_degrees = Vector3(0, 712, 0)
+scale = Vector3(3.8, 4.8, 3.8)
+
+[node name="Wisp10" parent="EastThermal/Ribbons" instance=ExtResource("wisp")]
+position = Vector3(4, 39, -1)
+rotation_degrees = Vector3(0, 801, 0)
+scale = Vector3(3.8, 4.8, 3.8)

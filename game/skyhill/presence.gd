@@ -1,5 +1,8 @@
 extends RefCounted
 ## Skyhill wire limits and collision-free remote presentation.
+
+# Includes the cloud drift beyond Skyhill's outer flight edge.
+const MAX_GLIDE_XZ := 300.0
 const ZONE := "skyhill"
 # The ridge lift ends at y=77; allow momentum and crash presentation.
 const MIN_Y := -4.0

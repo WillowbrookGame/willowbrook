@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-g.glb" id="13_kyc1k"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-a.glb" id="14_blq6x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-f.glb" id="15_aa63m"]
+[ext_resource type="PackedScene" path="res://game/skyhill/town_flight_deck.tscn" id="bank_flight_deck"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-d.glb" id="16_w3kb6"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-c.glb" id="17_pqlgh"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="18_d4eno"]
@@ -1863,6 +1864,8 @@ mesh = SubResource("BoxMesh_uokh4")
 [node name="WillowBank" type="Node3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54.752857, 0, -48.389004)
 
+[node name="BankFlightDeck" parent="ShopsAndLots/WillowBank" instance=ExtResource("bank_flight_deck")]
+
 [node name="Art" type="Node3D" parent="ShopsAndLots/WillowBank"]
 transform = Transform3D(-6.95, 0, -6.075883e-07, 0, 6.95, 0, 6.075883e-07, 0, -6.95, 0, 0, 0)
 metadata/layout_size = Vector3(5.838001, 11.76635, 7.158502)
@@ -2980,12 +2983,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("BoxShape3D_xl8va")
 
 [node name="Tree_12" type="Node3D" parent="Trees"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0, -48)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0, -55)
 
 [node name="Art" type="Node3D" parent="Trees/Tree_12"]
 transform = Transform3D(-10.80079, 0, 12.962321, 0, 16.872429, 0, -12.962321, 0, -10.80079, 0, 0, 0)
 metadata/layout_size = Vector3(5.4228077, 12.941153, 5.3524375)
-metadata/layout_anchor = Vector3(-48, 0, -48)
+metadata/layout_anchor = Vector3(-48, 0, -55)
 
 [node name="tree-large2" type="Node3D" parent="Trees/Tree_12/Art" instance=ExtResource("27_nn7l7")]
 

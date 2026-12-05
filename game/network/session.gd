@@ -7,6 +7,8 @@ const SCOOTER_RIDER = preload("res://game/vehicles/scooter_rider.gd")
 const AVATAR_CATALOG = preload("res://game/avatars/catalog.gd")
 const SKYHILL := preload("res://game/skyhill/presence.gd")
 const DIVER_VIEW := preload("res://game/scuba/diver_presentation.gd")
+const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
+var _bank_elevator := BANK_ELEVATOR.new()
 const HOCKEY = preload("res://game/network/hockey_match.gd")
 const PORT := 24861
 const MAX_GUESTS := 11
@@ -164,6 +166,7 @@ func leave_session(message := "Playing offline") -> void:
 	_entries.clear()
 	hockey = HOCKEY.new()
 	_set_hockey({})
+	_bank_elevator = BANK_ELEVATOR.new()
 	_pending.clear()
 	_denied.clear()
 	_hockey_requested = false
@@ -297,12 +300,18 @@ func _skyhill_pose(pos: Vector3, yaw: float, moving: bool, grounded: bool, detai
 		_apply_pose(multiplayer.get_remote_sender_id(), SKYHILL.ZONE, pos, yaw, moving, grounded, details)
 
 
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _town_glide_pose(pos: Vector3, yaw: float, appearance: Dictionary) -> void:
+	if hosting:
+		_apply_pose(multiplayer.get_remote_sender_id(), "town", pos, yaw, true, false, appearance)
+
 func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, details: Dictionary = {}) -> void:
 	if not _entries.has(id) or (not candidate.is_empty() and not _network_zone(candidate)) or not pos.is_finite() or not is_finite(yaw):
 		return
 	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (-22.0 if candidate == "reef" else -10.0)
 	var max_y := SKYHILL.MAX_Y if candidate in ["town", SKYHILL.ZONE] else 25.0
-	if absf(pos.x) > 240 or absf(pos.z) > 240 or pos.y < min_y or pos.y > max_y:
+	var max_xz := SKYHILL.MAX_GLIDE_XZ if candidate == SKYHILL.ZONE and SKYHILL.valid_glide(details.get("glide")) else 240.0
+	if absf(pos.x) > max_xz or absf(pos.z) > max_xz or pos.y < min_y or pos.y > max_y:
 		return
 	var now := Time.get_ticks_msec()
 	var row: Dictionary = _entries[id]
@@ -318,6 +327,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 			row.skyhill.glide = details.glide
 		elif grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
 			row.skyhill.rest = "sit"
+	elif candidate == "town" and not grounded and SKYHILL.valid_glide(details.get("glide")):
+		row.skyhill = {"glide":details.glide, "character":AVATAR_CATALOG.sanitize(details.get("character"))}
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
@@ -326,6 +337,44 @@ func _snapshot(visible: Array, online: Array) -> void:
 		_last_snapshot = Time.get_ticks_msec()
 		_receive_local(visible, online)
 
+
+func request_bank_elevator(floor_id: int, board: bool) -> bool:
+	if not admitted or zone != "town":
+		return false
+	if hosting:
+		_run_bank_elevator(1, floor_id, board, _player.global_position, _player.is_on_floor())
+		return true
+	_bank_elevator_request.rpc_id(1, floor_id, board)
+	return true
+
+@rpc("any_peer", "call_remote", "reliable")
+func _bank_elevator_request(floor_id: int, board: bool) -> void:
+	if not hosting:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if not _entries.has(id) or _entries[id].zone != "town":
+		return
+	_run_bank_elevator(id, floor_id, board, _entries[id].position, _entries[id].grounded)
+
+func _run_bank_elevator(id: int, floor_id: int, board: bool, position: Vector3, grounded: bool) -> void:
+	var now := Time.get_ticks_msec()
+	if not grounded or not BANK_ELEVATOR.at_stop(position, floor_id, board) or not _bank_elevator.request(floor_id, board, id, now):
+		if id == 1:
+			_bank_elevator_rejected()
+		else:
+			_bank_elevator_rejected.rpc_id(id)
+	elif id == 1:
+		_bank_elevator_update(_bank_elevator.snapshot(1, now))
+
+@rpc("authority", "call_remote", "reliable")
+func _bank_elevator_rejected() -> void:
+	if admitted and zone == "town" and is_instance_valid(_bound) and _bound.has_method("bank_elevator_denied"):
+		_bound.bank_elevator_denied()
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _bank_elevator_update(snapshot: Array) -> void:
+	if admitted and zone == "town" and is_instance_valid(_bound) and _bound.has_method("sync_bank_elevator"):
+		_bound.sync_bank_elevator(snapshot)
 
 func _receive_local(visible: Array, online: Array) -> void:
 	rows.clear()
@@ -378,6 +427,11 @@ func _share(now: int) -> void:
 				_set_hockey(hockey.state(viewer,_entries))
 			else:
 				_hockey_snapshot.rpc_id(viewer,hockey.state(viewer,_entries))
+		if viewer_zone == "town":
+			if viewer == 1:
+				_bank_elevator_update(_bank_elevator.snapshot(viewer, now))
+			else:
+				_bank_elevator_update.rpc_id(viewer, _bank_elevator.snapshot(viewer, now))
 		if viewer == 1:
 			_receive_local(visible, public_roster)
 		else:
@@ -406,6 +460,8 @@ func _process(delta: float) -> void:
 				_apply_pose(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded, sample)
 			elif zone == SKYHILL.ZONE:
 				_skyhill_pose.rpc_id(1, sample.position, sample.yaw, sample.moving, sample.grounded, sample)
+			elif zone == "town" and sample.has("glide"):
+				_town_glide_pose.rpc_id(1, sample.position, sample.yaw, sample)
 			else:
 				# Leave the existing wire shape intact outside the new zone.
 				_pose.rpc_id(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded)
@@ -425,6 +481,10 @@ const PET_ACTORS = preload("res://game/pets/actors.gd")
 func _presence_sample() -> Dictionary:
 	if zone == SKYHILL.ZONE and is_instance_valid(_bound) and _bound.has_method("network_skyhill_pose"):
 		return _bound.network_skyhill_pose()
+	if zone == "town" and is_instance_valid(_bound) and _bound.has_method("network_town_flight_pose"):
+		var flight_sample: Dictionary = _bound.network_town_flight_pose()
+		if not flight_sample.is_empty():
+			return flight_sample
 	var motion := _presence_motion()
 	return {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
 
@@ -478,7 +538,8 @@ func _draw_ghosts(delta: float) -> void:
 		if zone == "reef":
 			DIVER_VIEW.animate(_ghosts[id].animation, bool(row.moving))
 			continue
-		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach"] and not row.get("vehicleSeat",false) else ""
+		var town_gliding := zone == "town" and SKYHILL.valid_glide(row.get("glide"))
+		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach"] and not row.get("vehicleSeat",false) and not town_gliding else ""
 		if active_kind not in PET_CATALOG.SPECIES: active_kind=""
 		var view: Dictionary = _ghosts[id]
 		if active_kind!=view.kind:
@@ -494,6 +555,21 @@ func _draw_ghosts(delta: float) -> void:
 		var animator: AnimationPlayer = _ghosts[id].animation
 		var sitting: bool = row.get("rest") == "sit" and zone in ["bank","vet","salon","store","cafe","library"]
 		var model: Node3D = view.model
+		if zone == "town":
+			if town_gliding and not view.has("town_glider"):
+				var flyer := (load(SKYHILL.GLIDER) as PackedScene).instantiate() as Node3D
+				ghost.add_child(flyer)
+				flyer.get_node("RiderAnchor").add_child(AVATAR_CATALOG.instantiate(character))
+				view.town_glider = flyer
+			if view.has("town_glider"):
+				view.town_glider.visible = town_gliding
+				var name_tag := ghost.get_node_or_null("VisitorName") as Label3D
+				if name_tag != null:
+					name_tag.position.y = 1.75 if town_gliding else 2.12
+			model.visible = not town_gliding
+			if town_gliding:
+				view.town_glider.rotation = Vector3(float(row.glide[0]),0,float(row.glide[1]))
+				continue
 		var scooter_id: String = row.get("scooterRide","") if zone=="town" else ""
 		var standing := not scooter_id.is_empty()
 		var scooter: Node3D = _bound.scooter_for_peer(scooter_id) if standing and is_instance_valid(_bound) and _bound.has_method("scooter_for_peer") else null
@@ -522,6 +598,7 @@ func _draw_ghosts(delta: float) -> void:
 
 func _make_visitor_label(root: Node3D, alias: String) -> Label3D:
 	var label := Label3D.new()
+	label.name = "VisitorName"
 	label.text = alias
 	label.position.y = 2.12
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

@@ -68,7 +68,13 @@ func local_checks() -> void:
 	world.zone="town"
 	row.y=0
 	row.glide=[0,.1]
-	check(not SCHEMA.valid(world),"Non-Skyhill rows may not carry gliding state")
+	check(SCHEMA.valid(world),"Town can relay an airborne glider")
+	row.grounded=true
+	check(not SCHEMA.valid(world),"A grounded Town player cannot present a glider")
+	row.grounded=false
+	row.zone="bank"
+	world.zone="bank"
+	check(not SCHEMA.valid(world),"Indoor rows may not carry gliding state")
 	net._apply_pose(999,"skyhill",Vector3.ZERO,0,false,true)
 	check(net._entries.is_empty(),"Unadmitted LAN pose does not create an entry")
 	net._entries[999] = net._new_entry("Test flyer")

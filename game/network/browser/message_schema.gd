@@ -4,6 +4,7 @@ extends RefCounted
 const MAX_PACKET_BYTES := 1048576
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
 const SKYHILL := preload("res://game/skyhill/presence.gd")
+const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef",SKYHILL.ZONE,"private"]
 
 
@@ -50,9 +51,10 @@ static func _pose(v: Variant) -> bool:
 	if not v is Dictionary or v.get("zone") not in ZONES:
 		return false
 	var skyhill: bool = v.zone == SKYHILL.ZONE
-	if v.has("glide") and (not skyhill or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
+	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
-	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-240,240) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (-22 if v.zone == "reef" else -10),SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else 25) and _num(v.get("z"),-240,240) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat))
+	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else 240.0
+	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (-22 if v.zone == "reef" else -10),SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else 25) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat))
 
 
 static func _marker(v: Variant) -> bool:
@@ -336,6 +338,8 @@ static func valid(message: Variant) -> bool:
 			return _text(m.get("error"),250)
 		"homeVisit":
 			return _visit_reply(m)
+		"bankElevator":
+			return m.get("ok") is bool
 		"playground":
 			return m.get("ok") is bool and (not m.has("error") or _text(m.error,100))
 		"vehicleEvent":
@@ -351,6 +355,8 @@ static func valid(message: Variant) -> bool:
 		"paintballLobby": return _pb_lobby(m)
 		"paintballMatch": return _pb_match(m)
 		"world":
+			if m.has("bankElevator") and (m.get("zone") != "town" or not BANK_ELEVATOR.valid(m.bankElevator)):
+				return false
 			if m.has("yards") and (m.get("zone")!="town" or not _yard_public(m.yards)):
 				return false
 			return (not m.has("vehicles") or (m.get("zone")=="town" and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),16,_pose) and _rows(m.get("presence"),16,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))

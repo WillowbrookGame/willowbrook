@@ -1,28 +1,53 @@
 extends RefCounted
 ## Soft heads-up and one-shot, opaque midpoint for returning from the course edge.
 const WARNING_RANGE := 30.0
+# Keep the warning at the original course edge and give pilots extra turning room beyond it.
+const TURNAROUND_BUFFER := 60.0
+const WARNING_RED := Color("#ff4a55")
+const WARNING_LOW := Color("#bc2037")
+const WARNING_PULSE_MS := 1250.0
 const FADE_IN := 0.78
 const FADE_OUT := 0.55
 var label: Label
+var direction: Label
+var _warning_start := 0
 var curtain: ColorRect
 var material: ShaderMaterial
 var elapsed := 0.0
 var active := false
 var crossed := false
 
-func setup(top: Control, host: Node3D) -> void:
-	label = Label.new()
-	label.name = "TurnBackWarning"
-	label.add_theme_color_override("font_color", Color("#ffe9a6"))
-	label.add_theme_color_override("font_outline_color", Color("#12313b"))
-	label.add_theme_constant_override("outline_size", 6)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(label)
-	label.hide()
+func setup(host: Node3D) -> void:
 	var overlay := CanvasLayer.new()
 	overlay.layer = 9
 	host.add_child(overlay)
+	label = Label.new()
+	label.name = "TurnBackWarning"
+	label.text = "TURN BACK!"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_color", WARNING_RED)
+	label.add_theme_color_override("font_outline_color", Color("#2a0e14"))
+	label.add_theme_constant_override("outline_size", 12)
+	var font := FontVariation.new()
+	font.base_font = ThemeDB.fallback_font
+	font.variation_embolden = 0.55
+	label.add_theme_font_override("font", font)
+	overlay.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	direction = Label.new()
+	direction.name = "TurnDirection"
+	direction.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	direction.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	direction.add_theme_color_override("font_color", Color("#fff1ec"))
+	direction.add_theme_color_override("font_outline_color", Color("#2a0e14"))
+	direction.add_theme_constant_override("outline_size", 7)
+	label.add_child(direction)
+	direction.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	label.resized.connect(_fit_warning)
+	_fit_warning()
+	label.hide()
 	curtain = ColorRect.new()
 	curtain.name = "SkyhillCloudReturn"
 	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,11 +72,26 @@ void fragment() {
 	curtain.material = material
 	curtain.hide()
 
+func _fit_warning() -> void:
+	var size_now := label.get_viewport_rect().size
+	var headline := clampi(roundi(minf(size_now.x * .155, size_now.y * .16)), 36, 90)
+	label.add_theme_font_size_override("font_size", headline)
+	direction.add_theme_font_size_override("font_size", clampi(roundi(headline * .36), 18, 30))
+	direction.offset_top = size_now.y * .5 + headline * .68
+	direction.offset_bottom = direction.offset_top + headline * .50
+
 func warn(remaining: float, toward_course: Vector3, forward: Vector3) -> void:
-	label.visible = remaining <= WARNING_RANGE and forward.dot(toward_course) < 0.25
-	if label.visible:
-		var arrow := " <-" if toward_course.dot(forward.cross(Vector3.UP)) < 0.0 else " ->"
-		label.text = "Turn back toward Skyhill." + arrow
+	var was_visible := label.visible
+	label.visible = not active and remaining <= WARNING_RANGE and forward.dot(toward_course) < 0.25
+	if not label.visible:
+		return
+	var now := Time.get_ticks_msec()
+	if not was_visible:
+		_warning_start = now
+	# Pulse only the lettering. It stays red and readable throughout the cycle.
+	var phase := .5 + .5 * cos(TAU * float(now - _warning_start) / WARNING_PULSE_MS)
+	label.add_theme_color_override("font_color", WARNING_LOW.lerp(WARNING_RED, phase))
+	direction.text = "<- TURN LEFT" if toward_course.dot(forward.cross(Vector3.UP)) < 0.0 else "TURN RIGHT ->"
 
 func start() -> void:
 	if active:

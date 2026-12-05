@@ -326,7 +326,7 @@ func _run() -> void:
 	level._action()
 	check(level.state == level.State.DECK and level.flight.position == launch, "Return should work mid-air")
 	level._launch()
-	level.flight.position = Vector3(219, 18, -25)
+	level.flight.position = Vector3(279, 35, -25)
 	level.step_flight(FRAME, 0)
 	check(level.state == level.State.RETURNING and level._edge.active, "Out-of-bounds glider enters the cloud return first")
 	level._process(1.0)

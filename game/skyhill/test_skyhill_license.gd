@@ -93,7 +93,7 @@ func run() -> void:
 	var near_edge: Vector3 = scene.flight_boundary.to_global(Vector3(extent.x - 24.0, 45.0, 0.0))
 	scene.flight.heading = -PI * .5
 	scene._update_edge_warning(near_edge)
-	check(scene._edge.label.visible and scene._edge.label.text.contains("Turn back"), "Warning appears before a pilot leaves the course")
+	check(scene._edge.label.visible and scene._edge.label.text == "TURN BACK!" and not scene._edge.direction.text.is_empty(), "Warning appears before a pilot leaves the course")
 	scene.flight.heading = PI * .5
 	scene._update_edge_warning(near_edge)
 	check(not scene._edge.label.visible and scene.state == scene.State.FLYING, "Turning inland clears the warning without restarting")
@@ -101,7 +101,16 @@ func run() -> void:
 	scene.step_flight(DT, 0.0, -1.0)
 	check(scene.state == scene.State.FLYING and scene._attempt_lesson == 0 and scene.flight.position.y < scene.FLIGHT_CEILING, "The altitude ceiling does not end the active lesson")
 	scene.flight.heading = -PI * .5
-	scene.flight.position = scene.flight_boundary.to_global(Vector3(extent.x - 0.10, 65.0, 0.0))
+	# Give a pilot time to notice the warning, cross the old edge, then turn back.
+	scene.flight.reset(scene.flight_boundary.to_global(Vector3(extent.x - 29.5, 85.0, 0.0)), -PI * .5)
+	for i in 138:
+		scene.step_flight(DT, 0.0, -1.0)
+	check(scene.flight_boundary.to_local(scene.flight.position).x > extent.x and scene.state == scene.State.FLYING and scene._edge.label.visible, "A delayed pilot can still fly beyond the old edge")
+	for i in 204:
+		scene.step_flight(DT, -1.0)
+	check(scene.state == scene.State.FLYING and not scene._edge.active and not scene._edge.label.visible, "A real turn beyond the old edge recovers without a fade")
+	scene.flight.heading = -PI * .5
+	scene.flight.position = scene.flight_boundary.to_global(Vector3(extent.x + scene.COURSE_EDGE.TURNAROUND_BUFFER - 0.10, 65.0, 0.0))
 	scene.step_flight(DT, 0.0)
 	check(scene.state == scene.State.RETURNING and scene._edge.curtain.visible, "Crossing the edge starts the cloud instead of a crash")
 	scene._process(0.4)
@@ -227,7 +236,7 @@ func run() -> void:
 	check(scene.state == scene.State.DECK and scene.walker.visible and not scene._instructor.panel.visible, "A licensed crash returns the pilot standing on the deck")
 	launch(scene)
 	scene.flight.heading = -PI * .5
-	scene.flight.position = scene.flight_boundary.to_global(Vector3(extent.x - .10, 65.0, 0.0))
+	scene.flight.position = scene.flight_boundary.to_global(Vector3(extent.x + scene.COURSE_EDGE.TURNAROUND_BUFFER - .10, 65.0, 0.0))
 	scene.step_flight(DT, 0.0)
 	scene._process(.8)
 	scene._process(.6)
