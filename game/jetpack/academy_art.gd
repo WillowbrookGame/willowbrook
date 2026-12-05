@@ -75,9 +75,10 @@ static func fx_cylinder(host: Node3D, at: Vector3, radius: float, height: float,
 	node.position = at
 	return node
 
-static func span(host: Node3D, a: Vector3, b: Vector3, radius: float, color: Color) -> void:
+static func span(host: Node3D, a: Vector3, b: Vector3, radius: float, color: Color) -> MeshInstance3D:
 	var mesh := fx_cylinder(host,(a+b)*.5,radius,a.distance_to(b),color,radius)
 	mesh.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
+	return mesh
 
 static func marker(host: Node3D, at: Vector3, radius: float, caption: String, air := false) -> Node3D:
 	var group := Node3D.new()
@@ -92,12 +93,20 @@ static func marker(host: Node3D, at: Vector3, radius: float, caption: String, ai
 static func pad(host: Node3D, at: Vector3, size: float) -> void:
 	model(host,PAD,at).scale = Vector3(size,1,size)
 
-static func station(host: Node3D, at: Vector3, yaw: float, caption: String) -> Node3D:
+static func station(host: Node3D, at: Vector3, yaw: float, caption: String, needs_foundation: bool, walkable := false) -> Node3D:
 	var stop := Node3D.new()
 	host.add_child(stop)
 	stop.position = at
 	stop.rotation.y = yaw
-	model(stop,DOCK,Vector3.ZERO)
+	if needs_foundation:
+		var shelf := model(stop,ACADEMY_RIDGE,Vector3.DOWN*1.77)
+		shelf.scale = Vector3(.188,.75,.188)
+		model(stop,DOCK,Vector3.ZERO)
+	if walkable:
+		# Flush with the grass so boarding doesn't require a jump.
+		for x: float in [-1.73,1.73]:
+			collider(stop,Vector3(x,-.12,0),Vector3(.94,.24,4.8))
+		collider(stop,Vector3(0,-.12,-1.82),Vector3(2.52,.24,1.16))
 	model(stop,TERMINAL,Vector3.ZERO)
 	words(stop,Vector3(0,3.55,.43),caption,.010)
 	return stop

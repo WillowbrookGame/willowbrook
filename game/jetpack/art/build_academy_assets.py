@@ -237,18 +237,20 @@ def terminal():
 
 
 def cable_dock():
-    # Wide boarding deck under the whole cabin; end of the rail stays within
-    # the station footprint. Underside piers seat into the ridge.
-    box('Ribbed loading platform',(0,-.20,0),(5.1,.38,6.0),navy,.07)
-    for x in [-2.27,-1.71,1.71,2.27]:
-        for z in [-2.6,-1.55,-.50,.55,1.60,2.65]:
-            box('Deck panel',(x,-.017,z),(.53,.03,.96),metal,.021)
-    for x in [-1.35,1.35]:
-        box('Ridge footing',(x,-.94,0),(.72,1.62,3.6),rock,.09)
-        for z in [-2.69,2.69]:
-            rod('Underslung brace',(x,-.95,0),(x,-.24,z),.105,teal,8)
-    for x in [-2.38,2.38]:
-        box('Contrast edge stripe',(x,.018,0),(.125,.036,5.74),yellow,.009)
+    # Two grounded boarding wings, with a clear channel for the cabin to
+    # swing below dock level as it leaves the raised end of the straight span.
+    box('Masonry foundation',(0,-1.43,0),(4.14,.75,4.56),rock,.07)
+    for x in [-1.73,1.73]:
+        box('Wing masonry',(x,-.55,0),(.94,1.04,4.8),earth[1],.044)
+        box('Wing coping',(x,-.17,0),(.95,.29,4.80),rock,.035)
+        box('Flush boarding surface',(x,-.071,0),(.94,.14,4.8),navy,.025)
+    box('Inboard crosswalk',(0,-.073,-1.82),(2.52,.14,1.16),navy,.025)
+    box('Inboard crosswalk support',(0,-.55,-1.82),(2.50,1.05,1.16),rock,.045)
+    for x in [-1.91,-1.49,1.49,1.91]:
+        for z in [-2,-1.2,-.4,.4,1.2,2]:
+            box('Deck panel',(x,.004,z),(.36,.015,.72),metal,.012)
+    for x in [-2.09,-1.31,1.31,2.09]:
+        box('Contrast edge stripe',(x,.014,0),(.071,.023,4.6),yellow,.007)
 
 
 def jetpack():

@@ -42,6 +42,12 @@ func key(code: Key, down: bool) -> void:
 	root.push_input(event)
 func wait_frames(count: int) -> void:
 	for i in count: await physics_frame
+func check_straight_cable(ride: RefCounted) -> void:
+	var a: Vector3 = ride.departure.position + Vector3.UP*ride.CABLE_HEIGHT
+	var b: Vector3 = ride.destination.position + Vector3.UP*ride.CABLE_HEIGHT
+	var half_span: Vector3 = ride.cable.basis.y * ride.cable.mesh.height * .5
+	check((ride.cable.position - half_span).is_equal_approx(a) and (ride.cable.position + half_span).is_equal_approx(b),"One straight cable joins the two station anchors")
+
 func guide(model: COURSE, goal: Vector3, seconds: float, land := false) -> void:
 	for tick in roundi(seconds / DT):
 		if model.finished: return
@@ -156,11 +162,13 @@ func run() -> void:
 	var start: Vector3 = park._academy_ride.cabin.global_position
 	await wait_frames(38)
 	check(park._academy_ride.cabin.global_position.distance_to(start) > .8,"Cabin actually travels before transfer")
+	var span: Vector3 = park._academy_ride.destination.global_position-start
+	check((park._academy_ride.cabin.global_position-start).cross(span.normalized()).length() < .001,"Moving cabin stays on the straight cable span")
 	await wait_frames(129)
 	var uphill = park._academy_ride
 	check(uphill.docked and uphill.cabin.global_position.is_equal_approx(uphill.destination.global_position),"Uphill cabin reaches the station before transfer")
 	check(uphill._fade.color.a < .05 and park.camera.global_position.distance_to(uphill.cabin.global_position) > 5.0,"Outside camera shows the dock before fading")
-	check(uphill.path.get_point_position(2).y == uphill.destination.position.y,"Cabin approaches the dock level across the platform")
+	check_straight_cable(uphill)
 	await scene_changed
 	var academy := current_scene
 	check(academy.name == "JetpackAcademy" and academy.glider.licensed and academy.visit.avatar == "female-e","Academy shares visit and glider license")
@@ -325,11 +333,14 @@ func run() -> void:
 	await wait_frames(122)
 	check(SAVE.new("local","","jetpack",6).licensed and SAVE.new("local").licensed,"Both licenses reload independently")
 	tap(JOY_BUTTON_B)
-	academy.walker.global_position = academy.STATION+Vector3(-1,.04,0)
+	academy.walker.global_position = academy.STATION+Vector3(-.8,.04,-1.9)
+	await wait_frames(6)
+	check(academy.walker.is_on_floor(),"Academy station boards from a walkable platform flush with the ridge")
 	tap(JOY_BUTTON_X)
 	check(academy.mode == academy.Mode.RIDING,"Controller can ride back")
 	await wait_frames(169)
 	check(academy.ride.docked and academy.ride.cabin.global_position.is_equal_approx(academy.ride.destination.global_position),"Downhill cabin docks before the return fade")
+	check_straight_cable(academy.ride)
 	for tick in 70:
 		if is_instance_valid(current_scene) and current_scene != academy: break
 		await wait_frames(1)

@@ -127,7 +127,7 @@ func _ready() -> void:
 	_pole_query.shape = _pole_wing
 	_pole_query.collision_mask = POLE_MASK
 	_on_deck()
-	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY")
+	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
 	if get_tree().has_meta(ACADEMY_RETURN):
 		get_tree().remove_meta(ACADEMY_RETURN)
 		walker.global_position = walker.get_parent().to_global(ACADEMY_STOP + Vector3(1.25,.04,-.48))
