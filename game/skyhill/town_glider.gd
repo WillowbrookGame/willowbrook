@@ -13,6 +13,7 @@ const EDGE := preload("res://game/skyhill/course_edge.gd")
 const CEILING := PRESENCE.MAX_Y - 1.0
 const CLEARANCE := 0.85
 const ROLL_TIME := 0.72
+const EDGE_INSET := 3.0
 const ACTION_RANGE := 2.4
 const FLIGHT_KEYS := [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_S, KEY_UP, KEY_DOWN]
 enum State { READY, ROLLING, FLYING, LANDING, RECOVERING, FADING }
@@ -37,6 +38,7 @@ var _pad_motion := Vector2.ZERO
 var _touch_motion := Vector2.ZERO
 var _touch_index := -1
 var _time := 0.0
+var _edge_drift := false
 var _old_physics := true
 var _rooftops: Array[AABB] = []
 var thermals: Array[WIND] = []
@@ -83,6 +85,7 @@ func setup(town: Node3D, deck: Node3D, hud: CanvasLayer) -> void:
 	_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(_info)
 	_edge.setup(top, self)
+	_edge.label.add_theme_font_size_override("font_size", 24)
 	var back := Button.new()
 	back.text = "Return to roof"
 	back.focus_mode = Control.FOCUS_NONE
@@ -183,6 +186,7 @@ func _start() -> void:
 	_glider.show()
 	_stick.visible = DisplayServer.is_touchscreen_available()
 	_hud.show()
+	_info.show()
 	_info.text = "Willow Bank â€¢ Taking off"
 	flight.reset(_parked.global_position, _spot.global_rotation.y)
 	_place()
@@ -257,10 +261,15 @@ func advance(delta: float) -> void:
 			if _time >= 0.85:
 				return_to_roof()
 		State.FADING:
+			if _edge_drift and not _edge.crossed:
+				flight.position += Vector3.FORWARD.rotated(Vector3.UP, flight.heading) * minf(flight.speed, 16.0) * delta
+				_place()
 			if _edge.tick(delta):
 				_glider.hide()
 				_player.global_position = _spot.to_global(Vector3(0, .09, 2.2))
 				_player.reset_physics_interpolation()
+				camera_pose(_town.camera, 0.0)
+				_town.camera.reset_physics_interpolation()
 			if not _edge.active:
 				_finish(_player.global_position)
 
@@ -322,14 +331,15 @@ func _step_air(delta: float) -> void:
 			_info.text = field.caption + " â€¢ Circle in the rising air to climb."
 		else:
 			_info.text = FLIGHT_HINT
-	var left := minf(ROUTES.WORLD_BOUNDS.x - absf(next.x), ROUTES.WORLD_BOUNDS.y - absf(next.z))
-	if left <= 3.0 or next.y < -1.5:
+	var forward := Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
+	var extents := ROUTES.WORLD_BOUNDS - Vector2.ONE * EDGE_INSET
+	if absf(next.x) >= extents.x or absf(next.z) >= extents.y:
+		_begin_return(true)
+		return
+	if next.y < -1.5:
 		return_to_roof()
 		return
-	var forward := Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
-	_edge.warn(left - 3.0, Vector3(-next.x / ROUTES.WORLD_BOUNDS.x, 0, -next.z / ROUTES.WORLD_BOUNDS.y).normalized(), forward)
-	if _edge.label.visible:
-		_edge.label.text = _edge.label.text.replace("toward Skyhill", "toward Town")
+	_update_edge_warning(next, forward, extents)
 	var wall := _ray(before, next)
 	if not wall.is_empty():
 		_crash("Watch out for buildings and trees!")
@@ -351,23 +361,39 @@ func _step_air(delta: float) -> void:
 		flight.begin_runout(contact, distance)
 		state = State.LANDING
 		_edge.label.hide()
+		_info.show()
 		_info.text = "Nice landing!"
 	_place()
+
+func _update_edge_warning(point: Vector3, heading: Vector3, extents: Vector2) -> void:
+	# Measure along the flight path, not toward the nearest wall. Flying parallel
+	# or turning away from a wall must not leave a stale warning on screen.
+	var east_west := (extents.x * signf(heading.x) - point.x) / heading.x if absf(heading.x) > 0.001 else INF
+	var north_south := (extents.y * signf(heading.z) - point.z) / heading.z if absf(heading.z) > 0.001 else INF
+	var inward := Vector3(-point.x / extents.x, 0, -point.z / extents.y).normalized()
+	_edge.warn(minf(east_west, north_south), inward, heading, "Town")
+	_info.visible = not _edge.label.visible
 
 func _crash(copy: String) -> void:
 	state = State.RECOVERING
 	_time = 0.0
 	_edge.label.hide()
+	_info.show()
 	_info.text = copy
 	flight.bank = .35
 	_place()
 
 func return_to_roof() -> void:
+	_begin_return(false)
+
+func _begin_return(from_edge: bool) -> void:
 	if not active() or state == State.FADING:
 		return
 	_gate.position.y = _gate_home
+	_edge_drift = from_edge
 	state = State.FADING
-	_info.text = "Heading back to Willow Bank..."
+	_info.show()
+	_info.text = "Course edge reached. Flying back to Willow Bank..." if from_edge else "Heading back to Willow Bank..."
 	_edge.start()
 
 func _place() -> void:

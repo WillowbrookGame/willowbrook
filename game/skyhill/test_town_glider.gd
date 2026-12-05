@@ -103,12 +103,40 @@ func run() -> void:
 	key(KEY_E)
 	for i in 53:
 		await physics_frame
+	# The warning reflects heading, not just distance to the nearest wall.
+	glider.flight.position = Vector3(55.0, 60.0, 0.0)
+	glider.flight.heading = -PI * .5 + .35
+	await physics_frame
+	await physics_frame
+	check(glider._edge.label.visible and glider._edge.label.text == "Turn back toward Town. <-" and not glider._info.visible, "The inbound left turn is clear and replaces the general hint")
+	glider.flight.heading = -PI * .5 - .35
+	await physics_frame
+	await physics_frame
+	check(glider._edge.label.visible and glider._edge.label.text.ends_with("->"), "Cue points right from the opposite approach")
+	if OS.get_cmdline_user_args().size() > 1 and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[1])
+	glider.flight.heading = PI * .5
+	await physics_frame
+	await physics_frame
+	check(not glider._edge.label.visible and glider._info.visible and glider.state == glider.State.FLYING, "Turning inland dismisses warning without resetting flight")
+	glider.flight.heading = 0.0
+	await physics_frame
+	await physics_frame
+	check(not glider._edge.label.visible, "Parallel flight does not warn about the nearby side wall")
 	glider.flight.position = Vector3(76.9, 87.0, 0.0)
 	glider.flight.heading = -PI * .5
 	for i in 4:
 		await physics_frame
-	check(glider.state == glider.State.FADING, "Flying past the Town boundary begins a return")
-	check(await wait_for_ready(town) and town.flight_deck.on_roof(town.player.global_position), "Boundary return restores roof")
+	check(glider.state == glider.State.FADING and not glider._edge.label.visible, "Flying past Town begins the cloud return")
+	var after_edge: Vector3 = glider.flight.position
+	for i in 18:
+		await physics_frame
+	check(glider.flight.position.x > after_edge.x + 2.0 and glider._edge.curtain.visible and not glider._edge.crossed, "The glider keeps moving while the cloud rolls in")
+	for i in 35:
+		await physics_frame
+	check(glider._edge.curtain.visible and glider._edge.crossed and town.flight_deck.on_roof(town.player.global_position), "Pilot position changes only under the cloud cover")
+	check(await wait_for_ready(town) and town.flight_deck.on_roof(town.player.global_position) and town.player.is_physics_processing(), "Boundary return restores controls on the roof")
 	var network := root.get_node("WillowbrookSession")
 	var other := {"id":22,"zone":"town","alias":"Other pilot","position":Vector3(0,20,0),"yaw":1.0,"moving":true,"grounded":false,"glide":[.1,-.4]}
 	network._receive_local([other],[])

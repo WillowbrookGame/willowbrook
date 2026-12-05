@@ -47,11 +47,11 @@ void fragment() {
 	curtain.material = material
 	curtain.hide()
 
-func warn(remaining: float, toward_course: Vector3, forward: Vector3) -> void:
+func warn(remaining: float, toward_course: Vector3, forward: Vector3, course := "Skyhill") -> void:
 	label.visible = remaining <= WARNING_RANGE and forward.dot(toward_course) < 0.25
 	if label.visible:
 		var arrow := " <-" if toward_course.dot(forward.cross(Vector3.UP)) < 0.0 else " ->"
-		label.text = "Turn back toward Skyhill." + arrow
+		label.text = "Turn back toward %s." % course + arrow
 
 func start() -> void:
 	if active:
