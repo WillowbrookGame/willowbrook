@@ -5,6 +5,8 @@ const COMPLETE := 3
 var passed := 0
 var licensed := false
 var _path: String
+var _complete: int
+var _section: String
 
 static func player_scope(tree: SceneTree, use_browser_profile: bool) -> String:
 	var scope := "local"
@@ -16,21 +18,23 @@ static func player_scope(tree: SceneTree, use_browser_profile: bool) -> String:
 				scope = "account:" + profile
 	return scope
 
-func _init(scope: String, save_path := "") -> void:
-	_path = save_path if not save_path.is_empty() else "user://skyhill-%s.cfg" % scope.sha256_text()
+func _init(scope: String, save_path := "", course := "skyhill", count := COMPLETE) -> void:
+	_complete = count
+	_section = course
+	_path = save_path if not save_path.is_empty() else "user://%s-%s.cfg" % [course, scope.sha256_text()]
 	for path in [_path, _path + ".bak"]:
 		var cfg := ConfigFile.new()
 		if cfg.load(path) != OK:
 			continue
-		var count: Variant = cfg.get_value("skyhill", "passed", -1)
-		var award: Variant = cfg.get_value("skyhill", "licensed", false)
-		if count is int and count >= 0 and count <= COMPLETE and award is bool and (not award or count == COMPLETE):
-			passed = count
+		var saved: Variant = cfg.get_value(_section, "passed", -1)
+		var award: Variant = cfg.get_value(_section, "licensed", false)
+		if saved is int and saved >= 0 and saved <= _complete and award is bool and (not award or saved == _complete):
+			passed = saved
 			licensed = award
 			break
 
 func can_try(lesson: int) -> bool:
-	return lesson >= 0 and lesson < COMPLETE and lesson <= passed
+	return lesson >= 0 and lesson < _complete and lesson <= passed
 
 func record_pass(lesson: int) -> bool:
 	if not can_try(lesson):
@@ -38,19 +42,19 @@ func record_pass(lesson: int) -> bool:
 	return lesson < passed or _commit(lesson + 1, licensed)
 
 func award_license() -> bool:
-	return not licensed and passed == COMPLETE and _commit(passed, true)
+	return not licensed and passed == _complete and _commit(passed, true)
 
 func _commit(count: int, award: bool) -> bool:
 	var cfg := ConfigFile.new()
-	cfg.set_value("skyhill", "passed", count)
-	cfg.set_value("skyhill", "licensed", award)
+	cfg.set_value(_section, "passed", count)
+	cfg.set_value(_section, "licensed", award)
 	var path := ProjectSettings.globalize_path(_path)
 	var temp := path + ".tmp"
 	var backup := path + ".bak"
 	if cfg.save(temp) != OK:
 		return false
 	var previous := ConfigFile.new()
-	var has_good: bool = previous.load(path) == OK and previous.get_value("skyhill", "passed", -1) == passed and previous.get_value("skyhill", "licensed", null) == licensed
+	var has_good: bool = previous.load(path) == OK and previous.get_value(_section, "passed", -1) == passed and previous.get_value(_section, "licensed", null) == licensed
 	if has_good and DirAccess.copy_absolute(path, backup) != OK:
 		return false
 	if DirAccess.rename_absolute(temp, path) != OK:

@@ -14,6 +14,11 @@ const INSTRUCTOR := preload("res://game/skyhill/flight_instructor.gd")
 const LICENSE_CELEBRATION := preload("res://game/skyhill/license_celebration.gd")
 const LESSON_RETURN_PAUSE := 1.65
 const COURSE_EDGE := preload("res://game/skyhill/course_edge.gd")
+const ACADEMY_RIDE := preload("res://game/jetpack/ride.gd")
+const ACADEMY_SCENE := preload("res://game/jetpack/academy.tscn")
+const ACADEMY_STOP := Vector3(-4.0,.03,4.06)
+const ACADEMY_VISIT := &"jetpack_academy_visit"
+const ACADEMY_RETURN := &"jetpack_park_return"
 enum State { DECK, FLYING, LANDING, MEADOW, CRASHED, RETURNING }
 const GROUND_CLEARANCE := 0.85
 const CRASH_TUMBLE_TIME := 0.65
@@ -87,6 +92,7 @@ var _paused := false
 var _pause_prompt := ""
 var _pause_action := ""
 var _edge := COURSE_EDGE.new()
+var _academy_ride := ACADEMY_RIDE.new()
 var _license: LICENSE
 var _instructor := INSTRUCTOR.new()
 var _celebration := LICENSE_CELEBRATION.new()
@@ -121,6 +127,14 @@ func _ready() -> void:
 	_pole_query.shape = _pole_wing
 	_pole_query.collision_mask = POLE_MASK
 	_on_deck()
+	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
+	if get_tree().has_meta(ACADEMY_RETURN):
+		get_tree().remove_meta(ACADEMY_RETURN)
+		walker.global_position = walker.get_parent().to_global(ACADEMY_STOP + Vector3(1.25,.04,-.48))
+		_camera_pose(1.0)
+		walker.reset_physics_interpolation()
+		camera.reset_physics_interpolation()
+		ACADEMY_RIDE.reveal(self)
 	if _town_visit:
 		_presence = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 		if is_instance_valid(_presence):
@@ -245,7 +259,7 @@ func _handle_pad(event: InputEvent) -> bool:
 
 func _input(event: InputEvent) -> void:
 	var viewport := get_viewport()
-	if _edge.active:
+	if _edge.active or _academy_ride.active:
 		if GAMEPAD.accepts(event):
 			_pad.update(event, true)
 		viewport.set_input_as_handled()
@@ -312,21 +326,40 @@ func _handle_deck_touch(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _walking_deck() -> bool:
-	return state == State.DECK
+	return state == State.DECK and not _academy_ride.active
+
+func _near_academy() -> bool:
+	return not walker.is_seated() and walker.global_position.distance_to(walker.get_parent().to_global(ACADEMY_STOP)) < 1.45
+
+func _visit_academy() -> void:
+	if not _license.licensed:
+		_open_instructor("Earn your hang-glider license to ride to the Jetpack Academy.",[["Got it",_leave_instructor]],"Jetpack Academy Cable Car")
+		return
+	_academy_ride.begin()
+	_flight_keys.clear()
+	_pad.suspend()
+	_clear_stick()
+	action.hide()
+	town_return.hide()
+	walk_stick.hide()
+	prompt.text = "Riding to the Jetpack Academy..."
 
 func _refresh_deck_hud() -> void:
 	if _instructor.panel.visible or _celebration.active:
 		return
+	var can_ride := _near_academy()
 	var can_launch: bool = walker.can_mount()
 	var can_talk: bool = not walker.is_seated() and walker.nearby_seat() == null and _instructor.nearby(walker)
 	var is_seated: bool = walker.is_seated()
 	var can_sit: bool = not can_launch and not can_talk and walker.nearby_seat() != null
-	var verb := "Stand up" if is_seated else ("Launch" if can_launch else ("Talk to instructor" if can_talk else "Sit"))
-	action.visible = can_launch or can_talk or is_seated or can_sit
+	var verb := "Ride to Jetpack Academy" if can_ride else ("Stand up" if is_seated else ("Launch" if can_launch else ("Talk to instructor" if can_talk else "Sit")))
+	action.visible = can_ride or can_launch or can_talk or is_seated or can_sit
 	action.text = _action_label(verb)
 	town_return.text = _action_label("Back to Town", "B", "R")
 	walk_stick.visible = _touch_seen and not is_seated
-	if is_seated:
+	if can_ride:
+		prompt.text = "Catch the cable car to the next ridge."
+	elif is_seated:
 		prompt.text = "Enjoy the view. Stand up when you’re ready to walk."
 	elif can_sit:
 		prompt.text = "Take a seat and enjoy the view."
@@ -381,7 +414,9 @@ func _action() -> void:
 		return
 	match state:
 		State.DECK:
-			if walker.can_mount():
+			if _near_academy():
+				_visit_academy()
+			elif walker.can_mount():
 				if _armed_lesson >= 0 or _license.licensed:
 					_launch(_armed_lesson)
 				else:
@@ -703,6 +738,18 @@ func _pole_wing_contact(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vec
 
 func _process(delta: float) -> void:
 	if _paused or _app_unfocused or _tab_hidden:
+		return
+	if _academy_ride.active:
+		var arrived := _academy_ride.tick(delta,camera)
+		if _academy_ride.docked: prompt.text = "Arrived at the Jetpack Academy"
+		walker.global_position = _academy_ride.cabin.global_position + Vector3.UP*ACADEMY_RIDE.RIDER_HEIGHT
+		if arrived:
+			var tree := get_tree()
+			tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"town":_town_visit,"cable_car":true})
+			if tree.change_scene_to_packed(ACADEMY_SCENE) != OK:
+				tree.remove_meta(ACADEMY_VISIT)
+				_academy_ride.cancel()
+				_on_deck()
 		return
 	if state == State.RETURNING and _edge.active:
 		flight.position += Vector3.FORWARD.rotated(Vector3.UP, flight.heading) * minf(flight.speed, 16.0) * delta
