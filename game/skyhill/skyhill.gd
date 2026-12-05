@@ -386,7 +386,6 @@ func _setup_fly_in() -> void:
 	_academy_ride.destination.add_child(_academy_pad)
 	_academy_pad.position = Vector3(0,.04,-3.59)
 	PACK_ART.pad(_academy_pad,Vector3.DOWN*.032,.91)
-	PACK_ART.words(_academy_pad,Vector3(0,.92,-.91),"JETPACK ACADEMY",.008)
 	if not (_own_pack or _own_glider): return
 	# Derive personal-flight ground from the visible terrain without changing
 	# the collision or precise touchdown planes for the scored training runs.
@@ -747,7 +746,9 @@ func _physics_process(delta: float) -> void:
 	if _walking_deck():
 		var walk := _walk_touch if touch_index >= 0 else movement
 		if not _step_personal_pack(delta,walk):
-			if _personal_walk: walker.personal_walk(delta,_view_axes(walk,_camera_yaw()))
+			if _personal_walk:
+				walker.personal_walk(delta,_view_axes(walk,_camera_yaw()))
+				if walker.global_position.y < -5.0 or not _inside_flight_boundary(walker.global_position): _on_deck()
 			else: walker.step(delta,walk)
 		_refresh_deck_hud()
 		return
@@ -1057,7 +1058,7 @@ func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 	var held := _pack_hold or _pad.jump_held() or _flight_keys.has(KEY_SPACE)
 	if not held: _pack_release = false
 	var burn := held and not _pack_release and _pack_fuel > 0.0
-	if not _pack_flying and (not burn or not walker.is_on_floor() or walker.is_seated()):
+	if not _pack_flying and (not burn or walker.is_seated()):
 		if walker.is_on_floor(): _pack_fuel = minf(1.0,_pack_fuel+delta*.65)
 		_update_personal_pack()
 		return false
@@ -1120,8 +1121,21 @@ func _camera_pose(weight: float) -> void:
 				var ideal := Transform3D(Basis.IDENTITY,eye).looking_at(aim).basis
 				camera.global_transform = Transform3D(camera.global_basis.orthonormalized().slerp(ideal,ease),eye)
 			return
-		camera.global_position = camera.global_position.lerp(point + Vector3(1.8, 3.7, 5.8), weight)
-		camera.look_at(point + Vector3(0.0, 0.9, -1.8), Vector3.UP)
+		var walk_offset := Vector3(1.8,3.7,5.8)
+		var open_approach := false
+		var aim := point+Vector3(0,.9,-1.8)
+		if is_instance_valid(_academy_pad) and _personal_walk:
+			var near_pad := 1.0-smoothstep(2.5,8.5,point.distance_to(_academy_pad.global_position))
+			# View the landing from its clear side, not through the gantry and cable.
+			var inboard := _academy_pad.global_basis*Vector3(4.25,2.55,-1.65)
+			open_approach = near_pad > .45
+			walk_offset = walk_offset.lerp(inboard,near_pad)
+			aim = aim.lerp(point+Vector3.UP*.94,near_pad)
+		var eye := camera.global_position.lerp(point+walk_offset,weight)
+		if eye.distance_squared_to(aim)>.004:
+			var ideal := Transform3D(Basis.IDENTITY,eye).looking_at(aim).basis
+			# This is a close landing; keep the pilot framed as the boom settles.
+			camera.global_transform = Transform3D(ideal if open_approach else camera.global_basis.orthonormalized().slerp(ideal,weight),eye)
 		return
 	var offset := Vector3(0.0, 3.25, 6.8)
 	var focus := Vector3(0.0, 0.8, -5.2)
