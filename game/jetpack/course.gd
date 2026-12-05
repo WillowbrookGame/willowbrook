@@ -3,7 +3,7 @@ extends RefCounted
 
 const LABELS := ["Lift & Land", "Hold a Hover", "Pad Hop", "Fuel Run", "Canyon Course", "Rescue Run"]
 const TIPS := [
-	"Hold Jump to rise above the marker. Release it and land back on the bullseye.",
+	"Hold Jump to rise above the marker. Release to descend. Fire a short burst to slow down before touching the bullseye.",
 	"Rise into the turquoise box and stay inside for three seconds. Then land on the bullseye.",
 	"Lift off and touch down on pad A, then take off again and land on pad B.",
 	"Cross the gap and land on the far pad with at least 15% fuel. Use short bursts.",
@@ -21,6 +21,9 @@ const MAIN := Rect2(-17,-21,34,34)
 const REMOTE := Rect2(-15,-53,30,21)
 const LAND_RADIUS := 2.05
 const CEILING := 23.0
+const GRAVITY := 9.8
+const MAX_SAFE_SINK := 4.9
+const BRAKE_HINT_HEIGHT := 4.0
 
 var lesson := -1
 var position := Vector3.ZERO
@@ -43,6 +46,15 @@ static func flat(point: Vector3) -> Vector2:
 static func platform(point: Vector3) -> bool:
 	return MAIN.has_point(flat(point)) or REMOTE.has_point(flat(point))
 
+# A HUD cue only: predict the impact if the player keeps coasting. No force
+# or speed correction is applied by this function.
+func needs_landing_brake() -> bool:
+	if finished or not airborne or fuel <= 0.0 or not platform(position):
+		return false
+	if position.y <= 0.0 or position.y > BRAKE_HINT_HEIGHT or velocity.y >= -1.0:
+		return false
+	return velocity.y * velocity.y + 2.0 * GRAVITY * position.y > MAX_SAFE_SINK * MAX_SAFE_SINK
+
 func begin(index: int) -> void:
 	lesson = index
 	position = HOME
@@ -62,7 +74,6 @@ func begin(index: int) -> void:
 func step(delta: float, move: Vector2, burn: bool) -> void:
 	if finished:
 		return
-	var floor_now := platform(position)
 	thrusting = burn and fuel > 0.0
 	if not airborne and not thrusting:
 		return
@@ -73,10 +84,7 @@ func step(delta: float, move: Vector2, burn: bool) -> void:
 	var lateral := Vector2(velocity.x,velocity.z).move_toward(speed + Vector2(wind,0), delta * (19.0 if not move.is_zero_approx() else 25.0))
 	velocity.x = lateral.x
 	velocity.z = lateral.y
-	velocity.y = clampf(velocity.y + (12.5 if thrusting else -9.8) * delta, -7.9, 6.25)
-	# Training suit's low-altitude landing assist only works over a platform with fuel remaining.
-	if not thrusting and fuel > 0.01 and floor_now and position.y < 1.65:
-		velocity.y = maxf(velocity.y, -3.1)
+	velocity.y = clampf(velocity.y + (12.5 if thrusting else -GRAVITY) * delta, -7.9, 6.25)
 	var before := position
 	position += velocity * delta
 	if position.y >= CEILING:
@@ -119,8 +127,8 @@ func _at(point: Vector3) -> bool:
 	return flat(position).distance_to(flat(point)) <= LAND_RADIUS
 
 func _touchdown() -> void:
-	if velocity.y < -4.9:
-		fail("That landing was a little hard. Keep some fuel for your landing assist.")
+	if velocity.y < -MAX_SAFE_SINK:
+		fail("That landing was too fast. Use a short boost as you come down to brake before touchdown.")
 		return
 	match lesson:
 		-1: succeed("Nice landing, pilot!")

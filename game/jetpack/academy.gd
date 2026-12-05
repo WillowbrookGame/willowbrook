@@ -29,9 +29,11 @@ var celebration := CELEBRATE.new()
 var walker: CharacterBody3D
 var camera: Camera3D
 var gear: Node3D
+var carried_drone: Node3D
 var hud: CanvasLayer
 var title: Label
 var hint: Label
+var descent: Label
 var fuel: ProgressBar
 var act: Button
 var back: Button
@@ -97,27 +99,19 @@ func _build_world() -> void:
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-53,-32,0)
 	sun.shadow_enabled = true
-	for rect: Rect2 in [COURSE.MAIN, COURSE.REMOTE]:
-		var p := rect.get_center()
-		ART.box(self,Vector3(p.x,-.22,p.y),Vector3(rect.size.x,.44,rect.size.y),ART.GRASS,true)
-		var rock := ART.cylinder(self,Vector3(p.x,-9.0,p.y),minf(rect.size.x,rect.size.y)*.65,17.5,ART.STONE,8.0)
-		rock.scale.z = rect.size.y / rect.size.x
-	ART.box(self,Vector3(-11,-.043,4),Vector3(9,.085,9),ART.INK)
-	ART.box(self,Vector3(-11,1.65,7.76),Vector3(8.2,3.3,.45),ART.INK,true)
-	ART.box(self,Vector3(-11,3.28,4),Vector3(8.9,.21,8.0),ART.TEAL)
-	ART.box(self,Vector3(-11,2.1,7.50),Vector3(6.4,.90,.09),Color("#79cad4"))
-	ART.words(self,Vector3(-11,3.9,3.8),"JETPACK ACADEMY",.014)
-	ART.words(self,Vector3(-11,2.15,3.7),"SKYHILL FLIGHT RESEARCH",.009)
-	for i in 13:
-		ART.box(self,Vector3(i*1.8-10.8,.017,-20.3),Vector3(.9,.034,.25),ART.GOLD)
-		ART.box(self,Vector3(i*1.8-10.8,.017,-32.8),Vector3(.9,.034,.25),ART.GOLD)
-	for p: Vector3 in [Vector3(-28,-10,-17),Vector3(30,-9,-29), Vector3(-47,-19,-52),Vector3(46,-17,-65),Vector3(21,-16,-76)]:
-		var peak := ART.cylinder(self,p,2.9,31,Color("#718a91"),12.5)
-		peak.rotate_z(.12 if p.x > 0 else -.16)
-	for p: Vector3 in [Vector3(-14,0,-19),Vector3(13,0,-17),Vector3(-13,0,-49),Vector3(12,0,-46)]:
-		ART.cylinder(self,p+Vector3.UP*1.0,.15,2.0,ART.INK)
-		for y: float in [1.85,2.42,2.95]:
-			ART.cylinder(self,p+Vector3.UP*y,3.1 - y*.7,1.75,Color("#4b7c68"),2.7 - y*.58)
+	ART.terrain(self,COURSE.MAIN,false)
+	ART.terrain(self,COURSE.REMOTE,true)
+	ART.hangar(self,Vector3(-11,0,4))
+	for z: float in [-20.3,-32.8]:
+		ART.model(self,ART.THRESHOLD,Vector3(0,0,z))
+	for p: Vector3 in [Vector3(-28,-10,-17),Vector3(30,-9,-29),Vector3(-47,-19,-52),Vector3(46,-17,-65),Vector3(21,-16,-76)]:
+		var crag := ART.model(self,ART.CRAG,p)
+		crag.scale = Vector3(1.4,1.8,1.5)
+		crag.rotation.y = p.z*.037
+	for p: Vector3 in [Vector3(-14,0,-19),Vector3(13,0,-17),Vector3(-13,0,-49),Vector3(12,0,-46),Vector3(13,0,-4),Vector3(-14,0,-14)]:
+		var tree := ART.model(self,ART.TREE,p)
+		tree.scale = Vector3.ONE*(.73 + fposmod(p.z*.133,.45))
+		tree.rotation.y = p.x*.31
 	for point: Vector3 in [COURSE.HOME,COURSE.PAD_A,COURSE.PAD_B,COURSE.DISTANT]:
 		ART.pad(self,point,2.3)
 	ride.setup(self,STATION,Vector3(16,-4,19),"SKYHILL CABLE CAR")
@@ -146,6 +140,9 @@ func _build_walker() -> void:
 	walker.equip(str(visit.get("avatar","")))
 	walker.set_walking(true)
 	gear = ART.pack(body)
+	carried_drone = ART.model(gear,ART.DRONE,Vector3(.42,.92,.16))
+	carried_drone.scale = Vector3.ONE*.55
+	carried_drone.hide()
 	gear.hide()
 	camera = Camera3D.new()
 	camera.fov = 63.0
@@ -178,6 +175,10 @@ func _build_hud() -> void:
 	fuel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	fuel.step = .1
 	column.add_child(fuel)
+	descent = Label.new()
+	descent.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_label(descent)
+	column.add_child(descent)
 	act = _button(Vector2(.5,1),Vector2(-105,-64),Vector2(210,48),"Interact",_interact)
 	back = _button(Vector2(1,1),Vector2(-126,-126),Vector2(114,44),"Skyhill",_back)
 	boost_button = _button(Vector2(1,1),Vector2(-104,-64),Vector2(92,48),"Boost",Callable())
@@ -318,6 +319,7 @@ func _physics_process(delta: float) -> void:
 			mode = Mode.FLY
 		if mode == Mode.FLY:
 			course.step(delta,_move(),burn)
+			carried_drone.visible = course.collected
 			walker.global_position = course.position
 			var lateral := Vector2(course.velocity.x,course.velocity.z)
 			if lateral.length_squared() > .3:
@@ -411,6 +413,7 @@ func _prepare(index: int, reset_input := true) -> void:
 	walker.velocity = Vector3.ZERO
 	walker.body.rotation.y = PI
 	gear.show()
+	carried_drone.hide()
 	_marker_code = "invalid"
 	_sync_markers()
 	_camera(1.0)
@@ -497,9 +500,7 @@ func _sync_markers() -> void:
 		5:
 			if not course.collected:
 				var drone := COURSE.DRONE + Vector3.UP*.75
-				ART.box(markers,drone,Vector3(.92,.29,.59),ART.GOLD)
-				for x: float in [-.65,.65]:
-					ART.cylinder(markers,drone+Vector3(x,.14,0),.26,.075,ART.ICE)
+				ART.model(markers,ART.DRONE,drone)
 				ART.words(markers,drone+Vector3.UP*.80,"HOVER TO RESCUE",.013)
 			else: ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS,"BRING DRONE HOME")
 
@@ -516,6 +517,11 @@ func _refresh() -> void:
 	boost_button.visible = not dialogue and (flying or mode == Mode.WALK and progress.licensed and _near(COURSE.HOME,2.2)) and _touch_seen
 	fuel.visible = flying
 	fuel.value = course.fuel*100.0
+	descent.visible = mode == Mode.FLY and course.velocity.y < -1.0
+	var braking := course.needs_landing_brake()
+	var boost := "A" if pad.device >= 0 else ("Boost" if _touch_seen else "Space")
+	descent.add_theme_color_override("font_color",Color("#ffd377") if braking else Color("#d3f4eb"))
+	descent.text = ("Brake! Pulse " + boost + " before touchdown   |   " if braking else "") + "Descent %.1f m/s" % -course.velocity.y
 	title.text = "Jetpack Academy   |   %d / 6 passed" % progress.passed
 	if mode == Mode.RIDING:
 		hint.text = "Riding back to Skyhill..."

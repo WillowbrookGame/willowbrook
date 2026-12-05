@@ -1,113 +1,109 @@
 extends RefCounted
-const INK := Color("#20394e")
-const TEAL := Color("#168c91")
-const GOLD := Color("#ffd269")
-const STONE := Color("#647c86")
-const GRASS := Color("#759c69")
-const ICE := Color("#9dfff3")
+## Blender visual scenes with independent collision and procedural HUD/VFX.
 
-static func part(host: Node3D, mesh: Mesh, at: Vector3, color: Color, glow := false) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = .73
-	material.emission_enabled = glow
-	material.emission = color
-	material.emission_energy_multiplier = .48
-	node.mesh = mesh
-	node.material_override = material
+const INK := Color("#20394e")
+const ICE := Color("#9dfff3")
+const HANGAR := preload("res://game/jetpack/art/research-hangar.glb")
+const GONDOLA := preload("res://game/jetpack/art/glass-gondola.glb")
+const TERMINAL := preload("res://game/jetpack/art/cable-terminal.glb")
+const PACK := preload("res://game/jetpack/art/pilot-jetpack.glb")
+const PAD := preload("res://game/jetpack/art/landing-pad.glb")
+const GATE := preload("res://game/jetpack/art/course-gate.glb")
+const DRONE := preload("res://game/jetpack/art/survey-drone.glb")
+const TREE := preload("res://game/jetpack/art/ridge-pine.glb")
+const ACADEMY_RIDGE := preload("res://game/jetpack/art/academy-ridge.glb")
+const FAR_RIDGE := preload("res://game/jetpack/art/far-ridge.glb")
+const CRAG := preload("res://game/jetpack/art/distant-crag.glb")
+const THRESHOLD := preload("res://game/jetpack/art/landing-threshold.glb")
+
+static func model(host: Node3D, asset: PackedScene, at: Vector3) -> Node3D:
+	var node := asset.instantiate() as Node3D
 	host.add_child(node)
 	node.position = at
 	return node
 
-static func box(host: Node3D, at: Vector3, size: Vector3, color: Color, solid := false) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var node := part(host, mesh, at, color)
-	if solid:
-		var body := StaticBody3D.new()
-		var collision := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = size
-		collision.shape = shape
-		host.add_child(body)
-		body.position = at
-		body.add_child(collision)
-	return node
+static func collider(host: Node3D, at: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	host.add_child(body)
+	body.position = at
+	body.add_child(collision)
 
-static func cylinder(host: Node3D, at: Vector3, radius: float, height: float, color: Color, bottom := -1.0) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius if bottom < 0.0 else bottom
-	mesh.height = height
-	mesh.radial_segments = 36
-	return part(host, mesh, at, color)
+static func terrain(host: Node3D, rect: Rect2, far: bool) -> void:
+	var p := rect.get_center()
+	model(host, FAR_RIDGE if far else ACADEMY_RIDGE, Vector3(p.x,0,p.y))
+	collider(host,Vector3(p.x,-.22,p.y), Vector3(rect.size.x,.44,rect.size.y))
 
-static func words(host: Node3D, at: Vector3, caption: String, pixels := .014) -> Label3D:
+static func hangar(host: Node3D, at: Vector3) -> void:
+	model(host,HANGAR,at)
+	collider(host,at + Vector3(0,1.50,-3.70),Vector3(8.60,3.00,.36))
+	for x: float in [-4.12,4.12]:
+		collider(host,at+Vector3(x,1.40,0),Vector3(.20,2.80,7.45))
+	words(host,at+Vector3(0,2.72,3.94),"JETPACK ACADEMY",.013,false)
+
+static func words(host: Node3D, at: Vector3, caption: String, pixels := .014, billboard := true) -> Label3D:
 	var label := Label3D.new()
 	label.text = caption
 	label.font_size = 44
 	label.outline_size = 8
 	label.pixel_size = pixels
 	label.modulate = Color("#fff5cb")
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED if billboard else BaseMaterial3D.BILLBOARD_DISABLED
 	host.add_child(label)
 	label.position = at
 	return label
 
+static func fx_cylinder(host: Node3D, at: Vector3, radius: float, height: float, color: Color, bottom: float) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = bottom
+	mesh.height = height
+	mesh.radial_segments = 12
+	var node := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = color != INK
+	mat.emission = color
+	mat.emission_energy_multiplier = .5
+	node.mesh = mesh
+	node.material_override = mat
+	host.add_child(node)
+	node.position = at
+	return node
+
 static func span(host: Node3D, a: Vector3, b: Vector3, radius: float, color: Color) -> void:
-	var mesh := cylinder(host, (a + b) * .5, radius, a.distance_to(b), color)
-	mesh.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
+	var mesh := fx_cylinder(host,(a+b)*.5,radius,a.distance_to(b),color,radius)
+	mesh.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
 
 static func marker(host: Node3D, at: Vector3, radius: float, caption: String, air := false) -> Node3D:
 	var group := Node3D.new()
 	host.add_child(group)
 	group.position = at
-	var hoop := TorusMesh.new()
-	hoop.inner_radius = radius - .11
-	hoop.outer_radius = radius + .11
-	var ring := part(group, hoop, Vector3.ZERO if air else Vector3.UP * .10, GOLD, true)
-	if air:
-		ring.rotate_x(PI * .5)
-	words(group, Vector3.UP * (radius + .37 if air else .64), caption, .011)
+	var ring := model(group,GATE,Vector3.ZERO if air else Vector3.UP*.12)
+	ring.scale = Vector3(radius,.8 if air else .28,radius)
+	if air: ring.rotate_x(PI*.5)
+	words(group,Vector3.UP*(radius+.37 if air else .64),caption,.011)
 	return group
 
 static func pad(host: Node3D, at: Vector3, size: float) -> void:
-	cylinder(host, at + Vector3.UP * .015, size, .03, INK)
-	cylinder(host, at + Vector3.UP * .036, size * .80, .013, TEAL)
-	cylinder(host, at + Vector3.UP * .049, size * .49, .013, INK)
-	cylinder(host, at + Vector3.UP * .061, size * .23, .013, GOLD)
+	model(host,PAD,at).scale = Vector3(size,1,size)
 
 static func station(host: Node3D, at: Vector3, caption: String) -> void:
-	for x: float in [-1.69,1.69]:
-		box(host, at + Vector3(x,1.48,0), Vector3(.16,3.05,.18), INK)
-	box(host, at + Vector3(0,3.04,0), Vector3(3.62,.16,.18), INK)
-	words(host, at + Vector3(0,3.48,0), caption, .011)
+	model(host,TERMINAL,at)
+	words(host,at+Vector3(0,3.16,.43),caption,.010,false)
 
 static func cabin(host: Node3D, at: Vector3) -> Node3D:
-	var frame := Node3D.new()
-	host.add_child(frame)
-	frame.position = at
-	box(frame, Vector3(0,.05,0), Vector3(2.35,.19,1.75), INK)
-	box(frame, Vector3(0,2.19,0), Vector3(2.45,.19,1.80), TEAL)
-	box(frame, Vector3(0,2.61,0), Vector3(.20,.85,.21), INK)
-	for x: float in [-1.14, 1.14]:
-		for z: float in [-.78, .78]:
-			box(frame, Vector3(x,1.12,z), Vector3(.12,2.04,.11), INK)
-		var glass := box(frame, Vector3(x,1.12,0), Vector3(.055,1.84,1.54), Color(.49,.91,.93,.28))
-		(glass.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for z: float in [-.80,.80]:
-		box(frame, Vector3(0,.22,z), Vector3(2.30,.35,.075), GOLD)
-	return frame
+	return model(host,GONDOLA,at)
 
 static func pack(host: Node3D) -> Node3D:
 	var gear := Node3D.new()
 	host.add_child(gear)
-	box(gear, Vector3(0,.94,-.30), Vector3(.41,.52,.27), INK)
-	for x: float in [-.24,.24]:
-		cylinder(gear, Vector3(x,.92,-.39), .13, .66, TEAL)
-		cylinder(gear, Vector3(x,.62,-.39), .105, .13, INK)
-		var exhaust := cylinder(gear, Vector3(x,.39,-.39), .092, .38, ICE, .025)
+	model(gear,PACK,Vector3.ZERO)
+	for x: float in [-.245,.245]:
+		var exhaust := fx_cylinder(gear,Vector3(x,.30,-.34),.086,.39,ICE,.013)
 		exhaust.name = "Exhaust" + ("L" if x < 0 else "R")
 		exhaust.hide()
 	return gear

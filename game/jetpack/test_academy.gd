@@ -85,6 +85,11 @@ func run() -> void:
 	guide(cannot,Vector3(0,.45,0),1.3)
 	guide(cannot,Vector3(0,-1,0),3.0,true)
 	check(cannot.finished and not cannot.passed,"A tiny hop cannot pass Lift & Land")
+	var hop := COURSE.new()
+	hop.begin(-1)
+	for tick in 12: hop.step(DT,Vector2.ZERO,true)
+	for tick in 180: hop.step(DT,Vector2.ZERO,false)
+	check(hop.finished and hop.passed and hop.peak < 1.0,"A low hop can coast down safely")
 	LINK.enter(self,"female-e")
 	await scene_changed
 	var park := current_scene
@@ -135,8 +140,29 @@ func run() -> void:
 	key(KEY_SPACE,true)
 	await wait_frames(49)
 	key(KEY_SPACE,false)
-	await wait_frames(225)
-	check(academy.progress.passed == 1 and not academy.progress.licensed,"Space boosts, releasing coasts down, actual bullseye pass persists")
+	var cue_seen := false
+	for tick in 225:
+		cue_seen = cue_seen or academy.course.needs_landing_brake()
+		await wait_frames(1)
+	check(cue_seen,"A rapid descent over the pad gives a manual braking cue")
+	check(academy.course.finished and not academy.course.passed and academy.course.result.contains("too fast") and academy.progress.passed == 0,"Coasting from high up crashes even on the bullseye with plenty of fuel")
+	tap(JOY_BUTTON_A)
+	key(KEY_SPACE,true)
+	await wait_frames(49)
+	key(KEY_SPACE,false)
+	for tick in 165:
+		if academy.course.velocity.y < -5.5 and academy.course.position.y <= 1.95:
+			break
+		await wait_frames(1)
+	check(academy.course.airborne and not academy.course.finished and academy.course.velocity.y < -5.5,"Repeat the same flight and catch the fast descent before touchdown")
+	var fuel_before_braking: float = academy.course.fuel
+	key(KEY_SPACE,true)
+	for tick in 40:
+		if academy.course.finished: break
+		await wait_frames(1)
+	key(KEY_SPACE,false)
+	await wait_frames(65)
+	check(academy.course.fuel < fuel_before_braking and academy.progress.passed == 1 and not academy.progress.licensed,"A timely manual Space burst slows touchdown and saves the bullseye pass")
 	for i in range(1,6):
 		if i == 1:
 			tap(JOY_BUTTON_DPAD_DOWN)
