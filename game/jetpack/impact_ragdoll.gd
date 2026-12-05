@@ -12,6 +12,9 @@ const HIP_L := 4
 const HIP_R := 5
 
 var skeleton: Skeleton3D
+var worn_pack: Node3D
+var _pack_from_torso := Transform3D.IDENTITY
+var _pack_before_fall := Transform3D.IDENTITY
 var active := false
 var points: Array[Vector3] = []
 var previous: Array[Vector3] = []
@@ -38,7 +41,7 @@ func bind(avatar: Node3D) -> void:
 			return
 		bones.append(id)
 
-func begin(floor_height: float, forward: Vector3, impact: Vector3) -> void:
+func begin(floor_height: float, forward: Vector3, impact: Vector3, pack: Node3D = null) -> void:
 	if not is_instance_valid(skeleton) or bones.size() != PARTS.size():
 		return
 	active = true
@@ -56,6 +59,11 @@ func begin(floor_height: float, forward: Vector3, impact: Vector3) -> void:
 		var pose := skeleton.global_transform * skeleton.get_bone_global_pose(id)
 		rest.append(pose)
 		points.append(pose.origin)
+	worn_pack = pack
+	if is_instance_valid(worn_pack):
+		# Keep the same fit relative to the animated torso, including scale.
+		_pack_before_fall = worn_pack.transform
+		_pack_from_torso = rest[PELVIS].affine_inverse() * worn_pack.global_transform
 	var model_scale: float = skeleton.global_basis.x.length()
 	var directions := [Vector3.ZERO,Vector3.UP,Vector3.RIGHT,Vector3.LEFT,Vector3.DOWN,Vector3.DOWN]
 	var lengths := [0.0,.150,.242,.242,.154,.154]
@@ -140,7 +148,10 @@ func _apply_pose() -> void:
 			var goal := (points[_tip(i)]-points[i]).normalized()
 			if goal.length_squared() > .5:
 				basis = Basis(Quaternion(from,goal)) * basis
-		skeleton.set_bone_global_pose(bones[i],to_model * Transform3D(basis,points[i]))
+		var pose := Transform3D(basis,points[i])
+		skeleton.set_bone_global_pose(bones[i],to_model * pose)
+		if i == PELVIS and is_instance_valid(worn_pack):
+			worn_pack.global_transform = pose * _pack_from_torso
 
 func reset() -> void:
 	if active and is_instance_valid(skeleton):
@@ -149,4 +160,7 @@ func reset() -> void:
 			skeleton.set_bone_pose_position(bones[i],pose.origin)
 			skeleton.set_bone_pose_rotation(bones[i],pose.basis.get_rotation_quaternion())
 			skeleton.set_bone_pose_scale(bones[i],pose.basis.get_scale())
+	if is_instance_valid(worn_pack):
+		worn_pack.transform = _pack_before_fall
+	worn_pack = null
 	active = false

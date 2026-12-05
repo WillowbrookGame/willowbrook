@@ -455,7 +455,7 @@ func _physics_process(delta: float) -> void:
 			if course.finished:
 				if course.hard_landing:
 					var forward: Vector3 = walker.body.global_basis.z.normalized()
-					impact_ragdoll.begin(course.position.y,forward,course.impact_velocity)
+					impact_ragdoll.begin(course.position.y,forward,course.impact_velocity,gear)
 				mode = Mode.RESULT
 				_result_left = KNOCKDOWN_PAUSE if course.hard_landing else .88
 				_clear_controls()

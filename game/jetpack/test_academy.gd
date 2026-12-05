@@ -246,15 +246,27 @@ func run() -> void:
 	key(KEY_SPACE,false)
 	var cue_seen := false
 	var fall_seen := false
+	var pack_mounted := true
+	var pack_tilted := false
+	var pack_fit := Transform3D.IDENTITY
+	var flight_pack_pose: Transform3D = academy.gear.transform
 	for tick in 275:
 		cue_seen = cue_seen or academy.course.needs_landing_brake()
 		if academy.mode == academy.Mode.RESULT and academy.impact_ragdoll.active and not academy.coach.panel.visible:
-			var loose_up: Vector3 = academy.impact_ragdoll._frame().y
+			var rag = academy.impact_ragdoll
+			var chest: Transform3D = rag.skeleton.global_transform * rag.skeleton.get_bone_global_pose(rag.bones[rag.PELVIS])
+			var pack_now: Transform3D = chest.affine_inverse() * academy.gear.global_transform
+			if rag.elapsed <= DT*1.1:
+				pack_fit = pack_now
+			pack_mounted = pack_mounted and pack_now.is_equal_approx(pack_fit) and academy.gear.visible
+			pack_tilted = pack_tilted or absf(academy.gear.global_basis.y.normalized().dot(Vector3.UP)) < .55
+			var loose_up: Vector3 = rag._frame().y
 			if absf(loose_up.dot(Vector3.UP)) < .55:
 				fall_seen = true
 		if academy.coach.panel.visible: break
 		await wait_frames(1)
 	check(fall_seen and academy.coach.panel.visible and not academy.impact_ragdoll.active,"Hard landing ragdolls the pilot before restoring the walking rig")
+	check(pack_mounted and pack_tilted and academy.gear.transform.is_equal_approx(flight_pack_pose) and not academy.gear.visible,"Pack follows the torso through the fall and resets for the next flight")
 	check(cue_seen,"A rapid descent over the pad gives a manual braking cue")
 	check(academy.course.finished and not academy.course.passed and academy.course.result.contains("too fast") and academy.progress.passed == 0,"Coasting from high up crashes even on the bullseye with plenty of fuel")
 	tap(JOY_BUTTON_A)
