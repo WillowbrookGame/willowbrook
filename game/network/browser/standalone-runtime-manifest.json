@@ -94,12 +94,12 @@
       "sha256": "b6ea2c913c8509fb000e427b2458be7a328b13e484189f1d842a841552c48707"
     },
     "public/starter-quests.js": {
-      "bytes": 1622,
-      "sha256": "8e80dbc1d667ca1ed7a86cb453a03e00505a89e3c06ebf35752f54c883be4b31"
+      "bytes": 1424,
+      "sha256": "34a812b9138c061c6deb9550ebddf79b80a27dd8ff9f6e4ab06d35e5cbf57c4e"
     },
     "public/town-layout.js": {
-      "bytes": 1998,
-      "sha256": "5d6f9ac26480433b3b1037351b196932236ce360cecd85758c3889f57c851152"
+      "bytes": 1985,
+      "sha256": "cdc916743840833a12c9d0fe3639a2c0b124cc863105361e1ddbc8dc0a1e847b"
     },
     "public/vendor/hoops88/LICENSE": {
       "bytes": 1108,
@@ -194,8 +194,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 56705,
-      "sha256": "2ba318d29f9df6d5fd1b7def7dcdc0649e6df7ee724337e538ef9fb47aca2fd9"
+      "bytes": 56711,
+      "sha256": "c319d471c60bd1c472016a426b303fa5ff66cdcb7beb84b61e3e511e628ec5af"
     }
   }
 }

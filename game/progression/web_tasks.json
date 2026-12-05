@@ -617,32 +617,6 @@
     "interiorBusiness": "store"
   },
   "starterQuests": {
-    "cafe": {
-      "id": "cafe",
-      "label": "Serve a cafe snack",
-      "reward": 1,
-      "cooldownMs": 60000,
-      "steps": [
-        {
-          "id": "collect",
-          "label": "Collect a snack tray",
-          "x": 16,
-          "z": 20.6,
-          "interiorBusiness": "cafe",
-          "radius": 1.7,
-          "durationMs": 2000
-        },
-        {
-          "id": "serve",
-          "label": "Serve the snack",
-          "x": 18.5,
-          "z": 23.5,
-          "interiorBusiness": "cafe",
-          "radius": 1.7,
-          "durationMs": 2000
-        }
-      ]
-    },
     "store": {
       "id": "store",
       "label": "Stock the town store",

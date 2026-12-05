@@ -35,6 +35,8 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 						_state = merged
 						if _state.work.get("name") == "cafe":
 							_state.work = {} # Retired shift; leave earned Stars and history intact.
+						if _state.starter.run.get("name") == "cafe":
+							_state.starter.run = {} # The snack tray activity no longer exists.
 						break
 
 
@@ -153,7 +155,6 @@ func starter_checklist(now: float = -1.0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var t := _time(now)
 	var hints := {
-		"cafe":"Find the snack tray in Sunny Cafe.",
 		"store":"Find the stock box inside Town Store.",
 		"park":"Find litter on the path west of the fountain.",
 		"garden":"Find the watering can at the southeast garden."
@@ -219,7 +220,7 @@ func hire(name: String, zone: String, at: Vector3) -> Dictionary:
 	if not _within(zone,at,_data.employerSites[_data.jobEmployer[name]]):
 		return _result(false,"Visit the workplace employer to get hired.")
 	if not starter_eligible():
-		return _result(false,"Finish the four starter activities first: cafe, store, park, and garden.")
+		return _result(false,"Finish the three starter activities first: store, park, and garden.")
 	if memberships().has(name):
 		return _result(false,"You're already hired for this job.")
 	var next := snapshot()
@@ -464,8 +465,13 @@ func advance(zone: String, at: Vector3, now: float = -1.0) -> Dictionary:
 		next.starter.rewarded[id] = t
 		_add_star_reward(next,reward)
 	var text := "Activity complete! +%d %s." % [reward,"star" if reward == 1 else "stars"] if reward else "Activity complete! Its star reward is still resting."
-	if first_time and not starter_eligible() and next.starter.completed.size() == _data.starterQuests.size():
-		text += " You can now get hired!"
+	if first_time and not starter_eligible():
+		var all_done := true
+		for starter_id: String in _data.starterQuests:
+			if not next.starter.completed.has(starter_id):
+				all_done = false
+				break
+		if all_done: text += " You can now get hired!"
 	return _persist(next,text)
 
 

@@ -43,11 +43,11 @@ func _run() -> void:
 	for row: Dictionary in room.art.public_seats:
 		var chair: Node3D = row.chair
 		if not expect(_hit(space,chair.global_position) == chair.get_node("SolidBody"),"A Cafe chair is missing its collider"): return
-	for key: String in ["PastryCounter","BackLeftTable","FrontLeftTable","BackRightTable","FrontRightTable","LeftPlant","RightPlant"]:
+	for key: String in ["BackLeftTable","FrontLeftTable","BackRightTable","FrontRightTable","LeftPlant","RightPlant"]:
 		var fixture: Node3D = art.get_node(key)
 		if not expect(_hit(space,fixture.global_position) == fixture.get_node("SolidBody"),"A Cafe fixture is missing its collider: "+key): return
-	if not expect(art.has_node("FrontLeftTable/FrontLeftCoffee/Model") and art.has_node("PastryCounter/MiddlePastry/Model") and art.has_node("MenuBoard/MenuBoardText"),"Food props or menu text are not attached to their fixture"): return
-	if not expect(not art.has_node("JobStations") and room.job_art.props.is_empty() and room.job_art.starter_markers.size() == 2,"Retire the original Cafe tables without removing starter quest markers"): return
+	if not expect(art.has_node("FrontLeftTable/FrontLeftCoffee/Model") and art.has_node("MenuBoard/MenuBoardText"),"Food props or menu text are not attached to their fixture"): return
+	if not expect(not art.has_node("PastryCounter") and not art.has_node("JobStations") and room.job_art.props.is_empty() and room.job_art.starter_markers.is_empty(),"The snack table (including its collider) and both starter cues are gone"): return
 	if not expect(is_instance_valid(room._world.assets.PrepCounter) and is_instance_valid(room._world.assets.ServiceCounter),"The new physical kitchen is present"): return
 	var edited := "--relocated" in OS.get_cmdline_user_args()
 	var seat: Node3D = art.get_node("FrontLeftInnerChair")
@@ -68,7 +68,7 @@ func _run() -> void:
 	if not expect(map.changing,"Cafe exit did not return to Town"): return
 	await scene_changed
 	if not expect(current_scene.player.position.is_equal_approx(door+Vector3(0,.04,-2.0)),"Cafe Town return moved"): return
-	print("PASS: Cafe doors, eight seats, cushion/facing, furniture, new kitchen, retired job stations, and starter markers.")
+	print("PASS: Cafe doors, eight seats, cushion/facing, furniture, new kitchen, no legacy snack stations or table.")
 	quit(0)
 
 func _hit(space: PhysicsDirectSpaceState3D, point: Vector3) -> Object:

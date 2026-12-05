@@ -22,7 +22,6 @@ func _run() -> void:
 	if not await _check_recycling_bin(): return
 	var profile: RefCounted = current.profile
 	var checks := [
-		["cafe",Vector3(0,0,-3.4),Vector3(2.5,0,-.5)],
 		["store",Vector3(3,0,2),Vector3(3.7,0,-.5)],
 		["town",Vector3(11,0,-24),Vector3(20,0,-27)],
 		["town",Vector3(18.5,0,47),Vector3(21.5,0,51)]
@@ -36,14 +35,14 @@ func _run() -> void:
 			await scene_changed
 			current = current_scene
 		if not require(is_same(current.profile,profile),"Scene change lost the persistent profile"): return
-	if not require(profile.get_stars()==5 and profile.starter_eligible(),"Completing the four room/town activities didn't pay and unlock hiring"): return
+	if not require(profile.get_stars()==4 and profile.starter_eligible(),"Completing the three room/town activities didn't pay and unlock hiring"): return
 
 	current.player.position = Vector3(24,.04,-26)
 	if not require(current._interaction_text().contains("Mayor"),"Mayor action missing, possibly shadowed by another interaction"): return
 	current._interact()
 	if not require(profile.memberships().has("park"),"Interacting with the Mayor did not hire player"): return
 	if not _shift(): return
-	if not require(profile.get_stars()==8,"Entry park job didn't pay 3 stars"): return
+	if not require(profile.get_stars()==7,"Entry park job didn't pay 3 stars"): return
 
 	if not await _door("library"): return
 	current.player.position = Vector3(0,.04,1.2)
@@ -62,19 +61,19 @@ func _run() -> void:
 		var button := _find_button(ui.fields,"Pay remaining %d stars" % cost)
 		if not require(button != null and not button.disabled,"Tier %d pay button unavailable" % (i+1)): return
 		button.pressed.emit()
-		if not require(profile.get_stars() == 8 and profile.work_reward("park") == rewards[i] and profile.work_reward("vet") == 3,"Tier %d tuition/pay was not applied just to this job" % (i+1)): return
+		if not require(profile.get_stars() == 7 and profile.work_reward("park") == rewards[i] and profile.work_reward("vet") == 3,"Tier %d tuition/pay was not applied just to this job" % (i+1)): return
 	ui.close_modal()
 	current.go_to_town()
 	await scene_changed
 	current = current_scene
 	if not _shift(): return
-	if not require(current.profile.get_stars()==18,"Post-education park shift didn't pay advertised 10 stars"): return
+	if not require(current.profile.get_stars()==17,"Post-education park shift didn't pay advertised 10 stars"): return
 	if not _start_outdoor("nursery",Vector3(-23,0,46.6),Vector3(-23,0,50),[
 		Vector3(-25.5,0,47),Vector3(-20.5,0,50),Vector3(-25.5,0,53),Vector3(-23,0,52.2)]): return
 	if not _start_outdoor("singing",Vector3(49,0,-47.5),Vector3(54,0,-46),[
 		Vector3(52,0,-48),Vector3(54,0,-48),Vector3(56,0,-48),Vector3(54,0,-49.5)]): return
-	if not require(current.profile.get_stars()==24,"Entry nursery and singing jobs didn't pay 3 stars each"): return
-	print("PASS: actual town and business scenes share profile; four starter routes, Mayor hiring and all three outdoor shifts, Librarian UI purchases all tiers, top-tier shift pays 10")
+	if not require(current.profile.get_stars()==23,"Entry nursery and singing jobs didn't pay 3 stars each"): return
+	print("PASS: actual town and business scenes share profile; three starter routes, Mayor hiring and all three outdoor shifts, Librarian UI purchases all tiers, top-tier shift pays 10")
 	quit()
 
 func _check_recycling_bin() -> bool:
