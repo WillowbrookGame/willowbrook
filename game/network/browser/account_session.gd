@@ -1,6 +1,7 @@
 extends "res://game/network/browser/browser_session.gd"
 ## Isolated account-backed browser preview. Guest/canonical browser build retains its original adapter.
 const SESSION_KEY := "willowbrook-account-preview-session"
+var skyhill_progress_scope := ""
 const TOWN_HUD_FIT = preload("res://game/hud_fit.gd")
 const TOWN_SCENE := "res://game/town.tscn"
 const HUNT = preload("res://game/scavenger/client.gd")
@@ -457,6 +458,7 @@ func _on_web_message(message: Dictionary) -> void:
 			_reconnect_at = 0
 			_auto_resume_active = false
 			_store_token(token)
+			skyhill_progress_scope = String(message.get("id", ""))
 			_hide_enabled = message.get("hideSeekEnabled") == true
 			_home_visits = message.get("homeVisits") == true
 			_character = AVATAR_CATALOG.sanitize(message.get("character"))

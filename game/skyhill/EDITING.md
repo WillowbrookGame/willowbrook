@@ -27,3 +27,10 @@ Automated check:
     godot --headless --path . --script res://game/skyhill/test_skyhill_presence.gd
     godot --headless --path . --script res://game/skyhill/test_skyhill_scenic_loop.gd
     godot --headless --path . --script res://game/skyhill/test_skyhill_goals.gd
+
+### Flight instructor and training
+- Players on the launch deck speak to the instructor before mounting; trying the glider first opens a reminder. Start with a ring-free bullseye landing, the only lesson that shows or scores the target. Next are the six Meadow Rings and eight Ridge Rings, each requiring a touchdown and full stop on the marked runway after all rings. Only the chosen trail is visible in training. The beginner launch is raised one meter so a straight, level glide stops on the existing target.
+- A landing or crash returns the player to the instructor. Passes are monotonic and can be retried. The first final pass awards the license using the original skateboard level-up jingle, arm raise, and zoom. The license unlocks unrestricted flight in Skyhill Park without another instructor visit, not the Town glider. A licensed crash or edge return puts the pilot back on the deck without a lesson dialogue.
+- Training saves locally on the device/browser, scoped to the signed-in profile when available. Progress is not synchronized across devices. No wallet, Stars, or remote gameplay state is changed.
+- The flight ceiling is 87 m; only upward movement stops. Near the horizontal edge, the HUD supplies a turn-back warning. Crossing it triggers a brief cloud transition to the deck, with a retry if the player was taking a lesson.
+- Run the headless Godot scripts under this folder, particularly test_skyhill_license.gd and test_skyhill_ceiling.gd. The license test flies all three courses with the real flight model.

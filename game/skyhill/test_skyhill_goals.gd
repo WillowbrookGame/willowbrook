@@ -27,14 +27,15 @@ func _run() -> void:
 	var late: Node3D = goals.routes[0][2]
 	check(not goals.step_segment(late.global_position+Vector3.BACK, late.global_position+Vector3.FORWARD),"Skipping a ring does not skip the sequence")
 	check(goals.find_children("*","CollisionObject3D",true,false).is_empty() and level.landing_target.find_children("*","CollisionObject3D",true,false).is_empty(),"Goals must not participate in collision")
-	check(goals.routes[0][0].visible and goals.routes[0][1].visible and not goals.routes[0][2].visible,"Only the next rings should be drawn")
+	check(not goals.routes[0][0].visible and not goals.routes[1][0].visible, "No rings are drawn before a lesson")
 	level._launch()
+	check(goals.routes[0][0].visible and goals.routes[0][1].visible and not goals.routes[0][2].visible, "Only the next rings should be drawn")
 	for _i in 1200:
 		if level.state == level.State.MEADOW:
 			break
 		level.step_flight(DT,0.0)
 	check(level.state == level.State.MEADOW and goals.next == [2,0], "Hands-off flight should land cleanly and clear only the first two teal rings; " + goals.progress_line())
-	check(goals.landing_text == "Great landing!" and not goals.firework.visible, "Hands-off flight stops outside the bullseye and still earns Great")
+	check(goals.landing_text == "Nice landing!" and not goals.firework.visible, "Free flight receives a generic landing message")
 	level._on_deck()
 	level._launch()
 	var max_steer := 0.0
@@ -58,13 +59,13 @@ func _run() -> void:
 	for case in [[4.0,"Bullseye landing!"],[4.1,"Great landing!"],[9.0,"Great landing!"],[9.1,"Nice landing!"]]:
 		goals.score_landing(center+Vector3.RIGHT*float(case[0])+Vector3.UP*.85,center)
 		check(goals.landing_text==case[1],"Incorrect at-rest grade at %s meters" % case[0])
-	level._launch()
+	level._launch(0)
 	level.flight.heading = -PI*.5
 	level._land(center)
 	for _i in 120:
 		level.step_flight(DT,0)
 	check(level.flight.position.x > center.x+4.0 and not goals.bullseye and not goals.firework.visible, "Touching the bullseye and rolling past it is not a bullseye")
-	level._launch()
+	level._launch(0)
 	level.flight.heading = -PI*.5
 	level._land(center-Vector3.RIGHT*level.flight.speed*level.FLIGHT.RUNOUT_TIME*.5)
 	check(goals.landing_text.is_empty() and not goals.landing_celebrated and not goals.firework.visible, "Scoring and celebration wait until the glider stops")
@@ -85,6 +86,12 @@ func _run() -> void:
 	check(not goals.firework.visible, "The same landing cannot replay its celebration")
 	check(level.flight.position.distance_to(center+Vector3.UP*level.GROUND_CLEARANCE) < .1 and level.prompt.text.begins_with("Bullseye landing!"),"Rolling onto the bullseye earns the best grade")
 	level._launch()
+	level.flight.heading = -PI*.5
+	level._land(center-Vector3.RIGHT*level.flight.speed*level.FLIGHT.RUNOUT_TIME*.5)
+	for _i in 120:
+		level.step_flight(DT,0)
+	check(not level.landing_target.visible and not goals.bullseye and not goals.firework.visible and goals.landing_text == "Nice landing!", "Landing at the hidden target in free flight never scores a bullseye")
+	level._launch()
 	level._crash(center,"Crash test")
 	check(goals.landing_text.is_empty() and not level.goal_status.visible and not goals.firework.visible and not goals.landing_celebrated,"A crash cannot be graded as a landing")
 	level._launch()
@@ -104,6 +111,7 @@ func _run() -> void:
 	var second := SCENE.instantiate()
 	root.add_child(second)
 	second.set_physics_process(false)
+	goals.set_route(0)
 	var ring: Node3D = goals.routes[0][0]
 	goals.step_segment(ring.to_global(Vector3(0,1,0)),ring.to_global(Vector3(0,-1,0)))
 	check(goals.next[0]==1 and second.goals.next==[0,0],"Progress belongs to the local flight")
