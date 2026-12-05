@@ -608,6 +608,8 @@ func _on_web_message(message: Dictionary) -> void:
 				_vehicle_request.clear()
 				_vehicle_sent_at = 0
 				vehicle_result.emit(str(message.get("error",message.get("text",""))))
+			if message.get("action") == "cafe":
+				cafe_reply.emit(message)
 			if message.get("action") == "fishing":
 				fishing_reply.emit(message)
 			if message.get("action") == "reefPhotos":
@@ -664,6 +666,16 @@ func home_visit_command(action: String, value: Variant = null) -> bool:
 			return _send_packet({"type":"homeVisit","action":"lock","locked":bool(value)})
 		"leave": return _send_packet({"type":"homeVisit","action":"leave"})
 	return false
+
+signal cafe_reply(message: Dictionary)
+
+func cafe_command(operation: String, shift: String, details: Dictionary = {}) -> bool:
+	if not admitted or zone != "cafe": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"cafe","operation":operation,"shift":shift}
+	packet.merge(details)
+	return _send_packet(packet)
+
 
 func _send_pose() -> void:
 	super._send_pose()

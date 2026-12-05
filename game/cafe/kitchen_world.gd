@@ -1,5 +1,5 @@
 extends Node3D
-## Local cooking behind the actual Cafe counter. Shares the practice recipe.
+## Physical cooking behind the Cafe counter; browser Stars are settled by the account server.
 const ART := preload("res://game/cafe/kitchen_art/cafe-kitchen-kit.glb")
 const AV := preload("res://game/avatars/catalog.gd")
 const RECIPE := preload("res://game/cafe/kitchen_recipe.gd")
@@ -92,9 +92,23 @@ var settled_earnings := 0
 var paid_stars := 0
 var save_failed := false
 
-func configure(map: Node3D, walker: CharacterBody3D) -> void:
+var account: Node
+var online_shift := ""
+var online_ticket := ""
+var online_order_ready := false
+var online_deadline := 0
+var online_paused_at := 0
+var online_order_retry := 0
+var online_problem := ""
+var pending_serve: Dictionary = {}
+var serve_retry := 0
+var serve_attempts := 0
+
+func configure(map: Node3D, walker: CharacterBody3D, browser_account: Node = null) -> void:
 	host=map
 	player=walker
+	account=browser_account
+	if account!=null: account.cafe_reply.connect(_online_reply)
 	var profile: RefCounted=host.get("profile")
 	if profile!=null: learned_recipes=profile.cafe_recipes()
 	order_rng.randomize()
@@ -296,8 +310,7 @@ func _build_hud() -> void:
 func start_shift(earn_stars := false) -> void:
 	end_shift()
 	pays_stars=earn_stars
-	model.order_limit=0
-	model.first_order_waits=false
+	if account!=null: online_shift=Crypto.new().generate_random_bytes(12).hex_encode()
 	station=RECIPE.TOAST
 	active=true
 	hud_root.show()
@@ -306,6 +319,13 @@ func start_shift(earn_stars := false) -> void:
 	_props()
 
 func end_shift() -> void:
+	if account!=null and not online_shift.is_empty(): account.cafe_command("end",online_shift)
+	online_shift=""
+	online_ticket=""
+	online_order_ready=false
+	online_paused_at=0
+	online_problem=""
+	pending_serve.clear()
 	if focused: leave_station(true)
 	active=false
 	walking=Walk.OFF
@@ -331,6 +351,9 @@ func near_station() -> bool:
 
 func enter_station() -> void:
 	if not near_station(): return
+	if account!=null and not _resume_online():
+		online_problem="Cafe account connection is unavailable. Sign in and start a new shift."
+		return
 	focused=true
 	lost_focus=false
 	host._release_look()
@@ -352,6 +375,7 @@ func enter_station() -> void:
 
 func leave_station(force := false) -> void:
 	if not focused or (handoff>0 and not force): return
+	_pause_online()
 	if is_instance_valid(cook): cook.transform=cook_rest
 	cook=null
 	cook_skin=null
@@ -381,7 +405,11 @@ func _next_dish() -> int:
 	return int(order_bag.pop_front())
 
 func _new_customer() -> void:
-	model.set_ticket(_next_dish())
+	model.set_ticket(_next_dish() if account==null else RECIPE.TOAST)
+	online_ticket=""
+	online_order_ready=false
+	online_deadline=0
+	online_order_retry=0
 	if is_instance_valid(patron):
 		patron.hide()
 		patron.queue_free()
@@ -418,7 +446,7 @@ func _walk(delta: float) -> void:
 			anim.play("idle",.15)
 			order.modulate=Color("#fff3ce")
 			model.customer_since=model.time
-			_update_order_clock()
+			if account==null: _update_order_clock()
 	else:
 		route-=1
 		if route<0:
@@ -437,15 +465,27 @@ func _leave_customer() -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		lost_focus=true
+		if focused: _pause_online()
 		_cancel()
 		stick=Vector2.ZERO
-	elif what==NOTIFICATION_APPLICATION_FOCUS_IN: lost_focus=false
+	elif what==NOTIFICATION_APPLICATION_FOCUS_IN:
+		lost_focus=false
+		if focused: _resume_online()
 
 func _process(delta: float) -> void:
 	if not active or lost_focus: return
 	_walk(delta)
+	if account!=null:
+		var now:=Time.get_ticks_msec()
+		if not pending_serve.is_empty() and not save_failed and now>=serve_retry: _send_serve()
+		if focused and walking==Walk.ORDERING and not online_order_ready and pending_serve.is_empty() and online_problem.is_empty() and now>=online_order_retry:
+			if online_ticket.is_empty(): online_ticket=Crypto.new().generate_random_bytes(12).hex_encode()
+			online_order_retry=now+1200
+			account.cafe_command("order",online_shift,{"ticket":online_ticket})
+		if online_order_ready and handoff<=0 and not model.ticket_closed:
+			model.customer_since=model.time-(model.ticket_limit()-maxf(0.0,(online_deadline-now)/1000.0))
 	if focused:
-		var taking_order:=walking==Walk.ORDERING and handoff<=0
+		var taking_order:=walking==Walk.ORDERING and handoff<=0 and (account==null or online_order_ready)
 		var missed_before:int=model.missed
 		if handoff>0 and not model.ticket_closed: model.customer_since+=delta
 		model.tick(delta,taking_order)
@@ -558,10 +598,15 @@ func _animate_serve(delta: float) -> void:
 		reach=1.0
 	else:
 		if before<PAY_TIME:
-			if model.serve_dish(handoff_dish) and model.ticket_closed:
+			var served_dish: bool=model.serve_dish(handoff_dish)
+			if served_dish and account!=null:
+				pending_serve={"ticket":online_ticket,"dish":handoff_dish}
+				serve_attempts=0
+				_send_serve()
+			if served_dish and model.ticket_closed:
 				for dish in [RECIPE.TOAST,RECIPE.SOUP,RECIPE.LEMONADE]:
 					if (model.delivered & dish)!=0: learned_recipes[_recipe_id(dish)]=true
-				_settle()
+				if account==null: _settle()
 				order.text="Thanks!"
 				order.modulate=Color("#fff3ce")
 			elif not model.ticket_closed: _update_order_clock()
@@ -585,7 +630,63 @@ func _recipe_id(dish: int) -> String:
 	if dish==RECIPE.LEMONADE: return "lemonade"
 	return "tomato_soup" if dish==RECIPE.SOUP else "grilled_cheese"
 
+func _pause_online() -> void:
+	if account!=null and active and online_paused_at==0 and account.cafe_command("pause",online_shift):
+		online_paused_at=Time.get_ticks_msec()
+
+func _resume_online() -> bool:
+	if account==null or not active: return true
+	if not account.cafe_command("start",online_shift): return false
+	if online_paused_at>0:
+		if online_deadline>0: online_deadline+=Time.get_ticks_msec()-online_paused_at
+		online_paused_at=0
+	return true
+
+func _send_serve() -> void:
+	if pending_serve.is_empty(): return
+	if serve_attempts>=5:
+		save_failed=true
+		return
+	serve_attempts+=1
+	serve_retry=Time.get_ticks_msec()+1200
+	account.cafe_command("serve",online_shift,pending_serve)
+
+func _online_reply(message: Dictionary) -> void:
+	if not active or message.get("shift")!=online_shift: return
+	match message.operation:
+		"order":
+			if message.ticket!=online_ticket or online_order_ready or walking!=Walk.ORDERING: return
+			if message.ok:
+				model.set_ticket(int(message.kind))
+				online_order_ready=true
+				online_deadline=Time.get_ticks_msec()+int(message.remainingMs)
+				if online_paused_at>0: online_paused_at=Time.get_ticks_msec()
+				model.customer_since=model.time
+				_update_order_clock()
+			elif not message.get("retry",false): online_problem=str(message.error)
+		"serve":
+			if pending_serve.is_empty() or message.ticket!=pending_serve.ticket or int(message.dish)!=pending_serve.dish: return
+			if message.ok:
+				if message.complete:
+					paid_stars+=int(message.earned)
+					var profile: RefCounted=host.get("profile")
+					if profile!=null: profile.save_cafe_progress(learned_recipes,0)
+				pending_serve.clear()
+				save_failed=false
+			elif not message.get("retry",false):
+				pending_serve.clear()
+				save_failed=false
+				online_problem=str(message.error)+" End the shift to try again."
+		"start","prep":
+			if not message.ok and not message.get("retry",false): online_problem=str(message.error)
+
 func _settle() -> void:
+	if account!=null:
+		if not pending_serve.is_empty():
+			save_failed=false
+			serve_attempts=0
+			_send_serve()
+		return
 	if not active or model.earned_stars<=settled_earnings: return
 	var profile: RefCounted=host.get("profile")
 	if profile==null: return
@@ -602,7 +703,8 @@ func _settle() -> void:
 func _status() -> void:
 	banner.text="Sunny Cafe  |  %d served   %d missed" % [model.served,model.missed]
 	if pays_stars: banner.text+="   |   +%d Stars" % paid_stars
-	if save_failed: steps.text="Couldn't save your Stars. Step away and talk to the barista to retry."
+	if not online_problem.is_empty(): steps.text=online_problem
+	elif save_failed: steps.text="Couldn't confirm your Stars. Talk to the barista to retry."
 	elif not focused: steps.text="Walk around the right end of the counter, then use the marked prep station."
 	elif handoff>0: steps.text="Serving your customer..."
 	elif at_soup: steps.text=""
@@ -725,7 +827,7 @@ func _nearest(ids: Array, radius: float, sources := false) -> String:
 	return choice
 
 func _begin() -> void:
-	if save_failed or model.finished or handoff>0 or lost_focus: return
+	if save_failed or not pending_serve.is_empty() or not online_problem.is_empty() or model.finished or handoff>0 or lost_focus: return
 	if _can_serve_order() and _over_plate():
 		plate_pressed=true
 		plate_press_at=point
@@ -755,7 +857,7 @@ func _dish_for_station(target: String) -> int:
 	return RECIPE.SOUP if target=="pot" else RECIPE.TOAST
 
 func _can_serve_order() -> bool:
-	return walking==Walk.ORDERING and model.patience()>0.0 and model.ready_to_serve(station)
+	return walking==Walk.ORDERING and (account==null or online_order_ready) and model.patience()>0.0 and model.ready_to_serve(station)
 
 func _over_plate() -> bool:
 	return point.distance_to(point_for("lemon_meal" if station==RECIPE.LEMONADE else ("soup_meal" if at_soup else "plated")))<=clampf(get_viewport().get_visible_rect().size.x*.046,28,55)
@@ -771,9 +873,14 @@ func _drop() -> void:
 		back.disabled=true
 	if not held.is_empty() and handoff<=0:
 		var target:=_nearest(TARGET,clampf(get_viewport().get_visible_rect().size.x*.060,37,72))
-		if station==RECIPE.LEMONADE: model.pour_lemonade(held,target)
-		elif at_soup: model.soup_drop(held,target)
-		elif model.drop(held,target) and held=="spatula": flip=.38
+		var placed:=false
+		if station==RECIPE.LEMONADE: placed=model.pour_lemonade(held,target)
+		elif at_soup: placed=model.soup_drop(held,target)
+		else:
+			placed=model.drop(held,target)
+			if placed and held=="spatula": flip=.38
+		if placed and account!=null and not account.cafe_command("prep",online_shift,{"source":held,"target":target}):
+			online_problem="Cafe account connection was lost. Start a fresh shift."
 	_cancel()
 	_props()
 

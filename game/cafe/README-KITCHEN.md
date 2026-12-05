@@ -13,8 +13,8 @@ from the skillet to hand it to the customer, then turns back. Drag overdone
 toast to the scrap bowl. Smoke and a Flip now / Plate now prompt warn you
 three seconds before it burns; the existing six-second golden window is unchanged.
 Every customer has a visible 38-second countdown,
-including the first. Cooking and the countdown pause
-when you step away. Each correctly served order pays 2 Stars immediately.
+including the first. Cooking and the countdown pause when you step away.
+Each correctly served single order pays 2 Stars.
 Missed orders don't pay and never deduct Stars. Customers keep coming until
 players choose **End shift** at the barista; Stars already earned stay saved.
 
@@ -29,14 +29,13 @@ want both the sandwich and soup, in either order. They pay 3 Stars only when
 both dishes arrive. The guidance circles
 stop after the first successful handoff of each recipe and do not return when
 you start another shift.
-The desktop playtest saves pay to the local wallet; the online version remains
-practice until server-authoritative payouts are available.
+Desktop saves pay to the local wallet. The signed-in browser validates the prep
+and handoff on the server and saves pay to the account wallet exactly once.
 
 Use mouse or touch to drag, or move the controller cursor with the left stick
 while holding A. Escape, B, or **Step away** restores the normal walking view
 in the same spot. The old Cafe job and snack-tray activity are retired. The
-other three starter activities still unlock town jobs. The 2D cooking prototype
-remains in the barista menu as unpaid practice.
+other three starter activities still unlock town jobs. There is no separate 2D mode.
 
 The counter kit is modeled with Blender and checked into the repo as GLB.
 To regenerate it, run `blender --background --factory-startup --python game/cafe/kitchen_art/build_kitchen.py`.
