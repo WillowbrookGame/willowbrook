@@ -38,7 +38,7 @@ var _pack_drive_yaw := 0.0
 var _pack_steering := false
 var _academy_pad: Marker3D
 var _crossing_academy := false
-const PERSONAL_GROUND := 8
+const PERSONAL_GROUND := PACK_ART.SKYHILL_PERSONAL_GROUND
 const PERSONAL_MASK := 1|4|PERSONAL_GROUND|PACK_ART.WALK_GUARD
 ## Skyhill flight school. Can run from Town or as a standalone playtest.
 

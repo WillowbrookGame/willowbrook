@@ -8,6 +8,7 @@ const GONDOLA := preload("res://game/jetpack/art/glass-gondola.glb")
 const TERMINAL := preload("res://game/jetpack/art/cable-terminal.glb")
 const DOCK := preload("res://game/jetpack/art/cable-dock.glb")
 const UPPER_APPROACH := preload("res://game/jetpack/art/cable-upper-approach.glb")
+const SKYHILL_PERSONAL_GROUND := 8
 const WALK_GUARD := 16
 const PACK := preload("res://game/jetpack/art/pilot-jetpack.glb")
 const PAD := preload("res://game/jetpack/art/landing-pad.glb")
@@ -106,7 +107,9 @@ static func station(host: Node3D, at: Vector3, yaw: float, caption: String, need
 		shelf.scale = Vector3(.188,.75,.188)
 		model(stop,DOCK,Vector3.ZERO)
 	if upper:
-		model(stop,UPPER_APPROACH,Vector3.ZERO)
+		var approach := model(stop,UPPER_APPROACH,Vector3.ZERO)
+		if walkable:
+			_add_station_shoulders(approach)
 	if walkable:
 		# The apron and deck share one walking height. Guard collision is
 		# separate from camera collision so free look doesn't hit invisible tops.
@@ -120,6 +123,23 @@ static func station(host: Node3D, at: Vector3, yaw: float, caption: String, need
 	model(stop,TERMINAL,Vector3.ZERO)
 	words(stop,Vector3(0,3.55,.43),caption,.010)
 	return stop
+
+static func _add_station_shoulders(approach: Node3D) -> void:
+	# Only the rock outside the boarding wings is new ground. Keep the
+	# center channel, rail props and existing scored flight surfaces unchanged.
+	for piece: MeshInstance3D in approach.find_children("*","MeshInstance3D",true,false):
+		if piece.mesh == null or not String(piece.name).replace("_"," ").begins_with("Carved ridge shoulder"):
+			continue
+		var body := StaticBody3D.new()
+		body.name = "StationShoulderGround"
+		body.collision_layer = SKYHILL_PERSONAL_GROUND
+		body.collision_mask = 0
+		piece.add_child(body)
+		var collision := CollisionShape3D.new()
+		var surface := piece.mesh.create_trimesh_shape()
+		surface.backface_collision = true
+		collision.shape = surface
+		body.add_child(collision)
 
 static func cabin(host: Node3D, at: Vector3) -> Node3D:
 	return model(host,GONDOLA,at)

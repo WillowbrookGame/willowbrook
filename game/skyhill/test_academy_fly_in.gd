@@ -64,6 +64,20 @@ func run() -> void:
 	var ray := PhysicsRayQueryParameters3D.create(target+Vector3.UP,target-Vector3.UP,1)
 	var floor := park.get_world_3d().direct_space_state.intersect_ray(ray) as Dictionary
 	check(not floor.is_empty() and absf(floor.position.y-target.y)<.15,"Upper landing approach has solid deck under the marker")
+	var upper: Node3D = park._academy_ride.destination
+	var space: PhysicsDirectSpaceState3D = park.get_world_3d().direct_space_state
+	for side in [-1.0,1.0]:
+		for local in [Vector3(side*3.5,0,-3.0),Vector3(side*4.5,0,-1.7)]:
+			var point := upper.to_global(local)
+			var shoulder := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				point+Vector3.UP,point-Vector3.UP*2.0,park.PERSONAL_MASK))
+			check(not shoulder.is_empty() and shoulder.normal.y > .80,"Visible upper station shoulder supports a pilot at "+str(local))
+	# The gondola approaches along the open center channel, not through the hillside.
+	for z in [.3,1.5,2.7]:
+		var point := upper.to_global(Vector3(0,0,z))
+		var channel := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+			point+Vector3.UP*1.3,point-Vector3.UP*.85,park.PERSONAL_GROUND))
+		check(channel.is_empty(),"Cable car approach stays clear at "+str(z))
 	var dirt := PhysicsRayQueryParameters3D.create(Vector3(40,75,-45),Vector3(40,-24,-45),8)
 	check(not park.get_world_3d().direct_space_state.intersect_ray(dirt).is_empty(),"Valley art now has physical terrain")
 	park._touch_seen = true
@@ -115,6 +129,30 @@ func run() -> void:
 	print("Fly-in final: ",walker.global_position," target ",target," offer ",park.action.text)
 	check(park._on_fly_in_pad() and park.action.visible and park.action.text.contains("Enter Jetpack Academy"),"Only a safe landing offers Academy entry")
 	if not park._on_fly_in_pad(): quit(maxi(1,errors)); return
+	var pad_landing := walker.global_position
+	# Set down on the actual rock surface and exercise the same capsule
+	# used by a pilot walking after a free-flight landing.
+	for side in [-1.0,1.0]:
+		var point := upper.to_global(Vector3(side*3.5,0,-3.0))
+		var rock: Dictionary = park._glide_ground(point,2.0)
+		check(not rock.is_empty(),"A glider can find the same sloped rock as the jetpack")
+		if rock.is_empty(): continue
+		walker.global_position = rock.position+Vector3.UP*.20
+		walker.velocity = Vector3.ZERO
+		await frames(20)
+		var walk_start := walker.global_position
+		check(walker.is_on_floor() and absf(walk_start.y-rock.position.y)<.15,"Pilot capsule settles on the visible rock")
+		var along := upper.global_basis.z.normalized()
+		park.set_physics_process(false)
+		for i in 12:
+			await physics_frame
+			walker.personal_walk(1.0/60.0,Vector2(along.x,along.z)*.65)
+		park.set_physics_process(true)
+		check(walker.is_on_floor() and walker.global_position.distance_to(walk_start)>.30,
+			"Pilot walks along the rock without falling through")
+	walker.global_position = pad_landing+Vector3.UP*.04
+	walker.velocity = Vector3.ZERO
+	await frames(13)
 	var options := OS.get_cmdline_user_args()
 	if DisplayServer.get_name() != "headless" and not options.is_empty():
 		await RenderingServer.frame_post_draw
