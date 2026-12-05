@@ -1,0 +1,157 @@
+extends RefCounted
+## Deterministic arcade movement and six trial rules, independent of the HUD.
+
+const LABELS := ["Lift & Land", "Hold a Hover", "Pad Hop", "Fuel Run", "Canyon Course", "Rescue Run"]
+const TIPS := [
+	"Hold Jump to rise above the marker. Release it and land back on the bullseye.",
+	"Rise into the turquoise box and stay inside for three seconds. Then land on the bullseye.",
+	"Lift off and touch down on pad A, then take off again and land on pad B.",
+	"Cross the gap and land on the far pad with at least 15% fuel. Use short bursts.",
+	"Fly through the three gates in order, then land on the far pad. Watch the crosswind over the gap.",
+	"Hold a steady hover by the lost drone for two seconds, then land back at your bullseye with at least 10% fuel."
+]
+const HOME := Vector3.ZERO
+const PAD_A := Vector3(-8,0,-8)
+const PAD_B := Vector3(8,0,-13)
+const DISTANT := Vector3(0,0,-40)
+const HOVER := Vector3(0,4.3,0)
+const DRONE := Vector3(6,6.5,-44)
+const GATES := [Vector3(0,4.2,-13), Vector3(4,7.8,-23.5), Vector3(-3,5.6,-33)]
+const MAIN := Rect2(-17,-21,34,34)
+const REMOTE := Rect2(-15,-53,30,21)
+const LAND_RADIUS := 2.05
+const CEILING := 23.0
+
+var lesson := -1
+var position := Vector3.ZERO
+var velocity := Vector3.ZERO
+var fuel := 1.0
+var tank_seconds := 18.0
+var thrusting := false
+var airborne := false
+var peak := 0.0
+var hold_time := 0.0
+var stage := 0
+var collected := false
+var finished := false
+var passed := false
+var result := ""
+
+static func flat(point: Vector3) -> Vector2:
+	return Vector2(point.x,point.z)
+
+static func platform(point: Vector3) -> bool:
+	return MAIN.has_point(flat(point)) or REMOTE.has_point(flat(point))
+
+func begin(index: int) -> void:
+	lesson = index
+	position = HOME
+	velocity = Vector3.ZERO
+	fuel = 1.0
+	tank_seconds = 10.5 if lesson == 3 else (15.0 if lesson == 5 else 18.0)
+	thrusting = false
+	airborne = false
+	peak = 0.0
+	hold_time = 0.0
+	stage = 0
+	collected = false
+	finished = false
+	passed = false
+	result = ""
+
+func step(delta: float, move: Vector2, burn: bool) -> void:
+	if finished:
+		return
+	var floor_now := platform(position)
+	thrusting = burn and fuel > 0.0
+	if not airborne and not thrusting:
+		return
+	if thrusting:
+		fuel = maxf(0.0, fuel - delta / tank_seconds)
+	var speed := move.limit_length() * 8.6
+	var wind := 1.5 if lesson == 4 and position.z < -20.5 and position.z > -33.0 else 0.0
+	var lateral := Vector2(velocity.x,velocity.z).move_toward(speed + Vector2(wind,0), delta * (19.0 if not move.is_zero_approx() else 25.0))
+	velocity.x = lateral.x
+	velocity.z = lateral.y
+	velocity.y = clampf(velocity.y + (12.5 if thrusting else -9.8) * delta, -7.9, 6.25)
+	# Training suit's low-altitude landing assist only works over a platform with fuel remaining.
+	if not thrusting and fuel > 0.01 and floor_now and position.y < 1.65:
+		velocity.y = maxf(velocity.y, -3.1)
+	var before := position
+	position += velocity * delta
+	if position.y >= CEILING:
+		position.y = CEILING
+		velocity.y = minf(velocity.y,0)
+	if position.y > .008:
+		airborne = true
+	peak = maxf(peak, position.y)
+	_check_air_tasks(delta,before)
+	if absf(position.x) > 28 or position.z > 20 or position.z < -61:
+		fail("You flew too far from the Academy. Stay above the training course.")
+	elif position.y < -6.0:
+		fail("You dropped below the ridge. Save a short burst for your approach.")
+	elif position.y <= 0.0 and before.y >= 0.0 and platform(position):
+		position.y = 0.0
+		if airborne:
+			_touchdown()
+		velocity = Vector3.ZERO
+		airborne = false
+
+func _inside_hover(target: Vector3, radius: float, height: float) -> bool:
+	return flat(position).distance_to(flat(target)) <= radius and absf(position.y - target.y) <= height and Vector2(velocity.x,velocity.z).length() <= 2.6 and absf(velocity.y) <= 4.5
+
+func _check_air_tasks(delta: float, before: Vector3) -> void:
+	if lesson == 1 and stage == 0:
+		hold_time = hold_time + delta if _inside_hover(HOVER, 1.9, 1.30) else 0.0
+		if hold_time >= 3.0:
+			stage = 1
+	elif lesson == 4 and stage < GATES.size():
+		var gate: Vector3 = GATES[stage]
+		if before.z > gate.z and position.z <= gate.z:
+			var crossing := before.lerp(position, (before.z - gate.z) / (before.z - position.z))
+			if Vector2(crossing.x - gate.x, crossing.y + .72 - gate.y).length() <= 2.20:
+				stage += 1
+	elif lesson == 5 and not collected:
+		hold_time = hold_time + delta if _inside_hover(DRONE, 2.25, 1.65) else 0.0
+		collected = hold_time >= 2.0
+
+func _at(point: Vector3) -> bool:
+	return flat(position).distance_to(flat(point)) <= LAND_RADIUS
+
+func _touchdown() -> void:
+	if velocity.y < -4.9:
+		fail("That landing was a little hard. Keep some fuel for your landing assist.")
+		return
+	match lesson:
+		-1: succeed("Nice landing, pilot!")
+		0:
+			_finish_if(peak >= 2.0 and _at(HOME), "Rise above the marker and land back on the bullseye.")
+		1:
+			_finish_if(stage == 1 and _at(HOME), "Hold the hover for three seconds, then land on your bullseye.")
+		2:
+			if stage == 0 and _at(PAD_A):
+				stage = 1
+				return
+			_finish_if(stage == 1 and _at(PAD_B), "Land on pad A first, then on pad B.")
+		3:
+			_finish_if(_at(DISTANT) and fuel >= .15, "Land on the far pad with at least 15% fuel.")
+		4:
+			_finish_if(stage == GATES.size() and _at(DISTANT), "Fly through all three gates in order and land on the far pad.")
+		5:
+			_finish_if(collected and _at(HOME) and fuel >= .10, "Collect the drone, return to the bullseye, and save at least 10% fuel.")
+
+func _finish_if(ok: bool, tip: String) -> void:
+	if ok:
+		succeed("You passed " + LABELS[lesson] + "!")
+	else:
+		fail(tip)
+
+func succeed(copy: String) -> void:
+	finished = true
+	passed = true
+	result = copy
+
+func fail(copy: String) -> void:
+	finished = true
+	passed = false
+	result = copy

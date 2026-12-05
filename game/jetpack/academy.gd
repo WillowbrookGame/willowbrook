@@ -1,0 +1,536 @@
+extends Node3D
+
+const ART := preload("res://game/jetpack/academy_art.gd")
+const RIDE := preload("res://game/jetpack/ride.gd")
+const COURSE := preload("res://game/jetpack/course.gd")
+const DECK_WALK := preload("res://game/skyhill/deck_walk.gd")
+const INSTRUCTOR := preload("res://game/skyhill/flight_instructor.gd")
+const SAVE := preload("res://game/skyhill/license_progress.gd")
+const CELEBRATE := preload("res://game/skyhill/license_celebration.gd")
+const PAD := preload("res://game/gamepad_state.gd")
+const STICK := preload("res://game/movement_thumbstick.gd")
+const LINK := preload("res://game/skyhill/town_link.gd")
+const META := &"jetpack_academy_visit"
+const PARK_RETURN := &"jetpack_park_return"
+const STATION := Vector3(11,0,8)
+const COACH := Vector3(-4,0,6)
+const ARRIVAL := Vector3(7,0.04,8)
+enum Mode { WALK, READY, FLY, RESULT, RIDING }
+
+var mode := Mode.WALK
+var visit: Dictionary
+var progress: SAVE
+var glider: SAVE
+var course := COURSE.new()
+var pad := PAD.new()
+var ride := RIDE.new()
+var coach := INSTRUCTOR.new()
+var celebration := CELEBRATE.new()
+var walker: CharacterBody3D
+var camera: Camera3D
+var gear: Node3D
+var hud: CanvasLayer
+var title: Label
+var hint: Label
+var fuel: ProgressBar
+var act: Button
+var back: Button
+var boost_button: Button
+var stick: STICK
+var markers: Node3D
+var _marker_code := ""
+var _keys := {}
+var _pad_boost := false
+var _touch_boost := false
+var _touch_move := Vector2.ZERO
+var _touch_id := -1
+var _touch_seen := false
+var _result_left := 0.0
+var _blocked := false
+var _hidden := false
+var _document: JavaScriptObject
+var _visibility_callback: JavaScriptObject
+
+func _ready() -> void:
+	visit = get_tree().get_meta(META, {})
+	if get_tree().has_meta(META):
+		get_tree().remove_meta(META)
+	var scope := SAVE.player_scope(get_tree(), OS.has_feature("web") and visit.get("town",false))
+	glider = SAVE.new(scope)
+	progress = SAVE.new(scope, "", "jetpack", COURSE.LABELS.size())
+	_build_world()
+	_build_walker()
+	_build_hud()
+	coach.setup(self,hud)
+	coach.actor.position = COACH
+	coach.actor.get_child(coach.actor.get_child_count()-1).text = "Jetpack Instructor"
+	pad.follow_connected()
+	Input.joy_connection_changed.connect(_pad_connection)
+	if not glider.licensed:
+		_open("You need your hang-glider license before you can train here.", [["Return to Skyhill",_go_back]])
+	if OS.has_feature("web"):
+		_document = JavaScriptBridge.get_interface("document")
+		if _document != null:
+			_visibility_callback = JavaScriptBridge.create_callback(_tab_visibility)
+			_document.addEventListener("visibilitychange",_visibility_callback)
+	_camera(1.0)
+	_refresh()
+
+func _exit_tree() -> void:
+	if _document != null and _visibility_callback != null:
+		_document.removeEventListener("visibilitychange",_visibility_callback)
+
+func _build_world() -> void:
+	var world := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#8dbdcc")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#eaf2dc")
+	env.ambient_light_energy = .75
+	env.fog_enabled = true
+	env.fog_light_color = Color("#abc8d0")
+	env.fog_density = .006
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	add_child(sun)
+	sun.rotation_degrees = Vector3(-53,-32,0)
+	sun.shadow_enabled = true
+	for rect: Rect2 in [COURSE.MAIN, COURSE.REMOTE]:
+		var p := rect.get_center()
+		ART.box(self,Vector3(p.x,-.22,p.y),Vector3(rect.size.x,.44,rect.size.y),ART.GRASS,true)
+		var rock := ART.cylinder(self,Vector3(p.x,-9.0,p.y),minf(rect.size.x,rect.size.y)*.65,17.5,ART.STONE,8.0)
+		rock.scale.z = rect.size.y / rect.size.x
+	ART.box(self,Vector3(-11,-.043,4),Vector3(9,.085,9),ART.INK)
+	ART.box(self,Vector3(-11,1.65,7.76),Vector3(8.2,3.3,.45),ART.INK,true)
+	ART.box(self,Vector3(-11,3.28,4),Vector3(8.9,.21,8.0),ART.TEAL)
+	ART.box(self,Vector3(-11,2.1,7.50),Vector3(6.4,.90,.09),Color("#79cad4"))
+	ART.words(self,Vector3(-11,3.9,3.8),"JETPACK ACADEMY",.014)
+	ART.words(self,Vector3(-11,2.15,3.7),"SKYHILL FLIGHT RESEARCH",.009)
+	for i in 13:
+		ART.box(self,Vector3(i*1.8-10.8,.017,-20.3),Vector3(.9,.034,.25),ART.GOLD)
+		ART.box(self,Vector3(i*1.8-10.8,.017,-32.8),Vector3(.9,.034,.25),ART.GOLD)
+	for p: Vector3 in [Vector3(-28,-10,-17),Vector3(30,-9,-29), Vector3(-47,-19,-52),Vector3(46,-17,-65),Vector3(21,-16,-76)]:
+		var peak := ART.cylinder(self,p,2.9,31,Color("#718a91"),12.5)
+		peak.rotate_z(.12 if p.x > 0 else -.16)
+	for p: Vector3 in [Vector3(-14,0,-19),Vector3(13,0,-17),Vector3(-13,0,-49),Vector3(12,0,-46)]:
+		ART.cylinder(self,p+Vector3.UP*1.0,.15,2.0,ART.INK)
+		for y: float in [1.85,2.42,2.95]:
+			ART.cylinder(self,p+Vector3.UP*y,3.1 - y*.7,1.75,Color("#4b7c68"),2.7 - y*.58)
+	for point: Vector3 in [COURSE.HOME,COURSE.PAD_A,COURSE.PAD_B,COURSE.DISTANT]:
+		ART.pad(self,point,2.3)
+	ride.setup(self,STATION,Vector3(16,-4,19),"SKYHILL CABLE CAR")
+	markers = Node3D.new()
+	add_child(markers)
+
+func _build_walker() -> void:
+	for origin: Vector3 in [ARRIVAL,COURSE.HOME]:
+		var marker := Marker3D.new()
+		marker.name = "Arrival" if origin == ARRIVAL else "GliderMount"
+		marker.position = origin
+		add_child(marker)
+	walker = DECK_WALK.new()
+	walker.name = "Pilot"
+	var body := Node3D.new()
+	body.name = "Body"
+	walker.add_child(body)
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.height = 1.52
+	shape.radius = .28
+	collision.shape = shape
+	collision.position.y = .76
+	walker.add_child(collision)
+	add_child(walker)
+	walker.equip(str(visit.get("avatar","")))
+	walker.set_walking(true)
+	gear = ART.pack(body)
+	gear.hide()
+	camera = Camera3D.new()
+	camera.fov = 63.0
+	camera.far = 170.0
+	add_child(camera)
+	camera.make_current()
+
+func _build_hud() -> void:
+	hud = CanvasLayer.new()
+	add_child(hud)
+	var column := VBoxContainer.new()
+	hud.add_child(column)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	column.offset_left = 16
+	column.offset_right = -16
+	column.offset_top = 12
+	title = Label.new()
+	title.add_theme_font_size_override("font_size",22)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_label(title)
+	column.add_child(title)
+	hint = Label.new()
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_label(hint)
+	column.add_child(hint)
+	fuel = ProgressBar.new()
+	fuel.custom_minimum_size = Vector2(192,20)
+	fuel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	fuel.step = .1
+	column.add_child(fuel)
+	act = _button(Vector2(.5,1),Vector2(-105,-64),Vector2(210,48),"Interact",_interact)
+	back = _button(Vector2(1,1),Vector2(-126,-126),Vector2(114,44),"Skyhill",_back)
+	boost_button = _button(Vector2(1,1),Vector2(-104,-64),Vector2(92,48),"Boost",Callable())
+	boost_button.button_down.connect(func(): _touch_boost = not _blocked and not _hidden and not coach.panel.visible)
+	boost_button.button_up.connect(func(): _touch_boost = false)
+	stick = STICK.new()
+	hud.add_child(stick)
+	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	stick.fit_hud(get_viewport().get_visible_rect().size.x,1.0,0.0)
+	_touch_seen = DisplayServer.is_touchscreen_available()
+
+func _style_label(label: Label) -> void:
+	label.add_theme_color_override("font_color",Color("#fff2cd"))
+	label.add_theme_color_override("font_outline_color",ART.INK)
+	label.add_theme_constant_override("outline_size",7)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _button(anchor: Vector2, offset: Vector2, dimensions: Vector2, copy: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = copy
+	button.focus_mode = Control.FOCUS_NONE
+	hud.add_child(button)
+	button.anchor_left = anchor.x
+	button.anchor_right = anchor.x
+	button.anchor_top = anchor.y
+	button.anchor_bottom = anchor.y
+	button.offset_left = offset.x
+	button.offset_top = offset.y
+	button.offset_right = offset.x + dimensions.x
+	button.offset_bottom = offset.y + dimensions.y
+	if callback.is_valid(): button.pressed.connect(callback)
+	return button
+
+func _input(event: InputEvent) -> void:
+	if _blocked or _hidden or mode in [Mode.RESULT,Mode.RIDING] or celebration.active:
+		return
+	if event is InputEventJoypadButton:
+		if PAD.accepts(event):
+			var intent := pad.update(event,coach.panel.visible)
+			if event.device == pad.device:
+				if event.button_index == JOY_BUTTON_A:
+					_pad_boost = event.pressed and not coach.panel.visible and intent == "jump" if event.pressed else false
+					if coach.panel.visible and event.pressed: coach.choose_focused()
+				elif event.button_index == JOY_BUTTON_X and event.pressed:
+					if coach.panel.visible: coach.choose_focused()
+					elif intent == "interact": _interact()
+			get_viewport().set_input_as_handled()
+		elif event.pressed and (pad.device < 0 or event.device == pad.device) and event.button_index in [JOY_BUTTON_B,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+			if event.button_index == JOY_BUTTON_B: _back()
+			elif coach.panel.visible: coach.move_focus(-1 if event.button_index == JOY_BUTTON_DPAD_UP else 1)
+			get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadMotion and PAD.accepts(event):
+		pad.update(event,coach.panel.visible)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey:
+		if event.physical_keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE]:
+			if not event.pressed: _keys.erase(event.physical_keycode)
+			elif not event.echo and not coach.panel.visible: _keys[event.physical_keycode] = true
+			if not coach.panel.visible: get_viewport().set_input_as_handled()
+		elif event.pressed and not event.echo and event.physical_keycode in [KEY_E,KEY_ESCAPE,KEY_R]:
+			if event.physical_keycode == KEY_E:
+				if coach.panel.visible: coach.choose_focused()
+				else: _interact()
+			else: _back()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch and not coach.panel.visible:
+		_touch_seen = true
+		if event.pressed and _touch_id < 0 and stick.contains_point(event.position):
+			_touch_id = event.index
+			_touch_move = stick.aim_at(event.position)
+			get_viewport().set_input_as_handled()
+		elif not event.pressed and event.index == _touch_id:
+			_release_touch()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and event.index == _touch_id:
+		_touch_move = stick.aim_at(event.position)
+		get_viewport().set_input_as_handled()
+
+func _pad_connection(id: int, attached: bool) -> void:
+	if not attached and pad.device == id:
+		_clear_controls()
+		pad.detach_device(id)
+	elif attached and pad.device < 0:
+		pad.attach(id)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_blocked = true
+		if is_instance_valid(stick): _clear_controls()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_blocked = false
+
+func _tab_visibility(_args: Array) -> void:
+	_hidden = bool(_document.hidden)
+	_clear_controls()
+
+func _release_touch() -> void:
+	_touch_id = -1
+	_touch_move = Vector2.ZERO
+	stick.recenter()
+
+func _clear_controls() -> void:
+	_keys.clear()
+	_pad_boost = false
+	_touch_boost = false
+	pad.suspend()
+	_release_touch()
+
+func _move() -> Vector2:
+	var keyboard := Vector2(float(_keys.has(KEY_D) or _keys.has(KEY_RIGHT))-float(_keys.has(KEY_A) or _keys.has(KEY_LEFT)),float(_keys.has(KEY_S) or _keys.has(KEY_DOWN))-float(_keys.has(KEY_W) or _keys.has(KEY_UP)))
+	return keyboard.limit_length() if not keyboard.is_zero_approx() else (_touch_move if _touch_id >= 0 else pad.move())
+
+func _physics_process(delta: float) -> void:
+	if _blocked or _hidden:
+		return
+	if mode == Mode.RIDING:
+		var arrived := ride.tick(delta,camera)
+		walker.global_position = ride.cabin.global_position + Vector3.UP*.13
+		if arrived:
+			_return_to_park()
+		return
+	if celebration.active:
+		celebration.step(delta,camera)
+		if not celebration.active: _license_dialogue()
+		return
+	if mode == Mode.RESULT:
+		_result_left -= delta
+		if _result_left <= 0.0:
+			_after_result()
+	elif not coach.panel.visible:
+		var burn := _pad_boost or _touch_boost or _keys.has(KEY_SPACE)
+		if mode == Mode.WALK:
+			walker.step(delta,_move())
+			if burn and glider.licensed and progress.licensed and _near(COURSE.HOME,2.2):
+				_prepare(-1,false)
+				mode = Mode.FLY
+		elif mode == Mode.READY and burn:
+			mode = Mode.FLY
+		if mode == Mode.FLY:
+			course.step(delta,_move(),burn)
+			walker.global_position = course.position
+			var lateral := Vector2(course.velocity.x,course.velocity.z)
+			if lateral.length_squared() > .3:
+				walker.body.rotation.y = lerp_angle(walker.body.rotation.y,atan2(lateral.x,lateral.y),1.0-exp(-8.0*delta))
+			for jet in gear.get_children():
+				if jet.name.begins_with("Exhaust"): jet.visible = course.thrusting
+			if course.finished:
+				mode = Mode.RESULT
+				_result_left = .88
+				_clear_controls()
+				for jet in gear.get_children():
+					if jet.name.begins_with("Exhaust"): jet.hide()
+	_sync_markers()
+	_camera(1.0-exp(-9.0*delta))
+	_refresh()
+
+func _near(point: Vector3, distance: float) -> bool:
+	return walker.global_position.distance_to(point) <= distance
+
+func _camera(weight: float) -> void:
+	var point := walker.global_position
+	var boom := Vector3(.90,8.6,12.6) if mode in [Mode.READY,Mode.FLY,Mode.RESULT] else Vector3(.70,5,7.4)
+	camera.global_position = camera.global_position.lerp(point+boom,weight)
+	camera.look_at(point+Vector3(0,1.1,-2.0))
+
+func _interact() -> void:
+	if mode != Mode.WALK or coach.panel.visible or celebration.active:
+		return
+	if _near(STATION,3.0):
+		_go_back()
+	elif glider.licensed and _near(COACH,2.6):
+		_talk()
+	elif glider.licensed and _near(COURSE.HOME,2.2):
+		if progress.licensed: _prepare(-1)
+		else: _open("Talk to the Jetpack Instructor before using the training pack.",[["Got it",_dismiss]])
+
+func _back() -> void:
+	if celebration.active or mode in [Mode.RESULT,Mode.RIDING]:
+		return
+	if coach.panel.visible:
+		if not glider.licensed: _go_back()
+		else: _dismiss()
+	elif mode in [Mode.READY,Mode.FLY]:
+		course.fail("Practice makes progress. Ready to try again?")
+		mode = Mode.RESULT
+		_result_left = .4
+		_clear_controls()
+	elif _near(STATION,3.0):
+		_go_back()
+
+func _talk() -> void:
+	var next := progress.passed
+	var actions := []
+	if next < COURSE.LABELS.size():
+		actions.append(["Start " + COURSE.LABELS[next],_prepare.bind(next)])
+		if next > 0: actions.append(["Replay a test",_replay])
+		actions.append(["Walk away",_dismiss])
+		_open(("Welcome, glider pilot! Six tests earn your jetpack license. " if next == 0 else "Ready for your next test? ") + COURSE.TIPS[next],actions)
+	elif not progress.licensed:
+		_award()
+	else:
+		_license_dialogue()
+
+func _replay() -> void:
+	var actions := []
+	for i in range(progress.passed):
+		actions.append([COURSE.LABELS[i],_prepare.bind(i)])
+	actions.append(["Walk away",_dismiss])
+	_open("Which test would you like to fly again?",actions)
+
+func _license_dialogue() -> void:
+	_open("You earned your jetpack license! Take off from the bullseye anytime, or replay a test with me.",[["Free flight",_prepare.bind(-1)],["Replay a test",_replay],["Walk away",_dismiss]])
+
+func _open(copy: String, choices: Array) -> void:
+	_clear_controls()
+	coach.open(copy,choices,"Jetpack Instructor")
+	_refresh()
+
+func _dismiss() -> void:
+	coach.panel.hide()
+	_clear_controls()
+	_refresh()
+
+func _prepare(index: int, reset_input := true) -> void:
+	if not glider.licensed or (index < 0 and not progress.licensed) or (index >= 0 and not progress.can_try(index)):
+		return
+	if reset_input: _dismiss()
+	course.begin(index)
+	mode = Mode.READY
+	walker.global_position = COURSE.HOME
+	walker.velocity = Vector3.ZERO
+	walker.body.rotation.y = PI
+	gear.show()
+	_marker_code = "invalid"
+	_sync_markers()
+	_camera(1.0)
+	camera.reset_physics_interpolation()
+
+func _after_result() -> void:
+	mode = Mode.WALK
+	walker.set_walking(true)
+	walker.global_position = COACH + Vector3(2,.04,1)
+	gear.hide()
+	_camera(1.0)
+	camera.reset_physics_interpolation()
+	var i := course.lesson
+	if i < 0:
+		_open(course.result,[["Fly again",_prepare.bind(-1)],["Walk away",_dismiss]])
+		return
+	if course.passed and progress.record_pass(i):
+		if progress.passed == COURSE.LABELS.size() and not progress.licensed:
+			_award()
+		else:
+			var actions := [["Fly it again",_prepare.bind(i)]]
+			if i+1 < COURSE.LABELS.size():
+				actions.append(["Next: " + COURSE.LABELS[i+1],_prepare.bind(i+1)])
+			actions.append(["Walk away",_dismiss])
+			_open("Nice work, pilot! " + course.result,actions)
+	else:
+		_open(("I couldn't save that pass. " if course.passed else "Better luck next time! ") + course.result,[["Try again",_prepare.bind(i)],["Walk away",_dismiss]])
+
+func _award() -> void:
+	if not glider.licensed or not progress.award_license():
+		_open("All six tests are done. I couldn't save your license yet.",[["Try again",_award],["Walk away",_dismiss]])
+		return
+	_dismiss()
+	celebration.start(walker,camera,hud,"SKYHILL\nJETPACK LICENSE","Jetpack license earned!")
+	if not celebration.active: _license_dialogue()
+
+func _go_back() -> void:
+	_dismiss()
+	mode = Mode.RIDING
+	ride.begin()
+	_refresh()
+
+func _return_to_park() -> void:
+	var tree := get_tree()
+	tree.set_meta(PARK_RETURN,true)
+	var result := LINK.enter(tree,visit.get("avatar","")) if visit.get("town",false) else tree.change_scene_to_file(LINK.PARK)
+	if result != OK:
+		tree.remove_meta(PARK_RETURN)
+		mode = Mode.WALK
+		_open("The cable car could not reach Skyhill.",[["Try again",_go_back]])
+
+func _sync_markers() -> void:
+	var key := "%d:%d:%d:%s" % [mode,course.lesson,course.stage,course.collected]
+	if key == _marker_code:
+		return
+	_marker_code = key
+	for child in markers.get_children():
+		markers.remove_child(child)
+		child.queue_free()
+	if mode not in [Mode.READY,Mode.FLY]:
+		return
+	match course.lesson:
+		0:
+			ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS,"BULLSEYE")
+			ART.marker(markers,Vector3(0,2.15,0),.75,"RISE ABOVE")
+		1:
+			if course.stage == 0:
+				var mid := COURSE.HOVER + Vector3.UP*.75
+				for x: float in [-1.9,1.9]:
+					for z: float in [-1.9,1.9]:
+						ART.span(markers,mid+Vector3(x,-1.3,z),mid+Vector3(x,1.3,z),.035,ART.ICE)
+				for y: float in [-1.3,1.3]:
+					for s: float in [-1.9,1.9]:
+						ART.span(markers,mid+Vector3(-1.9,y,s),mid+Vector3(1.9,y,s),.035,ART.ICE)
+						ART.span(markers,mid+Vector3(s,y,-1.9),mid+Vector3(s,y,1.9),.035,ART.ICE)
+				ART.words(markers,mid+Vector3.UP*1.8,"HOLD YOUR HOVER",.012)
+			else: ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS,"BULLSEYE")
+		2:
+			ART.marker(markers,COURSE.PAD_A if course.stage == 0 else COURSE.PAD_B,COURSE.LAND_RADIUS,"PAD A" if course.stage == 0 else "PAD B")
+		3: ART.marker(markers,COURSE.DISTANT,COURSE.LAND_RADIUS,"FAR PAD")
+		4:
+			if course.stage < COURSE.GATES.size(): ART.marker(markers,COURSE.GATES[course.stage],2.20,"GATE %d / 3" % (course.stage+1),true)
+			else: ART.marker(markers,COURSE.DISTANT,COURSE.LAND_RADIUS,"FINISH PAD")
+		5:
+			if not course.collected:
+				var drone := COURSE.DRONE + Vector3.UP*.75
+				ART.box(markers,drone,Vector3(.92,.29,.59),ART.GOLD)
+				for x: float in [-.65,.65]:
+					ART.cylinder(markers,drone+Vector3(x,.14,0),.26,.075,ART.ICE)
+				ART.words(markers,drone+Vector3.UP*.80,"HOVER TO RESCUE",.013)
+			else: ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS,"BRING DRONE HOME")
+
+func _refresh() -> void:
+	if not is_instance_valid(title): return
+	var dialogue := coach.panel != null and coach.panel.visible
+	var flying := mode in [Mode.READY,Mode.FLY]
+	act.visible = not dialogue and mode == Mode.WALK and (_near(COACH,2.6) or _near(COURSE.HOME,2.2) or _near(STATION,3.0))
+	act.text = "Cable car to Skyhill" if _near(STATION,3.0) else ("Talk to instructor" if _near(COACH,2.6) else "Use jetpack")
+	if pad.device >= 0: act.text += " [X]"
+	back.visible = not dialogue and flying
+	back.text = "Stop [B]" if pad.device >= 0 else "Stop [Esc]"
+	stick.visible = _touch_seen and not dialogue and mode in [Mode.WALK,Mode.FLY,Mode.READY] and not celebration.active
+	boost_button.visible = not dialogue and (flying or mode == Mode.WALK and progress.licensed and _near(COURSE.HOME,2.2)) and _touch_seen
+	fuel.visible = flying
+	fuel.value = course.fuel*100.0
+	title.text = "Jetpack Academy   |   %d / 6 passed" % progress.passed
+	if mode == Mode.RIDING:
+		hint.text = "Riding back to Skyhill..."
+	elif dialogue or celebration.active:
+		hint.text = ""
+	elif mode == Mode.WALK:
+		hint.text = "Talk to the Jetpack Instructor. The cable car is your way back." if not progress.licensed else "Your license is ready. Use the bullseye to take off anytime."
+	elif mode == Mode.RESULT:
+		hint.text = course.result
+	else:
+		title.text = ("Free Flight" if course.lesson < 0 else COURSE.LABELS[course.lesson])+"   |   Fuel %d%%" % roundi(course.fuel*100.0)
+		hint.text = ("Move: Left Stick   |   Hold A to boost" if pad.device >= 0 else ("Move: Stick   |   Hold Boost" if _touch_seen else "Move: WASD / arrows   |   Hold Space to boost")) if mode == Mode.READY or course.lesson < 0 else COURSE.TIPS[course.lesson]
+		if mode == Mode.FLY and course.lesson == 1:
+			hint.text = "Hover %.1f / 3.0 s" % minf(3.0,course.hold_time) if course.stage == 0 else "Hover complete! Land on the bullseye."
+		elif mode == Mode.FLY and course.lesson == 5 and not course.collected:
+			hint.text = "Hover at the drone: %.1f / 2.0 s" % minf(2.0,course.hold_time)
+		elif mode == Mode.FLY and course.lesson == 5:
+			hint.text = "Drone rescued! Bring it back to the bullseye."

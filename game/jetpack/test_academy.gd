@@ -1,0 +1,175 @@
+extends SceneTree
+const COURSE := preload("res://game/jetpack/course.gd")
+const SAVE := preload("res://game/skyhill/license_progress.gd")
+const LINK := preload("res://game/skyhill/town_link.gd")
+const DT := 1.0/60.0
+var failures := 0
+func _initialize() -> void: call_deferred("run")
+func check(good: bool, copy: String) -> void:
+	if not good:
+		failures += 1
+		push_error(copy)
+func button(code: JoyButton, down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = 79
+	event.button_index = code
+	event.pressed = down
+	root.push_input(event)
+func tap(code: JoyButton) -> void:
+	button(code,true)
+	button(code,false)
+func axis(value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = 79
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = value
+	root.push_input(event)
+func key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = down
+	root.push_input(event)
+func wait_frames(count: int) -> void:
+	for i in count: await physics_frame
+func guide(model: COURSE, goal: Vector3, seconds: float, land := false) -> void:
+	for tick in roundi(seconds / DT):
+		if model.finished: return
+		var offset := COURSE.flat(goal-model.position)
+		var move := (offset*.62).limit_length()
+		if model.lesson == 4 and model.position.z < -20.5 and model.position.z > -33.0:
+			move.x -= 1.5 / 8.6
+		var desired_y := goal.y
+		if land and offset.length() > .9: desired_y = maxf(goal.y,2.7)
+		var speed_y := clampf((desired_y-model.position.y)*2.1,-3.1,4.2)
+		model.step(DT,move,model.velocity.y < speed_y and (not land or offset.length() > .9 or model.position.y > .12))
+func finish_flight(model: COURSE, i: int) -> void:
+	match i:
+		0: guide(model,Vector3(0,3.2,0),1.8); guide(model,COURSE.HOME-Vector3.UP,4.0,true)
+		1: guide(model,COURSE.HOVER,6.7); guide(model,COURSE.HOME-Vector3.UP,4.0,true)
+		2:
+			guide(model,COURSE.HOME+Vector3.UP*2.7,1.25)
+			guide(model,COURSE.PAD_A+Vector3.UP*2.7,2.6)
+			guide(model,COURSE.PAD_A-Vector3.UP,2.1,true)
+			guide(model,COURSE.PAD_A+Vector3.UP*2.7,1.1)
+			guide(model,COURSE.PAD_B+Vector3.UP*2.7,3.4)
+			guide(model,COURSE.PAD_B-Vector3.UP,2.0,true)
+		3:
+			guide(model,Vector3(0,3.4,0),1.2)
+			guide(model,COURSE.DISTANT+Vector3.UP*3.4,6.2)
+			guide(model,COURSE.DISTANT-Vector3.UP,2.0,true)
+		4:
+			for gate: Vector3 in COURSE.GATES:
+				guide(model,gate+Vector3(0,-.72,-1.35),3.0)
+			guide(model,COURSE.DISTANT+Vector3.UP*3.4,2.1)
+			guide(model,COURSE.DISTANT-Vector3.UP,2.0,true)
+		5:
+			guide(model,Vector3(0,4.7,0),1.25)
+			guide(model,COURSE.DRONE,8.65)
+			guide(model,Vector3(0,5,0),6.2)
+			guide(model,COURSE.HOME-Vector3.UP,3.1,true)
+
+func run() -> void:
+	if not OS.get_user_data_dir().contains("jetpack-fixture-"):
+		push_error("Use a fresh jetpack-fixture-* user data folder")
+		quit(1)
+		return
+	# Fly every route with controls and collision scoring, not injected pass outcomes.
+	for i in range(COURSE.LABELS.size()):
+		var model := COURSE.new()
+		model.begin(i)
+		finish_flight(model,i)
+		print(COURSE.LABELS[i],": ",model.result," fuel=",snappedf(model.fuel,.01)," stage=",model.stage," p=",model.position)
+		check(model.finished and model.passed,"Real controls can complete "+COURSE.LABELS[i])
+	var cannot := COURSE.new()
+	cannot.begin(0)
+	guide(cannot,Vector3(0,.45,0),1.3)
+	guide(cannot,Vector3(0,-1,0),3.0,true)
+	check(cannot.finished and not cannot.passed,"A tiny hop cannot pass Lift & Land")
+	LINK.enter(self,"female-e")
+	await scene_changed
+	var park := current_scene
+	await wait_frames(3)
+	park.walker.global_position = park.walker.get_parent().to_global(park.ACADEMY_STOP+Vector3(.2,.04,-.3))
+	tap(JOY_BUTTON_X)
+	check(not park._academy_ride.active and park._instructor.panel.visible,"Unlicensed controller player gets the Skyhill gate")
+	tap(JOY_BUTTON_A)
+	for i in 3: check(park._license.record_pass(i),"Fixture awards glider progress")
+	check(park._license.award_license(),"Fixture awards glider license")
+	tap(JOY_BUTTON_X)
+	check(park._academy_ride.active,"Controller boards the cable car")
+	var start: Vector3 = park._academy_ride.cabin.global_position
+	await wait_frames(38)
+	check(park._academy_ride.cabin.global_position.distance_to(start) > .8,"Cabin actually travels before transfer")
+	await scene_changed
+	var academy := current_scene
+	check(academy.name == "JetpackAcademy" and academy.glider.licensed and academy.visit.avatar == "female-e","Academy shares visit and glider license")
+	academy.walker.global_position = COURSE.HOME+Vector3.UP*.04
+	tap(JOY_BUTTON_X)
+	check(academy.coach.panel.visible and academy.mode == academy.Mode.WALK,"No training without the instructor at first")
+	tap(JOY_BUTTON_A)
+	academy.walker.global_position = academy.COACH+Vector3(1,.04,0)
+	tap(JOY_BUTTON_X)
+	check(academy.coach.panel.visible,"X talks to the instructor")
+	tap(JOY_BUTTON_A)
+	check(academy.mode == academy.Mode.READY,"A accepts first lesson without firing its thrusters")
+	await wait_frames(10)
+	check(academy.course.position.is_zero_approx(),"No retained thrust across menu")
+	button(JOY_BUTTON_A,true)
+	axis(.65)
+	await wait_frames(32)
+	var height: float = academy.course.position.y
+	check(height > .65 and academy.course.position.x > 1.0 and academy.course.fuel < 1.0,"Holding A boosts while analog stick steers")
+	academy._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await wait_frames(10)
+	check(is_equal_approx(academy.course.position.y,height) and not academy._pad_boost,"Focus loss freezes flight and clears held boost")
+	academy._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	button(JOY_BUTTON_A,false)
+	axis(0)
+	await wait_frames(85)
+	check(not academy.course.passed and not academy.progress.licensed and academy.progress.passed == 0,"Returning from focus resumes without a boost or pass")
+	for tick in 140:
+		if academy.coach.panel.visible: break
+		await wait_frames(1)
+	check(academy.coach.panel.visible,"Failed attempt returns to the instructor")
+	tap(JOY_BUTTON_A)
+	key(KEY_SPACE,true)
+	await wait_frames(49)
+	key(KEY_SPACE,false)
+	await wait_frames(225)
+	check(academy.progress.passed == 1 and not academy.progress.licensed,"Space boosts, releasing coasts down, actual bullseye pass persists")
+	for i in range(1,6):
+		if i == 1:
+			tap(JOY_BUTTON_DPAD_DOWN)
+			tap(JOY_BUTTON_A)
+		else:
+			academy._prepare(i)
+		check(academy.mode == academy.Mode.READY and academy.course.lesson == i,"Next trial is available in sequence")
+		academy.mode = academy.Mode.FLY
+		finish_flight(academy.course,i)
+		await wait_frames(57)
+		check(academy.progress.passed == i+1,"Completed trial writes separate jetpack progress")
+	check(academy.progress.licensed and academy.celebration.active,"All six passes activate the license celebration")
+	await wait_frames(122)
+	check(SAVE.new("local","","jetpack",6).licensed and SAVE.new("local").licensed,"Both licenses reload independently")
+	tap(JOY_BUTTON_B)
+	academy.walker.global_position = academy.STATION+Vector3(-1,.04,0)
+	tap(JOY_BUTTON_X)
+	check(academy.mode == academy.Mode.RIDING,"Controller can ride back")
+	for tick in 220:
+		if is_instance_valid(current_scene) and current_scene != academy: break
+		await wait_frames(1)
+	if not is_instance_valid(current_scene) or current_scene == academy:
+		check(false,"Return cable car completes within four seconds")
+		quit(1)
+		return
+	park = current_scene
+	check(park._town_visit and park._license.licensed and park._near_academy(),"Return puts licensed player at the original Skyhill stop")
+	await wait_frames(2)
+	axis(0.0)
+	tap(JOY_BUTTON_B)
+	for tick in 20:
+		if is_instance_valid(current_scene) and current_scene != park: break
+		await wait_frames(1)
+	check(is_instance_valid(current_scene) and current_scene.scene_file_path == LINK.TOWN,"Return to Town completes in one game session")
+	if failures == 0: print("PASS Jetpack Academy: six physics routes, controller cable-car/gate/menu/steering/boost, focus, keyboard, saving, celebration, and round trip")
+	quit(failures)

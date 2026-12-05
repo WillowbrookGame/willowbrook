@@ -30,7 +30,8 @@ var jointed := false
 var banner: Label
 static var _jingle: AudioStreamWAV
 
-func start(walker: CharacterBody3D, camera: Camera3D, hud: CanvasLayer) -> void:
+func start(walker: CharacterBody3D, camera: Camera3D, hud: CanvasLayer,
+		card_text := "SKYHILL\nFLIGHT LICENSE", banner_text := "Flight license earned!") -> void:
 	model = walker.body.get_child(0) as Node3D
 	var rigs := model.find_children("*", "Skeleton3D", true, false)
 	if rigs.is_empty():
@@ -71,7 +72,7 @@ func start(walker: CharacterBody3D, camera: Camera3D, hud: CanvasLayer) -> void:
 	card.add_child(body)
 	body.position = Vector3(0.0, 0.050, -0.020)
 	var lettering := Label3D.new()
-	lettering.text = "SKYHILL\nFLIGHT LICENSE"
+	lettering.text = card_text
 	lettering.position.z = 0.005
 	lettering.font_size = 28
 	lettering.pixel_size = 0.00080
@@ -79,7 +80,7 @@ func start(walker: CharacterBody3D, camera: Camera3D, hud: CanvasLayer) -> void:
 	lettering.outline_size = 0
 	body.add_child(lettering)
 	banner = Label.new()
-	banner.text = "Flight license earned!"
+	banner.text = banner_text
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_theme_font_size_override("font_size", 29)
 	banner.add_theme_color_override("font_color", Color("#fff1ae"))
