@@ -140,10 +140,10 @@ func _send_pose() -> void:
 	var pos: Vector3 = sample.position
 	var packet := {"type":"move","zone":zone if public_zone else "private","x":pos.x,"y":pos.y,"z":pos.z,
 		"yaw":wrapf(sample.yaw,-PI,PI),"moving":sample.moving,"grounded":sample.grounded}
-	if public_zone and zone == SKYHILL.ZONE:
+	if public_zone and zone in ["town", SKYHILL.ZONE]:
 		if sample.has("glide"):
 			packet.glide = sample.glide
-		else:
+		elif zone == SKYHILL.ZONE:
 			packet.rest = sample.get("rest","")
 	if public_zone and is_instance_valid(_bound) and zone in ["bank","vet","salon","store","cafe","library"]:
 		var indoor_room := _bound.get("room") as Node

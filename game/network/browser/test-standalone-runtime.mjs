@@ -152,9 +152,9 @@ if(process.argv[2]!=='--relocated-fixture'){
   await a.take(m=>m.type==='world'&&m.zone==='skyhill'&&!m.players.length&&m.presence.some(p=>p.alias===seeds[1].username&&p.place==='In town'));
   await b.take(m=>m.type==='world'&&m.zone==='town'&&!m.players.length);
   a.send(move('town',1,12));
-  await a.take(m=>m.type==='world'&&m.zone==='town'&&m.players.some(p=>p.id===b.welcome.id&&p.y===87&&!p.glide));
+  await a.take(m=>m.type==='world'&&m.zone==='town'&&m.players.some(p=>p.id===b.welcome.id&&p.y===87&&p.glide?.[1]===-.37));
   b.send({...move('town',2,12),y:88,grounded:false});
-  await a.take(m=>m.type==='world'&&m.zone==='town'&&m.players.some(p=>p.id===b.welcome.id&&p.y===88));
+  await a.take(m=>m.type==='world'&&m.zone==='town'&&m.players.some(p=>p.id===b.welcome.id&&p.y===88&&!p.glide));
   a.send(deck);b.send(flight);
   await a.take(m=>m.type==='world'&&m.zone==='skyhill'&&m.players.some(p=>p.id===b.welcome.id&&p.glide));
   console.log('PASS Skyhill browser pose relay: deck seats, lift altitude, zone isolation and re-entry');

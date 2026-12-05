@@ -46,7 +46,11 @@ size = Vector3(7.42, 1.5, 0.16)
 
 [sub_resource type="BoxMesh" id="MeshRailSouth"]
 material = SubResource("Trim")
-size = Vector3(7.42, 1.5, 0.16)
+size = Vector3(2.06, 1.5, 0.16)
+
+[sub_resource type="BoxMesh" id="PilotGateMesh"]
+material = SubResource("Door")
+size = Vector3(3.30, 1.5, 0.18)
 
 [sub_resource type="BoxShape3D" id="ShapeRailSouth"]
 size = Vector3(7.42, 1.5, 0.16)
@@ -208,8 +212,17 @@ position = Vector3(0, 12.84, 3.98)
 [node name="Collision" type="CollisionShape3D" parent="RailSouth"]
 shape = SubResource("ShapeRailSouth")
 
-[node name="Art" type="MeshInstance3D" parent="RailSouth"]
+[node name="LeftArt" type="MeshInstance3D" parent="RailSouth"]
+position = Vector3(-2.68, 0, 0)
 mesh = SubResource("MeshRailSouth")
+
+[node name="RightArt" type="MeshInstance3D" parent="RailSouth"]
+position = Vector3(2.68, 0, 0)
+mesh = SubResource("MeshRailSouth")
+
+[node name="LaunchGate" type="MeshInstance3D" parent="."]
+position = Vector3(0, 12.84, 3.98)
+mesh = SubResource("PilotGateMesh")
 
 [node name="StreetMat" type="MeshInstance3D" parent="."]
 position = Vector3(5.95, 0.015, 0.26)

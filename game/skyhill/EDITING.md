@@ -36,6 +36,7 @@ Automated check:
 - Run the headless Godot scripts under this folder, particularly test_skyhill_license.gd and test_skyhill_ceiling.gd. The license test flies all three courses with the real flight model.
 
 ### Willow Bank roof access
-- `town_flight_deck.tscn` contains the pilot deck, glass cabin, both call buttons, floor stops, and the future launch marker. The glass cabin is exported from Blender with `art/build_bank_glass_elevator.py`. Town flight is not wired up yet.
-- A licensed pilot calls the shared elevator, waits for the right doors, walks inside, and chooses the destination. The outside ride camera releases on arrival. Skyhill and the elevator use the same local license.
+- `town_flight_deck.tscn` contains the pilot deck, glass cabin, both call buttons, floor stops, and the south-facing launch spot. The glass cabin is exported from Blender with `art/build_bank_glass_elevator.py`. The gate moves visually during a licensed launch; the walking barrier never opens.
+- A licensed pilot calls the shared elevator, waits for the right doors, walks inside, and chooses the destination. The outside ride camera releases on arrival. Skyhill, the elevator and the rooftop glider use the same local license.
+- `town_glider.gd` reuses Skyhillâ€™s flight model with Town geometry and no dedicated lift zones. Clean low landings restore walking in Town; a crash, out-of-bounds flight or Return to roof recovers on the bank deck. A parked glider is not depleted by other playersâ€™ flights. Run `test_town_glider.gd` with a fresh `town-glider-fixture-*` user-data directory.
 - If the bank or its elevator moves, keep the browser and native stop coordinates in `bank_elevator.mjs` and `bank_elevator_timetable.gd` in sync. Run the standalone browser relay suite and `test_bank_flight_deck.gd` with a fresh `bank-elevator-fixture-*` user-data directory (`APPDATA` on Windows, `XDG_DATA_HOME` on Linux).

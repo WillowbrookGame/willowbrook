@@ -300,6 +300,11 @@ func _skyhill_pose(pos: Vector3, yaw: float, moving: bool, grounded: bool, detai
 		_apply_pose(multiplayer.get_remote_sender_id(), SKYHILL.ZONE, pos, yaw, moving, grounded, details)
 
 
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _town_glide_pose(pos: Vector3, yaw: float, appearance: Dictionary) -> void:
+	if hosting:
+		_apply_pose(multiplayer.get_remote_sender_id(), "town", pos, yaw, true, false, appearance)
+
 func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, details: Dictionary = {}) -> void:
 	if not _entries.has(id) or (not candidate.is_empty() and not _network_zone(candidate)) or not pos.is_finite() or not is_finite(yaw):
 		return
@@ -321,6 +326,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 			row.skyhill.glide = details.glide
 		elif grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
 			row.skyhill.rest = "sit"
+	elif candidate == "town" and not grounded and SKYHILL.valid_glide(details.get("glide")):
+		row.skyhill = {"glide":details.glide, "character":AVATAR_CATALOG.sanitize(details.get("character"))}
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
@@ -452,6 +459,8 @@ func _process(delta: float) -> void:
 				_apply_pose(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded, sample)
 			elif zone == SKYHILL.ZONE:
 				_skyhill_pose.rpc_id(1, sample.position, sample.yaw, sample.moving, sample.grounded, sample)
+			elif zone == "town" and sample.has("glide"):
+				_town_glide_pose.rpc_id(1, sample.position, sample.yaw, sample)
 			else:
 				# Leave the existing wire shape intact outside the new zone.
 				_pose.rpc_id(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded)
@@ -471,6 +480,10 @@ const PET_ACTORS = preload("res://game/pets/actors.gd")
 func _presence_sample() -> Dictionary:
 	if zone == SKYHILL.ZONE and is_instance_valid(_bound) and _bound.has_method("network_skyhill_pose"):
 		return _bound.network_skyhill_pose()
+	if zone == "town" and is_instance_valid(_bound) and _bound.has_method("network_town_flight_pose"):
+		var flight_sample: Dictionary = _bound.network_town_flight_pose()
+		if not flight_sample.is_empty():
+			return flight_sample
 	var motion := _presence_motion()
 	return {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
 
@@ -524,7 +537,8 @@ func _draw_ghosts(delta: float) -> void:
 		if zone == "reef":
 			DIVER_VIEW.animate(_ghosts[id].animation, bool(row.moving))
 			continue
-		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach"] and not row.get("vehicleSeat",false) else ""
+		var town_gliding := zone == "town" and SKYHILL.valid_glide(row.get("glide"))
+		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach"] and not row.get("vehicleSeat",false) and not town_gliding else ""
 		if active_kind not in PET_CATALOG.SPECIES: active_kind=""
 		var view: Dictionary = _ghosts[id]
 		if active_kind!=view.kind:
@@ -540,6 +554,21 @@ func _draw_ghosts(delta: float) -> void:
 		var animator: AnimationPlayer = _ghosts[id].animation
 		var sitting: bool = row.get("rest") == "sit" and zone in ["bank","vet","salon","store","cafe","library"]
 		var model: Node3D = view.model
+		if zone == "town":
+			if town_gliding and not view.has("town_glider"):
+				var flyer := (load(SKYHILL.GLIDER) as PackedScene).instantiate() as Node3D
+				ghost.add_child(flyer)
+				flyer.get_node("RiderAnchor").add_child(AVATAR_CATALOG.instantiate(character))
+				view.town_glider = flyer
+			if view.has("town_glider"):
+				view.town_glider.visible = town_gliding
+				var name_tag := ghost.get_node_or_null("VisitorName") as Label3D
+				if name_tag != null:
+					name_tag.position.y = 1.75 if town_gliding else 2.12
+			model.visible = not town_gliding
+			if town_gliding:
+				view.town_glider.rotation = Vector3(float(row.glide[0]),0,float(row.glide[1]))
+				continue
 		var scooter_id: String = row.get("scooterRide","") if zone=="town" else ""
 		var standing := not scooter_id.is_empty()
 		var scooter: Node3D = _bound.scooter_for_peer(scooter_id) if standing and is_instance_valid(_bound) and _bound.has_method("scooter_for_peer") else null
@@ -568,6 +597,7 @@ func _draw_ghosts(delta: float) -> void:
 
 func _make_visitor_label(root: Node3D, alias: String) -> Label3D:
 	var label := Label3D.new()
+	label.name = "VisitorName"
 	label.text = alias
 	label.position.y = 2.12
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
