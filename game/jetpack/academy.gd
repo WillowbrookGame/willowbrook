@@ -660,7 +660,7 @@ func _sync_markers() -> void:
 				ART.words(markers,mid+Vector3.UP*1.8,"HOLD YOUR HOVER",.012)
 			else: ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS,"BULLSEYE")
 		2:
-			ART.marker(markers,COURSE.PAD_A if course.stage == 0 else COURSE.PAD_B,COURSE.LAND_RADIUS,"PAD A" if course.stage == 0 else "PAD B")
+			ART.marker(markers,COURSE.PAD_A if course.stage == 0 else COURSE.PAD_B,COURSE.PAD_HOP_RADIUS,"PAD A" if course.stage == 0 else "PAD B")
 		3: ART.marker(markers,COURSE.DISTANT,COURSE.LAND_RADIUS,"FAR PAD")
 		4:
 			if course.stage < COURSE.GATES.size(): ART.marker(markers,COURSE.GATES[course.stage],2.20,"GATE %d / 3" % (course.stage+1),true)
@@ -705,6 +705,8 @@ func _refresh() -> void:
 		hint.text = ("Move: Left Stick   |   Hold A to boost" if pad.device >= 0 else ("Move: Stick   |   Hold Boost" if _touch_seen else "Move: WASD / arrows   |   Hold Space to boost")) if mode == Mode.READY or course.lesson < 0 else COURSE.TIPS[course.lesson]
 		if mode == Mode.FLY and course.lesson == 1:
 			hint.text = "Hover %.1f / 3.0 s" % minf(3.0,course.hold_time) if course.stage == 0 else "Hover complete! Land on the bullseye."
+		elif mode == Mode.FLY and course.lesson == 2 and course.stage == 1:
+			hint.text = "Pad A cleared! Take off again and land on Pad B."
 		elif mode == Mode.FLY and course.lesson == 5 and not course.collected:
 			hint.text = "Hover at the drone: %.1f / 2.0 s" % minf(2.0,course.hold_time)
 		elif mode == Mode.FLY and course.lesson == 5:

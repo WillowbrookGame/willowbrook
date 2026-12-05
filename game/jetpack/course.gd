@@ -20,6 +20,8 @@ const GATES := [Vector3(0,4.2,-13), Vector3(4,7.8,-23.5), Vector3(-3,5.6,-33)]
 const MAIN := Rect2(-17,-21,34,34)
 const REMOTE := Rect2(-15,-53,30,21)
 const LAND_RADIUS := 2.05
+const PAD_HOP_RADIUS := 2.30
+const PAD_HOP_CLEARANCE := .65
 const CEILING := 23.0
 const GRAVITY := 9.8
 const MAX_SAFE_SINK := 4.9
@@ -35,6 +37,7 @@ var airborne := false
 var peak := 0.0
 var hold_time := 0.0
 var stage := 0
+var _pad_a_departed := false
 var collected := false
 var finished := false
 var passed := false
@@ -67,6 +70,7 @@ func begin(index: int) -> void:
 	peak = 0.0
 	hold_time = 0.0
 	stage = 0
+	_pad_a_departed = false
 	collected = false
 	finished = false
 	passed = false
@@ -115,6 +119,11 @@ func _check_air_tasks(delta: float, before: Vector3) -> void:
 		hold_time = hold_time + delta if _inside_hover(HOVER, 1.9, 1.30) else 0.0
 		if hold_time >= 3.0:
 			stage = 1
+	elif lesson == 2 and stage == 1:
+		# A held braking pulse can lift the pilot a few centimetres on contact.
+		# Don't score a second leg until the pilot rises or actually leaves A.
+		if position.y >= PAD_HOP_CLEARANCE or (position.y > .10 and not _at(PAD_A,PAD_HOP_RADIUS+.45)):
+			_pad_a_departed = true
 	elif lesson == 4 and stage < GATES.size():
 		var gate: Vector3 = GATES[stage]
 		if before.z > gate.z and position.z <= gate.z:
@@ -125,8 +134,8 @@ func _check_air_tasks(delta: float, before: Vector3) -> void:
 		hold_time = hold_time + delta if _inside_hover(DRONE, 2.25, 1.65) else 0.0
 		collected = hold_time >= 2.0
 
-func _at(point: Vector3) -> bool:
-	return flat(position).distance_to(flat(point)) <= LAND_RADIUS
+func _at(point: Vector3, radius := LAND_RADIUS) -> bool:
+	return flat(position).distance_to(flat(point)) <= radius
 
 func _touchdown() -> void:
 	if velocity.y < -MAX_SAFE_SINK:
@@ -140,10 +149,18 @@ func _touchdown() -> void:
 		1:
 			_finish_if(stage == 1 and _at(HOME), "Hold the hover for three seconds, then land on your bullseye.")
 		2:
-			if stage == 0 and _at(PAD_A):
-				stage = 1
+			if stage == 0:
+				if _at(PAD_A,PAD_HOP_RADIUS):
+					stage = 1
+					_pad_a_departed = false
+				else:
+					fail("Land on Pad A first.")
 				return
-			_finish_if(stage == 1 and _at(PAD_B), "Land on pad A first, then on pad B.")
+			if _at(PAD_A,PAD_HOP_RADIUS):
+				_pad_a_departed = false
+				return
+			if _pad_a_departed:
+				_finish_if(_at(PAD_B,PAD_HOP_RADIUS), "Pad A counted. Land on Pad B to finish.")
 		3:
 			_finish_if(_at(DISTANT) and fuel >= .15, "Land on the far pad with at least 15% fuel.")
 		4:
