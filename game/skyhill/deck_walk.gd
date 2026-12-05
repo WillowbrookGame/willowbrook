@@ -40,6 +40,13 @@ func set_walking(enabled: bool) -> void:
 		global_position = arrival.global_position
 		body.global_rotation.y = arrival.global_rotation.y
 
+func hold_neutral_pose() -> void:
+	# Flight owns the rig from here. Drop the walk blend and evaluate a
+	# fresh idle pose before the flight solver samples the leg rotations.
+	_animation.stop(true)
+	_animation.play(&"idle",0.0)
+	_animation.advance(0.0)
+
 func step(delta: float, input: Vector2, face_motion := true) -> void:
 	if is_seated():
 		_animation.advance(delta)

@@ -598,6 +598,7 @@ func _prepare(index: int, reset_input := true) -> void:
 	if reset_input: _dismiss()
 	air_legs.reset()
 	impact_ragdoll.reset()
+	walker.hold_neutral_pose()
 	course.begin(index)
 	mode = Mode.READY
 	walker.global_position = COURSE.HOME
