@@ -54,12 +54,32 @@ func local_checks() -> void:
 	row.erase("glide")
 	row.zone="town"
 	world.zone="town"
-	check(not SCHEMA.valid(world),"Town still rejects y above 25")
+	row.y=87
+	check(SCHEMA.valid(world),"Town receives 87 m flight positions without a Skyhill-only glider payload")
+	row.y=SKY.MAX_Y
+	check(SCHEMA.valid(world),"Town accepts the shared network headroom")
+	row.y=SKY.MAX_Y + .1
+	check(not SCHEMA.valid(world),"Town rejects positions above the shared network bound")
+	row.y=35
+	row.zone="bank"
+	world.zone="bank"
+	check(not SCHEMA.valid(world),"The higher ceiling is not available indoors")
+	row.zone="town"
+	world.zone="town"
 	row.y=0
 	row.glide=[0,.1]
 	check(not SCHEMA.valid(world),"Non-Skyhill rows may not carry gliding state")
 	net._apply_pose(999,"skyhill",Vector3.ZERO,0,false,true)
 	check(net._entries.is_empty(),"Unadmitted LAN pose does not create an entry")
+	net._entries[999] = net._new_entry("Test flyer")
+	net._apply_pose(999,"town",Vector3(0,87,0),0,true,false)
+	check(net._entries[999].position.y == 87,"Admitted Town LAN pose at flight ceiling is retained")
+	net._entries[999].pose_at = -100
+	net._apply_pose(999,"town",Vector3(0,SKY.MAX_Y+.1,0),0,true,false)
+	check(net._entries[999].position.y == 87,"Town LAN rejects a pose above the network ceiling")
+	net._apply_pose(999,"bank",Vector3(0,35,0),0,true,false)
+	check(net._entries[999].zone == "town","Town altitude does not loosen indoor LAN checks")
+	net._entries.erase(999)
 	var at := Vector3(23,35.2,-33)
 	var peer := {"id":2,"zone":"skyhill","alias":"Pilot","position":at,"yaw":1.0,"moving":true,"grounded":false,"character":"female-a","glide":[.23,-.4]}
 	net._receive_local([peer],[])
