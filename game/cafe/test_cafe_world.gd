@@ -18,8 +18,8 @@ func event_key(code: Key) -> void:
 	ev.pressed=true
 	root.push_input(ev,true)
 
-func tap_pad_a(k: Node3D) -> void:
-	k.point=k.point_for("plated")
+func tap_pad_a(k: Node3D, target := "plated") -> void:
+	k.point=k.point_for(target)
 	for down: bool in [true,false]:
 		var ev:=InputEventJoypadButton.new()
 		ev.device=0
@@ -100,8 +100,21 @@ func run() -> void:
 	player.position=Vector3(4.5,.04,-3.7)
 	event_key(KEY_E)
 	if room.active_panel!="cafe_shift": push_error("No shift at the barista"); quit(1); return
-	room._start_shift_button.pressed.emit()
 	var k:Node3D=room._world
+	k.order_rng.seed=183
+	var observed_repeat:=false
+	var last_dish:=false
+	for block in 8:
+		var soups:=0
+		for i in 6:
+			var dish:bool=k._next_dish()
+			if dish: soups+=1
+			if i>0 and dish==last_dish: observed_repeat=true
+			last_dish=dish
+		check(soups==3,"Each shuffled set includes both recipes")
+	check(observed_repeat,"Shuffled customers can repeat a dish")
+	k.order_bag.assign([false,true,false,true,true,true,true])
+	room._start_shift_button.pressed.emit()
 	check(k.active and not map.zone_modal and k.patron.visible and k.walking==WORLD.Walk.ENTERING,
 		"Clocking in leaves walking controls and spawns an arriving customer")
 	check(not k.near_station(),"Can't open prep view from the public side")
@@ -123,6 +136,17 @@ func run() -> void:
 	check(k.walking==WORLD.Walk.ORDERING and k.order.text.contains("Grilled cheese") and k.patron.position.distance_to(WORLD.TRAVEL.back())<.03,"Customer walks to the counter and orders in the scene")
 	for id in ["board","skillet","plate","serve","butter","cheese","lid","spatula"]:
 		check(root.get_visible_rect().has_point(k.point_for(id)),"Camera covers the real "+id+" asset")
+	touch_drag(k,"pot","pot")
+	check(k.at_soup,"Tapping the actual stockpot selects the soup station")
+	drag(k,"tomatoes","soup_bowl")
+	check(k.model.soup_started<0.0,"Tomatoes do not cook in a serving bowl")
+	drag(k,"tomatoes","pot")
+	check(k.model.soup_started>=0.0 and k.assets.PotSoup.visible and not k.model.soup_order,"Soup can start before a soup customer orders")
+	drag(k,"ladle","soup_bowl")
+	check(not k.model.soup_bowled,"Raw tomatoes cannot be ladled")
+	button(k.point_for("skillet"),true)
+	button(k.point_for("skillet"),false)
+	check(not k.at_soup,"Clicking the skillet switches back without resetting soup")
 	drag(k,"cheese","board")
 	check(not k.model.cheese,"Wrong first ingredient won't advance the recipe")
 	var original:Vector3=k.assets.Butter.global_position
@@ -145,6 +169,12 @@ func run() -> void:
 	k._props()
 	drag(k,"sandwich","plate")
 	check(k.model.stage==RECIPE.PLATED,"Cooked sandwich lands on the actual plate")
+	check(k.model.soup_portions==3,"A batch finishes simmering while the player makes a sandwich")
+	tap_pad_a(k,"pot")
+	drag(k,"ladle","soup_bowl")
+	tap_pad_a(k,"soup_meal")
+	check(k.at_soup and k.model.soup_bowled and k.model.soup_portions==2 and k.handoff==0,"The cook can ladle ahead but cannot serve soup to a grilled-cheese customer")
+	tap_pad_a(k,"skillet")
 	drag(k,"plated","serve")
 	check(k.handoff==0 and map.profile.get_stars()==0,"Dragging the plate away is not a serve click")
 	touch_drag(k,"plated","plated")
@@ -199,18 +229,28 @@ func run() -> void:
 		if k.model.soup_order:
 			check(k.order.text.contains("Tomato soup"),"Customer orders tomato soup, not grilled cheese")
 			await cook_soup(k,args[2] if args.size()>2 else "")
-		else: await cook_and_serve(k,i==2)
+		else:
+			tap_pad_a(k,"skillet")
+			await cook_and_serve(k,i==2)
 		check(k.model.served==i+2 and map.profile.get_stars()==2*(i+2),"Each additional clean serve pays 2 Stars")
 		check(await next_order(k),"Customers keep arriving past the old three-order limit")
-	check(not k.model.finished and k.active,"Shift stays open after five resolved orders")
+	check(k.model.soup_order and k.model.soup_portions==1,"Soup survives a timeout, repeat orders, and another sandwich")
+	await cook_soup(k,"")
+	check(k.model.soup_portions==0 and map.profile.get_stars()==10,"The same pot feeds exactly three paid soup orders")
+	check(await next_order(k) and k.model.soup_order,"Another soup customer arrives")
+	drag(k,"ladle","soup_bowl")
+	check(not k.model.soup_bowled and not k.assets.PotSoup.visible,"An empty pot cannot fill a fourth bowl")
+	drag(k,"tomatoes","pot")
+	check(k.model.soup_started>=0.0 and not k.model.soup_ready(),"After three bowls, fresh tomatoes start a new batch")
+	check(not k.model.finished and k.active,"Shift stays open after seven resolved orders")
 	k._settle()
-	check(PROFILE.new(save_path).get_stars()==8,"Re-settling does not pay twice and pay survives reload")
+	check(PROFILE.new(save_path).get_stars()==10,"Re-settling does not pay twice and pay survives reload")
 	event_key(KEY_ESCAPE)
 	player.position=Vector3(4.5,.04,-3.7)
 	event_key(KEY_E)
 	for candidate in room.fields.find_children("*","Button",true,false):
 		if candidate.text=="End shift": candidate.pressed.emit(); break
-	check(not k.active and map.profile.get_stars()==8,"Clocking out keeps the earned Stars with no extra payment")
+	check(not k.active and map.profile.get_stars()==10,"Clocking out keeps the earned Stars with no extra payment")
 	k.start_shift(false)
 	player.position=WORLD.WORK+Vector3.UP*.04
 	event_key(KEY_E)
@@ -220,8 +260,8 @@ func run() -> void:
 	check(k.model.missed==1 and k.walking==WORLD.Walk.LEAVING,"The first customer actually leaves if their timer expires")
 	k.model.served=1
 	k._settle()
-	check(map.profile.get_stars()==8,"Practice never pays Stars")
-	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, timed mixed orders, soup preparation, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
+	check(map.profile.get_stars()==10,"Practice never pays Stars")
+	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, shuffled orders, clickable stations, three-bowl prep-ahead batches, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
 	quit(failed)
 
 func next_order(k: Node3D, require_new := true) -> bool:
@@ -251,20 +291,17 @@ func cook_and_serve(k: Node3D, controller := false) -> void:
 func cook_soup(k: Node3D, capture: String) -> void:
 	for id in ["tomatoes","pot","ladle","soup_bowl"]:
 		check(root.get_visible_rect().has_point(k.point_for(id)),"Camera shows soup tool "+id)
-	drag(k,"tomatoes","soup_bowl")
-	check(k.model.stage==RECIPE.PREP,"Tomatoes belong in the pot, not directly in the serving bowl")
-	touch_drag(k,"tomatoes","pot")
-	check(k.model.stage==RECIPE.SOUP_SIMMER and k.assets.PotSoup.visible,"Adding tomatoes starts the soup at the second burner")
-	drag(k,"ladle","soup_bowl")
-	check(k.model.stage==RECIPE.SOUP_SIMMER and not k.assets.BowlSoup.visible,"Soup cannot be served before simmering")
-	k.model.tick(RECIPE.SOUP_TIME+.05)
-	k._props()
-	check(k.model.soup_ready() and k.cook_hint.text=="Ready! Ladle.","Soup announces when it is ready")
-	drag(k,"ladle","soup_bowl")
-	check(k.model.stage==RECIPE.PLATED and k.assets.BowlSoup.visible,"The ladle fills the soup bowl")
+	tap_pad_a(k,"pot")
+	check(k.at_soup,"Controller can select soup station without opening a menu")
+	var portions:int=k.model.soup_portions
+	if not k.model.soup_bowled:
+		drag(k,"ladle","soup_bowl")
+		check(k.model.soup_bowled and k.model.soup_portions==portions-1,"A ready stockpot serves one portion without simmering again")
+	else:
+		check(k.model.soup_portions==portions,"A bowl made early is still available")
 	if not capture.is_empty() and DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png(capture)==OK,"Rendered the finished tomato soup")
-	tap_pad_a(k)
+	tap_pad_a(k,"soup_meal")
 	await frames(107)
-	check(k.order.text=="Thanks!" and k.assets.BowlSoup.visible,"The soup bowl animates across the counter")
+	check(k.order.text=="Thanks!" and k.assets.BowlSoup.visible and not k.model.soup_bowled,"Soup handoff consumes only the reserved bowl")

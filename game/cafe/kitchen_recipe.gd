@@ -1,7 +1,8 @@
 extends RefCounted
-## Single sandwich moving through tangible kitchen stations. No account writes.
-enum {PREP, RAW, SIDE_ONE, SIDE_TWO, PLATED, BURNT, SOUP_SIMMER}
+## Independent skillet and stockpot, with shared customer timing. No account writes.
+enum {PREP, RAW, SIDE_ONE, SIDE_TWO, PLATED, BURNT}
 const SOUP_TIME := 5.5
+const SOUP_BATCH := 3
 const SIDE_ONE_TIME := 3.4
 const SIDE_TWO_TIME := 2.8
 const BURN_WINDOW := 6.0
@@ -9,6 +10,9 @@ const ORDER_LIMIT := 38.0
 const SHIFT_ORDERS := 3
 
 var soup_order := false
+var soup_started := -1.0
+var soup_portions := 0
+var soup_bowled := false
 var first_order_waits := true # The separate 2D practice still teaches without a clock.
 var order_limit := SHIFT_ORDERS # Zero keeps customers coming until the player clocks out.
 var stage := PREP
@@ -31,6 +35,9 @@ func reset_sandwich() -> void:
 func reset() -> void:
 	reset_sandwich()
 	soup_order=false
+	soup_started=-1.0
+	soup_portions=0
+	soup_bowled=false
 	time = 0.0
 	customer_since = 0.0
 	served = 0
@@ -39,15 +46,18 @@ func reset() -> void:
 	finished = false
 	notice = ""
 
-func tick(delta: float) -> void:
+func tick(delta: float, customer_waiting := true) -> void:
 	if finished: return
 	time += maxf(0.0,delta)
+	if soup_started>=0.0 and time-soup_started>=SOUP_TIME:
+		soup_started=-1.0
+		soup_portions=SOUP_BATCH
 	if stage in [SIDE_ONE,SIDE_TWO] and elapsed() >= cook_duration()+BURN_WINDOW:
 		stage = BURNT
 		spoiled += 1
 		notice = "Overdone! Drag the sandwich to the scrap bowl."
 	# The separate practice can give players an untimed first order.
-	if patience() <= 0.0:
+	if customer_waiting and patience() <= 0.0:
 		missed += 1
 		_next("That customer left. The next order is up.")
 
@@ -69,21 +79,41 @@ func golden() -> bool:
 	return stage in [SIDE_ONE,SIDE_TWO] and elapsed() >= cook_duration()
 
 func set_order(soup: bool) -> void:
-	if soup!=soup_order:
-		reset_sandwich()
-		notice=""
 	soup_order=soup
+	notice=""
+
+func can_start_soup() -> bool:
+	return soup_started<0.0 and soup_portions==0
 
 func soup_ready() -> bool:
-	return stage==SOUP_SIMMER and elapsed()>=SOUP_TIME
+	return soup_portions>0
+
+func soup_expected() -> Array[String]:
+	if soup_bowled and soup_order: return ["soup_meal","serve"]
+	if not soup_bowled and soup_ready(): return ["ladle","soup_bowl"]
+	if can_start_soup(): return ["tomatoes","pot"]
+	return []
+
+func soup_drop(source: String, target: String) -> bool:
+	if finished: return false
+	if source=="tomatoes" and target=="pot" and can_start_soup():
+		soup_started=time
+		return true
+	if source=="ladle" and target=="soup_bowl" and soup_ready() and not soup_bowled:
+		soup_portions-=1
+		soup_bowled=true
+		return true
+	return false
+
+func serve_soup() -> bool:
+	if finished or not soup_order or not soup_bowled: return false
+	soup_bowled=false
+	served+=1
+	_next("Order up! The customer got their soup.")
+	return true
 
 func expected() -> Array[String]:
 	if finished: return []
-	if soup_order:
-		match stage:
-			PREP: return ["tomatoes","pot"]
-			SOUP_SIMMER: return ["ladle","soup_bowl"]
-			PLATED: return ["plated","serve"]
 	match stage:
 		PREP:
 			if not buttered: return ["butter","board"]
@@ -98,11 +128,6 @@ func expected() -> Array[String]:
 
 func hint() -> String:
 	if finished: return "Kitchen closed! %d served, %d missed, %d overdone." % [served,missed,spoiled]
-	if soup_order:
-		match stage:
-			PREP: return "Drag the chopped tomatoes into the pot."
-			SOUP_SIMMER: return "Drag the ladle to the bowl." if soup_ready() else "Let the soup simmer."
-			PLATED: return "Tap the bowl to serve the soup."
 	if stage == SIDE_ONE and not golden(): return "Let the first side turn golden."
 	if stage == SIDE_TWO and not golden(): return "Give the other side a moment."
 	return {
@@ -117,9 +142,7 @@ func hint() -> String:
 func drop(source: String, target: String) -> bool:
 	if finished: return false
 	notice = ""
-	if soup_order and stage==SOUP_SIMMER and source=="ladle" and not soup_ready():
-		notice="Let the soup finish simmering first."
-		return false
+	if source=="plated" and soup_order: return false
 	if stage == SIDE_ONE and target == "skillet" and source == "spatula" and not golden():
 		notice = "Not golden yet. Give it another moment."
 		return false
@@ -130,10 +153,6 @@ func drop(source: String, target: String) -> bool:
 		notice = hint()
 		return false
 	match source:
-		"tomatoes":
-			stage=SOUP_SIMMER
-			cook_started=time
-		"ladle": stage=PLATED
 		"butter": buttered = true
 		"cheese": cheese = true
 		"lid": stage = RAW
@@ -143,7 +162,7 @@ func drop(source: String, target: String) -> bool:
 		"plated":
 			served += 1
 			reset_sandwich()
-			_next("Order up! The customer got their soup." if soup_order else "Order up! The customer got their sandwich.")
+			_next("Order up! The customer got their sandwich.")
 		"sandwich":
 			match stage:
 				RAW:

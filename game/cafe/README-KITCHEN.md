@@ -18,10 +18,12 @@ when you step away. Each correctly served order pays 2 Stars immediately.
 Missed orders don't pay and never deduct Stars. Customers keep coming until
 players choose **End shift** at the barista; Stars already earned stay saved.
 
-The next customer may ask for **tomato soup** instead. Drag the chopped tomatoes
-into the stockpot at the second station. When it finishes simmering, drag the
-ladle to the bowl to fill it, then click or tap the bowl to hand it over. It pays
-the same 2 Stars; combo orders are not part of this playtest.
+Orders are shuffled and may repeat. Tap the stockpot or skillet to switch
+stations (aim and tap A on controller). Tomatoes can go in the pot before a soup
+customer arrives, and the batch simmers even while you use the skillet. One pot
+fills three bowls. Ladle into the bowl when ready and tap it to hand it over to a
+soup customer. The stockpot keeps leftovers between orders. Both meals still
+pay 2 Stars; combo orders are not part of this playtest.
 The desktop playtest saves pay to the local wallet; the online version remains
 practice until server-authoritative payouts are available.
 
