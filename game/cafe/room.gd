@@ -53,7 +53,7 @@ func _show_shift_menu() -> void:
 	var copy := "Clock in, then walk behind the left counter to the prep station."
 	if running: copy="Your shift is running. Use the prep station, or end your shift whenever you're ready."
 	elif _account()!=null: copy+=" This is practice in online play; no Stars are awarded."
-	else: copy+=" Earn 2 Stars each time you serve a good order. Work as long as you like."
+	else: copy+=" Earn 2 Stars for single orders and 3 for a completed combo. Work as long as you like."
 	if _world.save_failed: copy="Your Stars weren't saved. Retry before taking another order or ending your shift."
 	_open_panel("cafe_shift", "Sunny Cafe", copy)
 	if _world.save_failed:
