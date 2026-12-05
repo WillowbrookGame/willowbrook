@@ -16,6 +16,9 @@ const STATION := Vector3(11,0,8)
 const COACH := Vector3(-4,0,6)
 const ARRIVAL := Vector3(7,0.04,8)
 const FOLLOW_DISTANCE := 4.05
+const BODY_TURN_SPEED := deg_to_rad(112.0)
+const CAMERA_TURN_SPEED := deg_to_rad(68.0)
+const CAMERA_TURN_ACCEL := deg_to_rad(200.0)
 const KNOCKDOWN_PAUSE := 1.48
 enum Mode { WALK, READY, FLY, RESULT, RIDING }
 
@@ -51,6 +54,10 @@ var _touch_id := -1
 var _touch_seen := false
 var _result_left := 0.0
 var _follow_yaw := 0.0
+var _camera_yaw_rate := 0.0
+var _camera_anchor := Vector3.ZERO
+var _camera_height := 1.20
+var _boom_distance := 1.0
 var _movement_basis_yaw := 0.0
 var _movement_engaged := false
 var _blocked := false
@@ -80,7 +87,7 @@ func _ready() -> void:
 		if _document != null:
 			_visibility_callback = JavaScriptBridge.create_callback(_tab_visibility)
 			_document.addEventListener("visibilitychange",_visibility_callback)
-	_camera(1.0)
+	_camera(0.0,true)
 	_refresh()
 
 func _exit_tree() -> void:
@@ -336,7 +343,9 @@ func _physics_process(delta: float) -> void:
 		var burn := _pad_boost or _touch_boost or _keys.has(KEY_SPACE)
 		var steer := _world_move()
 		if mode == Mode.WALK:
-			walker.step(delta,steer)
+			walker.step(delta,steer,false)
+			var stride: Vector3 = walker.get_position_delta() / delta
+			_turn_pilot(Vector2(stride.x,stride.z),delta)
 			if burn and glider.licensed and progress.licensed and _near(COURSE.HOME,2.2):
 				_prepare(-1,false)
 				mode = Mode.FLY
@@ -346,9 +355,7 @@ func _physics_process(delta: float) -> void:
 			course.step(delta,steer,burn)
 			carried_drone.visible = course.collected
 			walker.global_position = course.position
-			var lateral := Vector2(course.velocity.x,course.velocity.z)
-			if lateral.length_squared() > .3:
-				walker.body.rotation.y = lerp_angle(walker.body.rotation.y,atan2(lateral.x,lateral.y),1.0-exp(-8.0*delta))
+			_turn_pilot(Vector2(course.velocity.x,course.velocity.z),delta)
 			for jet in gear.get_children():
 				if jet.name.begins_with("Exhaust"): jet.visible = course.thrusting
 			if course.finished:
@@ -358,7 +365,7 @@ func _physics_process(delta: float) -> void:
 				for jet in gear.get_children():
 					if jet.name.begins_with("Exhaust"): jet.hide()
 	_sync_markers()
-	_camera(1.0-exp(-9.0*delta))
+	_camera(delta)
 	_refresh()
 
 func _near(point: Vector3, distance: float) -> bool:
@@ -373,17 +380,44 @@ func _pose_knockdown(elapsed: float) -> void:
 	walker.body.position.y = .43 * tip + .09 * tuck
 	walker.body.position.z = 0.0
 
-func _camera(weight: float) -> void:
-	_follow_yaw = lerp_angle(_follow_yaw,walker.body.rotation.y,weight)
-	var forward := Vector3.BACK.rotated(Vector3.UP,_follow_yaw)
-	var fallen := mode == Mode.RESULT and course.hard_landing
+func _turn_pilot(motion: Vector2, delta: float) -> void:
+	if motion.length_squared() < .25:
+		return
+	var heading := atan2(motion.x,motion.y)
+	var yaw: float = walker.body.rotation.y
+	var turn := clampf(angle_difference(yaw,heading) * 5.0,-BODY_TURN_SPEED,BODY_TURN_SPEED)
+	walker.body.rotation.y = rotate_toward(yaw,heading,absf(turn)*delta)
+
+func _camera(delta: float, snap := false) -> void:
+	var yaw: float = walker.body.rotation.y
 	var feet := walker.global_position
-	var pivot := feet + Vector3.UP * 1.42
-	var ideal := feet - forward * FOLLOW_DISTANCE + Vector3.UP*2.24
-	var query := PhysicsRayQueryParameters3D.create(pivot,ideal,1,[walker.get_rid()])
+	var eye := .68 if mode == Mode.RESULT and course.hard_landing else 1.20
+	# Reset on scripted teleports only. Strafe/turn transitions never snap.
+	if snap or feet.distance_squared_to(_camera_anchor) > 64.0:
+		_follow_yaw = yaw
+		_camera_yaw_rate = 0.0
+		_camera_anchor = feet
+		_camera_height = eye
+	else:
+		var error := angle_difference(_follow_yaw,yaw)
+		var target_rate := clampf(error * 3.2,-CAMERA_TURN_SPEED,CAMERA_TURN_SPEED)
+		_camera_yaw_rate = move_toward(_camera_yaw_rate,target_rate,CAMERA_TURN_ACCEL*delta)
+		var step := _camera_yaw_rate*delta
+		if signf(step) == signf(error) and absf(step) >= absf(error):
+			step = error
+			_camera_yaw_rate = 0.0
+		_follow_yaw = wrapf(_follow_yaw+step,-PI,PI)
+		_camera_anchor = _camera_anchor.lerp(feet,1.0-exp(-16.0*delta))
+		_camera_height = lerpf(_camera_height,eye,1.0-exp(-7.0*delta))
+	var forward := Vector3.BACK.rotated(Vector3.UP,_follow_yaw)
+	var pivot := _camera_anchor + Vector3.UP*1.42
+	var boom := -forward*FOLLOW_DISTANCE + Vector3.UP*.82
+	var query := PhysicsRayQueryParameters3D.create(pivot,pivot+boom,1,[walker.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	camera.global_position = ideal if hit.is_empty() else hit.position.move_toward(pivot,.22)
-	camera.look_at(feet + Vector3.UP * (.68 if fallen else 1.20) + forward*.68)
+	var clear := 1.0 if hit.is_empty() else clampf((pivot.distance_to(hit.position)-.22)/boom.length(),0.0,1.0)
+	_boom_distance = clear if snap or clear < _boom_distance else lerpf(_boom_distance,clear,1.0-exp(-8.0*delta))
+	camera.global_position = pivot+boom*_boom_distance
+	camera.look_at(_camera_anchor + Vector3.UP*_camera_height + forward*.68)
 
 func _interact() -> void:
 	if mode != Mode.WALK or coach.panel.visible or celebration.active:
@@ -457,7 +491,7 @@ func _prepare(index: int, reset_input := true) -> void:
 	carried_drone.hide()
 	_marker_code = "invalid"
 	_sync_markers()
-	_camera(1.0)
+	_camera(0.0,true)
 	camera.reset_physics_interpolation()
 
 func _after_result() -> void:
@@ -466,7 +500,7 @@ func _after_result() -> void:
 	walker.set_walking(true)
 	walker.global_position = COACH + Vector3(2,.04,1)
 	gear.hide()
-	_camera(1.0)
+	_camera(0.0,true)
 	camera.reset_physics_interpolation()
 	var i := course.lesson
 	if i < 0:

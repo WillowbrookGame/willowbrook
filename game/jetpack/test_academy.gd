@@ -123,11 +123,23 @@ func run() -> void:
 	check(takeoff_boom.length() > 3.8 and takeoff_boom.length() < 4.3,"Flight starts at walking-camera distance")
 	button(JOY_BUTTON_A,true)
 	axis(.65)
-	await wait_frames(32)
+	var heading: float = academy.walker.body.rotation.y
+	var camera_yaw: float = academy._follow_yaw
+	var largest_body_step := 0.0
+	var largest_camera_step := 0.0
+	for frame in 32:
+		await wait_frames(1)
+		largest_body_step = maxf(largest_body_step,absf(angle_difference(heading,academy.walker.body.rotation.y)))
+		largest_camera_step = maxf(largest_camera_step,absf(angle_difference(camera_yaw,academy._follow_yaw)))
+		heading = academy.walker.body.rotation.y
+		camera_yaw = academy._follow_yaw
 	var height: float = academy.course.position.y
 	check(height > .65 and academy.course.position.x > 1.0 and academy.course.fuel < 1.0,"Holding A boosts while analog stick steers")
+	check(largest_body_step > .005 and largest_body_step < deg_to_rad(2.0),"A hard stick turn animates the pilot without snapping 90 degrees")
+	check(largest_camera_step > .004 and largest_camera_step < deg_to_rad(1.20),"Camera follows the turn at a comfortable capped rate")
+	check(absf(angle_difference(heading,PI)) < deg_to_rad(63.0),"A 90 degree turn takes more than half a second")
 	var follow_boom: Vector3 = (academy.camera.global_position-academy.walker.global_position).slide(Vector3.UP)
-	check(follow_boom.length() < 4.3 and follow_boom.normalized().dot(Vector3.LEFT) > .85,"Camera swings behind the moving pilot without zooming out")
+	check(follow_boom.length() < 4.5,"Turning does not zoom the camera out")
 	academy._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await wait_frames(10)
 	check(is_equal_approx(academy.course.position.y,height) and not academy._pad_boost,"Focus loss freezes flight and clears held boost")

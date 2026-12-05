@@ -40,7 +40,7 @@ func set_walking(enabled: bool) -> void:
 		global_position = arrival.global_position
 		body.global_rotation.y = arrival.global_rotation.y
 
-func step(delta: float, input: Vector2) -> void:
+func step(delta: float, input: Vector2, face_motion := true) -> void:
 	if is_seated():
 		_animation.advance(delta)
 		return
@@ -54,7 +54,7 @@ func step(delta: float, input: Vector2) -> void:
 		return
 	var displacement := get_position_delta()
 	var moving := Vector2(displacement.x, displacement.z).length_squared() > 0.00001
-	if moving:
+	if moving and face_motion:
 		body.rotation.y = atan2(displacement.x, displacement.z)
 	var clip := "walk" if moving else "idle"
 	if _animation.current_animation != clip:
