@@ -29,6 +29,7 @@ func run() -> void:
 		quit(1)
 		return
 	var player = town.player
+	var walking_model_yaw: float = town.arena_avatar.rotation.y
 	player.global_position = lift.street.global_position
 	await pause(.2)
 	check(town._interaction_text() == "Call pilot elevator", "Street button is reachable through Town interaction")
@@ -44,7 +45,9 @@ func run() -> void:
 	press(KEY_E)
 	await pause(.28)
 	check(town.zone_modal and lift.get_node("StreetButton").scale.x < .9, "Licensed call visibly presses the button")
+	check(absf(angle_difference(town.arena_avatar.rotation.y, walking_model_yaw)) > .15, "Button animation temporarily turns the avatar")
 	await pause(.8)
+	check(is_zero_approx(angle_difference(town.arena_avatar.rotation.y, walking_model_yaw)), "Button animation restores the avatar orientation before walking")
 	check(lift._row[5] == 0 and lift._door_amount > .9 and not lift.riding, "Calling at the current floor opens its doors without boarding")
 	check(lift.get_node("Cabin/StreetDoorBlock").disabled, "Street door allows entry for the pilot")
 	var entry: Vector3 = lift.cabin.global_position + Vector3(1.25,.12,0)
@@ -66,6 +69,8 @@ func run() -> void:
 	await pause(3.45)
 	check(not lift.riding and lift.on_roof(player.global_position) and lift._row[5] == 1, "Cabin arrives at roof and opens the roof exit")
 	check(town._town_room_at().is_empty(), "Roof does not accidentally enter the bank downstairs")
+	check((-town.camera.global_basis.z).dot(Vector3.LEFT) > .8 and is_equal_approx(town.camera.near, .06), "After going up, the walking camera faces out onto the roof")
+	check(is_zero_approx(angle_difference(town.arena_avatar.rotation.y, walking_model_yaw)) and is_zero_approx(angle_difference(player.rotation.y, town.look_yaw)), "Avatar, walking direction and camera are aligned after the ride")
 	var exit: Vector3 = player.global_position
 	for i in 30:
 		await physics_frame
@@ -79,6 +84,7 @@ func run() -> void:
 	check(lift.riding and player.global_position.y < 11.8 and player.global_position.y > 0.1, "Passenger cabin descends continuously")
 	await pause(3.25)
 	check(not lift.riding and lift._row[5] == 0 and player.global_position.y < .3, "Passenger can get back to street")
+	check((-town.camera.global_basis.z).dot(Vector3.RIGHT) > .8 and is_equal_approx(town.camera.near, .06), "After coming down, the walking camera faces out onto the street")
 	# Try normal jumping controls at each roof edge with the cabin no longer docked.
 	var sides := [
 		[Vector3(0, 12.13, 3.02), Vector2(0, 1), 1, "south rail"],

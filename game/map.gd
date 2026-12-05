@@ -562,6 +562,9 @@ func scooter_for_peer(id: String) -> Node3D:
 	return vehicles.rendered_scooter(id) if vehicles != null else null
 
 func _update_camera(delta := 0.0) -> void:
+	_update_walking_camera(delta)
+
+func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
 	var inside := _update_zone_cutaway()
 	var desired_arm := Vector3(look_shoulder * 0.70, 0.30, 2.85 if inside else 3.85)
 	var yaw_basis := Basis(Vector3.UP, look_yaw)
@@ -585,11 +588,11 @@ func _update_camera(delta := 0.0) -> void:
 	camera_arm = camera_arm.lerp(desired_arm, blend) if delta > 0.0 else desired_arm
 	var world_arm := boom_basis * camera_arm
 	var allowed := world_arm.length()
-	if delta > 0.0:
+	if delta > 0.0 or check_collision:
 		allowed = _camera_clear_distance(pivot, world_arm)
 	# Switch viewpoint instead of leaving the lens behind the avatar when
 	# the boom is too short. Require extra space before switching back.
-	if delta > 0.0:
+	if delta > 0.0 or check_collision:
 		if camera_tight:
 			camera_tight = allowed < _camera_tight_leave
 		else:

@@ -108,6 +108,13 @@ func _update_camera(delta := 0.0) -> void:
 		return
 	super._update_camera(delta)
 
+func restore_walking_camera(yaw: float) -> void:
+	look_yaw = wrapf(yaw, -PI, PI)
+	player.rotation.y = look_yaw
+	camera_tight = false
+	_update_walking_camera(0.0, true)
+	camera.reset_physics_interpolation()
+
 func _town_room_at() -> Dictionary:
 	if flight_deck.on_roof(player.global_position):
 		return {}

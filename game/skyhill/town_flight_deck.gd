@@ -26,6 +26,8 @@ var _door_floor := -1
 var _door_amount := 0.0
 var _press_time := -1.0
 var _press_floor := -1
+var _press_avatar: Node3D
+var _press_avatar_yaw := 0.0
 var _press_skeleton: Skeleton3D
 var _press_arm := -1
 var _press_origin := Vector3.ZERO
@@ -129,7 +131,11 @@ func try_interact() -> bool:
 		_press_target.y = _press_origin.y
 		_town._release_look()
 		_town.set_zone_modal(true)
-		var rigs: Array = _town.arena_avatar.find_children("*", "Skeleton3D", true, false)
+		_press_avatar = _town.arena_avatar
+		_press_avatar_yaw = _press_avatar.rotation.y
+		_press_arm = -1
+		_press_skeleton = null
+		var rigs: Array = _press_avatar.find_children("*", "Skeleton3D", true, false)
 		if not rigs.is_empty():
 			_press_skeleton = rigs[0]
 			_press_arm = _press_skeleton.find_bone("arm-right")
@@ -198,9 +204,9 @@ func _finish_ride() -> void:
 	_rider.velocity = Vector3.ZERO
 	_rider.set_physics_process(_resume_physics)
 	_town.set_zone_modal(false)
-	_town.camera_distance = 0.0
-	_town._update_camera()
-	_town.camera.reset_physics_interpolation()
+	# Look out of the open side of the cabin, not into the tower.
+	var exit_yaw := PI * .5 if _row[1] == 1 else -PI * .5
+	_town.restore_walking_camera(exit_yaw)
 
 func update_ride_camera(camera: Camera3D) -> void:
 	var center := cabin.global_position
@@ -259,7 +265,8 @@ func _process(delta: float) -> void:
 	var button := $StreetButton if _press_floor == 0 else $RoofButton
 	_rider.global_position = _press_origin.lerp(_press_target, smoothstep(0.0, 0.17, _press_time))
 	var aim: Vector3 = button.global_position - _rider.global_position
-	_town.arena_avatar.global_rotation.y = atan2(aim.x, aim.z)
+	if is_instance_valid(_press_avatar):
+		_press_avatar.global_rotation.y = atan2(aim.x, aim.z)
 	var push := smoothstep(0.10, 0.26, _press_time) * (1.0 - smoothstep(0.34, CALL_LENGTH, _press_time))
 	button.scale.x = 1.0 - 0.36 * push
 	if _press_arm >= 0 and is_instance_valid(_press_skeleton):
@@ -273,6 +280,11 @@ func _process(delta: float) -> void:
 		button.scale.x = 1.0
 		if _press_arm >= 0 and is_instance_valid(_press_skeleton):
 			_press_skeleton.reset_bone_pose(_press_arm)
+		# Button interaction rotates only the avatar mesh; restore its local
+		# alignment so it follows the player's turn and walking direction again.
+		if is_instance_valid(_press_avatar):
+			_press_avatar.rotation.y = _press_avatar_yaw
+		_press_avatar = null
 		var floor_id := _press_floor
 		_press_time = -1.0
 		_town.set_zone_modal(false)
