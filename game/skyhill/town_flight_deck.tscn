@@ -213,14 +213,17 @@ position = Vector3(0, 12.84, 3.98)
 shape = SubResource("ShapeRailSouth")
 
 [node name="LeftArt" type="MeshInstance3D" parent="RailSouth"]
+visible = false
 position = Vector3(-2.68, 0, 0)
 mesh = SubResource("MeshRailSouth")
 
 [node name="RightArt" type="MeshInstance3D" parent="RailSouth"]
+visible = false
 position = Vector3(2.68, 0, 0)
 mesh = SubResource("MeshRailSouth")
 
 [node name="LaunchGate" type="MeshInstance3D" parent="."]
+visible = false
 position = Vector3(0, 12.84, 3.98)
 mesh = SubResource("PilotGateMesh")
 

@@ -7,6 +7,8 @@ const ROUTES := preload("res://game/town_routes.gd")
 const GLIDER := preload("res://game/skyhill/glider_view.tscn")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const PAD := preload("res://game/movement_thumbstick.gd")
+const WIND := preload("res://game/skyhill/wind_field.gd")
+const FLIGHT_HINT := "Steer and pitch with WASD, arrows, or the stick. Follow the rising ribbons for lift."
 const EDGE := preload("res://game/skyhill/course_edge.gd")
 const CEILING := PRESENCE.MAX_Y - 1.0
 const CLEARANCE := 0.85
@@ -37,6 +39,10 @@ var _touch_index := -1
 var _time := 0.0
 var _old_physics := true
 var _rooftops: Array[AABB] = []
+var thermals: Array[WIND] = []
+var _thermal: WIND
+var _at_ceiling := false
+var _wind_clock := 0.0
 var _focus_lost := false
 var _tab_hidden := false
 var _document: JavaScriptObject
@@ -49,6 +55,9 @@ func setup(town: Node3D, deck: Node3D, hud: CanvasLayer) -> void:
 	_spot = deck.get_node("LaunchPoint")
 	_gate = deck.get_node("LaunchGate")
 	_gate_home = _gate.position.y
+	for field in town.get_node("TownLayout/TownThermals").get_children():
+		if field is WIND:
+			thermals.append(field)
 	_parked = GLIDER.instantiate() as Node3D
 	_spot.add_child(_parked)
 	_parked.position = Vector3(0, 1.07, 1.55)
@@ -158,6 +167,8 @@ func try_launch() -> bool:
 
 func _start() -> void:
 	_collect_rooftops()
+	_thermal = null
+	_at_ceiling = false
 	_town._release_look()
 	_town.set_zone_modal(true)
 	_old_physics = _player.is_physics_processing()
@@ -265,7 +276,7 @@ func _step_roll() -> void:
 		flight.reset(to, flight.heading)
 		_gate.position.y = _gate_home
 		state = State.FLYING
-		_info.text = "Steer and pitch with WASD, arrows, or the stick. Land somewhere clear."
+		_info.text = FLIGHT_HINT
 
 func _floor_below(point: Vector3) -> Dictionary:
 	return _ray(point + Vector3.UP * .08, Vector3(point.x, -3.5, point.z))
@@ -275,13 +286,42 @@ func _ray(a: Vector3, b: Vector3) -> Dictionary:
 	query.exclude = [_player.get_rid()]
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
+func _process(delta: float) -> void:
+	if _tab_hidden:
+		return
+	_wind_clock += delta
+	for field in thermals:
+		field.animate_ribbons(_wind_clock)
+
+func _strongest_thermal(at: Vector3) -> WIND:
+	var strongest: WIND
+	var strength := 0.0
+	for field in thermals:
+		var weight := field.weight_at(at)
+		if weight > strength:
+			strength = weight
+			strongest = field
+	return strongest
+
 func _step_air(delta: float) -> void:
 	var before: Vector3 = flight.position
 	var control := _axes()
 	var floor_hit := _floor_below(before)
 	var floor_y: float = floor_hit.position.y if not floor_hit.is_empty() and floor_hit.normal.y > .72 and floor_hit.position.y < 1.5 else -5.0
 	var climb_room := 1.0 - smoothstep(_spot.global_position.y, _spot.global_position.y + 5.8, before.y)
-	var next: Vector3 = flight.advance(delta, control.x, 0.0, before.y - floor_y - CLEARANCE if floor_y > -5.0 else INF, control.y, climb_room, CEILING)
+	var field := _strongest_thermal(before)
+	var lift := field.weight_at(before) if field != null else 0.0
+	var next: Vector3 = flight.advance(delta, control.x, lift, before.y - floor_y - CLEARANCE if floor_y > -5.0 else INF, control.y, climb_room, CEILING)
+	var ceiling_now := field != null and next.y >= CEILING - 0.05
+	if field != _thermal or ceiling_now != _at_ceiling:
+		_thermal = field
+		_at_ceiling = ceiling_now
+		if ceiling_now:
+			_info.text = "87 m ceiling â€¢ Steer out of the lift to descend."
+		elif field != null:
+			_info.text = field.caption + " â€¢ Circle in the rising air to climb."
+		else:
+			_info.text = FLIGHT_HINT
 	var left := minf(ROUTES.WORLD_BOUNDS.x - absf(next.x), ROUTES.WORLD_BOUNDS.y - absf(next.z))
 	if left <= 3.0 or next.y < -1.5:
 		return_to_roof()

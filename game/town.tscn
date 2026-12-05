@@ -1,8 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 [ext_resource type="Script" path="res://game/town_scene.gd" id="1"]
 [ext_resource type="Script" path="res://game/town_layout.gd" id="2"]
 [ext_resource type="PackedScene" path="res://game/town_scenery.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://game/skyhill/town_trailhead.tscn" id="skyhill_trail"]
+
+[ext_resource type="PackedScene" path="res://game/skyhill/town_thermals.tscn" id="town_thermals"]
 
 [node name="WillowbrookTown" type="Node3D"]
 script = ExtResource("1")
@@ -15,3 +17,5 @@ script = ExtResource("2")
 [node name="SkyhillTrailhead" parent="TownLayout" instance=ExtResource("skyhill_trail")]
 position = Vector3(76, 0, 45.5)
 rotation_degrees = Vector3(0, 30, 0)
+
+[node name="TownThermals" parent="TownLayout" instance=ExtResource("town_thermals")]
