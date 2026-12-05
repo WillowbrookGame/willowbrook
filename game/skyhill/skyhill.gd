@@ -916,7 +916,7 @@ func _setup_personal_pack() -> void:
 	if not _own_pack: return
 	var saved := PERSONAL_GEAR.for_world(get_tree())
 	_pack_selected = saved.snapshot().backpack.selected == "jetpack"
-	_pack = PACK_ART.pack(walker.body)
+	_pack = PACK_ART.worn_pack(walker.body)
 	_pack_legs.bind(walker.body)
 	_pack_button = Button.new()
 	_pack_button.text = "Boost"

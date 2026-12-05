@@ -1,5 +1,5 @@
 extends RefCounted
-## Visual-only partial ragdoll for the Academy. Kenney's boots and legs are
+## Visual-only partial ragdoll for jetpack flight. Kenney's boots and legs are
 ## each skinned to one rigid hip bone, so two damped hinges give them passive
 ## follow-through without adding joints to the imported meshes.
 const BONES := [&"leg-left", &"leg-right"]
@@ -50,8 +50,8 @@ func step(delta: float, local_velocity: Vector3) -> void:
 	_lag = _lag.lerp(acceleration, 1.0 - exp(-8.0 * dt))
 	for i in _legs.size():
 		var side := 1.0 if i == 0 else -1.0
-		var pitch := .09 + .014 * local_velocity.z + .006 * _lag.z + side * (.075 + .003 * _lag.y)
-		var roll := side * .055 - .015 * local_velocity.x - .006 * _lag.x
+		var pitch := .015 + .014 * local_velocity.z + .006 * _lag.z + side * (.022 + .003 * _lag.y)
+		var roll := side * .033 - .015 * local_velocity.x - .006 * _lag.x
 		var target := Vector2(clampf(pitch, -MAX_PITCH, MAX_PITCH), clampf(roll, -MAX_ROLL, MAX_ROLL))
 		var angle: Vector2 = _swing[i]
 		var speed: Vector2 = _speed[i]
@@ -67,14 +67,21 @@ func step(delta: float, local_velocity: Vector3) -> void:
 		_speed[i] = speed
 		var bone := _legs[i]
 		var parent := _rig.get_bone_parent(bone)
-		var parent_basis := _rig.global_basis
+		var rig_basis := _rig.global_basis.orthonormalized()
+		var parent_basis := rig_basis
 		if parent >= 0:
-			parent_basis *= _rig.get_bone_global_pose(parent).basis
+			parent_basis *= _rig.get_bone_global_pose(parent).basis.orthonormalized()
+		# Start from the import's neutral leg, then align its long axis with
+		# gravity. The pose captured at liftoff is for reset only, never the
+		# starting angle for this spring (it could be halfway through a stride).
+		var rest := rig_basis * _rig.get_bone_global_rest(bone).basis.orthonormalized()
+		var hanging := Basis(Quaternion((rest*Vector3.DOWN).normalized(),Vector3.DOWN))*rest
+		var neutral := (parent_basis.inverse()*hanging).get_rotation_quaternion()
 		var to_parent := parent_basis.inverse() * _avatar.global_basis
 		var roll_axis := (to_parent * Vector3.BACK).normalized()
 		var pitch_axis := (to_parent * Vector3.RIGHT).normalized()
 		var swing := Quaternion(roll_axis, angle.y) * Quaternion(pitch_axis, angle.x)
-		_rig.set_bone_pose_rotation(bone, (swing * _rotations[i]).normalized())
+		_rig.set_bone_pose_rotation(bone, (swing * neutral).normalized())
 
 func reset() -> void:
 	if is_instance_valid(_rig):

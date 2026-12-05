@@ -59,9 +59,7 @@ func _process(delta: float) -> void:
 	host.jump_button.text = "Boost" if equipped else "Jump"
 	if equipped and _last_avatar != host.arena_avatar:
 		_last_avatar = host.arena_avatar
-		own_pack = ART.pack(_last_avatar)
-		own_pack.position = Vector3(0,.08,.015)
-		own_pack.scale = Vector3.ONE*.50
+		own_pack = ART.worn_pack(_last_avatar)
 		_air.bind(_last_avatar)
 		_crash.bind(_last_avatar)
 	if is_instance_valid(own_pack):
@@ -81,9 +79,21 @@ func _process(delta: float) -> void:
 	elif not flying:
 		_hint.hide()
 
+func recover_from_water() -> void:
+	flying = false
+	falling = false
+	_crash_left = 0.0
+	_crash.reset()
+	_air.reset()
+	reset_controls()
+	if is_instance_valid(own_pack):
+		for id in ["ExhaustL","ExhaustR"]: own_pack.get_node(id).hide()
+	if not host.zone_modal: walker.movement_locked = false
+	notice("Splash! Back on shore.")
+
 func animate(delta: float) -> void:
-	if flying:
-		_air.step(delta,walker.velocity.rotated(Vector3.UP,-walker.global_rotation.y))
+	if flying and is_instance_valid(_last_avatar):
+		_air.step(delta,_last_avatar.global_basis.orthonormalized().inverse()*walker.velocity)
 
 func vertical_step(delta: float, normal: float) -> float:
 	if not enabled(): return normal
@@ -115,4 +125,4 @@ func contact(impact_velocity: float) -> void:
 	falling = true
 	walker.movement_locked = true
 	_crash_left = 1.15
-	_crash.begin(walker.global_position.y,Vector3.FORWARD.rotated(Vector3.UP,walker.global_rotation.y),Vector3.UP*impact_velocity,own_pack)
+	_crash.begin(walker.global_position.y,Vector3.FORWARD.rotated(Vector3.UP,walker.global_rotation.y),Vector3.UP*impact_velocity)

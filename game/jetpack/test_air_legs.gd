@@ -33,6 +33,11 @@ func _run() -> void:
 
 		var driver := AIR_LEGS.new()
 		_check(driver.bind(body), id + ": legs bind")
+		driver.step(1.0/60.0,Vector3.ZERO)
+		for label in AIR_LEGS.BONES:
+			var leg := rig.find_bone(label)
+			var down := (rig.global_basis*rig.get_bone_global_pose(leg).basis*Vector3.DOWN).normalized()
+			_check(down.dot(Vector3.DOWN)>.993,id+": mid-stride takeoff drops the boot underneath the pilot")
 		for tick in 60:
 			driver.step(1.0 / 60.0, Vector3(2.5, -3.0, 8.0))
 		var legs_changed := 0

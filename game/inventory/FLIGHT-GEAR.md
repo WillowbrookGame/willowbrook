@@ -17,7 +17,9 @@ edge and use **Launch hang glider**. The bank roof is still a launch deck,
 but no public glider is parked there. The other roofs use the existing art
 as collision where the wall shapes stopped below it. Own gear can be used
 outdoors in Town, on the Island, in Skyhill and at the Academy. Interior,
-vehicle and activity controls are kept separate.
+vehicle and activity controls are kept separate. The pack follows the torso,
+and the legs release from the walking pose at takeoff. Both Island boats are
+walkable. Any ocean entry splashes and returns the pilot to solid shore.
 
 The schools loan gear to students. From the moment a license is awarded,
 only personally owned gear is usable for that school. Speak to its

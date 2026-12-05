@@ -171,8 +171,18 @@ func run() -> void:
 	bag.choose("jetpack")
 	await frames(3)
 	var start_y: float = town.player.global_position.y
+	lateral(.65)
+	await frames(12)
+	check(town.arena_animation.current_animation == &"walk","Pilot is mid-stride before boost")
 	pad(true)
-	await frames(135)
+	await frames(3)
+	var boot_rig: Skeleton3D = pack._air._rig
+	for label in pack._air.BONES:
+		var boot := boot_rig.find_bone(label)
+		var down := (boot_rig.global_basis*boot_rig.get_bone_global_pose(boot).basis*Vector3.DOWN).normalized()
+		check(down.dot(Vector3.DOWN)>.97,"Takeoff drops the boot below the pilot instead of holding its walk angle")
+	lateral(0.0)
+	await frames(132)
 	check(pack.flying and town.player.global_position.y > start_y + 6.0,"Controller boost climbs from ordinary ground")
 	pad(false)
 	for i in 240:

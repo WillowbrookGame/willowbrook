@@ -124,6 +124,53 @@ static func station(host: Node3D, at: Vector3, yaw: float, caption: String, need
 static func cabin(host: Node3D, at: Vector3) -> Node3D:
 	return model(host,GONDOLA,at)
 
+static func worn_pack(figure: Node3D) -> Node3D:
+	# The exported mesh has a ground-level origin. Fit its height to the
+	# rig's torso-to-neck distance and keep the mesh in the torso's space.
+	var bones := figure.find_children("*","Skeleton3D",true,false)
+	if bones.is_empty(): return pack(figure)
+	var skeleton := bones.front() as Skeleton3D
+	var torso := skeleton.find_bone("torso")
+	var head := skeleton.find_bone("head")
+	if torso < 0 or head < 0: return pack(figure)
+	var first := skeleton.get_bone_global_rest(torso)
+	var neck := skeleton.get_bone_global_rest(head).origin
+	var height := neck.y-first.origin.y
+	var scale_factor := height*1.21
+	var back := _torso_back(figure,skeleton,first.origin,height)
+	var fit := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*scale_factor),
+		Vector3(first.origin.x,neck.y-height*.12-1.27*scale_factor,back+scale_factor*.175))
+	var socket := BoneAttachment3D.new()
+	socket.name = "JetpackTorsoSocket"
+	socket.bone_idx = torso
+	skeleton.add_child(socket)
+	var gear := pack(socket)
+	gear.transform = first.affine_inverse()*fit
+	return gear
+
+static func _torso_back(figure: Node3D, skeleton: Skeleton3D, hip: Vector3, height: float) -> float:
+	# Fit against the mesh, not the hip joint. The Kenney bodies' back
+	# surfaces vary by costume, and the hip itself is far inside the body.
+	var skin := PackedVector3Array()
+	var to_rig := skeleton.global_transform.affine_inverse()
+	for part: MeshInstance3D in figure.find_children("*","MeshInstance3D",true,false):
+		if part.mesh == null: continue
+		var local := to_rig * part.global_transform
+		for vertex in part.mesh.get_faces(): skin.append(local*vertex)
+	var samples: Array[float] = []
+	for band: float in [.37,.55,.72]:
+		for side: float in [-.20,0.0,.20]:
+			var from := Vector3(hip.x+height*side,hip.y+height*band,hip.z-1.0)
+			var to := from+Vector3.BACK
+			var back := INF
+			for i in range(0,skin.size(),3):
+				var hit: Variant = Geometry3D.segment_intersects_triangle(from,to,skin[i],skin[i+1],skin[i+2])
+				if hit != null: back = minf(back,hit.z)
+			if is_finite(back): samples.append(back)
+	if samples.is_empty(): return hip.z-height*.72
+	samples.sort()
+	return samples[samples.size()/2]
+
 static func pack(host: Node3D) -> Node3D:
 	var gear := Node3D.new()
 	host.add_child(gear)

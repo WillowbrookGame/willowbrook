@@ -549,7 +549,7 @@ func _physics_process(delta: float) -> void:
 				_finish_ferry()
 			return
 		if beach_activities != null and beach_activities.recover(player,fishing_ui,delta,zone_modal):
-			_reset_input_context()
+			_present_beach_recovery()
 		_update_camera(delta)
 		if beach_activities != null:
 			beach_activities.tick_slide(player,arena_avatar,fishing_ui,delta)
@@ -566,10 +566,12 @@ func _physics_process(delta: float) -> void:
 			next_clip = "sit"
 		elif playground != null and not playground.ride.is_empty():
 			next_clip = playground.animation_name()
+		elif flight_gear != null and flight_gear.flying:
+			next_clip = "idle"
 		elif not _beach_is_sliding() and not player.is_on_floor():
 			next_clip = "jump" if player.velocity.y > 0.0 else "fall"
 		if arena_animation.current_animation != next_clip:
-			arena_animation.play(next_clip,0.0 if _beach_is_sliding() or scooter != null else .12)
+			arena_animation.play(next_clip,0.0 if _beach_is_sliding() or scooter != null or (flight_gear != null and flight_gear.flying) else .12)
 		if scooter == null:
 			arena_animation.advance(delta)
 		else:
@@ -582,6 +584,18 @@ func _physics_process(delta: float) -> void:
 		if vehicles != null and vehicles.hides_avatar():
 			arena_avatar.hide()
 	_tick_zone(delta)
+
+func _present_beach_recovery() -> void:
+	_reset_input_context()
+	var hit: Vector3 = beach_activities.recovery.splash_at
+	if hit.is_finite(): beach_scenery.splash(hit)
+	if flight_gear != null: flight_gear.recover_from_water()
+
+func recover_glider_from_water(at: Vector3) -> bool:
+	if beach_activities == null or not beach_activities.recovery.restore(player,at): return false
+	if fishing_ui != null: fishing_ui.recover_from_water()
+	_present_beach_recovery()
+	return true
 
 func fit_town_activity_weather(y: float, scale: float) -> void:
 	_activity_weather_y=y

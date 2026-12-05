@@ -357,6 +357,10 @@ func _step_air(delta: float) -> void:
 	if maxf(absf(next.x) - extents.x, absf(next.z) - extents.y) >= EDGE.TURNAROUND_BUFFER:
 		_begin_return(true)
 		return
+	if _town.beach and next.y <= CLEARANCE-.17 and (_floor_below(next).is_empty() or next.y < -.20):
+		if _town.recover_glider_from_water(next):
+			_finish(_player.global_position)
+			return
 	if next.y < -1.5:
 		return_to_roof()
 		return

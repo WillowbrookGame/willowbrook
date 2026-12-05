@@ -196,7 +196,7 @@ func _build_walker() -> void:
 	walker.set_walking(true)
 	air_legs.bind(body)
 	impact_ragdoll.bind(body)
-	gear = ART.pack(body)
+	gear = ART.worn_pack(body)
 	carried_drone = ART.model(gear,ART.DRONE,Vector3(.42,.92,.16))
 	carried_drone.scale = Vector3.ONE*.55
 	carried_drone.hide()
@@ -507,7 +507,7 @@ func _physics_process(delta: float) -> void:
 			elif course.finished:
 				if course.hard_landing:
 					var forward: Vector3 = walker.body.global_basis.z.normalized()
-					impact_ragdoll.begin(course.position.y,forward,course.impact_velocity,gear)
+					impact_ragdoll.begin(course.position.y,forward,course.impact_velocity)
 				mode = Mode.RESULT
 				_result_left = KNOCKDOWN_PAUSE if course.hard_landing else .88
 				_clear_controls()
