@@ -34,3 +34,7 @@ On the Windows development machine use `Open-Willowbrook-Flight-Gear.ps1`.
 It places a separate profile by the store with licenses and 300 test Stars.
 Use `-Mode GliderOnly` or `-Mode Unlicensed` to see those gates, and
 `-Fresh` for a new separate playtest. The normal game save is not touched.
+
+In Skyhill, look around on foot with the right stick, the touch look stick,
+or mouse look (right click or C). Free-flight landings on safe valley floors
+do not require the training runway. Scored lessons still use their markers.

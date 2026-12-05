@@ -3,6 +3,21 @@ const PERSONAL_GEAR := preload("res://game/inventory/backpack.gd")
 var _own_glider := false
 const PACK_ART := preload("res://game/jetpack/academy_art.gd")
 const PACK_LEGS := preload("res://game/jetpack/air_legs.gd")
+const PACK_FALL := preload("res://game/jetpack/impact_ragdoll.gd")
+const WALK_LOOK := preload("res://game/movement_thumbstick.gd")
+var _pack_fall := PACK_FALL.new()
+var _pack_impact_left := 0.0
+var _park_notice := ""
+var _park_notice_left := 0.0
+var _free_roll := false
+var _free_destination := Vector3.INF
+var _look_control: WALK_LOOK
+var _look_finger := -1
+var _look_touch := Vector2.ZERO
+var _mouse_look := false
+var _manual_view := false
+var _look_yaw := 0.0
+var _look_pitch := 0.0
 var _own_pack := false
 var _pack: Node3D
 var _pack_legs := PACK_LEGS.new()
@@ -17,6 +32,8 @@ var _pack_button: Button
 var _kit_button: Button
 var _pack_view_yaw := 0.0
 var _pack_view_blend := 0.0
+var _pack_start_arm := Vector3.ZERO
+var _pack_start_basis := Basis.IDENTITY
 var _pack_drive_yaw := 0.0
 var _pack_steering := false
 var _academy_pad: Marker3D
@@ -151,6 +168,7 @@ func _ready() -> void:
 	_pole_wing.size = Vector3(7.2, 0.36, 0.48)
 	_pole_query.shape = _pole_wing
 	_pole_query.collision_mask = POLE_MASK
+	_setup_walk_camera()
 	_on_deck()
 	_setup_personal_pack()
 	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
@@ -177,6 +195,7 @@ func _ready() -> void:
 			_visibility_changed([])
 
 func _exit_tree() -> void:
+	_release_walk_look()
 	if is_instance_valid(_presence):
 		_presence.suspend_zone_for(self)
 	if _document != null and _visibility_callback != null:
@@ -200,6 +219,7 @@ func can_open_network_menu() -> bool:
 
 func set_zone_modal(value: bool) -> void:
 	_network_modal = value
+	if value: _release_walk_look()
 	_pad.suspend()
 	_flight_keys.clear()
 	_clear_stick()
@@ -211,7 +231,13 @@ func _visibility_changed(_arguments: Array) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.physical_keycode == KEY_E:
+	if event.physical_keycode == KEY_C and _can_walk_look():
+		_toggle_walk_look()
+		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_ESCAPE and _mouse_look:
+		_release_walk_look()
+		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_E:
 		_action()
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_R and town_return.visible:
@@ -232,6 +258,7 @@ func _update_suspension() -> void:
 	var unavailable := _app_unfocused or _tab_hidden
 	atmosphere.set_suspended(unavailable or _paused)
 	if unavailable:
+		_release_walk_look()
 		_pack_hold = false
 		_pack_boost_finger = -1
 		_pack_release = true
@@ -318,6 +345,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if _network_modal:
 		return
+	if event is InputEventMouseButton and event.pressed and event.device != -1 and event.button_index == MOUSE_BUTTON_RIGHT and _can_walk_look():
+		_toggle_walk_look()
+		viewport.set_input_as_handled()
+		return
+	if event is InputEventMouseMotion and event.device != -1 and _mouse_look and _can_walk_look():
+		_walk_look(event.screen_relative*.003)
+		viewport.set_input_as_handled()
+		return
 	if event is InputEventKey and event.physical_keycode == KEY_SPACE and _pack_selected and _walking_deck():
 		if not event.pressed: _flight_keys.erase(KEY_SPACE)
 		elif not _app_unfocused and not _tab_hidden and not _paused: _flight_keys[KEY_SPACE] = true
@@ -351,6 +386,46 @@ func _input(event: InputEvent) -> void:
 		_set_touch(event.position)
 		get_viewport().set_input_as_handled()
 
+func _setup_walk_camera() -> void:
+	_look_control = WALK_LOOK.new()
+	_look_control.camera_control = true
+	hud.add_child(_look_control)
+	_look_control.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_look_control.hide()
+	get_viewport().size_changed.connect(_fit_walk_look)
+	_fit_walk_look()
+
+func _fit_walk_look() -> void:
+	_look_control.fit_hud(get_viewport().get_visible_rect().size.x,1.0)
+
+func _can_walk_look() -> bool:
+	return _walking_deck() and not _pack_flying and not _network_modal and not _paused and not _app_unfocused and not _tab_hidden and not _edge.active and not _instructor.panel.visible and not _celebration.active
+
+func _toggle_walk_look() -> void:
+	if _mouse_look: _release_walk_look()
+	else:
+		_mouse_look = true
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _release_walk_look() -> void:
+	_look_finger = -1
+	_look_touch = Vector2.ZERO
+	if is_instance_valid(_look_control):
+		_look_control.recenter()
+		_look_control.hide()
+	if _mouse_look:
+		_mouse_look = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _walk_look(amount: Vector2) -> void:
+	if not _can_walk_look() or amount.length_squared()<.0000001: return
+	if not _manual_view:
+		_manual_view = true
+		_look_yaw = _camera_yaw()
+		_look_pitch = .24
+	_look_yaw = wrapf(_look_yaw-amount.x,-PI,PI)
+	_look_pitch = clampf(_look_pitch+amount.y,-.21,.72)
+
 func _handle_deck_touch(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if (not event.pressed or event.canceled) and event.index == _pack_boost_finger:
@@ -366,6 +441,17 @@ func _handle_deck_touch(event: InputEvent) -> void:
 		if event.pressed and not _touch_seen:
 			_touch_seen = true
 			_refresh_deck_hud()
+		if (not event.pressed or event.canceled) and event.index == _look_finger:
+			_look_finger = -1
+			_look_touch = Vector2.ZERO
+			_look_control.recenter()
+			get_viewport().set_input_as_handled()
+			return
+		if event.pressed and not event.canceled and _look_finger < 0 and _can_walk_look() and _look_control.contains_point(event.position):
+			_look_finger = event.index
+			_look_touch = _look_control.aim_at(event.position)
+			get_viewport().set_input_as_handled()
+			return
 		if event.pressed and walk_stick.visible and touch_index < 0 and walk_stick.contains_point(event.position):
 			touch_index = event.index
 			_walk_touch = walk_stick.aim_at(event.position)
@@ -373,6 +459,9 @@ func _handle_deck_touch(event: InputEvent) -> void:
 		elif not event.pressed and event.index == touch_index:
 			_clear_stick()
 			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and event.index == _look_finger:
+		_look_touch = _look_control.aim_at(event.position)
+		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and event.index == touch_index:
 		_walk_touch = walk_stick.aim_at(event.position)
 		get_viewport().set_input_as_handled()
@@ -445,6 +534,7 @@ func _visit_academy() -> void:
 	prompt.text = "Riding to the Jetpack Academy..."
 
 func _refresh_deck_hud() -> void:
+	_look_control.visible = _touch_seen and _can_walk_look()
 	if _instructor.panel.visible or _celebration.active:
 		return
 	if _pack_flying:
@@ -466,7 +556,9 @@ func _refresh_deck_hud() -> void:
 	if is_instance_valid(_pack_button):
 		_pack_button.visible = _pack_selected and not is_seated and (_touch_seen or DisplayServer.get_name() != "headless")
 		_kit_button.visible = _own_pack and not _pack_flying
-	if can_enter:
+	if _park_notice_left > 0.0:
+		prompt.text = _park_notice
+	elif can_enter:
 		prompt.text = "Nice landing! Enter the Academy when you're ready."
 	elif can_ride:
 		prompt.text = "Catch the cable car to the next ridge."
@@ -515,7 +607,7 @@ func _clear_stick() -> void:
 func _action() -> void:
 	if _network_modal or _instructor.panel.visible or _celebration.active or _edge.active:
 		return
-	if _app_unfocused or _tab_hidden or _pack_flying:
+	if _app_unfocused or _tab_hidden or _pack_flying or _pack_impact_left > 0.0:
 		return
 	if _paused:
 		_paused = false
@@ -553,6 +645,8 @@ func _action() -> void:
 				if _result.is_empty():
 					_record_test(false, "You headed back before finishing.")
 				_return_after_test()
+			elif state == State.CRASHED and _free_destination.is_finite():
+				_finish_free_glide(_free_destination,"You're back on your feet.")
 			else:
 				_on_deck()
 
@@ -571,6 +665,13 @@ func _return_to_town() -> void:
 
 func _on_deck() -> void:
 	_own_glider = PERSONAL_GEAR.owns(get_tree(),"hang_glider")
+	_free_roll = false
+	_free_destination = Vector3.INF
+	_pack_impact_left = 0.0
+	_pack_fall.reset()
+	_manual_view = false
+	_park_notice_left = 0.0
+	_release_walk_look()
 	_personal_walk = false
 	_pack_flying = false
 	_pack_release = true
@@ -600,6 +701,9 @@ func _on_deck() -> void:
 func _launch(lesson := -1) -> void:
 	if _license.licensed and not _own_glider: return
 	$Glider.show()
+	_release_walk_look()
+	_free_roll = false
+	_free_destination = Vector3.INF
 	_attempt_lesson = lesson
 	_result = {}
 	_armed_lesson = -1
@@ -674,6 +778,8 @@ func _step_crash(delta: float) -> void:
 	if _crash_elapsed >= CRASH_HOLD_TIME:
 		if _attempt_lesson >= 0:
 			_return_after_test()
+		elif _free_destination.is_finite():
+			_finish_free_glide(_free_destination,"You're back on your feet.")
 		else:
 			_on_deck()
 		return
@@ -745,11 +851,17 @@ func _physics_process(delta: float) -> void:
 		return
 	if _walking_deck():
 		var walk := _walk_touch if touch_index >= 0 else movement
-		if not _step_personal_pack(delta,walk):
+		_walk_look((_pad.look()+_look_touch).limit_length()*Vector2(2.2,1.35)*delta)
+		_park_notice_left = maxf(0.0,_park_notice_left-delta)
+		if _pack_impact_left > 0.0:
+			_pack_impact_left = maxf(0.0,_pack_impact_left-delta)
+			_pack_fall.step(delta)
+			if _pack_impact_left <= 0.0: _pack_fall.reset()
+		elif not _step_personal_pack(delta,walk):
 			if _personal_walk:
 				walker.personal_walk(delta,_view_axes(walk,_camera_yaw()))
-				if walker.global_position.y < -5.0 or not _inside_flight_boundary(walker.global_position): _on_deck()
-			else: walker.step(delta,walk)
+				if walker.global_position.y < -5.0 or not _inside_flight_boundary(walker.global_position): _begin_pack_return()
+			else: walker.step(delta,_view_axes(walk,_camera_yaw()) if _manual_view else walk)
 		_refresh_deck_hud()
 		return
 	if state == State.CRASHED:
@@ -759,11 +871,69 @@ func _physics_process(delta: float) -> void:
 		return
 	step_flight(delta, touch_steer if touch_index >= 0 else movement.x, touch_pitch if touch_index >= 0 else movement.y)
 
+func _glide_ground(point: Vector3, depth: float) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(point+Vector3.UP*.35,point-Vector3.UP*depth,
+		COURSE_MASK|PERSONAL_GROUND,[walker.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return hit if not hit.is_empty() and hit.normal.y >= .80 else {}
+
+func _final_glide_roll(ground: Dictionary, hard: bool) -> void:
+	_free_destination = ground.position+Vector3.UP*.06
+	var contact: Vector3 = ground.position+Vector3.UP*GROUND_CLEARANCE
+	if hard:
+		_crash(contact,"Bumpy landing! Getting back on your feet.",ground.normal)
+		return
+	var heading := Vector3.FORWARD.rotated(Vector3.UP,flight.heading)
+	var clear := 0.0
+	var length := minf(6.25,flight.speed*FLIGHT.RUNOUT_TIME*.5)
+	var space := get_world_3d().direct_space_state
+	for i in range(1,ceili(length/.38)+1):
+		var distance := minf(length,i*.38)
+		var point := contact+heading*distance
+		var under := _glide_ground(point,1.50)
+		if under.is_empty() or absf(under.position.y-ground.position.y)>.36: break
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(contact,point,PERSONAL_MASK|POLE_MASK)).is_empty(): break
+		clear = distance
+	_free_roll = true
+	_edge.label.hide()
+	state = State.LANDING
+	flight.begin_runout(contact,clear)
+	_glider_pose()
+	_set_hud("Touching down...","")
+
+func _finish_free_glide(at: Vector3, message: String) -> void:
+	_free_roll = false
+	_free_destination = Vector3.INF
+	atmosphere.reset_flight()
+	state = State.DECK
+	_personal_walk = true
+	glider.hide()
+	walker.set_walking(true)
+	walker.global_position = at
+	walker.body.global_rotation.y = flight.heading+PI
+	walker.collision_mask = PERSONAL_MASK
+	walker.floor_snap_length = .38
+	walker.reset_physics_interpolation()
+	_manual_view = true
+	_look_yaw = _camera_yaw()
+	_look_pitch = .28
+	_park_notice = message
+	_park_notice_left = 2.0
+	_set_hud(message,"")
+
 func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 	if _paused or _app_unfocused or _tab_hidden:
 		return
 	if state == State.LANDING:
 		var stopped: bool = flight.advance_runout(delta)
+		if _free_roll:
+			var under := _glide_ground(flight.position,1.6)
+			if not under.is_empty():
+				flight.position.y = under.position.y+GROUND_CLEARANCE
+				_free_destination = under.position+Vector3.UP*.06
+			_glider_pose()
+			if stopped or under.is_empty(): _finish_free_glide(_free_destination,"Nice landing! Explore on foot.")
+			return
 		_glider_pose()
 		if stopped:
 			state = State.MEADOW
@@ -806,6 +976,10 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 			strongest = field
 	var floor_y := meadow.global_position.y + GROUND_CLEARANCE
 	var height := prev.y - floor_y if in_meadow(prev) else INF
+	var owned_free := _attempt_lesson < 0 and _own_glider and _license.licensed
+	if owned_free:
+		var ground := _glide_ground(prev,12.0)
+		height = prev.y-ground.position.y-GROUND_CLEARANCE if not ground.is_empty() else INF
 	var climb_room := 1.0 - smoothstep(launch.global_position.y, launch.global_position.y + CLIMB_ABOVE_LAUNCH, prev.y)
 	var next := flight.advance(delta, steer, wind, height, pitch_input, climb_room, FLIGHT_CEILING)
 	# Hysteresis keeps the audible cue from repeating as a pilot grazes the edge.
@@ -820,7 +994,16 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 	var terrain := space.intersect_ray(PhysicsRayQueryParameters3D.create(prev, next, COURSE_MASK | POLE_MASK | (PERSONAL_GROUND if _attempt_lesson < 0 else 0)))
 	var pole_fraction := _pole_wing_contact(space, prev, next, Vector3(prev_pitch, prev_heading, prev_bank))
 	var solid_fraction := 1.0 if terrain.is_empty() else prev.distance_to(terrain.position) / prev.distance_to(next)
-	if prev.y >= floor_y and next.y <= floor_y and next.y < prev.y:
+	if owned_free and next.y < prev.y:
+		var ground := _glide_ground(next,2.0)
+		if not ground.is_empty():
+			var surface_y: float = ground.position.y+GROUND_CLEARANCE
+			var fraction := clampf((prev.y-surface_y)/(prev.y-next.y),0.0,1.0)
+			if next.y <= surface_y and prev.y >= surface_y-.35 and fraction <= solid_fraction and (pole_fraction < 0.0 or fraction <= pole_fraction):
+				var hard := FLIGHT.classify_touchdown(-flight.climb,flight.pitch,flight.bank) != FLIGHT.Touchdown.CLEAN
+				_final_glide_roll(ground,hard)
+				return
+	if not owned_free and prev.y >= floor_y and next.y <= floor_y and next.y < prev.y:
 		var fraction := (prev.y - floor_y) / (prev.y - next.y)
 		var touchdown := prev.lerp(next, fraction)
 		# A solid object reached before the landing plane takes priority.
@@ -1001,6 +1184,7 @@ func _setup_personal_pack() -> void:
 	_pack_selected = saved.snapshot().backpack.selected == "jetpack"
 	_pack = PACK_ART.worn_pack(walker.body)
 	_pack_legs.bind(walker.body)
+	_pack_fall.bind(walker.body)
 	_pack_button = Button.new()
 	_pack_button.text = "Boost"
 	_pack_button.focus_mode = Control.FOCUS_NONE
@@ -1008,8 +1192,8 @@ func _setup_personal_pack() -> void:
 	_pack_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_pack_button.offset_left = -111
 	_pack_button.offset_right = -15
-	_pack_button.offset_top = -170
-	_pack_button.offset_bottom = -123
+	_pack_button.offset_top = -191
+	_pack_button.offset_bottom = -144
 	_pack_button.button_down.connect(func(): _pack_hold = true)
 	_pack_button.button_up.connect(func(): _pack_hold = false)
 	_kit_button = Button.new()
@@ -1018,8 +1202,8 @@ func _setup_personal_pack() -> void:
 	_kit_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_kit_button.offset_left = -201
 	_kit_button.offset_right = -15
-	_kit_button.offset_top = -218
-	_kit_button.offset_bottom = -176
+	_kit_button.offset_top = -240
+	_kit_button.offset_bottom = -198
 	_kit_button.pressed.connect(_swap_pack)
 	_update_personal_pack()
 
@@ -1064,10 +1248,13 @@ func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 		return false
 	if not _pack_flying:
 		_pack_flying = true
+		_release_walk_look()
 		_personal_walk = true
 		walker.collision_mask = PERSONAL_MASK
 		_pack_view_yaw = _camera_yaw()
 		_pack_view_blend = 0.0
+		_pack_start_arm = camera.global_position-(walker.global_position+Vector3.UP*1.15)
+		_pack_start_basis = camera.global_basis.orthonormalized()
 		_pack_drive_yaw = _pack_view_yaw
 		_pack_steering = false
 		walker.floor_snap_length = .38
@@ -1087,51 +1274,81 @@ func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 		_pack_drive_yaw = _pack_view_yaw
 	walker.personal_flight_step(delta,_view_axes(walk,_pack_drive_yaw),minf(sink,maxf(0.0,(FLIGHT_CEILING-walker.global_position.y)/delta)))
 	_pack_legs.step(delta,walker.velocity.rotated(Vector3.UP,-walker.body.global_rotation.y))
-	if not _inside_flight_boundary(walker.global_position) or walker.global_position.y < -5.0 or (walker.is_on_floor() and sink < -4.9):
-		_reset_personal_pack(true)
+	if not _inside_flight_boundary(walker.global_position) or walker.global_position.y < -5.0:
+		_begin_pack_return()
 	elif walker.is_on_floor() and sink <= 0.0:
+		var impact := walker.velocity.slide(Vector3.UP)+Vector3.UP*sink
 		_reset_personal_pack(false)
+		if not _on_fly_in_pad():
+			_manual_view = true
+			_look_yaw = _pack_view_yaw
+			_look_pitch = .24
+		if sink < -4.9:
+			_pack_impact_left = 1.05
+			_pack_fall.begin(walker.global_position.y,walker.body.global_basis.z.normalized(),impact)
+			walker.velocity = Vector3.ZERO
+			_park_notice = "Hard landing! Pulse boost to slow down next time."
+		else:
+			_park_notice = "Nice landing!"
+		_park_notice_left = 1.85
+		_edge.label.hide()
+	else:
+		_update_edge_warning(walker.global_position,walker.velocity.slide(Vector3.UP).normalized())
 	return true
+
+func _begin_pack_return() -> void:
+	if _edge.active: return
+	_reset_personal_pack(false)
+	prompt.text = "Beyond the valley. Returning to the overlook..."
+	_edge.start()
 
 func _reset_personal_pack(return_to_deck: bool) -> void:
 	_pack_flying = false
 	_pack_release = true
 	_pack_legs.reset()
-	for id in ["ExhaustL","ExhaustR"]: _pack.get_node(id).hide()
+	if is_instance_valid(_pack):
+		for id in ["ExhaustL","ExhaustR"]: _pack.get_node(id).hide()
 	if return_to_deck: _on_deck()
 	_update_personal_pack()
 
 func _camera_pose(weight: float) -> void:
 	if _walking_deck():
-		var point := walker.global_position
+		var point := walker.get_global_transform_interpolated().origin if _pack_flying else walker.global_position
 		if _pack_flying:
 			var heading: float = walker.body.global_rotation.y+PI
 			_pack_view_blend = minf(1.0,_pack_view_blend+weight*.43)
-			var ease := weight*smoothstep(0.0,.55,_pack_view_blend)
-			_pack_view_yaw = lerp_angle(_pack_view_yaw,heading,ease*.68)
+			var progress := smoothstep(0.0,1.0,_pack_view_blend)
+			_pack_view_yaw = lerp_angle(_pack_view_yaw,heading,weight*.68)
 			var yaw := Basis(Vector3.UP,_pack_view_yaw)
 			var pivot := point+Vector3.UP*1.15
-			var follow := pivot+yaw*Vector3(0,1.03,4.28)
-			var view_ray := PhysicsRayQueryParameters3D.create(pivot,follow,COURSE_MASK|PERSONAL_GROUND,[walker.get_rid()])
+			var arm := _pack_start_arm.lerp(yaw*Vector3(0,1.03,4.28),progress)
+			var eye := pivot+arm
+			var view_ray := PhysicsRayQueryParameters3D.create(pivot,eye,COURSE_MASK|PERSONAL_GROUND,[walker.get_rid()])
 			var hit := get_world_3d().direct_space_state.intersect_ray(view_ray)
-			if not hit.is_empty(): follow = pivot.lerp(hit.position,.9)
-			var eye := camera.global_position.lerp(follow,ease)
+			if not hit.is_empty(): eye = pivot.lerp(hit.position,.9)
 			var aim := pivot-yaw.z*.34
 			if eye.distance_squared_to(aim)>.004:
 				var ideal := Transform3D(Basis.IDENTITY,eye).looking_at(aim).basis
-				camera.global_transform = Transform3D(camera.global_basis.orthonormalized().slerp(ideal,ease),eye)
+				camera.global_transform = Transform3D(_pack_start_basis.slerp(ideal,progress),eye)
 			return
 		var walk_offset := Vector3(1.8,3.7,5.8)
 		var open_approach := false
 		var aim := point+Vector3(0,.9,-1.8)
-		if is_instance_valid(_academy_pad) and _personal_walk:
+		if _manual_view:
+			var yaw := Basis(Vector3.UP,_look_yaw)
+			walk_offset = yaw*Vector3(0,1.20+sin(_look_pitch)*4.0,cos(_look_pitch)*4.65)
+			aim = point+Vector3.UP*1.15-yaw.z*.33
+		elif is_instance_valid(_academy_pad) and _personal_walk:
 			var near_pad := 1.0-smoothstep(2.5,8.5,point.distance_to(_academy_pad.global_position))
 			# View the landing from its clear side, not through the gantry and cable.
 			var inboard := _academy_pad.global_basis*Vector3(4.25,2.55,-1.65)
 			open_approach = near_pad > .45
 			walk_offset = walk_offset.lerp(inboard,near_pad)
 			aim = aim.lerp(point+Vector3.UP*.94,near_pad)
-		var eye := camera.global_position.lerp(point+walk_offset,weight)
+		var ray := PhysicsRayQueryParameters3D.create(aim,point+walk_offset,COURSE_MASK|PERSONAL_GROUND,[walker.get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		var target := point+walk_offset if hit.is_empty() else aim.lerp(hit.position,.90)
+		var eye := camera.global_position.lerp(target,weight)
 		if eye.distance_squared_to(aim)>.004:
 			var ideal := Transform3D(Basis.IDENTITY,eye).looking_at(aim).basis
 			# This is a close landing; keep the pilot framed as the boom settles.
@@ -1271,12 +1488,12 @@ func _open_license_dialogue() -> void:
 	_open_instructor("You did it, pilot! You've earned your Willowbrook hang-gliding license. You're welcome to fly anywhere in Skyhill Park. Just stay inside the course!",
 		[["Fly the long run again", _arm_lesson.bind(2)], ["Practice Meadow Rings", _arm_lesson.bind(1)], ["Practice Bullseye Landing", _arm_lesson.bind(0)], ["Walk away", _leave_instructor]])
 
-func _update_edge_warning(point: Vector3) -> void:
+func _update_edge_warning(point: Vector3, direction := Vector3.ZERO) -> void:
 	var local := flight_boundary.to_local(point)
 	var extent := (flight_boundary.shape as BoxShape3D).size * 0.5
 	var remaining := minf(extent.x - absf(local.x), extent.z - absf(local.z))
 	var inward := (meadow.global_position - point).slide(Vector3.UP).normalized()
-	var heading := Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
+	var heading := direction if not direction.is_zero_approx() else Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
 	_edge.warn(remaining, inward, heading)
 
 func _begin_edge_return() -> void:

@@ -81,6 +81,7 @@ var _touch_look := Vector2.ZERO
 var _mouse_look := false
 var _touch_seen := false
 var _result_left := 0.0
+var _landing_notice := 0.0
 var _follow_yaw := 0.0
 var _camera_yaw_rate := 0.0
 var _orbit_yaw := 0.0
@@ -464,6 +465,7 @@ func _world_move() -> Vector2:
 	return Vector2(world.x,world.z)
 
 func _physics_process(delta: float) -> void:
+	_landing_notice = maxf(0.0,_landing_notice-delta)
 	if _blocked or _hidden:
 		return
 	if mode == Mode.GLIDE:
@@ -573,7 +575,7 @@ func _camera(delta: float, snap := false) -> void:
 			step = error
 			_camera_yaw_rate = 0.0
 		_follow_yaw = wrapf(_follow_yaw+step,-PI,PI)
-		_camera_anchor = _camera_anchor.lerp(feet,1.0-exp(-16.0*delta))
+		_camera_anchor = feet if mode == Mode.FLY else _camera_anchor.lerp(feet,1.0-exp(-16.0*delta))
 		_camera_height = lerpf(_camera_height,eye,1.0-exp(-7.0*delta))
 	var forward := Vector3.BACK.rotated(Vector3.UP,_follow_yaw)
 	var pivot := _camera_anchor + Vector3.UP*1.42
@@ -760,6 +762,12 @@ func _after_result() -> void:
 	air_legs.reset()
 	impact_ragdoll.reset()
 	mode = Mode.WALK
+	if course.lesson < 0 and course.hard_landing and _own_pack:
+		# An unscored knockdown on real ground is not a return to the instructor.
+		walker.velocity = Vector3.ZERO
+		_need_boost_release = true
+		_landing_notice = 2.0
+		return
 	walker.body.rotation = Vector3.ZERO
 	walker.set_walking(true)
 	walker.global_position = COACH + Vector3(2,.04,1)
@@ -877,6 +885,8 @@ func _refresh() -> void:
 		hint.text = "Riding back to Skyhill..."
 	elif dialogue or celebration.active:
 		hint.text = ""
+	elif mode == Mode.WALK and _landing_notice > 0.0:
+		hint.text = "Hard landing! Try a short boost to brake next time."
 	elif mode == Mode.WALK:
 		hint.text = "Talk to the Jetpack Instructor. The cable car is your way back." if not progress.licensed else ("Hold " + boost + " to take off." if _can_free_launch() else ("Walk to open ground to take off." if _own_pack else "Buy your own jetpack at the General Store."))
 	elif mode == Mode.RESULT:

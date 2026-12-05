@@ -25,6 +25,8 @@ var _heading := 0.0
 var _view_heading := 0.0
 var _drive_heading := 0.0
 var _flight_blend := 0.0
+var _flight_start_arm := Vector3.ZERO
+var _flight_start_basis := Basis.IDENTITY
 var _steering := false
 
 func setup(world: Node3D, hud: CanvasLayer) -> void:
@@ -124,18 +126,16 @@ func flight_camera(camera: Camera3D, delta: float) -> bool:
 	_view_heading = rotate_toward(_view_heading,_heading,deg_to_rad(93.0)*dt)
 	var frame := Basis(Vector3.UP,_view_heading)
 	var pivot := walker.global_position+Vector3.UP*1.17
-	var arm := frame*Vector3(0,1.05,4.25)
+	# Ease the boom from its on-foot offset, not the world position. The
+	# pivot moves with the pilot at once so it can't lag and spring forward.
+	var progress := smoothstep(0.0,1.0,_flight_blend)
+	var arm := _flight_start_arm.lerp(frame*Vector3(0,1.05,4.25),progress)
 	var clear: float = host._camera_clear_distance(pivot,arm)
-	var destination := pivot+arm.normalized()*clear
-	var step := (1.0-exp(-8.0*dt))*smoothstep(0.0,.38,_flight_blend)
-	var point := camera.global_position.lerp(destination,step)
-	var eased_arm := point-pivot
-	var allowed: float = host._camera_clear_distance(pivot,eased_arm)
-	if allowed < eased_arm.length(): point = pivot+eased_arm.normalized()*allowed
+	var point := pivot+arm.normalized()*clear
 	var focus := pivot-frame.z*.36
 	if point.distance_squared_to(focus) > .005:
 		var orientation := Transform3D(Basis.IDENTITY,point).looking_at(focus).basis
-		camera.global_transform = Transform3D(camera.global_basis.orthonormalized().slerp(orientation,step),point)
+		camera.global_transform = Transform3D(_flight_start_basis.slerp(orientation,progress),point)
 	camera.near = .06
 	host.arena_avatar.visible = clear > .8
 	return true
@@ -160,6 +160,8 @@ func vertical_step(delta: float, normal: float) -> float:
 		_drive_heading = _heading
 		_steering = false
 		_flight_blend = 0.0
+		_flight_start_arm = host.camera.global_position-(walker.global_position+Vector3.UP*1.17)
+		_flight_start_basis = host.camera.global_basis.orthonormalized()
 		_air.reset()
 	if is_instance_valid(own_pack):
 		for id in ["ExhaustL","ExhaustR"]: own_pack.get_node(id).visible = flying and burn
