@@ -15,6 +15,8 @@ const PARK_RETURN := &"jetpack_park_return"
 const STATION := Vector3(11,0,8)
 const COACH := Vector3(-4,0,6)
 const ARRIVAL := Vector3(7,0.04,8)
+const FOLLOW_DISTANCE := 4.05
+const KNOCKDOWN_PAUSE := 1.48
 enum Mode { WALK, READY, FLY, RESULT, RIDING }
 
 var mode := Mode.WALK
@@ -48,6 +50,9 @@ var _touch_move := Vector2.ZERO
 var _touch_id := -1
 var _touch_seen := false
 var _result_left := 0.0
+var _follow_yaw := 0.0
+var _movement_basis_yaw := 0.0
+var _movement_engaged := false
 var _blocked := false
 var _hidden := false
 var _document: JavaScriptObject
@@ -123,6 +128,9 @@ func _build_walker() -> void:
 		var marker := Marker3D.new()
 		marker.name = "Arrival" if origin == ARRIVAL else "GliderMount"
 		marker.position = origin
+		if origin == ARRIVAL:
+			var toward := COACH - ARRIVAL
+			marker.rotation.y = atan2(toward.x,toward.z)
 		add_child(marker)
 	walker = DECK_WALK.new()
 	walker.name = "Pilot"
@@ -284,12 +292,26 @@ func _clear_controls() -> void:
 	_keys.clear()
 	_pad_boost = false
 	_touch_boost = false
+	_movement_engaged = false
 	pad.suspend()
 	_release_touch()
 
 func _move() -> Vector2:
 	var keyboard := Vector2(float(_keys.has(KEY_D) or _keys.has(KEY_RIGHT))-float(_keys.has(KEY_A) or _keys.has(KEY_LEFT)),float(_keys.has(KEY_S) or _keys.has(KEY_DOWN))-float(_keys.has(KEY_W) or _keys.has(KEY_UP)))
 	return keyboard.limit_length() if not keyboard.is_zero_approx() else (_touch_move if _touch_id >= 0 else pad.move())
+
+func _world_move() -> Vector2:
+	var input := _move()
+	if input.is_zero_approx():
+		_movement_engaged = false
+		return Vector2.ZERO
+	# Resolve a new move relative to the camera. Hold that direction until
+	# neutral so the camera following the pilot doesn't make a held turn spiral.
+	if not _movement_engaged:
+		_movement_engaged = true
+		_movement_basis_yaw = _follow_yaw + PI
+	var world := Vector3(input.x,0,input.y).rotated(Vector3.UP,_movement_basis_yaw)
+	return Vector2(world.x,world.z)
 
 func _physics_process(delta: float) -> void:
 	if _blocked or _hidden:
@@ -306,19 +328,22 @@ func _physics_process(delta: float) -> void:
 		return
 	if mode == Mode.RESULT:
 		_result_left -= delta
+		if course.hard_landing:
+			_pose_knockdown(KNOCKDOWN_PAUSE - _result_left)
 		if _result_left <= 0.0:
 			_after_result()
 	elif not coach.panel.visible:
 		var burn := _pad_boost or _touch_boost or _keys.has(KEY_SPACE)
+		var steer := _world_move()
 		if mode == Mode.WALK:
-			walker.step(delta,_move())
+			walker.step(delta,steer)
 			if burn and glider.licensed and progress.licensed and _near(COURSE.HOME,2.2):
 				_prepare(-1,false)
 				mode = Mode.FLY
 		elif mode == Mode.READY and burn:
 			mode = Mode.FLY
 		if mode == Mode.FLY:
-			course.step(delta,_move(),burn)
+			course.step(delta,steer,burn)
 			carried_drone.visible = course.collected
 			walker.global_position = course.position
 			var lateral := Vector2(course.velocity.x,course.velocity.z)
@@ -328,7 +353,7 @@ func _physics_process(delta: float) -> void:
 				if jet.name.begins_with("Exhaust"): jet.visible = course.thrusting
 			if course.finished:
 				mode = Mode.RESULT
-				_result_left = .88
+				_result_left = KNOCKDOWN_PAUSE if course.hard_landing else .88
 				_clear_controls()
 				for jet in gear.get_children():
 					if jet.name.begins_with("Exhaust"): jet.hide()
@@ -339,11 +364,26 @@ func _physics_process(delta: float) -> void:
 func _near(point: Vector3, distance: float) -> bool:
 	return walker.global_position.distance_to(point) <= distance
 
+func _pose_knockdown(elapsed: float) -> void:
+	# A short stylized stumble, then stay down long enough to read the result.
+	var tip := smoothstep(.025,.34,elapsed)
+	var tuck := sin(PI * tip)
+	walker.body.rotation.x = tip * 1.46
+	walker.body.rotation.z = -.21 * tuck + .09 * tip
+	walker.body.position.y = .43 * tip + .09 * tuck
+	walker.body.position.z = 0.0
+
 func _camera(weight: float) -> void:
-	var point := walker.global_position
-	var boom := Vector3(.90,8.6,12.6) if mode in [Mode.READY,Mode.FLY,Mode.RESULT] else Vector3(.70,5,7.4)
-	camera.global_position = camera.global_position.lerp(point+boom,weight)
-	camera.look_at(point+Vector3(0,1.1,-2.0))
+	_follow_yaw = lerp_angle(_follow_yaw,walker.body.rotation.y,weight)
+	var forward := Vector3.BACK.rotated(Vector3.UP,_follow_yaw)
+	var fallen := mode == Mode.RESULT and course.hard_landing
+	var feet := walker.global_position
+	var pivot := feet + Vector3.UP * 1.42
+	var ideal := feet - forward * FOLLOW_DISTANCE + Vector3.UP*2.24
+	var query := PhysicsRayQueryParameters3D.create(pivot,ideal,1,[walker.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	camera.global_position = ideal if hit.is_empty() else hit.position.move_toward(pivot,.22)
+	camera.look_at(feet + Vector3.UP * (.68 if fallen else 1.20) + forward*.68)
 
 func _interact() -> void:
 	if mode != Mode.WALK or coach.panel.visible or celebration.active:
@@ -411,7 +451,8 @@ func _prepare(index: int, reset_input := true) -> void:
 	mode = Mode.READY
 	walker.global_position = COURSE.HOME
 	walker.velocity = Vector3.ZERO
-	walker.body.rotation.y = PI
+	walker.body.rotation = Vector3(0,PI,0)
+	walker.body.position = Vector3.ZERO
 	gear.show()
 	carried_drone.hide()
 	_marker_code = "invalid"
@@ -421,6 +462,7 @@ func _prepare(index: int, reset_input := true) -> void:
 
 func _after_result() -> void:
 	mode = Mode.WALK
+	walker.body.rotation = Vector3.ZERO
 	walker.set_walking(true)
 	walker.global_position = COACH + Vector3(2,.04,1)
 	gear.hide()

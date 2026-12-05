@@ -119,11 +119,15 @@ func run() -> void:
 	check(academy.mode == academy.Mode.READY,"A accepts first lesson without firing its thrusters")
 	await wait_frames(10)
 	check(academy.course.position.is_zero_approx(),"No retained thrust across menu")
+	var takeoff_boom: Vector3 = (academy.camera.global_position-academy.walker.global_position).slide(Vector3.UP)
+	check(takeoff_boom.length() > 3.8 and takeoff_boom.length() < 4.3,"Flight starts at walking-camera distance")
 	button(JOY_BUTTON_A,true)
 	axis(.65)
 	await wait_frames(32)
 	var height: float = academy.course.position.y
 	check(height > .65 and academy.course.position.x > 1.0 and academy.course.fuel < 1.0,"Holding A boosts while analog stick steers")
+	var follow_boom: Vector3 = (academy.camera.global_position-academy.walker.global_position).slide(Vector3.UP)
+	check(follow_boom.length() < 4.3 and follow_boom.normalized().dot(Vector3.LEFT) > .85,"Camera swings behind the moving pilot without zooming out")
 	academy._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await wait_frames(10)
 	check(is_equal_approx(academy.course.position.y,height) and not academy._pad_boost,"Focus loss freezes flight and clears held boost")
@@ -141,9 +145,14 @@ func run() -> void:
 	await wait_frames(49)
 	key(KEY_SPACE,false)
 	var cue_seen := false
-	for tick in 225:
+	var fall_seen := false
+	for tick in 275:
 		cue_seen = cue_seen or academy.course.needs_landing_brake()
+		if academy.mode == academy.Mode.RESULT and academy.walker.body.rotation.x > 1.1 and not academy.coach.panel.visible:
+			fall_seen = true
+		if academy.coach.panel.visible: break
 		await wait_frames(1)
+	check(fall_seen and academy.coach.panel.visible and is_zero_approx(academy.walker.body.rotation.x),"Hard landing knocks the pilot down before returning them upright to the instructor")
 	check(cue_seen,"A rapid descent over the pad gives a manual braking cue")
 	check(academy.course.finished and not academy.course.passed and academy.course.result.contains("too fast") and academy.progress.passed == 0,"Coasting from high up crashes even on the bullseye with plenty of fuel")
 	tap(JOY_BUTTON_A)
@@ -162,6 +171,7 @@ func run() -> void:
 		await wait_frames(1)
 	key(KEY_SPACE,false)
 	await wait_frames(65)
+	check(not academy.course.hard_landing and is_zero_approx(academy.walker.body.rotation.x),"A properly braked landing does not play the knockdown")
 	check(academy.course.fuel < fuel_before_braking and academy.progress.passed == 1 and not academy.progress.licensed,"A timely manual Space burst slows touchdown and saves the bullseye pass")
 	for i in range(1,6):
 		if i == 1:

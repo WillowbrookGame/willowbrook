@@ -5,7 +5,8 @@ From Skyhill's overlook, go to the Academy cable car behind the glider instructo
 - **Keyboard:** WASD or arrows move, hold **Space** to boost, **E** interacts, **Esc** stops an attempt.
 - **Xbox-style controller:** left stick moves, hold **A** to boost, **X** interacts, **B** stops an attempt, D-pad and A navigate instructor choices.
 - **Touch:** left movement stick, hold **Boost**, use the on-screen action buttons.
-- Landing takes a light touch: on a high descent, pulse the same boost button before touchdown. The HUD shows descent speed and warns about an unsafe approach. A short hop can still coast onto the pad.
+- The walking and flight camera follow at the same close distance. Steering uses the view at the start of each movement so a sustained turn doesn't spin the controls.
+- Landing takes a light touch: on a high descent, pulse the same boost button before touchdown. The HUD shows descent speed and warns about an unsafe approach. A short hop can still coast onto the pad. Too much downward speed knocks the pilot down briefly before they return to the instructor.
 - Passes save locally. Jetpack and glider licenses are stored separately. Licensed pilots can fly from the bullseye or replay a lesson through the instructor.
 - To run automated verification, use a fresh APPDATA / XDG_DATA_HOME containing `jetpack-fixture-` with `godot --headless --path . --quit-after 2500 -s res://game/jetpack/test_academy.gd`.
 - Physical Android tablet and Xbox controller validation is still separate.

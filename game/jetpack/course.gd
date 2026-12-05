@@ -39,6 +39,7 @@ var collected := false
 var finished := false
 var passed := false
 var result := ""
+var hard_landing := false
 
 static func flat(point: Vector3) -> Vector2:
 	return Vector2(point.x,point.z)
@@ -70,6 +71,7 @@ func begin(index: int) -> void:
 	finished = false
 	passed = false
 	result = ""
+	hard_landing = false
 
 func step(delta: float, move: Vector2, burn: bool) -> void:
 	if finished:
@@ -128,6 +130,7 @@ func _at(point: Vector3) -> bool:
 
 func _touchdown() -> void:
 	if velocity.y < -MAX_SAFE_SINK:
+		hard_landing = true
 		fail("That landing was too fast. Use a short boost as you come down to brake before touchdown.")
 		return
 	match lesson:
