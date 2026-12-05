@@ -1,5 +1,5 @@
 extends SceneTree
-const PARK := "res://game/skyhill/skyhill.tscn"
+const LINK := preload("res://game/skyhill/town_link.gd")
 const SAVE := preload("res://game/skyhill/license_progress.gd")
 
 func _initialize() -> void:
@@ -21,7 +21,8 @@ func run() -> void:
 			push_error("Couldn't save the preview glider license.")
 			quit(1)
 			return
-	var result := change_scene_to_file(PARK)
+	# Use the normal Town entry contract so the preview can return there too.
+	var result := LINK.enter(self,"")
 	if result != OK:
 		quit(result)
 		return
