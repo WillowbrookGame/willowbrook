@@ -1019,6 +1019,9 @@ func _route_gamepad(event: InputEvent) -> void:
 			_world_primary_action()
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(room) and room.has_method("handle_cafe_shift_input") and room.handle_cafe_shift_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if GAMEPAD.accepts(event):
 		_route_gamepad(event)
 		get_viewport().set_input_as_handled()

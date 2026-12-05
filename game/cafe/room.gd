@@ -2,6 +2,9 @@ extends "res://game/interiors/room.gd"
 
 const CAFE_LAYOUT := preload("res://game/cafe/room_layout.tscn")
 const CLERK_PROMPT := "Talk to the barista"
+const SHIFT_BOARD := preload("res://game/cafe/shift_board.gd")
+var _shift: Control
+var _shift_layer: CanvasLayer
 
 func _room_title(key: String) -> String:
 	return "Sunny Cafe" if key == "cafe" else ""
@@ -23,5 +26,36 @@ func _clerk_prompt() -> String:
 
 func _interact_room_specific(prompt: String) -> bool:
 	if prompt != CLERK_PROMPT: return false
-	_work_menu()
+	open_cafe_shift()
 	return true
+
+func open_cafe_shift() -> void:
+	if is_instance_valid(_shift): return
+	_shift_layer = CanvasLayer.new()
+	_shift_layer.layer = 40
+	add_child(_shift_layer)
+	_shift = SHIFT_BOARD.new()
+	_shift_layer.add_child(_shift)
+	_shift.leave_requested.connect(close_modal)
+	_shift.regular_job_requested.connect(_show_regular_job)
+	host.set_zone_modal(true)
+
+func _show_regular_job() -> void:
+	close_modal()
+	_work_menu()
+
+func is_modal_open() -> bool:
+	return is_instance_valid(_shift) or super.is_modal_open()
+
+func close_modal() -> void:
+	if not is_instance_valid(_shift):
+		super.close_modal()
+		return
+	_shift.hide()
+	_shift_layer.queue_free()
+	_shift = null
+	_shift_layer = null
+	host.set_zone_modal(false)
+
+func handle_cafe_shift_input(event: InputEvent) -> bool:
+	return is_instance_valid(_shift) and _shift.handle(event)
