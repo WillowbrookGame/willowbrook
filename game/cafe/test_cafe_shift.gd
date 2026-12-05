@@ -86,11 +86,12 @@ func run() -> void:
 	map.player.position = Vector3(4.5,.04,-3.7)
 	map._unhandled_key_input(interact)
 	await frames(4)
-	if not is_instance_valid(room._shift):
+	if room.active_panel!="cafe_shift":
 		push_error("Talking to the Cafe barista did not open the practice counter")
 		quit(1)
 		return
-	room._shift.timing_requested.emit()
+	room.close_modal()
+	room.open_cafe_shift(true)
 	await frames(3)
 	var board: Control = room._shift
 	check(map.zone_modal and room.is_modal_open(),"Counter modal locks world input")

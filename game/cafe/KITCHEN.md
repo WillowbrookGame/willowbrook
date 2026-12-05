@@ -1,6 +1,6 @@
 # Sunny Cafe kitchen
 
-Talk to the barista or use the local Cafe launcher to open the kitchen. Drag
+Choose **2D cooking practice** in the barista menu to use this variant. Drag
 butter and cheese onto the slice on the prep board, drag the top slice into
 place, and move the assembled sandwich into the skillet. Wait for a golden
 side, drag the spatula over the pan, then finish the other side. Drag the hot

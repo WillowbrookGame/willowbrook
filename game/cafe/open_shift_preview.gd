@@ -25,9 +25,9 @@ func open() -> void:
 		return
 	await scene_changed
 	current_scene.player.position = Vector3(4.5,.04,-3.7)
-	current_scene.room.open_cafe_shift()
+	current_scene.room._show_shift_menu()
 	if "--smoke" in OS.get_cmdline_user_args():
 		await process_frame
-		var ready: bool = current_scene.room.is_modal_open()
-		if ready: print("PASS Sunny Cafe launcher opened the practice counter.")
+		var ready: bool = current_scene.room.is_modal_open() and current_scene.room.active_panel=="cafe_shift"
+		if ready: print("PASS Sunny Cafe launcher opened the barista shift menu.")
 		quit(0 if ready else 1)

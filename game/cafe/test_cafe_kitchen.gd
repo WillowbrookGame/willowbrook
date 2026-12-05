@@ -89,7 +89,10 @@ func run() -> void:
 	map.player.position = Vector3(4.5,.04,-3.7)
 	key(KEY_E)
 	await frames(5)
-	if not is_instance_valid(room._shift): push_error("No kitchen at the barista"); quit(1); return
+	if room.active_panel!="cafe_shift": push_error("No kitchen at the barista"); quit(1); return
+	room.close_modal()
+	room.open_cafe_shift()
+	await frames(4)
 	var k: Control = room._shift
 	var m: RefCounted = k.model
 	check(map.zone_modal,"The kitchen locks world movement")

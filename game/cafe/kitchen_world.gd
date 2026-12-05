@@ -1,0 +1,492 @@
+extends Node3D
+## Local cooking behind the actual Cafe counter. Shares the practice recipe.
+const ART := preload("res://game/cafe/kitchen_art/cafe-kitchen-kit.glb")
+const AV := preload("res://game/avatars/catalog.gd")
+const RECIPE := preload("res://game/cafe/kitchen_recipe.gd")
+const WORK := Vector3(-5.45,0,-4.57)
+const PASS := Vector3(-5.45,1.06,-3.19)
+const TRAVEL := [
+	Vector3(0,.02,6.48),Vector3(-1.48,.02,5.40),Vector3(-1.48,.02,-1.79),
+	Vector3(-3.13,.02,-2.18),Vector3(-5.45,.02,-2.18)
+]
+const PATRONS := ["female-d","male-e","female-b"]
+const SOURCE := ["butter","cheese","lid","spatula","sandwich","plated"]
+const TARGET := ["board","skillet","plate","scrap","serve"]
+const SET := {
+	"butter":Vector3(-3.66,1.05,-6.13), "cheese":Vector3(-3.99,1.05,-5.70),
+	"lid":Vector3(-4.10,1.05,-6.31), "board":Vector3(-4.66,1.05,-6.08),
+	"skillet":Vector3(-5.72,1.27,-6.03), "spatula":Vector3(-5.42,1.055,-5.50),
+	"plate":Vector3(-6.65,1.05,-6.03), "scrap":Vector3(-7.29,1.05,-5.74), "serve":PASS
+}
+enum Walk { OFF, ENTERING, ORDERING, LEAVING, DONE }
+var model := RECIPE.new()
+var active := false
+var focused := false
+var walking := Walk.OFF
+var player: CharacterBody3D
+var host: Node3D
+var camera: Camera3D
+var patron: Node3D
+var guest: Node3D
+var anim: AnimationPlayer
+var order: Label3D
+var route := 0
+var cook_hint: Label3D
+var direction: Node3D
+var glow: MeshInstance3D
+var flip := .0
+var handoff := .0
+var assets: Dictionary = {}
+var held := ""
+var carried: Node3D
+var point := Vector2.ZERO
+var stick := Vector2.ZERO
+var mouse := false
+var finger := -1
+var pad := -1
+var a_down := false
+var cursor: Label
+var banner: Label
+var steps: Label
+var back: Button
+var hud_root: Control
+var lost_focus := false
+
+func configure(map: Node3D, walker: CharacterBody3D) -> void:
+	host=map
+	player=walker
+	name="CafeShift3D"
+	var kit := ART.instantiate() as Node3D
+	add_child(kit)
+	var layout := {
+		"PrepCounter":Vector3(-5.43,0,-6.02), "ServiceCounter":Vector3(-6.18,0,-3.18),
+		"Range":Vector3(-5.72,1.046,-6.03), "PrepBoard":SET.board, "Butter":SET.butter,
+		"Cheese":SET.cheese, "Bread":SET.lid, "Skillet":SET.skillet, "Spatula":SET.spatula,
+		"Plate":SET.plate, "ScrapBowl":SET.scrap, "Bell":Vector3(-4.89,1.05,-3.18),
+		"RawSandwich":SET.board, "ToastSandwich":SET.skillet, "OverdoneSandwich":SET.skillet,
+		"ButterSpread":SET.board
+	}
+	for id: String in layout:
+		var prop := kit.find_child(id,true,false) as Node3D
+		assert(prop!=null,"Blender kit is missing "+id)
+		prop.reparent(self,false)
+		prop.position=layout[id]
+		assets[id]=prop
+	kit.queue_free()
+	assets.Spatula.rotation.y=-.58
+	assets.Skillet.rotation.y=-.32
+	_solid("Prep cabinets",Vector3(-5.43,.51,-6.02),Vector3(4.61,1.02,1.25))
+	_solid("Service counter",Vector3(-6.18,.51,-3.18),Vector3(3.34,1.02,.77))
+	assets["BottomBread"]=assets.Bread.duplicate()
+	add_child(assets.BottomBread)
+	assets["FillCheese"]=assets.Cheese.duplicate()
+	add_child(assets.FillCheese)
+	assets.FillCheese.scale=Vector3(1.12,.36,1.14)
+	direction=Node3D.new()
+	add_child(direction)
+	direction.position=WORK+Vector3.UP*.022
+	_sign(direction,"Prep station",Vector3.UP*.14,34,.011)
+	_ring(direction,.56,.018)
+	direction.hide()
+	glow=_ring(self,.32,.013)
+	glow.hide()
+	cook_hint=_sign(self,"",Vector3(-5.73,1.67,-5.87),30,.009)
+	camera=Camera3D.new()
+	camera.name="OnLocationPrepCamera"
+	camera.keep_aspect=Camera3D.KEEP_HEIGHT
+	camera.fov=66.0
+	camera.near=.055
+	add_child(camera)
+	camera.position=Vector3(-5.43,5.20,-6.77)
+	camera.look_at(Vector3(-5.44,.80,-4.32))
+	get_viewport().size_changed.connect(_frame_station)
+	_frame_station()
+	_build_hud()
+	_props()
+
+func _frame_station() -> void:
+	var viewport:=get_viewport().get_visible_rect().size
+	var aspect:=viewport.x/maxf(1.0,viewport.y)
+	camera.fov=maxf(66.0,rad_to_deg(2.0*atan(tan(deg_to_rad(30.0))/maxf(.57,aspect))))
+
+func _solid(title: String, at: Vector3, size_: Vector3) -> void:
+	var body:=StaticBody3D.new()
+	body.name=title
+	add_child(body)
+	body.position=at
+	var c:=CollisionShape3D.new()
+	var box:=BoxShape3D.new()
+	box.size=size_
+	c.shape=box
+	body.add_child(c)
+
+func _ring(parent: Node3D, radius: float, thickness: float) -> MeshInstance3D:
+	var instance:=MeshInstance3D.new()
+	var mesh:=TorusMesh.new()
+	mesh.inner_radius=radius-thickness
+	mesh.outer_radius=radius+thickness
+	mesh.rings=32
+	mesh.ring_segments=8
+	instance.mesh=mesh
+	var paint:=StandardMaterial3D.new()
+	paint.albedo_color=Color("#f5cd71")
+	paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	instance.material_override=paint
+	instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+	return instance
+
+func _sign(parent: Node3D, copy: String, at: Vector3, pt: int, units: float) -> Label3D:
+	var label:=Label3D.new()
+	label.text=copy
+	label.font_size=pt
+	label.outline_size=8
+	label.pixel_size=units
+	label.modulate=Color("#fff3ce")
+	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	parent.add_child(label)
+	label.position=at
+	return label
+
+func _hud_label(px: int) -> Label:
+	var label:=Label.new()
+	label.add_theme_font_size_override("font_size",px)
+	label.add_theme_constant_override("outline_size",9)
+	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(label)
+	return label
+
+func _build_hud() -> void:
+	var layer:=CanvasLayer.new()
+	layer.layer=31
+	add_child(layer)
+	hud_root=Control.new()
+	layer.add_child(hud_root)
+	hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_root.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	banner=_hud_label(21)
+	banner.position=Vector2(18,130)
+	steps=_hud_label(23)
+	steps.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	steps.offset_top=-73
+	steps.offset_bottom=-15
+	steps.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	back=Button.new()
+	back.text="Step away"
+	hud_root.add_child(back)
+	back.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	back.offset_left=-154
+	back.offset_right=-20
+	back.offset_top=75
+	back.offset_bottom=124
+	back.pressed.connect(leave_station)
+	cursor=_hud_label(32)
+	cursor.text="+"
+	hud_root.hide()
+	cursor.hide()
+	back.hide()
+
+func start_shift() -> void:
+	end_shift()
+	active=true
+	hud_root.show()
+	direction.show()
+	_new_customer()
+	_props()
+
+func end_shift() -> void:
+	if focused: leave_station()
+	active=false
+	walking=Walk.OFF
+	handoff=0
+	flip=0
+	if is_instance_valid(patron):
+		patron.hide()
+		patron.queue_free()
+	patron=null
+	hud_root.hide()
+	direction.hide()
+	model.reset()
+	_props()
+
+func near_station() -> bool:
+	var feet:=player.global_position-WORK
+	return active and not focused and absf(feet.x)<1.20 and feet.z>-.56 and feet.z<.68 and absf(feet.y)<.52
+
+func enter_station() -> void:
+	if not near_station(): return
+	focused=true
+	lost_focus=false
+	host._release_look()
+	host.set_zone_modal(true)
+	camera.make_current()
+	host.get_node("WorldHUD").hide()
+	direction.hide()
+	back.show()
+	point=point_for("butter")
+	stick=Vector2.ZERO
+	a_down=false
+
+func leave_station() -> void:
+	if not focused: return
+	focused=false
+	_cancel()
+	host.camera.make_current()
+	host.get_node("WorldHUD").show()
+	host.set_zone_modal(false)
+	direction.visible=active and not model.finished
+	back.hide()
+	cursor.hide()
+	glow.hide()
+	stick=Vector2.ZERO
+
+func _new_customer() -> void:
+	if is_instance_valid(patron):
+		patron.hide()
+		patron.queue_free()
+	patron=Node3D.new()
+	patron.name="CafeCustomer"
+	add_child(patron)
+	patron.position=TRAVEL[0]
+	guest=AV.instantiate(PATRONS[mini(model.served+model.missed,PATRONS.size()-1)])
+	patron.add_child(guest)
+	guest.scale=Vector3.ONE*2.40
+	anim=AV.animator(guest)
+	for clip in ["idle","walk"]:
+		if anim.has_animation(clip): anim.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
+	order=_sign(patron,"",Vector3.UP*1.83,32,.009)
+	route=1
+	walking=Walk.ENTERING
+	anim.play("walk",.15)
+
+func _walk(delta: float) -> void:
+	if walking not in [Walk.ENTERING,Walk.LEAVING]: return
+	var goal: Vector3=TRAVEL[route]
+	var vector:=goal-patron.position
+	if vector.length()>.013:
+		patron.position=patron.position.move_toward(goal,delta*2.18)
+		guest.rotation.y=lerp_angle(guest.rotation.y,atan2(vector.x,vector.z),1.0-exp(-delta*14.0))
+	if patron.position.distance_to(goal)>.014: return
+	if walking==Walk.ENTERING:
+		route+=1
+		if route>=TRAVEL.size():
+			walking=Walk.ORDERING
+			guest.rotation.y=PI
+			anim.play("idle",.15)
+			order.text="Grilled cheese, please!"
+			model.customer_since=model.time
+	else:
+		route-=1
+		if route<0:
+			if model.finished:
+				patron.hide()
+				walking=Walk.DONE
+			else: _new_customer()
+
+func _leave_customer() -> void:
+	if walking!=Walk.ORDERING: return
+	walking=Walk.LEAVING
+	route=TRAVEL.size()-2
+	order.text=""
+	anim.play("walk",.15)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		lost_focus=true
+		_cancel()
+		stick=Vector2.ZERO
+	elif what==NOTIFICATION_APPLICATION_FOCUS_IN: lost_focus=false
+
+func _process(delta: float) -> void:
+	if not active or lost_focus: return
+	_walk(delta)
+	if focused and walking==Walk.ORDERING and handoff<=0:
+		var missed_before:int=model.missed
+		model.tick(delta)
+		if model.missed>missed_before: _leave_customer()
+		elif model.served+model.missed>0:
+			order.text="Grilled cheese, please!  %ds" % ceili(model.patience()*RECIPE.ORDER_LIMIT)
+	if handoff>0:
+		handoff=maxf(0,handoff-delta)
+		if handoff==0: _leave_customer()
+	flip=maxf(0,flip-delta)
+	if focused and stick.length()>.18:
+		point=(point+stick.limit_length()*delta*760).clamp(Vector2.ZERO,get_viewport().get_visible_rect().size)
+		cursor.show()
+		cursor.position=point-Vector2(10,23)
+		if not held.is_empty(): _carry()
+	_props()
+	_status()
+
+func _status() -> void:
+	banner.text="Sunny Cafe  |  %d served   %d missed" % [model.served,model.missed]
+	if model.finished: steps.text="Shift complete. Step away to return to the cafe."
+	elif not focused: steps.text="Walk around the right end of the counter, then use the marked prep station."
+	elif walking!=Walk.ORDERING: steps.text="Waiting for the next customer..."
+	elif handoff>0: steps.text="Order up!"
+	else:
+		steps.text=(model.notice if not model.notice.is_empty() else model.hint())+"\nDrag with mouse or touch   |   Controller: hold A and move"
+
+func _place(id: String, at: Vector3, see: bool) -> void:
+	var prop:Node3D=assets[id]
+	if prop==carried: return
+	prop.position=at
+	prop.visible=see
+
+func _props() -> void:
+	var state:int=model.stage
+	var in_pan:bool=state in [RECIPE.SIDE_ONE,RECIPE.SIDE_TWO,RECIPE.BURNT]
+	var prep:bool=state==RECIPE.PREP
+	_place("Bread",SET.lid,active)
+	_place("BottomBread",SET.board+Vector3.UP*.062,active and prep)
+	_place("ButterSpread",SET.board+Vector3.UP*.119,active and prep and model.buttered)
+	_place("FillCheese",SET.board+Vector3.UP*.127,active and prep and model.cheese)
+	_place("Butter",SET.butter,active)
+	_place("Cheese",SET.cheese,active)
+	_place("Spatula",SET.spatula,true)
+	var raw_at:Vector3=SET.board+Vector3.UP*.06 if state==RECIPE.RAW else SET.skillet+Vector3.UP*.051
+	var raw_pan:bool=state==RECIPE.SIDE_ONE and not model.golden()
+	_place("RawSandwich",raw_at,active and (state==RECIPE.RAW or raw_pan))
+	var toast_at:Vector3=PASS+Vector3.UP*.046 if handoff>0 else SET.plate+Vector3.UP*.043
+	if in_pan: toast_at=SET.skillet+Vector3.UP*(.054+sin((1.0-flip/.38)*PI)*.28)
+	assets.ToastSandwich.rotation.x=flip/.38*TAU
+	if held!="plated":
+		_place("ToastSandwich",toast_at,active and (handoff>0 or state==RECIPE.PLATED or state==RECIPE.SIDE_TWO or (state==RECIPE.SIDE_ONE and not raw_pan)))
+	_place("OverdoneSandwich",SET.skillet+Vector3.UP*.055,active and state==RECIPE.BURNT)
+	_place("Plate",PASS if handoff>0 else SET.plate,true)
+	var hot:bool=active and in_pan and state!=RECIPE.BURNT
+	cook_hint.text=("Golden! Flip." if state==RECIPE.SIDE_ONE else "Golden! Plate.") if model.golden() else ("Cooking..." if hot else ("Overdone" if state==RECIPE.BURNT else ""))
+	cook_hint.visible=focused and not cook_hint.text.is_empty()
+	glow.visible=false
+	if focused and not model.finished and handoff<=0 and walking==Walk.ORDERING:
+		var e:Array[String]=model.expected()
+		if not e.is_empty():
+			var ready:bool=state not in [RECIPE.SIDE_ONE,RECIPE.SIDE_TWO] or model.golden()
+			glow.visible=(held.is_empty() and ready) or held==e[0]
+			glow.position=marker(e[0] if held.is_empty() else e[1])+Vector3.DOWN*.047
+
+func marker(id: String) -> Vector3:
+	if id=="sandwich": return assets[_asset_id(id)].position+Vector3.UP*.082
+	if id=="plated": return SET.plate+Vector3.UP*.097
+	return SET.get(id,SET.board)+Vector3.UP*.078
+
+func point_for(id: String) -> Vector2:
+	return camera.unproject_position(to_global(marker(id)))
+
+func _asset_id(id: String) -> String:
+	match id:
+		"butter": return "Butter"
+		"cheese": return "Cheese"
+		"lid": return "Bread"
+		"spatula": return "Spatula"
+		"plated": return "Plate"
+		"sandwich":
+			if model.stage==RECIPE.BURNT: return "OverdoneSandwich"
+			if model.stage==RECIPE.RAW or (model.stage==RECIPE.SIDE_ONE and not model.golden()): return "RawSandwich"
+			return "ToastSandwich"
+	return ""
+
+func _can_hold(id: String) -> bool:
+	match id:
+		"butter": return model.stage==RECIPE.PREP and not model.buttered
+		"cheese": return model.stage==RECIPE.PREP and not model.cheese
+		"lid": return model.stage==RECIPE.PREP
+		"spatula": return model.stage==RECIPE.SIDE_ONE
+		"sandwich": return model.stage in [RECIPE.RAW,RECIPE.SIDE_TWO,RECIPE.BURNT]
+		"plated": return model.stage==RECIPE.PLATED
+	return false
+
+func _nearest(ids: Array, radius: float, sources := false) -> String:
+	var choice:=""
+	var best:=radius
+	for id: String in ids:
+		if sources and not _can_hold(id): continue
+		var d:=point_for(id).distance_to(point)
+		if d<best:
+			best=d
+			choice=id
+	return choice
+
+func _begin() -> void:
+	if model.finished or walking!=Walk.ORDERING or handoff>0 or lost_focus: return
+	held=_nearest(SOURCE,clampf(get_viewport().get_visible_rect().size.x*.048,29,59),true)
+	if held.is_empty(): return
+	carried=assets[_asset_id(held)]
+	model.notice=""
+	_carry()
+
+func _carry() -> void:
+	if not is_instance_valid(carried): return
+	var hit:Variant=Plane(Vector3.UP,1.49).intersects_ray(camera.project_ray_origin(point),camera.project_ray_normal(point))
+	if hit==null: return
+	carried.global_position=hit
+	if held=="plated": assets.ToastSandwich.global_position=carried.global_position+Vector3.UP*.043
+
+func _drop() -> void:
+	if not held.is_empty() and walking==Walk.ORDERING and handoff<=0:
+		var target:=_nearest(TARGET,clampf(get_viewport().get_visible_rect().size.x*.060,37,72))
+		if model.drop(held,target):
+			if held=="spatula": flip=.38
+			if held=="plated":
+				handoff=1.45
+				order.text="Thanks!"
+	_cancel()
+	_props()
+
+func _cancel() -> void:
+	held=""
+	carried=null
+	mouse=false
+	finger=-1
+
+func handle(event: InputEvent) -> bool:
+	if not focused: return false
+	if event is InputEventScreenTouch:
+		if event.pressed and finger<0 and not mouse:
+			if back.get_global_rect().has_point(event.position): return false
+			finger=event.index
+			point=event.position
+			cursor.hide()
+			_begin()
+		elif event.index==finger and not event.pressed:
+			point=event.position
+			if event.canceled: _cancel()
+			else: _drop()
+		return true
+	if event is InputEventScreenDrag:
+		if event.index==finger:
+			point=event.position
+			_carry()
+		return true
+	if event is InputEventMouse:
+		if event.device==-1 or finger>=0:
+			return mouse or finger>=0 or not back.get_global_rect().has_point(event.position)
+		if not mouse and held.is_empty() and back.get_global_rect().has_point(event.position): return false
+		cursor.hide()
+		point=event.position
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				mouse=true
+				_begin()
+			elif mouse: _drop()
+		elif event is InputEventMouseMotion: _carry()
+		return true
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
+		if pad<0: pad=event.device
+		if event.device==pad:
+			if event.axis==JOY_AXIS_LEFT_X: stick.x=event.axis_value
+			else: stick.y=event.axis_value
+		return true
+	if event is InputEventJoypadButton:
+		if pad<0: pad=event.device
+		if event.device!=pad: return true
+		if event.button_index==JOY_BUTTON_A and event.pressed!=a_down:
+			a_down=event.pressed
+			if a_down: _begin()
+			else: _drop()
+		elif event.button_index==JOY_BUTTON_B and event.pressed: leave_station()
+		return true
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode in [KEY_ESCAPE,KEY_E]: leave_station()
+		return true
+	return false

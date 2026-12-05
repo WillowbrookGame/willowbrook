@@ -633,7 +633,7 @@ collision_mask = 0
 shape = SubResource("BoxShape3D_l60n7")
 
 [node name="LeftPlant" type="Node3D" parent="." unique_id=1154461960]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.7, 0.03, -5.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.32, 0.03, -5.82)
 
 [node name="Model" type="Node3D" parent="LeftPlant" unique_id=798908385 instance=ExtResource("8_pxvk8")]
 transform = Transform3D(4.2440963, 0, 0, 0, 2.7522228, 0, 0, 0, 3.7272952, -5.375567e-07, 0, 3.6101667e-07)
