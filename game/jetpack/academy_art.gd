@@ -7,6 +7,8 @@ const HANGAR := preload("res://game/jetpack/art/research-hangar.glb")
 const GONDOLA := preload("res://game/jetpack/art/glass-gondola.glb")
 const TERMINAL := preload("res://game/jetpack/art/cable-terminal.glb")
 const DOCK := preload("res://game/jetpack/art/cable-dock.glb")
+const UPPER_APPROACH := preload("res://game/jetpack/art/cable-upper-approach.glb")
+const WALK_GUARD := 16
 const PACK := preload("res://game/jetpack/art/pilot-jetpack.glb")
 const PAD := preload("res://game/jetpack/art/landing-pad.glb")
 const GATE := preload("res://game/jetpack/art/course-gate.glb")
@@ -23,8 +25,9 @@ static func model(host: Node3D, asset: PackedScene, at: Vector3) -> Node3D:
 	node.position = at
 	return node
 
-static func collider(host: Node3D, at: Vector3, size: Vector3) -> void:
+static func collider(host: Node3D, at: Vector3, size: Vector3, layer := 1) -> void:
 	var body := StaticBody3D.new()
+	body.collision_layer = layer
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
@@ -93,7 +96,7 @@ static func marker(host: Node3D, at: Vector3, radius: float, caption: String, ai
 static func pad(host: Node3D, at: Vector3, size: float) -> void:
 	model(host,PAD,at).scale = Vector3(size,1,size)
 
-static func station(host: Node3D, at: Vector3, yaw: float, caption: String, needs_foundation: bool, walkable := false) -> Node3D:
+static func station(host: Node3D, at: Vector3, yaw: float, caption: String, needs_foundation: bool, upper := false, walkable := false) -> Node3D:
 	var stop := Node3D.new()
 	host.add_child(stop)
 	stop.position = at
@@ -102,11 +105,18 @@ static func station(host: Node3D, at: Vector3, yaw: float, caption: String, need
 		var shelf := model(stop,ACADEMY_RIDGE,Vector3.DOWN*1.77)
 		shelf.scale = Vector3(.188,.75,.188)
 		model(stop,DOCK,Vector3.ZERO)
+	if upper:
+		model(stop,UPPER_APPROACH,Vector3.ZERO)
 	if walkable:
-		# Flush with the grass so boarding doesn't require a jump.
-		for x: float in [-1.73,1.73]:
-			collider(stop,Vector3(x,-.12,0),Vector3(.94,.24,4.8))
-		collider(stop,Vector3(0,-.12,-1.82),Vector3(2.52,.24,1.16))
+		# The apron and deck share one walking height. Guard collision is
+		# separate from camera collision so free look doesn't hit invisible tops.
+		for side: float in [-1,1]:
+			collider(stop,Vector3(side*1.835,-.12,0),Vector3(1.17,.24,4.8))
+			collider(stop,Vector3(side*2.40,.80,-1.08),Vector3(.10,1.60,6.84),WALK_GUARD)
+			collider(stop,Vector3(side*1.33,.80,.505),Vector3(.10,1.60,3.67),WALK_GUARD)
+			collider(stop,Vector3(side*1.865,.80,2.29),Vector3(1.17,1.60,.10),WALK_GUARD)
+		collider(stop,Vector3(0,-.12,-2.885),Vector3(4.89,.24,3.39))
+		collider(stop,Vector3(0,.80,-1.28),Vector3(2.76,1.60,.10),WALK_GUARD)
 	model(stop,TERMINAL,Vector3.ZERO)
 	words(stop,Vector3(0,3.55,.43),caption,.010)
 	return stop

@@ -333,9 +333,35 @@ func run() -> void:
 	await wait_frames(122)
 	check(SAVE.new("local","","jetpack",6).licensed and SAVE.new("local").licensed,"Both licenses reload independently")
 	tap(JOY_BUTTON_B)
-	academy.walker.global_position = academy.STATION+Vector3(-.8,.04,-1.9)
-	await wait_frames(6)
-	check(academy.walker.is_on_floor(),"Academy station boards from a walkable platform flush with the ridge")
+	var upper: Node3D = academy.ride.departure
+	academy.set_physics_process(false)
+	academy.walker.global_position = upper.to_global(Vector3(0,.04,-4.9))
+	var all_grounded := true
+	for motion: Vector3 in [Vector3(0,0,1),Vector3(1,0,0),Vector3(0,0,1),Vector3(-1,0,0),Vector3(1,0,0)]:
+		var push: Vector3 = upper.global_basis * motion
+		# Walk from the grass, press against the crosswalk rail, take the
+		# side walkway, then deliberately try the drop on both sides.
+		for i in 60:
+			await physics_frame
+			academy.walker.step(DT,Vector2(push.x,push.z),false)
+			all_grounded = all_grounded and (i < 6 or academy.walker.is_on_floor())
+		var point := upper.to_local(academy.walker.global_position)
+		check(point.z < 2.10 and absf(point.x) < 2.15,"Guardrail stops the player before the platform edge")
+	check(all_grounded and upper.to_local(academy.walker.global_position).z > 1.55,"Player can walk from the ridge to the guarded boarding wing without falling")
+	var cabin_box := BoxShape3D.new()
+	cabin_box.size = Vector3(2.36,2.22,1.80)
+	var clearance := PhysicsShapeQueryParameters3D.new()
+	clearance.shape = cabin_box
+	clearance.collision_mask = academy.walker.collision_mask
+	clearance.exclude = [academy.walker.get_rid()]
+	var below: Vector3 = academy.ride.destination.global_position
+	var clear := true
+	for sample in 25:
+		var hanger := upper.global_position.lerp(below,sample/24.0)
+		clearance.transform = Transform3D(upper.global_basis,hanger+Vector3.UP*1.17)
+		clear = clear and academy.get_world_3d().direct_space_state.intersect_shape(clearance,1).is_empty()
+	check(clear,"Cabin envelope clears both the terrain collider and the boarding rails along the full span")
+	academy.set_physics_process(true)
 	tap(JOY_BUTTON_X)
 	check(academy.mode == academy.Mode.RIDING,"Controller can ride back")
 	await wait_frames(169)

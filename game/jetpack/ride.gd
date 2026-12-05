@@ -19,9 +19,9 @@ func setup(host: Node3D, at: Vector3, drift: Vector3, caption: String, origin_ca
 	var flat := drift.slide(Vector3.UP).normalized()
 	var yaw := atan2(flat.x,flat.z)
 	var end := at + drift
-	departure = ART.station(host,at,yaw,caption,not existing_deck,not existing_deck)
+	departure = ART.station(host,at,yaw,caption,not existing_deck,drift.y < 0.0,not existing_deck)
 	# The far station is the destination exterior shown before the scene handoff.
-	destination = ART.station(host,end,yaw+PI,origin_caption,true)
+	destination = ART.station(host,end,yaw+PI,origin_caption,true,drift.y > 0.0)
 	cabin = ART.cabin(host,at)
 	cabin.rotation.y = yaw
 	_look_offset = flat.cross(Vector3.UP)*6.0 - flat*3.4 + Vector3.UP*3.5

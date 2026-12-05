@@ -161,6 +161,7 @@ func _build_walker() -> void:
 		add_child(marker)
 	walker = DECK_WALK.new()
 	walker.name = "Pilot"
+	walker.collision_mask |= ART.WALK_GUARD
 	var body := Node3D.new()
 	body.name = "Body"
 	walker.add_child(body)

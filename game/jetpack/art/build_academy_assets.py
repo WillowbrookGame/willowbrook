@@ -253,6 +253,45 @@ def cable_dock():
         box('Contrast edge stripe',(x,.014,0),(.071,.023,4.6),yellow,.007)
 
 
+def cable_upper_approach():
+    # Apron joins the inboard crosswalk to the Academy plateau. The terrain
+    # shoulders stay outside the boarding wings and drop away into the span.
+    box('Gravel approach',(0,-.082,-3.47),(4.89,.18,2.16),earth[1],.030)
+    for side in [-1,1]:
+        box('Stone shoulders of the platform',(side*2.29,-.18,0),(.34,.36,4.8),earth[1],.042)
+        rings=[
+            [(2.24,-.18,-5.25),(4.0,-.13,-5.65),(5.36,-.65,-3.75),(5.61,-1.15,-1.2),(4.20,-1.65,1.95),(2.30,-1.13,2.95)],
+            [(2.27,-2.10,-5.25),(4.73,-2.2,-5.7),(5.82,-2.7,-3.73),(5.94,-3.1,-.8),(4.50,-3.35,2.3),(2.25,-3.25,3.25)],
+            [(2.23,-5,-5),(4.4,-5.33,-5.05),(5.28,-5.65,-3.8),(5.38,-5.8,-1),(4.2,-5.9,2),(2.25,-5.5,2.84)],
+        ]
+        verts=[(side*x,y,z) for ring in rings for x,y,z in ring]
+        verts.append((side*3.45,-.58,-1.95))
+        faces=[((i+1)%6,i,18) for i in range(6)]
+        indices=[i%3 for i in range(6)]
+        for j in range(2):
+            for i in range(6):
+                v0=j*6+i
+                v1=j*6+(i+1)%6
+                faces.extend([(v0,v1,v0+6),(v1,v1+6,v0+6)])
+                indices.extend([3+(i+j)%4,3+(i+j+2)%4])
+        if side<0: faces=[f[::-1] for f in faces]
+        mesh('Carved ridge shoulder',verts,faces,turf[:3]+earth[:4],indices)
+    def rail(a,b):
+        length=((a[0]-b[0])**2+(a[1]-b[1])**2)**.5
+        segments=max(1,round(length/1.15))
+        for i in range(segments+1):
+            x=a[0]+(b[0]-a[0])*i/segments; z=a[1]+(b[1]-a[1])*i/segments
+            box('Bolted railing post',(x,.55,z),(.095,1.10,.095),teal,.016)
+        for h,m in [(.52,metal),(1.02,yellow)]:
+            rod('Dock guardrail',(a[0],h,a[1]),(b[0],h,b[1]),.044,m,10)
+    for side in [-1,1]:
+        outer,inner=side*2.40,side*1.33
+        rail((outer,-4.45),(outer,2.29))
+        rail((inner,-1.28),(inner,2.29))
+        rail((inner,2.29),(outer,2.29))
+    rail((-1.33,-1.28),(1.33,-1.28))
+
+
 def jetpack():
     profile('Thermoformed backpack spine',[(-.21,.62),(-.235,1.13),(-.14,1.27),(.14,1.27),(.235,1.13),(.21,.62),(.13,.54),(-.13,.54)],-.20,-.38,navy,.048)
     box('Raised airframe shield',(0,.94,-.386),(.35,.49,.13),teal,.056)
@@ -413,7 +452,7 @@ kits=[
     ('survey-drone',survey_drone),('ridge-pine',pine),
     ('academy-ridge',lambda:escarpment(34,34,88)),('far-ridge',lambda:escarpment(30,21,36)),('distant-crag',peak),('landing-threshold',threshold)
 ]
-kits.append(('cable-dock',cable_dock))
+kits += [('cable-dock',cable_dock),('cable-upper-approach',cable_upper_approach)]
 if only:
     kits=[kit for kit in kits if kit[0] == only]
     if not kits:
