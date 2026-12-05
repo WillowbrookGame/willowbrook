@@ -248,11 +248,13 @@ func run() -> void:
 	var fall_seen := false
 	for tick in 275:
 		cue_seen = cue_seen or academy.course.needs_landing_brake()
-		if academy.mode == academy.Mode.RESULT and academy.walker.body.rotation.x > 1.1 and not academy.coach.panel.visible:
-			fall_seen = true
+		if academy.mode == academy.Mode.RESULT and academy.impact_ragdoll.active and not academy.coach.panel.visible:
+			var loose_up: Vector3 = academy.impact_ragdoll._frame().y
+			if absf(loose_up.dot(Vector3.UP)) < .55:
+				fall_seen = true
 		if academy.coach.panel.visible: break
 		await wait_frames(1)
-	check(fall_seen and academy.coach.panel.visible and is_zero_approx(academy.walker.body.rotation.x),"Hard landing knocks the pilot down before returning them upright to the instructor")
+	check(fall_seen and academy.coach.panel.visible and not academy.impact_ragdoll.active,"Hard landing ragdolls the pilot before restoring the walking rig")
 	check(cue_seen,"A rapid descent over the pad gives a manual braking cue")
 	check(academy.course.finished and not academy.course.passed and academy.course.result.contains("too fast") and academy.progress.passed == 0,"Coasting from high up crashes even on the bullseye with plenty of fuel")
 	tap(JOY_BUTTON_A)
@@ -271,7 +273,7 @@ func run() -> void:
 		await wait_frames(1)
 	key(KEY_SPACE,false)
 	await wait_frames(65)
-	check(not academy.course.hard_landing and is_zero_approx(academy.walker.body.rotation.x),"A properly braked landing does not play the knockdown")
+	check(not academy.course.hard_landing and not academy.impact_ragdoll.active,"A properly braked landing does not play the knockdown")
 	check(academy.course.fuel < fuel_before_braking and academy.progress.passed == 1 and not academy.progress.licensed,"A timely manual Space burst slows touchdown and saves the bullseye pass")
 	for i in range(1,6):
 		if i == 1:

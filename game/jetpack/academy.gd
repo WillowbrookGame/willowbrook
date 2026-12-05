@@ -1,6 +1,8 @@
 extends Node3D
 
 const ART := preload("res://game/jetpack/academy_art.gd")
+const AIR_LEGS := preload("res://game/jetpack/air_legs.gd")
+const IMPACT_RAGDOLL := preload("res://game/jetpack/impact_ragdoll.gd")
 const RIDE := preload("res://game/jetpack/ride.gd")
 const COURSE := preload("res://game/jetpack/course.gd")
 const DECK_WALK := preload("res://game/skyhill/deck_walk.gd")
@@ -30,6 +32,8 @@ var visit: Dictionary
 var progress: SAVE
 var glider: SAVE
 var course := COURSE.new()
+var air_legs := AIR_LEGS.new()
+var impact_ragdoll := IMPACT_RAGDOLL.new()
 var pad := PAD.new()
 var ride := RIDE.new()
 var coach := INSTRUCTOR.new()
@@ -166,6 +170,8 @@ func _build_walker() -> void:
 	add_child(walker)
 	walker.equip(str(visit.get("avatar","")))
 	walker.set_walking(true)
+	air_legs.bind(body)
+	impact_ragdoll.bind(body)
 	gear = ART.pack(body)
 	carried_drone = ART.model(gear,ART.DRONE,Vector3(.42,.92,.16))
 	carried_drone.scale = Vector3.ONE*.55
@@ -417,8 +423,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if mode == Mode.RESULT:
 		_result_left -= delta
-		if course.hard_landing:
-			_pose_knockdown(KNOCKDOWN_PAUSE - _result_left)
+		if impact_ragdoll.active:
+			impact_ragdoll.step(delta)
 		if _result_left <= 0.0:
 			_after_result()
 	elif not coach.panel.visible:
@@ -442,7 +448,14 @@ func _physics_process(delta: float) -> void:
 			_turn_pilot(Vector2(course.velocity.x,course.velocity.z),delta)
 			for jet in gear.get_children():
 				if jet.name.begins_with("Exhaust"): jet.visible = course.thrusting
+			if course.airborne and not course.finished:
+				air_legs.step(delta,walker.body.global_basis.inverse()*course.velocity)
+			else:
+				air_legs.reset()
 			if course.finished:
+				if course.hard_landing:
+					var forward: Vector3 = walker.body.global_basis.z.normalized()
+					impact_ragdoll.begin(course.position.y,forward,course.impact_velocity)
 				mode = Mode.RESULT
 				_result_left = KNOCKDOWN_PAUSE if course.hard_landing else .88
 				_clear_controls()
@@ -454,15 +467,6 @@ func _physics_process(delta: float) -> void:
 
 func _near(point: Vector3, distance: float) -> bool:
 	return walker.global_position.distance_to(point) <= distance
-
-func _pose_knockdown(elapsed: float) -> void:
-	# A short stylized stumble, then stay down long enough to read the result.
-	var tip := smoothstep(.025,.34,elapsed)
-	var tuck := sin(PI * tip)
-	walker.body.rotation.x = tip * 1.46
-	walker.body.rotation.z = -.21 * tuck + .09 * tip
-	walker.body.position.y = .43 * tip + .09 * tuck
-	walker.body.position.z = 0.0
 
 func _turn_pilot(motion: Vector2, delta: float) -> void:
 	if motion.length_squared() < .25:
@@ -529,6 +533,7 @@ func _back() -> void:
 		if not glider.licensed: _go_back()
 		else: _dismiss()
 	elif mode in [Mode.READY,Mode.FLY]:
+		air_legs.reset()
 		course.fail("Practice makes progress. Ready to try again?")
 		mode = Mode.RESULT
 		_result_left = .4
@@ -573,6 +578,8 @@ func _prepare(index: int, reset_input := true) -> void:
 	if not glider.licensed or (index < 0 and not progress.licensed) or (index >= 0 and not progress.can_try(index)):
 		return
 	if reset_input: _dismiss()
+	air_legs.reset()
+	impact_ragdoll.reset()
 	course.begin(index)
 	mode = Mode.READY
 	walker.global_position = COURSE.HOME
@@ -587,6 +594,8 @@ func _prepare(index: int, reset_input := true) -> void:
 	camera.reset_physics_interpolation()
 
 func _after_result() -> void:
+	air_legs.reset()
+	impact_ragdoll.reset()
 	mode = Mode.WALK
 	walker.body.rotation = Vector3.ZERO
 	walker.set_walking(true)
