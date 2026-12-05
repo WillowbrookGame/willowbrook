@@ -18,11 +18,22 @@ func button(code: JoyButton, down: bool) -> void:
 func tap(code: JoyButton) -> void:
 	button(code,true)
 	button(code,false)
-func axis(value: float) -> void:
+func axis(value: float, stick_axis := JOY_AXIS_LEFT_X) -> void:
 	var event := InputEventJoypadMotion.new()
 	event.device = 79
-	event.axis = JOY_AXIS_LEFT_X
+	event.axis = stick_axis
 	event.axis_value = value
+	root.push_input(event)
+func swipe(index: int, at: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = at
+	event.pressed = pressed
+	root.push_input(event,true)
+func mouse_look(offset: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.device = 0
+	event.screen_relative = offset
 	root.push_input(event)
 func key(code: Key, down: bool) -> void:
 	var event := InputEventKey.new()
@@ -119,6 +130,43 @@ func run() -> void:
 	check(academy.mode == academy.Mode.READY,"A accepts first lesson without firing its thrusters")
 	await wait_frames(10)
 	check(academy.course.position.is_zero_approx(),"No retained thrust across menu")
+	var aligned: float = academy.walker.body.rotation.y
+	axis(1.0,JOY_AXIS_RIGHT_X)
+	await wait_frames(31)
+	axis(0.0,JOY_AXIS_RIGHT_X)
+	await wait_frames(21)
+	var held_angle: float = academy._follow_yaw
+	check(absf(angle_difference(aligned,held_angle)) > .70 and is_zero_approx(angle_difference(academy.walker.body.rotation.y,aligned)),"Right stick orbits the view without rotating the pilot")
+	await wait_frames(24)
+	check(academy._look_idle > 0.0 and absf(angle_difference(held_angle,academy._follow_yaw)) < .08,"Released look holds briefly instead of snapping back")
+	var prior_yaw: float = academy._follow_yaw
+	var biggest := 0.0
+	for frame in 124:
+		await wait_frames(1)
+		biggest = maxf(biggest,absf(angle_difference(prior_yaw,academy._follow_yaw)))
+		prior_yaw = academy._follow_yaw
+	check(biggest < deg_to_rad(1.20) and absf(angle_difference(aligned,prior_yaw)) < .06,"Released look eases behind the pilot at the slow follow rate")
+	key(KEY_C,true)
+	key(KEY_C,false)
+	mouse_look(Vector2(-240,-95))
+	await wait_frames(28)
+	check(academy._mouse_look and absf(angle_difference(aligned,academy._follow_yaw)) > .42 and academy._camera_pitch > .18,"Mouse look orbits and pitches independently")
+	key(KEY_C,true)
+	key(KEY_C,false)
+	check(not academy._mouse_look,"Camera shortcut releases the mouse without ending flight")
+	await wait_frames(184)
+	swipe(55,Vector2(250,130),true)
+	swipe(55,Vector2(250,130),false)
+	await wait_frames(2)
+	var look_rect: Rect2 = academy.look_stick.get_global_rect()
+	var look_center := look_rect.get_center()
+	check(academy.look_stick.visible and not academy.look_stick.get_global_rect().intersects(academy.boost_button.get_global_rect()),"Touch camera and Boost have separate reach zones")
+	swipe(56,look_center + Vector2(look_rect.size.x*.28,0),true)
+	check(academy._look_touch_id == 56 and academy._touch_look.x > .5,"The look thumbstick owns its touch inside the pad radius (%s, %s, %s)" % [look_rect,academy._look_touch_id,academy._touch_look])
+	await wait_frames(36)
+	swipe(56,look_center,false)
+	check(academy._look_touch_id == -1 and absf(angle_difference(aligned,academy._follow_yaw)) > .32,"Touch stick moves the camera and releases cleanly")
+	await wait_frames(183)
 	var takeoff_boom: Vector3 = (academy.camera.global_position-academy.walker.global_position).slide(Vector3.UP)
 	check(takeoff_boom.length() > 3.8 and takeoff_boom.length() < 4.3,"Flight starts at walking-camera distance")
 	button(JOY_BUTTON_A,true)

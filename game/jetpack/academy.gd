@@ -19,6 +19,9 @@ const FOLLOW_DISTANCE := 4.05
 const BODY_TURN_SPEED := deg_to_rad(112.0)
 const CAMERA_TURN_SPEED := deg_to_rad(68.0)
 const CAMERA_TURN_ACCEL := deg_to_rad(200.0)
+const LOOK_IDLE_SECONDS := 1.15
+const LOOK_TURN_SPEED := deg_to_rad(130.0)
+const LOOK_ACCEL := deg_to_rad(450.0)
 const KNOCKDOWN_PAUSE := 1.48
 enum Mode { WALK, READY, FLY, RESULT, RIDING }
 
@@ -44,6 +47,7 @@ var act: Button
 var back: Button
 var boost_button: Button
 var stick: STICK
+var look_stick: STICK
 var markers: Node3D
 var _marker_code := ""
 var _keys := {}
@@ -51,10 +55,17 @@ var _pad_boost := false
 var _touch_boost := false
 var _touch_move := Vector2.ZERO
 var _touch_id := -1
+var _look_touch_id := -1
+var _touch_look := Vector2.ZERO
+var _mouse_look := false
 var _touch_seen := false
 var _result_left := 0.0
 var _follow_yaw := 0.0
 var _camera_yaw_rate := 0.0
+var _orbit_yaw := 0.0
+var _orbit_pitch := 0.0
+var _camera_pitch := 0.0
+var _look_idle := 0.0
 var _camera_anchor := Vector3.ZERO
 var _camera_height := 1.20
 var _boom_distance := 1.0
@@ -91,6 +102,7 @@ func _ready() -> void:
 	_refresh()
 
 func _exit_tree() -> void:
+	_release_mouse_look()
 	if _document != null and _visibility_callback != null:
 		_document.removeEventListener("visibilitychange",_visibility_callback)
 
@@ -202,8 +214,24 @@ func _build_hud() -> void:
 	stick = STICK.new()
 	hud.add_child(stick)
 	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	stick.fit_hud(get_viewport().get_visible_rect().size.x,1.0,0.0)
+	look_stick = STICK.new()
+	look_stick.name = "CameraThumbstick"
+	look_stick.camera_control = true
+	hud.add_child(look_stick)
+	look_stick.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	get_viewport().size_changed.connect(_fit_touch_camera)
 	_touch_seen = DisplayServer.is_touchscreen_available()
+	_fit_touch_camera()
+
+func _fit_touch_camera() -> void:
+	var width := get_viewport().get_visible_rect().size.x
+	stick.fit_hud(width,1.0)
+	look_stick.fit_hud(width,1.0)
+	var above := look_stick.offset_top - 12.0
+	boost_button.offset_top = above - 48.0 if _touch_seen else -64.0
+	boost_button.offset_bottom = boost_button.offset_top + 48.0
+	back.offset_top = above - 101.0 if _touch_seen else -126.0
+	back.offset_bottom = back.offset_top + 44.0
 
 func _style_label(label: Label) -> void:
 	label.add_theme_color_override("font_color",Color("#fff2cd"))
@@ -230,7 +258,13 @@ func _button(anchor: Vector2, offset: Vector2, dimensions: Vector2, copy: String
 func _input(event: InputEvent) -> void:
 	if _blocked or _hidden or mode in [Mode.RESULT,Mode.RIDING] or celebration.active:
 		return
-	if event is InputEventJoypadButton:
+	if event is InputEventMouseMotion and _mouse_look and event.device != -1 and not coach.panel.visible:
+		_look(event.screen_relative*.003)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and event.device != -1 and not coach.panel.visible:
+		_toggle_mouse_look()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton:
 		if PAD.accepts(event):
 			var intent := pad.update(event,coach.panel.visible)
 			if event.device == pad.device:
@@ -253,24 +287,69 @@ func _input(event: InputEvent) -> void:
 			if not event.pressed: _keys.erase(event.physical_keycode)
 			elif not event.echo and not coach.panel.visible: _keys[event.physical_keycode] = true
 			if not coach.panel.visible: get_viewport().set_input_as_handled()
-		elif event.pressed and not event.echo and event.physical_keycode in [KEY_E,KEY_ESCAPE,KEY_R]:
-			if event.physical_keycode == KEY_E:
+		elif event.pressed and not event.echo and event.physical_keycode in [KEY_E,KEY_ESCAPE,KEY_R,KEY_C]:
+			if event.physical_keycode == KEY_C:
+				if not coach.panel.visible: _toggle_mouse_look()
+			elif event.physical_keycode == KEY_ESCAPE and _mouse_look:
+				_release_mouse_look()
+			elif event.physical_keycode == KEY_E:
 				if coach.panel.visible: coach.choose_focused()
 				else: _interact()
 			else: _back()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenTouch and not coach.panel.visible:
-		_touch_seen = true
-		if event.pressed and _touch_id < 0 and stick.contains_point(event.position):
+		if not _touch_seen:
+			_touch_seen = true
+			_fit_touch_camera()
+		if event.pressed and _look_touch_id < 0 and look_stick.contains_point(event.position):
+			_look_touch_id = event.index
+			_touch_look = look_stick.aim_at(event.position)
+			get_viewport().set_input_as_handled()
+		elif event.pressed and _touch_id < 0 and stick.contains_point(event.position):
 			_touch_id = event.index
 			_touch_move = stick.aim_at(event.position)
+			get_viewport().set_input_as_handled()
+		elif not event.pressed and event.index == _look_touch_id:
+			_release_look_touch()
 			get_viewport().set_input_as_handled()
 		elif not event.pressed and event.index == _touch_id:
 			_release_touch()
 			get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag and event.index == _touch_id:
-		_touch_move = stick.aim_at(event.position)
-		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		if event.index == _look_touch_id:
+			_touch_look = look_stick.aim_at(event.position)
+			get_viewport().set_input_as_handled()
+		elif event.index == _touch_id:
+			_touch_move = stick.aim_at(event.position)
+			get_viewport().set_input_as_handled()
+
+func _release_look_touch() -> void:
+	_look_touch_id = -1
+	_touch_look = Vector2.ZERO
+	look_stick.recenter()
+
+func _toggle_mouse_look() -> void:
+	if _mouse_look:
+		_release_mouse_look()
+	else:
+		_mouse_look = true
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _release_mouse_look() -> void:
+	if _mouse_look:
+		_mouse_look = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _look(amount: Vector2) -> void:
+	if amount.length_squared() < .0000001:
+		return
+	# Resume from the current camera, not the last abandoned view.
+	if _look_idle <= 0.0:
+		_orbit_yaw = _follow_yaw
+		_orbit_pitch = _camera_pitch
+	_orbit_yaw = wrapf(_orbit_yaw - amount.x,-PI,PI)
+	_orbit_pitch = clampf(_orbit_pitch - amount.y,-.51,.40)
+	_look_idle = LOOK_IDLE_SECONDS
 
 func _pad_connection(id: int, attached: bool) -> void:
 	if not attached and pad.device == id:
@@ -302,6 +381,9 @@ func _clear_controls() -> void:
 	_movement_engaged = false
 	pad.suspend()
 	_release_touch()
+	_release_look_touch()
+	_release_mouse_look()
+	_look_idle = 0.0
 
 func _move() -> Vector2:
 	var keyboard := Vector2(float(_keys.has(KEY_D) or _keys.has(KEY_RIGHT))-float(_keys.has(KEY_A) or _keys.has(KEY_LEFT)),float(_keys.has(KEY_S) or _keys.has(KEY_DOWN))-float(_keys.has(KEY_W) or _keys.has(KEY_UP)))
@@ -340,6 +422,8 @@ func _physics_process(delta: float) -> void:
 		if _result_left <= 0.0:
 			_after_result()
 	elif not coach.panel.visible:
+		var look_motion := (_touch_look + pad.look()).limit_length()
+		_look(look_motion * Vector2(2.15,1.38)*delta)
 		var burn := _pad_boost or _touch_boost or _keys.has(KEY_SPACE)
 		var steer := _world_move()
 		if mode == Mode.WALK:
@@ -396,12 +480,20 @@ func _camera(delta: float, snap := false) -> void:
 	if snap or feet.distance_squared_to(_camera_anchor) > 64.0:
 		_follow_yaw = yaw
 		_camera_yaw_rate = 0.0
+		_look_idle = 0.0
+		_camera_pitch = 0.0
 		_camera_anchor = feet
 		_camera_height = eye
 	else:
-		var error := angle_difference(_follow_yaw,yaw)
-		var target_rate := clampf(error * 3.2,-CAMERA_TURN_SPEED,CAMERA_TURN_SPEED)
-		_camera_yaw_rate = move_toward(_camera_yaw_rate,target_rate,CAMERA_TURN_ACCEL*delta)
+		_look_idle = maxf(0.0,_look_idle-delta)
+		var player_looking := _look_idle > 0.0
+		var aim_yaw := _orbit_yaw if player_looking else yaw
+		var limit := LOOK_TURN_SPEED if player_looking else CAMERA_TURN_SPEED
+		var accel := LOOK_ACCEL if player_looking else CAMERA_TURN_ACCEL
+		var error := angle_difference(_follow_yaw,aim_yaw)
+		var target_rate := clampf(error * (9.0 if player_looking else 3.2),-limit,limit)
+		_camera_yaw_rate = move_toward(_camera_yaw_rate,target_rate,accel*delta)
+		_camera_pitch = lerpf(_camera_pitch,_orbit_pitch if player_looking else 0.0,1.0-exp(-(9.0 if player_looking else 2.9)*delta))
 		var step := _camera_yaw_rate*delta
 		if signf(step) == signf(error) and absf(step) >= absf(error):
 			step = error
@@ -411,7 +503,7 @@ func _camera(delta: float, snap := false) -> void:
 		_camera_height = lerpf(_camera_height,eye,1.0-exp(-7.0*delta))
 	var forward := Vector3.BACK.rotated(Vector3.UP,_follow_yaw)
 	var pivot := _camera_anchor + Vector3.UP*1.42
-	var boom := -forward*FOLLOW_DISTANCE + Vector3.UP*.82
+	var boom := (-forward*FOLLOW_DISTANCE + Vector3.UP*.82).rotated(forward.cross(Vector3.UP),_camera_pitch)
 	var query := PhysicsRayQueryParameters3D.create(pivot,pivot+boom,1,[walker.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var clear := 1.0 if hit.is_empty() else clampf((pivot.distance_to(hit.position)-.22)/boom.length(),0.0,1.0)
@@ -590,6 +682,7 @@ func _refresh() -> void:
 	back.visible = not dialogue and flying
 	back.text = "Stop [B]" if pad.device >= 0 else "Stop [Esc]"
 	stick.visible = _touch_seen and not dialogue and mode in [Mode.WALK,Mode.FLY,Mode.READY] and not celebration.active
+	look_stick.visible = stick.visible
 	boost_button.visible = not dialogue and (flying or mode == Mode.WALK and progress.licensed and _near(COURSE.HOME,2.2)) and _touch_seen
 	fuel.visible = flying
 	fuel.value = course.fuel*100.0
