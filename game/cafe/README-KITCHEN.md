@@ -8,8 +8,10 @@ in the same room. A customer walks in from the door and orders at the counter.
 Drag the butter and cheese onto the board, add the top slice, and put the
 sandwich in the skillet. Drag the spatula over the skillet once the first
 side is golden. Finish the second side, drag the toast to the plate, then
-drag the plated meal to the customer. Drag overdone toast to the scrap bowl.
-The first customer waits; the following orders have patience. Cooking pauses
+click or tap the plate to serve (aim and tap A on controller). The cook turns
+from the skillet to hand it to the customer, then turns back. Drag overdone
+toast to the scrap bowl. Every customer has a visible 38-second countdown,
+including the first. Cooking and the countdown pause
 when you step away. Each correctly served order pays 2 Stars immediately.
 Missed orders don't pay and never deduct Stars. Customers keep coming until
 players choose **End shift** at the barista; Stars already earned stay saved.

@@ -4,19 +4,25 @@ const ART := preload("res://game/cafe/kitchen_art/cafe-kitchen-kit.glb")
 const AV := preload("res://game/avatars/catalog.gd")
 const RECIPE := preload("res://game/cafe/kitchen_recipe.gd")
 const WORK := Vector3(-5.45,0,-4.57)
-const PASS := Vector3(-5.45,1.06,-3.19)
+const PASS := Vector3(-5.45,1.09,-3.30)
+const PICK_UP := Vector3(-6.55,0,-4.97)
+const SET_DOWN := Vector3(-5.45,0,-3.89)
+const PICK_TIME := .33
+const TURN_TIME := .79
+const PAY_TIME := 1.13
+const SERVE_TIME := 1.87
 const TRAVEL := [
 	Vector3(0,.02,6.48),Vector3(-1.48,.02,5.40),Vector3(-1.48,.02,-1.79),
-	Vector3(-3.13,.02,-2.18),Vector3(-5.45,.02,-2.18)
+	Vector3(-3.13,.02,-2.18),Vector3(-5.45,.02,-2.55)
 ]
 const PATRONS := ["female-d","male-e","female-b"]
-const SOURCE := ["butter","cheese","lid","spatula","sandwich","plated"]
-const TARGET := ["board","skillet","plate","scrap","serve"]
+const SOURCE := ["butter","cheese","lid","spatula","sandwich"]
+const TARGET := ["board","skillet","plate","scrap"]
 const SET := {
 	"butter":Vector3(-3.66,1.05,-6.13), "cheese":Vector3(-3.99,1.05,-5.70),
 	"lid":Vector3(-4.10,1.05,-6.31), "board":Vector3(-4.66,1.05,-6.08),
 	"skillet":Vector3(-5.72,1.27,-6.03), "spatula":Vector3(-5.42,1.055,-5.50),
-	"plate":Vector3(-6.65,1.05,-6.03), "scrap":Vector3(-7.29,1.05,-5.74), "serve":PASS
+	"plate":Vector3(-6.65,1.05,-5.55), "scrap":Vector3(-7.29,1.05,-5.74), "serve":PASS
 }
 enum Walk { OFF, ENTERING, ORDERING, LEAVING, DONE }
 var model := RECIPE.new()
@@ -28,6 +34,8 @@ var host: Node3D
 var camera: Camera3D
 var patron: Node3D
 var guest: Node3D
+var guest_skin: Skeleton3D
+var guest_arms: Array[int] = []
 var anim: AnimationPlayer
 var order: Label3D
 var route := 0
@@ -36,6 +44,13 @@ var direction: Node3D
 var glow: MeshInstance3D
 var flip := .0
 var handoff := .0
+var plate_pressed := false
+var plate_press_at := Vector2.ZERO
+var cook: Node3D
+var cook_rest: Transform3D
+var cook_skin: Skeleton3D
+var cook_arms: Array[int] = []
+var tray_at := Vector3.ZERO
 var assets: Dictionary = {}
 var held := ""
 var carried: Node3D
@@ -194,6 +209,7 @@ func start_shift(earn_stars := false) -> void:
 	end_shift()
 	pays_stars=earn_stars
 	model.order_limit=0
+	model.first_order_waits=false
 	active=true
 	hud_root.show()
 	direction.show()
@@ -201,10 +217,11 @@ func start_shift(earn_stars := false) -> void:
 	_props()
 
 func end_shift() -> void:
-	if focused: leave_station()
+	if focused: leave_station(true)
 	active=false
 	walking=Walk.OFF
 	handoff=0
+	back.disabled=false
 	flip=0
 	pays_stars=false
 	paid_orders=0
@@ -233,12 +250,22 @@ func enter_station() -> void:
 	host.get_node("WorldHUD").hide()
 	direction.hide()
 	back.show()
+	cook=host.get("arena_avatar") as Node3D
+	if is_instance_valid(cook):
+		cook_rest=cook.transform
+		cook_skin=_skeleton(cook)
+		cook_arms=_arms(cook_skin)
+	_pose_cook(WORK,SET.skillet,0.0,Vector3.ZERO)
 	point=point_for("butter")
 	stick=Vector2.ZERO
 	a_down=false
 
-func leave_station() -> void:
-	if not focused: return
+func leave_station(force := false) -> void:
+	if not focused or (handoff>0 and not force): return
+	if is_instance_valid(cook): cook.transform=cook_rest
+	cook=null
+	cook_skin=null
+	cook_arms.clear()
 	focused=false
 	_cancel()
 	host.camera.make_current()
@@ -246,6 +273,7 @@ func leave_station() -> void:
 	host.set_zone_modal(false)
 	direction.visible=active and not model.finished
 	back.hide()
+	back.disabled=false
 	cursor.hide()
 	glow.hide()
 	stick=Vector2.ZERO
@@ -261,6 +289,8 @@ func _new_customer() -> void:
 	guest=AV.instantiate(PATRONS[(model.served+model.missed)%PATRONS.size()])
 	patron.add_child(guest)
 	guest.scale=Vector3.ONE*2.40
+	guest_skin=_skeleton(guest)
+	guest_arms=_arms(guest_skin)
 	anim=AV.animator(guest)
 	for clip in ["idle","walk"]:
 		if anim.has_animation(clip): anim.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
@@ -283,8 +313,9 @@ func _walk(delta: float) -> void:
 			walking=Walk.ORDERING
 			guest.rotation.y=PI
 			anim.play("idle",.15)
-			order.text="Grilled cheese, please!"
+			order.modulate=Color("#fff3ce")
 			model.customer_since=model.time
+			_update_order_clock()
 	else:
 		route-=1
 		if route<0:
@@ -313,12 +344,12 @@ func _process(delta: float) -> void:
 	if focused and walking==Walk.ORDERING and handoff<=0:
 		var missed_before:int=model.missed
 		model.tick(delta)
-		if model.missed>missed_before: _leave_customer()
-		elif model.served+model.missed>0:
-			order.text="Grilled cheese, please!  %ds" % ceili(model.patience()*RECIPE.ORDER_LIMIT)
-	if handoff>0:
-		handoff=maxf(0,handoff-delta)
-		if handoff==0: _leave_customer()
+		if model.missed>missed_before:
+			_cancel()
+			_leave_customer()
+		else: _update_order_clock()
+	if handoff>0: _animate_serve(delta)
+	elif focused: _pose_cook(WORK,SET.skillet,0.0,Vector3.ZERO)
 	flip=maxf(0,flip-delta)
 	if focused and stick.length()>.18:
 		point=(point+stick.limit_length()*delta*760).clamp(Vector2.ZERO,get_viewport().get_visible_rect().size)
@@ -327,6 +358,97 @@ func _process(delta: float) -> void:
 		if not held.is_empty(): _carry()
 	_props()
 	_status()
+
+func _update_order_clock() -> void:
+	var seconds:=ceili(model.patience()*RECIPE.ORDER_LIMIT)
+	order.text="Grilled cheese, please!  %ds" % seconds
+	order.modulate=Color("#ff9b77") if seconds<=10 else Color("#fff3ce")
+
+func _pose_cook(at: Vector3, look: Vector3, reach: float, tray: Vector3) -> void:
+	if not is_instance_valid(cook): return
+	cook.show() # Work camera is independent of the walking camera's tight-view visibility.
+	cook.global_position=to_global(at)+Vector3.UP*player.position.y
+	var facing:=look-at
+	if Vector2(facing.x,facing.z).length_squared()>.001:
+		cook.global_rotation=Vector3(0,atan2(facing.x,facing.z),0)
+	_reach_for(cook_skin,cook_arms,cook,reach,tray)
+
+func _skeleton(actor: Node3D) -> Skeleton3D:
+	var rigs:=actor.find_children("*","Skeleton3D",true,false)
+	return rigs.front() as Skeleton3D if not rigs.is_empty() else null
+
+func _arms(rig: Skeleton3D) -> Array[int]:
+	var indices: Array[int]=[]
+	if is_instance_valid(rig):
+		for arm_name in ["arm-left","arm-right"]:
+			var idx:=rig.find_bone(arm_name)
+			if idx>=0: indices.append(idx)
+	return indices
+
+func _reach_for(rig: Skeleton3D, arms: Array[int], actor: Node3D, reach: float, tray: Vector3) -> void:
+	if not is_instance_valid(rig) or arms.size()!=2 or reach<=0: return
+	var torso:=rig.get_bone_parent(arms[0])
+	if torso>=0:
+		var torso_rest:=rig.get_bone_rest(torso).basis.get_rotation_quaternion()
+		rig.set_bone_pose_rotation(torso,torso_rest*Quaternion(Vector3.RIGHT,.20*reach))
+	for i in 2:
+		var bone:=arms[i]
+		var parent_pose:=rig.get_bone_global_pose(rig.get_bone_parent(bone))
+		var rest:=rig.get_bone_rest(bone)
+		var to_arm:Transform3D=(rig.global_transform*parent_pose).affine_inverse()
+		var side:=actor.global_basis.x.normalized()*(.20 if i==0 else -.20)
+		var aim:Vector3=to_arm*(to_global(tray)+side)-rest.origin
+		var arm_pose:=Quaternion(Vector3.DOWN,aim.normalized()) if aim.length_squared()>.0001 else Quaternion.IDENTITY
+		rig.set_bone_pose_rotation(bone,rest.basis.get_rotation_quaternion().slerp(arm_pose,reach))
+
+func _animate_serve(delta: float) -> void:
+	var before:=handoff
+	handoff=minf(SERVE_TIME,handoff+delta)
+	var stance:=WORK
+	var facing:Vector3=SET.skillet
+	var reach:=0.0
+	if handoff<PICK_TIME:
+		var eased:=smoothstep(0.0,PICK_TIME,handoff)
+		stance=WORK.lerp(PICK_UP,eased)
+		facing=SET.skillet.lerp(SET.plate,eased)
+		tray_at=SET.plate
+		reach=eased
+	elif handoff<TURN_TIME:
+		var eased:=smoothstep(PICK_TIME,TURN_TIME,handoff)
+		stance=PICK_UP.lerp(SET_DOWN,eased)
+		# Swing across the aisle to turn rather than interpolating through a zero heading.
+		var pick_yaw:=atan2(SET.plate.x-PICK_UP.x,SET.plate.z-PICK_UP.z)
+		var yaw:=lerp_angle(pick_yaw,0.0,eased)
+		var forward:=Vector3(sin(yaw),0,cos(yaw))
+		facing=stance+forward
+		var grip:=stance+forward*.48+Vector3.UP*1.03
+		var pickup_grip:=PICK_UP+Vector3(sin(pick_yaw)*.48,1.03,cos(pick_yaw)*.48)
+		tray_at=grip+(SET.plate-pickup_grip)*(1.0-eased)+Vector3.UP*(sin(eased*PI)*.12)
+		reach=1.0
+	elif handoff<PAY_TIME:
+		stance=SET_DOWN
+		facing=PASS
+		var eased:=smoothstep(TURN_TIME,PAY_TIME,handoff)
+		tray_at=(SET_DOWN+Vector3(0,1.03,.48)).lerp(PASS,eased)
+		reach=1.0
+	else:
+		if before<PAY_TIME:
+			if model.drop("plated","serve"): _settle()
+			order.text="Thanks!"
+			order.modulate=Color("#fff3ce")
+		var eased:=smoothstep(PAY_TIME,SERVE_TIME,handoff)
+		stance=SET_DOWN.lerp(WORK,eased)
+		var angle:=lerp_angle(0.0,atan2(SET.skillet.x-WORK.x,SET.skillet.z-WORK.z),eased)
+		facing=stance+Vector3(sin(angle),0,cos(angle))
+		tray_at=PASS.lerp(Vector3(PASS.x,1.05,-2.98),smoothstep(PAY_TIME,PAY_TIME+.34,handoff))
+		reach=1.0-smoothstep(PAY_TIME,PAY_TIME+.19,handoff)
+	_pose_cook(stance,facing,reach,Vector3(PASS.x,tray_at.y,minf(tray_at.z,PASS.z)))
+	if handoff>TURN_TIME and is_instance_valid(guest):
+		_reach_for(guest_skin,guest_arms,guest,smoothstep(TURN_TIME,PAY_TIME,handoff),tray_at)
+	if handoff>=SERVE_TIME:
+		handoff=0.0
+		back.disabled=false
+		_leave_customer()
 
 func _settle() -> void:
 	if not active or not pays_stars or model.served<=paid_orders: return
@@ -348,7 +470,8 @@ func _status() -> void:
 	if save_failed: steps.text="Couldn't save your Stars. Step away and talk to the barista to retry."
 	elif not focused: steps.text="Walk around the right end of the counter, then use the marked prep station."
 	elif walking!=Walk.ORDERING: steps.text="Waiting for the next customer..."
-	elif handoff>0: steps.text="Order up!"
+	elif handoff>0: steps.text="Serving your customer..."
+	elif model.stage==RECIPE.PLATED: steps.text="Click or tap the plate to serve   |   Controller: aim and tap A"
 	else:
 		steps.text=(model.notice if not model.notice.is_empty() else model.hint())+"\nDrag with mouse or touch   |   Controller: hold A and move"
 
@@ -372,13 +495,12 @@ func _props() -> void:
 	var raw_at:Vector3=SET.board+Vector3.UP*.06 if state==RECIPE.RAW else SET.skillet+Vector3.UP*.051
 	var raw_pan:bool=state==RECIPE.SIDE_ONE and not model.golden()
 	_place("RawSandwich",raw_at,active and (state==RECIPE.RAW or raw_pan))
-	var toast_at:Vector3=PASS+Vector3.UP*.046 if handoff>0 else SET.plate+Vector3.UP*.043
+	var toast_at:Vector3=(tray_at if handoff>0 else SET.plate)+Vector3.UP*.043
 	if in_pan: toast_at=SET.skillet+Vector3.UP*(.054+sin((1.0-flip/.38)*PI)*.28)
 	assets.ToastSandwich.rotation.x=flip/.38*TAU
-	if held!="plated":
-		_place("ToastSandwich",toast_at,active and (handoff>0 or state==RECIPE.PLATED or state==RECIPE.SIDE_TWO or (state==RECIPE.SIDE_ONE and not raw_pan)))
+	_place("ToastSandwich",toast_at,active and (handoff>0 or state==RECIPE.PLATED or state==RECIPE.SIDE_TWO or (state==RECIPE.SIDE_ONE and not raw_pan)))
 	_place("OverdoneSandwich",SET.skillet+Vector3.UP*.055,active and state==RECIPE.BURNT)
-	_place("Plate",PASS if handoff>0 else SET.plate,true)
+	_place("Plate",tray_at if handoff>0 else SET.plate,true)
 	var hot:bool=active and in_pan and state!=RECIPE.BURNT
 	cook_hint.text=("Golden! Flip." if state==RECIPE.SIDE_ONE else "Golden! Plate.") if model.golden() else ("Cooking..." if hot else ("Overdone" if state==RECIPE.BURNT else ""))
 	cook_hint.visible=focused and not cook_hint.text.is_empty()
@@ -404,7 +526,6 @@ func _asset_id(id: String) -> String:
 		"cheese": return "Cheese"
 		"lid": return "Bread"
 		"spatula": return "Spatula"
-		"plated": return "Plate"
 		"sandwich":
 			if model.stage==RECIPE.BURNT: return "OverdoneSandwich"
 			if model.stage==RECIPE.RAW or (model.stage==RECIPE.SIDE_ONE and not model.golden()): return "RawSandwich"
@@ -418,7 +539,6 @@ func _can_hold(id: String) -> bool:
 		"lid": return model.stage==RECIPE.PREP
 		"spatula": return model.stage==RECIPE.SIDE_ONE
 		"sandwich": return model.stage in [RECIPE.RAW,RECIPE.SIDE_TWO,RECIPE.BURNT]
-		"plated": return model.stage==RECIPE.PLATED
 	return false
 
 func _nearest(ids: Array, radius: float, sources := false) -> String:
@@ -434,6 +554,10 @@ func _nearest(ids: Array, radius: float, sources := false) -> String:
 
 func _begin() -> void:
 	if save_failed or model.finished or walking!=Walk.ORDERING or handoff>0 or lost_focus: return
+	if model.stage==RECIPE.PLATED and model.patience()>0.0 and _over_plate():
+		plate_pressed=true
+		plate_press_at=point
+		return
 	held=_nearest(SOURCE,clampf(get_viewport().get_visible_rect().size.x*.048,29,59),true)
 	if held.is_empty(): return
 	carried=assets[_asset_id(held)]
@@ -445,21 +569,24 @@ func _carry() -> void:
 	var hit:Variant=Plane(Vector3.UP,1.49).intersects_ray(camera.project_ray_origin(point),camera.project_ray_normal(point))
 	if hit==null: return
 	carried.global_position=hit
-	if held=="plated": assets.ToastSandwich.global_position=carried.global_position+Vector3.UP*.043
+
+func _over_plate() -> bool:
+	return point.distance_to(point_for("plated"))<=clampf(get_viewport().get_visible_rect().size.x*.046,28,55)
 
 func _drop() -> void:
+	if plate_pressed and focused and not save_failed and handoff==0 and walking==Walk.ORDERING and model.stage==RECIPE.PLATED and model.patience()>0.0 and _over_plate() and point.distance_to(plate_press_at)<20.0:
+		tray_at=SET.plate
+		handoff=.001
+		back.disabled=true
 	if not held.is_empty() and walking==Walk.ORDERING and handoff<=0:
 		var target:=_nearest(TARGET,clampf(get_viewport().get_visible_rect().size.x*.060,37,72))
 		if model.drop(held,target):
 			if held=="spatula": flip=.38
-			if held=="plated":
-				handoff=1.45
-				order.text="Thanks!"
-				_settle()
 	_cancel()
 	_props()
 
 func _cancel() -> void:
+	plate_pressed=false
 	held=""
 	carried=null
 	mouse=false

@@ -7,6 +7,7 @@ const BURN_WINDOW := 6.0
 const ORDER_LIMIT := 38.0
 const SHIFT_ORDERS := 3
 
+var first_order_waits := true # The separate 2D practice still teaches without a clock.
 var order_limit := SHIFT_ORDERS # Zero keeps customers coming until the player clocks out.
 var stage := PREP
 var buttered := false
@@ -43,7 +44,7 @@ func tick(delta: float) -> void:
 		spoiled += 1
 		notice = "Overdone! Drag the sandwich to the scrap bowl."
 	# First order teaches the motion without rushing the player.
-	if served + missed > 0 and patience() <= 0.0:
+	if patience() <= 0.0:
 		missed += 1
 		_next("That customer left. The next order is up.")
 
@@ -53,7 +54,7 @@ func _next(message: String) -> void:
 	notice = message
 
 func patience() -> float:
-	return 1.0 if served + missed == 0 else clampf(1.0-(time-customer_since)/ORDER_LIMIT,0.0,1.0)
+	return 1.0 if first_order_waits and served + missed == 0 else clampf(1.0-(time-customer_since)/ORDER_LIMIT,0.0,1.0)
 
 func elapsed() -> float:
 	return maxf(0.0,time-cook_started)

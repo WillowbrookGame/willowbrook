@@ -18,6 +18,15 @@ func event_key(code: Key) -> void:
 	ev.pressed=true
 	root.push_input(ev,true)
 
+func tap_pad_a(k: Node3D) -> void:
+	k.point=k.point_for("plated")
+	for down: bool in [true,false]:
+		var ev:=InputEventJoypadButton.new()
+		ev.device=0
+		ev.button_index=JOY_BUTTON_A
+		ev.pressed=down
+		root.push_input(ev,true)
+
 func button(pos: Vector2, down: bool) -> void:
 	var ev:=InputEventMouseButton.new()
 	ev.button_index=MOUSE_BUTTON_LEFT
@@ -108,6 +117,9 @@ func run() -> void:
 	for i in 500:
 		if k.walking==WORLD.Walk.ORDERING: break
 		await frames(1)
+	check(k.order.text.contains("38s") and not k.model.first_order_waits,"The first customer also gets a visible countdown")
+	var facing:Vector3=(k.to_global(WORLD.SET.skillet)-k.cook.global_position).slide(Vector3.UP).normalized()
+	check(k.cook.visible and k.cook.global_basis.z.normalized().dot(facing)>.98,"The player faces the skillet on entering prep mode")
 	check(k.walking==WORLD.Walk.ORDERING and k.order.text.contains("Grilled cheese") and k.patron.position.distance_to(WORLD.TRAVEL.back())<.03,"Customer walks to the counter and orders in the scene")
 	for id in ["board","skillet","plate","serve","butter","cheese","lid","spatula"]:
 		check(root.get_visible_rect().has_point(k.point_for(id)),"Camera covers the real "+id+" asset")
@@ -133,17 +145,20 @@ func run() -> void:
 	k._props()
 	drag(k,"sandwich","plate")
 	check(k.model.stage==RECIPE.PLATED,"Cooked sandwich lands on the actual plate")
-	var plated:Vector2=k.point_for("plated")
-	var pass_at:Vector2=k.point_for("serve")
-	button(plated,true)
-	move(plated.lerp(pass_at,.55))
+	drag(k,"plated","serve")
+	check(k.handoff==0 and map.profile.get_stars()==0,"Dragging the plate away is not a serve click")
+	touch_drag(k,"plated","plated")
+	check(k.handoff>0 and k.model.served==0 and map.profile.get_stars()==0,"Tapping the plate starts the handoff but does not prepay")
+	event_key(KEY_ESCAPE)
+	check(k.focused,"Walking controls are held until the handoff finishes")
+	while k.handoff>0 and k.handoff<WORLD.PAY_TIME: await frames(1)
+	check(k.model.served==1 and k.order.text=="Thanks!" and k.handoff>0,"The customer receives the meal before payout")
+	check(k.cook.global_basis.z.normalized().dot(Vector3.BACK)>.8 and k.assets.Plate.position.distance_to(WORLD.PASS)<.20 and k.guest_arms.size()==2,"Cook turns toward the customer and hands the actual plate across the counter")
 	if not args.is_empty() and DisplayServer.get_name()!="headless":
-		await frames(4)
 		await RenderingServer.frame_post_draw
-		check(root.get_texture().get_image().save_png(args[0])==OK,"Rendered 3D kitchen capture")
-	move(pass_at)
-	button(pass_at,false)
-	check(k.model.served==1 and k.order.text=="Thanks!" and k.handoff>0,"The customer receives a plated sandwich")
+		check(root.get_texture().get_image().save_png(args[0])==OK,"Rendered 3D handoff capture")
+	await frames(55)
+	check(k.handoff==0 and k.cook.global_basis.z.normalized().dot(facing)>.98,"Cook automatically faces the skillet again")
 	var standing:=player.position
 	event_key(KEY_ESCAPE)
 	await frames(7)
@@ -161,7 +176,7 @@ func run() -> void:
 	check(k.model.missed==1 and map.profile.get_stars()==2,"Missed order neither pays nor deducts")
 	check(await next_order(k),"Third customer arrives after a missed order")
 	for i in 3:
-		cook_and_serve(k)
+		await cook_and_serve(k,i==2)
 		check(k.model.served==i+2 and map.profile.get_stars()==2*(i+2),"Each additional clean serve pays 2 Stars")
 		check(await next_order(k),"Customers keep arriving past the old three-order limit")
 	check(not k.model.finished and k.active,"Shift stays open after five resolved orders")
@@ -174,10 +189,16 @@ func run() -> void:
 		if candidate.text=="End shift": candidate.pressed.emit(); break
 	check(not k.active and map.profile.get_stars()==8,"Clocking out keeps the earned Stars with no extra payment")
 	k.start_shift(false)
+	player.position=WORLD.WORK+Vector3.UP*.04
+	event_key(KEY_E)
+	check(await next_order(k,false),"A new shift's first customer arrives")
+	k.model.customer_since=k.model.time-RECIPE.ORDER_LIMIT
+	await frames(3)
+	check(k.model.missed==1 and k.walking==WORLD.Walk.LEAVING,"The first customer actually leaves if their timer expires")
 	k.model.served=1
 	k._settle()
 	check(map.profile.get_stars()==8,"Practice never pays Stars")
-	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, uncapped shifts, immediate Stars, missed orders, clock-out, and wallet reload.")
+	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, timed customers, animated handoff by mouse/touch/controller, and correct Stars.")
 	quit(failed)
 
 func next_order(k: Node3D, require_new := true) -> bool:
@@ -187,7 +208,7 @@ func next_order(k: Node3D, require_new := true) -> bool:
 		await frames(1)
 	return false
 
-func cook_and_serve(k: Node3D) -> void:
+func cook_and_serve(k: Node3D, controller := false) -> void:
 	drag(k,"butter","board")
 	drag(k,"cheese","board")
 	drag(k,"lid","board")
@@ -198,4 +219,8 @@ func cook_and_serve(k: Node3D) -> void:
 	k.model.tick(RECIPE.SIDE_TWO_TIME+.05)
 	k._props()
 	drag(k,"sandwich","plate")
-	drag(k,"plated","serve")
+	if controller: tap_pad_a(k)
+	else:
+		button(k.point_for("plated"),true)
+		button(k.point_for("plated"),false)
+	await frames(75)
