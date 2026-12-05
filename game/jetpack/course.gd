@@ -1,6 +1,7 @@
 extends RefCounted
 ## Deterministic arcade movement and six trial rules, independent of the HUD.
 
+const ROOF := preload("res://game/jetpack/hangar_roof.gd")
 const LABELS := ["Lift & Land", "Hold a Hover", "Pad Hop", "Fuel Run", "Canyon Course", "Rescue Run"]
 const TIPS := [
 	"Hold Jump to rise above the marker. Release to descend. Fire a short burst to slow down before touching the bullseye.",
@@ -34,6 +35,7 @@ var fuel := 1.0
 var tank_seconds := 18.0
 var thrusting := false
 var airborne := false
+var _launch_y := 0.0
 var peak := 0.0
 var hold_time := 0.0
 var stage := 0
@@ -56,13 +58,19 @@ static func platform(point: Vector3) -> bool:
 func needs_landing_brake() -> bool:
 	if finished or not airborne or fuel <= 0.0 or not platform(position):
 		return false
-	if position.y <= 0.0 or position.y > BRAKE_HINT_HEIGHT or velocity.y >= -1.0:
+	var distance := position.y
+	var roof := ROOF.height_at(position)
+	if roof > 0.0 and position.y >= roof:
+		distance -= roof
+	if distance <= 0.0 or distance > BRAKE_HINT_HEIGHT or velocity.y >= -1.0:
 		return false
-	return velocity.y * velocity.y + 2.0 * GRAVITY * position.y > MAX_SAFE_SINK * MAX_SAFE_SINK
+	return velocity.y * velocity.y + 2.0 * GRAVITY * distance > MAX_SAFE_SINK * MAX_SAFE_SINK
 
 func begin(index: int, free_start := HOME) -> void:
 	lesson = index
-	position = Vector3(free_start.x,0,free_start.z) if index < 0 else HOME
+	var roof := ROOF.height_at(free_start) if index < 0 else -INF
+	_launch_y = roof if roof > 0.0 and free_start.y >= roof-.12 else 0.0
+	position = Vector3(free_start.x,_launch_y,free_start.z) if index < 0 else HOME
 	velocity = Vector3.ZERO
 	fuel = 1.0
 	tank_seconds = 10.5 if lesson == 3 else (15.0 if lesson == 5 else 18.0)
@@ -98,7 +106,7 @@ func step(delta: float, move: Vector2, burn: bool) -> void:
 	if position.y >= CEILING:
 		position.y = CEILING
 		velocity.y = minf(velocity.y,0)
-	if position.y > .008:
+	if position.y > _launch_y+.008:
 		airborne = true
 	peak = maxf(peak, position.y)
 	_check_air_tasks(delta,before)
@@ -106,7 +114,15 @@ func step(delta: float, move: Vector2, burn: bool) -> void:
 		fail("You flew too far from the Academy. Stay above the training course.")
 	elif position.y < -6.0:
 		fail("You dropped below the ridge. Save a short burst for your approach.")
-	elif position.y <= 0.0 and before.y >= 0.0 and platform(position):
+	else:
+		var roof_contact: Variant = ROOF.landing(before,position)
+		if roof_contact != null:
+			position = roof_contact
+			_touchdown()
+			velocity = Vector3.ZERO
+			airborne = false
+			return
+	if not finished and position.y <= 0.0 and before.y >= 0.0 and platform(position):
 		if lesson == 2 and before.y > 0.0:
 			# Judge where the pilot touches the ground, not the rest of their
 			# movement during that frame (which can carry them off the rim).

@@ -17,6 +17,7 @@ const PARK_RETURN := &"jetpack_park_return"
 const STATION := Vector3(13,0,14.8)
 const COACH := Vector3(-4,0,6)
 const ARRIVAL := Vector3(4.5,0.04,6.5)
+const ROOF := preload("res://game/jetpack/hangar_roof.gd")
 const HANGAR_FOOTPRINT := Rect2(-16,-.5,10,9)
 const FOLLOW_DISTANCE := 4.05
 const BODY_TURN_SPEED := deg_to_rad(112.0)
@@ -136,7 +137,8 @@ func _build_world() -> void:
 	sun.shadow_enabled = true
 	ART.terrain(self,COURSE.MAIN,false)
 	ART.terrain(self,COURSE.REMOTE,true)
-	ART.hangar(self,Vector3(-11,0,4))
+	ART.hangar(self,ROOF.CENTER)
+	ROOF.add_collider(self)
 	for z: float in [-20.3,-32.8]:
 		ART.model(self,ART.THRESHOLD,Vector3(0,0,z))
 	for p: Vector3 in [Vector3(-28,-10,-17),Vector3(30,-9,-29),Vector3(-47,-19,-52),Vector3(46,-17,-65),Vector3(21,-16,-76)]:
@@ -611,7 +613,9 @@ func _has_jetpack_license() -> bool:
 
 func _can_free_launch() -> bool:
 	var feet := walker.global_position
-	return _has_jetpack_license() and walker.is_on_floor() and COURSE.platform(feet) and not HANGAR_FOOTPRINT.has_point(COURSE.flat(feet)) and not _near(STATION,3.5)
+	var roof_y := ROOF.height_at(feet)
+	var on_roof := roof_y > 0.0 and feet.y >= roof_y-.12
+	return _has_jetpack_license() and walker.is_on_floor() and (on_roof or (COURSE.platform(feet) and not HANGAR_FOOTPRINT.has_point(COURSE.flat(feet)) and not _near(STATION,3.5)))
 
 func _thrust_visual(burning: bool) -> void:
 	for jet in gear.get_children():
