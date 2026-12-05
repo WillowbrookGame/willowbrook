@@ -2,6 +2,7 @@ extends SceneTree
 const BAG := preload("res://game/inventory/backpack.gd")
 const PROFILE := preload("res://game/progression/profile.gd")
 const LICENSE := preload("res://game/skyhill/license_progress.gd")
+const LINK := preload("res://game/skyhill/town_link.gd")
 var errors := 0
 var device := 75
 
@@ -44,7 +45,7 @@ func run() -> void:
 		check(license.award_license(),"award "+course)
 	var bag := BAG.new(profile)
 	check(bag.purchase(self,"jetpack").is_empty() and bag.purchase(self,"hang_glider").is_empty() and bag.choose("jetpack"),"player owns and equips gear")
-	change_scene_to_file("res://game/skyhill/skyhill.tscn")
+	check(LINK.enter(self,"female-a")==OK,"Town trailhead opens Skyhill")
 	await scene_changed
 	await frames(9)
 	var park := current_scene
@@ -101,6 +102,14 @@ func run() -> void:
 	check(fell and not park._pack_flying and foot.distance_to(walker.global_position)<.22,"A fast jetpack touchdown tumbles in place rather than jumping to the platform")
 	await frames(80)
 	check(walker.is_on_floor() and not park._pack_fall.active and foot.distance_to(walker.global_position)<.3,"Pilot gets up on the same ground")
+	key(KEY_SPACE,true)
+	await frames(5)
+	walker.global_position = Vector3(0,-9,-55)
+	await frames(2)
+	check(park._edge.active and walker.global_position.y < -5.0,"A real void starts a covered return rather than snapping the pilot")
+	key(KEY_SPACE,false)
+	await frames(85)
+	check(not park._edge.active and walker.global_position.distance_to(walker.arrival.global_position)<.35,"Void recovery returns to the overlook under the fade")
 	park._swap_pack()
 	# Sweep a clean glider approach on each side of the valley, never the runway.
 	for sample in [Vector3(56,0,-82),Vector3(-57,0,-57)]:
@@ -116,14 +125,19 @@ func run() -> void:
 		print("Off-runway landing: ",sample," floor ",area.position," feet ",walker.global_position," flight state ",park.state," grounded ",walker.is_on_floor())
 		check(park.state==park.State.DECK and walker.is_on_floor() and walker.global_position.distance_to(area.position)<24.0,"Clean hang-glider landing dismounts on the valley floor near "+str(sample))
 		await frames(9)
-	park._swap_pack()
-	key(KEY_SPACE,true)
-	await frames(5)
-	walker.global_position = Vector3(0,-9,-55)
-	await frames(2)
-	check(park._edge.active and walker.global_position.y < -5.0,"A real void starts a covered return rather than snapping the pilot")
-	key(KEY_SPACE,false)
-	await frames(85)
-	check(not park._edge.active and walker.global_position.distance_to(walker.arrival.global_position)<.35,"Void recovery returns to the overlook under the fade")
+	var pose: Dictionary = park.network_skyhill_pose()
+	check(pose.grounded and not pose.has("glide") and not park._pack_selected,"Off-runway pilot publishes a grounded walker without equipped jetpack")
+	var walk_start := walker.global_position
+	key(KEY_W,true)
+	await frames(24)
+	key(KEY_W,false)
+	await frames(8)
+	check(walker.is_on_floor() and walker.global_position.distance_to(walk_start)>1.0,
+		"Pilot can walk away from the landing")
+	check(park.town_return.visible,"Normal Back to Town stays available on the valley floor")
+	key(KEY_R,true)
+	key(KEY_R,false)
+	await frames(24)
+	check(current_scene.scene_file_path == LINK.TOWN,"Back to Town takes the grounded pilot out without needing a jetpack")
 	if errors==0: print("PASS Skyhill valley free flight: walking orbit, no camera positional spring, local hard landing, and two off-runway dismounts")
 	quit(errors)
