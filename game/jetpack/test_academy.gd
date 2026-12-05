@@ -335,6 +335,24 @@ func run() -> void:
 	tap(JOY_BUTTON_B)
 	var runway_start := Vector3(-5,.04,-4)
 	academy.walker.global_position = runway_start
+	academy.walker.body.rotation.y = PI
+	academy._camera(0.0,true)
+	key(KEY_D,true)
+	var first_turn: float = academy.walker.body.rotation.y
+	await wait_frames(2)
+	check(absf(angle_difference(first_turn,academy.walker.body.rotation.y)) < deg_to_rad(24.0),"Ground turn is quick without snapping")
+	await wait_frames(12)
+	check(absf(angle_difference(PI*.5,academy.walker.body.rotation.y)) < .18,"Licensed pilot turns 90 degrees promptly on foot")
+	check(absf(angle_difference(PI,academy._follow_yaw)) < .03,"Camera does not pull the movement direction around during a held walk")
+	axis(1.0,JOY_AXIS_RIGHT_X)
+	await wait_frames(25)
+	var desired := Vector3.RIGHT.rotated(Vector3.UP,academy._follow_yaw+PI)
+	var steer_now: Vector2 = academy._world_move()
+	check(absf(angle_difference(PI,academy._follow_yaw)) > .4 and steer_now.is_equal_approx(Vector2(desired.x,desired.z)),"Ground steering follows the current view when the player looks mid-step")
+	axis(0.0,JOY_AXIS_RIGHT_X)
+	key(KEY_D,false)
+	await wait_frames(2)
+	academy.walker.global_position = runway_start
 	academy._camera(0.0,true)
 	key(KEY_D,true)
 	await wait_frames(10)

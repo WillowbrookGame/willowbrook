@@ -20,6 +20,7 @@ const ARRIVAL := Vector3(4.5,0.04,6.5)
 const HANGAR_FOOTPRINT := Rect2(-16,-.5,10,9)
 const FOLLOW_DISTANCE := 4.05
 const BODY_TURN_SPEED := deg_to_rad(112.0)
+const WALK_TURN_SPEED := deg_to_rad(540.0)
 const CAMERA_TURN_SPEED := deg_to_rad(68.0)
 const CAMERA_TURN_ACCEL := deg_to_rad(200.0)
 const LOOK_IDLE_SECONDS := 1.15
@@ -417,7 +418,11 @@ func _world_move() -> Vector2:
 	if input.is_zero_approx():
 		_movement_engaged = false
 		return Vector2.ZERO
-	# Resolve a new move relative to the camera. Hold that direction until
+	if mode == Mode.WALK:
+		_movement_engaged = false
+		var walking := Vector3(input.x,0,input.y).rotated(Vector3.UP,_follow_yaw + PI)
+		return Vector2(walking.x,walking.z)
+	# In flight, resolve a new move relative to the camera. Hold that direction until
 	# neutral so the camera following the pilot doesn't make a held turn spiral.
 	if not _movement_engaged:
 		_movement_engaged = true
@@ -454,7 +459,7 @@ func _physics_process(delta: float) -> void:
 		if mode == Mode.WALK:
 			walker.step(delta,steer,false)
 			var stride: Vector3 = walker.get_position_delta() / delta
-			_turn_pilot(Vector2(stride.x,stride.z),delta)
+			_turn_pilot(Vector2(stride.x,stride.z),delta,true)
 			if burn and not _need_boost_release and _can_free_launch():
 				_launch_free()
 		elif mode == Mode.READY and burn:
@@ -492,12 +497,13 @@ func _physics_process(delta: float) -> void:
 func _near(point: Vector3, distance: float) -> bool:
 	return walker.global_position.distance_to(point) <= distance
 
-func _turn_pilot(motion: Vector2, delta: float) -> void:
-	if motion.length_squared() < .25:
+func _turn_pilot(motion: Vector2, delta: float, walking := false) -> void:
+	if motion.length_squared() < (.0025 if walking else .25):
 		return
 	var heading := atan2(motion.x,motion.y)
 	var yaw: float = walker.body.rotation.y
-	var turn := clampf(angle_difference(yaw,heading) * 5.0,-BODY_TURN_SPEED,BODY_TURN_SPEED)
+	var cap := WALK_TURN_SPEED if walking else BODY_TURN_SPEED
+	var turn := clampf(angle_difference(yaw,heading) * (18.0 if walking else 5.0),-cap,cap)
 	walker.body.rotation.y = rotate_toward(yaw,heading,absf(turn)*delta)
 
 func _camera(delta: float, snap := false) -> void:
@@ -515,12 +521,15 @@ func _camera(delta: float, snap := false) -> void:
 	else:
 		_look_idle = maxf(0.0,_look_idle-delta)
 		var player_looking := _can_look() and _look_idle > 0.0
+		# Keep a stable steering frame while walking. Only an intentional
+		# look can rotate it mid-step; follow can catch up once you stop.
+		var keep_walk_view := mode == Mode.WALK and not player_looking and not _move().is_zero_approx()
 		var aim_yaw := _orbit_yaw if player_looking else yaw
 		var limit := LOOK_TURN_SPEED if player_looking else CAMERA_TURN_SPEED
 		var accel := LOOK_ACCEL if player_looking else CAMERA_TURN_ACCEL
 		var error := angle_difference(_follow_yaw,aim_yaw)
 		var target_rate := clampf(error * (9.0 if player_looking else 3.2),-limit,limit)
-		_camera_yaw_rate = move_toward(_camera_yaw_rate,target_rate,accel*delta)
+		_camera_yaw_rate = 0.0 if keep_walk_view else move_toward(_camera_yaw_rate,target_rate,accel*delta)
 		_camera_pitch = lerpf(_camera_pitch,_orbit_pitch if player_looking else 0.0,1.0-exp(-(9.0 if player_looking else 2.9)*delta))
 		var step := _camera_yaw_rate*delta
 		if signf(step) == signf(error) and absf(step) >= absf(error):
