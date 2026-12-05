@@ -6,6 +6,8 @@ const TOWN_LAYOUT = preload("res://game/town_layout.gd")
 const SKYHILL_LINK := preload("res://game/skyhill/town_link.gd")
 
 
+const FLIGHT_DECK := preload("res://game/skyhill/town_flight_deck.gd")
+@onready var flight_deck: FLIGHT_DECK = $TownLayout/TownScenery/ShopsAndLots/WillowBank/BankFlightDeck
 var paintball_lobby_view: Node
 
 
@@ -33,6 +35,7 @@ func _build_town() -> void:
 
 
 func _build_town_features(hud: CanvasLayer) -> void:
+	flight_deck.setup(self, player, hud)
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -68,12 +71,50 @@ func _setup_zone_player() -> void:
 		look_yaw = PI
 		player.rotation.y = look_yaw
 
+func sync_bank_elevator(snapshot: Array) -> void:
+	flight_deck.sync(snapshot)
+
+func bank_elevator_denied() -> void:
+	flight_deck.denied()
+
+func _update_camera(delta := 0.0) -> void:
+	if flight_deck != null and flight_deck.riding and camera != null:
+		flight_deck.update_ride_camera(camera)
+		return
+	super._update_camera(delta)
+
+func _town_room_at() -> Dictionary:
+	if flight_deck.on_roof(player.global_position):
+		return {}
+	return super._town_room_at()
+
+func _route_gamepad(event: InputEvent) -> void:
+	if flight_deck.notice.visible:
+		_gamepad.update(event, true)
+		if event is InputEventJoypadButton and event.pressed and event.device == _gamepad.device and not _gamepad_blurred:
+			if event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
+				flight_deck.dismiss()
+		return
+	super._route_gamepad(event)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if flight_deck.notice.visible and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ESCAPE, KEY_E]:
+		flight_deck.dismiss()
+		get_viewport().set_input_as_handled()
+		return
+	super._unhandled_key_input(event)
+
 func _zone_exit_prompt() -> String:
+	var elevator := flight_deck.prompt()
+	if not elevator.is_empty():
+		return elevator
 	var point: Marker3D = $TownLayout/SkyhillTrailhead/InteractPoint
 	var local := point.to_local(player.global_position)
 	return "Visit Skyhill Park" if absf(local.y) <= 1.1 and Vector2(local.x, local.z).length() <= 2.4 else ""
 
 func _try_zone_exit() -> bool:
+	if flight_deck.try_interact():
+		return true
 	if _zone_exit_prompt().is_empty():
 		return false
 	var session := get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")

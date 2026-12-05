@@ -107,12 +107,7 @@ func _ready() -> void:
 	walker.equip(avatar)
 	_instructor.setup(walker.get_parent(), hud)
 	_edge.setup($HUD/Top, self)
-	var scope := "local"
-	if OS.has_feature("web") and _town_visit:
-		var account := get_node_or_null("/root/WillowbrookBrowserSession")
-		if account != null and not str(account.skyhill_progress_scope).is_empty():
-			scope = "account:" + str(account.skyhill_progress_scope)
-	_license = LICENSE.new(scope)
+	_license = LICENSE.new(LICENSE.player_scope(get_tree(), OS.has_feature("web") and _town_visit))
 	action.pressed.connect(_action)
 	town_return.pressed.connect(_return_to_town)
 	_touch_seen = DisplayServer.is_touchscreen_available()

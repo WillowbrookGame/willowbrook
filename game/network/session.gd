@@ -7,6 +7,8 @@ const SCOOTER_RIDER = preload("res://game/vehicles/scooter_rider.gd")
 const AVATAR_CATALOG = preload("res://game/avatars/catalog.gd")
 const SKYHILL := preload("res://game/skyhill/presence.gd")
 const DIVER_VIEW := preload("res://game/scuba/diver_presentation.gd")
+const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
+var _bank_elevator := BANK_ELEVATOR.new()
 const HOCKEY = preload("res://game/network/hockey_match.gd")
 const PORT := 24861
 const MAX_GUESTS := 11
@@ -164,6 +166,7 @@ func leave_session(message := "Playing offline") -> void:
 	_entries.clear()
 	hockey = HOCKEY.new()
 	_set_hockey({})
+	_bank_elevator = BANK_ELEVATOR.new()
 	_pending.clear()
 	_denied.clear()
 	_hockey_requested = false
@@ -327,6 +330,44 @@ func _snapshot(visible: Array, online: Array) -> void:
 		_receive_local(visible, online)
 
 
+func request_bank_elevator(floor_id: int, board: bool) -> bool:
+	if not admitted or zone != "town":
+		return false
+	if hosting:
+		_run_bank_elevator(1, floor_id, board, _player.global_position, _player.is_on_floor())
+		return true
+	_bank_elevator_request.rpc_id(1, floor_id, board)
+	return true
+
+@rpc("any_peer", "call_remote", "reliable")
+func _bank_elevator_request(floor_id: int, board: bool) -> void:
+	if not hosting:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if not _entries.has(id) or _entries[id].zone != "town":
+		return
+	_run_bank_elevator(id, floor_id, board, _entries[id].position, _entries[id].grounded)
+
+func _run_bank_elevator(id: int, floor_id: int, board: bool, position: Vector3, grounded: bool) -> void:
+	var now := Time.get_ticks_msec()
+	if not grounded or not BANK_ELEVATOR.at_stop(position, floor_id, board) or not _bank_elevator.request(floor_id, board, id, now):
+		if id == 1:
+			_bank_elevator_rejected()
+		else:
+			_bank_elevator_rejected.rpc_id(id)
+	elif id == 1:
+		_bank_elevator_update(_bank_elevator.snapshot(1, now))
+
+@rpc("authority", "call_remote", "reliable")
+func _bank_elevator_rejected() -> void:
+	if admitted and zone == "town" and is_instance_valid(_bound) and _bound.has_method("bank_elevator_denied"):
+		_bound.bank_elevator_denied()
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _bank_elevator_update(snapshot: Array) -> void:
+	if admitted and zone == "town" and is_instance_valid(_bound) and _bound.has_method("sync_bank_elevator"):
+		_bound.sync_bank_elevator(snapshot)
+
 func _receive_local(visible: Array, online: Array) -> void:
 	rows.clear()
 	for row: Dictionary in visible:
@@ -378,6 +419,11 @@ func _share(now: int) -> void:
 				_set_hockey(hockey.state(viewer,_entries))
 			else:
 				_hockey_snapshot.rpc_id(viewer,hockey.state(viewer,_entries))
+		if viewer_zone == "town":
+			if viewer == 1:
+				_bank_elevator_update(_bank_elevator.snapshot(viewer, now))
+			else:
+				_bank_elevator_update.rpc_id(viewer, _bank_elevator.snapshot(viewer, now))
 		if viewer == 1:
 			_receive_local(visible, public_roster)
 		else:

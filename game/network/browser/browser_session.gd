@@ -153,6 +153,12 @@ func _send_pose() -> void:
 	_send_packet(packet)
 
 
+func request_bank_elevator(floor_id: int, board: bool) -> bool:
+	if not admitted or zone != "town":
+		return false
+	_send_pose()
+	return _send_packet({"type":"bankElevator","floor":floor_id,"board":board})
+
 func town_rides_available() -> bool:
 	return admitted and zone=="town" and _town_rides_available and Time.get_ticks_msec()-_world_at<3500
 
@@ -232,6 +238,8 @@ func _on_web_message(m: Dictionary) -> void:
 			_accept_weather(m.get("environment"))
 			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone=="town" else {}
 			if m.get("zone")=="town" and zone=="town":
+				if m.has("bankElevator") and is_instance_valid(_bound) and _bound.has_method("sync_bank_elevator"):
+					_bound.sync_bank_elevator(m.bankElevator)
 				_town_rides_available = m.get("playground") is Dictionary
 				if _town_rides_available and is_instance_valid(_bound) and _bound.has_method("sync_town_rides"):
 					_bound.sync_town_rides(m.playground)
@@ -250,6 +258,9 @@ func _on_web_message(m: Dictionary) -> void:
 					scooter_id=""
 				visible.append({"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"character":AVATAR_CATALOG.sanitize(row.get("character")),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"glide":row.get("glide"),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
+		"bankElevator":
+			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("bank_elevator_denied"):
+				_bound.bank_elevator_denied()
 		"playground":
 			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("town_ride_error"):
 				_bound.town_ride_error(str(m.get("error","Could not use this spot.")))

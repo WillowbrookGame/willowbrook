@@ -6,6 +6,16 @@ var passed := 0
 var licensed := false
 var _path: String
 
+static func player_scope(tree: SceneTree, use_browser_profile: bool) -> String:
+	var scope := "local"
+	if use_browser_profile:
+		var account := tree.root.get_node_or_null("WillowbrookBrowserSession")
+		if account != null:
+			var profile: Variant = account.get("skyhill_progress_scope")
+			if profile is String and not profile.is_empty():
+				scope = "account:" + profile
+	return scope
+
 func _init(scope: String, save_path := "") -> void:
 	_path = save_path if not save_path.is_empty() else "user://skyhill-%s.cfg" % scope.sha256_text()
 	for path in [_path, _path + ".bak"]:
