@@ -6,6 +6,8 @@ const RECIPE := preload("res://game/cafe/kitchen_recipe.gd")
 const WORK := Vector3(-5.45,0,-4.57)
 const PASS := Vector3(-5.45,1.09,-3.30)
 const PICK_UP := Vector3(-6.55,0,-4.97)
+const DRINK_WORK := Vector3(-.87,0,-4.55)
+const DRINK_PICK_UP := Vector3(-1.04,0,-4.93)
 const SOUP_WORK := Vector3(-2.45,0,-4.58)
 const SOUP_PICK_UP := Vector3(-3.10,0,-4.94)
 const SKILLET_HINT := Vector3(-5.57,1.68,-5.79)
@@ -21,15 +23,16 @@ const TRAVEL := [
 	Vector3(-3.13,.02,-2.18),Vector3(-5.45,.02,-2.55)
 ]
 const PATRONS := ["female-d","male-e","female-b"]
-const SOURCE := ["butter","cheese","lid","spatula","sandwich","tomatoes","ladle"]
-const TARGET := ["board","skillet","plate","scrap","pot","soup_bowl"]
+const SOURCE := ["butter","cheese","lid","spatula","sandwich","tomatoes","ladle","pitcher"]
+const TARGET := ["board","skillet","plate","scrap","pot","soup_bowl","glass"]
 const SET := {
 	"butter":Vector3(-3.66,1.05,-6.13), "cheese":Vector3(-3.99,1.05,-5.70),
 	"lid":Vector3(-4.10,1.05,-6.31), "board":Vector3(-4.66,1.05,-6.08),
 	"skillet":Vector3(-5.72,1.27,-6.03), "spatula":Vector3(-5.42,1.055,-5.50),
 	"plate":Vector3(-6.65,1.05,-5.55), "scrap":Vector3(-7.29,1.05,-5.74), "serve":PASS,
 	"pot":Vector3(-2.43,1.27,-6.14), "tomatoes":Vector3(-1.75,1.05,-5.95),
-	"ladle":Vector3(-2.38,1.05,-5.53), "soup_bowl":Vector3(-2.98,1.05,-5.53)
+	"ladle":Vector3(-2.38,1.05,-5.53), "soup_bowl":Vector3(-2.98,1.05,-5.53),
+	"pitcher":Vector3(-.79,1.05,-6.16), "glass":Vector3(-1.09,1.05,-5.54)
 }
 enum Walk { OFF, ENTERING, ORDERING, LEAVING, DONE }
 var model := RECIPE.new()
@@ -55,8 +58,11 @@ var learned_recipes: Dictionary = {}
 var flip := .0
 var handoff := .0
 var order_rng := RandomNumberGenerator.new()
-var order_bag: Array[bool] = []
-var at_soup := false
+var order_bag: Array[int] = []
+var station := RECIPE.TOAST
+var at_soup: bool:
+	get: return station==RECIPE.SOUP
+var handoff_dish := RECIPE.TOAST
 var station_pressed := ""
 var plate_pressed := false
 var plate_press_at := Vector2.ZERO
@@ -82,7 +88,7 @@ var back: Button
 var hud_root: Control
 var lost_focus := false
 var pays_stars := false
-var paid_orders := 0
+var settled_earnings := 0
 var paid_stars := 0
 var save_failed := false
 
@@ -103,7 +109,8 @@ func configure(map: Node3D, walker: CharacterBody3D) -> void:
 		"RawSandwich":SET.board, "ToastSandwich":SET.skillet, "OverdoneSandwich":SET.skillet,
 		"ButterSpread":SET.board, "SoupCounter":Vector3(-2.34,0,-6.02),
 		"SoupPot":SET.pot, "PotSoup":SET.pot+Vector3.UP*.22, "TomatoBowl":SET.tomatoes,
-		"Ladle":SET.ladle, "SoupBowl":SET.soup_bowl, "BowlSoup":SET.soup_bowl
+		"Ladle":SET.ladle, "SoupBowl":SET.soup_bowl, "BowlSoup":SET.soup_bowl, "LemonadeCounter":Vector3(-.94,0,-6.02),
+		"LemonPitcher":SET.pitcher, "LemonGlass":SET.glass, "GlassLemonade":SET.glass
 	}
 	for id: String in layout:
 		var prop := kit.find_child(id,true,false) as Node3D
@@ -120,6 +127,7 @@ func configure(map: Node3D, walker: CharacterBody3D) -> void:
 	assets["SoupRange"]=soup_range
 	_solid("Prep cabinets",Vector3(-5.43,.51,-6.02),Vector3(4.61,1.02,1.25))
 	_solid("Soup cabinets",Vector3(-2.34,.51,-6.02),Vector3(1.58,1.02,1.25))
+	_solid("Lemonade cabinets",Vector3(-.94,.51,-6.02),Vector3(1.24,1.02,1.25))
 	_solid("Service counter",Vector3(-6.18,.51,-3.18),Vector3(3.34,1.02,.77))
 	assets["BottomBread"]=assets.Bread.duplicate()
 	add_child(assets.BottomBread)
@@ -144,8 +152,8 @@ func configure(map: Node3D, walker: CharacterBody3D) -> void:
 	camera.fov=66.0
 	camera.near=.055
 	add_child(camera)
-	camera.position=Vector3(-4.59,5.42,-6.85)
-	camera.look_at(Vector3(-4.64,.80,-4.35))
+	camera.position=Vector3(-3.77,5.57,-6.90)
+	camera.look_at(Vector3(-3.83,.80,-4.34))
 	get_viewport().size_changed.connect(_frame_station)
 	_frame_station()
 	_build_hud()
@@ -154,7 +162,7 @@ func configure(map: Node3D, walker: CharacterBody3D) -> void:
 func _frame_station() -> void:
 	var viewport:=get_viewport().get_visible_rect().size
 	var aspect:=viewport.x/maxf(1.0,viewport.y)
-	camera.fov=maxf(66.0,rad_to_deg(2.0*atan(tan(deg_to_rad(36.0))/maxf(.48,aspect))))
+	camera.fov=maxf(72.0,rad_to_deg(2.0*atan(tan(deg_to_rad(38.0))/maxf(.48,aspect))))
 
 func _solid(title: String, at: Vector3, size_: Vector3) -> void:
 	var body:=StaticBody3D.new()
@@ -290,7 +298,7 @@ func start_shift(earn_stars := false) -> void:
 	pays_stars=earn_stars
 	model.order_limit=0
 	model.first_order_waits=false
-	at_soup=false
+	station=RECIPE.TOAST
 	active=true
 	hud_root.show()
 	direction.show()
@@ -305,7 +313,7 @@ func end_shift() -> void:
 	back.disabled=false
 	flip=0
 	pays_stars=false
-	paid_orders=0
+	settled_earnings=0
 	paid_stars=0
 	save_failed=false
 	if is_instance_valid(patron):
@@ -338,7 +346,7 @@ func enter_station() -> void:
 		cook_arms=_arms(cook_skin)
 	idle_cook_at=_work_spot()
 	_pose_cook(idle_cook_at,_work_target(),0.0,Vector3.ZERO)
-	point=point_for("tomatoes" if at_soup else "butter")
+	point=point_for("pitcher" if station==RECIPE.LEMONADE else ("tomatoes" if at_soup else "butter"))
 	stick=Vector2.ZERO
 	a_down=false
 
@@ -361,19 +369,19 @@ func leave_station(force := false) -> void:
 	station_glow.hide()
 	stick=Vector2.ZERO
 
-func _next_dish() -> bool:
-	# Shuffle three of each so repeat orders are possible without long droughts.
+func _next_dish() -> int:
+	# Shuffle the menu, with combos less frequent than individual items.
 	if order_bag.is_empty():
-		order_bag.assign([false,false,false,true,true,true])
+		order_bag.assign([RECIPE.TOAST,RECIPE.TOAST,RECIPE.SOUP,RECIPE.SOUP,RECIPE.LEMONADE,RECIPE.LEMONADE,RECIPE.COMBO])
 		for i in range(order_bag.size()-1,0,-1):
 			var j:=order_rng.randi_range(0,i)
 			var swap:=order_bag[i]
 			order_bag[i]=order_bag[j]
 			order_bag[j]=swap
-	return bool(order_bag.pop_front())
+	return int(order_bag.pop_front())
 
 func _new_customer() -> void:
-	model.set_order(_next_dish())
+	model.set_ticket(_next_dish())
 	if is_instance_valid(patron):
 		patron.hide()
 		patron.queue_free()
@@ -439,6 +447,7 @@ func _process(delta: float) -> void:
 	if focused:
 		var taking_order:=walking==Walk.ORDERING and handoff<=0
 		var missed_before:int=model.missed
+		if handoff>0 and not model.ticket_closed: model.customer_since+=delta
 		model.tick(delta,taking_order)
 		if model.missed>missed_before:
 			_cancel()
@@ -458,8 +467,10 @@ func _process(delta: float) -> void:
 	_status()
 
 func _update_order_clock() -> void:
-	var seconds:=ceili(model.patience()*RECIPE.ORDER_LIMIT)
-	order.text=("%s, please!  %ds" % ["Tomato soup" if model.soup_order else "Grilled cheese",seconds])
+	var seconds:=ceili(model.patience()*model.ticket_limit())
+	var remaining: int=model.ticket & ~model.delivered
+	var label: String={RECIPE.TOAST:"Grilled cheese",RECIPE.SOUP:"Tomato soup",RECIPE.COMBO:"Grilled cheese + tomato soup",RECIPE.LEMONADE:"Lemonade"}.get(remaining,"")
+	order.text=("%s\n%ds" if remaining==RECIPE.COMBO else "%s, please!  %ds") % [label,seconds]
 	order.modulate=Color("#ff9b77") if seconds<=10 else Color("#fff3ce")
 
 func _pose_cook(at: Vector3, look: Vector3, reach: float, tray: Vector3) -> void:
@@ -500,20 +511,23 @@ func _reach_for(rig: Skeleton3D, arms: Array[int], actor: Node3D, reach: float, 
 		rig.set_bone_pose_rotation(bone,rest.basis.get_rotation_quaternion().slerp(arm_pose,reach))
 
 func _work_spot() -> Vector3:
+	if station==RECIPE.LEMONADE: return DRINK_WORK
 	return SOUP_WORK if at_soup else WORK
 
 func _work_target() -> Vector3:
+	if station==RECIPE.LEMONADE: return SET.pitcher
 	return SET.pot if at_soup else SET.skillet
 
 func _meal_home() -> Vector3:
-	return SET.soup_bowl if model.soup_order else SET.plate
+	if station==RECIPE.LEMONADE: return SET.glass
+	return SET.soup_bowl if at_soup else SET.plate
 
 func _animate_serve(delta: float) -> void:
 	var before:=handoff
-	handoff=minf(SERVE_TIME,handoff+delta*(.68 if model.soup_order else 1.0))
+	handoff=minf(SERVE_TIME,handoff+delta*(.54 if handoff_dish==RECIPE.LEMONADE else (.68 if handoff_dish==RECIPE.SOUP else 1.0)))
 	var workstation:=_work_spot()
 	var appliance:=_work_target()
-	var pickup:=SOUP_PICK_UP if model.soup_order else PICK_UP
+	var pickup:=DRINK_PICK_UP if handoff_dish==RECIPE.LEMONADE else (SOUP_PICK_UP if handoff_dish==RECIPE.SOUP else PICK_UP)
 	var meal_home:=_meal_home()
 	var stance:=idle_cook_at
 	var facing:=appliance
@@ -544,12 +558,13 @@ func _animate_serve(delta: float) -> void:
 		reach=1.0
 	else:
 		if before<PAY_TIME:
-			var served: bool=model.serve_soup() if model.soup_order else model.drop("plated","serve")
-			if served:
-				learned_recipes[_recipe_id(model.soup_order)]=true
+			if model.serve_dish(handoff_dish) and model.ticket_closed:
+				for dish in [RECIPE.TOAST,RECIPE.SOUP,RECIPE.LEMONADE]:
+					if (model.delivered & dish)!=0: learned_recipes[_recipe_id(dish)]=true
 				_settle()
-			order.text="Thanks!"
-			order.modulate=Color("#fff3ce")
+				order.text="Thanks!"
+				order.modulate=Color("#fff3ce")
+			elif not model.ticket_closed: _update_order_clock()
 		var eased:=smoothstep(PAY_TIME,SERVE_TIME,handoff)
 		stance=SET_DOWN.lerp(workstation,eased)
 		var angle:=lerp_angle(0.0,atan2(appliance.x-workstation.x,appliance.z-workstation.z),eased)
@@ -563,21 +578,23 @@ func _animate_serve(delta: float) -> void:
 		idle_cook_at=workstation
 		handoff=0.0
 		back.disabled=false
-		_leave_customer()
+		if model.ticket_closed: _leave_customer()
+		else: _update_order_clock()
 
-func _recipe_id(soup: bool) -> String:
-	return "tomato_soup" if soup else "grilled_cheese"
+func _recipe_id(dish: int) -> String:
+	if dish==RECIPE.LEMONADE: return "lemonade"
+	return "tomato_soup" if dish==RECIPE.SOUP else "grilled_cheese"
 
 func _settle() -> void:
-	if not active or model.served<=paid_orders: return
+	if not active or model.earned_stars<=settled_earnings: return
 	var profile: RefCounted=host.get("profile")
 	if profile==null: return
-	var reward: int=2*(model.served-paid_orders) if pays_stars else 0
+	var reward: int=(model.earned_stars-settled_earnings) if pays_stars else 0
 	var before: int=profile.get_stars()
 	# Credit the same local wallet used by other jobs, without exceeding its limit.
 	var amount := mini(reward,9007199254740991-before)
 	if profile.save_cafe_progress(learned_recipes,amount):
-		paid_orders=model.served
+		settled_earnings=model.earned_stars
 		paid_stars+=amount
 		save_failed=false
 	else: save_failed=true
@@ -589,9 +606,11 @@ func _status() -> void:
 	elif not focused: steps.text="Walk around the right end of the counter, then use the marked prep station."
 	elif handoff>0: steps.text="Serving your customer..."
 	elif at_soup: steps.text=""
+	elif station==RECIPE.LEMONADE:
+		steps.text="Click or tap the glass to serve" if _can_serve_order() else ""
 	elif walking!=Walk.ORDERING: steps.text="Waiting for the next customer..."
-	elif model.stage==RECIPE.PLATED and not model.soup_order: steps.text="Click or tap the plate to serve   |   Controller: aim and tap A"
-	elif model.soup_order: steps.text=""
+	elif model.stage==RECIPE.PLATED and model.needs(RECIPE.TOAST): steps.text="Click or tap the plate to serve   |   Controller: aim and tap A"
+	elif not model.needs(RECIPE.TOAST): steps.text=""
 	else:
 		steps.text=(model.notice if not model.notice.is_empty() else model.hint())+"\nDrag with mouse or touch   |   Controller: hold A and move"
 
@@ -605,8 +624,9 @@ func _props() -> void:
 	var state:int=model.stage
 	var in_pan:bool=state in [RECIPE.SIDE_ONE,RECIPE.SIDE_TWO,RECIPE.BURNT]
 	var prep:bool=state==RECIPE.PREP
-	var serving_toast:bool=handoff>0 and not model.soup_order
-	var serving_soup:bool=handoff>0 and model.soup_order
+	var serving_toast:bool=handoff>0 and handoff_dish==RECIPE.TOAST
+	var serving_soup:bool=handoff>0 and handoff_dish==RECIPE.SOUP
+	var serving_lemonade:bool=handoff>0 and handoff_dish==RECIPE.LEMONADE
 	_place("Bread",SET.lid,active)
 	_place("BottomBread",SET.board+Vector3.UP*.062,active and prep)
 	_place("ButterSpread",SET.board+Vector3.UP*.119,active and prep and model.buttered)
@@ -632,6 +652,10 @@ func _props() -> void:
 	_place("PotSoup",SET.pot+Vector3.UP*((.16 if simmering else pot_level)+simmer_motion),active and (simmering or model.soup_ready()))
 	_place("SoupBowl",soup_bowl_at,true)
 	_place("BowlSoup",soup_bowl_at+Vector3.UP*.13,active and (model.soup_bowled or serving_soup))
+	var glass_at: Vector3=tray_at if serving_lemonade else SET.glass
+	_place("LemonPitcher",SET.pitcher,true)
+	_place("LemonGlass",glass_at,true)
+	_place("GlassLemonade",glass_at,active and (model.glass_full or serving_lemonade))
 	var hot:bool=active and in_pan and state!=RECIPE.BURNT
 	var overdone: bool=state==RECIPE.BURNT
 	var warning:=_update_pan_smoke(overdone)
@@ -639,13 +663,14 @@ func _props() -> void:
 	cook_hint.modulate=Color("#ff9b77") if warning or overdone else Color("#fff3ce")
 	cook_hint.visible=focused and not cook_hint.text.is_empty()
 	glow.visible=false
-	var show_guides: bool=focused and handoff<=0 and not learned_recipes.has(_recipe_id(at_soup))
+	var show_guides: bool=focused and handoff<=0 and not learned_recipes.has(_recipe_id(station))
 	station_glow.visible=show_guides
 	station_glow.position=_work_target()+Vector3.UP*.12
 	if show_guides and not model.finished:
-		var e:Array[String]=model.soup_expected() if at_soup else model.expected()
+		var e:Array=model.soup_expected() if at_soup else model.expected()
+		if station==RECIPE.LEMONADE: e=["lemon_meal","serve"] if model.glass_full else ["pitcher","glass"]
 		if not e.is_empty():
-			var ready:bool=at_soup or state not in [RECIPE.SIDE_ONE,RECIPE.SIDE_TWO] or model.golden()
+			var ready:bool=station!=RECIPE.TOAST or state not in [RECIPE.SIDE_ONE,RECIPE.SIDE_TWO] or model.golden()
 			if e[1]=="serve": ready=_can_serve_order()
 			glow.visible=(held.is_empty() and ready) or held==e[0]
 			glow.position=marker(e[0] if held.is_empty() else e[1])+Vector3.DOWN*.047
@@ -654,6 +679,8 @@ func marker(id: String) -> Vector3:
 	if id=="sandwich": return assets[_asset_id(id)].position+Vector3.UP*.082
 	if id=="plated": return SET.plate+Vector3.UP*.097
 	if id=="soup_meal": return SET.soup_bowl+Vector3.UP*.16
+	if id=="lemon_meal": return SET.glass+Vector3.UP*.18
+	if id=="pitcher": return SET.pitcher+Vector3.UP*.20
 	return SET.get(id,SET.board)+Vector3.UP*.078
 
 func point_for(id: String) -> Vector2:
@@ -667,6 +694,7 @@ func _asset_id(id: String) -> String:
 		"spatula": return "Spatula"
 		"tomatoes": return "TomatoBowl"
 		"ladle": return "Ladle"
+		"pitcher": return "LemonPitcher"
 		"sandwich":
 			if model.stage==RECIPE.BURNT: return "OverdoneSandwich"
 			if model.stage==RECIPE.RAW or (model.stage==RECIPE.SIDE_ONE and not model.golden()): return "RawSandwich"
@@ -674,6 +702,7 @@ func _asset_id(id: String) -> String:
 	return ""
 
 func _can_hold(id: String) -> bool:
+	if station==RECIPE.LEMONADE: return id=="pitcher" and not model.glass_full
 	if at_soup:
 		return (id=="tomatoes" and model.can_start_soup()) or (id=="ladle" and model.soup_ready() and not model.soup_bowled)
 	match id:
@@ -702,7 +731,7 @@ func _begin() -> void:
 		plate_press_at=point
 		return
 	var tap_target:=_station_at_cursor()
-	if not tap_target.is_empty() and (tap_target=="pot")!=at_soup:
+	if not tap_target.is_empty() and _dish_for_station(tap_target)!=station:
 		station_pressed=tap_target
 		plate_press_at=point
 		return
@@ -719,25 +748,31 @@ func _carry() -> void:
 	carried.global_position=hit
 
 func _station_at_cursor() -> String:
-	return _nearest(["pot","skillet"],clampf(get_viewport().get_visible_rect().size.x*.049,28,59))
+	return _nearest(["pot","skillet","pitcher"],clampf(get_viewport().get_visible_rect().size.x*.049,28,59))
+
+func _dish_for_station(target: String) -> int:
+	if target=="pitcher": return RECIPE.LEMONADE
+	return RECIPE.SOUP if target=="pot" else RECIPE.TOAST
 
 func _can_serve_order() -> bool:
-	return walking==Walk.ORDERING and at_soup==model.soup_order and model.patience()>0.0 and (model.soup_bowled if at_soup else model.stage==RECIPE.PLATED)
+	return walking==Walk.ORDERING and model.patience()>0.0 and model.ready_to_serve(station)
 
 func _over_plate() -> bool:
-	return point.distance_to(point_for("soup_meal" if at_soup else "plated"))<=clampf(get_viewport().get_visible_rect().size.x*.046,28,55)
+	return point.distance_to(point_for("lemon_meal" if station==RECIPE.LEMONADE else ("soup_meal" if at_soup else "plated")))<=clampf(get_viewport().get_visible_rect().size.x*.046,28,55)
 
 func _drop() -> void:
 	if not station_pressed.is_empty() and _station_at_cursor()==station_pressed and point.distance_to(plate_press_at)<20.0:
-		at_soup=station_pressed=="pot"
+		station=_dish_for_station(station_pressed)
 		model.notice=""
 	if plate_pressed and focused and not save_failed and handoff==0 and _can_serve_order() and _over_plate() and point.distance_to(plate_press_at)<20.0:
+		handoff_dish=station
 		tray_at=_meal_home()
 		handoff=.001
 		back.disabled=true
 	if not held.is_empty() and handoff<=0:
 		var target:=_nearest(TARGET,clampf(get_viewport().get_visible_rect().size.x*.060,37,72))
-		if at_soup: model.soup_drop(held,target)
+		if station==RECIPE.LEMONADE: model.pour_lemonade(held,target)
+		elif at_soup: model.soup_drop(held,target)
 		elif model.drop(held,target) and held=="spatula": flip=.38
 	_cancel()
 	_props()

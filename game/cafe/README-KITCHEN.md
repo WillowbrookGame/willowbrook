@@ -18,12 +18,15 @@ when you step away. Each correctly served order pays 2 Stars immediately.
 Missed orders don't pay and never deduct Stars. Customers keep coming until
 players choose **End shift** at the barista; Stars already earned stay saved.
 
-Orders are shuffled and may repeat. Tap the stockpot or skillet to switch
+Orders are shuffled and may repeat. Tap the stockpot, skillet, or lemonade pitcher to switch
 stations (aim and tap A on controller). Tomatoes can go in the pot before a soup
 customer arrives, and the batch simmers even while you use the skillet. One pot
 fills three bowls. Ladle into the bowl when ready and tap it to hand it over to a
 soup customer. The stockpot keeps leftovers between orders. Both meals still
-pay 2 Stars; combo orders are not part of this playtest. The guidance circles
+pay 2 Stars. For lemonade, drag the pitcher to the glass, then tap the glass to
+serve. This no-cook order also pays 2 Stars. Combo customers get 52 seconds and
+want both the sandwich and soup, in either order. They pay 3 Stars only when
+both dishes arrive. The guidance circles
 stop after the first successful handoff of each recipe and do not return when
 you start another shift.
 The desktop playtest saves pay to the local wallet; the online version remains

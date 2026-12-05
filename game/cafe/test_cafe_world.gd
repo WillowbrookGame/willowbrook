@@ -82,6 +82,17 @@ func walk(player: CharacterBody3D, at: Vector3) -> bool:
 	return false
 
 func run() -> void:
+	var ticket_test:=RECIPE.new()
+	ticket_test.order_limit=0
+	ticket_test.first_order_waits=false
+	ticket_test.set_ticket(RECIPE.COMBO)
+	ticket_test.stage=RECIPE.PLATED
+	check(ticket_test.serve_dish(RECIPE.TOAST) and ticket_test.earned_stars==0,"Grilled cheese can also be delivered first")
+	ticket_test.tick(RECIPE.COMBO_LIMIT+.01)
+	ticket_test.soup_bowled=true
+	check(ticket_test.missed==1 and not ticket_test.serve_dish(RECIPE.SOUP) and ticket_test.earned_stars==0,"An expired partial combo cannot pay")
+	ticket_test.set_ticket(RECIPE.SOUP)
+	check(ticket_test.serve_dish(RECIPE.SOUP) and ticket_test.earned_stars==2,"An expired combo cannot alter the next ticket's payout")
 	var save_path := "user://cafe-paid-%d-%d.cfg" % [OS.get_process_id(),Time.get_ticks_usec()]
 	set_meta("willowbrook_save_override",save_path)
 	set_meta("fishing_save_override","")
@@ -103,17 +114,17 @@ func run() -> void:
 	var k:Node3D=room._world
 	k.order_rng.seed=183
 	var observed_repeat:=false
-	var last_dish:=false
+	var last_dish:=-1
 	for block in 8:
-		var soups:=0
-		for i in 6:
-			var dish:bool=k._next_dish()
-			if dish: soups+=1
+		var counts: Dictionary={}
+		for i in 7:
+			var dish:int=k._next_dish()
+			counts[dish]=int(counts.get(dish,0))+1
 			if i>0 and dish==last_dish: observed_repeat=true
 			last_dish=dish
-		check(soups==3,"Each shuffled set includes both recipes")
+		check(counts=={RECIPE.TOAST:2,RECIPE.SOUP:2,RECIPE.LEMONADE:2,RECIPE.COMBO:1},"Each shuffled set has all four menu tickets")
 	check(observed_repeat,"Shuffled customers can repeat a dish")
-	k.order_bag.assign([false,true,false,true,true,true,true])
+	k.order_bag.assign([RECIPE.TOAST,RECIPE.SOUP,RECIPE.TOAST,RECIPE.SOUP,RECIPE.SOUP,RECIPE.SOUP,RECIPE.SOUP,RECIPE.COMBO,RECIPE.LEMONADE,RECIPE.TOAST])
 	room._start_shift_button.pressed.emit()
 	check(k.active and not map.zone_modal and k.patron.visible and k.walking==WORLD.Walk.ENTERING,
 		"Clocking in leaves walking controls and spawns an arriving customer")
@@ -203,7 +214,7 @@ func run() -> void:
 	check(k.patron!=first and k.walking==WORLD.Walk.ORDERING,"First customer leaves and a second walks in")
 	check(map.profile.get_stars()==2,"The first correct serve pays immediately")
 	event_key(KEY_E)
-	k.model.customer_since=k.model.time-RECIPE.ORDER_LIMIT
+	k.model.customer_since=k.model.time-k.model.ticket_limit()
 	await frames(3)
 	check(k.model.missed==1 and map.profile.get_stars()==2,"Missed order neither pays nor deducts")
 	check(await next_order(k),"Third customer arrives after a missed order")
@@ -249,29 +260,48 @@ func run() -> void:
 	check(not k.model.soup_bowled and not k.assets.PotSoup.visible,"An empty pot cannot fill a fourth bowl")
 	drag(k,"tomatoes","pot")
 	check(k.model.soup_started>=0.0 and not k.model.soup_ready(),"After three bowls, fresh tomatoes start a new batch")
-	check(not k.model.finished and k.active,"Shift stays open after seven resolved orders")
+	check(not k.model.finished and k.active,"Shift stays open after serving several customers")
+	k.model.customer_since=k.model.time-k.model.ticket_limit()
+	await frames(3)
+	check(await next_order(k) and k.model.ticket==RECIPE.COMBO,"A combo arrives after the unsatisfied soup order")
+	check(k.order.text.contains("52s") and k.order.text.contains("Grilled cheese + tomato soup"),"A combo ticket names both dishes and gets more time")
+	var combo_guest:Node3D=k.patron
+	check(k.model.soup_ready(),"The next batch is ready for the combo")
+	await cook_soup(k,"",true)
+	await frames(65)
+	check(k.patron==combo_guest and k.walking==WORLD.Walk.ORDERING and k.model.delivered==RECIPE.SOUP and map.profile.get_stars()==10,"The customer waits for the sandwich without any partial payout")
+	tap_pad_a(k,"pot")
+	drag(k,"ladle","soup_bowl")
+	tap_pad_a(k,"soup_meal")
+	check(k.handoff==0 and map.profile.get_stars()==10,"Duplicate soup cannot resolve a combo")
+	tap_pad_a(k,"skillet")
+	await cook_and_serve(k,true)
+	check(k.model.ticket_closed and k.model.delivered==RECIPE.COMBO and map.profile.get_stars()==13,"Completing both items pays 3 Stars exactly once")
+	check(await next_order(k) and k.model.ticket==RECIPE.LEMONADE,"A lemonade customer joins the same shift")
+	await serve_lemonade(k,args[3] if args.size()>3 else "")
+	check(k.model.ticket_closed and map.profile.get_stars()==15,"A lemonade ticket pays 2 Stars")
 	k._settle()
 	var reloaded:=PROFILE.new(save_path)
-	check(reloaded.get_stars()==10,"Re-settling does not pay twice and pay survives reload")
-	check(reloaded.cafe_recipes()=={"grilled_cheese":true,"tomato_soup":true},"Each recipe's first completed order is remembered after reload")
+	check(reloaded.get_stars()==15,"Re-settling does not pay twice and pay survives reload")
+	check(reloaded.cafe_recipes()=={"grilled_cheese":true,"tomato_soup":true,"lemonade":true},"Each recipe's first completed order is remembered after reload")
 	event_key(KEY_ESCAPE)
 	player.position=Vector3(4.5,.04,-3.7)
 	event_key(KEY_E)
 	for candidate in room.fields.find_children("*","Button",true,false):
 		if candidate.text=="End shift": candidate.pressed.emit(); break
-	check(not k.active and map.profile.get_stars()==10,"Clocking out keeps the earned Stars with no extra payment")
+	check(not k.active and map.profile.get_stars()==15,"Clocking out keeps the earned Stars with no extra payment")
 	k.start_shift(false)
 	player.position=WORLD.WORK+Vector3.UP*.04
 	event_key(KEY_E)
 	check(await next_order(k,false),"A new shift's first customer arrives")
 	check(not k.glow.visible and not k.station_glow.visible,"A new shift does not turn the circles back on")
-	k.model.customer_since=k.model.time-RECIPE.ORDER_LIMIT
+	k.model.customer_since=k.model.time-k.model.ticket_limit()
 	await frames(3)
 	check(k.model.missed==1 and k.walking==WORLD.Walk.LEAVING,"The first customer actually leaves if their timer expires")
-	k.model.served=1
+	k.model.earned_stars=2
 	k._settle()
-	check(map.profile.get_stars()==10,"Practice never pays Stars")
-	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, shuffled orders, clickable stations, three-bowl prep-ahead batches, recipe-specific tutorial completion, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
+	check(map.profile.get_stars()==15,"Practice never pays Stars")
+	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, shuffled combo and lemonade orders, clickable stations, three-bowl prep-ahead batches, recipe-specific tutorial completion, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
 	quit(failed)
 
 func next_order(k: Node3D, require_new := true) -> bool:
@@ -298,7 +328,7 @@ func cook_and_serve(k: Node3D, controller := false) -> void:
 		button(k.point_for("plated"),false)
 	await frames(75)
 
-func cook_soup(k: Node3D, capture: String) -> void:
+func cook_soup(k: Node3D, capture: String, part_of_combo := false) -> void:
 	for id in ["tomatoes","pot","ladle","soup_bowl"]:
 		check(root.get_visible_rect().has_point(k.point_for(id)),"Camera shows soup tool "+id)
 	tap_pad_a(k,"pot")
@@ -314,4 +344,21 @@ func cook_soup(k: Node3D, capture: String) -> void:
 		check(root.get_texture().get_image().save_png(capture)==OK,"Rendered the finished tomato soup")
 	tap_pad_a(k,"soup_meal")
 	await frames(107)
-	check(k.order.text=="Thanks!" and k.assets.BowlSoup.visible and not k.model.soup_bowled,"Soup handoff consumes only the reserved bowl")
+	check(k.order.text.contains("Grilled cheese" if part_of_combo else "Thanks!") and k.assets.BowlSoup.visible and not k.model.soup_bowled,"Soup handoff consumes only the reserved bowl")
+
+func serve_lemonade(k: Node3D, capture: String) -> void:
+	check(root.get_visible_rect().has_point(k.point_for("pitcher")) and root.get_visible_rect().has_point(k.point_for("glass")),"The third station is in the prep camera: %s %s / %s" % [k.point_for("pitcher"),k.point_for("glass"),root.get_visible_rect()])
+	touch_drag(k,"pitcher","pitcher")
+	check(k.station==RECIPE.LEMONADE and k.station_glow.visible,"Tap the pitcher to select the drink station")
+	tap_pad_a(k,"lemon_meal")
+	check(k.handoff==0,"An empty glass cannot be served")
+	drag(k,"pitcher","pot")
+	check(not k.model.glass_full,"Aiming the pitcher at the pot does not fill the glass")
+	touch_drag(k,"pitcher","glass")
+	check(k.model.glass_full and k.assets.GlassLemonade.visible,"Pour directly into the glass, without a timer")
+	if not capture.is_empty() and DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(capture)==OK,"Rendered the lemonade at the drink station")
+	tap_pad_a(k,"lemon_meal")
+	await frames(215)
+	check(not k.model.glass_full and not k.station_glow.visible,"The first lemonade handoff removes its coaching circles")

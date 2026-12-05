@@ -58,7 +58,7 @@ func _valid(value: Dictionary) -> bool:
 		if not value.get(field) is Dictionary:
 			return false
 	for dish: Variant in value.cafe_recipes:
-		if dish not in ["grilled_cheese","tomato_soup"] or value.cafe_recipes[dish]!=true:
+		if dish not in ["grilled_cheese","tomato_soup","lemonade"] or value.cafe_recipes[dish]!=true:
 			return false
 	for field in ["fish","fish_discovered","reef_photos","furniture","deliveries","memberships"]:
 		if not value.get(field) is Array:
@@ -145,7 +145,7 @@ func save_cafe_progress(learned: Dictionary, earned: int) -> bool:
 	var amount:=clampi(earned,0,MAX_STARS-get_stars())
 	var current: Dictionary=_state.cafe_recipes
 	var merged:=current.duplicate()
-	for dish in ["grilled_cheese","tomato_soup"]:
+	for dish in ["grilled_cheese","tomato_soup","lemonade"]:
 		if learned.get(dish)==true: merged[dish]=true
 	if amount==0 and merged==current: return true
 	var next:=snapshot()
