@@ -112,6 +112,7 @@ position = Vector3(0, 24, 12)
 position = Vector3(0, 0, -125)
 
 [node name="LandingTarget" parent="Course/MeadowCenter" instance=ExtResource("target")]
+visible = false
 
 [node name="LandingArea" type="Area3D" parent="Course/MeadowCenter"]
 collision_layer = 0

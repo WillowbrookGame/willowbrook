@@ -424,6 +424,7 @@ func _return_to_town() -> void:
 func _on_deck() -> void:
 	atmosphere.reset_flight()
 	goals.set_route(-2)
+	landing_target.hide()
 	_edge.label.hide()
 	_attempt_lesson = -1
 	_armed_lesson = -1
@@ -448,6 +449,7 @@ func _launch(lesson := -1) -> void:
 	atmosphere.reset_flight()
 	atmosphere.play_cue("launch")
 	goals.set_route(-1 if lesson < 0 else (-2 if lesson == 0 else lesson - 1))
+	landing_target.visible = lesson == 0
 	goal_status.hide()
 	goal_status.add_theme_color_override("font_color", _progress_color)
 	state = State.FLYING
@@ -596,7 +598,10 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 		_glider_pose()
 		if stopped:
 			state = State.MEADOW
-			goals.score_landing(flight.position, landing_target.global_position)
+			if _attempt_lesson == 0:
+				goals.score_landing(flight.position, landing_target.global_position)
+			else:
+				goals.landing_text = "Nice landing!"
 			_set_hud(goals.landing_text + " Ready for another flight?", "Ride back up")
 			if _attempt_lesson >= 0:
 				var passed := goals.bullseye
@@ -867,6 +872,7 @@ func _open_instructor(copy: String, actions: Array, heading := "Skyhill Flight I
 func _leave_instructor(clear_arm := true) -> void:
 	if clear_arm:
 		_armed_lesson = -1
+	landing_target.visible = _armed_lesson == 0
 	_instructor.panel.hide()
 	prompt.show()
 	town_return.visible = _town_visit and state == State.DECK
