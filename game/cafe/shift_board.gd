@@ -1,6 +1,5 @@
 extends Control
 signal leave_requested
-signal regular_job_requested
 const SHIFT := preload("res://game/cafe/shift_model.gd")
 const INK := Color("#183e39")
 const GREEN := Color("#286356")
@@ -38,7 +37,6 @@ var _notice: Label
 var _recipe_row: BoxContainer
 var _help: Label
 var _start: Button
-var _legacy: Button
 var _exit: Button
 var _pause: Button
 var _tickets: Array[Button] = []
@@ -153,12 +151,10 @@ func _ready() -> void:
 	_start = _button("Start practice",16,44,GOLD,_start_or_resume,INK)
 	_start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(_start)
-	_legacy = _button("Regular job",16,44,GREEN,func(): regular_job_requested.emit())
-	footer.add_child(_legacy)
 	_help = _label("Tap or click  /  Arrows + Enter  /  D-pad + A  /  Esc or B pauses",13,MINT)
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	board.add_child(_help)
-	_all_controls.assign([_start,_legacy,_pause,_exit,_station[0],_station[1],_tickets[0],_tickets[1],_tickets[2]])
+	_all_controls.assign([_start,_pause,_exit,_station[0],_station[1],_tickets[0],_tickets[1],_tickets[2]])
 	resized.connect(func(): _layout(frame,contents))
 	_layout(frame,contents)
 	_refresh()
@@ -263,7 +259,6 @@ func _refresh() -> void:
 	_stage.text = ("GOAL MET" if model.served >= SHIFT.GOAL else "SHIFT COMPLETE") if model.finished else ("SHIFT PAUSED" if paused else "PRACTICE SHIFT  /  NO STARS AT STAKE")
 	_start.visible = not active
 	_start.text = "Resume shift" if paused else ("Play again" if model.finished else "Start practice")
-	_legacy.visible = not model.started
 	_exit.text = "Close"
 	_pause.visible = active
 	for i in 3:

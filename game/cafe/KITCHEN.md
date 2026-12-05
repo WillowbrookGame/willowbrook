@@ -11,7 +11,6 @@ The first customer waits while you learn. The next two orders have a patience
 timer. This practice does not modify saved Stars. Use mouse or touch to drag.
 On controller, move the kitchen pointer with the left stick and hold A to
 pick up an object; release A over the destination. Pause with B or Escape.
-The existing Cafe job and the original timing prototype are still available
-from **Job** and **Timing**.
+The original button-based timing prototype remains available from **Timing**.
 
     godot --headless --fixed-fps 60 --path . --quit-after 1800 -s res://game/cafe/test_cafe_kitchen.gd

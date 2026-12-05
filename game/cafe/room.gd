@@ -55,7 +55,6 @@ func _show_shift_menu() -> void:
 	_start_shift_button.grab_focus()
 	if _world.active: _button("End shift",func(): close_modal(); _world.end_shift())
 	_button("2D cooking practice",func(): close_modal(); _world.end_shift(); open_cafe_shift())
-	_button("Regular cafe job",func(): close_modal(); _world.end_shift(); _work_menu())
 
 func _start_world_shift() -> void:
 	close_modal()
@@ -69,7 +68,6 @@ func open_cafe_shift(timing_demo := false) -> void:
 	_shift = SHIFT_BOARD.new() if timing_demo else KITCHEN.new()
 	_shift_layer.add_child(_shift)
 	_shift.leave_requested.connect(close_modal)
-	_shift.regular_job_requested.connect(_show_regular_job)
 	if not timing_demo:
 		_shift.timing_requested.connect(_show_timing_practice)
 	host.set_zone_modal(true)
@@ -77,10 +75,6 @@ func open_cafe_shift(timing_demo := false) -> void:
 func _show_timing_practice() -> void:
 	close_modal()
 	open_cafe_shift(true)
-
-func _show_regular_job() -> void:
-	close_modal()
-	_work_menu()
 
 func is_modal_open() -> bool:
 	return (is_instance_valid(_world) and _world.focused) or is_instance_valid(_shift) or super.is_modal_open()

@@ -33,6 +33,8 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 					merged.merge(candidate,true)
 					if _valid(merged):
 						_state = merged
+						if _state.work.get("name") == "cafe":
+							_state.work = {} # Retired shift; leave earned Stars and history intact.
 						break
 
 

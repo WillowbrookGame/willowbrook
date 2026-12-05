@@ -42,16 +42,16 @@
       "sha256": "48fd7db8488317522672c455577a3c6a7abf3a90fb3d237b2189e1c1e61d4ce2"
     },
     "public/economy.js": {
-      "bytes": 1542,
-      "sha256": "f1f55ef9a4a1d46fcc1e9602b102589ed34537361d91de51404fd7f020e25c91"
+      "bytes": 1520,
+      "sha256": "9915ed4b7d18bc187ddd7627dd1524c201466db7e1f8e42ad67a2a297fbe834c"
     },
     "public/employers.js": {
-      "bytes": 1046,
-      "sha256": "3f454783f24062d6cec103a653f1df2f8b630f4e74f3753174831261499cc532"
+      "bytes": 987,
+      "sha256": "694d1a1c82460151f80eed777f0dc928d12c564a7aa39a24f37587861a939883"
     },
     "public/expanded-jobs.js": {
-      "bytes": 3304,
-      "sha256": "f72c5174881122843c16bd3ac5a044b347d8572032b16eb8de98a805e85cfa10"
+      "bytes": 3028,
+      "sha256": "c8be6ef032b55ea60f684577ea1b60764f5bd63d483449fb56607e154f011dca"
     },
     "public/furniture-catalog.js": {
       "bytes": 2728,
@@ -194,8 +194,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 56534,
-      "sha256": "3f645eed9d21fa4bcf1c049ce1056e68e6089c5a5979e0d02c3518497150c327"
+      "bytes": 56705,
+      "sha256": "2ba318d29f9df6d5fd1b7def7dcdc0649e6df7ee724337e538ef9fb47aca2fd9"
     }
   }
 }

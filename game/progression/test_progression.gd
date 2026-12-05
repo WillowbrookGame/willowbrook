@@ -59,7 +59,21 @@ func _run() -> void:
 	check(not profile.hire("park","town",Vector3.ZERO).ok,"Can't get hired away from employer")
 	check(profile.hire("park","town",Vector3(24,0,-26)).ok and profile.memberships().has("park"),"Mayor hires a qualified candidate")
 	check(profile.hire("delivery","store",Vector3(0,0,-1.8)).ok,"Shopkeeper can hire delivery without losing prior work")
-	check(profile.hire("cafe","cafe",Vector3(4.5,0,-3.7)).ok,"Indoor hire uses room-local coordinates")
+	var legacy_path := "user://retired-cafe-%s.cfg" % Time.get_ticks_usec()
+	var previous := Profile.new(legacy_path)
+	var legacy := previous.snapshot()
+	legacy.stars=12
+	legacy.memberships=["cafe"]
+	legacy.work={"name":"cafe","started":10.0,"step":0}
+	legacy.work_completed={"cafe":8.0}
+	legacy.starter.completed={"cafe":4.0}
+	check(previous.commit(legacy),"Write a legacy Cafe save fixture")
+	var restored := Profile.new(legacy_path)
+	check(not restored.active() and restored.get_stars()==12 and restored.starter_eligible()
+		and restored.snapshot().starter.completed.has("cafe") and restored.snapshot().work_completed.has("cafe"),
+		"Retired in-flight Cafe shift clears without losing Stars, hiring, or history")
+	check(not profile.hire("cafe","cafe",Vector3(4.5,0,-3.7)).ok,"The retired Cafe shift is no longer hireable")
+	check(profile.hire("vet","vet",Vector3(0,0,1.2)).ok,"Other indoor hires still use room-local coordinates")
 	_finish_park(profile,150.0)
 	_finish_park(profile,160.0)
 	check(profile.get_stars() == 11,"Entry pay is 3 per shift and hands-on shifts are repeatable right away")

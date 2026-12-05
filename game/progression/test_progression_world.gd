@@ -57,12 +57,12 @@ func _run() -> void:
 	for i in range(3):
 		var cost: int = costs[i]
 		profile.change_stars(cost)
-		ui.course_index = 8
+		ui.course_index = profile.job_names().find("park")
 		ui._library_menu(false)
 		var button := _find_button(ui.fields,"Pay remaining %d stars" % cost)
 		if not require(button != null and not button.disabled,"Tier %d pay button unavailable" % (i+1)): return
 		button.pressed.emit()
-		if not require(profile.get_stars() == 8 and profile.work_reward("park") == rewards[i] and profile.work_reward("cafe") == 3,"Tier %d tuition/pay was not applied just to this job" % (i+1)): return
+		if not require(profile.get_stars() == 8 and profile.work_reward("park") == rewards[i] and profile.work_reward("vet") == 3,"Tier %d tuition/pay was not applied just to this job" % (i+1)): return
 	ui.close_modal()
 	current.go_to_town()
 	await scene_changed

@@ -51,14 +51,15 @@ function defaults(p,homeCount=plots.length){
  if(p.pet!=='none'&&!p.ownedPets.includes(p.pet))p.ownedPets.push(p.pet);
  if(!p.work||typeof p.work!=='object'||Array.isArray(p.work))p.work={name:null,startedAt:null,completed:{}};
  if(!p.work.completed||typeof p.work.completed!=='object'||Array.isArray(p.work.completed))p.work.completed={};
- p.work.completed=Object.fromEntries(Object.keys(workDefinitions).filter(name=>Number.isFinite(p.work.completed[name])&&p.work.completed[name]>=0).map(name=>[name,p.work.completed[name]]));
+ // Preserve retired Cafe history and class payments without making the job playable.
+ p.work.completed=Object.fromEntries([...Object.keys(workDefinitions),'cafe'].filter(name=>Number.isFinite(p.work.completed[name])&&p.work.completed[name]>=0).map(name=>[name,p.work.completed[name]]));
  if(typeof p.work.name!=='string'||!Object.hasOwn(workDefinitions,p.work.name)||!Number.isFinite(p.work.startedAt)||p.work.startedAt<0){p.work.name=null;p.work.startedAt=null;}
- const memberships=new Set((Array.isArray(p.jobMembership)?p.jobMembership:[]).filter(name=>typeof name==='string'&&Object.hasOwn(workDefinitions,name)));
+ const memberships=new Set((Array.isArray(p.jobMembership)?p.jobMembership:[]).filter(name=>typeof name==='string'&&(name==='cafe'||Object.hasOwn(workDefinitions,name))));
  for(const name of Object.keys(p.work.completed))memberships.add(name);
  if(p.work.name!==null)memberships.add(p.work.name);
  p.jobMembership=[...memberships];p.hasJob=p.hasJob===true||p.jobMembership.length>0;
  const oldClasses=p.classes&&typeof p.classes==='object'&&!Array.isArray(p.classes)?p.classes:{};
- p.classes=Object.fromEntries(Object.keys(workDefinitions).map(name=>{const old=oldClasses[name],tier=Number.isInteger(old?.tier)&&old.tier>=0&&old.tier<=3?old.tier:0,paid=tier<3&&Number.isSafeInteger(old?.paid)&&old.paid>=0&&old.paid<classTiers[tier].cost?old.paid:0;return [name,{tier,paid}];}));
+ p.classes=Object.fromEntries([...Object.keys(workDefinitions),...(Object.hasOwn(oldClasses,'cafe')?['cafe']:[])].map(name=>{const old=oldClasses[name],tier=Number.isInteger(old?.tier)&&old.tier>=0&&old.tier<=3?old.tier:0,paid=tier<3&&Number.isSafeInteger(old?.paid)&&old.paid>=0&&old.paid<classTiers[tier].cost?old.paid:0;return [name,{tier,paid}];}));
  if(!Array.isArray(p.classReceipts))p.classReceipts=[];
  if(p.mortgage===undefined)p.mortgage=null;
  if(p.mortgageHistory===undefined)p.mortgageHistory=[];

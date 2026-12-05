@@ -14,8 +14,9 @@ when you step away. The shift is local practice and does not affect Stars.
 
 Use mouse or touch to drag, or move the controller cursor with the left stick
 while holding A. Escape, B, or **Step away** restores the normal walking view
-in the same spot. The original Cafe job and 2D prototype are still in the
-barista menu.
+in the same spot. The old paid Cafe job is retired. The 2D cooking prototype
+remains in the barista menu and the town's separate cafe starter activity is
+unchanged.
 
 The counter kit is modeled with Blender and checked into the repo as GLB.
 To regenerate it, run `blender --background --factory-startup --python game/cafe/kitchen_art/build_kitchen.py`.

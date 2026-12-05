@@ -47,11 +47,8 @@ func _run() -> void:
 		var fixture: Node3D = art.get_node(key)
 		if not expect(_hit(space,fixture.global_position) == fixture.get_node("SolidBody"),"A Cafe fixture is missing its collider: "+key): return
 	if not expect(art.has_node("FrontLeftTable/FrontLeftCoffee/Model") and art.has_node("PastryCounter/MiddlePastry/Model") and art.has_node("MenuBoard/MenuBoardText"),"Food props or menu text are not attached to their fixture"): return
-	var stations: Node3D = art.get_node("JobStations")
-	if not expect(stations.get_child_count() == 4 and room.job_art.props.size() == 4 and room.job_art.starter_markers.size() == 2,"Cafe work/starter stations missing or duplicated"): return
-	for row: Dictionary in room.job_art.props.values():
-		var station := row.ring.get_parent() as Node3D
-		if not expect(station.get_parent() == stations and not row.ring.visible and _hit(space,station.global_position) == station.get_node("TableBody"),"Cafe station collider or idle state is incorrect"): return
+	if not expect(not art.has_node("JobStations") and room.job_art.props.is_empty() and room.job_art.starter_markers.size() == 2,"Retire the original Cafe tables without removing starter quest markers"): return
+	if not expect(is_instance_valid(room._world.assets.PrepCounter) and is_instance_valid(room._world.assets.ServiceCounter),"The new physical kitchen is present"): return
 	var edited := "--relocated" in OS.get_cmdline_user_args()
 	var seat: Node3D = art.get_node("FrontLeftInnerChair")
 	if not expect(seat.position.is_equal_approx(MOVED_CHAIR if edited else CHAIR_ORIGIN),"Expected Cafe chair placement not loaded"): return
@@ -71,7 +68,7 @@ func _run() -> void:
 	if not expect(map.changing,"Cafe exit did not return to Town"): return
 	await scene_changed
 	if not expect(current_scene.player.position.is_equal_approx(door+Vector3(0,.04,-2.0)),"Cafe Town return moved"): return
-	print("PASS: Cafe doors, eight seats, cushion/facing, furniture, four colliding job tables, and idle markers.")
+	print("PASS: Cafe doors, eight seats, cushion/facing, furniture, new kitchen, retired job stations, and starter markers.")
 	quit(0)
 
 func _hit(space: PhysicsDirectSpaceState3D, point: Vector3) -> Object:

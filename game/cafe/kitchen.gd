@@ -1,6 +1,5 @@
 extends Control
 signal leave_requested
-signal regular_job_requested
 signal timing_requested
 
 const RECIPE := preload("res://game/cafe/kitchen_recipe.gd")
@@ -24,7 +23,7 @@ const DEEP := Color("#182f2d")
 const INK := Color("#273d34")
 const DRAGS := ["butter","cheese","lid","spatula","sandwich","plated"]
 const DROPS := ["board","skillet","plate","scrap","serve"]
-const BUTTONS := ["pause","old","job","close"]
+const BUTTONS := ["pause","old","close"]
 const WIDE := {
 	"board": Rect2(239,296,213,187), "skillet": Rect2(496,288,233,173),
 	"plate": Rect2(804,303,181,157), "scrap": Rect2(899,471,93,79),
@@ -310,7 +309,6 @@ func _end_drag() -> void:
 			"again": model.reset()
 			"close": leave_requested.emit()
 			"old": timing_requested.emit()
-			"job": regular_job_requested.emit()
 	elif not _held.is_empty() and not paused:
 		var target := _drop_target(_pointer)
 		if model.drop(_held,target):

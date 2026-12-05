@@ -1,8 +1,8 @@
 # Sunny Cafe practice shift
 
-Talk to the barista at Sunny Cafe, choose **Timing**, then choose **Start practice**. The original
-Cafe job is still available under **Regular job**. This prototype does not award
-or spend saved Stars and does not require a multiplayer account.
+Talk to the barista at Sunny Cafe, choose **2D cooking practice**, then
+**Timing** and **Start practice**. This prototype does not award or spend
+saved Stars and does not require a multiplayer account.
 
 - Start grilled cheese or tomato soup. Both stations can cook at the same time.
 - Plate a dish while it is ready, then select a matching customer ticket.

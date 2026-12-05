@@ -36,15 +36,6 @@
       "durationMs": 8000,
       "cooldownMs": 60000
     },
-    "cafe": {
-      "x": 16,
-      "z": 24,
-      "business": "cafe",
-      "route": false,
-      "reward": 3,
-      "durationMs": 8000,
-      "cooldownMs": 60000
-    },
     "store": {
       "x": -16,
       "z": 24,
@@ -211,51 +202,6 @@
           "interiorBusiness": "salon",
           "durationMs": 2000,
           "kind": "customer"
-        }
-      ]
-    },
-    "cafe": {
-      "title": "Cafe order shift",
-      "station": {
-        "id": "work-start-cafe",
-        "label": "Collect the cafe order tray",
-        "x": 16,
-        "z": 27.5,
-        "radius": 1.8,
-        "interiorBusiness": "cafe",
-        "durationMs": 0,
-        "kind": "tray"
-      },
-      "tasks": [
-        {
-          "id": "collect-plate",
-          "label": "Collect a clean plate",
-          "x": 14,
-          "z": 20.8,
-          "radius": 1.8,
-          "interiorBusiness": "cafe",
-          "durationMs": 2000,
-          "kind": "plate"
-        },
-        {
-          "id": "add-muffin",
-          "label": "Put a muffin on the plate",
-          "x": 18,
-          "z": 20.8,
-          "radius": 1.8,
-          "interiorBusiness": "cafe",
-          "durationMs": 2000,
-          "kind": "muffin"
-        },
-        {
-          "id": "serve-order",
-          "label": "Serve the order at the window table",
-          "x": 18.7,
-          "z": 27.6,
-          "radius": 1.8,
-          "interiorBusiness": "cafe",
-          "durationMs": 2000,
-          "kind": "tray"
         }
       ]
     },
@@ -809,14 +755,6 @@
       "interiorBusiness": "store",
       "radius": 1.7
     },
-    "cafe": {
-      "id": "cafe",
-      "label": "Cafe host",
-      "x": 20.5,
-      "z": 20.3,
-      "interiorBusiness": "cafe",
-      "radius": 1.7
-    },
     "salon": {
       "id": "salon",
       "label": "Salon receptionist",
@@ -856,7 +794,6 @@
     "bank": "bank",
     "vet": "vet",
     "library": "library",
-    "cafe": "cafe",
     "salon": "salon",
     "nursery": "nursery",
     "park": "park",

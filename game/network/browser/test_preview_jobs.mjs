@@ -75,6 +75,10 @@ for(const name of ['cafe','store','park']){
 }
 assert.equal(p.profile.stars,5);
 assert.equal(state().eligible,true);
+assert.ok(!state().available.some(m=>m.job==='cafe'&&m.kind!=='starter'),'Only the Cafe starter still appears');
+move({zone:'cafe',x:4.5,z:-3.7});
+assert.ok(action('hire','cafe').error,'The old Cafe cannot hire even after completing starters');
+assert.equal(store.work(p.profile,'cafe','start',{x:16,z:27.5,interiorBusiness:'cafe'},now),'Choose a town job');
 let deterministic=0;
 for(const name of [...Object.keys(jobTaskRules.workTaskDefinitions),'delivery']){
  const hire=offer('hire',name);assert.ok(hire,name);
@@ -96,6 +100,19 @@ for(const name of [...Object.keys(jobTaskRules.workTaskDefinitions),'delivery'])
  assert.equal(state().current,null);
 }
 assert.equal(second.profile.stars,0);
+second.profile.stars=9;
+second.profile.jobMembership=['cafe'];
+second.profile.work={name:'cafe',startedAt:now,completed:{cafe:42},taskRun:{id:'legacy-cafe',step:0,pending:null}};
+second.profile.classes.cafe={tier:1,paid:17};
+second.profile.starter.completed.cafe=47;
+store.save();
+const restored=makeStore(file).auth({type:'resume',session:second.session}).profile;
+assert.equal(restored.work.name,null,'A saved retired shift does not block the next job');
+assert.equal(restored.work.taskRun,null);
+assert.equal(restored.work.completed.cafe,42);
+assert.equal(restored.classes.cafe.paid,17);
+assert.equal(restored.starter.completed.cafe,47);
+assert.equal(restored.stars,9);
 const afterPaid=p.profile.stars;
 move(offer('starter','park'));expectOK(action('interact','park'));
 const priorTask=state().current;
