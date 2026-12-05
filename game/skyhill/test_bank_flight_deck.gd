@@ -79,6 +79,32 @@ func run() -> void:
 	check(lift.riding and player.global_position.y < 11.8 and player.global_position.y > 0.1, "Passenger cabin descends continuously")
 	await pause(3.25)
 	check(not lift.riding and lift._row[5] == 0 and player.global_position.y < .3, "Passenger can get back to street")
+	# Try normal jumping controls at each roof edge with the cabin no longer docked.
+	var sides := [
+		[Vector3(0, 12.13, 3.02), Vector2(0, 1), 1, "south rail"],
+		[Vector3(0, 12.13, -3.03), Vector2(0, -1), 1, "north rail"],
+		[Vector3(-2.80, 12.13, 0), Vector2(-1, 0), 0, "west rail"],
+		[Vector3(2.8, 12.13, -2.1), Vector2(1, 0), 0, "east rail"],
+		[Vector3(2.99, 12.13, .26), Vector2(1, 0), 0, "undocked shaft"],
+		[Vector3(2.8, 12.13, 3.06), Vector2(1, 1).normalized(), 1, "corner"],
+	]
+	town.look_yaw = 0.0
+	player.rotation.y = 0.0
+	for side in sides:
+		player.global_position = lift.to_global(side[0])
+		player.velocity = Vector3.ZERO
+		await pause(.09)
+		var start_y: float = player.global_position.y
+		var apex := start_y
+		player.gamepad_motion = side[1]
+		player.request_jump()
+		for i in 56:
+			await physics_frame
+			apex = maxf(apex, player.global_position.y)
+		player.gamepad_motion = Vector2.ZERO
+		var local: Vector3 = lift.to_local(player.global_position)
+		check(apex - start_y > 1.46, "Test jumped above the visible railing at " + side[3])
+		check(local.y > 11.7 and absf(local.x) < 3.86 and absf(local.z) < 4.09, "Roof containment holds at " + side[3])
 	player.global_position = lift.roof.global_position
 	await pause(.2)
 	press(KEY_E)

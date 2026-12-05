@@ -35,6 +35,8 @@ func _build_town() -> void:
 
 
 func _build_town_features(hud: CanvasLayer) -> void:
+	# Roof jump guards affect the player but not the camera sweep.
+	player.set_collision_mask_value(3, true)
 	flight_deck.setup(self, player, hud)
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):

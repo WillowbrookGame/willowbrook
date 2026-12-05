@@ -153,6 +153,21 @@ size = Vector3(0.30, 1.30, 0.25)
 [sub_resource type="BoxShape3D" id="ShapeRoofPost"]
 size = Vector3(0.30, 1.30, 0.25)
 
+[sub_resource type="BoxShape3D" id="VaultSide"]
+size = Vector3(0.18, 2.0, 8.12)
+
+[sub_resource type="BoxShape3D" id="VaultFront"]
+size = Vector3(7.48, 2.0, 0.18)
+
+[sub_resource type="BoxShape3D" id="VaultEastSouth"]
+size = Vector3(0.18, 2.0, 2.62)
+
+[sub_resource type="BoxShape3D" id="VaultEastNorth"]
+size = Vector3(0.18, 2.0, 3.3)
+
+[sub_resource type="BoxShape3D" id="RoofGateShape"]
+size = Vector3(0.12, 3.6, 2.25)
+
 [node name="BankFlightDeck" type="Node3D"]
 script = ExtResource("flight_deck")
 
@@ -332,11 +347,35 @@ font_size = 38
 pixel_size = 0.004
 outline_size = 8
 
+[node name="JumpGuards" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="West" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(-3.69, 14.48, 0)
+shape = SubResource("VaultSide")
+
+[node name="North" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(0, 14.48, -3.98)
+shape = SubResource("VaultFront")
+
+[node name="South" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(0, 14.48, 3.98)
+shape = SubResource("VaultFront")
+
+[node name="EastSouth" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(3.69, 14.48, 2.68)
+shape = SubResource("VaultEastSouth")
+
+[node name="EastNorth" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(3.69, 14.48, -2.38)
+shape = SubResource("VaultEastNorth")
+
 [node name="RoofShaftGate" type="StaticBody3D" parent="."]
-position = Vector3(3.87, 13.21, 0.26)
+position = Vector3(3.87, 13.87, 0.26)
 
 [node name="Collision" type="CollisionShape3D" parent="RoofShaftGate"]
-shape = SubResource("DoorBlock")
+shape = SubResource("RoofGateShape")
 
 [node name="Cabin" type="AnimatableBody3D" parent="."]
 position = Vector3(4.8, 0.06, 0.26)
