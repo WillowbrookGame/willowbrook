@@ -557,6 +557,16 @@ func in_meadow(point: Vector3) -> bool:
 	var local := meadow.to_local(point)
 	return absf(local.x) <= landing_bounds.size.x * 0.5 and absf(local.z) <= landing_bounds.size.z * 0.5
 
+# Match the mown strip in art/build_skyhill_art.py, not the entire safe meadow.
+func on_runway(point: Vector3) -> bool:
+	var local := meadow.to_local(point)
+	if local.z < -43.0 or local.z > 41.0:
+		return false
+	var segment := floorf((local.z + 43.0) / 6.0)
+	var near_z := -43.0 + segment * 6.0
+	var center := lerpf(0.55 * sin(near_z * 0.12), 0.55 * sin((near_z + 6.0) * 0.12), (local.z - near_z) / 6.0)
+	return absf(local.x - center) <= 4.0
+
 func _physics_process(delta: float) -> void:
 	if _network_modal:
 		return
@@ -596,8 +606,15 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 			goals.score_landing(flight.position, landing_target.global_position)
 			_set_hud(goals.landing_text + " Ready for another flight?", "Ride back up")
 			if _attempt_lesson >= 0:
-				var passed := goals.bullseye if _attempt_lesson == 0 else goals.route_complete(_attempt_lesson - 1)
-				var detail := "Aim for a full stop inside the bullseye." if _attempt_lesson == 0 else "Fly through every ring in order before landing safely."
+				var passed := goals.bullseye
+				var detail := "Aim for a full stop inside the bullseye."
+				if _attempt_lesson > 0:
+					var rings_complete := goals.route_complete(_attempt_lesson - 1)
+					passed = rings_complete and on_runway(flight.runout_start) and on_runway(flight.position)
+					if rings_complete:
+						detail = "You got every ring! Now touch down and come to a stop on the marked runway."
+					else:
+						detail = "Fly through every ring in order, then land on the marked runway."
 				_record_test(passed, detail)
 				prompt.text = goals.landing_text + " Heading back to the instructor..."
 				action.hide()
@@ -743,7 +760,7 @@ func _flight_instructions() -> String:
 		return controls + "\nLand and come to a stop in the bullseye."
 	if _attempt_lesson > 0:
 		var route: int = _attempt_lesson - 1
-		return controls + "\n%s: %d/%d rings. Finish with a safe meadow landing." % [LICENSE.LESSONS[_attempt_lesson], goals.next[route], goals.routes[route].size()]
+		return controls + "\n%s: %d/%d rings. Land and stop on the marked runway." % [LICENSE.LESSONS[_attempt_lesson], goals.next[route], goals.routes[route].size()]
 	match _last_lift:
 		lift_zone: return controls + "\nEast ridge next. Circle there to climb, or follow the windsocks to land."
 		ridge_lift: return controls + "\nCircle to climb, then cross to the west ridge."
@@ -840,8 +857,8 @@ func _make_lift_cue() -> AudioStreamWAV:
 func _lesson_intro(lesson: int) -> String:
 	match lesson:
 		0: return "First, glide straight down to the meadow. Come to a full stop inside the bullseye. No rings on this one."
-		1: return "Follow all six teal rings in order, then land safely in the meadow."
-		_: return "Ready for the long run? Follow all eight gold rings in order. Use the rising air along the ridge, then land safely."
+		1: return "Follow all six teal rings in order, then touch down and stop on the marked runway."
+		_: return "Ready for the long run? Follow all eight gold rings in order. Use the rising air along the ridge, then touch down and stop on the marked runway."
 
 func _open_instructor(copy: String, actions: Array) -> void:
 	walker.velocity = Vector3.ZERO

@@ -3,6 +3,9 @@ extends RefCounted
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const DURATION := 1.8
 const RATE := 22050
+# Kenney's one-bone arm is modeled sideways. This is the center of the fist
+# in the right arm's bind space, in unscaled avatar units.
+const PALM_GRIP := Vector3(-0.26, 0.0, 0.073)
 const NOTES := [
 	[0.00, 523.25, 0.21, 0.25],
 	[0.13, 659.25, 0.23, 0.24],
@@ -21,15 +24,31 @@ var animation: AnimationPlayer
 var base_rotation := 0.0
 var base_fov := 0.0
 var card: Node3D
+var grip_bone := -1
+var grip_offset := Vector3.ZERO
+var jointed := false
 var banner: Label
 static var _jingle: AudioStreamWAV
 
 func start(walker: CharacterBody3D, camera: Camera3D, hud: CanvasLayer) -> void:
 	model = walker.body.get_child(0) as Node3D
-	skeleton = model.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
-	animation = AVATARS.animator(model)
-	if skeleton == null or animation == null or skeleton.find_bone("arm-right") < 0:
+	var rigs := model.find_children("*", "Skeleton3D", true, false)
+	if rigs.is_empty():
 		return
+	skeleton = rigs.front() as Skeleton3D
+	animation = AVATARS.animator(model)
+	var arm := skeleton.find_bone("arm-right")
+	if animation == null or arm < 0:
+		return
+	var wrist := skeleton.find_bone("wrist-right")
+	var elbow := skeleton.find_bone("elbow-right")
+	jointed = wrist >= 0 and elbow >= 0 and skeleton.find_bone("wrist-left") >= 0
+	grip_bone = wrist if jointed else arm
+	grip_offset = PALM_GRIP
+	if jointed:
+		var wrist_rest := skeleton.get_bone_global_rest(wrist)
+		var forearm := (wrist_rest.origin - skeleton.get_bone_global_rest(elbow).origin).normalized()
+		grip_offset = wrist_rest.basis.inverse() * forearm * 0.015
 	active = true
 	elapsed = 0.0
 	base_rotation = walker.body.global_rotation.y
@@ -39,22 +58,26 @@ func start(walker: CharacterBody3D, camera: Camera3D, hud: CanvasLayer) -> void:
 	animation.stop()
 	var body := MeshInstance3D.new()
 	var shape := BoxMesh.new()
-	shape.size = Vector3(0.42, 0.26, 0.025)
+	shape.size = Vector3(0.16, 0.10, 0.008)
 	body.mesh = shape
 	var foil := StandardMaterial3D.new()
 	foil.albedo_color = Color("#ffd56b")
 	foil.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	body.material_override = foil
-	card = body
-	walker.add_child(card)
+	# The pivot is inside the hand. Only the card's facing can swivel around
+	# it; the gripped edge doesn't move independently of the skinned model.
+	card = Node3D.new()
+	skeleton.add_child(card)
+	card.add_child(body)
+	body.position = Vector3(0.0, 0.050, -0.020)
 	var lettering := Label3D.new()
 	lettering.text = "SKYHILL\nFLIGHT LICENSE"
-	lettering.position.z = 0.017
+	lettering.position.z = 0.005
 	lettering.font_size = 28
-	lettering.pixel_size = 0.0025
+	lettering.pixel_size = 0.00080
 	lettering.modulate = Color("#1c4445")
 	lettering.outline_size = 0
-	card.add_child(lettering)
+	body.add_child(lettering)
 	banner = Label.new()
 	banner.text = "Flight license earned!"
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -88,24 +111,18 @@ func step(delta: float, camera: Camera3D) -> void:
 		animation.play("idle")
 		return
 	skeleton.reset_bone_poses()
-	if skeleton.find_bone("wrist-right") >= 0 and skeleton.find_bone("elbow-right") >= 0 and skeleton.find_bone("wrist-left") >= 0:
+	if jointed:
 		_reach_for_deck("left", Vector3(0.03, 0.25, -0.37), 1.0)
 		_reach_for_deck("right", Vector3(lerpf(0.20, 0.37, lift), lerpf(0.39, 1.50, lift), lerpf(0.63, 0.52, lift)), 1.0)
-		var wrist := skeleton.get_bone_global_pose(skeleton.find_bone("wrist-right")).origin
-		var elbow := skeleton.get_bone_global_pose(skeleton.find_bone("elbow-right")).origin
-		card.global_position = skeleton.to_global(wrist + (wrist - elbow).normalized() * 0.035) + Vector3.UP * 0.075
 	else:
-		# Town's original avatar presets have a single bone for the entire arm.
-		# Use the same raise timing and let the hand follow the one-bone arc.
-		var arm := skeleton.find_bone("arm-right")
-		var shoulder := skeleton.get_bone_global_pose(arm)
-		var hand_world := model.global_basis.orthonormalized() * Vector3(-0.54, lerpf(-0.8, 1.0, lift), 0.50).normalized()
-		var to_local := skeleton.global_basis.orthonormalized().inverse()
-		var rotate := Quaternion((to_local * Vector3.DOWN).normalized(), (to_local * hand_world).normalized())
-		shoulder.basis = Basis(rotate) * shoulder.basis
-		skeleton.set_bone_global_pose(arm, shoulder)
-		card.global_position = skeleton.to_global(shoulder.origin) + hand_world * 0.53 + Vector3.UP * lerpf(0.08, 0.23, lift)
-	card.global_basis = Basis.looking_at(camera.global_position - card.global_position, Vector3.UP, true)
+		var shoulder := skeleton.get_bone_global_pose(grip_bone)
+		var rest_direction := (shoulder.basis * grip_offset).normalized()
+		var desired := (skeleton.global_basis.inverse() * model.global_basis * Vector3(lerpf(-0.54, -0.72, lift), lerpf(-0.8, 1.55, lift), lerpf(0.54, 0.28, lift))).normalized()
+		shoulder.basis = Basis(Quaternion(rest_direction, desired)) * shoulder.basis
+		skeleton.set_bone_global_pose(grip_bone, shoulder)
+	var grip := skeleton.get_bone_global_pose(grip_bone) * grip_offset
+	var facing := skeleton.to_local(camera.global_position) - grip
+	card.transform = Transform3D(Basis.looking_at(facing, Vector3.UP, true), grip)
 	var size := camera.get_viewport().get_visible_rect().size
 	camera.fov = base_fov - (10.0 if size.x >= size.y * 0.8 else 0.0) * lift
 	banner.modulate.a = smoothstep(0.18, 0.44, elapsed) * (1.0 - smoothstep(1.47, DURATION, elapsed))

@@ -43,7 +43,7 @@ func fly_ridge(scene: Node3D) -> void:
 			return
 		var id: int = scene.goals.next[1]
 		var landing: bool = scene.goals.route_complete(1)
-		var target: Vector3 = scene.meadow.global_position if landing else scene.goals.routes[1][id].global_position
+		var target: Vector3 = scene.meadow.global_position + Vector3(0.0, 0.0, 21.0) if landing else scene.goals.routes[1][id].global_position
 		if id == 5:
 			target += Vector3(-12.0, 0.0, -14.0)
 		var offset: Vector3 = target - scene.flight.position
@@ -53,7 +53,7 @@ func fly_ridge(scene: Node3D) -> void:
 		var steer := clampf(angle_difference(yaw, scene.flight.heading) * 3.0, -1.0, 1.0)
 		var pitch := clampf(offset.y / 5.0, -1.0, 1.0)
 		if landing:
-			pitch = -.85 if absf(offset.y) > 12.0 else -.35
+			pitch = -.50 if absf(offset.y) > 12.0 else -.35
 			if scene.flight.position.y < 15.0:
 				steer = clampf(steer, -.40, .40)
 		scene.step_flight(DT, steer, pitch)
@@ -141,7 +141,34 @@ func run() -> void:
 	other_park.free()
 	land(scene)
 	scene._physics_process(1.70)
-	check(captions(scene) == ["Try again", "Walk away"], "A safe landing without the rings fails the test")
+	check(captions(scene) == ["Try again", "Walk away"], "A runway landing without the rings fails the test")
+	press_first(scene)
+	launch(scene)
+	scene.goals.next[0] = scene.goals.routes[0].size()
+	land(scene, 12.0)
+	check(scene.state == scene.State.MEADOW and not scene._result.passed, "All rings and a clean landing in the grass do not pass")
+	scene._physics_process(1.70)
+	check(scene._instructor.message.text.contains("marked runway"), "Instructor explains what to do after an off-runway landing")
+	press_first(scene)
+	launch(scene)
+	scene.goals.next[0] = scene.goals.routes[0].size()
+	scene.flight.heading = -PI / 2.0
+	scene.flight.speed = 10.0
+	scene._land(scene.meadow.global_position)
+	scene.step_flight(1.3, 0.0)
+	check(scene.on_runway(scene.flight.runout_start) and not scene.on_runway(scene.flight.position) and not scene._result.passed,
+		"Touchdown on the runway but stopping outside it does not pass")
+	scene._physics_process(1.70)
+	press_first(scene)
+	launch(scene)
+	scene.goals.next[0] = scene.goals.routes[0].size()
+	scene.flight.heading = PI / 2.0
+	scene.flight.speed = 10.0
+	scene._land(scene.meadow.global_position + Vector3(7.0, 0.0, 0.0))
+	scene.step_flight(1.3, 0.0)
+	check(not scene.on_runway(scene.flight.runout_start) and scene.on_runway(scene.flight.position) and not scene._result.passed,
+		"Rolling onto the runway after touching down outside it does not pass")
+	scene._physics_process(1.70)
 	press_first(scene)
 	launch(scene)
 	for i in 1800:
@@ -152,9 +179,10 @@ func run() -> void:
 			target_yaw = atan2(-offset.x, maxf(6.0, -offset.z))
 		var steer := clampf(angle_difference(target_yaw, scene.flight.heading) * 3.0, -.45, .45)
 		scene.step_flight(DT, steer)
+	print("Easy touchdown/stop: ", scene.flight.runout_start, " / ", scene.flight.position)
 	check(scene.state == scene.State.MEADOW and scene.goals.route_complete(0), "Actual flight through the easy rings can pass")
 	scene._physics_process(1.70)
-	check(captions(scene) == ["Fly it again", "Next: Ridge Rings", "Walk away"], "A full easy trail and safe landing advances")
+	check(captions(scene) == ["Fly it again", "Next: Ridge Rings", "Walk away"], "A full easy trail and runway landing advances")
 	check(PROGRESS.new("test", path).passed == 2, "Second pass survives reload")
 	scene._leave_instructor()
 	scene._talk_to_instructor()
@@ -162,17 +190,24 @@ func run() -> void:
 	launch(scene)
 	check(scene.goals.active_route == 1 and scene.goals.routes[1][0].visible and not scene.goals.routes[0][0].visible, "Only the long course appears for the final flight")
 	fly_ridge(scene)
-	check(scene.state == scene.State.MEADOW and scene.goals.route_complete(1), "Actual flight completes all eight ridge rings and lands safely")
+	print("Ridge touchdown/stop: ", scene.flight.runout_start, " / ", scene.flight.position)
+	check(scene.state == scene.State.MEADOW and scene.goals.route_complete(1), "Actual flight completes all eight ridge rings and lands on the runway")
 	check(not scene._license.licensed and scene._license.passed == 3, "Final pass saved before the deck presentation")
 	scene._physics_process(1.70)
 	check(scene._license.licensed and scene._celebration.active, "Instructor awards the license with a presentation")
 	if not scene._celebration.active:
 		quit(maxi(errors, 1))
 		return
-	var first_y: float = scene._celebration.card.global_position.y
-	scene._process(0.5)
-	check(scene._celebration.card.global_position.y > first_y and scene._celebration.banner.modulate.a > 0.9, "Skate-style animation raises the license with the level-up banner")
-	scene._process(1.5)
+	var celebration = scene._celebration
+	var first_y: float = celebration.card.global_position.y
+	for frame in 104:
+		scene._process(DT)
+		var hand: Vector3 = celebration.skeleton.get_bone_global_pose(celebration.grip_bone) * celebration.grip_offset
+		check(celebration.card.position.distance_to(hand) < 0.00001, "The license grip follows the hand exactly throughout the animation")
+		if frame == 29:
+			check(celebration.card.global_position.y > first_y + 0.50 and celebration.banner.modulate.a > 0.9,
+				"Skate-style animation raises the license with the level-up banner")
+	scene._process(0.2)
 	check(not scene._celebration.active and scene._instructor.message.text.contains("earned your Willowbrook"), "Controls return with the congratulatory dialogue")
 	check(PROGRESS.new("test", path).licensed, "The license persists on reload")
 	scene._leave_instructor()
