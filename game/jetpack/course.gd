@@ -20,7 +20,7 @@ const GATES := [Vector3(0,4.2,-13), Vector3(4,7.8,-23.5), Vector3(-3,5.6,-33)]
 const MAIN := Rect2(-17,-21,34,34)
 const REMOTE := Rect2(-15,-53,30,21)
 const LAND_RADIUS := 2.05
-const PAD_HOP_RADIUS := 2.30
+const PAD_HOP_RADIUS := 2.60 # Includes the painted rim and a little room for the pilot's boots.
 const PAD_HOP_CLEARANCE := .65
 const CEILING := 23.0
 const GRAVITY := 9.8
@@ -105,6 +105,10 @@ func step(delta: float, move: Vector2, burn: bool) -> void:
 	elif position.y < -6.0:
 		fail("You dropped below the ridge. Save a short burst for your approach.")
 	elif position.y <= 0.0 and before.y >= 0.0 and platform(position):
+		if lesson == 2 and before.y > 0.0:
+			# Judge where the pilot touches the ground, not the rest of their
+			# movement during that frame (which can carry them off the rim).
+			position = before.lerp(position,before.y / (before.y - position.y))
 		position.y = 0.0
 		if airborne:
 			_touchdown()
@@ -153,8 +157,8 @@ func _touchdown() -> void:
 				if _at(PAD_A,PAD_HOP_RADIUS):
 					stage = 1
 					_pad_a_departed = false
-				else:
-					fail("Land on Pad A first.")
+				elif not _at(HOME,PAD_HOP_RADIUS):
+					fail("That was outside Pad A. Aim for the marked pad on the left.")
 				return
 			if _at(PAD_A,PAD_HOP_RADIUS):
 				_pad_a_departed = false
