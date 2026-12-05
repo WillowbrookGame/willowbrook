@@ -69,7 +69,10 @@ func run() -> void:
 	scene._license = PROGRESS.new("test", path)
 	check(scene._license.passed == 0 and not scene._license.can_try(1), "New profile has only lesson one available")
 	launch(scene)
-	check(scene.state == scene.State.DECK and scene.prompt.text.contains("Talk to the instructor"), "Trying the glider before talking is blocked")
+	check(scene.state == scene.State.DECK and scene._instructor.panel.visible and scene._instructor.message.text.contains("Talk to the flight instructor"), "Trying the glider before talking opens an explanatory popup")
+	check(captions(scene) == ["Got it"] and scene._celebration.active == false, "The popup offers dismissal, not lesson enrollment")
+	press_first(scene)
+	check(not scene._instructor.panel.visible and scene._armed_lesson == -1 and scene.action.visible, "Dismissing the popup restores deck controls without unlocking the glider")
 	scene.walker.global_position = scene._instructor.actor.global_position
 	scene._action()
 	check(scene._instructor.panel.visible and scene._instructor.message.text.contains("three flight tests"), "Instructor introduces the training")

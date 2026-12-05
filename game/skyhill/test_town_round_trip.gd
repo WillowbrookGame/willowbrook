@@ -183,7 +183,9 @@ func _run() -> void:
 		return
 	park.set_physics_process(false)
 	park.action.pressed.emit()
-	check(park.state == park.State.DECK and park.prompt.text.contains("Talk to the instructor"), "The mount requires instructor approval")
+	check(park.state == park.State.DECK and park._instructor.panel.visible and park._instructor.message.text.contains("Talk to the flight instructor"), "The mount button explains why instructor approval is required")
+	park._instructor.choices.get_child(2).pressed.emit()
+	check(not park._instructor.panel.visible, "The mount notice dismisses without launching")
 	park.walker.global_position = park._instructor.actor.global_position
 	press(KEY_E)
 	check(park._instructor.panel.visible, "Keyboard opens the instructor")

@@ -95,7 +95,6 @@ var _attempt_lesson := -1
 var _result: Dictionary = {}
 var _landing_pause := 0.0
 var _briefed := false
-var _mount_blocked := false
 var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
@@ -325,8 +324,6 @@ func _refresh_deck_hud() -> void:
 		return
 	var can_launch: bool = walker.can_mount()
 	var can_talk: bool = not walker.is_seated() and walker.nearby_seat() == null and _instructor.nearby(walker)
-	if not can_launch:
-		_mount_blocked = false
 	var is_seated: bool = walker.is_seated()
 	var can_sit: bool = not can_launch and not can_talk and walker.nearby_seat() != null
 	var verb := "Stand up" if is_seated else ("Launch" if can_launch else ("Talk to instructor" if can_talk else "Sit"))
@@ -342,8 +339,6 @@ func _refresh_deck_hud() -> void:
 		prompt.text = LICENSE.LESSONS[_armed_lesson] + " is ready. " + _flight_controls()
 	elif can_launch and _license.licensed:
 		prompt.text = "Free flight. Explore Skyhill, and stay inside the course. " + _flight_controls()
-	elif can_launch and _mount_blocked:
-		prompt.text = "Talk to the instructor before getting on the glider."
 	elif can_talk:
 		prompt.text = "Talk to the flight instructor to start your next test."
 	elif _armed_lesson >= 0:
@@ -395,8 +390,7 @@ func _action() -> void:
 				if _armed_lesson >= 0 or _license.licensed:
 					_launch(_armed_lesson)
 				else:
-					_mount_blocked = true
-					_refresh_deck_hud()
+					_open_instructor("Talk to the flight instructor on the deck before you fly.", [["Got it", _leave_instructor]], "Before you fly")
 			elif not walker.is_seated() and walker.nearby_seat() == null and _instructor.nearby(walker):
 				_talk_to_instructor()
 			elif walker.toggle_sitting():
@@ -434,7 +428,6 @@ func _on_deck() -> void:
 	_attempt_lesson = -1
 	_armed_lesson = -1
 	_landing_pause = 0.0
-	_mount_blocked = false
 	goal_status.hide()
 	goal_status.add_theme_color_override("font_color", _progress_color)
 	_last_lift = null
@@ -860,7 +853,7 @@ func _lesson_intro(lesson: int) -> String:
 		1: return "Follow all six teal rings in order, then touch down and stop on the marked runway."
 		_: return "Ready for the long run? Follow all eight gold rings in order. Use the rising air along the ridge, then touch down and stop on the marked runway."
 
-func _open_instructor(copy: String, actions: Array) -> void:
+func _open_instructor(copy: String, actions: Array, heading := "Skyhill Flight Instructor") -> void:
 	walker.velocity = Vector3.ZERO
 	_flight_keys.clear()
 	_pad.suspend()
@@ -869,7 +862,7 @@ func _open_instructor(copy: String, actions: Array) -> void:
 	town_return.hide()
 	walk_stick.hide()
 	prompt.hide()
-	_instructor.open(copy, actions)
+	_instructor.open(copy, actions, heading)
 
 func _leave_instructor(clear_arm := true) -> void:
 	if clear_arm:

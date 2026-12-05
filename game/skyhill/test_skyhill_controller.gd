@@ -64,7 +64,14 @@ func _run() -> void:
 	var save := "user://skyhill-controller-license-%s.cfg" % Time.get_ticks_usec()
 	park._license = PROGRESS.new("test", save)
 	tap(JOY_BUTTON_X)
-	verify(park.state == park.State.DECK, "X cannot launch until the player walks to the mount")
+	verify(park.state == park.State.DECK and not park._instructor.panel.visible, "X away from the mount does not open the launch notice")
+	var arrival: Vector3 = park.walker.global_position
+	park.walker.global_position = park.walker.mount.global_position
+	tap(JOY_BUTTON_X)
+	verify(park.state == park.State.DECK and park._instructor.panel.visible, "X at the locked mount opens the launch notice")
+	tap(JOY_BUTTON_A)
+	verify(not park._instructor.panel.visible and park._armed_lesson == -1, "A dismisses the launch notice without arming a lesson")
+	park.walker.global_position = arrival
 	axis(JOY_AXIS_LEFT_Y, -.12)
 	var start: Vector3 = park.walker.global_position
 	for _i in 7:

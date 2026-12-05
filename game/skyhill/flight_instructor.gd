@@ -50,12 +50,12 @@ func nearby(player: CharacterBody3D) -> bool:
 	var d := actor.global_position - player.global_position
 	return absf(d.y) < 1.2 and Vector2(d.x, d.z).length() <= 2.55
 
-func open(copy: String, actions: Array) -> void:
+func open(copy: String, actions: Array, heading := "Skyhill Flight Instructor") -> void:
 	for child in choices.get_children():
 		choices.remove_child(child)
 		child.queue_free()
 	var title := Label.new()
-	title.text = "Skyhill Flight Instructor"
+	title.text = heading
 	title.add_theme_color_override("font_color", Color("#a7f4d4"))
 	choices.add_child(title)
 	message = Label.new()
