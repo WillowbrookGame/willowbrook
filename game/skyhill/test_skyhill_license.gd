@@ -93,7 +93,7 @@ func run() -> void:
 	var near_edge: Vector3 = scene.flight_boundary.to_global(Vector3(extent.x - 24.0, 45.0, 0.0))
 	scene.flight.heading = -PI * .5
 	scene._update_edge_warning(near_edge)
-	check(scene._edge.label.visible and scene._edge.label.text.contains("Turn back"), "Warning appears before a pilot leaves the course")
+	check(scene._edge.label.visible and scene._edge.label.text == "TURN BACK!" and not scene._edge.direction.text.is_empty(), "Warning appears before a pilot leaves the course")
 	scene.flight.heading = PI * .5
 	scene._update_edge_warning(near_edge)
 	check(not scene._edge.label.visible and scene.state == scene.State.FLYING, "Turning inland clears the warning without restarting")

@@ -108,11 +108,11 @@ func run() -> void:
 	glider.flight.heading = -PI * .5 + .35
 	await physics_frame
 	await physics_frame
-	check(glider._edge.label.visible and glider._edge.label.text == "Turn back toward Town. <-" and not glider._info.visible, "The inbound left turn is clear and replaces the general hint")
+	check(glider._edge.label.visible and glider._edge.label.text == "TURN BACK!" and glider._edge.direction.text.contains("TURN LEFT") and not glider._info.visible, "The inbound left turn is clear and replaces the general hint")
 	glider.flight.heading = -PI * .5 - .35
 	await physics_frame
 	await physics_frame
-	check(glider._edge.label.visible and glider._edge.label.text.ends_with("->"), "Cue points right from the opposite approach")
+	check(glider._edge.label.visible and glider._edge.direction.text.contains("TURN RIGHT"), "Cue points right from the opposite approach")
 	if OS.get_cmdline_user_args().size() > 1 and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[1])

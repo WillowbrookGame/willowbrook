@@ -84,8 +84,7 @@ func setup(town: Node3D, deck: Node3D, hud: CanvasLayer) -> void:
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(_info)
-	_edge.setup(top, self)
-	_edge.label.add_theme_font_size_override("font_size", 24)
+	_edge.setup(self)
 	var back := Button.new()
 	back.text = "Return to roof"
 	back.focus_mode = Control.FOCUS_NONE
@@ -371,7 +370,7 @@ func _update_edge_warning(point: Vector3, heading: Vector3, extents: Vector2) ->
 	var east_west := (extents.x * signf(heading.x) - point.x) / heading.x if absf(heading.x) > 0.001 else INF
 	var north_south := (extents.y * signf(heading.z) - point.z) / heading.z if absf(heading.z) > 0.001 else INF
 	var inward := Vector3(-point.x / extents.x, 0, -point.z / extents.y).normalized()
-	_edge.warn(minf(east_west, north_south), inward, heading, "Town")
+	_edge.warn(minf(east_west, north_south), inward, heading)
 	_info.visible = not _edge.label.visible
 
 func _crash(copy: String) -> void:

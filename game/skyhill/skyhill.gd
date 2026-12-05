@@ -106,7 +106,7 @@ func _ready() -> void:
 	$Glider/RiderAnchor.add_child(rider)
 	walker.equip(avatar)
 	_instructor.setup(walker.get_parent(), hud)
-	_edge.setup($HUD/Top, self)
+	_edge.setup(self)
 	_license = LICENSE.new(LICENSE.player_scope(get_tree(), OS.has_feature("web") and _town_visit))
 	action.pressed.connect(_action)
 	town_return.pressed.connect(_return_to_town)
