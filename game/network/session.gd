@@ -301,7 +301,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 	if not _entries.has(id) or (not candidate.is_empty() and not _network_zone(candidate)) or not pos.is_finite() or not is_finite(yaw):
 		return
 	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (-22.0 if candidate == "reef" else -10.0)
-	var max_y := SKYHILL.MAX_Y if candidate == SKYHILL.ZONE else 25.0
+	var max_y := SKYHILL.MAX_Y if candidate in ["town", SKYHILL.ZONE] else 25.0
 	if absf(pos.x) > 240 or absf(pos.z) > 240 or pos.y < min_y or pos.y > max_y:
 		return
 	var now := Time.get_ticks_msec()
