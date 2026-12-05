@@ -26,7 +26,17 @@ func run() -> void:
 		if ragdoll.active:
 			var original_arm := ragdoll.before_impact[IMPACT.SHOULDER_L]
 			var original_leg := ragdoll.before_impact[IMPACT.HIP_R]
-			for i in 86: ragdoll.step(1.0/60.0)
+			var neck_id: int = ragdoll.bones[IMPACT.NECK]
+			var original_head := ragdoll.before_impact[IMPACT.NECK]
+			var original_rotation := original_head.basis.get_rotation_quaternion()
+			var max_swing := 0.0
+			for i in 86:
+				ragdoll.step(1.0/60.0)
+				var head := ragdoll.skeleton.get_bone_pose(neck_id)
+				check(head.origin.is_equal_approx(original_head.origin),"%s head stays in its neck socket during the fall" % avatar)
+				max_swing = maxf(max_swing,original_rotation.angle_to(head.basis.get_rotation_quaternion()))
+			check(max_swing <= IMPACT.HEAD_TILT_LIMIT+.001,"%s head cannot fold back or hinge away from the neck" % avatar)
+			check(max_swing > .005,"%s retains a little head movement on impact" % avatar)
 			var arm := ragdoll.skeleton.get_bone_pose(ragdoll.bones[IMPACT.SHOULDER_L])
 			var leg := ragdoll.skeleton.get_bone_pose(ragdoll.bones[IMPACT.HIP_R])
 			check(not arm.basis.is_equal_approx(original_arm.basis) and not leg.basis.is_equal_approx(original_leg.basis),"%s arms and legs articulate independently" % avatar)
@@ -38,6 +48,7 @@ func run() -> void:
 				if clearance < .01: on_floor += 1
 			check(on_floor >= 2,"%s ragdoll actually contacts the ground" % avatar)
 			ragdoll.reset()
+			check(ragdoll.skeleton.get_bone_pose(neck_id).is_equal_approx(original_head),"%s restores its head pose after recovery" % avatar)
 			check(not ragdoll.active and ragdoll.skeleton.get_bone_pose(ragdoll.bones[IMPACT.SHOULDER_L]).is_equal_approx(original_arm),"%s restores its exact pose after recovery" % avatar)
 		model.free()
 	if not failed: print("PASS full-body fall, floor contact and pose recovery across all %d avatar presets" % AVATARS.MODELS.size())

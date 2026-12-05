@@ -10,6 +10,7 @@ const SHOULDER_L := 2
 const SHOULDER_R := 3
 const HIP_L := 4
 const HIP_R := 5
+const HEAD_TILT_LIMIT := PI / 18.0
 
 var skeleton: Skeleton3D
 var worn_pack: Node3D
@@ -143,6 +144,22 @@ func _apply_pose() -> void:
 	var to_model := skeleton.global_transform.affine_inverse()
 	for i in bones.size():
 		var basis: Basis = delta * rest[i].basis
+		if i == NECK:
+			# The crown proxy can still hit the floor, but the visible head stays
+			# in its imported neck socket. Let it nod, not flop like a limb.
+			var socket := basis.orthonormalized().transposed()
+			var from := (socket * (delta * original_axes[i-1])).normalized()
+			var goal := (socket * (points[_tip(i)]-points[i])).normalized()
+			var tilt := Quaternion.IDENTITY
+			if goal.length_squared() > .5:
+				var swing := Quaternion(from,goal)
+				var angle := tilt.angle_to(swing)
+				if angle > .0001:
+					tilt = tilt.slerp(swing,minf(1.0,HEAD_TILT_LIMIT/angle))
+			var head := before_impact[i]
+			skeleton.set_bone_pose_position(bones[i],head.origin)
+			skeleton.set_bone_pose_rotation(bones[i],head.basis.get_rotation_quaternion() * tilt)
+			continue
 		if i != PELVIS:
 			var from := (delta * original_axes[i-1]).normalized()
 			var goal := (points[_tip(i)]-points[i]).normalized()
