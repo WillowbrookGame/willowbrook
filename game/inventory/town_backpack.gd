@@ -9,7 +9,23 @@ var model: BAG
 var launcher: Button
 var shade: ColorRect
 var panel: PanelContainer
-var item_list: ItemList
+const COLUMNS := 4
+const ICONS := {
+	"field_notebook":preload("res://game/inventory/icons/notebook.svg"),
+	"garden_seeds":preload("res://game/inventory/icons/seeds.svg"),
+	"jetpack":preload("res://game/inventory/icons/jetpack.svg"),
+}
+var grid: GridContainer
+var capacity: Label
+var item_name: Label
+var slots: Array[Button] = []
+var _slot_icons: Array[TextureRect] = []
+var _slot_counts: Array[Label] = []
+var _slot_marks: Array[Label] = []
+var _index_selected := -1
+var _slot_base: StyleBoxFlat
+var _slot_hover: StyleBoxFlat
+var _slot_focus: StyleBoxFlat
 var title: Label
 var details: Label
 var select_button: Button
@@ -95,7 +111,7 @@ func toggle() -> void:
 		host.set_zone_modal(true)
 		shade.show()
 		_refresh()
-		if not item_ids.is_empty(): item_list.grab_focus()
+		if not item_ids.is_empty(): slots[_index_selected].grab_focus()
 		else: close_button.grab_focus()
 
 func close() -> void:
@@ -103,52 +119,67 @@ func close() -> void:
 	shade.hide()
 	host.set_zone_modal(false)
 
-func navigate(direction: int) -> void:
+func navigate(direction: Vector2i) -> void:
 	if item_ids.is_empty(): return
-	var current := _index()
-	var index := wrapi(current + direction,0,item_ids.size())
-	item_list.select(index)
-	item_list.ensure_current_is_visible()
+	var current := maxi(0,_index_selected)
+	var row := floori(float(current)/COLUMNS)
+	var target := current
+	if direction.x != 0:
+		var first := row*COLUMNS
+		var end := mini(first+COLUMNS,item_ids.size())
+		target = wrapi(current+direction.x,first,end)
+	elif direction.y != 0:
+		var rows := ceili(float(item_ids.size())/COLUMNS)
+		target = mini(wrapi(row+direction.y,0,rows)*COLUMNS+current%COLUMNS,item_ids.size()-1)
+	_focus_slot(target)
+
+func _focus_slot(index: int) -> void:
+	if index < 0 or index >= item_ids.size(): return
+	_index_selected = index
+	slots[index].grab_focus()
 	_update_details()
 
 func choose_current() -> void:
 	if not is_open() or not _available() or not player.is_on_floor(): return
-	var index := _index()
+	var index := _index_selected
 	if index < 0: return
 	var id := item_ids[index]
 	if not model.choose("" if model.snapshot().selected == id else id):
 		details.text = "Could not save that change. Try again."
-
-func _index() -> int:
-	var selected := item_list.get_selected_items()
-	return -1 if selected.is_empty() else selected[0]
 
 func _refresh() -> void:
 	var bag := model.snapshot()
 	for id in pickups:
 		pickups[id].visible = id not in bag.collected
 	launcher.text = "Backpack  •  %d" % bag.items.size() if not bag.items.is_empty() else "Backpack"
-	var old := item_ids[_index()] if _index() >= 0 else ""
-	item_list.clear()
+	var old := item_ids[_index_selected] if _index_selected >= 0 else ""
 	item_ids.clear()
 	for id: String in BAG.CATALOG:
-		if bag.items.has(id):
-			item_ids.append(id)
-			var label: String = BAG.CATALOG[id].name
-			item_list.add_item("%s ×%d%s" % [label,bag.items[id],"  •  Carried" if bag.selected == id else ""])
-	if not item_ids.is_empty():
-		item_list.select(maxi(0,item_ids.find(old)))
+		if bag.items.has(id): item_ids.append(id)
+	_index_selected = -1 if item_ids.is_empty() else maxi(0,item_ids.find(old))
+	capacity.text = "%d / %d slots" % [item_ids.size(),BAG.SLOT_COUNT]
+	for index in slots.size():
+		var id := item_ids[index] if index < item_ids.size() else ""
+		slots[index].disabled = id.is_empty()
+		slots[index].tooltip_text = "" if id.is_empty() else str(BAG.CATALOG[id].name)
+		_slot_icons[index].texture = ICONS.get(id)
+		_slot_counts[index].text = "×%d" % bag.items[id] if not id.is_empty() and bag.items[id] > 1 else ""
+		_slot_marks[index].visible = not id.is_empty() and bag.selected == id
 	_update_details()
 
 func _update_details() -> void:
-	var index := _index()
+	var index := _index_selected
+	for i in slots.size():
+		slots[i].add_theme_stylebox_override("normal",_slot_focus if i == index else _slot_base)
+		slots[i].add_theme_stylebox_override("hover",_slot_focus if i == index else _slot_hover)
+	item_name.text = "Empty backpack" if index < 0 else BAG.CATALOG[item_ids[index]].name
 	select_button.disabled = index < 0
 	if index < 0:
 		details.text = "Your backpack is empty. Try the sample pickups near the Town spawn."
 		select_button.text = "Carry"
 	else:
 		var id := item_ids[index]
-		details.text = BAG.CATALOG[id].details
+		details.text = ("Carried. " if model.snapshot().selected == id else "") + str(BAG.CATALOG[id].details)
 		select_button.text = "Put Away" if model.snapshot().selected == id else "Carry"
 
 func _build_ui(hud: CanvasLayer) -> void:
@@ -182,11 +213,26 @@ func _build_ui(hud: CanvasLayer) -> void:
 	cols.add_theme_constant_override("separation",8)
 	title = Label.new()
 	title.text = "Backpack"
-	cols.add_child(title)
-	item_list = ItemList.new()
-	cols.add_child(item_list)
-	item_list.item_selected.connect(func(_i: int): _update_details())
-	item_list.item_activated.connect(func(_i: int): choose_current())
+	var heading := HBoxContainer.new()
+	cols.add_child(heading)
+	heading.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	capacity = Label.new()
+	capacity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	capacity.modulate = Color("#b7d4d2")
+	heading.add_child(capacity)
+	grid = GridContainer.new()
+	grid.name = "BackpackGrid"
+	grid.columns = COLUMNS
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	cols.add_child(grid)
+	_slot_base = _tile_style("#102835","#365462")
+	_slot_hover = _tile_style("#264b54","#78a3a6")
+	_slot_focus = _tile_style("#31565e","#ffc976")
+	for index in BAG.SLOT_COUNT:
+		_add_slot(index)
+	item_name = Label.new()
+	cols.add_child(item_name)
 	details = Label.new()
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cols.add_child(details)
@@ -206,17 +252,75 @@ func _build_ui(hud: CanvasLayer) -> void:
 func _fit() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var scale_hint := FIT.touch_scale(get_viewport()) if FIT.touch_available() else FIT.physical_scale(get_viewport())
-	var s := clampf(minf(scale_hint,view.y/290.0),.8,5.0)
+	var s := clampf(minf(scale_hint,minf(view.y/435.0,view.x/310.0)),.54,5.0)
 	launcher.position = Vector2(12,108)*s
 	launcher.custom_minimum_size = Vector2(155,44)*s
 	var style := panel.get_theme_stylebox("panel")
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 		style.set_content_margin(side,12*s)
 	panel.custom_minimum_size.x = minf(390*s,view.x-24*s)
-	item_list.custom_minimum_size.y = minf(116*s,view.y*.34)
+	grid.add_theme_constant_override("h_separation",roundi(7*s))
+	grid.add_theme_constant_override("v_separation",roundi(7*s))
+	for index in slots.size():
+		slots[index].custom_minimum_size = Vector2(62,62)*s
+		var icon := _slot_icons[index]
+		icon.offset_left = -20*s
+		icon.offset_right = 20*s
+		icon.offset_top = -20*s
+		icon.offset_bottom = 20*s
+		for label: Label in [_slot_counts[index],_slot_marks[index]]:
+			label.add_theme_font_size_override("font_size",roundi(13*s))
+			label.add_theme_constant_override("outline_size",roundi(5*s))
+	details.custom_minimum_size.y = 39*s
+	capacity.add_theme_font_size_override("font_size",roundi(13*s))
+	item_name.add_theme_font_size_override("font_size",roundi(16*s))
 	for button: Button in [launcher,select_button,close_button]:
 		button.add_theme_font_size_override("font_size",roundi(15*s))
 		button.custom_minimum_size.y = 44*s
 	title.add_theme_font_size_override("font_size",roundi(24*s))
 	details.add_theme_font_size_override("font_size",roundi(15*s))
-	item_list.add_theme_font_size_override("font_size",roundi(16*s))
+
+func _tile_style(fill: String, border: String) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(fill)
+	style.border_color = Color(border)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(9)
+	return style
+
+func _add_slot(index: int) -> void:
+	var button := Button.new()
+	button.name = "Slot%02d" % (index+1)
+	button.add_theme_stylebox_override("disabled",_slot_base)
+	button.add_theme_stylebox_override("pressed",_slot_focus)
+	button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	grid.add_child(button)
+	button.pressed.connect(_focus_slot.bind(index))
+	button.focus_entered.connect(func():
+		if index < item_ids.size():
+			_index_selected = index
+			_update_details())
+	slots.append(button)
+	var icon := TextureRect.new()
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	button.add_child(icon)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_slot_icons.append(icon)
+	var count := Label.new()
+	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(count)
+	count.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	count.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	count.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	count.offset_right = -5.0
+	count.offset_bottom = -1.0
+	_slot_counts.append(count)
+	var mark := Label.new()
+	mark.text = "✓"
+	mark.modulate = Color("#b7f5b8")
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(mark)
+	mark.position = Vector2(5,2)
+	_slot_marks.append(mark)

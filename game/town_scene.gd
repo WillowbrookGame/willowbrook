@@ -133,19 +133,34 @@ func _input(event: InputEvent) -> void:
 				backpack.toggle()
 				get_viewport().set_input_as_handled()
 				return
+			if backpack.is_open():
+				match event.physical_keycode:
+					KEY_LEFT: backpack.navigate(Vector2i.LEFT)
+					KEY_RIGHT: backpack.navigate(Vector2i.RIGHT)
+					KEY_UP: backpack.navigate(Vector2i.UP)
+					KEY_DOWN: backpack.navigate(Vector2i.DOWN)
+					KEY_ENTER:
+						if get_viewport().gui_get_focus_owner() not in backpack.slots:
+							return
+						backpack.choose_current()
+					_: return
+				get_viewport().set_input_as_handled()
+				return
 		elif event is InputEventJoypadButton and (_gamepad.device < 0 or _gamepad.device == event.device) and not _gamepad_blurred:
 			if event.button_index == JOY_BUTTON_Y:
 				if event.pressed: backpack.toggle()
 				get_viewport().set_input_as_handled()
 				return
-			if backpack.is_open() and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+			if backpack.is_open() and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
 				if event.button_index == JOY_BUTTON_A: _gamepad.update(event,true)
 				if event.pressed:
 					match event.button_index:
 						JOY_BUTTON_A: backpack.choose_current()
 						JOY_BUTTON_B: backpack.close()
-						JOY_BUTTON_DPAD_UP: backpack.navigate(-1)
-						JOY_BUTTON_DPAD_DOWN: backpack.navigate(1)
+						JOY_BUTTON_DPAD_UP: backpack.navigate(Vector2i.UP)
+						JOY_BUTTON_DPAD_DOWN: backpack.navigate(Vector2i.DOWN)
+						JOY_BUTTON_DPAD_LEFT: backpack.navigate(Vector2i.LEFT)
+						JOY_BUTTON_DPAD_RIGHT: backpack.navigate(Vector2i.RIGHT)
 				get_viewport().set_input_as_handled()
 				return
 	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:

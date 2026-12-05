@@ -1,6 +1,7 @@
 extends RefCounted
 ## Backpack state is a set of catalog quantities plus one carried item.
 ## A store can grant gear later; this prototype only exposes two free samples.
+const SLOT_COUNT := 12
 const CATALOG := {
 	"field_notebook":{"name":"Field Notebook","details":"A place to keep track of things you discover.","cap":1},
 	"garden_seeds":{"name":"Garden Seeds","details":"A small packet for a future planting activity.","cap":99},
@@ -21,6 +22,7 @@ static func default_state() -> Dictionary:
 static func valid(state: Variant) -> bool:
 	if not state is Dictionary or not state.get("items") is Dictionary or not state.get("selected") is String or not state.get("collected") is Array:
 		return false
+	if state.items.size() > SLOT_COUNT: return false
 	for id in state.items:
 		if not CATALOG.has(id) or not state.items[id] is int or state.items[id] <= 0 or state.items[id] > CATALOG[id].cap:
 			return false
@@ -38,7 +40,7 @@ func collect_sample(id: String) -> bool:
 		return false
 	var next: Dictionary = profile.snapshot()
 	var bag: Dictionary = next.backpack
-	if id in bag.collected:
+	if id in bag.collected or (not bag.items.has(id) and bag.items.size() >= SLOT_COUNT):
 		return false
 	var count: int = int(bag.items.get(id,0)) + int(SAMPLES[id].quantity)
 	if count > CATALOG[id].cap:

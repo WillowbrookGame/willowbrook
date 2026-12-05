@@ -1,6 +1,6 @@
 # Town backpack prototype
 
-In Town, press **I**, **Y** on an Xbox-style controller, or tap **Backpack**. Pick up the Field Notebook and Garden Seeds near spawn with the ordinary Interact control. Choose an item and press **Carry**, or **A** on controller. **Put Away** clears the carried item without removing it. The backpack is available on foot; it does not add jumping, tool use, trading, or Town flight.
+In Town, press **I**, **Y** on an Xbox-style controller, or tap **Backpack**. Pick up the Field Notebook and Garden Seeds near spawn with the ordinary Interact control. The Backpack has a 12-slot icon grid. A stack uses one slot and shows its quantity. Tap an item icon or navigate with the arrow keys or D-pad, then press **Carry**, **Enter**, or **A**. **Put Away** clears the carried item without removing it. The backpack is available on foot; it does not add jumping, tool use, trading, or Town flight.
 
 This prototype saves item counts, one carried item, and one-time pickup flags. Desktop uses the existing local Town profile; browser saves are local to the browser and separated by signed-in player. No Stars changes, purchases, cross-device sync, or multiplayer item displays are included. Fishing catches remain in their existing bag.
 
