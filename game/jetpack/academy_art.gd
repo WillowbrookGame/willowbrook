@@ -136,10 +136,11 @@ static func worn_pack(figure: Node3D) -> Node3D:
 	var first := skeleton.get_bone_global_rest(torso)
 	var neck := skeleton.get_bone_global_rest(head).origin
 	var height := neck.y-first.origin.y
-	var scale_factor := height*1.21
+	# Give the twin thrusters more presence without raising the top into the head.
+	var size := Vector3(1.35,1.23,1.30)*(height*1.21)
 	var back := _torso_back(figure,skeleton,first.origin,height)
-	var fit := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*scale_factor),
-		Vector3(first.origin.x,neck.y-height*.12-1.27*scale_factor,back+scale_factor*.175))
+	var fit := Transform3D(Basis.IDENTITY.scaled(size),
+		Vector3(first.origin.x,neck.y-height*.12-1.27*size.y,back+size.z*.175))
 	var socket := BoneAttachment3D.new()
 	socket.name = "JetpackTorsoSocket"
 	socket.bone_idx = torso
