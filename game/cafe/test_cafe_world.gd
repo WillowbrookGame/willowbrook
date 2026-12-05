@@ -1,5 +1,6 @@
 extends SceneTree
 const WORLD := preload("res://game/cafe/kitchen_world.gd")
+const PROFILE := preload("res://game/progression/profile.gd")
 const RECIPE := preload("res://game/cafe/kitchen_recipe.gd")
 const TOWN := preload("res://game/town_layout.gd")
 var failed:=0
@@ -72,7 +73,8 @@ func walk(player: CharacterBody3D, at: Vector3) -> bool:
 	return false
 
 func run() -> void:
-	set_meta("willowbrook_save_override","")
+	var save_path := "user://cafe-paid-%d-%d.cfg" % [OS.get_process_id(),Time.get_ticks_usec()]
+	set_meta("willowbrook_save_override",save_path)
 	set_meta("fishing_save_override","")
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
@@ -123,11 +125,11 @@ func run() -> void:
 	drag(k,"sandwich","skillet")
 	drag(k,"spatula","skillet")
 	check(k.model.stage==RECIPE.SIDE_ONE,"A spatula cannot flip it before golden")
-	k.model.tick(RECIPE.SIDE_ONE_TIME)
+	k.model.tick(RECIPE.SIDE_ONE_TIME+.05)
 	k._props()
 	touch_drag(k,"spatula","skillet")
 	check(k.model.stage==RECIPE.SIDE_TWO and k.flip>.0,"Touch drag flips the 3D sandwich")
-	k.model.tick(RECIPE.SIDE_TWO_TIME)
+	k.model.tick(RECIPE.SIDE_TWO_TIME+.05)
 	k._props()
 	drag(k,"sandwich","plate")
 	check(k.model.stage==RECIPE.PLATED,"Cooked sandwich lands on the actual plate")
@@ -152,5 +154,48 @@ func run() -> void:
 		if k.walking==WORLD.Walk.ORDERING and k.patron!=first: break
 		await frames(1)
 	check(k.patron!=first and k.walking==WORLD.Walk.ORDERING,"First customer leaves and a second walks in")
-	if failed==0: print("PASS world Cafe: barista clock-in, physical aisle, NPC arrival/order, 3D dragging, serving, next customer and walking camera return.")
+	check(map.profile.get_stars()==2,"The first correct serve pays immediately")
+	event_key(KEY_E)
+	k.model.customer_since=k.model.time-RECIPE.ORDER_LIMIT
+	await frames(3)
+	check(k.model.missed==1 and map.profile.get_stars()==2,"Missed order neither pays nor deducts")
+	check(await next_order(k),"Third customer arrives after a missed order")
+	for i in 3:
+		cook_and_serve(k)
+		check(k.model.served==i+2 and map.profile.get_stars()==2*(i+2),"Each additional clean serve pays 2 Stars")
+		check(await next_order(k),"Customers keep arriving past the old three-order limit")
+	check(not k.model.finished and k.active,"Shift stays open after five resolved orders")
+	k._settle()
+	check(PROFILE.new(save_path).get_stars()==8,"Re-settling does not pay twice and pay survives reload")
+	event_key(KEY_ESCAPE)
+	player.position=Vector3(4.5,.04,-3.7)
+	event_key(KEY_E)
+	for candidate in room.fields.find_children("*","Button",true,false):
+		if candidate.text=="End shift": candidate.pressed.emit(); break
+	check(not k.active and map.profile.get_stars()==8,"Clocking out keeps the earned Stars with no extra payment")
+	k.start_shift(false)
+	k.model.served=1
+	k._settle()
+	check(map.profile.get_stars()==8,"Practice never pays Stars")
+	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, uncapped shifts, immediate Stars, missed orders, clock-out, and wallet reload.")
 	quit(failed)
+
+func next_order(k: Node3D, require_new := true) -> bool:
+	var previous: Node3D=k.patron
+	for i in 1300:
+		if k.walking==WORLD.Walk.ORDERING and (not require_new or k.patron!=previous): return true
+		await frames(1)
+	return false
+
+func cook_and_serve(k: Node3D) -> void:
+	drag(k,"butter","board")
+	drag(k,"cheese","board")
+	drag(k,"lid","board")
+	drag(k,"sandwich","skillet")
+	k.model.tick(RECIPE.SIDE_ONE_TIME+.05)
+	k._props()
+	drag(k,"spatula","skillet")
+	k.model.tick(RECIPE.SIDE_TWO_TIME+.05)
+	k._props()
+	drag(k,"sandwich","plate")
+	drag(k,"plated","serve")

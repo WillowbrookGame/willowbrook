@@ -51,6 +51,10 @@ var steps: Label
 var back: Button
 var hud_root: Control
 var lost_focus := false
+var pays_stars := false
+var paid_orders := 0
+var paid_stars := 0
+var save_failed := false
 
 func configure(map: Node3D, walker: CharacterBody3D) -> void:
 	host=map
@@ -186,8 +190,10 @@ func _build_hud() -> void:
 	cursor.hide()
 	back.hide()
 
-func start_shift() -> void:
+func start_shift(earn_stars := false) -> void:
 	end_shift()
+	pays_stars=earn_stars
+	model.order_limit=0
 	active=true
 	hud_root.show()
 	direction.show()
@@ -200,6 +206,10 @@ func end_shift() -> void:
 	walking=Walk.OFF
 	handoff=0
 	flip=0
+	pays_stars=false
+	paid_orders=0
+	paid_stars=0
+	save_failed=false
 	if is_instance_valid(patron):
 		patron.hide()
 		patron.queue_free()
@@ -211,7 +221,7 @@ func end_shift() -> void:
 
 func near_station() -> bool:
 	var feet:=player.global_position-WORK
-	return active and not focused and absf(feet.x)<1.20 and feet.z>-.56 and feet.z<.68 and absf(feet.y)<.52
+	return active and not focused and not model.finished and absf(feet.x)<1.20 and feet.z>-.56 and feet.z<.68 and absf(feet.y)<.52
 
 func enter_station() -> void:
 	if not near_station(): return
@@ -248,7 +258,7 @@ func _new_customer() -> void:
 	patron.name="CafeCustomer"
 	add_child(patron)
 	patron.position=TRAVEL[0]
-	guest=AV.instantiate(PATRONS[mini(model.served+model.missed,PATRONS.size()-1)])
+	guest=AV.instantiate(PATRONS[(model.served+model.missed)%PATRONS.size()])
 	patron.add_child(guest)
 	guest.scale=Vector3.ONE*2.40
 	anim=AV.animator(guest)
@@ -318,9 +328,24 @@ func _process(delta: float) -> void:
 	_props()
 	_status()
 
+func _settle() -> void:
+	if not active or not pays_stars or model.served<=paid_orders: return
+	var profile: RefCounted=host.get("profile")
+	if profile==null: return
+	var reward: int=2*(model.served-paid_orders)
+	var before: int=profile.get_stars()
+	# Credit the same local wallet used by other jobs, without exceeding its limit.
+	var amount := mini(reward,9007199254740991-before)
+	if amount==0 or profile.change_stars(amount):
+		paid_orders=model.served
+		paid_stars+=amount
+		save_failed=false
+	else: save_failed=true
+
 func _status() -> void:
 	banner.text="Sunny Cafe  |  %d served   %d missed" % [model.served,model.missed]
-	if model.finished: steps.text="Shift complete. Step away to return to the cafe."
+	if pays_stars: banner.text+="   |   +%d Stars" % paid_stars
+	if save_failed: steps.text="Couldn't save your Stars. Step away and talk to the barista to retry."
 	elif not focused: steps.text="Walk around the right end of the counter, then use the marked prep station."
 	elif walking!=Walk.ORDERING: steps.text="Waiting for the next customer..."
 	elif handoff>0: steps.text="Order up!"
@@ -408,7 +433,7 @@ func _nearest(ids: Array, radius: float, sources := false) -> String:
 	return choice
 
 func _begin() -> void:
-	if model.finished or walking!=Walk.ORDERING or handoff>0 or lost_focus: return
+	if save_failed or model.finished or walking!=Walk.ORDERING or handoff>0 or lost_focus: return
 	held=_nearest(SOURCE,clampf(get_viewport().get_visible_rect().size.x*.048,29,59),true)
 	if held.is_empty(): return
 	carried=assets[_asset_id(held)]
@@ -430,6 +455,7 @@ func _drop() -> void:
 			if held=="plated":
 				handoff=1.45
 				order.text="Thanks!"
+				_settle()
 	_cancel()
 	_props()
 

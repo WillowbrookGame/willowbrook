@@ -49,16 +49,32 @@ func _interact_room_specific(prompt: String) -> bool:
 	return true
 
 func _show_shift_menu() -> void:
-	var copy: String = "Your shift is running. Use the prep station behind the left counter." if _world.active else "Ready for the lunch counter? Clock in, then walk behind the counter to the prep station."
+	var running: bool=_world.active
+	var copy := "Clock in, then walk behind the left counter to the prep station."
+	if running: copy="Your shift is running. Use the prep station, or end your shift whenever you're ready."
+	elif _account()!=null: copy+=" This is practice in online play; no Stars are awarded."
+	else: copy+=" Earn 2 Stars each time you serve a good order. Work as long as you like."
+	if _world.save_failed: copy="Your Stars weren't saved. Retry before taking another order or ending your shift."
 	_open_panel("cafe_shift", "Sunny Cafe", copy)
-	_start_shift_button=_button("Keep working" if _world.active else "Start kitchen shift", _start_world_shift)
+	if _world.save_failed:
+		_button("Retry saving Stars",func(): _world._settle(); _show_shift_menu()).grab_focus()
+		return
+	_start_shift_button=_button("Keep working" if running else "Start kitchen shift", _start_world_shift)
 	_start_shift_button.grab_focus()
-	if _world.active: _button("End shift",func(): close_modal(); _world.end_shift())
+	if running: _button("End shift",_end_world_shift)
 	_button("2D cooking practice",func(): close_modal(); _world.end_shift(); open_cafe_shift())
 
 func _start_world_shift() -> void:
 	close_modal()
-	if not _world.active: _world.start_shift()
+	if not _world.active: _world.start_shift(_account()==null)
+
+func _end_world_shift() -> void:
+	var stars: int=_world.paid_stars
+	var served: int=_world.model.served
+	var paid: bool=_world.pays_stars
+	close_modal()
+	_world.end_shift()
+	feedback("Shift ended. Served %d. Earned %d Stars." % [served,stars] if paid else "Practice ended. Served %d." % served)
 
 func open_cafe_shift(timing_demo := false) -> void:
 	if is_instance_valid(_shift): return

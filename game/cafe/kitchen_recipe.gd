@@ -7,6 +7,7 @@ const BURN_WINDOW := 6.0
 const ORDER_LIMIT := 38.0
 const SHIFT_ORDERS := 3
 
+var order_limit := SHIFT_ORDERS # Zero keeps customers coming until the player clocks out.
 var stage := PREP
 var buttered := false
 var cheese := false
@@ -48,7 +49,7 @@ func tick(delta: float) -> void:
 
 func _next(message: String) -> void:
 	customer_since = time
-	finished = served + missed >= SHIFT_ORDERS
+	finished = order_limit > 0 and served + missed >= order_limit
 	notice = message
 
 func patience() -> float:
