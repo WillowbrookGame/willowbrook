@@ -12,7 +12,6 @@ const TOAST := 1
 const SOUP := 2
 const COMBO := TOAST | SOUP
 const LEMONADE := 4
-const SHIFT_ORDERS := 3
 
 var ticket := TOAST
 var delivered := 0
@@ -24,8 +23,6 @@ var soup_order: bool:
 var soup_started := -1.0
 var soup_portions := 0
 var soup_bowled := false
-var first_order_waits := true # The separate 2D practice still teaches without a clock.
-var order_limit := SHIFT_ORDERS # Zero keeps customers coming until the player clocks out.
 var stage := PREP
 var buttered := false
 var cheese := false
@@ -69,20 +66,17 @@ func tick(delta: float, customer_waiting := true) -> void:
 		stage = BURNT
 		spoiled += 1
 		notice = "Overdone! Drag the sandwich to the scrap bowl."
-	# The separate practice can give players an untimed first order.
 	if customer_waiting and not ticket_closed and patience() <= 0.0:
 		ticket_closed=true
 		missed += 1
 		_next("That customer left. The next order is up.")
-		if order_limit>0: ticket_closed=false # The 2D practice advances immediately.
 
 func _next(message: String) -> void:
 	customer_since = time
-	finished = order_limit > 0 and served + missed >= order_limit
 	notice = message
 
 func patience() -> float:
-	return 1.0 if first_order_waits and served + missed == 0 else clampf(1.0-(time-customer_since)/ticket_limit(),0.0,1.0)
+	return clampf(1.0-(time-customer_since)/ticket_limit(),0.0,1.0)
 
 func elapsed() -> float:
 	return maxf(0.0,time-cook_started)
@@ -130,9 +124,6 @@ func serve_dish(dish: int) -> bool:
 		served+=1
 		earned_stars+=3 if ticket==COMBO else 2
 		_next("Order up! The customer got everything they ordered.")
-		if order_limit>0: # The 2D practice advances immediately.
-			delivered=0
-			ticket_closed=false
 	return true
 
 func can_start_soup() -> bool:

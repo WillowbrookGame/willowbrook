@@ -120,8 +120,11 @@ static func _pet_payload(progress: Dictionary) -> bool:
 	return progress.get("bankEligible") is bool and _rows(progress.get("homePlots"),6,func(r): return r is Dictionary and _whole(r.get("plot"),0,5) and r.get("available") is bool)
 
 static func _classes(v: Variant) -> bool:
-	if not v is Dictionary or v.size()!=10: return false
-	for course in ["delivery","bank","vet","salon","cafe","store","library","nursery","park","singing"]:
+	if not v is Dictionary or v.size()!=(10 if v.has("cafe") else 9): return false
+	var courses := ["delivery","bank","vet","salon","store","library","nursery","park","singing"]
+	# Older servers may still advertise the retired Cafe tuition course.
+	if v.has("cafe"): courses.append("cafe")
+	for course in courses:
 		var row: Variant = v.get(course)
 		if not row is Dictionary or not _whole(row.get("tier"),0,3): return false
 		var tier := int(row.tier)
@@ -383,7 +386,7 @@ static func valid(message: Variant) -> bool:
 		"progress":
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m)
+			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"chat":
@@ -402,6 +405,16 @@ static func valid(message: Variant) -> bool:
 		_:
 			return false
 
+
+
+static func _cafe_reply(m: Dictionary) -> bool:
+	if m.get("action") != "cafe": return true
+	if m.get("operation") not in ["start","pause","order","prep","serve","end","invalid"] or not _text(m.get("shift"),24) or not _text(m.get("ticket"),24) or not _whole(m.get("dish"),0,4):
+		return false
+	if not m.ok: return m.has("error") and m.get("retry",false) is bool
+	if m.operation == "order": return _whole(m.get("kind"),1,4) and _whole(m.get("remainingMs"),0,52000)
+	if m.operation == "serve": return _whole(m.get("earned"),0,3) and m.get("complete") is bool
+	return true
 
 
 static func _hide_seek_state(state: Variant) -> bool:

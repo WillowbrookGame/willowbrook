@@ -21,6 +21,10 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node game/network/browser/test-standalone-runtime.mjs
+      - name: Cafe account wallet
+        run: |
+          node game/network/browser/test_cafe_progress.mjs
+          node game/network/browser/test_cafe_websocket.mjs
       - name: Neighborhood claims, visits, and car travel
         run: |
           node game/network/browser/test_neighborhood_store.mjs

@@ -5,6 +5,14 @@ const RECIPE := preload("res://game/cafe/kitchen_recipe.gd")
 const TOWN := preload("res://game/town_layout.gd")
 var failed:=0
 
+class CafeAccount:
+	extends Node
+	signal cafe_reply(message: Dictionary)
+	var events: Array[Dictionary] = []
+	func cafe_command(operation: String, shift: String, details: Dictionary = {}) -> bool:
+		events.append({"operation":operation,"shift":shift,"details":details.duplicate()})
+		return true
+
 func _initialize() -> void: run.call_deferred()
 
 func check(ok: bool, why: String) -> void:
@@ -83,8 +91,6 @@ func walk(player: CharacterBody3D, at: Vector3) -> bool:
 
 func run() -> void:
 	var ticket_test:=RECIPE.new()
-	ticket_test.order_limit=0
-	ticket_test.first_order_waits=false
 	ticket_test.set_ticket(RECIPE.COMBO)
 	ticket_test.stage=RECIPE.PLATED
 	check(ticket_test.serve_dish(RECIPE.TOAST) and ticket_test.earned_stars==0,"Grilled cheese can also be delivered first")
@@ -110,6 +116,7 @@ func run() -> void:
 	var player:CharacterBody3D=map.player
 	player.position=Vector3(4.5,.04,-3.7)
 	event_key(KEY_E)
+	check(not room.has_method("open_cafe_shift"),"The separate 2D practice is gone")
 	if room.active_panel!="cafe_shift": push_error("No shift at the barista"); quit(1); return
 	var k:Node3D=room._world
 	k.order_rng.seed=183
@@ -141,7 +148,7 @@ func run() -> void:
 	for i in 500:
 		if k.walking==WORLD.Walk.ORDERING: break
 		await frames(1)
-	check(k.order.text.contains("38s") and not k.model.first_order_waits,"The first customer also gets a visible countdown")
+	check(k.order.text.contains("38s"),"The first customer also gets a visible countdown")
 	var facing:Vector3=(k.to_global(WORLD.SET.skillet)-k.cook.global_position).slide(Vector3.UP).normalized()
 	check(k.cook.visible and k.cook.global_basis.z.normalized().dot(facing)>.98,"The player faces the skillet on entering prep mode")
 	check(k.walking==WORLD.Walk.ORDERING and k.order.text.contains("Grilled cheese") and k.patron.position.distance_to(WORLD.TRAVEL.back())<.03,"Customer walks to the counter and orders in the scene")
@@ -290,7 +297,7 @@ func run() -> void:
 	for candidate in room.fields.find_children("*","Button",true,false):
 		if candidate.text=="End shift": candidate.pressed.emit(); break
 	check(not k.active and map.profile.get_stars()==15,"Clocking out keeps the earned Stars with no extra payment")
-	k.start_shift(false)
+	k.start_shift(true)
 	player.position=WORLD.WORK+Vector3.UP*.04
 	event_key(KEY_E)
 	check(await next_order(k,false),"A new shift's first customer arrives")
@@ -298,9 +305,29 @@ func run() -> void:
 	k.model.customer_since=k.model.time-k.model.ticket_limit()
 	await frames(3)
 	check(k.model.missed==1 and k.walking==WORLD.Walk.LEAVING,"The first customer actually leaves if their timer expires")
-	k.model.earned_stars=2
 	k._settle()
-	check(map.profile.get_stars()==15,"Practice never pays Stars")
+	check(map.profile.get_stars()==15,"A missed order never pays Stars")
+	k.end_shift()
+	var account:=CafeAccount.new()
+	room.add_child(account)
+	k.account=account
+	k.learned_recipes.erase("lemonade")
+	account.cafe_reply.connect(k._online_reply)
+	k.start_shift(true)
+	player.position=WORLD.WORK+Vector3.UP*.04
+	event_key(KEY_E)
+	check(await next_order(k,false),"Browser Cafe still uses the physical prep view")
+	await frames(3)
+	check(not k.online_ticket.is_empty(),"The physical customer requests an account order")
+	account.cafe_reply.emit({"operation":"order","shift":k.online_shift,"ticket":k.online_ticket,"kind":RECIPE.LEMONADE,"remainingMs":38000,"ok":true})
+	await serve_lemonade(k,"")
+	check(account.events.any(func(e): return e.operation=="prep" and e.details.get("source")=="pitcher"),"The physical drag reaches the account protocol")
+	check(account.events.any(func(e): return e.operation=="serve" and e.details.get("dish")==RECIPE.LEMONADE),"The physical handoff reaches the account protocol")
+	check(k.paid_stars==0 and map.profile.get_stars()==15,"Browser handoff does not pay the desktop wallet or pre-credit the shift")
+	var ack:={"operation":"serve","shift":k.online_shift,"ticket":account.events.filter(func(e): return e.operation=="serve").back().details.ticket,"dish":RECIPE.LEMONADE,"earned":2,"complete":true,"ok":true}
+	account.cafe_reply.emit(ack)
+	account.cafe_reply.emit(ack)
+	check(k.paid_stars==2 and map.profile.get_stars()==15,"Account acknowledgement counts exactly once without touching local Stars")
 	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, shuffled combo and lemonade orders, clickable stations, three-bowl prep-ahead batches, recipe-specific tutorial completion, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
 	quit(failed)
 

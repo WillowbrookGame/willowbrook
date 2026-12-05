@@ -8,6 +8,7 @@ import {createPreviewNeighborQuests} from './neighbor_quest_preview.mjs';
 import {createPreviewClasses} from './class_progress_preview.mjs';
 import {createPreviewFishing} from './fishing_progress_preview.mjs';
 import {createPreviewReefPhotos} from './reef_photos_preview.mjs';
+import {createCafeProgress} from './cafe_progress.mjs';
 import {createSkateProgress} from './skate_progress.mjs';
 import {createPreviewPets} from './pet_progress_preview.mjs';
 import {createServer} from 'node:http';
@@ -107,6 +108,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const fishing=accounts?createPreviewFishing(accounts):null;
  const reefPhotos=accounts?createPreviewReefPhotos(accounts):null;
  const skate=accounts?createSkateProgress(accounts):null;
+ const cafe=accounts?createCafeProgress(accounts):null;
  const vehicles=accounts?createPreviewVehicles(accounts):null;
  const vehicleRules=accounts?await load('public/car-economy.js'):null;
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
@@ -391,6 +393,15 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      send(ws,{type:'progress',action:'fishing',operation:typeof m.operation==='string'?m.operation.slice(0,48):'unknown',
       ...(typeof m.requestId==='string'?{requestId:m.requestId.slice(0,64)}:{}),
       ok,text,...progress(p,now),...payload,...(!ok?{error:text}:{})});
+     return;
+    }
+    if(m.action==='cafe'){
+     let r;try{r=cafe.apply(p,m,now);}catch{r={error:'Cafe orders are temporarily unavailable.',retry:true};}
+     if(!r.silent)send(ws,{type:'progress',action:'cafe',
+      operation:['start','pause','order','prep','serve','end'].includes(m.operation)?m.operation:'invalid',
+      shift:typeof m.shift==='string'?m.shift.slice(0,24):'',
+      ticket:typeof m.ticket==='string'?m.ticket.slice(0,24):'',
+      dish:[1,2,4].includes(m.dish)?m.dish:0,ok:!r.error,...progress(p,now),...r});
      return;
     }
     if(m.action==='skateQuest'){
