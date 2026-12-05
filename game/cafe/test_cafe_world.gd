@@ -196,7 +196,10 @@ func run() -> void:
 	drag(k,"sandwich","scrap")
 	check(k.model.stage==RECIPE.PREP and not k.pan_smoke[0].visible,"Scrapping toast clears the smoke and lets you remake it")
 	for i in 3:
-		await cook_and_serve(k,i==2)
+		if k.model.soup_order:
+			check(k.order.text.contains("Tomato soup"),"Customer orders tomato soup, not grilled cheese")
+			await cook_soup(k,args[2] if args.size()>2 else "")
+		else: await cook_and_serve(k,i==2)
 		check(k.model.served==i+2 and map.profile.get_stars()==2*(i+2),"Each additional clean serve pays 2 Stars")
 		check(await next_order(k),"Customers keep arriving past the old three-order limit")
 	check(not k.model.finished and k.active,"Shift stays open after five resolved orders")
@@ -218,7 +221,7 @@ func run() -> void:
 	k.model.served=1
 	k._settle()
 	check(map.profile.get_stars()==8,"Practice never pays Stars")
-	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, timed customers, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
+	if failed==0: print("PASS world Cafe: physical kitchen, customer orders, 3D dragging, timed mixed orders, soup preparation, burn warning and recovery, animated handoff by mouse/touch/controller, and correct Stars.")
 	quit(failed)
 
 func next_order(k: Node3D, require_new := true) -> bool:
@@ -244,3 +247,24 @@ func cook_and_serve(k: Node3D, controller := false) -> void:
 		button(k.point_for("plated"),true)
 		button(k.point_for("plated"),false)
 	await frames(75)
+
+func cook_soup(k: Node3D, capture: String) -> void:
+	for id in ["tomatoes","pot","ladle","soup_bowl"]:
+		check(root.get_visible_rect().has_point(k.point_for(id)),"Camera shows soup tool "+id)
+	drag(k,"tomatoes","soup_bowl")
+	check(k.model.stage==RECIPE.PREP,"Tomatoes belong in the pot, not directly in the serving bowl")
+	touch_drag(k,"tomatoes","pot")
+	check(k.model.stage==RECIPE.SOUP_SIMMER and k.assets.PotSoup.visible,"Adding tomatoes starts the soup at the second burner")
+	drag(k,"ladle","soup_bowl")
+	check(k.model.stage==RECIPE.SOUP_SIMMER and not k.assets.BowlSoup.visible,"Soup cannot be served before simmering")
+	k.model.tick(RECIPE.SOUP_TIME+.05)
+	k._props()
+	check(k.model.soup_ready() and k.cook_hint.text=="Ready! Ladle.","Soup announces when it is ready")
+	drag(k,"ladle","soup_bowl")
+	check(k.model.stage==RECIPE.PLATED and k.assets.BowlSoup.visible,"The ladle fills the soup bowl")
+	if not capture.is_empty() and DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png(capture)==OK,"Rendered the finished tomato soup")
+	tap_pad_a(k)
+	await frames(107)
+	check(k.order.text=="Thanks!" and k.assets.BowlSoup.visible,"The soup bowl animates across the counter")
