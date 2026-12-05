@@ -1,5 +1,5 @@
 extends Node3D
-## Standalone first-flight prototype. Open skyhill.tscn and run current scene.
+## Skyhill flight school. Can run from Town or as a standalone playtest.
 
 const ATMOSPHERE := preload("res://game/skyhill/flight_atmosphere.gd")
 const GAMEPAD := preload("res://game/gamepad_state.gd")
@@ -9,7 +9,12 @@ const FLIGHT := preload("res://game/skyhill/flight_model.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const PRESENCE := preload("res://game/skyhill/presence.gd")
 const TOWN_LINK := preload("res://game/skyhill/town_link.gd")
-enum State { DECK, FLYING, LANDING, MEADOW, CRASHED }
+const LICENSE := preload("res://game/skyhill/license_progress.gd")
+const INSTRUCTOR := preload("res://game/skyhill/flight_instructor.gd")
+const LICENSE_CELEBRATION := preload("res://game/skyhill/license_celebration.gd")
+const LESSON_RETURN_PAUSE := 1.65
+const COURSE_EDGE := preload("res://game/skyhill/course_edge.gd")
+enum State { DECK, FLYING, LANDING, MEADOW, CRASHED, RETURNING }
 const GROUND_CLEARANCE := 0.85
 const CRASH_TUMBLE_TIME := 0.65
 const CRASH_HOLD_TIME := 2.0
@@ -18,6 +23,7 @@ const POLE_MASK := 2
 const WING_OFFSET := Vector3(0.0, 0.65, 0.75)
 const FLIGHT_KEYS := [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_S, KEY_UP, KEY_DOWN]
 const CLIMB_ABOVE_LAUNCH := 4.0
+const FLIGHT_CEILING := PRESENCE.MAX_Y - 1.0
 const PAD_HINT := "Left stick: steer, up to descend, down to climb."
 const KEY_HINT := "A/D or Left/Right to steer. W descends, S climbs."
 const TOUCH_HINT := "Drag left/right to steer, up to descend, down to climb."
@@ -80,6 +86,16 @@ var _tab_hidden := false
 var _paused := false
 var _pause_prompt := ""
 var _pause_action := ""
+var _edge := COURSE_EDGE.new()
+var _license: LICENSE
+var _instructor := INSTRUCTOR.new()
+var _celebration := LICENSE_CELEBRATION.new()
+var _armed_lesson := -1
+var _attempt_lesson := -1
+var _result: Dictionary = {}
+var _landing_pause := 0.0
+var _briefed := false
+var _mount_blocked := false
 var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
@@ -89,8 +105,15 @@ func _ready() -> void:
 	_avatar_id = avatar
 	var rider := AVATARS.instantiate(avatar)
 	$Glider/RiderAnchor.add_child(rider)
-	if _town_visit:
-		walker.equip(avatar)
+	walker.equip(avatar)
+	_instructor.setup(walker.get_parent(), hud)
+	_edge.setup($HUD/Top, self)
+	var scope := "local"
+	if OS.has_feature("web") and _town_visit:
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		if account != null and not str(account.skyhill_progress_scope).is_empty():
+			scope = "account:" + str(account.skyhill_progress_scope)
+	_license = LICENSE.new(scope)
 	action.pressed.connect(_action)
 	town_return.pressed.connect(_return_to_town)
 	_touch_seen = DisplayServer.is_touchscreen_available()
@@ -138,7 +161,7 @@ func network_skyhill_pose() -> Dictionary:
 		"grounded":state != State.FLYING,"glide":[glider.rotation.x,glider.rotation.z],"character":_avatar_id}
 
 func can_open_network_menu() -> bool:
-	return _walking_deck() and not _returning_to_town and not _network_modal and not _tab_hidden and not _app_unfocused
+	return _walking_deck() and not _instructor.panel.visible and not _celebration.active and not _edge.active and not _returning_to_town and not _network_modal and not _tab_hidden and not _app_unfocused
 
 func set_zone_modal(value: bool) -> void:
 	_network_modal = value
@@ -228,6 +251,23 @@ func _handle_pad(event: InputEvent) -> bool:
 
 func _input(event: InputEvent) -> void:
 	var viewport := get_viewport()
+	if _edge.active:
+		if GAMEPAD.accepts(event):
+			_pad.update(event, true)
+		viewport.set_input_as_handled()
+		return
+	if _instructor.panel.visible or _celebration.active:
+		if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			var intent := _pad.update(event, false) if GAMEPAD.accepts(event) else ""
+			if _instructor.panel.visible and event.device == _pad.device and event is InputEventJoypadButton and event.pressed and not _app_unfocused and not _tab_hidden and not _network_modal:
+				match event.button_index:
+					JOY_BUTTON_DPAD_UP: _instructor.move_focus(-1)
+					JOY_BUTTON_DPAD_DOWN: _instructor.move_focus(1)
+					JOY_BUTTON_A, JOY_BUTTON_X:
+						if not intent.is_empty(): _instructor.choose_focused()
+					JOY_BUTTON_B: _leave_instructor()
+			viewport.set_input_as_handled()
+		return
 	if _handle_pad(event):
 		viewport.set_input_as_handled()
 		return
@@ -278,14 +318,19 @@ func _handle_deck_touch(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _walking_deck() -> bool:
-	return _town_visit and state == State.DECK
+	return state == State.DECK
 
 func _refresh_deck_hud() -> void:
+	if _instructor.panel.visible or _celebration.active:
+		return
 	var can_launch: bool = walker.can_mount()
+	var can_talk: bool = not walker.is_seated() and walker.nearby_seat() == null and _instructor.nearby(walker)
+	if not can_launch:
+		_mount_blocked = false
 	var is_seated: bool = walker.is_seated()
-	var can_sit: bool = not can_launch and walker.nearby_seat() != null
-	var verb := "Stand up" if is_seated else ("Sit" if can_sit else "Launch")
-	action.visible = can_launch or is_seated or can_sit
+	var can_sit: bool = not can_launch and not can_talk and walker.nearby_seat() != null
+	var verb := "Stand up" if is_seated else ("Launch" if can_launch else ("Talk to instructor" if can_talk else "Sit"))
+	action.visible = can_launch or can_talk or is_seated or can_sit
 	action.text = _action_label(verb)
 	town_return.text = _action_label("Back to Town", "B", "R")
 	walk_stick.visible = _touch_seen and not is_seated
@@ -293,10 +338,20 @@ func _refresh_deck_hud() -> void:
 		prompt.text = "Enjoy the view. Stand up when you’re ready to walk."
 	elif can_sit:
 		prompt.text = "Take a seat and enjoy the view."
-	elif can_launch:
-		prompt.text = "In flight: " + _flight_controls()
+	elif can_launch and _armed_lesson >= 0:
+		prompt.text = LICENSE.LESSONS[_armed_lesson] + " is ready. " + _flight_controls()
+	elif can_launch and _license.licensed:
+		prompt.text = "Free flight. Explore Skyhill, and stay inside the course. " + _flight_controls()
+	elif can_launch and _mount_blocked:
+		prompt.text = "Talk to the instructor before getting on the glider."
+	elif can_talk:
+		prompt.text = "Talk to the flight instructor to start your next test."
+	elif _armed_lesson >= 0:
+		prompt.text = "Walk to the glider to start " + LICENSE.LESSONS[_armed_lesson] + "."
+	elif _license.licensed:
+		prompt.text = "Walk to the glider whenever you want to fly."
 	else:
-		prompt.text = "Use the stick to walk over to the glider." if _touch_seen or _pad.device >= 0 else "Use WASD or the arrow keys to walk over to the glider."
+		prompt.text = "Talk to the flight instructor on the deck."
 
 func _set_touch(point: Vector2) -> void:
 	var travel := (point - stick.get_global_rect().get_center()) / 40.0
@@ -321,7 +376,7 @@ func _clear_stick() -> void:
 		knob.position = _knob_center()
 
 func _action() -> void:
-	if _network_modal:
+	if _network_modal or _instructor.panel.visible or _celebration.active or _edge.active:
 		return
 	if _app_unfocused or _tab_hidden:
 		return
@@ -336,19 +391,33 @@ func _action() -> void:
 		return
 	match state:
 		State.DECK:
-			if not _walking_deck() or walker.can_mount():
-				_launch()
+			if walker.can_mount():
+				if _armed_lesson >= 0 or _license.licensed:
+					_launch(_armed_lesson)
+				else:
+					_mount_blocked = true
+					_refresh_deck_hud()
+			elif not walker.is_seated() and walker.nearby_seat() == null and _instructor.nearby(walker):
+				_talk_to_instructor()
 			elif walker.toggle_sitting():
 				_flight_keys.clear()
 				_clear_stick()
 				_pad.suspend()
 				_refresh_deck_hud()
-		State.FLYING, State.LANDING, State.MEADOW, State.CRASHED: _on_deck()
+		State.FLYING, State.LANDING, State.MEADOW, State.CRASHED:
+			if _attempt_lesson >= 0:
+				if state in [State.MEADOW, State.CRASHED]:
+					return
+				if _result.is_empty():
+					_record_test(false, "You headed back before finishing.")
+				_return_after_test()
+			else:
+				_on_deck()
 
 func _return_to_town() -> void:
 	if _network_modal:
 		return
-	if not _town_visit or _returning_to_town or _paused or _tab_hidden or _app_unfocused:
+	if not _town_visit or _returning_to_town or _paused or _tab_hidden or _app_unfocused or _instructor.panel.visible or _celebration.active or _edge.active:
 		return
 	if state != State.DECK:
 		return
@@ -360,34 +429,43 @@ func _return_to_town() -> void:
 
 func _on_deck() -> void:
 	atmosphere.reset_flight()
-	goals.reset_flight()
+	goals.set_route(-2)
+	_edge.label.hide()
+	_attempt_lesson = -1
+	_armed_lesson = -1
+	_landing_pause = 0.0
+	_mount_blocked = false
 	goal_status.hide()
 	goal_status.add_theme_color_override("font_color", _progress_color)
 	_last_lift = null
 	state = State.DECK
 	flight.reset(launch.global_position, launch.global_rotation.y)
-	walker.set_walking(_town_visit)
-	$Glider/RiderAnchor.visible = not _town_visit
+	walker.set_walking(true)
+	$Glider/RiderAnchor.hide()
 	_glider_pose()
 	_camera_pose(1.0)
 	_set_hud(_flight_controls(), "Launch")
 	if _walking_deck():
 		_refresh_deck_hud()
 
-func _launch() -> void:
+func _launch(lesson := -1) -> void:
+	_attempt_lesson = lesson
+	_result = {}
+	_armed_lesson = -1
 	atmosphere.reset_flight()
 	atmosphere.play_cue("launch")
-	goals.reset_flight()
+	goals.set_route(-1 if lesson < 0 else (-2 if lesson == 0 else lesson - 1))
 	goal_status.hide()
 	goal_status.add_theme_color_override("font_color", _progress_color)
 	state = State.FLYING
 	_last_lift = null
 	walker.set_walking(false)
 	$Glider/RiderAnchor.show()
-	flight.reset(launch.global_position, launch.global_rotation.y)
+	flight.reset(launch.global_position + Vector3.UP * (1.0 if lesson == 0 else 0.0), launch.global_rotation.y)
 	_set_hud(_flight_instructions(), "Return to deck")
 
 func _land(where: Vector3) -> void:
+	_edge.label.hide()
 	state = State.LANDING
 	atmosphere.play_cue("touchdown")
 	var touchdown := Vector3(where.x, meadow.global_position.y + GROUND_CLEARANCE, where.z)
@@ -411,6 +489,7 @@ func _land(where: Vector3) -> void:
 	_set_hud("Touching down...", "Return to deck")
 
 func _crash(at_rest: Vector3, message: String, normal := Vector3.UP) -> void:
+	_edge.label.hide()
 	state = State.CRASHED
 	atmosphere.play_cue("crash")
 	atmosphere.clear_trails()
@@ -427,11 +506,17 @@ func _crash(at_rest: Vector3, message: String, normal := Vector3.UP) -> void:
 	_glider_pose()
 	guide.hide()
 	_set_hud(message, "Back to deck")
+	if _attempt_lesson >= 0:
+		_record_test(false, message)
+		action.hide()
 
 func _step_crash(delta: float) -> void:
 	_crash_elapsed += delta
 	if _crash_elapsed >= CRASH_HOLD_TIME:
-		_on_deck()
+		if _attempt_lesson >= 0:
+			_return_after_test()
+		else:
+			_on_deck()
 		return
 	# Tip and recoil out from the contact surface; the flight position stays fixed.
 	var progress := clampf(_crash_elapsed / CRASH_TUMBLE_TIME, 0.0, 1.0)
@@ -452,7 +537,7 @@ func _set_hud(label_text: String, button_text: String) -> void:
 	prompt.text = label_text
 	action.text = _action_label(button_text)
 	action.show()
-	town_return.visible = _walking_deck()
+	town_return.visible = _town_visit and _walking_deck()
 	walk_stick.visible = _walking_deck() and _touch_seen
 	town_return.text = _action_label("Back to Town", "B", "R")
 	stick.visible = _touch_seen and state == State.FLYING
@@ -466,7 +551,7 @@ func lift_at(point: Vector3) -> float:
 func _inside_flight_boundary(point: Vector3) -> bool:
 	var local := flight_boundary.to_local(point)
 	var extent := (flight_boundary.shape as BoxShape3D).size * 0.5
-	return absf(local.x) <= extent.x and absf(local.z) <= extent.z and point.y < PRESENCE.MAX_Y - 1.0
+	return absf(local.x) <= extent.x and absf(local.z) <= extent.z
 
 func in_meadow(point: Vector3) -> bool:
 	var local := meadow.to_local(point)
@@ -482,6 +567,13 @@ func _physics_process(delta: float) -> void:
 	var movement := Vector2(keys, pitch_keys)
 	if movement.is_zero_approx():
 		movement = _pad.move()
+	if _instructor.panel.visible or _celebration.active or _edge.active:
+		return
+	if state == State.MEADOW and _attempt_lesson >= 0:
+		_landing_pause += delta
+		if _landing_pause >= LESSON_RETURN_PAUSE:
+			_return_after_test()
+		return
 	if _walking_deck():
 		walker.step(delta, _walk_touch if touch_index >= 0 else movement)
 		_refresh_deck_hud()
@@ -503,6 +595,12 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 			state = State.MEADOW
 			goals.score_landing(flight.position, landing_target.global_position)
 			_set_hud(goals.landing_text + " Ready for another flight?", "Ride back up")
+			if _attempt_lesson >= 0:
+				var passed := goals.bullseye if _attempt_lesson == 0 else goals.route_complete(_attempt_lesson - 1)
+				var detail := "Aim for a full stop inside the bullseye." if _attempt_lesson == 0 else "Fly through every ring in order before landing safely."
+				_record_test(passed, detail)
+				prompt.text = goals.landing_text + " Heading back to the instructor..."
+				action.hide()
 			if goals.bullseye:
 				prompt.add_theme_color_override("font_color", GOALS.TRIUMPH_COLOR)
 				# The scoring marker is often behind the camera after rollout.
@@ -525,7 +623,7 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 	var floor_y := meadow.global_position.y + GROUND_CLEARANCE
 	var height := prev.y - floor_y if in_meadow(prev) else INF
 	var climb_room := 1.0 - smoothstep(launch.global_position.y, launch.global_position.y + CLIMB_ABOVE_LAUNCH, prev.y)
-	var next := flight.advance(delta, steer, wind, height, pitch_input, climb_room)
+	var next := flight.advance(delta, steer, wind, height, pitch_input, climb_room, FLIGHT_CEILING)
 	# Hysteresis keeps the audible cue from repeating as a pilot grazes the edge.
 	var rising: WIND = strongest if wind > (0.06 if strongest == _active_lift else 0.14) else null
 	if rising != _active_lift and rising != null:
@@ -560,10 +658,13 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 		var message := "Windsock hit! Give the poles a little room." if terrain.collider.collision_layer == POLE_MASK else "Bump! Keep clear of the cliffs and land in the meadow."
 		_crash(terrain.position + (prev - next).normalized() * 0.35, message, terrain.normal)
 		return
-	if next.y < meadow.global_position.y - 1.5 or not _inside_flight_boundary(next):
-		_on_deck()
-		prompt.text = "Back at the deck. Follow the windsocks for an easy flight."
+	if not _inside_flight_boundary(next):
+		_begin_edge_return()
 		return
+	if next.y < meadow.global_position.y - 1.5:
+		_crash(prev, "You dropped below the valley. Aim for the meadow next time.")
+		return
+	_update_edge_warning(next)
 	_track_goals(prev, next)
 	_glider_pose()
 
@@ -593,11 +694,24 @@ func _pole_wing_contact(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vec
 func _process(delta: float) -> void:
 	if _paused or _app_unfocused or _tab_hidden:
 		return
+	if state == State.RETURNING and _edge.active:
+		flight.position += Vector3.FORWARD.rotated(Vector3.UP, flight.heading) * minf(flight.speed, 16.0) * delta
+		_glider_pose()
+	if _edge.active and _edge.tick(delta):
+		if _attempt_lesson >= 0:
+			_return_after_test()
+		else:
+			_on_deck()
+			prompt.text = "Back at the deck. Next time, turn toward the meadow at the warning."
 	_elapsed += delta
 	for field in _wind_fields:
 		field.animate_ribbons(_elapsed)
 	$Scenery/Waterfall.animate_motion(_elapsed)
 	_camera_pose(1.0 - exp(-5.0 * delta))
+	if _celebration.active:
+		_celebration.step(delta, camera)
+		if not _celebration.active:
+			_open_license_dialogue()
 	atmosphere.tick(delta, state == State.FLYING, flight.speed, flight.bank, flight.lift)
 	_update_route_guide()
 
@@ -625,6 +739,11 @@ func _refresh_input_labels() -> void:
 
 func _flight_instructions() -> String:
 	var controls := _flight_controls()
+	if _attempt_lesson == 0:
+		return controls + "\nLand and come to a stop in the bullseye."
+	if _attempt_lesson > 0:
+		var route: int = _attempt_lesson - 1
+		return controls + "\n%s: %d/%d rings. Finish with a safe meadow landing." % [LICENSE.LESSONS[_attempt_lesson], goals.next[route], goals.routes[route].size()]
 	match _last_lift:
 		lift_zone: return controls + "\nEast ridge next. Circle there to climb, or follow the windsocks to land."
 		ridge_lift: return controls + "\nCircle to climb, then cross to the west ridge."
@@ -638,7 +757,7 @@ func _next_wind_field() -> WIND:
 # Anchor to the course marker, not to fixed screen pixels. Keep the guide clear
 # of the instructions and controls even if the target lift is outside the view.
 func _update_route_guide() -> void:
-	if _walking_deck():
+	if _walking_deck() or _attempt_lesson == 0:
 		guide.hide()
 		return
 	var target := _active_lift if _active_lift != null else _next_wind_field()
@@ -673,7 +792,8 @@ func _update_route_guide() -> void:
 	if guide.size != guide_size:
 		guide.size = guide_size
 	var x := clampf(projected.x - guide.size.x * 0.5, outer, maxf(outer, screen.x - guide.size.x - outer))
-	var top := (goal_status if goal_status.visible else prompt).get_global_rect().end.y + 12.0
+	var lowest := _edge.label if _edge.label.visible else (goal_status if goal_status.visible else prompt)
+	var top := lowest.get_global_rect().end.y + 12.0
 	var controls_top := minf(stick.position.y, action.position.y)
 	if town_return.visible:
 		controls_top = minf(controls_top, town_return.position.y)
@@ -716,3 +836,122 @@ func _make_lift_cue() -> AudioStreamWAV:
 	result.mix_rate = hz
 	result.data = pcm
 	return result
+
+func _lesson_intro(lesson: int) -> String:
+	match lesson:
+		0: return "First, glide straight down to the meadow. Come to a full stop inside the bullseye. No rings on this one."
+		1: return "Follow all six teal rings in order, then land safely in the meadow."
+		_: return "Ready for the long run? Follow all eight gold rings in order. Use the rising air along the ridge, then land safely."
+
+func _open_instructor(copy: String, actions: Array) -> void:
+	walker.velocity = Vector3.ZERO
+	_flight_keys.clear()
+	_pad.suspend()
+	_clear_stick()
+	action.hide()
+	town_return.hide()
+	walk_stick.hide()
+	prompt.hide()
+	_instructor.open(copy, actions)
+
+func _leave_instructor(clear_arm := true) -> void:
+	if clear_arm:
+		_armed_lesson = -1
+	_instructor.panel.hide()
+	prompt.show()
+	town_return.visible = _town_visit and state == State.DECK
+	_flight_keys.clear()
+	_clear_stick()
+	_pad.suspend()
+	_refresh_deck_hud()
+
+func _arm_lesson(lesson: int) -> void:
+	if not _license.can_try(lesson):
+		return
+	_armed_lesson = lesson
+	_leave_instructor(false)
+
+func _talk_to_instructor() -> void:
+	if _license.passed == LICENSE.COMPLETE:
+		if not _license.licensed:
+			_present_license()
+		else:
+			_open_instructor("You already earned your license, pilot! You can take the glider out any time. Explore Skyhill and have fun. Just stay inside the course!", [["Back to flying", _leave_instructor]])
+		return
+	var lesson := _license.passed
+	var intro := "Welcome to Skyhill! You can earn your hang-gliding license by showing me what you can do in three flight tests.\n\n" if not _briefed and lesson == 0 else "Good to see you, pilot!\n\n"
+	_briefed = true
+	var choices: Array = [["Start " + LICENSE.LESSONS[lesson], _arm_lesson.bind(lesson)]]
+	if lesson > 0:
+		choices.append(["Practice " + LICENSE.LESSONS[lesson - 1], _arm_lesson.bind(lesson - 1)])
+	choices.append(["Walk away", _leave_instructor])
+	_open_instructor(intro + _lesson_intro(lesson), choices)
+
+func _record_test(passed: bool, detail: String) -> void:
+	if not _result.is_empty():
+		return
+	var saved := not passed or _license.record_pass(_attempt_lesson)
+	_result = {"lesson": _attempt_lesson, "passed": passed, "saved": saved, "detail": detail}
+
+func _return_after_test() -> void:
+	var result := _result.duplicate()
+	_on_deck()
+	_result = {}
+	if result.is_empty():
+		return
+	var lesson: int = result.lesson
+	if result.passed and result.saved and lesson == LICENSE.COMPLETE - 1 and not _license.licensed:
+		_present_license()
+		return
+	var choices: Array = []
+	var copy: String
+	if result.passed and result.saved:
+		copy = "You did it! You passed %s!" % LICENSE.LESSONS[lesson]
+		choices.append(["Fly it again", _arm_lesson.bind(lesson)])
+		if lesson + 1 < LICENSE.COMPLETE:
+			copy += "\n\n" + _lesson_intro(lesson + 1)
+			choices.append(["Next: " + LICENSE.LESSONS[lesson + 1], _arm_lesson.bind(lesson + 1)])
+	elif result.passed:
+		copy = "Great flying! Your pass didn't save. Let's try once more."
+		choices.append(["Try again", _arm_lesson.bind(lesson)])
+	else:
+		copy = "Better luck next time, pilot! " + str(result.detail)
+		choices.append(["Try again", _arm_lesson.bind(lesson)])
+	choices.append(["Walk away", _leave_instructor])
+	_open_instructor(copy, choices)
+
+func _present_license() -> void:
+	if not _license.award_license():
+		_open_instructor("You passed all three tests! I couldn't save your license just yet.", [["Try again", _present_license], ["Walk away", _leave_instructor]])
+		return
+	_instructor.panel.hide()
+	walk_stick.hide()
+	action.hide()
+	town_return.hide()
+	prompt.hide()
+	_celebration.start(walker, camera, hud)
+	if not _celebration.active:
+		_open_license_dialogue()
+
+func _open_license_dialogue() -> void:
+	_open_instructor("You did it, pilot! You've earned your Willowbrook hang-gliding license. You're welcome to fly anywhere in Skyhill Park. Just stay inside the course!",
+		[["Fly the long run again", _arm_lesson.bind(2)], ["Practice Meadow Rings", _arm_lesson.bind(1)], ["Practice Bullseye Landing", _arm_lesson.bind(0)], ["Walk away", _leave_instructor]])
+
+func _update_edge_warning(point: Vector3) -> void:
+	var local := flight_boundary.to_local(point)
+	var extent := (flight_boundary.shape as BoxShape3D).size * 0.5
+	var remaining := minf(extent.x - absf(local.x), extent.z - absf(local.z))
+	var inward := (meadow.global_position - point).slide(Vector3.UP).normalized()
+	var heading := Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
+	_edge.warn(remaining, inward, heading)
+
+func _begin_edge_return() -> void:
+	state = State.RETURNING
+	if _attempt_lesson >= 0:
+		_record_test(false, "You flew past the course. Turn toward the meadow when the warning appears.")
+	_set_hud("Flying back to Skyhill...", "")
+	action.hide()
+	guide.hide()
+	_cue.stop()
+	goals.silence()
+	_edge.start()

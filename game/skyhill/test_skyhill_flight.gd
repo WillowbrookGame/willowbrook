@@ -114,7 +114,7 @@ func check_crashes(level: Node3D, cliff_point: Vector3) -> void:
 	for _i in 120:
 		level._physics_process(FRAME)
 	check(level.state == level.State.DECK and level.flight.position.is_equal_approx(level.launch.global_position), "A crash must automatically return to launch")
-	level._action()
+	level._launch()
 	check(level.state == level.State.FLYING and level.flight.pitch == 0.0 and level.flight.bank == 0.0, "Relaunch after a crash must reset flight state")
 	level._action()
 
@@ -264,7 +264,7 @@ func _run() -> void:
 	if not wall.is_empty():
 		check_crashes(level, wall.position)
 
-	level._action()
+	level._launch()
 	var coast_frames := 0
 	var touchdown := Vector3.ZERO
 	var previous_speed := INF
@@ -286,7 +286,7 @@ func _run() -> void:
 	level._action()
 	check(level.state == level.State.DECK and level.flight.position == launch, "Ride should return to launch")
 
-	level._action()
+	level._launch()
 	var peak_lift := 0.0
 	var rose := false
 	var crossed_ridge := false
@@ -310,7 +310,7 @@ func _run() -> void:
 	check(crossed_ridge and ridge_height > 11.5, "Scenic route did not clear the ridge")
 	check(level.state == level.State.MEADOW and level.flight.position.z < direct_z - 8.0, "Scenic route should land farther down the meadow")
 	level._action()
-	level._action()
+	level._launch()
 	level.step_flight(FRAME, 1.0)
 	check_facing(level)
 	check(level.flight.heading < 0 and level.flight.bank < 0, "Right steering must turn and visibly bank right")
@@ -325,10 +325,13 @@ func _run() -> void:
 	check(absf(level.flight.steering) < 0.03 and absf(level.flight.bank) < 0.03, "Released steering should settle quickly")
 	level._action()
 	check(level.state == level.State.DECK and level.flight.position == launch, "Return should work mid-air")
-	level._action()
+	level._launch()
 	level.flight.position = Vector3(219, 18, -25)
 	level.step_flight(FRAME, 0)
-	check(level.state == level.State.DECK, "Out-of-bounds glider was not recovered")
+	check(level.state == level.State.RETURNING and level._edge.active, "Out-of-bounds glider enters the cloud return first")
+	level._process(1.0)
+	level._process(0.5)
+	check(level.state == level.State.DECK and not level._edge.active, "Out-of-bounds glider was not recovered")
 
 	level._launch()
 	var near_edge: Vector3 = level.meadow.to_global(Vector3(0.0, level.GROUND_CLEARANCE, -level.landing_bounds.size.z * 0.5 + 2.0))

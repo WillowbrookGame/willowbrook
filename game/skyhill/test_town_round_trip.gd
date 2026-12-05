@@ -3,6 +3,7 @@ extends SceneTree
 const TOWN := "res://game/town.tscn"
 const PARK := "res://game/skyhill/skyhill.tscn"
 const LINK := preload("res://game/skyhill/town_link.gd")
+const PROGRESS := preload("res://game/skyhill/license_progress.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 
 var failures := 0
@@ -90,6 +91,8 @@ func _run() -> void:
 	check(native.zone == "skyhill" and not has_meta(LINK.ARRIVAL), "Skyhill must replace Town presence and consume arrival data")
 	check(park.town_return.visible and park.get_node("Scenery/Overlook/PicnicTable/Art").scene_file_path.ends_with(".gltf"), "Town entry should offer return and show the editable picnic scenery")
 	check(park.walker.get_node("Body").get_child(0).get_meta("avatar_id") == "female-a", "Walking should use the same selected avatar")
+	var save := "user://skyhill-round-trip-license-%s.cfg" % Time.get_ticks_usec()
+	park._license = PROGRESS.new("test", save)
 	check(park.walker.visible and not park.get_node("Glider/RiderAnchor").visible and not park.action.visible, "Town entry should start on foot, away from the mount")
 	press(KEY_E)
 	check(park.state == park.State.DECK, "E from the overlook should not auto-launch")
@@ -171,7 +174,7 @@ func _run() -> void:
 	key_event(KEY_W, true)
 	for _i in 90:
 		await physics_frame
-		if park.action.visible:
+		if park.walker.can_mount():
 			break
 	key_event(KEY_W, false)
 	check(park.action.visible and park.walker.can_mount(), "Launch must become available beside the glider")
@@ -179,6 +182,13 @@ func _run() -> void:
 		quit(1)
 		return
 	park.set_physics_process(false)
+	park.action.pressed.emit()
+	check(park.state == park.State.DECK and park.prompt.text.contains("Talk to the instructor"), "The mount requires instructor approval")
+	park.walker.global_position = park._instructor.actor.global_position
+	press(KEY_E)
+	check(park._instructor.panel.visible, "Keyboard opens the instructor")
+	park._instructor.choices.get_child(2).pressed.emit()
+	park.walker.global_position = park.walker.mount.global_position
 	park.action.pressed.emit()
 	check(park.state == park.State.FLYING and not park.town_return.visible and not park.walker.visible and park.get_node("Glider/RiderAnchor").visible and not park.walk_stick.visible, "Launch should switch from deck walking to flight")
 	park._return_to_town()
@@ -188,8 +198,9 @@ func _run() -> void:
 		if park.state != park.State.FLYING and park.state != park.State.LANDING:
 			break
 	check(park.state == park.State.MEADOW and not park.town_return.visible, "After landing, the player rides up before going to Town")
-	park.action.pressed.emit()
-	check(park.state == park.State.DECK and park.town_return.visible and park.walker.visible and not park.action.visible, "Ride back up should restore on-foot deck mode")
+	park._physics_process(1.7)
+	check(park.state == park.State.DECK and park.walker.visible and park._instructor.panel.visible, "Landing returns to the on-foot instructor")
+	park._instructor.choices.get_child(2).pressed.emit()
 	park.walker.global_position = park.walker.mount.global_position
 	park._refresh_deck_hud()
 	press(KEY_E)
@@ -197,7 +208,8 @@ func _run() -> void:
 	park._crash(park.flight.position, "Test crash")
 	for _i in 125:
 		park._physics_process(1.0/60.0)
-	check(park.state == park.State.DECK and park.walker.visible and not park.action.visible, "Crash recovery must return to the overlook on foot")
+	check(park.state == park.State.DECK and park.walker.visible and park._instructor.panel.visible, "Crash recovery must return to the overlook on foot")
+	park._leave_instructor()
 	park.town_return.pressed.emit()
 	town = await _expect_scene(TOWN)
 	if town == null:
@@ -221,4 +233,6 @@ func _run() -> void:
 		check(park.get_node("Glider/RiderAnchor").get_child(0).get_meta("avatar_id") == AVATARS.DEFAULT and not park.town_return.visible, "Standalone opens with the default rider and no Town return")
 	if failures == 0:
 		print("PASS Town/Skyhill round trip: selected avatar, keyboard/touch deck walking, all three seats, edge guards, deliberate launch, landing/crash recovery, and Town/standalone return")
+	for path in [save, save + ".bak", save + ".tmp"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	quit(0 if failures == 0 else 1)

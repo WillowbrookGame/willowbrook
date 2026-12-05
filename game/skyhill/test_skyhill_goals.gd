@@ -27,8 +27,9 @@ func _run() -> void:
 	var late: Node3D = goals.routes[0][2]
 	check(not goals.step_segment(late.global_position+Vector3.BACK, late.global_position+Vector3.FORWARD),"Skipping a ring does not skip the sequence")
 	check(goals.find_children("*","CollisionObject3D",true,false).is_empty() and level.landing_target.find_children("*","CollisionObject3D",true,false).is_empty(),"Goals must not participate in collision")
-	check(goals.routes[0][0].visible and goals.routes[0][1].visible and not goals.routes[0][2].visible,"Only the next rings should be drawn")
+	check(not goals.routes[0][0].visible and not goals.routes[1][0].visible, "No rings are drawn before a lesson")
 	level._launch()
+	check(goals.routes[0][0].visible and goals.routes[0][1].visible and not goals.routes[0][2].visible, "Only the next rings should be drawn")
 	for _i in 1200:
 		if level.state == level.State.MEADOW:
 			break
@@ -104,6 +105,7 @@ func _run() -> void:
 	var second := SCENE.instantiate()
 	root.add_child(second)
 	second.set_physics_process(false)
+	goals.set_route(0)
 	var ring: Node3D = goals.routes[0][0]
 	goals.step_segment(ring.to_global(Vector3(0,1,0)),ring.to_global(Vector3(0,-1,0)))
 	check(goals.next[0]==1 and second.goals.next==[0,0],"Progress belongs to the local flight")

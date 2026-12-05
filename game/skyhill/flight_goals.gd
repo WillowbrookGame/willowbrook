@@ -11,6 +11,8 @@ const GREAT_RADIUS := 9.0
 @onready var firework_clip: AnimationPlayer = $LandingFirework/AnimationPlayer
 var routes: Array[Array] = []
 var next := [0,0]
+# -2: no rings, -1: unguided flight, 0/1: one training trail.
+var active_route := -1
 var _original_materials: Array[Material] = []
 var _preview_materials: Array[Material] = []
 var _chime := AudioStreamPlayer.new()
@@ -73,10 +75,17 @@ func reset_flight() -> void:
 		next[i] = 0
 		_refresh_trail(i)
 
+func set_route(route: int) -> void:
+	active_route = route
+	reset_flight()
+
+func route_complete(route: int) -> bool:
+	return route >= 0 and route < routes.size() and not routes[route].is_empty() and next[route] == routes[route].size()
+
 func _refresh_trail(route: int) -> void:
 	for i in routes[route].size():
 		var ring: MeshInstance3D = routes[route][i]
-		ring.visible = i == next[route] or i == next[route]+1
+		ring.visible = (active_route == -1 or active_route == route) and (i == next[route] or i == next[route]+1)
 		ring.material_override = _preview_materials[route] if i == next[route]+1 and _preview_materials[route] != null else _original_materials[route]
 
 func progress_line() -> String:
@@ -90,6 +99,8 @@ func progress_line() -> String:
 func step_segment(from: Vector3, to: Vector3) -> bool:
 	var changed := false
 	for i in routes.size():
+		if active_route != -1 and active_route != i:
+			continue
 		var low_t := 0.0
 		while next[i] < routes[i].size():
 			var ring: MeshInstance3D = routes[i][next[i]]

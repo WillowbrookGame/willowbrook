@@ -3,6 +3,7 @@ extends SceneTree
 const TOWN := "res://game/town.tscn"
 const PARK := "res://game/skyhill/skyhill.tscn"
 const DEVICE := 43
+const PROGRESS := preload("res://game/skyhill/license_progress.gd")
 var failures := 0
 
 func _initialize() -> void:
@@ -60,6 +61,8 @@ func _run() -> void:
 	if park == null:
 		quit(1)
 		return
+	var save := "user://skyhill-controller-license-%s.cfg" % Time.get_ticks_usec()
+	park._license = PROGRESS.new("test", save)
 	tap(JOY_BUTTON_X)
 	verify(park.state == park.State.DECK, "X cannot launch until the player walks to the mount")
 	axis(JOY_AXIS_LEFT_Y, -.12)
@@ -67,6 +70,18 @@ func _run() -> void:
 	for _i in 7:
 		await physics_frame
 	verify(absf(park.walker.global_position.z - start.z) < .02, "Deck stick honors controller deadzone")
+	axis(JOY_AXIS_LEFT_X, -.82)
+	axis(JOY_AXIS_LEFT_Y, -.82)
+	for _i in 40:
+		await physics_frame
+		if park._instructor.nearby(park.walker):
+			break
+	axis(JOY_AXIS_LEFT_X, 0)
+	axis(JOY_AXIS_LEFT_Y, 0)
+	tap(JOY_BUTTON_X)
+	verify(park._instructor.panel.visible, "Controller can walk to and talk to the instructor")
+	tap(JOY_BUTTON_A)
+	verify(park._armed_lesson == 0, "Controller can accept the first lesson")
 	axis(JOY_AXIS_LEFT_Y, -1.0)
 	for _i in 145:
 		await physics_frame
@@ -101,8 +116,10 @@ func _run() -> void:
 	axis(JOY_AXIS_LEFT_Y, 0)
 	park._controller_changed(DEVICE, false)
 	verify(park._pad.move().is_zero_approx() and park._pad.device != DEVICE, "Disconnect clears steering")
-	# Start a straight controller-only flight, coast, ride back up, then return to Town.
+	# Start a straight controller-only flight, auto-return, then return to Town.
 	tap(JOY_BUTTON_X)
+	verify(park._instructor.panel.visible, "Abandoning offers another shot")
+	tap(JOY_BUTTON_A)
 	axis(JOY_AXIS_LEFT_Y, -1)
 	for _i in 145:
 		await physics_frame
@@ -115,10 +132,16 @@ func _run() -> void:
 		if park.state == park.State.MEADOW:
 			break
 	verify(park.state == park.State.MEADOW, "Controller can launch and land cleanly")
-	tap(JOY_BUTTON_X)
-	verify(park.state == park.State.DECK, "X rides back up")
+	for _i in 120:
+		await physics_frame
+		if park._instructor.panel.visible:
+			break
+	verify(park.state == park.State.DECK and park._instructor.panel.visible, "Landing automatically returns to the instructor")
+	tap(JOY_BUTTON_B)
 	tap(JOY_BUTTON_B)
 	town = await wait_for_scene(TOWN)
 	if failures == 0:
 		print("PASS controller-only Town to Skyhill, walk, launch, bank and pitch, safe pause, disconnect, landing and return")
+	for path in [save, save + ".bak", save + ".tmp"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	quit(int(failures > 0))

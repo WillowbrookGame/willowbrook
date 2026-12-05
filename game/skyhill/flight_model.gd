@@ -45,7 +45,7 @@ func reset(origin: Vector3, yaw: float) -> void:
 	runout_speed = 0.0
 
 func advance(delta: float, steer: float, updraft: float, height_over_meadow := INF,
-		pitch_input := 0.0, climb_room := 1.0) -> Vector3:
+		pitch_input := 0.0, climb_room := 1.0, max_altitude := INF) -> Vector3:
 	var approach := 1.0 - smoothstep(0.0, APPROACH_HEIGHT, height_over_meadow)
 	steering = lerpf(steering, clampf(steer, -1.0, 1.0), 1.0 - exp(-STEER_RESPONSE * delta))
 	lift = clampf(updraft, 0.0, 1.0)
@@ -65,6 +65,9 @@ func advance(delta: float, steer: float, updraft: float, height_over_meadow := I
 	var target_climb := lerpf(vertical, LIFT_SPEED, lift)
 	climb = lerpf(climb, target_climb, 1.0 - exp(-5.0 * delta))
 	position += (Vector3.FORWARD.rotated(Vector3.UP, heading) * speed + Vector3.UP * climb) * delta
+	if position.y >= max_altitude:
+		position.y = max_altitude
+		climb = minf(climb, 0.0)
 	return position
 
 static func classify_touchdown(sink_speed: float, pitch_angle: float, bank_angle: float) -> Touchdown:
