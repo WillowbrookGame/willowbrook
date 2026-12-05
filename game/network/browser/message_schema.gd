@@ -71,12 +71,12 @@ static func _rank(v: Variant, field: String) -> bool:
 static func _starter_waits(v: Variant) -> bool:
 	if v == null:
 		return true # Older isolated preview packets show unknown, never a false "ready".
-	if not v is Dictionary or v.size() != 4:
+	if not v is Dictionary or v.size() not in [3,4]:
 		return false
-	for id in ["cafe","store","park","garden"]:
+	for id in ["store","park","garden"]:
 		if not _whole(v.get(id),0,300000):
 			return false
-	return true
+	return v.size() == 3 or _whole(v.get("cafe"),0,300000) # Older preview servers.
 
 
 static func _job_state(v: Variant) -> bool:

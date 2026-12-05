@@ -33,6 +33,10 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 					merged.merge(candidate,true)
 					if _valid(merged):
 						_state = merged
+						if _state.work.get("name") == "cafe":
+							_state.work = {} # Retired shift; leave earned Stars and history intact.
+						if _state.starter.run.get("name") == "cafe":
+							_state.starter.run = {} # The snack tray activity no longer exists.
 						break
 
 
@@ -41,7 +45,7 @@ func _defaults() -> Dictionary:
 		"stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
-		"work":{}, "work_completed":{}, "starter":{"completed":{},"rewarded":{},"run":{}}
+		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}
 	}
 
 
@@ -50,8 +54,11 @@ func _valid(value: Dictionary) -> bool:
 		return false
 	if typeof(value.get("fishing_migrated")) != TYPE_BOOL or typeof(value.get("employed")) != TYPE_STRING:
 		return false
-	for field in ["classes","home","loan","pet","furniture_stock","portfolio","job","work","work_completed","starter"]:
+	for field in ["classes","home","loan","pet","furniture_stock","portfolio","job","work","work_completed","cafe_recipes","starter"]:
 		if not value.get(field) is Dictionary:
+			return false
+	for dish: Variant in value.cafe_recipes:
+		if dish not in ["grilled_cheese","tomato_soup","lemonade"] or value.cafe_recipes[dish]!=true:
 			return false
 	for field in ["fish","fish_discovered","reef_photos","furniture","deliveries","memberships"]:
 		if not value.get(field) is Array:
@@ -130,6 +137,23 @@ func get_stars() -> int:
 	return _state.stars
 
 
+func cafe_recipes() -> Dictionary:
+	return _state.cafe_recipes.duplicate()
+
+
+func save_cafe_progress(learned: Dictionary, earned: int) -> bool:
+	var amount:=clampi(earned,0,MAX_STARS-get_stars())
+	var current: Dictionary=_state.cafe_recipes
+	var merged:=current.duplicate()
+	for dish in ["grilled_cheese","tomato_soup","lemonade"]:
+		if learned.get(dish)==true: merged[dish]=true
+	if amount==0 and merged==current: return true
+	var next:=snapshot()
+	next.cafe_recipes=merged
+	next.stars+=amount
+	return commit(next)
+
+
 func change_stars(delta: int) -> bool:
 	if delta < -get_stars() or delta > MAX_STARS-get_stars():
 		return false
@@ -151,7 +175,6 @@ func starter_checklist(now: float = -1.0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var t := _time(now)
 	var hints := {
-		"cafe":"Find the snack tray in Sunny Cafe.",
 		"store":"Find the stock box inside Town Store.",
 		"park":"Find litter on the path west of the fountain.",
 		"garden":"Find the watering can at the southeast garden."
@@ -217,7 +240,7 @@ func hire(name: String, zone: String, at: Vector3) -> Dictionary:
 	if not _within(zone,at,_data.employerSites[_data.jobEmployer[name]]):
 		return _result(false,"Visit the workplace employer to get hired.")
 	if not starter_eligible():
-		return _result(false,"Finish the four starter activities first: cafe, store, park, and garden.")
+		return _result(false,"Finish the three starter activities first: store, park, and garden.")
 	if memberships().has(name):
 		return _result(false,"You're already hired for this job.")
 	var next := snapshot()
@@ -462,8 +485,13 @@ func advance(zone: String, at: Vector3, now: float = -1.0) -> Dictionary:
 		next.starter.rewarded[id] = t
 		_add_star_reward(next,reward)
 	var text := "Activity complete! +%d %s." % [reward,"star" if reward == 1 else "stars"] if reward else "Activity complete! Its star reward is still resting."
-	if first_time and not starter_eligible() and next.starter.completed.size() == _data.starterQuests.size():
-		text += " You can now get hired!"
+	if first_time and not starter_eligible():
+		var all_done := true
+		for starter_id: String in _data.starterQuests:
+			if not next.starter.completed.has(starter_id):
+				all_done = false
+				break
+		if all_done: text += " You can now get hired!"
 	return _persist(next,text)
 
 

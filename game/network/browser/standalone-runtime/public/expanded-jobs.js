@@ -8,8 +8,6 @@ export const expandedJobs=Object.freeze({
   ['brush-kit','Pick up the soft brush',-3,2,'brush'],['comfort-pet','Gently brush the waiting puppy',3,2,'dog'],['fresh-water','Fill the puppy water bowl',5,4.5,'bowl']]),
  salon:job('salon','Salon styling shift',['Pick up the salon apron',-2,4.8,'apron'],[
   ['choose-brush','Collect a styling brush',-3,1.8,'brush'],['brush-client','Brush the customer hair',-3,-3.4,'customer'],['choose-ribbon','Choose a colorful ribbon',3,1.8,'ribbon'],['finish-style','Show the customer their new style',-3,-3.4,'customer']]),
- cafe:job('cafe','Cafe order shift',['Collect the cafe order tray',0,3.5,'tray'],[
-  ['collect-plate','Collect a clean plate',-2,-3.2,'plate'],['add-muffin','Put a muffin on the plate',2,-3.2,'muffin'],['serve-order','Serve the order at the window table',2.7,3.6,'tray']]),
  store:job('store','Store stocking shift',['Pick up the stock checklist',0,2,'clipboard'],[
   ['collect-stock','Collect a stock box',3,0,'package'],['fill-shelf','Arrange the stock on the shelf',-3,0,'package'],['check-stock','Check the completed stock list',0,-1.4,'clipboard']]),
  library:job('library','Library book shift',['Collect the book return basket',-2.8,4.8,'book-basket'],[

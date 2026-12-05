@@ -8,7 +8,7 @@ export const plots=[[-51,-24],[-51,0],[-51,24],[51,-24],[51,0],[51,24]];
 
 export const library={x:-16,z:-24};
 
-export const activities={cafe:[16,19],store:[-16,19],park:[16,-24]};
+export const activities={store:[-16,19],park:[16,-24]};
 
 export const questDefinitions={gardener:[{name:'nursery',x:-23,z:48},{name:'garden',x:20,z:48},{name:'park',x:16,z:-24}],librarian:[{name:'cottage',x:-16,z:-24},{name:'cafe',x:16,z:19},{name:'cottage',x:-16,z:-24}]};
 

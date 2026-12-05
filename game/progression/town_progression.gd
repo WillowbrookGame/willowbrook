@@ -397,7 +397,7 @@ func _fit_town_hud() -> void:
 
 func _onboarding_complete(account: Node) -> bool:
 	if account == null:
-		# Native/offline opens its four local tasks; the account-only Hunt cannot be completed there.
+		# Native/offline opens its three local tasks; the account-only Hunt cannot be completed there.
 		return _profile.starter_eligible()
 	var jobs: Dictionary = account.job_state()
 	return bool(jobs.get("eligible",false)) and account.hunt_first_completed()
@@ -413,9 +413,9 @@ func _refresh_board() -> void:
 		for id: Variant in jobs.get("completed",[]):
 			recorded[String(id)] = true
 	var completed: Array[String] = []
-	for id in ["cafe","store","park","garden"]:
+	for id in ["store","park","garden"]:
 		completed.append("%s %s" % ["Complete:" if recorded.has(id) else "To do:",id.capitalize()])
-	_board_status.text = "You're eligible for town jobs." if bool(jobs.get("eligible",false) if account != null else _profile.starter_eligible()) else "Finish the four starter activities to get hired."
+	_board_status.text = "You're eligible for town jobs." if bool(jobs.get("eligible",false) if account != null else _profile.starter_eligible()) else "Finish the three starter activities to get hired."
 	_board_status.text += "\n" + "   ".join(completed)
 	var current: Variant = jobs.get("current")
 	if current is Dictionary:

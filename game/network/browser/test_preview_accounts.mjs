@@ -8,7 +8,8 @@ import {once} from 'node:events';
 import {startLocalServer} from './server.mjs';
 
 const source=resolve(process.argv[2]);
-const {WebSocket}=createRequire(join(source,'package.json'))('ws');
+const require=createRequire(join(source,'package.json'));
+const {WebSocket}=require(source.endsWith('standalone-runtime')?'./vendor/ws':'ws');
 const scratch=await mkdtemp(join(tmpdir(),'willowbrook-disposable-accounts-'));
 const webRoot=await mkdtemp(join(tmpdir(),'willowbrook-disposable-web-'));
 const seeds=[{username:'qa_alder',password:'disposable fixture alpha'},{username:'qa_birch',password:'disposable fixture bravo'}];
@@ -57,7 +58,7 @@ try{
  const [a,aw]=await login(seeds[0]),[b,bw]=await login(seeds[1]);
  assert.notEqual(aw.id,bw.id);
  assert.notEqual(aw.session,bw.session);
- assert.deepEqual(Object.keys(aw.progress).sort(),['gardenLastTendedAt','jobs','scavenger','scavengerLeaderboard','serverTime','stars']);
+ assert.deepEqual(Object.keys(aw.progress).sort(),['bankEligible','classes','fishing','furniture','gardenLastTendedAt','home','homePlots','jobs','mortgage','neighborQuests','pets','reefPhotos','scavenger','scavengerLeaderboard','serverTime','skateQuest','stars','vehicleOffer','yard']);
  assert.equal(aw.alias,seeds[0].username);
  assert.equal(aw.progress.stars,0);
  assert.equal(bw.progress.stars,0);
@@ -106,10 +107,11 @@ try{
  const [jobsPlayer,unchanged]=await login(seeds[1]);
  assert.equal(unchanged.progress.stars,0);
  assert.equal(unchanged.progress.gardenLastTendedAt,null);
- const cafe=unchanged.progress.jobs.available.find(m=>m.kind==='starter'&&m.job==='cafe');
- assert.equal(cafe.zone,'cafe');
+ assert.ok(!unchanged.progress.jobs.available.some(m=>m.job==='cafe'));
+ const stock=unchanged.progress.jobs.available.find(m=>m.kind==='starter'&&m.job==='store');
+ assert.equal(stock.zone,'store');
  const stay=at=>setInterval(()=>jobsPlayer.send(pose(at.zone,at.x,at.z)),150);
- const jobInteract=()=>jobsPlayer.send({type:'progress',action:'jobs',operation:'interact',job:'cafe'});
+ const jobInteract=()=>jobsPlayer.send({type:'progress',action:'jobs',operation:'interact',job:'store'});
  const complete=async at=>{
   await new Promise(resolve=>setTimeout(resolve,55));
   jobsPlayer.send(pose(at.zone,at.x,at.z));
@@ -121,12 +123,12 @@ try{
    return await jobsPlayer.take(m=>m.type==='progress'&&m.action==='jobs'&&m.operation==='finish');
   }finally{clearInterval(timer);}
  };
- const step=await complete(cafe);
+ const step=await complete(stock);
  assert.equal(step.stars,0);
  const done=await complete(step.jobs.current);
  assert.equal(done.stars,1);
  assert.equal(done.jobs.current,null);
- assert.deepEqual(done.jobs.completed,['cafe']);
+ assert.deepEqual(done.jobs.completed,['store']);
 
  assert.ok(logs.every(r=>!('invite'in r)&&!('session'in r)&&!('username'in r)&&!('password'in r)));
  await assert.rejects(startLocalServer({...options,port:24862}),/separate port/);

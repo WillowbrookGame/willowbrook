@@ -49,9 +49,9 @@ func _run() -> void:
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
 	var initial: Dictionary=current_scene.profile_snapshot()
-	for key: String in ["cafe","store","garden","park"]: initial.starter.completed[key]=Time.get_unix_time_from_system()
+	for key: String in ["store","garden","park"]: initial.starter.completed[key]=Time.get_unix_time_from_system()
 	check(current_scene.profile_commit(initial),"Couldn't initialize disposable profile")
-	var zones: Array[String] = ["bank","vet","salon","store","cafe","library"]
+	var zones: Array[String] = ["bank","vet","salon","store","library"]
 	var selected := OS.get_cmdline_user_args()
 	if not selected.is_empty():
 		if not check(selected.size()==1 and selected[0] in zones,"Choose one known business"):

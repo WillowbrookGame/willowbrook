@@ -4,7 +4,7 @@ const JOB_ART = preload("res://game/interiors/room_jobs.gd")
 const DATA := preload("res://game/interiors/room_data.json")
 const HOUSING_PLACEMENT := preload("res://game/interiors/housing_placement.gd")
 const TITLE := {"home":"Your Home"}
-const JOBS := ["delivery","bank","vet","salon","cafe","store","library","nursery","park","singing"]
+const JOBS := ["delivery","bank","vet","salon","store","library","nursery","park","singing"]
 const PETS = preload("res://game/pets/catalog.gd")
 const PET_ACTORS = preload("res://game/pets/actors.gd")
 var pets: PET_ACTORS
