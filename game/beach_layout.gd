@@ -1,5 +1,6 @@
 extends Node3D
 ## Willowbrook Island preserves the original beach activity coordinates.
+const ROOFS := preload("res://game/inventory/roof_surfaces.gd")
 const FERRY = preload("res://game/ferry_landing.gd")
 const BASE := preload("res://game/beach_base.tscn")
 const SCENERY := preload("res://game/beach_scenery.tscn")
@@ -97,6 +98,9 @@ func _ready() -> void:
 		return
 	var scenery := SCENERY.instantiate() as Node3D
 	add_child(scenery)
+	for path: String in ["Shops/DiveShop","Shops/SnackKiosk","Shops/BeachSlide","RentalDock"]:
+		var shop := scenery.get_node(path) as Node3D
+		ROOFS.add(shop,shop.get_child(0) as Node3D)
 	var ferry := FERRY.new()
 	ferry.name = "FerryLanding"
 	add_child(ferry)

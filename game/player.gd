@@ -27,6 +27,8 @@ var arena_movement := false
 var jump_enabled := false
 var jump_buffer := 0.0
 var _ground_grace := 0.0
+var flight_step := Callable()
+var flight_contact := Callable()
 
 func request_jump() -> void:
 	if (jump_enabled or arena_movement) and not movement_locked and not hide_seek_locked:
@@ -84,8 +86,11 @@ func _physics_process(delta: float) -> void:
 		elif grounded and active and arena_movement:
 			_try_step(horizontal * delta)
 		jump_buffer = maxf(jump_buffer - delta, 0.0)
+	if flight_step.is_valid():
+		vertical = flight_step.call(delta,vertical)
 	velocity = Vector3(horizontal.x, vertical, horizontal.z)
 	move_and_slide()
+	if flight_contact.is_valid(): flight_contact.call(vertical)
 	position.x = clampf(position.x, -world_bounds.x, world_bounds.x)
 	position.z = clampf(position.z, -world_bounds.y, world_bounds.y)
 

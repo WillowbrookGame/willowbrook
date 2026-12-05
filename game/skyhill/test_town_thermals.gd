@@ -35,6 +35,7 @@ func run() -> void:
 	check(g._strongest_thermal(Vector3(a.x, 20, a.y)) == first and g._strongest_thermal(Vector3(b.x,20,b.y)) == east, "Both visible centers provide lift")
 	check(g._strongest_thermal(Vector3(-50,15,-21)) == null, "Neutral approach stays clear of the lift")
 	check(not town.flight_deck.get_node("RailSouth/LeftArt").visible and not town.flight_deck.get_node("RailSouth/RightArt").visible and not g._gate.visible and not town.flight_deck.get_node("RailSouth/Collision").disabled, "Front rail artwork is hidden but barrier stays active")
+	town.player.global_position = g._spot.to_global(Vector3(0,.02,1.35))
 	g._start()
 	for i in 46:
 		g.advance(DT)

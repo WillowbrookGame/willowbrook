@@ -1,13 +1,31 @@
 extends "res://game/interiors/room.gd"
 
 const STORE_LAYOUT := preload("res://game/store/room_layout.tscn")
+const BAG := preload("res://game/inventory/backpack.gd")
+const WING := preload("res://game/skyhill/art/hang-glider.glb")
+const PACK := preload("res://game/jetpack/art/pilot-jetpack.glb")
 const CLERK_PROMPT := "Talk to the shopkeeper"
 
 func _room_title(key: String) -> String:
 	return "Town Store" if key == "store" else ""
 
 func _new_room_art() -> ART:
-	return STORE_LAYOUT.instantiate() as ART
+	var layout := STORE_LAYOUT.instantiate() as ART
+	var display := Node3D.new()
+	display.name = "FlightGearDisplay"
+	layout.add_child(display)
+	for i in BAG.GEAR.size():
+		var item: Node3D = (WING if i == 0 else PACK).instantiate()
+		display.add_child(item)
+		item.position = Vector3(-2.6 if i == 0 else 2.6,2.55,-5.95)
+		item.scale = Vector3.ONE * (.32 if i == 0 else .95)
+		var tag := Label3D.new()
+		display.add_child(tag)
+		tag.position = item.position + Vector3(0,-.31,.16)
+		tag.text = BAG.CATALOG[BAG.GEAR[i]].name
+		tag.pixel_size = .005
+		tag.outline_size = 10
+	return layout
 
 func _publishes_sitting() -> bool:
 	return true
@@ -51,9 +69,47 @@ func _near_clerk() -> bool:
 		return PROX.visible_from(self,at,npc_at,4.75,Vector3(0,0,-2.35),[player.get_rid()])
 	return PROX.visible_from(self,at,npc_at,4.75,npc_at,[player.get_rid()])
 
+func _flight_gear_menu(reset := true) -> void:
+	var bag := BAG.new(BAG.for_world(get_tree(),_service()))
+	var account := _account()
+	if account != null and account.has_signal("flight_gear_result") and not account.flight_gear_result.is_connected(_flight_gear_result):
+		account.flight_gear_result.connect(_flight_gear_result)
+	_open_panel("gear","General Store: Flight Gear","Buy personal flying gear with stars. Equip it from your backpack.",reset)
+	_label("Stars: %d" % (account.saved_stars() if account != null else int(_snapshot().get("stars",0))))
+	for id: String in BAG.GEAR:
+		var spec: Dictionary = BAG.CATALOG[id]
+		var reason := bag.purchase_issue(get_tree(),id)
+		var button := _button("%s: %d stars" % [spec.name,spec.price],_buy_gear.bind(id))
+		button.disabled = not reason.is_empty()
+		if not reason.is_empty(): _label(reason)
+	_button("Back to General Store",func(): _store_menu())
+
+func _buy_gear(id: String) -> void:
+	if not is_modal_open() or active_panel != "gear" or not _near_clerk(): return
+	var bag := BAG.new(BAG.for_world(get_tree(),_service()))
+	if OS.has_feature("web"):
+		var account := _account()
+		var issue := bag.purchase_issue(get_tree(),id)
+		if not issue.is_empty():
+			feedback(issue)
+		elif account != null and account.buy_flight_gear(id,BAG.licensed(get_tree(),"hang_glider"),BAG.licensed(get_tree(),"jetpack")):
+			feedback("Saving your gear purchase...")
+		else:
+			feedback("Could not reach the store. Try again.")
+		return
+	var reason := bag.purchase(get_tree(),id)
+	_flight_gear_menu(false)
+	feedback(("%s added to your backpack." % BAG.CATALOG[id].name) if reason.is_empty() else reason)
+
+func _flight_gear_result(_ok: bool, message: String) -> void:
+	if is_modal_open() and active_panel == "gear":
+		_flight_gear_menu(false)
+		feedback(message)
+
 func _store_menu(reset := true) -> void:
 	var p := _snapshot()
 	_open_panel("store","Town Store · Furniture","Order furnishings with stars. Collect the package outside your front door before decorating.",reset)
+	_button("Shop Flight Gear",func(): _flight_gear_menu())
 	_hire_button("store")
 	_hire_button("delivery")
 	if p.get("home",{}).is_empty():

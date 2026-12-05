@@ -1,4 +1,14 @@
 extends Node3D
+const PERSONAL_GEAR := preload("res://game/inventory/backpack.gd")
+var _own_pack := false
+const WING_MODEL := preload("res://game/skyhill/flight_model.gd")
+const WING_VIEW := preload("res://game/skyhill/glider_view.tscn")
+const AVATAR_MODEL := preload("res://game/avatars/catalog.gd")
+var _own_wing := false
+var _wing := WING_MODEL.new()
+var _wing_view: Node3D
+var _wing_origin := Vector3.ZERO
+var _wing_option := {}
 
 const ART := preload("res://game/jetpack/academy_art.gd")
 const AIR_LEGS := preload("res://game/jetpack/air_legs.gd")
@@ -28,7 +38,7 @@ const LOOK_IDLE_SECONDS := 1.15
 const LOOK_TURN_SPEED := deg_to_rad(130.0)
 const LOOK_ACCEL := deg_to_rad(450.0)
 const KNOCKDOWN_PAUSE := 1.48
-enum Mode { WALK, READY, FLY, RESULT, RIDING }
+enum Mode { WALK, READY, FLY, RESULT, RIDING, GLIDE }
 
 var mode := Mode.WALK
 var visit: Dictionary
@@ -85,6 +95,8 @@ var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
 func _ready() -> void:
+	_own_pack = PERSONAL_GEAR.owns(get_tree(),"jetpack")
+	_own_wing = PERSONAL_GEAR.owns(get_tree(),"hang_glider")
 	visit = get_tree().get_meta(META, {})
 	if get_tree().has_meta(META):
 		get_tree().remove_meta(META)
@@ -186,7 +198,7 @@ func _build_walker() -> void:
 	carried_drone = ART.model(gear,ART.DRONE,Vector3(.42,.92,.16))
 	carried_drone.scale = Vector3.ONE*.55
 	carried_drone.hide()
-	gear.visible = _has_jetpack_license()
+	gear.visible = _has_jetpack_license() and _own_pack
 	camera = Camera3D.new()
 	camera.fov = 63.0
 	camera.far = 170.0
@@ -435,6 +447,9 @@ func _world_move() -> Vector2:
 func _physics_process(delta: float) -> void:
 	if _blocked or _hidden:
 		return
+	if mode == Mode.GLIDE:
+		_step_wing(delta)
+		return
 	if mode == Mode.RIDING:
 		var arrived := ride.tick(delta,camera)
 		if ride.docked: hint.text = "Arrived at Skyhill Park"
@@ -492,6 +507,7 @@ func _physics_process(delta: float) -> void:
 				_result_left = KNOCKDOWN_PAUSE if course.hard_landing else .88
 				_clear_controls()
 				_thrust_visual(false)
+	_wing_option = _find_wing_launch() if mode == Mode.WALK and not coach.panel.visible else {}
 	_sync_markers()
 	_camera(delta)
 	_refresh()
@@ -557,6 +573,8 @@ func _interact() -> void:
 		_go_back()
 	elif glider.licensed and _near(COACH,2.6):
 		_talk()
+	elif not _wing_option.is_empty():
+		_start_wing()
 	elif glider.licensed and not progress.licensed and _near(COURSE.HOME,2.2):
 		_open("Talk to the Jetpack Instructor before using the training pack.",[["Got it",_dismiss]])
 
@@ -566,6 +584,8 @@ func _back() -> void:
 	if coach.panel.visible:
 		if not glider.licensed: _go_back()
 		else: _dismiss()
+	elif mode == Mode.GLIDE:
+		_finish_wing(_wing_origin)
 	elif mode in [Mode.READY,Mode.FLY]:
 		air_legs.reset()
 		course.fail("Practice makes progress. Ready to try again?")
@@ -574,6 +594,70 @@ func _back() -> void:
 		_clear_controls()
 	elif _near(STATION,3.0):
 		_go_back()
+
+func _wing_ray(a: Vector3, b: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1,[walker.get_rid()]))
+
+func _find_wing_launch() -> Dictionary:
+	if not _own_wing or not glider.licensed or not walker.is_on_floor(): return {}
+	var feet := walker.global_position
+	var facing: Vector3 = walker.body.global_basis.z.slide(Vector3.UP).normalized()
+	var nose := feet+facing*2.4
+	var side := facing.cross(Vector3.UP)*.55
+	if not _wing_ray(feet+Vector3.UP,nose+Vector3.UP).is_empty(): return {}
+	for shift in [Vector3.ZERO,side,-side]:
+		var p: Vector3 = nose+shift
+		if not _wing_ray(p+Vector3.UP,p-Vector3.UP*3.0).is_empty(): return {}
+	return {"at":nose+Vector3.UP,"yaw":atan2(-facing.x,-facing.z)}
+
+func _start_wing() -> void:
+	_wing_origin = walker.global_position
+	_wing.reset(_wing_option.at,_wing_option.yaw)
+	_wing_view = WING_VIEW.instantiate()
+	add_child(_wing_view)
+	_wing_view.get_node("RiderAnchor").add_child(AVATAR_MODEL.instantiate(str(visit.get("avatar",""))))
+	walker.set_walking(false)
+	mode = Mode.GLIDE
+	_clear_controls()
+	_sync_markers()
+	_refresh()
+
+func _step_wing(delta: float) -> void:
+	var controls := _move()
+	var before: Vector3 = _wing.position
+	var floor_hit := _wing_ray(before+Vector3.UP*.10,before-Vector3.UP*60.0)
+	var clearance: float = before.y-floor_hit.position.y-.85 if not floor_hit.is_empty() and floor_hit.normal.y>.71 else INF
+	var next: Vector3 = _wing.advance(delta,controls.x,0.0,clearance,controls.y,0.0,87.0)
+	if absf(next.x)>55.0 or next.z>38.0 or next.z<-90.0 or next.y<-4.0:
+		_finish_wing(_wing_origin)
+		return
+	var landing := _wing_ray(next+Vector3.UP*.15,next-Vector3.UP*.90)
+	if next.y<before.y and not landing.is_empty() and landing.normal.y>.71 and next.y>landing.position.y:
+		var clean := WING_MODEL.classify_touchdown(-_wing.climb,_wing.pitch,_wing.bank)==WING_MODEL.Touchdown.CLEAN
+		_finish_wing(landing.position+Vector3.UP*.04 if clean else _wing_origin)
+		return
+	if not _wing_ray(before,next).is_empty():
+		_finish_wing(_wing_origin)
+		return
+	_wing_view.global_position = next
+	_wing_view.rotation = Vector3(_wing.pitch,_wing.heading,_wing.bank)
+	var target := next+Vector3(0,2.6,6.2).rotated(Vector3.UP,_wing.heading)
+	camera.global_position = camera.global_position.lerp(target,1.0-exp(-9.0*delta))
+	camera.look_at(next+Vector3.UP*.7+Vector3.FORWARD.rotated(Vector3.UP,_wing.heading)*3.0)
+
+func _finish_wing(at: Vector3) -> void:
+	_wing_view.queue_free()
+	walker.set_walking(true)
+	walker.global_position = at
+	walker.reset_physics_interpolation()
+	gear.visible = _has_jetpack_license() and _own_pack
+	mode = Mode.WALK
+	_need_boost_release = true
+	_wing_option = {}
+	_clear_controls()
+	_camera(0.0,true)
+	camera.reset_physics_interpolation()
+	_refresh()
 
 func _talk() -> void:
 	var next := progress.passed
@@ -596,6 +680,10 @@ func _replay() -> void:
 	_open("Which test would you like to fly again?",actions)
 
 func _license_dialogue() -> void:
+	if not _own_pack:
+		gear.hide()
+		_open("You earned your jetpack license! Return the training pack and buy your own at the General Store. Bring it here to fly or replay a test.",[["Got it",_dismiss]])
+		return
 	_open("You earned your jetpack license! Keep your pack on and boost from open ground whenever you like.",[["Go fly",_dismiss],["Replay a test",_replay]])
 
 func _open(copy: String, choices: Array) -> void:
@@ -615,7 +703,7 @@ func _can_free_launch() -> bool:
 	var feet := walker.global_position
 	var roof_y := ROOF.height_at(feet)
 	var on_roof := roof_y > 0.0 and feet.y >= roof_y-.12
-	return _has_jetpack_license() and walker.is_on_floor() and (on_roof or (COURSE.platform(feet) and not HANGAR_FOOTPRINT.has_point(COURSE.flat(feet)) and not _near(STATION,3.5)))
+	return _has_jetpack_license() and _own_pack and walker.is_on_floor() and (on_roof or (COURSE.platform(feet) and not HANGAR_FOOTPRINT.has_point(COURSE.flat(feet)) and not _near(STATION,3.5)))
 
 func _thrust_visual(burning: bool) -> void:
 	for jet in gear.get_children():
@@ -629,7 +717,7 @@ func _launch_free() -> void:
 	_lock_flight_camera()
 
 func _prepare(index: int) -> void:
-	if not glider.licensed or not progress.can_try(index):
+	if not glider.licensed or not progress.can_try(index) or (progress.licensed and not _own_pack):
 		return
 	_dismiss()
 	air_legs.reset()
@@ -655,7 +743,7 @@ func _after_result() -> void:
 	walker.body.rotation = Vector3.ZERO
 	walker.set_walking(true)
 	walker.global_position = COACH + Vector3(2,.04,1)
-	gear.visible = _has_jetpack_license()
+	gear.visible = _has_jetpack_license() and _own_pack
 	carried_drone.hide()
 	_thrust_visual(false)
 	_camera(0.0,true)
@@ -746,12 +834,12 @@ func _refresh() -> void:
 	if not is_instance_valid(title): return
 	var dialogue := coach.panel != null and coach.panel.visible
 	var flying := mode in [Mode.READY,Mode.FLY]
-	act.visible = not dialogue and mode == Mode.WALK and (_near(COACH,2.6) or (glider.licensed and not progress.licensed and _near(COURSE.HOME,2.2)) or _near(STATION,3.0))
-	act.text = "Cable car to Skyhill" if _near(STATION,3.0) else ("Talk to instructor" if _near(COACH,2.6) else "Use jetpack")
+	act.visible = not dialogue and mode == Mode.WALK and (_near(COACH,2.6) or (glider.licensed and not progress.licensed and _near(COURSE.HOME,2.2)) or _near(STATION,3.0) or not _wing_option.is_empty())
+	act.text = "Cable car to Skyhill" if _near(STATION,3.0) else ("Talk to instructor" if _near(COACH,2.6) else ("Launch hang glider" if not _wing_option.is_empty() else "Use jetpack"))
 	if pad.device >= 0: act.text += " [X]"
-	back.visible = not dialogue and flying
+	back.visible = not dialogue and (flying or mode == Mode.GLIDE)
 	back.text = "Stop [B]" if pad.device >= 0 else "Stop [Esc]"
-	stick.visible = _touch_seen and not dialogue and mode in [Mode.WALK,Mode.FLY,Mode.READY] and not celebration.active
+	stick.visible = _touch_seen and not dialogue and mode in [Mode.WALK,Mode.FLY,Mode.READY,Mode.GLIDE] and not celebration.active
 	look_stick.visible = stick.visible and _can_look()
 	boost_button.visible = not dialogue and (flying or mode == Mode.WALK and _can_free_launch()) and _touch_seen
 	fuel.visible = flying
@@ -762,12 +850,15 @@ func _refresh() -> void:
 	descent.add_theme_color_override("font_color",Color("#ffd377") if braking else Color("#d3f4eb"))
 	descent.text = ("Brake! Pulse " + boost + " before touchdown   |   " if braking else "") + "Descent %.1f m/s" % -course.velocity.y
 	title.text = "Jetpack Academy   |   %d / 6 passed" % progress.passed
-	if mode == Mode.RIDING:
+	if mode == Mode.GLIDE:
+		title.text = "Hang Glider: Free Flight"
+		hint.text = "Steer and pitch with the stick or WASD. Choose a level landing spot."
+	elif mode == Mode.RIDING:
 		hint.text = "Riding back to Skyhill..."
 	elif dialogue or celebration.active:
 		hint.text = ""
 	elif mode == Mode.WALK:
-		hint.text = "Talk to the Jetpack Instructor. The cable car is your way back." if not progress.licensed else ("Hold " + boost + " to take off." if _can_free_launch() else "Walk to open ground to take off.")
+		hint.text = "Talk to the Jetpack Instructor. The cable car is your way back." if not progress.licensed else ("Hold " + boost + " to take off." if _can_free_launch() else ("Walk to open ground to take off." if _own_pack else "Buy your own jetpack at the General Store."))
 	elif mode == Mode.RESULT:
 		hint.text = course.result
 	else:

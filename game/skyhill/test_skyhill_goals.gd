@@ -28,16 +28,16 @@ func _run() -> void:
 	check(not goals.step_segment(late.global_position+Vector3.BACK, late.global_position+Vector3.FORWARD),"Skipping a ring does not skip the sequence")
 	check(goals.find_children("*","CollisionObject3D",true,false).is_empty() and level.landing_target.find_children("*","CollisionObject3D",true,false).is_empty(),"Goals must not participate in collision")
 	check(not goals.routes[0][0].visible and not goals.routes[1][0].visible, "No rings are drawn before a lesson")
-	level._launch()
+	level._launch(1)
 	check(goals.routes[0][0].visible and goals.routes[0][1].visible and not goals.routes[0][2].visible, "Only the next rings should be drawn")
 	for _i in 1200:
 		if level.state == level.State.MEADOW:
 			break
 		level.step_flight(DT,0.0)
 	check(level.state == level.State.MEADOW and goals.next == [2,0], "Hands-off flight should land cleanly and clear only the first two teal rings; " + goals.progress_line())
-	check(goals.landing_text == "Nice landing!" and not goals.firework.visible, "Free flight receives a generic landing message")
+	check(goals.landing_text == "Nice landing!" and not goals.firework.visible, "Incomplete route receives only a generic touchdown message")
 	level._on_deck()
-	level._launch()
+	level._launch(1)
 	var max_steer := 0.0
 	for _i in 1200:
 		if level.state == level.State.MEADOW:
@@ -95,6 +95,8 @@ func _run() -> void:
 	level._crash(center,"Crash test")
 	check(goals.landing_text.is_empty() and not level.goal_status.visible and not goals.firework.visible and not goals.landing_celebrated,"A crash cannot be graded as a landing")
 	level._launch()
+	# Test the renderer with both routes enabled explicitly; personal free flight hides them.
+	goals.set_route(-1)
 	for route in goals.routes:
 		var first: Node3D = route[0]
 		level._track_goals(first.to_global(Vector3(0,1,0)), first.to_global(Vector3(0,-1,0)))

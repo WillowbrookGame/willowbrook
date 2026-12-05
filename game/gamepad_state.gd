@@ -26,6 +26,9 @@ static func _deadzone(raw: Vector2) -> Vector2:
 		return Vector2.ZERO
 	return raw.normalized() * inverse_lerp(DEADZONE,1.0,magnitude)
 
+func jump_held() -> bool:
+	return _a
+
 func move() -> Vector2:
 	return _deadzone(_left) if _left_ready else Vector2.ZERO
 

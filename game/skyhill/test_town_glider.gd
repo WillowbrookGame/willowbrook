@@ -1,5 +1,6 @@
 extends SceneTree
 const TOWN := preload("res://game/town.tscn")
+const BAG := preload("res://game/inventory/backpack.gd")
 const LICENSE := preload("res://game/skyhill/license_progress.gd")
 var failures := 0
 func _initialize() -> void:
@@ -51,16 +52,19 @@ func run() -> void:
 		quit(1)
 		return
 	await at_launch(town)
-	check(glider._parked.visible and town._interaction_text() == "Launch hang glider", "Parked glider and launch action are present")
-	key(KEY_E)
-	check(not glider.active() and town.flight_deck.notice.visible, "Unlicensed character sees popup instead of launching")
-	key(KEY_ESCAPE)
+	check(glider._spot.get_child_count() == 0 and glider.prompt().is_empty(), "Bank deck keeps no loaner and only offers launches with equipped gear")
 	var license := LICENSE.new("local")
 	for i in 3:
 		check(license.record_pass(i), "Fixture completes a lesson")
 	check(license.award_license(), "Fixture earns license")
+	var state: Dictionary = town.profile.snapshot()
+	state.stars = 60
+	check(town.profile.commit(state),"Fixture has enough Stars")
+	var bag := BAG.new(town.profile)
+	check(bag.purchase(self,"hang_glider").is_empty() and bag.choose("hang_glider"),"Purchased and equipped personal glider")
+	town.flight_gear.has_glider = true
 	key(KEY_E)
-	check(glider.state == glider.State.ROLLING and not glider._parked.visible and glider._glider.visible, "Licensed launch rides a local glider")
+	check(glider.state == glider.State.ROLLING and glider._glider.visible, "Licensed launch rides a local glider")
 	for i in 30:
 		await physics_frame
 	check(glider._gate.position.y < glider._gate_home - .5 and not town.flight_deck.get_node("RailSouth/Collision").disabled, "Launch gate animates without letting walkers through")
@@ -72,7 +76,7 @@ func run() -> void:
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[0])
 	check(await wait_for_ready(town), "Hands-off glide ends")
 	print("First flight stop: ", town.player.global_position, " last info: ", glider._info.text)
-	check(town.player.global_position.y < 1.0 and not glider.active() and glider._parked.visible and town.player.is_physics_processing(), "Hands-off flight lands safely and restores walking in Town")
+	check(town.player.global_position.y < 1.0 and not glider.active() and town.player.is_physics_processing(), "Hands-off flight lands safely and restores walking in Town")
 	await at_launch(town)
 	key(KEY_E)
 	for i in 53:
@@ -152,7 +156,7 @@ func run() -> void:
 	var other := {"id":22,"zone":"town","alias":"Other pilot","position":Vector3(0,20,0),"yaw":1.0,"moving":true,"grounded":false,"glide":[.1,-.4]}
 	network._receive_local([other],[])
 	network._draw_ghosts(.1)
-	check(network._ghosts.has(22) and network._ghosts[22].town_glider.visible and glider._parked.visible, "Another pilot flies without taking the parked glider")
+	check(network._ghosts.has(22) and network._ghosts[22].town_glider.visible, "Another pilot flies with no parked glider at the bank")
 	other.erase("glide")
 	other.grounded = true
 	network._receive_local([other],[])

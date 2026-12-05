@@ -1,7 +1,6 @@
 extends Node3D
-## Town's first local backpack UI. Real purchases and gear effects are separate.
+## Outdoor backpack: local samples, owned flight gear, and a single equipped slot.
 const BAG := preload("res://game/inventory/backpack.gd")
-const PROFILE := preload("res://game/progression/profile.gd")
 const FIT := preload("res://game/hud_fit.gd")
 var host: Node3D
 var player: CharacterBody3D
@@ -13,6 +12,7 @@ const COLUMNS := 4
 const ICONS := {
 	"field_notebook":preload("res://game/inventory/icons/notebook.svg"),
 	"garden_seeds":preload("res://game/inventory/icons/seeds.svg"),
+	"hang_glider":preload("res://game/inventory/icons/hang-glider.svg"),
 	"jetpack":preload("res://game/inventory/icons/jetpack.svg"),
 }
 var grid: GridContainer
@@ -37,15 +37,14 @@ var _browser_scope := ""
 func setup(world: Node3D, walker: CharacterBody3D, hud: CanvasLayer) -> void:
 	host = world
 	player = walker
-	var profile: RefCounted = host.profile
+	var profile := BAG.for_world(get_tree(),host.profile)
 	if OS.has_feature("web"):
 		_browser_scope = _account_scope()
-		profile = PROFILE.new("user://backpack-%s.cfg" % _browser_scope.sha256_text()) if not _browser_scope.is_empty() else null
 	model = BAG.new(profile)
 	if profile == null:
 		return
 	_build_ui(hud)
-	for id: String in BAG.SAMPLES:
+	for id: String in (BAG.SAMPLES.keys() if not host.beach else []):
 		var sample: Dictionary = BAG.SAMPLES[id]
 		var prop := Node3D.new()
 		add_child(prop)
@@ -100,13 +99,20 @@ func pickup() -> bool:
 		launcher.text = "Backpack  •  Try again"
 	return true
 
+func _riding_elevator() -> bool:
+	var deck: Variant = host.get("flight_deck") if not host.beach else null
+	return deck != null and deck.riding
+
+func equipped() -> String:
+	return str(model.snapshot().selected) if _available() else ""
+
 func is_open() -> bool:
 	return is_instance_valid(shade) and shade.visible
 
 func toggle() -> void:
 	if is_open():
 		close()
-	elif _available() and not host._world_input_blocked() and host.can_open_network_menu() and player.is_on_floor() and not host.flight_deck.riding and (host.vehicles == null or not host.vehicles.is_driving()):
+	elif _available() and not host._world_input_blocked() and host.can_open_network_menu() and player.is_on_floor() and not _riding_elevator() and (host.vehicles == null or not host.vehicles.is_driving()):
 		host._release_look()
 		host.set_zone_modal(true)
 		shade.show()
@@ -180,7 +186,7 @@ func _update_details() -> void:
 	else:
 		var id := item_ids[index]
 		details.text = ("Carried. " if model.snapshot().selected == id else "") + str(BAG.CATALOG[id].details)
-		select_button.text = "Put Away" if model.snapshot().selected == id else "Carry"
+		select_button.text = "Put Away" if model.snapshot().selected == id else ("Equip" if id in BAG.GEAR else "Carry")
 
 func _build_ui(hud: CanvasLayer) -> void:
 	var layer := CanvasLayer.new()

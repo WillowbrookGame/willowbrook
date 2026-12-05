@@ -1,5 +1,12 @@
 extends Node3D
 
+const TOWN_FLIGHT := preload("res://game/skyhill/town_glider.gd")
+const BACKPACK := preload("res://game/inventory/town_backpack.gd")
+const FLIGHT_GEAR := preload("res://game/inventory/world_flight_gear.gd")
+var backpack: BACKPACK
+var town_flight: TOWN_FLIGHT
+var flight_gear: FLIGHT_GEAR
+
 const PLAYER = preload("res://game/player.gd")
 const ZONE_GEOMETRY = preload("res://game/zone_geometry.gd")
 const TOWN := "res://game/town.tscn"
@@ -259,16 +266,16 @@ func _zone_blocks_world() -> bool:
 	return false
 
 func _zone_exit_prompt() -> String:
-	return ""
+	return town_flight.prompt() if town_flight != null else ""
 
 func _try_zone_exit() -> bool:
-	return false
+	return town_flight != null and town_flight.try_launch()
 
 func _reset_zone_inputs() -> void:
 	pass
 
-func _consume_zone_input(_event: InputEvent) -> bool:
-	return false
+func _consume_zone_input(event: InputEvent) -> bool:
+	return town_flight != null and town_flight.controls(event)
 
 func _world_primary_action() -> bool:
 	if fishing_ui != null and not _beach_is_sliding():
@@ -455,6 +462,20 @@ func _build_ui() -> void:
 		_build_town_features(hud)
 	if beach:
 		_build_beach_fishing(hud)
+		_setup_personal_flight(hud,null)
+
+func _setup_personal_flight(hud: CanvasLayer, deck: Node3D) -> void:
+	backpack = BACKPACK.new()
+	backpack.name = "TownBackpack"
+	add_child(backpack)
+	backpack.setup(self,player,hud)
+	town_flight = TOWN_FLIGHT.new()
+	town_flight.name = "TownGlider"
+	add_child(town_flight)
+	town_flight.setup(self,deck,hud)
+	flight_gear = FLIGHT_GEAR.new()
+	add_child(flight_gear)
+	flight_gear.setup(self,hud)
 	_setup_zone(hud)
 
 func _process(_delta: float) -> void:
@@ -476,6 +497,10 @@ func _process(_delta: float) -> void:
 		jump_button.visible = not _hide_seeker_locked and not zone_modal and _zone_jump_active() and not _beach_is_sliding() and not _zone_local_actions_paused()
 
 func _physics_process(delta: float) -> void:
+	if town_flight != null and town_flight.active():
+		town_flight.advance(delta)
+		if town_flight.active(): _update_camera(delta)
+		return
 	var controller_look := Vector2.ZERO
 	if _gamepad_input_blocked():
 		if _gamepad.device >= 0:
@@ -548,6 +573,7 @@ func _physics_process(delta: float) -> void:
 			if not arena_avatar.has_meta(SCOOTER_RIDER.ACTIVE):
 				arena_animation.advance(0.0)
 			SCOOTER_RIDER.present(arena_avatar,scooter.to_global(SCOOTER_RIDER.STAND))
+		if flight_gear != null: flight_gear.animate(delta)
 		if fishing_ui != null:
 			fishing_ui.tick(delta,arena_avatar.visible)
 		if vehicles != null and vehicles.hides_avatar():
@@ -562,6 +588,9 @@ func scooter_for_peer(id: String) -> Node3D:
 	return vehicles.rendered_scooter(id) if vehicles != null else null
 
 func _update_camera(delta := 0.0) -> void:
+	if town_flight != null and town_flight.active():
+		town_flight.camera_pose(camera,delta)
+		return
 	_update_walking_camera(delta)
 
 func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
@@ -659,11 +688,14 @@ func _interaction_text() -> String:
 
 
 func _normal_interaction_text() -> String:
+	if flight_gear != null and (flight_gear.flying or flight_gear.falling): return ""
 	if _zone_owns_interaction(): return ""
 	if not _home_enter_target.is_empty(): return "Checking your home…"
 	if not _home_entry_message.is_empty(): return _home_entry_message
 	if zone_modal:
 		return ""
+	if not arena and not indoor and player.global_position.y > 2.2 and _can_use_world_controls():
+		return _zone_exit_prompt()
 	if vehicles != null and vehicles.is_driving():
 		return vehicles.interaction_prompt()
 	if not _beach_is_sliding() and (playground == null or playground.ride.is_empty()):
@@ -726,8 +758,14 @@ func _normal_interaction_text() -> String:
 	return ""
 
 func _interact() -> void:
+	if flight_gear != null and (flight_gear.flying or flight_gear.falling): return
 	if _zone_owns_interaction(): return
 	if _hide_seeker_locked or changing or zone_modal or _beach_is_sliding() or _zone_local_actions_paused() or (fishing_ui != null and fishing_ui.is_modal_open()):
+		return
+	if town_flight != null and (vehicles == null or not vehicles.is_driving()) and (playground == null or playground.ride.is_empty()) and town_flight.try_launch():
+		return
+	if not arena and not indoor and player.global_position.y > 2.2 and _can_use_world_controls():
+		_try_zone_exit()
 		return
 	if _interaction_text() == "Tag":
 		var hide_seek := get_node("/root/WillowbrookBrowserSession")
@@ -854,6 +892,7 @@ func _change_zone(scene: String, flag := "") -> void:
 		push_error("Could not change map: %s" % error_string(result))
 
 func _turn_arena_view(relative: Vector2, sensitivity: float) -> void:
+	if flight_gear != null and (flight_gear.flying or flight_gear.falling): return
 	look_yaw = wrapf(look_yaw - relative.x * sensitivity, -PI, PI)
 	var pitch_limit := 1.10 if first_person and not arena and (vehicles == null or not vehicles.is_driving()) else 0.65
 	look_pitch = clampf(look_pitch - relative.y * sensitivity, -1.05, pitch_limit)
@@ -892,6 +931,7 @@ func _release_look() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _reset_input_context() -> void:
+	if flight_gear != null: flight_gear.reset_controls()
 	_gamepad.suspend()
 	if is_instance_valid(player):
 		player.gamepad_motion = Vector2.ZERO
@@ -942,6 +982,7 @@ func _exit_tree() -> void:
 	_reset_input_context()
 
 func _request_world_jump() -> void:
+	if flight_gear != null and flight_gear.enabled(): return
 	if _can_use_world_controls() and (vehicles == null or not vehicles.is_driving()) and not _zone_local_actions_paused():
 		player.request_jump()
 
@@ -977,6 +1018,13 @@ func _gamepad_input_blocked() -> bool:
 	return focused is LineEdit or focused is TextEdit
 
 func _route_gamepad(event: InputEvent) -> void:
+	if town_flight != null and town_flight.active():
+		var paused := _gamepad_blurred or _zone_local_actions_paused()
+		_gamepad.update(event,paused)
+		town_flight.set_pad(Vector2.ZERO if paused else _gamepad.move())
+		if not paused and event is InputEventJoypadButton and event.device == _gamepad.device and event.pressed and event.button_index == JOY_BUTTON_B:
+			town_flight.return_to_roof()
+		return
 	var blocked := _gamepad_input_blocked()
 	var action := _gamepad.update(event,blocked)
 	player.gamepad_motion = Vector2.ZERO if blocked else _gamepad.move()
@@ -987,6 +1035,46 @@ func _route_gamepad(event: InputEvent) -> void:
 			_world_primary_action()
 
 func _input(event: InputEvent) -> void:
+	if backpack != null:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.physical_keycode == KEY_I or (backpack.is_open() and event.physical_keycode == KEY_ESCAPE):
+				backpack.toggle()
+				get_viewport().set_input_as_handled()
+				return
+			if backpack.is_open():
+				match event.physical_keycode:
+					KEY_LEFT: backpack.navigate(Vector2i.LEFT)
+					KEY_RIGHT: backpack.navigate(Vector2i.RIGHT)
+					KEY_UP: backpack.navigate(Vector2i.UP)
+					KEY_DOWN: backpack.navigate(Vector2i.DOWN)
+					KEY_ENTER:
+						if get_viewport().gui_get_focus_owner() not in backpack.slots:
+							return
+						backpack.choose_current()
+					_: return
+				get_viewport().set_input_as_handled()
+				return
+		elif event is InputEventJoypadButton and (_gamepad.device < 0 or _gamepad.device == event.device) and not _gamepad_blurred:
+			if event.button_index == JOY_BUTTON_Y:
+				if event.pressed: backpack.toggle()
+				get_viewport().set_input_as_handled()
+				return
+			if backpack.is_open() and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+				if event.button_index == JOY_BUTTON_A: _gamepad.update(event,true)
+				if event.pressed:
+					match event.button_index:
+						JOY_BUTTON_A: backpack.choose_current()
+						JOY_BUTTON_B: backpack.close()
+						JOY_BUTTON_DPAD_UP: backpack.navigate(Vector2i.UP)
+						JOY_BUTTON_DPAD_DOWN: backpack.navigate(Vector2i.DOWN)
+						JOY_BUTTON_DPAD_LEFT: backpack.navigate(Vector2i.LEFT)
+						JOY_BUTTON_DPAD_RIGHT: backpack.navigate(Vector2i.RIGHT)
+				get_viewport().set_input_as_handled()
+				return
+	if town_flight != null and town_flight.active() and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:
+		_route_gamepad(event)
+		get_viewport().set_input_as_handled()
+		return
 	if GAMEPAD.accepts(event):
 		# Interact can immediately leave Town for another scene.
 		get_viewport().set_input_as_handled()

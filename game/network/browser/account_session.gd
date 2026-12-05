@@ -25,6 +25,10 @@ var _yard_retry: Dictionary = {}
 var _yard_until := 0
 signal furniture_snapshot_changed
 signal furniture_result(ok: bool, message: String)
+signal flight_gear_result(ok: bool, message: String)
+var _flight_gear: Array = []
+var _has_flight_shop := false
+var _flight_purchase_until := 0
 var _furniture: Dictionary = {}
 var _furniture_retry: Dictionary = {}
 var _furniture_waiting_until := 0
@@ -459,6 +463,9 @@ func _on_web_message(message: Dictionary) -> void:
 			_auto_resume_active = false
 			_store_token(token)
 			skyhill_progress_scope = String(message.get("id", ""))
+			_flight_gear = []
+			_has_flight_shop = false
+			_flight_purchase_until = 0
 			_hide_enabled = message.get("hideSeekEnabled") == true
 			_home_visits = message.get("homeVisits") == true
 			_character = AVATAR_CATALOG.sanitize(message.get("character"))
@@ -566,6 +573,9 @@ func _on_web_message(message: Dictionary) -> void:
 				_vehicle_request.clear()
 				_vehicle_sent_at = 0
 				vehicle_result.emit(str(message.get("error",message.get("text",""))))
+			if message.get("action") == "flightGear":
+				_flight_purchase_until = 0
+				flight_gear_result.emit(bool(message.get("ok",false)),str(message.get("text","")))
 			if message.get("action") == "fishing":
 				fishing_reply.emit(message)
 			if message.get("action") == "reefPhotos":
@@ -737,6 +747,22 @@ func vehicle_purchase() -> bool:
 	if fresh: _vehicle_request.clear()
 	return false
 
+func flight_shop_available() -> bool:
+	return admitted and _has_flight_shop
+
+func saved_flight_gear() -> Array:
+	return _flight_gear.duplicate() if admitted else []
+
+func flight_purchase_pending() -> bool:
+	return Time.get_ticks_msec() < _flight_purchase_until
+
+func buy_flight_gear(id: String, glider: bool, pack: bool) -> bool:
+	if not flight_shop_available() or zone != "store" or flight_purchase_pending(): return false
+	_send_pose()
+	if not _send_packet({"type":"progress","action":"flightGear","item":id,"gliderLicensed":glider,"jetpackLicensed":pack}): return false
+	_flight_purchase_until = Time.get_ticks_msec()+3500
+	return true
+
 func saved_stars() -> int:
 	return _stars
 
@@ -844,6 +870,9 @@ func class_command(course: String, amount: int) -> bool:
 	return false
 
 func _update_progress(data: Dictionary) -> void:
+	if data.get("flightGear") is Array:
+		_has_flight_shop = true
+		_flight_gear = data.flightGear.filter(func(id): return id in ["hang_glider","jetpack"])
 	if data.get("yard") is Dictionary:
 		_yard = data.yard
 	if data.get("furniture") is Dictionary and _furniture != data.furniture:

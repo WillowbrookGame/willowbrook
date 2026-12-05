@@ -1,12 +1,15 @@
 extends RefCounted
 ## Backpack state is a set of catalog quantities plus one carried item.
-## A store can grant gear later; this prototype only exposes two free samples.
+## Personal gear and their Star debit are committed together on native.
 const SLOT_COUNT := 12
 const CATALOG := {
 	"field_notebook":{"name":"Field Notebook","details":"A place to keep track of things you discover.","cap":1},
 	"garden_seeds":{"name":"Garden Seeds","details":"A small packet for a future planting activity.","cap":99},
-	"jetpack":{"name":"Jetpack","details":"Personal gear for a licensed pilot.","cap":1},
+	"jetpack":{"name":"Jetpack","details":"Personal gear for a licensed pilot.","cap":1,"price":120},
+	"hang_glider":{"name":"Hang Glider","details":"Equip, face a steep drop, and choose Launch hang glider.","cap":1,"price":60},
 }
+const GEAR := ["hang_glider","jetpack"]
+const LICENSE := preload("res://game/skyhill/license_progress.gd")
 const SAMPLES := {
 	"field_notebook":{"spot":Vector3(-2.5,.08,.75),"quantity":1,"color":Color("#346d8a")},
 	"garden_seeds":{"spot":Vector3(2.5,.08,.75),"quantity":3,"color":Color("#d0a252")},
@@ -15,6 +18,62 @@ var profile: RefCounted
 
 func _init(owner: RefCounted) -> void:
 	profile = owner
+
+static func for_world(tree: SceneTree, local: RefCounted = null) -> RefCounted:
+	if not OS.has_feature("web"):
+		if local != null: return local
+		if tree.has_meta("willowbrook_profile"): return tree.get_meta("willowbrook_profile")
+		return load("res://game/progression/profile.gd").new()
+	var account := tree.root.get_node_or_null("WillowbrookBrowserSession")
+	var scope := str(account.get("skyhill_progress_scope")) if account != null else ""
+	if scope.is_empty(): return null
+	var saved: RefCounted = load("res://game/progression/profile.gd").new("user://backpack-%s.cfg" % scope.sha256_text())
+	if not account.has_method("flight_shop_available") or not account.flight_shop_available(): return saved
+	var state: Dictionary = saved.snapshot()
+	var before: Dictionary = state.backpack.duplicate(true)
+	var online: Array = account.saved_flight_gear()
+	for id: String in GEAR:
+		if id in online: state.backpack.items[id] = 1
+		else: state.backpack.items.erase(id)
+	if state.backpack.selected in GEAR and not state.backpack.items.has(state.backpack.selected):
+		state.backpack.selected = ""
+	if before != state.backpack: saved.commit(state)
+	return saved
+
+static func owns(tree: SceneTree, id: String) -> bool:
+	var saved := for_world(tree)
+	return saved != null and saved.snapshot().backpack.items.has(id)
+
+static func licensed(tree: SceneTree, id: String) -> bool:
+	var scope := LICENSE.player_scope(tree,OS.has_feature("web"))
+	return LICENSE.new(scope).licensed and (id == "hang_glider" or (id == "jetpack" and LICENSE.new(scope,"","jetpack",6).licensed))
+
+func purchase_issue(tree: SceneTree, id: String) -> String:
+	if profile == null or id not in GEAR: return "This item is unavailable."
+	var state: Dictionary = profile.snapshot()
+	if state.backpack.items.has(id): return "Owned"
+	if not licensed(tree,id):
+		return "Earn your hang-glider license at Skyhill Park first." if id == "hang_glider" else "Earn your jetpack license at Skyhill Academy first."
+
+	if state.backpack.items.size() >= SLOT_COUNT: return "Your backpack is full."
+	var stars: int = state.stars
+	if OS.has_feature("web"):
+		var account := tree.root.get_node_or_null("WillowbrookBrowserSession")
+		if account == null or not account.has_method("flight_shop_available") or not account.flight_shop_available():
+			return "Reconnect to the updated town server to buy gear."
+		if account.flight_purchase_pending(): return "Waiting for the store."
+		stars = account.saved_stars()
+	if stars < CATALOG[id].price: return "You need %d stars." % CATALOG[id].price
+	return ""
+
+func purchase(tree: SceneTree, id: String) -> String:
+	if OS.has_feature("web"): return "Use the General Store checkout."
+	var reason := purchase_issue(tree,id)
+	if not reason.is_empty(): return reason
+	var next: Dictionary = profile.snapshot()
+	next.stars -= int(CATALOG[id].price)
+	next.backpack.items[id] = 1
+	return "" if profile.commit(next) else "Could not save your purchase. No stars were spent."
 
 static func default_state() -> Dictionary:
 	return {"items":{},"selected":"","collected":[]}

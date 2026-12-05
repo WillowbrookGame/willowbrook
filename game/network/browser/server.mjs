@@ -16,6 +16,7 @@ import {realpath,stat,readFile} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createHoopsScores} from './hoops_scores_preview.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
+import {createPreviewFlightGear} from './flight_gear_preview.mjs';
 import {createPreviewVehicles} from './vehicle_purchase_preview.mjs';
 import {openPreviewAccounts,validatePreviewDirectory} from './preview_accounts.mjs';
 import {createPreviewJobs} from './job_progress_preview.mjs';
@@ -91,11 +92,12 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const fishing=accounts?createPreviewFishing(accounts):null;
  const reefPhotos=accounts?createPreviewReefPhotos(accounts):null;
  const vehicles=accounts?createPreviewVehicles(accounts):null;
+ const flightGear=accounts?createPreviewFlightGear(accounts):null;
  const vehicleRules=accounts?await load('public/car-economy.js'):null;
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot):null;
  const classes=accounts?createPreviewClasses(accounts,worldStore):null;
  const yards=accounts?createPreviewYards({store:accounts,rules:await load('public/yard-upgrades.js')}):null;
- const progress=(p,serverTime=Date.now())=>({vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),...pets.snapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
+ const progress=(p,serverTime=Date.now())=>({flightGear:flightGear.snapshot(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),...pets.snapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
@@ -341,6 +343,11 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      send(ws,{type:'progress',action:'furniture',operation:typeof m.operation==='string'?m.operation.slice(0,48):'unknown',
       ...(typeof m.requestId==='string'?{requestId:m.requestId.slice(0,64)}:{}),
       ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
+     return;
+    }
+    if(m.action==='flightGear'){
+     const result=flightGear.purchase(p,m,now);
+     send(ws,{type:'progress',action:'flightGear',ok:!result.error,text:result.error??result.text,...progress(p,now)});
      return;
     }
     if(m.action==='vehicles'){
