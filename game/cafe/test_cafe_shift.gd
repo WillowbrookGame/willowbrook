@@ -90,6 +90,8 @@ func run() -> void:
 		push_error("Talking to the Cafe barista did not open the practice counter")
 		quit(1)
 		return
+	room._shift.timing_requested.emit()
+	await frames(3)
 	var board: Control = room._shift
 	check(map.zone_modal and room.is_modal_open(),"Counter modal locks world input")
 	var before: Vector3 = map.player.position
@@ -130,7 +132,7 @@ func run() -> void:
 	room.close_modal()
 	await frames(4)
 	check(not map.zone_modal and not room.is_modal_open(),"Closing practice restores the Cafe")
-	room.open_cafe_shift()
+	room.open_cafe_shift(true)
 	room._shift._legacy.pressed.emit()
 	check(room.active_panel=="job" and room.is_modal_open(),"The existing work menu still opens")
 	room.close_modal()

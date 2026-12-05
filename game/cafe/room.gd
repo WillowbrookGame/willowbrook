@@ -3,6 +3,7 @@ extends "res://game/interiors/room.gd"
 const CAFE_LAYOUT := preload("res://game/cafe/room_layout.tscn")
 const CLERK_PROMPT := "Talk to the barista"
 const SHIFT_BOARD := preload("res://game/cafe/shift_board.gd")
+const KITCHEN := preload("res://game/cafe/kitchen.gd")
 var _shift: Control
 var _shift_layer: CanvasLayer
 
@@ -29,16 +30,22 @@ func _interact_room_specific(prompt: String) -> bool:
 	open_cafe_shift()
 	return true
 
-func open_cafe_shift() -> void:
+func open_cafe_shift(timing_demo := false) -> void:
 	if is_instance_valid(_shift): return
 	_shift_layer = CanvasLayer.new()
 	_shift_layer.layer = 40
 	add_child(_shift_layer)
-	_shift = SHIFT_BOARD.new()
+	_shift = SHIFT_BOARD.new() if timing_demo else KITCHEN.new()
 	_shift_layer.add_child(_shift)
 	_shift.leave_requested.connect(close_modal)
 	_shift.regular_job_requested.connect(_show_regular_job)
+	if not timing_demo:
+		_shift.timing_requested.connect(_show_timing_practice)
 	host.set_zone_modal(true)
+
+func _show_timing_practice() -> void:
+	close_modal()
+	open_cafe_shift(true)
 
 func _show_regular_job() -> void:
 	close_modal()

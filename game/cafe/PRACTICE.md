@@ -1,6 +1,6 @@
 # Sunny Cafe practice shift
 
-Talk to the barista at Sunny Cafe, then choose **Start practice**. The original
+Talk to the barista at Sunny Cafe, choose **Timing**, then choose **Start practice**. The original
 Cafe job is still available under **Regular job**. This prototype does not award
 or spend saved Stars and does not require a multiplayer account.
 
