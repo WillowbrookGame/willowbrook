@@ -127,12 +127,14 @@ func _ready() -> void:
 	_pole_query.shape = _pole_wing
 	_pole_query.collision_mask = POLE_MASK
 	_on_deck()
-	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,13),"JETPACK ACADEMY")
+	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY")
 	if get_tree().has_meta(ACADEMY_RETURN):
 		get_tree().remove_meta(ACADEMY_RETURN)
 		walker.global_position = walker.get_parent().to_global(ACADEMY_STOP + Vector3(1.25,.04,-.48))
 		_camera_pose(1.0)
+		walker.reset_physics_interpolation()
 		camera.reset_physics_interpolation()
+		ACADEMY_RIDE.reveal(self)
 	if _town_visit:
 		_presence = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 		if is_instance_valid(_presence):
@@ -739,13 +741,14 @@ func _process(delta: float) -> void:
 		return
 	if _academy_ride.active:
 		var arrived := _academy_ride.tick(delta,camera)
-		walker.global_position = _academy_ride.cabin.global_position + Vector3.UP*.13
+		if _academy_ride.docked: prompt.text = "Arrived at the Jetpack Academy"
+		walker.global_position = _academy_ride.cabin.global_position + Vector3.UP*ACADEMY_RIDE.RIDER_HEIGHT
 		if arrived:
 			var tree := get_tree()
-			tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"town":_town_visit})
+			tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"town":_town_visit,"cable_car":true})
 			if tree.change_scene_to_packed(ACADEMY_SCENE) != OK:
 				tree.remove_meta(ACADEMY_VISIT)
-				_academy_ride.active = false
+				_academy_ride.cancel()
 				_on_deck()
 		return
 	if state == State.RETURNING and _edge.active:

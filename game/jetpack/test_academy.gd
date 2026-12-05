@@ -156,9 +156,23 @@ func run() -> void:
 	var start: Vector3 = park._academy_ride.cabin.global_position
 	await wait_frames(38)
 	check(park._academy_ride.cabin.global_position.distance_to(start) > .8,"Cabin actually travels before transfer")
+	await wait_frames(129)
+	var uphill = park._academy_ride
+	check(uphill.docked and uphill.cabin.global_position.is_equal_approx(uphill.destination.global_position),"Uphill cabin reaches the station before transfer")
+	check(uphill._fade.color.a < .05 and park.camera.global_position.distance_to(uphill.cabin.global_position) > 5.0,"Outside camera shows the dock before fading")
+	check(uphill.path.get_point_position(2).y == uphill.destination.position.y,"Cabin approaches the dock level across the platform")
 	await scene_changed
 	var academy := current_scene
 	check(academy.name == "JetpackAcademy" and academy.glider.licensed and academy.visit.avatar == "female-e","Academy shares visit and glider license")
+	var landing_camera: Camera3D = academy.camera
+	var station: Node3D = academy.ride.departure
+	var camera_at: Vector3 = station.to_local(landing_camera.global_position)
+	check(landing_camera.is_current() and absf(camera_at.z) > 1.35,"First Academy camera is active and out of the gondola and gantry")
+	check(landing_camera.global_position.distance_to(academy.walker.global_position) > 3.5,"Arrival camera has a clear third-person boom")
+	var fade: ColorRect = academy.find_child("CableCarFade",true,false)
+	check(is_instance_valid(fade) and fade.color.a > .9,"Academy starts with the camera placed behind the arrival fade")
+	await wait_frames(25)
+	check(not is_instance_valid(fade),"Arrival fade resolves to the unobstructed view")
 	academy.walker.global_position = COURSE.HOME+Vector3.UP*.04
 	tap(JOY_BUTTON_X)
 	check(academy.coach.panel.visible and academy.mode == academy.Mode.WALK,"No training without the instructor at first")
@@ -221,6 +235,14 @@ func run() -> void:
 		largest_camera_step = maxf(largest_camera_step,absf(angle_difference(camera_yaw,academy._follow_yaw)))
 		heading = academy.walker.body.rotation.y
 		camera_yaw = academy._follow_yaw
+	axis(1.0,JOY_AXIS_RIGHT_X)
+	key(KEY_C,true)
+	key(KEY_C,false)
+	swipe(57,look_center,true)
+	swipe(57,look_center,false)
+	await wait_frames(6)
+	axis(0.0,JOY_AXIS_RIGHT_X)
+	check(academy._look_idle == 0.0 and not academy._mouse_look and not academy.look_stick.visible,"Airborne right stick, mouse and touch cannot orbit the camera")
 	var height: float = academy.course.position.y
 	check(height > .65 and academy.course.position.x > 1.0 and academy.course.fuel < 1.0,"Holding A boosts while analog stick steers")
 	check(largest_body_step > .005 and largest_body_step < deg_to_rad(2.0),"A hard stick turn animates the pilot without snapping 90 degrees")
@@ -240,6 +262,7 @@ func run() -> void:
 		if academy.coach.panel.visible: break
 		await wait_frames(1)
 	check(academy.coach.panel.visible,"Failed attempt returns to the instructor")
+	check(academy._can_look(),"Ground camera look is unlocked again after landing")
 	tap(JOY_BUTTON_A)
 	key(KEY_SPACE,true)
 	await wait_frames(49)
@@ -305,7 +328,9 @@ func run() -> void:
 	academy.walker.global_position = academy.STATION+Vector3(-1,.04,0)
 	tap(JOY_BUTTON_X)
 	check(academy.mode == academy.Mode.RIDING,"Controller can ride back")
-	for tick in 220:
+	await wait_frames(169)
+	check(academy.ride.docked and academy.ride.cabin.global_position.is_equal_approx(academy.ride.destination.global_position),"Downhill cabin docks before the return fade")
+	for tick in 70:
 		if is_instance_valid(current_scene) and current_scene != academy: break
 		await wait_frames(1)
 	if not is_instance_valid(current_scene) or current_scene == academy:
@@ -321,5 +346,5 @@ func run() -> void:
 		if is_instance_valid(current_scene) and current_scene != park: break
 		await wait_frames(1)
 	check(is_instance_valid(current_scene) and current_scene.scene_file_path == LINK.TOWN,"Return to Town completes in one game session")
-	if failures == 0: print("PASS Jetpack Academy: six physics routes, controller cable-car/gate/menu/steering/boost, focus, keyboard, saving, celebration, and round trip")
+	if failures == 0: print("PASS Jetpack Academy: six physics routes, two-way docking and arrival, ground-only camera look, controller gate/menu/steering/boost, focus, keyboard, saving, celebration, and round trip")
 	quit(failures)

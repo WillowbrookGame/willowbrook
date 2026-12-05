@@ -16,7 +16,7 @@ const META := &"jetpack_academy_visit"
 const PARK_RETURN := &"jetpack_park_return"
 const STATION := Vector3(11,0,8)
 const COACH := Vector3(-4,0,6)
-const ARRIVAL := Vector3(7,0.04,8)
+const ARRIVAL := Vector3(4.5,0.04,6.5)
 const FOLLOW_DISTANCE := 4.05
 const BODY_TURN_SPEED := deg_to_rad(112.0)
 const CAMERA_TURN_SPEED := deg_to_rad(68.0)
@@ -103,6 +103,10 @@ func _ready() -> void:
 			_visibility_callback = JavaScriptBridge.create_callback(_tab_visibility)
 			_document.addEventListener("visibilitychange",_visibility_callback)
 	_camera(0.0,true)
+	walker.reset_physics_interpolation()
+	camera.reset_physics_interpolation()
+	if visit.get("cable_car",false):
+		RIDE.reveal(self)
 	_refresh()
 
 func _exit_tree() -> void:
@@ -142,7 +146,7 @@ func _build_world() -> void:
 		tree.rotation.y = p.x*.31
 	for point: Vector3 in [COURSE.HOME,COURSE.PAD_A,COURSE.PAD_B,COURSE.DISTANT]:
 		ART.pad(self,point,2.3)
-	ride.setup(self,STATION,Vector3(16,-4,19),"SKYHILL CABLE CAR")
+	ride.setup(self,STATION,Vector3(17,-6,15),"TO SKYHILL PARK","SKYHILL PARK")
 	markers = Node3D.new()
 	add_child(markers)
 
@@ -335,6 +339,8 @@ func _release_look_touch() -> void:
 	look_stick.recenter()
 
 func _toggle_mouse_look() -> void:
+	if not _can_look():
+		return
 	if _mouse_look:
 		_release_mouse_look()
 	else:
@@ -346,8 +352,16 @@ func _release_mouse_look() -> void:
 		_mouse_look = false
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+func _can_look() -> bool:
+	return mode in [Mode.WALK,Mode.READY]
+
+func _lock_flight_camera() -> void:
+	_release_look_touch()
+	_release_mouse_look()
+	_look_idle = 0.0
+
 func _look(amount: Vector2) -> void:
-	if amount.length_squared() < .0000001:
+	if not _can_look() or amount.length_squared() < .0000001:
 		return
 	# Resume from the current camera, not the last abandoned view.
 	if _look_idle <= 0.0:
@@ -413,7 +427,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if mode == Mode.RIDING:
 		var arrived := ride.tick(delta,camera)
-		walker.global_position = ride.cabin.global_position + Vector3.UP*.13
+		if ride.docked: hint.text = "Arrived at Skyhill Park"
+		walker.global_position = ride.cabin.global_position + Vector3.UP*RIDE.RIDER_HEIGHT
 		if arrived:
 			_return_to_park()
 		return
@@ -439,8 +454,10 @@ func _physics_process(delta: float) -> void:
 			if burn and glider.licensed and progress.licensed and _near(COURSE.HOME,2.2):
 				_prepare(-1,false)
 				mode = Mode.FLY
+				_lock_flight_camera()
 		elif mode == Mode.READY and burn:
 			mode = Mode.FLY
+			_lock_flight_camera()
 		if mode == Mode.FLY:
 			course.step(delta,steer,burn)
 			carried_drone.visible = course.collected
@@ -490,7 +507,7 @@ func _camera(delta: float, snap := false) -> void:
 		_camera_height = eye
 	else:
 		_look_idle = maxf(0.0,_look_idle-delta)
-		var player_looking := _look_idle > 0.0
+		var player_looking := _can_look() and _look_idle > 0.0
 		var aim_yaw := _orbit_yaw if player_looking else yaw
 		var limit := LOOK_TURN_SPEED if player_looking else CAMERA_TURN_SPEED
 		var accel := LOOK_ACCEL if player_looking else CAMERA_TURN_ACCEL
@@ -640,6 +657,9 @@ func _return_to_park() -> void:
 	if result != OK:
 		tree.remove_meta(PARK_RETURN)
 		mode = Mode.WALK
+		ride.cancel()
+		walker.set_walking(true)
+		_camera(0.0,true)
 		_open("The cable car could not reach Skyhill.",[["Try again",_go_back]])
 
 func _sync_markers() -> void:
@@ -691,7 +711,7 @@ func _refresh() -> void:
 	back.visible = not dialogue and flying
 	back.text = "Stop [B]" if pad.device >= 0 else "Stop [Esc]"
 	stick.visible = _touch_seen and not dialogue and mode in [Mode.WALK,Mode.FLY,Mode.READY] and not celebration.active
-	look_stick.visible = stick.visible
+	look_stick.visible = stick.visible and _can_look()
 	boost_button.visible = not dialogue and (flying or mode == Mode.WALK and progress.licensed and _near(COURSE.HOME,2.2)) and _touch_seen
 	fuel.visible = flying
 	fuel.value = course.fuel*100.0

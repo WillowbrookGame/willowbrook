@@ -6,6 +6,7 @@ const ICE := Color("#9dfff3")
 const HANGAR := preload("res://game/jetpack/art/research-hangar.glb")
 const GONDOLA := preload("res://game/jetpack/art/glass-gondola.glb")
 const TERMINAL := preload("res://game/jetpack/art/cable-terminal.glb")
+const DOCK := preload("res://game/jetpack/art/cable-dock.glb")
 const PACK := preload("res://game/jetpack/art/pilot-jetpack.glb")
 const PAD := preload("res://game/jetpack/art/landing-pad.glb")
 const GATE := preload("res://game/jetpack/art/course-gate.glb")
@@ -91,9 +92,15 @@ static func marker(host: Node3D, at: Vector3, radius: float, caption: String, ai
 static func pad(host: Node3D, at: Vector3, size: float) -> void:
 	model(host,PAD,at).scale = Vector3(size,1,size)
 
-static func station(host: Node3D, at: Vector3, caption: String) -> void:
-	model(host,TERMINAL,at)
-	words(host,at+Vector3(0,3.16,.43),caption,.010,false)
+static func station(host: Node3D, at: Vector3, yaw: float, caption: String) -> Node3D:
+	var stop := Node3D.new()
+	host.add_child(stop)
+	stop.position = at
+	stop.rotation.y = yaw
+	model(stop,DOCK,Vector3.ZERO)
+	model(stop,TERMINAL,Vector3.ZERO)
+	words(stop,Vector3(0,3.55,.43),caption,.010)
+	return stop
 
 static func cabin(host: Node3D, at: Vector3) -> Node3D:
 	return model(host,GONDOLA,at)

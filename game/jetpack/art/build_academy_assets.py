@@ -1,5 +1,5 @@
 """Original low-poly Skyhill Flight Research set, CC0-1.0.
-Run: blender -b -t 2 --python build_academy_assets.py -- <glb-directory> [<source.blend>]
+Run: blender -b -t 2 --python build_academy_assets.py -- <glb-directory> [<source.blend>] [--only <asset-name>]
 Coordinates below are in game axes (+Y up). Visuals only; scoring owns collision.
 """
 import bpy
@@ -10,6 +10,11 @@ import random
 import sys
 
 args = sys.argv[sys.argv.index("--") + 1:]
+only = None
+if '--only' in args:
+    i = args.index('--only')
+    only = args.pop(i + 1)
+    args.pop(i)
 out = Path(args[0])
 out.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -231,6 +236,21 @@ def terminal():
         box('Hazard stripe inset',(-1.10+i*.31,.023,.66),(.20,.043,.26),yellow,.015)
 
 
+def cable_dock():
+    # Wide boarding deck under the whole cabin; end of the rail stays within
+    # the station footprint. Underside piers seat into the ridge.
+    box('Ribbed loading platform',(0,-.20,0),(5.1,.38,6.0),navy,.07)
+    for x in [-2.27,-1.71,1.71,2.27]:
+        for z in [-2.6,-1.55,-.50,.55,1.60,2.65]:
+            box('Deck panel',(x,-.017,z),(.53,.03,.96),metal,.021)
+    for x in [-1.35,1.35]:
+        box('Ridge footing',(x,-.94,0),(.72,1.62,3.6),rock,.09)
+        for z in [-2.69,2.69]:
+            rod('Underslung brace',(x,-.95,0),(x,-.24,z),.105,teal,8)
+    for x in [-2.38,2.38]:
+        box('Contrast edge stripe',(x,.018,0),(.125,.036,5.74),yellow,.009)
+
+
 def jetpack():
     profile('Thermoformed backpack spine',[(-.21,.62),(-.235,1.13),(-.14,1.27),(.14,1.27),(.235,1.13),(.21,.62),(.13,.54),(-.13,.54)],-.20,-.38,navy,.048)
     box('Raised airframe shield',(0,.94,-.386),(.35,.49,.13),teal,.056)
@@ -391,6 +411,11 @@ kits=[
     ('survey-drone',survey_drone),('ridge-pine',pine),
     ('academy-ridge',lambda:escarpment(34,34,88)),('far-ridge',lambda:escarpment(30,21,36)),('distant-crag',peak),('landing-threshold',threshold)
 ]
+kits.append(('cable-dock',cable_dock))
+if only:
+    kits=[kit for kit in kits if kit[0] == only]
+    if not kits:
+        raise ValueError(f'Unknown Academy asset: {only}')
 for index,(name,builder) in enumerate(kits):
     collection=bpy.data.collections.new(name)
     scene.collection.children.link(collection)
