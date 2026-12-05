@@ -68,6 +68,26 @@ func step(delta: float, input: Vector2, face_motion := true) -> void:
 		_animation.play(clip, 0.1)
 	_animation.advance(delta)
 
+# The personal pack uses the same capsule against both the deck and the valley.
+func personal_flight_step(delta: float, input: Vector2, climb: float) -> void:
+	var move := input.limit_length() * 8.6
+	velocity.x = move_toward(velocity.x,move.x,19.0*delta)
+	velocity.z = move_toward(velocity.z,move.y,19.0*delta)
+	velocity.y = climb
+	if move.length_squared() > .04:
+		body.rotation.y = lerp_angle(body.rotation.y,atan2(move.x,move.y),1.0-exp(-6.0*delta))
+	move_and_slide()
+
+func personal_walk(delta: float, input: Vector2) -> void:
+	# After a valley landing, feet stay where they landed instead of snapping
+	# back to the training deck just because it is higher up.
+	if is_seated(): return
+	var vertical := -.25 if is_on_floor() else maxf(-12.0,velocity.y-19.0*delta)
+	personal_flight_step(delta,input*.64,vertical)
+	var clip := "walk" if input.length_squared() > .02 else "idle"
+	if _animation.current_animation != clip: _animation.play(clip,.12)
+	_animation.advance(delta)
+
 func can_mount() -> bool:
 	if is_seated():
 		return false

@@ -6,8 +6,6 @@ const TOWN_LAYOUT = preload("res://game/town_layout.gd")
 const SKYHILL_LINK := preload("res://game/skyhill/town_link.gd")
 
 
-const TOWN_FLIGHT := preload("res://game/skyhill/town_glider.gd")
-var town_flight: TOWN_FLIGHT
 const FLIGHT_DECK := preload("res://game/skyhill/town_flight_deck.gd")
 @onready var flight_deck: FLIGHT_DECK = $TownLayout/TownScenery/ShopsAndLots/WillowBank/BankFlightDeck
 var paintball_lobby_view: Node
@@ -40,10 +38,7 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	# Roof jump guards affect the player but not the camera sweep.
 	player.set_collision_mask_value(3, true)
 	flight_deck.setup(self, player, hud)
-	town_flight = TOWN_FLIGHT.new()
-	town_flight.name = "TownGlider"
-	add_child(town_flight)
-	town_flight.setup(self, flight_deck, hud)
+	_setup_personal_flight(hud,flight_deck)
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -85,17 +80,6 @@ func sync_bank_elevator(snapshot: Array) -> void:
 func bank_elevator_denied() -> void:
 	flight_deck.denied()
 
-func _physics_process(delta: float) -> void:
-	if town_flight != null and town_flight.active():
-		town_flight.advance(delta)
-		if town_flight.active():
-			_update_camera(delta)
-		return
-	super._physics_process(delta)
-
-func _consume_zone_input(event: InputEvent) -> bool:
-	return town_flight != null and town_flight.controls(event)
-
 func network_town_flight_pose() -> Dictionary:
 	return town_flight.sample() if town_flight != null else {}
 
@@ -116,26 +100,18 @@ func restore_walking_camera(yaw: float) -> void:
 	camera.reset_physics_interpolation()
 
 func _town_room_at() -> Dictionary:
-	if flight_deck.on_roof(player.global_position):
+	if player.global_position.y > 2.0 or flight_deck.on_roof(player.global_position):
 		return {}
 	return super._town_room_at()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:
-		if (town_flight != null and town_flight.active()) or (flight_deck != null and flight_deck.notice.visible):
-			_route_gamepad(event)
-			get_viewport().set_input_as_handled()
-			return
+	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B and flight_deck.notice.visible:
+		_route_gamepad(event)
+		get_viewport().set_input_as_handled()
+		return
 	super._input(event)
 
 func _route_gamepad(event: InputEvent) -> void:
-	if town_flight != null and town_flight.active():
-		var blocked := _gamepad_blurred or _zone_local_actions_paused()
-		_gamepad.update(event, blocked)
-		town_flight.set_pad(Vector2.ZERO if blocked else _gamepad.move())
-		if not blocked and event is InputEventJoypadButton and event.device == _gamepad.device and event.pressed and event.button_index == JOY_BUTTON_B:
-			town_flight.return_to_roof()
-		return
 	if flight_deck.notice.visible:
 		_gamepad.update(event, true)
 		if event is InputEventJoypadButton and event.pressed and event.device == _gamepad.device and not _gamepad_blurred:
@@ -150,6 +126,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	super._unhandled_key_input(event)
+
+func _normal_interaction_text() -> String:
+	var existing := super._normal_interaction_text()
+	if not existing.is_empty() or backpack == null or _world_input_blocked():
+		return existing
+	return backpack.prompt()
+
+func _interact() -> void:
+	if backpack != null and not _world_input_blocked() and super._normal_interaction_text().is_empty() and backpack.pickup():
+		return
+	super._interact()
 
 func _zone_exit_prompt() -> String:
 	var elevator := flight_deck.prompt()

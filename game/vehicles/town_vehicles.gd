@@ -79,6 +79,9 @@ func hides_avatar() -> bool:
 	return _shared == null and is_driving() and not bool(driven.get_meta("scooter"))
 
 
+func controller_panel() -> Control:
+	return overlay
+
 func is_modal_open() -> bool:
 	return overlay != null and overlay.visible
 

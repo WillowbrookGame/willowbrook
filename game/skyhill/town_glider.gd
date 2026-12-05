@@ -2,8 +2,6 @@ extends Node3D
 ## Town uses the same arcade flight model as Skyhill, over the existing Town map.
 const FLIGHT := preload("res://game/skyhill/flight_model.gd")
 const PRESENCE := preload("res://game/skyhill/presence.gd")
-const LICENSE := preload("res://game/skyhill/license_progress.gd")
-const ROUTES := preload("res://game/town_routes.gd")
 const GLIDER := preload("res://game/skyhill/glider_view.tscn")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const PAD := preload("res://game/movement_thumbstick.gd")
@@ -24,7 +22,9 @@ var _town: Node3D
 var _deck: Node3D
 var _player: CharacterBody3D
 var _spot: Marker3D
-var _parked: Node3D
+var _launch_origin: Vector3
+var _launch_yaw := 0.0
+var _bank_launch := false
 var _glider: Node3D
 var _gate: MeshInstance3D
 var _gate_home := 0.0
@@ -54,16 +54,12 @@ func setup(town: Node3D, deck: Node3D, hud: CanvasLayer) -> void:
 	_town = town
 	_deck = deck
 	_player = town.player
-	_spot = deck.get_node("LaunchPoint")
-	_gate = deck.get_node("LaunchGate")
-	_gate_home = _gate.position.y
-	for field in town.get_node("TownLayout/TownThermals").get_children():
-		if field is WIND:
-			thermals.append(field)
-	_parked = GLIDER.instantiate() as Node3D
-	_spot.add_child(_parked)
-	_parked.position = Vector3(0, 1.07, 1.55)
-	_parked.scale = Vector3.ONE * .83
+	if deck != null:
+		_spot = deck.get_node("LaunchPoint")
+		_gate = deck.get_node("LaunchGate")
+		_gate_home = _gate.position.y
+		for field in town.get_node("TownLayout/TownThermals").get_children():
+			if field is WIND: thermals.append(field)
 	_glider = GLIDER.instantiate() as Node3D
 	add_child(_glider)
 	_glider.hide()
@@ -86,7 +82,7 @@ func setup(town: Node3D, deck: Node3D, hud: CanvasLayer) -> void:
 	top.add_child(_info)
 	_edge.setup(self)
 	var back := Button.new()
-	back.text = "Return to roof"
+	back.text = "Return to launch"
 	back.focus_mode = Control.FOCUS_NONE
 	back.custom_minimum_size = Vector2(145, 48)
 	_hud.add_child(back)
@@ -129,7 +125,8 @@ func _exit_tree() -> void:
 
 func _collect_rooftops() -> void:
 	_rooftops.clear()
-	var scenery: Node3D = _town.get_node("TownLayout/TownScenery")
+	var scenery: Node3D = _town.get_node_or_null("TownLayout/TownScenery")
+	if scenery == null: return
 	for group_name in ["ShopsAndLots", "PaintballExterior"]:
 		var group := scenery.get_node_or_null(group_name)
 		if group == null:
@@ -151,16 +148,34 @@ func active() -> bool:
 	return state != State.READY
 
 func prompt() -> String:
-	if active():
+	if active() or not _player.is_on_floor() or _town.backpack == null or _town.backpack.equipped() != "hang_glider":
 		return ""
+	return "Launch hang glider" if _at_bank() or not _drop_launch().is_empty() else ""
+
+func _at_bank() -> bool:
+	if _spot == null: return false
 	var point := _spot.to_local(_player.global_position)
-	return "Launch hang glider" if absf(point.y) < .65 and Vector2(point.x, point.z).length() <= ACTION_RANGE else ""
+	return absf(point.y) < .65 and Vector2(point.x,point.z).length() <= ACTION_RANGE
+
+func _drop_launch() -> Dictionary:
+	var yaw: float = _town.look_yaw
+	var forward := Vector3.FORWARD.rotated(Vector3.UP,yaw)
+	var feet := _player.global_position
+	var nose := feet + forward * 2.4
+	if not _ray(feet + Vector3.UP,nose + Vector3.UP).is_empty(): return {}
+	# Require the player to be near an actual edge, not simply somewhere high.
+	# Sample the center and both sides so a little hole or a stair can't launch.
+	var side := forward.cross(Vector3.UP) * .55
+	for shift in [Vector3.ZERO,side,-side]:
+		var point: Vector3 = nose + shift
+		if not _ray(point + Vector3.UP,point - Vector3.UP * 3.0).is_empty(): return {}
+	return {"yaw":yaw,"at":nose+Vector3.UP * 1.0}
 
 func try_launch() -> bool:
 	if prompt().is_empty():
 		return false
-	if not LICENSE.new(LICENSE.player_scope(get_tree(), OS.has_feature("web"))).licensed:
-		_deck._show_notice("You need a glider pilotâ€™s license to launch. Talk to the flight instructor at Skyhill Park.")
+	if not _town.flight_gear.has_glider:
+		_town.flight_gear.notice("You need a glider pilotâ€™s license to launch. Talk to the flight instructor at Skyhill Park.")
 		return true
 	if not _player.is_on_floor():
 		return true
@@ -179,15 +194,22 @@ func _start() -> void:
 	_town.arena_avatar.hide()
 	_rider = AVATARS.instantiate(_town.arena_avatar.get_meta("avatar_id", AVATARS.DEFAULT))
 	_glider.get_node("RiderAnchor").add_child(_rider)
-	state = State.ROLLING
+	_bank_launch = _at_bank()
+	_launch_origin = _player.global_position
+	_launch_yaw = _town.look_yaw
+	state = State.ROLLING if _bank_launch else State.FLYING
 	_time = 0.0
-	_parked.hide()
 	_glider.show()
 	_stick.visible = DisplayServer.is_touchscreen_available()
 	_hud.show()
 	_info.show()
 	_info.text = "Willow Bank â€¢ Taking off"
-	flight.reset(_parked.global_position, _spot.global_rotation.y)
+	if _bank_launch:
+		flight.reset(_spot.to_global(Vector3(0,1.07,1.55)),_spot.global_rotation.y)
+	else:
+		var launch := _drop_launch()
+		flight.reset(launch.at,launch.yaw)
+		_info.text = FLIGHT_HINT
 	_place()
 	_player.reset_physics_interpolation()
 
@@ -265,7 +287,7 @@ func advance(delta: float) -> void:
 				_place()
 			if _edge.tick(delta):
 				_glider.hide()
-				_player.global_position = _spot.to_global(Vector3(0, .09, 2.2))
+				_player.global_position = _spot.to_global(Vector3(0,.09,2.2)) if _bank_launch else _launch_origin
 				_player.reset_physics_interpolation()
 				camera_pose(_town.camera, 0.0)
 				_town.camera.reset_physics_interpolation()
@@ -275,7 +297,7 @@ func advance(delta: float) -> void:
 func _step_roll() -> void:
 	var t := clampf(_time / ROLL_TIME, 0.0, 1.0)
 	_gate.position.y = _gate_home - 1.6 * smoothstep(0.0, 0.44, t)
-	var from: Vector3 = _parked.global_position
+	var from: Vector3 = _spot.to_global(Vector3(0,1.07,1.55))
 	var to: Vector3 = _spot.to_global(Vector3(0, 1.02, -1.7))
 	flight.position = from.lerp(to, t * t)
 	flight.heading = _spot.global_rotation.y + .19 * smoothstep(.74, 1.0, t)
@@ -316,7 +338,7 @@ func _step_air(delta: float) -> void:
 	var control := _axes()
 	var floor_hit := _floor_below(before)
 	var floor_y: float = floor_hit.position.y if not floor_hit.is_empty() and floor_hit.normal.y > .72 and floor_hit.position.y < 1.5 else -5.0
-	var climb_room := 1.0 - smoothstep(_spot.global_position.y, _spot.global_position.y + 5.8, before.y)
+	var climb_room := 1.0 - smoothstep(_launch_origin.y, _launch_origin.y + 5.8, before.y)
 	var field := _strongest_thermal(before)
 	var lift := field.weight_at(before) if field != null else 0.0
 	var next: Vector3 = flight.advance(delta, control.x, lift, before.y - floor_y - CLEARANCE if floor_y > -5.0 else INF, control.y, climb_room, CEILING)
@@ -331,10 +353,14 @@ func _step_air(delta: float) -> void:
 		else:
 			_info.text = FLIGHT_HINT
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
-	var extents := ROUTES.WORLD_BOUNDS - Vector2.ONE * EDGE_INSET
+	var extents: Vector2 = _player.world_bounds - Vector2.ONE * EDGE_INSET
 	if maxf(absf(next.x) - extents.x, absf(next.z) - extents.y) >= EDGE.TURNAROUND_BUFFER:
 		_begin_return(true)
 		return
+	if _town.beach and next.y <= CLEARANCE-.17 and (_floor_below(next).is_empty() or next.y < -.20):
+		if _town.recover_glider_from_water(next):
+			_finish(_player.global_position)
+			return
 	if next.y < -1.5:
 		return_to_roof()
 		return
@@ -354,7 +380,7 @@ func _step_air(delta: float) -> void:
 			_begin_return(true)
 			return
 		if below.normal.y < .72 or below.position.y > 1.5 or FLIGHT.classify_touchdown(-flight.climb, flight.pitch, flight.bank) != FLIGHT.Touchdown.CLEAN:
-			_crash("Bumpy landing! Heading back to the roof.")
+			_crash("Bumpy landing! Heading back to your launch spot.")
 			return
 		var contact := Vector3(next.x, below.position.y + CLEARANCE, next.z)
 		var distance: float = flight.speed * FLIGHT.RUNOUT_TIME * .5
@@ -392,11 +418,11 @@ func return_to_roof() -> void:
 func _begin_return(from_edge: bool) -> void:
 	if not active() or state == State.FADING:
 		return
-	_gate.position.y = _gate_home
+	if _gate != null: _gate.position.y = _gate_home
 	_edge_drift = from_edge
 	state = State.FADING
 	_info.show()
-	_info.text = "Course edge reached. Flying back to Willow Bank..." if from_edge else "Heading back to Willow Bank..."
+	_info.text = "Course edge reached. Returning to your launch spot..." if from_edge else "Returning to your launch spot..."
 	_edge.start()
 
 func _place() -> void:
@@ -422,10 +448,9 @@ func sample() -> Dictionary:
 
 func _finish(at: Vector3) -> void:
 	state = State.READY
-	_gate.position.y = _gate_home
+	if _gate != null: _gate.position.y = _gate_home
 	_hud.hide()
 	_glider.hide()
-	_parked.show()
 	_rider.queue_free()
 	_player.global_position = at
 	_player.velocity = Vector3.ZERO
@@ -433,6 +458,6 @@ func _finish(at: Vector3) -> void:
 	_player.set_physics_process(_old_physics)
 	_town.set_zone_modal(false)
 	suspend_controls()
-	_town.look_yaw = flight.heading
+	_town.look_yaw = _launch_yaw if _edge.crossed else flight.heading
 	_player.rotation.y = _town.look_yaw
 	_town._update_camera()

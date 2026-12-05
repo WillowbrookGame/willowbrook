@@ -1,6 +1,7 @@
 extends Node3D
 ## Town's fixed map is authored in town_scenery.tscn. This script only binds
 ## the parts that change at runtime and retains the existing route contract.
+const ROOFS := preload("res://game/inventory/roof_surfaces.gd")
 const ROOT := "res://game/town_assets/"
 const ROUTES = preload("res://game/town_routes.gd")
 const WORLD_BOUNDS := ROUTES.WORLD_BOUNDS
@@ -58,8 +59,18 @@ func _ready() -> void:
 		scenery = SCENERY.instantiate()
 		add_child(scenery)
 	_apply_scenery_finish()
+	for shop: Node3D in scenery.get_node("ShopsAndLots").get_children():
+		var art := shop.get_node_or_null("Art") as Node3D
+		if art != null: ROOFS.add(shop,art)
+	var warehouse := scenery.get_node("PaintballExterior/PaintballWarehouseExterior") as Node3D
+	ROOFS.add(warehouse,warehouse)
+	var arcade := scenery.get_node("ArcadeExterior") as Node3D
+	ROOFS.add(arcade,arcade.get_node("MeshInstance3D2"),.10)
+	var stage := scenery.get_node("StarlightStageGrounds/StarlightStage") as Node3D
+	ROOFS.add(stage,stage.get_node("canopy"))
 	for plot in HOME_DOORS.size():
 		var starter := scenery.get_node("StarterHomes/HouseExterior_%d" % (plot+1)) as Node3D
+		ROOFS.add(starter,starter.get_child(0) as Node3D)
 		_starter_facades.append(starter)
 		_facades[plot] = starter
 	var ferry := FERRY.new()
@@ -166,6 +177,7 @@ func _set_home_facade(plot: int, variant: String) -> void:
 	shape.size = Vector3(desired.x*0.88,3.2,desired.z-1.0)
 	shape_node.shape = shape
 	solid.add_child(shape_node)
+	ROOFS.add(shell,model)
 	_facades[plot] = shell
 
 func _measure(model: Node3D) -> AABB:

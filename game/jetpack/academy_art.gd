@@ -8,6 +8,7 @@ const GONDOLA := preload("res://game/jetpack/art/glass-gondola.glb")
 const TERMINAL := preload("res://game/jetpack/art/cable-terminal.glb")
 const DOCK := preload("res://game/jetpack/art/cable-dock.glb")
 const UPPER_APPROACH := preload("res://game/jetpack/art/cable-upper-approach.glb")
+const SKYHILL_PERSONAL_GROUND := 8
 const WALK_GUARD := 16
 const PACK := preload("res://game/jetpack/art/pilot-jetpack.glb")
 const PAD := preload("res://game/jetpack/art/landing-pad.glb")
@@ -106,7 +107,9 @@ static func station(host: Node3D, at: Vector3, yaw: float, caption: String, need
 		shelf.scale = Vector3(.188,.75,.188)
 		model(stop,DOCK,Vector3.ZERO)
 	if upper:
-		model(stop,UPPER_APPROACH,Vector3.ZERO)
+		var approach := model(stop,UPPER_APPROACH,Vector3.ZERO)
+		if walkable:
+			_add_station_shoulders(approach)
 	if walkable:
 		# The apron and deck share one walking height. Guard collision is
 		# separate from camera collision so free look doesn't hit invisible tops.
@@ -121,8 +124,73 @@ static func station(host: Node3D, at: Vector3, yaw: float, caption: String, need
 	words(stop,Vector3(0,3.55,.43),caption,.010)
 	return stop
 
+static func _add_station_shoulders(approach: Node3D) -> void:
+	# Only the rock outside the boarding wings is new ground. Keep the
+	# center channel, rail props and existing scored flight surfaces unchanged.
+	for piece: MeshInstance3D in approach.find_children("*","MeshInstance3D",true,false):
+		if piece.mesh == null or not String(piece.name).replace("_"," ").begins_with("Carved ridge shoulder"):
+			continue
+		var body := StaticBody3D.new()
+		body.name = "StationShoulderGround"
+		body.collision_layer = SKYHILL_PERSONAL_GROUND
+		body.collision_mask = 0
+		piece.add_child(body)
+		var collision := CollisionShape3D.new()
+		var surface := piece.mesh.create_trimesh_shape()
+		surface.backface_collision = true
+		collision.shape = surface
+		body.add_child(collision)
+
 static func cabin(host: Node3D, at: Vector3) -> Node3D:
 	return model(host,GONDOLA,at)
+
+static func worn_pack(figure: Node3D) -> Node3D:
+	# The exported mesh has a ground-level origin. Fit its height to the
+	# rig's torso-to-neck distance and keep the mesh in the torso's space.
+	var bones := figure.find_children("*","Skeleton3D",true,false)
+	if bones.is_empty(): return pack(figure)
+	var skeleton := bones.front() as Skeleton3D
+	var torso := skeleton.find_bone("torso")
+	var head := skeleton.find_bone("head")
+	if torso < 0 or head < 0: return pack(figure)
+	var first := skeleton.get_bone_global_rest(torso)
+	var neck := skeleton.get_bone_global_rest(head).origin
+	var height := neck.y-first.origin.y
+	# Give the twin thrusters more presence without raising the top into the head.
+	var size := Vector3(1.35,1.23,1.30)*(height*1.21)
+	var back := _torso_back(figure,skeleton,first.origin,height)
+	var fit := Transform3D(Basis.IDENTITY.scaled(size),
+		Vector3(first.origin.x,neck.y-height*.12-1.27*size.y,back+size.z*.175))
+	var socket := BoneAttachment3D.new()
+	socket.name = "JetpackTorsoSocket"
+	socket.bone_idx = torso
+	skeleton.add_child(socket)
+	var gear := pack(socket)
+	gear.transform = first.affine_inverse()*fit
+	return gear
+
+static func _torso_back(figure: Node3D, skeleton: Skeleton3D, hip: Vector3, height: float) -> float:
+	# Fit against the mesh, not the hip joint. The Kenney bodies' back
+	# surfaces vary by costume, and the hip itself is far inside the body.
+	var skin := PackedVector3Array()
+	var to_rig := skeleton.global_transform.affine_inverse()
+	for part: MeshInstance3D in figure.find_children("*","MeshInstance3D",true,false):
+		if part.mesh == null: continue
+		var local := to_rig * part.global_transform
+		for vertex in part.mesh.get_faces(): skin.append(local*vertex)
+	var samples: Array[float] = []
+	for band: float in [.37,.55,.72]:
+		for side: float in [-.20,0.0,.20]:
+			var from := Vector3(hip.x+height*side,hip.y+height*band,hip.z-1.0)
+			var to := from+Vector3.BACK
+			var back := INF
+			for i in range(0,skin.size(),3):
+				var hit: Variant = Geometry3D.segment_intersects_triangle(from,to,skin[i],skin[i+1],skin[i+2])
+				if hit != null: back = minf(back,hit.z)
+			if is_finite(back): samples.append(back)
+	if samples.is_empty(): return hip.z-height*.72
+	samples.sort()
+	return samples[samples.size()/2]
 
 static func pack(host: Node3D) -> Node3D:
 	var gear := Node3D.new()

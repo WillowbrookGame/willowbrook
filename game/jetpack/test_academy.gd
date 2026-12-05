@@ -333,7 +333,17 @@ func run() -> void:
 	check(academy.progress.licensed and academy.celebration.active,"All six passes activate the license celebration")
 	await wait_frames(122)
 	check(SAVE.new("local","","jetpack",6).licensed and SAVE.new("local").licensed,"Both licenses reload independently")
+	check(not academy.gear.visible and not academy._can_free_launch(),"Getting licensed returns the Academy loaner")
 	tap(JOY_BUTTON_B)
+	academy._prepare(0)
+	check(academy.mode == academy.Mode.WALK,"Licensed player cannot replay without a personal pack")
+	var bag_script := preload("res://game/inventory/backpack.gd")
+	var save_profile := bag_script.for_world(self)
+	var gear_profile: Dictionary = save_profile.snapshot()
+	gear_profile.stars = 120
+	check(save_profile.commit(gear_profile) and bag_script.new(save_profile).purchase(self,"jetpack").is_empty(),"Licensed player can buy a personal jetpack")
+	academy._own_pack = bag_script.owns(self,"jetpack")
+	academy.gear.visible = academy._own_pack
 	var runway_start := Vector3(-5,.04,-4)
 	academy.walker.global_position = runway_start
 	academy.walker.body.rotation.y = PI

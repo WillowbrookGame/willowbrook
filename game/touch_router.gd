@@ -5,6 +5,7 @@ var _hud: CanvasLayer
 var _player: CharacterBody3D
 var _jump: Button
 var _jump_action: Callable
+var jump_held := false
 var _look_stick: Control
 var look_motion := Vector2.ZERO
 var _stick: Control
@@ -55,6 +56,7 @@ func reset() -> void:
 		_retired.erase(_retired.keys()[0])
 	release_look()
 	_touches.clear()
+	jump_held = false
 	_emulated_mouse_retired = _emulated_mouse_retired or _emulated_mouse_reserved
 	_emulated_mouse_reserved = false
 
@@ -129,6 +131,8 @@ func route(event: InputEvent, blocked: bool) -> bool:
 				release_look()
 			if owner.kind == "move" and finger == _move_index:
 				reset_movement()
+			elif owner.kind == "jump":
+				jump_held = false
 			elif owner.kind == "button" and not event.canceled and _hit(owner.button,event.position):
 				(owner.button as Button).pressed.emit()
 			return true
@@ -137,8 +141,12 @@ func route(event: InputEvent, blocked: bool) -> bool:
 		var button := _button_at(event.position)
 		if button != null:
 			if button == _jump:
-				_touches[finger] = {"kind":"idle"}
-				_jump_action.call()
+				if not jump_held:
+					_touches[finger] = {"kind":"jump"}
+					jump_held = true
+					_jump_action.call()
+				else:
+					_touches[finger] = {"kind":"idle"}
 			else:
 				_touches[finger] = {"kind":"button","button":button}
 		elif is_instance_valid(_stick) and _stick.contains_point(event.position):

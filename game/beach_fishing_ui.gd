@@ -337,6 +337,9 @@ func _shape(color: Color, size: Vector3) -> MeshInstance3D:
 	result.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return result
 
+func controller_panel() -> Control:
+	return photo_book if is_instance_valid(photo_book) and photo_book.visible else overlay
+
 func is_modal_open() -> bool:
 	return overlay.visible or (photo_book != null and photo_book.visible)
 

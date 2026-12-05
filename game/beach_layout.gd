@@ -1,8 +1,11 @@
 extends Node3D
 ## Willowbrook Island preserves the original beach activity coordinates.
+const ROOFS := preload("res://game/inventory/roof_surfaces.gd")
 const FERRY = preload("res://game/ferry_landing.gd")
 const BASE := preload("res://game/beach_base.tscn")
 const SCENERY := preload("res://game/beach_scenery.tscn")
+const SPLASH := preload("res://game/beach_splash.gd")
+const WATER_Y := -.17
 const SPAWN := Vector3(0, 0.05, 34)
 const TOWN_DOOR := Vector3(0, 0, 38)
 const WORLD_BOUNDS := Rect2(-57, -55, 114, 98)
@@ -97,13 +100,19 @@ func _ready() -> void:
 		return
 	var scenery := SCENERY.instantiate() as Node3D
 	add_child(scenery)
+	for path: String in ["Shops/DiveShop","Shops/SnackKiosk","Shops/BeachSlide","RentalDock"]:
+		var shop := scenery.get_node(path) as Node3D
+		ROOFS.add(shop,shop.get_child(0) as Node3D)
 	var ferry := FERRY.new()
 	ferry.name = "FerryLanding"
 	add_child(ferry)
 	var pier := scenery.get_node("FerryPier") as Node3D
 	ferry.global_transform = pier.global_transform
 	ferry.build("ISLAND FERRY","To Willowbrook Town",false)
+	# Update bobbing hulls before the player samples moving-platform contact.
+	process_physics_priority = -20
 	for boat: Node3D in scenery.get_node("MooredBoats").get_children():
+		_add_boat_hull(boat as AnimatableBody3D)
 		_boats.append(boat)
 		_boat_anchors.append(Vector2(boat.position.y,boat.rotation.z))
 	_play_animation(scenery.get_node("Shops/Marina"),"idle")
@@ -112,12 +121,35 @@ func _ready() -> void:
 	_build_fishing_line(fisher)
 
 
-func _process(_delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	for i in _boats.size():
 		_boats[i].position.y = _boat_anchors[i].x + sin(t * .7 + i * 2.0) * .035
 		_boats[i].rotation.z = _boat_anchors[i].y + sin(t * .5 + i) * .012
 
+
+func splash(at: Vector3) -> void:
+	var fx := SPLASH.new()
+	add_child(fx)
+	fx.global_position = at
+	fx.play()
+
+func _add_boat_hull(boat: AnimatableBody3D) -> void:
+	boat.sync_to_physics = false
+	var to_boat := boat.global_transform.affine_inverse()
+	var obj := boat.get_child(0)
+	var faces := PackedVector3Array()
+	for part: MeshInstance3D in obj.find_children("*","MeshInstance3D",true,false):
+		if part.mesh == null or str(part.name).contains("paddle"): continue
+		var local := to_boat*part.global_transform
+		for vertex in part.mesh.get_faces(): faces.append(local*vertex)
+	if faces.is_empty(): return
+	var hull := ConcavePolygonShape3D.new()
+	hull.set_faces(faces)
+	var collision := CollisionShape3D.new()
+	collision.name = "WalkableHull"
+	collision.shape = hull
+	boat.add_child(collision)
 
 func _play_animation(model: Node3D, clip: String) -> void:
 	for item in model.find_children("*", "AnimationPlayer", true, false):

@@ -42,13 +42,13 @@ _surfaces = [{
 size = Vector3(120, 0.6, 42)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_j5emb"]
-size = Vector3(54.7, 3.1, 1.05)
+size = Vector3(54.7, 1.65, 1.05)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_prso8"]
-size = Vector3(27.6, 3.1, 1.05)
+size = Vector3(27.6, 1.65, 1.05)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_36hl7"]
-size = Vector3(22.8, 3.1, 1.05)
+size = Vector3(22.8, 1.65, 1.05)
 
 [sub_resource type="Shader" id="Shader_2uv21"]
 code = "

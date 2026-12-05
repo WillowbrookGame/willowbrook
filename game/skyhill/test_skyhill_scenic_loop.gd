@@ -21,7 +21,7 @@ func _run() -> void:
 	level.set_physics_process(false)
 	await physics_frame
 	await physics_frame
-	level._launch()
+	level._launch(2)
 	var east: Node3D = level.ridge_lift
 	var west: Node3D = level.west_lift
 	var falls: Node3D = level.lift_zone
