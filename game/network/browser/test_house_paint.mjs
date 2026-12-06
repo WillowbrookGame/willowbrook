@@ -160,7 +160,7 @@ try{
    afterNear,nearPainted,upgraded,townAgain,blockAgain,reset]));
   const result=spawnSync(process.env.WILLOWBROOK_PAINT_GODOT,[
    '--headless','--path',projectRoot,'--log-file',join(accountsDir,'godot.log'),
-   '--script','res://game/network/browser/test_house_paint_packets.gd','--',capture,
+   '--script','res://browser-preview/test-house-paint-packets.gd','--',capture,
   ],{windowsHide:true,encoding:'utf8',timeout:60000});
   if(result.stdout)process.stdout.write(result.stdout);
   if(result.stderr)process.stderr.write(result.stderr);
