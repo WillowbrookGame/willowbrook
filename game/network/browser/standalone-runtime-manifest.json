@@ -74,12 +74,12 @@
       "sha256": "989858b37117ddbadfeb12613f8284e3e190a9f800f0f8b0f66cbb47e9a3f090"
     },
     "public/job-catalog.json": {
-      "bytes": 16033,
-      "sha256": "ac56ee8f8fba93382fed89d394e530ec4f49b49884a8cdc5b0585d669d134d3d"
+      "bytes": 16130,
+      "sha256": "6be4d7a02c9bf23cce68f41d8e341f8637ca4c6bd6cda0b0573bb71951119429"
     },
     "public/job-tasks.js": {
-      "bytes": 952,
-      "sha256": "c93fed19cfecfd76357b71f1da9a664a0f4744c3756165701028a787bc9fa55f"
+      "bytes": 967,
+      "sha256": "378761412e10e0f22e318fa3e79975482be4b179fc4b3f8569d04e57c89e9939"
     },
     "public/neighborhood-housing.js": {
       "bytes": 629,
@@ -198,8 +198,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 56799,
-      "sha256": "46425b026f8a16d96bb1b52d9f4696a37b540a8c9a4b6510ba46c658762d6901"
+      "bytes": 57230,
+      "sha256": "307cf045c9fb1f5a3194511d81660fc38ceb87d1198372b53a288b25af522fcb"
     }
   }
 }

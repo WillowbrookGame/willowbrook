@@ -4,7 +4,8 @@ const ART := preload("res://game/nursery/nursery_art.gd")
 const AT := Vector3(-23.0,0.17,48.15)
 const WORKER := Vector3(0,0.02,1.50)
 const TOP := 1.02
-const PAY := preload("res://game/progression/profile.gd").NURSERY_POTTING_PAY
+const ACCOUNT_FLOW := preload("res://game/nursery/potting_account.gd")
+var account_flow: ACCOUNT_FLOW
 const SOURCES := ["pot","scoop","seeds","can","planted"]
 const TARGETS := ["mat","planted","planted","planted","tray"]
 const INSTRUCTIONS := ["Drag an empty pot onto the green mat.", "Scoop soil into the pot.", "Tip the seeds into the soil.", "Water the pot.", "Slide the flower pot onto the order tray."]
@@ -34,6 +35,15 @@ var motion_latched := false
 func setup(world: Node3D) -> void:
 	host = world
 	position = AT
+	if OS.has_feature("web"):
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		if account != null:
+			account_flow = ACCOUNT_FLOW.new()
+			add_child(account_flow)
+			account_flow.attach(account)
+			account_flow.notice.connect(func(message: String): status.text = message)
+			account_flow.reset_required.connect(close)
+			account_flow.acknowledged.connect(_online_acknowledged)
 	ART.replace_exterior(self,host.get_node("TownLayout/TownScenery/NurseryAndGarden"))
 	var bench := _group("PottingBench",Vector3.ZERO)
 	ART.add(bench,ART.BENCH)
@@ -98,10 +108,16 @@ func near_bench() -> bool:
 	var p: Vector3 = to_local(host.player.global_position)
 	return not opened and absf(p.y)<.65 and absf(p.x)<1.50 and p.z>.85 and p.z<2.15
 
+func hired() -> bool:
+	if OS.has_feature("web"):
+		return account_flow != null and account_flow.session.nursery_potting_available() and account_flow.session.job_memberships().has("nursery")
+	return host.profile.memberships().has("nursery")
+
 func prompt() -> String:
 	if not near_bench(): return ""
-	if not host.profile.memberships().has("nursery"): return "Talk to the nursery lead to get hired"
-	if host.profile.active(): return "Finish your current activity before potting"
+	if OS.has_feature("web") and (account_flow == null or not account_flow.session.nursery_potting_available()): return ""
+	if not hired(): return "Talk to the nursery lead to get hired"
+	if not OS.has_feature("web") and host.profile.active(): return "Finish your current activity before potting"
 	return "Start potting shift"
 
 func open() -> void:
@@ -118,10 +134,12 @@ func open() -> void:
 	hud.show()
 	status.text = ""
 	_reset_order()
+	if account_flow != null: account_flow.begin()
 
 func close() -> void:
 	if not opened: return
 	opened = false
+	if account_flow != null: account_flow.close()
 	if handoff != null:
 		handoff.kill()
 		handoff = null
@@ -204,19 +222,24 @@ func _release(target: String) -> void:
 		status.text = "Try the highlighted step."
 		_sync()
 		return
+	if account_flow != null:
+		account_flow.advance(stage)
+		return
+	_apply_drop()
+
+func _online_acknowledged(operation: String, step: int, earned: int) -> void:
+	if operation == "start": return
+	if operation == "step" and step == stage+1: _apply_drop()
+	if operation == "serve" and stage == 4: _complete_order(earned,account_flow.session.saved_stars())
+
+func _apply_drop() -> void:
 	if stage == 4:
-		if not host.profile.change_stars(PAY):
+		var pay: int = host.profile.nursery_order_pay()
+		if not host.profile.change_stars(pay):
 			status.text = "Couldn't save those Stars. Try the tray again."
 			_sync()
 			return
-		served += 1
-		status.text = "+%d Star   •   Orders filled: %d   •   Star balance: %d" % [PAY,served,host.profile.get_stars()]
-		instruction.text = "Order ready!"
-		hint.hide()
-		handoff = create_tween()
-		handoff.tween_property(pieces.planted,"position",homes.tray+Vector3.UP*.045,.22)
-		handoff.tween_interval(.42)
-		handoff.tween_callback(_finish_handoff)
+		_complete_order(pay,host.profile.get_stars())
 		return
 	stage += 1
 	if stage == 4:
@@ -228,9 +251,20 @@ func _release(target: String) -> void:
 		create_tween().tween_property(flower,"scale",Vector3.ONE,.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_sync()
 
+func _complete_order(earned: int, balance: int) -> void:
+	served += 1
+	status.text = "+%d Star   •   Orders filled: %d   •   Star balance: %d" % [earned,served,balance]
+	instruction.text = "Order ready!"
+	hint.hide()
+	handoff = create_tween()
+	handoff.tween_property(pieces.planted,"position",homes.tray+Vector3.UP*.045,.22)
+	handoff.tween_interval(.42)
+	handoff.tween_callback(_finish_handoff)
+
 func _finish_handoff() -> void:
 	handoff = null
 	_reset_order()
+	if account_flow != null: account_flow.begin()
 
 func _cycle(delta: int) -> void:
 	var ids := _focus_options()
@@ -250,7 +284,7 @@ func _focus_options() -> Array:
 
 func handle(event: InputEvent) -> bool:
 	if not opened: return false
-	if handoff != null:
+	if handoff != null or (account_flow != null and account_flow.busy()):
 		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE: close()
 		if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B: close()
 		return event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion

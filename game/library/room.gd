@@ -68,6 +68,9 @@ func _library_menu(reset := true) -> void:
 		_library_menu()
 	)
 	var job: String = JOBS[course_index]
+	if job == "nursery" and (account == null or account.nursery_potting_available()):
+		_label("Potting orders pay 1 Star. No tuition needed.")
+		return
 	var classes: Dictionary = account.class_state() if account!=null else p.get("classes",{})
 	var state: Dictionary = classes.get(job,{})
 	var tier: int = state.get("tier",0)

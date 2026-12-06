@@ -1,8 +1,8 @@
-# Nursery potting playtest (native only)
+# Little Nursery potting shift
 
-Use the local preview launcher. It puts a hired player at the Little Nursery and uses a separate save. Press E (or the usual Town interact control) at the potting bench. Drag pot to mat, work soil, seed and water into the pot, then slide it to the order tray for 1 Star. There is no timer. On a controller, D-pad/left stick selects props or drop targets and A picks up/drops; B leaves. Keyboard uses Left/Right, Enter and Esc.
+In Town, get hired by the nursery lead. The local preview launcher skips hiring and starts at the same bench with an isolated save. Press E (or the usual Town interact control) at the potting bench. Drag pot to mat, work soil, seed and water into the pot, then slide it to the order tray for 1 Star. There is no timer. On a controller, D-pad/left stick selects props or drop targets and A picks up/drops; B leaves. Keyboard uses Left/Right, Enter and Esc.
 
-The preview retires the old nursery route (including active legacy shifts), but keeps prior earnings, job membership and history, and the separate Community Garden starter. It does not change the regular signed-in browser job or account wallet. The preview uses original Blender models for the greenhouse, courtyard, display plants, workbench and tools. Godot keeps the gameplay anchors and collision shapes separate; the Community Garden art is shared and untouched.
+Godot retires the old watering route, including active shifts, but keeps prior earnings, job membership, tuition history, and the separate Community Garden starter. Signed-in browser orders pay to the account after the server confirms the sequence and tray handoff. The classic standalone 3D implementation is unchanged. The Little Nursery uses original Blender models for the greenhouse, courtyard, display plants, workbench and tools. Godot keeps the gameplay anchors and collision shapes separate; the Community Garden art is shared and untouched.
 
 Run the preview launcher with -Verify for the Town interaction and save regression.
 

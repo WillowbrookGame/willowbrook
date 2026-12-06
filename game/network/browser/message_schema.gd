@@ -277,7 +277,7 @@ static func _skate_progress(v: Variant) -> bool:
 	return _whole(p.get("parts"), 0, 7) and _whole(p.get("tricks"), 0, 511) and p.get("board") in ["", "maple_starter"]
 
 static func _progress(v: Variant) -> bool:
-	return v is Dictionary and _whole(v.get("stars"),0,9007199254740991.0) and _whole(v.get("serverTime"),0,9007199254740991.0) and _nullable_num(v.get("gardenLastTendedAt"),0,9007199254740991.0) and (not v.has("vehicleOffer") or (v.vehicleOffer is Dictionary and _whole(v.vehicleOffer.get("tier"),-1,2))) and _pet_payload(v) and (not v.has("furniture") or _furniture(v.furniture)) and (not v.has("yard") or _yard(v.yard)) and (not v.has("neighborQuests") or _neighbor_state(v.neighborQuests)) and (not v.has("classes") or _classes(v.classes)) and (not v.has("fishing") or _fish_state(v.fishing)) and (not v.has("reefPhotos") or _reef_photo_ids(v.reefPhotos)) and (not v.has("skateQuest") or _skate_progress(v.skateQuest)) and _job_state(v.get("jobs")) and _hunt_state(v.get("scavenger")) and _rows(v.get("scavengerLeaderboard"),50,func(r): return _rank(r,"durationMs"))
+	return v is Dictionary and _whole(v.get("stars"),0,9007199254740991.0) and _whole(v.get("serverTime"),0,9007199254740991.0) and _nullable_num(v.get("gardenLastTendedAt"),0,9007199254740991.0) and (not v.has("vehicleOffer") or (v.vehicleOffer is Dictionary and _whole(v.vehicleOffer.get("tier"),-1,2))) and _pet_payload(v) and (not v.has("furniture") or _furniture(v.furniture)) and (not v.has("yard") or _yard(v.yard)) and (not v.has("neighborQuests") or _neighbor_state(v.neighborQuests)) and (not v.has("classes") or _classes(v.classes)) and (not v.has("fishing") or _fish_state(v.fishing)) and (not v.has("reefPhotos") or _reef_photo_ids(v.reefPhotos)) and (not v.has("skateQuest") or _skate_progress(v.skateQuest)) and (not v.has("nurseryPotting") or v.nurseryPotting is bool) and _job_state(v.get("jobs")) and _hunt_state(v.get("scavenger")) and _rows(v.get("scavengerLeaderboard"),50,func(r): return _rank(r,"durationMs"))
 
 
 static func _vehicle_seat(v: Variant) -> bool:
@@ -393,7 +393,7 @@ static func valid(message: Variant) -> bool:
 		"progress":
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe","vetCare"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m)
+			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe","vetCare","nursery"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"voice":
@@ -426,6 +426,14 @@ static func valid(message: Variant) -> bool:
 		_:
 			return false
 
+
+
+static func _nursery_reply(m: Dictionary) -> bool:
+	if m.get("action") != "nursery": return true
+	if m.get("operation") not in ["start","step","serve","end","invalid"] or not _text(m.get("request"),24) or not _text(m.get("order"),24): return false
+	if not m.ok: return m.has("error") and m.get("retry",false) is bool
+	if m.operation not in ["start","step","serve"] or m.order.length() != 24 or not _whole(m.get("step"),0,5): return false
+	return m.operation != "serve" or (m.get("complete") == true and _whole(m.get("earned"),0,1))
 
 
 static func _vet_care_reply(m: Dictionary) -> bool:

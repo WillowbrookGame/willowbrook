@@ -18,6 +18,5 @@ func launch() -> void:
 			quit(1)
 			return
 	set_meta("willowbrook_save_override","user://nursery-preview.cfg")
-	set_meta("nursery_potting_preview",true)
 	set_meta("nursery_start_here",true)
 	if change_scene_to_file("res://game/town.tscn") != OK: quit(1)

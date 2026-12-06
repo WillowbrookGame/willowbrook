@@ -72,11 +72,10 @@ func run() -> void:
 	state.stars = 19
 	state.memberships = ["nursery"]
 	state.work_completed = {"nursery":4}
+	state.work = {"name":"nursery","step":0,"started_at":1.0}
 	# Start an actual old shift first; the prototype must retire it without a payout.
 	check(profile.commit(state),"seed profile")
-	check(profile.perform("town",Vector3(-23,0,50),-1,true).ok,"old route was available before switching")
 	set_meta("willowbrook_save_override",FILE)
-	set_meta("nursery_potting_preview",true)
 	set_meta("nursery_start_here",true)
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed

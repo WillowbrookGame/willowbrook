@@ -56,12 +56,7 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	add_child(town_skating)
 	town_skating.setup(self, hud)
 	_touches.extra_button_row = town_skating._tricks
-	if not OS.has_feature("web") and get_tree().has_meta("nursery_potting_preview"):
-		profile.enable_nursery_potting_preview()
-		nursery = NURSERY.new()
-		nursery.name = "NurseryPotting"
-		add_child(nursery)
-		nursery.setup(self)
+	_ensure_nursery()
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -146,7 +141,7 @@ func _town_extra_prompt() -> String:
 	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
-	if is_instance_valid(nursery) and nursery.near_bench() and profile.memberships().has("nursery"):
+	if is_instance_valid(nursery) and nursery.near_bench() and nursery.hired():
 		nursery.open()
 		return true
 	if _near_neighborhood_gate() and _choose_neighborhood(false):
@@ -253,7 +248,18 @@ func _reset_zone_inputs() -> void:
 	if town_skating != null:
 		town_skating.motion.grind.buffer = 0.0
 
+func _ensure_nursery() -> void:
+	if is_instance_valid(nursery): return
+	if OS.has_feature("web"):
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		if account == null or not account.nursery_potting_available(): return
+	nursery = NURSERY.new()
+	nursery.name = "NurseryPotting"
+	add_child(nursery)
+	nursery.setup(self)
+
 func _tick_zone(delta: float) -> void:
+	_ensure_nursery()
 	if town_skating != null:
 		town_skating.step(delta)
 
