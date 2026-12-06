@@ -5,6 +5,7 @@ const keys=(m,...fields)=>Object.keys(m).every(k=>['type','action','operation',.
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(id);
 const nearDesk=(p,zone,now)=>p.zone===zone&&p.grounded&&Math.abs(p.y)<1.25&&now-p.updated<=2500&&Math.abs(p.x)<=3.4&&p.z>=-.85&&p.z<=3.9;
 const loanId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
+import {normalizedHousePaint} from './standalone-runtime/public/house-paint.js';
 import {atHomeZone,resolveHome,townHomeAddress} from './housing_addresses.mjs';
 const permittedHome=(profile,homes)=>homes.find(h=>h.owner===profile.id);
 const replyError=error=>({error});
@@ -18,9 +19,9 @@ export function createPreviewPets(store){
   const active=Object.hasOwn(saved,'activeId')?saved.activeId:'legacy-'+p.pet;
   return {owned,activeId:owned.some(x=>x.id===active)?active:null};
  };
- function snapshot(p){
+ function snapshot(p,housePaint=false){
   const h=permittedHome(p,homes);
-  return {pets:petSnapshot(p),home:h?{plot:h.id,variant:h.variant,...(h.address?{address:{...h.address}}:{})}:null,
+  return {pets:petSnapshot(p),home:h?{plot:h.id,variant:h.variant,...(housePaint?{paint:normalizedHousePaint(h.paint)}:{}),...(h.address?{address:{...h.address}}:{})}:null,
    homePlots:homes.filter(h=>townHomeAddress(h.id)).map(h=>({plot:h.id,available:h.owner===null})),
    mortgage:store.bankStatus(p).mortgage,bankEligible:store.bankStatus(p).bankEligible};
  }
@@ -46,6 +47,15 @@ export function createPreviewPets(store){
  function apply(p,m,now){
   const profile=p.profile;
   if(m.action==='housing'){
+   if(m.operation==='paint'){
+    if(!keys(m,'plot','paint','requestId')||!validId(m.requestId)||!p.housePaint||typeof store.setHomePaint!=='function')
+     return replyError('Choose a supported paint color for your own home.');
+    const own=permittedHome(profile,homes),entry=resolveHome(store,m.plot);
+    if(!entry||entry.home!==own)return replyError('Only the owner can paint this home.');
+    if(!atHomeZone(p,entry.address))return replyError('Return to your home area to paint it.');
+    const error=store.setHomePaint(profile,m.plot,m.paint);
+    return error?{error}:{text:'House paint saved.'};
+   }
    if(m.operation==='claimNeighborhood'&&keys(m,'requestId')&&validId(m.requestId)){
     if(!nearDesk(p,'bank',now))return replyError('Speak to the Bank teller first.');
     const current=permittedHome(profile,homes);
