@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://game/skyhill/art/tree_pineDefaultA.glb" id="pine"]
+[ext_resource type="PackedScene" path="res://game/trees/silver-spruce.glb" id="pine"]
+[ext_resource type="PackedScene" path="res://game/trees/ridge-cedar.glb" id="ridge_cedar"]
 [ext_resource type="PackedScene" path="res://game/skyhill/art/stylized-cliffs/avramania/mdvl_nature_cliff_01.glb" id="cliff1"]
 [ext_resource type="PackedScene" path="res://game/skyhill/art/stylized-cliffs/avramania/mdvl_nature_cliff_02.glb" id="cliff2"]
 [ext_resource type="PackedScene" path="res://game/skyhill/art/curling-wind-ribbon.glb" id="ribbon"]
@@ -11,27 +12,27 @@
 
 [node name="PineNorth1" parent="PineGroves" instance=ExtResource("pine")]
 position = Vector3(160, -0.03, -132)
-scale = Vector3(3.0, 3.0, 3.0)
+scale = Vector3(3.4798953, 4.4875068, 3.7053169)
 
-[node name="PineNorth2" parent="PineGroves" instance=ExtResource("pine")]
+[node name="PineNorth2" parent="PineGroves" instance=ExtResource("ridge_cedar")]
 position = Vector3(169, 0.88, -138)
-scale = Vector3(4.2, 4.2, 4.2)
+scale = Vector3(4.8110078, 6.2825096, 4.2004738)
 
 [node name="PineNorth3" parent="PineGroves" instance=ExtResource("pine")]
 position = Vector3(175, 2.10, -128)
-scale = Vector3(3.5, 3.5, 3.5)
+scale = Vector3(4.0598779, 5.2354246, 4.3228697)
 
 [node name="PineSouth1" parent="PineGroves" instance=ExtResource("pine")]
 position = Vector3(148, 0.68, -46)
-scale = Vector3(3.0, 3.0, 3.0)
+scale = Vector3(3.4798953, 4.4875068, 3.7053169)
 
 [node name="PineSouth2" parent="PineGroves" instance=ExtResource("pine")]
 position = Vector3(158, 0.32, -37)
-scale = Vector3(3.8, 3.8, 3.8)
+scale = Vector3(4.4078674, 5.6841753, 4.6934014)
 
-[node name="PineSouth3" parent="PineGroves" instance=ExtResource("pine")]
+[node name="PineSouth3" parent="PineGroves" instance=ExtResource("ridge_cedar")]
 position = Vector3(166, 0.60, -40)
-scale = Vector3(3.0, 3.0, 3.0)
+scale = Vector3(3.4364341, 4.4875068, 3.0003384)
 
 [node name="FarRidge" type="Node3D" parent="."]
 
