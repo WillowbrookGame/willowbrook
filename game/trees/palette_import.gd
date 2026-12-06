@@ -11,4 +11,3 @@ func _post_import(scene: Node) -> Object:
 			if material != null:
 				material.vertex_color_use_as_albedo = true
 	return scene
-
