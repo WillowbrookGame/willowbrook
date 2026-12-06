@@ -18,6 +18,10 @@
 [ext_resource type="PackedScene" path="res://game/trees/shore-palm.glb" id="14_066o8"]
 [ext_resource type="PackedScene" path="res://game/trees/shore-palm.glb" id="15_q1jwx"]
 [ext_resource type="PackedScene" path="res://game/trees/bent-palm.glb" id="16_s34us"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_umbrellas/umbrella-dune.glb" id="20_dune"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_umbrellas/umbrella-coral.glb" id="21_coral"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_umbrellas/umbrella-lagoon.glb" id="22_lagoon"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_umbrellas/umbrella-ocean.glb" id="23_ocean"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hfni3"]
 size = Vector3(5.6, 0.46, 8.4)
@@ -332,15 +336,6 @@ albedo_color = Color(0.9137255, 0.6156863, 0.4627451, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_n6i5x"]
 size = Vector3(2, 0.16, 3.4)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cwad3"]
-albedo_color = Color(0.9372549, 0.8509804, 0.57254905, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_408vp"]
-top_radius = 0.1
-bottom_radius = 2.3
-height = 0.7
-radial_segments = 10
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_skyhl"]
 albedo_color = Color(0.6509804, 0.46666667, 0.2901961, 1)
 
@@ -352,15 +347,6 @@ albedo_color = Color(0.9137255, 0.6156863, 0.4627451, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_x6khr"]
 size = Vector3(2, 0.16, 3.4)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fk1jp"]
-albedo_color = Color(0.9372549, 0.8509804, 0.57254905, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_j0ac3"]
-top_radius = 0.1
-bottom_radius = 2.3
-height = 0.7
-radial_segments = 10
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yk4jj"]
 albedo_color = Color(0.6509804, 0.46666667, 0.2901961, 1)
@@ -374,15 +360,6 @@ albedo_color = Color(0.9137255, 0.6156863, 0.4627451, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_f3x60"]
 size = Vector3(2, 0.16, 3.4)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mqck3"]
-albedo_color = Color(0.41960785, 0.69411767, 0.69803923, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_6n0bc"]
-top_radius = 0.1
-bottom_radius = 2.3
-height = 0.7
-radial_segments = 10
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_74dy0"]
 albedo_color = Color(0.6509804, 0.46666667, 0.2901961, 1)
 
@@ -394,15 +371,6 @@ albedo_color = Color(0.9137255, 0.6156863, 0.4627451, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_dnwrw"]
 size = Vector3(2, 0.16, 3.4)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pa88d"]
-albedo_color = Color(0.41960785, 0.69411767, 0.69803923, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_d37ta"]
-top_radius = 0.1
-bottom_radius = 2.3
-height = 0.7
-radial_segments = 10
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s4pml"]
 albedo_color = Color(0.6509804, 0.46666667, 0.2901961, 1)
@@ -1068,10 +1036,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 5.85)
 material_override = SubResource("StandardMaterial3D_saqh6")
 mesh = SubResource("BoxMesh_n6i5x")
 
-[node name="UmbrellaCanopy" type="MeshInstance3D" parent="LoungeAreas/Lounge01" unique_id=770568300]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.96, 5)
-material_override = SubResource("StandardMaterial3D_cwad3")
-mesh = SubResource("CylinderMesh_408vp")
+[node name="ShadeUmbrella" parent="LoungeAreas/Lounge01" unique_id=770568300 instance=ExtResource("20_dune")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 
 [node name="UmbrellaPole" type="MeshInstance3D" parent="LoungeAreas/Lounge01" unique_id=1080598609]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.39, 5)
@@ -1086,10 +1052,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 5.85)
 material_override = SubResource("StandardMaterial3D_bwmj7")
 mesh = SubResource("BoxMesh_x6khr")
 
-[node name="UmbrellaCanopy" type="MeshInstance3D" parent="LoungeAreas/Lounge02" unique_id=1027538413]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.96, 5)
-material_override = SubResource("StandardMaterial3D_fk1jp")
-mesh = SubResource("CylinderMesh_j0ac3")
+[node name="ShadeUmbrella" parent="LoungeAreas/Lounge02" unique_id=1027538413 instance=ExtResource("21_coral")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 
 [node name="UmbrellaPole" type="MeshInstance3D" parent="LoungeAreas/Lounge02" unique_id=1036977862]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.39, 5)
@@ -1104,10 +1068,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 5.85)
 material_override = SubResource("StandardMaterial3D_1it6c")
 mesh = SubResource("BoxMesh_f3x60")
 
-[node name="UmbrellaCanopy" type="MeshInstance3D" parent="LoungeAreas/Lounge03" unique_id=1112734556]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.96, 5)
-material_override = SubResource("StandardMaterial3D_mqck3")
-mesh = SubResource("CylinderMesh_6n0bc")
+[node name="ShadeUmbrella" parent="LoungeAreas/Lounge03" unique_id=1112734556 instance=ExtResource("22_lagoon")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 
 [node name="UmbrellaPole" type="MeshInstance3D" parent="LoungeAreas/Lounge03" unique_id=1716273587]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.39, 5)
@@ -1122,10 +1084,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 5.85)
 material_override = SubResource("StandardMaterial3D_l35pc")
 mesh = SubResource("BoxMesh_dnwrw")
 
-[node name="UmbrellaCanopy" type="MeshInstance3D" parent="LoungeAreas/Lounge04" unique_id=613826436]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.96, 5)
-material_override = SubResource("StandardMaterial3D_pa88d")
-mesh = SubResource("CylinderMesh_d37ta")
+[node name="ShadeUmbrella" parent="LoungeAreas/Lounge04" unique_id=613826436 instance=ExtResource("23_ocean")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 
 [node name="UmbrellaPole" type="MeshInstance3D" parent="LoungeAreas/Lounge04" unique_id=367777166]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.39, 5)
