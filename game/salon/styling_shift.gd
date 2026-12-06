@@ -5,16 +5,17 @@ const CAPE := preload("res://game/salon/styling_art/salon-cape.glb")
 const BRUSH := preload("res://game/salon/styling_art/salon-brush.glb")
 const RIBBON := preload("res://game/salon/styling_art/salon-ribbon.glb")
 const CART := preload("res://game/salon/styling_art/salon-cart.glb")
+const CHAIR := preload("res://game/salon/styling_art/salon-chair.glb")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const APPROACH := Vector3(5.10,0,-1.89)
-const SEAT := Vector3(5.0,.663,-3.14)
+const SEAT := Vector3(5.0,.663,-3.58)
 const TROLLEY := Vector3(6.27,0,-2.97)
 const BRUSH_AT := Vector3(6.27,1.254,-3.048)
 const RIBBON_AT := Vector3(6.00,1.292,-2.765)
-const CLIP := Vector3(.298,.522,.347)
+const CLIP := Vector3(.006,.207,-.741)
 const COLORS := ["Pink","Teal","Gold"]
 const TINTS := [Color("#da698d"),Color("#5bcbc6"),Color("#edb652")]
-const UNTIDY := [Vector3(-.28,.19,-.63),Vector3(.34,-.12,.43),Vector3(-.29,.27,.71)]
+## Each section uses its authored Gather shape key.
 const STROKE_LENGTH := .056
 enum Stage { BRUSHING, RIBBON, DONE }
 
@@ -32,7 +33,10 @@ var camera: Camera3D
 var brush: Node3D
 var ribbons: Array[Node3D] = []
 var clipped: Node3D
-var locks: Array[Node3D] = []
+var locks: Array[MeshInstance3D] = []
+var ponytail: MeshInstance3D
+var hair_tie: Node3D
+var _gather_tweens: Array[Tween] = []
 var smoothed: Array[bool] = [false,false,false]
 var held := -1 # 0 is brush; 1–3 are the ribbon colors.
 var pulling := false
@@ -53,6 +57,7 @@ func configure(owner_room: Node3D, world: Node3D, player: CharacterBody3D) -> vo
 	host = world
 	walker = player
 	_add(CART,TROLLEY)
+	_add(CHAIR,Vector3(5,.03,-3.4))
 	var body := StaticBody3D.new()
 	body.name = "StylingCartBody"
 	var collider := CollisionShape3D.new()
@@ -66,6 +71,7 @@ func configure(owner_room: Node3D, world: Node3D, player: CharacterBody3D) -> vo
 	client.name = "SeatedSalonCustomer"
 	add_child(client)
 	client.position = SEAT
+	client.rotation.y = PI
 	client.scale = Vector3.ONE*2.40
 	var rig := client.find_children("*","Skeleton3D",true,false).front() as Skeleton3D
 	for geometry: Node in client.find_children("*","MeshInstance3D",true,false):
@@ -81,17 +87,20 @@ func configure(owner_room: Node3D, world: Node3D, player: CharacterBody3D) -> vo
 	var cape := CAPE.instantiate() as Node3D
 	head.add_child(cape)
 	for i in 3:
-		var lock := head.find_child("Lock%d" % i,true,false) as Node3D
-		assert(lock != null)
+		var lock := head.find_child("Lock%d" % i,true,false) as MeshInstance3D
+		assert(lock != null and lock.find_blend_shape_by_name("Gather") >= 0)
 		locks.append(lock)
+	ponytail = head.find_child("Ponytail",true,false) as MeshInstance3D
+	hair_tie = head.find_child("HairTie",true,false) as Node3D
+	assert(ponytail != null and hair_tie != null)
 	AVATARS.animator(client).play("sit")
 	camera = Camera3D.new()
 	camera.name = "StylingCamera"
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = 62
 	add_child(camera)
-	camera.position = Vector3(5.50,2.39,-.20)
-	camera.look_at(Vector3(5.51,1.39,-3.12))
+	camera.position = Vector3(5.69,2.50,-.14)
+	camera.look_at(Vector3(5.51,1.36,-3.17))
 	brush = _add(BRUSH,BRUSH_AT)
 	for i in 3:
 		var bow := _add(RIBBON,_ribbon_at(i))
@@ -134,7 +143,14 @@ func _rest_tools() -> void:
 func _reset_order() -> void:
 	stage = Stage.BRUSHING
 	smoothed = [false,false,false]
-	for i in 3: locks[i].rotation = UNTIDY[i]
+	for tween in _gather_tweens:
+		if tween.is_valid(): tween.kill()
+	_gather_tweens.clear()
+	for lock in locks:
+		lock.set_blend_shape_value(lock.find_blend_shape_by_name("Gather"),0.0)
+	ponytail.hide()
+	ponytail.scale = Vector3.ONE
+	hair_tie.hide()
 	if is_instance_valid(clipped):
 		clipped.queue_free()
 		clipped = null
@@ -155,7 +171,7 @@ func _show_station() -> void:
 func near() -> bool:
 	if not hired or absf(walker.position.y)>.70: return false
 	var d := walker.position-APPROACH
-	return Vector2(d.x,d.z).length() <= 2.0
+	return walker.position.z >= -2.62 and Vector2(d.x,d.z).length() <= 1.70
 
 func open() -> void:
 	if focused or not near(): return
@@ -267,16 +283,16 @@ func _make_hint() -> void:
 	_layer.hide()
 
 func _refresh(message := "") -> void:
-	_title.text = "“A %s ribbon, please!”" % COLORS[request].to_lower() if stage != Stage.DONE else "Thank you!  +2 Stars"
+	_title.text = "“A ponytail with a %s ribbon!”" % COLORS[request].to_lower() if stage != Stage.DONE else "Thank you!  +2 Stars"
 	_title.modulate = TINTS[request].lightened(.46) if stage != Stage.DONE else Color("#ffdb8b")
 	var next := _layer.get_node("NextCustomer") as Button
 	next.visible = stage == Stage.DONE
 	if not message.is_empty():
 		_hint.text = message
 	elif stage == Stage.BRUSHING:
-		_hint.text = "Pick up the brush, then brush down each lock." if held != 0 else "Brush down each lock  •  %d / 3" % smoothed.count(true)
+		_hint.text = "Pick up the brush and sweep the hair into a ponytail." if held != 0 else "Brush down each section  •  %d / 3" % smoothed.count(true)
 	elif stage == Stage.RIBBON:
-		_hint.text = "Choose the requested ribbon, then clip it in." if held < 1 else "Place the ribbon in her hair."
+		_hint.text = "Choose the requested ribbon." if held < 1 else "Tie it at the base of the ponytail."
 	else:
 		_hint.text = "Start another customer or step back."
 
@@ -286,7 +302,7 @@ func _screen(at: Vector3) -> Vector2:
 func _snap(at: Vector2) -> Vector3:
 	var point := camera.project_ray_origin(at)
 	var aim := camera.project_ray_normal(at)
-	var depth := to_global(Vector3(0,0,-2.96)).z
+	var depth := to_global(Vector3(0,0,-2.56)).z
 	if absf(aim.z)<.001: return brush.position
 	return to_local(point+aim*((depth-point.z)/aim.z))
 
@@ -294,7 +310,7 @@ func _tool(i: int) -> Vector2:
 	return _screen((BRUSH_AT+Vector3(0,0,-.08)) if i == 0 else _ribbon_at(i-1)+Vector3.UP*.05)
 
 func _hair(i: int) -> Vector2:
-	return camera.unproject_position(head.to_global(Vector3(-.215+i*.215,.53,.37)))
+	return camera.unproject_position(head.to_global(Vector3(-.266+i*.266,.19,-.431)))
 
 func _clip_point() -> Vector2:
 	return camera.unproject_position(head.to_global(CLIP))
@@ -348,10 +364,18 @@ func _move(at: Vector2) -> void:
 		var center := _hair(i)
 		if not smoothed[i] and absf(midpoint.x-center.x) < _units()*.075 and absf(midpoint.y-center.y) < _units()*.12:
 			smoothed[i] = true
-			create_tween().tween_property(locks[i],"rotation",Vector3.ZERO,.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			var lock := locks[i]
+			var gather := lock.find_blend_shape_by_name("Gather")
+			var comb := create_tween()
+			_gather_tweens.append(comb)
+			comb.tween_method(func(weight: float): lock.set_blend_shape_value(gather,weight),0.0,1.0,.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			_stroke_from = at
 			if smoothed.all(func(done: bool): return done):
 				stage = Stage.RIBBON
+				ponytail.scale = Vector3(.80,.08,.80)
+				ponytail.show()
+				hair_tie.show()
+				create_tween().tween_property(ponytail,"scale",Vector3.ONE,.35).set_trans(Tween.TRANS_CUBIC)
 				held = -1
 				pulling = false
 				_rest_tools()
@@ -362,13 +386,13 @@ func _move(at: Vector2) -> void:
 func _update_tool(at: Vector2) -> void:
 	if held == 0:
 		brush.position = _snap(at)
-		brush.rotation = Vector3(-PI/2,0,-.16)
+		brush.rotation = Vector3(PI/2,0,-.16)
 	elif held > 0:
 		ribbons[held-1].position = _snap(at)
 		ribbons[held-1].rotation = Vector3.ZERO
 
 func _release(at: Vector2) -> void:
-	if stage == Stage.RIBBON and held > 0 and pulling and at.distance_to(_clip_point()) <= _units()*.16:
+	if stage == Stage.RIBBON and held > 0 and pulling and at.distance_to(_clip_point()) <= _units()*.115:
 		if held-1 != request:
 			held = -1
 			_rest_tools()
@@ -381,19 +405,20 @@ func _release(at: Vector2) -> void:
 func _complete() -> void:
 	if stage != Stage.RIBBON: return
 	if not host.profile.complete_salon_style():
-		_refresh("Could not save. Try clipping it in again.")
+		_refresh("Could not save. Try tying the ribbon again.")
 		return
 	stage = Stage.DONE
 	held = -1
 	orders += 1
 	_rest_tools()
+	hair_tie.hide()
 	clipped = RIBBON.instantiate()
 	head.add_child(clipped)
 	clipped.position = CLIP
-	clipped.rotation = Vector3(.08,-.10,-.24)
-	clipped.scale = Vector3.ONE*.61
+	clipped.rotation = Vector3(.06,PI,.13)
+	clipped.scale = Vector3.ONE*.75
 	_color_bow(clipped,TINTS[request])
-	create_tween().tween_property(clipped,"rotation:z",-.39,.27).set_trans(Tween.TRANS_BACK)
+	create_tween().tween_property(clipped,"rotation:z",.03,.27).set_trans(Tween.TRANS_BACK)
 	var nod := create_tween()
 	nod.tween_property(head,"rotation:x",.13,.16).set_trans(Tween.TRANS_SINE)
 	nod.tween_property(head,"rotation:x",0.0,.24).set_trans(Tween.TRANS_SINE)

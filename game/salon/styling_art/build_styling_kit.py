@@ -120,17 +120,111 @@ for j in range(rows-1):
         faces.append((b,a,a+segments,b+segments))
 shell=mesh("Swept scalp",vertices,faces,hair)
 shell.modifiers.new("Hairline thickness","SOLIDIFY").thickness=.019
+# Layered hair bundles use matching loft topology so Godot can blend real
+# Blender-authored shapes, not rotate blocks in front of the face.
+def cat(v0,v1,v2,v3,t):
+    return .5*((2*v1)+(-v0+v2)*t+(2*v0-5*v1+4*v2-v3)*t*t+(-v0+3*v1-3*v2+v3)*t*t*t)
+def curve_rows(points,widths,sub=5):
+    ps=[Vector(p) for p in points]
+    rows=[]
+    for i in range(len(ps)-1):
+        a,b,c,d=ps[max(i-1,0)],ps[i],ps[i+1],ps[min(i+2,len(ps)-1)]
+        for j in range(sub):
+            t=j/sub
+            rows.append((cat(a,b,c,d,t),max(.003,(1-t)*widths[i]+t*widths[i+1])))
+    rows.append((ps[-1],widths[-1]))
+    return rows
+
+def bundle(points,widths,lane,depth,kind):
+    rows=curve_rows(points,widths)
+    n=12; vs=[]
+    for j,(p,w) in enumerate(rows):
+        t=j/(len(rows)-1)
+        axis=(rows[min(j+1,len(rows)-1)][0]-rows[max(j-1,0)][0]).normalized()
+        u=axis.cross(Vector((0,0,1))).normalized()
+        v=axis.cross(u).normalized()
+        if v.z<0: v=-v
+        mid=p.copy()
+        if kind:
+            mid+=u*(lane*w*.57)+v*(depth+.019*math.sin(t*pi))
+            rad=w*(.103 if kind==1 else .072)
+            height=rad*.27
+        else:
+            mid+=u*(lane*w*.54)+v*(depth+.013*math.sin(t*pi))
+            rad=w*.63
+            height=max(.006,w*.48)
+        for i in range(n):
+            a=2*pi*i/n
+            vs.append(tuple(mid+u*math.cos(a)*rad+v*math.sin(a)*height))
+    faces=[]
+    for j in range(len(rows)-1):
+        for i in range(n):
+            a=j*n+i; b=j*n+(i+1)%n
+            faces.append((a,a+n,b+n,b))
+    faces += [tuple(range(n)), tuple(reversed(range(len(vs)-n,len(vs))))]
+    return vs,faces
+
+cinnamon=mat("Warm chestnut sheen","805042",.70)
+def sculpt_hair(name,loose,width,gather=None,gather_width=None):
+    vertices=[]; target=[]; faces=[]; slots=[]
+    specs=[(-.63,-.020,0,shadow),(-.14,-.057,0,hair),(.50,-.033,0,hair),
+           (-.34,-.096,1,cinnamon),(.28,-.096,1,cinnamon),(.65,-.079,2,highlight)]
+    materials=[shadow,hair,cinnamon,highlight]
+    for lane,depth,kind,col in specs:
+        v,f=bundle(loose,width,lane,depth,kind)
+        faces.extend(tuple(i+len(vertices) for i in face) for face in f)
+        vertices.extend(v)
+        slots.extend([materials.index(col)]*len(f))
+        if gather:
+            gv,_=bundle(gather,gather_width,lane,depth,kind)
+            target.extend(gv)
+    obj=mesh(name,vertices,faces,materials[0])
+    for m in materials[1:]: obj.data.materials.append(m)
+    for poly,l in zip(obj.data.polygons,slots): poly.material_index=l
+    if target:
+        obj.shape_key_add(name="Basis")
+        key=obj.shape_key_add(name="Gather")
+        for v,p in zip(key.data,target): v.co=coords(p)
+    return obj
+
+# Fine cheek-framing locks, kept in silhouette when seen in profile.
 for side in (-1,1):
-    tube("Behind-ear wave",[(side*.260,.519,-.139),(side*.340,.365,-.139),(side*.351,.196,-.130),(side*.307,.055,-.158)],[.074,.073,.063,.021],shadow,12)
-# Individually pivoting strokes, all at the head origin in the exported scene.
-for i,(x,dx) in enumerate(((-.21,-.135),(0,-.023),(.20,.114))):
-    path=[(x*.72,.571,.17),(x+.023,.600,.267),(x+dx*.38,.50,.334),(x+dx,.367+.03*i,.270)]
-    lock=tube("Lock"+str(i),path,[.053,.083,.057,.009],hair,16,.62)
-    sill=tube("Copper streak",[(x*.77,.59,.205),(x+.04,.617,.309),(x+dx*.32,.525,.382),(x+dx*.84,.435+.022*i,.328)],[.005,.010,.009,.002],highlight,7,.7)
-    strand=join([lock,sill],"Lock"+str(i))
-    bpy.context.scene.cursor.location=coords(path[0])
-    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    tube("Sideburns",[(side*.265,.496,.075),(side*.348,.392,.071),(side*.355,.264,.041),(side*.329,.209,.040)],[.059,.047,.029,.008],shadow,12)
+
+for i,side in enumerate((-1,0,1)):
+    x=side*.231
+    loose=[(x*.75,.553,-.216),(x*1.14,.407,-.303),
+           (x*1.28+.019,.155,-.48),(x*1.34-.027,-.127,-.66),
+           (x*1.16+.027,-.401,-.680),(x*.89+.046,-.594+abs(side)*.060,-.645)]
+    gathered=[loose[0],(x*1.09,.431,-.297),
+              (x*.95,.343,-.324),(x*.66,.273,-.360),
+              (x*.44,.218,-.396),(x*.30,.175,-.467)]
+    sculpt_hair("Lock"+str(i),loose,[.063,.116,.150,.150,.119,.025],
+                gathered,[.066,.100,.097,.075,.055,.044])
+
+tie=(0,.172,-.485)
+pony_path=[tie,(.014,.128,-.583),(.054,-.018,-.612),(.088,-.234,-.632),
+           (.055,-.432,-.637),(-.029,-.558,-.611)]
+pony=sculpt_hair("Ponytail",pony_path,[.081,.116,.145,.132,.097,.016])
+bpy.ops.object.select_all(action="DESELECT"); pony.select_set(True); bpy.context.view_layer.objects.active=pony
+bpy.context.scene.cursor.location=coords(tie)
+bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
 bpy.context.scene.cursor.location=(0,0,0)
+tube("HairTie",[(0,.183,-.443),(0,.158,-.514)],[.093,.099],ivory,16,.88)
+
+group("salon-chair")
+chair_pad=mat("Dusty rose upholstery","cf8a9e",.85)
+chair_trim=mat("Mauve upholstery seam","a76b86",.83)
+chair_steel=mat("Chair steel","8f888a",.4,.24)
+tube("Chair pedestal",[(0,.09,0),(0,.58,0)],[.103,.071],chair_steel,16)
+tube("Foot",[(0,.028,0),(0,.089,0)],[.52,.45],chair_steel,24)
+box("Seat base",(0,.548,0),(1.09,.078,.94),chair_trim,.06)
+box("Seat cushion",(0,.655,0),(1.11,.22,.95),chair_pad,.095)
+box("Low curved back",(0,.884,.224),(1.06,.43,.116),chair_pad,.073)
+box("Back welt",(0,1.076,.284),(.88,.033,.018),chair_trim,.012)
+for side in (-1,1):
+    tube("Arm brace",[(side*.481,.62,.20),(side*.56,.96,.13)],[.035,.032],chair_steel,12)
+    box("Arm rest",(side*.568,.985,.072),(.19,.11,.56),chair_pad,.052)
 
 group("salon-brush")
 bead("Paddle shell",(0,.041,-.112),(.102,.041,.148),plum,24)

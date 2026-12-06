@@ -93,6 +93,10 @@ func run() -> void:
 	world._interact()
 	await frames(9)
 	ck(shift.focused and world.player.movement_locked and root.get_camera_3d() == shift.camera,"Fixed camera and movement lock at chair")
+	ck(shift.client.global_basis.z.dot(Vector3.FORWARD) > .98,"Customer faces the mirror")
+	ck(shift.camera.global_position.z > shift.client.global_position.z+1.9,"Styling camera stays behind the customer")
+	ck(not shift.ponytail.visible and not shift.hair_tie.visible,"Customer starts with loose hair")
+	var original_camera: Transform3D = shift.camera.global_transform
 	var size_ := root.get_visible_rect().size
 	for i in 4:
 		ck(Rect2(Vector2(15,30),size_-Vector2(30,60)).has_point(shift._tool(i)),"All tools fit the scene camera")
@@ -113,6 +117,10 @@ func run() -> void:
 		mouse(end,false)
 		ck(shift.smoothed[i],"Brushing actually smooths lock %d" % i)
 	ck(shift.stage == shift.Stage.RIBBON and world.profile.get_stars() == 8,"Three locks unlock styling, not payment")
+	await frames(25)
+	for lock: MeshInstance3D in shift.locks:
+		ck(lock.get_blend_shape_value(lock.find_blend_shape_by_name("Gather")) > .99,"Each brushed section gathers into the ponytail")
+	ck(shift.ponytail.visible and shift.hair_tie.visible and shift.clipped == null,"The ponytail is formed before adding a ribbon")
 	var clipped_at: Vector2 = shift._clip_point()
 	var wrong: Vector2 = shift._tool(2)
 	touch(wrong,true)
@@ -123,8 +131,9 @@ func run() -> void:
 	touch(requested,true)
 	drag(clipped_at)
 	touch(clipped_at,false)
-	ck(shift.stage == shift.Stage.DONE and is_instance_valid(shift.clipped),"Requested ribbon attaches visibly")
+	ck(shift.stage == shift.Stage.DONE and is_instance_valid(shift.clipped),"Requested ribbon ties visibly at the back")
 	await frames(20)
+	ck(original_camera.is_equal_approx(shift.camera.global_transform),"Camera does not cut when the style changes")
 	await capture("user://salon-finished-style.png")
 	mouse(clipped_at,true)
 	mouse(clipped_at,false)

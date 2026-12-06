@@ -16,7 +16,7 @@ func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, roo
 		job_art.queue_free()
 		job_art = null
 	art.get_node("JobStations").queue_free()
-	art.get_node("RightStylingChair").rotation.y = 0.0
+	art.get_node("RightStylingChair/Model").hide()
 	styling = STYLE.new()
 	styling.name = "SalonStyling"
 	add_child(styling)
