@@ -8,9 +8,8 @@ var styling: STYLE
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
-	# The workbench preview is local. Existing account-backed jobs are untouched
-	# until this station has a server-side work and payout path.
-	if OS.has_feature("web"): return
+	var account := _account() if OS.has_feature("web") else null
+	if OS.has_feature("web") and (account == null or not account.salon_styling_available()): return
 	if is_instance_valid(job_art):
 		if is_instance_valid(job_art.panel): job_art.panel.queue_free()
 		job_art.queue_free()
@@ -20,7 +19,7 @@ func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, roo
 	styling = STYLE.new()
 	styling.name = "SalonStyling"
 	add_child(styling)
-	styling.configure(self,host,player)
+	styling.configure(self,host,player,account)
 
 func interaction_prompt() -> String:
 	if is_instance_valid(styling) and not is_modal_open() and not seated:

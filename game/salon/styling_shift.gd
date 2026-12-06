@@ -6,6 +6,7 @@ const BRUSH := preload("res://game/salon/styling_art/salon-brush.glb")
 const RIBBON := preload("res://game/salon/styling_art/salon-ribbon.glb")
 const CART := preload("res://game/salon/styling_art/salon-cart.glb")
 const TRIM := preload("res://game/salon/salon_trim_tools.gd")
+const ACCOUNT_FLOW := preload("res://game/salon/styling_account.gd")
 const SCISSOR_TOOL := 4
 const CHAIR := preload("res://game/salon/styling_art/salon-chair.glb")
 const AVATARS := preload("res://game/avatars/catalog.gd")
@@ -21,6 +22,9 @@ const TINTS := [Color("#da698d"),Color("#5bcbc6"),Color("#edb652")]
 const STROKE_LENGTH := .056
 enum Stage { BRUSHING, RIBBON, TRIMMING, DONE }
 
+var account_flow: ACCOUNT_FLOW
+var saving := false
+var earned_star := 1
 var focused := false
 var hired := false
 var stage := Stage.BRUSHING
@@ -57,7 +61,13 @@ var _guide_ring: Node3D
 var _old_avatar: Node3D
 var _old_avatar_vis := false
 
-func configure(owner_room: Node3D, world: Node3D, player: CharacterBody3D) -> void:
+func configure(owner_room: Node3D, world: Node3D, player: CharacterBody3D, account: Node = null) -> void:
+	if account != null:
+		account_flow = ACCOUNT_FLOW.new()
+		add_child(account_flow)
+		account_flow.attach(account)
+		account_flow.paid.connect(_finish_visual)
+		account_flow.notice.connect(_refresh)
 	room = owner_room
 	host = world
 	walker = player
@@ -153,6 +163,8 @@ func _rest_tools() -> void:
 		ribbons[i].scale = Vector3.ONE*.55
 
 func _reset_order() -> void:
+	saving = false
+	if account_flow != null: account_flow.reset(trim_order,request)
 	stage = Stage.BRUSHING
 	smoothed = [false,false,false]
 	cut = [false,false,false]
@@ -191,6 +203,7 @@ func near() -> bool:
 func open() -> void:
 	if focused or not near(): return
 	focused = true
+	if account_flow != null: account_flow.active = true
 	host._release_look()
 	host.set_zone_modal(true)
 	_old_avatar = host.arena_avatar
@@ -208,6 +221,7 @@ func open() -> void:
 func close() -> void:
 	if not focused: return
 	focused = false
+	if account_flow != null: account_flow.active = false
 	pulling = false
 	_touch = -1
 	held = -1
@@ -301,7 +315,7 @@ func _make_hint() -> void:
 
 func _refresh(message := "") -> void:
 	if stage == Stage.DONE:
-		_title.text = "Thank you!  +1 Star"
+		_title.text = "Thank you!  +1 Star" if earned_star == 1 else "Thank you!"
 		_title.modulate = Color("#ffdb8b")
 	elif trim_order:
 		_title.text = "Just the ends, please!"
@@ -313,6 +327,8 @@ func _refresh(message := "") -> void:
 	next.visible = stage == Stage.DONE
 	if not message.is_empty():
 		_hint.text = message
+	elif saving:
+		_hint.text = "Saving your Star…"
 	elif stage == Stage.BRUSHING:
 		var first := "Pick up the brush and brush the hair straight." if trim_order else "Pick up the brush and sweep the hair into a ponytail."
 		_hint.text = first if held != 0 else "Brush down each section  (%d / 3)" % smoothed.count(true)
@@ -360,6 +376,7 @@ func _hit_tool(at: Vector2) -> int:
 	return which
 
 func _press(at: Vector2) -> void:
+	if saving: return
 	_pointer = at
 	if stage == Stage.DONE: return
 	var aim := _hit_tool(at)
@@ -398,6 +415,7 @@ func _move(at: Vector2) -> void:
 		var center := _hair(i)
 		if not smoothed[i] and absf(midpoint.x-center.x) < _units()*.075 and absf(midpoint.y-center.y) < _units()*.12:
 			smoothed[i] = true
+			if account_flow != null: account_flow.record("brush",i)
 			var lock := locks[i]
 			var gather := lock.find_blend_shape_by_name("Straighten" if trim_order else "Gather")
 			var comb := create_tween()
@@ -440,6 +458,7 @@ func _release(at: Vector2) -> void:
 			_rest_tools()
 			_refresh("Not that one. She asked for %s." % COLORS[request].to_lower())
 		else:
+			if account_flow != null and not saving: account_flow.record("ribbon",request)
 			_complete()
 	pulling = false
 	_pointer = at
@@ -458,6 +477,7 @@ func _snip(at: Vector2) -> void:
 		if cut.all(func(done: bool): return done): _complete()
 		return
 	cut[chosen] = true
+	if account_flow != null: account_flow.record("scissors",chosen)
 	var section := locks[chosen]
 	var ends := section.find_blend_shape_by_name("Trim")
 	create_tween().tween_method(func(weight: float): section.set_blend_shape_value(ends,weight),0.0,1.0,.13)
@@ -469,9 +489,21 @@ func _snip(at: Vector2) -> void:
 func _complete() -> void:
 	if stage != Stage.RIBBON and stage != Stage.TRIMMING: return
 	if stage == Stage.TRIMMING and not cut.all(func(done: bool): return done): return
+	if saving: return
+	if account_flow != null:
+		saving = true
+		account_flow.finish()
+		_refresh()
+		return
 	if not host.profile.complete_salon_style():
 		_refresh("Could not save. Try the last step again.")
 		return
+	_finish_visual(1)
+
+func _finish_visual(earned: int) -> void:
+	if stage == Stage.DONE: return
+	saving = false
+	earned_star = earned
 	stage = Stage.DONE
 	held = -1
 	orders += 1

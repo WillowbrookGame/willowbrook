@@ -623,6 +623,8 @@ func _on_web_message(message: Dictionary) -> void:
 				cafe_reply.emit(message)
 			if message.get("action") == "starlight":
 				starlight_reply.emit(message)
+			if message.get("action") == "salon":
+				salon_reply.emit(message)
 			if message.get("action") == "nursery":
 				nursery_reply.emit(message)
 			if message.get("action") == "vetCare":
@@ -686,6 +688,19 @@ func home_visit_command(action: String, value: Variant = null) -> bool:
 
 signal cafe_reply(message: Dictionary)
 signal vet_care_reply(message: Dictionary)
+signal salon_reply(message: Dictionary)
+var _salon_styling := false
+
+func salon_styling_available() -> bool:
+	return admitted and _salon_styling
+
+func salon_command(operation: String, details: Dictionary) -> bool:
+	if not salon_styling_available() or zone != "salon": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"salon","operation":operation}
+	packet.merge(details)
+	return _send_packet(packet)
+
 signal nursery_reply(message: Dictionary)
 signal starlight_reply(message: Dictionary)
 var _starlight_rhythm := false
@@ -954,6 +969,7 @@ func class_command(course: String, amount: int) -> bool:
 	return false
 
 func _update_progress(data: Dictionary) -> void:
+	_salon_styling = data.get("salonStyling",false) == true
 	_nursery_potting = data.get("nurseryPotting",false) == true
 	_starlight_rhythm = data.get("starlightRhythm",false) == true
 	if data.get("skateQuest") is Dictionary and _skate_account_progress != data.skateQuest:
