@@ -24,6 +24,7 @@ import {openPreviewAccounts,validatePreviewDirectory} from './preview_accounts.m
 import {createPreviewJobs} from './job_progress_preview.mjs';
 import {createPreviewHunt} from './scavenger_preview.mjs';
 import {createFamilyChat} from './family_chat_preview.mjs';
+import {createFamilyVoice} from './family_voice.mjs';
 import {requireDeskOptIn,claimDeskWriter,createFamilyDesk,canManagedPlayerChat,globalFamilyChatAllowed} from './family_desk_preview.mjs';
 import {createDeskHttp} from './family_desk_http.mjs';
 import {selectRuntime,sourceArgument,projectRoot,pathsOverlap} from './runtime_source.mjs';
@@ -70,7 +71,7 @@ function cleanPose(m,homes=null){
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,skate:cleanSkate(m.zone,m.skate),moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&Math.abs(m.y)<1.5&&['bank','vet','salon','store','cafe','library'].includes(m.zone)?'sit':''};
 }
 
-export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,log=()=>{}}){
+export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -145,6 +146,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  server.once('close',releaseDeskWriter);
  const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
  const admitted=p=>!!p?.profile&&peers.has(p.ws)&&(!accounts||(!p.profile.disabled&&!p.profile.mustChangePassword&&accounts.auth({type:'resume',session:p.session}).profile===p.profile));
+ const voice=createFamilyVoice({config:accounts?voiceConfig:null,admitted,send:(p,m)=>send(p.ws,m)});
  const hideAreas=enableHideSeek===true&&accounts?
    JSON.parse(await readFile(new URL('./hide_seek_geometry.json',import.meta.url),'utf8')):null;
  const nearHideDoor=(pose,at,range)=>at&&Math.hypot(pose.x-at.x,pose.z-at.z)<=range;
@@ -189,7 +191,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const hockey=createUpstreamHockey({isAuthorized:admitted,send:(p,m)=>send(p.ws,m)});
  const clearArcade=p=>{hockey.leave(p);hoops.leave(p);hoopsScores.leave(p);};
  const clearVehicle=p=>{if(p.vehicleSeat)vehicleWorld?.release(p,true);};
- function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
+ function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){voice.leave(p);clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
   homeVisits?.trim(now);
@@ -261,7 +263,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   const p={ws,profile:null,zone:'private',x:0,y:0,z:0,yaw:0,moving:false,grounded:true,seen:Date.now(),updated:0,window:Date.now(),messages:0,alive:true,interiorBusiness:null,interiorHome:null,carId:null};peers.set(ws,p);
   ws.on('error',()=>{});
   ws.on('pong',()=>p.alive=true);
-  ws.on('close',()=>{homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
+  ws.on('close',()=>{voice.leave(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
   ws.on('message',data=>{
    const now=Date.now();
    if(now-p.window>=1000){p.window=now;p.messages=0;}
@@ -283,15 +285,15 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      }
      // One visible avatar per account. A stale tab must not stay visible after a reload.
      for(const previous of peers.values())if(previous!==p&&previous.profile?.id===result.profile.id){
-      clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); previous.profile=null;
+      voice.leave(previous);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); previous.profile=null;
       send(previous.ws,{type:'denied',error:'This account joined from another window.'});
       previous.ws.close(1008,'Session replaced');
      }
      try{hunt.reconcile(result.profile);}catch{} // Keep prior earned reward pending if storage temporarily fails.
      try{jobs.creditGarden(result.profile);}
      catch{deny('The local account store could not recover your progress.');return;}
-     p.profile=result.profile;p.session=result.session;vehicleWorld.sync(p);p.chatAvailable=chat.available(p);
-     send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,progress:progress(p,now),chatEnabled:p.chatAvailable,...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
+     p.profile=result.profile;p.session=result.session;vehicleWorld.sync(p);p.chatAvailable=chat.available(p);p.voiceAvailable=voice.available(p);
+     send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
      if(m.type==='resume'){paintball?.resume(p,now);void matches?.resume(p,now);}
      else{paintball?.forgetAccount(p.profile.id);matches?.forgetAccount(p.profile.id);}
      world();
@@ -305,7 +307,9 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     p.profile={id:++next,username:alias};
     send(ws,{type:'welcome',id:p.profile.id,alias,chatEnabled:false});world();return;
    }
+   if(accounts&&m.type==='voice'){voice.handle(p,m);return;}
    if(accounts&&m.type==='logout'){
+    voice.leave(p);
     try{accounts.logout(p.session);}catch{send(ws,{type:'denied',error:'The local account store could not save the sign-out.'});}
     clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,now,{revoke:true});matches?.disconnect(p,now,{revoke:true});p.profile=null;p.session=null;ws.close(1000,'Signed out');world();return;
    }
@@ -498,11 +502,12 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   world();
  },90);
  const vehicleTick=vehicleWorld?setInterval(()=>vehicleWorld.tick(Date.now(),0.05),50):null;
+ const voiceTick=voiceConfig&&accounts?setInterval(()=>voice.tick(peers.values()),1000):null;
  const heartbeat=setInterval(()=>{for(const p of peers.values()){if(!p.alive||!admitted(p)&&Date.now()-p.seen>7000){p.ws.terminate();continue;}p.alive=false;p.ws.ping();}},4000);
- await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);}).catch(e=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);hockey.close();worker?.close();wss.close();throw e;});
+ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);}).catch(e=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);clearInterval(voiceTick);hockey.close();worker?.close();wss.close();throw e;});
  const address=server.address();
  log(accounts?{mode:'accounts',url:'ws://127.0.0.1:'+address.port+'/play'}:{invite,url:'ws://127.0.0.1:'+address.port+'/play',origins});
- return {invite,address,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close:async()=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);hockey.close();worker?.close();for(const p of peers.values()){clearVehicle(p);p.ws.terminate();}wss.close();await new Promise(resolve=>server.close(resolve));}};
+ return {invite,address,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close:async()=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);clearInterval(voiceTick);hockey.close();worker?.close();for(const p of peers.values()){voice.leave(p);clearVehicle(p);p.ws.terminate();}wss.close();await new Promise(resolve=>server.close(resolve));}};
  }catch(e){releaseDeskWriter();throw e;}
 }
 
@@ -524,6 +529,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const enablePaintballLobbyTransport=process.argv.includes('--enable-paintball-lobby');
  const exe=option('--paintball-worker-exe')[0],project=option('--paintball-worker-project')[0];
  const paintballWorker=enablePaintballLobbyTransport&&exe&&project?{exe,project}:null;
- const local=await startLocalServer({source,port,maxConnections,enablePaintballLobbyTransport,paintballWorker,privateHttpsOrigin:httpsOrigins[0]??null,origins:option('--origin'),webRoot:option('--web-root')[0],accountsDir,seedAccounts,chatEnabled:process.argv.includes('--enable-family-chat'),enableWeather:process.argv.includes('--enable-town-weather'),enableHomeVisits:process.argv.includes('--enable-home-visits'),enableNeighborhoods:process.argv.includes('--enable-neighborhoods'),parentDeskFile:option('--parent-desk-file')[0]??null,log:data=>console.log(JSON.stringify(data))});
+ const voiceFile=option('--voice-policy')[0];
+ const voiceConfig=voiceFile?{file:voiceFile,url:process.env.WILLOWBROOK_VOICE_URL,key:process.env.WILLOWBROOK_VOICE_KEY,secret:process.env.WILLOWBROOK_VOICE_SECRET}:null;
+ const local=await startLocalServer({voiceConfig,source,port,maxConnections,enablePaintballLobbyTransport,paintballWorker,privateHttpsOrigin:httpsOrigins[0]??null,origins:option('--origin'),webRoot:option('--web-root')[0],accountsDir,seedAccounts,chatEnabled:process.argv.includes('--enable-family-chat'),enableWeather:process.argv.includes('--enable-town-weather'),enableHomeVisits:process.argv.includes('--enable-home-visits'),enableNeighborhoods:process.argv.includes('--enable-neighborhoods'),parentDeskFile:option('--parent-desk-file')[0]??null,log:data=>console.log(JSON.stringify(data))});
  process.on('SIGINT',async()=>{await local.close();process.exit();});
 }

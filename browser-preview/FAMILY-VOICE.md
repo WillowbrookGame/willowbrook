@@ -1,0 +1,64 @@
+# Willowbrook family voice pilot
+
+Voice is independent of the game transport. It works across maps and is off by
+default. The only supported client for this pilot is the Web export. On an
+enabled account, click **Join Voice**, approve the browser mic prompt, then
+talk and listen hands-free. **Mute Mic** stops capture when supported by the
+browser/SDK; **Leave Voice**, sign-out, lost game connection and page exit stop
+and disconnect the mic. Switching tabs mutes locally; returning does not
+automatically unmute. No recording, transcription, camera or screen sharing.
+
+## Disposable local test
+
+- Build the Godot Web export as usual. Get **livekit-client 2.26.2** from npm
+  (`npm pack livekit-client@2.26.2 --ignore-scripts`) and unpack the archive
+  into a disposable directory. Run
+  `node browser-preview/stage-voice-sdk.mjs <unpacked-package-directory> <web-export-directory>`.
+  This verifies and copies only the browser bundle and its license, not the
+  source map or arbitrary package code. The browser never loads a CDN script.
+- Run `node game/network/browser/test_family_voice.mjs`.
+- For the real media smoke, run
+  `node game/network/browser/test_family_voice_media.mjs <web-export-directory> <playwright-index.mjs> <livekit-server> <chromium>`.
+  Set WB_VOICE_LOAD=1 to add fourteen lightweight audio listeners to the two full game browsers.
+  It uses new disposable accounts, a loopback-only relay and synthetic browser
+  microphones, not the public game or a human microphone. Do not point it at
+  a production relay.
+
+## Production preflight (separate go/no-go)
+
+Use the normal Willowbrook link and accounts. Keep access restricted to the
+operator-approved room membership and off until a scheduled pilot window.
+Select and approve the relay first; the relay processes live voice and sees
+the in-game nickname, not passwords or gameplay state. Do not activate
+recording/egress or transcription for the test. Review applicable privacy
+settings before enabling for children. Never paste keys into chat or the
+policy file, or publish them with the game. Use the service’s protected
+environment to supply `WILLOWBROOK_VOICE_URL` (exact `wss://` origin),
+`WILLOWBROOK_VOICE_KEY`, and `WILLOWBROOK_VOICE_SECRET` (32+ characters).
+Start with the optional `--voice-policy /absolute/path/voice-policy.json`
+argument. Keep the policy outside the Web root, separate from account data,
+readable by the game service and writable only by the operator. Example:
+
+```json
+{"version":1,"enabled":false,"rooms":{"family_room":["pilot_one","pilot_two"]}}
+```
+
+Change the file atomically to enable. Disable by atomically replacing it
+with the same policy and `"enabled":false`. Valid room names and usernames
+are 3–20 characters (lowercase letters, digits, underscore, or hyphen).
+At most 16 accounts per room. Invalid, missing, duplicate, or oversized
+policies fail closed. This pilot uses an operator allowlist, not a new
+Parent Desk interface. A signed-in game socket gets a 45-second,
+room-bound microphone-only join token. The browser renews its voice lease
+over the current game connection. The live switch, removal from the room,
+or loss of the game lease stops the client mic and requests removal of the
+participant from the relay. Test removal on the chosen relay. The existing
+game session is not restarted by the voice switch, and no save migration
+is introduced. Preserve current account state during any code rollback.
+
+Verify a real hands-free call with co-located devices for echo, the low-end
+Chromebook and the Phoenix connection. Then load-test the 16-player target,
+including overlapping talkers and low-end device load. Two automated
+browser clients or a 16-account allowlist check are not a 16-device
+performance benchmark. Do not use the local relay's loopback settings or
+test credentials on the Internet.

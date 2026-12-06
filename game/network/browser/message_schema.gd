@@ -389,6 +389,20 @@ static func valid(message: Variant) -> bool:
 			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
+		"voice":
+			match m.get("action"):
+				"availability":
+					return m.size()==3 and m.get("available") is bool
+				"ok":
+					return m.size()==2
+				"stop":
+					return m.size()==3 and _text(m.get("text"),160)
+				"credential":
+					var url: Variant=m.get("url")
+					var token: Variant=m.get("token")
+					return m.size()==4 and _text(url,260) and _text(token,2048) and not token.is_empty() and (url.begins_with("wss://") or url.begins_with("ws://127.0.0.1:") or url.begins_with("ws://localhost:"))
+				_:
+					return false
 		"chat":
 			return _text(m.get("from"),32) and _text(m.get("text"),160) and not String(m.text).strip_edges().is_empty()
 		"chatStatus":

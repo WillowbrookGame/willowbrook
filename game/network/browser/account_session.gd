@@ -49,6 +49,8 @@ var _pet_retry: Dictionary = {}
 var _auth: Dictionary = {}
 var _login_panel: Control
 var _arena_chat_host: Node3D
+var _family_voice: JavaScriptObject
+var _voice_callback: JavaScriptObject
 var _family_chat: JavaScriptObject
 var _chat_send_cb: JavaScriptObject
 var _chat_toggle_cb: JavaScriptObject
@@ -303,6 +305,8 @@ func _sign_out() -> void:
 	_web_leave("Signed out. Sign in to play.")
 	
 func _web_leave(message: String) -> void:
+	if _family_voice != null:
+		_family_voice.setAvailable(false)
 	_skate_account_id = 0
 	_skate_account_progress.clear()
 	_skate_sync_at = 0
@@ -406,6 +410,8 @@ func _schedule_reconnect() -> void:
 	_set_status("Connection lost. Reconnecting... (%d of %d)" % [_reconnect_attempt + 1, RECONNECT_DELAYS.size()])
 
 func _transport_lost(code: int) -> void:
+	if _family_voice != null:
+		_family_voice.setAvailable(false)
 	# Home visits belong to a single socket, not the saved account session.
 	if is_instance_valid(_bound) and _bound.is_inside_tree() and _bound.has_method("visit_ejected"):
 		_bound.visit_ejected.call_deferred()
@@ -511,11 +517,16 @@ func _on_web_message(message: Dictionary) -> void:
 			_chat_available = message.get("chatEnabled",false)
 			_sync_gate()
 			_sync_family_chat()
+			if _family_voice != null:
+				_family_voice.setAvailable(message.get("voiceEnabled") == true)
 			if return_to_town and not _paintball_epoch.is_empty():
 				_paintball_resume_wait=Time.get_ticks_msec()+3500
 			elif return_to_town:
 				_set_status("Reconnected. Restart private activities from Town.")
 				call_deferred("_forget_local_world")
+		"voice":
+			if admitted and _family_voice != null:
+				_family_voice.receive(JSON.stringify(message))
 		"hideSeekInvite":
 			if admitted and _hide_enabled and _hide_bridge != null and message.id != _hide_invite_id:
 				_hide_invite_id = message.id
@@ -1208,6 +1219,11 @@ func _bind_html_gate() -> bool:
 		return false
 	_html_gate = window.WillowbrookSignIn
 	_bind_family_chat(window)
+	if window.WillowbrookFamilyVoice != null:
+		_family_voice = window.WillowbrookFamilyVoice
+		if _voice_callback == null:
+			_voice_callback = JavaScriptBridge.create_callback(_voice_request)
+		_family_voice.bind(_voice_callback)
 	if _html_submit_cb == null:
 		_html_submit_cb = JavaScriptBridge.create_callback(_submit_html_login)
 		_html_resume_cb = JavaScriptBridge.create_callback(func(_args: Array): _resume_if_possible())
@@ -1217,6 +1233,12 @@ func _bind_html_gate() -> bool:
 		return false
 	_refresh_menu()
 	return true
+
+
+func _voice_request(args: Array) -> bool:
+	if not admitted or args.size() != 1 or not args[0] in ["join","keep","leave"]:
+		return false
+	return _send_packet({"type":"voice","action":args[0]})
 
 
 func _submit_html_login(args: Array) -> void:

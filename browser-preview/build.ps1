@@ -40,7 +40,7 @@ if(Test-Path (Join-Path $PSScriptRoot 'loading-shell.html')){
  if(!(Test-Path -LiteralPath $loading -PathType Leaf)){throw 'Missing verified loading artwork.'}
  Copy-Item -LiteralPath $loading -Destination (Join-Path $outPath 'loading.webp') -Force
 }
-foreach($family in 'parent.html','family-desk.css','family-desk.js','avatar-thumbs','neighbor-quests.css','neighbor-quests.js','activity-launchers.css','activity-launchers.js','hide-seek.css','hide-seek.js'){
+foreach($family in 'parent.html','family-desk.css','family-desk.js','avatar-thumbs','neighbor-quests.css','neighbor-quests.js','activity-launchers.css','activity-launchers.js','hide-seek.css','hide-seek.js','family-voice.css','family-voice.js'){
  $familyPath=Join-Path $PSScriptRoot $family
  if(Test-Path -LiteralPath $familyPath){Copy-Item -LiteralPath $familyPath -Destination $outPath -Recurse -Force}
 }
