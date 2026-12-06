@@ -170,7 +170,7 @@ for i in range(3):
 
 group("salon-cape")
 # Pegged under the head; curved rows clear the chest and drape over the knees.
-rows=[(-.074,.25,.164,.174),(-.20,.405,.384,.159),(-.35,.454,.522,.115),(-.52,.446,.665,.090),(-.67,.379,.673,.082)]
+rows=[(-.074,.25,.258,.174),(-.20,.405,.484,.159),(-.35,.454,.681,.115),(-.52,.446,.729,.090),(-.67,.379,.716,.082)]
 v=[]
 for k,(y,w,z,curve) in enumerate(rows):
     for i in range(9):
