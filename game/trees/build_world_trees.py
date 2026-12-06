@@ -214,4 +214,3 @@ evergreen("ridge-cedar", CEDAR, 83, cedar=True)
 maple()
 palm("shore-palm", .03, 16)
 palm("bent-palm", .205, 27)
-
