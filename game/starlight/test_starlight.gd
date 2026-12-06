@@ -47,7 +47,6 @@ func run() -> void:
 	state.work = {"name":"singing","step":0,"started_at":1.0}
 	check(p.commit(state),"Seed a save with the old singing shift")
 	set_meta("willowbrook_save_override",FILE)
-	set_meta("starlight_rhythm_preview",true)
 	set_meta("starlight_start_here",true)
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed

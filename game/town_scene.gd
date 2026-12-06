@@ -59,12 +59,7 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	town_skating.setup(self, hud)
 	_touches.extra_button_row = town_skating._tricks
 	_ensure_nursery()
-	if not OS.has_feature("web") and get_tree().has_meta("starlight_rhythm_preview"):
-		profile.enable_stage_preview()
-		starlight = STARLIGHT.new()
-		starlight.name = "StarlightRhythm"
-		add_child(starlight)
-		starlight.setup(self)
+	_ensure_starlight()
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -275,8 +270,19 @@ func _ensure_nursery() -> void:
 	add_child(nursery)
 	nursery.setup(self)
 
+func _ensure_starlight() -> void:
+	if is_instance_valid(starlight): return
+	if OS.has_feature("web"):
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		if account == null or not account.starlight_available(): return
+	starlight = STARLIGHT.new()
+	starlight.name = "StarlightRhythm"
+	add_child(starlight)
+	starlight.setup(self)
+
 func _tick_zone(delta: float) -> void:
 	_ensure_nursery()
+	_ensure_starlight()
 	if town_skating != null:
 		town_skating.step(delta)
 

@@ -621,6 +621,8 @@ func _on_web_message(message: Dictionary) -> void:
 				vehicle_result.emit(str(message.get("error",message.get("text",""))))
 			if message.get("action") == "cafe":
 				cafe_reply.emit(message)
+			if message.get("action") == "starlight":
+				starlight_reply.emit(message)
 			if message.get("action") == "nursery":
 				nursery_reply.emit(message)
 			if message.get("action") == "vetCare":
@@ -685,6 +687,18 @@ func home_visit_command(action: String, value: Variant = null) -> bool:
 signal cafe_reply(message: Dictionary)
 signal vet_care_reply(message: Dictionary)
 signal nursery_reply(message: Dictionary)
+signal starlight_reply(message: Dictionary)
+var _starlight_rhythm := false
+
+func starlight_available() -> bool:
+	return admitted and _starlight_rhythm
+
+func starlight_command(operation: String, details: Dictionary) -> bool:
+	if not starlight_available() or zone != "town": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"starlight","operation":operation}
+	packet.merge(details)
+	return _send_packet(packet)
 var _nursery_potting := false
 
 func nursery_potting_available() -> bool:
@@ -941,6 +955,7 @@ func class_command(course: String, amount: int) -> bool:
 
 func _update_progress(data: Dictionary) -> void:
 	_nursery_potting = data.get("nurseryPotting",false) == true
+	_starlight_rhythm = data.get("starlightRhythm",false) == true
 	if data.get("skateQuest") is Dictionary and _skate_account_progress != data.skateQuest:
 		_skate_account_progress = data.skateQuest.duplicate(true)
 		queue_skate_progress()

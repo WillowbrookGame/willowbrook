@@ -26,9 +26,20 @@ var note_flash: Array[float] = [0.0,0.0,0.0]
 var cue_lights: Array[OmniLight3D] = []
 var feedback_until := 0.0
 var feedback := ""
+var account: Node
+var request_id := ""
+var run_id := ""
+var pending := ""
+var sent_at := 0
+var next_send := 0
+var song_started := false
+var online_start_tick := 0.0
 
 func setup(host: Node3D) -> void:
 	town = host
+	if OS.has_feature("web"):
+		account = get_node_or_null("/root/WillowbrookBrowserSession")
+		if account != null: account.starlight_reply.connect(_account_reply)
 	camera = Camera3D.new()
 	camera.position = Vector3(57.8,3.06,-42.2)
 	camera.fov = 49.0
@@ -53,8 +64,10 @@ func prompt() -> String:
 	var at: Vector3 = town.player.position
 	if absf(at.y-GEOM.DECK_Y)>.30 or absf(at.x-54)>1.85 or at.z< -50.1 or at.z> -46.05:
 		return ""
-	if not town.profile.memberships().has("singing"): return "Talk to the stage host to get hired"
-	if town.profile.active(): return "Finish the other activity first"
+	if account != null and not account.starlight_available(): return ""
+	var memberships: Array = account.job_memberships() if account != null else town.profile.memberships()
+	if not memberships.has("singing"): return "Talk to the stage host to get hired"
+	if account == null and town.profile.active(): return "Finish the other activity first"
 	return "Start stage performance"
 
 func start() -> void:
@@ -83,12 +96,24 @@ func _play() -> void:
 	replay.hide()
 	heading.text = "Starlight Stage"
 	tip.text = "Tap the matching pad when it lights up. Aim for 8 of 12 to earn 2 Stars."
-	music.play()
-	_refresh()
+	music.stop()
+	song_started = false
+	if account != null:
+		request_id = Crypto.new().generate_random_bytes(12).hex_encode()
+		run_id = ""
+		_send("start")
+		_refresh()
+		meter.text = "Getting the band ready…"
+	else:
+		music.play()
+		song_started = true
+		_refresh()
 
 func close() -> void:
 	if not open: return
 	open = false
+	pending = ""
+	if account != null and not request_id.is_empty(): account.starlight_command("end",{"request":request_id})
 	music.stop()
 	for wash in cue_lights: wash.light_energy = 0.0
 	hud.hide()
@@ -99,35 +124,79 @@ func close() -> void:
 	town.set_zone_modal(false)
 
 func _process(delta: float) -> void:
-	if not open or performance.finished: return
-	elapsed += delta
+	if not open: return
+	if not pending.is_empty():
+		if Time.get_ticks_msec() >= next_send: _send(pending)
+		return
+	if performance.finished: return
+	elapsed = (float(Time.get_ticks_msec())-online_start_tick)/1000.0 if account != null else elapsed+delta
+	if not song_started and elapsed >= 0.0:
+		song_started = true
+		music.play(elapsed)
 	performance.judge_time(elapsed)
 	for lane in 3:
 		note_flash[lane] = maxf(0.0,note_flash[lane]-delta)
 	if performance.finished:
-		_results()
+		if account != null:
+			_send("finish")
+			meter.text = "Saving your performance…"
+		else: _results()
 	else: _refresh()
 
 func hit(lane: int) -> void:
-	if not open or performance.finished: return
+	if not open or performance.finished or not pending.is_empty(): return
+	var cue := performance.upcoming(elapsed,lane)
 	if performance.press(lane,elapsed):
+		if account != null and cue >= 0: account.starlight_command("note",{"run":run_id,"index":cue,"lane":lane})
 		note_flash[lane] = .31
 		feedback = "Nice!"
 		feedback_until = elapsed+.46
 	_refresh()
 
-func _results() -> void:
+func _send(operation: String) -> void:
+	pending = operation
+	sent_at = Time.get_ticks_msec()
+	next_send = sent_at+950
+	account.starlight_command(operation,{"request":request_id} if operation=="start" else {"run":run_id})
+
+func _account_reply(reply: Dictionary) -> void:
+	if not open or pending.is_empty() or reply.get("operation") != pending: return
+	if pending=="start" and reply.get("request") != request_id: return
+	if pending=="finish" and reply.get("run") != run_id: return
+	if reply.get("ok") != true:
+		meter.text = str(reply.get("error","The stage is unavailable."))
+		if reply.get("retry") == true:
+			next_send = Time.get_ticks_msec()+350
+		else:
+			pending = ""
+			performance.finished = true
+			replay.show()
+		return
+	var operation := pending
+	pending = ""
+	if operation == "start":
+		run_id = str(reply.run)
+		var delay := float(reply.startAt)-float(reply.serverTime)
+		var one_way := clampf(float(Time.get_ticks_msec()-sent_at)*.5,0,320)
+		online_start_tick = float(Time.get_ticks_msec())+delay-one_way
+		elapsed = (one_way-delay)/1000.0
+		_refresh()
+	else: _results(int(reply.hits),int(reply.earned))
+
+func _results(online_hits := -1, online_earned := -1) -> void:
 	heading.text = "Show complete!"
 	for light in cue_lights: light.light_energy = 0.0
 	for lane in 3:
 		pads[lane].disabled = true
 		pads[lane].self_modulate = Color.WHITE
 		approach[lane].value = 0
-	var score := "%d / %d cues" % [performance.hits,performance.states.size()]
-	if performance.hits >= int(performance.chart.goal):
-		if not receipt:
+	var hits: int = online_hits if online_hits>=0 else performance.hits
+	var score := "%d / %d cues" % [hits,performance.states.size()]
+	if hits >= int(performance.chart.goal):
+		if account == null and not receipt:
 			receipt = town.profile.change_stars(int(performance.chart.reward))
-		tip.text = "%s   •   %s" % [score,"+2 Stars" if receipt else "Stars didn't save."]
+		var saved: String = ("+%d Stars" % online_earned) if account != null else ("+2 Stars" if receipt else "Stars didn't save.")
+		tip.text = "%s   •   %s" % [score,saved]
 	else:
 		tip.text = "%s   •   Give the song another go when you’re ready." % score
 	meter.text = "Play again, or head back to Town."
@@ -165,7 +234,7 @@ func handle(event: InputEvent) -> bool:
 			KEY_K,KEY_SPACE,KEY_DOWN: hit(1)
 			KEY_L,KEY_RIGHT: hit(2)
 			KEY_ENTER:
-				if performance.finished: _play()
+				if performance.finished and pending.is_empty(): _play()
 		return true
 	if event is InputEventJoypadButton:
 		if event.pressed:
@@ -173,7 +242,7 @@ func handle(event: InputEvent) -> bool:
 				JOY_BUTTON_B: close()
 				JOY_BUTTON_DPAD_LEFT: hit(0)
 				JOY_BUTTON_A,JOY_BUTTON_DPAD_DOWN:
-					if performance.finished: _play()
+					if performance.finished and pending.is_empty(): _play()
 					else: hit(1)
 				JOY_BUTTON_DPAD_RIGHT: hit(2)
 		return true
