@@ -131,6 +131,14 @@ def evergreen(name, colors, seed, cedar=False):
     for i in range(4):
         a = i*tau/4
         m.tube([(.006,0,.045),(.045*cos(a),.045*sin(a),.016),(.079*cos(a),.079*sin(a),.006)],[.018,.012,.002],sides=5)
+    # Shade needles close the spaces on the main stem without widening the silhouette.
+    # The smaller interior skirt fades toward the new growth at the top.
+    outer_recipe = m.rng.getstate()
+    for ring in range(5):
+        h = .32 + ring*.121
+        width = (.120 if cedar else .103) - ring*.014
+        m.lobed((.004*cos(ring),.006*sin(ring),h),(width,width*.91,.098),7,ring*GOLDEN_ANGLE)
+    m.rng.setstate(outer_recipe)
     # Different species are built from separate branch plans, rather than palette swaps.
     for ring in range(6):
         h = .22 + ring * (.112 if cedar else .117)
