@@ -10,7 +10,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
 import {startLocalServer} from './server.mjs';
-import {readVoicePolicy} from './family_voice.mjs';
+import {readVoicePolicy,voiceConfigFromEnv} from './family_voice.mjs';
 
 const source=fileURLToPath(new URL('./standalone-runtime',import.meta.url));
 const {WebSocket}=createRequire(join(source,'package.json'))('./vendor/ws');
@@ -22,6 +22,15 @@ const names=['voice_alex','voice_bailey','voice_casey','voice_drew'];
 const rooms={first_family:names.slice(0,2),other_family:[names[2]]};
 const state=(enabled,groups=rooms)=>writeFile(file,JSON.stringify({version:1,enabled,rooms:groups}));
 await state(false);
+const secretFile=join(dir,'relay-secret');
+const env={WILLOWBROOK_VOICE_URL:'wss://voice.example.net',WILLOWBROOK_VOICE_KEY:key,WILLOWBROOK_VOICE_SECRET:'not-the-file-value',WILLOWBROOK_VOICE_SECRET_FILE:secretFile};
+assert.equal(voiceConfigFromEnv(undefined,env),null);
+assert.equal(voiceConfigFromEnv(file,env),null);
+await writeFile(secretFile,'short\n');
+assert.equal(voiceConfigFromEnv(file,env),null);
+await writeFile(secretFile,secret+'\n');
+assert.deepEqual(voiceConfigFromEnv(file,env),{file,url:'wss://voice.example.net',key,secret});
+assert.equal(voiceConfigFromEnv(file,{WILLOWBROOK_VOICE_SECRET:secret}).secret,secret);
 const kicked=[];
 const api=createServer(async(req,res)=>{
  try{

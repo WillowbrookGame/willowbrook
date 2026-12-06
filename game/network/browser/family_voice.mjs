@@ -8,6 +8,30 @@ const empty=()=>new Map();
 const leaseMs=20000;
 const MAX=8192;
 
+// Both launchers use the same operator-owned settings. A mounted secret
+// takes precedence, and a missing or invalid file never falls back.
+export function voiceConfigFromEnv(file,env=process.env){
+ if(!file||!isAbsolute(file))return null;
+ let secret=env.WILLOWBROOK_VOICE_SECRET;
+ const secretFile=env.WILLOWBROOK_VOICE_SECRET_FILE;
+ if(secretFile){
+  if(!isAbsolute(secretFile))return null;
+  let fd;
+  try{
+   fd=openSync(secretFile,'r');
+   const st=fstatSync(fd);
+   if(!st.isFile()||st.size>4096)return null;
+   const buf=Buffer.alloc(4097);
+   const n=readSync(fd,buf,0,buf.length,0);
+   if(n>4096)return null;
+   secret=buf.subarray(0,n).toString('utf8').trim();
+   if(secret.length<32)return null;
+  }catch{return null;}
+  finally{if(fd!==undefined)closeSync(fd);}
+ }
+ return {file,url:env.WILLOWBROOK_VOICE_URL,key:env.WILLOWBROOK_VOICE_KEY,secret};
+}
+
 export function readVoicePolicy(file){
  if(!file||!isAbsolute(file))return empty();
  let fd;

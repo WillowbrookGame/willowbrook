@@ -24,7 +24,7 @@ import {openPreviewAccounts,validatePreviewDirectory} from './preview_accounts.m
 import {createPreviewJobs} from './job_progress_preview.mjs';
 import {createPreviewHunt} from './scavenger_preview.mjs';
 import {createFamilyChat} from './family_chat_preview.mjs';
-import {createFamilyVoice} from './family_voice.mjs';
+import {createFamilyVoice,voiceConfigFromEnv} from './family_voice.mjs';
 import {requireDeskOptIn,claimDeskWriter,createFamilyDesk,canManagedPlayerChat,globalFamilyChatAllowed} from './family_desk_preview.mjs';
 import {createDeskHttp} from './family_desk_http.mjs';
 import {selectRuntime,sourceArgument,projectRoot,pathsOverlap} from './runtime_source.mjs';
@@ -530,7 +530,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const exe=option('--paintball-worker-exe')[0],project=option('--paintball-worker-project')[0];
  const paintballWorker=enablePaintballLobbyTransport&&exe&&project?{exe,project}:null;
  const voiceFile=option('--voice-policy')[0];
- const voiceConfig=voiceFile?{file:voiceFile,url:process.env.WILLOWBROOK_VOICE_URL,key:process.env.WILLOWBROOK_VOICE_KEY,secret:process.env.WILLOWBROOK_VOICE_SECRET}:null;
+ const voiceConfig=voiceConfigFromEnv(voiceFile);
  const local=await startLocalServer({voiceConfig,source,port,maxConnections,enablePaintballLobbyTransport,paintballWorker,privateHttpsOrigin:httpsOrigins[0]??null,origins:option('--origin'),webRoot:option('--web-root')[0],accountsDir,seedAccounts,chatEnabled:process.argv.includes('--enable-family-chat'),enableWeather:process.argv.includes('--enable-town-weather'),enableHomeVisits:process.argv.includes('--enable-home-visits'),enableNeighborhoods:process.argv.includes('--enable-neighborhoods'),parentDeskFile:option('--parent-desk-file')[0]??null,log:data=>console.log(JSON.stringify(data))});
  process.on('SIGINT',async()=>{await local.close();process.exit();});
 }

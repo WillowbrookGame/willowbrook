@@ -43,6 +43,29 @@ readable by the game service and writable only by the operator. Example:
 {"version":1,"enabled":false,"rooms":{"family_room":["pilot_one","pilot_two"]}}
 ```
 
+### Docker Compose / Dockge
+
+Use your own relay hostname and API key (the key is an identifier, not the
+secret). Put the previously shown policy in `policy.json` and the relay
+secret alone in `relay-secret`, in one private directory **outside** the
+checkout and the Web export. Keep both files readable by the game container
+user (UID 1000) but not other users, and keep the policy writable only by the
+operator. Mount the directory, not individual files, so atomic policy
+replacement is visible to the running game.
+
+```sh
+export WILLOWBROOK_VOICE_CONFIG_DIR=/absolute/path/to/private/voice
+export WILLOWBROOK_VOICE_URL=wss://voice.example.net
+export WILLOWBROOK_VOICE_KEY=your_relay_key_id
+docker compose -f compose.yaml -f compose.voice.yaml up -d --build
+```
+
+For a private LAN HTTPS install, include `-f compose.https-lan.yaml` before
+the voice override and choose a relay address that all players can reach and
+whose certificate they trust. A direct Node launch may also set the absolute
+`WILLOWBROOK_VOICE_SECRET_FILE` instead of storing the secret in its environment.
+Never use the local test key or package a real policy or secret with a release.
+
 Change the file atomically to enable. Disable by atomically replacing it
 with the same policy and `"enabled":false`. Valid room names and usernames
 are 3–20 characters (lowercase letters, digits, underscore, or hyphen).
