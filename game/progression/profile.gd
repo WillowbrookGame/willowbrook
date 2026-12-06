@@ -10,6 +10,7 @@ const MAX_FISH := 500
 const PETS := preload("res://game/pets/catalog.gd")
 
 var _save_path: String
+var _mowing_preview := false
 var _data: Dictionary
 var _state: Dictionary
 var _rng := RandomNumberGenerator.new()
@@ -197,6 +198,11 @@ func starter_checklist(now: float = -1.0) -> Array[Dictionary]:
 	return result
 
 
+func enable_park_mowing_preview() -> void:
+	_mowing_preview=true
+	if _state.work.get("name")=="park": _state.work={}
+
+
 func available_markers(zone: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if active():
@@ -206,7 +212,7 @@ func available_markers(zone: String) -> Array[Dictionary]:
 		if _zone_matches(zone,step):
 			result.append({"position":_task_world(step)-_offset(zone),"label":step.label,"id":id+"-starter"})
 	for id: String in memberships():
-		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library"]:
+		if (_mowing_preview and id=="park") or not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library"]:
 			continue
 		var task: Dictionary = _data.parcelStation if id=="delivery" else _data.workTaskDefinitions[id].station
 		if _zone_matches(zone,task):
@@ -226,6 +232,8 @@ func job_names() -> Array:
 
 
 func job_guide(name: String) -> Dictionary:
+	if _mowing_preview and name=="park":
+		return {"employer":"Mayor","zone":"town","station":"Mower bay by the Village Green","tasks":[],"reward":work_reward("park")}
 	if name == "library":
 		return {"employer":"Librarian","zone":"library","station":"Return cart","tasks":[],"reward":work_reward("library")}
 	if name == "salon":
@@ -409,7 +417,7 @@ func _offer(zone: String, at: Vector3, skip_hire := false) -> Dictionary:
 	# The store parcel, exterior jobs, and indoor supply stations are distinct from employers.
 	var employed := memberships()
 	for id in employed:
-		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library"]:
+		if (_mowing_preview and id=="park") or not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library"]:
 			continue
 		var station: Dictionary = _data.parcelStation if id == "delivery" else _data.workTaskDefinitions[id].station
 		if _within(zone,at,station) and _distance(zone,at,station) <= best_distance:
