@@ -57,6 +57,14 @@ func run() -> void:
 		frame(cam, Vector3(-38.2,4.7,33.8), Vector3(-49.0,1.25,47.0), 49)
 		await capture("waterfront-skate-gate.png")
 		quit(0)
+	else:
+		scene_changed.connect(_restore_preview_on_return)
+
+func _restore_preview_on_return() -> void:
+	if current_scene != null and current_scene.scene_file_path == "res://game/town.tscn":
+		var scenery := current_scene.get_node("TownLayout/TownScenery") as Node3D
+		FERRY_ART.install(scenery)
+		SKATE_ART.install(scenery)
 
 func route_contract(layout: Node3D) -> Array:
 	var out: Array = []
