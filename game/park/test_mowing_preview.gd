@@ -42,8 +42,6 @@ func run() -> void:
 		var rate_state:=rate.snapshot()
 		rate_state.classes.park={"tier":tier,"paid":0}
 		ck(rate.commit(rate_state),"Load Park tier fixture")
-		ck(rate.work_reward("park")==[3,5,8,10][tier],"Ordinary Park job rates are unchanged")
-		rate.enable_park_mowing_preview()
 		ck(rate.work_reward("park")==[8,10,13,15][tier] and rate.job_guide("park").reward==[8,10,13,15][tier],"Preview mowing and guide preserve class bonuses")
 		ck(rate.work_reward("bank")==3,"Park payout does not affect other jobs")
 	var fixture:=PROFILE.new(FILE)
@@ -60,8 +58,7 @@ func run() -> void:
 	set_meta("fishing_save_override","")
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
-	ck(current_scene.mowing==null,"Normal launch cannot enable preview")
-	set_meta("park_mowing_preview",true)
+	ck(is_instance_valid(current_scene.mowing),"Normal Town includes the Park shift")
 	set_meta("park_mowing_start_here",true)
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
@@ -72,7 +69,7 @@ func run() -> void:
 		push_error("Could not start mowing preview")
 		quit(1)
 		return
-	ck(world.profile.snapshot().work.is_empty() and world.profile.snapshot().work_completed.park==44.0,"Legacy paid shift retired only in preview")
+	ck(world.profile.snapshot().work.is_empty() and world.profile.snapshot().work_completed.park==44.0,"Legacy paid shift retired without resetting completion history")
 	var starter: Dictionary=world.profile._offer("town",Vector3(11,.09,-24),true)
 	ck(starter.get("kind")=="starter" and starter.get("name")=="park","Original Getting Started litter pickup intact")
 	ck(world.profile._data.starterQuests.park.reward==1,"Getting Started cleanup still pays 1 Star")
@@ -139,6 +136,15 @@ func run() -> void:
 	ck(job.pushing,"Can restart after walking away")
 	# Feed small continuous cutter sweeps over each lawn, never writing coverage directly.
 	var g=job.terrain
+	var rules = preload("res://game/park/mow_rules.json").data
+	ck(rules.cell==g.UNIT and rules.edge==g.EDGE and rules.target==g.TARGET and rules.deck==job.DECK_RADIUS and rules.bay==[job.BAY.x, snappedf(job.BAY.z,.01)] and rules.bayRadius==job.BAY_RADIUS,"Client and account server use the same mowing rules")
+	ck(g.denominators==rules.denominators.map(func(n): return int(n)),"Server coverage grid matches the authored Town geometry")
+	for entry in [["paths",g.paths],["obstructions",g.obstructions]]:
+		ck(entry[1].size()==rules[entry[0]].size(),"Server layout includes every path and obstacle")
+		for i in mini(entry[1].size(),rules[entry[0]].size()):
+			var r: Rect2=entry[1][i]
+			var a: Array=rules[entry[0]][i]
+			ck(r.is_equal_approx(Rect2(a[0],a[1],a[2],a[3])),"Server layout matches the Town bounds")
 	for z: float in [-29.25,-28.75,-28.25,-27.75,-27.25,-26.75,-26.25,-25.83,-22.13,-21.65,-21.15,-20.65,-20.15,-19.65,-19.15,-18.65]:
 		for side in [0,1]:
 			var start:=6.25 if side==0 else 17.68
@@ -157,5 +163,5 @@ func run() -> void:
 	job._paid_return()
 	ck(not job.pushing and is_equal_approx(controls.world_walk_scale,1.0),"Return restores normal walking")
 	ck(world.profile.get_stars()==18 and PROFILE.new(FILE).get_stars()==18,"One durable class-rate payout")
-	if errors==0: print("PASS Park: preview isolation, existing four lawns, moving mower, untouched starter/path, abandon, four-zone completion, and durable class payout.")
+	if errors==0: print("PASS Park: native Town, existing four lawns, moving mower, untouched starter/path, abandon, four-zone completion, and durable class payout.")
 	quit(1 if errors else 0)

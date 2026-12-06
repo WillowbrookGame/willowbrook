@@ -623,6 +623,8 @@ func _on_web_message(message: Dictionary) -> void:
 				cafe_reply.emit(message)
 			if message.get("action") == "starlight":
 				starlight_reply.emit(message)
+			if message.get("action") == "parkMowing":
+				park_mowing_reply.emit(message)
 			if message.get("action") == "bankCoins":
 				bank_coins_reply.emit(message)
 			if message.get("action") == "libraryShelf":
@@ -692,6 +694,19 @@ func home_visit_command(action: String, value: Variant = null) -> bool:
 
 signal cafe_reply(message: Dictionary)
 signal vet_care_reply(message: Dictionary)
+signal park_mowing_reply(message: Dictionary)
+var _park_mowing_work := false
+
+func park_mowing_available() -> bool:
+	return admitted and _park_mowing_work
+
+func park_mowing_action(operation: String, request: String, points: Array = []) -> bool:
+	if not park_mowing_available() or zone != "town": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"parkMowing","operation":operation,"request":request}
+	if operation == "cut": packet.points = points
+	return _send_packet(packet)
+
 signal bank_coins_reply(message: Dictionary)
 var _bank_coin_work := false
 
@@ -999,6 +1014,7 @@ func class_command(course: String, amount: int) -> bool:
 	return false
 
 func _update_progress(data: Dictionary) -> void:
+	_park_mowing_work = data.get("parkMowingWork",false) == true
 	_bank_coin_work = data.get("bankCoinWork",false) == true
 	_library_shelving = data.get("libraryShelving",false) == true
 	_salon_styling = data.get("salonStyling",false) == true

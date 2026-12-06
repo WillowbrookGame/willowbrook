@@ -1,5 +1,5 @@
 extends Node3D
-## Local prototype. Physically follow the player, and track four authored lawns.
+## Follow the player physically and track four authored lawns.
 const SHAPE := preload("res://game/park/mow_mask.gd")
 const MOWER := preload("res://game/park/mowing_art/willow-mower.glb")
 const TURF := preload("res://game/park/mowing_art/turf.gdshader")
@@ -34,9 +34,17 @@ var _notice_for := 0.0
 var _completed := false
 var _saved := false
 var _put_away: Button
+var _account: Node
+var _request := ""
+var _pending_until := 0
+var _strokes: Array = []
+var _flush_in := 0.0
 
-func setup(world: Node3D,hud: CanvasLayer) -> void:
+func setup(world: Node3D,hud: CanvasLayer,account: Node = null) -> void:
 	town=world
+	_account=account
+	if _account!=null:
+		_account.park_mowing_reply.connect(_reply)
 	player=world.player
 	var existing := world.get_node("TownLayout/TownScenery/VillageGreen")
 	_floor=existing.get_node("MeshInstance3D1")
@@ -200,6 +208,7 @@ func _progress_text(words: String) -> void:
 
 func _sync_button() -> void:
 	_put_away.visible=pushing and (not _completed or _within_bay())
+	_put_away.disabled=_waiting()
 	_put_away.text="Return mower" if _completed else "Put mower away"
 
 func _button_action() -> void:
@@ -212,27 +221,77 @@ func _within_bay() -> bool:
 	return Vector2(player.global_position.x-BAY.x,player.global_position.z-BAY.z).length()<=BAY_RADIUS
 
 func prompt() -> String:
+	if _account!=null and not _account.park_mowing_available(): return ""
 	if not _within_bay(): return ""
+	if _waiting(): return ""
 	if pushing: return "Return mower" if _completed else "Put mower away"
-	if not town.profile.memberships().has("park"): return "Talk to the Mayor to mow"
+	if not _hired(): return "Talk to the Mayor to mow"
 	return "Take the mower"
 
 func interact() -> bool:
 	if prompt().is_empty(): return false
-	if not town.profile.memberships().has("park"):
+	if not _hired():
 		_notice_for=4.5
 		_progress_text("Talk to the Mayor to get hired.")
 		return true
 	if not pushing:
-		if town.profile.active():
+		if _other_activity():
 			_notice_for=4.5
 			_progress_text("Finish your current activity first.")
 			return true
-		if player.is_on_floor(): _take()
+		if player.is_on_floor(): _start()
 	elif _completed:
 		_paid_return()
 	else:
 		_abandon("Mower put away. Start again anytime.")
+	return true
+
+func _hired() -> bool:
+	return (_account.job_memberships() if _account!=null else town.profile.memberships()).has("park")
+
+func _other_activity() -> bool:
+	return _account.job_state().get("current")!=null if _account!=null else town.profile.active()
+
+func _waiting() -> bool:
+	return _pending_until>Time.get_ticks_msec()
+
+func _start() -> void:
+	if _account==null:
+		_take()
+		return
+	_request=Crypto.new().generate_random_bytes(12).hex_encode()
+	if _account.park_mowing_action("start",_request):
+		_pending_until=Time.get_ticks_msec()+4000
+		_notice_for=5.0
+		_progress_text("Getting the mower ready…")
+	else:
+		_notice_for=5.0
+		_progress_text("Can't reach the account server. Try again.")
+
+func _reply(message: Dictionary) -> void:
+	if _request.is_empty() or message.request!=_request: return
+	var operation: String=message.operation
+	if not message.ok:
+		_pending_until=0
+		if pushing and not message.get("retry",false):
+			_abandon(String(message.error))
+		else:
+			_notice_for=6.0
+			_progress_text(String(message.error))
+		return
+	if operation=="start" and not pushing:
+		_pending_until=0
+		if _within_bay(): _take()
+		else: _abandon("Mower back at the bay.")
+	elif operation=="finish" and pushing:
+		_pending_until=0
+		_finish_saved(int(message.earned))
+
+func _send_strokes() -> bool:
+	if _account==null or _strokes.is_empty(): return true
+	if not _account.park_mowing_action("cut",_request,_strokes): return false
+	_strokes = []
+	_flush_in=.16
 	return true
 
 func _take() -> void:
@@ -248,6 +307,8 @@ func _take() -> void:
 	yaw=town.look_yaw
 	_sign.text="MOWER BAY"
 	_notice_for=0.0
+	_flush_in=0.0
+	_strokes=[]
 	_progress_text("Mow all four lawns • 88% each")
 
 func _park() -> void:
@@ -261,6 +322,10 @@ func _park() -> void:
 	_last_walker=Vector3.INF
 
 func _abandon(words: String) -> void:
+	if _account!=null and not _request.is_empty(): _account.park_mowing_action("end",_request)
+	_request=""
+	_pending_until=0
+	_strokes=[]
 	_park()
 	_completed=false
 	_saved=false
@@ -273,14 +338,24 @@ func abandon() -> void:
 	if pushing: _abandon("Mower back at the bay.")
 
 func _paid_return() -> void:
-	if not pushing or not _completed or _saved or not terrain.ready() or not _within_bay(): return
+	if not pushing or not _completed or _saved or _waiting() or not terrain.ready() or not _within_bay(): return
+	if _account!=null:
+		if _send_strokes() and _account.park_mowing_action("finish",_request):
+			_pending_until=Time.get_ticks_msec()+4500
+			_progress_text("Saving your Stars…")
+		else: _progress_text("Can’t reach the account server. Return mower again to retry.")
+		return
 	var saved: Dictionary=town.profile.snapshot()
 	var value: int=mini(town.profile.work_reward("park"),town.profile.MAX_STARS-int(saved.stars))
 	saved.stars+=value
 	if not town.profile.commit(saved):
 		_progress_text("Couldn't save your Stars. Return mower again to retry.")
 		return
+	_finish_saved(value)
+
+func _finish_saved(value: int) -> void:
 	_saved=true
+	_request=""
 	_notice_for=6.0
 	_park()
 	_progress_text("Park mowed! +%d Stars saved." % value)
@@ -301,6 +376,9 @@ func tick(delta: float) -> void:
 			if _notice_for<=0: _panel.hide()
 		return
 	_sync_button()
+	if _pending_until>0 and not _waiting():
+		_pending_until=0
+		_progress_text("No reply yet. Return the mower again to retry.")
 	var at:=player.global_position
 	if town.changing or not terrain.lawn.grow(3.1).has_point(Vector2(at.x,at.z)):
 		_abandon("Mower back at the bay.")
@@ -331,6 +409,11 @@ func tick(delta: float) -> void:
 	if moving and not blocked and not walk_jump:
 		_sweep(_last_deck,deck)
 	_last_deck=deck
+	if _account!=null:
+		_flush_in-=delta
+		if _strokes.size()>32 or (_flush_in<=0.0 and not _send_strokes()):
+			_abandon("Connection lost. Pick up the mower after reconnecting.")
+			return
 	if terrain.dirty:
 		terrain.sync()
 		_completed=terrain.ready()
@@ -343,7 +426,10 @@ func _sweep(from: Vector2,to: Vector2) -> void:
 	if distance>.75: return
 	var strokes:=maxi(1,ceili(distance/.14))
 	for i in range(1,strokes+1):
-		terrain.paint(from.lerp(to,float(i)/strokes),DECK_RADIUS)
+		var point:=from.lerp(to,float(i)/strokes)
+		terrain.paint(point,DECK_RADIUS)
+		if _account!=null and terrain.lawn.grow(DECK_RADIUS).has_point(point):
+			_strokes.append([point.x,point.y])
 
 func _fit_arms() -> void:
 	var current := town.get("arena_avatar") as Node3D

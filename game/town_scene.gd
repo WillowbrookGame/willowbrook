@@ -65,17 +65,17 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	_touches.extra_button_row = town_skating._tricks
 	_ensure_nursery()
 	_ensure_starlight()
-	if not OS.has_feature("web") and get_tree().has_meta("park_mowing_preview"):
-		GREEN_ART.apply_to($TownLayout/TownScenery/VillageGreen)
-		profile.enable_park_mowing_preview()
+	GREEN_ART.apply_to($TownLayout/TownScenery/VillageGreen)
+	var account := get_node_or_null("/root/WillowbrookBrowserSession")
+	if not OS.has_feature("web") or (account != null and account.has_method("park_mowing_action")):
 		mowing=MOWING.new()
-		mowing.name="ParkMowingPreview"
+		mowing.name="ParkMowing"
 		add_child(mowing)
-		mowing.setup(self,hud)
-		park_benches=PARK_BENCHES.new()
-		park_benches.name="VillageGreenBenches"
-		add_child(park_benches)
-		park_benches.setup(self,$TownLayout/TownScenery/VillageGreen)
+		mowing.setup(self,hud,account if OS.has_feature("web") else null)
+	park_benches=PARK_BENCHES.new()
+	park_benches.name="VillageGreenBenches"
+	add_child(park_benches)
+	park_benches.setup(self,$TownLayout/TownScenery/VillageGreen)
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()

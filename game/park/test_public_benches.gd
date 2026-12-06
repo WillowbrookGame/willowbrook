@@ -59,8 +59,7 @@ func run() -> void:
 	set_meta("fishing_save_override","")
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
-	ck(current_scene.park_benches==null,"Ordinary Town unaffected")
-	set_meta("park_mowing_preview",true)
+	ck(is_instance_valid(current_scene.park_benches),"Ordinary Town has the Village Green benches")
 	set_meta("park_mowing_start_here",true)
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed

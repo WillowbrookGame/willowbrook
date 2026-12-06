@@ -1,7 +1,9 @@
-# Village Green mowing preview
+# Village Green mowing
 
-This native-only preview uses the existing Village Green turf and both path meshes, dividing the turf into its four original corner lawns. Starter litter pickup/recycling is unchanged. The old paid basket route is disabled only in the disposable preview.
+Mowing uses the existing Village Green turf, paths, and collision. The original Getting Started litter cleanup still pays its own 1 Star and is not a mowing shift.
 
-Pick up the push mower at the south end of the park. Walk normally with keyboard, touch or controller, and leave cut grass and stripes behind wherever the mower rolls on a lawn. Each corner needs 88% coverage; pavers, furniture bases and the fountain are not part of the job. Return to the mower bay to save 8 Stars once (10, 13, or 15 with the three Park classes). Put the mower away or walk out of the area to abandon safely. This preview uses its own save; signed-in play is unchanged.
+Talk to the Mayor to get hired, then pick up the mower at the south end of the park. Walk normally with keyboard, touch or controller. Each lawn needs 88% coverage. The mower stripes the original grass, avoiding pavers, furniture and the fountain. Return the mower to earn 8 Stars (10, 13, or 15 with the three Park classes). Putting the mower away before finishing or leaving the park abandons the unpaid shift.
 
-Blender source is in mowing_art. The cut mask updates only while painting, with one shared terrain material and one batched tuft mesh for the whole park.
+Signed-in shifts record actual cutter paths against the shared Town coverage grid and credit the account once at return. The account receipt and earned Stars are saved together. Offline shifts use the local profile. No partially mowed lawn is carried between sessions.
+
+Original Blender sources are in `green_art` and `mowing_art`. The grass uses one shared terrain material and one batched tuft mesh.
