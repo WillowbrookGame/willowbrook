@@ -193,6 +193,13 @@ func _tick_zone(_delta: float) -> void:
 			return
 	_align_bench_avatar()
 
+func _request_world_jump() -> void:
+	if is_instance_valid(_rest_bench): return
+	super._request_world_jump()
+
+func _zone_jump_active() -> bool:
+	return not is_instance_valid(_rest_bench) and super._zone_jump_active()
+
 func _stand_from_bench() -> void:
 	var stand: Marker3D = _rest_bench.get_node("Stand")
 	player.global_position = stand.global_position

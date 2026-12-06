@@ -15,9 +15,9 @@
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/snack-kiosk.glb" id="11_2jdh1"]
 [ext_resource type="PackedScene" path="res://game/beach_art/kenney-mini/character-female-a.glb" id="12_67n61"]
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/snack-slide.glb" id="13_oe7sr"]
-[ext_resource type="PackedScene" path="res://game/beach_art/beach-nature/tree_palmDetailedTall.glb" id="14_066o8"]
-[ext_resource type="PackedScene" path="res://game/beach_art/beach-nature/tree_palmDetailedShort.glb" id="15_q1jwx"]
-[ext_resource type="PackedScene" path="res://game/beach_art/beach-nature/tree_palmBend.glb" id="16_s34us"]
+[ext_resource type="PackedScene" path="res://game/trees/shore-palm.glb" id="14_066o8"]
+[ext_resource type="PackedScene" path="res://game/trees/shore-palm.glb" id="15_q1jwx"]
+[ext_resource type="PackedScene" path="res://game/trees/bent-palm.glb" id="16_s34us"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hfni3"]
 size = Vector3(5.6, 0.46, 8.4)
@@ -1000,49 +1000,49 @@ mesh = SubResource("CylinderMesh_aq0p1")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -52, 0, 24)
 
 [node name="tree_palmDetailedTall2" type="Node3D" parent="Palms/Palm01" unique_id=554395255 instance=ExtResource("14_066o8")]
-transform = Transform3D(5.2688265, 0, 0, 0, 5.2688265, 0, 0, 0, 5.2688265, -3.1404653e-07, 0.26344132, -0.01352567)
+transform = Transform3D(6.1862542, 0, -2.5428902, 0, 7.35, 0, 2.5428902, 0, 6.1862542, 0, 0, 0)
 
 [node name="Palm02" type="Node3D" parent="Palms" unique_id=858345153]
 transform = Transform3D(-0.12884454, 0, 0.9916648, 0, 1, 0, -0.9916648, 0, -0.12884454, -43, 0, 36)
 
 [node name="tree_palmDetailedShort2" type="Node3D" parent="Palms/Palm02" unique_id=615264353 instance=ExtResource("15_q1jwx")]
-transform = Transform3D(5.15996, 0, 0, 0, 5.15996, 0, 0, 0, 5.15996, -3.0755757e-07, 0.257998, -0.013246197)
+transform = Transform3D(4.0166615, 0, -3.9735287, 0, 5.65, 0, 3.9735287, 0, 4.0166615, 0, 0, 0)
 
 [node name="Palm03" type="Node3D" parent="Palms" unique_id=408490736]
 transform = Transform3D(-0.9667982, 0, -0.2555412, 0, 1, 0, 0.2555412, 0, -0.9667982, -47, 0, 18)
 
 [node name="tree_palmBend2" type="Node3D" parent="Palms/Palm03" unique_id=1273512423 instance=ExtResource("16_s34us")]
-transform = Transform3D(5.4351344, 0, 0, 0, 5.4351344, 0, 0, 0, 5.4351344, 0, 0.27175674, 0)
+transform = Transform3D(6.825, 0, 0, 0, 7.5, 0, 0, 0, 6.825, 0, 0, 0)
 
 [node name="Palm04" type="Node3D" parent="Palms" unique_id=798525635]
 transform = Transform3D(0.37797767, 0, -0.92581475, 0, 1, 0, 0.92581475, 0, 0.37797767, -40, 0, 29)
 
 [node name="tree_palmDetailedTall2" type="Node3D" parent="Palms/Palm04" unique_id=1957244260 instance=ExtResource("14_066o8")]
-transform = Transform3D(5.2688265, 0, 0, 0, 5.2688265, 0, 0, 0, 5.2688265, -3.1404653e-07, 0.26344132, -0.01352567)
+transform = Transform3D(6.7980816, 0, -2.7943849, 0, 7.35, 0, 2.7943849, 0, 6.7980816, 0, 0, 0)
 
 [node name="Palm05" type="Node3D" parent="Palms" unique_id=2038985139]
 transform = Transform3D(0.8693974, 0, 0.4941135, 0, 1, 0, -0.4941135, 0, 0.8693974, 43, 0, 25)
 
 [node name="tree_palmDetailedShort2" type="Node3D" parent="Palms/Palm05" unique_id=1826081213 instance=ExtResource("15_q1jwx")]
-transform = Transform3D(5.15996, 0, 0, 0, 5.15996, 0, 0, 0, 5.15996, -3.0755757e-07, 0.257998, -0.013246197)
+transform = Transform3D(3.655162, 0, -3.6159111, 0, 5.65, 0, 3.6159111, 0, 3.655162, 0, 0, 0)
 
 [node name="Palm06" type="Node3D" parent="Palms" unique_id=1522091117]
 transform = Transform3D(-0.6020119, 0, 0.7984871, 0, 1, 0, -0.7984871, 0, -0.6020119, 52, 0, 36)
 
 [node name="tree_palmBend2" type="Node3D" parent="Palms/Palm06" unique_id=1902342254 instance=ExtResource("16_s34us")]
-transform = Transform3D(5.4351344, 0, 0, 0, 5.4351344, 0, 0, 0, 5.4351344, 0, 0.27175674, 0)
+transform = Transform3D(7.5, 0, 0, 0, 7.5, 0, 0, 0, 7.5, 0, 0, 0)
 
 [node name="Palm07" type="Node3D" parent="Palms" unique_id=1579028134]
 transform = Transform3D(-0.71426576, 0, -0.6998746, 0, 1, 0, 0.6998746, 0, -0.71426576, 48, 0, 19)
 
 [node name="tree_palmDetailedTall2" type="Node3D" parent="Palms/Palm07" unique_id=1104657380 instance=ExtResource("14_066o8")]
-transform = Transform3D(5.2688265, 0, 0, 0, 5.2688265, 0, 0, 0, 5.2688265, -3.1404653e-07, 0.26344132, -0.01352567)
+transform = Transform3D(6.1862542, 0, -2.5428902, 0, 7.35, 0, 2.5428902, 0, 6.1862542, 0, 0, 0)
 
 [node name="Palm08" type="Node3D" parent="Palms" unique_id=559183323]
 transform = Transform3D(0.78607005, 0, -0.6181374, 0, 1, 0, 0.6181374, 0, 0.78607005, 40, 0, 36)
 
 [node name="tree_palmDetailedShort2" type="Node3D" parent="Palms/Palm08" unique_id=2108773288 instance=ExtResource("15_q1jwx")]
-transform = Transform3D(5.15996, 0, 0, 0, 5.15996, 0, 0, 0, 5.15996, -3.0755757e-07, 0.257998, -0.013246197)
+transform = Transform3D(4.0166615, 0, -3.9735287, 0, 5.65, 0, 3.9735287, 0, 4.0166615, 0, 0, 0)
 
 [node name="LoungeAreas" type="Node3D" parent="." unique_id=45096804]
 

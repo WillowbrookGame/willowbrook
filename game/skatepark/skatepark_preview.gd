@@ -19,6 +19,7 @@ const SKATE_WIPEOUT := preload("res://game/skatepark/skate_wipeout.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const SKATE_RIDER := preload("res://game/skatepark/skate_rider.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
+const OAK_SEATS := preload("res://game/park/public_benches.gd")
 
 ## Local Y level for void recovery; keep below the lowest playable surface.
 @export var void_reset_y := -6.0
@@ -46,6 +47,7 @@ var _touch_invert: Button
 var _touch_tricks: Array[Button] = []
 var avatar: Node3D
 var animator: AnimationPlayer
+var public_benches: OAK_SEATS
 var look_pitch := -0.28
 var skating := false
 var wipeout := SKATE_WIPEOUT.new()
@@ -79,6 +81,7 @@ func _ready() -> void:
 	avatar.rotation.y = PI
 	player.add_child(avatar)
 	animator = AVATARS.animator(avatar)
+	_setup_public_benches()
 	if get_tree().has_meta(QUEST.ENTER):
 		get_tree().remove_meta(QUEST.ENTER)
 		visit = VISIT.new()
@@ -116,6 +119,27 @@ func _ready() -> void:
 			banner.anchor_right = 1.0
 			banner.offset_right = -150.0
 	_update_controls()
+
+func _setup_public_benches() -> void:
+	var layout := $SkateParkLayout
+	var models: Array[Node3D] = [
+		layout.get_node("Spectators/Bench1"), layout.get_node("Spectators/Bench2"), layout.get_node("Spectators/Bench3"),
+		layout.get_node("StreetAnnex/RestArea/RestBenches/OakBenchNorth"),
+		layout.get_node("StreetAnnex/RestArea/RestBenches/OakBenchSouth")
+	]
+	public_benches=OAK_SEATS.new()
+	public_benches.name="SkateParkBenches"
+	add_child(public_benches)
+	public_benches.setup_models(self,player,avatar,models,_benches_blocked,_bench_pose_changed)
+
+func _benches_blocked() -> bool:
+	return skating or wipeout.active() or zone_modal or (visit != null and (visit.modal_open() or visit.celebration.active or (not public_benches.seated and not visit._target().is_empty())))
+
+func _bench_pose_changed(value: bool) -> void:
+	if value and animator != null: animator.play("sit",.14)
+
+func _bench_active() -> bool:
+	return is_instance_valid(public_benches) and public_benches.seated
 
 func _build_touch_hud() -> void:
 	if _touch_hud != null:
@@ -230,6 +254,7 @@ func _touch_button(title: String, right: float, bottom: float, action: Callable)
 	return button
 
 func _jump_action() -> void:
+	if _bench_active(): return
 	if skating:
 		skate.ollie()
 	else:
@@ -289,7 +314,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if skating:
 					skate.ollie(event.shift_pressed)
 				else:
-					player.request_jump()
+					_jump_action()
 			KEY_Z, KEY_X, KEY_F, KEY_V, KEY_B:
 				if skating:
 					skate.request_trick(TRICK_KEYS[event.physical_keycode])
@@ -324,6 +349,7 @@ func _route_pad(event: InputEvent) -> void:
 	if blocked:
 		return
 	if action == "skate_toggle":
+		if _bench_active(): return
 		if player.is_on_floor() and (not skating or (not skate.trick_air and not is_instance_valid(skate.grind.rail))):
 			if is_instance_valid(dropped_board):
 				_interact_requested = true
@@ -337,7 +363,7 @@ func _route_pad(event: InputEvent) -> void:
 	elif action == "interact":
 		_interact_requested = true
 	elif action == "jump":
-		player.request_jump()
+		_jump_action()
 
 func _suspend_pad() -> void:
 	skate.grind.buffer = 0.0
@@ -410,6 +436,7 @@ func _exit_tree() -> void:
 	_release_look()
 
 func _set_skating(enabled: bool) -> void:
+	if enabled and _bench_active(): return
 	if skating == enabled or (enabled and (is_instance_valid(dropped_board) or (visit != null and not visit.has_board()))):
 		return
 	skating = enabled
@@ -432,7 +459,10 @@ func _set_skating(enabled: bool) -> void:
 	_update_controls()
 
 func _update_controls() -> void:
-	if skating and _using_gamepad and _touch_hud != null and get_viewport().get_visible_rect().size.x < 520.0:
+	var bench_prompt := public_benches.prompt() if is_instance_valid(public_benches) else ""
+	if not bench_prompt.is_empty():
+		controls.text = "  %s: %s" % ["X" if _using_gamepad else "E",bench_prompt]
+	elif skating and _using_gamepad and _touch_hud != null and get_viewport().get_visible_rect().size.x < 520.0:
 		controls.text = "Gamepad: A ollie, RT grind, Y invert; LS click to step off."
 	elif skating and _using_gamepad:
 		controls.text = "  A: ollie | RT: grind | Y: invert | LS click: step off\n  X / LB+X / RB+X: kickflip / heelflip / shove-it\n  B / LB+B: Indy / Melon | RB+A: jump out"
@@ -478,9 +508,12 @@ func _physics_process(delta: float) -> void:
 		if _touch_hud != null:
 			_touch_hud.hide()
 		return
+	if is_instance_valid(public_benches): public_benches.prepare()
 	if _touch_hud != null:
 		_touch_hud.show()
-		_touch_action.text = "Step off" if skating else "Interact"
+		var bench_hint := public_benches.prompt()
+		_touch_action.text = ("Stand" if _bench_active() else "Sit") if not bench_hint.is_empty() else ("Step off" if skating else "Interact")
+		_touch_jump.visible = not _bench_active()
 		_touch_jump.text = "Ollie" if skating else "Jump"
 		_touch_invert.visible = skating
 		_touch_invert.disabled = (skate.trick_air and not skate.vert_air) or skate.invert.active
@@ -493,7 +526,7 @@ func _physics_process(delta: float) -> void:
 	var combined_look := (_touches.look_motion + pad_look).limit_length()
 	if not combined_look.is_zero_approx():
 		_turn_view(combined_look * delta * 650.0)
-	if visit != null and not skating and not wipeout.active():
+	if not skating and not wipeout.active():
 		_update_controls()
 	if _interact_requested:
 		_interact_requested = false
@@ -550,6 +583,8 @@ func _physics_process(delta: float) -> void:
 			trick_notice.hide()
 		if skate.bailed:
 			_bail()
+	elif _bench_active():
+		public_benches.match_avatar()
 	else:
 		if is_instance_valid(dropped_board):
 			_recover_lost_board()
@@ -580,6 +615,10 @@ func _bail() -> void:
 	controls.text = "  Sideways landing! Getting back up..." if skate.sideways_bail else ("  Board not ready for landing! Getting back up..." if skate.incomplete_board_bail else "  Wipeout! Getting back up...")
 
 func _interact() -> void:
+	if _bench_active():
+		public_benches.stand()
+		return
+	if is_instance_valid(public_benches) and (not is_instance_valid(dropped_board) or not dropped_board.can_pick_up(player)) and public_benches.interact(): return
 	if wipeout.active() or not player.is_on_floor():
 		return
 	if is_instance_valid(dropped_board):
@@ -619,6 +658,7 @@ func _finish_wipeout() -> void:
 	_update_controls()
 
 func _reset_preview() -> void:
+	if _bench_active(): public_benches.stand()
 	_interact_requested = false
 	if is_instance_valid(dropped_board):
 		dropped_board.queue_free()

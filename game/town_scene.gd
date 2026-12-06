@@ -158,9 +158,9 @@ func _town_extra_prompt() -> String:
 	if is_instance_valid(nursery):
 		var detail := nursery.prompt()
 		if not detail.is_empty(): return detail
-	if is_instance_valid(park_benches) and (town_progress == null or town_progress.interaction_prompt().is_empty()):
+	if is_instance_valid(park_benches):
 		var bench_prompt := park_benches.prompt()
-		if not bench_prompt.is_empty(): return bench_prompt
+		if not bench_prompt.is_empty() and (town_progress == null or town_progress.interaction_prompt().is_empty()): return bench_prompt
 	if _near_neighborhood_gate(): return "Visit the neighborhood"
 	if town_skating != null and town_skating.can_recover_board():
 		return "Pick up your skateboard"
@@ -368,6 +368,11 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if get_tree().has_meta("pond_start_here"):
+		get_tree().remove_meta("pond_start_here")
+		player.position = Vector3(-16.7,.04,44.65)
+		look_yaw = PI
+		player.rotation.y = PI
 	if get_tree().has_meta("park_mowing_start_here"):
 		get_tree().remove_meta("park_mowing_start_here")
 		player.position=MOWING.START

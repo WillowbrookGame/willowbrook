@@ -123,9 +123,31 @@ func run() -> void:
 		world.player.global_position=mesh.global_position-toward*1.05
 		await frames(15)
 		ck(seats.prompt().is_empty(),"Cannot sit through the bench back")
+	ck(seats.picnic_seats.size()==2,"Playground table has two long side seats")
+	var picnic: Node3D=world.get_node("TownLayout/TownScenery/Recreation/PlaygroundPicnic")
+	ck(picnic.get_node("Art/OakPicnicTable").scene_file_path=="res://game/park/green_art/oak-picnic.glb","Playground uses the exact shared Skyhill oak picnic model")
+	for i in seats.picnic_seats.size():
+		var marker: Node3D=seats.picnic_seats[i]
+		var out: Vector3=seats.front(marker)
+		var slats := picnic.get_node_or_null("Art/OakPicnicTable/EastOakSlats" if i==0 else "Art/OakPicnicTable/WestOakSlats") as MeshInstance3D
+		ck(slats!=null and absf((slats.global_transform*slats.get_aabb()).end.y-marker.global_position.y)<.001,"Picnic seat lands on the real slats")
+		world.player.global_position=marker.global_position+out*.82
+		await frames(22)
+		var safe: Vector3=world.player.global_position
+		ck(world.player.is_on_floor() and seats.nearest()==marker and world._normal_interaction_text()==seats.SIT,"Picnic seat reachable from the open side")
+		if i==0: key(world)
+		else: button(world,JOY_BUTTON_X)
+		await frames(4)
+		ck(seats.seated and world.room_seated and seats.active_bench==marker and world.arena_animation.current_animation=="sit","Both picnic sides use the normal sitting animation")
+		ck(world.player.global_position.is_equal_approx(marker.global_position) and avatar.global_basis.z.normalized().dot(-out)>.98,"Avatar sits on the slats and faces the tabletop")
+		world.enter_button.pressed.emit()
+		ck(not seats.seated and world.player.is_physics_processing() and world.player.global_position.is_equal_approx(safe),"Touch stand returns to the clear approach")
+	world.player.global_position=picnic.global_position+Vector3(0,.13,1.45)
+	await frames(18)
+	ck(seats.prompt().is_empty(),"No seating prompt at the short end of the table")
 	world.player.global_position=Vector3(11,.08,-24)
 	await frames(17)
 	ck(world.town_progress.interaction_prompt()=="Pick up litter" and world._normal_interaction_text()=="Pick up litter","Original litter prompt still reachable")
 	ck(PROFILE.new(FILE).get_stars()==9,"Sitting never affects Stars")
-	if failures==0: print("PASS Village Green: four real bench seats, front access, inward yaw/orbit, keyboard/touch/controller, standing, mower and starter isolation.")
+	if failures==0: print("PASS Town benches: four Village Green and two playground seats, front access, inward yaw/orbit, keyboard/touch/controller, standing, mower and starter isolation.")
 	quit(1 if failures else 0)
