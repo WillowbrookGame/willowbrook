@@ -73,13 +73,13 @@ func _test() -> void:
 	for issue in failures:
 		push_error(issue)
 	if failures.is_empty():
-		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision, 27 shared sign faces and the custom garden sign, and decorative skyline.")
+		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision, shared sign kits and editable custom storefront signs, and decorative skyline.")
 	quit(0 if failures.is_empty() else 1)
 
 
 func _check_sign_kit(scenery: Node) -> void:
 	var art := scenery.find_children("SignArt", "Node3D", true, false)
-	_check(art.size() == 27, "Expected 27 live shared sign faces; found %s" % art.size())
+	_check(art.size() == 21, "Expected 21 live shared sign faces; found %s" % art.size())
 	var garden := scenery.get_node("NurseryAndGarden/CommunityGarden") as Node3D
 	var plaque := scenery.get_node("NurseryAndGarden/Sign_CommunityGarden/Label3D1") as Label3D
 	_check(garden.scene_file_path.ends_with("/community-garden.glb") and plaque.text == "COMMUNITY GARDEN", "The garden kit supplies its own plaque with editable lettering")
@@ -89,6 +89,10 @@ func _check_sign_kit(scenery: Node) -> void:
 			and sign.find_children("*", "Light3D", true, false).is_empty(), "Sign art cannot change collisions or add lights")
 	var arcade := scenery.get_node("ArcadeExterior/Sign_WillowArcade/Label3D1") as Label3D
 	_check(arcade != null and arcade.text == "WILLOW ARCADE", "The marquee's lettering remains editable")
+	for path in ["WillowLibrary/Art/LibraryLettering","SunnyCafe/Art/DirectFasciaLettering",
+			"TownStore/Art/TownStoreLettering","PetVet/Art/ClinicLettering","BeautySalon/Art/SalonLettering"]:
+		var title := scenery.get_node_or_null("ShopsAndLots/" + path) as Label3D
+		_check(title != null and not title.text.strip_edges().is_empty(),"Missing editable storefront lettering: " + path)
 	var street := scenery.get_node("StreetLandmarks/StreetSignPost/Sign_MarketStreet")
 	var labels := street.find_children("*", "Label3D", false, false)
 	_check(labels.size() == 2 and labels[0].text == labels[1].text
