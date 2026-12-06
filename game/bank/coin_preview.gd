@@ -1,5 +1,5 @@
 extends Node3D
-## Native trial only; no account access and no wallet mutation before a whole round.
+## Pay once for a completed sort and exact change, locally or on a supporting server.
 const COUNTER := preload("res://game/bank/coin_art/counter.glb")
 const RECEIPT := preload("res://game/bank/coin_art/transaction-slip.glb")
 const AVATARS := preload("res://game/avatars/catalog.gd")
@@ -9,15 +9,22 @@ const CASH := [
 	preload("res://game/bank/coin_art/coin-10.glb"),preload("res://game/bank/coin_art/coin-25.glb"),
 	preload("res://game/bank/coin_art/bill-1.glb"),preload("res://game/bank/coin_art/bill-5.glb")
 ]
-const VALUES := [1,5,10,25,100,500]
+const RULES := preload("res://game/bank/coin_rounds.json")
 const WORDS := ["Penny","Nickel","Dime","Quarter","$1 bill","$5 bill"]
-const PATTERNS := [[0,3,1,2,0,1],[2,1,3,2,3,0],[3,0,2,1,2,1]]
-const RECEIPTS := [[15,25],[375,500],[480,1000]]
 const APPROACH := Vector3(-3,.03,4.40)
 const TABLE_Y := .65
 const SERVE := Vector3(.36,TABLE_Y+.01,.035)
 enum Phase {SORT, CHANGE, DONE}
 
+var values: Array = RULES.data.values.map(func(value): return int(value))
+var patterns: Array = RULES.data.patterns
+var receipts: Array = RULES.data.receipts
+var account: Node
+var _request := ""
+var _awaiting_save := false
+var _submitted := false
+var _reply_deadline := 0
+var _sorted_trays: Array[int] = [-1,-1,-1,-1,-1,-1]
 var room: Node3D
 var host: Node3D
 var player: CharacterBody3D
@@ -61,7 +68,9 @@ var ring: MeshInstance3D
 var achieved := 0
 var pointer_id := -1
 
-func setup(owner_room: Node3D) -> void:
+func setup(owner_room: Node3D, session: Node = null) -> void:
+	account = session
+	if account != null: account.bank_coins_reply.connect(_account_reply)
 	room = owner_room
 	host = owner_room.host
 	player = owner_room.player
@@ -78,11 +87,11 @@ func setup(owner_room: Node3D) -> void:
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	add_child(camera)
 	for i in 4:
-		var tray := _tray(sort_group,Vector3(-.3725+i*.248,TABLE_Y,-.175),_money(VALUES[i]))
+		var tray := _tray(sort_group,Vector3(-.3725+i*.248,TABLE_Y,-.175),_money(values[i]))
 		sort_bins.append(tray)
 	for i in 6:
 		var spot := Vector3(-.41+(i%3)*.202,TABLE_Y,-.173+int(i/3.0)*.254)
-		var tray := _tray(change_group,spot,_money(VALUES[i]))
+		var tray := _tray(change_group,spot,_money(values[i]))
 		tray.scale.x = .83
 		change_bins.append(tray)
 		_cash(i,change_group,spot+Vector3(0,.027,.011))
@@ -152,7 +161,7 @@ func _build_customer() -> void:
 func _tender_change() -> void:
 	for old in tender_items: old.queue_free()
 	tender_items.clear()
-	var paid: int = RECEIPTS[round%RECEIPTS.size()][1]
+	var paid: int = receipts[round%receipts.size()][1]
 	var count := 2 if paid==1000 else 1
 	for i in count:
 		var item := _cash(3 if paid==25 else 5,change_group,Vector3(.15+.06*i,.96,-.44))
@@ -262,6 +271,9 @@ func _button(parent: Control, words: String, handler: Callable) -> Button:
 	return b
 
 func _process(delta: float) -> void:
+	if _awaiting_save and Time.get_ticks_msec()>=_reply_deadline:
+		_awaiting_save = false
+		_refresh("No confirmation yet. Give back the same change to retry.")
 	# The walking camera updates avatar visibility on each physics frame.
 	if focused and is_instance_valid(avatar): avatar.hide()
 	if is_instance_valid(customer_animator): customer_animator.advance(delta)
@@ -307,6 +319,10 @@ func close() -> void:
 	host.set_zone_modal(false)
 
 func _reset() -> void:
+	_request = Crypto.new().generate_random_bytes(12).hex_encode() if account != null else ""
+	_awaiting_save = false
+	_submitted = false
+	_sorted_trays.fill(-1)
 	for model in sort_coins+saved_coins:
 		if is_instance_valid(model): model.queue_free()
 	sort_coins.clear()
@@ -315,7 +331,7 @@ func _reset() -> void:
 	for item in tender_items: item.queue_free()
 	tender_items.clear()
 	payout_tray.position = SERVE
-	order = PATTERNS[round%PATTERNS.size()]
+	order = patterns[round%patterns.size()].map(func(value): return int(value))
 	for i in order.size():
 		var point := Vector3(-.230+(i%3)*.225,TABLE_Y+.012,.060+int(i/3.0)*.133)
 		sort_coins.append(_cash(order[i],sort_group,point))
@@ -328,20 +344,20 @@ func _reset() -> void:
 	_refresh()
 
 func _need() -> int:
-	var receipt: Array = RECEIPTS[round%RECEIPTS.size()]
+	var receipt: Array = receipts[round%receipts.size()]
 	return int(receipt[1])-int(receipt[0])
 
 func _refresh(words := "") -> void:
 	if heading == null: return
 	message.text = words
-	reset_button.visible = phase==Phase.CHANGE
+	reset_button.visible = phase==Phase.CHANGE and not _submitted
 	next_button.visible = phase==Phase.DONE
 	match phase:
 		Phase.SORT:
 			heading.text = "Sort the coins  •  %d / 6" % sorted
-			instruction.text = "Select a coin, then its matching tray." if held<0 else "Find the tray for the %s (%s)." % [WORDS[order[held]].to_lower(),_money(VALUES[order[held]])]
+			instruction.text = "Select a coin, then its matching tray." if held<0 else "Find the tray for the %s (%s)." % [WORDS[order[held]].to_lower(),_money(values[order[held]])]
 		Phase.CHANGE:
-			var receipt: Array = RECEIPTS[round%RECEIPTS.size()]
+			var receipt: Array = receipts[round%receipts.size()]
 			heading.text = "Make change  •  Play cash"
 			instruction.text = "Price: %s  •  Paid: %s\nIn tray: %s" % [_money(receipt[0]),_money(receipt[1]),_money(change_total)]
 			if words.is_empty(): message.text = "Choose coins or bills, then tap Give back."
@@ -375,6 +391,7 @@ func _sort(index: int) -> void:
 	if order[held]!=index:
 		_refresh("Not that tray. Match the number stamped on your coin.")
 		return
+	_sorted_trays[held] = index
 	var coin := sort_coins[held]
 	sort_coins[held]=null
 	saved_coins.append(coin)
@@ -394,7 +411,8 @@ func _sort(index: int) -> void:
 		_refresh("Matched!")
 
 func _add_change(index: int) -> void:
-	var value: int = VALUES[index]
+	if _submitted: return
+	var value: int = values[index]
 	change_denominations.append(index)
 	change_total+=value
 	var i := change_cash.size()
@@ -407,11 +425,11 @@ func _add_change(index: int) -> void:
 	_refresh()
 
 func _undo_change() -> void:
-	if phase!=Phase.CHANGE or change_cash.is_empty(): return
+	if phase!=Phase.CHANGE or _submitted or change_cash.is_empty(): return
 	var last: int = change_denominations.pop_back()
 	var moved: Node3D = change_cash.pop_back()
 	moved.queue_free()
-	change_total-=int(VALUES[last])
+	change_total-=int(values[last])
 	_refresh()
 
 func _clear_change() -> void:
@@ -422,16 +440,41 @@ func _clear_change() -> void:
 	_refresh()
 
 func _give_back() -> void:
-	if phase!=Phase.CHANGE: return
+	if phase!=Phase.CHANGE or _awaiting_save: return
 	if change_total!=_need():
 		_refresh("That’s not enough. Try again." if change_total<_need() else "That’s too much. Try again.")
+		return
+	if account != null:
+		var cash := [0,0,0,0,0,0]
+		for denomination in change_denominations: cash[denomination] += 1
+		_awaiting_save = true
+		_reply_deadline = Time.get_ticks_msec()+4500
+		if account.bank_coins_finish({"request":_request,"round":round%receipts.size(),"sort":_sorted_trays,"cash":cash}):
+			_submitted = true
+			_refresh("Saving your Stars…")
+		else:
+			_awaiting_save = false
+			_refresh("Reconnect, then give back the same change.")
 		return
 	var next: Dictionary = host.profile.snapshot()
 	var actual: int = mini(host.profile.work_reward("bank"),host.profile.MAX_STARS-int(next.stars))
 	next.stars+=actual
+	next.work_completed["bank"] = float(Time.get_unix_time_from_system())
 	if not host.profile.commit(next):
 		_refresh("Could not save. Give back the same change to retry.")
 		return
+	_finish_paid(actual)
+
+func _account_reply(reply: Dictionary) -> void:
+	if phase!=Phase.CHANGE or not _submitted or reply.get("request")!=_request or reply.get("operation")!="finish": return
+	_awaiting_save = false
+	if reply.get("ok")!=true:
+		_submitted = false
+		_refresh(str(reply.get("error","Could not confirm the payment.")))
+		return
+	_finish_paid(int(reply.get("earned",0)))
+
+func _finish_paid(actual: int) -> void:
 	achieved=actual
 	phase=Phase.DONE
 	_handoff()

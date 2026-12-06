@@ -11,7 +11,8 @@ var _bank_request_until := 0
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
-	if not OS.has_feature("web") and get_tree().has_meta("bank_coins_preview"):
+	var account := _account()
+	if not OS.has_feature("web") or (account != null and account.bank_coin_work_available()):
 		if is_instance_valid(job_art):
 			if is_instance_valid(job_art.panel): job_art.panel.queue_free()
 			job_art.queue_free()
@@ -31,8 +32,7 @@ func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, roo
 		coins = COINS.new()
 		coins.name = "CoinWork"
 		bench.add_child(coins)
-		coins.setup(self)
-	var account := _account()
+		coins.setup(self,account if OS.has_feature("web") else null)
 	if account!=null and account.has_signal("pet_result") and account.has_signal("bank_result"):
 		account.bank_result.connect(_bank_result)
 

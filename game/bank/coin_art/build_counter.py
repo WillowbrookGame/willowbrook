@@ -62,4 +62,3 @@ for i in range(5):
     box("Printed rule",(-.01,.062-i*.023,.0041),(.076 if i%2==0 else .052,.002,.0008),ink,0)
 box("Approval stamp",(.038,-.065,.0047),(.022,.019,.0011),brass,.002)
 export("transaction-slip")
-

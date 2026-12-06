@@ -81,15 +81,8 @@ func _check_layout(map: Node3D, room: Node3D) -> bool:
 	var nearby: Dictionary = room._near_seat()
 	var sit_at: Vector3 = map.player.get_parent().to_local(chair.to_global(room.art.public_seats[0].surface))
 	if not expect(not nearby.is_empty() and nearby.at.is_equal_approx(sit_at), "The sit interaction did not follow"): return false
-	var group: Node3D = room.art.get_node("JobStations")
-	var props: Dictionary = room.job_art.props
-	if not expect(group.get_child_count() == 5 and props.size() == 5, "A job station is missing or duplicated"): return false
-	for prop: Dictionary in props.values():
-		var station: Node3D = prop.ring.get_parent()
-		if not expect(station.get_parent() == group and station.get_node("TableTop").visible and not prop.ring.visible, "Job art or live highlight was not bound to the authored station"): return false
-		var body := station.get_node_or_null("TableBody") as StaticBody3D
-		if not expect(body != null, "Missing Bank table collider"): return false
-		var origin := station.global_position
-		var table_ray := PhysicsRayQueryParameters3D.create(origin+Vector3.UP,origin+Vector3.UP*.1,1)
-		if not expect(space.intersect_ray(table_ray).get("collider") == body, "Bank table collision does not match the visible table"): return false
+	if not expect(not room.art.has_node("JobStations"),"Old timed Bank stations should be retired"): return false
+	var counter := room.art.get_node("StationWorkStartBank") as Node3D
+	var table_ray := PhysicsRayQueryParameters3D.create(counter.global_position+Vector3.UP,counter.global_position+Vector3.UP*.1,1)
+	if not expect(space.intersect_ray(table_ray).get("collider")==counter.get_node("TableBody"),"New Bank counter is not solid"): return false
 	return true

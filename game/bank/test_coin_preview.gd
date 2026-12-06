@@ -64,11 +64,6 @@ func run() -> void:
 	set_meta("room_destination","bank")
 	change_scene_to_file("res://game/room.tscn")
 	await scene_changed
-	ck(current_scene.room.coins==null and current_scene.room.art.has_node("JobStations"),"Normal Bank was modified")
-	set_meta("room_destination","bank")
-	set_meta("bank_coins_preview",true)
-	change_scene_to_file("res://game/room.tscn")
-	await scene_changed
 	var world := current_scene
 	await frames()
 	var bench: Node3D = world.room.coins

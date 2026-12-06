@@ -19,6 +19,5 @@ func run() -> void:
 			return
 	set_meta("willowbrook_save_override",SAVE)
 	set_meta("fishing_save_override","")
-	set_meta("bank_coins_preview",true)
 	set_meta("room_destination","bank")
 	if change_scene_to_file("res://game/room.tscn")!=OK: quit(1)

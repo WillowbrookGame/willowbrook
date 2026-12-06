@@ -44,7 +44,7 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 					merged.merge(candidate,true)
 					if _valid(merged):
 						_state = merged
-						if _state.work.get("name") in ["cafe","vet","store","nursery","singing","salon","library"]:
+						if _state.work.get("name") in ["cafe","vet","store","nursery","singing","salon","library","bank"]:
 							_state.work = {} # Retired shift; leave earned Stars and history intact.
 						if _state.starter.run.get("name") in ["cafe","store"]:
 							_state.starter.run = {} # Retired starter; leave past completions and Stars intact.
@@ -206,7 +206,7 @@ func available_markers(zone: String) -> Array[Dictionary]:
 		if _zone_matches(zone,step):
 			result.append({"position":_task_world(step)-_offset(zone),"label":step.label,"id":id+"-starter"})
 	for id: String in memberships():
-		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library"]:
+		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library","bank"]:
 			continue
 		var task: Dictionary = _data.parcelStation if id=="delivery" else _data.workTaskDefinitions[id].station
 		if _zone_matches(zone,task):
@@ -226,6 +226,8 @@ func job_names() -> Array:
 
 
 func job_guide(name: String) -> Dictionary:
+	if name == "bank":
+		return {"employer":"Bank teller","zone":"bank","station":"Coin counter","tasks":[],"reward":work_reward("bank")}
 	if name == "library":
 		return {"employer":"Librarian","zone":"library","station":"Return cart","tasks":[],"reward":work_reward("library")}
 	if name == "salon":
@@ -409,7 +411,7 @@ func _offer(zone: String, at: Vector3, skip_hire := false) -> Dictionary:
 	# The store parcel, exterior jobs, and indoor supply stations are distinct from employers.
 	var employed := memberships()
 	for id in employed:
-		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library"]:
+		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library","bank"]:
 			continue
 		var station: Dictionary = _data.parcelStation if id == "delivery" else _data.workTaskDefinitions[id].station
 		if _within(zone,at,station) and _distance(zone,at,station) <= best_distance:
