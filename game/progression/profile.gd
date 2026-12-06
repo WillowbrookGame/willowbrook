@@ -7,6 +7,7 @@ const DATA_PATH := "res://game/progression/web_tasks.json"
 const PROFILE_VERSION := 1
 const MAX_STARS := 9007199254740991
 const MAX_FISH := 500
+const PARK_RULES := preload("res://game/park/mow_rules.json")
 const PETS := preload("res://game/pets/catalog.gd")
 
 var _save_path: String
@@ -44,7 +45,7 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 					merged.merge(candidate,true)
 					if _valid(merged):
 						_state = merged
-						if _state.work.get("name") in ["cafe","vet","store","nursery","singing","salon","library","bank"]:
+						if _state.work.get("name") in ["cafe","vet","store","nursery","singing","salon","library","bank","park"]:
 							_state.work = {} # Retired shift; leave earned Stars and history intact.
 						if _state.starter.run.get("name") in ["cafe","store"]:
 							_state.starter.run = {} # Retired starter; leave past completions and Stars intact.
@@ -206,7 +207,7 @@ func available_markers(zone: String) -> Array[Dictionary]:
 		if _zone_matches(zone,step):
 			result.append({"position":_task_world(step)-_offset(zone),"label":step.label,"id":id+"-starter"})
 	for id: String in memberships():
-		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library","bank"]:
+		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library","bank","park"]:
 			continue
 		var task: Dictionary = _data.parcelStation if id=="delivery" else _data.workTaskDefinitions[id].station
 		if _zone_matches(zone,task):
@@ -226,6 +227,8 @@ func job_names() -> Array:
 
 
 func job_guide(name: String) -> Dictionary:
+	if name == "park":
+		return {"employer":"Mayor","zone":"town","station":"Mower bay by the Village Green","tasks":[],"reward":work_reward("park")}
 	if name == "bank":
 		return {"employer":"Bank teller","zone":"bank","station":"Coin counter","tasks":[],"reward":work_reward("bank")}
 	if name == "library":
@@ -253,7 +256,8 @@ func work_reward(name: String) -> int:
 	if name == "salon": return 1
 	if name == "nursery": return nursery_order_pay()
 	var progress: Dictionary = _state.classes.get(name,{})
-	return [3,5,8,10][clampi(int(progress.get("tier",0)),0,3)]
+	var tier := clampi(int(progress.get("tier",0)),0,3)
+	return int(PARK_RULES.data.rewards[tier]) if name=="park" else [3,5,8,10][tier]
 
 
 func hire(name: String, zone: String, at: Vector3) -> Dictionary:
@@ -295,7 +299,7 @@ func take_class(name: String, amount: int) -> Dictionary:
 	if row.paid == cost:
 		row.tier += 1
 		row.paid = 0
-		message = "%s tier %d complete! This job now pays %d stars." % [_job_label(name),row.tier,int(tier_def.reward)]
+		message = "%s tier %d complete! This job now pays %d stars." % [_job_label(name),row.tier,int(PARK_RULES.data.rewards[row.tier]) if name=="park" else int(tier_def.reward)]
 	next.classes[name] = row
 	return _persist(next,message)
 
@@ -411,7 +415,7 @@ func _offer(zone: String, at: Vector3, skip_hire := false) -> Dictionary:
 	# The store parcel, exterior jobs, and indoor supply stations are distinct from employers.
 	var employed := memberships()
 	for id in employed:
-		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library","bank"]:
+		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library","bank","park"]:
 			continue
 		var station: Dictionary = _data.parcelStation if id == "delivery" else _data.workTaskDefinitions[id].station
 		if _within(zone,at,station) and _distance(zone,at,station) <= best_distance:

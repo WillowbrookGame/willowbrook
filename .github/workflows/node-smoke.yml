@@ -29,6 +29,8 @@ jobs:
         run: |
           node game/network/browser/test_vet_progress.mjs
           node game/network/browser/test_vet_websocket.mjs
+      - name: Park mowing wallet
+        run: node game/network/browser/test_park_mowing_websocket.mjs
       - name: Bank coin counter wallet
         run: node game/network/browser/test_bank_coin_websocket.mjs
       - name: Library account wallet

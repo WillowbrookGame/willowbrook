@@ -10,6 +10,7 @@ var world_bounds := Vector2(18.0, 18.0)
 var held: Dictionary = {}
 var touch_motion := Vector2.ZERO
 var gamepad_motion := Vector2.ZERO
+var world_walk_scale := 1.0
 var active := false
 var _hide_seek_wait_neutral := false
 var hide_seek_locked := false:
@@ -67,7 +68,7 @@ func _physics_process(delta: float) -> void:
 	if movement_locked:
 		motion = Vector2.ZERO
 	motion = motion.limit_length()
-	var horizontal := Vector3(motion.x, 0, motion.y).rotated(Vector3.UP, rotation.y) * (ARENA_WALK_SPEED if arena_movement else WORLD_WALK_SPEED)
+	var horizontal := Vector3(motion.x, 0, motion.y).rotated(Vector3.UP, rotation.y) * (ARENA_WALK_SPEED if arena_movement else WORLD_WALK_SPEED*world_walk_scale)
 	active = motion.length_squared() > 0.0
 	var vertical := -2.0
 	if jump_enabled or arena_movement:

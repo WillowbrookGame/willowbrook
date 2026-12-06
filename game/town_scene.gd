@@ -18,6 +18,11 @@ const NURSERY := preload("res://game/nursery/potting_bench.gd")
 var nursery: NURSERY
 const STARLIGHT := preload("res://game/starlight/stage_performance.gd")
 var starlight: STARLIGHT
+const GREEN_ART := preload("res://game/park/green_art/green_art.gd")
+const MOWING := preload("res://game/park/mowing_preview.gd")
+var mowing: MOWING
+const PARK_BENCHES := preload("res://game/park/public_benches.gd")
+var park_benches: PARK_BENCHES
 
 var paintball_lobby_view: Node
 const NEIGHBORHOOD_PICKER := preload("res://game/home/neighborhood/neighborhood_picker.gd")
@@ -60,6 +65,17 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	_touches.extra_button_row = town_skating._tricks
 	_ensure_nursery()
 	_ensure_starlight()
+	GREEN_ART.apply_to($TownLayout/TownScenery/VillageGreen)
+	var account := get_node_or_null("/root/WillowbrookBrowserSession")
+	if not OS.has_feature("web") or (account != null and account.has_method("park_mowing_action")):
+		mowing=MOWING.new()
+		mowing.name="ParkMowing"
+		add_child(mowing)
+		mowing.setup(self,hud,account if OS.has_feature("web") else null)
+	park_benches=PARK_BENCHES.new()
+	park_benches.name="VillageGreenBenches"
+	add_child(park_benches)
+	park_benches.setup(self,$TownLayout/TownScenery/VillageGreen)
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -132,12 +148,19 @@ func _vehicle_route_prompt() -> String:
 
 
 func _town_extra_prompt() -> String:
+	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
+	if is_instance_valid(mowing):
+		var mower_prompt := mowing.prompt()
+		if not mower_prompt.is_empty(): return mower_prompt
 	if is_instance_valid(starlight):
 		var stage_prompt := starlight.prompt()
 		if not stage_prompt.is_empty(): return stage_prompt
 	if is_instance_valid(nursery):
 		var detail := nursery.prompt()
 		if not detail.is_empty(): return detail
+	if is_instance_valid(park_benches) and (town_progress == null or town_progress.interaction_prompt().is_empty()):
+		var bench_prompt := park_benches.prompt()
+		if not bench_prompt.is_empty(): return bench_prompt
 	if _near_neighborhood_gate(): return "Visit the neighborhood"
 	if town_skating != null and town_skating.can_recover_board():
 		return "Pick up your skateboard"
@@ -147,12 +170,14 @@ func _town_extra_prompt() -> String:
 	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
+	if is_instance_valid(mowing) and mowing.interact(): return true
 	if is_instance_valid(starlight) and starlight.prompt() == "Start stage performance":
 		starlight.start()
 		return true
 	if is_instance_valid(nursery) and nursery.near_bench() and nursery.hired():
 		nursery.open()
 		return true
+	if is_instance_valid(park_benches) and (town_progress == null or town_progress.interaction_prompt().is_empty()) and park_benches.interact(): return true
 	if _near_neighborhood_gate() and _choose_neighborhood(false):
 		return true
 	if skate_town != null and skate_town.interact():
@@ -248,7 +273,9 @@ func _physics_process(delta: float) -> void:
 	if town_skating != null and town_skating.reward.active:
 		town_skating.tick_reward(delta)
 		return
+	if is_instance_valid(park_benches): park_benches.prepare()
 	super._physics_process(delta)
+	if is_instance_valid(park_benches): park_benches.match_avatar()
 
 func _turn_arena_view(relative: Vector2, sensitivity: float) -> void:
 	super._turn_arena_view(relative, sensitivity)
@@ -281,6 +308,7 @@ func _ensure_starlight() -> void:
 	starlight.setup(self)
 
 func _tick_zone(delta: float) -> void:
+	if is_instance_valid(mowing): mowing.tick(delta)
 	_ensure_nursery()
 	_ensure_starlight()
 	if town_skating != null:
@@ -304,6 +332,9 @@ func _zone_owns_interaction() -> bool:
 	return true
 
 func _interact() -> void:
+	if is_instance_valid(park_benches) and park_benches.seated:
+		if not _world_input_blocked(): park_benches.stand()
+		return
 	if town_skating != null:
 		if town_skating.wipeout.active():
 			return
@@ -318,6 +349,8 @@ func _zone_blocks_world() -> bool:
 	return town_skating != null and town_skating.wipeout.active()
 
 func _request_world_jump() -> void:
+	if is_instance_valid(park_benches) and park_benches.seated: return
+	if is_instance_valid(mowing) and mowing.pushing: return
 	if town_skating != null and town_skating.riding:
 		if not _world_input_blocked():
 			town_skating.motion.ollie()
@@ -325,6 +358,8 @@ func _request_world_jump() -> void:
 	super._request_world_jump()
 
 func _zone_jump_active() -> bool:
+	if is_instance_valid(park_benches) and park_benches.seated: return false
+	if is_instance_valid(mowing) and mowing.pushing: return false
 	return (town_skating != null and town_skating.riding) or super._zone_jump_active()
 
 func network_skate_pose() -> Dictionary:
@@ -333,6 +368,11 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if get_tree().has_meta("park_mowing_start_here"):
+		get_tree().remove_meta("park_mowing_start_here")
+		player.position=MOWING.START
+		look_yaw=0.0
+		player.rotation.y=0.0
 	if get_tree().has_meta("garden_start_here"):
 		get_tree().remove_meta("garden_start_here")
 		player.position = Vector3(20,.04,43.0)
