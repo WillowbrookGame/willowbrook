@@ -52,12 +52,12 @@ def lamp(x,z):
 GLYPHS={
     'A': ('010','101','111','101','101'), 'B': ('110','101','110','101','110'),
     'C': ('011','100','100','100','011'), 'E': ('111','100','110','100','111'),
-    'F': ('111','100','110','100','100'), 'K': ('101','110','100','110','101'),
-    'N': ('101','111','111','111','101'),
+    'F': ('111','100','110','100','100'), 'K': ('10001','10010','11100','10010','10001'),
+    'N': ('10001','11001','10101','10011','10001'),
 }
 
 def pixel(x,y,z,face):
-    corners=[pt(x+a*.0195,y+b*.017,z) for a,b in ((-1,-1),(-1,1),(1,1),(1,-1))]
+    corners=[pt(x+a*.0145,y+b*.017,z) for a,b in ((-1,-1),(-1,1),(1,1),(1,-1))]
     if face > 0: corners.reverse()
     mesh=bpy.data.meshes.new("PaintPixel")
     mesh.from_pydata(corners,[],[(0,1,2,3)])
@@ -79,7 +79,7 @@ def sign(x,z,way,label):
             for row,pixels in enumerate(GLYPHS[letter]):
                 for col,on in enumerate(pixels):
                     if on == '1':
-                        u=(k*4+col-7)*.039
+                        u=(k*6+col+(5-len(pixels))/2-11)*.029
                         pixel(xc+face*u-.075*way,2.16+(2-row)*.034,z+.046*face,face)
         vx=xc+.48*way
         tube((vx-.23*way,2.16,z+.046*face),(vx,2.16,z+.046*face),.014,.014,WHITE,4)
