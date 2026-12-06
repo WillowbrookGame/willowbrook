@@ -10,9 +10,14 @@ func run() -> void:
 	var town := current_scene
 	var scenery := town.get_node("TownLayout/TownScenery") as Node3D
 	var before := physics_and_lights(scenery)
-	var total_children := scenery.find_children("*","MeshInstance3D",true,false).size()
-	var lot_art := LOT.install(scenery) as Node3D
-	var scooter_art := SCOOTERS.install(scenery) as Node3D
+	var lot_art := scenery.get_node_or_null("VehicleBays/WillowWheels/MotorCourtArt") as Node3D
+	var scooter_art := scenery.get_node_or_null("VehicleBays/" + SCOOTERS.ROOT) as Node3D
+	if lot_art == null or scooter_art == null:
+		push_error("Normal Town entry did not install both vehicle art kits.")
+		quit(1)
+		return
+	var lot_again := LOT.install(scenery) as Node3D
+	var scooter_again := SCOOTERS.install(scenery) as Node3D
 	var player := town.get("player") as CharacterBody3D
 	var args := OS.get_cmdline_user_args()
 	if args.has("--scooters"):
@@ -23,8 +28,19 @@ func run() -> void:
 		town.look_yaw = -PI / 2.0
 	player.rotation.y = town.look_yaw
 	if args.has("--vehicle-art-probe"):
-		var added := scenery.find_children("*","MeshInstance3D",true,false).size() - total_children
-		var ok := lot_art != null and scooter_art != null and added >= 2 and not before.is_empty() and before == physics_and_lights(scenery)
+		var originals_hidden := true
+		for path: String in LOT.REPLACED:
+			originals_hidden = originals_hidden and not scenery.get_node(LOT.LOT_PATH + "/" + path).visible
+		for path: String in SCOOTERS.ORIGINALS:
+			originals_hidden = originals_hidden and not scenery.get_node("VehicleBays/" + path).visible
+		var meshes := lot_art.find_children("*","MeshInstance3D",true,false)
+		meshes.append_array(scooter_art.find_children("*","MeshInstance3D",true,false))
+		var surfaces := 0
+		for mesh: MeshInstance3D in meshes: surfaces += mesh.mesh.get_surface_count()
+		var visual_only := true
+		for art: Node3D in [lot_art,scooter_art]:
+			visual_only = visual_only and physics_and_lights(art).is_empty()
+		var ok := lot_art == lot_again and scooter_art == scooter_again and originals_hidden and surfaces == 3 and visual_only and not before.is_empty() and before == physics_and_lights(scenery)
 		ok = (await exercise_vehicles(town,player)) and ok
 		if ok:
 			print("PASS integrated lot and scooter preview: unchanged physical bodies and lights, both dealer approaches, purchases, scooter boarding, exit and return.")

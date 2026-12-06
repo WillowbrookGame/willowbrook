@@ -1,6 +1,9 @@
 param([ValidateSet('Lot','Scooters')][string]$Area='Lot',[switch]$Probe,[switch]$Capture)
 $ErrorActionPreference='Stop'
-$project=Join-Path $HOME 'willowbrook-vehicle-art-preview'
+$project=Split-Path -Parent $PSScriptRoot
+if(!(Test-Path -LiteralPath (Join-Path $project 'project.godot'))){
+    $project=Join-Path $HOME 'willowbrook-vehicle-art-preview'
+}
 $godot=Join-Path $HOME 'OneDrive\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
 if(!(Test-Path -LiteralPath (Join-Path $project 'project.godot'))){throw 'Vehicle art preview is not installed.'}
 $old=$env:APPDATA
