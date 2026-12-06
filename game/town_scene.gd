@@ -285,6 +285,8 @@ func _tick_zone(delta: float) -> void:
 	_ensure_starlight()
 	if town_skating != null:
 		town_skating.step(delta)
+	if town_progress != null:
+		town_progress.present_garden(delta)
 
 func _update_zone_controls(blocked: bool) -> void:
 	if town_skating != null:
@@ -331,6 +333,11 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if get_tree().has_meta("garden_start_here"):
+		get_tree().remove_meta("garden_start_here")
+		player.position = Vector3(20,.04,43.0)
+		look_yaw = PI
+		player.rotation.y = look_yaw
 	if get_tree().has_meta("starlight_start_here"):
 		get_tree().remove_meta("starlight_start_here")
 		player.position = Vector3(54,.04,-43.6)

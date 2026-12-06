@@ -724,11 +724,6 @@ func _normal_interaction_text() -> String:
 		if not ride_hint.is_empty() or not playground.ride.is_empty():
 			return ride_hint
 	if not arena and not beach:
-		var account := get_node_or_null("/root/WillowbrookBrowserSession")
-		if OS.has_feature("web") and account != null and account.has_method("garden_prompt"):
-			var garden_hint: String = account.garden_prompt()
-			if not garden_hint.is_empty():
-				return garden_hint
 		var extra := _town_extra_prompt()
 		if not extra.is_empty():
 			return extra
@@ -811,10 +806,6 @@ func _interact() -> void:
 				_board_town_ride(ride)
 			return
 	if not arena and not beach:
-		var account := get_node_or_null("/root/WillowbrookBrowserSession")
-		if OS.has_feature("web") and account != null and account.has_method("garden_prompt") and account.garden_approach():
-			account.tend_garden()
-			return
 		if _town_extra_interact():
 			return
 		if town_progress != null and not str(town_progress.interaction_prompt()).is_empty():

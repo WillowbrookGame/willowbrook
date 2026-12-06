@@ -26,9 +26,9 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
   if(p.job.stage==='pickup'||p.job.stage==='deliver')return {kind:'delivery',job:'delivery',run:p.job,task:p.job.stage==='pickup'?parcelStation:deliveryStop(p.job.destination)};
   return null;
  }
- function available(p){
+ function available(p,showGarden=false){
   const list=[];
-  for(const [job,q] of Object.entries(starterQuests))if(job!=='garden')list.push({kind:'starter',job,task:q.steps[0]});
+  for(const [job,q] of Object.entries(starterQuests))if(job!=='garden'||showGarden)list.push({kind:'starter',job,task:q.steps[0]});
   for(const job of [...Object.keys(workTaskDefinitions),'delivery']){
    if(retiredRoute(job)&&p.jobMembership.includes(job))continue;
    if(p.jobMembership.includes(job)){
@@ -46,7 +46,7 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
    memberships:p.jobMembership.filter(job=>!['cafe','vet','store'].includes(job)),
    completed:Object.keys(starterQuests).filter(id=>Number.isFinite(p.starter.completed[id])),
    starterWaitMs:Object.fromEntries(Object.entries(starterQuests).map(([id,quest])=>{
-    // Garden uses its server-owned quick action; other starters use their most recent paid reward.
+    // Both garden entry points share the same saved reward clock.
     const rewardedAt=id==='garden'?p.gardenLastTendedAt:p.activityAt?.[id];
     return [id,Number.isFinite(rewardedAt)?Math.min(quest.cooldownMs,Math.max(0,Math.ceil(rewardedAt+quest.cooldownMs-now))):0];
    })),
@@ -87,7 +87,7 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
     text='Helping… stay close until the task finishes.';
    }
   }else{
-   const options=available(p).filter(o=>(m.job===undefined||m.job===o.job)&&atJobTask(pAt,o.task));
+   const options=available(p,m.job==='garden').filter(o=>(m.job===undefined||m.job===o.job)&&atJobTask(pAt,o.task));
    const dist=o=>Math.hypot(pAt.x-o.task.x,pAt.z-o.task.z);
    options.sort((a,b)=>dist(a)-dist(b)||(a.kind==='start'?-1:1));
    const offer=options[0];

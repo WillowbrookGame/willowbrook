@@ -5,6 +5,8 @@ const BOARD_RADIUS := 4.5
 const TASK_COLOR := Color("#fac557")
 const FIT = preload("res://game/hud_fit.gd")
 const PARK_ART = preload("res://game/progression/park_cleanup_art.gd")
+const GARDEN := preload("res://game/town_assets/willowbrook-community-garden/garden_watering.gd")
+var garden: GARDEN
 
 var _host: Node3D
 var _player: CharacterBody3D
@@ -45,6 +47,10 @@ func setup(host: Node3D, player: CharacterBody3D, hud: CanvasLayer) -> void:
 	_neighbors = host.get_node_or_null("TownLayout/TownNpcs")
 	_create_hud(hud)
 	_create_marker()
+	garden = GARDEN.new()
+	garden.name = "GardenWatering"
+	add_child(garden)
+	garden.setup(host)
 	_sync_marker()
 
 
@@ -55,6 +61,8 @@ func _account() -> Node:
 func interaction_prompt() -> String:
 	if is_modal_open():
 		return ""
+	if garden.owns_input():
+		return garden.prompt()
 	var account := _account()
 	var offer: Dictionary = account.job_offer(false) if account != null else {}
 	var task: String = String(offer.get("label","")) if account != null else _profile.prompt("town",_player.position,true)
@@ -73,6 +81,10 @@ func interact() -> bool:
 	var prompt := interaction_prompt()
 	if prompt.is_empty():
 		return false
+	if garden.owns_input():
+		_show_result(garden.interact())
+		_sync_marker()
+		return true
 	if prompt == "Read the job board":
 		_open_board(false)
 	else:
@@ -136,6 +148,10 @@ func tick(delta: float) -> void:
 			_refresh_board()
 
 
+func present_garden(delta: float) -> void:
+	if is_instance_valid(garden): garden.tick(delta)
+
+
 func is_modal_open() -> bool:
 	return is_instance_valid(_overlay) and _overlay.visible
 
@@ -173,15 +189,14 @@ func _sync_marker() -> void:
 			_activity_ui.setTown(str(get_instance_id()),flags[0],flags[1],flags[2])
 	else:
 		_checklist_button.visible = no_modal and has_tasks
-	var account := get_node_or_null("/root/WillowbrookBrowserSession")
-	if OS.has_feature("web") and account != null and account.has_method("garden_approach") and account.garden_approach():
-		_marker.hide()
-		return
+	var garden_marker := garden.marker()
+	if not garden_marker.is_empty():
+		marker = garden_marker
 	# The original gives the destination name, not an arrow, for parcel shifts.
 	if marker.is_empty() and not status.begins_with("Deliver to "):
 		var radius := 9.0
 		for candidate: Dictionary in (online.job_markers() if online != null else _profile.available_markers("town")):
-			if candidate.get("kind") == "hire":
+			if candidate.get("kind") == "hire" or candidate.get("id") == "garden-starter":
 				continue
 			var distance: float = _player.position.distance_to(candidate.position)
 			if distance < radius:
@@ -191,6 +206,7 @@ func _sync_marker() -> void:
 	if _marker.visible:
 		_marker.position = marker.position + Vector3.UP * 0.12
 		_marker_label.text = marker.label
+		_marker_label.visible = garden_marker.is_empty() or not garden.pouring
 		_show_park_prop(marker)
 
 
