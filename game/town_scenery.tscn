@@ -21,7 +21,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/claw-machine.glb" id="10_28wc5"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/vending-machine.glb" id="11_ji03x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-e.glb" id="12_yp2oy"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-g.glb" id="13_kyc1k"]
+[ext_resource type="PackedScene" path="res://game/cafe/exterior_art/sunny-cafe.glb" id="13_kyc1k"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-a.glb" id="14_blq6x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-f.glb" id="15_aa63m"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-d.glb" id="16_w3kb6"]
@@ -67,7 +67,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/arcade.glb" id="wb_sign_arcade"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/arena.glb" id="wb_sign_arena"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/bank.glb" id="wb_sign_bank"]
-[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/cafe.glb" id="wb_sign_cafe"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="wb_sign_civic"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/library.glb" id="wb_sign_library"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/marine.glb" id="wb_sign_marine"]
@@ -157,6 +156,24 @@ size = Vector3(2.8, 0.06, 2.75)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_x8s3q"]
 size = Vector3(6.09063, 3.4, 5.7440014)
+
+[sub_resource type="BoxShape3D" id="CafeRoofAndUpperWalls"]
+size = Vector3(6.42, 3.974, 6.4)
+
+[sub_resource type="BoxShape3D" id="CafeMonitorFloor"]
+size = Vector3(4.3, 1.721, 3.04)
+
+[sub_resource type="BoxShape3D" id="CafeChimney"]
+size = Vector3(0.76, 1.065, 0.74)
+
+[sub_resource type="BoxShape3D" id="CafeParapetWide"]
+size = Vector3(6.54, 0.479, 0.205)
+
+[sub_resource type="BoxShape3D" id="CafeParapetDeep"]
+size = Vector3(0.205, 0.479, 6.21)
+
+[sub_resource type="BoxShape3D" id="CafeBistroTable"]
+size = Vector3(0.62, 0.82, 0.62)
 
 [sub_resource type="BoxMesh" id="BoxMesh_p2xro"]
 size = Vector3(2.8, 0.06, 2.75)
@@ -1436,32 +1453,59 @@ mesh = SubResource("BoxMesh_5gsj0")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.9315, 0, 23.7231)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/SunnyCafe"]
-transform = Transform3D(6.9, 0, 0, 0, 6.9, 0, 0, 0, 6.9, 0, 0, 0)
-metadata/layout_size = Vector3(6.6930003, 11.681701, 6.361801)
+metadata/layout_size = Vector3(6.93, 10.194, 8.24)
 metadata/layout_anchor = Vector3(16.9315, 0, 23.7231)
 
-[node name="building-g2" type="Node3D" parent="ShopsAndLots/SunnyCafe/Art" instance=ExtResource("13_kyc1k")]
-
-[node name="SignArt" parent="ShopsAndLots/SunnyCafe/Art" instance=ExtResource("wb_sign_cafe")]
-position = Vector3(0.065, 0.353, -0.4664)
-rotation_degrees = Vector3(0, 180, 0)
-scale = Vector3(0.65, 0.089, 0.009)
+[node name="SunnyCafeOriginal" parent="ShopsAndLots/SunnyCafe/Art" instance=ExtResource("13_kyc1k")]
 
 [node name="DirectFasciaLettering" type="Label3D" parent="ShopsAndLots/SunnyCafe/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.065, 0.353, -0.4704)
-pixel_size = 0.0008121505
+position = Vector3(-0.12, 3.55, -3.467)
+rotation = Vector3(0, 3.1415927, 0)
+pixel_size = 0.0071
 double_sided = false
-modulate = Color(1, 0.94, 0.79, 1)
-text = "SUNNY CAFE"
+modulate = Color(1, 0.89, 0.66, 1)
+text = "S U N N Y   C A F É"
 font = SubResource("FontVariation_dclnq")
-font_size = 64
+font_size = 58
 outline_size = 0
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/SunnyCafe"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0.12890053)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+[node name="StreetLevel" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0, 1.7, 0.12890053)
 shape = SubResource("BoxShape3D_x8s3q")
+
+[node name="MainRoofAndUpperWalls" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0, 5.387, 0)
+shape = SubResource("CafeRoofAndUpperWalls")
+
+[node name="UpperRoof" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0.37, 8.2345, 1.35)
+shape = SubResource("CafeMonitorFloor")
+
+[node name="Chimney" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(-1.06, 9.6275, 2.16)
+shape = SubResource("CafeChimney")
+
+[node name="FrontParapet" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0, 7.6145, -3.15)
+shape = SubResource("CafeParapetWide")
+
+[node name="BackParapet" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0, 7.6145, 3.15)
+shape = SubResource("CafeParapetWide")
+
+[node name="LeftParapet" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(-3.15, 7.6145, 0)
+shape = SubResource("CafeParapetDeep")
+
+[node name="RightParapet" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(3.15, 7.6145, 0)
+shape = SubResource("CafeParapetDeep")
+
+[node name="PatioTable" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(2.56, 0.41, -4.12)
+shape = SubResource("CafeBistroTable")
 
 [node name="Approach" type="MeshInstance3D" parent="ShopsAndLots/SunnyCafe"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9314995, 0.033, -4.3431015)
