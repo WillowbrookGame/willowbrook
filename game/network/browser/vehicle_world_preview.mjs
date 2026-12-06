@@ -19,7 +19,7 @@ const coast=(v,n)=>Math.sign(v)*Math.max(0,Math.abs(v)-n);
 const atBay=(x,z)=>(x>=-25&&x<=-15&&z>=0.5&&z<=5.5)||(x>=-23&&x<=-17&&z>=5&&z<=9);
 export const drivewayPlot=(x,z)=>PLOT_ROWS.findIndex(d=>Math.abs(x-d.x)<=layout.width*0.5&&z>=d.row+layout.rowStartZ&&z<=d.row+layout.rowEndZ);
 const formerPad=(x,z,d)=>!!d&&Math.abs(x-d.side*layout.oldCenterX)<=layout.oldHalfX&&Math.abs(z-d.row-layout.oldZ)<=layout.oldHalfZ;
-const formerEastPad=(at,d)=>d?.side===1&&Math.abs(at.x-layout.formerEastX)<=layout.width*.5&&at.z>=d.row+layout.rowStartZ&&at.z<=d.row+layout.rowEndZ;
+const formerEastPad=(at,d)=>d?.side===1&&Math.abs(at.x-layout.formerEastX)<=layout.width*.5&&at.z>=d.row+layout.rowStartZ&&at.z<d.row+layout.roadZ-layout.roadHalfWidth;
 const sameArea=(a,b)=>a.zone===b.zone&&(a.zone!=='neighborhood'||a.housingBlock===b.housingBlock);
 export function neighborhoodDriveway(lot,block){
  if(!Number.isInteger(lot)||lot<0||lot>7)return null;

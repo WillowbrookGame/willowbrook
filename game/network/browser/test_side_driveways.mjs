@@ -82,3 +82,13 @@ assert.equal(eastRow.tier,2);
 assert.equal(eastPeer.profile.stars,90);
 assert.equal(drivewayPlot(42.35,east.z),-1);
 console.log('PASS east driveway moves off vertical sidewalk; saved car keeps its owner, lot, and tier');
+
+const curbZ=east.row+8.8;
+eastPeer.profile.ownedCar={x:42.35,z:east.row+12,yaw:0,tier:2};
+eastPeer.profile.previewVehicleParkingV1={x:42.35,z:curbZ,yaw:Math.PI,legacy:{...eastPeer.profile.ownedCar}};
+const curbService=createVehicleWorld(eastReload,()=>[eastPeer],()=>false,validCarSpot);
+curbService.sync(eastPeer);
+const curbRow=curbService.view(eastPeer).rows.find(x=>x.id==='a'+eastPeer.profile.id);
+assert.equal(curbRow.x,42.35,'Parking already on the public road does not move');
+assert.equal(curbRow.z,curbZ);
+console.log('PASS retained street parking at the former east driveway mouth');
