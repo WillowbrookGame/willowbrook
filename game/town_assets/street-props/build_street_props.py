@@ -1,4 +1,4 @@
-"""Build the Café-to-Bank street furniture as three low-poly vertex-color batches."""
+"""Build the Café-to-Bank street furniture as low-poly vertex-color batches."""
 from pathlib import Path
 from math import sin, cos, tau
 import bpy
@@ -56,8 +56,9 @@ GLYPHS={
     'N': ('10001','11001','10101','10011','10001'),
 }
 
-def pixel(x,y,z,face):
-    corners=[pt(x+a*.0145,y+b*.017,z) for a,b in ((-1,-1),(-1,1),(1,1),(1,-1))]
+def pixel(x,y,z,face,across=False):
+    corners=[pt(x,y+b*.017,z-a*.0125) if across else pt(x+a*.0125,y+b*.017,z)
+             for a,b in ((-1,-1),(-1,1),(1,1),(1,-1))]
     if face > 0: corners.reverse()
     mesh=bpy.data.meshes.new("PaintPixel")
     mesh.from_pydata(corners,[],[(0,1,2,3)])
@@ -86,6 +87,46 @@ def sign(x,z,way,label):
         for dy in (-.065,.065):
             tube((vx-.10*way,2.16+dy,z+.046*face),(vx,2.16,z+.046*face),.016,.016,WHITE,4)
 
+GLYPHS.update({
+    'I': ('111','010','010','010','111'),
+    'L': ('100','100','100','100','111'),
+    'M': ('10001','11011','10101','10001','10001'),
+    'O': ('0110','1001','1001','1001','0110'),
+    'R': ('1110','1001','1110','1010','1001'),
+    'S': ('011','100','010','001','110'),
+    'T': ('111','010','010','010','010'),
+    'W': ('10001','10001','10101','11011','10001'),
+})
+
+def street_blade(x,y,z,label,across):
+    # The two original road names stay readable from both sides.
+    ox,oz=(0,.79) if across else (-.79,0)
+    x,z=x+ox,z+oz
+    for depth, thickness, width, height, color in ((0,.064,1.72,.33,GREEN),(.036,.009,1.65,.27,GOLD),(.043,.009,1.59,.225,GREEN)):
+        for side in ((1,) if depth==0 else (-1,1)):
+            if across: box(x+side*depth,y,z,thickness,height,width,color)
+            else: box(x,y,z+side*depth,width,height,thickness,color)
+    glyphs=[GLYPHS[c] if c!=' ' else ('00',)*5 for c in label]
+    total=sum(len(g[0])+1 for g in glyphs)-1
+    for side in (-1,1):
+        cursor=0
+        for glyph in glyphs:
+            for row,bits in enumerate(glyph):
+                for column,on in enumerate(bits):
+                    if on!='1': continue
+                    u=(cursor+column-(total-1)/2)*.027*side
+                    cy=y+(2-row)*.034
+                    if across: pixel(x+side*.049,cy,z-u,side,across=True)
+                    else: pixel(x+u,cy,z+side*.049,side)
+            cursor+=len(glyph[0])+1
+
+def street_names(x,z):
+    tube((x,.094,z),(x,.20,z),.136,.116,STONE)
+    tube((x,.20,z),(x,3.11,z),.055,.049,GREEN)
+    tube((x,3.11,z),(x,3.22,z),.067,.030,GOLD)
+    street_blade(x,2.56,z,"MARKET STREET",False)
+    street_blade(x,2.94,z,"WILLOW LANE",True)
+
 def rack(x,z):
     # Three inverted hoops on a narrow mounting strip, parallel to the curb.
     box(x,.108,z,1.88,.028,.45,STONE)
@@ -105,17 +146,21 @@ def batch(name):
 
 # Keep furniture at the outer curb edge or outside the 12 m road tile.
 lamp(8,17.11); lamp(21.2,17.11); rack(11.3,18.22); sign(7.0,17.16,1,"CAFE")
+street_names(5.2,17.2)
 batch("CafeFrontage")
 for z in (5,-5,-21): lamp(-5.18,z)
 sign(-5.23,-28.95,-1,"BANK")
+street_names(-5.2,6.8)
 batch("MarketWalk")
 for x in (-12,-23,-43,-57): lamp(x,-30.80)
 rack(-52.0,-29.37); sign(-30.7,-30.81,-1,"BANK")
 batch("BankBlock")
+for x,z in ((7.5,-29),(24.5,-19)): lamp(x,z)
+batch("VillageGreenLanterns")
 count=0
 for ob in bpy.context.scene.objects:
     ob.data.calc_loop_triangles()
     count+=len(ob.data.loop_triangles)
-assert count < 5000, count
+assert count < 8000, count
 print(f"Street furniture: {len(bpy.context.scene.objects)} batches, {count} triangles.")
 bpy.ops.export_scene.gltf(filepath=str(HERE/"cafe-bank-street-props.glb"),export_format='GLB',export_vertex_color='ACTIVE',export_materials='NONE')
