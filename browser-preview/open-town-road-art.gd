@@ -1,7 +1,4 @@
 extends SceneTree
-const BANK := preload("res://game/town_assets/bank-block-street/bank-block-street.glb")
-const CHUNKS := preload("res://game/town_assets/town-road-art/town-road-art.glb")
-const BANK_TILES := ["Road_-5_-3","Road_-4_-3","Road_-3_-3"]
 const ROAD_LIST := "res://game/town_assets/town-road-art/road_tiles.json"
 
 func _initialize() -> void:
@@ -40,6 +37,14 @@ func run() -> void:
 		quit(1)
 		return
 	var args := OS.get_cmdline_user_args()
+	var art := roads.get_node_or_null("TownRoadArt") as Node3D
+	if art == null or tiles.any(func(tile: Node3D) -> bool: return tile.visible):
+		push_error("Normal Town entry did not install the road art.")
+		quit(1)
+		return
+	if args.has("--classic") or args.has("--capture") or args.has("--probe"):
+		art.hide()
+		for tile in tiles: tile.show()
 	if args.has("--classic"): return
 	var capture_run := args.has("--capture")
 	var probe := args.has("--probe")
@@ -57,24 +62,8 @@ func run() -> void:
 		cam.make_current()
 		frame(cam,Vector3(-22,50,-24),Vector3(-1,0,1),59)
 		baseline=await capture("town-roads-before.png")
-	var art := Node3D.new()
-	art.name="TownRoadArtPreview"
-	roads.add_child(art)
-	var estate := CHUNKS.instantiate() as Node3D
-	var bank := BANK.instantiate() as Node3D
-	# Keep one shared material for the six chunks. Godot's importer can
-	# leave the authored GLB vertex color stream off in the material.
-	var palette := StandardMaterial3D.new()
-	palette.vertex_color_use_as_albedo = true
-	palette.roughness = .94
-	for batch: MeshInstance3D in estate.find_children("*","MeshInstance3D",true,false):
-		batch.material_override=palette
-	art.add_child(estate)
-	art.add_child(bank)
-	bank.position=Vector3(-48,0,-36)
+	art.show()
 	for tile in tiles: tile.hide()
-	for mi: MeshInstance3D in art.find_children("*","MeshInstance3D",true,false):
-		mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if capture_run:
 		var revised := await capture("town-roads-after.png")
 		print("RENDER BASELINE ",baseline," PREVIEW ",revised)
@@ -87,7 +76,7 @@ func run() -> void:
 		await physics_frame
 		var meshes := art.find_children("*","MeshInstance3D",true,false)
 		var surfaces := 0
-		var ok := estate.find_children("*","MeshInstance3D",true,false).size()==6 \
+		var ok := art.get_node("RoadChunks").find_children("*","MeshInstance3D",true,false).size()==6 \
 			and art.find_children("*","CollisionObject3D",true,false).is_empty()
 		for mi: MeshInstance3D in meshes: surfaces+=mi.mesh.get_surface_count()
 		ok=ok and surfaces<=15 and grinds==rails(roads) and grinds.size()>30
