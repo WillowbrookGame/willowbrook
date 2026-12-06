@@ -18,6 +18,14 @@ func _uses_furniture_account() -> bool:
 func _desk() -> Vector3:
 	return Vector3(0,0,-1.8)
 
+func interaction_prompt() -> String:
+	var label := super.interaction_prompt()
+	if label != "Collect a parcel": return label
+	var presentation := host.get_node_or_null("DeliveryPresentation")
+	if presentation == null: return label
+	return "Pick up the parcel" if presentation.stage() == "pickup" else "Start a delivery"
+
+
 func _clerk_prompt() -> String:
 	return CLERK_PROMPT
 

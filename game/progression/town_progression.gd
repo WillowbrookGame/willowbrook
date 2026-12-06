@@ -59,6 +59,9 @@ func interaction_prompt() -> String:
 	var offer: Dictionary = account.job_offer(false) if account != null else {}
 	var task: String = String(offer.get("label","")) if account != null else _profile.prompt("town",_player.position,true)
 	if not task.is_empty():
+		var delivery: Node3D = _host.get_node_or_null("DeliveryPresentation")
+		if is_instance_valid(delivery) and delivery.near_library() and delivery.stage() == "library":
+			return "Hand parcel to the librarian"
 		return task
 	var distance := Vector2(_player.position.x-BOARD.x,_player.position.z-BOARD.z).length()
 	if distance <= BOARD_RADIUS:
@@ -72,11 +75,14 @@ func interact() -> bool:
 		return false
 	if prompt == "Read the job board":
 		_open_board(false)
-	elif _account() != null:
-		_account().interact_job(_account().job_offer(false))
 	else:
-		_show_result(_profile.perform("town",_player.position,-1.0,true))
-		_sync_marker()
+		var delivery: Node3D = _host.get_node_or_null("DeliveryPresentation")
+		if is_instance_valid(delivery): delivery.request_handoff()
+		if _account() != null:
+			_account().interact_job(_account().job_offer(false))
+		else:
+			_show_result(_profile.perform("town",_player.position,-1.0,true))
+			_sync_marker()
 	return true
 
 

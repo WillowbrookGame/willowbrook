@@ -281,6 +281,10 @@ func _job_label(name: String) -> String:
 	return name.capitalize()
 
 
+func delivery_visual_state() -> Dictionary:
+	return {"stage":_state.job.get("stage"),"destination":_state.job.get("destination")}
+
+
 func current_marker(zone: String) -> Dictionary:
 	var task := _target()
 	if task.is_empty() or not _zone_matches(zone,task):
