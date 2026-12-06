@@ -14,7 +14,26 @@ func _run() -> void:
 	scene.add_child(town)
 	var ride := PLAYGROUND.new()
 	ride.bind_layout(town)
-	_check(is_instance_valid(ride.swing_pin) and is_instance_valid(ride.seesaw_pin) and is_instance_valid(ride.slide_asset),"Binds all three real Tiny Treats model meshes")
+	_check(is_instance_valid(ride.swing_pin) and is_instance_valid(ride.seesaw_pin) and is_instance_valid(ride.slide_asset),"Binds all three original ride transforms")
+	_check(ride.slide_asset.has_node("WillowSlide") and ride.swing_pin.has_node("WillowSwingSeat") and ride.seesaw_pin.has_node("WillowSeesawBeam"),"Original ride pivots carry the Blender art")
+	var visual := ride.slide_asset.get_node("WillowSlide") as Node3D
+	var meshes := visual.find_children("*","MeshInstance3D",true,false)
+	var chute := (visual if visual is MeshInstance3D else meshes.front() if not meshes.is_empty() else null) as MeshInstance3D
+	_check(chute != null,"Chute imported as the authored visual mesh")
+	if chute != null:
+		var face_points := chute.mesh.get_faces()
+		var into_ride := ride.slide_asset.global_transform.affine_inverse()*chute.global_transform
+		for vertex in face_points.size():
+			face_points[vertex] = into_ride*face_points[vertex]
+		for t: float in [.425,.46,.535,.610,.686,.720,.847,.932,1.0]:
+			var p := PLAYGROUND.slide_point(t)
+			var surface := false
+			for i in range(0,face_points.size(),3):
+				var hit: Variant = Geometry3D.segment_intersects_triangle(Vector3(0,p.y+.04,p.z),Vector3(0,p.y-.04,p.z),face_points[i],face_points[i+1],face_points[i+2])
+				if hit is Vector3:
+					surface = true
+					break
+			_check(surface,"Authored slide meets existing rider path at %.3f" % t)
 	var player := Node3D.new()
 	scene.add_child(player)
 	var avatar := CHARACTER.instantiate() as Node3D
@@ -127,6 +146,28 @@ func _test_scene_route() -> void:
 	for i in range(6):
 		await physics_frame
 	_check(town.playground.ride.is_empty() and player.is_physics_processing() and player.position.distance_to(Vector3(43,.05,52.1))<.20,"Slide exits safely and restores on-foot controls")
+	for side in ["seesaw-0","seesaw-1"]:
+		player.position = TOWN.PLAYGROUND_ENTRIES[side]+Vector3.UP*.05
+		await physics_frame
+		_check(town._interaction_text()=="Ride the seesaw","Both seesaw approaches remain available")
+		root.push_input(e)
+		for i in range(18):
+			await physics_frame
+		_check(town.playground.ride==side and town.arena_animation.current_animation=="sit","Both seesaw sides use the animated bench")
+		root.push_input(e)
+		_check(town.playground.ride.is_empty() and player.is_physics_processing(),"Both seesaw positions dismount safely")
+	if "--capture" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+		var c:=Camera3D.new()
+		town.add_child(c)
+		c.position=Vector3(37.8,11.8,61.6)
+		c.look_at(Vector3(49.00,1.17,49.7))
+		c.fov=56.0
+		c.make_current()
+		player.hide()
+		town.get_node("WorldHUD").hide()
+		for i in 3: await RenderingServer.frame_post_draw
+		_check(root.get_texture().get_image().save_png("user://willowbrook-playground.png")==OK,"Capture in-game playground")
+		print("PLAYGROUND_CAPTURE ",ProjectSettings.globalize_path("user://willowbrook-playground.png"))
 	if FileAccess.file_exists(save):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
 
