@@ -13,6 +13,13 @@ var _save_path: String
 var _data: Dictionary
 var _state: Dictionary
 var _rng := RandomNumberGenerator.new()
+var _nursery_preview := false
+
+
+func enable_nursery_potting_preview() -> void:
+	_nursery_preview = true
+	if _state.work.get("name") == "nursery":
+		cancel()
 
 
 func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int = -1) -> void:
@@ -195,7 +202,7 @@ func available_markers(zone: String) -> Array[Dictionary]:
 		if _zone_matches(zone,step):
 			result.append({"position":_task_world(step)-_offset(zone),"label":step.label,"id":id+"-starter"})
 	for id: String in memberships():
-		if not _data.workDefinitions.has(id):
+		if not _data.workDefinitions.has(id) or (_nursery_preview and id == "nursery"):
 			continue
 		var task: Dictionary = _data.parcelStation if id=="delivery" else _data.workTaskDefinitions[id].station
 		if _zone_matches(zone,task):
@@ -215,6 +222,8 @@ func job_names() -> Array:
 
 
 func job_guide(name: String) -> Dictionary:
+	if _nursery_preview and name == "nursery":
+		return {"employer":"Nursery lead","zone":"town","station":"Potting bench","tasks":[],"reward":2}
 	if not _data.workDefinitions.has(name):
 		return {}
 	var job: Dictionary = _data.workDefinitions[name]
@@ -378,7 +387,7 @@ func _offer(zone: String, at: Vector3, skip_hire := false) -> Dictionary:
 	# The store parcel, exterior jobs, and indoor supply stations are distinct from employers.
 	var employed := memberships()
 	for id in employed:
-		if not _data.workDefinitions.has(id):
+		if not _data.workDefinitions.has(id) or (_nursery_preview and id == "nursery"):
 			continue
 		var station: Dictionary = _data.parcelStation if id == "delivery" else _data.workTaskDefinitions[id].station
 		if _within(zone,at,station) and _distance(zone,at,station) <= best_distance:
