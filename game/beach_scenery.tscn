@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-fishing/Dock_Long.glb" id="3_pr8pi"]
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-fishing/Dock_Wide.glb" id="4_ysl5x"]
 [ext_resource type="PackedScene" path="res://game/character-male-a.glb" id="5_eynb2"]
-[ext_resource type="PackedScene" path="res://game/beach_art/beach-fishing/FishingRod_Lvl1.glb" id="6_fp7bv"]
+[ext_resource type="PackedScene" path="res://game/beach_art/pier_spinning_rod/pier-spinning-rod.glb" id="6_fp7bv"]
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/rental-dock.glb" id="7_2fgam"]
 [ext_resource type="PackedScene" path="res://game/beach_art/charter_boats/island-inshore-charter.glb" id="8_a6xyu"]
 [ext_resource type="PackedScene" path="res://game/beach_art/charter_boats/island-offshore-charter.glb" id="9_6uicf"]
@@ -759,8 +759,8 @@ transform = Transform3D(-1.3331973e-07, 0, 3.05, 0, 3.05, 0, -3.05, 0, -1.333197
 [node name="FishingRod" type="Node3D" parent="FishingPier/FinnDisplay" unique_id=1396007203]
 transform = Transform3D(0.52991927, 0.8480481, 0, -0.8480481, 0.52991927, 0, 0, 0, 1, 0.39999986, 0.99999994, 0)
 
-[node name="FishingRod_Lvl12" type="Node3D" parent="FishingPier/FinnDisplay/FishingRod" unique_id=1626047680 instance=ExtResource("6_fp7bv")]
-transform = Transform3D(0.5392715, 0, 0, 0, 0.5392715, 0, 0, 0, 0.5392715, 0, 0.74841064, 0.04784148)
+[node name="PierSpinningRod" type="Node3D" parent="FishingPier/FinnDisplay/FishingRod" unique_id=1626047680 instance=ExtResource("6_fp7bv")]
+transform = Transform3D(3.4, 0, 0, 0, 3.4, 0, 0, 0, 3.4, 0, 0, 0)
 
 [node name="Bobber" type="MeshInstance3D" parent="FishingPier/FinnDisplay" unique_id=1684708989]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, -0.67, 0)
@@ -1049,10 +1049,10 @@ mesh = SubResource("BoxMesh_dnwrw")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 
 [node name="LoanerFishingRod" type="Node3D" parent="." unique_id=860835223]
-transform = Transform3D(0.9396926, -0.34202012, 0, 0.34202012, 0.9396926, 0, 0, 0, 1, 2.8, 0.05, 2)
+transform = Transform3D(0.9396926, -0.34202012, 0, 0.34202012, 0.9396926, 0, 0, 0, 1, 2.8, 0.015, 2)
 
-[node name="FishingRod_Lvl12" type="Node3D" parent="LoanerFishingRod" unique_id=295016049 instance=ExtResource("6_fp7bv")]
-transform = Transform3D(0.3885927, 0, 0, 0, 0.3885927, 0, 0, 0, 0.3885927, 0, 0.5392959, 0.034474008)
+[node name="PierSpinningRod" type="Node3D" parent="LoanerFishingRod" unique_id=295016049 instance=ExtResource("6_fp7bv")]
+transform = Transform3D(2.45, 0, 0, 0, 2.45, 0, 0, 0, 2.45, 0, 0, 0)
 
 [node name="IslandBoundaries" type="Node3D" parent="." unique_id=1717271546]
 

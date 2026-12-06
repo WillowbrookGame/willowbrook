@@ -31,7 +31,7 @@ const SLIDE_CHUTE := [
 	Vector2(12.453,.298),Vector2(12.803,.267),Vector2(13.503,.266)
 ]
 const ART := "res://game/beach_art/"
-const ROD := ART + "beach-fishing/FishingRod_Lvl1.glb"
+const ROD := preload("res://game/beach_art/pier_spinning_rod/pier-spinning-rod.glb")
 
 # Conservative waterline footprints for the two full-size moored charters;
 # these fixed XZ bounds remain valid while the meshes bob in Y.
@@ -156,41 +156,9 @@ func _build_fishing_line(display: Node3D) -> void:
 
 
 func make_rod(length: float = 2.4) -> Node3D:
+	# The authored butt is at the origin and its tip is exactly one unit up.
 	var root := Node3D.new()
-	var visual := _new_asset(ROD)
-	if visual == null:
-		return root
-	var bounds := _model_bounds(visual)
-	var s := length / maxf(.001, bounds.size.y)
-	visual.scale *= s
-	visual.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * s
+	var visual := ROD.instantiate() as Node3D
+	visual.scale *= length
 	root.add_child(visual)
 	return root
-
-
-func _new_asset(path: String) -> Node3D:
-	var source := load(path) as PackedScene
-	return source.instantiate() as Node3D if source != null else null
-
-
-func _model_bounds(root: Node3D) -> AABB:
-	var bounds := AABB()
-	var found := false
-	var candidates := root.find_children("*", "MeshInstance3D", true, false)
-	if root is MeshInstance3D:
-		candidates.push_front(root)
-	for node in candidates:
-		var piece := node as MeshInstance3D
-		if piece.mesh == null:
-			continue
-		var t := piece.transform
-		var ancestor := piece.get_parent_node_3d()
-		while ancestor != null:
-			t = ancestor.transform * t
-			if ancestor == root:
-				break
-			ancestor = ancestor.get_parent_node_3d()
-		var box := t * piece.get_aabb()
-		bounds = bounds.merge(box) if found else box
-		found = true
-	return bounds

@@ -57,6 +57,10 @@ func run() -> void:
 		beach.player.global_position = Vector3(.0,.055,6.25)
 		beach.look_yaw = 0
 		beach.player.rotation.y = 0
+	if "--beach-rod" in args:
+		beach.player.global_position = Vector3(2.8,.055,3.0)
+		beach.look_yaw = 0
+		beach.player.rotation.y = 0
 	if "--beach-capture" not in args:
 		return
 	for hud: CanvasLayer in beach.find_children("*","CanvasLayer",true,false): hud.hide()
@@ -64,6 +68,21 @@ func run() -> void:
 	var camera := Camera3D.new()
 	beach.add_child(camera)
 	camera.make_current()
+	if "--beach-rod" in args:
+		var fin := scenery.get_node("FishingPier/FinnDisplay") as Node3D
+		await frame(camera, fin.to_global(Vector3(3.9,2.15,4.9)), fin.to_global(Vector3(1.60,1.48,.10)), 47, "beach-finn-spinning-rod.png")
+		await frame(camera, Vector3(5.3,1.8,5.2), Vector3(3.07,1.12,2.05), 45, "beach-spinning-rod-loaner.png")
+		beach.player.show()
+		beach.player.global_position = BEACH.POLE + Vector3.UP*.055
+		beach._interact()
+		beach.fishing_ui.tick(.02,true)
+		beach.player.global_position = Vector3(.3,.55,-18.0)
+		await physics_frame
+		await physics_frame
+		var at: Vector3 = beach.player.global_position
+		await frame(camera, at+Vector3(3.4,2.15,-3.4), at+Vector3(-.10,1.35,-.55), 47, "beach-spinning-rod-held.png")
+		quit(0)
+		return
 	if "--beach-pier" in args:
 		await frame(camera, Vector3(9.6,6.1,8.6), Vector3(-.40,1.0,-10.5), 58, "beach-finn-pier-approach.png")
 		await frame(camera, Vector3(-8.6,5.5,-37.0), Vector3(.35,1.2,-28.5), 60, "beach-finn-pier-platform.png")
@@ -161,7 +180,8 @@ func probe(scenery: Node3D, layout: Node3D, world: Node3D) -> void:
 	var snack_ok := snack_probe(world, scenery)
 	var charter_ok := charter_probe(world, scenery)
 	var pier_ok := fishing_pier_probe(world, scenery)
-	quit(1 if fail or not dive_ok or not snack_ok or not charter_ok or not pier_ok else 0)
+	var rod_ok := rod_probe(world, scenery)
+	quit(1 if fail or not dive_ok or not snack_ok or not charter_ok or not pier_ok or not rod_ok else 0)
 
 func signature(scenery: Node3D) -> Dictionary:
 	var result := {}
@@ -327,4 +347,34 @@ func fishing_pier_probe(world: Node3D, scenery: Node3D) -> bool:
 		ok = ok and hit.get("collider") == pier.get_node("EastRail" if x>0 else "WestRail")
 	if ok: print("PASS Finn's pier: %d triangles; route, rail, Finn and casting-water checks passed." % tris)
 	else: push_error("Fishing pier clearance, budget, rail, or gameplay check failed.")
+	return ok
+
+
+func rod_probe(world: Node3D, scenery: Node3D) -> bool:
+	var fin := scenery.get_node("FishingPier/FinnDisplay") as Node3D
+	var finn_rod := fin.get_node("FishingRod/PierSpinningRod") as Node3D
+	var loaner := scenery.get_node("LoanerFishingRod/PierSpinningRod") as Node3D
+	var held := world.fishing_ui.held_rod as Node3D
+	var art := held.get_child(0) as Node3D
+	var ok := true
+	for rod: Node3D in [finn_rod,loaner,art]:
+		var geometry := rod.find_children("*","MeshInstance3D",true,false)
+		if geometry.size()!=1 or not rod.scene_file_path.ends_with("pier-spinning-rod.glb"):
+			ok = false
+			continue
+		var piece := geometry[0] as MeshInstance3D
+		ok = ok and piece.mesh.get_surface_count()==1 and piece.mesh.surface_get_array_index_len(0)/3 < 2400
+		var material := piece.mesh.surface_get_material(0) as StandardMaterial3D
+		ok = ok and material != null and material.vertex_color_use_as_albedo
+		var bounds := piece.transform * piece.get_aabb()
+		ok = ok and absf(bounds.position.y)<.002 and absf(bounds.end.y-1.0)<.002
+	var casting_line := fin.get_node("FishingLine") as MeshInstance3D
+	ok = ok and casting_line.mesh.get_surface_count() == 1 and finn_rod.get_parent_node_3d().to_global(Vector3.UP*3.4).distance_to(finn_rod.to_global(Vector3.UP))<.002
+	ok = ok and is_equal_approx(loaner.scale.y,2.45) and is_equal_approx(art.scale.y,1.65)
+	world.player.global_position = BEACH.POLE + Vector3.UP*.055
+	world._interact()
+	world.fishing_ui.tick(.02,true)
+	ok = ok and held.visible and world.fishing_ui._rod_tip().distance_to(art.to_global(Vector3.UP))<.002
+	if ok: print("PASS spinning rod: player pickup, Finn and loaner use one low-poly model with aligned casting tips.")
+	else: push_error("Rod visuals, pickup, or casting tips are out of sync.")
 	return ok
