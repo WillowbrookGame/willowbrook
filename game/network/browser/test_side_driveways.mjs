@@ -27,7 +27,7 @@ service.sync(pa);service.sync(pb);
 const row=(p)=>service.view(p).rows.find(x=>x.id==='a'+p.profile.id);
 for(let i=0;i<6;i++){
  const d=driveways[i];
- assert.ok(d.houseX-d.x>=8.5);
+ assert.ok((d.x-d.houseX)*d.side>=8.5);
  for(let z=d.z;z<=d.row+12;z+=.11)assert.ok(validVehicleGround(d.x,z));
  assert.equal(drivewayPlot(d.x,d.z),i);
  assert.ok(validVehicleGround(d.x+2.3,d.z));
@@ -63,5 +63,22 @@ store.save();store=open();pa=makePeer(store.state.profiles.keeperqa);team=[pa];
 service=createVehicleWorld(store,()=>team,()=>false,validCarSpot);service.sync(pa);
 assert.equal(row(pa).x,24);assert.equal(row(pa).z,12);
 console.log('PASS six continuous side lanes, real legacy store won’t sanitize current parking, own retired pad relocates, foreign retired pad clears, drive on/off street, recall and restart, changed legacy parking wins, wallet/tier preserved');
-
-
+const eastStore=open();
+const eastProfile=eastStore.state.profiles.keeperqa;
+eastStore.state.homes[0].owner=null;
+eastStore.state.homes[3].owner=eastProfile.id;
+eastStore.state.homes[3].paidOff=true;
+const east=driveways[3];
+eastProfile.ownedCar={x:42.35,z:east.row+12,yaw:0,tier:2};
+eastProfile.previewVehicleParkingV1={x:42.35,z:east.z,yaw:Math.PI,legacy:{...eastProfile.ownedCar}};
+eastStore.save();
+const eastReload=open(), eastPeer=makePeer(eastReload.state.profiles.keeperqa);
+const eastService=createVehicleWorld(eastReload,()=>[eastPeer],()=>false,validCarSpot);
+eastService.sync(eastPeer);
+const eastRow=eastService.view(eastPeer).rows.find(x=>x.id==='a'+eastPeer.profile.id);
+assert.equal(eastRow.x,59.65,'An old east parking pose follows the driveway to the same lot');
+assert.equal(eastRow.z,east.z);
+assert.equal(eastRow.tier,2);
+assert.equal(eastPeer.profile.stars,90);
+assert.equal(drivewayPlot(42.35,east.z),-1);
+console.log('PASS east driveway moves off vertical sidewalk; saved car keeps its owner, lot, and tier');

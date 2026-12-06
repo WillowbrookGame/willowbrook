@@ -61,6 +61,12 @@ func run() -> void:
 			var park := RULES.park(side, row)
 			check(pad.position.is_equal_approx(Vector3(park.x,0,park.y)), "Town pad anchors match the shared six parking positions")
 			var faces := surfaces(pad)
+			# The flared apron may cross the front sidewalk, never the
+			# north-south sidewalks that run alongside a residential block.
+			for point in faces:
+				var wx := pad.to_global(point).x
+				for street_x in [-72.0,-36.0,36.0,72.0]:
+					check(absf(wx-street_x)>6.0,"Driveway art spills onto a side sidewalk")
 			for sample in range(-23, 57):
 				var z := sample / 10.0
 				check(surface_height(faces, 0, z) > .05, "%s paving center continuous at %.2f" % [pad.name,z])

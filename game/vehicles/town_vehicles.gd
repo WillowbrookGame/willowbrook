@@ -552,7 +552,7 @@ func _load_owned_car() -> void:
 			var door: Vector3 = TOWN_LAYOUT.HOME_DOORS[plot]
 			var side := -1 if door.x < 0.0 else 1
 			var row := door.z-5.0
-			if TOWN_LAYOUT.SIDE_DRIVEWAYS.is_retired_own_pad(at,side,row):
+			if TOWN_LAYOUT.SIDE_DRIVEWAYS.is_retired_own_pad(at,side,row) or TOWN_LAYOUT.SIDE_DRIVEWAYS.is_former_east_pad(at,side,row):
 				var park := TOWN_LAYOUT.SIDE_DRIVEWAYS.park(side,row)
 				at = Vector3(park.x,CAR_PARK.y,park.y)
 				yaw = PI

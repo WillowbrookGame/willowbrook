@@ -141,7 +141,7 @@ func _run() -> void:
 	_check(school_side != null and school_side == _curb_at(curbs, Vector2(-53, 7.2)),
 		"a curb grind can cross a road tile seam")
 	_check(_curb_at(curbs, Vector2(-20, 7.2)) == null, "scooter entrance stays a gap in the curb")
-	_check(_curb_at(curbs, Vector2(42.35, 7.2)) == null, "house driveway stays a gap in the curb")
+	_check(_curb_at(curbs, Vector2(59.65, 7.2)) == null, "house driveway stays a gap in the curb")
 	_check(_curb_at(curbs, Vector2(0, 7.2)) == null, "the crossroads does not connect incompatible curb runs")
 	if school_side != null:
 		await _queue_and_land_grind(town, school_side, 0.14)
