@@ -145,6 +145,14 @@ try{
  assert.equal(await b.getByText('Mic on',{exact:true}).isVisible(),true);
  await a.getByRole('button',{name:'Mute Mic',exact:true}).click();
  await a.getByText('Mic muted',{exact:true}).waitFor();
+ // Verify a policy change through ordinary game controls with disposable accounts.
+ await writeFile(policy,JSON.stringify({version:1,enabled:true,rooms:{test_family:['voice_alpha']}}));
+ await b.getByRole('region',{name:'Family voice'}).waitFor({state:'hidden',timeout:7000});
+ await a.getByRole('button',{name:'Join Voice'}).waitFor({timeout:7000});
+ assert.equal(await b.locator('#family-voice audio').count(),0);
+ await a.getByRole('button',{name:'Join Voice'}).click();
+ await a.getByText('Mic on',{exact:true}).waitFor({timeout:24000});
+ assert.equal(await a.locator('#family-voice .voice-people button').count(),0);
  await switchVoice(false);
  await a.getByRole('region',{name:'Family voice'}).waitFor({state:'hidden',timeout:7000});
  await b.getByRole('region',{name:'Family voice'}).waitFor({state:'hidden',timeout:7000});

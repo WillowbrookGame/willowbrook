@@ -46,6 +46,9 @@ export function createFamilyVoice({config,admitted,send,clock=Date.now,fetcher=f
  let allowed=empty(),lastRead=-Infinity;
  const active=new Map();
  const epoch=randomBytes(12).toString('hex');
+ // LiveKit reconnect credentials are scoped to a room. Move the remaining
+ // members to a fresh room whenever anyone loses access to the old one.
+ const generations=new Map();
  let url=null;
  const {file,key,secret}=config??{};
  try{
@@ -58,14 +61,21 @@ export function createFamilyVoice({config,admitted,send,clock=Date.now,fetcher=f
  function refresh(){
   if(url&&clock()-lastRead>=1000){
    lastRead=clock();
-   allowed=readVoicePolicy(file);
+   const next=readVoicePolicy(file);
+   for(const [user,group] of allowed){
+    if(next.get(user)!==group)generations.delete(group);
+   }
+   for(const group of new Set(next.values())){
+    if(!generations.has(group))generations.set(group,randomBytes(12).toString('hex'));
+   }
+   allowed=next;
   }
  }
  function roomFor(p){
   if(!url||!admitted(p))return null;
   refresh();
   const group=allowed.get(p.profile.username);
-  return group?'family-'+hash(epoch+':'+group):null;
+  return group?'family-'+hash(epoch+':'+group+':'+generations.get(group)):null;
  }
  async function remove(lease){
   const target=new URL('/twirp/livekit.RoomService/RemoveParticipant',url.href);

@@ -52,9 +52,13 @@ Parent Desk interface. A signed-in game socket gets a 45-second,
 room-bound microphone-only join token. The browser renews its voice lease
 over the current game connection. The live switch, removal from the room,
 or loss of the game lease stops the client mic and requests removal of the
-participant from the relay. Test removal on the chosen relay. The existing
-game session is not restarted by the voice switch, and no save migration
-is introduced. Preserve current account state during any code rollback.
+participant from the relay. Removing or moving an account also retires its
+previous relay room for everyone. Remaining members use **Join Voice** to
+enter the replacement room; an earlier credential is scoped to the retired
+room and cannot authorize access to current family audio. This is room
+isolation, not global token revocation at the relay. Turning voice off
+retires every active room. The game stays connected throughout, and no
+save migration is introduced. Preserve account state during code rollback.
 
 Verify a real hands-free call with co-located devices for echo, the low-end
 Chromebook and the Phoenix connection. Then load-test the 16-player target,
