@@ -57,7 +57,9 @@ try{
  a.send(at);
  a.send({type:'progress',action:'jobs',operation:'interact',job:'nursery'});
  assert.equal((await a.take(m=>m.type==='progress'&&m.action==='jobs')).ok,false);
- const cmd=(conn,operation,detail,move=at)=>{
+ const cmd=async(conn,operation,detail,move=at)=>{
+  // Give the shared 30ms pose throttle time to accept the fixture's next position.
+  await delay(45);
   conn.send(move);
   conn.send({type:'progress',action:'nursery',operation,...detail});
   return conn.take(m=>m.type==='progress'&&m.action==='nursery'&&m.operation===operation);
