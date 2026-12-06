@@ -19,12 +19,17 @@ func _run() -> void:
 		for i in world_faces.size():
 			world_faces[i] = part.to_global(world_faces[i])
 		meshes[String(part.name)] = world_faces
-	_check(meshes.has("ChuteSurface") and meshes.has("LookoutCanopy") and meshes.has("ShackRoof"),"Actual Beach instantiates authored chute, canopy and surf shack")
+	_check(meshes.has("ChuteSurface") and meshes.has("LookoutCanopy") and not meshes.has("ShackRoof") and not meshes.has("ShackTimber"),"Actual Beach instantiates the freestanding chute and canopy, with no shack")
 	if not meshes.has("ChuteSurface"):
 		quit(1)
 		return
 	var blocker: CollisionShape3D = slide.get_node("SolidBody/BoxCollision")
-	_check(blocker.shape.size == Vector3(10,3.2,9.2) and blocker.global_position.is_equal_approx(Vector3(-43,1.6,9)),"Original island collision footprint intact")
+	_check(blocker.shape.size.is_equal_approx(Vector3(2.6,3.2,2.85)) and blocker.global_position.is_equal_approx(Vector3(-46.05,1.6,6.25)),"Collision only covers the slide tower")
+	await physics_frame
+	var space:=slide.get_world_3d().direct_space_state
+	for z in [6.0,8.5,11.1]:
+		var walk:=PhysicsRayQueryParameters3D.create(Vector3(-43.9,.7,z),Vector3(-39.5,.7,z))
+		_check(space.intersect_ray(walk).is_empty(),"The removed shack leaves open walking space at z %.1f" % z)
 	var rider_x: float = BEACH.SLIDE_ENTRY.x
 	for n in range(81):
 		var t: float = lerpf(BEACH.SLIDE_CREST_TIME,BEACH.SLIDE_GLIDE_END,n/80.0)
@@ -37,7 +42,7 @@ func _run() -> void:
 		var t: float = BEACH.SLIDE_SECONDS*n/90.0
 		var rider: Vector3 = BEACH.slide_pose(t)
 		var seated: bool = BEACH.slide_is_seated(t)
-		for part: String in ["ChuteSurface","TowerFrame","LookoutCanopy","ShackRoof","SurfDecor","ShackTimber"]:
+		for part: String in ["ChuteSurface","TowerFrame","LookoutCanopy","SurfDecor"]:
 			for offset: float in [-.53,0.0,.53]:
 				var at := rider+Vector3(offset,0,0)
 				_check(not _hits(meshes.get(part,PackedVector3Array()),at+Vector3.UP*.45,at+Vector3.UP*(1.23 if seated else 1.66)),"%s stays out of body/head sweep at %.3fs" % [part,t])

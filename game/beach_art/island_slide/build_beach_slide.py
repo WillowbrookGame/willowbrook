@@ -1,5 +1,5 @@
 
-"""Author the dry Beach Slide and its surf shack in Blender 5.
+"""Author the freestanding dry Beach Slide in Blender 5.
 Run: blender -b --python build_beach_slide.py
 Game-local coordinates: x across, y up, z toward the ride exit.
 """
@@ -133,51 +133,7 @@ deck("ClimbAndDeck",0,-.551,2.19,1.103,3.514,7)
 box("TowerFrame",(0,3.385,-1.06),(2.52,.23,.18),"deep ocean")
 box("TowerFrame",(0,3.385,-.12),(2.52,.23,.18),"deep ocean")
 
-# Timber surf shack on the original snack building's shared footprint.
-xl,xr=1.19,7.65
-back,front=-2.54,4.94
-deck("ShackTimber",4.32,1.48,6.9,8.28,.14,29)
-for x in (xl,xr):
-    for z in (back,front,-.08,2.35):
-        box("ShackTimber",(x,1.64,z),(.21,3.28,.21),"driftwood")
-        box("ShackTimber",(x,.184,z),(.25,.13,.25),"deep ocean")
-for i in range(13):
-    y=.28+i*.19
-    for where in (back,front):
-        box("ShackTimber",(4.42,y,where),(6.32,.182,.16),("canvas","sunbleached","canvas")[i%3])
-    box("ShackTimber",(xr,y,1.2),(.16,.182,7.42),("sea glass","reef teal","sea glass")[i%3])
-    if i<5 or i>10:
-        box("ShackTimber",(xl,y,.885),(.16,.18,6.72),"reef teal")
-for y,z in [(1.22,.9),(2.255,.9)]:
-    box("ShackTimber",(xl-.165,y,z),(.49,.15,5.4),"cedar")
-for z in (-1.5,1.02,3.5):
-    box("ShackTimber",(xl,1.79,z),(.13,1.07,.095),"driftwood")
-box("ShackTimber",(1.43,1.79,.9),(.22,1.1,5.2),"interior shade")
-for x in (2.83,5.98):
-    box("ShackTimber",(x,1.88,front+.085),(1.36,1.18,.086),"dark timber")
-    for offset in (-.31,.31):
-        box("ShackTimber",(x+offset,1.88,front+.154),(.56,1.0,.025),"glass blue")
-    box("ShackTimber",(x,1.35,front+.151),(1.51,.12,.31),"sunbleached")
-    box("ShackTimber",(x,2.38,front+.117),(1.42,.093,.18),"sunbleached")
-    box("ShackTimber",(x,1.89,front+.174),(1.26,.052,.047),"canvas")
-
-# Main two-tone roof with laid corrugations and a separate open lookout canopy.
-def roof(g, mid, width, zlo, zhi, low, high):
-    x0, xm, x1=mid-width*.5,mid,mid+width*.5
-    for j in range(18):
-        a=zlo+(zhi-zlo)*j/18
-        b=zlo+(zhi-zlo)*(j+1)/18
-        for part, (ax,ay,bx,by) in enumerate([(x0,low,xm,high),(xm,high,x1,low)]):
-            mesh(g,[(ax,ay,a),(ax,ay,b),(bx,by,b),(bx,by,a)],[(0,1,2,3)],"reef teal" if j%4!=3 else "sea glass")
-            rail(g,(ax,ay+.031,a),(bx,by+.031,a),.045,"deep ocean")
-            if j==0:
-                for z in (zlo,zhi):
-                    rail(g,(ax,ay-.018,z),(bx,by-.018,z),.111,"driftwood")
-    for edge in (x0,x1):
-        rail(g,(edge,low,zlo),(edge,low,zhi),.117,"deep ocean")
-    rail(g,(xm,high,zlo),(xm,high,zhi),.129,"deep ocean")
-roof("ShackRoof",4.44,7.36,-3.06,5.46,2.86,4.25)
-
+# Open striped lookout canopy.
 for x,z in [(-1.15,-1.54),(-1.15,-.17),(1.15,-1.54),(1.15,-.17)]:
     box("LookoutCanopy",(x,5.61,z),(.25,.22,.25),"sunbleached")
 for j in range(10):
@@ -193,47 +149,6 @@ rail("LookoutCanopy",(0,6.08,-1.81),(0,6.08,.17),.088,"driftwood")
 for z in (-1.81,.17):
     rail("LookoutCanopy",(-1.42,5.68,z),(0,6.08,z),.083,"driftwood")
     rail("LookoutCanopy",(1.42,5.68,z),(0,6.08,z),.083,"driftwood")
-
-# Distinct beach cues: surfboards, life ring, wave plaque and flags. No textures/fonts.
-def surfboard(x,z,w,h,accent):
-    rings=[]
-    for ny, nw in [(0,.25),(.08,.65),(.30,.96),(.60,1),(.82,.76),(.96,.37),(1,.063)]:
-        y=.17+ny*h
-        cx=x+.22*ny
-        rings.append([(cx+cos(i*2*pi/10)*w*nw*.5,y,z+sin(i*2*pi/10)*.055+.15*ny) for i in range(10)])
-    profile("SurfDecor",rings,accent)
-    rail("SurfDecor",(x,.29,z+.058),(x+.21,h+.11,z+.212),.047,"canvas")
-for x,z,w,h,c in [(6.91,5.18,.57,2.04,"sunset"),(7.42,5.20,.62,1.72,"marigold")]:
-    surfboard(x,z,w,h,c)
-
-def lifesaver(x,y,z,rad):
-    n,m=24,6
-    for i in range(n):
-        for j in range(m):
-            def tor(a,b):
-                t,u=a*2*pi/n,b*2*pi/m
-                r=rad+cos(u)*.066
-                return (x+cos(t)*r,y+sin(t)*r,z+sin(u)*.066)
-            mesh("SurfDecor",[tor(i,j),tor(i+1,j),tor(i+1,j+1),tor(i,j+1)],[(0,1,2,3)],"canvas" if i%6 in (0,1) else "sunset")
-lifesaver(4.44,1.95,5.065,.275)
-
-# Wave medallion above the concession windows.
-for i in range(14):
-    a,b=2*pi*i/14,2*pi*(i+1)/14
-    m=(4.44,3.38,5.492)
-    mesh("SurfDecor",[m,(m[0]+.49*cos(a),m[1]+.49*sin(a),m[2]),(m[0]+.49*cos(b),m[1]+.49*sin(b),m[2])],[(0,1,2)],"deep ocean")
-for i in range(9):
-    a,b=i/9,(i+1)/9
-    z=5.507
-    rail("SurfDecor",(4.13+a*.62,3.38+.095*sin(2*a*pi),z),(4.13+b*.62,3.38+.095*sin(2*b*pi),z),.045,"canvas")
-
-# Fit the pennants to the shack, not above the player/camera path.
-for i in range(15):
-    a,b=i/15,(i+1)/15
-    def point(t): return (1.47+t*6.04,2.72-.29*sin(pi*t),5.12)
-    p,q=point(a),point(b)
-    rail("SurfDecor",p,q,.018,"dark timber")
-    mesh("SurfDecor",[p,(q[0]-.048,q[1],q[2]),((p[0]+q[0])*.5,(p[1]+q[1])*.5-.19,p[2]+.035)],[(0,1,2)],("marigold","sea glass","sunset","canvas")[i%4])
 
 # A short open splash of beach color frames—not changes—the existing boarding marker.
 for x in (-1.23,1.23):
