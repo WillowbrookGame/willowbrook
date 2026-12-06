@@ -4,6 +4,8 @@ extends RefCounted
 const PATHS := preload("res://game/park/green_art/park-paths.glb")
 const FOUNTAIN := preload("res://game/park/green_art/park-fountain.glb")
 const BENCH := preload("res://game/park/green_art/park-bench.glb")
+const OAK := preload("res://game/park/green_art/park-oak.glb")
+const WILLOW := preload("res://game/park/green_art/park-willow.glb")
 const FLOWERS := preload("res://game/park/green_art/park-flowers.glb")
 const LANTERN := preload("res://game/park/green_art/park-lantern.glb")
 
@@ -38,6 +40,17 @@ static func apply_to(park: Node3D) -> void:
 		var lamp := _replace(post,"street_lantern2",LANTERN,"ForgedParkLantern")
 		lamp.position.y = -.18
 		lamp.scale = Vector3(1.17,1.17,1.17)
+	var trees := park.get_parent().get_node_or_null("Trees")
+	if trees == null: return
+	for data in [["Tree_38",OAK,.25,1.0],["Tree_40",OAK,2.7,.89],["ParkBenchTree",WILLOW,-.55,1.0]]:
+		var trunk := trees.get_node_or_null(data[0]) as Node3D
+		if trunk == null or not trunk.has_node("Art"): continue
+		(trunk.get_node("Art") as Node3D).hide()
+		var replacement := (data[1] as PackedScene).instantiate() as Node3D
+		replacement.name = "VillageGreenTree"
+		replacement.rotation.y = float(data[2])
+		replacement.scale = Vector3.ONE*float(data[3])
+		trunk.add_child(replacement)
 
 static func _remove_legacy_flowers(park: Node3D) -> void:
 	var grass := park.get_node("MeshInstance3D1") as MeshInstance3D

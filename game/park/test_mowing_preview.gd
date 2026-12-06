@@ -83,6 +83,9 @@ func run() -> void:
 		ck(green.has_node(name+"/Art/OakAndIronBench") and green.has_node(name+"/SolidBody"),"Four bench replacements retain collision")
 		var bed := green.get_node(name+"/Art/BenchFlowerBed") as Node3D
 		ck(job.terrain.quadrant(Vector2(bed.global_position.x,bed.global_position.z))<0,"Flowers stay inside the existing bench buffer")
+	for spec in [["Tree_38",Vector3(13,0,-29.2)],["Tree_40",Vector3(25,0,-27)],["ParkBenchTree",Vector3(27.4,0,-20.4)]]:
+		var tree := green.get_parent().get_node("Trees/"+spec[0]) as Node3D
+		ck(tree.position.is_equal_approx(spec[1]) and tree.has_node("VillageGreenTree") and tree.has_node("SolidBody"),"New canopy uses the original trunk location and collision")
 	var legacy := preload("res://game/town_assets/kenney-nature/flower_redA.glb")
 	var old_flower := legacy.instantiate() as Node3D
 	var nearby_flower := legacy.instantiate() as Node3D
@@ -94,7 +97,7 @@ func run() -> void:
 	preload("res://game/park/green_art/green_art.gd")._remove_legacy_flowers(green)
 	ck(old_flower.is_queued_for_deletion() and not nearby_flower.is_queued_for_deletion(),"Remove legacy flowers only inside the park")
 	nearby_flower.queue_free()
-	await photo(world,Vector3(23.5,7.0,-15.8),Vector3(15.8,.4,-24.7),"park-green-overhaul",57.0)
+	await photo(world,Vector3(21.9,7.8,-13.4),Vector3(16.7,1.9,-24.4),"park-green-overhaul",59.0)
 	await photo(world,Vector3(24.2,1.85,-17.8),Vector3(21.5,.45,-19.8),"park-bench-flowers",48.0)
 	ck(job.terrain.lawn==Rect2(6,-30,20,12) and job.terrain.paths.size()==2,"Actual Village Green mesh bounds and cross paths")
 	for amount: int in job.terrain.denominators: ck(amount>350,"Four substantial lawns")

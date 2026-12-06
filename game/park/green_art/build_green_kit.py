@@ -248,6 +248,70 @@ for i in range(21):
     else:
         daisy(top,rng.uniform(.048,.069),[pink,cream,peach][i%3],1 if i%2 else -1,i*.7)
 finish('park-flowers')
+next_kit()
+
+bark=mat('Warm gray bark',(.210,.139,.085),0,.96)
+bark_edge=mat('Sunlit bark ridges',(.32,.218,.119),0,.96)
+shade=mat('Shaded canopy',(.083,.225,.109),0,.90)
+leaf_mid=mat('Park leaf green',(.142,.351,.130),0,.89)
+leaf_lim=mat('Leaf tips in sun',(.225,.445,.145),0,.86)
+willow=mat('Willow sage',(.159,.346,.190),0,.86)
+olive=mat('Willow pale tips',(.31,.46,.186),0,.91)
+
+def canopy(name,center,span,material,seed):
+    # Irregular nested volumes, not a repeated one-shape crown.
+    tide=random.Random(seed)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=1,location=center)
+    o=bpy.context.object
+    o.name=name
+    for vert in o.data.vertices:
+        p=vert.co.copy()
+        fret=1+.12*sin(p.x*9+p.z*4)+.09*cos(p.y*8-p.x*3)+tide.uniform(-.05,.05)
+        vert.co=(p.x*span[0]*fret,p.y*span[1]*fret,p.z*span[2]*fret)
+    o.rotation_euler.z=tide.uniform(0,tau)
+    o.data.materials.append(material)
+
+def roots():
+    for i in range(5):
+        angle=i*tau/5+.3
+        u=Vector((cos(angle),sin(angle),0))
+        tube('Root flare',[u*.39+Vector((0,0,.02)),u*.235+Vector((0,0,.11)),u*.157+Vector((0,0,.37))],.036,bark,7,.052)
+        for j in range(1):
+            u=Vector((cos(angle+.15*j),sin(angle+.15*j),0))
+            tube('Bark rib',[u*.277+Vector((0,0,.13)),u*.240+Vector((.035,0,.9)),u*.198+Vector((-.029,0,1.68)),u*.154+Vector((-.023,.03,2.46))],.008,bark_edge,4,.004)
+
+roots()
+tube('Tapered branching oak trunk',[(0,0,-.04),(.03,0,.59),(-.012,.017,1.31),(-.025,.035,2.13),(.037,.089,3.30),(.10,.10,4.24),(.26,.043,5.56),(.40,.032,6.39)],.275,bark,10,.057)
+for i,(angle,splay,height) in enumerate(((.35,1.76,5.28),(1.64,1.52,5.88),(2.78,1.52,5.04),(3.95,1.70,5.51),(5.22,1.54,5.39))):
+    u=Vector((cos(angle),sin(angle),0)); side=Vector((-sin(angle),cos(angle),0))
+    root=Vector((0,.06,3.58+(i%3)*.33))
+    tip=u*splay+Vector((0,0,height))
+    tube('Oak scaffold branch',[root,root.lerp(tip,.48)+Vector((0,0,.13)),tip],.126,bark,8,.028)
+    t2=tip*.89+side*1.01+Vector((0,0,.86))
+    tube('Split oak twigs',[root.lerp(tip,.70),tip.lerp(t2,.54),t2],.060,bark,7,.018)
+    canopy('Round leafy branch',tip+Vector((0,0,.42)),(1.15,1.05,.96),[leaf_mid,shade,leaf_mid,leaf_lim,shade][i],i+12)
+    canopy('Layered oak crown',t2,(1.05,.91,1.10),[leaf_lim,leaf_mid,leaf_mid,leaf_lim,leaf_mid][i],i+28)
+canopy('Oak heart canopy',(.29,.08,6.10),(1.51,1.36,1.41),leaf_mid,56)
+canopy('Rounded leaf crest',(.09,.21,6.95),(1.12,1.17,.88),leaf_lim,73)
+finish('park-oak')
+next_kit()
+
+roots()
+tube('Lean of the willow',[(0,0,-.035),(0,.011,.60),(.024,.061,1.34),(.063,.110,2.10),(.19,.19,2.98),(.47,.20,4.01),(.68,.13,5.23)],.24,bark,10,.045)
+for i in range(7):
+    a=.30+i*tau/7; u=Vector((cos(a),sin(a),0)); w=Vector((-sin(a),cos(a),0))
+    root=Vector((.16,.16,2.81+i%3*.28))
+    elbow=u*1.24+Vector((.32,.1,4.45+i%2*.39))
+    tip=u*2.03+Vector((.38,.10,3.81+i%2*.50))
+    tube('Cascading willow arch',[root,root.lerp(elbow,.6)+Vector((0,0,.15)),elbow,elbow.lerp(tip,.55)+Vector((0,0,.12)),tip],.104,bark,8,.020)
+    canopy('Feathered center foliage',elbow+Vector((0,0,.21)),(.96,1.0,.86),willow if i%2 else leaf_mid,84+i)
+    for j in range(3):
+        start=elbow.lerp(tip,.40+.22*j)+w*(j-1)*.36
+        end=start+u*(.31+.09*j)-Vector((0,0,1.15+.11*(i%3)+.16*j))
+        tube('Pendent willow spray',[start,start.lerp(end,.50)+u*.18,end],.023,leaf_mid,5,.006)
+        canopy('Cascading willow foliage',start.lerp(end,.48)+u*.16,(.53,.46,.90),[willow,olive,leaf_mid][j],100+i*3+j)
+canopy('Willow crown',(.51,.16,5.01),(1.26,1.34,.98),olive,146)
+finish('park-willow')
 
 if '--' in sys.argv:
     args=sys.argv[sys.argv.index('--')+1:]
@@ -267,6 +331,14 @@ if '--' in sys.argv:
             if i: bpy.context.collection.objects.link(o)
             o.location=(x,y,.03)
             o.rotation_euler.z=pi if y>0 else 0
+        oak=bpy.data.objects['park-oak']
+        oak.location=(-3,5.2,0)
+        third=oak.copy()
+        bpy.context.collection.objects.link(third)
+        third.location=(9,3,0)
+        third.rotation_euler.z=2.7
+        third.scale=(.89,.89,.89)
+        bpy.data.objects['park-willow'].location=(11.4,-3.6,0)
         lamp.location=(-8.5,5,.025)
         other=lamp.copy()
         bpy.context.collection.objects.link(other)
