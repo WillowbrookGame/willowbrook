@@ -3,6 +3,7 @@ extends RefCounted
 ## and the original transforms used to build Town's curb grind rails.
 const BANK := preload("res://game/town_assets/bank-block-street/bank-block-street.glb")
 const CHUNKS := preload("res://game/town_assets/town-road-art/town-road-art.glb")
+const SWAPPED_TILE := "Road_-6_-1"
 const ROAD_LIST := "res://game/town_assets/town-road-art/road_tiles.json"
 
 static func install(roads: Node3D) -> void:
@@ -43,3 +44,11 @@ static func install(roads: Node3D) -> void:
 	roads.add_child(art)
 	for tile in originals:
 		tile.hide()
+## The main Town entrance can replace one regular tile with Neighborhood Lane.
+static func set_neighborhood_lane_visible(roads: Node3D, lane_visible: bool) -> void:
+	var replacement := roads.get_node_or_null("TownRoadArt/RoadChunks/NeighborhoodRoadTile") as Node3D
+	var original := roads.get_node_or_null(SWAPPED_TILE) as Node3D
+	if replacement != null:
+		replacement.visible = not lane_visible
+	if original != null:
+		original.visible = replacement == null and not lane_visible

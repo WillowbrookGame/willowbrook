@@ -1,4 +1,5 @@
 extends SceneTree
+const ROAD_ART := preload("res://game/town_assets/town-road-art/town_road_art.gd")
 const ROAD_LIST := "res://game/town_assets/town-road-art/road_tiles.json"
 
 func _initialize() -> void:
@@ -44,7 +45,7 @@ func run() -> void:
 		return
 	if args.has("--classic") or args.has("--capture") or args.has("--probe"):
 		art.hide()
-		for tile in tiles: tile.show()
+		for tile in tiles: tile.visible = tile.name != ROAD_ART.SWAPPED_TILE or not town.get_node("NeighborhoodLane").visible
 	if args.has("--classic"): return
 	var capture_run := args.has("--capture")
 	var probe := args.has("--probe")
@@ -76,15 +77,20 @@ func run() -> void:
 		await physics_frame
 		var meshes := art.find_children("*","MeshInstance3D",true,false)
 		var surfaces := 0
-		var ok := art.get_node("RoadChunks").find_children("*","MeshInstance3D",true,false).size()==6 \
+		var ok := art.get_node("RoadChunks").find_children("*","MeshInstance3D",true,false).size()==7 \
 			and art.find_children("*","CollisionObject3D",true,false).is_empty()
 		for mi: MeshInstance3D in meshes: surfaces+=mi.mesh.get_surface_count()
-		ok=ok and surfaces<=15 and grinds==rails(roads) and grinds.size()>30
+		ok=ok and surfaces==16 and grinds==rails(roads) and grinds.size()>30
 		for i in sample_spots.size():
 			var after := contact(player,sample_spots[i],ignore)
 			var before := before_contacts[i]
 			ok=ok and not after.is_empty() and before.get("collider")==after.get("collider") \
 				and (before.get("position",Vector3.INF) as Vector3).is_equal_approx(after.get("position",Vector3.ZERO))
+		var lane_tile := art.get_node("RoadChunks/NeighborhoodRoadTile") as Node3D
+		for lane_visible: bool in [true, false]:
+			ROAD_ART.set_neighborhood_lane_visible(roads, lane_visible)
+			ok = ok and lane_tile.visible == not lane_visible and not roads.get_node(ROAD_ART.SWAPPED_TILE).visible
+		ROAD_ART.set_neighborhood_lane_visible(roads, town.get_node("NeighborhoodLane").visible)
 		if ok:
 			print("PASS %d road tiles, %d identical contact samples, %d unchanged curb rails, %d road surfaces." % [
 				tiles.size(),sample_spots.size(),grinds.size(),surfaces])

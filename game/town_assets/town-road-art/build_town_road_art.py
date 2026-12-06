@@ -1,4 +1,4 @@
-"""Author the complete Town road grid as six Blender color batches.
+"""Author the complete Town road grid as Blender color batches.
 Run from this folder in Blender background mode. The Town scene owns layout
 and physics; this generator only replaces the render surface.
 """
@@ -52,6 +52,8 @@ for (ix,iz), label in sorted(tiles.items()):
     if (ix,iz) in BANK_TILES: continue
     x,z=12*ix,12*iz
     batch=(0 if x<-24 else 1 if x<24 else 2,0 if z<0 else 1)
+    # Town swaps this tile for the gated Neighborhood Lane at runtime.
+    if (ix,iz)==(-6,-1): batch=(-1,-1)
     arms={(dx,dz) for dx,dz in CARDINAL if (ix+dx,iz+dz) in tiles}
     if len(arms)<2: raise ValueError(f"unrecognized road topology: {label}")
     grid=(-6,-4.8,4.8,6)
@@ -146,7 +148,7 @@ source.layer_name="StreetColor"
 material.node_tree.links.new(source.outputs["Color"],mat.inputs["Base Color"])
 count=0
 for (column,row),(verts,faces,colors) in sorted(batches.items()):
-    name=f"TownRoad_{column}_{row}"
+    name="NeighborhoodRoadTile" if (column,row)==(-1,-1) else f"TownRoad_{column}_{row}"
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     mesh.update()
