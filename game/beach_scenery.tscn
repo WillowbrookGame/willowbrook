@@ -14,7 +14,7 @@
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/dive-shop.glb" id="10_53cjr"]
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/snack-kiosk.glb" id="11_2jdh1"]
 [ext_resource type="PackedScene" path="res://game/beach_art/kenney-mini/character-female-a.glb" id="12_67n61"]
-[ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/snack-slide.glb" id="13_oe7sr"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_slide/beach-slide.glb" id="13_oe7sr"]
 [ext_resource type="PackedScene" path="res://game/trees/shore-palm.glb" id="14_066o8"]
 [ext_resource type="PackedScene" path="res://game/trees/shore-palm.glb" id="15_q1jwx"]
 [ext_resource type="PackedScene" path="res://game/trees/bent-palm.glb" id="16_s34us"]
@@ -309,7 +309,13 @@ size = Vector3(8.8, 5.3, 7)
 size = Vector3(9.8, 4.8, 6.8)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_xmupp"]
-size = Vector3(10, 3.2, 9.2)
+size = Vector3(2.6, 3.2, 2.85)
+
+[sub_resource type="BoxShape3D" id="BeachSlideChuteUpper"]
+size = Vector3(1.7, 1.45, 2.7)
+
+[sub_resource type="BoxShape3D" id="BeachSlideChuteLower"]
+size = Vector3(1.79, 0.24, 3.55)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wwqje"]
 albedo_color = Color(0.9607843, 0.8, 0.41568628, 1)
@@ -979,15 +985,23 @@ transform = Transform3D(-3.7, 0, -3.2346426e-07, 0, 3.7, 0, 3.2346426e-07, 0, -3
 [node name="BeachSlide" type="Node3D" parent="Shops" unique_id=507280617]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43, 0, 9)
 
-[node name="snack-slide" type="Node3D" parent="Shops/BeachSlide" unique_id=471093576 instance=ExtResource("13_oe7sr")]
-transform = Transform3D(0.35, 0, 0, 0, 0.35, 0, 0, 0, 0.35, -9.7006235, 0, 1.2133635)
+[node name="IslandSlideArt" type="Node3D" parent="Shops/BeachSlide" unique_id=471093576 instance=ExtResource("13_oe7sr")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.05, 0, -1.797)
 
 [node name="SolidBody" type="StaticBody3D" parent="Shops/BeachSlide" unique_id=1391087424]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 collision_mask = 0
 
 [node name="BoxCollision" type="CollisionShape3D" parent="Shops/BeachSlide/SolidBody" unique_id=1822696811]
+position = Vector3(-3.05, 1.6, -2.75)
 shape = SubResource("BoxShape3D_xmupp")
+
+[node name="UpperChuteCollision" type="CollisionShape3D" parent="Shops/BeachSlide/SolidBody"]
+position = Vector3(-3.05, 0.725, -0.3)
+shape = SubResource("BeachSlideChuteUpper")
+
+[node name="LowerChuteCollision" type="CollisionShape3D" parent="Shops/BeachSlide/SolidBody"]
+position = Vector3(-3.05, 0.12, 2.74)
+shape = SubResource("BeachSlideChuteLower")
 
 [node name="SlideEntryMarker" type="MeshInstance3D" parent="Shops/BeachSlide" unique_id=1373168123]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.0499992, 0.026, -5.5)
