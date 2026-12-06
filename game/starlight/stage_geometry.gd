@@ -1,5 +1,5 @@
 extends RefCounted
-## Surveyed from the stage platform GLB's scaled deck bounds.
+## The stage deck and original walk-on ramp share these Town coordinates.
 const DECK_Y := .421455
 const FRONT := -45.93382
 const BACK := -52.06618
@@ -30,33 +30,9 @@ static func install(grounds: Node3D) -> void:
 	ramp_body.name = "WalkOnRamp"
 	ramp_body.shape = ramp
 	body.add_child(ramp_body)
-	var n := 4
-	var length := (RAMP_START-FRONT)/n
-	for i in n:
-		# Stair treads sit just below the gentle collision ramp, so Town can
-		# walk, skate, or approach with a controller without a jump prompt.
-		var height := maxf(.022,(DECK_Y*(i+1)/n)-.024)
-		_box(grounds,"StairTread%d" % i,Vector3(CENTER_X,height*.5,RAMP_START-(i+.5)*length),Vector3(2.24,height,length+.009),Color("#805741") if i%2==0 else Color("#9e6d50"))
-		_box(grounds,"TreadEdge%d" % i,Vector3(CENTER_X,height-.008,RAMP_START-i*length-.022),Vector3(2.25,.026,.038),Color("#cfaa71"))
-	for id in ["WestSpeaker","EastSpeaker","Microphone4"]:
-		var actor := grounds.get_node_or_null(id) as Node3D
-		if actor != null:
-			actor.position.y = DECK_Y
-			if id == "Microphone4":
-				actor.position.z = PERFORMANCE_SPOT.z+.59
-				# Shorten only the vertical axis; the footprint stays seated on the deck.
-				actor.scale.y *= .65
-	# Let the existing canopy posts and backstage wall keep their own colliders.
-
-static func _box(parent: Node3D, label: String, at: Vector3, dimensions: Vector3, color: Color) -> void:
-	var node := MeshInstance3D.new()
-	node.name = label
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = .87
-	node.mesh = mesh
-	node.material_override = mat
-	node.position = at
-	parent.add_child(node)
+	var microphone := grounds.get_node_or_null("Microphone4") as Node3D
+	if microphone != null:
+		microphone.position.y = DECK_Y
+		microphone.position.z = PERFORMANCE_SPOT.z+.59
+		# Preserve the existing shortened height and alignment with the singer.
+		microphone.scale.y *= .65

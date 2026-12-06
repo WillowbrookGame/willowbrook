@@ -45,12 +45,8 @@
 [ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-swing-seat.glb" id="wb_swing_seat"]
 [ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-seesaw-beam.glb" id="wb_seesaw_beam"]
 [ext_resource type="PackedScene" path="res://game/park/green_art/oak-picnic.glb" id="41_t8fgo"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/canopy.glb" id="45_feu1i"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/platform.glb" id="46_ibci0"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/backdrop.glb" id="47_x02vl"]
+[ext_resource type="PackedScene" path="res://game/starlight/exterior_art/starlight-stage.glb" id="starlight_shell"]
 [ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/microphone.glb" id="48_vjshl"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/speaker.glb" id="49_6dnn1"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/spotlight.glb" id="50_g62hy"]
 [ext_resource type="PackedScene" path="res://game/town_assets/3dassets-notice-board/notice-board-godot.glb" id="51_hgupm"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scooter-rack/rack-godot.glb" id="52_mlixl"]
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-hatchback.glb" id="53_6mal4"]
@@ -62,7 +58,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="wb_sign_civic"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/marine.glb" id="wb_sign_marine"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/notice.glb" id="wb_sign_notice"]
-[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/stage.glb" id="wb_sign_stage"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/street.glb" id="wb_sign_street"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/wheels.glb" id="wb_sign_wheels"]
 
@@ -77,6 +72,36 @@
 [ext_resource type="PackedScene" path="res://game/park/green_art/park-willow.glb" id="park-willow"]
 
 [ext_resource type="PackedScene" path="res://game/arcade/exterior_art/willow-arcade.glb" id="willow_arcade"]
+
+[sub_resource type="BoxShape3D" id="Stage_Post"]
+size = Vector3(0.54, 3.88, 0.54)
+
+[sub_resource type="BoxShape3D" id="Stage_Backdrop"]
+size = Vector3(9.66, 3.94, 0.42)
+
+[sub_resource type="BoxShape3D" id="Stage_Speaker"]
+size = Vector3(0.84, 1.58, 0.9)
+
+[sub_resource type="BoxShape3D" id="Stage_Marquee"]
+size = Vector3(5.8, 0.77, 0.28)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof0"]
+points = PackedVector3Array(-6, 3.77, -4.06, -4.78, 4.47, -4.06, -4.78, 4.67, -4.06, -6, 3.97, -4.06, -6, 3.77, 4.06, -4.78, 4.47, 4.06, -4.78, 4.67, 4.06, -6, 3.97, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof1"]
+points = PackedVector3Array(-4.78, 4.47, -4.06, -2.81, 5.03, -4.06, -2.81, 5.23, -4.06, -4.78, 4.67, -4.06, -4.78, 4.47, 4.06, -2.81, 5.03, 4.06, -2.81, 5.23, 4.06, -4.78, 4.67, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof2"]
+points = PackedVector3Array(-2.81, 5.03, -4.06, 0, 5.23, -4.06, 0, 5.43, -4.06, -2.81, 5.23, -4.06, -2.81, 5.03, 4.06, 0, 5.23, 4.06, 0, 5.43, 4.06, -2.81, 5.23, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof3"]
+points = PackedVector3Array(0, 5.23, -4.06, 2.81, 5.03, -4.06, 2.81, 5.23, -4.06, 0, 5.43, -4.06, 0, 5.23, 4.06, 2.81, 5.03, 4.06, 2.81, 5.23, 4.06, 0, 5.43, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof4"]
+points = PackedVector3Array(2.81, 5.03, -4.06, 4.78, 4.47, -4.06, 4.78, 4.67, -4.06, 2.81, 5.23, -4.06, 2.81, 5.03, 4.06, 4.78, 4.47, 4.06, 4.78, 4.67, 4.06, 2.81, 5.23, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof5"]
+points = PackedVector3Array(4.78, 4.47, -4.06, 6, 3.77, -4.06, 6, 3.97, -4.06, 4.78, 4.67, -4.06, 4.78, 4.47, 4.06, 6, 3.77, 4.06, 6, 3.97, 4.06, 4.78, 4.67, 4.06)
 
 [sub_resource type="BoxShape3D" id="Arena_Warehouse"]
 size = Vector3(9.312, 6.05, 12.268)
@@ -961,36 +986,6 @@ size = Vector3(1.1, 0.8, 3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_yim0q"]
 size = Vector3(2.02, 0.78, 1.64)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_ykt8j"]
-size = Vector3(0.9, 1.6, 0.9)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_m0lt4"]
-size = Vector3(0.9, 1.6, 0.9)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_dc5d6"]
-size = Vector3(0.5, 3.7, 0.5)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_jso74"]
-size = Vector3(0.5, 3.7, 0.5)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_8l7c3"]
-size = Vector3(0.5, 3.7, 0.5)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_24mg0"]
-size = Vector3(0.5, 3.7, 0.5)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_ultoy"]
-size = Vector3(9.6, 3.6, 0.24)
-
-[sub_resource type="BoxMesh" id="BoxMesh_3cavl"]
-size = Vector3(3, 0.12, 3)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uqo40"]
-albedo_color = Color(0.3529412, 0.3372549, 0.4117647, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_tdgpp"]
-size = Vector3(11.6, 0.2, 0.23)
 
 [sub_resource type="BoxMesh" id="BoxMesh_av3bo"]
 size = Vector3(0.19, 1.92, 0.2)
@@ -4040,25 +4035,63 @@ shape = SubResource("BoxShape3D_yim0q")
 [node name="StarlightStageGrounds" type="Node3D" parent="."]
 
 [node name="StarlightStage" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.36080995, 0, 0, 0, 0.36080995, 0, 0, 0, 0.36080995, 54.015377, 0.05, -49.00512)
-metadata/layout_size = Vector3(12, 5.507502, 7.5442224)
-metadata/layout_anchor = Vector3(54, 0.05, -49)
+position = Vector3(54, 0, -49)
+metadata/layout_size = Vector3(12.046, 5.451, 8.792)
+metadata/layout_anchor = Vector3(54, 0, -49)
 
-[node name="canopy" type="Node3D" parent="StarlightStageGrounds/StarlightStage" instance=ExtResource("45_feu1i")]
+[node name="ExteriorArt" parent="StarlightStageGrounds/StarlightStage" instance=ExtResource("starlight_shell")]
 
-[node name="Platform2" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.36072746, 0, 0, 0, 0.36072746, 0, 0, 0, 0.36072746, 54, -0.3, -49)
-metadata/layout_size = Vector3(10, 0.7214549, 6.1323667)
-metadata/layout_anchor = Vector3(54, -0.3, -49)
+[node name="StageShell" type="StaticBody3D" parent="StarlightStageGrounds/StarlightStage"]
 
-[node name="platform" type="Node3D" parent="StarlightStageGrounds/Platform2" instance=ExtResource("46_ibci0")]
+[node name="Post00" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(-5.72, 1.94, -3.73)
+shape = SubResource("Stage_Post")
 
-[node name="Backdrop3" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.36968005, 0, 0, 0, 0.36968005, 0, 0, 0, 0.36968005, 53.99189, 0.05, -52.9)
-metadata/layout_size = Vector3(10, 4.842558, 0.021913487)
-metadata/layout_anchor = Vector3(54, 0.05, -52.9)
+[node name="Post01" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(-5.72, 1.94, 3.73)
+shape = SubResource("Stage_Post")
 
-[node name="backdrop" type="Node3D" parent="StarlightStageGrounds/Backdrop3" instance=ExtResource("47_x02vl")]
+[node name="Post10" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(5.72, 1.94, -3.73)
+shape = SubResource("Stage_Post")
+
+[node name="Post11" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(5.72, 1.94, 3.73)
+shape = SubResource("Stage_Post")
+
+[node name="Backdrop" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(0, 1.97, -3.79)
+shape = SubResource("Stage_Backdrop")
+
+[node name="WestSpeaker" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(-4.38, 1.211455, -1.343)
+shape = SubResource("Stage_Speaker")
+
+[node name="EastSpeaker" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(4.38, 1.211455, -1.343)
+shape = SubResource("Stage_Speaker")
+
+[node name="Marquee" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(0, 4.3, 3.99)
+shape = SubResource("Stage_Marquee")
+
+[node name="Roof0" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof0")
+
+[node name="Roof1" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof1")
+
+[node name="Roof2" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof2")
+
+[node name="Roof3" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof3")
+
+[node name="Roof4" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof4")
+
+[node name="Roof5" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof5")
 
 [node name="Microphone4" type="Node3D" parent="StarlightStageGrounds"]
 transform = Transform3D(-1.1694505, 0, -1.0223661e-07, 0, 1.1694505, 0, 1.0223661e-07, 0, -1.1694505, 54, 0.049999863, -51.03207)
@@ -4067,105 +4100,14 @@ metadata/layout_anchor = Vector3(54, 0.05, -51)
 
 [node name="microphone" type="Node3D" parent="StarlightStageGrounds/Microphone4" instance=ExtResource("48_vjshl")]
 
-[node name="WestSpeaker" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49.203, 0.049999934, -49.99157)
-
-[node name="Art" type="Node3D" parent="StarlightStageGrounds/WestSpeaker"]
-transform = Transform3D(1.172762, 0, 0, 0, 1.172762, 0, 0, 0, 1.172762, 0, 0, 0)
-metadata/layout_size = Vector3(1.0142173, 2, 0.6789752)
-metadata/layout_anchor = Vector3(49.2, 0.05, -50)
-
-[node name="speaker" type="Node3D" parent="StarlightStageGrounds/WestSpeaker/Art" instance=ExtResource("49_6dnn1")]
-
-[node name="SolidBody" type="StaticBody3D" parent="StarlightStageGrounds/WestSpeaker"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.002998352, 0.75000006, -0.008430481)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/WestSpeaker/SolidBody"]
-shape = SubResource("BoxShape3D_ykt8j")
-
-[node name="EastSpeaker" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 58.802998, 0.049999934, -49.99157)
-
-[node name="Art" type="Node3D" parent="StarlightStageGrounds/EastSpeaker"]
-transform = Transform3D(1.172762, 0, 0, 0, 1.172762, 0, 0, 0, 1.172762, 0, 0, 0)
-metadata/layout_size = Vector3(1.0142173, 2, 0.6789752)
-metadata/layout_anchor = Vector3(58.8, 0.05, -50)
-
-[node name="speaker" type="Node3D" parent="StarlightStageGrounds/EastSpeaker/Art" instance=ExtResource("49_6dnn1")]
-
-[node name="SolidBody" type="StaticBody3D" parent="StarlightStageGrounds/EastSpeaker"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.002998352, 0.75000006, -0.008430481)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/EastSpeaker/SolidBody"]
-shape = SubResource("BoxShape3D_m0lt4")
-
-[node name="Spotlight7" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.7693743, 0, 0.55898315, 0, 0.95099896, 0, -0.55898315, 0, 0.7693743, 50.458668, 0.9500002, -52.05689)
-metadata/layout_size = Vector3(0.8298597, 0.90000004, 0.8053019)
-metadata/layout_anchor = Vector3(50.5, 0.05, -52)
-
-[node name="spotlight" type="Node3D" parent="StarlightStageGrounds/Spotlight7" instance=ExtResource("50_g62hy")]
-
-[node name="Spotlight8" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.7693743, 0, -0.55898315, 0, 0.95099896, 0, 0.55898315, 0, 0.7693743, 57.541332, 0.9500002, -52.05689)
-metadata/layout_size = Vector3(0.8298597, 0.90000004, 0.8053019)
-metadata/layout_anchor = Vector3(57.5, 0.05, -52)
-
-[node name="spotlight" type="Node3D" parent="StarlightStageGrounds/Spotlight8" instance=ExtResource("50_g62hy")]
-
-[node name="StaticBody3D9" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.28, 1.85, -52.73)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D9"]
-shape = SubResource("BoxShape3D_dc5d6")
-
-[node name="StaticBody3D10" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.28, 1.85, -45.27)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D10"]
-shape = SubResource("BoxShape3D_jso74")
-
-[node name="StaticBody3D11" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 59.72, 1.85, -52.73)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D11"]
-shape = SubResource("BoxShape3D_8l7c3")
-
-[node name="StaticBody3D12" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 59.72, 1.85, -45.27)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D12"]
-shape = SubResource("BoxShape3D_24mg0")
-
-[node name="StaticBody3D13" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 1.8, -52.9)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D13"]
-shape = SubResource("BoxShape3D_ultoy")
-
-[node name="MeshInstance3D14" type="MeshInstance3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 0.065, -43.5)
-material_override = SubResource("StandardMaterial3D_4wj84")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_3cavl")
-
-[node name="MeshInstance3D15" type="MeshInstance3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 3.95, -45.25)
-material_override = SubResource("StandardMaterial3D_uqo40")
-mesh = SubResource("BoxMesh_tdgpp")
-
 [node name="Sign_StarlightStage" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 3.95, -45.095)
-
-[node name="SignArt" parent="StarlightStageGrounds/Sign_StarlightStage" instance=ExtResource("wb_sign_stage")]
-scale = Vector3(5, 0.64, 0.1)
+position = Vector3(54, 4.32, -44.87)
 
 [node name="Label3D1" type="Label3D" parent="StarlightStageGrounds/Sign_StarlightStage"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
-pixel_size = 0.005370115
-modulate = Color(1, 0.9490196, 0.7921569, 1)
+pixel_size = 0.0057
+modulate = Color(1, 0.93, 0.79, 1)
 text = "STARLIGHT STAGE"
-font_size = 58
+font_size = 66
 outline_size = 4
 
 [node name="StreetLandmarks" type="Node3D" parent="."]
