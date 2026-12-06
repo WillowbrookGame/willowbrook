@@ -3,11 +3,29 @@ extends "res://game/interiors/room.gd"
 const NEIGHBORHOOD_NAMES := preload("res://game/home/neighborhood/neighborhood_names.gd")
 
 const BANK_LAYOUT := preload("res://game/bank/room_layout.tscn")
+const COINS := preload("res://game/bank/coin_preview.gd")
+const COIN_PROMPT := "Work the coin table"
+var coins: COINS
 const CLERK_PROMPT := "Talk to the teller"
 var _bank_request_until := 0
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
+	if not OS.has_feature("web") and get_tree().has_meta("bank_coins_preview"):
+		if is_instance_valid(job_art):
+			if is_instance_valid(job_art.panel): job_art.panel.queue_free()
+			job_art.queue_free()
+			job_art = null
+		var old := art.get_node("JobStations")
+		var bench := old.get_node("StationWorkStartBank") as Node3D
+		bench.reparent(art)
+		for child in bench.get_children():
+			if child.name == "Tray" or str(child.name).begins_with("Coin"): child.queue_free()
+		old.queue_free()
+		coins = COINS.new()
+		coins.name = "CoinWork"
+		bench.add_child(coins)
+		coins.setup(self)
 	var account := _account()
 	if account!=null and account.has_signal("pet_result") and account.has_signal("bank_result"):
 		account.bank_result.connect(_bank_result)
@@ -30,7 +48,29 @@ func _publishes_sitting() -> bool:
 func _clerk_prompt() -> String:
 	return CLERK_PROMPT
 
+func interaction_prompt() -> String:
+	if is_instance_valid(coins) and not is_modal_open() and not seated and not _near_exit():
+		if coins.near(): return COIN_PROMPT
+		var default_prompt := super.interaction_prompt()
+		if default_prompt in ["Sit down","Lie down",CLERK_PROMPT]: return default_prompt
+		return CLERK_PROMPT if _near_clerk() else ""
+	return super.interaction_prompt()
+
+func is_modal_open() -> bool:
+	return (is_instance_valid(coins) and coins.focused) or super.is_modal_open()
+
+func close_modal() -> void:
+	if is_instance_valid(coins) and coins.focused:
+		coins.close()
+	else: super.close_modal()
+
+func handle_bank_coin_input(event: InputEvent) -> bool:
+	return is_instance_valid(coins) and coins.handle(event)
+
 func _interact_room_specific(prompt: String) -> bool:
+	if prompt == COIN_PROMPT and is_instance_valid(coins):
+		coins.open()
+		return true
 	if prompt != CLERK_PROMPT: return false
 	_bank_menu()
 	return true
