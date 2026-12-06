@@ -42,7 +42,10 @@ static func install(grounds: Node3D) -> void:
 		var actor := grounds.get_node_or_null(id) as Node3D
 		if actor != null:
 			actor.position.y = DECK_Y
-			if id == "Microphone4": actor.position.z = PERFORMANCE_SPOT.z+.59
+			if id == "Microphone4":
+				actor.position.z = PERFORMANCE_SPOT.z+.59
+				# Shorten only the vertical axis; the footprint stays seated on the deck.
+				actor.scale.y *= .65
 	# Let the existing canopy posts and backstage wall keep their own colliders.
 
 static func _box(parent: Node3D, label: String, at: Vector3, dimensions: Vector3, color: Color) -> void:
