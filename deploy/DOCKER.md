@@ -73,6 +73,15 @@ Origin, and uses a Secure parent cookie. Do not use a proxy which rewrites brows
 Host/Origin or makes the loopback origin publicly reachable. An optional private
 DNS/certificate setup is separate from the game and not performed by this stack.
 
+## Optional: use your own family voice relay
+
+Voice is off in the default stack. See [family voice setup](../browser-preview/FAMILY-VOICE.md)
+for a host-owned LiveKit server, TLS, UDP, a Web export with the voice bundle,
+and the account allowlist. Cloudflare is optional. Set your own relay URL and
+API key, and keep the relay secret and policy in a private directory outside
+the repository. The opt-in Compose override neither runs a relay nor opens
+ports or changes the game's address.
+
 ## Updates and backups
 
 Before replacing the server or export, stop the stack and back up its named

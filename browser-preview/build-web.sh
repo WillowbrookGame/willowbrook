@@ -92,7 +92,7 @@ preview="$source/browser-preview"
 grep -Fq 'href="./willowbrook-favicon.svg"' "$web/index.html" ||
   die 'Loading shell is missing its Willowbrook icon.'
 sed -i 's|<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />||' "$web/index.html"
-cp -- "$preview/"{willowbrook-favicon.svg,loading.webp,parent.html,family-desk.css,family-desk.js,neighbor-quests.css,neighbor-quests.js,activity-launchers.css,activity-launchers.js,hide-seek.css,hide-seek.js} "$web/"
+cp -- "$preview/"{willowbrook-favicon.svg,loading.webp,parent.html,family-desk.css,family-desk.js,neighbor-quests.css,neighbor-quests.js,activity-launchers.css,activity-launchers.js,hide-seek.css,hide-seek.js,family-voice.css,family-voice.js} "$web/"
 cp -R -- "$preview/avatar-thumbs" "$web/"
 arcade="$web/web-arcade"
 vendor="$source/web-arcade/vendor-src"

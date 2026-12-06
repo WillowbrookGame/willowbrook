@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import {accessSync, constants} from 'node:fs';
 import {getLanSite} from './lan-config.mjs';
+import {voiceConfigFromEnv} from '../game/network/browser/family_voice.mjs';
 import {startLocalServer} from '../game/network/browser/server.mjs';
 
 export function containerPaintballOptions({enabled=process.env.WILLOWBROOK_PAINTBALL,
@@ -32,6 +33,7 @@ export async function startContainer({privateLan=false}={}) {
   console.log('Online Paintball runtime unavailable; solo remains available.');
  }
  const local=await startLocalServer({port:24863,webRoot:'/web',accountsDir:state,
+  voiceConfig:voiceConfigFromEnv(process.env.WILLOWBROOK_VOICE_POLICY),
   parentDeskFile:state+'/.willowbrook-family-desk-opt-in',privateHttpsOrigin:site?.origin??null,
   ...containerFamilyFeatures,enableNeighborhoods:process.env.WILLOWBROOK_NEIGHBORHOODS==='1',...paintball});
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await local.close();process.exit();});
