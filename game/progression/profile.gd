@@ -7,6 +7,8 @@ const DATA_PATH := "res://game/progression/web_tasks.json"
 const PROFILE_VERSION := 1
 const MAX_STARS := 9007199254740991
 const MAX_FISH := 500
+const PARK_MOWING_BASE_PAY := 8
+const PARK_OLD_BASE_PAY := 3
 const PETS := preload("res://game/pets/catalog.gd")
 
 var _save_path: String
@@ -255,11 +257,15 @@ func job_guide(name: String) -> Dictionary:
 	}
 
 
+func _preview_work_bonus(name: String) -> int:
+	return PARK_MOWING_BASE_PAY-PARK_OLD_BASE_PAY if _mowing_preview and name=="park" else 0
+
+
 func work_reward(name: String) -> int:
 	if name == "salon": return 1
 	if name == "nursery": return nursery_order_pay()
 	var progress: Dictionary = _state.classes.get(name,{})
-	return [3,5,8,10][clampi(int(progress.get("tier",0)),0,3)]
+	return [3,5,8,10][clampi(int(progress.get("tier",0)),0,3)]+_preview_work_bonus(name)
 
 
 func hire(name: String, zone: String, at: Vector3) -> Dictionary:
@@ -301,7 +307,7 @@ func take_class(name: String, amount: int) -> Dictionary:
 	if row.paid == cost:
 		row.tier += 1
 		row.paid = 0
-		message = "%s tier %d complete! This job now pays %d stars." % [_job_label(name),row.tier,int(tier_def.reward)]
+		message = "%s tier %d complete! This job now pays %d stars." % [_job_label(name),row.tier,int(tier_def.reward)+_preview_work_bonus(name)]
 	next.classes[name] = row
 	return _persist(next,message)
 

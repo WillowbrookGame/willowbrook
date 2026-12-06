@@ -37,6 +37,15 @@ func run() -> void:
 	if not OS.get_user_data_dir().contains("Willowbrook-Park-Mowing-test-"):
 		quit(2)
 		return
+	for tier in 4:
+		var rate:=PROFILE.new("")
+		var rate_state:=rate.snapshot()
+		rate_state.classes.park={"tier":tier,"paid":0}
+		ck(rate.commit(rate_state),"Load Park tier fixture")
+		ck(rate.work_reward("park")==[3,5,8,10][tier],"Ordinary Park job rates are unchanged")
+		rate.enable_park_mowing_preview()
+		ck(rate.work_reward("park")==[8,10,13,15][tier] and rate.job_guide("park").reward==[8,10,13,15][tier],"Preview mowing and guide preserve class bonuses")
+		ck(rate.work_reward("bank")==3,"Park payout does not affect other jobs")
 	var fixture:=PROFILE.new(FILE)
 	var state:=fixture.snapshot()
 	state.memberships=["park"]
@@ -66,6 +75,7 @@ func run() -> void:
 	ck(world.profile.snapshot().work.is_empty() and world.profile.snapshot().work_completed.park==44.0,"Legacy paid shift retired only in preview")
 	var starter: Dictionary=world.profile._offer("town",Vector3(11,.09,-24),true)
 	ck(starter.get("kind")=="starter" and starter.get("name")=="park","Original Getting Started litter pickup intact")
+	ck(world.profile._data.starterQuests.park.reward==1,"Getting Started cleanup still pays 1 Star")
 	ck(job.terrain.lawn==Rect2(6,-30,20,12) and job.terrain.paths.size()==2,"Actual Village Green mesh bounds and cross paths")
 	for amount: int in job.terrain.denominators: ck(amount>350,"Four substantial lawns")
 	ck(job.prompt()=="Take the mower","Bay reachable")
@@ -84,6 +94,8 @@ func run() -> void:
 	controls.touch_motion=Vector2.ZERO
 	await frames(6)
 	var subject:=controls.position
+	job._paid_return()
+	ck(world.profile.get_stars()==8 and job.pushing,"Partial coverage pays nothing")
 	await photo(world,subject+Vector3(2.65,2.23,2.40),subject+Vector3(0,.60,-.62),"park-mowing-hands-on",58.0)
 	job._put_away.pressed.emit()
 	ck(not job.pushing and job.mower.global_position.is_equal_approx(job.BAY) and job.terrain.cut==[0,0,0,0],"Abandon safely parks mower with no pay")
@@ -121,6 +133,6 @@ func run() -> void:
 	job._put_away.pressed.emit()
 	job._paid_return()
 	ck(not job.pushing and is_equal_approx(controls.world_walk_scale,1.0),"Return restores normal walking")
-	ck(world.profile.get_stars()==13 and PROFILE.new(FILE).get_stars()==13,"One durable class-rate payout")
+	ck(world.profile.get_stars()==18 and PROFILE.new(FILE).get_stars()==18,"One durable class-rate payout")
 	if errors==0: print("PASS Park: preview isolation, existing four lawns, moving mower, untouched starter/path, abandon, four-zone completion, and durable class payout.")
 	quit(1 if errors else 0)
