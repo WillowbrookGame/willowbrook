@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://game/home/neighborhood/neighborhood_lot.tscn" id="Lot"]
 [ext_resource type="PackedScene" path="res://game/park/green_art/park-bench.glb" id="Bench"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-large.glb" id="Tree"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/park-oak.glb" id="Tree"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-straight.glb" id="Street"]
 
 [sub_resource type="StandardMaterial3D" id="Lawn"]
@@ -279,7 +279,7 @@ mesh = SubResource("ParkGrass")
 
 [node name="ParkTree" parent="TurnaroundPark" instance=ExtResource("Tree")]
 position = Vector3(-1.26, 0.074, 0)
-scale = Vector3(2.8, 2.8, 2.8)
+scale = Vector3(0.23, 0.275, 0.23)
 
 [node name="GreenBench1" type="Node3D" parent="TurnaroundPark"]
 position = Vector3(0.51, 0.074, -1.59)

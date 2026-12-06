@@ -35,8 +35,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/lily_large.glb" id="24_vgk4m"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/stone_smallA.glb" id="25_uym70"]
 [ext_resource type="Texture2D" path="res://game/town_assets/beach-snapshot-backdrop/beach-from-town.png" id="26_4cd82"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-large.glb" id="27_nn7l7"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-small.glb" id="28_cibgi"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/pot_large.glb" id="29_5vsnu"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_redA.glb" id="30_nkoxv"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_purpleA.glb" id="31_gd12d"]
@@ -79,6 +77,12 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/shoulder.glb" id="wb_ridge_shoulder"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/double.glb" id="wb_ridge_double"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/coastal.glb" id="wb_ridge_coastal"]
+
+[ext_resource type="PackedScene" path="res://game/trees/silver-spruce.glb" id="silver-spruce"]
+[ext_resource type="PackedScene" path="res://game/trees/ridge-cedar.glb" id="ridge-cedar"]
+[ext_resource type="PackedScene" path="res://game/trees/sun-maple.glb" id="sun-maple"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/park-oak.glb" id="park-oak"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/park-willow.glb" id="park-willow"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e2sn0"]
 albedo_color = Color(0.5803922, 0.7294118, 0.46666667, 1)
@@ -2710,7 +2714,8 @@ transform = Transform3D(15.552182, 0, 6.5428185, 0, 16.872429, 0, -6.5428185, 0,
 metadata/layout_size = Vector3(4.862771, 12.941153, 5.1560783)
 metadata/layout_anchor = Vector3(-75, 0, -47)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_10/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_10/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(0.44961186, 0, 0, 0, 0.767, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_10"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2726,7 +2731,8 @@ transform = Transform3D(-16.069519, 0, 5.142895, 0, 16.872429, 0, -5.142895, 0, 
 metadata/layout_size = Vector3(4.6314607, 12.941153, 4.9871855)
 metadata/layout_anchor = Vector3(-60, 0, -46)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_11/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_11/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_11"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2742,7 +2748,8 @@ transform = Transform3D(-10.80079, 0, 12.962321, 0, 16.872429, 0, -12.962321, 0,
 metadata/layout_size = Vector3(5.4228077, 12.941153, 5.3524375)
 metadata/layout_anchor = Vector3(-48, 0, -48)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_12/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_12/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(0.44399655, 0, 0, 0, 0.767, 0, 0, 0, 0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_12"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2758,7 +2765,8 @@ transform = Transform3D(-11.884024, 0, -3.344516, 0, 12.345679, 0, 3.344516, 0, 
 metadata/layout_size = Vector3(3.3136408, 7.0000005, 3.5916517)
 metadata/layout_anchor = Vector3(-28, 0, -49)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_13/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_13/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(-0.29366601, 0, 0, 0, 0.567, 0, 0, 0, -0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_13"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2774,7 +2782,8 @@ transform = Transform3D(-3.3970785, 0, 11.869104, 0, 12.345679, 0, -11.869104, 0
 metadata/layout_size = Vector3(3.599088, 7.0000005, 3.323274)
 metadata/layout_anchor = Vector3(-11.5, 0, -49.6)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_14/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_14/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.25468379, 0, 0, 0, 0.567, 0, 0, 0, 0.31371361, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_14"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2790,7 +2799,8 @@ transform = Transform3D(15.310832, 0, 7.089238, 0, 16.872429, 0, -7.089238, 0, 1
 metadata/layout_size = Vector3(4.9447603, 12.941153, 5.212421)
 metadata/layout_anchor = Vector3(13, 0, -47)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_15/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_15/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(-0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, -0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_15"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2806,7 +2816,8 @@ transform = Transform3D(7.1569304, 0, -15.279306, 0, 16.872429, 0, 15.279306, 0,
 metadata/layout_size = Vector3(5.219006, 12.941153, 4.954575)
 metadata/layout_anchor = Vector3(24, 0, -46)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_16/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_16/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, 0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_16"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2822,7 +2833,8 @@ transform = Transform3D(12.521944, 0, 11.308394, 0, 16.872429, 0, -11.308394, 0,
 metadata/layout_size = Vector3(5.38311, 12.941153, 5.422618)
 metadata/layout_anchor = Vector3(66, 0, -54)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_17/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_17/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_17"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2838,7 +2850,8 @@ transform = Transform3D(12.171563, 0, 2.06612, 0, 12.345679, 0, -2.06612, 0, 12.
 metadata/layout_size = Vector3(3.0635016, 7.0000005, 3.3924925)
 metadata/layout_anchor = Vector3(63, 0, -46)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_18/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_18/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_18"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2854,7 +2867,8 @@ transform = Transform3D(2.1199672, 0, -12.1623, 0, 12.345679, 0, 12.1623, 0, 2.1
 metadata/layout_size = Vector3(3.4015734, 7.0000005, 3.0746372)
 metadata/layout_anchor = Vector3(74, 0, -49)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_19/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_19/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.567, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_19"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2870,7 +2884,8 @@ transform = Transform3D(-0.3824078, 0, 12.339756, 0, 12.345679, 0, -12.339756, 0
 metadata/layout_size = Vector3(3.0790358, 7.0000005, 2.689755)
 metadata/layout_anchor = Vector3(77, 0, -20)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_20/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_20/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_20"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2886,7 +2901,8 @@ transform = Transform3D(13.908472, 0, 9.551611, 0, 16.872429, 0, -9.551611, 0, 1
 metadata/layout_size = Vector3(5.2479987, 12.941153, 5.3898396)
 metadata/layout_anchor = Vector3(76, 0, 6)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_21/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_21/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(-0.44399655, 0, 0, 0, 0.767, 0, 0, 0, -0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_21"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2902,7 +2918,8 @@ transform = Transform3D(-0.522624, 0, 16.864334, 0, 16.872429, 0, -16.864334, 0,
 metadata/layout_size = Vector3(4.208016, 12.941153, 3.6759984)
 metadata/layout_anchor = Vector3(77, 0, 27)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_22/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_22/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(0.44961186, 0, 0, 0, 0.767, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_22"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2918,7 +2935,8 @@ transform = Transform3D(-0.522624, 0, -16.864334, 0, 16.872429, 0, 16.864334, 0,
 metadata/layout_size = Vector3(4.208016, 12.941153, 3.6759984)
 metadata/layout_anchor = Vector3(-77, 0, -21)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_23/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_23/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_23"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2934,7 +2952,8 @@ transform = Transform3D(-0.3824078, 0, -12.339756, 0, 12.345679, 0, 12.339756, 0
 metadata/layout_size = Vector3(3.0790358, 7.0000005, 2.689755)
 metadata/layout_anchor = Vector3(-77, 0, 8)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_24/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_24/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_24"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2950,7 +2969,8 @@ transform = Transform3D(-0.522624, 0, -16.864334, 0, 16.872429, 0, 16.864334, 0,
 metadata/layout_size = Vector3(4.208016, 12.941153, 3.6759984)
 metadata/layout_anchor = Vector3(-77, 0, 31)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_25/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_25/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_25"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2966,7 +2986,8 @@ transform = Transform3D(-6.943875, 0, -10.207762, 0, 12.345679, 0, 10.207762, 0,
 metadata/layout_size = Vector3(3.941784, 7.0000005, 3.8355255)
 metadata/layout_anchor = Vector3(-65, 0, 48)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_26/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_26/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_26"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2982,7 +3003,8 @@ transform = Transform3D(6.853251, 0, 10.268825, 0, 12.345679, 0, -10.268825, 0, 
 metadata/layout_size = Vector3(3.937551, 7.0000005, 3.826354)
 metadata/layout_anchor = Vector3(-43, 0, 48)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_27/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_27/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(-0.44399655, 0, 0, 0, 0.567, 0, 0, 0, -0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_27"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2998,7 +3020,8 @@ transform = Transform3D(-0.16391046, 0, -12.344591, 0, 12.345679, 0, 12.344591, 
 metadata/layout_size = Vector3(3.0342293, 7.0000005, 2.6376777)
 metadata/layout_anchor = Vector3(-33, 0, 50)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_28/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_28/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(0.44961186, 0, 0, 0, 0.567, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_28"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3014,7 +3037,8 @@ transform = Transform3D(16.723999, 0, 2.2330956, 0, 16.872429, 0, -2.2330956, 0,
 metadata/layout_size = Vector3(4.0621104, 12.941153, 4.5338736)
 metadata/layout_anchor = Vector3(-25, 0, 55)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_29/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_29/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_29"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3030,7 +3054,8 @@ transform = Transform3D(-9.241523, 0, -14.116412, 0, 16.872429, 0, 14.116412, 0,
 metadata/layout_size = Vector3(5.375113, 12.941153, 5.216407)
 metadata/layout_anchor = Vector3(-21, 0, 59)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_30/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_30/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(0.44399655, 0, 0, 0, 0.767, 0, 0, 0, 0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_30"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3046,7 +3071,8 @@ transform = Transform3D(0.074672274, 0, 16.872265, 0, 16.872429, 0, -16.872265, 
 metadata/layout_size = Vector3(4.1156745, 12.941153, 3.5688152)
 metadata/layout_anchor = Vector3(-11, 0, 59)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_31/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_31/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(-0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, -0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_31"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3062,7 +3088,8 @@ transform = Transform3D(-7.021408, 0, 15.342056, 0, 16.872429, 0, -15.342056, 0,
 metadata/layout_size = Vector3(5.205734, 12.941153, 4.9348483)
 metadata/layout_anchor = Vector3(2, 0, 58.3)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_32/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_32/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.767, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_32"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3078,7 +3105,8 @@ transform = Transform3D(9.307435, 0, 8.110946, 0, 12.345679, 0, -8.110946, 0, 9.
 metadata/layout_size = Vector3(3.9296556, 7.0000005, 3.9686084)
 metadata/layout_anchor = Vector3(7, 0, 54.5)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_33/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_33/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(-0.44399655, 0, 0, 0, 0.567, 0, 0, 0, -0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_33"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3094,7 +3122,8 @@ transform = Transform3D(-4.642674, 0, -16.221111, 0, 16.872429, 0, 16.221111, 0,
 metadata/layout_size = Vector3(4.9187536, 12.941153, 4.541808)
 metadata/layout_anchor = Vector3(11.6, 0, 52.8)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_34/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_34/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, 0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_34"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3110,7 +3139,8 @@ transform = Transform3D(9.449556, 0, -7.9449153, 0, 12.345679, 0, 7.9449153, 0, 
 metadata/layout_size = Vector3(3.9192185, 7.0000005, 3.9682033)
 metadata/layout_anchor = Vector3(37, 0, 54)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_35/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_35/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(-0.29366601, 0, 0, 0, 0.567, 0, 0, 0, -0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_35"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3126,7 +3156,8 @@ transform = Transform3D(-11.336825, 0, 4.887965, 0, 12.345679, 0, -4.887965, 0, 
 metadata/layout_size = Vector3(3.5735443, 7.0000005, 3.783492)
 metadata/layout_anchor = Vector3(53, 0, 56)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_36/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_36/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(0.44399655, 0, 0, 0, 0.567, 0, 0, 0, 0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_36"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3142,7 +3173,8 @@ transform = Transform3D(4.8377438, 0, 11.358347, 0, 12.345679, 0, -11.358347, 0,
 metadata/layout_size = Vector3(3.7781532, 7.0000005, 3.5658696)
 metadata/layout_anchor = Vector3(64, 0, 55)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_37/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_37/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.567, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_37"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3158,7 +3190,8 @@ transform = Transform3D(15.310832, 0, 7.089238, 0, 16.872429, 0, -7.089238, 0, 1
 metadata/layout_size = Vector3(4.9447603, 12.941153, 5.212421)
 metadata/layout_anchor = Vector3(13, 0, -29.2)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_38/Art" instance=ExtResource("27_nn7l7")]
+[node name="VillageGreenTree" type="Node3D" parent="Trees/Tree_38" instance=ExtResource("park-oak")]
+transform = Transform3D(0.96891242, 0, -0.24740396, 0, 1, 0, 0.24740396, 0, 0.96891242, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_38"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3174,7 +3207,8 @@ transform = Transform3D(-6.7620897, 0, 10.329082, 0, 12.345679, 0, -10.329082, 0
 metadata/layout_size = Vector3(3.9330091, 7.0000005, 3.8168828)
 metadata/layout_anchor = Vector3(27.4, 0, -20.4)
 
-[node name="tree-small2" type="Node3D" parent="Trees/ParkBenchTree/Art" instance=ExtResource("28_cibgi")]
+[node name="VillageGreenTree" type="Node3D" parent="Trees/ParkBenchTree" instance=ExtResource("park-willow")]
+transform = Transform3D(0.85252452, 0, 0.52268723, 0, 1, 0, -0.52268723, 0, 0.85252452, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/ParkBenchTree"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3190,7 +3224,8 @@ transform = Transform3D(16.723999, 0, -2.2330956, 0, 16.872429, 0, 2.2330956, 0,
 metadata/layout_size = Vector3(4.0621104, 12.941153, 4.5338736)
 metadata/layout_anchor = Vector3(25, 0, -27)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_40/Art" instance=ExtResource("27_nn7l7")]
+[node name="VillageGreenTree" type="Node3D" parent="Trees/Tree_40" instance=ExtResource("park-oak")]
+transform = Transform3D(-0.80462421, 0, -0.38036809, 0, 0.89, 0, 0.38036809, 0, -0.80462421, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_40"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3206,7 +3241,8 @@ transform = Transform3D(-6.578186, 0, -10.447166, 0, 12.345679, 0, 10.447166, 0,
 metadata/layout_size = Vector3(3.923002, 7.0000005, 3.7970445)
 metadata/layout_anchor = Vector3(23, 0, 22)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_41/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_41/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(-0.25468379, 0, 0, 0, 0.567, 0, 0, 0, -0.31371361, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_41"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3222,7 +3258,8 @@ transform = Transform3D(-11.647552, 0, 12.207105, 0, 16.872429, 0, -12.207105, 0
 metadata/layout_size = Vector3(5.417485, 12.941153, 5.3992686)
 metadata/layout_anchor = Vector3(-22.8, 0, 25)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_42/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_42/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, 0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_42"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3238,7 +3275,8 @@ transform = Transform3D(-16.871769, 0, 0.14934309, 0, 16.872429, 0, -0.14934309,
 metadata/layout_size = Vector3(3.5868556, 12.941153, 4.1312675)
 metadata/layout_anchor = Vector3(-22, 0, -26)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_43/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_43/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(-0.037827842, 0, 0, 0, 0.098491172, 0, 0, 0, -0.041708701, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_43"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3254,7 +3292,8 @@ transform = Transform3D(-16.74311, 0, -2.0849788, 0, 16.872429, 0, 2.0849788, 0,
 metadata/layout_size = Vector3(4.03014, 12.941153, 4.507347)
 metadata/layout_anchor = Vector3(-65.8, 0, -2.4)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Plot2DrivewayTree/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Plot2DrivewayTree/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(0.44961186, 0, 0, 0, 0.767, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Plot2DrivewayTree"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)

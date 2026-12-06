@@ -1,4 +1,4 @@
-[gd_scene load_steps=77 format=3]
+[gd_scene load_steps=79 format=3]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/ramp.glb" id="ramp"]
 
@@ -6,7 +6,9 @@
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/rail-low.glb" id="rail"]
 
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-small.glb" id="tree"]
+[ext_resource type="PackedScene" path="res://game/trees/silver-spruce.glb" id="silver-spruce"]
+[ext_resource type="PackedScene" path="res://game/trees/ridge-cedar.glb" id="ridge-cedar"]
+[ext_resource type="PackedScene" path="res://game/trees/sun-maple.glb" id="sun-maple"]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/plant_bushSmall.glb" id="bush"]
 
@@ -756,10 +758,10 @@ shape = SubResource("Shape9")
 [node name="Mesh" type="MeshInstance3D" parent="Landscape/PlanterBack"]
 mesh = SubResource("Mesh16")
 
-[node name="Tree1" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree1" parent="Landscape" instance=ExtResource("sun-maple")]
 position = Vector3(-29, 0, 18)
 rotation = Vector3(0, 0, 0)
-scale = Vector3(7.5, 7.5, 7.5)
+scale = Vector3(2.08436, 4.2525, 2.51943)
 
 [node name="TreeTrunk1" type="StaticBody3D" parent="Landscape"]
 position = Vector3(-29, 0.6, 18)
@@ -767,10 +769,10 @@ position = Vector3(-29, 0.6, 18)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk1"]
 shape = SubResource("Shape10")
 
-[node name="Tree2" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree2" parent="Landscape" instance=ExtResource("ridge-cedar")]
 position = Vector3(-30, 0, 8)
 rotation = Vector3(0, 0.9, 0)
-scale = Vector3(8.5, 8.5, 8.5)
+scale = Vector3(4.11822, 4.8195, 4.07501)
 
 [node name="TreeTrunk2" type="StaticBody3D" parent="Landscape"]
 position = Vector3(-30, 0.6, 8)
@@ -778,10 +780,10 @@ position = Vector3(-30, 0.6, 8)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk2"]
 shape = SubResource("Shape10")
 
-[node name="Tree3" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree3" parent="Landscape" instance=ExtResource("sun-maple")]
 position = Vector3(-30, 0, -6)
 rotation = Vector3(0, 1.8, 0)
-scale = Vector3(9.5, 9.5, 9.5)
+scale = Vector3(2.64019, 5.3865, 3.19128)
 
 [node name="TreeTrunk3" type="StaticBody3D" parent="Landscape"]
 position = Vector3(-30, 0.6, -6)
@@ -789,10 +791,10 @@ position = Vector3(-30, 0.6, -6)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk3"]
 shape = SubResource("Shape10")
 
-[node name="Tree4" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree4" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(-30, 0, -19)
 rotation = Vector3(0, 2.7, 0)
-scale = Vector3(7.5, 7.5, 7.5)
+scale = Vector3(3.67968, 4.2525, 4.44045)
 
 [node name="TreeTrunk4" type="StaticBody3D" parent="Landscape"]
 position = Vector3(-30, 0.6, -19)
@@ -800,10 +802,10 @@ position = Vector3(-30, 0.6, -19)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk4"]
 shape = SubResource("Shape10")
 
-[node name="Tree5" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree5" parent="Landscape" instance=ExtResource("sun-maple")]
 position = Vector3(-21, 0, -23)
 rotation = Vector3(0, 3.6, 0)
-scale = Vector3(8.5, 8.5, 8.5)
+scale = Vector3(2.36228, 4.8195, 2.85536)
 
 [node name="TreeTrunk5" type="StaticBody3D" parent="Landscape"]
 position = Vector3(-21, 0.6, -23)
@@ -811,10 +813,10 @@ position = Vector3(-21, 0.6, -23)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk5"]
 shape = SubResource("Shape10")
 
-[node name="Tree6" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree6" parent="Landscape" instance=ExtResource("ridge-cedar")]
 position = Vector3(-10, 0, -24)
 rotation = Vector3(0, 4.5, 0)
-scale = Vector3(9.5, 9.5, 9.5)
+scale = Vector3(4.60271, 5.3865, 4.55443)
 
 [node name="TreeTrunk6" type="StaticBody3D" parent="Landscape"]
 position = Vector3(-10, 0.6, -24)
@@ -822,10 +824,10 @@ position = Vector3(-10, 0.6, -24)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk6"]
 shape = SubResource("Shape10")
 
-[node name="Tree7" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree7" parent="Landscape" instance=ExtResource("sun-maple")]
 position = Vector3(10, 0, -24)
 rotation = Vector3(0, 5.4, 0)
-scale = Vector3(7.5, 7.5, 7.5)
+scale = Vector3(2.08436, 4.2525, 2.51943)
 
 [node name="TreeTrunk7" type="StaticBody3D" parent="Landscape"]
 position = Vector3(10, 0.6, -24)
@@ -833,10 +835,10 @@ position = Vector3(10, 0.6, -24)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk7"]
 shape = SubResource("Shape10")
 
-[node name="Tree8" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree8" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(21, 0, -24)
 rotation = Vector3(0, 6.3, 0)
-scale = Vector3(8.5, 8.5, 8.5)
+scale = Vector3(4.1703, 4.8195, 5.03251)
 
 [node name="TreeTrunk8" type="StaticBody3D" parent="Landscape"]
 position = Vector3(21, 0.6, -24)
@@ -844,10 +846,10 @@ position = Vector3(21, 0.6, -24)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk8"]
 shape = SubResource("Shape10")
 
-[node name="Tree9" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree9" parent="Landscape" instance=ExtResource("sun-maple")]
 position = Vector3(30, 0, -18)
 rotation = Vector3(0, 7.2, 0)
-scale = Vector3(9.5, 9.5, 9.5)
+scale = Vector3(2.64019, 5.3865, 3.19128)
 
 [node name="TreeTrunk9" type="StaticBody3D" parent="Landscape"]
 position = Vector3(30, 0.6, -18)
@@ -855,10 +857,10 @@ position = Vector3(30, 0.6, -18)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk9"]
 shape = SubResource("Shape10")
 
-[node name="Tree10" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree10" parent="Landscape" instance=ExtResource("ridge-cedar")]
 position = Vector3(30, 0, -7)
 rotation = Vector3(0, 8.1, 0)
-scale = Vector3(7.5, 7.5, 7.5)
+scale = Vector3(3.63372, 4.2525, 3.5956)
 
 [node name="TreeTrunk10" type="StaticBody3D" parent="Landscape"]
 position = Vector3(30, 0.6, -7)
@@ -866,10 +868,10 @@ position = Vector3(30, 0.6, -7)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk10"]
 shape = SubResource("Shape10")
 
-[node name="Tree11" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree11" parent="Landscape" instance=ExtResource("sun-maple")]
 position = Vector3(30, 0, 5)
 rotation = Vector3(0, 9, 0)
-scale = Vector3(8.5, 8.5, 8.5)
+scale = Vector3(2.36228, 4.8195, 2.85536)
 
 [node name="TreeTrunk11" type="StaticBody3D" parent="Landscape"]
 position = Vector3(30, 0.6, 5)
@@ -877,10 +879,10 @@ position = Vector3(30, 0.6, 5)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk11"]
 shape = SubResource("Shape10")
 
-[node name="Tree12" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree12" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(30, 0, 19)
 rotation = Vector3(0, 9.9, 0)
-scale = Vector3(9.5, 9.5, 9.5)
+scale = Vector3(4.66092, 5.3865, 5.62456)
 
 [node name="TreeTrunk12" type="StaticBody3D" parent="Landscape"]
 position = Vector3(30, 0.6, 19)
@@ -888,10 +890,10 @@ position = Vector3(30, 0.6, 19)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk12"]
 shape = SubResource("Shape10")
 
-[node name="Tree13" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree13" parent="Landscape" instance=ExtResource("sun-maple")]
 position = Vector3(23, 0, 23)
 rotation = Vector3(0, 10.8, 0)
-scale = Vector3(7.5, 7.5, 7.5)
+scale = Vector3(2.08436, 4.2525, 2.51943)
 
 [node name="TreeTrunk13" type="StaticBody3D" parent="Landscape"]
 position = Vector3(23, 0.6, 23)
@@ -899,10 +901,10 @@ position = Vector3(23, 0.6, 23)
 [node name="Collision" type="CollisionShape3D" parent="Landscape/TreeTrunk13"]
 shape = SubResource("Shape10")
 
-[node name="Tree14" parent="Landscape" instance=ExtResource("tree")]
+[node name="Tree14" parent="Landscape" instance=ExtResource("ridge-cedar")]
 position = Vector3(-21, 0, 24)
 rotation = Vector3(0, 11.700000000000001, 0)
-scale = Vector3(8.5, 8.5, 8.5)
+scale = Vector3(4.11822, 4.8195, 4.07501)
 
 [node name="TreeTrunk14" type="StaticBody3D" parent="Landscape"]
 position = Vector3(-21, 0.6, 24)
@@ -1269,90 +1271,90 @@ position = Vector3(-40.5, -0.27, 0)
 mesh = SubResource("BackdropGrassMesh")
 cast_shadow = 0
 
-[node name="BackdropTree1" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree1" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(-63.8, -0.07, 2)
 rotation = Vector3(0, 0, 0)
-scale = Vector3(11, 11, 11)
+scale = Vector3(5.39686, 6.237, 6.51265)
 
-[node name="BackdropTree2" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree2" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(-65, -0.07, -17)
 rotation = Vector3(0, 0.71, 0)
-scale = Vector3(12.8, 12.8, 12.8)
+scale = Vector3(6.27998, 7.2576, 7.57836)
 
-[node name="BackdropTree3" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree3" parent="Landscape" instance=ExtResource("ridge-cedar")]
 position = Vector3(-36, -0.07, -29)
 rotation = Vector3(0, 1.42, 0)
-scale = Vector3(14.6, 14.6, 14.6)
+scale = Vector3(7.07364, 8.2782, 6.99944)
 
-[node name="BackdropTree4" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree4" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(-26, -0.07, -32)
 rotation = Vector3(0, 2.13, 0)
-scale = Vector3(16.4, 16.4, 16.4)
+scale = Vector3(8.04623, 9.2988, 9.70977)
 
-[node name="BackdropTree5" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree5" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(-18, -0.07, -28)
 rotation = Vector3(0, 2.84, 0)
-scale = Vector3(11, 11, 11)
+scale = Vector3(5.39686, 6.237, 6.51265)
 
-[node name="BackdropTree6" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree6" parent="Landscape" instance=ExtResource("ridge-cedar")]
 position = Vector3(-13, -0.07, -36)
 rotation = Vector3(0, 3.55, 0)
-scale = Vector3(12.8, 12.8, 12.8)
+scale = Vector3(6.20155, 7.2576, 6.13649)
 
-[node name="BackdropTree7" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree7" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(-5, -0.07, -34)
 rotation = Vector3(0, 4.26, 0)
-scale = Vector3(14.6, 14.6, 14.6)
+scale = Vector3(7.16311, 8.2782, 8.64407)
 
-[node name="BackdropTree8" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree8" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(4, -0.07, -33)
 rotation = Vector3(0, 4.97, 0)
-scale = Vector3(16.4, 16.4, 16.4)
+scale = Vector3(8.04623, 9.2988, 9.70977)
 
-[node name="BackdropTree9" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree9" parent="Landscape" instance=ExtResource("ridge-cedar")]
 position = Vector3(12, -0.07, -30)
 rotation = Vector3(0, 5.68, 0)
-scale = Vector3(11, 11, 11)
+scale = Vector3(5.32946, 6.237, 5.27355)
 
-[node name="BackdropTree10" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree10" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(20, -0.07, -35)
 rotation = Vector3(0, 6.39, 0)
-scale = Vector3(12.8, 12.8, 12.8)
+scale = Vector3(6.27998, 7.2576, 7.57836)
 
-[node name="BackdropTree11" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree11" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(30, -0.07, -31)
 rotation = Vector3(0, 7.1, 0)
-scale = Vector3(14.6, 14.6, 14.6)
+scale = Vector3(7.16311, 8.2782, 8.64407)
 
-[node name="BackdropTree12" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree12" parent="Landscape" instance=ExtResource("ridge-cedar")]
 position = Vector3(66, -0.07, -26)
 rotation = Vector3(0, 7.81, 0)
-scale = Vector3(16.4, 16.4, 16.4)
+scale = Vector3(7.94574, 9.2988, 7.86238)
 
-[node name="BackdropTree13" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree13" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(68, -0.07, -16)
 rotation = Vector3(0, 8.52, 0)
-scale = Vector3(11, 11, 11)
+scale = Vector3(5.39686, 6.237, 6.51265)
 
-[node name="BackdropTree14" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree14" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(67, -0.07, 8)
 rotation = Vector3(0, 9.23, 0)
-scale = Vector3(12.8, 12.8, 12.8)
+scale = Vector3(6.27998, 7.2576, 7.57836)
 
-[node name="BackdropTree15" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree15" parent="Landscape" instance=ExtResource("ridge-cedar")]
 position = Vector3(-64.3, -0.07, 14)
 rotation = Vector3(0, 9.94, 0)
-scale = Vector3(14.6, 14.6, 14.6)
+scale = Vector3(7.07364, 8.2782, 6.99944)
 
-[node name="BackdropTree16" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree16" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(-68, -0.07, -9)
 rotation = Vector3(0, 10.65, 0)
-scale = Vector3(16.4, 16.4, 16.4)
+scale = Vector3(8.04623, 9.2988, 9.70977)
 
-[node name="BackdropTree17" parent="Landscape" instance=ExtResource("tree")]
+[node name="BackdropTree17" parent="Landscape" instance=ExtResource("silver-spruce")]
 position = Vector3(74, -0.07, -9)
 rotation = Vector3(0, 11.36, 0)
-scale = Vector3(11, 11, 11)
+scale = Vector3(5.39686, 6.237, 6.51265)
 
 [node name="PoolCourt" type="Node3D" parent="."]
 
