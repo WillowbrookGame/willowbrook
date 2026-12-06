@@ -73,13 +73,16 @@ func _test() -> void:
 	for issue in failures:
 		push_error(issue)
 	if failures.is_empty():
-		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision, 30 editable sign faces, and decorative skyline.")
+		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision, 27 shared sign faces and the custom garden sign, and decorative skyline.")
 	quit(0 if failures.is_empty() else 1)
 
 
 func _check_sign_kit(scenery: Node) -> void:
 	var art := scenery.find_children("SignArt", "Node3D", true, false)
-	_check(art.size() == 30, "All 30 Town sign faces should instance the authored sign kit")
+	_check(art.size() == 27, "Expected 27 live shared sign faces; found %s" % art.size())
+	var garden := scenery.get_node("NurseryAndGarden/CommunityGarden") as Node3D
+	var plaque := scenery.get_node("NurseryAndGarden/Sign_CommunityGarden/Label3D1") as Label3D
+	_check(garden.scene_file_path.ends_with("/community-garden.glb") and plaque.text == "COMMUNITY GARDEN", "The garden kit supplies its own plaque with editable lettering")
 	for sign: Node3D in art:
 		_check(sign.scene_file_path.begins_with("res://game/town_assets/willowbrook-signs/"), "Expected standalone editable sign art at " + str(sign.get_path()))
 		_check(sign.find_children("*", "CollisionObject3D", true, false).is_empty()

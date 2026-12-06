@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-community-garden/community-garden.glb" id="wb_community_garden"]
 [ext_resource type="PackedScene" path="res://game/skatepark/skate_town_entrance.tscn" id="skate_entry"]
 [ext_resource type="PackedScene" path="res://game/skatepark/town_street_rail.tscn" id="town_street_rail"]
 [ext_resource type="PackedScene" path="res://game/skatepark/concrete_grind_ledge.tscn" id="town_street_ledge"]
@@ -42,8 +43,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/plant_bushSmall.glb" id="32_v3jmx"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/pot_small.glb" id="33_bqk2h"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_yellowA.glb" id="34_d1aap"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/crops_leafsStageB.glb" id="35_qj12x"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/crops_wheatStageA.glb" id="36_fv4e6"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/slide_A.gltf" id="37_gyrud"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/swing_A_small.gltf" id="38_qsbxf"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/seesaw_small.gltf" id="39_2menl"]
@@ -788,49 +787,13 @@ size = Vector3(0.85, 0.7, 0.85)
 [sub_resource type="BoxShape3D" id="BoxShape3D_flqcb"]
 size = Vector3(0.85, 0.7, 0.85)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_x1twb"]
-albedo_color = Color(0.77254903, 0.73333335, 0.5294118, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_5t1k4"]
-size = Vector3(11, 0.06, 9)
-
-[sub_resource type="BoxMesh" id="BoxMesh_cujtk"]
-size = Vector3(2.8, 0.08, 4.5)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gcvmw"]
 albedo_color = Color(0.4509804, 0.32941177, 0.21568628, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_egi36"]
-size = Vector3(0.19, 1.92, 0.2)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_t4hkj"]
 albedo_color = Color(0.64705884, 0.5058824, 0.34901962, 1)
 
-[sub_resource type="BoxMesh" id="BoxMesh_70prh"]
-size = Vector3(0.235, 0.14, 0.235)
-
-[sub_resource type="BoxMesh" id="BoxMesh_jmnh8"]
-size = Vector3(0.19, 1.92, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_iyh3k"]
-size = Vector3(0.235, 0.14, 0.235)
-
-[sub_resource type="BoxMesh" id="BoxMesh_b5y2y"]
-size = Vector3(4.46, 0.065, 0.135)
-
-[sub_resource type="BoxMesh" id="BoxMesh_slb2v"]
-size = Vector3(4.46, 0.065, 0.135)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_58kh6"]
-albedo_color = Color(0.59607846, 0.44313726, 0.30588236, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_mmhos"]
-size = Vector3(2.2, 0.38, 5.2)
-
 [sub_resource type="BoxShape3D" id="BoxShape3D_fwcop"]
-size = Vector3(2.2, 0.38, 5.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_04spw"]
 size = Vector3(2.2, 0.38, 5.2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_8xmc3"]
@@ -3116,12 +3079,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("BoxShape3D_2jlnp")
 
 [node name="Tree_34" type="Node3D" parent="Trees"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0, 53)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.6, 0, 52.8)
 
 [node name="Art" type="Node3D" parent="Trees/Tree_34"]
 transform = Transform3D(-4.642674, 0, -16.221111, 0, 16.872429, 0, 16.221111, 0, -4.642674, 0, 0, 0)
 metadata/layout_size = Vector3(4.9187536, 12.941153, 4.541808)
-metadata/layout_anchor = Vector3(17, 0, 53)
+metadata/layout_anchor = Vector3(11.6, 0, 52.8)
 
 [node name="tree-large2" type="Node3D" parent="Trees/Tree_34/Art" instance=ExtResource("27_nn7l7")]
 
@@ -3612,68 +3575,23 @@ metadata/layout_anchor = Vector3(-21, 1.39, 53.9)
 
 [node name="flower_yellowA2" type="Node3D" parent="NurseryAndGarden/FlowerYellowA31" instance=ExtResource("34_d1aap")]
 
-[node name="CommunityGarden" type="MeshInstance3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.03, 49)
-material_override = SubResource("StandardMaterial3D_x1twb")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_5t1k4")
-
-[node name="MeshInstance3D33" type="MeshInstance3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.05, 43.5)
-material_override = SubResource("StandardMaterial3D_4wj84")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_cujtk")
+[node name="CommunityGarden" parent="NurseryAndGarden" instance=ExtResource("wb_community_garden")]
+position = Vector3(20, 0, 49)
 
 [node name="Sign_CommunityGarden" type="Node3D" parent="NurseryAndGarden"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 17.2, 1.63, 44.7)
-
-[node name="SignArt" parent="NurseryAndGarden/Sign_CommunityGarden" instance=ExtResource("wb_sign_civic")]
-scale = Vector3(4.4, 0.62, 0.1)
+position = Vector3(17.2, 1.63, 44.7)
+rotation = Vector3(0, 3.14159265, 0)
 
 [node name="Label3D1" type="Label3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
-pixel_size = 0.005202299
+position = Vector3(0, 0, 0.2)
+pixel_size = 0.00445
 modulate = Color(1, 0.9490196, 0.7921569, 1)
 text = "COMMUNITY GARDEN"
 font_size = 58
-outline_size = 4
-
-[node name="PlaquePostLeft" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.584, -0.69, -0.103)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-mesh = SubResource("BoxMesh_egi36")
-
-[node name="PostCap" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden/PlaquePostLeft"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
-material_override = SubResource("StandardMaterial3D_t4hkj")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_70prh")
-
-[node name="PlaquePostRight" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.584, -0.69, -0.103)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-mesh = SubResource("BoxMesh_jmnh8")
-
-[node name="PostCap" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden/PlaquePostRight"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
-material_override = SubResource("StandardMaterial3D_t4hkj")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_iyh3k")
-
-[node name="CrownRail" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.315, -0.012)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_b5y2y")
-
-[node name="BottomRail" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.315, -0.012)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_slb2v")
+outline_size = 3
 
 [node name="GardenWateringMarker" type="Label3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 1.15, 47.4)
+position = Vector3(20, 1.15, 47.4)
 pixel_size = 0.008
 billboard = 1
 modulate = Color(0.9647059, 0.9607843, 0.6666667, 1)
@@ -3681,67 +3599,21 @@ text = "WATER HERE"
 font_size = 46
 outline_size = 10
 
-[node name="RaisedGardenBed_0" type="MeshInstance3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0.19, 49)
-material_override = SubResource("StandardMaterial3D_58kh6")
-mesh = SubResource("BoxMesh_mmhos")
+[node name="RaisedGardenBed_0" type="Node3D" parent="NurseryAndGarden"]
+position = Vector3(17, 0.19, 49)
 
 [node name="SolidBody" type="StaticBody3D" parent="NurseryAndGarden/RaisedGardenBed_0"]
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="NurseryAndGarden/RaisedGardenBed_0/SolidBody"]
 shape = SubResource("BoxShape3D_fwcop")
 
-[node name="Crop1" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0"]
-transform = Transform3D(3.2102437, 0, 0, 0, 3.2102437, 0, 0, 0, 3.2102437, 0, 0.3705122, -2)
-metadata/layout_size = Vector3(1.25, 2.173575, 1.25)
-metadata/layout_anchor = Vector3(17, 0.4, 47)
-
-[node name="crops_leafsStageB2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0/Crop1" instance=ExtResource("35_qj12x")]
-
-[node name="Crop2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0"]
-transform = Transform3D(5.5853114, 0, 4.057966, 0, 6.9038243, 0, -4.057966, 0, 5.5853114, 0.13955307, 0.5551912, -0.10139084)
-metadata/layout_size = Vector3(1.6233407, 2.0193686, 1.6568836)
-metadata/layout_anchor = Vector3(17, 0.4, 49)
-
-[node name="flower_redA2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0/Crop2" instance=ExtResource("30_nkoxv")]
-
-[node name="Crop3" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0"]
-transform = Transform3D(0.7158368, 0, 2.2031195, 0, 2.3164968, 0, -2.2031195, 0, 0.7158368, 0, 0.32582486, 2)
-metadata/layout_size = Vector3(1.3704027, 0.7758775, 1.5085844)
-metadata/layout_anchor = Vector3(17, 0.4, 51)
-
-[node name="crops_wheatStageA2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0/Crop3" instance=ExtResource("36_fv4e6")]
-
-[node name="RaisedGardenBed_1" type="MeshInstance3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.19, 49)
-material_override = SubResource("StandardMaterial3D_58kh6")
-mesh = SubResource("BoxMesh_04spw")
+[node name="RaisedGardenBed_1" type="Node3D" parent="NurseryAndGarden"]
+position = Vector3(23, 0.19, 49)
 
 [node name="SolidBody" type="StaticBody3D" parent="NurseryAndGarden/RaisedGardenBed_1"]
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="NurseryAndGarden/RaisedGardenBed_1/SolidBody"]
 shape = SubResource("BoxShape3D_8xmc3")
-
-[node name="Crop1" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1"]
-transform = Transform3D(6.9038243, 0, 0, 0, 6.9038243, 0, 0, 0, 6.9038243, 0.1724968, 0.5551912, -2)
-metadata/layout_size = Vector3(1.0983814, 1.6741773, 1.25)
-metadata/layout_anchor = Vector3(23, 0.4, 47)
-
-[node name="flower_purpleA2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1/Crop1" instance=ExtResource("31_gd12d")]
-
-[node name="Crop2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1"]
-transform = Transform3D(2.5971417, 0, 1.8869339, 0, 3.2102437, 0, -1.8869339, 0, 2.5971417, 0, 0.3705122, 0)
-metadata/layout_size = Vector3(1.7460028, 2.173575, 1.7460028)
-metadata/layout_anchor = Vector3(23, 0.4, 49)
-
-[node name="crops_leafsStageB2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1/Crop2" instance=ExtResource("35_qj12x")]
-
-[node name="Crop3" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1"]
-transform = Transform3D(2.133399, 0, 6.5659275, 0, 6.9038243, 0, -6.5659275, 0, 2.133399, 0.053304672, 0.5551912, 1.8359451)
-metadata/layout_size = Vector3(1.5282391, 1.3289862, 1.4308939)
-metadata/layout_anchor = Vector3(23, 0.4, 51)
-
-[node name="flower_yellowA2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1/Crop3" instance=ExtResource("34_d1aap")]
 
 [node name="FlowerYellowA38" type="Node3D" parent="NurseryAndGarden"]
 transform = Transform3D(4.4184475, 0, 0, 0, 4.4184475, 0, 0, 0, 4.4184475, 8.110398, 0.2709224, -29)
