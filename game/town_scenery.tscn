@@ -20,7 +20,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/arcade-machine.glb" id="9_ycl6u"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/claw-machine.glb" id="10_28wc5"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/vending-machine.glb" id="11_ji03x"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-e.glb" id="12_yp2oy"]
+[ext_resource type="PackedScene" path="res://game/library/exterior_art/willow-library.glb" id="12_yp2oy"]
 [ext_resource type="PackedScene" path="res://game/cafe/exterior_art/sunny-cafe.glb" id="13_kyc1k"]
 [ext_resource type="PackedScene" path="res://game/store/exterior_art/town-store.glb" id="14_blq6x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-f.glb" id="15_aa63m"]
@@ -68,7 +68,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/arena.glb" id="wb_sign_arena"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/bank.glb" id="wb_sign_bank"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="wb_sign_civic"]
-[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/library.glb" id="wb_sign_library"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/marine.glb" id="wb_sign_marine"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/notice.glb" id="wb_sign_notice"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/salon.glb" id="wb_sign_salon"]
@@ -146,6 +145,27 @@ size = Vector3(9.88, 3, 7.34)
 
 [sub_resource type="FontVariation" id="FontVariation_dclnq"]
 variation_embolden = 0.45
+
+[sub_resource type="BoxShape3D" id="LibraryUpperWalls"]
+size = Vector3(10, 2.34, 5.94)
+
+[sub_resource type="BoxShape3D" id="LibrarySkylight"]
+size = Vector3(4.92, 1.155, 2.23)
+
+[sub_resource type="BoxShape3D" id="LibraryParapetFrontBack"]
+size = Vector3(10.33, 0.512, 0.22)
+
+[sub_resource type="BoxShape3D" id="LibraryParapetSides"]
+size = Vector3(0.22, 0.512, 5.97)
+
+[sub_resource type="BoxShape3D" id="LibraryPediment"]
+size = Vector3(2.95, 1.22, 0.36)
+
+[sub_resource type="BoxShape3D" id="LibraryReturnBox"]
+size = Vector3(0.74, 1.31, 0.6)
+
+[sub_resource type="BoxShape3D" id="LibraryStonePlanter"]
+size = Vector3(0.65, 0.6, 0.49)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_qp4h4"]
 size = Vector3(9.924462, 3.4, 5.5286407)
@@ -1447,27 +1467,72 @@ shape = SubResource("BoxShape3D_5tlmf")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.67, 0, -21.8374)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/WillowLibrary"]
-transform = Transform3D(-6.65, 0, -5.8136146e-07, 0, 6.65, 0, 5.8136146e-07, 0, -6.65, 0, 0, 0)
-metadata/layout_size = Vector3(10.906002, 5.9384503, 6.70248)
+metadata/layout_size = Vector3(10.448, 6.938, 7.394)
 metadata/layout_anchor = Vector3(-14.67, 0, -21.8374)
 
-[node name="building-e2" type="Node3D" parent="ShopsAndLots/WillowLibrary/Art" instance=ExtResource("12_yp2oy")]
+[node name="WillowLibraryOriginal" parent="ShopsAndLots/WillowLibrary/Art" instance=ExtResource("12_yp2oy")]
 
-[node name="FlushFasciaPlate" type="Node3D" parent="ShopsAndLots/WillowLibrary/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -0.195, 0.351, -0.35950002)
-
-[node name="SignArt" parent="ShopsAndLots/WillowLibrary/Art/FlushFasciaPlate" instance=ExtResource("wb_sign_library")]
-scale = Vector3(0.54, 0.083, 0.009)
-
-[node name="PlateLettering" type="Label3D" parent="ShopsAndLots/WillowLibrary/Art/FlushFasciaPlate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.0063)
-pixel_size = 0.00069
+[node name="LibraryLettering" type="Label3D" parent="ShopsAndLots/WillowLibrary/Art"]
+position = Vector3(-1.33, 3.35, 2.99)
+pixel_size = 0.00705
 double_sided = false
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "WILLOW LIBRARY"
+modulate = Color(1, 0.91, 0.73, 1)
+text = "W I L L O W   L I B R A R Y"
 font = SubResource("FontVariation_dclnq")
-font_size = 64
+font_size = 39
 outline_size = 0
+
+[node name="BookDropLettering" type="Label3D" parent="ShopsAndLots/WillowLibrary/Art"]
+position = Vector3(4.21, 1.14, 3.807)
+pixel_size = 0.0035
+double_sided = false
+modulate = Color(1, 0.91, 0.73, 1)
+text = "BOOK RETURN"
+font = SubResource("FontVariation_dclnq")
+font_size = 20
+outline_size = 0
+
+[node name="ExteriorSolids" type="StaticBody3D" parent="ShopsAndLots/WillowLibrary"]
+
+[node name="RoofAndUpperWalls" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(0, 4.57, -0.36)
+shape = SubResource("LibraryUpperWalls")
+
+[node name="Clerestory" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(1.75, 6.3175, -1.31)
+shape = SubResource("LibrarySkylight")
+
+[node name="FrontParapet" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(0, 5.997, 2.585)
+shape = SubResource("LibraryParapetFrontBack")
+
+[node name="BackParapet" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(0, 5.997, -3.305)
+shape = SubResource("LibraryParapetFrontBack")
+
+[node name="LeftParapet" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(-5.045, 5.997, -0.36)
+shape = SubResource("LibraryParapetSides")
+
+[node name="RightParapet" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(5.045, 5.997, -0.36)
+shape = SubResource("LibraryParapetSides")
+
+[node name="FrontPediment" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(-1.33, 5.84, 2.757)
+shape = SubResource("LibraryPediment")
+
+[node name="BookReturn" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(4.21, 0.655, 3.52)
+shape = SubResource("LibraryReturnBox")
+
+[node name="LeftGardenTrough" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(-4.61, 0.3, 2.905)
+shape = SubResource("LibraryStonePlanter")
+
+[node name="RightGardenTrough" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(2.29, 0.3, 2.905)
+shape = SubResource("LibraryStonePlanter")
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/WillowLibrary"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.40691948)
