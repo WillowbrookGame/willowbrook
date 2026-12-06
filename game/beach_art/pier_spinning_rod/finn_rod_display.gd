@@ -3,6 +3,8 @@ extends Node
 # Kenney has one mitten-shaped hand mesh at the end of this arm bone.
 const HAND_CENTER := Vector3(-.209,.017,-.042)
 const GRIP_POINT := Vector3(0,.075,0)
+# Pull the grip to the inside of the right forearm in FinnDisplay space.
+const INBOARD_GRIP_OFFSET := Vector3(0,0,-.23)
 
 var _display: Node3D
 var _rig: Skeleton3D
@@ -35,7 +37,7 @@ func bind(display: Node3D) -> void:
 func hand_world() -> Vector3:
 	if _arm < 0:
 		return Vector3.INF
-	return _rig.to_global(_rig.get_bone_global_pose(_arm) * HAND_CENTER)
+	return _rig.to_global(_rig.get_bone_global_pose(_arm) * HAND_CENTER) + _display.global_basis * INBOARD_GRIP_OFFSET
 
 func _process(_delta: float) -> void:
 	refresh()
