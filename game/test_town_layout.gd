@@ -45,7 +45,7 @@ func _test() -> void:
 		var arrival_offset: Vector3 = TOWN.BUSINESS_RETURN_OFFSETS[id]
 			# For the rebuilt storefronts the portal point is at the closed door plane.
 		# Test the actual walk-up within interaction range, not a capsule centered in the door.
-		var first_stop := .38 if id in ["cafe","store","library","vet"] else 0.0
+		var first_stop := .38 if id in ["cafe","store","library","vet","salon"] else 0.0
 		for distance in [first_stop,1.0,2.1]:
 			var at := portal + arrival_offset * float(distance) + Vector3.UP*0.75
 			if not _capsule_clear(space,at):
