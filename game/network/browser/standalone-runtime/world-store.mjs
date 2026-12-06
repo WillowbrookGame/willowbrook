@@ -95,7 +95,7 @@ function defaults(p,homeCount=plots.length){
  for(const name of ['feed','play','rest'])if(!Number.isSafeInteger(p.petCare[name])||p.petCare[name]<0)p.petCare[name]=0;
  if(!p.petCare.last||typeof p.petCare.last!=='object'||Array.isArray(p.petCare.last))p.petCare.last={};
 }
-export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomInt,enableNeighborhoods=false}={}){
+export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomInt,enableNeighborhoods=false,retireNursery=false}={}){
  let state={version:1,nextProfile:1,profiles:{},sessions:{},homes:plots.map((_,i)=>({id:i,owner:null,open:false,locked:false,furniture:[]}))};
  if(file&&fs.existsSync(file)){state=JSON.parse(fs.readFileSync(file,'utf8'));if(state.version!==1||!Array.isArray(state.homes))throw Error('Unsupported town save; preserve file and restore backup');
   const extra=state.homes.length-plots.length;
@@ -113,7 +113,10 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  if(!state.settings||typeof state.settings!=='object'||Array.isArray(state.settings))state.settings={};
  if(typeof state.settings.chatEnabled!=='boolean')state.settings.chatEnabled=process.env.CHAT_ENABLED!=='false';
  if(typeof state.settings.registrationEnabled!=='boolean')state.settings.registrationEnabled=process.env.REGISTRATION_ENABLED!=='false';
- for(const p of Object.values(state.profiles))defaults(p,state.homes.length);
+ for(const p of Object.values(state.profiles)){
+  defaults(p,state.homes.length);
+  if(retireNursery&&p.work.name==="nursery"){p.work.name=null;p.work.startedAt=null;p.work.taskRun=null;}
+ }
  const legacyHousing=state.housingVersion===undefined;
  if(!legacyHousing&&state.housingVersion!==1&&state.housingVersion!==2)throw Error('Unsupported housing save; preserve file and restore backup');
  for(const h of state.homes){
@@ -373,6 +376,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    if(name!==undefined&&name!==current.name)return 'Finish your current job first';
    name=current.name;
   }
+  if(retireNursery&&name==="nursery")return "Use the potting bench for the nursery shift";
   const definition=workDefinitions[name],handsOn=workTaskDefinitions[name];
   if(!Number.isFinite(now)||now<0)return 'Try this shift again';
   if(handsOn&&action==='start'&&!atJobTask(position,handsOn.station))return 'Visit the work supplies to start this shift';
@@ -395,6 +399,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!m||typeof m.name!=='string'||!Object.hasOwn(workDefinitions,m.name))return 'Choose a class';
   if(!Number.isSafeInteger(m.amount)||m.amount<1||typeof m.requestId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId))return 'Choose a whole-star payment and a valid payment ID';
   const receipt=p.classReceipts.find(r=>r.requestId===m.requestId);
+  if(retireNursery&&m.name==="nursery"&&!receipt)return "Potting orders pay one Star; this class is retired";
   if(receipt)return receipt.name===m.name&&receipt.amount===m.amount?null:'This payment ID was already used for another class payment';
   const progress=p.classes[m.name],next=classTiers[progress.tier];
   if(!next)return 'You completed every tier for this class';
@@ -483,6 +488,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  function workTask(p,m,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
   const name=p.work?.name,tasks=workTaskDefinitions[name]?.tasks,run=tasks?p.work.taskRun:null;
+  if(retireNursery&&name==="nursery")return "Use the potting bench for the nursery shift";
   if(!m||!run||m.assignmentId!==run.id)return 'Start your shift at its work supplies first';
   const task=tasks[run.step];if(!task||m.task!==task.id)return 'Follow the next marked work task';
   if(!atJobTask(position,task))return 'Walk closer to the marked work task';

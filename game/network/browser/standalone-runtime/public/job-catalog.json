@@ -86,6 +86,7 @@
       "reward": 10
     }
   ],
+  "nurseryPotting": {"x":-23,"frontZ":48.93,"backZ":50.4,"halfWidth":1.60,"steps":4,"reward":1},
   "workTaskDefinitions": {
     "salon": {
       "title": "Salon styling shift",
