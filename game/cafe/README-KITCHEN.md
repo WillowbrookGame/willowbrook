@@ -35,7 +35,7 @@ and handoff on the server and saves pay to the account wallet exactly once.
 Use mouse or touch to drag, or move the controller cursor with the left stick
 while holding A. Escape, B, or **Step away** restores the normal walking view
 in the same spot. The old Cafe job and snack-tray activity are retired. The
-other three starter activities still unlock town jobs. There is no separate 2D mode.
+park and garden starter activities still unlock town jobs. There is no separate 2D mode.
 
 The counter kit is modeled with Blender and checked into the repo as GLB.
 To regenerate it, run `blender --background --factory-startup --python game/cafe/kitchen_art/build_kitchen.py`.

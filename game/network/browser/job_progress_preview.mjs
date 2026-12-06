@@ -41,7 +41,7 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
  function snapshot(p,now=Date.now()){
   const record=active(p);
   return {
-   memberships:p.jobMembership.filter(job=>job!=='cafe'),
+   memberships:p.jobMembership.filter(job=>!['cafe','vet','store'].includes(job)),
    completed:Object.keys(starterQuests).filter(id=>Number.isFinite(p.starter.completed[id])),
    starterWaitMs:Object.fromEntries(Object.entries(starterQuests).map(([id,quest])=>{
     // Garden uses its server-owned quick action; other starters use their most recent paid reward.

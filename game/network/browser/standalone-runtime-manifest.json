@@ -42,16 +42,16 @@
       "sha256": "48fd7db8488317522672c455577a3c6a7abf3a90fb3d237b2189e1c1e61d4ce2"
     },
     "public/economy.js": {
-      "bytes": 1492,
-      "sha256": "41cf5a8b0395936f33e27d37b45983268e3fcb630289a8e73dfb725e5966fecd"
+      "bytes": 1467,
+      "sha256": "84f7553a558dcf7cfe910f1f4874354ace46110941824f64df4042f565e07cc0"
     },
     "public/employers.js": {
-      "bytes": 930,
-      "sha256": "d7547a6dff1ac76bfde3280f9704c726ca12930fd2b8ce87113ad6548d0417f4"
+      "bytes": 916,
+      "sha256": "8c0e646346efd760238f174a6af115b09f44ed1207e5d4cf4d241881be4f3a20"
     },
     "public/expanded-jobs.js": {
-      "bytes": 2775,
-      "sha256": "0b8ae77ced08bfb2895eaae07299b4751ad74c33f0e07ccce5d6d40842211212"
+      "bytes": 2491,
+      "sha256": "c04213461a0d243f831336b1c32a159caa02b06671d17210754278c5f3a0a746"
     },
     "public/furniture-catalog.js": {
       "bytes": 2728,
@@ -94,12 +94,12 @@
       "sha256": "b6ea2c913c8509fb000e427b2458be7a328b13e484189f1d842a841552c48707"
     },
     "public/starter-quests.js": {
-      "bytes": 1424,
-      "sha256": "34a812b9138c061c6deb9550ebddf79b80a27dd8ff9f6e4ab06d35e5cbf57c4e"
+      "bytes": 1215,
+      "sha256": "acc5398c62124d2944e6e1de748fa3c95d73318333efec4ce665af52c7ee1597"
     },
     "public/town-layout.js": {
-      "bytes": 1985,
-      "sha256": "cdc916743840833a12c9d0fe3639a2c0b124cc863105361e1ddbc8dc0a1e847b"
+      "bytes": 1970,
+      "sha256": "a9c64f26aa07bddc20f78a126180ab26c1180895b82c90be9193e1d5c451630b"
     },
     "public/vendor/hoops88/LICENSE": {
       "bytes": 1108,
@@ -194,8 +194,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 56754,
-      "sha256": "d4e07af777071926fd5f29fa1b1a73d962b9709730076eea00841db024d6dea0"
+      "bytes": 56799,
+      "sha256": "46425b026f8a16d96bb1b52d9f4696a37b540a8c9a4b6510ba46c658762d6901"
     }
   }
 }

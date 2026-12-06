@@ -16,7 +16,6 @@ var progress: ProgressBar
 var last_mode := ""
 var last_marker := ""
 var marker: Node3D
-var starter_markers: Dictionary = {}
 
 func setup(id_: String, room_art: ART, hud: CanvasLayer) -> void:
 	zone=id_
@@ -30,18 +29,6 @@ func setup(id_: String, room_art: ART, hud: CanvasLayer) -> void:
 		var stations: Array = [station]
 		stations.append_array(definition.tasks)
 		for spot: Dictionary in stations: _build_prop(spot)
-	# Always show named starter spots, not only after the player guesses where
-	# to begin. After a shift starts only its active task gets the gold cue.
-	if zone in ["cafe","store"]:
-		var starter: Dictionary = TASK_DATA.data.starterQuests.get(zone,{})
-		for step: Dictionary in starter.get("steps",[]):
-			var at := Vector3(float(step.x),0,float(step.z))-room_origin
-			var cue := art.mark_task(at,String(step.label),"blue")
-			cue.name = "Starter"+String(step.id).to_pascal_case()
-			var caption := cue.get_child(cue.get_child_count()-1) as Label3D
-			caption.position.y = 1.25
-			caption.font_size = 33
-			starter_markers[String(step.label)] = cue
 	if zone=="store": _build_prop(TASK_DATA.data.parcelStation)
 	_build_hud(hud)
 
@@ -97,10 +84,6 @@ func update_status(snapshot: Dictionary, current: Dictionary, dialog_visible: bo
 	panel.visible = not dialog_visible and not current.is_empty() and (not definition.is_empty() or parcel.get("stage","none")=="pickup")
 	var active_id: String = current.get("id","")
 	var display := current if not current.is_empty() else suggested
-	for label: String in starter_markers:
-		starter_markers[label].visible = current.is_empty() and not dialog_visible
-	if current.is_empty() and starter_markers.has(String(display.get("label",""))):
-		display = {}
 	var signature := "%s:%s:%s" % [display.get("id",""),display.get("position",Vector3.ZERO),dialog_visible]
 	if signature!=last_marker:
 		last_marker=signature
