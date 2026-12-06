@@ -89,7 +89,7 @@ func _run() -> void:
 		return
 	check(park.get_node("Glider/RiderAnchor").get_child(0).get_meta("avatar_id") == "female-a", "Skyhill did not receive the selected avatar")
 	check(native.zone == "skyhill" and not has_meta(LINK.ARRIVAL), "Skyhill must replace Town presence and consume arrival data")
-	check(park.town_return.visible and park.get_node("Scenery/Overlook/PicnicTable/Art").scene_file_path.ends_with(".gltf"), "Town entry should offer return and show the editable picnic scenery")
+	check(park.town_return.visible and park.get_node("Scenery/Overlook/PicnicTable/Art").scene_file_path == "res://game/skyhill/art/skyhill-oak-picnic.glb", "Town entry should offer return and show the editable picnic scenery")
 	check(park.walker.get_node("Body").get_child(0).get_meta("avatar_id") == "female-a", "Walking should use the same selected avatar")
 	var save := "user://skyhill-round-trip-license-%s.cfg" % Time.get_ticks_usec()
 	park._license = PROGRESS.new("test", save)
@@ -106,6 +106,22 @@ func _run() -> void:
 	var oak_seat: Marker3D = park.get_node("Scenery/Overlook/Bench/Seat")
 	check(oak_bench.scene_file_path == "res://game/park/green_art/park-bench.glb", "Overlook uses the shared Willowbrook oak bench")
 	check(oak_seat.global_position.distance_to(oak_bench.to_global(Vector3(0,.5285,.04))) < .001 and oak_seat.global_basis.z.dot(-oak_bench.global_basis.z.normalized()) > .99, "Benchmark seat is on the real slat and faces the front")
+	if "--capture" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		var shot := Camera3D.new()
+		table.add_child(shot)
+		shot.position = Vector3(-2.4, 1.75, 2.9)
+		shot.look_at(table.to_global(Vector3(0, .4, 0)))
+		shot.fov = 45.0
+		park.walker.hide()
+		park.hud.hide()
+		shot.make_current()
+		await RenderingServer.frame_post_draw
+		var photo := "user://skyhill-oak-picnic.png"
+		check(root.get_texture().get_image().save_png(photo) == OK, "Could not capture the picnic table")
+		print("PICNIC_CAPTURE ", ProjectSettings.globalize_path(photo))
+		park.walker.show()
+		park.hud.show()
+		shot.queue_free()
 	var seats := ["PicnicTable/EastSeat", "PicnicTable/WestSeat", "Bench/Seat"]
 	for index in seats.size():
 		var seat: Marker3D = park.get_node("Scenery/Overlook/" + seats[index])
@@ -117,8 +133,12 @@ func _run() -> void:
 		if index < 2:
 			key = KEY_A if outside.x > 0.0 else KEY_D
 			var local := seat.position
-			# Scaled upper faces of the imported picnic plank, not the short ends.
-			check(absf(local.x) >= 0.45 * 1.01 and absf(local.x) <= 0.95 * 1.01 and absf(local.z) <= 0.95 * 0.82 and is_equal_approx(local.y, 0.60 * 0.78), "Picnic seat must be on the modeled plank")
+			var slats := table.get_node_or_null("Art/EastOakSlats" if index == 0 else "Art/WestOakSlats") as MeshInstance3D
+			check(slats != null, "Picnic table needs two imported oak seat assemblies")
+			if slats != null:
+				var to_table := table.global_transform.affine_inverse() * slats.global_transform
+				var timber := to_table * slats.get_aabb()
+				check(local.x > timber.position.x and local.x < timber.end.x and local.z > timber.position.z and local.z < timber.end.z and absf(local.y - timber.end.y) < .001, "Sit marker must meet the top of the real oak slats")
 			check(seat.basis.z.dot(Vector3(-signf(local.x), 0.0, 0.0)) > 0.99, "Picnic seat must face the table")
 		key_event(key, true)
 		for _i in 12:
