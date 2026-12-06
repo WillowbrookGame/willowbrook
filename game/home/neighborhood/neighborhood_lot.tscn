@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/building-type-a.glb" id="House"]
+[ext_resource type="PackedScene" path="res://game/home/exterior_art/house-starter.glb" id="House"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="Mailbox"]
 [ext_resource type="PackedScene" path="res://game/trees/sun-maple.glb" id="Tree"]
 
@@ -17,8 +17,7 @@ size = Vector3(6.9, 3.2, 6.8)
 
 [node name="StarterExterior" parent="." instance=ExtResource("House")]
 position = Vector3(0, 0, -0.27)
-rotation = Vector3(0, 3.14159265, 0)
-scale = Vector3(5.384615, 7.1982064, 6.808425)
+scale = Vector3(1, 1, 1)
 
 [node name="HouseWalls" type="StaticBody3D" parent="."]
 position = Vector3(0, 1.6, -0.54)

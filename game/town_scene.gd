@@ -41,8 +41,8 @@ func _sync_town_home_exteriors() -> void:
 		rows = account.town_home_exteriors()
 	else:
 		var own: Variant = profile_snapshot().get("home")
-		if own is Dictionary and own.get("variant") in ["cottage","family"]:
-			rows.append({"plot": own.get("plot",-1),"variant":own.variant})
+		if own is Dictionary and own.get("variant") in ["starter", "cottage", "family"]:
+			rows.append({"plot": own.get("plot",-1),"variant":own.variant,"paint":own.get("paint","default")})
 	if rows != _home_exterior_rows:
 		_home_exterior_rows = rows.duplicate(true)
 		town_layout.set_home_exteriors(rows)

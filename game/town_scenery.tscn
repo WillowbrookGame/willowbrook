@@ -26,7 +26,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-c.glb" id="17_pqlgh"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="18_d4eno"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/planter.glb" id="19_54vcp"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/building-type-a.glb" id="20_j8teq"]
+[ext_resource type="PackedScene" path="res://game/home/exterior_art/house-starter.glb" id="20_j8teq"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-fountain/willow-fountain.glb" id="21_qatsl"]
 [ext_resource type="Shader" path="res://game/town_assets/willowbrook-fountain/fountain_water.gdshader" id="wb_fountain_water"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-cleanup/park-recycling-bin.glb" id="wb_recycling_bin"]
@@ -2086,7 +2086,7 @@ metadata/layout_anchor = Vector3(54.8, 0, 27.7)
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_1" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, -51, 0, -22.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, -22.85)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 1.6, -23.12)
@@ -2098,7 +2098,7 @@ shape = SubResource("BoxShape3D_hrvy8")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_2" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, -51, 0, 1.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, 1.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 1.6, 0.88)
@@ -2110,7 +2110,7 @@ shape = SubResource("BoxShape3D_4i314")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_3" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, -51, 0, 25.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, 25.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 1.6, 24.88)
@@ -2122,7 +2122,7 @@ shape = SubResource("BoxShape3D_u2fbt")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_4" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, 51, 0, -22.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, -22.85)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_4"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 1.6, -23.12)
@@ -2134,7 +2134,7 @@ shape = SubResource("BoxShape3D_5q43n")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_5" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, 51, 0, 1.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, 1.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_5"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 1.6, 0.88)
@@ -2146,7 +2146,7 @@ shape = SubResource("BoxShape3D_5v7eb")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_6" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, 51, 0, 25.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, 25.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_6"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 1.6, 24.88)

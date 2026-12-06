@@ -5,6 +5,7 @@ const VEHICLES := preload("res://game/vehicles/town_vehicles.gd")
 const HOME_LOT := preload("res://game/progression/home_lot.gd")
 const YARDS := preload("res://game/progression/yard_visuals.gd")
 const FACADES := preload("res://game/town_layout.gd").HOME_FACADES
+const HOUSE_PAINT := preload("res://game/home/house_paint.gd")
 var _block_id := 0
 var _lots := {}
 var _exterior_state: Array = []
@@ -60,14 +61,18 @@ func sync_neighborhood_lots(rows: Array) -> void:
 	for row: Dictionary in rows:
 		var slot := int(row.lot)
 		if not _lots.has(slot): continue
-		_set_facade(_lots[slot],row.variant)
+		_set_facade(_lots[slot], row.variant, str(row.get("paint","default")))
 		var flags := row.duplicate()
 		flags["plot"] = slot
 		yard_rows.append(flags)
 	_yards.update_rows(yard_rows)
 
-func _set_facade(lot: Node3D, variant: String) -> void:
-	if lot.get_meta("variant","starter") == variant: return
+func _set_facade(lot: Node3D, variant: String, paint: String) -> void:
+	if not FACADES.has(variant): return
+	if lot.get_meta("variant","starter") == variant:
+		var existing := lot.get_node_or_null("StarterExterior" if variant == "starter" else "UpgradedFacade") as Node3D
+		if existing != null: HOUSE_PAINT.apply_to(existing, paint)
+		return
 	var current := lot.get_node_or_null("UpgradedFacade")
 	if current != null:
 		lot.remove_child(current)
@@ -82,6 +87,7 @@ func _set_facade(lot: Node3D, variant: String) -> void:
 		box.size = Vector3(6.9,3.2,6.8)
 		walls.position = Vector3(0,1.6,-0.54)
 		collider.shape = box
+		HOUSE_PAINT.apply_to(starter, paint)
 		return
 	var info: Array = FACADES[variant]
 	var desired: Vector3 = info[1]
@@ -105,6 +111,7 @@ func _set_facade(lot: Node3D, variant: String) -> void:
 	box.size = Vector3(desired.x-0.25,3.2,desired.z-0.4)
 	walls.position = shifted+Vector3(0,1.6,0)
 	collider.shape = box
+	HOUSE_PAINT.apply_to(model, paint)
 
 func _setup_zone(hud: CanvasLayer) -> void:
 	# Keep the named location apparent once the shared title has been built.
