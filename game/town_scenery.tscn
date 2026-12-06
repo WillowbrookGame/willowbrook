@@ -14,12 +14,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-intersection.glb" id="3_qd4uu"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-crossroad.glb" id="4_na1v2"]
 [ext_resource type="PackedScene" path="res://game/town_assets/paintball-warehouse/warehouse-exterior.glb" id="5_qam77"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/wall.glb" id="6_14vly"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/wall-window.glb" id="7_gsqj5"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/wall-door-rotate.glb" id="8_nj5q1"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/arcade-machine.glb" id="9_ycl6u"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/claw-machine.glb" id="10_28wc5"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/vending-machine.glb" id="11_ji03x"]
 [ext_resource type="PackedScene" path="res://game/library/exterior_art/willow-library.glb" id="12_yp2oy"]
 [ext_resource type="PackedScene" path="res://game/cafe/exterior_art/sunny-cafe.glb" id="13_kyc1k"]
 [ext_resource type="PackedScene" path="res://game/store/exterior_art/town-store.glb" id="14_blq6x"]
@@ -64,7 +58,6 @@
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-convertible.glb" id="wb_town_convertible"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-furniture/desk.glb" id="55_blxf2"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/address.glb" id="wb_sign_address"]
-[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/arcade.glb" id="wb_sign_arcade"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/arena.glb" id="wb_sign_arena"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/bank.glb" id="wb_sign_bank"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="wb_sign_civic"]
@@ -83,6 +76,26 @@
 [ext_resource type="PackedScene" path="res://game/trees/sun-maple.glb" id="sun-maple"]
 [ext_resource type="PackedScene" path="res://game/park/green_art/park-oak.glb" id="park-oak"]
 [ext_resource type="PackedScene" path="res://game/park/green_art/park-willow.glb" id="park-willow"]
+
+[ext_resource type="PackedScene" path="res://game/arcade/exterior_art/willow-arcade.glb" id="willow_arcade"]
+
+[sub_resource type="BoxShape3D" id="ArcadeShell"]
+size = Vector3(10, 3.16, 8.02)
+
+[sub_resource type="BoxShape3D" id="ArcadeFlatRoof"]
+size = Vector3(10.08, 0.28, 8.15)
+
+[sub_resource type="BoxShape3D" id="ArcadeParapet"]
+size = Vector3(6.04, 0.91, 5.80)
+
+[sub_resource type="BoxShape3D" id="ArcadeMarquee"]
+size = Vector3(6.96, 1.36, 0.72)
+
+[sub_resource type="BoxShape3D" id="ArcadeEntry"]
+size = Vector3(2.36, 2.835, 0.19)
+
+[sub_resource type="BoxShape3D" id="ArcadeWindow"]
+size = Vector3(2.93, 2.53, 0.16)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e2sn0"]
 albedo_color = Color(0.5803922, 0.7294118, 0.46666667, 1)
@@ -117,12 +130,6 @@ size = Vector3(0.18, 0.18, 0.13)
 [sub_resource type="BoxMesh" id="BoxMesh_58sy2"]
 size = Vector3(0.18, 0.18, 0.13)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_31l1c"]
-albedo_color = Color(0.16078432, 0.24313726, 0.3882353, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_plbdg"]
-size = Vector3(10.1, 0.22, 8.1)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gnbql"]
 albedo_color = Color(0.32156864, 0.38039216, 0.5019608, 1)
 
@@ -131,15 +138,6 @@ size = Vector3(9.7, 0.05, 7.7)
 
 [sub_resource type="BoxMesh" id="BoxMesh_u05xb"]
 size = Vector3(2.5, 0.05, 5.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_11nqc"]
-size = Vector3(0.18, 0.18, 0.15)
-
-[sub_resource type="BoxMesh" id="BoxMesh_gi3mb"]
-size = Vector3(0.18, 0.18, 0.15)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_5tlmf"]
-size = Vector3(9.88, 3, 7.34)
 
 [sub_resource type="FontVariation" id="FontVariation_dclnq"]
 variation_embolden = 0.45
@@ -1381,122 +1379,49 @@ mesh = SubResource("BoxMesh_58sy2")
 [node name="ArcadeExterior" type="Node3D" parent="."]
 
 [node name="WillowArcade" type="Node3D" parent="ArcadeExterior"]
+position = Vector3(0, 0, -51)
 
-[node name="Node3D1" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, -4, 0, -55)
+[node name="ExteriorArt" parent="ArcadeExterior/WillowArcade" instance=ExtResource("willow_arcade")]
 
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D1" instance=ExtResource("6_14vly")]
+[node name="ExteriorSolids" type="StaticBody3D" parent="ArcadeExterior/WillowArcade"]
 
-[node name="Node3D2" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, -4, 0, -47)
+[node name="Shell" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 1.58, 0)
+shape = SubResource("ArcadeShell")
 
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D2" instance=ExtResource("7_gsqj5")]
+[node name="FlatRoof" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 3.26, -0.035)
+shape = SubResource("ArcadeFlatRoof")
 
-[node name="Node3D3" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, -2, 0, -55)
+[node name="Parapet" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 3.765, -0.69)
+shape = SubResource("ArcadeParapet")
 
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D3" instance=ExtResource("6_14vly")]
+[node name="Marquee" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 3.805, 4.14)
+shape = SubResource("ArcadeMarquee")
 
-[node name="Node3D4" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, -2, 0, -47)
+[node name="Entry" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 1.4175, 4.045)
+shape = SubResource("ArcadeEntry")
 
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D4" instance=ExtResource("7_gsqj5")]
+[node name="LeftDisplay" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(-3.02, 1.44, 4.055)
+shape = SubResource("ArcadeWindow")
 
-[node name="Node3D5" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 0, 0, -55)
+[node name="RightDisplay" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(3.02, 1.44, 4.055)
+shape = SubResource("ArcadeWindow")
 
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D5" instance=ExtResource("6_14vly")]
+[node name="Sign_WillowArcade" type="Node3D" parent="ArcadeExterior"]
+position = Vector3(0, 3.80, -46.510)
 
-[node name="Node3D6" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 0, 0, -47)
-
-[node name="wall-door-rotate2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D6" instance=ExtResource("8_nj5q1")]
-
-[node name="Node3D7" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 2, 0, -55)
-
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D7" instance=ExtResource("6_14vly")]
-
-[node name="Node3D8" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 2, 0, -47)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D8" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D9" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 4, 0, -55)
-
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D9" instance=ExtResource("6_14vly")]
-
-[node name="Node3D10" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 4, 0, -47)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D10" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D11" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, -5, 0, -54)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D11" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D12" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, 5, 0, -54)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D12" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D13" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, -5, 0, -52)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D13" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D14" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, 5, 0, -52)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D14" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D15" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, -5, 0, -50)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D15" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D16" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, 5, 0, -50)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D16" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D17" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, -5, 0, -48)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D17" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D18" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, 5, 0, -48)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D18" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D19" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2.096552, 0, 0, 0, 2.096552, 0, 0, 0, 2.096552, -3.4, 0.05, -48.352413)
-metadata/layout_size = Vector3(0.8386208, 1.5200001, 1.1268967)
-metadata/layout_anchor = Vector3(-3.4, 0.05, -48.3)
-
-[node name="arcade-machine2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D19" instance=ExtResource("9_ycl6u")]
-
-[node name="Node3D20" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(1.6, 0, 0, 0, 1.6, 0, 0, 0, 1.6, -1.6, 0.05, -48.3)
-metadata/layout_size = Vector3(1.0448, 1.52, 1.1090964)
-metadata/layout_anchor = Vector3(-1.6, 0.05, -48.3)
-
-[node name="claw-machine2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D20" instance=ExtResource("10_28wc5")]
-
-[node name="Node3D21" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2.0266666, 0, 0, 0, 2.0266666, 0, 0, 0, 2.0266666, 2.8, 0.05, -48.325333)
-metadata/layout_size = Vector3(1.0133333, 1.52, 0.96266663)
-metadata/layout_anchor = Vector3(2.8, 0.05, -48.3)
-
-[node name="vending-machine2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D21" instance=ExtResource("11_ji03x")]
-
-[node name="MeshInstance3D2" type="MeshInstance3D" parent="ArcadeExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.3, -51)
-material_override = SubResource("StandardMaterial3D_31l1c")
-mesh = SubResource("BoxMesh_plbdg")
+[node name="Label3D1" type="Label3D" parent="ArcadeExterior/Sign_WillowArcade"]
+pixel_size = 0.0095
+modulate = Color(1, 0.949, 0.792, 1)
+text = "WILLOW ARCADE"
+font_size = 64
+outline_size = 5
 
 [node name="MeshInstance3D3" type="MeshInstance3D" parent="ArcadeExterior"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.028, -51)
@@ -1509,36 +1434,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.026, -44.5)
 material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_u05xb")
-
-[node name="Sign_WillowArcade" type="Node3D" parent="ArcadeExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.23, -46.60)
-
-[node name="SignArt" parent="ArcadeExterior/Sign_WillowArcade" instance=ExtResource("wb_sign_arcade")]
-scale = Vector3(5.85, 1.04, 0.33)
-
-[node name="Label3D1" type="Label3D" parent="ArcadeExterior/Sign_WillowArcade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.37, 0, 0.118)
-pixel_size = 0.0070
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "WILLOW ARCADE"
-font_size = 58
-outline_size = 4
-
-[node name="FacadeBracket" type="MeshInstance3D" parent="ArcadeExterior/Sign_WillowArcade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.53, 0, -0.108)
-material_override = SubResource("StandardMaterial3D_a8jfa")
-mesh = SubResource("BoxMesh_11nqc")
-
-[node name="MeshInstance3D3" type="MeshInstance3D" parent="ArcadeExterior/Sign_WillowArcade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.53, 0, -0.108)
-material_override = SubResource("StandardMaterial3D_a8jfa")
-mesh = SubResource("BoxMesh_gi3mb")
-
-[node name="StaticBody3D6" type="StaticBody3D" parent="ArcadeExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -51.1)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="ArcadeExterior/StaticBody3D6"]
-shape = SubResource("BoxShape3D_5tlmf")
 
 [node name="ShopsAndLots" type="Node3D" parent="."]
 
