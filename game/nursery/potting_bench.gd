@@ -1,7 +1,6 @@
 extends Node3D
 ## Physical nursery workbench. Town owns entry; this scene owns the short shift.
-const POT := preload("res://game/town_assets/kenney-nature/pot_small.glb")
-const BLOOM := preload("res://game/town_assets/kenney-nature/flower_redA.glb")
+const ART := preload("res://game/nursery/nursery_art.gd")
 const AT := Vector3(-23.0,0.17,48.15)
 const WORKER := Vector3(0,0.02,1.50)
 const TOP := 1.02
@@ -9,8 +8,6 @@ const PAY := preload("res://game/progression/profile.gd").NURSERY_POTTING_PAY
 const SOURCES := ["pot","scoop","seeds","can","planted"]
 const TARGETS := ["mat","planted","planted","planted","tray"]
 const INSTRUCTIONS := ["Drag an empty pot onto the green mat.", "Scoop soil into the pot.", "Tip the seeds into the soil.", "Water the pot.", "Slide the flower pot onto the order tray."]
-const WOOD := Color("#926247")
-const GREEN := Color("#447d64")
 const SOIL := Color("#563729")
 const GOLD := Color("#f3c25a")
 var host: Node3D
@@ -37,12 +34,9 @@ var motion_latched := false
 func setup(world: Node3D) -> void:
 	host = world
 	position = AT
+	ART.replace_exterior(self,host.get_node("TownLayout/TownScenery/NurseryAndGarden"))
 	var bench := _group("PottingBench",Vector3.ZERO)
-	_box(bench,Vector3(3.55,.14,1.52),Vector3(0,.95,0),WOOD)
-	_box(bench,Vector3(3.35,.07,1.36),Vector3(0,.33,0),WOOD.darkened(.18))
-	for x in [-1.55,1.55]:
-		for z in [-.57,.57]:
-			_box(bench,Vector3(.14,.86,.14),Vector3(x,.45,z),WOOD.darkened(.30))
+	ART.add(bench,ART.BENCH)
 	var body := StaticBody3D.new()
 	bench.add_child(body)
 	var collider := CollisionShape3D.new()
@@ -52,44 +46,26 @@ func setup(world: Node3D) -> void:
 	collider.position.y = .51
 	body.add_child(collider)
 	var mat := _piece("mat",Vector3(0,TOP,.26))
-	_box(mat,Vector3(.80,.025,.62),Vector3.ZERO,GREEN)
+	ART.add(mat,ART.MAT)
 	var tray := _piece("tray",Vector3(1.29,TOP,.22))
-	_box(tray,Vector3(.73,.045,.58),Vector3.ZERO,Color("#dca651"))
-	for x in [-.35,.35]:
-		_box(tray,Vector3(.055,.085,.58),Vector3(x,.045,0),WOOD.darkened(.25))
-	for z in [-.27,.27]:
-		_box(tray,Vector3(.68,.085,.055),Vector3(0,.045,z),WOOD.darkened(.25))
+	ART.add(tray,ART.TRAY)
 	_label_at(tray,"ORDER TRAY",Vector3(0,.15,-.25),Color("#ffe2a5"))
 	var pot := _piece("pot",Vector3(-1.24,TOP,.28))
-	_pot(pot)
+	ART.add(pot,ART.POT)
 	var planted := _piece("planted",Vector3(0,TOP+.018,.26))
-	_pot(planted)
-	soil = _round(planted,.16,.16,.029,Vector3(0,.16,0),SOIL)
+	ART.add(planted,ART.POT)
+	soil = _round(planted,.14,.14,.029,Vector3(0,.16,0),SOIL)
 	seed = _round(planted,.031,.027,.024,Vector3(0,.185,0),GOLD)
-	flower = BLOOM.instantiate() as Node3D
-	planted.add_child(flower)
+	flower = ART.add(planted,ART.FLOWER)
 	flower.position.y = .16
-	flower.scale = Vector3.ONE*2.5
 	var bin := _group("SoilBin",Vector3(-1.27,TOP,-.43))
-	_box(bin,Vector3(.74,.14,.41),Vector3(0,.055,0),Color("#713d44"))
-	_box(bin,Vector3(.63,.025,.33),Vector3(0,.132,0),SOIL)
+	ART.add(bin,ART.SOIL)
 	var scoop := _piece("scoop",Vector3(-1.27,TOP+.16,-.43))
-	_round(scoop,.15,.11,.06,Vector3(-.07,0,0),Color("#9bacbb"))
-	_round(scoop,.10,.10,.04,Vector3(-.07,.034,0),SOIL)
-	_box(scoop,Vector3(.22,.072,.075),Vector3(.10,.005,0),GOLD.darkened(.18))
+	ART.add(scoop,ART.SCOOP)
 	var packet := _piece("seeds",Vector3(-.41,TOP+.055,-.43))
-	_box(packet,Vector3(.27,.07,.26),Vector3.ZERO,Color("#f4ddaa"))
-	_box(packet,Vector3(.19,.075,.14),Vector3.ZERO,Color("#bd6152"))
-	_round(packet,.053,.053,.014,Vector3(0,.044,0),GOLD)
+	ART.add(packet,ART.SEEDS)
 	var can := _piece("can",Vector3(.55,TOP,-.43))
-	_round(can,.158,.19,.25,Vector3(0,.125,0),Color("#77bfca"))
-	_round(can,.07,.07,.01,Vector3(0,.254,0),Color("#386876"))
-	var spout := _round(can,.031,.048,.26,Vector3(.23,.19,0),Color("#77bfca"))
-	spout.rotation.z = -1.03
-	_round(can,.055,.065,.042,Vector3(.35,.264,0),Color("#a0dfe4")).rotation.z = -1.03
-	_box(can,Vector3(.12,.04,.08),Vector3(-.19,.215,0),Color("#77bfca"))
-	_box(can,Vector3(.045,.18,.08),Vector3(-.25,.145,0),Color("#77bfca"))
-	_box(can,Vector3(.12,.04,.08),Vector3(-.19,.08,0),Color("#77bfca"))
+	ART.add(can,ART.CAN)
 	water = _group("WaterDrops",Vector3(0,TOP+.43,.26))
 	for i in 5:
 		_round(water,.023,.029,.065,Vector3((i%3-1)*.09,float(i)*.045,(i%2)*.10),Color("#7adcf3")).rotation.z = .25
@@ -249,7 +225,7 @@ func _release(target: String) -> void:
 		effect.tween_interval(.25)
 		effect.tween_callback(water.hide)
 		flower.scale = Vector3.ONE*.12
-		create_tween().tween_property(flower,"scale",Vector3.ONE*2.5,.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		create_tween().tween_property(flower,"scale",Vector3.ONE,.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_sync()
 
 func _finish_handoff() -> void:
@@ -386,16 +362,6 @@ func _group(id: String, at: Vector3) -> Node3D:
 	add_child(node)
 	node.position = at
 	return node
-
-func _pot(parent: Node3D) -> void:
-	var model := POT.instantiate() as Node3D
-	parent.add_child(model)
-	model.scale = Vector3.ONE*1.15
-
-func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
-	var shape := BoxMesh.new()
-	shape.size = size
-	return _mesh(parent,shape,at,color)
 
 func _round(parent: Node3D, top: float, bottom: float, height: float, at: Vector3, color: Color) -> MeshInstance3D:
 	var shape := CylinderMesh.new()

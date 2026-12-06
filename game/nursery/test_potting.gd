@@ -87,6 +87,18 @@ func run() -> void:
 		push_error("Town did not load the nursery preview")
 		quit(1)
 		return
+	var shell := bench.get_node_or_null("LittleNurseryBlender") as Node3D
+	check(shell != null and shell.get_node("NurseryFixtures").get_child_count() == 11,"Blender model and physical nursery fixtures present")
+	var old := town.get_node("TownLayout/TownScenery/NurseryAndGarden")
+	check(not old.has_node("LittleNursery") and old.has_node("CommunityGarden"),"Replaces only the old nursery art")
+	if shell != null:
+		var space := shell.get_world_3d().direct_space_state
+		var above := shell.to_global(Vector3(2.7,2.0,2.72))
+		var table := space.intersect_ray(PhysicsRayQueryParameters3D.create(above,above-Vector3.UP*1.7))
+		check(table.get("collider") == shell.get_node("NurseryFixtures"),"Display tables are solid")
+		above = shell.to_global(Vector3(0,1.6,4.1))
+		var aisle := space.intersect_ray(PhysicsRayQueryParameters3D.create(above,above-Vector3.UP*1.3))
+		check(aisle.is_empty(),"Greenhouse center aisle stays open")
 	check(town.profile.get_stars() == 19 and town.profile.snapshot().work_completed.get("nursery") == 4,"Old wallet/history untouched")
 	check(town.profile.snapshot().work.is_empty(),"Existing old shift retired in the preview")
 	check(not town.profile.prompt("town",Vector3(-23,0,50),true).contains("watering can"),"Old job entry is gone")
@@ -95,6 +107,18 @@ func run() -> void:
 	check(town._interaction_text().to_lower().contains("water"),"Community garden starter remains reachable")
 	await move_to(town,bench.to_global(bench.WORKER))
 	check(town._interaction_text() == "Start potting shift","Common Town interact prompt")
+	if DisplayServer.get_name() != "headless" and "--capture" in OS.get_cmdline_user_args():
+		var exterior := Camera3D.new()
+		town.add_child(exterior)
+		exterior.global_position = bench.to_global(Vector3(7.95,5.50,-8.90))
+		exterior.look_at(bench.to_global(Vector3(0,1.7,2.55)))
+		exterior.make_current()
+		await frames(10)
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png("user://nursery-exterior.png") == OK,"Capture nursery from Town")
+		print("NURSERY_EXTERIOR=",ProjectSettings.globalize_path("user://nursery-exterior.png"))
+		town.camera.make_current()
+		exterior.queue_free()
 	press(KEY_E)
 	await frames(3)
 	check(bench.opened and town.player.movement_locked and root.get_camera_3d() == bench.view,"Opens physical bench with stable close-up and walking locked")
