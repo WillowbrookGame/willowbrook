@@ -22,7 +22,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/vending-machine.glb" id="11_ji03x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-e.glb" id="12_yp2oy"]
 [ext_resource type="PackedScene" path="res://game/cafe/exterior_art/sunny-cafe.glb" id="13_kyc1k"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-a.glb" id="14_blq6x"]
+[ext_resource type="PackedScene" path="res://game/store/exterior_art/town-store.glb" id="14_blq6x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-f.glb" id="15_aa63m"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-d.glb" id="16_w3kb6"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-c.glb" id="17_pqlgh"]
@@ -73,7 +73,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/notice.glb" id="wb_sign_notice"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/salon.glb" id="wb_sign_salon"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/stage.glb" id="wb_sign_stage"]
-[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/store.glb" id="wb_sign_store"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/street.glb" id="wb_sign_street"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/vet.glb" id="wb_sign_vet"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/wheels.glb" id="wb_sign_wheels"]
@@ -180,6 +179,39 @@ size = Vector3(2.8, 0.06, 2.75)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_5p3g0"]
 size = Vector3(5.829471, 3.4, 6.262501)
+
+[sub_resource type="BoxShape3D" id="StoreUpperWalls"]
+size = Vector3(6.4, 2.18, 6.78)
+
+[sub_resource type="BoxShape3D" id="StoreFreightRoof"]
+size = Vector3(3.25, 0.245, 5.93)
+
+[sub_resource type="BoxShape3D" id="StoreFreightSide"]
+size = Vector3(0.25, 2.86, 4.56)
+
+[sub_resource type="BoxShape3D" id="StoreFreightBack"]
+size = Vector3(3.15, 2.9, 0.2)
+
+[sub_resource type="BoxShape3D" id="StoreFreightPost"]
+size = Vector3(0.23, 3.17, 0.23)
+
+[sub_resource type="BoxShape3D" id="StorePorchPost"]
+size = Vector3(0.2, 2.72, 0.2)
+
+[sub_resource type="BoxShape3D" id="StoreParcelRack"]
+size = Vector3(1.29, 1.31, 0.68)
+
+[sub_resource type="BoxShape3D" id="StoreChimney"]
+size = Vector3(0.64, 1.08, 0.78)
+
+[sub_resource type="BoxShape3D" id="StoreAppleCrate"]
+size = Vector3(0.9, 0.53, 0.59)
+
+[sub_resource type="BoxShape3D" id="StorePorchCanopy"]
+size = Vector3(6.5, 0.15, 1.44)
+
+[sub_resource type="ConvexPolygonShape3D" id="StoreGableRoof"]
+points = PackedVector3Array(-3.42, 5.44, -3.68, 3.42, 5.44, -3.68, -3.42, 5.61, -3.68, 3.42, 5.61, -3.68, 0, 7.79, -3.68, -3.42, 5.44, 3.64, 3.42, 5.44, 3.64, -3.42, 5.61, 3.64, 3.42, 5.61, 3.64, 0, 7.79, 3.64)
 
 [sub_resource type="BoxMesh" id="BoxMesh_uokh4"]
 size = Vector3(2.8, 0.06, 2.75)
@@ -1517,27 +1549,86 @@ mesh = SubResource("BoxMesh_p2xro")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, 24.015)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/TownStore"]
-transform = Transform3D(7.25, 0, 0, 0, 7.25, 0, 0, 0, 7.25, 0, 0, 0)
-metadata/layout_size = Vector3(6.406012, 9.374249, 6.815)
+metadata/layout_size = Vector3(9.78, 8.844, 9.65)
 metadata/layout_anchor = Vector3(-16, 0, 24.015)
 
-[node name="building-a2" type="Node3D" parent="ShopsAndLots/TownStore/Art" instance=ExtResource("14_blq6x")]
+[node name="TownStoreOriginal" parent="ShopsAndLots/TownStore/Art" instance=ExtResource("14_blq6x")]
 
-[node name="FlushFasciaPlate" type="Node3D" parent="ShopsAndLots/TownStore/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.022, 0.351, -0.3535)
-
-[node name="SignArt" parent="ShopsAndLots/TownStore/Art/FlushFasciaPlate" instance=ExtResource("wb_sign_store")]
-scale = Vector3(0.68, 0.083, 0.009)
-
-[node name="PlateLettering" type="Label3D" parent="ShopsAndLots/TownStore/Art/FlushFasciaPlate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.0063)
-pixel_size = 0.0008121505
+[node name="TownStoreLettering" type="Label3D" parent="ShopsAndLots/TownStore/Art"]
+position = Vector3(0, 3.59, -3.575)
+rotation = Vector3(0, 3.1415927, 0)
+pixel_size = 0.0074
 double_sided = false
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "TOWN STORE"
+modulate = Color(1, 0.89, 0.68, 1)
+text = "T O W N   S T O R E"
 font = SubResource("FontVariation_dclnq")
-font_size = 64
+font_size = 63
 outline_size = 0
+
+[node name="ParcelLettering" type="Label3D" parent="ShopsAndLots/TownStore/Art"]
+position = Vector3(-4.70, 2.97, -4.451)
+rotation = Vector3(0, 3.1415927, 0)
+pixel_size = 0.006
+double_sided = false
+modulate = Color(1, 0.92, 0.72, 1)
+text = "←  PARCELS INSIDE"
+font = SubResource("FontVariation_dclnq")
+font_size = 34
+outline_size = 0
+
+[node name="ExteriorSolids" type="StaticBody3D" parent="ShopsAndLots/TownStore"]
+
+[node name="MainRoof" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+shape = SubResource("StoreGableRoof")
+
+[node name="UpperWalls" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(0, 4.49, 0)
+shape = SubResource("StoreUpperWalls")
+
+[node name="FreightRoof" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-4.72, 3.2925, -1.41)
+shape = SubResource("StoreFreightRoof")
+
+[node name="FreightSide" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-6.16, 1.43, -0.25)
+shape = SubResource("StoreFreightSide")
+
+[node name="FreightBack" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-4.63, 1.45, 1.95)
+shape = SubResource("StoreFreightBack")
+
+[node name="FreightPostWest" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-6.18, 1.64, -4.235)
+shape = SubResource("StoreFreightPost")
+
+[node name="FreightPostEast" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-3.22, 1.64, -4.235)
+shape = SubResource("StoreFreightPost")
+
+[node name="PorchPostWest" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-3.03, 1.36, -4.68)
+shape = SubResource("StorePorchPost")
+
+[node name="PorchPostEast" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(3.03, 1.36, -4.68)
+shape = SubResource("StorePorchPost")
+
+[node name="ParcelDisplay" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-5.12, 0.655, -1.75)
+shape = SubResource("StoreParcelRack")
+
+[node name="Chimney" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(1.32, 8.28, 1.85)
+shape = SubResource("StoreChimney")
+
+[node name="AppleStand" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(2.47, 0.265, -4.04)
+shape = SubResource("StoreAppleCrate")
+
+[node name="PorchCanopy" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(0, 2.972, -4.08)
+rotation = Vector3(-0.225, 0, 0)
+shape = SubResource("StorePorchCanopy")
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/TownStore"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0.096250534)
