@@ -1,0 +1,121 @@
+"""Build the Café-to-Bank street furniture as three low-poly vertex-color batches."""
+from pathlib import Path
+from math import sin, cos, tau
+import bpy
+from mathutils import Vector
+
+HERE = Path(__file__).resolve().parent
+bpy.ops.wm.read_factory_settings(use_empty=True)
+GREEN=(.19,.33,.27,1)
+GOLD=(.59,.42,.19,1)
+CREAM=(.95,.8,.50,1)
+IRON=(.23,.27,.27,1)
+WHITE=(.95,.94,.81,1)
+STONE=(.47,.40,.32,1)
+
+def pt(x,y,z): return (x,-z,y)
+def P(x,y,z): return Vector(pt(x,y,z))
+parts=[]
+
+def box(x,y,z,a,b,c,color):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=pt(x,y,z))
+    obj=bpy.context.object
+    obj.scale=(a,c,b)
+    record(color)
+
+def tube(a,b,r,s,color,n=8):
+    start,end=P(*a),P(*b)
+    delta=end-start
+    bpy.ops.mesh.primitive_cone_add(vertices=n,radius1=r,radius2=s,depth=delta.length,location=(start+end)/2)
+    bpy.context.object.rotation_euler=delta.to_track_quat('Z','Y').to_euler()
+    record(color)
+
+def record(color):
+    obj=bpy.context.object
+    layer=obj.data.color_attributes.new(name="Paint",type='BYTE_COLOR',domain='CORNER')
+    for corner in layer.data: corner.color_srgb=color
+    parts.append(obj)
+
+def lamp(x,z):
+    tube((x,.094,z),(x,.23,z),.205,.17,STONE)
+    tube((x,.23,z),(x,.45,z),.135,.097,GREEN)
+    tube((x,.45,z),(x,2.64,z),.073,.047,GREEN)
+    for y in (.47,2.52,2.64):
+        tube((x,y,z),(x,y+.045,z),.09,.09,GOLD)
+    tube((x,2.67,z),(x,2.76,z),.135,.175,GREEN,4)
+    tube((x,2.76,z),(x,3.05,z),.175,.215,CREAM,4)
+    for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+        tube((x+.175*dx,2.76,z+.175*dz),(x+.216*dx,3.07,z+.216*dz),.017,.022,GREEN,4)
+    tube((x,3.05,z),(x,3.24,z),.24,.065,GREEN,4)
+    tube((x,3.24,z),(x,3.32,z),.067,.032,GOLD)
+
+GLYPHS={
+    'A': ('010','101','111','101','101'), 'B': ('110','101','110','101','110'),
+    'C': ('011','100','100','100','011'), 'E': ('111','100','110','100','111'),
+    'F': ('111','100','110','100','100'), 'K': ('101','110','100','110','101'),
+    'N': ('101','111','111','111','101'),
+}
+
+def pixel(x,y,z,face):
+    corners=[pt(x+a*.0195,y+b*.017,z) for a,b in ((-1,-1),(-1,1),(1,1),(1,-1))]
+    if face > 0: corners.reverse()
+    mesh=bpy.data.meshes.new("PaintPixel")
+    mesh.from_pydata(corners,[],[(0,1,2,3)])
+    obj=bpy.data.objects.new("PaintPixel",mesh)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active=obj
+    record(WHITE)
+
+def sign(x,z,way,label):
+    tube((x,.094,z),(x,.20,z),.136,.116,STONE)
+    tube((x,.20,z),(x,2.03,z),.052,.052,GREEN)
+    tube((x,2.32,z),(x,2.40,z),.065,.039,GOLD)
+    xc=x+.27*way
+    box(xc,2.16,z,1.28,.32,.062,GREEN)
+    for face in (-1,1):
+        box(xc,2.16,z+.034*face,1.20,.268,.008,GOLD)
+        box(xc,2.16,z+.039*face,1.16,.22,.007,GREEN)
+        for k,letter in enumerate(label):
+            for row,pixels in enumerate(GLYPHS[letter]):
+                for col,on in enumerate(pixels):
+                    if on == '1':
+                        u=(k*4+col-7)*.039
+                        pixel(xc+face*u-.075*way,2.16+(2-row)*.034,z+.046*face,face)
+        vx=xc+.48*way
+        tube((vx-.23*way,2.16,z+.046*face),(vx,2.16,z+.046*face),.014,.014,WHITE,4)
+        for dy in (-.065,.065):
+            tube((vx-.10*way,2.16+dy,z+.046*face),(vx,2.16,z+.046*face),.016,.016,WHITE,4)
+
+def rack(x,z):
+    # Three inverted hoops on a narrow mounting strip, parallel to the curb.
+    box(x,.108,z,1.88,.028,.45,STONE)
+    for dx in (-.62,0,.62):
+        a=[(x+dx,.12,z+.17),(x+dx,.69,z+.17)]
+        a.extend((x+dx,.69+.17*sin(i*tau/12),z+.17*cos(i*tau/12)) for i in range(1,7))
+        a.append((x+dx,.12,z-.17))
+        for i in range(len(a)-1): tube(a[i],a[i+1],.039,.039,IRON,6)
+def batch(name):
+    bpy.ops.object.select_all(action='DESELECT')
+    for p in parts: p.select_set(True)
+    bpy.context.view_layer.objects.active=parts[0]
+    bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    bpy.ops.object.join()
+    bpy.context.object.name=name
+    parts.clear()
+
+# Keep furniture at the outer curb edge or outside the 12 m road tile.
+lamp(8,17.11); lamp(21.2,17.11); rack(11.3,18.22); sign(7.0,17.16,1,"CAFE")
+batch("CafeFrontage")
+for z in (5,-5,-21): lamp(-5.18,z)
+sign(-5.23,-28.95,-1,"BANK")
+batch("MarketWalk")
+for x in (-12,-23,-43,-57): lamp(x,-30.80)
+rack(-52.0,-29.37); sign(-30.7,-30.81,-1,"BANK")
+batch("BankBlock")
+count=0
+for ob in bpy.context.scene.objects:
+    ob.data.calc_loop_triangles()
+    count+=len(ob.data.loop_triangles)
+assert count < 5000, count
+print(f"Street furniture: {len(bpy.context.scene.objects)} batches, {count} triangles.")
+bpy.ops.export_scene.gltf(filepath=str(HERE/"cafe-bank-street-props.glb"),export_format='GLB',export_vertex_color='ACTIVE',export_materials='NONE')
