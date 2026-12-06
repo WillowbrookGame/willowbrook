@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dr18ai4k37ukr"
-path="res://.godot/imported/skyhill-oak-picnic.glb-b3e2e27b67f8b69117a24a8cfe6baa9b.scn"
+path="res://.godot/imported/oak-picnic.glb-b1d09bf8dfff740a2e4f9df4ea5c65a7.scn"
 
 [deps]
 
-source_file="res://game/skyhill/art/skyhill-oak-picnic.glb"
-dest_files=["res://.godot/imported/skyhill-oak-picnic.glb-b3e2e27b67f8b69117a24a8cfe6baa9b.scn"]
+source_file="res://game/park/green_art/oak-picnic.glb"
+dest_files=["res://.godot/imported/oak-picnic.glb-b1d09bf8dfff740a2e4f9df4ea5c65a7.scn"]
 
 [params]
 

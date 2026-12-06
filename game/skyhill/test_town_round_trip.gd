@@ -89,7 +89,7 @@ func _run() -> void:
 		return
 	check(park.get_node("Glider/RiderAnchor").get_child(0).get_meta("avatar_id") == "female-a", "Skyhill did not receive the selected avatar")
 	check(native.zone == "skyhill" and not has_meta(LINK.ARRIVAL), "Skyhill must replace Town presence and consume arrival data")
-	check(park.town_return.visible and park.get_node("Scenery/Overlook/PicnicTable/Art").scene_file_path == "res://game/skyhill/art/skyhill-oak-picnic.glb", "Town entry should offer return and show the editable picnic scenery")
+	check(park.town_return.visible and park.get_node("Scenery/Overlook/PicnicTable/Art").scene_file_path == "res://game/park/green_art/oak-picnic.glb", "Town entry should offer return and show the editable picnic scenery")
 	check(park.walker.get_node("Body").get_child(0).get_meta("avatar_id") == "female-a", "Walking should use the same selected avatar")
 	var save := "user://skyhill-round-trip-license-%s.cfg" % Time.get_ticks_usec()
 	park._license = PROGRESS.new("test", save)

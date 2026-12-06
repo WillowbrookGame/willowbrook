@@ -1,7 +1,7 @@
-"""Generate Skyhill's oak-and-iron picnic table (dimensions in meters).
+"""Generate the shared Willowbrook oak-and-iron picnic table (dimensions in meters).
 
 From the repository root:
-  blender -b -t 2 --factory-startup --python game/skyhill/art/build_oak_picnic.py
+  blender -b -t 2 --factory-startup --python game/park/green_art/build_oak_picnic.py
 """
 from pathlib import Path
 from math import pi
@@ -118,6 +118,6 @@ for y in (-.56,.56):
 batch("CastIronTrestle", metal)
 batch("CarriageBolts", bolts)
 
-bpy.ops.export_scene.gltf(filepath=str(Path(__file__).with_name("skyhill-oak-picnic.glb")),
+bpy.ops.export_scene.gltf(filepath=str(Path(__file__).with_name("oak-picnic.glb")),
     export_format="GLB", export_apply=True, export_lights=False, export_cameras=False,
     export_yup=True)
