@@ -27,15 +27,6 @@
       "durationMs": 8000,
       "cooldownMs": 60000
     },
-    "store": {
-      "x": -16,
-      "z": 24,
-      "business": "store",
-      "route": false,
-      "reward": 3,
-      "durationMs": 8000,
-      "cooldownMs": 60000
-    },
     "library": {
       "x": -16,
       "z": -24,
@@ -148,51 +139,6 @@
           "interiorBusiness": "salon",
           "durationMs": 2000,
           "kind": "customer"
-        }
-      ]
-    },
-    "store": {
-      "title": "Store stocking shift",
-      "station": {
-        "id": "work-start-store",
-        "label": "Pick up the stock checklist",
-        "x": -16,
-        "z": 26,
-        "radius": 1.8,
-        "interiorBusiness": "store",
-        "durationMs": 0,
-        "kind": "clipboard"
-      },
-      "tasks": [
-        {
-          "id": "collect-stock",
-          "label": "Collect a stock box",
-          "x": -13,
-          "z": 24,
-          "radius": 1.8,
-          "interiorBusiness": "store",
-          "durationMs": 2000,
-          "kind": "package"
-        },
-        {
-          "id": "fill-shelf",
-          "label": "Arrange the stock on the shelf",
-          "x": -19,
-          "z": 24,
-          "radius": 1.8,
-          "interiorBusiness": "store",
-          "durationMs": 2000,
-          "kind": "package"
-        },
-        {
-          "id": "check-stock",
-          "label": "Check the completed stock list",
-          "x": -16,
-          "z": 22.6,
-          "radius": 1.8,
-          "interiorBusiness": "store",
-          "durationMs": 2000,
-          "kind": "clipboard"
         }
       ]
     },
@@ -563,32 +509,6 @@
     "interiorBusiness": "store"
   },
   "starterQuests": {
-    "store": {
-      "id": "store",
-      "label": "Stock the town store",
-      "reward": 1,
-      "cooldownMs": 60000,
-      "steps": [
-        {
-          "id": "collect",
-          "label": "Collect a stock box",
-          "x": -13,
-          "z": 26,
-          "interiorBusiness": "store",
-          "radius": 1.7,
-          "durationMs": 2000
-        },
-        {
-          "id": "stock",
-          "label": "Stock the shelf",
-          "x": -12.3,
-          "z": 23.5,
-          "interiorBusiness": "store",
-          "radius": 1.7,
-          "durationMs": 2000
-        }
-      ]
-    },
     "park": {
       "id": "park",
       "label": "Tidy the park",
@@ -702,7 +622,6 @@
   },
   "jobEmployer": {
     "delivery": "store",
-    "store": "store",
     "bank": "bank",
     "library": "library",
     "salon": "salon",

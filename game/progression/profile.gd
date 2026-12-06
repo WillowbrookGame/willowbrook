@@ -33,10 +33,10 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 					merged.merge(candidate,true)
 					if _valid(merged):
 						_state = merged
-						if _state.work.get("name") in ["cafe","vet"]:
+						if _state.work.get("name") in ["cafe","vet","store"]:
 							_state.work = {} # Retired shift; leave earned Stars and history intact.
-						if _state.starter.run.get("name") == "cafe":
-							_state.starter.run = {} # The snack tray activity no longer exists.
+						if _state.starter.run.get("name") in ["cafe","store"]:
+							_state.starter.run = {} # Retired starter; leave past completions and Stars intact.
 						break
 
 
@@ -175,7 +175,6 @@ func starter_checklist(now: float = -1.0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var t := _time(now)
 	var hints := {
-		"store":"Find the stock box inside Town Store.",
 		"park":"Find litter on the path west of the fountain.",
 		"garden":"Find the watering can at the southeast garden."
 	}
@@ -240,7 +239,7 @@ func hire(name: String, zone: String, at: Vector3) -> Dictionary:
 	if not _within(zone,at,_data.employerSites[_data.jobEmployer[name]]):
 		return _result(false,"Visit the workplace employer to get hired.")
 	if not starter_eligible():
-		return _result(false,"Finish the three starter activities first: store, park, and garden.")
+		return _result(false,"Tidy the park and water the garden before your first job.")
 	if memberships().has(name):
 		return _result(false,"You're already hired for this job.")
 	var next := snapshot()
@@ -279,6 +278,10 @@ func _job_label(name: String) -> String:
 	if name == "singing":
 		return "Stage"
 	return name.capitalize()
+
+
+func delivery_visual_state() -> Dictionary:
+	return {"stage":_state.job.get("stage"),"destination":_state.job.get("destination")}
 
 
 func current_marker(zone: String) -> Dictionary:

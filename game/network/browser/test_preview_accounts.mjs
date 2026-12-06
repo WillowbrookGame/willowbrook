@@ -108,10 +108,11 @@ try{
  assert.equal(unchanged.progress.stars,0);
  assert.equal(unchanged.progress.gardenLastTendedAt,null);
  assert.ok(!unchanged.progress.jobs.available.some(m=>m.job==='cafe'));
- const stock=unchanged.progress.jobs.available.find(m=>m.kind==='starter'&&m.job==='store');
- assert.equal(stock.zone,'store');
+ assert.ok(!unchanged.progress.jobs.available.some(m=>m.job==='store'));
+ const park=unchanged.progress.jobs.available.find(m=>m.kind==='starter'&&m.job==='park');
+ assert.equal(park.zone,'town');
  const stay=at=>setInterval(()=>jobsPlayer.send(pose(at.zone,at.x,at.z)),150);
- const jobInteract=()=>jobsPlayer.send({type:'progress',action:'jobs',operation:'interact',job:'store'});
+ const jobInteract=()=>jobsPlayer.send({type:'progress',action:'jobs',operation:'interact',job:'park'});
  const complete=async at=>{
   await new Promise(resolve=>setTimeout(resolve,55));
   jobsPlayer.send(pose(at.zone,at.x,at.z));
@@ -123,12 +124,12 @@ try{
    return await jobsPlayer.take(m=>m.type==='progress'&&m.action==='jobs'&&m.operation==='finish');
   }finally{clearInterval(timer);}
  };
- const step=await complete(stock);
+ const step=await complete(park);
  assert.equal(step.stars,0);
  const done=await complete(step.jobs.current);
  assert.equal(done.stars,1);
  assert.equal(done.jobs.current,null);
- assert.deepEqual(done.jobs.completed,['store']);
+ assert.deepEqual(done.jobs.completed,['park']);
 
  assert.ok(logs.every(r=>!('invite'in r)&&!('session'in r)&&!('username'in r)&&!('password'in r)));
  await assert.rejects(startLocalServer({...options,port:24862}),/separate port/);

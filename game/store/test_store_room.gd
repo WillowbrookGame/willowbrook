@@ -4,10 +4,7 @@ const TOWN := preload("res://game/town_layout.gd")
 const DATA := preload("res://game/interiors/room_data.json")
 const LAYOUT := "res://game/store/room_layout.tscn"
 const FIXTURES := ["CheckoutCounter","LeftBoxShelf","LeftBagShelf","RightBoxShelf","RightBagShelf","FruitDisplay","BreadDisplay","Freezers","LeftPlant","RightPlant","SideBookcase","WaitingChair"]
-const STATIONS := {
-	"StationWorkStartStore":"TableBody","StationCheckStock":"TableBody",
-	"StationCollectStock":"BoxBody","StationFillShelf":"BoxBody","StationParcel":"BoxBody",
-}
+const STATIONS := {"StationParcel":"BoxBody"}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -52,6 +49,8 @@ func _run() -> void:
 		interact(map)
 		if not expect(room.active_panel == "store" and room.is_modal_open(),"Default checkout approach did not open the store menu"): return
 		var buttons: Array[Node] = room.fields.find_children("*","Button",true,false).filter(func(node): return node.text == "Order furniture")
+		var hiring: Array[Node] = room.fields.find_children("*","Button",true,false).filter(func(node): return node.text.begins_with("Get hired:"))
+		if not expect(hiring.size()==1 and hiring[0].text=="Get hired: Delivery","Delivery must be the only Store job"): return
 		if not expect(buttons.size() == 1,"Furniture order button missing"): return
 		if visit == 0: buttons[0].pressed.emit()
 		var saved: Dictionary = map.profile_snapshot()
@@ -87,7 +86,7 @@ func _check_layout(room: Node3D) -> bool:
 		if not expect(_hit(space,station.global_position) == station.get_node(STATIONS[key]),"Store station missing matching collision: "+key): return false
 	for prop: Dictionary in room.job_art.props.values():
 		if not expect(prop.ring.get_parent().get_parent() == group and not prop.ring.visible,"Station highlight is not attached or appears while idle"): return false
-	return expect(room.job_art.starter_markers.size() == 2,"Store starter hints missing")
+	return true
 
 func _check_seating(map: Node3D, room: Node3D) -> bool:
 	var chair: Node3D = room.art.get_node("WaitingChair")

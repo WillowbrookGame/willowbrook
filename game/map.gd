@@ -40,6 +40,8 @@ var _last_guest_scene := 0
 var home_locked: Variant = null
 var room: Node3D
 var town_progress: Node3D
+const DELIVERY_PRESENTATION = preload("res://game/progression/delivery_presentation.gd")
+var delivery_presentation: DELIVERY_PRESENTATION
 var _home_exterior_rows: Array = []
 var home_lot: Node3D
 const PET_ACTORS = preload("res://game/pets/actors.gd")
@@ -577,6 +579,14 @@ func _physics_process(delta: float) -> void:
 			vehicles.fit_car_rider_pose()
 		if fishing_ui != null:
 			fishing_ui.tick(delta,arena_avatar.visible)
+		if profile != null and (current_zone_id() == "town" or room_id == "store"):
+			if not is_instance_valid(delivery_presentation):
+				delivery_presentation = DELIVERY_PRESENTATION.new()
+				delivery_presentation.name = "DeliveryPresentation"
+				add_child(delivery_presentation)
+				delivery_presentation.setup(self)
+			var riding: bool = (vehicles != null and (vehicles.is_driving() or vehicles.vehicle_sitting() or scooter != null)) or (playground != null and not playground.ride.is_empty()) or room_seated
+			delivery_presentation.tick(delta,riding)
 	_tick_zone(delta)
 
 func fit_town_activity_weather(y: float, scale: float) -> void:

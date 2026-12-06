@@ -52,14 +52,14 @@ function defaults(p,homeCount=plots.length){
  if(!p.work||typeof p.work!=='object'||Array.isArray(p.work))p.work={name:null,startedAt:null,completed:{}};
  if(!p.work.completed||typeof p.work.completed!=='object'||Array.isArray(p.work.completed))p.work.completed={};
  // Preserve retired job history and class payments without making the jobs playable.
- p.work.completed=Object.fromEntries([...Object.keys(workDefinitions),'cafe','vet'].filter(name=>Number.isFinite(p.work.completed[name])&&p.work.completed[name]>=0).map(name=>[name,p.work.completed[name]]));
+ p.work.completed=Object.fromEntries([...Object.keys(workDefinitions),'cafe','vet','store'].filter(name=>Number.isFinite(p.work.completed[name])&&p.work.completed[name]>=0).map(name=>[name,p.work.completed[name]]));
  if(typeof p.work.name!=='string'||!Object.hasOwn(workDefinitions,p.work.name)||!Number.isFinite(p.work.startedAt)||p.work.startedAt<0){p.work.name=null;p.work.startedAt=null;}
- const memberships=new Set((Array.isArray(p.jobMembership)?p.jobMembership:[]).filter(name=>typeof name==='string'&&(['cafe','vet'].includes(name)||Object.hasOwn(workDefinitions,name))));
+ const memberships=new Set((Array.isArray(p.jobMembership)?p.jobMembership:[]).filter(name=>typeof name==='string'&&(['cafe','vet','store'].includes(name)||Object.hasOwn(workDefinitions,name))));
  for(const name of Object.keys(p.work.completed))memberships.add(name);
  if(p.work.name!==null)memberships.add(p.work.name);
  p.jobMembership=[...memberships];p.hasJob=p.hasJob===true||p.jobMembership.length>0;
  const oldClasses=p.classes&&typeof p.classes==='object'&&!Array.isArray(p.classes)?p.classes:{};
- p.classes=Object.fromEntries([...Object.keys(workDefinitions),...['cafe','vet'].filter(name=>Object.hasOwn(oldClasses,name))].map(name=>{const old=oldClasses[name],tier=Number.isInteger(old?.tier)&&old.tier>=0&&old.tier<=3?old.tier:0,paid=tier<3&&Number.isSafeInteger(old?.paid)&&old.paid>=0&&old.paid<classTiers[tier].cost?old.paid:0;return [name,{tier,paid}];}));
+ p.classes=Object.fromEntries([...Object.keys(workDefinitions),...['cafe','vet','store'].filter(name=>Object.hasOwn(oldClasses,name))].map(name=>{const old=oldClasses[name],tier=Number.isInteger(old?.tier)&&old.tier>=0&&old.tier<=3?old.tier:0,paid=tier<3&&Number.isSafeInteger(old?.paid)&&old.paid>=0&&old.paid<classTiers[tier].cost?old.paid:0;return [name,{tier,paid}];}));
  if(!Array.isArray(p.classReceipts))p.classReceipts=[];
  if(p.mortgage===undefined)p.mortgage=null;
  if(p.mortgageHistory===undefined)p.mortgageHistory=[];
@@ -84,10 +84,10 @@ function defaults(p,homeCount=plots.length){
  p.quest.completed=Object.fromEntries(Object.keys(questDefinitions).filter(name=>Number.isFinite(p.quest.completed[name])&&p.quest.completed[name]>=0).map(name=>[name,p.quest.completed[name]]));
  if(typeof p.quest.name!=='string'||!Object.hasOwn(questDefinitions,p.quest.name)||!Number.isInteger(p.quest.step)||p.quest.step<0||p.quest.step>=3){p.quest.name=null;p.quest.step=0;}
  if(!p.starter||p.starter.version!==1){
-  const completed={};for(const id of Object.keys(starterQuests)){const at=id==='garden'?p.gardenLastTendedAt:p.activityAt[id];if(Number.isFinite(at)&&at>=0)completed[id]=at;}
+  const completed={};for(const id of [...Object.keys(starterQuests),'cafe','store']){const at=id==='garden'?p.gardenLastTendedAt:p.activityAt[id];if(Number.isFinite(at)&&at>=0)completed[id]=at;}
   p.starter={version:1,unlocked:p.hasJob===true||p.jobMembership.length>0,completed,run:null};
  }
- p.starter.completed=Object.fromEntries([...Object.keys(starterQuests),'cafe'].filter(id=>Number.isFinite(p.starter.completed?.[id])&&p.starter.completed[id]>=0).map(id=>[id,p.starter.completed[id]]));
+ p.starter.completed=Object.fromEntries([...Object.keys(starterQuests),'cafe','store'].filter(id=>Number.isFinite(p.starter.completed?.[id])&&p.starter.completed[id]>=0).map(id=>[id,p.starter.completed[id]]));
  p.starter.unlocked=p.starter.unlocked===true;
  const sr=p.starter.run,sq=starterQuest(sr?.quest);if(sr&&(!sq||typeof sr.id!=='string'||!Number.isInteger(sr.step)||sr.step<0||sr.step>=sq.steps.length))p.starter.run=null;
  if(p.starter.run?.pending&&(!Number.isFinite(p.starter.run.pending.beganAt)||p.starter.run.pending.task!==sq.steps[sr.step].id))p.starter.run.pending=null;
@@ -360,7 +360,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(action==='hire'){
    if(typeof name!=='string'||!Object.hasOwn(workDefinitions,name))return 'Choose a town job';
    if(!atEmployer(position,name))return 'Talk to this workplace employer to get hired';
-   if(!starterEligible(p.starter))return 'Complete the store, park and garden starter activities before your first job';
+   if(!starterEligible(p.starter))return 'Complete the park and garden starter activities before your first job';
    p.hasJob=true;if(!p.jobMembership.includes(name))p.jobMembership.push(name);save();return null;
   }
   if(action==='cancel'){current.name=null;current.startedAt=null;current.taskRun=null;save();return null;}

@@ -71,12 +71,12 @@ static func _rank(v: Variant, field: String) -> bool:
 static func _starter_waits(v: Variant) -> bool:
 	if v == null:
 		return true # Older isolated preview packets show unknown, never a false "ready".
-	if not v is Dictionary or v.size() not in [3,4]:
+	if not v is Dictionary or not _whole(v.get("park"),0,300000) or not _whole(v.get("garden"),0,300000):
 		return false
-	for id in ["store","park","garden"]:
-		if not _whole(v.get(id),0,300000):
+	for id in v:
+		if id not in ["park","garden","store","cafe"] or not _whole(v[id],0,300000):
 			return false
-	return v.size() == 3 or _whole(v.get("cafe"),0,300000) # Older preview servers.
+	return true
 
 
 static func _job_state(v: Variant) -> bool:
@@ -121,9 +121,9 @@ static func _pet_payload(progress: Dictionary) -> bool:
 
 static func _classes(v: Variant) -> bool:
 	if not v is Dictionary: return false
-	var courses := ["delivery","bank","salon","store","library","nursery","park","singing"]
+	var courses := ["delivery","bank","salon","library","nursery","park","singing"]
 	# Older servers may still advertise a retired tuition course.
-	for retired in ["cafe","vet"]:
+	for retired in ["cafe","vet","store"]:
 		if v.has(retired): courses.append(retired)
 	if v.size()!=courses.size(): return false
 	for course in courses:

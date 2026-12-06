@@ -5,7 +5,7 @@ export const employerSites=Object.freeze({
  store:site('store','Shopkeeper',-16,22.2,'store'),salon:site('salon','Salon receptionist',18,-52.5,'salon'),
  nursery:site('nursery','Nursery gardener',-23,46.6),park:site('park','Mayor',24,-26),singing:site('singing','Stage host',49,-47.5)
 });
-export const jobEmployer=Object.freeze({delivery:'store',store:'store',bank:'bank',library:'library',salon:'salon',nursery:'nursery',park:'park',singing:'singing'});
+export const jobEmployer=Object.freeze({delivery:'store',bank:'bank',library:'library',salon:'salon',nursery:'nursery',park:'park',singing:'singing'});
 export const employerFor=name=>typeof name==='string'&&Object.hasOwn(jobEmployer,name)?employerSites[jobEmployer[name]]:null;
 export const atEmployer=(position,name)=>atJobTask(position,employerFor(name));
 

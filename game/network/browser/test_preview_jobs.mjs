@@ -50,8 +50,8 @@ assert.equal(state().starterWaitMs.garden,300000);
 assert.match(store.tendGarden(p.profile,{x:20,z:49},now+1),/resting|wait|recent|need time/i);
 assert.equal(jobs.snapshot(p.profile,now+298000).starterWaitMs.garden,2000);
 assert.equal(jobs.snapshot(p.profile,now+300000).starterWaitMs.garden,0);
-assert.deepEqual(jobs.snapshot(second.profile,now).starterWaitMs,{store:0,park:0,garden:0});
-for(const name of ['store','park']){
+assert.deepEqual(jobs.snapshot(second.profile,now).starterWaitMs,{park:0,garden:0});
+for(const name of ['park']){
  const q=starterRules.starterQuests[name];
  const start=offer('starter',name);assert.ok(start);
  assert.deepEqual([start.zone,start.x,start.z],Object.values(point(q.steps[0])));
@@ -60,7 +60,7 @@ for(const name of ['store','park']){
  assert.ok(state().current.pending);
  assert.match(action('finish',name,{stars:999}).error,/valid job/i);
  assert.equal(jobs.tick(p,now),null);
- if(name==='store'){
+ if(name==='park'){
   const other={...start,zone:'town',x:0,z:0};
   move(other);assert.match(jobs.tick(p,now).text,/paused/);
   jump(5000);move(start);expectOK(action('interact',name));
@@ -73,8 +73,13 @@ for(const name of ['store','park']){
  assert.equal(jobs.snapshot(p.profile,now+60000).starterWaitMs[name],0);
  assert.equal(state().current,null);
 }
-assert.equal(p.profile.stars,4);
+assert.equal(p.profile.stars,3);
 assert.equal(state().eligible,true);
+assert.ok(!state().available.some(m=>m.job==='store'),'No stocking offers remain');
+const shop={x:-16,z:22.2,interiorBusiness:'store'};
+assert.equal(store.work(p.profile,'store','hire',shop,now),'Choose a town job');
+assert.equal(store.work(p.profile,'store','start',shop,now),'Choose a town job');
+assert.equal(store.activity(p.profile,'store',shop,now),'Choose a town activity');
 assert.ok(!state().available.some(m=>m.job==='cafe'),'The Cafe starter and old shift are gone');
 move({zone:'cafe',x:4.5,z:-3.7});
 assert.ok(action('hire','cafe').error,'The old Cafe cannot hire even after completing starters');
@@ -100,17 +105,19 @@ for(const name of [...Object.keys(jobTaskRules.workTaskDefinitions),'delivery'])
   if(task){jump(task.durationMs);expectOK(jobs.tick(p,now));}
  }
  deterministic+=workReward(name,p.profile.classes);
- assert.equal(p.profile.stars,4+deterministic);
+ assert.equal(p.profile.stars,3+deterministic);
  assert.equal(state().current,null);
 }
 assert.equal(second.profile.stars,0);
 second.profile.stars=9;
-second.profile.jobMembership=['cafe','vet'];
-second.profile.work={name:'vet',startedAt:now,completed:{cafe:42,vet:24},taskRun:{id:'legacy-vet',step:0,pending:null}};
+second.profile.jobMembership=['cafe','vet','store'];
+second.profile.work={name:'store',startedAt:now,completed:{cafe:42,vet:24,store:36},taskRun:{id:'legacy-vet',step:0,pending:null}};
 second.profile.classes.cafe={tier:1,paid:17};
 second.profile.classes.vet={tier:2,paid:31};
 second.profile.starter.completed.cafe=47;
-second.profile.starter.run={id:'legacy-snack',quest:'cafe',step:1,pending:null};
+second.profile.starter.completed.store=52;
+second.profile.classes.store={tier:1,paid:12};
+second.profile.starter.run={id:'legacy-stock',quest:'store',step:1,pending:null};
 store.save();
 const restoredStore=makeStore(file);
 const restored=restoredStore.auth({type:'resume',session:second.session}).profile;
@@ -122,6 +129,9 @@ assert.equal(restored.work.completed.vet,24);
 assert.deepEqual(restored.classes.vet,{tier:2,paid:31});
 assert.equal(restored.starter.completed.cafe,47);
 assert.equal(restored.starter.run,null);
+assert.deepEqual(restored.classes.store,{tier:1,paid:12});
+assert.equal(restored.starter.completed.store,52);
+assert.equal(restored.work.completed.store,36);
 assert.equal(restoredStore.activity(restored,'cafe',{x:16,z:20.6,interiorBusiness:'cafe'},now),'Choose a town activity');
 assert.equal(restored.stars,9);
 const afterPaid=p.profile.stars;
@@ -138,5 +148,5 @@ assert.equal(state().current.pending,false);
 expectOK(action('cancel'));
 assert.equal(state().current,null);
 assert.equal(p.profile.stars,afterPaid);
-console.log('PASS job rules: 3 starters/eligibility, every live employer, every timed paid route and delivery, account isolation, and reload of a pending task.');
+console.log('PASS job rules: 2 starters/eligibility, every live employer, every timed paid route and delivery, account isolation, and reload of a pending task.');
 
