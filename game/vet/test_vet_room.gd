@@ -41,7 +41,7 @@ func _run() -> void:
 		await physics_frame
 		await physics_frame
 		if not _check_layout(map, room): return
-		if not _check_job_stations(room): return
+		if not _check_clinic_layout(room): return
 		map.player.position = Vector3(0,.04,1.2)
 		interact(map)
 		if not expect(room.is_modal_open() and room.active_panel == "vet", "Vet interaction did not open adoption"): return
@@ -88,7 +88,7 @@ func _check_layout(map: Node3D, room: Node3D) -> bool:
 		if not expect(old_hit.is_empty(), "A second collider was left at the old chair position"): return false
 	return true
 
-func _check_job_stations(room: Node3D) -> bool:
+func _check_clinic_layout(room: Node3D) -> bool:
 	var authored := (load("res://game/vet/room_layout.tscn") as PackedScene).instantiate()
 	var authored_group := authored.get_node_or_null("JobStations")
 	var expected := {
@@ -106,7 +106,7 @@ func _check_job_stations(room: Node3D) -> bool:
 	authored.free()
 	if not expect(editor_ok, "The four fixed Vet stations are not all visible in the saved editor layout"): return false
 	var props: Dictionary = room.job_art.props
-	if not expect(props.size() == expected.size(), "Vet job stations were duplicated or lost at runtime"): return false
+	if not expect(props.is_empty(), "Retired Vet job markers must not be registered"): return false
 	var group: Node3D = room.art.get_node("JobStations")
 	for station: Node3D in group.get_children():
 		var solid := station.get_node_or_null("TableBody") as StaticBody3D
@@ -116,11 +116,4 @@ func _check_job_stations(room: Node3D) -> bool:
 			var ray := PhysicsRayQueryParameters3D.create(station.global_position+Vector3.UP, station.global_position+Vector3.UP*.1, 1)
 			var hit := station.get_world_3d().direct_space_state.intersect_ray(ray)
 			if not expect(hit.get("collider") == solid, "Vet table is missing collision at its visible position"): return false
-	for prop: Dictionary in props.values():
-		var id: String = prop.ids[0]
-		if not expect(expected.has(id) and prop.ring.get_parent() == room.art.get_node("JobStations/"+expected[id][0]), "Job indicator is not attached to the authored Vet station"): return false
-		if not expect(not prop.ring.visible, "Inactive Vet station indicator became visible"): return false
-		room.job_art.update_status({}, {"id":id, "position":prop.ring.get_parent().position}, false)
-		if not expect(prop.ring.visible, "Active Vet station indicator did not appear"): return false
-		room.job_art.update_status({}, {}, false)
 	return true

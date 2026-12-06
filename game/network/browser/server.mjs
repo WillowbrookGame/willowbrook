@@ -9,6 +9,7 @@ import {createPreviewClasses} from './class_progress_preview.mjs';
 import {createPreviewFishing} from './fishing_progress_preview.mjs';
 import {createPreviewReefPhotos} from './reef_photos_preview.mjs';
 import {createCafeProgress} from './cafe_progress.mjs';
+import {createVetProgress} from './vet_progress.mjs';
 import {createSkateProgress} from './skate_progress.mjs';
 import {createPreviewPets} from './pet_progress_preview.mjs';
 import {createServer} from 'node:http';
@@ -110,6 +111,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const reefPhotos=accounts?createPreviewReefPhotos(accounts):null;
  const skate=accounts?createSkateProgress(accounts):null;
  const cafe=accounts?createCafeProgress(accounts):null;
+ const vet=accounts?createVetProgress(accounts):null;
  const vehicles=accounts?createPreviewVehicles(accounts):null;
  const vehicleRules=accounts?await load('public/car-economy.js'):null;
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
@@ -397,6 +399,14 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      send(ws,{type:'progress',action:'fishing',operation:typeof m.operation==='string'?m.operation.slice(0,48):'unknown',
       ...(typeof m.requestId==='string'?{requestId:m.requestId.slice(0,64)}:{}),
       ok,text,...progress(p,now),...payload,...(!ok?{error:text}:{})});
+     return;
+    }
+    if(m.action==='vetCare'){
+     let r;try{r=vet.apply(p,m,now);}catch{r={error:'Clinic progress is temporarily unavailable.',retry:true};}
+     if(!r.silent)send(ws,{type:'progress',action:'vetCare',
+      operation:['start','stroke','finish','end'].includes(m.operation)?m.operation:'invalid',
+      request:typeof m.request==='string'?m.request.slice(0,24):'',
+      visit:typeof m.visit==='string'?m.visit.slice(0,24):'',ok:!r.error,...progress(p,now),...r});
      return;
     }
     if(m.action==='cafe'){

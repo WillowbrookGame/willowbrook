@@ -79,6 +79,10 @@ assert.ok(!state().available.some(m=>m.job==='cafe'),'The Cafe starter and old s
 move({zone:'cafe',x:4.5,z:-3.7});
 assert.ok(action('hire','cafe').error,'The old Cafe cannot hire even after completing starters');
 assert.equal(store.work(p.profile,'cafe','start',{x:16,z:27.5,interiorBusiness:'cafe'},now),'Choose a town job');
+assert.ok(!state().available.some(m=>m.job==='vet'),'The legacy vet is no longer advertised');
+move({zone:'vet',x:0,z:1.2});
+assert.ok(action('hire','vet').error,'The removed vet route no longer hires');
+assert.equal(store.work(p.profile,'vet','start',{x:-21,z:-45,interiorBusiness:'vet'},now),'Choose a town job');
 let deterministic=0;
 for(const name of [...Object.keys(jobTaskRules.workTaskDefinitions),'delivery']){
  const hire=offer('hire',name);assert.ok(hire,name);
@@ -101,9 +105,10 @@ for(const name of [...Object.keys(jobTaskRules.workTaskDefinitions),'delivery'])
 }
 assert.equal(second.profile.stars,0);
 second.profile.stars=9;
-second.profile.jobMembership=['cafe'];
-second.profile.work={name:'cafe',startedAt:now,completed:{cafe:42},taskRun:{id:'legacy-cafe',step:0,pending:null}};
+second.profile.jobMembership=['cafe','vet'];
+second.profile.work={name:'vet',startedAt:now,completed:{cafe:42,vet:24},taskRun:{id:'legacy-vet',step:0,pending:null}};
 second.profile.classes.cafe={tier:1,paid:17};
+second.profile.classes.vet={tier:2,paid:31};
 second.profile.starter.completed.cafe=47;
 second.profile.starter.run={id:'legacy-snack',quest:'cafe',step:1,pending:null};
 store.save();
@@ -113,6 +118,8 @@ assert.equal(restored.work.name,null,'A saved retired shift does not block the n
 assert.equal(restored.work.taskRun,null);
 assert.equal(restored.work.completed.cafe,42);
 assert.equal(restored.classes.cafe.paid,17);
+assert.equal(restored.work.completed.vet,24);
+assert.deepEqual(restored.classes.vet,{tier:2,paid:31});
 assert.equal(restored.starter.completed.cafe,47);
 assert.equal(restored.starter.run,null);
 assert.equal(restoredStore.activity(restored,'cafe',{x:16,z:20.6,interiorBusiness:'cafe'},now),'Choose a town activity');

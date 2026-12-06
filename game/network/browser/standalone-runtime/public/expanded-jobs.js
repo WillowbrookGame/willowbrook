@@ -4,8 +4,6 @@ import {parkRecycleSpot} from './starter-quests.js';
 const task=(name,id,label,dx,dz,kind,durationMs=2000)=>{const b=workDefinitions[name];return Object.freeze({id,label,x:b.x+dx,z:b.z+dz,radius:1.8,interiorBusiness:b.business,durationMs,kind});};
 const job=(name,title,start,steps)=>Object.freeze({title,station:task(name,'work-start-'+name,start[0],start[1],start[2],start[3],0),tasks:Object.freeze(steps.map(s=>task(name,...s)))});
 export const expandedJobs=Object.freeze({
- vet:job('vet','Pet care shift',['Collect the pet-care kit',-3,4,'care-kit'],[
-  ['brush-kit','Pick up the soft brush',-3,2,'brush'],['comfort-pet','Gently brush the waiting puppy',3,2,'dog'],['fresh-water','Fill the puppy water bowl',5,4.5,'bowl']]),
  salon:job('salon','Salon styling shift',['Pick up the salon apron',-2,4.8,'apron'],[
   ['choose-brush','Collect a styling brush',-3,1.8,'brush'],['brush-client','Brush the customer hair',-3,-3.4,'customer'],['choose-ribbon','Choose a colorful ribbon',3,1.8,'ribbon'],['finish-style','Show the customer their new style',-3,-3.4,'customer']]),
  store:job('store','Store stocking shift',['Pick up the stock checklist',0,2,'clipboard'],[

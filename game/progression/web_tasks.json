@@ -18,15 +18,6 @@
       "durationMs": 8000,
       "cooldownMs": 60000
     },
-    "vet": {
-      "x": -18,
-      "z": -49,
-      "business": "vet",
-      "route": false,
-      "reward": 3,
-      "durationMs": 8000,
-      "cooldownMs": 60000
-    },
     "salon": {
       "x": 18,
       "z": -49,
@@ -105,51 +96,6 @@
     }
   ],
   "workTaskDefinitions": {
-    "vet": {
-      "title": "Pet care shift",
-      "station": {
-        "id": "work-start-vet",
-        "label": "Collect the pet-care kit",
-        "x": -21,
-        "z": -45,
-        "radius": 1.8,
-        "interiorBusiness": "vet",
-        "durationMs": 0,
-        "kind": "care-kit"
-      },
-      "tasks": [
-        {
-          "id": "brush-kit",
-          "label": "Pick up the soft brush",
-          "x": -21,
-          "z": -47,
-          "radius": 1.8,
-          "interiorBusiness": "vet",
-          "durationMs": 2000,
-          "kind": "brush"
-        },
-        {
-          "id": "comfort-pet",
-          "label": "Gently brush the waiting puppy",
-          "x": -15,
-          "z": -47,
-          "radius": 1.8,
-          "interiorBusiness": "vet",
-          "durationMs": 2000,
-          "kind": "dog"
-        },
-        {
-          "id": "fresh-water",
-          "label": "Fill the puppy water bowl",
-          "x": -13,
-          "z": -44.5,
-          "radius": 1.8,
-          "interiorBusiness": "vet",
-          "durationMs": 2000,
-          "kind": "bowl"
-        }
-      ]
-    },
     "salon": {
       "title": "Salon styling shift",
       "station": {
@@ -705,14 +651,6 @@
       "interiorBusiness": "bank",
       "radius": 1.7
     },
-    "vet": {
-      "id": "vet",
-      "label": "Veterinarian",
-      "x": -18,
-      "z": -47.8,
-      "interiorBusiness": "vet",
-      "radius": 1.7
-    },
     "library": {
       "id": "library",
       "label": "Librarian",
@@ -766,7 +704,6 @@
     "delivery": "store",
     "store": "store",
     "bank": "bank",
-    "vet": "vet",
     "library": "library",
     "salon": "salon",
     "nursery": "nursery",

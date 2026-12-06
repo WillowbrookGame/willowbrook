@@ -25,6 +25,10 @@ jobs:
         run: |
           node game/network/browser/test_cafe_progress.mjs
           node game/network/browser/test_cafe_websocket.mjs
+      - name: Vet account wallet
+        run: |
+          node game/network/browser/test_vet_progress.mjs
+          node game/network/browser/test_vet_websocket.mjs
       - name: Neighborhood claims, visits, and car travel
         run: |
           node game/network/browser/test_neighborhood_store.mjs
