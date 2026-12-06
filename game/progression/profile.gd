@@ -13,6 +13,11 @@ var _save_path: String
 var _data: Dictionary
 var _state: Dictionary
 var _rng := RandomNumberGenerator.new()
+var _stage_preview := false
+
+func enable_stage_preview() -> void:
+	_stage_preview = true
+	if _state.work.get("name") == "singing": cancel()
 func nursery_order_pay() -> int:
 	return int(_data.nurseryPotting.reward)
 
@@ -197,7 +202,7 @@ func available_markers(zone: String) -> Array[Dictionary]:
 		if _zone_matches(zone,step):
 			result.append({"position":_task_world(step)-_offset(zone),"label":step.label,"id":id+"-starter"})
 	for id: String in memberships():
-		if not _data.workDefinitions.has(id) or id == "nursery":
+		if not _data.workDefinitions.has(id) or id == "nursery" or (_stage_preview and id == "singing"):
 			continue
 		var task: Dictionary = _data.parcelStation if id=="delivery" else _data.workTaskDefinitions[id].station
 		if _zone_matches(zone,task):
@@ -384,7 +389,7 @@ func _offer(zone: String, at: Vector3, skip_hire := false) -> Dictionary:
 	# The store parcel, exterior jobs, and indoor supply stations are distinct from employers.
 	var employed := memberships()
 	for id in employed:
-		if not _data.workDefinitions.has(id) or id == "nursery":
+		if not _data.workDefinitions.has(id) or id == "nursery" or (_stage_preview and id == "singing"):
 			continue
 		var station: Dictionary = _data.parcelStation if id == "delivery" else _data.workTaskDefinitions[id].station
 		if _within(zone,at,station) and _distance(zone,at,station) <= best_distance:
