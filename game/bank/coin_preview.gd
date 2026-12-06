@@ -1,5 +1,8 @@
 extends Node3D
 ## Native trial only; no account access and no wallet mutation before a whole round.
+const COUNTER := preload("res://game/bank/coin_art/counter.glb")
+const RECEIPT := preload("res://game/bank/coin_art/transaction-slip.glb")
+const AVATARS := preload("res://game/avatars/catalog.gd")
 const TRAY := preload("res://game/bank/coin_art/teller-tray.glb")
 const CASH := [
 	preload("res://game/bank/coin_art/coin-1.glb"),preload("res://game/bank/coin_art/coin-5.glb"),
@@ -46,6 +49,12 @@ var saved_coins: Array[Node3D] = []
 var sort_group: Node3D
 var change_group: Node3D
 var payout_tray: Node3D
+var customer: Node3D
+var customer_rig: Skeleton3D
+var customer_animator: AnimationPlayer
+var customer_arm := -1
+var tender_items: Array[Node3D] = []
+var _handoff_clock := 0.0
 var controller := false
 var cursor := 0
 var ring: MeshInstance3D
@@ -57,16 +66,17 @@ func setup(owner_room: Node3D) -> void:
 	host = owner_room.host
 	player = owner_room.player
 	_board()
+	_build_customer()
 	sort_group = Node3D.new()
 	add_child(sort_group)
 	change_group = Node3D.new()
 	add_child(change_group)
 	camera = Camera3D.new()
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 50.0
+	camera.near = .05
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	add_child(camera)
-	camera.position = Vector3(0,2.55,.56)
-	camera.look_at(to_global(Vector3(0,TABLE_Y,-.017)))
 	for i in 4:
 		var tray := _tray(sort_group,Vector3(-.3725+i*.248,TABLE_Y,-.175),_money(VALUES[i]))
 		sort_bins.append(tray)
@@ -78,6 +88,10 @@ func setup(owner_room: Node3D) -> void:
 		_cash(i,change_group,spot+Vector3(0,.027,.011))
 	payout_tray = _tray(change_group,SERVE,"Give back")
 	payout_tray.scale = Vector3(1.30,1.0,2.16)
+	var slip := RECEIPT.instantiate() as Node3D
+	change_group.add_child(slip)
+	slip.position = Vector3(.36,TABLE_Y+.012,-.287)
+	slip.rotation.y = -.13
 	ring = MeshInstance3D.new()
 	var outline := TorusMesh.new()
 	outline.inner_radius = .055
@@ -97,7 +111,9 @@ func setup(owner_room: Node3D) -> void:
 func _fit_camera() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var aspect := screen.x/maxf(1.0,screen.y)
-	camera.size = maxf(1.03,1.17/maxf(.45,aspect))
+	var dolly := clampf((1.0-aspect)*.97,0.0,.44)
+	camera.position = Vector3(-.17,1.61+dolly*.43,1.25+dolly)
+	camera.look_at(to_global(Vector3(.015,.950,-.07)))
 	var density := clampf(1.3/maxf(.55,aspect),1.0,1.86)
 	if heading != null:
 		heading.add_theme_font_size_override("font_size",roundi(28*density))
@@ -110,16 +126,54 @@ func _fit_camera() -> void:
 		hud_top.offset_top = 12 if aspect>1.0 else 56
 
 func _board() -> void:
-	var top := MeshInstance3D.new()
-	var model := BoxMesh.new()
-	model.size = Vector3(1.09,.052,.67)
-	top.mesh = model
-	var finish := StandardMaterial3D.new()
-	finish.albedo_color = Color("#926743")
-	finish.roughness = .82
-	top.material_override = finish
-	top.position = Vector3(0,TABLE_Y-.026,0)
-	add_child(top)
+	var counter := COUNTER.instantiate() as Node3D
+	counter.name = "WalnutCounter"
+	add_child(counter)
+
+func _build_customer() -> void:
+	customer = AVATARS.instantiate("female-c")
+	customer.name = "ChangeCustomer"
+	customer.position = Vector3(.21,0,-.88)
+	customer.scale = Vector3.ONE * 1.80
+	add_child(customer)
+	customer_animator = AVATARS.animator(customer)
+	customer_animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	customer_animator.play("idle")
+	var rigs := customer.find_children("*","Skeleton3D",true,false)
+	customer_rig = rigs.front() as Skeleton3D if not rigs.is_empty() else null
+	customer_arm = customer_rig.find_bone("arm-right") if customer_rig != null else -1
+	var lights := OmniLight3D.new()
+	lights.position = Vector3(.2,1.9,.77)
+	lights.omni_range = 3.3
+	lights.light_energy = .40
+	lights.light_color = Color("#fff1d7")
+	add_child(lights)
+
+func _tender_change() -> void:
+	for old in tender_items: old.queue_free()
+	tender_items.clear()
+	var paid: int = RECEIPTS[round%RECEIPTS.size()][1]
+	var count := 2 if paid==1000 else 1
+	for i in count:
+		var item := _cash(3 if paid==25 else 5,change_group,Vector3(.15+.06*i,.96,-.44))
+		var tween := create_tween()
+		tween.tween_property(item,"position",Vector3(.27+.075*i,TABLE_Y+.017,-.284-.009*i),.40).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tender_items.append(item)
+
+func _handoff() -> void:
+	_handoff_clock = .82
+	var drift := Vector3(-.18,0,-.30)
+	var slide := create_tween().set_parallel(true)
+	slide.tween_property(payout_tray,"position",SERVE+drift,.50).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	for item in change_cash:
+		# Cash may still be gliding in from its denomination when confirmed.
+		if item.has_meta("arrival"):
+			(item.get_meta("arrival") as Tween).kill()
+		slide.tween_property(item,"position",item.position+drift,.50).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	slide.chain().tween_callback(func():
+		for item in change_cash: item.hide()
+		for item in tender_items: item.hide()
+	)
 
 func _tag(words: String, size_: float) -> Label3D:
 	var label := Label3D.new()
@@ -129,7 +183,7 @@ func _tag(words: String, size_: float) -> Label3D:
 	label.modulate = Color("#fff1bc")
 	label.outline_modulate = Color("#352b1e")
 	label.outline_size = 7
-	label.rotation.x = -PI/2
+	label.rotation.x = -PI/3
 	return label
 
 func _tray(parent: Node3D, point: Vector3, text: String) -> Node3D:
@@ -207,9 +261,21 @@ func _button(parent: Control, words: String, handler: Callable) -> Button:
 	parent.add_child(b)
 	return b
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# The walking camera updates avatar visibility on each physics frame.
 	if focused and is_instance_valid(avatar): avatar.hide()
+	if is_instance_valid(customer_animator): customer_animator.advance(delta)
+	if _handoff_clock <= 0.0: return
+	_handoff_clock = maxf(0.0,_handoff_clock-delta)
+	var t := .82-_handoff_clock
+	customer.position.y = -.035*sin(t/.82*PI)
+	if customer_arm < 0: return
+	var parent := customer_rig.get_bone_global_pose(customer_rig.get_bone_parent(customer_arm))
+	var aim := (customer_rig.global_transform*parent).affine_inverse()*payout_tray.to_global(Vector3(0,.07,-.07))-customer_rig.get_bone_pose_position(customer_arm)
+	if aim.length_squared()>.0001:
+		var weight := smoothstep(.14,.46,t)*(1.0-smoothstep(.56,.82,t))
+		var a := customer_rig.get_bone_pose_rotation(customer_arm)
+		customer_rig.set_bone_pose_rotation(customer_arm,a.slerp(Quaternion(Vector3.LEFT,aim.normalized()),weight))
 
 func near() -> bool:
 	return room._memberships().has("bank") and player.position.distance_to(APPROACH) < 1.39 and player.position.z > 3.72
@@ -246,6 +312,9 @@ func _reset() -> void:
 	sort_coins.clear()
 	saved_coins.clear()
 	_clear_change()
+	for item in tender_items: item.queue_free()
+	tender_items.clear()
+	payout_tray.position = SERVE
 	order = PATTERNS[round%PATTERNS.size()]
 	for i in order.size():
 		var point := Vector3(-.230+(i%3)*.225,TABLE_Y+.012,.060+int(i/3.0)*.133)
@@ -319,6 +388,7 @@ func _sort(index: int) -> void:
 		phase=Phase.CHANGE
 		sort_group.hide()
 		change_group.show()
+		_tender_change()
 		_refresh("Coins sorted! Now help the customer.")
 	else:
 		_refresh("Matched!")
@@ -335,6 +405,7 @@ func _add_change(index: int) -> void:
 	var item := _cash(index,change_group,change_bins[index].position+Vector3.UP*.04)
 	change_cash.append(item)
 	var slide := create_tween()
+	item.set_meta("arrival",slide)
 	slide.tween_property(item,"position",at,.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_refresh()
 
@@ -366,10 +437,11 @@ func _give_back() -> void:
 		return
 	achieved=actual
 	phase=Phase.DONE
+	_handoff()
 	_refresh()
 
 func _next() -> void:
-	if phase!=Phase.DONE: return
+	if phase!=Phase.DONE or _handoff_clock>0.0: return
 	round+=1
 	_reset()
 
@@ -388,32 +460,36 @@ func _choices() -> Array[Node3D]:
 		result.append(payout_tray)
 	return result
 
-func _pick(at: Vector2,list: Array[Node3D],radius: float) -> int:
+func _press(at: Vector2) -> void:
+	var ray := Plane(Vector3.UP,to_global(Vector3(0,TABLE_Y+.026,0)).y)
+	var intersection: Variant = ray.intersects_ray(camera.project_ray_origin(at),camera.project_ray_normal(at))
+	if intersection==null: return
+	var point := to_local(intersection)
+	if phase==Phase.SORT:
+		var coin := _pick(point,sort_coins,.082)
+		if coin>=0:
+			_select_coin(coin)
+			return
+		var tray := _pick(point,sort_bins,.115)
+		if tray>=0: _sort(tray)
+	elif phase==Phase.CHANGE:
+		if absf(point.x-SERVE.x)<.153 and absf(point.z-SERVE.z)<.176:
+			_give_back()
+			return
+		var tray := _pick(point,change_bins,.104)
+		if tray>=0: _add_change(tray)
+
+func _pick(point: Vector3,list: Array[Node3D],radius: float) -> int:
 	var best: float = radius
 	var found := -1
 	for i in list.size():
 		if not is_instance_valid(list[i]): continue
-		var d := _screen(list[i]).distance_to(at)
+		var anchor := to_local(list[i].global_position)
+		var d := Vector2(point.x-anchor.x,point.z-anchor.z).length()
 		if d<best:
 			best=d
 			found=i
 	return found
-
-func _press(at: Vector2) -> void:
-	var unit: float = minf(get_viewport().get_visible_rect().size.y,720)/camera.size
-	if phase==Phase.SORT:
-		var coin := _pick(at,sort_coins,maxf(22,unit*.083))
-		if coin>=0:
-			_select_coin(coin)
-			return
-		var tray := _pick(at,sort_bins,maxf(29,unit*.117))
-		if tray>=0: _sort(tray)
-	elif phase==Phase.CHANGE:
-		var tray := _pick(at,change_bins,maxf(26,unit*.096))
-		if tray>=0:
-			_add_change(tray)
-		elif _screen(payout_tray).distance_to(at) < maxf(34,unit*.161):
-			_give_back()
 
 func _on_hud(at: Vector2) -> bool:
 	for button in [back_button,reset_button,next_button]:

@@ -7,3 +7,5 @@ Sort six stamped coins, then make a customer's change. Pick coins or bills from 
 Mouse/touch: select the objects directly. Controller: D-pad/stick, A to select, X to put a held coin back, LB to undo, B to step back. Keyboard: arrows, Enter/Space, Backspace, Escape.
 
 Blender 5.3 source and glTF output are under coin_art.
+
+The counter uses a perspective camera looking across the real Bank room. Cash and trays are clicked directly in the world; the customer drops their payment on the receipt and reaches for the sliding change tray. Rebuild the walnut cabinet and receipt with `coin_art/build_counter.py` in Blender.

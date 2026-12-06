@@ -20,8 +20,14 @@ func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, roo
 		var bench := old.get_node("StationWorkStartBank") as Node3D
 		bench.reparent(art)
 		for child in bench.get_children():
-			if child.name == "Tray" or str(child.name).begins_with("Coin"): child.queue_free()
+			if child is MeshInstance3D: child.queue_free()
 		old.queue_free()
+		var cabinet := bench.get_node("TableBody") as StaticBody3D
+		var hit := cabinet.get_node("TableCollision") as CollisionShape3D
+		var bounds := BoxShape3D.new()
+		bounds.size = Vector3(1.23,.65,.86)
+		hit.shape = bounds
+		cabinet.position.y = .325
 		coins = COINS.new()
 		coins.name = "CoinWork"
 		bench.add_child(coins)

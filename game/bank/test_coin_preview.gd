@@ -81,6 +81,7 @@ func run() -> void:
 	ck(world.room.interaction_prompt()=="Work the coin table","Work table prompt")
 	world._interact()
 	ck(bench.focused and bench.camera.current and world.zone_modal,"Close-up installed")
+	ck(bench.camera.projection==Camera3D.PROJECTION_PERSPECTIVE and bench.customer.is_inside_tree(),"A 3D customer and perspective camera frame the counter")
 	await capture("bank-sort")
 	button(JOY_BUTTON_A)
 	ck(bench.held==0,"Controller picked a coin")
@@ -112,6 +113,7 @@ func run() -> void:
 	touch(bench._screen(bench.payout_tray))
 	touch(bench._screen(bench.payout_tray))
 	ck(bench.phase==bench.Phase.DONE and world.profile.get_stars()==23,"Two nickels paid class-adjusted five Stars once")
+	await create_timer(.88).timeout
 	button(JOY_BUTTON_A)
 	for i in 6:
 		var dest: int=bench.order[i]
@@ -124,6 +126,10 @@ func run() -> void:
 	await capture("bank-mixed-change")
 	touch(bench._screen(bench.payout_tray))
 	ck(bench.phase==bench.Phase.DONE and PROFILE.new(FILE).get_stars()==28,"Mixed change pays once and survives reload")
+	await create_timer(.34).timeout
+	ck(bench.payout_tray.position.z<bench.SERVE.z-.05,"Change tray should slide towards the customer")
+	await capture("bank-handoff")
+	await create_timer(.88).timeout
 	button(JOY_BUTTON_A)
 	for i in 6:
 		var dest: int=bench.order[i]
