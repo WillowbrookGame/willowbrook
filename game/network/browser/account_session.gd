@@ -969,7 +969,7 @@ func _update_progress(data: Dictionary) -> void:
 		var remaining: Variant = data.jobs.get("starterWaitMs")
 		if remaining is Dictionary:
 			var tick := Time.get_ticks_msec()
-			for id: String in ["park","garden"]:
+			for id: String in remaining:
 				if remaining.has(id):
 					_starter_wait_until[id] = tick + int(remaining[id])
 	_vehicle_offer = data.get("vehicleOffer",{})
