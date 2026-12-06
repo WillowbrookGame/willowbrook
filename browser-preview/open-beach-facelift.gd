@@ -2,6 +2,8 @@ extends SceneTree
 const BEACH := preload("res://game/beach_layout.gd")
 const PROMENADE := preload("res://game/beach_art/island_promenade/island_promenade.gd")
 
+const DIVE_ART := preload("res://game/beach_art/island_dive_shop/island_dive_art.gd")
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -28,11 +30,15 @@ func run() -> void:
 	var layout: Node3D = beach.beach_scenery
 	var scenery := layout.get_node("IslandScenery") as Node3D
 	if "--beach-probe" in args:
-		await probe(scenery, layout)
+		await probe(scenery, layout, beach)
 		return
 	beach.player.global_position = Vector3(0,.055,36.4)
 	beach.look_yaw = 0
 	beach.player.rotation.y = 0
+	if "--beach-dive" in args:
+		beach.player.global_position = Vector3(-24.15,.055,14.25)
+		beach.look_yaw = 0
+		beach.player.rotation.y = 0
 	if "--beach-capture" not in args:
 		return
 	for hud: CanvasLayer in beach.find_children("*","CanvasLayer",true,false): hud.hide()
@@ -40,6 +46,12 @@ func run() -> void:
 	var camera := Camera3D.new()
 	beach.add_child(camera)
 	camera.make_current()
+	if "--beach-dive" in args:
+		var shop := scenery.get_node("Shops/DiveShop") as Node3D
+		await frame(camera, shop.to_global(Vector3(9.8,5.4,12.0)), shop.to_global(Vector3(.65,2.25,1.35)), 51, "beach-dive-co.png")
+		await frame(camera, shop.to_global(Vector3(-3.4,2.8,10.6)), shop.to_global(Vector3(.2,2.07,2.60)), 54, "beach-dive-co-entrance.png")
+		quit(0)
+		return
 	var art := scenery.get_node("IslandPromenade") as Node3D
 	var old_path := scenery.get_node("PathToFerry") as Node3D
 	art.hide()
@@ -68,7 +80,7 @@ func frame(camera: Camera3D, eye: Vector3, look: Vector3, fov: float, file: Stri
 	return {"draws": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"primitives": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)}
 
-func probe(scenery: Node3D, layout: Node3D) -> void:
+func probe(scenery: Node3D, layout: Node3D, world: Node3D) -> void:
 	await physics_frame
 	await physics_frame
 	var art := scenery.get_node_or_null("IslandPromenade") as Node3D
@@ -110,7 +122,8 @@ func probe(scenery: Node3D, layout: Node3D) -> void:
 			fail = true
 	if fail: push_error("Island promenade exceeds its visual budget or changed an authored gameplay node.")
 	else: print("PASS island promenade: four static palette batches, %d triangles, 12 signs, no collision/lights, 11 walkable samples, unchanged activity scenery and route geometry." % tris)
-	quit(1 if fail else 0)
+	var dive_ok := dive_probe(world, scenery)
+	quit(1 if fail or not dive_ok else 0)
 
 func signature(scenery: Node3D) -> Dictionary:
 	var result := {}
@@ -121,3 +134,37 @@ func signature(scenery: Node3D) -> Dictionary:
 		var landmark := scenery.get_node(path) as Node3D
 		result[path] = landmark.transform
 	return result
+
+
+func dive_probe(world: Node3D, scenery: Node3D) -> bool:
+	var lot := scenery.get_node("Shops/DiveShop") as Node3D
+	var art := lot.get_node_or_null("IslandDiveCo") as Node3D
+	if art == null or lot.get_node("dive-shop").visible or DIVE_ART.install(scenery) != art:
+		push_error("Dive exterior art did not replace the stock visuals.")
+		return false
+	var surfaces := art.find_children("*","MeshInstance3D",true,false)
+	var ok := surfaces.size() == 3 and art.find_children("*","Label3D",true,false).size() == 2
+	for kind in ["CollisionObject3D","CollisionShape3D","Light3D"]:
+		ok = ok and art.find_children("*",kind,true,false).is_empty()
+	var tris := 0
+	for piece: MeshInstance3D in surfaces:
+		ok = ok and piece.mesh.get_surface_count() == 1
+		tris += piece.mesh.surface_get_array_index_len(0)/3
+	ok = ok and tris > 500 and tris < 4100
+	var space := lot.get_world_3d().direct_space_state
+	var ignore: Array[RID] = [world.player.get_rid()]
+	var body := lot.get_node("SolidBody") as StaticBody3D
+	for from: Vector3 in [Vector3(0,1,6),Vector3(0,1,-6),Vector3(6,1,0),Vector3(-6,1,0),Vector3(0,8,0)]:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(lot.to_global(from),lot.to_global(Vector3(0,1,0)),1,ignore))
+		ok = ok and hit.get("collider") == body
+	for z: float in [3.80,4.45,6.00,8.00,10.03]:
+		var at := lot.to_global(Vector3(.85,0,z))
+		var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP,at-Vector3.UP,1,ignore))
+		ok = ok and not ground.is_empty() and ground.get("collider") != body
+	world.player.global_position = Vector3(-24.15,.055,12.45)
+	ok = ok and world._interaction_text() == "Enter Dive Shop"
+	if ok:
+		print("PASS Island Dive Co.: %d triangles, three surfaces, solid roof and walls, and clear portal approach." % tris)
+	else:
+		push_error("Dive Shop art budget, collision, or portal check failed.")
+	return ok
