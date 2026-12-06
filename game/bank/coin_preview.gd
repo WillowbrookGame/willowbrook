@@ -343,8 +343,8 @@ func _refresh(words := "") -> void:
 		Phase.CHANGE:
 			var receipt: Array = RECEIPTS[round%RECEIPTS.size()]
 			heading.text = "Make change  •  Play cash"
-			instruction.text = "Paid %s − Price %s = %s change\nIn tray: %s  •  Left: %s" % [_money(receipt[1]),_money(receipt[0]),_money(_need()),_money(change_total),_money(_need()-change_total)]
-			if words.is_empty(): message.text = "Tap Give back to finish." if change_total==_need() else "Choose bills or coins. Different combinations work."
+			instruction.text = "Price: %s  •  Paid: %s\nIn tray: %s" % [_money(receipt[0]),_money(receipt[1]),_money(change_total)]
+			if words.is_empty(): message.text = "Choose coins or bills, then tap Give back."
 		Phase.DONE:
 			heading.text = "Great work!"
 			instruction.text = "Change returned. +%d Stars saved." % achieved
@@ -389,15 +389,12 @@ func _sort(index: int) -> void:
 		sort_group.hide()
 		change_group.show()
 		_tender_change()
-		_refresh("Coins sorted! Now help the customer.")
+		_refresh()
 	else:
 		_refresh("Matched!")
 
 func _add_change(index: int) -> void:
 	var value: int = VALUES[index]
-	if change_total+value>_need():
-		_refresh("That would be %s too much. Try a smaller one." % _money(change_total+value-_need()))
-		return
 	change_denominations.append(index)
 	change_total+=value
 	var i := change_cash.size()
@@ -427,7 +424,7 @@ func _clear_change() -> void:
 func _give_back() -> void:
 	if phase!=Phase.CHANGE: return
 	if change_total!=_need():
-		_refresh("Add %s more before giving back the change." % _money(_need()-change_total))
+		_refresh("That’s not enough. Try again." if change_total<_need() else "That’s too much. Try again.")
 		return
 	var next: Dictionary = host.profile.snapshot()
 	var actual: int = mini(host.profile.work_reward("bank"),host.profile.MAX_STARS-int(next.stars))
