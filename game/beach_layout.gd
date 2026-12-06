@@ -6,6 +6,7 @@ const ISLAND_DIVE_ART := preload("res://game/beach_art/island_dive_shop/island_d
 const MARINA_SNACKS_ART := preload("res://game/beach_art/marina_snacks/marina_snacks_art.gd")
 const DEEP_SEA_CHARTER_ART := preload("res://game/beach_art/deep_sea_charters/deep_sea_charter_art.gd")
 const FINN_PIER_ART := preload("res://game/beach_art/finn_fishing_pier/finn_fishing_pier_art.gd")
+const FINN_ROD_DISPLAY := preload("res://game/beach_art/pier_spinning_rod/finn_rod_display.gd")
 const BASE := preload("res://game/beach_base.tscn")
 const SCENERY := preload("res://game/beach_scenery.tscn")
 const SPAWN := Vector3(0, 0.05, 34)
@@ -119,7 +120,10 @@ func _ready() -> void:
 	_play_animation(scenery.get_node("Shops/Marina"),"idle")
 	var fisher := scenery.get_node("FishingPier/FinnDisplay") as Node3D
 	_play_animation(fisher.get_node("Finn"),"holding-right")
-	_build_fishing_line(fisher)
+	var rod_display := FINN_ROD_DISPLAY.new()
+	rod_display.name = "RodDisplay"
+	fisher.add_child(rod_display)
+	rod_display.bind(fisher)
 
 
 func _process(_delta: float) -> void:
@@ -135,24 +139,6 @@ func _play_animation(model: Node3D, clip: String) -> void:
 		if animation.has_animation(clip):
 			animation.play(clip)
 			break
-
-
-func _build_fishing_line(display: Node3D) -> void:
-	var rod := display.get_node("FishingRod") as Node3D
-	var bobber := display.get_node("Bobber") as Node3D
-	var line := ImmediateMesh.new()
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color("#fff4d6")
-	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	line.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, white)
-	line.surface_add_vertex(rod.transform * Vector3(0,3.4,0))
-	line.surface_add_vertex(Vector3(3.9,-.20,0))
-	line.surface_add_vertex(bobber.position)
-	line.surface_end()
-	var item := MeshInstance3D.new()
-	item.name = "FishingLine"
-	item.mesh = line
-	display.add_child(item)
 
 
 func make_rod(length: float = 2.4) -> Node3D:

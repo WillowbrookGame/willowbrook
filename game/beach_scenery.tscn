@@ -757,7 +757,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7, 0.55, -31)
 transform = Transform3D(-1.3331973e-07, 0, 3.05, 0, 3.05, 0, -3.05, 0, -1.3331973e-07, 0, 0, 0)
 
 [node name="FishingRod" type="Node3D" parent="FishingPier/FinnDisplay" unique_id=1396007203]
-transform = Transform3D(0.52991927, 0.8480481, 0, -0.8480481, 0.52991927, 0, 0, 0, 1, 0.39999986, 0.99999994, 0)
+transform = Transform3D(0.52991927, 0.8480481, 0, -0.8480481, 0.52991927, 0, 0, 0, 1, 0.199, 0.704, 0.604)
 
 [node name="PierSpinningRod" type="Node3D" parent="FishingPier/FinnDisplay/FishingRod" unique_id=1626047680 instance=ExtResource("6_fp7bv")]
 transform = Transform3D(3.4, 0, 0, 0, 3.4, 0, 0, 0, 3.4, 0, 0, 0)

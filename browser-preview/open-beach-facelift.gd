@@ -70,7 +70,7 @@ func run() -> void:
 	camera.make_current()
 	if "--beach-rod" in args:
 		var fin := scenery.get_node("FishingPier/FinnDisplay") as Node3D
-		await frame(camera, fin.to_global(Vector3(3.9,2.15,4.9)), fin.to_global(Vector3(1.60,1.48,.10)), 47, "beach-finn-spinning-rod.png")
+		await frame(camera, fin.to_global(Vector3(3.35,1.95,4.35)), fin.to_global(Vector3(1.72,1.50,.58)), 52, "beach-finn-rod-grip.png")
 		await frame(camera, Vector3(5.3,1.8,5.2), Vector3(3.07,1.12,2.05), 45, "beach-spinning-rod-loaner.png")
 		beach.player.show()
 		beach.player.global_position = BEACH.POLE + Vector3.UP*.055
@@ -369,6 +369,21 @@ func rod_probe(world: Node3D, scenery: Node3D) -> bool:
 		var bounds := piece.transform * piece.get_aabb()
 		ok = ok and absf(bounds.position.y)<.002 and absf(bounds.end.y-1.0)<.002
 	var casting_line := fin.get_node("FishingLine") as MeshInstance3D
+	var mount = fin.get_node("RodDisplay")
+	var rig := fin.get_node("Finn").find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
+	var arm := rig.find_bone("arm-right")
+	var pose := rig.get_bone_pose_position(arm)
+	var hand: Vector3 = mount.hand_world()
+	ok = ok and hand.distance_to(finn_rod.to_global(mount.GRIP_POINT)) < .002
+	ok = ok and fin.to_global(mount.line_tip).distance_to(finn_rod.to_global(Vector3.UP)) < .002
+	# Perturb the real arm briefly to prove grip and line follow the pose.
+	rig.set_bone_pose_position(arm,pose+Vector3(0,.021,.015))
+	mount.refresh()
+	ok = ok and hand.distance_to(mount.hand_world()) > .03
+	ok = ok and mount.hand_world().distance_to(finn_rod.to_global(mount.GRIP_POINT)) < .002
+	ok = ok and fin.to_global(mount.line_tip).distance_to(finn_rod.to_global(Vector3.UP)) < .002
+	rig.set_bone_pose_position(arm,pose)
+	mount.refresh()
 	ok = ok and casting_line.mesh.get_surface_count() == 1 and finn_rod.get_parent_node_3d().to_global(Vector3.UP*3.4).distance_to(finn_rod.to_global(Vector3.UP))<.002
 	ok = ok and is_equal_approx(loaner.scale.y,2.45) and is_equal_approx(art.scale.y,1.65)
 	world.player.global_position = BEACH.POLE + Vector3.UP*.055
