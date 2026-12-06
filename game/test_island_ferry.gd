@@ -46,7 +46,7 @@ func _run() -> void:
 	_check(_terrain(island,Vector3(22,0,46)).is_empty(),"Island terrain stretches past the visible shore")
 	_check(island.has_node("BeachLayout/FerryLanding/WillowbrookShuttle"),"Island return boat is missing")
 	_check(island.fishing_ui != null and island.fishing_ui.wave_audio.playing,"Existing fishing or island waves missing")
-	var range_checks := [[Vector3(2.8,0,2),"rod"],[Vector3(0,0,-17),"fishing pier"],[Vector3(32,0,-7),"rental dock"],[Vector3(-19,0,28.5),"shop"],[Vector3(-46.05,0,3.5),"slide"]]
+	var range_checks := [[Vector3(2.8,0,2),"rod"],[Vector3(0,0,-17),"fishing pier"],[Vector3(32,0,-7),"charter dock"],[Vector3(-19,0,28.5),"shop"],[Vector3(-46.05,0,3.5),"slide"]]
 	for pair: Array in range_checks:
 		_check(not _terrain(island,pair[0]).is_empty(),"Missing floor for "+pair[1])
 	island.player.position = ISLAND.TOWN_DOOR

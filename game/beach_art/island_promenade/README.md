@@ -1,7 +1,7 @@
 # Island promenade preview
 
 A new timber gateway and boardwalk connect the Island ferry to the fishing pier,
-boat rentals, slide and dive shop. This is only in the Beach facelift branch.
+the charter dock, slide and dive shop. This is only in the Beach facelift branch.
 The walk follows existing ground and deck collision; the plaques are scenery,
 not new actions. The moving ferry, shoreline, shops, slide, umbrellas, dive boat
 and fishing charters still use the existing scenes, locations and gameplay.

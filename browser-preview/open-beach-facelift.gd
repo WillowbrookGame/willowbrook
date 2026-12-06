@@ -6,6 +6,8 @@ const DIVE_ART := preload("res://game/beach_art/island_dive_shop/island_dive_art
 
 const SNACK_ART := preload("res://game/beach_art/marina_snacks/marina_snacks_art.gd")
 
+const CHARTER_ART := preload("res://game/beach_art/deep_sea_charters/deep_sea_charter_art.gd")
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -45,6 +47,10 @@ func run() -> void:
 		beach.player.global_position = Vector3(-19,.055,24.7)
 		beach.look_yaw = PI
 		beach.player.rotation.y = PI
+	if "--beach-charter" in args:
+		beach.player.global_position = Vector3(29.7,.055,16.4)
+		beach.look_yaw = 0
+		beach.player.rotation.y = 0
 	if "--beach-capture" not in args:
 		return
 	for hud: CanvasLayer in beach.find_children("*","CanvasLayer",true,false): hud.hide()
@@ -52,6 +58,12 @@ func run() -> void:
 	var camera := Camera3D.new()
 	beach.add_child(camera)
 	camera.make_current()
+	if "--beach-charter" in args:
+		var dock := scenery.get_node("CharterDock") as Node3D
+		await frame(camera, dock.to_global(Vector3(9.8,7.9,17.3)), dock.to_global(Vector3(-1.75,2.70,-.4)), 56, "beach-deep-sea-charters.png")
+		await frame(camera, dock.to_global(Vector3(7.0,13.0,-26.7)), dock.to_global(Vector3(.0,2.0,-5.2)), 65, "beach-charter-dock.png")
+		quit(0)
+		return
 	if "--beach-snack" in args:
 		var kiosk := scenery.get_node("Shops/SnackKiosk") as Node3D
 		await frame(camera, kiosk.to_global(Vector3(9.3,4.05,-11.0)), kiosk.to_global(Vector3(0,2.25,2.1)), 53, "beach-marina-snacks.png")
@@ -136,14 +148,15 @@ func probe(scenery: Node3D, layout: Node3D, world: Node3D) -> void:
 	else: print("PASS island promenade: four static palette batches, %d triangles, 12 signs, no collision/lights, 11 walkable samples, unchanged activity scenery and route geometry." % tris)
 	var dive_ok := dive_probe(world, scenery)
 	var snack_ok := snack_probe(world, scenery)
-	quit(1 if fail or not dive_ok or not snack_ok else 0)
+	var charter_ok := charter_probe(world, scenery)
+	quit(1 if fail or not dive_ok or not snack_ok or not charter_ok else 0)
 
 func signature(scenery: Node3D) -> Dictionary:
 	var result := {}
 	for kind in ["CollisionShape3D","CollisionObject3D","Light3D","Marker3D"]:
 		for node: Node3D in scenery.find_children("*",kind,true,false):
 			result[str(scenery.get_path_to(node))] = node.transform
-	for path in ["Shops/BeachSlide","Shops/DiveShop","Shops/SnackKiosk","LoungeAreas","MooredBoats","RentalDock","FerryPier"]:
+	for path in ["Shops/BeachSlide","Shops/DiveShop","Shops/SnackKiosk","LoungeAreas","MooredBoats","CharterDock","FerryPier"]:
 		var landmark := scenery.get_node(path) as Node3D
 		result[path] = landmark.transform
 	return result
@@ -215,4 +228,50 @@ func snack_probe(world: Node3D, scenery: Node3D) -> bool:
 		print("PASS Marina's Snack Shop: %d triangles, clear customer path, original roof/counter collision, and Marina at her original position." % tris)
 	else:
 		push_error("Snack shop budget, position, or approach check failed.")
+	return ok
+
+
+func charter_probe(world: Node3D, scenery: Node3D) -> bool:
+	var dock := scenery.get_node("CharterDock") as Node3D
+	var art := dock.get_node_or_null("DeepSeaCharters") as Node3D
+	if art == null or dock.get_node("Model").visible or CHARTER_ART.install(scenery) != art:
+		push_error("Charter office/dock art did not replace the old model.")
+		return false
+	var meshes := art.find_children("*","MeshInstance3D",true,false)
+	var ok := meshes.size() == 4
+	var tris := 0
+	for mesh: MeshInstance3D in meshes:
+		ok = ok and mesh.mesh.get_surface_count() == 1
+		if mesh.mesh.surface_get_array_index_len(0) > 0:
+			tris += mesh.mesh.surface_get_array_index_len(0)/3
+		else:
+			tris += mesh.mesh.surface_get_array_len(0)/3
+	ok = ok and tris > 1000 and tris < 5500
+	for kind in ["CollisionObject3D","CollisionShape3D","Light3D"]:
+		ok = ok and art.find_children("*",kind,true,false).is_empty()
+	var signs := 0
+	for label: Label3D in scenery.get_node("IslandPromenade").find_children("*","Label3D",true,false):
+		ok = ok and not label.text.containsn("rental")
+		if label.text.containsn("charter"): signs += 1
+	ok = ok and signs == 2
+	var space := dock.get_world_3d().direct_space_state
+	var skip: Array[RID] = [world.player.get_rid()]
+	for p: Vector3 in [
+		Vector3(0,0,11.2),Vector3(0,0,8.5),Vector3(0,0,-4),Vector3(0,0,-9.5),
+		Vector3(-6,0,-13),Vector3(6,0,-13),Vector3(-4,0,9.2),Vector3(-4,0,7.0),Vector3(-10,0,7.0)
+	]:
+		var at := dock.to_global(p)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*2,at-Vector3.UP,1,skip))
+		var collider := hit.get("collider") as Node
+		if collider == null or not dock.is_ancestor_of(collider):
+			push_error("Charter deck/ramp support missing at %s" % p)
+			ok = false
+	var dock_water := Rect2(25,-11.45,14,5.45)
+	for moored: Node3D in scenery.get_node("MooredBoats").get_children():
+		ok = ok and BEACH.is_boat_water(moored.global_position)
+		for mesh: MeshInstance3D in moored.find_children("*","MeshInstance3D",true,false):
+			var b := mesh.global_transform * mesh.get_aabb()
+			ok = ok and not Rect2(Vector2(b.position.x,b.position.z),Vector2(b.size.x,b.size.z)).intersects(dock_water)
+	if ok: print("PASS Deep Sea Charters: %d triangles, nine supported dock/ramp samples, both boats clear, no rental signs." % tris)
+	else: push_error("Charter office, dock, hull clearance, or sign check failed.")
 	return ok

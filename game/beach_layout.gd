@@ -4,6 +4,7 @@ const FERRY = preload("res://game/ferry_landing.gd")
 const ISLAND_PROMENADE := preload("res://game/beach_art/island_promenade/island_promenade.gd")
 const ISLAND_DIVE_ART := preload("res://game/beach_art/island_dive_shop/island_dive_art.gd")
 const MARINA_SNACKS_ART := preload("res://game/beach_art/marina_snacks/marina_snacks_art.gd")
+const DEEP_SEA_CHARTER_ART := preload("res://game/beach_art/deep_sea_charters/deep_sea_charter_art.gd")
 const BASE := preload("res://game/beach_base.tscn")
 const SCENERY := preload("res://game/beach_scenery.tscn")
 const SPAWN := Vector3(0, 0.05, 34)
@@ -46,8 +47,8 @@ static func is_water(at: Vector3) -> bool:
 	if absf(at.x) >= 57.0 or at.z < -55.0 or at.z >= 1.0:
 		return false
 	var main_dock := (absf(at.x) <= 2.2 and at.z >= -23.0) or (absf(at.x) <= 3.25 and at.z >= -35.0 and at.z <= -23.0)
-	var rental_dock := (absf(at.x - 32.0) <= 2.2 and at.z >= -11.0) or (absf(at.x - 32.0) <= 7.0 and at.z >= -11.45 and at.z <= -6.0)
-	return not main_dock and not rental_dock and not is_boat_water(at)
+	var charter_dock := (absf(at.x - 32.0) <= 2.2 and at.z >= -11.0) or (absf(at.x - 32.0) <= 7.0 and at.z >= -11.45 and at.z <= -6.0)
+	return not main_dock and not charter_dock and not is_boat_water(at)
 
 
 static func is_boat_water(at: Vector3) -> bool:
@@ -103,6 +104,7 @@ func _ready() -> void:
 	ISLAND_PROMENADE.install(scenery)
 	ISLAND_DIVE_ART.install(scenery)
 	MARINA_SNACKS_ART.install(scenery)
+	DEEP_SEA_CHARTER_ART.install(scenery)
 	var ferry := FERRY.new()
 	ferry.name = "FerryLanding"
 	add_child(ferry)
