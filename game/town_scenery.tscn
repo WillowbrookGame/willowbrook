@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://game/home/neighborhood/driveway_art/town-driveway.glb" id="TownDriveway"]
+
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-community-garden/community-garden.glb" id="wb_community_garden"]
 [ext_resource type="PackedScene" path="res://game/skatepark/skate_town_entrance.tscn" id="skate_entry"]
 [ext_resource type="PackedScene" path="res://game/skatepark/town_street_rail.tscn" id="town_street_rail"]
@@ -26,7 +28,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-c.glb" id="17_pqlgh"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="18_d4eno"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/planter.glb" id="19_54vcp"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/building-type-a.glb" id="20_j8teq"]
+[ext_resource type="PackedScene" path="res://game/home/exterior_art/house-starter.glb" id="20_j8teq"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-fountain/willow-fountain.glb" id="21_qatsl"]
 [ext_resource type="Shader" path="res://game/town_assets/willowbrook-fountain/fountain_water.gdshader" id="wb_fountain_water"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-cleanup/park-recycling-bin.glb" id="wb_recycling_bin"]
@@ -183,95 +185,23 @@ size = Vector3(6.432521, 3.4, 7.5300026)
 [sub_resource type="BoxMesh" id="BoxMesh_sf4ks"]
 size = Vector3(2.8, 0.06, 2.75)
 
-[sub_resource type="BoxMesh" id="BoxMesh_jc5u6"]
-size = Vector3(4.8, 0.05, 9.1)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gmn1g"]
 albedo_color = Color(0.98039216, 0.95686275, 0.8666667, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_74tbg"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_kcicb"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_jwjxi"]
-size = Vector3(3.2, 0.012, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_1wytf"]
 size = Vector3(2.4, 0.072, 3)
 
-[sub_resource type="BoxMesh" id="BoxMesh_mwkmv"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_dlqey"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_dy3jg"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_4kdvt"]
-size = Vector3(3.2, 0.012, 0.1)
-
 [sub_resource type="BoxMesh" id="BoxMesh_l5nha"]
 size = Vector3(2.4, 0.072, 3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_uvpud"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_jemlq"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_vmmis"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_sint2"]
-size = Vector3(3.2, 0.012, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_6v8dr"]
 size = Vector3(2.4, 0.072, 3)
 
-[sub_resource type="BoxMesh" id="BoxMesh_q45gs"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_tg0iu"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_empss"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_11eut"]
-size = Vector3(3.2, 0.012, 0.1)
-
 [sub_resource type="BoxMesh" id="BoxMesh_7t60f"]
 size = Vector3(2.4, 0.072, 3)
 
-[sub_resource type="BoxMesh" id="BoxMesh_tnn0h"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_ma716"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_vgql2"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_rkag4"]
-size = Vector3(3.2, 0.012, 0.1)
-
 [sub_resource type="BoxMesh" id="BoxMesh_jn6sc"]
 size = Vector3(2.4, 0.072, 3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_3f3qa"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_ky2wb"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_amwly"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_f47hr"]
-size = Vector3(3.2, 0.012, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_0h57q"]
 size = Vector3(2.4, 0.072, 3)
@@ -1690,29 +1620,8 @@ material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_sf4ks")
 
-[node name="Driveway_-1_0" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.105, -19.099998)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_jc5u6")
-
-[node name="MeshInstance3D8" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -61.249996, 0.135, -21.2)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_74tbg")
-
-[node name="MeshInstance3D9" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -58.05, 0.135, -21.2)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_kcicb")
-
-[node name="MeshInstance3D10" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.135, -23.325)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_jwjxi")
+[node name="Driveway_-1_0" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(-59.65, 0, -21.20)
 
 [node name="MeshInstance3D11" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0.039, -18.8)
@@ -1755,29 +1664,8 @@ metadata/layout_anchor = Vector3(-47.2, 0, -20.3)
 
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter14" instance=ExtResource("19_54vcp")]
 
-[node name="Driveway_-1_1" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.105, 4.9)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_mwkmv")
-
-[node name="MeshInstance3D16" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -61.249996, 0.135, 2.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_dlqey")
-
-[node name="MeshInstance3D17" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -58.05, 0.135, 2.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_dy3jg")
-
-[node name="MeshInstance3D18" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.135, 0.67499995)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_4kdvt")
+[node name="Driveway_-1_1" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(-59.65, 0, 2.80)
 
 [node name="MeshInstance3D19" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0.039, 5.2)
@@ -1820,29 +1708,8 @@ metadata/layout_anchor = Vector3(-47.2, 0, 3.7)
 
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter22" instance=ExtResource("19_54vcp")]
 
-[node name="Driveway_-1_2" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.105, 28.900002)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_uvpud")
-
-[node name="MeshInstance3D24" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -61.249996, 0.135, 26.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_jemlq")
-
-[node name="MeshInstance3D25" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -58.05, 0.135, 26.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_vmmis")
-
-[node name="MeshInstance3D26" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.135, 24.675)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_sint2")
+[node name="Driveway_-1_2" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(-59.65, 0, 26.80)
 
 [node name="MeshInstance3D27" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0.039, 29.2)
@@ -1885,29 +1752,8 @@ metadata/layout_anchor = Vector3(-47.2, 0, 27.7)
 
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter30" instance=ExtResource("19_54vcp")]
 
-[node name="Driveway_1_0" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.105, -19.099998)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_q45gs")
-
-[node name="MeshInstance3D32" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.750004, 0.135, -21.2)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tg0iu")
-
-[node name="MeshInstance3D33" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.95, 0.135, -21.2)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_empss")
-
-[node name="MeshInstance3D34" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.135, -23.325)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_11eut")
+[node name="Driveway_1_0" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(42.35, 0, -21.20)
 
 [node name="MeshInstance3D35" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0.039, -18.8)
@@ -1950,29 +1796,8 @@ metadata/layout_anchor = Vector3(54.8, 0, -20.3)
 
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter38" instance=ExtResource("19_54vcp")]
 
-[node name="Driveway_1_1" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.105, 4.9)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tnn0h")
-
-[node name="MeshInstance3D40" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.750004, 0.135, 2.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_ma716")
-
-[node name="MeshInstance3D41" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.95, 0.135, 2.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_vgql2")
-
-[node name="MeshInstance3D42" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.135, 0.67499995)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_rkag4")
+[node name="Driveway_1_1" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(42.35, 0, 2.80)
 
 [node name="MeshInstance3D43" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0.039, 5.2)
@@ -2015,29 +1840,8 @@ metadata/layout_anchor = Vector3(54.8, 0, 3.7)
 
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter46" instance=ExtResource("19_54vcp")]
 
-[node name="Driveway_1_2" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.105, 28.900002)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_3f3qa")
-
-[node name="MeshInstance3D48" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.750004, 0.135, 26.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_ky2wb")
-
-[node name="MeshInstance3D49" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.95, 0.135, 26.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_amwly")
-
-[node name="MeshInstance3D50" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.135, 24.675)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_f47hr")
+[node name="Driveway_1_2" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(42.35, 0, 26.80)
 
 [node name="MeshInstance3D51" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0.039, 29.2)
@@ -2086,7 +1890,7 @@ metadata/layout_anchor = Vector3(54.8, 0, 27.7)
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_1" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, -51, 0, -22.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, -22.85)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 1.6, -23.12)
@@ -2098,7 +1902,7 @@ shape = SubResource("BoxShape3D_hrvy8")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_2" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, -51, 0, 1.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, 1.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 1.6, 0.88)
@@ -2110,7 +1914,7 @@ shape = SubResource("BoxShape3D_4i314")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_3" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, -51, 0, 25.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, 25.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 1.6, 24.88)
@@ -2122,7 +1926,7 @@ shape = SubResource("BoxShape3D_u2fbt")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_4" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, 51, 0, -22.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, -22.85)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_4"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 1.6, -23.12)
@@ -2134,7 +1938,7 @@ shape = SubResource("BoxShape3D_5q43n")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_5" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, 51, 0, 1.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, 1.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_5"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 1.6, 0.88)
@@ -2146,7 +1950,7 @@ shape = SubResource("BoxShape3D_5v7eb")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_6" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, 51, 0, 25.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, 25.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_6"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 1.6, 24.88)

@@ -65,6 +65,10 @@
       "bytes": 8319,
       "sha256": "e5c6f00fa637f9215528315034e2794d97c78532a8b8127a00a3387e19cff60e"
     },
+    "public/house-paint.js": {
+      "bytes": 292,
+      "sha256": "a3db1697b6e0c5fca83044001d7621f21d9bec8cf3609f5f32ab894aa93b90aa"
+    },
     "public/housing.js": {
       "bytes": 2099,
       "sha256": "8cd01ac775d852aaa09261fb70e46593a74046a48474b5df7713b001392dcb96"
@@ -198,8 +202,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 58076,
-      "sha256": "d5080a0f272d47e81436ebe489ad194bff6ffaaca2befe91489a7c49dc13412c"
+      "bytes": 59175,
+      "sha256": "6078edcce1adcab4f33a90648daa435e29da5af99d0836019eb4548bbdea0ace"
     }
   }
 }

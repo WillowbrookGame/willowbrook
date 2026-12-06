@@ -1,3 +1,4 @@
+import {isHousePaint,normalizedHousePaint} from './public/house-paint.js';
 import {normalizeFishProfile} from './beach-fishing.mjs';
 import {furniturePlacement,furnitureHasChildren} from './public/furniture-placement.js';
 import {scavengerHunt,scavengerItem,atScavengerPoint,normalizeScavenger,createScavengerPlacements,legacyScavengerPlacements,validScavengerPlacements} from './public/scavenger-hunt.js';
@@ -121,6 +122,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  const legacyHousing=state.housingVersion===undefined;
  if(!legacyHousing&&state.housingVersion!==1&&state.housingVersion!==2)throw Error('Unsupported housing save; preserve file and restore backup');
  for(const h of state.homes){
+  h.paint=h.owner==null?'default':normalizedHousePaint(h.paint);
   h.yardUpgrades=Object.fromEntries(Object.keys(yardUpgrades).map(k=>[k,h.yardUpgrades?.[k]===true]));
   if(legacyHousing)h.variant=h.owner!==null?'family':'starter';else if(h.variant===undefined)h.variant='starter';
   if(typeof h.variant!=='string'||!Object.hasOwn(homeVariants,h.variant))throw Error('Invalid housing save; preserve file and restore backup');
@@ -429,13 +431,13 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!home){
    for(let id=initialCount;id<initialCount+blockSize;id++)
     state.homes.push({id,owner:null,open:false,locked:false,furniture:[],variant:'starter',paidOff:false,
-     yardUpgrades:{fence:false,trees:false,decor:false},address:neighborhoodLotAddress(id)});
+     paint:'default',yardUpgrades:{fence:false,trees:false,decor:false},address:neighborhoodLotAddress(id)});
    state.housingVersion=2;
    home=state.homes[initialCount];
   }
   const before={...home},mortgage=p.mortgage;
   p.mortgage={id:loanId,homeId:home.id,principal:starterMortgage,balance:starterMortgage,repayments:[]};
-  Object.assign(home,{owner:p.id,open:true,locked:false,paidOff:false,variant:'starter'});
+  Object.assign(home,{owner:p.id,open:true,locked:false,paidOff:false,variant:'starter',paint:'default'});
   try{save();}
   catch{
    // A backup error after the atomic rename does not undo a committed claim.
@@ -448,6 +450,27 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    state.homes.length=initialCount;
    state.housingVersion=initialVersion;
    return 'Could not save the home. Nothing was changed';
+  }
+  return null;
+ }
+ function setHomePaint(p,id,paint){
+  if(!p||state.profiles[p.username]!==p||p.disabled)return 'Sign in to paint your home.';
+  const h=Number.isSafeInteger(id)&&id>=0?state.homes[id]:null;
+  if(!h||h.owner!==p.id)return 'Only the owner can paint this home.';
+  if(!isHousePaint(paint))return 'Choose one of the available paint colors.';
+  if(h.paint===paint)return null;
+  const previous=h.paint;
+  h.paint=paint;
+  try{save();}
+  catch{
+   // The live save is committed at rename, before the daily backup is written.
+   // If that backup fails, only report success for the exact durable change.
+   try{
+    const durable=JSON.parse(fs.readFileSync(file,'utf8')).homes[id];
+    if(durable?.owner===p.id&&durable.paint===paint)return null;
+   }catch{}
+   h.paint=previous;
+   return 'Could not save the paint. Nothing was changed.';
   }
   return null;
  }
@@ -465,7 +488,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    const h=Number.isInteger(m.home)&&m.home>=0&&m.home<plots.length?state.homes[m.home]:null;
    if(!h)return 'Choose a home';if(h.owner!==null)return 'This home is already claimed';
    p.mortgage={id:randomBytes(16).toString('hex'),homeId:h.id,principal:starterMortgage,balance:starterMortgage,repayments:[]};
-   h.owner=p.id;h.open=true;h.locked=false;h.paidOff=false;h.variant='starter';save();return null;
+   h.owner=p.id;h.open=true;h.locked=false;h.paidOff=false;h.variant='starter';h.paint='default';save();return null;
   }
   if(m.action==='repay'){
    const loan=p.mortgage;
@@ -577,7 +600,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   const operation=[m.type,m.home,m.kind,m.room??0,m.x,m.z,m.item];if(['rotation','supportId','surfaceId','expectedRevision'].some(k=>Object.hasOwn(m,k)))operation.push(m.rotation??0,m.supportId??null,m.surfaceId??null,m.expectedRevision??null);
   const receipt=['furnish','remove','furnitureMove'].includes(m.type)?furnitureReceipt(p,m,operation):null;if(receipt?.error||receipt?.replay)return receipt.error;
   if(m.type==='lock')return 'Homes are always open to visitors';
-  else if(m.type==='release'){if(p.furnitureDeliveries.some(d=>d.homeId===h.id))return 'Collect your front-door packages before releasing this home';if(p.mortgage?.homeId===h.id&&p.mortgage.balance>0)return 'Pay off your current mortgage before releasing this home';if(!insideHome(h,position)&&!nearHome(h,position))return 'Visit your home doorway to release it';if(p.mortgage?.homeId===h.id){archiveMortgage(p);p.mortgage=null;}h.owner=null;h.locked=false;h.open=false;h.variant='starter';h.paidOff=false;for(const item of h.furniture)if(Object.hasOwn(furnitureCatalog,item.kind))p.furnitureInventory[item.kind]=(p.furnitureInventory[item.kind]||0)+1;h.furniture=[];}
+  else if(m.type==='release'){if(p.furnitureDeliveries.some(d=>d.homeId===h.id))return 'Collect your front-door packages before releasing this home';if(p.mortgage?.homeId===h.id&&p.mortgage.balance>0)return 'Pay off your current mortgage before releasing this home';if(!insideHome(h,position)&&!nearHome(h,position))return 'Visit your home doorway to release it';if(p.mortgage?.homeId===h.id){archiveMortgage(p);p.mortgage=null;}h.owner=null;h.locked=false;h.open=false;h.variant='starter';h.paint='default';h.paidOff=false;for(const item of h.furniture)if(Object.hasOwn(furnitureCatalog,item.kind))p.furnitureInventory[item.kind]=(p.furnitureInventory[item.kind]||0)+1;h.furniture=[];}
   else if(m.type==='furnish'||m.type==='furnitureMove'){
    const moving=m.type==='furnitureMove',existing=moving?h.furniture.find(f=>f.id===m.item):null;
    if(moving&&!existing)return 'Furniture not found';
@@ -602,7 +625,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   }
   else return 'Unknown action';if(receipt)p.furnitureReceipts.push({requestId:m.requestId,payload:receipt.payload});save();return null;
  }
- return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,auth,logout,tendGarden,yardUpgrade,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
+ return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,auth,logout,tendGarden,yardUpgrade,setHomePaint,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
 }
 
 

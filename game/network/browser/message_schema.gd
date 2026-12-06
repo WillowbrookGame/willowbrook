@@ -5,6 +5,7 @@ const JOB_DATA := preload("res://game/progression/web_tasks.json")
 const MAX_PACKET_BYTES := 1048576
 const MAX_BROWSER_CONNECTIONS := 64
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
+const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","skatepark","neighborhood","private"]
@@ -100,10 +101,15 @@ static func _hunt_state(v: Variant) -> bool:
 static func _pet_row(v: Variant) -> bool:
 	return v is Dictionary and _text(v.get("id"),64) and not v.id.is_empty() and _text(v.get("species"),16)
 
+static func house_paint_id(v: Variant) -> bool:
+	return v is String and v in HOUSE_PAINT_IDS
+
+
 static func _home_address(home: Dictionary) -> bool:
 	var plot: Variant = home.get("plot")
 	if not _whole(plot,0,109) or home.get("variant") not in ["starter","cottage","family"]:
 		return false
+	if home.has("paint") and not house_paint_id(home.paint): return false
 	if int(plot) < 6:
 		return not home.has("address")
 	var address: Variant = home.get("address")
@@ -294,7 +300,12 @@ static func _home_exteriors(v: Variant) -> bool:
 		return false
 	var plots: Dictionary = {}
 	for row in v:
-		if not row is Dictionary or row.size() != 2 or not _whole(row.get("plot"),0,5) or not row.get("variant") in ["cottage","family"]:
+		if not row is Dictionary or not _whole(row.get("plot"),0,5):
+			return false
+		if row.has("paint"):
+			if row.size() != 3 or row.get("variant") not in ["starter","cottage","family"] or not house_paint_id(row.paint):
+				return false
+		elif row.size() != 2 or row.get("variant") not in ["cottage","family"]:
 			return false
 		var plot := int(row.plot)
 		if plots.has(plot):
@@ -387,11 +398,13 @@ static func valid(message: Variant) -> bool:
 			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
 			if m.get("zone")=="neighborhood":
 				if not _whole(m.get("housingBlock"),0,12): return false
-				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"]): return false
+				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false
 			if m.has("yards") and (m.get("zone")!="town" or not _yard_public(m.yards)):
 				return false
 			return (not m.has("vehicles") or (m.get("zone") in ["town","neighborhood"] and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),MAX_BROWSER_CONNECTIONS-1,_pose) and _rows(m.get("presence"),MAX_BROWSER_CONNECTIONS,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
 		"progress":
+			if m.get("action") == "housing" and m.get("operation") == "paint":
+				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
 			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)

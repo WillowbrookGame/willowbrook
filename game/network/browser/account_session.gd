@@ -17,6 +17,9 @@ var _neighbor_action_cb: JavaScriptObject
 var _neighbor_modal_owner: Node3D
 var _neighbor_open:=false
 var _neighbor_retry_at := 0
+signal house_paint_result(ok: bool, message: String)
+var _house_paint_request := ""
+var _house_paint_until := 0
 signal yard_public_changed
 signal yard_result(ok: bool, text: String)
 var _yard: Dictionary = {}
@@ -276,6 +279,7 @@ func _begin_login(packet: Dictionary) -> void:
 			_set_status("Could not connect to the local server.")
 		return
 	_auth = packet.duplicate()
+	_auth.housePaint = true # Keep older relays and older open clients compatible.
 	_web = socket
 	_join_sent = false
 	_hello_deadline = Time.get_ticks_msec() + (4000 if _reconnect_attempt >= 0 else 8000)
@@ -345,6 +349,8 @@ func _web_leave(message: String) -> void:
 	_yard_public.clear()
 	_yard_retry.clear()
 	_yard_until = 0
+	_house_paint_request = ""
+	_house_paint_until = 0
 	yard_public_changed.emit()
 	furniture_snapshot_changed.emit()
 	_furniture_retry.clear()
@@ -446,6 +452,10 @@ func _process(delta: float) -> void:
 				_poll_browser_messages()
 	var now := Time.get_ticks_msec()
 	_sync_skate_progress(now)
+	if not _house_paint_request.is_empty() and now >= _house_paint_until:
+		_house_paint_request = ""
+		_house_paint_until = 0
+		house_paint_result.emit(false, "Paint was not confirmed. Check the current color or try again.")
 	if _neighbor_retry_at>0 and now>=_neighbor_retry_at:
 		_neighbor_retry_at=0
 		if _neighbor_ui!=null and not _neighbor_request.is_empty():
@@ -649,7 +659,12 @@ func _on_web_message(message: Dictionary) -> void:
 				furniture_result.emit(bool(message.get("ok",false)),str(message.get("error",message.get("text",""))))
 			if message.get("action") in ["pets","housing"]:
 				var operation: String = message.get("operation","")
-				if message.action=="housing" and operation in ["repay","upgrade"]:
+				if message.action == "housing" and operation == "paint":
+					if not _house_paint_request.is_empty() and message.get("requestId") == _house_paint_request:
+						_house_paint_request = ""
+						_house_paint_until = 0
+						house_paint_result.emit(bool(message.get("ok",false)),str(message.get("error",message.get("text",""))))
+				elif message.action=="housing" and operation in ["repay","upgrade"]:
 					if not _bank_request.is_empty() and message.get("requestId")==_bank_request.get("requestId"):
 						_bank_request.clear()
 						bank_result.emit(str(message.get("error",message.get("text",""))))
@@ -872,6 +887,28 @@ func neighborhood_count() -> int:
 
 func saved_home() -> Dictionary:
 	return _owned_home
+
+func house_paint_waiting() -> bool:
+	return not _house_paint_request.is_empty()
+
+func request_house_paint(paint_id: String) -> bool:
+	if not admitted or not _owned_home.has("paint") or house_paint_waiting() or not MESSAGE_SCHEMA.house_paint_id(paint_id):
+		return false
+	var plot := int(_owned_home.get("plot", -1))
+	var address: Dictionary = _owned_home.get("address", {})
+	if plot < 0 or zone != str(address.get("zone", "town")):
+		return false
+	if zone == "neighborhood" and (not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or
+		int(_bound.neighborhood_block_id()) != int(address.get("block", -1))):
+		return false
+	var request_id := Crypto.new().generate_random_bytes(16).hex_encode()
+	_send_pose()
+	if not _send_packet({"type":"progress", "action":"housing", "operation":"paint",
+			"plot":plot, "paint":paint_id, "requestId":request_id}):
+		return false
+	_house_paint_request = request_id
+	_house_paint_until = Time.get_ticks_msec() + 5000
+	return true
 
 func saved_mortgage() -> Dictionary:
 	return _mortgage

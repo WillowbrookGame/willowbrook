@@ -39,15 +39,16 @@ const FERRY := preload("res://game/ferry_landing.gd")
 const POND := preload("res://game/pond/pond.gd")
 const STAGE_GEOM := preload("res://game/starlight/stage_geometry.gd")
 const NPC_SCRIPT := preload("res://game/town_npcs.gd")
-const SUBURBAN := ROOT + "kenney-suburban/"
+const HOME_ART := "res://game/home/exterior_art/"
+const HOUSE_PAINT := preload("res://game/home/house_paint.gd")
 const CURB_GRINDS := preload("res://game/skatepark/town_curb_grinds.gd")
 const SIDE_DRIVEWAYS := preload("res://game/vehicles/side_driveways.gd")
 const DRIVEWAY_ROWS := [-24.0,0.0,24.0]
 
 const HOME_FACADES := {
-	"starter": [SUBURBAN + "building-type-a.glb", Vector3(7,6,7), PI],
-	"cottage": [SUBURBAN + "building-type-h.glb", Vector3(9,7,8), PI],
-	"family": [ROOT + "tiny-homely/house.gltf", Vector3(11,8,10), 0.0],
+	"starter": [HOME_ART + "house-starter.glb", Vector3(7,6,7), 0.0],
+	"cottage": [HOME_ART + "house-cottage.glb", Vector3(9,7,8), 0.0],
+	"family": [HOME_ART + "house-family.glb", Vector3(11,8,10), 0.0],
 }
 var _facades: Dictionary = {}
 
@@ -121,13 +122,15 @@ func set_home_exteriors(rows: Array) -> void:
 			var plot := int(row.get("plot",-1))
 			var variant := str(row.get("variant",""))
 			if plot >= 0 and plot < HOME_DOORS.size() and HOME_FACADES.has(variant):
-				requested[plot] = variant
+				requested[plot] = {"variant": variant, "paint": str(row.get("paint", "default"))}
 	for plot in range(HOME_DOORS.size()):
-		_set_home_facade(plot, str(requested.get(plot,"starter")))
+		var appearance: Dictionary = requested.get(plot, {})
+		_set_home_facade(plot, str(appearance.get("variant", "starter")), str(appearance.get("paint", "default")))
 
-func _set_home_facade(plot: int, variant: String) -> void:
+func _set_home_facade(plot: int, variant: String, paint: String) -> void:
 	var old := _facades.get(plot) as Node3D
 	if is_instance_valid(old) and old.get_meta("variant") == variant:
+		HOUSE_PAINT.apply_to(old, paint)
 		return
 	var starter := _starter_facades[plot]
 	if old == starter:
@@ -140,6 +143,7 @@ func _set_home_facade(plot: int, variant: String) -> void:
 		starter.process_mode = Node.PROCESS_MODE_INHERIT
 		starter.show()
 		_facades[plot] = starter
+		HOUSE_PAINT.apply_to(starter, paint)
 		return
 	var info: Array = HOME_FACADES[variant]
 	var desired: Vector3 = info[1]
@@ -173,6 +177,7 @@ func _set_home_facade(plot: int, variant: String) -> void:
 	shape_node.shape = shape
 	solid.add_child(shape_node)
 	_facades[plot] = shell
+	HOUSE_PAINT.apply_to(shell, paint)
 
 func _measure(model: Node3D) -> AABB:
 	# Include actual imported root transforms and every mesh descendant.
