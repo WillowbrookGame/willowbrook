@@ -1,4 +1,4 @@
-param([ValidateSet('Arrival','Town','Dive','Snack','Charter')][string]$Area='Arrival',[switch]$Probe,[switch]$Capture)
+param([ValidateSet('Arrival','Town','Dive','Snack','Charter','Pier')][string]$Area='Arrival',[switch]$Probe,[switch]$Capture)
 $ErrorActionPreference='Stop'
 $project=Split-Path -Parent $PSScriptRoot
 if(!(Test-Path -LiteralPath (Join-Path $project 'project.godot'))){
@@ -16,6 +16,7 @@ try {
     if($Area -eq 'Dive'){$game+='--beach-dive'}
     if($Area -eq 'Snack'){$game+='--beach-snack'}
     if($Area -eq 'Charter'){$game+='--beach-charter'}
+    if($Area -eq 'Pier'){$game+='--beach-pier'}
     if($Probe){$engine+=@('--headless','--fixed-fps','60','--quit-after','1200');$game+='--beach-probe'}
     if($Capture){$engine+=@('--resolution','1440x900','--position','-16000,-16000');$game+='--beach-capture'}
     & $godot --path $project @engine --script res://browser-preview/open-beach-facelift.gd -- @game

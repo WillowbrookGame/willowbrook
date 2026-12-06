@@ -8,6 +8,8 @@ const SNACK_ART := preload("res://game/beach_art/marina_snacks/marina_snacks_art
 
 const CHARTER_ART := preload("res://game/beach_art/deep_sea_charters/deep_sea_charter_art.gd")
 
+const PIER_ART := preload("res://game/beach_art/finn_fishing_pier/finn_fishing_pier_art.gd")
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -51,6 +53,10 @@ func run() -> void:
 		beach.player.global_position = Vector3(29.7,.055,16.4)
 		beach.look_yaw = 0
 		beach.player.rotation.y = 0
+	if "--beach-pier" in args:
+		beach.player.global_position = Vector3(.0,.055,6.25)
+		beach.look_yaw = 0
+		beach.player.rotation.y = 0
 	if "--beach-capture" not in args:
 		return
 	for hud: CanvasLayer in beach.find_children("*","CanvasLayer",true,false): hud.hide()
@@ -58,6 +64,11 @@ func run() -> void:
 	var camera := Camera3D.new()
 	beach.add_child(camera)
 	camera.make_current()
+	if "--beach-pier" in args:
+		await frame(camera, Vector3(9.6,6.1,8.6), Vector3(-.40,1.0,-10.5), 58, "beach-finn-pier-approach.png")
+		await frame(camera, Vector3(-8.6,5.5,-37.0), Vector3(.35,1.2,-28.5), 60, "beach-finn-pier-platform.png")
+		quit(0)
+		return
 	if "--beach-charter" in args:
 		var dock := scenery.get_node("CharterDock") as Node3D
 		await frame(camera, dock.to_global(Vector3(9.8,7.9,17.3)), dock.to_global(Vector3(-1.75,2.70,-.4)), 56, "beach-deep-sea-charters.png")
@@ -149,7 +160,8 @@ func probe(scenery: Node3D, layout: Node3D, world: Node3D) -> void:
 	var dive_ok := dive_probe(world, scenery)
 	var snack_ok := snack_probe(world, scenery)
 	var charter_ok := charter_probe(world, scenery)
-	quit(1 if fail or not dive_ok or not snack_ok or not charter_ok else 0)
+	var pier_ok := fishing_pier_probe(world, scenery)
+	quit(1 if fail or not dive_ok or not snack_ok or not charter_ok or not pier_ok else 0)
 
 func signature(scenery: Node3D) -> Dictionary:
 	var result := {}
@@ -274,4 +286,45 @@ func charter_probe(world: Node3D, scenery: Node3D) -> bool:
 			ok = ok and not Rect2(Vector2(b.position.x,b.position.z),Vector2(b.size.x,b.size.z)).intersects(dock_water)
 	if ok: print("PASS Deep Sea Charters: %d triangles, nine supported dock/ramp samples, both boats clear, no rental signs." % tris)
 	else: push_error("Charter office, dock, hull clearance, or sign check failed.")
+	return ok
+
+
+func fishing_pier_probe(world: Node3D, scenery: Node3D) -> bool:
+	var pier := scenery.get_node("FishingPier") as Node3D
+	var art := pier.get_node_or_null("FinnPierArt") as Node3D
+	if art == null or PIER_ART.install(scenery) != art:
+		push_error("Finn’s pier art did not mount.")
+		return false
+	var ok := true
+	for path: String in PIER_ART.REPLACED:
+		ok = ok and not pier.get_node(path).visible
+	var meshes := art.find_children("*","MeshInstance3D",true,false)
+	ok = ok and meshes.size() == 4
+	var tris := 0
+	for mesh: MeshInstance3D in meshes:
+		ok = ok and mesh.mesh.get_surface_count() == 1
+		tris += maxi(mesh.mesh.surface_get_array_index_len(0), mesh.mesh.surface_get_array_len(0))/3
+	ok = ok and tris>1000 and tris<7500
+	for kind in ["CollisionObject3D","CollisionShape3D","Light3D"]:
+		ok = ok and art.find_children("*",kind,true,false).is_empty()
+	var finn := pier.get_node("FinnDisplay") as Node3D
+	ok = ok and finn.global_position.is_equal_approx(BEACH.FISHER_NPC) and finn.has_node("FishingLine")
+	ok = ok and BEACH.is_water(Vector3(6.0,0,-31)) and not BEACH.is_water(Vector3(1.2,0,-31))
+	var space := pier.get_world_3d().direct_space_state
+	var skip: Array[RID] = [world.player.get_rid()]
+	for p: Vector3 in [
+		Vector3(0,0,2.42),Vector3(0,0,1.08),Vector3(0,0,-4),Vector3(0,0,-12),
+		Vector3(0,0,-22.95),Vector3(0,0,-23.03),Vector3(2.8,0,-30),Vector3(-2.8,0,-30),Vector3(0,0,-34.85)
+	]:
+		var at := pier.to_global(p)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*2,at-Vector3.UP,1,skip))
+		var collider := hit.get("collider") as Node
+		ok = ok and collider != null and pier.is_ancestor_of(collider)
+	for x in [-1,1]:
+		var start := Vector3(0,1.15,-17)
+		var end := Vector3(x*3,1.15,-17)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(start,end,2,skip))
+		ok = ok and hit.get("collider") == pier.get_node("EastRail" if x>0 else "WestRail")
+	if ok: print("PASS Finn's pier: %d triangles; route, rail, Finn and casting-water checks passed." % tris)
+	else: push_error("Fishing pier clearance, budget, rail, or gameplay check failed.")
 	return ok

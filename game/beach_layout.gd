@@ -5,6 +5,7 @@ const ISLAND_PROMENADE := preload("res://game/beach_art/island_promenade/island_
 const ISLAND_DIVE_ART := preload("res://game/beach_art/island_dive_shop/island_dive_art.gd")
 const MARINA_SNACKS_ART := preload("res://game/beach_art/marina_snacks/marina_snacks_art.gd")
 const DEEP_SEA_CHARTER_ART := preload("res://game/beach_art/deep_sea_charters/deep_sea_charter_art.gd")
+const FINN_PIER_ART := preload("res://game/beach_art/finn_fishing_pier/finn_fishing_pier_art.gd")
 const BASE := preload("res://game/beach_base.tscn")
 const SCENERY := preload("res://game/beach_scenery.tscn")
 const SPAWN := Vector3(0, 0.05, 34)
@@ -105,6 +106,7 @@ func _ready() -> void:
 	ISLAND_DIVE_ART.install(scenery)
 	MARINA_SNACKS_ART.install(scenery)
 	DEEP_SEA_CHARTER_ART.install(scenery)
+	FINN_PIER_ART.install(scenery)
 	var ferry := FERRY.new()
 	ferry.name = "FerryLanding"
 	add_child(ferry)
