@@ -39,10 +39,16 @@ func run() -> void:
 		_check(prop.has_node("HullDeck") and prop.has_node("CharterGear"),"Distinct charter has a hull and charter fishing gear")
 		_check(prop.find_children("*","CollisionObject3D",true,false).is_empty(),"No gameplay collision added to a formerly decorative prop")
 		var hull: MeshInstance3D = prop.get_node("HullDeck")
-		var hull_bounds := hull.get_aabb()
+		var hull_bounds := hull.global_transform * hull.get_aabb()
 		var footprint: Rect2 = BEACH.MOORING_HULLS[i]
-		_check(footprint.has_point(Vector2(at.x+hull_bounds.position.x,at.z+hull_bounds.position.z)) and \
-			footprint.has_point(Vector2(at.x+hull_bounds.end.x,at.z+hull_bounds.end.z)),"Authored hull fits its unchanged fishing exclusion envelope")
+		_check(footprint.encloses(Rect2(Vector2(hull_bounds.position.x,hull_bounds.position.z),Vector2(hull_bounds.size.x,hull_bounds.size.z))),"The enlarged hull fits its fishing exclusion")
+		_check(hull_bounds.size.z > (6.8 if i==0 else 8.9),"Charters read as full-size boats at the dock")
+		_check(hull_bounds.position.y < -.45 and hull_bounds.end.y > .65,"Hull still straddles the waterline")
+		var dock := Rect2(25,-11.45,14,5.45)
+		for part: MeshInstance3D in prop.find_children("*","MeshInstance3D",true,false):
+			var extent := part.global_transform * part.get_aabb()
+			var horizontal := Rect2(Vector2(extent.position.x,extent.position.z),Vector2(extent.size.x,extent.size.z))
+			_check(not horizontal.intersects(dock),"Enlarged %s clears the dock: %s" % [NAMES[i],part.name])
 		var begin := moored.transform
 		await create_timer(.12).timeout
 		_check(not begin.is_equal_approx(moored.transform),"Original mooring bob still animates")
@@ -55,8 +61,8 @@ func run() -> void:
 		camera.fov=50
 		for i in 2:
 			var x:=21.5 if i==0 else 43.0
-			camera.position=Vector3(x-5.3,3.25,-1.5)
-			camera.look_at(Vector3(x,.58,-7.25))
+			camera.position=Vector3(x-7.8,4.8,.9)
+			camera.look_at(Vector3(x,1.0,-7.25))
 			await _photo("island-charter-%s" % ("inshore" if i==0 else "offshore"))
 		world.player.show()
 		world.get_node("WorldHUD").show()

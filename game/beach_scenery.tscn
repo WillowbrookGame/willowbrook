@@ -884,14 +884,16 @@ shape = SubResource("BoxShape3D_8rfpu")
 [node name="MooredBoats" type="Node3D" parent="." unique_id=1069821737]
 
 [node name="Rowboat" type="Node3D" parent="MooredBoats" unique_id=1576671194]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.5, -0.34, -7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.5, -0.629, -7)
 
 [node name="InshoreCharterArt" type="Node3D" parent="MooredBoats/Rowboat" unique_id=568086043 instance=ExtResource("8_a6xyu")]
+transform = Transform3D(1.85, 0, 0, 0, 1.85, 0, 0, 0, 1.85, 0, 0, 0)
 
 [node name="Speedboat" type="Node3D" parent="MooredBoats" unique_id=805496761]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43, -0.34, -7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43, -0.646, -7)
 
 [node name="OffshoreCharterArt" type="Node3D" parent="MooredBoats/Speedboat" unique_id=1769093610 instance=ExtResource("9_6uicf")]
+transform = Transform3D(1.9, 0, 0, 0, 1.9, 0, 0, 0, 1.9, 0, 0, 0)
 
 [node name="Shops" type="Node3D" parent="." unique_id=1141332410]
 

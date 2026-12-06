@@ -28,11 +28,11 @@ const SLIDE_CHUTE := [
 const ART := "res://game/beach_art/"
 const ROD := ART + "beach-fishing/FishingRod_Lvl1.glb"
 
-# Conservative waterline footprints for the two existing moored models;
+# Conservative waterline footprints for the two full-size moored charters;
 # these fixed XZ bounds remain valid while the meshes bob in Y.
 const MOORING_HULLS := [
-	Rect2(20.15,-9.25,2.7,4.5),
-	Rect2(41.40,-9.80,3.2,5.6),
+	Rect2(19.60,-10.65,3.8,7.4),
+	Rect2(40.50,-11.70,5.0,9.55),
 ]
 
 var departure_only := false
