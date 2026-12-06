@@ -7,7 +7,7 @@ const BAY=[[-22,3.5],[-20,3.5],[-18,3.5]];
 const ROAD_Z=[-36,-12,12,36], ROAD_X=[-72,-36,0,36,72];
 const layout=JSON.parse(readFileSync(new URL('../../vehicles/side_driveways.json',import.meta.url),'utf8'));
 const PLOT_ROWS=Object.freeze([-1,1].flatMap(side=>layout.rows.map(row=>Object.freeze({
- side,row,houseX:side*layout.houseCenterX,x:side*layout.houseCenterX+layout.sideOffsetX,z:row+layout.parkZ,yaw:Math.PI
+ side,row,houseX:side*layout.houseCenterX,x:side*(layout.houseCenterX+layout.sideOffsetX),z:row+layout.parkZ,yaw:Math.PI
 }))));
 export const driveways=PLOT_ROWS;
 const SLOT='previewVehicleParkingV1';
@@ -19,6 +19,7 @@ const coast=(v,n)=>Math.sign(v)*Math.max(0,Math.abs(v)-n);
 const atBay=(x,z)=>(x>=-25&&x<=-15&&z>=0.5&&z<=5.5)||(x>=-23&&x<=-17&&z>=5&&z<=9);
 export const drivewayPlot=(x,z)=>PLOT_ROWS.findIndex(d=>Math.abs(x-d.x)<=layout.width*0.5&&z>=d.row+layout.rowStartZ&&z<=d.row+layout.rowEndZ);
 const formerPad=(x,z,d)=>!!d&&Math.abs(x-d.side*layout.oldCenterX)<=layout.oldHalfX&&Math.abs(z-d.row-layout.oldZ)<=layout.oldHalfZ;
+const formerEastPad=(at,d)=>d?.side===1&&Math.abs(at.x-layout.formerEastX)<=layout.width*.5&&at.z>=d.row+layout.rowStartZ&&at.z<d.row+layout.roadZ-layout.roadHalfWidth;
 const sameArea=(a,b)=>a.zone===b.zone&&(a.zone!=='neighborhood'||a.housingBlock===b.housingBlock);
 export function neighborhoodDriveway(lot,block){
  if(!Number.isInteger(lot)||lot<0||lot>7)return null;
@@ -89,7 +90,13 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
    ?{...pose(saved.x,saved.z,wrap(saved.yaw)),...(saved.zone==='neighborhood'?{zone:'neighborhood',housingBlock:saved.housingBlock}:town)}:null;
   const original={...pose(owned.x,owned.z,wrap(owned.yaw+Math.PI)),...town};
   const wasPad=PLOT_ROWS.some(d=>formerPad(original.x,original.z,d));
-  const candidate=modern??(formerPad(original.x,original.z,own)?{...pose(own.x,own.z,own.yaw),...town}:wasPad?null:original);
+  const last=modern??original;
+  // Move a saved car off a retired east lane only if it was on its owner's
+  // own pad. Open-street parking and other neighborhoods stay untouched.
+  const onRetiredEast=last.zone==='town'&&PLOT_ROWS.some(d=>formerEastPad(last,d));
+  const candidate=onRetiredEast
+   ?(own?.zone==='town'&&formerEastPad(last,own)?{...pose(own.x,own.z,own.yaw),...town}:null)
+   :modern??(formerPad(original.x,original.z,own)?{...pose(own.x,own.z,own.yaw),...town}:wasPad?null:original);
   const loc=candidate&&vehicleZone(candidate)&&ground(candidate,candidate.x,candidate.z)&&clear({...candidate,kind:'car'},candidate.x,candidate.z,candidate.yaw)&&open(candidate.x,candidate.z,null,4.4,candidate)?candidate:parking(null);
   if(loc)cars.set('a'+p.profile.id,{id:'a'+p.profile.id,kind:'car',owner:p.profile.id,tier:owned.tier,...town,...loc,speed:0,driver:null,passenger:null,input:null});
  }

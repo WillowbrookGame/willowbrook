@@ -2100,7 +2100,7 @@ metadata/layout_anchor = Vector3(-47.2, 0, 27.7)
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter30" instance=ExtResource("19_54vcp")]
 
 [node name="Driveway_1_0" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
-position = Vector3(42.35, 0, -21.20)
+position = Vector3(59.65, 0, -21.20)
 
 [node name="MeshInstance3D35" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0.039, -18.8)
@@ -2144,7 +2144,7 @@ metadata/layout_anchor = Vector3(54.8, 0, -20.3)
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter38" instance=ExtResource("19_54vcp")]
 
 [node name="Driveway_1_1" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
-position = Vector3(42.35, 0, 2.80)
+position = Vector3(59.65, 0, 2.80)
 
 [node name="MeshInstance3D43" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0.039, 5.2)
@@ -2188,7 +2188,7 @@ metadata/layout_anchor = Vector3(54.8, 0, 3.7)
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter46" instance=ExtResource("19_54vcp")]
 
 [node name="Driveway_1_2" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
-position = Vector3(42.35, 0, 26.80)
+position = Vector3(59.65, 0, 26.80)
 
 [node name="MeshInstance3D51" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0.039, 29.2)
