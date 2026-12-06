@@ -15,7 +15,7 @@ func run() -> void:
 	var area:=user_args[0] if not user_args.is_empty() else "Town"
 	var scene:=""
 	match area:
-		"Town":
+		"Town","Playground":
 			scene="res://game/town.tscn"
 		"Beach":
 			scene="res://game/beach.tscn"
@@ -46,6 +46,10 @@ func run() -> void:
 			var benches: Node3D=world.park_benches
 			var bench: Node3D=benches.seats[0]
 			spawn=bench.global_position+benches.front(bench)*1.14+Vector3.UP*.08
+		"Playground":
+			var benches: Node3D=world.park_benches
+			var seat: Node3D=benches.picnic_seats[0]
+			spawn=seat.global_position+benches.front(seat)*.78+Vector3.UP*.04
 		"Neighborhood":
 			spawn=world.get_node("Block/TurnaroundPark/GreenBench1/Stand").global_position
 		"SkatePark":

@@ -4,4 +4,4 @@ Town’s four Village Green benches, both turnaround benches in every neighborho
 
 Existing collision bodies and travel paths stay in place. Deliberately different furnishings are unchanged: indoor waiting/reading chairs, beach loungers, potting and skateboard workbenches, and the gear display in the dive shop. This change does not add network state or a new paid feature.
 
-The separate Skyhill feature branch can use the identical oak model for the overlook without migrating any flight features into main.
+Town’s playground shares the oak picnic table model with the separate Skyhill overlook. Both long sides seat players facing the table; short ends remain unseated.

@@ -1,6 +1,7 @@
 extends Node3D
 ## Front-approach seating for authored oak benches in Town and the Skate Park.
 const BENCHES := ["Bench_10_28","Bench_22_28","Bench_10_20","Bench_22_20"]
+const PICNIC_SEAT_TOP := .468
 const SEAT_TOP := .5285 # Top of the original Blender oak slats.
 const PERCH := Vector3(0,SEAT_TOP,.04)
 const MIN_FRONT := .53
@@ -12,6 +13,7 @@ const STAND := "Stand up"
 var town: Node3D
 var player: CharacterBody3D
 var seats: Array[Node3D] = []
+var picnic_seats: Array[Node3D] = []
 var seated := false
 var active_bench: Node3D
 var avatar: Node3D
@@ -30,6 +32,11 @@ func setup(world: Node3D,park: Node3D) -> void:
 	for id in BENCHES:
 		var anchor := park.get_node_or_null(id+"/Art/OakAndIronBench") as Node3D
 		if is_instance_valid(anchor): seats.append(anchor)
+	var picnic := park.get_node_or_null("../Recreation/PlaygroundPicnic")
+	if picnic != null:
+		for label in ["EastSeat","WestSeat"]:
+			var marker := picnic.get_node_or_null(label) as Marker3D
+			if marker != null: picnic_seats.append(marker)
 	_notify=world.set_room_seated
 
 func setup_models(world: Node3D,walker: CharacterBody3D,actor: Node3D,models: Array[Node3D],blocked: Callable,on_seated: Callable) -> void:
@@ -59,9 +66,10 @@ func nearest() -> Node3D:
 	if not is_instance_valid(player) or _blocked() or not player.is_physics_processing() or not player.is_on_floor(): return null
 	var closest: Node3D
 	var best := INF
-	for chair in seats:
+	for chair: Node3D in seats+picnic_seats:
 		if not is_instance_valid(chair): continue
 		var delta := player.global_position-chair.global_position
+		if picnic_seats.has(chair): delta.y+=PICNIC_SEAT_TOP
 		if absf(delta.y)>.50: continue
 		delta.y=0.0
 		var forward := front(chair)
@@ -95,13 +103,14 @@ func _sit(bench: Node3D) -> void:
 	_saved_player_position=player.global_position
 	_saved_physics_state=player.is_physics_processing()
 	_wait_for_neutral=_motion_pressed()
-	var face:=front(bench)
+	var picnic:=picnic_seats.has(bench)
+	var face:=(-1.0 if picnic else 1.0)*front(bench)
 	_seat_yaw=atan2(face.x,face.z)
 	seated=true
 	player.velocity=Vector3.ZERO
 	player.held.clear()
 	player.set_physics_process(false)
-	player.global_position=bench.to_global(PERCH)
+	player.global_position=bench.global_position if picnic else bench.to_global(PERCH)
 	_notify.call(true)
 	match_avatar()
 
