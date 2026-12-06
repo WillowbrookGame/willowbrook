@@ -1,7 +1,8 @@
 extends Node
 ## Fits the authored rod's cork grip to Finn's animated right arm.
-const HAND_CENTER := Vector3(-.197,-.004,0)
-const GRIP_POINT := Vector3(0,.092,0)
+# Kenney has one mitten-shaped hand mesh at the end of this arm bone.
+const HAND_CENTER := Vector3(-.209,.017,-.042)
+const GRIP_POINT := Vector3(0,.051,0)
 
 var _display: Node3D
 var _rig: Skeleton3D

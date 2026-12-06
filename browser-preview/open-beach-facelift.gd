@@ -70,7 +70,8 @@ func run() -> void:
 	camera.make_current()
 	if "--beach-rod" in args:
 		var fin := scenery.get_node("FishingPier/FinnDisplay") as Node3D
-		await frame(camera, fin.to_global(Vector3(3.35,1.95,4.35)), fin.to_global(Vector3(1.72,1.50,.58)), 52, "beach-finn-rod-grip.png")
+		await frame(camera, fin.to_global(Vector3(3.35,1.95,4.35)), fin.to_global(Vector3(1.72,1.50,.58)), 52, "beach-finn-rod-thumb-side.png")
+		await frame(camera, fin.to_global(Vector3(4.4,2.46,-3.55)), fin.to_global(Vector3(1.26,1.30,.35)), 50, "beach-finn-rod-front-grip.png")
 		await frame(camera, Vector3(5.3,1.8,5.2), Vector3(3.07,1.12,2.05), 45, "beach-spinning-rod-loaner.png")
 		beach.player.show()
 		beach.player.global_position = BEACH.POLE + Vector3.UP*.055
