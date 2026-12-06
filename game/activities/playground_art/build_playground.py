@@ -4,6 +4,7 @@
 Run Blender 5+ with --background --factory-startup --python <this file>.
 The Town scene owns all ride pivots and collisions; this script exports art only.
 """
+import sys
 from pathlib import Path
 from math import cos, sin, pi
 import bpy
@@ -88,7 +89,7 @@ def export(name):
     bpy.ops.object.delete(use_global=False)
 
 # Slide: the deck and drop surface follow the original rider's exact samples.
-for x in (-.67,.67):
+for x in (-.89,.89):
     for z in (-.80,.68):
         box((x,.035,z),(.36,.07,.36),rocks)
         box((x,1.43,z),(.20,2.8,.20),oak,.045)
@@ -98,21 +99,22 @@ for x in (-.67,.67):
     rod((x,2.88,-.88),(x,2.88,.79),.044,iron)
     for z in [-.67,-.38,-.09,.20,.49]:
         box((x,2.58,z),(.10,.52,.09),sea,.018)
-    rod((x*.65,.12,-1.52),(x*.65,2.45,-.80),.073,iron)
+    rod((x*.77,.12,-1.52),(x*.77,2.45,-.80),.073,iron)
 for i in range(1,9):
     y=.27*i
     z=-1.49+y*.28
-    box((0,y,z),(1.02,.095,.17),light,.024)
+    box((0,y,z),(1.34,.095,.17),light,.024)
 for i in range(8):
-    box((0,2.25,-.82+i*.205),(1.47,.10,.195),light if i%3 else oak)
-# Roof: timber framing below four faceted overlapping roof panels.
-for x in (-.64,.64):
+    box((0,2.25,-.82+i*.205),(1.85,.10,.195),light if i%3 else oak)
+# Higher roof and wider sides keep a standing rider clear at the top.
+ROOF_LIFT = 1.20
+for x in (-.86,.86):
     for z in (-.65,.62):
-        box((x,3.10,z),(.12,.53,.12),iron)
+        box((x,3.165+ROOF_LIFT*.5,z),(.12,.66+ROOF_LIFT,.12),iron)
 for side in (-1,1):
     for i in range(5):
         z=-.67+i*.35
-        coords=[(0,3.93,z-.19),(side*.98,3.42,z-.19),(side*.98,3.42,z+.19),(0,3.93,z+.19)]
+        coords=[(0,3.93+ROOF_LIFT,z-.19),(side*1.17,3.42+ROOF_LIFT,z-.19),(side*1.17,3.42+ROOF_LIFT,z+.19),(0,3.93+ROOF_LIFT,z+.19)]
         vs=[b(v) for v in coords]+[b((x,y-.075,z)) for x,y,z in coords]
         mesh=bpy.data.meshes.new("Roof panel")
         mesh.from_pydata(vs,[],[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)])
@@ -122,12 +124,12 @@ for side in (-1,1):
         if side<0:
             for poly in mesh.polygons: poly.flip()
         finish(o,sea if i%2 else iron)
-rod((0,3.94,-.94),(0,3.94,1.01),.061,gold)
-tag((0,3.28,-.78))
+rod((0,3.94+ROOF_LIFT,-.94),(0,3.94+ROOF_LIFT,1.01),.061,gold)
+tag((0,3.28+ROOF_LIFT,-.78))
 samples=[(.86,2.30),(1.35,2.00),(1.90,1.79),(2.45,1.33),(3.0,.84),(3.25,.68),(3.70,.54),(4.0,.27),(4.24,.1),(4.36,.08)]
 v=[]
 for z,y in samples:
-    v += [b((x,y+lift,z)) for x,lift in [(-.56,.20),(-.46,0),(.46,0),(.56,.20)]]
+    v += [b((x,y+lift,z)) for x,lift in [(-.76,.20),(-.65,0),(.65,0),(.76,.20)]]
 m=bpy.data.meshes.new("Slide bed")
 m.from_pydata(v,[],[(4*i+j,4*i+j+1,4*i+j+5,4*i+j+4) for i in range(len(samples)-1) for j in range(3)])
 o=bpy.data.objects.new("Lagoon slide",m)
@@ -140,9 +142,11 @@ for f in m.polygons:
 solid=o.modifiers.new("Molded chute thickness","SOLIDIFY")
 solid.thickness=.046
 for sign in (-1,1):
-    tube([(sign*.56,y+.20,z) for z,y in samples],.033,gold)
+    tube([(sign*.76,y+.20,z) for z,y in samples],.033,gold)
     rod((sign*.43,0,2.32),(sign*.43,1.35,2.45),.075,iron)
 export("willow-slide")
+if "--slide-only" in sys.argv:
+    raise SystemExit(0)
 
 # Swing gantry and board export separately; Town parents the seat to the
 # existing pivot and the plywood top stays exactly at local y=-2.97.
