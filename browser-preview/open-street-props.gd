@@ -1,7 +1,7 @@
 extends "res://browser-preview/open-town-road-art.gd"
 const PLACEMENTS := "res://game/town_assets/street-props/placement-audit.json"
 const LAYOUT := preload("res://game/town_layout.gd")
-const FURNITURE := preload("res://game/town_assets/street-props/cafe-bank-street-props.glb")
+const PROPS := preload("res://game/town_assets/street-props/town_street_props.gd")
 
 func run() -> void:
 	await super.run()
@@ -10,26 +10,19 @@ func run() -> void:
 	var town := current_scene
 	var player := town.get("player") as CharacterBody3D
 	var roads := town.get_node("TownLayout/TownScenery/Roads") as Node3D
-	var art := FURNITURE.instantiate() as Node3D
-	art.name = "CafeBankStreetFurniture"
-	var palette := StandardMaterial3D.new()
-	palette.vertex_color_use_as_albedo = true
-	palette.roughness = .88
+	var scenery := roads.get_parent()
+	var art := scenery.get_node_or_null(PROPS.ROOT_NAME) as Node3D
+	if art == null:
+		push_error("Normal Town entry did not install street props.")
+		quit(1)
+		return
 	var meshes := art.find_children("*","MeshInstance3D",true,false)
 	var surfaces := 0
 	for mi: MeshInstance3D in meshes:
-		mi.material_override = palette
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		surfaces += mi.mesh.get_surface_count()
-	roads.add_child(art)
-	# Hide the superseded artwork only; leave authored anchors and collision alone.
-	var scenery := roads.get_parent()
 	var replaced: Array[Node3D] = []
-	for name in ["StreetSignPost","StreetSignPost2","StreetPostCap","StreetPostCap2"]:
-		replaced.append(scenery.get_node("StreetLandmarks/" + name) as Node3D)
-	for name in ["StreetLantern9","StreetLantern10"]:
-		replaced.append(scenery.get_node("VillageGreen/" + name) as Node3D)
-	for node in replaced: node.hide()
+	for path: String in PROPS.REPLACED:
+		replaced.append(scenery.get_node(path) as Node3D)
 	player.global_position = Vector3(16,.08,18.65)
 	town.look_yaw = PI
 	player.rotation.y = PI
@@ -39,7 +32,7 @@ func run() -> void:
 		var clean := art.find_children("*","CollisionObject3D",true,false).is_empty()
 		var ok := has_base and clean and meshes.size() == 10 and surfaces == 10
 		ok = ok and art.find_children("*","Light3D",true,false).is_empty()
-		ok = ok and replaced.size() == 6 and replaced.all(func(node: Node3D) -> bool: return not node.is_visible_in_tree()) and art.has_node("VillageGreenLanterns")
+		ok = ok and replaced.size() == 6 and replaced.all(func(node: Node3D) -> bool: return not node.is_visible_in_tree()) and art.has_node("VillageGreenLanterns") and not scenery.has_node("VillageGreen/StreetLantern9/ForgedParkLantern") and not scenery.has_node("VillageGreen/StreetLantern10/ForgedParkLantern")
 		ok = (await audit(town,player)) and ok
 		if ok: print("PASS street props: matching park lanterns, no legacy duplicates, 10 surfaces, no lights or collision, 59 curb grind rails retained.")
 		else: push_error("Street furniture exceeded the display budget or affected Town collision setup.")
@@ -62,13 +55,13 @@ func run() -> void:
 		frame(cam,Vector3(0.0,3.0,10.5),Vector3(-5.3,2.62,6.8),44)
 		await capture("street-props-street-names.png")
 		frame(cam,Vector3(4.7,3.0,-33),Vector3(2.1,1.9,-46),55)
-		await render_budget(art,replaced,"town-street-props-arcade")
+		await capture("town-street-props-arcade.png")
 		frame(cam,Vector3(-7.7,3.8,-8),Vector3(-15.3,1.7,-20),55)
-		await render_budget(art,replaced,"town-street-props-library")
+		await capture("town-street-props-library.png")
 		frame(cam,Vector3(-6,4.8,10.5),Vector3(-16,1.2,21.3),59)
-		await render_budget(art,replaced,"town-street-props-store")
+		await capture("town-street-props-store.png")
 		frame(cam,Vector3(74,6.2,28),Vector3(58,2.0,13),58)
-		await render_budget(art,replaced,"town-street-props-homes")
+		await capture("town-street-props-homes.png")
 		quit(0)
 
 func audit(town: Node3D, player: CharacterBody3D) -> bool:
@@ -101,12 +94,3 @@ func audit(town: Node3D, player: CharacterBody3D) -> bool:
 						push_error("Prop %s overlaps shop approach at %s" % [point[0],p])
 						ok = false
 	return ok
-
-func render_budget(art: Node3D, originals: Array[Node3D], path: String) -> void:
-	art.hide()
-	for node in originals: node.show()
-	var baseline := await capture(path+"-classic.png")
-	for node in originals: node.hide()
-	art.show()
-	var revised := await capture(path+".png")
-	print("STREET_RENDER %s baseline=%s expanded=%s" % [path,baseline,revised])
