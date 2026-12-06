@@ -48,6 +48,8 @@ jobs:
           node game/network/browser/test_neighborhood_store.mjs
           node game/network/browser/test_neighborhood_preview.mjs
           node game/network/browser/test_neighborhood_car_travel.mjs
+      - name: Owner-only house paint and persistence
+        run: node game/network/browser/test_house_paint.mjs
       - name: Private HTTPS neighborhood opt-in
         run: |
           scratch=$(mktemp -d)
