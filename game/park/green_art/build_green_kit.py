@@ -125,6 +125,7 @@ for side in(-1,1):
     x=side*.90
     box('Iron foot',(x,.21,.046),(.16,.24,.09),iron,.017)
     box('Iron rear foot',(x,-.23,.046),(.16,.25,.09),iron,.017)
+    tube('Curved rear brace',[(x,-.23,.065),(x,-.19,.19),(x,-.14,.28),(x,-.08,.37),(x,-.024,.49)],.032,iron,9)
     tube('Swept leg and back bracket',[(x,.27,.09),(x,.20,.23),(x,.15,.40),(x,.12,.49),(x,-.23,.55),(x,-.31,.72),(x,-.36,1.01)],.034,iron,9)
     tube('Curved arm rest',[(x,-.25,.69),(x,-.12,.72),(x,.04,.71),(x,.22,.64),(x,.24,.54)],.034,iron,9)
     box('Arm rest pad',(x,.017,.704),(.10,.25,.041),woods[2],.018)
@@ -187,6 +188,66 @@ for x0,x1,y0,y1 in cross:
     box('Mortar under stone',((x0+x1)/2,(y0+y1)/2,-.028),(x1-x0,y1-y0,.041),slate,0)
 slabs('Hand-set pavers',stones,cross)
 finish('park-paths')
+next_kit()
+
+# Low beds sit behind the benches, inside their existing non-mowable buffer.
+soil=mat('Mulched garden soil',(.14,.076,.036),0,.91)
+leaf_a=mat('Glossy deep leaves',(.08,.25,.085),0,.65)
+leaf_b=mat('New stems',(.19,.37,.075),0,.64)
+pink=mat('Rose petals',(.82,.225,.39),0,.68)
+peach=mat('Apricot petals',(.89,.43,.20),0,.68)
+cream=mat('Cream daisies',(.92,.81,.54),0,.69)
+purple=mat('Lavender bells',(.44,.24,.71),0,.64)
+center=mat('Orange pollen',(.95,.58,.08),0,.69)
+box('Low stone border',(0,0,.033),(1.72,.31,.071),stone,.019)
+box('Inset mulch',(0,0,.071),(1.65,.258,.026),soil,.011)
+
+def daisy(p,r,material,tilt,phase):
+    # Each petal cups upward; raised pollen and separated geometry read at game distance.
+    n=7 if r>.052 else 5
+    up=Vector((.34*tilt,-.62,.78)).normalized()
+    u=Vector((1,0,0)).cross(up).normalized()
+    w=up.cross(u)
+    vv=[]; ff=[]
+    for j in range(n):
+        a=tau*j/n+phase
+        direction=u*cos(a)+w*sin(a)
+        across=up.cross(direction)
+        petal=[p+direction*r*.14,p+direction*r*.55+across*r*.26,
+               p+direction*r+across*r*.13+up*r*.13,p+direction*r-across*r*.13+up*r*.13,
+               p+direction*r*.55-across*r*.26]
+        i=len(vv);vv.extend(petal)
+        ff.append(tuple(i+k for k in range(5)))
+        ff.append(tuple(i+k for k in (4,3,2,1,0)))
+    mesh('Cup-shaped petals',vv,ff,material)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=r*.24,location=p+up*r*.08)
+    bpy.context.object.name='Raised daisy eye'
+    bpy.context.object.data.materials.append(center)
+
+for i in range(21):
+    x=-.76+(i%11)*.145+rng.uniform(-.038,.038)
+    y=(-.058 if i<11 else .061)+rng.uniform(-.025,.025)
+    h=rng.uniform(.24,.44)
+    start=Vector((x,y,.078))
+    top=Vector((x+rng.uniform(-.034,.034),y+rng.uniform(-.036,.036),h))
+    mid=start.lerp(top,.57)+Vector((.019,.015,0))
+    tube('Tapered stalk',[start,mid,top],.010,leaf_b,6,.005)
+    for j in range(2):
+        base=start.lerp(top,.31+.23*j)
+        dx=(-1)**(j+i)*rng.uniform(.057,.104)
+        tip=base+Vector((dx,(-1)**j*.048,.036))
+        m=base.lerp(tip,.56)
+        mesh('Folded foliage',[base,m+Vector((0,.023,.015)),tip,m-Vector((0,.023,-.014)),m+Vector((0,0,.025))],
+             [(0,1,4),(1,2,4),(2,3,4),(3,0,4),(4,1,0),(4,2,1),(4,3,2),(4,0,3)],leaf_a if (i+j)%2 else leaf_b)
+    if i%5 in (0,3):
+        for j in range(5):
+            a=j*2.4+i
+            p=top+Vector((cos(a)*.023,sin(a)*.023,-.012*j))
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=.028-.0016*j,location=p)
+            o=bpy.context.object;o.name='Lavender bloom';o.scale.z=1.34;o.data.materials.append(purple)
+    else:
+        daisy(top,rng.uniform(.048,.069),[pink,cream,peach][i%3],1 if i%2 else -1,i*.7)
+finish('park-flowers')
 
 if '--' in sys.argv:
     args=sys.argv[sys.argv.index('--')+1:]
@@ -197,6 +258,12 @@ if '--' in sys.argv:
         lamp=bpy.data.objects['park-lantern']
         for i,(x,y) in enumerate(((-6,3.924),(6,3.924),(-6,-3.924),(6,-3.924))):
             o=bench if i==0 else bench.copy()
+            if i: bpy.context.collection.objects.link(o)
+            o.location=(x,y,.03)
+            o.rotation_euler.z=pi if y>0 else 0
+        bed=bpy.data.objects['park-flowers']
+        for i,(x,y) in enumerate(((-6,4.52),(6,4.52),(-6,-4.52),(6,-4.52))):
+            o=bed if i==0 else bed.copy()
             if i: bpy.context.collection.objects.link(o)
             o.location=(x,y,.03)
             o.rotation_euler.z=pi if y>0 else 0

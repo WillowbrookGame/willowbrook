@@ -4,11 +4,13 @@ extends RefCounted
 const PATHS := preload("res://game/park/green_art/park-paths.glb")
 const FOUNTAIN := preload("res://game/park/green_art/park-fountain.glb")
 const BENCH := preload("res://game/park/green_art/park-bench.glb")
+const FLOWERS := preload("res://game/park/green_art/park-flowers.glb")
 const LANTERN := preload("res://game/park/green_art/park-lantern.glb")
 
 static func apply_to(park: Node3D) -> void:
 	var vertical := park.get_node("MeshInstance3D2") as MeshInstance3D
 	var horizontal := park.get_node("MeshInstance3D3") as MeshInstance3D
+	_remove_legacy_flowers(park)
 	var north_south := vertical.mesh as BoxMesh
 	var east_west := horizontal.mesh as BoxMesh
 	# If someone moved paths in the editor, don't cover their new lawn edges.
@@ -26,11 +28,27 @@ static func apply_to(park: Node3D) -> void:
 		var seat := _replace(frame,"bench2",BENCH,"OakAndIronBench")
 		seat.scale = Vector3.ONE/1.30
 		seat.rotation.y = PI
+		var bed := FLOWERS.instantiate() as Node3D
+		bed.name = "BenchFlowerBed"
+		bed.position = Vector3(0,0,-.46)
+		bed.scale = Vector3.ONE/1.30
+		frame.add_child(bed)
 	for id in ["StreetLantern9","StreetLantern10"]:
 		var post := park.get_node(id) as Node3D
 		var lamp := _replace(post,"street_lantern2",LANTERN,"ForgedParkLantern")
 		lamp.position.y = -.18
 		lamp.scale = Vector3(1.17,1.17,1.17)
+
+static func _remove_legacy_flowers(park: Node3D) -> void:
+	var grass := park.get_node("MeshInstance3D1") as MeshInstance3D
+	for node: Node3D in park.get_parent().find_children("*","Node3D",true,false):
+		var source := node.scene_file_path
+		if not source.begins_with("res://game/town_assets/kenney-nature/flower_"): continue
+		var place := grass.to_local(node.global_position)
+		var rect := grass.get_aabb()
+		if absf(place.x)>rect.size.x*.5 or absf(place.z)>rect.size.z*.5: continue
+		node.hide()
+		node.queue_free()
 
 static func _replace(parent: Node3D,previous: String,scene: PackedScene,new_name: String) -> Node3D:
 	(parent.get_node(previous) as Node3D).hide()
