@@ -1,6 +1,9 @@
 param([switch]$Probe,[switch]$Capture)
 $ErrorActionPreference='Stop'
-$project=Join-Path $HOME 'willowbrook-street-props-preview'
+$project=Split-Path -Parent $PSScriptRoot
+if(!(Test-Path -LiteralPath (Join-Path $project 'project.godot'))){
+    $project=Join-Path $HOME 'willowbrook-street-props-preview'
+}
 $godot=Join-Path $HOME 'OneDrive\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
 $asset=Join-Path $project 'game\town_assets\street-props\cafe-bank-street-props.glb'
 if(!(Test-Path -LiteralPath $asset)){throw 'Street furniture asset is missing.'}
