@@ -2,6 +2,13 @@ extends SceneTree
 ## Exercise the real Town player capsule against each wall and each normal entry.
 const TOWN := preload("res://game/town_layout.gd")
 const FACES := {
+	"PetVet": [
+		[Vector3(-2.88,0,3.69), Vector3.BACK],
+		[Vector3(-1.60,0,3.82), Vector3.BACK],
+		[Vector3(3.25,0,1.60), Vector3.RIGHT],
+		[Vector3(-3.25,0,1.60), Vector3.LEFT],
+		[Vector3(0,0,-3.45), Vector3.FORWARD],
+	],
 	"SunnyCafe": [
 		[Vector3(1.55,0,-3.41), Vector3.FORWARD],
 		[Vector3(-.9315,0,-3.45), Vector3.FORWARD],
@@ -59,7 +66,7 @@ func _run() -> void:
 				var face_error := (hit.get_position() - visible_face).dot(normal)
 				require(face_error >= -.09 and face_error <= .15,
 					"%s: wall mismatch at %s (%0.3f m; negative clips, positive is a gap)" % [building,entry[0],face_error])
-	for id: String in ["cafe","store","library"]:
+	for id: String in ["cafe","store","library","vet"]:
 		world = current_scene
 		player = world.get("player") as CharacterBody3D
 		var portal: Vector3 = TOWN.BUSINESS_DOORS[id]
@@ -81,5 +88,5 @@ func _run() -> void:
 		var back := current_scene.get("player") as CharacterBody3D
 		require(back.global_position.distance_to(portal+offset) < .75,"%s returns to the original sidewalk" % id)
 	if not failed:
-		print("PASS Business exteriors: 15 swept player contacts align with walls, all three doorways enter and return normally.")
+		print("PASS Business exteriors: 20 swept player contacts align with walls, all four doorways enter and return normally.")
 	quit(1 if failed else 0)
