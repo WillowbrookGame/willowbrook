@@ -102,6 +102,10 @@ func _run() -> void:
 		await physics_frame
 	press(KEY_E)
 	check(not park.walker.is_seated() and not park.action.visible, "The short end of the picnic table has no seat")
+	var oak_bench: Node3D = park.get_node("Scenery/Overlook/Bench/Art")
+	var oak_seat: Marker3D = park.get_node("Scenery/Overlook/Bench/Seat")
+	check(oak_bench.scene_file_path == "res://game/park/green_art/park-bench.glb", "Overlook uses the shared Willowbrook oak bench")
+	check(oak_seat.global_position.distance_to(oak_bench.to_global(Vector3(0,.5285,.04))) < .001 and oak_seat.global_basis.z.dot(-oak_bench.global_basis.z.normalized()) > .99, "Benchmark seat is on the real slat and faces the front")
 	var seats := ["PicnicTable/EastSeat", "PicnicTable/WestSeat", "Bench/Seat"]
 	for index in seats.size():
 		var seat: Marker3D = park.get_node("Scenery/Overlook/" + seats[index])
