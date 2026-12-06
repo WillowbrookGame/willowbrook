@@ -1,8 +1,9 @@
 {
   "center": [
-    -11.1,
+    -11.65,
     50.25
   ],
+  "rotationDegrees": 90,
   "waterY": 0.055,
   "edge": [
     [

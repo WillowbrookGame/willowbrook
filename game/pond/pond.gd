@@ -18,6 +18,7 @@ static func install(existing: Node3D) -> void:
 	pond.name = "WillowPondBlender"
 	existing.add_child(pond)
 	pond.position = Vector3(center[0],0.0,center[1])
+	pond.rotation_degrees.y = float(spec.get("rotationDegrees",0.0))
 	var water := pond.find_child("PondWaterSurface",true,false) as MeshInstance3D
 	if water != null:
 		var material := ShaderMaterial.new()

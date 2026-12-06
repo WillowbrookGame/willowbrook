@@ -25,6 +25,13 @@ func run() -> void:
 		var ok := ferry_art != null and gate_art != null and route_contract(layout) == physics_before \
 			and ferry.has_node("WillowbrookShuttle") and physics_before.size() > 100 and rails(scenery.get_node("Roads")).size() == 59
 		ok = ok and not scenery.has_node("NurseryAndGarden/FlowerYellowA43")
+		var pond := scenery.get_node("Pond/WillowPondBlender") as Node3D
+		var pond_bounds := art_bounds(pond)
+		# Actual art includes reeds and shoreline rocks, not just the water.
+		var gap_ok := pond_bounds.end.x <= -7.03 and pond_bounds.position.x >= -16.3 and pond_bounds.end.z <= 55.70
+		if not gap_ok: push_error("Pond clearance: %s" % pond_bounds)
+		else: print("POND_CLEAR path=%.2f m, nursery-side margin=%.2f m, apron=%.2f m" % [-6.74-pond_bounds.end.x, pond_bounds.position.x+16.3, 56.26-pond_bounds.end.z])
+		ok = ok and gap_ok
 		var pavers := ferry_art.find_child("FerryPavers", true, false) as MeshInstance3D if ferry_art != null else null
 		var stone := pavers.material_override as StandardMaterial3D if pavers != null else null
 		ok = ok and stone != null and stone.albedo_texture != null and stone.texture_repeat
@@ -61,3 +68,15 @@ func route_contract(layout: Node3D) -> Array:
 	out.append(ferry.boarding_points())
 	out.append(ferry.deck_position())
 	return out
+
+func art_bounds(root_node: Node3D) -> AABB:
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for mesh: MeshInstance3D in root_node.find_children("*","MeshInstance3D",true,false):
+		for i in mesh.mesh.get_surface_count():
+			var verts: PackedVector3Array = mesh.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for vertex: Vector3 in verts:
+				var world := mesh.global_transform * vertex
+				lo = lo.min(world)
+				hi = hi.max(world)
+	return AABB(lo,hi-lo)

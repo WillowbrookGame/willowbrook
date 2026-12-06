@@ -34,7 +34,7 @@ func run() -> void:
 	ok = ok and pond.get_parent().get_child_count() == 1
 	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/pond/pond-shape.json"))
 	for point: Array in spec.edge:
-		if float(spec.center[0])+float(point[0])*1.105 < -16.3:
+		if pond.to_global(Vector3(point[0],0,point[1])*1.105).x < -16.3:
 			push_error("Pond rim reaches the nursery walkthrough")
 			ok = false
 	var space := pond.get_world_3d().direct_space_state
