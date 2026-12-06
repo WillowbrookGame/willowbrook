@@ -57,8 +57,7 @@ func refresh() -> void:
 		return
 	line_tip = tip
 	_line.clear_surfaces()
-	_line.surface_begin(Mesh.PRIMITIVE_LINE_STRIP,_material)
+	_line.surface_begin(Mesh.PRIMITIVE_LINES,_material)
 	_line.surface_add_vertex(tip)
-	_line.surface_add_vertex(Vector3(3.9,-.20,_bobber.position.z))
 	_line.surface_add_vertex(_bobber.position)
 	_line.surface_end()
