@@ -96,6 +96,19 @@ func _run() -> void:
 			await scene_changed
 			check(current_scene.profile.memberships().has(zone),"Salon employment did not survive the exit")
 			continue
+		if zone == "bank":
+			var coins := room_map.room.coins as Node3D
+			room_map.player.position = coins.APPROACH
+			_key_e()
+			check(coins.focused,"Hired Bank worker could not open the coin counter")
+			room_map.room.close_modal()
+			room_map.player.position = Vector3(0,.05,6.55)
+			_key_e()
+			if not check(room_map.changing,"Press E didn't exit Bank"):
+				quit(failures); return
+			await scene_changed
+			check(current_scene.profile.memberships().has(zone),"Bank employment did not survive the exit")
+			continue
 		if zone == "library":
 			var library := room_map.room.get_node("LibraryShelvingPreview") as Node3D
 			room_map.player.position = library.CART+Vector3(0,.05,1.10)

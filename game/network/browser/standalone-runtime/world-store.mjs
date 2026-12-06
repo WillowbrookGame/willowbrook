@@ -95,8 +95,8 @@ function defaults(p,homeCount=plots.length){
  for(const name of ['feed','play','rest'])if(!Number.isSafeInteger(p.petCare[name])||p.petCare[name]<0)p.petCare[name]=0;
  if(!p.petCare.last||typeof p.petCare.last!=='object'||Array.isArray(p.petCare.last))p.petCare.last={};
 }
-export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomInt,enableNeighborhoods=false,retireNursery=false,retireStarlight=false,retireSalon=false,retireLibrary=false}={}){
- const retiredRoute=name=>(retireNursery&&name==="nursery")||(retireStarlight&&name==="singing")||(retireSalon&&name==="salon")||(retireLibrary&&name==="library");
+export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomInt,enableNeighborhoods=false,retireNursery=false,retireStarlight=false,retireSalon=false,retireLibrary=false,retireBank=false}={}){
+ const retiredRoute=name=>(retireNursery&&name==="nursery")||(retireStarlight&&name==="singing")||(retireSalon&&name==="salon")||(retireLibrary&&name==="library")||(retireBank&&name==="bank");
  let state={version:1,nextProfile:1,profiles:{},sessions:{},homes:plots.map((_,i)=>({id:i,owner:null,open:false,locked:false,furniture:[]}))};
  if(file&&fs.existsSync(file)){state=JSON.parse(fs.readFileSync(file,'utf8'));if(state.version!==1||!Array.isArray(state.homes))throw Error('Unsupported town save; preserve file and restore backup');
   const extra=state.homes.length-plots.length;
@@ -377,7 +377,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    if(name!==undefined&&name!==current.name)return 'Finish your current job first';
    name=current.name;
   }
-  if(retiredRoute(name))return name==="library"?"Use the return cart for the library shift":name==="salon"?"Use the chair for the salon shift":name==="singing"?"Play the performance on Starlight Stage":"Use the potting bench for the nursery shift";
+  if(retiredRoute(name))return name==="bank"?"Use the coin counter for the Bank shift":name==="library"?"Use the return cart for the library shift":name==="salon"?"Use the chair for the salon shift":name==="singing"?"Play the performance on Starlight Stage":"Use the potting bench for the nursery shift";
   const definition=workDefinitions[name],handsOn=workTaskDefinitions[name];
   if(!Number.isFinite(now)||now<0)return 'Try this shift again';
   if(handsOn&&action==='start'&&!atJobTask(position,handsOn.station))return 'Visit the work supplies to start this shift';
@@ -489,7 +489,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  function workTask(p,m,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
   const name=p.work?.name,tasks=workTaskDefinitions[name]?.tasks,run=tasks?p.work.taskRun:null;
-  if(retiredRoute(name))return name==="library"?"Use the return cart for the library shift":name==="salon"?"Use the chair for the salon shift":name==="singing"?"Play the performance on Starlight Stage":"Use the potting bench for the nursery shift";
+  if(retiredRoute(name))return name==="bank"?"Use the coin counter for the Bank shift":name==="library"?"Use the return cart for the library shift":name==="salon"?"Use the chair for the salon shift":name==="singing"?"Play the performance on Starlight Stage":"Use the potting bench for the nursery shift";
   if(!m||!run||m.assignmentId!==run.id)return 'Start your shift at its work supplies first';
   const task=tasks[run.step];if(!task||m.task!==task.id)return 'Follow the next marked work task';
   if(!atJobTask(position,task))return 'Walk closer to the marked work task';
