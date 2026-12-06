@@ -285,6 +285,8 @@ func _tick_zone(delta: float) -> void:
 	_ensure_starlight()
 	if town_skating != null:
 		town_skating.step(delta)
+	if town_progress != null:
+		town_progress.present_garden(delta)
 
 func _update_zone_controls(blocked: bool) -> void:
 	if town_skating != null:

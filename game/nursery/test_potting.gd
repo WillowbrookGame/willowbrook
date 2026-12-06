@@ -102,7 +102,7 @@ func run() -> void:
 	check(town.profile.snapshot().work.is_empty(),"Existing old shift retired in the preview")
 	check(not town.profile.prompt("town",Vector3(-23,0,50),true).contains("watering can"),"Old job entry is gone")
 	check(town.profile.available_markers("town").all(func(row: Dictionary): return row.id != "nursery-work"),"No old job marker")
-	await move_to(town,Vector3(18.5,.04,47))
+	await move_to(town,Vector3(18.7,.04,45.55))
 	check(town._interaction_text().to_lower().contains("water"),"Community garden starter remains reachable")
 	await move_to(town,bench.to_global(bench.WORKER))
 	check(town._interaction_text() == "Start potting shift","Common Town interact prompt")

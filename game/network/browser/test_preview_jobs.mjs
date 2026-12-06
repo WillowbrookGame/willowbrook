@@ -51,6 +51,27 @@ assert.match(store.tendGarden(p.profile,{x:20,z:49},now+1),/resting|wait|recent|
 assert.equal(jobs.snapshot(p.profile,now+298000).starterWaitMs.garden,2000);
 assert.equal(jobs.snapshot(p.profile,now+300000).starterWaitMs.garden,0);
 assert.deepEqual(jobs.snapshot(second.profile,now).starterWaitMs,{park:0,garden:0});
+// Contemporary Godot explicitly opts into the two timed garden beds. The
+// legacy quick action shares the same reward clock and cannot pay again.
+{
+ const gardenPeer={...p,profile:store.auth({...a,username:"watering_qa"}).profile};
+ let at=now; const garden=starterRules.starterQuests.garden;
+ const go=(target)=>Object.assign(gardenPeer,{...point(target),updated:at});
+ const start=()=>jobs.apply(gardenPeer,{type:'progress',action:'jobs',operation:'interact',job:'garden'},at);
+ go(garden.steps[1]);assert.match(start().error,/activity here/i);
+ go(garden.steps[0]);expectOK(start());
+ assert.equal(jobs.snapshot(gardenPeer.profile,at).current.pending,true);
+ assert.equal(jobs.tick(gardenPeer,at),null);
+ at+=2000;go(garden.steps[0]);expectOK(jobs.tick(gardenPeer,at));
+ assert.equal(gardenPeer.profile.stars,0);
+ go(garden.steps[1]);expectOK(start());
+ go({x:20,z:40});assert.match(jobs.tick(gardenPeer,at).text,/paused/);
+ go(garden.steps[1]);expectOK(start());
+ at+=2000;go(garden.steps[1]);expectOK(jobs.tick(gardenPeer,at));
+ assert.equal(gardenPeer.profile.stars,2);
+ assert.equal(jobs.snapshot(gardenPeer.profile,at).current,null);
+ assert.match(store.tendGarden(gardenPeer.profile,{x:20,z:49},at+1),/resting|wait|recent|need time/i);
+}
 for(const name of ['park']){
  const q=starterRules.starterQuests[name];
  const start=offer('starter',name);assert.ok(start);

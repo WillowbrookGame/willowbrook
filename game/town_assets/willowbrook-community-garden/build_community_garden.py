@@ -21,7 +21,7 @@ palette = {
     "Leaf purple":"874564","Leaf wine":"a7556d","Vein":"a7bb63","Stem":"48754a",
     "Tomato":"e64335","Tomato blush":"f77442","Stem fruit":"2a5736","Carrot":"ed872f","Carrot gold":"ffb54a",
     "Melon green":"477746","Melon stripe":"8abc4e","Melon dark":"38683e","Cantaloupe":"d5ab73",
-    "Melon rib":"efd29b","Basket":"b68b5a","Can enamel":"579990","Can glint":"8ec6b0"
+    "Melon rib":"efd29b","Basket":"b68b5a"
 }
 materials = {}
 def linear(x):
@@ -224,16 +224,6 @@ for x,z,angle in ((-3.11,-2.37,.03),(3.18,-2.37,-.05)):
         fruit(x,z-.126,.88,.103,.035,.079,"Tomato","Tomato blush")
     else:
         fruit(x,z-.126,.88,.129,.039,.082,"Melon green","Melon stripe","melon")
-# Enamel watering can with rolled rim, spout and an open loop handle, tucked in a bed.
-cx,cz=-3.56,-2.08
-rod((cx,cz,.403),(cx,cz,.67),.151,"Can enamel",14,tip=.123)
-rod((cx,cz,.66),(cx,cz,.69),.127,"Can glint",14)
-rod((cx,cz,.687),(cx,cz,.697),.091,"Iron",12)
-rod((cx+.10,cz,.49),(cx+.40,cz-.07,.74),.052,"Can enamel",10,tip=.034)
-rod((cx+.38,cz-.067,.725),(cx+.44,cz-.08,.77),.073,"Can glint",12)
-handle=[(cx-.115-.166*sin(j*pi/8),cz,.54-.12*cos(j*pi/8)) for j in range(9)]
-for a,b in zip(handle,handle[1:]):
-    rod(a,b,.021,"Can glint",7)
 # A slatted harvest box tucked within the western bed, outside the aisle.
 x,z=-3.42,2.03
 slab(x,z,.41,.58,.58,.08,"Cedar end")

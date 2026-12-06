@@ -316,6 +316,13 @@ func status_text() -> String:
 	return ""
 
 
+func garden_visual_state() -> Dictionary:
+	var run: Dictionary = _state.starter.run
+	if run.get("name") == "garden":
+		return {"allowed":true,"step":clampi(int(run.get("step",0)),0,1),"pending":run.has("started")}
+	return {"allowed":not active(),"step":-1,"pending":false}
+
+
 func active() -> bool:
 	return not _state.work.is_empty() or not _state.starter.run.is_empty() or _state.job.get("stage") != "none"
 

@@ -3590,15 +3590,6 @@ text = "COMMUNITY GARDEN"
 font_size = 58
 outline_size = 3
 
-[node name="GardenWateringMarker" type="Label3D" parent="NurseryAndGarden"]
-position = Vector3(20, 1.15, 47.4)
-pixel_size = 0.008
-billboard = 1
-modulate = Color(0.9647059, 0.9607843, 0.6666667, 1)
-text = "WATER HERE"
-font_size = 46
-outline_size = 10
-
 [node name="RaisedGardenBed_0" type="Node3D" parent="NurseryAndGarden"]
 position = Vector3(17, 0.19, 49)
 

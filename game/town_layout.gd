@@ -95,9 +95,6 @@ func _apply_scenery_finish() -> void:
 					item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				for mesh: GeometryInstance3D in item.find_children("*","GeometryInstance3D",true,false):
 					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var session := get_node_or_null("/root/WillowbrookBrowserSession")
-	var uses_garden := OS.has_feature("web") and session != null and session.has_method("tend_garden")
-	scenery.get_node("NurseryAndGarden/GardenWateringMarker").visible = uses_garden
 
 
 static func driveway_rect(side: int,row: float) -> Rect2:
