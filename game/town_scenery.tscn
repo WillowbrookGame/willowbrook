@@ -168,13 +168,13 @@ size = Vector3(0.74, 1.31, 0.6)
 size = Vector3(0.65, 0.6, 0.49)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_qp4h4"]
-size = Vector3(9.924462, 3.4, 5.5286407)
+size = Vector3(10.25, 3.4, 6.34)
 
 [sub_resource type="BoxMesh" id="BoxMesh_5gsj0"]
 size = Vector3(2.8, 0.06, 2.75)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_x8s3q"]
-size = Vector3(6.09063, 3.4, 5.7440014)
+size = Vector3(6.63, 3.4, 6.68)
 
 [sub_resource type="BoxShape3D" id="CafeRoofAndUpperWalls"]
 size = Vector3(6.42, 3.974, 6.4)
@@ -198,7 +198,7 @@ size = Vector3(0.62, 0.82, 0.62)
 size = Vector3(2.8, 0.06, 2.75)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_5p3g0"]
-size = Vector3(5.829471, 3.4, 6.262501)
+size = Vector3(6.57, 3.4, 6.99)
 
 [sub_resource type="BoxShape3D" id="StoreUpperWalls"]
 size = Vector3(6.4, 2.18, 6.78)
@@ -1535,7 +1535,7 @@ position = Vector3(2.29, 0.3, 2.905)
 shape = SubResource("LibraryStonePlanter")
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/WillowLibrary"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.40691948)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.26)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/SolidBody"]
 shape = SubResource("BoxShape3D_qp4h4")
@@ -1569,7 +1569,7 @@ outline_size = 0
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/SunnyCafe"]
 
 [node name="StreetLevel" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
-position = Vector3(0, 1.7, 0.12890053)
+position = Vector3(0.075, 1.7, -0.1)
 shape = SubResource("BoxShape3D_x8s3q")
 
 [node name="MainRoofAndUpperWalls" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
@@ -1696,7 +1696,7 @@ rotation = Vector3(-0.225, 0, 0)
 shape = SubResource("StorePorchCanopy")
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/TownStore"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0.096250534)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.055, 1.7, -0.065)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/TownStore/SolidBody"]
 shape = SubResource("BoxShape3D_5p3g0")

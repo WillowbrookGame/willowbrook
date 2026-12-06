@@ -43,7 +43,10 @@ func _test() -> void:
 	for id: String in TOWN.BUSINESS_DOORS:
 		var portal: Vector3 = TOWN.BUSINESS_DOORS[id]
 		var arrival_offset: Vector3 = TOWN.BUSINESS_RETURN_OFFSETS[id]
-		for distance in [0.0,1.0,2.1]:
+			# For the rebuilt storefronts the portal point is at the closed door plane.
+		# Test the actual walk-up within interaction range, not a capsule centered in the door.
+		var first_stop := .38 if id in ["cafe","store","library"] else 0.0
+		for distance in [first_stop,1.0,2.1]:
 			var at := portal + arrival_offset * float(distance) + Vector3.UP*0.75
 			if not _capsule_clear(space,at):
 				failures.append("Capsule blocked by %s exterior at %s" % [id,at])

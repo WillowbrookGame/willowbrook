@@ -25,6 +25,13 @@ func run() -> void:
 	player.position = Vector3(-16, 0.09, -15.8)
 	player.rotation.y = 0.0
 	town.look_yaw = 0.0
+	if OS.get_cmdline_user_args().has("--cafe"):
+		player.position = Vector3(16, .09, 17.15)
+		town.look_yaw = PI
+	elif OS.get_cmdline_user_args().has("--store"):
+		player.position = Vector3(-16, .09, 17.15)
+		town.look_yaw = PI
+	player.rotation.y = town.look_yaw
 	for n in 10:
 		await physics_frame
 	var library := town.get_node("TownLayout/TownScenery/ShopsAndLots/WillowLibrary") as Node3D
