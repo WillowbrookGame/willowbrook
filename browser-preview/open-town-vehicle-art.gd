@@ -56,6 +56,13 @@ func exercise_vehicles(town: Node3D, player: CharacterBody3D) -> bool:
 	await physics_frame
 	await physics_frame
 	var cars: Node = town.get("vehicles")
+	var scooters: Array[Vector3] = []
+	for vehicle: CharacterBody3D in cars.parked:
+		if vehicle.get_meta("scooter",false):
+			scooters.append(vehicle.position)
+	if scooters != [Vector3(-22,.08,3.5),Vector3(-20,.08,3.5),Vector3(-18,.08,3.5)]:
+		push_error("Scooter staging differs: %s" % [scooters])
+		return false
 	var wallet: Dictionary = town.profile_snapshot()
 	wallet["stars"] = 150
 	if not town.profile_commit(wallet):
@@ -67,7 +74,8 @@ func exercise_vehicles(town: Node3D, player: CharacterBody3D) -> bool:
 		cars.purchase.pressed.emit()
 		if cars.owned_car == null or cars.is_modal_open():
 			return false
-	if int(town.profile_snapshot().stars) != 60 or cars.parked.size() != 3:
+	if int(town.profile_snapshot().stars) != 60:
+		push_error("Unexpected vehicle purchase balance: %s" % town.profile_snapshot().stars)
 		return false
 	cars.set_physics_process(false)
 	player.global_position = Vector3(-20,.10,4.7)
