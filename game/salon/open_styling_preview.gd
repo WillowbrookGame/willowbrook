@@ -35,3 +35,7 @@ func _open() -> void:
 	current_scene.player.position = Vector3(4.90,.04,-1.30)
 	current_scene.look_yaw = 0.0
 	current_scene.player.rotation.y = 0.0
+	if "--trim-first" in OS.get_cmdline_user_args():
+		var shift: Node3D = current_scene.room.styling
+		shift.trim_order = true
+		shift._reset_order()

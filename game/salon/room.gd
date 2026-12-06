@@ -46,7 +46,7 @@ func _work_menu(reset := true) -> void:
 		return
 	_open_panel("job","Beauty Salon","Brush and style one customer at a time. Use the right-hand chair when you're hired.",reset)
 	if _memberships().has("salon"):
-		_label("You're hired. Style a customer at the chair for 2 Stars.")
+		_label("You're hired. Style a customer at the chair for 1 Star.")
 	else:
 		_hire_button("salon")
 

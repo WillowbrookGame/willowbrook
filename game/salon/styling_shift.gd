@@ -5,25 +5,30 @@ const CAPE := preload("res://game/salon/styling_art/salon-cape.glb")
 const BRUSH := preload("res://game/salon/styling_art/salon-brush.glb")
 const RIBBON := preload("res://game/salon/styling_art/salon-ribbon.glb")
 const CART := preload("res://game/salon/styling_art/salon-cart.glb")
+const TRIM := preload("res://game/salon/salon_trim_tools.gd")
+const SCISSOR_TOOL := 4
 const CHAIR := preload("res://game/salon/styling_art/salon-chair.glb")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const APPROACH := Vector3(5.10,0,-1.89)
 const SEAT := Vector3(5.0,.663,-3.58)
 const TROLLEY := Vector3(6.27,0,-2.97)
-const BRUSH_AT := Vector3(6.27,1.254,-3.048)
+const BRUSH_AT := Vector3(6.025,1.254,-3.055)
 const RIBBON_AT := Vector3(6.00,1.292,-2.765)
 const CLIP := Vector3(.006,.207,-.741)
 const COLORS := ["Pink","Teal","Gold"]
 const TINTS := [Color("#da698d"),Color("#5bcbc6"),Color("#edb652")]
 ## Each section uses its authored Gather shape key.
 const STROKE_LENGTH := .056
-enum Stage { BRUSHING, RIBBON, DONE }
+enum Stage { BRUSHING, RIBBON, TRIMMING, DONE }
 
 var focused := false
 var hired := false
 var stage := Stage.BRUSHING
 var request := 0
 var orders := 0
+var trim_order := false
+var cut: Array[bool] = [false,false,false]
+var trim_tools: TRIM
 var host: Node3D
 var room: Node3D
 var walker: CharacterBody3D
@@ -38,7 +43,7 @@ var ponytail: MeshInstance3D
 var hair_tie: Node3D
 var _gather_tweens: Array[Tween] = []
 var smoothed: Array[bool] = [false,false,false]
-var held := -1 # 0 is brush; 1–3 are the ribbon colors.
+var held := -1 # 0 is brush; 1-3 are ribbons; 4 is scissors.
 var pulling := false
 var _pointer := Vector2.ZERO
 var _stroke_from := Vector2.ZERO
@@ -88,7 +93,8 @@ func configure(owner_room: Node3D, world: Node3D, player: CharacterBody3D) -> vo
 	head.add_child(cape)
 	for i in 3:
 		var lock := head.find_child("Lock%d" % i,true,false) as MeshInstance3D
-		assert(lock != null and lock.find_blend_shape_by_name("Gather") >= 0)
+		assert(lock != null and lock.find_blend_shape_by_name("Gather") >= 0
+			and lock.find_blend_shape_by_name("Straighten") >= 0 and lock.find_blend_shape_by_name("Trim") >= 0)
 		locks.append(lock)
 	ponytail = head.find_child("Ponytail",true,false) as MeshInstance3D
 	hair_tie = head.find_child("HairTie",true,false) as Node3D
@@ -102,6 +108,11 @@ func configure(owner_room: Node3D, world: Node3D, player: CharacterBody3D) -> vo
 	camera.position = Vector3(5.69,2.50,-.14)
 	camera.look_at(Vector3(5.51,1.36,-3.17))
 	brush = _add(BRUSH,BRUSH_AT)
+	brush.scale = Vector3.ONE*.84
+	trim_tools = TRIM.new()
+	trim_tools.name = "SalonTrimTools"
+	add_child(trim_tools)
+	trim_tools.setup(head)
 	for i in 3:
 		var bow := _add(RIBBON,_ribbon_at(i))
 		_color_bow(bow,TINTS[i])
@@ -134,6 +145,7 @@ func _color_bow(item: Node3D,tint: Color) -> void:
 func _rest_tools() -> void:
 	brush.position = BRUSH_AT
 	brush.rotation = Vector3(0,-PI/2,0)
+	trim_tools.rest()
 	for i in 3:
 		ribbons[i].show()
 		ribbons[i].position = _ribbon_at(i)
@@ -143,11 +155,14 @@ func _rest_tools() -> void:
 func _reset_order() -> void:
 	stage = Stage.BRUSHING
 	smoothed = [false,false,false]
+	cut = [false,false,false]
+	trim_tools.reset()
 	for tween in _gather_tweens:
 		if tween.is_valid(): tween.kill()
 	_gather_tweens.clear()
 	for lock in locks:
-		lock.set_blend_shape_value(lock.find_blend_shape_by_name("Gather"),0.0)
+		for shape_name in ["Gather","Straighten","Trim"]:
+			lock.set_blend_shape_value(lock.find_blend_shape_by_name(shape_name),0.0)
 	ponytail.hide()
 	ponytail.scale = Vector3.ONE
 	hair_tie.hide()
@@ -183,6 +198,7 @@ func open() -> void:
 	_old_avatar.hide()
 	host.get_node("WorldHUD").hide()
 	camera.make_current()
+	trim_tools.show_guides(stage == Stage.TRIMMING,cut)
 	_pointer = get_viewport().get_visible_rect().size*.5
 	_cursor.hide()
 	_layer.show()
@@ -201,6 +217,7 @@ func close() -> void:
 	host.camera.make_current()
 	host.set_zone_modal(false)
 	_layer.hide()
+	trim_tools.show_guides(false,cut)
 	_rest_tools()
 	_show_station()
 
@@ -283,14 +300,24 @@ func _make_hint() -> void:
 	_layer.hide()
 
 func _refresh(message := "") -> void:
-	_title.text = "“A ponytail with a %s ribbon!”" % COLORS[request].to_lower() if stage != Stage.DONE else "Thank you!  +2 Stars"
-	_title.modulate = TINTS[request].lightened(.46) if stage != Stage.DONE else Color("#ffdb8b")
+	if stage == Stage.DONE:
+		_title.text = "Thank you!  +1 Star"
+		_title.modulate = Color("#ffdb8b")
+	elif trim_order:
+		_title.text = "Just the ends, please!"
+		_title.modulate = Color("#e9dfbd")
+	else:
+		_title.text = "A ponytail with a %s ribbon!" % COLORS[request].to_lower()
+		_title.modulate = TINTS[request].lightened(.46)
 	var next := _layer.get_node("NextCustomer") as Button
 	next.visible = stage == Stage.DONE
 	if not message.is_empty():
 		_hint.text = message
 	elif stage == Stage.BRUSHING:
-		_hint.text = "Pick up the brush and sweep the hair into a ponytail." if held != 0 else "Brush down each section  •  %d / 3" % smoothed.count(true)
+		var first := "Pick up the brush and brush the hair straight." if trim_order else "Pick up the brush and sweep the hair into a ponytail."
+		_hint.text = first if held != 0 else "Brush down each section  (%d / 3)" % smoothed.count(true)
+	elif stage == Stage.TRIMMING:
+		_hint.text = "Pick up the scissors from the tray." if held != SCISSOR_TOOL else "Snip along the guide  (%d / 3)" % cut.count(true)
 	elif stage == Stage.RIBBON:
 		_hint.text = "Choose the requested ribbon." if held < 1 else "Tie it at the base of the ponytail."
 	else:
@@ -299,18 +326,22 @@ func _refresh(message := "") -> void:
 func _screen(at: Vector3) -> Vector2:
 	return camera.unproject_position(to_global(at))
 
-func _snap(at: Vector2) -> Vector3:
+func _snap(at: Vector2,z := -2.56) -> Vector3:
 	var point := camera.project_ray_origin(at)
 	var aim := camera.project_ray_normal(at)
-	var depth := to_global(Vector3(0,0,-2.56)).z
+	var depth := to_global(Vector3(0,0,z)).z
 	if absf(aim.z)<.001: return brush.position
 	return to_local(point+aim*((depth-point.z)/aim.z))
 
 func _tool(i: int) -> Vector2:
-	return _screen((BRUSH_AT+Vector3(0,0,-.08)) if i == 0 else _ribbon_at(i-1)+Vector3.UP*.05)
+	if i == SCISSOR_TOOL: return _screen(TRIM.REST+Vector3(0,.04,0))
+	return _screen((BRUSH_AT+Vector3(0,.02,-.02)) if i == 0 else _ribbon_at(i-1)+Vector3.UP*.05)
 
 func _hair(i: int) -> Vector2:
 	return camera.unproject_position(head.to_global(Vector3(-.266+i*.266,.19,-.431)))
+
+func _trim_point(i: int) -> Vector2:
+	return camera.unproject_position(trim_tools.guide_world(i))
 
 func _clip_point() -> Vector2:
 	return camera.unproject_position(head.to_global(CLIP))
@@ -321,7 +352,7 @@ func _units() -> float:
 func _hit_tool(at: Vector2) -> int:
 	var which := -1
 	var distance := _units()*.105
-	for i in 4:
+	for i in 5:
 		var d := at.distance_to(_tool(i))
 		if d < distance:
 			distance = d
@@ -334,10 +365,13 @@ func _press(at: Vector2) -> void:
 	var aim := _hit_tool(at)
 	if aim >= 0:
 		if stage == Stage.BRUSHING and aim != 0:
-			_refresh("Brush her hair before adding the ribbon.")
+			_refresh("Brush her hair first.")
 			return
-		if stage == Stage.RIBBON and aim == 0:
+		if stage == Stage.RIBBON and (aim == 0 or aim == SCISSOR_TOOL):
 			_refresh("Her hair is smooth. Now choose the ribbon.")
+			return
+		if stage == Stage.TRIMMING and aim != SCISSOR_TOOL:
+			_refresh("Her hair is straight. Pick up the scissors.")
 			return
 		_rest_tools()
 		held = aim
@@ -365,17 +399,21 @@ func _move(at: Vector2) -> void:
 		if not smoothed[i] and absf(midpoint.x-center.x) < _units()*.075 and absf(midpoint.y-center.y) < _units()*.12:
 			smoothed[i] = true
 			var lock := locks[i]
-			var gather := lock.find_blend_shape_by_name("Gather")
+			var gather := lock.find_blend_shape_by_name("Straighten" if trim_order else "Gather")
 			var comb := create_tween()
 			_gather_tweens.append(comb)
 			comb.tween_method(func(weight: float): lock.set_blend_shape_value(gather,weight),0.0,1.0,.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			_stroke_from = at
 			if smoothed.all(func(done: bool): return done):
-				stage = Stage.RIBBON
-				ponytail.scale = Vector3(.80,.08,.80)
-				ponytail.show()
-				hair_tie.show()
-				create_tween().tween_property(ponytail,"scale",Vector3.ONE,.35).set_trans(Tween.TRANS_CUBIC)
+				if trim_order:
+					stage = Stage.TRIMMING
+					trim_tools.show_guides(true,cut)
+				else:
+					stage = Stage.RIBBON
+					ponytail.scale = Vector3(.80,.08,.80)
+					ponytail.show()
+					hair_tie.show()
+					create_tween().tween_property(ponytail,"scale",Vector3.ONE,.35).set_trans(Tween.TRANS_CUBIC)
 				held = -1
 				pulling = false
 				_rest_tools()
@@ -387,12 +425,16 @@ func _update_tool(at: Vector2) -> void:
 	if held == 0:
 		brush.position = _snap(at)
 		brush.rotation = Vector3(PI/2,0,-.16)
+	elif held == SCISSOR_TOOL:
+		trim_tools.hold_at(_snap(at,to_local(trim_tools.guide_world(1)).z+.045))
 	elif held > 0:
 		ribbons[held-1].position = _snap(at)
 		ribbons[held-1].rotation = Vector3.ZERO
 
 func _release(at: Vector2) -> void:
-	if stage == Stage.RIBBON and held > 0 and pulling and at.distance_to(_clip_point()) <= _units()*.115:
+	if stage == Stage.TRIMMING and held == SCISSOR_TOOL and pulling:
+		_snip(at)
+	elif stage == Stage.RIBBON and held > 0 and held < SCISSOR_TOOL and pulling and at.distance_to(_clip_point()) <= _units()*.115:
 		if held-1 != request:
 			held = -1
 			_rest_tools()
@@ -402,23 +444,53 @@ func _release(at: Vector2) -> void:
 	pulling = false
 	_pointer = at
 
+func _snip(at: Vector2) -> void:
+	var chosen := -1
+	var nearest := INF
+	for i in 3:
+		var offset := (_trim_point(i)-at).abs()
+		if offset.x > _units()*.067 or offset.y > _units()*.058: continue
+		if offset.length() < nearest:
+			chosen = i
+			nearest = offset.length()
+	if chosen < 0: return
+	if cut[chosen]:
+		if cut.all(func(done: bool): return done): _complete()
+		return
+	cut[chosen] = true
+	var section := locks[chosen]
+	var ends := section.find_blend_shape_by_name("Trim")
+	create_tween().tween_method(func(weight: float): section.set_blend_shape_value(ends,weight),0.0,1.0,.13)
+	trim_tools.play_snip(chosen)
+	trim_tools.show_guides(true,cut)
+	_refresh()
+	if cut.all(func(done: bool): return done): _complete()
+
 func _complete() -> void:
-	if stage != Stage.RIBBON: return
+	if stage != Stage.RIBBON and stage != Stage.TRIMMING: return
+	if stage == Stage.TRIMMING and not cut.all(func(done: bool): return done): return
 	if not host.profile.complete_salon_style():
-		_refresh("Could not save. Try tying the ribbon again.")
+		_refresh("Could not save. Try the last step again.")
 		return
 	stage = Stage.DONE
 	held = -1
 	orders += 1
-	_rest_tools()
-	hair_tie.hide()
-	clipped = RIBBON.instantiate()
-	head.add_child(clipped)
-	clipped.position = CLIP
-	clipped.rotation = Vector3(.06,PI,.13)
-	clipped.scale = Vector3.ONE*.75
-	_color_bow(clipped,TINTS[request])
-	create_tween().tween_property(clipped,"rotation:z",.03,.27).set_trans(Tween.TRANS_BACK)
+	if trim_order:
+		var settle := create_tween()
+		settle.tween_interval(.24)
+		settle.tween_callback(func():
+			if stage == Stage.DONE: _rest_tools()
+		)
+	else:
+		_rest_tools()
+		hair_tie.hide()
+		clipped = RIBBON.instantiate()
+		head.add_child(clipped)
+		clipped.position = CLIP
+		clipped.rotation = Vector3(.06,PI,.13)
+		clipped.scale = Vector3.ONE*.75
+		_color_bow(clipped,TINTS[request])
+		create_tween().tween_property(clipped,"rotation:z",.03,.27).set_trans(Tween.TRANS_BACK)
 	var nod := create_tween()
 	nod.tween_property(head,"rotation:x",.13,.16).set_trans(Tween.TRANS_SINE)
 	nod.tween_property(head,"rotation:x",0.0,.24).set_trans(Tween.TRANS_SINE)
@@ -426,7 +498,8 @@ func _complete() -> void:
 
 func _next() -> void:
 	if stage != Stage.DONE: return
-	request = (request+1)%COLORS.size()
+	if trim_order: request = (request+1)%COLORS.size()
+	trim_order = not trim_order
 	_reset_order()
 
 func _over_ui(at: Vector2) -> bool:

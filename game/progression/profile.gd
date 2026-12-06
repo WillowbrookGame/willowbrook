@@ -18,7 +18,7 @@ func complete_salon_style() -> bool:
 		return false
 	var next := snapshot()
 	next.work_completed["salon"] = Time.get_unix_time_from_system()
-	_add_star_reward(next,2)
+	_add_star_reward(next,work_reward("salon"))
 	return commit(next)
 
 
@@ -227,7 +227,7 @@ func job_names() -> Array:
 
 func job_guide(name: String) -> Dictionary:
 	if name == "salon":
-		return {"employer":"Salon receptionist","zone":"salon","station":"Styling chair","tasks":[],"reward":2}
+		return {"employer":"Salon receptionist","zone":"salon","station":"Styling chair","tasks":[],"reward":work_reward("salon")}
 	if name == "singing":
 		return {"employer":"Stage host","zone":"town","station":"Starlight Stage","tasks":[],"reward":2}
 	if name == "nursery":
@@ -246,7 +246,7 @@ func job_guide(name: String) -> Dictionary:
 
 
 func work_reward(name: String) -> int:
-	if name == "salon": return 2
+	if name == "salon": return 1
 	if name == "nursery": return nursery_order_pay()
 	var progress: Dictionary = _state.classes.get(name,{})
 	return [3,5,8,10][clampi(int(progress.get("tier",0)),0,3)]
@@ -269,7 +269,7 @@ func hire(name: String, zone: String, at: Vector3) -> Dictionary:
 
 
 func take_class(name: String, amount: int) -> Dictionary:
-	if name == "salon": return _result(false,"Styling pays two Stars. No tuition is needed.")
+	if name == "salon": return _result(false,"Styling pays one Star. No tuition is needed.")
 	if name == "nursery": return _result(false,"Potting orders pay one Star. No tuition is needed.")
 	if name == "singing": return _result(false,"Stage performances pay a fixed reward. No tuition is needed.")
 	if not _data.workDefinitions.has(name) or amount < 1:

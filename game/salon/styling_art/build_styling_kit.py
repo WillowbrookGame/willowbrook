@@ -165,8 +165,8 @@ def bundle(points,widths,lane,depth,kind):
     return vs,faces
 
 cinnamon=mat("Warm chestnut sheen","805042",.70)
-def sculpt_hair(name,loose,width,gather=None,gather_width=None):
-    vertices=[]; target=[]; faces=[]; slots=[]
+def sculpt_hair(name,loose,width,gather=None,gather_width=None,straight=None,cut=None):
+    vertices=[]; target=[]; even=[]; shortened=[]; faces=[]; slots=[]
     specs=[(-.63,-.020,0,shadow),(-.14,-.057,0,hair),(.50,-.033,0,hair),
            (-.34,-.096,1,cinnamon),(.28,-.096,1,cinnamon),(.65,-.079,2,highlight)]
     materials=[shadow,hair,cinnamon,highlight]
@@ -178,6 +178,11 @@ def sculpt_hair(name,loose,width,gather=None,gather_width=None):
         if gather:
             gv,_=bundle(gather,gather_width,lane,depth,kind)
             target.extend(gv)
+        if straight and cut:
+            sv,_=bundle(straight,width,lane,depth,kind)
+            cv,_=bundle(cut,[*width[:-1],width[-2]*.66],lane,depth,kind)
+            even.extend(sv)
+            shortened.extend(tuple(Vector(a)+Vector(c)-Vector(b)) for a,b,c in zip(v,sv,cv))
     obj=mesh(name,vertices,faces,materials[0])
     for m in materials[1:]: obj.data.materials.append(m)
     for poly,l in zip(obj.data.polygons,slots): poly.material_index=l
@@ -185,6 +190,10 @@ def sculpt_hair(name,loose,width,gather=None,gather_width=None):
         obj.shape_key_add(name="Basis")
         key=obj.shape_key_add(name="Gather")
         for v,p in zip(key.data,target): v.co=coords(p)
+        for label,shape in (("Straighten",even),("Trim",shortened)):
+            if shape:
+                key=obj.shape_key_add(name=label)
+                for v,p in zip(key.data,shape): v.co=coords(p)
     return obj
 
 # Fine cheek-framing locks, kept in silhouette when seen in profile.
@@ -199,8 +208,12 @@ for i,side in enumerate((-1,0,1)):
     gathered=[loose[0],(x*1.09,.431,-.297),
               (x*.95,.343,-.324),(x*.66,.273,-.360),
               (x*.44,.218,-.396),(x*.30,.175,-.467)]
+    straight=[loose[0],(x*1.08,.411,-.313),(x*1.21,.155,-.495),
+              (x*1.23,-.127,-.662),(x*1.10,-.411,-.678),(x*1.02,-.603,-.635)]
+    cut=[*straight[:3],(x*1.22,-.116,-.657),
+         (x*1.12,-.314,-.679),(x*1.06,-.414,-.677)]
     sculpt_hair("Lock"+str(i),loose,[.063,.116,.150,.150,.119,.025],
-                gathered,[.066,.100,.097,.075,.055,.044])
+                gathered,[.066,.100,.097,.075,.055,.044],straight,cut)
 
 tie=(0,.172,-.485)
 pony_path=[tie,(.014,.128,-.583),(.054,-.018,-.612),(.088,-.234,-.632),
@@ -238,6 +251,24 @@ for j in range(7):
         if (x/.078)**2+((z+.121)/.115)**2>1: continue
         pins.append(tube("Soft pin",[(x,.007,z),(x,-.041,z-.005)],[.005,.0037],ivory,6))
 join(pins,"Brush bristles")
+
+group("salon-scissors")
+steel=mat("Brushed scissor steel","c9d4d5",.34,.32)
+scissor_grip=mat("Plum scissors grip","775085",.59)
+for side,name in ((1,"BladeTop"),(-1,"BladeBottom")):
+    grip_points=[(-.048,.022*side,0),(-.094,.059*side,0),(-.139,.070*side,0),
+                 (-.170,.048*side,0),(-.162,.014*side,0),(-.121,.002*side,0),
+                 (-.080,.016*side,0),(-.048,.022*side,0)]
+    grip=tube("Finger loop",grip_points,[.013,.016,.016,.016,.015,.014,.014,.013],scissor_grip,10)
+    arm=tube("Scissor shank",[(-.075,.031*side,0),(-.04,.014*side,0),(0,0,0)],
+             [.018,.016,.018],steel,9,.65)
+    blade=tube("Rounded scissors blade",[(0,0,0),(.076,.012*side,0),(.143,.028*side,0),
+                                               (.181,.034*side,0)],
+               [.021,.016,.011,.004],steel,8,.53)
+    pivot=join([grip,arm,blade],name)
+    bpy.context.scene.cursor.location=(0,0,0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+bead("Brass pivot",(0,0,.012),(.023,.023,.009),brass,18)
 
 group("salon-ribbon")
 # A pinched satin bow with shaped lobes, knot and two split tails.
