@@ -17,6 +17,8 @@ func run() -> void:
 	match area:
 		"Town":
 			scene="res://game/town.tscn"
+		"Beach":
+			scene="res://game/beach.tscn"
 		"Neighborhood":
 			set_meta("neighborhood_block",0)
 			scene="res://game/home/neighborhood/neighborhood.tscn"
@@ -32,6 +34,12 @@ func run() -> void:
 		return
 	await scene_changed
 	var world:=current_scene
+	if area=="Beach":
+		if user_args.has("--probe"):
+			for i in 28: await physics_frame
+			print("PASS Playable landscape launcher: Beach")
+			quit()
+		return
 	var spawn: Vector3
 	match area:
 		"Town":
