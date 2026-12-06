@@ -4,6 +4,8 @@ const PROMENADE := preload("res://game/beach_art/island_promenade/island_promena
 
 const DIVE_ART := preload("res://game/beach_art/island_dive_shop/island_dive_art.gd")
 
+const SNACK_ART := preload("res://game/beach_art/marina_snacks/marina_snacks_art.gd")
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -39,6 +41,10 @@ func run() -> void:
 		beach.player.global_position = Vector3(-24.15,.055,14.25)
 		beach.look_yaw = 0
 		beach.player.rotation.y = 0
+	if "--beach-snack" in args:
+		beach.player.global_position = Vector3(-19,.055,24.7)
+		beach.look_yaw = PI
+		beach.player.rotation.y = PI
 	if "--beach-capture" not in args:
 		return
 	for hud: CanvasLayer in beach.find_children("*","CanvasLayer",true,false): hud.hide()
@@ -46,6 +52,12 @@ func run() -> void:
 	var camera := Camera3D.new()
 	beach.add_child(camera)
 	camera.make_current()
+	if "--beach-snack" in args:
+		var kiosk := scenery.get_node("Shops/SnackKiosk") as Node3D
+		await frame(camera, kiosk.to_global(Vector3(9.3,4.05,-11.0)), kiosk.to_global(Vector3(0,2.25,2.1)), 53, "beach-marina-snacks.png")
+		await frame(camera, kiosk.to_global(Vector3(-2.6,2.2,-9.8)), kiosk.to_global(Vector3(0,2.25,1.5)), 53, "beach-marina-counter.png")
+		quit(0)
+		return
 	if "--beach-dive" in args:
 		var shop := scenery.get_node("Shops/DiveShop") as Node3D
 		await frame(camera, shop.to_global(Vector3(9.8,5.4,12.0)), shop.to_global(Vector3(.65,2.25,1.35)), 51, "beach-dive-co.png")
@@ -123,7 +135,8 @@ func probe(scenery: Node3D, layout: Node3D, world: Node3D) -> void:
 	if fail: push_error("Island promenade exceeds its visual budget or changed an authored gameplay node.")
 	else: print("PASS island promenade: four static palette batches, %d triangles, 12 signs, no collision/lights, 11 walkable samples, unchanged activity scenery and route geometry." % tris)
 	var dive_ok := dive_probe(world, scenery)
-	quit(1 if fail or not dive_ok else 0)
+	var snack_ok := snack_probe(world, scenery)
+	quit(1 if fail or not dive_ok or not snack_ok else 0)
 
 func signature(scenery: Node3D) -> Dictionary:
 	var result := {}
@@ -167,4 +180,39 @@ func dive_probe(world: Node3D, scenery: Node3D) -> bool:
 		print("PASS Island Dive Co.: %d triangles, three surfaces, solid roof and walls, and clear portal approach." % tris)
 	else:
 		push_error("Dive Shop art budget, collision, or portal check failed.")
+	return ok
+
+
+func snack_probe(world: Node3D, scenery: Node3D) -> bool:
+	var lot := scenery.get_node("Shops/SnackKiosk") as Node3D
+	var art := lot.get_node_or_null("MarinaSnacks") as Node3D
+	if art == null or lot.get_node("Model").visible or SNACK_ART.install(scenery) != art:
+		push_error("Snack shop did not replace the stock art.")
+		return false
+	var marina := scenery.get_node("Shops/Marina") as Node3D
+	var meshes := art.find_children("*","MeshInstance3D",true,false)
+	var ok := meshes.size()==3 and art.find_children("*","Label3D",true,false).size()==4 and marina.visible
+	ok = ok and marina.global_position.is_equal_approx(BEACH.MARINA_POSITION)
+	for kind in ["CollisionObject3D","CollisionShape3D","Light3D"]:
+		ok = ok and art.find_children("*",kind,true,false).is_empty()
+	var tris := 0
+	for mesh: MeshInstance3D in meshes:
+		ok = ok and mesh.mesh.get_surface_count()==1
+		tris += mesh.mesh.surface_get_array_index_len(0)/3
+	ok = ok and tris>500 and tris<4300
+	var shape := lot.get_node("SolidBody/BoxCollision") as CollisionShape3D
+	ok = ok and (shape.shape as BoxShape3D).size.is_equal_approx(Vector3(9.8,4.8,6.8))
+	var space := lot.get_world_3d().direct_space_state
+	var skip: Array[RID] = [world.player.get_rid()]
+	for z: float in [-8.05,-5.0,-1.5,-.15]:
+		var sample := lot.to_global(Vector3(0,0,z))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(sample+Vector3.UP,sample-Vector3.UP,1,skip))
+		ok = ok and not hit.is_empty() and hit.get("collider") != shape.get_parent()
+	for at: Vector3 in [Vector3(0,1,-2),Vector3(0,7,3.6)]:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(lot.to_global(at), lot.to_global(Vector3(0,1,3.6)),1,skip))
+		ok = ok and hit.get("collider") == shape.get_parent()
+	if ok:
+		print("PASS Marina's Snack Shop: %d triangles, clear customer path, original roof/counter collision, and Marina at her original position." % tris)
+	else:
+		push_error("Snack shop budget, position, or approach check failed.")
 	return ok
