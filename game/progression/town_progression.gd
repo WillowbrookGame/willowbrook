@@ -419,9 +419,10 @@ func _refresh_board() -> void:
 		for id: Variant in jobs.get("completed",[]):
 			recorded[String(id)] = true
 	var completed: Array[String] = []
-	for id in ["park","garden"]:
+	for starter in _profile.starter_checklist():
+		var id: String = starter.id
 		completed.append("%s %s" % ["Complete:" if recorded.has(id) else "To do:",id.capitalize()])
-	_board_status.text = "You're eligible for town jobs." if bool(jobs.get("eligible",false) if account != null else _profile.starter_eligible()) else "Tidy the park and water the garden to get hired."
+	_board_status.text = "You're eligible for town jobs." if bool(jobs.get("eligible",false) if account != null else _profile.starter_eligible()) else "Finish the starter activities to get hired."
 	_board_status.text += "\n" + "   ".join(completed)
 	var current: Variant = jobs.get("current")
 	if current is Dictionary:

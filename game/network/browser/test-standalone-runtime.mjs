@@ -29,6 +29,7 @@ for(const [file,{bytes,sha256}] of Object.entries(manifest.files)){
 }
 const fsPermissions=dir=>['--permission','--allow-fs-read='+dir,'--allow-fs-write='+dir];
 if(process.argv[2]!=='--relocated-fixture'){
+ assert.deepEqual(await readFile(join(standaloneRoot,'public/job-catalog.json')),await readFile(join(here,'../../progression/web_tasks.json')),'Run sync-job-catalog.mjs after editing the shared job catalog');
  const temp=await realpath(await mkdtemp(join(tmpdir(),'willowbrook-standalone-test-')));
  try{
   const source=resolve(here,'../../..');

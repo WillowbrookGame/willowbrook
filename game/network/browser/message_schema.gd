@@ -1,6 +1,7 @@
 
 extends RefCounted
 ## Validate backend packets once, before they reach account views or the arcade relay.
+const JOB_DATA := preload("res://game/progression/web_tasks.json")
 const MAX_PACKET_BYTES := 1048576
 const MAX_BROWSER_CONNECTIONS := 64
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
@@ -71,10 +72,14 @@ static func _rank(v: Variant, field: String) -> bool:
 static func _starter_waits(v: Variant) -> bool:
 	if v == null:
 		return true # Older isolated preview packets show unknown, never a false "ready".
-	if not v is Dictionary or not _whole(v.get("park"),0,300000) or not _whole(v.get("garden"),0,300000):
+	if not v is Dictionary:
 		return false
+	var starters: Dictionary = JOB_DATA.data.starterQuests
+	for id in starters:
+		if not _whole(v.get(id),0,float(starters[id].cooldownMs)):
+			return false
 	for id in v:
-		if id not in ["park","garden","store","cafe"] or not _whole(v[id],0,300000):
+		if not starters.has(id) and (id not in ["store","cafe"] or not _whole(v[id],0,300000)):
 			return false
 	return true
 
@@ -121,7 +126,7 @@ static func _pet_payload(progress: Dictionary) -> bool:
 
 static func _classes(v: Variant) -> bool:
 	if not v is Dictionary: return false
-	var courses := ["delivery","bank","salon","library","nursery","park","singing"]
+	var courses: Array = JOB_DATA.data.workDefinitions.keys()
 	# Older servers may still advertise a retired tuition course.
 	for retired in ["cafe","vet","store"]:
 		if v.has(retired): courses.append(retired)

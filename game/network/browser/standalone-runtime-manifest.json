@@ -34,24 +34,20 @@
       "sha256": "f9e0c93c834a21a600464a6be0c611aa20ace48acb35018cfec95659911cb231"
     },
     "public/business-interiors.js": {
-      "bytes": 1408,
-      "sha256": "9088c4d123b4496819405d702e3c00e0b896ae9a557325b0547699bdc15b695e"
+      "bytes": 1004,
+      "sha256": "874634fcc50ae5e80344c2508759c5295789501e270bdb965b0be2f552c8bbe6"
     },
     "public/car-economy.js": {
       "bytes": 1779,
       "sha256": "48fd7db8488317522672c455577a3c6a7abf3a90fb3d237b2189e1c1e61d4ce2"
     },
     "public/economy.js": {
-      "bytes": 1467,
-      "sha256": "84f7553a558dcf7cfe910f1f4874354ace46110941824f64df4042f565e07cc0"
+      "bytes": 993,
+      "sha256": "7f7dcb6427ac30cfea57eb1514be38099892ebbb0b107bc5340c445a70dc971d"
     },
     "public/employers.js": {
-      "bytes": 916,
-      "sha256": "8c0e646346efd760238f174a6af115b09f44ed1207e5d4cf4d241881be4f3a20"
-    },
-    "public/expanded-jobs.js": {
-      "bytes": 2491,
-      "sha256": "c04213461a0d243f831336b1c32a159caa02b06671d17210754278c5f3a0a746"
+      "bytes": 353,
+      "sha256": "2f982d7fc3e5fa5f3a261b9fe32536d25fe3c6cc2820f4179187192a3f3c85c5"
     },
     "public/furniture-catalog.js": {
       "bytes": 2728,
@@ -62,8 +58,8 @@
       "sha256": "50997c0d73046e164f4afb132f9a6255780c4a53074ea2c1e047c60f1c392c5a"
     },
     "public/garden.js": {
-      "bytes": 332,
-      "sha256": "3a90146211c032e01479ca6b0b0e29047e510490f60efa617a32d7fce316b683"
+      "bytes": 451,
+      "sha256": "62f2b0290167c56456ee491006d35536337a0918a855592735027c3b8aa0d3b1"
     },
     "public/hoops-simulation.js": {
       "bytes": 8319,
@@ -73,9 +69,17 @@
       "bytes": 2099,
       "sha256": "8cd01ac775d852aaa09261fb70e46593a74046a48474b5df7713b001392dcb96"
     },
+    "public/job-catalog.js": {
+      "bytes": 403,
+      "sha256": "989858b37117ddbadfeb12613f8284e3e190a9f800f0f8b0f66cbb47e9a3f090"
+    },
+    "public/job-catalog.json": {
+      "bytes": 16033,
+      "sha256": "ac56ee8f8fba93382fed89d394e530ec4f49b49884a8cdc5b0585d669d134d3d"
+    },
     "public/job-tasks.js": {
-      "bytes": 2189,
-      "sha256": "b805fccf2db1a4a648555b167946b1df8de8cc32ae729b5926786305c3e37ffe"
+      "bytes": 952,
+      "sha256": "c93fed19cfecfd76357b71f1da9a664a0f4744c3756165701028a787bc9fa55f"
     },
     "public/neighborhood-housing.js": {
       "bytes": 629,
@@ -94,8 +98,8 @@
       "sha256": "b6ea2c913c8509fb000e427b2458be7a328b13e484189f1d842a841552c48707"
     },
     "public/starter-quests.js": {
-      "bytes": 1215,
-      "sha256": "acc5398c62124d2944e6e1de748fa3c95d73318333efec4ce665af52c7ee1597"
+      "bytes": 562,
+      "sha256": "7e68a02e83fb77eb05f59726d5cd1c21e44141e507d5fb4ff379442abf2f1b92"
     },
     "public/town-layout.js": {
       "bytes": 1970,
