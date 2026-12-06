@@ -6,7 +6,7 @@ const FOUNTAIN := preload("res://game/park/green_art/park-fountain.glb")
 const FLOWERS := preload("res://game/park/green_art/park-flowers.glb")
 const LANTERN := preload("res://game/park/green_art/park-lantern.glb")
 
-static func apply_to(park: Node3D) -> void:
+static func apply_to(park: Node3D, use_legacy_lanterns := true) -> void:
 	var vertical := park.get_node("MeshInstance3D2") as MeshInstance3D
 	var horizontal := park.get_node("MeshInstance3D3") as MeshInstance3D
 	_remove_legacy_flowers(park)
@@ -29,11 +29,12 @@ static func apply_to(park: Node3D) -> void:
 		bed.position = Vector3(0,0,-.46)
 		bed.scale = Vector3.ONE/1.30
 		frame.add_child(bed)
-	for id in ["StreetLantern9","StreetLantern10"]:
-		var post := park.get_node(id) as Node3D
-		var lamp := _replace(post,"street_lantern2",LANTERN,"ForgedParkLantern")
-		lamp.position.y = -.18
-		lamp.scale = Vector3(1.17,1.17,1.17)
+	if use_legacy_lanterns:
+		for id in ["StreetLantern9","StreetLantern10"]:
+			var post := park.get_node(id) as Node3D
+			var lamp := _replace(post,"street_lantern2",LANTERN,"ForgedParkLantern")
+			lamp.position.y = -.18
+			lamp.scale = Vector3(1.17,1.17,1.17)
 
 static func _remove_legacy_flowers(park: Node3D) -> void:
 	var grass := park.get_node("MeshInstance3D1") as MeshInstance3D

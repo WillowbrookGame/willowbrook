@@ -18,6 +18,7 @@ const NURSERY := preload("res://game/nursery/potting_bench.gd")
 var nursery: NURSERY
 const STARLIGHT := preload("res://game/starlight/stage_performance.gd")
 var starlight: STARLIGHT
+const STREET_PROPS := preload("res://game/town_assets/street-props/town_street_props.gd")
 const GREEN_ART := preload("res://game/park/green_art/green_art.gd")
 const MOWING := preload("res://game/park/mowing_preview.gd")
 var mowing: MOWING
@@ -65,7 +66,8 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	_touches.extra_button_row = town_skating._tricks
 	_ensure_nursery()
 	_ensure_starlight()
-	GREEN_ART.apply_to($TownLayout/TownScenery/VillageGreen)
+	var scenery := $TownLayout/TownScenery as Node3D
+	GREEN_ART.apply_to(scenery.get_node("VillageGreen"), not STREET_PROPS.install(scenery))
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
 	if not OS.has_feature("web") or (account != null and account.has_method("park_mowing_action")):
 		mowing=MOWING.new()
