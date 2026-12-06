@@ -46,15 +46,10 @@ func _run() -> void:
 	for key: String in ["ReceptionDesk","LeftStylingStation","RightStylingStation","LeftStylingChair","RightStylingChair","LeftTrolley","RightTrolley","LeftPlant","RightPlant","LeftLamp","RightLamp"]:
 		var fixture: Node3D = art.get_node(key)
 		if not expect(_hit(space,fixture.global_position) == fixture.get_node("SolidBody"),"A Salon fixture is missing its collider: "+key): return
-	var stations: Node3D = art.get_node("JobStations")
-	if not expect(stations.get_child_count() == 4 and room.job_art.props.size() == 4,"Salon work stations missing or duplicated"): return
-	for row: Dictionary in room.job_art.props.values():
-		var station := row.ring.get_parent() as Node3D
-		if not expect(station.get_parent() == stations and not row.ring.visible,"Salon station binding or idle state is incorrect"): return
-		if station.name == "StationBrushClient":
-			var anims := station.get_node("Customer").find_children("*","AnimationPlayer",true,false)
-			if not expect(row.ids.size() == 2 and not anims.is_empty() and anims[0].current_animation == "idle","Salon customer animation or shared station actions changed"): return
-		elif not expect(_hit(space,station.global_position) == station.get_node("TableBody"),"Salon station collider is missing"): return
+	var shift := room.get_node("SalonStyling") as Node3D
+	if not expect(not art.has_node("JobStations") and room.job_art == null,"Old Salon job props survived"): return
+	var cart := shift.get_node("StylingCartBody") as StaticBody3D
+	if not expect(_hit(space,cart.global_position) == cart,"Styling cart must be solid"): return
 	var edited := "--relocated" in OS.get_cmdline_user_args()
 	var seat: Node3D = art.get_node("LeftWaitingChair")
 	if not expect(seat.position.is_equal_approx(MOVED_CHAIR if edited else CHAIR_ORIGIN),"Expected Salon chair placement not loaded"): return
@@ -74,7 +69,7 @@ func _run() -> void:
 	if not expect(map.changing,"Salon exit did not return to Town"): return
 	await scene_changed
 	if not expect(current_scene.player.position.is_equal_approx(door+Vector3(0,.04,2.0)),"Salon Town return moved"): return
-	print("PASS: Salon doors, two waiting seats, cushion/facing, furniture, three colliding job tables, and idle markers.")
+	print("PASS: Salon doors, two waiting seats, cushion/facing, furniture, a colliding styling cart, and absence of the old job.")
 	quit(0)
 
 func _hit(space: PhysicsDirectSpaceState3D, point: Vector3) -> Object:

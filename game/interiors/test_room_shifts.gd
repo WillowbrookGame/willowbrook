@@ -83,6 +83,19 @@ func _run() -> void:
 		hire.pressed.emit()
 		check(room_map.profile.memberships().has(zone),"Hire did not persist for "+zone)
 		room_map.room.close_modal()
+		if zone == "salon":
+			var shift := room_map.room.get_node("SalonStyling") as Node3D
+			room_map.player.position = shift.APPROACH+Vector3.UP*.05
+			_key_e()
+			check(shift.focused,"Hired Salon worker could not start at the chair")
+			room_map.room.close_modal()
+			room_map.player.position=Vector3(0,.05,6.55)
+			_key_e()
+			if not check(room_map.changing,"Press E didn't exit Salon"):
+				quit(failures); return
+			await scene_changed
+			check(current_scene.profile.memberships().has(zone),"Salon employment did not survive the exit")
+			continue
 		var job: Dictionary=TASK_DATA.data.workTaskDefinitions[zone]
 		room_map.player.position=_clear_position(zone,job.station,room_map)
 		var stars: int=room_map.profile_snapshot().stars
@@ -106,5 +119,5 @@ func _run() -> void:
 			quit(failures); return
 		await scene_changed
 		check(current_scene.profile.memberships().has(zone) and current_scene.profile_snapshot().stars==stars+3,"Lost profile on door from "+zone)
-	print("ROOM SHIFTS: enter, employer NPC, station and active checklist, timed steps, awarded stars, exit for %s." % ", ".join(zones))
+	print("ROOM SHIFTS: enter, hire, open the job station, verify job-specific progression, and return to Town for %s." % ", ".join(zones))
 	quit(failures)
