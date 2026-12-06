@@ -49,11 +49,7 @@ func run() -> void:
 		return
 	set_meta("willowbrook_save_override",FILE)
 	set_meta("fishing_save_override","")
-	# A normal launch must still use the old job until signed-in work is separately approved.
-	change_scene_to_file("res://game/room.tscn")
-	await scene_changed
-	ck(current_scene.room.shelving==null and current_scene.room.art.has_node("JobStations"),"Normal room still has its original job")
-	set_meta("library_shelving_preview",true)
+	# Ordinary native launches use the replacement, without a special flag.
 	change_scene_to_file("res://game/room.tscn")
 	await scene_changed
 	await wait_frames()
@@ -113,5 +109,5 @@ func run() -> void:
 		ck(world.profile.get_stars()==(18 if i<2 else 21),"Only the finished cart pays existing 3-Star rate")
 	ck(shift.batch==1 and shift.cart_books.size()==3,"Cart refilled after completion")
 	ck(PROFILE.new(FILE).get_stars()==21,"Reward persisted to isolated save")
-	if failures==0: print("PASS Library: native isolation; keyboard/controller/shared onscreen action; wrong shelf, animations, one durable batch reward, refill.")
+	if failures==0: print("PASS Library: ordinary native room and retired old shift; keyboard/controller/shared onscreen action; wrong shelf, animations, one durable batch reward, refill.")
 	quit(1 if failures else 0)

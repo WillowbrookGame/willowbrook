@@ -29,6 +29,8 @@ jobs:
         run: |
           node game/network/browser/test_vet_progress.mjs
           node game/network/browser/test_vet_websocket.mjs
+      - name: Library account wallet
+        run: node game/network/browser/test_library_websocket.mjs
       - name: Salon account wallet
         run: node game/network/browser/test_salon_websocket.mjs
       - name: Nursery account wallet

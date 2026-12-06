@@ -1,5 +1,5 @@
 extends Node3D
-## Native playtest only. A three-book cart replaces the old timed route.
+## A three-book cart replaces the timed route in native and supported account play.
 const RETURN_CART := preload("res://game/library/shelving_art/returns-cart.glb")
 const BOOK_ART := [
 	preload("res://game/library/shelving_art/stories-book.glb"),
@@ -20,6 +20,10 @@ const SHELF_TOP := 1.099
 const PICKUP_TIME := .66
 const SHELF_TIME := .78
 
+var account: Node
+var _request_id := ""
+var _pending := ""
+var _reply_due := 0
 var room: Node3D
 var player: CharacterBody3D
 var host: Node3D
@@ -49,14 +53,18 @@ var _rig: Skeleton3D
 var _avatar: Node3D
 var _carrying_arm := -1
 
-func setup(owner_room: Node3D) -> void:
+func setup(owner_room: Node3D, session: Node = null) -> void:
+	account = session
+	if account != null: account.library_reply.connect(_on_reply)
 	room = owner_room
 	player = room.player
 	host = room.host
 	var cart: Node3D = RETURN_CART.instantiate()
+	cart.name = "ReturnCart"
 	cart.position = CART
 	add_child(cart)
 	var solid := StaticBody3D.new()
+	solid.name = "SolidBody"
 	solid.collision_layer = 3
 	solid.collision_mask = 0
 	solid.position = Vector3(0,.43,0)
@@ -123,6 +131,7 @@ func _book(kind: int) -> Node3D:
 	return model
 
 func _fill_cart() -> void:
+	_request_id = ""
 	for book in cart_books:
 		if is_instance_valid(book): book.queue_free()
 	cart_books.clear()
@@ -146,7 +155,7 @@ func _shelf_near() -> int:
 	return -1
 
 func prompt() -> String:
-	if animating or not _hired(): return ""
+	if animating or not _pending.is_empty() or not _hired(): return ""
 	if category < 0 and _near(CART,1.75): return "Pick up a return"
 	var shelf := _shelf_near()
 	if category >= 0 and shelf >= 0: return "Shelve at "+NAMES[shelf]
@@ -155,38 +164,79 @@ func prompt() -> String:
 func interact() -> bool:
 	if prompt().is_empty(): return false
 	if category < 0:
-		category = SEQUENCES[batch%SEQUENCES.size()][count]
-		carried = cart_books[count]
-		carried_from = carried.global_transform
-		var book_center := carried.to_global(Vector3(0,.19,0))
-		var side := player.position-CART
-		side.y = 0
-		if side.length_squared()<.001: side = Vector3.BACK
-		var face := book_center-player.position
-		face.y = 0
-		var right := face.normalized().cross(Vector3.UP)
-		var stand := book_center+side.normalized()*.69-right*.24
-		_begin_motion("pickup",stand,book_center)
-		room.feedback("Take this book to the %s shelf." % NAMES[category])
+		if account != null:
+			_request("pick")
+		else:
+			_pick_up()
 	else:
 		var shelf := _shelf_near()
 		if shelf != category:
 			room.feedback("This one belongs on the %s shelf." % NAMES[category])
 			return true
-		if count == 2:
+		if account != null:
+			_request("shelve",shelf)
+		elif count == 2:
 			var p: Dictionary = host.profile.snapshot()
 			var reward: int = host.profile.work_reward("library")
 			var earned := mini(reward,host.profile.MAX_STARS-int(p.stars))
 			p.stars += earned
+			p.work_completed["library"] = float(Time.get_unix_time_from_system())
 			if not host.profile.commit(p):
 				room.feedback("Could not save your Stars. Try shelving this book again.")
 				return true
-			_shelf_feedback = "Cart all sorted! +%d Stars." % earned
+			_place_book(shelf,earned)
 		else:
-			_shelf_feedback = "Book shelved. Pick up the next return."
-		_place(shelf)
+			_place_book(shelf,0)
 	_refresh()
 	return true
+
+func _request(op: String, shelf := -1) -> void:
+	if _request_id.is_empty(): _request_id = Crypto.new().generate_random_bytes(12).hex_encode()
+	var details := {"request":_request_id,"index":count,"pattern":batch%SEQUENCES.size()}
+	if shelf>=0: details["shelf"] = shelf
+	_pending = op
+	_reply_due = Time.get_ticks_msec()+4500
+	host.set_zone_modal(true)
+	if not account.library_command(op,details):
+		_clear_pending()
+		room.feedback("Reconnect before sorting this book.")
+
+func _clear_pending() -> void:
+	_pending = ""
+	host.set_zone_modal(false)
+
+func _on_reply(m: Dictionary) -> void:
+	if _pending.is_empty() or m.get("operation")!=_pending or m.get("request")!=_request_id or int(m.get("index",-1))!=count:
+		return
+	var op := _pending
+	_clear_pending()
+	if m.get("ok")!=true:
+		room.feedback(str(m.get("error","Try that book again.")))
+		return
+	if op=="pick":
+		_pick_up()
+	else:
+		_place_book(category,int(m.get("earned",0)))
+	_refresh()
+
+func _pick_up() -> void:
+	category = SEQUENCES[batch%SEQUENCES.size()][count]
+	carried = cart_books[count]
+	carried_from = carried.global_transform
+	var book_center := carried.to_global(Vector3(0,.19,0))
+	var side := player.position-CART
+	side.y = 0
+	if side.length_squared()<.001: side = Vector3.BACK
+	var face := book_center-player.position
+	face.y = 0
+	var right := face.normalized().cross(Vector3.UP)
+	var stand := book_center+side.normalized()*.69-right*.24
+	_begin_motion("pickup",stand,book_center)
+	room.feedback("Take this book to the %s shelf." % NAMES[category])
+
+func _place_book(shelf: int, earned: int) -> void:
+	_shelf_feedback = ("Cart all sorted! +%d Stars." % earned) if count==2 else "Book shelved. Pick up the next return."
+	_place(shelf)
 
 func _place(shelf: int) -> void:
 	var slot: int = count
@@ -254,6 +304,9 @@ func _refresh() -> void:
 		_progress.text = "%d / 3 shelved  •  Return cart" % count
 
 func _process(delta: float) -> void:
+	if not _pending.is_empty() and Time.get_ticks_msec()>=_reply_due:
+		_clear_pending()
+		room.feedback("No confirmation yet. Try the same book again.")
 	_progress.visible = _hired() and not room.is_modal_open()
 	var avatar := host.get("arena_avatar") as Node3D
 	if not is_instance_valid(avatar): return

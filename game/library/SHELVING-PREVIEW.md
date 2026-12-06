@@ -1,6 +1,6 @@
 # Library shelving preview
 
-A native-only prototype using the existing Library room. It replaces that room's old timed job only when launched with the preview flag. Regular native and signed-in launches are unchanged.
+The physical shelving shift uses the existing Library room and replaces the old timed job in native play and signed-in builds with Library shelving support. It preserves hiring, class tiers, and Stars already awarded.
 
 Walk to the return cart, interact (E, controller X, or the on-screen button), and carry each of three books to its labeled shelf. Stories use a four-point star, Nature uses a leaf. Mistakes keep the book in hand. There is no timer; a completed cart pays the existing Library rate once and refills. The preview uses its own save.
 

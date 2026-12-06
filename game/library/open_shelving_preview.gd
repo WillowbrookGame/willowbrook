@@ -21,7 +21,6 @@ func _open() -> void:
 			return
 	set_meta("willowbrook_save_override",SAVE)
 	set_meta("fishing_save_override","")
-	set_meta("library_shelving_preview",true)
 	if change_scene_to_file("res://game/room.tscn") != OK:
 		push_error("Could not open the Library preview.")
 		quit(1)

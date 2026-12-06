@@ -96,6 +96,19 @@ func _run() -> void:
 			await scene_changed
 			check(current_scene.profile.memberships().has(zone),"Salon employment did not survive the exit")
 			continue
+		if zone == "library":
+			var library := room_map.room.get_node("LibraryShelvingPreview") as Node3D
+			room_map.player.position = library.CART+Vector3(0,.05,1.10)
+			_key_e()
+			check(library.category>=0,"Hired Library worker could not start at the return cart")
+			await create_timer(.75).timeout
+			room_map.player.position=Vector3(0,.05,6.55)
+			_key_e()
+			if not check(room_map.changing,"Press E didn't exit Library"):
+				quit(failures); return
+			await scene_changed
+			check(current_scene.profile.memberships().has(zone),"Library employment did not survive the exit")
+			continue
 		var job: Dictionary=TASK_DATA.data.workTaskDefinitions[zone]
 		room_map.player.position=_clear_position(zone,job.station,room_map)
 		var stars: int=room_map.profile_snapshot().stars
