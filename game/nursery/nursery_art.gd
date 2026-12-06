@@ -32,14 +32,11 @@ static func replace_exterior(root: Node3D, old: Node3D) -> void:
 		prop.hide()
 		prop.process_mode = Node.PROCESS_MODE_DISABLED
 		prop.queue_free()
-	# Relocate the two original landscape props that overlap the new footprint.
+	# Keep the original tree clear of the nursery roof.
 	var tree := old.get_node_or_null("../Trees/Tree_29") as Node3D
 	if tree != null:
 		tree.position.x = -28.9
 		tree.position.z = 54.05
-	var stone := old.get_node_or_null("../Pond/StoneSmallA10") as Node3D
-	if stone != null:
-		stone.position.x = -17.45
 	var shell := add(root,SHELL)
 	shell.name = "LittleNurseryBlender"
 	var physical := StaticBody3D.new()

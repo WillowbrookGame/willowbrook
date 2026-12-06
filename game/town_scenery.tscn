@@ -2996,12 +2996,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("BoxShape3D_su0hw")
 
 [node name="Tree_27" type="Node3D" parent="Trees"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43, 0, 48)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35.8, 0, 46.5)
 
 [node name="Art" type="Node3D" parent="Trees/Tree_27"]
 transform = Transform3D(6.853251, 0, 10.268825, 0, 12.345679, 0, -10.268825, 0, 6.853251, 0, 0, 0)
 metadata/layout_size = Vector3(3.937551, 7.0000005, 3.826354)
-metadata/layout_anchor = Vector3(-43, 0, 48)
+metadata/layout_anchor = Vector3(-35.8, 0, 46.5)
 
 [node name="TreeCrown" type="Node3D" parent="Trees/Tree_27/Art" instance=ExtResource("ridge-cedar")]
 transform = Transform3D(-0.44399655, 0, 0, 0, 0.567, 0, 0, 0, -0.44771574, 0, 0, 0)

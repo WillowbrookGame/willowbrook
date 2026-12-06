@@ -368,6 +368,11 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if get_tree().has_meta("pond_start_here"):
+		get_tree().remove_meta("pond_start_here")
+		player.position = Vector3(-16.7,.04,44.65)
+		look_yaw = PI
+		player.rotation.y = PI
 	if get_tree().has_meta("park_mowing_start_here"):
 		get_tree().remove_meta("park_mowing_start_here")
 		player.position=MOWING.START

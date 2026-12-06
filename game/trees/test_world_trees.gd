@@ -70,6 +70,26 @@ func run() -> void:
 	for pairs in [["Tree_38",Vector3(13,0,-29.2)],["Tree_40",Vector3(25,0,-27)],["ParkBenchTree",Vector3(27.4,0,-20.4)]]:
 		var trunk := green.get_node(pairs[0]) as Node3D
 		check(trunk.position.is_equal_approx(pairs[1]) and trunk.has_node("VillageGreenTree"),"Keep approved Village Green silhouette and anchor")
+	var plaza := town.get_node("TownLayout/TownScenery/Recreation/SkateTrailPlaza") as MeshInstance3D
+	var entrance_cedar := green.get_node("Tree_27") as Node3D
+	var cedar_body := entrance_cedar.get_node("SolidBody") as StaticBody3D
+	var trunk_shape := cedar_body.get_child(0) as CollisionShape3D
+	var paved := plaza.global_transform * plaza.get_aabb()
+	var trunk_bounds := trunk_shape.global_transform * (trunk_shape.shape as BoxShape3D).get_debug_mesh().get_aabb()
+	check(trunk_bounds.position.x > paved.end.x + .5,"Cedar collision must be on the grass, away from the paving")
+	var art := entrance_cedar.get_node("Art/TreeCrown")
+	for crown: MeshInstance3D in art.find_children("*","MeshInstance3D",true,false):
+		var canopy := crown.global_transform * crown.get_aabb()
+		check(canopy.position.x > paved.end.x,"Cedar silhouette must clear the skate paving")
+	var at := entrance_cedar.global_position
+	var world := town.get_world_3d().direct_space_state
+	var grounded := world.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*3,at-Vector3.UP,1,[cedar_body.get_rid()]))
+	check(not grounded.is_empty() and absf(grounded.position.y-at.y)<.09,"Cedar root stays on solid ground")
+	var previous_paving := world.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-44,1.2,48),Vector3(-42,1.2,48)))
+	check(previous_paving.is_empty(),"Former cedar collision must not block the plaza")
+	var moved_collision := world.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3(-1,1.2,0),at+Vector3(1,1.2,0)))
+	check(not moved_collision.is_empty() and moved_collision.collider==cedar_body,"Solid cedar cedar_body follows the relocated model")
+	await snapshot(town,Vector3(-55,7,40),Vector3(-46,2.4,50),"skate-entrance")
 	await snapshot(town,Vector3(36,10,-61),Vector3(2,5,-45),"town")
 	var beach := await load_live(BEACH)
 	var palms := beach.find_child("Palms",true,false)
