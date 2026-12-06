@@ -10,7 +10,7 @@
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/plant_bushSmall.glb" id="bush"]
 
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/bench.gltf" id="bench"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/park-bench.glb" id="bench"]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-furniture/trashcan.glb" id="bin"]
 
@@ -705,8 +705,7 @@ outline_size = 5
 
 [node name="Bench1" parent="Spectators" instance=ExtResource("bench")]
 position = Vector3(14, 0.037, 16)
-rotation = Vector3(0, 3.141592653589793, 0)
-scale = Vector3(1, 1, 1)
+scale = Vector3(0.72, 0.9, 0.75)
 
 [node name="BenchBody1" type="StaticBody3D" parent="Spectators"]
 position = Vector3(14, 0.29, 16)
@@ -716,8 +715,7 @@ shape = SubResource("Shape8")
 
 [node name="Bench2" parent="Spectators" instance=ExtResource("bench")]
 position = Vector3(20, 0.037, 16)
-rotation = Vector3(0, 3.141592653589793, 0)
-scale = Vector3(1, 1, 1)
+scale = Vector3(0.72, 0.9, 0.75)
 
 [node name="BenchBody2" type="StaticBody3D" parent="Spectators"]
 position = Vector3(20, 0.29, 16)
@@ -727,8 +725,7 @@ shape = SubResource("Shape8")
 
 [node name="Bench3" parent="Spectators" instance=ExtResource("bench")]
 position = Vector3(25, 0.037, 16)
-rotation = Vector3(0, 3.141592653589793, 0)
-scale = Vector3(1, 1, 1)
+scale = Vector3(0.72, 0.9, 0.75)
 
 [node name="BenchBody3" type="StaticBody3D" parent="Spectators"]
 position = Vector3(25, 0.29, 16)

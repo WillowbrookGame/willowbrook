@@ -158,9 +158,9 @@ func _town_extra_prompt() -> String:
 	if is_instance_valid(nursery):
 		var detail := nursery.prompt()
 		if not detail.is_empty(): return detail
-	if is_instance_valid(park_benches) and (town_progress == null or town_progress.interaction_prompt().is_empty()):
+	if is_instance_valid(park_benches):
 		var bench_prompt := park_benches.prompt()
-		if not bench_prompt.is_empty(): return bench_prompt
+		if not bench_prompt.is_empty() and (town_progress == null or town_progress.interaction_prompt().is_empty()): return bench_prompt
 	if _near_neighborhood_gate(): return "Visit the neighborhood"
 	if town_skating != null and town_skating.can_recover_board():
 		return "Pick up your skateboard"

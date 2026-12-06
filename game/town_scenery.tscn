@@ -30,7 +30,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-fountain/willow-fountain.glb" id="21_qatsl"]
 [ext_resource type="Shader" path="res://game/town_assets/willowbrook-fountain/fountain_water.gdshader" id="wb_fountain_water"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-cleanup/park-recycling-bin.glb" id="wb_recycling_bin"]
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/bench.gltf" id="22_5sviy"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/park-bench.glb" id="22_5sviy"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/street_lantern.gltf" id="23_0k1j1"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/lily_large.glb" id="24_vgk4m"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/stone_smallA.glb" id="25_uym70"]
@@ -2192,7 +2192,9 @@ transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.7116448)
 metadata/layout_anchor = Vector3(10, 0.1, -28)
 
-[node name="bench2" type="Node3D" parent="VillageGreen/Bench_10_28/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_10_28/Art" instance=ExtResource("22_5sviy")]
+rotation = Vector3(0, 3.141592653589793, 0)
+scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/Bench_10_28"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.07582283)
@@ -2208,7 +2210,9 @@ transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.7116448)
 metadata/layout_anchor = Vector3(22, 0.1, -28)
 
-[node name="bench2" type="Node3D" parent="VillageGreen/Bench_22_28/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_22_28/Art" instance=ExtResource("22_5sviy")]
+rotation = Vector3(0, 3.141592653589793, 0)
+scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/Bench_22_28"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.07582283)
@@ -2247,7 +2251,9 @@ transform = Transform3D(-1.3, 0, -1.13649605e-07, 0, 1.3, 0, 1.13649605e-07, 0, 
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.711645)
 metadata/layout_anchor = Vector3(10, 0.1, -20)
 
-[node name="bench2" type="Node3D" parent="VillageGreen/Bench_10_20/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_10_20/Art" instance=ExtResource("22_5sviy")]
+rotation = Vector3(0, 3.141592653589793, 0)
+scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/Bench_10_20"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0.07582283)
@@ -2263,7 +2269,9 @@ transform = Transform3D(-1.3, 0, -1.13649605e-07, 0, 1.3, 0, 1.13649605e-07, 0, 
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.711645)
 metadata/layout_anchor = Vector3(22, 0.1, -20)
 
-[node name="bench2" type="Node3D" parent="VillageGreen/Bench_22_20/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_22_20/Art" instance=ExtResource("22_5sviy")]
+rotation = Vector3(0, 3.141592653589793, 0)
+scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/Bench_22_20"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0.07582283)

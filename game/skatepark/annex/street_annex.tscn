@@ -22,7 +22,7 @@
 [ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/slope-smooth.tres" id="c9"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/bowl-platform.glb" id="a10"]
 [ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/bowl-platform.tres" id="c10"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/benches.glb" id="a11"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/park-bench.glb" id="a11"]
 [ext_resource type="Shape3D" path="res://game/skatepark/annex/collision/benches.tres" id="c11"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/scooter.glb" id="a12"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/skateboard.glb" id="a13"]
@@ -575,8 +575,14 @@ shape = ExtResource("c8")
 position = Vector3(-56, 0.03, 2)
 rotation = Vector3(0, 1.5707963267948966, 0)
 
-[node name="Art" parent="RestArea/RestBenches" instance=ExtResource("a11")]
-scale = Vector3(2.2, 2.2, 2.2)
+[node name="OakBenchNorth" parent="RestArea/RestBenches" instance=ExtResource("a11")]
+position = Vector3(0, 0, -0.71)
+scale = Vector3(1, 1.07, 1)
+
+[node name="OakBenchSouth" parent="RestArea/RestBenches" instance=ExtResource("a11")]
+position = Vector3(0, 0, 0.71)
+rotation = Vector3(0, 3.141592653589793, 0)
+scale = Vector3(1, 1.07, 1)
 
 [node name="Collision" type="CollisionShape3D" parent="RestArea/RestBenches"]
 shape = ExtResource("c11")

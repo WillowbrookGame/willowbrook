@@ -3,7 +3,6 @@ extends RefCounted
 ## nodes, collision, layout anchors and lawn/path sampling geometry.
 const PATHS := preload("res://game/park/green_art/park-paths.glb")
 const FOUNTAIN := preload("res://game/park/green_art/park-fountain.glb")
-const BENCH := preload("res://game/park/green_art/park-bench.glb")
 const OAK := preload("res://game/park/green_art/park-oak.glb")
 const WILLOW := preload("res://game/park/green_art/park-willow.glb")
 const FLOWERS := preload("res://game/park/green_art/park-flowers.glb")
@@ -27,9 +26,6 @@ static func apply_to(park: Node3D) -> void:
 	_replace(art,"WillowFountainModel",FOUNTAIN,"CarvedWillowFountain")
 	for id in ["Bench_10_28","Bench_22_28","Bench_10_20","Bench_22_20"]:
 		var frame := park.get_node(id+"/Art") as Node3D
-		var seat := _replace(frame,"bench2",BENCH,"OakAndIronBench")
-		seat.scale = Vector3.ONE/1.30
-		seat.rotation.y = PI
 		var bed := FLOWERS.instantiate() as Node3D
 		bed.name = "BenchFlowerBed"
 		bed.position = Vector3(0,0,-.46)
