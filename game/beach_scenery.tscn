@@ -9,8 +9,8 @@
 [ext_resource type="PackedScene" path="res://game/character-male-a.glb" id="5_eynb2"]
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-fishing/FishingRod_Lvl1.glb" id="6_fp7bv"]
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/rental-dock.glb" id="7_2fgam"]
-[ext_resource type="PackedScene" path="res://game/beach_art/beach-boats/boat-row-small.glb" id="8_a6xyu"]
-[ext_resource type="PackedScene" path="res://game/beach_art/beach-boats/boat-speed-a.glb" id="9_6uicf"]
+[ext_resource type="PackedScene" path="res://game/beach_art/charter_boats/island-inshore-charter.glb" id="8_a6xyu"]
+[ext_resource type="PackedScene" path="res://game/beach_art/charter_boats/island-offshore-charter.glb" id="9_6uicf"]
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/dive-shop.glb" id="10_53cjr"]
 [ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/snack-kiosk.glb" id="11_2jdh1"]
 [ext_resource type="PackedScene" path="res://game/beach_art/kenney-mini/character-female-a.glb" id="12_67n61"]
@@ -884,16 +884,16 @@ shape = SubResource("BoxShape3D_8rfpu")
 [node name="MooredBoats" type="Node3D" parent="." unique_id=1069821737]
 
 [node name="Rowboat" type="Node3D" parent="MooredBoats" unique_id=1576671194]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 21.5, -0.34, -7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.5, -0.629, -7)
 
-[node name="boat-row-small2" type="Node3D" parent="MooredBoats/Rowboat" unique_id=568086043 instance=ExtResource("8_a6xyu")]
-transform = Transform3D(1.673617, 0, 0, 0, 1.673617, 0, 0, 0, 1.673617, 0, 1.1326906e-16, 0)
+[node name="InshoreCharterArt" type="Node3D" parent="MooredBoats/Rowboat" unique_id=568086043 instance=ExtResource("8_a6xyu")]
+transform = Transform3D(1.85, 0, 0, 0, 1.85, 0, 0, 0, 1.85, 0, 0, 0)
 
 [node name="Speedboat" type="Node3D" parent="MooredBoats" unique_id=805496761]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43, -0.34, -7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43, -0.646, -7)
 
-[node name="boat-speed-a2" type="Node3D" parent="MooredBoats/Speedboat" unique_id=1769093610 instance=ExtResource("9_6uicf")]
-transform = Transform3D(1.6320474, 0, 0, 0, 1.6320474, 0, 0, 0, 1.6320474, 0, 0, 0)
+[node name="OffshoreCharterArt" type="Node3D" parent="MooredBoats/Speedboat" unique_id=1769093610 instance=ExtResource("9_6uicf")]
+transform = Transform3D(1.9, 0, 0, 0, 1.9, 0, 0, 0, 1.9, 0, 0, 0)
 
 [node name="Shops" type="Node3D" parent="." unique_id=1141332410]
 

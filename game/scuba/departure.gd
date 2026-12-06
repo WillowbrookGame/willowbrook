@@ -3,7 +3,7 @@ extends Control
 signal cancelled
 
 const REEF := "res://game/scuba/reef.tscn"
-const BOAT := preload("res://game/beach_art/beach-boats/boat-speed-a.glb")
+const BOAT := preload("res://game/beach_art/charter_boats/island-reef-dive-boat.glb")
 const OCEAN := preload("res://game/beach_layout.gd")
 const WAVES := preload("res://game/beach_audio/gentle_waves_stereo.wav")
 const MIN_VISIBLE := 5.0
@@ -42,11 +42,6 @@ func _ready() -> void:
 	_viewport.add_child(scenery)
 	_boat=BOAT.instantiate() as Node3D
 	_viewport.add_child(_boat)
-	var longest := 0.0
-	for child in _boat.find_children("*","MeshInstance3D",true,false):
-		var extent: Vector3 = (child.global_transform*child.get_aabb()).size
-		longest=maxf(longest,maxf(extent.x,extent.z))
-	_boat.scale=Vector3.ONE*(6.0/maxf(.1,longest))
 	_camera=Camera3D.new()
 	_viewport.add_child(_camera)
 	_camera.current=true
@@ -163,11 +158,13 @@ func _fail() -> void:
 func _pose_boat(t: float) -> void:
 	var heading := Vector3(-.43,0,-1).normalized()
 	var travel := heading * (t*5.8)
-	_boat.position=Vector3(-8,.05,-4)+travel+Vector3.UP*sin(t*3.1)*.12
+	_boat.position=Vector3(-8,-.434,-4)+travel+Vector3.UP*sin(t*3.1)*.105
 	_boat.rotation=Vector3(sin(t*2.4)*.032,atan2(-heading.x,-heading.z)+PI,sin(t*1.8)*.052)
-	var follow := travel*.64
-	_camera.position=Vector3(4,6.7,9)+follow
-	_camera.look_at(Vector3(-8,1,-5)+travel*.93,Vector3.UP)
+	var aspect := float(_viewport.size.x)/maxf(1.0,float(_viewport.size.y))
+	var narrow := clampf((.92-aspect)/.38,0.0,1.0)
+	# A wider stern-quarter shot on portrait tablets leaves the bow and ladder on-screen.
+	_camera.position=Vector3(.35,3.99,2.2).lerp(Vector3(2.18,4.65,4.4),narrow)+travel*.87
+	_camera.look_at(Vector3(-8,.95,-4)+travel,Vector3.UP)
 
 func cancel() -> void:
 	if _done: return
