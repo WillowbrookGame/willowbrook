@@ -79,6 +79,25 @@ func run() -> void:
 			var file := "user://Willowbrook-%s-%s.png" % ["Town" if town else "Neighborhood",TIERS[i]]
 			check(root.get_texture().get_image().save_png(file)==OK, "Saved housing screenshot")
 			print("HOUSING_CAPTURE ",ProjectSettings.globalize_path(file))
+	# Change only paint on an existing facade, and verify the neighbor kept its color.
+	var keep := in_view[0]
+	var kept_siding := keep.find_child("HousePaint", true, false) as MeshInstance3D
+	var neighbor_siding := in_view[1].find_child("HousePaint", true, false) as MeshInstance3D
+	rows[0].paint = "slate"
+	if town: layout.set_home_exteriors(rows)
+	else: world.sync_neighborhood_lots(rows)
+	var active: Node3D = layout._facades[0] if town else layout.get_node("Lots/Lot01/StarterExterior")
+	check(active == keep, "Repaint does not replace the building or move its door")
+	if kept_siding != null and neighbor_siding != null:
+		var repaint := kept_siding.get_surface_override_material(0) as StandardMaterial3D
+		var neighbor := neighbor_siding.get_surface_override_material(0) as StandardMaterial3D
+		check(repaint != null and repaint.albedo_color.is_equal_approx(PAINT.COLORS.slate), "Same-tier repaint refreshes the siding")
+		check(neighbor != null and neighbor.albedo_color.is_equal_approx(PAINT.COLORS.sky), "Same-tier repaint leaves neighboring paint alone")
+		rows[0].paint = "default"
+		if town: layout.set_home_exteriors(rows)
+		else: world.sync_neighborhood_lots(rows)
+		check(kept_siding.get_surface_override_material(0) == null, "Default restores the original material")
+
 	print("Housing exterior checks (", "Town" if town else "Neighborhood", "): ", failures, " failures")
 	quit(failures)
 
