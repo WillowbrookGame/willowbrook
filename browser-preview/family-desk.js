@@ -78,7 +78,17 @@
         if(!confirm('Reset '+p.nickname+'’s password? This immediately signs the player out.')) return;
         const result=await req('reset-player',{id:p.id});await refresh();showCode(result,'Password reset');notice('Player signed out. Give the reset code privately.');
       }));
-      actions.append(play,chat,reset);card.append(heading,meta,actions);list.append(card);
+      actions.append(play,chat);
+      if(typeof p.voiceEnabled==='boolean'){
+        const voice=element('button','Voice Chat');
+        voice.type='button';voice.setAttribute('role','switch');voice.setAttribute('aria-checked',String(p.voiceEnabled));
+        voice.setAttribute('aria-label','Voice Chat for '+p.nickname);
+        voice.textContent='Voice Chat: '+(p.voiceEnabled?'On':'Off');
+        voice.disabled=!p.voiceEnabled&&p.voiceCanEnable===false;
+        voice.addEventListener('click',()=>set(voice,{voiceEnabled:!p.voiceEnabled}));
+        actions.append(voice);
+      }
+      actions.append(reset);card.append(heading,meta,actions);list.append(card);
     }
   }
   function render() {

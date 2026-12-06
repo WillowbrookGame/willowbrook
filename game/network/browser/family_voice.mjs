@@ -32,30 +32,34 @@ export function voiceConfigFromEnv(file,env=process.env){
  return {file,url:env.WILLOWBROOK_VOICE_URL,key:env.WILLOWBROOK_VOICE_KEY,secret};
 }
 
-export function readVoicePolicy(file){
- if(!file||!isAbsolute(file))return empty();
+const off=()=>({allowed:empty(),deskRoom:null});
+export function readVoicePolicy(file){return readPolicy(file).allowed;}
+function readPolicy(file){
+ if(!file||!isAbsolute(file))return off();
  let fd;
  try{
   fd=openSync(file,'r');
   const stat=fstatSync(fd);
-  if(!stat.isFile()||stat.size>MAX)return empty();
+  if(!stat.isFile()||stat.size>MAX)return off();
   const buf=Buffer.alloc(MAX+1);
   const n=readSync(fd,buf,0,buf.length,0);
-  if(n>MAX)return empty();
+  if(n>MAX)return off();
   const cfg=JSON.parse(buf.subarray(0,n).toString('utf8'));
-  if(cfg?.enabled!==true||cfg.version!==1||!cfg.rooms||typeof cfg.rooms!=='object'||Array.isArray(cfg.rooms))return empty();
+  if(cfg?.enabled!==true||cfg.version!==1||!cfg.rooms||typeof cfg.rooms!=='object'||Array.isArray(cfg.rooms))return off();
+  const deskRoom=cfg.deskRoom;
+  if(deskRoom!==undefined&&(typeof deskRoom!=='string'||!idPattern.test(deskRoom)))return off();
   const rows=Object.entries(cfg.rooms);
-  if(rows.length>16)return empty();
+  if(rows.length>16)return off();
   const allowed=new Map();
   for(const [room,members] of rows){
-   if(!idPattern.test(room)||!Array.isArray(members)||members.length>16)return empty();
+   if(!idPattern.test(room)||!Array.isArray(members)||members.length>16)return off();
    for(const user of members){
-    if(typeof user!=='string'||!idPattern.test(user)||allowed.has(user))return empty();
+    if(typeof user!=='string'||!idPattern.test(user)||allowed.has(user))return off();
     allowed.set(user,room);
    }
   }
-  return allowed;
- }catch{return empty();}
+  return {allowed,deskRoom:deskRoom??null};
+ }catch{return off();}
  finally{if(fd!==undefined)closeSync(fd);}
 }
 
@@ -66,8 +70,8 @@ function signer(key,secret,subject,video,clock,ttl,name){
  return body+'.'+createHmac('sha256',secret).update(body).digest('base64url');
 }
 
-export function createFamilyVoice({config,admitted,send,clock=Date.now,fetcher=fetch}){
- let allowed=empty(),lastRead=-Infinity;
+export function createFamilyVoice({config,admitted,send,deskState=null,clock=Date.now,fetcher=fetch}){
+ let allowed=empty(),lastRead=-Infinity,deskRoom=null;
  const active=new Map();
  const epoch=randomBytes(12).toString('hex');
  // LiveKit reconnect credentials are scoped to a room. Move the remaining
@@ -82,10 +86,31 @@ export function createFamilyVoice({config,admitted,send,clock=Date.now,fetcher=f
     typeof key==='string'&&/^[A-Za-z0-9_-]{3,128}$/.test(key)&&typeof secret==='string'&&secret.length>=32&&isAbsolute(file))url=parsed;
  }catch{}
  const hash=(value)=>createHmac('sha256',secret).update(value).digest('hex').slice(0,28);
- function refresh(){
-  if(url&&clock()-lastRead>=1000){
+ const groupFor=perm=>perm.household.startsWith('owner:')?deskRoom:'desk:'+perm.household;
+ function refresh(force=false){
+  if(url&&(force||clock()-lastRead>=1000)){
    lastRead=clock();
-   const next=readVoicePolicy(file);
+   const policy=readPolicy(file),next=policy.allowed;
+   deskRoom=deskState?policy.deskRoom:null;
+   const state=deskState?.(),children=state?.familyDesk?.children??{},profiles=state?.profiles??{};
+   // Old pilot entries remain where the operator assigned them unless
+   // explicitly turned off. Disabled/reset players lose access entirely.
+   for(const p of Object.values(profiles)){
+    const row=children[String(p.id)];
+    if(p.disabled||p.mustChangePassword||row?.voiceEnabled===false)next.delete(p.username);
+   }
+   if(deskRoom){
+    const counts=new Map();
+    for(const room of next.values())counts.set(room,(counts.get(room)??0)+1);
+    for(const p of Object.values(profiles)){
+     const row=children[String(p.id)];
+     if(!row||row.voiceEnabled!==true||p.disabled||p.mustChangePassword||next.has(p.username))continue;
+     const group=groupFor(row),count=counts.get(group)??0;
+     if(count>=16)continue;
+     next.set(p.username,group);
+     counts.set(group,count+1);
+    }
+   }
    for(const [user,group] of allowed){
     if(next.get(user)!==group)generations.delete(group);
    }
@@ -150,8 +175,16 @@ export function createFamilyVoice({config,admitted,send,clock=Date.now,fetcher=f
   active.set(p,{identity,room,expires:clock()+leaseMs});
   send(p,{type:'voice',action:'credential',url:url.origin,token});
  }
- function tick(peers){
+ function deskView(p,perm){
+  refresh();
+  if(!deskRoom)return {};
+  const effective=allowed.has(p.username);
+  return {voiceEnabled:effective,voiceCanEnable:!p.disabled&&!p.mustChangePassword&&
+    (effective||[...allowed.values()].filter(v=>v===groupFor(perm)).length<16)};
+ }
+ function tick(peers,force=false){
   if(!url)return;
+  refresh(force);
   for(const p of peers){
    const room=roomFor(p), available=!!room, lease=active.get(p);
    if(lease&&(lease.room!==room||clock()>=lease.expires))leave(p,'Voice ended. Your game is still connected.');
@@ -161,5 +194,5 @@ export function createFamilyVoice({config,admitted,send,clock=Date.now,fetcher=f
    }
   }
  }
- return {available:p=>!!roomFor(p),handle,leave,tick};
+ return {available:p=>!!roomFor(p),handle,leave,tick,deskView};
 }

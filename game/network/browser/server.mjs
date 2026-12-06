@@ -94,7 +94,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const worldStore=accountsDir?await load('world-store.mjs'):null;
  const accounts=accountsDir?await openPreviewAccounts({...dataPaths,makeStore:file=>worldStore.makeStore(file,{enableNeighborhoods}),seeds:seedAccounts,seedLimit:Math.max(16,maxConnections),allowEmpty:parentDeskFile!==null,parentDeskEnabled:parentDeskFile!==null}):null;
  const character=p=>worldStore?.characters.includes(p.character)?p.character:'male-a';
- const desk=parentDeskFile!==null?createFamilyDesk({accounts,accountFile:accounts.accountFile,makeStore:worldStore.makeStore,characters:worldStore.characters,clock:deskClock,chatEnabledAtLaunch:chatEnabled===true,onGlobalChatChanged:()=>chat.refresh(),onPlayerChanged:id=>closeOrRefreshPlayer(id)}):null;
+ const desk=parentDeskFile!==null?createFamilyDesk({accounts,accountFile:accounts.accountFile,makeStore:worldStore.makeStore,characters:worldStore.characters,clock:deskClock,chatEnabledAtLaunch:chatEnabled===true,onGlobalChatChanged:()=>chat.refresh(),onPlayerChanged:id=>{closeOrRefreshPlayer(id);voice.tick(peers.values(),true);},voiceView:(p,perm)=>voice.deskView(p,perm),onVoiceChanged:()=>voice.tick(peers.values(),true)}):null;
  const httpDesk=createDeskHttp({desk,address:()=>server.address(),clock:deskClock,httpsSite});
  let jobs=null,hunt=null,neighborQuests=null;
  if(accounts){
@@ -146,7 +146,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  server.once('close',releaseDeskWriter);
  const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
  const admitted=p=>!!p?.profile&&peers.has(p.ws)&&(!accounts||(!p.profile.disabled&&!p.profile.mustChangePassword&&accounts.auth({type:'resume',session:p.session}).profile===p.profile));
- const voice=createFamilyVoice({config:accounts?voiceConfig:null,admitted,send:(p,m)=>send(p.ws,m)});
+ const voice=createFamilyVoice({config:accounts?voiceConfig:null,admitted,deskState:desk?()=>accounts.state:null,send:(p,m)=>send(p.ws,m)});
  const hideAreas=enableHideSeek===true&&accounts?
    JSON.parse(await readFile(new URL('./hide_seek_geometry.json',import.meta.url),'utf8')):null;
  const nearHideDoor=(pose,at,range)=>at&&Math.hypot(pose.x-at.x,pose.z-at.z)<=range;

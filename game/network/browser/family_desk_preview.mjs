@@ -35,7 +35,7 @@ function validate(desk){
  if(Object.keys(desk.parents).length>limits.parents||Object.entries(desk.parents).some(([k,v])=>!credential(v)||v.username!==k||!idPattern.test(v.household)))throw Error('Invalid family parent data.');
  const households=new Set(Object.values(desk.parents).map(p=>p.household));
  if(desk.owner)households.add(ownerHousehold(desk.owner));
- if(Object.entries(desk.children).some(([k,v])=>!/^[1-9][0-9]*$/.test(k)||!v||!households.has(v.household)||typeof v.chatEnabled!=='boolean'))throw Error('Invalid family child data.');
+ if(Object.entries(desk.children).some(([k,v])=>!/^[1-9][0-9]*$/.test(k)||!v||!households.has(v.household)||(typeof v.chatEnabled!=='boolean'||(Object.hasOwn(v,'voiceEnabled')&&typeof v.voiceEnabled!=='boolean'))))throw Error('Invalid family child data.');
  if(Object.entries(desk.invites).some(([k,v])=>!/^[a-f0-9]{64}$/.test(k)||!v||!idPattern.test(v.id)||!['parent','player','reset'].includes(v.purpose)||!Number.isSafeInteger(v.expiresAt)||typeof v.issuer!=='string'))throw Error('Invalid family invite data.');
  return desk;
 }
@@ -71,7 +71,7 @@ export function canManagedPlayerChat(state,profile){
  const key=String(profile.id);
  return !Object.hasOwn(d.children,key)||d.children[key]?.chatEnabled===true;
 }
-export function createFamilyDesk({accounts,accountFile,makeStore,characters,clock=Date.now,chatEnabledAtLaunch=false,onGlobalChatChanged=()=>{},onPlayerChanged=()=>{}}){
+export function createFamilyDesk({accounts,accountFile,makeStore,characters,clock=Date.now,chatEnabledAtLaunch=false,onGlobalChatChanged=()=>{},onPlayerChanged=()=>{},voiceView=()=>({}),onVoiceChanged=()=>{}}){
  if(!accounts||!isAbsolute(accountFile)||!Array.isArray(characters)||!characters.includes('male-a'))throw Error('Local family desk dependencies are missing.');
  if(accounts.state.familyDesk!==undefined)validate(accounts.state.familyDesk);
  if(Object.hasOwn(accounts.state,'familyChatPolicy')&&!validGlobalChat(accounts.state.familyChatPolicy))throw Error('Invalid family chat policy.');
@@ -199,7 +199,7 @@ export function createFamilyDesk({accounts,accountFile,makeStore,characters,cloc
   const inv=Object.values(d.invites).filter(i=>i.issuer===actor.username&&i.expiresAt>clock()).map(i=>({id:i.id,purpose:i.purpose,expiresAt:i.expiresAt}));
   const household=actorHousehold(d,actor);
   const players=household?Object.values(state.profiles).flatMap(p=>{
-   const perm=own(d.children,String(p.id));return perm?.household===household?[publicPlayer(p,perm)]:[];
+   const perm=own(d.children,String(p.id));return perm?.household===household?[{...publicPlayer(p,perm),...voiceView(p,perm)}]:[];
   }):[];
   return {role:actor.role,csrf:actor.csrf,canManagePlayers:Boolean(household),players,pendingInvites:inv,globalChat:actor.role==='owner'?chatPolicy():{enabled:chatPolicy().enabled}};
  }
@@ -252,7 +252,19 @@ export function createFamilyDesk({accounts,accountFile,makeStore,characters,cloc
    if(!on(q,['nickname','avatar','password']))refuse('Invalid player setup.');
    return commit((s,d)=>({player:createChild(s,d,needHousehold(d,actor),q.nickname,q.avatar,q.password)}));
   case 'player-permissions': {
-   if(!(on(q,['id','playEnabled'])&&typeof q.playEnabled==='boolean')&&!(on(q,['id','chatEnabled'])&&typeof q.chatEnabled==='boolean'))refuse('Change one play or chat permission at a time.');
+   const voiceChange=on(q,['id','voiceEnabled'])&&typeof q.voiceEnabled==='boolean';
+   if(!voiceChange&&!(on(q,['id','playEnabled'])&&typeof q.playEnabled==='boolean')&&!(on(q,['id','chatEnabled'])&&typeof q.chatEnabled==='boolean'))refuse('Change one play, text chat, or voice permission at a time.');
+   if(voiceChange){
+    const [p,perm]=childScoped(accounts.state,read(),actor,q.id);
+    const view=voiceView(p,perm);
+    if(!Object.hasOwn(view,'voiceEnabled'))refuse('Voice management is not enabled on this server.',409);
+    if(q.voiceEnabled&&!view.voiceCanEnable)refuse('Voice cannot be enabled while play is suspended or the voice room is full.',409);
+    if(perm.voiceEnabled!==q.voiceEnabled){
+     commit((s,d)=>{childScoped(s,d,actor,q.id)[1].voiceEnabled=q.voiceEnabled;});
+     onVoiceChanged();
+    }
+    return {player:{...publicPlayer(p,perm),...voiceView(p,perm)}};
+   }
    const reply=commit((s,d)=>{
     const [p,perm]=childScoped(s,d,actor,q.id);if(Object.hasOwn(q,'playEnabled'))p.disabled=!q.playEnabled;if(Object.hasOwn(q,'chatEnabled'))perm.chatEnabled=q.chatEnabled;
     if(p.disabled)revokeChildSessions(s,p);

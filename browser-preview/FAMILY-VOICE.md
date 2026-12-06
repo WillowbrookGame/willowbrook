@@ -83,6 +83,33 @@ isolation, not global token revocation at the relay. Turning voice off
 retires every active room. The game stays connected throughout, and no
 save migration is introduced. Preserve account state during code rollback.
 
+## Optional: manage voice in Parent Desk
+
+After configuring a trusted relay, the server operator may add a
+`deskRoom` to the existing policy. This opens the per-player **Voice Chat**
+switch on Parent Desk player cards. Use the current pilot room name as
+`deskRoom` if the owner's household should share that existing room:
+
+```json
+{"version":1,"enabled":true,"deskRoom":"family_pilot","rooms":{"family_pilot":["previous_pilot_player"]}}
+```
+
+Use `"rooms":{}` if there are no existing operator-assigned players. A
+player without an explicit setting or prior operator assignment stays off.
+A parent's switch affects only players already on that parent's roster.
+The operator's existing room assignments still apply unless overridden by
+a player's explicit **Off**. Invited parents' newly opted-in players use
+separate household rooms and do not automatically share with the owner
+or each other. The effective limit remains 16 per voice room; Play
+suspension and password reset still prevent voice access. Turning off voice
+does not affect text chat, the game session, or player progress. The
+operator's `enabled:false` always takes precedence and turns voice off
+for everyone without clearing their preferences.
+
+Local regression: `node game/network/browser/test_family_desk_voice.mjs`.
+Add a local Playwright index and Chromium executable as the two arguments
+to exercise the actual Parent Desk switch too.
+
 Verify a real hands-free call with co-located devices for echo, the low-end
 Chromebook and the Phoenix connection. Then load-test the 16-player target,
 including overlapping talkers and low-end device load. Two automated
