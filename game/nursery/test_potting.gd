@@ -114,9 +114,10 @@ func run() -> void:
 		check(root.get_texture().get_image().save_png("user://nursery-bench.png") == OK,"Capture rendered bench")
 		print("NURSERY_CAPTURE=",ProjectSettings.globalize_path("user://nursery-bench.png"))
 	mouse(bench._screen("planted"),bench._screen("tray"))
-	check(bench.handoff != null and bench.served == 1 and town.profile.get_stars() == 21,"Correct tray handoff pays 2 Stars once")
+	check(bench.handoff != null and bench.served == 1 and town.profile.get_stars() == 20,"Correct tray handoff pays 1 Star once")
+	check(bench.status.text.begins_with("+1 Star   ") and town.profile.job_guide("nursery").reward == 1,"Handoff and job guide show the one-Star reward")
 	mouse(bench._screen("mat"),bench._screen("tray"))
-	check(town.profile.get_stars() == 21,"Repeated tray action cannot duplicate payment")
+	check(town.profile.get_stars() == 20,"Repeated tray action cannot duplicate payment")
 	await bench.handoff.finished
 	check(bench.stage == 0,"Tray handoff resets for next order")
 	for i in 5:
@@ -124,13 +125,13 @@ func run() -> void:
 		pad(JOY_BUTTON_A)
 		if bench.handoff != null: await bench.handoff.finished
 		check(bench.stage == (i+1)%5,"Controller advances each physical interaction")
-	check(bench.served == 2 and PROFILE.new(FILE).get_stars() == 23,"Two orders pay repeatedly and wallet survives reopening")
+	check(bench.served == 2 and PROFILE.new(FILE).get_stars() == 21,"Two orders pay repeatedly and wallet survives reopening")
 	# Cancel mid-order without altering the wallet.
 	pad(JOY_BUTTON_A)
 	pad(JOY_BUTTON_A)
 	pad(JOY_BUTTON_B)
 	check(not bench.opened and root.get_camera_3d() == town.camera and not town.player.movement_locked,"Exit restores camera and movement; no unfinished shift remains")
-	check(PROFILE.new(FILE).get_stars() == 23,"Incomplete order doesn't pay")
+	check(PROFILE.new(FILE).get_stars() == 21,"Incomplete order doesn't pay")
 	if fails == 0:
 		print("PASS nursery potting: old route retired, garden preserved, mouse/touch/controller, wrong tools, repeat orders, saved Stars and clean exit.")
 	quit(1 if fails else 0)

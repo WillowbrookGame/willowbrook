@@ -7,6 +7,7 @@ const DATA_PATH := "res://game/progression/web_tasks.json"
 const PROFILE_VERSION := 1
 const MAX_STARS := 9007199254740991
 const MAX_FISH := 500
+const NURSERY_POTTING_PAY := 1
 const PETS := preload("res://game/pets/catalog.gd")
 
 var _save_path: String
@@ -223,7 +224,7 @@ func job_names() -> Array:
 
 func job_guide(name: String) -> Dictionary:
 	if _nursery_preview and name == "nursery":
-		return {"employer":"Nursery lead","zone":"town","station":"Potting bench","tasks":[],"reward":2}
+		return {"employer":"Nursery lead","zone":"town","station":"Potting bench","tasks":[],"reward":NURSERY_POTTING_PAY}
 	if not _data.workDefinitions.has(name):
 		return {}
 	var job: Dictionary = _data.workDefinitions[name]

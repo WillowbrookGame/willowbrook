@@ -5,7 +5,7 @@ const BLOOM := preload("res://game/town_assets/kenney-nature/flower_redA.glb")
 const AT := Vector3(-23.0,0.17,48.15)
 const WORKER := Vector3(0,0.02,1.50)
 const TOP := 1.02
-const PAY := 2
+const PAY := preload("res://game/progression/profile.gd").NURSERY_POTTING_PAY
 const SOURCES := ["pot","scoop","seeds","can","planted"]
 const TARGETS := ["mat","planted","planted","planted","tray"]
 const INSTRUCTIONS := ["Drag an empty pot onto the green mat.", "Scoop soil into the pot.", "Tip the seeds into the soil.", "Water the pot.", "Slide the flower pot onto the order tray."]
@@ -234,7 +234,7 @@ func _release(target: String) -> void:
 			_sync()
 			return
 		served += 1
-		status.text = "+2 Stars   •   %d orders filled   •   %d Stars total" % [served,host.profile.get_stars()]
+		status.text = "+%d Star   •   Orders filled: %d   •   Star balance: %d" % [PAY,served,host.profile.get_stars()]
 		instruction.text = "Order ready!"
 		hint.hide()
 		handoff = create_tween()
