@@ -10,6 +10,7 @@ import {createPreviewFishing} from './fishing_progress_preview.mjs';
 import {createPreviewReefPhotos} from './reef_photos_preview.mjs';
 import {createCafeProgress} from './cafe_progress.mjs';
 import {createVetProgress} from './vet_progress.mjs';
+import {createBankCoinProgress} from './bank_coin_progress.mjs';
 import {createLibraryProgress} from './library_progress.mjs';
 import {createSalonProgress} from './salon_progress.mjs';
 import {createNurseryProgress} from './nursery_progress.mjs';
@@ -97,7 +98,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const dataPaths={accountsDir,source:runtime.root,projectRoot,site};
  if(parentDeskFile!==null){if(port===24864)throw Error('Family Desk cannot bind the active game port.');await validatePreviewDirectory(dataPaths);requireDeskOptIn(parentDeskFile,accountsDir);releaseDeskWriter=claimDeskWriter(accountsDir);}
  const worldStore=accountsDir?await load('world-store.mjs'):null;
- const accounts=accountsDir?await openPreviewAccounts({...dataPaths,makeStore:file=>worldStore.makeStore(file,{enableNeighborhoods,retireNursery:true,retireStarlight:true,retireSalon:true,retireLibrary:true}),seeds:seedAccounts,seedLimit:Math.max(16,maxConnections),allowEmpty:parentDeskFile!==null,parentDeskEnabled:parentDeskFile!==null}):null;
+ const accounts=accountsDir?await openPreviewAccounts({...dataPaths,makeStore:file=>worldStore.makeStore(file,{enableNeighborhoods,retireNursery:true,retireStarlight:true,retireSalon:true,retireLibrary:true,retireBank:true}),seeds:seedAccounts,seedLimit:Math.max(16,maxConnections),allowEmpty:parentDeskFile!==null,parentDeskEnabled:parentDeskFile!==null}):null;
  const character=p=>worldStore?.characters.includes(p.character)?p.character:'male-a';
  const desk=parentDeskFile!==null?createFamilyDesk({accounts,accountFile:accounts.accountFile,makeStore:worldStore.makeStore,characters:worldStore.characters,clock:deskClock,chatEnabledAtLaunch:chatEnabled===true,onGlobalChatChanged:()=>chat.refresh(),onPlayerChanged:id=>{closeOrRefreshPlayer(id);voice.tick(peers.values(),true);},voiceView:(p,perm)=>voice.deskView(p,perm),onVoiceChanged:()=>voice.tick(peers.values(),true)}):null;
  const httpDesk=createDeskHttp({desk,address:()=>server.address(),clock:deskClock,httpsSite});
@@ -105,7 +106,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  if(accounts){
   const [{businessDefinitions},{employerFor},jobTaskRules,starterRules]=await Promise.all([load('public/business-interiors.js'),load('public/employers.js'),load('public/job-tasks.js'),load('public/starter-quests.js')]);
   neighborQuests=createPreviewNeighborQuests({store:accounts,businessDefinitions,questDefinitions:worldStore.questDefinitions,workReward:worldStore.workReward});
-  jobs=createPreviewJobs({store:accounts,businessDefinitions,employerFor,jobTaskRules,starterRules,retireNursery:!!jobTaskRules.nurseryPotting,retireStarlight:true,retireSalon:true,retireLibrary:true});
+  jobs=createPreviewJobs({store:accounts,businessDefinitions,employerFor,jobTaskRules,starterRules,retireNursery:!!jobTaskRules.nurseryPotting,retireStarlight:true,retireSalon:true,retireLibrary:true,retireBank:true});
   const score=JSON.parse(await readFile(new URL("../../starlight/chart.json",import.meta.url),"utf8"));
   starlight=createStarlightProgress(accounts,score);
   if(jobTaskRules.nurseryPotting)nursery=createNurseryProgress(accounts,jobTaskRules.nurseryPotting);
@@ -118,6 +119,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const reefPhotos=accounts?createPreviewReefPhotos(accounts):null;
  const skate=accounts?createSkateProgress(accounts):null;
  const cafe=accounts?createCafeProgress(accounts):null;
+ const bankCoins=accounts?createBankCoinProgress(accounts,worldStore.workReward):null;
  const library=accounts?createLibraryProgress(accounts,worldStore.workReward):null;
  const salon=accounts?createSalonProgress(accounts):null;
  const vet=accounts?createVetProgress(accounts):null;
@@ -126,7 +128,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
  const classes=accounts?createPreviewClasses(accounts,worldStore):null;
  const yards=accounts?createPreviewYards({store:accounts,rules:await load('public/yard-upgrades.js')}):null;
- const progress=(p,serverTime=Date.now())=>({libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
+ const progress=(p,serverTime=Date.now())=>({bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
@@ -416,6 +418,12 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
       operation:['start','note','finish','end'].includes(m.operation)?m.operation:'invalid',
       request:typeof m.request==='string'?m.request.slice(0,24):'',
       run:typeof m.run==='string'?m.run.slice(0,24):'',ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='bankCoins'){
+     let r;try{r=bankCoins.apply(p,m,now);}catch{r={error:'The coin counter is temporarily unavailable.'};}
+     send(ws,{type:'progress',action:'bankCoins',operation:m.operation==='finish'?'finish':'invalid',
+      request:typeof m.request==='string'?m.request.slice(0,24):'',ok:!r.error,...progress(p,now),...r});
      return;
     }
     if(m.action==='libraryShelf'){

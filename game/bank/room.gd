@@ -3,12 +3,36 @@ extends "res://game/interiors/room.gd"
 const NEIGHBORHOOD_NAMES := preload("res://game/home/neighborhood/neighborhood_names.gd")
 
 const BANK_LAYOUT := preload("res://game/bank/room_layout.tscn")
+const COINS := preload("res://game/bank/coin_preview.gd")
+const COIN_PROMPT := "Work the coin table"
+var coins: COINS
 const CLERK_PROMPT := "Talk to the teller"
 var _bank_request_until := 0
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
 	var account := _account()
+	if not OS.has_feature("web") or (account != null and account.bank_coin_work_available()):
+		if is_instance_valid(job_art):
+			if is_instance_valid(job_art.panel): job_art.panel.queue_free()
+			job_art.queue_free()
+			job_art = null
+		var old := art.get_node("JobStations")
+		var bench := old.get_node("StationWorkStartBank") as Node3D
+		bench.reparent(art)
+		for child in bench.get_children():
+			if child is MeshInstance3D: child.queue_free()
+		old.queue_free()
+		var cabinet := bench.get_node("TableBody") as StaticBody3D
+		var hit := cabinet.get_node("TableCollision") as CollisionShape3D
+		var bounds := BoxShape3D.new()
+		bounds.size = Vector3(1.23,.65,.86)
+		hit.shape = bounds
+		cabinet.position.y = .325
+		coins = COINS.new()
+		coins.name = "CoinWork"
+		bench.add_child(coins)
+		coins.setup(self,account if OS.has_feature("web") else null)
 	if account!=null and account.has_signal("pet_result") and account.has_signal("bank_result"):
 		account.bank_result.connect(_bank_result)
 
@@ -30,7 +54,29 @@ func _publishes_sitting() -> bool:
 func _clerk_prompt() -> String:
 	return CLERK_PROMPT
 
+func interaction_prompt() -> String:
+	if is_instance_valid(coins) and not is_modal_open() and not seated and not _near_exit():
+		if coins.near(): return COIN_PROMPT
+		var default_prompt := super.interaction_prompt()
+		if default_prompt in ["Sit down","Lie down",CLERK_PROMPT]: return default_prompt
+		return CLERK_PROMPT if _near_clerk() else ""
+	return super.interaction_prompt()
+
+func is_modal_open() -> bool:
+	return (is_instance_valid(coins) and coins.focused) or super.is_modal_open()
+
+func close_modal() -> void:
+	if is_instance_valid(coins) and coins.focused:
+		coins.close()
+	else: super.close_modal()
+
+func handle_bank_coin_input(event: InputEvent) -> bool:
+	return is_instance_valid(coins) and coins.handle(event)
+
 func _interact_room_specific(prompt: String) -> bool:
+	if prompt == COIN_PROMPT and is_instance_valid(coins):
+		coins.open()
+		return true
 	if prompt != CLERK_PROMPT: return false
 	_bank_menu()
 	return true
