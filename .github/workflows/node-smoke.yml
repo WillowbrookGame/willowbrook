@@ -21,6 +21,8 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node game/network/browser/test-standalone-runtime.mjs
+      - name: Voice release gate
+        run: node browser-preview/test-family-voice-release.mjs
       - name: Cafe account wallet
         run: |
           node game/network/browser/test_cafe_progress.mjs

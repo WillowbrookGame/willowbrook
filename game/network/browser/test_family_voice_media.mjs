@@ -48,6 +48,9 @@ try{
  }
  app=await startLocalServer({port:0,source,accountsDir,webRoot,seedAccounts,maxConnections:loadAccounts.length?17:16,voiceConfig:{url:'ws://127.0.0.1:'+port,file:policy,key,secret}});
  const origin='http://127.0.0.1:'+app.address.port;
+ const missingSdk=await fetch(origin+'/voice-sdk/nonexistent.js');
+ assert.equal(missingSdk.status,404);
+ assert.equal(missingSdk.headers.get('cache-control'),'no-store','A missing voice file must not leave a cached 404');
  browser=await chromium.launch({executablePath:browserExe,headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader','--disable-background-timer-throttling']});
  const errors=[];
  async function play(account){
@@ -82,6 +85,11 @@ try{
   console.error(await a.locator('#family-voice').innerText(),await a.evaluate(()=>({sdk:!!window.LivekitClient,capture:window.voiceCaptureCount,visibility:document.visibilityState})));
   throw error;
  });
+ assert.equal(await a.locator('#family-voice .voice-people button').count(),0);
+ await a.getByRole('button',{name:'Leave Voice'}).click();
+ await a.getByRole('button',{name:'Join Voice'}).waitFor({timeout:12000});
+ await a.getByRole('button',{name:'Join Voice'}).click();
+ await a.getByText('Mic on',{exact:true}).waitFor({timeout:24000});
  await b.getByRole('button',{name:'Join Voice'}).click();
  await b.getByText('Mic on',{exact:true}).waitFor({timeout:24000});
  await a.locator('#family-voice .voice-people button').first().waitFor({timeout:12000});
@@ -161,7 +169,7 @@ try{
  assert.equal(await a.locator('#signin-form').isVisible(),false);
  assert.equal(await b.locator('#signin-form').isVisible(),false);
  assert.deepEqual(errors,[]);
- console.log('PASS actual Willowbrook export: unapproved account hidden, no auto-mic, overlapping audio through LiveKit, local mute, and live kill switch without disconnecting gameplay.');
+ console.log('PASS actual Willowbrook export: unapproved account hidden, no auto-mic, solo leave/rejoin, overlapping audio through LiveKit, local mute, and live kill switch without disconnecting gameplay.');
 }catch(error){
  console.error(relayLog.replaceAll(secret,'[redacted]'));
  throw error;

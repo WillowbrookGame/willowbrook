@@ -143,7 +143,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    res.writeHead(403,{'cache-control':'no-store'});res.end();return;
   }
   if(await httpDesk(req,res))return;
-  const fail=()=>{res.writeHead(404);res.end();};
+  const fail=()=>{res.writeHead(404,{"cache-control":"no-store"});res.end();};
   if(!['GET','HEAD'].includes(req.method)){fail();return;}
   if(req.url==='/health'){res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true,"scope":"loopback"}');return;}
   if(!site){fail();return;}
