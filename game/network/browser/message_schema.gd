@@ -120,10 +120,12 @@ static func _pet_payload(progress: Dictionary) -> bool:
 	return progress.get("bankEligible") is bool and _rows(progress.get("homePlots"),6,func(r): return r is Dictionary and _whole(r.get("plot"),0,5) and r.get("available") is bool)
 
 static func _classes(v: Variant) -> bool:
-	if not v is Dictionary or v.size()!=(10 if v.has("cafe") else 9): return false
-	var courses := ["delivery","bank","vet","salon","store","library","nursery","park","singing"]
-	# Older servers may still advertise the retired Cafe tuition course.
-	if v.has("cafe"): courses.append("cafe")
+	if not v is Dictionary: return false
+	var courses := ["delivery","bank","salon","store","library","nursery","park","singing"]
+	# Older servers may still advertise a retired tuition course.
+	for retired in ["cafe","vet"]:
+		if v.has(retired): courses.append(retired)
+	if v.size()!=courses.size(): return false
 	for course in courses:
 		var row: Variant = v.get(course)
 		if not row is Dictionary or not _whole(row.get("tier"),0,3): return false
@@ -386,7 +388,7 @@ static func valid(message: Variant) -> bool:
 		"progress":
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m)
+			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe","vetCare"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"voice":
@@ -419,6 +421,16 @@ static func valid(message: Variant) -> bool:
 		_:
 			return false
 
+
+
+static func _vet_care_reply(m: Dictionary) -> bool:
+	if m.get("action")!="vetCare": return true
+	if m.get("operation") not in ["start","stroke","finish","end","invalid"] or not _text(m.get("request"),24) or not _text(m.get("visit"),24):
+		return false
+	if not m.ok: return m.has("error") and m.get("retry",false) is bool
+	if m.operation=="end": return true
+	if m.visit.length()!=24 or not _whole(m.get("step"),0,11): return false
+	return m.operation!="finish" or (m.get("complete")==true and _whole(m.get("earned"),0,2))
 
 
 static func _cafe_reply(m: Dictionary) -> bool:

@@ -621,6 +621,8 @@ func _on_web_message(message: Dictionary) -> void:
 				vehicle_result.emit(str(message.get("error",message.get("text",""))))
 			if message.get("action") == "cafe":
 				cafe_reply.emit(message)
+			if message.get("action") == "vetCare":
+				vet_care_reply.emit(message)
 			if message.get("action") == "fishing":
 				fishing_reply.emit(message)
 			if message.get("action") == "reefPhotos":
@@ -679,6 +681,15 @@ func home_visit_command(action: String, value: Variant = null) -> bool:
 	return false
 
 signal cafe_reply(message: Dictionary)
+signal vet_care_reply(message: Dictionary)
+
+func vet_care_command(operation: String, details: Dictionary = {}) -> bool:
+	if not admitted or zone!="vet": return false
+	_send_pose()
+	var packet:={"type":"progress","action":"vetCare","operation":operation}
+	packet.merge(details)
+	return _send_packet(packet)
+
 
 func cafe_command(operation: String, shift: String, details: Dictionary = {}) -> bool:
 	if not admitted or zone != "cafe": return false

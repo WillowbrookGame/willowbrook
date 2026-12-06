@@ -58,18 +58,20 @@ func _run() -> void:
 	var previous := Profile.new(legacy_path)
 	var legacy := previous.snapshot()
 	legacy.stars=12
-	legacy.memberships=["cafe"]
-	legacy.work={"name":"cafe","started":10.0,"step":0}
-	legacy.work_completed={"cafe":8.0}
+	legacy.memberships=["cafe","vet"]
+	legacy.work={"name":"vet","started":10.0,"step":0}
+	legacy.work_completed={"cafe":8.0,"vet":9.0}
+	legacy.classes.vet={"tier":1,"paid":17}
 	legacy.starter.completed={"cafe":4.0}
 	legacy.starter.run={"name":"cafe","started":9.0,"step":1}
 	check(previous.commit(legacy),"Write a legacy Cafe save fixture")
 	var restored := Profile.new(legacy_path)
 	check(not restored.active() and restored.get_stars()==12 and restored.starter_eligible()
 		and restored.snapshot().starter.completed.has("cafe") and restored.snapshot().work_completed.has("cafe"),
-		"Retired in-flight Cafe shift clears without losing Stars, hiring, or history")
+		"Retired in-flight vet shift clears without losing Stars or other history")
+	check(restored.snapshot().classes.vet.paid==17 and restored.snapshot().work_completed.vet==9.0 and restored.memberships().has("vet"),"Retired vet membership, completed work, and class payments remain in the save")
 	check(not profile.hire("cafe","cafe",Vector3(4.5,0,-3.7)).ok,"The retired Cafe shift is no longer hireable")
-	check(profile.hire("vet","vet",Vector3(0,0,1.2)).ok,"Other indoor hires still use room-local coordinates")
+	check(not profile.hire("vet","vet",Vector3(0,0,1.2)).ok,"The retired vet job cannot hire")
 	_finish_park(profile,150.0)
 	_finish_park(profile,160.0)
 	check(profile.get_stars() == 10,"Entry pay is 3 per shift and hands-on shifts are repeatable right away")
@@ -112,7 +114,7 @@ func _run() -> void:
 
 	var saved := Profile.new(path,50)
 	check(saved.get_stars() == 18 and saved.snapshot().fish == ["goldfish"] and saved.snapshot().fishing_migrated,"Reload retains stars and migrated catch")
-	check(saved.memberships().size() == 3 and saved.work_reward("park") == 5 and saved.snapshot().job.deliveries == 1,"Reload retains memberships, classes and deliveries")
+	check(saved.memberships().size() == 2 and saved.work_reward("park") == 5 and saved.snapshot().job.deliveries == 1,"Reload retains memberships, classes and deliveries")
 	check(FileAccess.file_exists(path+".bak"),"Atomic save produces a known previous-state backup")
 	var broken := FileAccess.open(path,FileAccess.WRITE)
 	broken.store_string("; simulates interruption before current save publication")

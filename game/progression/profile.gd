@@ -33,7 +33,7 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 					merged.merge(candidate,true)
 					if _valid(merged):
 						_state = merged
-						if _state.work.get("name") == "cafe":
+						if _state.work.get("name") in ["cafe","vet"]:
 							_state.work = {} # Retired shift; leave earned Stars and history intact.
 						if _state.starter.run.get("name") == "cafe":
 							_state.starter.run = {} # The snack tray activity no longer exists.
