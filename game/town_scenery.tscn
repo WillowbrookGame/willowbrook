@@ -13,7 +13,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-straight.glb" id="2_7a0df"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-intersection.glb" id="3_qd4uu"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-crossroad.glb" id="4_na1v2"]
-[ext_resource type="PackedScene" path="res://game/town_assets/paintball-warehouse/warehouse-exterior.glb" id="5_qam77"]
+[ext_resource type="PackedScene" path="res://game/paintball_art/paintball-arena.glb" id="arena_exterior"]
 [ext_resource type="PackedScene" path="res://game/library/exterior_art/willow-library.glb" id="12_yp2oy"]
 [ext_resource type="PackedScene" path="res://game/cafe/exterior_art/sunny-cafe.glb" id="13_kyc1k"]
 [ext_resource type="PackedScene" path="res://game/store/exterior_art/town-store.glb" id="14_blq6x"]
@@ -58,7 +58,6 @@
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-convertible.glb" id="wb_town_convertible"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-furniture/desk.glb" id="55_blxf2"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/address.glb" id="wb_sign_address"]
-[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/arena.glb" id="wb_sign_arena"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/bank.glb" id="wb_sign_bank"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="wb_sign_civic"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/marine.glb" id="wb_sign_marine"]
@@ -78,6 +77,48 @@
 [ext_resource type="PackedScene" path="res://game/park/green_art/park-willow.glb" id="park-willow"]
 
 [ext_resource type="PackedScene" path="res://game/arcade/exterior_art/willow-arcade.glb" id="willow_arcade"]
+
+[sub_resource type="BoxShape3D" id="Arena_Warehouse"]
+size = Vector3(9.312, 6.05, 12.268)
+
+[sub_resource type="BoxShape3D" id="Arena_Roof"]
+size = Vector3(9.64, 0.334, 12.5)
+
+[sub_resource type="BoxShape3D" id="Arena_Clerestory"]
+size = Vector3(4.023, 1.8, 10.42)
+
+[sub_resource type="BoxShape3D" id="Arena_UpperRoof"]
+size = Vector3(4.18, 0.24, 10.76)
+
+[sub_resource type="BoxShape3D" id="Arena_Canopy"]
+size = Vector3(4.34, 0.28, 1.13)
+
+[sub_resource type="BoxShape3D" id="Arena_Shutter"]
+size = Vector3(3.69, 3.07, 0.232)
+
+[sub_resource type="BoxShape3D" id="Arena_BackShutter"]
+size = Vector3(3.62, 3.14, 0.128)
+
+[sub_resource type="BoxShape3D" id="Arena_LeftDisplay"]
+size = Vector3(1.69, 1.82, 0.27)
+
+[sub_resource type="BoxShape3D" id="Arena_RightDisplay"]
+size = Vector3(1.69, 1.82, 0.27)
+
+[sub_resource type="BoxShape3D" id="Arena_Sign"]
+size = Vector3(6.95, 1.27, 0.28)
+
+[sub_resource type="BoxShape3D" id="Arena_SideWindow00"]
+size = Vector3(0.16, 1.31, 1.91)
+
+[sub_resource type="BoxShape3D" id="Arena_SideWindow01"]
+size = Vector3(0.16, 1.31, 1.91)
+
+[sub_resource type="BoxShape3D" id="Arena_SideWindow10"]
+size = Vector3(0.16, 1.31, 1.91)
+
+[sub_resource type="BoxShape3D" id="Arena_SideWindow11"]
+size = Vector3(0.16, 1.31, 1.91)
 
 [sub_resource type="BoxShape3D" id="ArcadeShell"]
 size = Vector3(10, 3.16, 8.02)
@@ -112,23 +153,11 @@ albedo_color = Color(0.8156863, 0.78431374, 0.6784314, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_uttij"]
 size = Vector3(10.836, 0.05, 13.231999)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_mun44"]
-size = Vector3(9.036, 6.2092795, 11.912)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4wj84"]
 albedo_color = Color(0.8509804, 0.72156864, 0.5294118, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_mfnav"]
-size = Vector3(3.4, 0.07, 5.75)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_a8jfa"]
-albedo_color = Color(0.34509805, 0.2901961, 0.2509804, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_1x4qg"]
-size = Vector3(0.18, 0.18, 0.13)
-
-[sub_resource type="BoxMesh" id="BoxMesh_58sy2"]
-size = Vector3(0.18, 0.18, 0.13)
+size = Vector3(3.4, 0.05, 4.28)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gnbql"]
 albedo_color = Color(0.32156864, 0.38039216, 0.5019608, 1)
@@ -1316,23 +1345,69 @@ transform = Transform3D(-5.2453663e-07, 0, 12, 0, 4, 0, -12, 0, -5.2453663e-07, 
 [node name="PaintballExterior" type="Node3D" parent="."]
 
 [node name="PaintballWarehouseExterior" type="Node3D" parent="PaintballExterior"]
-transform = Transform3D(-1.3987644e-08, 0, -0.32, 0, 0.32, 0, 0.32, 0, -1.3987644e-08, 36, -0.32, -52.336)
-metadata/layout_size = Vector3(9.536, 8.624, 12.032)
+position = Vector3(36, 0, -52.336)
+metadata/layout_size = Vector3(9.69, 8.46, 13.32)
 metadata/layout_anchor = Vector3(36, 0, -52.336)
 
-[node name="warehouse-exterior" type="Node3D" parent="PaintballExterior/PaintballWarehouseExterior" instance=ExtResource("5_qam77")]
+[node name="ExteriorArt" parent="PaintballExterior/PaintballWarehouseExterior" instance=ExtResource("arena_exterior")]
 
-[node name="RollUpDoor_East" parent="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
-transform = Transform3D(1, 0, 0, 0, 3, 0, 0, 0, 1, 17.5, 1, 0)
+[node name="ExteriorSolids" type="StaticBody3D" parent="PaintballExterior/PaintballWarehouseExterior"]
 
-[node name="RollUpDoor_West" parent="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
-transform = Transform3D(1, 0, 0, 0, 3, 0, 0, 0, 1, -17.5, 1, 0)
+[node name="Warehouse" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 3.025, 0)
+shape = SubResource("Arena_Warehouse")
 
-[node name="SideDoor_North" parent="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
-transform = Transform3D(0.99999994, 0, 0, 0, 1, 0, 0, 0, 0.99999994, -11.8000002, 1.14999998, -14.1999998)
+[node name="Roof" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 6.183, 0)
+shape = SubResource("Arena_Roof")
 
-[node name="SideDoor_South" parent="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
-transform = Transform3D(-0.99999994, 0, 8.74227695e-08, 0, 1, 0, -8.74227695e-08, 0, -0.99999994, 11.8000002, 1.14999998, 14.1999998)
+[node name="Clerestory" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 7.25, -0.36)
+shape = SubResource("Arena_Clerestory")
+
+[node name="UpperRoof" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 8.34, -0.36)
+shape = SubResource("Arena_UpperRoof")
+
+[node name="Canopy" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 3.363, 6.505)
+shape = SubResource("Arena_Canopy")
+
+[node name="Shutter" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 1.535, 6.174)
+shape = SubResource("Arena_Shutter")
+
+[node name="BackShutter" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 1.53, -6.174)
+shape = SubResource("Arena_BackShutter")
+
+[node name="LeftDisplay" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(-3.18, 2.05, 6.197)
+shape = SubResource("Arena_LeftDisplay")
+
+[node name="RightDisplay" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(3.18, 2.05, 6.197)
+shape = SubResource("Arena_RightDisplay")
+
+[node name="Sign" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 4.64, 6.21)
+shape = SubResource("Arena_Sign")
+
+[node name="SideWindow00" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(-4.691, 4.29, -4.42)
+shape = SubResource("Arena_SideWindow00")
+
+[node name="SideWindow01" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(-4.691, 4.29, 4.42)
+shape = SubResource("Arena_SideWindow01")
+
+[node name="SideWindow10" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(4.691, 4.29, -4.42)
+shape = SubResource("Arena_SideWindow10")
+
+[node name="SideWindow11" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(4.691, 4.29, 4.42)
+shape = SubResource("Arena_SideWindow11")
 
 [node name="MeshInstance3D2" type="MeshInstance3D" parent="PaintballExterior"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, -0.015, -52.336)
@@ -1340,41 +1415,21 @@ material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_uttij")
 
-[node name="StaticBody3D3" type="StaticBody3D" parent="PaintballExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 3.1046398, -52.336)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="PaintballExterior/StaticBody3D3"]
-shape = SubResource("BoxShape3D_mun44")
-
 [node name="MeshInstance3D4" type="MeshInstance3D" parent="PaintballExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0.055, -43.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0.032, -43.92)
 material_override = SubResource("StandardMaterial3D_4wj84")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_mfnav")
 
 [node name="Sign_PaintballArena" type="Node3D" parent="PaintballExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 4.6, -46.3)
-
-[node name="SignArt" parent="PaintballExterior/Sign_PaintballArena" instance=ExtResource("wb_sign_arena")]
-scale = Vector3(5.7, 0.72, 0.1)
+position = Vector3(36, 4.67, -46.026)
 
 [node name="Label3D1" type="Label3D" parent="PaintballExterior/Sign_PaintballArena"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
-pixel_size = 0.006041379
-modulate = Color(1, 0.9490196, 0.7921569, 1)
+pixel_size = 0.00565
+modulate = Color(1, 0.93, 0.79, 1)
 text = "PAINTBALL ARENA"
-font_size = 58
-outline_size = 4
-
-[node name="FacadeBracket" type="MeshInstance3D" parent="PaintballExterior/Sign_PaintballArena"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.15, 0, -0.098)
-material_override = SubResource("StandardMaterial3D_a8jfa")
-mesh = SubResource("BoxMesh_1x4qg")
-
-[node name="MeshInstance3D3" type="MeshInstance3D" parent="PaintballExterior/Sign_PaintballArena"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.15, 0, -0.098)
-material_override = SubResource("StandardMaterial3D_a8jfa")
-mesh = SubResource("BoxMesh_58sy2")
+font_size = 64
+outline_size = 3
 
 [node name="ArcadeExterior" type="Node3D" parent="."]
 
@@ -4676,7 +4731,6 @@ scale = Vector3(1.23, 1.34, 0.95)
 
 [node name="TownBirds" parent="." instance=ExtResource("wb_town_birds")]
 
-[editable path="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
 
 [node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_10_28" groups=["skate_grind_rail"]]
 metadata/grind_catch_width = 0.57
