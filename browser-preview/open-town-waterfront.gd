@@ -24,6 +24,7 @@ func run() -> void:
 		var ferry := layout.get_node("FerryLanding")
 		var ok := ferry_art != null and gate_art != null and route_contract(layout) == physics_before \
 			and ferry.has_node("WillowbrookShuttle") and physics_before.size() > 100 and rails(scenery.get_node("Roads")).size() == 59
+		ok = ok and not scenery.has_node("NurseryAndGarden/FlowerYellowA43")
 		var pavers := ferry_art.find_child("FerryPavers", true, false) as MeshInstance3D if ferry_art != null else null
 		var stone := pavers.material_override as StandardMaterial3D if pavers != null else null
 		ok = ok and stone != null and stone.albedo_texture != null and stone.texture_repeat

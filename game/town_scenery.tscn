@@ -3909,13 +3909,6 @@ metadata/layout_anchor = Vector3(-19, 0.05, 54)
 
 [node name="flower_yellowA2" type="Node3D" parent="NurseryAndGarden/FlowerYellowA42" instance=ExtResource("34_d1aap")]
 
-[node name="FlowerYellowA43" type="Node3D" parent="NurseryAndGarden"]
-transform = Transform3D(4.4184475, 0, 0, 0, 4.4184475, 0, 0, 0, 4.4184475, -7.8896017, 0.2709224, 54)
-metadata/layout_size = Vector3(0.70296407, 0.8505511, 0.79999995)
-metadata/layout_anchor = Vector3(-8, 0.05, 54)
-
-[node name="flower_yellowA2" type="Node3D" parent="NurseryAndGarden/FlowerYellowA43" instance=ExtResource("34_d1aap")]
-
 [node name="Recreation" type="Node3D" parent="."]
 
 [node name="Playground" type="MeshInstance3D" parent="Recreation"]
