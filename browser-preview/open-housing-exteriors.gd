@@ -1,9 +1,53 @@
 extends SceneTree
 ## Isolated local walk-through; no account credentials or live saves.
 const PAINT = preload("res://game/home/house_paint.gd")
+const HOME_LOT = preload("res://game/progression/home_lot.gd")
 const TOWN = preload("res://game/town_layout.gd")
 const TIERS := ["starter", "cottage", "family"]
 const COLORS := ["sage", "sky", "peach"]
+class PreviewPaintAccount extends Node:
+	signal furniture_snapshot_changed
+	signal furniture_result(ok: bool, message: String)
+	signal pet_snapshot_changed
+	signal yard_public_changed
+	signal yard_result(ok: bool, message: String)
+	signal house_paint_result(ok: bool, message: String)
+	signal paint_changed(paint: String)
+	const FILE := "user://housing-preview-paint.cfg"
+	var home := {"plot": 7, "variant": "cottage", "paint": "sky"}
+	var config := ConfigFile.new()
+	var key := "neighborhood"
+	var pending := false
+
+	func load_sample(in_town: bool) -> void:
+		key = "town" if in_town else "neighborhood"
+		home.plot = 1 if in_town else 7
+		config.load(FILE)
+		var last := str(config.get_value(key, "paint", "sky"))
+		home.paint = last if PAINT.COLORS.has(last) else "sky"
+
+	func saved_home() -> Dictionary: return home
+	func saved_stars() -> int: return 0
+	func furniture_deliveries() -> Array: return []
+	func yard_eligible() -> bool: return false
+	func yard_exterior() -> Array: return []
+	func house_paint_waiting() -> bool: return pending
+	func request_house_paint(paint: String) -> bool:
+		if pending or not PAINT.COLORS.has(paint): return false
+		pending = true
+		finish.call_deferred(paint)
+		return true
+
+	func finish(paint: String) -> void:
+		config.set_value(key, "paint", paint)
+		var ok := config.save(FILE) == OK
+		pending = false
+		if ok:
+			home.paint = paint
+			paint_changed.emit(paint)
+		house_paint_result.emit(ok, "Saved in this local preview." if ok else "Could not save the preview color.")
+
+
 var failures := 0
 
 func _initialize() -> void:
@@ -41,7 +85,9 @@ func run() -> void:
 		world.player.position = Vector3(-10.0,.04,-6.0)
 	world.look_yaw = 0
 	for i in 18: await physics_frame
-	if not probe and not capture: return
+	if not probe and not capture:
+		enable_sample_paint(world, layout, rows, town)
+		return
 	var in_view: Array[Node3D] = []
 	for i in 3:
 		var house: Node3D
@@ -98,8 +144,51 @@ func run() -> void:
 		else: world.sync_neighborhood_lots(rows)
 		check(kept_siding.get_surface_override_material(0) == null, "Default restores the original material")
 
+	if probe:
+		enable_sample_paint(world, layout, rows, town)
+		var panel: Node = world.home_lot
+		check(panel.interaction_prompt() == "Home and yard" and panel.interact(), "Preview owner can open the normal yard menu")
+		await process_frame
+		var swatch := panel._yard_buttons.get("paint_butter") as Button
+		check(swatch != null, "Preview uses the real house-paint controls")
+		if swatch != null:
+			swatch.pressed.emit()
+			for i in 3: await process_frame
+			var file := ConfigFile.new()
+			check(file.load(PreviewPaintAccount.FILE) == OK and file.get_value("town" if town else "neighborhood", "paint", "") == "butter", "Preview swatch is saved only in its disposable profile")
+			var changed_siding := in_view[1].find_child("HousePaint", true, false) as MeshInstance3D
+			var mat := changed_siding.get_surface_override_material(0) as StandardMaterial3D
+			check(mat != null and mat.albedo_color.is_equal_approx(PAINT.COLORS.butter), "Preview swatch repaints the sample home")
+
 	print("Housing exterior checks (", "Town" if town else "Neighborhood", "): ", failures, " failures")
 	quit(failures)
+
+func enable_sample_paint(world: Node3D, layout: Node3D, rows: Array, town: bool) -> void:
+	var sample := PreviewPaintAccount.new()
+	world.add_child(sample)
+	sample.load_sample(town)
+	rows[1].paint = sample.home.paint
+	var update := func(paint: String):
+		rows[1].paint = paint
+		if town: layout.set_home_exteriors(rows)
+		else: world.sync_neighborhood_lots(rows)
+	update.call(sample.home.paint)
+	sample.paint_changed.connect(update)
+	var markers := {}
+	if not town:
+		var lot := layout.get_node("Lots/Lot02")
+		markers[7] = {"door": lot.get_node("Door").global_position, "mailbox": lot.get_node("Mailbox").global_position, "yard": lot.get_node("Yard").global_position}
+	var prior: Node = world.home_lot
+	if prior != null:
+		if is_instance_valid(prior._notice): prior._notice.queue_free()
+		world.remove_child(prior)
+		prior.queue_free()
+	var tool := HOME_LOT.new()
+	world.add_child(tool)
+	world.home_lot = tool
+	tool.setup(world, world.player, world.get_node("WorldHUD"), TOWN.HOME_DOORS if town else [], markers, sample)
+	world.player.position = tool._yard_anchor() + Vector3(0,.04,1.0)
+
 
 func check(ok: bool, message: String) -> void:
 	if ok: return
