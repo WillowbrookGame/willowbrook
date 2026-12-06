@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://game/bank/exterior_art/willow-bank.glb" id="willow_bank_exterior"]
 [ext_resource type="PackedScene" path="res://game/home/neighborhood/driveway_art/town-driveway.glb" id="TownDriveway"]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-community-garden/community-garden.glb" id="wb_community_garden"]
@@ -54,7 +55,6 @@
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-convertible.glb" id="wb_town_convertible"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-furniture/desk.glb" id="55_blxf2"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/address.glb" id="wb_sign_address"]
-[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/bank.glb" id="wb_sign_bank"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="wb_sign_civic"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/marine.glb" id="wb_sign_marine"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/notice.glb" id="wb_sign_notice"]
@@ -72,6 +72,39 @@
 [ext_resource type="PackedScene" path="res://game/park/green_art/park-willow.glb" id="park-willow"]
 
 [ext_resource type="PackedScene" path="res://game/arcade/exterior_art/willow-arcade.glb" id="willow_arcade"]
+
+[sub_resource type="BoxShape3D" id="WillowBank_Tower"]
+size = Vector3(6.18, 10.78, 6.94)
+
+[sub_resource type="BoxShape3D" id="WillowBank_RoofCornice"]
+size = Vector3(6.48, 0.41, 7.2)
+
+[sub_resource type="BoxShape3D" id="WillowBank_RoofCap"]
+size = Vector3(5.94, 0.622, 6.72)
+
+[sub_resource type="BoxShape3D" id="WillowBank_RoofStep"]
+size = Vector3(6.22, 0.23, 7)
+
+[sub_resource type="BoxShape3D" id="WillowBank_SecondRoofStep"]
+size = Vector3(6.06, 0.22, 6.82)
+
+[sub_resource type="BoxShape3D" id="WillowBank_Entrance"]
+size = Vector3(2.19, 2.86, 0.27)
+
+[sub_resource type="BoxShape3D" id="WillowBank_LobbyWindow"]
+size = Vector3(2.59, 2.02, 0.25)
+
+[sub_resource type="BoxShape3D" id="WillowBank_WestRelief"]
+size = Vector3(0.14, 8.15, 6)
+
+[sub_resource type="BoxShape3D" id="WillowBank_EastRelief"]
+size = Vector3(0.14, 8.15, 6)
+
+[sub_resource type="BoxShape3D" id="WillowBank_RearRelief"]
+size = Vector3(4.72, 6.76, 0.15)
+
+[sub_resource type="BoxShape3D" id="WillowBank_FrontRelief"]
+size = Vector3(6.11, 7.8, 0.15)
 
 [sub_resource type="BoxShape3D" id="Stage_Post"]
 size = Vector3(0.54, 3.88, 0.54)
@@ -221,7 +254,7 @@ size = Vector3(0.65, 0.6, 0.49)
 size = Vector3(10.25, 3.4, 6.34)
 
 [sub_resource type="BoxMesh" id="BoxMesh_5gsj0"]
-size = Vector3(2.8, 0.06, 2.75)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_x8s3q"]
 size = Vector3(6.63, 3.4, 6.68)
@@ -245,7 +278,7 @@ size = Vector3(0.205, 0.479, 6.21)
 size = Vector3(0.62, 0.82, 0.62)
 
 [sub_resource type="BoxMesh" id="BoxMesh_p2xro"]
-size = Vector3(2.8, 0.06, 2.75)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_5p3g0"]
 size = Vector3(6.57, 3.4, 6.99)
@@ -284,13 +317,10 @@ size = Vector3(6.5, 0.15, 1.44)
 points = PackedVector3Array(-3.42, 5.44, -3.68, 3.42, 5.44, -3.68, -3.42, 5.61, -3.68, 3.42, 5.61, -3.68, 0, 7.79, -3.68, -3.42, 5.44, 3.64, 3.42, 5.44, 3.64, -3.42, 5.61, 3.64, 3.42, 5.61, 3.64, 0, 7.79, 3.64)
 
 [sub_resource type="BoxMesh" id="BoxMesh_uokh4"]
-size = Vector3(2.8, 0.06, 2.75)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_y36iv"]
-size = Vector3(5.3125806, 3.4, 6.3082542)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxMesh" id="BoxMesh_k8mel"]
-size = Vector3(2.8, 0.06, 2.75)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_i4bcy"]
 size = Vector3(6.50, 4.22, 7.12)
@@ -320,7 +350,7 @@ size = Vector3(3.29, 0.17, 0.35)
 size = Vector3(0.98, 0.4, 0.54)
 
 [sub_resource type="BoxMesh" id="BoxMesh_qxq2k"]
-size = Vector3(2.8, 0.06, 2.75)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_iqyka"]
 size = Vector3(6.84, 4.30, 7.15)
@@ -383,7 +413,7 @@ size = Vector3(0.3220, 2.14, 0.26)
 size = Vector3(0.4347, 2.14, 0.26)
 
 [sub_resource type="BoxMesh" id="BoxMesh_sf4ks"]
-size = Vector3(2.8, 0.06, 2.75)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gmn1g"]
 albedo_color = Color(0.98039216, 0.95686275, 0.8666667, 1)
@@ -1735,35 +1765,69 @@ mesh = SubResource("BoxMesh_uokh4")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54.752857, 0, -48.389004)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/WillowBank"]
-transform = Transform3D(-6.95, 0, -6.075883e-07, 0, 6.95, 0, 6.075883e-07, 0, -6.95, 0, 0, 0)
-metadata/layout_size = Vector3(5.838001, 11.76635, 7.158502)
+metadata/layout_size = Vector3(6.48, 11.766, 7.37)
 metadata/layout_anchor = Vector3(-54.752857, 0, -48.389004)
 
-[node name="building-f2" type="Node3D" parent="ShopsAndLots/WillowBank/Art" instance=ExtResource("15_aa63m")]
-
-[node name="SignArt" parent="ShopsAndLots/WillowBank/Art" instance=ExtResource("wb_sign_bank")]
-position = Vector3(0, 0.353, -0.41240002)
-rotation_degrees = Vector3(0, 180, 0)
-scale = Vector3(0.71, 0.089, 0.009)
+[node name="BankExterior" parent="ShopsAndLots/WillowBank/Art" instance=ExtResource("willow_bank_exterior")]
 
 [node name="DirectFasciaLettering" type="Label3D" parent="ShopsAndLots/WillowBank/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.353, -0.41640002)
-pixel_size = 0.0008121505
+position = Vector3(0, 3.20, 3.424)
+pixel_size = 0.007
 double_sided = false
-modulate = Color(1, 0.94, 0.79, 1)
+modulate = Color(1, 0.91, 0.68, 1)
 text = "WILLOW BANK"
 font = SubResource("FontVariation_dclnq")
 font_size = 64
-outline_size = 0
+outline_size = 1
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/WillowBank"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.245121)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
-shape = SubResource("BoxShape3D_y36iv")
+[node name="Tower" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 5.39, -0.19)
+shape = SubResource("WillowBank_Tower")
+
+[node name="RoofCornice" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 10.94, -0.19)
+shape = SubResource("WillowBank_RoofCornice")
+
+[node name="RoofCap" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 11.455, -0.19)
+shape = SubResource("WillowBank_RoofCap")
+
+[node name="RoofStep" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 11.25, -0.19)
+shape = SubResource("WillowBank_RoofStep")
+
+[node name="SecondRoofStep" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 11.47, -0.19)
+shape = SubResource("WillowBank_SecondRoofStep")
+
+[node name="Entrance" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(-1.39, 1.43, 3.35)
+shape = SubResource("WillowBank_Entrance")
+
+[node name="LobbyWindow" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(1.37, 1.52, 3.33)
+shape = SubResource("WillowBank_LobbyWindow")
+
+[node name="WestRelief" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(-3.13, 6.15, -0.11)
+shape = SubResource("WillowBank_WestRelief")
+
+[node name="EastRelief" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(3.13, 6.15, -0.11)
+shape = SubResource("WillowBank_EastRelief")
+
+[node name="RearRelief" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 6.7, -3.71)
+shape = SubResource("WillowBank_RearRelief")
+
+[node name="FrontRelief" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 6.7, 3.36)
+shape = SubResource("WillowBank_FrontRelief")
 
 [node name="Approach" type="MeshInstance3D" parent="ShopsAndLots/WillowBank"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3899994, 0.033, 4.5090027)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3899994, 0.033, 4.768)
 material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_k8mel")
