@@ -1,6 +1,4 @@
 extends "res://browser-preview/open-town-road-art.gd"
-const FERRY_ART := preload("res://game/town_assets/ferry-waterfront/ferry_waterfront_art.gd")
-const SKATE_ART := preload("res://game/skatepark/gate_art/town_skate_gate_art.gd")
 
 func run() -> void:
 	await super.run()
@@ -9,9 +7,13 @@ func run() -> void:
 	var town := current_scene
 	var layout := town.get_node("TownLayout") as Node3D
 	var scenery := layout.get_node("TownScenery") as Node3D
-	var physics_before := route_contract(layout)
-	var ferry_art := FERRY_ART.install(scenery) as Node3D
-	var gate_art := SKATE_ART.install(scenery) as Node3D
+	var ferry_art := scenery.get_node_or_null("Waterfront/FerryPier/WaterfrontArt") as Node3D
+	var gate_art := scenery.get_node_or_null("Recreation/SkateEntrance/TownSkateGateArt") as Node3D
+	if ferry_art == null or gate_art == null:
+		push_error("Normal Town entry did not install both waterfront art kits.")
+		quit(1)
+		return
+
 	var player := town.get("player") as CharacterBody3D
 	var args := OS.get_cmdline_user_args()
 	if args.has("--start-skate"):
@@ -22,8 +24,11 @@ func run() -> void:
 	player.rotation.y = PI
 	if args.has("--waterfront-probe"):
 		var ferry := layout.get_node("FerryLanding")
-		var ok := ferry_art != null and gate_art != null and route_contract(layout) == physics_before \
-			and ferry.has_node("WillowbrookShuttle") and physics_before.size() > 100 and rails(scenery.get_node("Roads")).size() == 59
+		var ok := ferry.has_node("WillowbrookShuttle") and rails(scenery.get_node("Roads")).size() == 59
+		for art in [ferry_art, gate_art]:
+			for kind in ["CollisionObject3D","CollisionShape3D","Marker3D","Light3D"]:
+				ok = ok and art.find_children("*",kind,true,false).is_empty()
+
 		ok = ok and not scenery.has_node("NurseryAndGarden/FlowerYellowA43")
 		var pond := scenery.get_node("Pond/WillowPondBlender") as Node3D
 		var pond_bounds := art_bounds(pond)
@@ -40,7 +45,7 @@ func run() -> void:
 		player.global_position = town.skate_town.gate.global_position
 		ok = ok and town.skate_town.prompt() == "Visit the Skate Park"
 		if ok:
-			print("PASS waterfront art preserves all collision, entrances, 59 curb rails, textured pavers and both interaction prompts.")
+			print("PASS waterfront art has no extra physics or lights, retains 59 curb rails, uses textured pavers and exposes both prompts.")
 		else:
 			push_error("Waterfront changed a collision, route, light, or interaction contract.")
 		quit(0 if ok else 1)
@@ -57,25 +62,6 @@ func run() -> void:
 		frame(cam, Vector3(-38.2,4.7,33.8), Vector3(-49.0,1.25,47.0), 49)
 		await capture("waterfront-skate-gate.png")
 		quit(0)
-	else:
-		scene_changed.connect(_restore_preview_on_return)
-
-func _restore_preview_on_return() -> void:
-	if current_scene != null and current_scene.scene_file_path == "res://game/town.tscn":
-		var scenery := current_scene.get_node("TownLayout/TownScenery") as Node3D
-		FERRY_ART.install(scenery)
-		SKATE_ART.install(scenery)
-
-func route_contract(layout: Node3D) -> Array:
-	var out: Array = []
-	for kind in ["CollisionObject3D","CollisionShape3D","Marker3D","Light3D"]:
-		for obj: Node3D in layout.find_children("*",kind,true,false):
-			out.append([str(layout.get_path_to(obj)),obj.global_transform])
-	out.append(rails(layout.get_node("TownScenery/Roads")))
-	var ferry := layout.get_node("FerryLanding")
-	out.append(ferry.boarding_points())
-	out.append(ferry.deck_position())
-	return out
 
 func art_bounds(root_node: Node3D) -> AABB:
 	var lo := Vector3.INF

@@ -42,6 +42,8 @@ const NPC_SCRIPT := preload("res://game/town_npcs.gd")
 const HOME_ART := "res://game/home/exterior_art/"
 const HOUSE_PAINT := preload("res://game/home/house_paint.gd")
 const TOWN_ROAD_ART := preload("res://game/town_assets/town-road-art/town_road_art.gd")
+const FERRY_WATERFRONT_ART := preload("res://game/town_assets/ferry-waterfront/ferry_waterfront_art.gd")
+const TOWN_SKATE_GATE_ART := preload("res://game/skatepark/gate_art/town_skate_gate_art.gd")
 const WILLOW_WHEELS_ART := preload("res://game/vehicles/lot_art/willow_wheels_art.gd")
 const SCOOTER_STATION_ART := preload("res://game/vehicles/scooter_art/scooter_station_art.gd")
 const CURB_GRINDS := preload("res://game/skatepark/town_curb_grinds.gd")
@@ -74,6 +76,8 @@ func _ready() -> void:
 	var roads := scenery.get_node("Roads") as Node3D
 	CURB_GRINDS.install(roads, curb_gaps)
 	TOWN_ROAD_ART.install(roads)
+	FERRY_WATERFRONT_ART.install(scenery)
+	TOWN_SKATE_GATE_ART.install(scenery)
 	WILLOW_WHEELS_ART.install(scenery)
 	SCOOTER_STATION_ART.install(scenery)
 	for plot in HOME_DOORS.size():
