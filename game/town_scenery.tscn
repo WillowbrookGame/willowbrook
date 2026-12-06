@@ -24,7 +24,7 @@
 [ext_resource type="PackedScene" path="res://game/cafe/exterior_art/sunny-cafe.glb" id="13_kyc1k"]
 [ext_resource type="PackedScene" path="res://game/store/exterior_art/town-store.glb" id="14_blq6x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-f.glb" id="15_aa63m"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-d.glb" id="16_w3kb6"]
+[ext_resource type="PackedScene" path="res://game/vet/exterior_art/pet-vet.glb" id="16_w3kb6"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-c.glb" id="17_pqlgh"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="18_d4eno"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/planter.glb" id="19_54vcp"]
@@ -73,7 +73,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/salon.glb" id="wb_sign_salon"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/stage.glb" id="wb_sign_stage"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/street.glb" id="wb_sign_street"]
-[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/vet.glb" id="wb_sign_vet"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/wheels.glb" id="wb_sign_wheels"]
 
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/shoulder.glb" id="wb_ridge_shoulder"]
@@ -243,7 +242,31 @@ size = Vector3(5.3125806, 3.4, 6.3082542)
 size = Vector3(2.8, 0.06, 2.75)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_i4bcy"]
-size = Vector3(6.1152005, 3.4, 6.7700005)
+size = Vector3(6.50, 4.22, 7.12)
+
+[sub_resource type="BoxShape3D" id="VetMainRoof"]
+size = Vector3(6.79, 0.23, 7.44)
+
+[sub_resource type="BoxShape3D" id="VetRaisedRoof"]
+size = Vector3(4.68, 1.59, 4.75)
+
+[sub_resource type="BoxShape3D" id="VetRoofLip"]
+size = Vector3(4.99, 0.21, 5)
+
+[sub_resource type="BoxShape3D" id="VetAwning"]
+size = Vector3(2.63, 0.24, 1.06)
+
+[sub_resource type="BoxShape3D" id="VetDoorFrame"]
+size = Vector3(1.75, 2.66, 0.18)
+
+[sub_resource type="BoxShape3D" id="VetStep"]
+size = Vector3(2.51, 0.09, 0.63)
+
+[sub_resource type="BoxShape3D" id="VetWindowSill"]
+size = Vector3(3.29, 0.17, 0.35)
+
+[sub_resource type="BoxShape3D" id="VetPlanter"]
+size = Vector3(0.98, 0.4, 0.54)
 
 [sub_resource type="BoxMesh" id="BoxMesh_qxq2k"]
 size = Vector3(2.8, 0.06, 2.75)
@@ -1748,33 +1771,69 @@ mesh = SubResource("BoxMesh_k8mel")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.542856, 0, -48.83)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/PetVet"]
-transform = Transform3D(-8, 0, -6.993822e-07, 0, 8, 0, 6.993822e-07, 0, -8, 0, 0, 0)
-metadata/layout_size = Vector3(6.7200007, 10.344, 7.1999993)
+metadata/layout_size = Vector3(6.84, 5.963, 8.53)
 metadata/layout_anchor = Vector3(-18.542856, 0, -48.83)
 
-[node name="building-d2" type="Node3D" parent="ShopsAndLots/PetVet/Art" instance=ExtResource("16_w3kb6")]
+[node name="PetVetOriginal" parent="ShopsAndLots/PetVet/Art" instance=ExtResource("16_w3kb6")]
 
-[node name="FlushFasciaPlate" type="Node3D" parent="ShopsAndLots/PetVet/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.351, -0.4135)
-
-[node name="SignArt" parent="ShopsAndLots/PetVet/Art/FlushFasciaPlate" instance=ExtResource("wb_sign_vet")]
-scale = Vector3(0.68, 0.083, 0.009)
-
-[node name="PlateLettering" type="Label3D" parent="ShopsAndLots/PetVet/Art/FlushFasciaPlate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.0063)
-pixel_size = 0.0008121505
+[node name="ClinicLettering" type="Label3D" parent="ShopsAndLots/PetVet/Art"]
+position = Vector3(0.73, 3.57, 3.803)
+pixel_size = 0.0086
 double_sided = false
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "PET VET"
+modulate = Color(1, 0.94, 0.80, 1)
+text = "P E T   V E T"
 font = SubResource("FontVariation_dclnq")
-font_size = 64
+font_size = 48
+outline_size = 0
+
+[node name="ClinicSubtitle" type="Label3D" parent="ShopsAndLots/PetVet/Art"]
+position = Vector3(0.73, 3.29, 3.803)
+pixel_size = 0.004
+double_sided = false
+modulate = Color(1, 0.90, 0.68, 1)
+text = "W I L L O W B R O O K   A N I M A L   C L I N I C"
+font_size = 24
 outline_size = 0
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/PetVet"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.034996033)
+position = Vector3(0, 2.11, 0.11)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/PetVet/SolidBody"]
+[node name="ClinicWalls" type="CollisionShape3D" parent="ShopsAndLots/PetVet/SolidBody"]
 shape = SubResource("BoxShape3D_i4bcy")
+
+[node name="ExteriorSolids" type="StaticBody3D" parent="ShopsAndLots/PetVet"]
+
+[node name="MainRoof" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(0, 4.235, 0.11)
+shape = SubResource("VetMainRoof")
+
+[node name="RaisedRoof" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(0, 5.14, -0.60)
+shape = SubResource("VetRaisedRoof")
+
+[node name="RaisedRoofLip" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(0, 5.83, -0.60)
+shape = SubResource("VetRoofLip")
+
+[node name="Awning" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(-1.6, 3.02, 4.01)
+shape = SubResource("VetAwning")
+
+[node name="DoorFrame" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(-1.6, 1.43, 3.73)
+shape = SubResource("VetDoorFrame")
+
+[node name="EntryStep" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(-1.6, 0.045, 3.95)
+shape = SubResource("VetStep")
+
+[node name="WindowSill" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(1.12, 0.81, 3.86)
+shape = SubResource("VetWindowSill")
+
+[node name="Planter" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(2.65, 0.20, 4.36)
+shape = SubResource("VetPlanter")
 
 [node name="Approach" type="MeshInstance3D" parent="ShopsAndLots/PetVet"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6000004, 0.033, 4.950001)
