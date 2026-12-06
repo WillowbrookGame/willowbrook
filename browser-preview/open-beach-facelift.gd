@@ -70,6 +70,7 @@ func run() -> void:
 	camera.make_current()
 	if "--beach-rod" in args:
 		var fin := scenery.get_node("FishingPier/FinnDisplay") as Node3D
+		await frame(camera, fin.to_global(Vector3(-3.1,3.35,4.8)), fin.to_global(Vector3(1.35,1.05,.40)), 49, "beach-finn-rod-pier-view.png")
 		await frame(camera, fin.to_global(Vector3(3.35,1.95,4.35)), fin.to_global(Vector3(1.72,1.50,.58)), 52, "beach-finn-rod-thumb-side.png")
 		await frame(camera, fin.to_global(Vector3(4.4,2.46,-3.55)), fin.to_global(Vector3(1.26,1.30,.35)), 50, "beach-finn-rod-front-grip.png")
 		await frame(camera, Vector3(5.3,1.8,5.2), Vector3(3.07,1.12,2.05), 45, "beach-spinning-rod-loaner.png")
@@ -377,6 +378,10 @@ func rod_probe(world: Node3D, scenery: Node3D) -> bool:
 	var hand: Vector3 = mount.hand_world()
 	ok = ok and hand.distance_to(finn_rod.to_global(mount.GRIP_POINT)) < .002
 	ok = ok and fin.to_global(mount.line_tip).distance_to(finn_rod.to_global(Vector3.UP)) < .002
+	# The tip points out over the water, never back across his shoulders.
+	var tip_offset: Vector3 = mount.line_tip - fin.to_local(hand)
+	ok = ok and tip_offset.x > 2.6 and tip_offset.y > .7
+	ok = ok and mount.line_tip.x < fin.get_node("Bobber").position.x
 	# Perturb the real arm briefly to prove grip and line follow the pose.
 	rig.set_bone_pose_position(arm,pose+Vector3(0,.021,.015))
 	mount.refresh()

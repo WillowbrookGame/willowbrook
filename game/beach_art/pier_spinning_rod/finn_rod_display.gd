@@ -2,7 +2,7 @@ extends Node
 ## Fits the authored rod's cork grip to Finn's animated right arm.
 # Kenney has one mitten-shaped hand mesh at the end of this arm bone.
 const HAND_CENTER := Vector3(-.209,.017,-.042)
-const GRIP_POINT := Vector3(0,.051,0)
+const GRIP_POINT := Vector3(0,.075,0)
 
 var _display: Node3D
 var _rig: Skeleton3D
@@ -45,8 +45,11 @@ func refresh() -> void:
 		return
 	if _arm >= 0:
 		var hand := _display.to_local(hand_world())
-		var grip_offset := _display.to_local(_visual.to_global(GRIP_POINT)) - _rod.position
-		_rod.position = hand - grip_offset
+		# Point the rod out over the water, with the spinning reel below the grip.
+		var shaft := Vector3(.90,.36,.23).normalized()
+		var reel_up := (Vector3.UP - shaft * shaft.y).normalized()
+		var orientation := Basis(shaft.cross(reel_up), shaft, reel_up)
+		_rod.transform = Transform3D(orientation, hand - orientation * (_visual.transform * GRIP_POINT))
 	var tip := _display.to_local(_visual.to_global(Vector3.UP))
 	if tip.is_equal_approx(line_tip):
 		return
