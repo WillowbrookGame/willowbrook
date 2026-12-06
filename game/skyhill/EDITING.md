@@ -28,6 +28,11 @@ Automated check:
     godot --headless --path . --script res://game/skyhill/test_skyhill_scenic_loop.gd
     godot --headless --path . --script res://game/skyhill/test_skyhill_goals.gd
 
+### Code boundaries and feel replay
+
+- The scene script selects the current flight mode and coordinates the level. `flight_camera.gd` owns the on-foot, glider, and jetpack camera framing, the obstruction rays, and the blend from takeoff. Flight motion stays in `flight_model.gd` and the existing movement code. Instructor copy and button choices belong in `flight_instructor.gd`; the scene still starts attempts and celebrates or saves a license.
+- Run `test_camera_replay.gd` with `--headless --fixed-fps 60` and a new user-data directory containing `skyhill-camera-fixture-` (`APPDATA` on Windows, `XDG_DATA_HOME` on Linux). Compare the `SKYHILL_TRACE` line across revisions on the same engine and machine. The trace samples pilot/glider movement and camera transform during orbit, glider steering, landing, crash, and jetpack takeoff. The replay seeds test licenses only inside that disposable directory.
+
 ### Flight instructor and training
 - Players on the launch deck speak to the instructor before mounting; trying the glider first opens a reminder. Start with a ring-free bullseye landing, the only lesson that shows or scores the target. Next are the six Meadow Rings and eight Ridge Rings, each requiring a touchdown and full stop on the marked runway after all rings. Only the chosen trail is visible in training. The beginner launch is raised one meter so a straight, level glide stops on the existing target.
 - A landing or crash returns the player to the instructor. Passes are monotonic and can be retried. The first final pass awards the license using the original skateboard level-up jingle, arm raise, and zoom. The license unlocks purchase of a personal glider at the General Store. After passing, bring that glider for free flight or ask the instructor to set up a replay. Free flight shows no training rings or bullseye.

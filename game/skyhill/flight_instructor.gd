@@ -1,5 +1,6 @@
 extends RefCounted
 ## Skyhill coach dialogue: focused desktop controls and large touch targets.
+const LICENSE := preload("res://game/skyhill/license_progress.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 var actor: Node3D
 var panel: PanelContainer
@@ -89,3 +90,43 @@ func choose_focused() -> void:
 	var button := panel.get_viewport().gui_get_focus_owner() as Button
 	if is_instance_valid(button) and choices.is_ancestor_of(button):
 		button.pressed.emit()
+
+## Dialogue content and buttons belong to the Instructor; scene callbacks
+## still control flight, the camera, and the license celebration.
+static func briefing(lesson: int, briefed: bool, arm: Callable, leave: Callable) -> Dictionary:
+	var intro := "Welcome to Skyhill! You can earn your hang-gliding license by showing me what you can do in three flight tests.\n\n" if not briefed and lesson == 0 else "Good to see you, pilot!\n\n"
+	var choices: Array = [["Start " + LICENSE.LESSONS[lesson], arm.bind(lesson)]]
+	if lesson > 0:
+		choices.append(["Practice " + LICENSE.LESSONS[lesson - 1], arm.bind(lesson - 1)])
+	choices.append(["Walk away", leave])
+	return {"copy":intro + _lesson_intro(lesson),"actions":choices}
+
+static func test_feedback(result: Dictionary, lesson: int, arm: Callable, leave: Callable) -> Dictionary:
+	var choices: Array = []
+	var copy: String
+	if result.passed and result.saved:
+		copy = "You did it! You passed %s!" % LICENSE.LESSONS[lesson]
+		choices.append(["Fly it again", arm.bind(lesson)])
+		if lesson + 1 < LICENSE.COMPLETE:
+			copy += "\n\n" + _lesson_intro(lesson + 1)
+			choices.append(["Next: " + LICENSE.LESSONS[lesson + 1], arm.bind(lesson + 1)])
+	elif result.passed:
+		copy = "Great flying! Your pass didn't save. Let's try once more."
+		choices.append(["Try again", arm.bind(lesson)])
+	else:
+		copy = "Better luck next time, pilot! " + str(result.detail)
+		choices.append(["Try again", arm.bind(lesson)])
+	choices.append(["Walk away", leave])
+	return {"copy":copy,"actions":choices}
+
+static func licensed_dialogue(owns_glider: bool, arm: Callable, leave: Callable) -> Dictionary:
+	if not owns_glider:
+		return {"copy":"You earned your hang-glider license! Return your training glider and buy your own at the General Store. Bring it back for free flight or a replay.","actions":[["Got it",leave]]}
+	return {"copy":"You did it, pilot! You've earned your Willowbrook hang-gliding license. You're welcome to fly anywhere in Skyhill Park. Just stay inside the course!",
+		"actions":[["Fly the long run again", arm.bind(2)], ["Practice Meadow Rings", arm.bind(1)], ["Practice Bullseye Landing", arm.bind(0)], ["Walk away", leave]]}
+
+static func _lesson_intro(lesson: int) -> String:
+	match lesson:
+		0: return "First, glide straight down to the meadow. Come to a full stop inside the bullseye. No rings on this one."
+		1: return "Follow all six teal rings in order, then touch down and stop on the marked runway."
+		_: return "Ready for the long run? Follow all eight gold rings in order. Use the rising air along the ridge, then touch down and stop on the marked runway."

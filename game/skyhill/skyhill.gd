@@ -5,6 +5,8 @@ const PACK_ART := preload("res://game/jetpack/academy_art.gd")
 const PACK_LEGS := preload("res://game/jetpack/air_legs.gd")
 const PACK_FALL := preload("res://game/jetpack/impact_ragdoll.gd")
 const WALK_LOOK := preload("res://game/movement_thumbstick.gd")
+const CAMERA_RIG := preload("res://game/skyhill/flight_camera.gd")
+var _camera_rig := CAMERA_RIG.new()
 var _pack_fall := PACK_FALL.new()
 var _pack_impact_left := 0.0
 var _park_notice := ""
@@ -30,10 +32,8 @@ var _pack_boost_finger := -1
 var _pack_release := true
 var _pack_button: Button
 var _kit_button: Button
-var _pack_view_yaw := 0.0
-var _pack_view_blend := 0.0
-var _pack_start_arm := Vector3.ZERO
-var _pack_start_basis := Basis.IDENTITY
+var _pack_view_yaw: float:
+	get: return _camera_rig.pack_yaw
 var _pack_drive_yaw := 0.0
 var _pack_steering := false
 var _academy_pad: Marker3D
@@ -168,6 +168,7 @@ func _ready() -> void:
 	_pole_wing.size = Vector3(7.2, 0.36, 0.48)
 	_pole_query.shape = _pole_wing
 	_pole_query.collision_mask = POLE_MASK
+	_camera_rig.setup(camera,walker,COURSE_MASK|PERSONAL_GROUND)
 	_setup_walk_camera()
 	_on_deck()
 	_setup_personal_pack()
@@ -1230,8 +1231,7 @@ func _personal_drop() -> Dictionary:
 	return {"at":point+Vector3.UP,"yaw":wrapf(walker.body.global_rotation.y+PI,-PI,PI)}
 
 func _camera_yaw() -> float:
-	var offset := camera.global_position-walker.global_position
-	return atan2(offset.x,offset.z)
+	return _camera_rig.yaw_from_pilot()
 
 func _view_axes(stick_move: Vector2, yaw: float) -> Vector2:
 	var world := Vector3(stick_move.x,0,stick_move.y).rotated(Vector3.UP,yaw)
@@ -1251,10 +1251,7 @@ func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 		_release_walk_look()
 		_personal_walk = true
 		walker.collision_mask = PERSONAL_MASK
-		_pack_view_yaw = _camera_yaw()
-		_pack_view_blend = 0.0
-		_pack_start_arm = camera.global_position-(walker.global_position+Vector3.UP*1.15)
-		_pack_start_basis = camera.global_basis.orthonormalized()
+		_camera_rig.begin_jetpack()
 		_pack_drive_yaw = _pack_view_yaw
 		_pack_steering = false
 		walker.floor_snap_length = .38
@@ -1312,58 +1309,12 @@ func _reset_personal_pack(return_to_deck: bool) -> void:
 	_update_personal_pack()
 
 func _camera_pose(weight: float) -> void:
-	if _walking_deck():
-		var point := walker.get_global_transform_interpolated().origin if _pack_flying else walker.global_position
-		if _pack_flying:
-			var heading: float = walker.body.global_rotation.y+PI
-			_pack_view_blend = minf(1.0,_pack_view_blend+weight*.43)
-			var progress := smoothstep(0.0,1.0,_pack_view_blend)
-			_pack_view_yaw = lerp_angle(_pack_view_yaw,heading,weight*.68)
-			var yaw := Basis(Vector3.UP,_pack_view_yaw)
-			var pivot := point+Vector3.UP*1.15
-			var arm := _pack_start_arm.lerp(yaw*Vector3(0,1.03,4.28),progress)
-			var eye := pivot+arm
-			var view_ray := PhysicsRayQueryParameters3D.create(pivot,eye,COURSE_MASK|PERSONAL_GROUND,[walker.get_rid()])
-			var hit := get_world_3d().direct_space_state.intersect_ray(view_ray)
-			if not hit.is_empty(): eye = pivot.lerp(hit.position,.9)
-			var aim := pivot-yaw.z*.34
-			if eye.distance_squared_to(aim)>.004:
-				var ideal := Transform3D(Basis.IDENTITY,eye).looking_at(aim).basis
-				camera.global_transform = Transform3D(_pack_start_basis.slerp(ideal,progress),eye)
-			return
-		var walk_offset := Vector3(1.8,3.7,5.8)
-		var open_approach := false
-		var aim := point+Vector3(0,.9,-1.8)
-		if _manual_view:
-			var yaw := Basis(Vector3.UP,_look_yaw)
-			walk_offset = yaw*Vector3(0,1.20+sin(_look_pitch)*4.0,cos(_look_pitch)*4.65)
-			aim = point+Vector3.UP*1.15-yaw.z*.33
-		elif is_instance_valid(_academy_pad) and _personal_walk:
-			var near_pad := 1.0-smoothstep(2.5,8.5,point.distance_to(_academy_pad.global_position))
-			# View the landing from its clear side, not through the gantry and cable.
-			var inboard := _academy_pad.global_basis*Vector3(4.25,2.55,-1.65)
-			open_approach = near_pad > .45
-			walk_offset = walk_offset.lerp(inboard,near_pad)
-			aim = aim.lerp(point+Vector3.UP*.94,near_pad)
-		var ray := PhysicsRayQueryParameters3D.create(aim,point+walk_offset,COURSE_MASK|PERSONAL_GROUND,[walker.get_rid()])
-		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-		var target := point+walk_offset if hit.is_empty() else aim.lerp(hit.position,.90)
-		var eye := camera.global_position.lerp(target,weight)
-		if eye.distance_squared_to(aim)>.004:
-			var ideal := Transform3D(Basis.IDENTITY,eye).looking_at(aim).basis
-			# This is a close landing; keep the pilot framed as the boom settles.
-			camera.global_transform = Transform3D(ideal if open_approach else camera.global_basis.orthonormalized().slerp(ideal,weight),eye)
-		return
-	var offset := Vector3(0.0, 3.25, 6.8)
-	var focus := Vector3(0.0, 0.8, -5.2)
-	if state == State.DECK:
-		offset = Vector3(7.8, 8.0, 11.8)
-		focus = Vector3(0.0, 0.7, -3.5)
-	elif state == State.CRASHED:
-		focus = Vector3(0.0, 0.7, 0.0)
-	var target := flight.position + offset.rotated(Vector3.UP, flight.heading)
-	camera.global_position = camera.global_position.lerp(target, weight)
-	camera.look_at(flight.position + focus.rotated(Vector3.UP, flight.heading), Vector3.UP)
+	if not _walking_deck():
+		_camera_rig.frame_glider(weight,flight.position,flight.heading,state == State.DECK,state == State.CRASHED)
+	elif _pack_flying:
+		_camera_rig.frame_jetpack(weight,walker.body.global_rotation.y+PI)
+	else:
+		_camera_rig.frame_walk(weight,_manual_view,_look_yaw,_look_pitch,_academy_pad,_personal_walk)
 
 func _make_lift_cue() -> AudioStreamWAV:
 	var pcm := PackedByteArray()
@@ -1380,12 +1331,6 @@ func _make_lift_cue() -> AudioStreamWAV:
 	result.mix_rate = hz
 	result.data = pcm
 	return result
-
-func _lesson_intro(lesson: int) -> String:
-	match lesson:
-		0: return "First, glide straight down to the meadow. Come to a full stop inside the bullseye. No rings on this one."
-		1: return "Follow all six teal rings in order, then touch down and stop on the marked runway."
-		_: return "Ready for the long run? Follow all eight gold rings in order. Use the rising air along the ridge, then touch down and stop on the marked runway."
 
 func _open_instructor(copy: String, actions: Array, heading := "Skyhill Flight Instructor") -> void:
 	_dialog_pad.reset(_pad.left_axes())
@@ -1425,14 +1370,9 @@ func _talk_to_instructor() -> void:
 		else:
 			_open_license_dialogue()
 		return
-	var lesson := _license.passed
-	var intro := "Welcome to Skyhill! You can earn your hang-gliding license by showing me what you can do in three flight tests.\n\n" if not _briefed and lesson == 0 else "Good to see you, pilot!\n\n"
+	var briefing := INSTRUCTOR.briefing(_license.passed,_briefed,_arm_lesson,_leave_instructor)
 	_briefed = true
-	var choices: Array = [["Start " + LICENSE.LESSONS[lesson], _arm_lesson.bind(lesson)]]
-	if lesson > 0:
-		choices.append(["Practice " + LICENSE.LESSONS[lesson - 1], _arm_lesson.bind(lesson - 1)])
-	choices.append(["Walk away", _leave_instructor])
-	_open_instructor(intro + _lesson_intro(lesson), choices)
+	_open_instructor(briefing.copy,briefing.actions)
 
 func _record_test(passed: bool, detail: String) -> void:
 	if not _result.is_empty():
@@ -1450,22 +1390,8 @@ func _return_after_test() -> void:
 	if result.passed and result.saved and lesson == LICENSE.COMPLETE - 1 and not _license.licensed:
 		_present_license()
 		return
-	var choices: Array = []
-	var copy: String
-	if result.passed and result.saved:
-		copy = "You did it! You passed %s!" % LICENSE.LESSONS[lesson]
-		choices.append(["Fly it again", _arm_lesson.bind(lesson)])
-		if lesson + 1 < LICENSE.COMPLETE:
-			copy += "\n\n" + _lesson_intro(lesson + 1)
-			choices.append(["Next: " + LICENSE.LESSONS[lesson + 1], _arm_lesson.bind(lesson + 1)])
-	elif result.passed:
-		copy = "Great flying! Your pass didn't save. Let's try once more."
-		choices.append(["Try again", _arm_lesson.bind(lesson)])
-	else:
-		copy = "Better luck next time, pilot! " + str(result.detail)
-		choices.append(["Try again", _arm_lesson.bind(lesson)])
-	choices.append(["Walk away", _leave_instructor])
-	_open_instructor(copy, choices)
+	var feedback := INSTRUCTOR.test_feedback(result,lesson,_arm_lesson,_leave_instructor)
+	_open_instructor(feedback.copy,feedback.actions)
 
 func _present_license() -> void:
 	if not _license.award_license():
@@ -1482,11 +1408,8 @@ func _present_license() -> void:
 
 func _open_license_dialogue() -> void:
 	$Glider.visible = _own_glider
-	if not _own_glider:
-		_open_instructor("You earned your hang-glider license! Return your training glider and buy your own at the General Store. Bring it back for free flight or a replay.",[["Got it",_leave_instructor]])
-		return
-	_open_instructor("You did it, pilot! You've earned your Willowbrook hang-gliding license. You're welcome to fly anywhere in Skyhill Park. Just stay inside the course!",
-		[["Fly the long run again", _arm_lesson.bind(2)], ["Practice Meadow Rings", _arm_lesson.bind(1)], ["Practice Bullseye Landing", _arm_lesson.bind(0)], ["Walk away", _leave_instructor]])
+	var dialogue := INSTRUCTOR.licensed_dialogue(_own_glider,_arm_lesson,_leave_instructor)
+	_open_instructor(dialogue.copy,dialogue.actions)
 
 func _update_edge_warning(point: Vector3, direction := Vector3.ZERO) -> void:
 	var local := flight_boundary.to_local(point)
