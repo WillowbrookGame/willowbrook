@@ -1,14 +1,11 @@
 # Editing the Beauty Salon
 
-Open `game/salon/room_layout.tscn`. Godot uses that layout in play.
+The editor layout is in game/salon/room_layout.tscn. The local styling prototype reuses the right-hand chair and instantiates original Blender styling art at runtime.
 
-- Move a fixture root such as `LeftWaitingChair`, not its model or collider. Save and reopen the scene, then press **E** when **Sit down** appears to check cushion height and facing.
-- The waiting chairs are usable seats; the chairs at the styling stations remain scenery. Leave the reception desk, stylist, exit and job-station roots in place for art-only changes. Moving them may need corresponding changes to interaction coordinates.
-- Job highlights and character animation are applied at runtime.
+- Regular local players hire on at the reception desk. The disposable preview starts already hired, near the chair.
+- Select the physical brush, then stroke down all three locks. Select the requested bow and place it on the customer's hair. A finished style saves 2 Stars locally. Steps can be resumed if you step away from the chair without leaving the room.
+- Mouse and touch use the same world-space tools. On controller, move the cursor with the left stick or D-pad, use A for the tool, and B to step back.
+- Rebuild the original GLBs with Blender in background mode using styling_art/build_styling_kit.py. Pass -- --blend PATH for the editable Blender source.
+- Signed-in browser gameplay is unchanged in this first pass. The new shift does not pay account Stars until there is a server-side order path.
 
-After importing the project:
-
-```sh
-godot --headless --path . --script res://game/salon/test_salon_room.gd
-godot --headless --path . --script res://game/interiors/test_room_shifts.gd -- salon
-```
+Preview checkout: from PowerShell on WorleyDT, run & "$HOME\Open-Willowbrook-Salon.ps1". Add -Verify for the playtest regression.
