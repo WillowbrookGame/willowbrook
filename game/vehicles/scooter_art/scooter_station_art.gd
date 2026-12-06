@@ -1,5 +1,5 @@
 extends RefCounted
-## Local preview art. Do not move the pad, rack collision, rails, or scooter poses.
+## Town scooter station art. Do not move the pad, rack collision, rails, or scooter poses.
 const ASSET := preload("res://game/vehicles/scooter_art/scooter-station.glb")
 const ROOT := "ScooterStationArt"
 const ORIGINALS := [
