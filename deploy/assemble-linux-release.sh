@@ -1,8 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 set -euo pipefail
+require_voice=0
+if [[ ${1-} == --require-voice ]]; then require_voice=1; shift; fi
 if [[ $# != 2 ]]; then
-  echo 'Usage: assemble-linux-release.sh STAGED_WILLOWBROOK_DIR NEW_ARCHIVE.tar.gz' >&2
+  echo 'Usage: assemble-linux-release.sh [--require-voice] STAGED_WILLOWBROOK_DIR NEW_ARCHIVE.tar.gz' >&2
   exit 2
 fi
 src=$(realpath -e -- "$1")
@@ -16,6 +18,9 @@ cmp -- "$src/BUILD-REVISION" "$src/paintball-runtime/BUILD-REVISION"
 if find "$src" \( ! -type f -a ! -type d \) -print -quit | grep -q .; then
   echo 'Unexpected link or special file in release' >&2
   exit 1
+fi
+if ((require_voice)) || [[ -e "$src/web-export/voice-sdk" || -L "$src/web-export/voice-sdk" ]]; then
+  node "$src/browser-preview/check-family-voice-release.mjs" preflight "$src/web-export"
 fi
 # Staged source contains no live data. Rebuild the top-level manifest to cover
 # the same-revision Godot worker as well as source and prebuilt browser files.

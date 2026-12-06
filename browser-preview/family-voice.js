@@ -73,7 +73,7 @@
     if(window.LivekitClient)return Promise.resolve(window.LivekitClient);
     if(!sdkPromise)sdkPromise=new Promise((resolve,reject)=>{
       const script=document.createElement('script');
-      script.src='./voice-sdk/livekit-client.umd.min.js';
+      script.src='./voice-sdk/2.26.2/livekit-client.umd.min.js';
       script.onload=()=>window.LivekitClient?resolve(window.LivekitClient):reject(Error('Voice SDK'));
       script.onerror=()=>{script.remove();reject(Error('Voice SDK'));};
       document.head.append(script);

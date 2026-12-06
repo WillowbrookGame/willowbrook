@@ -116,3 +116,38 @@ including overlapping talkers and low-end device load. Two automated
 browser clients or a 16-account allowlist check are not a 16-device
 performance benchmark. Do not use the local relay's loopback settings or
 test credentials on the Internet.
+
+## Kids server release gate (voice-enabled)
+
+Keep the legacy live release and saves untouched during packaging. For a
+voice-enabled Windows release, pass `-RequireFamilyVoice -VoiceSdkSource PATH`
+to `deploy/make-release.ps1`. PATH is either the unpacked pinned npm package
+or the web-export directory of a known working prior release; for the latter,
+also pass `-VoiceSdkSourceIsExport`. No production secret or account data is
+used to package the two browser assets. The required voice build also runs
+the isolated real-browser test using -VoiceSmokePlaywright (index.mjs),
+-VoiceSmokeRelay (verified LiveKit binary), and -VoiceSmokeChromium.
+
+Use these commands in the per-release dmz1 activation script, not just in
+manual notes. The public check uses the exact browser URL (no cache bypass):
+
+1. Immediately after unpacking and verifying the archive, before switching
+   services: `node "$src/browser-preview/check-family-voice-release.mjs" preflight "$src/web-export"`.
+2. Before switching services, run the existing real browser join/leave test
+   described above against that staged export and an isolated LiveKit with
+   disposable accounts. Do not use the kids' accounts or live save directory.
+3. In the activation script, after the edge and tunnel are healthy but **inside**
+   the code-only rollback trap:
+   `node "$release/browser-preview/check-family-voice-release.mjs" public "https://$host"`.
+   A nonzero result must trigger rollback without restoring older save data.
+   Do not mark the release complete until an approved voice account can join
+   and leave through the public game.
+4. If Cloudflare overrides origin headers, set cache bypass only for the
+   Willowbrook hostname's `/voice-sdk/` paths and honor the origin's
+   `Cache-Control: no-store` on the voice loader. Purge a stale 404 by exact URL,
+   not the whole zone. The version is in the URL so a new SDK does not reuse
+   an earlier version's cache entry.
+
+For Linux-only packaging, stage the verified files before producing
+`SHA256SUMS`, and pass `--require-voice` to `assemble-linux-release.sh`.
+Voice-disabled exports remain supported without an SDK.

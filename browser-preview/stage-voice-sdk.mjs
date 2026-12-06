@@ -1,21 +1,27 @@
 // SPDX-License-Identifier: MIT
-// Offline packaging of a separately unpacked and pinned npm browser bundle.
-import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
+import {sdkDirectory,verifyVoiceBytes,verifyVoiceExport} from './check-family-voice-release.mjs';
 
-const [unpacked,web]=process.argv.slice(2);
-if(!unpacked||!web||!(await stat(resolve(web,'index.html'))).isFile())throw Error('Usage: node browser-preview/stage-voice-sdk.mjs UNPACKED_NPM_PACKAGE WEB_EXPORT');
-const files=[
- ['dist/livekit-client.umd.js','livekit-client.umd.min.js','98f28b9999472f45fb933b1ee566fefb6abed399f8154345642fce8de4aa2494'],
- ['LICENSE','LICENSE.livekit-client.txt','09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b']
-];
-const verified=await Promise.all(files.map(async([source,name,sha])=>{
- const data=await readFile(join(unpacked,source));
- if(createHash('sha256').update(data).digest('hex')!==sha)throw Error('Unexpected LiveKit 2.26.2 file: '+source);
- return {data,name};
-}));
-const out=resolve(web,'voice-sdk');
-await mkdir(out);
-for(const {name,data} of verified)await writeFile(join(out,name),data,{flag:'wx'});
+const [unpacked,web,mode]=process.argv.slice(2);
+if(!unpacked||!web||(mode&&mode!=='--from-verified-export')||process.argv.length>5||
+   !(await stat(resolve(web,'index.html'))).isFile())
+ throw Error('Usage: stage-voice-sdk.mjs SOURCE WEB_EXPORT [--from-verified-export]');
+const js='livekit-client.umd.min.js',license='LICENSE.livekit-client.txt';
+const candidates=mode?[
+ [[sdkDirectory,js],[sdkDirectory,license]], [['voice-sdk',js],['voice-sdk',license]],
+]:[[['dist','livekit-client.umd.js'],['LICENSE']]];
+let verified;
+for(const files of candidates){
+ try{
+  const data=await Promise.all(files.map(path=>readFile(join(unpacked,...path))));
+  verifyVoiceBytes(js,data[0]);verifyVoiceBytes(license,data[1]);
+  verified=data;break;
+ }catch(error){if(error.code!=='ENOENT')throw error;}
+}
+if(!verified)throw Error('Pinned LiveKit SDK and license not found in source');
+const out=resolve(web,sdkDirectory);
+await mkdir(out,{recursive:true});
+for(const [i,name] of [js,license].entries())await writeFile(join(out,name),verified[i],{flag:'wx'});
+await verifyVoiceExport(web);
 console.log('Staged the checksum-verified LiveKit 2.26.2 browser bundle and license.');

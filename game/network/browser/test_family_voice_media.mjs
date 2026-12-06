@@ -8,6 +8,7 @@ import {mkdtemp,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer} from 'node:net';
+import {createSocket} from 'node:dgram';
 import {once} from 'node:events';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -28,13 +29,20 @@ async function freePort(){
  await new Promise(resolve=>network.close(resolve));
  return port;
 }
-const port=await freePort(), tcp=await freePort(), udp=await freePort();
+async function freeUdpPort(){
+ const socket=createSocket('udp4');
+ socket.bind(0,'127.0.0.1');await once(socket,'listening');
+ const port=socket.address().port;
+ await new Promise(resolve=>socket.close(resolve));
+ return port;
+}
+const port=await freePort(), tcp=await freePort(), udp=await freeUdpPort();
 const seedAccounts=['voice_alpha','voice_bravo','voice_blocked'].map(username=>({username,password:'disposable voice browser password 7'}));
 const loadAccounts=process.env.WB_VOICE_LOAD==='1'?Array.from({length:14},(_,i)=>({username:'voice_load_'+i,password:'disposable listener password 7'})):[];
 seedAccounts.push(...loadAccounts);
 const switchVoice=enabled=>writeFile(policy,JSON.stringify({version:1,enabled,rooms:{test_family:['voice_alpha','voice_bravo',...loadAccounts.map(a=>a.username)]}}));
 await switchVoice(true);
-await writeFile(yaml,'port: '+port+'\nbind_addresses: [127.0.0.1]\nrtc:\n  node_ip: 127.0.0.1\n  tcp_port: '+tcp+'\n  udp_port: '+udp+'\n  use_external_ip: false\nkeys:\n  '+key+': '+secret+'\n');
+await writeFile(yaml,'port: '+port+'\nbind_addresses: [127.0.0.1]\nrtc:\n  node_ip: 127.0.0.1\n  tcp_port: '+tcp+'\n  udp_port: '+udp+'\n  use_external_ip: false\n  enable_loopback_candidate: true\n  ips:\n    includes: [127.0.0.1/32]\nkeys:\n  '+key+': '+secret+'\n');
 const processRelay=spawn(relay,['--config',yaml],{windowsHide:true});
 let relayLog='',app,browser;
 processRelay.stderr.on('data',data=>{relayLog=(relayLog+data).slice(-8000);});
@@ -48,6 +56,9 @@ try{
  }
  app=await startLocalServer({port:0,source,accountsDir,webRoot,seedAccounts,maxConnections:loadAccounts.length?17:16,voiceConfig:{url:'ws://127.0.0.1:'+port,file:policy,key,secret}});
  const origin='http://127.0.0.1:'+app.address.port;
+ const missingSdk=await fetch(origin+'/voice-sdk/nonexistent.js');
+ assert.equal(missingSdk.status,404);
+ assert.equal(missingSdk.headers.get('cache-control'),'no-store','A missing voice file must not leave a cached 404');
  browser=await chromium.launch({executablePath:browserExe,headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader','--disable-background-timer-throttling']});
  const errors=[];
  async function play(account){
@@ -82,6 +93,11 @@ try{
   console.error(await a.locator('#family-voice').innerText(),await a.evaluate(()=>({sdk:!!window.LivekitClient,capture:window.voiceCaptureCount,visibility:document.visibilityState})));
   throw error;
  });
+ assert.equal(await a.locator('#family-voice .voice-people button').count(),0);
+ await a.getByRole('button',{name:'Leave Voice'}).click();
+ await a.getByRole('button',{name:'Join Voice'}).waitFor({timeout:12000});
+ await a.getByRole('button',{name:'Join Voice'}).click();
+ await a.getByText('Mic on',{exact:true}).waitFor({timeout:24000});
  await b.getByRole('button',{name:'Join Voice'}).click();
  await b.getByText('Mic on',{exact:true}).waitFor({timeout:24000});
  await a.locator('#family-voice .voice-people button').first().waitFor({timeout:12000});
@@ -161,7 +177,7 @@ try{
  assert.equal(await a.locator('#signin-form').isVisible(),false);
  assert.equal(await b.locator('#signin-form').isVisible(),false);
  assert.deepEqual(errors,[]);
- console.log('PASS actual Willowbrook export: unapproved account hidden, no auto-mic, overlapping audio through LiveKit, local mute, and live kill switch without disconnecting gameplay.');
+ console.log('PASS actual Willowbrook export: unapproved account hidden, no auto-mic, solo leave/rejoin, overlapping audio through LiveKit, local mute, and live kill switch without disconnecting gameplay.');
 }catch(error){
  console.error(relayLog.replaceAll(secret,'[redacted]'));
  throw error;
