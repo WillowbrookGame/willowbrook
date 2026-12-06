@@ -16,7 +16,7 @@ export function createPreviewClasses(store,{classTiers,workDefinitions,workRewar
  }));
  function apply(peer,m,now){
   if(m.operation!=='pay'||Object.keys(m).length!==fields.length||!fields.every(k=>Object.hasOwn(m,k))
-   ||typeof m.course!=='string'||!courses.includes(m.course)||m.course==="nursery"||!validId(m.requestId)
+   ||typeof m.course!=='string'||!courses.includes(m.course)||["nursery","singing"].includes(m.course)||!validId(m.requestId)
    ||!Number.isSafeInteger(m.amount)||m.amount<1||m.amount>200||!Number.isInteger(m.tier)||m.tier<0||m.tier>=classTiers.length
    ||!Number.isInteger(m.paid)||m.paid<0||m.paid>=classTiers[m.tier].cost)return {error:'Choose a whole-star class payment.'};
   const p=peer.profile;

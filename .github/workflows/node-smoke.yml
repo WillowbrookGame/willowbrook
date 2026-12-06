@@ -31,6 +31,8 @@ jobs:
           node game/network/browser/test_vet_websocket.mjs
       - name: Nursery account wallet
         run: node game/network/browser/test_nursery_websocket.mjs
+      - name: Starlight account wallet
+        run: node game/network/browser/test_starlight_websocket.mjs
       - name: Neighborhood claims, visits, and car travel
         run: |
           node game/network/browser/test_neighborhood_store.mjs

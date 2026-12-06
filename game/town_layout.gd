@@ -36,6 +36,7 @@ const BEACH_DOOR := ROUTES.BEACH_DOOR
 const BEACH_RETURN := ROUTES.BEACH_RETURN
 const SCENERY := preload("res://game/town_scenery.tscn")
 const FERRY := preload("res://game/ferry_landing.gd")
+const STAGE_GEOM := preload("res://game/starlight/stage_geometry.gd")
 const NPC_SCRIPT := preload("res://game/town_npcs.gd")
 const SUBURBAN := ROOT + "kenney-suburban/"
 const CURB_GRINDS := preload("res://game/skatepark/town_curb_grinds.gd")
@@ -59,6 +60,7 @@ func _ready() -> void:
 		scenery = SCENERY.instantiate()
 		add_child(scenery)
 	_apply_scenery_finish()
+	STAGE_GEOM.install(scenery.get_node("StarlightStageGrounds"))
 	var curb_gaps: Array[Rect2] = [Rect2(-23, 4.0, 6, 4.2)]
 	for side in [-1, 1]:
 		for row: float in DRIVEWAY_ROWS:

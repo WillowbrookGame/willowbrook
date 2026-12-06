@@ -16,6 +16,8 @@ const TOWN_SKATING := preload("res://game/skatepark/skate_town_riding.gd")
 var town_skating: TOWN_SKATING
 const NURSERY := preload("res://game/nursery/potting_bench.gd")
 var nursery: NURSERY
+const STARLIGHT := preload("res://game/starlight/stage_performance.gd")
+var starlight: STARLIGHT
 
 var paintball_lobby_view: Node
 const NEIGHBORHOOD_PICKER := preload("res://game/home/neighborhood/neighborhood_picker.gd")
@@ -57,6 +59,7 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	town_skating.setup(self, hud)
 	_touches.extra_button_row = town_skating._tricks
 	_ensure_nursery()
+	_ensure_starlight()
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -129,6 +132,9 @@ func _vehicle_route_prompt() -> String:
 
 
 func _town_extra_prompt() -> String:
+	if is_instance_valid(starlight):
+		var stage_prompt := starlight.prompt()
+		if not stage_prompt.is_empty(): return stage_prompt
 	if is_instance_valid(nursery):
 		var detail := nursery.prompt()
 		if not detail.is_empty(): return detail
@@ -141,6 +147,9 @@ func _town_extra_prompt() -> String:
 	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
+	if is_instance_valid(starlight) and starlight.prompt() == "Start stage performance":
+		starlight.start()
+		return true
 	if is_instance_valid(nursery) and nursery.near_bench() and nursery.hired():
 		nursery.open()
 		return true
@@ -187,6 +196,9 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return false
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(starlight) and starlight.open:
+		if starlight.handle(event): get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(nursery) and nursery.opened:
 		if nursery.handle(event): get_viewport().set_input_as_handled()
 		return
@@ -258,8 +270,19 @@ func _ensure_nursery() -> void:
 	add_child(nursery)
 	nursery.setup(self)
 
+func _ensure_starlight() -> void:
+	if is_instance_valid(starlight): return
+	if OS.has_feature("web"):
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		if account == null or not account.starlight_available(): return
+	starlight = STARLIGHT.new()
+	starlight.name = "StarlightRhythm"
+	add_child(starlight)
+	starlight.setup(self)
+
 func _tick_zone(delta: float) -> void:
 	_ensure_nursery()
+	_ensure_starlight()
 	if town_skating != null:
 		town_skating.step(delta)
 
@@ -308,6 +331,11 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if get_tree().has_meta("starlight_start_here"):
+		get_tree().remove_meta("starlight_start_here")
+		player.position = Vector3(54,.04,-43.6)
+		look_yaw = 0.0
+		player.rotation.y = 0.0
 	if get_tree().has_meta("nursery_start_here"):
 		get_tree().remove_meta("nursery_start_here")
 		player.position = NURSERY.AT+NURSERY.WORKER

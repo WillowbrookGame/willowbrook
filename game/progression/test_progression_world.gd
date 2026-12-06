@@ -1,5 +1,6 @@
 extends SceneTree
 const TOWN = preload("res://game/town_layout.gd")
+const STAGE := preload("res://game/starlight/stage_geometry.gd")
 var current: Node3D
 const PARK_BIN := "TownLayout/TownScenery/VillageGreen/RecyclingBin"
 
@@ -67,10 +68,8 @@ func _run() -> void:
 	current = current_scene
 	if not _shift(): return
 	if not require(current.profile.get_stars()==16,"Post-education park shift didn't pay advertised 10 stars"): return
-	if not _start_outdoor("singing",Vector3(49,0,-47.5),Vector3(54,0,-46),[
-		Vector3(52,0,-48),Vector3(54,0,-48),Vector3(56,0,-48),Vector3(54,0,-49.5)]): return
-	if not require(current.profile.get_stars()==19,"Entry singing job did not pay 3 stars"): return
-	print("PASS: actual town and business scenes share profile; two starter routes, Mayor hiring and park and singing shifts, Librarian UI purchases all tiers, top-tier shift pays 10")
+	if not require(current.profile.get_stars()==16,"Unrelated Town tasks changed the saved wallet"): return
+	print("PASS: actual town and business scenes share profile; two starter routes, Mayor hiring and park shifts, Librarian UI purchases all tiers, top-tier shift pays 10")
 	quit()
 
 func _check_recycling_bin() -> bool:

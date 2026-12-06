@@ -1,9 +1,10 @@
 
-export function createPreviewJobs({store,businessDefinitions,employerFor,jobTaskRules,starterRules,retireNursery=false}){
+export function createPreviewJobs({store,businessDefinitions,employerFor,jobTaskRules,starterRules,retireNursery=false,retireStarlight=false}){
  const {workTaskDefinitions,parcelStation,deliveryStop,atJobTask}=jobTaskRules;
  const {starterQuests,starterEligible}=starterRules;
  const publicTowns=new Set(['town',...Object.keys(businessDefinitions)]);
  const settings={moveMaxAge:1800};
+ const retiredRoute=job=>(retireNursery&&job==="nursery")||(retireStarlight&&job==="singing");
  function position(peer,now){
   if(!publicTowns.has(peer.zone)||!peer.updated||now-peer.updated>settings.moveMaxAge||!peer.grounded||Math.abs(peer.y)>=2)return null;
   const b=businessDefinitions[peer.zone];
@@ -19,7 +20,7 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
    if(task)return {kind:'starter',job,run,task};
   }
   if(p.work.taskRun){
-   const job=p.work.name,run=p.work.taskRun,task=retireNursery&&job==="nursery"?null:workTaskDefinitions[job]?.tasks[run.step];
+   const job=p.work.name,run=p.work.taskRun,task=retiredRoute(job)?null:workTaskDefinitions[job]?.tasks[run.step];
    if(task)return {kind:'work',job,run,task};
   }
   if(p.job.stage==='pickup'||p.job.stage==='deliver')return {kind:'delivery',job:'delivery',run:p.job,task:p.job.stage==='pickup'?parcelStation:deliveryStop(p.job.destination)};
@@ -29,7 +30,7 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
   const list=[];
   for(const [job,q] of Object.entries(starterQuests))if(job!=='garden')list.push({kind:'starter',job,task:q.steps[0]});
   for(const job of [...Object.keys(workTaskDefinitions),'delivery']){
-   if(retireNursery&&job==='nursery'&&p.jobMembership.includes(job))continue;
+   if(retiredRoute(job)&&p.jobMembership.includes(job))continue;
    if(p.jobMembership.includes(job)){
     list.push({kind:'start',job,task:job==='delivery'?parcelStation:workTaskDefinitions[job]?.station});
    }else{

@@ -1,6 +1,7 @@
 extends SceneTree
 
 const TOWN := preload("res://game/town_layout.gd")
+const STAGE := preload("res://game/starlight/stage_geometry.gd")
 
 func _initialize() -> void:
 	call_deferred("_test")
@@ -50,7 +51,7 @@ func _test() -> void:
 		if not _capsule_clear(space,at + Vector3.UP*0.75):
 			failures.append("Blocked home or ride entry at %s" % at)
 	for at: Vector3 in [Vector3(-23,0,50),Vector3(18.5,0,47),Vector3(21.5,0,51),
-			Vector3(12,0,-22),Vector3(20,0,-22),Vector3(20,0,-27),Vector3(52,0,-48),Vector3(56,0,-48)]:
+			Vector3(12,0,-22),Vector3(20,0,-22),Vector3(20,0,-27),Vector3(52,STAGE.DECK_Y,-48),Vector3(56,STAGE.DECK_Y,-48)]:
 		if not _capsule_clear(space,at + Vector3.UP*0.75):
 			failures.append("Blocked original progression position at %s" % at)
 	for landmark in ["VillageGreenFountain","WillowArcade","Playground","PlaygroundSlide",
