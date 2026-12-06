@@ -61,6 +61,17 @@ func run() -> void:
 	check(town.profile.snapshot().work.is_empty() and town.profile.snapshot().work_completed.singing == 4,"Retire old active route without losing earnings/history")
 	var space := actor.get_world_3d().direct_space_state
 	var ignore: Array[RID] = [actor.get_rid()]
+	var shell := town.get_node("TownLayout/TownScenery/StarlightStageGrounds/StarlightStage/StageShell") as StaticBody3D
+	for row in [[Vector3(54.2,8,-49),Vector3(54.2,4,-49)],
+			[Vector3(58.1,8,-49),Vector3(58.1,3.8,-49)],
+			[Vector3(48.28,1,-44.5),Vector3(48.28,1,-45.8)],
+			[Vector3(54,1,-54),Vector3(54,1,-52)],
+			[Vector3(58.38,1,-49.65),Vector3(58.38,1,-50.45)]]:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(row[0],row[1],1,ignore))
+		check(hit.get("collider") == shell,"Canopy, post, backdrop or speaker collision missing at %s" % row[0])
+	var sight := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(57.8,3.06,-42.2),
+		GEOM.PERFORMANCE_SPOT+Vector3.UP*1.3,1,ignore))
+	check(sight.is_empty(),"Performance camera sees the singer through the open front")
 	var deck: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(54,2,-48),Vector3(54,-.2,-48),1,ignore))
 	check(deck.has("position") and absf(deck.get("position",Vector3.ZERO).y-GEOM.DECK_Y)<.02,"Stage surface matches visible deck")
 	var front := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(56,.20,-44.8),Vector3(56,.20,-47.5),1,ignore))

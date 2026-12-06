@@ -79,7 +79,7 @@ func _test() -> void:
 
 func _check_sign_kit(scenery: Node) -> void:
 	var art := scenery.find_children("SignArt", "Node3D", true, false)
-	_check(art.size() == 20, "Expected 20 live shared sign faces; found %s" % art.size())
+	_check(art.size() == 19, "Expected 19 live shared sign faces; found %s" % art.size())
 	var garden := scenery.get_node("NurseryAndGarden/CommunityGarden") as Node3D
 	var plaque := scenery.get_node("NurseryAndGarden/Sign_CommunityGarden/Label3D1") as Label3D
 	_check(garden.scene_file_path.ends_with("/community-garden.glb") and plaque.text == "COMMUNITY GARDEN", "The garden kit supplies its own plaque with editable lettering")
@@ -93,6 +93,8 @@ func _check_sign_kit(scenery: Node) -> void:
 			"TownStore/Art/TownStoreLettering","PetVet/Art/ClinicLettering","BeautySalon/Art/SalonLettering"]:
 		var title := scenery.get_node_or_null("ShopsAndLots/" + path) as Label3D
 		_check(title != null and not title.text.strip_edges().is_empty(),"Missing editable storefront lettering: " + path)
+	var stage := scenery.get_node("StarlightStageGrounds/Sign_StarlightStage/Label3D1") as Label3D
+	_check(stage != null and stage.text == "STARLIGHT STAGE", "The stage marquee lettering remains editable")
 	var street := scenery.get_node("StreetLandmarks/StreetSignPost/Sign_MarketStreet")
 	var labels := street.find_children("*", "Label3D", false, false)
 	_check(labels.size() == 2 and labels[0].text == labels[1].text
