@@ -73,8 +73,8 @@ func run() -> void:
 			var siding := in_view[i].find_child("HousePaint", true, false) as MeshInstance3D
 			if siding == null: continue
 			var at := siding.global_position
-			camera.position=at + Vector3(10.1,6.9,15.1)
-			camera.look_at(at + Vector3(1.0,2.1,1.35))
+			camera.position=at + Vector3(-13.0 if town else 10.5,8.8,19.3)
+			camera.look_at(at + Vector3(-2.4 if town else 2.2,2.1,3.35))
 			for j in 4: await RenderingServer.frame_post_draw
 			var file := "user://Willowbrook-%s-%s.png" % ["Town" if town else "Neighborhood",TIERS[i]]
 			check(root.get_texture().get_image().save_png(file)==OK, "Saved housing screenshot")

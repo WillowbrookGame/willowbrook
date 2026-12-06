@@ -10,4 +10,4 @@ All three Blender files export facing +Z with Y=0 at grade and X/Z centered unde
 
 `HousePaint` is the only tintable MeshInstance3D and has one neutral siding material surface. Use a per-instance material override so changes do not affect other lots. Every roof, foundation, step, fixed door, shutter, frame, window and chimney is outside the siding mesh.
 
-Rebuild: `blender -b --python build_house_exteriors.py` in this folder. The Godot test `test_house_exteriors.gd` verifies actual imported bounds, entrance orientation and paint isolation; render in the viewport with the `-- --capture` script option.
+Rebuild: `blender -b --python build_house_exteriors.py` in this folder. The Godot test `browser-preview/test-house-exteriors.gd` verifies actual imported bounds, entrance orientation and paint isolation; render in the viewport with the `-- --capture` script option.

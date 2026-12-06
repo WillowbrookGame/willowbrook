@@ -9,6 +9,10 @@ def finish(name, rgb):
     result = bpy.data.materials.new(name)
     result.diffuse_color = (*rgb, 1)
     result.roughness = 0.94
+    result.use_nodes = True
+    surface = result.node_tree.nodes.get("Principled BSDF")
+    surface.inputs["Base Color"].default_value = (*rgb, 1)
+    surface.inputs["Roughness"].default_value = 0.94
     materials.append(result)
 
 finish("Warm broom-finished concrete", (0.42, 0.39, 0.34))
