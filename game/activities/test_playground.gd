@@ -14,7 +14,26 @@ func _run() -> void:
 	scene.add_child(town)
 	var ride := PLAYGROUND.new()
 	ride.bind_layout(town)
-	_check(is_instance_valid(ride.swing_pin) and is_instance_valid(ride.seesaw_pin) and is_instance_valid(ride.slide_asset),"Binds all three real Tiny Treats model meshes")
+	_check(is_instance_valid(ride.swing_pin) and is_instance_valid(ride.seesaw_pin) and is_instance_valid(ride.slide_asset),"Binds all three original ride transforms")
+	_check(ride.slide_asset.has_node("WillowSlide") and ride.swing_pin.has_node("WillowSwingSeat") and ride.seesaw_pin.has_node("WillowSeesawBeam"),"Original ride pivots carry the Blender art")
+	var visual := ride.slide_asset.get_node("WillowSlide") as Node3D
+	var meshes := visual.find_children("*","MeshInstance3D",true,false)
+	var chute := (visual if visual is MeshInstance3D else meshes.front() if not meshes.is_empty() else null) as MeshInstance3D
+	_check(chute != null,"Chute imported as the authored visual mesh")
+	if chute != null:
+		var face_points := chute.mesh.get_faces()
+		var into_ride := ride.slide_asset.global_transform.affine_inverse()*chute.global_transform
+		for vertex in face_points.size():
+			face_points[vertex] = into_ride*face_points[vertex]
+		for t: float in [.425,.46,.535,.610,.686,.720,.847,.932,1.0]:
+			var p := PLAYGROUND.slide_point(t)
+			var surface := false
+			for i in range(0,face_points.size(),3):
+				var hit: Variant = Geometry3D.segment_intersects_triangle(Vector3(0,p.y+.04,p.z),Vector3(0,p.y-.04,p.z),face_points[i],face_points[i+1],face_points[i+2])
+				if hit is Vector3:
+					surface = true
+					break
+			_check(surface,"Authored slide meets existing rider path at %.3f" % t)
 	var player := Node3D.new()
 	scene.add_child(player)
 	var avatar := CHARACTER.instantiate() as Node3D
@@ -60,15 +79,22 @@ func _run() -> void:
 	ride.begin("slide")
 	var slide_start := ride.pose()
 	_check(ride.animation_name()=="walk" and slide_start.distance_to(Vector3(43.15279,.12,46.3056))<0.01,"Slide starts on imported ladder path")
-	ride.tick(2.03)
+	_check(is_equal_approx(PLAYGROUND.SLIDE_SECONDS,3.280),"Town slide runs for exactly 3280 ms to match the server")
+	_check(is_equal_approx(PLAYGROUND.slide_progress(1.38),.30),"Ladder travel retains its original timing")
+	ride.tick(1.954)
+	_check(ride.animation_name()=="walk","Last millisecond of original ascent still uses walking animation")
+	ride.tick(1.955-ride.age)
 	var slide_high := ride.pose()
 	ride.apply_avatar(avatar)
-	_check(ride.animation_name()=="sit" and slide_high.y>1.9 and avatar.global_basis.z.z>0,"Slide switches to seated glide facing down chute")
-	ride.tick(PLAYGROUND.SLIDE_SECONDS*.61-2.03)
+	_check(ride.animation_name()=="sit" and slide_high.is_equal_approx(ride.slide_asset.to_global(Vector3(0,2.30,.88))) and avatar.global_basis.z.z>0,"Exactly 1955 ms switches to seated glide at the same crest")
+	var slope_age := 1.955+1.325*inverse_lerp(.425,1.0,.61)
+	ride.tick(slope_age-ride.age)
 	var slope := ride.slide_asset.to_local(ride.pose())
-	_check(absf(slope.y-1.33)<.015 and absf(slope.z-2.45)<.015,"Seated glide follows measured center of the chute, not the bounding box")
-	ride.tick(4.0)
-	_check(ride.is_finished() and ride.pose().z>50.8 and ride.exit_position().z>52.0,"Slide tracks chute and exits past its collision")
+	_check(absf(slope.y-1.33)<.015 and absf(slope.z-2.45)<.015,"Faster seated glide follows the same measured chute path")
+	ride.tick(3.279-ride.age)
+	_check(not ride.is_finished(),"Slide still holds the rider until the last millisecond")
+	ride.tick(3.280-ride.age)
+	_check(ride.is_finished() and ride.pose().is_equal_approx(ride.slide_asset.to_global(Vector3(0,.1,4.24))) and ride.exit_position().z>52.0,"Exactly 3280 ms ends at the existing clear slide exit")
 	ride.end(avatar)
 	_check(avatar.transform.is_equal_approx(initial),"Slide releases avatar pose")
 	scene.queue_free()
@@ -127,6 +153,28 @@ func _test_scene_route() -> void:
 	for i in range(6):
 		await physics_frame
 	_check(town.playground.ride.is_empty() and player.is_physics_processing() and player.position.distance_to(Vector3(43,.05,52.1))<.20,"Slide exits safely and restores on-foot controls")
+	for side in ["seesaw-0","seesaw-1"]:
+		player.position = TOWN.PLAYGROUND_ENTRIES[side]+Vector3.UP*.05
+		await physics_frame
+		_check(town._interaction_text()=="Ride the seesaw","Both seesaw approaches remain available")
+		root.push_input(e)
+		for i in range(18):
+			await physics_frame
+		_check(town.playground.ride==side and town.arena_animation.current_animation=="sit","Both seesaw sides use the animated bench")
+		root.push_input(e)
+		_check(town.playground.ride.is_empty() and player.is_physics_processing(),"Both seesaw positions dismount safely")
+	if "--capture" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+		var c:=Camera3D.new()
+		town.add_child(c)
+		c.position=Vector3(37.8,11.8,61.6)
+		c.look_at(Vector3(49.00,1.17,49.7))
+		c.fov=56.0
+		c.make_current()
+		player.hide()
+		town.get_node("WorldHUD").hide()
+		for i in 3: await RenderingServer.frame_post_draw
+		_check(root.get_texture().get_image().save_png("user://willowbrook-playground.png")==OK,"Capture in-game playground")
+		print("PLAYGROUND_CAPTURE ",ProjectSettings.globalize_path("user://willowbrook-playground.png"))
 	if FileAccess.file_exists(save):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
 

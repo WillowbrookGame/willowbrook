@@ -1,7 +1,8 @@
 // Ephemeral spot leases; no account data is saved.
 export const boarding={'swing-0':[51,49.8],slide:[43.15,45.1],'seesaw-0':[42.5,53.55],'seesaw-1':[42.5,56.45]};
 export const SWING_BACK_ENTRY=[51,44.2];
-export const SLIDE_DURATION_MS=4600;
+// Native Town slide: 1955 ms climb + 1325 ms descent.
+export const SLIDE_DURATION_MS=3280;
 export function createPlayground({admitted}){
  const holds=new Map();
  function release(p){for(const [k,v] of holds)if(v.peer===p)holds.delete(k);}

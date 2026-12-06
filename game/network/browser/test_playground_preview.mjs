@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
-import {join,resolve} from 'node:path';
+import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {pathToFileURL} from 'node:url';
+import {selectRuntime} from './runtime_source.mjs';
 import {boarding,createPlayground,SLIDE_DURATION_MS,SWING_BACK_ENTRY} from './playground_preview.mjs';
 import {startLocalServer} from './server.mjs';
 let now=25_000;
@@ -24,11 +24,14 @@ assert.equal(q.active(now+3510).length,0);
 Object.assign(p,{x:43.15,z:45.1,updated:now});
 assert.equal(q.handle(p,board('slide'),now).error,undefined);
 assert.ok(q.handle(p,exit,now).error);
+assert.equal(SLIDE_DURATION_MS,3280);
 p.updated=now+SLIDE_DURATION_MS-1;
+assert.match(q.handle(p,exit,now+SLIDE_DURATION_MS-1).error,/finish first/);
 assert.equal(q.active(now+SLIDE_DURATION_MS-1).length,1);
 assert.equal(q.active(now+SLIDE_DURATION_MS).length,0);
-const root=resolve(process.argv[2]), dir=await mkdtemp(join(tmpdir(),'willowbrook-playground-test-'));
-const {WebSocket}=await import(pathToFileURL(join(root,'node_modules/ws/wrapper.mjs')).href);
+const runtime=await selectRuntime(process.argv[2]);
+const {WebSocket}=runtime.webSockets(), root=runtime.root;
+const dir=await mkdtemp(join(tmpdir(),'willowbrook-playground-test-'));
 const users=[{username:'qa_ride_one',password:'Disposable ride test one'},{username:'qa_ride_two',password:'Disposable ride test two'}];
 const server=await startLocalServer({source:root,port:0,accountsDir:dir,seedAccounts:users});
 const http='http://127.0.0.1:'+server.address.port;
@@ -65,5 +68,22 @@ try{
  other.move(null,'private');await other.wait(m=>m.type==='world'&&m.zone==='private'&&!Object.hasOwn(m,'playground'));
  await lose.wait(m=>m.type==='world'&&m.playground?.active.length===1,lose.messages.length);
  assert.equal((await lose.attempt(exit)).ok,true);
+ // Both signed-in players see the shared slide timer and can only take turns.
+ other.move('slide');lose.move('slide');
+ const begin=lose.messages.length;
+ assert.equal((await other.attempt(board('slide'))).ok,true);
+ const age=m=>m.playground?.active.find(r=>r.target==='slide')?.ageMs;
+ await lose.wait(m=>m.type==='world'&&m.playground?.self===''&&age(m)>=0&&age(m)<SLIDE_DURATION_MS,begin);
+ assert.match((await lose.attempt(board('slide'))).error,/using/);
+ assert.match((await other.attempt(exit)).error,/finish first/);
+ const frameIndex=lose.messages.length;
+ // Keep both peers fresh while the owner's lease arrives at its normal cutoff.
+ const refresh=setInterval(()=>{other.move('slide');lose.move('slide');},450);
+ try {
+   await lose.wait(m=>m.type==='world'&&age(m)>=1955&&age(m)<SLIDE_DURATION_MS,frameIndex);
+   await lose.wait(m=>m.type==='world'&&m.playground?.active.length===0,lose.messages.length);
+ } finally {clearInterval(refresh);}
+ lose.move('slide');
+ assert.equal((await lose.attempt(board('slide'))).ok,true);
  console.log('PASS playground authority: invalid/range/grounded/vehicle/stale, two disposable accounts compete, release/retry, split seesaw, expiry, slide finish and no private-zone payload.');
 }finally{for(const s of sockets)s.terminate();await server.close();await rm(dir,{recursive:true,force:false});}

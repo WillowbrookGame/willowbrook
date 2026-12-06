@@ -31,6 +31,8 @@ jobs:
           node game/network/browser/test_vet_websocket.mjs
       - name: Park mowing wallet
         run: node game/network/browser/test_park_mowing_websocket.mjs
+      - name: Town playground client/server ride timing
+        run: node game/network/browser/test_playground_preview.mjs
       - name: Bank coin counter wallet
         run: node game/network/browser/test_bank_coin_websocket.mjs
       - name: Library account wallet

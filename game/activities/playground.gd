@@ -1,6 +1,5 @@
 extends RefCounted
-## Original Willowbrook glide path and timing, anchored to the actual imported
-## Tiny Treats meshes instead of independently estimated world transforms.
+## Town ride motion, anchored to the authored equipment and seat pivots.
 const ENTRIES := {
 	"swing-0":Vector3(51,0,49.8),
 	"slide":Vector3(43.15,0,45.1),
@@ -8,10 +7,13 @@ const ENTRIES := {
 	"seesaw-1":Vector3(42.5,0,56.45)
 }
 const LABELS := {"swing-0":"swing","slide":"slide","seesaw-0":"seesaw","seesaw-1":"seesaw"}
-const SLIDE_SECONDS := 4.6
+const SLIDE_CLIMB_SECONDS := 1.955
+# Keep in sync with SLIDE_DURATION_MS in the signed-in Town server.
+const SLIDE_SECONDS := 3.280
+const SLIDE_DESCENT_SECONDS := SLIDE_SECONDS - SLIDE_CLIMB_SECONDS
 const SLIDE_CLIMB := 0.425
 const SWING_BACK_ENTRY := Vector3(51,0,44.2)
-# Height samples measured on the imported Tiny Treats chute.
+# Chute path samples retained by the authored replacement mesh.
 # Each point is time fraction, local deck height, local z.
 const SLIDE_PATH := [
 	Vector3(0,0,-1.2),Vector3(.30,2.30,-.85),Vector3(.425,2.30,.88),
@@ -115,7 +117,7 @@ func pose() -> Vector3:
 			if is_instance_valid(seesaw_pin):
 				return seesaw_pin.to_global(Vector3(0,SEESAW_SEAT_HEIGHT,SEESAW_SEAT_LENGTH*_side()))
 		"slide":
-			var u := clampf(age/SLIDE_SECONDS,0.0,1.0)
+			var u := slide_progress(age)
 			for i in range(1,SLIDE_PATH.size()):
 				var a: Vector3 = SLIDE_PATH[i-1]
 				var b: Vector3 = SLIDE_PATH[i]
@@ -130,7 +132,7 @@ func pose() -> Vector3:
 
 
 func animation_name() -> String:
-	return "walk" if ride == "slide" and age < SLIDE_SECONDS*SLIDE_CLIMB else "sit"
+	return "walk" if ride == "slide" and age < SLIDE_CLIMB_SECONDS else "sit"
 
 
 func is_finished() -> bool:
@@ -152,7 +154,7 @@ func apply_avatar(avatar: Node3D) -> void:
 	if ride == "seesaw-1":
 		world_pitch *= -1.0
 	if ride == "slide" and animation_name() == "sit":
-		var u := clampf(age/SLIDE_SECONDS,SLIDE_CLIMB,1.0)
+		var u := slide_progress(age)
 		var a := slide_point(maxf(SLIDE_CLIMB,u-.018))
 		var b := slide_point(minf(1.0,u+.018))
 		world_pitch = clampf(atan2(a.y-b.y,maxf(.001,b.z-a.z))*.77,0.0,.67)
@@ -167,6 +169,14 @@ func apply_avatar(avatar: Node3D) -> void:
 static func apply_seat_avatar(avatar: Node3D, neutral: Vector3, yaw: float, pitch: float) -> void:
 	avatar.rotation = Vector3(pitch,yaw,0)
 	avatar.position = neutral + Basis.from_euler(avatar.rotation)*(Vector3.UP*PELVIS_CLEARANCE-SIT_CONTACT*avatar.scale)
+
+
+# Time changes independently of authored path fractions; both the rider's
+# location and pitch use the same mapping (also for signed-in ride ages).
+static func slide_progress(elapsed: float) -> float:
+	if elapsed < SLIDE_CLIMB_SECONDS:
+		return SLIDE_CLIMB * clampf(elapsed / SLIDE_CLIMB_SECONDS, 0.0, 1.0)
+	return lerpf(SLIDE_CLIMB, 1.0, clampf((elapsed - SLIDE_CLIMB_SECONDS) / SLIDE_DESCENT_SECONDS, 0.0, 1.0))
 
 
 static func slide_point(u: float) -> Vector3:
