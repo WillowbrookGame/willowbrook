@@ -31,7 +31,7 @@ var _neighborhood_picker: Control
 
 func _sync_town_home_exteriors() -> void:
 	$NeighborhoodLane.visible = _neighborhood_gate_block() >= 0
-	$"TownLayout/TownScenery/Roads/Road_-6_-1".visible = not $NeighborhoodLane.visible
+	TOWN_LAYOUT.TOWN_ROAD_ART.set_neighborhood_lane_visible($TownLayout/TownScenery/Roads, $NeighborhoodLane.visible)
 	var town_layout := get_node_or_null("TownLayout")
 	if town_layout == null:
 		return

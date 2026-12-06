@@ -41,6 +41,7 @@ const STAGE_GEOM := preload("res://game/starlight/stage_geometry.gd")
 const NPC_SCRIPT := preload("res://game/town_npcs.gd")
 const HOME_ART := "res://game/home/exterior_art/"
 const HOUSE_PAINT := preload("res://game/home/house_paint.gd")
+const TOWN_ROAD_ART := preload("res://game/town_assets/town-road-art/town_road_art.gd")
 const CURB_GRINDS := preload("res://game/skatepark/town_curb_grinds.gd")
 const SIDE_DRIVEWAYS := preload("res://game/vehicles/side_driveways.gd")
 const DRIVEWAY_ROWS := [-24.0,0.0,24.0]
@@ -68,7 +69,9 @@ func _ready() -> void:
 	for side in [-1, 1]:
 		for row: float in DRIVEWAY_ROWS:
 			curb_gaps.append(driveway_rect(side, row))
-	CURB_GRINDS.install(scenery.get_node("Roads"), curb_gaps)
+	var roads := scenery.get_node("Roads") as Node3D
+	CURB_GRINDS.install(roads, curb_gaps)
+	TOWN_ROAD_ART.install(roads)
 	for plot in HOME_DOORS.size():
 		var starter := scenery.get_node("StarterHomes/HouseExterior_%d" % (plot+1)) as Node3D
 		_starter_facades.append(starter)
