@@ -1,10 +1,10 @@
 
-export function createPreviewJobs({store,businessDefinitions,employerFor,jobTaskRules,starterRules,retireNursery=false,retireStarlight=false,retireSalon=false}){
+export function createPreviewJobs({store,businessDefinitions,employerFor,jobTaskRules,starterRules,retireNursery=false,retireStarlight=false,retireSalon=false,retireLibrary=false}){
  const {workTaskDefinitions,parcelStation,deliveryStop,atJobTask}=jobTaskRules;
  const {starterQuests,starterEligible}=starterRules;
  const publicTowns=new Set(['town',...Object.keys(businessDefinitions)]);
  const settings={moveMaxAge:1800};
- const retiredRoute=job=>(retireNursery&&job==="nursery")||(retireStarlight&&job==="singing")||(retireSalon&&job==="salon");
+ const retiredRoute=job=>(retireNursery&&job==="nursery")||(retireStarlight&&job==="singing")||(retireSalon&&job==="salon")||(retireLibrary&&job==="library");
  function position(peer,now){
   if(!publicTowns.has(peer.zone)||!peer.updated||now-peer.updated>settings.moveMaxAge||!peer.grounded||Math.abs(peer.y)>=2)return null;
   const b=businessDefinitions[peer.zone];
