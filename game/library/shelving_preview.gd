@@ -13,6 +13,13 @@ const SEQUENCES := [[0,1,0],[1,0,1],[0,0,1],[1,1,0]]
 const BADGES := [preload("res://game/library/shelving_art/story-badge.svg"),preload("res://game/library/shelving_art/nature-badge.svg")]
 const OFFSETS := [-.29,0.0,.29]
 
+const HAND := Vector3(-.222,0,.012)
+const CARRY_GRIP := Vector3(-.233,.38,.125)
+const BOOK_GRIP := Vector3(-.102,.225,.033)
+const SHELF_TOP := 1.099
+const PICKUP_TIME := .66
+const SHELF_TIME := .78
+
 var room: Node3D
 var player: CharacterBody3D
 var host: Node3D
@@ -25,8 +32,18 @@ var count := 0
 var batch := 0
 var carried: Node3D
 var animating := false
-var carried_from := Vector3.ZERO
-var pickup_elapsed := .30
+var carried_from := Transform3D.IDENTITY
+var _shelf_target := Vector3.ZERO
+var _shelf_entry := Vector3.ZERO
+var _shelf_model: Node3D
+var _target_slot := Vector2i.ZERO
+var _shelved := {}
+var _motion := ""
+var _shelf_feedback := ""
+var _elapsed := 0.0
+var _stand := Vector3.ZERO
+var _face := Vector3.ZERO
+var _face_owned := false
 var _progress: Label
 var _rig: Skeleton3D
 var _avatar: Node3D
@@ -60,6 +77,10 @@ func setup(owner_room: Node3D) -> void:
 	_progress.add_theme_color_override("font_outline_color",Color("#302d29"))
 	_progress.add_theme_constant_override("outline_size",6)
 	room.hud.add_child(_progress)
+	for prefix in ["Left","Right"]:
+		var bookcase := room.art.get_node(prefix+"BackBookcase") as Node3D
+		for i in range(11,15):
+			(bookcase.get_node(prefix+"Book"+str(i)) as Node3D).hide()
 	_fill_cart()
 
 func _tag(words: String, at: Vector3, color: Color, badge := -1) -> Label3D:
@@ -107,8 +128,8 @@ func _fill_cart() -> void:
 	cart_books.clear()
 	for i in 3:
 		var book := _book(SEQUENCES[batch%SEQUENCES.size()][i])
-		book.position = CART+Vector3(OFFSETS[i],.835,.0)
-		book.rotation.y = -.28
+		book.position = CART+Vector3(OFFSETS[i],.887,-.19)
+		book.rotation = Vector3(PI/2,0,0)
 		cart_books.append(book)
 	_refresh()
 
@@ -136,8 +157,16 @@ func interact() -> bool:
 	if category < 0:
 		category = SEQUENCES[batch%SEQUENCES.size()][count]
 		carried = cart_books[count]
-		carried_from = carried.global_position
-		pickup_elapsed = 0.0
+		carried_from = carried.global_transform
+		var book_center := carried.to_global(Vector3(0,.19,0))
+		var side := player.position-CART
+		side.y = 0
+		if side.length_squared()<.001: side = Vector3.BACK
+		var face := book_center-player.position
+		face.y = 0
+		var right := face.normalized().cross(Vector3.UP)
+		var stand := book_center+side.normalized()*.69-right*.24
+		_begin_motion("pickup",stand,book_center)
 		room.feedback("Take this book to the %s shelf." % NAMES[category])
 	else:
 		var shelf := _shelf_near()
@@ -152,37 +181,67 @@ func interact() -> bool:
 			if not host.profile.commit(p):
 				room.feedback("Could not save your Stars. Try shelving this book again.")
 				return true
-			room.feedback("Cart all sorted! +%d Stars." % earned)
+			_shelf_feedback = "Cart all sorted! +%d Stars." % earned
 		else:
-			room.feedback("Book shelved. Pick up the next return.")
+			_shelf_feedback = "Book shelved. Pick up the next return."
 		_place(shelf)
 	_refresh()
 	return true
 
 func _place(shelf: int) -> void:
+	var slot: int = count
+	_shelf_model = carried
+	_target_slot = Vector2i(shelf,slot)
+	var previous := _shelved.get(_target_slot) as Node3D
+	if is_instance_valid(previous):
+		placed_books.erase(previous)
+		previous.queue_free()
+	_shelf_target = CASES[shelf]+Vector3(-.33+float(slot)*.33,SHELF_TOP,.115)
+	_shelf_entry = _shelf_target+Vector3(0,0,.40)
+	var stand := _shelf_target+Vector3(-.28,0,.84)
+	_begin_motion("shelve",stand,_shelf_entry+Vector3(0,.19,0))
+
+func _begin_motion(kind: String, stand: Vector3, face: Vector3) -> void:
 	animating = true
-	var model := carried
-	carried = null
-	cart_books[count] = null
-	category = -1
-	placed_books.append(model)
-	var to: Vector3 = CASES[shelf]+Vector3(-.49+float(count)*.32,1.04,.46)
-	var tween := create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(model,"position",to,.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(model,"rotation",Vector3(0,PI/2.0,0),.30)
-	tween.chain().tween_callback(_placed)
+	_motion = kind
+	_elapsed = 0.0
+	_stand = Vector3(stand.x,player.position.y,stand.z)
+	_face = face
+	_face_owned = true
+	host.set_zone_modal(true)
+
+func _physics_process(delta: float) -> void:
+	if not animating: return
+	_elapsed += delta
+	if _elapsed < .32:
+		var toward := _stand-player.position
+		toward.y = 0.0
+		player.move_and_collide(toward.limit_length(delta*4.0))
+	if _motion == "pickup" and _elapsed >= PICKUP_TIME:
+		_finish_motion()
+	elif _motion == "shelve" and _elapsed >= SHELF_TIME:
+		_shelf_model.transform = Transform3D(Basis(Vector3.UP,PI/2),_shelf_target)
+		cart_books[count] = null
+		carried = null
+		category = -1
+		placed_books.append(_shelf_model)
+		_shelved[_target_slot] = _shelf_model
+		_shelf_model = null
+		_finish_motion()
+		_placed()
+		room.feedback(_shelf_feedback)
+
+func _finish_motion() -> void:
+	animating = false
+	_motion = ""
+	host.set_zone_modal(false)
 
 func _placed() -> void:
 	count += 1
 	if count == 3:
 		batch += 1
 		count = 0
-		# Leave the just-shelved books visible until enough new books come in.
-		while placed_books.size()>3:
-			placed_books.pop_front().queue_free()
 		_fill_cart()
-	animating = false
 	_refresh()
 
 func _refresh() -> void:
@@ -196,22 +255,60 @@ func _refresh() -> void:
 
 func _process(delta: float) -> void:
 	_progress.visible = _hired() and not room.is_modal_open()
-	if not is_instance_valid(carried): return
 	var avatar := host.get("arena_avatar") as Node3D
 	if not is_instance_valid(avatar): return
-	var hands := avatar.to_global(Vector3(-.36,.50,.16))
-	var lift := clampf(pickup_elapsed/.30,0.0,1.0)
-	pickup_elapsed += delta
-	carried.global_position = carried_from.lerp(hands-Vector3.UP*.14,smoothstep(0.0,1.0,lift))+Vector3.UP*sin(lift*PI)*.13
-	carried.global_rotation = Vector3(-.28,avatar.global_rotation.y+PI*.34,.12)
+	if animating:
+		var facing := _face-avatar.global_position
+		avatar.rotation.y = lerp_angle(avatar.rotation.y,atan2(facing.x,facing.z)-player.global_rotation.y,1.0-exp(-delta*16.0))
+	elif _face_owned and Vector2(player.velocity.x,player.velocity.z).length() > .12:
+		avatar.rotation.y = lerp_angle(avatar.rotation.y,PI,1.0-exp(-delta*18.0))
+		if absf(angle_difference(avatar.rotation.y,PI)) < .02:
+			avatar.rotation.y = PI
+			_face_owned = false
+	if not is_instance_valid(carried): return
+	carried.visible = avatar.visible or animating
+	var yaw := avatar.global_rotation.y
+	var carry_basis := Basis(Vector3.UP,yaw-2.38)*Basis(Vector3.FORWARD,-.13)
+	var carry_point := avatar.to_global(CARRY_GRIP)
+	var hand_point := carry_point
+	var hold_basis := carry_basis
+	var book_point: Vector3
+	if _motion == "pickup":
+		var snag := carried_from*BOOK_GRIP
+		if _elapsed < .30:
+			_reach(avatar,carry_point.lerp(snag,smoothstep(.03,.30,_elapsed)),1.0)
+			return
+		var lift := smoothstep(.30,PICKUP_TIME,_elapsed)
+		hold_basis = carried_from.basis.slerp(carry_basis,lift)
+		hand_point = snag.lerp(carry_point,lift)+Vector3.UP*sin(lift*PI)*.11
+		var wrist := _reach(avatar,hand_point,1.0)
+		book_point = snag.lerp(wrist,smoothstep(.30,.47,_elapsed))-hold_basis*BOOK_GRIP
+	elif _motion == "shelve":
+		var standing := Basis(Vector3.UP,PI/2)
+		var reach := smoothstep(.20,.60,_elapsed)
+		hold_basis = carry_basis.slerp(standing,reach)
+		hand_point = carry_point.lerp(_shelf_entry+standing*BOOK_GRIP,reach)
+		var wrist := _reach(avatar,hand_point,1.0-smoothstep(.62,SHELF_TIME,_elapsed))
+		if _elapsed < .58:
+			book_point = (wrist-hold_basis*BOOK_GRIP).lerp(_shelf_entry,smoothstep(.46,.58,_elapsed))
+		else:
+			hold_basis = standing
+			book_point = _shelf_entry.lerp(_shelf_target,smoothstep(.58,SHELF_TIME,_elapsed))
+	else:
+		book_point = _reach(avatar,carry_point,1.0)-hold_basis*BOOK_GRIP
+	carried.global_transform = Transform3D(hold_basis,book_point)
+
+func _reach(avatar: Node3D,target: Vector3,weight: float) -> Vector3:
 	if _avatar != avatar:
 		_avatar = avatar
 		var rigs := avatar.find_children("*","Skeleton3D",true,false)
 		_rig = rigs.front() as Skeleton3D if not rigs.is_empty() else null
 		_carrying_arm = _rig.find_bone("arm-right") if _rig != null else -1
-	if _carrying_arm < 0 or not is_instance_valid(_rig): return
-	var bone_parent := _rig.get_bone_global_pose(_rig.get_bone_parent(_carrying_arm))
-	var rest := _rig.get_bone_rest(_carrying_arm)
-	var target := (_rig.global_transform*bone_parent).affine_inverse()*carried.to_global(Vector3(0,.18,0))-rest.origin
-	if target.length_squared()>.001:
-		_rig.set_bone_pose_rotation(_carrying_arm,Quaternion(Vector3.DOWN,target.normalized()))
+	if _carrying_arm < 0 or not is_instance_valid(_rig): return target
+	var parent := _rig.get_bone_global_pose(_rig.get_bone_parent(_carrying_arm))
+	var aim := (_rig.global_transform*parent).affine_inverse()*target-_rig.get_bone_pose_position(_carrying_arm)
+	if aim.length_squared()>.001:
+		var relaxed := _rig.get_bone_pose_rotation(_carrying_arm)
+		var reached := Quaternion(Vector3.LEFT,aim.normalized())
+		_rig.set_bone_pose_rotation(_carrying_arm,relaxed.slerp(reached,weight))
+	return _rig.to_global(_rig.get_bone_global_pose(_carrying_arm)*HAND)
