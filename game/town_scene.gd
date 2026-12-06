@@ -18,6 +18,7 @@ const NURSERY := preload("res://game/nursery/potting_bench.gd")
 var nursery: NURSERY
 const STARLIGHT := preload("res://game/starlight/stage_performance.gd")
 var starlight: STARLIGHT
+const GREEN_ART := preload("res://game/park/green_art/green_art.gd")
 const MOWING := preload("res://game/park/mowing_preview.gd")
 var mowing: MOWING
 
@@ -63,6 +64,7 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	_ensure_nursery()
 	_ensure_starlight()
 	if not OS.has_feature("web") and get_tree().has_meta("park_mowing_preview"):
+		GREEN_ART.apply_to($TownLayout/TownScenery/VillageGreen)
 		profile.enable_park_mowing_preview()
 		mowing=MOWING.new()
 		mowing.name="ParkMowingPreview"

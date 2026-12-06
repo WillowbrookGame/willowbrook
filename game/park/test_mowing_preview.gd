@@ -76,6 +76,12 @@ func run() -> void:
 	var starter: Dictionary=world.profile._offer("town",Vector3(11,.09,-24),true)
 	ck(starter.get("kind")=="starter" and starter.get("name")=="park","Original Getting Started litter pickup intact")
 	ck(world.profile._data.starterQuests.park.reward==1,"Getting Started cleanup still pays 1 Star")
+	var green := world.get_node("TownLayout/TownScenery/VillageGreen") as Node3D
+	ck(green.has_node("VillageGreenPavers") and not (green.get_node("MeshInstance3D2") as Node3D).visible,"Blender pavers replace the original visual only")
+	ck(green.has_node("VillageGreenFountain/Art/CarvedWillowFountain") and green.has_node("VillageGreenFountain/SolidBody"),"Fountain keeps the original collision")
+	for name in ["Bench_10_28","Bench_22_28","Bench_10_20","Bench_22_20"]:
+		ck(green.has_node(name+"/Art/OakAndIronBench") and green.has_node(name+"/SolidBody"),"Four bench replacements retain collision")
+	await photo(world,Vector3(23.5,7.0,-15.8),Vector3(15.8,.4,-24.7),"park-green-overhaul",57.0)
 	ck(job.terrain.lawn==Rect2(6,-30,20,12) and job.terrain.paths.size()==2,"Actual Village Green mesh bounds and cross paths")
 	for amount: int in job.terrain.denominators: ck(amount>350,"Four substantial lawns")
 	ck(job.prompt()=="Take the mower","Bay reachable")
