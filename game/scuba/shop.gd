@@ -6,7 +6,7 @@ const TRIP := preload("res://game/scuba/departure.gd")
 const PHOTO_BOOK := preload("res://game/photo_book_ui.gd")
 const REEF_PHOTOS := preload("res://game/scuba/reef_photos.gd")
 const FISHING := preload("res://game/fishing_game.gd")
-const DOOR := Vector3(2.20,0,1.90)
+const DOOR := Vector3(2.20,0,4.15)
 
 var _host: Node3D
 var _player: CharacterBody3D
@@ -24,6 +24,11 @@ func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer)
 	_hud=hud
 	var layout := LAYOUT.instantiate() as Node3D
 	add_child(layout)
+	var palette := StandardMaterial3D.new()
+	palette.vertex_color_use_as_albedo = true
+	palette.roughness = .88
+	for mesh: MeshInstance3D in layout.get_node("RoomStructure/InteriorArt").find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = palette
 	_actor = layout.get_node("DiveMaster")
 	for item in _actor.find_children("*","AnimationPlayer",true,false):
 		var animation := item as AnimationPlayer
@@ -41,17 +46,17 @@ func camera_profile() -> Dictionary:
 
 
 func spawn_position() -> Vector3:
-	return Vector3(2.11,.04,.54)
+	return Vector3(2.11,.04,3.15)
 
 func bounds() -> Vector2:
-	return Vector2(5,4.2)
+	return Vector2(6.25,5.55)
 
 func interaction_prompt() -> String:
 	if is_modal_open(): return ""
 	var p := _player.position
-	if p.z > 1.09 and p.distance_to(DOOR) < 1.48:
+	if p.z > 3.20 and p.distance_to(DOOR) < 1.48:
 		return "Exit to beach"
-	if p.z > -1.60 and p.z < 1.5 and is_instance_valid(_actor) and _player.global_position.distance_to(_actor.global_position) < 3.55:
+	if p.z > -1.66 and p.z < 1.5 and is_instance_valid(_actor) and _player.global_position.distance_to(_actor.global_position) < 3.55:
 		return "Talk to Dive Master"
 	return ""
 
