@@ -135,13 +135,14 @@ func window_at(x: float,z: float) -> void:
 	box("WindowCross",Vector3(x,2.36,z+.03),Vector3(.08,1.7,.04),Color("#fffaf0"))
 	box("WindowCross",Vector3(x,2.36,z+.03),Vector3(3.4,.08,.04),Color("#fffaf0"))
 
-func mark_task(at: Vector3, title: String, kind := "blue") -> Node3D:
+func mark_task(at: Vector3, title: String, kind := "blue", show_floor_mat := true) -> Node3D:
 	var root := Node3D.new()
 	root.name = "JobMarker"
 	add_child(root)
 	root.position = at
 	var c := Color({"blue":"7db4d0","gold":"ffcb68","green":"82ccb3"}.get(kind,"7db4d0"))
-	box("StationMat",Vector3(0,.015,0),Vector3(.85,.028,.75),c,false,1,root)
+	if show_floor_mat:
+		box("StationMat",Vector3(0,.015,0),Vector3(.85,.028,.75),c,false,1,root)
 	var sign := label_3d(title,Vector3(0,.68,0),25,true,root)
 	sign.modulate = Color("#ffffef")
 	return root

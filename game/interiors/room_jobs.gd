@@ -88,7 +88,10 @@ func update_status(snapshot: Dictionary, current: Dictionary, dialog_visible: bo
 	if signature!=last_marker:
 		last_marker=signature
 		if is_instance_valid(marker): marker.queue_free()
-		if not display.is_empty() and not dialog_visible: marker = art.mark_task(display.position,display.get("label","Next job step"),"gold" if not current.is_empty() else "blue")
+		if not display.is_empty() and not dialog_visible:
+			var active := not current.is_empty()
+			# The Store already has a permanent parcel mat; keep its idle prompt only.
+			marker = art.mark_task(display.position,display.get("label","Next job step"),"gold" if active else "blue",active or zone != "store")
 	var started := float(run.get("started",-1))
 	var pending := started>=0 and float(current.get("durationMs",0))>0
 	for key: String in props:
