@@ -9,6 +9,8 @@ var _start_shift_button: Button
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
+	# Spawn just inside the solid doors, before the first camera physics query.
+	room_host.camera_tight = true
 	_world=SERVICE.new()
 	add_child(_world)
 	_world.configure(host,player,_account())
