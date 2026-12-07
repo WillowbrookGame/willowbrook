@@ -11,6 +11,7 @@ var _visit: Node3D
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
+	room_host.camera_tight = true
 	if not OS.has_feature("web") and get_tree().get_meta("vet_paw_playtest",false):
 		_visit=PAW_VISIT.new()
 	elif not OS.has_feature("web") and get_tree().get_meta("vet_wash_fixture",false):
