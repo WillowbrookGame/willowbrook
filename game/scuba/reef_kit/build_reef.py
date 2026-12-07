@@ -350,12 +350,47 @@ bpy.ops.object.delete(use_global=False)
 ns={'math':math,'bpy':bpy,'mat':fin_mat,'finish':fin_finish,'box':fin_box}
 exec(compile(ast.Module(body=[selected],type_ignores=[]),str(src),'exec'),ns)
 ns['display_fin'](0,'4e9eb9','74afc4')
-for o in list(bpy.context.scene.objects):
-    offset=len(kit.v)
-    for v in o.data.vertices:
-        x,yy,yy2=o.matrix_world@v.co
-        kit.vertex((-yy*.52,(5.610-x)*.69,(2.30-yy2)*.59+.052))
-    for p in o.data.polygons:
-        c=o.data.materials[p.material_index].name.split('.'); c=c[0]
-        kit.face([offset+i for i in p.vertices],c)
+# Reuse the closed molded blade unchanged in topology. Its display pocket
+# was built for a peg, so give the wearable an open heel and a shoe-shaped cup.
+blade=bpy.context.scene.objects.get('Closed molded fin blade')
+if blade is None:
+    raise RuntimeError('The approved Dive Shop blade could not be found')
+for v in blade.data.vertices:
+    x,yy,yy2=blade.matrix_world@v.co
+    kit.vertex((-yy*.52*.81,(5.650-x)*.69*.85-.020,(2.43-yy2)*.59*.76+.062))
+for p in blade.data.polygons:
+    c=blade.data.materials[p.material_index].name.split('.')[0]
+    kit.face(list(p.vertices),c)
+# Sole, open heel sidewalls, toe hood and adjustable rear strap all align to
+# the authored neutral ankle skin (shoe x +/- .076, y 0...047, z -.122...+.103).
+rubber='24494d'; edge='2b5866'; trim='6294a0'; footbed='365863'
+def shoe_row(z,w,bottom,side,top):
+    return [(-w,bottom,z),(w,bottom,z),(w,side,z),(w*.76,top,z),
+            (-w*.76,top,z),(-w,side,z)]
+rows=[
+    shoe_row(-.122,.070,-.026,.019,.032),
+    shoe_row(-.093,.076,-.029,.029,.045),
+    shoe_row(-.025,.080,-.028,.030,.054),
+    shoe_row(.051,.080,-.025,.038,.056),
+    shoe_row(.096,.079,-.025,.041,.056),
+    shoe_row(.122,.072,-.022,.036,.049),
+    shoe_row(.146,.059,-.019,.017,.031),
+]
+for i,(a,b) in enumerate(zip(rows,rows[1:])):
+    for span,tint in [(0,footbed),(1,rubber),(2,edge),(4,edge),(5,rubber)]:
+        k=span; l=(k+1)%6
+        kit.polygon([a[k],a[l],b[l],b[k]],tint)
+    if i>=3:
+        kit.polygon([a[3],a[4],b[4],b[3]],edge if i==3 else rubber)
+kit.polygon(list(reversed(rows[-1])),rubber)
+for side in (-1,1):
+    # Rim, hinge and a raised heel band physically join the sole.
+    for a,b in zip(rows[:5],rows[1:5]):
+        ia=2 if side>0 else 5
+        kit.stem(a[ia],b[ia],.006,.006,trim,5)
+    kit.box(side*.078,.028,-.057,.022,.036,.046,rubber)
+    kit.box(side*.090,.029,-.058,.012,.025,.022,trim)
+    kit.stem((side*.075,.029,-.071),(side*.071,.042,-.113),.011,.009,edge,6)
+    kit.stem((side*.071,.042,-.113),(side*.054,.043,-.130),.009,.009,edge,6)
+kit.stem((-.055,.043,-.130),(.055,.043,-.130),.010,.010,edge,6)
 kit.export('molded-dive-fin')
