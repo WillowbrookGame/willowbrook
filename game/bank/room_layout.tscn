@@ -1,14 +1,12 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/bank/room_art.gd" id="1_y38kf"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/desk.glb" id="2_mel7o"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/computerScreen.glb" id="3_rx1yn"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/computerKeyboard.glb" id="4_q6v81"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/chairDesk.glb" id="5_2ha5d"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/chairCushion.glb" id="6_v126s"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/bookcaseClosedWide.glb" id="7_lemhu"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/pottedPlant.glb" id="8_h0yq3"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-female-a.glb" id="9_vj4gn"]
+
+[ext_resource type="PackedScene" path="res://game/bank/interior_art/bank-interior.glb" id="10_bank"]
 
 [sub_resource type="Environment" id="Environment_4ua77"]
 background_mode = 1
@@ -18,7 +16,7 @@ ambient_light_color = Color(1, 0.9529412, 0.8666667, 1)
 ambient_light_energy = 0.78
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jmddk"]
-albedo_color = Color(0.88235295, 0.7882353, 0.6431373, 1)
+albedo_color = Color(0.69, 0.61, 0.50, 1)
 roughness = 0.94
 
 [sub_resource type="BoxMesh" id="BoxMesh_wrry2"]
@@ -28,7 +26,7 @@ size = Vector3(18.4, 0.24, 14.35)
 size = Vector3(18.4, 0.24, 14.35)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_t6t1d"]
-albedo_color = Color(0.8862745, 0.91764706, 0.98039216, 1)
+albedo_color = Color(0.91, 0.85, 0.74, 1)
 roughness = 0.94
 
 [sub_resource type="BoxMesh" id="BoxMesh_rp4y3"]
@@ -101,7 +99,7 @@ size = Vector3(0.13, 0.02, 0.38)
 size = Vector3(0.32, 0.02, 0.32)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_11cdp"]
-size = Vector3(3.6, 1.25, 1.25)
+size = Vector3(3.6, 0.78, 1.25)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_cg1lm"]
 size = Vector3(2.6, 1.05, 1.2)
@@ -502,6 +500,9 @@ radial_segments = 10
 [sub_resource type="BoxShape3D" id="BoxShape3D_BankJobTable"]
 size = Vector3(0.83, 0.605, 0.61)
 
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_BankDoor"]
+size = Vector3(3, 3.20, 0.14)
 [node name="BankLayout" type="Node3D" unique_id=902818549]
 script = ExtResource("1_y38kf")
 
@@ -596,67 +597,19 @@ collision_mask = 0
 [node name="BoxCollision" type="CollisionShape3D" parent="DoorLintel/LintelBody" unique_id=2068080530]
 shape = SubResource("BoxShape3D_f4atf")
 
-[node name="WindowGlass" type="MeshInstance3D" parent="." unique_id=1778764691]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.36, -6.95)
-material_override = SubResource("StandardMaterial3D_mnxrf")
-mesh = SubResource("BoxMesh_dgbci")
-
-[node name="WindowCross" type="MeshInstance3D" parent="WindowGlass" unique_id=2008543902]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.029999733)
-material_override = SubResource("StandardMaterial3D_syv46")
-mesh = SubResource("BoxMesh_0vp8l")
-
-[node name="WindowCrossHorizontal" type="MeshInstance3D" parent="WindowGlass" unique_id=516332420]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.029999733)
-material_override = SubResource("StandardMaterial3D_syv46")
-mesh = SubResource("BoxMesh_l1nwg")
-
-[node name="ExitMat" type="MeshInstance3D" parent="." unique_id=1879267071]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.017, 6.4)
-material_override = SubResource("StandardMaterial3D_wir5b")
-mesh = SubResource("BoxMesh_c1xuk")
-
-[node name="ExitArrow" type="MeshInstance3D" parent="ExitMat" unique_id=2133268248]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.022999998, -0.119999886)
-material_override = SubResource("StandardMaterial3D_t5t3m")
-mesh = SubResource("BoxMesh_0hexq")
-
-[node name="ExitArrowTip" type="MeshInstance3D" parent="ExitMat" unique_id=1304489398]
-transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, 0, 0.024999999, 0.17000008)
-material_override = SubResource("StandardMaterial3D_t5t3m")
-mesh = SubResource("BoxMesh_tdx28")
-
 [node name="TellerDesk" type="Node3D" parent="." unique_id=1676579252]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, -0.5)
 
-[node name="Model" type="Node3D" parent="TellerDesk" unique_id=1132187682 instance=ExtResource("2_mel7o")]
-transform = Transform3D(4.9014573, 0, 0, 0, 3.2517571, 0, 0, 0, 3.186337, -1.7509855, 0, 0.58580804)
-
 [node name="SolidBody" type="StaticBody3D" parent="TellerDesk" unique_id=674155678]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.625, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.39, 0)
 collision_layer = 3
 collision_mask = 0
 
 [node name="BoxCollision" type="CollisionShape3D" parent="TellerDesk/SolidBody" unique_id=1050523956]
 shape = SubResource("BoxShape3D_11cdp")
 
-[node name="TellerScreen" type="Node3D" parent="TellerDesk" unique_id=1224552361]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 1.25, -0.0500001)
-
-[node name="Model" type="Node3D" parent="TellerDesk/TellerScreen" unique_id=1856153034 instance=ExtResource("3_rx1yn")]
-transform = Transform3D(1.655258, 0, 0, 0, 1.8689353, 0, 0, 0, 4.326757, -0.325, 1.4979193e-31, 0.22500001)
-
-[node name="TellerKeyboard" type="Node3D" parent="TellerDesk" unique_id=555152525]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0500001, 1.26, 0.44999987)
-
-[node name="Model" type="Node3D" parent="TellerDesk/TellerKeyboard" unique_id=1420942037 instance=ExtResource("4_q6v81")]
-transform = Transform3D(2.1261518, 0, 0, 0, 2.1773841, 0, 0, 0, 1.8613782, -0.30000004, -3.4902712e-31, 0.11)
-
 [node name="SideDesk" type="Node3D" parent="." unique_id=1605087460]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 5.5, 0, 1)
-
-[node name="Model" type="Node3D" parent="SideDesk" unique_id=1378928873 instance=ExtResource("2_mel7o")]
-transform = Transform3D(3.5399413, 0, 0, 0, 2.7314758, 0, 0, 0, 3.058884, -1.2646006, 0, 0.56237584)
 
 [node name="SolidBody" type="StaticBody3D" parent="SideDesk" unique_id=1705396567]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.525, 0)
@@ -673,7 +626,7 @@ transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 5.5,
 transform = Transform3D(3.1646516, 0, 0, 0, 2.0572746, 0, 0, 0, 3.3407671, -0.5300007, 0, 0.52500015)
 
 [node name="SolidBody" type="StaticBody3D" parent="SideDeskChair" unique_id=457660177]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.625, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.39, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -711,9 +664,6 @@ shape = SubResource("BoxShape3D_5prot")
 [node name="LeftBookcase" type="Node3D" parent="." unique_id=1003941665]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0, -5.8)
 
-[node name="Model" type="Node3D" parent="LeftBookcase" unique_id=1359559392 instance=ExtResource("7_lemhu")]
-transform = Transform3D(3.125, 0, 0, 0, 3.4177217, 0, 0, 0, 3.6, -1.25, 0, 0.45)
-
 [node name="SolidBody" type="StaticBody3D" parent="LeftBookcase" unique_id=777159508]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
 collision_layer = 3
@@ -724,9 +674,6 @@ shape = SubResource("BoxShape3D_nkc1a")
 
 [node name="RightBookcase" type="Node3D" parent="." unique_id=116055105]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -5.8)
-
-[node name="Model" type="Node3D" parent="RightBookcase" unique_id=1653136196 instance=ExtResource("7_lemhu")]
-transform = Transform3D(3.125, 0, 0, 0, 3.4177217, 0, 0, 0, 3.6, -1.25, 0, 0.45)
 
 [node name="SolidBody" type="StaticBody3D" parent="RightBookcase" unique_id=647953468]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
@@ -775,12 +722,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
 billboard = 1
 text = "Teller"
 font_size = 34
-outline_size = 5
-
-[node name="TownExitSign" type="Label3D" parent="." unique_id=71232145]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 6.82)
-text = "Town  →"
-font_size = 42
 outline_size = 5
 
 [node name="JobStations" type="Node3D" parent="." unique_id=932083981]
@@ -1139,3 +1080,21 @@ mesh = SubResource("CylinderMesh_v7ord")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.705, 0.02)
 material_override = SubResource("StandardMaterial3D_cpaai")
 mesh = SubResource("CylinderMesh_3r8tj")
+
+[node name="LobbyArt" parent="." instance=ExtResource("10_bank")]
+
+[node name="ExitDoor" type="StaticBody3D" parent="."]
+position = Vector3(0, 1.60, 6.94)
+collision_layer = 3
+collision_mask = 0
+
+[node name="DoorCollision" type="CollisionShape3D" parent="ExitDoor"]
+shape = SubResource("BoxShape3D_BankDoor")
+
+[node name="BankWordmark" type="Label3D" parent="."]
+position = Vector3(0, 2.54, -6.694)
+text = "WILLOW BANK"
+font_size = 83
+pixel_size = 0.004
+outline_size = 0
+modulate = Color(0.98, 0.86, 0.64, 1)

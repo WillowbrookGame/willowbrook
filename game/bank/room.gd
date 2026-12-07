@@ -11,6 +11,8 @@ var _bank_request_until := 0
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
+	# The existing boom can extend normally once it has cleared the entry door.
+	room_host.camera_tight = true
 	var account := _account()
 	if not OS.has_feature("web") or (account != null and account.bank_coin_work_available()):
 		if is_instance_valid(job_art):
