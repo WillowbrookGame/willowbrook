@@ -86,6 +86,16 @@ func run() -> void:
 	# merely that the animation ends at its own configured target height.
 	var shelf_art := world.room.art.get_node("LibraryInteriorWoodwork").find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
 	var faces := shelf_art.mesh.get_faces()
+	for tag: Label3D in shift.case_tags:
+		var plate := tag.get_parent() as MeshInstance3D
+		var rear: Vector3 = plate.to_global(Vector3(.53,0,-(plate.mesh as BoxMesh).size.z/2.0))
+		var mount_contact := false
+		for i in range(0,faces.size(),3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(rear+Vector3.BACK*.05,Vector3.FORWARD,shelf_art.to_global(faces[i]),shelf_art.to_global(faces[i+1]),shelf_art.to_global(faces[i+2]))
+			if hit is Vector3 and absf(hit.z-rear.z)<.008:
+				mount_contact = true
+				break
+		ck(mount_contact,"The shelf sign must touch the cabinet header")
 	for case_pos: Vector3 in shift.CASES:
 		for slot in [-.33,0.0,.33]:
 			var base: Vector3 = case_pos + Vector3(slot,shift.SHELF_TOP,.115)
@@ -166,5 +176,5 @@ func run() -> void:
 	use_keyboard(world)
 	await create_timer(1.0).timeout
 	ck(not current_scene.indoor,"The closed Library door still returns the player to Town")
-	if failures==0: print("PASS Library: new plants, camera stays inside door, books contact shelves; native controls, animations, durable Stars, cart refill and exit to Town.")
+	if failures==0: print("PASS Library: new plants, camera stays inside door, mounted signs and supported books; native controls, animations, durable Stars, cart refill and exit to Town.")
 	quit(1 if failures else 0)
