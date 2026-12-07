@@ -3,6 +3,7 @@ extends RefCounted
 const TANK=preload("res://game/scuba/rigs/reef-twin-tank.glb")
 const REGULATOR=preload("res://game/scuba/rigs/mouth-regulator.glb")
 const HOSE=preload("res://game/scuba/dive_hose.gd")
+const BREATH=preload("res://game/scuba/regulator_bubbles.gd")
 const FIN_FIT=preload("res://game/scuba/dive_fin_fit.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const SWIM=preload("res://game/scuba/animation/swim_animation.gd")
@@ -44,6 +45,11 @@ static func fit(avatar: Node3D) -> AnimationPlayer:
 		hose.name="FlexibleDiveHose"
 		avatar.add_child(hose)
 		hose.setup(tank,mouth)
+	if is_instance_valid(mouth):
+		var bubbles := BREATH.new()
+		bubbles.name="RegulatorBubbles"
+		avatar.add_child(bubbles)
+		bubbles.setup(mouth)
 	for mesh: Node in avatar.find_children("*","GeometryInstance3D",true,false):
 		(mesh as GeometryInstance3D).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return swim

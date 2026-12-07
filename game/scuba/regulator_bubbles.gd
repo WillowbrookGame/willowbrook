@@ -1,0 +1,84 @@
+extends MultiMeshInstance3D
+## Short visual exhales from the second-stage regulator, independent of geysers.
+const CAPACITY := 16
+const BREATH_PERIOD := 2.85
+const PUFF_AT := [0.06, 0.15, 0.26, 0.40, 0.54]
+const BUBBLE_SHADER := preload("res://game/scuba/breath_bubble.gdshader")
+
+var _mouth: Node3D
+var _phase := 0.0
+var _puff := 0
+var _cursor := 0
+var _age := PackedFloat32Array()
+var _ttl := PackedFloat32Array()
+var _radius := PackedFloat32Array()
+var _birth := PackedVector3Array()
+var _kick := PackedVector3Array()
+var _rng := RandomNumberGenerator.new()
+
+func setup(mouth: Node3D) -> void:
+	_mouth = mouth
+	# World-space positions let released bubbles keep rising after a turn or dive.
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	process_priority = 60
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 8
+	sphere.rings = 4
+	var film := ShaderMaterial.new()
+	film.shader = BUBBLE_SHADER
+	sphere.material = film
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = sphere
+	multimesh.instance_count = CAPACITY
+	multimesh.visible_instance_count = 0
+	_age.resize(CAPACITY)
+	_ttl.resize(CAPACITY)
+	_radius.resize(CAPACITY)
+	_birth.resize(CAPACITY)
+	_kick.resize(CAPACITY)
+	# Nearby divers should not all exhale on the same frame.
+	_rng.randomize()
+	_phase = -_rng.randf_range(.07, .72)
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(_mouth) or not is_visible_in_tree(): return
+	# Don't play catch-up bursts after a tab has been in the background.
+	var step := minf(delta, .12)
+	_phase += step
+	if _phase >= BREATH_PERIOD:
+		_phase -= BREATH_PERIOD
+		_puff = 0
+	while _puff < PUFF_AT.size() and _phase >= PUFF_AT[_puff]:
+		_release(-1.0 if _puff % 2 == 0 else 1.0, .043 if _puff == 1 else 0.0)
+		_puff += 1
+	var count := 0
+	for i in CAPACITY:
+		_age[i] += step
+		if _age[i] >= _ttl[i]: continue
+		var t := _age[i]
+		var fade := clampf((_ttl[i]-t)/.26,0.0,1.0)
+		var size := _radius[i]*(1.0+.24*t)*fade
+		var p := _position_at(i,t)
+		multimesh.set_instance_transform(count,Transform3D(Basis.from_scale(Vector3.ONE*size),p))
+		count += 1
+	multimesh.visible_instance_count = count
+
+func _position_at(i: int, t: float) -> Vector3:
+	var p := _birth[i]+_kick[i]*(1.0-exp(-4.0*t)) + Vector3.UP*(.55*t+.20*t*t)
+	p.x += .043*sin(t*7.0+i)*t
+	p.z += .031*sin(t*5.5+i*.7)*t
+	return p
+
+func _release(side: float, larger: float) -> void:
+	var i := _cursor
+	_cursor = (_cursor+1)%CAPACITY
+	_age[i] = 0.0
+	_ttl[i] = _rng.randf_range(.94,1.30)
+	_radius[i] = _rng.randf_range(.032,.058)+larger*.45
+	_birth[i] = _mouth.to_global(Vector3(side*.034,-.033,.057))
+	_kick[i] = _mouth.global_basis.orthonormalized()*Vector3(side*_rng.randf_range(.06,.18),0.0,.12)
