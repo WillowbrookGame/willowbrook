@@ -105,13 +105,15 @@ func _check_layout(room: Node3D) -> bool:
 
 func _check_seating(map: Node3D, room: Node3D) -> bool:
 	var chair: Node3D = room.art.get_node("WaitingChair")
+	var finish := chair.get_node_or_null("WaitingChairMillwork") as MeshInstance3D
+	if not expect(finish != null and not chair.get_node("Model").visible,"Custom waiting chair not mounted"): return false
 	map.player.global_position = chair.to_global(Vector3(0,.04,1.15))
 	for frame in range(5):
 		await physics_frame
 	var origin: Vector3 = map.player.position
 	if not expect(room.interaction_prompt() == "Sit down","No sit action near the Store chair"): return false
 	interact(map)
-	# The cushion top of the authored chair is .24m * 2.5 = .60m.
+	# The custom cushion top matches the existing .60m seat contact.
 	var contact := chair.to_global(Vector3(0,.6,-.02))
 	if not expect(room.seated and map.player.global_position.distance_to(contact) < .003,"Store avatar did not sit on the cushion"): return false
 	if not expect(room.network_rest_pose() == "sit" and absf(angle_difference(room.network_rest_yaw(),chair.global_rotation.y)) < .001,"Store sit pose or facing is incorrect"): return false

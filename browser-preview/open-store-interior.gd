@@ -46,6 +46,8 @@ func _run() -> void:
 	await frame(camera,Vector3(.0,2.65,6.5),Vector3(-.16,1.50,-3.2),73,"general-store-entry.png")
 	await frame(camera,Vector3(-3.62,2.54,4.6),Vector3(-.58,1.48,-4.65),67,"general-store-counter.png")
 	await frame(camera,Vector3(.0,1.87,2.25),Vector3(0,1.52,7.12),56,"general-store-exit.png")
+	var chair := map.room.art.get_node("WaitingChair") as Node3D
+	await frame(camera,chair.to_global(Vector3(.12,1.32,1.72)),chair.to_global(Vector3(0,.59,.0)),52,"general-store-waiting-chair.png")
 	quit(0)
 
 func frame(camera: Camera3D, at: Vector3, target: Vector3, fov: float, filename: String) -> void:

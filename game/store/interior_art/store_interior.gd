@@ -7,7 +7,7 @@ const FIXTURES := {
 	"LeftBagShelf":"BagAisle", "RightBagShelf":"BagAisle",
 	"FruitDisplay":"ProduceCrate", "BreadDisplay":"BreadCrate",
 	"Freezers":"ColdCabinet", "LeftPlant":"Plant", "RightPlant":"Plant",
-	"SideBookcase":"CatalogShelf",
+	"SideBookcase":"CatalogShelf", "WaitingChair":"WaitingChairMillwork",
 }
 
 static func install(layout: Node3D) -> void:

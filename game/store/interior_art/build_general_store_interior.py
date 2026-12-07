@@ -228,6 +228,33 @@ for x in (-.678,.678):
     box(handle,1.285,-.13,.107,.237,.037,dark)
     for h in (1.223,1.405): box(handle,h,-.173,.052,.041,.090,brass)
     box(handle,1.314,-.224,.046,.214,.034,brass)
+g='WaitingChairMillwork'
+# Turned posts, ladder back, inset upholstered seat. Keep the .60m seat contact.
+for x in (-.339,.339):
+    for z in (-.288,.273):
+        lathe(x,0,z,[(0,.037),(.05,.044),(.16,.041),(.185,.053),(.224,.046),(.46,.052),(.523,.055)],cedar,8)
+    box(x,.29,0,.057,.066,.58,amber)
+    box(x,.828,-.341,.084,.635,.089,cedar)
+    lathe(x,1.118,-.341,[(0,.049),(.022,.038)],pine,8)
+for z in (-.298,.326):
+    box(0,.462,z,.772,.125,.084,cedar)
+    box(0,.490,z+(.043 if z>0 else -.043),.723,.028,.012,pine)
+for y in (.792,.937,1.073):
+    box(0,y,-.342,.710,.094,.061,amber)
+    box(0,y+.012,-.307,.649,.038,.015,pine)
+box(0,.501,0,.79,.066,.707,pine)
+def chamfered_pad(y,w,d,k):
+    a,b=w*.5,d*.5
+    return [(x,y,z-.015) for x,z in [(-a+k,-b),(a-k,-b),(a,-b+k),(a,b-k),(a-k,b),(-a+k,b),(-a,b-k),(-a,-b+k)]]
+pad=chamfered_pad(.527,.71,.62,.058)+chamfered_pad(.565,.746,.65,.060)+chamfered_pad(.600,.698,.60,.066)
+faces=[tuple(range(8)),tuple(reversed(range(16,24)))]
+for j in (0,8):
+    for i in range(8):
+        a=j+i;b=j+(i+1)%8
+        faces.append((a,a+8,b+8,b))
+add(pad,faces,'658663')
+for x in (-.27,.27):
+    box(x,.574,.310,.065,.018,.011,brass)
 mat=bpy.data.materials.new('Store finish palette')
 mat.use_nodes=True
 nodes=mat.node_tree.nodes
