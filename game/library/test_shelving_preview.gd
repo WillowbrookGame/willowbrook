@@ -65,11 +65,23 @@ func run() -> void:
 		return
 	set_meta("willowbrook_save_override",FILE)
 	set_meta("fishing_save_override","")
-	# Ordinary native launches use the replacement, without a special flag.
-	change_scene_to_file("res://game/room.tscn")
+	# Enter from the actual Town door, like the ordinary game, not the preview launcher.
+	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
 	await wait_frames()
+	var town := current_scene
+	var door: Vector3 = town.get_node("TownLayout").get_script().get_script_constant_map().BUSINESS_DOORS.library
+	var return_spot := door + Vector3(0,.04,2.0)
+	town.player.position = return_spot
+	await wait_frames()
+	ck(town._town_room_at().get("id")=="library","The Town door leads to the Library")
+	use_keyboard(town)
+	await create_timer(1.0).timeout
 	var world := current_scene
+	if not world.indoor or world.room_id!="library":
+		push_error("Could not enter the Library through its Town door")
+		quit(1)
+		return
 	var shift: Node3D = world.room.shelving
 	if shift == null:
 		push_error("Library preview did not build")
@@ -175,6 +187,7 @@ func run() -> void:
 	await wait_frames()
 	use_keyboard(world)
 	await create_timer(1.0).timeout
-	ck(not current_scene.indoor,"The closed Library door still returns the player to Town")
+	var returned: Vector3 = current_scene.player.position
+	ck(not current_scene.indoor and Vector2(returned.x,returned.z).distance_to(Vector2(return_spot.x,return_spot.z))<.05,"The closed Library door returns the player to the same Town entrance")
 	if failures==0: print("PASS Library: new plants, camera stays inside door, mounted signs and supported books; native controls, animations, durable Stars, cart refill and exit to Town.")
 	quit(1 if failures else 0)
