@@ -228,6 +228,15 @@ for x in (-.678,.678):
     box(handle,1.285,-.13,.107,.237,.037,dark)
     for h in (1.223,1.405): box(handle,h,-.173,.052,.041,.090,brass)
     box(handle,1.314,-.224,.046,.214,.034,brass)
+# Woven entry mat, set into the doorway's palette without an arrow or text.
+box(0,.016,-.726,2.38,.024,.758,ink)
+box(0,.028,-.726,2.27,.009,.658,'465447')
+for x in (-1.108,1.108):
+    box(x,.033,-.726,.020,.006,.635,brass)
+for z in (-1.036,-.416):
+    box(0,.033,z,2.230,.006,.020,brass)
+for i in range(11):
+    box(0,.033,-.977+i*.050,2.126,.003,.012,'4A594B')
 g='WaitingChairMillwork'
 # Turned posts, ladder back, inset upholstered seat. Keep the .60m seat contact.
 for x in (-.339,.339):
