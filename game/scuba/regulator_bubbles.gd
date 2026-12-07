@@ -1,6 +1,6 @@
 extends MultiMeshInstance3D
 ## Short visual exhales from the second-stage regulator, independent of geysers.
-const CAPACITY := 16
+const CAPACITY := 32
 const BREATH_PERIOD := 2.85
 const PUFF_AT := [0.06, 0.15, 0.26, 0.40, 0.54]
 const BUBBLE_SHADER := preload("res://game/scuba/breath_bubble.gdshader")
@@ -57,6 +57,9 @@ func _process(delta: float) -> void:
 		var side := -1.0 if _puff % 2 == 0 else 1.0
 		_release(side, .043 if _puff == 1 else 0.0)
 		_release(-side, 0.0, true)
+		_release(side, 0.0, true)
+		_release(-side, .025, true)
+		_release(side, .016, true)
 		_puff += 1
 	var count := 0
 	for i in CAPACITY:
@@ -81,7 +84,7 @@ func _release(side: float, larger: float, accent := false) -> void:
 	_cursor = (_cursor+1)%CAPACITY
 	_age[i] = 0.0
 	_ttl[i] = _rng.randf_range(2.10,2.30)
-	_radius[i] = _rng.randf_range(.021,.043) if accent else _rng.randf_range(.032,.058)+larger*.45
+	_radius[i] = (_rng.randf_range(.029,.050) if accent else _rng.randf_range(.044,.074))+larger*.45
 	_birth[i] = _mouth.to_global(Vector3(side*.034,-.033,.057))
-	var spread := _rng.randf_range(.19,.32) if accent else _rng.randf_range(.06,.18)
-	_kick[i] = _mouth.global_basis.orthonormalized()*Vector3(side*spread,.02 if accent else 0.0,.12)
+	var spread := _rng.randf_range(.14,.41) if accent else _rng.randf_range(.06,.18)
+	_kick[i] = _mouth.global_basis.orthonormalized()*Vector3(side*spread,_rng.randf_range(-.10,.16) if accent else 0.0,_rng.randf_range(.05,.30) if accent else .12)
