@@ -32,7 +32,8 @@ func _open() -> void:
 		return
 	await scene_changed
 	set_meta("willowbrook_save_override",SAVE)
-	current_scene.player.position = Vector3(4.90,.04,-1.30)
+	if not "--interior" in OS.get_cmdline_user_args():
+		current_scene.player.position = Vector3(4.90,.04,-1.30)
 	current_scene.look_yaw = 0.0
 	current_scene.player.rotation.y = 0.0
 	if "--trim-first" in OS.get_cmdline_user_args():

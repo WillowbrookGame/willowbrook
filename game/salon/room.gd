@@ -8,6 +8,8 @@ var styling: STYLE
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
+	# Start inside the closed doorway before the usual camera probe updates.
+	room_host.camera_tight = true
 	var account := _account() if OS.has_feature("web") else null
 	if OS.has_feature("web") and (account == null or not account.salon_styling_available()): return
 	if is_instance_valid(job_art):
@@ -82,7 +84,7 @@ func _near_clerk() -> bool:
 	# but not partitions, cabinets, or walls.
 	if at.z <= npc_at.z + .45:
 		return false
-	# The tall Salon reception desk blocks a direct ray to the stylist.
+	# Keep the established approach from the public side of reception.
 	# The customer aisle can talk across it; keep the rest of the sight checks.
 	if absf(at.x) <= 1.6 and at.z >= -4.24 and at.z <= -1.8:
 		return PROX.visible_from(self,at,npc_at,4.3,Vector3(0,0,-4.24),[player.get_rid()])
