@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	multimesh.visible_instance_count = count
 
 func _position_at(i: int, t: float) -> Vector3:
-	var p := _birth[i]+_kick[i]*(1.0-exp(-4.0*t)) + Vector3.UP*(.55*t+.20*t*t)
+	var p := _birth[i]+_kick[i]*(1.0-exp(-4.0*t)) + Vector3.UP*(.65*t+.68*t*t)
 	p.x += .043*sin(t*7.0+i)*t
 	p.z += .031*sin(t*5.5+i*.7)*t
 	return p
@@ -78,7 +78,7 @@ func _release(side: float, larger: float) -> void:
 	var i := _cursor
 	_cursor = (_cursor+1)%CAPACITY
 	_age[i] = 0.0
-	_ttl[i] = _rng.randf_range(.94,1.30)
+	_ttl[i] = _rng.randf_range(2.10,2.30)
 	_radius[i] = _rng.randf_range(.032,.058)+larger*.45
 	_birth[i] = _mouth.to_global(Vector3(side*.034,-.033,.057))
 	_kick[i] = _mouth.global_basis.orthonormalized()*Vector3(side*_rng.randf_range(.06,.18),0.0,.12)
