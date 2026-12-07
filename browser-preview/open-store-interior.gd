@@ -45,6 +45,7 @@ func _run() -> void:
 	camera.make_current()
 	await frame(camera,Vector3(.0,2.65,6.5),Vector3(-.16,1.50,-3.2),73,"general-store-entry.png")
 	await frame(camera,Vector3(-3.62,2.54,4.6),Vector3(-.58,1.48,-4.65),67,"general-store-counter.png")
+	await frame(camera,Vector3(.0,1.87,2.25),Vector3(0,1.52,7.12),56,"general-store-exit.png")
 	quit(0)
 
 func frame(camera: Camera3D, at: Vector3, target: Vector3, fov: float, filename: String) -> void:

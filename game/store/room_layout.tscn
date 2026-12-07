@@ -262,6 +262,9 @@ size = Vector3(0.22, 0.012, 0.18)
 [sub_resource type="BoxShape3D" id="BoxShape3D_tha54"]
 size = Vector3(0.58, 0.54, 0.48)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_storeexit"]
+size = Vector3(3.0, 3.2, 0.18)
+
 [node name="StoreLayout" type="Node3D" unique_id=684228694]
 script = ExtResource("1_m27lw")
 
@@ -567,11 +570,24 @@ collision_mask = 0
 [node name="BoxCollision" type="CollisionShape3D" parent="WaitingChair/SolidBody" unique_id=145391861]
 shape = SubResource("BoxShape3D_kqkvp")
 
+[node name="ExitDoor" type="Node3D" parent="."]
+position = Vector3(0, 0, 7.13)
+
+[node name="SolidBody" type="StaticBody3D" parent="ExitDoor"]
+position = Vector3(0, 1.60, 0)
+collision_layer = 3
+collision_mask = 0
+
+[node name="BoxCollision" type="CollisionShape3D" parent="ExitDoor/SolidBody"]
+shape = SubResource("BoxShape3D_storeexit")
+
 [node name="TownExitSign" type="Label3D" parent="." unique_id=1395321982]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 6.82)
-text = "Town  →"
-font_size = 42
-outline_size = 5
+position = Vector3(0, 2.914, 6.949)
+rotation = Vector3(0, 3.1415927, 0)
+text = "EXIT TO TOWN"
+font_size = 38
+pixel_size = 0.0044
+outline_size = 0
 
 [node name="JobStations" type="Node3D" parent="." unique_id=1241789224]
 

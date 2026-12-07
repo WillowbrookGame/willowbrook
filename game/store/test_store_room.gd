@@ -91,6 +91,9 @@ func _check_layout(room: Node3D) -> bool:
 	for x: float in [-1.8,0.0,1.8]:
 		for z: float in [-1.6,.5,3.0,5.2]:
 			if not expect(_hit(space,Vector3(x,0,z),[room.player.get_rid()]) == null,"Fixture obstructed the Store's main aisle at %s" % Vector2(x,z)): return false
+	var exit_door := art.get_node_or_null("ExitDoor/ExitMillwork") as MeshInstance3D
+	var exit_ray := PhysicsRayQueryParameters3D.create(Vector3(0,1.04,6.4),Vector3(0,1.04,7.45),1,[room.player.get_rid()])
+	if not expect(exit_door != null and space.intersect_ray(exit_ray).get("collider") == art.get_node("ExitDoor/SolidBody"),"Store exit door finish or collision missing"): return false
 	var group: Node3D = art.get_node("JobStations")
 	if not expect(group.get_child_count() == STATIONS.size() and room.job_art.props.size() == STATIONS.size(),"Store job stations missing or duplicated"): return false
 	for key: String in STATIONS:

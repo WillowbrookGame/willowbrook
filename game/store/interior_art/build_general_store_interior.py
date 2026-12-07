@@ -199,6 +199,31 @@ box(0,2.63,-.051,1.50,.322,.027,green)
 for x in (-.62,.62):
     box(x,3.15,-.105,.027,.69,.023,brass)
     box(x,2.646,-.03,.035,.255,.010,brass)
+g='ExitMillwork'
+# Interior-facing glazed double doors, aligned to the existing 3m opening.
+for x in (-1.431,1.431):
+    box(x,1.547,0,.138,3.094,.23,cedar)
+    box(x,1.547,-.13,.084,3.094,.039,pine)
+box(0,3.131,0,3.00,.124,.26,cedar)
+box(0,3.132,-.148,2.86,.067,.037,pine)
+box(0,.025,-.017,2.74,.050,.255,dark)
+for x in (-.678,.678):
+    box(x,1.392,0,1.329,2.698,.10,ink)
+    box(x,1.408,-.056,1.22,2.574,.035,green)
+    box(x,1.891,-.079,1.092,1.45,.028,dark)
+    box(x,1.891,-.098,1.015,1.368,.018,'A8C8BB')
+    box(x-.312,1.89,-.110,.13,1.30,.008,'BDD4C2')
+    box(x,1.88,-.113,1.02,.052,.024,pine)
+    box(x,1.897,-.113,.043,1.38,.024,pine)
+    box(x,.615,-.081,1.067,.80,.021,amber)
+    box(x,.615,-.101,.896,.64,.028,green)
+    for off in (-.22,.22): box(x+off,.615,-.119,.022,.556,.012,mint)
+    handle=x-(-1 if x<0 else 1)*.474
+    box(handle,1.285,-.13,.107,.237,.037,dark)
+    for h in (1.223,1.405): box(handle,h,-.173,.052,.041,.090,brass)
+    box(handle,1.314,-.224,.046,.214,.034,brass)
+box(0,2.91,-.084,1.67,.33,.123,ink)
+box(0,2.91,-.155,1.56,.251,.034,green)
 mat=bpy.data.materials.new('Store finish palette')
 mat.use_nodes=True
 nodes=mat.node_tree.nodes

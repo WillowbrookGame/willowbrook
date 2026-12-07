@@ -28,6 +28,7 @@ static func install(layout: Node3D) -> void:
 	_mount(kit, "Floorboards", layout, palette)
 	_mount(kit, "Millwork", layout, palette)
 	_mount(kit, "Ceiling", layout, palette)
+	_mount(kit, "ExitMillwork", layout.get_node("ExitDoor"), palette)
 	var parcel := layout.get_node("JobStations/StationParcel") as Node3D
 	_mount(kit, "ParcelWayfinding", parcel, palette)
 	_label(parcel,"ParcelPickupSign","PARCEL PICKUP",Vector3(0,2.64,-.035),52,.00315)
