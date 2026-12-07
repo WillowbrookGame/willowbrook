@@ -24,7 +24,7 @@ static func install(layout: Node3D) -> void:
 		var root := layout.get_node(id) as Node3D
 		(root.get_node("Model") as Node3D).hide()
 		var finish := _mount(kit, FIXTURES[id], root, palette)
-		if id == "CheckoutCounter": finish.scale.y = .82
+		if id == "CheckoutCounter": finish.scale.y = .63
 	_mount(kit, "Floorboards", layout, palette)
 	_mount(kit, "Millwork", layout, palette)
 	_mount(kit, "Ceiling", layout, palette)
@@ -33,7 +33,7 @@ static func install(layout: Node3D) -> void:
 	_mount(kit, "ParcelWayfinding", parcel, palette)
 	_label(parcel,"ParcelPickupSign","PARCEL PICKUP",Vector3(0,2.64,-.035),52,.00315)
 	_label(layout,"StoreWallSign","WILLOWBROOK  GENERAL STORE",Vector3(0,3.575,-6.76),56,.0038)
-	_label(layout,"FurnitureSign","FURNITURE ORDERS",Vector3(0,.70,-2.459),56,.0034)
+	_label(layout,"FurnitureSign","FURNITURE ORDERS",Vector3(0,.54,-2.459),56,.0034)
 	kit.free()
 
 static func _mount(kit: Node, id: String, root: Node3D, palette: Material) -> MeshInstance3D:

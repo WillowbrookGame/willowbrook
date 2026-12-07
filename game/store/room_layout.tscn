@@ -97,7 +97,7 @@ size = Vector3(2.4, 0.03, 0.75)
 roughness = 0.94
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_nt7on"]
-size = Vector3(2.5, 1.16, 2.3)
+size = Vector3(2.5, 0.89, 2.3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_urodj"]
 size = Vector3(2.5, 1.29, 2)
@@ -380,7 +380,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -3.6)
 transform = Transform3D(2.777778, 0, 0, 0, 2.7935944, 0, 0, 0, 2.7058823, -0.06944446, 0, -0.06764715)
 
 [node name="SolidBody" type="StaticBody3D" parent="CheckoutCounter" unique_id=1463588977]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.58, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.445, 0)
 collision_layer = 3
 collision_mask = 0
 
