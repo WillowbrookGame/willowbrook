@@ -14,3 +14,15 @@ godot --headless --path . --script res://game/interiors/test_room_shifts.gd -- b
 ```
 
 These tests use disposable profiles. They check the default layout, seating, Town doors, mortgage and repayment, and the full coin-sorting shift.
+
+## Lobby artwork
+
+The room uses a single vertex-colored, Blender-authored mesh for the limestone floor,
+millwork, teller counter, runner and closed lobby door. Rebuild it by running
+`blender -b -P game/bank/interior_art/build_bank.py`. The layout retains the existing
+door interaction, teller anchor, seats and Bank coin table; the door blocks the
+usual camera probe, rather than adding a new camera controller.
+
+Run `test_bank_interior.gd` for the actual Town entry and exit, alternate door camera
+angles, seats and a mortgage payment. The existing coin controls and account tests
+continue to cover play and durable awards independently.
