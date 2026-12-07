@@ -103,19 +103,19 @@ size = Vector3(0.13, 0.02, 0.38)
 size = Vector3(0.32, 0.02, 0.32)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_nt7on"]
-size = Vector3(2.5, 1.65, 2.3)
+size = Vector3(2.5, 1.16, 2.3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_urodj"]
-size = Vector3(2.5, 2.5, 2)
+size = Vector3(2.5, 1.29, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_gsqrm"]
-size = Vector3(2.5, 2.5, 2)
+size = Vector3(2.5, 1.29, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_huh8r"]
-size = Vector3(2.5, 2.5, 2)
+size = Vector3(2.5, 1.29, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_x44ip"]
-size = Vector3(2.5, 2.5, 2)
+size = Vector3(2.5, 1.29, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jnyo4"]
 size = Vector3(2, 1.7, 2)
@@ -393,7 +393,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -3.6)
 transform = Transform3D(2.777778, 0, 0, 0, 2.7935944, 0, 0, 0, 2.7058823, -0.06944446, 0, -0.06764715)
 
 [node name="SolidBody" type="StaticBody3D" parent="CheckoutCounter" unique_id=1463588977]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.825, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.58, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -407,7 +407,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.03, -0.5)
 transform = Transform3D(3.1249998, 0, 0, 0, 2.9411764, 0, 0, 0, 2.8571427, 0, 0, 8.514949e-08)
 
 [node name="SolidBody" type="StaticBody3D" parent="LeftBoxShelf" unique_id=1229910455]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.645, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -421,7 +421,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.03, 3.2)
 transform = Transform3D(3.1249998, 0, 0, 0, 2.8011315, 0, 0, 0, 2.8571427, 0, 0, 8.514949e-08)
 
 [node name="SolidBody" type="StaticBody3D" parent="LeftBagShelf" unique_id=1437705215]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.645, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -435,7 +435,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.03, -0.5)
 transform = Transform3D(3.1249998, 0, 0, 0, 2.9411764, 0, 0, 0, 2.8571427, 0, 0, 8.514949e-08)
 
 [node name="SolidBody" type="StaticBody3D" parent="RightBoxShelf" unique_id=496454969]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.645, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -449,7 +449,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.03, 3.2)
 transform = Transform3D(3.1249998, 0, 0, 0, 2.8011315, 0, 0, 0, 2.8571427, 0, 0, 8.514949e-08)
 
 [node name="SolidBody" type="StaticBody3D" parent="RightBagShelf" unique_id=1077183343]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.645, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -530,10 +530,10 @@ shape = SubResource("BoxShape3D_65f2m")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.05)
 
 [node name="Model" type="Node3D" parent="Shopkeeper" unique_id=814834879 instance=ExtResource("9_slouc")]
-transform = Transform3D(2.1017933, 0, 0, 0, 2.1017933, 0, 0, 0, 2.1017933, 0, -2.1923412e-07, 0.0885409)
+transform = Transform3D(2.45, 0, 0, 0, 2.45, 0, 0, 0, 2.45, 0, -2.1923412e-07, 0.0885409)
 
 [node name="ShopkeeperNameplate" type="Label3D" parent="Shopkeeper" unique_id=1771272015]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
 billboard = 1
 text = "Shopkeeper"
 font_size = 34
