@@ -1,5 +1,5 @@
 """Build the original low-poly return cart and category books. Blender 5.x."""
-import math
+import math, sys
 from pathlib import Path
 import bpy
 
@@ -41,7 +41,7 @@ def export(name):
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 wood = material("Honey oak", (.43,.22,.105))
-frame = material("Sage paint", (.17,.40,.33))
+frame = material("Sage paint", (.10,.25,.19))
 rubber = material("Slate wheels", (.065,.083,.085))
 brass = material("Warm brass", (.77,.50,.24), .34)
 for x in (-.45,.45):
@@ -58,7 +58,12 @@ for z in (.29,.79):
 box("Push handle", (.45,0,1.01), (.075,.63,.08), frame)
 for y in (-.28,.28):
     box("Handle support", (.45,y,.94), (.048,.05,.17), frame)
+# Small brass trim is below the original pickup tray and its box collision.
+box("Return cart front brass rail", (0,-.311,.310), (.83,.015,.035), brass, .006)
+box("Return cart handle grip", (.45,0,1.048), (.05,.36,.014), wood, .005)
 export("returns-cart")
+if "--cart-only" in sys.argv:
+    sys.exit(0)
 
 for group, color in (("stories",(.62,.18,.155)),("nature",(.10,.35,.50))):
     bpy.ops.object.select_all(action="SELECT")

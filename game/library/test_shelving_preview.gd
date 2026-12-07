@@ -35,6 +35,22 @@ func capture(file: String) -> void:
 		ck(root.get_texture().get_image().save_png(f)==OK,"Screenshot failed")
 		print("LIBRARY_CAPTURE ",ProjectSettings.globalize_path(f))
 
+# Capture the actual running room from a stable review angle without moving its camera rig.
+func capture_room(world: Node, file: String, eye: Vector3, target: Vector3) -> void:
+	if DisplayServer.get_name() == "headless": return
+	var previous := root.get_camera_3d()
+	var camera := Camera3D.new()
+	camera.fov = 67.0
+	world.add_child(camera)
+	camera.global_position = eye
+	camera.look_at(target)
+	camera.make_current()
+	world.room.hud.hide()
+	await capture(file)
+	world.room.hud.show()
+	previous.make_current()
+	camera.queue_free()
+
 func run() -> void:
 	if not OS.get_user_data_dir().contains("Willowbrook-Library-Shelving-test-"):
 		quit(2)
@@ -60,6 +76,13 @@ func run() -> void:
 		quit(1)
 		return
 	ck(not world.room.art.has_node("JobStations"),"Old route props still in preview")
+	ck(world.room.art.has_node("LibraryInteriorWoodwork"),"Library interior mesh is missing")
+	world.player.position = Vector3(0,.045,6.57)
+	await wait_frames()
+	ck(world.room.interaction_prompt()=="Return to town","The new door must not replace the exit contact")
+	await capture_room(world,"library-entrance",Vector3(-2.9,2.4,4.0),Vector3(.3,1.7,6.9))
+	await capture_room(world,"library-overview",Vector3(0,2.9,6.7),Vector3(-.5,1.4,-5))
+	await capture_room(world,"library-reading-nook",Vector3(-1.8,2.75,5.35),Vector3(-6.75,1.18,2.0))
 	world.player.position = shift.CART+Vector3(0,.045,1.25)
 	await wait_frames()
 	ck(world.room.interaction_prompt()=="Pick up a return","Expected cart prompt")
