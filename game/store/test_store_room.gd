@@ -79,6 +79,21 @@ func _check_layout(room: Node3D) -> bool:
 		var prop: Node3D = art.get_node(name_)
 		if not expect(prop.get_node("Model") != null and _hit(space,prop.global_position) == prop.get_node("SolidBody"),"Store fixture missing matching collision: "+name_): return false
 	if edited and not expect(_hit(space,Vector3(-5,0,-2.7)) == null,"A collider remained at the old chair position"): return false
+	var floorboards := art.get_node_or_null("Floorboards") as MeshInstance3D
+	var ceiling := art.get_node_or_null("Ceiling") as MeshInstance3D
+	if not expect(floorboards != null and ceiling != null, "Store shell art did not mount"): return false
+	for shelf_name: String in ["LeftBoxShelf","LeftBagShelf","RightBoxShelf","RightBagShelf"]:
+		var shelf := art.get_node(shelf_name) as Node3D
+		var collider := shelf.get_node("SolidBody/BoxCollision") as CollisionShape3D
+		if not expect(collider.shape.size.y < 1.4 and not shelf.get_node("Model").visible,"Low Store shelf has old art or a tall invisible collider"): return false
+	var parcel_sign := art.get_node_or_null("JobStations/StationParcel/ParcelPickupSign") as Label3D
+	if not expect(parcel_sign != null and parcel_sign.text == "PARCEL PICKUP" and parcel_sign.position.y > 2.4,"Pickup sign missing or too low"): return false
+	for x: float in [-1.8,0.0,1.8]:
+		for z: float in [-1.6,.5,3.0,5.2]:
+			if not expect(_hit(space,Vector3(x,0,z),[room.player.get_rid()]) == null,"Fixture obstructed the Store's main aisle at %s" % Vector2(x,z)): return false
+	var exit_door := art.get_node_or_null("ExitDoor/ExitMillwork") as MeshInstance3D
+	var exit_ray := PhysicsRayQueryParameters3D.create(Vector3(0,1.04,6.4),Vector3(0,1.04,7.45),1,[room.player.get_rid()])
+	if not expect(exit_door != null and space.intersect_ray(exit_ray).get("collider") == art.get_node("ExitDoor/SolidBody"),"Store exit door finish or collision missing"): return false
 	var group: Node3D = art.get_node("JobStations")
 	if not expect(group.get_child_count() == STATIONS.size() and room.job_art.props.size() == STATIONS.size(),"Store job stations missing or duplicated"): return false
 	for key: String in STATIONS:
@@ -90,19 +105,21 @@ func _check_layout(room: Node3D) -> bool:
 
 func _check_seating(map: Node3D, room: Node3D) -> bool:
 	var chair: Node3D = room.art.get_node("WaitingChair")
+	var finish := chair.get_node_or_null("WaitingChairMillwork") as MeshInstance3D
+	if not expect(finish != null and not chair.get_node("Model").visible,"Custom waiting chair not mounted"): return false
 	map.player.global_position = chair.to_global(Vector3(0,.04,1.15))
 	for frame in range(5):
 		await physics_frame
 	var origin: Vector3 = map.player.position
 	if not expect(room.interaction_prompt() == "Sit down","No sit action near the Store chair"): return false
 	interact(map)
-	# The cushion top of the authored chair is .24m * 2.5 = .60m.
+	# The custom cushion top matches the existing .60m seat contact.
 	var contact := chair.to_global(Vector3(0,.6,-.02))
 	if not expect(room.seated and map.player.global_position.distance_to(contact) < .003,"Store avatar did not sit on the cushion"): return false
 	if not expect(room.network_rest_pose() == "sit" and absf(angle_difference(room.network_rest_yaw(),chair.global_rotation.y)) < .001,"Store sit pose or facing is incorrect"): return false
 	interact(map)
 	return expect(not room.seated and map.player.position.is_equal_approx(origin),"Standing did not return the player to the approach point")
 
-func _hit(space: PhysicsDirectSpaceState3D, point: Vector3) -> Object:
-	var ray := PhysicsRayQueryParameters3D.create(point+Vector3.UP*3.5,point+Vector3.UP*.1,1)
+func _hit(space: PhysicsDirectSpaceState3D, point: Vector3, exclude: Array[RID] = []) -> Object:
+	var ray := PhysicsRayQueryParameters3D.create(point+Vector3.UP*3.5,point+Vector3.UP*.1,1,exclude)
 	return space.intersect_ray(ray).get("collider")

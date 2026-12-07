@@ -53,7 +53,7 @@ func _near_clerk() -> bool:
 	# but not partitions, cabinets, or walls.
 	if at.z <= npc_at.z + .45:
 		return false
-	# The Store register is a solid 1.65m prop. At its normal checkout
+	# The checkout counter has a solid body. At its normal checkout
 	# queue, terminate LOS on the customer-side counter, not inside the till.
 	if absf(at.x) <= 1.9 and at.z >= -2.35 and at.z <= -.3:
 		return PROX.visible_from(self,at,npc_at,4.75,Vector3(0,0,-2.35),[player.get_rid()])
