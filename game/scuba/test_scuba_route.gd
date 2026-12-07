@@ -125,7 +125,7 @@ func _check_layout(shop: Node3D) -> void:
 func _check_reef(reef: Node3D) -> void:
 	var layout := reef.art.get_node("ReefLayout") as Node3D
 	_check(layout.scene_file_path == "res://game/scuba/reef_layout.tscn", "Reef did not load its editable layout")
-	_check(layout.has_node("Seabed/Slope/Model") and layout.has_node("Wreck/Cockpit/SolidBody") and layout.has_node("Coral/FanWest/Model"), "Named Reef scenery is missing")
+	_check(layout.has_node("Seabed/Slope/Model") and layout.has_node("Wreck/Cockpit/SolidBody") and layout.has_node("ReefGardensArt"), "Named Reef scenery is missing")
 	var school: Array = reef.art._fish
 	_check(school.size() == 24, "Fish school inventory changed")
 	if school.size() != 24: return

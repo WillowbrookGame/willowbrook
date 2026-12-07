@@ -1,0 +1,396 @@
+"""Generate Willowbrook's original Reef art and wearable Dive Shop fin.
+
+Run Blender in background: blender -b -P game/scuba/reef_kit/build_reef.py
+"""
+import ast
+import math
+import random
+from pathlib import Path
+import bpy
+from mathutils import Vector
+
+ROOT=Path(__file__).resolve().parent
+R=random.Random(722)
+TAU=math.tau
+class Mesh:
+    def __init__(self):
+        self.v=[]; self.f=[]; self.c=[]
+    def vertex(self, point):
+        x,y,z=point
+        self.v.append((x,-z,y))
+        return len(self.v)-1
+    def face(self, inds, c):
+        self.f.append(inds); self.c.append(c)
+    def polygon(self, pts, c):
+        self.face([self.vertex(p) for p in pts],c)
+    def box(self, x,y,z, w,h,d, c):
+        pi=len(self.v)
+        for dx,dy,dz in [(-1,-1,-1),(1,-1,-1),(1,-1,1),(-1,-1,1),(-1,1,-1),(1,1,-1),(1,1,1),(-1,1,1)]:
+            self.vertex((x+dx*w/2,y+dy*h/2,z+dz*d/2))
+        for f in [(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)]:
+            self.face([pi+i for i in f],c)
+    def column(self, x,y,z, levels, palette, n=9, twist=0.03, irregular=.22):
+        start=len(self.v)
+        factors=[R.uniform(1-irregular,1+irregular) for _ in range(n)]
+        for j,(dy,rx,rz,ox,oz) in enumerate(levels):
+            for i in range(n):
+                a=TAU*i/n+twist*j
+                b=factors[i]
+                self.vertex((x+ox+math.cos(a)*rx*b,y+dy,z+oz+math.sin(a)*rz*b))
+        for j in range(len(levels)-1):
+            a=start+j*n
+            for i in range(n):
+                t=(i+1)%n
+                cc=palette[min(j,len(palette)-1)]
+                c=R.choice(cc) if isinstance(cc,list) else cc
+                self.face([a+i,a+n+i,a+n+t,a+t],c)
+        tail=start+(len(levels)-1)*n
+        top=palette[-1]
+        self.face([tail+i for i in range(n-1,-1,-1)],R.choice(top) if isinstance(top,list) else top)
+        bot=palette[0]
+        self.face([start+i for i in range(n)],R.choice(bot) if isinstance(bot,list) else bot)
+    def stem(self, a,b,ra,rb,c,n=5):
+        u=Vector(b)-Vector(a)
+        if u.length<.0001:return
+        orth=u.normalized()
+        v=orth.cross(Vector((1,0,0)))
+        if v.length<.1:v=orth.cross(Vector((0,0,1)))
+        v.normalize()
+        w=orth.cross(v)
+        p=len(self.v)
+        for P,rad in ((a,ra),(b,rb)):
+            for i in range(n):
+                v2=v*math.cos(TAU*i/n)+w*math.sin(TAU*i/n)
+                self.vertex(Vector(P)+v2*rad)
+        for i in range(n):
+            j=(i+1)%n
+            self.face([p+i,p+j,p+n+j,p+n+i],c)
+        self.face([p+i for i in range(n-1,-1,-1)],c)
+        self.face([p+n+i for i in range(n)],c)
+    def export(self,name):
+        bpy.ops.object.select_all(action='SELECT')
+        bpy.ops.object.delete(use_global=False)
+        mesh=bpy.data.meshes.new(name+'Surface')
+        mesh.from_pydata(self.v,[],self.f); mesh.update()
+        o=bpy.data.objects.new(name,mesh)
+        bpy.context.collection.objects.link(o)
+        bpy.context.view_layer.objects.active=o
+        o.select_set(True)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.normals_make_consistent(inside=False)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        pal=mesh.color_attributes.new(name='Palette',type='BYTE_COLOR',domain='CORNER')
+        for face,c in zip(mesh.polygons,self.c):
+            rgba=tuple(int(c[i:i+2],16)/255 for i in (0,2,4))+(1,)
+            for ix in face.loop_indices:pal.data[ix].color=rgba
+        mesh.color_attributes.active_color=pal
+        m=bpy.data.materials.new(name+'Palette')
+        m.use_nodes=True
+        m.use_backface_culling=True
+        shader=m.node_tree.nodes.get('Principled BSDF')
+        shader.inputs['Roughness'].default_value=.9
+        attr=m.node_tree.nodes.new('ShaderNodeVertexColor')
+        attr.layer_name='Palette'
+        m.node_tree.links.new(attr.outputs['Color'],shader.inputs['Base Color'])
+        mesh.materials.append(m)
+        mesh.calc_loop_triangles()
+        print(f'REEF {name}: {len(mesh.loop_triangles)} tris, 1 surface')
+        bpy.ops.export_scene.gltf(filepath=str(ROOT/(name+'.glb')),export_format='GLB',export_vertex_color='ACTIVE')
+def floor(z):
+    return -6.4-max(0,min(22,8-z))*.5
+def mix(a,b,t):
+    return ''.join(f'{round(int(a[i:i+2],16)*(1-t)+int(b[i:i+2],16)*t):02x}' for i in (0,2,4))
+
+sand=Mesh()
+xs=[i*2 for i in range(-18,19)]
+zs=[-34,-32,-30,-28,-26,-24,-22,-20,-18,-16,-14,-12,-10,-8,-6,-4,-2,0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34]
+for j,z in enumerate(zs):
+    for x in xs:
+        sand.vertex((x,floor(z)-.055,z))
+for j,z in enumerate(zs[:-1]):
+    for i,x in enumerate(xs[:-1]):
+        a=j*len(xs)+i
+        xx=x+1; zz=z+1
+        center=2.2*math.sin((zz+2)*.14)
+        dist=abs(xx-center)
+        t=max(0,min(1,(8-zz)/24))
+        channel=mix('e4d09b','a3b4a5',t)
+        shelf=mix('baa47e','789595',t)
+        f=max(0,min(1,(dist-2.7)/10))*.60
+        c=mix(channel,shelf,f)
+        c=mix(c,'dce6c0' if R.random()<.65 else '8e9587',R.uniform(0,.1))
+        sand.face([a,a+len(xs),a+len(xs)+1,a+1],c)
+# Thin sinuous ripples contour each bed; all are within 1cm of the swim floor.
+for _ in range(190):
+    x=R.uniform(-24,24); z=R.uniform(-25,24)
+    span=R.uniform(.40,2.2)
+    tint=R.choice(['cbb998','d6c39d','bbad90']) if z>1 else R.choice(['a8b1a2','a2b1a8','99a99e'])
+    last=None
+    for i in range(6):
+        xx=x+span*i/5; zz=z+.10*math.sin(i*.85)
+        w=.068*math.sin(math.pi*((i+.7)/6.4))
+        p=(xx,floor(zz)-.042,zz-w); q=(xx,floor(zz)-.041,zz+w)
+        if last:sand.polygon([last[0],last[1],q,p],tint)
+        last=p,q
+sand.export('reef-sand')
+
+reef=Mesh()
+stone=['5e8b86','779f8f','9cb8a0','9ca694','89aa9c']
+dark=['567e83','659390','719797','83a69b','9bb4a5']
+crag=['678187','6c9596','90b1a8','9bb2a7','799b98']
+def terrace(m,x,y,z,w,d,h,palette=stone, n=10):
+    lowers=[(0,w*.79,d*.84,0,0),(.21*h,w,d,0,0),(.29*h,w*.975,d*.97,.025*w,0),
+            (.48*h,w*.90,d*.9,.06*w,0),(.60*h,w*.89,d*.88,.07*w,-.02*d),
+            (.72*h,w*.72,d*.68,.08*w,-.055*d),(h,w*.50,d*.52,.14*w,-.085*d)]
+    m.column(x,y,z,lowers,[palette[0],palette[1],palette[2],palette[0],palette[1],palette[2],palette[3]],n=n)
+def stone_at(x,z,w,d,h,palette=stone):
+    y=floor(z)-.28
+    terrace(reef,x,y,z,w,d,h,palette)
+    return y+h
+def coral(m,x,y,z,h,palette, tilt=0):
+    c,deep,tip=palette
+    m.stem((x,y,z),(x+.13*tilt,y+.60*h,z),.11*h,.046*h,deep)
+    m.stem((x+.13*tilt,y+.60*h,z),(x+.24*tilt,y+.98*h,z+.07*h),.048*h,.022*h,c)
+    for i in range(5):
+        a=TAU*i/5+tilt
+        dx=math.cos(a)*h
+        dz=math.sin(a)*h
+        start=(x+.05*tilt,y+h*R.uniform(.21,.55),z)
+        elbow=(x+.34*dx,y+.61*h,z+.33*dz)
+        edge=(x+.46*dx,y+h*R.uniform(.68,1.01),z+.46*dz)
+        m.stem(start,elbow,.062*h,.037*h,c)
+        m.stem(elbow,edge,.038*h,.019*h,c)
+        t=(edge[0]+.032*dx,edge[1]+.08*h,edge[2]+.032*dz)
+        m.stem(edge,t,.020*h,.012*h,tip)
+        if i%2==0:
+            m.stem(elbow,(elbow[0]+.05*dx,elbow[1]+.24*h,elbow[2]-.20*dz),.031*h,.013*h,tip)
+def fan(m,x,y,z,h,a,palette):
+    ca,sa=math.cos(a),math.sin(a)
+    c,d,p=palette
+    def f(x2,y2,dz=0):return(x+ca*x2+sa*dz,y+y2,z+sa*x2-ca*dz)
+    for n in range(-4,5):
+        q=n/4
+        a1=f(q*h*.30,h*.46); a2=f(q*h*.62,h*(.90-.21*abs(q)))
+        m.stem(f(0,0),a1,h*.025,h*.014,d,4)
+        m.stem(a1,a2,h*.018,h*.008,p if n%2 else c,4)
+        if n<4:
+            q2=(n+1)/4
+            for level in (.55,.76):
+                y1=level*h*(1-.10*abs(q))
+                y2=level*h*(1-.10*abs(q2))
+                m.stem(f(q*.59*h*level,y1),f(q2*.59*h*level,y2),h*.011,h*.009,c,4)
+def sponge(m,x,y,z,h,c,inner):
+    n=8; p=len(m.v)
+    for dy,r in [(0,.18*h),(.71*h,.30*h),(.97*h,.31*h),(h,.26*h),(.84*h,.18*h),(.64*h,.14*h)]:
+        for i in range(n):
+            a=TAU*i/n
+            m.vertex((x+math.cos(a)*r+.09*dy,y+dy,z+math.sin(a)*r))
+    for j in range(5):
+        for i in range(n):
+            a=p+j*n; q=(i+1)%n
+            m.face([a+i,a+n+i,a+n+q,a+q],c if j<3 else inner)
+    m.face([p+5*n+i for i in range(n-1,-1,-1)],inner)
+pink=('ef856a','ad5b52','f5a77e')
+berry=('dd7daf','a46193','f0a0ca')
+yellow=('f5c06d','ad824f','f7cf8c')
+cool=('5bafad','398f94','8bc8ba')
+# Framing beds stick to edges: the continuous central lane stays low and uncluttered.
+plantations=[
+ (-7,10,1.72,1.29,1.27,pink),(-10,7.4,2.15,1.8,1.17,yellow),(-13,5,3,2,2.0,pink),(-15,3.5,2.15,1.4,1.38,yellow),
+ (8.1,8.8,1.77,1.29,1.16,yellow),(11,7.3,2.04,1.90,1.35,pink),(14,5,3.3,2.3,1.96,cool),
+ (-8,2.4,1.97,1.40,1.14,berry),(-10.5,-.5,2.55,1.49,1.72,berry),(-13,-3.7,2.77,1.89,1.79,yellow),
+ (7.80,.3,1.50,1.67,1.34,berry),(10.3,-2.2,2.28,1.95,1.92,pink),(13.4,-4.5,3.2,2.45,1.71,cool),
+ (-7.9,-6.8,1.53,1.12,1.28,pink),(-13,-8,2.7,1.85,1.41,berry),(8,-8,1.70,1.38,1.22,yellow),(11,-10,2.2,1.55,1.65,pink),
+ (-10,-11.2,1.90,1.39,1.40,berry),(-15,-13.5,2.71,1.98,1.4,cool),(12.6,-13.1,2.15,1.68,1.52,berry),
+ (-9,-23.3,2.75,1.35,1.01,cool),(-15.9,-22.8,2.25,1.52,1.39,berry),(15,-22.9,2.8,1.7,1.3,cool)]
+for i,(x,z,w,d,h,pal) in enumerate(plantations):
+    y=stone_at(x,z,w,d,h,stone if z>=-9 else dark)
+    if i%3:coral(reef,x+.1*w,y-.08,z-.12*d,R.uniform(1.04,1.54),pal,i%4-1.5)
+    else:fan(reef,x+.1*w,y-.07,z-.12*d,R.uniform(1.34,2.04),i*.7,pal)
+    for p in range(2):
+        y2=floor(z+.64*d)-.02
+        sponge(reef,x+(-.40+.24*p)*w,y2,z+.64*d,R.uniform(.50,.88),pal[1],pal[0])
+for _ in range(130):
+    x=R.uniform(-28,28); z=R.uniform(-25,24)
+    if abs(x)<5.8 and z<13:continue
+    if z<-15 and abs(x)<16:continue
+    y=floor(z)-.11
+    w=R.uniform(.14,.46)
+    reef.column(x,y,z,[(0,w,w*.75,0,0),(.17*w,w,w,0,0),(.64*w,w*.55,w*.52,w*.19,0)],['92a58d','aeb199','b8b499'],n=5)
+# Outer silhouettes stay beyond existing exploration corridors.
+for side in (-1,1):
+    for z in range(-29,26,5):
+        x=side*R.uniform(28.5,32.5)
+        y=floor(z)-.85
+        terrace(reef,x,y,z,R.uniform(2.2,5.0),R.uniform(2.9,5.1),R.uniform(1.7,4.5),crag)
+for x in range(-27,28,6):
+    z=R.uniform(-31.5,-28.9)
+    terrace(reef,x,floor(z)-.55,z,R.uniform(3.2,5.3),R.uniform(2.5,4.1),R.uniform(3.2,6.4),dark)
+reef.export('reef-gardens')
+
+gate=Mesh()
+# Fossil limestone opening, with a scalloped underside and warmer corals.
+for side in (-1,1):
+    x=side*3.36
+    gate.column(x,-2.35,0,[(0,1.25,1.2,0,0),(1.15,1.12,1.08,0,0),
+       (2.45,.96,.98,0,0),(3.05,.91,.91,0,0),(3.42,.84,.93,-.12*side,0),
+       (4.31,.81,.83,-.17*side,-.04),(5.55,.73,.78,-.12*side,0),
+       (6.45,.82,.81,-.23*side,0),(7.95,.86,.82,-.45*side,0)],
+       ['6e9893','b5bf9c','9eb4a0','cad0ad','8eaaa3','b2c2ac','99afa1','c1c6a6'],n=9)
+    for i in range(3):
+        coral(gate,x+side*(.28+.35*i),-1.7+i*.16,.69+.09*i,.67+i*.10,pink if side<0 else yellow,i*.7)
+span=[(-3.75,5.30,5.95),(-3.05,4.26,6),(-2.31,4.55,6.13),(-1.3,4.89,6.30),(0,5.00,6.18),
+      (1.18,4.90,6.29),(2.2,4.57,6.09),(3.1,4.31,6.01),(3.84,5.30,5.76)]
+for i,(a,b) in enumerate(zip(span,span[1:])):
+    x,l,h=a; xx,ll,hh=b
+    for z,tint in [(.70,'bac9ae'),(-.67,'98b6a8')]:
+        gate.polygon([(x,l,z),(xx,ll,z),(xx,hh,z),(x,h,z)],mix(tint,'9dbeae',i%3*.13))
+        gate.polygon([(x,l+.23,z+.02),(xx,ll+.23,z+.02),(xx,ll+.37,z+.02),(x,l+.37,z+.02)],'c7c4a4') if z>0 else None
+    gate.polygon([(x,l,.70),(xx,ll,.70),(xx,ll,-.67),(x,l,-.67)],'819f97')
+    gate.polygon([(x,h,.70),(xx,hh,.70),(xx,hh,-.67),(x,h,-.67)],'c2cbb3')
+for x,y in [(-2.51,6.08),(-1.31,6.24),(1.3,6.24),(2.38,6.04)]:
+    fan(gate,x,y-.06,.03,.65,x*.9,berry if x<0 else cool)
+gate.export('reef-coral-gate')
+
+wreck=Mesh()
+# Upright collision remains the existing cockpit volume. Shape a stripped,
+# washed-up fuselage around it, with angular ribs and a broken tail throat.
+def fuselage(m, stations):
+    n=12;p=len(m.v)
+    for z,y,rx,ry in stations:
+        for i in range(n):
+            a=TAU*i/n
+            m.vertex((math.cos(a)*rx,y+math.sin(a)*ry,z))
+    colors=['838c85','a49c87','a9a38b','736c66','5d625d','96907d']
+    for j in range(len(stations)-1):
+        for i in range(n):
+            k=(i+1)%n; a=p+j*n
+            m.face([a+i,a+k,a+n+k,a+n+i],'b47c57' if i in (0,5,6,11) and j in (2,3) else colors[(i+j)%len(colors)])
+    for j in (0,len(stations)-1):
+        a=p+j*n
+        m.face([a+i for i in range(n)],'4b6665')
+fuselage(wreck,[(-2.57,.84,.57,.42),(-1.96,1.05,1.18,.80),(-.95,1.14,1.59,1.04),(.55,1.21,1.48,1.06),(1.65,1.10,1.02,.85),(2.24,.90,.56,.52)])
+for side in (-1,1):
+    # Dark cockpit windows and framing seams.
+    for z in (-1.07,-.24,.57,1.13):
+        x=side*(1.55 if z<.8 else 1.27)
+        top=2.23 if z<.8 else 2.02
+        wreck.polygon([(x*.99,1.49,z-.28),(x*.96,1.46,z+.26),(x*.61,top,z+.22),(x*.64,top,z-.28)],'2d5860')
+        wreck.stem((x*.94,1.46,z-.29),(x*.62,top+.035,z-.29),.035,.022,'b19f7c',5)
+    pts=[(side*1.4,.74,-.4),(side*3.7,.45,-1.3),(side*4.6,.21,-2.2),(side*2.55,.42,-2.2),(side*1.14,.64,-1.61)]
+    wreck.polygon(pts,'768b80')
+    wreck.polygon([(x,y+.062,z) for x,y,z in pts[::-1]],'94a38c')
+    for z in (-1.72,-.9,.1):
+        wreck.stem((side*.54,.24,z),(side*1.31,.22,z),.075,.055,'75806b')
+    for z in (-.92,-.36,.2,.77):
+        wreck.stem((side*1.45,.42,z),(side*1.40,.38,z+.22),.035,.03,'bba477')
+wreck.box(0,.87,2.22,.74,.49,.11,'375452')
+wreck.export('reef-wreck')
+
+trench=Mesh()
+# Detached sheet-metal wing and an opposing limestone shoulder make the deep
+# landmarks tell apart even through fog. Keep every geyser's base free.
+for x,z,w,d,h in [(-22,-23,3.7,2.65,.61),(-20,-26.1,3.2,1.1,2.39),(-25,-22,2.8,3,5.0),(-18,-25.9,3.0,2.1,4.8),(-15.7,-26,2.1,1.9,5.7),
+                   (20,-22,3.0,2.45,2.32),(24,-22.6,4,2.4,3.0),(17.1,-26,3.0,2.5,3.7)]:
+    terrace(trench,x,floor(z)-.45,z,w,d,h,dark)
+for x,z in [(-20.9,-22.5),(-23.1,-21.9),(-20,-24.4),(-17.1,-25.1),(21.4,-22.3)]:
+    for i in range(5):
+        sponge(trench,x+i*.43,floor(z)-.04,z+.1*i,.46+.16*(i%3),'688bae','436c8e')
+for i in range(7):
+    x=-5.8+i*.41; z=-24.7+R.uniform(-.5,.5)
+    trench.box(x,floor(z)+.14,z,.37,.29,.57,'7e9787')
+trench.polygon([(-7,-17.23,-24.45),(-2.0,-16.93,-24.85),(-.8,-16.48,-23.31),(-3.4,-16.82,-22.73),(-6.04,-17.12,-23.44)],'9baa99')
+for i in range(4):
+    x=-6+i*1.05
+    trench.stem((x,-17.18,-24.6),(x+.20,-16.85,-23.8),.039,.028,'bca176')
+# Continuous overhead shelf with enough room to swim underneath. The
+# matching authored collider spans only the visible heavy slab, not below it.
+arches=[(-25.8,-14.66,-11.96),(-24.65,-13.08,-11.69),(-23.05,-12.98,-11.46),(-21.66,-13.03,-11.30),(-20.14,-12.93,-11.49),(-18.62,-13.29,-11.92),(-17.27,-14.46,-12.85)]
+for i,(a,b) in enumerate(zip(arches,arches[1:])):
+    x,l,h=a
+    xx,ll,hh=b
+    z1=-21.8+(i%3)*.09
+    z2=-24.7+(i%2)*.12
+    trench.polygon([(x,l,z1),(xx,ll,z1),(xx,hh,z1),(x,h,z1)],crag[i%len(crag)])
+    trench.polygon([(x,l,z2),(xx,ll,z2),(xx,hh,z2),(x,h,z2)],dark[i%len(dark)])
+    trench.polygon([(x,l,z1),(xx,ll,z1),(xx,ll,z2),(x,l,z2)],'516c79')
+    trench.polygon([(x,h,z1),(xx,hh,z1),(xx,hh,z2),(x,h,z2)],'8fa8a4')
+    trench.polygon([(x,l+.44,z1+.016),(xx,ll+.44,z1+.016),(xx,ll+.68,z1+.016),(x,l+.68,z1+.016)],'a6b7a4')
+for x,y,z in [(-24.0,-11.55,-22.82),(-21.1,-11.35,-23.45),(-18.7,-11.95,-22.6)]:
+    fan(trench,x,y-.11,z,.85,.4,cool)
+trench.export('reef-bluewater')
+rock=Mesh()
+for x,z,w,d,h in [(-1.03,0,.82,.64,1.73),(.03,-.044,.87,.65,1.76),(1.08,-.07,.76,.58,1.66)]:
+    terrace(rock,x,-.05,z,w,d,h,crag,n=7)
+for x,z in [(-.87,.28),(.63,.31),(1.40,.12)]:
+    sponge(rock,x,1.22,z,.28,'859cab','577383')
+rock.export('reef-limestone-wall')
+
+# Reuse the exact approved wall fin topology, detached from its wall coordinate
+# system, with the same footprint class as the previous wearable.
+src=ROOT.parent/'shop_art'/'build_dive_shop.py'
+tree=ast.parse(src.read_text(encoding='utf8'))
+selected=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='display_fin')
+kit=Mesh()
+material_names={}
+def fin_mat(c):
+    if c not in material_names:material_names[c]=bpy.data.materials.new(c)
+    return material_names[c]
+def fin_finish(o,c):
+    o.data.materials.append(fin_mat(c))
+    return o
+def fin_box(x,y,z,w,h,d,c,a=0):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=(x,-z,y))
+    o=bpy.context.object; o.dimensions=(w,d,h)
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    return fin_finish(o,c)
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.object.delete(use_global=False)
+ns={'math':math,'bpy':bpy,'mat':fin_mat,'finish':fin_finish,'box':fin_box}
+exec(compile(ast.Module(body=[selected],type_ignores=[]),str(src),'exec'),ns)
+ns['display_fin'](0,'4e9eb9','74afc4')
+# Reuse the closed molded blade unchanged in topology. Its display pocket
+# was built for a peg, so give the wearable an open heel and a shoe-shaped cup.
+blade=bpy.context.scene.objects.get('Closed molded fin blade')
+if blade is None:
+    raise RuntimeError('The approved Dive Shop blade could not be found')
+for v in blade.data.vertices:
+    x,yy,yy2=blade.matrix_world@v.co
+    kit.vertex((-yy*.52*.81,(5.650-x)*.69*.85-.020,(2.43-yy2)*.59*.76+.062))
+for p in blade.data.polygons:
+    c=blade.data.materials[p.material_index].name.split('.')[0]
+    kit.face(list(p.vertices),c)
+# Sole, open heel sidewalls, toe hood and adjustable rear strap all align to
+# the authored neutral ankle skin (shoe x +/- .076, y 0...047, z -.122...+.103).
+rubber='24494d'; edge='2b5866'; trim='6294a0'; footbed='365863'
+def shoe_row(z,w,bottom,side,top):
+    return [(-w,bottom,z),(w,bottom,z),(w,side,z),(w*.76,top,z),
+            (-w*.76,top,z),(-w,side,z)]
+rows=[
+    shoe_row(-.122,.070,-.026,.019,.032),
+    shoe_row(-.093,.076,-.029,.029,.045),
+    shoe_row(-.025,.080,-.028,.030,.054),
+    shoe_row(.051,.080,-.025,.038,.056),
+    shoe_row(.096,.079,-.025,.041,.056),
+    shoe_row(.122,.072,-.022,.036,.049),
+    shoe_row(.146,.059,-.019,.017,.031),
+]
+for i,(a,b) in enumerate(zip(rows,rows[1:])):
+    for span,tint in [(0,footbed),(1,rubber),(2,edge),(4,edge),(5,rubber)]:
+        k=span; l=(k+1)%6
+        kit.polygon([a[k],a[l],b[l],b[k]],tint)
+    if i>=3:
+        kit.polygon([a[3],a[4],b[4],b[3]],edge if i==3 else rubber)
+kit.polygon(list(reversed(rows[-1])),rubber)
+for side in (-1,1):
+    # Rim, hinge and a raised heel band physically join the sole.
+    for a,b in zip(rows[:5],rows[1:5]):
+        ia=2 if side>0 else 5
+        kit.stem(a[ia],b[ia],.006,.006,trim,5)
+    kit.box(side*.078,.028,-.057,.022,.036,.046,rubber)
+    kit.box(side*.090,.029,-.058,.012,.025,.022,trim)
+    kit.stem((side*.075,.029,-.071),(side*.071,.042,-.113),.011,.009,edge,6)
+    kit.stem((side*.071,.042,-.113),(side*.054,.043,-.130),.009,.009,edge,6)
+kit.stem((-.055,.043,-.130),(.055,.043,-.130),.010,.010,edge,6)
+kit.export('molded-dive-fin')

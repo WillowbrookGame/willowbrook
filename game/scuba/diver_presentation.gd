@@ -1,8 +1,10 @@
 extends RefCounted
 ## Shared reef diver presentation, used for the player and visual-only remote divers.
-const TANK=preload("res://game/town_assets/scuba-starter/twin-scuba-tank-rig.glb")
-const FIN_LEFT=preload("res://game/town_assets/scuba-starter/dive-fin-left.glb")
-const FIN_RIGHT=preload("res://game/town_assets/scuba-starter/dive-fin-right.glb")
+const TANK=preload("res://game/scuba/rigs/reef-twin-tank.glb")
+const REGULATOR=preload("res://game/scuba/rigs/mouth-regulator.glb")
+const HOSE=preload("res://game/scuba/dive_hose.gd")
+const BREATH=preload("res://game/scuba/regulator_bubbles.gd")
+const FIN_FIT=preload("res://game/scuba/dive_fin_fit.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const SWIM=preload("res://game/scuba/animation/swim_animation.gd")
 
@@ -27,21 +29,27 @@ static func fit(avatar: Node3D) -> AnimationPlayer:
 	# turn that face out toward -Z and put the thin harness side against the back.
 	var tank:=TANK.instantiate() as Node3D
 	tank.name="DiveTanks"
-	var tank_fit:=Transform3D(Basis(Vector3.UP,PI).scaled(Vector3.ONE*.34),Vector3(0,.118,-.201))
+	var tank_fit:=Transform3D(Basis(Vector3.UP,PI).scaled(Vector3.ONE*.34),Vector3(0,.054,-.234))
 	SWIM.attach_wearable(avatar,tank,"torso",tank_fit)
-	# Each original fin has a heel pocket at -Z and its long blade in +Z.
-	# Keep a leg socket fallback for an original rig, e.g. a missing optional asset.
-	var skeleton: Skeleton3D
-	for child: Node in avatar.find_children("*","Skeleton3D",true,false):
-		skeleton=child as Skeleton3D
-		break
-	var foot_socket := "ankle-" if skeleton!=null and SWIM.has_flutter(skeleton) else "leg-"
-	var left:=FIN_LEFT.instantiate() as Node3D
-	left.name="LeftDiveFin"
-	SWIM.attach_wearable(avatar,left,foot_socket+"left",Transform3D(Basis.IDENTITY.scaled(Vector3(.81,.85,.76)),Vector3(.107,-.02,.112)))
-	var right:=FIN_RIGHT.instantiate() as Node3D
-	right.name="RightDiveFin"
-	SWIM.attach_wearable(avatar,right,foot_socket+"right",Transform3D(Basis.IDENTITY.scaled(Vector3(.81,.85,.76)),Vector3(-.107,-.02,.112)))
+	FIN_FIT.attach(avatar)
+	var mouth:=REGULATOR.instantiate() as Node3D
+	mouth.name="MouthRegulator"
+	# The shared face plane is at z=.16. Beards and the knight's faceplate
+	# project farther than the other heads, so seat the mouthpiece at their surface.
+	var id := str(avatar.get_meta("avatar_id",""))
+	var mouth_depth := float({"knight":.216,"male-b":.194,"male-g":.194,
+		"male-c":.175,"male-e":.166}.get(id,.159))
+	SWIM.attach_wearable(avatar,mouth,"head",Transform3D(Basis.IDENTITY,Vector3(0,.413,mouth_depth)))
+	if is_instance_valid(tank) and is_instance_valid(mouth):
+		var hose := HOSE.new()
+		hose.name="FlexibleDiveHose"
+		avatar.add_child(hose)
+		hose.setup(tank,mouth)
+	if is_instance_valid(mouth):
+		var bubbles := BREATH.new()
+		bubbles.name="RegulatorBubbles"
+		avatar.add_child(bubbles)
+		bubbles.setup(mouth)
 	for mesh: Node in avatar.find_children("*","GeometryInstance3D",true,false):
 		(mesh as GeometryInstance3D).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return swim
