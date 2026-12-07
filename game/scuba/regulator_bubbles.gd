@@ -54,7 +54,9 @@ func _process(delta: float) -> void:
 		_phase -= BREATH_PERIOD
 		_puff = 0
 	while _puff < PUFF_AT.size() and _phase >= PUFF_AT[_puff]:
-		_release(-1.0 if _puff % 2 == 0 else 1.0, .043 if _puff == 1 else 0.0)
+		var side := -1.0 if _puff % 2 == 0 else 1.0
+		_release(side, .043 if _puff == 1 else 0.0)
+		_release(-side, 0.0, true)
 		_puff += 1
 	var count := 0
 	for i in CAPACITY:
@@ -74,11 +76,12 @@ func _position_at(i: int, t: float) -> Vector3:
 	p.z += .031*sin(t*5.5+i*.7)*t
 	return p
 
-func _release(side: float, larger: float) -> void:
+func _release(side: float, larger: float, accent := false) -> void:
 	var i := _cursor
 	_cursor = (_cursor+1)%CAPACITY
 	_age[i] = 0.0
 	_ttl[i] = _rng.randf_range(2.10,2.30)
-	_radius[i] = _rng.randf_range(.032,.058)+larger*.45
+	_radius[i] = _rng.randf_range(.021,.043) if accent else _rng.randf_range(.032,.058)+larger*.45
 	_birth[i] = _mouth.to_global(Vector3(side*.034,-.033,.057))
-	_kick[i] = _mouth.global_basis.orthonormalized()*Vector3(side*_rng.randf_range(.06,.18),0.0,.12)
+	var spread := _rng.randf_range(.19,.32) if accent else _rng.randf_range(.06,.18)
+	_kick[i] = _mouth.global_basis.orthonormalized()*Vector3(side*spread,.02 if accent else 0.0,.12)
