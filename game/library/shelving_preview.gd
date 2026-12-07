@@ -85,10 +85,7 @@ func setup(owner_room: Node3D, session: Node = null) -> void:
 	_progress.add_theme_color_override("font_outline_color",Color("#302d29"))
 	_progress.add_theme_constant_override("outline_size",6)
 	room.hud.add_child(_progress)
-	for prefix in ["Left","Right"]:
-		var bookcase := room.art.get_node(prefix+"BackBookcase") as Node3D
-		for i in range(11,15):
-			(bookcase.get_node(prefix+"Book"+str(i)) as Node3D).hide()
+
 	_fill_cart()
 
 func _tag(words: String, at: Vector3, color: Color, badge := -1) -> Label3D:

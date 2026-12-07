@@ -119,6 +119,66 @@ for x,a in [(-.27,.04),(.05,-.04)]:
     box(x,1.132,-.44,.32,.055,.29,cream,a)
     for z in [-.53,-.47,-.41,-.35]:
         box(x,1.161,z,.23,.003,.008,'ae967b',a)
+# Book cases share the original 2.4m x .70m footprint. The return-book
+# animations land on the center shelf (top 1.099), always clear of fixed books.
+book_colors = [rose,'536e80','766542','c08c4f','687448','855a60','3a6263','755547']
+page='eddbb5'
+def hardback(x,y,z,w,h,d,tint,pose):
+    def part(dx,dy,dz,pw,ph,pd,color):
+        c,s=math.cos(pose),math.sin(pose)
+        box(x+dx*c+dz*s,y+dy,z-dx*s+dz*c,pw,ph,pd,color,pose)
+    for edge in (-1,1):
+        part(edge*(w/2-.009),h/2,0,.018,h,d,tint)
+    part(0,h/2,-.006,w-.031,h-.035,d-.036,page)
+    part(0,h/2,d/2-.010,w-.011,h,.023,tint)
+    for band in (.11,.21,.78):
+        part(0,h*band,d/2+.003,w*.69,.010,.004,brass)
+    part(0,h*.58,d/2+.003,w*.55,.043,.004,dark)
+
+for cx,cz,face,is_back in [
+    (-3.8,-6.3,0,True), (3.8,-6.3,0,True),
+    (-8.3,-2.5,math.pi/2,False), (8.3,-2.5,-math.pi/2,False),
+]:
+    c,s=math.cos(face),math.sin(face)
+    def case_box(x,y,z,w,h,d,tint):
+        box(cx+x*c+z*s,y,cz-x*s+z*c,w,h,d,tint,face)
+    case_box(0,1.37,-.304,2.29,2.71,.08,dark)
+    for side in (-1,1):
+        case_box(side*1.15,1.40,0,.10,2.80,.70,oak)
+        case_box(side*1.15,1.39,.349,.073,2.77,.025,light)
+    case_box(0,2.76,0,2.40,.08,.70,oak)
+    case_box(0,.093,.06,2.31,.18,.58,teal)
+    for top in (.29,1.099,1.89):
+        case_box(0,top-.043,0,2.24,.086,.70,oak)
+        case_box(0,top-.020,.349,2.25,.040,.025,light)
+        clusters = [(-1.08,-.57),(.56,1.08)] if is_back and top==1.099 else [(-1.08,-.20),(.03,1.08)]
+        for left,right in clusters:
+            x=left
+            while x+.13 <= right:
+                width=min(rng.uniform(.10,.23),right-x)
+                depth=rng.uniform(.27,.35)
+                height=rng.uniform(.31,.54)
+                z=rng.uniform(.085,.153)
+                bx=x+width*.5
+                hardback(cx+bx*c+z*s,top,cz-bx*s+z*c,width,height,depth,rng.choice(book_colors),face)
+                x+=width+rng.uniform(.013,.037)
+
+# Closed reading-table books and a short circulation stack. Their bottom
+# covers touch the tabletops; page blocks and spines are separate geometry.
+def flat_book(x,y,z,w,d,h,tint,angle):
+    box(x,y+.010,z,w,.020,d,tint,angle)
+    box(x,y+h-.010,z,w,.020,d,tint,angle)
+    box(x,y+.5*h,z,w-.04,h-.038,d-.048,page,angle)
+    box(x-w*.475*math.cos(angle),y+.5*h,z+w*.475*math.sin(angle),.032,h,d,tint,angle)
+    box(x,y+h+.003,z+.035,w*.56,.006,d*.39,brass,angle)
+    box(x,y+h+.008,z+.035,w*.47,.004,d*.29,dark,angle)
+
+for x,col,angle in [(-5,rose,.23),(5,teal,-.31)]:
+    flat_book(x-.19,.65,1.50,.40,.31,.062,col,angle)
+    flat_book(x+.19,.65,1.26,.25,.23,.044,'766542',-.38)
+flat_book(1.11,1.10,-.51,.43,.30,.071,teal,.09)
+flat_book(1.12,1.171,-.49,.38,.27,.062,rose,-.11)
+
 # Batch to a single vertex-colored surface in Blender.
 bpy.ops.object.select_all(action='SELECT')
 bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]

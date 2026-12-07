@@ -77,8 +77,37 @@ func run() -> void:
 		return
 	ck(not world.room.art.has_node("JobStations"),"Old route props still in preview")
 	ck(world.room.art.has_node("LibraryInteriorWoodwork"),"Library interior mesh is missing")
-	world.player.position = Vector3(0,.045,6.57)
-	await wait_frames()
+	for fixture in [world.room.art.get_node("LeftReadingPlant"),world.room.art.get_node("RightReadingPlant")]:
+		ck(fixture.has_node("NurseryPot") and fixture.has_node("NurseryFlowers") and not fixture.get_node("Model").visible,"Both planters use the new Nursery art")
+	for side in ["Left","Right"]:
+		var case_art := world.room.art.get_node(side+"BackBookcase") as Node3D
+		ck(not case_art.get_node("Model").visible and not case_art.get_node(side+"Book1").visible,"Old bookcase and floating display books must be hidden")
+	# Check the actual Blender surface under all six gameplay slots, not
+	# merely that the animation ends at its own configured target height.
+	var shelf_art := world.room.art.get_node("LibraryInteriorWoodwork").find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+	var faces := shelf_art.mesh.get_faces()
+	for case_pos: Vector3 in shift.CASES:
+		for slot in [-.33,0.0,.33]:
+			var base: Vector3 = case_pos + Vector3(slot,shift.SHELF_TOP,.115)
+			var supported := false
+			for i in range(0,faces.size(),3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(base+Vector3.UP*.030,Vector3.DOWN,shelf_art.to_global(faces[i]),shelf_art.to_global(faces[i+1]),shelf_art.to_global(faces[i+2]))
+				if hit is Vector3 and absf(hit.y-base.y)<.002:
+					supported = true
+					break
+			ck(supported,"Each return book must land on the wood shelf")
+	for z in [5.50,6.57]:
+		world.player.position = Vector3(0,.045,z)
+		await wait_frames()
+		for pitch in [-.48,0.0,.14]:
+			world.look_pitch = pitch
+			for step in range(13):
+				world.look_yaw = lerpf(-PI,PI,step/12.0)
+				world._update_camera(1.0/60.0)
+				ck(world.camera.global_position.z<6.82,"Camera must stay inside when orbiting by the closed door")
+	world.look_pitch = 0.0
+	world.look_yaw = 0.0
+	ck(world.player.test_move(world.player.global_transform,Vector3(0,0,.60)),"The player cannot walk through the closed door")
 	ck(world.room.interaction_prompt()=="Return to town","The new door must not replace the exit contact")
 	await capture_room(world,"library-entrance",Vector3(-2.9,2.4,4.0),Vector3(.3,1.7,6.9))
 	await capture_room(world,"library-overview",Vector3(0,2.9,6.7),Vector3(-.5,1.4,-5))
@@ -132,5 +161,10 @@ func run() -> void:
 		ck(world.profile.get_stars()==(18 if i<2 else 21),"Only the finished cart pays existing 3-Star rate")
 	ck(shift.batch==1 and shift.cart_books.size()==3,"Cart refilled after completion")
 	ck(PROFILE.new(FILE).get_stars()==21,"Reward persisted to isolated save")
-	if failures==0: print("PASS Library: ordinary native room and retired old shift; keyboard/controller/shared onscreen action; wrong shelf, animations, one durable batch reward, refill.")
+	world.player.position = Vector3(0,.045,6.57)
+	await wait_frames()
+	use_keyboard(world)
+	await create_timer(1.0).timeout
+	ck(not current_scene.indoor,"The closed Library door still returns the player to Town")
+	if failures==0: print("PASS Library: new plants, camera stays inside door, books contact shelves; native controls, animations, durable Stars, cart refill and exit to Town.")
 	quit(1 if failures else 0)
