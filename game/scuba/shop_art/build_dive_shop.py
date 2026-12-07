@@ -118,21 +118,59 @@ box(-5.72,.58,.85,.79,.17,2.88,coral)
 for z in (-.38,2.06):
     box(-5.58,.19,z,.88,.38,.13,navy)
 box(-6.00,.89,.85,.22,.69,3.06,oak)
-# Powder-coated storage and equipment rails: wetsuits drawn as contours, fins on peg hooks.
+# Wall display: paired open-heel dive fins, with a molded foot pocket and channeled blade.
+def display_fin(zz, blade_color, rib_color, side):
+    # Toe narrows at the pocket and flares into a broad, squared swim blade.
+    outline=[(-.105,0),(.105,0),(.12,-.17),(.159,-.28),(.215,-.65),
+             (.20,-.76),(.145,-.80),(-.145,-.80),(-.20,-.76),
+             (-.215,-.65),(-.159,-.28),(-.12,-.17)]
+    o=plate(outline,2.43,0,blade_color)
+    o.rotation_euler.z=math.pi/2
+    o.location=(5.65,-zz,0)
+    mod=o.modifiers.new('Blade thickness','SOLIDIFY'); mod.thickness=.038
+    bpy.context.view_layer.objects.active=o
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    # The dark pocket is scooped out at the heel, framed by a thick rubber rim.
+    box(5.613,2.30,zz,.079,.26,.227,'17343a')
+    count=12
+    verts=[]
+    for xx,wide,tall in [(5.568,.123,.124),(5.535,.084,.086),(5.583,.075,.075)]:
+        for i in range(count):
+            a=2*math.pi*i/count
+            verts.append((xx,-(zz+wide*math.cos(a)),2.337+tall*math.sin(a)))
+    faces=[]
+    for band in range(2):
+        for i in range(count):
+            j=(i+1)%count
+            k=band*count
+            faces.append((k+i,k+j,k+count+j,k+count+i))
+    m=bpy.data.meshes.new('Rubber heel cup')
+    m.from_pydata(verts,[],faces); m.update()
+    cup=bpy.data.objects.new('Rubber heel cup',m)
+    bpy.context.collection.objects.link(cup)
+    finish(cup,'213b41')
+    # A short adjustable strap hooks the fin over the display rail.
+    box(5.607,2.472,zz,.10,.028,.22,'213b41')
+    for edge in (-1,1):
+        box(5.594,2.435,zz+edge*.093,.049,.093,.032,'213b41')
+        box(5.571,2.410,zz+edge*.108,.022,.038,.042,'a6b6ac')
+        rail=[(edge*.071,-.245),(edge*.096,-.245),(edge*.181,-.749),
+              (edge*.150,-.766)]
+        o=plate(rail,2.43,0,'24494d')
+        o.rotation_euler.z=math.pi/2
+        o.location=(5.605,-zz,0)
+    for lane in (-1,0,1):
+        zz_rib=zz+lane*.054+side*.006
+        box(5.604,1.945,zz_rib,.021,.35,.018,rib_color)
+
 for z in (-2.70,-.74,1.22):
     box(5.99,2.02,z,.30,1.34,1.54,oak)
     box(5.831,2.02,z,.057,1.18,1.41,navy)
     box(5.781,2.48,z,.072,.071,1.25,brass)
-    for zz in (z-.34,z+.34):
+    for side in (-1,1):
+        zz=z+side*.34
         disc(5.71,2.47,zz,.035,.16,brass,8,'x')
-        fin=[(-.10,0),(.10,0),(.15,-.17),(.22,-.61),(.12,-.78),(-.12,-.78),(-.22,-.61),(-.15,-.17)]
-        o=plate(fin,2.42,0,coral if z>0 else jade)
-        o.rotation_euler.z=math.pi/2
-        o.location=(5.63,-zz,0)
-        mod=o.modifiers.new('Thickness','SOLIDIFY'); mod.thickness=.028
-        bpy.context.view_layer.objects.active=o
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-        box(5.595,1.82,zz,.013,.025,.32,brass)
+        display_fin(zz,coral if z>0 else '4e9eb9','df9881' if z>0 else '99d0da',side)
 # Porthole-like underwater illustrations on the waiting wall, mounted to backing.
 for z in (-2.5,1.1,3.15):
     disc(-6.028,2.55,z,.73,.18,aged,20,'x')
