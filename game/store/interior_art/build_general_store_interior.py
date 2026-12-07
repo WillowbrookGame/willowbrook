@@ -222,8 +222,6 @@ for x in (-.678,.678):
     box(handle,1.285,-.13,.107,.237,.037,dark)
     for h in (1.223,1.405): box(handle,h,-.173,.052,.041,.090,brass)
     box(handle,1.314,-.224,.046,.214,.034,brass)
-box(0,2.91,-.084,1.67,.33,.123,ink)
-box(0,2.91,-.155,1.56,.251,.034,green)
 mat=bpy.data.materials.new('Store finish palette')
 mat.use_nodes=True
 nodes=mat.node_tree.nodes

@@ -96,12 +96,6 @@ size = Vector3(2.4, 0.03, 0.75)
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7gxlw"]
 roughness = 0.94
 
-[sub_resource type="BoxMesh" id="BoxMesh_i6uq7"]
-size = Vector3(0.13, 0.02, 0.38)
-
-[sub_resource type="BoxMesh" id="BoxMesh_8hwo5"]
-size = Vector3(0.32, 0.02, 0.32)
-
 [sub_resource type="BoxShape3D" id="BoxShape3D_nt7on"]
 size = Vector3(2.5, 1.16, 2.3)
 
@@ -379,16 +373,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.017, 6.4)
 material_override = SubResource("StandardMaterial3D_mbum6")
 mesh = SubResource("BoxMesh_m405e")
 
-[node name="ExitArrow" type="MeshInstance3D" parent="ExitMat" unique_id=2024807418]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.022999998, -0.119999886)
-material_override = SubResource("StandardMaterial3D_7gxlw")
-mesh = SubResource("BoxMesh_i6uq7")
-
-[node name="ExitArrowTip" type="MeshInstance3D" parent="ExitMat" unique_id=1431120797]
-transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, 0, 0.024999999, 0.17000008)
-material_override = SubResource("StandardMaterial3D_7gxlw")
-mesh = SubResource("BoxMesh_8hwo5")
-
 [node name="CheckoutCounter" type="Node3D" parent="." unique_id=543657871]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -3.6)
 
@@ -580,14 +564,6 @@ collision_mask = 0
 
 [node name="BoxCollision" type="CollisionShape3D" parent="ExitDoor/SolidBody"]
 shape = SubResource("BoxShape3D_storeexit")
-
-[node name="TownExitSign" type="Label3D" parent="." unique_id=1395321982]
-position = Vector3(0, 2.914, 6.949)
-rotation = Vector3(0, 3.1415927, 0)
-text = "EXIT TO TOWN"
-font_size = 38
-pixel_size = 0.0044
-outline_size = 0
 
 [node name="JobStations" type="Node3D" parent="." unique_id=1241789224]
 
