@@ -75,8 +75,9 @@ func setup(owner_room: Node3D, session: Node = null) -> void:
 	collider.shape = shape
 	solid.add_child(collider)
 	progress_tag = _tag("RETURN CART",CART+Vector3(0,.75,.334),Color("#476c5a"))
-	case_tags.append(_tag("STORIES",CASES[0]+Vector3(0,2.55,.56),TINTS[0],0))
-	case_tags.append(_tag("NATURE",CASES[1]+Vector3(0,2.55,.56),TINTS[1],1))
+	# The back of each plaque sits against the Blender bookcase header.
+	for kind in NAMES.size():
+		case_tags.append(_tag(NAMES[kind].to_upper(),CASES[kind]+Vector3(0,2.95,.4775),TINTS[kind],kind))
 	_progress = Label.new()
 	_progress.name = "ShelvingStatus"
 	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -85,16 +86,13 @@ func setup(owner_room: Node3D, session: Node = null) -> void:
 	_progress.add_theme_color_override("font_outline_color",Color("#302d29"))
 	_progress.add_theme_constant_override("outline_size",6)
 	room.hud.add_child(_progress)
-	for prefix in ["Left","Right"]:
-		var bookcase := room.art.get_node(prefix+"BackBookcase") as Node3D
-		for i in range(11,15):
-			(bookcase.get_node(prefix+"Book"+str(i)) as Node3D).hide()
+
 	_fill_cart()
 
 func _tag(words: String, at: Vector3, color: Color, badge := -1) -> Label3D:
 	var board := MeshInstance3D.new()
 	var plate := BoxMesh.new()
-	plate.size = Vector3(1.30,.24,.045) if badge >= 0 else Vector3(.94,.17,.04)
+	plate.size = Vector3(1.30,.20,.045) if badge >= 0 else Vector3(.94,.17,.04)
 	board.mesh = plate
 	var matte := StandardMaterial3D.new()
 	matte.albedo_color = color

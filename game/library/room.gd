@@ -9,6 +9,9 @@ var course_index := 0
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
+	# The spawn faces inward. Start inside the doorway before physics can
+	# shorten the boom, then let the normal camera open up as space allows.
+	room_host.camera_tight = true
 	var account := _account()
 	if not OS.has_feature("web") or (account != null and account.library_shelving_available()):
 		if is_instance_valid(job_art):
