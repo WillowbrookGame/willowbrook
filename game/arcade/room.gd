@@ -2,6 +2,8 @@ extends Node3D
 
 const LAYOUT := preload("res://game/arcade/room_layout.tscn")
 
+const INTERIOR := preload("res://game/arcade/interior_art/arcade_interior.gd")
+
 var host: Node3D
 var player: CharacterBody3D
 var menu: Control
@@ -19,6 +21,7 @@ var browser_failed_id := ""
 func setup(_room_id: String, owner_map: Node3D, walker: CharacterBody3D, hud: CanvasLayer) -> void:
 	host = owner_map
 	player = walker
+	if "camera_tight" in host: host.camera_tight = true
 	_build_room()
 	if OS.has_feature("web"):
 		browser_close_cb = JavaScriptBridge.create_callback(_browser_closed)
@@ -151,8 +154,15 @@ func _target() -> Dictionary:
 
 
 func _build_room() -> void:
+	var lighting := WorldEnvironment.new()
+	lighting.environment = Environment.new()
+	lighting.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	lighting.environment.ambient_light_color = Color("#f8f2ff")
+	lighting.environment.ambient_light_energy = .83
+	add_child(lighting)
 	layout = LAYOUT.instantiate()
 	add_child(layout)
+	INTERIOR.dress(layout)
 	exit_marker = layout.get_node("ExitMarker")
 	for cabinet: Node3D in layout.get_node("Cabinets").get_children():
 		var marker := cabinet.get_node("InteractHere") as Marker3D
