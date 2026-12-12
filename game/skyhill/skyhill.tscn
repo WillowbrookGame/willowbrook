@@ -898,27 +898,38 @@ far = 625.0
 
 [node name="Top" type="VBoxContainer" parent="HUD"]
 script = ExtResource("panel")
-theme_override_constants/separation = 2
-anchors_preset = 10
-anchor_right = 1.0
+theme_override_constants/separation = 4
 offset_left = 26.0
 offset_top = 22.0
-offset_right = -26.0
-grow_horizontal = 2
+offset_right = 394.0
 mouse_filter = 2
 
-[node name="Title" type="Label" parent="HUD/Top"]
-theme_override_colors/font_outline_color = Color(0.09, 0.19, 0.18, 1)
+[node name="Header" type="HBoxContainer" parent="HUD/Top"]
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Badge" type="Control" parent="HUD/Top/Header"]
+custom_minimum_size = Vector2(27, 0)
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="HUD/Top/Header"]
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.91, 0.67, 1)
-theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 21
 text = "Skyhill Park"
+autowrap_mode = 3
+
+[node name="Altitude" type="Label" parent="HUD/Top/Header"]
+visible = false
+custom_minimum_size = Vector2(64, 0)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 2
 
 [node name="Instructions" type="Label" parent="HUD/Top"]
 theme_override_colors/font_outline_color = Color(0.09, 0.19, 0.18, 1)
 theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 16
-text = "A/D or Left/Right to steer. W descends, S climbs."
+text = "Walk over to the flight instructor."
 autowrap_mode = 3
 
 [node name="GoalStatus" type="Label" parent="HUD/Top"]

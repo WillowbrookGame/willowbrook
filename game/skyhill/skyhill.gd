@@ -11,6 +11,7 @@ var _pack_fall := PACK_FALL.new()
 var _pack_impact_left := 0.0
 var _park_notice := ""
 var _park_notice_left := 0.0
+var _leaving_deck := false
 var _free_roll := false
 var _free_destination := Vector3.INF
 var _look_control: WALK_LOOK
@@ -73,10 +74,11 @@ const FLIGHT_KEYS := [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_S, KEY_UP, K
 const CLIMB_ABOVE_LAUNCH := 4.0
 const FLIGHT_CEILING := PRESENCE.MAX_Y - 1.0
 const PAD_HINT := "Left stick steers. Up dives, down climbs."
-const KEY_HINT := "A/D steer   W dives   S climbs"
+const KEY_HINT := "A/D steer   •   W dives   •   S climbs"
 const TOUCH_HINT := "Drag to steer. Up dives, down climbs."
 
 @onready var launch: Marker3D = $Course/Launch
+@onready var _deck: StaticBody3D = $Scenery/Deck
 @onready var meadow: Marker3D = $Course/MeadowCenter
 @onready var landing_bounds: BoxShape3D = $Course/MeadowCenter/LandingArea/LandingBounds.shape
 @onready var lift_zone: WIND = $Course/WaterfallLift
@@ -605,20 +607,20 @@ func _refresh_deck_hud() -> void:
 	elif can_sit:
 		prompt.text = "Take a seat and enjoy the view."
 	elif can_launch and _armed_lesson >= 0:
-		prompt.text = LICENSE.LESSONS[_armed_lesson] + " is ready. " + _flight_controls()
+		prompt.text = LICENSE.LESSONS[_armed_lesson] + " is ready.\n" + _flight_controls()
 	elif can_launch and _license.licensed:
-		prompt.text = ("Free flight. Explore Skyhill and stay in bounds. " + _flight_controls()) if _own_glider else "Buy your own hang glider at the General Store."
-	elif can_talk:
-		prompt.text = "Talk to the flight instructor to start your next test."
+		prompt.text = "Ready for free flight.\n" + _flight_controls() if _own_glider else "Get a hang glider at the General Store."
 	elif _armed_lesson >= 0:
-		prompt.text = "Walk to the glider to start " + LICENSE.LESSONS[_armed_lesson] + "."
+		prompt.text = "Walk to the glider for " + LICENSE.LESSONS[_armed_lesson] + "."
+	elif can_talk:
+		prompt.text = "Talk to the instructor to practice." if _license.licensed else "Talk to the instructor to start a lesson."
 	elif _pack_selected:
 		var boost := "A" if _pad.device >= 0 else ("Boost" if _touch_seen else "Space")
 		prompt.text = "Hold %s to fly. Land at the upper station to enter the Academy." % boost
 	elif ride_up:
-		prompt.text = "Explore on foot or ride back to the launch deck."
+		prompt.text = "Explore on foot or ride back up."
 	elif _license.licensed:
-		prompt.text = "Walk to the glider whenever you want to fly."
+		prompt.text = "Walk to the glider for free flight." if _own_glider else "Get a hang glider at the General Store."
 	else:
 		prompt.text = "Walk over to the flight instructor."
 
@@ -708,6 +710,14 @@ func _return_to_town() -> void:
 		_returning_to_town = false
 		push_error("Couldn't return to Town: %s" % error_string(result))
 
+func _park_glider() -> void:
+	_leaving_deck = false
+	$Glider/RiderAnchor.hide()
+	$Glider/Harness.hide()
+	glider.global_transform = launch.global_transform
+	glider.reset_physics_interpolation()
+	glider.visible = not _license.licensed or _own_glider
+
 func _on_deck() -> void:
 	# Standalone web players have no Town store. Keep the school's loaner available.
 	_own_glider = (OS.has_feature("web") and not _town_visit) or PERSONAL_GEAR.owns(get_tree(),"hang_glider")
@@ -723,7 +733,6 @@ func _on_deck() -> void:
 	_pack_release = true
 	walker.collision_mask = 4
 	if is_instance_valid(_pack): _pack.hide()
-	$Glider.visible = not _license.licensed or _own_glider
 	atmosphere.reset_flight()
 	goals.set_route(-2)
 	landing_target.hide()
@@ -737,9 +746,7 @@ func _on_deck() -> void:
 	state = State.DECK
 	flight.reset(launch.global_position, launch.global_rotation.y)
 	walker.set_walking(true)
-	$Glider/RiderAnchor.hide()
-	$Glider/Harness.hide()
-	_glider_pose()
+	_park_glider()
 	_camera_pose(1.0)
 	_set_hud(_flight_controls(), "Launch")
 	if _walking_deck():
@@ -766,10 +773,13 @@ func _launch(lesson := -1) -> void:
 	$Glider/RiderAnchor.show()
 	$Glider/Harness.show()
 	var from := _personal_drop() if lesson < 0 and not walker.can_mount() else {}
+	_leaving_deck = from.is_empty() and lesson < 0 and _own_glider and _license.licensed
 	if from.is_empty():
 		flight.reset(launch.global_position + Vector3.UP * (1.0 if lesson == 0 else 0.0),launch.global_rotation.y)
 	else:
 		flight.reset(from.at,from.yaw)
+	_glider_pose()
+	glider.reset_physics_interpolation()
 	if is_instance_valid(_pack_button):
 		_pack_button.hide()
 		_kit_button.hide()
@@ -853,8 +863,8 @@ func _set_hud(label_text: String, button_text: String) -> void:
 	_active_lift = null
 	prompt.remove_theme_color_override("font_color")
 	prompt.text = label_text
-	action.text = _action_label(button_text)
-	action.show()
+	action.text = _action_label(button_text) if not button_text.is_empty() else ""
+	action.visible = not button_text.is_empty()
 	town_return.visible = _town_visit and _walking_deck()
 	walk_stick.visible = _walking_deck() and _touch_seen
 	town_return.text = _action_label("Back to Town", "B", "R")
@@ -947,19 +957,19 @@ func _final_glide_roll(ground: Dictionary, hard: bool) -> void:
 	state = State.LANDING
 	flight.begin_runout(contact,clear)
 	_glider_pose()
-	_set_hud("Touching down...","")
+	_set_hud("Touching down...", "Return to deck")
 
 func _finish_free_glide(at: Vector3, message: String) -> void:
 	_free_roll = false
 	_free_destination = Vector3.INF
 	atmosphere.reset_flight()
 	state = State.DECK
-	_personal_walk = true
-	glider.hide()
+	_personal_walk = _glide_ground(at, 1.0).get("collider") != _deck
+	_park_glider()
 	walker.set_walking(true)
 	walker.global_position = at
 	walker.body.global_rotation.y = flight.heading+PI
-	walker.collision_mask = PERSONAL_MASK
+	walker.collision_mask = PERSONAL_MASK if _personal_walk else 4
 	walker.floor_snap_length = .38
 	walker.reset_physics_interpolation()
 	_manual_view = true
@@ -971,6 +981,7 @@ func _finish_free_glide(at: Vector3, message: String) -> void:
 	_park_notice = message
 	_park_notice_left = 3.0
 	_set_hud(message,"")
+	_refresh_deck_hud()
 
 func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 	if _paused or _app_unfocused or _tab_hidden:
@@ -1030,9 +1041,15 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 	var owned_free := _attempt_lesson < 0 and _own_glider and _license.licensed
 	if owned_free:
 		var ground := _glide_ground(prev,12.0)
-		height = prev.y-ground.position.y-GROUND_CLEARANCE if not ground.is_empty() else INF
+		# The wheels start on the boards. Suppress the automatic landing flare
+		# only on the outbound roll, never on a later approach to this deck.
+		_leaving_deck = _leaving_deck and ground.get("collider") == _deck
+		height = INF if _leaving_deck or ground.is_empty() else prev.y - ground.position.y - GROUND_CLEARANCE
 	var climb_room := 1.0 - smoothstep(launch.global_position.y, launch.global_position.y + CLIMB_ABOVE_LAUNCH, prev.y)
 	var next := flight.advance(delta, steer, wind, height, pitch_input, climb_room, FLIGHT_CEILING)
+	if _leaving_deck:
+		next.y = maxf(next.y, launch.global_position.y)
+		flight.position = next
 	# Hysteresis keeps the audible cue from repeating as a pilot grazes the edge.
 	var rising: WIND = strongest if wind > (0.06 if strongest == _active_lift else 0.14) else null
 	if rising != _active_lift and rising != null and _cue.stream != null:
@@ -1067,8 +1084,8 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 			var contact := FLIGHT.classify_touchdown((prev.y - next.y) / delta,
 				lerpf(prev_pitch, flight.pitch, fraction), lerpf(prev_bank, flight.bank, fraction))
 			match contact:
-				FLIGHT.Touchdown.HARD: _crash(touchdown, "Hard landing! Ease off the dive before touching down.")
-				FLIGHT.Touchdown.TILTED: _crash(touchdown, "Wingtip down! Level the glider before touching down.")
+				FLIGHT.Touchdown.HARD: _crash(touchdown, "Hard landing! Ease up on the dive.")
+				FLIGHT.Touchdown.TILTED: _crash(touchdown, "Wingtip down! Keep both wings level.")
 				_:
 					_track_goals(prev, touchdown)
 					_land(touchdown)
@@ -1077,7 +1094,7 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 		_crash(prev.lerp(next, pole_fraction), "Windsock hit! Give the poles a little room.", (prev - next).normalized())
 		return
 	if not terrain.is_empty():
-		var message := "Windsock hit! Give the poles a little room." if terrain.collider.collision_layer == POLE_MASK else "Bump! Keep clear of the cliffs and land in the meadow."
+		var message := "Windsock hit! Give the poles a little room." if terrain.collider.collision_layer == POLE_MASK else "Bump! Steer clear of the cliffs."
 		_crash(terrain.position + (prev - next).normalized() * 0.35, message, terrain.normal)
 		return
 	if not _inside_flight_boundary(next):
@@ -1180,7 +1197,7 @@ func _flight_instructions() -> String:
 			ridge_lift: return controls + "\nHead for the lake. Circle there to climb."
 			west_lift: return controls + "\nCircle to climb, then cross to the west ridge."
 			lift_zone: return controls + "\nCircle, then descend toward the waterfall."
-	return controls + "\nValley tour • Catch all three lifts in one flight."
+	return controls + "\nValley Tour • Catch all three lifts."
 
 func _next_wind_field() -> WIND:
 	var index := _wind_fields.find(_last_lift)
@@ -1435,7 +1452,7 @@ func _open_instructor(copy: String, actions: Array, heading := "Skyhill Flight I
 	action.hide()
 	town_return.hide()
 	walk_stick.hide()
-	prompt.hide()
+	$HUD/Top.hide()
 	_release_walk_look()
 	_instructor.open(copy, actions, heading)
 
@@ -1444,7 +1461,7 @@ func _leave_instructor(clear_arm := true) -> void:
 		_armed_lesson = -1
 	landing_target.visible = _armed_lesson == 0
 	_instructor.panel.hide()
-	prompt.show()
+	$HUD/Top.show()
 	town_return.visible = _town_visit and state == State.DECK
 	_flight_keys.clear()
 	_clear_stick()
@@ -1496,13 +1513,13 @@ func _present_license() -> void:
 	walk_stick.hide()
 	action.hide()
 	town_return.hide()
-	prompt.hide()
+	$HUD/Top.hide()
 	_celebration.start(walker, camera, hud)
 	if not _celebration.active:
 		_open_license_dialogue()
 
 func _open_license_dialogue() -> void:
-	$Glider.visible = _own_glider
+	_park_glider()
 	var dialogue := INSTRUCTOR.licensed_dialogue(_own_glider,_arm_lesson,_leave_instructor)
 	_open_instructor(dialogue.copy,dialogue.actions)
 
