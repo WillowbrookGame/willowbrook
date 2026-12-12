@@ -1,6 +1,6 @@
 extends SceneTree
 const TOWN = preload("res://game/town_layout.gd")
-const STAGE := preload("res://game/starlight/stage_geometry.gd")
+const MOWING := preload("res://game/park/test_mowing_preview.gd")
 var current: Node3D
 const PARK_BIN := "TownLayout/TownScenery/VillageGreen/RecyclingBin"
 
@@ -22,27 +22,31 @@ func _run() -> void:
 	if not require(current.profile != null and current.town_progress != null,"Town didn't initialize the profile/Job Board"): return
 	if not await _check_recycling_bin(): return
 	var profile: RefCounted = current.profile
-	var checks := [
-		["town",Vector3(11,0,-24),Vector3(20,0,-27)],
-		["town",Vector3(18.5,0,47),Vector3(21.5,0,51)]
-	]
-	for row in checks:
-		var zone: String = row[0]
-		if zone != "town" and not await _door(zone): return
-		if not _task(zone,row[1]) or not _task(zone,row[2]): return
-		if zone != "town":
-			current.go_to_town()
-			await scene_changed
-			current = current_scene
-		if not require(is_same(current.profile,profile),"Scene change lost the persistent profile"): return
+	if not _task("town",Vector3(11,0,-24)) or not _task("town",Vector3(20,0,-27)): return
+	var garden: Node3D = current.town_progress.garden
+	current.player.position = garden.STAND + Vector3.UP*.04
+	for i in 16: await physics_frame
+	if not require(current._interaction_text()=="Pick up watering can","Garden needs the watering can"): return
+	current._interact()
+	if not require(garden.carried,"The garden did not hand over the can"): return
+	if not _task("town",Vector3(18.5,0,47)) or not _task("town",Vector3(21.5,0,51)): return
 	if not require(profile.get_stars()==3 and profile.starter_eligible(),"Completing the park and garden activities didn't pay and unlock hiring"): return
 
-	current.player.position = Vector3(24,.04,-26)
-	if not require(current._interaction_text().contains("Mayor"),"Mayor action missing, possibly shadowed by another interaction"): return
+	if not await _door("city_hall"): return
+	if not require(is_same(current.profile,profile),"City Hall lost the persistent profile"): return
+	current.player.position = Vector3(0,.04,-2.95)
+	for i in 20: await physics_frame
+	if not require(current._interaction_text()=="Talk to the Mayor","Mayor action missing at City Hall"): return
 	current._interact()
-	if not require(profile.memberships().has("park"),"Interacting with the Mayor did not hire player"): return
-	if not _shift(): return
-	if not require(profile.get_stars()==6,"Entry park job didn't pay 3 stars"): return
+	var hire := _find_button(current.room.fields,"Apply for park mowing")
+	if not require(hire!=null and not hire.disabled,"Park application missing"): return
+	hire.pressed.emit()
+	if not require(profile.memberships().has("park"),"Mayor did not hire player"): return
+	current.room.close_modal()
+	current.go_to_town()
+	await scene_changed
+	current = current_scene
+	if not require(await MOWING.complete_shift(current) and profile.get_stars()==11,"Entry mowing shift should pay 8 stars"): return
 
 	if not await _door("library"): return
 	current.player.position = Vector3(0,.04,1.2)
@@ -52,24 +56,23 @@ func _run() -> void:
 	if not require(ui.is_modal_open(),"Pressing E did not open Classes dialog"): return
 	# Credit test wallet only, then exercise the actual Classes UI for all tiers.
 	var costs := [50,120,200]
-	var rewards := [5,8,10]
+	var rewards := [10,13,15]
 	for i in range(3):
 		var cost: int = costs[i]
 		profile.change_stars(cost)
-		ui.course_index = profile.job_names().find("park")
+		ui.course_index = ui.JOBS.find("park")
 		ui._library_menu(false)
 		var button := _find_button(ui.fields,"Pay remaining %d stars" % cost)
 		if not require(button != null and not button.disabled,"Tier %d pay button unavailable" % (i+1)): return
 		button.pressed.emit()
-		if not require(profile.get_stars() == 6 and profile.work_reward("park") == rewards[i] and profile.work_reward("vet") == 3,"Tier %d tuition/pay was not applied just to this job" % (i+1)): return
+		if not require(profile.get_stars() == 11 and profile.work_reward("park") == rewards[i] and profile.work_reward("vet") == 3,"Tier %d tuition/pay was not applied just to this job" % (i+1)): return
 	ui.close_modal()
 	current.go_to_town()
 	await scene_changed
 	current = current_scene
-	if not _shift(): return
-	if not require(current.profile.get_stars()==16,"Post-education park shift didn't pay advertised 10 stars"): return
-	if not require(current.profile.get_stars()==16,"Unrelated Town tasks changed the saved wallet"): return
-	print("PASS: actual town and business scenes share profile; two starter routes, Mayor hiring and park shifts, Librarian UI purchases all tiers, top-tier shift pays 10")
+	if not require(is_same(current.profile,profile) and profile.get_stars()==11,"Tuition or travel changed the wallet"): return
+	if not require(await MOWING.complete_shift(current) and profile.get_stars()==26,"Top-tier mowing should pay 15 stars"): return
+	print("PASS: shared town profile, starter routes, City Hall hiring, Library tuition and four-lawn mowing payouts")
 	quit()
 
 func _check_recycling_bin() -> bool:
@@ -106,23 +109,6 @@ func _door(zone: String) -> bool:
 	current = current_scene
 	return require(current.current_zone_id()==zone,"Wrong room for "+zone)
 
-func _shift() -> bool:
-	current.player.position = Vector3(13,.04,-20)
-	if not require(current._interaction_text()=="Collect the cleanup basket","Missing park shift entry action"): return false
-	current._interact()
-	return _task("town",Vector3(12,0,-22)) and _task("town",Vector3(20,0,-22)) and _task("town",Vector3(20,0,-27))
-
-func _start_outdoor(id: String, employer: Vector3, station: Vector3, route: Array) -> bool:
-	current.player.position = employer + Vector3.UP*.04
-	current._interact()
-	if not require(current.profile.memberships().has(id),"Hiring proximity/action failed for "+id): return false
-	current.player.position = station + Vector3.UP*.04
-	current._interact()
-	if not require(current.profile.snapshot().work.get("name") == id,"Can't start shift "+id): return false
-	for task: Vector3 in route:
-		if not _task("town",task): return false
-	return require(current.profile.snapshot().work.is_empty(),"Shift did not finish "+id)
-
 func _task(zone: String, pos: Vector3) -> bool:
 	current.player.position = pos+Vector3.UP*.04
 	if zone == "town" and pos == Vector3(20,0,-27):
@@ -130,7 +116,7 @@ func _task(zone: String, pos: Vector3) -> bool:
 		var bin := current.get_node(PARK_BIN) as Node3D
 		var at := (bin.get_node("DropOffSpot") as Marker3D).global_position
 		var target: Vector3 = marker.get("position", Vector3.INF)
-		if not require(Vector2(target.x,target.z).is_equal_approx(Vector2(at.x,at.z)), "Both park routes must point to the permanent bin"): return false
+		if not require(Vector2(target.x,target.z).is_equal_approx(Vector2(at.x,at.z)), "Park cleanup must point to the permanent bin"): return false
 		current.town_progress._sync_marker()
 		if not require(current.town_progress._marker_label.is_visible_in_tree() and not current.town_progress._marker_ring.visible and not current.town_progress._park_props.has("recycling"), "Show just the prompt at the permanent bin"): return false
 	elif zone == "town" and pos in [Vector3(11,0,-24),Vector3(12,0,-22),Vector3(20,0,-22)]:

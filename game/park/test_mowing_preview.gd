@@ -145,12 +145,7 @@ func run() -> void:
 			var r: Rect2=entry[1][i]
 			var a: Array=rules[entry[0]][i]
 			ck(r.is_equal_approx(Rect2(a[0],a[1],a[2],a[3])),"Server layout matches the Town bounds")
-	for z: float in [-29.25,-28.75,-28.25,-27.75,-27.25,-26.75,-26.25,-25.83,-22.13,-21.65,-21.15,-20.65,-20.15,-19.65,-19.15,-18.65]:
-		for side in [0,1]:
-			var start:=6.25 if side==0 else 17.68
-			for i in 32:
-				var point:=Vector2(start+float(i)*.25,z)
-				job._sweep(point-Vector2(.20,0),point)
+	sweep_lawns(job)
 	await frames(2)
 	ck(job.terrain.ready() and job._completed,"All four checked after reaching individual coverage targets")
 	ck(job.terrain.cut[0]>0 and job.terrain.cut[1]>0 and job.terrain.cut[2]>0 and job.terrain.cut[3]>0,"Four independent counters")
@@ -165,3 +160,26 @@ func run() -> void:
 	ck(world.profile.get_stars()==18 and PROFILE.new(FILE).get_stars()==18,"One durable class-rate payout")
 	if errors==0: print("PASS Park: native Town, existing four lawns, moving mower, untouched starter/path, abandon, four-zone completion, and durable class payout.")
 	quit(1 if errors else 0)
+
+# Reuse the real mower, coverage thresholds and return action in progression tests.
+static func complete_shift(town: Node3D) -> bool:
+	var job: Node3D = town.mowing
+	town.player.position = job.START
+	for i in 16: await town.get_tree().physics_frame
+	if town._interaction_text() != "Take the mower": return false
+	town._interact()
+	if not job.pushing: return false
+	sweep_lawns(job)
+	for i in 2: await town.get_tree().physics_frame
+	if not job.terrain.ready() or town._interaction_text() != "Return mower": return false
+	town._interact()
+	return not job.pushing
+
+
+static func sweep_lawns(job: Node3D) -> void:
+	for z: float in [-29.25,-28.75,-28.25,-27.75,-27.25,-26.75,-26.25,-25.83,-22.13,-21.65,-21.15,-20.65,-20.15,-19.65,-19.15,-18.65]:
+		for side in [0,1]:
+			var start:=6.25 if side==0 else 17.68
+			for i in 32:
+				var point:=Vector2(start+float(i)*.25,z)
+				job._sweep(point-Vector2(.20,0),point)
