@@ -405,7 +405,8 @@ func _fit_town_hud() -> void:
 	_offline_stars.add_theme_font_size_override("font_size",roundi(15*s))
 	_offline_stars.offset_right=-12.0*s
 	_offline_stars.offset_left=-110.0*s
-	_offline_stars.offset_top=12.0*s
+	# The native Multiplayer button occupies the first row at top right.
+	_offline_stars.offset_top=maxf(62.0,62.0*s)
 	_notice.add_theme_font_size_override("font_size",roundi(15*s))
 	_notice.position = Vector2(12,weather_y+23.0)*s
 	_notice.size.x = whole_width

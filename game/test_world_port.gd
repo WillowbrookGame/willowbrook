@@ -51,7 +51,7 @@ func _run() -> void:
 	town._interact()
 	if not check(town.playground.ride.is_empty() and town.player.is_physics_processing(),"Couldn't get off the swing"):
 		return
-	for id: String in ["bank","vet","salon","store","cafe","library","arcade"]:
+	for id: String in ["bank","vet","salon","store","cafe","library","arcade","city_hall"]:
 		town = current_scene
 		var entrance: Vector3 = TOWN.BUSINESS_DOORS[id]
 		var side := -1.0 if id in ["store","cafe"] else 1.0
@@ -78,5 +78,10 @@ func _run() -> void:
 	await scene_changed
 	if not check(await _jump(current_scene,true),"Beach jump through touch button failed."):
 		return
-	print("PASS: 7 indoor doors and returns, town swing, all-zone keyboard and touch jumping")
+	current_scene.fishing_ui.wave_audio.stop()
+	# The dummy audio mixer runs in wall time, even with --fixed-fps.
+	if DisplayServer.get_name() == "headless": OS.delay_msec(100)
+	unload_current_scene()
+	await create_timer(.1).timeout
+	print("PASS: 8 indoor doors and returns, town swing, all-zone keyboard and touch jumping")
 	quit()
