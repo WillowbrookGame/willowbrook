@@ -7,6 +7,18 @@
 		<meta id="-gd-engine-icon" name="willowbrook-managed-favicon" content="true">
 		<link rel="icon" type="image/svg+xml" href="./willowbrook-favicon.svg" sizes="any">
 		<style>
+/* Browser surfaces mirror game/menu_style.tres; shared by the activity overlays. */
+:root {
+	--wb-panel: #174743;
+	--wb-edge: #428276;
+	--wb-face: #29635a;
+	--wb-hover: #387d6c;
+	--wb-down: #1f564f;
+	--wb-well: #103835;
+	--wb-text: #fffaf0;
+	--wb-title: #ffda88;
+	--wb-focus: #ffcc6b;
+}
 html, body, #canvas {
 	margin: 0;
 	padding: 0;
@@ -160,32 +172,33 @@ body {
 #signin-card {
 	position: relative; z-index: 4; width: min(100%, 350px); box-sizing: border-box;
 	margin: auto; padding: 23px 26px 24px; text-align: center;
-	border: 2px solid #cb935f; border-top: 8px solid #b56d48; border-radius: 25px;
-	background: #fff5dc; box-shadow: 0 14px 36px #142d3890, inset 0 0 0 3px #fffaf0;
-	color: #22453a; font: 1rem/1.3 system-ui, sans-serif;
+	border: 1px solid var(--wb-edge); border-radius: 18px;
+	background: var(--wb-panel); box-shadow: 0 14px 36px #09262470;
+	color: var(--wb-text); font: 1rem/1.3 system-ui, sans-serif;
 }
-#signin-card h1 { font-size: clamp(1.55rem, 4.6vw, 1.95rem); margin: .1rem 0 .25rem; letter-spacing: -.035em; line-height: 1.12; }
-#signin-card p { margin: .25rem 0 .95rem; color: #365348; }
+#signin-card h1 { color: var(--wb-title); font-size: clamp(1.55rem, 4.6vw, 1.95rem); margin: .1rem 0 .25rem; letter-spacing: -.035em; line-height: 1.12; }
+#signin-card p { margin: .25rem 0 .95rem; color: #c4e6da; }
 #signin-icon {
 	width: 50px; height: 50px; margin: 0 auto 7px; border-radius: 50%;
-	background: #dce8bf; display: grid; place-items: center;
+	background: #deeee3; display: grid; place-items: center;
 }
 #signin-icon svg { width: 34px; height: 34px; }
 #signin-form { display: grid; gap: 6px; text-align: left; }
 #signin-form label { font-weight: 700; margin-top: 4px; }
 #signin-form input {
-	width: 100%; min-height: 46px; padding: 10px 13px; border: 2px solid #b7bf96;
-	border-radius: 12px; box-sizing: border-box; background: #fffcf3; color: #133e33; font: inherit;
+	width: 100%; min-height: 46px; padding: 10px 13px; border: 1px solid #619a88;
+	border-radius: 12px; box-sizing: border-box; background: var(--wb-well); color: var(--wb-text); caret-color: var(--wb-focus); font: inherit;
 }
-#signin-form input::placeholder { color: #627464; }
+#signin-form input::placeholder { color: #bad3c7; }
 #signin-form button {
 	min-height: 48px; border-radius: 13px; border: 0; padding: 8px 14px; font: 700 1.075rem system-ui,sans-serif; cursor: pointer;
 }
-#signin-submit { background: #24644f; color: #fffaf2; margin-top: 10px; box-shadow: 0 3px 0 #134d3c; }
+#signin-submit { background: var(--wb-face); color: var(--wb-text); margin-top: 10px; box-shadow: inset 0 0 0 1px #64a697, 0 3px 0 #0f3833; }
 #signin-submit:disabled { opacity: .6; cursor: progress; }
-#signin-cancel, #signin-resume { background: #e7eac9; color: #25483a; }
-#signin-card :focus-visible { outline: 3px solid #a45328; outline-offset: 3px; }
-#signin-feedback { color: #643711; display: block; margin: .8rem 0 0; min-width: 0; overflow-wrap: anywhere; }
+#signin-cancel, #signin-resume { background: var(--wb-well); color: var(--wb-text); }
+#signin-card :focus-visible { outline: 3px solid var(--wb-focus); outline-offset: 3px; }
+#signin-card a { color: var(--wb-title); }
+#signin-feedback { color: #ffd3ab; display: block; margin: .8rem 0 0; min-width: 0; overflow-wrap: anywhere; }
 #signin-feedback:empty { display: none; }
 @media(max-height:520px) {
 	#status.is-signin { padding: 10px; }
@@ -196,28 +209,44 @@ body {
 
 
 #family-chat[hidden], #family-chat-box[hidden], #family-chat-toggle[hidden] { display:none !important; }
-#family-chat { position:fixed; z-index:2147483601; right:var(--chat-right, 12px); top:var(--chat-top, 72px); color:#20483d; font:15px/1.35 system-ui,sans-serif; }
+#family-chat { position:fixed; z-index:2147483601; right:var(--chat-right, 12px); top:var(--chat-top, 72px); color:var(--wb-text); font:15px/1.35 system-ui,sans-serif; }
 #family-chat-toggle, #family-chat button { font:700 15px system-ui,sans-serif; cursor:pointer; min-height:44px; border:0; border-radius:10px; }
-#family-chat-toggle { padding:9px 12px; background:#245e4d; color:#fff6de; box-shadow:0 2px 8px #0006; border:2px solid #f1d097; min-width:132px; }
-#family-chat-box { position:fixed; top:50%; right:18px; transform:translateY(-50%); display:grid; grid-template-rows:auto auto minmax(60px,1fr) auto auto; box-sizing:border-box; width:min(340px,calc(100vw - 30px)); max-height:calc(100dvh - 30px); padding:15px; border:2px solid #ca9b6c; border-radius:15px; background:#fff5dc; box-shadow:0 12px 34px #23433a70; }
-#family-chat-title { margin:0; font-size:1.2rem; }
+#family-chat-toggle { padding:9px 12px; background:var(--wb-face); color:var(--wb-text); box-shadow:0 2px 8px #0006; border:1px solid var(--wb-edge); min-width:132px; }
+#family-chat-box { position:fixed; top:50%; right:18px; transform:translateY(-50%); display:grid; grid-template-rows:auto auto minmax(60px,1fr) auto auto; box-sizing:border-box; width:min(340px,calc(100vw - 30px)); max-height:calc(100dvh - 30px); padding:15px; border:1px solid var(--wb-edge); border-radius:18px; background:var(--wb-panel); box-shadow:0 12px 34px #23433a70; }
+#family-chat-title { color:var(--wb-title); margin:0; font-size:1.2rem; }
 #family-chat-box header { display:flex; align-items:center; justify-content:space-between; gap:7px; }
-#family-chat-close { padding:5px 9px; color:#244a3c; background:#e2eac6; }
+#family-chat-close { padding:5px 9px; color:var(--wb-text); background:var(--wb-face); }
 #family-chat-box p { margin:2px 0 8px; font-size:.85rem; }
-#family-chat-log { overflow:auto; max-height:175px; min-height:58px; padding:7px; margin:0 0 8px; list-style:none; overflow-wrap:anywhere; background:#edf1d8; border-radius:8px; }
+#family-chat-log { overflow:auto; max-height:175px; min-height:58px; padding:7px; margin:0 0 8px; list-style:none; overflow-wrap:anywhere; background:var(--wb-well); border-radius:8px; }
 #family-chat-log li+li { margin-top:6px; }
 #family-chat-form { display:grid; grid-template-columns:1fr auto; gap:6px; align-items:end; }
 #family-chat-form label { grid-column:1/-1; font-weight:700; }
-#family-chat-entry { grid-column:1; min-width:0; min-height:44px; box-sizing:border-box; color:#163b33; background:#fffdf4; border:2px solid #a9b98e; padding:8px; border-radius:9px; font:inherit; }
-#family-chat-send { background:#245e4d; color:#fff6de; padding:6px 14px; }
-#family-chat-feedback { min-height:1.3em; margin-top:4px; overflow-wrap:anywhere; font-size:.85rem; color:#6e3824; }
-#family-chat :focus-visible { outline:3px solid #a45328; outline-offset:2px; }
+#family-chat-entry { grid-column:1; min-width:0; min-height:44px; box-sizing:border-box; color:var(--wb-text); background:var(--wb-well); border:1px solid #619a88; padding:8px; border-radius:9px; font:inherit; }
+#family-chat-send { background:var(--wb-face); color:var(--wb-text); padding:6px 14px; }
+#family-chat-feedback { min-height:1.3em; margin-top:4px; overflow-wrap:anywhere; font-size:.85rem; color:#ffd3ab; }
+#family-chat :focus-visible { outline:3px solid var(--wb-focus); outline-offset:2px; }
 @media(max-width:690px) {
 
  #family-chat-box { right:10px; width:calc(100vw - 20px); }
 }
 @media(max-height:450px) { #family-chat-log { max-height:80px; } }
 
+/* Keep active and keyboard focus visible without growing any hit area. */
+@media (hover:hover) {
+	:is(#signin-form,#family-chat,#family-voice,#town-activity-launchers,#neighbor-quests-dialog,#hide-seek-invite,#hide-seek-status,#willowbrook-arcade-overlay) button:enabled:hover {
+		background-color: var(--wb-hover);
+		color: white;
+	}
+}
+:is(#signin-form,#family-chat,#family-voice,#town-activity-launchers,#neighbor-quests-dialog,#hide-seek-invite,#hide-seek-status,#willowbrook-arcade-overlay) button:enabled:active {
+	background-color: var(--wb-down);
+	box-shadow: inset 0 0 0 2px var(--wb-focus);
+	color: var(--wb-title);
+}
+#willowbrook-arcade-overlay button:focus-visible {
+	outline: 2px solid var(--wb-focus);
+	outline-offset: 2px;
+}
 </style>
 		<link rel="preload" href="./loading.webp" as="image" type="image/webp">
 		$GODOT_HEAD_INCLUDE

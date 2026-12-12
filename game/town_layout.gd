@@ -36,6 +36,7 @@ const BEACH_DOOR := ROUTES.BEACH_DOOR
 const BEACH_RETURN := ROUTES.BEACH_RETURN
 const SCENERY := preload("res://game/town_scenery.tscn")
 const FERRY := preload("res://game/ferry_landing.gd")
+const FERRY_SHORE := preload("res://game/ferry_shore.gd")
 const POND := preload("res://game/pond/pond.gd")
 const STAGE_GEOM := preload("res://game/starlight/stage_geometry.gd")
 const NPC_SCRIPT := preload("res://game/town_npcs.gd")
@@ -77,6 +78,8 @@ func _ready() -> void:
 	CURB_GRINDS.install(roads, curb_gaps)
 	TOWN_ROAD_ART.install(roads)
 	FERRY_WATERFRONT_ART.install(scenery)
+	var ground := scenery.get_node("Ground") as MeshInstance3D
+	FERRY_SHORE.install(ground,ground.get_node("SolidBody/CollisionShape3D1"),FERRY_SHORE.TOWN_BERTH)
 	TOWN_SKATE_GATE_ART.install(scenery)
 	WILLOW_WHEELS_ART.install(scenery)
 	SCOOTER_STATION_ART.install(scenery)
@@ -88,7 +91,7 @@ func _ready() -> void:
 	ferry.name = "FerryLanding"
 	add_child(ferry)
 	ferry.position = BEACH_DOOR + Vector3(0,.065,0)
-	ferry.build("TOWN FERRY","To Willowbrook Island",false)
+	ferry.build("Island")
 	var town_npcs := NPC_SCRIPT.new()
 	town_npcs.name = "TownNpcs"
 	add_child(town_npcs)

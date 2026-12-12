@@ -41,7 +41,7 @@ func run() -> void:
 		var stone := pavers.material_override as StandardMaterial3D if pavers != null else null
 		ok = ok and stone != null and stone.albedo_texture != null and stone.texture_repeat
 		player.global_position = Vector3(-5,.10,56.6)
-		ok = ok and town._near_ferry() and town._interaction_text() == "Ferry to the island"
+		ok = ok and town._near_ferry() and town._interaction_text() == "Ferry to Island"
 		player.global_position = town.skate_town.gate.global_position
 		ok = ok and town.skate_town.prompt() == "Visit the Skate Park"
 		if ok:

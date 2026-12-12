@@ -42,19 +42,12 @@ func _build_hud(hud: CanvasLayer) -> void:
 	panel.offset_right=-16
 	panel.offset_top=86
 	panel.offset_bottom=87
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#273745e6")
-	style.set_corner_radius_all(10)
-	style.content_margin_left=12
-	style.content_margin_right=12
-	style.content_margin_top=10
-	style.content_margin_bottom=10
-	panel.add_theme_stylebox_override("panel",style)
+	panel.theme_type_variation = &"MenuChecklist"
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(col)
 	title=Label.new()
-	title.add_theme_color_override("font_color",Color("#ffda82"))
+	title.theme_type_variation = &"MenuTitle"
 	title.add_theme_font_size_override("font_size",17)
 	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	title.mouse_filter=Control.MOUSE_FILTER_IGNORE

@@ -2,6 +2,10 @@ extends "res://game/interiors/room.gd"
 
 const STORE_LAYOUT := preload("res://game/store/room_layout.tscn")
 const CLERK_PROMPT := "Talk to the shopkeeper"
+const PAPER_CATALOG := preload("res://game/network/browser/wallpaper_catalog.json")
+const SWATCH := preload("res://game/home/workshop_swatch.gd")
+const PAPER_STARTER := {"kit":false,"owned":["linen"],"walls":["linen","linen","linen"]}
+var _paper_note: Label
 
 func _room_title(key: String) -> String:
 	return "Town Store" if key == "store" else ""
@@ -39,6 +43,10 @@ func _refresh_hire_menu() -> void:
 	else: super._refresh_hire_menu()
 
 func _on_furniture_result(ok: bool, message: String) -> void:
+	if is_modal_open() and active_panel == "paperStore":
+		if ok: _wallpaper_menu()
+		_paper_note.text = message
+		return
 	if ok and is_modal_open() and active_panel == "store":
 		_store_menu(false)
 	feedback(message)
@@ -61,10 +69,12 @@ func _near_clerk() -> bool:
 
 func _store_menu(reset := true) -> void:
 	var p := _snapshot()
-	_open_panel("store","Town Store · Furniture","Order furnishings with stars. Collect the package outside your front door before decorating.",reset)
+	_open_panel("store","General Store","Try on clothes, shop for wallpaper, or order furniture for delivery.",reset)
+	_button("Clothes",func(): preload("res://game/wearables/wardrobe.gd").open(self))
+	_button("Wallpaper",_wallpaper_menu)
 	_hire_button("delivery")
 	if p.get("home",{}).is_empty():
-		_label("Get a home at Willow Bank first.")
+		_label("For furniture, get a home at Willow Bank first.")
 		return
 	var account := _account()
 	_label("Saved stars: %d" % account.saved_stars() if account != null and account.furniture_available() else "You have %d stars." % int(p.get("stars",0)))
@@ -105,6 +115,86 @@ func _store_menu(reset := true) -> void:
 				copies.value = 1
 			)
 			_button("Sell selected furniture",func(): _send_furniture("sell",{"kind":str(sell_rows[resale.selected].kind),"quantity":int(copies.value)}))
+
+func _layout_room_panel() -> void:
+	super._layout_room_panel()
+	if active_panel=="paperStore":
+		var view := get_viewport().get_visible_rect().size
+		_room_scroll.custom_minimum_size = Vector2(minf(420.,view.x-56.),minf(324.,maxf(210.,view.y-250.)))
+
+
+func _wallpaper_menu() -> void:
+	if not _near_clerk(): return
+	_open_panel("paperStore","General Store · Wallpaper","Buy a design once. Use it on the walls of any room you own.")
+	var account := _account()
+	var p: Dictionary = host.profile_snapshot()
+	var state: Dictionary = account.room_workshop() if account!=null else p.get("roomWorkshop",PAPER_STARTER)
+	var ready: bool = account!=null and not state.is_empty() if OS.has_feature("web") else true
+	var stars := int(account.saved_stars()) if account!=null else int(p.get("stars",0))
+	var owned: Array = state.get("owned",["linen"])
+	body.text += "\n%d Stars" % stars if ready else "\nReconnect to buy saved wallpaper."
+	_paper_note = _edit_feedback
+	_paper_note.text = "Apply owned designs from Wallpaper in your home editor."
+	_paper_note.show()
+	for key: String in PAPER_CATALOG.data:
+		var design: Array = PAPER_CATALOG.data[key]
+		var price := int(design[1])
+		var row := HBoxContainer.new()
+		row.name = "Wallpaper_"+key
+		row.add_theme_constant_override("separation",10)
+		fields.add_child(row)
+		var sample := SWATCH.new()
+		sample.kind = key
+		sample.custom_minimum_size = Vector2(44,46)
+		sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(sample)
+		var caption := Label.new()
+		caption.text = design[0]
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(caption)
+		var unlocked := key=="linen" or key in owned
+		var buy := Button.new()
+		buy.name = "Buy"
+		buy.text = "Included" if key=="linen" else "Owned" if unlocked else "Buy for %d Stars" % price
+		buy.custom_minimum_size = Vector2(144,46)
+		buy.disabled = not ready or unlocked or stars<price
+		if ready and not unlocked and stars<price: buy.text = "%d Stars" % price
+		buy.pressed.connect(_buy_paper.bind(key))
+		row.add_child(buy)
+	var back := Button.new()
+	back.text = "Back to shopkeeper"
+	back.custom_minimum_size.y = 44
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back.pressed.connect(_store_menu)
+	_edit_commands.add_child(back)
+	_edit_commands.show()
+
+
+func _buy_paper(key: String) -> void:
+	if active_panel!="paperStore" or not is_modal_open() or not _near_clerk() or not PAPER_CATALOG.data.has(key): return
+	var account := _account()
+	if account!=null:
+		if account.furniture_waiting():
+			_paper_note.text = "Waiting for your wallpaper purchase."
+		elif account.furniture_command("paperBuy",{"paper":key}):
+			_paper_note.text = "Saving your wallpaper. If there is no reply, try again."
+		else:
+			_paper_note.text = "Reconnect to buy saved wallpaper."
+		return
+	if OS.has_feature("web"): return
+	var p: Dictionary = host.profile_snapshot()
+	var state: Dictionary = p.get("roomWorkshop",PAPER_STARTER).duplicate(true)
+	var price := int(PAPER_CATALOG.data[key][1])
+	if key in state.owned or price<=0 or int(p.stars)<price: return
+	p.stars -= price
+	state.owned.append(key)
+	p.roomWorkshop = state
+	if _commit(p,"Wallpaper unlocked."):
+		_wallpaper_menu()
+		_paper_note.text = "Unlocked! Apply it to any room at home."
+	else:
+		_paper_note.text = "Could not save. Nothing changed."
+
 
 func _place_order(kind: String, quantity: int) -> void:
 	var p := _snapshot()

@@ -38,7 +38,7 @@ point_count = 9
 [node name="TownBirds" type="Node3D"]
 
 [node name="VillageGreenLoop" type="Path3D" parent="."]
-position = Vector3(0, 0.55, 3.1)
+position = Vector3(0, 0.55, 4.2)
 curve = SubResource("Curve3D_village_green")
 
 [node name="Follow" type="PathFollow3D" parent="VillageGreenLoop"]

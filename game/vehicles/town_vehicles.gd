@@ -13,6 +13,7 @@ const CAR_MODELS := [CAR_VISUAL.HATCHBACK,CAR_VISUAL.CONVERTIBLE,CAR_VISUAL.SPOR
 const CAR_NAMES := ["Town Hatchback","Town Convertible","Sporty Car"]
 const COSTS := [30,60,100]
 const VEHICLE_LAYER := 2
+const SCOOTER_VISUAL = preload("res://game/vehicles/scooter_visual.gd")
 const SCOOTER_RIDER = preload("res://game/vehicles/scooter_rider.gd")
 const TOWN_LAYOUT = preload("res://game/town_layout.gd")
 const STOP_SPEED := 0.12
@@ -64,8 +65,8 @@ func setup(town: Node, body: CharacterBody3D, character: Node3D, hud: CanvasLaye
 				_shared=account
 				account.shared_vehicle_event.connect(_on_vehicle_event)
 	if _shared == null:
-		for spot: Vector3 in SCOOTER_SPOTS:
-			_make_vehicle(true,spot,PI)
+		for slot in SCOOTER_SPOTS.size():
+			_make_vehicle(true,SCOOTER_SPOTS[slot],PI,-1,slot)
 	if _account_shop == null:
 		_load_owned_car()
 	_build_hud(hud)
@@ -242,7 +243,7 @@ func _sync_shared(delta: float) -> void:
 			body.queue_free()
 			body=null
 		if not is_instance_valid(body):
-			body=_make_vehicle(scooter,at,float(raw.yaw),tier)
+			body=_make_vehicle(scooter,at,float(raw.yaw),tier,_scooter_palette(id) if scooter else 0)
 			body.set_meta("sharedId",id)
 			_shared_bodies[id]=body
 		else:
@@ -251,7 +252,7 @@ func _sync_shared(delta: float) -> void:
 			var snapped := previous.distance_to(at) > 5.0
 			body.position=at if snapped else previous.lerp(at,blend)
 			body.rotation.y=lerp_angle(previous_yaw,float(raw.yaw),blend)
-			_animate_car(body,previous,previous_yaw,delta,snapped)
+			_animate_vehicle(body,previous,previous_yaw,delta,snapped)
 		_shared_rows[id]=raw
 	for id: String in _shared_bodies.keys():
 		if seen.has(id): continue
@@ -310,7 +311,7 @@ func step_drive(throttle: float, steer: float, delta: float) -> void:
 			speed = 0.0
 		elif driven.move_and_collide(motion) != null:
 			speed = 0.0
-	_animate_car(driven,previous,previous_yaw,dt)
+	_animate_vehicle(driven,previous,previous_yaw,dt)
 	if not scooter:
 		player.global_position = driven.to_global(car_seat_offset("driver"))
 	else:
@@ -457,7 +458,7 @@ func _spot_free(at: Vector3, exempt: CharacterBody3D, radius: float) -> bool:
 	return true
 
 
-func _make_vehicle(scooter: bool, at: Vector3, yaw: float, tier: int = -1) -> CharacterBody3D:
+func _make_vehicle(scooter: bool, at: Vector3, yaw: float, tier: int = -1, palette := 0) -> CharacterBody3D:
 	var body := CharacterBody3D.new()
 	body.name = "TownScooter" if scooter else "OwnedCar"
 	body.set_meta("scooter",scooter)
@@ -476,19 +477,26 @@ func _make_vehicle(scooter: bool, at: Vector3, yaw: float, tier: int = -1) -> Ch
 	collider.position.y = 0.10+box.size.y*0.5
 	body.add_child(collider)
 	if scooter:
-		_make_scooter_art(body)
+		var visual := SCOOTER_VISUAL.new()
+		visual.name = "ScooterVisual"
+		visual.paint_index = palette
+		body.add_child(visual)
 	else:
 		_make_car_art(body,tier)
 	parked.append(body)
 	return body
 
 
-func _animate_car(body: CharacterBody3D, previous: Vector3, previous_yaw: float, delta: float, snapped := false) -> void:
-	var visual := body.get_node_or_null("CarVisual") as CAR_VISUAL
-	if visual == null:
-		return
+func _animate_vehicle(body: CharacterBody3D, previous: Vector3, previous_yaw: float, delta: float, snapped := false) -> void:
 	var travel := 0.0 if snapped else -(body.position - previous).dot(body.basis.z)
-	visual.animate_motion(travel,angle_difference(previous_yaw,body.rotation.y),delta)
+	if body.get_meta("scooter",false):
+		var scooter_visual := body.get_node_or_null("ScooterVisual") as SCOOTER_VISUAL
+		if scooter_visual != null:
+			scooter_visual.animate_motion(travel)
+	else:
+		var visual := body.get_node_or_null("CarVisual") as CAR_VISUAL
+		if visual != null:
+			visual.animate_motion(travel,angle_difference(previous_yaw,body.rotation.y),delta)
 
 
 func _make_car_art(body: CharacterBody3D,tier: int) -> void:
@@ -498,40 +506,11 @@ func _make_car_art(body: CharacterBody3D,tier: int) -> void:
 	body.add_child(visual)
 
 
-func _make_scooter_art(body: CharacterBody3D) -> void:
-	var colors := [Color("#f0a353"),Color("#66bcad"),Color("#b293d9")]
-	var bright: Color = colors[parked.size()%colors.size()]
-	_box_art(body,SCOOTER_RIDER.DECK_CENTER,SCOOTER_RIDER.DECK_SIZE,bright)
-	_box_art(body,Vector3(0,0.60,-0.48),Vector3(0.08,0.82,0.08),bright)
-	_box_art(body,SCOOTER_RIDER.HANDLE,Vector3(0.53,0.08,0.09),Color("#3e4443"))
-	for z: float in [-0.53,0.48]:
-		var wheel := MeshInstance3D.new()
-		var tire := CylinderMesh.new()
-		tire.top_radius = 0.14
-		tire.bottom_radius = 0.14
-		tire.height = 0.085
-		tire.radial_segments = 12
-		wheel.mesh = tire
-		wheel.material_override = _paint(Color("#303a3a"))
-		body.add_child(wheel)
-		wheel.position = Vector3(0,0.14,z)
-		wheel.rotation.z = PI/2.0
-
-
-func _box_art(body: Node3D,at: Vector3,size: Vector3,color: Color) -> void:
-	var piece := MeshInstance3D.new()
-	var block := BoxMesh.new()
-	block.size = size
-	piece.mesh = block
-	piece.material_override = _paint(color)
-	body.add_child(piece)
-	piece.position = at
-
-
-func _paint(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	return material
+static func _scooter_palette(id: String) -> int:
+	# Shared fleet IDs follow the physical bay slots. Palette follows the scooter
+	# itself, not the order in which a client happens to receive rows.
+	var slot := id.substr(1)
+	return posmod(slot.to_int(),SCOOTER_VISUAL.PALETTES.size()) if id.begins_with("s") and slot.is_valid_int() else 0
 
 
 func _load_owned_car() -> void:
@@ -591,6 +570,7 @@ func _build_hud(hud: CanvasLayer) -> void:
 	column.custom_minimum_size.x = 260
 	panel.add_child(column)
 	var title := Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.text = "Willow Wheels"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size",24)

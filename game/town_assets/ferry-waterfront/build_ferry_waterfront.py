@@ -61,15 +61,17 @@ def paving(x0,x1,z0,z1,y0,y1):
 # landing apron at z~56.25. Raise only the visually graded threshold.
 paving(-1.635,1.635,-16,-15.31,.029,-.002)
 paving(-1.635,1.635,-15.31,-1.74,-.002,-.002)
-paving(-5.50,5.50,-1.74,1.92,-.002,-.002)
+# Keep the outer apron out of the narrow new ferry berth.
+paving(-5.50,2.84,-1.74,1.92,-.002,-.002)
+paving(2.84,5.50,-1.74,.88,-.002,-.002)
 for x in (-1.65,1.65):
     for i in range(12):
         board('ShoreFurniture',TRIM,x,-15.10+i*1.16,.18,1.13,-.036,.006,.023)
 for x,w in ((-3.59,3.48),(3.59,3.48)):
     board('ShoreFurniture',TRIM,x,-1.71,w,.17,-.038,.006,.025)
-    board('ShoreFurniture',TRIM,x,1.81,w,.17,-.038,.006,.025)
-for x in (-5.39,5.39):
-    board('ShoreFurniture',TRIM,x,.05,.19,3.6,-.038,.006,.024)
+    board('ShoreFurniture',TRIM,x,1.81 if x<0 else .80,w,.17,-.038,.006,.025)
+board('ShoreFurniture',TRIM,-5.39,.05,.19,3.6,-.038,.006,.024)
+board('ShoreFurniture',TRIM,5.39,-.43,.19,2.6,-.038,.006,.024)
 # Matching lighthouse-style bollards outside the walking lane.
 for x,z in ((-1.91,-11.63),(1.91,-11.63),(-1.93,-4.65),(1.93,-4.65),(-3.10,-.99),(3.10,-.99)):
     board('ShoreFurniture',STONE,x,z,.30,.30,-.02,.065,.05)
@@ -94,22 +96,17 @@ for row in range(25):
                 board('WeatheredPier',DAMP,x,z,.045,.041,.066,.071,.008)
 for x in (-2.67,2.67):
     # Pier posts are intentionally outside the walking strip.
-    for z in ([1.15,2.32,3.52,5.77,6.15] if x>0 else [1.15,2.37,3.58,4.78,6.0]):
+    for z in ([1.15,1.62,1.82,3.79,5.01,6.15] if x>0 else [1.15,2.37,3.58,4.78,6.0]):
         board('WeatheredPier',TIMBER,x,z,.29,.29,-.90,1.08,.045)
         board('WeatheredPier',CREAM,x,z,.33,.33,1.08,1.155,.059)
         board('WeatheredPier',NAVY,x,z,.306,.306,.72,.81,.043)
     # Exact original east opening leaves the folding gangway and boarding clear.
-    for z0,z1 in ([(1.15,3.52),(5.77,6.15)] if x>0 else [(1.15,6.0)]):
+    for z0,z1 in ([(1.15,1.82),(3.79,6.15)] if x>0 else [(1.15,6.0)]):
         board('WeatheredPier',NAVY,x,(z0+z1)/2,.14,z1-z0,.82,.94,.028)
         board('WeatheredPier',TIMBER,x,(z0+z1)/2,.105,z1-z0,.49,.574,.019)
     # Flat non-obstructing yellow and white warning stripe at the seaward cap.
     for j in range(5):
         board('WeatheredPier',CREAM if j%2==0 else GOLD,x,5.92+j*.084,.27,.052,.067,.073)
-# An accent stripe to point at the actual gangway lip on the east.
-for i in range(5):
-    board('WeatheredPier',CREAM,1.52+i*.16,4.97,.086,.16,.067,.075,.016)
-prism= [(.0,.075,5.10),(.0,.075,4.84)]
-geometry('WeatheredPier',CREAM,[(2.12,.074,4.97),(1.97,.074,4.775),(1.97,.074,5.165)],[(0,1,2)])
 # Realistic mooring cleats and dark rubber fenders, outside the gangway span.
 for x,z in ((2.53,1.8),(-2.53,4.34),(2.53,6.22)):
     board('WeatheredPier',IRON,x,z,.20,.29,.067,.10,.035)

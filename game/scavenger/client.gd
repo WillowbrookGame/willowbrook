@@ -180,6 +180,7 @@ func _label(text: String, size := 16) -> Label:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size",size)
+	if size >= 20: label.theme_type_variation = &"MenuTitle"
 	label.text = text
 	_menu.add_child(label)
 	return label

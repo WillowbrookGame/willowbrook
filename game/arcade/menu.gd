@@ -48,18 +48,12 @@ func setup(owner_map: Node3D) -> void:
 	# Upper width/height limits keep everything readable on a 640px display.
 	var panel := PanelContainer.new()
 	center.add_child(panel)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("#213453")
-	bg.set_corner_radius_all(12)
-	bg.content_margin_top = 12
-	bg.content_margin_bottom = 12
-	bg.content_margin_left = 12
-	bg.content_margin_right = 12
-	panel.add_theme_stylebox_override("panel", bg)
+	panel.theme_type_variation = &"MenuChecklist"
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 5)
 	panel.add_child(list)
 	title = Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.add_theme_font_size_override("font_size",24)
 	list.add_child(title)
 	instruction = Label.new()

@@ -49,6 +49,7 @@ try{
  assert.equal(store.bank(a,{action:'apply',home:0},{interiorBusiness:'bank',x:-54,z:-48}),null);
  assert.equal(store.bank(c,{action:'apply',home:1},{interiorBusiness:'bank',x:-54,z:-48}),null);
  store.state.homes[0].furniture.push({id:'000000000000000000000001',kind:'scavengerTrophy',room:0,x:2,z:0,rotation:0});
+ a.stars=12;
  a.ownedPets.push('dog');
  a.previewPets={owned:[{id:'pet-cat-public-fixture',species:'cat'},{id:'pet-cat-second-fixture',species:'cat'}],activeId:'pet-cat-public-fixture'};
  c.ownedPets.push('tiger');
@@ -59,6 +60,18 @@ try{
  assert.match((await stranger.get(m=>m.type==='denied')).error,/Sign in/);
  const o=await connect(users[0]),g=await connect(users[1]),n=await connect(users[2]);
  assert.equal(o.welcome.homeVisits,true);
+ await o.move('store',0,-1.55);
+ const receiptAt=o.mark(), purchase={type:'progress',action:'furniture',operation:'paperBuy',paper:'brook',requestId:'owner-qa-purchase'};
+ o.send(purchase);
+ o.send({...purchase,requestId:'owner-qa-parallel'});
+ const paid=await o.get(m=>m.requestId===purchase.requestId,receiptAt);
+ const repeated=await o.get(m=>m.requestId==='owner-qa-parallel',receiptAt);
+ for(const saved of [paid,repeated]){
+  assert.equal(saved.ok,true,saved.error);
+  assert.equal(saved.stars,8);
+  assert.deepEqual(saved.furniture.workshop.owned,['linen','brook']);
+  assert.deepEqual(saved.furniture.workshop.walls,['linen','linen','linen']);
+ }
  await g.move('town',0,3);
  assert.equal((await g.act('enter',{plot:0})).ok,false);
  await g.move('town',-51,-19,false);
@@ -73,6 +86,9 @@ try{
  for(const m of [
   {action:'housing',operation:'repay',amount:1,loanId:'x',requestId:'qa-auth-a'},
   {action:'furniture',operation:'pack',id:'000000000000000000000001',requestId:'qa-auth-b',expectedRevision:0},
+  {action:'furniture',operation:'unpack',requestId:'guest-kit'},
+  {action:'furniture',operation:'paperBuy',paper:'petal',requestId:'guest-paper'},
+  {action:'furniture',operation:'paperApply',room:0,paper:'linen',requestId:'guest-apply'},
   {action:'pets',operation:'equip',id:null,requestId:'qa-auth-c'},
   {action:'jobs',operation:'finish',requestId:'qa-auth-d'}
  ]){
@@ -93,6 +109,21 @@ try{
  assert.deepEqual(otherView.homeScene.visitors,[]);
  assert.ok(!Object.hasOwn(otherView.homeScene,'petSpecies'));
  assert.ok(otherView.presence.every(x=>!x.place.includes('Home')&&!Object.hasOwn(x,'plot')));
+ // Browser-facing path: only committed room changes reach the guest.
+ async function furnish(operation,fields={}){
+  const before=o.mark();
+  o.send({type:'progress',action:'furniture',operation:'pose',x:0,y:.05,z:3.5});
+  o.send({type:'progress',action:'furniture',operation,requestId:'owner-qa-'+operation,...fields});
+  const reply=await o.get(m=>m.type==='progress'&&m.action==='furniture'&&m.operation===operation,before);
+  assert.equal(reply.ok,true,reply.error);
+  return reply;
+ }
+ assert.equal((await furnish('unpack')).furniture.workshop.kit,true);
+ await furnish('place',{kind:'wardrobe',room:0,x:-5,z:-4.45,rotation:0});
+ await furnish('paperApply',{paper:'brook',room:0});
+ const scene=(await g.get(m=>m.homeScene?.walls?.[0]==='brook')).homeScene;
+ assert.equal(scene.decor.find(f=>f.kind==='wardrobe').z,-4.45);
+ assert.ok(!Object.hasOwn(scene,'workshop')&&!Object.hasOwn(scene,'stars'));
  const ejectAt=g.mark();
  assert.equal((await o.act('lock',{locked:true})).locked,true);
  await g.get(m=>m.type==='homeVisit'&&m.action==='eject',ejectAt);
@@ -102,6 +133,8 @@ try{
  const g2=await connect(users[1]);await g2.move('town',-51,-19);
  assert.equal((await g2.act('enter',{plot:0})).ok,false);
  const o2=await connect(users[0]);await enterOwner(o2,0,-51,-19);
+ assert.equal(o2.welcome.progress.furniture.workshop.walls[0],'brook');
+ assert.equal(o2.welcome.progress.stars,8);
  const unlocked=await o2.act('lock',{locked:false});assert.equal(unlocked.ok,true);assert.equal(unlocked.locked,false);
  o2.ws.close();await wait(150);
  assert.deepEqual((await visit(g2,0,-51,-19)).homeScene.petSpecies,['cat','cat','dog']);
@@ -110,7 +143,7 @@ try{
  await stop();
  store=makeStore(file);
  assert.equal(store.state.homes[0].locked,false);
- assert.equal(store.state.homes[0].furniture.length,1);
+ assert.deepEqual(store.state.homes[0].furniture.map(f=>f.kind),['scavengerTrophy','wardrobe']);
  assert.equal(store.state.profiles[users[1].username].stars,0);
  store.state.profiles[users[0].username].disabled=true;store.save();
  await start(true);

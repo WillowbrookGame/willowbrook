@@ -102,23 +102,14 @@ func configure(room_host: Node3D, walker: CharacterBody3D, scene_puppy: Node3D, 
 	card.position=Vector2(16,16)
 	card.custom_minimum_size=Vector2(270,0)
 	card.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var frame:=StyleBoxFlat.new()
-	frame.bg_color=Color("#193a3c")
-	frame.border_color=Color("#9ad8c6")
-	frame.set_border_width_all(2)
-	frame.set_corner_radius_all(14)
-	frame.content_margin_top=10
-	frame.content_margin_bottom=10
-	frame.content_margin_left=14
-	frame.content_margin_right=14
-	card.add_theme_stylebox_override("panel",frame)
+	card.theme_type_variation = &"MenuChecklist"
 	panel.add_child(card)
 	var lines:=VBoxContainer.new()
 	lines.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	card.add_child(lines)
 	title=Label.new()
 	title.add_theme_font_size_override("font_size",20)
-	title.add_theme_color_override("font_color",Color("#c8f7de"))
+	title.theme_type_variation = &"MenuTitle"
 	lines.add_child(title)
 	label=Label.new()
 	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART

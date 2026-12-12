@@ -34,6 +34,37 @@ try{
  assert.equal(action(q,'cancel').ok,true);
  assert.equal(action(p,'reel',{castId:cast.id}).ok,false);assert.equal(game.visual(p).cast.id,cast.id);
  time=cast.biteAt+20;p.updated=time;q.updated=time;
+ assert.equal(action(p,'reel',{castId:cast.id,held:'true'}).ok,false);
+ assert.equal(action(p,'reel',{castId:cast.id,held:true},'reel-hook').ok,true);
+ const r=game.visual(p).cast.reel;
+ assert.equal(r.progress,.06);
+ assert.equal(r.heldUntil,14);
+ let forecast={...r}, steps=0,switches=0,held=true;
+ const surge=s=>s%86>=39&&s%86<(s%172<86?75:70);
+ let lastSent=0;
+ while(forecast.progress<1&&steps++<550){
+  forecast.step++;
+  const fighting=surge(forecast.step), winding=forecast.step<=forecast.heldUntil;
+  forecast.tension=Math.max(0,Math.min(1,forecast.tension+(winding?(fighting?.037:.012):(fighting?-.025:-.035))));
+  forecast.red=forecast.tension>=1?forecast.red+1:0;
+  if(winding&&forecast.tension<.84)forecast.progress=Math.min(1,forecast.progress+(fighting?.003:.011));
+  else if(!winding&&fighting)forecast.progress=Math.max(0,forecast.progress-.0008);
+  time=r.start+forecast.step*50;p.updated=q.updated=time;
+  if(forecast.progress>=1)break;
+  const desired=forecast.tension<(held?.69:.29);
+  if(desired!==held||(held&&forecast.step-lastSent>=4)){
+   if(desired!==held)switches++;
+   const input={castId:cast.id,held:desired}, req='reel-input-'+steps;
+   assert.equal(action(p,'reel',input,req).ok,true);
+   assert.equal(r.progress,forecast.progress);
+   const checkpoint=JSON.stringify(r);
+   assert.equal(action(p,'reel',input,req).ok,true);
+   assert.equal(JSON.stringify(r),checkpoint);
+   forecast={...r};held=desired;lastSent=forecast.step;
+  }
+ }
+ assert.ok(switches>=2&&forecast.progress>=1);
+ assert.equal(game.snapshot(p).inventory.length,0);
  let save=store.save;
  store.save=()=>{throw Error('synthetic pre-rename failure');};
  assert.equal(action(p,'reel',{castId:cast.id},'catch-request').ok,false);
@@ -76,7 +107,36 @@ try{
  p.x=-52;p.z=2;assert.equal(action(p,'cast',{x:-52,z:-3}).ok,true);
  game.moved(p,{zone:'private',x:0,z:0});
  assert.deepEqual(game.visual(p),{equipped:false,cast:null});
- console.log('PASS real disposable profiles: two clients share an exclusive preexisting fish; timed catch, no catch replay, quote/sale isolation, failed save rollback, committed backup fault, receipt replay after restart, no double stars, and zone/boat guards.');
+ for(const end of ['cancel','idle','hold','lost-release']){
+  game=make();p=peer(p.profile);
+  assert.equal(action(p,'equip').ok,true);
+  p.x=-52;
+  assert.equal(action(p,'cast',{x:-52,z:-3}).ok,true);
+  const c=game.visual(p).cast;
+  time=c.biteAt+5;p.updated=time;
+  assert.equal(action(p,'reel',{castId:c.id,held:end==='hold'||end==='lost-release'}).ok,true);
+  if(end==='cancel')assert.equal(action(p,'cancel',{castId:c.id}).ok,true);
+  if(end==='hold'){
+   for(let i=0;i<60;i++){
+    time+=150;p.updated=time;
+    const reply=action(p,'reel',{castId:c.id,held:true});
+    if(!reply.ok){assert.match(reply.text,/snapped/);break;}
+    assert.equal(game.snapshot(p).inventory.length,0);
+   }
+   assert.equal(game.visual(p).cast,null);
+  }
+  if(end==='lost-release'){
+   time+=3000;p.updated=time;
+   assert.equal(action(p,'reel',{castId:c.id}).ok,true);
+   assert.equal(c.reel.tension,0);
+   assert.ok(c.reel.progress<.3);
+  }
+  if(end!=='cancel'){time+=28001;p.updated=time;game.update(p,time);}
+  assert.equal(game.visual(p).cast,null);
+  assert.equal(game.snapshot(p).inventory.length,0);
+  assert.equal(action(p,'cast',{x:-52,z:-3}).ok,true);
+ }
+ console.log('PASS real disposable profiles: two clients share an exclusive preexisting fish; hold/release, idle timeout and line snap, lost-release lease and retry, no catch replay, quote/sale isolation, failed save rollback, committed backup fault, receipt replay after restart, no double stars, and zone/boat guards.');
 }finally{await rm(dir,{recursive:true,force:true});}
 
 

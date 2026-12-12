@@ -1,5 +1,7 @@
 [gd_scene format=4]
 
+[ext_resource type="PackedScene" path="res://game/world_props/gannet-point.glb" id="wb_gannet_point"]
+
 [ext_resource type="PackedScene" path="res://game/beach_art/seabirds/beach_seabirds.tscn" id="wb_beach_birds"]
 
 [ext_resource type="PackedScene" path="res://game/beach_base.tscn" id="1_r52te"]
@@ -137,16 +139,16 @@ size = Vector3(0.3, 1.95, 0.3)
 size = Vector3(0.34, 0.1, 0.34)
 
 [sub_resource type="BoxMesh" id="BoxMesh_l1ocm"]
-size = Vector3(0.13, 0.14, 2.43)
+size = Vector3(0.13, 0.14, 0.67)
 
 [sub_resource type="BoxMesh" id="BoxMesh_rltji"]
-size = Vector3(0.095, 0.085, 2.43)
+size = Vector3(0.095, 0.085, 0.67)
 
 [sub_resource type="BoxMesh" id="BoxMesh_xdkg2"]
-size = Vector3(0.13, 0.14, 0.44)
+size = Vector3(0.13, 0.14, 2.20)
 
 [sub_resource type="BoxMesh" id="BoxMesh_v04r5"]
-size = Vector3(0.095, 0.085, 0.44)
+size = Vector3(0.095, 0.085, 2.20)
 
 [sub_resource type="BoxMesh" id="BoxMesh_3byc5"]
 size = Vector3(0.32, 0.11, 0.57)
@@ -361,9 +363,15 @@ size = Vector3(1, 4, 44)
 size = Vector3(1, 4, 44)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_djg38"]
-size = Vector3(115, 4, 0.64)
+size = Vector3(60.33, 4, 0.64)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_BerthEast"]
+size = Vector3(50.05, 4, 0.64)
 
 [node name="IslandScenery" type="Node3D" unique_id=1113053128]
+
+[node name="GannetPoint" parent="." instance=ExtResource("wb_gannet_point")]
+position = Vector3(-32, -0.17, -111)
 
 [node name="BeachBase" type="Node3D" parent="." unique_id=1933697068 instance=ExtResource("1_r52te")]
 
@@ -522,25 +530,25 @@ cast_shadow = 0
 mesh = SubResource("BoxMesh_4gedp")
 
 [node name="PierDetail24" type="MeshInstance3D" parent="FerryPier" unique_id=84574713]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.14, 3.5200005)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.14, 1.82)
 material_override = SubResource("StandardMaterial3D_kipd4")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_8ann6")
 
 [node name="PierDetail25" type="MeshInstance3D" parent="FerryPier" unique_id=1898552283]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 1.1299999, 3.5200005)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 1.1299999, 1.82)
 material_override = SubResource("StandardMaterial3D_hmm0e")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_4d356")
 
 [node name="PierDetail26" type="MeshInstance3D" parent="FerryPier" unique_id=291394824]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.14, 5.7700005)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.14, 3.79)
 material_override = SubResource("StandardMaterial3D_kipd4")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_0l7pp")
 
 [node name="PierDetail27" type="MeshInstance3D" parent="FerryPier" unique_id=1488343589]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 1.1299999, 5.7700005)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 1.1299999, 3.79)
 material_override = SubResource("StandardMaterial3D_hmm0e")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_efbiq")
@@ -558,25 +566,25 @@ cast_shadow = 0
 mesh = SubResource("BoxMesh_i2sfh")
 
 [node name="PierDetail30" type="MeshInstance3D" parent="FerryPier" unique_id=1486497510]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.83, 2.3600006)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.83, 1.485)
 material_override = SubResource("StandardMaterial3D_e4x3v")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_l1ocm")
 
 [node name="PierDetail31" type="MeshInstance3D" parent="FerryPier" unique_id=1771142907]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.54, 2.3600006)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.54, 1.485)
 material_override = SubResource("StandardMaterial3D_kipd4")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_rltji")
 
 [node name="PierDetail32" type="MeshInstance3D" parent="FerryPier" unique_id=1585307202]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.83, 5.9399986)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.83, 4.89)
 material_override = SubResource("StandardMaterial3D_e4x3v")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_xdkg2")
 
 [node name="PierDetail33" type="MeshInstance3D" parent="FerryPier" unique_id=1605583657]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.54, 5.9399986)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.54, 4.89)
 material_override = SubResource("StandardMaterial3D_kipd4")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_v04r5")
@@ -615,7 +623,7 @@ mesh = SubResource("BoxMesh_txjm6")
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 2.01, 0.79999924)
 pixel_size = 0.0081
 modulate = Color(1, 0.9411765, 0.79607844, 1)
-text = "ISLAND FERRY"
+text = "FERRY TO TOWN"
 font_size = 42
 outline_size = 0
 
@@ -623,21 +631,11 @@ outline_size = 0
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 1.6399999, 0.79999924)
 pixel_size = 0.0081
 modulate = Color(0.80784315, 0.9372549, 0.9529412, 1)
-text = "To Willowbrook Town"
+text = "Board at the gold arrows"
 font_size = 30
 outline_size = 0
 
-[node name="PierDetail41" type="MeshInstance3D" parent="FerryPier" unique_id=1109340238]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.104, 0.63000107)
-material_override = SubResource("StandardMaterial3D_hmm0e")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_si5pf")
 
-[node name="PierDetail42" type="MeshInstance3D" parent="FerryPier" unique_id=502958811]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.104, 0.31000137)
-material_override = SubResource("StandardMaterial3D_hmm0e")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_116nq")
 
 [node name="PathToFerry" type="MeshInstance3D" parent="." unique_id=255760801]
 material_override = SubResource("StandardMaterial3D_vkhvx")
@@ -1073,11 +1071,15 @@ collision_mask = 0
 shape = SubResource("BoxShape3D_mcvro")
 
 [node name="LandwardEdge" type="StaticBody3D" parent="IslandBoundaries" unique_id=218126350]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 42.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.335, 0.8, 42.8)
 collision_layer = 2
 collision_mask = 0
 
 [node name="BoxCollision" type="CollisionShape3D" parent="IslandBoundaries/LandwardEdge" unique_id=1414261548]
 shape = SubResource("BoxShape3D_djg38")
+
+[node name="FerryBerthEast" type="CollisionShape3D" parent="IslandBoundaries/LandwardEdge"]
+position = Vector3(59.81, 0, 0)
+shape = SubResource("BoxShape3D_BerthEast")
 
 [node name="BeachSeabirds" parent="." instance=ExtResource("wb_beach_birds")]

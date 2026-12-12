@@ -13,7 +13,7 @@ try{
  let store=get();
  store.setSettings({registrationEnabled:true});
  const create=s=>store.auth({type:'register',username:'furnish_'+s,password:'disposable-pass'});
- const a=create('a'),b=create('b');
+ const a=create('a'),b=create('b'),homeless=create('without_home').profile;
  a.profile.hasJob=b.profile.hasJob=true;
  for(const [i,p] of [a.profile,b.profile].entries())assert.equal(store.bank(p,{action:'apply',home:i},{x:-54,z:-48,interiorBusiness:'bank'}),null);
  a.profile.furnitureInventory[kind]=1;
@@ -87,11 +87,62 @@ try{
  assert.equal(moved.supportId,table.id);
  p.profile.furnitureInventory.lamp=1;
  p.profile.furnitureInventory.sofa=1;
- const lamp={kind:'lamp',room:0,x:4.5,z:-2.5,rotation:0,requestId:'wall-lamp-test'};
- const sofa={kind:'sofa',room:0,x:0,z:-3.5,rotation:0,requestId:'wall-sofa-test'};
- for(const item of [lamp,sofa])assert.match(apply(p,'place',item).error,/inside this room/);
- assert.match(apply(p,'place',{...lamp,x:4,requestId:'legal-lamp-test'}).text,/placed/);
- assert.match(apply(p,'place',{...sofa,z:-3,requestId:'legal-sofa-test'}).text,/placed/);
+ const lamp={kind:'lamp',room:0,x:5.75,z:-2.5,rotation:0,requestId:'wall-lamp-test'};
+ const sofa={kind:'sofa',room:0,x:0,z:-4.5,rotation:0,requestId:'wall-sofa-test'};
+ for(const item of [lamp,sofa])assert.match(apply(p,'place',item).error,/wall/);
+ assert.match(apply(p,'place',{...lamp,x:5.7,requestId:'legal-lamp-test'}).text,/placed/);
+ assert.match(apply(p,'place',{...sofa,z:-4.3,requestId:'legal-sofa-test'}).text,/placed/);
+ const kit={requestId:'welcome-kit-test'};
+ assert.match(apply({...q,petHome:{...p.petHome}},'unpack',kit).error,/inside/);
+ assert.match(apply(p,'unpack',kit).text,/unpacked/);
+ assert.match(apply(p,'unpack',kit).text,/saved/);
+ assert.match(apply(p,'unpack',{requestId:'welcome-kit-repeat'}).text,/already/);
+ assert.equal(p.profile.furnitureInventory.wardrobe,1);
+ assert.match(apply(p,'sell',{requestId:'cannot-sell-kit',kind:'wardrobe',quantity:1}).error,/wardrobe/);
+ const closet={kind:'wardrobe',room:0,x:-5.45,z:-2.5,rotation:1,requestId:'placed-wardrobe'};
+ assert.match(apply(p,'place',closet).text,/placed/);
+ const paper={paper:'starglow',requestId:'purchase-test'};
+ const atCounter=profile=>({profile,zone:'store',grounded:true,x:0,y:0,z:-1.55,updated:now});
+ const counter=atCounter(p.profile);
+ const recipient=atCounter(homeless);
+ const use={...paper,room:0,requestId:'initial-apply'};
+ p.profile.stars=7;
+ assert.match(apply(counter,'paperBuy',paper).error,/Stars/);
+ assert.match(apply(p,'paperBuy',paper).error,/shopkeeper/);
+ assert.match(apply(p,'paperApply',use).error,/General Store/);
+ assert.match(apply(counter,'paperApply',use).error,/inside/);
+ for(const offCounter of [{zone:'town'},{x:5},{z:4},{z:-6},{grounded:false},{y:2},{updated:now-3000},{vehicleSeat:{seat:'passenger'}}])
+  assert.match(apply({...counter,...offCounter},'paperBuy',paper).error,/shopkeeper/);
+ for(const bad of [{price:0},{room:1},{stars:100},{paper:'__proto__'}])
+  assert.match(apply(counter,'paperBuy',{...paper,...bad}).error,/Choose/);
+ p.profile.stars=10;
+ await mkdir(file+'.tmp');
+ assert.match(apply(counter,'paperBuy',paper).error,/Nothing was changed/);
+ await rm(file+'.tmp',{recursive:true});
+ assert.equal(p.profile.stars,10);
+ assert.deepEqual(service.snapshot(p.profile).workshop,{kit:true,owned:['linen'],walls:['linen','linen','linen']});
+ await rename(backups,join(dir,'backups-old'));await writeFile(backups,'fail wallpaper post-rename backup');
+ assert.match(apply(counter,'paperBuy',paper).text,/Unlocked/);
+ await rm(backups,{force:true});await rename(join(dir,'backups-old'),backups);
+ assert.match(apply(counter,'paperBuy',paper).text,/saved/);
+ assert.match(apply(counter,'paperBuy',{...paper,requestId:'second-purchase'}).text,/already/);
+ assert.match(apply(counter,'paperBuy',{...paper,paper:'brook'}).error,/already used/);
+ assert.equal(p.profile.stars,2);
+ assert.equal(service.snapshot(p.profile).workshop.walls[0],'linen');
+ assert.match(apply(p,'paperApply',{...use,room:1}).error,/this room/);
+ assert.match(apply({...q,petHome:{...p.petHome}},'paperApply',use).error,/inside/);
+ for(const key of ['starglow','linen','starglow'])assert.match(apply(p,'paperApply',{...use,paper:key,requestId:'apply-'+key+'-'+p.profile.furnitureReceipts.length}).text,/saved/);
+ // Purchase remains account-wide, including a player who has not bought a home.
+ homeless.stars=10;
+ assert.match(apply(recipient,'paperBuy',{...paper,paper:'petal'}).text,/Unlocked/);
+ assert.equal(homeless.stars,4);
+ assert.deepEqual(service.snapshot(homeless).workshop,{kit:false,owned:['linen','petal'],walls:['linen','linen','linen']});
+ assert.match(apply(recipient,'paperApply',{...use,paper:'petal'}).error,/own saved home/);
+ const restarted=get().state.profiles[p.profile.username];
+ assert.equal(restarted.stars,2);
+ assert.deepEqual(restarted.roomWorkshop,{kit:true,owned:['linen','starglow'],walls:['starglow','linen','linen']});
+ assert.equal(restarted.furnitureInventory.wardrobe,0);
+ assert.equal(service.snapshot(q.profile).workshop.kit,false);
  console.log('PASS own-home lease/pose and same-room trophy guards, layout and stale revision, repeat placement, stacked object move, atomic place/pack, restart, receipts, no extra inventory or stars.');
 }finally{await rm(dir,{recursive:true,force:true});}
 

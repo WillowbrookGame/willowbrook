@@ -288,10 +288,7 @@ func _create_hud(hud: CanvasLayer) -> void:
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	var panel := PanelContainer.new()
-	var backdrop := StyleBoxFlat.new()
-	backdrop.bg_color = Color("#152334f5")
-	backdrop.set_corner_radius_all(8)
-	panel.add_theme_stylebox_override("panel",backdrop)
+	panel.theme_type_variation = &"MenuFrame"
 	_overlay.add_child(panel)
 	var padding := MarginContainer.new()
 	panel.add_child(padding)
@@ -302,8 +299,11 @@ func _create_hud(hud: CanvasLayer) -> void:
 	column.custom_minimum_size.x = 330.0
 	column.add_theme_constant_override("separation",8)
 	_heading = _label("Willowbrook Job Board",24)
+	_heading.theme_type_variation = &"MenuTitle"
+	_heading.add_theme_constant_override("outline_size",0)
 	column.add_child(_heading)
 	_board_status = _label("")
+	_board_status.add_theme_constant_override("outline_size",0)
 	column.add_child(_board_status)
 	_jobs = OptionButton.new()
 	_jobs.custom_minimum_size.y = 42
@@ -318,6 +318,7 @@ func _create_hud(hud: CanvasLayer) -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(_scroll)
 	_guide = _label("")
+	_guide.add_theme_constant_override("outline_size",0)
 	_guide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_guide)
 	_switch = Button.new()
@@ -471,10 +472,10 @@ func _refresh_board() -> void:
 	var id: String = _jobs.get_item_metadata(_jobs.selected)
 	var guide: Dictionary = _profile.job_guide(id)
 	var hired: bool = account.job_memberships().has(id) if account != null else _profile.memberships().has(id)
-	var lines := PackedStringArray(["%d stars per shift" % guide.reward,"Already hired" if hired else "Ask: %s" % guide.employer,"Start: %s" % guide.station])
+	var lines := PackedStringArray(["%d %s per shift" % [guide.reward,"star" if guide.reward == 1 else "stars"],"Already hired" if hired else "Ask: %s" % guide.employer,"Start: %s" % guide.station])
 	if id == "delivery":
 		lines.append("Deliver the parcel to the named door or front path.")
 	for task: Dictionary in guide.tasks:
-		lines.append("â€¢ " + task.label)
+		lines.append("• " + task.label)
 	_guide.text = "\n".join(lines)
 

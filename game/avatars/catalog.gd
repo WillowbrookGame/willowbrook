@@ -71,7 +71,9 @@ static func player_look(value: Variant) -> String:
 			return look
 	return "Zoe" if id.begins_with("female-") else "Kai"
 
-static func instantiate_player(value: Variant, activity := Activity.LAND) -> Node3D:
+const WARDROBE := preload("res://game/avatars/wardrobe_mesh.gd")
+
+static func instantiate_player(value: Variant, activity := Activity.LAND, style := "-----") -> Node3D:
 	var id := sanitize(value)
 	var look := player_look(id)
 	# Build paths only from local roster names. Keep the original ID for presence,
@@ -99,6 +101,8 @@ static func instantiate_player(value: Variant, activity := Activity.LAND) -> Nod
 	model.set_meta("avatar_id", id)
 	if not look.is_empty():
 		model.set_meta("player_look", look)
+		if activity != Activity.DIVE:
+			WARDROBE.apply(model, style, activity == Activity.SKATE)
 	if activity == Activity.LAND:
 		var player := animator(model)
 		for clip in ["idle","walk","sprint"]:

@@ -41,12 +41,7 @@ func _ready() -> void:
 
 	_book_panel = PanelContainer.new()
 	_book_panel.name = "BookPanel"
-	var book_style := StyleBoxFlat.new()
-	book_style.bg_color = Color("#f7f1e3")
-	book_style.border_color = Color("#6b4f3a")
-	book_style.set_border_width_all(3)
-	book_style.set_corner_radius_all(14)
-	_book_panel.add_theme_stylebox_override("panel", book_style)
+	_book_panel.theme_type_variation = &"MenuFrame"
 	_center.add_child(_book_panel)
 
 	_padding = MarginContainer.new()
@@ -69,13 +64,13 @@ func _ready() -> void:
 	_title_label.name = "BookTitle"
 	_title_label.text = "Photo Book"
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_label.add_theme_color_override("font_color", Color("#2a3742"))
+	_title_label.theme_type_variation = &"MenuTitle"
 	title_box.add_child(_title_label)
 
 	_progress_label = Label.new()
 	_progress_label.name = "BookProgress"
 	_progress_label.text = ""
-	_progress_label.add_theme_color_override("font_color", Color("#4e6573"))
+	_progress_label.add_theme_color_override("font_color", Color("#c4e6da"))
 	title_box.add_child(_progress_label)
 
 	_close_button = Button.new()

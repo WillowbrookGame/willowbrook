@@ -369,6 +369,7 @@ func _build_hud() -> void:
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(info)
 	instruction = Label.new()
+	instruction.theme_type_variation = &"MenuTitle"
 	instruction.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(instruction)

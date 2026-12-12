@@ -110,6 +110,7 @@ func _open_dialogue() -> void:
 	box.add_theme_constant_override("separation",12)
 	card.add_child(box)
 	var talk := Label.new()
+	talk.theme_type_variation = &"MenuTitle"
 	talk.text="Dive Master\nReady to explore the reef?"
 	talk.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	talk.add_theme_font_size_override("font_size",22)

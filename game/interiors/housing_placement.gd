@@ -3,13 +3,13 @@ extends RefCounted
 ## Native local housing placement. Room geometry, decor, and placement use the same scale.
 const DATA := preload("res://game/interiors/room_data.json")
 const ROOM_STRIDE := 12.0
-const USABLE_FLOOR := Rect2(-5.35,-4.5,10.7,9.0)
+const USABLE_FLOOR := Rect2(-5.90,-4.90,11.8,9.8)
 const ENTRY := Rect2(-1.5,1.5,3.0,3.1)
-const WEST_PASSAGE := Rect2(-5.4,-1.5,1.3,3.0)
-const EAST_PASSAGE := Rect2(4.1,-1.5,1.3,3.0)
+const WEST_PASSAGE := Rect2(-5.9,-1.5,1.8,3.0)
+const EAST_PASSAGE := Rect2(4.1,-1.5,1.8,3.0)
 # Measurements from the imported fixtures fitted like the original 0.51.0 web art.
 const HEIGHTS := {
-	"bed":.9,"sofa":1.25,"chair":1.15,"table":.698906,"plant":1.5,"rug":.025,
+	"wardrobe":2.35,"bed":.9,"sofa":1.25,"chair":1.15,"table":.698906,"plant":1.5,"rug":.025,
 	"lamp":1.8,"bookshelf":1.7775,"fridge":2.3,"books":.27625,"scavengerTrophy":1.0,
 	"coffeeTable":.556736,"bedside":.701353,"counter":1.151163,"sink":1.253488,"stove":1.151163,
 }
@@ -40,6 +40,16 @@ static func footprint(item: Dictionary, on_surface := false, relative_rotation :
 	return Rect2(center-size*.5,size)
 
 
+# Interior quarter steps, plus the exact last safe center on either axis.
+static func snap_inside(point: Vector2, kind: String, rotation: int) -> Vector2:
+	var extent := (USABLE_FLOOR.size - footprint({"kind":kind,"rotation":rotation}).size) * .5
+	var at := point.snapped(Vector2(.25,.25))
+	for axis in 2:
+		if absf(point[axis]) >= extent[axis] - .045 or absf(at[axis]) > extent[axis]:
+			at[axis] = signf(point[axis]) * extent[axis]
+	return at
+
+
 static func _player_conflict(rect: Rect2, room: int, player_at: Vector3, radius: float) -> bool:
 	if not player_at.is_finite():
 		return false
@@ -67,21 +77,7 @@ static func placement_error(item: Dictionary, pieces: Array, rooms: int, player_
 		return "Choose a valid placement inside your home."
 	var supported := not supporter.is_empty()
 	var rect := footprint(item,supported)
-	if online:
-		# The browser server uses a smaller quarter-step center grid than the
-		# visible floor. Match its limits before showing the green preview.
-		if absf(at.x) > 4.0 or absf(at.y) > 3.0:
-			return "Choose a spot farther inside the room."
-		var floor_bounds := footprint(item)
-		if not Rect2(-5.5,-4.5,11.0,9.0).encloses(floor_bounds):
-			return "Leave more space by the walls."
-		if room == 0 and floor_bounds.position.x < 1.5 and floor_bounds.end.x > -1.5 and floor_bounds.end.y > 1.5:
-			return "Keep the doorway clear."
-		if not supported and player_at.is_finite():
-			var center := Vector2(player_at.x-room*ROOM_STRIDE,player_at.z)
-			if floor_bounds.grow(.32).has_point(center):
-				return "Step away from that spot before placing furniture."
-	elif not USABLE_FLOOR.encloses(rect):
+	if not USABLE_FLOOR.grow(.00001).encloses(footprint(item)):
 		return "Leave more space by the walls."
 	if supported:
 		if not spec.get("surfacePlaceable",false) or supporter.has("supportId") or int(supporter.get("room",-1))!=room or surface.is_empty():
@@ -90,18 +86,18 @@ static func placement_error(item: Dictionary, pieces: Array, rooms: int, player_
 		var surface_bounds := Rect2(Vector2(float(surface.x),float(surface.z))-allowed*.5,allowed)
 		if not surface_bounds.grow(.001).encloses(transform_to_surface(item,supporter,surface)) or (surface.get("clearance")!=null and height(kind)>float(surface.clearance)):
 			return "That item does not fit on this surface."
-	elif not online and kind!="rug":
+	else:
 		if (room==0 and rect.intersects(ENTRY)) or (room>0 and rect.intersects(WEST_PASSAGE)) or (room<rooms-1 and rect.intersects(EAST_PASSAGE)):
 			return "Keep the doorway clear."
-		if _player_conflict(rect,room,player_at,player_radius):
+		if (online and rect.grow(.32).has_point(Vector2(player_at.x-room*ROOM_STRIDE,player_at.z))) or (not online and kind!="rug" and _player_conflict(rect,room,player_at,player_radius)):
 			return "Step away from that spot before placing furniture."
 	for other: Dictionary in pieces:
 		if not other.has("x") or int(other.get("room",-1))!=room:
 			continue
 		if other.get("supportId","") != item.get("supportId","") or other.get("surfaceId","") != item.get("surfaceId",""):
 			continue
-		if not online and not supported and (kind=="rug") != (other.get("kind","")=="rug"):
-			continue # Local rugs remain flat and can sit beneath furniture.
+		if not supported and (kind=="rug") != (other.get("kind","")=="rug"):
+			continue # Rugs remain flat and can sit beneath furniture.
 		if online:
 			var a := footprint(item)
 			var b := footprint(other)
@@ -114,7 +110,7 @@ static func placement_error(item: Dictionary, pieces: Array, rooms: int, player_
 
 static func base_height(item: Dictionary, by_id: Dictionary) -> float:
 	if not item.has("supportId"):
-		return .002 if item.get("kind","")=="rug" else 0.0
+		return .002 if item.get("kind","")=="rug" else clampf(float(item.get("y",0)),0.0,2.5)
 	var support: Dictionary = by_id.get(item.supportId,{})
 	var surface := surface_for(String(support.get("kind","")),String(item.get("surfaceId","")))
 	if surface.is_empty():

@@ -332,6 +332,7 @@
     ]
   },
   "furnitureCatalog": {
+    "wardrobe": {"name":"Wardrobe","file":"wardrobe","price":0,"width":1.8,"depth":0.9,"rewardOnly":true},
     "books": {
       "name": "Books",
       "file": "books",

@@ -26,6 +26,10 @@ WillowbrookBrowserSession="*res://game/network/browser/account_session.gd"
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[gui]
+
+theme/custom="res://game/menu_style.tres"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

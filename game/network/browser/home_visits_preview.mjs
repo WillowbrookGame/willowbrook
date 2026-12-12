@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 
+import {wearing} from './wardrobe.mjs';
 import {resolveHome,atHomeZone} from './housing_addresses.mjs';
 const rooms={starter:1,cottage:2,family:3};
 const has=(o,k)=>Object.hasOwn(o,k);
@@ -12,6 +13,7 @@ const variant=h=>h&&has(rooms,h.variant)?h.variant:null;
 const inside=(v,x,z)=>number(x,-5.85,(rooms[v]-1)*12+5.85)&&number(z,-4.86,4.86);
 const ownPlot=p=>p.petHome?.inRoom&&p.zone==='private'?p.petHome.plot:null;
 
+import {workshopSnapshot} from './home_workshop.mjs';
 export function createHomeVisits({store,admitted,send,furnitureCatalog,character,homePetSpecies}){
  const guests=new Map(), poses=new Map();
  const lookup=i=>resolveHome(store,i);
@@ -88,7 +90,7 @@ export function createHomeVisits({store,admitted,send,furnitureCatalog,character
  }
  function decor(h){
   return h.furniture.slice(0,20).flatMap((f,i)=>{
-   if(typeof f.kind!=='string'||!has(furnitureCatalog,f.kind)||!Number.isInteger(f.room??0)||(f.room??0)>=rooms[h.variant]||(f.room??0)<0||!number(f.x,-5,5)||!number(f.z,-4,4))return [];
+   if(typeof f.kind!=='string'||!has(furnitureCatalog,f.kind)||!Number.isInteger(f.room??0)||(f.room??0)>=rooms[h.variant]||(f.room??0)<0||!number(f.x,-6,6)||!number(f.z,-5,5))return [];
    return [{id:'decor-'+i,kind:f.kind,room:f.room??0,x:f.x,z:f.z,y:number(f.y,0,4)?f.y:0,rotation:Number.isInteger(f.rotation)&&f.rotation>=0&&f.rotation<=3?f.rotation:0}];
   });
  }
@@ -99,9 +101,9 @@ export function createHomeVisits({store,admitted,send,furnitureCatalog,character
   for(const [other,row] of poses){
    if(other===viewer||row.plot!==state.plot||now-row.at>3000||here(other,now)?.plot!==state.plot)continue;
    const {x,y,z,yaw,moving,grounded}=row;
-   visitors.push({id:other.profile.id,alias:other.profile.username,character:character(other.profile),x,y,z,yaw,moving,grounded});
+   visitors.push({id:other.profile.id,alias:other.profile.username,character:character(other.profile),...wearing(other.profile),x,y,z,yaw,moving,grounded});
   }
-  return {variant:h.variant,owner:state.owner,...(state.owner?{locked:h.locked===true}:{decor:decor(h),petSpecies:homePetSpecies(enabledOwner(h))}),visitors};
+  return {variant:h.variant,owner:state.owner,...(state.owner?{locked:h.locked===true}:{decor:decor(h),walls:workshopSnapshot(enabledOwner(h)).walls,petSpecies:homePetSpecies(enabledOwner(h))}),visitors};
  }
  return {trim,request,moved,release,snapshot,guest:p=>guests.has(p)};
 }
