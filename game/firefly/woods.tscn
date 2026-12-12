@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/firefly/woods.gd" id="1"]
+[ext_resource type="Script" path="res://game/firefly/forest.gd" id="2"]
+[ext_resource type="PackedScene" path="res://game/firefly/wheel.glb" id="3"]
+[ext_resource type="PackedScene" path="res://game/firefly/trailhead.glb" id="trailhead"]
+[ext_resource type="PackedScene" path="res://game/firefly/mill.glb" id="mill"]
+[ext_resource type="PackedScene" path="res://game/firefly/bridge.glb" id="bridge"]
+[ext_resource type="PackedScene" path="res://game/firefly/treehouse.glb" id="treehouse"]
+[ext_resource type="PackedScene" path="res://game/firefly/camp.glb" id="camp"]
+[ext_resource type="PackedScene" path="res://game/firefly/willow.glb" id="willow"]
+[ext_resource type="PackedScene" path="res://game/firefly/grotto.glb" id="grotto"]
+
+[node name="FireflyWoods" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Forest" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="TownGate" parent="Forest" instance=ExtResource("trailhead")]
+position = Vector3(0, 0, 30)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="Mill" parent="Forest" instance=ExtResource("mill")]
+position = Vector3(4, 0, 0)
+
+[node name="Bridge" parent="Forest" instance=ExtResource("bridge")]
+position = Vector3(-3, 0, 0)
+
+[node name="Treehouse" parent="Forest" instance=ExtResource("treehouse")]
+position = Vector3(19, 0, -16)
+
+[node name="Camp" parent="Forest" instance=ExtResource("camp")]
+position = Vector3(-19, 0, 11)
+
+[node name="WishingTree" parent="Forest" instance=ExtResource("willow")]
+position = Vector3(-3, 0, -24)
+
+[node name="Falls" parent="Forest" instance=ExtResource("grotto")]
+position = Vector3(-29, 0, 0)
+
+[node name="Wheel" parent="Forest/Mill" instance=ExtResource("3")]
+position = Vector3(0, 1.92, 0)
+
+[node name="Spawn" type="Marker3D" parent="."]
+position = Vector3(0, 0.05, 24)
+
+[node name="Ladder" type="Marker3D" parent="Forest/Treehouse"]
+position = Vector3(0, 0, 3.95)
+
+[node name="Zipline" type="Marker3D" parent="Forest/Treehouse"]
+position = Vector3(-3.04, 4, 2.52)
+
+[node name="Landing" type="Marker3D" parent="Forest"]
+position = Vector3(6.6, 0, 8)
+
+[node name="Pieces" type="Node3D" parent="."]
+
+[node name="Ember" type="Marker3D" parent="Pieces"]
+position = Vector3(-18, 0, 14)
+
+[node name="Crystal" type="Marker3D" parent="Pieces"]
+position = Vector3(-30, -0.85, 0)
+
+[node name="Blossom" type="Marker3D" parent="Pieces"]
+position = Vector3(-3, 0, -21)
+
+[node name="Treetop" type="Marker3D" parent="Pieces"]
+position = Vector3(19, 4, -14)
