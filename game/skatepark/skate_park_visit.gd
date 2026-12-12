@@ -30,13 +30,13 @@ func setup(host: Node3D) -> void:
 	npc = arrival.get_node("GateNPC")
 	bench = arrival.get_node("WorkbenchProp")
 	exit = arrival.get_node("TownReturn")
-	var figure := AVATARS.instantiate("male-b")
+	var figure := AVATARS.instantiate_neighbor("riley","male-b")
 	figure.scale = Vector3.ONE * 2.8
 	npc.add_child(figure)
 	var animation := AVATARS.animator(figure)
 	if animation != null and animation.has_animation("idle"):
 		animation.play("idle")
-	_sign(npc,"Riley",1.72)
+	_sign(npc,"Riley",2.13)
 	_sign(bench,"Skate Workbench",1.48)
 	_sign(exit,"Back to Town",1.4)
 	display = DISPLAY.instantiate()

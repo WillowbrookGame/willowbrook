@@ -82,16 +82,14 @@ func configure(owner_room: Node3D, world: Node3D, player: CharacterBody3D, accou
 	body.add_child(collider)
 	add_child(body)
 	body.position = TROLLEY+Vector3.UP*.616
-	client = AVATARS.instantiate("female-c")
+	client = AVATARS.instantiate_neighbor("salon-client","female-c")
 	client.name = "SeatedSalonCustomer"
 	add_child(client)
 	client.position = SEAT
 	client.rotation.y = PI
 	client.scale = Vector3.ONE*2.40
 	var rig := client.find_children("*","Skeleton3D",true,false).front() as Skeleton3D
-	for geometry: Node in client.find_children("*","MeshInstance3D",true,false):
-		if str(geometry.name).to_lower().replace("_","-").begins_with("head-mesh"):
-			(geometry as MeshInstance3D).hide()
+	# The resident supplies the face and crown. Only the working locks and cape attach here.
 	var anchor := BoneAttachment3D.new()
 	anchor.bone_name = "head"
 	rig.add_child(anchor)

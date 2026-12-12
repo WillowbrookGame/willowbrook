@@ -11,7 +11,7 @@
 [ext_resource type="PackedScene" uid="uid://4hlr23rr1gfw" path="res://game/interiors/art/kenney-furniture/chairCushion.glb" id="9_qyss4"]
 [ext_resource type="PackedScene" uid="uid://b8e6777kxta8y" path="res://game/interiors/art/kenney-furniture/bookcaseClosedWide.glb" id="10_vcsic"]
 [ext_resource type="PackedScene" uid="uid://b74fr08efjjed" path="res://game/interiors/art/kenney-furniture/pottedPlant.glb" id="11_lcgdd"]
-[ext_resource type="PackedScene" uid="uid://dq6nyq4ybnups" path="res://game/interiors/art/kenney-mini/character-male-a.glb" id="12_87btc"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/vet.glb" id="12_87btc"]
 
 [sub_resource type="Environment" id="Environment_ht5w1"]
 background_mode = 1
@@ -529,10 +529,10 @@ shape = SubResource("BoxShape3D_aw8o4")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.1)
 
 [node name="Model" parent="VetActor" unique_id=44783768 instance=ExtResource("12_87btc")]
-transform = Transform3D(2.4280345, 0, 0, 0, 2.4280345, 0, 0, 0, 2.4280345, 0, -2.5326375e-07, 0.0057333484)
+transform = Transform3D(2.88, 0, 0, 0, 2.88, 0, 0, 0, 2.88, 0, 0, 0.0057333484)
 
 [node name="Nameplate" type="Label3D" parent="VetActor" unique_id=1260150602]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.11, 0)
 billboard = 1
 text = "Vet"
 font_size = 34

@@ -100,7 +100,7 @@ func _run() -> void:
 			_check(actor.get_meta("avatar_id") == saved_id and actor.scene_file_path == "res://game/avatars/trail/%s.glb" % look.to_lower(), saved_id + " maps to " + look)
 			actor.free()
 			var npc := AVATARS.instantiate(saved_id)
-			_check(not npc.has_meta("player_look") and npc.scene_file_path == AVATARS.ROOT + AVATARS.MODELS[saved_id], "Changed NPC " + saved_id)
+			_check(not npc.has_meta("player_look") and npc.scene_file_path == AVATARS.ROOT + AVATARS.MODELS[saved_id], "Changed legacy fallback " + saved_id)
 			npc.free()
 		id = AVATARS.ROSTER.data[look][0]
 		_check_character()
@@ -200,5 +200,5 @@ func _check_game() -> void:
 	unload_current_scene()
 	await create_timer(.1).timeout
 	if failures == 0:
-		print("PASS 20 saved IDs, stock NPCs and six player models: clips, joint motion, walk/run timing, skate and reef rigs, fishing grip")
+		print("PASS 20 saved IDs, legacy fallbacks and six player models: clips, joint motion, walk/run timing, skate and reef rigs, fishing grip")
 	quit(1 if failures else 0)

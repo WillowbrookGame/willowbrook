@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/chairDesk.glb" id="5_2ha5d"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/chairCushion.glb" id="6_v126s"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/pottedPlant.glb" id="8_h0yq3"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-female-a.glb" id="9_vj4gn"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/teller.glb" id="9_vj4gn"]
 
 [ext_resource type="PackedScene" path="res://game/bank/interior_art/bank-interior.glb" id="10_bank"]
 
@@ -715,10 +715,10 @@ shape = SubResource("BoxShape3D_jbs36")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
 
 [node name="Model" type="Node3D" parent="Teller" unique_id=180156568 instance=ExtResource("9_vj4gn")]
-transform = Transform3D(2.1017933, 0, 0, 0, 2.1017933, 0, 0, 0, 2.1017933, 0, -2.1923412e-07, 0.0885409)
+transform = Transform3D(2.84, 0, 0, 0, 2.84, 0, 0, 0, 2.84, 0, 0, 0.0885409)
 
 [node name="TellerNameplate" type="Label3D" parent="Teller" unique_id=76292155]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
 billboard = 1
 text = "Teller"
 font_size = 34

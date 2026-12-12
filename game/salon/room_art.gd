@@ -109,10 +109,3 @@ func _sign(words: String, at: Vector3, size: float, yaw := 0.0) -> void:
 	label.rotation.y = yaw
 	label.pixel_size = size
 	add_child(label)
-
-func _play_idle(actor: Node3D) -> void:
-	var animations := actor.find_children("*","AnimationPlayer",true,false)
-	if not animations.is_empty():
-		var player := animations[0] as AnimationPlayer
-		if player.has_animation("idle"):
-			player.play("idle")

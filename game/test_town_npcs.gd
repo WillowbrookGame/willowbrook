@@ -20,7 +20,9 @@ func _check() -> void:
 			failures.append("Incorrect proximity/prompt for %s" % role.id)
 		var actor := actors.get_node_or_null("NPC_" + String(role.id)) as Node3D
 		if actor == null or actor.position != role.where or actor.get_node_or_null("MiniCharacter") == null:
-			failures.append("Original placement/model missing: %s" % role.id)
+			failures.append("Town placement/model missing: %s" % role.id)
+		elif actor.get_node("MiniCharacter").scene_file_path != "res://game/avatars/neighbors/%s.glb" % role.model:
+			failures.append("Incorrect resident for %s" % role.id)
 		actors.track_player(at,0.20)
 		var state: AnimationPlayer = actors.animations.get(role.id)
 		if state == null or not state.active or state.current_animation != "interact-right":
@@ -36,5 +38,5 @@ func _check() -> void:
 	for issue in failures:
 		push_error(issue)
 	if failures.is_empty():
-		print("Town NPC smoke passed: four imported original neighbors, proximity, greeting and distance culling.")
+		print("Town NPC smoke passed: four role-specific neighbors, proximity, greeting and distance culling.")
 	quit(0 if failures.is_empty() else 1)

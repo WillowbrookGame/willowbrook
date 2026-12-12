@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-food/cup-coffee.glb" id="6_omiyk"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/chairCushion.glb" id="7_75shb"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/pottedPlant.glb" id="8_pxvk8"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-male-b.glb" id="9_qusoo"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/barista.glb" id="9_qusoo"]
 
 [sub_resource type="Environment" id="Environment_6wabn"]
 background_mode = 1
@@ -520,10 +520,10 @@ shape = SubResource("BoxShape3D_26361")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0, -4.9)
 
 [node name="Model" type="Node3D" parent="Barista" unique_id=1068539779 instance=ExtResource("9_qusoo")]
-transform = Transform3D(2.4647493, 0, 0, 0, 2.4647493, 0, 0, 0, 2.4647493, 0, -2.570934e-07, -0.078563295)
+transform = Transform3D(2.85, 0, 0, 0, 2.85, 0, 0, 0, 2.85, 0, 0, -0.078563295)
 
 [node name="BaristaNameplate" type="Label3D" parent="Barista" unique_id=204938700]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
 billboard = 1
 text = "Barista"
 font_size = 34

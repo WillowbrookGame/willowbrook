@@ -2,13 +2,13 @@
 
 The [roster](../player_roster.json) groups the 20 existing server IDs into six player looks. The first ID in each group is the value Family Desk submits for new players. The [account test](../../network/browser/test_player_roster.mjs) checks the Family Desk copy against this roster and the server allowlist. Keep the list of accepted IDs intact.
 
-Use `instantiate_player` in [the avatar catalog](../catalog.gd) for player views. Each model keeps the original `avatar_id` for scene transitions and gets a separate `player_look` for rendering. The classic `instantiate` path still supplies NPCs and paintball bots. No player profile or network payload changes are needed. See the [rollout notes](ROLLOUT.md) for the assignments and release checks.
+Use `instantiate_player` in [the avatar catalog](../catalog.gd) for player views. Each model keeps the original `avatar_id` for scene transitions and gets a separate `player_look` for rendering. The [resident cast](../neighbors/README.md) has its own models. Legacy characters remain available through `instantiate`. No player profile or network payload changes are needed. See the [rollout notes](ROLLOUT.md) for the assignments and release checks.
 
 ## Art and animation
 
 The six fixed outfits follow the [loading artwork](../../../browser-preview/loading.webp). [Kenney Mini Characters 2.0](../Kenney-Mini-Characters-LICENSE.txt) supplies the original CC0 skeleton and motion library. The new models have 15 bones, including elbows, wrists, knees and ankles. Each land model has the 32 original clip names and durations. All six use a single skinned mesh, one material and a packed 64 × 64 palette.
 
-The skate variants extend the arms and sleeves to reach the board during grabs. Dive variants leave backpacks ashore for tank clearance. The skate controller and Reef animation library supply the activity poses. The original models remain available to the guard builder and other NPCs.
+The skate variants extend the arms and sleeves to reach the board during grabs. Dive variants leave backpacks ashore for tank clearance. The skate controller and Reef animation library supply the activity poses. The resident builder uses the same walking skeleton, including for Sam.
 
 ## Walking and running
 

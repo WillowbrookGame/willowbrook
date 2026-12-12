@@ -22,7 +22,8 @@ const TRAVEL := [
 	Vector3(0,.02,6.48),Vector3(-1.48,.02,5.40),Vector3(-1.48,.02,-1.79),
 	Vector3(-3.13,.02,-2.18),Vector3(-5.45,.02,-2.55)
 ]
-const PATRONS := ["female-d","male-e","female-b"]
+const GUEST_SPEED := 2.18
+const PATRONS := [["regular","female-d"],["commuter","male-e"],["reader","female-b"]]
 const SOURCE := ["butter","cheese","lid","spatula","sandwich","tomatoes","ladle","pitcher"]
 const TARGET := ["board","skillet","plate","scrap","pot","soup_bowl","glass"]
 const SET := {
@@ -417,25 +418,24 @@ func _new_customer() -> void:
 	patron.name="CafeCustomer"
 	add_child(patron)
 	patron.position=TRAVEL[0]
-	guest=AV.instantiate(PATRONS[(model.served+model.missed)%PATRONS.size()])
+	var look: Array=PATRONS[(model.served+model.missed)%PATRONS.size()]
+	guest=AV.instantiate_neighbor(look[0],look[1])
 	patron.add_child(guest)
 	guest.scale=Vector3.ONE*2.40
 	guest_skin=_skeleton(guest)
 	guest_arms=_arms(guest_skin)
 	anim=AV.animator(guest)
-	for clip in ["idle","walk"]:
-		if anim.has_animation(clip): anim.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
 	order=_sign(patron,"",Vector3.UP*1.83,32,.009)
 	route=1
 	walking=Walk.ENTERING
-	anim.play("walk",.15)
+	anim.play("walk",.15,GUEST_SPEED/(guest.scale.x*AV.GROUND_MOTION.WALK_SPEED))
 
 func _walk(delta: float) -> void:
 	if walking not in [Walk.ENTERING,Walk.LEAVING]: return
 	var goal: Vector3=TRAVEL[route]
 	var vector:=goal-patron.position
 	if vector.length()>.013:
-		patron.position=patron.position.move_toward(goal,delta*2.18)
+		patron.position=patron.position.move_toward(goal,delta*GUEST_SPEED)
 		guest.rotation.y=lerp_angle(guest.rotation.y,atan2(vector.x,vector.z),1.0-exp(-delta*14.0))
 	if patron.position.distance_to(goal)>.014: return
 	if walking==Walk.ENTERING:
@@ -460,7 +460,7 @@ func _leave_customer() -> void:
 	walking=Walk.LEAVING
 	route=TRAVEL.size()-2
 	order.text=""
-	anim.play("walk",.15)
+	anim.play("walk",.15,GUEST_SPEED/(guest.scale.x*AV.GROUND_MOTION.WALK_SPEED))
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:

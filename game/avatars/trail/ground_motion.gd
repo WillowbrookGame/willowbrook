@@ -8,7 +8,7 @@ const RUN_STEP := 15.0 / 60.0
 
 static func from_snapshot(model: Node3D, player: AnimationPlayer, clip: String, step: Vector3,
 		delta: float, face_motion := false) -> String:
-	if not model.has_meta("player_look"):
+	if not (model.has_meta("player_look") or model.has_meta("npc_role")):
 		return clip
 	# Network poses are interpolated directly, bypassing get_real_velocity().
 	# Smooth the bursts between packets and discard jumps to a new position.
@@ -22,7 +22,7 @@ static func from_snapshot(model: Node3D, player: AnimationPlayer, clip: String, 
 
 static func prepare(model: Node3D, player: AnimationPlayer, clip: String, velocity: Vector3,
 		delta: float, face_motion := false, scripted := false) -> String:
-	if not model.has_meta("player_look"):
+	if not (model.has_meta("player_look") or model.has_meta("npc_role")):
 		return clip
 	var rig := model.get_node("TrailWalker") as Node3D
 	# Turn the visual only. Leave the controller, camera and interaction direction alone.

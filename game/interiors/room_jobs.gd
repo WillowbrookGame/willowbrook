@@ -169,9 +169,8 @@ func _build_station_art(contents: Node3D, kind: String) -> void:
 			art.piece("rugRectangle",Vector3.ZERO,Vector3(1.35,.03,1.1),0,false,contents)
 			art.piece("animal-dog",Vector3(0,.035,0),Vector3(0,.82,0),0,false,contents)
 		"customer":
-			var model := art.piece("character-female-c",Vector3.ZERO,Vector3(0,1.57,0),PI/2,false,contents)
-			var anim := model.find_children("*","AnimationPlayer",true,false)
-			if not anim.is_empty() and anim[0].has_animation("idle"): anim[0].play("idle")
+			var model := art.piece("neighbors/salon-client",Vector3.ZERO,Vector3(0,1.57,0),PI/2,false,contents)
+			art._play_idle(model)
 		"bowl":
 			_cylinder(contents,Vector3(0,.105,0),.27,.18,"8fc4db")
 			_cylinder(contents,Vector3(0,.204,0),.22,.017,"54a9cd")

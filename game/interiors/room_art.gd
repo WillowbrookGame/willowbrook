@@ -149,15 +149,17 @@ func mark_task(at: Vector3, title: String, kind := "blue", show_floor_mat := tru
 
 var conversation_actor: Node3D
 
-func npc(character: String, title: String, at: Vector3) -> Node3D:
-	var model := piece("character-"+character,at,Vector3(0,1.63,0),0,false)
+func _play_idle(actor: Node3D) -> void:
+	var anim := actor.find_child("AnimationPlayer",true,false) as AnimationPlayer
+	if anim != null and anim.has_animation("idle"):
+		anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
+		anim.play("idle")
+
+func npc(role: String, title: String, at: Vector3) -> Node3D:
+	var model := piece("neighbors/"+role,at,Vector3(0,1.63,0),0,false)
 	conversation_actor = model
 	label_3d(title,at+Vector3.UP*1.92,34,true)
-	if model != null:
-		var players := model.find_children("*","AnimationPlayer",true,false)
-		if not players.is_empty():
-			var anim := players[0] as AnimationPlayer
-			if anim.has_animation("idle"): anim.play("idle")
+	_play_idle(model)
 	return model
 
 func label_3d(caption: String, at: Vector3, size: int, billboard: bool, target: Node3D = null) -> Label3D:
@@ -177,7 +179,7 @@ func piece(file: String, at: Vector3, desired: Vector3, yaw := 0.0, solid := fal
 	if file.begins_with("shop/"): asset_path = ART+"kenney-mini-shop/"+file.trim_prefix("shop/")+".glb"
 	if file.begins_with("salon/"): asset_path = ART+"shuriken-salon/"+file.trim_prefix("salon/")+".glb"
 	if file.begins_with("food/"): asset_path = ART+"kenney-food/"+file.trim_prefix("food/")+".glb"
-	if file.begins_with("character-"): asset_path = ART+"kenney-mini/"+file+".glb"
+	if file.begins_with("neighbors/"): asset_path = "res://game/avatars/"+file+".glb"
 	if file.begins_with("animal-"): asset_path = ART+"kenney-pets/"+file+".glb"
 	if file=="../scavenger/trophy": asset_path = ART+"scavenger/trophy.glb"
 	var parent := target if is_instance_valid(target) else self

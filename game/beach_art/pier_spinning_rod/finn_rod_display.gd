@@ -1,14 +1,11 @@
 extends Node
-## Fits the authored rod's cork grip to Finn's animated right arm.
-# Kenney has one mitten-shaped hand mesh at the end of this arm bone.
-const HAND_CENTER := Vector3(-.209,.017,-.042)
+## Keep the grip inside Finn’s palm as the wrist moves.
+const PALM_REST := Vector3(-.279,.288,-.017)
 const GRIP_POINT := Vector3(0,.075,0)
-# Pull the grip to the inside of the right forearm in FinnDisplay space.
-const INBOARD_GRIP_OFFSET := Vector3(0,0,-.23)
-
+var _palm: Vector3
 var _display: Node3D
 var _rig: Skeleton3D
-var _arm := -1
+var _wrist := -1
 var _rod: Node3D
 var _visual: Node3D
 var _bobber: Node3D
@@ -24,7 +21,9 @@ func bind(display: Node3D) -> void:
 	var rigs := display.get_node("Finn").find_children("*","Skeleton3D",true,false)
 	if not rigs.is_empty():
 		_rig = rigs[0] as Skeleton3D
-		_arm = _rig.find_bone("arm-right")
+		_wrist = _rig.find_bone("wrist-right")
+		if _wrist >= 0:
+			_palm = _rig.get_bone_global_rest(_wrist).affine_inverse() * PALM_REST
 	_material.albedo_color = Color("fff4d6")
 	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var line_node := MeshInstance3D.new()
@@ -35,9 +34,9 @@ func bind(display: Node3D) -> void:
 	refresh()
 
 func hand_world() -> Vector3:
-	if _arm < 0:
+	if _wrist < 0:
 		return Vector3.INF
-	return _rig.to_global(_rig.get_bone_global_pose(_arm) * HAND_CENTER) + _display.global_basis * INBOARD_GRIP_OFFSET
+	return _rig.to_global(_rig.get_bone_global_pose(_wrist) * _palm)
 
 func _process(_delta: float) -> void:
 	refresh()
@@ -45,7 +44,7 @@ func _process(_delta: float) -> void:
 func refresh() -> void:
 	if _display == null:
 		return
-	if _arm >= 0:
+	if _wrist >= 0:
 		var hand := _display.to_local(hand_world())
 		# Point the rod out over the water, with the spinning reel below the grip.
 		var shaft := Vector3(.90,.36,.23).normalized()

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://game/scuba/shop_art/island-dive-interior.glb" id="1_dive_art"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-male-a.glb" id="7_olhwn"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/dive-master.glb" id="7_olhwn"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scuba-starter/diver-equipment-bench.glb" id="8_45had"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scuba-starter/dive-mask.glb" id="9_5p3lf"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/molded-dive-fin.glb" id="10_j2t01"]
@@ -130,10 +130,10 @@ modulate = Color(0.97, 0.88, 0.69, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.35, 0, -3.29)
 
 [node name="character-male-a2" type="Node3D" parent="DiveMaster" unique_id=312270891 instance=ExtResource("7_olhwn")]
-transform = Transform3D(2.4280345, 0, 0, 0, 2.4280345, 0, 0, 0, 2.4280345, 0, -2.5326375e-07, 0.0057333484)
+transform = Transform3D(2.86, 0, 0, 0, 2.86, 0, 0, 0, 2.86, 0, 0, 0.0057333484)
 
 [node name="DiveMasterNameplate" type="Label3D" parent="DiveMaster" unique_id=1734602375]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.08, 0)
 billboard = 1
 text = "Dive Master"
 font_size = 34

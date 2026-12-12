@@ -5,6 +5,7 @@ from mathutils import Vector
 
 arg=argparse.ArgumentParser()
 arg.add_argument("--blend")
+arg.add_argument("--customer-only", action="store_true")
 opt=arg.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
 out=os.path.dirname(os.path.abspath(__file__))
 pi=math.pi
@@ -20,13 +21,9 @@ def mat(name, rgb, rough=.8, metal=0):
     s.inputs["Metallic"].default_value=metal
     return m
 
-skin=mat("Warm skin","bf7e59")
-blush=mat("Soft blush","c66e62")
-dark=mat("Espresso","352427")
 hair=mat("Chestnut","633b32",.73)
 shadow=mat("Chestnut deep","553128",.81)
 highlight=mat("Copper grain","955543",.72)
-lip=mat("Warm smile","783b3a")
 ivory=mat("Cream","f6dfba")
 jade=mat("Jade lacquer","69a69b",.49)
 jade_deep=mat("Jade trim","3c746f")
@@ -93,33 +90,7 @@ def join(parts,name):
     return bpy.context.object
 
 group("salon-customer")
-bead("Rounded face",(0,.273,0),(.357,.361,.306),skin,24,15)
-for side in (-1,1):
-    bead("Ear",(side*.336,.235,.045),(.066,.094,.049),skin)
-    bead("Rose cheek",(side*.218,.186,.239),(.064,.035,.012),blush)
-    eye=bead("Dark oval eye",(side*.134,.307,.286),(.029,.045,.017),dark)
-    eye.rotation_euler[2]=side*.15
-    bead("Eye glint",(side*.134-.007,.321,.301),(.007,.01,.005),ivory)
-    tube("Soft brow",[(side*.088,.382,.295),(side*.139,.398,.287),(side*.19,.382,.253)],[.009,.015,.009],shadow,6)
-bead("Nose",(0,.249,.311),(.043,.036,.044),skin)
-tube("Smile",[(-.073,.164,.274),(-.038,.144,.287),(0,.139,.296),(.038,.146,.285),(.073,.167,.274)],[.004,.011,.012,.011,.004],lip,8)
-# Hair cap: front edge stops above eyebrows, then wraps low at the nape.
-vertices=[(0,.666,0)]
-segments=32; rows=11
-for j in range(1,rows+1):
-    for i in range(segments):
-        a=2*pi*i/segments
-        front=max(0.,math.sin(a))
-        th=(2.55-1.42*front)*(j/rows)
-        vertices.append((.390*math.sin(th)*math.cos(a),.284+.396*math.cos(th),.358*math.sin(th)*math.sin(a)-.024))
-faces=[]
-for i in range(segments): faces.append((0,1+i,1+(i+1)%segments))
-for j in range(rows-1):
-    for i in range(segments):
-        a=1+j*segments+i; b=1+j*segments+(i+1)%segments
-        faces.append((b,a,a+segments,b+segments))
-shell=mesh("Swept scalp",vertices,faces,hair)
-shell.modifiers.new("Hairline thickness","SOLIDIFY").thickness=.019
+# The resident GLB supplies the face, scalp and fringe.
 # Layered hair bundles use matching loft topology so Godot can blend real
 # Blender-authored shapes, not rotate blocks in front of the face.
 def cat(v0,v1,v2,v3,t):
@@ -196,19 +167,17 @@ def sculpt_hair(name,loose,width,gather=None,gather_width=None,straight=None,cut
                 for v,p in zip(key.data,shape): v.co=coords(p)
     return obj
 
-# Fine cheek-framing locks, kept in silhouette when seen in profile.
-for side in (-1,1):
-    tube("Sideburns",[(side*.265,.496,.075),(side*.348,.392,.071),(side*.355,.264,.041),(side*.329,.209,.040)],[.059,.047,.029,.008],shadow,12)
-
 for i,side in enumerate((-1,0,1)):
     x=side*.231
-    loose=[(x*.75,.553,-.216),(x*1.14,.407,-.303),
+    # Bury the first ring under the crown and clear the fuller back of the Trail head.
+    root_depth=-.397 if side==0 else -.333
+    loose=[(x*.72,.525,-.158),(x*1.14,.407,root_depth),
            (x*1.28+.019,.155,-.48),(x*1.34-.027,-.127,-.66),
            (x*1.16+.027,-.401,-.680),(x*.89+.046,-.594+abs(side)*.060,-.645)]
-    gathered=[loose[0],(x*1.09,.431,-.297),
+    gathered=[loose[0],(x*1.09,.431,root_depth),
               (x*.95,.343,-.324),(x*.66,.273,-.360),
               (x*.44,.218,-.396),(x*.30,.175,-.467)]
-    straight=[loose[0],(x*1.08,.411,-.313),(x*1.21,.155,-.495),
+    straight=[loose[0],(x*1.08,.411,root_depth),(x*1.21,.155,-.495),
               (x*1.23,-.127,-.662),(x*1.10,-.411,-.678),(x*1.02,-.603,-.635)]
     cut=[*straight[:3],(x*1.22,-.116,-.657),
          (x*1.12,-.314,-.679),(x*1.06,-.414,-.677)]
@@ -312,6 +281,7 @@ tube("Cape edge",rim,[.009]*len(rim),cape_seam,8)
 tube("Cape collar",v[:9],[.014]*9,cape_seam,8)
 
 for name,collection in assets.items():
+    if opt.customer_only and name!="salon-customer": continue
     bpy.ops.object.select_all(action="DESELECT")
     for ob in collection.objects: ob.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(out,name+".glb"),export_format="GLB",use_selection=True,export_cameras=False,export_lights=False)
