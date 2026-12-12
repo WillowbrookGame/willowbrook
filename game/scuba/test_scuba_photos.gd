@@ -211,6 +211,8 @@ func _run() -> void:
 	else:
 		_check(false, "Failed to load Beach scene for cross-entry Photo Book consistency check")
 
+	unload_current_scene()
+	for i in 12: await physics_frame
 	remove_meta("willowbrook_profile")
 	for p: String in [save_path, save_path + ".bak"]:
 		var abs_path := ProjectSettings.globalize_path(p)

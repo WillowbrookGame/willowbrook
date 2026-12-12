@@ -1,15 +1,19 @@
 extends Node3D
+const WATER = preload("res://game/scuba/sunlit_water.gdshader")
+const SAND = preload("res://game/scuba/sand_light.gdshader")
+var _sky: ShaderMaterial
 const FISH:="res://game/fish_art/"
-const SHALLOW_BG := Color(0.08, 0.48, 0.56, 1.0)
-const DEEP_BG := Color(0.03, 0.16, 0.30, 1.0)
-const SHALLOW_FOG := Color(0.16, 0.56, 0.64, 1.0)
-const DEEP_FOG := Color(0.05, 0.22, 0.38, 1.0)
+const SHALLOW_BG := Color("#00639a")
+const DEEP_BG := Color("#062351")
+const SHALLOW_FOG := Color("#109eaf")
+const DEEP_FOG := Color("#104779")
 var _fish: Array[Dictionary]=[]
 var _visitors: Array[Dictionary]=[]
 var _env: Environment
 var _sun: DirectionalLight3D
 var _elapsed:=0.0
-var _fish_tick:=0.0
+var _last_depth := INF
+var _fish_tick := 0.0
 # Main1 sits toward each authored fish face; Main6 grows down the rear (-Z).
 # The fixed orbit tangent is aligned to the imported models' local +Z.
 const HEAD_AXIS:=Vector3.BACK
@@ -24,9 +28,19 @@ func _ready() -> void:
 	palette.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mesh: MeshInstance3D in layout.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = palette
+	var sand := ShaderMaterial.new()
+	sand.shader = SAND
+	for mesh: MeshInstance3D in layout.get_node("Seabed").find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = sand
 	var world_env := layout.get_node_or_null("UnderwaterEnvironment") as WorldEnvironment
 	if world_env != null and world_env.environment != null:
 		_env = world_env.environment.duplicate() as Environment
+		_sky = ShaderMaterial.new()
+		_sky.shader = WATER
+		_env.sky = Sky.new()
+		_env.sky.sky_material = _sky
+		_env.background_mode = Environment.BG_SKY
+		_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 		world_env.environment = _env
 	_sun = layout.get_node_or_null("Sunlight") as DirectionalLight3D
 	# Lane centers and sizes are authored; the schools and visitors still swim at runtime.
@@ -43,10 +57,15 @@ func _ready() -> void:
 	_update_fish()
 
 func update_depth_mood(diver_y: float) -> void:
+	if absf(diver_y - _last_depth) < .08:
+		return
+	_last_depth = diver_y
 	var depth_t := clampf((-diver_y - 3.0) / 13.0, 0.0, 1.0)
 	if _env != null:
 		_env.background_color = SHALLOW_BG.lerp(DEEP_BG, depth_t)
 		_env.fog_light_color = SHALLOW_FOG.lerp(DEEP_FOG, depth_t)
+		_sky.set_shader_parameter("horizon", _env.background_color)
+		_sky.set_shader_parameter("surface", Color("#8dfff4").lerp(Color("#097eb4"), depth_t))
 		_env.ambient_light_energy = lerpf(0.78, 0.54, depth_t)
 	if _sun != null:
 		_sun.light_energy = lerpf(1.22, 0.72, depth_t)
@@ -74,6 +93,8 @@ func _asset(path: String, at: Vector3, size: float, angle: float) -> Node3D:
 	node.rotation.y=angle
 	node.scale=Vector3.ONE*size
 	_disable_shadows(node)
+	for mesh: MeshInstance3D in node.find_children("*","MeshInstance3D",true,false):
+		mesh.visibility_range_begin = 1.4
 	add_child(node)
 	return node
 
@@ -110,8 +131,8 @@ func _update_fish() -> void:
 		n.rotation.y=atan2(tangent.x,tangent.z)+wiggle
 
 func _process(delta:float) -> void:
-	_elapsed+=delta
-	_fish_tick+=delta
-	if _fish_tick<.06:return
-	_fish_tick=0.0
-	_update_fish()
+	_elapsed += delta
+	_fish_tick += delta
+	if _fish_tick >= 1.0/30.0:
+		_fish_tick = fmod(_fish_tick, 1.0/30.0)
+		_update_fish()

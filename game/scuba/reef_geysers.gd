@@ -47,14 +47,15 @@ func _ready() -> void:
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(ring)
 
-		var bubbles: Array[MeshInstance3D] = []
-		for i in BUBBLES_PER_GEYSER:
-			var b := MeshInstance3D.new()
-			b.mesh = _bubble_mesh
-			b.material_override = _bubble_mat
-			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(b)
-			bubbles.append(b)
+		var cluster := MultiMeshInstance3D.new()
+		var bubbles := MultiMesh.new()
+		bubbles.transform_format = MultiMesh.TRANSFORM_3D
+		bubbles.mesh = _bubble_mesh
+		bubbles.instance_count = BUBBLES_PER_GEYSER
+		cluster.multimesh = bubbles
+		cluster.material_override = _bubble_mat
+		cluster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(cluster)
 
 		geysers.append({
 			"id": String(marker.name),
@@ -103,15 +104,14 @@ func _update_bubbles() -> void:
 	for g: Dictionary in geysers:
 		var height: float = float(g.height)
 		var phase: float = float(g.phase)
-		var bubbles: Array = g.bubbles
-		for i in bubbles.size():
-			var b: MeshInstance3D = bubbles[i]
-			var frac := fposmod(_elapsed * 0.28 + float(i) / float(bubbles.size()) + phase * 0.1, 1.0)
+		var bubbles: MultiMesh = g.bubbles
+		for i in BUBBLES_PER_GEYSER:
+			var frac := fposmod(_elapsed * 0.28 + float(i) / float(BUBBLES_PER_GEYSER) + phase * 0.1, 1.0)
 			var angle := _elapsed * 1.6 + float(i) * 1.3 + phase
 			var sway := 0.45 + frac * 0.65
-			b.position = Vector3(cos(angle) * sway, 0.35 + frac * height, sin(angle) * sway)
+			var at := Vector3(cos(angle) * sway, 0.35 + frac * height, sin(angle) * sway)
 			var sz := lerpf(0.65, 1.45, sin(frac * PI))
-			b.scale = Vector3.ONE * sz
+			bubbles.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * sz), at))
 
 
 static func _ensure_shared() -> void:
@@ -132,8 +132,8 @@ static func _ensure_shared() -> void:
 	_bubble_mesh = SphereMesh.new()
 	_bubble_mesh.radius = 0.16
 	_bubble_mesh.height = 0.32
-	_bubble_mesh.radial_segments = 10
-	_bubble_mesh.rings = 6
+	_bubble_mesh.radial_segments = 7
+	_bubble_mesh.rings = 4
 
 	_vent_mat = StandardMaterial3D.new()
 	_vent_mat.albedo_color = Color("#4a5d63")

@@ -81,7 +81,7 @@ class Mesh:
         bpy.ops.object.mode_set(mode='OBJECT')
         pal=mesh.color_attributes.new(name='Palette',type='BYTE_COLOR',domain='CORNER')
         for face,c in zip(mesh.polygons,self.c):
-            rgba=tuple(int(c[i:i+2],16)/255 for i in (0,2,4))+(1,)
+            rgba=tuple((int(c[i:i+2],16)/255)**2.2 for i in (0,2,4))+(1,)
             for ix in face.loop_indices:pal.data[ix].color=rgba
         mesh.color_attributes.active_color=pal
         m=bpy.data.materials.new(name+'Palette')
@@ -121,7 +121,7 @@ for j,z in enumerate(zs[:-1]):
         c=mix(c,'dce6c0' if R.random()<.65 else '8e9587',R.uniform(0,.1))
         sand.face([a,a+len(xs),a+len(xs)+1,a+1],c)
 # Thin sinuous ripples contour each bed; all are within 1cm of the swim floor.
-for _ in range(190):
+for _ in range(80):
     x=R.uniform(-24,24); z=R.uniform(-25,24)
     span=R.uniform(.40,2.2)
     tint=R.choice(['cbb998','d6c39d','bbad90']) if z>1 else R.choice(['a8b1a2','a2b1a8','99a99e'])
@@ -135,9 +135,9 @@ for _ in range(190):
 sand.export('reef-sand')
 
 reef=Mesh()
-stone=['5e8b86','779f8f','9cb8a0','9ca694','89aa9c']
-dark=['567e83','659390','719797','83a69b','9bb4a5']
-crag=['678187','6c9596','90b1a8','9bb2a7','799b98']
+stone=['23586c','417b83','7fb1a1','bad29e','89aa9c']
+dark=['253462','3d5281','477e91','74aea8','9bb4a5']
+crag=['30456e','345a79','518891','70adb1','799b98']
 def terrace(m,x,y,z,w,d,h,palette=stone, n=10):
     lowers=[(0,w*.79,d*.84,0,0),(.21*h,w,d,0,0),(.29*h,w*.975,d*.97,.025*w,0),
             (.48*h,w*.90,d*.9,.06*w,0),(.60*h,w*.89,d*.88,.07*w,-.02*d),
@@ -165,35 +165,67 @@ def coral(m,x,y,z,h,palette, tilt=0):
         if i%2==0:
             m.stem(elbow,(elbow[0]+.05*dx,elbow[1]+.24*h,elbow[2]-.20*dz),.031*h,.013*h,tip)
 def fan(m,x,y,z,h,a,palette):
-    ca,sa=math.cos(a),math.sin(a)
+    # Fluted sea fans. Two-sided folded blades share a dark base and bright tips.
     c,d,p=palette
-    def f(x2,y2,dz=0):return(x+ca*x2+sa*dz,y+y2,z+sa*x2-ca*dz)
-    for n in range(-4,5):
-        q=n/4
-        a1=f(q*h*.30,h*.46); a2=f(q*h*.62,h*(.90-.21*abs(q)))
-        m.stem(f(0,0),a1,h*.025,h*.014,d,4)
-        m.stem(a1,a2,h*.018,h*.008,p if n%2 else c,4)
-        if n<4:
-            q2=(n+1)/4
-            for level in (.55,.76):
-                y1=level*h*(1-.10*abs(q))
-                y2=level*h*(1-.10*abs(q2))
-                m.stem(f(q*.59*h*level,y1),f(q2*.59*h*level,y2),h*.011,h*.009,c,4)
+    def point(u,v,bend):
+        return (x+h*(math.cos(a)*u+math.sin(a)*bend), y+h*v,
+                z+h*(math.sin(a)*u-math.cos(a)*bend))
+    for i in range(-4,5):
+        q=i/4
+        height=(1-.37*q*q)*R.uniform(.82,1.12)
+        curl=.11*math.sin(i*2.3)
+        sections=[]
+        for u,v,w,b in [(q*.12,-.04,.037,0),(q*.45,height*.49,.077,curl*.5),
+                        (q*.65,height*.92,.067,curl),(q*.66,height,.029,curl-.05)]:
+            sections.append((point(u-w,v+q*w,b),point(u+w,v-q*w,b)))
+        for j,tint in enumerate((d,c if i%2 else mix(c,p,.31),p)):
+            l,r=sections[j]
+            ll,rr=sections[j+1]
+            m.polygon([l,r,rr,ll],tint)
 def sponge(m,x,y,z,h,c,inner):
-    n=8; p=len(m.v)
-    for dy,r in [(0,.18*h),(.71*h,.30*h),(.97*h,.31*h),(h,.26*h),(.84*h,.18*h),(.64*h,.14*h)]:
+    n=6; p=len(m.v)
+    for dy,r in [(0,.18*h),(.94*h,.31*h),(h,.26*h),(.86*h,.18*h),(.64*h,.14*h)]:
         for i in range(n):
             a=TAU*i/n
             m.vertex((x+math.cos(a)*r+.09*dy,y+dy,z+math.sin(a)*r))
-    for j in range(5):
+    for j in range(4):
         for i in range(n):
             a=p+j*n; q=(i+1)%n
-            m.face([a+i,a+n+i,a+n+q,a+q],c if j<3 else inner)
-    m.face([p+5*n+i for i in range(n-1,-1,-1)],inner)
-pink=('ef856a','ad5b52','f5a77e')
-berry=('dd7daf','a46193','f0a0ca')
-yellow=('f5c06d','ad824f','f7cf8c')
-cool=('5bafad','398f94','8bc8ba')
+            m.face([a+i,a+n+i,a+n+q,a+q],c if j<2 else inner)
+    m.face([p+4*n+i for i in range(n-1,-1,-1)],inner)
+pink=('ff5b56','b52655','ffbe70')
+berry=('df449d','802d85','ff9eb4')
+yellow=('ffa735','db5534','fff188')
+cool=('17ceaa','12687b','a0fa89')
+
+def kelp(m,x,y,z,h):
+    # Bent ribbons in silhouette, with lighter growth near the surface.
+    for i in range(5):
+        angle=i*2.4
+        height=h*R.uniform(.5,1.1)
+        last=None
+        for j in range(5):
+            t=j/4
+            u=x+math.cos(angle)*(.18+t*.6)+.19*math.sin(i+t*6)
+            v=y+height*t
+            w=z+math.sin(angle)*(.14+t*.55)
+            width=(.08+.045*math.sin(t*math.pi)) if j<4 else .012
+            d=width*math.sin(angle+t)
+            pair=((u-width,v,w-d),(u+width,v,w+d))
+            if last:
+                m.polygon([*last,*reversed(pair)],mix('07516a','6aef94' if i%2 else '2bdac0',t*.95))
+            last=pair
+
+def star(m,x,z,r):
+    y=floor(z)
+    for i in range(10):
+        def arm(k):
+            a=k*TAU/10+.23
+            s=r*(.45 if k%2 else 1)
+            zz=z+s*math.sin(a)
+            return (x+s*math.cos(a),floor(zz)+.012,zz)
+        m.polygon([(x,y+.14,z),arm(i),arm(i+1)],'ff7840' if i%2 else 'ffb032')
+
 # Framing beds stick to edges: the continuous central lane stays low and uncluttered.
 plantations=[
  (-7,10,1.72,1.29,1.27,pink),(-10,7.4,2.15,1.8,1.17,yellow),(-13,5,3,2,2.0,pink),(-15,3.5,2.15,1.4,1.38,yellow),
@@ -205,12 +237,24 @@ plantations=[
  (-9,-23.3,2.75,1.35,1.01,cool),(-15.9,-22.8,2.25,1.52,1.39,berry),(15,-22.9,2.8,1.7,1.3,cool)]
 for i,(x,z,w,d,h,pal) in enumerate(plantations):
     y=stone_at(x,z,w,d,h,stone if z>=-9 else dark)
-    if i%3:coral(reef,x+.1*w,y-.08,z-.12*d,R.uniform(1.04,1.54),pal,i%4-1.5)
-    else:fan(reef,x+.1*w,y-.07,z-.12*d,R.uniform(1.34,2.04),i*.7,pal)
-    for p in range(2):
-        y2=floor(z+.64*d)-.02
-        sponge(reef,x+(-.40+.24*p)*w,y2,z+.64*d,R.uniform(.50,.88),pal[1],pal[0])
-for _ in range(130):
+    fan(reef,x,y-.10,z,R.uniform(1.7,2.9),R.uniform(-.85,.85),pal)
+    fan(reef,x-.54*w,y-.21,z+.22*d,1.2,-.72,yellow if i%2 else pink)
+    kelp(reef,x+.7*w,floor(z)-.08,z,2.95 if z>0 else 4.25)
+    for p in range(3):
+        y2=floor(z+.76*d)-.13
+        sponge(reef,x+(-.54+.31*p)*w,y2,z+.76*d,[.75,1.28,.92][p],pal[0],pal[2])
+# Scattered growth frames the sloping channel. Keep the ring path clear.
+for i,(x,z,h) in enumerate([(-4.7,13,1.1),(4.7,13,1.4),(-4,7,1.35),(5.4,5,1.5),
+        (-3.4,2,2.4),(5,-1,1.85),(-6,-12,2.1),(3.8,-12,2.8),(-7,-18,1.6),
+        (7,-17,1.5),(-12,-21,2.2),(15,-19,2.3),(-18,-16,2.1),(2,-25,2.8)]):
+    y=stone_at(x,z,1.25,1,.58)
+    fan(reef,x,y-.1,z,h,.45 if i%2 else -.45,[pink,yellow,berry][i%3])
+    kelp(reef,x+(.8 if x>0 else -.8),floor(z)-.14,z,h*1.6)
+    for j in range(3):
+        sponge(reef,x-.42+j*.37,floor(z+.66)-.12,z+.66,.62+.26*(j%2),'ba528d','ffa887')
+for x,z in [(-1.9,11.3),(2.6,10.5),(-2.7,6),(1.25,2.6),(-1,-4),(3,-9),(-4,-16),(-10,-17),(1,-22)]:
+    star(reef,x,z,.44)
+for _ in range(85):
     x=R.uniform(-28,28); z=R.uniform(-25,24)
     if abs(x)<5.8 and z<13:continue
     if z<-15 and abs(x)<16:continue
@@ -225,7 +269,7 @@ for side in (-1,1):
         terrace(reef,x,y,z,R.uniform(2.2,5.0),R.uniform(2.9,5.1),R.uniform(1.7,4.5),crag)
 for x in range(-27,28,6):
     z=R.uniform(-31.5,-28.9)
-    terrace(reef,x,floor(z)-.55,z,R.uniform(3.2,5.3),R.uniform(2.5,4.1),R.uniform(3.2,6.4),dark)
+    terrace(reef,x,floor(z)-.55,z,R.uniform(3.2,5.3),R.uniform(2.5,4.1),R.uniform(5.2,12.4),dark)
 reef.export('reef-gardens')
 
 gate=Mesh()
@@ -248,8 +292,18 @@ for i,(a,b) in enumerate(zip(span,span[1:])):
         gate.polygon([(x,l+.23,z+.02),(xx,ll+.23,z+.02),(xx,ll+.37,z+.02),(x,l+.37,z+.02)],'c7c4a4') if z>0 else None
     gate.polygon([(x,l,.70),(xx,ll,.70),(xx,ll,-.67),(x,l,-.67)],'819f97')
     gate.polygon([(x,h,.70),(xx,hh,.70),(xx,hh,-.67),(x,h,-.67)],'c2cbb3')
-for x,y in [(-2.51,6.08),(-1.31,6.24),(1.3,6.24),(2.38,6.04)]:
-    fan(gate,x,y-.06,.03,.65,x*.9,berry if x<0 else cool)
+for side in [-1,1]:
+    for i,(x,y,h) in enumerate([(2.8,5.88,1.85),(2,6.0,1.1),(1,6.12,.92)]):
+        fan(gate,x*side,y,-.13,h,.24*side,[pink,yellow,berry][i])
+    kelp(gate,side*4,-1.8,-.15,5.9)
+    for i in range(4):
+        x=side*(3.35+.32*i)
+        sponge(gate,x,-1.65,.86,.86+.24*(i%3),'f45164','ffc28b')
+    fan(gate,side*3.65,-1.6,.95,2.28,.36*side,berry)
+    for j in range(3):
+        # Colourful plates growing out of the outer edges of the arch.
+        gate.column(side*(3.95+.13*j),1.15+j*1.23,.18,[(0,.32,.31,0,0),(.22,.87,.62,0,0),(.32,.85,.63,0,0)],
+                    ['bc3366','ff9542','ffcf66'],n=9)
 gate.export('reef-coral-gate')
 
 wreck=Mesh()
@@ -317,7 +371,15 @@ for i,(a,b) in enumerate(zip(arches,arches[1:])):
     trench.polygon([(x,h,z1),(xx,hh,z1),(xx,hh,z2),(x,h,z2)],'8fa8a4')
     trench.polygon([(x,l+.44,z1+.016),(xx,ll+.44,z1+.016),(xx,ll+.68,z1+.016),(x,l+.68,z1+.016)],'a6b7a4')
 for x,y,z in [(-24.0,-11.55,-22.82),(-21.1,-11.35,-23.45),(-18.7,-11.95,-22.6)]:
-    fan(trench,x,y-.11,z,.85,.4,cool)
+    fan(trench,x,y-.11,z,2.1,.4,cool)
+    kelp(trench,x+1,y-.24,z,3.7)
+for x,z in [(-24,-19),(-18,-21),(-13,-24),(12,-24),(19,-18),(22,-19),(-20,-12),(23,-13)]:
+    for j in range(4):
+        h=R.uniform(.9,2.7)
+        # Bluewater bell corals with luminous rims.
+        trench.column(x+j*.86,floor(z)-.1,z+.5*math.sin(j),[(0,.18,.18,0,0),(.78*h,.12,.13,0,0),
+                  (.81*h,.68,.64,0,0),(.88*h,.65,.61,0,0),(h,.26,.26,0,0)],
+                  ['4e579c','5a31af','59ffef','628bec','8cfcfc'],n=8)
 trench.export('reef-bluewater')
 rock=Mesh()
 for x,z,w,d,h in [(-1.03,0,.82,.64,1.73),(.03,-.044,.87,.65,1.76),(1.08,-.07,.76,.58,1.66)]:
@@ -325,3 +387,59 @@ for x,z,w,d,h in [(-1.03,0,.82,.64,1.73),(.03,-.044,.87,.65,1.76),(1.08,-.07,.76
 for x,z in [(-.87,.28),(.63,.31),(1.40,.12)]:
     sponge(rock,x,1.22,z,.28,'859cab','577383')
 rock.export('reef-limestone-wall')
+
+# Departure backdrop. All palms, cloud banks and islands share one surface.
+coast=Mesh()
+def palm(x,z,h,lean):
+    dx=h*lean
+    coast.column(x,.35,z,[(0,.22,.22,0,0),(.46*h,.16,.16,dx*.3,0),(h,.14,.14,dx,0)],
+                 ['835837','af7241','764532'],n=6)
+    for i in range(9):
+        a=i*2.4
+        def leaf(t,w,y):
+            return (x+dx+h*(math.cos(a)*t+math.sin(a)*w),.35+h*(1+y),
+                    z+h*(math.sin(a)*t-math.cos(a)*w))
+        k=.18 if i%2 else .09
+        tip=leaf(.54,0,k-.30)
+        for side,c in [(-1,'27b878'),(1,'7ed660')]:
+            mid=leaf(.26,.11*side,k-.05)
+            coast.polygon([leaf(0,0,0),mid,leaf(.26,0,k)],c)
+            coast.polygon([mid,tip,leaf(.26,0,k)],c if i%2 else '189b80')
+for x,z,r in [(-12,-33,8),(33,-43,12),(60,-61,7),(-33,-69,14)]:
+    coast.column(x,-.63,z,[(0,r*1.38,5,0,0),(.46,r*1.2,4,0,0),(.55,r,3,0,0),
+                          (1.23,r*.75,2.5,0,0),(1.5,r*.61,2,0,0)],
+                 ['26dacd','afffe9','ffd994','8ece55','9de053'],n=16,irregular=.085)
+    for j in range(6):
+        h=R.uniform(1.6,4.6)
+        coast.column(x+r*(j/4-.63),.27,z-1,[(0,2.5,1.6,0,0),(.6*h,2,1.3,0,0),(h,.92,.8,.4,0)],
+                     ['197976','26ab78','79d850'],n=7)
+    palm(x-.68*r,z+1,4.45,-.42)
+    palm(x+.43*r,z+.88,5.2,.31)
+    palm(x+.22*r,z+1.4,3.3,-.2)
+for x,y,z in [(-37,9,-60),(8,6,-70),(40,10,-80),(65,6,-75),(103,9,-58)]:
+    for j in range(5):
+        h=[1.7,3.3,5.3,2.4,1.3][j]
+        coast.column(x+j*4,y,z,[(0,4,3,0,0),(.37*h,5,4,0,0),(.85*h,3.2,2,0,0),(h,1.9,1,0,0)],
+                     ['d3f3ff','fcffff','ffffff','ffffff'],n=8)
+coast.export('dive-islands')
+
+# A single draw per musical hoop, including beads. The runtime shader
+# animates the leading hoop and tints the others using the same geometry.
+ring=Mesh()
+for i in range(32):
+    for j in range(6):
+        a=TAU*i/32
+        b=TAU*j/6
+        r=1.58+.092*math.cos(b)
+        ring.vertex((r*math.cos(a),r*math.sin(a),.092*math.sin(b)))
+for i in range(32):
+    for j in range(6):
+        a=i*6
+        b=(i+1)%32*6
+        k=(j+1)%6
+        ring.face([a+j,a+k,b+k,b+j],'ffba37')
+for i in range(8):
+    a=TAU*i/8
+    ring.column(1.58*math.cos(a),1.58*math.sin(a),0,
+                [(-.15,.06,.06,0,0),(0,.155,.155,0,0),(.15,.06,.06,0,0)],['ffffff'],n=6,irregular=0)
+ring.export('melody-ring')

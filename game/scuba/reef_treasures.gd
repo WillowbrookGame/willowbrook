@@ -77,7 +77,7 @@ func total_count() -> int:
 	return items.size()
 
 
-func check_diver(diver_pos: Vector3) -> void:
+func check_diver(diver_pos: Vector3, view: Camera3D = null) -> void:
 	var radius_sq := PICKUP_RADIUS * PICKUP_RADIUS
 	for entry: Dictionary in items:
 		if bool(entry.found):
@@ -90,6 +90,12 @@ func check_diver(diver_pos: Vector3) -> void:
 			_spawn_bubble_burst(node.position, entry.color as Color)
 			_play_chime(found_count)
 			treasure_found.emit(String(entry.title), found_count, items.size())
+		elif view != null:
+			# A pearl between the camera and diver can fill the screen mid-orbit.
+			# Keep its pickup radius and sonar bearing independent of its size.
+			var nearest := Geometry3D.get_closest_point_to_segment(node.position, view.position, diver_pos)
+			var clearance := nearest.distance_to(node.position)
+			node.scale = Vector3.ONE * lerpf(.08, 1.0, smoothstep(.32, 1.25, clearance))
 
 
 func _process(delta: float) -> void:
@@ -181,6 +187,8 @@ func _build_treasure_node(spec: Dictionary) -> Node3D:
 	ring.material_override = ring_mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(ring)
+	for mesh: MeshInstance3D in root.get_children():
+		mesh.visibility_range_begin = 1.35
 	return root
 
 
