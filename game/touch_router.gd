@@ -3,6 +3,8 @@ extends RefCounted
 ## Assign a touch once. A tap reserved by a visible HUD button never becomes a look drag.
 var _hud: CanvasLayer
 var _player: CharacterBody3D
+var utility_button: Button
+var extra_button_row: Control
 var _jump: Button
 var _jump_action: Callable
 var jump_held := false
@@ -67,6 +69,13 @@ func _hit(button: Button, point: Vector2) -> bool:
 func _button_at(point: Vector2) -> Button:
 	# In a HUD the direct controls are jump/interact, fishing buttons, and utility menus.
 	# Modal windows deliberately keep native Godot GUI rather than this action routing.
+	if _hit(utility_button,point):
+		return utility_button
+	if is_instance_valid(extra_button_row) and extra_button_row.is_visible_in_tree():
+		for i in range(extra_button_row.get_child_count() - 1, -1, -1):
+			var button := extra_button_row.get_child(i) as Button
+			if _hit(button, point):
+				return button
 	if not is_instance_valid(_hud):
 		return null
 	for i in range(_hud.get_child_count() - 1,-1,-1):
@@ -147,6 +156,9 @@ func route(event: InputEvent, blocked: bool) -> bool:
 					_jump_action.call()
 				else:
 					_touches[finger] = {"kind":"idle"}
+			elif button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS:
+				_touches[finger] = {"kind":"idle"}
+				button.pressed.emit()
 			else:
 				_touches[finger] = {"kind":"button","button":button}
 		elif is_instance_valid(_stick) and _stick.contains_point(event.position):

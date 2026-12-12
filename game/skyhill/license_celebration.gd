@@ -113,8 +113,9 @@ func step(delta: float, camera: Camera3D) -> void:
 		return
 	skeleton.reset_bone_poses()
 	if jointed:
-		_reach_for_deck("left", Vector3(0.03, 0.25, -0.37), 1.0)
-		_reach_for_deck("right", Vector3(lerpf(0.20, 0.37, lift), lerpf(0.39, 1.50, lift), lerpf(0.63, 0.52, lift)), 1.0)
+		# Targets are in unscaled walker space (+Z forward, right hand at -X).
+		_reach_for_deck("left", Vector3(0.16, 0.11, 0.02), 1.0)
+		_reach_for_deck("right", Vector3(-0.20, 0.16, 0.10).lerp(Vector3(-0.20, 0.46, 0.06), lift), 1.0)
 	else:
 		var shoulder := skeleton.get_bone_global_pose(grip_bone)
 		var rest_direction := (shoulder.basis * grip_offset).normalized()
@@ -147,8 +148,8 @@ func _reach_for_deck(side: String, at: Vector3, weight: float) -> void:
 	var direction := reach.normalized()
 	var length := clampf(reach.length(), absf(a.length() - palm_length) + 0.002, a.length() + palm_length - 0.004)
 	var along := (a.length_squared() + length * length - palm_length * palm_length) / (2.0 * length)
-	var sign_side := 1.0 if side == "right" else -1.0
-	var flare := skeleton.to_local(model.to_global(Vector3(-0.20, 0.56, sign_side * 0.33)))
+	var sign_side := -1.0 if side == "right" else 1.0
+	var flare := skeleton.to_local(model.to_global(Vector3(sign_side * 0.30, 0.25, -0.12)))
 	var elbow_out := (lower.origin.lerp(flare, weight) - upper.origin).slide(direction)
 	if elbow_out.length_squared() < 0.000001:
 		elbow_out = direction.cross(Vector3.BACK)

@@ -1,7 +1,9 @@
 import {readFileSync} from 'node:fs';
+import {workshopSnapshot,workshopChange} from './home_workshop.mjs';
+import {atGeneralStoreCounter} from './wardrobe.mjs';
 const ids=/^[a-f0-9]{24}$/;
 const request=/^[A-Za-z0-9_-]{8,64}$/;
-const doors=[[-51,-19],[-51,5],[-51,29],[51,-19],[51,5],[51,29]];
+import {resolveHome,atHomeZone} from './housing_addresses.mjs';
 const fields=(m,...keys)=>Object.keys(m).every(k=>['type','action','operation',...keys].includes(k));
 const isId=x=>typeof x==='string'&&ids.test(x);
 const reject=error=>({error});
@@ -10,14 +12,14 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
  const {interiorRoomAt,canMoveInside,homeVariants}=housingRules;
  const {furnitureBounds,furnitureCatalog,furnitureShop}=catalogRules;
  const known=k=>typeof k==='string'&&Object.hasOwn(furnitureCatalog,k);
- const own=p=>store.state.homes.find(h=>h.owner===p.id&&doors[h.id]);
+ const own=p=>store.state.homes.find(h=>h.owner===p.id&&resolveHome(store,h.id));
  const lease=p=>p.zone==='private'&&p.petHome?.inRoom&&own(p.profile)?.id===p.petHome.plot?p.petHome:null;
- const ownedFields=['stars','furnitureInventory','furnitureDeliveries','furnitureReceipts'];
+ const ownedFields=['roomWorkshop','stars','furnitureInventory','furnitureDeliveries','furnitureReceipts'];
  function snapshot(profile){
   const home=own(profile);
   const stock=Object.entries(profile.furnitureInventory).filter(([k,n])=>known(k)&&Number.isSafeInteger(n)&&n>0).map(([kind,quantity])=>({kind,quantity}));
   const placed=(home?.furniture??[]).filter(r=>known(r.kind)).map(({id,kind,room,x,z,y,rotation,supportId,surfaceId,revision})=>({id,kind,room:room??0,x,z,y:y??0,rotation:rotation??0,supportId:supportId??null,surfaceId:surfaceId??null,revision:revision??0}));
-  return {stock,placed,deliveries:profile.furnitureDeliveries.filter(x=>known(x.kind)&&x.homeId===home?.id).map(({id,kind,quantity})=>({id,kind,quantity}))};
+  return {stock,placed,workshop:workshopSnapshot(profile),deliveries:profile.furnitureDeliveries.filter(x=>known(x.kind)&&x.homeId===home?.id).map(({id,kind,quantity})=>({id,kind,quantity}))};
  }
  function pose(p,m,now){
   const inside=lease(p);
@@ -31,25 +33,33 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
  }
  function atomic(profile,home,operation){
   const previous=Object.fromEntries(ownedFields.map(k=>[k,structuredClone(profile[k])]));
-  const oldHome=structuredClone(home.furniture);
+  const oldHome=home?structuredClone(home.furniture):null;
   try{const error=operation();return error?reject(error):{};}
   catch{
    try{
-    const disk=JSON.parse(readFileSync(store.accountFile,'utf8')),p=disk.profiles[profile.username],h=disk.homes[home.id];
+    const disk=JSON.parse(readFileSync(store.accountFile,'utf8')),p=disk.profiles[profile.username],h=home?disk.homes[home.id]:null;
     const cmp=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-    if(p&&h&&ownedFields.every(k=>cmp(p[k],profile[k]))&&cmp(h.furniture,home.furniture))return {};
+    if(p?.id===profile.id&&ownedFields.every(k=>cmp(p[k],profile[k]))&&(!home||(h&&cmp(h.furniture,home.furniture))))return {};
    }catch{}
-   Object.assign(profile,previous);home.furniture=oldHome;
+   Object.assign(profile,previous);
+   if(previous.roomWorkshop===undefined) delete profile.roomWorkshop;
+   if(home)home.furniture=oldHome;
    return reject('Could not save the furniture change. Nothing was changed.');
   }
  }
  function apply(p,m,now){
   if(m.operation==='pose'){pose(p,m,now);return {silent:true};}
   if(typeof m.requestId!=='string'||!request.test(m.requestId))return reject('Please retry this furniture request.');
-  const profile=p.profile,h=own(profile);
+  const profile=p.profile;
+  if(m.operation==='paperBuy'){
+   if(!atGeneralStoreCounter(p,now))return reject('Talk to the General Store shopkeeper to buy wallpaper.');
+   return workshopChange(store,profile,null,m,null,atomic);
+  }
+  const h=own(profile);
   if(!h)return reject('Visit your own saved home to manage furniture.');
   if(m.operation==='buy'||m.operation==='sell'){
    if(!fields(m,'kind','quantity','requestId')||!known(m.kind)||!Number.isSafeInteger(m.quantity)||m.quantity<1||m.quantity>10)return reject('Choose one to ten items.');
+   if(m.kind==='wardrobe')return reject('Your welcome wardrobe cannot be bought or sold.');
    if(furnitureCatalog[m.kind].rewardOnly)return reject('The Town Explorer trophy is earned and cannot be bought or sold.');
    if(p.zone!=='store'||!p.grounded||Math.abs(p.y)>1.25||now-p.updated>2500||p.z<=-4.60||Math.hypot(p.x,p.z+5.05)>4.75)
     return reject('Speak to the shopkeeper at the Town Store counter first.');
@@ -63,18 +73,19 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
    const delivery=profile.furnitureDeliveries.find(row=>row.id===m.deliveryId&&known(row.kind)&&row.homeId===h.id);
    const replay=profile.furnitureReceipts.some(r=>r.requestId===m.requestId&&r.payload===JSON.stringify(['pickup',m.deliveryId]));
    if(!delivery&&!replay)return reject('This delivery is not waiting at your home.');
-   const [x,z]=doors[h.id];
-   if(p.zone!=='town'||!p.grounded||Math.abs(p.y)>1.25||now-p.updated>2500||Math.hypot(x-p.x,z-p.z)>4)return reject('Walk to your own front-door package.');
+   const address=resolveHome(store,h.id).address,[x,z]=address.mailbox??address.door;
+   if(!atHomeZone(p,address)||!p.grounded||Math.abs(p.y)>1.25||now-p.updated>2500||Math.hypot(x-p.x,z-p.z)>4)return reject('Walk to your own front-door package.');
    // Earlier route established the authored Godot door. Translate the front
    // marker to the corresponding legacy yard coordinate expected by the store.
-   const legacyDoorZ=z-5+homeVariants[h.variant].d/2;
-   const out=atomic(profile,h,()=>store.furniturePickup(profile,{requestId:m.requestId,deliveryId:m.deliveryId},{x,z:legacyDoorZ}));
+   const position=address.zone==='town'?{x,z:z-5+homeVariants[h.variant].d/2}:{x:p.x,z:p.z,zone:p.zone,housingBlock:p.housingBlock};
+   const out=atomic(profile,h,()=>store.furniturePickup(profile,{requestId:m.requestId,deliveryId:m.deliveryId},position));
    return out.error?out:{text:'Furniture package collected.'};
   }
   const inside=lease(p), point=inside?.furniturePose;
   if(!point||now-point.at>2000||point.y>1.3)return reject('Stand inside your own home and try again.');
   const room=interiorRoomAt(h.variant,point.x,point.z);
   if(room===null)return reject('Stand inside the room you want to decorate.');
+  if(['unpack','paperApply'].includes(m.operation))return workshopChange(store,profile,h,m,room,atomic);
   const at={x:point.x,z:point.z,interiorHome:h.id}, common={home:h.id,requestId:m.requestId};
   if(m.operation==='place'||m.operation==='move'){
    const moving=m.operation==='move', current=moving?h.furniture.find(r=>r.id===m.id):null;

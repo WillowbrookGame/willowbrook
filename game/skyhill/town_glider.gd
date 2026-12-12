@@ -192,8 +192,8 @@ func _start() -> void:
 	_player.set_physics_process(false)
 	_player.velocity = Vector3.ZERO
 	_town.arena_avatar.hide()
-	_rider = AVATARS.instantiate(_town.arena_avatar.get_meta("avatar_id", AVATARS.DEFAULT))
-	_glider.get_node("RiderAnchor").add_child(_rider)
+	_rider = _glider.mount_rider(_town.arena_avatar.get_meta("avatar_id", AVATARS.DEFAULT),
+		_town.arena_avatar.get_meta("style", "-----"))
 	_bank_launch = _at_bank()
 	_launch_origin = _player.global_position
 	_launch_yaw = _town.look_yaw
@@ -370,7 +370,12 @@ func _step_air(delta: float) -> void:
 		_crash("Watch out for buildings and trees!")
 		return
 	for roof in _rooftops:
-		if roof.grow(.30).intersects_segment(before, next) != null:
+		# A drop launch can start inside the clearance margin of a wide eave.
+		# Let the pilot leave that margin, but keep the actual roof solid.
+		var guard := roof.grow(.30)
+		if guard.has_point(before) and not roof.has_point(before):
+			guard = roof
+		if guard.intersects_segment(before, next) != null:
 			_crash("Watch out for the rooftops!")
 			return
 	var below := _floor_below(next) if next.y < 3.6 else {}
@@ -443,7 +448,7 @@ func camera_pose(camera: Camera3D, delta: float) -> void:
 
 func sample() -> Dictionary:
 	if state in [State.ROLLING, State.FLYING, State.LANDING, State.RECOVERING] or (state == State.FADING and not _edge.crossed):
-		return {"position":flight.position,"yaw":flight.heading,"grounded":false,"moving":not _focus_lost and not _tab_hidden,"glide":[flight.pitch,flight.bank],"character":_town.arena_avatar.get_meta("avatar_id", AVATARS.DEFAULT)}
+		return {"position":flight.position,"yaw":flight.heading,"grounded":false,"moving":not _focus_lost and not _tab_hidden,"glide":[flight.pitch,flight.bank],"character":_rider.get_meta("avatar_id"),"style":_rider.get_meta("style", "-----")}
 	return {}
 
 func _finish(at: Vector3) -> void:

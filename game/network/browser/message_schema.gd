@@ -1,11 +1,17 @@
 
 extends RefCounted
 ## Validate backend packets once, before they reach account views or the arcade relay.
+const WEAR := preload("res://game/avatars/wardrobe_mesh.gd")
+const JOB_DATA := preload("res://game/progression/web_tasks.json")
 const MAX_PACKET_BYTES := 1048576
+const MAX_BROWSER_CONNECTIONS := 64
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
 const SKYHILL := preload("res://game/skyhill/presence.gd")
 const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef",SKYHILL.ZONE,"private"]
+const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
+const PET_CATALOG := preload("res://game/pets/catalog.gd")
+const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark","neighborhood",SKYHILL.ZONE,"private"]
 
 
 static func parse(packet: PackedByteArray) -> Dictionary:
@@ -54,7 +60,7 @@ static func _pose(v: Variant) -> bool:
 	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
 	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else 240.0
-	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (-22 if v.zone == "reef" else -10),SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else 25) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat))
+	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (-22 if v.zone == "reef" else -10),SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else 25) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
@@ -76,10 +82,14 @@ static func _rank(v: Variant, field: String) -> bool:
 static func _starter_waits(v: Variant) -> bool:
 	if v == null:
 		return true # Older isolated preview packets show unknown, never a false "ready".
-	if not v is Dictionary or v.size() != 4:
+	if not v is Dictionary:
 		return false
-	for id in ["cafe","store","park","garden"]:
-		if not _whole(v.get(id),0,300000):
+	var starters: Dictionary = JOB_DATA.data.starterQuests
+	for id in starters:
+		if not _whole(v.get(id),0,float(starters[id].cooldownMs)):
+			return false
+	for id in v:
+		if not starters.has(id) and (id not in ["store","cafe"] or not _whole(v[id],0,300000)):
 			return false
 	return true
 
@@ -100,26 +110,48 @@ static func _hunt_state(v: Variant) -> bool:
 static func _pet_row(v: Variant) -> bool:
 	return v is Dictionary and _text(v.get("id"),64) and not v.id.is_empty() and _text(v.get("species"),16)
 
+static func house_paint_id(v: Variant) -> bool:
+	return v is String and v in HOUSE_PAINT_IDS
+
+
+static func _home_address(home: Dictionary) -> bool:
+	var plot: Variant = home.get("plot")
+	if not _whole(plot,0,109) or home.get("variant") not in ["starter","cottage","family"]:
+		return false
+	if home.has("paint") and not house_paint_id(home.paint): return false
+	if int(plot) < 6:
+		return not home.has("address")
+	var address: Variant = home.get("address")
+	return address is Dictionary and address.size()==3 and address.get("zone")=="neighborhood" and _whole(address.get("block"),0,12) and _whole(address.get("lot"),0,7) and int(plot)==6+8*int(address.block)+int(address.lot)
+
+
 static func _pet_payload(progress: Dictionary) -> bool:
 	if not progress.has("pets"): return true
+	if progress.has("housingBlocks") and not _whole(progress.housingBlocks,0,13): return false
 	var ours: Variant = progress.pets
 	if not ours is Dictionary or not _rows(ours.get("owned"),20000,_pet_row): return false
 	if ours.get("activeId")!=null and not _text(ours.activeId,64): return false
 	var home: Variant = progress.get("home")
-	if home!=null and (not home is Dictionary or not _whole(home.get("plot"),0,5) or not _text(home.get("variant"),20)): return false
+	if home!=null and (not home is Dictionary or not _home_address(home)): return false
 	var mortgage: Variant = progress.get("mortgage")
 	if mortgage!=null:
 		if not mortgage is Dictionary or not _text(mortgage.get("id"),32) or mortgage.id.length()!=32 or not _whole(mortgage.get("principal"),12,300) or int(mortgage.principal) not in [12,100,200,300]: return false
 		if home==null or mortgage.get("homeId")!=home.plot or not _whole(mortgage.get("balance"),0,mortgage.principal): return false
 	return progress.get("bankEligible") is bool and _rows(progress.get("homePlots"),6,func(r): return r is Dictionary and _whole(r.get("plot"),0,5) and r.get("available") is bool)
 
-static func _classes(v: Variant) -> bool:
-	if not v is Dictionary or v.size()!=10: return false
-	for course in ["delivery","bank","vet","salon","cafe","store","library","nursery","park","singing"]:
+static func _classes(v: Variant, park_mowing := false) -> bool:
+	if not v is Dictionary: return false
+	var courses: Array = JOB_DATA.data.workDefinitions.keys()
+	# Older servers may still advertise a retired tuition course.
+	for retired in ["cafe","vet","store"]:
+		if v.has(retired): courses.append(retired)
+	if v.size()!=courses.size(): return false
+	for course in courses:
 		var row: Variant = v.get(course)
 		if not row is Dictionary or not _whole(row.get("tier"),0,3): return false
 		var tier := int(row.tier)
-		if not _whole(row.get("paid"),0,[49,119,199,0][tier]) or row.get("reward")!=[3,5,8,10][tier]: return false
+		var reward: int = int(preload("res://game/park/mow_rules.json").data.rewards[tier]) if course=="park" and park_mowing else [3,5,8,10][tier]
+		if not _whole(row.get("paid"),0,[49,119,199,0][tier]) or row.get("reward")!=reward: return false
 	return true
 
 
@@ -130,6 +162,13 @@ static func _fish_item(v: Variant) -> bool:
 	return v is Dictionary and _fish_id(v.get("id")) and _text(v.get("type"),32) and _text(v.get("name"),40) and _whole(v.get("value"),1,50)
 
 static func _fish_cast(v: Variant) -> bool:
+	if v is Dictionary and v.has("reel"):
+		var reel: Variant = v.reel
+		# Reel snapshot is a bounded fixed-step checkpoint. Bare casts still validate.
+		if not (reel is Dictionary and _fish_time(reel.get("start")) and _whole(reel.get("step"),0,560) and _num(reel.get("tension"),0,1) and _num(reel.get("progress"),0,1) and _whole(reel.get("heldUntil"),0,560) and _whole(reel.get("red"),0,8)):
+			return false
+		if not (_fish_time(v.get("biteAt")) and _fish_time(v.get("expiresAt")) and v.biteAt <= reel.start and reel.start <= v.expiresAt):
+			return false
 	return v == null or (v is Dictionary and _fish_id(v.get("id")) and (v.get("fishId")==null or _fish_id(v.fishId)) and _num(v.get("x"),-60,60) and _num(v.get("z"),-60,60) and _fish_time(v.get("startedAt")) and _fish_time(v.get("landAt")) and _rows(v.get("nibbles"),3,_fish_time) and (v.get("biteAt")==null or _fish_time(v.biteAt)) and _fish_time(v.get("expiresAt")) and v.startedAt<=v.landAt and v.landAt<=v.expiresAt)
 
 static func _fish_time(v: Variant) -> bool:
@@ -144,20 +183,25 @@ static func _fish_display(v: Variant) -> bool:
 static func _fish_shadow(v: Variant) -> bool:
 	return v is Dictionary and _fish_id(v.get("id")) and _num(v.get("x"),-60,60) and _num(v.get("z"),-60,60) and _num(v.get("size"),.1,3) and _num(v.get("headingX",0),-1,1) and _num(v.get("headingZ",0),-1,1)
 
+static func _papers(v: Variant, limit: int) -> bool:
+	return _rows(v,limit,func(k): return k is String and k in ["linen","brook","orchard","honey","starglow","petal"])
+
 static func _home_scene(v: Variant) -> bool:
 	if not v is Dictionary or v.get("variant") not in ["starter","cottage","family"] or not v.get("owner") is bool: return false
-	if not _rows(v.get("visitors"),15,func(row):
-		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false
-	if v.owner: return v.get("locked") is bool and not v.has("decor")
+	if not _rows(v.get("visitors"),MAX_BROWSER_CONNECTIONS-1,func(row):
+		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and WEAR.valid(row.get("style","-----")) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false
+	if v.owner: return v.get("locked") is bool and not v.has("decor") and not v.has("petSpecies")
+	if v.has("walls") and not _papers(v.walls,3): return false
+	if v.has("petSpecies") and not _rows(v.petSpecies,48,func(kind): return kind is String and kind in PET_CATALOG.SPECIES): return false
 	return not v.has("locked") and _rows(v.get("decor"),20,func(row):
-		return row is Dictionary and _text(row.get("id"),12) and _text(row.get("kind"),48) and _whole(row.get("room"),0,2) and _num(row.get("x"),-5,5) and _num(row.get("y"),0,4) and _num(row.get("z"),-4,4) and _whole(row.get("rotation"),0,3))
+		return row is Dictionary and _text(row.get("id"),12) and _text(row.get("kind"),48) and _whole(row.get("room"),0,2) and _num(row.get("x"),-6,6) and _num(row.get("y"),0,4) and _num(row.get("z"),-5,5) and _whole(row.get("rotation"),0,3))
 
 static func _visit_reply(v: Dictionary) -> bool:
 	var op: Variant = v.get("action")
 	if op in ["eject","readOnly"]: return _text(v.get("text"),120)
 	if op not in ["enter","leave","lock","invalid"] or not v.get("ok") is bool: return false
 	if not v.ok: return _text(v.get("error"),120)
-	if op=="enter": return _whole(v.get("plot"),0,5) and v.get("variant") in ["starter","cottage","family"]
+	if op=="enter": return _whole(v.get("plot"),0,109) and v.get("variant") in ["starter","cottage","family"]
 	if op=="lock": return v.get("locked") is bool
 	return op=="leave"
 
@@ -195,9 +239,12 @@ static func _furniture_row(r: Variant) -> bool:
 	return r is Dictionary and _text(r.get("kind"),48) and _whole(r.get("quantity"),1,9007199254740991.0)
 
 static func _furniture_placement(r: Variant) -> bool:
-	return r is Dictionary and _text(r.get("id"),24) and _text(r.get("kind"),48) and _whole(r.get("room"),0,2) and _num(r.get("x"),-5,5) and _num(r.get("z"),-4,4) and _num(r.get("y"),0,4) and _whole(r.get("rotation"),0,3) and _whole(r.get("revision"),0,9007199254740991.0) and (r.get("supportId")==null or _text(r.supportId,24)) and (r.get("surfaceId")==null or _text(r.surfaceId,32))
+	return r is Dictionary and _text(r.get("id"),24) and _text(r.get("kind"),48) and _whole(r.get("room"),0,2) and _num(r.get("x"),-6,6) and _num(r.get("z"),-5,5) and _num(r.get("y"),0,4) and _whole(r.get("rotation"),0,3) and _whole(r.get("revision"),0,9007199254740991.0) and (r.get("supportId")==null or _text(r.supportId,24)) and (r.get("surfaceId")==null or _text(r.surfaceId,32))
 
 static func _furniture(v: Variant) -> bool:
+	if v is Dictionary and v.has("workshop"):
+		var w: Variant = v.workshop
+		if not w is Dictionary or not w.get("kit") is bool or not _papers(w.get("owned"),6) or not _papers(w.get("walls"),3): return false
 	return v is Dictionary and _rows(v.get("stock"),60,_furniture_row) and _rows(v.get("placed"),20,_furniture_placement) and _rows(v.get("deliveries"),50,func(r): return _furniture_row(r) and _text(r.get("id"),24))
 
 static func _neighbor_marker(v: Variant) -> bool:
@@ -248,8 +295,25 @@ static func _reef_photo_reply(m: Dictionary) -> bool:
 	return m.get("species") in m.reefPhotos and m.get("newDiscovery") is bool and _whole(m.get("count"),m.reefPhotos.size(),m.reefPhotos.size()) and _whole(m.get("total"),REEF_PHOTO_IDS.size(),REEF_PHOTO_IDS.size())
 
 
+static func _skate_progress(v: Variant) -> bool:
+	if v == null: # The server preserved an unrecognized skate save.
+		return true
+	if not v is Dictionary or not _whole(v.get("epoch"), 0, 2147483647) or not v.get("progress") is Dictionary:
+		return false
+	var p: Dictionary = v.progress
+	for flag in ["started", "claimed", "lesson", "certificate", "permit"]:
+		if not p.get(flag) is bool:
+			return false
+	return _whole(p.get("parts"), 0, 7) and _whole(p.get("tricks"), 0, 511) and p.get("board") in ["", "maple_starter"]
+
 static func _progress(v: Variant) -> bool:
-	return v is Dictionary and _whole(v.get("stars"),0,9007199254740991.0) and _whole(v.get("serverTime"),0,9007199254740991.0) and _nullable_num(v.get("gardenLastTendedAt"),0,9007199254740991.0) and (not v.has("vehicleOffer") or (v.vehicleOffer is Dictionary and _whole(v.vehicleOffer.get("tier"),-1,2))) and _pet_payload(v) and (not v.has("furniture") or _furniture(v.furniture)) and (not v.has("yard") or _yard(v.yard)) and (not v.has("neighborQuests") or _neighbor_state(v.neighborQuests)) and (not v.has("classes") or _classes(v.classes)) and (not v.has("fishing") or _fish_state(v.fishing)) and (not v.has("reefPhotos") or _reef_photo_ids(v.reefPhotos)) and _job_state(v.get("jobs")) and _hunt_state(v.get("scavenger")) and _rows(v.get("scavengerLeaderboard"),50,func(r): return _rank(r,"durationMs"))
+	if v is Dictionary and v.has("flightGear") and not _rows(v.flightGear,2,func(id): return id in ["hang_glider","jetpack"]):
+		return false
+	if v is Dictionary and v.has("wardrobe"):
+		var w: Variant = v.wardrobe
+		if not w is Dictionary: return false
+		if w.get("unavailable") != true and not (_text(w.get("character"),16) and WEAR.valid(w.get("style")) and _whole(w.get("revision"),0,9007199254740991.0) and _rows(w.get("owned"),48,func(k): return _text(k,2))): return false
+	return v is Dictionary and _whole(v.get("stars"),0,9007199254740991.0) and _whole(v.get("serverTime"),0,9007199254740991.0) and _nullable_num(v.get("gardenLastTendedAt"),0,9007199254740991.0) and (not v.has("vehicleOffer") or (v.vehicleOffer is Dictionary and _whole(v.vehicleOffer.get("tier"),-1,2))) and _pet_payload(v) and (not v.has("furniture") or _furniture(v.furniture)) and (not v.has("yard") or _yard(v.yard)) and (not v.has("neighborQuests") or _neighbor_state(v.neighborQuests)) and (not v.has("classes") or _classes(v.classes,v.get("parkMowingWork",false)==true)) and (not v.has("fishing") or _fish_state(v.fishing)) and (not v.has("reefPhotos") or _reef_photo_ids(v.reefPhotos)) and (not v.has("skateQuest") or _skate_progress(v.skateQuest)) and (not v.has("starlightRhythm") or v.starlightRhythm is bool) and (not v.has("parkMowingWork") or v.parkMowingWork is bool) and (not v.has("bankCoinWork") or v.bankCoinWork is bool) and (not v.has("libraryShelving") or v.libraryShelving is bool) and (not v.has("salonStyling") or v.salonStyling is bool) and (not v.has("nurseryPotting") or v.nurseryPotting is bool) and _job_state(v.get("jobs")) and _hunt_state(v.get("scavenger")) and _rows(v.get("scavengerLeaderboard"),50,func(r): return _rank(r,"durationMs"))
 
 
 static func _vehicle_seat(v: Variant) -> bool:
@@ -265,7 +329,12 @@ static func _home_exteriors(v: Variant) -> bool:
 		return false
 	var plots: Dictionary = {}
 	for row in v:
-		if not row is Dictionary or row.size() != 2 or not _whole(row.get("plot"),0,5) or not row.get("variant") in ["cottage","family"]:
+		if not row is Dictionary or not _whole(row.get("plot"),0,5):
+			return false
+		if row.has("paint"):
+			if row.size() != 3 or row.get("variant") not in ["starter","cottage","family"] or not house_paint_id(row.paint):
+				return false
+		elif row.size() != 2 or row.get("variant") not in ["cottage","family"]:
 			return false
 		var plot := int(row.plot)
 		if plots.has(plot):
@@ -298,6 +367,7 @@ static func _pb_xyz(v: Variant) -> bool:
 	return v is Array and v.size()==3 and v.all(func(n):return _num(n,-75,75))
 
 static func _pb_pose(v: Variant) -> bool:
+	if v is Dictionary and not WEAR.valid(v.get("style","-----")): return false
 	return v is Dictionary and _pb_slot(v.get("slot")) and _text(v.get("alias"),32) and v.get("bot") is bool and v.get("connected") is bool and _pb_xyz(v.get("position")) and _num(v.get("yaw"),-7,7) and v.get("moving") is bool and v.get("grounded") is bool and _whole(v.get("points"),0,4000)
 
 static func _pb_rank(v: Variant) -> bool:
@@ -344,7 +414,9 @@ static func valid(message: Variant) -> bool:
 			return m.get("ok") is bool and (not m.has("error") or _text(m.error,100))
 		"vehicleEvent":
 			var exit: Variant = m.get("exit")
-			return m.get("ok") is bool and _text(m.get("text"),160) and (exit==null or (exit is Dictionary and _num(exit.get("x"),-256,256) and _num(exit.get("z"),-256,256)))
+			var travel: Variant = m.get("travel")
+			var travel_ok: bool = travel == null or (m.get("ok")==true and travel is Dictionary and travel.get("zone") in ["town","neighborhood"] and _num(travel.get("x"),-85,85) and _num(travel.get("z"),-45,45) and _num(travel.get("yaw"),-3.2,3.2) and (travel.zone=="town" or _whole(travel.get("housingBlock"),0,12)))
+			return travel_ok and m.get("ok") is bool and _text(m.get("text"),160) and (exit==null or (exit is Dictionary and _num(exit.get("x"),-256,256) and _num(exit.get("z"),-256,256)))
 		"hideSeekInvite":
 			return _text(m.get("id"),16) and m.id.length() == 16 and _text(m.get("host"),32) and (not m.has("remainingMs") or _whole(m.remainingMs,0,60000))
 		"hideSeekInviteClosed":
@@ -357,15 +429,42 @@ static func valid(message: Variant) -> bool:
 		"world":
 			if m.has("bankElevator") and (m.get("zone") != "town" or not BANK_ELEVATOR.valid(m.bankElevator)):
 				return false
+			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
+			if m.get("zone")=="neighborhood":
+				if not _whole(m.get("housingBlock"),0,12): return false
+				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false
 			if m.has("yards") and (m.get("zone")!="town" or not _yard_public(m.yards)):
 				return false
-			return (not m.has("vehicles") or (m.get("zone")=="town" and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),16,_pose) and _rows(m.get("presence"),16,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
+			return (not m.has("vehicles") or (m.get("zone") in ["town","neighborhood"] and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),MAX_BROWSER_CONNECTIONS-1,_pose) and _rows(m.get("presence"),MAX_BROWSER_CONNECTIONS,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
 		"progress":
+			if m.get("action") == "housing" and m.get("operation") == "paint":
+				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
+			if m.get("action") == "flightGear":
+				return m.get("ok") is bool and _text(m.get("text"),250) and m.has("flightGear") and _progress(m)
+			if m.get("action") == "characterChange":
+				var choice: Variant = m.get("characterChoice")
+				return m.get("ok") is bool and _text(m.get("requestId"),64) and _text(m.get("text"),250) and _progress(m) and (
+					(choice==null and not m.ok) or (choice is Dictionary and choice.size()==3 and _text(choice.get("character"),16)
+					and _whole(choice.get("price"),0,9007199254740991.0) and _whole(choice.get("revision"),0,9007199254740991.0)))
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m)
+			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
+		"voice":
+			match m.get("action"):
+				"availability":
+					return m.size()==3 and m.get("available") is bool
+				"ok":
+					return m.size()==2
+				"stop":
+					return m.size()==3 and _text(m.get("text"),160)
+				"credential":
+					var url: Variant=m.get("url")
+					var token: Variant=m.get("token")
+					return m.size()==4 and _text(url,260) and _text(token,2048) and not token.is_empty() and (url.begins_with("wss://") or url.begins_with("ws://127.0.0.1:") or url.begins_with("ws://localhost:"))
+				_:
+					return false
 		"chat":
 			return _text(m.get("from"),32) and _text(m.get("text"),160) and not String(m.text).strip_edges().is_empty()
 		"chatStatus":
@@ -382,6 +481,75 @@ static func valid(message: Variant) -> bool:
 		_:
 			return false
 
+
+
+static func _starlight_reply(m: Dictionary) -> bool:
+	if m.get("action") != "starlight": return true
+	if m.get("operation") not in ["start","note","finish","end","invalid"] or not _text(m.get("request"),24) or not _text(m.get("run"),24): return false
+	if not m.ok: return m.has("error") and m.get("retry",false) is bool
+	if m.run.length() != 24: return false
+	if m.operation == "start": return _whole(m.get("startAt"),0,9007199254740991.0)
+	return m.operation == "finish" and m.get("complete") == true and _whole(m.get("hits"),0,12) and _whole(m.get("earned"),0,2)
+
+
+static func _park_mowing_reply(m: Dictionary) -> bool:
+	if m.get("action") != "parkMowing": return true
+	if m.get("operation") not in ["start","cut","finish","end","invalid"] or not _text(m.get("request"),24): return false
+	if not m.ok: return m.has("error") and (not m.has("retry") or m.retry is bool)
+	return m.request.length()==24 and ((m.operation=="start" and m.get("complete")==false and m.get("earned")==0) or (m.operation=="finish" and m.get("complete")==true and _whole(m.get("earned"),0,15)))
+
+
+static func _bank_coins_reply(m: Dictionary) -> bool:
+	if m.get("action") != "bankCoins": return true
+	if m.get("operation") not in ["finish","invalid"] or not _text(m.get("request"),24): return false
+	if not m.ok: return m.has("error")
+	return m.operation=="finish" and m.request.length()==24 and m.get("complete")==true and _whole(m.get("earned"),0,10)
+
+
+static func _library_reply(m: Dictionary) -> bool:
+	if m.get("action") != "libraryShelf": return true
+	if m.get("operation") not in ["pick","shelve","invalid"] or not _text(m.get("request"),24): return false
+	if not m.ok: return m.has("error")
+	if m.operation == "invalid" or m.request.length()!=24 or not _whole(m.get("index"),0,2): return false
+	return m.get("complete") is bool and _whole(m.get("earned"),0,10) and (not m.complete or (m.operation=="shelve" and int(m.index)==2))
+
+
+static func _salon_reply(m: Dictionary) -> bool:
+	if m.get("action") != "salon": return true
+	if m.get("operation") not in ["start","step","finish","invalid"] or not _text(m.get("request"),24): return false
+	if not m.ok: return m.has("error") and m.get("retry",false) is bool and m.get("restart",false) is bool
+	if m.operation == "invalid" or m.request.length()!=24 or not _whole(m.get("step"),0,6): return false
+	if m.operation == "finish" or m.get("complete")==true:
+		return m.operation in ["start","finish"] and m.get("complete")==true and int(m.step) in [4,6] and _whole(m.get("earned"),0,1)
+	return true
+
+
+static func _nursery_reply(m: Dictionary) -> bool:
+	if m.get("action") != "nursery": return true
+	if m.get("operation") not in ["start","step","serve","end","invalid"] or not _text(m.get("request"),24) or not _text(m.get("order"),24): return false
+	if not m.ok: return m.has("error") and m.get("retry",false) is bool
+	if m.operation not in ["start","step","serve"] or m.order.length() != 24 or not _whole(m.get("step"),0,5): return false
+	return m.operation != "serve" or (m.get("complete") == true and _whole(m.get("earned"),0,1))
+
+
+static func _vet_care_reply(m: Dictionary) -> bool:
+	if m.get("action")!="vetCare": return true
+	if m.get("operation") not in ["start","stroke","finish","end","invalid"] or not _text(m.get("request"),24) or not _text(m.get("visit"),24):
+		return false
+	if not m.ok: return m.has("error") and m.get("retry",false) is bool
+	if m.operation=="end": return true
+	if m.visit.length()!=24 or not _whole(m.get("step"),0,11): return false
+	return m.operation!="finish" or (m.get("complete")==true and _whole(m.get("earned"),0,2))
+
+
+static func _cafe_reply(m: Dictionary) -> bool:
+	if m.get("action") != "cafe": return true
+	if m.get("operation") not in ["start","pause","order","prep","serve","end","invalid"] or not _text(m.get("shift"),24) or not _text(m.get("ticket"),24) or not _whole(m.get("dish"),0,4):
+		return false
+	if not m.ok: return m.has("error") and m.get("retry",false) is bool
+	if m.operation == "order": return _whole(m.get("kind"),1,4) and _whole(m.get("remainingMs"),0,52000)
+	if m.operation == "serve": return _whole(m.get("earned"),0,3) and m.get("complete") is bool
+	return true
 
 
 static func _hide_seek_state(state: Variant) -> bool:

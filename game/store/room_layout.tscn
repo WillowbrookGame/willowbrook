@@ -8,7 +8,7 @@
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini-shop/display-bread.glb" id="6_o3515"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini-shop/freezers-standing.glb" id="7_xyynk"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/pottedPlant.glb" id="8_iqlal"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-female-a.glb" id="9_slouc"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/shopkeeper.glb" id="9_slouc"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/bookcaseClosedWide.glb" id="10_t0m1k"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/chairCushion.glb" id="11_qu0x2"]
 
@@ -96,26 +96,20 @@ size = Vector3(2.4, 0.03, 0.75)
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7gxlw"]
 roughness = 0.94
 
-[sub_resource type="BoxMesh" id="BoxMesh_i6uq7"]
-size = Vector3(0.13, 0.02, 0.38)
-
-[sub_resource type="BoxMesh" id="BoxMesh_8hwo5"]
-size = Vector3(0.32, 0.02, 0.32)
-
 [sub_resource type="BoxShape3D" id="BoxShape3D_nt7on"]
-size = Vector3(2.5, 1.65, 2.3)
+size = Vector3(2.5, 0.89, 2.3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_urodj"]
-size = Vector3(2.5, 2.5, 2)
+size = Vector3(2.5, 1.29, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_gsqrm"]
-size = Vector3(2.5, 2.5, 2)
+size = Vector3(2.5, 1.29, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_huh8r"]
-size = Vector3(2.5, 2.5, 2)
+size = Vector3(2.5, 1.29, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_x44ip"]
-size = Vector3(2.5, 2.5, 2)
+size = Vector3(2.5, 1.29, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jnyo4"]
 size = Vector3(2, 1.7, 2)
@@ -262,6 +256,9 @@ size = Vector3(0.22, 0.012, 0.18)
 [sub_resource type="BoxShape3D" id="BoxShape3D_tha54"]
 size = Vector3(0.58, 0.54, 0.48)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_storeexit"]
+size = Vector3(3.0, 3.2, 0.18)
+
 [node name="StoreLayout" type="Node3D" unique_id=684228694]
 script = ExtResource("1_m27lw")
 
@@ -376,16 +373,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.017, 6.4)
 material_override = SubResource("StandardMaterial3D_mbum6")
 mesh = SubResource("BoxMesh_m405e")
 
-[node name="ExitArrow" type="MeshInstance3D" parent="ExitMat" unique_id=2024807418]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.022999998, -0.119999886)
-material_override = SubResource("StandardMaterial3D_7gxlw")
-mesh = SubResource("BoxMesh_i6uq7")
-
-[node name="ExitArrowTip" type="MeshInstance3D" parent="ExitMat" unique_id=1431120797]
-transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, 0, 0.024999999, 0.17000008)
-material_override = SubResource("StandardMaterial3D_7gxlw")
-mesh = SubResource("BoxMesh_8hwo5")
-
 [node name="CheckoutCounter" type="Node3D" parent="." unique_id=543657871]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -3.6)
 
@@ -393,7 +380,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -3.6)
 transform = Transform3D(2.777778, 0, 0, 0, 2.7935944, 0, 0, 0, 2.7058823, -0.06944446, 0, -0.06764715)
 
 [node name="SolidBody" type="StaticBody3D" parent="CheckoutCounter" unique_id=1463588977]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.825, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.445, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -407,7 +394,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.03, -0.5)
 transform = Transform3D(3.1249998, 0, 0, 0, 2.9411764, 0, 0, 0, 2.8571427, 0, 0, 8.514949e-08)
 
 [node name="SolidBody" type="StaticBody3D" parent="LeftBoxShelf" unique_id=1229910455]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.645, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -421,7 +408,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.03, 3.2)
 transform = Transform3D(3.1249998, 0, 0, 0, 2.8011315, 0, 0, 0, 2.8571427, 0, 0, 8.514949e-08)
 
 [node name="SolidBody" type="StaticBody3D" parent="LeftBagShelf" unique_id=1437705215]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.645, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -435,7 +422,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.03, -0.5)
 transform = Transform3D(3.1249998, 0, 0, 0, 2.9411764, 0, 0, 0, 2.8571427, 0, 0, 8.514949e-08)
 
 [node name="SolidBody" type="StaticBody3D" parent="RightBoxShelf" unique_id=496454969]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.645, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -449,7 +436,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.03, 3.2)
 transform = Transform3D(3.1249998, 0, 0, 0, 2.8011315, 0, 0, 0, 2.8571427, 0, 0, 8.514949e-08)
 
 [node name="SolidBody" type="StaticBody3D" parent="RightBagShelf" unique_id=1077183343]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.645, 0)
 collision_layer = 3
 collision_mask = 0
 
@@ -530,10 +517,10 @@ shape = SubResource("BoxShape3D_65f2m")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.05)
 
 [node name="Model" type="Node3D" parent="Shopkeeper" unique_id=814834879 instance=ExtResource("9_slouc")]
-transform = Transform3D(2.1017933, 0, 0, 0, 2.1017933, 0, 0, 0, 2.1017933, 0, -2.1923412e-07, 0.0885409)
+transform = Transform3D(3.11, 0, 0, 0, 3.11, 0, 0, 0, 3.11, 0, 0, 0.0885409)
 
 [node name="ShopkeeperNameplate" type="Label3D" parent="Shopkeeper" unique_id=1771272015]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.16, 0)
 billboard = 1
 text = "Shopkeeper"
 font_size = 34
@@ -567,177 +554,18 @@ collision_mask = 0
 [node name="BoxCollision" type="CollisionShape3D" parent="WaitingChair/SolidBody" unique_id=145391861]
 shape = SubResource("BoxShape3D_kqkvp")
 
-[node name="TownExitSign" type="Label3D" parent="." unique_id=1395321982]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 6.82)
-text = "Town  →"
-font_size = 42
-outline_size = 5
+[node name="ExitDoor" type="Node3D" parent="."]
+position = Vector3(0, 0, 7.13)
+
+[node name="SolidBody" type="StaticBody3D" parent="ExitDoor"]
+position = Vector3(0, 1.60, 0)
+collision_layer = 3
+collision_mask = 0
+
+[node name="BoxCollision" type="CollisionShape3D" parent="ExitDoor/SolidBody"]
+shape = SubResource("BoxShape3D_storeexit")
 
 [node name="JobStations" type="Node3D" parent="." unique_id=1241789224]
-
-[node name="StationWorkStartStore" type="Node3D" parent="JobStations" unique_id=1974926658]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 1.35)
-
-[node name="TableTop" type="MeshInstance3D" parent="JobStations/StationWorkStartStore" unique_id=2106460872]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
-material_override = SubResource("StandardMaterial3D_fbjfq")
-mesh = SubResource("BoxMesh_l8307")
-
-[node name="Leg1" type="MeshInstance3D" parent="JobStations/StationWorkStartStore" unique_id=296302017]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.33, 0.27, -0.22)
-material_override = SubResource("StandardMaterial3D_3iuy1")
-mesh = SubResource("BoxMesh_3sjqo")
-
-[node name="Leg2" type="MeshInstance3D" parent="JobStations/StationWorkStartStore" unique_id=2117824655]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.33, 0.27, 0.22)
-material_override = SubResource("StandardMaterial3D_3iuy1")
-mesh = SubResource("BoxMesh_3oy1y")
-
-[node name="Leg3" type="MeshInstance3D" parent="JobStations/StationWorkStartStore" unique_id=80683935]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.33, 0.27, -0.22)
-material_override = SubResource("StandardMaterial3D_3iuy1")
-mesh = SubResource("BoxMesh_xfkvc")
-
-[node name="Leg4" type="MeshInstance3D" parent="JobStations/StationWorkStartStore" unique_id=426960401]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.33, 0.27, 0.22)
-material_override = SubResource("StandardMaterial3D_3iuy1")
-mesh = SubResource("BoxMesh_uf8og")
-
-[node name="Checklist" type="MeshInstance3D" parent="JobStations/StationWorkStartStore" unique_id=477545049]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.64, 0)
-material_override = SubResource("StandardMaterial3D_0ksj5")
-mesh = SubResource("BoxMesh_6tsu1")
-
-[node name="Line1" type="MeshInstance3D" parent="JobStations/StationWorkStartStore" unique_id=705691910]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.663, -0.1)
-material_override = SubResource("StandardMaterial3D_3im4r")
-mesh = SubResource("BoxMesh_1ne2k")
-
-[node name="Line2" type="MeshInstance3D" parent="JobStations/StationWorkStartStore" unique_id=234062064]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.663, -0.01)
-material_override = SubResource("StandardMaterial3D_3im4r")
-mesh = SubResource("BoxMesh_sgi3l")
-
-[node name="Line3" type="MeshInstance3D" parent="JobStations/StationWorkStartStore" unique_id=1770569184]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.663, 0.08)
-material_override = SubResource("StandardMaterial3D_3im4r")
-mesh = SubResource("BoxMesh_k8edn")
-
-[node name="TableBody" type="StaticBody3D" parent="JobStations/StationWorkStartStore" unique_id=1689888632]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3025, 0)
-collision_layer = 3
-collision_mask = 0
-
-[node name="BoxCollision" type="CollisionShape3D" parent="JobStations/StationWorkStartStore/TableBody" unique_id=1949697955]
-shape = SubResource("BoxShape3D_uis71")
-
-[node name="StationCollectStock" type="Node3D" parent="JobStations" unique_id=740552014]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.02, -0.65)
-
-[node name="Box" type="MeshInstance3D" parent="JobStations/StationCollectStock" unique_id=2088087555]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.27, 0)
-material_override = SubResource("StandardMaterial3D_yyywq")
-mesh = SubResource("BoxMesh_3g147")
-
-[node name="Tape" type="MeshInstance3D" parent="JobStations/StationCollectStock" unique_id=767791298]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.544, 0)
-material_override = SubResource("StandardMaterial3D_3vv7w")
-mesh = SubResource("BoxMesh_0djvs")
-
-[node name="Label" type="MeshInstance3D" parent="JobStations/StationCollectStock" unique_id=1688970047]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13, 0.56, -0.08)
-material_override = SubResource("StandardMaterial3D_57p6t")
-mesh = SubResource("BoxMesh_338bv")
-
-[node name="BoxBody" type="StaticBody3D" parent="JobStations/StationCollectStock" unique_id=1829828305]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.27, 0)
-collision_layer = 3
-collision_mask = 0
-
-[node name="BoxCollision" type="CollisionShape3D" parent="JobStations/StationCollectStock/BoxBody" unique_id=1787141934]
-shape = SubResource("BoxShape3D_d7n8w")
-
-[node name="StationFillShelf" type="Node3D" parent="JobStations" unique_id=306338764]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.02, -0.65)
-
-[node name="Box" type="MeshInstance3D" parent="JobStations/StationFillShelf" unique_id=309327476]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.27, 0)
-material_override = SubResource("StandardMaterial3D_yyywq")
-mesh = SubResource("BoxMesh_qorvq")
-
-[node name="Tape" type="MeshInstance3D" parent="JobStations/StationFillShelf" unique_id=117502990]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.544, 0)
-material_override = SubResource("StandardMaterial3D_3vv7w")
-mesh = SubResource("BoxMesh_slk5y")
-
-[node name="Label" type="MeshInstance3D" parent="JobStations/StationFillShelf" unique_id=945024007]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13, 0.56, -0.08)
-material_override = SubResource("StandardMaterial3D_57p6t")
-mesh = SubResource("BoxMesh_oblnw")
-
-[node name="BoxBody" type="StaticBody3D" parent="JobStations/StationFillShelf" unique_id=422083651]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.27, 0)
-collision_layer = 3
-collision_mask = 0
-
-[node name="BoxCollision" type="CollisionShape3D" parent="JobStations/StationFillShelf/BoxBody" unique_id=190161603]
-shape = SubResource("BoxShape3D_kvyjr")
-
-[node name="StationCheckStock" type="Node3D" parent="JobStations" unique_id=92250506]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -2.0499997)
-
-[node name="TableTop" type="MeshInstance3D" parent="JobStations/StationCheckStock" unique_id=1063223963]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
-material_override = SubResource("StandardMaterial3D_fbjfq")
-mesh = SubResource("BoxMesh_ruf2a")
-
-[node name="Leg1" type="MeshInstance3D" parent="JobStations/StationCheckStock" unique_id=2126717935]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.33, 0.27, -0.22)
-material_override = SubResource("StandardMaterial3D_3iuy1")
-mesh = SubResource("BoxMesh_h68jg")
-
-[node name="Leg2" type="MeshInstance3D" parent="JobStations/StationCheckStock" unique_id=619323015]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.33, 0.27, 0.22)
-material_override = SubResource("StandardMaterial3D_3iuy1")
-mesh = SubResource("BoxMesh_fs7dh")
-
-[node name="Leg3" type="MeshInstance3D" parent="JobStations/StationCheckStock" unique_id=2039771552]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.33, 0.27, -0.22)
-material_override = SubResource("StandardMaterial3D_3iuy1")
-mesh = SubResource("BoxMesh_0834g")
-
-[node name="Leg4" type="MeshInstance3D" parent="JobStations/StationCheckStock" unique_id=312416054]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.33, 0.27, 0.22)
-material_override = SubResource("StandardMaterial3D_3iuy1")
-mesh = SubResource("BoxMesh_su4yk")
-
-[node name="Checklist" type="MeshInstance3D" parent="JobStations/StationCheckStock" unique_id=1499683771]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.64, 0)
-material_override = SubResource("StandardMaterial3D_0ksj5")
-mesh = SubResource("BoxMesh_p0hg2")
-
-[node name="Line1" type="MeshInstance3D" parent="JobStations/StationCheckStock" unique_id=1768968524]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.663, -0.1)
-material_override = SubResource("StandardMaterial3D_3im4r")
-mesh = SubResource("BoxMesh_2f1ls")
-
-[node name="Line2" type="MeshInstance3D" parent="JobStations/StationCheckStock" unique_id=1055151367]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.663, -0.01)
-material_override = SubResource("StandardMaterial3D_3im4r")
-mesh = SubResource("BoxMesh_okh2c")
-
-[node name="Line3" type="MeshInstance3D" parent="JobStations/StationCheckStock" unique_id=1791513641]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.663, 0.08)
-material_override = SubResource("StandardMaterial3D_3im4r")
-mesh = SubResource("BoxMesh_5aky1")
-
-[node name="TableBody" type="StaticBody3D" parent="JobStations/StationCheckStock" unique_id=1050779637]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3025, 0)
-collision_layer = 3
-collision_mask = 0
-
-[node name="BoxCollision" type="CollisionShape3D" parent="JobStations/StationCheckStock/TableBody" unique_id=1944416374]
-shape = SubResource("BoxShape3D_oxbqr")
 
 [node name="StationParcel" type="Node3D" parent="JobStations" unique_id=1408192874]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.02, 1.35)

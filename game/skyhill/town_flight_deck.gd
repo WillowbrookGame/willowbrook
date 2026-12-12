@@ -272,7 +272,11 @@ func _process(delta: float) -> void:
 	if _press_arm >= 0 and is_instance_valid(_press_skeleton):
 		var pose := _press_skeleton.get_bone_global_pose(_press_arm)
 		var reach := _press_skeleton.to_local(button.global_position) - pose.origin
-		var rest := (pose.basis * ARM_GRIP).normalized()
+		var wrist := _press_skeleton.find_bone("wrist-right")
+		var palm := pose * ARM_GRIP
+		if wrist >= 0:
+			palm = _press_skeleton.get_bone_global_pose(wrist) * (Vector3.UP * .019)
+		var rest := (palm - pose.origin).normalized()
 		if reach.length_squared() > 0.0001:
 			pose.basis = Basis(Quaternion(rest, rest.slerp(reach.normalized(), push))) * pose.basis
 			_press_skeleton.set_bone_global_pose(_press_arm, pose)

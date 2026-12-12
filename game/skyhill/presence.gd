@@ -25,19 +25,19 @@ static func valid_glide(value: Variant) -> bool:
 static func allows_seat(at: Vector3) -> bool:
 	return absf(at.x) <= 6.25 and at.y >= 23.0 and at.y <= 24.2 and at.z >= 10.5 and at.z <= 21.5
 
-static func make_view(root: Node3D, character: String, label: Label3D) -> Dictionary:
-	var walker := AVATARS.instantiate(character)
+static func make_view(root: Node3D, character: String, label: Label3D, style := "-----") -> Dictionary:
+	var walker := AVATARS.instantiate_player(character, AVATARS.Activity.LAND, style)
 	root.add_child(walker)
 	walker.scale = Vector3.ONE * 2.5
 	var glider := (load(GLIDER) as PackedScene).instantiate() as Node3D
 	root.add_child(glider)
-	glider.get_node("RiderAnchor").add_child(AVATARS.instantiate(character))
+	glider.mount_rider(character, style)
 	glider.hide()
 	for mesh in root.find_children("*", "GeometryInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return {"walker":walker,"glider":glider,"label":label,"animation":AVATARS.animator(walker),"flying":false}
 
-static func update_view(view: Dictionary, row: Dictionary, delta: float, snap: bool) -> void:
+static func update_view(view: Dictionary, row: Dictionary, delta: float, snap: bool, step: Vector3) -> void:
 	var glide: Variant = row.get("glide")
 	var flying := valid_glide(glide)
 	view.flying = flying
@@ -53,6 +53,7 @@ static func update_view(view: Dictionary, row: Dictionary, delta: float, snap: b
 	view.walker.position = SIT_OFFSET if sitting else Vector3.ZERO
 	var animation: AnimationPlayer = view.animation
 	var clip := "sit" if sitting else ("walk" if row.moving else "idle")
+	clip = AVATARS.GROUND_MOTION.from_snapshot(view.walker, animation, clip, step, delta)
 	if animation.current_animation != clip and animation.has_animation(clip):
 		if not sitting:
 			animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR

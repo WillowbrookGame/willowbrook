@@ -13,6 +13,7 @@ var _menu_pad := MENU_PAD.new()
 const PLAYER = preload("res://game/player.gd")
 const ZONE_GEOMETRY = preload("res://game/zone_geometry.gd")
 const TOWN := "res://game/town.tscn"
+const NEIGHBORHOOD := "res://game/home/neighborhood/neighborhood.tscn"
 const BEACH := "res://game/beach.tscn"
 const DIVE_DOOR := Vector3(-24.15,0,12.45)
 const DIVE_ROOM_SCENE := "res://game/scuba/shop.tscn"
@@ -24,7 +25,7 @@ const LIBRARY_ROOM_SCENE := "res://game/library/room.tscn"
 const BANK_ROOM_SCENE := "res://game/bank/room.tscn"
 const VET_ROOM_SCENE := "res://game/vet/room.tscn"
 const ROOM := "res://game/room.tscn"
-const ROOM_NAMES := {"bank":"Willowbrook Bank","vet":"Willowbrook Vet","salon":"Salon","store":"General Store","cafe":"Sunny Cafe","library":"Willowbrook Library","arcade":"Willowbrook Arcade","home":"Home","dive_shop":"Dive Shop"}
+const ROOM_NAMES := {"city_hall":"City Hall","bank":"Willowbrook Bank","vet":"Willowbrook Vet","salon":"Salon","store":"General Store","cafe":"Sunny Cafe","library":"Willowbrook Library","arcade":"Willowbrook Arcade","home":"Home","dive_shop":"Dive Shop"}
 const TOWN_ROUTES = preload("res://game/town_routes.gd")
 const FERRY = preload("res://game/ferry_landing.gd")
 const ENTRY := Vector3(0, 0, -7.7)
@@ -44,10 +45,13 @@ var room_id := ""
 var room_plot := -1
 var guest_variant := ""
 var guest_decor: Array = []
+var guest_pet_species: Array = []
 var _last_guest_scene := 0
 var home_locked: Variant = null
 var room: Node3D
 var town_progress: Node3D
+const DELIVERY_PRESENTATION = preload("res://game/progression/delivery_presentation.gd")
+var delivery_presentation: DELIVERY_PRESENTATION
 var _home_exterior_rows: Array = []
 var home_lot: Node3D
 const PET_ACTORS = preload("res://game/pets/actors.gd")
@@ -205,6 +209,7 @@ func _ready() -> void:
 	if account!=null:
 		account.pet_snapshot_changed.connect(_refresh_outdoor_pets)
 		account.pet_result.connect(_house_entry_result)
+		if account.has_signal("city_hall_result"): account.city_hall_result.connect(_city_hall_entry_result)
 		if account.has_signal("home_visit_notice"): account.home_visit_notice.connect(_home_visit_notice)
 	_update_camera()
 	_refresh_prompt()
@@ -219,6 +224,34 @@ func _build_town() -> void:
 
 func _build_town_features(_hud: CanvasLayer) -> void:
 	pass
+
+
+func _town_extra_prompt() -> String:
+	return ""
+
+func _town_extra_interact() -> bool:
+	return false
+
+
+func _vehicle_route_prompt() -> String:
+	return ""
+
+
+func _try_vehicle_route() -> bool:
+	return not _vehicle_route_prompt().is_empty() and vehicles.request_map_travel()
+
+
+func follow_vehicle_travel(route: Dictionary) -> void:
+	if changing: return
+	var tree := get_tree()
+	if route.zone == "neighborhood":
+		tree.set_meta("neighborhood_town_return",{"at":$NeighborhoodLane/TownArrival.global_position,"yaw":$NeighborhoodLane/TownArrival.global_rotation.y})
+		tree.set_meta("neighborhood_block",int(route.housingBlock))
+		_change_zone(NEIGHBORHOOD)
+	else:
+		tree.set_meta("neighborhood_town_return",{"at":Vector3(route.x,0.12,route.z),"yaw":float(route.yaw)})
+		go_to_town()
+
 
 
 # Optional scene hooks keep the shared camera, controls and HUD independent of
@@ -326,7 +359,9 @@ func _build_player() -> void:
 	player.add_child(collider)
 	collider.position.y = 0.79
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
-	_apply_player_avatar(account.player_avatar_id() if account != null and account.has_method("player_avatar_id") else AVATAR_CATALOG.DEFAULT)
+	var character: Variant = profile.snapshot().get("character",AVATAR_CATALOG.DEFAULT) if profile!=null and not OS.has_feature("web") else AVATAR_CATALOG.DEFAULT
+	if OS.has_feature("web") and account != null and account.has_method("player_avatar_id"): character = account.player_avatar_id()
+	_apply_player_avatar(character)
 	_setup_zone_avatar()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
@@ -339,12 +374,18 @@ func _build_player() -> void:
 
 func _apply_player_avatar(character: Variant) -> void:
 	var id := AVATAR_CATALOG.sanitize(character)
+	var account := get_node_or_null("/root/WillowbrookBrowserSession")
+	var style := "-----"
+	if OS.has_feature("web") and account != null and account.has_method("wardrobe_command"):
+		style = str(account.wardrobe.get("style","-----"))
+	elif not OS.has_feature("web") and profile != null:
+		style = str(profile.snapshot().get("wardrobe",{}).get("style","-----"))
 	if is_instance_valid(arena_avatar):
-		if arena_avatar.get_meta("avatar_id","") == id:
+		if arena_avatar.get_meta("avatar_id","") == id and arena_avatar.get_meta("style","-----") == style:
 			return
 		player.remove_child(arena_avatar)
 		arena_avatar.queue_free()
-	arena_avatar = AVATAR_CATALOG.instantiate(id)
+	arena_avatar = AVATAR_CATALOG.instantiate_player(id,AVATAR_CATALOG.Activity.LAND,style)
 	arena_avatar.name = "ArenaAvatar"
 	player.add_child(arena_avatar)
 	arena_avatar.rotation.y = PI
@@ -375,13 +416,15 @@ func _build_ui() -> void:
 	hud.name = "WorldHUD"
 	add_child(hud)
 	var title := Label.new()
+	title.name = "ZoneTitle"
 	title.text = "Warehouse Yard" if arena else ("Willowbrook Island" if beach else (str(ROOM_NAMES.get(room_id,"Willowbrook")) if indoor else "Willowbrook"))
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_constant_override("outline_size", 6)
 	hud.add_child(title)
 	title.position = Vector2(18,14)
 	var help := Label.new()
-	help.text = "WASD to move | Right-click or C: camera | Left-click: paint | Space: jump | Esc: cursor\nTouch: left stick to move, right stick to look" if arena else ("WASD to move | Right-click or C: camera | E: interact | V: switch view | Space: jump | Esc: cursor\n"+("Left-click to cast and reel | R to put away the fishing pole" if beach else ("E to use nearby doors and objects." if indoor else "Find the island ferry by the pond.")))
+	if arena: help.name = "ZoneHelp"
+	help.text = "WASD to move | Right-click or C: camera | Left-click: paint | Space: jump | Esc: cursor\nTouch: left stick to move, right stick to look" if arena else ("WASD to move | Right-click or C: camera | E: interact | V: switch view | Space: jump | Esc: cursor\n"+("Click, F or RT: cast / hook / pull  |  R or B: put away" if beach else ("E to use nearby doors and objects." if indoor else "Find the island ferry by the pond.")))
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help.add_theme_constant_override("outline_size", 5)
 	hud.add_child(help)
@@ -456,7 +499,7 @@ func _build_ui() -> void:
 		jump_button.add_theme_font_size_override("font_size",roundi(15.0*s))
 		var button_width := clampf(physical_width-175.0,96.0,185.0) if narrow else 185.0
 		hud_fit.right_button(enter_button,Vector2(button_width,48),0,s,true)
-		hud_fit.right_button(jump_button,Vector2(82,46),174.0 if beach else 58.0,s,true)
+		hud_fit.right_button(jump_button,Vector2(82,46),174.0 if beach else 58.0,s,true,beach)
 	get_viewport().size_changed.connect(resize_hud)
 	resize_hud.call()
 	if indoor and room != null:
@@ -466,6 +509,7 @@ func _build_ui() -> void:
 	if beach:
 		_build_beach_fishing(hud)
 		_setup_personal_flight(hud,null)
+	_setup_zone(hud)
 
 func _setup_personal_flight(hud: CanvasLayer, deck: Node3D) -> void:
 	backpack = BACKPACK.new()
@@ -479,7 +523,6 @@ func _setup_personal_flight(hud: CanvasLayer, deck: Node3D) -> void:
 	flight_gear = FLIGHT_GEAR.new()
 	add_child(flight_gear)
 	flight_gear.setup(self,hud)
-	_setup_zone(hud)
 
 func _process(_delta: float) -> void:
 	if OS.has_feature("web"):
@@ -562,7 +605,7 @@ func _physics_process(delta: float) -> void:
 			next_clip = "idle" if room != null and room.get("rest_pose") == "lie" else "sit"
 		elif scooter != null:
 			next_clip = "idle"
-		elif vehicles != null and vehicles.shared_vehicle_sitting():
+		elif vehicles != null and vehicles.vehicle_sitting():
 			next_clip = "sit"
 		elif playground != null and not playground.ride.is_empty():
 			next_clip = playground.animation_name()
@@ -570,6 +613,10 @@ func _physics_process(delta: float) -> void:
 			next_clip = "idle"
 		elif not _beach_is_sliding() and not player.is_on_floor():
 			next_clip = "jump" if player.velocity.y > 0.0 else "fall"
+		var scripted := _beach_is_sliding() or (playground != null and not playground.ride.is_empty())
+		var free_walk: bool = fishing_ui == null or not fishing_ui.game.equipped
+		next_clip = AVATAR_CATALOG.GROUND_MOTION.prepare(arena_avatar, arena_animation, next_clip,
+			player.get_real_velocity(), delta, free_walk, scripted)
 		if arena_animation.current_animation != next_clip:
 			arena_animation.play(next_clip,0.0 if _beach_is_sliding() or scooter != null or (flight_gear != null and flight_gear.flying) else .12)
 		if scooter == null:
@@ -579,10 +626,18 @@ func _physics_process(delta: float) -> void:
 				arena_animation.advance(0.0)
 			SCOOTER_RIDER.present(arena_avatar,scooter.to_global(SCOOTER_RIDER.STAND))
 		if flight_gear != null: flight_gear.animate(delta)
+		if vehicles != null:
+			vehicles.fit_car_rider_pose()
 		if fishing_ui != null:
 			fishing_ui.tick(delta,arena_avatar.visible)
-		if vehicles != null and vehicles.hides_avatar():
-			arena_avatar.hide()
+		if profile != null and (current_zone_id() == "town" or room_id == "store"):
+			if not is_instance_valid(delivery_presentation):
+				delivery_presentation = DELIVERY_PRESENTATION.new()
+				delivery_presentation.name = "DeliveryPresentation"
+				add_child(delivery_presentation)
+				delivery_presentation.setup(self)
+			var riding: bool = (vehicles != null and (vehicles.is_driving() or vehicles.vehicle_sitting() or scooter != null)) or (playground != null and not playground.ride.is_empty()) or room_seated
+			delivery_presentation.tick(delta,riding)
 	_tick_zone(delta)
 
 func _present_beach_recovery() -> void:
@@ -600,6 +655,10 @@ func recover_glider_from_water(at: Vector3) -> bool:
 func fit_town_activity_weather(y: float, scale: float) -> void:
 	_activity_weather_y=y
 	if _weather_badge!=null: _weather_badge.position=Vector2(12,y)*scale
+
+func car_for_peer(id: String) -> CharacterBody3D:
+	return vehicles.rendered_car(id) if vehicles != null else null
+
 
 func scooter_for_peer(id: String) -> Node3D:
 	return vehicles.rendered_scooter(id) if vehicles != null else null
@@ -670,6 +729,9 @@ func _camera_clear_distance(origin: Vector3, motion: Vector3) -> float:
 
 
 func _near_door() -> bool:
+	# Only the arena and Town have an outdoor Paintball door. Other
+	# outdoor scenes may inherit the default, unassigned door position.
+	if not indoor and current_zone_id() not in ["town","paintball"]: return false
 	var at := Vector2(player.position.x, player.position.z)
 	return at.distance_to(Vector2(door_position.x, door_position.z)) <= INTERACT_RANGE
 
@@ -689,7 +751,14 @@ func _refresh_prompt() -> void:
 	if layout_key != _last_enter_layout:
 		_last_enter_layout = layout_key
 		fit.right_button(enter_button,Vector2(button_width,48),0.0,scale,true)
-	enter_button.text = "E · " + prompt
+	var short_prompt := prompt
+	if width < 460.0:
+		match prompt:
+			"Ferry to Island": short_prompt = "To Island"
+			"Ferry to Town": short_prompt = "To Town"
+	# A controller player sees the same interaction mapped to X.
+	var key := "X" if not Input.get_connected_joypads().is_empty() else "E"
+	enter_button.text = key + " · " + short_prompt
 
 func _near_at(point: Vector3, radius := INTERACT_RANGE) -> bool:
 	return Vector2(player.position.x-point.x,player.position.z-point.z).length() <= radius
@@ -708,14 +777,15 @@ func _interaction_text() -> String:
 func _normal_interaction_text() -> String:
 	if flight_gear != null and (flight_gear.flying or flight_gear.falling): return ""
 	if _zone_owns_interaction(): return ""
-	if not _home_enter_target.is_empty(): return "Checking your home…"
+	if not _home_enter_target.is_empty(): return "Opening City Hall." if _home_enter_target.get("id")=="city_hall" else "Checking your home."
 	if not _home_entry_message.is_empty(): return _home_entry_message
 	if zone_modal:
 		return ""
 	if not arena and not indoor and player.global_position.y > 2.2 and _can_use_world_controls():
 		return _zone_exit_prompt()
 	if vehicles != null and vehicles.is_driving():
-		return vehicles.interaction_prompt()
+		var route := _vehicle_route_prompt()
+		return vehicles.interaction_prompt() if route.is_empty() else route
 	if not _beach_is_sliding() and (playground == null or playground.ride.is_empty()):
 		var hunt := get_node_or_null("/root/WillowbrookBrowserSession")
 		if OS.has_feature("web") and hunt != null and hunt.has_method("hunt_prompt"):
@@ -734,11 +804,9 @@ func _normal_interaction_text() -> String:
 		if not ride_hint.is_empty() or not playground.ride.is_empty():
 			return ride_hint
 	if not arena and not beach:
-		var account := get_node_or_null("/root/WillowbrookBrowserSession")
-		if OS.has_feature("web") and account != null and account.has_method("garden_prompt"):
-			var garden_hint: String = account.garden_prompt()
-			if not garden_hint.is_empty():
-				return garden_hint
+		var extra := _town_extra_prompt()
+		if not extra.is_empty():
+			return extra
 		if town_progress != null:
 			var work_prompt := str(town_progress.interaction_prompt())
 			if not work_prompt.is_empty():
@@ -758,7 +826,7 @@ func _normal_interaction_text() -> String:
 		if fishing_ui.is_modal_open() or _beach_is_sliding():
 			return ""
 		if _near_ferry():
-			return "Ferry to town"
+			return "Ferry to Town"
 		if _near_at(DIVE_DOOR,2.25) and player.position.z > 11.8:
 			return "Enter Dive Shop"
 		if _near_at(beach_scenery.SLIDE_ENTRY) and fishing_ui.game.line.is_empty():
@@ -768,7 +836,7 @@ func _normal_interaction_text() -> String:
 	if not exit_prompt.is_empty():
 		return exit_prompt
 	if _near_ferry():
-		return "Ferry to the island"
+		return "Ferry to Island"
 	if _near_door():
 		return "Back to town" if arena else "Enter paintball"
 	if town_progress != null and not arena and not beach:
@@ -800,6 +868,8 @@ func _interact() -> void:
 			go_to_town()
 		return
 	if vehicles != null and vehicles.is_driving():
+		if _try_vehicle_route():
+			return
 		vehicles.interact()
 		if not vehicles.is_driving():
 			_touches.reset_movement()
@@ -825,9 +895,7 @@ func _interact() -> void:
 				_board_town_ride(ride)
 			return
 	if not arena and not beach:
-		var account := get_node_or_null("/root/WillowbrookBrowserSession")
-		if OS.has_feature("web") and account != null and account.has_method("garden_prompt") and account.garden_approach():
-			account.tend_garden()
+		if _town_extra_interact():
 			return
 		if town_progress != null and not str(town_progress.interaction_prompt()).is_empty():
 			town_progress.interact()
@@ -869,22 +937,27 @@ func _interact() -> void:
 	else:
 		_try_door()
 
+func _ferry_landing() -> FERRY:
+	if current_zone_id() not in ["town","beach"]:
+		return null
+	return get_node_or_null(("BeachLayout" if beach else "TownLayout")+"/FerryLanding") as FERRY
+
 func _near_ferry() -> bool:
-	if arena or indoor or player.position.y > 1.15 or player.position.y < -0.20:
-		return false
-	return _near_at(door_position if beach else TOWN_ROUTES.BEACH_DOOR,2.7)
+	var landing := _ferry_landing()
+	return landing != null and landing.can_board(player.global_position)
 
 func _take_ferry() -> void:
-	if changing or not _near_ferry():
-		return
-	var landing := get_node_or_null(("BeachLayout" if beach else "TownLayout")+"/FerryLanding") as FERRY
-	if landing == null:
+	var landing := _ferry_landing()
+	if changing or landing == null or not landing.can_board(player.global_position):
 		return
 	changing = true
 	ferry_crossing.begin(landing,player,arena_avatar)
 	_reset_input_context()
 	player.velocity = Vector3.ZERO
 	player.movement_locked = true
+	# The gangway collider is stowed during the shot. Keep the real
+	# player (and network position) safely at the activation point.
+	player.set_physics_process(false)
 	if fishing_ui != null:
 		fishing_ui.set_actions_suspended(true)
 	arena_avatar.show()
@@ -1080,6 +1153,18 @@ func _handle_modal_controller(event: InputEvent) -> bool:
 	return true
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(room) and room.has_method("handle_bank_coin_input") and room.handle_bank_coin_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(room) and room.has_method("handle_salon_input") and room.handle_salon_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(room) and room.has_method("handle_vet_visit_input") and room.handle_vet_visit_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(room) and room.has_method("handle_cafe_shift_input") and room.handle_cafe_shift_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if backpack != null:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.physical_keycode == KEY_I or (backpack.is_open() and event.physical_keycode == KEY_ESCAPE):
@@ -1319,6 +1404,16 @@ func _town_room_at() -> Dictionary:
 
 func _enter_room(target: Dictionary) -> void:
 	var account := _pets_account()
+	if target.id=="city_hall" and account!=null:
+		if not _home_enter_target.is_empty(): return
+		_home_entry_message=""
+		if not account.city_hall_command("enter"):
+			_home_entry_message="Could not contact City Hall."
+			_home_wait_until=Time.get_ticks_msec()+3500
+			return
+		_home_enter_target=target
+		_home_wait_until=Time.get_ticks_msec()+8000
+		return
 	if target.id=="home" and account!=null and account.pets_available():
 		if not _home_enter_target.is_empty(): return
 		_home_entry_message=""
@@ -1332,8 +1427,20 @@ func _enter_room(target: Dictionary) -> void:
 		return
 	_enter_room_confirmed(target)
 
+func _city_hall_entry_result(operation: String,ok: bool,text: String) -> void:
+	if operation!="enter" or _home_enter_target.get("id")!="city_hall": return
+	var target := _home_enter_target
+	_home_enter_target={}
+	_home_wait_until=0
+	if ok:
+		_enter_room_confirmed(target)
+	else:
+		_home_entry_message=text
+		_home_wait_until=Time.get_ticks_msec()+3500
+
+
 func _house_entry_result(action: String,operation: String,ok: bool,text: String) -> void:
-	if action!="housing" or operation!="enter" or _home_enter_target.is_empty(): return
+	if action!="housing" or operation!="enter" or _home_enter_target.get("id")!="home": return
 	var target := _home_enter_target
 	_home_enter_target={}
 	if ok and not changing and _near_at(target.at,3.3):
@@ -1365,19 +1472,28 @@ func apply_home_scene(scene: Dictionary) -> void:
 	if not guest_variant.is_empty():
 		if scene.owner or scene.variant!=guest_variant: return
 		_last_guest_scene=Time.get_ticks_msec()
+		if room.has_method("guest_walls"): room.guest_walls(scene.get("walls",[]))
 		if scene.decor!=guest_decor:
 			guest_decor=scene.decor
 			room.refresh_guest_decor()
+		var next_pets: Array = scene.get("petSpecies",[])
+		if next_pets != guest_pet_species:
+			guest_pet_species = next_pets
+			room.refresh_guest_pets(guest_pet_species)
 	elif scene.owner and home_locked!=scene.locked:
 		home_locked=scene.locked
 		room.refresh_home_lock()
 
 func visit_ejected() -> void:
 	if not guest_variant.is_empty() and not changing:
+		guest_pet_species = []
+		if room != null:
+			room.refresh_guest_pets([])
 		go_to_town()
 
 func _room_resource(destination: String) -> String:
 	match destination:
+		"city_hall": return "res://game/city_hall/room.tscn"
 		"home": return HOME_ROOM_SCENE
 		"salon": return SALON_ROOM_SCENE
 		"cafe": return CAFE_ROOM_SCENE
@@ -1400,13 +1516,38 @@ func _enter_room_confirmed(target: Dictionary) -> void:
 	tree.set_meta("room_destination",str(target.id))
 	tree.set_meta("room_plot",int(target.get("plot",-1)))
 	if target.has("guestVariant"): tree.set_meta("room_guest_variant",target.guestVariant)
-	tree.set_meta("town_room_return",{"at":at + Vector3(0,0.04,side * 2.0),"yaw":PI if side > 0.0 else 0.0})
+	tree.set_meta("town_room_return",{"at":target.get("housingReturn",at + Vector3(0,0.04,side * 2.0)),"yaw":PI if side > 0.0 else 0.0})
+	if target.has("housingReturn"): tree.set_meta("neighborhood_resume_at_door",true)
 	_change_zone(ROOM)
 	if not changing:
 		tree.remove_meta("room_destination")
 		tree.remove_meta("room_plot")
 		tree.remove_meta("room_guest_variant")
 		tree.remove_meta("town_room_return")
+		if target.has("housingReturn"): tree.remove_meta("neighborhood_resume_at_door")
+
+
+func go_to_neighborhood(block: int) -> bool:
+	if room_id!="bank": return false
+	var tree := get_tree()
+	var back: Dictionary = tree.get_meta("town_room_return",{"at":TOWN_ROUTES.SPAWN,"yaw":0.0})
+	return _travel_to_neighborhood(block,back)
+
+
+func _travel_to_neighborhood(block: int, back: Dictionary) -> bool:
+	var account := _pets_account()
+	if changing or account==null or block<0 or block>=account.neighborhood_count(): return false
+	var tree := get_tree()
+	var previous: Dictionary = tree.get_meta("town_room_return",{})
+	if tree.has_meta("town_room_return"): tree.remove_meta("town_room_return")
+	tree.set_meta("neighborhood_town_return",back)
+	tree.set_meta("neighborhood_block",block)
+	_change_zone(NEIGHBORHOOD)
+	if not changing:
+		if not previous.is_empty(): tree.set_meta("town_room_return",previous)
+		tree.remove_meta("neighborhood_town_return")
+		tree.remove_meta("neighborhood_block")
+	return changing
 
 
 func go_to_town() -> void:
@@ -1415,10 +1556,11 @@ func go_to_town() -> void:
 		return
 	if indoor and not changing:
 		var account := _pets_account()
+		if room_id=="city_hall" and account!=null: account.city_hall_command("leave")
 		if room_id=="home" and account!=null and account.pets_available():
 			if account.has_method("home_visit_command") and account.home_visits_available(): account.home_visit_command("leave")
 			if guest_variant.is_empty(): account.pet_command("housing","leave")
-		_change_zone(TOWN)
+		_change_zone(NEIGHBORHOOD if room_id=="home" and get_tree().has_meta("neighborhood_resume_at_door") else TOWN)
 
 
 func can_open_network_menu() -> bool:

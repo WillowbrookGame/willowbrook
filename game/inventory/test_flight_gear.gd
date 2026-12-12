@@ -173,7 +173,7 @@ func run() -> void:
 	var start_y: float = town.player.global_position.y
 	lateral(.65)
 	await frames(12)
-	check(town.arena_animation.current_animation == &"walk","Pilot is mid-stride before boost")
+	check(town.arena_animation.current_animation in [&"walk", &"sprint"],"Pilot is mid-stride before boost")
 	pad(true)
 	await frames(3)
 	var flight_start_view: float = pack._view_heading
@@ -268,6 +268,7 @@ func run() -> void:
 	await frames(8)
 	park._action()
 	check(park.state == park.State.FLYING and park.goals.active_route == -2 and not park.landing_target.visible,"Personal Skyhill flight starts without rings or the landing test")
+	set_meta("jetpack_academy_visit", {"avatar":"male-beau","style":"---3-1"})
 	change_scene_to_file("res://game/jetpack/academy.tscn")
 	await scene_changed
 	await frames(10)
@@ -279,5 +280,7 @@ func run() -> void:
 	check(not academy._wing_option.is_empty(),"Academy hangar roof can be used as a glider launch")
 	academy._interact()
 	check(academy.mode == academy.Mode.GLIDE and academy.markers.get_child_count() == 0,"Academy glider flight doesn't activate training")
+	var pilot: Node3D = academy._wing_view.get_node("RiderAnchor").get_child(0)
+	check(pilot.get_meta("player_look","") == "Beau" and pilot.get_meta("style","") == "---3-1", "The Academy wing uses the visiting pilot's outfit")
 	if errors == 0: print("PASS personal flight gear: store, ownership, controller boost, roofs and non-bank launch")
 	quit(errors)

@@ -16,7 +16,6 @@ var progress: ProgressBar
 var last_mode := ""
 var last_marker := ""
 var marker: Node3D
-var starter_markers: Dictionary = {}
 
 func setup(id_: String, room_art: ART, hud: CanvasLayer) -> void:
 	zone=id_
@@ -30,18 +29,6 @@ func setup(id_: String, room_art: ART, hud: CanvasLayer) -> void:
 		var stations: Array = [station]
 		stations.append_array(definition.tasks)
 		for spot: Dictionary in stations: _build_prop(spot)
-	# Always show named starter spots, not only after the player guesses where
-	# to begin. After a shift starts only its active task gets the gold cue.
-	if zone in ["cafe","store"]:
-		var starter: Dictionary = TASK_DATA.data.starterQuests.get(zone,{})
-		for step: Dictionary in starter.get("steps",[]):
-			var at := Vector3(float(step.x),0,float(step.z))-room_origin
-			var cue := art.mark_task(at,String(step.label),"blue")
-			cue.name = "Starter"+String(step.id).to_pascal_case()
-			var caption := cue.get_child(cue.get_child_count()-1) as Label3D
-			caption.position.y = 1.25
-			caption.font_size = 33
-			starter_markers[String(step.label)] = cue
 	if zone=="store": _build_prop(TASK_DATA.data.parcelStation)
 	_build_hud(hud)
 
@@ -55,19 +42,12 @@ func _build_hud(hud: CanvasLayer) -> void:
 	panel.offset_right=-16
 	panel.offset_top=86
 	panel.offset_bottom=87
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#273745e6")
-	style.set_corner_radius_all(10)
-	style.content_margin_left=12
-	style.content_margin_right=12
-	style.content_margin_top=10
-	style.content_margin_bottom=10
-	panel.add_theme_stylebox_override("panel",style)
+	panel.theme_type_variation = &"MenuChecklist"
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(col)
 	title=Label.new()
-	title.add_theme_color_override("font_color",Color("#ffda82"))
+	title.theme_type_variation = &"MenuTitle"
 	title.add_theme_font_size_override("font_size",17)
 	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -97,15 +77,14 @@ func update_status(snapshot: Dictionary, current: Dictionary, dialog_visible: bo
 	panel.visible = not dialog_visible and not current.is_empty() and (not definition.is_empty() or parcel.get("stage","none")=="pickup")
 	var active_id: String = current.get("id","")
 	var display := current if not current.is_empty() else suggested
-	for label: String in starter_markers:
-		starter_markers[label].visible = current.is_empty() and not dialog_visible
-	if current.is_empty() and starter_markers.has(String(display.get("label",""))):
-		display = {}
 	var signature := "%s:%s:%s" % [display.get("id",""),display.get("position",Vector3.ZERO),dialog_visible]
 	if signature!=last_marker:
 		last_marker=signature
 		if is_instance_valid(marker): marker.queue_free()
-		if not display.is_empty() and not dialog_visible: marker = art.mark_task(display.position,display.get("label","Next job step"),"gold" if not current.is_empty() else "blue")
+		if not display.is_empty() and not dialog_visible:
+			var active := not current.is_empty()
+			# The Store already has a permanent parcel mat; keep its idle prompt only.
+			marker = art.mark_task(display.position,display.get("label","Next job step"),"gold" if active else "blue",active or zone != "store")
 	var started := float(run.get("started",-1))
 	var pending := started>=0 and float(current.get("durationMs",0))>0
 	for key: String in props:
@@ -183,9 +162,8 @@ func _build_station_art(contents: Node3D, kind: String) -> void:
 			art.piece("rugRectangle",Vector3.ZERO,Vector3(1.35,.03,1.1),0,false,contents)
 			art.piece("animal-dog",Vector3(0,.035,0),Vector3(0,.82,0),0,false,contents)
 		"customer":
-			var model := art.piece("character-female-c",Vector3.ZERO,Vector3(0,1.57,0),PI/2,false,contents)
-			var anim := model.find_children("*","AnimationPlayer",true,false)
-			if not anim.is_empty() and anim[0].has_animation("idle"): anim[0].play("idle")
+			var model := art.piece("neighbors/salon-client",Vector3.ZERO,Vector3(0,1.57,0),PI/2,false,contents)
+			art._play_idle(model)
 		"bowl":
 			_cylinder(contents,Vector3(0,.105,0),.27,.18,"8fc4db")
 			_cylinder(contents,Vector3(0,.204,0),.22,.017,"54a9cd")

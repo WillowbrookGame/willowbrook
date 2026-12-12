@@ -1,61 +1,202 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://game/bank/exterior_art/willow-bank.glb" id="willow_bank_exterior"]
+[ext_resource type="PackedScene" path="res://game/home/neighborhood/driveway_art/town-driveway.glb" id="TownDriveway"]
+
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-community-garden/community-garden.glb" id="wb_community_garden"]
+[ext_resource type="PackedScene" path="res://game/skatepark/skate_town_entrance.tscn" id="skate_entry"]
+[ext_resource type="PackedScene" path="res://game/skatepark/town_street_rail.tscn" id="town_street_rail"]
+[ext_resource type="PackedScene" path="res://game/skatepark/concrete_grind_ledge.tscn" id="town_street_ledge"]
+
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-birds/town_birds.tscn" id="wb_town_birds"]
+
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-bend-square.glb" id="1_iganx"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-straight.glb" id="2_7a0df"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-intersection.glb" id="3_qd4uu"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-crossroad.glb" id="4_na1v2"]
-[ext_resource type="PackedScene" path="res://game/town_assets/paintball-warehouse/warehouse-exterior.glb" id="5_qam77"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/wall.glb" id="6_14vly"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/wall-window.glb" id="7_gsqj5"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/wall-door-rotate.glb" id="8_nj5q1"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/arcade-machine.glb" id="9_ycl6u"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/claw-machine.glb" id="10_28wc5"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-mini-arcade/vending-machine.glb" id="11_ji03x"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-e.glb" id="12_yp2oy"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-g.glb" id="13_kyc1k"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-a.glb" id="14_blq6x"]
+[ext_resource type="PackedScene" path="res://game/paintball_art/paintball-arena.glb" id="arena_exterior"]
+[ext_resource type="PackedScene" path="res://game/library/exterior_art/willow-library.glb" id="12_yp2oy"]
+[ext_resource type="PackedScene" path="res://game/cafe/exterior_art/sunny-cafe.glb" id="13_kyc1k"]
+[ext_resource type="PackedScene" path="res://game/store/exterior_art/town-store.glb" id="14_blq6x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-f.glb" id="15_aa63m"]
 [ext_resource type="PackedScene" path="res://game/skyhill/town_flight_deck.tscn" id="bank_flight_deck"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-d.glb" id="16_w3kb6"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-c.glb" id="17_pqlgh"]
+[ext_resource type="PackedScene" path="res://game/vet/exterior_art/pet-vet.glb" id="16_w3kb6"]
+[ext_resource type="PackedScene" path="res://game/salon/exterior_art/beauty-salon.glb" id="17_pqlgh"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="18_d4eno"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/planter.glb" id="19_54vcp"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/building-type-a.glb" id="20_j8teq"]
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/fountain.gltf" id="21_qatsl"]
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/bench.gltf" id="22_5sviy"]
+[ext_resource type="PackedScene" path="res://game/world_props/doorstep-peach.glb" id="19_54vcp"]
+[ext_resource type="PackedScene" path="res://game/world_props/doorstep-lilac.glb" id="wb_lilac"]
+[ext_resource type="PackedScene" path="res://game/home/exterior_art/house-starter.glb" id="20_j8teq"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-fountain/willow-fountain.glb" id="21_qatsl"]
+[ext_resource type="Shader" path="res://game/town_assets/willowbrook-fountain/fountain_water.gdshader" id="wb_fountain_water"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-cleanup/park-recycling-bin.glb" id="wb_recycling_bin"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/park-bench.glb" id="22_5sviy"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/street_lantern.gltf" id="23_0k1j1"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/lily_large.glb" id="24_vgk4m"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/stone_smallA.glb" id="25_uym70"]
 [ext_resource type="Texture2D" path="res://game/town_assets/beach-snapshot-backdrop/beach-from-town.png" id="26_4cd82"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-large.glb" id="27_nn7l7"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/tree-small.glb" id="28_cibgi"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/pot_large.glb" id="29_5vsnu"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_redA.glb" id="30_nkoxv"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_purpleA.glb" id="31_gd12d"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/plant_bushSmall.glb" id="32_v3jmx"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/pot_small.glb" id="33_bqk2h"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_yellowA.glb" id="34_d1aap"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/crops_leafsStageB.glb" id="35_qj12x"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/crops_wheatStageA.glb" id="36_fv4e6"]
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/slide_A.gltf" id="37_gyrud"]
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/swing_A_small.gltf" id="38_qsbxf"]
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/seesaw_small.gltf" id="39_2menl"]
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/sandbox_round_decorated.gltf" id="40_5clh4"]
-[ext_resource type="PackedScene" path="res://game/town_assets/tiny-playground/picnic_table.gltf" id="41_t8fgo"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/half-pipe-low.glb" id="42_liw8n"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/ramp.glb" id="43_4typ7"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-skate/rail-low.glb" id="44_34yc7"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/canopy.glb" id="45_feu1i"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/platform.glb" id="46_ibci0"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/backdrop.glb" id="47_x02vl"]
+[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-slide.glb" id="37_gyrud"]
+[ext_resource type="Shader" path="res://game/activities/playground_art/playground_surface.gdshader" id="wb_play_surface"]
+[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-swing-frame.glb" id="38_qsbxf"]
+[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-seesaw-base.glb" id="39_2menl"]
+[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-sandbox.glb" id="40_5clh4"]
+[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-swing-seat.glb" id="wb_swing_seat"]
+[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-seesaw-beam.glb" id="wb_seesaw_beam"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/oak-picnic.glb" id="41_t8fgo"]
+[ext_resource type="PackedScene" path="res://game/starlight/exterior_art/starlight-stage.glb" id="starlight_shell"]
 [ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/microphone.glb" id="48_vjshl"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/speaker.glb" id="49_6dnn1"]
-[ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/spotlight.glb" id="50_g62hy"]
-[ext_resource type="PackedScene" path="res://game/town_assets/3dassets-notice-board/notice-board-godot.glb" id="51_hgupm"]
+[ext_resource type="PackedScene" path="res://game/world_props/hiring-kiosk.glb" id="51_hgupm"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scooter-rack/rack-godot.glb" id="52_mlixl"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-cars/sedan.glb" id="53_6mal4"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-cars/sedan-sports.glb" id="54_phws1"]
+[ext_resource type="PackedScene" path="res://game/vehicles/art/town-hatchback.glb" id="53_6mal4"]
+[ext_resource type="PackedScene" path="res://game/vehicles/art/town-sporty.glb" id="54_phws1"]
+[ext_resource type="PackedScene" path="res://game/vehicles/art/town-convertible.glb" id="wb_town_convertible"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-furniture/desk.glb" id="55_blxf2"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/address.glb" id="wb_sign_address"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="wb_sign_civic"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/marine.glb" id="wb_sign_marine"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/notice.glb" id="wb_sign_notice"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/street.glb" id="wb_sign_street"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/wheels.glb" id="wb_sign_wheels"]
+
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/shoulder.glb" id="wb_ridge_shoulder"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/double.glb" id="wb_ridge_double"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/coastal.glb" id="wb_ridge_coastal"]
+
+[ext_resource type="PackedScene" path="res://game/trees/silver-spruce.glb" id="silver-spruce"]
+[ext_resource type="PackedScene" path="res://game/trees/ridge-cedar.glb" id="ridge-cedar"]
+[ext_resource type="PackedScene" path="res://game/trees/sun-maple.glb" id="sun-maple"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/park-oak.glb" id="park-oak"]
+[ext_resource type="PackedScene" path="res://game/park/green_art/park-willow.glb" id="park-willow"]
+
+[ext_resource type="PackedScene" path="res://game/arcade/exterior_art/willow-arcade.glb" id="willow_arcade"]
+
+[sub_resource type="BoxShape3D" id="WillowBank_Tower"]
+size = Vector3(6.18, 10.78, 6.94)
+
+[sub_resource type="BoxShape3D" id="WillowBank_RoofCornice"]
+size = Vector3(6.48, 0.41, 7.2)
+
+[sub_resource type="BoxShape3D" id="WillowBank_RoofCap"]
+size = Vector3(5.94, 0.622, 6.72)
+
+[sub_resource type="BoxShape3D" id="WillowBank_RoofStep"]
+size = Vector3(6.22, 0.23, 7)
+
+[sub_resource type="BoxShape3D" id="WillowBank_SecondRoofStep"]
+size = Vector3(6.06, 0.22, 6.82)
+
+[sub_resource type="BoxShape3D" id="WillowBank_Entrance"]
+size = Vector3(2.19, 2.86, 0.27)
+
+[sub_resource type="BoxShape3D" id="WillowBank_LobbyWindow"]
+size = Vector3(2.59, 2.02, 0.25)
+
+[sub_resource type="BoxShape3D" id="WillowBank_WestRelief"]
+size = Vector3(0.14, 8.15, 6)
+
+[sub_resource type="BoxShape3D" id="WillowBank_EastRelief"]
+size = Vector3(0.14, 8.15, 6)
+
+[sub_resource type="BoxShape3D" id="WillowBank_RearRelief"]
+size = Vector3(4.72, 6.76, 0.15)
+
+[sub_resource type="BoxShape3D" id="WillowBank_FrontRelief"]
+size = Vector3(6.11, 7.8, 0.15)
+
+[sub_resource type="BoxShape3D" id="Stage_Post"]
+size = Vector3(0.54, 3.88, 0.54)
+
+[sub_resource type="BoxShape3D" id="Stage_Backdrop"]
+size = Vector3(9.66, 3.94, 0.42)
+
+[sub_resource type="BoxShape3D" id="Stage_Speaker"]
+size = Vector3(0.84, 1.58, 0.9)
+
+[sub_resource type="BoxShape3D" id="Stage_Marquee"]
+size = Vector3(5.8, 0.77, 0.28)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof0"]
+points = PackedVector3Array(-6, 3.77, -4.06, -4.78, 4.47, -4.06, -4.78, 4.67, -4.06, -6, 3.97, -4.06, -6, 3.77, 4.06, -4.78, 4.47, 4.06, -4.78, 4.67, 4.06, -6, 3.97, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof1"]
+points = PackedVector3Array(-4.78, 4.47, -4.06, -2.81, 5.03, -4.06, -2.81, 5.23, -4.06, -4.78, 4.67, -4.06, -4.78, 4.47, 4.06, -2.81, 5.03, 4.06, -2.81, 5.23, 4.06, -4.78, 4.67, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof2"]
+points = PackedVector3Array(-2.81, 5.03, -4.06, 0, 5.23, -4.06, 0, 5.43, -4.06, -2.81, 5.23, -4.06, -2.81, 5.03, 4.06, 0, 5.23, 4.06, 0, 5.43, 4.06, -2.81, 5.23, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof3"]
+points = PackedVector3Array(0, 5.23, -4.06, 2.81, 5.03, -4.06, 2.81, 5.23, -4.06, 0, 5.43, -4.06, 0, 5.23, 4.06, 2.81, 5.03, 4.06, 2.81, 5.23, 4.06, 0, 5.43, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof4"]
+points = PackedVector3Array(2.81, 5.03, -4.06, 4.78, 4.47, -4.06, 4.78, 4.67, -4.06, 2.81, 5.23, -4.06, 2.81, 5.03, 4.06, 4.78, 4.47, 4.06, 4.78, 4.67, 4.06, 2.81, 5.23, 4.06)
+
+[sub_resource type="ConvexPolygonShape3D" id="Stage_Roof5"]
+points = PackedVector3Array(4.78, 4.47, -4.06, 6, 3.77, -4.06, 6, 3.97, -4.06, 4.78, 4.67, -4.06, 4.78, 4.47, 4.06, 6, 3.77, 4.06, 6, 3.97, 4.06, 4.78, 4.67, 4.06)
+
+[sub_resource type="BoxShape3D" id="Arena_Warehouse"]
+size = Vector3(9.312, 6.05, 12.268)
+
+[sub_resource type="BoxShape3D" id="Arena_Roof"]
+size = Vector3(9.64, 0.334, 12.5)
+
+[sub_resource type="BoxShape3D" id="Arena_Clerestory"]
+size = Vector3(4.023, 1.8, 10.42)
+
+[sub_resource type="BoxShape3D" id="Arena_UpperRoof"]
+size = Vector3(4.18, 0.24, 10.76)
+
+[sub_resource type="BoxShape3D" id="Arena_Canopy"]
+size = Vector3(4.34, 0.28, 1.13)
+
+[sub_resource type="BoxShape3D" id="Arena_Shutter"]
+size = Vector3(3.69, 3.07, 0.232)
+
+[sub_resource type="BoxShape3D" id="Arena_BackShutter"]
+size = Vector3(3.62, 3.14, 0.128)
+
+[sub_resource type="BoxShape3D" id="Arena_LeftDisplay"]
+size = Vector3(1.69, 1.82, 0.27)
+
+[sub_resource type="BoxShape3D" id="Arena_RightDisplay"]
+size = Vector3(1.69, 1.82, 0.27)
+
+[sub_resource type="BoxShape3D" id="Arena_Sign"]
+size = Vector3(6.95, 1.27, 0.28)
+
+[sub_resource type="BoxShape3D" id="Arena_SideWindow00"]
+size = Vector3(0.16, 1.31, 1.91)
+
+[sub_resource type="BoxShape3D" id="Arena_SideWindow01"]
+size = Vector3(0.16, 1.31, 1.91)
+
+[sub_resource type="BoxShape3D" id="Arena_SideWindow10"]
+size = Vector3(0.16, 1.31, 1.91)
+
+[sub_resource type="BoxShape3D" id="Arena_SideWindow11"]
+size = Vector3(0.16, 1.31, 1.91)
+
+[sub_resource type="BoxShape3D" id="ArcadeShell"]
+size = Vector3(10, 3.16, 8.02)
+
+[sub_resource type="BoxShape3D" id="ArcadeFlatRoof"]
+size = Vector3(10.08, 0.28, 8.15)
+
+[sub_resource type="BoxShape3D" id="ArcadeParapet"]
+size = Vector3(6.04, 0.91, 5.80)
+
+[sub_resource type="BoxShape3D" id="ArcadeMarquee"]
+size = Vector3(6.96, 1.36, 0.72)
+
+[sub_resource type="BoxShape3D" id="ArcadeEntry"]
+size = Vector3(2.36, 2.835, 0.19)
+
+[sub_resource type="BoxShape3D" id="ArcadeWindow"]
+size = Vector3(2.93, 2.53, 0.16)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e2sn0"]
 albedo_color = Color(0.5803922, 0.7294118, 0.46666667, 1)
@@ -72,35 +213,11 @@ albedo_color = Color(0.8156863, 0.78431374, 0.6784314, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_uttij"]
 size = Vector3(10.836, 0.05, 13.231999)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_mun44"]
-size = Vector3(9.036, 6.2092795, 11.912)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4wj84"]
 albedo_color = Color(0.8509804, 0.72156864, 0.5294118, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_mfnav"]
-size = Vector3(3.4, 0.07, 5.75)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_k6d8f"]
-albedo_color = Color(0.21568628, 0.2901961, 0.32156864, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_5qtor"]
-size = Vector3(5.7, 0.72, 0.1)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_a8jfa"]
-albedo_color = Color(0.34509805, 0.2901961, 0.2509804, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_1x4qg"]
-size = Vector3(0.18, 0.18, 0.13)
-
-[sub_resource type="BoxMesh" id="BoxMesh_58sy2"]
-size = Vector3(0.18, 0.18, 0.13)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_31l1c"]
-albedo_color = Color(0.16078432, 0.24313726, 0.3882353, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_plbdg"]
-size = Vector3(10.1, 0.22, 8.1)
+size = Vector3(3.4, 0.05, 4.28)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gnbql"]
 albedo_color = Color(0.32156864, 0.38039216, 0.5019608, 1)
@@ -111,194 +228,215 @@ size = Vector3(9.7, 0.05, 7.7)
 [sub_resource type="BoxMesh" id="BoxMesh_u05xb"]
 size = Vector3(2.5, 0.05, 5.3)
 
-[sub_resource type="BoxMesh" id="BoxMesh_fjtht"]
-size = Vector3(5.4, 0.52, 0.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_11nqc"]
-size = Vector3(0.18, 0.18, 0.15)
-
-[sub_resource type="BoxMesh" id="BoxMesh_gi3mb"]
-size = Vector3(0.18, 0.18, 0.15)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_5tlmf"]
-size = Vector3(9.88, 3, 7.34)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g1vju"]
-albedo_color = Color(0.2627451, 0.42745098, 0.44313726, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_uxwft"]
-size = Vector3(0.64, 0.083, 0.009)
-
 [sub_resource type="FontVariation" id="FontVariation_dclnq"]
 variation_embolden = 0.45
 
+[sub_resource type="BoxShape3D" id="LibraryUpperWalls"]
+size = Vector3(10, 2.34, 5.94)
+
+[sub_resource type="BoxShape3D" id="LibrarySkylight"]
+size = Vector3(4.92, 1.155, 2.23)
+
+[sub_resource type="BoxShape3D" id="LibraryParapetFrontBack"]
+size = Vector3(10.33, 0.512, 0.22)
+
+[sub_resource type="BoxShape3D" id="LibraryParapetSides"]
+size = Vector3(0.22, 0.512, 5.97)
+
+[sub_resource type="BoxShape3D" id="LibraryPediment"]
+size = Vector3(2.95, 1.22, 0.36)
+
+[sub_resource type="BoxShape3D" id="LibraryReturnBox"]
+size = Vector3(0.74, 1.31, 0.6)
+
+[sub_resource type="BoxShape3D" id="LibraryStonePlanter"]
+size = Vector3(0.65, 0.6, 0.49)
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_qp4h4"]
-size = Vector3(9.924462, 3.4, 5.5286407)
+size = Vector3(10.25, 3.4, 6.34)
 
 [sub_resource type="BoxMesh" id="BoxMesh_5gsj0"]
-size = Vector3(2.8, 0.06, 2.75)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_x8s3q"]
-size = Vector3(6.09063, 3.4, 5.7440014)
+size = Vector3(6.63, 3.4, 6.68)
+
+[sub_resource type="BoxShape3D" id="CafeRoofAndUpperWalls"]
+size = Vector3(6.42, 3.974, 6.4)
+
+[sub_resource type="BoxShape3D" id="CafeMonitorFloor"]
+size = Vector3(4.3, 1.721, 3.04)
+
+[sub_resource type="BoxShape3D" id="CafeChimney"]
+size = Vector3(0.76, 1.065, 0.74)
+
+[sub_resource type="BoxShape3D" id="CafeParapetWide"]
+size = Vector3(6.54, 0.479, 0.205)
+
+[sub_resource type="BoxShape3D" id="CafeParapetDeep"]
+size = Vector3(0.205, 0.479, 6.21)
+
+[sub_resource type="BoxShape3D" id="CafeBistroTable"]
+size = Vector3(0.62, 0.82, 0.62)
 
 [sub_resource type="BoxMesh" id="BoxMesh_p2xro"]
-size = Vector3(2.8, 0.06, 2.75)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vgttg"]
-albedo_color = Color(0.4745098, 0.4509804, 0.2784314, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_ol2th"]
-size = Vector3(0.68, 0.083, 0.009)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_5p3g0"]
-size = Vector3(5.829471, 3.4, 6.262501)
+size = Vector3(6.57, 3.4, 6.99)
+
+[sub_resource type="BoxShape3D" id="StoreUpperWalls"]
+size = Vector3(6.4, 2.18, 6.78)
+
+[sub_resource type="BoxShape3D" id="StoreFreightRoof"]
+size = Vector3(3.25, 0.245, 5.93)
+
+[sub_resource type="BoxShape3D" id="StoreFreightSide"]
+size = Vector3(0.25, 2.86, 4.56)
+
+[sub_resource type="BoxShape3D" id="StoreFreightBack"]
+size = Vector3(3.15, 2.9, 0.2)
+
+[sub_resource type="BoxShape3D" id="StoreFreightPost"]
+size = Vector3(0.23, 3.17, 0.23)
+
+[sub_resource type="BoxShape3D" id="StorePorchPost"]
+size = Vector3(0.2, 2.72, 0.2)
+
+[sub_resource type="BoxShape3D" id="StoreParcelRack"]
+size = Vector3(1.29, 1.31, 0.68)
+
+[sub_resource type="BoxShape3D" id="StoreChimney"]
+size = Vector3(0.64, 1.08, 0.78)
+
+[sub_resource type="BoxShape3D" id="StoreAppleCrate"]
+size = Vector3(0.9, 0.53, 0.59)
+
+[sub_resource type="BoxShape3D" id="StorePorchCanopy"]
+size = Vector3(6.5, 0.15, 1.44)
+
+[sub_resource type="ConvexPolygonShape3D" id="StoreGableRoof"]
+points = PackedVector3Array(-3.42, 5.44, -3.68, 3.42, 5.44, -3.68, -3.42, 5.61, -3.68, 3.42, 5.61, -3.68, 0, 7.79, -3.68, -3.42, 5.44, 3.64, 3.42, 5.44, 3.64, -3.42, 5.61, 3.64, 3.42, 5.61, 3.64, 0, 7.79, 3.64)
 
 [sub_resource type="BoxMesh" id="BoxMesh_uokh4"]
-size = Vector3(2.8, 0.06, 2.75)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_y36iv"]
-size = Vector3(5.3125806, 3.4, 6.3082542)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxMesh" id="BoxMesh_k8mel"]
-size = Vector3(2.8, 0.06, 2.75)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5hn8a"]
-albedo_color = Color(0.3254902, 0.49019608, 0.40784314, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_g71tc"]
-size = Vector3(0.68, 0.083, 0.009)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_i4bcy"]
-size = Vector3(6.1152005, 3.4, 6.7700005)
+size = Vector3(6.50, 4.22, 7.12)
+
+[sub_resource type="BoxShape3D" id="VetMainRoof"]
+size = Vector3(6.79, 0.23, 7.44)
+
+[sub_resource type="BoxShape3D" id="VetRaisedRoof"]
+size = Vector3(4.68, 1.59, 4.75)
+
+[sub_resource type="BoxShape3D" id="VetRoofLip"]
+size = Vector3(4.99, 0.21, 5)
+
+[sub_resource type="BoxShape3D" id="VetAwning"]
+size = Vector3(2.63, 0.24, 1.06)
+
+[sub_resource type="BoxShape3D" id="VetDoorFrame"]
+size = Vector3(1.75, 2.66, 0.18)
+
+[sub_resource type="BoxShape3D" id="VetStep"]
+size = Vector3(2.51, 0.09, 0.63)
+
+[sub_resource type="BoxShape3D" id="VetWindowSill"]
+size = Vector3(3.29, 0.17, 0.35)
+
+[sub_resource type="BoxShape3D" id="VetPlanter"]
+size = Vector3(0.98, 0.4, 0.54)
 
 [sub_resource type="BoxMesh" id="BoxMesh_qxq2k"]
-size = Vector3(2.8, 0.06, 2.75)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s62ga"]
-albedo_color = Color(0.49019608, 0.2784314, 0.41568628, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_lg43d"]
-size = Vector3(0.36, 0.083, 0.009)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_iqyka"]
-size = Vector3(6.432521, 3.4, 7.5300026)
+size = Vector3(6.84, 4.30, 7.15)
+
+[sub_resource type="BoxShape3D" id="SalonMainRoof"]
+size = Vector3(7.06, 0.23, 7.4)
+
+[sub_resource type="BoxShape3D" id="SalonCrown"]
+size = Vector3(5.66, 1.01, 5.47)
+
+[sub_resource type="BoxShape3D" id="SalonCrownRoof"]
+size = Vector3(5.89, 0.188, 5.7)
+
+[sub_resource type="BoxShape3D" id="SalonAwning"]
+size = Vector3(2.6, 0.2, 1.09)
+
+[sub_resource type="BoxShape3D" id="SalonDoor"]
+size = Vector3(1.78, 2.73, 0.23)
+
+[sub_resource type="BoxShape3D" id="SalonStep"]
+size = Vector3(2.27, 0.079, 0.53)
+
+[sub_resource type="BoxShape3D" id="SalonPlanter"]
+size = Vector3(0.4, 0.32, 0.4)
+
+[sub_resource type="BoxShape3D" id="SalonBow0"]
+size = Vector3(0.4347, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow1"]
+size = Vector3(0.3220, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow2"]
+size = Vector3(0.3106, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow3"]
+size = Vector3(0.3061, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow4"]
+size = Vector3(0.3040, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow5"]
+size = Vector3(0.3031, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow6"]
+size = Vector3(0.3031, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow7"]
+size = Vector3(0.3040, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow8"]
+size = Vector3(0.3061, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow9"]
+size = Vector3(0.3106, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow10"]
+size = Vector3(0.3220, 2.14, 0.26)
+
+[sub_resource type="BoxShape3D" id="SalonBow11"]
+size = Vector3(0.4347, 2.14, 0.26)
 
 [sub_resource type="BoxMesh" id="BoxMesh_sf4ks"]
-size = Vector3(2.8, 0.06, 2.75)
-
-[sub_resource type="BoxMesh" id="BoxMesh_jc5u6"]
-size = Vector3(4.8, 0.05, 9.1)
+size = Vector3(2.8, 0.06, 3.33)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gmn1g"]
 albedo_color = Color(0.98039216, 0.95686275, 0.8666667, 1)
 
-[sub_resource type="BoxMesh" id="BoxMesh_74tbg"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_kcicb"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_jwjxi"]
-size = Vector3(3.2, 0.012, 0.1)
-
 [sub_resource type="BoxMesh" id="BoxMesh_1wytf"]
 size = Vector3(2.4, 0.072, 3)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4nuxf"]
-albedo_color = Color(0.20392157, 0.2784314, 0.3254902, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_yqi8d"]
-size = Vector3(0.43, 0.23, 0.018)
-
-[sub_resource type="BoxMesh" id="BoxMesh_mwkmv"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_dlqey"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_dy3jg"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_4kdvt"]
-size = Vector3(3.2, 0.012, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_l5nha"]
 size = Vector3(2.4, 0.072, 3)
 
-[sub_resource type="BoxMesh" id="BoxMesh_8ik87"]
-size = Vector3(0.43, 0.23, 0.018)
-
-[sub_resource type="BoxMesh" id="BoxMesh_uvpud"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_jemlq"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_vmmis"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_sint2"]
-size = Vector3(3.2, 0.012, 0.1)
-
 [sub_resource type="BoxMesh" id="BoxMesh_6v8dr"]
 size = Vector3(2.4, 0.072, 3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_wjb57"]
-size = Vector3(0.43, 0.23, 0.018)
-
-[sub_resource type="BoxMesh" id="BoxMesh_q45gs"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_tg0iu"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_empss"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_11eut"]
-size = Vector3(3.2, 0.012, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_7t60f"]
 size = Vector3(2.4, 0.072, 3)
 
-[sub_resource type="BoxMesh" id="BoxMesh_q5mbi"]
-size = Vector3(0.43, 0.23, 0.018)
-
-[sub_resource type="BoxMesh" id="BoxMesh_tnn0h"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_ma716"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_vgql2"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_rkag4"]
-size = Vector3(3.2, 0.012, 0.1)
-
 [sub_resource type="BoxMesh" id="BoxMesh_jn6sc"]
 size = Vector3(2.4, 0.072, 3)
 
-[sub_resource type="BoxMesh" id="BoxMesh_v2hhm"]
-size = Vector3(0.43, 0.23, 0.018)
-
-[sub_resource type="BoxMesh" id="BoxMesh_3f3qa"]
-size = Vector3(4.8, 0.05, 9.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_ky2wb"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_amwly"]
-size = Vector3(0.1, 0.012, 4.25)
-
-[sub_resource type="BoxMesh" id="BoxMesh_f47hr"]
-size = Vector3(3.2, 0.012, 0.1)
-
 [sub_resource type="BoxMesh" id="BoxMesh_0h57q"]
 size = Vector3(2.4, 0.072, 3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_x4ew3"]
-size = Vector3(0.43, 0.23, 0.018)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hrvy8"]
 size = Vector3(6.16, 3.2, 6)
@@ -332,6 +470,21 @@ size = Vector3(3, 0.11, 12)
 
 [sub_resource type="BoxMesh" id="BoxMesh_xhhcu"]
 size = Vector3(20, 0.11, 3)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_willow_pool"]
+shader = ExtResource("wb_fountain_water")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_willow_pool"]
+material = SubResource("ShaderMaterial_willow_pool")
+top_radius = 1.225
+bottom_radius = 1.225
+height = 0.012
+radial_segments = 24
+rings = 0
+cap_bottom = false
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_recycling_bin"]
+size = Vector3(0.76, 0.88, 0.6)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jw018"]
 size = Vector3(3.1, 0.7, 3.1)
@@ -409,13 +562,13 @@ size = Vector3(5.6, 3.6, 0.65)
 size = Vector3(0.18, 3.2, 4)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_r7s4s"]
-size = Vector3(0.18, 3.2, 4)
+size = Vector3(0.18, 3.2, 1.38)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_a5np4"]
 size = Vector3(142.4, 4, 0.36)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_66av4"]
-size = Vector3(150.1, 4, 0.36)
+size = Vector3(145.41, 4, 0.36)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xxa7u"]
 albedo_color = Color(0.12941177, 0.3019608, 0.3764706, 1)
@@ -548,9 +701,6 @@ size = Vector3(0.14, 1.7, 0.18)
 [sub_resource type="BoxMesh" id="BoxMesh_xe612"]
 size = Vector3(0.14, 1.7, 0.18)
 
-[sub_resource type="BoxMesh" id="BoxMesh_jmdtx"]
-size = Vector3(3.3, 1.07, 0.17)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_f3rgj"]
 albedo_color = Color(0.16862746, 0.5176471, 0.5647059, 1)
 roughness = 0.88
@@ -586,7 +736,7 @@ render_priority = 0
 shader = SubResource("Shader_bgfrv")
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_t0dig"]
-size = Vector2(500, 270)
+size = Vector2(500, 272)
 
 [sub_resource type="Shader" id="Shader_oicgj"]
 code = "shader_type spatial;
@@ -788,15 +938,6 @@ size = Vector3(7.4, 0.2, 0.2)
 [sub_resource type="BoxMesh" id="BoxMesh_3qqjx"]
 size = Vector3(7.4, 0.2, 0.2)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_srhdh"]
-albedo_color = Color(0.5176471, 0.41960785, 0.28235295, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_2byoj"]
-size = Vector3(4.25, 0.55, 0.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_k42lt"]
-size = Vector3(3.1, 0.4, 0.1)
-
 [sub_resource type="BoxShape3D" id="BoxShape3D_w6cqi"]
 size = Vector3(0.85, 0.7, 0.85)
 
@@ -815,55 +956,13 @@ size = Vector3(0.85, 0.7, 0.85)
 [sub_resource type="BoxShape3D" id="BoxShape3D_flqcb"]
 size = Vector3(0.85, 0.7, 0.85)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_x1twb"]
-albedo_color = Color(0.77254903, 0.73333335, 0.5294118, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_5t1k4"]
-size = Vector3(11, 0.06, 9)
-
-[sub_resource type="BoxMesh" id="BoxMesh_cujtk"]
-size = Vector3(2.8, 0.08, 4.5)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ebbx3"]
-albedo_color = Color(0.25490198, 0.40784314, 0.36862746, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_yndbm"]
-size = Vector3(4.4, 0.62, 0.1)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gcvmw"]
 albedo_color = Color(0.4509804, 0.32941177, 0.21568628, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_egi36"]
-size = Vector3(0.19, 1.92, 0.2)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_t4hkj"]
 albedo_color = Color(0.64705884, 0.5058824, 0.34901962, 1)
 
-[sub_resource type="BoxMesh" id="BoxMesh_70prh"]
-size = Vector3(0.235, 0.14, 0.235)
-
-[sub_resource type="BoxMesh" id="BoxMesh_jmnh8"]
-size = Vector3(0.19, 1.92, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_iyh3k"]
-size = Vector3(0.235, 0.14, 0.235)
-
-[sub_resource type="BoxMesh" id="BoxMesh_b5y2y"]
-size = Vector3(4.46, 0.065, 0.135)
-
-[sub_resource type="BoxMesh" id="BoxMesh_slb2v"]
-size = Vector3(4.46, 0.065, 0.135)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_58kh6"]
-albedo_color = Color(0.59607846, 0.44313726, 0.30588236, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_mmhos"]
-size = Vector3(2.2, 0.38, 5.2)
-
 [sub_resource type="BoxShape3D" id="BoxShape3D_fwcop"]
-size = Vector3(2.2, 0.38, 5.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_04spw"]
 size = Vector3(2.2, 0.38, 5.2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_8xmc3"]
@@ -871,6 +970,9 @@ size = Vector3(2.2, 0.38, 5.2)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gkjmq"]
 albedo_color = Color(0.84313726, 0.78431374, 0.58431375, 1)
+
+[sub_resource type="ShaderMaterial" id="PlaygroundSoftSurface"]
+shader = ExtResource("wb_play_surface")
 
 [sub_resource type="BoxMesh" id="BoxMesh_iia67"]
 size = Vector3(21, 0.1, 16)
@@ -880,9 +982,6 @@ albedo_color = Color(0.7254902, 0.74509805, 0.7372549, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_kneny"]
 size = Vector3(21, 0.08, 16)
-
-[sub_resource type="BoxMesh" id="BoxMesh_k4e4n"]
-size = Vector3(3.2, 0.62, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_go1mf"]
 size = Vector3(0.19, 1.92, 0.2)
@@ -902,27 +1001,6 @@ size = Vector3(3.26, 0.065, 0.135)
 [sub_resource type="BoxMesh" id="BoxMesh_f0xwi"]
 size = Vector3(3.26, 0.065, 0.135)
 
-[sub_resource type="BoxMesh" id="BoxMesh_a46aw"]
-size = Vector3(3.4, 0.62, 0.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_t4ivc"]
-size = Vector3(0.19, 1.92, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_6pc2o"]
-size = Vector3(0.235, 0.14, 0.235)
-
-[sub_resource type="BoxMesh" id="BoxMesh_hdsnl"]
-size = Vector3(0.19, 1.92, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_b6dcr"]
-size = Vector3(0.235, 0.14, 0.235)
-
-[sub_resource type="BoxMesh" id="BoxMesh_g7tm1"]
-size = Vector3(3.46, 0.065, 0.135)
-
-[sub_resource type="BoxMesh" id="BoxMesh_n0bf5"]
-size = Vector3(3.46, 0.065, 0.135)
-
 [sub_resource type="BoxMesh" id="BoxMesh_j5m3f"]
 size = Vector3(3, 0.12, 3)
 
@@ -939,55 +1017,7 @@ size = Vector3(4.1, 1.1, 3.1)
 size = Vector3(1.1, 0.8, 3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_yim0q"]
-size = Vector3(2.3, 0.9, 2.3)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_tmhcv"]
-size = Vector3(5.1, 0.8, 3.1)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_o0e31"]
-size = Vector3(3.2, 0.75, 3.2)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_m3eam"]
-size = Vector3(2.8, 0.55, 0.36)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_ykt8j"]
-size = Vector3(0.9, 1.6, 0.9)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_m0lt4"]
-size = Vector3(0.9, 1.6, 0.9)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_dc5d6"]
-size = Vector3(0.5, 3.7, 0.5)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_jso74"]
-size = Vector3(0.5, 3.7, 0.5)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_8l7c3"]
-size = Vector3(0.5, 3.7, 0.5)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_24mg0"]
-size = Vector3(0.5, 3.7, 0.5)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_ultoy"]
-size = Vector3(9.6, 3.6, 0.24)
-
-[sub_resource type="BoxMesh" id="BoxMesh_3cavl"]
-size = Vector3(3, 0.12, 3)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uqo40"]
-albedo_color = Color(0.3529412, 0.3372549, 0.4117647, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_tdgpp"]
-size = Vector3(11.6, 0.2, 0.23)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g16pb"]
-albedo_color = Color(0.34901962, 0.3254902, 0.4862745, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_np4jw"]
-size = Vector3(5, 0.64, 0.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_bijyt"]
-size = Vector3(4.2, 0.62, 0.1)
+size = Vector3(2.02, 0.78, 1.64)
 
 [sub_resource type="BoxMesh" id="BoxMesh_av3bo"]
 size = Vector3(0.19, 1.92, 0.2)
@@ -1013,15 +1043,6 @@ albedo_color = Color(0.4117647, 0.49019608, 0.4745098, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_t8h86"]
 size = Vector3(0.11, 3.16, 0.11)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gog2o"]
-albedo_color = Color(0.20392157, 0.37254903, 0.3529412, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_sm88b"]
-size = Vector3(1.86, 0.32, 0.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_b8ua1"]
-size = Vector3(1.86, 0.32, 0.1)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yjaic"]
 albedo_color = Color(0.2509804, 0.36078432, 0.3254902, 1)
 
@@ -1031,98 +1052,8 @@ size = Vector3(0.165, 0.083, 0.165)
 [sub_resource type="BoxMesh" id="BoxMesh_l5pnp"]
 size = Vector3(0.11, 3.16, 0.11)
 
-[sub_resource type="BoxMesh" id="BoxMesh_iavle"]
-size = Vector3(1.86, 0.32, 0.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_6eono"]
-size = Vector3(1.86, 0.32, 0.1)
-
 [sub_resource type="BoxMesh" id="BoxMesh_y4fpt"]
 size = Vector3(0.165, 0.083, 0.165)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gxvar"]
-albedo_color = Color(0.19607843, 0.34901962, 0.30588236, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_wis37"]
-size = Vector3(1.44, 0.77, 0.032)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ixitx"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_85lnn"]
-size = Vector3(1.2, 0.014, 0.012)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uc02m"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_24vpd"]
-size = Vector3(0.022, 0.022, 0.015)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_em0af"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_806h0"]
-size = Vector3(0.022, 0.022, 0.015)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dabgs"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_so47y"]
-size = Vector3(0.022, 0.022, 0.015)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ac4au"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_qrf81"]
-size = Vector3(0.022, 0.022, 0.015)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2pdd1"]
-albedo_color = Color(0.19607843, 0.34901962, 0.30588236, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_fyci7"]
-size = Vector3(1.44, 0.77, 0.032)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ecog6"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_h8xoo"]
-size = Vector3(1.2, 0.014, 0.012)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_68g5s"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_hs5f4"]
-size = Vector3(0.022, 0.022, 0.015)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yiwkb"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_kg25n"]
-size = Vector3(0.022, 0.022, 0.015)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jxcr8"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_yfqef"]
-size = Vector3(0.022, 0.022, 0.015)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qbcxx"]
-albedo_color = Color(0.7254902, 0.58431375, 0.4, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="BoxMesh_voqbm"]
-size = Vector3(0.022, 0.022, 0.015)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_oee88"]
 size = Vector3(2.7, 1.6, 0.45)
@@ -1151,9 +1082,6 @@ size = Vector3(0.07, 0.02, 2.8)
 [sub_resource type="BoxShape3D" id="BoxShape3D_m33lq"]
 size = Vector3(5.7, 0.75, 0.38)
 
-[sub_resource type="BoxMesh" id="BoxMesh_6ihqc"]
-size = Vector3(3, 0.62, 0.1)
-
 [sub_resource type="BoxMesh" id="BoxMesh_h5i63"]
 size = Vector3(0.19, 1.92, 0.2)
 
@@ -1176,7 +1104,7 @@ size = Vector3(3.06, 0.065, 0.135)
 albedo_color = Color(0.7764706, 0.7764706, 0.73333335, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_j8rvh"]
-size = Vector3(13.8, 0.05, 7.7)
+size = Vector3(18.4, 0.05, 7.9)
 
 [sub_resource type="BoxMesh" id="BoxMesh_fqlab"]
 size = Vector3(3, 0.05, 0.3)
@@ -1225,93 +1153,6 @@ size = Vector3(0.12, 3.6, 0.12)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_mit44"]
 size = Vector3(0.12, 3.6, 0.12)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y2n3c"]
-albedo_color = Color(0.26666668, 0.40784314, 0.39215687, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_anm7v"]
-size = Vector3(4.4, 0.54, 0.1)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_terc5"]
-albedo_color = Color(0.5686275, 0.7254902, 0.627451, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_xju65"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_4fbuh"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 13.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_oqum1"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 16.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_j8ads"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_iogo8"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 13.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_k2o1m"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 16.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_sfahd"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_gu25u"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 13.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_gswle"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 16.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_mbg85"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_g3h4s"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 13.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_40ftg"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 16.0
-radial_segments = 7
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_1042u"]
-top_radius = 0.0
-bottom_radius = 13.0
-height = 10.0
-radial_segments = 7
 
 [node name="TownScenery" type="Node3D"]
 
@@ -1531,23 +1372,69 @@ transform = Transform3D(-5.2453663e-07, 0, 12, 0, 4, 0, -12, 0, -5.2453663e-07, 
 [node name="PaintballExterior" type="Node3D" parent="."]
 
 [node name="PaintballWarehouseExterior" type="Node3D" parent="PaintballExterior"]
-transform = Transform3D(-1.3987644e-08, 0, -0.32, 0, 0.32, 0, 0.32, 0, -1.3987644e-08, 36, -0.32, -52.336)
-metadata/layout_size = Vector3(9.536, 8.624, 12.032)
+position = Vector3(36, 0, -52.336)
+metadata/layout_size = Vector3(9.69, 8.46, 13.32)
 metadata/layout_anchor = Vector3(36, 0, -52.336)
 
-[node name="warehouse-exterior" type="Node3D" parent="PaintballExterior/PaintballWarehouseExterior" instance=ExtResource("5_qam77")]
+[node name="ExteriorArt" parent="PaintballExterior/PaintballWarehouseExterior" instance=ExtResource("arena_exterior")]
 
-[node name="RollUpDoor_East" parent="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
-transform = Transform3D(1, 0, 0, 0, 3, 0, 0, 0, 1, 17.5, 1, 0)
+[node name="ExteriorSolids" type="StaticBody3D" parent="PaintballExterior/PaintballWarehouseExterior"]
 
-[node name="RollUpDoor_West" parent="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
-transform = Transform3D(1, 0, 0, 0, 3, 0, 0, 0, 1, -17.5, 1, 0)
+[node name="Warehouse" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 3.025, 0)
+shape = SubResource("Arena_Warehouse")
 
-[node name="SideDoor_North" parent="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
-transform = Transform3D(0.99999994, 0, 0, 0, 1, 0, 0, 0, 0.99999994, -11.8000002, 1.14999998, -14.1999998)
+[node name="Roof" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 6.183, 0)
+shape = SubResource("Arena_Roof")
 
-[node name="SideDoor_South" parent="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
-transform = Transform3D(-0.99999994, 0, 8.74227695e-08, 0, 1, 0, -8.74227695e-08, 0, -0.99999994, 11.8000002, 1.14999998, 14.1999998)
+[node name="Clerestory" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 7.25, -0.36)
+shape = SubResource("Arena_Clerestory")
+
+[node name="UpperRoof" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 8.34, -0.36)
+shape = SubResource("Arena_UpperRoof")
+
+[node name="Canopy" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 3.363, 6.505)
+shape = SubResource("Arena_Canopy")
+
+[node name="Shutter" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 1.535, 6.174)
+shape = SubResource("Arena_Shutter")
+
+[node name="BackShutter" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 1.53, -6.174)
+shape = SubResource("Arena_BackShutter")
+
+[node name="LeftDisplay" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(-3.18, 2.05, 6.197)
+shape = SubResource("Arena_LeftDisplay")
+
+[node name="RightDisplay" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(3.18, 2.05, 6.197)
+shape = SubResource("Arena_RightDisplay")
+
+[node name="Sign" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(0, 4.64, 6.21)
+shape = SubResource("Arena_Sign")
+
+[node name="SideWindow00" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(-4.691, 4.29, -4.42)
+shape = SubResource("Arena_SideWindow00")
+
+[node name="SideWindow01" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(-4.691, 4.29, 4.42)
+shape = SubResource("Arena_SideWindow01")
+
+[node name="SideWindow10" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(4.691, 4.29, -4.42)
+shape = SubResource("Arena_SideWindow10")
+
+[node name="SideWindow11" type="CollisionShape3D" parent="PaintballExterior/PaintballWarehouseExterior/ExteriorSolids"]
+position = Vector3(4.691, 4.29, 4.42)
+shape = SubResource("Arena_SideWindow11")
 
 [node name="MeshInstance3D2" type="MeshInstance3D" parent="PaintballExterior"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, -0.015, -52.336)
@@ -1555,160 +1442,68 @@ material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_uttij")
 
-[node name="StaticBody3D3" type="StaticBody3D" parent="PaintballExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 3.1046398, -52.336)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="PaintballExterior/StaticBody3D3"]
-shape = SubResource("BoxShape3D_mun44")
-
 [node name="MeshInstance3D4" type="MeshInstance3D" parent="PaintballExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0.055, -43.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0.032, -43.92)
 material_override = SubResource("StandardMaterial3D_4wj84")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_mfnav")
 
-[node name="Sign_PaintballArena" type="MeshInstance3D" parent="PaintballExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 4.6, -46.3)
-material_override = SubResource("StandardMaterial3D_k6d8f")
-mesh = SubResource("BoxMesh_5qtor")
+[node name="Sign_PaintballArena" type="Node3D" parent="PaintballExterior"]
+position = Vector3(36, 4.67, -46.026)
 
 [node name="Label3D1" type="Label3D" parent="PaintballExterior/Sign_PaintballArena"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
-pixel_size = 0.006041379
-modulate = Color(1, 0.9490196, 0.7921569, 1)
+pixel_size = 0.00565
+modulate = Color(1, 0.93, 0.79, 1)
 text = "PAINTBALL ARENA"
-font_size = 58
-outline_size = 4
-
-[node name="FacadeBracket" type="MeshInstance3D" parent="PaintballExterior/Sign_PaintballArena"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.15, 0, -0.098)
-material_override = SubResource("StandardMaterial3D_a8jfa")
-mesh = SubResource("BoxMesh_1x4qg")
-
-[node name="MeshInstance3D3" type="MeshInstance3D" parent="PaintballExterior/Sign_PaintballArena"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.15, 0, -0.098)
-material_override = SubResource("StandardMaterial3D_a8jfa")
-mesh = SubResource("BoxMesh_58sy2")
+font_size = 64
+outline_size = 3
 
 [node name="ArcadeExterior" type="Node3D" parent="."]
 
 [node name="WillowArcade" type="Node3D" parent="ArcadeExterior"]
+position = Vector3(0, 0, -51)
 
-[node name="Node3D1" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, -4, 0, -55)
+[node name="ExteriorArt" parent="ArcadeExterior/WillowArcade" instance=ExtResource("willow_arcade")]
 
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D1" instance=ExtResource("6_14vly")]
+[node name="ExteriorSolids" type="StaticBody3D" parent="ArcadeExterior/WillowArcade"]
 
-[node name="Node3D2" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, -4, 0, -47)
+[node name="Shell" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 1.58, 0)
+shape = SubResource("ArcadeShell")
 
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D2" instance=ExtResource("7_gsqj5")]
+[node name="FlatRoof" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 3.26, -0.035)
+shape = SubResource("ArcadeFlatRoof")
 
-[node name="Node3D3" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, -2, 0, -55)
+[node name="Parapet" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 3.765, -0.69)
+shape = SubResource("ArcadeParapet")
 
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D3" instance=ExtResource("6_14vly")]
+[node name="Marquee" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 3.805, 4.14)
+shape = SubResource("ArcadeMarquee")
 
-[node name="Node3D4" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, -2, 0, -47)
+[node name="Entry" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(0, 1.4175, 4.045)
+shape = SubResource("ArcadeEntry")
 
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D4" instance=ExtResource("7_gsqj5")]
+[node name="LeftDisplay" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(-3.02, 1.44, 4.055)
+shape = SubResource("ArcadeWindow")
 
-[node name="Node3D5" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 0, 0, -55)
+[node name="RightDisplay" type="CollisionShape3D" parent="ArcadeExterior/WillowArcade/ExteriorSolids"]
+position = Vector3(3.02, 1.44, 4.055)
+shape = SubResource("ArcadeWindow")
 
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D5" instance=ExtResource("6_14vly")]
+[node name="Sign_WillowArcade" type="Node3D" parent="ArcadeExterior"]
+position = Vector3(0, 3.80, -46.510)
 
-[node name="Node3D6" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 0, 0, -47)
-
-[node name="wall-door-rotate2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D6" instance=ExtResource("8_nj5q1")]
-
-[node name="Node3D7" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 2, 0, -55)
-
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D7" instance=ExtResource("6_14vly")]
-
-[node name="Node3D8" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 2, 0, -47)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D8" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D9" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 4, 0, -55)
-
-[node name="wall2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D9" instance=ExtResource("6_14vly")]
-
-[node name="Node3D10" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2, 0, 0, 0, 3.2, 0, 0, 0, 1, 4, 0, -47)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D10" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D11" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, -5, 0, -54)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D11" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D12" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, 5, 0, -54)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D12" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D13" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, -5, 0, -52)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D13" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D14" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, 5, 0, -52)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D14" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D15" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, -5, 0, -50)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D15" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D16" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, 5, 0, -50)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D16" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D17" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, -5, 0, -48)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D17" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D18" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(-8.742278e-08, 0, 1, 0, 3.2, 0, -2, 0, -4.371139e-08, 5, 0, -48)
-
-[node name="wall-window2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D18" instance=ExtResource("7_gsqj5")]
-
-[node name="Node3D19" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2.096552, 0, 0, 0, 2.096552, 0, 0, 0, 2.096552, -3.4, 0.05, -48.352413)
-metadata/layout_size = Vector3(0.8386208, 1.5200001, 1.1268967)
-metadata/layout_anchor = Vector3(-3.4, 0.05, -48.3)
-
-[node name="arcade-machine2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D19" instance=ExtResource("9_ycl6u")]
-
-[node name="Node3D20" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(1.6, 0, 0, 0, 1.6, 0, 0, 0, 1.6, -1.6, 0.05, -48.3)
-metadata/layout_size = Vector3(1.0448, 1.52, 1.1090964)
-metadata/layout_anchor = Vector3(-1.6, 0.05, -48.3)
-
-[node name="claw-machine2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D20" instance=ExtResource("10_28wc5")]
-
-[node name="Node3D21" type="Node3D" parent="ArcadeExterior/WillowArcade"]
-transform = Transform3D(2.0266666, 0, 0, 0, 2.0266666, 0, 0, 0, 2.0266666, 2.8, 0.05, -48.325333)
-metadata/layout_size = Vector3(1.0133333, 1.52, 0.96266663)
-metadata/layout_anchor = Vector3(2.8, 0.05, -48.3)
-
-[node name="vending-machine2" type="Node3D" parent="ArcadeExterior/WillowArcade/Node3D21" instance=ExtResource("11_ji03x")]
-
-[node name="MeshInstance3D2" type="MeshInstance3D" parent="ArcadeExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.3, -51)
-material_override = SubResource("StandardMaterial3D_31l1c")
-mesh = SubResource("BoxMesh_plbdg")
+[node name="Label3D1" type="Label3D" parent="ArcadeExterior/Sign_WillowArcade"]
+pixel_size = 0.0095
+modulate = Color(1, 0.949, 0.792, 1)
+text = "WILLOW ARCADE"
+font_size = 64
+outline_size = 5
 
 [node name="MeshInstance3D3" type="MeshInstance3D" parent="ArcadeExterior"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.028, -51)
@@ -1722,65 +1517,81 @@ material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_u05xb")
 
-[node name="Sign_WillowArcade" type="MeshInstance3D" parent="ArcadeExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, -46.73)
-material_override = SubResource("StandardMaterial3D_31l1c")
-mesh = SubResource("BoxMesh_fjtht")
-
-[node name="Label3D1" type="Label3D" parent="ArcadeExterior/Sign_WillowArcade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
-pixel_size = 0.0043632183
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "WILLOW ARCADE"
-font_size = 58
-outline_size = 4
-
-[node name="FacadeBracket" type="MeshInstance3D" parent="ArcadeExterior/Sign_WillowArcade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.53, 0, -0.108)
-material_override = SubResource("StandardMaterial3D_a8jfa")
-mesh = SubResource("BoxMesh_11nqc")
-
-[node name="MeshInstance3D3" type="MeshInstance3D" parent="ArcadeExterior/Sign_WillowArcade"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.53, 0, -0.108)
-material_override = SubResource("StandardMaterial3D_a8jfa")
-mesh = SubResource("BoxMesh_gi3mb")
-
-[node name="StaticBody3D6" type="StaticBody3D" parent="ArcadeExterior"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -51.1)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="ArcadeExterior/StaticBody3D6"]
-shape = SubResource("BoxShape3D_5tlmf")
-
 [node name="ShopsAndLots" type="Node3D" parent="."]
 
 [node name="WillowLibrary" type="Node3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.67, 0, -21.8374)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/WillowLibrary"]
-transform = Transform3D(-6.65, 0, -5.8136146e-07, 0, 6.65, 0, 5.8136146e-07, 0, -6.65, 0, 0, 0)
-metadata/layout_size = Vector3(10.906002, 5.9384503, 6.70248)
+metadata/layout_size = Vector3(10.448, 6.938, 7.394)
 metadata/layout_anchor = Vector3(-14.67, 0, -21.8374)
 
-[node name="building-e2" type="Node3D" parent="ShopsAndLots/WillowLibrary/Art" instance=ExtResource("12_yp2oy")]
+[node name="WillowLibraryOriginal" parent="ShopsAndLots/WillowLibrary/Art" instance=ExtResource("12_yp2oy")]
 
-[node name="FlushFasciaPlate" type="MeshInstance3D" parent="ShopsAndLots/WillowLibrary/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -0.075, 0.351, -0.35950002)
-material_override = SubResource("StandardMaterial3D_g1vju")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_uxwft")
-
-[node name="PlateLettering" type="Label3D" parent="ShopsAndLots/WillowLibrary/Art/FlushFasciaPlate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.0063)
-pixel_size = 0.0008121505
+[node name="LibraryLettering" type="Label3D" parent="ShopsAndLots/WillowLibrary/Art"]
+position = Vector3(-1.33, 3.35, 2.99)
+pixel_size = 0.00705
 double_sided = false
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "WILLOW LIBRARY"
+modulate = Color(1, 0.91, 0.73, 1)
+text = "W I L L O W   L I B R A R Y"
 font = SubResource("FontVariation_dclnq")
-font_size = 64
+font_size = 39
 outline_size = 0
 
+[node name="BookDropLettering" type="Label3D" parent="ShopsAndLots/WillowLibrary/Art"]
+position = Vector3(4.21, 1.14, 3.807)
+pixel_size = 0.0035
+double_sided = false
+modulate = Color(1, 0.91, 0.73, 1)
+text = "BOOK RETURN"
+font = SubResource("FontVariation_dclnq")
+font_size = 20
+outline_size = 0
+
+[node name="ExteriorSolids" type="StaticBody3D" parent="ShopsAndLots/WillowLibrary"]
+
+[node name="RoofAndUpperWalls" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(0, 4.57, -0.36)
+shape = SubResource("LibraryUpperWalls")
+
+[node name="Clerestory" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(1.75, 6.3175, -1.31)
+shape = SubResource("LibrarySkylight")
+
+[node name="FrontParapet" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(0, 5.997, 2.585)
+shape = SubResource("LibraryParapetFrontBack")
+
+[node name="BackParapet" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(0, 5.997, -3.305)
+shape = SubResource("LibraryParapetFrontBack")
+
+[node name="LeftParapet" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(-5.045, 5.997, -0.36)
+shape = SubResource("LibraryParapetSides")
+
+[node name="RightParapet" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(5.045, 5.997, -0.36)
+shape = SubResource("LibraryParapetSides")
+
+[node name="FrontPediment" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(-1.33, 5.84, 2.757)
+shape = SubResource("LibraryPediment")
+
+[node name="BookReturn" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(4.21, 0.655, 3.52)
+shape = SubResource("LibraryReturnBox")
+
+[node name="LeftGardenTrough" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(-4.61, 0.3, 2.905)
+shape = SubResource("LibraryStonePlanter")
+
+[node name="RightGardenTrough" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/ExteriorSolids"]
+position = Vector3(2.29, 0.3, 2.905)
+shape = SubResource("LibraryStonePlanter")
+
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/WillowLibrary"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.40691948)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.26)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/WillowLibrary/SolidBody"]
 shape = SubResource("BoxShape3D_qp4h4")
@@ -1795,27 +1606,59 @@ mesh = SubResource("BoxMesh_5gsj0")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.9315, 0, 23.7231)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/SunnyCafe"]
-transform = Transform3D(6.9, 0, 0, 0, 6.9, 0, 0, 0, 6.9, 0, 0, 0)
-metadata/layout_size = Vector3(6.6930003, 11.681701, 6.361801)
+metadata/layout_size = Vector3(6.93, 10.194, 8.24)
 metadata/layout_anchor = Vector3(16.9315, 0, 23.7231)
 
-[node name="building-g2" type="Node3D" parent="ShopsAndLots/SunnyCafe/Art" instance=ExtResource("13_kyc1k")]
+[node name="SunnyCafeOriginal" parent="ShopsAndLots/SunnyCafe/Art" instance=ExtResource("13_kyc1k")]
 
 [node name="DirectFasciaLettering" type="Label3D" parent="ShopsAndLots/SunnyCafe/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.065, 0.353, -0.4634)
-pixel_size = 0.0008121505
+position = Vector3(-0.12, 3.55, -3.467)
+rotation = Vector3(0, 3.1415927, 0)
+pixel_size = 0.0071
 double_sided = false
-modulate = Color(0, 0, 0, 1)
-text = "SUNNY CAFE"
+modulate = Color(1, 0.89, 0.66, 1)
+text = "S U N N Y   C A F É"
 font = SubResource("FontVariation_dclnq")
-font_size = 64
+font_size = 58
 outline_size = 0
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/SunnyCafe"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0.12890053)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+[node name="StreetLevel" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0.075, 1.7, -0.1)
 shape = SubResource("BoxShape3D_x8s3q")
+
+[node name="MainRoofAndUpperWalls" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0, 5.387, 0)
+shape = SubResource("CafeRoofAndUpperWalls")
+
+[node name="UpperRoof" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0.37, 8.2345, 1.35)
+shape = SubResource("CafeMonitorFloor")
+
+[node name="Chimney" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(-1.06, 9.6275, 2.16)
+shape = SubResource("CafeChimney")
+
+[node name="FrontParapet" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0, 7.6145, -3.15)
+shape = SubResource("CafeParapetWide")
+
+[node name="BackParapet" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(0, 7.6145, 3.15)
+shape = SubResource("CafeParapetWide")
+
+[node name="LeftParapet" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(-3.15, 7.6145, 0)
+shape = SubResource("CafeParapetDeep")
+
+[node name="RightParapet" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(3.15, 7.6145, 0)
+shape = SubResource("CafeParapetDeep")
+
+[node name="PatioTable" type="CollisionShape3D" parent="ShopsAndLots/SunnyCafe/SolidBody"]
+position = Vector3(2.56, 0.41, -4.12)
+shape = SubResource("CafeBistroTable")
 
 [node name="Approach" type="MeshInstance3D" parent="ShopsAndLots/SunnyCafe"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9314995, 0.033, -4.3431015)
@@ -1827,30 +1670,89 @@ mesh = SubResource("BoxMesh_p2xro")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, 24.015)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/TownStore"]
-transform = Transform3D(7.25, 0, 0, 0, 7.25, 0, 0, 0, 7.25, 0, 0, 0)
-metadata/layout_size = Vector3(6.406012, 9.374249, 6.815)
+metadata/layout_size = Vector3(9.78, 8.844, 9.65)
 metadata/layout_anchor = Vector3(-16, 0, 24.015)
 
-[node name="building-a2" type="Node3D" parent="ShopsAndLots/TownStore/Art" instance=ExtResource("14_blq6x")]
+[node name="TownStoreOriginal" parent="ShopsAndLots/TownStore/Art" instance=ExtResource("14_blq6x")]
 
-[node name="FlushFasciaPlate" type="MeshInstance3D" parent="ShopsAndLots/TownStore/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.022, 0.351, -0.3535)
-material_override = SubResource("StandardMaterial3D_vgttg")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_ol2th")
-
-[node name="PlateLettering" type="Label3D" parent="ShopsAndLots/TownStore/Art/FlushFasciaPlate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.0063)
-pixel_size = 0.0008121505
+[node name="TownStoreLettering" type="Label3D" parent="ShopsAndLots/TownStore/Art"]
+position = Vector3(0, 3.59, -3.575)
+rotation = Vector3(0, 3.1415927, 0)
+pixel_size = 0.0074
 double_sided = false
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "TOWN STORE"
+modulate = Color(1, 0.89, 0.68, 1)
+text = "T O W N   S T O R E"
 font = SubResource("FontVariation_dclnq")
-font_size = 64
+font_size = 63
 outline_size = 0
 
+[node name="ParcelLettering" type="Label3D" parent="ShopsAndLots/TownStore/Art"]
+position = Vector3(-4.70, 2.97, -4.451)
+rotation = Vector3(0, 3.1415927, 0)
+pixel_size = 0.006
+double_sided = false
+modulate = Color(1, 0.92, 0.72, 1)
+text = "←  PARCELS INSIDE"
+font = SubResource("FontVariation_dclnq")
+font_size = 34
+outline_size = 0
+
+[node name="ExteriorSolids" type="StaticBody3D" parent="ShopsAndLots/TownStore"]
+
+[node name="MainRoof" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+shape = SubResource("StoreGableRoof")
+
+[node name="UpperWalls" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(0, 4.49, 0)
+shape = SubResource("StoreUpperWalls")
+
+[node name="FreightRoof" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-4.72, 3.2925, -1.41)
+shape = SubResource("StoreFreightRoof")
+
+[node name="FreightSide" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-6.16, 1.43, -0.25)
+shape = SubResource("StoreFreightSide")
+
+[node name="FreightBack" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-4.63, 1.45, 1.95)
+shape = SubResource("StoreFreightBack")
+
+[node name="FreightPostWest" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-6.18, 1.64, -4.235)
+shape = SubResource("StoreFreightPost")
+
+[node name="FreightPostEast" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-3.22, 1.64, -4.235)
+shape = SubResource("StoreFreightPost")
+
+[node name="PorchPostWest" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-3.03, 1.36, -4.68)
+shape = SubResource("StorePorchPost")
+
+[node name="PorchPostEast" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(3.03, 1.36, -4.68)
+shape = SubResource("StorePorchPost")
+
+[node name="ParcelDisplay" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(-5.12, 0.655, -1.75)
+shape = SubResource("StoreParcelRack")
+
+[node name="Chimney" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(1.32, 8.28, 1.85)
+shape = SubResource("StoreChimney")
+
+[node name="AppleStand" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(2.47, 0.265, -4.04)
+shape = SubResource("StoreAppleCrate")
+
+[node name="PorchCanopy" type="CollisionShape3D" parent="ShopsAndLots/TownStore/ExteriorSolids"]
+position = Vector3(0, 2.972, -4.08)
+rotation = Vector3(-0.225, 0, 0)
+shape = SubResource("StorePorchCanopy")
+
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/TownStore"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0.096250534)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.055, 1.7, -0.065)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/TownStore/SolidBody"]
 shape = SubResource("BoxShape3D_5p3g0")
@@ -1867,30 +1769,69 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54.752857, 0, -48.389004)
 [node name="BankFlightDeck" parent="ShopsAndLots/WillowBank" instance=ExtResource("bank_flight_deck")]
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/WillowBank"]
-transform = Transform3D(-6.95, 0, -6.075883e-07, 0, 6.95, 0, 6.075883e-07, 0, -6.95, 0, 0, 0)
-metadata/layout_size = Vector3(5.838001, 11.76635, 7.158502)
+metadata/layout_size = Vector3(6.48, 11.766, 7.37)
 metadata/layout_anchor = Vector3(-54.752857, 0, -48.389004)
 
-[node name="building-f2" type="Node3D" parent="ShopsAndLots/WillowBank/Art" instance=ExtResource("15_aa63m")]
+[node name="BankExterior" parent="ShopsAndLots/WillowBank/Art" instance=ExtResource("willow_bank_exterior")]
 
 [node name="DirectFasciaLettering" type="Label3D" parent="ShopsAndLots/WillowBank/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.353, -0.40940002)
-pixel_size = 0.0008121505
+position = Vector3(0, 3.20, 3.424)
+pixel_size = 0.007
 double_sided = false
-modulate = Color(0.050980393, 0.16862746, 0.11764706, 1)
+modulate = Color(1, 0.91, 0.68, 1)
 text = "WILLOW BANK"
 font = SubResource("FontVariation_dclnq")
 font_size = 64
-outline_size = 0
+outline_size = 1
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/WillowBank"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.245121)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
-shape = SubResource("BoxShape3D_y36iv")
+[node name="Tower" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 5.39, -0.19)
+shape = SubResource("WillowBank_Tower")
+
+[node name="RoofCornice" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 10.94, -0.19)
+shape = SubResource("WillowBank_RoofCornice")
+
+[node name="RoofCap" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 11.455, -0.19)
+shape = SubResource("WillowBank_RoofCap")
+
+[node name="RoofStep" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 11.25, -0.19)
+shape = SubResource("WillowBank_RoofStep")
+
+[node name="SecondRoofStep" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 11.47, -0.19)
+shape = SubResource("WillowBank_SecondRoofStep")
+
+[node name="Entrance" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(-1.39, 1.43, 3.35)
+shape = SubResource("WillowBank_Entrance")
+
+[node name="LobbyWindow" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(1.37, 1.52, 3.33)
+shape = SubResource("WillowBank_LobbyWindow")
+
+[node name="WestRelief" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(-3.13, 6.15, -0.11)
+shape = SubResource("WillowBank_WestRelief")
+
+[node name="EastRelief" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(3.13, 6.15, -0.11)
+shape = SubResource("WillowBank_EastRelief")
+
+[node name="RearRelief" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 6.7, -3.71)
+shape = SubResource("WillowBank_RearRelief")
+
+[node name="FrontRelief" type="CollisionShape3D" parent="ShopsAndLots/WillowBank/SolidBody"]
+position = Vector3(0, 6.7, 3.36)
+shape = SubResource("WillowBank_FrontRelief")
 
 [node name="Approach" type="MeshInstance3D" parent="ShopsAndLots/WillowBank"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3899994, 0.033, 4.5090027)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3899994, 0.033, 4.768)
 material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_k8mel")
@@ -1899,33 +1840,69 @@ mesh = SubResource("BoxMesh_k8mel")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.542856, 0, -48.83)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/PetVet"]
-transform = Transform3D(-8, 0, -6.993822e-07, 0, 8, 0, 6.993822e-07, 0, -8, 0, 0, 0)
-metadata/layout_size = Vector3(6.7200007, 10.344, 7.1999993)
+metadata/layout_size = Vector3(6.84, 5.963, 8.53)
 metadata/layout_anchor = Vector3(-18.542856, 0, -48.83)
 
-[node name="building-d2" type="Node3D" parent="ShopsAndLots/PetVet/Art" instance=ExtResource("16_w3kb6")]
+[node name="PetVetOriginal" parent="ShopsAndLots/PetVet/Art" instance=ExtResource("16_w3kb6")]
 
-[node name="FlushFasciaPlate" type="MeshInstance3D" parent="ShopsAndLots/PetVet/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.351, -0.4135)
-material_override = SubResource("StandardMaterial3D_5hn8a")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_g71tc")
-
-[node name="PlateLettering" type="Label3D" parent="ShopsAndLots/PetVet/Art/FlushFasciaPlate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.0063)
-pixel_size = 0.0008121505
+[node name="ClinicLettering" type="Label3D" parent="ShopsAndLots/PetVet/Art"]
+position = Vector3(0.73, 3.57, 3.803)
+pixel_size = 0.0086
 double_sided = false
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "PET VET"
+modulate = Color(1, 0.94, 0.80, 1)
+text = "P E T   V E T"
 font = SubResource("FontVariation_dclnq")
-font_size = 64
+font_size = 48
+outline_size = 0
+
+[node name="ClinicSubtitle" type="Label3D" parent="ShopsAndLots/PetVet/Art"]
+position = Vector3(0.73, 3.29, 3.803)
+pixel_size = 0.004
+double_sided = false
+modulate = Color(1, 0.90, 0.68, 1)
+text = "W I L L O W B R O O K   A N I M A L   C L I N I C"
+font_size = 24
 outline_size = 0
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/PetVet"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.034996033)
+position = Vector3(0, 2.11, 0.11)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/PetVet/SolidBody"]
+[node name="ClinicWalls" type="CollisionShape3D" parent="ShopsAndLots/PetVet/SolidBody"]
 shape = SubResource("BoxShape3D_i4bcy")
+
+[node name="ExteriorSolids" type="StaticBody3D" parent="ShopsAndLots/PetVet"]
+
+[node name="MainRoof" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(0, 4.235, 0.11)
+shape = SubResource("VetMainRoof")
+
+[node name="RaisedRoof" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(0, 5.14, -0.60)
+shape = SubResource("VetRaisedRoof")
+
+[node name="RaisedRoofLip" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(0, 5.83, -0.60)
+shape = SubResource("VetRoofLip")
+
+[node name="Awning" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(-1.6, 3.02, 4.01)
+shape = SubResource("VetAwning")
+
+[node name="DoorFrame" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(-1.6, 1.43, 3.73)
+shape = SubResource("VetDoorFrame")
+
+[node name="EntryStep" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(-1.6, 0.045, 3.95)
+shape = SubResource("VetStep")
+
+[node name="WindowSill" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(1.12, 0.81, 3.86)
+shape = SubResource("VetWindowSill")
+
+[node name="Planter" type="CollisionShape3D" parent="ShopsAndLots/PetVet/ExteriorSolids"]
+position = Vector3(2.65, 0.20, 4.36)
+shape = SubResource("VetPlanter")
 
 [node name="Approach" type="MeshInstance3D" parent="ShopsAndLots/PetVet"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6000004, 0.033, 4.950001)
@@ -1937,33 +1914,120 @@ mesh = SubResource("BoxMesh_qxq2k")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.457144, 0, -48.83)
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/BeautySalon"]
-transform = Transform3D(-8, 0, -6.993822e-07, 0, 8, 0, 6.993822e-07, 0, -8, 0, 0, 0)
-metadata/layout_size = Vector3(7.068704, 7.144, 8.720002)
+metadata/layout_size = Vector3(7.12, 5.469, 8.66)
 metadata/layout_anchor = Vector3(17.457144, 0, -48.83)
 
-[node name="building-c2" type="Node3D" parent="ShopsAndLots/BeautySalon/Art" instance=ExtResource("17_pqlgh")]
+[node name="BeautySalonOriginal" parent="ShopsAndLots/BeautySalon/Art" instance=ExtResource("17_pqlgh")]
 
-[node name="FlushFasciaPlate" type="MeshInstance3D" parent="ShopsAndLots/BeautySalon/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -0.178, 0.351, -0.27850002)
-material_override = SubResource("StandardMaterial3D_s62ga")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_lg43d")
-
-[node name="PlateLettering" type="Label3D" parent="ShopsAndLots/BeautySalon/Art/FlushFasciaPlate"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.0063)
-pixel_size = 0.00070353434
+[node name="SalonLettering" type="Label3D" parent="ShopsAndLots/BeautySalon/Art"]
+position = Vector3(0.60, 3.53, 3.742)
+pixel_size = 0.0073
 double_sided = false
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "BEAUTY SALON"
+modulate = Color(1, 0.91, 0.76, 1)
+text = "B E A U T Y   S A L O N"
 font = SubResource("FontVariation_dclnq")
-font_size = 64
+font_size = 48
 outline_size = 0
 
 [node name="SolidBody" type="StaticBody3D" parent="ShopsAndLots/BeautySalon"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, -0.41500092)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/SolidBody"]
+[node name="SalonWalls" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/SolidBody"]
+position = Vector3(0, 2.15, -0.025)
 shape = SubResource("BoxShape3D_iqyka")
+
+[node name="ExteriorSolids" type="StaticBody3D" parent="ShopsAndLots/BeautySalon"]
+
+[node name="MainRoof" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(0, 4.315, -0.025)
+shape = SubResource("SalonMainRoof")
+
+[node name="Crown" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(0, 4.84, -0.55)
+shape = SubResource("SalonCrown")
+
+[node name="CrownRoof" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(0, 5.36, -0.55)
+shape = SubResource("SalonCrownRoof")
+
+[node name="Awning" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(-1.6, 3.01, 4.04)
+shape = SubResource("SalonAwning")
+
+[node name="DoorFrame" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(-1.6, 1.43, 3.65)
+shape = SubResource("SalonDoor")
+
+[node name="EntryStep" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(-1.6, 0.0395, 3.96)
+shape = SubResource("SalonStep")
+
+[node name="Planter1" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(3.4, 0.16, 4.69)
+shape = SubResource("SalonPlanter")
+
+[node name="Planter2" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(3.02, 0.16, 4.76)
+shape = SubResource("SalonPlanter")
+
+[node name="WindowCurve0" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(-0.2383, 1.66, 3.6947)
+rotation = Vector3(0, -0.8177, 0)
+shape = SubResource("SalonBow0")
+
+[node name="WindowCurve1" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(0.0314, 1.66, 3.8895)
+rotation = Vector3(0, -0.3558, 0)
+shape = SubResource("SalonBow1")
+
+[node name="WindowCurve2" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(0.3116, 1.66, 3.9742)
+rotation = Vector3(0, -0.2288, 0)
+shape = SubResource("SalonBow2")
+
+[node name="WindowCurve3" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(0.5934, 1.66, 4.0279)
+rotation = Vector3(0, -0.1471, 0)
+shape = SubResource("SalonBow3")
+
+[node name="WindowCurve4" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(0.8758, 1.66, 4.0606)
+rotation = Vector3(0, -0.0832, 0)
+shape = SubResource("SalonBow4")
+
+[node name="WindowCurve5" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(1.1586, 1.66, 4.0762)
+rotation = Vector3(0, -0.0270, 0)
+shape = SubResource("SalonBow5")
+
+[node name="WindowCurve6" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(1.4414, 1.66, 4.0762)
+rotation = Vector3(0, 0.0270, 0)
+shape = SubResource("SalonBow6")
+
+[node name="WindowCurve7" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(1.7242, 1.66, 4.0606)
+rotation = Vector3(0, 0.0832, 0)
+shape = SubResource("SalonBow7")
+
+[node name="WindowCurve8" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(2.0066, 1.66, 4.0279)
+rotation = Vector3(0, 0.1471, 0)
+shape = SubResource("SalonBow8")
+
+[node name="WindowCurve9" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(2.2884, 1.66, 3.9742)
+rotation = Vector3(0, 0.2288, 0)
+shape = SubResource("SalonBow9")
+
+[node name="WindowCurve10" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(2.5686, 1.66, 3.8895)
+rotation = Vector3(0, 0.3558, 0)
+shape = SubResource("SalonBow10")
+
+[node name="WindowCurve11" type="CollisionShape3D" parent="ShopsAndLots/BeautySalon/ExteriorSolids"]
+position = Vector3(2.8383, 1.66, 3.6947)
+rotation = Vector3(0, 0.8177, 0)
+shape = SubResource("SalonBow11")
 
 [node name="Approach" type="MeshInstance3D" parent="ShopsAndLots/BeautySalon"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6000004, 0.033, 4.950001)
@@ -1971,29 +2035,8 @@ material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_sf4ks")
 
-[node name="Driveway_-1_0" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.105, -19.099998)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_jc5u6")
-
-[node name="MeshInstance3D8" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -61.249996, 0.135, -21.2)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_74tbg")
-
-[node name="MeshInstance3D9" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -58.05, 0.135, -21.2)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_kcicb")
-
-[node name="MeshInstance3D10" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.135, -23.325)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_jwjxi")
+[node name="Driveway_-1_0" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(-59.65, 0, -21.20)
 
 [node name="MeshInstance3D11" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0.039, -18.8)
@@ -2008,10 +2051,11 @@ metadata/layout_anchor = Vector3(-47.4, 0, -18.25)
 
 [node name="mailbox2" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_-1_0" instance=ExtResource("18_d4eno")]
 
-[node name="HouseNumberPlate" type="MeshInstance3D" parent="ShopsAndLots/RoadFacingMailbox_-1_0"]
+[node name="HouseNumberPlate" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_-1_0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.255, 0.954998)
-material_override = SubResource("StandardMaterial3D_4nuxf")
-mesh = SubResource("BoxMesh_yqi8d")
+
+[node name="SignArt" parent="ShopsAndLots/RoadFacingMailbox_-1_0/HouseNumberPlate" instance=ExtResource("wb_sign_address")]
+scale = Vector3(0.43, 0.23, 0.018)
 
 [node name="HouseNumber" type="Label3D" parent="ShopsAndLots/RoadFacingMailbox_-1_0/HouseNumberPlate"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.011)
@@ -2035,29 +2079,8 @@ metadata/layout_anchor = Vector3(-47.2, 0, -20.3)
 
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter14" instance=ExtResource("19_54vcp")]
 
-[node name="Driveway_-1_1" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.105, 4.9)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_mwkmv")
-
-[node name="MeshInstance3D16" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -61.249996, 0.135, 2.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_dlqey")
-
-[node name="MeshInstance3D17" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -58.05, 0.135, 2.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_dy3jg")
-
-[node name="MeshInstance3D18" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.135, 0.67499995)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_4kdvt")
+[node name="Driveway_-1_1" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(-59.65, 0, 2.80)
 
 [node name="MeshInstance3D19" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0.039, 5.2)
@@ -2072,10 +2095,11 @@ metadata/layout_anchor = Vector3(-48.55, 0, 5.75)
 
 [node name="mailbox2" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_-1_1" instance=ExtResource("18_d4eno")]
 
-[node name="HouseNumberPlate" type="MeshInstance3D" parent="ShopsAndLots/RoadFacingMailbox_-1_1"]
+[node name="HouseNumberPlate" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_-1_1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.255, 0.9549999)
-material_override = SubResource("StandardMaterial3D_4nuxf")
-mesh = SubResource("BoxMesh_8ik87")
+
+[node name="SignArt" parent="ShopsAndLots/RoadFacingMailbox_-1_1/HouseNumberPlate" instance=ExtResource("wb_sign_address")]
+scale = Vector3(0.43, 0.23, 0.018)
 
 [node name="HouseNumber" type="Label3D" parent="ShopsAndLots/RoadFacingMailbox_-1_1/HouseNumberPlate"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.011)
@@ -2090,38 +2114,17 @@ transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, -54.8, 0, 3.70170
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(-54.8, 0, 3.7)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter21" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter21" instance=ExtResource("wb_lilac")]
 
 [node name="Planter22" type="Node3D" parent="ShopsAndLots"]
 transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, -47.2, 0, 3.701706)
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(-47.2, 0, 3.7)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter22" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter22" instance=ExtResource("wb_lilac")]
 
-[node name="Driveway_-1_2" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.105, 28.900002)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_uvpud")
-
-[node name="MeshInstance3D24" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -61.249996, 0.135, 26.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_jemlq")
-
-[node name="MeshInstance3D25" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -58.05, 0.135, 26.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_vmmis")
-
-[node name="MeshInstance3D26" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59.649998, 0.135, 24.675)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_sint2")
+[node name="Driveway_-1_2" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(-59.65, 0, 26.80)
 
 [node name="MeshInstance3D27" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0.039, 29.2)
@@ -2136,10 +2139,11 @@ metadata/layout_anchor = Vector3(-47.4, 0, 29.75)
 
 [node name="mailbox2" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_-1_2" instance=ExtResource("18_d4eno")]
 
-[node name="HouseNumberPlate" type="MeshInstance3D" parent="ShopsAndLots/RoadFacingMailbox_-1_2"]
+[node name="HouseNumberPlate" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_-1_2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.255, 0.954998)
-material_override = SubResource("StandardMaterial3D_4nuxf")
-mesh = SubResource("BoxMesh_wjb57")
+
+[node name="SignArt" parent="ShopsAndLots/RoadFacingMailbox_-1_2/HouseNumberPlate" instance=ExtResource("wb_sign_address")]
+scale = Vector3(0.43, 0.23, 0.018)
 
 [node name="HouseNumber" type="Label3D" parent="ShopsAndLots/RoadFacingMailbox_-1_2/HouseNumberPlate"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.011)
@@ -2163,29 +2167,8 @@ metadata/layout_anchor = Vector3(-47.2, 0, 27.7)
 
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter30" instance=ExtResource("19_54vcp")]
 
-[node name="Driveway_1_0" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.105, -19.099998)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_q45gs")
-
-[node name="MeshInstance3D32" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.750004, 0.135, -21.2)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tg0iu")
-
-[node name="MeshInstance3D33" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.95, 0.135, -21.2)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_empss")
-
-[node name="MeshInstance3D34" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.135, -23.325)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_11eut")
+[node name="Driveway_1_0" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(59.65, 0, -21.20)
 
 [node name="MeshInstance3D35" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0.039, -18.8)
@@ -2200,10 +2183,11 @@ metadata/layout_anchor = Vector3(54.6, 0, -18.25)
 
 [node name="mailbox2" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_1_0" instance=ExtResource("18_d4eno")]
 
-[node name="HouseNumberPlate" type="MeshInstance3D" parent="ShopsAndLots/RoadFacingMailbox_1_0"]
+[node name="HouseNumberPlate" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_1_0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.255, 0.954998)
-material_override = SubResource("StandardMaterial3D_4nuxf")
-mesh = SubResource("BoxMesh_q5mbi")
+
+[node name="SignArt" parent="ShopsAndLots/RoadFacingMailbox_1_0/HouseNumberPlate" instance=ExtResource("wb_sign_address")]
+scale = Vector3(0.43, 0.23, 0.018)
 
 [node name="HouseNumber" type="Label3D" parent="ShopsAndLots/RoadFacingMailbox_1_0/HouseNumberPlate"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.011)
@@ -2218,38 +2202,17 @@ transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, 47.2, 0, -20.2982
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(47.2, 0, -20.3)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter37" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter37" instance=ExtResource("wb_lilac")]
 
 [node name="Planter38" type="Node3D" parent="ShopsAndLots"]
 transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, 54.8, 0, -20.298294)
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(54.8, 0, -20.3)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter38" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter38" instance=ExtResource("wb_lilac")]
 
-[node name="Driveway_1_1" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.105, 4.9)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tnn0h")
-
-[node name="MeshInstance3D40" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.750004, 0.135, 2.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_ma716")
-
-[node name="MeshInstance3D41" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.95, 0.135, 2.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_vgql2")
-
-[node name="MeshInstance3D42" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.135, 0.67499995)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_rkag4")
+[node name="Driveway_1_1" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(59.65, 0, 2.80)
 
 [node name="MeshInstance3D43" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0.039, 5.2)
@@ -2264,10 +2227,11 @@ metadata/layout_anchor = Vector3(54.6, 0, 5.75)
 
 [node name="mailbox2" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_1_1" instance=ExtResource("18_d4eno")]
 
-[node name="HouseNumberPlate" type="MeshInstance3D" parent="ShopsAndLots/RoadFacingMailbox_1_1"]
+[node name="HouseNumberPlate" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_1_1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.255, 0.9549999)
-material_override = SubResource("StandardMaterial3D_4nuxf")
-mesh = SubResource("BoxMesh_v2hhm")
+
+[node name="SignArt" parent="ShopsAndLots/RoadFacingMailbox_1_1/HouseNumberPlate" instance=ExtResource("wb_sign_address")]
+scale = Vector3(0.43, 0.23, 0.018)
 
 [node name="HouseNumber" type="Label3D" parent="ShopsAndLots/RoadFacingMailbox_1_1/HouseNumberPlate"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.011)
@@ -2291,29 +2255,8 @@ metadata/layout_anchor = Vector3(54.8, 0, 3.7)
 
 [node name="planter2" type="Node3D" parent="ShopsAndLots/Planter46" instance=ExtResource("19_54vcp")]
 
-[node name="Driveway_1_2" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.105, 28.900002)
-material_override = SubResource("StandardMaterial3D_28if8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_3f3qa")
-
-[node name="MeshInstance3D48" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.750004, 0.135, 26.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_ky2wb")
-
-[node name="MeshInstance3D49" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.95, 0.135, 26.8)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_amwly")
-
-[node name="MeshInstance3D50" type="MeshInstance3D" parent="ShopsAndLots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.350002, 0.135, 24.675)
-material_override = SubResource("StandardMaterial3D_gmn1g")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_f47hr")
+[node name="Driveway_1_2" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
+position = Vector3(59.65, 0, 26.80)
 
 [node name="MeshInstance3D51" type="MeshInstance3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0.039, 29.2)
@@ -2328,10 +2271,11 @@ metadata/layout_anchor = Vector3(54.6, 0, 29.75)
 
 [node name="mailbox2" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_1_2" instance=ExtResource("18_d4eno")]
 
-[node name="HouseNumberPlate" type="MeshInstance3D" parent="ShopsAndLots/RoadFacingMailbox_1_2"]
+[node name="HouseNumberPlate" type="Node3D" parent="ShopsAndLots/RoadFacingMailbox_1_2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.255, 0.954998)
-material_override = SubResource("StandardMaterial3D_4nuxf")
-mesh = SubResource("BoxMesh_x4ew3")
+
+[node name="SignArt" parent="ShopsAndLots/RoadFacingMailbox_1_2/HouseNumberPlate" instance=ExtResource("wb_sign_address")]
+scale = Vector3(0.43, 0.23, 0.018)
 
 [node name="HouseNumber" type="Label3D" parent="ShopsAndLots/RoadFacingMailbox_1_2/HouseNumberPlate"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.011)
@@ -2346,14 +2290,14 @@ transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, 47.2, 0, 27.70170
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(47.2, 0, 27.7)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter53" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter53" instance=ExtResource("wb_lilac")]
 
 [node name="Planter54" type="Node3D" parent="ShopsAndLots"]
 transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, 54.8, 0, 27.701706)
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(54.8, 0, 27.7)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter54" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter54" instance=ExtResource("wb_lilac")]
 
 [node name="StarterHomes" type="Node3D" parent="."]
 
@@ -2361,7 +2305,7 @@ metadata/layout_anchor = Vector3(54.8, 0, 27.7)
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_1" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, -51, 0, -22.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, -22.85)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 1.6, -23.12)
@@ -2373,7 +2317,7 @@ shape = SubResource("BoxShape3D_hrvy8")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_2" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, -51, 0, 1.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, 1.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 1.6, 0.88)
@@ -2385,7 +2329,7 @@ shape = SubResource("BoxShape3D_4i314")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_3" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, -51, 0, 25.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, 25.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 1.6, 24.88)
@@ -2397,7 +2341,7 @@ shape = SubResource("BoxShape3D_u2fbt")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_4" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, 51, 0, -22.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, -22.85)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_4"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 1.6, -23.12)
@@ -2409,7 +2353,7 @@ shape = SubResource("BoxShape3D_5q43n")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_5" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, 51, 0, 1.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, 1.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_5"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 1.6, 0.88)
@@ -2421,7 +2365,7 @@ shape = SubResource("BoxShape3D_5v7eb")
 metadata/variant = "starter"
 
 [node name="building-type-a2" type="Node3D" parent="StarterHomes/HouseExterior_6" instance=ExtResource("20_j8teq")]
-transform = Transform3D(-5.384615, 0, -4.70738e-07, 0, 7.1982064, 0, 5.952114e-07, 0, -6.808425, 51, 0, 25.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 0, 25.15)
 
 [node name="HouseWalls" type="StaticBody3D" parent="StarterHomes/HouseExterior_6"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 51, 1.6, 24.88)
@@ -2453,11 +2397,15 @@ mesh = SubResource("BoxMesh_xhhcu")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.999993, 0.10999997, -24)
 
 [node name="Art" type="Node3D" parent="VillageGreen/VillageGreenFountain"]
-transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)
 metadata/layout_size = Vector3(4.8, 1.9199991, 4.8)
 metadata/layout_anchor = Vector3(16, 0.11, -24)
 
-[node name="fountain2" type="Node3D" parent="VillageGreen/VillageGreenFountain/Art" instance=ExtResource("21_qatsl")]
+[node name="WillowFountainModel" parent="VillageGreen/VillageGreenFountain/Art" instance=ExtResource("21_qatsl")]
+
+[node name="RipplePool" type="MeshInstance3D" parent="VillageGreen/VillageGreenFountain/Art"]
+position = Vector3(0, 0.362, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_willow_pool")
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/VillageGreenFountain"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.67572e-06, 0.24000002, 0)
@@ -2473,7 +2421,9 @@ transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.7116448)
 metadata/layout_anchor = Vector3(10, 0.1, -28)
 
-[node name="bench2" type="Node3D" parent="VillageGreen/Bench_10_28/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_10_28/Art" instance=ExtResource("22_5sviy")]
+rotation = Vector3(0, 3.141592653589793, 0)
+scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/Bench_10_28"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.07582283)
@@ -2489,13 +2439,38 @@ transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.7116448)
 metadata/layout_anchor = Vector3(22, 0.1, -28)
 
-[node name="bench2" type="Node3D" parent="VillageGreen/Bench_22_28/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_22_28/Art" instance=ExtResource("22_5sviy")]
+rotation = Vector3(0, 3.141592653589793, 0)
+scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/Bench_22_28"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.07582283)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="VillageGreen/Bench_22_28/SolidBody"]
 shape = SubResource("BoxShape3D_mel0p")
+
+
+[node name="RecyclingBin" type="Node3D" parent="VillageGreen"]
+position = Vector3(20, 0.105, -27.924177)
+
+[node name="Art" parent="VillageGreen/RecyclingBin" instance=ExtResource("wb_recycling_bin")]
+
+[node name="RecycleLabel" type="Label3D" parent="VillageGreen/RecyclingBin"]
+position = Vector3(0, 0.53, 0.302)
+pixel_size = 0.0025
+modulate = Color(0.96, 0.98, 0.85, 1)
+text = "RECYCLE"
+font_size = 27
+outline_size = 0
+
+[node name="DropOffSpot" type="Marker3D" parent="VillageGreen/RecyclingBin"]
+position = Vector3(0, 0.005, 0.924177)
+
+[node name="SolidBody" type="StaticBody3D" parent="VillageGreen/RecyclingBin"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="VillageGreen/RecyclingBin/SolidBody"]
+position = Vector3(0, 0.45, 0)
+shape = SubResource("BoxShape3D_recycling_bin")
 
 [node name="Bench_10_20" type="Node3D" parent="VillageGreen"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.1, -20.075823)
@@ -2505,7 +2480,9 @@ transform = Transform3D(-1.3, 0, -1.13649605e-07, 0, 1.3, 0, 1.13649605e-07, 0, 
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.711645)
 metadata/layout_anchor = Vector3(10, 0.1, -20)
 
-[node name="bench2" type="Node3D" parent="VillageGreen/Bench_10_20/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_10_20/Art" instance=ExtResource("22_5sviy")]
+rotation = Vector3(0, 3.141592653589793, 0)
+scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/Bench_10_20"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0.07582283)
@@ -2521,7 +2498,9 @@ transform = Transform3D(-1.3, 0, -1.13649605e-07, 0, 1.3, 0, 1.13649605e-07, 0, 
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.711645)
 metadata/layout_anchor = Vector3(22, 0.1, -20)
 
-[node name="bench2" type="Node3D" parent="VillageGreen/Bench_22_20/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_22_20/Art" instance=ExtResource("22_5sviy")]
+rotation = Vector3(0, 3.141592653589793, 0)
+scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
 [node name="SolidBody" type="StaticBody3D" parent="VillageGreen/Bench_22_20"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0.07582283)
@@ -2654,7 +2633,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.78, 1.2, 61.04)
 shape = SubResource("BoxShape3D_03coq")
 
 [node name="StaticBody3D6" type="StaticBody3D" parent="Waterfront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.22, 1.2, 61.04)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.22, 1.2, 59.64)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="Waterfront/StaticBody3D6"]
 shape = SubResource("BoxShape3D_r7s4s")
@@ -2666,7 +2645,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -79, 1.7, 59.75)
 shape = SubResource("BoxShape3D_a5np4")
 
 [node name="StaticBody3D8" type="StaticBody3D" parent="Waterfront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 72.65, 1.7, 59.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 74.995, 1.7, 59.75)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="Waterfront/StaticBody3D8"]
 shape = SubResource("BoxShape3D_66av4")
@@ -2896,11 +2875,13 @@ material_override = SubResource("StandardMaterial3D_pd3wb")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_xe612")
 
-[node name="MeshInstance3D38" type="MeshInstance3D" parent="Waterfront/FerryPier"]
+[node name="MeshInstance3D38" type="Node3D" parent="Waterfront/FerryPier"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 1.79, 0.92)
-material_override = SubResource("StandardMaterial3D_xxa7u")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_jmdtx")
+
+[node name="SignArt" parent="Waterfront/FerryPier/MeshInstance3D38" instance=ExtResource("wb_sign_marine")]
+position = Vector3(0, 0, -0.053)
+rotation_degrees = Vector3(0, 180, 0)
+scale = Vector3(3.3, 1.07, 0.17)
 
 [node name="MeshInstance3D39" type="MeshInstance3D" parent="Waterfront/FerryPier"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 2.345, 0.92)
@@ -2909,32 +2890,22 @@ cast_shadow = 0
 mesh = SubResource("BoxMesh_m73lk")
 
 [node name="Label3D40" type="Label3D" parent="Waterfront/FerryPier"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 2.01, 0.8)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 2.01, 0.768)
 pixel_size = 0.0081
 modulate = Color(1, 0.9411765, 0.79607844, 1)
-text = "TOWN FERRY"
+text = "FERRY TO ISLAND"
 font_size = 42
 outline_size = 0
 
 [node name="Label3D41" type="Label3D" parent="Waterfront/FerryPier"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 1.64, 0.8)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 1.64, 0.768)
 pixel_size = 0.0081
 modulate = Color(0.80784315, 0.9372549, 0.9529412, 1)
-text = "To Willowbrook Island"
+text = "Board at the gold arrows"
 font_size = 30
 outline_size = 0
 
-[node name="MeshInstance3D42" type="MeshInstance3D" parent="Waterfront/FerryPier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.104, 0.63)
-material_override = SubResource("StandardMaterial3D_u88kq")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_g3m1g")
 
-[node name="MeshInstance3D43" type="MeshInstance3D" parent="Waterfront/FerryPier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.104, 0.31)
-material_override = SubResource("StandardMaterial3D_u88kq")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_4a3vh")
 
 [node name="TownBayWater" type="MeshInstance3D" parent="Waterfront"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.16, 194.75)
@@ -2958,7 +2929,8 @@ transform = Transform3D(15.552182, 0, 6.5428185, 0, 16.872429, 0, -6.5428185, 0,
 metadata/layout_size = Vector3(4.862771, 12.941153, 5.1560783)
 metadata/layout_anchor = Vector3(-75, 0, -47)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_10/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_10/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(0.44961186, 0, 0, 0, 0.767, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_10"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2974,7 +2946,8 @@ transform = Transform3D(-16.069519, 0, 5.142895, 0, 16.872429, 0, -5.142895, 0, 
 metadata/layout_size = Vector3(4.6314607, 12.941153, 4.9871855)
 metadata/layout_anchor = Vector3(-60, 0, -46)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_11/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_11/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_11"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -2990,7 +2963,8 @@ transform = Transform3D(-10.80079, 0, 12.962321, 0, 16.872429, 0, -12.962321, 0,
 metadata/layout_size = Vector3(5.4228077, 12.941153, 5.3524375)
 metadata/layout_anchor = Vector3(-48, 0, -55)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_12/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_12/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(0.44399655, 0, 0, 0, 0.767, 0, 0, 0, 0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_12"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3006,7 +2980,8 @@ transform = Transform3D(-11.884024, 0, -3.344516, 0, 12.345679, 0, 3.344516, 0, 
 metadata/layout_size = Vector3(3.3136408, 7.0000005, 3.5916517)
 metadata/layout_anchor = Vector3(-28, 0, -49)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_13/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_13/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(-0.29366601, 0, 0, 0, 0.567, 0, 0, 0, -0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_13"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3022,7 +2997,8 @@ transform = Transform3D(-3.3970785, 0, 11.869104, 0, 12.345679, 0, -11.869104, 0
 metadata/layout_size = Vector3(3.599088, 7.0000005, 3.323274)
 metadata/layout_anchor = Vector3(-11.5, 0, -49.6)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_14/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_14/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.25468379, 0, 0, 0, 0.567, 0, 0, 0, 0.31371361, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_14"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3038,7 +3014,8 @@ transform = Transform3D(15.310832, 0, 7.089238, 0, 16.872429, 0, -7.089238, 0, 1
 metadata/layout_size = Vector3(4.9447603, 12.941153, 5.212421)
 metadata/layout_anchor = Vector3(13, 0, -47)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_15/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_15/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(-0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, -0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_15"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3054,7 +3031,8 @@ transform = Transform3D(7.1569304, 0, -15.279306, 0, 16.872429, 0, 15.279306, 0,
 metadata/layout_size = Vector3(5.219006, 12.941153, 4.954575)
 metadata/layout_anchor = Vector3(24, 0, -46)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_16/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_16/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, 0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_16"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3070,7 +3048,8 @@ transform = Transform3D(12.521944, 0, 11.308394, 0, 16.872429, 0, -11.308394, 0,
 metadata/layout_size = Vector3(5.38311, 12.941153, 5.422618)
 metadata/layout_anchor = Vector3(66, 0, -54)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_17/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_17/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_17"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3086,7 +3065,8 @@ transform = Transform3D(12.171563, 0, 2.06612, 0, 12.345679, 0, -2.06612, 0, 12.
 metadata/layout_size = Vector3(3.0635016, 7.0000005, 3.3924925)
 metadata/layout_anchor = Vector3(63, 0, -46)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_18/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_18/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_18"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3102,7 +3082,8 @@ transform = Transform3D(2.1199672, 0, -12.1623, 0, 12.345679, 0, 12.1623, 0, 2.1
 metadata/layout_size = Vector3(3.4015734, 7.0000005, 3.0746372)
 metadata/layout_anchor = Vector3(74, 0, -49)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_19/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_19/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.567, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_19"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3118,7 +3099,8 @@ transform = Transform3D(-0.3824078, 0, 12.339756, 0, 12.345679, 0, -12.339756, 0
 metadata/layout_size = Vector3(3.0790358, 7.0000005, 2.689755)
 metadata/layout_anchor = Vector3(77, 0, -20)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_20/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_20/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_20"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3134,7 +3116,8 @@ transform = Transform3D(13.908472, 0, 9.551611, 0, 16.872429, 0, -9.551611, 0, 1
 metadata/layout_size = Vector3(5.2479987, 12.941153, 5.3898396)
 metadata/layout_anchor = Vector3(76, 0, 6)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_21/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_21/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(-0.44399655, 0, 0, 0, 0.767, 0, 0, 0, -0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_21"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3150,7 +3133,8 @@ transform = Transform3D(-0.522624, 0, 16.864334, 0, 16.872429, 0, -16.864334, 0,
 metadata/layout_size = Vector3(4.208016, 12.941153, 3.6759984)
 metadata/layout_anchor = Vector3(77, 0, 27)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_22/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_22/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(0.44961186, 0, 0, 0, 0.767, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_22"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3166,7 +3150,8 @@ transform = Transform3D(-0.522624, 0, -16.864334, 0, 16.872429, 0, 16.864334, 0,
 metadata/layout_size = Vector3(4.208016, 12.941153, 3.6759984)
 metadata/layout_anchor = Vector3(-77, 0, -21)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_23/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_23/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_23"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3182,7 +3167,8 @@ transform = Transform3D(-0.3824078, 0, -12.339756, 0, 12.345679, 0, 12.339756, 0
 metadata/layout_size = Vector3(3.0790358, 7.0000005, 2.689755)
 metadata/layout_anchor = Vector3(-77, 0, 8)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_24/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_24/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_24"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3198,7 +3184,8 @@ transform = Transform3D(-0.522624, 0, -16.864334, 0, 16.872429, 0, 16.864334, 0,
 metadata/layout_size = Vector3(4.208016, 12.941153, 3.6759984)
 metadata/layout_anchor = Vector3(-77, 0, 31)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_25/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_25/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_25"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3214,7 +3201,8 @@ transform = Transform3D(-6.943875, 0, -10.207762, 0, 12.345679, 0, 10.207762, 0,
 metadata/layout_size = Vector3(3.941784, 7.0000005, 3.8355255)
 metadata/layout_anchor = Vector3(-65, 0, 48)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_26/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_26/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_26"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3223,14 +3211,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("BoxShape3D_su0hw")
 
 [node name="Tree_27" type="Node3D" parent="Trees"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43, 0, 48)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35.8, 0, 46.5)
 
 [node name="Art" type="Node3D" parent="Trees/Tree_27"]
 transform = Transform3D(6.853251, 0, 10.268825, 0, 12.345679, 0, -10.268825, 0, 6.853251, 0, 0, 0)
 metadata/layout_size = Vector3(3.937551, 7.0000005, 3.826354)
-metadata/layout_anchor = Vector3(-43, 0, 48)
+metadata/layout_anchor = Vector3(-35.8, 0, 46.5)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_27/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_27/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(-0.44399655, 0, 0, 0, 0.567, 0, 0, 0, -0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_27"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3246,7 +3235,8 @@ transform = Transform3D(-0.16391046, 0, -12.344591, 0, 12.345679, 0, 12.344591, 
 metadata/layout_size = Vector3(3.0342293, 7.0000005, 2.6376777)
 metadata/layout_anchor = Vector3(-33, 0, 50)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_28/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_28/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(0.44961186, 0, 0, 0, 0.567, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_28"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3262,7 +3252,8 @@ transform = Transform3D(16.723999, 0, 2.2330956, 0, 16.872429, 0, -2.2330956, 0,
 metadata/layout_size = Vector3(4.0621104, 12.941153, 4.5338736)
 metadata/layout_anchor = Vector3(-25, 0, 55)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_29/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_29/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_29"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3278,7 +3269,8 @@ transform = Transform3D(-9.241523, 0, -14.116412, 0, 16.872429, 0, 14.116412, 0,
 metadata/layout_size = Vector3(5.375113, 12.941153, 5.216407)
 metadata/layout_anchor = Vector3(-21, 0, 59)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_30/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_30/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(0.44399655, 0, 0, 0, 0.767, 0, 0, 0, 0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_30"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3294,7 +3286,8 @@ transform = Transform3D(0.074672274, 0, 16.872265, 0, 16.872429, 0, -16.872265, 
 metadata/layout_size = Vector3(4.1156745, 12.941153, 3.5688152)
 metadata/layout_anchor = Vector3(-11, 0, 59)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_31/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_31/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(-0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, -0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_31"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3310,7 +3303,8 @@ transform = Transform3D(-7.021408, 0, 15.342056, 0, 16.872429, 0, -15.342056, 0,
 metadata/layout_size = Vector3(5.205734, 12.941153, 4.9348483)
 metadata/layout_anchor = Vector3(2, 0, 58.3)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_32/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_32/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(0.29366601, 0, 0, 0, 0.767, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_32"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3326,7 +3320,8 @@ transform = Transform3D(9.307435, 0, 8.110946, 0, 12.345679, 0, -8.110946, 0, 9.
 metadata/layout_size = Vector3(3.9296556, 7.0000005, 3.9686084)
 metadata/layout_anchor = Vector3(7, 0, 54.5)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_33/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_33/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(-0.44399655, 0, 0, 0, 0.567, 0, 0, 0, -0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_33"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3335,14 +3330,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("BoxShape3D_2jlnp")
 
 [node name="Tree_34" type="Node3D" parent="Trees"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0, 53)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.6, 0, 52.8)
 
 [node name="Art" type="Node3D" parent="Trees/Tree_34"]
 transform = Transform3D(-4.642674, 0, -16.221111, 0, 16.872429, 0, 16.221111, 0, -4.642674, 0, 0, 0)
 metadata/layout_size = Vector3(4.9187536, 12.941153, 4.541808)
-metadata/layout_anchor = Vector3(17, 0, 53)
+metadata/layout_anchor = Vector3(11.6, 0, 52.8)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_34/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_34/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, 0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_34"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3358,7 +3354,8 @@ transform = Transform3D(9.449556, 0, -7.9449153, 0, 12.345679, 0, 7.9449153, 0, 
 metadata/layout_size = Vector3(3.9192185, 7.0000005, 3.9682033)
 metadata/layout_anchor = Vector3(37, 0, 54)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_35/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_35/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(-0.29366601, 0, 0, 0, 0.567, 0, 0, 0, -0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_35"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3374,7 +3371,8 @@ transform = Transform3D(-11.336825, 0, 4.887965, 0, 12.345679, 0, -4.887965, 0, 
 metadata/layout_size = Vector3(3.5735443, 7.0000005, 3.783492)
 metadata/layout_anchor = Vector3(53, 0, 56)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_36/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_36/Art" instance=ExtResource("ridge-cedar")]
+transform = Transform3D(0.44399655, 0, 0, 0, 0.567, 0, 0, 0, 0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_36"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3390,7 +3388,8 @@ transform = Transform3D(4.8377438, 0, 11.358347, 0, 12.345679, 0, -11.358347, 0,
 metadata/layout_size = Vector3(3.7781532, 7.0000005, 3.5658696)
 metadata/layout_anchor = Vector3(64, 0, 55)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_37/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_37/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(-0.44961186, 0, 0, 0, 0.567, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_37"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3406,7 +3405,8 @@ transform = Transform3D(15.310832, 0, 7.089238, 0, 16.872429, 0, -7.089238, 0, 1
 metadata/layout_size = Vector3(4.9447603, 12.941153, 5.212421)
 metadata/layout_anchor = Vector3(13, 0, -29.2)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_38/Art" instance=ExtResource("27_nn7l7")]
+[node name="VillageGreenTree" type="Node3D" parent="Trees/Tree_38" instance=ExtResource("park-oak")]
+transform = Transform3D(0.96891242, 0, -0.24740396, 0, 1, 0, 0.24740396, 0, 0.96891242, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_38"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3422,7 +3422,8 @@ transform = Transform3D(-6.7620897, 0, 10.329082, 0, 12.345679, 0, -10.329082, 0
 metadata/layout_size = Vector3(3.9330091, 7.0000005, 3.8168828)
 metadata/layout_anchor = Vector3(27.4, 0, -20.4)
 
-[node name="tree-small2" type="Node3D" parent="Trees/ParkBenchTree/Art" instance=ExtResource("28_cibgi")]
+[node name="VillageGreenTree" type="Node3D" parent="Trees/ParkBenchTree" instance=ExtResource("park-willow")]
+transform = Transform3D(0.85252452, 0, 0.52268723, 0, 1, 0, -0.52268723, 0, 0.85252452, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/ParkBenchTree"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3438,7 +3439,8 @@ transform = Transform3D(16.723999, 0, -2.2330956, 0, 16.872429, 0, 2.2330956, 0,
 metadata/layout_size = Vector3(4.0621104, 12.941153, 4.5338736)
 metadata/layout_anchor = Vector3(25, 0, -27)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_40/Art" instance=ExtResource("27_nn7l7")]
+[node name="VillageGreenTree" type="Node3D" parent="Trees/Tree_40" instance=ExtResource("park-oak")]
+transform = Transform3D(-0.80462421, 0, -0.38036809, 0, 0.89, 0, 0.38036809, 0, -0.80462421, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_40"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3454,7 +3456,8 @@ transform = Transform3D(-6.578186, 0, -10.447166, 0, 12.345679, 0, 10.447166, 0,
 metadata/layout_size = Vector3(3.923002, 7.0000005, 3.7970445)
 metadata/layout_anchor = Vector3(23, 0, 22)
 
-[node name="tree-small2" type="Node3D" parent="Trees/Tree_41/Art" instance=ExtResource("28_cibgi")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_41/Art" instance=ExtResource("sun-maple")]
+transform = Transform3D(-0.25468379, 0, 0, 0, 0.567, 0, 0, 0, -0.31371361, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_41"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3470,7 +3473,8 @@ transform = Transform3D(-11.647552, 0, 12.207105, 0, 16.872429, 0, -12.207105, 0
 metadata/layout_size = Vector3(5.417485, 12.941153, 5.3992686)
 metadata/layout_anchor = Vector3(-22.8, 0, 25)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_42/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_42/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, 0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_42"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3486,7 +3490,8 @@ transform = Transform3D(-16.871769, 0, 0.14934309, 0, 16.872429, 0, -0.14934309,
 metadata/layout_size = Vector3(3.5868556, 12.941153, 4.1312675)
 metadata/layout_anchor = Vector3(-22, 0, -26)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Tree_43/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_43/Art" instance=ExtResource("park-oak")]
+transform = Transform3D(-0.037827842, 0, 0, 0, 0.098491172, 0, 0, 0, -0.041708701, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_43"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3502,7 +3507,8 @@ transform = Transform3D(-16.74311, 0, -2.0849788, 0, 16.872429, 0, 2.0849788, 0,
 metadata/layout_size = Vector3(4.03014, 12.941153, 4.507347)
 metadata/layout_anchor = Vector3(-65.8, 0, -2.4)
 
-[node name="tree-large2" type="Node3D" parent="Trees/Plot2DrivewayTree/Art" instance=ExtResource("27_nn7l7")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Plot2DrivewayTree/Art" instance=ExtResource("silver-spruce")]
+transform = Transform3D(0.44961186, 0, 0, 0, 0.767, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Plot2DrivewayTree"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -3623,10 +3629,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23, 3.15, 55)
 material_override = SubResource("StandardMaterial3D_vulek")
 mesh = SubResource("BoxMesh_3qqjx")
 
-[node name="Sign_LittleNursery" type="MeshInstance3D" parent="NurseryAndGarden"]
+[node name="Sign_LittleNursery" type="Node3D" parent="NurseryAndGarden"]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -23, 3.15, 51.662)
-material_override = SubResource("StandardMaterial3D_srhdh")
-mesh = SubResource("BoxMesh_2byoj")
+
+[node name="SignArt" parent="NurseryAndGarden/Sign_LittleNursery" instance=ExtResource("wb_sign_civic")]
+scale = Vector3(4.25, 0.55, 0.1)
 
 [node name="Label3D1" type="Label3D" parent="NurseryAndGarden/Sign_LittleNursery"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
@@ -3636,10 +3643,11 @@ text = "LITTLE NURSERY"
 font_size = 58
 outline_size = 4
 
-[node name="Sign_Seeds&Flowers" type="MeshInstance3D" parent="NurseryAndGarden"]
+[node name="Sign_Seeds&Flowers" type="Node3D" parent="NurseryAndGarden"]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -23, 0.92, 53.31)
-material_override = SubResource("StandardMaterial3D_srhdh")
-mesh = SubResource("BoxMesh_k42lt")
+
+[node name="SignArt" parent="NurseryAndGarden/Sign_Seeds&Flowers" instance=ExtResource("wb_sign_civic")]
+scale = Vector3(3.1, 0.4, 0.1)
 
 [node name="Label3D1" type="Label3D" parent="NurseryAndGarden/Sign_Seeds&Flowers"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
@@ -3829,135 +3837,36 @@ metadata/layout_anchor = Vector3(-21, 1.39, 53.9)
 
 [node name="flower_yellowA2" type="Node3D" parent="NurseryAndGarden/FlowerYellowA31" instance=ExtResource("34_d1aap")]
 
-[node name="CommunityGarden" type="MeshInstance3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.03, 49)
-material_override = SubResource("StandardMaterial3D_x1twb")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_5t1k4")
+[node name="CommunityGarden" parent="NurseryAndGarden" instance=ExtResource("wb_community_garden")]
+position = Vector3(20, 0, 49)
 
-[node name="MeshInstance3D33" type="MeshInstance3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.05, 43.5)
-material_override = SubResource("StandardMaterial3D_4wj84")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_cujtk")
-
-[node name="Sign_CommunityGarden" type="MeshInstance3D" parent="NurseryAndGarden"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 17.2, 1.63, 44.7)
-material_override = SubResource("StandardMaterial3D_ebbx3")
-mesh = SubResource("BoxMesh_yndbm")
+[node name="Sign_CommunityGarden" type="Node3D" parent="NurseryAndGarden"]
+position = Vector3(17.2, 1.63, 44.7)
+rotation = Vector3(0, 3.14159265, 0)
 
 [node name="Label3D1" type="Label3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
-pixel_size = 0.005202299
+position = Vector3(0, 0, 0.2)
+pixel_size = 0.00445
 modulate = Color(1, 0.9490196, 0.7921569, 1)
 text = "COMMUNITY GARDEN"
 font_size = 58
-outline_size = 4
+outline_size = 3
 
-[node name="PlaquePostLeft" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.584, -0.69, -0.103)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-mesh = SubResource("BoxMesh_egi36")
-
-[node name="PostCap" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden/PlaquePostLeft"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
-material_override = SubResource("StandardMaterial3D_t4hkj")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_70prh")
-
-[node name="PlaquePostRight" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.584, -0.69, -0.103)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-mesh = SubResource("BoxMesh_jmnh8")
-
-[node name="PostCap" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden/PlaquePostRight"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
-material_override = SubResource("StandardMaterial3D_t4hkj")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_iyh3k")
-
-[node name="CrownRail" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.315, -0.012)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_b5y2y")
-
-[node name="BottomRail" type="MeshInstance3D" parent="NurseryAndGarden/Sign_CommunityGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.315, -0.012)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_slb2v")
-
-[node name="GardenWateringMarker" type="Label3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 1.15, 47.4)
-pixel_size = 0.008
-billboard = 1
-modulate = Color(0.9647059, 0.9607843, 0.6666667, 1)
-text = "WATER HERE"
-font_size = 46
-outline_size = 10
-
-[node name="RaisedGardenBed_0" type="MeshInstance3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0.19, 49)
-material_override = SubResource("StandardMaterial3D_58kh6")
-mesh = SubResource("BoxMesh_mmhos")
+[node name="RaisedGardenBed_0" type="Node3D" parent="NurseryAndGarden"]
+position = Vector3(17, 0.19, 49)
 
 [node name="SolidBody" type="StaticBody3D" parent="NurseryAndGarden/RaisedGardenBed_0"]
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="NurseryAndGarden/RaisedGardenBed_0/SolidBody"]
 shape = SubResource("BoxShape3D_fwcop")
 
-[node name="Crop1" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0"]
-transform = Transform3D(3.2102437, 0, 0, 0, 3.2102437, 0, 0, 0, 3.2102437, 0, 0.3705122, -2)
-metadata/layout_size = Vector3(1.25, 2.173575, 1.25)
-metadata/layout_anchor = Vector3(17, 0.4, 47)
-
-[node name="crops_leafsStageB2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0/Crop1" instance=ExtResource("35_qj12x")]
-
-[node name="Crop2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0"]
-transform = Transform3D(5.5853114, 0, 4.057966, 0, 6.9038243, 0, -4.057966, 0, 5.5853114, 0.13955307, 0.5551912, -0.10139084)
-metadata/layout_size = Vector3(1.6233407, 2.0193686, 1.6568836)
-metadata/layout_anchor = Vector3(17, 0.4, 49)
-
-[node name="flower_redA2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0/Crop2" instance=ExtResource("30_nkoxv")]
-
-[node name="Crop3" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0"]
-transform = Transform3D(0.7158368, 0, 2.2031195, 0, 2.3164968, 0, -2.2031195, 0, 0.7158368, 0, 0.32582486, 2)
-metadata/layout_size = Vector3(1.3704027, 0.7758775, 1.5085844)
-metadata/layout_anchor = Vector3(17, 0.4, 51)
-
-[node name="crops_wheatStageA2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_0/Crop3" instance=ExtResource("36_fv4e6")]
-
-[node name="RaisedGardenBed_1" type="MeshInstance3D" parent="NurseryAndGarden"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 0.19, 49)
-material_override = SubResource("StandardMaterial3D_58kh6")
-mesh = SubResource("BoxMesh_04spw")
+[node name="RaisedGardenBed_1" type="Node3D" parent="NurseryAndGarden"]
+position = Vector3(23, 0.19, 49)
 
 [node name="SolidBody" type="StaticBody3D" parent="NurseryAndGarden/RaisedGardenBed_1"]
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="NurseryAndGarden/RaisedGardenBed_1/SolidBody"]
 shape = SubResource("BoxShape3D_8xmc3")
-
-[node name="Crop1" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1"]
-transform = Transform3D(6.9038243, 0, 0, 0, 6.9038243, 0, 0, 0, 6.9038243, 0.1724968, 0.5551912, -2)
-metadata/layout_size = Vector3(1.0983814, 1.6741773, 1.25)
-metadata/layout_anchor = Vector3(23, 0.4, 47)
-
-[node name="flower_purpleA2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1/Crop1" instance=ExtResource("31_gd12d")]
-
-[node name="Crop2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1"]
-transform = Transform3D(2.5971417, 0, 1.8869339, 0, 3.2102437, 0, -1.8869339, 0, 2.5971417, 0, 0.3705122, 0)
-metadata/layout_size = Vector3(1.7460028, 2.173575, 1.7460028)
-metadata/layout_anchor = Vector3(23, 0.4, 49)
-
-[node name="crops_leafsStageB2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1/Crop2" instance=ExtResource("35_qj12x")]
-
-[node name="Crop3" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1"]
-transform = Transform3D(2.133399, 0, 6.5659275, 0, 6.9038243, 0, -6.5659275, 0, 2.133399, 0.053304672, 0.5551912, 1.8359451)
-metadata/layout_size = Vector3(1.5282391, 1.3289862, 1.4308939)
-metadata/layout_anchor = Vector3(23, 0.4, 51)
-
-[node name="flower_yellowA2" type="Node3D" parent="NurseryAndGarden/RaisedGardenBed_1/Crop3" instance=ExtResource("34_d1aap")]
 
 [node name="FlowerYellowA38" type="Node3D" parent="NurseryAndGarden"]
 transform = Transform3D(4.4184475, 0, 0, 0, 4.4184475, 0, 0, 0, 4.4184475, 8.110398, 0.2709224, -29)
@@ -3994,31 +3903,25 @@ metadata/layout_anchor = Vector3(-19, 0.05, 54)
 
 [node name="flower_yellowA2" type="Node3D" parent="NurseryAndGarden/FlowerYellowA42" instance=ExtResource("34_d1aap")]
 
-[node name="FlowerYellowA43" type="Node3D" parent="NurseryAndGarden"]
-transform = Transform3D(4.4184475, 0, 0, 0, 4.4184475, 0, 0, 0, 4.4184475, -7.8896017, 0.2709224, 54)
-metadata/layout_size = Vector3(0.70296407, 0.8505511, 0.79999995)
-metadata/layout_anchor = Vector3(-8, 0.05, 54)
-
-[node name="flower_yellowA2" type="Node3D" parent="NurseryAndGarden/FlowerYellowA43" instance=ExtResource("34_d1aap")]
-
 [node name="Recreation" type="Node3D" parent="."]
 
 [node name="Playground" type="MeshInstance3D" parent="Recreation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 0.05, 50)
-material_override = SubResource("StandardMaterial3D_gkjmq")
+material_override = SubResource("PlaygroundSoftSurface")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_iia67")
 
-[node name="SkateCorner" type="MeshInstance3D" parent="Recreation"]
+[node name="SkateTrailPlaza" type="MeshInstance3D" parent="Recreation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49, 0.04, 50)
 material_override = SubResource("StandardMaterial3D_0j5f1")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_kneny")
 
-[node name="Sign_Playground" type="MeshInstance3D" parent="Recreation"]
+[node name="Sign_Playground" type="Node3D" parent="Recreation"]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 40, 1.63, 43.5)
-material_override = SubResource("StandardMaterial3D_ebbx3")
-mesh = SubResource("BoxMesh_k4e4n")
+
+[node name="SignArt" parent="Recreation/Sign_Playground" instance=ExtResource("wb_sign_civic")]
+scale = Vector3(3.2, 0.62, 0.1)
 
 [node name="Label3D1" type="Label3D" parent="Recreation/Sign_Playground"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
@@ -4062,52 +3965,21 @@ material_override = SubResource("StandardMaterial3D_gcvmw")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_f0xwi")
 
-[node name="Sign_SkateCorner" type="MeshInstance3D" parent="Recreation"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -57, 1.63, 43.5)
-material_override = SubResource("StandardMaterial3D_ebbx3")
-mesh = SubResource("BoxMesh_a46aw")
+[node name="SkateEntrance" parent="Recreation" instance=ExtResource("skate_entry")]
+position = Vector3(-49, 0, 46)
 
-[node name="Label3D1" type="Label3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
-pixel_size = 0.005202299
-modulate = Color(1, 0.9490196, 0.7921569, 1)
-text = "SKATE CORNER"
-font_size = 58
-outline_size = 4
+[node name="TrailheadPracticeRail" parent="Recreation" instance=ExtResource("town_street_rail")]
+position = Vector3(-42.7, 0.10, 52.6)
 
-[node name="PlaquePostLeft" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.224, -0.69, -0.103)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-mesh = SubResource("BoxMesh_t4ivc")
+[node name="TrailheadPracticeLedge" parent="Recreation" instance=ExtResource("town_street_ledge")]
+position = Vector3(-54, 0.10, 51.9)
 
-[node name="PostCap" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner/PlaquePostLeft"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
-material_override = SubResource("StandardMaterial3D_t4hkj")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_6pc2o")
+[node name="PlaygroundEdgeRail" parent="Recreation" instance=ExtResource("town_street_rail")]
+position = Vector3(60, 0.11, 53.0)
 
-[node name="PlaquePostRight" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.224, -0.69, -0.103)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-mesh = SubResource("BoxMesh_hdsnl")
-
-[node name="PostCap" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner/PlaquePostRight"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 0)
-material_override = SubResource("StandardMaterial3D_t4hkj")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_b6dcr")
-
-[node name="CrownRail" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.315, -0.012)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_g7tm1")
-
-[node name="BottomRail" type="MeshInstance3D" parent="Recreation/Sign_SkateCorner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.315, -0.012)
-material_override = SubResource("StandardMaterial3D_gcvmw")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_n0bf5")
+[node name="GardenSideRail" parent="VillageGreen" instance=ExtResource("town_street_rail")]
+position = Vector3(16, 0.10, -18.9)
+rotation = Vector3(0, 1.5707963, 0)
 
 [node name="MeshInstance3D5" type="MeshInstance3D" parent="Recreation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49, 0.069, 43.5)
@@ -4129,7 +4001,9 @@ transform = Transform3D(0.8459245, 0, 0, 0, 0.8459245, 0, 0, 0, 0.8459245, 0, 0,
 metadata/layout_size = Vector3(2.335796, 3.383698, 5)
 metadata/layout_anchor = Vector3(43, 0.12, 48.5)
 
-[node name="slide_A2" type="Node3D" parent="Recreation/PlaygroundSlide/Art" instance=ExtResource("37_gyrud")]
+[node name="slide_A" type="Node3D" parent="Recreation/PlaygroundSlide/Art"]
+
+[node name="WillowSlide" parent="Recreation/PlaygroundSlide/Art/slide_A" instance=ExtResource("37_gyrud")]
 
 [node name="SolidBody" type="StaticBody3D" parent="Recreation/PlaygroundSlide"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15279007, 0.9, 1.1793137)
@@ -4145,7 +4019,12 @@ transform = Transform3D(1.1249998, 0, 0, 0, 1.1249998, 0, 0, 0, 1.1249998, 0, 0,
 metadata/layout_size = Vector3(4.5, 4.4343777, 3.4480722)
 metadata/layout_anchor = Vector3(51, 0.12, 47)
 
-[node name="swing_A_small2" type="Node3D" parent="Recreation/PlaygroundSwing/Art" instance=ExtResource("38_qsbxf")]
+[node name="WillowSwingFrame" parent="Recreation/PlaygroundSwing/Art" instance=ExtResource("38_qsbxf")]
+
+[node name="swing_A_small_seat" type="Node3D" parent="Recreation/PlaygroundSwing/Art"]
+position = Vector3(0.0000076293945, 3.4700005, 0)
+
+[node name="WillowSwingSeat" parent="Recreation/PlaygroundSwing/Art/swing_A_small_seat" instance=ExtResource("wb_swing_seat")]
 
 [node name="SolidBody" type="StaticBody3D" parent="Recreation/PlaygroundSwing"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8146973e-06, 0.5115224, 0)
@@ -4161,7 +4040,12 @@ transform = Transform3D(0.875, 0, 0, 0, 0.875, 0, 0, 0, 0.875, 0, 0, 0)
 metadata/layout_size = Vector3(1.3474679, 0.83125, 3.5)
 metadata/layout_anchor = Vector3(44, 0.12, 55)
 
-[node name="seesaw_small2" type="Node3D" parent="Recreation/PlaygroundSeesaw/Art" instance=ExtResource("39_2menl")]
+[node name="WillowSeesawBase" parent="Recreation/PlaygroundSeesaw/Art" instance=ExtResource("39_2menl")]
+
+[node name="seesaw_small_seat" type="Node3D" parent="Recreation/PlaygroundSeesaw/Art"]
+position = Vector3(0, 0.5, 0)
+
+[node name="WillowSeesawBeam" parent="Recreation/PlaygroundSeesaw/Art/seesaw_small_seat" instance=ExtResource("wb_seesaw_beam")]
 
 [node name="SolidBody" type="StaticBody3D" parent="Recreation/PlaygroundSeesaw"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.39999998, 0)
@@ -4170,98 +4054,95 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.39999998, 0)
 shape = SubResource("BoxShape3D_2tkwv")
 
 [node name="PlaygroundSandbox" type="Node3D" parent="Recreation"]
-transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 53, 0.20024943, 54)
-metadata/layout_size = Vector3(3.6, 0.82245713, 3.6)
-metadata/layout_anchor = Vector3(53, 0.12, 54)
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 53, 0.148, 53)
+metadata/layout_size = Vector3(3.6, 0.40, 3.6)
+metadata/layout_anchor = Vector3(53, 0.12, 53)
 
-[node name="sandbox_round_decorated2" type="Node3D" parent="Recreation/PlaygroundSandbox" instance=ExtResource("40_5clh4")]
+[node name="WillowSandbox" parent="Recreation/PlaygroundSandbox" instance=ExtResource("40_5clh4")]
 
 [node name="PlaygroundPicnic" type="Node3D" parent="Recreation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57, 0.11999996, 48)
 
 [node name="Art" type="Node3D" parent="Recreation/PlaygroundPicnic"]
-transform = Transform3D(1.25, 0, 0, 0, 1.25, 0, 0, 0, 1.25, 0, 0, 0)
-metadata/layout_size = Vector3(2.4999998, 1.25, 2.5)
+metadata/layout_size = Vector3(2.02, 0.78, 1.64)
 metadata/layout_anchor = Vector3(57, 0.12, 48)
 
-[node name="picnic_table2" type="Node3D" parent="Recreation/PlaygroundPicnic/Art" instance=ExtResource("41_t8fgo")]
+[node name="OakPicnicTable" type="Node3D" parent="Recreation/PlaygroundPicnic/Art" instance=ExtResource("41_t8fgo")]
+
+[node name="EastSeat" type="Marker3D" parent="Recreation/PlaygroundPicnic"]
+position = Vector3(0.86, 0.468, 0)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="WestSeat" type="Marker3D" parent="Recreation/PlaygroundPicnic"]
+position = Vector3(-0.86, 0.468, 0)
+rotation_degrees = Vector3(0, 90, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Recreation/PlaygroundPicnic"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45000005, 0)
+position = Vector3(0, 0.39, 0)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="Recreation/PlaygroundPicnic/SolidBody"]
 shape = SubResource("BoxShape3D_yim0q")
 
-[node name="HalfPipeLow" type="Node3D" parent="Recreation"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -47, 0.085, 48)
-
-[node name="Art" type="Node3D" parent="Recreation/HalfPipeLow"]
-transform = Transform3D(-2.6226832e-07, 0, 6, 0, 6, 0, -6, 0, -2.6226832e-07, 0, 0, 0)
-metadata/layout_size = Vector3(6, 2.4, 6)
-metadata/layout_anchor = Vector3(-47, 0.085, 48)
-
-[node name="half-pipe-low2" type="Node3D" parent="Recreation/HalfPipeLow/Art" instance=ExtResource("42_liw8n")]
-
-[node name="SolidBody" type="StaticBody3D" parent="Recreation/HalfPipeLow"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="Recreation/HalfPipeLow/SolidBody"]
-shape = SubResource("BoxShape3D_tmhcv")
-
-[node name="Ramp" type="Node3D" parent="Recreation"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -55, 0.085, 50)
-
-[node name="Art" type="Node3D" parent="Recreation/Ramp"]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
-metadata/layout_size = Vector3(4, 1.2592801, 4)
-metadata/layout_anchor = Vector3(-55, 0.085, 50)
-
-[node name="ramp2" type="Node3D" parent="Recreation/Ramp/Art" instance=ExtResource("43_4typ7")]
-
-[node name="SolidBody" type="StaticBody3D" parent="Recreation/Ramp"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.375, 0)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="Recreation/Ramp/SolidBody"]
-shape = SubResource("BoxShape3D_o0e31")
-
-[node name="RailLow" type="Node3D" parent="Recreation"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 0.085, 55)
-
-[node name="Art" type="Node3D" parent="Recreation/RailLow"]
-transform = Transform3D(2.9999998, 0, 0, 0, 2.9999998, 0, 0, 0, 2.9999998, 0, 0, 0)
-metadata/layout_size = Vector3(0.32999995, 0.74999994, 3)
-metadata/layout_anchor = Vector3(-46, 0.085, 55)
-
-[node name="rail-low2" type="Node3D" parent="Recreation/RailLow/Art" instance=ExtResource("44_34yc7")]
-
-[node name="SolidBody" type="StaticBody3D" parent="Recreation/RailLow"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.275, 0)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="Recreation/RailLow/SolidBody"]
-shape = SubResource("BoxShape3D_m3eam")
-
 [node name="StarlightStageGrounds" type="Node3D" parent="."]
 
 [node name="StarlightStage" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.36080995, 0, 0, 0, 0.36080995, 0, 0, 0, 0.36080995, 54.015377, 0.05, -49.00512)
-metadata/layout_size = Vector3(12, 5.507502, 7.5442224)
-metadata/layout_anchor = Vector3(54, 0.05, -49)
+position = Vector3(54, 0, -49)
+metadata/layout_size = Vector3(12.046, 5.451, 8.792)
+metadata/layout_anchor = Vector3(54, 0, -49)
 
-[node name="canopy" type="Node3D" parent="StarlightStageGrounds/StarlightStage" instance=ExtResource("45_feu1i")]
+[node name="ExteriorArt" parent="StarlightStageGrounds/StarlightStage" instance=ExtResource("starlight_shell")]
 
-[node name="Platform2" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.36072746, 0, 0, 0, 0.36072746, 0, 0, 0, 0.36072746, 54, -0.3, -49)
-metadata/layout_size = Vector3(10, 0.7214549, 6.1323667)
-metadata/layout_anchor = Vector3(54, -0.3, -49)
+[node name="StageShell" type="StaticBody3D" parent="StarlightStageGrounds/StarlightStage"]
 
-[node name="platform" type="Node3D" parent="StarlightStageGrounds/Platform2" instance=ExtResource("46_ibci0")]
+[node name="Post00" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(-5.72, 1.94, -3.73)
+shape = SubResource("Stage_Post")
 
-[node name="Backdrop3" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.36968005, 0, 0, 0, 0.36968005, 0, 0, 0, 0.36968005, 53.99189, 0.05, -52.9)
-metadata/layout_size = Vector3(10, 4.842558, 0.021913487)
-metadata/layout_anchor = Vector3(54, 0.05, -52.9)
+[node name="Post01" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(-5.72, 1.94, 3.73)
+shape = SubResource("Stage_Post")
 
-[node name="backdrop" type="Node3D" parent="StarlightStageGrounds/Backdrop3" instance=ExtResource("47_x02vl")]
+[node name="Post10" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(5.72, 1.94, -3.73)
+shape = SubResource("Stage_Post")
+
+[node name="Post11" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(5.72, 1.94, 3.73)
+shape = SubResource("Stage_Post")
+
+[node name="Backdrop" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(0, 1.97, -3.79)
+shape = SubResource("Stage_Backdrop")
+
+[node name="WestSpeaker" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(-4.38, 1.211455, -1.343)
+shape = SubResource("Stage_Speaker")
+
+[node name="EastSpeaker" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(4.38, 1.211455, -1.343)
+shape = SubResource("Stage_Speaker")
+
+[node name="Marquee" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+position = Vector3(0, 4.3, 3.99)
+shape = SubResource("Stage_Marquee")
+
+[node name="Roof0" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof0")
+
+[node name="Roof1" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof1")
+
+[node name="Roof2" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof2")
+
+[node name="Roof3" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof3")
+
+[node name="Roof4" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof4")
+
+[node name="Roof5" type="CollisionShape3D" parent="StarlightStageGrounds/StarlightStage/StageShell"]
+shape = SubResource("Stage_Roof5")
 
 [node name="Microphone4" type="Node3D" parent="StarlightStageGrounds"]
 transform = Transform3D(-1.1694505, 0, -1.0223661e-07, 0, 1.1694505, 0, 1.0223661e-07, 0, -1.1694505, 54, 0.049999863, -51.03207)
@@ -4270,112 +4151,23 @@ metadata/layout_anchor = Vector3(54, 0.05, -51)
 
 [node name="microphone" type="Node3D" parent="StarlightStageGrounds/Microphone4" instance=ExtResource("48_vjshl")]
 
-[node name="WestSpeaker" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49.203, 0.049999934, -49.99157)
-
-[node name="Art" type="Node3D" parent="StarlightStageGrounds/WestSpeaker"]
-transform = Transform3D(1.172762, 0, 0, 0, 1.172762, 0, 0, 0, 1.172762, 0, 0, 0)
-metadata/layout_size = Vector3(1.0142173, 2, 0.6789752)
-metadata/layout_anchor = Vector3(49.2, 0.05, -50)
-
-[node name="speaker" type="Node3D" parent="StarlightStageGrounds/WestSpeaker/Art" instance=ExtResource("49_6dnn1")]
-
-[node name="SolidBody" type="StaticBody3D" parent="StarlightStageGrounds/WestSpeaker"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.002998352, 0.75000006, -0.008430481)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/WestSpeaker/SolidBody"]
-shape = SubResource("BoxShape3D_ykt8j")
-
-[node name="EastSpeaker" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 58.802998, 0.049999934, -49.99157)
-
-[node name="Art" type="Node3D" parent="StarlightStageGrounds/EastSpeaker"]
-transform = Transform3D(1.172762, 0, 0, 0, 1.172762, 0, 0, 0, 1.172762, 0, 0, 0)
-metadata/layout_size = Vector3(1.0142173, 2, 0.6789752)
-metadata/layout_anchor = Vector3(58.8, 0.05, -50)
-
-[node name="speaker" type="Node3D" parent="StarlightStageGrounds/EastSpeaker/Art" instance=ExtResource("49_6dnn1")]
-
-[node name="SolidBody" type="StaticBody3D" parent="StarlightStageGrounds/EastSpeaker"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.002998352, 0.75000006, -0.008430481)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/EastSpeaker/SolidBody"]
-shape = SubResource("BoxShape3D_m0lt4")
-
-[node name="Spotlight7" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.7693743, 0, 0.55898315, 0, 0.95099896, 0, -0.55898315, 0, 0.7693743, 50.458668, 0.9500002, -52.05689)
-metadata/layout_size = Vector3(0.8298597, 0.90000004, 0.8053019)
-metadata/layout_anchor = Vector3(50.5, 0.05, -52)
-
-[node name="spotlight" type="Node3D" parent="StarlightStageGrounds/Spotlight7" instance=ExtResource("50_g62hy")]
-
-[node name="Spotlight8" type="Node3D" parent="StarlightStageGrounds"]
-transform = Transform3D(0.7693743, 0, -0.55898315, 0, 0.95099896, 0, 0.55898315, 0, 0.7693743, 57.541332, 0.9500002, -52.05689)
-metadata/layout_size = Vector3(0.8298597, 0.90000004, 0.8053019)
-metadata/layout_anchor = Vector3(57.5, 0.05, -52)
-
-[node name="spotlight" type="Node3D" parent="StarlightStageGrounds/Spotlight8" instance=ExtResource("50_g62hy")]
-
-[node name="StaticBody3D9" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.28, 1.85, -52.73)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D9"]
-shape = SubResource("BoxShape3D_dc5d6")
-
-[node name="StaticBody3D10" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.28, 1.85, -45.27)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D10"]
-shape = SubResource("BoxShape3D_jso74")
-
-[node name="StaticBody3D11" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 59.72, 1.85, -52.73)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D11"]
-shape = SubResource("BoxShape3D_8l7c3")
-
-[node name="StaticBody3D12" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 59.72, 1.85, -45.27)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D12"]
-shape = SubResource("BoxShape3D_24mg0")
-
-[node name="StaticBody3D13" type="StaticBody3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 1.8, -52.9)
-
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="StarlightStageGrounds/StaticBody3D13"]
-shape = SubResource("BoxShape3D_ultoy")
-
-[node name="MeshInstance3D14" type="MeshInstance3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 0.065, -43.5)
-material_override = SubResource("StandardMaterial3D_4wj84")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_3cavl")
-
-[node name="MeshInstance3D15" type="MeshInstance3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 3.95, -45.25)
-material_override = SubResource("StandardMaterial3D_uqo40")
-mesh = SubResource("BoxMesh_tdgpp")
-
-[node name="Sign_StarlightStage" type="MeshInstance3D" parent="StarlightStageGrounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 3.95, -45.095)
-material_override = SubResource("StandardMaterial3D_g16pb")
-mesh = SubResource("BoxMesh_np4jw")
+[node name="Sign_StarlightStage" type="Node3D" parent="StarlightStageGrounds"]
+position = Vector3(54, 4.32, -44.87)
 
 [node name="Label3D1" type="Label3D" parent="StarlightStageGrounds/Sign_StarlightStage"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
-pixel_size = 0.005370115
-modulate = Color(1, 0.9490196, 0.7921569, 1)
+pixel_size = 0.0057
+modulate = Color(1, 0.93, 0.79, 1)
 text = "STARLIGHT STAGE"
-font_size = 58
+font_size = 66
 outline_size = 4
 
 [node name="StreetLandmarks" type="Node3D" parent="."]
 
-[node name="Sign_WillowNeighborhood" type="MeshInstance3D" parent="StreetLandmarks"]
+[node name="Sign_WillowNeighborhood" type="Node3D" parent="StreetLandmarks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.5, 1.63, -42.9)
-material_override = SubResource("StandardMaterial3D_ebbx3")
-mesh = SubResource("BoxMesh_bijyt")
+
+[node name="SignArt" parent="StreetLandmarks/Sign_WillowNeighborhood" instance=ExtResource("wb_sign_civic")]
+scale = Vector3(4.2, 0.62, 0.1)
 
 [node name="Label3D1" type="Label3D" parent="StreetLandmarks/Sign_WillowNeighborhood"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
@@ -4424,10 +4216,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 1.6, 6.8)
 material_override = SubResource("StandardMaterial3D_4uykp")
 mesh = SubResource("BoxMesh_t8h86")
 
-[node name="Sign_MarketStreet" type="MeshInstance3D" parent="StreetLandmarks/StreetSignPost"]
+[node name="Sign_MarketStreet" type="Node3D" parent="StreetLandmarks/StreetSignPost"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.80999994, 0.9599999, 0)
-material_override = SubResource("StandardMaterial3D_gog2o")
-mesh = SubResource("BoxMesh_sm88b")
+
+[node name="SignArt" parent="StreetLandmarks/StreetSignPost/Sign_MarketStreet" instance=ExtResource("wb_sign_street")]
+scale = Vector3(1.86, 0.32, 0.1)
 
 [node name="Label3D1" type="Label3D" parent="StreetLandmarks/StreetSignPost/Sign_MarketStreet"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
@@ -4445,10 +4238,11 @@ text = "MARKET STREET"
 font_size = 58
 outline_size = 4
 
-[node name="Sign_WillowLane" type="MeshInstance3D" parent="StreetLandmarks/StreetSignPost"]
+[node name="Sign_WillowLane" type="Node3D" parent="StreetLandmarks/StreetSignPost"]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 1.34, 0.80999994)
-material_override = SubResource("StandardMaterial3D_gog2o")
-mesh = SubResource("BoxMesh_b8ua1")
+
+[node name="SignArt" parent="StreetLandmarks/StreetSignPost/Sign_WillowLane" instance=ExtResource("wb_sign_street")]
+scale = Vector3(1.86, 0.32, 0.1)
 
 [node name="Label3D1" type="Label3D" parent="StreetLandmarks/StreetSignPost/Sign_WillowLane"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
@@ -4477,10 +4271,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 1.6, 17.2)
 material_override = SubResource("StandardMaterial3D_4uykp")
 mesh = SubResource("BoxMesh_l5pnp")
 
-[node name="Sign_MarketStreet" type="MeshInstance3D" parent="StreetLandmarks/StreetSignPost2"]
+[node name="Sign_MarketStreet" type="Node3D" parent="StreetLandmarks/StreetSignPost2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.80999994, 0.9599999, 0)
-material_override = SubResource("StandardMaterial3D_gog2o")
-mesh = SubResource("BoxMesh_iavle")
+
+[node name="SignArt" parent="StreetLandmarks/StreetSignPost2/Sign_MarketStreet" instance=ExtResource("wb_sign_street")]
+scale = Vector3(1.86, 0.32, 0.1)
 
 [node name="Label3D1" type="Label3D" parent="StreetLandmarks/StreetSignPost2/Sign_MarketStreet"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
@@ -4498,10 +4293,11 @@ text = "MARKET STREET"
 font_size = 58
 outline_size = 4
 
-[node name="Sign_WillowLane" type="MeshInstance3D" parent="StreetLandmarks/StreetSignPost2"]
+[node name="Sign_WillowLane" type="Node3D" parent="StreetLandmarks/StreetSignPost2"]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 1.34, 0.80999947)
-material_override = SubResource("StandardMaterial3D_gog2o")
-mesh = SubResource("BoxMesh_6eono")
+
+[node name="SignArt" parent="StreetLandmarks/StreetSignPost2/Sign_WillowLane" instance=ExtResource("wb_sign_street")]
+scale = Vector3(1.86, 0.32, 0.1)
 
 [node name="Label3D1" type="Label3D" parent="StreetLandmarks/StreetSignPost2/Sign_WillowLane"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
@@ -4536,108 +4332,48 @@ metadata/layout_anchor = Vector3(10, 0.02, 4)
 [node name="Park Notice Board" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art" instance=ExtResource("51_hgupm")]
 
 [node name="MountedNoticeFront" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2050002, 0.055999994)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.547, 0.059)
 
-[node name="InsetPanel" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-material_override = SubResource("StandardMaterial3D_gxvar")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_wis37")
+[node name="InsetPanel" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
 
-[node name="HeaderRule" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.036, 0.017)
-material_override = SubResource("StandardMaterial3D_ixitx")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_85lnn")
-
-[node name="MountPin" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.665, -0.325, 0.02)
-material_override = SubResource("StandardMaterial3D_uc02m")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_24vpd")
-
-[node name="MountPin2" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.665, 0.325, 0.02)
-material_override = SubResource("StandardMaterial3D_em0af")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_806h0")
-
-[node name="MountPin3" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.665, -0.325, 0.02)
-material_override = SubResource("StandardMaterial3D_dabgs")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_so47y")
-
-[node name="MountPin4" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.665, 0.325, 0.02)
-material_override = SubResource("StandardMaterial3D_ac4au")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_qrf81")
+[node name="SignArt" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront/InsetPanel" instance=ExtResource("wb_sign_notice")]
+scale = Vector3(1.464, 0.282, 0.032)
 
 [node name="Heading" type="Label3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.185, 0.026)
-pixel_size = 0.0022988506
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.026)
+pixel_size = 0.00264
 modulate = Color(1, 0.9529412, 0.8235294, 1)
 text = "NOW HIRING"
 font_size = 58
 outline_size = 3
 
 [node name="NoticeCopy" type="Label3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.137, 0.026)
-pixel_size = 0.002815534
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.766, 0.026)
+pixel_size = 0.002545
 modulate = Color(1, 0.9529412, 0.8235294, 1)
 text = "Read the job board"
 font_size = 44
 outline_size = 3
 
 [node name="MountedNoticeBack" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 1.2050002, -0.04699993)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 1.547, -0.059)
 
-[node name="InsetPanel" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-material_override = SubResource("StandardMaterial3D_2pdd1")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_fyci7")
+[node name="InsetPanel" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
 
-[node name="HeaderRule" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.036, 0.017)
-material_override = SubResource("StandardMaterial3D_ecog6")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_h8xoo")
-
-[node name="MountPin" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.665, -0.325, 0.02)
-material_override = SubResource("StandardMaterial3D_68g5s")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_hs5f4")
-
-[node name="MountPin2" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.665, 0.325, 0.02)
-material_override = SubResource("StandardMaterial3D_yiwkb")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_kg25n")
-
-[node name="MountPin3" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.665, -0.325, 0.02)
-material_override = SubResource("StandardMaterial3D_jxcr8")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_yfqef")
-
-[node name="MountPin4" type="MeshInstance3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.665, 0.325, 0.02)
-material_override = SubResource("StandardMaterial3D_qbcxx")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_voqbm")
+[node name="SignArt" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack/InsetPanel" instance=ExtResource("wb_sign_notice")]
+scale = Vector3(1.464, 0.282, 0.032)
 
 [node name="Heading" type="Label3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.185, 0.026)
-pixel_size = 0.0022988506
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.026)
+pixel_size = 0.00264
 modulate = Color(1, 0.9529412, 0.8235294, 1)
 text = "NOW HIRING"
 font_size = 58
 outline_size = 3
 
 [node name="NoticeCopy" type="Label3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.137, 0.026)
-pixel_size = 0.002815534
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.766, 0.026)
+pixel_size = 0.002545
 modulate = Color(1, 0.9529412, 0.8235294, 1)
 text = "Read the job board"
 font_size = 44
@@ -4681,6 +4417,16 @@ material_override = SubResource("StandardMaterial3D_xkktq")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_qqpeg")
 
+[node name="ScooterWestRail" parent="VehicleBays" instance=ExtResource("town_street_rail")]
+position = Vector3(-25.6, 0.06, 3.1)
+
+[node name="ScooterEastRail" parent="VehicleBays" instance=ExtResource("town_street_rail")]
+position = Vector3(-14.4, 0.06, 3.1)
+
+[node name="ScooterBackRail" parent="VehicleBays" instance=ExtResource("town_street_rail")]
+position = Vector3(-20, 0.06, -0.25)
+rotation = Vector3(0, 1.5707963, 0)
+
 [node name="ScooterRack" type="Node3D" parent="VehicleBays"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.00145, 0.05980873, 1.35)
 
@@ -4697,10 +4443,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.001449585, 0.32019126, 0)
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/ScooterRack/SolidBody"]
 shape = SubResource("BoxShape3D_m33lq")
 
-[node name="Sign_ScooterParking" type="MeshInstance3D" parent="VehicleBays"]
+[node name="Sign_ScooterParking" type="Node3D" parent="VehicleBays"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.5, 1.63, 5.18)
-material_override = SubResource("StandardMaterial3D_ebbx3")
-mesh = SubResource("BoxMesh_6ihqc")
+
+[node name="SignArt" parent="VehicleBays/Sign_ScooterParking" instance=ExtResource("wb_sign_civic")]
+scale = Vector3(3, 0.62, 0.1)
 
 [node name="Label3D1" type="Label3D" parent="VehicleBays/Sign_ScooterParking"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
@@ -4744,121 +4491,153 @@ material_override = SubResource("StandardMaterial3D_gcvmw")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_owbmk")
 
-[node name="WillowWheels" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.9, 0.026, 1.85)
+[node name="WillowWheels" type="Node3D" parent="VehicleBays"]
+position = Vector3(-5, 0, -1.75)
+
+[node name="Apron" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.6, 0.026, 1.75)
 material_override = SubResource("StandardMaterial3D_w1br4")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_j8rvh")
 
-[node name="MeshInstance3D9" type="MeshInstance3D" parent="VehicleBays"]
+[node name="SalesWalkupStripe" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 0.035, 5.85)
 material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_fqlab")
 
-[node name="MeshInstance3D10" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.066, 2.3)
+[node name="HatchbackPad" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.6, 0.066, 2.3)
 material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_b376p")
 
-[node name="MeshInstance3D11" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.102, 5)
+[node name="HatchbackStop" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.6, 0.102, 5)
 material_override = SubResource("StandardMaterial3D_yg5af")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_mrq76")
 
-[node name="MeshInstance3D12" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.2, 0.066, 2.3)
+[node name="SportyPad" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.2, 0.066, 2.3)
 material_override = SubResource("StandardMaterial3D_28if8")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_hvfsr")
 
-[node name="MeshInstance3D13" type="MeshInstance3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.2, 0.102, 5)
+[node name="SportyStop" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.2, 0.102, 5)
 material_override = SubResource("StandardMaterial3D_yg5af")
 cast_shadow = 0
 mesh = SubResource("BoxMesh_cfei3")
 
-[node name="Sedan" type="Node3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0.088, 2.3441176)
+[node name="DisplayHatchback" type="Node3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.6, 0.088, 2.3441176)
 
-[node name="Art" type="Node3D" parent="VehicleBays/Sedan"]
-transform = Transform3D(1.7647059, 0, 0, 0, 1.7647059, 0, 0, 0, 1.7647059, 0, 0, 0)
+[node name="Art" type="Node3D" parent="VehicleBays/WillowWheels/DisplayHatchback"]
+transform = Transform3D(-1.22, 0, 0, 0, 1.22, 0, 0, 0, -1.22, 0, 0, 0)
 metadata/layout_size = Vector3(2.647059, 2.2941177, 4.5)
-metadata/layout_anchor = Vector3(24, 0.088, 2.3)
+metadata/layout_anchor = Vector3(23.6, 0.088, 2.3)
 
-[node name="sedan" type="Node3D" parent="VehicleBays/Sedan/Art" instance=ExtResource("53_6mal4")]
+[node name="TownHatchback" type="Node3D" parent="VehicleBays/WillowWheels/DisplayHatchback/Art" instance=ExtResource("53_6mal4")]
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/Sedan"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/DisplayHatchback"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.472, -0.04411769)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/Sedan/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/DisplayHatchback/SolidBody"]
 shape = SubResource("BoxShape3D_dhyau")
 
-[node name="SedanSports" type="Node3D" parent="VehicleBays"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.2, 0.088, 2.3441176)
+[node name="ConvertiblePad" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.9, 0.066, 2.3)
+material_override = SubResource("StandardMaterial3D_28if8")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_b376p")
 
-[node name="Art" type="Node3D" parent="VehicleBays/SedanSports"]
-transform = Transform3D(1.7647059, 0, 0, 0, 1.7647059, 0, 0, 0, 1.7647059, 0, 0, 0)
+[node name="ConvertibleStop" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.9, 0.102, 5)
+material_override = SubResource("StandardMaterial3D_yg5af")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mrq76")
+
+[node name="DisplayConvertible" type="Node3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.9, 0.088, 2.3441176)
+
+[node name="Art" type="Node3D" parent="VehicleBays/WillowWheels/DisplayConvertible"]
+transform = Transform3D(-1.22, 0, 0, 0, 1.22, 0, 0, 0, -1.22, 0, 0, 0)
 metadata/layout_size = Vector3(2.2941177, 1.9411763, 4.5)
-metadata/layout_anchor = Vector3(28.2, 0.088, 2.3)
+metadata/layout_anchor = Vector3(27.9, 0.088, 2.3)
 
-[node name="sedan-sports" type="Node3D" parent="VehicleBays/SedanSports/Art" instance=ExtResource("54_phws1")]
+[node name="TownConvertible" type="Node3D" parent="VehicleBays/WillowWheels/DisplayConvertible/Art" instance=ExtResource("wb_town_convertible")]
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/SedanSports"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/DisplayConvertible"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.472, -0.04411769)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/SedanSports/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/DisplayConvertible/SolidBody"]
 shape = SubResource("BoxShape3D_eg0vb")
 
-[node name="SalesDesk" type="Node3D" parent="VehicleBays"]
+[node name="DisplaySporty" type="Node3D" parent="VehicleBays/WillowWheels"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.2, 0.088, 2.3441176)
+
+[node name="Art" type="Node3D" parent="VehicleBays/WillowWheels/DisplaySporty"]
+transform = Transform3D(-1.22, 0, 0, 0, 1.22, 0, 0, 0, -1.22, 0, 0, 0)
+metadata/layout_size = Vector3(2.2941177, 1.9411763, 4.5)
+metadata/layout_anchor = Vector3(32.2, 0.088, 2.3)
+
+[node name="TownSporty" type="Node3D" parent="VehicleBays/WillowWheels/DisplaySporty/Art" instance=ExtResource("54_phws1")]
+
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/DisplaySporty"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.472, -0.04411769)
+
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/DisplaySporty/SolidBody"]
+shape = SubResource("BoxShape3D_eg0vb")
+
+[node name="SalesDesk" type="Node3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.2646, 0.05, 0.0491817)
 
-[node name="Art" type="Node3D" parent="VehicleBays/SalesDesk"]
+[node name="Art" type="Node3D" parent="VehicleBays/WillowWheels/SalesDesk"]
 transform = Transform3D(-3.5399413, 0, -3.094715e-07, 0, 3.5399413, 0, 3.094715e-07, 0, -3.5399413, 0, 0, 0)
 metadata/layout_size = Vector3(2.6000001, 1.3607801, 1.3887192)
 metadata/layout_anchor = Vector3(19, 0.05, 0.7)
 
-[node name="desk" type="Node3D" parent="VehicleBays/SalesDesk/Art" instance=ExtResource("55_blxf2")]
+[node name="desk" type="Node3D" parent="VehicleBays/WillowWheels/SalesDesk/Art" instance=ExtResource("55_blxf2")]
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/SalesDesk"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/SalesDesk"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2646008, 0.59999996, 0.6508183)
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/SalesDesk/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/SalesDesk/SolidBody"]
 shape = SubResource("BoxShape3D_f5gxr")
 
-[node name="MeshInstance3D17" type="MeshInstance3D" parent="VehicleBays"]
+[node name="MeshInstance3D17" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 3.6, -0.1)
 material_override = SubResource("StandardMaterial3D_i3u5n")
 mesh = SubResource("BoxMesh_4elqf")
 
-[node name="MeshInstance3D18" type="MeshInstance3D" parent="VehicleBays"]
+[node name="MeshInstance3D18" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.7, 1.8, -1.5)
 material_override = SubResource("StandardMaterial3D_5074g")
 mesh = SubResource("BoxMesh_dmrp0")
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/MeshInstance3D18"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/MeshInstance3D18"]
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/MeshInstance3D18/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/MeshInstance3D18/SolidBody"]
 shape = SubResource("BoxShape3D_0xper")
 
-[node name="MeshInstance3D19" type="MeshInstance3D" parent="VehicleBays"]
+[node name="MeshInstance3D19" type="MeshInstance3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.3, 1.8, -1.5)
 material_override = SubResource("StandardMaterial3D_5074g")
 mesh = SubResource("BoxMesh_ry4ur")
 
-[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/MeshInstance3D19"]
+[node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/MeshInstance3D19"]
 
-[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/MeshInstance3D19/SolidBody"]
+[node name="CollisionShape3D1" type="CollisionShape3D" parent="VehicleBays/WillowWheels/MeshInstance3D19/SolidBody"]
 shape = SubResource("BoxShape3D_mit44")
 
-[node name="Sign_WillowWheels" type="MeshInstance3D" parent="VehicleBays"]
+[node name="Sign_WillowWheels" type="Node3D" parent="VehicleBays/WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 3.6, 1.66)
-material_override = SubResource("StandardMaterial3D_y2n3c")
-mesh = SubResource("BoxMesh_anm7v")
 
-[node name="Label3D1" type="Label3D" parent="VehicleBays/Sign_WillowWheels"]
+[node name="SignArt" parent="VehicleBays/WillowWheels/Sign_WillowWheels" instance=ExtResource("wb_sign_wheels")]
+scale = Vector3(4.4, 0.54, 0.1)
+
+[node name="Label3D1" type="Label3D" parent="VehicleBays/WillowWheels/Sign_WillowWheels"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.054)
 pixel_size = 0.0045310343
 modulate = Color(1, 0.9490196, 0.7921569, 1)
@@ -4868,82 +4647,116 @@ outline_size = 4
 
 [node name="Hills" type="Node3D" parent="."]
 
-[node name="MeshInstance3D1" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 125, 2, 0)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_xju65")
+[node name="Skyline01" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(120, -0.2, 1)
+rotation_degrees = Vector3(0, -98.48, 0)
+scale = Vector3(1.11, 0.96, 0.95)
 
-[node name="MeshInstance3D2" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 115.48494, 2, 42.095177)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_4fbuh")
+[node name="Skyline02" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(114, -0.2, 48)
+rotation_degrees = Vector3(0, -112.83, 0)
+scale = Vector3(1.04, 0.93, 0.88)
 
-[node name="MeshInstance3D3" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 88.38835, 2, 77.781746)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_oqum1")
+[node name="Skyline03" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(90, -0.2, 84)
+rotation_degrees = Vector3(0, -125.03, 0)
+scale = Vector3(1.05, 0.81, 0.9)
 
-[node name="MeshInstance3D4" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -88.38835, 2, 77.781746)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_j8ads")
+[node name="Skyline04" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(-92, -0.2, 87)
+rotation_degrees = Vector3(0, 125.40, 0)
+scale = Vector3(1, 0.92, 0.9)
 
-[node name="MeshInstance3D5" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -115.48494, 2, 42.095177)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_iogo8")
+[node name="Skyline05" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(-118, -0.2, 46)
+rotation_degrees = Vector3(0, 111.30, 0)
+scale = Vector3(1.05, 0.76, 1)
 
-[node name="MeshInstance3D6" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -125, 2, 1.347067e-14)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_k2o1m")
+[node name="Skyline06" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(-124, -0.2, 1)
+rotation_degrees = Vector3(0, 98.46, 0)
+scale = Vector3(1.1, 1.08, 1)
 
-[node name="MeshInstance3D7" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -115.48494, 2, -42.095177)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_sfahd")
+[node name="Skyline07" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(-115, -0.2, -47)
+rotation_degrees = Vector3(0, 59.77, 0)
+scale = Vector3(1.04, 0.94, 1)
 
-[node name="MeshInstance3D8" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -88.38835, 2, -77.781746)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_gu25u")
+[node name="Skyline08" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(-94, -0.2, -84)
+rotation_degrees = Vector3(0, 48.22, 0)
+scale = Vector3(1.15, 0.88, 1)
 
-[node name="MeshInstance3D9" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -47.83543, 2, -101.62675)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_gswle")
+[node name="Skyline09" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(-52, -0.2, -113)
+rotation_degrees = Vector3(0, 32.71, 0)
+scale = Vector3(1.19, 1.02, 0.95)
 
-[node name="MeshInstance3D10" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2961369e-14, 2, -110)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_mbg85")
+[node name="Skyline10" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(-1, -0.2, -123)
+rotation_degrees = Vector3(0, -7.53, 0)
+scale = Vector3(1.15, 1.02, 0.95)
 
-[node name="MeshInstance3D11" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47.83543, 2, -101.62675)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_g3h4s")
+[node name="Skyline11" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(47, -0.2, -111)
+rotation_degrees = Vector3(0, -22.95, 0)
+scale = Vector3(1.18, 0.97, 0.95)
 
-[node name="MeshInstance3D12" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 88.38835, 2, -77.781746)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_40ftg")
+[node name="Skyline12" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(94, -0.2, -83)
+rotation_degrees = Vector3(0, -40.56, 0)
+scale = Vector3(1.06, 0.86, 0.92)
 
-[node name="MeshInstance3D13" type="MeshInstance3D" parent="Hills"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 115.48494, 2, -42.095177)
-material_override = SubResource("StandardMaterial3D_terc5")
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_1042u")
+[node name="Skyline13" parent="Hills" instance=ExtResource("wb_ridge_coastal")]
+position = Vector3(120, -0.2, -47)
+rotation_degrees = Vector3(0, -76.61, 0)
+scale = Vector3(1.09, 0.89, 1)
 
-[editable path="PaintballExterior/PaintballWarehouseExterior/warehouse-exterior"]
+[node name="FarSkyline14" parent="Hills" instance=ExtResource("wb_ridge_double")]
+position = Vector3(-30, -0.2, -143)
+rotation_degrees = Vector3(0, 11.85, 0)
+scale = Vector3(1.31, 1.35, 0.96)
+
+[node name="FarSkyline15" parent="Hills" instance=ExtResource("wb_ridge_shoulder")]
+position = Vector3(37, -0.2, -145)
+rotation_degrees = Vector3(0, -6.31, 0)
+scale = Vector3(1.23, 1.34, 0.95)
+
+[node name="TownBirds" parent="." instance=ExtResource("wb_town_birds")]
+
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_10_28" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.57
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_10_28/GrindSeatEdge"]
+position = Vector3(-1.20, 0.75, 0.34)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_10_28/GrindSeatEdge"]
+position = Vector3(1.20, 0.75, 0.34)
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_22_28" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.57
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_22_28/GrindSeatEdge"]
+position = Vector3(-1.20, 0.75, 0.34)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_22_28/GrindSeatEdge"]
+position = Vector3(1.20, 0.75, 0.34)
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_10_20" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.57
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_10_20/GrindSeatEdge"]
+position = Vector3(-1.20, 0.75, 0.34)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_10_20/GrindSeatEdge"]
+position = Vector3(1.20, 0.75, 0.34)
+
+[node name="GrindSeatEdge" type="Node3D" parent="VillageGreen/Bench_22_20" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.57
+
+[node name="GrindStart" type="Marker3D" parent="VillageGreen/Bench_22_20/GrindSeatEdge"]
+position = Vector3(-1.20, 0.75, 0.34)
+
+[node name="GrindEnd" type="Marker3D" parent="VillageGreen/Bench_22_20/GrindSeatEdge"]
+position = Vector3(1.20, 0.75, 0.34)

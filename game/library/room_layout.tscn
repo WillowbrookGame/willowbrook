@@ -8,7 +8,7 @@
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/chairCushion.glb" id="6_jmvim"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/lampRoundFloor.glb" id="7_fyp44"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/pottedPlant.glb" id="8_kuy4i"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-female-b.glb" id="9_rqxhm"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/librarian.glb" id="9_rqxhm"]
 
 [sub_resource type="Environment" id="Environment_ru85s"]
 background_mode = 1
@@ -1023,10 +1023,10 @@ shape = SubResource("BoxShape3D_lspqy")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
 
 [node name="Model" type="Node3D" parent="Librarian" unique_id=1304448649 instance=ExtResource("9_rqxhm")]
-transform = Transform3D(2.2533946, 0, 0, 0, 2.2533946, 0, 0, 0, 2.2533946, 0, -2.3504737e-07, 0.0036556919)
+transform = Transform3D(2.97, 0, 0, 0, 2.97, 0, 0, 0, 2.97, 0, 0, 0.0036556919)
 
 [node name="LibrarianNameplate" type="Label3D" parent="Librarian" unique_id=1926652305]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.17, 0)
 billboard = 1
 text = "Librarian"
 font_size = 34

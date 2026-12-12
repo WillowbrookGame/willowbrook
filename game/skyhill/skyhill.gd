@@ -115,7 +115,8 @@ var _cue: AudioStreamPlayer
 var _elapsed := 0.0
 var _town_visit := false
 var _presence: Node
-var _avatar_id := ""
+var _avatar_id := AVATARS.DEFAULT
+var _style := "-----"
 var _network_modal := false
 var _returning_to_town := false
 var _crash_elapsed := 0.0
@@ -147,12 +148,12 @@ var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
 func _ready() -> void:
-	var avatar := TOWN_LINK.take_arrival(get_tree())
-	_town_visit = not avatar.is_empty()
-	_avatar_id = avatar
-	var rider := AVATARS.instantiate(avatar)
-	$Glider/RiderAnchor.add_child(rider)
-	walker.equip(avatar)
+	var arrival := TOWN_LINK.take_arrival(get_tree())
+	_town_visit = not arrival.is_empty()
+	_avatar_id = arrival.get("avatar", AVATARS.DEFAULT)
+	_style = arrival.get("style", "-----")
+	glider.mount_rider(_avatar_id, _style)
+	walker.equip(_avatar_id, _style)
 	_instructor.setup(walker.get_parent(), hud)
 	_edge.setup(self)
 	_license = LICENSE.new(LICENSE.player_scope(get_tree(), OS.has_feature("web") and _town_visit))
@@ -210,10 +211,10 @@ func network_skyhill_pose() -> Dictionary:
 		var motion := walker.get_real_velocity()
 		return {"position":walker.global_position,"yaw":walker.body.global_rotation.y,
 			"moving":not seated and not _network_modal and not _app_unfocused and not _tab_hidden and Vector2(motion.x,motion.z).length_squared() > .0225,
-			"grounded":seated or walker.is_on_floor(),"rest":"sit" if seated else "","character":_avatar_id}
+			"grounded":seated or walker.is_on_floor(),"rest":"sit" if seated else "","character":_avatar_id,"style":_style}
 	return {"position":glider.global_position,"yaw":glider.rotation.y,
 		"moving":not _paused and not _network_modal and state in [State.FLYING,State.LANDING],
-		"grounded":state != State.FLYING,"glide":[glider.rotation.x,glider.rotation.z],"character":_avatar_id}
+		"grounded":state != State.FLYING,"glide":[glider.rotation.x,glider.rotation.z],"character":_avatar_id,"style":_style}
 
 func can_open_network_menu() -> bool:
 	return _walking_deck() and not _instructor.panel.visible and not _celebration.active and not _edge.active and not _returning_to_town and not _network_modal and not _tab_hidden and not _app_unfocused
@@ -508,7 +509,7 @@ func _enter_academy(fly_in: bool) -> void:
 	if _crossing_academy: return
 	_crossing_academy = true
 	var tree := get_tree()
-	tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"town":_town_visit,"cable_car":not fly_in,"fly_in":fly_in})
+	tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"style":_style,"town":_town_visit,"cable_car":not fly_in,"fly_in":fly_in})
 	if tree.change_scene_to_packed(ACADEMY_SCENE) != OK:
 		tree.remove_meta(ACADEMY_VISIT)
 		_crossing_academy = false
@@ -693,6 +694,7 @@ func _on_deck() -> void:
 	flight.reset(launch.global_position, launch.global_rotation.y)
 	walker.set_walking(true)
 	$Glider/RiderAnchor.hide()
+	$Glider/Harness.hide()
 	_glider_pose()
 	_camera_pose(1.0)
 	_set_hud(_flight_controls(), "Launch")
@@ -718,6 +720,7 @@ func _launch(lesson := -1) -> void:
 	_last_lift = null
 	walker.set_walking(false)
 	$Glider/RiderAnchor.show()
+	$Glider/Harness.show()
 	var from := _personal_drop() if lesson < 0 and not walker.can_mount() else {}
 	if from.is_empty():
 		flight.reset(launch.global_position + Vector3.UP * (1.0 if lesson == 0 else 0.0),launch.global_rotation.y)

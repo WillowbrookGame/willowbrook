@@ -29,12 +29,13 @@ for(const [file,{bytes,sha256}] of Object.entries(manifest.files)){
 }
 const fsPermissions=dir=>['--permission','--allow-fs-read='+dir,'--allow-fs-write='+dir];
 if(process.argv[2]!=='--relocated-fixture'){
+ assert.deepEqual(await readFile(join(standaloneRoot,'public/job-catalog.json')),await readFile(join(here,'../../progression/web_tasks.json')),'Run sync-job-catalog.mjs after editing the shared job catalog');
  const temp=await realpath(await mkdtemp(join(tmpdir(),'willowbrook-standalone-test-')));
  try{
   const source=resolve(here,'../../..');
   const project=join(temp,'relocated-project'),relBrowser='game/network/browser';
   // Copy only audited current server modules + DB-independent catalogs. No checkout, installs, exports, or data.
-  const code=['server.mjs','runtime_source.mjs','parent_desk_setup.mjs','test-standalone-runtime.mjs','standalone-runtime-manifest.json','hide_seek_geometry.json'];
+  const code=['server.mjs','runtime_source.mjs','parent_desk_setup.mjs','test-standalone-runtime.mjs','standalone-runtime-manifest.json','hide_seek_geometry.json','city_hall_route.json'];
   const imports=/^import\s.*?\sfrom '\.\/([^']+)'/gm;
   for(let i=0;i<code.length;i++){
    if(!code[i].endsWith('.mjs'))continue;
@@ -44,7 +45,7 @@ if(process.argv[2]!=='--relocated-fixture'){
   const files=[
    ...code.map(file=>relBrowser+'/'+file),
    ...Object.keys(manifest.files).map(file=>relBrowser+'/standalone-runtime/'+file),
-   'game/scavenger/spots.json','game/vehicles/side_driveways.json'
+   'game/scavenger/spots.json','game/vehicles/side_driveways.json','game/starlight/chart.json','game/bank/coin_rounds.json','game/park/mow_rules.json'
   ];
   for(const file of files){
    const target=join(project,file);
@@ -190,6 +191,29 @@ if(process.argv[2]!=='--relocated-fixture'){
   await wait(1250);
   await a.take(hasLift(s=>s[3]===4&&s[2]===0&&!s[4]&&s[5]===1));
   console.log('PASS Willow Bank: two real browser peers share both rides and empty call; doors only open after arrival');
+  const ride={mode:'riding',at:[0,.014,0],rot:[0,1,0],deck:[0,0,2],trick:1,weight:.8,invert:0,speed:12,steer:.3,balance:0,push:false,air:true,switched:false,grind:false};
+  const drop={mode:'dropped',at:[8,.5,-11],rot:[0,Math.fround(Math.PI),.2]};
+  a.send({...move('skatepark',8,-12),skate:ride});b.send(move('skatepark',2,-9));
+  const riding=await b.take(m=>m.type==='world'&&m.zone==='skatepark'&&m.players.some(p=>p.id===a.welcome.id&&p.skate?.trick===1));
+  assert.deepEqual(riding.players.find(p=>p.id===a.welcome.id).skate,ride);
+  assert.ok(riding.presence.some(p=>p.alias===seeds[0].username&&p.place==='At the skate park'));
+  a.send({...move('skatepark',8,-12),skate:drop});
+  const dropped=await b.take(m=>m.type==='world'&&m.players.some(p=>p.id===a.welcome.id&&p.skate?.mode==='dropped'));
+  assert.deepEqual(dropped.players.find(p=>p.id===a.welcome.id).skate,drop);
+  // Bob cannot act on Alice's cosmetic replica.
+  b.send({type:'skatePickup',owner:a.welcome.id});
+  await b.take(m=>m.type==='world'&&m.players.some(p=>p.id===a.welcome.id&&p.skate?.mode==='dropped'));
+  a.send(move('skatepark',9,-12));
+  await b.take(m=>m.type==='world'&&m.players.some(p=>p.id===a.welcome.id&&p.x===9&&!p.skate));
+  a.send({...move('town',19,49),skate:ride});
+  await b.take(m=>m.type==='world'&&m.zone==='skatepark'&&!m.players.length&&m.presence.some(p=>p.alias===seeds[0].username&&p.place==='In town'));
+  b.send(move('town',4,12));
+  await b.take(m=>m.type==='world'&&m.zone==='town'&&m.players.some(p=>p.id===a.welcome.id&&p.skate?.mode==='riding'));
+  a.send({...move('town',20,48),skate:{...ride,at:[0,7,0]}});
+  await b.take(m=>m.type==='world'&&m.players.some(p=>p.id===a.welcome.id&&p.z===48&&!p.skate));
+  a.send({...move('beach',8,-12),skate:drop});b.send(move('beach',2,-9));
+  await b.take(m=>m.type==='world'&&m.zone==='beach'&&m.players.some(p=>p.id===a.welcome.id&&!p.skate));
+  console.log('PASS two browser protocol peers: skate park and Town, riding/tricks, drop, owner cleanup, and zone isolation');
   a.send(move('town',20,49));
   a.send({type:'progress',action:'tendGarden'});
   assert.equal((await a.take(m=>m.type==='progress'&&m.ok)).stars,2);

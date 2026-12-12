@@ -228,7 +228,25 @@ func check_ground_shadow(level: Node3D) -> void:
 	check(not shadow.visible, "Don't draw a shadow when there is no ground")
 	level._on_deck()
 
+func check_pilots() -> void:
+	const AV := preload("res://game/avatars/catalog.gd")
+	const GLIDER := preload("res://game/skyhill/glider_view.tscn")
+	for id: String in AV.WARDROBE.BOOK.data.characters:
+		var glider := GLIDER.instantiate() as Node3D
+		root.add_child(glider)
+		glider.rotation = Vector3(.12, .85, -.45)
+		var rider: Node3D = glider.mount_rider(id, "050321")
+		check(rider.get_meta("player_look","") == AV.player_look(id) and rider.get_meta("style","") == "050321", id + " pilot lost the selected outfit")
+		var rig := rider.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
+		for side in ["left", "right"]:
+			var wrist := rig.get_bone_global_pose(rig.find_bone("wrist-" + side))
+			var palm := glider.to_local(rig.to_global(wrist * (Vector3.UP * .019)))
+			var grip := Vector3(-.28 if side == "left" else .28, -.654, -.266)
+			check(palm.distance_to(grip) < .015, id + " " + side + " hand misses the control bar")
+		glider.free()
+
 func _run() -> void:
+	check_pilots()
 	var level := SKYHILL.instantiate()
 	root.add_child(level)
 	level.set_physics_process(false)

@@ -212,6 +212,7 @@ func run() -> void:
 		quit(maxi(errors, 1))
 		return
 	var celebration = scene._celebration
+	check(celebration.jointed and celebration.grip_bone == celebration.skeleton.find_bone("wrist-right"), "The license uses the pilot's wrist")
 	var first_y: float = celebration.card.global_position.y
 	for frame in 104:
 		scene._process(DT)
@@ -258,4 +259,6 @@ func run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(item))
 	if errors == 0:
 		print("PASS: launch gate, all three tests, retry/next, reload, one-time license raise")
+	scene.queue_free()
+	await create_timer(.25).timeout
 	quit(errors)

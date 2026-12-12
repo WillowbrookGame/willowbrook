@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync} from 'node:fs';
+import {mkdtempSync,writeFileSync} from 'node:fs';
 import {once} from 'node:events';
 import WebSocket from './standalone-runtime/vendor/ws/index.js';
 import {startLocalServer} from './server.mjs';
@@ -48,6 +48,8 @@ const first=await startLocalServer({port:0,accountsDir:previewDir,seedAccounts:[
 await first.close();
 const previewWallet=makeStore(join(previewDir,'preview-accounts-v1.json'));
 previewWallet.state.profiles.wire_pilot.stars=300;
+previewWallet.state.profiles.wire_pilot.character='female-aria';
+previewWallet.state.profiles.wire_pilot.wardrobe={style:'---3-',purchases:{'33':'shop-bear'},revision:1};
 previewWallet.save();
 const relay=await startLocalServer({port:0,accountsDir:previewDir});
 const origin='http://127.0.0.1:'+relay.address.port;
@@ -74,6 +76,9 @@ try{
  assert.equal(receipt.ok,true,receipt.text);
  assert.equal(receipt.stars,240);
  assert.deepEqual(receipt.flightGear,['hang_glider']);
+ assert.equal(receipt.wardrobe.character,'female-aria');
+ assert.equal(receipt.wardrobe.style,'---3-');
+ if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(receipt),{flag:'wx'});
 }finally{
  socket.close();
  await relay.close();

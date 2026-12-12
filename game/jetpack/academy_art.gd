@@ -1,6 +1,7 @@
 extends RefCounted
 ## Blender visual scenes with independent collision and procedural HUD/VFX.
 
+const WARDROBE := preload("res://game/avatars/wardrobe_mesh.gd")
 const INK := Color("#20394e")
 const ICE := Color("#9dfff3")
 const HANGAR := preload("res://game/jetpack/art/research-hangar.glb")
@@ -158,6 +159,14 @@ static func worn_pack(figure: Node3D) -> Node3D:
 	var height := neck.y-first.origin.y
 	# Give the twin thrusters more presence without raising the top into the head.
 	var size := Vector3(1.35,1.23,1.30)*(height*1.21)
+	# Fit to the shirt even if this pilot normally wears a backpack. The
+	# Academy binds the Body parent, while Town binds the model directly.
+	var pilot := figure if figure.has_meta("player_look") else figure.get_child(0) as Node3D
+	var mesh := figure.find_child("Walker-mesh",true,false) as MeshInstance3D
+	var everyday: Mesh
+	if mesh != null and pilot.has_meta("player_look"):
+		everyday = mesh.mesh
+		WARDROBE.apply(pilot, pilot.get_meta("style", WARDROBE.ORIGINAL), false, false, true)
 	var back := _torso_back(figure,skeleton,first.origin,height)
 	var fit := Transform3D(Basis.IDENTITY.scaled(size),
 		Vector3(first.origin.x,neck.y-height*.12-1.27*size.y,back+size.z*.175))
@@ -167,10 +176,15 @@ static func worn_pack(figure: Node3D) -> Node3D:
 	skeleton.add_child(socket)
 	var gear := pack(socket)
 	gear.transform = first.affine_inverse()*fit
+	if everyday != null:
+		var flying := mesh.mesh
+		gear.visibility_changed.connect(func():
+			mesh.mesh = flying if gear.visible else everyday
+		)
 	return gear
 
 static func _torso_back(figure: Node3D, skeleton: Skeleton3D, hip: Vector3, height: float) -> float:
-	# Fit against the mesh, not the hip joint. The Kenney bodies' back
+	# Fit against the mesh, not the hip joint. The pilots' back
 	# surfaces vary by costume, and the hip itself is far inside the body.
 	var skin := PackedVector3Array()
 	var to_rig := skeleton.global_transform.affine_inverse()

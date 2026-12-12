@@ -27,7 +27,7 @@ export async function validatePreviewDirectory({accountsDir,source,projectRoot=n
  return target;
 }
 
-export async function openPreviewAccounts({accountsDir,source,projectRoot=null,site,makeStore,seeds=[],allowEmpty=false,parentDeskEnabled=false}){
+export async function openPreviewAccounts({accountsDir,source,projectRoot=null,site,makeStore,seeds=[],seedLimit=16,allowEmpty=false,parentDeskEnabled=false}){
  const locations={accountsDir,source,projectRoot,site};
  const target=await validatePreviewDirectory(locations);
  await mkdir(target,{recursive:true});
@@ -44,7 +44,7 @@ export async function openPreviewAccounts({accountsDir,source,projectRoot=null,s
  }
  const file=join(dir,'preview-accounts-v1.json');
  const store=makeStore(file);
- if(!Array.isArray(seeds)||seeds.length>16)throw Error('Invalid disposable account seed list.');
+ if(!Array.isArray(seeds)||seeds.length>seedLimit||!Number.isSafeInteger(seedLimit)||seedLimit<1||seedLimit>64)throw Error('Invalid disposable account seed list.');
  if(seeds.length&&!Object.keys(store.state.profiles).length){
   const names=new Set();
   for(const seed of seeds){

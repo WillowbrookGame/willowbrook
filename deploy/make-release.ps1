@@ -1,10 +1,27 @@
 param(
   [Parameter(Mandatory)][string] $Godot,
   [Parameter(Mandatory)][string] $Out,
-  [string] $Revision = 'HEAD'
+  [string] $Revision = 'HEAD',
+  [switch] $RequireFamilyVoice,
+  [string] $VoiceSdkSource,
+  [switch] $VoiceSdkSourceIsExport,
+  [string] $VoiceSmokePlaywright,
+  [string] $VoiceSmokeRelay,
+  [string] $VoiceSmokeChromium
 )
 
 $ErrorActionPreference = 'Stop'
+if ($RequireFamilyVoice -and !$VoiceSdkSource) { throw 'A voice-enabled release requires -VoiceSdkSource.' }
+if ($VoiceSdkSourceIsExport -and !$VoiceSdkSource) { throw 'Pass the prior web export as -VoiceSdkSource.' }
+if ($VoiceSdkSource) { $VoiceSdkSource = (Resolve-Path -LiteralPath $VoiceSdkSource).Path }
+if ($RequireFamilyVoice) {
+  if (!$VoiceSmokePlaywright -or !$VoiceSmokeRelay -or !$VoiceSmokeChromium) {
+    throw 'A voice-enabled release requires -VoiceSmokePlaywright, -VoiceSmokeRelay and -VoiceSmokeChromium for the isolated browser test.'
+  }
+  $VoiceSmokePlaywright = (Resolve-Path -LiteralPath $VoiceSmokePlaywright).Path
+  $VoiceSmokeRelay = (Resolve-Path -LiteralPath $VoiceSmokeRelay).Path
+  $VoiceSmokeChromium = (Resolve-Path -LiteralPath $VoiceSmokeChromium).Path
+}
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $godotExe = (Resolve-Path -LiteralPath $Godot).Path
 $outFile = [IO.Path]::GetFullPath($Out)
@@ -41,6 +58,16 @@ try {
   }
   foreach ($held in @('arcade-survivors-template.js','arcade-survivors-template.css','arcade-cosmic-breakout.js','assets/arcade-survivors','assets/cosmic-breakout')) {
     if (Test-Path -LiteralPath (Join-Path $export ('web-arcade/' + $held))) { throw "Excluded arcade content present: $held" }
+  }
+  if ($VoiceSdkSource) {
+    $voiceArgs = @((Join-Path $release 'browser-preview/stage-voice-sdk.mjs'), $VoiceSdkSource, $export)
+    if ($VoiceSdkSourceIsExport) { $voiceArgs += '--from-verified-export' }
+    & node @voiceArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Voice SDK staging or release verification failed.' }
+  }
+  if ($RequireFamilyVoice) {
+    & node (Join-Path $release 'game/network/browser/test_family_voice_media.mjs') $export $VoiceSmokePlaywright $VoiceSmokeRelay $VoiceSmokeChromium
+    if ($LASTEXITCODE -ne 0) { throw 'Isolated browser voice join/leave failed; no release archive written.' }
   }
   Move-Item -LiteralPath $export -Destination (Join-Path $release 'web-export')
   [IO.File]::WriteAllText((Join-Path $release 'BUILD-REVISION'),$sha+$lf,$utf8)

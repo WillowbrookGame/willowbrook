@@ -10,7 +10,6 @@ var _edit_rooms := 1
 var _edit_pieces: Array = []
 var _edit_indices: Array[int] = []
 var _edit_supports: Array[Dictionary] = []
-var _edit_choices: OptionButton
 var _edit_surfaces: OptionButton
 var _edit_hint: Label
 var _edit_apply: Button
@@ -39,89 +38,227 @@ func bounds() -> Vector2:
 func _near_exit() -> bool:
 	return absf(player.position.x)<1.25 and player.position.z>=4.0
 
+const DOCK := preload("res://game/home/workshop_dock.gd")
+const OUTFITS := "res://game/wearables/wardrobe.gd"
+const STARTER := {"wardrobe":1,"sofa":1,"chair":2,"table":1,"bed":1,"lamp":1,"plant":1,"books":1,"rug":1}
+const PAPER_CATALOG := preload("res://game/network/browser/wallpaper_catalog.json")
+const WALLS := PAPER_CATALOG.data
+var _dock: DOCK
+var _tab := "Furniture"
+var _paper := ""
+var _seen_walls: Array = []
+var _workshop: Dictionary = {}
+var _hidden_labels: Array[Label] = []
+var _choice := -1
+
+
+func _snapshot() -> Dictionary:
+	var p := super._snapshot()
+	var account := _account()
+	if not _visiting() and account!=null and account.has_method("room_workshop"):
+		p.roomWorkshop = account.room_workshop()
+	return p
+
+
+func guest_walls(patterns: Array) -> void:
+	if _visiting() and patterns != _seen_walls:
+		_seen_walls = patterns.duplicate()
+		(art as HOME_ART).finish_walls(patterns)
+
+
+func interaction_prompt() -> String:
+	var prompt := super.interaction_prompt()
+	if is_modal_open() or _visiting() or not is_instance_valid(player) or player.position.y>1.3: return prompt
+	if prompt not in ["","Decorate your home","Sit down","Lie down"]: return prompt
+	var room := floori((player.position.x+6.)/12.)
+	for row: Dictionary in _snapshot().get("furniture",[]):
+		if row.get("kind")!="wardrobe" or not row.has("x") or int(row.get("room",-1))!=room: continue
+		if Vector2(player.position.x-room*12.,player.position.z).distance_to(Vector2(row.x,row.z))<=2.35:
+			return "Change clothes"
+	return prompt
+
+
+func _interact_room_specific(prompt: String) -> bool:
+	if prompt!="Change clothes" or _visiting() or interaction_prompt()!=prompt: return false
+	if ResourceLoader.exists(OUTFITS):
+		var bridge = load(OUTFITS)
+		bridge.open(self)
+	else:
+		feedback("Outfit changing is not installed in this preview.")
+	return true
+
+
+func _home_menu(reset := true) -> void:
+	if _visiting(): return
+	super._home_menu(reset)
+	_room_window.visible = _tab=="Home"
+	heading.text = "Home & garden"
+	body.text = "Care for pets, manage your door and improve your yard."
+	_room_scroll.custom_minimum_size.x = minf(510., get_viewport().get_visible_rect().size.x-64.)
+
+
+func _on_furniture_result(ok: bool, message: String) -> void:
+	if ok:
+		(art as HOME_ART).finish_walls(_snapshot().get("roomWorkshop",{}).get("walls",[]))
+	super._on_furniture_result(ok,message)
+
+
+func feedback(message: String) -> void:
+	super.feedback(message)
+	if is_instance_valid(_dock) and _tab!="Home": _dock.hint.text = message
+
+
+func _workshop_action(operation: String) -> void:
+	if _visiting() or not _editing_furniture(): return
+	if operation not in ["unpack","paperApply"]: return
+	if operation=="paperApply" and _paper not in _workshop.owned: return
+	if operation=="unpack": _editor_key="packed:wardrobe"
+	if _account()!=null:
+		_send_furniture(operation,{} if operation=="unpack" else {"room":_edit_room,"paper":_paper})
+		return
+	var p := _snapshot()
+	var state := _workshop.duplicate(true)
+	match operation:
+		"unpack":
+			if state.kit: return
+			for kind: String in STARTER: _add_stock(p.furniture,kind,STARTER[kind])
+			state.kit = true
+		"paperApply":
+			state.walls[_edit_room] = _paper
+	p.roomWorkshop = state
+	if _commit(p,"Saved."):
+		_home_menu(false)
+
+
+func _select_paper(key: String) -> void:
+	_paper = key
+	var preview: Array = _workshop.walls.duplicate()
+	preview[_edit_room] = key
+	(art as HOME_ART).finish_walls(preview)
+	var owned: bool = key in _workshop.owned
+	var current: bool = _workshop.walls[_edit_room]==key
+	_dock.highlight(WALLS.keys().find(key))
+	_edit_hint.text = "Already on these walls." if current else "Yours to reuse in any room." if owned else "Preview only. Buy at the General Store."
+	_edit_apply.text = "On walls" if current else "Apply" if owned else "Not owned"
+	_edit_apply.disabled = current or not owned
+
+
+func _tab_changed(which: String) -> void:
+	if _tab == which: return
+	_tab = which
+	_edit_pointer = -1
+	_home_menu(false)
+
+
+func _cycle(direction: int) -> void:
+	if _tab=="Wallpaper":
+		_select_paper(WALLS.keys()[posmod(WALLS.keys().find(_paper)+direction,WALLS.size())])
+	elif _tab=="Furniture" and not _edit_indices.is_empty():
+		_choose_furniture(posmod(_choice+direction,_edit_indices.size()))
+
+
+func _rotate() -> void:
+	if _tab!="Furniture" or _choice<0: return
+	_edit_turn = posmod(_edit_turn + 1, 4)
+	_edit_at = HOUSING_PLACEMENT.snap_inside(_edit_at,_edit_piece().kind,_edit_turn)
+	_refresh_furniture_preview()
+
+
 func _build_furniture_editor(p: Dictionary) -> void:
+	if is_instance_valid(_dock):
+		_dock.hide()
+		_dock.queue_free()
+	_dock = DOCK.new()
+	hud.add_child(_dock)
+	_dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	balance.hide()
+	notice.hide()
 	var old_key := _editor_key
 	var old_at := _edit_at
 	var old_turn := _edit_turn
-	var preserve := not _editor_key.is_empty()
+	_workshop = {"kit":false,"owned":["linen"],"walls":["linen","linen","linen"]}
+	_workshop.merge(p.get("roomWorkshop",{}),true)
 	_edit_pieces = p.get("furniture",[])
 	_edit_rooms = HOUSING_PLACEMENT.room_count(p)
-	var local_player := art.to_local(player.global_position)
-	_edit_room = clampi(floori((local_player.x + HOUSING_PLACEMENT.ROOM_STRIDE * .5) / HOUSING_PLACEMENT.ROOM_STRIDE), 0, _edit_rooms - 1)
+	_edit_room = clampi(floori((art.to_local(player.global_position).x + 6.) / 12.), 0, _edit_rooms - 1)
 	_edit_indices.clear()
-	_edit_choices = OptionButton.new()
-	_edit_choices.name = "FurnitureChoice"
-	_edit_choices.fit_to_longest_item = false
-	_edit_choices.get_popup().add_theme_constant_override("v_separation", 18)
-	_edit_choices.custom_minimum_size.y = 68
-	for i in range(_edit_pieces.size()):
+	_choice = -1
+	_edit_hint = _dock.hint
+	(art as HOME_ART).selection("")
+	(art as HOME_ART).finish_walls(_workshop.walls)
+	_dock.title.text = "  Room %d / %d  " % [_edit_room+1,_edit_rooms]
+	for which: String in ["Furniture","Wallpaper","Home"]:
+		var tab_button := _editor_button(_dock.bar,which,_tab_changed.bind(which))
+		if _tab==which: tab_button.add_theme_color_override("font_color",DOCK.GOLD)
+	_editor_button(_dock.bar,"Done",close_modal)
+	var controls := _dock.camera_controls
+	_editor_button(controls,"View <",func(): _decorator.turn(PI*.25))
+	_editor_button(controls,"View >",func(): _decorator.turn(-PI*.25))
+	_editor_button(controls,"+",func(): _decorator.zoom_by(.88))
+	_editor_button(controls,"-",func(): _decorator.zoom_by(1./.88))
+	controls.visible = _tab!="Home"
+	_dock.stage.visible = _tab!="Home"
+	if _tab=="Home": return
+	_editor_button(_dock.tools,"<",_cycle.bind(-1))
+	_editor_button(_dock.tools,">",_cycle.bind(1))
+	if _tab=="Wallpaper":
+		for key: String in WALLS:
+			var data: Array = WALLS[key]
+			var detail := "On walls" if _workshop.walls[_edit_room]==key else "Owned" if key in _workshop.owned else "At the store"
+			_dock.add_card(key,data[0],detail,_select_paper.bind(key))
+		_edit_apply = _editor_button(_dock.tools,"Apply",_workshop_action.bind("paperApply"))
+		_select_paper(_paper if _paper in WALLS else _workshop.walls[_edit_room])
+		return
+	if not _workshop.kit:
+		_editor_button(_dock.tools,"Unpack free set",_workshop_action.bind("unpack"))
+		for kind: String in STARTER:
+			if _edit_pieces.is_empty(): _dock.add_card(kind,DATA.data.furnitureCatalog[kind].name,"Welcome gift",_workshop_action.bind("unpack"))
+	var kept := -1
+	for i in _edit_pieces.size():
 		var piece: Dictionary = _edit_pieces[i]
 		var kind := str(piece.get("kind", ""))
 		var spec: Dictionary = DATA.data.furnitureCatalog.get(kind, {})
-		if spec.is_empty(): continue
-		if piece.has("x") and int(piece.get("room", -1)) != _edit_room: continue
+		if spec.is_empty() or (piece.has("x") and int(piece.get("room", -1)) != _edit_room): continue
+		if _furniture_key(piece) == old_key: kept = _edit_indices.size()
+		_dock.add_card(kind,spec.name,"In room" if piece.has("x") else "%d in storage" % int(piece.get("quantity",1)),_choose_furniture.bind(_edit_indices.size()))
 		_edit_indices.append(i)
-		_edit_choices.add_item(("Placed: %s" % spec.name) if piece.has("x") else ("Packed: %s x %d" % [spec.name, int(piece.get("quantity", 1))]))
-	_label("Room %d of %d. Walk into another room to decorate it." % [_edit_room + 1, _edit_rooms])
-	var tools := HFlowContainer.new()
-	fields.add_child(tools)
-	_editor_button(tools, "View left", func(): _decorator.turn(PI / 4.0))
-	_editor_button(tools, "View right", func(): _decorator.turn(-PI / 4.0))
-	_editor_button(tools, "Zoom in", func(): _decorator.zoom_by(.88))
-	_editor_button(tools, "Zoom out", func(): _decorator.zoom_by(1.0 / .88))
-	var camera_mode := _editor_button(tools, "Drag to orbit", func(): pass)
-	camera_mode.toggle_mode = true
-	camera_mode.set_pressed_no_signal(_edit_orbit)
-	camera_mode.toggled.connect(func(on: bool): _edit_orbit = on)
 	if _edit_indices.is_empty():
-		_edit_choices.free()
-		_edit_choices = null
 		_editor_key = ""
-		_label("No furniture in this room or in storage. The Town Store sells furnishings.")
+		_edit_hint.text = "Unpack your wardrobe and nine more pieces." if not _workshop.kit else "Visit the General Store for furniture."
 		return
-	fields.add_child(_edit_choices)
 	_edit_surfaces = OptionButton.new()
 	_edit_surfaces.name = "FurnitureSurface"
 	_edit_surfaces.fit_to_longest_item = false
 	_edit_surfaces.get_popup().add_theme_constant_override("v_separation", 18)
-	_edit_surfaces.custom_minimum_size.y = 68
-	fields.add_child(_edit_surfaces)
-	_editor_button(tools, "Rotate item", func():
-		_edit_turn = posmod(_edit_turn + 1, 4)
-		_refresh_furniture_preview()
-	)
-	_edit_hint = _label("")
-	_edit_hint.name = "PlacementPreviewStatus"
-	_edit_apply = _editor_button(_edit_commands, "Place furniture", _apply_furniture_edit)
+	_edit_surfaces.custom_minimum_size = Vector2(146,44)
+	_dock.tools.add_child(_edit_surfaces)
+	_editor_button(_dock.tools,"Rotate",_rotate)
+	_edit_pack = _editor_button(_dock.tools, "Put away", func(): _pack_furniture(_edit_indices[_choice]))
+	_edit_apply = _editor_button(_dock.tools, "Place", _apply_furniture_edit)
 	_edit_apply.name = "ConfirmFurniturePlacement"
-	_edit_pack = _editor_button(_edit_commands, "Pack away", func(): _pack_furniture(_edit_indices[_edit_choices.selected]))
-	_edit_choices.item_selected.connect(func(option: int): _choose_furniture(option))
-	_edit_surfaces.item_selected.connect(func(_option: int):
-		var support := _edit_support()
-		if not support.is_empty():
-			var base: Dictionary = _edit_pieces[support.index]
-			var surface: Dictionary = support.surface
-			var turn := int(base.rotation)
-			var at := Vector2(float(surface.x), float(surface.z)).rotated(-turn * PI / 2.0)
-			_edit_turn = turn
-			_edit_at = Vector2(float(base.x), float(base.z)) + at
-			_edit_at = _edit_at.snapped(Vector2(.25, .25))
-		_refresh_furniture_preview()
-	)
-	var kept := -1
-	var first_packed := -1
-	for option in range(_edit_indices.size()):
-		var row: Dictionary = _edit_pieces[_edit_indices[option]]
-		if not row.has("x") and first_packed < 0: first_packed = option
-		if _furniture_key(row) == old_key: kept = option
-	var option := kept if kept >= 0 else maxi(0, first_packed)
-	_choose_furniture(option, preserve and kept >= 0, old_at, old_turn)
+	_edit_apply.add_theme_color_override("font_color",DOCK.GOLD)
+	_edit_surfaces.item_selected.connect(_choose_surface)
+	_choose_furniture(maxi(0,kept),kept>=0 and old_at!=Vector2.ZERO,old_at,old_turn)
+
+
+func _choose_surface(option: int) -> void:
+	_edit_surfaces.select(option)
+	var support := _edit_support()
+	if not support.is_empty():
+		var base: Dictionary = _edit_pieces[support.index]
+		var surface: Dictionary = support.surface
+		var turn := int(base.rotation)
+		var at := Vector2(float(surface.x), float(surface.z)).rotated(-turn * PI / 2.0)
+		_edit_turn = turn
+		_edit_at = HOUSING_PLACEMENT.snap_inside(Vector2(float(base.x),float(base.z))+at,_edit_piece().kind,turn)
+	_refresh_furniture_preview()
 
 
 func _editor_button(parent: Control, title: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
-	button.custom_minimum_size = Vector2(68, 68)
+	button.custom_minimum_size = Vector2(44, 44)
+	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(callback)
 	parent.add_child(button)
 	return button
@@ -132,12 +269,13 @@ func _furniture_key(piece: Dictionary) -> String:
 
 
 func _edit_piece() -> Dictionary:
-	if not is_instance_valid(_edit_choices) or _edit_choices.selected < 0: return {}
-	return _edit_pieces[_edit_indices[_edit_choices.selected]]
+	if _choice < 0: return {}
+	return _edit_pieces[_edit_indices[_choice]]
 
 
 func _choose_furniture(option: int, preserve := false, at := Vector2.ZERO, turns := 0) -> void:
-	_edit_choices.select(option)
+	_choice = option
+	_dock.highlight(_choice)
 	var piece := _edit_piece()
 	_editor_key = _furniture_key(piece)
 	var moving := piece.has("x")
@@ -157,14 +295,14 @@ func _choose_furniture(option: int, preserve := false, at := Vector2.ZERO, turns
 					_edit_surfaces.select(_edit_supports.size()-1)
 	_edit_surfaces.visible = _edit_supports.size() > 1
 	_edit_pack.visible = moving
-	_edit_apply.text = "Save move" if moving else "Place furniture"
+	_edit_apply.text = "Save move" if moving else "Place"
 	if not moving and not str(_edit_candidate(_edit_at).error).is_empty():
 		# Prefer the last working spot, then a nearby clear square. Do not save until confirmed.
 		var offsets := [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN,Vector2(1,1),Vector2(1,-1),Vector2(-1,1),Vector2(-1,-1)]
 		var found := false
 		for step in range(1, 21):
 			for delta: Vector2 in offsets:
-				var next := _edit_at + delta * step * .25
+				var next := HOUSING_PLACEMENT.snap_inside(_edit_at + delta * step * .25,piece.kind,_edit_turn)
 				if str(_edit_candidate(next).error).is_empty():
 					_edit_at = next
 					found = true
@@ -203,7 +341,11 @@ func _refresh_furniture_preview() -> void:
 	var result := _edit_candidate(_edit_at)
 	var ready: bool = str(result.error).is_empty()
 	_edit_apply.disabled = not ready
-	_edit_hint.text = "Green preview: ready to save." if ready else str(result.error)
+	_edit_hint.text = "%s  /  Drag to move. Tap Place to save." % DATA.data.furnitureCatalog[_edit_piece().kind].name if ready else str(result.error)
+	if ready and _edit_piece().has("x"): _edit_hint.text = "Drag to move. Tap another piece to select it."
+	if ready and _edit_piece().kind=="wardrobe": _edit_hint.text = "Place the wardrobe, then walk up to change clothes."
+	_edit_hint.add_theme_color_override("font_color",Color("fffaf0") if ready else Color("ffb6a2"))
+	(art as HOME_ART).selection(str(_edit_piece().get("id","")))
 	art.show_placement_ghost(result.item,ready)
 
 
@@ -214,7 +356,7 @@ func _apply_furniture_edit() -> void:
 	if not str(result.error).is_empty():
 		feedback(result.error)
 		return
-	var index := _edit_indices[_edit_choices.selected]
+	var index := _edit_indices[_choice]
 	if not piece.has("x"):
 		_place_furniture(index,_edit_room,_edit_at.x,_edit_at.y,_edit_turn,_edit_support())
 		return
@@ -240,6 +382,11 @@ func _setup_home_editor(profile: Dictionary) -> void:
 	if not is_instance_valid(_decorator):
 		_decorator = EDIT_CAMERA.new()
 		art.add_child(_decorator)
+		_decorator.view_changed.connect((art as HOME_ART).cutaway)
+	for child in hud.get_children():
+		if child is Label and child.visible and child!=balance and child!=notice:
+			child.hide()
+			_hidden_labels.append(child)
 	_decorator.start(get_viewport())
 	_build_furniture_editor(profile)
 	_layout_room_panel()
@@ -249,35 +396,84 @@ func _close_home_editor() -> void:
 	_editor_key = ""
 	_edit_pointer = -1
 	_edit_orbit = false
+	(art as HOME_ART).selection("")
+	(art as HOME_ART).cutaway(-1,0.0)
+	(art as HOME_ART).finish_walls(_snapshot().get("roomWorkshop",{}).get("walls",[]))
+	_room_window.show()
+	for label in _hidden_labels:
+		if is_instance_valid(label): label.show()
+	_hidden_labels.clear()
+	balance.show()
+	notice.show()
+	_choice = -1
+	_tab = "Furniture"
+	_paper = ""
+	if is_instance_valid(_dock):
+		_dock.hide()
+		_dock.queue_free()
+		_dock = null
 	if is_instance_valid(_decorator):
 		_decorator.stop()
-		_decorator.yaw = 0.0
+		_decorator.yaw = -.32
 		_decorator.zoom = 1.0
 
 
 func _layout_home_editor(viewport_size: Vector2) -> void:
-	if not is_instance_valid(_decorator): return
+	if not is_instance_valid(_decorator) or not is_instance_valid(_dock): return
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_edit_pointer = -1
-	var landscape := viewport_size.x >= viewport_size.y * 1.18
-	var clear := Rect2(Vector2.ZERO,viewport_size)
-	if landscape:
-		var left := minf(viewport_size.x * .48,maxf(360.0,viewport_size.x * .34))
-		panel.offset_right = left - viewport_size.x
-		_room_scroll.custom_minimum_size = Vector2(left - 58.0,clampf(viewport_size.y * .53,150.0,460.0))
-		clear.position.x = left
-		clear.size.x -= left
-	else:
-		var top := viewport_size.y * .51
-		panel.offset_top = top
-		_room_scroll.custom_minimum_size = Vector2(minf(560.0,viewport_size.x - 58.0),clampf(viewport_size.y * .19,126.0,300.0))
-		clear.size.y = top
-	_decorator.frame_room(_edit_room,viewport_size,clear)
+	_decorator.frame_room(_edit_room,viewport_size,_dock.layout(viewport_size))
+
+
+func _command(key: int) -> bool:
+	if key==JOY_BUTTON_B:
+		close_modal()
+		return true
+	if key==JOY_BUTTON_Y:
+		_tab_changed("Wallpaper" if _tab=="Furniture" else "Furniture")
+		return true
+	if _tab=="Home": return false
+	match key:
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			_cycle(-1 if key==JOY_BUTTON_LEFT_SHOULDER else 1)
+		JOY_BUTTON_X: _rotate()
+		JOY_BUTTON_A:
+			if _tab=="Furniture" and not _workshop.kit:
+				_workshop_action("unpack")
+			elif is_instance_valid(_edit_apply) and not _edit_apply.disabled: _edit_apply.pressed.emit()
+		JOY_BUTTON_LEFT_STICK:
+			if _tab=="Furniture" and _edit_piece().has("x"): _edit_pack.pressed.emit()
+		JOY_BUTTON_RIGHT_STICK:
+			if _tab=="Furniture" and _choice>=0 and _edit_supports.size()>1:
+				_choose_surface(posmod(_edit_surfaces.selected+1,_edit_supports.size()))
+		JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
+			if _tab=="Wallpaper":
+				_cycle(-1 if key in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_LEFT] else 1)
+			elif _choice>=0:
+				var direction := Vector2.RIGHT
+				if key==JOY_BUTTON_DPAD_UP: direction = Vector2.UP
+				if key==JOY_BUTTON_DPAD_DOWN: direction = Vector2.DOWN
+				if key==JOY_BUTTON_DPAD_LEFT: direction = Vector2.LEFT
+				direction = direction.rotated(-_decorator.yaw).round()
+				_edit_at = HOUSING_PLACEMENT.snap_inside(_edit_at+direction*.25,_edit_piece().kind,_edit_turn)
+				_refresh_furniture_preview()
+		_: return false
+	return true
 
 
 func _input(event: InputEvent) -> void:
-	# Once a drag starts, finish it even if the pointer travels over the menu.
-	if not _editing_furniture() or _edit_pointer == -1: return
+	if not _editing_furniture(): return
+	if event is InputEventJoypadButton and event.pressed and _command(event.button_index):
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and _tab!="Home":
+		var keys := {KEY_LEFT:JOY_BUTTON_DPAD_LEFT,KEY_RIGHT:JOY_BUTTON_DPAD_RIGHT,KEY_UP:JOY_BUTTON_DPAD_UP,KEY_DOWN:JOY_BUTTON_DPAD_DOWN,KEY_R:JOY_BUTTON_X,KEY_ENTER:JOY_BUTTON_A,KEY_BRACKETLEFT:JOY_BUTTON_LEFT_SHOULDER,KEY_BRACKETRIGHT:JOY_BUTTON_RIGHT_SHOULDER}
+		if keys.has(event.keycode) and (not event.echo or event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]):
+			if _command(keys[event.keycode]):
+				get_viewport().set_input_as_handled()
+				return
+	# Finish a drag even if the pointer travels over the dock.
+	if _edit_pointer == -1: return
 	if event is InputEventScreenDrag and event.index == _edit_pointer:
 		_drag_in_room(event.position, event.relative)
 	elif event is InputEventScreenTouch and event.index == _edit_pointer:
@@ -291,14 +487,14 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _editing_furniture() or _edit_pointer != -1: return
+	if not _editing_furniture() or _edit_pointer != -1 or _tab=="Home": return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		close_modal()
 	elif event is InputEventScreenTouch and event.pressed and not event.canceled:
 		if not _start_room_drag(event.position,event.index,_edit_orbit): return
 	elif event is InputEventMouseButton and event.pressed and event.device != -1:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			if _room_window.get_global_rect().has_point(event.position): return
+			if _dock.over_bar(event.position): return
 			_decorator.zoom_by(.90 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0/.90)
 		elif event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
 			_edit_mouse_button = event.button_index
@@ -313,18 +509,17 @@ func _editing_furniture() -> bool:
 
 
 func _start_room_drag(at: Vector2, finger: int, orbit: bool) -> bool:
-	if _room_window.get_global_rect().has_point(at): return false
+	if _dock.over_bar(at): return false
+	orbit = orbit or _tab=="Wallpaper" or _choice<0
 	var hit := ""
 	var preview_hit := false
 	if not orbit and not _edit_piece().is_empty():
 		# A press on a placed object picks it up. A press on empty space moves
 		# the current preview. Neither action writes to the save.
 		var item := _edit_piece()
-		hit = _decorator.pick_item(at,_edit_pieces)
+		hit = _decorator.pick_item(at,_edit_pieces,str(item.get("id","")))
 		var preview: Dictionary = _edit_candidate(_edit_at).item
-		var point := _decorator.point_at(at,float(preview.get("y",0.0)) + HOUSING_PLACEMENT.height(str(item.kind)))
-		if point.is_finite():
-			preview_hit = HOUSING_PLACEMENT.footprint(preview,preview.has("supportId")).grow(.15).has_point(Vector2(point.x,point.z))
+		preview_hit = is_finite(_decorator.hit_distance(at,preview))
 		if not hit.is_empty() and not preview_hit:
 			for option in range(_edit_indices.size()):
 				if _edit_pieces[_edit_indices[option]].get("id") == hit:
@@ -348,13 +543,12 @@ func _drag_in_room(at: Vector2, motion: Vector2) -> void:
 	if _drag_orbit:
 		_decorator.turn(-motion.x * .009)
 		return
-	if _edit_piece().is_empty() or _room_window.get_global_rect().has_point(at): return
+	if _edit_piece().is_empty() or _dock.over_bar(at): return
 	var selected_surface := _surface_under_pointer(at)
 	var surface: Dictionary = _edit_supports[selected_surface].get("surface",{})
 	var projected := _decorator.point_at(at,float(surface.get("y",0.0)) + _drag_height)
 	if not projected.is_finite(): return
-	var next := (Vector2(projected.x,projected.z) + _drag_offset).snapped(Vector2(.25,.25))
-	if not HOUSING_PLACEMENT.USABLE_FLOOR.grow(.25).has_point(next): return
+	var next := HOUSING_PLACEMENT.snap_inside(Vector2(projected.x,projected.z)+_drag_offset,_edit_piece().kind,_edit_turn)
 	if next != _edit_at or selected_surface != _edit_surfaces.selected:
 		_edit_surfaces.select(selected_surface)
 		_edit_at = next

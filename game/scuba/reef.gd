@@ -99,7 +99,7 @@ func _ready() -> void:
 	diver.add_child(collision)
 	var character: Variant=get_tree().get_meta("scuba_avatar","male-a")
 	get_tree().remove_meta("scuba_avatar")
-	avatar=AVATARS.instantiate(character)
+	avatar=DIVER_VIEW.instantiate(character)
 	avatar.rotation.y=PI # Kenney avatar faces local +Z; the initial swim view looks -Z.
 	diver.add_child(avatar)
 	swim_player=DIVER_VIEW.fit(avatar)

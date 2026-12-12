@@ -3,7 +3,6 @@ const PERSONAL_GEAR := preload("res://game/inventory/backpack.gd")
 var _own_pack := false
 const WING_MODEL := preload("res://game/skyhill/flight_model.gd")
 const WING_VIEW := preload("res://game/skyhill/glider_view.tscn")
-const AVATAR_MODEL := preload("res://game/avatars/catalog.gd")
 var _own_wing := false
 var _wing := WING_MODEL.new()
 var _wing_view: Node3D
@@ -198,7 +197,7 @@ func _build_walker() -> void:
 	collision.position.y = .76
 	walker.add_child(collision)
 	add_child(walker)
-	walker.equip(str(visit.get("avatar","")))
+	walker.equip(visit.get("avatar",""), visit.get("style","-----"))
 	walker.set_walking(true)
 	air_legs.bind(body)
 	impact_ragdoll.bind(body)
@@ -636,7 +635,7 @@ func _start_wing() -> void:
 	_wing.reset(_wing_option.at,_wing_option.yaw)
 	_wing_view = WING_VIEW.instantiate()
 	add_child(_wing_view)
-	_wing_view.get_node("RiderAnchor").add_child(AVATAR_MODEL.instantiate(str(visit.get("avatar",""))))
+	_wing_view.mount_rider(visit.get("avatar",""), visit.get("style","-----"))
 	walker.set_walking(false)
 	mode = Mode.GLIDE
 	_clear_controls()
@@ -810,7 +809,7 @@ func _go_back() -> void:
 func _return_to_park() -> void:
 	var tree := get_tree()
 	tree.set_meta(PARK_RETURN,true)
-	var result := LINK.enter(tree,visit.get("avatar","")) if visit.get("town",false) else tree.change_scene_to_file(LINK.PARK)
+	var result := LINK.enter(tree,visit.get("avatar",""),visit.get("style","-----")) if visit.get("town",false) else tree.change_scene_to_file(LINK.PARK)
 	if result != OK:
 		tree.remove_meta(PARK_RETURN)
 		mode = Mode.WALK

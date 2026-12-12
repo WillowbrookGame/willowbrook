@@ -180,6 +180,7 @@ func _label(text: String, size := 16) -> Label:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size",size)
+	if size >= 20: label.theme_type_variation = &"MenuTitle"
 	label.text = text
 	_menu.add_child(label)
 	return label
@@ -216,7 +217,7 @@ func _build_menu() -> void:
 	if not _active() and _opened_at_mayor:
 		_button("Play treasure hunt again" if state.get("completedAt") != null else "Start treasure hunt",func(): close_menu();session.hunt_action("start"))
 	elif not _active():
-		_label("Visit the Mayor in the park to start a round.")
+		_label("Visit the Mayor at City Hall to start a round.")
 	if not rows.is_empty():
 		_add_rankings()
 	if not state.get("placements",[]).is_empty():

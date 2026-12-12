@@ -1,0 +1,25 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://game/skatepark/board/starter_skateboard.tscn" id="board"]
+[ext_resource type="PackedScene" path="res://game/skatepark/board/deck_pickup.tscn" id="deck"]
+[ext_resource type="PackedScene" path="res://game/skatepark/board/trucks_pickup.tscn" id="trucks"]
+[ext_resource type="PackedScene" path="res://game/skatepark/board/wheels_pickup.tscn" id="wheels"]
+
+[node name="BoardWorkbenchDisplay" type="Node3D"]
+position = Vector3(0, 0.985, 0)
+
+[node name="Assembled" parent="." instance=ExtResource("board")]
+position = Vector3(-0.38, 0.002, -0.139)
+rotation = Vector3(0, 1.5707963267948966, 0)
+
+[node name="MapleDeck" parent="." instance=ExtResource("deck")]
+position = Vector3(-0.38, 0.002, 0.168)
+rotation = Vector3(0, 1.5707963267948966, 0)
+
+[node name="TruckPair" parent="." instance=ExtResource("trucks")]
+position = Vector3(0.48, 0.002, -0.178)
+rotation = Vector3(0, 0, 0)
+
+[node name="WheelSet" parent="." instance=ExtResource("wheels")]
+position = Vector3(0.48, 0.002, 0.16)
+rotation = Vector3(0, 0, 0)

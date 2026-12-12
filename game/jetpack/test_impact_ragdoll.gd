@@ -12,8 +12,8 @@ func check(ok: bool, message: String) -> void:
 		push_error(message)
 
 func run() -> void:
-	for avatar in AVATARS.MODELS:
-		var model := AVATARS.instantiate(avatar)
+	for avatar in AVATARS.WARDROBE.BOOK.data.characters:
+		var model := AVATARS.instantiate_player(avatar)
 		model.scale = Vector3.ONE * 2.5
 		root.add_child(model)
 		var anim := AVATARS.animator(model)
@@ -51,5 +51,5 @@ func run() -> void:
 			check(ragdoll.skeleton.get_bone_pose(neck_id).is_equal_approx(original_head),"%s restores its head pose after recovery" % avatar)
 			check(not ragdoll.active and ragdoll.skeleton.get_bone_pose(ragdoll.bones[IMPACT.SHOULDER_L]).is_equal_approx(original_arm),"%s restores its exact pose after recovery" % avatar)
 		model.free()
-	if not failed: print("PASS full-body fall, floor contact and pose recovery across all %d avatar presets" % AVATARS.MODELS.size())
+	if not failed: print("PASS full-body fall, floor contact and pose recovery across all %d avatar presets" % AVATARS.WARDROBE.BOOK.data.characters.size())
 	quit(mini(failed,1))

@@ -49,17 +49,25 @@ func _expect_scene(path: String) -> Node:
 	check(false, "Expected scene " + path)
 	return null
 
+func check_pilot(model: Node3D, location: String) -> void:
+	check(model.get_meta("avatar_id") == "female-aria" and model.get_meta("player_look","") == "Aria"
+		and model.get_meta("style","") == "---3-1", location + " should preserve Aria's bag and glasses")
+
 func _run() -> void:
 	set_meta("fishing_save_override", "user://skyhill-round-trip-%s.cfg" % Time.get_ticks_usec())
-	var account := root.get_node("WillowbrookBrowserSession")
 	var native := root.get_node("WillowbrookSession")
-	account._character = "female-a"
+	var profile := preload("res://game/progression/profile.gd").new("")
+	var state := profile.snapshot()
+	state.character = "female-aria"
+	state.wardrobe = {"owned":["33","51"],"style":"---3-1","revision":2}
+	check(profile.commit(state), "Save the selected pilot and wardrobe")
+	set_meta("willowbrook_profile", profile)
 	change_scene_to_file(TOWN)
 	var town := await _expect_scene(TOWN)
 	if town == null:
 		quit(1)
 		return
-	check(town.arena_avatar.get_meta("avatar_id") == "female-a", "Town must start with the selected avatar")
+	check_pilot(town.arena_avatar, "Town")
 	check(town._interaction_text() != "Visit Skyhill Park", "Skyhill should not be interactable from the main spawn")
 	check(native.zone == "town", "Original Town session should start bound")
 	var trail := town.get_node("TownLayout/SkyhillTrailhead")
@@ -87,10 +95,10 @@ func _run() -> void:
 	if park == null:
 		quit(1)
 		return
-	check(park.get_node("Glider/RiderAnchor").get_child(0).get_meta("avatar_id") == "female-a", "Skyhill did not receive the selected avatar")
+	check_pilot(park.get_node("Glider/RiderAnchor").get_child(0), "Glider")
 	check(native.zone == "skyhill" and not has_meta(LINK.ARRIVAL), "Skyhill must replace Town presence and consume arrival data")
 	check(park.town_return.visible and park.get_node("Scenery/Overlook/PicnicTable/Art").scene_file_path == "res://game/park/green_art/oak-picnic.glb", "Town entry should offer return and show the editable picnic scenery")
-	check(park.walker.get_node("Body").get_child(0).get_meta("avatar_id") == "female-a", "Walking should use the same selected avatar")
+	check_pilot(park.walker.body.get_child(0), "Overlook")
 	var save := "user://skyhill-round-trip-license-%s.cfg" % Time.get_ticks_usec()
 	park._license = PROGRESS.new("test", save)
 	check(park.walker.visible and not park.get_node("Glider/RiderAnchor").visible and not park.action.visible, "Town entry should start on foot, away from the mount")
@@ -242,7 +250,8 @@ func _run() -> void:
 		quit(1)
 		return
 	check(town.player.global_position.distance_to(arrival) < 0.15, "Return must use the authored Town marker")
-	check(town.arena_avatar.get_meta("avatar_id") == "female-a" and native.zone == "town" and not has_meta(LINK.RETURN), "Town return must retain the avatar and rebind presence")
+	check_pilot(town.arena_avatar, "Town return")
+	check(native.zone == "town" and not has_meta(LINK.RETURN), "Town return must retain the avatar and rebind presence")
 	check(town._interaction_text() != "Visit Skyhill Park", "Return marker should leave room before re-entering")
 	town.player.global_position = point + Vector3.UP * 0.06
 	town._interact()

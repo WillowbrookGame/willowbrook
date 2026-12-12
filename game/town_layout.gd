@@ -9,16 +9,19 @@ const SPAWN := ROUTES.SPAWN
 const ARENA_DOOR := ROUTES.ARENA_DOOR
 const ARCADE_DOOR := ROUTES.ARCADE_DOOR
 # Exact browser interaction points, separate from art and collision tolerances.
+const HALL_ROUTE := preload("res://game/network/browser/city_hall_route.json")
+const HALL_ART := preload("res://game/city_hall/exterior.gd")
+const CITY_HALL_DOOR := Vector3(27.6,0,-44.2)
 const BUSINESS_DOORS := {
 	"bank": Vector3(-56.142857,0,-45), "vet": Vector3(-20.142857,0,-45),
 	"salon": Vector3(15.857143,0,-45), "store": Vector3(-16,0,20.5),
 	"cafe": Vector3(16,0,20.5), "library": Vector3(-16,0,-19),
-	"arcade": ARCADE_DOOR,
+	"arcade": ARCADE_DOOR, "city_hall": CITY_HALL_DOOR,
 }
 const BUSINESS_RETURN_OFFSETS := {
 	"bank": Vector3(0,0.04,2.2), "vet": Vector3(0,0.04,2.2), "salon": Vector3(0,0.04,2.2),
 	"store": Vector3(0,0.04,-2.2), "cafe": Vector3(0,0.04,-2.2),
-	"library": Vector3(0,0.04,2.2), "arcade": Vector3(0,0.04,2.2),
+	"library": Vector3(0,0.04,2.2), "arcade": Vector3(0,0.04,2.2), "city_hall": Vector3(0,0.04,2.0),
 }
 const HOME_DOORS := [
 	Vector3(-51,0,-19),Vector3(-51,0,5),Vector3(-51,0,29),
@@ -29,23 +32,33 @@ const PLAYGROUND_ENTRIES := {
 	"seesaw-0": Vector3(42.5,0,53.55), "seesaw-1": Vector3(42.5,0,56.45),
 }
 const OUTDOOR_ROLES := {
-	"nursery": Vector3(-23,0,46.6), "park": Vector3(24,0,-26),
+	"nursery": Vector3(-23,0,46.6),
 	"singing": Vector3(49,0,-47.5), "job_board": Vector3(10,0,4),
-	"car_lot": Vector3(19,0,3), "scooter_bay": Vector3(-20,0,5),
+	"car_lot": ROUTES.WILLOW_WHEELS, "scooter_bay": Vector3(-20,0,5),
 }
 const BEACH_DOOR := ROUTES.BEACH_DOOR
 const BEACH_RETURN := ROUTES.BEACH_RETURN
 const SCENERY := preload("res://game/town_scenery.tscn")
 const FERRY := preload("res://game/ferry_landing.gd")
+const FERRY_SHORE := preload("res://game/ferry_shore.gd")
+const POND := preload("res://game/pond/pond.gd")
+const STAGE_GEOM := preload("res://game/starlight/stage_geometry.gd")
 const NPC_SCRIPT := preload("res://game/town_npcs.gd")
-const SUBURBAN := ROOT + "kenney-suburban/"
+const HOME_ART := "res://game/home/exterior_art/"
+const HOUSE_PAINT := preload("res://game/home/house_paint.gd")
+const TOWN_ROAD_ART := preload("res://game/town_assets/town-road-art/town_road_art.gd")
+const FERRY_WATERFRONT_ART := preload("res://game/town_assets/ferry-waterfront/ferry_waterfront_art.gd")
+const TOWN_SKATE_GATE_ART := preload("res://game/skatepark/gate_art/town_skate_gate_art.gd")
+const WILLOW_WHEELS_ART := preload("res://game/vehicles/lot_art/willow_wheels_art.gd")
+const SCOOTER_STATION_ART := preload("res://game/vehicles/scooter_art/scooter_station_art.gd")
+const CURB_GRINDS := preload("res://game/skatepark/town_curb_grinds.gd")
 const SIDE_DRIVEWAYS := preload("res://game/vehicles/side_driveways.gd")
 const DRIVEWAY_ROWS := [-24.0,0.0,24.0]
 
 const HOME_FACADES := {
-	"starter": [SUBURBAN + "building-type-a.glb", Vector3(7,6,7), PI],
-	"cottage": [SUBURBAN + "building-type-h.glb", Vector3(9,7,8), PI],
-	"family": [ROOT + "tiny-homely/house.gltf", Vector3(11,8,10), 0.0],
+	"starter": [HOME_ART + "house-starter.glb", Vector3(7,6,7), 0.0],
+	"cottage": [HOME_ART + "house-cottage.glb", Vector3(9,7,8), 0.0],
+	"family": [HOME_ART + "house-family.glb", Vector3(11,8,10), 0.0],
 }
 var _facades: Dictionary = {}
 
@@ -59,15 +72,34 @@ func _ready() -> void:
 		scenery = SCENERY.instantiate()
 		add_child(scenery)
 	_apply_scenery_finish()
+	# Keep the old roadside tree but clear the new west wall and approach.
+	var civic_tree := scenery.get_node("Trees/Tree_16") as Node3D
+	civic_tree.position = Vector3(27.6,0,-55.4)
+	HALL_ART.install(self)
+	POND.install(scenery.get_node("Pond"))
+	STAGE_GEOM.install(scenery.get_node("StarlightStageGrounds"))
+	var curb_gaps: Array[Rect2] = [Rect2(-23, 4.0, 6, 4.2)]
+	for side in [-1, 1]:
+		for row: float in DRIVEWAY_ROWS:
+			curb_gaps.append(driveway_rect(side, row))
+	var roads := scenery.get_node("Roads") as Node3D
+	CURB_GRINDS.install(roads, curb_gaps)
+	TOWN_ROAD_ART.install(roads)
+	FERRY_WATERFRONT_ART.install(scenery)
+	var ground := scenery.get_node("Ground") as MeshInstance3D
+	FERRY_SHORE.install(ground,ground.get_node("SolidBody/CollisionShape3D1"),FERRY_SHORE.TOWN_BERTH)
+	TOWN_SKATE_GATE_ART.install(scenery)
+	WILLOW_WHEELS_ART.install(scenery)
+	SCOOTER_STATION_ART.install(scenery)
 	for shop: Node3D in scenery.get_node("ShopsAndLots").get_children():
 		var art := shop.get_node_or_null("Art") as Node3D
 		if art != null: ROOFS.add(shop,art)
 	var warehouse := scenery.get_node("PaintballExterior/PaintballWarehouseExterior") as Node3D
 	ROOFS.add(warehouse,warehouse)
 	var arcade := scenery.get_node("ArcadeExterior") as Node3D
-	ROOFS.add(arcade,arcade.get_node("MeshInstance3D2"),.10)
+	ROOFS.add(arcade,arcade.get_node("WillowArcade"),.10)
 	var stage := scenery.get_node("StarlightStageGrounds/StarlightStage") as Node3D
-	ROOFS.add(stage,stage.get_node("canopy"))
+	ROOFS.add(stage,stage.get_node("ExteriorArt"))
 	for plot in HOME_DOORS.size():
 		var starter := scenery.get_node("StarterHomes/HouseExterior_%d" % (plot+1)) as Node3D
 		ROOFS.add(starter,starter.get_child(0) as Node3D)
@@ -77,7 +109,7 @@ func _ready() -> void:
 	ferry.name = "FerryLanding"
 	add_child(ferry)
 	ferry.position = BEACH_DOOR + Vector3(0,.065,0)
-	ferry.build("TOWN FERRY","To Willowbrook Island",false)
+	ferry.build("Island")
 	var town_npcs := NPC_SCRIPT.new()
 	town_npcs.name = "TownNpcs"
 	add_child(town_npcs)
@@ -98,10 +130,6 @@ func _apply_scenery_finish() -> void:
 					item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				for mesh: GeometryInstance3D in item.find_children("*","GeometryInstance3D",true,false):
 					mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var session := get_node_or_null("/root/WillowbrookBrowserSession")
-	var uses_garden := OS.has_feature("web") and session != null and session.has_method("tend_garden")
-	for name in ["Sign_CommunityGarden","GardenWateringMarker"]:
-		scenery.get_node("NurseryAndGarden/"+name).visible = uses_garden
 
 
 static func driveway_rect(side: int,row: float) -> Rect2:
@@ -126,13 +154,15 @@ func set_home_exteriors(rows: Array) -> void:
 			var plot := int(row.get("plot",-1))
 			var variant := str(row.get("variant",""))
 			if plot >= 0 and plot < HOME_DOORS.size() and HOME_FACADES.has(variant):
-				requested[plot] = variant
+				requested[plot] = {"variant": variant, "paint": str(row.get("paint", "default"))}
 	for plot in range(HOME_DOORS.size()):
-		_set_home_facade(plot, str(requested.get(plot,"starter")))
+		var appearance: Dictionary = requested.get(plot, {})
+		_set_home_facade(plot, str(appearance.get("variant", "starter")), str(appearance.get("paint", "default")))
 
-func _set_home_facade(plot: int, variant: String) -> void:
+func _set_home_facade(plot: int, variant: String, paint: String) -> void:
 	var old := _facades.get(plot) as Node3D
 	if is_instance_valid(old) and old.get_meta("variant") == variant:
+		HOUSE_PAINT.apply_to(old, paint)
 		return
 	var starter := _starter_facades[plot]
 	if old == starter:
@@ -145,6 +175,7 @@ func _set_home_facade(plot: int, variant: String) -> void:
 		starter.process_mode = Node.PROCESS_MODE_INHERIT
 		starter.show()
 		_facades[plot] = starter
+		HOUSE_PAINT.apply_to(starter, paint)
 		return
 	var info: Array = HOME_FACADES[variant]
 	var desired: Vector3 = info[1]
@@ -179,6 +210,7 @@ func _set_home_facade(plot: int, variant: String) -> void:
 	solid.add_child(shape_node)
 	ROOFS.add(shell,model)
 	_facades[plot] = shell
+	HOUSE_PAINT.apply_to(shell, paint)
 
 func _measure(model: Node3D) -> AABB:
 	# Include actual imported root transforms and every mesh descendant.

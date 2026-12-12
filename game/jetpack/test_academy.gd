@@ -148,7 +148,7 @@ func run() -> void:
 	for tick in 12: hop.step(DT,Vector2.ZERO,true)
 	for tick in 180: hop.step(DT,Vector2.ZERO,false)
 	check(hop.finished and hop.passed and hop.peak < 1.0,"A low hop can coast down safely")
-	LINK.enter(self,"female-e")
+	LINK.enter(self,"female-e","---3-1")
 	await scene_changed
 	var park := current_scene
 	await wait_frames(3)
@@ -173,6 +173,8 @@ func run() -> void:
 	await scene_changed
 	var academy := current_scene
 	check(academy.name == "JetpackAcademy" and academy.glider.licensed and academy.visit.avatar == "female-e","Academy shares visit and glider license")
+	var pilot := academy.walker.body.get_child(0) as Node3D
+	check(pilot.get_meta("player_look","") == "Mia" and pilot.get_meta("style","") == "---3-1", "Legacy pilot keeps Mia and her outfit at the Academy")
 	var landing_camera: Camera3D = academy.camera
 	var station: Node3D = academy.ride.departure
 	var camera_at: Vector3 = station.to_local(landing_camera.global_position)
@@ -371,7 +373,7 @@ func run() -> void:
 	var rig: Skeleton3D = academy.impact_ragdoll.skeleton
 	var arm_id := rig.find_bone("arm-left")
 	var stride_arm := rig.get_bone_pose_rotation(arm_id)
-	check(animator.current_animation == &"walk" and academy.gear.visible,"Licensed pilot is walking normally with the pack on")
+	check(animator.current_animation in [&"walk", &"sprint"] and academy.gear.visible,"Licensed pilot is walking normally with the pack on")
 	var takeoff_spot: Vector3 = academy.walker.global_position
 	button(JOY_BUTTON_A,true)
 	await wait_frames(20)
@@ -386,7 +388,7 @@ func run() -> void:
 	tap(JOY_BUTTON_B)
 	key(KEY_D,true)
 	await wait_frames(10)
-	check(academy.mode == academy.Mode.WALK and animator.current_animation == &"walk","Walking animation resumes after leaving flight")
+	check(academy.mode == academy.Mode.WALK and animator.current_animation in [&"walk", &"sprint"],"Walking animation resumes after leaving flight")
 	key(KEY_D,false)
 	var hop_start := Vector3(8,.04,-12)
 	academy.walker.global_position = hop_start
@@ -474,6 +476,7 @@ func run() -> void:
 		quit(1)
 		return
 	park = current_scene
+	check(park.walker.body.get_child(0).get_meta("style","") == "---3-1", "Return cable car preserves the wardrobe")
 	check(park._town_visit and park._license.licensed and park._near_academy(),"Return puts licensed player at the original Skyhill stop")
 	await wait_frames(2)
 	axis(0.0)

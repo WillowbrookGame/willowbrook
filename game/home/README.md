@@ -8,6 +8,11 @@ Open one of the fixed shells in Godot:
 
 Each shell is used by the same [Home scene](room.tscn) for all six plots. Move a named fixture such as `Room1/BackWall` rather than its `SolidBody` child so the collision moves with it. Keep room origins, floors, the front doorway and the partition openings aligned with the existing placement coordinates; changing that contract also requires changes to progression and furniture placement.
 
+Each house has one closed front door derived from its exterior. Press the normal
+interact control from the doormat to exit. Interior rooms connect through open
+passages. The entry and its doormat remain clear of furniture; the closed door
+hides with the front wall in the decorator's cutaway view.
+
 Saved furniture, pets, placement previews and guest state are created in play. Do not put any player's furnishing or save into these scenes.
 
 After importing the project:
@@ -19,22 +24,40 @@ node game/network/browser/test_home_visits_preview.mjs
 
 ## In-game home decorating
 
-Stand in the room you own and open **Decorate your home**. Choose an item
-from storage to place it, or select an existing item in the room to move it.
-Drag the preview with a mouse or finger, and use **Rotate item** to turn it. **Place furniture** or **Save move** saves
-the result; **Done** discards an unconfirmed preview.
+Stand in the room you own and choose **Decorate your home**. Select
+**Unpack free set** once for a wardrobe and nine other pieces. The palette
+shows stored quantities and placed items separately; selecting a piece or
+dragging a preview never saves a move. Confirm with **Place** or **Save
+move**. **Put away** returns a placed object to storage. **Done** drops the
+current preview. Walk up to a placed wardrobe in normal room mode to change
+outfits when the wearables module is available.
 
-Small decorations can sit on a valid furniture surface. Drag onto a
-table or shelf, or select a specific surface from the list. A red preview
-explains why the item cannot be saved. Move or pack any objects resting on
-a piece before moving the piece itself.
+Drag with a mouse or finger. Quarter steps cover the interior and the
+last step reaches the inside wall face, allowing for rotation. The mint
+outline shows the footprint and front. A red outline explains what blocks
+a move. Keep passages and the player clear. Rugs can lie under furniture.
+You can put small decor on a table or shelf. Move or pack decor separately
+before moving the supporting piece.
 
-Right-drag or switch on **Drag to orbit** to turn the camera. The view and
-zoom buttons also work with touch. Close the editor and walk into another
-room to edit it. Visits remain read-only.
+Right-drag or use **View <** and **View >** to orbit; use the wheel or
+**+ / -** for zoom. On keyboard, arrows nudge, R rotates, brackets cycle
+and Enter confirms. On a controller, use the D-pad to nudge, shoulders to
+cycle, X to rotate, A to unpack or confirm, Y to switch between furniture
+and wallpaper, left stick click to put away, right stick click to change
+surface and B to close.
 
-To run the Godot input and placement regression after a project import:
+At the General Store counter, choose **Wallpaper** to buy a pattern once
+with saved Stars. In the home editor, **Wallpaper** gives you a live preview
+of every design; **Apply** puts an owned pattern on the current room's walls.
+Switching rooms or homes does not require buying it again. **Home** keeps door, pet and
+yard options together. Close the editor and walk to the next room to edit
+it. Guests only see committed decor and wallpaper, never the owner's
+inventory, wallet or previews.
+
+To run input, placement, persistence and guest regressions after importing:
 
 ```sh
 godot --headless --path . --script res://game/home/test_home_decorator.gd
+node game/network/browser/test_furniture_progress_preview.mjs game/network/browser/standalone-runtime
+node game/network/browser/test_home_visits_preview.mjs game/network/browser/standalone-runtime
 ```

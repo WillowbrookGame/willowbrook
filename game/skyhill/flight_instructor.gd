@@ -8,7 +8,7 @@ var message: Label
 var choices: VBoxContainer
 
 func setup(overlook: Node3D, hud: CanvasLayer) -> void:
-	actor = AVATARS.instantiate("male-e")
+	actor = AVATARS.instantiate_neighbor("hiker", "male-e")
 	actor.name = "FlightInstructor"
 	actor.position = Vector3(-2.2, 0.04, 1.5)
 	actor.scale = Vector3.ONE * 2.5

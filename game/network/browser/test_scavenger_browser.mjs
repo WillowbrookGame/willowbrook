@@ -4,10 +4,11 @@ import {mkdtemp,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {once} from 'node:events';
-import {createRequire} from 'node:module';
+import {selectRuntime} from './runtime_source.mjs';
+import {CITY_HALL} from './city_hall.mjs';
 import {startLocalServer} from './server.mjs';
 const source=resolve(process.argv[2]);
-const {WebSocket}=createRequire(join(source,'package.json'))('ws');
+const {WebSocket}=(await selectRuntime(source)).webSockets();
 const accountsDir=await mkdtemp(join(tmpdir(),'willowbrook-scavenger-wire-'));
 const webRoot=await mkdtemp(join(tmpdir(),'willowbrook-scavenger-static-'));
 await writeFile(join(webRoot,'index.html'),'<title>Disposable hunt</title>');
@@ -41,8 +42,13 @@ const pose=(zone,x,z)=>({type:'move',zone,x,z,y:0,yaw:0,moving:false,grounded:tr
 try{
  const a=await client(seedAccounts[0]),b=await client(seedAccounts[1]);
  assert.deepEqual(b.welcome.progress.scavenger.placements,[]);
- a.send(pose('town',24,-26));b.send(pose('town',23,-26));
+ a.send(pose('town',CITY_HALL.door[0],CITY_HALL.door[1]+1.8));b.send(pose('town',23,-26));
  await b.take(m=>m.type==='world'&&m.players.some(r=>r.alias===seedAccounts[0].username));
+ a.send({type:'progress',action:'cityHall',operation:'enter'});
+ assert.equal((await a.take(m=>m.type==='progress'&&m.action==='cityHall')).ok,true);
+ a.send(pose('city_hall',...CITY_HALL.spawn));
+ await nap(55);
+ a.send(pose('city_hall',...CITY_HALL.counter));
  a.send({type:'progress',action:'scavenger',operation:'start',requestId:'first-run-wire-test',runId:null});
  const opened=await a.take(progress);
  assert.equal(opened.ok,true);

@@ -2,6 +2,13 @@ extends Node3D
 ## Willowbrook Island preserves the original beach activity coordinates.
 const ROOFS := preload("res://game/inventory/roof_surfaces.gd")
 const FERRY = preload("res://game/ferry_landing.gd")
+const FERRY_SHORE := preload("res://game/ferry_shore.gd")
+const ISLAND_PROMENADE := preload("res://game/beach_art/island_promenade/island_promenade.gd")
+const ISLAND_DIVE_ART := preload("res://game/beach_art/island_dive_shop/island_dive_art.gd")
+const MARINA_SNACKS_ART := preload("res://game/beach_art/marina_snacks/marina_snacks_art.gd")
+const DEEP_SEA_CHARTER_ART := preload("res://game/beach_art/deep_sea_charters/deep_sea_charter_art.gd")
+const FINN_PIER_ART := preload("res://game/beach_art/finn_fishing_pier/finn_fishing_pier_art.gd")
+const FINN_ROD_DISPLAY := preload("res://game/beach_art/pier_spinning_rod/finn_rod_display.gd")
 const BASE := preload("res://game/beach_base.tscn")
 const SCENERY := preload("res://game/beach_scenery.tscn")
 const SPLASH := preload("res://game/beach_splash.gd")
@@ -29,13 +36,13 @@ const SLIDE_CHUTE := [
 	Vector2(12.453,.298),Vector2(12.803,.267),Vector2(13.503,.266)
 ]
 const ART := "res://game/beach_art/"
-const ROD := ART + "beach-fishing/FishingRod_Lvl1.glb"
+const ROD := preload("res://game/beach_art/pier_spinning_rod/pier-spinning-rod.glb")
 
-# Conservative waterline footprints for the two existing moored models;
+# Conservative waterline footprints for the two full-size moored charters;
 # these fixed XZ bounds remain valid while the meshes bob in Y.
 const MOORING_HULLS := [
-	Rect2(20.15,-9.25,2.7,4.5),
-	Rect2(41.40,-9.80,3.2,5.6),
+	Rect2(19.60,-10.65,3.8,7.4),
+	Rect2(40.50,-11.70,5.0,9.55),
 ]
 
 var departure_only := false
@@ -46,8 +53,8 @@ static func is_water(at: Vector3) -> bool:
 	if absf(at.x) >= 57.0 or at.z < -55.0 or at.z >= 1.0:
 		return false
 	var main_dock := (absf(at.x) <= 2.2 and at.z >= -23.0) or (absf(at.x) <= 3.25 and at.z >= -35.0 and at.z <= -23.0)
-	var rental_dock := (absf(at.x - 32.0) <= 2.2 and at.z >= -11.0) or (absf(at.x - 32.0) <= 7.0 and at.z >= -11.45 and at.z <= -6.0)
-	return not main_dock and not rental_dock and not is_boat_water(at)
+	var charter_dock := (absf(at.x - 32.0) <= 2.2 and at.z >= -11.0) or (absf(at.x - 32.0) <= 7.0 and at.z >= -11.45 and at.z <= -6.0)
+	return not main_dock and not charter_dock and not is_boat_water(at)
 
 
 static func is_boat_water(at: Vector3) -> bool:
@@ -100,15 +107,24 @@ func _ready() -> void:
 		return
 	var scenery := SCENERY.instantiate() as Node3D
 	add_child(scenery)
-	for path: String in ["Shops/DiveShop","Shops/SnackKiosk","Shops/BeachSlide","RentalDock"]:
+	ISLAND_PROMENADE.install(scenery)
+	var sand := scenery.get_node("BeachBase/Sand") as MeshInstance3D
+	FERRY_SHORE.install(sand,sand.get_node("SandBody/BoxCollision"),FERRY_SHORE.ISLAND_BERTH)
+	ISLAND_DIVE_ART.install(scenery)
+	MARINA_SNACKS_ART.install(scenery)
+	DEEP_SEA_CHARTER_ART.install(scenery)
+	FINN_PIER_ART.install(scenery)
+	for path: String in ["Shops/DiveShop","Shops/SnackKiosk","Shops/BeachSlide"]:
 		var shop := scenery.get_node(path) as Node3D
 		ROOFS.add(shop,shop.get_child(0) as Node3D)
+	var marina := scenery.get_node("Shops/Marina") as Node3D
+	ROOFS.add(marina, marina, .1)
 	var ferry := FERRY.new()
 	ferry.name = "FerryLanding"
 	add_child(ferry)
 	var pier := scenery.get_node("FerryPier") as Node3D
 	ferry.global_transform = pier.global_transform
-	ferry.build("ISLAND FERRY","To Willowbrook Town",false)
+	ferry.build("Town")
 	# Update bobbing hulls before the player samples moving-platform contact.
 	process_physics_priority = -20
 	for boat: Node3D in scenery.get_node("MooredBoats").get_children():
@@ -118,7 +134,10 @@ func _ready() -> void:
 	_play_animation(scenery.get_node("Shops/Marina"),"idle")
 	var fisher := scenery.get_node("FishingPier/FinnDisplay") as Node3D
 	_play_animation(fisher.get_node("Finn"),"holding-right")
-	_build_fishing_line(fisher)
+	var rod_display := FINN_ROD_DISPLAY.new()
+	rod_display.name = "RodDisplay"
+	fisher.add_child(rod_display)
+	rod_display.bind(fisher)
 
 
 func _physics_process(_delta: float) -> void:
@@ -155,64 +174,15 @@ func _play_animation(model: Node3D, clip: String) -> void:
 	for item in model.find_children("*", "AnimationPlayer", true, false):
 		var animation := item as AnimationPlayer
 		if animation.has_animation(clip):
+			animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 			animation.play(clip)
 			break
 
 
-func _build_fishing_line(display: Node3D) -> void:
-	var rod := display.get_node("FishingRod") as Node3D
-	var bobber := display.get_node("Bobber") as Node3D
-	var line := ImmediateMesh.new()
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color("#fff4d6")
-	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	line.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, white)
-	line.surface_add_vertex(rod.transform * Vector3(0,3.4,0))
-	line.surface_add_vertex(Vector3(3.9,-.20,0))
-	line.surface_add_vertex(bobber.position)
-	line.surface_end()
-	var item := MeshInstance3D.new()
-	item.name = "FishingLine"
-	item.mesh = line
-	display.add_child(item)
-
-
 func make_rod(length: float = 2.4) -> Node3D:
+	# The authored butt is at the origin and its tip is exactly one unit up.
 	var root := Node3D.new()
-	var visual := _new_asset(ROD)
-	if visual == null:
-		return root
-	var bounds := _model_bounds(visual)
-	var s := length / maxf(.001, bounds.size.y)
-	visual.scale *= s
-	visual.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * s
+	var visual := ROD.instantiate() as Node3D
+	visual.scale *= length
 	root.add_child(visual)
 	return root
-
-
-func _new_asset(path: String) -> Node3D:
-	var source := load(path) as PackedScene
-	return source.instantiate() as Node3D if source != null else null
-
-
-func _model_bounds(root: Node3D) -> AABB:
-	var bounds := AABB()
-	var found := false
-	var candidates := root.find_children("*", "MeshInstance3D", true, false)
-	if root is MeshInstance3D:
-		candidates.push_front(root)
-	for node in candidates:
-		var piece := node as MeshInstance3D
-		if piece.mesh == null:
-			continue
-		var t := piece.transform
-		var ancestor := piece.get_parent_node_3d()
-		while ancestor != null:
-			t = ancestor.transform * t
-			if ancestor == root:
-				break
-			ancestor = ancestor.get_parent_node_3d()
-		var box := t * piece.get_aabb()
-		bounds = bounds.merge(box) if found else box
-		found = true
-	return bounds

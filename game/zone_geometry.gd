@@ -7,7 +7,9 @@ static func build_arena_exit(parent: Node3D, door_position: Vector3) -> void:
 	box(parent, "ExitFrame", exit_wall, Vector3(2.65, 3, 0.24), Color("#283d59"), true)
 	box(parent, "ExitDoor", exit_wall + Vector3(0, -0.18, -0.13), Vector3(1.65, 2.53, 0.12), Color("#d58049"))
 	var exit_sign := _sign(parent, "BACK TO TOWN", exit_wall + Vector3(0, 1.8, 0), 58, Color("#fff0a5"))
-	exit_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	# Keep the lettering over the lintel instead of turning across the score HUD.
+	exit_sign.rotation.y = PI
+	exit_sign.pixel_size = .0048
 	box(parent, "MarkedExitLane", door_position + Vector3(0, 0.012, -1.5), Vector3(1.85, 0.018, 2.6), Color("#e8c56b"))
 
 

@@ -1,0 +1,21 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://game/skatepark/board/cream_wheel.glb" id="wheel"]
+
+[node name="WheelsPickup" type="Node3D"]
+
+[node name="Wheel1" parent="." instance=ExtResource("wheel")]
+position = Vector3(-0.045, 0.021, -0.056)
+rotation = Vector3(0, 0, 1.5707963267948966)
+
+[node name="Wheel2" parent="." instance=ExtResource("wheel")]
+position = Vector3(0.045, 0.021, -0.056)
+rotation = Vector3(0, 0, 1.5707963267948966)
+
+[node name="Wheel3" parent="." instance=ExtResource("wheel")]
+position = Vector3(-0.045, 0.021, 0.056)
+rotation = Vector3(0, 0, 1.5707963267948966)
+
+[node name="Wheel4" parent="." instance=ExtResource("wheel")]
+position = Vector3(0.045, 0.021, 0.056)
+rotation = Vector3(0, 0, 1.5707963267948966)

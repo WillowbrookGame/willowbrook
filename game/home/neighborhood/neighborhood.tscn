@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/home/neighborhood/neighborhood_scene.gd" id="Script"]
+[ext_resource type="PackedScene" path="res://game/home/neighborhood/neighborhood_block.tscn" id="Block"]
+
+[node name="WillowbrookNeighborhood" type="Node3D"]
+script = ExtResource("Script")
+
+[node name="Block" parent="." instance=ExtResource("Block")]

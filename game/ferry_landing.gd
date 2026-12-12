@@ -1,120 +1,169 @@
 extends Node3D
-## Willowbrook's shared pier, folding gangway and fitted Innerscene passenger ferry.
+## Shared Town/Island landing. Only the dock owns a moving gangway.
+const SHUTTLE := preload("res://game/ferry_art/willowbrook-shuttle.glb")
 const DARK := Color("#214d60")
 const TEAL := Color("#2b8490")
 const CREAM := Color("#fff0cb")
-const RED := Color("#e2684a")
+const GOLD := Color("#efbe70")
 const TIMBER := Color("#9c6749")
-const REEF := Color("#246b87")
+const RAMP_Z := 2.78
+const RAMP_START := Vector3(2.10,.015,RAMP_Z)
+const RAMP_END := Vector3(3.19,.563,RAMP_Z)
+const DECK_ENTRY := Vector3(-1.48,.554,-4.80)
+const DECK := Vector3(-.33,.554,-4.80)
+const DOCK_ORIGIN := Vector3(4.65,.012,RAMP_Z-DECK_ENTRY.z)
+const FOLD_SECONDS := .50
+const BOARD_PAUSE := .26
+const FOLDED_ANGLE := 1.55
 
 var _boat: Node3D
-var _at := Vector3.ZERO
-var _sail := 0.0
 var _gangway: Node3D
-var _boat_gate: Node3D
-const STAGING := Vector3(0,.07,.65)
-const RAMP_START := Vector3(2.18,.12,4.97)
-const RAMP_END := Vector3(3.18,.57,4.97)
-const DECK := Vector3(-.95,.56,-5.0)
+var _ramp_shapes: Array[CollisionShape3D] = []
 var _materials := {}
 
 
-func build(dock_name: String, destination: String, include_pier := true) -> void:
-	if include_pier:
-		_build_pier(dock_name,destination)
+func build(destination: String) -> void:
 	_boat = Node3D.new()
 	_boat.name = "WillowbrookShuttle"
 	add_child(_boat)
-	_at = Vector3(4.65,.02,9.969)
-	_boat.position = _at
-	_boat.rotation.y = 0.0
-	# The source models +X as the bow; gameplay sails along +Z. Set the
-	# measured main-deck top (2.93 m on source) at deck feet, .56 m local.
-	var ferry := preload("res://game/ferry_art/innerscene-passenger-ferry.glb").instantiate() as Node3D
-	ferry.name = "InnerscenePassengerFerry"
-	ferry.rotation.y = -PI/2.0
-	ferry.scale = Vector3.ONE * .52
-	ferry.position.y = .56 - 2.93*.52
+	_boat.position = DOCK_ORIGIN
+	var ferry := SHUTTLE.instantiate() as Node3D
+	ferry.name = "ShuttleArt"
+	var vertex_paint := StandardMaterial3D.new()
+	vertex_paint.vertex_color_use_as_albedo = true
+	vertex_paint.roughness = .90
+	for item in ferry.find_children("*","MeshInstance3D",true,false):
+		(item as MeshInstance3D).material_override = vertex_paint
 	_boat.add_child(ferry)
-	_boat_gate = ferry.find_child("PortGate",true,false) as Node3D
-	if _boat_gate != null:
-		_boat_gate.rotation.x = PI/2.0
-	_build_gangway()
-
-
-func _build_pier(dock_name: String, destination: String) -> void:
-	_block(self, Vector3(0,-.14,2.65), Vector3(5.7,.24,7.5), DARK)
-	for row in range(12):
-		_block(self, Vector3(0,.008,-.78+float(row)*.62), Vector3(5.6,.145,.60),
-			Color("#d5a376") if row % 3 == 0 else Color("#c08c63"))
 	for side: float in [-1.0,1.0]:
-		var x := 2.65*side
-		for z: float in ([1.15,3.52,5.77,6.0] if side > 0 else [1.15,3.58,6.0]):
-			_block(self, Vector3(x,.14,z), Vector3(.30,1.95,.30), TIMBER)
-			_block(self, Vector3(x,1.13,z), Vector3(.34,.1,.34), CREAM)
-		if side > 0:
-			for rail: Vector2 in [Vector2(2.36,2.43),Vector2(5.94,.44)]:
-				_block(self, Vector3(x,.83,rail.x), Vector3(.13,.14,rail.y), DARK)
-				_block(self, Vector3(x,.54,rail.x), Vector3(.095,.085,rail.y), TIMBER)
-		else:
-			_block(self, Vector3(x,.83,3.58), Vector3(.13,.14,5.10), DARK)
-			_block(self, Vector3(x,.54,3.58), Vector3(.095,.085,5.10), TIMBER)
-		_block(self, Vector3(x,.12,6.33), Vector3(.32,.11,.57), CREAM)
-	# A wayfinder off the walkway, facing the player approaching the water.
-	var sign_x := -3.65
-	for dx: float in [-1.36,1.36]:
-		_block(self, Vector3(sign_x+dx,.85,.95), Vector3(.14,1.7,.18), TIMBER)
-	_block(self, Vector3(sign_x,1.79,.92), Vector3(3.3,1.07,.17), DARK)
-	_block(self, Vector3(sign_x,2.345,.92), Vector3(3.44,.12,.24), TEAL)
-	_label(sign_x,2.01,.80,dock_name,42,CREAM)
-	_label(sign_x,1.64,.80,destination,30,Color("#ceeff3"))
-	_block(self, Vector3(0,.104,.63), Vector3(1.65,.03,.13), CREAM)
-	_block(self, Vector3(0,.104,.31), Vector3(1.25,.03,.13), CREAM)
+		var plate := _block(_boat,Vector3(side*1.17,1.09,.64),Vector3(.085,.29,2.16),TEAL)
+		plate.name = "ShuttleNameplate"
+		_label(_boat,Vector3(side*1.221,1.09,.64),"WILLOWBROOK",.0047,side*PI*.5)
+	# Rail behind the far side of the opening protects the pier edge.
+	_boundary(Vector3(2.78,1.10,4.12),Vector3(.16,2.82,1.32))
+	_build_gangway()
+	_build_wayfinding(destination)
+
+
+func _build_wayfinding(destination: String) -> void:
+	# Keep all boards outside the walkable lane, including the +X turn.
+	_block(self,Vector3(1.6,.74,1.30),Vector3(.13,1.5,.13),TIMBER)
+	_block(self,Vector3(1.6,1.415,1.26),Vector3(1.65,.51,.13),DARK)
+	_block(self,Vector3(1.6,1.67,1.26),Vector3(1.72,.065,.17),TEAL)
+	_label(self,Vector3(1.6,1.48,1.184),"BOARD FERRY",.0047,PI)
+	_label(self,Vector3(1.6,1.30,1.184),"TO "+destination.to_upper(),.0044,PI)
+	# Gold arrows remain visible from chase and first-person cameras. They
+	# point along the pier, then across the one actual gangway.
+	for z: float in [.65,1.85,2.90]:
+		_arrow(Vector3(0,.088,z),0.0)
+	for x: float in [.48,1.30,1.92]:
+		_arrow(Vector3(x,.088,RAMP_Z),PI*.5)
+
+
+func _arrow(at: Vector3, yaw: float) -> void:
+	var glyph := Node3D.new()
+	add_child(glyph)
+	glyph.position = at
+	glyph.rotation.y = yaw
+	_block(glyph,Vector3(0,0,-.03),Vector3(.095,.016,.28),GOLD)
+	for side: float in [-1.,1.]:
+		var wing := _block(glyph,Vector3(.077*side,0,.105),Vector3(.073,.016,.22),GOLD)
+		wing.rotation.y = -side * .78
+
 
 func _build_gangway() -> void:
 	_gangway = Node3D.new()
 	_gangway.name = "BoardingGangway"
 	add_child(_gangway)
 	_gangway.position = RAMP_START
-	_gangway.rotation.z = atan2(RAMP_END.y - RAMP_START.y,RAMP_END.x - RAMP_START.x)
+	_gangway.rotation.z = open_angle()
 	var span := RAMP_START.distance_to(RAMP_END)
-	for step in range(7):
-		var x := float(step) * span / 6.0
-		_block(_gangway,Vector3(x,-.055,0),Vector3(.18,.11,1.20),Color("#bd8a60") if step % 2 == 0 else Color("#d5a376"))
+	for step in range(8):
+		var x := (float(step)+.5)*span/8.0
+		_block(_gangway,Vector3(x,-.037,0),Vector3(span/8-.01,.074,1.35),
+			Color("#a67d5c") if step%3==0 else Color("#c29870"))
+	_block(_gangway,Vector3(.025,-.022,0),Vector3(.10,.045,1.35),DARK)
+	_block(_gangway,Vector3(span-.04,-.026,0),Vector3(.1,.052,1.34),GOLD)
 	for side: float in [-1.0,1.0]:
-		_block(_gangway,Vector3(span*.5,-.14,.55*side),Vector3(span+.2,.11,.10),DARK)
-		_block(_gangway,Vector3(span*.5,.535,.56*side),Vector3(span+.12,.08,.08),DARK)
-		for x: float in [0.0,span]:
-			_block(_gangway,Vector3(x,.26,.56*side),Vector3(.09,.56,.09),TIMBER)
+		_block(_gangway,Vector3(span*.5,-.081,.66*side),Vector3(span,.095,.085),DARK)
+		_block(_gangway,Vector3(span*.5,.53,.64*side),Vector3(span,.078,.078),DARK)
+		for x: float in [.16,span-.10]:
+			_block(_gangway,Vector3(x,.25,.64*side),Vector3(.066,.55,.066),TIMBER)
+		_ramp_body(Vector3(span*.5,.26,.65*side),Vector3(span,.66,.085))
+	_ramp_body(Vector3(span*.5,-.06,0),Vector3(span,.12,1.35))
+	# A physical player may approach the golden lip, but doesn't fall into
+	# the water or walk on the display boat outside the scripted crossing.
+	_boundary(Vector3(3.53,.90,RAMP_Z),Vector3(.10,1.50,1.35))
 
 
-func boarding_points() -> Array[Vector3]:
-	return [to_global(STAGING),to_global(Vector3(0,.12,RAMP_START.z)),to_global(RAMP_START),to_global(RAMP_END),deck_position()]
+func _ramp_body(at: Vector3,size: Vector3) -> void:
+	_ramp_shapes.append(_boundary(at,size,_gangway))
+
+
+func _boundary(at: Vector3,size: Vector3,on: Node3D = null) -> CollisionShape3D:
+	var body := StaticBody3D.new()
+	body.collision_mask = 0
+	(on if on != null else self).add_child(body)
+	body.position = at
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	return collision
+
+
+func can_board(at: Vector3) -> bool:
+	var here := to_local(at)
+	# On shore the marked walk starts before the old white stripe, and
+	# the full width of the accessible pier remains part of the prompt.
+	var dock := absf(here.x) <= 2.70 and here.z >= -2.60 and here.z <= 4.52
+	var ramp := here.x >= RAMP_START.x-.18 and here.x <= RAMP_END.x+.15 and absf(here.z-RAMP_Z) <= .71
+	var rise := lerpf(RAMP_START.y,RAMP_END.y,clampf(inverse_lerp(RAMP_START.x,RAMP_END.x,here.x),0.0,1.0)) if ramp else 0.0
+	return (dock or ramp) and absf(here.y - rise) <= .30
+
+
+func boarding_points(from: Vector3) -> Array[Vector3]:
+	var p := to_local(from)
+	var route: Array[Vector3] = []
+	if p.x <= RAMP_START.x:
+		# Turn on the dry pier first. No cuts across the rail or
+		# walking backwards toward the old white stripe.
+		route.append(to_global(Vector3(minf(p.x,1.65),.047,RAMP_Z)))
+		route.append(to_global(RAMP_START))
+	else:
+		# A player already on the gangway need not backtrack down it.
+		var at := RAMP_START.lerp(RAMP_END,clampf(inverse_lerp(RAMP_START.x,RAMP_END.x,p.x),0.0,1.0))
+		route.append(to_global(at))
+	route.append(to_global(RAMP_END))
+	route.append(deck_position())
+	return route
 
 
 func deck_position() -> Vector3:
 	return _boat.to_global(DECK)
 
 
-func sail(progress: float) -> void:
-	var eased := progress * progress * (3.0 - 2.0 * progress)
-	_sail = 8.6 * eased
-	var fold := minf(1.0,progress*3.7)
-	_gangway.rotation.z = lerpf(atan2(RAMP_END.y-RAMP_START.y,RAMP_END.x-RAMP_START.x),1.54,fold)
-	if _boat_gate != null:
-		_boat_gate.rotation.x = lerpf(PI/2.0,0.0,fold)
-	_update_boat()
+func deck_entry_position() -> Vector3:
+	return _boat.to_global(DECK_ENTRY)
 
 
-func _update_boat() -> void:
-	var time := Time.get_ticks_msec()*.001
-	_boat.position = _at + Vector3(.72 * _sail / 8.6,sin(time*1.24)*.035,_sail)
-	_boat.rotation.z = sin(time*1.16)*.009
+func open_angle() -> float:
+	return atan2(RAMP_END.y-RAMP_START.y,RAMP_END.x-RAMP_START.x)
 
 
-func _process(_delta: float) -> void:
-	if _boat != null:
-		_update_boat()
+func depart(clock: float,sailing_seconds: float) -> void:
+	var fold := smoothstep(BOARD_PAUSE,BOARD_PAUSE+FOLD_SECONDS,clock)
+	_gangway.rotation.z = lerpf(open_angle(),FOLDED_ANGLE,fold)
+	for collider in _ramp_shapes:
+		if collider.disabled != (fold > .0):
+			collider.set_deferred("disabled",fold > .0)
+	# Fully stow the dock-owned gangway before moving the hull. No bob
+	# when moored, so the fixed deck lip stays flush with the far tread.
+	var progress := clampf((clock-BOARD_PAUSE-FOLD_SECONDS)/sailing_seconds,0.0,1.0)
+	var sail := smoothstep(0.0,1.0,progress)
+	_boat.position = DOCK_ORIGIN + Vector3(.72*sail,sin(sail*3.2)*.026,8.6*sail)
+	_boat.rotation.z = sin(sail*3.2)*.006
 
 
 func _mat(color: Color) -> StandardMaterial3D:
@@ -126,7 +175,7 @@ func _mat(color: Color) -> StandardMaterial3D:
 	return _materials[color]
 
 
-func _block(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
+func _block(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -135,18 +184,19 @@ func _block(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
 	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(item)
 	item.position = at
+	return item
 
 
-func _label(x: float, y: float, z: float, caption: String, font: int, color: Color) -> void:
+func _label(parent: Node3D, at: Vector3, caption: String, pixel: float, yaw: float) -> void:
 	var sign := Label3D.new()
 	sign.text = caption
-	sign.font_size = font
-	sign.pixel_size = .0081
+	sign.font_size = 38
+	sign.pixel_size = pixel
 	sign.outline_size = 0
-	sign.modulate = color
-	add_child(sign)
-	sign.position = Vector3(x,y,z)
-	sign.rotation.y = PI
+	sign.modulate = CREAM
+	parent.add_child(sign)
+	sign.position = at
+	sign.rotation.y = yaw
 
 
 static func sailing_card(parent: Node, destination: String) -> ColorRect:

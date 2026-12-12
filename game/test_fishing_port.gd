@@ -46,7 +46,24 @@ func _initialize() -> void:
 	game.advance(bite_at - Fishing.CAST_FLIGHT - 0.899)
 	_check(game.phase() == "nibble", "Nibble is indicated before true bite")
 	game.advance(0.91)
-	_check(game.phase() == "bite" and game.reel().ok, "True bite catches the fish")
+	_check(game.phase() == "bite" and game.reel().ok and game.phase() == "reeling", "A true bite starts the reel")
+	_check(game.reel(true).is_empty() and game.inventory.is_empty(), "Hook and holding alone cannot award a catch immediately")
+	var let_go := false
+	var pulled := false
+	var gain := .06
+	var prior := false
+	for i in Fishing.REEL_STEPS:
+		var fight: Dictionary = game.line.reel
+		var winding := float(fight.tension)<(.69 if prior else .29)
+		if not prior and winding: pulled = true
+		if prior and not winding: let_go = true
+		game.set_reeling_held(winding)
+		prior = winding
+		game.advance(Fishing.REEL_STEP)
+		if game.line.is_empty(): break
+		gain = maxf(gain,float(game.line.reel.progress))
+	_check(pulled and let_go and gain>.9,"Repeated hold and relax windows fill the catch gauge")
+	_check(game.phase()=="idle" and not game.reel().ok and game.inventory.size()==1, "The completed fight adds exactly one fish")
 	var reloaded := Fishing.new(save_path, 2)
 	_check(reloaded.inventory.size() == 1, "Catch persists across loads")
 	_check(not game.confirm_sale().ok, "Cannot sell without a quote")
@@ -97,6 +114,28 @@ func _initialize() -> void:
 	refresh_test.cast_at(late_shadow)
 	refresh_test.advance(11)
 	_check(refresh_test.phase() == "idle" and refresh_test.inventory.is_empty(), "Late reel cannot catch")
+	for reason in ["cancel","idle","hold","timeout"]:
+		var attempt := Fishing.new("",57)
+		attempt.start_population()
+		attempt.equip_pole()
+		attempt.cast_at(attempt.population[0].position)
+		attempt.advance(attempt.line.bite_at)
+		attempt.reel()
+		if reason == "cancel":
+			attempt.cancel_cast()
+		elif reason in ["idle","hold"]:
+			attempt.set_reeling_held(reason=="hold")
+			var final: Dictionary = {}
+			for i in Fishing.REEL_STEPS+2:
+				final = attempt.advance(Fishing.REEL_STEP)
+				if attempt.line.is_empty(): break
+			_check(attempt.line.is_empty(),"No-input and constant holding must let the fish go")
+			if reason=="hold":
+				_check(String(final.get("text","")).contains("snapped"),"High tension has a recoverable warning, then a snap")
+		else:
+			attempt.advance(Fishing.FIGHT_SECONDS+.01)
+		_check(attempt.phase()=="idle" and attempt.inventory.is_empty(), reason + " cannot yield a catch")
+		_check(attempt.cast_at(attempt.population[0].position).ok, reason + " permits re-casting")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	if failures == 0:
 		print("Fishing port tests passed.")

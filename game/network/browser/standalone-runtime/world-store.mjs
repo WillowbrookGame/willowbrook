@@ -1,3 +1,4 @@
+import {isHousePaint,normalizedHousePaint} from './public/house-paint.js';
 import {normalizeFishProfile} from './beach-fishing.mjs';
 import {furniturePlacement,furnitureHasChildren} from './public/furniture-placement.js';
 import {scavengerHunt,scavengerItem,atScavengerPoint,normalizeScavenger,createScavengerPlacements,legacyScavengerPlacements,validScavengerPlacements} from './public/scavenger-hunt.js';
@@ -16,12 +17,20 @@ export {plots,activities,questDefinitions};
 import {atLibraryDesk,classTiers,workReward,atVetDesk,furniturePrices,petPrice,jobBoard,workDefinitions,economy} from './public/economy.js';
 export {classTiers,workReward,furniturePrices,petPrice,jobBoard,workDefinitions,economy};
 import {atBankTeller,bank as bankLocation,starterMortgage,homeVariants,housing,roomsForHome,interiorRoomAt} from './public/housing.js';
-export {housing};
+import {blockSize,blockLimit,neighborhoodLotAddress,neighborhoodDoor} from './public/neighborhood-housing.js';
+export {housing,neighborhoodLotAddress};
 export const palette=[0xe7ad64,0x729ed1,0xc17da7,0x7eae79,0xa28ace,0xde896a];
 export const appearancePalette=Object.freeze([0x3b2b26,0x6d5146,0xc99551,0xe5c88c,0x303a52,0x527d86,0x9b638d,0xe7ad64]);
-export const characters=Object.freeze(['male-a','male-b','male-c','male-d','male-e','male-f','male-g','female-a','female-b','female-c','female-d','female-e','female-f','alien','knight','raider','robot','soldier','worker','zombie']);
+export const characters=Object.freeze(['male-a','male-b','male-c','male-d','male-e','male-f','male-g','female-a','female-b','female-c','female-d','female-e','female-f','alien','knight','raider','robot','soldier','worker','zombie',
+ 'male-ollie','male-jalen','male-nico','female-ivy','female-ama','female-lily','male-theo','male-ezra','male-remy','female-nora','female-cleo','female-ruby','male-beau','male-miles','male-hugo','female-poppy','female-zuri','female-aria']);
 const presentations=['classic','feminine'],pets=['none','cat','dog','bunny','chick','parrot'],vehicles=['walk','scooter'];
-function defaults(p){
+function nearNeighborhoodDoor(home,position,radius,useMailbox=false){
+ const door=neighborhoodDoor(home.id);
+ return !!door&&position?.zone==='neighborhood'&&position.housingBlock===door.block&&
+  position.interiorHome==null&&position.interiorBusiness==null&&position.carId==null&&
+  [position.x,position.z].every(Number.isFinite)&&Math.hypot(position.x-(useMailbox?door.mailbox[0]:door.x),position.z-(useMailbox?door.mailbox[1]:door.z))<=radius;
+}
+function defaults(p,homeCount=plots.length){
  normalizeFishProfile(p);
  if(p.hoopsBest===undefined)p.hoopsBest=null;
  if(p.hoopsBest!==null&&(!Number.isSafeInteger(p.hoopsBest.score)||p.hoopsBest.score<0||p.hoopsBest.score>100000||!Number.isSafeInteger(p.hoopsBest.finishedAt)||p.hoopsBest.finishedAt<0))throw Error('Invalid hoops best save; preserve file and restore backup');
@@ -34,7 +43,7 @@ function defaults(p){
  const inventory=p.furnitureInventory&&typeof p.furnitureInventory==='object'?p.furnitureInventory:{};p.furnitureInventory=Object.fromEntries(Object.keys(furnitureCatalog).map(k=>[k,Number.isSafeInteger(inventory[k])&&inventory[k]>=0?inventory[k]:0]));
  if(!Array.isArray(p.furnitureDeliveries))p.furnitureDeliveries=[];
  if(!Array.isArray(p.furnitureReceipts))p.furnitureReceipts=[];
- const deliveryIds=new Set();for(const d of p.furnitureDeliveries){if(!d||typeof d.id!=='string'||!/^[a-f0-9]{24}$/.test(d.id)||deliveryIds.has(d.id)||typeof d.kind!=='string'||!Object.hasOwn(furnitureCatalog,d.kind)||!Number.isInteger(d.quantity)||d.quantity<1||d.quantity>10||!Number.isInteger(d.homeId)||d.homeId<0||d.homeId>=6)throw Error('Invalid furniture delivery save; preserve file and restore backup');deliveryIds.add(d.id);}
+ const deliveryIds=new Set();for(const d of p.furnitureDeliveries){if(!d||typeof d.id!=='string'||!/^[a-f0-9]{24}$/.test(d.id)||deliveryIds.has(d.id)||typeof d.kind!=='string'||!Object.hasOwn(furnitureCatalog,d.kind)||!Number.isInteger(d.quantity)||d.quantity<1||d.quantity>10||!Number.isInteger(d.homeId)||d.homeId<0||d.homeId>=homeCount)throw Error('Invalid furniture delivery save; preserve file and restore backup');deliveryIds.add(d.id);}
  if(!appearancePalette.includes(p.hairColor))p.hairColor=0x6d5146;
  if(!appearancePalette.includes(p.pantsColor))p.pantsColor=0x527d86;
  if(!presentations.includes(p.presentation))p.presentation='classic';
@@ -44,14 +53,15 @@ function defaults(p){
  if(p.pet!=='none'&&!p.ownedPets.includes(p.pet))p.ownedPets.push(p.pet);
  if(!p.work||typeof p.work!=='object'||Array.isArray(p.work))p.work={name:null,startedAt:null,completed:{}};
  if(!p.work.completed||typeof p.work.completed!=='object'||Array.isArray(p.work.completed))p.work.completed={};
- p.work.completed=Object.fromEntries(Object.keys(workDefinitions).filter(name=>Number.isFinite(p.work.completed[name])&&p.work.completed[name]>=0).map(name=>[name,p.work.completed[name]]));
+ // Preserve retired job history and class payments without making the jobs playable.
+ p.work.completed=Object.fromEntries([...Object.keys(workDefinitions),'cafe','vet','store'].filter(name=>Number.isFinite(p.work.completed[name])&&p.work.completed[name]>=0).map(name=>[name,p.work.completed[name]]));
  if(typeof p.work.name!=='string'||!Object.hasOwn(workDefinitions,p.work.name)||!Number.isFinite(p.work.startedAt)||p.work.startedAt<0){p.work.name=null;p.work.startedAt=null;}
- const memberships=new Set((Array.isArray(p.jobMembership)?p.jobMembership:[]).filter(name=>typeof name==='string'&&Object.hasOwn(workDefinitions,name)));
+ const memberships=new Set((Array.isArray(p.jobMembership)?p.jobMembership:[]).filter(name=>typeof name==='string'&&(['cafe','vet','store'].includes(name)||Object.hasOwn(workDefinitions,name))));
  for(const name of Object.keys(p.work.completed))memberships.add(name);
  if(p.work.name!==null)memberships.add(p.work.name);
  p.jobMembership=[...memberships];p.hasJob=p.hasJob===true||p.jobMembership.length>0;
  const oldClasses=p.classes&&typeof p.classes==='object'&&!Array.isArray(p.classes)?p.classes:{};
- p.classes=Object.fromEntries(Object.keys(workDefinitions).map(name=>{const old=oldClasses[name],tier=Number.isInteger(old?.tier)&&old.tier>=0&&old.tier<=3?old.tier:0,paid=tier<3&&Number.isSafeInteger(old?.paid)&&old.paid>=0&&old.paid<classTiers[tier].cost?old.paid:0;return [name,{tier,paid}];}));
+ p.classes=Object.fromEntries([...Object.keys(workDefinitions),...['cafe','vet','store'].filter(name=>Object.hasOwn(oldClasses,name))].map(name=>{const old=oldClasses[name],tier=Number.isInteger(old?.tier)&&old.tier>=0&&old.tier<=3?old.tier:0,paid=tier<3&&Number.isSafeInteger(old?.paid)&&old.paid>=0&&old.paid<classTiers[tier].cost?old.paid:0;return [name,{tier,paid}];}));
  if(!Array.isArray(p.classReceipts))p.classReceipts=[];
  if(p.mortgage===undefined)p.mortgage=null;
  if(p.mortgageHistory===undefined)p.mortgageHistory=[];
@@ -76,10 +86,10 @@ function defaults(p){
  p.quest.completed=Object.fromEntries(Object.keys(questDefinitions).filter(name=>Number.isFinite(p.quest.completed[name])&&p.quest.completed[name]>=0).map(name=>[name,p.quest.completed[name]]));
  if(typeof p.quest.name!=='string'||!Object.hasOwn(questDefinitions,p.quest.name)||!Number.isInteger(p.quest.step)||p.quest.step<0||p.quest.step>=3){p.quest.name=null;p.quest.step=0;}
  if(!p.starter||p.starter.version!==1){
-  const completed={};for(const id of Object.keys(starterQuests)){const at=id==='garden'?p.gardenLastTendedAt:p.activityAt[id];if(Number.isFinite(at)&&at>=0)completed[id]=at;}
+  const completed={};for(const id of [...Object.keys(starterQuests),'cafe','store']){const at=id==='garden'?p.gardenLastTendedAt:p.activityAt[id];if(Number.isFinite(at)&&at>=0)completed[id]=at;}
   p.starter={version:1,unlocked:p.hasJob===true||p.jobMembership.length>0,completed,run:null};
  }
- p.starter.completed=Object.fromEntries(Object.keys(starterQuests).filter(id=>Number.isFinite(p.starter.completed?.[id])&&p.starter.completed[id]>=0).map(id=>[id,p.starter.completed[id]]));
+ p.starter.completed=Object.fromEntries([...Object.keys(starterQuests),'cafe','store'].filter(id=>Number.isFinite(p.starter.completed?.[id])&&p.starter.completed[id]>=0).map(id=>[id,p.starter.completed[id]]));
  p.starter.unlocked=p.starter.unlocked===true;
  const sr=p.starter.run,sq=starterQuest(sr?.quest);if(sr&&(!sq||typeof sr.id!=='string'||!Number.isInteger(sr.step)||sr.step<0||sr.step>=sq.steps.length))p.starter.run=null;
  if(p.starter.run?.pending&&(!Number.isFinite(p.starter.run.pending.beganAt)||p.starter.run.pending.task!==sq.steps[sr.step].id))p.starter.run.pending=null;
@@ -87,16 +97,33 @@ function defaults(p){
  for(const name of ['feed','play','rest'])if(!Number.isSafeInteger(p.petCare[name])||p.petCare[name]<0)p.petCare[name]=0;
  if(!p.petCare.last||typeof p.petCare.last!=='object'||Array.isArray(p.petCare.last))p.petCare.last={};
 }
-export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomInt}={}){
+export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomInt,enableNeighborhoods=false,retireNursery=false,retireStarlight=false,retireSalon=false,retireLibrary=false,retireBank=false,retirePark=false}={}){
+ const retiredRoute=name=>(retireNursery&&name==="nursery")||(retireStarlight&&name==="singing")||(retireSalon&&name==="salon")||(retireLibrary&&name==="library")||(retireBank&&name==="bank")||(retirePark&&name==="park");
  let state={version:1,nextProfile:1,profiles:{},sessions:{},homes:plots.map((_,i)=>({id:i,owner:null,open:false,locked:false,furniture:[]}))};
- if(file&&fs.existsSync(file)){state=JSON.parse(fs.readFileSync(file,'utf8'));if(state.version!==1||!Array.isArray(state.homes)||state.homes.length!==6)throw Error('Unsupported town save; preserve file and restore backup');}
+ if(file&&fs.existsSync(file)){state=JSON.parse(fs.readFileSync(file,'utf8'));if(state.version!==1||!Array.isArray(state.homes))throw Error('Unsupported town save; preserve file and restore backup');
+  const extra=state.homes.length-plots.length;
+  const validSize=state.housingVersion===2
+   ? enableNeighborhoods&&extra>=blockSize&&extra%blockSize===0&&extra<=blockSize*blockLimit
+   : extra===0;
+  if(!validSize)throw Error('Unsupported town save; preserve file and restore backup');
+  for(const [id,h] of state.homes.entries()){
+   if(h?.id!==id)throw Error('Invalid home ID; preserve file and restore backup');
+   if(id<plots.length)continue;
+   const a=neighborhoodLotAddress(id);
+   if(h.address?.zone!==a.zone||h.address.block!==a.block||h.address.lot!==a.lot)
+    throw Error('Invalid neighborhood address; preserve file and restore backup');
+  }}
  if(!state.settings||typeof state.settings!=='object'||Array.isArray(state.settings))state.settings={};
  if(typeof state.settings.chatEnabled!=='boolean')state.settings.chatEnabled=process.env.CHAT_ENABLED!=='false';
  if(typeof state.settings.registrationEnabled!=='boolean')state.settings.registrationEnabled=process.env.REGISTRATION_ENABLED!=='false';
- for(const p of Object.values(state.profiles))defaults(p);
+ for(const p of Object.values(state.profiles)){
+  defaults(p,state.homes.length);
+  if(retiredRoute(p.work.name)){p.work.name=null;p.work.startedAt=null;p.work.taskRun=null;}
+ }
  const legacyHousing=state.housingVersion===undefined;
- if(!legacyHousing&&state.housingVersion!==1)throw Error('Unsupported housing save; preserve file and restore backup');
+ if(!legacyHousing&&state.housingVersion!==1&&state.housingVersion!==2)throw Error('Unsupported housing save; preserve file and restore backup');
  for(const h of state.homes){
+  h.paint=h.owner==null?'default':normalizedHousePaint(h.paint);
   h.yardUpgrades=Object.fromEntries(Object.keys(yardUpgrades).map(k=>[k,h.yardUpgrades?.[k]===true]));
   if(legacyHousing)h.variant=h.owner!==null?'family':'starter';else if(h.variant===undefined)h.variant='starter';
   if(typeof h.variant!=='string'||!Object.hasOwn(homeVariants,h.variant))throw Error('Invalid housing save; preserve file and restore backup');
@@ -127,7 +154,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   h.paidOff=loan.balance===0;
  }
  for(const h of state.homes)if(typeof h.paidOff!=='boolean'||(h.owner!==null&&!h.paidOff&&!Object.values(state.profiles).some(p=>p.id===h.owner&&p.mortgage?.homeId===h.id)))throw Error('Invalid housing save; preserve file and restore backup');
- state.housingVersion=1;
+ state.housingVersion=state.homes.length>plots.length?2:1;
  function save(){
   if(!file)return;
   fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=file+'.tmp';
@@ -146,7 +173,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!yardUpgradeEligible(h,p.id))return 'Only the owner of a top family home can improve its yard';
   const old=p.yardReceipts.find(r=>r.requestId===m.requestId);
   if(old)return old.home===m.home&&old.kind===m.kind?null:'Yard purchase request already used';
-  if(!atYardHome(h,position))return 'Visit your own home or front yard to improve it';
+  if(!(atYardHome(h,position)||nearNeighborhoodDoor(h,position,7)))return 'Visit your own home or front yard to improve it';
   if(h.yardUpgrades[m.kind])return 'This yard improvement is already installed';
   if(p.stars<item.price)return 'Earn '+item.price+' stars for this yard improvement';
   p.stars-=item.price;h.yardUpgrades[m.kind]=true;p.yardReceipts.push({requestId:m.requestId,home:m.home,kind:m.kind});save();return null;
@@ -184,8 +211,11 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   const receipt=furnitureReceipt(p,m,['pickup',m.deliveryId]);if(receipt.error||receipt.replay)return receipt.error;
   const index=p.furnitureDeliveries.findIndex(d=>d.id===m.deliveryId),delivery=p.furnitureDeliveries[index],home=delivery&&state.homes[delivery.homeId];
   if(!home||home.owner!==p.id)return 'This delivery is not waiting at your home';
-  const loc=plots[home.id],doorZ=loc[1]+homeVariants[home.variant].d/2;
-  if(!position||position.interiorHome!=null||position.interiorBusiness!=null||position.carId!=null||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-doorZ)>4)return 'Walk outside to your own front-door package';
+  const loc=plots[home.id];
+  if(loc){
+   const doorZ=loc[1]+homeVariants[home.variant].d/2;
+   if(!position||position.interiorHome!=null||position.interiorBusiness!=null||position.carId!=null||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-doorZ)>4)return 'Walk outside to your own front-door package';
+  }else if(!nearNeighborhoodDoor(home,position,4,true))return 'Walk outside to your own front-door package';
   if(!Number.isSafeInteger((p.furnitureInventory[delivery.kind]||0)+delivery.quantity))return 'Furniture inventory is full';p.furnitureInventory[delivery.kind]=(p.furnitureInventory[delivery.kind]||0)+delivery.quantity;p.furnitureDeliveries.splice(index,1);p.furnitureReceipts.push({requestId:m.requestId,payload:receipt.payload});save();return null;
  }
  function carShop(p,m,position){
@@ -274,7 +304,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!Number.isSafeInteger(now)||now<0)return 'Please try again';
   const hunt=p.scavenger;
   if(m.action==='start'){
-   if(!atEmployer(position,'park'))return 'Talk to the Mayor in the park to start the treasure hunt';
+   if(!atEmployer(position,'park'))return 'Talk to the Mayor at City Hall to start the treasure hunt';
    if(typeof m.requestId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId))return 'Please retry starting this hunt';
    const payload=JSON.stringify(['start',m.previousRunId??null]),old=p.scavengerReceipts.find(r=>r.requestId===m.requestId);
    if(old)return old.payload===payload?null:'Hunt request already used';
@@ -285,7 +315,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    p.scavengerReceipts.push({requestId:m.requestId,payload});save();return null;
   }
   if(m.action!=='collect')return 'Choose a treasure hunt action';
-  if(hunt.startedAt===null)return 'Ask the Mayor in the park about the treasure hunt first';
+  if(hunt.startedAt===null)return 'Ask the Mayor at City Hall about the treasure hunt first';
   if(typeof m.runId!=='string'||m.runId!==hunt.runId)return 'This treasure belongs to a different hunt';
   const item=scavengerItem(m.item),assigned=item&&hunt.placements?.find(p=>p.itemId===item.id);if(!atScavengerPoint(position,assigned))return 'Walk closer to this treasure in town';
   if(hunt.collected.includes(item.id))return null;
@@ -337,7 +367,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(action==='hire'){
    if(typeof name!=='string'||!Object.hasOwn(workDefinitions,name))return 'Choose a town job';
    if(!atEmployer(position,name))return 'Talk to this workplace employer to get hired';
-   if(!starterEligible(p.starter))return 'Complete the cafe, store, park and garden starter activities before your first job';
+   if(!starterEligible(p.starter))return 'Complete the park and garden starter activities before your first job';
    p.hasJob=true;if(!p.jobMembership.includes(name))p.jobMembership.push(name);save();return null;
   }
   if(action==='cancel'){current.name=null;current.startedAt=null;current.taskRun=null;save();return null;}
@@ -350,6 +380,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    if(name!==undefined&&name!==current.name)return 'Finish your current job first';
    name=current.name;
   }
+  if(retiredRoute(name))return name==="park"?"Use the mower bay for the Park shift":name==="bank"?"Use the coin counter for the Bank shift":name==="library"?"Use the return cart for the library shift":name==="salon"?"Use the chair for the salon shift":name==="singing"?"Play the performance on Starlight Stage":"Use the potting bench for the nursery shift";
   const definition=workDefinitions[name],handsOn=workTaskDefinitions[name];
   if(!Number.isFinite(now)||now<0)return 'Try this shift again';
   if(handsOn&&action==='start'&&!atJobTask(position,handsOn.station))return 'Visit the work supplies to start this shift';
@@ -372,6 +403,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!m||typeof m.name!=='string'||!Object.hasOwn(workDefinitions,m.name))return 'Choose a class';
   if(!Number.isSafeInteger(m.amount)||m.amount<1||typeof m.requestId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId))return 'Choose a whole-star payment and a valid payment ID';
   const receipt=p.classReceipts.find(r=>r.requestId===m.requestId);
+  if(retiredRoute(m.name)&&m.name!=="park"&&!receipt)return "This job pays a fixed reward; the old class is retired";
   if(receipt)return receipt.name===m.name&&receipt.amount===m.amount?null:'This payment ID was already used for another class payment';
   const progress=p.classes[m.name],next=classTiers[progress.tier];
   if(!next)return 'You completed every tier for this class';
@@ -383,20 +415,81 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   save();return null;
  }
  function archiveMortgage(p){const loan=p.mortgage;if(loan&&loan.balance===0&&!p.mortgageHistory.some(paid=>paid.id===loan.id))p.mortgageHistory.push({id:loan.id,homeId:loan.homeId,principal:loan.principal});}
+ // Opt-in store operation only. The browser does not advertise it until the
+ // neighborhood travel, exterior and interior routes can use these addresses.
+ function claimNeighborhood(p,position){
+  if(!enableNeighborhoods)return 'The neighborhood is not open';
+  if(!p||state.profiles[p.username]!==p)return 'Join the town first';
+  if(position?.interiorHome!=null||!atBankTeller(position))return 'Visit the bank teller to continue';
+  if(!p.hasJob)return 'Get hired for a job first';
+  if(p.mortgage?.balance>0)return 'You already have a starter mortgage';
+  if(state.homes.some(h=>h.owner===p.id))return 'You already have a home';
+  if(state.homes.slice(0,plots.length).some(h=>h.owner===null))return 'Choose an available Town home first';
+  const initialCount=state.homes.length,initialVersion=state.housingVersion;
+  let home=state.homes.slice(plots.length).find(h=>h.owner===null);
+  if(!home&&!neighborhoodLotAddress(initialCount))return 'No neighborhood lots are available';
+  const loanId=randomBytes(16).toString('hex');
+  if(!home){
+   for(let id=initialCount;id<initialCount+blockSize;id++)
+    state.homes.push({id,owner:null,open:false,locked:false,furniture:[],variant:'starter',paidOff:false,
+     paint:'default',yardUpgrades:{fence:false,trees:false,decor:false},address:neighborhoodLotAddress(id)});
+   state.housingVersion=2;
+   home=state.homes[initialCount];
+  }
+  const before={...home},mortgage=p.mortgage;
+  p.mortgage={id:loanId,homeId:home.id,principal:starterMortgage,balance:starterMortgage,repayments:[]};
+  Object.assign(home,{owner:p.id,open:true,locked:false,paidOff:false,variant:'starter',paint:'default'});
+  try{save();}
+  catch{
+   // A backup error after the atomic rename does not undo a committed claim.
+   try{
+    const disk=JSON.parse(fs.readFileSync(file,'utf8'));
+    if(disk.homes[home.id]?.owner===p.id&&disk.profiles[p.username]?.mortgage?.id===loanId)return null;
+   }catch{}
+   p.mortgage=mortgage;
+   Object.assign(home,before);
+   state.homes.length=initialCount;
+   state.housingVersion=initialVersion;
+   return 'Could not save the home. Nothing was changed';
+  }
+  return null;
+ }
+ function setHomePaint(p,id,paint){
+  if(!p||state.profiles[p.username]!==p||p.disabled)return 'Sign in to paint your home.';
+  const h=Number.isSafeInteger(id)&&id>=0?state.homes[id]:null;
+  if(!h||h.owner!==p.id)return 'Only the owner can paint this home.';
+  if(!isHousePaint(paint))return 'Choose one of the available paint colors.';
+  if(h.paint===paint)return null;
+  const previous=h.paint;
+  h.paint=paint;
+  try{save();}
+  catch{
+   // The live save is committed at rename, before the daily backup is written.
+   // If that backup fails, only report success for the exact durable change.
+   try{
+    const durable=JSON.parse(fs.readFileSync(file,'utf8')).homes[id];
+    if(durable?.owner===p.id&&durable.paint===paint)return null;
+   }catch{}
+   h.paint=previous;
+   return 'Could not save the paint. Nothing was changed.';
+  }
+  return null;
+ }
  function bankStatus(p){return {hasJob:p.hasJob,jobMembership:p.jobMembership,bankEligible:p.hasJob,mortgage:p.mortgage?{id:p.mortgage.id,homeId:p.mortgage.homeId,principal:p.mortgage.principal,balance:p.mortgage.balance}:null};}
  function bank(p,m,position){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
-  if(!m||!['apply','repay','upgrade'].includes(m.action))return 'Choose a bank action';
+  if(!m||!['apply','repay','upgrade','claimNeighborhood'].includes(m.action))return 'Choose a bank action';
   if(position?.interiorHome!=null)return 'Exit your home before visiting the bank';
   if(!atBankTeller(position))return 'Visit the bank teller to continue';
+  if(m.action==='claimNeighborhood')return claimNeighborhood(p,position);
   if(m.action==='apply'){
    if(!p.hasJob)return 'Get hired for a job first';
    if(p.mortgage?.balance>0)return 'You already have a starter mortgage';
    if(state.homes.some(h=>h.owner===p.id))return 'You already have a home';
-   const h=Number.isInteger(m.home)?state.homes[m.home]:null;
+   const h=Number.isInteger(m.home)&&m.home>=0&&m.home<plots.length?state.homes[m.home]:null;
    if(!h)return 'Choose a home';if(h.owner!==null)return 'This home is already claimed';
    p.mortgage={id:randomBytes(16).toString('hex'),homeId:h.id,principal:starterMortgage,balance:starterMortgage,repayments:[]};
-   h.owner=p.id;h.open=true;h.locked=false;h.paidOff=false;h.variant='starter';save();return null;
+   h.owner=p.id;h.open=true;h.locked=false;h.paidOff=false;h.variant='starter';h.paint='default';save();return null;
   }
   if(m.action==='repay'){
    const loan=p.mortgage;
@@ -420,6 +513,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  function workTask(p,m,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
   const name=p.work?.name,tasks=workTaskDefinitions[name]?.tasks,run=tasks?p.work.taskRun:null;
+  if(retiredRoute(name))return name==="park"?"Use the mower bay for the Park shift":name==="bank"?"Use the coin counter for the Bank shift":name==="library"?"Use the return cart for the library shift":name==="salon"?"Use the chair for the salon shift":name==="singing"?"Play the performance on Starlight Stage":"Use the potting bench for the nursery shift";
   if(!m||!run||m.assignmentId!==run.id)return 'Start your shift at its work supplies first';
   const task=tasks[run.step];if(!task||m.task!==task.id)return 'Follow the next marked work task';
   if(!atJobTask(position,task))return 'Walk closer to the marked work task';
@@ -479,14 +573,14 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   p.petCare[action]=Math.min(Number.MAX_SAFE_INTEGER,p.petCare[action]+1);p.petCare.last[action]=now;save();return null;
  }
  function insideHome(h,position){return position?.interiorHome===h.id&&interiorRoomAt(h.variant,position.x,position.z)!==null;}
- function nearHome(h,position){const loc=plots[h.id];return position?.interiorHome==null&&position?.interiorBusiness==null&&position&&[position.x,position.z].every(Number.isFinite)&&Math.hypot(position.x-loc[0],position.z-loc[1]-homeVariants[h.variant].d/2)<=7;}
+ function nearHome(h,position){const loc=plots[h.id];return !!loc&&position?.interiorHome==null&&position?.interiorBusiness==null&&position&&[position.x,position.z].every(Number.isFinite)&&Math.hypot(position.x-loc[0],position.z-loc[1]-homeVariants[h.variant].d/2)<=7;}
  function entry(p,home,position){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
   const h=Number.isInteger(home)?state.homes[home]:null;if(!h)return 'Choose a home';
   if(position?.interiorHome!=null||position?.interiorBusiness!=null)return 'Exit your current building first';
   if(position?.carId!=null)return 'Leave the car before entering a home';
   if(h.owner===null)return 'This home needs an owner first';
-  const loc=plots[h.id];if(!position||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-loc[1]-homeVariants[h.variant].d/2)>5)return 'Get closer to this home doorway';
+  const loc=plots[h.id];if(!loc||!position||![position.x,position.z].every(Number.isFinite)||Math.hypot(position.x-loc[0],position.z-loc[1]-homeVariants[h.variant].d/2)>5)return 'Get closer to this home doorway';
   return null;
  }
  function action(p,m,position){const h=Number.isInteger(m?.home)?state.homes[m.home]:null;if(!p||state.profiles[p.username]!==p)return 'Join the town first';if(!m||typeof m!=='object')return 'Unknown action';
@@ -507,7 +601,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   const operation=[m.type,m.home,m.kind,m.room??0,m.x,m.z,m.item];if(['rotation','supportId','surfaceId','expectedRevision'].some(k=>Object.hasOwn(m,k)))operation.push(m.rotation??0,m.supportId??null,m.surfaceId??null,m.expectedRevision??null);
   const receipt=['furnish','remove','furnitureMove'].includes(m.type)?furnitureReceipt(p,m,operation):null;if(receipt?.error||receipt?.replay)return receipt.error;
   if(m.type==='lock')return 'Homes are always open to visitors';
-  else if(m.type==='release'){if(p.furnitureDeliveries.some(d=>d.homeId===h.id))return 'Collect your front-door packages before releasing this home';if(p.mortgage?.homeId===h.id&&p.mortgage.balance>0)return 'Pay off your current mortgage before releasing this home';if(!insideHome(h,position)&&!nearHome(h,position))return 'Visit your home doorway to release it';if(p.mortgage?.homeId===h.id){archiveMortgage(p);p.mortgage=null;}h.owner=null;h.locked=false;h.open=false;h.variant='starter';h.paidOff=false;for(const item of h.furniture)if(Object.hasOwn(furnitureCatalog,item.kind))p.furnitureInventory[item.kind]=(p.furnitureInventory[item.kind]||0)+1;h.furniture=[];}
+  else if(m.type==='release'){if(p.furnitureDeliveries.some(d=>d.homeId===h.id))return 'Collect your front-door packages before releasing this home';if(p.mortgage?.homeId===h.id&&p.mortgage.balance>0)return 'Pay off your current mortgage before releasing this home';if(!insideHome(h,position)&&!nearHome(h,position))return 'Visit your home doorway to release it';if(p.mortgage?.homeId===h.id){archiveMortgage(p);p.mortgage=null;}h.owner=null;h.locked=false;h.open=false;h.variant='starter';h.paint='default';h.paidOff=false;for(const item of h.furniture)if(Object.hasOwn(furnitureCatalog,item.kind))p.furnitureInventory[item.kind]=(p.furnitureInventory[item.kind]||0)+1;h.furniture=[];}
   else if(m.type==='furnish'||m.type==='furnitureMove'){
    const moving=m.type==='furnitureMove',existing=moving?h.furniture.find(f=>f.id===m.item):null;
    if(moving&&!existing)return 'Furniture not found';
@@ -532,7 +626,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   }
   else return 'Unknown action';if(receipt)p.furnitureReceipts.push({requestId:m.requestId,payload:receipt.payload});save();return null;
  }
- return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,auth,logout,tendGarden,yardUpgrade,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
+ return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,auth,logout,tendGarden,yardUpgrade,setHomePaint,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
 }
 
 

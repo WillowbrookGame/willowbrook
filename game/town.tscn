@@ -6,6 +6,10 @@
 
 [ext_resource type="PackedScene" path="res://game/skyhill/town_thermals.tscn" id="town_thermals"]
 
+[ext_resource type="PackedScene" path="res://game/town_security_guard.tscn" id="4"]
+
+[ext_resource type="PackedScene" path="res://game/home/neighborhood/neighborhood_lane.tscn" id="5"]
+
 [node name="WillowbrookTown" type="Node3D"]
 script = ExtResource("1")
 
@@ -19,3 +23,9 @@ position = Vector3(76, 0, 45.5)
 rotation_degrees = Vector3(0, 30, 0)
 
 [node name="TownThermals" parent="TownLayout" instance=ExtResource("town_thermals")]
+
+[node name="TownSecurityGuard" parent="." instance=ExtResource("4")]
+
+[node name="NeighborhoodLane" parent="." instance=ExtResource("5")]
+position = Vector3(-78, 0, -12)
+rotation = Vector3(0, 1.57079632679, 0)

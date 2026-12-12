@@ -34,48 +34,60 @@
       "sha256": "f9e0c93c834a21a600464a6be0c611aa20ace48acb35018cfec95659911cb231"
     },
     "public/business-interiors.js": {
-      "bytes": 1408,
-      "sha256": "9088c4d123b4496819405d702e3c00e0b896ae9a557325b0547699bdc15b695e"
+      "bytes": 1004,
+      "sha256": "874634fcc50ae5e80344c2508759c5295789501e270bdb965b0be2f552c8bbe6"
     },
     "public/car-economy.js": {
-      "bytes": 1489,
-      "sha256": "df54bdb98bc0e82d3307384f552fced517b9d4e6ebaef340507a797fffe11bed"
+      "bytes": 1779,
+      "sha256": "48fd7db8488317522672c455577a3c6a7abf3a90fb3d237b2189e1c1e61d4ce2"
     },
     "public/economy.js": {
-      "bytes": 1542,
-      "sha256": "f1f55ef9a4a1d46fcc1e9602b102589ed34537361d91de51404fd7f020e25c91"
+      "bytes": 993,
+      "sha256": "7f7dcb6427ac30cfea57eb1514be38099892ebbb0b107bc5340c445a70dc971d"
     },
     "public/employers.js": {
-      "bytes": 1046,
-      "sha256": "3f454783f24062d6cec103a653f1df2f8b630f4e74f3753174831261499cc532"
-    },
-    "public/expanded-jobs.js": {
-      "bytes": 3164,
-      "sha256": "73f71e441998fa841ca0d46625e0025eb64703bae19be4986fcefba014736f21"
+      "bytes": 353,
+      "sha256": "2f982d7fc3e5fa5f3a261b9fe32536d25fe3c6cc2820f4179187192a3f3c85c5"
     },
     "public/furniture-catalog.js": {
-      "bytes": 2728,
-      "sha256": "d449c73f98ce260e65ebddc55a7777ed3ec2ab584b8fc2f4d55fca403e6de42f"
+      "bytes": 2811,
+      "sha256": "220aa6a5b26275c533868bc89ab96312b9904e59c38f1670aa15bf6bc41e4097"
     },
     "public/furniture-placement.js": {
-      "bytes": 3087,
-      "sha256": "50997c0d73046e164f4afb132f9a6255780c4a53074ea2c1e047c60f1c392c5a"
+      "bytes": 3618,
+      "sha256": "33345f770391f84c1d49a01d663ec6a48b2b7d56f5f55f3116c9f1538793a267"
     },
     "public/garden.js": {
-      "bytes": 332,
-      "sha256": "3a90146211c032e01479ca6b0b0e29047e510490f60efa617a32d7fce316b683"
+      "bytes": 451,
+      "sha256": "62f2b0290167c56456ee491006d35536337a0918a855592735027c3b8aa0d3b1"
     },
     "public/hoops-simulation.js": {
       "bytes": 8319,
       "sha256": "e5c6f00fa637f9215528315034e2794d97c78532a8b8127a00a3387e19cff60e"
     },
+    "public/house-paint.js": {
+      "bytes": 292,
+      "sha256": "a3db1697b6e0c5fca83044001d7621f21d9bec8cf3609f5f32ab894aa93b90aa"
+    },
     "public/housing.js": {
       "bytes": 2099,
       "sha256": "8cd01ac775d852aaa09261fb70e46593a74046a48474b5df7713b001392dcb96"
     },
+    "public/job-catalog.js": {
+      "bytes": 403,
+      "sha256": "989858b37117ddbadfeb12613f8284e3e190a9f800f0f8b0f66cbb47e9a3f090"
+    },
+    "public/job-catalog.json": {
+      "bytes": 16151,
+      "sha256": "5069463179d78dbe2071658971e9d00f6a619fd89b1034b16f5ee7b3157d0702"
+    },
     "public/job-tasks.js": {
-      "bytes": 2189,
-      "sha256": "b805fccf2db1a4a648555b167946b1df8de8cc32ae729b5926786305c3e37ffe"
+      "bytes": 967,
+      "sha256": "378761412e10e0f22e318fa3e79975482be4b179fc4b3f8569d04e57c89e9939"
+    },
+    "public/neighborhood-housing.js": {
+      "bytes": 629,
+      "sha256": "a70ff07551cc11e6a00d9a0e5cb0f900bb74c5973a5386515eea10baca9ae6f5"
     },
     "public/scavenger-hunt.js": {
       "bytes": 4449,
@@ -90,12 +102,12 @@
       "sha256": "b6ea2c913c8509fb000e427b2458be7a328b13e484189f1d842a841552c48707"
     },
     "public/starter-quests.js": {
-      "bytes": 1442,
-      "sha256": "a537311f7614ebfa2be53def2338af961bf461294429edbb6a8701192ec01fb9"
+      "bytes": 562,
+      "sha256": "7e68a02e83fb77eb05f59726d5cd1c21e44141e507d5fb4ff379442abf2f1b92"
     },
     "public/town-layout.js": {
-      "bytes": 1998,
-      "sha256": "5d6f9ac26480433b3b1037351b196932236ce360cecd85758c3889f57c851152"
+      "bytes": 1970,
+      "sha256": "a9c64f26aa07bddc20f78a126180ab26c1180895b82c90be9193e1d5c451630b"
     },
     "public/vendor/hoops88/LICENSE": {
       "bytes": 1108,
@@ -190,8 +202,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 52714,
-      "sha256": "06eef65be6055f1627d987f2e3d1c05504b4032b1b63611d4c80c82bf3bf504b"
+      "bytes": 59415,
+      "sha256": "10db0fa6036d7cc52c548497c9b89bf0eccc1d596771813e13c0b2de74abcdfa"
     }
   }
 }

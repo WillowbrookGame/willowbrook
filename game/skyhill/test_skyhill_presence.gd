@@ -28,7 +28,7 @@ func until(condition: Callable, seconds := 12.0) -> bool:
 func _run() -> void:
 	set_meta("fishing_save_override","user://skyhill-presence-%s.cfg" % Time.get_ticks_usec())
 	net = root.get_node("WillowbrookSession")
-	LINK.enter(self, "female-a")
+	LINK.enter(self, "male-hugo", "050321")
 	await scene_changed
 	await process_frame
 	park = current_scene
@@ -46,6 +46,9 @@ func local_checks() -> void:
 	var row := {"id":2,"alias":"Pilot","zone":"skyhill","x":23,"y":74.2,"z":-33,"yaw":1,"moving":true,"grounded":false,"glide":[.23,-.4]}
 	var world := {"type":"world","zone":"skyhill","players":[row],"presence":[{"alias":"Pilot","place":"At Skyhill Park"}]}
 	check(not SCHEMA.parse(JSON.stringify(world).to_utf8_buffer()).is_empty(),"World accepts Skyhill flight above old limit")
+	row.style = "12345x"
+	check(not SCHEMA.valid(world),"Flight does not bypass wardrobe validation")
+	row.style = "050321"
 	row.y=88.1
 	check(not SCHEMA.valid(world),"World rejects out-of-course height")
 	row.y=35
@@ -87,13 +90,14 @@ func local_checks() -> void:
 	check(net._entries[999].zone == "town","Town altitude does not loosen indoor LAN checks")
 	net._entries.erase(999)
 	var at := Vector3(23,35.2,-33)
-	var peer := {"id":2,"zone":"skyhill","alias":"Pilot","position":at,"yaw":1.0,"moving":true,"grounded":false,"character":"female-a","glide":[.23,-.4]}
+	var peer := {"id":2,"zone":"skyhill","alias":"Pilot","position":at,"yaw":1.0,"moving":true,"grounded":false,"character":"male-hugo","style":"050321","glide":[.23,-.4]}
 	net._receive_local([peer],[])
 	net._draw_ghosts(.1)
 	var remote: Dictionary = net._ghosts[2].skyhill
 	var glider: Node3D = remote.glider
 	check(net._ghosts.size()==1 and glider.visible and not remote.walker.visible and absf(glider.rotation.z+.4)<.001,"Flight shows banked glider instead of a walker")
-	check(glider.get_node("RiderAnchor").get_child(0).get_meta("avatar_id")=="female-a","Glider carries selected avatar")
+	for model: Node3D in [glider.get_node("RiderAnchor").get_child(0), remote.walker]:
+		check(model.get_meta("avatar_id")=="male-hugo" and model.get_meta("player_look","")=="Hugo" and model.get_meta("style","")=="050321","Guest pilot and walker wear Hugo's selected outfit")
 	check(net._ghosts[2].node.find_children("*","CollisionObject3D",true,false).is_empty(),"Visitors cannot collide with local flight")
 	peer.erase("glide")
 	peer.position=park.get_node("Scenery/Overlook/Bench/Seat").global_position
@@ -102,6 +106,10 @@ func local_checks() -> void:
 	net._receive_local([peer],[])
 	net._draw_ghosts(.1)
 	check(net._ghosts.size()==1 and remote.walker.visible and not glider.visible and remote.animation.current_animation=="sit","Returning visitor switches immediately to seated walker")
+	peer.style = "000000"
+	net._receive_local([peer],[])
+	net._draw_ghosts(.1)
+	check(net._ghosts[2].skyhill.walker.get_meta("style","") == "000000","A new outfit refreshes a seated visitor")
 	net._receive_local([],[])
 	net._draw_ghosts(.1)
 	await process_frame
@@ -153,7 +161,7 @@ func lan(role: String, path: String, port: int) -> void:
 		var invite := FileAccess.open(path,FileAccess.WRITE)
 		invite.store_string(net.invite_code())
 		invite.close()
-		if not await observed(path, ".climb", func(): return any_visitor(func(row): return row.get("glide") is Array and row.position.y>30.0), "Deck host sees the airborne guest above old cap"):
+		if not await observed(path, ".climb", func(): return any_visitor(func(row): return row.get("glide") is Array and row.position.y>30.0 and row.get("style")=="050321" and row.get("character")=="male-hugo"), "Deck host sees the airborne guest above old cap"):
 			return
 		if not await observed(path, ".meadow", func(): return any_visitor(func(row): return row.get("glide") is Array and row.grounded and row.position.z < -100), "Deck host sees guest land in meadow"):
 			return

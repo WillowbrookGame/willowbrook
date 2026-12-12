@@ -21,3 +21,46 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node game/network/browser/test-standalone-runtime.mjs
+      - name: Player roster and account compatibility
+        run: node game/network/browser/test_player_roster.mjs
+      - name: Voice release gate
+        run: node browser-preview/test-family-voice-release.mjs
+      - name: Cafe account wallet
+        run: |
+          node game/network/browser/test_cafe_progress.mjs
+          node game/network/browser/test_cafe_websocket.mjs
+      - name: Vet account wallet
+        run: |
+          node game/network/browser/test_vet_progress.mjs
+          node game/network/browser/test_vet_websocket.mjs
+      - name: Park mowing wallet
+        run: node game/network/browser/test_park_mowing_websocket.mjs
+      - name: Town playground client/server ride timing
+        run: node game/network/browser/test_playground_preview.mjs
+      - name: Bank coin counter wallet
+        run: node game/network/browser/test_bank_coin_websocket.mjs
+      - name: Library account wallet
+        run: node game/network/browser/test_library_websocket.mjs
+      - name: Salon account wallet
+        run: node game/network/browser/test_salon_websocket.mjs
+      - name: Nursery account wallet
+        run: node game/network/browser/test_nursery_websocket.mjs
+      - name: Starlight account wallet
+        run: node game/network/browser/test_starlight_websocket.mjs
+      - name: Neighborhood claims, visits, and car travel
+        run: |
+          node game/network/browser/test_neighborhood_store.mjs
+          node game/network/browser/test_neighborhood_preview.mjs
+          node game/network/browser/test_neighborhood_car_travel.mjs
+      - name: Owner-only house paint and persistence
+        run: node game/network/browser/test_house_paint.mjs
+      - name: Private HTTPS neighborhood opt-in
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          mkdir "$scratch/web"
+          printf '<title>Disposable HTTPS fixture</title>\n' > "$scratch/web/index.html"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=willowbrook.test \
+            -addext subjectAltName=DNS:willowbrook.test \
+            -keyout "$scratch/key.pem" -out "$scratch/cert.pem"
+          node deploy/test-private-https.mjs "$scratch/web" "$scratch/cert.pem" "$scratch/key.pem"

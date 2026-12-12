@@ -94,7 +94,9 @@ try{
  assert.equal((await req('GET','/index.html')).status,200);
  const clients=await Promise.all([player(seeds[0],'127.0.0.1'),player(seeds[1],'127.0.0.2')]);
  for(let i=0;i<clients.length;i++){
-  const c=clients[i];assert.equal((await wait(()=>c.frames.find(m=>m.type==='welcome'))).alias,seeds[i].username);
+  const c=clients[i],welcome=await wait(()=>c.frames.find(m=>m.type==='welcome'));
+  assert.equal(welcome.alias,seeds[i].username);
+  assert.equal(Object.hasOwn(welcome,'neighborhoodsEnabled'),false);
   send(c.ws,{type:'move',zone:'town',x:i,y:0,z:0,yaw:0,grounded:true});
  }
  for(let i=0;i<clients.length;i++)await wait(()=>clients[i].frames.some(m=>m.type==='world'&&m.players?.some(q=>q.alias===seeds[1-i].username)));
@@ -134,7 +136,36 @@ try{
   match(first,'input',a.epoch,{frame});assert.equal((await matchAck(first,'input')).ok,false);
   console.log('PASS trusted TLS two-account shared lobby, host-first Ready preserved, authoritative game and stale-input guard, two bots.');
  }
- for(const c of clients)c.ws.close();
+ for(const c of clients)c.ws.terminate();
+ await backend.close();
+ backend=null;
+ const originalHomes=store.makeStore(a.accountFile).state.homes;
+ const httpsOptions={port:0,webRoot,accountsDir:state,privateHttpsOrigin:origin,enableHomeVisits:true,enableNeighborhoods:true};
+ await assert.rejects(startLocalServer(httpsOptions),/require Family Desk/);
+ await assert.rejects(startLocalServer({...httpsOptions,parentDeskFile:marker,enableHomeVisits:false}),/require local accounts and Home Visits/);
+ backend=await startLocalServer({...httpsOptions,parentDeskFile:marker});
+ const after=await Promise.all([player(seeds[0],'127.0.0.1'),player(seeds[1],'127.0.0.2')]);
+ const [first,second]=after;
+ for(const [i,c] of after.entries()){
+  const w=await wait(()=>c.frames.find(m=>m.type==='welcome'));
+  assert.equal(w.alias,seeds[i].username);
+  assert.equal(w.neighborhoodsEnabled,true);
+  assert.equal(w.progress.housingBlocks,1);
+ }
+ const move=(c,zone,extras={})=>send(c.ws,{type:'move',zone,x:0,y:0,z:0,yaw:0,grounded:true,...extras});
+ move(second,'town');
+ await wait(()=>second.frames.some(m=>m.type==='world'&&m.zone==='town'));
+ move(first,'neighborhood',{x:37,housingBlock:0});
+ const neighborhood=await wait(()=>first.frames.find(m=>m.type==='world'&&m.zone==='neighborhood'));
+ assert.equal(neighborhood.housingBlock,0);
+ assert.deepEqual(neighborhood.neighborhoodLots,[]);
+ assert.equal(neighborhood.players.length,0);
+ assert.equal(originalHomes.length,6);
+ assert.deepEqual(store.makeStore(a.accountFile).state.homes,originalHomes);
+ move(first,'town');
+ await wait(()=>first.frames.some(m=>m.type==='world'&&m.zone==='town'&&m.players?.some(p=>p.alias===seeds[1].username)));
+ for(const c of after)c.ws.terminate();
+ console.log('PASS opt-in private HTTPS Family Desk: Cedar Grove and Town return without expanding the save');
  console.log('PASS private HTTPS owner Secure cookie + two independent trusted TLS clients from 127.0.0.1 and 127.0.0.2 see one another; synthetic loopback only.');
 } finally {
  for(const socket of sockets)socket.destroy();

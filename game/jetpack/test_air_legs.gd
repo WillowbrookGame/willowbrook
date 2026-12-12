@@ -13,15 +13,15 @@ func _check(ok: bool, detail: String) -> void:
 		_failures += 1
 
 func _run() -> void:
-	for id: String in AVATARS.MODELS:
+	for id: String in AVATARS.WARDROBE.BOOK.data.characters:
 		var body := Node3D.new()
-		# Like the academy: a scaled Kenney avatar under a yawed body.
+		# Like the academy: a scaled Trail avatar under a yawed body.
 		root.add_child(body)
 		body.rotation.y = .42
-		var avatar := AVATARS.instantiate(id)
+		var avatar := AVATARS.instantiate_player(id)
 		avatar.scale = Vector3.ONE * 2.5
 		body.add_child(avatar)
-		_check(avatar.get_meta("avatar_id") == id, id + ": no default fallback")
+		_check(avatar.get_meta("avatar_id") == id and avatar.get_meta("player_look","") == AVATARS.player_look(id), id + ": no default fallback")
 		var rig := avatar.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
 		var player := AVATARS.animator(avatar)
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -61,5 +61,5 @@ func _run() -> void:
 		for i in rig.get_bone_count():
 			_check(rig.get_bone_pose(i).is_equal_approx(before[i]), id + ": exact pose restored")
 		body.free()
-	print("Jetpack air legs: %d avatar presets, %d failures" % [AVATARS.MODELS.size(), _failures])
+	print("Jetpack air legs: %d avatar presets, %d failures" % [AVATARS.WARDROBE.BOOK.data.characters.size(), _failures])
 	quit(1 if _failures else 0)

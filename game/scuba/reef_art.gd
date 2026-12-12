@@ -18,6 +18,12 @@ const BW:=.76
 func _ready() -> void:
 	var layout := $ReefLayout as Node3D
 	_disable_shadows(layout)
+	var palette := StandardMaterial3D.new()
+	palette.vertex_color_use_as_albedo = true
+	palette.roughness = .9
+	palette.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for mesh: MeshInstance3D in layout.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = palette
 	var world_env := layout.get_node_or_null("UnderwaterEnvironment") as WorldEnvironment
 	if world_env != null and world_env.environment != null:
 		_env = world_env.environment.duplicate() as Environment

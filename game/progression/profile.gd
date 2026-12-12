@@ -8,12 +8,25 @@ const PROFILE_VERSION := 1
 const MAX_STARS := 9007199254740991
 const MAX_FISH := 500
 const BACKPACK := preload("res://game/inventory/backpack.gd")
+const HALL_ROUTE := preload("res://game/network/browser/city_hall_route.json")
+const PARK_RULES := preload("res://game/park/mow_rules.json")
 const PETS := preload("res://game/pets/catalog.gd")
 
 var _save_path: String
 var _data: Dictionary
 var _state: Dictionary
 var _rng := RandomNumberGenerator.new()
+func complete_salon_style() -> bool:
+	if not memberships().has("salon"):
+		return false
+	var next := snapshot()
+	next.work_completed["salon"] = Time.get_unix_time_from_system()
+	_add_star_reward(next,work_reward("salon"))
+	return commit(next)
+
+
+func nursery_order_pay() -> int:
+	return int(_data.nurseryPotting.reward)
 
 
 func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int = -1) -> void:
@@ -34,6 +47,10 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 					merged.merge(candidate,true)
 					if _valid(merged):
 						_state = merged
+						if _state.work.get("name") in ["cafe","vet","store","nursery","singing","salon","library","bank","park"]:
+							_state.work = {} # Retired shift; leave earned Stars and history intact.
+						if _state.starter.run.get("name") in ["cafe","store"]:
+							_state.starter.run = {} # Retired starter; leave past completions and Stars intact.
 						break
 
 
@@ -42,7 +59,7 @@ func _defaults() -> Dictionary:
 		"stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
-		"work":{}, "work_completed":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
+		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
 	}
 
 
@@ -51,8 +68,11 @@ func _valid(value: Dictionary) -> bool:
 		return false
 	if typeof(value.get("fishing_migrated")) != TYPE_BOOL or typeof(value.get("employed")) != TYPE_STRING:
 		return false
-	for field in ["classes","home","loan","pet","furniture_stock","portfolio","job","work","work_completed","starter"]:
+	for field in ["classes","home","loan","pet","furniture_stock","portfolio","job","work","work_completed","cafe_recipes","starter"]:
 		if not value.get(field) is Dictionary:
+			return false
+	for dish: Variant in value.cafe_recipes:
+		if dish not in ["grilled_cheese","tomato_soup","lemonade"] or value.cafe_recipes[dish]!=true:
 			return false
 	for field in ["fish","fish_discovered","reef_photos","furniture","deliveries","memberships"]:
 		if not value.get(field) is Array:
@@ -133,6 +153,23 @@ func get_stars() -> int:
 	return _state.stars
 
 
+func cafe_recipes() -> Dictionary:
+	return _state.cafe_recipes.duplicate()
+
+
+func save_cafe_progress(learned: Dictionary, earned: int) -> bool:
+	var amount:=clampi(earned,0,MAX_STARS-get_stars())
+	var current: Dictionary=_state.cafe_recipes
+	var merged:=current.duplicate()
+	for dish in ["grilled_cheese","tomato_soup","lemonade"]:
+		if learned.get(dish)==true: merged[dish]=true
+	if amount==0 and merged==current: return true
+	var next:=snapshot()
+	next.cafe_recipes=merged
+	next.stars+=amount
+	return commit(next)
+
+
 func change_stars(delta: int) -> bool:
 	if delta < -get_stars() or delta > MAX_STARS-get_stars():
 		return false
@@ -154,9 +191,7 @@ func starter_checklist(now: float = -1.0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var t := _time(now)
 	var hints := {
-		"cafe":"Find the snack tray in Sunny Cafe.",
-		"store":"Find the stock box inside Town Store.",
-		"park":"Find litter in the park east of the fountain.",
+		"park":"Find litter on the path west of the fountain.",
 		"garden":"Find the watering can at the southeast garden."
 	}
 	for id: String in _data.starterQuests:
@@ -176,7 +211,7 @@ func available_markers(zone: String) -> Array[Dictionary]:
 		if _zone_matches(zone,step):
 			result.append({"position":_task_world(step)-_offset(zone),"label":step.label,"id":id+"-starter"})
 	for id: String in memberships():
-		if not _data.workDefinitions.has(id):
+		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library","bank","park"]:
 			continue
 		var task: Dictionary = _data.parcelStation if id=="delivery" else _data.workTaskDefinitions[id].station
 		if _zone_matches(zone,task):
@@ -196,6 +231,18 @@ func job_names() -> Array:
 
 
 func job_guide(name: String) -> Dictionary:
+	if name == "park":
+		return {"employer":"Mayor at City Hall","zone":"town","station":"Mower bay by the Village Green","tasks":[],"reward":work_reward("park")}
+	if name == "bank":
+		return {"employer":"Bank teller","zone":"bank","station":"Coin counter","tasks":[],"reward":work_reward("bank")}
+	if name == "library":
+		return {"employer":"Librarian","zone":"library","station":"Return cart","tasks":[],"reward":work_reward("library")}
+	if name == "salon":
+		return {"employer":"Salon receptionist","zone":"salon","station":"Styling chair","tasks":[],"reward":work_reward("salon")}
+	if name == "singing":
+		return {"employer":"Stage host","zone":"town","station":"Starlight Stage","tasks":[],"reward":2}
+	if name == "nursery":
+		return {"employer":"Nursery lead","zone":"town","station":"Potting bench","tasks":[],"reward":nursery_order_pay()}
 	if not _data.workDefinitions.has(name):
 		return {}
 	var job: Dictionary = _data.workDefinitions[name]
@@ -210,17 +257,22 @@ func job_guide(name: String) -> Dictionary:
 
 
 func work_reward(name: String) -> int:
+	if name == "salon": return 1
+	if name == "nursery": return nursery_order_pay()
 	var progress: Dictionary = _state.classes.get(name,{})
-	return [3,5,8,10][clampi(int(progress.get("tier",0)),0,3)]
+	var tier := clampi(int(progress.get("tier",0)),0,3)
+	return int(PARK_RULES.data.rewards[tier]) if name=="park" else [3,5,8,10][tier]
 
 
 func hire(name: String, zone: String, at: Vector3) -> Dictionary:
 	if not _data.workDefinitions.has(name):
 		return _result(false,"Choose a Willowbrook job.")
+	if name=="park" and (zone!="city_hall" or at.z<float(HALL_ROUTE.data.counterFront) or absf(at.y)>=1.25):
+		return _result(false,"Talk to the Mayor at City Hall to get hired.")
 	if not _within(zone,at,_data.employerSites[_data.jobEmployer[name]]):
 		return _result(false,"Visit the workplace employer to get hired.")
 	if not starter_eligible():
-		return _result(false,"Finish the four starter activities first: cafe, store, park, and garden.")
+		return _result(false,"Tidy the park and water the garden before your first job.")
 	if memberships().has(name):
 		return _result(false,"You're already hired for this job.")
 	var next := snapshot()
@@ -231,6 +283,9 @@ func hire(name: String, zone: String, at: Vector3) -> Dictionary:
 
 
 func take_class(name: String, amount: int) -> Dictionary:
+	if name == "salon": return _result(false,"Styling pays one Star. No tuition is needed.")
+	if name == "nursery": return _result(false,"Potting orders pay one Star. No tuition is needed.")
+	if name == "singing": return _result(false,"Stage performances pay a fixed reward. No tuition is needed.")
 	if not _data.workDefinitions.has(name) or amount < 1:
 		return _result(false,"Choose a job class and a whole-star payment.")
 	var next := snapshot()
@@ -250,7 +305,7 @@ func take_class(name: String, amount: int) -> Dictionary:
 	if row.paid == cost:
 		row.tier += 1
 		row.paid = 0
-		message = "%s tier %d complete! This job now pays %d stars." % [_job_label(name),row.tier,int(tier_def.reward)]
+		message = "%s tier %d complete! This job now pays %d stars." % [_job_label(name),row.tier,int(PARK_RULES.data.rewards[row.tier]) if name=="park" else int(tier_def.reward)]
 	next.classes[name] = row
 	return _persist(next,message)
 
@@ -259,6 +314,10 @@ func _job_label(name: String) -> String:
 	if name == "singing":
 		return "Stage"
 	return name.capitalize()
+
+
+func delivery_visual_state() -> Dictionary:
+	return {"stage":_state.job.get("stage"),"destination":_state.job.get("destination")}
 
 
 func current_marker(zone: String) -> Dictionary:
@@ -282,6 +341,13 @@ func status_text() -> String:
 			label += " (%s)" % str(zone).capitalize()
 		return label
 	return ""
+
+
+func garden_visual_state() -> Dictionary:
+	var run: Dictionary = _state.starter.run
+	if run.get("name") == "garden":
+		return {"allowed":true,"step":clampi(int(run.get("step",0)),0,1),"pending":run.has("started")}
+	return {"allowed":not active(),"step":-1,"pending":false}
 
 
 func active() -> bool:
@@ -355,7 +421,7 @@ func _offer(zone: String, at: Vector3, skip_hire := false) -> Dictionary:
 	# The store parcel, exterior jobs, and indoor supply stations are distinct from employers.
 	var employed := memberships()
 	for id in employed:
-		if not _data.workDefinitions.has(id):
+		if not _data.workDefinitions.has(id) or id in ["nursery","singing","salon","library","bank","park"]:
 			continue
 		var station: Dictionary = _data.parcelStation if id == "delivery" else _data.workTaskDefinitions[id].station
 		if _within(zone,at,station) and _distance(zone,at,station) <= best_distance:
@@ -363,7 +429,7 @@ func _offer(zone: String, at: Vector3, skip_hire := false) -> Dictionary:
 			best = {"kind":"start","name":str(id),"label":str(station.label)}
 	# Inside, the room's business NPC panels choose which job to offer.
 	if zone == "town" and not skip_hire:
-		for id in ["park","nursery","singing"]:
+		for id in ["nursery","singing"]:
 			var employer: Dictionary = _data.employerSites[id]
 			if not employed.has(id) and _within(zone,at,employer) and _distance(zone,at,employer) < best_distance:
 				best_distance = _distance(zone,at,employer)
@@ -465,8 +531,13 @@ func advance(zone: String, at: Vector3, now: float = -1.0) -> Dictionary:
 		next.starter.rewarded[id] = t
 		_add_star_reward(next,reward)
 	var text := "Activity complete! +%d %s." % [reward,"star" if reward == 1 else "stars"] if reward else "Activity complete! Its star reward is still resting."
-	if first_time and not starter_eligible() and next.starter.completed.size() == _data.starterQuests.size():
-		text += " You can now get hired!"
+	if first_time and not starter_eligible():
+		var all_done := true
+		for starter_id: String in _data.starterQuests:
+			if not next.starter.completed.has(starter_id):
+				all_done = false
+				break
+		if all_done: text += " You can now get hired!"
 	return _persist(next,text)
 
 

@@ -5,6 +5,8 @@ var skyhill_progress_scope := ""
 const TOWN_HUD_FIT = preload("res://game/hud_fit.gd")
 const TOWN_SCENE := "res://game/town.tscn"
 const HUNT = preload("res://game/scavenger/client.gd")
+const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
+signal city_hall_result(operation: String, ok: bool, text: String)
 signal class_result(ok: bool, message: String)
 var _class_state: Dictionary = {}
 var _bank_request: Dictionary = {}
@@ -17,6 +19,9 @@ var _neighbor_action_cb: JavaScriptObject
 var _neighbor_modal_owner: Node3D
 var _neighbor_open:=false
 var _neighbor_retry_at := 0
+signal house_paint_result(ok: bool, message: String)
+var _house_paint_request := ""
+var _house_paint_until := 0
 signal yard_public_changed
 signal yard_result(ok: bool, text: String)
 var _yard: Dictionary = {}
@@ -45,21 +50,70 @@ var _pet_store: Dictionary = {}
 var _owned_home: Dictionary = {}
 var _mortgage: Dictionary = {}
 var _home_plots: Array = []
+var _neighborhoods_enabled := false
+var _housing_blocks := 0
 var _bank_eligible := false
 var _has_pet_service := false
 var _pet_retry: Dictionary = {}
 var _auth: Dictionary = {}
 var _login_panel: Control
 var _arena_chat_host: Node3D
+var _family_voice: JavaScriptObject
+var _voice_callback: JavaScriptObject
 var _family_chat: JavaScriptObject
 var _chat_send_cb: JavaScriptObject
 var _chat_toggle_cb: JavaScriptObject
 var _chat_modal_owner: Node3D
 var _chat_over_cabinet := false
 var _chat_available := false
+var _skate_account_id := 0
+var _skate_account_progress: Dictionary = {}
+var _skate_sync_at := 0
+
+func skate_account_progress() -> Dictionary:
+	return _skate_account_progress if admitted else {}
+
+func queue_skate_progress() -> void:
+	if not _skate_account_progress.is_empty() and _skate_sync_at == 0:
+		_skate_sync_at = Time.get_ticks_msec() + 1
+
+func _sync_skate_progress(now: int) -> void:
+	if not admitted or _skate_sync_at == 0 or now < _skate_sync_at:
+		return
+	var pending := SKATE_QUEST.browser_progress(self, _skate_account_progress)
+	if pending == SKATE_QUEST._clean(_skate_account_progress.progress):
+		_skate_sync_at = 0
+		return
+	_skate_sync_at = now + 1200
+	_send_packet({"type":"progress","action":"skateQuest","operation":"sync",
+		"epoch":_skate_account_progress.epoch,"skate":pending})
+
+func skate_profile_id() -> int:
+	return _skate_account_id if admitted else 0
+
 var _character := AVATAR_CATALOG.DEFAULT
+var wardrobe := {}
+signal wardrobe_result(message: Dictionary)
+signal character_change_result(message: Dictionary)
+
+func character_change_command(body: Dictionary) -> bool:
+	if not admitted or zone != "city_hall": return false
+	_send_pose()
+	return _send_packet(body)
+
+func wardrobe_command(body: Dictionary) -> bool:
+	if not admitted or wardrobe.is_empty(): return false
+	_send_pose()
+	return _send_packet(body)
+
 var _html_gate: JavaScriptObject
 var _html_gate_open := false
+# Hold only the web login screen while the first Town snapshot is rendered.
+# Keep polling the socket and sending poses so the server can join us to Town.
+const TOWN_ENTRY_LIMIT_MS := 1500
+const TOWN_ENTRY_DRAWS := 3
+var _town_entry_deadline := 0
+var _town_snapshot_draw := -1
 var _auto_resume_active := false
 const RECONNECT_DELAYS := [500, 1000, 2000, 4000]
 var _reconnect_attempt := -1
@@ -251,6 +305,7 @@ func _begin_login(packet: Dictionary) -> void:
 			_set_status("Could not connect to the local server.")
 		return
 	_auth = packet.duplicate()
+	_auth.housePaint = true # Keep older relays and older open clients compatible.
 	_web = socket
 	_join_sent = false
 	_hello_deadline = Time.get_ticks_msec() + (4000 if _reconnect_attempt >= 0 else 8000)
@@ -280,6 +335,11 @@ func _sign_out() -> void:
 	_web_leave("Signed out. Sign in to play.")
 	
 func _web_leave(message: String) -> void:
+	if _family_voice != null:
+		_family_voice.setAvailable(false)
+	_skate_account_id = 0
+	_skate_account_progress.clear()
+	_skate_sync_at = 0
 	_hide_enabled = false
 	_hide_invite_id = ""
 	if _hide_bridge != null:
@@ -304,6 +364,7 @@ func _web_leave(message: String) -> void:
 	_class_state.clear()
 	_class_request.clear()
 	_character = AVATAR_CATALOG.DEFAULT
+	wardrobe.clear()
 	var reset_world := admitted or _reconnect_attempt >= 0
 	_reconnect_attempt = -1
 	_reconnect_at = 0
@@ -315,6 +376,8 @@ func _web_leave(message: String) -> void:
 	_yard_public.clear()
 	_yard_retry.clear()
 	_yard_until = 0
+	_house_paint_request = ""
+	_house_paint_until = 0
 	yard_public_changed.emit()
 	furniture_snapshot_changed.emit()
 	_furniture_retry.clear()
@@ -322,6 +385,8 @@ func _web_leave(message: String) -> void:
 	_owned_home.clear()
 	_mortgage.clear()
 	_home_plots.clear()
+	_neighborhoods_enabled = false
+	_housing_blocks = 0
 	_bank_eligible = false
 	pet_snapshot_changed.emit()
 	_chat_available = false
@@ -378,6 +443,11 @@ func _schedule_reconnect() -> void:
 	_set_status("Connection lost. Reconnecting... (%d of %d)" % [_reconnect_attempt + 1, RECONNECT_DELAYS.size()])
 
 func _transport_lost(code: int) -> void:
+	if _family_voice != null:
+		_family_voice.setAvailable(false)
+	# Home visits belong to a single socket, not the saved account session.
+	if is_instance_valid(_bound) and _bound.is_inside_tree() and _bound.has_method("visit_ejected"):
+		_bound.visit_ejected.call_deferred()
 	# Explicit sign-out, suspension and replaced sessions must not reconnect.
 	if code == 1008:
 		_store_token("")
@@ -408,6 +478,14 @@ func _process(delta: float) -> void:
 						_auth.clear()
 				_poll_browser_messages()
 	var now := Time.get_ticks_msec()
+	if _town_entry_deadline > 0 and _town_entry_ready(now, Engine.get_frames_drawn()):
+		_town_entry_deadline = 0
+		_sync_gate()
+	_sync_skate_progress(now)
+	if not _house_paint_request.is_empty() and now >= _house_paint_until:
+		_house_paint_request = ""
+		_house_paint_until = 0
+		house_paint_result.emit(false, "Paint was not confirmed. Check the current color or try again.")
 	if _neighbor_retry_at>0 and now>=_neighbor_retry_at:
 		_neighbor_retry_at=0
 		if _neighbor_ui!=null and not _neighbor_request.is_empty():
@@ -457,7 +535,10 @@ func _on_web_message(message: Dictionary) -> void:
 				_store_token("")
 				_web_leave("This server is not the account playtest.")
 				return
-			var return_to_town := _reconnect_attempt >= 0 and not _network_zone(zone)
+			_skate_account_id = int(message.id)
+			_skate_account_progress.clear()
+			_skate_sync_at = 0
+			var return_to_town := _reconnect_attempt >= 0 and (not _network_zone(zone) or zone=="city_hall")
 			_reconnect_attempt = -1
 			_reconnect_at = 0
 			_auto_resume_active = false
@@ -468,6 +549,7 @@ func _on_web_message(message: Dictionary) -> void:
 			_flight_purchase_until = 0
 			_hide_enabled = message.get("hideSeekEnabled") == true
 			_home_visits = message.get("homeVisits") == true
+			_neighborhoods_enabled = message.get("neighborhoodsEnabled") == true
 			_character = AVATAR_CATALOG.sanitize(message.get("character"))
 			if is_instance_valid(_bound) and zone == "town" and _bound.has_method("_apply_player_avatar"):
 				_bound._apply_player_avatar(_character)
@@ -477,13 +559,21 @@ func _on_web_message(message: Dictionary) -> void:
 			_sync_hunt(message.progress.get("serverTime"))
 			_neighbor_context()
 			_chat_available = message.get("chatEnabled",false)
+			if _html_gate != null and _html_gate_open and zone == "town" and is_instance_valid(_bound):
+				_town_snapshot_draw = -1
+				_town_entry_deadline = Time.get_ticks_msec() + TOWN_ENTRY_LIMIT_MS
 			_sync_gate()
 			_sync_family_chat()
+			if _family_voice != null:
+				_family_voice.setAvailable(message.get("voiceEnabled") == true)
 			if return_to_town and not _paintball_epoch.is_empty():
 				_paintball_resume_wait=Time.get_ticks_msec()+3500
 			elif return_to_town:
 				_set_status("Reconnected. Restart private activities from Town.")
 				call_deferred("_forget_local_world")
+		"voice":
+			if admitted and _family_voice != null:
+				_family_voice.receive(JSON.stringify(message))
 		"hideSeekInvite":
 			if admitted and _hide_enabled and _hide_bridge != null and message.id != _hide_invite_id:
 				_hide_invite_id = message.id
@@ -529,10 +619,15 @@ func _on_web_message(message: Dictionary) -> void:
 					_bound.call_deferred("visit_ejected")
 				home_visit_notice.emit(message)
 		"world":
+			if admitted and _neighborhoods_enabled: _housing_blocks = int(message.get("housingBlocks",_housing_blocks))
 			if admitted and _hide_enabled:
 				_hide_receive(message.get("hideSeek"))
+			if admitted and zone=="neighborhood" and message.get("zone")=="neighborhood" and is_instance_valid(_bound) and _bound.has_method("sync_neighborhood_lots") and message.get("housingBlock")==_bound.neighborhood_block_id():
+				_bound.sync_neighborhood_lots(message.get("neighborhoodLots",[]))
 			if admitted and message.get("zone")=="town":
 				_town_home_exteriors = message.get("homeExteriors",[])
+				if _town_entry_deadline > 0 and _town_snapshot_draw < 0:
+					_town_snapshot_draw = Engine.get_frames_drawn()
 			if message.get("zone") == "town" and message.get("yards") is Array and message.yards != _yard_public:
 				_yard_public = message.yards
 				yard_public_changed.emit()
@@ -551,7 +646,7 @@ func _on_web_message(message: Dictionary) -> void:
 				var scene: Dictionary = message.homeScene
 				var visible: Array = []
 				for row: Dictionary in scene.visitors:
-					visible.append({"id":int(row.id),"alias":str(row.alias),"zone":zone,"position":Vector3(row.x,row.y,row.z),"yaw":float(row.yaw),"moving":row.moving,"grounded":row.grounded,"character":AVATAR_CATALOG.sanitize(row.character)})
+					visible.append({"id":int(row.id),"alias":str(row.alias),"zone":zone,"position":Vector3(row.x,row.y,row.z),"yaw":float(row.yaw),"moving":row.moving,"grounded":row.grounded,"character":AVATAR_CATALOG.sanitize(row.character),"style":row.get("style","-----")})
 				_receive_local(visible,message.get("presence",[]))
 				if _bound.has_method("apply_home_scene"):
 					_bound.apply_home_scene(scene)
@@ -569,6 +664,16 @@ func _on_web_message(message: Dictionary) -> void:
 			if message.get("action")=="classes" and not _class_request.is_empty() and message.get("requestId")==_class_request.get("requestId"):
 				_class_request.clear()
 				class_result.emit(bool(message.get("ok",false)),str(message.get("error",message.get("text",""))))
+			if message.get("action") == "wardrobe": wardrobe_result.emit(message)
+			if message.get("action") == "characterChange":
+				var choice: Variant = message.get("characterChoice")
+				if choice is Dictionary:
+					var id := AVATAR_CATALOG.sanitize(choice.character)
+					if _character != id:
+						_character = id
+						if is_instance_valid(_bound) and _bound.has_method("_apply_player_avatar"):
+							_bound._apply_player_avatar(id)
+				character_change_result.emit(message)
 			if message.get("action") == "vehicles" and not _vehicle_request.is_empty() and message.get("requestId")==_vehicle_request.get("requestId"):
 				_vehicle_request.clear()
 				_vehicle_sent_at = 0
@@ -576,8 +681,26 @@ func _on_web_message(message: Dictionary) -> void:
 			if message.get("action") == "flightGear":
 				_flight_purchase_until = 0
 				flight_gear_result.emit(bool(message.get("ok",false)),str(message.get("text","")))
+			if message.get("action") == "cafe":
+				cafe_reply.emit(message)
+			if message.get("action") == "starlight":
+				starlight_reply.emit(message)
+			if message.get("action") == "parkMowing":
+				park_mowing_reply.emit(message)
+			if message.get("action") == "bankCoins":
+				bank_coins_reply.emit(message)
+			if message.get("action") == "libraryShelf":
+				library_reply.emit(message)
+			if message.get("action") == "salon":
+				salon_reply.emit(message)
+			if message.get("action") == "nursery":
+				nursery_reply.emit(message)
+			if message.get("action") == "vetCare":
+				vet_care_reply.emit(message)
 			if message.get("action") == "fishing":
 				fishing_reply.emit(message)
+			if message.get("action") == "cityHall":
+				city_hall_result.emit(str(message.get("operation","")),bool(message.get("ok",false)),str(message.get("text","")))
 			if message.get("action") == "reefPhotos":
 				reef_photos_reply.emit(message)
 			if message.get("action") == "yard" and message.get("requestId") == _yard_retry.get("id"):
@@ -590,7 +713,12 @@ func _on_web_message(message: Dictionary) -> void:
 				furniture_result.emit(bool(message.get("ok",false)),str(message.get("error",message.get("text",""))))
 			if message.get("action") in ["pets","housing"]:
 				var operation: String = message.get("operation","")
-				if message.action=="housing" and operation in ["repay","upgrade"]:
+				if message.action == "housing" and operation == "paint":
+					if not _house_paint_request.is_empty() and message.get("requestId") == _house_paint_request:
+						_house_paint_request = ""
+						_house_paint_until = 0
+						house_paint_result.emit(bool(message.get("ok",false)),str(message.get("error",message.get("text",""))))
+				elif message.action=="housing" and operation in ["repay","upgrade"]:
 					if not _bank_request.is_empty() and message.get("requestId")==_bank_request.get("requestId"):
 						_bank_request.clear()
 						bank_result.emit(str(message.get("error",message.get("text",""))))
@@ -624,7 +752,7 @@ func home_visit_command(action: String, value: Variant = null) -> bool:
 	if not home_visits_available(): return false
 	match action:
 		"enter":
-			if zone!="town" or not is_instance_valid(_player) or not _player.is_on_floor(): return false
+			if zone not in ["town","neighborhood"] or not is_instance_valid(_player) or not _player.is_on_floor(): return false
 			_send_pose()
 			return _send_packet({"type":"homeVisit","action":"enter","plot":int(value)})
 		"lock":
@@ -632,6 +760,101 @@ func home_visit_command(action: String, value: Variant = null) -> bool:
 			return _send_packet({"type":"homeVisit","action":"lock","locked":bool(value)})
 		"leave": return _send_packet({"type":"homeVisit","action":"leave"})
 	return false
+
+signal cafe_reply(message: Dictionary)
+signal vet_care_reply(message: Dictionary)
+signal park_mowing_reply(message: Dictionary)
+var _park_mowing_work := false
+
+func park_mowing_available() -> bool:
+	return admitted and _park_mowing_work
+
+func park_mowing_action(operation: String, request: String, points: Array = []) -> bool:
+	if not park_mowing_available() or zone != "town": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"parkMowing","operation":operation,"request":request}
+	if operation == "cut": packet.points = points
+	return _send_packet(packet)
+
+signal bank_coins_reply(message: Dictionary)
+var _bank_coin_work := false
+
+func bank_coin_work_available() -> bool:
+	return admitted and _bank_coin_work
+
+func bank_coins_finish(details: Dictionary) -> bool:
+	if not bank_coin_work_available() or zone != "bank": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"bankCoins","operation":"finish"}
+	packet.merge(details)
+	return _send_packet(packet)
+
+signal library_reply(message: Dictionary)
+var _library_shelving := false
+
+func library_shelving_available() -> bool:
+	return admitted and _library_shelving
+
+func library_command(operation: String, details: Dictionary) -> bool:
+	if not library_shelving_available() or zone != "library": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"libraryShelf","operation":operation}
+	packet.merge(details)
+	return _send_packet(packet)
+
+signal salon_reply(message: Dictionary)
+var _salon_styling := false
+
+func salon_styling_available() -> bool:
+	return admitted and _salon_styling
+
+func salon_command(operation: String, details: Dictionary) -> bool:
+	if not salon_styling_available() or zone != "salon": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"salon","operation":operation}
+	packet.merge(details)
+	return _send_packet(packet)
+
+signal nursery_reply(message: Dictionary)
+signal starlight_reply(message: Dictionary)
+var _starlight_rhythm := false
+
+func starlight_available() -> bool:
+	return admitted and _starlight_rhythm
+
+func starlight_command(operation: String, details: Dictionary) -> bool:
+	if not starlight_available() or zone != "town": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"starlight","operation":operation}
+	packet.merge(details)
+	return _send_packet(packet)
+var _nursery_potting := false
+
+func nursery_potting_available() -> bool:
+	return admitted and _nursery_potting
+
+func nursery_command(operation: String, details: Dictionary) -> bool:
+	if not nursery_potting_available() or zone != "town": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"nursery","operation":operation}
+	packet.merge(details)
+	return _send_packet(packet)
+
+func vet_care_command(operation: String, details: Dictionary = {}) -> bool:
+	if not admitted or zone!="vet": return false
+	_send_pose()
+	var packet:={"type":"progress","action":"vetCare","operation":operation}
+	packet.merge(details)
+	return _send_packet(packet)
+
+
+func cafe_command(operation: String, shift: String, details: Dictionary = {}) -> bool:
+	if not admitted or zone != "cafe": return false
+	_send_pose()
+	var packet := {"type":"progress","action":"cafe","operation":operation,"shift":shift}
+	packet.merge(details)
+	return _send_packet(packet)
+
 
 func _send_pose() -> void:
 	super._send_pose()
@@ -655,7 +878,7 @@ func yard_waiting() -> bool:
 	return _yard_until > Time.get_ticks_msec()
 
 func buy_yard(kind: String) -> bool:
-	if not yard_eligible() or (zone!="town" and not zone.begins_with("home:")) or yard_waiting():
+	if not yard_eligible() or (zone not in ["town","neighborhood"] and not zone.begins_with("home:")) or yard_waiting():
 		return false
 	if _yard_retry.get("kind") != kind:
 		_yard_retry = {"kind":kind,"id":Crypto.new().generate_random_bytes(16).hex_encode()}
@@ -667,6 +890,10 @@ func buy_yard(kind: String) -> bool:
 
 func furniture_available() -> bool:
 	return admitted and not _furniture.is_empty() and not _owned_home.is_empty()
+
+func room_workshop() -> Dictionary:
+	return _furniture.get("workshop",{}).duplicate(true)
+
 
 func furniture_rows() -> Array:
 	var result: Array = _furniture.get("stock",[]).duplicate(true)
@@ -687,8 +914,9 @@ func furniture_waiting() -> bool:
 	return _furniture_waiting_until > Time.get_ticks_msec()
 
 func furniture_command(operation: String, args: Dictionary) -> bool:
-	var right_zone := (zone == "store" if operation in ["buy","sell"] else zone == "town" if operation=="pickup" else zone.begins_with("home:"))
-	if not furniture_available() or not right_zone or furniture_waiting():
+	var right_zone := (zone == "store" if operation in ["buy","sell","paperBuy"] else zone in ["town","neighborhood"] if operation=="pickup" else zone.begins_with("home:"))
+	var ready := admitted and not room_workshop().is_empty() if operation=="paperBuy" else furniture_available()
+	if not ready or not right_zone or furniture_waiting():
 		return false
 	_send_pose()
 	var body := {"type":"progress","action":"furniture","operation":operation}
@@ -710,8 +938,36 @@ func pet_state() -> Dictionary:
 func homes_for_bank() -> Array:
 	return _home_plots
 
+func neighborhood_available() -> bool:
+	return admitted and _neighborhoods_enabled
+
+func neighborhood_count() -> int:
+	return _housing_blocks if neighborhood_available() else 0
+
 func saved_home() -> Dictionary:
 	return _owned_home
+
+func house_paint_waiting() -> bool:
+	return not _house_paint_request.is_empty()
+
+func request_house_paint(paint_id: String) -> bool:
+	if not admitted or not _owned_home.has("paint") or house_paint_waiting() or not MESSAGE_SCHEMA.house_paint_id(paint_id):
+		return false
+	var plot := int(_owned_home.get("plot", -1))
+	var address: Dictionary = _owned_home.get("address", {})
+	if plot < 0 or zone != str(address.get("zone", "town")):
+		return false
+	if zone == "neighborhood" and (not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or
+		int(_bound.neighborhood_block_id()) != int(address.get("block", -1))):
+		return false
+	var request_id := Crypto.new().generate_random_bytes(16).hex_encode()
+	_send_pose()
+	if not _send_packet({"type":"progress", "action":"housing", "operation":"paint",
+			"plot":plot, "paint":paint_id, "requestId":request_id}):
+		return false
+	_house_paint_request = request_id
+	_house_paint_until = Time.get_ticks_msec() + 5000
+	return true
 
 func saved_mortgage() -> Dictionary:
 	return _mortgage
@@ -770,7 +1026,7 @@ func pet_command(feature: String, operation: String, argument: Variant = null) -
 	if not pets_available(): return false
 	_send_pose()
 	var message: Dictionary = {"type":"progress","action":feature,"operation":operation}
-	if operation in ["adopt","equip","claim"]:
+	if operation in ["adopt","equip","claim","claimNeighborhood"]:
 		if _pet_retry.get("operation")!=operation or _pet_retry.get("argument")!=argument:
 			_pet_retry={"operation":operation,"argument":argument,"id":Crypto.new().generate_random_bytes(16).hex_encode()}
 		message.requestId=_pet_retry.id
@@ -856,7 +1112,7 @@ func pending_class_payment() -> Dictionary:
 	return {"course":_class_request.course,"amount":_class_request.amount}
 
 func class_command(course: String, amount: int) -> bool:
-	if not classes_available() or zone!="library": return false
+	if not classes_available() or (zone!="library" and not (zone=="city_hall" and course=="park")): return false
 	var fresh := _class_request.is_empty()
 	if fresh:
 		var row: Dictionary = _class_state.get(course,{})
@@ -873,6 +1129,21 @@ func _update_progress(data: Dictionary) -> void:
 	if data.get("flightGear") is Array:
 		_has_flight_shop = true
 		_flight_gear = data.flightGear.filter(func(id): return id in ["hang_glider","jetpack"])
+	if data.get("wardrobe") is Dictionary and data.wardrobe != wardrobe:
+		wardrobe = data.wardrobe
+		if wardrobe.has("character"):
+			_character = AVATAR_CATALOG.sanitize(wardrobe.character)
+			if is_instance_valid(_bound) and _bound.has_method("_apply_player_avatar"):
+				_bound._apply_player_avatar(_character)
+	_park_mowing_work = data.get("parkMowingWork",false) == true
+	_bank_coin_work = data.get("bankCoinWork",false) == true
+	_library_shelving = data.get("libraryShelving",false) == true
+	_salon_styling = data.get("salonStyling",false) == true
+	_nursery_potting = data.get("nurseryPotting",false) == true
+	_starlight_rhythm = data.get("starlightRhythm",false) == true
+	if data.get("skateQuest") is Dictionary and _skate_account_progress != data.skateQuest:
+		_skate_account_progress = data.skateQuest.duplicate(true)
+		queue_skate_progress()
 	if data.get("yard") is Dictionary:
 		_yard = data.yard
 	if data.get("furniture") is Dictionary and _furniture != data.furniture:
@@ -900,6 +1171,7 @@ func _update_progress(data: Dictionary) -> void:
 		_mortgage = data.mortgage if data.get("mortgage") is Dictionary else {}
 		_home_plots = data.homePlots if data.get("homePlots") is Array else []
 		_bank_eligible = bool(data.get("bankEligible",false))
+		_housing_blocks = clampi(int(data.get("housingBlocks",0)),0,13)
 		if changed: pet_snapshot_changed.emit()
 	if data.get("scavenger") is Dictionary:
 		_hunt_state = data.scavenger
@@ -912,7 +1184,7 @@ func _update_progress(data: Dictionary) -> void:
 		var remaining: Variant = data.jobs.get("starterWaitMs")
 		if remaining is Dictionary:
 			var tick := Time.get_ticks_msec()
-			for id: String in ["cafe","store","park","garden"]:
+			for id: String in remaining:
 				if remaining.has(id):
 					_starter_wait_until[id] = tick + int(remaining[id])
 	_vehicle_offer = data.get("vehicleOffer",{})
@@ -983,7 +1255,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_star_badge.text = "Stars: %s" % _stars
 	hud.add_child(_star_badge)
 	_star_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE)
-	_star_badge.offset_left = -140.0 if zone in ["reef",SKYHILL.ZONE] else -440.0
+	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark",SKYHILL.ZONE] else -440.0
 	_star_badge.offset_right = -14.0
 	_star_badge.offset_top = 48.0
 	_star_badge.offset_bottom = 72.0
@@ -1017,6 +1289,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	var menu := VBoxContainer.new()
 	_panel.add_child(menu)
 	_summary = Label.new()
+	_summary.theme_type_variation = &"MenuTitle"
 	_summary.custom_minimum_size.x = 290
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	menu.add_child(_summary)
@@ -1181,6 +1454,11 @@ func _bind_html_gate() -> bool:
 		return false
 	_html_gate = window.WillowbrookSignIn
 	_bind_family_chat(window)
+	if window.WillowbrookFamilyVoice != null:
+		_family_voice = window.WillowbrookFamilyVoice
+		if _voice_callback == null:
+			_voice_callback = JavaScriptBridge.create_callback(_voice_request)
+		_family_voice.bind(_voice_callback)
 	if _html_submit_cb == null:
 		_html_submit_cb = JavaScriptBridge.create_callback(_submit_html_login)
 		_html_resume_cb = JavaScriptBridge.create_callback(func(_args: Array): _resume_if_possible())
@@ -1190,6 +1468,12 @@ func _bind_html_gate() -> bool:
 		return false
 	_refresh_menu()
 	return true
+
+
+func _voice_request(args: Array) -> bool:
+	if not admitted or args.size() != 1 or not args[0] in ["join","keep","leave"]:
+		return false
+	return _send_packet({"type":"voice","action":args[0]})
 
 
 func _submit_html_login(args: Array) -> void:
@@ -1228,6 +1512,7 @@ func _create_gate(hud: CanvasLayer) -> void:
 	col.add_theme_constant_override("separation",10)
 	margin.add_child(col)
 	var title := Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.text = "Willowbrook Playtest"
 	title.add_theme_font_size_override("font_size",24)
 	col.add_child(title)
@@ -1286,13 +1571,22 @@ func _refresh_menu() -> void:
 	if is_instance_valid(_cancel_login_button):
 		_cancel_login_button.visible = connecting
 
+func _town_entry_ready(now: int, draws: int) -> bool:
+	# The first world packet may still be for the private sign-in zone.
+	# Allow the real Town view, including weather and peers, to draw behind the
+	# splash. A slow or older server must never strand a player here.
+	return now >= _town_entry_deadline or (_town_snapshot_draw >= 0 and draws - _town_snapshot_draw >= TOWN_ENTRY_DRAWS)
+
 func _sync_gate() -> void:
+	if not admitted or zone != "town":
+		_town_entry_deadline = 0
 	if _html_gate != null:
-		var show := not admitted
+		var preparing := _town_entry_deadline > 0
+		var show := not admitted or preparing
 		if (show or _html_gate_open) and is_instance_valid(_bound) and _bound.has_method("set_zone_modal"):
 			_bound.call("set_zone_modal",show)
 		_html_gate_open = show
-		_html_gate.setOpen(show)
+		_html_gate.setOpen(show, preparing)
 		return
 	if not is_instance_valid(_login_panel):
 		return
@@ -1312,7 +1606,7 @@ func _input(event: InputEvent) -> void:
 	elif is_instance_valid(_employer_panel) and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 		close_employer()
 		get_viewport().set_input_as_handled()
-	elif admitted:
+	elif admitted and _town_entry_deadline == 0:
 		super._input(event)
 
 func job_memberships() -> Array:
@@ -1370,6 +1664,17 @@ func interact_job(offer: Dictionary) -> void:
 	else:
 		job_action("interact",String(offer.get("job","")))
 
+func city_hall_command(operation: String) -> bool:
+	if not admitted: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"cityHall","operation":operation})
+
+
+func open_mayor_hunt() -> void:
+	if zone=="city_hall" and is_instance_valid(_hunt_view):
+		_hunt_view.open_menu(true)
+
+
 func job_action(operation: String, job := "") -> void:
 	if not admitted:
 		return
@@ -1403,6 +1708,7 @@ func _open_employer(offer: Dictionary) -> void:
 	var col := VBoxContainer.new()
 	_employer_panel.add_child(col)
 	var title := Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.text = heading.capitalize()
 	title.add_theme_font_size_override("font_size",23)
 	col.add_child(title)
@@ -1415,8 +1721,6 @@ func _open_employer(offer: Dictionary) -> void:
 		_add_button(col,"Get hired",func(): close_employer();job_action("hire",job))
 	elif not hired:
 		description.text += " Come closer to the front if you'd like to get hired."
-	if job == "park" and is_instance_valid(_hunt_view):
-		_add_button(col,"Treasure hunt",func(): close_employer(); _hunt_view.open_menu(true))
 	_add_button(col,"Close",close_employer)
 	_bound.set_zone_modal(true)
 
