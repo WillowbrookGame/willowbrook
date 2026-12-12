@@ -236,7 +236,9 @@ func _land_step(dt: float) -> void:
 	var axis := entry.lerp(PARK,1.0-pow(1.0-t,1.36))
 	pos = _approach.lerp(axis,join)
 	yaw = lerp_angle(_approach_yaw,PI,join)
-	pos.y = lerpf(_approach.y,lerpf(minf(entry.y,_approach.y),PARK.y,smoothstep(0,.68,t)),join)
+	# Recall can start during takeoff. Clear the fence on the way back in.
+	var height := minf(entry.y,_approach.y) if returned else entry.y
+	pos.y = lerpf(_approach.y,lerpf(height,PARK.y,smoothstep(0,.68,t)),join)
 	bank = lerpf(bank,0,1-exp(-5*dt))
 	pitch = -.14*sin(PI*minf(1,t/.67))*join
 	speed = SPEED*(1-smoothstep(.63,1,t))

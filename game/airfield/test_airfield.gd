@@ -28,14 +28,17 @@ func _key(code: Key) -> void:
 	root.push_input(k,true)
 
 
-func _button(code: JoyButton) -> void:
+func _pad_event(code: JoyButton, pressed: bool, device := PAD) -> void:
 	var event := InputEventJoypadButton.new()
-	event.device = PAD
+	event.device = device
 	event.button_index = code
-	event.pressed = true
+	event.pressed = pressed
 	root.push_input(event,true)
-	event.pressed = false
-	root.push_input(event,true)
+
+
+func _button(code: JoyButton) -> void:
+	_pad_event(code,true)
+	_pad_event(code,false)
 
 
 func _stick(axis: JoyAxis, value: float) -> void:
@@ -79,6 +82,11 @@ static func pilot(flight: Flight) -> Vector2:
 
 
 func _sim(stops: Array[Vector3]) -> void:
+	var recall := Flight.new()
+	recall.begin(0,stops,0)
+	recall.land()
+	for i in 95: recall.step(1.0/60,Vector2.ZERO)
+	_check(not recall.returned and recall.pos.y>9,"Early recall clears the runway fence")
 	for route in 3:
 		for mode in 3:
 			var flight := Flight.new()
@@ -155,6 +163,12 @@ func _run() -> void:
 	_stick(JOY_AXIS_LEFT_X,-1.0)
 	_stick(JOY_AXIS_LEFT_X,0.0)
 	_check(field.display.board and field.display.selected==0,"X and left stick choose Beacon Bay")
+	_pad_event(JOY_BUTTON_DPAD_RIGHT,true,PAD-1)
+	_pad_event(JOY_BUTTON_DPAD_RIGHT,false,PAD-1)
+	_check(field.display.selected==0,"A second controller cannot change tickets")
+	_button(JOY_BUTTON_DPAD_RIGHT)
+	_check(field.display.selected==1,"D-pad chooses the next ticket")
+	_button(JOY_BUTTON_DPAD_LEFT)
 	_button(JOY_BUTTON_X)
 	_check(field.flight.phase==Flight.Phase.ROLL,"X launches a flight")
 	field.set_physics_process(false)
@@ -214,12 +228,17 @@ func _run() -> void:
 				aborted = true
 				_key(KEY_E)
 				_key(KEY_E)
+				_pad_event(JOY_BUTTON_X,true)
 			if field.flight.phase==Flight.Phase.PARKED: break
 		_check(field.display.passed==course+1,"Earn the next stamp")
 	_check(License.licensed(field) and field._award.active and field.player.movement_locked,"Solo round trip earns the license ceremony")
+	_pad_event(JOY_BUTTON_X,false)
 	for i in 180: field._physics_process(1.0/60)
 	_check(not field._award.active and not field.player.movement_locked and field.camera.fov==62,"Restore controls and camera after ceremony")
 	_check(field.display.selected==3,"Free flight is ready")
+	_button(JOY_BUTTON_X)
+	_check(field.display.board,"X released during the ceremony works on the next press")
+	_button(JOY_BUTTON_B)
 	field.set_physics_process(true)
 	for i in 3: await process_frame
 	_tap(Vector2(2,2),true)

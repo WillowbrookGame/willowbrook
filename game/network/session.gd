@@ -498,7 +498,7 @@ func _draw_ghosts(delta: float) -> void:
 		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("draw_woods_peer"):
 			_bound.draw_woods_peer(_ghosts[id],id)
 		var remote := _ghosts[id] as Dictionary
-		if zone == "airfield" and _bound.has_method("show_pilot") and _bound.show_pilot(remote, row.position, delta):
+		if zone == "airfield" and is_instance_valid(_bound) and _bound.has_method("show_pilot") and _bound.show_pilot(remote, row.position, delta):
 			continue
 		var riding := false
 		if zone in ["town","skatepark"]:

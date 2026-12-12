@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
-import {mkdtemp,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,rename,rmdir,unlink,writeFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {startLocalServer} from './server.mjs';
 
@@ -101,6 +101,27 @@ try{
  assert.equal((await fly(0)).airMail,1);
  assert.equal((await fly(0)).airMail,1,'Duplicate flight does not grant another pass');
  assert.equal((await fly(1)).airMail,2);
+ if(source.endsWith('standalone-runtime')){
+  // Simulate a write failure before commit, then a backup failure after it.
+  const tmp=join(scratch,'preview-accounts-v1.json.tmp');
+  await mkdir(tmp);
+  try{
+   const failed=await fly(2);
+   assert.equal(failed.ok,false);
+   assert.equal(failed.airMail,2,'A failed save can be retried');
+  }finally{await rmdir(tmp);}
+  const backups=join(scratch,'backups');
+  await rename(backups,backups+'.hold');
+  await writeFile(backups,'unavailable');
+  try{
+   const earned=await fly(2);
+   assert.equal(earned.ok,true);
+   assert.equal(earned.airMail,3,'A backup failure must not erase a committed license');
+  }finally{
+   await unlink(backups);
+   await rename(backups+'.hold',backups);
+  }
+ }
  assert.equal((await fly(2)).airMail,3);
  assert.equal((await fly(3)).ok,false,'Free flight is not a course');
  const disconnect=once(b.ws,'close');b.ws.close();await disconnect;

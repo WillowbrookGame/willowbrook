@@ -29,7 +29,7 @@ import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve,join,extname,sep} from 'node:path';
 import {realpath,stat,readFile} from 'node:fs/promises';
-import {createReadStream} from 'node:fs';
+import {createReadStream,readFileSync} from 'node:fs';
 import {createHoopsScores} from './hoops_scores_preview.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
 import {createPreviewVehicles} from './vehicle_purchase_preview.mjs';
@@ -527,9 +527,15 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
       p.profile.airMail=passed+1;
       try{accounts.save();}
       catch{
-       if(previous===undefined)delete p.profile.airMail;
-       else p.profile.airMail=previous;
+       // The profile can be committed before the daily backup fails.
        ok=false;
+       try{
+        ok=JSON.parse(readFileSync(accounts.accountFile,'utf8')).profiles[p.profile.username]?.airMail===passed+1;
+       }catch{}
+       if(!ok){
+        if(previous===undefined)delete p.profile.airMail;
+        else p.profile.airMail=previous;
+       }
       }
      }
      send(ws,{type:'progress',action:'airMail',ok,...progress(p,now)});

@@ -479,13 +479,16 @@ func _world_primary_action() -> bool:
 
 
 func _route_gamepad(event: InputEvent) -> void:
-	if _award.active or _save_deadline > 0: return
-	var blocked := _gamepad_blurred or zone_modal or changing or Time.get_ticks_msec()<_gamepad_connected_grace_until
+	# Keep tracking releases while saving and during the ceremony.
+	var blocked := _award.active or _save_deadline > 0 or _gamepad_blurred or zone_modal or changing or Time.get_ticks_msec()<_gamepad_connected_grace_until
 	var action := _gamepad.update(event,blocked,true)
 	if event.device != _gamepad.device or blocked: return
 	if event is InputEventJoypadButton or absf(event.axis_value)>GAMEPAD.DEADZONE:
 		display.pad = true
 	if display.board:
+		if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_LEFT]:
+			_choose(1 if event.button_index==JOY_BUTTON_DPAD_RIGHT else -1)
+			return
 		var axis := _gamepad.move().x
 		if absf(axis)<.3: _board_stick = false
 		if not _board_stick and absf(axis)>.58:
@@ -510,15 +513,12 @@ func _choose(direction: int) -> void:
 
 
 func _consume_zone_input(event: InputEvent) -> bool:
-	if zone_modal or changing: return false
-	if _award.active or _save_deadline > 0: return true
 	if event is InputEventJoypadButton:
-		if event.button_index == JOY_BUTTON_B:
+		if event.button_index == JOY_BUTTON_B or (display.board and event.button_index in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_LEFT]):
 			_route_gamepad(event)
 			return true
-		if display.board and event.pressed and event.button_index in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_LEFT]:
-			_choose(1 if event.button_index==JOY_BUTTON_DPAD_RIGHT else -1)
-			return true
+	if zone_modal or changing: return false
+	if _award.active or _save_deadline > 0: return true
 	if event is InputEventScreenTouch:
 		display.touch = true
 		display.pad = false
