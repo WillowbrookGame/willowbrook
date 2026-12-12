@@ -76,7 +76,7 @@ def face(i):
     return p
 
 
-def hair(i):
+def hair(i, diving=False):
     # Keep the lower hair and ornaments with a hat. Only the crown is exchanged.
     _, p = w.head(split=True)
     p.name = f"Hair{i}"
@@ -124,7 +124,7 @@ def hair(i):
             p.oval((x,-132+abs(x)*.24,510+6*cos(k*3)),(32,29,22+k%3*6),
                    'chestnut' if k%2 else 'lock',6,.6)
             crown.oval((x,-82,567+11*sin(k*4)),(37,55,46),'chestnut',7,.66)
-    if i in (6,11):
+    if i==11 or (i==6 and not diving):
         for s in ([0] if i==6 else [-1,1]):
             x,y = (0,155) if s==0 else (137*s,40)
             p.oval((x,y,452),(51,35,37),'rose' if not s else 'lagoon',8)
@@ -173,6 +173,19 @@ def hair(i):
             factor = 1-tuck+tuck/radius
             v.x *= factor
             v.y *= factor
+    if diving:
+        # Tuck the lower hair above the harness in the head-up swim pose.
+        for v in p.verts:
+            if v.y > .07 and v.z < .44 and abs(v.x) < .125:
+                blend = min(1, (v.y-.06)/.05) * min(1, (.145-abs(v.x))/.052)
+                v.z += (.44-v.z)*blend
+                v.y -= .023*blend
+    if i==6 and diving:
+        # Tie the ponytail up above the valves when the swimmer looks ahead.
+        p.oval((0,121,564),(54,34,36),'rose',10)
+        p.rings([(545,33,27,0,153),(563,56,45,0,164),(604,63,51,0,155),
+                 (636,43,37,0,142),(645,21,22,0,140)],
+                ['cocoa','chestnut','lock','chestnut'],10)
     return p, crown
 
 def hats():

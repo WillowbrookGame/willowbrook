@@ -1,8 +1,7 @@
-"""Generate Willowbrook's original Reef art and wearable Dive Shop fin.
+"""Generate Willowbrook's original Reef terrain and landmarks. Gear lives in build_dive_gear.py.
 
 Run Blender in background: blender -b -P game/scuba/reef_kit/build_reef.py
 """
-import ast
 import math
 import random
 from pathlib import Path
@@ -326,71 +325,3 @@ for x,z,w,d,h in [(-1.03,0,.82,.64,1.73),(.03,-.044,.87,.65,1.76),(1.08,-.07,.76
 for x,z in [(-.87,.28),(.63,.31),(1.40,.12)]:
     sponge(rock,x,1.22,z,.28,'859cab','577383')
 rock.export('reef-limestone-wall')
-
-# Reuse the exact approved wall fin topology, detached from its wall coordinate
-# system, with the same footprint class as the previous wearable.
-src=ROOT.parent/'shop_art'/'build_dive_shop.py'
-tree=ast.parse(src.read_text(encoding='utf8'))
-selected=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='display_fin')
-kit=Mesh()
-material_names={}
-def fin_mat(c):
-    if c not in material_names:material_names[c]=bpy.data.materials.new(c)
-    return material_names[c]
-def fin_finish(o,c):
-    o.data.materials.append(fin_mat(c))
-    return o
-def fin_box(x,y,z,w,h,d,c,a=0):
-    bpy.ops.mesh.primitive_cube_add(size=1,location=(x,-z,y))
-    o=bpy.context.object; o.dimensions=(w,d,h)
-    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    return fin_finish(o,c)
-bpy.ops.object.select_all(action='SELECT')
-bpy.ops.object.delete(use_global=False)
-ns={'math':math,'bpy':bpy,'mat':fin_mat,'finish':fin_finish,'box':fin_box}
-exec(compile(ast.Module(body=[selected],type_ignores=[]),str(src),'exec'),ns)
-ns['display_fin'](0,'4e9eb9','74afc4')
-# Reuse the closed molded blade unchanged in topology. Its display pocket
-# was built for a peg, so give the wearable an open heel and a shoe-shaped cup.
-blade=bpy.context.scene.objects.get('Closed molded fin blade')
-if blade is None:
-    raise RuntimeError('The approved Dive Shop blade could not be found')
-for v in blade.data.vertices:
-    x,yy,yy2=blade.matrix_world@v.co
-    kit.vertex((-yy*.52*.81,(5.650-x)*.69*.85-.020,(2.43-yy2)*.59*.76+.062))
-for p in blade.data.polygons:
-    c=blade.data.materials[p.material_index].name.split('.')[0]
-    kit.face(list(p.vertices),c)
-# Sole, open heel sidewalls, toe hood and adjustable rear strap all align to
-# the authored neutral ankle skin (shoe x +/- .076, y 0...047, z -.122...+.103).
-rubber='24494d'; edge='2b5866'; trim='6294a0'; footbed='365863'
-def shoe_row(z,w,bottom,side,top):
-    return [(-w,bottom,z),(w,bottom,z),(w,side,z),(w*.76,top,z),
-            (-w*.76,top,z),(-w,side,z)]
-rows=[
-    shoe_row(-.122,.070,-.026,.019,.032),
-    shoe_row(-.093,.076,-.029,.029,.045),
-    shoe_row(-.025,.080,-.028,.030,.054),
-    shoe_row(.051,.080,-.025,.038,.056),
-    shoe_row(.096,.079,-.025,.041,.056),
-    shoe_row(.122,.072,-.022,.036,.049),
-    shoe_row(.146,.059,-.019,.017,.031),
-]
-for i,(a,b) in enumerate(zip(rows,rows[1:])):
-    for span,tint in [(0,footbed),(1,rubber),(2,edge),(4,edge),(5,rubber)]:
-        k=span; l=(k+1)%6
-        kit.polygon([a[k],a[l],b[l],b[k]],tint)
-    if i>=3:
-        kit.polygon([a[3],a[4],b[4],b[3]],edge if i==3 else rubber)
-kit.polygon(list(reversed(rows[-1])),rubber)
-for side in (-1,1):
-    # Rim, hinge and a raised heel band physically join the sole.
-    for a,b in zip(rows[:5],rows[1:5]):
-        ia=2 if side>0 else 5
-        kit.stem(a[ia],b[ia],.006,.006,trim,5)
-    kit.box(side*.078,.028,-.057,.022,.036,.046,rubber)
-    kit.box(side*.090,.029,-.058,.012,.025,.022,trim)
-    kit.stem((side*.075,.029,-.071),(side*.071,.042,-.113),.011,.009,edge,6)
-    kit.stem((side*.071,.042,-.113),(side*.054,.043,-.130),.009,.009,edge,6)
-kit.stem((-.055,.043,-.130),(.055,.043,-.130),.010,.010,edge,6)
-kit.export('molded-dive-fin')

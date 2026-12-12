@@ -1,5 +1,6 @@
 extends SceneTree
 
+const DIVER := preload("res://game/scuba/diver_presentation.gd")
 const BEACH := "res://game/beach.tscn"
 const REEF := "res://game/scuba/reef.tscn"
 const DIVE_DOOR := Vector3(-24.15, 0, 12.45)
@@ -46,6 +47,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	_check_layout(shop)
+	var street_clothes: String = shop.arena_avatar.scene_file_path
 	shop.player.position = Vector3(-1.5, .04, 0)
 	shop._interact()
 	if not shop.room.is_modal_open():
@@ -71,11 +73,13 @@ func _run() -> void:
 	var reef := current_scene
 	_check(reef.scene_file_path == REEF and reef.has_node("Diver"), "Destination should still be the Reef")
 	_check(Time.get_ticks_msec() - boarded >= 4900, "Departure loaded too early")
+	_check(reef.avatar.scene_file_path == street_clothes.get_basename() + "-dive.glb", "The same player should change into a wetsuit")
 	await _check_reef(reef)
 	reef.back.pressed.emit()
 	await scene_changed
 	shop = current_scene
 	_check(shop.current_zone_id() == "dive_shop", "Reef should return to the same Dive Shop zone")
+	_check(shop.arena_avatar.scene_file_path == street_clothes and shop.arena_avatar.find_child("DiveTanks",true,false) == null, "Street clothes should return in the shop")
 	shop.player.position = Vector3(2.2, .04, 4.06)
 	shop._interact()
 	if not shop.changing:
@@ -83,6 +87,10 @@ func _run() -> void:
 		return
 	await scene_changed
 	_check(current_scene.scene_file_path == BEACH and current_scene.player.position.distance_to(DIVE_DOOR + Vector3(0, .06, .75)) < .2, "Shop exit should preserve the Island spawn")
+	# Let the audio driver retire both ambience loops before ending the test.
+	unload_current_scene()
+	for i in 12:
+		await physics_frame
 	if failures == 0:
 		print("PASS: Island entry, Dive Master dialogue, departure audio and five-second floor, Reef and return")
 	quit(1 if failures else 0)
@@ -96,6 +104,11 @@ func _check_layout(shop: Node3D) -> void:
 	_check(layout.has_node("ReefMapSign"), "Reef map sign is missing")
 	var bench := layout.get_node("EquipmentBench") as Node3D
 	_check(bench.has_node("DiveMask") and bench.has_node("LeftFin") and bench.has_node("RightFin") and bench.has_node("UnderwaterCamera"), "Dive gear does not move with the bench")
+	_check(bench.get_node("ScubaTanks").scene_file_path == DIVER.TANK.resource_path, "Bench must use the wearable tank")
+	var display := layout.get_node("RoomStructure/FinDisplay")
+	_check(display.get_child_count() == 6, "Three pairs of fins on the shop wall")
+	for fin in display.get_children() + [bench.get_node("LeftFin"),bench.get_node("RightFin")]:
+		_check(fin.scene_file_path == DIVER.FIN_FIT.FIN.resource_path, "Shop and diver fins must match")
 	var moved := "--relocated" in OS.get_cmdline_user_args()
 	_check(is_equal_approx(bench.position.z, -4.87 if moved else -4.62), "The saved bench position did not reach gameplay")
 	var space := bench.get_world_3d().direct_space_state

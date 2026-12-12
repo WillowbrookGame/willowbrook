@@ -4,10 +4,9 @@
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-male-a.glb" id="7_olhwn"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scuba-starter/diver-equipment-bench.glb" id="8_45had"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scuba-starter/dive-mask.glb" id="9_5p3lf"]
-[ext_resource type="PackedScene" path="res://game/town_assets/scuba-starter/dive-fin-left.glb" id="10_j2t01"]
-[ext_resource type="PackedScene" path="res://game/town_assets/scuba-starter/dive-fin-right.glb" id="11_col7o"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/molded-dive-fin.glb" id="10_j2t01"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scuba-starter/underwater-camera-housing.glb" id="12_rqys5"]
-[ext_resource type="PackedScene" path="res://game/town_assets/scuba-starter/twin-scuba-tank-rig.glb" id="13_iqh3m"]
+[ext_resource type="PackedScene" path="res://game/scuba/rigs/reef-twin-tank.glb" id="13_iqh3m"]
 
 [sub_resource type="BoxShape3D" id="FloorShape"]
 size = Vector3(12.48, 0.24, 10.16)
@@ -163,16 +162,36 @@ collision_mask = 0
 shape = SubResource("BoxShape3D_r8unu")
 
 [node name="DiveMask" type="Node3D" parent="EquipmentBench" unique_id=2147106493 instance=ExtResource("9_5p3lf")]
-transform = Transform3D(0.837856, 0, 0, 0, 0.837856, 0, 0, 0, 0.837856, 0.09000015, 1.3639957, 0.28979564)
+transform = Transform3D(0.837856, 0, 0, 0, 0.837856, 0, 0, 0, 0.837856, -0.917, 1.364, 0.238)
 
 [node name="LeftFin" type="Node3D" parent="EquipmentBench" unique_id=292298190 instance=ExtResource("10_j2t01")]
-transform = Transform3D(0.6407736, 0, 0, 0, 0.6407736, 0, 0, 0, 0.6407736, -0.8007772, 1.363996, 0.18767118)
+transform = Transform3D(1.8, 0, 0, 0, 1.797376, 0.097153, 0, -0.097153, 1.797376, -0.55, 1.395, -0.079)
 
-[node name="RightFin" type="Node3D" parent="EquipmentBench" unique_id=2025824800 instance=ExtResource("11_col7o")]
-transform = Transform3D(0.6407736, 0, 0, 0, 0.6407736, 0, 0, 0, 0.6407736, -0.58922267, 1.363996, 0.18767118)
+[node name="RightFin" type="Node3D" parent="EquipmentBench" unique_id=2025824800 instance=ExtResource("10_j2t01")]
+transform = Transform3D(1.8, 0, 0, 0, 1.797376, 0.097153, 0, -0.097153, 1.797376, -0.223, 1.395, -0.079)
 
 [node name="UnderwaterCamera" type="Node3D" parent="EquipmentBench" unique_id=172814428 instance=ExtResource("12_rqys5")]
-transform = Transform3D(0.8391608, 0, 0, 0, 0.8391608, 0, 0, 0, 0.8391608, 0.76, 1.3639882, 0.15916657)
+transform = Transform3D(0.8391608, 0, 0, 0, 0.8391608, 0, 0, 0, 0.8391608, 0.906, 1.364, 0.203)
 
-[node name="ScubaTanks" type="Node3D" parent="." unique_id=1038836925 instance=ExtResource("13_iqh3m")]
-transform = Transform3D(0.9211508, 0, 0, 0, 0.9211508, 0, 0, 0, 0.9211508, 5.49, 0, -4.84)
+[node name="ScubaTanks" type="Node3D" parent="EquipmentBench" unique_id=1038836925 instance=ExtResource("13_iqh3m")]
+transform = Transform3D(2.727, 0, -0.634, 0, 2.8, 0, 0.634, 0, 2.727, 0.292, 1.364, 0.105)
+
+[node name="FinDisplay" type="Node3D" parent="RoomStructure"]
+
+[node name="Pair1Left" parent="RoomStructure/FinDisplay" instance=ExtResource("10_j2t01")]
+transform = Transform3D(0, -2.65, 0, 0, 0, -2.65, 2.65, 0, 0, 5.705, 2.31, -3.04)
+
+[node name="Pair1Right" parent="RoomStructure/FinDisplay" instance=ExtResource("10_j2t01")]
+transform = Transform3D(0, -2.65, 0, 0, 0, -2.65, 2.65, 0, 0, 5.705, 2.31, -2.36)
+
+[node name="Pair2Left" parent="RoomStructure/FinDisplay" instance=ExtResource("10_j2t01")]
+transform = Transform3D(0, -2.65, 0, 0, 0, -2.65, 2.65, 0, 0, 5.705, 2.31, -1.08)
+
+[node name="Pair2Right" parent="RoomStructure/FinDisplay" instance=ExtResource("10_j2t01")]
+transform = Transform3D(0, -2.65, 0, 0, 0, -2.65, 2.65, 0, 0, 5.705, 2.31, -0.40)
+
+[node name="Pair3Left" parent="RoomStructure/FinDisplay" instance=ExtResource("10_j2t01")]
+transform = Transform3D(0, -2.65, 0, 0, 0, -2.65, 2.65, 0, 0, 5.705, 2.31, 0.88)
+
+[node name="Pair3Right" parent="RoomStructure/FinDisplay" instance=ExtResource("10_j2t01")]
+transform = Transform3D(0, -2.65, 0, 0, 0, -2.65, 2.65, 0, 0, 5.705, 2.31, 1.56)

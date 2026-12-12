@@ -20,11 +20,11 @@ static func fit(avatar: Node3D) -> AnimationPlayer:
 	avatar.scale=Vector3.ONE*2.8
 	avatar.position.y=-.5
 	var swim:=SWIM.bind(avatar)
-	# Kenney faces +Z. The original rig shows its cylinders/valves from +Z;
-	# turn that face out toward -Z and put the thin harness side against the back.
+	# The shared pack is authored at player scale. Seat the pad in the
+	# jacket, with the cylinders facing away from the diver's back.
 	var tank:=TANK.instantiate() as Node3D
 	tank.name="DiveTanks"
-	var tank_fit:=Transform3D(Basis(Vector3.UP,PI).scaled(Vector3.ONE*.34),Vector3(0,.054,-.234))
+	var tank_fit:=Transform3D(Basis(Vector3.UP,PI),Vector3(0,.138,-.078))
 	SWIM.attach_wearable(avatar,tank,"torso",tank_fit)
 	FIN_FIT.attach(avatar)
 	var mouth:=REGULATOR.instantiate() as Node3D
