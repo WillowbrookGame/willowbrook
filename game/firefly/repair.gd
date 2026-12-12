@@ -1,9 +1,9 @@
 extends RefCounted
-## The four slots are free (0), fitted (-1), or reserved by a positive peer ID.
-## No inventory or save data. A new group starts fresh when the glade empties.
+## The low four bits record the fitted paddles in woods_route.json order.
+## Keep these indices stable across releases. A carried paddle is never saved.
 const ROUTE := preload("res://game/network/browser/woods_route.json")
 const MILL := 4
-var slots := [0,0,0,0]
+const FULL := (1 << MILL) - 1
 
 
 static func target(index: int) -> Vector3:
@@ -12,22 +12,13 @@ static func target(index: int) -> Vector3:
 	return Vector3(point[0],point[1],point[2])
 
 
-func act(id: int, index: int, at: Vector3) -> void:
-	if index<0 or index>MILL or at.distance_to(target(index))>3.25: return
-	var held := slots.find(id)
-	if index == MILL:
-		if held >= 0: slots[held] = -1
-	elif held < 0 and slots[index] == 0:
-		slots[index] = id
+static func valid(mask: Variant) -> bool:
+	return mask is int and mask>=0 and mask<=FULL
 
 
-func reconcile(entries: Dictionary) -> void:
-	var here := false
-	for row: Dictionary in entries.values():
-		if row.zone == "woods": here = true; break
-	if not here:
-		slots.fill(0)
-		return
-	for i in slots.size():
-		if slots[i]>0 and entries.get(slots[i],{}).get("zone") != "woods":
-			slots[i] = 0
+static func local_slots(mask: int, held: int) -> Array[int]:
+	# Use the browser's view format. Local player 1 represents this device.
+	var slots: Array[int] = []
+	for i in MILL:
+		slots.append(-1 if mask & (1 << i) else (1 if held==i else 0))
+	return slots

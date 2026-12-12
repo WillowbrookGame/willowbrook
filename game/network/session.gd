@@ -33,8 +33,6 @@ var _inputs: Dictionary
 var _entries := {}
 var _pending := {}
 var _denied := {}
-const WOODS := preload("res://game/firefly/repair.gd")
-var _mill := WOODS.new()
 var hockey = HOCKEY.new()
 var hockey_state: Dictionary = {}
 var _hockey_requested := false
@@ -163,7 +161,6 @@ func leave_session(message := "Playing offline") -> void:
 	_join_deadline = 0
 	_last_snapshot = 0
 	_entries.clear()
-	_mill.slots.fill(0)
 	hockey = HOCKEY.new()
 	_set_hockey({})
 	_pending.clear()
@@ -288,12 +285,12 @@ func _join_reply(accepted: bool, assigned_name: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _pose(candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, skate: Dictionary) -> void:
+func _pose(candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, skate: Dictionary, paddle := false) -> void:
 	if hosting:
-		_apply_pose(multiplayer.get_remote_sender_id(), candidate, pos, yaw, moving, grounded, skate)
+		_apply_pose(multiplayer.get_remote_sender_id(), candidate, pos, yaw, moving, grounded, skate, paddle)
 
 
-func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, skate := {}) -> void:
+func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, skate := {}, paddle := false) -> void:
 	if not _entries.has(id) or (not candidate.is_empty() and not _network_zone(candidate)) or not pos.is_finite() or not is_finite(yaw):
 		return
 	if absf(pos.x) > 240 or absf(pos.z) > 240 or pos.y < (-22.0 if candidate == "reef" else -10.0) or pos.y > 25:
@@ -304,6 +301,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	if row.zone == "arcade" and candidate != "arcade":
 		hockey.leave(id)
+	row.woodsPaddle = candidate == "woods" and paddle
 	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate if candidate in ["town","skatepark"] and SKATE_PRESENCE.valid(skate) else {}}, true)
 
 
@@ -326,29 +324,6 @@ func _receive_local(visible: Array, online: Array) -> void:
 		_refresh_menu()
 
 
-func woods_action(index: int) -> void:
-	if not admitted or zone != "woods": return
-	if hosting:
-		_mill.act(1,index,_player.global_position)
-	else:
-		_woods_request.rpc_id(1,index)
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func _woods_request(index: int) -> void:
-	var id := multiplayer.get_remote_sender_id()
-	if not hosting or not _entries.has(id): return
-	var row: Dictionary = _entries[id]
-	if row.zone == "woods" and Time.get_ticks_msec()-row.pose_at<1800:
-		_mill.act(id,index,row.position)
-
-
-@rpc("authority", "call_remote", "unreliable_ordered", 1)
-func _woods_snapshot(slots: Array) -> void:
-	if admitted and zone == "woods" and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
-		_bound.sync_wheel(slots,multiplayer.get_unique_id())
-
-
 func _share(now: int) -> void:
 	for id: int in _pending.keys():
 		if now >= int(_pending[id]):
@@ -360,7 +335,6 @@ func _share(now: int) -> void:
 			hockey.leave(id)
 			_entries.erase(id)
 			_peer.disconnect_peer(id)
-	_mill.reconcile(_entries)
 	var public_roster: Array = []
 	for row: Dictionary in _entries.values():
 		var place := "In town"
@@ -382,12 +356,7 @@ func _share(now: int) -> void:
 			for id: int in _entries.keys():
 				var row: Dictionary = _entries[id]
 				if viewer != id and row.zone == viewer_zone:
-					visible.append({"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded,"skate":row.get("skate",{})})
-		if viewer_zone == "woods":
-			if viewer == 1:
-				_woods_snapshot(_mill.slots)
-			else:
-				_woods_snapshot.rpc_id(viewer,_mill.slots)
+					visible.append({"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded,"woodsPaddle":row.get("woodsPaddle",false),"skate":row.get("skate",{})})
 		if hockey.side(viewer) >= 0:
 			if viewer == 1:
 				_set_hockey(hockey.state(viewer,_entries))
@@ -421,10 +390,12 @@ func _process(delta: float) -> void:
 			var y := motion.x
 			var walk := motion.y > .0225
 			var skate := _presence_skate()
+			# Only the carry visual crosses the network. A host never edits a guest's profile.
+			var paddle: bool = zone == "woods" and is_instance_valid(_bound) and _bound.carrying_paddle()
 			if hosting:
-				_apply_pose(1, zone, p, y, walk, _player.is_on_floor(), skate)
+				_apply_pose(1, zone, p, y, walk, _player.is_on_floor(), skate, paddle)
 			else:
-				_pose.rpc_id(1, zone, p, y, walk, _player.is_on_floor(), skate)
+				_pose.rpc_id(1, zone, p, y, walk, _player.is_on_floor(), skate, paddle)
 		elif admitted and not _network_zone(zone):
 			if hosting:
 				_apply_pose(1,"",Vector3.ZERO,0.0,false,true)
@@ -496,7 +467,7 @@ func _draw_ghosts(delta: float) -> void:
 			DIVER_VIEW.animate(_ghosts[id].animation, bool(row.moving))
 			continue
 		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("draw_woods_peer"):
-			_bound.draw_woods_peer(_ghosts[id],id)
+			_bound.draw_woods_peer(_ghosts[id],row.get("woodsPaddle",false))
 		var remote := _ghosts[id] as Dictionary
 		if zone == "airfield" and is_instance_valid(_bound) and _bound.has_method("show_pilot") and _bound.show_pilot(remote, row.position, delta):
 			continue

@@ -39,7 +39,7 @@ jobs:
         run: node game/network/browser/test_playground_preview.mjs
       - name: Shared Maker Barn edits and marble runs
         run: node game/network/browser/test_maker_barn.mjs
-      - name: Firefly Woods shared waterwheel
+      - name: Firefly Woods personal paddle hunt
         run: node game/network/browser/test_woods.mjs
       - name: Bank coin counter wallet
         run: node game/network/browser/test_bank_coin_websocket.mjs

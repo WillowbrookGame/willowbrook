@@ -1,6 +1,7 @@
 extends SceneTree
 ## Run with --fixed-fps 60. Walk the actual approaches, including the route back.
 const AVATARS := preload("res://game/avatars/catalog.gd")
+const PROFILE := preload("res://game/progression/profile.gd")
 const TOWN := preload("res://game/town.tscn")
 const REPAIR := preload("res://game/firefly/repair.gd")
 const SCHEMA := preload("res://game/network/browser/message_schema.gd")
@@ -87,29 +88,56 @@ func check_grip(model: Node3D) -> void:
 func check_peers() -> void:
 	var start: Vector3 = zone.get_node("Forest/Treehouse/Zipline").global_position
 	var end: Vector3 = zone.get_node("Forest/Landing").global_position
-	zone.sync_wheel([0,0,4,0],1)
+	zone.sync_wheel([0,0,0,0],1)
 	var session: Node = zone._session
 	for id in AVATARS.WARDROBE.BOOK.data.characters:
-		session.rows[4] = {"alias":"Friend","character":id,"position":start.lerp(end,.5),
+		session.rows[4] = {"alias":"Friend","character":id,"woodsPaddle":true,"position":start.lerp(end,.5),
 			"yaw":atan2(start.x-end.x,start.z-end.z),"moving":false,"grounded":true}
 		session._draw_ghosts(.1)
 		var peer: Dictionary = session._ghosts[4]
 		peer.animation.advance(.1)
 		check_grip(peer.model)
 		check(peer.model.get_node("TrailWalker/Skeleton3D/Paddle").visible,"Peer carries the part")
+		check(zone._held==-1 and zone._parts[2].visible,"A peer's pickup leaves my hunt alone")
+		session.rows[4].woodsPaddle = false
 		session.rows[4].position = end
 		session._draw_ghosts(.1)
+		check(not peer.model.get_node("TrailWalker/Skeleton3D/Paddle").visible,"Peer puts down the paddle")
 		check(peer.node.get_node("Trolley").is_queued_for_deletion(),"Release at the post")
 	session.rows.clear()
 	session._draw_ghosts(.1)
 	zone.sync_wheel([0,0,0,0],1)
 
 
+func check_profiles() -> void:
+	var path := "user://woods-fixture-%d.cfg"%Time.get_ticks_usec()
+	var alice := PROFILE.new(path)
+	var bob := PROFILE.new("")
+	check(not alice.woods_hunt_complete() and not bob.woods_hunt_complete(),"Fresh profiles start locked")
+	check(alice.change_stars(5),"Create a profile with previous progress")
+	check(not alice.fit_woods_paddle(4) and not alice.fit_woods_paddle(-1),"Reject invalid slots")
+	for i in [3,2,0,0]:
+		check(alice.fit_woods_paddle(i),"Fit a personal paddle")
+	alice = PROFILE.new(path)
+	check(alice.woods_paddles()==13 and not alice.woods_hunt_complete(),"Three unique paddles survive reload")
+	check(alice.fit_woods_paddle(1),"Fit the last paddle")
+	alice = PROFILE.new(path)
+	check(alice.woods_hunt_complete() and alice.get_stars()==5,"Reload the unlock with previous progress intact")
+	check(not bob.woods_hunt_complete() and bob.woods_paddles()==0,"Other profiles remain locked")
+	for suffix in ["",".bak"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path+suffix))
+
+
 func _run() -> void:
+	check_profiles()
 	var packet := {"type":"world","zone":"woods","players":[],"presence":[],"wheel":{"slots":[0,0,4,-1],"self":4}}
-	check(SCHEMA.valid(packet),"Receive the shared wheel")
+	check(SCHEMA.valid(packet),"Receive my wheel")
 	packet.wheel.slots = [0,0,0,-2]
 	check(not SCHEMA.valid(packet),"Reject unknown wheel state")
+	packet.wheel.slots = [0,2,0,0]
+	check(not SCHEMA.valid(packet),"Reject a wheel with another player's carried paddle")
+	packet.wheel.slots = [4,4,0,0]
+	check(not SCHEMA.valid(packet),"Reject two carried paddles")
 	var t := TOWN.instantiate()
 	root.add_child(t)
 	current_scene = t
@@ -162,6 +190,7 @@ func _run() -> void:
 		else: key(KEY_E)
 		await frames(3)
 		check(zone._held==i,"Lift paddle %d"%i)
+		check(not zone.woods_hunt_complete(),"Pickup alone never unlocks the hunt")
 		if i==3:
 			await walk(Vector3(18,4.02,-13.42),PI*.5,11)
 			check(zone._interaction_text()=="Ride zipline","Zipline prompt")
@@ -184,6 +213,7 @@ func _run() -> void:
 		await frames(2)
 		check(zone._held==-1 and zone._slots[i]==-1,"Fit paddle %d"%i)
 		check(not zone.arena_avatar.get_node("TrailWalker/Skeleton3D/Paddle").visible,"Remove the carried paddle")
+		check(zone.woods_hunt_complete()==(i==3),"Only my fourth fit unlocks the hunt")
 	await frames(142)
 	check(zone._festival==1. and absf(zone.get_node("Forest/Mill/Wheel").rotation.z)>.5,"Finale")
 	check(zone.look_pitch>.2,"Frame the finale")
@@ -200,6 +230,19 @@ func _run() -> void:
 	await frames(16)
 	zone = current_scene
 	check(zone.current_zone_id()=="town" and zone.player.position.distance_to(Vector3(75,0,-12))<.3,"Return at arch")
+	check(zone.woods_hunt_complete(),"Unlock is available back in Town")
+	await walk(Vector3(71,.08,-12),-PI*.5,34)
+	key(KEY_E)
+	await frames(16)
+	zone = current_scene
+	check(zone.current_zone_id()=="woods" and zone._slots.count(-1)==4,"The wheel stays repaired after a trip to Town")
+	check(zone.get_node_or_null("Lanterns")==null,"Restoring a completed hunt does not replay the reward")
+	await walk(Vector3(4,.09,10),0,38)
+	check(zone._interaction_text()=="Lantern show","Completed players can replay the lanterns")
+	await walk(Vector3(0,.1,24),PI,37)
+	key(KEY_E)
+	await frames(16)
+	check(current_scene.current_zone_id()=="town","Leave again after restoring a finished wheel")
 	# Allow the audio driver to retire the last bell and ambience voices.
 	await create_timer(.15).timeout
 	if errors==0: print("PASS Firefly Woods route, controls, wheel and return")

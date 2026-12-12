@@ -74,11 +74,11 @@ func _draw() -> void:
 			draw_line(center+v*5,center+v*17,GOLD,2,true)
 	var font := ThemeDB.fallback_font
 	var title := "Woods" if compact else "Firefly Woods"
-	var hint := "Waterwheel"
+	var hint := "Your wheel"
 	if carrying: hint = "To mill" if compact else "Back to the mill"
 	if fitted==4: hint = "Town" if compact else "Trail to Town"
 	if compact and not carrying and fitted!=4: hint = "Wheel"
 	draw_string(font,Vector2(56,24),title,HORIZONTAL_ALIGNMENT_LEFT,-1,16,CREAM)
 	draw_string(font,Vector2(56,44),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,13,MINT)
-	if not carrying and fitted<4:
+	if not carrying:
 		draw_string(font,Vector2(109 if compact else 171,43),"%d / 4"%fitted,HORIZONTAL_ALIGNMENT_LEFT,-1,14,GOLD)

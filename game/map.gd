@@ -1201,6 +1201,15 @@ func _refresh_outdoor_pets() -> void:
 		current = account.pet_state() if account.pets_available() else {}
 	outdoor_pets.synchronize(current)
 
+# A common check for future activities. Each device owns its native profile,
+# while the browser account server owns progress for signed-in players.
+func woods_hunt_complete() -> bool:
+	if OS.has_feature("web"):
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		return account != null and account.woods_hunt_complete()
+	return profile != null and profile.woods_hunt_complete()
+
+
 func profile_snapshot() -> Dictionary:
 	if not guest_variant.is_empty():
 		return {"home":{"plot":room_plot,"variant":guest_variant},"furniture":guest_decor}

@@ -5,6 +5,7 @@ signal changed
 
 const DATA_PATH := "res://game/progression/web_tasks.json"
 const PROFILE_VERSION := 1
+const WOODS := preload("res://game/firefly/repair.gd")
 const MAX_STARS := 9007199254740991
 const MAX_FISH := 500
 const HALL_ROUTE := preload("res://game/network/browser/city_hall_route.json")
@@ -44,6 +45,7 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 				if candidate is Dictionary:
 					var merged := _defaults()
 					merged.merge(candidate,true)
+					if not WOODS.valid(merged.woods_paddles): merged.woods_paddles = 0
 					PETS.retire_fish(merged)
 					if _valid(merged):
 						_state = merged
@@ -56,7 +58,7 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 
 func _defaults() -> Dictionary:
 	return {
-		"stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
+		"woods_paddles":0, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
 		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}
@@ -64,6 +66,7 @@ func _defaults() -> Dictionary:
 
 
 func _valid(value: Dictionary) -> bool:
+	if not WOODS.valid(value.get("woods_paddles")): return false
 	if typeof(value.get("stars")) != TYPE_INT or value.stars < 0 or value.stars > MAX_STARS:
 		return false
 	if typeof(value.get("fishing_migrated")) != TYPE_BOOL or typeof(value.get("employed")) != TYPE_STRING:
@@ -145,6 +148,23 @@ func _write(candidate: Dictionary) -> bool:
 	if has_good_previous:
 		DirAccess.rename_absolute(backup,path)
 	return false
+
+
+func woods_paddles() -> int:
+	return _state.woods_paddles
+
+
+func woods_hunt_complete() -> bool:
+	return woods_paddles() == WOODS.FULL
+
+
+func fit_woods_paddle(index: int) -> bool:
+	if index < 0 or index >= WOODS.MILL: return false
+	var bit := 1 << index
+	if woods_paddles() & bit: return true
+	var next := snapshot()
+	next.woods_paddles |= bit
+	return commit(next)
 
 
 func get_stars() -> int:
