@@ -5,6 +5,8 @@ const ARENA := "res://game/arena.tscn"
 const TOWN_LAYOUT = preload("res://game/town_layout.gd")
 
 
+const MAKER_BARN := preload("res://game/maker_barn/workshop.gd")
+var maker_barn: MAKER_BARN
 const SKATE_TOWN := preload("res://game/skatepark/skate_town.gd")
 const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
 var skate_town: SKATE_TOWN
@@ -58,6 +60,10 @@ func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 
 
 func _build_town_features(hud: CanvasLayer) -> void:
+	maker_barn = MAKER_BARN.new()
+	maker_barn.name = "MakerBarn"
+	add_child(maker_barn)
+	maker_barn.setup(self,hud)
 	skate_town = SKATE_TOWN.new()
 	skate_town.name = "SkateTownQuest"
 	add_child(skate_town)
@@ -180,6 +186,7 @@ func _town_extra_prompt() -> String:
 	if is_instance_valid(mowing):
 		var mower_prompt := mowing.prompt()
 		if not mower_prompt.is_empty(): return mower_prompt
+	if is_instance_valid(maker_barn) and maker_barn.nearby(): return "Marble run"
 	if is_instance_valid(starlight):
 		var stage_prompt := starlight.prompt()
 		if not stage_prompt.is_empty(): return stage_prompt
@@ -199,6 +206,9 @@ func _town_extra_prompt() -> String:
 
 func _town_extra_interact() -> bool:
 	if is_instance_valid(mowing) and mowing.interact(): return true
+	if is_instance_valid(maker_barn) and maker_barn.nearby():
+		maker_barn.enter()
+		return true
 	if is_instance_valid(starlight) and starlight.prompt() == "Start stage performance":
 		starlight.start()
 		return true
@@ -249,6 +259,10 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return false
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(maker_barn) and maker_barn.focused:
+		maker_barn.handle(event)
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(starlight) and starlight.open:
 		if starlight.handle(event): get_viewport().set_input_as_handled()
 		return
@@ -312,6 +326,7 @@ func _turn_arena_view(relative: Vector2, sensitivity: float) -> void:
 
 func _reset_zone_inputs() -> void:
 	super._reset_zone_inputs()
+	if is_instance_valid(maker_barn): maker_barn.cancel_pointer()
 	if town_skating != null:
 		town_skating.motion.grind.buffer = 0.0
 
