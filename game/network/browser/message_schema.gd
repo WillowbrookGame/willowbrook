@@ -197,6 +197,16 @@ static func _visit_reply(v: Dictionary) -> bool:
 	if op=="lock": return v.get("locked") is bool
 	return op=="leave"
 
+static func _maker_barn(v: Variant) -> bool:
+	if not v is Dictionary or not _whole(v.get("revision"),0,2147483647) or not _whole(v.get("age"),-1,60000) or not _text(v.get("builder"),32):
+		return false
+	if not v.get("cells") is Array or v.cells.size() != 35 or v.cells[0] != 0 or v.cells[-1] != 0:
+		return false
+	for piece: Variant in v.cells:
+		if not _whole(piece,0,8): return false
+	return true
+
+
 static func _playground_state(v: Variant) -> bool:
 	if not v is Dictionary or v.get("self") not in ["","swing-0","slide","seesaw-0","seesaw-1"]: return false
 	return _rows(v.get("active"),4,func(row): return row is Dictionary and row.get("target") in ["swing-0","slide","seesaw-0","seesaw-1"] and _whole(row.get("ageMs"),0,86400000))
@@ -394,7 +404,7 @@ static func valid(message: Variant) -> bool:
 			if m.has("session") or m.has("progress"):
 				return _text(m.get("session"),96) and not m.session.is_empty() and _progress(m.get("progress"))
 			return true
-		"denied","airHockeyError":
+		"denied","airHockeyError","makerBarnError":
 			return _text(m.get("error"),250)
 		"homeVisit":
 			return _visit_reply(m)
@@ -415,6 +425,7 @@ static func valid(message: Variant) -> bool:
 		"paintballLobby": return _pb_lobby(m)
 		"paintballMatch": return _pb_match(m)
 		"world":
+			if m.has("makerBarn") and (m.get("zone") != "town" or not _maker_barn(m.makerBarn)): return false
 			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
 			if m.get("zone")=="neighborhood":
 				if not _whole(m.get("housingBlock"),0,12): return false
