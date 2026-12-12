@@ -47,13 +47,13 @@ const CAST_FLIGHT := 0.58
 const WAIT_EMPTY := 20.0
 const REEL_WINDOW := 2.5
 const SALE_LIFETIME := 60.0
-# In sync with fishing_progress_preview.mjs. Each good pull starts a fresh sweep.
-const PULLS := 3
-const PULL_TARGETS := [0.47, 0.66, 0.39]
-const PULL_RADIUS := 0.20
-const SWEEP := 1.56
-const FIGHT_SECONDS := 18.0
-const SLIPS := 3
+# The browser server carries the same fixed-step reel rules with an authoritative clock.
+const REEL_STEP := .05
+const REEL_PUSH_COOLDOWN := 4
+const REEL_PUSH := .22
+const REEL_DRIFT := .015
+const REEL_RADIUS := .19
+const FIGHT_SECONDS := 22.0
 
 var equipped := false
 var line: Dictionary = {}
@@ -170,14 +170,35 @@ func phase() -> String:
 	return "waiting"
 
 
-func pull_position() -> float:
+static func reel_target(step: int) -> float:
+	return .50 + .11*sin(step*.106) + .06*sin(step*.046+2.2)
+
+
+static func simulate_reel(fight: Dictionary, age: float) -> void:
+	var until := clampi(floori((age-float(fight.start)+.000001)/REEL_STEP),0,roundi(FIGHT_SECONDS/REEL_STEP))
+	while int(fight.step) < until and float(fight.progress) < 1.0:
+		fight.step = int(fight.step) + 1
+		fight.marker = maxf(0.0,float(fight.marker)-REEL_DRIFT)
+		var follows := absf(float(fight.marker)-reel_target(fight.step)) <= REEL_RADIUS
+		# The hook starts in the band. No penalty while the player learns the drift.
+		var progress_step := .0075 if follows else (-.004 if int(fight.step)>16 else 0.0)
+		fight.progress = clampf(float(fight.progress)+progress_step,0.0,1.0)
+
+
+func reel_marker() -> float:
 	if not line.has("reel"):
 		return 0.0
-	return pingpong(maxf(0.0, float(line.age) - float(line.reel.start)) / SWEEP, 1.0)
+	var fight: Dictionary = line.reel
+	var fractional := clampf((float(line.age)-float(fight.start))/REEL_STEP-float(fight.step),0.0,1.0)
+	return maxf(0.0,float(fight.marker)-fractional*REEL_DRIFT)
+
+
+func reel_zone() -> float:
+	return reel_target(int(line.reel.step)) if line.has("reel") else .5
 
 
 func on_target() -> bool:
-	return line.has("reel") and absf(pull_position() - float(PULL_TARGETS[line.reel.pulls])) <= PULL_RADIUS
+	return line.has("reel") and absf(reel_marker()-reel_zone()) <= REEL_RADIUS
 
 
 func reel() -> Dictionary:
@@ -191,30 +212,28 @@ func reel() -> Dictionary:
 		line.clear()
 		return _reply(false, "That fish swam away.")
 	if phase() == "bite":
-		line.reel = {"start":line.age, "pulls":0, "slips":0}
+		line.reel = {"start":line.age,"step":0,"marker":reel_target(0),"progress":.18,"lastPulse":0}
 		line.expires_at = line.age + FIGHT_SECONDS
 		line.remaining = FIGHT_SECONDS
-		return _reply(true, "Hooked! Pull in the green.")
+		return _reply(true, "Hooked! Tap to keep the float in the green.")
 	if phase() != "reeling" or line.age > line.expires_at:
 		var was_late: bool = line.age > line.expires_at
 		cancel_cast()
 		return _reply(false, "The fish got away." if was_late else "Too soon! Wait for the bite before reeling.")
 	var fight: Dictionary = line.reel
-	if line.age - fight.start < 0.22:
+	if int(fight.step)-int(fight.lastPulse) < REEL_PUSH_COOLDOWN:
 		return {}
-	if not on_target():
-		fight.slips += 1
-		if fight.slips >= SLIPS:
-			cancel_cast()
-			return _reply(false, "It slipped away. Try again!")
-		fight.start = line.age
-		return _reply(false, "Wait for green, then pull!")
-	if fight.pulls < PULLS - 1:
-		fight.pulls += 1
-		fight.start = line.age
-		return _reply(true, "Nice pull!")
-	_remove_fish(fish)
-	line.clear()
+	fight.lastPulse = fight.step
+	fight.marker = minf(1.0,float(fight.marker)+REEL_PUSH)
+	var nudge := _reply(true,"")
+	nudge["pulse"] = true
+	return nudge
+
+
+func _save_catch(fish: Dictionary) -> Dictionary:
+	if fish.is_empty():
+		line.clear()
+		return _reply(false,"That fish swam away.")
 	var kind: Dictionary = _by_type[fish.type]
 	var was_discovered := discovered.has(kind.id)
 	inventory.append(kind.id)
@@ -224,7 +243,10 @@ func reel() -> Dictionary:
 		inventory.pop_back()
 		if not was_discovered:
 			discovered.pop_back()
+		cancel_cast()
 		return _reply(false, "Couldn't save your catch. No fish was added.")
+	_remove_fish(fish)
+	line.clear()
 	_quote.clear()
 	var result := _reply(true, "Caught a %s!" % kind.name)
 	result["caught"] = kind.duplicate()
@@ -264,6 +286,10 @@ func advance(delta: float) -> Dictionary:
 		line.clear()
 		return _reply(false, "No fish took the bait." if empty else "The fish got away. Try another cast.")
 	var current := phase()
+	if current == "reeling":
+		simulate_reel(line.reel,line.age)
+		if float(line.reel.progress) >= 1.0:
+			return _save_catch(_fish_by_id(line.fish_id))
 	if current == "bite" and previous != "bite":
 		return _reply(true, "Bite! Hook it now!")
 	return {}

@@ -48,9 +48,15 @@ func _initialize() -> void:
 	game.advance(0.91)
 	_check(game.phase() == "bite" and game.reel().ok and game.phase() == "reeling", "A true bite starts the reel")
 	_check(game.reel().is_empty() and game.inventory.is_empty(), "Hook and double click cannot award a catch")
-	for goal: float in Fishing.PULL_TARGETS:
-		game.advance(goal*Fishing.SWEEP)
-		_check(game.on_target() and game.reel().ok, "Green pulls count toward the catch")
+	var pulses := 0
+	var gain := .18
+	for i in 320:
+		game.advance(Fishing.REEL_STEP)
+		if game.line.is_empty(): break
+		if game.reel_marker() < game.reel_zone()-.105:
+			pulses += int(bool(game.reel().get("pulse",false)))
+		gain = maxf(gain,float(game.line.reel.progress))
+	_check(pulses>=4 and gain>.9,"Repeated nudges keep the float in the band and fill the catch gauge")
 	_check(game.phase()=="idle" and not game.reel().ok and game.inventory.size()==1, "Final pull adds exactly one fish")
 	var reloaded := Fishing.new(save_path, 2)
 	_check(reloaded.inventory.size() == 1, "Catch persists across loads")
@@ -102,7 +108,7 @@ func _initialize() -> void:
 	refresh_test.cast_at(late_shadow)
 	refresh_test.advance(11)
 	_check(refresh_test.phase() == "idle" and refresh_test.inventory.is_empty(), "Late reel cannot catch")
-	for reason in ["cancel","miss","timeout"]:
+	for reason in ["cancel","idle","mash","timeout"]:
 		var attempt := Fishing.new("",57)
 		attempt.start_population()
 		attempt.equip_pole()
@@ -111,10 +117,12 @@ func _initialize() -> void:
 		attempt.reel()
 		if reason == "cancel":
 			attempt.cancel_cast()
-		elif reason == "miss":
-			for i in Fishing.SLIPS:
-				attempt.advance(Fishing.SWEEP)
-				_check(not attempt.reel().ok,"Missing the band should count as a slip")
+		elif reason in ["idle","mash"]:
+			for i in 441:
+				attempt.advance(Fishing.REEL_STEP)
+				if attempt.line.is_empty(): break
+				if reason == "mash": attempt.reel()
+			_check(attempt.line.is_empty(),"No-input and button mashing must let the fish go")
 		else:
 			attempt.advance(Fishing.FIGHT_SECONDS+.01)
 		_check(attempt.phase()=="idle" and attempt.inventory.is_empty(), reason + " cannot yield a catch")

@@ -156,7 +156,8 @@ static func _fish_item(v: Variant) -> bool:
 static func _fish_cast(v: Variant) -> bool:
 	if v is Dictionary and v.has("reel"):
 		var reel: Variant = v.reel
-		if not (reel is Dictionary and _fish_time(reel.get("start")) and _whole(reel.get("pulls"),0,2) and _whole(reel.get("slips"),0,2)):
+		# Reel snapshot is a bounded fixed-step checkpoint. Bare casts still validate.
+		if not (reel is Dictionary and _fish_time(reel.get("start")) and _whole(reel.get("step"),0,440) and _num(reel.get("marker"),0,1) and _num(reel.get("progress"),0,1) and _whole(reel.get("lastPulse"),0,reel.step)):
 			return false
 		if not (_fish_time(v.get("biteAt")) and _fish_time(v.get("expiresAt")) and v.biteAt <= reel.start and reel.start <= v.expiresAt):
 			return false

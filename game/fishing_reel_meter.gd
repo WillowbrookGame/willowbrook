@@ -1,5 +1,5 @@
 extends Control
-## A three-pull timing game. Small, non-modal, with shape/text cues in addition to color.
+## Float control plus a sustained catch gauge. Non-modal and readable when compact.
 const FISHING := preload("res://game/fishing_game.gd")
 const PAPER := Color("#143f3f")
 const MINT := Color("#6bedae")
@@ -12,8 +12,7 @@ var _s := 1.0
 var _panel := StyleBoxFlat.new()
 var _track := StyleBoxFlat.new()
 var _target := StyleBoxFlat.new()
-var _flash := 0.0
-var _good := false
+var _fill := StyleBoxFlat.new()
 
 func _init() -> void:
 	name = "ReelMeter"
@@ -22,6 +21,7 @@ func _init() -> void:
 	_panel.border_color = Color("#64b9ab")
 	_track.bg_color = INK
 	_target.bg_color = MINT
+	_fill.bg_color = GOLD
 	hide()
 
 func fit(view: Vector2, scale_factor: float) -> void:
@@ -42,19 +42,14 @@ func fit(view: Vector2, scale_factor: float) -> void:
 	_panel.set_border_width_all(maxi(1,roundi(1.5*_s)))
 	_track.set_corner_radius_all(roundi(9.0*_s))
 	_target.set_corner_radius_all(roundi(7.0*_s))
+	_fill.set_corner_radius_all(roundi(3.0*_s))
 
-func pulse(good: bool) -> void:
-	_flash = 0.38
-	_good = good
-
-func sync(game: FISHING, delta: float) -> void:
+func sync(game: FISHING, _delta: float) -> void:
 	_game = game
 	visible = game.phase() == "reeling"
-	_flash = maxf(0.0, _flash - delta)
 	if visible:
 		queue_redraw()
-	else:
-		_flash = 0.0
+
 
 func _draw() -> void:
 	if not visible or _game == null or _game.phase() != "reeling":
@@ -63,41 +58,37 @@ func _draw() -> void:
 	var width := size.x / _s
 	var bar := width - 36.0
 	var left := 18.0
-	var count := int(fight.pulls)
 	var green := _game.on_target()
+	var progress := float(fight.progress)
 	var remaining := maxf(0.0, float(_game.line.expires_at) - float(_game.line.age))
 	var font := ThemeDB.fallback_font
-	var flash := _flash > 0.0
-	var accent := (MINT if _good else CORAL) if flash else (GOLD if green else CREAM)
-	_panel.border_color = accent if flash or green else Color("#64b9ab")
+	var accent := GOLD if green else CREAM
+	_panel.border_color = accent if green else Color("#64b9ab")
 	draw_style_box(_panel,Rect2(Vector2.ZERO,size))
-	var prompt := "Pull now!" if green else "Pull in the green"
-	if flash and not green:
-		prompt = "Nice pull!" if _good else "Slipped!  %d left" % (FISHING.SLIPS-int(fight.slips))
-	if width < 280.0:
-		if width < 190.0:
-			prompt = "Now!" if green else "Wait"
-		draw_string(font,Vector2(10,25)*_s,prompt,HORIZONTAL_ALIGNMENT_LEFT,(width-69.0)*_s,roundi(15*_s),accent)
-		draw_string(font,Vector2(width-48.0,25)*_s,"%d / 3" % count,HORIZONTAL_ALIGNMENT_RIGHT,36.0*_s,roundi(15*_s),GOLD)
-	else:
-		draw_string(font,Vector2(16,25)*_s,prompt,HORIZONTAL_ALIGNMENT_LEFT,(width-148.0)*_s,roundi(16*_s),accent)
-		# Filled fish track the three successful pulls; a miss never resets them.
-		for i in FISHING.PULLS:
-			var at := Vector2(width - 107.0 + i*22.0, 19.0)*_s
-			var color := GOLD if i < count else Color("#43716c")
-			draw_circle(at,6.4*_s,color)
-			draw_colored_polygon(PackedVector2Array([at+Vector2(-3,0)*_s,at+Vector2(-10,-5)*_s,at+Vector2(-10,5)*_s]),color)
-			draw_circle(at+Vector2(2.5,-1.3)*_s,1.3*_s,INK)
-		draw_string(font,Vector2(width-50.0,25)*_s,"%ds" % ceili(remaining),HORIZONTAL_ALIGNMENT_RIGHT,35.0*_s,roundi(15.0*_s),CORAL if remaining < 5.0 else CREAM)
-	draw_style_box(_track,Rect2(Vector2(left-4,39)*_s,Vector2(bar+8.0,21.0)*_s))
-	var goal := float(FISHING.PULL_TARGETS[count])
-	draw_style_box(_target,Rect2(Vector2(left+(goal-FISHING.PULL_RADIUS)*bar,41)*_s,Vector2(2*FISHING.PULL_RADIUS*bar,17)*_s))
+	var goal := _game.reel_zone()
+	var marker := _game.reel_marker()
+	var prompt := "Tap to reel" if marker<goal-FISHING.REEL_RADIUS*.36 else "Let it drift"
+	if green and marker>=goal-FISHING.REEL_RADIUS*.36 and marker<=goal+FISHING.REEL_RADIUS*.36:
+		prompt = "In the green!"
+	if progress >= 1.0:
+		prompt = "Lifting fish..."
+	var compact := width < 228.0
+	draw_string(font,Vector2(14,20)*_s,prompt,HORIZONTAL_ALIGNMENT_LEFT,(width-64.0 if compact else width-94.0)*_s,roundi(15*_s),accent)
+	draw_string(font,Vector2(width-47.0,20)*_s,"%ds" % ceili(remaining),HORIZONTAL_ALIGNMENT_RIGHT,34.0*_s,roundi(13.0*_s),CORAL if remaining < 5.0 else CREAM)
+	draw_style_box(_track,Rect2(Vector2(left-4,29)*_s,Vector2(bar+8.0,21.0)*_s))
+	draw_style_box(_target,Rect2(Vector2(left+(goal-FISHING.REEL_RADIUS)*bar,31)*_s,Vector2(2*FISHING.REEL_RADIUS*bar,17)*_s))
 	for side in [-1,1]:
-		var center := Vector2(left+(goal+side*0.122)*bar,49.5)*_s
+		var center := Vector2(left+(goal+side*0.122)*bar,39.5)*_s
 		draw_polyline(PackedVector2Array([center+Vector2(side*4,-4)*_s,center,center+Vector2(side*4,4)*_s]),PAPER,2.0*_s,true)
-	var p := Vector2(left+_game.pull_position()*bar,49.5)*_s
+	var p := Vector2(left+marker*bar,39.5)*_s
 	draw_circle(p,11.0*_s,INK)
 	draw_circle(p,8.5*_s,CREAM)
 	draw_arc(p,4.6*_s,PI,TAU,12,Color("#fb6b49"),7.5*_s,true)
 	draw_line(p-Vector2(8.6,0)*_s,p+Vector2(8.6,0)*_s,INK,1.6*_s,true)
-	draw_line(p+Vector2(0,9)*_s,p+Vector2(0,15)*_s,GOLD,2.6*_s,true)
+	# A second rail shows cumulative catch progress, not the float position.
+	draw_string(font,Vector2(14,66)*_s,"Catch",HORIZONTAL_ALIGNMENT_LEFT,50.0*_s,roundi(12*_s),CREAM)
+	var fill_pos := Vector2(58,58)*_s
+	var fill_size := Vector2(width-72,8)*_s
+	draw_style_box(_track,Rect2(fill_pos,fill_size))
+	if progress > 0.0:
+		draw_style_box(_fill,Rect2(fill_pos,Vector2(maxf(2.0*_s,fill_size.x*progress),fill_size.y)))

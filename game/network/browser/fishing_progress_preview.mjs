@@ -3,9 +3,19 @@ import {readFileSync} from 'node:fs';
 import {catalog} from './fishing_catalog_preview.mjs';
 const species=new Map(catalog.map(f=>[f.id,f]));
 const maxBag=500, reach=4.5, maxCast=17.05;
-// In sync with fishing_game.gd. All scoring uses server time; a client only requests a pull.
-const targets=[.47,.66,.39], sweepMs=1560, radius=.20, maxSlips=3, fightMs=18000;
-const cursor=ms=>1-Math.abs((Math.max(0,ms)/sweepMs)%2-1);
+// Mirror the fixed-step reel simulation in fishing_game.gd.
+const stepMs=50, fightMs=22000, pulseSteps=4, push=.22, drift=.015, radius=.19;
+const target=step=>.50+.11*Math.sin(step*.106)+.06*Math.sin(step*.046+2.2);
+const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+function advanceReel(r,now){
+ const until=clamp(Math.floor((now-r.start)/stepMs),0,fightMs/stepMs);
+ while(r.step<until&&r.progress<1){
+  r.step++;
+  r.marker=Math.max(0,r.marker-drift);
+  const follows=Math.abs(r.marker-target(r.step))<=radius;
+  r.progress=clamp(r.progress+(follows?.0075:(r.step>16?-.004:0)),0,1);
+ }
+}
 const holds=[ [20.15,22.85,-9.25,-4.75],[41.4,44.6,-9.8,-4.2] ];
 const buildings=[[-29.4,-20.6,4.5,11.5],[21.85,27.15,6.8,11.2],[-23.9,-14.1,30.2,37],[-48,-38,4.4,13.6]];
 const spots=[...[-52,-44,-36,-28,-20,-12,12,20,44,52].map(x=>({x,z:-3})),...[-4,-12,-20,-28].flatMap(z=>[{x:-5,z},{x:5,z}]),{x:25,z:-4},{x:39,z:-4},{x:23.5,z:-10},{x:40.5,z:-10}];
@@ -155,27 +165,20 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
    }
    if(old.inventory.length>=maxBag){clearLine(p);return no('Your fish bag is full.');}
    if(!v.reel){
-    // The first timely click hooks the fish but never awards it.
-    v.reel={start:now,pulls:0,slips:0};
+    v.reel={start:now,step:0,marker:target(0),progress:.18,lastPulse:0};
     v.expiresAt=now+fightMs;
     l.actions=new Set([m.requestId]);
-    return yes('Hooked! Pull in the green.');
+    return yes('Hooked! Tap to keep the float in the green.');
    }
-   const r=v.reel, elapsed=now-r.start;
-   if(l.actions.has(m.requestId)||elapsed<220)return yes('Watch the green.');
-   // Cover ordinary round-trip latency without accepting a client timestamp or position.
-   const inBand=ms=>Math.abs(cursor(ms)-targets[r.pulls])<=radius;
-   if(!inBand(elapsed)&&!inBand(elapsed-160)){
+   const r=v.reel;
+   if(l.actions.has(m.requestId))return yes('');
+   advanceReel(r,now);
+   if(r.progress<1){
     l.actions.add(m.requestId);
-    if(++r.slips>=maxSlips){clearLine(p);return no('It slipped away. Try again!');}
-    r.start=now;
-    return no('Wait for green, then pull!');
-   }
-   if(r.pulls<targets.length-1){
-    l.actions.add(m.requestId);
-    r.pulls++;
-    r.start=now;
-    return yes('Nice pull!');
+    if(r.step-r.lastPulse<pulseSteps)return yes('');
+    r.lastPulse=r.step;
+    r.marker=Math.min(1,r.marker+push);
+    return yes('');
    }
    const row={id:id(),type:f.type}, receipt={...row,castId:v.id,requestId:m.requestId};
    const prevDiscovered=Array.isArray(old.discovered)?old.discovered:[];

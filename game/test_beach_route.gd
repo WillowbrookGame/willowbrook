@@ -115,11 +115,16 @@ func _run() -> void:
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_F
 	key.pressed = true
-	for goal: float in ui.FISHING.PULL_TARGETS:
-		ui.tick(goal*ui.FISHING.SWEEP,true)
-		if not check(ui.game.on_target() and ui.cast_button.text=="Pull!","Green target did not match input cue"):
+	var pushes := 0
+	for i in 330:
+		ui.tick(ui.FISHING.REEL_STEP,true)
+		if ui.game.line.is_empty(): break
+		if ui.game.reel_marker() >= ui.game.reel_zone()-.105: continue
+		if int(ui.game.line.reel.step)-int(ui.game.line.reel.lastPulse)<ui.FISHING.REEL_PUSH_COOLDOWN: continue
+		if not check(ui.cast_button.text=="Reel","Sustained fishing still has a large Reel touch button"):
 			return
-		match ui.game.line.reel.pulls:
+		var marker := float(ui.game.line.reel.marker)
+		match pushes%3:
 			0: root.push_input(key)
 			1:
 				var press := InputEventScreenTouch.new()
@@ -138,7 +143,10 @@ func _run() -> void:
 				trigger = trigger.duplicate() as InputEventJoypadMotion
 				trigger.axis_value = 0.0
 				root.push_input(trigger)
-	if not check(ui.game.inventory.size()==1 and ui.game.stars==0 and not ui.reel_hud.visible,"Three pulls should award one fish, no stars"):
+		if not check(float(ui.game.line.reel.marker)>marker,"Keyboard, touch or controller did not nudge the marker"):
+			return
+		pushes += 1
+	if not check(ui.game.inventory.size()==1 and ui.game.stars==0 and not ui.reel_hud.visible,"Full catch meter should award one fish, no stars"):
 		return
 	if not check(ui.catch_audio.playing and not ui.plop_audio.playing and not ui.bite_audio.playing,"A successful catch should play its own splash"):
 		return
@@ -223,5 +231,5 @@ func _run() -> void:
 	if not check(current_scene.name=="WillowbrookTown" and current_scene.player.position.distance_to(preload("res://game/town_layout.gd").BEACH_RETURN)<0.2,"Beach exit didn't return beside Town ferry landing"):
 		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	print("PASS: town-to-beach, shared camera, click casts and reels, keyboard/touch put-away, timed beach audio, three green pulls, in-world landing, scrollable sale cancel/confirm, slide, and ferry return")
+	print("PASS: town-to-beach, shared camera, click casts and reels, keyboard/touch put-away, timed beach audio, sustained float control, in-world landing, scrollable sale cancel/confirm, slide, and ferry return")
 	quit()
