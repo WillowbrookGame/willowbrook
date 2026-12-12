@@ -105,7 +105,10 @@ func run() -> void:
 	room._edit_apply.pressed.emit()
 	await step_frame()
 	if not expect(room.art.decor.get_child_count()==3,"second confirmed placement not saved"): return
-	var placed_at := projected(room,-2,-1,1.15)
+	var top := projected(room,-2,-1,1.15)
+	var placed_at := projected(room,-2,-.78,.12)
+	var chair_id: String = room._decorator.pick_item(top, room._edit_pieces)
+	if not expect(not chair_id.is_empty() and room._decorator.pick_item(placed_at,room._edit_pieces) == chair_id,"Tap the lower front or top of a chair"): return
 	drag_touch(placed_at,placed_at + (projected(room,-2.5,-2.5) - projected(room,-2,-1)))
 	if not expect(room._edit_piece().has("id") and room._edit_at.is_equal_approx(Vector2(-2.5,-2.5)),"world picking or dragging placed chair failed: %s" % str(room._edit_at)): return
 	room._edit_apply.pressed.emit()
