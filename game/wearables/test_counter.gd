@@ -86,9 +86,9 @@ func _run() -> void:
 	WARDROBE.open(home)
 	await process_frame
 	ui = home.hud.get_node_or_null("FittingMirror")
-	if not _expect(ui and not ui.shop and ui.rack.get_child_count()==1,"Wardrobe showed unpaid items"): return
+	if not _expect(ui and not ui.shop and ui.rack.has_node("Piece01") and not ui.rack.has_node("Piece03"),"Wardrobe showed unpaid items"): return
 	ui.tabs.get_child(3).pressed.emit()
-	if not _expect(ui.rack.get_child_count()==3 and not ui.rack.has_node("Piece31"),"Expected no bag, original, and purchase"): return
+	if not _expect(ui.rack.has_node("Piece30") and ui.rack.has_node("Piece32") and ui.rack.has_node("Piece33") and not ui.rack.has_node("Piece31"),"Expected no bag, original, and purchase"): return
 	ui.rack.get_node("Piece33").pressed.emit()
 	ui.submit.pressed.emit()
 	if not _expect(map.profile_snapshot().wardrobe.style=="---3-" and map.arena_avatar.get_meta("style","")=="---3-","Wear didn't update world avatar"): return

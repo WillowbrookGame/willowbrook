@@ -36,7 +36,7 @@ try {
  const wear={operation:'wear',style:'---3-',revision:1,requestId:'wear-bear'};
  for(const wrong of [{zone:'town'},{x:0,z:3},{grounded:false},{zone:'private'},{vehicleSeat:{}},{updated:-9999},{z:-6}])
   assert.ok(tx(buy,{...counter,...wrong}).error);
- for(const tamper of [{price:0},{item:'__proto__'},{item:'42'},{item:33},{stars:999},{item:'30'}])
+ for(const tamper of [{price:0},{item:'__proto__'},{item:'49'},{item:33},{stars:999},{item:'30'}])
   assert.ok(tx({...buy,...tamper}).error);
  assert.match(tx({...buy,item:'32'}).text,/Already/); // original Kai bag
  assert.equal(profile.stars,10);
@@ -61,7 +61,7 @@ try {
  h.furniture.push({kind:'wardrobe',room:0,x:0,z:0,id:'100000000000000000000001',rotation:0});
  for(const wrong of [home(0,1,0),home(0,1,1,-9999),home(0,3),home(8,0),{...home(),zone:'store'}])
   assert.ok(tx(wear,wrong).error);
- for(const bad of [{style:'5----'},{style:'---31'},{character:'female-d'},{revision:0}])
+ for(const bad of [{style:'5----'},{style:'---39'},{character:'female-d'},{revision:0}])
   assert.ok(tx({...wear,...bad},home()).error);
  assert.ok(!tx(wear,home()).error);
  assert.ok(!tx(wear,home()).error);
@@ -77,8 +77,24 @@ try {
  assert.deepEqual(wardrobeSnapshot(profile),{style:'---3-',character:'male-a',revision:2,owned:['33']});
  assert.ok(!tx({...buy,requestId:'new-retry'}).error);
  assert.equal(profile.stars,4);
+ // The sixth slot must use the same Store-only purchase and placed-wardrobe apply.
+ const honey={operation:'buy',item:'53',requestId:'honey-glasses'};
+ const frames={operation:'wear',style:'---3-3',revision:3,requestId:'wear-glasses'};
+ assert.ok(tx(honey,home()).error);
+ assert.ok(!tx(honey).error);
+ assert.ok(!tx(honey).error);
+ assert.equal(profile.stars,1);
+ assert.equal(profile.wardrobe.style,'---3-');
+ assert.ok(tx(frames).error);
+ store.state.homes[1].furniture.push({kind:'wardrobe',room:0,x:0,z:0,id:'100000000000000000000001',rotation:0});
+ assert.ok(!tx(frames,home()).error);
+ assert.equal(wearing(profile).style,'---3-3');
+ store=open();
+ profile=store.state.profiles.shopper;
+ assert.deepEqual(wardrobeSnapshot(profile).owned,['33','53']);
+ assert.equal(wardrobeSnapshot(profile).style,'---3-3');
  profile.wardrobe.style='unknown';
  assert.ok(tx(buy).error);
  assert.equal(profile.wardrobe.style,'unknown');
- console.log('PASS Store-only purchases, real nearby wardrobe gate, owner, Stars, receipt replay, restart, invalid looks, all 20 IDs.');
+ console.log('PASS Store-only purchases, real nearby wardrobe gate, owner, Stars, receipt replay, restart, invalid looks, six-slot glasses and all supported IDs.');
 } finally { rmSync(dir,{recursive:true,force:true}); }

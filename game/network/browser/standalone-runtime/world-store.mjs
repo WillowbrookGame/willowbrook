@@ -21,7 +21,8 @@ import {blockSize,blockLimit,neighborhoodLotAddress,neighborhoodDoor} from './pu
 export {housing,neighborhoodLotAddress};
 export const palette=[0xe7ad64,0x729ed1,0xc17da7,0x7eae79,0xa28ace,0xde896a];
 export const appearancePalette=Object.freeze([0x3b2b26,0x6d5146,0xc99551,0xe5c88c,0x303a52,0x527d86,0x9b638d,0xe7ad64]);
-export const characters=Object.freeze(['male-a','male-b','male-c','male-d','male-e','male-f','male-g','female-a','female-b','female-c','female-d','female-e','female-f','alien','knight','raider','robot','soldier','worker','zombie']);
+export const characters=Object.freeze(['male-a','male-b','male-c','male-d','male-e','male-f','male-g','female-a','female-b','female-c','female-d','female-e','female-f','alien','knight','raider','robot','soldier','worker','zombie',
+ 'male-ollie','male-jalen','male-nico','female-ivy','female-ama','female-lily','male-theo','male-ezra','male-remy','female-nora','female-cleo','female-ruby','male-beau','male-miles','male-hugo','female-poppy','female-zuri','female-aria']);
 const presentations=['classic','feminine'],pets=['none','cat','dog','bunny','chick','parrot'],vehicles=['walk','scooter'];
 function nearNeighborhoodDoor(home,position,radius,useMailbox=false){
  const door=neighborhoodDoor(home.id);

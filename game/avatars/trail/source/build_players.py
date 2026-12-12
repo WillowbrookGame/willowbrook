@@ -156,7 +156,8 @@ if __name__ == "__main__":
             return [names[look[0]], look, colors, hair[look[7]]];
         })));
     """], cwd=HERE))
-    assert set(roster) == {entry[0] for entry in looks}
+    # Only the six base rigs are baked. export_parts.py builds the extended roster.
+    assert list(roster)[:6] == [entry[0] for entry in looks]
     for name, preset, skin, hair in looks:
         palette = list(w.COLORS.values())
         palette[:4], palette[7:11] = skin, hair
