@@ -1,14 +1,7 @@
 extends SceneTree
 
 const Profile := preload("res://game/progression/profile.gd")
-const Board := preload("res://game/progression/town_progression.gd")
-
-
-class FakeHost extends Node3D:
-	var profile: RefCounted
-	var modal := false
-	func set_zone_modal(open: bool) -> void:
-		modal = open
+const MOWING := preload("res://game/park/test_mowing_preview.gd")
 
 
 var _fail := false
@@ -76,55 +69,49 @@ func _run() -> void:
 	check(not profile.hire("store","store",Vector3(0,0,-1.8)).ok and not profile.job_names().has("store"),"Stocking shift is retired")
 	check(not profile.hire("cafe","cafe",Vector3(4.5,0,-3.7)).ok,"The retired Cafe shift is no longer hireable")
 	check(not profile.hire("vet","vet",Vector3(0,0,1.2)).ok,"The retired vet job cannot hire")
-	_finish_park(profile,150.0)
-	_finish_park(profile,160.0)
-	check(profile.get_stars() == 9,"Entry pay is 3 per shift and hands-on shifts are repeatable right away")
+	set_meta("willowbrook_save_override",path)
+	set_meta("willowbrook_profile",profile)
+	set_meta("fishing_save_override","")
+	var town := preload("res://game/town.tscn").instantiate()
+	root.add_child(town)
+	check(await MOWING.complete_shift(town) and profile.get_stars()==11,"Returning the mower pays 8 stars")
+	check(await MOWING.complete_shift(town) and profile.get_stars()==19,"The mowing shift is immediately repeatable")
 	check(profile.perform("store",Vector3(-3,0,2),172.0).ok,"Begin parcel route at store")
 	check(profile.perform("store",Vector3(-3,0,2),173.0).ok and profile.status_text().begins_with("Deliver to "),"Parcel pickup chooses a destination and exposes it in HUD")
 	var marker := profile.current_marker("town")
 	check(not marker.is_empty(),"Parcel route target is outdoors")
-	check(profile.perform("town",marker.position,174.0).ok and profile.get_stars() == 12,"Correct door delivers parcel for 3 stars")
+	check(profile.perform("town",marker.position,174.0).ok and profile.get_stars() == 22,"Correct door delivers parcel for 3 stars")
 	check(profile.snapshot().job.deliveries == 1 and profile.perform("town",marker.position,175.0).is_empty(),"Delivery cannot be repeated without another parcel")
 	check(profile.change_stars(50) and profile.take_class("park",20).ok,"Pay first class installment")
-	check(profile.work_reward("park") == 3 and profile.snapshot().classes.park.paid == 20,"Partial installments do not unlock class")
-	check(not profile.take_class("park",31).ok and profile.get_stars() == 42,"Overpaying leaves balance unchanged")
-	check(profile.take_class("park",30).ok and profile.work_reward("park") == 5,"Full tier 1 class raises only its own job's pay")
+	check(profile.work_reward("park") == 8 and profile.snapshot().classes.park.paid == 20,"Partial installments do not unlock class")
+	check(not profile.take_class("park",31).ok and profile.get_stars() == 52,"Overpaying leaves balance unchanged")
+	check(profile.take_class("park",30).ok and profile.work_reward("park") == 10,"Full tier 1 class raises only its own job's pay")
 	check(profile.work_reward("delivery") == 3,"Another job's pay remains unchanged")
-	_finish_park(profile,180.0)
-	check(profile.get_stars() == 17,"Tier 1 park shift pays 5")
+	check(await MOWING.complete_shift(town) and profile.get_stars()==32,"Tier 1 mowing pays 10 stars")
 
-	var host := FakeHost.new()
-	host.profile = profile
-	root.add_child(host)
-	var player := CharacterBody3D.new()
-	host.add_child(player)
-	player.position = Vector3(10,0,4)
-	var hud := CanvasLayer.new()
-	host.add_child(hud)
-	var board := Board.new()
-	host.add_child(board)
-	board.setup(host,player,hud)
-	check(board.interaction_prompt() == "Read the job board" and board.interact() and host.modal,"Job Board opens at the original plaza")
+	var board: Node3D = town.town_progress
+	town.player.position = Vector3(10,0,4)
+	check(board.interaction_prompt() == "Read the job board" and board.interact() and town.zone_modal,"Job Board opens at the original plaza")
 	board.close_modal()
-	check(not host.modal,"Board closes and releases world controls")
+	check(not town.zone_modal,"Board closes and releases world controls")
 	board._checklist_button.pressed.emit()
-	check(host.modal and board._heading.text=="Getting Started" and board._guide.text.contains("watering can") and not board._guide.text.contains("Stock") and not board._board_status.text.contains("Store"),"Getting Started opens the two-action checklist and directions")
+	check(town.zone_modal and board._heading.text=="Getting Started" and board._guide.text.contains("watering can") and not board._guide.text.contains("Stock") and not board._board_status.text.contains("Store"),"Getting Started opens the two-action checklist and directions")
 	board.close_modal()
-	player.position = Vector3(13,0,-20)
+	town.player.position = Vector3(11,0,-24)
 	board.interact()
-	check(profile.active() and board.interaction_prompt().is_empty(),"Starting a shift makes its first actual work step active")
-	check(profile.cancel().ok and not profile.active(),"Players can cancel work without stars")
-	host.queue_free()
+	check(profile.active() and board.interaction_prompt()=="Working...","Starting cleanup activates its timed step")
+	check(profile.cancel().ok and not profile.active() and profile.get_stars()==32,"Canceling cleanup pays nothing")
+	town.queue_free()
 
 	var saved := Profile.new(path,50)
-	check(saved.get_stars() == 17 and saved.snapshot().fish == ["goldfish"] and saved.snapshot().fishing_migrated,"Reload retains stars and migrated catch")
-	check(saved.memberships().size() == 2 and saved.work_reward("park") == 5 and saved.snapshot().job.deliveries == 1,"Reload retains memberships, classes and deliveries")
+	check(saved.get_stars() == 32 and saved.snapshot().fish == ["goldfish"] and saved.snapshot().fishing_migrated,"Reload retains stars and migrated catch")
+	check(saved.memberships().size() == 2 and saved.work_reward("park") == 10 and saved.snapshot().job.deliveries == 1,"Reload retains memberships, classes and deliveries")
 	check(FileAccess.file_exists(path+".bak"),"Atomic save produces a known previous-state backup")
 	var broken := FileAccess.open(path,FileAccess.WRITE)
 	broken.store_string("; simulates interruption before current save publication")
 	broken.close()
 	var recovered := Profile.new(path,53)
-	check(recovered.get_stars() == 17 and recovered.snapshot().fish.size() == 1,"Recovery uses last validated backup")
+	check(recovered.get_stars() == 32 and recovered.snapshot().fish.size() == 1,"Recovery uses last validated backup")
 
 	for name in [path,path+".bak",path+".tmp"]:
 		if FileAccess.file_exists(name):
@@ -142,10 +129,3 @@ func _complete_starter(p: Profile, zone: String, first: Vector3, second: Vector3
 func _finish_step(p: Profile, zone: String, point: Vector3, time: float) -> void:
 	check(p.perform(zone,point,time).get("ok",false),"Begin expected task")
 	check(p.advance(zone,point,time+2.1).get("ok",false),"Finish expected task")
-
-
-func _finish_park(p: Profile, time: float) -> void:
-	check(p.perform("town",Vector3(13,0,-20),time).get("ok",false),"Start park shift at supplies")
-	_finish_step(p,"town",Vector3(12,0,-22),time+0.1)
-	_finish_step(p,"town",Vector3(20,0,-22),time+3.1)
-	_finish_step(p,"town",Vector3(20,0,-27),time+6.1)

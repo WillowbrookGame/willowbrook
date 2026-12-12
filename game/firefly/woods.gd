@@ -10,11 +10,11 @@ const FOREST := preload("res://game/firefly/forest.gd")
 @onready var forest: FOREST = $Forest
 var badge := BADGE.new()
 var sound := SOUND.new()
-var _solo := REPAIR.new()
+var _synced := false
 var _slots := [0,0,0,0]
 var _held := -1
 var _session: Node
-var _online := false
+var _save_failed := false
 var _parts: Array[Node3D] = []
 var _fitted: Array[Node3D] = []
 var _trolley: ZIPLINE
@@ -60,7 +60,6 @@ func _bind_world_session(session: Node) -> void:
 func _setup_zone(_hud: CanvasLayer) -> void:
 	add_child(sound)
 	camera.far = 105
-	badge.say("Four paddles washed away.\nBring them back to the waterwheel!",6)
 	var scenery: FOREST = $Forest
 	for i in 4:
 		var marker: Marker3D = $Pieces.get_child(i)
@@ -70,12 +69,15 @@ func _setup_zone(_hud: CanvasLayer) -> void:
 		part.rotation.z = -.33
 		var star := scenery.piece("Star",Vector3(part.position.x,2.12,0),marker)
 		star.scale = Vector3.ONE*.84
+		marker.hide()
 		_parts.append(marker)
 		var a := i*PI*.5
 		var mounted := scenery.piece("Paddle",Vector3(cos(a),sin(a),0)*2.09,$Forest/Mill/Wheel)
 		mounted.rotation.z = a
 		mounted.hide()
 		_fitted.append(mounted)
+	if not OS.has_feature("web"):
+		sync_wheel(REPAIR.local_slots(profile.woods_paddles(),-1),1)
 	_shadow = MeshInstance3D.new()
 	var disk := CylinderMesh.new()
 	disk.height = .009
@@ -131,8 +133,12 @@ func _mount(model: Node3D, animator: AnimationPlayer) -> ZIPLINE:
 	return trolley
 
 
-func draw_woods_peer(peer: Dictionary, id: int) -> void:
-	_show_paddle(peer.model,_slots.has(id))
+func carrying_paddle() -> bool:
+	return _held>=0
+
+
+func draw_woods_peer(peer: Dictionary, carrying: bool) -> void:
+	_show_paddle(peer.model,carrying)
 	# Interpolated positions stay on the straight cable. Exclude the deck
 	# and landing so standing by a post never leaves a friend hanging.
 	var start: Vector3 = $Forest/Treehouse/Zipline.global_position
@@ -154,11 +160,11 @@ func _close(at: Vector3, radius := 2.5) -> bool:
 func _town_extra_prompt() -> String:
 	if _riding: return ""
 	if _close($Forest/TownGate.position,3.15): return "Back to Town"
-	if _close(REPAIR.target(4),2.7):
+	if _synced and _close(REPAIR.target(4),2.7):
 		if _held>=0: return "Fit paddle"
 		if _slots.count(-1)==4: return "Lantern show" if _wish_cooldown<=0 else ""
 		return "Find a paddle"
-	if _held<0:
+	if _synced and _held<0:
 		for i in 4:
 			if _slots[i]==0 and _close(_parts[i].position): return "Take paddle"
 	if _close($Forest/Treehouse/Ladder.global_position,2.45): return "Climb ladder"
@@ -196,7 +202,6 @@ func _town_extra_interact() -> bool:
 				if _slots[_hint]==0:
 					badge.say("Look near %s."%CLUES[_hint] if _hint!=1 else "Walk through the waterfall!")
 					return true
-			badge.say("Friends are bringing the last paddles.")
 		"Climb ladder":
 			_ride($Forest/Treehouse.to_global(Vector3(-1.1,4.07,2.95)),true)
 		"Ride zipline":
@@ -223,33 +228,56 @@ func _town_extra_interact() -> bool:
 
 
 func _use(index: int) -> void:
-	if is_instance_valid(_session) and _session.admitted:
+	if not _synced or index<0 or index>REPAIR.MILL or not _close(REPAIR.target(index),3.25): return
+	if OS.has_feature("web"):
+		_save_failed = false
 		_session.woods_action(index)
-	else:
-		_solo.act(1,index,player.position)
-		sync_wheel(_solo.slots,1)
+		return
+	if index==REPAIR.MILL:
+		if _held<0: return
+		if not profile.fit_woods_paddle(_held):
+			badge.say("Couldn't save. Try fitting the paddle again.")
+			return
+		sync_wheel(REPAIR.local_slots(profile.woods_paddles(),-1),1)
+	elif _held<0 and _slots[index]==0:
+		sync_wheel(REPAIR.local_slots(profile.woods_paddles(),index),1)
 
 
-func sync_wheel(slots: Array, id: int) -> void:
+func sync_wheel(slots: Array, id: int, failed := false) -> void:
+	if failed and not _save_failed:
+		badge.say("Couldn't save. Try fitting the paddle again.")
+	_save_failed = failed
 	# find/count distinguish float from int, including JSON-decoded IDs.
 	var owners: Array[int] = []
 	owners.assign(slots)
 	var held := owners.find(id)
-	if _slots==owners and _held==held: return
+	if _synced and _slots==owners and _held==held: return
+	var restoring := not _synced
+	_synced = true
 	var before := _slots.count(-1)
 	_slots = owners
 	for i in 4:
 		_parts[i].visible = _slots[i]==0
 		_fitted[i].visible = _slots[i]==-1
-	if held>=0 and _held!=held:
-		sound.play([4,7,12])
-		badge.say("Paddle found! Follow the compass to the mill.")
+	var pickup := held>=0 and _held!=held
 	_held = held
 	var count := _slots.count(-1)
+	if restoring:
+		if count==4:
+			_festival = 1.
+			badge.say("Your wheel is turning!\nVisit the mill for a lantern show.",5)
+		elif count>0:
+			badge.say("Welcome back! You've fitted %d of 4 paddles."%count,5)
+		else:
+			badge.say("Find your four paddles.\nBring them back to the waterwheel!",6)
+		return
+	if pickup:
+		sound.play([4,7,12])
+		badge.say("Paddle found! Follow the compass to the mill.")
 	if count==4 and before<4:
 		_framing = not first_person and _close(REPAIR.target(4),3.) and absf(look_yaw)<.52
 		sound.play([0,4,7,12,9,14,16,19,16,14,12],.18)
-		badge.say("The wheel is turning!\nLook up above the mill.",5)
+		badge.say("Paddle hunt complete!\nLook up above the mill.",5)
 		_lanterns($Forest/Mill.position,22)
 	elif count>before:
 		sound.play([0,4,7+count])
@@ -329,9 +357,10 @@ func _tick_zone(delta: float) -> void:
 	sound.brook.volume_db = lerpf(-9,-19,smoothstep(0,15,absf(player.position.z)))
 	_wish_cooldown -= delta
 	if not _riding and player.is_on_floor(): _bounced = false
-	if is_instance_valid(_session) and _session.admitted!=_online:
-		_online = _session.admitted
-		if not _online: sync_wheel(_solo.slots,1)
+	if OS.has_feature("web") and _synced and not _session.admitted:
+		_synced = false
+		_held = -1
+		_save_failed = false
 	if player.position.y < -3:
 		player.position = $Spawn.position
 		player.velocity = Vector3.ZERO

@@ -16,6 +16,7 @@ var _town_rides_available := false
 var _weather_phase := 0.0
 var _weather_received := 0
 var _weather_kind := ""
+var _woods_complete := false
 
 
 func _ready() -> void:
@@ -62,6 +63,7 @@ func leave_session(message := "Playing offline") -> void:
 
 
 func _web_leave(message: String) -> void:
+	_woods_complete = false
 	_retire_current_web()
 	admitted = false
 	_join_sent = false
@@ -226,6 +228,10 @@ func _process(delta: float) -> void:
 	_draw_ghosts(delta)
 
 
+func woods_hunt_complete() -> bool:
+	return admitted and _woods_complete
+
+
 func woods_action(index: int) -> void:
 	if admitted and zone == "woods":
 		_send_pose()
@@ -238,6 +244,7 @@ func _on_web_message(m: Dictionary) -> void:
 			if admitted or not _join_sent:
 				return
 			_name = String(m.get("alias","Player"))
+			_woods_complete = false
 			admitted = true
 			_hello_deadline = 0
 			_world_at = Time.get_ticks_msec()
@@ -252,8 +259,9 @@ func _on_web_message(m: Dictionary) -> void:
 				if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or m.get("housingBlock")!=_bound.neighborhood_block_id(): return
 			_world_at = Time.get_ticks_msec()
 			_accept_weather(m.get("environment"))
+			_woods_complete = m.get("woodsComplete",false)
 			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
-				_bound.sync_wheel(m.wheel.slots,int(m.wheel.self))
+				_bound.sync_wheel(m.wheel.slots,int(m.wheel.self),m.wheel.get("saveFailed",false))
 			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone in ["town","neighborhood"] else {}
 			if m.get("zone")=="town" and zone=="town":
 				if m.has("makerBarn"): maker_barn_snapshot.emit(m.makerBarn)
@@ -281,7 +289,7 @@ func _on_web_message(m: Dictionary) -> void:
 				var car: Dictionary = car_seats.get(car_id,{})
 				if seat_role not in ["driver","passenger"] or car.get(seat_role)!=row.id:
 					car_id=""
-				visible.append({"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
 		"makerBarnError":
 			if admitted and zone == "town": maker_barn_error.emit(m.error)
