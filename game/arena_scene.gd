@@ -3,6 +3,41 @@ extends "res://game/map.gd"
 ## The map shell still owns player/avatar creation, camera, and common HUD.
 const WAREHOUSE_YARD = preload("res://game/warehouse_yard.gd")
 
+const SIGHT := preload("res://game/paintball_sight.gd")
+var sight_anchor := Vector3.ZERO
+var _camera_at := Vector3.ZERO
+var _paint_finger := -1
+var _drag_paint := false
+
+class PaintCursor extends Control:
+	var state := "ready"
+	func display(next: String) -> void:
+		if next == state: return
+		state = next
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var u := clampf(size.y / 680.0, 0.85, 1.8)
+		var r := (9.0 if state == "target" else 12.0) * u
+		var edge := Color("#102039")
+		var ink := Color.WHITE
+		if state == "target": ink = Color("#79ffa2")
+		if state == "blocked": ink = Color("#ffcc53")
+		draw_arc(c, r, 0, TAU, 40, edge, 4.6*u, true)
+		draw_arc(c, r, 0, TAU, 40, ink, 2.25*u, true)
+		if state == "blocked":
+			var bar := Vector2(0.68, -0.68) * r
+			draw_line(c-bar,c+bar,edge,5*u,true)
+			draw_line(c-bar,c+bar,ink,2.5*u,true)
+		else:
+			draw_circle(c, 3.3*u, edge)
+			draw_circle(c, 2.0*u, ink)
+			if state == "target":
+				for dir: Vector2 in [Vector2.UP,Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT]:
+					draw_line(c+dir*12*u,c+dir*17*u,edge,5*u,true)
+					draw_line(c+dir*12*u,c+dir*17*u,ink,2.5*u,true)
+
 class VisorSplatOverlay extends Control:
 	var tint := Color("#ff7886")
 	var duration := 2.2
@@ -83,7 +118,7 @@ var arena_online: Node
 var touch_fire_button: Button
 var solo_exit: Button
 var _leave_until := 0
-var reticle: Label
+var reticle: PaintCursor
 var hitmarker: Label
 var visor_splat: VisorSplatOverlay
 var _hitmarker_time := 0.0
@@ -121,15 +156,11 @@ func _build_zone_overlay(hud: CanvasLayer) -> void:
 	visor_splat.name = "VisorPaintSplat"
 	visor_splat.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.add_child(visor_splat)
-	reticle = Label.new()
-	reticle.text = "+"
+	reticle = PaintCursor.new()
+	reticle.name = "PaintCursor"
 	reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	reticle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reticle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	reticle.add_theme_font_size_override("font_size", 24)
-	reticle.add_theme_constant_override("outline_size", 5)
 	hud.add_child(reticle)
-	reticle.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	reticle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hitmarker = Label.new()
 	hitmarker.text = "×"
 	hitmarker.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -172,7 +203,16 @@ func flash_tagged(tint: Color, duration := 2.2) -> void:
 func _build_zone_buttons(hud: CanvasLayer) -> void:
 	touch_fire_button = Button.new()
 	touch_fire_button.name = "TouchFire"
-	touch_fire_button.text = "Fire"
+	touch_fire_button.text = "Paint"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#08767c")
+	style.border_color = Color("#72ffec")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(21)
+	touch_fire_button.add_theme_stylebox_override("normal", style)
+	var held_style := style.duplicate() as StyleBoxFlat
+	held_style.bg_color = Color("#09435a")
+	touch_fire_button.add_theme_stylebox_override("pressed", held_style)
 	touch_fire_button.focus_mode = Control.FOCUS_NONE
 	touch_fire_button.hide()
 	touch_fire_button.pressed.connect(_fire_marker)
@@ -196,6 +236,10 @@ func _confirm_solo_exit() -> void:
 
 
 func _fit_zone_hud(physical_width: float, s: float) -> void:
+	var help := $WorldHUD/ZoneHelp as Label
+	help.text = "Hold Paint and drag to aim" if camera_thumbstick.visible else "Click to paint   •   C locks the camera   •   Esc releases it"
+	help.position.y = 80.0*s
+	$WorldHUD/ZoneTitle.hide()
 	# Place Fire on the right side so tablet players can move with their left
 	# thumb and aim/fire with their right thumb. On compact viewports (<500 CSS px),
 	# sit Fire beside Jump instead of stacking vertically above the camera stick.
@@ -262,7 +306,7 @@ func _reset_arena_round_view(spawn: Vector3 = player.position) -> void:
 			break
 	_leave_until = 0
 	solo_exit.text = "Leave solo"
-	look_pitch = DEFAULT_LOOK_PITCH
+	look_pitch = -0.043
 	player.rotation.y = look_yaw
 	_update_camera()
 
@@ -280,7 +324,6 @@ func _update_zone_controls(blocked: bool) -> void:
 
 
 func _tick_zone(delta: float) -> void:
-	_update_camera(delta)
 	var clip := "walk" if player.active and player.get_real_velocity().length_squared() > 0.15 else "idle"
 	if arena_online != null:
 		var previous := player.global_position
@@ -293,6 +336,7 @@ func _tick_zone(delta: float) -> void:
 		if not player.is_on_floor():
 			clip = "jump" if player.velocity.y > 0.0 else "fall"
 		clip = AVATAR_CATALOG.GROUND_MOTION.prepare(arena_avatar, arena_animation, clip, player.get_real_velocity(), delta)
+	_update_camera(delta)
 	if arena_animation.current_animation != clip:
 		arena_animation.play(clip, 0.12)
 	arena_animation.advance(delta)
@@ -307,21 +351,33 @@ func _tick_zone(delta: float) -> void:
 	var online_active: bool = arena_online != null and bool(arena_online.is_playing())
 	if _mouse_holding_fire and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_mouse_holding_fire = false
-	if local_active:
-		marker_preview.set_holding_fire(_mouse_holding_fire and not _world_input_blocked())
+	var active := (local_active or online_active) and not _world_input_blocked()
+	var held := active and (_mouse_holding_fire or _paint_finger >= 0)
+	if active:
+		marker_preview.read_sight(camera, sight_anchor)
+	marker_preview.set_holding_fire(local_active and held)
+	if active and local_active:
 		marker_preview.tick(delta, camera)
-	else:
-		if marker_preview != null:
-			marker_preview.set_holding_fire(false)
-		if online_active and _mouse_holding_fire and not _world_input_blocked():
-			arena_online.paint()
+	elif online_active:
+		marker_preview.recoil = maxf(0.0, marker_preview.recoil - delta * 7.5)
+		if held: arena_online.paint()
 	_update_reticle_and_flash(delta, local_active, local_active or online_active)
 
 
 func _update_reticle_and_flash(delta: float, local_active: bool, match_active: bool) -> void:
-	if reticle != null:
-		var aimed: bool = local_active and not _world_input_blocked() and marker_preview != null and bool(marker_preview.has_aim_target(camera))
-		reticle.add_theme_color_override("font_color", Color("#7dff9b") if aimed else Color.WHITE)
+	$WorldHUD/ZoneHelp.visible = match_active and (arena_match == null or arena_match.rules.round_number == 1)
+	reticle.visible = match_active and not _world_input_blocked()
+	if reticle.visible and not marker_preview.aim.is_empty():
+		var target := SIGHT.actor(marker_preview.aim.hit)
+		var state := "ready"
+		if target != null:
+			var immune := bool(target.get_meta("tagged", false))
+			if local_active and arena_match != null:
+				immune = arena_match.is_tagged(target)
+			state = "blocked" if immune else "target"
+		elif marker_preview.aim.blocked:
+			state = "blocked"
+		reticle.display(state)
 	if _hitmarker_time > 0.0:
 		_hitmarker_time = maxf(0.0, _hitmarker_time - delta)
 		if hitmarker != null:
@@ -338,6 +394,27 @@ func _update_reticle_and_flash(delta: float, local_active: bool, match_active: b
 			edge.color = Color(_tagged_flash_color.r, _tagged_flash_color.g, _tagged_flash_color.b, alpha)
 			edge.visible = alpha > 0.01
 
+
+func _update_camera(delta := 0.0) -> void:
+	if player.global_position.distance_squared_to(_camera_at) > 6.25: delta = 0.0
+	_camera_at = player.global_position
+	var view := Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, look_pitch)
+	sight_anchor = SIGHT.anchor(player, view.x)
+	var rear := view.z * (2.85 if _update_zone_cutaway() else 3.65)
+	var allowed := _camera_clear_distance(sight_anchor, rear)
+	var offset := (sight_anchor - player.global_position).dot(view.x)
+	if camera_tight:
+		camera_tight = allowed < 2.08 or offset < 0.58
+	else:
+		camera_tight = allowed < 1.54 or offset < 0.48
+	if camera_tight:
+		camera_distance = 0.0
+	elif delta <= 0.0 or allowed < camera_distance:
+		camera_distance = allowed
+	else:
+		camera_distance = lerpf(camera_distance, allowed, 1.0 - exp(-13.0 * delta))
+	camera.global_transform = Transform3D(view, sight_anchor + view.z * camera_distance)
+	arena_avatar.visible = camera_distance >= 1.5
 
 func _update_zone_cutaway() -> bool:
 	return yard.update_cutaway(player.position)
@@ -360,9 +437,13 @@ func _zone_blocks_world() -> bool:
 
 
 func _reset_zone_inputs() -> void:
+	_paint_finger = -1
+	_drag_paint = false
 	_mouse_holding_fire = false
+	if is_instance_valid(touch_fire_button): touch_fire_button.set_pressed_no_signal(false)
 	if marker_preview != null:
 		marker_preview.set_holding_fire(false)
+		marker_preview.pending_shot = false
 	if arena_online != null:
 		arena_online.reset_inputs()
 
@@ -375,11 +456,47 @@ func _request_world_jump() -> void:
 
 
 func _consume_zone_input(event: InputEvent) -> bool:
+	if event is InputEventScreenTouch:
+		if event.index == _paint_finger and (event.canceled or not event.pressed):
+			_paint_finger = -1
+			touch_fire_button.set_pressed_no_signal(false)
+			return true
+		if event.pressed and not event.canceled and _paint_finger < 0 and not _world_input_blocked() and touch_fire_button.visible and touch_fire_button.get_global_rect().has_point(event.position):
+			_paint_finger = event.index
+			touch_fire_button.set_pressed_no_signal(true)
+			_fire_marker()
+			return true
+	if event is InputEventScreenDrag and event.index == _paint_finger:
+		if not _world_input_blocked():
+			_turn_arena_view(event.relative, 3.4 / maxf(1.0, get_viewport().get_visible_rect().size.x))
+		return true
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_drag_paint = false
+	if event is InputEventMouseMotion and event.device != -1 and _drag_paint and not _world_input_blocked() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		_turn_arena_view(event.screen_relative, 0.003)
+		return true
 	# Space is always jump, never a scoreboard confirmation. Filter before GUI
 	# input, including releases and repeats across the round boundary.
 	var not_playing: bool = _zone_local_actions_paused() or (arena_online != null and not arena_online.is_playing())
 	return not_playing and event is InputEventKey and (event.physical_keycode == KEY_SPACE or event.keycode == KEY_SPACE)
 
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.device != -1 and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _world_input_blocked():
+		# Free cursor clicks choose a world point. Recenter accounting for
+		# shoulder parallax, then let a drag keep tracking.
+		var origin := camera.global_position
+		var far := origin + camera.project_ray_normal(event.position) * SIGHT.REACH
+		var point: Vector3 = SIGHT.ray(player, origin, far).get("position", far)
+		if (point - sight_anchor).dot(-camera.global_basis.z) > 0.1:
+			for i in 3:
+				var v := point - sight_anchor
+				look_yaw = atan2(-v.x, -v.z)
+				look_pitch = clampf(atan2(v.y, Vector2(v.x, v.z).length()), -1.05, 0.65)
+				player.rotation.y = look_yaw
+				sight_anchor = SIGHT.anchor(player, Basis(Vector3.UP, look_yaw).x)
+		_drag_paint = true
+	super._unhandled_input(event)
 
 func _world_primary_action() -> bool:
 	if not _world_input_blocked() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):

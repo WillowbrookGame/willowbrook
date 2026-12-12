@@ -69,7 +69,7 @@ func _allows_local_stars() -> bool:
 
 func _build_hud(canvas: CanvasLayer) -> void:
 	hud = Label.new()
-	hud.position = Vector2(18,110)
+	hud.position = Vector2(14,10)
 	hud.add_theme_font_size_override("font_size", 19)
 	hud.add_theme_constant_override("outline_size", 6)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -197,11 +197,11 @@ func _create_bot(index: int, avatar_id := AVATARS.DEFAULT) -> void:
 	body.floor_snap_length = 0.35
 	add_child(body)
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.34
-	shape.height = 1.52
+	shape.radius = 0.31
+	shape.height = 1.55
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
-	collider.position.y = 0.77
+	collider.position.y = 0.79
 	body.add_child(collider)
 	var avatar := AVATARS.instantiate_teammate(NAMES[index],avatar_id)
 	body.add_child(avatar)
@@ -345,7 +345,7 @@ func _visible_target(body: CharacterBody3D) -> CharacterBody3D:
 
 func _bot_paint(bot: Dictionary, target: CharacterBody3D) -> void:
 	var body: CharacterBody3D = bot.body
-	var origin: Vector3 = bot.prop.marker.to_global(Vector3(0,0.65,1.26))
+	var origin: Vector3 = bot.prop.paint_start()
 	var end := target.position + Vector3(rng.randf_range(-0.58,0.58),rng.randf_range(0.61,1.43),rng.randf_range(-0.58,0.58))
 	var ray := _ray(body,body.position + Vector3.UP*1.02,origin)
 	if not ray.is_empty():
