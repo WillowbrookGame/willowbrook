@@ -100,6 +100,8 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
     return reject('Choose a valid furniture location in this room.');
    if(m.supportId==null){
     const b=furnitureBounds(kind,m.x,m.z,m.rotation), x=point.x-room*12;
+    if(b.back<1.5&&b.front> -1.5&&((room>0&&b.left< -4.1)||(room<homeVariants[h.variant].rooms-1&&b.right>4.1)))
+     return reject('Leave a path to the next room.');
     if(x>b.left-.32&&x<b.right+.32&&point.z>b.back-.32&&point.z<b.front+.32)
      return reject('Step back before placing the furniture.');
    }

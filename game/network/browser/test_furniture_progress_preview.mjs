@@ -33,6 +33,9 @@ try{
  assert.match(apply(p,'place',{...base,room:1}).error,/valid/);
  assert.match(apply(p,'place',{...base,x:2.1}).error,/quarter-step/);
  assert.match(apply(p,'place',{...base,x:0,z:2.25}).error,/doorway/);
+ store.state.homes[0].variant='cottage';
+ assert.match(apply(p,'place',{...base,x:4,z:0}).error,/next room/);
+ store.state.homes[0].variant='starter';
  assert.match(apply(p,'place',{...base,supportId:'111111111111111111111111',surfaceId:'center'}).error,/table or shelf/);
  await mkdir(file+'.tmp');
  assert.match(apply(p,'place',base).error,/Nothing was changed/);
