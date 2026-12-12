@@ -47,17 +47,23 @@ func _initialize() -> void:
 	_check(game.phase() == "nibble", "Nibble is indicated before true bite")
 	game.advance(0.91)
 	_check(game.phase() == "bite" and game.reel().ok and game.phase() == "reeling", "A true bite starts the reel")
-	_check(game.reel().is_empty() and game.inventory.is_empty(), "Hook and double click cannot award a catch")
-	var pulses := 0
-	var gain := .18
-	for i in 320:
+	_check(game.reel(true).is_empty() and game.inventory.is_empty(), "Hook and holding alone cannot award a catch immediately")
+	var let_go := false
+	var pulled := false
+	var gain := .06
+	var prior := false
+	for i in Fishing.REEL_STEPS:
+		var fight: Dictionary = game.line.reel
+		var winding := float(fight.tension)<(.69 if prior else .29)
+		if not prior and winding: pulled = true
+		if prior and not winding: let_go = true
+		game.set_reeling_held(winding)
+		prior = winding
 		game.advance(Fishing.REEL_STEP)
 		if game.line.is_empty(): break
-		if game.reel_marker() < game.reel_zone()-.105:
-			pulses += int(bool(game.reel().get("pulse",false)))
 		gain = maxf(gain,float(game.line.reel.progress))
-	_check(pulses>=4 and gain>.9,"Repeated nudges keep the float in the band and fill the catch gauge")
-	_check(game.phase()=="idle" and not game.reel().ok and game.inventory.size()==1, "Final pull adds exactly one fish")
+	_check(pulled and let_go and gain>.9,"Repeated hold and relax windows fill the catch gauge")
+	_check(game.phase()=="idle" and not game.reel().ok and game.inventory.size()==1, "The completed fight adds exactly one fish")
 	var reloaded := Fishing.new(save_path, 2)
 	_check(reloaded.inventory.size() == 1, "Catch persists across loads")
 	_check(not game.confirm_sale().ok, "Cannot sell without a quote")
@@ -108,7 +114,7 @@ func _initialize() -> void:
 	refresh_test.cast_at(late_shadow)
 	refresh_test.advance(11)
 	_check(refresh_test.phase() == "idle" and refresh_test.inventory.is_empty(), "Late reel cannot catch")
-	for reason in ["cancel","idle","mash","timeout"]:
+	for reason in ["cancel","idle","hold","timeout"]:
 		var attempt := Fishing.new("",57)
 		attempt.start_population()
 		attempt.equip_pole()
@@ -117,12 +123,15 @@ func _initialize() -> void:
 		attempt.reel()
 		if reason == "cancel":
 			attempt.cancel_cast()
-		elif reason in ["idle","mash"]:
-			for i in 441:
-				attempt.advance(Fishing.REEL_STEP)
+		elif reason in ["idle","hold"]:
+			attempt.set_reeling_held(reason=="hold")
+			var final: Dictionary = {}
+			for i in Fishing.REEL_STEPS+2:
+				final = attempt.advance(Fishing.REEL_STEP)
 				if attempt.line.is_empty(): break
-				if reason == "mash": attempt.reel()
-			_check(attempt.line.is_empty(),"No-input and button mashing must let the fish go")
+			_check(attempt.line.is_empty(),"No-input and constant holding must let the fish go")
+			if reason=="hold":
+				_check(String(final.get("text","")).contains("snapped"),"High tension has a recoverable warning, then a snap")
 		else:
 			attempt.advance(Fishing.FIGHT_SECONDS+.01)
 		_check(attempt.phase()=="idle" and attempt.inventory.is_empty(), reason + " cannot yield a catch")

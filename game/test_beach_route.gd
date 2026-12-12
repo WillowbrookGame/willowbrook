@@ -115,37 +115,50 @@ func _run() -> void:
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_F
 	key.pressed = true
+	# Lose focus while holding: the current fight must immediately cool until
+	# a fresh input arrives, even if the old button-up event never did.
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = ui.cast_button.get_global_rect().get_center()
+	mouse.pressed = true
+	root.push_input(mouse,true)
+	if not check(ui._winding(),"Mouse hold didn't wind"):
+		return
+	ui._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	if not check(not ui._winding(),"Focus loss must release a held input"):
+		return
+	mouse = mouse.duplicate() as InputEventMouseButton
+	mouse.pressed = false
+	root.push_input(mouse,true)
 	var pushes := 0
-	for i in 330:
-		ui.tick(ui.FISHING.REEL_STEP,true)
+	var winding := false
+	for i in ui.FISHING.REEL_STEPS:
 		if ui.game.line.is_empty(): break
-		if ui.game.reel_marker() >= ui.game.reel_zone()-.105: continue
-		if int(ui.game.line.reel.step)-int(ui.game.line.reel.lastPulse)<ui.FISHING.REEL_PUSH_COOLDOWN: continue
-		if not check(ui.cast_button.text=="Reel","Sustained fishing still has a large Reel touch button"):
-			return
-		var marker := float(ui.game.line.reel.marker)
-		match pushes%3:
-			0: root.push_input(key)
-			1:
-				var press := InputEventScreenTouch.new()
-				press.position = ui.cast_button.get_global_rect().get_center()
-				press.index = 2
-				press.pressed = true
-				root.push_input(press,true)
-				press = press.duplicate() as InputEventScreenTouch
-				press.pressed = false
-				root.push_input(press,true)
-			2:
-				var trigger := InputEventJoypadMotion.new()
-				trigger.axis = JOY_AXIS_TRIGGER_RIGHT
-				trigger.axis_value = 1.0
-				root.push_input(trigger)
-				trigger = trigger.duplicate() as InputEventJoypadMotion
-				trigger.axis_value = 0.0
-				root.push_input(trigger)
-		if not check(float(ui.game.line.reel.marker)>marker,"Keyboard, touch or controller did not nudge the marker"):
-			return
-		pushes += 1
+		var desired := float(ui.game.line.reel.tension)<(.69 if winding else .29)
+		if desired!=winding:
+			if desired: pushes += 1
+			match (pushes-1)%3:
+				0:
+					var event := key.duplicate() as InputEventKey
+					event.pressed = desired
+					root.push_input(event)
+				1:
+					var press := InputEventScreenTouch.new()
+					press.position = ui.cast_button.get_global_rect().get_center()
+					press.index = 2
+					press.pressed = desired
+					root.push_input(press,true)
+				2:
+					var trigger := InputEventJoypadMotion.new()
+					trigger.axis = JOY_AXIS_TRIGGER_RIGHT
+					trigger.axis_value = 1.0 if desired else 0.0
+					root.push_input(trigger)
+			if not check(ui._winding()==desired,"A keyboard, touch, or RT press or release did not change held state"):
+				return
+			winding = desired
+		ui.tick(ui.FISHING.REEL_STEP,true)
+	if not check(pushes>=3,"Test did not cover key, touch and RT hold/release"):
+		return
 	if not check(ui.game.inventory.size()==1 and ui.game.stars==0 and not ui.reel_hud.visible,"Full catch meter should award one fish, no stars"):
 		return
 	if not check(ui.catch_audio.playing and not ui.plop_audio.playing and not ui.bite_audio.playing,"A successful catch should play its own splash"):
@@ -231,5 +244,5 @@ func _run() -> void:
 	if not check(current_scene.name=="WillowbrookTown" and current_scene.player.position.distance_to(preload("res://game/town_layout.gd").BEACH_RETURN)<0.2,"Beach exit didn't return beside Town ferry landing"):
 		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	print("PASS: town-to-beach, shared camera, click casts and reels, keyboard/touch put-away, timed beach audio, sustained float control, in-world landing, scrollable sale cancel/confirm, slide, and ferry return")
+	print("PASS: town-to-beach, shared camera, click casts and reels, keyboard/touch put-away, timed beach audio, hold/release tension, in-world landing, scrollable sale cancel/confirm, slide, and ferry return")
 	quit()

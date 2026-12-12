@@ -3,17 +3,19 @@ import {readFileSync} from 'node:fs';
 import {catalog} from './fishing_catalog_preview.mjs';
 const species=new Map(catalog.map(f=>[f.id,f]));
 const maxBag=500, reach=4.5, maxCast=17.05;
-// Mirror the fixed-step reel simulation in fishing_game.gd.
-const stepMs=50, fightMs=22000, pulseSteps=4, push=.22, drift=.015, radius=.19;
-const target=step=>.50+.11*Math.sin(step*.106)+.06*Math.sin(step*.046+2.2);
+// Mirror the fixed-step tension simulation in fishing_game.gd.
+const stepMs=50, fightMs=28000, steps=fightMs/stepMs, holdLease=14, snapSteps=8;
+const surges=step=>step%86>=39&&step%86<(step%172<86?75:70);
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 function advanceReel(r,now){
- const until=clamp(Math.floor((now-r.start)/stepMs),0,fightMs/stepMs);
- while(r.step<until&&r.progress<1){
+ const until=clamp(Math.floor((now-r.start)/stepMs),0,steps);
+ while(r.step<until&&r.progress<1&&r.red<snapSteps){
   r.step++;
-  r.marker=Math.max(0,r.marker-drift);
-  const follows=Math.abs(r.marker-target(r.step))<=radius;
-  r.progress=clamp(r.progress+(follows?.0075:(r.step>16?-.004:0)),0,1);
+  const fighting=surges(r.step), winding=r.step<=r.heldUntil;
+  r.tension=clamp(r.tension+(winding?(fighting?.037:.012):(fighting?-.025:-.035)),0,1);
+  r.red=r.tension>=1?r.red+1:0;
+  if(winding&&r.tension<.84)r.progress=Math.min(1,r.progress+(fighting?.003:.011));
+  else if(!winding&&fighting)r.progress=Math.max(0,r.progress-.0008);
  }
 }
 const holds=[ [20.15,22.85,-9.25,-4.75],[41.4,44.6,-9.8,-4.2] ];
@@ -113,8 +115,9 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
  function apply(p,m,now=clock()){
   const op=m.operation;
   const required={cast:['x','z'],reel:['castId'],sell:['quoteId']};
-  const allowed={equip:[],putAway:[],cancel:['castId'],cast:required.cast,reel:required.reel,quote:[],sell:required.sell};
+  const allowed={equip:[],putAway:[],cancel:['castId'],cast:required.cast,reel:['castId','held'],quote:[],sell:required.sell};
   if(!Object.hasOwn(allowed,op)||!rid(m.requestId)||Object.keys(m).some(k=>!['type','action','operation','requestId',...allowed[op]].includes(k)))return no('Choose a supported fishing action.');
+  if(op==='reel'&&Object.hasOwn(m,'held')&&typeof m.held!=='boolean')return no('Use a valid reel input.');
   const old=saved(p.profile);
   if(op==='sell'&&id24(m.quoteId)){
    const sold=old.sales.find(r=>r.quoteId===m.quoteId);
@@ -165,19 +168,20 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
    }
    if(old.inventory.length>=maxBag){clearLine(p);return no('Your fish bag is full.');}
    if(!v.reel){
-    v.reel={start:now,step:0,marker:target(0),progress:.18,lastPulse:0};
+    v.reel={start:now,step:0,tension:.14,progress:.06,heldUntil:m.held?holdLease:0,red:0};
     v.expiresAt=now+fightMs;
     l.actions=new Set([m.requestId]);
-    return yes('Hooked! Tap to keep the float in the green.');
+    return yes('Hold to reel. Let go when tension climbs!');
    }
    const r=v.reel;
    if(l.actions.has(m.requestId))return yes('');
    advanceReel(r,now);
+   if(r.red>=snapSteps){clearLine(p);return no('The line snapped! Let go sooner and cast again.');}
    if(r.progress<1){
     l.actions.add(m.requestId);
-    if(r.step-r.lastPulse<pulseSteps)return yes('');
-    r.lastPulse=r.step;
-    r.marker=Math.min(1,r.marker+push);
+    // Renew only while the button remains down; silence cools even after lost focus.
+    if(m.held===true)r.heldUntil=Math.min(steps,r.step+holdLease);
+    else if(m.held===false)r.heldUntil=r.step;
     return yes('');
    }
    const row={id:id(),type:f.type}, receipt={...row,castId:v.id,requestId:m.requestId};

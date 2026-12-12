@@ -81,11 +81,12 @@ func _run() -> void:
 	game.advance(bite_at + 0.05)
 	_check(game.reel().ok and game.discovered.is_empty(), "Hook alone does not reveal species")
 	var catch_res: Dictionary = {}
-	for i in 320:
+	var prior := false
+	for i in Fishing.REEL_STEPS:
+		prior = float(game.line.reel.tension)<(.69 if prior else .29)
+		game.set_reeling_held(prior)
 		catch_res = game.advance(Fishing.REEL_STEP)
 		if game.line.is_empty(): break
-		if game.reel_marker() < game.reel_zone()-.105:
-			game.reel()
 	_check(catch_res.ok and bool(catch_res.get("new_discovery", false)), "First catch marks species as new discovery")
 	_check(game.is_discovered(expected_species) and game.discovered_count() == 1, "Discovered species recorded once")
 
@@ -201,16 +202,16 @@ func _run() -> void:
 		mock.snapshot_data = {"equipped": true, "inventory": [], "discovered": ["goldfish"], "_received_at": 200.0}
 		await physics_frame
 		await physics_frame
-		var cast := {"id":"000000000000000000000001","fishId":"000000000000000000000002","x":-7,"z":-6,"startedAt":1000,"landAt":1580,"nibbles":[4500],"biteAt":5600,"expiresAt":23650,"reel":{"start":5650,"step":101,"marker":.42,"progress":.992,"lastPulse":100}}
-		_check(Schema._fish_cast(cast),"Float-control visual snapshot validates")
-		cast.reel.marker = 1.25
-		_check(not Schema._fish_cast(cast),"Out-of-range marker is refused")
-		cast.reel.marker = Fishing.reel_target(103)
+		var cast := {"id":"000000000000000000000001","fishId":"000000000000000000000002","x":-7,"z":-6,"startedAt":1000,"landAt":1580,"nibbles":[4500],"biteAt":5600,"expiresAt":23650,"reel":{"start":5650,"step":101,"tension":.22,"progress":.992,"heldUntil":114,"red":0}}
+		_check(Schema._fish_cast(cast),"Tension visual snapshot validates")
+		cast.reel.tension = 1.25
+		_check(not Schema._fish_cast(cast),"Out-of-range tension is refused")
+		cast.reel.tension = .22
 		mock.snapshot_data["cast"] = cast
 		mock.server_now = 10800
 		fishing_ui.cast_origin = beach.player.global_position
 		fishing_ui.tick(.016,true)
-		_check(fishing_ui.game.on_target() and fishing_ui.reel_hud.visible and fishing_ui.game.line.reel.progress >= 1.0,"Server checkpoint projects progress in band")
+		_check(fishing_ui.reel_hud.visible and fishing_ui.game.line.reel.progress >= 1.0,"Server checkpoint projects progress from active lease")
 		_check(not mock.last_request_id.is_empty(), "A full browser meter automatically asks the server to settle")
 		_check(fishing_ui.book_button.disabled, "Fish Book button is disabled while a fishing request is pending")
 		fishing_ui.open_photo_book()

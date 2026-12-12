@@ -23,6 +23,12 @@ var _last_float := Vector3.ZERO
 var _pull_kick := 0.0
 var _note_position := Vector2.ZERO
 var _next_finish_attempt := 0
+var _mouse_hold := false
+var _key_hold := false
+var _touch_hold := -1
+var _pad_hold := -1
+var _announced_hold := false
+var _heartbeat_due := 0
 const HUD_FIT = preload("res://game/hud_fit.gd")
 const PHOTO_BOOK = preload("res://game/photo_book_ui.gd")
 const REEF_PHOTOS = preload("res://game/scuba/reef_photos.gd")
@@ -148,6 +154,8 @@ func setup(body: CharacterBody3D, scenery: Node3D, canvas: CanvasLayer, characte
 	_build_water_effects()
 	_build_beach_audio()
 	_build_hud(canvas)
+	get_window().focus_exited.connect(_release_reel_inputs)
+	Input.joy_connection_changed.connect(_reel_controller_connection)
 	_update_stats()
 
 func use_fishing_account(account: Node) -> void:
@@ -179,7 +187,6 @@ func _on_fishing_reply(message: Dictionary) -> void:
 	var op: String = message.operation
 	var success: bool = message.ok
 	var info: String = String(message.get("error",message.get("text","")))
-	var old_pulse := int(game.line.get("reel",{}).get("lastPulse",0))
 	_sync_online_fishing(0.0)
 	if not info.is_empty():
 		_note(info)
@@ -197,10 +204,7 @@ func _on_fishing_reply(message: Dictionary) -> void:
 				if not caught.is_empty():
 					catch_audio.play()
 					_show_catch(caught,bool(message.get("newDiscovery",false)))
-			elif game.phase() == "reeling":
-				if success and int(game.line.reel.lastPulse)>old_pulse:
-					_pull_feedback()
-			else:
+			elif game.phase() != "reeling":
 				plop_audio.stop()
 				plop_audio.play()
 		"quote":
@@ -281,9 +285,10 @@ func _sync_online_fishing(delta: float) -> void:
 			game.line["reel"] = {
 				"start": (float(cast.reel.start)-start)/1000.0,
 				"step": int(cast.reel.step),
-				"marker": float(cast.reel.marker),
+				"tension": float(cast.reel.tension),
 				"progress": float(cast.reel.progress),
-				"lastPulse": int(cast.reel.lastPulse),
+				"heldUntil": int(cast.reel.heldUntil),
+				"red": int(cast.reel.red),
 			}
 			FISHING.simulate_reel(game.line.reel,game.line.age)
 	else:
@@ -398,7 +403,7 @@ func try_interact() -> bool:
 				_note(game.equip_pole().get("text","Fishing pole equipped."))
 		"Talk to Finn":
 			_face_customer("Finn")
-			_show_dialog("Finn", "Cast over a fish shadow. When the float dives, hook it! Tap Reel to nudge the float right, then let it drift left. Keep it in the green until the catch meter fills. Click, press F or squeeze RT also work. Marina buys fish at the snack shop.",false)
+			_show_dialog("Finn", "Cast over a shadow. When the float dives, hook it! Hold to reel. When the fish fights and tension climbs, let go. Hold again once the line calms. Use the Reel button, left mouse, F, or RT. Marina buys fish at the snack shop.",false)
 		"Talk to Marina":
 			_face_customer("Marina")
 			_show_sale()
@@ -414,6 +419,60 @@ func _face_customer(actor_name: String) -> void:
 			_turning_actor = actor
 			_resting_yaw = actor.rotation.y
 			actor.rotation.y = atan2(direction.x,direction.z)
+
+func _release_reel_inputs() -> void:
+	_mouse_hold = false
+	_key_hold = false
+	_touch_hold = -1
+	_pad_hold = -1
+	if game != null and _account == null:
+		game.set_reeling_held(false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		_release_reel_inputs()
+
+
+func _reel_controller_connection(device: int, connected: bool) -> void:
+	if not connected and _pad_hold == device:
+		_pad_hold = -1
+
+
+func _input(event: InputEvent) -> void:
+	# Observe releases even if another HUD element or the touch router handles them.
+	if game == null or not game.equipped or cast_button == null:
+		return
+	if event is InputEventKey and event.physical_keycode == KEY_F and not event.echo:
+		_key_hold = event.pressed
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != -1:
+		if not event.pressed:
+			_mouse_hold = false
+		else:
+			var hover := get_viewport().gui_get_hovered_control()
+			_mouse_hold = hover == null or hover == cast_button or hover.mouse_filter == Control.MOUSE_FILTER_IGNORE
+	elif event is InputEventScreenTouch:
+		if event.pressed and not event.canceled and _touch_hold < 0 and cast_button.visible and cast_button.get_global_rect().has_point(event.position):
+			_touch_hold = event.index
+		elif (not event.pressed or event.canceled) and _touch_hold == event.index:
+			_touch_hold = -1
+	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_TRIGGER_RIGHT:
+		if _pad_hold == event.device and event.axis_value <= .33:
+			_pad_hold = -1
+		elif event.axis_value >= .58:
+			var world := get_parent()
+			var pad: Variant = world.get("_gamepad")
+			if pad != null and pad.device in [-1,event.device] and not world._gamepad_input_blocked():
+				_pad_hold = event.device
+
+
+func _winding() -> bool:
+	var world := get_parent()
+	if actions_suspended or is_modal_open() or (world.has_method("_world_input_blocked") and (world._world_input_blocked() or bool(world.get("_gamepad_blurred")))):
+		_release_reel_inputs()
+		return false
+	return _mouse_hold or _key_hold or _touch_hold >= 0 or _pad_hold >= 0
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	var keyboard: bool = event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F
@@ -434,11 +493,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func _pull_feedback() -> void:
-	_pull_kick = 1.0
-	nibble_audio.play()
-
-
 func click(camera: Camera3D) -> void:
 	if actions_suspended or is_modal_open() or not game.equipped:
 		return
@@ -451,20 +505,22 @@ func click(camera: Camera3D) -> void:
 	if not game.line.is_empty():
 		if game.phase() == "casting":
 			return
-		if game.phase() == "reeling" and int(game.line.reel.step)-int(game.line.reel.lastPulse) < FISHING.REEL_PUSH_COOLDOWN:
+		if game.phase() == "reeling":
+			# Held state is sampled by tick(), not by button presses or key repeats.
 			return
 		_last_float = bobber.position
 		_last_float.y = WATER_Y
 		if _account != null:
 			if not _online_cast_id.is_empty():
-				_ask_fishing("reel",{"castId":_online_cast_id})
+				var winding := _winding()
+				if _ask_fishing("reel",{"castId":_online_cast_id,"held":winding}):
+					_announced_hold = winding
+					_heartbeat_due = Time.get_ticks_msec()+160
 			return
 		nibble_audio.stop()
 		bite_audio.stop()
-		var result: Dictionary = game.reel()
-		if bool(result.get("pulse",false)) or game.phase() == "reeling" and not String(result.get("text","")).is_empty():
-			_pull_feedback()
-		elif not game.line.has("reel"):
+		var result: Dictionary = game.reel(_winding())
+		if not game.line.has("reel"):
 			plop_audio.stop()
 			plop_audio.play()
 		if not String(result.get("text","")).is_empty():
@@ -579,6 +635,7 @@ func put_away() -> bool:
 			return false
 	else:
 		game.put_away()
+	_release_reel_inputs()
 	_finish_landing()
 	reel_hud.hide()
 	splash_pending = false
@@ -594,6 +651,7 @@ func put_away() -> bool:
 
 
 func _cancel_active_cast() -> void:
+	_release_reel_inputs()
 	_finish_landing()
 	reel_hud.hide()
 	if _account != null and not _online_cast_id.is_empty():
@@ -617,15 +675,13 @@ func tick(delta: float, show_avatar: bool) -> void:
 	water_time += delta
 	var was_biting: bool = game.phase() == "bite"
 	var result: Dictionary = {}
+	var winding := _winding()
 	if _account == null:
+		game.set_reeling_held(winding)
 		result = game.advance(delta)
 	else:
 		_sync_online_fishing(delta)
-		if game.phase()=="reeling" and float(game.line.reel.progress)>=1.0 and Time.get_ticks_msec()>=_next_finish_attempt and _fishing_pending.is_empty():
-			_last_float = bobber.position
-			_last_float.y = WATER_Y
-			_ask_fishing("reel",{"castId":_online_cast_id})
-			_next_finish_attempt = Time.get_ticks_msec()+480
+		_sync_hold(winding)
 	if result.get("caught") is Dictionary:
 		_last_float = bobber.position
 		_last_float.y = WATER_Y
@@ -668,7 +724,10 @@ func tick(delta: float, show_avatar: bool) -> void:
 		if landed.elapsed >= LANDING.DISPLAY:
 			_finish_landing()
 	var reeling := phase == "reeling"
-	reel_hud.sync(game,delta)
+	reel_hud.sync(game,winding)
+	if reeling:
+		var fight := FISHING.fish_surges(int(game.line.reel.step))
+		_pull_kick = float(game.line.reel.tension)*(.9 if fight else .45)
 	stats.visible = not reeling and not is_instance_valid(landed)
 	status.visible = not reeling
 	status.position = stats.position if is_instance_valid(landed) else _note_position
@@ -681,14 +740,18 @@ func tick(delta: float, show_avatar: bool) -> void:
 	match phase:
 		"casting": cast_button.text = "Casting..."
 		"bite": cast_button.text = "Hook!"
-		"reeling": cast_button.text = "Reel"
+		"reeling":
+			cast_button.text = "Hold to Reel"
+			cast_button.modulate = Color("#ffd799") if winding else Color.WHITE
 		"idle": cast_button.text = "Cast"
 		_: cast_button.text = "Reel in"
+	if not reeling:
+		cast_button.modulate = Color.WHITE
 	if game.equipped and not actions_suspended:
 		skeleton.set_bone_pose_rotation(arm_index,arm_pose)
 		var flex := -.89 + _pull_kick*.38
 		if reeling:
-			flex += .055*sin(water_time*13.0)
+			flex += (.035+_pull_kick*.10)*sin(water_time*13.0)
 		elif is_instance_valid(landed):
 			flex += .34
 		held_rod.global_basis = player.global_basis * Basis(Vector3.RIGHT,flex)
@@ -711,6 +774,27 @@ func tick(delta: float, show_avatar: bool) -> void:
 			aim_ring.position = Vector3(target.x,WATER_Y+.018,target.z)
 	_sync_shadows()
 	_draw_line()
+
+func _sync_hold(winding: bool) -> void:
+	if game.phase()!="reeling" or not _fishing_pending.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var fight: Dictionary = game.line.reel
+	var fields := {"castId":_online_cast_id}
+	if int(fight.red)>=FISHING.SNAP_STEPS or float(fight.progress)>=1.0:
+		if now<_next_finish_attempt:
+			return
+		_last_float = bobber.position
+		_last_float.y = WATER_Y
+		_next_finish_attempt = now+400
+	elif winding != _announced_hold or (winding and now>=_heartbeat_due):
+		fields["held"] = winding
+	else:
+		return
+	if _ask_fishing("reel",fields):
+		_announced_hold = winding
+		_heartbeat_due = now+160
+
 
 func _build_beach_audio() -> void:
 	cast_audio = _audio_player("CastWhoosh",CAST_SOUND,-7.0)
@@ -852,9 +936,8 @@ func _draw_line() -> void:
 		elif phase == "reeling":
 			sag = .025
 			bobber.position.y -= .065 + .06*sin(water_time*13.0)
-			var tug_age := age-float(game.line.reel.start)-float(game.line.reel.lastPulse)*FISHING.REEL_STEP
-			splash_age = minf(maxf(tug_age,0.0),fmod(age-float(game.line.reel.start),.92))
-			power = .75 + _pull_kick*.65
+			splash_age = fmod(age-float(game.line.reel.start),.44 if _pull_kick>.45 else .96)
+			power = .65 + _pull_kick*1.45
 		_draw_water_effect(target,splash_age,power)
 		if not ripples[0].visible and phase == "waiting":
 			# A tiny persistent wake helps the player track the float on calm water.
@@ -1006,7 +1089,7 @@ func _resize_fishing_hud() -> void:
 	_note_position = Vector2(book_pos.x, book_pos.y + book_size.y + 6.0*s)
 	status.position = _note_position
 	status.size.x = view_size.x-24.0*s
-	HUD_FIT.right_button(cast_button,Vector2(96,46),58,s,true)
+	HUD_FIT.right_button(cast_button,Vector2(112,46),58,s,true)
 	HUD_FIT.right_button(put_away_button,Vector2(96,46),112,s,true)
 	reel_hud.fit(view_size,s)
 	if photo_book != null:

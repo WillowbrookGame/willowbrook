@@ -47,13 +47,13 @@ const CAST_FLIGHT := 0.58
 const WAIT_EMPTY := 20.0
 const REEL_WINDOW := 2.5
 const SALE_LIFETIME := 60.0
-# The browser server carries the same fixed-step reel rules with an authoritative clock.
+# Same fixed-step rules as fishing_progress_preview.mjs. The server owns time.
 const REEL_STEP := .05
-const REEL_PUSH_COOLDOWN := 4
-const REEL_PUSH := .22
-const REEL_DRIFT := .015
-const REEL_RADIUS := .19
-const FIGHT_SECONDS := 22.0
+const FIGHT_SECONDS := 28.0
+const REEL_STEPS := 560
+const HOLD_LEASE := 14
+const SNAP_STEPS := 8
+const DANGER_TENSION := .76
 
 var equipped := false
 var line: Dictionary = {}
@@ -170,38 +170,37 @@ func phase() -> String:
 	return "waiting"
 
 
-static func reel_target(step: int) -> float:
-	return .50 + .11*sin(step*.106) + .06*sin(step*.046+2.2)
+static func fish_surges(step: int) -> bool:
+	# Alternating long and short surges, always preceded by a gentle first reel.
+	var beat := step % 86
+	return beat >= 39 and beat < (75 if step % 172 < 86 else 70)
 
 
 static func simulate_reel(fight: Dictionary, age: float) -> void:
-	var until := clampi(floori((age-float(fight.start)+.000001)/REEL_STEP),0,roundi(FIGHT_SECONDS/REEL_STEP))
-	while int(fight.step) < until and float(fight.progress) < 1.0:
-		fight.step = int(fight.step) + 1
-		fight.marker = maxf(0.0,float(fight.marker)-REEL_DRIFT)
-		var follows := absf(float(fight.marker)-reel_target(fight.step)) <= REEL_RADIUS
-		# The hook starts in the band. No penalty while the player learns the drift.
-		var progress_step := .0075 if follows else (-.004 if int(fight.step)>16 else 0.0)
-		fight.progress = clampf(float(fight.progress)+progress_step,0.0,1.0)
+	var until := clampi(floori((age-float(fight.start)+.000001)/REEL_STEP),0,REEL_STEPS)
+	while int(fight.step)<until and float(fight.progress)<1.0 and int(fight.red)<SNAP_STEPS:
+		fight.step = int(fight.step)+1
+		var surging := fish_surges(fight.step)
+		var winding := int(fight.step)<=int(fight.heldUntil)
+		var tension := float(fight.tension)
+		if winding:
+			tension += .037 if surging else .012
+		else:
+			tension -= .025 if surging else .035
+		fight.tension = clampf(tension,0.0,1.0)
+		fight.red = int(fight.red)+1 if float(fight.tension)>=1.0 else 0
+		if winding and float(fight.tension)<.84:
+			fight.progress = minf(1.0,float(fight.progress)+(.003 if surging else .011))
+		elif not winding and surging:
+			fight.progress = maxf(.0,float(fight.progress)-.0008)
 
 
-func reel_marker() -> float:
-	if not line.has("reel"):
-		return 0.0
-	var fight: Dictionary = line.reel
-	var fractional := clampf((float(line.age)-float(fight.start))/REEL_STEP-float(fight.step),0.0,1.0)
-	return maxf(0.0,float(fight.marker)-fractional*REEL_DRIFT)
+func set_reeling_held(winding: bool) -> void:
+	if line.has("reel"):
+		line.reel.heldUntil = REEL_STEPS if winding else int(line.reel.step)
 
 
-func reel_zone() -> float:
-	return reel_target(int(line.reel.step)) if line.has("reel") else .5
-
-
-func on_target() -> bool:
-	return line.has("reel") and absf(reel_marker()-reel_zone()) <= REEL_RADIUS
-
-
-func reel() -> Dictionary:
+func reel(winding: bool = false) -> Dictionary:
 	if line.is_empty():
 		return _reply(false, "Cast your line first.")
 	if line.empty:
@@ -212,22 +211,17 @@ func reel() -> Dictionary:
 		line.clear()
 		return _reply(false, "That fish swam away.")
 	if phase() == "bite":
-		line.reel = {"start":line.age,"step":0,"marker":reel_target(0),"progress":.18,"lastPulse":0}
+		line.reel = {"start":line.age,"step":0,"tension":.14,"progress":.06,"heldUntil":0,"red":0}
+		set_reeling_held(winding)
 		line.expires_at = line.age + FIGHT_SECONDS
 		line.remaining = FIGHT_SECONDS
-		return _reply(true, "Hooked! Tap to keep the float in the green.")
+		return _reply(true, "Hold to reel. Let go when tension climbs!")
 	if phase() != "reeling" or line.age > line.expires_at:
 		var was_late: bool = line.age > line.expires_at
 		cancel_cast()
 		return _reply(false, "The fish got away." if was_late else "Too soon! Wait for the bite before reeling.")
-	var fight: Dictionary = line.reel
-	if int(fight.step)-int(fight.lastPulse) < REEL_PUSH_COOLDOWN:
-		return {}
-	fight.lastPulse = fight.step
-	fight.marker = minf(1.0,float(fight.marker)+REEL_PUSH)
-	var nudge := _reply(true,"")
-	nudge["pulse"] = true
-	return nudge
+	set_reeling_held(winding)
+	return {}
 
 
 func _save_catch(fish: Dictionary) -> Dictionary:
@@ -288,6 +282,9 @@ func advance(delta: float) -> Dictionary:
 	var current := phase()
 	if current == "reeling":
 		simulate_reel(line.reel,line.age)
+		if int(line.reel.red) >= SNAP_STEPS:
+			cancel_cast()
+			return _reply(false,"The line snapped! Let go sooner and cast again.")
 		if float(line.reel.progress) >= 1.0:
 			return _save_catch(_fish_by_id(line.fish_id))
 	if current == "bite" and previous != "bite":
