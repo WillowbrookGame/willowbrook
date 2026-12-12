@@ -2,6 +2,8 @@ extends SceneTree
 
 const VEHICLES = preload("res://game/vehicles/town_vehicles.gd")
 const PLAYER = preload("res://game/player.gd")
+const SCOOTER_VISUAL = preload("res://game/vehicles/scooter_visual.gd")
+const STANCE = preload("res://game/vehicles/scooter_rider.gd")
 const SESSION = preload("res://game/network/session.gd")
 
 class Wallet extends Node3D:
@@ -10,6 +12,8 @@ class Wallet extends Node3D:
 	var vehicle_view: Node
 	func car_for_peer(id: String) -> CharacterBody3D:
 		return vehicle_view.rendered_car(id)
+	func scooter_for_peer(id: String) -> CharacterBody3D:
+		return vehicle_view.rendered_scooter(id)
 	func profile_snapshot() -> Dictionary:
 		return profile.duplicate(true)
 	func profile_commit(next: Dictionary) -> bool:
@@ -50,6 +54,22 @@ func _run() -> void:
 	module.set_physics_process(false)
 	await physics_frame
 	_check(module.parked.size()==3,"Three shared scooters are staged in town")
+	for slot in 3:
+		var parked_scooter := module.parked[slot] as CharacterBody3D
+		var art := parked_scooter.get_node_or_null("ScooterVisual") as SCOOTER_VISUAL
+		_check(art!=null and art.paint_index==slot,"Parked scooter has stable bay palette")
+		_check((parked_scooter.get_node("VehicleCollision").shape as BoxShape3D).size==Vector3(.46,.64,1.16),"Scooter collider stays exact")
+		if art == null: continue
+		var surfaces := 0
+		var triangles := 0
+		var tinted := false
+		for piece: MeshInstance3D in art.find_children("*","MeshInstance3D",true,false):
+			surfaces += piece.mesh.get_surface_count()
+			for surface in piece.mesh.get_surface_count():
+				triangles += piece.mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX].size()/3
+				var tint := piece.get_surface_override_material(surface) as StandardMaterial3D
+				tinted = tinted or (tint!=null and tint.albedo_color.is_equal_approx(SCOOTER_VISUAL.PALETTES[slot]))
+		_check(surfaces==4 and triangles<=2700 and tinted,"Scooter uses the shared four-surface budget and paints only the accent")
 	_check(VEHICLES.is_vehicle_ground(Vector3(-20,0,8.6)) and not VEHICLES.is_vehicle_ground(Vector3(-28,0,8)),"Scooter bay can connect to the road, not the lawn")
 	_check(VEHICLES.is_vehicle_ground(Vector3(61.8,0,6)) and not VEHICLES.is_vehicle_ground(Vector3(62.4,0,6)),"East paved driveway allowed, neighboring lawn blocked")
 	_check(VEHICLES.is_vehicle_ground(Vector3(-61.8,0,6)) and not VEHICLES.is_vehicle_ground(Vector3(-62.4,0,6)),"West paved driveway allowed, neighboring lawn blocked")
@@ -58,10 +78,16 @@ func _run() -> void:
 	_check(module.interaction_prompt()=="Ride Scooter" and module.interact() and module.is_driving(),"Scooter boards through the interaction")
 	_check(not body.is_physics_processing() and body.movement_locked and body.jump_buffer==0 and body.collision_mask==0,"Driving pauses on-foot movement and ignores the mounted vehicle")
 	var scooter: CharacterBody3D = module.driven
+	var scooter_visual := scooter.get_node("ScooterVisual")
+	var front_spin := scooter.find_child("SpinFront",true,false) as Node3D
+	var rear_spin := scooter.find_child("SpinRear",true,false) as Node3D
+	_check(front_spin != null and rear_spin != null,"Two authored axle pivots")
 	var scooter_start := scooter.position
 	for i in 13:
 		module.step_drive(1.0,0.0,0.1)
 	_check(scooter.position.z > scooter_start.z+3.0 and body.position.z==scooter.position.z,"Scooter drives forward out of bay with player following")
+	_check(front_spin!=null and rear_spin!=null and not is_zero_approx(front_spin.rotation.x) and is_equal_approx(front_spin.rotation.x,rear_spin.rotation.x),"Both wheels spin at the authored radius")
+	_check(scooter.get_node("ScooterVisual")==scooter_visual,"Mounting retains the parked art")
 	_check(module.interact() and module.is_driving(),"Can't dismount while moving")
 
 	for i in 16:
@@ -183,6 +209,40 @@ func _run() -> void:
 		observer.rows[22].merge({"carRide":"","vehicleSeat":false},true)
 		observer._draw_ghosts(0.1)
 		_check(guest_model.position.is_zero_approx() and guest_model.scale.is_equal_approx(Vector3.ONE*2.5), "Observer restores walking model when passenger exits")
+	# Test the same browser snapshot-to-model path with two player presets and out-of-order rows.
+	for slot in [2,0,1]:
+		feed.rows.append({"id":"s%d"%slot,"kind":"scooter","tier":0,"x":-22.0+2.0*slot,"z":3.5,"yaw":PI,"speed":0.0,"driver":null})
+	reloaded._sync_shared(0.1)
+	for slot in 3:
+		_check(reloaded.rendered_scooter("s%d"%slot).get_node("ScooterVisual").paint_index==slot,"Shared palette does not depend on row order")
+	var shared_scooter := reloaded.rendered_scooter("s2")
+	var shared_art := shared_scooter.get_node("ScooterVisual")
+	var model_wheel := shared_scooter.find_child("SpinFront",true,false) as Node3D
+	for character in ["male-c","female-a"]:
+		observer.rows = {
+			23: {"position":shared_scooter.position,"yaw":PI,"grounded":true,"moving":true,"alias":"Rider","character":character,"vehicleSeat":true,"scooterRide":"s2"}
+		}
+		observer._draw_ghosts(0.1)
+		var rider: Node3D = observer._ghosts[23].model
+		_check(rider.has_meta(STANCE.ACTIVE) and rider.global_position.is_equal_approx(shared_scooter.to_global(STANCE.STAND)),"Observer sees %s with boots on the deck"%character)
+		var rig := STANCE._rig(rider)
+		_check(rig!=null and rig.get_bone_pose_rotation(rig.find_bone("arm-left"))!=Quaternion.IDENTITY,"Observer sees %s reaching the grips"%character)
+		feed.rows[3]["z"] += 0.4
+		feed.rows[3]["yaw"] -= 0.1
+		feed.rows[3]["driver"] = 23
+		var last_roll := model_wheel.rotation.x
+		reloaded._sync_shared(0.1)
+		observer._draw_ghosts(0.1)
+		_check(shared_scooter.get_node("ScooterVisual")==shared_art and not is_equal_approx(last_roll,model_wheel.rotation.x),"Observer sees forward wheel roll without changing art")
+		_check(rider.global_position.is_equal_approx(shared_scooter.to_global(STANCE.STAND)),"Observer sees %s follow through the turn"%character)
+		observer.rows[23]["scooterRide"]=""
+		observer.rows[23]["vehicleSeat"]=false
+		observer._draw_ghosts(0.1)
+		_check(not rider.has_meta(STANCE.ACTIVE) and rider.position.is_zero_approx(),"Observer sees %s dismount and regain standing animation"%character)
+	var parked_roll := model_wheel.rotation.x
+	feed.rows[3]["z"] = 15.0
+	reloaded._sync_shared(0.1)
+	_check(is_equal_approx(parked_roll,model_wheel.rotation.x),"A snapped scooter return does not spin the wheels")
 	print("Town vehicle checks: ", failures, " failures")
 	quit(failures)
 
