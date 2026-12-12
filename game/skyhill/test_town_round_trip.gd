@@ -155,13 +155,20 @@ func _run() -> void:
 		park._refresh_deck_hud()
 		check(park.walker.nearby_seat() == seat and park.action.text.begins_with("Sit") and park.action.visible, "Walking up should offer Sit at " + seats[index])
 		if index == 2:
-			park._touch_seen = true
+			var finger := InputEventScreenTouch.new()
+			finger.index = 11
+			finger.position = Vector2(450,290)
+			finger.pressed = true
+			park._input(finger)
+			finger.pressed = false
+			park._input(finger)
 			park._refresh_deck_hud()
 			check(park.action.text == "Sit", "Touch Sit should omit the keyboard hint")
 			await process_frame
 		var approach_position: Vector3 = park.walker.global_position
 		if index == 2:
 			click(park.action)
+			check(park.action.text.ends_with("(E)"), "Using the mouse restores the keyboard hint on a touch display")
 		else:
 			press(KEY_E)
 		check(park.walker.is_seated() and park.walker.global_position.is_equal_approx(seat.global_position), "Sit should place the walker on " + seats[index])

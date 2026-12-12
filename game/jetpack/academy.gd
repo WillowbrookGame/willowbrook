@@ -37,11 +37,7 @@ const HANGAR_FOOTPRINT := Rect2(-16,-.5,10,9)
 const FOLLOW_DISTANCE := 4.05
 const BODY_TURN_SPEED := deg_to_rad(112.0)
 const WALK_TURN_SPEED := deg_to_rad(540.0)
-const CAMERA_TURN_SPEED := deg_to_rad(68.0)
-const CAMERA_TURN_ACCEL := deg_to_rad(200.0)
-const LOOK_IDLE_SECONDS := 1.15
-const LOOK_TURN_SPEED := deg_to_rad(130.0)
-const LOOK_ACCEL := deg_to_rad(450.0)
+const PILOT_LOOK := preload("res://game/skyhill/pilot_look.gd")
 const KNOCKDOWN_PAUSE := 1.48
 enum Mode { WALK, READY, FLY, RESULT, RIDING, GLIDE }
 
@@ -94,21 +90,15 @@ var _touch_move := Vector2.ZERO
 var _touch_id := -1
 var _look_touch_id := -1
 var _touch_look := Vector2.ZERO
-var _mouse_look := false
+var _view := PILOT_LOOK.new()
 var _touch_seen := false
 var _result_left := 0.0
 var _landing_notice := 0.0
-var _follow_yaw := 0.0
-var _camera_yaw_rate := 0.0
-var _orbit_yaw := 0.0
-var _orbit_pitch := 0.0
-var _camera_pitch := 0.0
-var _look_idle := 0.0
+# The compass and circuit use the character's +Z convention.
+var _follow_yaw: float:
+	get: return _view.yaw + PI
 var _camera_anchor := Vector3.ZERO
-var _camera_height := 1.20
 var _boom_distance := 1.0
-var _movement_basis_yaw := 0.0
-var _movement_engaged := false
 var _blocked := false
 var _hidden := false
 var _document: JavaScriptObject
@@ -153,6 +143,7 @@ func _ready() -> void:
 		if _document != null:
 			_visibility_callback = JavaScriptBridge.create_callback(_tab_visibility)
 			_document.addEventListener("visibilitychange",_visibility_callback)
+			_view.watch_capture(_document)
 	_camera(0.0,true)
 	walker.reset_physics_interpolation()
 	camera.reset_physics_interpolation()
@@ -161,7 +152,7 @@ func _ready() -> void:
 	_refresh()
 
 func _exit_tree() -> void:
-	_release_mouse_look()
+	_view.close(_document)
 	if _document != null and _visibility_callback != null:
 		_document.removeEventListener("visibilitychange",_visibility_callback)
 
@@ -300,7 +291,7 @@ func _fit_touch_camera() -> void:
 	stick.fit_hud(width,1.0)
 	look_stick.fit_hud(width,1.0)
 	if not _touch_seen: return
-	# Keep Boost in the same spot after takeoff when Look disappears.
+	# Keep Boost clear of Look on both sides of takeoff.
 	var small := get_window().size.x < 850
 	var above := look_stick.offset_top - 16.0
 	boost_button.offset_left = -180 if small else -148
@@ -327,14 +318,16 @@ func _button(anchor: Vector2, offset: Vector2, dimensions: Vector2, copy: String
 	if callback.is_valid(): button.pressed.connect(callback)
 	return button
 
+func _unhandled_input(event: InputEvent) -> void:
+	if _can_look() and _view.unhandled_mouse(event):
+		get_viewport().set_input_as_handled()
+
 func _input(event: InputEvent) -> void:
 	if _blocked or _hidden or mode in [Mode.RESULT,Mode.RIDING] or celebration.active:
+		if PAD.accepts(event): pad.update(event,true)
 		return
-	if event is InputEventMouseMotion and _mouse_look and event.device != -1 and not coach.panel.visible:
-		_look(event.screen_relative*.003)
-		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and event.device != -1 and not coach.panel.visible:
-		_toggle_mouse_look()
+	_view.update_hint(event,pad.device)
+	if _can_look() and _view.mouse_input(event):
 		get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadButton:
 		if PAD.accepts(event):
@@ -364,9 +357,9 @@ func _input(event: InputEvent) -> void:
 			if not coach.panel.visible: get_viewport().set_input_as_handled()
 		elif event.pressed and not event.echo and event.physical_keycode in [KEY_E,KEY_ESCAPE,KEY_R,KEY_C]:
 			if event.physical_keycode == KEY_C:
-				if not coach.panel.visible: _toggle_mouse_look()
-			elif event.physical_keycode == KEY_ESCAPE and _mouse_look:
-				_release_mouse_look()
+				if _can_look(): _view.toggle()
+			elif event.physical_keycode == KEY_ESCAPE and _view.captured():
+				_view.release()
 			elif event.physical_keycode == KEY_E:
 				if coach.panel.visible: coach.choose_focused()
 				else: _interact()
@@ -411,43 +404,15 @@ func _release_look_touch() -> void:
 	_touch_look = Vector2.ZERO
 	look_stick.recenter()
 
-func _toggle_mouse_look() -> void:
-	if not _can_look():
-		return
-	if _mouse_look:
-		_release_mouse_look()
-	else:
-		_mouse_look = true
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-func _release_mouse_look() -> void:
-	if _mouse_look:
-		_mouse_look = false
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-
 func _can_look() -> bool:
-	return mode in [Mode.WALK,Mode.READY]
-
-func _lock_flight_camera() -> void:
-	_release_look_touch()
-	_release_mouse_look()
-	_look_idle = 0.0
-
-func _look(amount: Vector2) -> void:
-	if not _can_look() or amount.length_squared() < .0000001:
-		return
-	# Resume from the current camera, not the last abandoned view.
-	if _look_idle <= 0.0:
-		_orbit_yaw = _follow_yaw
-		_orbit_pitch = _camera_pitch
-	_orbit_yaw = wrapf(_orbit_yaw - amount.x,-PI,PI)
-	_orbit_pitch = clampf(_orbit_pitch - amount.y,-.51,.40)
-	_look_idle = LOOK_IDLE_SECONDS
+	return mode in [Mode.WALK,Mode.READY,Mode.FLY] and not (_blocked or _hidden or coach.panel.visible or celebration.active)
 
 func _pad_connection(id: int, attached: bool) -> void:
 	if not attached and pad.device == id:
 		_clear_controls()
 		pad.detach_device(id)
+		_view.disconnect_pad()
+		pad.follow_connected()
 	elif attached and pad.device < 0:
 		pad.attach(id)
 
@@ -472,33 +437,17 @@ func _clear_controls() -> void:
 	_pad_boost = false
 	_touch_boost = false
 	_boost_touch_id = -1
-	_movement_engaged = false
 	pad.suspend()
 	_release_touch()
 	_release_look_touch()
-	_release_mouse_look()
-	_look_idle = 0.0
+	_view.release()
 
 func _move() -> Vector2:
 	var keyboard := Vector2(float(_keys.has(KEY_D) or _keys.has(KEY_RIGHT))-float(_keys.has(KEY_A) or _keys.has(KEY_LEFT)),float(_keys.has(KEY_S) or _keys.has(KEY_DOWN))-float(_keys.has(KEY_W) or _keys.has(KEY_UP)))
 	return keyboard.limit_length() if not keyboard.is_zero_approx() else (_touch_move if _touch_id >= 0 else pad.move())
 
 func _world_move() -> Vector2:
-	var input := _move()
-	if input.is_zero_approx():
-		_movement_engaged = false
-		return Vector2.ZERO
-	if mode == Mode.WALK:
-		_movement_engaged = false
-		var walking := Vector3(input.x,0,input.y).rotated(Vector3.UP,_follow_yaw + PI)
-		return Vector2(walking.x,walking.z)
-	# In flight, resolve a new move relative to the camera. Hold that direction until
-	# neutral so the camera following the pilot doesn't make a held turn spiral.
-	if not _movement_engaged:
-		_movement_engaged = true
-		_movement_basis_yaw = _follow_yaw + PI
-	var world := Vector3(input.x,0,input.y).rotated(Vector3.UP,_movement_basis_yaw)
-	return Vector2(world.x,world.z)
+	return _view.movement(_move())
 
 func _physics_process(delta: float) -> void:
 	_landing_notice = maxf(0.0,_landing_notice-delta)
@@ -528,7 +477,7 @@ func _physics_process(delta: float) -> void:
 			_after_result()
 	elif not coach.panel.visible:
 		var look_motion := (_touch_look + pad.look()).limit_length()
-		_look(look_motion * Vector2(2.15,1.38)*delta)
+		_view.turn(look_motion * PILOT_LOOK.STICK_RATE * delta)
 		var burn := _pad_boost or _touch_boost or _keys.has(KEY_SPACE)
 		if not burn: _need_boost_release = false
 		var steer := _world_move()
@@ -540,7 +489,6 @@ func _physics_process(delta: float) -> void:
 				_launch_free()
 		elif mode == Mode.READY and burn:
 			mode = Mode.FLY
-			_lock_flight_camera()
 		if mode == Mode.FLY:
 			var previous_stage := course.stage
 			var had_drone := course.collected
@@ -600,44 +548,17 @@ func _turn_pilot(motion: Vector2, delta: float, walking := false) -> void:
 	walker.body.rotation.y = rotate_toward(yaw,heading,absf(turn)*delta)
 
 func _camera(delta: float, snap := false) -> void:
-	var yaw: float = walker.body.rotation.y
 	var feet := walker.global_position
-	var eye := .68 if mode == Mode.RESULT and course.hard_landing else (1.32 if mode == Mode.FLY else 1.20)
-	# Reset on scripted teleports only. Strafe/turn transitions never snap.
 	if snap or feet.distance_squared_to(_camera_anchor) > 64.0:
-		_follow_yaw = yaw
-		_camera_yaw_rate = 0.0
-		_look_idle = 0.0
-		_camera_pitch = 0.0
+		_view.reset(walker.body.rotation.y + PI)
 		_camera_anchor = feet
-		_camera_height = eye
 	else:
-		_look_idle = maxf(0.0,_look_idle-delta)
-		var player_looking := _can_look() and _look_idle > 0.0
-		# Keep a stable steering frame while walking. Only an intentional
-		# look can rotate it mid-step; follow can catch up once you stop.
-		var keep_walk_view := mode == Mode.WALK and not player_looking and not _move().is_zero_approx()
-		var aim_yaw := _orbit_yaw if player_looking else yaw
-		var limit := LOOK_TURN_SPEED if player_looking else CAMERA_TURN_SPEED
-		var accel := LOOK_ACCEL if player_looking else CAMERA_TURN_ACCEL
-		var error := angle_difference(_follow_yaw,aim_yaw)
-		var target_rate := clampf(error * (9.0 if player_looking else 3.2),-limit,limit)
-		_camera_yaw_rate = 0.0 if keep_walk_view else move_toward(_camera_yaw_rate,target_rate,accel*delta)
-		_camera_pitch = lerpf(_camera_pitch,_orbit_pitch if player_looking else 0.0,1.0-exp(-(9.0 if player_looking else 2.9)*delta))
-		var step := _camera_yaw_rate*delta
-		if signf(step) == signf(error) and absf(step) >= absf(error):
-			step = error
-			_camera_yaw_rate = 0.0
-		_follow_yaw = wrapf(_follow_yaw+step,-PI,PI)
 		_camera_anchor = feet if mode == Mode.FLY else _camera_anchor.lerp(feet,1.0-exp(-16.0*delta))
-		_camera_height = lerpf(_camera_height,eye,1.0-exp(-7.0*delta))
-	var forward := Vector3.BACK.rotated(Vector3.UP,_follow_yaw)
 	var pivot := _camera_anchor + Vector3.UP*1.42
-	var boom := (-forward*FOLLOW_DISTANCE + Vector3.UP*(.82+(_camera_height-1.20)*1.8)).rotated(forward.cross(Vector3.UP),_camera_pitch)
-	# Keep the same horizontal steering distance. Rise above the pilot on
-	# approach so the landing spot stays in view during the braking pulse.
+	var boom := _view.boom(FOLLOW_DISTANCE)
+	# Help sight the landing pad until the pilot chooses a vertical angle.
 	var aim := 0.0
-	if mode == Mode.FLY:
+	if mode == Mode.FLY and not _view.pitched:
 		var clearance := maxf(0.0,course.position.y - maxf(0.0,ROOF.height_at(feet)))
 		aim = 1.25*smoothstep(0.0,10.0,clearance)
 		aim += 2.3*smoothstep(0.0,2.0,clearance)*smoothstep(1.0,6.0,-course.velocity.y)
@@ -647,8 +568,8 @@ func _camera(delta: float, snap := false) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var clear := 1.0 if hit.is_empty() else clampf((pivot.distance_to(hit.position)-.22)/boom.length(),0.0,1.0)
 	_boom_distance = clear if snap or clear < _boom_distance else lerpf(_boom_distance,clear,1.0-exp(-8.0*delta))
-	camera.global_position = pivot+boom*_boom_distance
-	camera.look_at(_camera_anchor + Vector3.UP*_camera_height + forward*.68)
+	var view := _view.view_basis() * Basis(Vector3.RIGHT,-atan2(_tilt,FOLLOW_DISTANCE+.68))
+	camera.global_transform = Transform3D(view,pivot+boom*_boom_distance)
 
 func _interact() -> void:
 	if mode != Mode.WALK or coach.panel.visible or celebration.active:
@@ -808,7 +729,6 @@ func _launch_free() -> void:
 	circuit.launch()
 	mode = Mode.FLY
 	gear.show()
-	_lock_flight_camera()
 
 func _prepare(index: int) -> void:
 	if not glider.licensed or not progress.can_try(index) or (progress.licensed and not _own_pack):
@@ -945,10 +865,10 @@ func _refresh() -> void:
 		elif _near(COACH,2.6): act.text = "Talk to instructor"
 		elif not _wing_option.is_empty(): act.text = "Launch glider"
 		else: act.text = "Training info"
-		if pad.device >= 0: act.text += " (X)"
-		elif not _touch_seen: act.text += " (E)"
+		if _view.pad_hint: act.text += " (X)"
+		elif not _view.touch_hint: act.text += " (E)"
 	back.visible = not dialogue and (flying or mode == Mode.GLIDE)
-	back.text = "Stop (B)" if pad.device >= 0 else ("Stop" if _touch_seen else "Stop (Esc)")
+	back.text = "Stop (B)" if _view.pad_hint else ("Stop" if _view.touch_hint or _view.captured() else "Stop (Esc)")
 	stick.visible = _touch_seen and not dialogue and mode in [Mode.WALK,Mode.FLY,Mode.READY,Mode.GLIDE] and not celebration.active
 	look_stick.visible = stick.visible and _can_look()
 	boost_button.visible = not dialogue and not celebration.active and (flying or mode == Mode.WALK and _can_free_launch()) and _touch_seen
@@ -956,8 +876,8 @@ func _refresh() -> void:
 	if not instruments.visible or not flying or (course.lesson == 0 and course.peak < 2.0): bearing.hide()
 	if not instruments.visible: return
 	_fuel_row.visible = flying
-	if not flying: guidance.hide()
-	var boost := "A" if pad.device >= 0 else ("Boost" if _touch_seen else "Space")
+	if not flying and mode != Mode.WALK: guidance.hide()
+	var boost := _view.boost_label()
 	if flying:
 		_flight_hints(boost)
 	else:
@@ -969,7 +889,23 @@ func _refresh() -> void:
 			Mode.GLIDE: hint.text = "Steer and pitch to find a level landing."
 			Mode.RIDING: hint.text = "Riding back to Skyhill…"
 			Mode.RESULT: hint.text = course.result
-			Mode.WALK: _walk_hints(boost)
+			Mode.WALK:
+				_walk_hints(boost)
+				if _view.pad_hint:
+					guidance.text = "Left stick to move   •   Right stick to look"
+				elif _view.captured():
+					guidance.text = "Esc or right-click to release the mouse"
+				elif _view.drag_only and not _view.touch_hint:
+					guidance.text = "Drag to look around"
+				elif not _view.touch_hint:
+					guidance.text = "WASD to move   •   Right-click or C to look"
+				else:
+					guidance.hide()
+					return
+				if _warning:
+					_warning = false
+					guidance.add_theme_color_override("font_color",Color("#bcebe6"))
+				guidance.show()
 
 func _set_heading(heading: String, airborne: bool) -> void:
 	if title.text != heading or airborne != _show_height:
@@ -1009,7 +945,7 @@ func _flight_hints(boost: String) -> void:
 		_fuel_label.text = "Fuel  %d%%" % percent
 	hint.text = _objective(i)
 	if mode == Mode.READY:
-		var steer := "Left stick" if pad.device >= 0 else ("Stick" if _touch_seen else "WASD")
+		var steer := "Left stick" if _view.pad_hint else ("Stick" if _view.touch_hint else "WASD")
 		guidance.text = "Hold %s to rise   •   %s to move" % [boost,steer]
 	elif braking:
 		guidance.text = "Brake! Tap " + boost + " to slow down."
@@ -1017,6 +953,8 @@ func _flight_hints(boost: String) -> void:
 		guidance.text = "Crosswind blowing right →"
 	elif course.velocity.y < -1.0:
 		guidance.text = "Descending  %.1f m/s" % -course.velocity.y
+	elif _view.drag_only and _view.hint == PILOT_LOOK.Device.KEYBOARD:
+		guidance.text = "Drag to look around"
 	else:
 		guidance.hide()
 		return

@@ -98,7 +98,7 @@ func run() -> void:
 		await frames(1)
 		if walker.global_position.y >= target.y+5.0: break
 	check(walker.global_position.y>target.y+4.0,"Climb above upper station under own thrust")
-	var frame: float = park._pack_view_yaw
+	var frame: float = park._view.yaw
 	var steer := Vector3.ZERO
 	for i in 350:
 		var error := (target-walker.global_position).slide(Vector3.UP)

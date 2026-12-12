@@ -57,30 +57,40 @@ func run() -> void:
 	axis(JOY_AXIS_RIGHT_X,.9)
 	await frames(34)
 	axis(JOY_AXIS_RIGHT_X,0.0)
-	check(park._manual_view and camera.global_position.distance_to(initial_view)>2 and start.distance_to(walker.global_position)<.15,"Right stick orbits without moving the walker")
+	check(park._view.aimed and camera.global_position.distance_to(initial_view)>2 and start.distance_to(walker.global_position)<.15,"Right stick orbits without moving the walker")
 	park._touch_seen = true
 	park._refresh_deck_hud()
 	await process_frame
-	var before_touch: float = park._look_yaw
+	var before_touch: float = park._view.yaw
 	var hotspot: Vector2 = park._look_control.get_global_rect().get_center()+Vector2(18,0)
 	touch(park,19,hotspot,true)
 	await frames(12)
 	touch(park,19,hotspot,false)
-	check(absf(angle_difference(before_touch,park._look_yaw))>.10 and park._look_finger<0,"Right touch stick orbits and releases separately")
+	check(absf(angle_difference(before_touch,park._view.yaw))>.10 and park._look_finger<0,"Right touch stick orbits and releases separately")
 	key(KEY_C,true)
 	key(KEY_C,false)
 	var mouse := InputEventMouseMotion.new()
 	mouse.screen_relative = Vector2(110,35)
 	mouse.device = 0
-	var before_mouse: float = park._look_yaw
+	var before_mouse: float = park._view.yaw
 	park._input(mouse)
-	check(park._mouse_look and absf(angle_difference(before_mouse,park._look_yaw))>.28,"Mouse orbit toggles and aims on foot")
+	check(park._view.captured() and absf(angle_difference(before_mouse,park._view.yaw))>.28,"Mouse orbit toggles and aims on foot")
 	await frames(8)
 	var takeoff := camera.global_position-walker.global_position
 	key(KEY_SPACE,true)
 	await frames(4)
-	check(park._pack_flying and not park._mouse_look and takeoff.distance_to(camera.global_position-walker.global_position)<.8,"Taking off from a manual orbit eases toward flight")
-	await frames(105)
+	check(park._pack_flying and park._view.captured() and takeoff.distance_to(camera.global_position-walker.global_position)<.8,"Takeoff preserves mouse capture and framing")
+	var launch_angle: float = park._view.yaw
+	axis(JOY_AXIS_RIGHT_X,1.0)
+	await frames(12)
+	axis(JOY_AXIS_RIGHT_X,0.0)
+	check(absf(angle_difference(launch_angle,park._view.yaw)+2.15*.2)<.04,"An airborne right-stick turn uses Town's rate")
+	park._input(mouse)
+	check(absf(angle_difference(launch_angle,park._view.yaw)+2.15*.2+.33)<.04,"Mouse continues aiming while boosting")
+	key(KEY_ESCAPE,true)
+	key(KEY_ESCAPE,false)
+	check(not park._view.captured() and park._pack_flying,"Esc releases the mouse without dropping the pack")
+	await frames(93)
 	var view_bias := camera.global_position-walker.global_position
 	await frames(18)
 	check(view_bias.distance_to(camera.global_position-walker.global_position)<.18,"Relative camera no longer lags behind vertical acceleration")

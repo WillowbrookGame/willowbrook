@@ -31,9 +31,18 @@ func swipe(index: int, at: Vector2, pressed: bool) -> void:
 	event.position = at
 	event.pressed = pressed
 	root.push_input(event,true)
-func mouse_look(offset: Vector2) -> void:
-	var event := InputEventMouseMotion.new()
+func mouse_button(code: MouseButton, down: bool) -> void:
+	var event := InputEventMouseButton.new()
 	event.device = 0
+	event.position = Vector2(500,300)
+	event.button_index = code
+	event.pressed = down
+	root.push_input(event,true)
+
+func mouse_look(offset: Vector2, mask := 0, device := 0) -> void:
+	var event := InputEventMouseMotion.new()
+	event.device = device
+	event.button_mask = mask
 	event.screen_relative = offset
 	root.push_input(event)
 func key(code: Key, down: bool) -> void:
@@ -232,6 +241,11 @@ func run() -> void:
 	academy.walker.global_position = academy.COACH+Vector3(1,.04,0)
 	tap(JOY_BUTTON_X)
 	check(academy.coach.panel.visible and not academy.instruments.visible,"Instructor dialogue replaces the flight panel")
+	mouse_button(MOUSE_BUTTON_RIGHT,true)
+	mouse_button(MOUSE_BUTTON_RIGHT,false)
+	key(KEY_C,true)
+	key(KEY_C,false)
+	check(not academy._view.captured(),"The instructor owns mouse presses while the menu is open")
 	tap(JOY_BUTTON_A)
 	check(academy.mode == academy.Mode.READY,"A accepts first lesson without firing its thrusters")
 	await wait_frames(10)
@@ -239,30 +253,50 @@ func run() -> void:
 	check(academy.instruments.visible and academy.guidance.text.contains("Hold A") and academy.hint.text.contains("2 m"),"Controller and height cues appear together")
 	check(academy.markers.find_children("*","Label3D",true,false).is_empty(),"The training ring has no label over the pilot")
 	var aligned: float = academy.walker.body.rotation.y
+	var view = academy._view
 	axis(1.0,JOY_AXIS_RIGHT_X)
-	await wait_frames(31)
+	await wait_frames(30)
 	axis(0.0,JOY_AXIS_RIGHT_X)
-	await wait_frames(21)
 	var held_angle: float = academy._follow_yaw
-	check(absf(angle_difference(aligned,held_angle)) > .70 and is_zero_approx(angle_difference(academy.walker.body.rotation.y,aligned)),"Right stick orbits the view without rotating the pilot")
-	await wait_frames(24)
-	check(academy._look_idle > 0.0 and absf(angle_difference(held_angle,academy._follow_yaw)) < .08,"Released look holds briefly instead of snapping back")
-	var prior_yaw: float = academy._follow_yaw
-	var biggest := 0.0
-	for frame in 124:
-		await wait_frames(1)
-		biggest = maxf(biggest,absf(angle_difference(prior_yaw,academy._follow_yaw)))
-		prior_yaw = academy._follow_yaw
-	check(biggest < deg_to_rad(1.20) and absf(angle_difference(aligned,prior_yaw)) < .06,"Released look eases behind the pilot at the slow follow rate")
-	key(KEY_C,true)
-	key(KEY_C,false)
+	check(absf(angle_difference(aligned,held_angle)+2.15*.5) < .04 and is_zero_approx(angle_difference(academy.walker.body.rotation.y,aligned)),"Right stick orbits at Town's yaw rate without rotating the pilot")
+	axis(-1.0,JOY_AXIS_RIGHT_Y)
+	await wait_frames(15)
+	axis(0.0,JOY_AXIS_RIGHT_Y)
+	var held_pitch: float = view.pitch
+	check(absf(held_pitch-(-.17+1.38*.25)) < .025,"Right stick up looks up at Town's pitch rate")
+	await wait_frames(150)
+	check(is_zero_approx(angle_difference(held_angle,academy._follow_yaw)) and is_equal_approx(held_pitch,view.pitch),"The released view stays put past the old recenter delay")
+	mouse_look(Vector2(100,100))
+	check(is_zero_approx(angle_difference(held_angle,academy._follow_yaw)),"Free cursor motion cannot turn the pilot")
+	mouse_button(MOUSE_BUTTON_RIGHT,true)
+	mouse_button(MOUSE_BUTTON_RIGHT,false)
 	mouse_look(Vector2(-240,-95))
-	await wait_frames(28)
-	check(academy._mouse_look and absf(angle_difference(aligned,academy._follow_yaw)) > .42 and academy._camera_pitch > .18,"Mouse look orbits and pitches independently")
+	mouse_look(Vector2(100,100),0,-1)
+	axis(.12,JOY_AXIS_RIGHT_X)
+	await wait_frames(2)
+	check(view.captured() and absf(angle_difference(held_angle,academy._follow_yaw)-.72)<.001 and is_equal_approx(view.pitch,held_pitch+.285),"Right-click uses Town's physical mouse sensitivity and ignores emulated mouse motion")
+	check(academy.guidance.text.contains("Hold Space"),"Mouse use switches hints back even with controller drift")
+	axis(0.0,JOY_AXIS_RIGHT_X)
+	mouse_look(Vector2(0,900))
+	check(is_equal_approx(view.pitch,-1.05),"Downward pitch has Town's limit")
+	mouse_look(Vector2(0,-900))
+	await wait_frames(2)
+	check(is_equal_approx(view.pitch,.65) and academy.camera.global_basis.is_equal_approx(view.view_basis()),"The view reaches Town's upward limit independently of the boom")
+	key(KEY_ESCAPE,true)
+	key(KEY_ESCAPE,false)
+	check(not view.captured() and academy.mode == academy.Mode.READY,"Escape releases the cursor first")
 	key(KEY_C,true)
 	key(KEY_C,false)
-	check(not academy._mouse_look,"Camera shortcut releases the mouse without ending flight")
-	await wait_frames(184)
+	view._on_lock_denied([])
+	var before_drag: float = view.yaw
+	mouse_look(Vector2(80,0))
+	check(view.drag_only and not view.captured() and is_equal_approx(view.yaw,before_drag),"A browser refusing lock leaves a free cursor")
+	mouse_button(MOUSE_BUTTON_LEFT,true)
+	mouse_look(Vector2(80,0),MOUSE_BUTTON_MASK_LEFT)
+	mouse_button(MOUSE_BUTTON_LEFT,false)
+	mouse_look(Vector2(80,0))
+	check(absf(angle_difference(before_drag,view.yaw)+.24)<.001,"Only a held drag turns the view after a web capture error")
+	academy._camera(0.0,true)
 	swipe(55,Vector2(250,130),true)
 	swipe(55,Vector2(250,130),false)
 	await wait_frames(2)
@@ -274,7 +308,9 @@ func run() -> void:
 	await wait_frames(36)
 	swipe(56,look_center,false)
 	check(academy._look_touch_id == -1 and absf(angle_difference(aligned,academy._follow_yaw)) > .32,"Touch stick moves the camera and releases cleanly")
-	await wait_frames(183)
+	academy._camera(0.0,true)
+	key(KEY_C,true)
+	key(KEY_C,false)
 	var takeoff_boom: Vector3 = (academy.camera.global_position-academy.walker.global_position).slide(Vector3.UP)
 	check(takeoff_boom.length() > 3.8 and takeoff_boom.length() < 4.3,"Flight starts at walking-camera distance")
 	button(JOY_BUTTON_A,true)
@@ -289,24 +325,30 @@ func run() -> void:
 		largest_camera_step = maxf(largest_camera_step,absf(angle_difference(camera_yaw,academy._follow_yaw)))
 		heading = academy.walker.body.rotation.y
 		camera_yaw = academy._follow_yaw
+	check(view.captured() and academy.look_stick.visible and academy.mode == academy.Mode.FLY,"Takeoff keeps the current mouse and touch look controls")
+	var before_turn: Vector2 = academy._world_move()
 	axis(1.0,JOY_AXIS_RIGHT_X)
-	key(KEY_C,true)
-	key(KEY_C,false)
-	swipe(57,look_center,true)
-	swipe(57,look_center,false)
 	await wait_frames(6)
 	axis(0.0,JOY_AXIS_RIGHT_X)
-	check(academy._look_idle == 0.0 and not academy._mouse_look and not academy.look_stick.visible,"Airborne right stick, mouse and touch cannot orbit the camera")
+	var turned: Vector2 = academy._world_move()
+	check(absf(before_turn.angle_to(turned)-2.15*6*DT)<.04,"Right stick turns held left-stick steering in the air without a neutral reset")
+	mouse_look(Vector2(-120,20))
+	check(absf(turned.angle_to(academy._world_move())+.36)<.001,"Mouse look steers a held direction in flight")
+	mouse_button(MOUSE_BUTTON_RIGHT,true)
+	mouse_button(MOUSE_BUTTON_RIGHT,false)
+	check(not view.captured() and academy.mode == academy.Mode.FLY,"Right-click unlocks during a flight")
+	key(KEY_C,true)
+	key(KEY_C,false)
 	var height: float = academy.course.position.y
 	check(height > .65 and academy.course.position.x > 1.0 and academy.course.fuel < 1.0,"Holding A boosts while analog stick steers")
 	check(largest_body_step > .005 and largest_body_step < deg_to_rad(2.0),"A hard stick turn animates the pilot without snapping 90 degrees")
-	check(largest_camera_step > .004 and largest_camera_step < deg_to_rad(1.20),"Camera follows the turn at a comfortable capped rate")
+	check(is_zero_approx(largest_camera_step),"Strafing never turns the view behind the pilot")
 	check(absf(angle_difference(heading,PI)) < deg_to_rad(63.0),"A 90 degree turn takes more than half a second")
 	var follow_boom: Vector3 = (academy.camera.global_position-academy.walker.global_position).slide(Vector3.UP)
 	check(follow_boom.length() < 4.5,"Turning does not zoom the camera out")
 	academy._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await wait_frames(10)
-	check(is_equal_approx(academy.course.position.y,height) and not academy._pad_boost,"Focus loss freezes flight and clears held boost")
+	check(is_equal_approx(academy.course.position.y,height) and not academy._pad_boost and not view.captured(),"Focus loss freezes flight, releases the mouse and clears held boost")
 	academy._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	button(JOY_BUTTON_A,false)
 	axis(0)
@@ -316,7 +358,7 @@ func run() -> void:
 		if academy.coach.panel.visible: break
 		await wait_frames(1)
 	check(academy.coach.panel.visible,"Failed attempt returns to the instructor")
-	check(academy._can_look(),"Ground camera look is unlocked again after landing")
+	check(not academy._can_look(),"The result dialogue blocks camera input after landing")
 	tap(JOY_BUTTON_A)
 	key(KEY_SPACE,true)
 	await wait_frames(49)
@@ -529,5 +571,5 @@ func run() -> void:
 		if is_instance_valid(current_scene) and current_scene != park: break
 		await wait_frames(1)
 	check(is_instance_valid(current_scene) and current_scene.scene_file_path == LINK.TOWN,"Return to Town completes in one game session")
-	if failures == 0: print("PASS Jetpack Academy: six physics routes, two-way docking and arrival, ground-only camera look, controller gate/menu/steering/boost, focus, keyboard, saving, celebration, and round trip")
+	if failures == 0: print("PASS Jetpack Academy: six physics routes, two-way docking and arrival, Town mouse and stick look on foot and in flight, controller gate/menu/steering/boost, focus, keyboard, saving, celebration, and round trip")
 	quit(failures)
