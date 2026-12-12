@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="288" viewBox="0 0 1000 240" fill-rule="evenodd">
+ <defs>
+  <path id="W" d="M0 0H25L32 62L44 15H63L75 62L82 0H107L90 100H63L53 61L43 100H16Z"/>
+  <path id="I" d="M0 0H26V100H0Z"/>
+  <path id="L" d="M0 0H27V76H63V100H0Z"/>
+  <path id="O" d="M16 0H65L80 15V85L65 100H16L0 85V15ZM27 23V77H53V23Z"/>
+  <path id="B" d="M0 0H65L78 13V40L68 50L80 60V87L67 100H0ZM26 20V40H52V20ZM26 60V80H53V60Z"/>
+  <path id="R" d="M0 0H65L79 14V53L65 66L83 100H53L38 68H27V100H0ZM27 22V46H52V22Z"/>
+  <path id="K" d="M0 0H27V37L52 0H83L49 48L84 100H51L27 61V100H0Z"/>
+  <path id="S" d="M15 0H80V23H27V38H66L80 52V85L65 100H0V77H53V61H14L0 47V15Z"/>
+  <path id="A" d="M19 0H68L88 100H60L57 81H30L27 100H0ZM43 17L34 60H53Z"/>
+  <path id="T" d="M0 0H80V24H54V100H26V24H0Z"/>
+  <path id="E" d="M0 0H73V22H26V39H66V60H26V78H73V100H0Z"/>
+  <path id="P" d="M0 0H65L79 14V57L66 70H27V100H0ZM27 22V48H52V22Z"/>
+  <g id="name">
+   <use xlink:href="#S"/><use xlink:href="#K" x="91"/><use xlink:href="#A" x="181"/>
+   <use xlink:href="#T" x="265"/><use xlink:href="#E" x="355"/>
+   <use xlink:href="#P" x="476"/><use xlink:href="#A" x="554"/><use xlink:href="#R" x="651"/><use xlink:href="#K" x="744"/>
+  </g>
+ </defs>
+ <g fill="#ffbe40" transform="translate(237 17) scale(.56 .53) skewX(-9)">
+  <use xlink:href="#W"/><use xlink:href="#I" x="119"/><use xlink:href="#L" x="160"/><use xlink:href="#L" x="233"/>
+  <use xlink:href="#O" x="306"/><use xlink:href="#W" x="398"/><use xlink:href="#B" x="518"/>
+  <use xlink:href="#R" x="611"/><use xlink:href="#O" x="704"/><use xlink:href="#O" x="796"/><use xlink:href="#K" x="888"/>
+ </g>
+ <path fill="#63d9c4" d="M45 32H208L202 44H67ZM90 53H200L196 63H111ZM810 32H968L945 44H805ZM802 53H915L895 63H798Z"/>
+ <use xlink:href="#name" transform="translate(49 98) scale(1.12 1.26) skewX(-9)" fill="#e75234"/>
+ <use xlink:href="#name" transform="translate(47 86) scale(1.12 1.26) skewX(-9)" fill="#fff6d8"/>
+</svg>

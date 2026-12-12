@@ -1,5 +1,6 @@
 extends Node3D
-## Standalone desktop walkthrough for F6. The editable layout has no preview code.
+## Playable park shared by Town visits and the standalone F6 walkthrough.
+const PARK_ART := preload("res://game/skatepark/art/park_art.gd")
 const VISIT := preload("res://game/skatepark/skate_park_visit.gd")
 const QUEST := preload("res://game/skatepark/skate_quest.gd")
 const GAMEPAD := preload("res://game/gamepad_state.gd")
@@ -58,12 +59,18 @@ var _grind_meter: GRIND_METER
 var _pending_skate_yaw := 0.0
 var skate := SKATE_MOTION.new()
 var rider: Node3D
+var _previous_msaa: Viewport.MSAA
 var _camera_orbit := SKATE_CAMERA.new()
 var _camera_follow := SKATE_CAMERA.FollowYaw.new()
 @onready var trick_notice: Label = $PreviewHUD/TrickNotice
 @onready var controls: Label = $PreviewHUD/Banner/Controls
 
 func _ready() -> void:
+	_previous_msaa = get_viewport().msaa_3d
+	if OS.has_feature("pc") and _previous_msaa < Viewport.MSAA_4X:
+		get_viewport().msaa_3d = Viewport.MSAA_4X
+	PARK_ART.apply(self)
+	_camera_orbit.path_end = $SkateParkLayout/Boundary/PreviewPathEnd.get_rid()
 	_gamepad.follow_connected()
 	Input.joy_connection_changed.connect(_on_pad_connection)
 	get_window().focus_exited.connect(_suspend_pad)
@@ -75,9 +82,13 @@ func _ready() -> void:
 	var style := "-----"
 	if get_tree().has_meta(QUEST.ENTER):
 		var account := get_node_or_null("/root/WillowbrookBrowserSession")
-		if is_instance_valid(account):
+		if OS.has_feature("web") and is_instance_valid(account):
 			character = AVATARS.sanitize(account.player_avatar_id())
-			style = str(account.wardrobe.get("style","-----"))
+			style = str(account.wardrobe.get("style", "-----"))
+		elif get_tree().has_meta("willowbrook_profile"):
+			var saved: Dictionary = get_tree().get_meta("willowbrook_profile").snapshot()
+			character = AVATARS.sanitize(saved.get("character", AVATARS.DEFAULT))
+			style = str(saved.get("wardrobe", {}).get("style", "-----"))
 	avatar = AVATARS.instantiate_player(character,AVATARS.Activity.LAND,style)
 	avatar.scale = Vector3.ONE * 2.8
 	avatar.rotation.y = PI
@@ -196,6 +207,8 @@ func _build_touch_tricks() -> void:
 	for i in names.size():
 		var button := Button.new()
 		button.text = names[i]
+		# Keep Shove and Melon within the 54 px slots between the sticks.
+		button.add_theme_font_size_override("font_size", 13)
 		button.focus_mode = Control.FOCUS_NONE
 		_touch_hud.add_child(button)
 		button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -434,6 +447,7 @@ func set_zone_modal(open: bool) -> void:
 		_release_look()
 
 func _exit_tree() -> void:
+	get_viewport().msaa_3d = _previous_msaa
 	if is_instance_valid(_presence):
 		_presence.suspend_zone_for(self)
 	_release_look()

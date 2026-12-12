@@ -10,9 +10,10 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	root.get_node("WillowbrookBrowserSession")._character = "female-b"
 	var path := "user://test_skate_permit_%d.cfg" % OS.get_process_id()
-	set_meta("willowbrook_profile", PROFILE.new(path))
+	var profile := PROFILE.new(path)
+	_check(profile.commit({"character":"female-b"}), "save the local rider selection")
+	set_meta("willowbrook_profile", profile)
 	var town := TOWN.instantiate()
 	root.add_child(town)
 	current_scene = town
@@ -32,6 +33,8 @@ func _run() -> void:
 	town._interact()
 	await scene_changed
 	var park: Node3D = current_scene
+	_check(park.avatar.get_meta("avatar_id") == "female-b" and park.rider.avatar_id == "female-b",
+		"walking and skating keep the Town character at the park")
 	park.player.global_position = Vector3(park.visit.npc.global_position.x, 0.16, park.visit.npc.global_position.z + 0.8)
 	await _wait(18)
 	park._interact()

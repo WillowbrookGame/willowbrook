@@ -28,6 +28,8 @@ func _run() -> void:
 	var park: Node3D = current_scene
 	await _wait()
 	_check(park.visit != null and not park.visit.has_board(), "can enter without a board")
+	_check(park.has_node("SkateParkLayout/Warmup/WayfinderFace/Wayfinder"), "Town loads the summer park")
+	_check(park.visit.npc.has_node("Riley") and park.visit.npc.has_node("NameTag"), "Riley is visible at the Board Shop")
 	park._build_touch_hud()
 	park._set_skating(true)
 	_check(not park.skating, "cannot skate before building a board")

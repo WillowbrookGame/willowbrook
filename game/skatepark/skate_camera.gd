@@ -24,6 +24,9 @@ class FollowYaw extends RefCounted:
 		var turn := error * (1.0 - exp(-RATE * weight * delta))
 		return wrapf(yaw + clampf(turn, -MAX_TURN * weight * delta, MAX_TURN * weight * delta), -PI, PI)
 
+# The invisible entrance boundary stops the rider. Let the camera back
+# past it so the arch fits in the frame at spawn.
+var path_end: RID
 var _shape := SphereShape3D.new()
 var _offset := Vector2.ZERO # Orbit yaw offset and extra elevation.
 var _distance := DISTANCE
@@ -41,7 +44,10 @@ func update(camera: Camera3D, pivot: Node3D, player: CharacterBody3D, extra_pitc
 	var origin := pivot.global_position
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _shape
-	query.exclude = [player.get_rid()]
+	var excluded: Array[RID] = [player.get_rid()]
+	if path_end.is_valid():
+		excluded.append(path_end)
+	query.exclude = excluded
 	query.transform = Transform3D(Basis.IDENTITY, origin)
 	var space := player.get_world_3d().direct_space_state
 	var direct := _direction(pivot, Vector2.ZERO)

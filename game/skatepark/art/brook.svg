@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="512" viewBox="0 0 1000 400">
+ <defs>
+  <path id="pine" d="M0 0L-31 77L-18 74L-47 130L-28 125L-59 176L-10 163V210H10V163L59 176L28 125L47 130L18 74L31 77Z"/>
+  <path id="cloud" d="M0 0L44 -7C49 -25 60 -29 84 -25C93 -78 163 -71 164 -29C187 -40 209 -31 216 -12L290 0Z"/>
+  <path id="star" d="M0 -31Q5 -4 24 0Q4 4 0 31Q-4 4 -24 0Q-4 -4 0 -31Z"/>
+  <g id="cluster"><use xlink:href="#pine"/><use xlink:href="#pine" transform="translate(68 62) scale(.78)"/><use xlink:href="#pine" transform="translate(-58 38) scale(.72)"/></g>
+ </defs>
+ <rect width="1000" height="400" fill="#229b9e"/>
+ <circle cx="479" cy="196" r="178" fill="#f36a3a"/>
+ <circle cx="479" cy="196" r="158" fill="#ff9736"/>
+ <circle cx="479" cy="196" r="135" fill="#ffcf4e"/>
+ <path fill="#ff9736" d="M310 143H650V151H310ZM310 167H650V180H310ZM310 195H650V217H310Z"/>
+ <g fill="#ffefc6">
+  <use xlink:href="#cloud" x="111" y="118"/><use xlink:href="#cloud" transform="translate(550 98) scale(.85)"/>
+  <use xlink:href="#star" x="100" y="63"/><use xlink:href="#star" transform="translate(281 34) scale(.6)"/>
+  <use xlink:href="#star" x="887" y="84"/>
+ </g>
+ <path fill="#13727d" d="M0 197L98 140L171 181L343 104L434 202L554 126L600 149L718 109L900 230H0Z"/>
+ <path fill="#164360" d="M0 90L237 228L393 120L496 220L655 76L839 241L1000 108V322H0Z"/>
+ <path fill="#fff2d3" d="M291 191L393 120L447 172L393 147L355 186L361 161ZM560 162L655 76L769 179L673 122L689 160L647 112L590 169L611 129Z"/>
+ <g fill="#125b67"><use xlink:href="#cluster" x="160" y="93"/><use xlink:href="#cluster" transform="translate(270 194) scale(.61)"/><use xlink:href="#cluster" x="794" y="110"/><use xlink:href="#cluster" x="955" y="12"/></g>
+ <path fill="#63d7bc" d="M0 219H1000V400H0Z"/>
+ <path fill="#fff6d4" d="M334 229H560L413 238H658L484 253H358L470 241ZM50 274L370 258L219 282ZM690 269L976 249V268Z"/>
+ <g fill="#132e4a"><use xlink:href="#cluster" transform="translate(45 20) scale(1.38)"/><use xlink:href="#cluster" transform="translate(915 58) scale(1.24)"/><path d="M0 229Q307 237 429 311L782 240L1000 205V400H0Z"/></g>
+ <path fill="#f96043" d="M0 355C280 491 603 106 1000 246V400H0Z"/>
+ <path fill="#ffbb33" d="M0 383C280 496 603 136 1000 263V400H0Z"/>
+ <path fill="#fff2c6" d="M126 400C433 354 618 167 1000 285V400Z"/>
+ <path fill="#19a49c" d="M178 400C494 330 682 180 1000 300V400Z"/>
+ <path fill="#123652" d="M0 306C264 209 369 449 702 318Q614 375 554 379Q816 343 1000 308V400H0Z"/>
+ <path fill="#60d4b6" d="M0 331C217 232 332 433 562 366C287 479 190 302 0 377Z"/>
+ <g fill="#fff2cd"><use xlink:href="#star" x="174" y="260"/><use xlink:href="#star" x="758" y="344"/><use xlink:href="#star" transform="translate(820 296) scale(.53)"/></g>
+</svg>

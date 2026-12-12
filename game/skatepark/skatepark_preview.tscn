@@ -17,8 +17,16 @@ sky_material = SubResource("SkyMaterial")
 background_mode = 2
 sky = SubResource("Sky")
 ambient_light_source = 2
-ambient_light_color = Color(0.84, 0.9, 1, 1)
-ambient_light_energy = 0.46
+ambient_light_color = Color(0.845, 0.902, 1, 1)
+ambient_light_energy = 0.565
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.72, 0.88, 0.97, 1)
+fog_depth_begin = 22.0
+fog_depth_end = 149.0
+fog_depth_curve = 1.1
+fog_density = 0.72
+fog_sky_affect = 0.015
 
 [sub_resource type="CapsuleShape3D" id="PlayerCapsule"]
 radius = 0.31
@@ -31,9 +39,11 @@ script = ExtResource("2")
 environment = SubResource("Env")
 
 [node name="AfternoonSun" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.86, -0.53, 0)
-light_color = Color(1, 0.93, 0.81, 1)
-light_energy = 0.68
+rotation = Vector3(-0.82, -0.72, 0)
+light_color = Color(1, 0.916, 0.805, 1)
+light_energy = 0.35
+light_specular = 0.15
+shadow_blur = 1.6
 shadow_enabled = true
 directional_shadow_max_distance = 65.0
 
