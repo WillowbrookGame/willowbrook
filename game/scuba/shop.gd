@@ -104,19 +104,26 @@ func _open_dialogue() -> void:
 	_panel.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var card := PanelContainer.new()
+	card.theme = preload("res://game/interiors/dialog_theme.gd").create()
 	center.add_child(card)
+	var inset := MarginContainer.new()
+	card.add_child(inset)
+	for edge in ["top","bottom","left","right"]:
+		inset.add_theme_constant_override("margin_" + edge,14)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size.x=295
 	box.add_theme_constant_override("separation",12)
-	card.add_child(box)
+	inset.add_child(box)
 	var talk := Label.new()
 	talk.text="Ready to explore the reef?"
+	talk.add_theme_color_override("font_color",Color("ffda88"))
 	talk.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	talk.add_theme_font_size_override("font_size",22)
 	box.add_child(talk)
 	var tip := Label.new()
 	tip.text = "Your free gear goes on as you dive.\nSwim near a fish and take a photo.\nReturn to the shop whenever you like."
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(tip)
 	var start := Button.new()
 	start.text="Go on a dive trip"
@@ -140,6 +147,7 @@ func _open_dialogue() -> void:
 		box.custom_minimum_size.x = minf(298.0,maxf(160.0,width - 30.0))*factor
 		box.add_theme_constant_override("separation",roundi(8*factor))
 		talk.add_theme_font_size_override("font_size",roundi(16*factor))
+		tip.add_theme_font_size_override("font_size",roundi(14*factor))
 		for button: Button in [start,book_btn,back]:
 			button.custom_minimum_size.y=44.0*factor
 			button.add_theme_font_size_override("font_size",roundi(15*factor))

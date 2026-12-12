@@ -504,7 +504,7 @@ func _process(_delta: float) -> void:
 	_update_zone_controls(blocked)
 	_refresh_prompt()
 	if jump_button != null:
-		jump_button.visible = not _hide_seeker_locked and not zone_modal and _zone_jump_active() and not _beach_is_sliding() and not _zone_local_actions_paused()
+		jump_button.visible = not changing and not _hide_seeker_locked and not zone_modal and _zone_jump_active() and not _beach_is_sliding() and not _zone_local_actions_paused()
 
 func _physics_process(delta: float) -> void:
 	var controller_look := Vector2.ZERO
@@ -868,6 +868,9 @@ func _take_ferry() -> void:
 		return
 	changing = true
 	ferry_crossing.begin(landing,player,arena_avatar)
+	for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,$WorldHUD/ZoneHelp]:
+		control.set_meta("before_ferry",control.visible)
+		control.hide()
 	_reset_input_context()
 	player.velocity = Vector3.ZERO
 	player.movement_locked = true
@@ -880,6 +883,8 @@ func _finish_ferry() -> void:
 	_change_zone(TOWN if beach else BEACH,"beach_town_return" if beach else "")
 	if not changing:
 		ferry_crossing.restore_pose(player,arena_avatar)
+		for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,$WorldHUD/ZoneHelp]:
+			control.visible = control.get_meta("before_ferry",false)
 		if fishing_ui != null:
 			fishing_ui.set_actions_suspended(false)
 		ferry_crossing.dismiss_card()

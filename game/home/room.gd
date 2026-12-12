@@ -40,7 +40,6 @@ func _near_exit() -> bool:
 	return absf(player.position.x)<1.25 and player.position.z>=4.0
 
 func _build_furniture_editor(p: Dictionary) -> void:
-	_style_editor()
 	var old_key := _editor_key
 	var old_at := _edit_at
 	var old_turn := _edit_turn
@@ -116,27 +115,6 @@ func _build_furniture_editor(p: Dictionary) -> void:
 		if _furniture_key(row) == old_key: kept = option
 	var option := kept if kept >= 0 else maxi(0, first_packed)
 	_choose_furniture(option, preserve and kept >= 0, old_at, old_turn)
-
-
-func _style_editor() -> void:
-	if _room_window.theme != null: return
-	var theme_ := Theme.new()
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = Color("174743")
-	paper.set_corner_radius_all(18)
-	theme_.set_stylebox("panel","PanelContainer",paper)
-	for kind in ["Button","OptionButton"]:
-		for state in ["normal","hover","pressed","disabled","focus"]:
-			var face := StyleBoxFlat.new()
-			face.set_corner_radius_all(10)
-			face.set_content_margin_all(7)
-			face.bg_color = {"normal":Color("29635a"),"hover":Color("387d6c"),"pressed":Color("337362"),"disabled":Color("37524f"),"focus":Color.TRANSPARENT}[state]
-			if state == "focus":
-				face.set_border_width_all(2)
-				face.border_color = Color("ffcc6b")
-			theme_.set_stylebox(state,kind,face)
-	_room_window.theme = theme_
-	heading.add_theme_color_override("font_color",Color("ffda88"))
 
 
 func _editor_button(parent: Control, title: String, callback: Callable) -> Button:

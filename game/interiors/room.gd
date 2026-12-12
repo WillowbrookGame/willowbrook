@@ -712,6 +712,7 @@ func _create_hud() -> void:
 	panel.mouse_filter=Control.MOUSE_FILTER_STOP
 	var window := PanelContainer.new()
 	_room_window = window
+	window.theme = preload("res://game/interiors/dialog_theme.gd").create()
 	window.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.add_child(window)
 	var margin := MarginContainer.new()
@@ -722,6 +723,7 @@ func _create_hud() -> void:
 	margin.add_child(column)
 	heading = Label.new()
 	heading.add_theme_font_size_override("font_size",24)
+	heading.add_theme_color_override("font_color",Color("ffda88"))
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(heading)
 	body = Label.new()

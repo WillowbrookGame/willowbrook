@@ -166,7 +166,7 @@ func _build_hud() -> void:
 	book_button=_button("Book")
 	book_button.name="BookButton"
 	book_button.pressed.connect(open_photo_book)
-	back.pressed.connect(return_to_shop)
+	back.pressed.connect(return_to_shop, CONNECT_DEFERRED)
 	rise.button_down.connect(func():_rise_held=true)
 	rise.button_up.connect(func():_rise_held=false)
 	sink.button_down.connect(func():_sink_held=true)
@@ -492,8 +492,8 @@ func _input(event: InputEvent) -> void:
 			if event.button_index==JOY_BUTTON_A:_pad_rise=event.pressed
 		if event is InputEventJoypadMotion and event.device==_pad.device and event.axis==JOY_AXIS_TRIGGER_RIGHT:
 			_pad_sink=event.axis_value>.42
-		if action=="interact":return_to_shop()
 		get_viewport().set_input_as_handled()
+		if action=="interact":return_to_shop.call_deferred()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _changing or _network_modal:return
