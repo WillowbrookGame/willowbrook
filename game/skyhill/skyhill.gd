@@ -151,6 +151,10 @@ func _ready() -> void:
 	var arrival := TOWN_LINK.take_arrival(get_tree())
 	_town_visit = not arrival.is_empty()
 	_avatar_id = arrival.get("avatar", AVATARS.DEFAULT)
+	# The standalone web playtest has no Town account. Only accept a roster name.
+	if OS.has_feature("web") and not _town_visit:
+		var pilot := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('pilot') || 'Aria'", true))
+		_avatar_id = AVATARS.ROSTER.data.get(pilot, AVATARS.ROSTER.data["Aria"])[0]
 	_style = arrival.get("style", "-----")
 	glider.mount_rider(_avatar_id, _style)
 	walker.equip(_avatar_id, _style)
