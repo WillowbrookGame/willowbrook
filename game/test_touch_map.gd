@@ -12,11 +12,11 @@ func tap(game: Node, index: int, point: Vector2, pressed := true) -> void:
 func drag(index: int, delta: Vector2) -> void:
 	var ev := InputEventScreenDrag.new()
 	ev.index=index
-	ev.position=Vector2(650,250)
+	ev.position=at(current_scene.camera_thumbstick)+delta
 	ev.relative=delta
 	ev.screen_relative=delta
 	root.push_input(ev,true)
-func at(button: Button) -> Vector2:
+func at(button: Control) -> Vector2:
 	return button.get_global_rect().get_center()
 func control_in(hud: Node, starts: String) -> Button:
 	for child: Node in hud.get_children():
@@ -26,18 +26,10 @@ func control_in(hud: Node, starts: String) -> Button:
 func spawn(scene: String) -> Node:
 	var game: Node = load("res://game/"+scene+".tscn").instantiate()
 	root.add_child(game)
+	current_scene = game
+	game.camera_thumbstick.show()
+	root.size_changed.emit()
 	return game
-func start_look(game: Node, index: int) -> void:
-	var stick: Control = game.camera_thumbstick
-	stick.show()
-	var center := stick.get_global_rect().get_center()
-	tap(game,index,center)
-	var ev := InputEventScreenDrag.new()
-	ev.index = index
-	ev.position = center + Vector2(32,0)
-	root.push_input(ev,true)
-	assert(game._touches.look_motion.x > 0)
-
 func _run() -> void:
 	set_meta("willowbrook_save_override","")
 	set_meta("fishing_save_override","")
@@ -47,11 +39,11 @@ func _run() -> void:
 	await process_frame
 	await physics_frame
 	var look_before: float = beach.look_yaw
-	start_look(beach,6)
+	tap(beach,6,at(beach.camera_thumbstick));drag(6,Vector2(25,0))
 	await physics_frame
 	await physics_frame
 	assert(not is_equal_approx(beach.look_yaw,look_before))
-	tap(beach,6,Vector2(630,205),false)
+	tap(beach,6,at(beach.camera_thumbstick),false)
 	tap(beach,6,at(beach.jump_button))
 	assert(beach.player.jump_buffer>0)
 	tap(beach,6,at(beach.jump_button),false)
@@ -93,17 +85,19 @@ func _run() -> void:
 	root.push_input(desktop_cast,true)
 	assert(not beach.fishing_ui.game.line.is_empty(),"desktop mouse still casts")
 	beach.fishing_ui.put_away()
-	start_look(beach,10)
+	tap(beach,10,at(beach.camera_thumbstick));drag(10,Vector2(18,0))
 	var prior: float=beach.look_yaw
 	beach.set_zone_modal(true)
 	beach.set_zone_modal(false)
 	drag(10,Vector2(18,0))
+	await physics_frame
 	assert(beach._touches.look_motion.is_zero_approx())
 	assert(is_equal_approx(beach.look_yaw,prior),"modal cancels old finger")
-	start_look(beach,11)
+	tap(beach,11,at(beach.camera_thumbstick));drag(11,Vector2(18,0))
 	prior=beach.look_yaw
 	beach.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	drag(11,Vector2(18,0))
+	await physics_frame
 	assert(beach._touches.look_motion.is_zero_approx())
 	assert(is_equal_approx(beach.look_yaw,prior),"focus loss cancels old finger")
 	var multiplayer:=control_in(beach.get_node("WorldHUD"),"Multiplayer")
@@ -119,8 +113,8 @@ func _run() -> void:
 	arena.arena_match.tick(arena.arena_match.COUNTDOWN_STEP * 3.0 + 0.05)
 	await process_frame
 	assert(arena.arena_match.is_playing())
-	start_look(arena,2)
-	prior=arena.look_yaw
+	tap(arena,2,at(arena.camera_thumbstick));drag(2,Vector2(21,0))
+	assert(arena._touches.look_motion.x > 0)
 	arena.arena_match.tick(arena.arena_match.SOLO_ROUND_LENGTH + 1.0)
 	assert(not arena.arena_match.is_playing())
 	await process_frame
@@ -128,7 +122,9 @@ func _run() -> void:
 	arena.arena_match.tick(arena.arena_match.COUNTDOWN_STEP * 3.0 + 0.05)
 	await process_frame
 	assert(arena.arena_match.is_playing())
+	prior=arena.look_yaw
 	drag(2,Vector2(30,0))
+	await physics_frame
 	assert(arena._touches.look_motion.is_zero_approx())
 	assert(is_equal_approx(arena.look_yaw,prior),"round end cancels old finger")
 	print("PASS real Godot scenes: Jump/E/Cast/Put Away/Multiplayer buttons, look, modal/focus recovery, and paintball round end.")

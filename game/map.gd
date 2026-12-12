@@ -145,7 +145,7 @@ func _ready() -> void:
 		_build_beach()
 	elif not indoor:
 		playground = PLAYGROUND.new()
-		_build_town()
+		_build_town(sky.environment, sun)
 	_build_player()
 	if indoor:
 		var path := _room_resource(room_id)
@@ -208,7 +208,7 @@ func _sync_town_home_exteriors() -> void:
 	pass
 
 
-func _build_town() -> void:
+func _build_town(_env: Environment, _sun: DirectionalLight3D) -> void:
 	pass
 
 

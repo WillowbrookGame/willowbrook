@@ -20,6 +20,7 @@ const STARLIGHT := preload("res://game/starlight/stage_performance.gd")
 var starlight: STARLIGHT
 const STREET_PROPS := preload("res://game/town_assets/street-props/town_street_props.gd")
 const GREEN_ART := preload("res://game/park/green_art/green_art.gd")
+const FESTIVAL := preload("res://game/town_assets/jubilee/festival.gd")
 const MOWING := preload("res://game/park/mowing_preview.gd")
 var mowing: MOWING
 const PARK_BENCHES := preload("res://game/park/public_benches.gd")
@@ -48,7 +49,8 @@ func _sync_town_home_exteriors() -> void:
 		_home_exterior_rows = rows.duplicate(true)
 		town_layout.set_home_exteriors(rows)
 
-func _build_town() -> void:
+func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
+	TOWN_WEATHER.dress_sky(env, sun)
 	door_position = TOWN_LAYOUT.ARENA_DOOR
 	var town := $TownLayout
 	playground.bind_layout(town)
@@ -68,12 +70,17 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	_ensure_starlight()
 	var scenery := $TownLayout/TownScenery as Node3D
 	GREEN_ART.apply_to(scenery.get_node("VillageGreen"), not STREET_PROPS.install(scenery))
+	var festival := FESTIVAL.new()
+	festival.name = "BalloonFestival"
+	add_child(festival)
+	festival.install(self, scenery)
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
 	if not OS.has_feature("web") or (account != null and account.has_method("park_mowing_action")):
 		mowing=MOWING.new()
 		mowing.name="ParkMowing"
 		add_child(mowing)
 		mowing.setup(self,hud,account if OS.has_feature("web") else null)
+	_limit_town_details(scenery)
 	park_benches=PARK_BENCHES.new()
 	park_benches.name="VillageGreenBenches"
 	add_child(park_benches)
@@ -98,6 +105,25 @@ func _build_town_features(hud: CanvasLayer) -> void:
 		vehicles.setup(self,player,arena_avatar,hud)
 		vehicles.dialog_opened.connect(_on_beach_dialog_opened)
 		vehicles.dialog_closed.connect(_on_beach_dialog_closed)
+
+
+# Distance-cull small decorative meshes in the renderer. Keep the building
+# shells, bench seats, activity prompts and every interaction anchor intact.
+func _limit_town_details(scenery: Node3D) -> void:
+	for pattern in ["Planter*", "RoadFacingMailbox_*"]:
+		for prop in scenery.get_node("ShopsAndLots").find_children(pattern, "Node3D", false, false):
+			_detail_range(prop, 37)
+	for bed in scenery.get_node("VillageGreen").find_children("BenchFlowerBed", "Node3D", true, false):
+		_detail_range(bed, 26)
+	if mowing != null:
+		_detail_range(mowing.mower, 25)
+		mowing.get_node("ParkGrassTufts").visibility_range_end = 30
+
+
+func _detail_range(prop: Node, distance: float) -> void:
+	for mesh: GeometryInstance3D in prop.find_children("*", "GeometryInstance3D", true, false):
+		mesh.visibility_range_end = distance
+		mesh.visibility_range_end_margin = 2.0
 
 
 func _neighborhood_gate_block() -> int:
@@ -298,6 +324,9 @@ func _ensure_nursery() -> void:
 	nursery.name = "NurseryPotting"
 	add_child(nursery)
 	nursery.setup(self)
+	for item in nursery.get_children():
+		if item is Node3D and item.name != "LittleNurseryBlender":
+			_detail_range(item, 27)
 
 func _ensure_starlight() -> void:
 	if is_instance_valid(starlight): return
