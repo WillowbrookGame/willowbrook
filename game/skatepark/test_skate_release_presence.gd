@@ -54,9 +54,11 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 		var viewport := root.get_visible_rect()
+		var rider_lane := Rect2(viewport.size * Vector2(.37,.30), viewport.size * Vector2(.26,.55))
 		_check(notice.text.contains("Talk to Riley"), "final reminder survives %s" % str(size))
 		_check(notice.get_combined_minimum_size().y <= notice.size.y, "checklist text fits in its notice")
 		for button: Button in buttons:
+			_check(not rider_lane.intersects(button.get_global_rect()), "%s stays out of the rider view at %s" % [button.text,size])
 			_check(viewport.encloses(button.get_global_rect()), "%s stays on screen at %s" % [button.text,size])
 			for other: Button in buttons:
 				if button != other:
