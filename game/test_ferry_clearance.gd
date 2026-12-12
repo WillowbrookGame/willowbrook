@@ -34,6 +34,11 @@ func _run() -> void:
 		if not _check_quay(world,dock):
 			quit(1)
 			return
+	# Let the real-time audio mixer finish the looping surf before shutdown.
+	current_scene.fishing_ui.wave_audio.stop()
+	if DisplayServer.get_name() == "headless": OS.delay_msec(100)
+	unload_current_scene()
+	await create_timer(.1).timeout
 	print("PASS: hull clearance at both moorings and through 150 fold/sail/settle poses; no ground collision or visible terrain clipping; quay prevents walking into berth.")
 	quit()
 

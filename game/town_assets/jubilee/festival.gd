@@ -35,7 +35,8 @@ func install(town: Node3D, scenery: Node3D) -> void:
 	_balloon_paint.emission = Color(.22, .22, .22)
 	_landscape(scenery)
 	_skyline()
-	for z in [.10, -30.3, 19.0]:
+	# Leave room for a car's outer corner to swing past the arcade intersection.
+	for z in [.10, -29.5, 19.0]:
 		var gateway := _piece("Garland", Vector3(0, 0, z))
 		for x in [-6.56, 6.56]:
 			_post(gateway, x, .115, 5.0)
@@ -109,14 +110,16 @@ func _landscape(scenery: Node3D) -> void:
 	turf.roughness = 1
 	ground.material_override = turf
 	for tree in [13, 14, 15, 18, 27, 31, 34, 38, 40, 41, 42, 43]:
-		var anchor := scenery.get_node("Trees/Tree_%d" % tree) as Node3D
+		var anchor := scenery.get_node_or_null("Trees/Tree_%d" % tree) as Node3D
+		# A designer can remove or rename one tree without losing the rest of the orchard.
+		if anchor == null or not anchor.has_node("Art"): continue
 		anchor.get_node("Art").hide()
 		if anchor.has_node("VillageGreenTree"):
 			anchor.get_node("VillageGreenTree").hide()
 		var fruit := _piece("Peach" if tree in [14, 27, 34, 38, 41, 43] else "Pear",
-			anchor.global_position, .82 + .09 * (tree % 4), tree*.74)
+			Vector3.ZERO, .82 + .09 * (tree % 4), tree*.74)
 		fruit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		fruit.reparent(anchor)
+		fruit.reparent(anchor, false)
 	# Plant the empty end of each home lot, opposite the driveway.
 	for side in [-1, 1]:
 		for row in [-1, 0, 1]:

@@ -2,7 +2,13 @@ extends SceneTree
 ## Use --fixed-fps 60. Optionally run windowed with -- --capture for user:// stills.
 const TOWN := preload("res://game/town.tscn")
 const MUSIC := preload("res://game/town_assets/jubilee/music_walk.gd")
+const WEATHER := preload("res://game/town_weather.gd")
 var errors := 0
+
+class WeatherFeed extends Node:
+	var state: Dictionary = {}
+	func outdoor_environment() -> Dictionary:
+		return state
 
 
 func _initialize() -> void:
@@ -38,6 +44,44 @@ func _photo(id: String) -> void:
 		return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://festival-" + id + ".png")
+
+
+func _check_turns(town: Node3D) -> void:
+	# Exercise the actual car in the live layout, including the festival props.
+	var car: CharacterBody3D = town.vehicles._make_vehicle(false, Vector3(0, .04, -36), 0, 0)
+	var hull := car.get_node("VehicleCollision").shape as BoxShape3D
+	var corner := atan2(hull.size.x, hull.size.z)
+	for x in [-6.56, 6.56]:
+		var edge := Vector3(x, .04, -32.41)
+		_check(town.vehicles.is_vehicle_ground(edge), "Arcade road edge should be drivable")
+		for yaw in [corner, -corner]:
+			var turn := Transform3D(Basis(Vector3.UP, yaw), edge)
+			_check(town.vehicles._clear_turn(car, turn), "Car caught on the garland at %s" % edge)
+	town.vehicles.parked.erase(car)
+	car.queue_free()
+
+
+func _check_weather(town: Node3D) -> void:
+	var weather := WEATHER.new()
+	var feed := WeatherFeed.new()
+	var badge := Label.new()
+	town.add_child(weather)
+	weather.add_child(feed)
+	weather.add_child(badge)
+	var env := town.get_world_3d().environment
+	var sun := town.find_children("*", "DirectionalLight3D", false, false).front() as DirectionalLight3D
+	var day := env.fog_light_color
+	var energy := sun.light_energy
+	weather.setup(env, sun, town.player, badge, feed)
+	feed.state = {"phase": .75, "weather": "rain"}
+	for step in 8: weather._process(.25)
+	_check(badge.visible and weather._rain.visible, "Weather feed must enable rain and the badge")
+	_check(env.fog_light_color != day and sun.light_energy < energy, "Evening sky must follow the clock")
+	feed.state = {}
+	weather._process(.25)
+	_check(not badge.visible and not weather._rain.visible, "Disconnect must clear rain and badge")
+	_check(env.fog_light_color == day and sun.light_energy == energy, "Disconnect must restore daylight")
+	weather.queue_free()
 
 
 func _run() -> void:
@@ -104,6 +148,8 @@ func _run() -> void:
 	player.position.x = 0
 	for frame in 3: await physics_frame
 	_check(walk._played == 1, "Replaying one note cannot fill the path")
+	_check_turns(town)
+	_check_weather(town)
 	for frame in 50: await physics_frame
 	# The dummy mixer runs on real time even under --fixed-fps.
 	for voice in walk._voices: voice.stop()
@@ -111,5 +157,5 @@ func _run() -> void:
 	unload_current_scene()
 	await create_timer(.2).timeout
 	_check(root.msaa_3d == prior, "Leaving Town must restore the viewport")
-	if errors == 0: print("PASS Town festival, eight keys, replay, input, camera and cleanup")
+	if errors == 0: print("PASS Town festival, eight keys, replay, input, camera, traffic, weather and cleanup")
 	quit(1 if errors else 0)
