@@ -13,6 +13,7 @@ const PUSH_CATCH := Vector3(0.225, ANKLE_ABOVE_SOLE, -0.045)
 const PUSH_FINISH := Vector3(0.225, ANKLE_ABOVE_SOLE, 0.455)
 @onready var _board: Node3D = BOARD.instantiate()
 var avatar_id := AVATARS.DEFAULT
+var style := "-----"
 var model: Node3D
 var skeleton: Skeleton3D
 var _head := -1
@@ -33,7 +34,7 @@ func _ready() -> void:
 	for key in ["FrontLeftWheel", "FrontRightWheel", "RearLeftWheel", "RearRightWheel"]:
 		_wheels.append(_board.get_node(key) as Node3D)
 	avatar_id = AVATARS.sanitize(avatar_id)
-	model = AVATARS.instantiate_player(avatar_id, AVATARS.Activity.SKATE)
+	model = AVATARS.instantiate_player(avatar_id, AVATARS.Activity.SKATE, style)
 	model.scale = Vector3.ONE * AVATAR_SCALE
 	model.rotation.y = PI / 2.0
 	model.position.y = 0.015

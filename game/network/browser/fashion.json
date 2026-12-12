@@ -1,0 +1,14 @@
+{
+  "names": ["Finn", "Kai", "Leo", "Mia", "Zoe", "June"],
+  "characters": ["male-c", "male-a", "male-e", "female-d", "female-a", "female-b"],
+  "roster": [["male-c","male-b","male-d","raider","soldier"],["male-a","male-f","alien","robot","worker"],["male-e","male-g","knight","zombie"],["female-d","female-e"],["female-a","female-c"],["female-b","female-f"]],
+  "defaults": ["00110","11020","22200","33000","41300","53030"],
+  "slots": ["Outfits","Shoes","Hats","Bags","Hair"],
+  "items": [
+    [["Trail jacket",5],["Team seven",5],["Overalls",6],["Daisy dress",8],["Hoodie",5],["Sailor suit",7]],
+    [["Canvas shoes",3],["Runners",3],["Hiking boots",4],["Bow sneakers",3]],
+    [["No hat",0],["Sun hat",3],["Ball cap",3],["Beanie",4]],
+    [["No bag",0],["Daypack",4],["Explorer",5],["Bear bag",6]],
+    [["Classic",0],["Alternate",0]]
+  ]
+}

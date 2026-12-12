@@ -1,6 +1,7 @@
 
 extends RefCounted
 ## Validate backend packets once, before they reach account views or the arcade relay.
+const WEAR := preload("res://game/avatars/wardrobe_mesh.gd")
 const JOB_DATA := preload("res://game/progression/web_tasks.json")
 const MAX_PACKET_BYTES := 1048576
 const MAX_BROWSER_CONNECTIONS := 64
@@ -51,7 +52,7 @@ static func _alias_row(v: Variant) -> bool:
 
 
 static func _pose(v: Variant) -> bool:
-	return v is Dictionary and v.get("zone") in ZONES and _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-240,240) and _num(v.get("y"),-22 if v.get("zone") == "reef" else -10,25) and _num(v.get("z"),-240,240) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
+	return v is Dictionary and v.get("zone") in ZONES and _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-240,240) and _num(v.get("y"),-22 if v.get("zone") == "reef" else -10,25) and _num(v.get("z"),-240,240) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
@@ -170,7 +171,7 @@ static func _fish_shadow(v: Variant) -> bool:
 static func _home_scene(v: Variant) -> bool:
 	if not v is Dictionary or v.get("variant") not in ["starter","cottage","family"] or not v.get("owner") is bool: return false
 	if not _rows(v.get("visitors"),MAX_BROWSER_CONNECTIONS-1,func(row):
-		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false
+		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and WEAR.valid(row.get("style","-----")) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false
 	if v.owner: return v.get("locked") is bool and not v.has("decor") and not v.has("petSpecies")
 	if v.has("petSpecies") and not _rows(v.petSpecies,48,func(kind): return kind is String and kind in PET_CATALOG.SPECIES): return false
 	return not v.has("locked") and _rows(v.get("decor"),20,func(row):
@@ -284,6 +285,10 @@ static func _skate_progress(v: Variant) -> bool:
 	return _whole(p.get("parts"), 0, 7) and _whole(p.get("tricks"), 0, 511) and p.get("board") in ["", "maple_starter"]
 
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and v.has("wardrobe"):
+		var w: Variant = v.wardrobe
+		if not w is Dictionary: return false
+		if w.get("unavailable") != true and not (_text(w.get("character"),16) and WEAR.valid(w.get("style")) and _whole(w.get("revision"),0,9007199254740991.0) and _rows(w.get("owned"),24,func(k): return _text(k,2))): return false
 	return v is Dictionary and _whole(v.get("stars"),0,9007199254740991.0) and _whole(v.get("serverTime"),0,9007199254740991.0) and _nullable_num(v.get("gardenLastTendedAt"),0,9007199254740991.0) and (not v.has("vehicleOffer") or (v.vehicleOffer is Dictionary and _whole(v.vehicleOffer.get("tier"),-1,2))) and _pet_payload(v) and (not v.has("furniture") or _furniture(v.furniture)) and (not v.has("yard") or _yard(v.yard)) and (not v.has("neighborQuests") or _neighbor_state(v.neighborQuests)) and (not v.has("classes") or _classes(v.classes,v.get("parkMowingWork",false)==true)) and (not v.has("fishing") or _fish_state(v.fishing)) and (not v.has("reefPhotos") or _reef_photo_ids(v.reefPhotos)) and (not v.has("skateQuest") or _skate_progress(v.skateQuest)) and (not v.has("starlightRhythm") or v.starlightRhythm is bool) and (not v.has("parkMowingWork") or v.parkMowingWork is bool) and (not v.has("bankCoinWork") or v.bankCoinWork is bool) and (not v.has("libraryShelving") or v.libraryShelving is bool) and (not v.has("salonStyling") or v.salonStyling is bool) and (not v.has("nurseryPotting") or v.nurseryPotting is bool) and _job_state(v.get("jobs")) and _hunt_state(v.get("scavenger")) and _rows(v.get("scavengerLeaderboard"),50,func(r): return _rank(r,"durationMs"))
 
 
@@ -338,6 +343,7 @@ static func _pb_xyz(v: Variant) -> bool:
 	return v is Array and v.size()==3 and v.all(func(n):return _num(n,-75,75))
 
 static func _pb_pose(v: Variant) -> bool:
+	if v is Dictionary and not WEAR.valid(v.get("style","-----")): return false
 	return v is Dictionary and _pb_slot(v.get("slot")) and _text(v.get("alias"),32) and v.get("bot") is bool and v.get("connected") is bool and _pb_xyz(v.get("position")) and _num(v.get("yaw"),-7,7) and v.get("moving") is bool and v.get("grounded") is bool and _whole(v.get("points"),0,4000)
 
 static func _pb_rank(v: Variant) -> bool:
@@ -407,7 +413,7 @@ static func valid(message: Variant) -> bool:
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
+			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"voice":

@@ -426,7 +426,8 @@ func _draw_ghosts(delta: float) -> void:
 	for id: int in rows:
 		var row: Dictionary = rows[id]
 		var character := AVATAR_CATALOG.sanitize(row.get("character"))
-		if _ghosts.has(id) and _ghosts[id].character != character:
+		var style := str(row.get("style","-----"))
+		if _ghosts.has(id) and (_ghosts[id].character != character or _ghosts[id].style != style):
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
 		if not _ghosts.has(id):
@@ -434,7 +435,7 @@ func _draw_ghosts(delta: float) -> void:
 			_ghost_root.add_child(root)
 			root.global_position = row.position
 			root.rotation.y = row.yaw
-			var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate_player(character)
+			var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate_player(character,AVATAR_CATALOG.Activity.LAND,style)
 			root.add_child(model)
 			model.rotation.y = PI
 			model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
@@ -449,7 +450,7 @@ func _draw_ghosts(delta: float) -> void:
 			if zone == "reef":
 				model.rotation.y = 0.0 # Reef yaw already describes the +Z-facing avatar.
 				animation = DIVER_VIEW.fit(model)
-			_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"companion":null,"kind":""}
+			_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"companion":null,"kind":""}
 		var ghost: Node3D = _ghosts[id].node
 		var previous := ghost.global_position
 		if ghost.global_position.distance_to(row.position) > 8.0:

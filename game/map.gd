@@ -355,12 +355,18 @@ func _build_player() -> void:
 
 func _apply_player_avatar(character: Variant) -> void:
 	var id := AVATAR_CATALOG.sanitize(character)
+	var account := get_node_or_null("/root/WillowbrookBrowserSession")
+	var style := "-----"
+	if account != null and account.has_method("wardrobe_command"):
+		style = str(account.wardrobe.get("style","-----"))
+	elif not OS.has_feature("web") and profile != null:
+		style = str(profile.snapshot().get("wardrobe",{}).get("style","-----"))
 	if is_instance_valid(arena_avatar):
-		if arena_avatar.get_meta("avatar_id","") == id:
+		if arena_avatar.get_meta("avatar_id","") == id and arena_avatar.get_meta("style","-----") == style:
 			return
 		player.remove_child(arena_avatar)
 		arena_avatar.queue_free()
-	arena_avatar = AVATAR_CATALOG.instantiate_player(id)
+	arena_avatar = AVATAR_CATALOG.instantiate_player(id,AVATAR_CATALOG.Activity.LAND,style)
 	arena_avatar.name = "ArenaAvatar"
 	player.add_child(arena_avatar)
 	arena_avatar.rotation.y = PI
