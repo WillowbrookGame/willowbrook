@@ -353,10 +353,12 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 				if (escape && !gateOpen) window.WillowbrookArcade?.focusActive();
 			} else if (escape && !gateOpen) canvas.focus({preventScroll:true});
 		}
+		// During Town preparation the player is signed in, but chat stays hidden.
+		const canReceive = () => available && (!gateOpen || preparingTown);
 		function sync() {
 			root.hidden = !gameReady || gateOpen || !available || occluded;
-			if (!available || gateOpen) {
-				close(!gateOpen && gameReady);
+			if (!available || gateOpen) close(!gateOpen && gameReady);
+			if (!canReceive()) {
 				log.replaceChildren();
 				input.value = '';
 				note.textContent = '';
@@ -431,7 +433,7 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 				input.focus({preventScroll:true});
 			},
 			receive(from,text) {
-				if (!available || gateOpen || typeof from !== 'string' || typeof text !== 'string') return;
+				if (!canReceive() || typeof from !== 'string' || typeof text !== 'string') return;
 				const row = document.createElement('li');
 				const speaker = document.createElement('strong');
 				speaker.textContent = from + ': ';
