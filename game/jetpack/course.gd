@@ -25,6 +25,7 @@ const PAD_HOP_RADIUS := 2.60 # Includes the painted rim and a little room for th
 const PAD_HOP_CLEARANCE := .65
 const CEILING := 23.0
 const GRAVITY := 9.8
+const CROSSWIND := Vector2(1.5,0.0)
 const MAX_SAFE_SINK := 4.9
 const BRAKE_HINT_HEIGHT := 4.0
 
@@ -99,8 +100,8 @@ func step(delta: float, move: Vector2, burn: bool) -> void:
 	if thrusting:
 		fuel = maxf(0.0, fuel - delta / tank_seconds)
 	var speed := move.limit_length() * 8.6
-	var wind := 1.5 if in_crosswind() else 0.0
-	var lateral := Vector2(velocity.x,velocity.z).move_toward(speed + Vector2(wind,0), delta * (19.0 if not move.is_zero_approx() else 25.0))
+	var wind := CROSSWIND if in_crosswind() else Vector2.ZERO
+	var lateral := Vector2(velocity.x,velocity.z).move_toward(speed + wind, delta * (19.0 if not move.is_zero_approx() else 25.0))
 	velocity.x = lateral.x
 	velocity.z = lateral.y
 	velocity.y = clampf(velocity.y + (12.5 if thrusting else -GRAVITY) * delta, -7.9, 6.25)

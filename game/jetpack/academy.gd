@@ -39,6 +39,11 @@ const BODY_TURN_SPEED := deg_to_rad(112.0)
 const WALK_TURN_SPEED := deg_to_rad(540.0)
 const PILOT_LOOK := preload("res://game/skyhill/pilot_look.gd")
 const KNOCKDOWN_PAUSE := 1.48
+# Camera-space X points right and Z points back.
+const WIND_DIRECTIONS := [
+	"right", "back and right", "back", "back and left",
+	"left", "forward and left", "forward", "forward and right"
+]
 enum Mode { WALK, READY, FLY, RESULT, RIDING, GLIDE }
 
 var mode := Mode.WALK
@@ -950,7 +955,9 @@ func _flight_hints(boost: String) -> void:
 	elif braking:
 		guidance.text = "Brake! Tap " + boost + " to slow down."
 	elif course.in_crosswind():
-		guidance.text = "Crosswind blowing right →"
+		var wind := COURSE.CROSSWIND.rotated(_view.yaw)
+		var sector := roundi(wind.angle() * WIND_DIRECTIONS.size() / TAU)
+		guidance.text = "Crosswind blowing " + WIND_DIRECTIONS[wrapi(sector,0,WIND_DIRECTIONS.size())]
 	elif course.velocity.y < -1.0:
 		guidance.text = "Descending  %.1f m/s" % -course.velocity.y
 	elif _view.drag_only and _view.hint == PILOT_LOOK.Device.KEYBOARD:

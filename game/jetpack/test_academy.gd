@@ -95,6 +95,25 @@ func finish_flight(model: COURSE, i: int) -> void:
 			guide(model,Vector3(0,5,0),6.2)
 			guide(model,COURSE.HOME-Vector3.UP,3.1,true)
 
+func check_crosswind(academy: Node3D) -> void:
+	var model: COURSE = academy.course
+	model.position = Vector3(0,6,-25)
+	model.airborne = true
+	model.step(DT,Vector2.ZERO,false)
+	check(model.velocity.x > 0.0 and is_zero_approx(model.velocity.z),"Canyon wind pushes along world +X")
+	# Turn the view clockwise in eighth turns while the same gust is active.
+	for direction in ["right","forward and right","forward","forward and left","left","back and left","back","back and right"]:
+		academy._refresh()
+		check(academy.guidance.visible and academy.guidance.text == "Crosswind blowing " + direction,"Wind relative to the camera should blow " + direction)
+		academy._view.turn(Vector2(PI/4.0,0))
+	model.position = Vector3(0,2,-32.5)
+	model.velocity.y = -6.0
+	academy._refresh()
+	check(academy.guidance.text.begins_with("Brake!"),"Landing warning takes priority over the crosswind")
+	model.begin(4)
+	academy._refresh()
+	check(not academy.guidance.visible or not academy.guidance.text.contains("Crosswind"),"Leaving the gap clears the wind hint")
+
 # Fly the bonus course with the same throttle and steering inputs as the
 # lessons. A landing between stars must not reset the circuit or credit a repeat.
 func check_circuit(academy: Node3D) -> void:
@@ -414,6 +433,7 @@ func run() -> void:
 			academy._prepare(i)
 		check(academy.mode == academy.Mode.READY and academy.course.lesson == i,"Next trial is available in sequence")
 		academy.mode = academy.Mode.FLY
+		if i == 4: check_crosswind(academy)
 		finish_flight(academy.course,i)
 		await wait_frames(57)
 		check(academy.progress.passed == i+1,"Completed trial writes separate jetpack progress")
