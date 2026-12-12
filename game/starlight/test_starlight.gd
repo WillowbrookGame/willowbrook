@@ -58,6 +58,7 @@ func run() -> void:
 		push_error("Starlight preview was not mounted")
 		quit(1)
 		return
+	check(job.cue_lights.size() == 3 and job.cue_lights.all(func(light): return not light.is_visible_in_tree()),"Idle Town has no active stage lights")
 	check(town.profile.snapshot().work.is_empty() and town.profile.snapshot().work_completed.singing == 4,"Retire old active route without losing earnings/history")
 	var space := actor.get_world_3d().direct_space_state
 	var ignore: Array[RID] = [actor.get_rid()]
@@ -97,6 +98,7 @@ func run() -> void:
 	if not job.open:
 		quit(1)
 		return
+	check(job.cue_lights.all(func(light): return light.is_visible_in_tree() and light.light_energy > 0),"All stage lights come on for the performance")
 	key(KEY_J)
 	check(job.performance.hits == 0,"Early input cannot score")
 	for i in 8:
@@ -115,12 +117,18 @@ func run() -> void:
 			check(root.get_texture().get_image().save_png("user://starlight.png")==OK,"Capture rendered stage")
 			print("STARLIGHT_CAPTURE=",ProjectSettings.globalize_path("user://starlight.png"))
 	while not job.performance.finished: await process_frame
+	check(job.cue_lights.all(func(light): return not light.is_visible_in_tree()),"Results turn off the stage lights")
 	check(job.receipt and PROFILE.new(FILE).get_stars() == 21,"Five input types share scoring, 8 of 12 pays two Stars, and it survives reload")
 	pad(JOY_BUTTON_A)
+	check(job.cue_lights.all(func(light): return light.is_visible_in_tree()),"Replay restores the lights")
 	check(not job.performance.finished and job.performance.hits == 0,"Replay resets the song")
 	while not job.performance.finished: await process_frame
 	check(not job.receipt and PROFILE.new(FILE).get_stars() == 21,"Missed cues do not stop the song or pay")
+	pad(JOY_BUTTON_A)
+	check(job.cue_lights.all(func(light): return light.is_visible_in_tree()),"A new song starts lit")
 	key(KEY_ESCAPE)
+	await physics(10)
+	check(job.cue_lights.all(func(light): return not light.is_visible_in_tree()),"Leaving mid-song turns off the lights")
 	check(not job.open and not actor.movement_locked and root.get_camera_3d() == town.camera,"Esc restores the Town camera and controls")
 	if fails == 0: print("PASS Starlight: stage landing, solid sides, walk-on stairs, 12 rhythm cues, keyboard/touch/mouse/controller, replay, and saved Stars.")
 	quit(1 if fails else 0)

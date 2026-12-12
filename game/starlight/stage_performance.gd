@@ -52,7 +52,9 @@ func setup(host: Node3D) -> void:
 	for lane in 3:
 		var wash := OmniLight3D.new()
 		wash.light_color = COLORS[lane]
-		wash.light_energy = 0.0
+		# Even a zero-energy light can select omni-light shaders in WebGL.
+		# Keep the stage out of Town's lighting pass between performances.
+		wash.hide()
 		wash.omni_range = 4.6
 		wash.position = Vector3(51.8+lane*2.2,3.1,-49.5)
 		add_child(wash)
@@ -87,6 +89,8 @@ func start() -> void:
 
 func _play() -> void:
 	if not open: return
+	for wash in cue_lights:
+		wash.show()
 	performance = RHYTHM.new()
 	elapsed = 0.0
 	receipt = false
@@ -115,7 +119,7 @@ func close() -> void:
 	pending = ""
 	if account != null and not request_id.is_empty(): account.starlight_command("end",{"request":request_id})
 	music.stop()
-	for wash in cue_lights: wash.light_energy = 0.0
+	for wash in cue_lights: wash.hide()
 	hud.hide()
 	town.look_yaw = previous_yaw
 	town.player.rotation.y = previous_yaw
@@ -185,7 +189,7 @@ func _account_reply(reply: Dictionary) -> void:
 
 func _results(online_hits := -1, online_earned := -1) -> void:
 	heading.text = "Show complete!"
-	for light in cue_lights: light.light_energy = 0.0
+	for wash in cue_lights: wash.hide()
 	for lane in 3:
 		pads[lane].disabled = true
 		pads[lane].self_modulate = Color.WHITE

@@ -152,6 +152,9 @@ body {
 #status-splash[hidden], #status-retry[hidden], #loading-label[hidden] { display: none; }
 
 #status[hidden], #signin-card[hidden], #signin-card [hidden] { display: none !important; }
+#status.is-preparing { z-index: 2147483647; }
+/* Account widgets can mount while the first Town view is rendering. */
+#status.is-preparing ~ :is(#town-activity-launchers, #family-voice, #neighbor-quests-open, #hide-seek-invite) { visibility: hidden; }
 #status.is-signin { overflow-y: auto; padding: 18px; box-sizing: border-box; }
 #status.is-signin::after { background: linear-gradient(0deg,#15313280,transparent 70%); }
 #signin-card {
@@ -300,6 +303,7 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 	const feedback = document.getElementById('signin-feedback');
 	let gateOpen = false;
 	let waitingForResume = false;
+	let preparingTown = false;
 	let gameReady = false;
 	let gateCallbacks = null;
 
@@ -307,11 +311,13 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 		if (!gameReady) return;
 		const open = !!gateCallbacks && gateOpen;
 		const wasOpen = canvas.inert;
-		statusOverlay.classList.toggle('is-signin', open && !waitingForResume);
+		const loading = waitingForResume || preparingTown;
+		statusOverlay.classList.toggle('is-signin', open && !loading);
+		statusOverlay.classList.toggle('is-preparing', open && preparingTown);
 		statusOverlay.hidden = !open;
-		signInCard.hidden = !open || waitingForResume;
-		loadingLabel.hidden = !open || !waitingForResume;
-		if (waitingForResume) loadingLabel.textContent = 'Returning to Willowbrook';
+		signInCard.hidden = !open || loading;
+		loadingLabel.hidden = !open || !loading;
+		if (loading) loadingLabel.textContent = preparingTown ? 'Getting Town ready…' : 'Returning to Willowbrook';
 		if (open || document.getElementById("family-chat-box").hidden) canvas.inert = open;
 		familyChat.sync();
 		if (wasOpen && !open) {
@@ -450,7 +456,11 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 			gateCallbacks = {submit,resume,cancel};
 			return true;
 		},
-		setOpen(value) { gateOpen = value === true; showGate(); },
+		setOpen(value, preparing = false) {
+			gateOpen = value === true;
+			preparingTown = gateOpen && preparing === true;
+			showGate();
+		},
 		setStatus(message, busy, canResume, resuming) {
 			waitingForResume = resuming === true;
 			queueMicrotask(showGate);
