@@ -84,6 +84,10 @@ func _run() -> void:
 	_check(fishing.game.line.is_empty() and not fishing.splash_pending and fishing.game.equipped,"A live cast is canceled by recovery in the same physics frame")
 	await _frames(8)
 	_check(beach.beach_activities.slide_time<0.0 and player.is_physics_processing() and player.position.distance_to(Vector3(-46.05,.04,14.35))<.3,"Recovery doesn't override the slide's on-land exit")
+	_check(fishing.guide.visible and not fishing.guide._float, "Fishing returns to aim after water recovery and the slide")
+	beach.queue_free()
+	await process_frame
+	await create_timer(.2).timeout
 	print("Beach water recovery checks: ",failures," failures")
 	quit(failures)
 

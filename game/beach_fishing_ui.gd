@@ -17,6 +17,8 @@ const HELD_ROD_LENGTH := 1.65
 const CORK_GRIP := .075 # Fraction along the normalized pier rod, measured from the butt.
 const METER = preload("res://game/fishing_reel_meter.gd")
 const LANDING = preload("res://game/fishing_landing.gd")
+const GUIDE = preload("res://game/fishing_guide.gd")
+var guide: GUIDE
 var reel_hud: METER
 var landed: LANDING
 var _last_float := Vector3.ZERO
@@ -57,7 +59,6 @@ var player_animation: AnimationPlayer
 var shadow_nodes: Dictionary = {}
 var bobber: MeshInstance3D
 var aim_ring: MeshInstance3D
-var bite_cue: Label3D
 var actions_suspended := false
 var session_only := false
 var _aim_timer := 0.0
@@ -90,6 +91,8 @@ var cast_button: Button
 var put_away_button: Button
 var book_button: Button
 var photo_book: Control
+var _zone_help: Label
+var _zone_title: Label
 var stats: Label
 var sale_mode := false
 var note_time := 0.0
@@ -115,32 +118,23 @@ func setup(body: CharacterBody3D, scenery: Node3D, canvas: CanvasLayer, characte
 	held_rod = layout.make_rod(HELD_ROD_LENGTH)
 	add_child(held_rod)
 	held_rod.hide()
-	bobber = _shape(Color("#ff7245"),Vector3(0.14,0.14,0.14))
+	bobber = _shape(Color("#ff7245"),Vector3(.21,.27,.21))
 	bobber.hide()
 	add_child(bobber)
 	aim_ring = MeshInstance3D.new()
 	var ring := TorusMesh.new()
-	ring.inner_radius = .23
-	ring.outer_radius = .29
+	ring.inner_radius = .44
+	ring.outer_radius = .52
 	ring.rings = 16
 	ring.ring_segments = 6
 	aim_ring.mesh = ring
-	var aim_mat := _paint(Color("#cafbff80"))
+	var aim_mat := _paint(Color("#fff7c5cf"))
 	aim_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	aim_ring.material_override = aim_mat
 	aim_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	aim_ring.scale.y = .18
 	add_child(aim_ring)
 	aim_ring.hide()
-	bite_cue = Label3D.new()
-	bite_cue.text = "!"
-	bite_cue.font_size = 40
-	bite_cue.outline_size = 8
-	bite_cue.modulate = Color("#ffd875")
-	bite_cue.pixel_size = .012
-	bite_cue.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(bite_cue)
-	bite_cue.hide()
 	fishing_line = MeshInstance3D.new()
 	fishing_line.mesh = ImmediateMesh.new()
 	fishing_line.material_override = _paint(Color("#f6ead9"))
@@ -151,6 +145,8 @@ func setup(body: CharacterBody3D, scenery: Node3D, canvas: CanvasLayer, characte
 			use_fishing_account(account)
 	if _account == null:
 		game.start_population([], layout.is_water)
+	else:
+		game.set_water_validator(layout.is_water)
 	_build_water_effects()
 	_build_beach_audio()
 	_build_hud(canvas)
@@ -191,6 +187,9 @@ func _on_fishing_reply(message: Dictionary) -> void:
 	if not info.is_empty():
 		_note(info)
 	match op:
+		"equip":
+			if success:
+				_equip_hint()
 		"cast":
 			if success and not game.line.is_empty():
 				cast_audio.play()
@@ -307,7 +306,7 @@ func _sync_online_fishing(delta: float) -> void:
 			var heading := Vector3(float(fish.get("headingX",0)),0,float(fish.get("headingZ",-1)))
 			var id := String(fish.id).hash()
 			var target := Vector3(float(fish.x),0,float(fish.z))
-			game.population.append({"id":id,"position":previous.get(id,target),"target":target,"heading":heading,"size":float(fish.size)})
+			game.population.append({"id":id,"position":previous.get(id,target),"target":target,"reserved":fish.get("reserved",false) == true,"heading":heading,"size":float(fish.size)})
 	for entry: Dictionary in game.population:
 		entry.position = (entry.position as Vector3).lerp(entry.target,1.0-exp(-14.0*maxf(0.0,delta)))
 	if not _fishing_pending.is_empty() and Time.get_ticks_msec()-int(_fishing_pending.at) > 5500:
@@ -394,16 +393,20 @@ func interaction_prompt() -> String:
 		return "Talk to Marina"
 	return ""
 
+func _equip_hint() -> void:
+	_note("Turn with the right stick. Tap Cast." if HUD_FIT.touch_available() else "Click, F or RT to cast  |  R or B to put away")
+
 func try_interact() -> bool:
 	match interaction_prompt():
 		"Pick up fishing pole":
 			if _account != null:
 				_ask_fishing("equip")
 			else:
-				_note(game.equip_pole().get("text","Fishing pole equipped."))
+				game.equip_pole()
+				_equip_hint()
 		"Talk to Finn":
 			_face_customer("Finn")
-			_show_dialog("Finn", "Cast over a shadow. When the float dives, hook it! Hold to reel. When the fish fights and tension climbs, let go. Hold again once the line calms. Use the Reel button, left mouse, F, or RT. Marina buys fish at the snack shop.",false)
+			_show_dialog("Finn", "Look at a fish until the ring turns gold. Cast and wait for Hook now! Hold to reel, then let go when the fish pulls. Use the button, left mouse, F or RT. Marina buys fish at the snack shop.",false)
 		"Talk to Marina":
 			_face_customer("Marina")
 			_show_sale()
@@ -620,6 +623,7 @@ func set_actions_suspended(value: bool) -> void:
 		if book_button != null:
 			book_button.hide()
 		aim_ring.hide()
+		guide.hide()
 		_draw_line()
 
 
@@ -645,6 +649,8 @@ func put_away() -> bool:
 	held_rod.hide()
 	cast_button.hide()
 	put_away_button.hide()
+	guide.hide()
+	aim_ring.hide()
 	_draw_line()
 	_note("Fishing pole put away.")
 	return true
@@ -712,7 +718,6 @@ func tick(delta: float, show_avatar: bool) -> void:
 	var biting := phase == "bite"
 	if biting and not was_biting:
 		bite_audio.play()
-		_note("Bite! Hook it now!")
 	elif not biting and bite_audio.playing:
 		bite_audio.stop()
 	var wave_gain := _wave_volume(player.global_position.z)
@@ -729,24 +734,31 @@ func tick(delta: float, show_avatar: bool) -> void:
 		var fight := FISHING.fish_surges(int(game.line.reel.step))
 		_pull_kick = float(game.line.reel.tension)*(.9 if fight else .45)
 	stats.visible = not reeling and not is_instance_valid(landed)
-	status.visible = not reeling
-	status.position = stats.position if is_instance_valid(landed) else _note_position
+	var exploring := not game.equipped or actions_suspended
+	_zone_help.visible = exploring
+	_zone_title.visible = exploring
+	status.visible = game.line.is_empty() and not is_instance_valid(landed)
+	status.position = _note_position
 	held_rod.visible = game.equipped and show_avatar and not actions_suspended
 	cast_button.visible = game.equipped and not is_modal_open() and not actions_suspended
 	put_away_button.visible = cast_button.visible
 	if book_button != null:
-		book_button.visible = not is_modal_open() and not actions_suspended and not reeling
+		book_button.visible = not is_modal_open() and not actions_suspended and not reeling and not is_instance_valid(landed)
 		book_button.disabled = not _fishing_pending.is_empty() or reeling
+	var action := "Cast"
+	var tint := Color.WHITE
 	match phase:
-		"casting": cast_button.text = "Casting..."
-		"bite": cast_button.text = "Hook!"
+		"casting": action = "Casting..."
+		"bite":
+			action = "Hook now!"
+			tint = GUIDE.GOLD
 		"reeling":
-			cast_button.text = "Hold to Reel"
-			cast_button.modulate = Color("#ffd799") if winding else Color.WHITE
-		"idle": cast_button.text = "Cast"
-		_: cast_button.text = "Reel in"
-	if not reeling:
-		cast_button.modulate = Color.WHITE
+			action = reel_hud.prompt
+			tint = reel_hud.accent
+		"waiting","nibble": action = "Reel in" if game.line.empty else "Cancel cast"
+	if cast_button.text != action:
+		cast_button.text = action
+		cast_button.modulate = tint
 	if game.equipped and not actions_suspended:
 		skeleton.set_bone_pose_rotation(arm_index,arm_pose)
 		var flex := -.89 + _pull_kick*.38
@@ -764,16 +776,27 @@ func tick(delta: float, show_avatar: bool) -> void:
 			var arm := skeleton.get_bone_global_pose(arm_index)
 			held_rod.global_position = skeleton.to_global(arm*Vector3(-0.14,-0.005,0))
 	_aim_timer -= delta
-	if not cast_button.visible or not game.line.is_empty() or is_instance_valid(landed):
+	var camera := get_viewport().get_camera_3d()
+	var show_guide := cast_button.visible and not is_instance_valid(landed) and is_instance_valid(camera)
+	if not show_guide or not game.line.is_empty():
 		aim_ring.hide()
+		_aim_timer = 0.0
 	elif _aim_timer<=0.0:
 		_aim_timer = .10
-		var target := _aim_target(get_viewport().get_camera_3d())
+		var target := _aim_target(camera)
+		guide.aim(game,target,player.global_position,camera)
 		aim_ring.visible = target.is_finite()
 		if aim_ring.visible:
 			aim_ring.position = Vector3(target.x,WATER_Y+.018,target.z)
 	_sync_shadows()
 	_draw_line()
+	if show_guide:
+		var pin := aim_ring.position if aim_ring.visible else Vector3.INF
+		guide.sync(game,camera,bobber.position if bobber.visible else pin)
+	elif is_instance_valid(landed):
+		guide.visible = cast_button.visible
+	else:
+		guide.hide()
 
 func _sync_hold(winding: bool) -> void:
 	if game.phase()!="reeling" or not _fishing_pending.is_empty():
@@ -890,7 +913,6 @@ func _draw_line() -> void:
 	var mesh := fishing_line.mesh as ImmediateMesh
 	mesh.clear_surfaces()
 	bobber.visible = not game.line.is_empty()
-	bite_cue.hide()
 	for ripple: MeshInstance3D in ripples:
 		ripple.hide()
 	for drop: MeshInstance3D in droplets:
@@ -930,8 +952,6 @@ func _draw_line() -> void:
 			power = 0.48
 		elif phase == "bite":
 			bobber.position.y = WATER_Y - 0.16
-			bite_cue.position = Vector3(target.x,WATER_Y+.38,target.z)
-			bite_cue.show()
 			power = 1.25
 		elif phase == "reeling":
 			sag = .025
@@ -986,6 +1006,8 @@ func _label(value: String, font: int) -> Label:
 	return label
 
 func _build_hud(canvas: CanvasLayer) -> void:
+	_zone_help = canvas.get_node("ZoneHelp")
+	_zone_title = canvas.get_node("ZoneTitle")
 	stats = _label("",17)
 	canvas.add_child(stats)
 	stats.position = Vector2(18,93)
@@ -1018,6 +1040,8 @@ func _build_hud(canvas: CanvasLayer) -> void:
 	book_button.custom_minimum_size = Vector2(96,46)
 	book_button.pressed.connect(open_photo_book)
 	canvas.add_child(book_button)
+	guide = GUIDE.new()
+	canvas.add_child(guide)
 	reel_hud = METER.new()
 	canvas.add_child(reel_hud)
 	overlay = CenterContainer.new()
@@ -1076,7 +1100,7 @@ func _resize_fishing_hud() -> void:
 	var stats_h := maxf(26.0*s, stats_min.y)
 	stats.size = Vector2(maxf(stats_min.x, 120.0*s), stats_h)
 	for cue: Button in [cast_button,put_away_button,primary,secondary]:
-		cue.add_theme_font_size_override("font_size",roundi(16.0*s))
+		cue.add_theme_font_size_override("font_size",roundi((14.0 if cue == cast_button else 16.0)*s))
 	book_button.add_theme_font_size_override("font_size",roundi((14.0 if narrow or short else 15.0)*s))
 	var book_size := Vector2(96.0 if narrow else 108.0, 32.0 if short else 36.0)*s
 	var book_pos := stats.position + Vector2(0, stats_h + 4.0*s)
@@ -1091,6 +1115,7 @@ func _resize_fishing_hud() -> void:
 	status.size.x = view_size.x-24.0*s
 	HUD_FIT.right_button(cast_button,Vector2(112,46),58,s,true)
 	HUD_FIT.right_button(put_away_button,Vector2(96,46),112,s,true)
+	guide.fit(view_size,s)
 	reel_hud.fit(view_size,s)
 	if photo_book != null:
 		photo_book.resize_book()
@@ -1213,12 +1238,20 @@ func _show_catch(item: Dictionary, new_discovery: bool = false) -> void:
 	var prefix := "New!  " if new_discovery else ""
 	_note("%s%s   |   Worth %s" % [prefix,item.name,_stars_text(item.value)])
 	note_time = LANDING.DISPLAY
+	if is_instance_valid(landed):
+		var path := THUMB_PATH + String(item.id) + ".png"
+		var thumb := load(path) as Texture2D if ResourceLoader.exists(path) else null
+		var caption := "New in Fish Book" if new_discovery else "In your bag"
+		guide.show_catch(item.name,caption + "  •  " + _stars_text(item.value),thumb)
 
 
 func _finish_landing() -> void:
 	if is_instance_valid(landed):
 		landed.hide()
 		landed.queue_free()
+		guide.clear_catch()
+		status.text = ""
+		note_time = 0
 	landed = null
 	_pull_kick = 0.0
 

@@ -20,7 +20,9 @@ function advanceReel(r,now){
 }
 const holds=[ [20.15,22.85,-9.25,-4.75],[41.4,44.6,-9.8,-4.2] ];
 const buildings=[[-29.4,-20.6,4.5,11.5],[21.85,27.15,6.8,11.2],[-23.9,-14.1,30.2,37],[-48,-38,4.4,13.6]];
-const spots=[...[-52,-44,-36,-28,-20,-12,12,20,44,52].map(x=>({x,z:-3})),...[-4,-12,-20,-28].flatMap(z=>[{x:-5,z},{x:5,z}]),{x:25,z:-4},{x:39,z:-4},{x:23.5,z:-10},{x:40.5,z:-10}];
+// Keep one ordinary fish within casting distance of the loaner on a fresh beach.
+const pierPool={x:5,z:-11};
+const spots=[...[-52,-44,-36,-28,-20,-12,12,20,44,52].map(x=>({x,z:-3})),...[-4,-12,-20,-28].flatMap(z=>[{x:-5,z},z===-12?pierPool:{x:5,z}]),{x:25,z:-4},{x:39,z:-4},{x:23.5,z:-10},{x:40.5,z:-10}];
 const within=(p,[x1,x2,z1,z2])=>p.x>=x1&&p.x<=x2&&p.z>=z1&&p.z<=z2;
 const boat=p=>holds.some(r=>within(p,r));
 const dock=p=>(Math.abs(p.x)<=2.2&&p.z>=-23)||(Math.abs(p.x)<=3.25&&p.z>=-35&&p.z<=-23)||(Math.abs(p.x-32)<=2.2&&p.z>=-11)||(Math.abs(p.x-32)<=7&&p.z>=-11.45&&p.z<=-6);
@@ -65,9 +67,9 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
  function spawn(){
   const candidates=spots.filter(s=>water(s)&&![...fish.values()].some(f=>d(s,f)<7)&&![...lines.values()].some(l=>d(s,l)<=10));
   if(!candidates.length)return false;
-  const point=candidates[Math.floor(random()*candidates.length)];
+  const point=fish.size===1&&candidates.includes(pierPool)?pierPool:candidates[Math.floor(random()*candidates.length)];
   const theta=random()*Math.PI*2;
-  const f={...point,id:id(),size:.81+random()*.38,type:selectType(),owner:null,headingX:Math.cos(theta),headingZ:Math.sin(theta)};
+  const f={...point,home:point,id:id(),size:.81+random()*.38,type:selectType(),owner:null,headingX:Math.cos(theta),headingZ:Math.sin(theta)};
   fish.set(f.id,f);return true;
  }
  for(let i=0,n=2+Math.floor(random()*9);i<n;i++)spawn();
@@ -85,7 +87,9 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
     f.headingX=dx/dist;f.headingZ=dz/dist;
     next=stretch(f,l,Math.min(1,dt*1.9/dist));
    }else next={x:f.x+f.headingX*dt*.42,z:f.z+f.headingZ*dt*.42};
-   if(clear(f,next,water)){f.x=next.x;f.z=next.z;}
+   // Keep unhooked fish near their shore or dock. Otherwise after a
+   // few minutes the shared school can swim beyond everyone's cast.
+   if((toward||d(next,f.home)<=2)&&clear(f,next,water)){f.x=next.x;f.z=next.z;}
    else if(!toward){const theta=random()*Math.PI*2;f.headingX=Math.cos(theta);f.headingZ=Math.sin(theta);}
   }
   if(now>=refresh){
