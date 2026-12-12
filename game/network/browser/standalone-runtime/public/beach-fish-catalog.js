@@ -1,4 +1,4 @@
-// All 35 fish models from owned Quaternius Animated Cute Fish pack (CC0).
+// The legacy model basenames match the original Willowbrook rigs in game/fish_art.
 // Game values are fictional rewards, not biological rarity. Higher value means lower catch weight.
 export const fishCatalog=Object.freeze([
   {

@@ -42,7 +42,7 @@ export function createBeachFishing({store,enabled=false,clock=Date.now,random=()
    selected.owner=p;
    p.moving=false;p.y=beachStandingHeight(p.x,p.z);
    const biteAt=now+4000+Math.floor(random()*4001),nibbleCount=1+Math.floor(random()*3),nibbles=Array.from({length:nibbleCount},(_,i)=>biteAt-(nibbleCount-i)*900);
-   p.fishCast={id:id(),fishId:selected.id,empty:false,startedAt:now,nibbleAt:nibbles[0],nibbles,biteAt,expiresAt:biteAt+2500,x:selected.x,z:selected.z,originX:p.x,originZ:p.z};activeCasters.add(p);
+   p.fishCast={id:id(),fishId:selected.id,empty:false,startedAt:now,nibbleAt:nibbles[0],nibbles,biteAt,expiresAt:biteAt+5000,x:selected.x,z:selected.z,originX:p.x,originZ:p.z};activeCasters.add(p);
    return reply(true,'Watch the shadow and wait for a bite');
   }
   if(m.action==='reel'){

@@ -14,9 +14,7 @@ var _sun: DirectionalLight3D
 var _elapsed:=0.0
 var _last_depth := INF
 var _fish_tick := 0.0
-# Main1 sits toward each authored fish face; Main6 grows down the rear (-Z).
-# The fixed orbit tangent is aligned to the imported models' local +Z.
-const HEAD_AXIS:=Vector3.BACK
+# The rig faces local +Z, along the tangent of its swimming lane.
 const BW:=.76
 
 func _ready() -> void:
@@ -83,31 +81,35 @@ func _disable_shadows(node: Node3D) -> void:
 	for mesh: MeshInstance3D in node.find_children("*","MeshInstance3D",true,false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func _asset(path: String, at: Vector3, size: float, angle: float) -> Node3D:
+func _asset(path: String, at: Vector3, size: float, phase: float) -> Node3D:
 	var packed:=load(path) as PackedScene
 	if packed==null:return null
 	var node:=packed.instantiate() as Node3D
 	if node==null:return null
 	node.position=at
 	node.set_meta("art_source",path.get_file())
-	node.rotation.y=angle
 	node.scale=Vector3.ONE*size
 	_disable_shadows(node)
 	for mesh: MeshInstance3D in node.find_children("*","MeshInstance3D",true,false):
 		mesh.visibility_range_begin = 1.4
 	add_child(node)
+	# Stagger strokes even when the school turns as a group.
+	var animator := node.get_node("AnimationPlayer") as AnimationPlayer
+	animator.speed_scale = 1.0 + .08 * sin(phase)
+	animator.play(&"Swim")
+	animator.seek(phase / TAU * animator.current_animation_length, true)
 	return node
 
 func _school(species: String, origin: Vector3, count: int, radius: float, ratio: float, rate: float) -> void:
 	for i in count:
-		var n:=_asset(FISH+species+".glb",origin,ratio*(.94+.05*float(i%3)),0.0)
+		var n:=_asset(FISH+species+".glb",origin,ratio*(.94+.05*float(i%3)),float(i)*TAU/count)
 		if n==null:continue
 		n.set_meta("reef_fish",true)
 		# Equal phase separation and shared angular speed prevent school members passing through one another.
 		_fish.append({"node":n,"species":species,"origin":origin,"radius":radius,"phase":float(i)*TAU/count,"rate":rate})
 
 func _visitor(species: String, origin: Vector3, radius: float, ratio: float, rate: float, phase: float) -> void:
-	var n:=_asset(FISH+species+".glb",origin,ratio,0.0)
+	var n:=_asset(FISH+species+".glb",origin,ratio,phase)
 	if n==null:return
 	n.set_meta("reef_visitor",species)
 	_visitors.append({"node":n,"species":species,"origin":origin,"radius":radius,"phase":phase,"rate":rate})
@@ -116,19 +118,17 @@ func _update_fish() -> void:
 	for a: Dictionary in _fish:
 		var n:Node3D=a.node
 		var theta:float=_elapsed*a.rate+a.phase
-		var wiggle:float=.11*sin(4.2*_elapsed+a.phase*4.0)
 		var baseline:Vector3=a.origin
 		var tangent:=Vector3(-sin(theta),0,cos(theta)*BW)
 		n.position=baseline+Vector3(cos(theta)*a.radius,.21*sin(theta*2.0+a.phase),sin(theta)*a.radius*BW)
-		n.rotation.y=atan2(tangent.x,tangent.z)+wiggle
+		n.rotation = Vector3(-.11*cos(theta*2.0+a.phase),atan2(tangent.x,tangent.z),.09)
 	for v: Dictionary in _visitors:
 		var n:Node3D=v.node
 		var theta:float=_elapsed*v.rate+v.phase
-		var wiggle:float=.06*sin(2.4*_elapsed+v.phase)
 		var baseline:Vector3=v.origin
 		var tangent:=Vector3(-sin(theta),0,cos(theta)*BW)
 		n.position=baseline+Vector3(cos(theta)*v.radius,.35*sin(theta+v.phase),sin(theta)*v.radius*BW)
-		n.rotation.y=atan2(tangent.x,tangent.z)+wiggle
+		n.rotation = Vector3(-.05*cos(theta+v.phase),atan2(tangent.x,tangent.z),.045)
 
 func _process(delta:float) -> void:
 	_elapsed += delta

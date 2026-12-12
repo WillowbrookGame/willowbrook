@@ -3,43 +3,35 @@ extends Node3D
 ## water position and hangs in the same 3-D scene; it is not a HUD viewport.
 const FLIGHT := 0.82
 const DISPLAY := 3.65
-const ART := "res://game/fish_art/"
 var origin: Vector3
 var length_m := 1.0
 var elapsed := 0.0
 var model: Node3D
-var _hook_local := Vector3.ZERO
+var _rig: Skeleton3D
+var _mouth_bone: int
 var _rest := Vector3.ZERO
 
 func setup(item: Dictionary, from: Vector3) -> bool:
 	name = "LandedFish"
-	var path := ART + String(item.get("model","")).get_file()
+	var path := String(item.get("model",""))
 	if not ResourceLoader.exists(path): return false
 	var asset := load(path) as PackedScene
 	if asset == null: return false
 	model = asset.instantiate() as Node3D
 	add_child(model)
-	var bounds := AABB()
-	var found := false
+	_rig = model.get_node_or_null("Skeleton3D") as Skeleton3D
+	var animation := model.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if _rig == null or animation == null or not animation.has_animation(&"Catch"):
+		return false
+	_mouth_bone = _rig.find_bone(&"Mouth")
+	if _mouth_bone < 0:
+		return false
 	for part: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
-		var a := global_transform.affine_inverse() * part.global_transform * part.get_aabb()
-		bounds = bounds.merge(a) if found else a
-		found = true
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if not found or bounds.size.length() < .001: return false
-	length_m = clampf(0.92 + sqrt(float(item.value))*.085,1.0,1.52)
-	var factor := length_m / bounds.size[bounds.size.max_axis_index()]
-	model.scale *= factor
-	model.position = -bounds.get_center() * factor
-	# In this pack every snout faces +Z. The short leader reaches the mouth.
-	_hook_local = Vector3(0,0,bounds.size.z*.45*factor)
-	var animation := model.find_child("AnimationPlayer",true,false) as AnimationPlayer
-	if animation != null:
-		for clip in animation.get_animation_list():
-			if clip == &"RESET": continue
-			animation.play(clip)
-			animation.speed_scale = 1.55
-			break
+	# All species are centered with a one-metre maximum extent in bind pose.
+	length_m = clampf(1.09 + sqrt(float(item.value))*.074,1.0,1.62)
+	model.scale = Vector3.ONE * length_m
+	animation.play(&"Catch")
 	origin = from
 	position = origin - Vector3.UP*.22
 	return true
@@ -52,11 +44,11 @@ func advance(delta: float, body: CharacterBody3D, camera: Camera3D, first_person
 	var right := body.global_basis.x
 	# Meet the rod near the player's outstretched hand. A smaller first-person
 	# presentation remains in front of the camera instead of filling the view.
-	var rest := body.global_position + Vector3.UP*1.48 + forward*reach + right*1.18
+	var rest := body.global_position + Vector3.UP*1.48 + forward*reach + right*1.31
 	var desired_size := 1.0
 	if first_person and is_instance_valid(camera):
 		rest = camera.global_position + camera.global_basis * Vector3(.20,-.05,-1.65)
-		desired_size = .58
+		desired_size = .66
 	if _rest == Vector3.ZERO or t < 1.0:
 		_rest = rest
 	else:
@@ -70,7 +62,7 @@ func advance(delta: float, body: CharacterBody3D, camera: Camera3D, first_person
 	var disappear := 1.0-smoothstep(DISPLAY-.28,DISPLAY,elapsed)
 	scale = Vector3.ONE*maxf(.001,close*disappear)
 	# Turn broadside in flight, nose lifted, with a last tail flick on the line.
-	rotation = Vector3(-.35-.36*t-.13*sin(elapsed*10.0),body.rotation.y-PI*.5+.22*sin(elapsed*7.1),.09*sway)
+	rotation = Vector3(-.42+.14*t-.11*sin(elapsed*8.0),body.rotation.y-PI*.5+.28+.15*sin(elapsed*4.1),.09*sway)
 
 func mouth() -> Vector3:
-	return to_global(_hook_local)
+	return _rig.to_global(_rig.get_bone_global_pose(_mouth_bone).origin)
