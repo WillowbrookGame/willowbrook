@@ -84,6 +84,16 @@ func run() -> void:
 	room._home_menu()
 	await step_frame()
 	if not expect(room._decorator.camera.is_current() and map.zone_modal,"editor camera and modal did not open"): return
+	# Emulate the logical inset measured from a browser voice panel.
+	var view := root.get_visible_rect().size
+	var unobstructed: Rect2 = room._dock.layout(view)
+	var with_voice: Rect2 = room._dock.layout(view,104.0)
+	await step_frame()
+	var toolbar: Rect2 = room._dock.top.get_global_rect()
+	if not expect(toolbar.position.y>=104.0 and with_voice.position.y>=toolbar.end.y and is_equal_approx(with_voice.end.y,unobstructed.end.y),"voice clearance should move the toolbar without shifting the bottom controls"): return
+	if not expect(room._dock.over_bar(toolbar.get_center()),"moved toolbar lost its input exclusion"): return
+	room._layout_home_editor(view)
+	await step_frame()
 	var floor_point := projected(room,-2.0,-1.0)
 	var point: Vector3 = room._decorator.point_at(floor_point,0.0)
 	if not expect(point.distance_to(Vector3(-2.0,0,-1.0)) < .02,"projection did not round trip: %s" % str(point)): return
