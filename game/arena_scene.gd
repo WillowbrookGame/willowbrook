@@ -8,6 +8,8 @@ var sight_anchor := Vector3.ZERO
 var _camera_at := Vector3.ZERO
 var _paint_finger := -1
 var _drag_paint := false
+var _tips_left := 0.0
+var _score: Label
 
 class PaintCursor extends Control:
 	var state := "ready"
@@ -211,9 +213,11 @@ func _build_zone_buttons(hud: CanvasLayer) -> void:
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(21)
 	touch_fire_button.add_theme_stylebox_override("normal", style)
+	touch_fire_button.add_theme_stylebox_override("hover", style)
 	var held_style := style.duplicate() as StyleBoxFlat
 	held_style.bg_color = Color("#09435a")
 	touch_fire_button.add_theme_stylebox_override("pressed", held_style)
+	touch_fire_button.add_theme_stylebox_override("hover_pressed", held_style)
 	touch_fire_button.focus_mode = Control.FOCUS_NONE
 	touch_fire_button.hide()
 	touch_fire_button.pressed.connect(_fire_marker)
@@ -239,8 +243,10 @@ func _confirm_solo_exit() -> void:
 func _fit_zone_hud(physical_width: float, s: float) -> void:
 	var help := $WorldHUD/ZoneHelp as Label
 	help.text = "Hold Paint and drag to aim" if camera_thumbstick.visible else "Click to paint   •   C locks the camera   •   Esc releases it"
-	help.position.y = 80.0*s
+	help.position.y = 82.0*s
 	$WorldHUD/ZoneTitle.hide()
+	if is_instance_valid(_score):
+		_fit_score(s)
 	# Place Fire on the right side so tablet players can move with their left
 	# thumb and aim/fire with their right thumb. On compact viewports (<500 CSS px),
 	# sit Fire beside Jump instead of stacking vertically above the camera stick.
@@ -267,6 +273,24 @@ func _fit_zone_hud(physical_width: float, s: float) -> void:
 	touch_fire_button.add_theme_font_size_override("font_size", roundi(18.0 * s))
 
 
+func _fit_score(s: float) -> void:
+	_score.position = Vector2(12,10)*s
+	var width := get_viewport().get_visible_rect().size.x
+	_score.size = Vector2(maxf(160.0*s,minf(382.0*s,width-164.0*s)), 66*s)
+	_score.add_theme_font_size_override("font_size",roundi(16*s))
+	_score.add_theme_constant_override("outline_size",0)
+	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_score.clip_text = true
+	_score.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var card := StyleBoxFlat.new()
+	card.bg_color = Color("#102e3df0")
+	card.set_corner_radius_all(roundi(13*s))
+	card.border_width_left = roundi(5*s)
+	card.border_color = Color("#56dfd8")
+	_score.add_theme_stylebox_override("normal",card)
+
+
 func _setup_zone(hud: CanvasLayer) -> void:
 	if get_tree().has_meta("paintball_online"):
 		get_tree().remove_meta("paintball_online")
@@ -278,6 +302,7 @@ func _setup_zone(hud: CanvasLayer) -> void:
 			add_child(arena_online)
 			player.set_physics_process(false)
 			arena_online.setup(self,hud,account,true)
+			_score = arena_online.status
 	if get_tree().has_meta("paintball_single_player"):
 		get_tree().remove_meta("paintball_single_player")
 		var local_script := load("res://game/match_local.gd") as Script
@@ -289,8 +314,16 @@ func _setup_zone(hud: CanvasLayer) -> void:
 		arena_match.player_scored_tag.connect(flash_hitmarker)
 		arena_match.player_was_tagged.connect(flash_tagged)
 		arena_match.setup(player, marker_preview, hud, yard, profile)
+		_score = arena_match.hud
 		player.position = yard.match_spawns[0]
 		_reset_arena_round_view()
+	if is_instance_valid(_score):
+		_fit_score(_touch_layout_scale)
+		var notice: Label = arena_match.popup if arena_match != null else arena_online.popup
+		notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		notice.offset_top = 88 * _touch_layout_scale
+		notice.offset_bottom = 128 * _touch_layout_scale
+		notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
 func _reset_arena_round_view(spawn: Vector3 = player.position) -> void:
@@ -298,6 +331,7 @@ func _reset_arena_round_view(spawn: Vector3 = player.position) -> void:
 	if visor_splat != null:
 		visor_splat.clear()
 	look_yaw = yard.spawn_yaw(spawn)
+	_tips_left = 7.0
 	look_shoulder = 1.0
 	_leave_until = 0
 	solo_exit.text = "Leave solo"
@@ -347,7 +381,7 @@ func _tick_zone(delta: float) -> void:
 	if _mouse_holding_fire and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_mouse_holding_fire = false
 	var active := (local_active or online_active) and not _world_input_blocked()
-	var held := active and (_mouse_holding_fire or _paint_finger >= 0)
+	var held := active and (_mouse_holding_fire or _paint_finger >= 0 or _gamepad.primary_held)
 	if active:
 		marker_preview.read_sight(camera, sight_anchor)
 	marker_preview.set_holding_fire(local_active and held)
@@ -360,7 +394,11 @@ func _tick_zone(delta: float) -> void:
 
 
 func _update_reticle_and_flash(delta: float, local_active: bool, match_active: bool) -> void:
-	$WorldHUD/ZoneHelp.visible = match_active and (arena_match == null or arena_match.rules.round_number == 1)
+	if is_instance_valid(_score):
+		_score.visible = match_active or (arena_match != null and arena_match.is_counting_down())
+	if match_active: _tips_left = maxf(0.0, _tips_left - delta)
+	var notice: Label = arena_match.popup if arena_match != null else (arena_online.popup if arena_online != null else null)
+	$WorldHUD/ZoneHelp.visible = match_active and _tips_left > 0.0 and (notice == null or not notice.visible)
 	reticle.visible = match_active and not _world_input_blocked()
 	if reticle.visible and not marker_preview.aim.is_empty():
 		var target := SIGHT.actor(marker_preview.aim.hit)

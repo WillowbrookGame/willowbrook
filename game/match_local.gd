@@ -104,7 +104,7 @@ func _build_hud(canvas: CanvasLayer) -> void:
 	column.add_child(heading)
 	summary = Label.new()
 	var reward_line := "Finish all 3 rounds to earn Stars!" if _allows_local_stars() else "Every tag earns 1 point."
-	summary.text = "You vs. Pip, Scout, and Sunny\n3 rounds · 1:15 each (or first to %d tags)\n%s" % [SOLO_TARGET_POINTS, reward_line]
+	summary.text = "You vs. Pip, Scout, and Sunny\n3 rounds · 1:15 each (or first to %d tags)\n%s\nGreen ring? Paint! Gold? Move or wait." % [SOLO_TARGET_POINTS, reward_line]
 	summary.add_theme_font_size_override("font_size", 18)
 	column.add_child(summary)
 	action = Button.new()
@@ -315,7 +315,12 @@ func _update_bot(bot: Dictionary, delta: float) -> void:
 	if animation.current_animation != clip:
 		animation.play(clip,0.15)
 	animation.advance(delta)
-	bot.prop.update_hand(0.0,true)
+	var slope := 0.0
+	if is_instance_valid(target):
+		var gap := target.position - body.position
+		slope = atan2(gap.y, Vector2(gap.x, gap.z).length())
+	bot.prop.recoil = maxf(0.0,bot.prop.recoil - delta*7.5)
+	bot.prop.update_hand(slope,true)
 	var badge: Label3D = bot.badge
 	if tagged_until.has(body):
 		badge.text = "%s (tagged!)" % roster[body]
@@ -352,6 +357,7 @@ func _bot_paint(bot: Dictionary, target: CharacterBody3D) -> void:
 		return
 	ray = _ray(body,origin,end + (end-origin).normalized()*1.8)
 	var victim: Variant = ray.get("collider")
+	bot.prop.recoil = 1.0
 	var impact: Vector3 = ray.get("position",end)
 	if roster.has(victim):
 		fx._animate_paint(origin,impact,{},bot.color,_on_bot_tag.bind(body,victim,impact,bot.color))
@@ -417,12 +423,10 @@ func _update_hud(delta: float) -> void:
 	var sec := ceili(rules.remaining)
 	var board := PackedStringArray()
 	for row in rules.rankings(false):
-		board.append("%d. %s %d" % row)
+		board.append("%s %d" % [row[1],row[2]])
 	var current := "Round %d / %d   •   %d:%02d   •   You: %d\n%s" % [
 		rules.round_number, RULES.ROUND_COUNT, floori(sec/60.0), sec%60, rules.points["You"], "  ·  ".join(board)
 	]
-	if notice_time > 0.0:
-		current += "\n"+notice
 	if clock_label != current:
 		clock_label = current
 		hud.text = current
