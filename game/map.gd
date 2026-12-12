@@ -355,12 +355,14 @@ func _build_player() -> void:
 
 func _apply_player_avatar(character: Variant) -> void:
 	var id := AVATAR_CATALOG.sanitize(character)
+	var account := get_node_or_null("/root/WillowbrookBrowserSession")
+	var style := str(account.wardrobe.get("style","-----")) if account != null and account.has_method("wardrobe_command") else "-----"
 	if is_instance_valid(arena_avatar):
-		if arena_avatar.get_meta("avatar_id","") == id:
+		if arena_avatar.get_meta("avatar_id","") == id and arena_avatar.get_meta("style","-----") == style:
 			return
 		player.remove_child(arena_avatar)
 		arena_avatar.queue_free()
-	arena_avatar = AVATAR_CATALOG.instantiate_player(id)
+	arena_avatar = AVATAR_CATALOG.instantiate_player(id,AVATAR_CATALOG.Activity.LAND,style)
 	arena_avatar.name = "ArenaAvatar"
 	player.add_child(arena_avatar)
 	arena_avatar.rotation.y = PI
@@ -1037,6 +1039,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if GAMEPAD.accepts(event):
+		if zone_modal and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_A and get_viewport().gui_get_focus_owner() is BaseButton:
+			return
 		_route_gamepad(event)
 		get_viewport().set_input_as_handled()
 		return

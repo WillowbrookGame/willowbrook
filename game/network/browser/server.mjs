@@ -1,6 +1,7 @@
 import {privateHttpsSite,requestMatchesSite} from './https_site_policy.mjs';
 import {createHideSeekPrototype} from './hide_seek_prototype.mjs';
 import {createPreviewYards} from './yard_progress_preview.mjs';
+import {changeWardrobe,wardrobeSnapshot,wearing} from './wardrobe.mjs';
 import {createHomeVisits} from './home_visits_preview.mjs';
 import {townHomeAddress,openNeighborhoodCount,isOpenNeighborhood} from './housing_addresses.mjs';
 import {createPreviewFurniture} from './furniture_progress_preview.mjs';
@@ -131,7 +132,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
  const classes=accounts?createPreviewClasses(accounts,{...worldStore,workReward:(job,classes)=>job==="park"?parkReward(classes):worldStore.workReward(job,classes)}):null;
  const yards=accounts?createPreviewYards({store:accounts,rules:await load('public/yard-upgrades.js')}):null;
- const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
+ const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
@@ -230,7 +231,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(invite){q.hideSeekOpenInvite=invite.id;send(q.ws,invite);}
    }
    const presence=hideSeek?.enrolled(q)?baselinePresence.map((p,i)=>({...p,place:hideSeek.presencePlace(q,all[i],p.place)})):baselinePresence;
-   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(p=>({id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''}));
+   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(p=>({id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''}));
    const homeScene=homeVisits&&q.zone==='private'?homeVisits.snapshot(q,now):null;
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
@@ -392,6 +393,13 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      let r;try{r=neighborQuests.apply({...p,playground:playground.own(p)},m,now);}catch{r={error:'Neighbor quests are temporarily unavailable.'};}
      const requestId=typeof m.requestId==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId)?m.requestId:null;
      send(ws,{type:'progress',action:'neighborQuest',operation:['start','step','cancel'].includes(m.operation)?m.operation:'invalid',requestId,ok:!r.error,text:r.error??r.text,...progress(p,now),...(r.error?{error:r.error}:{earned:r.earned,replay:r.replay})});
+     return;
+    }
+    if(m.action==='wardrobe'){
+     const r=changeWardrobe(accounts,p,m,now);
+     send(ws,{type:'progress',action:'wardrobe',ok:!r.error,requestId:typeof m.requestId==='string'?m.requestId.slice(0,64):'',
+      text:r.error??r.text,...progress(p,now)});
+     if(!r.error)world();
      return;
     }
     if(m.action==='furniture'){

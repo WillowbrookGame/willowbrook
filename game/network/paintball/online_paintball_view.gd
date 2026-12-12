@@ -357,7 +357,7 @@ func _apply_view(v: Dictionary) -> void:
 		seen[row.slot]=true
 		if not _actors.has(row.slot):
 			var id := AVATARS.sanitize(row.get("avatar"))
-			var n := AVATARS.instantiate_teammate(row.alias,id) if row.get("bot", false) else AVATARS.instantiate_player(id)
+			var n := AVATARS.instantiate_teammate(row.alias,id) if row.get("bot", false) else AVATARS.instantiate_player(id,AVATARS.Activity.LAND,str(row.get("style","-----")))
 			_actor_root.add_child(n)
 			n.position=_vec(row.position)
 			n.rotation.y=float(row.yaw)+PI

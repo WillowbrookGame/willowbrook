@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 
+import {wearing} from './wardrobe.mjs';
 import {resolveHome,atHomeZone} from './housing_addresses.mjs';
 const rooms={starter:1,cottage:2,family:3};
 const has=(o,k)=>Object.hasOwn(o,k);
@@ -99,7 +100,7 @@ export function createHomeVisits({store,admitted,send,furnitureCatalog,character
   for(const [other,row] of poses){
    if(other===viewer||row.plot!==state.plot||now-row.at>3000||here(other,now)?.plot!==state.plot)continue;
    const {x,y,z,yaw,moving,grounded}=row;
-   visitors.push({id:other.profile.id,alias:other.profile.username,character:character(other.profile),x,y,z,yaw,moving,grounded});
+   visitors.push({id:other.profile.id,alias:other.profile.username,character:character(other.profile),...wearing(other.profile),x,y,z,yaw,moving,grounded});
   }
   return {variant:h.variant,owner:state.owner,...(state.owner?{locked:h.locked===true}:{decor:decor(h),petSpecies:homePetSpecies(enabledOwner(h))}),visitors};
  }

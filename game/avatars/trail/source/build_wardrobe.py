@@ -318,7 +318,7 @@ def backpack(i):
     return p
 
 
-def build():
+def build(target=None):
     rig = w.load_rig()
     material = w.make_material()
     parts = [face(i) for i in range(6)]
@@ -344,10 +344,12 @@ def build():
     bpy.ops.object.select_all(action="DESELECT")
     for obj in [rig,*objects]:
         obj.select_set(True)
-    result = bpy.ops.export_scene.gltf(filepath=str(HERE/"wardrobe.glb"),
+    result = bpy.ops.export_scene.gltf(filepath=str(target or HERE/"wardrobe.glb"),
         export_format="GLB",use_selection=True,export_animations=False,
         export_rest_position_armature=True,export_yup=True)
     assert "FINISHED" in result
+    if target:
+        return
     (HERE/"swatches.json").write_text(json.dumps(list(w.COLORS.values()), indent=2)+"\n")
     # Open with the original walker's outfit on the animated land rig.
     w.animate(rig)

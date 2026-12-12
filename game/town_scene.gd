@@ -24,6 +24,13 @@ const MOWING := preload("res://game/park/mowing_preview.gd")
 var mowing: MOWING
 const PARK_BENCHES := preload("res://game/park/public_benches.gd")
 var park_benches: PARK_BENCHES
+const CLOTHES := preload("res://game/avatars/clothes_stall.gd")
+var clothes: CLOTHES
+
+func _at_clothes() -> bool:
+	if not is_instance_valid(clothes) or not clothes.near(player): return false
+	var account := get_node_or_null("/root/WillowbrookBrowserSession")
+	return account != null and account.admitted and not account.wardrobe.is_empty()
 
 var paintball_lobby_view: Node
 const NEIGHBORHOOD_PICKER := preload("res://game/home/neighborhood/neighborhood_picker.gd")
@@ -56,6 +63,10 @@ func _build_town() -> void:
 
 
 func _build_town_features(hud: CanvasLayer) -> void:
+	if OS.has_feature("web"):
+		clothes = CLOTHES.new()
+		clothes.name = "CloverClothes"
+		add_child(clothes)
 	skate_town = SKATE_TOWN.new()
 	skate_town.name = "SkateTownQuest"
 	add_child(skate_town)
@@ -150,6 +161,7 @@ func _vehicle_route_prompt() -> String:
 
 
 func _town_extra_prompt() -> String:
+	if _at_clothes(): return "Try on clothes"
 	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
 	if is_instance_valid(mowing):
 		var mower_prompt := mowing.prompt()
@@ -172,6 +184,9 @@ func _town_extra_prompt() -> String:
 	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
+	if _at_clothes():
+		preload("res://game/avatars/fitting_room.gd").open(self,false)
+		return true
 	if is_instance_valid(mowing) and mowing.interact(): return true
 	if is_instance_valid(starlight) and starlight.prompt() == "Start stage performance":
 		starlight.start()

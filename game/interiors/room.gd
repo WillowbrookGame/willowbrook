@@ -440,6 +440,13 @@ func _home_menu(reset := true) -> void:
 	var account := _account()
 	var intro := "Tap or drag to place. Tap a piece to move it."
 	_open_panel("home","Decorate your home",intro,reset)
+	if account != null and account.has_method("wardrobe_command") and not account.wardrobe.is_empty():
+		var wardrobe := _button("Wardrobe  /  Change character",func():
+			close_modal()
+			preload("res://game/avatars/fitting_room.gd").open(host,true)
+		)
+		wardrobe.custom_minimum_size.y = 54
+		wardrobe.grab_focus()
 	if account != null and account.has_method("furniture_gift_available") and account.furniture_gift_available():
 		var present := _button("Unpack 8 free furnishings",func(): _send_furniture("gift",{}))
 		present.custom_minimum_size.y = 58

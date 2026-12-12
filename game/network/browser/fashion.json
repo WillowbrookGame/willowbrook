@@ -1,0 +1,16 @@
+{
+  "names": ["Finn","Kai","Leo","Mia","Zoe","June"],
+  "characters": ["male-c","male-a","male-e","female-d","female-a","female-b"],
+  "defaults": ["00110","11020","22200","33000","41300","53030"],
+  "hair": [["Shaggy","Side sweep"],["Short curls","Fade"],["Spikes","Messy fringe"],["Ponytail","Long layers"],["Puffs","Braids"],["Bob","Pigtails"]],
+  "slots": ["Outfits","Shoes","Hats","Bags","Hair"],
+  "items": [
+    [["Trail jacket",0],["Team seven",0],["Overalls",6],["Daisy dress",8],["Hoodie",5],["Sailor",7]],
+    [["Canvas",0],["Runners",0],["Hiking boots",4],["Bow sneakers",3]],
+    [["No hat",0],["Sun hat",0],["Ball cap",3],["Beanie",4]],
+    [["No bag",0],["Daypack",0],["Explorer",5],["Bear bag",6]],
+    [["Classic",0],["Alternate",0]]
+  ],
+  "stall": [-7.8,-4.3],
+  "radius": 5
+}

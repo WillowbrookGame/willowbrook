@@ -38,6 +38,7 @@ backups/
 *.bak
 
 # Held content must not enter this history.
+__pycache__/
 **/arcade-survivors*/
 **/cosmic-breakout/
 arcade-survivors-template.*
