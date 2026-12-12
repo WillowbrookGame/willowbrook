@@ -161,9 +161,52 @@ func run() -> void:
 	room._tab_changed("Wallpaper")
 	room._select_paper("starglow")
 	if not expect(profile.snapshot().roomWorkshop.walls[0]=="linen","preview saved without confirmation"): return
+	if not expect(room._edit_apply.disabled and room._edit_hint.text.contains("General Store"),"Home preview should point to the store"): return
+	room._workshop_action("paperBuy")
 	room._edit_apply.pressed.emit()
+	if not expect(profile.snapshot().stars==12 and not "starglow" in profile.snapshot().roomWorkshop.owned,"Home preview unlocked a paid design"): return
+	room.close_modal()
+	map.player.position = Vector3(0,.04,4.35)
+	map._interact()
+	if not expect(map.changing,"Couldn't leave home to shop"): return
+	await scene_changed
+	town = current_scene
+	town.player.position = TOWN.BUSINESS_DOORS["store"] + Vector3(0,.04,-1.3)
+	town._interact()
+	if not expect(town.changing,"Could not enter the General Store"): return
+	await scene_changed
+	map = current_scene
+	var store: Node3D = map.room
+	await physics_frame
+	await physics_frame
+	map.player.position = Vector3(0,.04,-1.55)
+	map._interact()
+	var browse: Array = store.fields.find_children("*","Button",true,false).filter(func(b):return b.text=="Wallpaper")
+	if not expect(browse.size()==1,"No Wallpaper option at the counter"): return
+	browse[0].pressed.emit()
+	var buy := store.fields.get_node_or_null("Wallpaper_starglow/Buy") as Button
+	if not expect(buy!=null and buy.text=="Buy for 8 Stars" and not buy.disabled,"Wallpaper price missing"): return
+	buy.pressed.emit()
+	store._buy_paper("starglow")
+	if not expect(store.fields.get_node("Wallpaper_starglow/Buy").disabled,"Purchased design is not marked owned"): return
 	await step_frame()
-	if not expect(profile.snapshot().stars==4 and profile.snapshot().roomWorkshop.walls[0]=="linen","unlock must not auto-apply"): return
+	if not expect(profile.snapshot().stars==4 and profile.snapshot().roomWorkshop.walls[0]=="linen","Purchase charged twice or auto-applied"): return
+	store.close_modal()
+	map.player.position = Vector3(0,.04,6.55)
+	map._interact()
+	if not expect(map.changing,"Could not leave the General Store"): return
+	await scene_changed
+	town = current_scene
+	town.player.position = TOWN.HOME_DOORS[0] + Vector3(0,.04,1.3)
+	town._interact()
+	if not expect(town.changing,"Could not return home"): return
+	await scene_changed
+	map = current_scene
+	room = map.room
+	room._home_menu()
+	room._tab_changed("Wallpaper")
+	room._select_paper("starglow")
+	if not expect(not room._edit_apply.disabled,"Purchased design did not unlock at home"): return
 	room._edit_apply.pressed.emit()
 	await step_frame()
 	if not expect(profile.snapshot().stars==4 and profile.snapshot().roomWorkshop.walls[0]=="starglow","failed to apply owned paper"): return

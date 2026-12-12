@@ -45,9 +45,10 @@ cycle, X to rotate, A to unpack or confirm, Y to switch between furniture
 and wallpaper, left stick click to put away, right stick click to change
 surface and B to close.
 
-Choose **Wallpaper** for a live preview. **Buy** unlocks a pattern once
-with saved Stars. **Apply** puts it up in the current room. Switching rooms
-or homes does not require buying it again. **Home** keeps door, pet and
+At the General Store counter, choose **Wallpaper** to buy a pattern once
+with saved Stars. In the home editor, **Wallpaper** gives you a live preview
+of every design; **Apply** puts an owned pattern on the current room's walls.
+Switching rooms or homes does not require buying it again. **Home** keeps door, pet and
 yard options together. Close the editor and walk to the next room to edit
 it. Guests only see committed decor and wallpaper, never the owner's
 inventory, wallet or previews.

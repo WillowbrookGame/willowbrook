@@ -884,8 +884,9 @@ func furniture_waiting() -> bool:
 	return _furniture_waiting_until > Time.get_ticks_msec()
 
 func furniture_command(operation: String, args: Dictionary) -> bool:
-	var right_zone := (zone == "store" if operation in ["buy","sell"] else zone in ["town","neighborhood"] if operation=="pickup" else zone.begins_with("home:"))
-	if not furniture_available() or not right_zone or furniture_waiting():
+	var right_zone := (zone == "store" if operation in ["buy","sell","paperBuy"] else zone in ["town","neighborhood"] if operation=="pickup" else zone.begins_with("home:"))
+	var ready := admitted and not room_workshop().is_empty() if operation=="paperBuy" else furniture_available()
+	if not ready or not right_zone or furniture_waiting():
 		return false
 	_send_pose()
 	var body := {"type":"progress","action":"furniture","operation":operation}

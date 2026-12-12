@@ -47,7 +47,7 @@ function atWardrobe(store,peer,now,interiorRoomAt) {
  return room!==null && home.furniture.some(piece=>piece.kind==='wardrobe' && (piece.room??0)===room &&
   Math.hypot(pose.x-room*12-piece.x,pose.z-piece.z)<=2.35);
 }
-function atCounter(peer,now) {
+export function atGeneralStoreCounter(peer,now) {
  // Match the existing Store furniture checkout's customer-side eligibility.
  return peer.zone==='store' && peer.grounded===true && peer.carId==null && !peer.vehicleSeat &&
   [peer.x,peer.y,peer.z,peer.updated].every(Number.isFinite) && Math.abs(peer.y)<=1.25 &&
@@ -61,7 +61,7 @@ export function changeWardrobe(store,peer,m,now,interiorRoomAt) {
  const next=structuredClone(current);
  let cost=0;
  if(m.operation==='buy'){
-  if(!atCounter(peer,now)) return reject('Talk to the General Store shopkeeper first.');
+  if(!atGeneralStoreCounter(peer,now)) return reject('Talk to the General Store shopkeeper first.');
   if(!exact('item') || typeof m.item!=='string' || !prices.get(m.item)) return reject('Choose an item on the rack.');
   const prior=Object.entries(current.purchases).find(([,id])=>id===m.requestId);
   if(prior && prior[0]!==m.item) return reject('That receipt belongs to another item.');

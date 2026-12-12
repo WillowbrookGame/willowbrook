@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {workshopSnapshot,workshopChange} from './home_workshop.mjs';
+import {atGeneralStoreCounter} from './wardrobe.mjs';
 const ids=/^[a-f0-9]{24}$/;
 const request=/^[A-Za-z0-9_-]{8,64}$/;
 import {resolveHome,atHomeZone} from './housing_addresses.mjs';
@@ -32,22 +33,29 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
  }
  function atomic(profile,home,operation){
   const previous=Object.fromEntries(ownedFields.map(k=>[k,structuredClone(profile[k])]));
-  const oldHome=structuredClone(home.furniture);
+  const oldHome=home?structuredClone(home.furniture):null;
   try{const error=operation();return error?reject(error):{};}
   catch{
    try{
-    const disk=JSON.parse(readFileSync(store.accountFile,'utf8')),p=disk.profiles[profile.username],h=disk.homes[home.id];
+    const disk=JSON.parse(readFileSync(store.accountFile,'utf8')),p=disk.profiles[profile.username],h=home?disk.homes[home.id]:null;
     const cmp=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-    if(p&&h&&ownedFields.every(k=>cmp(p[k],profile[k]))&&cmp(h.furniture,home.furniture))return {};
+    if(p?.id===profile.id&&ownedFields.every(k=>cmp(p[k],profile[k]))&&(!home||(h&&cmp(h.furniture,home.furniture))))return {};
    }catch{}
-   Object.assign(profile,previous);home.furniture=oldHome;
+   Object.assign(profile,previous);
+   if(previous.roomWorkshop===undefined) delete profile.roomWorkshop;
+   if(home)home.furniture=oldHome;
    return reject('Could not save the furniture change. Nothing was changed.');
   }
  }
  function apply(p,m,now){
   if(m.operation==='pose'){pose(p,m,now);return {silent:true};}
   if(typeof m.requestId!=='string'||!request.test(m.requestId))return reject('Please retry this furniture request.');
-  const profile=p.profile,h=own(profile);
+  const profile=p.profile;
+  if(m.operation==='paperBuy'){
+   if(!atGeneralStoreCounter(p,now))return reject('Talk to the General Store shopkeeper to buy wallpaper.');
+   return workshopChange(store,profile,null,m,null,atomic);
+  }
+  const h=own(profile);
   if(!h)return reject('Visit your own saved home to manage furniture.');
   if(m.operation==='buy'||m.operation==='sell'){
    if(!fields(m,'kind','quantity','requestId')||!known(m.kind)||!Number.isSafeInteger(m.quantity)||m.quantity<1||m.quantity>10)return reject('Choose one to ten items.');
@@ -77,7 +85,7 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
   if(!point||now-point.at>2000||point.y>1.3)return reject('Stand inside your own home and try again.');
   const room=interiorRoomAt(h.variant,point.x,point.z);
   if(room===null)return reject('Stand inside the room you want to decorate.');
-  if(['unpack','paperBuy','paperApply'].includes(m.operation))return workshopChange(store,profile,h,m,room,atomic);
+  if(['unpack','paperApply'].includes(m.operation))return workshopChange(store,profile,h,m,room,atomic);
   const at={x:point.x,z:point.z,interiorHome:h.id}, common={home:h.id,requestId:m.requestId};
   if(m.operation==='place'||m.operation==='move'){
    const moving=m.operation==='move', current=moving?h.furniture.find(r=>r.id===m.id):null;

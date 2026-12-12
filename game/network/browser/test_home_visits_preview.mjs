@@ -60,6 +60,18 @@ try{
  assert.match((await stranger.get(m=>m.type==='denied')).error,/Sign in/);
  const o=await connect(users[0]),g=await connect(users[1]),n=await connect(users[2]);
  assert.equal(o.welcome.homeVisits,true);
+ await o.move('store',0,-1.55);
+ const receiptAt=o.mark(), purchase={type:'progress',action:'furniture',operation:'paperBuy',paper:'brook',requestId:'owner-qa-purchase'};
+ o.send(purchase);
+ o.send({...purchase,requestId:'owner-qa-parallel'});
+ const paid=await o.get(m=>m.requestId===purchase.requestId,receiptAt);
+ const repeated=await o.get(m=>m.requestId==='owner-qa-parallel',receiptAt);
+ for(const saved of [paid,repeated]){
+  assert.equal(saved.ok,true,saved.error);
+  assert.equal(saved.stars,8);
+  assert.deepEqual(saved.furniture.workshop.owned,['linen','brook']);
+  assert.deepEqual(saved.furniture.workshop.walls,['linen','linen','linen']);
+ }
  await g.move('town',0,3);
  assert.equal((await g.act('enter',{plot:0})).ok,false);
  await g.move('town',-51,-19,false);
@@ -75,7 +87,8 @@ try{
   {action:'housing',operation:'repay',amount:1,loanId:'x',requestId:'qa-auth-a'},
   {action:'furniture',operation:'pack',id:'000000000000000000000001',requestId:'qa-auth-b',expectedRevision:0},
   {action:'furniture',operation:'unpack',requestId:'guest-kit'},
-  {action:'furniture',operation:'paperBuy',room:0,paper:'petal',requestId:'guest-paper'},
+  {action:'furniture',operation:'paperBuy',paper:'petal',requestId:'guest-paper'},
+  {action:'furniture',operation:'paperApply',room:0,paper:'linen',requestId:'guest-apply'},
   {action:'pets',operation:'equip',id:null,requestId:'qa-auth-c'},
   {action:'jobs',operation:'finish',requestId:'qa-auth-d'}
  ]){
@@ -107,7 +120,6 @@ try{
  }
  assert.equal((await furnish('unpack')).furniture.workshop.kit,true);
  await furnish('place',{kind:'wardrobe',room:0,x:-5,z:-4.45,rotation:0});
- assert.equal((await furnish('paperBuy',{paper:'brook',room:0})).stars,8);
  await furnish('paperApply',{paper:'brook',room:0});
  const scene=(await g.get(m=>m.homeScene?.walls?.[0]==='brook')).homeScene;
  assert.equal(scene.decor.find(f=>f.kind==='wardrobe').z,-4.45);

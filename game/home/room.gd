@@ -41,13 +41,13 @@ func _near_exit() -> bool:
 const DOCK := preload("res://game/home/workshop_dock.gd")
 const OUTFITS := "res://game/wearables/wardrobe.gd"
 const STARTER := {"wardrobe":1,"sofa":1,"chair":2,"table":1,"bed":1,"lamp":1,"plant":1,"books":1,"rug":1}
-const WALLS := {"linen":["Linen",0],"brook":["Blue Brook",4],"orchard":["Orchard",6],"honey":["Honey Check",5],"starglow":["Starglow",8],"petal":["Petal",6]}
+const PAPER_CATALOG := preload("res://game/network/browser/wallpaper_catalog.json")
+const WALLS := PAPER_CATALOG.data
 var _dock: DOCK
 var _tab := "Furniture"
 var _paper := ""
 var _seen_walls: Array = []
 var _workshop: Dictionary = {}
-var _stars := 0
 var _hidden_labels: Array[Label] = []
 var _choice := -1
 
@@ -110,6 +110,8 @@ func feedback(message: String) -> void:
 
 func _workshop_action(operation: String) -> void:
 	if _visiting() or not _editing_furniture(): return
+	if operation not in ["unpack","paperApply"]: return
+	if operation=="paperApply" and _paper not in _workshop.owned: return
 	if operation=="unpack": _editor_key="packed:wardrobe"
 	if _account()!=null:
 		_send_furniture(operation,{} if operation=="unpack" else {"room":_edit_room,"paper":_paper})
@@ -121,13 +123,7 @@ func _workshop_action(operation: String) -> void:
 			if state.kit: return
 			for kind: String in STARTER: _add_stock(p.furniture,kind,STARTER[kind])
 			state.kit = true
-		"paperBuy":
-			var price := int(WALLS[_paper][1])
-			if _paper in state.owned or int(p.stars)<price: return
-			p.stars -= price
-			state.owned.append(_paper)
 		"paperApply":
-			if _paper not in state.owned: return
 			state.walls[_edit_room] = _paper
 	p.roomWorkshop = state
 	if _commit(p,"Saved."):
@@ -139,13 +135,12 @@ func _select_paper(key: String) -> void:
 	var preview: Array = _workshop.walls.duplicate()
 	preview[_edit_room] = key
 	(art as HOME_ART).finish_walls(preview)
-	var price := int(WALLS[key][1])
 	var owned: bool = key in _workshop.owned
 	var current: bool = _workshop.walls[_edit_room]==key
 	_dock.highlight(WALLS.keys().find(key))
-	_edit_hint.text = "%d Stars  /  " % _stars + ("Already on this room's walls." if current else "Yours to reuse in any room." if owned else "Preview only. Buy once, use in every room.")
-	_edit_apply.text = "On walls" if current else "Apply" if owned else "Buy for %d Stars" % price
-	_edit_apply.disabled = current or (not owned and price>_stars)
+	_edit_hint.text = "Already on these walls." if current else "Yours to reuse in any room." if owned else "Preview only. Buy at the General Store."
+	_edit_apply.text = "On walls" if current else "Apply" if owned else "Not owned"
+	_edit_apply.disabled = current or not owned
 
 
 func _tab_changed(which: String) -> void:
@@ -183,7 +178,6 @@ func _build_furniture_editor(p: Dictionary) -> void:
 	var old_turn := _edit_turn
 	_workshop = {"kit":false,"owned":["linen"],"walls":["linen","linen","linen"]}
 	_workshop.merge(p.get("roomWorkshop",{}),true)
-	_stars = int(p.get("stars",0)) if _account()==null else int(_account().saved_stars())
 	_edit_pieces = p.get("furniture",[])
 	_edit_rooms = HOUSING_PLACEMENT.room_count(p)
 	_edit_room = clampi(floori((art.to_local(player.global_position).x + 6.) / 12.), 0, _edit_rooms - 1)
@@ -210,9 +204,9 @@ func _build_furniture_editor(p: Dictionary) -> void:
 	if _tab=="Wallpaper":
 		for key: String in WALLS:
 			var data: Array = WALLS[key]
-			var detail := "On walls" if _workshop.walls[_edit_room]==key else "Owned" if key in _workshop.owned else "%d Stars" % data[1]
+			var detail := "On walls" if _workshop.walls[_edit_room]==key else "Owned" if key in _workshop.owned else "At the store"
 			_dock.add_card(key,data[0],detail,_select_paper.bind(key))
-		_edit_apply = _editor_button(_dock.tools,"Apply",func(): _workshop_action("paperApply" if _paper in _workshop.owned else "paperBuy"))
+		_edit_apply = _editor_button(_dock.tools,"Apply",_workshop_action.bind("paperApply"))
 		_select_paper(_paper if _paper in WALLS else _workshop.walls[_edit_room])
 		return
 	if not _workshop.kit:
