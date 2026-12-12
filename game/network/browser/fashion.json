@@ -1,16 +1,20 @@
 {
-  "names": ["Finn","Kai","Leo","Mia","Zoe","June"],
-  "characters": ["male-c","male-a","male-e","female-d","female-a","female-b"],
-  "defaults": ["00110","11020","22200","33000","41300","53030"],
-  "hair": [["Shaggy","Side sweep"],["Short curls","Fade"],["Spikes","Messy fringe"],["Ponytail","Long layers"],["Puffs","Braids"],["Bob","Pigtails"]],
-  "slots": ["Outfits","Shoes","Hats","Bags","Hair"],
+  "names": ["Finn","Kai","Leo","Mia","Zoe","June","Ollie","Jalen","Nico","Ivy","Ama","Lily","Theo","Ezra","Remy","Nora","Cleo","Ruby","Beau","Miles","Hugo","Poppy","Zuri","Aria"],
+  "characters": ["male-c","male-a","male-e","female-d","female-a","female-b","male-ollie","male-jalen","male-nico","female-ivy","female-ama","female-lily","male-theo","male-ezra","male-remy","female-nora","female-cleo","female-ruby","male-beau","male-miles","male-hugo","female-poppy","female-zuri","female-aria"],
+  "defaults": ["001100","110200","222001","330000","413000","530300","641202","750400","865100","360504","520600","440003","150405","264000","730503","810200","660302","054600","426600","840103","610400","550301","350500","765004"],
+  "hair": [[0,1,18,13,16],[2,3,18,13,16],[4,5,18,13,16],[6,7,18,13,16],[8,9,18,13,16],[10,11,18,13,16],[12,0,18,13,16],[13,2,18,16,20],[16,4,18,13,20],[14,7,18,13,16],[15,8,18,13,16],[17,11,18,13,16],[5,3,18,13,16],[19,13,18,16,20],[0,5,18,13,16],[18,6,13,16,20],[21,9,18,13,16],[20,10,18,13,16],[1,12,18,13,16],[3,19,18,13,16],[4,16,18,13,20],[7,17,18,13,16],[8,14,18,13,16],[9,15,18,13,16]],
+  "slots": ["Outfits","Shoes","Hats","Bags","Hair","Glasses"],
   "items": [
-    [["Trail jacket",0],["Team seven",0],["Overalls",6],["Daisy dress",8],["Hoodie",5],["Sailor",7]],
-    [["Canvas",0],["Runners",0],["Hiking boots",4],["Bow sneakers",3]],
-    [["No hat",0],["Sun hat",0],["Ball cap",3],["Beanie",4]],
-    [["No bag",0],["Daypack",0],["Explorer",5],["Bear bag",6]],
-    [["Classic",0],["Alternate",0]]
+    [["Trail jacket",0],["Team seven",0],["Overalls",6],["Daisy dress",8],["Hoodie",5],["Sailor",7],["Sunrise",0],["Frog club",6],["Stargazer",8]],
+    [["Canvas",0],["Runners",0],["Hiking boots",4],["Bow sneakers",3],["High tops",0],["Rain boots",4],["Puddle pals",3]],
+    [["No hat",0],["Sun hat",0],["Ball cap",3],["Beanie",4],["Bucket hat",0],["Kitty cap",5],["Beret",4]],
+    [["No bag",0],["Daypack",0],["Explorer",5],["Bear bag",6],["Rocket",0],["Ladybug",5],["Froggy",4]],
+    [["Classic",0],["Alternate",0],["Cut 3",0],["Cut 4",0],["Cut 5",0]],
+    [["No frames",0],["Round",0],["Ocean",0],["Honey",3],["Berry",3],["Shades",5]]
   ],
   "stall": [-7.8,-4.3],
-  "radius": 5
+  "radius": 5,
+  "cuts": ["Shaggy","Side sweep","Short curls","Fade","Spikes","Messy fringe","Ponytail","Long layers","Puffs","Braids","Bob","Pigtails","Quiff","Twists","Space buns","Halo braid","Windswept","Ribbon ties","Top knot","Curly crop","Waves","Rope twists"],
+  "rigs": [0,1,2,3,4,5,0,1,2,3,4,5,0,1,2,3,4,5,0,1,2,3,4,5],
+  "palette": [[0,0,1],[4,1,0],[1,3,1],[2,2,0],[5,1,0],[3,4,1],[0,2,1],[4,1,0],[1,0,0],[2,3,1],[5,1,0],[3,5,0],[0,4,0],[4,3,1],[1,5,0],[2,4,0],[5,5,1],[3,1,0],[0,3,1],[4,1,0],[1,2,1],[2,5,1],[5,0,0],[3,3,1]]
 }

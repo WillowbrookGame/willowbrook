@@ -30,11 +30,11 @@ const MODELS := {
 }
 
 static func sanitize(value: Variant) -> String:
-	return str(value) if value is String and MODELS.has(value) else DEFAULT
+	return str(value) if value is String and (MODELS.has(value) or value in WARDROBE.BOOK.data.characters) else DEFAULT
 
 static func instantiate(value: Variant) -> Node3D:
 	var id := sanitize(value)
-	var path := ROOT + str(MODELS[id])
+	var path := ROOT + str(MODELS[id if MODELS.has(id) else rig_id(id)])
 	var resource := (load(path) as PackedScene) if ResourceLoader.exists(path) else null
 	if resource == null:
 		id = DEFAULT
@@ -73,36 +73,42 @@ static func player_look(value: Variant) -> String:
 
 const WARDROBE := preload("res://game/avatars/wardrobe_mesh.gd")
 
+# Reuse the original animation libraries and inverse binds. Each additional
+# child has a distinct skinned face, palette and default kit.
+static func rig_id(id: String) -> String:
+	var book: Dictionary = WARDROBE.BOOK.data
+	var index: int = book.names.find(player_look(id))
+	return book.characters[int(book.rigs[index])]
+
 static func instantiate_player(value: Variant, activity := Activity.LAND, style := "-----") -> Node3D:
 	var id := sanitize(value)
 	var look := player_look(id)
 	# Build paths only from local roster names. Keep the original ID for presence,
 	# scene changes and riding, even if an asset is missing from a Web export.
 	var candidates := ["Zoe", "Mia", "June"] if id.begins_with("female-") else ["Kai", "Finn", "Leo"]
-	candidates.erase(look)
-	candidates.push_front(look)
+	var base := player_look(rig_id(id))
+	candidates.erase(base)
+	candidates.push_front(base)
 	var template: PackedScene
 	for candidate: String in candidates:
 		var path := "res://game/avatars/trail/%s%s.glb" % [candidate.to_lower(), SUFFIX[activity]]
 		if ResourceLoader.exists(path, "PackedScene"):
 			template = load(path) as PackedScene
 		if template != null:
-			look = candidate
 			break
 		push_warning("Missing player model " + path)
 	if template == null:
 		# Legacy rigs remain packaged as fallbacks.
 		if activity == Activity.LAND:
 			return instantiate(id)
-		var path := ("res://game/scuba/rigs/%s.glb" if activity == Activity.DIVE else "res://game/skatepark/rig/%s-skate.glb") % id
+		var path := ("res://game/scuba/rigs/%s.glb" if activity == Activity.DIVE else "res://game/skatepark/rig/%s-skate.glb") % (id if MODELS.has(id) else rig_id(id))
 		template = load(path) as PackedScene
 		look = ""
 	var model := template.instantiate() as Node3D
 	model.set_meta("avatar_id", id)
 	if not look.is_empty():
 		model.set_meta("player_look", look)
-		if activity != Activity.DIVE:
-			WARDROBE.apply(model, style, activity == Activity.SKATE)
+		WARDROBE.apply(model, style, activity == Activity.SKATE, activity == Activity.DIVE)
 	if activity == Activity.LAND:
 		var player := animator(model)
 		for clip in ["idle","walk","sprint"]:

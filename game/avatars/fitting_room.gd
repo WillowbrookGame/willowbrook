@@ -11,7 +11,14 @@ var host: Node
 var account: Node
 var home := false
 var person := 0
-var code := "-----"
+const CHARACTER := AV.WARDROBE.SLOT_COUNT
+const PER_PAGE := 6
+var code := "------"
+var page := 0
+var pages: HBoxContainer
+var page_label: Label
+var camera: Camera3D
+var center: CenterContainer
 var slot := 0
 var pending := {}
 var due := 0
@@ -91,11 +98,10 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	color = Color(.045,.15,.18,.66)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	code = account.wardrobe.get("style","-----")
+	code = _saved_style()
 	person = BOOK.data.names.find(AV.player_look(account.player_avatar_id()))
-	var center := CenterContainer.new()
+	center = CenterContainer.new()
 	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame = PanelContainer.new()
 	var paper := _box(CREAM,26)
 	paper.set_content_margin_all(20)
@@ -125,11 +131,20 @@ func _ready() -> void:
 	shop.add_theme_constant_override("separation",9)
 	body.add_child(shop)
 	tabs = GridContainer.new()
-	tabs.columns = 3
+	tabs.columns = 4 if home else 3
 	shop.add_child(tabs)
-	for i in (6 if home else 5):
-		_button(tabs, "Character" if i == 5 else str(BOOK.data.slots[i]),_switch.bind(i))
-	if not home: _button(tabs,"Reset",_reset,SUN)
+	for i in CHARACTER:
+		_button(tabs,str(BOOK.data.slots[i]),_switch.bind(i))
+	if home:
+		_button(tabs,"Character",_switch.bind(CHARACTER))
+		_button(tabs,"Reset",_reset,SUN)
+	pages = HBoxContainer.new()
+	shop.add_child(pages)
+	_button(pages,"Back",_page.bind(-1))
+	page_label = _label(pages,"",17)
+	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_button(pages,"Next",_page.bind(1))
+	_button(pages,"Default look",_original,SUN)
 	choices = GridContainer.new()
 	choices.columns = 2
 	choices.size_flags_vertical = SIZE_EXPAND_FILL
@@ -142,9 +157,8 @@ func _ready() -> void:
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var footer := HBoxContainer.new()
 	shop.add_child(footer)
-	if home:
-		_button(footer,"Reset",_reset)
-	elif not account.saved_home().is_empty() and is_instance_valid(host.town_progress):
+	if not home: _button(footer,"Reset",_reset)
+	if not home and not account.saved_home().is_empty() and is_instance_valid(host.town_progress):
 		_button(footer,"Find home",func():
 			if not pending.is_empty(): return
 			host.town_progress.guide_home(account.saved_home())
@@ -155,15 +169,24 @@ func _ready() -> void:
 	account.wardrobe_result.connect(_result)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
-	_switch(5 if home else 0)
+	_switch(CHARACTER if home else 0)
 	tabs.get_child(slot).grab_focus()
 
 
 func _fit() -> void:
 	var size_ := get_viewport().get_visible_rect().size
-	body.vertical = size_.x < 850
-	frame.custom_minimum_size = Vector2(minf(912,size_.x-28), 960 if body.vertical else 572)
+	# The web canvas expands its logical height in portrait. Use the aspect
+	# ratio and give the touch controls room before scaling the whole panel.
+	body.vertical = size_.y > size_.x
+	var panel_size := Vector2(818,1024) if body.vertical else Vector2(912,600)
+	var factor := minf((size_.x-28)/panel_size.x,(size_.y-28)/panel_size.y)
+	if not body.vertical: factor = minf(factor,1)
+	center.scale = Vector2.ONE * factor
+	frame.custom_minimum_size = panel_size
+	mirror.size_flags_vertical = SIZE_EXPAND_FILL
 	mirror.custom_minimum_size = Vector2(0,350) if body.vertical else Vector2(304,0)
+	# The container's minimum still reflects the old axis until reflow.
+	center.set_deferred("size",size_ / factor)
 
 
 func _build_mirror() -> void:
@@ -185,6 +208,7 @@ func _build_mirror() -> void:
 	screen.texture = stage.get_texture()
 	screen.gui_input.connect(_spin)
 	var cam := Camera3D.new()
+	camera = cam
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = .92
 	stage.add_child(cam)
@@ -248,14 +272,14 @@ func _refresh() -> void:
 	AV.animator(preview).play("idle")
 	title.text = BOOK.data.names[person]
 	balance.text = "%d Stars" % account.saved_stars()
-	var cost := _price(slot,code[slot]) if slot < 5 else 0
+	var cost := _price(slot,code[slot]) if slot < CHARACTER else 0
 	action.disabled = false
 	action.text = "Buy for %d Stars" % cost if cost else "Wear"
 	if cost:
-		hint.text = "Earn %d more Stars on a job." % (cost-account.saved_stars()) if cost > account.saved_stars() else "Try it first. Buy once and keep it for all six characters."
+		hint.text = "Earn %d more Stars on a job." % (cost-account.saved_stars()) if cost > account.saved_stars() else "Try it first. Buy once and keep it for every character."
 		action.disabled = cost > account.saved_stars()
 	elif home:
-		hint.text = "Try a character. Your name, home and Stars stay yours."
+		hint.text = "Try any look. Your name, home and Stars stay yours."
 	else:
 		hint.text = "Wear a look now. Change characters at home."
 	if account.wardrobe.get("unavailable",false):
@@ -268,13 +292,34 @@ func _price(group: int, option: String) -> int:
 	return int(BOOK.data.items[group][int(option)][1])
 
 
+func _saved_style() -> String:
+	return AV.WARDROBE.expanded(account.wardrobe.get("style","-----"))
+
+
+func _original() -> void:
+	if not pending.is_empty(): return
+	code = AV.WARDROBE.expanded("-----")
+	_refresh()
+
+
+func _page(step: int) -> void:
+	if not pending.is_empty(): return
+	page = posmod(page+step,ceili(float(BOOK.data.names.size())/PER_PAGE))
+	_list()
+
+
 func _switch(group: int) -> void:
 	if not pending.is_empty(): return
-	if group != slot and slot < 5 and _price(slot,code[slot]) > 0:
-		code[slot] = str(account.wardrobe.style)[slot]
+	if group != slot and slot < CHARACTER and _price(slot,code[slot]) > 0:
+		code[slot] = _saved_style()[slot]
 	slot = group
-	for i in (6 if home else 5): _paint(tabs.get_child(i), LEAF if i == slot else MINT)
-	turn = PI-.32 if slot == 3 else -.26
+	pages.visible = slot == CHARACTER
+	if pages.visible: page = floori(float(person)/PER_PAGE)
+	var close_up := slot in [2,4,5]
+	camera.size = .61 if close_up else .92
+	camera.position.y = .72 if close_up else .60
+	for i in (CHARACTER+1 if home else CHARACTER): _paint(tabs.get_child(i), LEAF if i == slot else MINT)
+	turn = PI-.32 if slot == 3 else (-.09 if slot == 5 else -.26)
 	_list()
 	_refresh()
 
@@ -283,15 +328,17 @@ func _list() -> void:
 	for child in choices.get_children():
 		choices.remove_child(child)
 		child.queue_free()
-	if slot == 5:
-		for i in 6:
+	choices.columns = 3 if slot == CHARACTER else 2
+	if slot == CHARACTER:
+		page_label.text = "%d / %d" % [page+1,ceili(float(BOOK.data.names.size())/PER_PAGE)]
+		for i in range(page*PER_PAGE,mini((page+1)*PER_PAGE,BOOK.data.names.size())):
 			_choice(BOOK.data.names[i],str(i),person == i)
 		return
 	_choice("Original","-",code[slot] == "-")
 	for i in BOOK.data.items[slot].size():
 		var cost := _price(slot,str(i))
 		if home and cost > 0: continue
-		var caption: String = BOOK.data.hair[person][i] if slot == 4 else BOOK.data.items[slot][i][0]
+		var caption: String = BOOK.data.cuts[int(BOOK.data.hair[person][i])] if slot == 4 else BOOK.data.items[slot][i][0]
 		if not home:
 			caption += "   %d Stars" % cost if cost else ("   Owned" if int(BOOK.data.items[slot][i][1]) > 0 else "   Free")
 		_choice(caption,str(i),code[slot] == str(i))
@@ -300,11 +347,20 @@ func _list() -> void:
 func _choice(caption: String, value: String, selected: bool) -> void:
 	var b := _button(choices,caption,_try.bind(value),SUN if selected else Color("f0e4c8"))
 	b.set_meta("value",value)
+	if slot == CHARACTER:
+		var portrait := "%s.webp" % BOOK.data.characters[int(value)]
+		for folder in ["res://game/avatars/portraits/", "res://browser-preview/avatar-thumbs/"]:
+			if ResourceLoader.exists(folder + portrait):
+				b.icon = load(folder + portrait)
+				b.expand_icon = true
+				b.add_theme_constant_override("icon_max_width",72)
+				b.custom_minimum_size = Vector2(144,80)
+				break
 
 
 func _try(value: String) -> void:
 	if not pending.is_empty(): return
-	if slot == 5: person = int(value)
+	if slot == CHARACTER: person = int(value)
 	else: code[slot] = value
 	for b in choices.get_children():
 		_paint(b,SUN if b.get_meta("value") == value else Color("f0e4c8"))
@@ -314,7 +370,7 @@ func _try(value: String) -> void:
 func _reset() -> void:
 	if not pending.is_empty(): return
 	person = BOOK.data.names.find(AV.player_look(account.player_avatar_id()))
-	code = account.wardrobe.get("style","-----")
+	code = _saved_style()
 	_switch(slot)
 
 
@@ -322,10 +378,10 @@ func _confirm() -> void:
 	if due > Time.get_ticks_msec(): return
 	if pending.is_empty():
 		pending = {"type":"progress","action":"wardrobe","requestId":Crypto.new().generate_random_bytes(16).hex_encode()}
-		if slot < 5 and _price(slot,code[slot]) > 0:
+		if slot < CHARACTER and _price(slot,code[slot]) > 0:
 			pending.merge({"operation":"buy","item":str(slot)+code[slot]})
 		else:
-			pending.merge({"operation":"wear","character":_character(),"style":code,"revision":account.wardrobe.revision})
+			pending.merge({"operation":"wear","character":_character(),"style":code.left(5) if code.ends_with("-") else code,"revision":account.wardrobe.revision})
 	if account.wardrobe_command(pending):
 		due = Time.get_ticks_msec()+5000
 		action.disabled = true

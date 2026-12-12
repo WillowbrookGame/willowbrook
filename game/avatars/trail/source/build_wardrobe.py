@@ -39,13 +39,19 @@ def combine(name, *parts):
     return out
 
 
-def face(i):
+def face(i, frames=True):
     p, _ = w.head(split=True)
     p.name = f"Face{i}"
     # Different cheek shapes, eye spacing, expressions and eyebrow silhouettes.
     width, spacing, height, grin = [
         (1,1,1,1), (1.025,1.06,.97,1.2), (.99,.94,.91,.83),
-        (.975,.98,1.09,1.08), (1.02,1.035,1.05,1.2), (.98,.95,1.13,.95)
+        (.975,.98,1.09,1.08), (1.02,1.035,1.05,1.2), (.98,.95,1.13,.95),
+        (1.01,.96,1.06,1.12), (.98,1.02,.94,1.15), (1.02,1,.97,.92),
+        (1.01,.95,1.1,1.2), (.98,1.03,1.08,.87), (1.02,.96,1,.93),
+        (.98,1.04,1.04,.87), (1.015,.96,.92,1.07), (.97,1.03,1.12,1.18),
+        (.975,1,1.12,1.2), (1.01,.95,1.02,.91), (1,1.04,1.08,1.14),
+        (1.025,1,1.1,.88), (1,.98,.93,1.22), (.98,1.05,.97,1.02),
+        (1.02,.97,1.03,1.09), (.985,1.04,1.11,1), (.99,.96,1.06,1.18)
     ][i]
     for poly,c in zip(p.faces, p.colors):
         if c in ('eye','light','brow','smile'):
@@ -60,12 +66,15 @@ def face(i):
                     v.y -= .001
     for v in p.verts:
         v.x *= width
-    if i >= 3:
+    if i in (6,8,9,13,15,19,23):
+        p.panel([(-18,409),(0,405),(18,409),(10,400),(0,397),(-10,400)],-142,5,'smile')
+        p.panel([(-12,408),(0,406),(12,408),(8,404),(-8,404)],-143,3,'light')
+    if i%6 >= 3:
         for s in (-1,1):
             x = s*(55*spacing*width+10)
             p.panel([(x,455),(x+s*10,460),(x+s*6,452),(x-3*s,449)],-140,6,'eye')
-            p.oval((145*s,-17,407),(5,6,6),['gold','ice','rose'][i-3],6)
-    if i == 2:
+            p.oval((145*s,-17,407),(5,6,6),['gold','ice','rose'][i%6-3],6)
+    if i == 2 and frames:
         # Thin round frames.
         for s in (-1,1):
             for k in range(12):
@@ -215,7 +224,10 @@ def outfits(i):
         ('coffee','amber','honey','lemon','forest','moss'),
         ('berry','rose','petal','blush','rose','berry'),
         ('plum','grape','lilac','mist','navy','ocean'),
-        ('pine','teal','mint','ice','teal','lagoon')
+        ('pine','teal','mint','ice','teal','lagoon'),
+        ('berry','tomato','honey','lemon','ocean','lake'),
+        ('forest','teal','lime','pear','coffee','clay'),
+        ('ink','grape','navy','lilac','plum','grape')
     ][i]
     dark, trim, body, edge, pants, seam = palette
     jacket = w.jacket()
@@ -258,10 +270,28 @@ def outfits(i):
             jacket.panel([(-34,298),(0,283),(34,298),(30,266),(0,279),(-30,266)],-75,10,'tomato')
             for z in (215,233,251):
                 jacket.spot((0,-79,z),5,5,'teal')
+        if i==6:
+            jacket.spot((0,-75,261),35,35,'tomato',14)
+            for k,c in enumerate(('berry','rose','lemon')):
+                z = 218+k*12
+                jacket.rings([(z,116,87,0,12),(z+11,116,87,0,12)],c,10,.73)
+        if i==7:
+            jacket.oval((0,-76,259),(48,8,28),'teal',10)
+            for s in (-1,1):
+                jacket.oval((s*26,-78,281),(18,8,19),'teal',8)
+                jacket.spot((s*26,-88,281),11,12,'ice')
+                jacket.spot((s*27,-89,281),6,7,'ink')
+            jacket.panel([(-19,258),(0,251),(19,258),(12,250),(0,246),(-12,250)],-86,4,'ink')
+        if i==8:
+            jacket.panel([(-55,220),(-12,270),(0,254),(24,278),(66,220)],-77,20,'grape')
+            jacket.panel([(-12,270),(0,254),(-10,257),(-24,256)],-79,5,'ice')
+            jacket.spot((-34,-74,287),16,16,'gold',12)
+            for x,z in [(13,297),(41,288),(3,281),(-55,263)]:
+                jacket.spot((x,-76,z),4,4,'ice',5)
     legs, _ = w.legs(split=True)
     bottom = combine("Bottom",w.shorts(), legs)
     recolor(bottom,{'denim':pants,'blue':seam,'tomato':trim})
-    if i in (2,4):
+    if i in (2,4,8):
         for s,side in [(1,'left'),(-1,'right')]:
             hip,knee = 'leg-'+side, 'knee-'+side
             bottom.rings([(54,42,42,s*84,28),(67,47,46,s*83,27),(94,49,48,s*82,26),
@@ -278,7 +308,10 @@ def footwear(i):
     recolor(shoes, dict(zip(('gum','sole','canvas','blue','sand','tomato'),[
         ('ink','ice','ocean','navy','mint','lagoon'),
         ('coffee','boot','clay','coffee','biscuit','gum'),
-        ('berry','ice','petal','rose','linen','rose')][i-1])))
+        ('berry','ice','petal','rose','linen','rose'),
+        ('navy','ice','tomato','brick','lemon','coral'),
+        ('coffee','amber','honey','lemon','amber','gold'),
+        ('teal','mint','lime','leaf','ice','pear')][i-1])))
     for s,side in [(1,'left'),(-1,'right')]:
         shoes.joint = "ankle-"+side
         if i==2:
@@ -291,6 +324,17 @@ def footwear(i):
             for sign in (-1,1):
                 shoes.oval((83*s+sign*12,-39,42),(14,9,9),'berry',6)
             shoes.oval((83*s,-44,42),(7,7,7),'lemon',6)
+        if i in (4,5):
+            height = 62 if i==4 else 85
+            shoes.rings([(30,51,55,83*s,20),(height,46,46,83*s,28),(height+8,48,48,83*s,28)],
+                        ['tomato','ice'] if i==4 else ['honey','amber'],8,.71)
+            if i==4:
+                for z in (34,44,54):
+                    shoes.panel([(83*s-20,z),(83*s+20,z),(83*s+20,z+5),(83*s-20,z+5)],-43,26,'ice')
+        if i==6:
+            for dx in (-17,17):
+                shoes.oval((83*s+dx,-46,43),(11,12,11),'ice',7)
+                shoes.oval((83*s+dx,-56,44),(5,4,6),'ink',6)
     return shoes
 
 
@@ -301,13 +345,36 @@ def backpack(i):
         return p
     recolor(p,dict(zip(('tan','leather','honey','amber','gold','lemon','leaf'),
         [('navy','ink','lake','ocean','sky','ice','gold'),
-         ('berry','plum','rose','berry','petal','blush','grape')][i-2])))
+         ('berry','plum','rose','berry','petal','blush','grape'),
+         ('navy','ink','ocean','navy','sky','gold','ice'),
+         ('ink','plum','tomato','brick','coral','ice','berry'),
+         ('teal','forest','lime','leaf','pear','mint','forest')][i-2])))
     if i==2:
         for s in (1,-1):
             p.oval((s*88,120,226),(21,27,46),'navy')
             p.oval((s*88,120,260),(15,17,23),'mint')
         p.oval((0,161,296),(34,12,32),'navy',10)
         p.panel([(-20,296),(0,315),(22,296),(0,278)],178,-8,'lemon')
+    elif i==4:
+        p.rings([(255,21,18,0,172),(296,27,21,0,170),(327,19,15,0,166),(350,4,4,0,165)],
+                ['ice','ice','tomato'],8)
+        p.oval((0,190,294),(12,5,12),'lake')
+        for s in (-1,1):
+            p.panel([(s*19,287),(s*39,251),(s*17,261)],183,-17,'tomato')
+        p.panel([(-15,255),(0,217),(15,255)],195,-11,'gold')
+    elif i==5:
+        p.oval((0,173,265),(77,34,73),'ink',10)
+        for s in (-1,1):
+            p.oval((s*39,190,260),(42,22,61),'tomato',9)
+            for x,z in [(31,287),(55,262),(30,236)]:
+                p.oval((s*x,211,z),(10,5,10),'ink',7)
+    elif i==6:
+        for s in (-1,1):
+            p.oval((s*46,148,328),(30,21,27),'lime',8)
+            p.oval((s*46,166,330),(19,9,18),'ice')
+            p.oval((s*46,175,331),(10,5,11),'ink')
+            p.oval((s*52,162,285),(14,6,8),'rose')
+        p.panel([(-39,290),(0,279),(39,290),(21,276),(0,271),(-21,276)],170,-10,'forest')
     else:
         for s in (1,-1):
             p.oval((s*59,123,333),(25,22,23),'berry',7)

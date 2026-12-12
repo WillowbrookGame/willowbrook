@@ -71,7 +71,7 @@ try{
  assert.ok(!JSON.stringify(guest.homeScene).includes('pet-cat'));
  assert.equal((await g.act('lock',{locked:true})).ok,false);
  for(const m of [
-  {action:'wardrobe',operation:'wear',character:'female-b',style:'11001',revision:0,requestId:'qa-wardrobe'},
+  {action:'wardrobe',operation:'wear',character:'female-ivy',style:'644442',revision:0,requestId:'qa-wardrobe'},
   {action:'furniture',operation:'gift',requestId:'qa-guest-gift'},
   {action:'housing',operation:'repay',amount:1,loanId:'x',requestId:'qa-auth-a'},
   {action:'furniture',operation:'pack',id:'000000000000000000000001',requestId:'qa-auth-b',expectedRevision:0},
@@ -82,7 +82,7 @@ try{
   await g.get(w=>w.type==='homeVisit'&&w.action==='readOnly',before);
  }
  await enterOwner(o,0,-51,-19);
- o.send({type:'progress',action:'wardrobe',operation:'wear',character:'female-b',style:'11001',revision:0,requestId:'qa-wear-owner'});
+ o.send({type:'progress',action:'wardrobe',operation:'wear',character:'female-ivy',style:'644442',revision:0,requestId:'qa-wear-owner'});
  assert.equal((await o.get(m=>m.action==='wardrobe')).ok,true);
  await enterOwner(n,1,-51,5);
  view(o,1.25,2);view(g,2.25,3);
@@ -93,8 +93,8 @@ try{
  assert.ok(!Object.hasOwn(ownerView.homeScene.visitors[0],'stars'));
  const guestView=await g.get(m=>m.homeScene?.visitors.some(x=>x.alias===users[0].username));
  assert.equal(guestView.homeScene.visitors[0].z,2);
- assert.equal(guestView.homeScene.visitors[0].character,'female-b');
- assert.equal(guestView.homeScene.visitors[0].style,'11001');
+ assert.equal(guestView.homeScene.visitors[0].character,'female-ivy');
+ assert.equal(guestView.homeScene.visitors[0].style,'644442');
  assert.ok(!Object.hasOwn(guestView.homeScene.visitors[0],'wardrobe'));
  const otherView=await n.get(m=>m.homeScene?.owner);
  assert.deepEqual(otherView.homeScene.visitors,[]);
@@ -109,7 +109,7 @@ try{
  const g2=await connect(users[1]);await g2.move('town',-51,-19);
  assert.equal((await g2.act('enter',{plot:0})).ok,false);
  const o2=await connect(users[0]);await enterOwner(o2,0,-51,-19);
- assert.equal(o2.welcome.progress.wardrobe.style,'11001');
+ assert.equal(o2.welcome.progress.wardrobe.style,'644442');
  assert.equal(g2.welcome.progress.wardrobe.style,'-----');
  const unlocked=await o2.act('lock',{locked:false});assert.equal(unlocked.ok,true);assert.equal(unlocked.locked,false);
  o2.ws.close();await wait(150);

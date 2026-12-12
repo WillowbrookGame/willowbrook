@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import catalog from './fashion.json' with {type:'json'};
 
-// One character per slot (outfit, shoes, hat, bag, cut). A dash follows
+// One character per slot (outfit, shoes, hat, bag, cut, glasses). A dash follows
 // that character's original kit without unlocking it on other characters.
 const original='-----';
 const token=/^[A-Za-z0-9_-]{8,64}$/;
@@ -9,7 +9,7 @@ const reject=error=>({error});
 const prices=new Map();
 for(const [slot,options] of catalog.items.entries())
  for(const [index,[,price]] of options.entries())prices.set(''+slot+index,price);
-const validStyle=(s,owned)=>typeof s==='string'&&s.length===5&&[...s].every((v,i)=>
+const validStyle=(s,owned)=>typeof s==='string'&&(s.length===5||s.length===catalog.slots.length)&&[...s].every((v,i)=>
  v==='-'||prices.get(i+v)===0||prices.has(i+v)&&Object.hasOwn(owned,i+v));
 
 function read(p){

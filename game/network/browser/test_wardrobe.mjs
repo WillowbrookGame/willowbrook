@@ -29,7 +29,7 @@ try{
  const home={zone:'private',petHome:{inRoom:true,plot:1}};
  const wear={operation:'wear',style:'00-31',character:'female-d',revision:1};
  for(const wrong of [{x:0,z:3},{grounded:false},{zone:'private'},{vehicleSeat:{}}])assert.ok(apply(buy,wrong).error);
- for(const wrong of [{price:0},{item:'__proto__'},{profile:1},{item:'42'}])assert.ok(apply({...buy,...wrong}).error);
+ for(const wrong of [{price:0},{item:'__proto__'},{profile:1},{item:'46'}])assert.ok(apply({...buy,...wrong}).error);
  assert.ok(apply(wear,home).error);
  const save=store.save;
  store.save=()=>{throw Error('disk full')};
@@ -61,11 +61,26 @@ try{
  peer.profile=store.state.profiles.tailor;
  assert.ok(!apply({...buy,requestId:'different-id'}).error);
  assert.equal(peer.profile.stars,4);
- assert.equal(peer.profile.character,'female-b');
+ assert.equal(peer.profile.character,catalog.characters.at(-1));
  assert.deepEqual(wardrobeSnapshot(peer.profile).owned,['33']);
  assert.deepEqual(wearing(peer.profile),{style:wear.style});
+ const frames={operation:'buy',item:'53',requestId:'honey-frames'};
+ const wearFrames={...wear,character:catalog.characters.at(-1),style:'644443',revision:peer.profile.wardrobe.revision};
+ assert.ok(apply(wearFrames).error);
+ assert.ok(!apply(frames).error);
+ assert.ok(!apply(frames).error);
+ assert.equal(peer.profile.stars,1);
+ wearFrames.revision++;
+ assert.ok(!apply(wearFrames).error);
+ store=open();
+ peer.profile=store.state.profiles.tailor;
+ assert.deepEqual(wearing(peer.profile),{style:'644443'});
+ assert.deepEqual(wardrobeSnapshot(peer.profile).owned,['33','53']);
+ assert.ok(!apply(frames).error);
+ assert.equal(peer.profile.stars,1);
+ for(const style of ['644446','6444430','64444x','644445'])assert.ok(apply({...wearFrames,style,revision:peer.profile.wardrobe.revision}).error);
  peer.profile.wardrobe.style='unknown';
  assert.ok(apply(wear,home).error);
  assert.equal(peer.profile.wardrobe.style,'unknown');
- console.log('PASS legacy IDs, six switches, home and wallet preservation, retries, disk failures, restart and invalid data.');
+ console.log('PASS legacy IDs, 24 switches, frame ownership, home and wallet preservation, retries, disk failures, restart and invalid data.');
 }finally{rmSync(dir,{recursive:true,force:true});}
