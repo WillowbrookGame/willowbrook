@@ -15,7 +15,7 @@ const LIBRARY_ROOM_SCENE := "res://game/library/room.tscn"
 const BANK_ROOM_SCENE := "res://game/bank/room.tscn"
 const VET_ROOM_SCENE := "res://game/vet/room.tscn"
 const ROOM := "res://game/room.tscn"
-const ROOM_NAMES := {"bank":"Willowbrook Bank","vet":"Willowbrook Vet","salon":"Salon","store":"General Store","cafe":"Sunny Cafe","library":"Willowbrook Library","arcade":"Willowbrook Arcade","home":"Home","dive_shop":"Dive Shop"}
+const ROOM_NAMES := {"city_hall":"City Hall","bank":"Willowbrook Bank","vet":"Willowbrook Vet","salon":"Salon","store":"General Store","cafe":"Sunny Cafe","library":"Willowbrook Library","arcade":"Willowbrook Arcade","home":"Home","dive_shop":"Dive Shop"}
 const TOWN_ROUTES = preload("res://game/town_routes.gd")
 const FERRY = preload("res://game/ferry_landing.gd")
 const ENTRY := Vector3(0, 0, -7.7)
@@ -199,6 +199,7 @@ func _ready() -> void:
 	if account!=null:
 		account.pet_snapshot_changed.connect(_refresh_outdoor_pets)
 		account.pet_result.connect(_house_entry_result)
+		if account.has_signal("city_hall_result"): account.city_hall_result.connect(_city_hall_entry_result)
 		if account.has_signal("home_visit_notice"): account.home_visit_notice.connect(_home_visit_notice)
 	_update_camera()
 	_refresh_prompt()
@@ -719,7 +720,7 @@ func _interaction_text() -> String:
 
 func _normal_interaction_text() -> String:
 	if _zone_owns_interaction(): return ""
-	if not _home_enter_target.is_empty(): return "Checking your home…"
+	if not _home_enter_target.is_empty(): return "Opening City Hall." if _home_enter_target.get("id")=="city_hall" else "Checking your home."
 	if not _home_entry_message.is_empty(): return _home_entry_message
 	if zone_modal:
 		return ""
@@ -1251,6 +1252,16 @@ func _town_room_at() -> Dictionary:
 
 func _enter_room(target: Dictionary) -> void:
 	var account := _pets_account()
+	if target.id=="city_hall" and account!=null:
+		if not _home_enter_target.is_empty(): return
+		_home_entry_message=""
+		if not account.city_hall_command("enter"):
+			_home_entry_message="Could not contact City Hall."
+			_home_wait_until=Time.get_ticks_msec()+3500
+			return
+		_home_enter_target=target
+		_home_wait_until=Time.get_ticks_msec()+8000
+		return
 	if target.id=="home" and account!=null and account.pets_available():
 		if not _home_enter_target.is_empty(): return
 		_home_entry_message=""
@@ -1264,8 +1275,20 @@ func _enter_room(target: Dictionary) -> void:
 		return
 	_enter_room_confirmed(target)
 
+func _city_hall_entry_result(operation: String,ok: bool,text: String) -> void:
+	if operation!="enter" or _home_enter_target.get("id")!="city_hall": return
+	var target := _home_enter_target
+	_home_enter_target={}
+	_home_wait_until=0
+	if ok:
+		_enter_room_confirmed(target)
+	else:
+		_home_entry_message=text
+		_home_wait_until=Time.get_ticks_msec()+3500
+
+
 func _house_entry_result(action: String,operation: String,ok: bool,text: String) -> void:
-	if action!="housing" or operation!="enter" or _home_enter_target.is_empty(): return
+	if action!="housing" or operation!="enter" or _home_enter_target.get("id")!="home": return
 	var target := _home_enter_target
 	_home_enter_target={}
 	if ok and not changing and _near_at(target.at,3.3):
@@ -1318,6 +1341,7 @@ func visit_ejected() -> void:
 
 func _room_resource(destination: String) -> String:
 	match destination:
+		"city_hall": return "res://game/city_hall/room.tscn"
 		"home": return HOME_ROOM_SCENE
 		"salon": return SALON_ROOM_SCENE
 		"cafe": return CAFE_ROOM_SCENE
@@ -1380,6 +1404,7 @@ func go_to_town() -> void:
 		return
 	if indoor and not changing:
 		var account := _pets_account()
+		if room_id=="city_hall" and account!=null: account.city_hall_command("leave")
 		if room_id=="home" and account!=null and account.pets_available():
 			if account.has_method("home_visit_command") and account.home_visits_available(): account.home_visit_command("leave")
 			if guest_variant.is_empty(): account.pet_command("housing","leave")

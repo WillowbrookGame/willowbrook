@@ -8,16 +8,19 @@ const SPAWN := ROUTES.SPAWN
 const ARENA_DOOR := ROUTES.ARENA_DOOR
 const ARCADE_DOOR := ROUTES.ARCADE_DOOR
 # Exact browser interaction points, separate from art and collision tolerances.
+const HALL_ROUTE := preload("res://game/network/browser/city_hall_route.json")
+const HALL_ART := preload("res://game/city_hall/exterior.gd")
+const CITY_HALL_DOOR := Vector3(27.6,0,-44.2)
 const BUSINESS_DOORS := {
 	"bank": Vector3(-56.142857,0,-45), "vet": Vector3(-20.142857,0,-45),
 	"salon": Vector3(15.857143,0,-45), "store": Vector3(-16,0,20.5),
 	"cafe": Vector3(16,0,20.5), "library": Vector3(-16,0,-19),
-	"arcade": ARCADE_DOOR,
+	"arcade": ARCADE_DOOR, "city_hall": CITY_HALL_DOOR,
 }
 const BUSINESS_RETURN_OFFSETS := {
 	"bank": Vector3(0,0.04,2.2), "vet": Vector3(0,0.04,2.2), "salon": Vector3(0,0.04,2.2),
 	"store": Vector3(0,0.04,-2.2), "cafe": Vector3(0,0.04,-2.2),
-	"library": Vector3(0,0.04,2.2), "arcade": Vector3(0,0.04,2.2),
+	"library": Vector3(0,0.04,2.2), "arcade": Vector3(0,0.04,2.2), "city_hall": Vector3(0,0.04,2.0),
 }
 const HOME_DOORS := [
 	Vector3(-51,0,-19),Vector3(-51,0,5),Vector3(-51,0,29),
@@ -28,7 +31,7 @@ const PLAYGROUND_ENTRIES := {
 	"seesaw-0": Vector3(42.5,0,53.55), "seesaw-1": Vector3(42.5,0,56.45),
 }
 const OUTDOOR_ROLES := {
-	"nursery": Vector3(-23,0,46.6), "park": Vector3(24,0,-26),
+	"nursery": Vector3(-23,0,46.6),
 	"singing": Vector3(49,0,-47.5), "job_board": Vector3(10,0,4),
 	"car_lot": ROUTES.WILLOW_WHEELS, "scooter_bay": Vector3(-20,0,5),
 }
@@ -68,6 +71,10 @@ func _ready() -> void:
 		scenery = SCENERY.instantiate()
 		add_child(scenery)
 	_apply_scenery_finish()
+	# Keep the old roadside tree but clear the new west wall and approach.
+	var civic_tree := scenery.get_node("Trees/Tree_16") as Node3D
+	civic_tree.position = Vector3(27.6,0,-55.4)
+	HALL_ART.install(self)
 	POND.install(scenery.get_node("Pond"))
 	STAGE_GEOM.install(scenery.get_node("StarlightStageGrounds"))
 	var curb_gaps: Array[Rect2] = [Rect2(-23, 4.0, 6, 4.2)]

@@ -5,6 +5,7 @@ const TOWN_HUD_FIT = preload("res://game/hud_fit.gd")
 const TOWN_SCENE := "res://game/town.tscn"
 const HUNT = preload("res://game/scavenger/client.gd")
 const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
+signal city_hall_result(operation: String, ok: bool, text: String)
 signal class_result(ok: bool, message: String)
 var _class_state: Dictionary = {}
 var _bank_request: Dictionary = {}
@@ -532,7 +533,7 @@ func _on_web_message(message: Dictionary) -> void:
 			_skate_account_id = int(message.id)
 			_skate_account_progress.clear()
 			_skate_sync_at = 0
-			var return_to_town := _reconnect_attempt >= 0 and not _network_zone(zone)
+			var return_to_town := _reconnect_attempt >= 0 and (not _network_zone(zone) or zone=="city_hall")
 			_reconnect_attempt = -1
 			_reconnect_at = 0
 			_auto_resume_active = false
@@ -686,6 +687,8 @@ func _on_web_message(message: Dictionary) -> void:
 				vet_care_reply.emit(message)
 			if message.get("action") == "fishing":
 				fishing_reply.emit(message)
+			if message.get("action") == "cityHall":
+				city_hall_result.emit(str(message.get("operation","")),bool(message.get("ok",false)),str(message.get("text","")))
 			if message.get("action") == "reefPhotos":
 				reef_photos_reply.emit(message)
 			if message.get("action") == "yard" and message.get("requestId") == _yard_retry.get("id"):
@@ -1081,7 +1084,7 @@ func pending_class_payment() -> Dictionary:
 	return {"course":_class_request.course,"amount":_class_request.amount}
 
 func class_command(course: String, amount: int) -> bool:
-	if not classes_available() or zone!="library": return false
+	if not classes_available() or (zone!="library" and not (zone=="city_hall" and course=="park")): return false
 	var fresh := _class_request.is_empty()
 	if fresh:
 		var row: Dictionary = _class_state.get(course,{})
@@ -1622,6 +1625,17 @@ func interact_job(offer: Dictionary) -> void:
 	else:
 		job_action("interact",String(offer.get("job","")))
 
+func city_hall_command(operation: String) -> bool:
+	if not admitted: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"cityHall","operation":operation})
+
+
+func open_mayor_hunt() -> void:
+	if zone=="city_hall" and is_instance_valid(_hunt_view):
+		_hunt_view.open_menu(true)
+
+
 func job_action(operation: String, job := "") -> void:
 	if not admitted:
 		return
@@ -1668,8 +1682,6 @@ func _open_employer(offer: Dictionary) -> void:
 		_add_button(col,"Get hired",func(): close_employer();job_action("hire",job))
 	elif not hired:
 		description.text += " Come closer to the front if you'd like to get hired."
-	if job == "park" and is_instance_valid(_hunt_view):
-		_add_button(col,"Treasure hunt",func(): close_employer(); _hunt_view.open_menu(true))
 	_add_button(col,"Close",close_employer)
 	_bound.set_zone_modal(true)
 

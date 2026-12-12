@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {atCityHallCounter} from './city_hall.mjs';
 
 // Godot room-local coordinates. Legacy rules are called only after the
 // player is at the public side of the librarian's desk in the current room.
@@ -20,10 +21,11 @@ export function createPreviewClasses(store,{classTiers,workDefinitions,workRewar
    ||!Number.isSafeInteger(m.amount)||m.amount<1||m.amount>200||!Number.isInteger(m.tier)||m.tier<0||m.tier>=classTiers.length
    ||!Number.isInteger(m.paid)||m.paid<0||m.paid>=classTiers[m.tier].cost)return {error:'Choose a whole-star class payment.'};
   const p=peer.profile;
-  if(peer.zone!=='library'||peer.grounded!==true||![peer.x,peer.y,peer.z,peer.updated].every(Number.isFinite)
+  const mayor=m.course==='park'&&atCityHallCounter(peer,now)&&p.jobMembership?.includes('park');
+  if(!mayor&&(peer.zone!=='library'||peer.grounded!==true||![peer.x,peer.y,peer.z,peer.updated].every(Number.isFinite)
    ||peer.updated<=0||now-peer.updated<0||now-peer.updated>maxPoseAge
-   ||Math.abs(peer.y)>=1.35||peer.z<=librarian.z+.45||Math.hypot(peer.x-librarian.x,peer.z-librarian.z)>4.3)
-   return {error:'Walk to the librarian before paying tuition.'};
+   ||Math.abs(peer.y)>=1.35||peer.z<=librarian.z+.45||Math.hypot(peer.x-librarian.x,peer.z-librarian.z)>4.3))
+   return {error:m.course==='park'?'Visit the Mayor at City Hall or the librarian before paying tuition.':'Walk to the librarian before paying tuition.'};
   const receipt=p.classReceipts.find(r=>r.requestId===m.requestId);
   if(receipt)return receipt.name===m.course&&receipt.amount===m.amount?{text:'That payment was already saved.'}:{error:'That payment ID was already used.'};
   const before=p.classes[m.course];

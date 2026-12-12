@@ -606,11 +606,11 @@
     },
     "park": {
       "id": "park",
-      "label": "Mayor",
-      "x": 24,
-      "z": -26,
-      "interiorBusiness": null,
-      "radius": 1.7
+      "label": "Mayor at City Hall",
+      "x": 0,
+      "z": -3.35,
+      "interiorBusiness": "city_hall",
+      "radius": 2.1
     },
     "singing": {
       "id": "singing",

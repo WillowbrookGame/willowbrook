@@ -303,7 +303,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!Number.isSafeInteger(now)||now<0)return 'Please try again';
   const hunt=p.scavenger;
   if(m.action==='start'){
-   if(!atEmployer(position,'park'))return 'Talk to the Mayor in the park to start the treasure hunt';
+   if(!atEmployer(position,'park'))return 'Talk to the Mayor at City Hall to start the treasure hunt';
    if(typeof m.requestId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId))return 'Please retry starting this hunt';
    const payload=JSON.stringify(['start',m.previousRunId??null]),old=p.scavengerReceipts.find(r=>r.requestId===m.requestId);
    if(old)return old.payload===payload?null:'Hunt request already used';
@@ -314,7 +314,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    p.scavengerReceipts.push({requestId:m.requestId,payload});save();return null;
   }
   if(m.action!=='collect')return 'Choose a treasure hunt action';
-  if(hunt.startedAt===null)return 'Ask the Mayor in the park about the treasure hunt first';
+  if(hunt.startedAt===null)return 'Ask the Mayor at City Hall about the treasure hunt first';
   if(typeof m.runId!=='string'||m.runId!==hunt.runId)return 'This treasure belongs to a different hunt';
   const item=scavengerItem(m.item),assigned=item&&hunt.placements?.find(p=>p.itemId===item.id);if(!atScavengerPoint(position,assigned))return 'Walk closer to this treasure in town';
   if(hunt.collected.includes(item.id))return null;

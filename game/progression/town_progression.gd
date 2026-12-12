@@ -466,7 +466,7 @@ func _refresh_board() -> void:
 			rows.append("%s %s  (%s)\n%s" % ["Done:" if (recorded.has(str(item.get("id",""))) if account != null else item.done) else "To do:",item.label,value,item.hint])
 		if account != null:
 			rows.append("%s Treasure Hunt" % ("Done:" if account.hunt_first_completed() else "To do:"))
-			rows.append("Talk to the Mayor in the park and find all eight treasures. Read the Hunt Champions sign for times.")
+			rows.append("Talk to the Mayor at City Hall and find all eight treasures. Read the Hunt Champions sign for times.")
 		_guide.text = "\n\n".join(rows)
 		return
 	var id: String = _jobs.get_item_metadata(_jobs.selected)

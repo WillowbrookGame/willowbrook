@@ -7,6 +7,7 @@ const DATA_PATH := "res://game/progression/web_tasks.json"
 const PROFILE_VERSION := 1
 const MAX_STARS := 9007199254740991
 const MAX_FISH := 500
+const HALL_ROUTE := preload("res://game/network/browser/city_hall_route.json")
 const PARK_RULES := preload("res://game/park/mow_rules.json")
 const PETS := preload("res://game/pets/catalog.gd")
 
@@ -228,7 +229,7 @@ func job_names() -> Array:
 
 func job_guide(name: String) -> Dictionary:
 	if name == "park":
-		return {"employer":"Mayor","zone":"town","station":"Mower bay by the Village Green","tasks":[],"reward":work_reward("park")}
+		return {"employer":"Mayor at City Hall","zone":"town","station":"Mower bay by the Village Green","tasks":[],"reward":work_reward("park")}
 	if name == "bank":
 		return {"employer":"Bank teller","zone":"bank","station":"Coin counter","tasks":[],"reward":work_reward("bank")}
 	if name == "library":
@@ -263,6 +264,8 @@ func work_reward(name: String) -> int:
 func hire(name: String, zone: String, at: Vector3) -> Dictionary:
 	if not _data.workDefinitions.has(name):
 		return _result(false,"Choose a Willowbrook job.")
+	if name=="park" and (zone!="city_hall" or at.z<float(HALL_ROUTE.data.counterFront) or absf(at.y)>=1.25):
+		return _result(false,"Talk to the Mayor at City Hall to get hired.")
 	if not _within(zone,at,_data.employerSites[_data.jobEmployer[name]]):
 		return _result(false,"Visit the workplace employer to get hired.")
 	if not starter_eligible():
@@ -423,7 +426,7 @@ func _offer(zone: String, at: Vector3, skip_hire := false) -> Dictionary:
 			best = {"kind":"start","name":str(id),"label":str(station.label)}
 	# Inside, the room's business NPC panels choose which job to offer.
 	if zone == "town" and not skip_hire:
-		for id in ["park","nursery","singing"]:
+		for id in ["nursery","singing"]:
 			var employer: Dictionary = _data.employerSites[id]
 			if not employed.has(id) and _within(zone,at,employer) and _distance(zone,at,employer) < best_distance:
 				best_distance = _distance(zone,at,employer)
