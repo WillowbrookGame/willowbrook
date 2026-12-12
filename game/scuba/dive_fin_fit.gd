@@ -13,7 +13,7 @@ static func attach(avatar: Node3D) -> void:
 	palette.vertex_color_use_as_albedo = true
 	palette.roughness = .84
 	palette.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var robot := String(avatar.get_meta("avatar_id", "")) == "robot"
+	var robot := not avatar.has_meta("player_look") and String(avatar.get_meta("avatar_id", "")) == "robot"
 	for pair in [["Left", "left", 1.0], ["Right", "right", -1.0]]:
 		var fin := FIN.instantiate() as Node3D
 		fin.name = pair[0] + "DiveFin"

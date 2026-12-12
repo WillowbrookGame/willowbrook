@@ -360,7 +360,7 @@ func _apply_player_avatar(character: Variant) -> void:
 			return
 		player.remove_child(arena_avatar)
 		arena_avatar.queue_free()
-	arena_avatar = AVATAR_CATALOG.instantiate(id)
+	arena_avatar = AVATAR_CATALOG.instantiate_player(id)
 	arena_avatar.name = "ArenaAvatar"
 	player.add_child(arena_avatar)
 	arena_avatar.rotation.y = PI
@@ -567,6 +567,10 @@ func _physics_process(delta: float) -> void:
 			next_clip = playground.animation_name()
 		elif not _beach_is_sliding() and not player.is_on_floor():
 			next_clip = "jump" if player.velocity.y > 0.0 else "fall"
+		var scripted := _beach_is_sliding() or (playground != null and not playground.ride.is_empty())
+		var free_walk: bool = fishing_ui == null or not fishing_ui.game.equipped
+		next_clip = AVATAR_CATALOG.GROUND_MOTION.prepare(arena_avatar, arena_animation, next_clip,
+			player.get_real_velocity(), delta, free_walk, scripted)
 		if arena_animation.current_animation != next_clip:
 			arena_animation.play(next_clip,0.0 if _beach_is_sliding() or scooter != null else .12)
 		if scooter == null:

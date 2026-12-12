@@ -13,6 +13,8 @@ const CATCH_SOUND = preload("res://game/beach_audio/catch_splash.wav")
 const INTERACTION := 3.0
 const WATER_Y := -0.17
 const MAX_CAST := 17.0
+const HELD_ROD_LENGTH := 1.65
+const CORK_GRIP := .075 # Fraction along the normalized pier rod, measured from the butt.
 const PREVIEW_PATH := "res://game/fish_art/"
 const HUD_FIT = preload("res://game/hud_fit.gd")
 const PHOTO_BOOK = preload("res://game/photo_book_ui.gd")
@@ -36,6 +38,7 @@ var _resting_yaw := 0.0
 var held_rod: Node3D
 var skeleton: Skeleton3D
 var arm_index := -1
+var wrist_index := -1
 var arm_pose: Quaternion
 var player_animation: AnimationPlayer
 var shadow_nodes: Dictionary = {}
@@ -90,12 +93,13 @@ func setup(body: CharacterBody3D, scenery: Node3D, canvas: CanvasLayer, characte
 	player_animation = animation
 	skeleton = character.find_children("*","Skeleton3D",true,false).front() as Skeleton3D
 	arm_index = skeleton.find_bone("arm-right")
+	wrist_index = skeleton.find_bone("wrist-right")
 	animation.play("holding-right")
 	animation.advance(0)
 	arm_pose = skeleton.get_bone_pose_rotation(arm_index)
 	animation.play("idle")
 	animation.advance(0)
-	held_rod = layout.make_rod(1.65)
+	held_rod = layout.make_rod(HELD_ROD_LENGTH)
 	add_child(held_rod)
 	held_rod.hide()
 	bobber = _shape(Color("#ff7245"),Vector3(0.14,0.14,0.14))
@@ -299,7 +303,7 @@ func _sync_remote_casts(world: Dictionary) -> void:
 		if not _remote_rods.has(id) or not is_instance_valid(_remote_rods[id].rod):
 			if _remote_rods.has(id):
 				_remote_rods[id].float.queue_free()
-			var rod: Node3D = layout.make_rod(1.65)
+			var rod: Node3D = layout.make_rod(HELD_ROD_LENGTH)
 			ghost.add_child(rod)
 			rod.position = Vector3(-.31,1.1,.25)
 			rod.rotation.x = -.89
@@ -430,7 +434,7 @@ func _rod_tip() -> Vector3:
 	var feet := player.global_position
 	# The held art is updated in physics; avoid the origin if the player
 	# equips and casts before the first rod pose has been evaluated.
-	var tip := held_rod.to_global(Vector3.UP*1.65)
+	var tip := held_rod.to_global(Vector3.UP*HELD_ROD_LENGTH)
 	return tip if tip.distance_to(feet)<3.8 else feet+Vector3.UP*1.4
 
 
@@ -592,9 +596,15 @@ func tick(delta: float, show_avatar: bool) -> void:
 	cast_button.text = "Cast" if game.line.is_empty() else ("Casting..." if game.phase() == "casting" else "Reel in")
 	if game.equipped and not actions_suspended:
 		skeleton.set_bone_pose_rotation(arm_index,arm_pose)
-		var arm := skeleton.get_bone_global_pose(arm_index)
-		held_rod.global_position = skeleton.to_global(arm*Vector3(-0.14,-0.005,0))
 		held_rod.global_basis = player.global_basis * Basis(Vector3.RIGHT,-0.89)
+		if wrist_index >= 0:
+			# The walker's palm lies 19 mm along the wrist's local +Y axis.
+			var wrist := skeleton.get_bone_global_pose(wrist_index)
+			var palm := skeleton.to_global(wrist * (Vector3.UP * .019))
+			held_rod.global_position = palm - held_rod.global_basis.y * (HELD_ROD_LENGTH * CORK_GRIP)
+		else:
+			var arm := skeleton.get_bone_global_pose(arm_index)
+			held_rod.global_position = skeleton.to_global(arm*Vector3(-0.14,-0.005,0))
 	_aim_timer -= delta
 	if not cast_button.visible or not game.line.is_empty():
 		aim_ring.hide()
@@ -730,7 +740,7 @@ func _draw_line() -> void:
 			# A tiny persistent wake helps the player track the float on calm water.
 			_draw_water_effect(target,fmod(float_age,1.7),0.30)
 
-	var tip := to_local(held_rod.to_global(Vector3.UP*1.65))
+	var tip := to_local(held_rod.to_global(Vector3.UP*HELD_ROD_LENGTH))
 	mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	for i in 13:
 		var t := float(i) / 12.0

@@ -76,7 +76,7 @@ func _ready() -> void:
 		var account := get_node_or_null("/root/WillowbrookBrowserSession")
 		if is_instance_valid(account):
 			character = AVATARS.sanitize(account.player_avatar_id())
-	avatar = AVATARS.instantiate(character)
+	avatar = AVATARS.instantiate_player(character)
 	avatar.scale = Vector3.ONE * 2.8
 	avatar.rotation.y = PI
 	player.add_child(avatar)
@@ -596,6 +596,7 @@ func _physics_process(delta: float) -> void:
 			# The Kenney avatar faces its local positive Z.
 			avatar.rotation.y = atan2(motion.x, motion.z) - player.rotation.y
 		var clip := "walk" if walking else "idle"
+		clip = AVATARS.GROUND_MOTION.prepare(avatar, animator, clip, motion, delta)
 		if animator != null and animator.has_animation(clip) and animator.current_animation != clip:
 			animator.play(clip, 0.14)
 	_camera_orbit.update(camera, pivot, player, look_pitch - pivot.rotation.x, delta)

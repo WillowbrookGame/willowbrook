@@ -1,0 +1,8 @@
+{
+  "Finn": ["male-c", "male-b", "male-d", "raider", "soldier"],
+  "Kai": ["male-a", "male-f", "alien", "robot", "worker"],
+  "Leo": ["male-e", "male-g", "knight", "zombie"],
+  "Mia": ["female-d", "female-e"],
+  "Zoe": ["female-a", "female-c"],
+  "June": ["female-b", "female-f"]
+}

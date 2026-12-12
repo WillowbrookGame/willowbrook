@@ -29,13 +29,17 @@ Willowbrook code and the included art do not have to carry the same license. A c
 
 The full warehouse and marker in this project match their originals byte-for-byte. The warehouse exterior, three salon props, and four beach props were traced to their corresponding originals by their geometry or retained source nodes. The retained records support distributing these specific assets only as part of the playable Willowbrook project and corresponding source, with the Shuriken terms identified separately from the code license. They do not support separate asset packages or relicensing these files. No independent full-text archive for each download day was found, and an attempted fresh download did not complete.
 
+## Playable characters
+
+The six player models in `game/avatars/trail/`, their skate and reef variants, and the corresponding character-picker thumbnails use newly modeled geometry and a new palette inspired by Willowbrook's loading artwork. The base skeleton and 32 source animations come from Kenney Mini Characters 2.0 (CC0). The six models add joint weights, articulated poses and revised movement cycles. See [the source and rebuild notes](game/avatars/trail/README.md) and [Kenney's license](game/avatars/Kenney-Mini-Characters-LICENSE.txt). The reef uses the shared Quaternius swim data listed below.
+
 ## CC0 art and animations
 
 The paths below are relative to the project root. A directory reference covers the art and its companion buffers/textures there, not surrounding game code or any neighboring pack.
 
 | Included source paths | Creator, license evidence and notes |
 | --- | --- |
-| `game/character-male-a.glb`; `game/Textures/colormap.png`; `game/avatars/models/`; `game/{beach_art/kenney-mini,town_assets/kenney-mini-npcs,interiors/art/kenney-mini}/`; `browser-preview/avatar-thumbs/*.webp` | Kenney Mini Characters 2.0, CC0, see `game/KENNEY-CHARACTER-LICENSE.txt`, `avatars/Kenney-Mini-Characters-LICENSE.txt` and the local pack notices. The palette at the prototype root is byte-identical to the one in the licensed avatar models; thumbnails are renders of selectable character models, not in-game player save files. |
+| `game/character-male-a.glb`; `game/Textures/colormap.png`; `game/avatars/models/`; `game/{beach_art/kenney-mini,town_assets/kenney-mini-npcs,interiors/art/kenney-mini}/`; remaining `browser-preview/avatar-thumbs/*.webp` | Kenney Mini Characters 2.0, CC0, see `game/KENNEY-CHARACTER-LICENSE.txt`, `avatars/Kenney-Mini-Characters-LICENSE.txt` and the local pack notices. The palette at the prototype root is byte-identical to the one in the licensed avatar models; thumbnails are renders of selectable character models, not in-game player save files. |
 | `game/scuba/rigs/*.glb` | Reef-only Kenney Mini Characters 2.0 derivatives (CC0), with new knee and ankle joints and leg weights. See `game/scuba/rigs/README.md` for regeneration. |
 | `game/town_assets/{kenney-cars,kenney-commercial,kenney-furniture,kenney-mini-arcade,kenney-nature,kenney-roads,kenney-skate,kenney-suburban}/`; `game/interiors/art/{kenney-food,kenney-furniture,kenney-mini-shop,kenney-pets}/`; `game/arcade/{kenney-mini-arcade,arcade-memory}/` | Kenney game kits, CC0, with local pack license notices. `arcade-memory/` uses six unchanged Animal Pack Remastered PNGs. Mini Arcade 1.2 notices additionally credit Fleur Keijsers and Guus Vermeulen. |
 | `game/beach_art/beach-boats/`; `game/beach_art/beach-nature/tree_palm*.glb` | Kenney Watercraft Kit 2.1 and Nature Kit, CC0; original licenses and local source notes included. |

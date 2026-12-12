@@ -24,7 +24,7 @@ func _run() -> void:
 				quit(1)
 				return
 			var neutral := model.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_rest(index) * fin.transform
-			var shoe_center := .093 if id == "robot" else .083
+			var shoe_center := .083
 			if absf(neutral.origin.x - (shoe_center if side == "Left" else -shoe_center)) > .001 or absf(neutral.origin.z) > .001 or absf(neutral.origin.y) > .001:
 				push_error("Fin pocket is not centered on %s %s shoe" % [id, side])
 				quit(1)

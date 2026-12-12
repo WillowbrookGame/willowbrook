@@ -9,7 +9,7 @@ func _ready() -> void:
 	var spawn: Marker3D = $Block/Arrival/PlayerSpawn
 	player.global_position = spawn.global_position
 	player.rotation.y = spawn.rotation.y
-	var avatar: Node3D = AVATARS.instantiate(AVATARS.DEFAULT)
+	var avatar: Node3D = AVATARS.instantiate_player(AVATARS.DEFAULT)
 	avatar.scale = Vector3.ONE * 2.8
 	avatar.rotation.y = PI
 	player.add_child(avatar)

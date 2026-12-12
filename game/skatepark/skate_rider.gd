@@ -3,7 +3,6 @@ extends Node3D
 const BOARD := preload("res://game/skatepark/board/starter_skateboard.tscn")
 const AIR_TRICKS := preload("res://game/skatepark/skate_air_tricks.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
-const SKATE_MODEL := preload("res://game/skatepark/rig/male-a-skate.glb")
 const AVATAR_SCALE := 2.8
 const BOARD_SCALE := 1.18
 const PUSH_PLANT := 0.24
@@ -34,15 +33,7 @@ func _ready() -> void:
 	for key in ["FrontLeftWheel", "FrontRightWheel", "RearLeftWheel", "RearRightWheel"]:
 		_wheels.append(_board.get_node(key) as Node3D)
 	avatar_id = AVATARS.sanitize(avatar_id)
-	var template := SKATE_MODEL
-	if avatar_id != AVATARS.DEFAULT:
-		var path := "res://game/skatepark/rig/%s-skate.glb" % avatar_id
-		if ResourceLoader.exists(path, "PackedScene"):
-			template = load(path) as PackedScene
-		else:
-			avatar_id = AVATARS.DEFAULT
-	model = template.instantiate() as Node3D
-	model.set_meta("avatar_id", avatar_id)
+	model = AVATARS.instantiate_player(avatar_id, AVATARS.Activity.SKATE)
 	model.scale = Vector3.ONE * AVATAR_SCALE
 	model.rotation.y = PI / 2.0
 	model.position.y = 0.015

@@ -1,6 +1,10 @@
 extends RefCounted
-## Kenney Mini Characters 2.0 (CC0). A single bounded preset ID, never a resource path from the wire.
+## Keep account IDs and NPC art stable. Only player views use the new roster.
+const ROSTER := preload("res://game/avatars/player_roster.json")
+enum Activity { LAND, SKATE, DIVE }
+const SUFFIX := ["", "-skate", "-dive"]
 const DEFAULT := "male-a"
+const GROUND_MOTION := preload("res://game/avatars/trail/ground_motion.gd")
 const ROOT := "res://game/"
 const MODELS := {
 	"male-a":"character-male-a.glb",
@@ -37,6 +41,47 @@ static func instantiate(value: Variant) -> Node3D:
 		resource = load(ROOT + str(MODELS[DEFAULT])) as PackedScene
 	var model := resource.instantiate() as Node3D
 	model.set_meta("avatar_id",id)
+	return model
+
+static func player_look(value: Variant) -> String:
+	var id := sanitize(value)
+	for look: String in ROSTER.data:
+		if id in ROSTER.data[look]:
+			return look
+	return "Zoe" if id.begins_with("female-") else "Kai"
+
+static func instantiate_player(value: Variant, activity := Activity.LAND) -> Node3D:
+	var id := sanitize(value)
+	var look := player_look(id)
+	# Build paths only from local roster names. Keep the original ID for presence,
+	# scene changes and riding, even if an asset is missing from a Web export.
+	var candidates := ["Zoe", "Mia", "June"] if id.begins_with("female-") else ["Kai", "Finn", "Leo"]
+	candidates.erase(look)
+	candidates.push_front(look)
+	var template: PackedScene
+	for candidate: String in candidates:
+		var path := "res://game/avatars/trail/%s%s.glb" % [candidate.to_lower(), SUFFIX[activity]]
+		if ResourceLoader.exists(path, "PackedScene"):
+			template = load(path) as PackedScene
+		if template != null:
+			look = candidate
+			break
+		push_warning("Missing player model " + path)
+	if template == null:
+		# Legacy rigs are also packaged for NPCs and older activities.
+		if activity == Activity.LAND:
+			return instantiate(id)
+		var path := ("res://game/scuba/rigs/%s.glb" if activity == Activity.DIVE else "res://game/skatepark/rig/%s-skate.glb") % id
+		template = load(path) as PackedScene
+		look = ""
+	var model := template.instantiate() as Node3D
+	model.set_meta("avatar_id", id)
+	if not look.is_empty():
+		model.set_meta("player_look", look)
+	if activity == Activity.LAND:
+		var player := animator(model)
+		for clip in ["idle","walk","sprint"]:
+			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	return model
 
 static func animator(model: Node3D) -> AnimationPlayer:

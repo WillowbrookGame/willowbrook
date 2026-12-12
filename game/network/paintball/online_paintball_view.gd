@@ -316,8 +316,12 @@ func tick(dt: float) -> void:
 		p.position=target if p.position.distance_to(target)>3.5 else p.position.lerp(target,blend)
 	for actor: Dictionary in _actors.values():
 		var n: Node3D=actor.node
+		var previous:=n.position
 		n.position=n.position.lerp(actor.target,blend)
 		n.rotation.y=lerp_angle(n.rotation.y,actor.yaw,blend)
+		var clip:=AVATARS.GROUND_MOTION.from_snapshot(n,actor.anim,actor.clip,n.position-previous,dt)
+		if actor.anim.has_animation(clip) and actor.anim.current_animation!=clip:
+			actor.anim.play(clip)
 		var label: Label3D=actor.get("label")
 		if is_instance_valid(label):
 			if bool(actor.get("immune",false)):
@@ -352,7 +356,8 @@ func _apply_view(v: Dictionary) -> void:
 		if not row.connected or row.slot.is_empty():continue
 		seen[row.slot]=true
 		if not _actors.has(row.slot):
-			var n:=AVATARS.instantiate(row.get("avatar",AVATARS.DEFAULT))
+			var id := AVATARS.sanitize(row.get("avatar"))
+			var n := AVATARS.instantiate(id) if row.get("bot", false) else AVATARS.instantiate_player(id)
 			_actor_root.add_child(n)
 			n.position=_vec(row.position)
 			n.rotation.y=float(row.yaw)+PI
@@ -368,8 +373,7 @@ func _apply_view(v: Dictionary) -> void:
 		rec.target=_vec(row.position)
 		rec.yaw=float(row.yaw)+PI
 		rec.immune=int(row.get("immuneMs",0))>0
-		var clip: String="walk" if row.moving else "idle"
-		if rec.anim.has_animation(clip) and rec.anim.current_animation!=clip:rec.anim.play(clip)
+		rec.clip="walk" if row.moving else "idle"
 	for key: String in _actors.keys():
 		if not seen.has(key):
 			_actors[key].node.queue_free()

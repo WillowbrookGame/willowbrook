@@ -11,12 +11,7 @@ const SWIM=preload("res://game/scuba/animation/swim_animation.gd")
 
 ## The alternate mesh is reef-only. The original catalog and land animation clips stay intact.
 static func instantiate(character: Variant) -> Node3D:
-	var id := AVATARS.sanitize(character)
-	var path := "res://game/scuba/rigs/%s.glb" % id
-	var asset := load(path) as PackedScene if ResourceLoader.exists(path,"PackedScene") else null
-	if asset == null:return AVATARS.instantiate(id)
-	var model := asset.instantiate() as Node3D
-	model.set_meta("avatar_id",id)
+	var model := AVATARS.instantiate_player(character, AVATARS.Activity.DIVE)
 	model.add_child(AnimationPlayer.new())
 	return model
 
@@ -34,11 +29,12 @@ static func fit(avatar: Node3D) -> AnimationPlayer:
 	FIN_FIT.attach(avatar)
 	var mouth:=REGULATOR.instantiate() as Node3D
 	mouth.name="MouthRegulator"
-	# The shared face plane is at z=.16. Beards and the knight's faceplate
-	# project farther than the other heads, so seat the mouthpiece at their surface.
+	# Fit each face plane, including the walker's smaller chin.
 	var id := str(avatar.get_meta("avatar_id",""))
 	var mouth_depth := float({"knight":.216,"male-b":.194,"male-g":.194,
 		"male-c":.175,"male-e":.166}.get(id,.159))
+	if avatar.has_meta("player_look"):
+		mouth_depth = .139
 	SWIM.attach_wearable(avatar,mouth,"head",Transform3D(Basis.IDENTITY,Vector3(0,.413,mouth_depth)))
 	if is_instance_valid(tank) and is_instance_valid(mouth):
 		var hose := HOSE.new()
