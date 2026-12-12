@@ -16,9 +16,15 @@ func build(_id: String, profile: Dictionary) -> void:
 	decor.name = "Furniture"
 	add_child(decor)
 	_dress_rooms(shell)
+	_doors = DOORS.new()
+	_doors.name = "CottageDoors"
+	shell.add_child(_doors)
+	_doors.build(shell,_shells)
 	finish_walls(profile.get("roomWorkshop",{}).get("walls",[]))
 	redraw_decor(profile)
 
+const DOORS := preload("res://game/home/cottage_doors.gd")
+var _doors: DOORS
 const SURFACE := preload("res://game/home/finishes.gdshader")
 const PAPERS := ["linen","brook","orchard","honey","starglow","petal"]
 var _shells: Array[Node3D] = []
@@ -70,6 +76,7 @@ func cutaway(index: int, angle: float) -> void:
 			elif label=="Window" or label=="BackWall": show_part = show_part and cos(angle)>.05
 			elif label.begins_with("Entry") or label=="FrontWall": show_part = show_part and cos(angle)<-.05
 			part.visible = index<0 or show_part
+	_doors.cutaway(index,angle)
 	selection(_moving_id)
 
 

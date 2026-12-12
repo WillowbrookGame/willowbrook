@@ -1,6 +1,7 @@
 extends SceneTree
 
 const PROFILE = preload("res://game/progression/profile.gd")
+const PLACEMENT = preload("res://game/interiors/housing_placement.gd")
 const TOWN = preload("res://game/town_layout.gd")
 const VARIANTS := ["starter", "cottage", "family"]
 
@@ -69,6 +70,29 @@ func check_layout(map: Node3D, variant: String) -> bool:
 	var shell: Node3D = map.room.art.get_node("Layout")
 	if not expect(shell.scene_file_path == "res://game/home/layout_%s.tscn" % variant,"Incorrect Home layout resource"): return false
 	var count := VARIANTS.find(variant)+1
+	var doors := shell.get_node("CottageDoors")
+	if not expect(doors.get_child_count()==count,"Missing finished entry or connecting door"): return false
+	for door in doors.get_children():
+		if not expect(door.get_node("OpenFrame").find_children("ParkedLeaf*","MeshInstance3D",true,false).size()==2,"Door missing a parked leaf"): return false
+		if not expect(door.find_children("*","CollisionObject3D",true,false).is_empty(),"Door art added a blocker"): return false
+	map.room.art.cutaway(0,-.32)
+	if not expect(not doors.get_child(0).get_node("OpenFrame").visible and doors.get_child(0).get_node("Threshold").visible,"Door cutaway hid the threshold or obscured the editor"): return false
+	if count>1 and not expect(doors.get_child(1).get_node("OpenFrame").visible,"Far connecting door disappeared in cutaway"): return false
+	map.room.art.cutaway(0,PI)
+	if not expect(doors.get_child(0).get_node("OpenFrame").visible,"Entry trim did not reappear after orbit"): return false
+	if count>1:
+		map.room.art.cutaway(1,PI*.5)
+		if not expect(doors.get_child(1).get_node("OpenFrame").visible,"Connecting door missing on the other side"): return false
+	map.room.art.cutaway(-1,0.)
+	# The fitted leaves leave the full build boundary, but don't let furniture
+	# block the actual passage.
+	var doorward := {"kind":"wardrobe","room":0,"x":0.0,"z":4.45,"rotation":0}
+	if not expect(PLACEMENT.placement_error(doorward,[],count,Vector3.INF,.32)=="Keep the doorway clear.","Furniture could block the exit"): return false
+	doorward.x = -2.75
+	if not expect(PLACEMENT.placement_error(doorward,[],count,Vector3.INF,.32).is_empty(),"Casing changed a flush wall position"): return false
+	for index in count-1:
+		doorward = {"kind":"wardrobe","room":index,"x":5.45,"z":0.0,"rotation":1}
+		if not expect(PLACEMENT.placement_error(doorward,[],count,Vector3.INF,.32)=="Keep the doorway clear.","Furniture could block the connecting door"): return false
 	var room_count := shell.get_children().filter(func(n: Node): return String(n.name).begins_with("Room") and String(n.name).trim_prefix("Room").is_valid_int()).size()
 	if not expect(room_count == count,"Home layout room count changed"): return false
 	await physics_frame
@@ -80,8 +104,9 @@ func check_layout(map: Node3D, variant: String) -> bool:
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(index*12.0+3,1,0),Vector3(index*12.0+3,-1,0),1)
 		if not expect(space.intersect_ray(ray).get("collider") == floor_node.get_node("SolidBody"),"Floor body no longer matches its mesh"): return false
 		if index < count-1:
-			var passage := PhysicsRayQueryParameters3D.create(Vector3(index*12.0+5,1,0),Vector3(index*12.0+7,1,0),1)
-			if not expect(space.intersect_ray(passage).is_empty(),"Passage between rooms is blocked"): return false
+			for z in [-1.2,0.,1.2]:
+				var passage := PhysicsRayQueryParameters3D.create(Vector3(index*12.0+5,1,z),Vector3(index*12.0+7,1,z),1)
+				if not expect(space.intersect_ray(passage).is_empty(),"Passage between rooms is blocked"): return false
 	var edited := "--relocated" in OS.get_cmdline_user_args()
 	var back_wall: MeshInstance3D = shell.get_node("Room1/BackWall")
 	var wall_ray := PhysicsRayQueryParameters3D.create(Vector3(3,1,-4),Vector3(3,1,-6),1)
