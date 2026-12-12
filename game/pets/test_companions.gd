@@ -36,6 +36,7 @@ func run() -> void:
 	check_save()
 	await check_route(owned)
 	await check_town(owned)
+	unload_current_scene()
 	if not failed: print("PASS all pet rigs, gaits, old saves, remote corners, narrow passages, selection, sprint and rest")
 	quit(1 if failed else 0)
 
@@ -141,6 +142,8 @@ func check_town(owned: Array) -> void:
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
 	var town := current_scene
+	# Start on the straight stretch before the musical sidewalk.
+	town.player.position = Vector3(0,.04,12)
 	var data: Dictionary = town.profile_snapshot()
 	data.pets = {"owned":owned,"activeId":null}
 	town.profile_commit(data)
