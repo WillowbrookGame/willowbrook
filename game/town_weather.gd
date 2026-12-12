@@ -4,6 +4,37 @@ const DAY := Color("#b7dce9")
 const NIGHT := Color("#879db9")
 const CLOUD := Color("#a2b6c2")
 const DROP_COUNT := 72
+const FESTIVAL_SKY := preload("res://game/town_assets/jubilee/festival_sky.gdshader")
+
+# Town alone uses a gradient. Keep the same time and weather source as the
+# badge and rain. No radiance updates or reflection probes are needed.
+static func dress_sky(env: Environment, sun: DirectionalLight3D) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = FESTIVAL_SKY
+	env.sky = Sky.new()
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env.sky.sky_material = paint
+	env.background_mode = Environment.BG_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.ambient_light_color = Color("#e5edff")
+	env.ambient_light_energy = .51
+	sun.light_color = Color("#fff1d5")
+	sun.light_energy = .46
+	env.fog_enabled = true
+	env.fog_density = .0032
+	env.fog_sky_affect = 0.0
+	_paint_sky(env, 1.0, 0.0)
+
+
+static func _paint_sky(env: Environment, daylight: float, overcast: float) -> void:
+	if env.sky == null: return
+	var paint := env.sky.sky_material as ShaderMaterial
+	var horizon := Color("#f8b39e").lerp(Color("#fff5e0"), daylight).lerp(Color("#c2d7e9"), overcast)
+	var zenith := Color("#514993").lerp(Color("#2798ee"), daylight).lerp(Color("#678ba7"), overcast)
+	paint.set_shader_parameter("horizon", horizon)
+	paint.set_shader_parameter("zenith", zenith)
+	env.fog_light_color = horizon.lerp(zenith, .35)
+	env.fog_light_energy = .89
 
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -16,6 +47,7 @@ var _default_ambient: float
 var _default_sun: float
 var _view := ""
 var _tint_blend := 0.0
+var _last_palette := Vector2.INF
 
 func setup(env: Environment, sun: DirectionalLight3D, player: Node3D, badge: Label, session: Node) -> void:
 	_env = env
@@ -37,6 +69,8 @@ func _process(delta: float) -> void:
 		return
 	_tint_blend = move_toward(_tint_blend,1.0 if available else 0.0,minf(delta,0.25)*0.75) if available else 0.0
 	if not available:
+		_last_palette = Vector2.INF
+		_paint_sky(_env, 1.0, 0.0)
 		_env.background_color = _default_sky
 		_env.ambient_light_energy = _default_ambient
 		_sun.light_energy = _default_sun
@@ -46,6 +80,11 @@ func _process(delta: float) -> void:
 		return
 	var daylight := (sin(TAU * float(state.phase)) + 1.0) * 0.5
 	var weather: String = state.weather
+	# Minimize sky map invalidations as the browser clock advances.
+	var palette := Vector2(lerpf(1.0, daylight, _tint_blend), 0.0 if weather == "sunny" else .78 * _tint_blend)
+	if palette.distance_squared_to(_last_palette) > .0001:
+		_last_palette = palette
+		_paint_sky(_env, palette.x, palette.y)
 	var sky := NIGHT.lerp(DAY,daylight)
 	if weather != "sunny":
 		sky = sky.lerp(CLOUD,0.45)

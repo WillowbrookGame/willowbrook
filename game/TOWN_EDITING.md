@@ -21,11 +21,22 @@ Open `game/town_scenery.tscn` in Godot for fixed placements. It is the same scen
 
 - Edit the security guard's **Patrol** markers in `game/town_security_guard.tscn` to change his destinations. Keep them on flat, connected ground, with consecutive stops close enough to navigate in a local patch. Between landmark stops the guard sometimes chooses a short detour around solid colliders. Purely decorative props do not affect the route. Run `res://game/test_town_security_guard.gd` after moving stops.
 
+## Balloon festival
+
+Run Town and walk toward the arcade. Each musical paving stone chimes and gets a star the first time you cross it. Play all eight in any order to lift the balloons and raise the rainbow. The path resets after the finale. Each player hears their own tune. The activity has no timer, input bindings, network messages, currency or saved progress.
+
+The original models and street markings are built with `blender --background --factory-startup --python game/town_assets/jubilee/build_festival.py`. The builder uses one vertex-color material per mesh. The chalk spacing in the builder matches `STEP` in `music_walk.gd`. That script synthesizes the chime and observes the player position. Keep the keys clear of the crosswalk and the curb rails.
+
+The runtime placements are in `game/town_assets/jubilee/festival.gd`. Existing orchard trees still follow the editable tree anchors. New trunks and garland posts have matching collision. Keep the home driveways, mowing area and ferry approach clear. The distant trees, flowers, clouds and balloons are decorative. The web build retains the existing antialiasing settings.
+
+## Checks
+
 After importing the project, verify the edited scene and its routes:
 
 ```sh
 godot --headless --path . --script res://game/test_town_editor.gd
 godot --headless --path . --script res://game/test_town_layout.gd
+godot --headless --path . --fixed-fps 60 --script res://game/test_town_festival.gd
 godot --headless --path . --script res://game/test_island_ferry.gd
 godot --headless --path . --script res://game/home/test_home_routes.gd
 godot --headless --path . --script res://game/activities/test_playground.gd
