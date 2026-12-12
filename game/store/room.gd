@@ -116,6 +116,13 @@ func _store_menu(reset := true) -> void:
 			)
 			_button("Sell selected furniture",func(): _send_furniture("sell",{"kind":str(sell_rows[resale.selected].kind),"quantity":int(copies.value)}))
 
+func _layout_room_panel() -> void:
+	super._layout_room_panel()
+	if active_panel=="paperStore":
+		var view := get_viewport().get_visible_rect().size
+		_room_scroll.custom_minimum_size = Vector2(minf(420.,view.x-56.),minf(324.,maxf(210.,view.y-250.)))
+
+
 func _wallpaper_menu() -> void:
 	if not _near_clerk(): return
 	_open_panel("paperStore","General Store · Wallpaper","Buy a design once. Use it on the walls of any room you own.")
@@ -154,7 +161,13 @@ func _wallpaper_menu() -> void:
 		if ready and not unlocked and stars<price: buy.text = "%d Stars" % price
 		buy.pressed.connect(_buy_paper.bind(key))
 		row.add_child(buy)
-	_button("Back to shopkeeper",_store_menu)
+	var back := Button.new()
+	back.text = "Back to shopkeeper"
+	back.custom_minimum_size.y = 44
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back.pressed.connect(_store_menu)
+	_edit_commands.add_child(back)
+	_edit_commands.show()
 
 
 func _buy_paper(key: String) -> void:
