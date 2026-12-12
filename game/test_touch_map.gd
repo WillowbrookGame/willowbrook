@@ -31,6 +31,8 @@ func spawn(scene: String) -> Node:
 	root.size_changed.emit()
 	return game
 func _run() -> void:
+	set_meta("willowbrook_save_override","")
+	set_meta("fishing_save_override","")
 	root.size = Vector2i(1024,608)
 	OS.get_user_data_dir()
 	var beach := spawn("beach")

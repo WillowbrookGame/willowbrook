@@ -26,6 +26,14 @@ try{
  assert.equal(action(p,'cast',{x:-52,z:-3,fishId:'client-picked'}).ok,false);
  const initial=game.population(time);
  assert.equal(initial.length,2);
+ // Even a minimum school includes a normal pier fish. Let it swim for
+ // longer than it would take to leave casting range in a straight line.
+ assert.ok(initial.some(f=>f.x===5&&f.z===-11));
+ const roaming=make();
+ let school;
+ for(let i=1;i<=300;i++)school=roaming.population(time+200*i);
+ assert.ok(school.some(f=>Math.hypot(f.x-5,f.z+11)<=2));
+ assert.equal(school.length,2);
  assert.equal(action(p,'cast',{x:-52,z:-3}).ok,true);
  const cast=game.visual(p).cast;
  assert.equal(cast.fishId,initial[0].id);assert.equal(game.population(time)[0].reserved,true);

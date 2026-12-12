@@ -1,5 +1,8 @@
 [gd_scene format=4]
 
+[ext_resource type="PackedScene" path="res://game/beach_art/cove/cove.glb" id="cove_art"]
+[ext_resource type="Script" path="res://game/beach_art/cove/cove.gd" id="cove_script"]
+
 [ext_resource type="PackedScene" path="res://game/world_props/gannet-point.glb" id="wb_gannet_point"]
 
 [ext_resource type="PackedScene" path="res://game/beach_art/seabirds/beach_seabirds.tscn" id="wb_beach_birds"]
@@ -369,6 +372,9 @@ size = Vector3(60.33, 4, 0.64)
 size = Vector3(50.05, 4, 0.64)
 
 [node name="IslandScenery" type="Node3D" unique_id=1113053128]
+
+[node name="Cove" parent="." instance=ExtResource("cove_art")]
+script = ExtResource("cove_script")
 
 [node name="GannetPoint" parent="." instance=ExtResource("wb_gannet_point")]
 position = Vector3(-32, -0.17, -111)

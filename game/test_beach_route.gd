@@ -244,5 +244,8 @@ func _run() -> void:
 	if not check(current_scene.name=="WillowbrookTown" and current_scene.player.position.distance_to(preload("res://game/town_layout.gd").BEACH_RETURN)<0.2,"Beach exit didn't return beside Town ferry landing"):
 		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	# Let the mixer release the beach loop after the scene change.
+	await process_frame
+	await create_timer(.3).timeout
 	print("PASS: town-to-beach, shared camera, click casts and reels, keyboard/touch put-away, timed beach audio, hold/release tension, in-world landing, scrollable sale cancel/confirm, slide, and ferry return")
 	quit()

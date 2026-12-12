@@ -1,5 +1,7 @@
 extends RefCounted
 
+const BEACH_CAST_SIZE := Vector2(112,46)
+
 static func physical_scale(viewport: Viewport) -> float:
 	var logical_width := viewport.get_visible_rect().size.x
 	var window_width := viewport.get_window().size.x
@@ -34,11 +36,13 @@ static func right_button(button: Button, size: Vector2, inset_bottom: float, s: 
 			else:
 				var above_camera := -camera.offset_top
 				var stack_fits := view.y >= above_camera + (24.0 + inset_bottom + size.y) * s
-				var side_fits := view.x >= -camera.offset_left + (24.0 + size.x) * s
+				# A high-density screen can make the stick narrower than Cast.
+				var side_inset := maxf(-camera.offset_left,(BEACH_CAST_SIZE.x+8.0)*s)
+				var side_fits := view.x >= side_inset + (24.0 + size.x) * s
 				# On short screens the tall Beach stack can push Jump above the viewport.
 				# Keep it in the adjacent column instead of covering a fishing button.
 				if compact_side_fallback and not stack_fits and side_fits:
-					shift_x = -camera.offset_left
+					shift_x = side_inset
 				else:
 					shift_y = above_camera
 	button.offset_right = -12.0*s-shift_x

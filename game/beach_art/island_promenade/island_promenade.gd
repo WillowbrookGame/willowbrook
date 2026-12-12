@@ -2,8 +2,8 @@ extends RefCounted
 ## Decorative island promenade. Scenery, ferries, activities and terrain still own all physics.
 const ASSET := preload("res://game/beach_art/island_promenade/island-promenade.glb")
 const LABELS := [
-	["Willowbrook Island", Vector3(0,3.33,32.45), 108, .0050],
-	["FERRY LANDING", Vector3(0,2.99,32.45), 54, .0044],
+	["Willowbrook Island", Vector3(0,3.36,32.45), 108, .0040],
+	["FERRY LANDING", Vector3(0,2.97,32.45), 54, .0038],
 	["‹  DIVE SHOP", Vector3(-4.95,1.91,23.64), 46, .0040],
 	["‹  BEACH SLIDE", Vector3(-4.95,1.35,23.64), 43, .0038],
 	["CHARTER DOCK  ›", Vector3(5,1.91,23.64), 44, .0039],

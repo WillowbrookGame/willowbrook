@@ -43,6 +43,9 @@ const CATALOG := [
 
 const MAX_FISH := 500
 const BITE_REACH := 4.5
+# The first lesson is right beside the loaner. Reserve one ordinary spawn
+# for that side of the pier, with the same species odds and spacing rules.
+const PIER_POOL := Vector3(5, 0, -11)
 const CAST_FLIGHT := 0.58
 const WAIT_EMPTY := 20.0
 const REEL_WINDOW := 2.5
@@ -87,6 +90,10 @@ func _init(save_path: String = "user://fishing_profile.cfg", random_seed: int = 
 	_load_profile()
 
 
+func set_water_validator(validate: Callable) -> void:
+	_water_validator = validate
+
+
 func start_population(spots: Array[Vector3] = [], water_validator: Callable = Callable()) -> void:
 	_water_validator = water_validator
 	_spots = spots.duplicate()
@@ -95,7 +102,7 @@ func start_population(spots: Array[Vector3] = [], water_validator: Callable = Ca
 			_spots.append(Vector3(x, 0.0, -3))
 		for z: int in [-4, -12, -20, -28]:
 			_spots.append(Vector3(-5, 0.0, z))
-			_spots.append(Vector3(5, 0.0, z))
+			_spots.append(PIER_POOL if z == -12 else Vector3(5, 0.0, z))
 		for z: int in [-4]:
 			_spots.append(Vector3(25, 0.0, z))
 			_spots.append(Vector3(39, 0.0, z))
@@ -119,6 +126,21 @@ func put_away() -> Dictionary:
 	return cancel_cast()
 
 
+# Shared by the preview and the local cast. Online, the server still
+# selects the fish when the cast arrives.
+func fish_in_reach(target: Vector3) -> Dictionary:
+	var nearest: Dictionary = {}
+	var best_distance := BITE_REACH
+	for fish: Dictionary in population:
+		if fish.get("reserved", false):
+			continue
+		var distance := _water_distance(fish.position, target)
+		if distance <= best_distance and _clear_water_path(fish.position, target):
+			best_distance = distance
+			nearest = fish
+	return nearest
+
+
 # The arena controller only calls this for targets on valid water.
 func cast_at(target: Vector3) -> Dictionary:
 	if not equipped:
@@ -129,13 +151,7 @@ func cast_at(target: Vector3) -> Dictionary:
 		return _reply(false, "Reel in your current line first.")
 	if inventory.size() >= MAX_FISH:
 		return _reply(false, "Your fish bag is full. Sell your fish at the snack shop.")
-	var nearest: Dictionary = {}
-	var best_distance := BITE_REACH
-	for fish: Dictionary in population:
-		var distance := _water_distance(fish.position, target)
-		if distance <= best_distance and _clear_water_path(fish.position, target):
-			best_distance = distance
-			nearest = fish
+	var nearest := fish_in_reach(target)
 	if nearest.is_empty():
 		line = {
 			"position": target, "fish_id": -1, "empty": true,
@@ -380,6 +396,8 @@ func _spawn_fish() -> bool:
 		return false
 	var kind := _pick_fish()
 	var spot := candidates[_rng.randi_range(0, candidates.size() - 1)]
+	if population.size() == 1 and PIER_POOL in candidates:
+		spot = PIER_POOL
 	population.append({
 		"id": _next_id, "position": spot, "home": spot, "heading": Vector3.FORWARD,
 		"type": kind.id, "size": _rng.randf_range(0.8, 1.2),

@@ -111,6 +111,10 @@ func _ready() -> void:
 	MARINA_SNACKS_ART.install(scenery)
 	DEEP_SEA_CHARTER_ART.install(scenery)
 	FINN_PIER_ART.install(scenery)
+	# Beyond this range the small lettering resolves to flecks on a tablet.
+	for sign: Label3D in scenery.find_children("*","Label3D",true,false):
+		sign.visibility_range_end = 42.0 if sign.font_size >= 72 else 32.0
+		sign.visibility_range_end_margin = 2.0
 	var ferry := FERRY.new()
 	ferry.name = "FerryLanding"
 	add_child(ferry)
