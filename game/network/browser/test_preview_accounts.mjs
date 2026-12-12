@@ -58,13 +58,19 @@ try{
  const [a,aw]=await login(seeds[0]),[b,bw]=await login(seeds[1]);
  assert.notEqual(aw.id,bw.id);
  assert.notEqual(aw.session,bw.session);
- assert.deepEqual(Object.keys(aw.progress).sort(),['bankEligible','classes','fishing','furniture','gardenLastTendedAt','home','homePlots','jobs','mortgage','neighborQuests','pets','reefPhotos','scavenger','scavengerLeaderboard','serverTime','skateQuest','stars','vehicleOffer','yard']);
+ assert.deepEqual(Object.keys(aw.progress).sort(),[
+  'bankCoinWork','bankEligible','classes','fishing','furniture','gardenLastTendedAt',
+  'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting',
+  'parkMowingWork','pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard',
+  'serverTime','skateQuest','starlightRhythm','stars','vehicleOffer','wardrobe','yard'
+ ]);
+ assert.deepEqual(aw.progress.wardrobe,{character:aw.character,style:'-----',owned:[],revision:0});
  assert.equal(aw.alias,seeds[0].username);
  assert.equal(aw.progress.stars,0);
  assert.equal(bw.progress.stars,0);
  a.send(pose('town',0,4));b.send(pose('town',3,4));
  const world=await a.take(m=>m.type==='world'&&m.players.some(q=>q.id===bw.id));
- assert.ok(world.players.every(q=>!('session'in q)&&!('stars'in q)));
+ assert.ok(world.players.every(q=>!('session'in q)&&!('stars'in q)&&!('wardrobe'in q)));
  b.send(pose('beach',3,4));
  await a.take(m=>m.type==='world'&&!m.players.some(q=>q.id===bw.id)&&m.presence.some(q=>q.place==='At the beach'));
  a.send(tend);
