@@ -142,7 +142,14 @@ func _ready() -> void:
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var footer := HBoxContainer.new()
 	shop.add_child(footer)
-	if home: _button(footer,"Reset",_reset)
+	if home:
+		_button(footer,"Reset",_reset)
+	elif not account.saved_home().is_empty() and is_instance_valid(host.town_progress):
+		_button(footer,"Find home",func():
+			if not pending.is_empty(): return
+			host.town_progress.guide_home(account.saved_home())
+			_close()
+		)
 	action = _button(footer,"Wear",_confirm,LEAF)
 	action.size_flags_stretch_ratio = 2
 	account.wardrobe_result.connect(_result)
