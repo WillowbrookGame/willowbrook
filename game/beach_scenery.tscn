@@ -363,7 +363,10 @@ size = Vector3(1, 4, 44)
 size = Vector3(1, 4, 44)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_djg38"]
-size = Vector3(115, 4, 0.64)
+size = Vector3(60.33, 4, 0.64)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_BerthEast"]
+size = Vector3(50.05, 4, 0.64)
 
 [node name="IslandScenery" type="Node3D" unique_id=1113053128]
 
@@ -1068,11 +1071,15 @@ collision_mask = 0
 shape = SubResource("BoxShape3D_mcvro")
 
 [node name="LandwardEdge" type="StaticBody3D" parent="IslandBoundaries" unique_id=218126350]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 42.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.335, 0.8, 42.8)
 collision_layer = 2
 collision_mask = 0
 
 [node name="BoxCollision" type="CollisionShape3D" parent="IslandBoundaries/LandwardEdge" unique_id=1414261548]
 shape = SubResource("BoxShape3D_djg38")
+
+[node name="FerryBerthEast" type="CollisionShape3D" parent="IslandBoundaries/LandwardEdge"]
+position = Vector3(59.81, 0, 0)
+shape = SubResource("BoxShape3D_BerthEast")
 
 [node name="BeachSeabirds" parent="." instance=ExtResource("wb_beach_birds")]

@@ -567,7 +567,7 @@ size = Vector3(0.18, 3.2, 1.38)
 size = Vector3(142.4, 4, 0.36)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_66av4"]
-size = Vector3(150.1, 4, 0.36)
+size = Vector3(145.41, 4, 0.36)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xxa7u"]
 albedo_color = Color(0.12941177, 0.3019608, 0.3764706, 1)
@@ -735,7 +735,7 @@ render_priority = 0
 shader = SubResource("Shader_bgfrv")
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_t0dig"]
-size = Vector2(500, 270)
+size = Vector2(500, 272)
 
 [sub_resource type="Shader" id="Shader_oicgj"]
 code = "shader_type spatial;
@@ -2642,7 +2642,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -79, 1.7, 59.75)
 shape = SubResource("BoxShape3D_a5np4")
 
 [node name="StaticBody3D8" type="StaticBody3D" parent="Waterfront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 72.65, 1.7, 59.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 74.995, 1.7, 59.75)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="Waterfront/StaticBody3D8"]
 shape = SubResource("BoxShape3D_66av4")

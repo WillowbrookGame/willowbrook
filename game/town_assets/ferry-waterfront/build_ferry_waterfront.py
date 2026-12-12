@@ -61,15 +61,17 @@ def paving(x0,x1,z0,z1,y0,y1):
 # landing apron at z~56.25. Raise only the visually graded threshold.
 paving(-1.635,1.635,-16,-15.31,.029,-.002)
 paving(-1.635,1.635,-15.31,-1.74,-.002,-.002)
-paving(-5.50,5.50,-1.74,1.92,-.002,-.002)
+# Keep the outer apron out of the narrow new ferry berth.
+paving(-5.50,2.84,-1.74,1.92,-.002,-.002)
+paving(2.84,5.50,-1.74,.88,-.002,-.002)
 for x in (-1.65,1.65):
     for i in range(12):
         board('ShoreFurniture',TRIM,x,-15.10+i*1.16,.18,1.13,-.036,.006,.023)
 for x,w in ((-3.59,3.48),(3.59,3.48)):
     board('ShoreFurniture',TRIM,x,-1.71,w,.17,-.038,.006,.025)
-    board('ShoreFurniture',TRIM,x,1.81,w,.17,-.038,.006,.025)
-for x in (-5.39,5.39):
-    board('ShoreFurniture',TRIM,x,.05,.19,3.6,-.038,.006,.024)
+    board('ShoreFurniture',TRIM,x,1.81 if x<0 else .80,w,.17,-.038,.006,.025)
+board('ShoreFurniture',TRIM,-5.39,.05,.19,3.6,-.038,.006,.024)
+board('ShoreFurniture',TRIM,5.39,-.43,.19,2.6,-.038,.006,.024)
 # Matching lighthouse-style bollards outside the walking lane.
 for x,z in ((-1.91,-11.63),(1.91,-11.63),(-1.93,-4.65),(1.93,-4.65),(-3.10,-.99),(3.10,-.99)):
     board('ShoreFurniture',STONE,x,z,.30,.30,-.02,.065,.05)
