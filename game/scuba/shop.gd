@@ -110,10 +110,14 @@ func _open_dialogue() -> void:
 	box.add_theme_constant_override("separation",12)
 	card.add_child(box)
 	var talk := Label.new()
-	talk.text="Dive Master\nReady to explore the reef?"
+	talk.text="Ready to explore the reef?"
 	talk.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	talk.add_theme_font_size_override("font_size",22)
 	box.add_child(talk)
+	var tip := Label.new()
+	tip.text = "Your free gear goes on as you dive.\nSwim near a fish and take a photo.\nReturn to the shop whenever you like."
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(tip)
 	var start := Button.new()
 	start.text="Go on a dive trip"
 	start.custom_minimum_size.y=50

@@ -159,6 +159,14 @@ func _run() -> void:
 	var online_shot: Dictionary = reef.take_photo()
 	_check(bool(online_shot.get("ok", false)) and bool(online_shot.get("pending", false)) and session.last_photo_species == "clownfish", "Signed-in Reef photo sends request to server account")
 	_check(REEF_PHOTOS.load_discovered(temp_profile).is_empty(), "Signed-in Reef photo does not write to temporary local profile")
+	var expired := session.last_photo_req
+	reef._photo_deadline_ms = 0
+	reef._physics_process(0.0)
+	reef.camera.global_position = clown_pos + Vector3(0.0, 0.0, 2.5)
+	reef.camera.look_at(clown_pos, Vector3.UP)
+	_check(reef.take_photo().get("pending", false) and expired != session.last_photo_req, "Retry after lost photo confirmation")
+	session.reef_photos_reply.emit({"requestId":expired, "ok":false})
+	_check(reef._photo_pending_id == session.last_photo_req, "Late reply cannot cancel the retry")
 	session.reef_photos.append("clownfish")
 	session.reef_photos_reply.emit({"requestId": session.last_photo_req, "ok": true, "species": "clownfish", "newDiscovery": true, "count": 2, "total": 8})
 

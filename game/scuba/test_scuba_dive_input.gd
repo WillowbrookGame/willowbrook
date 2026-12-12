@@ -40,5 +40,10 @@ func _run() -> void:
 		push_error("Reef must advertise Shift, allow W+Shift to swim forward and down, and not bind Ctrl to dive")
 		quit(1)
 		return
+	reef._layout(true)
+	if "Swim down" not in hint.text or "WASD" in hint.text:
+		push_error("Touch hint should match the visible dive button")
+		quit(1)
+		return
 	print("PASS: W+Shift swims forward and down; Ctrl is not a dive key; hint matches binding")
 	quit()
