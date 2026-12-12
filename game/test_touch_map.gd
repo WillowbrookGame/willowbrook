@@ -111,6 +111,8 @@ func _run() -> void:
 	arena.arena_match.tick(arena.arena_match.COUNTDOWN_STEP * 3.0 + 0.05)
 	await process_frame
 	assert(arena.arena_match.is_playing())
+	# Starting a new round resets the view. Compare against the new heading.
+	prior=arena.look_yaw
 	drag(2,Vector2(30,0))
 	assert(is_equal_approx(arena.look_yaw,prior),"round end cancels old finger")
 	print("PASS real Godot scenes: Jump/E/Cast/Put Away/Multiplayer buttons, look, modal/focus recovery, and paintball round end.")

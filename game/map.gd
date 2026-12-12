@@ -400,6 +400,7 @@ func _build_ui() -> void:
 	hud.add_child(title)
 	title.position = Vector2(18,14)
 	var help := Label.new()
+	help.name = "ZoneHelp"
 	help.text = "WASD to move | Right-click or C: camera | Left-click: paint | Space: jump | Esc: cursor\nTouch: left stick to move, right stick to look" if arena else ("WASD to move | Right-click or C: camera | E: interact | V: switch view | Space: jump | Esc: cursor\n"+("Left-click to cast and reel | R to put away the fishing pole" if beach else ("E to use nearby doors and objects." if indoor else "Find the island ferry by the pond.")))
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help.add_theme_constant_override("outline_size", 5)
@@ -437,6 +438,7 @@ func _build_ui() -> void:
 	jump_button.custom_minimum_size = Vector2(82,46)
 	jump_button.button_down.connect(_request_world_jump)
 	_touches.configure(hud,player,jump_button,_request_world_jump,movement_thumbstick,camera_thumbstick)
+	_touches.swipe_look = _turn_arena_view
 	hud.add_child(jump_button)
 	_build_zone_buttons(hud)
 	jump_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_MINSIZE,16)
@@ -517,6 +519,7 @@ func _physics_process(delta: float) -> void:
 		_turn_arena_view(look_motion*Vector2(TOUCH_YAW_RATE,TOUCH_PITCH_RATE),delta)
 	if not guest_variant.is_empty() and not changing and Time.get_ticks_msec()-_last_guest_scene>3500:
 		visit_ejected()
+		return
 	if room_seated and not _world_input_blocked() and room != null and room.has_method("leave_rest_for_motion"):
 		var direction := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		if direction.length_squared() > .1 or player.analog_motion().length_squared() > .1 or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D):
@@ -1195,6 +1198,10 @@ func profile_commit(next: Dictionary) -> bool:
 
 func set_zone_modal(open: bool) -> void:
 	zone_modal = open
+	if indoor and room_id == "home":
+		for child in ["ZoneTitle","ZoneHelp","MovementThumbstick","CameraThumbstick"]:
+			var control := get_node_or_null("WorldHUD/"+child) as Control
+			if control: control.modulate.a = 0.0 if open else 1.0
 	player.held.clear()
 	player.jump_buffer = 0.0
 	player.movement_locked = open

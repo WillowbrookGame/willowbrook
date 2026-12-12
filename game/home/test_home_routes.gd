@@ -59,6 +59,9 @@ func run() -> void:
 		var guest_row := {"kind":"chair","id":"guest-chair","room":guest_plot%3,"x":-2,"z":-2,"rotation":0}
 		map.apply_home_scene({"owner":false,"variant":guest_variant,"decor":[guest_row]})
 		if not expect(map.room.art.decor.get_child_count() == 1 and map.room.art.decor.get_child(0).get_meta("furniture_id") == "guest-chair","Live guest furniture failed to render"): return
+		var books := {"kind":"books","id":"decor-1","room":0,"x":1,"z":-2,"y":.698906,"rotation":0}
+		map.apply_home_scene({"owner":false,"variant":guest_variant,"decor":[books]})
+		if not expect(is_equal_approx(map.room.art.decor.get_child(0).position.y,.698906) and not books.has("supportId"),"Visitor lost a tabletop height or mutated the public snapshot"): return
 		if not (await leave_home(map,guest_door)): return
 		if not expect(current_scene.profile_snapshot().furniture[0].id == furniture_id,"Guest furniture replaced the owner's save"): return
 	print("PASS: all six owner and guest doors, three editable shells, paths, collisions, and separate furniture.")
@@ -101,6 +104,8 @@ func leave_home(map: Node3D, door: Vector3) -> bool:
 			player.held["down"] = true
 			for frame in range(75):
 				await physics_frame
+				# Simulate the periodic room snapshots instead of timing out the visitor.
+				if frame % 30 == 0: map.apply_home_scene({"owner":false,"variant":map.guest_variant,"decor":map.guest_decor})
 				if player.position.y < -.2:
 					player.held.clear()
 					return expect(false,"Guest fell at plot %d (%s), doorway x=%s" % [map.room_plot+1,map.guest_variant,x])

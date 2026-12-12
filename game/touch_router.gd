@@ -9,6 +9,7 @@ var _jump: Button
 var _jump_action: Callable
 var _look_stick: Control
 var look_motion := Vector2.ZERO
+var swipe_look: Callable
 var _stick: Control
 var _move_index := -1
 var _mouse_stick := false
@@ -167,6 +168,9 @@ func route(event: InputEvent, blocked: bool) -> bool:
 				look_motion = _look_stick.aim_at(event.position)
 			else:
 				_touches[finger] = {"kind":"idle"}
+		elif _look_index < 0 and swipe_look.is_valid():
+			_look_index = finger
+			_touches[finger] = {"kind":"swipe"}
 		else:
 			_touches[finger] = {"kind":"idle"}
 		return true
@@ -174,7 +178,12 @@ func route(event: InputEvent, blocked: bool) -> bool:
 		if event.index == _move_index:
 			_move_stick(event.position)
 		elif event.index == _look_index:
-			look_motion = _look_stick.aim_at(event.position)
+			if _touches[event.index].kind == "swipe":
+				# A similar sweep across a small or large screen turns the same angle.
+				var width := _hud.get_viewport().get_visible_rect().size.x
+				swipe_look.call(event.relative,4.6 / maxf(width,1.0))
+			else:
+				look_motion = _look_stick.aim_at(event.position)
 		return _touches.has(event.index)
 	return false
 

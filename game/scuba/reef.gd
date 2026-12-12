@@ -171,6 +171,7 @@ func _build_hud() -> void:
 	sink.button_down.connect(func():_sink_held=true)
 	sink.button_up.connect(func():_sink_held=false)
 	_touch.configure(hud,diver,null,func():pass,move_stick,look_stick)
+	_touch.swipe_look = _look
 	depth=Label.new()
 	depth.position=Vector2(10,8)
 	depth.add_theme_font_size_override("font_size",20)
