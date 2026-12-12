@@ -2,6 +2,8 @@ import {privateHttpsSite,requestMatchesSite} from './https_site_policy.mjs';
 import {createHideSeekPrototype} from './hide_seek_prototype.mjs';
 import {createPreviewYards} from './yard_progress_preview.mjs';
 import {changeWardrobe,wardrobeSnapshot,wearing} from './wardrobe.mjs';
+import {changeAvatarAtMayor} from './avatar_change.mjs';
+import {atCityHallCounter} from './city_hall.mjs';
 import {createHomeVisits} from './home_visits_preview.mjs';
 import {townHomeAddress,openNeighborhoodCount,isOpenNeighborhood} from './housing_addresses.mjs';
 import {createPreviewFurniture} from './furniture_progress_preview.mjs';
@@ -394,6 +396,13 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      let r;try{r=neighborQuests.apply({...p,playground:playground.own(p)},m,now);}catch{r={error:'Neighbor quests are temporarily unavailable.'};}
      const requestId=typeof m.requestId==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId)?m.requestId:null;
      send(ws,{type:'progress',action:'neighborQuest',operation:['start','step','cancel'].includes(m.operation)?m.operation:'invalid',requestId,ok:!r.error,text:r.error??r.text,...progress(p,now),...(r.error?{error:r.error}:{earned:r.earned,replay:r.replay})});
+     return;
+    }
+    if(m.action==='characterChange'){
+     const r=changeAvatarAtMayor(accounts,p,m,now,atCityHallCounter);
+     send(ws,{type:'progress',action:'characterChange',ok:!r.error,requestId:typeof m.requestId==='string'?m.requestId.slice(0,64):'',
+      text:r.error??r.text,characterChoice:r.choice,...progress(p,now)});
+     if(!r.error&&m.operation==='confirm')world();
      return;
     }
     if(m.action==='wardrobe'){

@@ -342,7 +342,9 @@ func _build_player() -> void:
 	player.add_child(collider)
 	collider.position.y = 0.79
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
-	_apply_player_avatar(account.player_avatar_id() if account != null and account.has_method("player_avatar_id") else AVATAR_CATALOG.DEFAULT)
+	var character: Variant = profile.snapshot().get("character",AVATAR_CATALOG.DEFAULT) if profile!=null and not OS.has_feature("web") else AVATAR_CATALOG.DEFAULT
+	if OS.has_feature("web") and account != null and account.has_method("player_avatar_id"): character = account.player_avatar_id()
+	_apply_player_avatar(character)
 	_setup_zone_avatar()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE

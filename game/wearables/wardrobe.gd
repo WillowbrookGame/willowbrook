@@ -64,6 +64,7 @@ func _read() -> void:
 	else:
 		var profile: Dictionary = room._snapshot()
 		data = profile.get("wardrobe",{})
+		character = AV.sanitize(profile.get("character",AV.DEFAULT))
 		stars = int(profile.get("stars",0))
 	kit = BOOK.data.defaults[BOOK.data.names.find(AV.player_look(character))]
 	saved = data.get("style",ORIGINAL)

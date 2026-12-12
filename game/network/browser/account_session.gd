@@ -88,6 +88,12 @@ func skate_profile_id() -> int:
 var _character := AVATAR_CATALOG.DEFAULT
 var wardrobe := {}
 signal wardrobe_result(message: Dictionary)
+signal character_change_result(message: Dictionary)
+
+func character_change_command(body: Dictionary) -> bool:
+	if not admitted or zone != "city_hall": return false
+	_send_pose()
+	return _send_packet(body)
 
 func wardrobe_command(body: Dictionary) -> bool:
 	if not admitted or wardrobe.is_empty(): return false
@@ -649,6 +655,15 @@ func _on_web_message(message: Dictionary) -> void:
 				_class_request.clear()
 				class_result.emit(bool(message.get("ok",false)),str(message.get("error",message.get("text",""))))
 			if message.get("action") == "wardrobe": wardrobe_result.emit(message)
+			if message.get("action") == "characterChange":
+				var choice: Variant = message.get("characterChoice")
+				if choice is Dictionary:
+					var id := AVATAR_CATALOG.sanitize(choice.character)
+					if _character != id:
+						_character = id
+						if is_instance_valid(_bound) and _bound.has_method("_apply_player_avatar"):
+							_bound._apply_player_avatar(id)
+				character_change_result.emit(message)
 			if message.get("action") == "vehicles" and not _vehicle_request.is_empty() and message.get("requestId")==_vehicle_request.get("requestId"):
 				_vehicle_request.clear()
 				_vehicle_sent_at = 0
