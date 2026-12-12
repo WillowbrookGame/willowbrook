@@ -3,6 +3,7 @@ extends SceneTree
 const TOWN := preload("res://game/town.tscn")
 const MUSIC := preload("res://game/town_assets/jubilee/music_walk.gd")
 const WEATHER := preload("res://game/town_weather.gd")
+const TEST_PAD := 15
 var errors := 0
 
 class WeatherFeed extends Node:
@@ -23,7 +24,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _stick(axis: JoyAxis, value: float) -> void:
 	var event := InputEventJoypadMotion.new()
-	event.device = maxi(0, current_scene._gamepad.device)
+	event.device = TEST_PAD
 	event.axis = axis
 	event.axis_value = value
 	root.push_input(event, true)
@@ -91,6 +92,9 @@ func _run() -> void:
 	var town := TOWN.instantiate()
 	root.add_child(town)
 	current_scene = town
+	# Keep idle hardware events from replacing the test stick positions.
+	town._gamepad.detach_device(town._gamepad.device)
+	_stick(JOY_AXIS_LEFT_X, 0)
 	var walk := town.get_node("BalloonFestival/MusicWalk") as MUSIC
 	var player: CharacterBody3D = town.player
 	for frame in 24: await physics_frame
@@ -129,11 +133,12 @@ func _run() -> void:
 	_check(town.profile.get_stars() == stars and not town.zone_modal, "No economy change or modal")
 	await _photo("rainbow")
 	town.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	var before_turn: float = town.look_yaw
 	_stick(JOY_AXIS_RIGHT_X, 0)
 	_stick(JOY_AXIS_RIGHT_X, .8)
 	for frame in 10: await physics_frame
 	_stick(JOY_AXIS_RIGHT_X, 0)
-	_check(town.look_yaw < -.1, "Camera orbit should still work during the finale")
+	_check(angle_difference(before_turn, town.look_yaw) < -.1, "Camera orbit should still work during the finale")
 	for frame in 560: await physics_frame
 	_check(walk._played == 0 and not walk._arches[0].visible, "Standing still must not retrigger")
 	town.set_zone_modal(true)

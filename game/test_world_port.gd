@@ -65,6 +65,8 @@ func _run() -> void:
 		var indoor := current_scene
 		if not check(indoor.current_zone_id()==id and indoor.room != null,"Missing room: "+id):
 			return
+		if id == "cafe" and not check(is_instance_valid(indoor.room.get("_world")), "Cafe kitchen failed to load"):
+			return
 		if id == "library" or id == "arcade":
 			if not check(await _jump(indoor,id=="arcade"),"Jump did not work in "+id):
 				return
