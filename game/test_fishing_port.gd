@@ -46,7 +46,12 @@ func _initialize() -> void:
 	game.advance(bite_at - Fishing.CAST_FLIGHT - 0.899)
 	_check(game.phase() == "nibble", "Nibble is indicated before true bite")
 	game.advance(0.91)
-	_check(game.phase() == "bite" and game.reel().ok, "True bite catches the fish")
+	_check(game.phase() == "bite" and game.reel().ok and game.phase() == "reeling", "A true bite starts the reel")
+	_check(game.reel().is_empty() and game.inventory.is_empty(), "Hook and double click cannot award a catch")
+	for goal: float in Fishing.PULL_TARGETS:
+		game.advance(goal*Fishing.SWEEP)
+		_check(game.on_target() and game.reel().ok, "Green pulls count toward the catch")
+	_check(game.phase()=="idle" and not game.reel().ok and game.inventory.size()==1, "Final pull adds exactly one fish")
 	var reloaded := Fishing.new(save_path, 2)
 	_check(reloaded.inventory.size() == 1, "Catch persists across loads")
 	_check(not game.confirm_sale().ok, "Cannot sell without a quote")
@@ -97,6 +102,23 @@ func _initialize() -> void:
 	refresh_test.cast_at(late_shadow)
 	refresh_test.advance(11)
 	_check(refresh_test.phase() == "idle" and refresh_test.inventory.is_empty(), "Late reel cannot catch")
+	for reason in ["cancel","miss","timeout"]:
+		var attempt := Fishing.new("",57)
+		attempt.start_population()
+		attempt.equip_pole()
+		attempt.cast_at(attempt.population[0].position)
+		attempt.advance(attempt.line.bite_at)
+		attempt.reel()
+		if reason == "cancel":
+			attempt.cancel_cast()
+		elif reason == "miss":
+			for i in Fishing.SLIPS:
+				attempt.advance(Fishing.SWEEP)
+				_check(not attempt.reel().ok,"Missing the band should count as a slip")
+		else:
+			attempt.advance(Fishing.FIGHT_SECONDS+.01)
+		_check(attempt.phase()=="idle" and attempt.inventory.is_empty(), reason + " cannot yield a catch")
+		_check(attempt.cast_at(attempt.population[0].position).ok, reason + " permits re-casting")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	if failures == 0:
 		print("Fishing port tests passed.")

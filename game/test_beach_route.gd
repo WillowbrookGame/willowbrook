@@ -8,6 +8,7 @@ func check(ok: bool, detail: String) -> bool:
 	return ok
 func _run() -> void:
 	var save_path := "user://route-test-%s.cfg" % Time.get_ticks_usec()
+	set_meta("willowbrook_save_override","")
 	set_meta("fishing_save_override",save_path)
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
@@ -108,23 +109,51 @@ func _run() -> void:
 	if not check(not ui.bite_audio.playing,"The bite cue must not replay on later bite frames"):
 		return
 	ui.click(beach.camera)
-	if not check(ui.game.inventory.size()==1 and ui.game.stars==0,"Reel didn't add a fish without awarding stars"):
+	ui.tick(.01,true)
+	if not check(ui.game.phase()=="reeling" and ui.reel_hud.visible and ui.game.inventory.is_empty(),"Hook should start the meter without adding a fish"):
 		return
-	if not check(ui.is_modal_open() and ui.primary.text=="Keep Fishing" and beach.player.movement_locked,"Catch popup didn't open immediately"):
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F
+	key.pressed = true
+	for goal: float in ui.FISHING.PULL_TARGETS:
+		ui.tick(goal*ui.FISHING.SWEEP,true)
+		if not check(ui.game.on_target() and ui.cast_button.text=="Pull!","Green target did not match input cue"):
+			return
+		match ui.game.line.reel.pulls:
+			0: root.push_input(key)
+			1:
+				var press := InputEventScreenTouch.new()
+				press.position = ui.cast_button.get_global_rect().get_center()
+				press.index = 2
+				press.pressed = true
+				root.push_input(press,true)
+				press = press.duplicate() as InputEventScreenTouch
+				press.pressed = false
+				root.push_input(press,true)
+			2:
+				var trigger := InputEventJoypadMotion.new()
+				trigger.axis = JOY_AXIS_TRIGGER_RIGHT
+				trigger.axis_value = 1.0
+				root.push_input(trigger)
+				trigger = trigger.duplicate() as InputEventJoypadMotion
+				trigger.axis_value = 0.0
+				root.push_input(trigger)
+	if not check(ui.game.inventory.size()==1 and ui.game.stars==0 and not ui.reel_hud.visible,"Three pulls should award one fish, no stars"):
 		return
-	if not check(ui.catch_audio.playing and not ui.plop_audio.playing and not ui.bite_audio.playing,"A successful catch should play its own splash, not a plop or bite cue"):
+	if not check(ui.catch_audio.playing and not ui.plop_audio.playing and not ui.bite_audio.playing,"A successful catch should play its own splash"):
 		return
-	var caught_card: Control = ui.sale_cards.get_node("FishCard")
-	var caught_name := caught_card.find_child("FishName",true,false) as Label
-	var caught_value := caught_card.find_child("FishValue",true,false) as Label
-	var caught_pictures := caught_card.find_children("*","SubViewport",true,false)
-	if not check(caught_name != null and not caught_name.text.is_empty() and caught_value.text.contains("star") and caught_pictures.size()==1,"Catch popup didn't show name, star value, and model"):
+	if not check(not ui.is_modal_open() and not beach.player.movement_locked and is_instance_valid(ui.landed) and ui.landed.model != null,"Catch should appear in the world and leave controls unlocked"):
 		return
-	ui.primary.pressed.emit()
-	if not check(not ui.is_modal_open() and not beach.player.movement_locked and beach.player.is_physics_processing() and ui.game.inventory.size()==1 and ui.game.stars==0,"Keep Fishing lost catch, awarded stars, or failed to restore controls"):
+	if not check(ui.landed.position.y < ui.WATER_Y and ui.status.text.contains("star"),"Catch should start below water and show its sale value"):
+		return
+	ui.tick(.42,true)
+	if not check(ui.landed.position.y>ui.WATER_Y+1 and ui.fishing_line.mesh.get_surface_count()==1 and not ui.bobber.visible,"The hooked fish should visibly leap clear of the water"):
+		return
+	ui.tick(.52,true)
+	if not check(ui.landed.position.distance_to(beach.player.position)<2.8 and ui.game.inventory.size()==1,"Fish should land at the player"):
 		return
 	ui.click(beach.camera)
-	if not check(ui.game.phase()=="casting","Expected a new cast before keyboard put-away"):
+	if not check(ui.game.phase()=="casting" and ui.landed==null,"Expected a new cast before keyboard put-away"):
 		return
 	var put_away_key := InputEventKey.new()
 	put_away_key.physical_keycode = KEY_R
@@ -194,5 +223,5 @@ func _run() -> void:
 	if not check(current_scene.name=="WillowbrookTown" and current_scene.player.position.distance_to(preload("res://game/town_layout.gd").BEACH_RETURN)<0.2,"Beach exit didn't return beside Town ferry landing"):
 		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	print("PASS: town-to-beach, shared camera, click casts and reels, keyboard/touch put-away, timed beach audio, catch popup, scrollable sale cancel/confirm, slide, and ferry return")
+	print("PASS: town-to-beach, shared camera, click casts and reels, keyboard/touch put-away, timed beach audio, three green pulls, in-world landing, scrollable sale cancel/confirm, slide, and ferry return")
 	quit()

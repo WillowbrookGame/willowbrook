@@ -34,6 +34,16 @@ try{
  assert.equal(action(q,'cancel').ok,true);
  assert.equal(action(p,'reel',{castId:cast.id}).ok,false);assert.equal(game.visual(p).cast.id,cast.id);
  time=cast.biteAt+20;p.updated=time;q.updated=time;
+ const pull=(ms,name)=>{time+=ms;p.updated=q.updated=time;return action(p,'reel',{castId:cast.id},name);};
+ assert.equal(pull(0,'reel-hook').ok,true);
+ assert.equal(game.snapshot(p).inventory.length,0);
+ assert.equal(pull(733,'reel-hook').ok,true); // replayed hook, not a second action
+ assert.equal(game.visual(p).cast.reel.pulls,0);
+ assert.equal(pull(0,'reel-one').ok,true);
+ assert.equal(pull(1030,'reel-two').ok,true);
+ assert.equal(game.visual(p).cast.reel.pulls,2);
+ assert.equal(game.snapshot(p).inventory.length,0);
+ time+=608;p.updated=q.updated=time;
  let save=store.save;
  store.save=()=>{throw Error('synthetic pre-rename failure');};
  assert.equal(action(p,'reel',{castId:cast.id},'catch-request').ok,false);
@@ -76,6 +86,24 @@ try{
  p.x=-52;p.z=2;assert.equal(action(p,'cast',{x:-52,z:-3}).ok,true);
  game.moved(p,{zone:'private',x:0,z:0});
  assert.deepEqual(game.visual(p),{equipped:false,cast:null});
+ for(const end of ['cancel','miss','timeout']){
+  game=make();p=peer(p.profile);
+  assert.equal(action(p,'equip').ok,true);
+  p.x=-52;
+  assert.equal(action(p,'cast',{x:-52,z:-3}).ok,true);
+  const c=game.visual(p).cast;
+  time=c.biteAt+5;p.updated=time;
+  assert.equal(action(p,'reel',{castId:c.id}).ok,true);
+  if(end==='cancel')assert.equal(action(p,'cancel',{castId:c.id}).ok,true);
+  if(end==='timeout'){time+=18001;p.updated=time;game.update(p,time);}
+  if(end==='miss')for(let i=0;i<3;i++){
+   time+=1560;p.updated=time;
+   assert.equal(action(p,'reel',{castId:c.id}).ok,false);
+  }
+  assert.equal(game.visual(p).cast,null);
+  assert.equal(game.snapshot(p).inventory.length,0);
+  assert.equal(action(p,'cast',{x:-52,z:-3}).ok,true);
+ }
  console.log('PASS real disposable profiles: two clients share an exclusive preexisting fish; timed catch, no catch replay, quote/sale isolation, failed save rollback, committed backup fault, receipt replay after restart, no double stars, and zone/boat guards.');
 }finally{await rm(dir,{recursive:true,force:true});}
 
