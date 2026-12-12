@@ -118,69 +118,7 @@ box(-5.72,.58,.85,.79,.17,2.88,coral)
 for z in (-.38,2.06):
     box(-5.58,.19,z,.88,.38,.13,navy)
 box(-6.00,.89,.85,.22,.69,3.06,oak)
-# Wall display: paired open-heel dive fins, with a molded foot pocket and channeled blade.
-def display_fin(zz, blade_color, rib_color):
-    # Each row shares its vertices with the next: the ribs and dark edging
-    # are part of the closed blade, not pieces suspended in front of it.
-    rows=[(0,.105,0),(-.17,.12,0),(-.28,.159,0),(-.34,.167,1),
-          (-.63,.213,1),(-.70,.208,0),(-.76,.20,0),(-.80,.145,0)]
-    columns=[(-1,0),(-.85,0),(-.43,0),(-.34,1),(-.25,0),(-.09,0),
-             (0,1),(.09,0),(.25,0),(.34,1),(.43,0),(.85,0),(1,0)]
-    n=len(columns)
-    back=len(rows)*n
-    vertices=[(5.650-.014*rise*ridge,-(zz+w*t),2.43+h)
-              for h,w,rise in rows for t,ridge in columns]
-    vertices += [(5.688,-(zz+w*t),2.43+h) for h,w,_ in rows for t,_ in columns]
-    faces=[]; shades=[]
-    for row in range(len(rows)-1):
-        for col in range(n-1):
-            k=row*n+col
-            panel=(k,k+n,k+n+1,k+1)
-            faces.append(panel)
-            shades.append(2 if col in (0,n-2) else
-                          1 if row in (2,3,4) and (columns[col][1] or columns[col+1][1]) else 0)
-            faces.append(tuple(back+i for i in reversed(panel)))
-            shades.append(0)
-    top=list(range(n-1,-1,-1))
-    left=[r*n for r in range(len(rows))]
-    bottom=list(range(back-n,back))
-    right=[r*n+n-1 for r in range(len(rows)-1,-1,-1)]
-    for edge in (top,left,bottom,right):
-        for a,b in zip(edge,edge[1:]):
-            faces.append((b,a,a+back,b+back)); shades.append(2)
-    blade=bpy.data.meshes.new('Closed molded fin blade')
-    blade.from_pydata(vertices,[],faces); blade.update()
-    for color in (blade_color,rib_color,'24494d'):
-        blade.materials.append(mat(color))
-    for face, shade in zip(blade.polygons,shades):
-        face.material_index=shade
-    o=bpy.data.objects.new('Closed molded fin blade',blade)
-    bpy.context.collection.objects.link(o)
-    # The dark pocket is scooped out at the heel, framed by a thick rubber rim.
-    box(5.613,2.30,zz,.079,.26,.227,'17343a')
-    count=12
-    verts=[]
-    for xx,wide,tall in [(5.568,.123,.124),(5.535,.084,.086),(5.583,.075,.075)]:
-        for i in range(count):
-            a=2*math.pi*i/count
-            verts.append((xx,-(zz+wide*math.cos(a)),2.337+tall*math.sin(a)))
-    faces=[]
-    for band in range(2):
-        for i in range(count):
-            j=(i+1)%count
-            k=band*count
-            faces.append((k+i,k+j,k+count+j,k+count+i))
-    m=bpy.data.meshes.new('Rubber heel cup')
-    m.from_pydata(verts,[],faces); m.update()
-    cup=bpy.data.objects.new('Rubber heel cup',m)
-    bpy.context.collection.objects.link(cup)
-    finish(cup,'213b41')
-    # A short adjustable strap hooks the fin over the display rail.
-    box(5.607,2.472,zz,.10,.028,.22,'213b41')
-    for edge in (-1,1):
-        box(5.594,2.435,zz+edge*.093,.049,.093,.032,'213b41')
-        box(5.571,2.410,zz+edge*.108,.022,.038,.042,'a6b6ac')
-
+# The fins on these hooks are instances of the wearable GLB in shop_layout.tscn.
 for z in (-2.70,-.74,1.22):
     box(5.99,2.02,z,.30,1.34,1.54,oak)
     box(5.831,2.02,z,.057,1.18,1.41,navy)
@@ -188,7 +126,6 @@ for z in (-2.70,-.74,1.22):
     for side in (-1,1):
         zz=z+side*.34
         disc(5.71,2.47,zz,.035,.16,brass,8,'x')
-        display_fin(zz,coral if z>0 else '4e9eb9','c98372' if z>0 else '74afc4')
 # Porthole-like underwater illustrations on the waiting wall, mounted to backing.
 for z in (-2.5,1.1,3.15):
     disc(-6.028,2.55,z,.73,.18,aged,20,'x')

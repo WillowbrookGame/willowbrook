@@ -23,6 +23,14 @@ func _run() -> void:
 		var head := mouth.get_parent() as BoneAttachment3D
 		var skeleton := head.get_parent() as Skeleton3D
 		_check(head.bone_name == "head" and tank.get_parent().bone_name == "torso",id+" mounts endpoints to distinct bones")
+		# Check the actual pad in the torso rest frame, independent of the
+		# player's world scale, heading, or current phase of the swim cycle.
+		var torso := skeleton.find_bone("torso")
+		var rest := avatar.global_transform.affine_inverse() * skeleton.global_transform * skeleton.get_bone_global_rest(torso)
+		var fit := rest * tank.transform
+		var pad := fit * Vector3(0,.083,0)
+		_check(pad.distance_to(Vector3(0,.22,-.08)) < .012, id+" back pad sits against the suit")
+		_check((fit * Vector3(0,.065,.107)).z < pad.z-.095, id+" cylinders face away from the diver")
 		swim.stop(true)
 		await process_frame
 		hose._process(0.0)
@@ -36,7 +44,7 @@ func _run() -> void:
 		var after: PackedVector3Array = hose._last
 		_check(hose.mesh.get_surface_count()==1 and hose.mesh.get_aabb().size.length()>.2,id+" draws one nonempty hose")
 		_check(after[0].is_equal_approx(before[0]) and after[-1].distance_to(before[-1])>.015,id+" moves the mouth but not the valve")
-		_check(after[0].is_equal_approx(hose.to_local(tank.to_global(Vector3(.14,.758,.080)))) and
+		_check(after[0].is_equal_approx(hose.to_local(tank.to_global(Vector3(.095,.137,.064)))) and
 			after[-1].is_equal_approx(hose.to_local(mouth.to_global(Vector3(-.071,0,.039)))),id+" tube meets both fittings")
 		_check(not hose.mesh.get_aabb().is_equal_approx(original_box),id+" hose geometry flexes with head rotation")
 		avatar.queue_free()

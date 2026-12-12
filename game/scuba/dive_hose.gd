@@ -4,6 +4,7 @@ extends MeshInstance3D
 const SIDES := 6
 const SUBDIVISIONS := 5
 const RADIUS := .0066
+const VALVE := Vector3(.095,.137,.064)
 
 var tank: Node3D
 var regulator: Node3D
@@ -25,11 +26,12 @@ func setup(tanks: Node3D, mouth: Node3D) -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(tank) or not is_instance_valid(regulator): return
 	var guides := PackedVector3Array([
-		to_local(tank.to_global(Vector3(.14,.758,.080))),
-		to_local(tank.to_global(Vector3(.59,.758,.195))),
-		to_local(regulator.to_global(Vector3(-.294,-.155,-.225))),
-		to_local(regulator.to_global(Vector3(-.267,-.092,-.092))),
-		to_local(regulator.to_global(Vector3(-.186,-.020,.035))),
+		to_local(tank.to_global(VALVE)),
+		to_local(tank.to_global(Vector3(.166,.149,.050))),
+		to_local(tank.to_global(Vector3(.207,.180,-.011))),
+		to_local(regulator.to_global(Vector3(-.215,-.069,-.186))),
+		to_local(regulator.to_global(Vector3(-.202,-.052,-.072))),
+		to_local(regulator.to_global(Vector3(-.151,-.012,.027))),
 		to_local(regulator.to_global(Vector3(-.071,0,.039))),
 	])
 	if _last.size() == guides.size():

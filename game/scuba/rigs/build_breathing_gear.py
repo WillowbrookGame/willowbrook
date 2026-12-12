@@ -1,11 +1,9 @@
-"""Build a hose-free Reef tank variant and the original low-poly mouth regulator."""
+"""Build the mouth regulator. Shared fins and tanks come from ../build_dive_gear.py."""
 from pathlib import Path
 import math
 import bpy
-import bmesh
 
 out = Path(__file__).resolve().parent
-source = out.parents[1] / 'town_assets/scuba-starter/twin-scuba-tank-rig.glb'
 
 def reset():
     bpy.ops.object.select_all(action='SELECT')
@@ -13,43 +11,6 @@ def reset():
 
 def export(name):
     bpy.ops.export_scene.gltf(filepath=str(out / (name + '.glb')), export_format='GLB')
-
-reset()
-bpy.ops.import_scene.gltf(filepath=str(source))
-mesh, = [o for o in bpy.context.scene.objects if o.type == 'MESH']
-# Weld adjacency by position without touching UVs/normals on the surviving faces.
-# The baked hose and hanging gauge are disconnected parts of the CC0 tank mesh.
-faces = mesh.data.polygons
-groups = {}
-for face in faces:
-    for index in face.vertices:
-        v=mesh.matrix_world @ mesh.data.vertices[index].co
-        groups.setdefault((face.material_index, tuple(round(n, 5) for n in v)), []).append(face.index)
-positions = {}
-for key, linked in groups.items():
-    for index in linked:
-        positions.setdefault(index, []).append(key)
-seen=set(); remove=set(); removed_parts=0
-for seed in faces:
-    if seed.index in seen: continue
-    component=[seed.index]; seen.add(seed.index)
-    xmax=-math.inf
-    for index in component:
-        for key in positions[index]:
-            xmax=max(xmax,key[1][0])
-            for adj in groups[key]:
-                if adj not in seen:
-                    component.append(adj); seen.add(adj)
-    material=mesh.data.materials[seed.material_index].name.split('.')[0]
-    if (material=='dark' and xmax>.40) or (material=='pale' and xmax>.30):
-        remove.update(component); removed_parts+=1
-if removed_parts!=2: raise RuntimeError(f'Expected to remove the baked hose and gauge, got {removed_parts}')
-bm=bmesh.new()
-bm.from_mesh(mesh.data); bm.faces.ensure_lookup_table()
-bmesh.ops.delete(bm, geom=[bm.faces[i] for i in remove], context='FACES')
-bm.to_mesh(mesh.data); bm.free()
-mesh.name='ReefTwinTank'
-export('reef-twin-tank')
 
 reset()
 def mat(name, color):

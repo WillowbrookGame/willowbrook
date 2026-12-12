@@ -31,7 +31,10 @@ func _run() -> void:
 				return
 			var surface := fin.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 			var bounds := surface.get_aabb()
-			if bounds.position.z > -.12 or bounds.end.z < .38 or bounds.position.y > -.02 or bounds.end.y < .04:
+			# The boot spans z = -.069 ... .066. Keep the heel enclosed,
+			# a usable blade beyond the toes and clearance between both feet.
+			if bounds.position.z > -.07 or bounds.position.z < -.11 or bounds.end.z < .26 or bounds.end.z > .31 \
+					or bounds.position.y > -.01 or bounds.end.y < .065 or bounds.size.x >= 2.0*shoe_center:
 				push_error("Fin must reach the heel and cover the actual boot contour: %s %s" % [id, side])
 				quit(1)
 				return
@@ -46,5 +49,5 @@ func _run() -> void:
 		quit(1)
 		return
 	legacy.free()
-	print("PASS: molded fins seat at the actual shoe and attach to both ankles on %d Reef avatars, plus legacy fallback." % count)
+	print("PASS: molded fins fit the wetsuit boots and attach to both ankles on %d Reef avatars, plus legacy fallback." % count)
 	quit()
