@@ -90,6 +90,7 @@ const MOVEMENT_STICK = preload("res://game/movement_thumbstick.gd")
 var movement_thumbstick: MOVEMENT_STICK
 var camera_thumbstick: MOVEMENT_STICK
 var _touch_layout_scale := 1.0
+var _resize_world_hud: Callable
 const TOUCH_YAW_RATE := 2.15
 const TOUCH_PITCH_RATE := 1.38
 var _world_was_blocked := false
@@ -191,7 +192,7 @@ func _ready() -> void:
 		outdoor_pets.configure(player,0)
 		_refresh_outdoor_pets()
 		if profile!=null: profile.changed.connect(_refresh_outdoor_pets)
-	if not arena and not beach and not indoor and current_zone_id() != "woods" and OS.has_feature("web") and session != null:
+	if current_zone_id() in ["town","neighborhood"] and OS.has_feature("web") and session != null:
 		var weather := TOWN_WEATHER.new()
 		add_child(weather)
 		weather.setup(sky.environment,sun,player,_weather_badge,session)
@@ -458,7 +459,7 @@ func _build_ui() -> void:
 	enter_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	var desktop_help := help.text
 	var hud_fit = HUD_FIT
-	var resize_hud := func() -> void:
+	_resize_world_hud = func() -> void:
 		var view := get_viewport().get_visible_rect().size
 		var s: float = hud_fit.touch_scale(get_viewport()) if camera_thumbstick.visible else hud_fit.physical_scale(get_viewport())
 		_touch_layout_scale = s
@@ -484,8 +485,8 @@ func _build_ui() -> void:
 		var button_width := clampf(physical_width-175.0,96.0,185.0) if narrow else 185.0
 		hud_fit.right_button(enter_button,Vector2(button_width,48),0,s,true)
 		hud_fit.right_button(jump_button,Vector2(82,46),174.0 if beach else 58.0,s,true,beach)
-	get_viewport().size_changed.connect(resize_hud)
-	resize_hud.call()
+	get_viewport().size_changed.connect(_resize_world_hud)
+	_resize_world_hud.call()
 	if indoor and room != null:
 		room.setup(room_id,self,player,hud)
 	elif not arena and not beach and not indoor:

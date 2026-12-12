@@ -138,6 +138,13 @@ if(process.argv[2]!=='--relocated-fixture'){
   b.send(reefPose(-16,5));
   await a.take(m=>m.type==='world'&&m.zone==='reef'&&m.players.some(p=>p.id===b.welcome.id&&p.x===5));
   console.log('PASS two browser protocol peers: deep Reef poses, roster, Beach/Town isolation, and re-entry');
+  a.send({...move('airfield',-153,-91),y:23,grounded:false,moving:true});
+  b.send(move('airfield',-11,20));
+  const flight=await b.take(m=>m.type==='world'&&m.zone==='airfield'&&m.players.some(p=>p.id===a.welcome.id&&p.y===23));
+  assert.ok(flight.presence.some(p=>p.alias===seeds[0].username&&p.place==='At the airfield'));
+  a.send(move('town',-42,-42));
+  await b.take(m=>m.type==='world'&&m.zone==='airfield'&&!m.players.length);
+  console.log('PASS airfield flight, roster and Town isolation');
   const ride={mode:'riding',at:[0,.014,0],rot:[0,1,0],deck:[0,0,2],trick:1,weight:.8,invert:0,speed:12,steer:.3,balance:0,push:false,air:true,switched:false,grind:false};
   const drop={mode:'dropped',at:[8,.5,-11],rot:[0,Math.fround(Math.PI),.2]};
   a.send({...move('skatepark',8,-12),skate:ride});b.send(move('skatepark',2,-9));

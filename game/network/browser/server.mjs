@@ -29,7 +29,7 @@ import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve,join,extname,sep} from 'node:path';
 import {realpath,stat,readFile} from 'node:fs/promises';
-import {createReadStream} from 'node:fs';
+import {createReadStream,readFileSync} from 'node:fs';
 import {createHoopsScores} from './hoops_scores_preview.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
 import {createPreviewVehicles} from './vehicle_purchase_preview.mjs';
@@ -52,8 +52,8 @@ import {createPaintballLobbies} from './paintball_lobby_preview.mjs';
 import {createPaintballRewards} from './paintball_rewards_preview.mjs';
 import {createMakerBarn} from './maker_barn.mjs';
 import {createPlayground} from './playground_preview.mjs';
-const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','reef','skatepark','woods']);
-const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',skatepark:'At the skate park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
+const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','reef','skatepark','woods','airfield']);
+const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',skatepark:'At the skate park',airfield:'At the airfield',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
 function sameCode(a,b){return typeof a==='string'&&/^[0-9a-f]{12}$/i.test(a)&&timingSafeEqual(Buffer.from(a.toUpperCase()),Buffer.from(b));}
 function cleanAlias(value){return (typeof value==='string'?value.slice(0,32).replace(/[^a-z0-9 _-]/gi,'').trim().slice(0,18):'')||'Player';}
@@ -138,7 +138,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
  const classes=accounts?createPreviewClasses(accounts,{...worldStore,workReward:(job,classes)=>job==="park"?parkReward(classes):worldStore.workReward(job,classes)}):null;
  const yards=accounts?createPreviewYards({store:accounts,rules:await load('public/yard-upgrades.js')}):null;
- const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
+ const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),airMail:p.profile.airMail??0,skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
@@ -514,6 +514,31 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
       shift:typeof m.shift==='string'?m.shift.slice(0,24):'',
       ticket:typeof m.ticket==='string'?m.ticket.slice(0,24):'',
       dish:[1,2,4].includes(m.dish)?m.dish:0,ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='airMail'){
+     // Flight physics are local. Persist only the signed-in pilot's next
+     // course, once. Old packets and practice flights cannot advance it.
+     const previous=p.profile.airMail;
+     const passed=previous??0;
+     const valid=p.zone==='airfield'&&Number.isInteger(m.route)&&m.route>=0&&m.route<3&&m.route<=passed;
+     let ok=valid;
+     if(valid&&m.route===passed){
+      p.profile.airMail=passed+1;
+      try{accounts.save();}
+      catch{
+       // The profile can be committed before the daily backup fails.
+       ok=false;
+       try{
+        ok=JSON.parse(readFileSync(accounts.accountFile,'utf8')).profiles[p.profile.username]?.airMail===passed+1;
+       }catch{}
+       if(!ok){
+        if(previous===undefined)delete p.profile.airMail;
+        else p.profile.airMail=previous;
+       }
+      }
+     }
+     send(ws,{type:'progress',action:'airMail',ok,...progress(p,now)});
      return;
     }
     if(m.action==='skateQuest'){

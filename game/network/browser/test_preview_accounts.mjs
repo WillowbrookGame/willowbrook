@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
-import {mkdtemp,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,rename,rmdir,unlink,writeFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {startLocalServer} from './server.mjs';
 
@@ -58,7 +58,7 @@ try{
  const [a,aw]=await login(seeds[0]),[b,bw]=await login(seeds[1]);
  assert.notEqual(aw.id,bw.id);
  assert.notEqual(aw.session,bw.session);
- const progressKeys=['bankCoinWork','bankEligible','classes','fishing','furniture','gardenLastTendedAt',
+ const progressKeys=['airMail','bankCoinWork','bankEligible','classes','fishing','furniture','gardenLastTendedAt',
   'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
   'pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
   'stars','vehicleOffer','wardrobe','yard'];
@@ -91,6 +91,39 @@ try{
  assert.equal(repeated.ok,false);
  assert.equal(repeated.stars,2);
  assert.match(repeated.error,/resting/i);
+ const fly=async route=>{
+  a.send({type:'progress',action:'airMail',route});
+  return a.take(m=>m.type==='progress'&&m.action==='airMail');
+ };
+ assert.equal((await fly(0)).ok,false,'Must be at the airfield');
+ a.send(pose('airfield',-11,24));
+ assert.equal((await fly(2)).ok,false,'Cannot skip two courses');
+ assert.equal((await fly(0)).airMail,1);
+ assert.equal((await fly(0)).airMail,1,'Duplicate flight does not grant another pass');
+ assert.equal((await fly(1)).airMail,2);
+ if(source.endsWith('standalone-runtime')){
+  // Simulate a write failure before commit, then a backup failure after it.
+  const tmp=join(scratch,'preview-accounts-v1.json.tmp');
+  await mkdir(tmp);
+  try{
+   const failed=await fly(2);
+   assert.equal(failed.ok,false);
+   assert.equal(failed.airMail,2,'A failed save can be retried');
+  }finally{await rmdir(tmp);}
+  const backups=join(scratch,'backups');
+  await rename(backups,backups+'.hold');
+  await writeFile(backups,'unavailable');
+  try{
+   const earned=await fly(2);
+   assert.equal(earned.ok,true);
+   assert.equal(earned.airMail,3,'A backup failure must not erase a committed license');
+  }finally{
+   await unlink(backups);
+   await rename(backups+'.hold',backups);
+  }
+ }
+ assert.equal((await fly(2)).airMail,3);
+ assert.equal((await fly(3)).ok,false,'Free flight is not a course');
  const disconnect=once(b.ws,'close');b.ws.close();await disconnect;
  await a.take(m=>m.type==='world'&&m.presence.length===1);
  const reload=await connect();reload.send({type:'resume',session:aw.session});
@@ -105,6 +138,7 @@ try{
  const loaded=await resumed.take(m=>m.type==='welcome');
  assert.equal(loaded.id,aw.id);
  assert.equal(loaded.progress.stars,2);
+ assert.equal(loaded.progress.airMail,3,'Pilot license survives a restart');
  assert.deepEqual(loaded.progress.wardrobe,aw.progress.wardrobe);
  resumed.send(pose('town',20,49));resumed.send(tend);
  repeated=await resumed.take(m=>m.type==='progress');
@@ -117,6 +151,7 @@ try{
  assert.equal(fresh.progress.stars,2);
  const [jobsPlayer,unchanged]=await login(seeds[1]);
  assert.equal(unchanged.progress.stars,0);
+ assert.equal(unchanged.progress.airMail,0,'Each pilot earns their own license');
  assert.equal(unchanged.progress.gardenLastTendedAt,null);
  assert.ok(!unchanged.progress.jobs.available.some(m=>m.job==='cafe'));
  assert.ok(!unchanged.progress.jobs.available.some(m=>m.job==='store'));

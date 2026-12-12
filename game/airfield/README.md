@@ -1,0 +1,44 @@
+# Willowbrook Air Mail
+
+The striped gate on the north side of Town, between the bank and the vet, goes to a separate outdoor map. Turn left at the last musical arch when walking toward the arcade. The matching gate behind the plane goes back to Town.
+
+## Play
+
+Use the usual walking, jumping and camera controls. Interact with the plane to see four tickets. You can also change the plane's paint at the cans, look out from the tower, or collect five lost letters on foot. The letters or a pilot license unlock rainbow trails. Paint, letters and the twelve-star free flight badge last for the current play session.
+
+1. Beacon Bay guides turns and altitude when you let go. The copilot can take over the entire run.
+2. On Blossom Mill, steer to the envelope and back to the flag. The plane helps with height when you release the vertical controls.
+3. On Frost Peak, push up to launch. Fly to the envelope, turn back after the parcel close-up, and descend to a height of 10 or lower at the runway flag. The plane rolls to a stop for you.
+
+Each round trip earns one stamp in order. Replaying a course or ending a run early never skips a lesson. The solo stamp earns your pilot license, unlocks Free flight and puts you in full control on every replay. The game still keeps you within the map and clear of tall landmarks. There is no deadline, required star score or crash penalty.
+
+| Action | Keyboard and mouse | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Interact or call the first lesson's copilot | E or click the action | X | Tap the action |
+| Pick and launch | A/D or arrows, then E, or click a ticket | Left stick or D-pad, then X or A | Tap a ticket |
+| Leave the board | Esc | B | Close button |
+| Turn and change altitude | A/D turn, W/S climb and dive | Left stick | Left stick |
+| Look around | Right-click or C for mouse look | Right stick | Right stick |
+| Roll and boost | Space or left click | A or right trigger | Roll |
+| End run or land in free flight | R | B | End run or Land now |
+
+The parcel opens a parachute automatically. In free flight you can explore as long as you like or chase all twelve stars. V switches between the chase and forward views while cruising.
+
+The local profile or signed-in browser account stores the number of completed courses. The third pass is the license. Future departures can preload `res://game/airfield/pilot_license.gd` and call `PilotLicense.licensed(self)` on a map with a loaded profile. A failed save can be retried at the plane. The flight simulation runs on the client and the server accepts only the next course in order at the airfield. No currency changes.
+
+## Edit and test
+
+Open `game/airfield/airfield.tscn` in Godot 4.7.2. The field contains the runway, spawn, plane, paint bench, tower and exit. Move an island parent with its landmark, recipient, target and Drop marker together. The three island nodes correspond in order to the first three tickets. The flight paths use the markers, with an automatic final approach along the Z axis. Keep the landing strip centered at the origin. The direction sign and the AirMail stop are in `game/town.tscn`. The stop's Board and Return markers travel with it.
+
+The Blender builder, vertex-colour models, procedural sounds, water shader and ticket illustrations are original to Willowbrook. The builder adapts the Town Jubilee mesh helpers. Each model uses one opaque material. Regenerate the models from the project root with the command below. Keep the .import files so the common palette import script enables vertex colours. The bell is shared with Town's musical street. The engine hum uses a short loop synthesized in game.
+
+```sh
+blender --background --factory-startup --python game/airfield/build_airfield.py
+godot --headless --path . --import
+godot --headless --path . --fixed-fps 60 --script res://game/airfield/test_airfield.gd
+godot --path . --resolution 640x360 --fixed-fps 60 --script res://game/airfield/test_airfield.gd
+node game/network/browser/test-standalone-runtime.mjs
+node game/network/browser/test_preview_accounts.mjs ./game/network/browser/standalone-runtime
+```
+
+The rendered test also taps the drawn ticket. For device testing, enter from Town, finish a run, launch again, and try steering while rolling with a second finger. Check focus loss, early return and the exit to Town. Flight uses the existing public pose limits. High-altitude visitors appear as planes with a shared green livery. The mail run and stars are local to each pilot.
