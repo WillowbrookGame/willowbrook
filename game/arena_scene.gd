@@ -249,11 +249,16 @@ func _tick_zone(delta: float) -> void:
 	_update_camera(delta)
 	var clip := "walk" if player.active and player.get_real_velocity().length_squared() > 0.15 else "idle"
 	if arena_online != null:
+		var previous := player.global_position
 		arena_online.tick(delta)
 		var pose: Dictionary = arena_online.owner_pose
 		clip = "idle" if pose.is_empty() else ("fall" if not pose.grounded else ("walk" if pose.moving else "idle"))
-	elif not player.is_on_floor():
-		clip = "jump" if player.velocity.y > 0.0 else "fall"
+		clip = AVATAR_CATALOG.GROUND_MOTION.from_snapshot(arena_avatar, arena_animation, clip,
+			player.global_position - previous, delta)
+	else:
+		if not player.is_on_floor():
+			clip = "jump" if player.velocity.y > 0.0 else "fall"
+		clip = AVATAR_CATALOG.GROUND_MOTION.prepare(arena_avatar, arena_animation, clip, player.get_real_velocity(), delta)
 	if arena_animation.current_animation != clip:
 		arena_animation.play(clip, 0.12)
 	arena_animation.advance(delta)

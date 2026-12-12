@@ -3,6 +3,7 @@ extends RefCounted
 
 const PLAYER = preload("res://game/player.gd")
 const FERRY = preload("res://game/ferry_landing.gd")
+const AVATARS = preload("res://game/avatars/catalog.gd")
 
 var card: ColorRect
 var landing: FERRY
@@ -50,7 +51,10 @@ func tick(delta: float, arena_avatar: Node3D, arena_animation: AnimationPlayer, 
 			return true
 	var rotation := Basis(Vector3.UP,body_yaw) * previous_avatar.basis
 	var pose := Transform3D(rotation,foot+previous_avatar.origin)
+	var previous := arena_avatar.global_position
 	arena_avatar.global_transform = arena_avatar.global_transform.interpolate_with(pose,minf(delta*18.0,1.0)) if clip == "walk" else pose
+	clip = AVATARS.GROUND_MOTION.prepare(arena_avatar, arena_animation, clip,
+		(arena_avatar.global_position - previous) / maxf(delta, .001), delta)
 	if arena_animation.current_animation != clip:
 		arena_animation.play(clip,.11)
 	arena_animation.advance(delta)

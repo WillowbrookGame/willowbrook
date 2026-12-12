@@ -1,7 +1,17 @@
 (() => {
   'use strict';
   const by=id=>document.getElementById(id);
-  const avatars=[...'abcdefg'].map(x=>'male-'+x).concat([...'abcdef'].map(x=>'female-'+x),['alien','knight','raider','robot','soldier','worker','zombie']);
+  // Kept in sync with game/avatars/player_roster.json by test_player_roster.mjs.
+  // Only the first ID is offered for new profiles. Older IDs keep their saved value.
+  const roster={
+    "Finn": ["male-c", "male-b", "male-d", "raider", "soldier"],
+    "Kai": ["male-a", "male-f", "alien", "robot", "worker"],
+    "Leo": ["male-e", "male-g", "knight", "zombie"],
+    "Mia": ["female-d", "female-e"],
+    "Zoe": ["female-a", "female-c"],
+    "June": ["female-b", "female-f"]
+  };
+  const avatars=Object.values(roster).map(ids=>ids[0]);
   const choices=new Set(['parent-login','parent-invite','player-invite','player-reset']);
   let session=null, inviteId=null, busy=false;
   const notice=text=>{by('announcement').textContent=text};
@@ -15,7 +25,7 @@
     if(text!==undefined) n.textContent=text;
     return n;
   }
-  const displayAvatar=id=>id.startsWith('male-')?'Boy '+id.slice(-1).toUpperCase():id.startsWith('female-')?'Girl '+id.slice(-1).toUpperCase():id[0].toUpperCase()+id.slice(1);
+  const displayAvatar=id=>Object.keys(roster).find(name=>roster[name].includes(id))??'Character';
   for(const box of document.querySelectorAll('[data-avatars]')) {
     for(const id of avatars) {
       const tile=element('label'), picture=element('img'), name=element('span',displayAvatar(id)), radio=element('input');
@@ -66,7 +76,7 @@
     list.replaceChildren();
     if(!players.length) list.append(element('li','No players yet. Make a player invite to get started.'));
     for(const p of players) {
-      const card=element('li'), heading=element('strong',p.nickname), meta=element('p',(avatars.includes(p.avatar)?displayAvatar(p.avatar):'Character')+' · '+(p.playEnabled?'Play allowed':'Play suspended')+' · '+(p.chatEnabled?'Chat allowed':'Chat off'));
+      const card=element('li'), heading=element('strong',p.nickname), meta=element('p',displayAvatar(p.avatar)+' · '+(p.playEnabled?'Play allowed':'Play suspended')+' · '+(p.chatEnabled?'Chat allowed':'Chat off'));
       const actions=element('div');actions.className='permissions';
       const play=element('button',p.playEnabled?'Suspend play':'Allow play');play.type='button';
       const chat=element('button',p.chatEnabled?'Turn chat off':'Allow family chat');chat.type='button';

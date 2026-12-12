@@ -434,7 +434,7 @@ func _draw_ghosts(delta: float) -> void:
 			_ghost_root.add_child(root)
 			root.global_position = row.position
 			root.rotation.y = row.yaw
-			var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate(character)
+			var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate_player(character)
 			root.add_child(model)
 			model.rotation.y = PI
 			model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
@@ -451,6 +451,7 @@ func _draw_ghosts(delta: float) -> void:
 				animation = DIVER_VIEW.fit(model)
 			_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"companion":null,"kind":""}
 		var ghost: Node3D = _ghosts[id].node
+		var previous := ghost.global_position
 		if ghost.global_position.distance_to(row.position) > 8.0:
 			ghost.global_position = row.position
 		else:
@@ -501,6 +502,8 @@ func _draw_ghosts(delta: float) -> void:
 		else:
 			CAR_VISUAL.clear_rider(model)
 		var clip := "idle" if standing else ("sit" if sitting or row.get("vehicleSeat",false) else ("fall" if not row.grounded else ("walk" if row.moving else "idle")))
+		clip = AVATAR_CATALOG.GROUND_MOTION.from_snapshot(model, animator, clip,
+			ghost.global_position - previous, delta, true)
 		if animator.current_animation != clip and animator.has_animation(clip):
 			animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 			animator.play(clip, 0.0 if standing else .1)

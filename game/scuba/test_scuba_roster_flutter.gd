@@ -22,7 +22,7 @@ func _run() -> void:
 		var reef := current_scene
 		var model: Node3D = reef.avatar
 		var sk := model.find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
-		_check(model.get_meta("avatar_id")==id and model.scene_file_path=="res://game/scuba/rigs/%s.glb"%id,id+" uses its own dive model")
+		_check(model.get_meta("avatar_id")==id and model.scene_file_path=="res://game/avatars/trail/%s-dive.glb"%AVATARS.player_look(id).to_lower(),id+" uses its mapped dive model")
 		if not SWIM.has_flutter(sk) or reef.swim_player==null:
 			_check(false,id+" could not bind the articulated animation")
 			continue

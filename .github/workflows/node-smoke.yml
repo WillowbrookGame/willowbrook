@@ -21,6 +21,8 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node game/network/browser/test-standalone-runtime.mjs
+      - name: Player roster and account compatibility
+        run: node game/network/browser/test_player_roster.mjs
       - name: Voice release gate
         run: node browser-preview/test-family-voice-release.mjs
       - name: Cafe account wallet

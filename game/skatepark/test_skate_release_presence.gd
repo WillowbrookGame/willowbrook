@@ -31,6 +31,7 @@ func _run() -> void:
 		rider.avatar_id = id
 		root.add_child(rider)
 		_check(rider.model.get_meta("avatar_id") == id, "skate preset exists for " + id)
+		_check(rider.model.scene_file_path == "res://game/avatars/trail/%s-skate.glb" % AVATARS.player_look(id).to_lower(), "mapped skate preset for " + id)
 		for limb in ["elbow","wrist","knee","ankle"]:
 			for side in ["left","right"]:
 				_check(rider.skeleton.find_bone(limb + "-" + side) >= 0, "%s preserves %s-%s" % [id,limb,side])
@@ -105,6 +106,7 @@ func _run() -> void:
 	var ghost: Dictionary = session._ghosts[2]
 	_check(ghost.get("skateRider") != null and not ghost.model.visible,"receiving peer renders upgraded skate rider")
 	_check(ghost.skateRider.model.get_meta("avatar_id") == "robot","peer rides with the same character it walks with")
+	_check(ghost.model.get_meta("player_look") == "Kai" and ghost.skateRider.model.get_meta("player_look") == "Kai", "Robot account uses Kai on foot and on the board")
 	_check(is_equal_approx(ghost.skateRider._board.rotation.z,1.14),"receiving peer renders deck flip")
 	park._drop_board()
 	var drop: Dictionary = park.network_skate_pose()
