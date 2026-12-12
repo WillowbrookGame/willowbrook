@@ -44,6 +44,7 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 				if candidate is Dictionary:
 					var merged := _defaults()
 					merged.merge(candidate,true)
+					PETS.retire_fish(merged)
 					if _valid(merged):
 						_state = merged
 						if _state.work.get("name") in ["cafe","vet","store","nursery","singing","salon","library","bank","park"]:

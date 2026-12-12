@@ -15,9 +15,9 @@ const RUG := Vector3(3,.045,1.1)
 const STOOL := Vector3(3,0,2.25)
 const CARE_RADIUS := 2.2
 const TOOL_REST := RUG + Vector3(.54,.102,.27)
-const MARKERS := [Vector3(.035,.608,-.19),Vector3(.16,.585,-.12),Vector3(-.15,.586,-.13),
-	Vector3(.018,.610,-.065),Vector3(-.10,.610,-.035),Vector3(.13,.608,.008),Vector3(.02,.609,.04),
-	Vector3(-.10,.585,-.22),Vector3(.10,.670,.14),Vector3(-.09,.673,.14)]
+const MARKERS := [Vector3(.035,.427,-.19),Vector3(.14,.40,-.12),Vector3(-.14,.40,-.13),
+	Vector3(.018,.457,-.065),Vector3(-.10,.434,-.035),Vector3(.13,.408,.008),Vector3(.02,.455,.04),
+	Vector3(-.09,.392,-.21),Vector3(.09,.609,.14),Vector3(-.09,.609,.14)]
 enum Visit { OFF, ARRIVING, CARE, HANDOFF, LEAVING }
 var state:=Visit.OFF
 var host: Node3D
@@ -259,6 +259,7 @@ func _play_puppy(clip: String, loop:=false) -> void:
 	if pup_anim==null or not pup_anim.has_animation(clip): return
 	pup_anim.get_animation(clip).loop_mode=Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
 	pup_anim.play(clip,.13)
+	if not loop: pup_anim.queue("idle")
 
 func active() -> bool:
 	return state!=Visit.OFF

@@ -89,3 +89,5 @@ func build(_id: String, _profile: Dictionary) -> void:
 
 	conversation_actor = $VetActor
 	_play_idle(conversation_actor)
+	_play_idle($WaitingDog)
+	_play_idle($JobStations/StationComfortPet/Puppy)

@@ -180,7 +180,6 @@ func piece(file: String, at: Vector3, desired: Vector3, yaw := 0.0, solid := fal
 	if file.begins_with("salon/"): asset_path = ART+"shuriken-salon/"+file.trim_prefix("salon/")+".glb"
 	if file.begins_with("food/"): asset_path = ART+"kenney-food/"+file.trim_prefix("food/")+".glb"
 	if file.begins_with("neighbors/"): asset_path = "res://game/avatars/"+file+".glb"
-	if file.begins_with("animal-"): asset_path = ART+"kenney-pets/"+file+".glb"
 	if file=="../scavenger/trophy": asset_path = ART+"scavenger/trophy.glb"
 	var parent := target if is_instance_valid(target) else self
 	var holder := Node3D.new()

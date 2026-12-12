@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://dxvi2765p3fiw" path="res://game/interiors/art/kenney-furniture/computerKeyboard.glb" id="4_gptrm"]
 [ext_resource type="PackedScene" uid="uid://bc3hhd7wx4sm8" path="res://game/interiors/art/kenney-furniture/table.glb" id="5_672ek"]
 [ext_resource type="PackedScene" uid="uid://bm8ioeyp8ayse" path="res://game/interiors/art/kenney-furniture/rugRectangle.glb" id="6_ayodb"]
-[ext_resource type="PackedScene" uid="uid://viom4xpa7bgl" path="res://game/interiors/art/kenney-pets/animal-dog.glb" id="7_tbqns"]
+[ext_resource type="PackedScene" uid="uid://ujve2mo70u87" path="res://game/pets/models/dog.glb" id="7_tbqns"]
 [ext_resource type="PackedScene" uid="uid://b28gdgv3qe3uq" path="res://game/interiors/art/kenney-food/plate-rectangle.glb" id="8_ith6t"]
 [ext_resource type="PackedScene" uid="uid://4hlr23rr1gfw" path="res://game/interiors/art/kenney-furniture/chairCushion.glb" id="9_qyss4"]
 [ext_resource type="PackedScene" uid="uid://b8e6777kxta8y" path="res://game/interiors/art/kenney-furniture/bookcaseClosedWide.glb" id="10_vcsic"]
@@ -427,7 +427,7 @@ transform = Transform3D(2.1656053, 0, 0, 0, 2.4975028, 0, 0, 0, 3.2608695, -1.7,
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 3.5)
 
 [node name="Model" parent="WaitingDog" unique_id=479929494 instance=ExtResource("7_tbqns")]
-transform = Transform3D(0.6984127, 0, 0, 0, 0.5995822, 0, 0, 0, 0.5531425, -0.0034920604, 0, -0.06928594)
+transform = Transform3D(0.8, 0, 0.6, 0, 1, 0, -0.6, 0, 0.8, 0, 0, 0)
 
 [node name="LeftFeedBowl" type="Node3D" parent="." unique_id=807382760]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.02, 4.5)
@@ -690,7 +690,7 @@ transform = Transform3D(0.85987264, 0, 0, 0, 2.997003, 0, 0, 0, 1.1956521, -0.67
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.035, 0)
 
 [node name="Model" type="Node3D" parent="JobStations/StationComfortPet/Puppy" unique_id=316842445 instance=ExtResource("7_tbqns")]
-transform = Transform3D(0.5175341, 0, 0, 0, 0.5175341, 0, 0, 0, 0.5175341, -0.002587668, 0, -0.06482567)
+transform = Transform3D(0.8, 0, 0.6, 0, 1, 0, -0.6, 0, 0.8, 0, 0, 0)
 
 [node name="StationFreshWater" type="Node3D" parent="JobStations" unique_id=330375453]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.02, 3.85)

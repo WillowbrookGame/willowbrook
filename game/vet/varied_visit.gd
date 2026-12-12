@@ -9,18 +9,18 @@ const EXAM_SPONGE:=Vector3(3.62,.136,1.33)
 const BRUSH_REST:=Vector3(3.62,.146,.99)
 const EXAM_TWEEZERS:=Vector3(3.80,.133,.615)
 const MUD_POSITIONS: Array[Vector3]=[
-	Vector3(-.266,.42,-.172),Vector3(-.266,.31,-.045),
-	Vector3(-.266,.47,.055),Vector3(-.135,.601,-.20),
-	Vector3(.070,.607,-.16),Vector3(-.067,.607,-.035)
+	Vector3(-.158,.345,-.154),Vector3(-.181,.29,-.035),
+	Vector3(-.168,.357,.047),Vector3(-.085,.41,-.18),
+	Vector3(.060,.438,-.13),Vector3(-.067,.447,-.035)
 ]
 const TUFT_POSITIONS: Array[Vector3]=[
-	Vector3(-.252,.493,.025),Vector3(-.241,.51,-.137),Vector3(.078,.605,-.115)
+	Vector3(-.163,.366,.025),Vector3(-.149,.377,-.137),Vector3(.05,.446,-.106)
 ]
 
 const LEAF_POSITIONS: Array[Vector3]=[
-	Vector3(-.267,.44,-.15),Vector3(-.266,.36,.01),Vector3(-.075,.612,-.104)
+	Vector3(-.164,.335,-.15),Vector3(-.178,.32,.01),Vector3(-.068,.442,-.104)
 ]
-const SAP_POSITIONS: Array[Vector3]=[Vector3(-.269,.425,-.099),Vector3(-.056,.611,-.16)]
+const SAP_POSITIONS: Array[Vector3]=[Vector3(-.169,.35,-.099),Vector3(-.056,.435,-.16)]
 const FIRST_BATCH: Array[int]=[Patient.MUD,Patient.TANGLES,Patient.LEAVES,Patient.SAP]
 const SAP_SOAK:=.52
 
@@ -161,7 +161,7 @@ func bring_next() -> void:
 		var mark:=Node3D.new()
 		pup.add_child(mark)
 		mark.position=places[i]
-		var side:=absf(places[i].x)>.17
+		var side:=absf(places[i].x)>.12
 		if side: mark.rotation.z=PI*.5
 		match patient:
 			Patient.MUD: _make_mud(mark,i)
