@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/skyhill/skyhill.gd" id="logic"]
+[ext_resource type="Script" path="res://game/skyhill/flight_panel.gd" id="panel"]
 [ext_resource type="Script" path="res://game/skyhill/ground_shadow.gd" id="ground_shadow"]
 [ext_resource type="PackedScene" path="res://game/skyhill/overlook.tscn" id="overlook"]
 [ext_resource type="Script" path="res://game/movement_thumbstick.gd" id="walk_stick"]
@@ -21,6 +22,9 @@
 [ext_resource type="PackedScene" path="res://game/skyhill/art/skyhill-lift-wisps.glb" id="ribbon"]
 [ext_resource type="PackedScene" path="res://game/skyhill/windsock.tscn" id="sock"]
 [ext_resource type="PackedScene" path="res://game/skyhill/art/distant-ridges.glb" id="skyline"]
+[ext_resource type="PackedScene" path="res://game/skyhill/art/alpine-village.glb" id="village"]
+[ext_resource type="PackedScene" path="res://game/skyhill/art/high-pastures.glb" id="pastures"]
+[ext_resource type="PackedScene" path="res://game/skyhill/art/alpine-lake.glb" id="tarn"]
 
 [ext_resource type="PackedScene" path="res://game/skyhill/art/grass_leafsLarge.glb" id="bankgrass"]
 
@@ -58,8 +62,8 @@ height = 40.0
 radius = 13.5
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
-sky_top_color = Color(0.22, 0.56, 0.87, 1)
-sky_horizon_color = Color(0.69, 0.82, 0.95, 1)
+sky_top_color = Color(0.09, 0.43, 0.84, 1)
+sky_horizon_color = Color(0.72, 0.91, 1, 1)
 ground_bottom_color = Color(0.41, 0.57, 0.51, 1)
 ground_horizon_color = Color(0.69, 0.82, 0.95, 1)
 
@@ -71,11 +75,11 @@ background_mode = 2
 sky = SubResource("Sky")
 ambient_light_source = 2
 ambient_light_color = Color(0.89, 0.93, 1, 1)
-ambient_light_energy = 0.8
+ambient_light_energy = 0.67
 fog_enabled = true
 fog_light_color = Color(0.67, 0.81, 0.89, 1)
-fog_density = 0.00165
-fog_sky_affect = 0.32
+fog_density = 0.00143
+fog_sky_affect = 0.16
 
 [sub_resource type="BoxShape3D" id="Shape_LandingMeadow"]
 size = Vector3(94, 0.7, 107)
@@ -94,6 +98,25 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
+[sub_resource type="StyleBoxFlat" id="StickBase"]
+bg_color = Color(0.086, 0.169, 0.251, 0.69)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.85, 0.92, 0.96, 0.5)
+corner_radius_top_left = 58
+corner_radius_top_right = 58
+corner_radius_bottom_left = 58
+corner_radius_bottom_right = 58
+
+[sub_resource type="StyleBoxFlat" id="StickHandle"]
+bg_color = Color(0.98, 0.96, 0.8, 0.96)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_left = 20
+corner_radius_bottom_right = 20
+
 [node name="Skyhill" type="Node3D"]
 script = ExtResource("logic")
 
@@ -102,7 +125,7 @@ environment = SubResource("Env")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-50, -32, 0)
-light_energy = 0.88
+light_energy = 0.78
 
 [node name="Course" type="Node3D" parent="."]
 
@@ -548,6 +571,12 @@ scale = Vector3(5, 5, 5)
 
 [node name="DistantRidges" parent="Scenery" instance=ExtResource("skyline")]
 
+[node name="Tarn" parent="Scenery" instance=ExtResource("tarn")]
+
+[node name="HillVillage" parent="Scenery" instance=ExtResource("village")]
+
+[node name="Pastures" parent="Scenery" instance=ExtResource("pastures")]
+
 [node name="Woodland" type="Node3D" parent="Scenery"]
 
 [node name="Pine00" parent="Scenery/Woodland" instance=ExtResource("pine")]
@@ -861,29 +890,33 @@ subject = NodePath("../Glider")
 [node name="Camera3D" type="Camera3D" parent="."]
 position = Vector3(0, 28.4, 23.3)
 current = true
-fov = 66.0
-far = 330.0
+fov = 71.0
+near = 0.14
+far = 625.0
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
 [node name="Top" type="VBoxContainer" parent="HUD"]
+script = ExtResource("panel")
+theme_override_constants/separation = 2
 anchors_preset = 10
 anchor_right = 1.0
-offset_left = 18.0
-offset_top = 13.0
-offset_right = -18.0
+offset_left = 26.0
+offset_top = 22.0
+offset_right = -26.0
 grow_horizontal = 2
 mouse_filter = 2
 
 [node name="Title" type="Label" parent="HUD/Top"]
 theme_override_colors/font_outline_color = Color(0.09, 0.19, 0.18, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(1, 0.91, 0.67, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 21
 text = "Skyhill Park"
 
 [node name="Instructions" type="Label" parent="HUD/Top"]
 theme_override_colors/font_outline_color = Color(0.09, 0.19, 0.18, 1)
-theme_override_constants/outline_size = 5
+theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 16
 text = "A/D or Left/Right to steer. W descends, S climbs."
 autowrap_mode = 3
@@ -892,7 +925,7 @@ autowrap_mode = 3
 visible = false
 theme_override_colors/font_color = Color(1, 0.96, 0.77, 1)
 theme_override_colors/font_outline_color = Color(0.09, 0.19, 0.18, 1)
-theme_override_constants/outline_size = 5
+theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 15
 autowrap_mode = 3
 
@@ -953,23 +986,23 @@ offset_bottom = -16.0
 mouse_filter = 2
 script = ExtResource("walk_stick")
 
-[node name="Stick" type="ColorRect" parent="HUD"]
+[node name="Stick" type="Panel" parent="HUD"]
 visible = false
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -124.0
+offset_top = -132.0
 offset_right = 132.0
 offset_bottom = -16.0
 grow_vertical = 0
 mouse_filter = 2
-color = Color(0.06, 0.17, 0.20, 0.72)
+theme_override_styles/panel = SubResource("StickBase")
 
-[node name="Knob" type="ColorRect" parent="HUD/Stick"]
+[node name="Knob" type="Panel" parent="HUD/Stick"]
 offset_left = 38.0
-offset_top = 30.0
+offset_top = 38.0
 offset_right = 78.0
 offset_bottom = 78.0
 mouse_filter = 2
-color = Color(0.82, 0.94, 0.95, 0.86)
+theme_override_styles/panel = SubResource("StickHandle")

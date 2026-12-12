@@ -259,6 +259,8 @@ func _run() -> void:
 		var above := pine.global_position + Vector3.UP * 12.0
 		var footing := terrain_space.intersect_ray(PhysicsRayQueryParameters3D.create(above, above + Vector3.DOWN * 25.0, 1))
 		check(not footing.is_empty() and absf(footing.position.y-pine.global_position.y)<.12, "Basin tree must sit on the ground: " + String(pine.name))
+	var island := terrain_space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(122,8,-114), Vector3(122,-1,-114), 1))
+	check(not island.is_empty() and island.position.y >= .95 and island.normal.y > .9, "Lighthouse island has a solid, walkable shore")
 	var basin := terrain_space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(30, 4, -30), Vector3(30, -8, -30), 1))
 	check(not basin.is_empty() and absf(basin.position.y + 1.0) < 0.05, "Creek basin must stay below the course")
 	check(level.get_node("Scenery/Creek").scene_file_path.ends_with(".glb"), "Creek should be an independently editable art asset")
@@ -363,6 +365,9 @@ func _run() -> void:
 	for view in [Vector2i(360, 640), Vector2i(640, 360), Vector2i(1280, 720)]:
 		root.size = view
 		level._touch_seen = true
+		level._fit_walk_look()
+		var look: Rect2 = level._look_control.get_global_rect()
+		check(not look.intersects(level.action.get_global_rect()) and not look.intersects(level.town_return.get_global_rect()) and not look.intersects(level.walk_stick.get_global_rect()), "Camera thumbstick must leave deck actions clear at %s" % view)
 		level._launch()
 		await process_frame
 		check(not level.stick.get_global_rect().intersects(level.action.get_global_rect()), "Touch stick and return overlap at %s" % view)

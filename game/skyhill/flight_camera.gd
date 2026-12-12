@@ -51,7 +51,7 @@ func frame_walk(weight: float, manual_view: bool, look_yaw: float, look_pitch: f
 	var point := walker.global_position
 	var walk_offset := Vector3(1.8,3.7,5.8)
 	var open_approach := false
-	var aim := point+Vector3(0,.9,-1.8)
+	var aim := point+Vector3(0,1.45,-2.55)
 	if manual_view:
 		var yaw := Basis(Vector3.UP,look_yaw)
 		walk_offset = yaw*Vector3(0,1.20+sin(look_pitch)*4.0,cos(look_pitch)*4.65)
@@ -74,8 +74,8 @@ func frame_walk(weight: float, manual_view: bool, look_yaw: float, look_pitch: f
 
 
 func frame_glider(weight: float, point: Vector3, heading: float, deck: bool, crashed: bool) -> void:
-	var offset := Vector3(0.0, 3.25, 6.8)
-	var focus := Vector3(0.0, 0.8, -5.2)
+	var offset := Vector3(0.0, 3.55, 7.08)
+	var focus := Vector3(0.0, 1.15, -6.5)
 	if deck:
 		offset = Vector3(7.8, 8.0, 11.8)
 		focus = Vector3(0.0, 0.7, -3.5)

@@ -30,6 +30,16 @@ func _run() -> void:
 	check(not goals.routes[0][0].visible and not goals.routes[1][0].visible, "No rings are drawn before a lesson")
 	level._launch(1)
 	check(goals.routes[0][0].visible and goals.routes[0][1].visible and not goals.routes[0][2].visible, "Only the next rings should be drawn")
+	level._camera_pose(1.0)
+	level._update_route_guide()
+	check(not level.guide.visible, "Clear opening when the hoop is directly ahead")
+	level.flight.heading = PI
+	level._camera_pose(1.0)
+	level._update_route_guide()
+	check(level.guide.visible and level.guide_label.text.contains("Ring 1"), "Recover a missed ring instead of following a thermal")
+	level.flight.heading = 0.0
+	level._camera_pose(1.0)
+	check(level.on_runway(Vector3(4,0,-84)) and not level.on_runway(Vector3(4.1,0,-84)), "Paint and scoring share the four-metre half width")
 	for _i in 1200:
 		if level.state == level.State.MEADOW:
 			break

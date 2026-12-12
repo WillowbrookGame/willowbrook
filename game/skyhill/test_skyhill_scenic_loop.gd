@@ -50,8 +50,21 @@ func _run() -> void:
 			completed_laps += 1
 			print("Skyhill circuit ",lap+1," at ",snappedf(elapsed,.1)," s, waterfall y=",snappedf(level.flight.position.y,.1))
 	_check(completed_laps == 3, "Expected three renewals of the full loop")
+	_check(level.goals.tours == 0, "Training must not award a free-flight tour")
+	var flight_seconds := elapsed
+	level._on_deck()
+	level._launch()
+	if _seek(falls.global_position, 8.0, 10.0, INF) and _seek(east.global_position, 25.0, 14.0, INF):
+		_check(level.goals.visited.size() == 2, "Two different updrafts visited")
+		if _climb_and_align(east, 25.0, 70.0, west.global_position, 30.0):
+			_check(level.goals.visited.size() == 2, "Circling cannot re-count an updraft")
+			if _seek(west.global_position, 20.0, 24.0, INF):
+				_check(level.goals.tours == 1 and level.goals.visited.is_empty(), "Third distinct lift completes a tour")
+				_check(level.goal_status.visible and level._next_wind_field() == falls, "Show the result and guide the next circuit")
+	level._on_deck()
+	_check(level.goals.tours == 0 and level.goals.visited.is_empty(), "A new flight has its own score")
 	if not failed:
-		print("PASS Skyhill: three complete linked ridge/waterfall circuits, %.1f s without reset, then clean meadow landing" % elapsed)
+		print("PASS Skyhill: three complete linked ridge/waterfall circuits, %.1f s without reset, then clean meadow landing and a free-flight tour" % flight_seconds)
 	level.free()
 	quit(1 if failed else 0)
 

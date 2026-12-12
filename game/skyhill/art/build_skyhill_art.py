@@ -110,13 +110,6 @@ def ground(name,w,d,y,palette,meadow=False, *, save=True):
         for i in range(x_count):
             a,b,c,e=grid[row][i],grid[row][i+1],grid[row+1][i+1],grid[row+1][i]
             m.quad(a,b,c,e,rng.choice(palette),(0,1,0),rng.choice(palette))
-    if meadow:
-        # An irregular mown strip (guidance underfoot, with no raised collision).
-        for z in range(-43,39,6):
-            off=.55*math.sin(z*.12)
-            next_off=.55*math.sin((z+6)*.12)
-            m.quad((-4+off,y+.008,z),(4+off,y+.008,z),(4+next_off,y+.008,z+6),(-4+next_off,y+.008,z+6),"a3b767",(0,1,0))
-            m.quad((-.19,y+.016,z),(.19,y+.016,z),(.19,y+.016,z+2.9),(-.19,y+.016,z+2.9),"e4dda6",(0,1,0))
     if save:
         m.save(name)
 
@@ -124,7 +117,7 @@ def valley_landscape():
     m = Mesh()
     # Coordinates match the world course; the mesh origin remains on ValleyFloor.
     # Keep the approach, windsock bases, waterfall pool, and touchdown lane level.
-    xs = [-132,-112,-94,-77,-63,-52,-46,-39,-30,-20,-10,0,10,20,30,39,46,52,63,77,94,112,132,148,160,169,175,190,207,226,250]
+    xs = [-132,-112,-94,-77,-63,-52,-46,-39,-30,-20,-10,0,10,20,34.5,39,46,52,63,77,94,112,132,148,160,169,175,190,207,226,250]
     zs = [-225,-204,-190,-178.5,-166,-151,-135,-119,-103,-87,-71.5,-62,-52,-42,-32,-22,-12,0,15,32,54,75]
     palette = ("72994f","72964d","77994f","69924b","6f984b")
     high = ("507a40","5c8243","648947","567d42")
@@ -154,6 +147,18 @@ def valley_landscape():
                 foothill = max(0.0, (x-150)/90)
                 basin = 1.15 + .65*math.sin(.043*z+.07*x) + foothill*foothill*22
                 height += (basin-height)*blend_east
+            # A low shelf for the mountain tarn. The shallow water has a walkable bed.
+            if 77 <= x <= 148 and -151 <= z <= -52 and (x,z) != (148,-52):
+                height = .8
+            # Back the cliff faces with sloping, walkable ridges instead of cut-off walls.
+            for crest, peak, span, reach in ((39, 16, 25, 55), (-39, 9, 13, 40), (0, 21, 13, 30)):
+                center = 24 if crest == 0 else -32
+                if (crest == 0 and z < 15) or (crest > 0 and x < 39) or (crest < 0 and x > -39):
+                    continue
+                slope = max(0, 1 - ((x-crest)/span)**2) * max(0, 1-((z-center)/reach)**2)
+                height = max(height, slope*peak)
+            if x == 10 and 15 <= z <= 32:
+                height = 0.0
             row.append((x, 2.5+height, z+63))
         grid.append(row)
         old_grid.append(old_row)
@@ -170,7 +175,17 @@ def valley_landscape():
                 basin_colors = high if elev > 7 else palette
                 colors = east_rng.choice(basin_colors), east_rng.choice(basin_colors)
             m.quad(*corners,colors[0],(0,1,0),colors[1])
+    # Extend terrain beyond all four recovery margins. This apron lets a
+    # pilot turn around without seeing the underside of the valley.
+    perimeter = (grid[0] + [row[-1] for row in grid[1:]] +
+                 list(reversed(grid[-1][:-1])) + [row[0] for row in grid[-2:0:-1]])
+    rim = [(46+(x-46)*1.55, 13+abs(7*math.sin(i*.37)), -12+(z+12)*1.55)
+           for i,(x,y,z) in enumerate(perimeter)]
+    for i,p in enumerate(perimeter):
+        j=(i+1)%len(rim)
+        m.quad(p,perimeter[j],rim[j],rim[i],high[i%4],(0,1,0),high[j%4])
     m.save("valley-grass",collision=True)
+    return grid
 
 def creek_landscape():
     m = Mesh()
@@ -215,6 +230,8 @@ def deck():
         box(m,x,.10,0,.34,.52,11.92,"785135")
     for z in (-5.64,5.64):
         box(m,0,.02,z,12.8,.60,.40,"89603f")
+    from alpine import paint_deck
+    paint_deck(m,box)
     m.save("cedar-launch-deck")
 
 def tube(m,sections,col,sides=9):
@@ -270,24 +287,10 @@ def water():
         m.tri((x-size,y,z),(x+size,y+.07,z+.12),(x,y+size*.56,z+.21),rng.choice(("aff1eb","dcf6e9","effbf0")),(0,0,1))
     m.save("cascade-spray",double=True,emission=[.08,.14,.15])
 
-def skyline():
-    m=Mesh()
-    for x,z,h,w,d in ((-91,-265,47,130,110),(3,-301,63,150,120),(109,-270,51,140,114),(219,-263,42,150,120),(-151,-188,32,118,109)):
-        rows=[]
-        for j,(frac,y) in enumerate(((1,-13),(.80,h*.42),(.50,h*.78),(.17,h))):
-            rows.append([(x+math.cos(i*math.tau/10)*(w/2)*frac+rng.uniform(-4,4),y+rng.uniform(-4,4),z+math.sin(i*math.tau/10)*(d/2)*frac+rng.uniform(-4,4)) for i in range(10)])
-        for j in range(len(rows)-1):
-            for i in range(10):
-                a,b=rows[j][i],rows[j][(i+1)%10]
-                m.quad(a,b,rows[j+1][(i+1)%10],rows[j+1][i],rng.choice(("617e80","6b8586","6f898b","779394")),(a[0]+b[0]-2*x,0,a[2]+b[2]-2*z))
-        for i in range(10):
-            m.tri(rows[-1][i],rows[-1][(i+1)%10],(x,h+1,z),"7f9a98",(0,1,0))
-    m.save("distant-ridges")
-
 if __name__ == "__main__":
-    # Preserve the seed stream for existing meshes. The old valley is not exported.
+    # Keep the historical random sequence for the cliffs, deck and creek.
     ground("valley-grass",240,271,2.5,GRASS,save=False)
-    ground("landing-field",94,107,.35,MEADOW,True)
+    ground("landing-field",94,107,.35,MEADOW,True,save=False)
     cliff("launch-bluff",27,26,26)
     cliff("west-cliffs",28,13,67)
     cliff("east-cliffs",14,23,72)
@@ -295,6 +298,7 @@ if __name__ == "__main__":
     deck()
     cues()
     water()
-    skyline()
-    valley_landscape()
+    grid = valley_landscape()
     creek_landscape()
+    from alpine import build
+    build(Mesh, box, grid)

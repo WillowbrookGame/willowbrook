@@ -125,6 +125,11 @@ func run() -> void:
 		print("Off-runway landing: ",sample," floor ",area.position," feet ",walker.global_position," flight state ",park.state," grounded ",walker.is_on_floor())
 		check(park.state==park.State.DECK and walker.is_on_floor() and walker.global_position.distance_to(area.position)<24.0,"Clean hang-glider landing dismounts on the valley floor near "+str(sample))
 		await frames(9)
+		check(park.action.visible and park.action.text.begins_with("Ride back up"),"Pilot can return without a jetpack")
+		if sample.x>0:
+			park._action()
+			await frames(88)
+			check(not park._edge.active and walker.global_position.distance_to(walker.arrival.global_position)<.35,"Ride returns to the launch deck")
 	var pose: Dictionary = park.network_skyhill_pose()
 	check(pose.grounded and not pose.has("glide") and not park._pack_selected,"Off-runway pilot publishes a grounded walker without equipped jetpack")
 	var walk_start := walker.global_position
