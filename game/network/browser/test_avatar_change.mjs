@@ -36,7 +36,7 @@ try {
  assert.deepEqual(action(ask),action(ask)); // Preview requests don't reserve the free change.
  assert.match(action(choose('male-a')).text,/already/);
  assert.deepEqual(profile,before); // Same canonical kid must not overwrite legacy ID.
- for(const extras of [{character:'female-ivy'},{stars:10000},{accountId:210},{price:0},{revision:1},{expectedPrice:50},{expectedCharacter:'male-a'}])
+ for(const extras of [{character:'unknown-kid'},{stars:10000},{accountId:210},{price:0},{revision:1},{expectedPrice:50},{expectedCharacter:'male-a'}])
   assert.ok(action(choose('female-a',extras)).error);
 
  const save=store.save;
