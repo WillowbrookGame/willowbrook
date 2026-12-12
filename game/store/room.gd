@@ -23,6 +23,8 @@ func _new_room_art() -> ART:
 		display.add_child(item)
 		item.position = Vector3(-2.6 if i == 0 else 2.6,2.55,-5.95)
 		item.scale = Vector3.ONE * (.32 if i == 0 else .95)
+		# The pack rides on the pilot's back; show its badge and jets to shoppers.
+		if BAG.GEAR[i] == "jetpack": item.rotation.y = PI
 		var tag := Label3D.new()
 		display.add_child(tag)
 		tag.position = item.position + Vector3(0,-.31,.16)
