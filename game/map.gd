@@ -191,7 +191,7 @@ func _ready() -> void:
 		outdoor_pets.configure(player,0)
 		_refresh_outdoor_pets()
 		if profile!=null: profile.changed.connect(_refresh_outdoor_pets)
-	if not arena and not beach and not indoor and OS.has_feature("web") and session != null:
+	if not arena and not beach and not indoor and current_zone_id() != "woods" and OS.has_feature("web") and session != null:
 		var weather := TOWN_WEATHER.new()
 		add_child(weather)
 		weather.setup(sky.environment,sun,player,_weather_badge,session)
@@ -1064,8 +1064,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if GAMEPAD.accepts(event):
-		_route_gamepad(event)
+		# Interacting can change scenes and detach this map immediately.
 		get_viewport().set_input_as_handled()
+		_route_gamepad(event)
 		return
 	if _consume_zone_input(event):
 		get_viewport().set_input_as_handled()
@@ -1077,8 +1078,9 @@ func _input(event: InputEvent) -> void:
 	if not _home_entry_message.is_empty() and Time.get_ticks_msec()>_home_wait_until:
 		_home_entry_message=""
 	var blocked := _world_input_blocked()
+	var viewport := get_viewport()
 	if _touches.route(event,blocked):
-		get_viewport().set_input_as_handled()
+		viewport.set_input_as_handled()
 		return
 	if blocked:
 		return
