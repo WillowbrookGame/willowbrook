@@ -22,7 +22,8 @@
 [ext_resource type="PackedScene" path="res://game/vet/exterior_art/pet-vet.glb" id="16_w3kb6"]
 [ext_resource type="PackedScene" path="res://game/salon/exterior_art/beauty-salon.glb" id="17_pqlgh"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="18_d4eno"]
-[ext_resource type="PackedScene" path="res://game/town_assets/kenney-suburban/planter.glb" id="19_54vcp"]
+[ext_resource type="PackedScene" path="res://game/world_props/doorstep-peach.glb" id="19_54vcp"]
+[ext_resource type="PackedScene" path="res://game/world_props/doorstep-lilac.glb" id="wb_lilac"]
 [ext_resource type="PackedScene" path="res://game/home/exterior_art/house-starter.glb" id="20_j8teq"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-fountain/willow-fountain.glb" id="21_qatsl"]
 [ext_resource type="Shader" path="res://game/town_assets/willowbrook-fountain/fountain_water.gdshader" id="wb_fountain_water"]
@@ -2110,14 +2111,14 @@ transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, -54.8, 0, 3.70170
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(-54.8, 0, 3.7)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter21" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter21" instance=ExtResource("wb_lilac")]
 
 [node name="Planter22" type="Node3D" parent="ShopsAndLots"]
 transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, -47.2, 0, 3.701706)
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(-47.2, 0, 3.7)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter22" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter22" instance=ExtResource("wb_lilac")]
 
 [node name="Driveway_-1_2" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
 position = Vector3(-59.65, 0, 26.80)
@@ -2198,14 +2199,14 @@ transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, 47.2, 0, -20.2982
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(47.2, 0, -20.3)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter37" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter37" instance=ExtResource("wb_lilac")]
 
 [node name="Planter38" type="Node3D" parent="ShopsAndLots"]
 transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, 54.8, 0, -20.298294)
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(54.8, 0, -20.3)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter38" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter38" instance=ExtResource("wb_lilac")]
 
 [node name="Driveway_1_1" parent="ShopsAndLots" instance=ExtResource("TownDriveway")]
 position = Vector3(59.65, 0, 2.80)
@@ -2286,14 +2287,14 @@ transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, 47.2, 0, 27.70170
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(47.2, 0, 27.7)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter53" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter53" instance=ExtResource("wb_lilac")]
 
 [node name="Planter54" type="Node3D" parent="ShopsAndLots"]
 transform = Transform3D(2.975, 0, 0, 0, 2.975, 0, 0, 0, 2.975, 54.8, 0, 27.701706)
 metadata/layout_size = Vector3(1.1899999, 0.5269009, 0.8925)
 metadata/layout_anchor = Vector3(54.8, 0, 27.7)
 
-[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter54" instance=ExtResource("19_54vcp")]
+[node name="planter2" type="Node3D" parent="ShopsAndLots/Planter54" instance=ExtResource("wb_lilac")]
 
 [node name="StarterHomes" type="Node3D" parent="."]
 
