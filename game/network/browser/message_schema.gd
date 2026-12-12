@@ -154,6 +154,12 @@ static func _fish_item(v: Variant) -> bool:
 	return v is Dictionary and _fish_id(v.get("id")) and _text(v.get("type"),32) and _text(v.get("name"),40) and _whole(v.get("value"),1,50)
 
 static func _fish_cast(v: Variant) -> bool:
+	if v is Dictionary and v.has("reel"):
+		var reel: Variant = v.reel
+		if not (reel is Dictionary and _fish_time(reel.get("start")) and _whole(reel.get("pulls"),0,2) and _whole(reel.get("slips"),0,2)):
+			return false
+		if not (_fish_time(v.get("biteAt")) and _fish_time(v.get("expiresAt")) and v.biteAt <= reel.start and reel.start <= v.expiresAt):
+			return false
 	return v == null or (v is Dictionary and _fish_id(v.get("id")) and (v.get("fishId")==null or _fish_id(v.fishId)) and _num(v.get("x"),-60,60) and _num(v.get("z"),-60,60) and _fish_time(v.get("startedAt")) and _fish_time(v.get("landAt")) and _rows(v.get("nibbles"),3,_fish_time) and (v.get("biteAt")==null or _fish_time(v.biteAt)) and _fish_time(v.get("expiresAt")) and v.startedAt<=v.landAt and v.landAt<=v.expiresAt)
 
 static func _fish_time(v: Variant) -> bool:
