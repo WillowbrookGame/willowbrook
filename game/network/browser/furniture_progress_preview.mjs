@@ -12,12 +12,13 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
  const known=k=>typeof k==='string'&&Object.hasOwn(furnitureCatalog,k);
  const own=p=>store.state.homes.find(h=>h.owner===p.id&&resolveHome(store,h.id));
  const lease=p=>p.zone==='private'&&p.petHome?.inRoom&&own(p.profile)?.id===p.petHome.plot?p.petHome:null;
- const ownedFields=['stars','furnitureInventory','furnitureDeliveries','furnitureReceipts'];
+ const ownedFields=['stars','furnitureInventory','furnitureDeliveries','furnitureReceipts','starterFurnishings'];
+ const gift={sofa:1,chair:2,table:1,lamp:1,plant:1,books:1,bed:1};
  function snapshot(profile){
   const home=own(profile);
   const stock=Object.entries(profile.furnitureInventory).filter(([k,n])=>known(k)&&Number.isSafeInteger(n)&&n>0).map(([kind,quantity])=>({kind,quantity}));
   const placed=(home?.furniture??[]).filter(r=>known(r.kind)).map(({id,kind,room,x,z,y,rotation,supportId,surfaceId,revision})=>({id,kind,room:room??0,x,z,y:y??0,rotation:rotation??0,supportId:supportId??null,surfaceId:surfaceId??null,revision:revision??0}));
-  return {stock,placed,deliveries:profile.furnitureDeliveries.filter(x=>known(x.kind)&&x.homeId===home?.id).map(({id,kind,quantity})=>({id,kind,quantity}))};
+  return {stock,placed,...(home&&profile.starterFurnishings===undefined?{gift:true}:{}),deliveries:profile.furnitureDeliveries.filter(x=>known(x.kind)&&x.homeId===home?.id).map(({id,kind,quantity})=>({id,kind,quantity}))};
  }
  function pose(p,m,now){
   const inside=lease(p);
@@ -75,6 +76,18 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
   if(!point||now-point.at>2000||point.y>1.3)return reject('Stand inside your own home and try again.');
   const room=interiorRoomAt(h.variant,point.x,point.z);
   if(room===null)return reject('Stand inside the room you want to decorate.');
+  if(m.operation==='gift'&&fields(m,'requestId')){
+   if(profile.starterFurnishings===true)return {text:'Your welcome box is already unpacked.'};
+   const items=Object.entries(gift);
+   if(profile.starterFurnishings!==undefined||items.some(([key,n])=>!known(key)||!Number.isSafeInteger(profile.furnitureInventory[key]+n)))
+    return reject('Could not unpack the welcome box. Your furniture is safe.');
+   const out=atomic(profile,h,()=>{
+    for(const [key,n] of items)profile.furnitureInventory[key]+=n;
+    profile.starterFurnishings=true;
+    store.save();
+   });
+   return out.error?out:{text:'Eight new pieces! Tap a spot to try your first one.'};
+  }
   const at={x:point.x,z:point.z,interiorHome:h.id}, common={home:h.id,requestId:m.requestId};
   if(m.operation==='place'||m.operation==='move'){
    const moving=m.operation==='move', current=moving?h.furniture.find(r=>r.id===m.id):null;

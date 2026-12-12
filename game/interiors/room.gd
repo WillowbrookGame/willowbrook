@@ -438,8 +438,12 @@ func _home_menu(reset := true) -> void:
 	if _visiting(): return
 	var p := _snapshot()
 	var account := _account()
-	var intro := "Choose furniture and drag its preview into place. Small decor can go on furniture. Confirm to save. Right-drag or use Drag to orbit to look around."
+	var intro := "Tap or drag to place. Tap a piece to move it."
 	_open_panel("home","Decorate your home",intro,reset)
+	if account != null and account.has_method("furniture_gift_available") and account.furniture_gift_available():
+		var present := _button("Unpack 8 free furnishings",func(): _send_furniture("gift",{}))
+		present.custom_minimum_size.y = 58
+		present.grab_focus()
 	_setup_home_editor(p)
 	if account!=null and account.has_method("home_visits_available") and account.home_visits_available() and host.home_locked!=null:
 		_lock_button=_button("",func():

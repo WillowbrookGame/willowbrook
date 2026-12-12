@@ -92,6 +92,18 @@ try{
  for(const item of [lamp,sofa])assert.match(apply(p,'place',item).error,/inside this room/);
  assert.match(apply(p,'place',{...lamp,x:4,requestId:'legal-lamp-test'}).text,/placed/);
  assert.match(apply(p,'place',{...sofa,z:-3,requestId:'legal-sofa-test'}).text,/placed/);
+ const before=structuredClone(p.profile.furnitureInventory),stars=p.profile.stars;
+ const gift={requestId:'welcome-gift'};
+ assert.equal(service.snapshot(p.profile).gift,true);
+ assert.ok(apply({...q,petHome:p.petHome},'gift',gift).error);
+ assert.ok(apply(p,'gift',{...gift,kind:'sofa'}).error);
+ assert.match(apply(p,'gift',gift).text,/Eight/);
+ assert.match(apply(p,'gift',{requestId:'gift-retry'}).text,/already/);
+ const restored=get().state.profiles[p.profile.username];
+ assert.equal(restored.stars,stars);
+ assert.equal(restored.starterFurnishings,true);
+ for(const [key,n] of Object.entries(before))
+  assert.equal(restored.furnitureInventory[key],n+({sofa:1,chair:2,table:1,lamp:1,plant:1,books:1,bed:1}[key]??0));
  console.log('PASS own-home lease/pose and same-room trophy guards, layout and stale revision, repeat placement, stacked object move, atomic place/pack, restart, receipts, no extra inventory or stars.');
 }finally{await rm(dir,{recursive:true,force:true});}
 

@@ -62,9 +62,9 @@ func _build_furniture_editor(p: Dictionary) -> void:
 		if piece.has("x") and int(piece.get("room", -1)) != _edit_room: continue
 		_edit_indices.append(i)
 		_edit_choices.add_item(("Placed: %s" % spec.name) if piece.has("x") else ("Packed: %s x %d" % [spec.name, int(piece.get("quantity", 1))]))
-	_label("Room %d of %d. Walk into another room to decorate it." % [_edit_room + 1, _edit_rooms])
+	if _edit_rooms > 1:
+		_label("Room %d of %d. Walk to another room to edit it." % [_edit_room + 1, _edit_rooms])
 	var tools := HFlowContainer.new()
-	fields.add_child(tools)
 	_editor_button(tools, "View left", func(): _decorator.turn(PI / 4.0))
 	_editor_button(tools, "View right", func(): _decorator.turn(-PI / 4.0))
 	_editor_button(tools, "Zoom in", func(): _decorator.zoom_by(.88))
@@ -77,7 +77,8 @@ func _build_furniture_editor(p: Dictionary) -> void:
 		_edit_choices.free()
 		_edit_choices = null
 		_editor_key = ""
-		_label("No furniture in this room or in storage. The Town Store sells furnishings.")
+		tools.free()
+		_label("The Town Store sells more furniture.")
 		return
 	fields.add_child(_edit_choices)
 	_edit_surfaces = OptionButton.new()
@@ -86,12 +87,10 @@ func _build_furniture_editor(p: Dictionary) -> void:
 	_edit_surfaces.get_popup().add_theme_constant_override("v_separation", 18)
 	_edit_surfaces.custom_minimum_size.y = 68
 	fields.add_child(_edit_surfaces)
-	_editor_button(tools, "Rotate item", func():
-		_edit_turn = posmod(_edit_turn + 1, 4)
-		_refresh_furniture_preview()
-	)
 	_edit_hint = _label("")
 	_edit_hint.name = "PlacementPreviewStatus"
+	_editor_button(_edit_commands, "Rotate", _rotate_item)
+	fields.add_child(tools)
 	_edit_apply = _editor_button(_edit_commands, "Place furniture", _apply_furniture_edit)
 	_edit_apply.name = "ConfirmFurniturePlacement"
 	_edit_pack = _editor_button(_edit_commands, "Pack away", func(): _pack_furniture(_edit_indices[_edit_choices.selected]))
@@ -198,12 +197,18 @@ func _edit_candidate(at: Vector2) -> Dictionary:
 	return {"item":item,"error":err}
 
 
+func _rotate_item() -> void:
+	_edit_turn = posmod(_edit_turn + 1, 4)
+	_refresh_furniture_preview()
+
+
 func _refresh_furniture_preview() -> void:
 	if not is_instance_valid(_edit_apply) or _edit_piece().is_empty(): return
 	var result := _edit_candidate(_edit_at)
 	var ready: bool = str(result.error).is_empty()
 	_edit_apply.disabled = not ready
-	_edit_hint.text = "Green preview: ready to save." if ready else str(result.error)
+	_edit_hint.text = "Ready to save" if ready else str(result.error)
+	_edit_hint.add_theme_color_override("font_color", Color("92edc0") if ready else Color("ffb69a"))
 	art.show_placement_ghost(result.item,ready)
 
 
@@ -294,6 +299,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _editing_furniture() or _edit_pointer != -1: return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		close_modal()
+	elif event is InputEventKey and event.pressed and not _edit_piece().is_empty() and event.keycode in [KEY_R,KEY_A,KEY_D,KEY_W,KEY_S]:
+		if event.keycode == KEY_R:
+			if not event.echo: _rotate_item()
+		else:
+			var direction: Vector2 = {KEY_A:Vector2.LEFT,KEY_D:Vector2.RIGHT,KEY_W:Vector2.UP,KEY_S:Vector2.DOWN}[event.keycode]
+			_edit_at += direction.rotated(-_decorator.yaw).round() * .25
+			_refresh_furniture_preview()
 	elif event is InputEventScreenTouch and event.pressed and not event.canceled:
 		if not _start_room_drag(event.position,event.index,_edit_orbit): return
 	elif event is InputEventMouseButton and event.pressed and event.device != -1:
