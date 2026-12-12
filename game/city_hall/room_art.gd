@@ -4,6 +4,8 @@ extends "res://game/interiors/room_art.gd"
 
 const ROUTE := preload("res://game/network/browser/city_hall_route.json")
 const FINISH := preload("res://game/city_hall/civic_finishes.gdshader")
+const PLANT_POT := preload("res://game/nursery/art/terracotta-pot.glb")
+const PLANT_FLOWERS := preload("res://game/nursery/art/red-flower.glb")
 const CREAM := Color("f5e6c5")
 const LINEN := Color("faf0d5")
 const LIMEWASH := Color("e8d7b8")
@@ -134,9 +136,18 @@ func _public_bench(side: float) -> void:
 	# Off the central runner; touch players can still circle the seating.
 	body_box(self,at+Vector3(0,.566,0),Vector3(.84,1.132,2.68),3)
 	var planter := Vector3(side*5.67,0,4.54)
-	_batch_box(planter+Vector3(0,.29,0),Vector3(.64,.58,.64),ROSE)
-	_batch_box(planter+Vector3(0,.575,0),Vector3(.71,.13,.71),WOOD)
-	piece("pottedPlant",planter+Vector3(0,.49,0),Vector3(.67,1.01,.66),0,false)
+	var pot := PLANT_POT.instantiate() as Node3D
+	pot.name = "NurseryPot"
+	add_child(pot)
+	pot.position = planter
+	# The .376m rim fits the original .71m floor footprint and collider.
+	pot.scale = Vector3.ONE*1.88
+	var flowers := PLANT_FLOWERS.instantiate() as Node3D
+	flowers.name = "NurseryFlowers"
+	add_child(flowers)
+	flowers.position = planter+Vector3(0,.294,0)
+	flowers.scale = Vector3(1.24,1.88,1.24)
+	flowers.rotation.y = side*.17
 	body_box(self,planter+Vector3(0,.32,0),Vector3(.71,.64,.71),3)
 
 
@@ -195,16 +206,17 @@ func _civic_wall() -> void:
 func _board(at: Vector3,title: String, notices: Array) -> void:
 	_batch_box(at,Vector3(3.42,2.33,.139),WALNUT)
 	_batch_box(at+Vector3(0,0,.078),Vector3(3.21,2.105,.033),TEAL_DEEP)
-	_text(title,at+Vector3(0,.819,.108),34,.0092,BRASS)
+	_text(title,at+Vector3(0,.852,.108),34,.0089,BRASS)
 	for i in notices.size():
 		var card: Array = notices[i]
-		var y := .196-.895*i
-		_batch_box(at+Vector3(0,y,.100),Vector3(2.91,.769,.023),CREAM)
-		_batch_box(at+Vector3(0,y+.263,.116),Vector3(2.74,.122,.012),card[2])
-		_batch_box(at+Vector3(-1.27,y+.307,.125),Vector3(.054,.058,.025),BRASS)
-		_batch_box(at+Vector3(1.27,y+.307,.125),Vector3(.054,.058,.025),BRASS)
-		_text(card[0],at+Vector3(0,y+.185,.138),30,.0076,INK)
-		_text(card[1],at+Vector3(0,y-.111,.139),27,.0067,INK)
+		var y := .246-.858*i
+		_batch_box(at+Vector3(0,y,.100),Vector3(2.94,.750,.023),CREAM)
+		# Filing color sits in its own left gutter, away from any lettering.
+		_batch_box(at+Vector3(-1.343,y,.116),Vector3(.064,.554,.012),card[2])
+		for pin in [-1.16,1.22]:
+			_batch_box(at+Vector3(pin,y+.284,.125),Vector3(.043,.043,.025),BRASS)
+		_text(card[0],at+Vector3(.045,y+.178,.142),30,.0077,INK)
+		_text(card[1],at+Vector3(.045,y-.127,.142),26,.0064,INK)
 
 
 func _exit_trim() -> void:
