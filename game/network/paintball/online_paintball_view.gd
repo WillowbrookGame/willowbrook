@@ -339,19 +339,21 @@ func _apply_view(v: Dictionary) -> void:
 	var old_host: String=_last_view.get("hostSlot","")
 	match_phase=v.phase
 	_last_view=v
-	if v.round!=_round:
+	var new_round: bool = v.round != _round
+	if new_round:
 		_round=v.round
 		_last_start_beat=0
 		_last_end_sec=-1
 		_notice=""
 		_notice_time=0.0
 		if is_instance_valid(popup):popup.hide()
-		if _round>0: host._reset_arena_round_view()
 	var seen:={}
 	_aliases.clear()
 	for row: Dictionary in v.players:
 		_aliases[row.slot]=String(row.get("alias",row.slot))
 		if row.slot==v.selfSlot:
+			if new_round and _round > 0:
+				host._reset_arena_round_view(_vec(row.position))
 			owner_pose=row;continue
 		if not row.connected or row.slot.is_empty():continue
 		seen[row.slot]=true

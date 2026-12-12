@@ -87,6 +87,7 @@ func _build_hud(canvas: CanvasLayer) -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	var panel := PanelContainer.new()
+	panel.theme = preload("res://game/interiors/dialog_theme.gd").create()
 	panel.custom_minimum_size = Vector2(330,0)
 	overlay.add_child(panel)
 	var margin := MarginContainer.new()
@@ -98,6 +99,7 @@ func _build_hud(canvas: CanvasLayer) -> void:
 	margin.add_child(column)
 	heading = Label.new()
 	heading.text = "Willowbrook Paintball"
+	heading.add_theme_color_override("font_color",Color("ffda88"))
 	heading.add_theme_font_size_override("font_size", 24)
 	column.add_child(heading)
 	summary = Label.new()
@@ -110,6 +112,12 @@ func _build_hud(canvas: CanvasLayer) -> void:
 	action.custom_minimum_size.y = 46
 	action.pressed.connect(_on_action)
 	column.add_child(action)
+	var leave := Button.new()
+	leave.text = "Leave solo"
+	leave.custom_minimum_size.y = 44
+	leave.pressed.connect(func(): finished.emit())
+	column.add_child(leave)
+	overlay.visibility_changed.connect(func(): leave.visible = rules.phase != RULES.Phase.FINISHED)
 
 func _set_player_enabled(enabled: bool) -> void:
 	player.set_physics_process(enabled)

@@ -81,6 +81,8 @@ var marker_preview: Node3D
 var arena_match: Node3D
 var arena_online: Node
 var touch_fire_button: Button
+var solo_exit: Button
+var _leave_until := 0
 var reticle: Label
 var hitmarker: Label
 var visor_splat: VisorSplatOverlay
@@ -175,6 +177,22 @@ func _build_zone_buttons(hud: CanvasLayer) -> void:
 	touch_fire_button.hide()
 	touch_fire_button.pressed.connect(_fire_marker)
 	hud.add_child(touch_fire_button)
+	solo_exit = Button.new()
+	solo_exit.text = "Leave solo"
+	solo_exit.hide()
+	solo_exit.focus_mode = Control.FOCUS_NONE
+	solo_exit.pressed.connect(_confirm_solo_exit)
+	hud.add_child(solo_exit)
+
+
+func _confirm_solo_exit() -> void:
+	if arena_match == null or changing:
+		return
+	if Time.get_ticks_msec() < _leave_until:
+		_return_to_town_after_match.call_deferred()
+		return
+	_leave_until = Time.get_ticks_msec() + 3500
+	solo_exit.text = "Leave now?"
 
 
 func _fit_zone_hud(physical_width: float, s: float) -> void:
@@ -182,6 +200,12 @@ func _fit_zone_hud(physical_width: float, s: float) -> void:
 	# thumb and aim/fire with their right thumb. On compact viewports (<500 CSS px),
 	# sit Fire beside Jump instead of stacking vertically above the camera stick.
 	var view := get_viewport().get_visible_rect().size
+	solo_exit.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	solo_exit.offset_right = -14.0 * s
+	solo_exit.offset_left = -139.0 * s
+	solo_exit.offset_top = 66.0 * s
+	solo_exit.offset_bottom = 110.0 * s
+	solo_exit.add_theme_font_size_override("font_size", roundi(16.0 * s))
 	if physical_width >= 500.0:
 		HUD_FIT.right_button(touch_fire_button, Vector2(88, 52), 116.0, s, true)
 	else:
@@ -215,20 +239,30 @@ func _setup_zone(hud: CanvasLayer) -> void:
 		arena_match = local_script.new()
 		arena_match.name = "SinglePlayerMatch"
 		add_child(arena_match)
-		arena_match.finished.connect(_return_to_town_after_match)
+		arena_match.finished.connect(_return_to_town_after_match, CONNECT_DEFERRED)
 		arena_match.round_started.connect(_reset_arena_round_view)
 		arena_match.player_scored_tag.connect(flash_hitmarker)
 		arena_match.player_was_tagged.connect(flash_tagged)
 		arena_match.setup(player, marker_preview, hud, yard, profile)
 
 
-func _reset_arena_round_view() -> void:
+func _reset_arena_round_view(spawn: Vector3 = player.position) -> void:
 	_reset_input_context()
 	if visor_splat != null:
 		visor_splat.clear()
-	look_yaw = 0.0
-	look_pitch = DEFAULT_LOOK_PITCH
+	# The original spawn markers sit beside tall walls. Face down each
+	# player's lane, keeping the camera shoulder clear of the shutter.
+	var headings := [95.0, 15.0, 112.0, 90.0]
+	look_yaw = atan2(spawn.x, spawn.z)
 	look_shoulder = 1.0
+	for i in mini(headings.size(), yard.match_spawns.size()):
+		if spawn.distance_to(yard.match_spawns[i]) < 1.0:
+			look_yaw = deg_to_rad(headings[i])
+			if i in [0, 2]: look_shoulder = -1.0
+			break
+	_leave_until = 0
+	solo_exit.text = "Leave solo"
+	look_pitch = DEFAULT_LOOK_PITCH
 	player.rotation.y = look_yaw
 	_update_camera()
 
@@ -265,6 +299,10 @@ func _tick_zone(delta: float) -> void:
 	marker_preview.update_hand(look_pitch, arena_avatar.visible)
 	if arena_match != null:
 		arena_match.tick(delta)
+		solo_exit.visible = arena_match.is_playing()
+		if _leave_until > 0 and Time.get_ticks_msec() >= _leave_until:
+			_leave_until = 0
+			solo_exit.text = "Leave solo"
 	var local_active: bool = arena_online == null and (arena_match == null or bool(arena_match.is_playing()))
 	var online_active: bool = arena_online != null and bool(arena_online.is_playing())
 	if _mouse_holding_fire and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
