@@ -1,16 +1,11 @@
-"""Build the Town skate entrance as one Blender/Godot vertex-colour batch."""
+"""Build the Town skate plaza and apron with vertex colours; the summer arch is instanced separately."""
 from pathlib import Path
-from math import pi, sin, cos, tau
+from math import sin, cos, tau
 import bpy
 
 HERE=Path(__file__).resolve().parent
 bpy.ops.wm.read_factory_settings(use_empty=True)
-IRON=(.16,.24,.26,1)
 TEAL=(.23,.48,.45,1)
-DEEP=(.18,.37,.36,1)
-CREAM=(.97,.89,.71,1)
-TERRACOTTA=(.79,.38,.25,1)
-WOOD=(.72,.54,.34,1)
 CONCRETE=(.72,.69,.62,1)
 EDGE=(.59,.57,.51,1)
 JOINT=(.51,.52,.47,1)
@@ -49,59 +44,6 @@ def box(x,y,z,w,h,d,paint,bevel=0):
         bpy.ops.object.modifier_apply(modifier=mod.name)
     color(ob,paint)
     return ob
-
-def button(x,y,z,r,paint):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=r,depth=.028,location=p(x,y,z),rotation=(pi/2,0,0))
-    color(bpy.context.object,paint)
-
-def title(label,x,y,z,size,paint,rear=False):
-    bpy.ops.object.text_add(location=p(x,y,z))
-    ob=bpy.context.object
-    ob.data.body=label
-    ob.data.align_x='CENTER'
-    ob.data.align_y='CENTER'
-    ob.data.size=size
-    ob.data.resolution_u=3
-    ob.rotation_euler=(pi/2,0,0 if rear else pi)
-    bpy.ops.object.convert(target="MESH")
-    color(bpy.context.object,paint)
-
-# Existing post feet/colliders remain centered at +/-2.21. Bolt shoes and
-# inside brackets read as formed steel without taking up the opening.
-for s in (-1,1):
-    x=s*2.21
-    box(x,1.466,0,.342,2.91,.44,DEEP,.032)
-    box(x,.100,0,.48,.19,.52,IRON,.028)
-    box(x,.20,-.194,.315,.050,.07,TERRACOTTA,.012)
-    box(x,1.49,-.223,.097,2.54,.027,TEAL,.009)
-    box(x,2.63,-.124,.54,.130,.25,IRON,.02)
-    for y in (.31,2.47,2.69):
-        button(x,y,-.24,.039,CREAM)
-
-# A raised nose and tail give the horizontal marquee a recognisable deck silhouette.
-outline=[(-2.74,2.86),(-2.67,3.02),(-2.48,3.13),(-2.16,3.15),(-1.82,3.05),
-         (1.82,3.05),(2.16,3.15),(2.48,3.13),(2.67,3.02),(2.74,2.86),
-         (2.67,2.70),(2.48,2.59),(2.13,2.58),(1.82,2.64),
-         (-1.82,2.64),(-2.13,2.58),(-2.48,2.59),(-2.67,2.70)]
-rings=[]
-for z,scale in ((-.270,.966),(-.247,1),(-.095,1),(-.072,.966)):
-    rings.extend((x*scale,2.86+(y-2.86)*scale,z) for x,y in outline)
-n=len(outline)
-bottom=[tuple(range(n))]
-top=[tuple(range(n*4-1,n*3-1,-1))]
-sides=[((j+1)*n+i,(j+1)*n+(i+1)%n,j*n+(i+1)%n,j*n+i) for j in range(3) for i in range(n)]
-mesh("Deck spine",rings,bottom+sides+top,WOOD)
-def face(name,z,scale,paint):
-    coords=[(x*scale,2.86+(y-2.86)*scale,z) for x,y in outline]
-    mesh(name,coords,[tuple(range(n)) if z<-.25 else tuple(range(n-1,-1,-1))],paint)
-face("Front color",-.273,.951,TEAL)
-face("Back color",-.069,.951,DEEP)
-title("WILLOWBROOK",0,2.950,-.279,.152,CREAM)
-title("S K A T E   P A R K",0,2.762,-.279,.225,CREAM)
-for x in (-2.32,2.32):
-    button(x,2.86,-.282,.075,TERRACOTTA)
-    for dx in (-.164,.164):
-        button(x+dx,2.86,-.281,.024,CREAM)
 
 # Low concrete walls remain aligned to the four original Arch collision shapes.
 for s in (-1,1):
@@ -149,14 +91,55 @@ for s in (-1,1):
     x=.76*s
     mark("Stencil bracket",[(x,-2.52),(x+.035*s,-2.52),(x+.18*s,-2.40),(x+.132*s,-2.40)],INK)
 
+
+# One low-poly set behind the practice plaza, not a second playable skatepark.
+# The solid mural plinth hides the bottom of the ramp from the sidewalk.
+PANEL=(.12,.29,.34,1)
+COPING=(.95,.35,.17,1)
+PLY=(.82,.54,.28,1)
+GOLD=(.96,.74,.31,1)
+box(0,1.13,11.02,11.68,2.10,2.44,PANEL,.055)
+box(0,2.19,11.02,11.8,.14,2.5,COPING,.04)
+box(0,.19,11.02,11.8,.22,2.5,EDGE,.035)
+for x in (-5.15,5.15):
+    box(x,1.12,9.75,.36,1.7,.20,TEAL,.034)
+    box(x,1.78,9.62,.24,.23,.075,GOLD,.019)
+for x in (-4.0,4.0):
+    box(x,.91,9.78,.34,.12,.10,COPING,.01)
+
+# An extruded ramp profile with flat decks, curved transitions and orange
+# coping; everyone skates the full version after the normal scene change.
+curve=[(-5.2,3.77),(-3.95,3.77),(-3.80,3.43),(-3.55,3.13),
+       (-3.20,2.87),(-2.80,2.65),(-2.32,2.49),(-1.80,2.38),
+       (-1.20,2.34),(1.20,2.34),(1.80,2.38),(2.32,2.49),
+       (2.80,2.65),(3.20,2.87),(3.55,3.13),(3.80,3.43),
+       (3.95,3.77),(5.2,3.77)]
+profile=curve+[(5.2,2.25),(-5.2,2.25)]
+n=len(profile)
+points=[(x,y,z) for z in (10.37,11.92) for x,y in profile]
+mesh("Summer pipe silhouette",points,
+     [tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+
+     [(i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n)],TEAL)
+for (x0,y0),(x1,y1) in zip(curve,curve[1:]):
+    mesh("Warm plywood",
+         [(x0,y0+.012,10.35),(x0,y0+.012,11.94),
+          (x1,y1+.012,11.94),(x1,y1+.012,10.35)],
+         [(0,1,2,3)],PLY)
+for side in (-1,1):
+    box(side*3.92,3.77,11.15,.15,.15,1.66,COPING,.035)
+    box(side*4.66,3.88,11.92,1.24,.11,.095,GOLD,.028)
+    for x in (4.1,5.19):
+        box(side*x,4.06,11.92,.065,.60,.065,PANEL)
+    box(side*4.66,4.34,11.92,1.24,.075,.075,PANEL,.02)
+
 bpy.ops.object.select_all(action='DESELECT')
 for ob in parts: ob.select_set(True)
 bpy.context.view_layer.objects.active=parts[0]
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 bpy.ops.object.join()
 ob=bpy.context.object
-ob.name="WillowbrookDeckGateAndApron"
+ob.name="WillowbrookSkatePlazaAndApron"
 ob.data.calc_loop_triangles()
 print("Skate gate triangles:",len(ob.data.loop_triangles))
-assert len(ob.data.loop_triangles)<2500
+assert len(ob.data.loop_triangles)<1800
 bpy.ops.export_scene.gltf(filepath=str(HERE/"town-skate-gate.glb"),export_format='GLB',export_vertex_color='ACTIVE',export_materials='NONE')

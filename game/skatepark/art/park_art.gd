@@ -2,20 +2,17 @@ extends RefCounted
 ## Art for the playable skate park. Keep the editor layout, skate paths and
 ## shared town assets untouched. Only override materials on local instances.
 const WAYFINDER := preload("wayfinder.glb")
-const GATE := preload("board-gate.glb")
+const GATE_ART := preload("skate_gate_art.gd")
 const SHOP := preload("board-shop.glb")
 const SHADE := preload("grandstand.glb")
 const PLANTER := preload("flower-box.glb")
 const MEADOW := preload("meadow.glb")
 const FRAME := preload("mural-frame.glb")
-const PENNANTS := preload("pennants.glb")
-const BREEZE := preload("breeze.gdshader")
 const TRIM := preload("pipe-trim.glb")
 const TOWER := preload("water-tower.glb")
 const HILLS := preload("foothills.glb")
 const GROVE := preload("grove.glb")
 const CLOUDS := preload("cloudbank.glb")
-const SIGN := preload("lettering.svg")
 const MURAL := preload("brook.svg")
 const SUN := preload("daybreak.svg")
 const COURT := preload("plaza.gdshader")
@@ -117,27 +114,7 @@ static func _panel(parent: Node, art: Texture2D, at: Vector3, size: Vector2, yaw
 static func _gate(arrival: Node3D) -> void:
 	for path in ["GatePost1/Mesh","GatePost2/Mesh","SignFace/Mesh","OverheadBeam/Mesh","ParkSign"]:
 		arrival.get_node(path).hide()
-	var gate := _place(arrival,GATE,arrival.get_node("GateInteraction").position - Vector3.UP*.04)
-	_panel(gate,SIGN,Vector3(0,3.5,.479),Vector2(4.1,.984))
-	# Put the return direction on the inner face, clear of the spawn point.
-	var back := Label3D.new()
-	back.name = "TownDirection"
-	back.text = "BACK TO TOWN"
-	back.font_size = 112
-	back.pixel_size = 0.0045
-	back.outline_size = 5
-	back.modulate = Color("#fff3d3")
-	back.outline_modulate = back.modulate
-	back.double_sided = false
-	back.position = Vector3(0, 3.5, -0.414)
-	back.rotation.y = PI
-	gate.add_child(back)
-	var fabric := ShaderMaterial.new()
-	fabric.shader = BREEZE
-	for s in [-1,1]:
-		var line := _place(gate,PENNANTS,Vector3(3.6*s,3.78,0),-.36 if s == 1 else PI+.36)
-		for mesh: MeshInstance3D in line.find_children("*","MeshInstance3D",true,false):
-			mesh.material_override = fabric
+	GATE_ART.install(arrival, arrival.get_node("GateInteraction").position - Vector3.UP * .04, 0.0, Vector3.ONE, "BACK TO TOWN")
 	var bench := arrival.get_node("WorkbenchProp")
 	for path in ["Top","LeftLeg","RightLeg"]:
 		bench.get_node(path).hide()
