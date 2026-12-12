@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {makeStore} from './standalone-runtime/world-store.mjs';
 import {changeAvatarAtMayor} from './avatar_change.mjs';
 import {wardrobeSnapshot,wearing} from './wardrobe.mjs';
+import catalog from './fashion.json' with {type:'json'};
 
 const directory=await mkdtemp(join(tmpdir(),'willowbrook-city-hall-change-'));
 try {
@@ -55,21 +56,23 @@ try {
  assert.match(action(noWallet('female-d')).error,/Earn/);
  assert.equal(profile.avatarChange.revision,1);
  profile.stars=50;
- const paid=action(noWallet('female-d'));
- assert.deepEqual(paid.choice,{character:'female-d',price:50,revision:2});
+ // Pick a distinct added kid on Zoe's own rig when it is installed.
+ const sharedRigKid=catalog.characters.find((_,i)=>i>=6&&catalog.rigs?.[i]===4)??'female-d';
+ const paid=action(noWallet(sharedRigKid));
+ assert.deepEqual(paid.choice,{character:sharedRigKid,price:50,revision:2});
  assert.equal(profile.stars,0);
- assert.match(action(noWallet('female-d')).text,/already saved/);
+ assert.match(action(noWallet(sharedRigKid)).text,/already saved/);
  assert.match(action(noWallet('male-e',{requestId:'concurrent-second'})).error,/already changed/);
  assert.ok(action(choose('female-a')).error);
  assert.deepEqual(store.state.homes,homes);
  assert.deepEqual({...profile,character:before.character,stars:before.stars,avatarChange:undefined},
   {...before,avatarChange:undefined});
- assert.deepEqual(wardrobeSnapshot(profile),{character:'female-d',style:'---3-',revision:2,owned:['33']});
+ assert.deepEqual(wardrobeSnapshot(profile),{character:sharedRigKid,style:'---3-',revision:2,owned:['33']});
  assert.deepEqual(wearing(profile),{style:'---3-'});
  store=open();profile=store.state.profiles.hall_fixture;
- assert.match(action(noWallet('female-d')).text,/already saved/);
+ assert.match(action(noWallet(sharedRigKid)).text,/already saved/);
  assert.equal(profile.id,before.id);
- assert.equal(profile.character,'female-d');
+ assert.equal(profile.character,sharedRigKid);
  assert.equal(profile.stars,0);
  assert.deepEqual(profile.wardrobe,before.wardrobe);
  console.log('PASS: First switch free; legacy alias/no-op, authenticated Mayor-only save, verified price, single debit, lost reply/restart, wardrobe and save rollback.');

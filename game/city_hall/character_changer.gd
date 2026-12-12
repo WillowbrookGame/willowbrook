@@ -7,6 +7,7 @@ const MENU := preload("res://game/network/paintball/dialog_theme.gd")
 const GOLD := Color("ffdd87")
 const CREAM := Color("fffaf0")
 const PREVIEW_PRICE := 50 # Native preview only; browser quotes the server's price.
+const PER_PAGE := 6
 var room: Node
 var account: Node
 var quote := {}
@@ -19,6 +20,10 @@ var deadline := 0
 var spinner := false
 var mirror := MIRROR.new()
 var cards: GridContainer
+var page := 0
+var page_label: Label
+var previous: Button
+var following: Button
 var balance: Label
 var hint: Label
 var confirm: Button
@@ -62,7 +67,7 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(804,525)
+	panel.custom_minimum_size = Vector2(804,570 if BOOK.data.characters.size()>PER_PAGE else 525)
 	center.add_child(panel)
 	var pad := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]: pad.add_theme_constant_override("margin_"+edge,20)
@@ -99,16 +104,15 @@ func _ready() -> void:
 	cards.add_theme_constant_override("v_separation",6)
 	cards.size_flags_vertical = SIZE_EXPAND_FILL
 	right.add_child(cards)
-	for i in BOOK.data.characters.size():
-		var id: String = BOOK.data.characters[i]
-		var button := _button(cards,BOOK.data.names[i],_pick.bind(id))
-		button.name = "Choice_"+id
-		button.custom_minimum_size = Vector2(120,98)
-		button.size_flags_horizontal = SIZE_EXPAND_FILL
-		button.icon = load("res://browser-preview/avatar-thumbs/%s.webp" % id)
-		button.expand_icon = true
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.add_theme_constant_override("icon_max_width",54)
+	if BOOK.data.characters.size()>PER_PAGE:
+		var pager := HBoxContainer.new()
+		right.add_child(pager)
+		previous = _button(pager,"<  Previous",_turn_page.bind(-1))
+		page_label = _label(pager,"",16,GOLD)
+		page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		page_label.size_flags_horizontal = SIZE_EXPAND_FILL
+		following = _button(pager,"Next  >",_turn_page.bind(1))
 	hint = _label(right,"",16)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.y = 63
@@ -126,7 +130,10 @@ func _ready() -> void:
 		_read_native()
 		selected = _canonical(quote.character)
 		_refresh()
-	(cards.get_node("Choice_"+selected) as Button).grab_focus()
+	page = floori(float(BOOK.data.characters.find(selected))/PER_PAGE)
+	_populate_page()
+	var initial := cards.get_node_or_null("Choice_"+selected) as Button
+	if initial: initial.grab_focus()
 
 
 func _accent_confirm() -> void:
@@ -139,7 +146,42 @@ func _accent_confirm() -> void:
 
 
 func _canonical(id: String) -> String:
+	if id in BOOK.data.characters: return id
 	return BOOK.data.characters[BOOK.data.names.find(AV.player_look(id))]
+
+
+func _turn_page(step: int) -> void:
+	var pages := ceili(float(BOOK.data.characters.size())/PER_PAGE)
+	page = clampi(page+step,0,pages-1)
+	_populate_page()
+
+
+func _populate_page() -> void:
+	for button: Node in cards.get_children():
+		cards.remove_child(button)
+		button.queue_free()
+	var start := page*PER_PAGE
+	var end := mini(start+PER_PAGE,BOOK.data.characters.size())
+	for i in range(start,end):
+		var id: String = BOOK.data.characters[i]
+		var button := _button(cards,BOOK.data.names[i],_pick.bind(id))
+		button.name = "Choice_"+id
+		button.set_meta("choice",id)
+		button.custom_minimum_size = Vector2(120,98)
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		var path := "res://browser-preview/avatar-thumbs/%s.webp" % id
+		if ResourceLoader.exists(path): button.icon = load(path)
+		button.expand_icon = true
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.add_theme_constant_override("icon_max_width",54)
+	if page_label:
+		page_label.text = "%d–%d of %d" % [start+1,end,BOOK.data.characters.size()]
+		previous.disabled = page==0
+		following.disabled = end>=BOOK.data.characters.size()
+		if get_viewport().gui_get_focus_owner() in [previous,following] and get_viewport().gui_get_focus_owner().disabled:
+			(cards.get_child(0) as Button).grab_focus()
+	_refresh_cards(_canonical(str(quote.get("character",selected))))
 
 
 func _pick(id: String) -> void:
@@ -167,17 +209,7 @@ func _refresh(message := "") -> void:
 		rendered = [selected,outfit]
 		mirror.show_style(selected,outfit,false)
 	mirror_label.text = "%s  ·  Preview" % AV.player_look(selected)
-	for i in cards.get_child_count():
-		var card := cards.get_child(i) as Button
-		card.text = BOOK.data.names[i] + ("  ·  Current" if BOOK.data.characters[i]==canonical else "")
-		if BOOK.data.characters[i]==selected:
-			var face: StyleBoxFlat = card.get_theme_stylebox("normal").duplicate()
-			face.bg_color = Color("397e6d")
-			face.set_border_width_all(2)
-			face.border_color = GOLD
-			card.add_theme_stylebox_override("normal",face)
-		else:
-			card.remove_theme_stylebox_override("normal")
+	_refresh_cards(canonical)
 	confirm.disabled = spinner
 	back.disabled = spinner and pending.get("operation")=="confirm"
 	if spinner:
@@ -196,6 +228,20 @@ func _refresh(message := "") -> void:
 		"You need %d more Stars to confirm." % (int(quote.price)-stars) if int(quote.price)>stars else
 		"Future switches cost %d Stars in this preview. Preview as many kids as you like." % int(quote.price))
 	if not message.is_empty(): hint.text = message
+
+
+func _refresh_cards(canonical: String) -> void:
+	for card: Button in cards.get_children():
+		var id: String = card.get_meta("choice")
+		card.text = BOOK.data.names[BOOK.data.characters.find(id)] + ("  ·  Current" if id==canonical else "")
+		if id==selected:
+			var face: StyleBoxFlat = card.get_theme_stylebox("normal").duplicate()
+			face.bg_color = Color("397e6d")
+			face.set_border_width_all(2)
+			face.border_color = GOLD
+			card.add_theme_stylebox_override("normal",face)
+		else:
+			card.remove_theme_stylebox_override("normal")
 
 
 func _quote_online() -> void:

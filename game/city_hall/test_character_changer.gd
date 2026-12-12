@@ -39,7 +39,14 @@ func _run() -> void:
 	CHANGER.open(mayor)
 	await process_frame
 	var ui := mayor.hud.get_node("CharacterChanger") as CHANGER
-	if not _expect(ui.confirm.disabled and ui.cards.get_child_count()==6,"Current alias should be disabled among the six kids"): return
+	if not _expect(ui.confirm.disabled and ui.cards.get_child_count()==6,"Current legacy alias should be disabled on the first page"): return
+	if CHANGER.BOOK.data.characters.size()>6:
+		ui.following.pressed.emit()
+		var new_id: String = CHANGER.BOOK.data.characters.slice(6).front()
+		if not _expect(ui.cards.has_node("Choice_"+new_id) and ui.cards.get_child_count()==6,"Expanded portraits did not fit a separate page"): return
+		ui.cards.get_node("Choice_"+new_id).pressed.emit()
+		if not _expect(ui.mirror.model.get_meta("avatar_id")==new_id and not ui.confirm.disabled,"Distinct kid sharing the old rig must be selectable"): return
+		ui.previous.pressed.emit()
 	ui.cards.get_node("Choice_female-a").pressed.emit()
 	if not _expect(ui.mirror.model.get_meta("style")=="---3-" and ui.confirm.text=="Confirm free change","Preview did not keep the worn bag or show free choice"): return
 	ui.back.pressed.emit()
@@ -63,5 +70,5 @@ func _run() -> void:
 	await scene_changed
 	world = current_scene
 	if not _expect(world.arena_avatar.get_meta("avatar_id")=="female-d" and world.arena_avatar.get_meta("style")=="---3-","Character or outfit failed to reload"): return
-	print("PASS: six existing kids, same alias no-op, free preview/cancel, paid confirm, no-funds preview, outfit and reload.")
+	print("PASS: City Hall portraits, same alias no-op, free preview/cancel, paid confirm, no-funds preview, outfit and reload.")
 	quit(0)

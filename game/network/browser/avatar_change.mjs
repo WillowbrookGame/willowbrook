@@ -4,7 +4,10 @@ import catalog from './fashion.json' with {type:'json'};
 // Preview economy only. Keep history independent of today's price.
 export const PREVIEW_CHARACTER_CHANGE_PRICE=50;
 const token=/^[A-Za-z0-9_-]{8,64}$/;
-const sameKid=(a,b)=>catalog.roster.some(ids=>ids.includes(a)&&ids.includes(b));
+// Canonical choices are all distinct. Only original saved alternate IDs
+// resolve as aliases; two kids sharing an animation rig are not equal.
+const canonical=id=>catalog.characters.includes(id)?id:catalog.characters[catalog.roster.findIndex(ids=>ids.includes(id))]??id;
+const sameKid=(a,b)=>canonical(a)===canonical(b);
 const allowedFields=(m,extra)=>Object.keys(m).every(k=>['type','action','operation','requestId',...extra].includes(k));
 const reject=(error,choice=null)=>({error,choice});
 const own=(o,k)=>Object.hasOwn(o,k);
@@ -14,7 +17,7 @@ function stateFor(profile){
  const state=profile.avatarChange,r=state?.receipt;
  if(!state||!Number.isSafeInteger(state.revision)||state.revision<1||state.revision>=Number.MAX_SAFE_INTEGER||
    !r||typeof r.requestId!=='string'||!token.test(r.requestId)||!catalog.characters.includes(r.character)||
-   !catalog.roster.some(ids=>ids.includes(r.from))||sameKid(r.from,r.character)||
+   !(catalog.characters.includes(r.from)||catalog.roster.some(ids=>ids.includes(r.from)))||sameKid(r.from,r.character)||
    !Number.isSafeInteger(r.price)||r.price<0)return null;
  return state;
 }
@@ -34,7 +37,7 @@ export function changeAvatarAtMayor(store,peer,m,now,atCityHallCounter){
  if(m.operation!=='confirm'||!allowedFields(m,['character','expectedCharacter','revision','expectedPrice'])||
    !catalog.characters.includes(m.character)||typeof m.expectedCharacter!=='string'||
    !Number.isSafeInteger(m.revision)||!Number.isSafeInteger(m.expectedPrice))
-  return reject('Choose one of the six City Hall characters.',choice);
+  return reject('Choose a character from the City Hall portraits.',choice);
 
  // A lost reply can be replayed without spending twice. An older receipt
  // cannot be reused after another change, even after a cycle back to the same kid.
