@@ -3,28 +3,38 @@ extends RefCounted
 ## walkers. Keep the destination skin, animations and personal palette.
 const BOOK := preload("res://game/network/browser/fashion.json")
 const ORIGINAL := "-----"
+const SLOT_COUNT := 6
 static var _pieces := {}
 static var _cache := {}
 
 
 static func valid(code: Variant) -> bool:
-	if not code is String or code.length() != 5: return false
-	for i in 5:
+	if not code is String or code.length() not in [5, SLOT_COUNT]: return false
+	for i in code.length():
 		if code[i] == "-": continue
 		if code.unicode_at(i) < 48 or code.unicode_at(i) >= 48 + BOOK.data.items[i].size(): return false
 	return true
 
 
-static func apply(model: Node3D, code: String, skating: bool) -> void:
-	if not valid(code) or code == ORIGINAL: return
+# The first five slots keep their original indices. A missing sixth slot
+# follows the player's native frames (including Leo's round glasses).
+static func expanded(code: String) -> String:
+	return code.rpad(SLOT_COUNT,"-") if valid(code) else ORIGINAL + "-"
+
+
+static func apply(model: Node3D, code: String, skating: bool, diving := false) -> void:
 	var person: int = BOOK.data.names.find(str(model.get_meta("player_look","")))
 	if person < 0: return
+	var baked: bool = person == int(BOOK.data.rigs[person])
+	if diving or not valid(code): code = ORIGINAL
+	if baked and code == ORIGINAL: return
 	var target := model.find_child("Walker-mesh", true, false) as MeshInstance3D
 	if not target: return
+	var style := expanded(code)
 	var selections: Array[int] = []
-	for i in 5:
-		selections.append(int(code[i]) if code[i] != "-" else int(BOOK.data.defaults[person][i]))
-	var key := str([person, selections, skating])
+	for i in SLOT_COUNT:
+		selections.append(int(style[i]) if style[i] != "-" else int(BOOK.data.defaults[person][i]))
+	var key := str([person, selections, skating, diving])
 	if not _cache.has(key):
 		if _pieces.is_empty():
 			var source := load("res://game/avatars/trail/pieces.glb") as PackedScene
@@ -33,21 +43,27 @@ static func apply(model: Node3D, code: String, skating: bool) -> void:
 			for piece: MeshInstance3D in kit.find_children("*","MeshInstance3D",true,false):
 				_pieces[str(piece.name)] = piece.mesh
 			kit.free()
-		var cut := person * 2 + selections[4]
+		var cut := int(BOOK.data.hair[person][selections[4]])
+		var face := "Face%d" % person
+		var parts := [face, ("Dive%d" if diving and _pieces.has("Dive%d" % cut) else "Hair%d") % cut]
 		var hat := "Hat%d" % selections[2]
-		# A missing hat must restore the crown, never leave a hole in the hair.
-		var parts := ["Face%d" % person, "Hair%d" % cut, hat if _pieces.has(hat) else "Crown%d" % cut,
-			"Outfit%d" % selections[0], ("Skate%d" if skating else "Sleeves%d") % selections[0],
-			"Shoes%d" % selections[1]]
-		var bag := "Bag%d" % selections[3]
-		if _pieces.has(bag): parts.append(bag)
+		parts.append(hat if not diving and _pieces.has(hat) else "Crown%d" % cut)
+		if diving:
+			parts.append("Wetsuit")
+		else:
+			parts.append_array(["Outfit%d" % selections[0], ("Skate%d" if skating else "Sleeves%d") % selections[0],
+				"Shoes%d" % selections[1]])
+			var bag := "Bag%d" % selections[3]
+			if _pieces.has(bag): parts.append(bag)
+			var frames := "Frames%d" % selections[5]
+			if _pieces.has(frames): parts.append(frames)
 		var mesh := _combine(parts)
 		if not mesh: return
-		mesh.surface_set_material(0,target.mesh.surface_get_material(0))
-		if _cache.size() >= 16: _cache.erase(_cache.keys().front())
+		mesh.surface_set_material(0,_pieces[face].surface_get_material(0))
+		if _cache.size() >= 32: _cache.erase(_cache.keys().front())
 		_cache[key] = mesh
 	target.mesh = _cache[key]
-	model.set_meta("style", code)
+	if not diving: model.set_meta("style", code)
 
 
 static func _combine(parts: Array) -> ArrayMesh:

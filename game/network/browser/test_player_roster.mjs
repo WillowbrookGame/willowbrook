@@ -17,10 +17,23 @@ const source=path=>readFile(new URL(path,import.meta.url),'utf8');
 const roster=JSON.parse(await source('../../avatars/player_roster.json'));
 const deskScript=await source('../../../browser-preview/family-desk.js');
 assert.deepEqual(JSON.parse(deskScript.match(/const roster=(\{[^;]+\});/)[1]),roster);
-assert.deepEqual(Object.keys(roster),['Finn','Kai','Leo','Mia','Zoe','June']);
+const book=JSON.parse(await source('./fashion.json'));
+assert.deepEqual(Object.keys(roster),book.names);
+assert.deepEqual(Object.values(roster).map(ids=>ids[0]),book.characters);
+assert.equal(book.names.length,24);
+assert.equal(new Set(characters).size,38);
+for(const [i,rig] of book.rigs.entries()){
+  assert.equal(rig,i%6);
+  assert.equal(book.palette[i][0],book.palette[rig][0]);
+  assert.equal(new Set(book.hair[i]).size,5);
+  for(const j of book.hair[i])assert.ok(book.cuts[j]);
+  assert.equal(book.defaults[i].length,book.slots.length);
+  for(const [slot,c] of [...book.defaults[i]].entries())assert.ok(book.items[slot][Number(c)]);
+}
+assert.deepEqual(Object.keys(roster).slice(0,6),['Finn','Kai','Leo','Mia','Zoe','June']);
 assert.deepEqual(Object.values(roster).flat().sort(),[...characters].sort());
 for(const [name,ids] of Object.entries(roster)){
-  const girl=['Mia','Zoe','June'].includes(name);
+  const girl=book.rigs[book.names.indexOf(name)]>=3;
   for(const id of ids)assert.equal(id.startsWith('female-'),girl,id);
   assert(ids[0].startsWith(girl?'female-':'male-'));
   const thumb=await readFile(new URL('../../../browser-preview/avatar-thumbs/'+ids[0]+'.webp',import.meta.url));
@@ -70,12 +83,16 @@ try{
   const desk=createFamilyDesk({accounts,accountFile:file,makeStore,characters});
   desk.bootstrapOwner('roster_owner',password);
   const owner=desk.login('roster_owner',password).actor;
-  const invite=desk.action('invite-parent',owner,{username:'roster_parent'});
-  desk.action('redeem-parent',null,{code:invite.code,password});
-  const parent=desk.login('roster_parent',password).actor;
-  const ids=[...characters,...Object.values(roster).map(ids=>ids[0])];
+  const parents=[owner];
+  for(let i=1;i<4;i++){
+    const username='roster_parent'+i;
+    const invite=desk.action('invite-parent',owner,{username});
+    desk.action('redeem-parent',null,{code:invite.code,password});
+    parents.push(desk.login(username,password).actor);
+  }
+  const ids=[...characters,...book.characters];
   for(const [i,avatar] of ids.entries()){
-    const player=desk.action('create-player',i<13?owner:parent,{nickname:'player_'+i,password,avatar}).player;
+    const player=desk.action('create-player',parents[i%parents.length],{nickname:'player_'+i,password,avatar}).player;
     assert.equal(player.avatar,avatar);
   }
   const fixture=await read();
@@ -114,7 +131,7 @@ try{
   const {profiles}=makeStore(file).state;
   assert.equal(profiles.player_0.character,'male-a');
   assert.equal(profiles.player_1.character,'female-a');
-  console.log('PASS 20 legacy IDs and six new choices, sign-in, peer snapshots, restart, resume, profiles and parent links');
+  console.log('PASS 20 legacy IDs, 18 new IDs and 24 player choices, sign-in, peer snapshots, restart, resume, profiles and parent links');
 }finally{
   await stop();
   await rm(dir,{recursive:true,force:true});

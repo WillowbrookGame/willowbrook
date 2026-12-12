@@ -22,7 +22,7 @@ var choice := 0
 var pending := {}
 var retry_at := 0
 var mirror := MIRROR.new()
-var tabs := HBoxContainer.new()
+var tabs := GridContainer.new()
 var rack := VBoxContainer.new()
 var balance: Label
 var note: Label
@@ -64,9 +64,10 @@ func _read() -> void:
 	else:
 		var profile: Dictionary = room._snapshot()
 		data = profile.get("wardrobe",{})
+		character = AV.sanitize(profile.get("character",AV.DEFAULT))
 		stars = int(profile.get("stars",0))
 	kit = BOOK.data.defaults[BOOK.data.names.find(AV.player_look(character))]
-	saved = data.get("style",ORIGINAL)
+	saved = AV.WARDROBE.expanded(str(data.get("style",ORIGINAL)))
 	owned = data.get("owned",[])
 	revision = int(data.get("revision",0))
 
@@ -134,8 +135,11 @@ func _ready() -> void:
 	right.add_theme_constant_override("separation",10)
 	body.add_child(right)
 	right.add_child(tabs)
-	for i in 4:
+	tabs.columns = 5 if shop else 3
+	for i in BOOK.data.slots.size():
+		if shop and BOOK.data.items[i].all(func(item): return int(item[1])==0): continue
 		var tab := _button(tabs,BOOK.data.slots[i],_category.bind(i))
+		tab.set_meta("slot",i)
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
@@ -183,12 +187,16 @@ func _select(i: int) -> void:
 	if not pending.is_empty() or (not shop and not _has(i)): return
 	choice = i
 	preview[slot] = "-" if str(i)==kit[slot] else str(i)
-	mirror.show_style(character,preview,slot==3)
+	mirror.show_style(character,_wire_style(),slot==3)
 	_refresh()
+
+func _wire_style() -> String:
+	return preview.left(5) if preview.ends_with("-") else preview
+
 
 func _restore() -> void:
 	if not pending.is_empty(): return
-	preview = ORIGINAL
+	preview = AV.WARDROBE.expanded(ORIGINAL)
 	_select(_current())
 
 func _highlight(button: Button, chosen: bool) -> void:
@@ -205,7 +213,7 @@ func _highlight(button: Button, chosen: bool) -> void:
 
 func _refresh(message := "") -> void:
 	balance.text = "%d Stars" % stars if shop else "%s" % AV.player_look(character)
-	for tab: Button in tabs.get_children(): _highlight(tab,tab.get_index()==slot)
+	for tab: Button in tabs.get_children(): _highlight(tab,int(tab.get_meta("slot"))==slot)
 	var focus := get_viewport().gui_get_focus_owner()
 	var on_rack := focus and rack.is_ancestor_of(focus)
 	for old in rack.get_children():
@@ -222,7 +230,8 @@ func _refresh(message := "") -> void:
 		line.offset_left = 14
 		line.offset_right = -14
 		line.mouse_filter = MOUSE_FILTER_IGNORE
-		var label := _label(line,item[0],17)
+		var caption: String = BOOK.data.cuts[int(BOOK.data.hair[BOOK.data.names.find(AV.player_look(character))][i])] if slot==4 else item[0]
+		var label := _label(line,caption,17)
 		label.size_flags_horizontal = SIZE_EXPAND_FILL
 		var badge := "Owned" if _has(i) else "%d Stars" % int(item[1])
 		if not shop: badge = "Original" if str(i)==kit[slot] else ""
@@ -237,7 +246,7 @@ func _refresh(message := "") -> void:
 		note.text = "Try it here. Wear it at your wardrobe at home."
 		if not _has(choice) and price>stars: note.text = "Earn %d more Stars for this one." % (price-stars)
 	else:
-		reset.disabled = preview == ORIGINAL
+		reset.disabled = _wire_style() == ORIGINAL
 		submit.disabled = preview == saved
 		submit.text = "Wear this look" if preview != saved else "Wearing this look"
 		note.text = "Mix your favorites, then choose Wear this look." if not owned.is_empty() else "Find more clothes at the General Store counter."
@@ -256,7 +265,7 @@ func _confirm() -> void:
 			"requestId":Crypto.new().generate_random_bytes(16).hex_encode()}
 		if shop: pending.item = str(slot)+str(choice)
 		else:
-			pending.style = preview
+			pending.style = _wire_style()
 			pending.revision = revision
 	if not account.wardrobe_command(pending):
 		note.text = "Reconnect to check your wardrobe."
@@ -290,7 +299,7 @@ func _local_save() -> void:
 		p.stars -= price
 		data.owned.append(str(slot)+str(choice))
 	else:
-		data.style = preview
+		data.style = _wire_style()
 	data.revision += 1
 	p.wardrobe = data
 	if not room.host.profile_commit(p):
@@ -307,7 +316,7 @@ func _input(event: InputEvent) -> void:
 		_close()
 	elif event is InputEventJoypadButton and event.pressed:
 		var b := get_viewport().gui_get_focus_owner() as Button
-		if not b or not is_ancestor_of(b): b = tabs.get_child(slot)
+		if not b or not is_ancestor_of(b): b = tabs.get_child(0)
 		var sides := {JOY_BUTTON_DPAD_LEFT:SIDE_LEFT,JOY_BUTTON_DPAD_RIGHT:SIDE_RIGHT,JOY_BUTTON_DPAD_UP:SIDE_TOP,JOY_BUTTON_DPAD_DOWN:SIDE_BOTTOM}
 		if sides.has(event.button_index):
 			var next := b.find_valid_focus_neighbor(sides[event.button_index])

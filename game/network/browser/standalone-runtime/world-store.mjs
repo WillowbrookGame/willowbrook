@@ -21,7 +21,8 @@ import {blockSize,blockLimit,neighborhoodLotAddress,neighborhoodDoor} from './pu
 export {housing,neighborhoodLotAddress};
 export const palette=[0xe7ad64,0x729ed1,0xc17da7,0x7eae79,0xa28ace,0xde896a];
 export const appearancePalette=Object.freeze([0x3b2b26,0x6d5146,0xc99551,0xe5c88c,0x303a52,0x527d86,0x9b638d,0xe7ad64]);
-export const characters=Object.freeze(['male-a','male-b','male-c','male-d','male-e','male-f','male-g','female-a','female-b','female-c','female-d','female-e','female-f','alien','knight','raider','robot','soldier','worker','zombie']);
+export const characters=Object.freeze(['male-a','male-b','male-c','male-d','male-e','male-f','male-g','female-a','female-b','female-c','female-d','female-e','female-f','alien','knight','raider','robot','soldier','worker','zombie',
+ 'male-ollie','male-jalen','male-nico','female-ivy','female-ama','female-lily','male-theo','male-ezra','male-remy','female-nora','female-cleo','female-ruby','male-beau','male-miles','male-hugo','female-poppy','female-zuri','female-aria']);
 const presentations=['classic','feminine'],pets=['none','cat','dog','bunny','chick','parrot'],vehicles=['walk','scooter'];
 function nearNeighborhoodDoor(home,position,radius,useMailbox=false){
  const door=neighborhoodDoor(home.id);
@@ -303,7 +304,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!Number.isSafeInteger(now)||now<0)return 'Please try again';
   const hunt=p.scavenger;
   if(m.action==='start'){
-   if(!atEmployer(position,'park'))return 'Talk to the Mayor in the park to start the treasure hunt';
+   if(!atEmployer(position,'park'))return 'Talk to the Mayor at City Hall to start the treasure hunt';
    if(typeof m.requestId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId))return 'Please retry starting this hunt';
    const payload=JSON.stringify(['start',m.previousRunId??null]),old=p.scavengerReceipts.find(r=>r.requestId===m.requestId);
    if(old)return old.payload===payload?null:'Hunt request already used';
@@ -314,7 +315,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    p.scavengerReceipts.push({requestId:m.requestId,payload});save();return null;
   }
   if(m.action!=='collect')return 'Choose a treasure hunt action';
-  if(hunt.startedAt===null)return 'Ask the Mayor in the park about the treasure hunt first';
+  if(hunt.startedAt===null)return 'Ask the Mayor at City Hall about the treasure hunt first';
   if(typeof m.runId!=='string'||m.runId!==hunt.runId)return 'This treasure belongs to a different hunt';
   const item=scavengerItem(m.item),assigned=item&&hunt.placements?.find(p=>p.itemId===item.id);if(!atScavengerPoint(position,assigned))return 'Walk closer to this treasure in town';
   if(hunt.collected.includes(item.id))return null;

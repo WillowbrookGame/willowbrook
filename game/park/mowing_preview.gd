@@ -219,14 +219,14 @@ func prompt() -> String:
 	if not _within_bay(): return ""
 	if _waiting(): return ""
 	if pushing: return "Return mower" if _completed else "Put mower away"
-	if not _hired(): return "Talk to the Mayor to mow"
+	if not _hired(): return "Get hired at City Hall"
 	return "Take the mower"
 
 func interact() -> bool:
 	if prompt().is_empty(): return false
 	if not _hired():
 		_notice_for=4.5
-		_progress_text("Talk to the Mayor to get hired.")
+		_progress_text("Talk to the Mayor at City Hall, north of the Village Green.")
 		return true
 	if not pushing:
 		if _other_activity():

@@ -217,7 +217,7 @@ func _build_menu() -> void:
 	if not _active() and _opened_at_mayor:
 		_button("Play treasure hunt again" if state.get("completedAt") != null else "Start treasure hunt",func(): close_menu();session.hunt_action("start"))
 	elif not _active():
-		_label("Visit the Mayor in the park to start a round.")
+		_label("Visit the Mayor at City Hall to start a round.")
 	if not rows.is_empty():
 		_add_rankings()
 	if not state.get("placements",[]).is_empty():

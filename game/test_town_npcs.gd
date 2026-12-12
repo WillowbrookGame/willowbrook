@@ -38,5 +38,5 @@ func _check() -> void:
 	for issue in failures:
 		push_error(issue)
 	if failures.is_empty():
-		print("Town NPC smoke passed: four role-specific neighbors, proximity, greeting and distance culling.")
+		print("Town NPC smoke passed: three role-specific neighbors, proximity, greeting and distance culling.")
 	quit(0 if failures.is_empty() else 1)

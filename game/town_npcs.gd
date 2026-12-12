@@ -12,8 +12,6 @@ const ART := "res://game/avatars/neighbors/"
 const ROLES := [
 	{"id":"nursery","label":"Nursery gardener","where":Vector3(-23,0,45),"talk":Vector3(-23,0,46.6),
 		"model":"gardener","yaw":0.0,"radius":1.7,"color":Color("#628d57")},
-	{"id":"park","label":"Mayor","where":Vector3(25,0,-26),"talk":Vector3(24,0,-26),
-		"model":"mayor","yaw":-PI/2.0,"radius":1.7,"color":Color("#638a67")},
 	{"id":"singing","label":"Stage host","where":Vector3(49,0.05,-49),"talk":Vector3(49,0,-47.5),
 		"model":"host","yaw":0.0,"radius":1.7,"color":Color("#a468b6")},
 	{"id":"car_lot","label":"Car dealer","where":ROUTES.WILLOW_WHEELS_DEALER,"talk":ROUTES.WILLOW_WHEELS,

@@ -4,13 +4,93 @@
   // Kept in sync with game/avatars/player_roster.json by test_player_roster.mjs.
   // Only the first ID is offered for new profiles. Older IDs keep their saved value.
   const roster={
-    "Finn": ["male-c", "male-b", "male-d", "raider", "soldier"],
-    "Kai": ["male-a", "male-f", "alien", "robot", "worker"],
-    "Leo": ["male-e", "male-g", "knight", "zombie"],
-    "Mia": ["female-d", "female-e"],
-    "Zoe": ["female-a", "female-c"],
-    "June": ["female-b", "female-f"]
-  };
+  "Finn": [
+    "male-c",
+    "male-b",
+    "male-d",
+    "raider",
+    "soldier"
+  ],
+  "Kai": [
+    "male-a",
+    "male-f",
+    "alien",
+    "robot",
+    "worker"
+  ],
+  "Leo": [
+    "male-e",
+    "male-g",
+    "knight",
+    "zombie"
+  ],
+  "Mia": [
+    "female-d",
+    "female-e"
+  ],
+  "Zoe": [
+    "female-a",
+    "female-c"
+  ],
+  "June": [
+    "female-b",
+    "female-f"
+  ],
+  "Ollie": [
+    "male-ollie"
+  ],
+  "Jalen": [
+    "male-jalen"
+  ],
+  "Nico": [
+    "male-nico"
+  ],
+  "Ivy": [
+    "female-ivy"
+  ],
+  "Ama": [
+    "female-ama"
+  ],
+  "Lily": [
+    "female-lily"
+  ],
+  "Theo": [
+    "male-theo"
+  ],
+  "Ezra": [
+    "male-ezra"
+  ],
+  "Remy": [
+    "male-remy"
+  ],
+  "Nora": [
+    "female-nora"
+  ],
+  "Cleo": [
+    "female-cleo"
+  ],
+  "Ruby": [
+    "female-ruby"
+  ],
+  "Beau": [
+    "male-beau"
+  ],
+  "Miles": [
+    "male-miles"
+  ],
+  "Hugo": [
+    "male-hugo"
+  ],
+  "Poppy": [
+    "female-poppy"
+  ],
+  "Zuri": [
+    "female-zuri"
+  ],
+  "Aria": [
+    "female-aria"
+  ]
+};
   const avatars=Object.values(roster).map(ids=>ids[0]);
   const choices=new Set(['parent-login','parent-invite','player-invite','player-reset']);
   let session=null, inviteId=null, busy=false;

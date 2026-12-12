@@ -2,10 +2,13 @@ import {privateHttpsSite,requestMatchesSite} from './https_site_policy.mjs';
 import {createHideSeekPrototype} from './hide_seek_prototype.mjs';
 import {createPreviewYards} from './yard_progress_preview.mjs';
 import {changeWardrobe,wardrobeSnapshot,wearing} from './wardrobe.mjs';
+import {changeAvatarAtMayor} from './avatar_change.mjs';
+import {atCityHallCounter} from './city_hall.mjs';
 import {createHomeVisits} from './home_visits_preview.mjs';
 import {townHomeAddress,openNeighborhoodCount,isOpenNeighborhood} from './housing_addresses.mjs';
 import {createPreviewFurniture} from './furniture_progress_preview.mjs';
 import {createPreviewNeighborQuests} from './neighbor_quest_preview.mjs';
+import {cityHallCommand,cityHallPoseAllowed} from './city_hall.mjs';
 import {createPreviewClasses} from './class_progress_preview.mjs';
 import {createPreviewFishing} from './fishing_progress_preview.mjs';
 import {createPreviewReefPhotos} from './reef_photos_preview.mjs';
@@ -47,7 +50,7 @@ import {createPrivatePaintballMatches} from './paintball_matches_preview.mjs';
 import {createPaintballLobbies} from './paintball_lobby_preview.mjs';
 import {createPaintballRewards} from './paintball_rewards_preview.mjs';
 import {createPlayground} from './playground_preview.mjs';
-const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','reef','skatepark']);
+const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','reef','skatepark']);
 const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',skatepark:'At the skate park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
 function sameCode(a,b){return typeof a==='string'&&/^[0-9a-f]{12}$/i.test(a)&&timingSafeEqual(Buffer.from(a.toUpperCase()),Buffer.from(b));}
@@ -385,6 +388,11 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      return;
     }
     if(p.vehicleSeat){send(ws,{type:'progress',action:'tendGarden',ok:false,error:'Get out of the vehicle first.',...progress(p,now)});return;}
+    if(m.action==='cityHall'){
+     const result=cityHallCommand(p,m,now);
+     send(ws,{type:'progress',action:'cityHall',operation:m.operation==='leave'?'leave':'enter',ok:!result.error,text:result.error??result.text,...progress(p,now)});
+     return;
+    }
     if(m.action==='yard'){
      let result;try{result=yards.apply(p,m,now);}catch{result={error:'The local account store could not save the yard improvement.'};}
      send(ws,{type:'progress',action:'yard',operation:'buy',...(typeof m.requestId==='string'?{requestId:m.requestId.slice(0,64)}:{}),ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
@@ -394,6 +402,13 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      let r;try{r=neighborQuests.apply({...p,playground:playground.own(p)},m,now);}catch{r={error:'Neighbor quests are temporarily unavailable.'};}
      const requestId=typeof m.requestId==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId)?m.requestId:null;
      send(ws,{type:'progress',action:'neighborQuest',operation:['start','step','cancel'].includes(m.operation)?m.operation:'invalid',requestId,ok:!r.error,text:r.error??r.text,...progress(p,now),...(r.error?{error:r.error}:{earned:r.earned,replay:r.replay})});
+     return;
+    }
+    if(m.action==='characterChange'){
+     const r=changeAvatarAtMayor(accounts,p,m,now,atCityHallCounter);
+     send(ws,{type:'progress',action:'characterChange',ok:!r.error,requestId:typeof m.requestId==='string'?m.requestId.slice(0,64):'',
+      text:r.error??r.text,characterChoice:r.choice,...progress(p,now)});
+     if(!r.error&&m.operation==='confirm')world();
      return;
     }
     if(m.action==='wardrobe'){
@@ -555,6 +570,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(p.vehicleSeat)return;
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
+    if(!cityHallPoseAllowed(p,pose,now))return;
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
     trackHideDoor(p,pose,now);
     homeVisits?.moved(p,pose,now);

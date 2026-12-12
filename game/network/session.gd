@@ -211,7 +211,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef","skatepark"]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark"]
 
 
 func _new_entry(alias: String) -> Dictionary:

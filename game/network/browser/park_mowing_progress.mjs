@@ -42,7 +42,7 @@ export function createParkMowing(store){
   const receipts=p.parkMowingReceipts??[];
   const paid=receipts.find(r=>r.request===m.request);
   if(paid)return op==='finish'?{earned:paid.earned,complete:true}:{error:'That mowing shift was already saved.'};
-  if(!p.jobMembership.includes('park'))return {error:'Talk to the Mayor to get hired.'};
+  if(!p.jobMembership.includes('park'))return {error:'Talk to the Mayor at City Hall, north of the Village Green.'};
   if(p.work.name!==null||p.job.stage!=='none'||p.starter.run)return {error:'Finish your current activity first.'};
   if(!onGround(peer,now)||!contained(peer.x,peer.z,rules.lawn,3.1))
    return {error:'Stand inside the park to use the mower.',retry:true};

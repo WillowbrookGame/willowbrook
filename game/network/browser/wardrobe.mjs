@@ -7,15 +7,15 @@ const original = '-----';
 const token = /^[A-Za-z0-9_-]{8,64}$/;
 const reject = error => ({error});
 const prices = new Map();
-for (const [slot,items] of catalog.items.slice(0,4).entries())
+for (const [slot,items] of catalog.items.entries())
  for (const [choice,[,price]] of items.entries()) prices.set(String(slot)+choice,price);
 function originalKit(profile) {
  const index=catalog.roster.findIndex(ids=>ids.includes(profile.character));
  return catalog.defaults[index]??catalog.defaults[1];
 }
 function allowed(style,purchases) {
- // A dash always means the player's original piece. Hair stays with the character.
- return typeof style==='string' && style.length===5 && style[4]==='-' &&
+ // Five saved slots remain valid; omitted glasses follow the character's defaults.
+ return typeof style==='string' && (style.length===5||style.length===catalog.slots.length) &&
   [...style].every((value,slot)=>value==='-' || prices.get(slot+value)===0 ||
     (prices.has(slot+value) && Object.hasOwn(purchases,slot+value)));
 }
@@ -25,7 +25,7 @@ function read(profile) {
  if(!w || !Number.isSafeInteger(w.revision) || w.revision<0 ||
    !w.purchases || typeof w.purchases!=='object' || Array.isArray(w.purchases)) return null;
  if(!allowed(w.style,w.purchases) || !Object.entries(w.purchases).every(([key,id])=>
-   prices.get(key)>0 && typeof id==='string' && token.test(id))) return null;
+   prices.has(key) && typeof id==='string' && token.test(id))) return null;
  return w;
 }
 export function wearing(profile) {

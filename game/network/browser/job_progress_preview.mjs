@@ -1,4 +1,6 @@
 
+import {atCityHallCounter} from './city_hall.mjs';
+
 export function createPreviewJobs({store,businessDefinitions,employerFor,jobTaskRules,starterRules,retireNursery=false,retireStarlight=false,retireSalon=false,retireLibrary=false,retireBank=false,retirePark=false}){
  const {workTaskDefinitions,parcelStation,deliveryStop,atJobTask}=jobTaskRules;
  const {starterQuests,starterEligible}=starterRules;
@@ -6,6 +8,7 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
  const settings={moveMaxAge:1800};
  const retiredRoute=job=>(retireNursery&&job==="nursery")||(retireStarlight&&job==="singing")||(retireSalon&&job==="salon")||(retireLibrary&&job==="library")||(retireBank&&job==="bank")||(retirePark&&job==="park");
  function position(peer,now){
+  if(peer.zone==='city_hall')return atCityHallCounter(peer,now)?{x:peer.x,z:peer.z,interiorBusiness:'city_hall',interiorHome:null,carId:null}:null;
   if(!publicTowns.has(peer.zone)||!peer.updated||now-peer.updated>settings.moveMaxAge||!peer.grounded||Math.abs(peer.y)>=2)return null;
   const b=businessDefinitions[peer.zone];
   return {x:peer.x+(b?.x??0),z:peer.z+(b?.z??0),interiorBusiness:b?peer.zone:null,interiorHome:null,carId:null};
