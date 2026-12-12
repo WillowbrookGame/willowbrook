@@ -69,7 +69,7 @@ func _allows_local_stars() -> bool:
 
 func _build_hud(canvas: CanvasLayer) -> void:
 	hud = Label.new()
-	hud.position = Vector2(18,110)
+	hud.position = Vector2(14,10)
 	hud.add_theme_font_size_override("font_size", 19)
 	hud.add_theme_constant_override("outline_size", 6)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -87,6 +87,7 @@ func _build_hud(canvas: CanvasLayer) -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	var panel := PanelContainer.new()
+	panel.theme = preload("res://game/network/paintball/dialog_theme.gd").create()
 	panel.custom_minimum_size = Vector2(330,0)
 	overlay.add_child(panel)
 	var margin := MarginContainer.new()
@@ -98,11 +99,12 @@ func _build_hud(canvas: CanvasLayer) -> void:
 	margin.add_child(column)
 	heading = Label.new()
 	heading.text = "Willowbrook Paintball"
+	heading.add_theme_color_override("font_color",Color("ffda88"))
 	heading.add_theme_font_size_override("font_size", 24)
 	column.add_child(heading)
 	summary = Label.new()
 	var reward_line := "Finish all 3 rounds to earn Stars!" if _allows_local_stars() else "Every tag earns 1 point."
-	summary.text = "You vs. Pip, Scout, and Sunny\n3 rounds · 1:15 each (or first to %d tags)\n%s" % [SOLO_TARGET_POINTS, reward_line]
+	summary.text = "You vs. Pip, Scout, and Sunny\n3 rounds · 1:15 each (or first to %d tags)\n%s\nGreen ring? Paint! Gold? Move or wait." % [SOLO_TARGET_POINTS, reward_line]
 	summary.add_theme_font_size_override("font_size", 18)
 	column.add_child(summary)
 	action = Button.new()
@@ -110,6 +112,12 @@ func _build_hud(canvas: CanvasLayer) -> void:
 	action.custom_minimum_size.y = 46
 	action.pressed.connect(_on_action)
 	column.add_child(action)
+	var leave := Button.new()
+	leave.text = "Leave solo"
+	leave.custom_minimum_size.y = 44
+	leave.pressed.connect(func(): finished.emit())
+	column.add_child(leave)
+	overlay.visibility_changed.connect(func(): leave.visible = rules.phase != RULES.Phase.FINISHED)
 
 func _set_player_enabled(enabled: bool) -> void:
 	player.set_physics_process(enabled)
@@ -173,7 +181,7 @@ func _reset_field() -> void:
 		bot.aim_left = 0.0
 		bot.flee_delay = 0.0
 		bot.flee_from = Vector3.ZERO
-		bot.route = (index * 3) % yard.bot_waypoints.size()
+		bot.route = yard.FIRST_ROUTE[index+1]
 		bot.stuck = 0.0
 		var facing: Vector3 = yard.bot_waypoints[bot.route] - body.position
 		body.rotation.y = atan2(-facing.x,-facing.z)
@@ -189,11 +197,11 @@ func _create_bot(index: int, avatar_id := AVATARS.DEFAULT) -> void:
 	body.floor_snap_length = 0.35
 	add_child(body)
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.34
-	shape.height = 1.52
+	shape.radius = 0.31
+	shape.height = 1.55
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
-	collider.position.y = 0.77
+	collider.position.y = 0.79
 	body.add_child(collider)
 	var avatar := AVATARS.instantiate_teammate(NAMES[index],avatar_id)
 	body.add_child(avatar)
@@ -272,7 +280,7 @@ func _update_bot(bot: Dictionary, delta: float) -> void:
 	var move := goal - body.position
 	move.y = 0.0
 	if move.length_squared() < 0.9 or bot.stuck > 0.65:
-		bot.route = (int(bot.route) + rng.randi_range(1,3)) % yard.bot_waypoints.size()
+		bot.route = yard.open_route(body.position,bot.route,rng)
 		bot.stuck = 0.0
 		bot.strafe_dir = -float(bot.strafe_dir)
 		goal = yard.bot_waypoints[bot.route]
@@ -307,7 +315,12 @@ func _update_bot(bot: Dictionary, delta: float) -> void:
 	if animation.current_animation != clip:
 		animation.play(clip,0.15)
 	animation.advance(delta)
-	bot.prop.update_hand(0.0,true)
+	var slope := 0.0
+	if is_instance_valid(target):
+		var gap := target.position - body.position
+		slope = atan2(gap.y, Vector2(gap.x, gap.z).length())
+	bot.prop.recoil = maxf(0.0,bot.prop.recoil - delta*7.5)
+	bot.prop.update_hand(slope,true)
 	var badge: Label3D = bot.badge
 	if tagged_until.has(body):
 		badge.text = "%s (tagged!)" % roster[body]
@@ -337,13 +350,14 @@ func _visible_target(body: CharacterBody3D) -> CharacterBody3D:
 
 func _bot_paint(bot: Dictionary, target: CharacterBody3D) -> void:
 	var body: CharacterBody3D = bot.body
-	var origin: Vector3 = bot.prop.marker.to_global(Vector3(0,0.65,1.26))
+	var origin: Vector3 = bot.prop.paint_start()
 	var end := target.position + Vector3(rng.randf_range(-0.58,0.58),rng.randf_range(0.61,1.43),rng.randf_range(-0.58,0.58))
 	var ray := _ray(body,body.position + Vector3.UP*1.02,origin)
 	if not ray.is_empty():
 		return
 	ray = _ray(body,origin,end + (end-origin).normalized()*1.8)
 	var victim: Variant = ray.get("collider")
+	bot.prop.recoil = 1.0
 	var impact: Vector3 = ray.get("position",end)
 	if roster.has(victim):
 		fx._animate_paint(origin,impact,{},bot.color,_on_bot_tag.bind(body,victim,impact,bot.color))
@@ -366,15 +380,7 @@ func is_tagged(actor: Variant) -> bool:
 
 func _flee_waypoint(bot: Dictionary, away_from: Vector3) -> void:
 	var body: CharacterBody3D = bot.body
-	var best_idx: int = bot.route
-	var best_dist := -1.0
-	for i in yard.bot_waypoints.size():
-		var waypoint: Vector3 = yard.bot_waypoints[i]
-		var dist := waypoint.distance_squared_to(away_from)
-		if dist > best_dist and waypoint.distance_squared_to(body.position) > 9.0:
-			best_dist = dist
-			best_idx = i
-	bot.route = best_idx
+	bot.route = yard.open_route(body.position,bot.route,rng,away_from)
 	bot.stuck = 0.0
 	bot.target = null
 
@@ -417,12 +423,10 @@ func _update_hud(delta: float) -> void:
 	var sec := ceili(rules.remaining)
 	var board := PackedStringArray()
 	for row in rules.rankings(false):
-		board.append("%d. %s %d" % row)
+		board.append("%s %d" % [row[1],row[2]])
 	var current := "Round %d / %d   •   %d:%02d   •   You: %d\n%s" % [
 		rules.round_number, RULES.ROUND_COUNT, floori(sec/60.0), sec%60, rules.points["You"], "  ·  ".join(board)
 	]
-	if notice_time > 0.0:
-		current += "\n"+notice
 	if clock_label != current:
 		clock_label = current
 		hud.text = current

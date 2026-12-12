@@ -14,6 +14,7 @@ var _extra := {}
 var _left_ready := true
 var _right_ready := true
 var _trigger_ready := true
+var primary_held := false
 
 static func accepts(event: InputEvent, skate_controls := false) -> bool:
 	if event is InputEventJoypadMotion:
@@ -35,6 +36,7 @@ func look() -> Vector2:
 	return _deadzone(_right) if _right_ready else Vector2.ZERO
 
 func suspend() -> void:
+	primary_held = false
 	_left_ready = _left.length() <= DEADZONE
 	_right_ready = _right.length() <= DEADZONE
 	_trigger_ready = _trigger <= TRIGGER_OFF
@@ -111,8 +113,10 @@ func update(event: InputEvent, blocked: bool, skate_controls := false, skating :
 				_trigger = value
 				if value <= TRIGGER_OFF:
 					_trigger_ready = true
+					primary_held = false
 				elif _trigger_ready and value >= TRIGGER_ON:
 					_trigger_ready = false
+					primary_held = not skating
 					action = "grind" if skating else "primary"
 		if _left.length() <= DEADZONE:
 			_left_ready = true

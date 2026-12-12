@@ -398,6 +398,7 @@ func _build_ui() -> void:
 	hud.add_child(title)
 	title.position = Vector2(18,14)
 	var help := Label.new()
+	if arena: help.name = "ZoneHelp"
 	help.text = "WASD to move | Right-click or C: camera | Left-click: paint | Space: jump | Esc: cursor\nTouch: left stick to move, right stick to look" if arena else ("WASD to move | Right-click or C: camera | E: interact | V: switch view | Space: jump | Esc: cursor\n"+("Left-click to cast and reel | R to put away the fishing pole" if beach else ("E to use nearby doors and objects." if indoor else "Find the island ferry by the pond.")))
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help.add_theme_constant_override("outline_size", 5)

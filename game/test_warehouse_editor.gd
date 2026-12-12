@@ -20,7 +20,7 @@ func run() -> void:
 	var original_model := original.get_node("WarehouseModel")
 	if not expect(original.is_editable_instance(original_model),"WarehouseModel does not expose its children in Godot"): return
 	var prop := original.get_node(PROP) as MeshInstance3D
-	if not expect(prop.position.is_equal_approx(Vector3(-33,1,24.5)),"Default warehouse prop placement changed"): return
+	if not expect(prop.position.is_equal_approx(Vector3(-33,1,26.5)),"Default warehouse prop placement changed"): return
 	root.add_child(original)
 	await physics_frame
 	await physics_frame

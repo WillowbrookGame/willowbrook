@@ -1,5 +1,6 @@
 extends Node3D
 ## Authoritative virtual match. No account persistence/open sockets or user-facing HUD.
+const SIGHT = preload("res://game/paintball_sight.gd")
 const YARD_SCENE = preload("res://game/warehouse_yard.tscn")
 const RULES = preload("res://game/match_rules.gd")
 const PLAYER = preload("res://game/player.gd")
@@ -144,14 +145,20 @@ func _begin_round(now: int) -> void:
 		body.touch_motion=Vector2.ZERO
 		body.movement_locked=true
 		body.movement_locked=false
-		body.rotation.y=0
+		body.rotation.y=yard.spawn_yaw(body.position)
+		s.pitch=-0.043
 		body.collision_layer=4 if s.connected else 0
 		s.axis=Vector2.ZERO
 		s.paint=false
 		s.jump=false
 		s.immune_until=0
+		s.following=""
+		s.turn_until=0
+		s.walk_check=0
+		s.last_tag=""
+		s.return_at=0
 		s.flee_at=0
-		s.route=i*3
+		s.route=yard.FIRST_ROUTE[i]
 		s.ticks_blocked=0
 		s.next_paint=countdown_until+(1000+i*200 if s.bot else 0)
 	_emit("round",{"round":rules.round_number})
@@ -311,15 +318,7 @@ func _finish_round() -> void:
 
 func _flee_waypoint(s: Dictionary, away_from: Vector3) -> void:
 	var body: PLAYER=s.body
-	var best_idx: int=int(s.route)%yard.bot_waypoints.size()
-	var best_dist:=-1.0
-	for i in yard.bot_waypoints.size():
-		var waypoint: Vector3=yard.bot_waypoints[i]
-		var dist:=waypoint.distance_squared_to(away_from)
-		if dist>best_dist and waypoint.distance_squared_to(body.position)>9.0:
-			best_dist=dist
-			best_idx=i
-	s.route=best_idx
+	s.route=yard.open_route(body.position,s.route,_rng,away_from)
 	s.ticks_blocked=0
 
 func _bot(s: Dictionary, dt: float, now: int) -> void:
@@ -330,15 +329,24 @@ func _bot(s: Dictionary, dt: float, now: int) -> void:
 	var goal: Vector3=yard.bot_waypoints[int(s.route)%yard.bot_waypoints.size()]
 	var offset:=goal-body.position
 	offset.y=0
+	# A bot bobbing against the corner of a box can have nonzero velocity
+	# every frame while making no progress along the lane.
+	if now>=s.walk_check:
+		if s.walk_check>0 and body.position.distance_squared_to(s.walk_start)<0.36:
+			s.ticks_blocked=49
+		s.walk_start=body.position
+		s.walk_check=now+1650
 	if offset.length_squared()<1.2 or int(s.ticks_blocked)>48:
-		s.route=(int(s.route)+_rng.randi_range(1,3))%yard.bot_waypoints.size()
+		s.route=yard.open_route(body.position,s.route,_rng)
 		s.ticks_blocked=0
 		s.strafe_dir=-float(s.strafe_dir)
 	var nearest: PLAYER
+	var other: String
 	var best:=15.0
 	for id: String in _spawns:
 		var candidate: Dictionary=slots[id]
 		if candidate.id==s.id or not candidate.connected or now<int(candidate.immune_until): continue
+		if candidate.id==s.last_tag and now<int(s.return_at): continue
 		var target: PLAYER=candidate.body
 		var distance:=body.position.distance_to(target.position)
 		if distance>=best: continue
@@ -346,21 +354,31 @@ func _bot(s: Dictionary, dt: float, now: int) -> void:
 		if hit.get("collider")==target:
 			best=distance
 			nearest=target
+			other=id
 	var motion:=Vector2(0,-.57)
+	var facing:=false
 	if is_instance_valid(nearest):
+		if s.following!=other:
+			s.following=other
+			s.turn_until=now+450
 		var aim:=nearest.position-body.position-Vector3.UP*.08
+		s.pitch=atan2(aim.y,Vector2(aim.x,aim.z).length())
 		var desired:=atan2(-aim.x,-aim.z)
-		body.rotation.y=rotate_toward(body.rotation.y,desired,7.0*dt)
-		motion=Vector2(float(s.strafe_dir)*0.45,-0.25)
+		body.rotation.y=rotate_toward(body.rotation.y,desired,4.8*dt)
+		facing=absf(angle_difference(body.rotation.y,desired))<0.17
+		motion=Vector2.ZERO if now<s.turn_until else Vector2(float(s.strafe_dir)*0.45,-0.25)
 	elif offset.length_squared()>.01:
+		s.following=""
+		s.pitch=0.0
 		var desired:=atan2(-offset.x,-offset.z)
 		body.rotation.y=rotate_toward(body.rotation.y,desired,7.0*dt)
 	body.touch_motion=motion
 	body._physics_process(dt)
 	s.ticks_blocked=int(s.ticks_blocked)+1 if body.get_real_velocity().length()<.45 else 0
-	if now<int(s.next_paint) or not is_instance_valid(nearest): return
-	s.next_paint=now+1050
-	var shot_aim:=nearest.position-body.position-Vector3.UP*.08
+	if not facing or now<int(s.next_paint) or now<int(s.turn_until): return
+	# Give kids a visible cue and use the same playful spread as solo bots.
+	var variation:=Vector3(_rng.randf_range(-0.58,0.58),_rng.randf_range(0.61,1.43),_rng.randf_range(-0.58,0.58))
+	var shot_aim:=nearest.position+variation-(body.position+Vector3.UP*1.05)
 	_tag_ray(s,shot_aim.normalized(),now)
 
 func _ray(body: PLAYER, from: Vector3, to: Vector3) -> Dictionary:
@@ -370,10 +388,19 @@ func _ray(body: PLAYER, from: Vector3, to: Vector3) -> Dictionary:
 func _tag_ray(shooter: Dictionary, direction: Vector3, now: int) -> void:
 	if phase!="playing" or now<countdown_until or now>=deadline or not shooter.connected: return
 	var body: PLAYER=shooter.body
-	shooter.next_paint=now+(1050 if shooter.bot else PAINT_COOLDOWN_MS)
+	shooter.next_paint=now+(_rng.randi_range(1150,1550) if shooter.bot else PAINT_COOLDOWN_MS)
 	var origin:=body.position+Vector3.UP*1.05
-	var hit:=_ray(body,origin,origin+direction*42.)
-	var endpoint: Vector3=hit.get("position",origin+direction*42.)
+	var hit: Dictionary
+	var endpoint: Vector3
+	if shooter.bot:
+		hit=_ray(body,origin,origin+direction*SIGHT.REACH)
+		endpoint=hit.get("position",origin+direction*SIGHT.REACH)
+	else:
+		var anchor:=SIGHT.anchor(body,body.global_basis.x)
+		var result:=SIGHT.resolve(body,anchor,direction)
+		origin=result.start
+		hit=result.hit
+		endpoint=result.end
 	var tagged: String=""
 	var immune_ms:=0
 	for id: String in _spawns:
@@ -383,11 +410,19 @@ func _tag_ray(shooter: Dictionary, direction: Vector3, now: int) -> void:
 				tagged=id
 				immune_ms=TAG_IMMUNITY_MS
 				victim.immune_until=now+TAG_IMMUNITY_MS
+				if shooter.bot:
+					# Move on after a tag instead of camping a stationary player.
+					shooter.last_tag=id
+					shooter.return_at=now+6000
+					shooter.following=""
+					_flee_waypoint(shooter,victim.body.position)
 				if victim.bot:
 					victim.flee_at=now+550
 					victim.flee_from=body.position
 			break
-	_emit("paint",{"slot":shooter.id,"tagged":tagged,"immuneMs":immune_ms,"from":_vec(origin),"to":_vec(endpoint)})
+	var event:={"slot":shooter.id,"tagged":tagged,"immuneMs":immune_ms,"from":_vec(origin),"to":_vec(endpoint)}
+	if hit and SIGHT.actor(hit)==null: event.normal=_vec(hit.normal)
+	_emit("paint",event)
 	if rules.phase!=RULES.Phase.PLAYING:
 		_finish_round()
 
@@ -424,5 +459,5 @@ func snapshot(id: String, now: int) -> Dictionary:
 	for sid: String in _spawns:
 		var s: Dictionary=slots[sid]
 		var body: PLAYER=s.body
-		list.append({"slot":sid,"alias":s.alias,"bot":s.bot,"avatar":s.avatar,"connected":s.connected,"ready":s.ready,"position":_vec(body.position),"yaw":body.rotation.y,"grounded":body.is_on_floor(),"moving":body.active,"immuneMs":maxi(0,int(s.immune_until)-now),"points":int(rules.points.get(sid,0)),"total":int(rules.totals.get(sid,0))})
+		list.append({"slot":sid,"alias":s.alias,"bot":s.bot,"avatar":s.avatar,"connected":s.connected,"ready":s.ready,"position":_vec(body.position),"yaw":body.rotation.y,"pitch":s.pitch,"grounded":body.is_on_floor(),"moving":body.active,"immuneMs":maxi(0,int(s.immune_until)-now),"points":int(rules.points.get(sid,0)),"total":int(rules.totals.get(sid,0))})
 	return {"phase":phase,"hostSlot":host_slot,"selfSlot":id,"round":rules.round_number,"countdownMs":maxi(0,countdown_until-now) if phase=="playing" else 0,"remainingMs":maxi(0,deadline-now) if phase in ["playing","loading"] else 0,"players":list,"ranking":_rank(phase=="finished") if phase in ["between","finished"] else [],"events":next_events.duplicate(true)}

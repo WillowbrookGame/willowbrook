@@ -3,16 +3,19 @@ extends SceneTree
 const AUTHORITY = preload("res://game/network/paintball/match_authority.gd")
 const YARD = preload("res://game/warehouse_yard.gd")
 const POCKETS := [Vector2(-10.8,6.35), Vector2(10.8,-6.35), Vector2(-6.3,19.3)]
-# Characterization of the pre-extraction layout. Update deliberately if the map changes.
+# Shared starting gates and patrol lanes. Update deliberately if the map changes.
 const ORIGINAL_SPAWNS := [
-	Vector3(-1.65,0.04,7.05), Vector3(-17.6,0.08,4.4),
-	Vector3(13.8,0.08,5.2), Vector3(2.3,0.08,-8.0),
+	Vector3(-15.6,0.08,-0.75), Vector3(15.6,0.08,0.75),
+	Vector3(13.4,0.08,-8.35), Vector3(-13.4,0.08,8.35),
 ]
 const ORIGINAL_PATROL := [
 	Vector3(-11.1,0,-8.1), Vector3(-18.6,0,3.7), Vector3(-10.5,0,8.3),
 	Vector3(5.6,0,8.0), Vector3(10.1,0,5.7), Vector3(19.2,0,5.0),
-	Vector3(10.0,0,-6.0), Vector3(4.2,0,-8.0), Vector3(-8.9,0,-9.3),
+	Vector3(10.0,0,-3.6), Vector3(6.6,0,-8.65), Vector3(-8.9,0,-9.3),
 	Vector3(1.1,0,-3.2), Vector3(6.8,4.5,-3.2), Vector3(-1.1,0,3.2), Vector3(-6.8,4.5,3.2),
+	Vector3(-9.6,0,-1), Vector3(9.6,0,1), Vector3(-14.3,0,-0.6), Vector3(14.3,0,0.6),
+	Vector3(15.8,0,-8.6), Vector3(-15.8,0,8.6), Vector3(-5.2,0,8.25), Vector3(-7.2,0,-8.6),
+	Vector3(-5.6,0,-1.15), Vector3(5.6,0,1.15),
 ]
 
 func _initialize() -> void:
@@ -31,11 +34,19 @@ func _ray(world: Node3D, start: Vector3, end: Vector3, mask: int) -> Dictionary:
 func _check_yard(yard: YARD, label: String) -> bool:
 	if not _require(yard.match_spawns.size() == ORIGINAL_SPAWNS.size()
 			and yard.bot_waypoints.size() == ORIGINAL_PATROL.size()
-			and yard.south_lobby.is_equal_approx(ORIGINAL_SPAWNS[0])
+			and yard.south_lobby.is_equal_approx(Vector3(-1.65,0.04,7.05))
 			and yard.town_exit.is_equal_approx(Vector3(-1.65,0,9.95)),
 			label + ": original placement data is missing or incomplete"):
 		return false
 	for i in ORIGINAL_SPAWNS.size():
+		var spawn := yard.match_spawns[i]
+		var view := Basis(Vector3.UP, yard.spawn_yaw(spawn))
+		var shoulder := spawn + Vector3.UP * 1.46 + view.x * 0.78
+		if not _require(_ray(yard,shoulder,shoulder+view.z*3.7,1).is_empty()
+				and _ray(yard,shoulder,shoulder-view.z*8.0,1).is_empty()
+				and _ray(yard,spawn+Vector3.UP,spawn+Vector3.UP-view.z*6.0,1).is_empty(),
+				"%s gate %d starts with a clipped camera or a blocked lane" % [label,i]):
+			return false
 		if not _require(yard.match_spawns[i].is_equal_approx(ORIGINAL_SPAWNS[i]),
 				label + ": original spawn order or placement changed"):
 			return false
@@ -44,6 +55,10 @@ func _check_yard(yard: YARD, label: String) -> bool:
 				label + ": original waypoint order or placement changed"):
 			return false
 	var model := yard.get_node("WarehouseModel") as Node3D
+	for side: float in [-1.0,1.0]:
+		if not _require(_ray(yard,Vector3(10*side,1.1,0),Vector3(2*side,1.1,0),1).is_empty(),
+				label + " loading bay stacks block the warehouse door"):
+			return false
 	var solid := yard.get_node("YardCollision") as StaticBody3D
 	var guards := yard.get_node("BarrelPocketGuards") as StaticBody3D
 	if not _require(yard.scene_file_path == "res://game/warehouse_yard.tscn"
@@ -151,6 +166,8 @@ func _run() -> void:
 			return
 		index += 1
 	var body: CharacterBody3D = authority.slots["one"].body
+	# The stair motion below uses world X, independent of the gate heading.
+	body.rotation.y = 0.0
 	if not _require(authority._ray(body,guard_start,guard_end).is_empty(),
 			"Authoritative paint/visibility rays hit the movement-only guard"):
 		return

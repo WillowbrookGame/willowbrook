@@ -3,6 +3,7 @@ extends Node
 const AVATARS = preload("res://game/avatars/catalog.gd")
 const FIT = preload("res://game/hud_fit.gd")
 const SFX = preload("res://game/paintball_audio.gd")
+const PROP := preload("res://game/arena_marker.gd")
 const COLORS := [Color("#4ce9fc"),Color("#ff7886"),Color("#9cff6b"),Color("#ffbc52")]
 var host: Node3D
 var session: Node
@@ -49,6 +50,7 @@ func setup(world: Node3D, canvas: CanvasLayer, account: Node, in_match: bool) ->
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud.add_child(panel)
 	var frame:=PanelContainer.new()
+	frame.theme=preload("res://game/network/paintball/dialog_theme.gd").create()
 	panel.add_child(frame)
 	var pad:=MarginContainer.new()
 	for side in ["left","right","top","bottom"]:
@@ -65,7 +67,8 @@ func setup(world: Node3D, canvas: CanvasLayer, account: Node, in_match: bool) ->
 	_actor_root.name="PrivatePaintballPeers"
 	host.add_child(_actor_root)
 	status=Label.new()
-	status.position=Vector2(16,143)
+	status.position=Vector2(14,10)
+	status.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	status.add_theme_constant_override("outline_size",5)
 	hud.add_child(status)
 	popup=Label.new()
@@ -79,7 +82,7 @@ func setup(world: Node3D, canvas: CanvasLayer, account: Node, in_match: bool) ->
 	paint_button=_hud_button("Paint",126.0,paint)
 	leave_button=_hud_button("Leave match",190.0,leave)
 	paint_button.hide()
-	_show_wait("Loading private matchâ€¦")
+	_show_wait("Loading private match…")
 	call_deferred("_request_ready")
 
 func _hud_button(title: String, offset: float, action: Callable) -> Button:
@@ -91,7 +94,14 @@ func _hud_button(title: String, offset: float, action: Callable) -> Button:
 	var resize := func():
 		var camera := hud.get_node_or_null("CameraThumbstick") as Control
 		var scale := FIT.touch_scale(get_viewport()) if camera != null and camera.visible else FIT.physical_scale(get_viewport())
-		FIT.right_button(b,Vector2(118,48),offset,scale,true)
+		if title=="Leave match":
+			b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			b.offset_right=-14*scale
+			b.offset_left=-150*scale
+			b.offset_top=66*scale
+			b.offset_bottom=110*scale
+		else:
+			FIT.right_button(b,Vector2(118,48),offset,scale,true)
 	var viewport := get_viewport()
 	viewport.size_changed.connect(resize)
 	b.tree_exiting.connect(func():
@@ -132,6 +142,7 @@ func _panel(value: bool) -> void:
 	if panel.visible==value: return
 	panel.visible=value
 	host.set_zone_modal(value)
+	if is_instance_valid(leave_button): leave_button.visible=not value
 	if value: reset_inputs()
 
 func open_lobby() -> void:
@@ -159,7 +170,7 @@ func _send_lobby(action: String, ready:=false) -> void:
 func _build_lobby(room: Dictionary) -> void:
 	_lobby_room=room.duplicate(true)
 	_clear_card()
-	_label("Paintball",24)
+	_label("Paintball",24).add_theme_color_override("font_color",Color("#ffda88"))
 	if room.is_empty():
 		_label("Play solo or join the shared Multiplayer lobby.")
 		_button("Play Solo",func(): close_lobby();host._enter_solo_paintball())
@@ -208,7 +219,7 @@ func leave() -> void:
 	if not session.admitted or not session.paintball_match("leave",_epoch):
 		_finish("Left the private match.")
 	else:
-		_show_wait("Leaving matchâ€¦")
+		_show_wait("Leaving match…")
 		_pending="leave";_since=Time.get_ticks_msec()
 
 func _finish(text: String) -> void:
@@ -290,7 +301,7 @@ func tick(dt: float) -> void:
 	if not session.admitted:
 		_queued_advance_round=-1
 		_pending=""
-		if not panel.visible:_show_wait("Reconnecting to the private matchâ€¦")
+		if not panel.visible:_show_wait("Reconnecting to the private match…")
 	elif not _pending.is_empty() and t-_since>2000:
 		if _pending=="leave":
 			_finish("Connection lost while leaving. Back to Town.")
@@ -316,12 +327,16 @@ func tick(dt: float) -> void:
 		p.position=target if p.position.distance_to(target)>3.5 else p.position.lerp(target,blend)
 	for actor: Dictionary in _actors.values():
 		var n: Node3D=actor.node
-		var previous:=n.position
-		n.position=n.position.lerp(actor.target,blend)
-		n.rotation.y=lerp_angle(n.rotation.y,actor.yaw,blend)
-		var clip:=AVATARS.GROUND_MOTION.from_snapshot(n,actor.anim,actor.clip,n.position-previous,dt)
+		var body: CharacterBody3D=actor.body
+		var previous:=body.position
+		body.position=body.position.lerp(actor.target,blend)
+		body.rotation.y=lerp_angle(body.rotation.y,actor.yaw,blend)
+		var clip:=AVATARS.GROUND_MOTION.from_snapshot(n,actor.anim,actor.clip,body.position-previous,dt)
 		if actor.anim.has_animation(clip) and actor.anim.current_animation!=clip:
 			actor.anim.play(clip)
+		actor.anim.advance(dt)
+		actor.prop.recoil=maxf(0.0,actor.prop.recoil-dt*7.5)
+		actor.prop.update_hand(actor.pitch,true)
 		var label: Label3D=actor.get("label")
 		if is_instance_valid(label):
 			if bool(actor.get("immune",false)):
@@ -339,28 +354,46 @@ func _apply_view(v: Dictionary) -> void:
 	var old_host: String=_last_view.get("hostSlot","")
 	match_phase=v.phase
 	_last_view=v
-	if v.round!=_round:
+	var new_round: bool = v.round != _round
+	if new_round:
 		_round=v.round
+		host.marker_preview.clear_round_paint()
 		_last_start_beat=0
 		_last_end_sec=-1
 		_notice=""
 		_notice_time=0.0
 		if is_instance_valid(popup):popup.hide()
-		if _round>0: host._reset_arena_round_view()
 	var seen:={}
 	_aliases.clear()
 	for row: Dictionary in v.players:
 		_aliases[row.slot]=String(row.get("alias",row.slot))
 		if row.slot==v.selfSlot:
+			if new_round and _round > 0:
+				host.player.position=_vec(row.position)
+				host._reset_arena_round_view(host.player.position)
 			owner_pose=row;continue
 		if not row.connected or row.slot.is_empty():continue
 		seen[row.slot]=true
 		if not _actors.has(row.slot):
 			var id := AVATARS.sanitize(row.get("avatar"))
 			var n := AVATARS.instantiate_teammate(row.alias,id) if row.get("bot", false) else AVATARS.instantiate_player(id)
-			_actor_root.add_child(n)
-			n.position=_vec(row.position)
-			n.rotation.y=float(row.yaw)+PI
+			# Local presentation only. This capsule lets the cursor preview
+			# possible tags. Only the worker can award a point.
+			var body:=CharacterBody3D.new()
+			body.collision_layer=4
+			body.collision_mask=0
+			_actor_root.add_child(body)
+			body.position=_vec(row.position)
+			body.rotation.y=float(row.yaw)
+			var shape:=CapsuleShape3D.new()
+			shape.radius=0.31
+			shape.height=1.55
+			var collision:=CollisionShape3D.new()
+			collision.shape=shape
+			collision.position.y=0.79
+			body.add_child(collision)
+			body.add_child(n)
+			n.rotation.y=PI
 			n.scale=Vector3.ONE*2.9
 			var label:=Label3D.new()
 			label.text=row.alias
@@ -368,15 +401,23 @@ func _apply_view(v: Dictionary) -> void:
 			label.pixel_size=.0021
 			label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 			n.add_child(label)
-			_actors[row.slot]={"node":n,"anim":AVATARS.animator(n),"label":label,"alias":String(row.alias),"immune":false}
+			var prop:=PROP.new()
+			body.add_child(prop)
+			var animator:=AVATARS.animator(n)
+			animator.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			prop.setup(n,animator,body)
+			_actors[row.slot]={"node":n,"body":body,"prop":prop,"anim":animator,"label":label,"alias":String(row.alias),"immune":false}
 		var rec: Dictionary=_actors[row.slot]
 		rec.target=_vec(row.position)
-		rec.yaw=float(row.yaw)+PI
+		rec.yaw=float(row.yaw)
+		rec.pitch=float(row.get("pitch",0.0))
+		if new_round: rec.body.position=rec.target
 		rec.immune=int(row.get("immuneMs",0))>0
+		rec.body.set_meta("tagged",rec.immune)
 		rec.clip="walk" if row.moving else "idle"
 	for key: String in _actors.keys():
 		if not seen.has(key):
-			_actors[key].node.queue_free()
+			_actors[key].body.queue_free()
 			_actors.erase(key)
 	var newest:=_last_eid
 	for event: Dictionary in v.events:
@@ -390,7 +431,16 @@ func _apply_view(v: Dictionary) -> void:
 			var on_hit:=Callable()
 			if not tagged_slot.is_empty():
 				on_hit=host.marker_preview.burst_at.bind(to_pos,tint)
-			host.marker_preview._animate_paint(_vec(event.from),to_pos,{},tint,on_hit)
+			var prop: Node3D=host.marker_preview if shooter_slot==v.selfSlot else _actors.get(shooter_slot,{}).get("prop")
+			var start:=_vec(event.from)
+			if is_instance_valid(prop):
+				prop.recoil=1.0
+				if prop.marker.visible and prop._ray(start,prop.paint_start()).is_empty():
+					start=prop.paint_start()
+			var surface: Dictionary={}
+			if tagged_slot.is_empty() and event.has("normal"):
+				surface={"position":to_pos,"normal":_vec(event.normal)}
+			host.marker_preview._animate_paint(start,to_pos,surface,tint,on_hit)
 			if shooter_slot==v.selfSlot:
 				SFX.play(self,"pop",-7.0,1.0)
 			if not tagged_slot.is_empty():
@@ -430,7 +480,8 @@ func _apply_view(v: Dictionary) -> void:
 			var board := PackedStringArray()
 			for i in sorted_players.size():
 				var row: Dictionary = sorted_players[i]
-				board.append("%d. %s %d" % [i+1, String(row.get("alias","")), int(row.get("points",0))])
+				var nickname := "You" if row.slot == v.selfSlot else String(row.get("alias","")).left(8)
+				board.append("%s %d" % [nickname,int(row.get("points",0))])
 			status.text="Round %d / 3   •   %d:%02d   •   You: %d\n%s" % [_round,floori(seconds/60.0),seconds%60,int(owner_pose.get("points",0)),"  ·  ".join(board)]
 			paint_button.visible = not host.camera_thumbstick.visible
 		"between","finished":
