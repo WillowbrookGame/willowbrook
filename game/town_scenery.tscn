@@ -48,7 +48,7 @@
 [ext_resource type="PackedScene" path="res://game/park/green_art/oak-picnic.glb" id="41_t8fgo"]
 [ext_resource type="PackedScene" path="res://game/starlight/exterior_art/starlight-stage.glb" id="starlight_shell"]
 [ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/microphone.glb" id="48_vjshl"]
-[ext_resource type="PackedScene" path="res://game/town_assets/3dassets-notice-board/notice-board-godot.glb" id="51_hgupm"]
+[ext_resource type="PackedScene" path="res://game/world_props/hiring-kiosk.glb" id="51_hgupm"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scooter-rack/rack-godot.glb" id="52_mlixl"]
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-hatchback.glb" id="53_6mal4"]
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-sporty.glb" id="54_phws1"]
@@ -4338,48 +4338,48 @@ metadata/layout_anchor = Vector3(10, 0.02, 4)
 [node name="Park Notice Board" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art" instance=ExtResource("51_hgupm")]
 
 [node name="MountedNoticeFront" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2050002, 0.055999994)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.547, 0.059)
 
 [node name="InsetPanel" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
 
 [node name="SignArt" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront/InsetPanel" instance=ExtResource("wb_sign_notice")]
-scale = Vector3(1.44, 0.77, 0.032)
+scale = Vector3(1.464, 0.282, 0.032)
 
 [node name="Heading" type="Label3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.185, 0.026)
-pixel_size = 0.0022988506
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.026)
+pixel_size = 0.00264
 modulate = Color(1, 0.9529412, 0.8235294, 1)
 text = "NOW HIRING"
 font_size = 58
 outline_size = 3
 
 [node name="NoticeCopy" type="Label3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeFront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.137, 0.026)
-pixel_size = 0.002815534
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.766, 0.026)
+pixel_size = 0.002545
 modulate = Color(1, 0.9529412, 0.8235294, 1)
 text = "Read the job board"
 font_size = 44
 outline_size = 3
 
 [node name="MountedNoticeBack" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 1.2050002, -0.04699993)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 1.547, -0.059)
 
 [node name="InsetPanel" type="Node3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
 
 [node name="SignArt" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack/InsetPanel" instance=ExtResource("wb_sign_notice")]
-scale = Vector3(1.44, 0.77, 0.032)
+scale = Vector3(1.464, 0.282, 0.032)
 
 [node name="Heading" type="Label3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.185, 0.026)
-pixel_size = 0.0022988506
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.026)
+pixel_size = 0.00264
 modulate = Color(1, 0.9529412, 0.8235294, 1)
 text = "NOW HIRING"
 font_size = 58
 outline_size = 3
 
 [node name="NoticeCopy" type="Label3D" parent="StreetLandmarks/HiringNoticeBoard/Art/MountedNoticeBack"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.137, 0.026)
-pixel_size = 0.002815534
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.766, 0.026)
+pixel_size = 0.002545
 modulate = Color(1, 0.9529412, 0.8235294, 1)
 text = "Read the job board"
 font_size = 44
