@@ -72,6 +72,13 @@ try {
  const receipt=operation=>m=>m.type==='progress'&&m.action==='cityHall'&&m.operation===operation;
  const fake={type:'move',zone:'city_hall',x:0,y:0,z:-3,yaw:0,moving:false,grounded:true};
  await visitor.move('town');
+ // The legacy runtime's internal style helper must not be a player endpoint.
+ visitor.send({type:'style',character:'female-d',presentation:'feminine',pet:'cat'});
+ const petReply=await visitor.next({type:'progress',action:'pets',operation:'equip',id:null,requestId:'appearance-in-pet',character:'female-d'},
+  m=>m.type==='progress'&&m.action==='pets');
+ assert.equal(petReply.ok,false);
+ assert.equal(petReply.wardrobe.character,'male-a');
+ assert.equal(petReply.stars,50);
  visitor.send(fake);
  assert.equal((await visitor.change('quote','missing-lease')).ok,false);
  assert.equal((await visitor.next(enter,receipt('enter'))).ok,false);
