@@ -1,5 +1,7 @@
 extends "res://game/network/session.gd"
 ## Same-origin browser WebSocket. Never starts an ENet host or uses saved web credentials.
+signal maker_barn_snapshot(state: Dictionary)
+signal maker_barn_error(message: String)
 signal arcade_message(message: Dictionary)
 signal shared_vehicle_event(message: Dictionary)
 var _town_vehicle_state: Dictionary = {}
@@ -160,6 +162,11 @@ func _send_pose() -> void:
 	_send_packet(packet)
 
 
+func maker_barn_action(action: String, revision: int, slot: int, piece: int) -> bool:
+	if not admitted or zone != "town" or Time.get_ticks_msec() - _world_at > 3500: return false
+	return _send_packet({"type":"makerBarn","action":action,"revision":revision,"slot":slot,"piece":piece})
+
+
 func town_rides_available() -> bool:
 	return admitted and zone=="town" and _town_rides_available and Time.get_ticks_msec()-_world_at<3500
 
@@ -241,6 +248,7 @@ func _on_web_message(m: Dictionary) -> void:
 			_accept_weather(m.get("environment"))
 			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone in ["town","neighborhood"] else {}
 			if m.get("zone")=="town" and zone=="town":
+				if m.has("makerBarn"): maker_barn_snapshot.emit(m.makerBarn)
 				_town_rides_available = m.get("playground") is Dictionary
 				if _town_rides_available and is_instance_valid(_bound) and _bound.has_method("sync_town_rides"):
 					_bound.sync_town_rides(m.playground)
@@ -267,6 +275,8 @@ func _on_web_message(m: Dictionary) -> void:
 					car_id=""
 				visible.append({"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
+		"makerBarnError":
+			if admitted and zone == "town": maker_barn_error.emit(m.error)
 		"playground":
 			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("town_ride_error"):
 				_bound.town_ride_error(str(m.get("error","Could not use this spot.")))

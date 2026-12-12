@@ -49,6 +49,7 @@ import {startPaintballWorker} from './paintball_worker_preview.mjs';
 import {createPrivatePaintballMatches} from './paintball_matches_preview.mjs';
 import {createPaintballLobbies} from './paintball_lobby_preview.mjs';
 import {createPaintballRewards} from './paintball_rewards_preview.mjs';
+import {createMakerBarn} from './maker_barn.mjs';
 import {createPlayground} from './playground_preview.mjs';
 const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','reef','skatepark']);
 const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',skatepark:'At the skate park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
@@ -187,6 +188,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(!fresh||!legal)p.hideSeekInvalidDoor=true;
  }
 
+ const makerBarn=createMakerBarn();
  const playground=createPlayground({admitted});
  const paintballRewards=accounts?createPaintballRewards(accounts):null;
  const homeVisits=accounts&&enableHomeVisits===true?createHomeVisits({store:accounts,admitted,send:(p,m)=>send(p.ws,m),furnitureCatalog:(await load('public/furniture-catalog.js')).furnitureCatalog,character,homePetSpecies:p=>p?pets.homePetSpecies(p):[]}):null;
@@ -239,7 +241,8 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    const homeScene=homeVisits&&q.zone==='private'?homeVisits.snapshot(q,now):null;
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
-   send(q.ws,{type:'world',zone:q.zone,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(yards&&q.zone==='town'?{yards:yards.town()}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q)}:{})});
+   const bench=makerBarn.view(q,now,players);
+   send(q.ws,{type:'world',zone:q.zone,...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(yards&&q.zone==='town'?{yards:yards.town()}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{
@@ -559,6 +562,11 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     }
     send(ws,{type:'progress',action,ok:!error,...progress(p,now),...(error?{error}:{})});
     return;
+   }
+   if(m.type==='makerBarn'){
+    const error=playground.own(p)?'Leave the playground first':makerBarn.handle(p,m,now);
+    if(error)send(ws,{type:'makerBarnError',error});
+    return; // The next regular world tick publishes the authoritative revision.
    }
    if(m.type==='playground'){
     const result=p.vehicleSeat&&m.action==='board'?{error:'Get off the vehicle before using playground equipment.'}:playground.handle(p,m,now);
