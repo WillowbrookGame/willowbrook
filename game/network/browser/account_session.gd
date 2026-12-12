@@ -88,6 +88,12 @@ func skate_profile_id() -> int:
 var _character := AVATAR_CATALOG.DEFAULT
 var _html_gate: JavaScriptObject
 var _html_gate_open := false
+# Hold only the web login screen while the first Town snapshot is rendered.
+# Keep polling the socket and sending poses so the server can join us to Town.
+const TOWN_ENTRY_LIMIT_MS := 1500
+const TOWN_ENTRY_DRAWS := 3
+var _town_entry_deadline := 0
+var _town_snapshot_draw := -1
 var _auto_resume_active := false
 const RECONNECT_DELAYS := [500, 1000, 2000, 4000]
 var _reconnect_attempt := -1
@@ -451,6 +457,9 @@ func _process(delta: float) -> void:
 						_auth.clear()
 				_poll_browser_messages()
 	var now := Time.get_ticks_msec()
+	if _town_entry_deadline > 0 and _town_entry_ready(now, Engine.get_frames_drawn()):
+		_town_entry_deadline = 0
+		_sync_gate()
 	_sync_skate_progress(now)
 	if not _house_paint_request.is_empty() and now >= _house_paint_until:
 		_house_paint_request = ""
@@ -525,6 +534,9 @@ func _on_web_message(message: Dictionary) -> void:
 			_sync_hunt(message.progress.get("serverTime"))
 			_neighbor_context()
 			_chat_available = message.get("chatEnabled",false)
+			if _html_gate != null and _html_gate_open and zone == "town" and is_instance_valid(_bound):
+				_town_snapshot_draw = -1
+				_town_entry_deadline = Time.get_ticks_msec() + TOWN_ENTRY_LIMIT_MS
 			_sync_gate()
 			_sync_family_chat()
 			if _family_voice != null:
@@ -589,6 +601,8 @@ func _on_web_message(message: Dictionary) -> void:
 				_bound.sync_neighborhood_lots(message.get("neighborhoodLots",[]))
 			if admitted and message.get("zone")=="town":
 				_town_home_exteriors = message.get("homeExteriors",[])
+				if _town_entry_deadline > 0 and _town_snapshot_draw < 0:
+					_town_snapshot_draw = Engine.get_frames_drawn()
 			if message.get("zone") == "town" and message.get("yards") is Array and message.yards != _yard_public:
 				_yard_public = message.yards
 				yard_public_changed.emit()
@@ -1477,13 +1491,22 @@ func _refresh_menu() -> void:
 	if is_instance_valid(_cancel_login_button):
 		_cancel_login_button.visible = connecting
 
+func _town_entry_ready(now: int, draws: int) -> bool:
+	# The first world packet may still be for the private sign-in zone.
+	# Allow the real Town view, including weather and peers, to draw behind the
+	# splash. A slow or older server must never strand a player here.
+	return now >= _town_entry_deadline or (_town_snapshot_draw >= 0 and draws - _town_snapshot_draw >= TOWN_ENTRY_DRAWS)
+
 func _sync_gate() -> void:
+	if not admitted or zone != "town":
+		_town_entry_deadline = 0
 	if _html_gate != null:
-		var show := not admitted
+		var preparing := _town_entry_deadline > 0
+		var show := not admitted or preparing
 		if (show or _html_gate_open) and is_instance_valid(_bound) and _bound.has_method("set_zone_modal"):
 			_bound.call("set_zone_modal",show)
 		_html_gate_open = show
-		_html_gate.setOpen(show)
+		_html_gate.setOpen(show, preparing)
 		return
 	if not is_instance_valid(_login_panel):
 		return
@@ -1503,7 +1526,7 @@ func _input(event: InputEvent) -> void:
 	elif is_instance_valid(_employer_panel) and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 		close_employer()
 		get_viewport().set_input_as_handled()
-	elif admitted:
+	elif admitted and _town_entry_deadline == 0:
 		super._input(event)
 
 func job_memberships() -> Array:
