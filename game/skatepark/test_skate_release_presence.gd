@@ -15,9 +15,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.content_scale_size = Vector2i.ZERO
-	set_meta("willowbrook_profile",PROFILE.new("user://test_skate_presence_%d.cfg" % OS.get_process_id()))
-	var account := root.get_node("WillowbrookBrowserSession")
-	account._character = "female-b"
+	var profile := PROFILE.new("user://test_skate_presence_%d.cfg" % OS.get_process_id())
+	_check(profile.commit({"character":"female-b"}), "save the local rider selection")
+	set_meta("willowbrook_profile", profile)
 	set_meta(QUEST.ENTER,true)
 	var park := PARK.instantiate()
 	root.add_child(park)
@@ -58,6 +58,10 @@ func _run() -> void:
 		_check(notice.get_combined_minimum_size().y <= notice.size.y, "checklist text fits in its notice")
 		for button: Button in buttons:
 			_check(viewport.encloses(button.get_global_rect()), "%s stays on screen at %s" % [button.text,size])
+			for other: Button in buttons:
+				if button != other:
+					_check(not button.get_global_rect().intersects(other.get_global_rect()),
+						"%s overlaps %s at %s" % [button.text,other.text,size])
 			for other: Control in [park._touch_stick,park._look_stick,session.zone_menu_button()]:
 				_check(not button.get_global_rect().intersects(other.get_global_rect()),
 					"%s overlaps %s at %s" % [button.text,other.name,size])

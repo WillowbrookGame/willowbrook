@@ -610,7 +610,7 @@ position = Vector3(0, 0.04, 22.6)
 position = Vector3(0, 0.04, 20.8)
 
 [node name="GateNPC" type="Marker3D" parent="Arrival"]
-position = Vector3(6.2, 0.06, 17.6)
+position = Vector3(6.2, 0.06, 18.08)
 
 [node name="BoardWorkbench" type="Marker3D" parent="Arrival"]
 position = Vector3(8, 0.06, 17.3)

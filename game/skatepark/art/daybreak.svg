@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+ <defs>
+  <path id="r" d="M219 89L243 24Q256 5 269 24L293 89Z" fill="#ff8a29" stroke="#143550" stroke-width="13" stroke-linejoin="round"/>
+  <g id="fan"><use xlink:href="#r"/><use xlink:href="#r" transform="rotate(30 256 256)"/><use xlink:href="#r" transform="rotate(60 256 256)"/></g>
+  <path id="flare" d="M0 -37Q4 -5 28 0Q4 4 0 37Q-4 4 -28 0Q-4 -5 0 -37" fill="#fff9d8"/>
+ </defs>
+ <circle cx="256" cy="256" r="249" fill="#fff5da"/>
+ <circle cx="256" cy="256" r="235" fill="#163852"/>
+ <circle cx="256" cy="256" r="210" fill="#49c5af"/>
+ <use xlink:href="#fan"/><use xlink:href="#fan" transform="rotate(90 256 256)"/><use xlink:href="#fan" transform="rotate(180 256 256)"/><use xlink:href="#fan" transform="rotate(270 256 256)"/>
+ <circle cx="256" cy="256" r="176" fill="#ffa42a" stroke="#143550" stroke-width="14"/>
+ <circle cx="256" cy="243" r="155" fill="#ffce38"/>
+ <g transform="rotate(-9 256 256)" fill="#143550">
+  <path d="M62 185Q154 174 230 191L256 197L282 191Q358 174 450 185V215L431 225Q414 306 343 301Q285 299 269 236Q256 222 243 236Q227 299 169 301Q98 306 81 225L62 215Z"/>
+  <path d="M177 321Q255 360 333 313Q309 390 252 389Q198 385 177 321Z"/>
+  <path fill="#fff9d8" d="M203 340Q264 360 306 336Q276 369 217 356Z"/>
+  <path fill="#5bd2cc" d="M114 249L151 204H185L133 266ZM150 277L204 210L216 213L162 280ZM297 241L326 206H359L314 262ZM326 273L382 204H396L340 277Z"/>
+  <ellipse fill="#fa7636" cx="133" cy="320" rx="23" ry="12"/><ellipse fill="#fa7636" cx="378" cy="320" rx="23" ry="12"/>
+  <use xlink:href="#flare" x="402" y="196"/><use xlink:href="#flare" transform="translate(180 146) scale(.64)"/>
+ </g>
+</svg>

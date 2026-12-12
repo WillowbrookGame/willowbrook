@@ -30,28 +30,31 @@ func setup(host: Node3D) -> void:
 	npc = arrival.get_node("GateNPC")
 	bench = arrival.get_node("WorkbenchProp")
 	exit = arrival.get_node("TownReturn")
-	var figure := AVATARS.instantiate_neighbor("riley","male-b")
-	figure.scale = Vector3.ONE * 2.8
-	npc.add_child(figure)
-	var animation := AVATARS.animator(figure)
-	if animation != null and animation.has_animation("idle"):
-		animation.play("idle")
-	_sign(npc,"Riley",2.13)
-	_sign(bench,"Skate Workbench",1.48)
-	_sign(exit,"Back to Town",1.4)
+	place_riley(npc)
 	display = DISPLAY.instantiate()
 	bench.add_child(display)
 	_refresh()
 
-func _sign(at: Node3D, label: String, height: float) -> void:
-	var text := Label3D.new()
-	text.text = label
-	text.font_size = 45
-	text.pixel_size = 0.005
-	text.outline_size = 9
-	text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	text.position.y = height
-	at.add_child(text)
+static func place_riley(marker: Node3D) -> void:
+	var figure := AVATARS.instantiate_neighbor("riley", "male-b")
+	figure.name = "Riley"
+	figure.scale = Vector3.ONE * 2.8
+	figure.rotation.y = -0.72
+	marker.add_child(figure)
+	var animation := AVATARS.animator(figure)
+	if animation != null and animation.has_animation("idle"):
+		animation.play("idle")
+	var tag := Label3D.new()
+	tag.text = "Riley"
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.position.y = 2.13
+	tag.name = "NameTag"
+	tag.font_size = 54
+	tag.pixel_size = 0.0045
+	tag.outline_size = 11
+	tag.outline_modulate = Color("#193952")
+	tag.visibility_range_end = 17.0
+	marker.add_child(tag)
 
 func _setup_checklist_notice() -> void:
 	checklist_notice.name = "PermitChecklistNotice"
