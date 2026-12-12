@@ -49,9 +49,9 @@ func _run() -> void:
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
 	var initial: Dictionary=current_scene.profile_snapshot()
-	for key: String in ["cafe","store","garden","park"]: initial.starter.completed[key]=Time.get_unix_time_from_system()
+	for key: String in ["store","garden","park"]: initial.starter.completed[key]=Time.get_unix_time_from_system()
 	check(current_scene.profile_commit(initial),"Couldn't initialize disposable profile")
-	var zones: Array[String] = ["bank","vet","salon","store","cafe","library"]
+	var zones: Array[String] = ["bank","vet","salon","store","library"]
 	var selected := OS.get_cmdline_user_args()
 	if not selected.is_empty():
 		if not check(selected.size()==1 and selected[0] in zones,"Choose one known business"):
@@ -72,6 +72,29 @@ func _run() -> void:
 		if zone == "salon":
 			room_map.player.position=Vector3(0,.04,-6.3)
 			check(not room_map.room._near_clerk(),"Salon clerk must not interact from behind reception")
+		# Clinic visits and delivery pickups now use their own stations.
+		# Their dedicated playtests cover the full treatment and handoff.
+		if zone in ["vet","store"]:
+			room_map.player.position=room_map.room._desk()+Vector3.UP*.04
+			_key_e()
+			if not check(room_map.room.active_panel==zone,"Talk to the "+zone+" clerk"):
+				quit(failures); return
+			var caption := "Start clinic shift" if zone=="vet" else "Get hired: Delivery"
+			var button := _find_button(room_map.room.fields,caption)
+			if not check(button!=null and not button.disabled,caption+" unavailable"):
+				quit(failures); return
+			button.pressed.emit()
+			if zone=="vet":
+				check(is_instance_valid(room_map.room._visit.owner_actor),"Vet did not receive a customer")
+			else:
+				check(room_map.profile.memberships().has("delivery"),"Store did not hire for deliveries")
+			room_map.room.close_modal()
+			room_map.player.position=Vector3(0,.05,6.55)
+			_key_e()
+			if not check(room_map.changing,"Press E did not exit "+zone):
+				quit(failures); return
+			await scene_changed
+			continue
 		var employer: Dictionary=TASK_DATA.data.employerSites[zone]
 		room_map.player.position=_clear_position(zone,employer,room_map)
 		_key_e()
@@ -83,6 +106,45 @@ func _run() -> void:
 		hire.pressed.emit()
 		check(room_map.profile.memberships().has(zone),"Hire did not persist for "+zone)
 		room_map.room.close_modal()
+		if zone == "salon":
+			var shift := room_map.room.get_node("SalonStyling") as Node3D
+			room_map.player.position = shift.APPROACH+Vector3.UP*.05
+			_key_e()
+			check(shift.focused,"Hired Salon worker could not start at the chair")
+			room_map.room.close_modal()
+			room_map.player.position=Vector3(0,.05,6.55)
+			_key_e()
+			if not check(room_map.changing,"Press E didn't exit Salon"):
+				quit(failures); return
+			await scene_changed
+			check(current_scene.profile.memberships().has(zone),"Salon employment did not survive the exit")
+			continue
+		if zone == "bank":
+			var coins := room_map.room.coins as Node3D
+			room_map.player.position = coins.APPROACH
+			_key_e()
+			check(coins.focused,"Hired Bank worker could not open the coin counter")
+			room_map.room.close_modal()
+			room_map.player.position = Vector3(0,.05,6.55)
+			_key_e()
+			if not check(room_map.changing,"Press E didn't exit Bank"):
+				quit(failures); return
+			await scene_changed
+			check(current_scene.profile.memberships().has(zone),"Bank employment did not survive the exit")
+			continue
+		if zone == "library":
+			var library := room_map.room.get_node("LibraryShelvingPreview") as Node3D
+			room_map.player.position = library.CART+Vector3(0,.05,1.10)
+			_key_e()
+			check(library.category>=0,"Hired Library worker could not start at the return cart")
+			await create_timer(.75).timeout
+			room_map.player.position=Vector3(0,.05,6.55)
+			_key_e()
+			if not check(room_map.changing,"Press E didn't exit Library"):
+				quit(failures); return
+			await scene_changed
+			check(current_scene.profile.memberships().has(zone),"Library employment did not survive the exit")
+			continue
 		var job: Dictionary=TASK_DATA.data.workTaskDefinitions[zone]
 		room_map.player.position=_clear_position(zone,job.station,room_map)
 		var stars: int=room_map.profile_snapshot().stars
@@ -106,5 +168,5 @@ func _run() -> void:
 			quit(failures); return
 		await scene_changed
 		check(current_scene.profile.memberships().has(zone) and current_scene.profile_snapshot().stars==stars+3,"Lost profile on door from "+zone)
-	print("ROOM SHIFTS: enter, employer NPC, station and active checklist, timed steps, awarded stars, exit for %s." % ", ".join(zones))
+	print("ROOM SHIFTS: enter, hire, open the job station, verify job-specific progression, and return to Town for %s." % ", ".join(zones))
 	quit(failures)

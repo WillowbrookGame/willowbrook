@@ -1,0 +1,15 @@
+# Opt-in game-side wiring only. Run your own LiveKit relay separately.
+services:
+  willowbrook:
+    environment:
+      WILLOWBROOK_VOICE_POLICY: /run/willowbrook-voice/policy.json
+      WILLOWBROOK_VOICE_SECRET_FILE: /run/willowbrook-voice/relay-secret
+      WILLOWBROOK_VOICE_URL: "${WILLOWBROOK_VOICE_URL:?Set your own LiveKit WSS origin}"
+      WILLOWBROOK_VOICE_KEY: "${WILLOWBROOK_VOICE_KEY:?Set your own LiveKit key ID}"
+    volumes:
+      - type: bind
+        source: "${WILLOWBROOK_VOICE_CONFIG_DIR:?Set an absolute private voice settings directory}"
+        target: /run/willowbrook-voice
+        read_only: true
+        bind:
+          create_host_path: false

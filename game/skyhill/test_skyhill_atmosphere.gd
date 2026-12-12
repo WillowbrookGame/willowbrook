@@ -75,6 +75,8 @@ func _run() -> void:
 	verify(atmosphere._silenced, "Still silent until the player resumes")
 	level._action()
 	verify(not atmosphere._silenced, "Resume re-enables effects")
+	var lift: AudioStreamWAV = level._make_lift_cue()
+	verify(lift.data.size() == int(lift.mix_rate * .34) * 2 and lift.data.count(0) < lift.data.size() / 2, "Lift chime has a bounded audible waveform")
 	var wind: AudioStreamWAV = atmosphere._make_sound("wind", 2.4)
 	var nonzero := false
 	for i in range(0, wind.data.size(), 2):
@@ -88,8 +90,11 @@ func _run() -> void:
 	atmosphere._streams["launch"] = atmosphere._make_sound("launch", .54)
 	atmosphere.wind.stream = wind
 	atmosphere.wind.play()
+	# Give the mixer a buffer before each change of stream.
+	await create_timer(.08).timeout
 	verify(atmosphere.wind.playing, "Wind is active before the test crash")
 	level._crash(level.flight.position, "Hard landing test")
+	await create_timer(.08).timeout
 	verify(atmosphere.cue.stream == crash and is_equal_approx(atmosphere.cue.volume_db, -7.0) and not atmosphere.wind.playing, "Crash uses an audible, separately mixed impact cue")
 	var attack_energy := 0.0
 	var tail_energy := 0.0
@@ -100,10 +105,13 @@ func _run() -> void:
 	verify(sqrt(attack_energy / samples) > .15 and tail_energy < attack_energy * .01, "Impact has a distinct attack and a soft fade")
 	level._on_deck()
 	level._launch()
+	await create_timer(.08).timeout
 	verify(is_equal_approx(atmosphere.cue.volume_db, -15.0), "The louder impact gain does not carry over to later cues")
 	atmosphere.reset_flight()
 	await process_frame
 	level.free()
+	# Let the audio mixer release the explicitly played test streams before exit.
+	await create_timer(.25).timeout
 	if errors == 0:
 		print("PASS Skyhill atmosphere: birds move and flap above terrain, cloth keeps pole still, trails expire, pause, audio loop, and isolated impact cue")
 	quit(int(errors > 0))

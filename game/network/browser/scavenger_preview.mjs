@@ -1,11 +1,11 @@
 
+import {atCityHallCounter} from './city_hall.mjs';
 import {createPreviewHuntTrophy} from './hunt_trophy_preview.mjs';
 import {randomBytes,randomInt} from 'node:crypto';
 
 const eligible=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library']);
 const runPattern=/^[a-f0-9]{24}$/;
 const requestPattern=/^[A-Za-z0-9_-]{8,64}$/;
-const mayor={zone:'town',x:24,z:-26,radius:1.7};
 const blank=()=>({version:1,runId:null,startedAt:null,completedAt:null,elapsedMs:null,bestMs:null,bestAt:null,trophyAwarded:false,collected:[],placements:[],starts:[]});
 const at=(p,spot,now)=>p.zone===spot.zone&&p.grounded&&Math.abs(p.y)<2&&p.updated>0&&now-p.updated<=1800&&Math.hypot(p.x-spot.x,p.z-spot.z)<=spot.radius;
 
@@ -55,7 +55,7 @@ export function createPreviewHunt({store,catalog,spots,random=randomInt}){
   if(!Number.isSafeInteger(now)||now<0)return {error:'Hunt clock changed; please try again.'};
   const p=peer.profile,s=state(p);
   if(m.operation==='start'){
-   if(!at(peer,mayor,now))return {error:'Talk to the Mayor in the park to start the treasure hunt.'};
+   if(!atCityHallCounter(peer,now))return {error:'Talk to the Mayor at City Hall to start the treasure hunt.'};
    if(Object.keys(m).some(k=>!['type','action','operation','requestId','runId'].includes(k))||typeof m.requestId!=='string'||!requestPattern.test(m.requestId))return {error:'Please retry starting the hunt.'};
    const prior=m.runId??null;
    if(prior!==null&&(typeof prior!=='string'||!runPattern.test(prior)))return {error:'This hunt changed; talk to the Mayor again.'};
@@ -70,7 +70,7 @@ export function createPreviewHunt({store,catalog,spots,random=randomInt}){
    return {text:'Find the eight treasures around Willowbrook.'};
   }
   if(m.operation!=='collect'||Object.keys(m).some(k=>!['type','action','operation','runId','item'].includes(k)))return {error:'Choose a treasure hunt action.'};
-  if(s.startedAt===null||!s.runId)return {error:'Ask the Mayor in the park about the treasure hunt first.'};
+  if(s.startedAt===null||!s.runId)return {error:'Ask the Mayor at City Hall about the treasure hunt first.'};
   if(typeof m.runId!=='string'||m.runId!==s.runId)return {error:'This treasure belongs to a different hunt.'};
   const assigned=s.placements.find(row=>row.id===m.item),spot=spotFor.get(assigned?.spotId);
   if(!spot||!at(peer,spot,now))return {error:'Walk closer to this treasure.'};

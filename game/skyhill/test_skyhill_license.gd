@@ -29,6 +29,49 @@ func launch(scene: Node3D) -> void:
 	scene.walker.global_position = scene.walker.mount.global_position
 	scene._action()
 
+func check_free_flight(scene: Node3D) -> void:
+	# Walk up without taking a lesson. The first few flight steps still cross
+	# the boards that support the parked glider.
+	scene.walker.global_position = scene.walker.mount.global_position
+	scene._refresh_deck_hud()
+	await process_frame
+	await process_frame
+	var panel := scene.get_node("HUD/Top") as Control
+	check(scene.prompt.get_line_count() >= 2 and panel.get_global_rect().encloses(scene.prompt.get_global_rect()), "Launch hints wrap inside the compact panel")
+	check(root.get_visible_rect().encloses(panel.get_global_rect().grow(12)), "The full prompt background fits the viewport")
+	scene._action()
+	for i in 60:
+		scene.step_flight(DT, 0.0)
+	check(scene.state == scene.State.FLYING and scene.flight.position.z < scene.launch.global_position.z - 15.0, "Free flight must clear the deck before a landing is possible")
+	check(not scene.walker.visible and scene.get_node("Glider/RiderAnchor").is_visible_in_tree(), "Only the flying pilot is visible after launch")
+	for i in 720:
+		if scene.state == scene.State.DECK:
+			break
+		scene.step_flight(DT, 0.0)
+	check(scene.state == scene.State.DECK and scene.walker.visible and scene.in_meadow(scene.walker.global_position), "Straight free flight ends on foot in the meadow")
+	check(not scene.get_node("Glider/RiderAnchor").visible and not scene.get_node("Glider/Harness").visible, "Dismount clears both the pilot and sling")
+	scene.walker.global_position = scene._instructor.actor.global_position
+	scene._action()
+	check(scene._instructor.panel.visible and not panel.visible, "Instructor dialogue replaces the flight hints")
+	check(scene.glider.visible and scene.glider.global_position.is_equal_approx(scene.launch.global_position), "The instructor offers a parked glider at the launch point")
+	check(scene.walker.visible and not scene.get_node("Glider/RiderAnchor").is_visible_in_tree(), "Talking to the instructor cannot restore a second pilot")
+	scene._leave_instructor()
+	check(panel.visible, "Flight hints return when the instructor closes")
+	scene._on_deck()
+	# The launch surface is still a valid place to land on a later approach.
+	launch(scene)
+	for i in 45:
+		scene.step_flight(DT, 0.4, -1.0)
+	check(scene.state == scene.State.FLYING, "Taking off with steering and dive input clears the deck")
+	scene.flight.reset(scene.launch.global_position + Vector3(0, .15, 4), 0.0)
+	for i in 120:
+		if scene.state == scene.State.DECK:
+			break
+		scene.step_flight(DT, 0.0)
+	check(scene.state == scene.State.DECK and not scene._personal_walk, "Returning to the platform restores deck walking")
+	check(not scene.get_node("Glider/RiderAnchor").visible and scene.walker.visible, "No extra rider after returning to the deck")
+	scene._on_deck()
+
 func land(scene: Node3D, offset := 0.0) -> void:
 	scene.flight.heading = 0.0
 	scene.flight.speed = 10.0
@@ -212,6 +255,7 @@ func run() -> void:
 		quit(maxi(errors, 1))
 		return
 	var celebration = scene._celebration
+	check(celebration.jointed and celebration.grip_bone == celebration.skeleton.find_bone("wrist-right"), "The license uses the pilot's wrist")
 	var first_y: float = celebration.card.global_position.y
 	for frame in 104:
 		scene._process(DT)
@@ -238,6 +282,7 @@ func run() -> void:
 	profile.commit(owned)
 	set_meta("willowbrook_profile",profile)
 	scene._on_deck()
+	await check_free_flight(scene)
 	launch(scene)
 	check(scene.state == scene.State.FLYING and scene._attempt_lesson == -1 and scene.goals.active_route == -2, "A reloaded license allows unrestricted launch without talking to the instructor")
 	check(not scene.goals.routes[0][0].visible and not scene.goals.routes[1][0].visible and not scene.landing_target.visible, "Free flight hides both ring courses and the bullseye")
@@ -258,4 +303,6 @@ func run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(item))
 	if errors == 0:
 		print("PASS: launch gate, all three tests, retry/next, reload, one-time license raise")
+	scene.queue_free()
+	await create_timer(.25).timeout
 	quit(errors)

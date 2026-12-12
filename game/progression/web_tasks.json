@@ -18,37 +18,10 @@
       "durationMs": 8000,
       "cooldownMs": 60000
     },
-    "vet": {
-      "x": -18,
-      "z": -49,
-      "business": "vet",
-      "route": false,
-      "reward": 3,
-      "durationMs": 8000,
-      "cooldownMs": 60000
-    },
     "salon": {
       "x": 18,
       "z": -49,
       "business": "salon",
-      "route": false,
-      "reward": 3,
-      "durationMs": 8000,
-      "cooldownMs": 60000
-    },
-    "cafe": {
-      "x": 16,
-      "z": 24,
-      "business": "cafe",
-      "route": false,
-      "reward": 3,
-      "durationMs": 8000,
-      "cooldownMs": 60000
-    },
-    "store": {
-      "x": -16,
-      "z": 24,
-      "business": "store",
       "route": false,
       "reward": 3,
       "durationMs": 8000,
@@ -113,52 +86,8 @@
       "reward": 10
     }
   ],
+  "nurseryPotting": {"x":-23,"frontZ":48.93,"backZ":50.4,"halfWidth":1.60,"steps":4,"reward":1},
   "workTaskDefinitions": {
-    "vet": {
-      "title": "Pet care shift",
-      "station": {
-        "id": "work-start-vet",
-        "label": "Collect the pet-care kit",
-        "x": -21,
-        "z": -45,
-        "radius": 1.8,
-        "interiorBusiness": "vet",
-        "durationMs": 0,
-        "kind": "care-kit"
-      },
-      "tasks": [
-        {
-          "id": "brush-kit",
-          "label": "Pick up the soft brush",
-          "x": -21,
-          "z": -47,
-          "radius": 1.8,
-          "interiorBusiness": "vet",
-          "durationMs": 2000,
-          "kind": "brush"
-        },
-        {
-          "id": "comfort-pet",
-          "label": "Gently brush the waiting puppy",
-          "x": -15,
-          "z": -47,
-          "radius": 1.8,
-          "interiorBusiness": "vet",
-          "durationMs": 2000,
-          "kind": "dog"
-        },
-        {
-          "id": "fresh-water",
-          "label": "Fill the puppy water bowl",
-          "x": -13,
-          "z": -44.5,
-          "radius": 1.8,
-          "interiorBusiness": "vet",
-          "durationMs": 2000,
-          "kind": "bowl"
-        }
-      ]
-    },
     "salon": {
       "title": "Salon styling shift",
       "station": {
@@ -211,96 +140,6 @@
           "interiorBusiness": "salon",
           "durationMs": 2000,
           "kind": "customer"
-        }
-      ]
-    },
-    "cafe": {
-      "title": "Cafe order shift",
-      "station": {
-        "id": "work-start-cafe",
-        "label": "Collect the cafe order tray",
-        "x": 16,
-        "z": 27.5,
-        "radius": 1.8,
-        "interiorBusiness": "cafe",
-        "durationMs": 0,
-        "kind": "tray"
-      },
-      "tasks": [
-        {
-          "id": "collect-plate",
-          "label": "Collect a clean plate",
-          "x": 14,
-          "z": 20.8,
-          "radius": 1.8,
-          "interiorBusiness": "cafe",
-          "durationMs": 2000,
-          "kind": "plate"
-        },
-        {
-          "id": "add-muffin",
-          "label": "Put a muffin on the plate",
-          "x": 18,
-          "z": 20.8,
-          "radius": 1.8,
-          "interiorBusiness": "cafe",
-          "durationMs": 2000,
-          "kind": "muffin"
-        },
-        {
-          "id": "serve-order",
-          "label": "Serve the order at the window table",
-          "x": 18.7,
-          "z": 27.6,
-          "radius": 1.8,
-          "interiorBusiness": "cafe",
-          "durationMs": 2000,
-          "kind": "tray"
-        }
-      ]
-    },
-    "store": {
-      "title": "Store stocking shift",
-      "station": {
-        "id": "work-start-store",
-        "label": "Pick up the stock checklist",
-        "x": -16,
-        "z": 26,
-        "radius": 1.8,
-        "interiorBusiness": "store",
-        "durationMs": 0,
-        "kind": "clipboard"
-      },
-      "tasks": [
-        {
-          "id": "collect-stock",
-          "label": "Collect a stock box",
-          "x": -13,
-          "z": 24,
-          "radius": 1.8,
-          "interiorBusiness": "store",
-          "durationMs": 2000,
-          "kind": "package"
-        },
-        {
-          "id": "fill-shelf",
-          "label": "Arrange the stock on the shelf",
-          "x": -19,
-          "z": 24,
-          "radius": 1.8,
-          "interiorBusiness": "store",
-          "durationMs": 2000,
-          "kind": "package"
-        },
-        {
-          "id": "check-stock",
-          "label": "Check the completed stock list",
-          "x": -16,
-          "z": 22.6,
-          "radius": 1.8,
-          "interiorBusiness": "store",
-          "durationMs": 2000,
-          "kind": "clipboard"
         }
       ]
     },
@@ -449,7 +288,7 @@
         },
         {
           "id": "recycle-litter",
-          "label": "Sort the litter into the recycling bin",
+          "label": "Put the litter in the recycling bin by the bench",
           "x": 20,
           "z": -27,
           "radius": 1.8,
@@ -671,58 +510,6 @@
     "interiorBusiness": "store"
   },
   "starterQuests": {
-    "cafe": {
-      "id": "cafe",
-      "label": "Serve a cafe snack",
-      "reward": 1,
-      "cooldownMs": 60000,
-      "steps": [
-        {
-          "id": "collect",
-          "label": "Collect a snack tray",
-          "x": 16,
-          "z": 20.6,
-          "interiorBusiness": "cafe",
-          "radius": 1.7,
-          "durationMs": 2000
-        },
-        {
-          "id": "serve",
-          "label": "Serve the snack",
-          "x": 18.5,
-          "z": 23.5,
-          "interiorBusiness": "cafe",
-          "radius": 1.7,
-          "durationMs": 2000
-        }
-      ]
-    },
-    "store": {
-      "id": "store",
-      "label": "Stock the town store",
-      "reward": 1,
-      "cooldownMs": 60000,
-      "steps": [
-        {
-          "id": "collect",
-          "label": "Collect a stock box",
-          "x": -13,
-          "z": 26,
-          "interiorBusiness": "store",
-          "radius": 1.7,
-          "durationMs": 2000
-        },
-        {
-          "id": "stock",
-          "label": "Stock the shelf",
-          "x": -12.3,
-          "z": 23.5,
-          "interiorBusiness": "store",
-          "radius": 1.7,
-          "durationMs": 2000
-        }
-      ]
-    },
     "park": {
       "id": "park",
       "label": "Tidy the park",
@@ -740,9 +527,9 @@
         },
         {
           "id": "recycle",
-          "label": "Put it in the recycling bin",
-          "x": 21,
-          "z": -24,
+          "label": "Put it in the recycling bin by the bench",
+          "x": 20,
+          "z": -27,
           "interiorBusiness": null,
           "radius": 1.7,
           "durationMs": 2000
@@ -785,14 +572,6 @@
       "interiorBusiness": "bank",
       "radius": 1.7
     },
-    "vet": {
-      "id": "vet",
-      "label": "Veterinarian",
-      "x": -18,
-      "z": -47.8,
-      "interiorBusiness": "vet",
-      "radius": 1.7
-    },
     "library": {
       "id": "library",
       "label": "Librarian",
@@ -807,14 +586,6 @@
       "x": -16,
       "z": 22.2,
       "interiorBusiness": "store",
-      "radius": 1.7
-    },
-    "cafe": {
-      "id": "cafe",
-      "label": "Cafe host",
-      "x": 20.5,
-      "z": 20.3,
-      "interiorBusiness": "cafe",
       "radius": 1.7
     },
     "salon": {
@@ -835,11 +606,11 @@
     },
     "park": {
       "id": "park",
-      "label": "Mayor",
-      "x": 24,
-      "z": -26,
-      "interiorBusiness": null,
-      "radius": 1.7
+      "label": "Mayor at City Hall",
+      "x": 0,
+      "z": -3.35,
+      "interiorBusiness": "city_hall",
+      "radius": 2.1
     },
     "singing": {
       "id": "singing",
@@ -852,11 +623,8 @@
   },
   "jobEmployer": {
     "delivery": "store",
-    "store": "store",
     "bank": "bank",
-    "vet": "vet",
     "library": "library",
-    "cafe": "cafe",
     "salon": "salon",
     "nursery": "nursery",
     "park": "park",

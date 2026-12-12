@@ -1,12 +1,40 @@
 extends "res://game/interiors/room.gd"
 
+const NEIGHBORHOOD_NAMES := preload("res://game/home/neighborhood/neighborhood_names.gd")
+
 const BANK_LAYOUT := preload("res://game/bank/room_layout.tscn")
+const COINS := preload("res://game/bank/coin_preview.gd")
+const COIN_PROMPT := "Work the coin table"
+var coins: COINS
 const CLERK_PROMPT := "Talk to the teller"
 var _bank_request_until := 0
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
+	# The existing boom can extend normally once it has cleared the entry door.
+	room_host.camera_tight = true
 	var account := _account()
+	if not OS.has_feature("web") or (account != null and account.bank_coin_work_available()):
+		if is_instance_valid(job_art):
+			if is_instance_valid(job_art.panel): job_art.panel.queue_free()
+			job_art.queue_free()
+			job_art = null
+		var old := art.get_node("JobStations")
+		var bench := old.get_node("StationWorkStartBank") as Node3D
+		bench.reparent(art)
+		for child in bench.get_children():
+			if child is MeshInstance3D: child.queue_free()
+		old.queue_free()
+		var cabinet := bench.get_node("TableBody") as StaticBody3D
+		var hit := cabinet.get_node("TableCollision") as CollisionShape3D
+		var bounds := BoxShape3D.new()
+		bounds.size = Vector3(1.23,.65,.86)
+		hit.shape = bounds
+		cabinet.position.y = .325
+		coins = COINS.new()
+		coins.name = "CoinWork"
+		bench.add_child(coins)
+		coins.setup(self,account if OS.has_feature("web") else null)
 	if account!=null and account.has_signal("pet_result") and account.has_signal("bank_result"):
 		account.bank_result.connect(_bank_result)
 
@@ -28,7 +56,29 @@ func _publishes_sitting() -> bool:
 func _clerk_prompt() -> String:
 	return CLERK_PROMPT
 
+func interaction_prompt() -> String:
+	if is_instance_valid(coins) and not is_modal_open() and not seated and not _near_exit():
+		if coins.near(): return COIN_PROMPT
+		var default_prompt := super.interaction_prompt()
+		if default_prompt in ["Sit down","Lie down",CLERK_PROMPT]: return default_prompt
+		return CLERK_PROMPT if _near_clerk() else ""
+	return super.interaction_prompt()
+
+func is_modal_open() -> bool:
+	return (is_instance_valid(coins) and coins.focused) or super.is_modal_open()
+
+func close_modal() -> void:
+	if is_instance_valid(coins) and coins.focused:
+		coins.close()
+	else: super.close_modal()
+
+func handle_bank_coin_input(event: InputEvent) -> bool:
+	return is_instance_valid(coins) and coins.handle(event)
+
 func _interact_room_specific(prompt: String) -> bool:
+	if prompt == COIN_PROMPT and is_instance_valid(coins):
+		coins.open()
+		return true
 	if prompt != CLERK_PROMPT: return false
 	_bank_menu()
 	return true
@@ -41,7 +91,7 @@ func _before_close_panel() -> void:
 	if active_panel == "bank": feedback("Have a nice day!")
 
 func _on_room_service_success(action: String, operation: String) -> void:
-	if active_panel=="bank" and action=="housing" and operation=="claim": _bank_menu(false)
+	if active_panel=="bank" and action=="housing" and operation in ["claim","claimNeighborhood"]: _bank_menu(false)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player) or not is_instance_valid(host): return
@@ -118,9 +168,19 @@ func _online_bank(reset: bool,account: Node) -> void:
 	_label("You have %d saved stars." % account.saved_stars())
 	_hire_button("bank")
 	var home: Dictionary = account.saved_home()
+	var address: Dictionary = home.get("address",{})
+	var block_count: int = account.neighborhood_count()
+	if block_count > 0:
+		var blocks := OptionButton.new()
+		for i in range(block_count): blocks.add_item(NEIGHBORHOOD_NAMES.name_for(i),i)
+		fields.add_child(blocks)
+		var owned_block := int(address.get("block",-1))
+		if owned_block>=0 and owned_block<block_count: blocks.select(owned_block)
+		_button("Visit neighborhood",func(): host.go_to_neighborhood(blocks.get_selected_id()))
 	if not home.is_empty():
 		var mortgage: Dictionary = account.saved_mortgage()
-		_label("You own plot %d (%s)." % [int(home.plot)+1,str(home.variant).capitalize()])
+		var where := "plot %d" % (int(home.plot)+1) if address.is_empty() else "%s, Lot %d" % [NEIGHBORHOOD_NAMES.name_for(int(address.block)),int(address.lot)+1]
+		_label("You own %s (%s)." % [where,str(home.variant).capitalize()])
 		if mortgage.is_empty():
 			_label("No current mortgage information is available.")
 			return
@@ -157,8 +217,14 @@ func _online_bank(reset: bool,account: Node) -> void:
 		if not bool(row.available): continue
 		plots.add_item("Plot %d" % (int(row.plot)+1),int(row.plot))
 	fields.add_child(plots)
+	plots.visible = plots.item_count>0
 	var eligible: bool = account.eligible_for_home()
 	if not eligible: _label("Get hired for a regular job to qualify for a starter home.")
+	if plots.item_count==0 and account.neighborhood_available():
+		_label("Town is full. The next open neighborhood lot is available.")
+		var neighborhood_claim := _button("Apply for a neighborhood home",func(): _online_pet_action("housing","claimNeighborhood",null))
+		neighborhood_claim.disabled = not eligible
+		return
 	if plots.item_count==0: _label("No starter plots are available.")
 	var claim := _button("Apply for starter home",func(): _online_pet_action("housing","claim",plots.get_selected_id()))
 	claim.disabled = not eligible or plots.item_count==0

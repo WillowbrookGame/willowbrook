@@ -52,6 +52,8 @@ func _run() -> void:
 	session.paintball_packet.emit({"type":"paintballMatch", "action":"ready", "epoch":epoch, "ok":true, "view":state})
 	if not _require(online.is_playing() and online._actors.size() == 1 and online._actors["b"].node.get_meta("avatar_id","") == "robot" and not arena._consume_zone_input(space), "Playing view renders a remote peer with its avatar and enables keyboard input"):
 		return
+	if not _require(online._actors["b"].node.get_meta("player_look","") == "Kai", "Robot accounts appear as Kai"):
+		return
 	# Verify online tag hitmarker and visor paint splat events.
 	state.events = [
 		{"eid":1, "kind":"paint", "slot":"a", "tagged":"b", "immuneMs":2200, "from":[0,1,7], "to":[2,1,7]},

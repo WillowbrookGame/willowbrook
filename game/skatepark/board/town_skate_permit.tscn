@@ -1,0 +1,47 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="paper"]
+albedo_color = Color(0.98, 0.92, 0.73, 1)
+roughness = 0.94
+
+[sub_resource type="BoxMesh" id="card"]
+material = SubResource("paper")
+size = Vector3(0.45, 0.3, 0.022)
+
+[sub_resource type="StandardMaterial3D" id="ink"]
+albedo_color = Color(0.08, 0.38, 0.37, 1)
+shading_mode = 0
+
+[sub_resource type="BoxMesh" id="band"]
+material = SubResource("ink")
+size = Vector3(0.41000000000000003, 0.017, 0.004)
+
+[node name="AwardDocument" type="Node3D"]
+
+[node name="Paper" type="MeshInstance3D" parent="."]
+mesh = SubResource("card")
+
+[node name="UpperRule" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.11499999999999999, 0.012)
+mesh = SubResource("band")
+
+[node name="LowerRule" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.11499999999999999, 0.012)
+mesh = SubResource("band")
+
+[node name="Heading" type="Label3D" parent="."]
+position = Vector3(0, 0.048, 0.014)
+text = "TOWN SKATE"
+font_size = 44
+pixel_size = 0.00138
+outline_size = 0
+modulate = Color(0.08, 0.38, 0.37, 1)
+no_depth_test = false
+
+[node name="Subtitle" type="Label3D" parent="."]
+position = Vector3(0, -0.049, 0.014)
+text = "PERMIT"
+font_size = 30
+pixel_size = 0.00125
+outline_size = 0
+modulate = Color(0.1, 0.14, 0.19, 1)

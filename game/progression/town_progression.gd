@@ -5,6 +5,8 @@ const BOARD_RADIUS := 4.5
 const TASK_COLOR := Color("#fac557")
 const FIT = preload("res://game/hud_fit.gd")
 const PARK_ART = preload("res://game/progression/park_cleanup_art.gd")
+const GARDEN := preload("res://game/town_assets/willowbrook-community-garden/garden_watering.gd")
+var garden: GARDEN
 
 var _host: Node3D
 var _player: CharacterBody3D
@@ -45,6 +47,10 @@ func setup(host: Node3D, player: CharacterBody3D, hud: CanvasLayer) -> void:
 	_neighbors = host.get_node_or_null("TownLayout/TownNpcs")
 	_create_hud(hud)
 	_create_marker()
+	garden = GARDEN.new()
+	garden.name = "GardenWatering"
+	add_child(garden)
+	garden.setup(host)
 	_sync_marker()
 
 
@@ -55,10 +61,15 @@ func _account() -> Node:
 func interaction_prompt() -> String:
 	if is_modal_open():
 		return ""
+	if garden.owns_input():
+		return garden.prompt()
 	var account := _account()
 	var offer: Dictionary = account.job_offer(false) if account != null else {}
 	var task: String = String(offer.get("label","")) if account != null else _profile.prompt("town",_player.position,true)
 	if not task.is_empty():
+		var delivery: Node3D = _host.get_node_or_null("DeliveryPresentation")
+		if is_instance_valid(delivery) and delivery.near_library() and delivery.stage() == "library":
+			return "Hand parcel to the librarian"
 		return task
 	var distance := Vector2(_player.position.x-BOARD.x,_player.position.z-BOARD.z).length()
 	if distance <= BOARD_RADIUS:
@@ -70,13 +81,20 @@ func interact() -> bool:
 	var prompt := interaction_prompt()
 	if prompt.is_empty():
 		return false
+	if garden.owns_input():
+		_show_result(garden.interact())
+		_sync_marker()
+		return true
 	if prompt == "Read the job board":
 		_open_board(false)
-	elif _account() != null:
-		_account().interact_job(_account().job_offer(false))
 	else:
-		_show_result(_profile.perform("town",_player.position,-1.0,true))
-		_sync_marker()
+		var delivery: Node3D = _host.get_node_or_null("DeliveryPresentation")
+		if is_instance_valid(delivery): delivery.request_handoff()
+		if _account() != null:
+			_account().interact_job(_account().job_offer(false))
+		else:
+			_show_result(_profile.perform("town",_player.position,-1.0,true))
+			_sync_marker()
 	return true
 
 
@@ -133,6 +151,10 @@ func tick(delta: float) -> void:
 func controller_panel() -> Control:
 	return _overlay
 
+func present_garden(delta: float) -> void:
+	if is_instance_valid(garden): garden.tick(delta)
+
+
 func is_modal_open() -> bool:
 	return is_instance_valid(_overlay) and _overlay.visible
 
@@ -170,15 +192,14 @@ func _sync_marker() -> void:
 			_activity_ui.setTown(str(get_instance_id()),flags[0],flags[1],flags[2])
 	else:
 		_checklist_button.visible = no_modal and has_tasks
-	var account := get_node_or_null("/root/WillowbrookBrowserSession")
-	if OS.has_feature("web") and account != null and account.has_method("garden_approach") and account.garden_approach():
-		_marker.hide()
-		return
+	var garden_marker := garden.marker()
+	if not garden_marker.is_empty():
+		marker = garden_marker
 	# The original gives the destination name, not an arrow, for parcel shifts.
 	if marker.is_empty() and not status.begins_with("Deliver to "):
 		var radius := 9.0
 		for candidate: Dictionary in (online.job_markers() if online != null else _profile.available_markers("town")):
-			if candidate.get("kind") == "hire":
+			if candidate.get("kind") == "hire" or candidate.get("id") == "garden-starter":
 				continue
 			var distance: float = _player.position.distance_to(candidate.position)
 			if distance < radius:
@@ -188,6 +209,7 @@ func _sync_marker() -> void:
 	if _marker.visible:
 		_marker.position = marker.position + Vector3.UP * 0.12
 		_marker_label.text = marker.label
+		_marker_label.visible = garden_marker.is_empty() or not garden.pouring
 		_show_park_prop(marker)
 
 
@@ -227,7 +249,7 @@ func _show_park_prop(marker: Dictionary) -> void:
 		_park_props[_park_prop_kind].hide()
 	_park_prop_kind = kind
 	_marker_ring.visible = kind.is_empty()
-	if kind.is_empty():
+	if kind.is_empty() or kind == "recycling":
 		return
 	if not _park_props.has(kind):
 		_park_props[kind] = PARK_ART.make_prop(kind)
@@ -269,10 +291,7 @@ func _create_hud(hud: CanvasLayer) -> void:
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	var panel := PanelContainer.new()
-	var backdrop := StyleBoxFlat.new()
-	backdrop.bg_color = Color("#152334f5")
-	backdrop.set_corner_radius_all(8)
-	panel.add_theme_stylebox_override("panel",backdrop)
+	panel.theme_type_variation = &"MenuFrame"
 	_overlay.add_child(panel)
 	var padding := MarginContainer.new()
 	panel.add_child(padding)
@@ -283,8 +302,11 @@ func _create_hud(hud: CanvasLayer) -> void:
 	column.custom_minimum_size.x = 330.0
 	column.add_theme_constant_override("separation",8)
 	_heading = _label("Willowbrook Job Board",24)
+	_heading.theme_type_variation = &"MenuTitle"
+	_heading.add_theme_constant_override("outline_size",0)
 	column.add_child(_heading)
 	_board_status = _label("")
+	_board_status.add_theme_constant_override("outline_size",0)
 	column.add_child(_board_status)
 	_jobs = OptionButton.new()
 	_jobs.custom_minimum_size.y = 42
@@ -299,6 +321,7 @@ func _create_hud(hud: CanvasLayer) -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(_scroll)
 	_guide = _label("")
+	_guide.add_theme_constant_override("outline_size",0)
 	_guide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_guide)
 	_switch = Button.new()
@@ -400,7 +423,7 @@ func _fit_town_hud() -> void:
 
 func _onboarding_complete(account: Node) -> bool:
 	if account == null:
-		# Native/offline opens its four local tasks; the account-only Hunt cannot be completed there.
+		# Native/offline opens its two local tasks; the account-only Hunt cannot be completed there.
 		return _profile.starter_eligible()
 	var jobs: Dictionary = account.job_state()
 	return bool(jobs.get("eligible",false)) and account.hunt_first_completed()
@@ -416,9 +439,10 @@ func _refresh_board() -> void:
 		for id: Variant in jobs.get("completed",[]):
 			recorded[String(id)] = true
 	var completed: Array[String] = []
-	for id in ["cafe","store","park","garden"]:
+	for starter in _profile.starter_checklist():
+		var id: String = starter.id
 		completed.append("%s %s" % ["Complete:" if recorded.has(id) else "To do:",id.capitalize()])
-	_board_status.text = "You're eligible for town jobs." if bool(jobs.get("eligible",false) if account != null else _profile.starter_eligible()) else "Finish the four starter activities to get hired."
+	_board_status.text = "You're eligible for town jobs." if bool(jobs.get("eligible",false) if account != null else _profile.starter_eligible()) else "Finish the starter activities to get hired."
 	_board_status.text += "\n" + "   ".join(completed)
 	var current: Variant = jobs.get("current")
 	if current is Dictionary:
@@ -445,16 +469,16 @@ func _refresh_board() -> void:
 			rows.append("%s %s  (%s)\n%s" % ["Done:" if (recorded.has(str(item.get("id",""))) if account != null else item.done) else "To do:",item.label,value,item.hint])
 		if account != null:
 			rows.append("%s Treasure Hunt" % ("Done:" if account.hunt_first_completed() else "To do:"))
-			rows.append("Talk to the Mayor in the park and find all eight treasures. Read the Hunt Champions sign for times.")
+			rows.append("Talk to the Mayor at City Hall and find all eight treasures. Read the Hunt Champions sign for times.")
 		_guide.text = "\n\n".join(rows)
 		return
 	var id: String = _jobs.get_item_metadata(_jobs.selected)
 	var guide: Dictionary = _profile.job_guide(id)
 	var hired: bool = account.job_memberships().has(id) if account != null else _profile.memberships().has(id)
-	var lines := PackedStringArray(["%d stars per shift" % guide.reward,"Already hired" if hired else "Ask: %s" % guide.employer,"Start: %s" % guide.station])
+	var lines := PackedStringArray(["%d %s per shift" % [guide.reward,"star" if guide.reward == 1 else "stars"],"Already hired" if hired else "Ask: %s" % guide.employer,"Start: %s" % guide.station])
 	if id == "delivery":
 		lines.append("Deliver the parcel to the named door or front path.")
 	for task: Dictionary in guide.tasks:
-		lines.append("â€¢ " + task.label)
+		lines.append("• " + task.label)
 	_guide.text = "\n".join(lines)
 

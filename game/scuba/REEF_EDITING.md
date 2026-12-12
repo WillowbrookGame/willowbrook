@@ -18,3 +18,7 @@ After importing the project:
 godot --headless --path . --script res://game/scuba/test_scuba_route.gd
 godot --headless --path . --script res://game/scuba/test_scuba_editor_layout.gd
 ```
+
+## Reef art
+
+The sand follows the existing swim floor; keep the two aligned. The Coral Gate, cockpit and the deep swim-under shelf retain explicit scene collision. Reef scenery uses six palette-batched Blender meshes with no textures or added lights. The worn fin uses the original Dive Shop molded geometry. Rebuild the kit with `blender -b -P game/scuba/reef_kit/build_reef.py`, then import in Godot and run `test_reef_kit.gd`.

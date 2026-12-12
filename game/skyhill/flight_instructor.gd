@@ -3,12 +3,13 @@ extends RefCounted
 const LICENSE := preload("res://game/skyhill/license_progress.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 var actor: Node3D
+var sign := Label3D.new()
 var panel: PanelContainer
 var message: Label
 var choices: VBoxContainer
 
 func setup(overlook: Node3D, hud: CanvasLayer) -> void:
-	actor = AVATARS.instantiate("male-e")
+	actor = AVATARS.instantiate_neighbor("hiker", "male-e")
 	actor.name = "FlightInstructor"
 	actor.position = Vector3(-2.2, 0.04, 1.5)
 	actor.scale = Vector3.ONE * 2.5
@@ -17,11 +18,10 @@ func setup(overlook: Node3D, hud: CanvasLayer) -> void:
 	if animation != null and animation.has_animation("idle"):
 		animation.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 		animation.play("idle")
-	var sign := Label3D.new()
 	sign.text = "Flight Instructor"
 	sign.position.y = 0.95
 	sign.font_size = 46
-	sign.pixel_size = 0.0035
+	sign.pixel_size = 0.0028
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.outline_size = 11
 	actor.add_child(sign)
@@ -60,7 +60,7 @@ func open(copy: String, actions: Array, heading := "Skyhill Flight Instructor") 
 	title.add_theme_color_override("font_color", Color("#a7f4d4"))
 	choices.add_child(title)
 	message = Label.new()
-	message.custom_minimum_size.x = 266
+	message.custom_minimum_size.x = clampf(panel.get_viewport_rect().size.x - 68, 248.0, 370.0)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.text = copy
 	choices.add_child(message)
@@ -94,7 +94,7 @@ func choose_focused() -> void:
 ## Dialogue content and buttons belong to the Instructor; scene callbacks
 ## still control flight, the camera, and the license celebration.
 static func briefing(lesson: int, briefed: bool, arm: Callable, leave: Callable) -> Dictionary:
-	var intro := "Welcome to Skyhill! You can earn your hang-gliding license by showing me what you can do in three flight tests.\n\n" if not briefed and lesson == 0 else "Good to see you, pilot!\n\n"
+	var intro := "Welcome, pilot! Pass three flight tests to earn your license.\n\n" if not briefed and lesson == 0 else "Good to see you, pilot!\n\n"
 	var choices: Array = [["Start " + LICENSE.LESSONS[lesson], arm.bind(lesson)]]
 	if lesson > 0:
 		choices.append(["Practice " + LICENSE.LESSONS[lesson - 1], arm.bind(lesson - 1)])
@@ -122,11 +122,11 @@ static func test_feedback(result: Dictionary, lesson: int, arm: Callable, leave:
 static func licensed_dialogue(owns_glider: bool, arm: Callable, leave: Callable) -> Dictionary:
 	if not owns_glider:
 		return {"copy":"You earned your hang-glider license! Return your training glider and buy your own at the General Store. Bring it back for free flight or a replay.","actions":[["Got it",leave]]}
-	return {"copy":"You did it, pilot! You've earned your Willowbrook hang-gliding license. You're welcome to fly anywhere in Skyhill Park. Just stay inside the course!",
+	return {"copy":"You earned your hang-glider license! Try a Valley Tour in free flight. Catch the lift at the waterfall and both ridges in one flight.",
 		"actions":[["Fly the long run again", arm.bind(2)], ["Practice Meadow Rings", arm.bind(1)], ["Practice Bullseye Landing", arm.bind(0)], ["Walk away", leave]]}
 
 static func _lesson_intro(lesson: int) -> String:
 	match lesson:
-		0: return "First, glide straight down to the meadow. Come to a full stop inside the bullseye. No rings on this one."
-		1: return "Follow all six teal rings in order, then touch down and stop on the marked runway."
-		_: return "Ready for the long run? Follow all eight gold rings in order. Use the rising air along the ridge, then touch down and stop on the marked runway."
+		0: return "Follow the arrows to the glider. Launch and let go of the controls. Glide straight to a stop inside the red bullseye."
+		1: return "Fly through six teal rings. Steer gently right, then back left. Land and stop between the runway stripes."
+		_: return "Follow eight gold rings. Turn right at the falls and circle over the lake to climb. Cross the valley, then land and stop on the runway."

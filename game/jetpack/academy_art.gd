@@ -1,6 +1,7 @@
 extends RefCounted
 ## Blender visual scenes with independent collision and procedural HUD/VFX.
 
+const WARDROBE := preload("res://game/avatars/wardrobe_mesh.gd")
 const INK := Color("#20394e")
 const ICE := Color("#9dfff3")
 const HANGAR := preload("res://game/jetpack/art/research-hangar.glb")
@@ -14,11 +15,7 @@ const PACK := preload("res://game/jetpack/art/pilot-jetpack.glb")
 const PAD := preload("res://game/jetpack/art/landing-pad.glb")
 const GATE := preload("res://game/jetpack/art/course-gate.glb")
 const DRONE := preload("res://game/jetpack/art/survey-drone.glb")
-const TREE := preload("res://game/jetpack/art/ridge-pine.glb")
 const ACADEMY_RIDGE := preload("res://game/jetpack/art/academy-ridge.glb")
-const FAR_RIDGE := preload("res://game/jetpack/art/far-ridge.glb")
-const CRAG := preload("res://game/jetpack/art/distant-crag.glb")
-const THRESHOLD := preload("res://game/jetpack/art/landing-threshold.glb")
 
 static func model(host: Node3D, asset: PackedScene, at: Vector3) -> Node3D:
 	var node := asset.instantiate() as Node3D
@@ -36,11 +33,6 @@ static func collider(host: Node3D, at: Vector3, size: Vector3, layer := 1) -> vo
 	host.add_child(body)
 	body.position = at
 	body.add_child(collision)
-
-static func terrain(host: Node3D, rect: Rect2, far: bool) -> void:
-	var p := rect.get_center()
-	model(host, FAR_RIDGE if far else ACADEMY_RIDGE, Vector3(p.x,0,p.y))
-	collider(host,Vector3(p.x,-.22,p.y), Vector3(rect.size.x,.44,rect.size.y))
 
 static func hangar(host: Node3D, at: Vector3) -> void:
 	model(host,HANGAR,at)
@@ -84,14 +76,13 @@ static func span(host: Node3D, a: Vector3, b: Vector3, radius: float, color: Col
 	mesh.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
 	return mesh
 
-static func marker(host: Node3D, at: Vector3, radius: float, caption: String, air := false) -> Node3D:
+static func marker(host: Node3D, at: Vector3, radius: float, air := false) -> Node3D:
 	var group := Node3D.new()
 	host.add_child(group)
 	group.position = at
 	var ring := model(group,GATE,Vector3.ZERO if air else Vector3.UP*.12)
 	ring.scale = Vector3(radius,.8 if air else .28,radius)
 	if air: ring.rotate_x(PI*.5)
-	words(group,Vector3.UP*(radius+.37 if air else .64),caption,.011)
 	return group
 
 static func pad(host: Node3D, at: Vector3, size: float) -> void:
@@ -158,6 +149,14 @@ static func worn_pack(figure: Node3D) -> Node3D:
 	var height := neck.y-first.origin.y
 	# Give the twin thrusters more presence without raising the top into the head.
 	var size := Vector3(1.35,1.23,1.30)*(height*1.21)
+	# Fit to the shirt even if this pilot normally wears a backpack. The
+	# Academy binds the Body parent, while Town binds the model directly.
+	var pilot := figure if figure.has_meta("player_look") else figure.get_child(0) as Node3D
+	var mesh := figure.find_child("Walker-mesh",true,false) as MeshInstance3D
+	var everyday: Mesh
+	if mesh != null and pilot.has_meta("player_look"):
+		everyday = mesh.mesh
+		WARDROBE.apply(pilot, pilot.get_meta("style", WARDROBE.ORIGINAL), false, false, true)
 	var back := _torso_back(figure,skeleton,first.origin,height)
 	var fit := Transform3D(Basis.IDENTITY.scaled(size),
 		Vector3(first.origin.x,neck.y-height*.12-1.27*size.y,back+size.z*.175))
@@ -167,10 +166,15 @@ static func worn_pack(figure: Node3D) -> Node3D:
 	skeleton.add_child(socket)
 	var gear := pack(socket)
 	gear.transform = first.affine_inverse()*fit
+	if everyday != null:
+		var flying := mesh.mesh
+		gear.visibility_changed.connect(func():
+			mesh.mesh = flying if gear.visible else everyday
+		)
 	return gear
 
 static func _torso_back(figure: Node3D, skeleton: Skeleton3D, hip: Vector3, height: float) -> float:
-	# Fit against the mesh, not the hip joint. The Kenney bodies' back
+	# Fit against the mesh, not the hip joint. The pilots' back
 	# surfaces vary by costume, and the hip itself is far inside the body.
 	var skin := PackedVector3Array()
 	var to_rig := skeleton.global_transform.affine_inverse()
@@ -197,7 +201,7 @@ static func pack(host: Node3D) -> Node3D:
 	host.add_child(gear)
 	model(gear,PACK,Vector3.ZERO)
 	for x: float in [-.245,.245]:
-		var exhaust := fx_cylinder(gear,Vector3(x,.30,-.34),.086,.39,ICE,.013)
+		var exhaust := fx_cylinder(gear,Vector3(x,.12,-.362),.105,.72,ICE,.014)
 		exhaust.name = "Exhaust" + ("L" if x < 0 else "R")
 		exhaust.hide()
 	return gear

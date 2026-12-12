@@ -1,19 +1,23 @@
 extends Node3D
 signal actor_tag(victim: Node3D)
-## Local-only paintball preview. No scoring, damage, or network messages.
+## Avatar presentation, local solo paint and network event effects.
 
 const MARKER = preload("res://game/toy-paintball-marker.glb")
 const SFX = preload("res://game/paintball_audio.gd")
-const SCALE := 0.24
+const SCALE := 0.34
 const PAINT := Color("#4ce9fc")
 const SHOT_INTERVAL := 0.16
 const MAX_SPLATS := 40
-const AIM_ASSIST_RADIUS := 0.24
-const AIM_RANGE := 42.0
+const SIGHT := preload("res://game/paintball_sight.gd")
+const PALM := Vector3(-0.004, 0.017, 0.002)
+const HANDLE := Vector3(0, 0.26, -0.23)
+var wrist := -1
+var elbow := -1
+var arm_rest: Dictionary = {}
+var aim: Dictionary = {}
 var skeleton: Skeleton3D
 var player: CharacterBody3D
 var right_arm: int
-var grip_pose: Quaternion
 var marker: Node3D
 var cooldown := 0.0
 var recoil := 0.0
@@ -32,9 +36,13 @@ func setup(avatar: Node3D, animation: AnimationPlayer, owner_body: CharacterBody
 	_sfx_rng.randomize()
 	skeleton = avatar.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
 	right_arm = skeleton.find_bone("arm-right")
+	elbow = skeleton.find_bone("elbow-right")
+	wrist = skeleton.find_bone("wrist-right")
 	animation.play("holding-right")
 	animation.advance(0)
-	grip_pose = skeleton.get_bone_pose_rotation(right_arm)
+	for bone: int in [right_arm, elbow, wrist]:
+		if bone >= 0:
+			arm_rest[bone] = skeleton.get_bone_pose_rotation(bone)
 	animation.play("idle")
 	animation.advance(0)
 	marker = MARKER.instantiate() as Node3D
@@ -46,14 +54,30 @@ func setup(avatar: Node3D, animation: AnimationPlayer, owner_body: CharacterBody
 	update_hand(0.0, true)
 
 func update_hand(pitch: float, show_marker: bool) -> void:
-	var kick := recoil
-	skeleton.set_bone_pose_rotation(right_arm, grip_pose * Quaternion(Vector3.BACK, pitch * 0.75 + kick * 0.18))
-	var arm := skeleton.get_bone_global_pose(right_arm)
-	var hand := skeleton.to_global(arm * Vector3(-0.143, -0.01, 0.0))
-	var facing := Basis(Vector3.UP, player.rotation.y) * Basis(Vector3.RIGHT, pitch * 0.75 + kick * 0.22) * Basis(Vector3.UP, PI)
+	# Trail models have a separate elbow and wrist. Restore the whole chain
+	# after locomotion so the running animation cannot swing the palm away.
+	var tilt := pitch * 0.73 + recoil * 0.08
+	for bone: int in [elbow, wrist]:
+		if bone >= 0: skeleton.set_bone_pose_rotation(bone, arm_rest[bone])
+	var pose: Quaternion = arm_rest[right_arm]
+	var bend := 0.91 if elbow >= 0 else 0.0
+	skeleton.set_bone_pose_rotation(right_arm, pose * Quaternion(Vector3.BACK, bend*0.5 - 0.16 - tilt))
+	if elbow >= 0:
+		var forearm: Quaternion = arm_rest[elbow]
+		skeleton.set_bone_pose_rotation(elbow, forearm * Quaternion(Vector3.RIGHT, bend))
+	var hand := palm_position()
+	var facing := Basis(Vector3.UP, player.rotation.y) * Basis(Vector3.RIGHT, pitch + recoil * 0.11) * Basis(Vector3.UP, PI)
 	var scaled := facing.scaled(Vector3.ONE * SCALE)
-	marker.global_transform = Transform3D(scaled, hand - scaled * Vector3(0, 0.30, -0.23 + kick * 0.28))
+	marker.global_transform = Transform3D(scaled, hand - scaled * HANDLE)
 	marker.visible = show_marker
+
+func palm_position() -> Vector3:
+	if wrist >= 0:
+		return skeleton.to_global(skeleton.get_bone_global_pose(wrist) * PALM)
+	return skeleton.to_global(skeleton.get_bone_global_pose(right_arm) * Vector3(-0.218, 0, 0))
+
+func paint_start() -> Vector3:
+	return marker.to_global(Vector3(0, 0.65, 1.66))
 
 func trigger() -> void:
 	pending_shot = true
@@ -61,15 +85,10 @@ func trigger() -> void:
 func set_holding_fire(held: bool) -> void:
 	holding_fire = held
 
-func has_aim_target(camera: Camera3D) -> bool:
-	if camera == null or not is_instance_valid(player) or not is_inside_tree():
-		return false
-	var forward := -camera.global_basis.z
-	var hit := _aim_ray(camera.global_position, forward)
-	var victim := hit.get("collider") as CollisionObject3D
-	return victim != null and (victim.collision_layer & 4) != 0
+func read_sight(camera: Camera3D, anchor: Vector3) -> void:
+	aim = SIGHT.resolve(player, anchor, -camera.global_basis.z)
 
-func tick(delta: float, camera: Camera3D) -> void:
+func tick(delta: float, _camera: Camera3D) -> void:
 	cooldown = maxf(0.0, cooldown - delta)
 	recoil = maxf(0.0, recoil - delta * 7.5)
 	if not pending_shot and not holding_fire:
@@ -82,61 +101,15 @@ func tick(delta: float, camera: Camera3D) -> void:
 	recoil = 1.0
 	shot_count += 1
 	SFX.play(self, "pop", -7.0, _sfx_rng.randf_range(0.93, 1.09))
-	var muzzle := marker.to_global(Vector3(0, 0.65, 1.26))
-	var chest := player.global_position + Vector3.UP * 1.03
-	var forward := -camera.global_basis.z
-	var hit := _aim_ray(camera.global_position, forward)
-	var destination: Vector3 = hit.get("position", camera.global_position + forward * AIM_RANGE)
-	# The camera may see around a prop before the handheld marker has cleared it.
-	var blocked_muzzle := _ray(chest, muzzle)
-	if not blocked_muzzle.is_empty():
-		hit = blocked_muzzle
-		muzzle = blocked_muzzle.position + blocked_muzzle.normal * 0.035
-		destination = blocked_muzzle.position
-	elif muzzle.distance_squared_to(destination) > 0.0025:
-		var marker_hit := _ray(muzzle, destination + (destination - muzzle).normalized() * 0.02)
-		if not marker_hit.is_empty():
-			hit = marker_hit
-			destination = marker_hit.position
-	var victim := hit.get("collider") as CollisionObject3D
-	if victim != null and (victim.collision_layer & 4) != 0:
-		_animate_paint(muzzle, destination, {}, PAINT, _emit_actor_tag.bind(victim, destination, PAINT))
+	var destination: Vector3 = aim.end
+	var start := paint_start()
+	if aim.blocked or not _ray(aim.start, start).is_empty():
+		start = aim.start
+	var victim := SIGHT.actor(aim.hit)
+	if victim != null:
+		_animate_paint(start, destination, {}, PAINT, _emit_actor_tag.bind(victim, destination, PAINT))
 	else:
-		_animate_paint(muzzle, destination, hit)
-
-func _aim_ray(origin: Vector3, forward: Vector3) -> Dictionary:
-	var end := origin + forward * AIM_RANGE
-	var hit := _ray(origin, end)
-	var collider := hit.get("collider") as CollisionObject3D
-	if collider != null and (collider.collision_layer & 4) != 0:
-		return hit
-	# Subtle aim forgiveness for tablets/kids: if the exact center ray barely misses
-	# a player/bot, check a narrow cone around the crosshair with line-of-sight.
-	var max_dist := origin.distance_to(hit.position) if not hit.is_empty() else AIM_RANGE
-	var shape := SphereShape3D.new()
-	shape.radius = AIM_ASSIST_RADIUS
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = shape
-	query.transform = Transform3D(Basis.IDENTITY, origin)
-	query.motion = forward * max_dist
-	query.collision_mask = 4
-	query.exclude = [player.get_rid()]
-	var cast := get_world_3d().direct_space_state.cast_motion(query)
-	if cast.size() == 2 and cast[1] < 1.0:
-		var rest := PhysicsShapeQueryParameters3D.new()
-		rest.shape = shape
-		rest.transform = Transform3D(Basis.IDENTITY, origin + forward * (max_dist * cast[1]))
-		rest.collision_mask = 4
-		rest.exclude = [player.get_rid()]
-		var info := get_world_3d().direct_space_state.get_rest_info(rest)
-		if not info.is_empty():
-			var candidate := instance_from_id(int(info.get("collider_id", 0))) as CollisionObject3D
-			var point: Vector3 = info.get("point", origin + forward * (max_dist * cast[1]))
-			if candidate != null and (candidate.collision_layer & 4) != 0:
-				var los := _ray(origin, point + (point - origin).normalized() * 0.25)
-				if los.get("collider") == candidate:
-					return los
-	return hit
+		_animate_paint(start, destination, aim.hit)
 
 func _emit_actor_tag(victim: Node3D, at: Vector3, tint: Color) -> void:
 	burst_at(at, tint)
@@ -144,8 +117,7 @@ func _emit_actor_tag(victim: Node3D, at: Vector3, tint: Color) -> void:
 		actor_tag.emit(victim)
 
 func _ray(start: Vector3, end: Vector3) -> Dictionary:
-	var excluded: Array[RID] = [player.get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start, end, 5, excluded))
+	return SIGHT.ray(player, start, end)
 
 func _paint_mesh(radius: float, tint := PAINT) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
@@ -171,7 +143,7 @@ func _animate_paint(start: Vector3, goal: Vector3, hit: Dictionary, tint := PAIN
 	add_child(ball)
 	ball.global_position = start
 	var tween := create_tween()
-	tween.tween_property(ball, "global_position", goal, clampf(start.distance_to(goal) * 0.035, 0.035, 0.48))
+	tween.tween_property(ball, "global_position", goal, clampf(start.distance_to(goal) * 0.018, 0.045, 0.25))
 	flights[ball] = tween
 	tween.tween_callback(_finish_flight.bind(ball,hit,tint,on_arrival))
 

@@ -1,10 +1,11 @@
 extends Node3D
 ## Edit camera and ray projection. No save or input authority lives here.
 const PLACEMENT := preload("res://game/interiors/housing_placement.gd")
+signal view_changed(index: int, angle: float)
 var camera: Camera3D
 var previous: Camera3D
 var room := 0
-var yaw := 0.0
+var yaw := -.32
 var zoom := 1.0
 var canvas_size := Vector2.ZERO
 var clear_rect := Rect2()
@@ -48,10 +49,15 @@ func zoom_by(factor: float) -> void:
 
 func _update() -> void:
 	if not is_instance_valid(camera) or clear_rect.size.x < 1.0 or clear_rect.size.y < 1.0: return
-	var at := Vector3(room * PLACEMENT.ROOM_STRIDE, .4, 0.0)
-	camera.position = at + Vector3(0, 13.5, 7.8).rotated(Vector3.UP, yaw)
+	var at := Vector3(room * PLACEMENT.ROOM_STRIDE, 1.85, 0.0)
+	camera.position = at + Vector3(0, 13.0, 12.0).rotated(Vector3.UP, yaw)
 	camera.look_at(to_global(at))
-	camera.size = maxf(15.0 * canvas_size.y / clear_rect.size.x, 13.0 * canvas_size.y / clear_rect.size.y) * zoom
+	var s := absf(sin(yaw))
+	var c := absf(cos(yaw))
+	var width := 12.25*c + 10.25*s + .45
+	var height := (10.25*c + 12.25*s)*.735 + 3.4
+	camera.size = maxf(width / clear_rect.size.x, height / clear_rect.size.y) * canvas_size.y * zoom
+	view_changed.emit(room,yaw)
 	var shift := (clear_rect.get_center() - canvas_size * .5) * camera.size / canvas_size.y
 	camera.h_offset = -shift.x
 	camera.v_offset = shift.y
@@ -69,15 +75,24 @@ func point_at(screen: Vector2, height: float) -> Vector3:
 	return at
 
 
-func pick_item(screen: Vector2, pieces: Array) -> String:
+func hit_distance(screen: Vector2, item: Dictionary) -> float:
+	var origin := to_local(camera.project_ray_origin(screen))
+	origin.x -= room * PLACEMENT.ROOM_STRIDE
+	var ray := global_basis.inverse() * camera.project_ray_normal(screen)
+	var rect := PLACEMENT.footprint(item,item.get("supportId") != null).grow(.06)
+	var start := Vector3(rect.position.x,float(item.get("y",0.0)),rect.position.y)
+	var size := Vector3(rect.size.x,PLACEMENT.height(str(item.kind))+.03,rect.size.y)
+	var hit: Variant = AABB(start,size).intersects_ray(origin,ray)
+	return INF if hit == null else origin.distance_squared_to(hit)
+
+
+func pick_item(screen: Vector2, pieces: Array, omit := "") -> String:
 	var selected := ""
-	var highest := -1.0
+	var nearest := INF
 	for item: Dictionary in pieces:
-		if not item.has("id") or not item.has("x") or int(item.get("room", -1)) != room: continue
-		var raised := item.get("supportId") != null
-		var height := float(item.get("y", 0.0)) + PLACEMENT.height(str(item.kind))
-		var at := point_at(screen, height)
-		if at.is_finite() and height > highest and PLACEMENT.footprint(item, raised).grow(.12).has_point(Vector2(at.x, at.z)):
+		if not item.has("id") or not item.has("x") or int(item.get("room", -1)) != room or item.id == omit: continue
+		var distance := hit_distance(screen,item)
+		if distance < nearest:
 			selected = str(item.id)
-			highest = height
+			nearest = distance
 	return selected

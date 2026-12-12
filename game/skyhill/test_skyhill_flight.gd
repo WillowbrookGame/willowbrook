@@ -228,7 +228,45 @@ func check_ground_shadow(level: Node3D) -> void:
 	check(not shadow.visible, "Don't draw a shadow when there is no ground")
 	level._on_deck()
 
+func check_wing(level: Node3D) -> void:
+	var wing := level.get_node("Glider/Sail").find_children("*", "MeshInstance3D", true, false).front() as MeshInstance3D
+	var bounds: AABB = level.glider.global_transform.affine_inverse() * wing.global_transform * wing.get_aabb()
+	check(absf(bounds.position.y + level.GROUND_CLEARANCE) < .01, "Glider wheels should reach the landing surface")
+	var vertices := wing.mesh.get_faces()
+	for name in ["LeftWingtip", "RightWingtip"]:
+		var tip := level.glider.get_node(name) as Marker3D
+		var point := wing.to_local(tip.global_position)
+		var gap := INF
+		for vertex in vertices:
+			gap = minf(gap, point.distance_to(vertex))
+		check(gap < .03, name + " trail should start on the wing")
+
+func check_pilots() -> void:
+	const AV := preload("res://game/avatars/catalog.gd")
+	const GLIDER := preload("res://game/skyhill/glider_view.tscn")
+	for id: String in AV.WARDROBE.BOOK.data.characters:
+		var glider := GLIDER.instantiate() as Node3D
+		root.add_child(glider)
+		glider.rotation = Vector3(.12, .85, -.45)
+		var rider: Node3D = glider.mount_rider(id, "050321")
+		check(rider.get_meta("player_look","") == AV.player_look(id) and rider.get_meta("style","") == "050321", id + " pilot lost the selected outfit")
+		var rig := rider.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
+		for bank in [-.45, 0.0, .40]:
+			glider.rotation.z = bank
+			var offset: float = glider.get_node("RiderAnchor").position.x
+			check(absf(offset + signf(bank) * .105) < .001, id + " should shift into the bank and center on leveling")
+			var seat := glider.to_local(glider.get_node("Harness").to_global(Vector3(0, -1.19, 0)))
+			check(absf(seat.x - offset) < .005, id + " sling should follow the pilot")
+			for side in ["left", "right"]:
+				var wrist := rig.get_bone_global_pose(rig.find_bone("wrist-" + side))
+				var palm := glider.to_local(rig.to_global(wrist * (Vector3.UP * .019)))
+				var grip := Vector3(-.28 if side == "left" else .28, -.654, -.266)
+				grip.x += offset
+				check(palm.distance_to(grip) < .015, id + " " + side + " hand misses the control bar")
+		glider.free()
+
 func _run() -> void:
+	check_pilots()
 	var level := SKYHILL.instantiate()
 	root.add_child(level)
 	level.set_physics_process(false)
@@ -241,6 +279,8 @@ func _run() -> void:
 		var above := pine.global_position + Vector3.UP * 12.0
 		var footing := terrain_space.intersect_ray(PhysicsRayQueryParameters3D.create(above, above + Vector3.DOWN * 25.0, 1))
 		check(not footing.is_empty() and absf(footing.position.y-pine.global_position.y)<.12, "Basin tree must sit on the ground: " + String(pine.name))
+	var island := terrain_space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(122,8,-114), Vector3(122,-1,-114), 1))
+	check(not island.is_empty() and island.position.y >= .95 and island.normal.y > .9, "Lighthouse island has a solid, walkable shore")
 	var basin := terrain_space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(30, 4, -30), Vector3(30, -8, -30), 1))
 	check(not basin.is_empty() and absf(basin.position.y + 1.0) < 0.05, "Creek basin must stay below the course")
 	check(level.get_node("Scenery/Creek").scene_file_path.ends_with(".glb"), "Creek should be an independently editable art asset")
@@ -252,6 +292,7 @@ func _run() -> void:
 	var wall := terrain_space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-18, 4, -37), Vector3(-46, 4, -37), 1))
 	check(not wall.is_empty() and level.get_node("Scenery/WestCliffs").is_ancestor_of(wall.collider), "West cliff face should stop a lateral flight")
 	check_facing(level)
+	check_wing(level)
 	check(level.state == level.State.DECK, "Should start on the deck")
 	check(level.get_node("Glider/RiderAnchor").get_child_count() == 1, "Rider did not load")
 	var launch: Vector3 = level.launch.global_position
@@ -345,6 +386,9 @@ func _run() -> void:
 	for view in [Vector2i(360, 640), Vector2i(640, 360), Vector2i(1280, 720)]:
 		root.size = view
 		level._touch_seen = true
+		level._fit_walk_look()
+		var look: Rect2 = level._look_control.get_global_rect()
+		check(not look.intersects(level.action.get_global_rect()) and not look.intersects(level.town_return.get_global_rect()) and not look.intersects(level.walk_stick.get_global_rect()), "Camera thumbstick must leave deck actions clear at %s" % view)
 		level._launch()
 		await process_frame
 		check(not level.stick.get_global_rect().intersects(level.action.get_global_rect()), "Touch stick and return overlap at %s" % view)

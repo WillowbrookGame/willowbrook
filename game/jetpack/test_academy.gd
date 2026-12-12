@@ -31,9 +31,18 @@ func swipe(index: int, at: Vector2, pressed: bool) -> void:
 	event.position = at
 	event.pressed = pressed
 	root.push_input(event,true)
-func mouse_look(offset: Vector2) -> void:
-	var event := InputEventMouseMotion.new()
+func mouse_button(code: MouseButton, down: bool) -> void:
+	var event := InputEventMouseButton.new()
 	event.device = 0
+	event.position = Vector2(500,300)
+	event.button_index = code
+	event.pressed = down
+	root.push_input(event,true)
+
+func mouse_look(offset: Vector2, mask := 0, device := 0) -> void:
+	var event := InputEventMouseMotion.new()
+	event.device = device
+	event.button_mask = mask
 	event.screen_relative = offset
 	root.push_input(event)
 func key(code: Key, down: bool) -> void:
@@ -86,6 +95,61 @@ func finish_flight(model: COURSE, i: int) -> void:
 			guide(model,Vector3(0,5,0),6.2)
 			guide(model,COURSE.HOME-Vector3.UP,3.1,true)
 
+func check_crosswind(academy: Node3D) -> void:
+	var model: COURSE = academy.course
+	model.position = Vector3(0,6,-25)
+	model.airborne = true
+	model.step(DT,Vector2.ZERO,false)
+	check(model.velocity.x > 0.0 and is_zero_approx(model.velocity.z),"Canyon wind pushes along world +X")
+	# Turn the view clockwise in eighth turns while the same gust is active.
+	for direction in ["right","forward and right","forward","forward and left","left","back and left","back","back and right"]:
+		academy._refresh()
+		check(academy.guidance.visible and academy.guidance.text == "Crosswind blowing " + direction,"Wind relative to the camera should blow " + direction)
+		academy._view.turn(Vector2(PI/4.0,0))
+	model.position = Vector3(0,2,-32.5)
+	model.velocity.y = -6.0
+	academy._refresh()
+	check(academy.guidance.text.begins_with("Brake!"),"Landing warning takes priority over the crosswind")
+	model.begin(4)
+	academy._refresh()
+	check(not academy.guidance.visible or not academy.guidance.text.contains("Crosswind"),"Leaving the gap clears the wind hint")
+
+# Fly the bonus course with the same throttle and steering inputs as the
+# lessons. A landing between stars must not reset the circuit or credit a repeat.
+func check_circuit(academy: Node3D) -> void:
+	var circuit = academy.circuit
+	var model: COURSE = academy.course
+	academy.set_physics_process(false)
+	academy.walker.global_position = COURSE.HOME
+	academy._launch_free()
+	for leg in [1,0,2]:
+		var target: Vector3 = circuit.TARGETS[leg] - Vector3.UP*.8
+		for tick in 480:
+			var offset := COURSE.flat(target-model.position)
+			var climb := clampf((target.y-model.position.y)*2.1,-3.1,4.2)
+			model.step(DT,(offset*.62).limit_length(),model.velocity.y < climb)
+			circuit.update_flight(model.position,PI,model.passed)
+			if model.position.distance_to(target) < .45: break
+		check(not circuit.stars[leg].visible and not circuit.complete,"Fly through star %d before landing" % leg)
+		if leg == 1 or leg == 2:
+			guide(model,target*Vector3(1,0,1)-Vector3.UP,4.5,true)
+			academy._physics_process(DT)
+			check(academy.mode == academy.Mode.WALK and model.passed and not circuit.visible,"Return to walking after a safe circuit landing")
+			if leg == 1:
+				academy._launch_free()
+				check(circuit.count == 1 and model.fuel == 1.0,"A refuel preserves the first pickup")
+	check(circuit.complete and circuit.count == 3 and academy.hint.text.contains("complete"),"The final touchdown completes the Star Circuit")
+	academy._launch_free()
+	check(not circuit.complete and circuit.count == 0 and circuit.stars.all(func(star): return star.visible),"A new flight offers the circuit again")
+	circuit.update_flight(model.position,PI,false)
+	academy._refresh()
+	check(academy.bearing.visible and academy.instruments.visible,"Free flight shows a bearing and fuel")
+	academy._back()
+	check(not circuit.visible and not academy.bearing.visible,"Stopping hides free flight targets")
+	academy._after_result()
+	academy._dismiss()
+	academy.set_physics_process(true)
+
 func run() -> void:
 	if not OS.get_user_data_dir().contains("jetpack-fixture-"):
 		push_error("Use a fresh jetpack-fixture-* user data folder")
@@ -98,6 +162,11 @@ func run() -> void:
 		finish_flight(model,i)
 		print(COURSE.LABELS[i],": ",model.result," fuel=",snappedf(model.fuel,.01)," stage=",model.stage," p=",model.position)
 		check(model.finished and model.passed,"Real controls can complete "+COURSE.LABELS[i])
+	var tap_flight := COURSE.new()
+	tap_flight.begin(-1)
+	tap_flight.step(DT,Vector2.ZERO,true)
+	for tick in 20: tap_flight.step(DT,Vector2.ZERO,false)
+	check(tap_flight.passed and not tap_flight.airborne,"A single frame of thrust returns to ground")
 	var takeoff := COURSE.new()
 	takeoff.begin(2)
 	for tick in 11: takeoff.step(DT,Vector2.ZERO,true)
@@ -148,7 +217,7 @@ func run() -> void:
 	for tick in 12: hop.step(DT,Vector2.ZERO,true)
 	for tick in 180: hop.step(DT,Vector2.ZERO,false)
 	check(hop.finished and hop.passed and hop.peak < 1.0,"A low hop can coast down safely")
-	LINK.enter(self,"female-e")
+	LINK.enter(self,"female-e","---3-1")
 	await scene_changed
 	var park := current_scene
 	await wait_frames(3)
@@ -173,6 +242,8 @@ func run() -> void:
 	await scene_changed
 	var academy := current_scene
 	check(academy.name == "JetpackAcademy" and academy.glider.licensed and academy.visit.avatar == "female-e","Academy shares visit and glider license")
+	var pilot := academy.walker.body.get_child(0) as Node3D
+	check(pilot.get_meta("player_look","") == "Mia" and pilot.get_meta("style","") == "---3-1", "Legacy pilot keeps Mia and her outfit at the Academy")
 	var landing_camera: Camera3D = academy.camera
 	var station: Node3D = academy.ride.departure
 	var camera_at: Vector3 = station.to_local(landing_camera.global_position)
@@ -188,36 +259,63 @@ func run() -> void:
 	tap(JOY_BUTTON_A)
 	academy.walker.global_position = academy.COACH+Vector3(1,.04,0)
 	tap(JOY_BUTTON_X)
-	check(academy.coach.panel.visible,"X talks to the instructor")
+	check(academy.coach.panel.visible and not academy.instruments.visible,"Instructor dialogue replaces the flight panel")
+	mouse_button(MOUSE_BUTTON_RIGHT,true)
+	mouse_button(MOUSE_BUTTON_RIGHT,false)
+	key(KEY_C,true)
+	key(KEY_C,false)
+	check(not academy._view.captured(),"The instructor owns mouse presses while the menu is open")
 	tap(JOY_BUTTON_A)
 	check(academy.mode == academy.Mode.READY,"A accepts first lesson without firing its thrusters")
 	await wait_frames(10)
 	check(academy.course.position.is_zero_approx(),"No retained thrust across menu")
+	check(academy.instruments.visible and academy.guidance.text.contains("Hold A") and academy.hint.text.contains("2 m"),"Controller and height cues appear together")
+	check(academy.markers.find_children("*","Label3D",true,false).is_empty(),"The training ring has no label over the pilot")
 	var aligned: float = academy.walker.body.rotation.y
+	var view = academy._view
 	axis(1.0,JOY_AXIS_RIGHT_X)
-	await wait_frames(31)
+	await wait_frames(30)
 	axis(0.0,JOY_AXIS_RIGHT_X)
-	await wait_frames(21)
 	var held_angle: float = academy._follow_yaw
-	check(absf(angle_difference(aligned,held_angle)) > .70 and is_zero_approx(angle_difference(academy.walker.body.rotation.y,aligned)),"Right stick orbits the view without rotating the pilot")
-	await wait_frames(24)
-	check(academy._look_idle > 0.0 and absf(angle_difference(held_angle,academy._follow_yaw)) < .08,"Released look holds briefly instead of snapping back")
-	var prior_yaw: float = academy._follow_yaw
-	var biggest := 0.0
-	for frame in 124:
-		await wait_frames(1)
-		biggest = maxf(biggest,absf(angle_difference(prior_yaw,academy._follow_yaw)))
-		prior_yaw = academy._follow_yaw
-	check(biggest < deg_to_rad(1.20) and absf(angle_difference(aligned,prior_yaw)) < .06,"Released look eases behind the pilot at the slow follow rate")
-	key(KEY_C,true)
-	key(KEY_C,false)
+	check(absf(angle_difference(aligned,held_angle)+2.15*.5) < .04 and is_zero_approx(angle_difference(academy.walker.body.rotation.y,aligned)),"Right stick orbits at Town's yaw rate without rotating the pilot")
+	axis(-1.0,JOY_AXIS_RIGHT_Y)
+	await wait_frames(15)
+	axis(0.0,JOY_AXIS_RIGHT_Y)
+	var held_pitch: float = view.pitch
+	check(absf(held_pitch-(-.17+1.38*.25)) < .025,"Right stick up looks up at Town's pitch rate")
+	await wait_frames(150)
+	check(is_zero_approx(angle_difference(held_angle,academy._follow_yaw)) and is_equal_approx(held_pitch,view.pitch),"The released view stays put past the old recenter delay")
+	mouse_look(Vector2(100,100))
+	check(is_zero_approx(angle_difference(held_angle,academy._follow_yaw)),"Free cursor motion cannot turn the pilot")
+	mouse_button(MOUSE_BUTTON_RIGHT,true)
+	mouse_button(MOUSE_BUTTON_RIGHT,false)
 	mouse_look(Vector2(-240,-95))
-	await wait_frames(28)
-	check(academy._mouse_look and absf(angle_difference(aligned,academy._follow_yaw)) > .42 and academy._camera_pitch > .18,"Mouse look orbits and pitches independently")
+	mouse_look(Vector2(100,100),0,-1)
+	axis(.12,JOY_AXIS_RIGHT_X)
+	await wait_frames(2)
+	check(view.captured() and absf(angle_difference(held_angle,academy._follow_yaw)-.72)<.001 and is_equal_approx(view.pitch,held_pitch+.285),"Right-click uses Town's physical mouse sensitivity and ignores emulated mouse motion")
+	check(academy.guidance.text.contains("Hold Space"),"Mouse use switches hints back even with controller drift")
+	axis(0.0,JOY_AXIS_RIGHT_X)
+	mouse_look(Vector2(0,900))
+	check(is_equal_approx(view.pitch,-1.05),"Downward pitch has Town's limit")
+	mouse_look(Vector2(0,-900))
+	await wait_frames(2)
+	check(is_equal_approx(view.pitch,.65) and academy.camera.global_basis.is_equal_approx(view.view_basis()),"The view reaches Town's upward limit independently of the boom")
+	key(KEY_ESCAPE,true)
+	key(KEY_ESCAPE,false)
+	check(not view.captured() and academy.mode == academy.Mode.READY,"Escape releases the cursor first")
 	key(KEY_C,true)
 	key(KEY_C,false)
-	check(not academy._mouse_look,"Camera shortcut releases the mouse without ending flight")
-	await wait_frames(184)
+	view._on_lock_denied([])
+	var before_drag: float = view.yaw
+	mouse_look(Vector2(80,0))
+	check(view.drag_only and not view.captured() and is_equal_approx(view.yaw,before_drag),"A browser refusing lock leaves a free cursor")
+	mouse_button(MOUSE_BUTTON_LEFT,true)
+	mouse_look(Vector2(80,0),MOUSE_BUTTON_MASK_LEFT)
+	mouse_button(MOUSE_BUTTON_LEFT,false)
+	mouse_look(Vector2(80,0))
+	check(absf(angle_difference(before_drag,view.yaw)+.24)<.001,"Only a held drag turns the view after a web capture error")
+	academy._camera(0.0,true)
 	swipe(55,Vector2(250,130),true)
 	swipe(55,Vector2(250,130),false)
 	await wait_frames(2)
@@ -229,7 +327,9 @@ func run() -> void:
 	await wait_frames(36)
 	swipe(56,look_center,false)
 	check(academy._look_touch_id == -1 and absf(angle_difference(aligned,academy._follow_yaw)) > .32,"Touch stick moves the camera and releases cleanly")
-	await wait_frames(183)
+	academy._camera(0.0,true)
+	key(KEY_C,true)
+	key(KEY_C,false)
 	var takeoff_boom: Vector3 = (academy.camera.global_position-academy.walker.global_position).slide(Vector3.UP)
 	check(takeoff_boom.length() > 3.8 and takeoff_boom.length() < 4.3,"Flight starts at walking-camera distance")
 	button(JOY_BUTTON_A,true)
@@ -244,24 +344,30 @@ func run() -> void:
 		largest_camera_step = maxf(largest_camera_step,absf(angle_difference(camera_yaw,academy._follow_yaw)))
 		heading = academy.walker.body.rotation.y
 		camera_yaw = academy._follow_yaw
+	check(view.captured() and academy.look_stick.visible and academy.mode == academy.Mode.FLY,"Takeoff keeps the current mouse and touch look controls")
+	var before_turn: Vector2 = academy._world_move()
 	axis(1.0,JOY_AXIS_RIGHT_X)
-	key(KEY_C,true)
-	key(KEY_C,false)
-	swipe(57,look_center,true)
-	swipe(57,look_center,false)
 	await wait_frames(6)
 	axis(0.0,JOY_AXIS_RIGHT_X)
-	check(academy._look_idle == 0.0 and not academy._mouse_look and not academy.look_stick.visible,"Airborne right stick, mouse and touch cannot orbit the camera")
+	var turned: Vector2 = academy._world_move()
+	check(absf(before_turn.angle_to(turned)-2.15*6*DT)<.04,"Right stick turns held left-stick steering in the air without a neutral reset")
+	mouse_look(Vector2(-120,20))
+	check(absf(turned.angle_to(academy._world_move())+.36)<.001,"Mouse look steers a held direction in flight")
+	mouse_button(MOUSE_BUTTON_RIGHT,true)
+	mouse_button(MOUSE_BUTTON_RIGHT,false)
+	check(not view.captured() and academy.mode == academy.Mode.FLY,"Right-click unlocks during a flight")
+	key(KEY_C,true)
+	key(KEY_C,false)
 	var height: float = academy.course.position.y
 	check(height > .65 and academy.course.position.x > 1.0 and academy.course.fuel < 1.0,"Holding A boosts while analog stick steers")
 	check(largest_body_step > .005 and largest_body_step < deg_to_rad(2.0),"A hard stick turn animates the pilot without snapping 90 degrees")
-	check(largest_camera_step > .004 and largest_camera_step < deg_to_rad(1.20),"Camera follows the turn at a comfortable capped rate")
+	check(is_zero_approx(largest_camera_step),"Strafing never turns the view behind the pilot")
 	check(absf(angle_difference(heading,PI)) < deg_to_rad(63.0),"A 90 degree turn takes more than half a second")
 	var follow_boom: Vector3 = (academy.camera.global_position-academy.walker.global_position).slide(Vector3.UP)
 	check(follow_boom.length() < 4.5,"Turning does not zoom the camera out")
 	academy._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await wait_frames(10)
-	check(is_equal_approx(academy.course.position.y,height) and not academy._pad_boost,"Focus loss freezes flight and clears held boost")
+	check(is_equal_approx(academy.course.position.y,height) and not academy._pad_boost and not view.captured(),"Focus loss freezes flight, releases the mouse and clears held boost")
 	academy._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	button(JOY_BUTTON_A,false)
 	axis(0)
@@ -271,7 +377,7 @@ func run() -> void:
 		if academy.coach.panel.visible: break
 		await wait_frames(1)
 	check(academy.coach.panel.visible,"Failed attempt returns to the instructor")
-	check(academy._can_look(),"Ground camera look is unlocked again after landing")
+	check(not academy._can_look(),"The result dialogue blocks camera input after landing")
 	tap(JOY_BUTTON_A)
 	key(KEY_SPACE,true)
 	await wait_frames(49)
@@ -327,6 +433,7 @@ func run() -> void:
 			academy._prepare(i)
 		check(academy.mode == academy.Mode.READY and academy.course.lesson == i,"Next trial is available in sequence")
 		academy.mode = academy.Mode.FLY
+		if i == 4: check_crosswind(academy)
 		finish_flight(academy.course,i)
 		await wait_frames(57)
 		check(academy.progress.passed == i+1,"Completed trial writes separate jetpack progress")
@@ -371,7 +478,7 @@ func run() -> void:
 	var rig: Skeleton3D = academy.impact_ragdoll.skeleton
 	var arm_id := rig.find_bone("arm-left")
 	var stride_arm := rig.get_bone_pose_rotation(arm_id)
-	check(animator.current_animation == &"walk" and academy.gear.visible,"Licensed pilot is walking normally with the pack on")
+	check(animator.current_animation in [&"walk", &"sprint"] and academy.gear.visible,"Licensed pilot is walking normally with the pack on")
 	var takeoff_spot: Vector3 = academy.walker.global_position
 	button(JOY_BUTTON_A,true)
 	await wait_frames(20)
@@ -386,7 +493,7 @@ func run() -> void:
 	tap(JOY_BUTTON_B)
 	key(KEY_D,true)
 	await wait_frames(10)
-	check(academy.mode == academy.Mode.WALK and animator.current_animation == &"walk","Walking animation resumes after leaving flight")
+	check(academy.mode == academy.Mode.WALK and animator.current_animation in [&"walk", &"sprint"],"Walking animation resumes after leaving flight")
 	key(KEY_D,false)
 	var hop_start := Vector3(8,.04,-12)
 	academy.walker.global_position = hop_start
@@ -432,6 +539,7 @@ func run() -> void:
 	roof_drop.airborne = true
 	for i in 90: roof_drop.step(DT,Vector2.ZERO,false)
 	check(roof_drop.hard_landing and absf(roof_drop.position.y-ROOF.height_at(roof_drop.position)) < .01,"A hard landing hits the sloped roof instead of the floor below")
+	check_circuit(academy)
 	var upper: Node3D = academy.ride.departure
 	academy.set_physics_process(false)
 	academy.walker.global_position = upper.to_global(Vector3(0,.04,-4.9))
@@ -474,6 +582,7 @@ func run() -> void:
 		quit(1)
 		return
 	park = current_scene
+	check(park.walker.body.get_child(0).get_meta("style","") == "---3-1", "Return cable car preserves the wardrobe")
 	check(park._town_visit and park._license.licensed and park._near_academy(),"Return puts licensed player at the original Skyhill stop")
 	await wait_frames(2)
 	axis(0.0)
@@ -482,5 +591,5 @@ func run() -> void:
 		if is_instance_valid(current_scene) and current_scene != park: break
 		await wait_frames(1)
 	check(is_instance_valid(current_scene) and current_scene.scene_file_path == LINK.TOWN,"Return to Town completes in one game session")
-	if failures == 0: print("PASS Jetpack Academy: six physics routes, two-way docking and arrival, ground-only camera look, controller gate/menu/steering/boost, focus, keyboard, saving, celebration, and round trip")
+	if failures == 0: print("PASS Jetpack Academy: six physics routes, two-way docking and arrival, Town mouse and stick look on foot and in flight, controller gate/menu/steering/boost, focus, keyboard, saving, celebration, and round trip")
 	quit(failures)

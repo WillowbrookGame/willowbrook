@@ -5,7 +5,8 @@ License: Apache-2.0. See the accompanying verbatim LICENSE.txt. Upstream's curre
 
 This browser distribution includes a Willowbrook-modified client. The
 changed files client.js and hockey.css carry their own change notices;
-inline CSS was externalized for CSP and keyboard controls were added.
+inline CSS was externalized for CSP, keyboard controls were added, and
+Willowbrook added captured single-finger paddle dragging and enabled portrait play.
 The separate Willowbrook adapter routes WebSocket messages through the
 host game instead of the standalone upstream server or BroadcastChannel.
 

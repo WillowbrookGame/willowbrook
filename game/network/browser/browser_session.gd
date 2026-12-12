@@ -41,7 +41,7 @@ func join_web(alias: String, code: String, endpoint := "") -> bool:
 		_set_status("No browser multiplayer server is configured.")
 		return false
 	var next := WebSocketPeer.new()
-	next.inbound_buffer_size = 32768
+	next.inbound_buffer_size = 131072
 	next.outbound_buffer_size = 32768
 	if next.connect_to_url(endpoint) != OK:
 		_set_status("Could not open the browser multiplayer connection.")
@@ -134,6 +134,10 @@ func _accept_weather(packet: Variant) -> void:
 	_weather_kind = String(packet.weather)
 
 
+func _network_zone(candidate: String) -> bool:
+	return candidate == "neighborhood" or super._network_zone(candidate)
+
+
 func _send_pose() -> void:
 	var public_zone := _network_zone(zone) and is_instance_valid(_player) and _player.is_inside_tree()
 	var sample := _presence_sample() if public_zone else {"position":Vector3.ZERO,"yaw":0.0,"moving":false,"grounded":true}
@@ -145,11 +149,18 @@ func _send_pose() -> void:
 			packet.glide = sample.glide
 		elif zone == SKYHILL.ZONE:
 			packet.rest = sample.get("rest","")
+	if public_zone and zone=="neighborhood":
+		if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id"): return
+		packet.housingBlock = _bound.neighborhood_block_id()
 	if public_zone and is_instance_valid(_bound) and zone in ["bank","vet","salon","store","cafe","library"]:
 		var indoor_room := _bound.get("room") as Node
 		if is_instance_valid(indoor_room) and indoor_room.has_method("network_rest_pose") and indoor_room.network_rest_pose()=="sit":
 			packet.rest = "sit"
 			packet.yaw = wrapf(float(indoor_room.network_rest_yaw()),-PI,PI)
+	if public_zone and not sample.has("glide"):
+		var skate := _presence_skate()
+		if not skate.is_empty():
+			packet.skate = skate
 	_send_packet(packet)
 
 
@@ -172,10 +183,10 @@ func town_ride(action: String, target := "") -> bool:
 
 
 func town_vehicle_state() -> Dictionary:
-	return _town_vehicle_state if admitted and zone=="town" else {}
+	return _town_vehicle_state if admitted and zone in ["town","neighborhood"] else {}
 
 func send_vehicle(message: Dictionary) -> bool:
-	if not admitted or zone!="town" or message.get("type") not in ["vehicleAction","vehicleInput"]: return false
+	if not admitted or zone not in ["town","neighborhood"] or message.get("type") not in ["vehicleAction","vehicleInput"]: return false
 	if message.type=="vehicleAction" and message.get("operation") in ["enter","recall"]: _send_pose()
 	return _send_packet(message)
 
@@ -234,9 +245,11 @@ func _on_web_message(m: Dictionary) -> void:
 		"world":
 			if not admitted:
 				return
+			if zone=="neighborhood" and m.get("zone")=="neighborhood":
+				if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or m.get("housingBlock")!=_bound.neighborhood_block_id(): return
 			_world_at = Time.get_ticks_msec()
 			_accept_weather(m.get("environment"))
-			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone=="town" else {}
+			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone in ["town","neighborhood"] else {}
 			if m.get("zone")=="town" and zone=="town":
 				if m.has("bankElevator") and is_instance_valid(_bound) and _bound.has_method("sync_bank_elevator"):
 					_bound.sync_bank_elevator(m.bankElevator)
@@ -245,9 +258,12 @@ func _on_web_message(m: Dictionary) -> void:
 					_bound.sync_town_rides(m.playground)
 			var visible: Array = []
 			var scooter_drivers := {}
+			var car_seats := {}
 			for body: Dictionary in _town_vehicle_state.get("rows",[]):
 				if body.get("kind")=="scooter" and body.get("driver")!=null:
 					scooter_drivers[str(body.id)]=int(body.driver)
+				elif body.get("kind")=="car":
+					car_seats[str(body.id)]=body
 			for row: Variant in m.get("players",[]):
 				if not row is Dictionary or row.get("zone") != zone:
 					continue
@@ -256,7 +272,12 @@ func _on_web_message(m: Dictionary) -> void:
 				var scooter_id := str(seat.get("car","")) if seat is Dictionary and seat.get("seat")=="driver" else ""
 				if not scooter_drivers.has(scooter_id) or scooter_drivers[scooter_id]!=int(row.id):
 					scooter_id=""
-				visible.append({"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"character":AVATAR_CATALOG.sanitize(row.get("character")),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"glide":row.get("glide"),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+				var car_id := str(seat.get("car","")) if seat is Dictionary else ""
+				var seat_role := str(seat.get("seat","")) if seat is Dictionary else ""
+				var car: Dictionary = car_seats.get(car_id,{})
+				if seat_role not in ["driver","passenger"] or car.get(seat_role)!=row.id:
+					car_id=""
+				visible.append({"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
 		"bankElevator":
 			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("bank_elevator_denied"):
@@ -265,7 +286,12 @@ func _on_web_message(m: Dictionary) -> void:
 			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("town_ride_error"):
 				_bound.town_ride_error(str(m.get("error","Could not use this spot.")))
 		"vehicleEvent":
-			if admitted and zone=="town": shared_vehicle_event.emit(m)
+			if admitted and zone in ["town","neighborhood"]:
+				if m.get("travel") is Dictionary and is_instance_valid(_bound) and _bound.has_method("follow_vehicle_travel"):
+					_town_vehicle_state.clear()
+					_bound.follow_vehicle_travel(m.travel)
+				else:
+					shared_vehicle_event.emit(m)
 		"airHockeyFrame","airHockeyError","hoops88":
 			if admitted and zone == "arcade":
 				arcade_message.emit(m)
@@ -286,6 +312,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	var column := VBoxContainer.new()
 	_panel.add_child(column)
 	_summary = Label.new()
+	_summary.theme_type_variation = &"MenuTitle"
 	_summary.custom_minimum_size.x = 290
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_summary)

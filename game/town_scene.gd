@@ -8,10 +8,34 @@ const SKYHILL_LINK := preload("res://game/skyhill/town_link.gd")
 
 const FLIGHT_DECK := preload("res://game/skyhill/town_flight_deck.gd")
 @onready var flight_deck: FLIGHT_DECK = $TownLayout/TownScenery/ShopsAndLots/WillowBank/BankFlightDeck
+const SKATE_TOWN := preload("res://game/skatepark/skate_town.gd")
+const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
+var skate_town: SKATE_TOWN
+const GUARD_DIALOGUE := preload("res://game/town_guard_dialogue.gd")
+const SKATE_PERMIT_REFERRAL := "Nice board! You'll need a permit to skate in Town. Talk to Riley at the skate park workbench to find out how to get one."
+var _guard_dialogue: GUARD_DIALOGUE
+const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
+const TOWN_SKATING := preload("res://game/skatepark/skate_town_riding.gd")
+var town_skating: TOWN_SKATING
+const NURSERY := preload("res://game/nursery/potting_bench.gd")
+var nursery: NURSERY
+const STARLIGHT := preload("res://game/starlight/stage_performance.gd")
+var starlight: STARLIGHT
+const STREET_PROPS := preload("res://game/town_assets/street-props/town_street_props.gd")
+const GREEN_ART := preload("res://game/park/green_art/green_art.gd")
+const MOWING := preload("res://game/park/mowing_preview.gd")
+var mowing: MOWING
+const PARK_BENCHES := preload("res://game/park/public_benches.gd")
+var park_benches: PARK_BENCHES
+
 var paintball_lobby_view: Node
+const NEIGHBORHOOD_PICKER := preload("res://game/home/neighborhood/neighborhood_picker.gd")
+var _neighborhood_picker: Control
 
 
 func _sync_town_home_exteriors() -> void:
+	$NeighborhoodLane.visible = _neighborhood_gate_block() >= 0
+	TOWN_LAYOUT.TOWN_ROAD_ART.set_neighborhood_lane_visible($TownLayout/TownScenery/Roads, $NeighborhoodLane.visible)
 	var town_layout := get_node_or_null("TownLayout")
 	if town_layout == null:
 		return
@@ -21,8 +45,8 @@ func _sync_town_home_exteriors() -> void:
 		rows = account.town_home_exteriors()
 	else:
 		var own: Variant = profile_snapshot().get("home")
-		if own is Dictionary and own.get("variant") in ["cottage","family"]:
-			rows.append({"plot": own.get("plot",-1),"variant":own.variant})
+		if own is Dictionary and own.get("variant") in ["starter", "cottage", "family"]:
+			rows.append({"plot": own.get("plot",-1),"variant":own.variant,"paint":own.get("paint","default")})
 	if rows != _home_exterior_rows:
 		_home_exterior_rows = rows.duplicate(true)
 		town_layout.set_home_exteriors(rows)
@@ -39,6 +63,28 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	player.set_collision_mask_value(3, true)
 	flight_deck.setup(self, player, hud)
 	_setup_personal_flight(hud,flight_deck)
+	skate_town = SKATE_TOWN.new()
+	skate_town.name = "SkateTownQuest"
+	add_child(skate_town)
+	skate_town.setup(self, hud)
+	town_skating = TOWN_SKATING.new()
+	add_child(town_skating)
+	town_skating.setup(self, hud)
+	_touches.extra_button_row = town_skating._tricks
+	_ensure_nursery()
+	_ensure_starlight()
+	var scenery := $TownLayout/TownScenery as Node3D
+	GREEN_ART.apply_to(scenery.get_node("VillageGreen"), not STREET_PROPS.install(scenery))
+	var account := get_node_or_null("/root/WillowbrookBrowserSession")
+	if not OS.has_feature("web") or (account != null and account.has_method("park_mowing_action")):
+		mowing=MOWING.new()
+		mowing.name="ParkMowing"
+		add_child(mowing)
+		mowing.setup(self,hud,account if OS.has_feature("web") else null)
+	park_benches=PARK_BENCHES.new()
+	park_benches.name="VillageGreenBenches"
+	add_child(park_benches)
+	park_benches.setup(self,$TownLayout/TownScenery/VillageGreen)
 	var progression_path := "res://game/progression/town_progression.gd"
 	if ResourceLoader.exists(progression_path):
 		town_progress = load(progression_path).new()
@@ -61,6 +107,297 @@ func _build_town_features(hud: CanvasLayer) -> void:
 		vehicles.dialog_closed.connect(_on_beach_dialog_closed)
 
 
+func _neighborhood_gate_block() -> int:
+	var account := _pets_account()
+	if account == null or account.neighborhood_count() <= 0: return -1
+	var address: Dictionary = account.saved_home().get("address",{})
+	var own_block := int(address.get("block",0))
+	return own_block if own_block >= 0 and own_block < account.neighborhood_count() else 0
+
+
+func _choose_neighborhood(by_car: bool) -> bool:
+	var account := _pets_account()
+	if account == null or account.neighborhood_count() <= 0: return false
+	if is_instance_valid(_neighborhood_picker): return true
+	if account.neighborhood_count()==1:
+		return _enter_neighborhood_from_street(0,by_car)
+	_neighborhood_picker = NEIGHBORHOOD_PICKER.new()
+	get_node("WorldHUD").add_child(_neighborhood_picker)
+	var home: Dictionary = account.saved_home()
+	var preferred := int(home.get("address",{}).get("block",-1))
+	_neighborhood_picker.setup(account.neighborhood_count(),preferred,"Choose a neighborhood")
+	set_zone_modal(true)
+	_neighborhood_picker.completed.connect(func(block: int):
+		_neighborhood_picker.hide()
+		_neighborhood_picker.queue_free()
+		_neighborhood_picker = null
+		set_zone_modal(false)
+		if block>=0: _enter_neighborhood_from_street(block,by_car))
+	return true
+
+
+func _enter_neighborhood_from_street(block: int, by_car: bool) -> bool:
+	if by_car: return vehicles != null and vehicles.request_map_travel(block)
+	var arrival: Marker3D = $NeighborhoodLane/TownArrival
+	return _travel_to_neighborhood(block,{"at":arrival.global_position,"yaw":arrival.global_rotation.y})
+
+
+func _try_vehicle_route() -> bool:
+	return not _vehicle_route_prompt().is_empty() and _choose_neighborhood(true)
+
+
+func _near_neighborhood_gate() -> bool:
+	return $NeighborhoodLane.visible and _near_at($NeighborhoodLane.global_position,3.0)
+
+
+func _vehicle_route_prompt() -> String:
+	if not $NeighborhoodLane.visible or vehicles == null or not vehicles.can_travel_map(): return ""
+	var car: Vector3 = vehicles.driven.position
+	return "Drive to the neighborhood" if car.x <= -74.6 and absf(car.z+12.0) <= 2.65 else ""
+
+
+func _town_extra_prompt() -> String:
+	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
+	if is_instance_valid(mowing):
+		var mower_prompt := mowing.prompt()
+		if not mower_prompt.is_empty(): return mower_prompt
+	if is_instance_valid(starlight):
+		var stage_prompt := starlight.prompt()
+		if not stage_prompt.is_empty(): return stage_prompt
+	if is_instance_valid(nursery):
+		var detail := nursery.prompt()
+		if not detail.is_empty(): return detail
+	if is_instance_valid(park_benches):
+		var bench_prompt := park_benches.prompt()
+		if not bench_prompt.is_empty() and (town_progress == null or town_progress.interaction_prompt().is_empty()): return bench_prompt
+	if _near_neighborhood_gate(): return "Visit the neighborhood"
+	if town_skating != null and town_skating.can_recover_board():
+		return "Pick up your skateboard"
+	var skate_prompt := skate_town.prompt() if skate_town != null else ""
+	if not skate_prompt.is_empty():
+		return skate_prompt
+	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
+
+func _town_extra_interact() -> bool:
+	if is_instance_valid(mowing) and mowing.interact(): return true
+	if is_instance_valid(starlight) and starlight.prompt() == "Start stage performance":
+		starlight.start()
+		return true
+	if is_instance_valid(nursery) and nursery.near_bench() and nursery.hired():
+		nursery.open()
+		return true
+	if is_instance_valid(park_benches) and (town_progress == null or town_progress.interaction_prompt().is_empty()) and park_benches.interact(): return true
+	if _near_neighborhood_gate() and _choose_neighborhood(false):
+		return true
+	if skate_town != null and skate_town.interact():
+		return true
+	if is_instance_valid(_guard_dialogue) or not $TownSecurityGuard.begin_conversation(player):
+		return false
+	set_zone_modal(true)
+	_guard_dialogue = GUARD_DIALOGUE.new()
+	_guard_dialogue.name = "GuardConversation"
+	_guard_dialogue.speaker_name = $TownSecurityGuard.DISPLAY_NAME
+	var skate := SKATE_QUEST.state(self)
+	if skate.permit:
+		_guard_dialogue.message = "You're all set to skate in Town. Have fun and watch out for folks on foot!"
+	elif skate.certificate:
+		_guard_dialogue.message = "Back from Riley? Let me see your certificate and I'll issue your Town skating permit."
+		_guard_dialogue.action_label = "Show certificate"
+		_guard_dialogue.accepted.connect(town_skating.award_permit)
+	elif skate.claimed:
+		_guard_dialogue.message = SKATE_PERMIT_REFERRAL
+	_guard_dialogue.dismissed.connect(_end_guard_conversation)
+	get_node("WorldHUD").add_child(_guard_dialogue)
+	return true
+
+func _end_guard_conversation() -> void:
+	_guard_dialogue = null
+	$TownSecurityGuard.end_conversation()
+	set_zone_modal(false)
+
+func _consume_zone_input(event: InputEvent) -> bool:
+	if is_instance_valid(_neighborhood_picker) and event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_ESCAPE: _neighborhood_picker.cancel()
+			KEY_UP: _neighborhood_picker.cycle(-1)
+			KEY_DOWN: _neighborhood_picker.cycle(1)
+			KEY_ENTER, KEY_E: _neighborhood_picker.confirm()
+			_: return false
+		return true
+	if is_instance_valid(_guard_dialogue) and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		_guard_dialogue.dismiss()
+		return true
+	return super._consume_zone_input(event)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B and flight_deck.notice.visible:
+		_route_gamepad(event)
+		get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(starlight) and starlight.open:
+		if starlight.handle(event): get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(nursery) and nursery.opened:
+		if nursery.handle(event): get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(_neighborhood_picker) and event is InputEventJoypadButton:
+		_route_gamepad(event)
+		get_viewport().set_input_as_handled()
+		return
+	# Town's extra skating controls also claim B and Y. Let the active
+	# flight or backpack handle those buttons before the skating router.
+	var bag_button: bool = event is InputEventJoypadButton and event.button_index == JOY_BUTTON_Y
+	if (town_flight != null and town_flight.active()) or (backpack != null and (backpack.is_open() or (bag_button and not town_skating.riding))):
+		super._input(event)
+		return
+	if GAMEPAD.accepts(event, true) and not GAMEPAD.accepts(event):
+		_route_gamepad(event)
+		get_viewport().set_input_as_handled()
+		return
+	super._input(event)
+
+func _route_gamepad(event: InputEvent) -> void:
+	if flight_deck.notice.visible:
+		_gamepad.update(event, true)
+		if event is InputEventJoypadButton and event.pressed and event.device == _gamepad.device and not _gamepad_blurred:
+			if event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
+				flight_deck.dismiss()
+		return
+	if is_instance_valid(_neighborhood_picker):
+		if event is InputEventJoypadButton and event.pressed:
+			match event.button_index:
+				JOY_BUTTON_DPAD_UP: _neighborhood_picker.cycle(-1)
+				JOY_BUTTON_DPAD_DOWN: _neighborhood_picker.cycle(1)
+				JOY_BUTTON_A, JOY_BUTTON_X: _neighborhood_picker.confirm()
+				JOY_BUTTON_B: _neighborhood_picker.cancel()
+		return
+	if not is_instance_valid(_guard_dialogue):
+		if town_skating == null or (not town_skating.riding and GAMEPAD.accepts(event)):
+			super._route_gamepad(event)
+			return
+		var blocked := _gamepad_input_blocked()
+		var skate_action := _gamepad.update(event, blocked, true, town_skating.riding)
+		player.gamepad_motion = Vector2.ZERO if blocked else _gamepad.move()
+		if skate_action == "skate_toggle":
+			town_skating.toggle(true)
+		elif town_skating.riding:
+			if skate_action == "grind":
+				town_skating.request_grind()
+			elif skate_action != "invert": # No vert features are authored in Town.
+				town_skating.motion.skate_pad_action(skate_action)
+		return
+	var action := _gamepad.update(event, _gamepad_blurred, true)
+	_gamepad.suspend()
+	if action == "interact" and not _guard_dialogue.action_label.is_empty():
+		_guard_dialogue.confirm()
+	elif action in ["jump", "interact", "skate_back"]:
+		_guard_dialogue.dismiss()
+
+
+func _physics_process(delta: float) -> void:
+	if town_skating != null and town_skating.reward.active:
+		town_skating.tick_reward(delta)
+		return
+	if is_instance_valid(park_benches): park_benches.prepare()
+	super._physics_process(delta)
+	if is_instance_valid(park_benches): park_benches.match_avatar()
+
+func _turn_arena_view(relative: Vector2, sensitivity: float) -> void:
+	super._turn_arena_view(relative, sensitivity)
+	if town_skating != null and town_skating.riding and not relative.is_zero_approx():
+		town_skating.camera_follow.note_look()
+
+func _reset_zone_inputs() -> void:
+	super._reset_zone_inputs()
+	if town_skating != null:
+		town_skating.motion.grind.buffer = 0.0
+
+func _ensure_nursery() -> void:
+	if is_instance_valid(nursery): return
+	if OS.has_feature("web"):
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		if account == null or not account.nursery_potting_available(): return
+	nursery = NURSERY.new()
+	nursery.name = "NurseryPotting"
+	add_child(nursery)
+	nursery.setup(self)
+
+func _ensure_starlight() -> void:
+	if is_instance_valid(starlight): return
+	if OS.has_feature("web"):
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		if account == null or not account.starlight_available(): return
+	starlight = STARLIGHT.new()
+	starlight.name = "StarlightRhythm"
+	add_child(starlight)
+	starlight.setup(self)
+
+func _tick_zone(delta: float) -> void:
+	if is_instance_valid(mowing): mowing.tick(delta)
+	_ensure_nursery()
+	_ensure_starlight()
+	if town_skating != null:
+		town_skating.step(delta)
+	if town_progress != null:
+		town_progress.present_garden(delta)
+
+func _update_zone_controls(blocked: bool) -> void:
+	if town_skating != null:
+		town_skating.fit_controls(blocked)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if flight_deck.notice.visible and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ESCAPE, KEY_E]:
+		flight_deck.dismiss()
+		get_viewport().set_input_as_handled()
+		return
+	if town_skating != null and not _world_input_blocked() and event is InputEventKey and event.pressed and not event.echo and town_skating.key(event):
+		get_viewport().set_input_as_handled()
+		return
+	super._unhandled_key_input(event)
+
+func _zone_owns_interaction() -> bool:
+	if town_skating == null or not town_skating.riding:
+		return false
+	return true
+
+func _interact() -> void:
+	if is_instance_valid(park_benches) and park_benches.seated:
+		if not _world_input_blocked(): park_benches.stand()
+		return
+	if town_skating != null:
+		if town_skating.wipeout.active():
+			return
+		if not _world_input_blocked() and town_skating.try_recover_board():
+			return
+		if town_skating.riding:
+			town_skating.toggle()
+			return
+	if backpack != null and not _world_input_blocked() and super._normal_interaction_text().is_empty() and backpack.pickup():
+		return
+	super._interact()
+
+func _zone_blocks_world() -> bool:
+	return town_skating != null and town_skating.wipeout.active()
+
+func _request_world_jump() -> void:
+	if is_instance_valid(park_benches) and park_benches.seated: return
+	if is_instance_valid(mowing) and mowing.pushing: return
+	if town_skating != null and town_skating.riding:
+		if not _world_input_blocked():
+			town_skating.motion.ollie()
+		return
+	super._request_world_jump()
+
+func _zone_jump_active() -> bool:
+	if is_instance_valid(park_benches) and park_benches.seated: return false
+	if is_instance_valid(mowing) and mowing.pushing: return false
+	return (town_skating != null and town_skating.riding) or super._zone_jump_active()
+
+func network_skate_pose() -> Dictionary:
+	if town_skating == null:
+		return {}
+	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
+
 func _setup_zone_player() -> void:
 	if SKYHILL_LINK.take_return(get_tree()):
 		var arrival: Marker3D = $TownLayout/SkyhillTrailhead/TownReturn
@@ -68,6 +405,36 @@ func _setup_zone_player() -> void:
 		look_yaw = arrival.global_rotation.y
 		player.rotation.y = look_yaw
 		return
+	if get_tree().has_meta("pond_start_here"):
+		get_tree().remove_meta("pond_start_here")
+		player.position = Vector3(-16.7,.04,44.65)
+		look_yaw = PI
+		player.rotation.y = PI
+	if get_tree().has_meta("park_mowing_start_here"):
+		get_tree().remove_meta("park_mowing_start_here")
+		player.position=MOWING.START
+		look_yaw=0.0
+		player.rotation.y=0.0
+	if get_tree().has_meta("garden_start_here"):
+		get_tree().remove_meta("garden_start_here")
+		player.position = Vector3(20,.04,43.0)
+		look_yaw = PI
+		player.rotation.y = look_yaw
+	if get_tree().has_meta("starlight_start_here"):
+		get_tree().remove_meta("starlight_start_here")
+		player.position = Vector3(54,.04,-43.6)
+		look_yaw = 0.0
+		player.rotation.y = 0.0
+	if get_tree().has_meta("nursery_start_here"):
+		get_tree().remove_meta("nursery_start_here")
+		player.position = NURSERY.AT+NURSERY.WORKER
+		look_yaw = 0.0
+		player.rotation.y = 0.0
+	if get_tree().has_meta(SKATE_QUEST.RETURN):
+		get_tree().remove_meta(SKATE_QUEST.RETURN)
+		player.position = $TownLayout/TownScenery/Recreation/SkateEntrance/Return.global_position
+		look_yaw = 0.0
+		player.rotation.y = look_yaw
 	if get_tree().has_meta("paintball_town_return"):
 		get_tree().remove_meta("paintball_town_return")
 		player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
@@ -104,39 +471,11 @@ func _town_room_at() -> Dictionary:
 		return {}
 	return super._town_room_at()
 
-func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B and flight_deck.notice.visible:
-		_route_gamepad(event)
-		get_viewport().set_input_as_handled()
-		return
-	super._input(event)
-
-func _route_gamepad(event: InputEvent) -> void:
-	if flight_deck.notice.visible:
-		_gamepad.update(event, true)
-		if event is InputEventJoypadButton and event.pressed and event.device == _gamepad.device and not _gamepad_blurred:
-			if event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
-				flight_deck.dismiss()
-		return
-	super._route_gamepad(event)
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if flight_deck.notice.visible and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ESCAPE, KEY_E]:
-		flight_deck.dismiss()
-		get_viewport().set_input_as_handled()
-		return
-	super._unhandled_key_input(event)
-
 func _normal_interaction_text() -> String:
 	var existing := super._normal_interaction_text()
 	if not existing.is_empty() or backpack == null or _world_input_blocked():
 		return existing
 	return backpack.prompt()
-
-func _interact() -> void:
-	if backpack != null and not _world_input_blocked() and super._normal_interaction_text().is_empty() and backpack.pickup():
-		return
-	super._interact()
 
 func _zone_exit_prompt() -> String:
 	var elevator := flight_deck.prompt()
@@ -159,7 +498,7 @@ func _try_zone_exit() -> bool:
 	var session := get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 	var tree := get_tree()
 	changing = true
-	var result := SKYHILL_LINK.enter(tree, arena_avatar.get_meta("avatar_id", ""))
+	var result := SKYHILL_LINK.enter(tree, arena_avatar.get_meta("avatar_id", ""), arena_avatar.get_meta("style", "-----"))
 	if result != OK:
 		changing = false
 		push_error("Couldn't open Skyhill Park: %s" % error_string(result))

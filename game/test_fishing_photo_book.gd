@@ -1,6 +1,7 @@
 extends SceneTree
 ## Run headlessly: godot --headless --path . --script res://game/test_fishing_photo_book.gd
 const Fishing = preload("res://game/fishing_game.gd")
+const Schema = preload("res://game/network/browser/message_schema.gd")
 const Profile = preload("res://game/progression/profile.gd")
 const PhotoBook = preload("res://game/photo_book_ui.gd")
 const BEACH_SCENE := "res://game/beach.tscn"
@@ -12,6 +13,7 @@ class MockAccount extends Node:
 	var admitted := true
 	var snapshot_data: Dictionary = {}
 	var last_request_id := ""
+	var server_now := 100.0
 
 	func send_fishing(_operation: String, request_id: String, _fields: Dictionary = {}) -> bool:
 		last_request_id = request_id
@@ -27,7 +29,7 @@ class MockAccount extends Node:
 		return 0
 
 	func fishing_now() -> float:
-		return 100.0
+		return server_now
 
 	func fishing_peer(_id: int) -> Node3D:
 		return null
@@ -77,7 +79,14 @@ func _run() -> void:
 	_check(game.cast_at(shadow).ok, "Cast at fish shadow succeeds")
 	var bite_at: float = game.line.bite_at
 	game.advance(bite_at + 0.05)
-	var catch_res: Dictionary = game.reel()
+	_check(game.reel().ok and game.discovered.is_empty(), "Hook alone does not reveal species")
+	var catch_res: Dictionary = {}
+	var prior := false
+	for i in Fishing.REEL_STEPS:
+		prior = float(game.line.reel.tension)<(.69 if prior else .29)
+		game.set_reeling_held(prior)
+		catch_res = game.advance(Fishing.REEL_STEP)
+		if game.line.is_empty(): break
 	_check(catch_res.ok and bool(catch_res.get("new_discovery", false)), "First catch marks species as new discovery")
 	_check(game.is_discovered(expected_species) and game.discovered_count() == 1, "Discovered species recorded once")
 
@@ -158,7 +167,7 @@ func _run() -> void:
 	host.queue_free()
 
 	# 5. Beach scene integration with simulated account: disconnect closes & clears book;
-	#    pending fishing request disables book button so catch popup cannot be swallowed.
+	#    pending fishing request disables book button so landing cannot be swallowed.
 	if change_scene_to_file(BEACH_SCENE) == OK:
 		await scene_changed
 		var beach := current_scene
@@ -188,12 +197,22 @@ func _run() -> void:
 			await physics_frame
 		_check(is_instance_valid(first_card) and beach_grid.get_child(0) == first_card, "Staying disconnected does not rebuild Fish Book cards every frame")
 
-		# Reconnect and start a pending reel request -> book button disabled and cannot open over catch popup.
+		# Reconnect and start a pending reel request -> book button disabled and cannot open over landing.
 		mock.admitted = true
 		mock.snapshot_data = {"equipped": true, "inventory": [], "discovered": ["goldfish"], "_received_at": 200.0}
 		await physics_frame
 		await physics_frame
-		_check(fishing_ui._ask_fishing("reel", {"castId": "000000000000000000000001"}), "Simulated pending reel request starts")
+		var cast := {"id":"000000000000000000000001","fishId":"000000000000000000000002","x":-7,"z":-6,"startedAt":1000,"landAt":1580,"nibbles":[4500],"biteAt":5600,"expiresAt":23650,"reel":{"start":5650,"step":101,"tension":.22,"progress":.992,"heldUntil":114,"red":0}}
+		_check(Schema._fish_cast(cast),"Tension visual snapshot validates")
+		cast.reel.tension = 1.25
+		_check(not Schema._fish_cast(cast),"Out-of-range tension is refused")
+		cast.reel.tension = .22
+		mock.snapshot_data["cast"] = cast
+		mock.server_now = 10800
+		fishing_ui.cast_origin = beach.player.global_position
+		fishing_ui.tick(.016,true)
+		_check(fishing_ui.reel_hud.visible and fishing_ui.game.line.reel.progress >= 1.0,"Server checkpoint projects progress from active lease")
+		_check(not mock.last_request_id.is_empty(), "A full browser meter automatically asks the server to settle")
 		_check(fishing_ui.book_button.disabled, "Fish Book button is disabled while a fishing request is pending")
 		fishing_ui.open_photo_book()
 		_check(not beach_book.visible, "Fish Book cannot open while a fishing request is pending")
@@ -201,10 +220,11 @@ func _run() -> void:
 		mock.fishing_reply.emit({"requestId": mock.last_request_id, "operation": "reel", "ok": true, "text": "Caught a Tetra!", "caught": {"type": "tetra"}, "newDiscovery": true})
 		await process_frame
 		_check(not fishing_ui.book_button.disabled, "Fish Book button re-enables after fishing reply arrives")
-		_check(fishing_ui.overlay.visible and not beach_book.visible, "Catch popup is visible on top and not swallowed by Fish Book")
+		_check(not fishing_ui.overlay.visible and not beach_book.visible and is_instance_valid(fishing_ui.landed), "A server catch lands in the world without opening a modal")
 
 		# 6. Full Beach HUD overlap check with touch controls visible in portrait (360x640) and landscape (640x360).
 		fishing_ui.close_modal()
+		fishing_ui._finish_landing()
 		var hud := beach.get_node("WorldHUD") as CanvasLayer
 		var jump_btn := hud.get_node_or_null("Jump") as Control
 		var move_stick := hud.get_node_or_null("MovementThumbstick") as Control
@@ -233,6 +253,8 @@ func _run() -> void:
 				var other: Control = pair[1]
 				if other != null and other.visible:
 					var other_rect := other.get_global_rect()
+					if pair[0] in ["Jump","Cast","Put Away","MovementThumbstick","CameraThumbstick"]:
+						_check(not fishing_ui.reel_hud.get_global_rect().intersects(other_rect),"Reel gauge overlaps %s at %s" % [pair[0],vp_size])
 					_check(not book_rect.intersects(other_rect), "Fish Book button overlaps %s at %s: book=%s other=%s" % [pair[0], vp_size, book_rect, other_rect])
 	else:
 		_check(false, "Failed to load beach scene for account integration test")

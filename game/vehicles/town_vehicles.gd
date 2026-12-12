@@ -3,18 +3,17 @@ extends Node3D
 signal dialog_opened
 signal dialog_closed
 
-const LOT := Vector3(19,0,3)
+const ROUTES = preload("res://game/town_routes.gd")
+const LOT := ROUTES.WILLOW_WHEELS
 const BAY := Vector3(-20,0,5)
 const SCOOTER_SPOTS := [Vector3(-22,0.08,3.5),Vector3(-20,0.08,3.5),Vector3(-18,0.08,3.5)]
 const CAR_PARK := Vector3(19,0.10,11.25)
-const CAR_PATHS := [
-	preload("res://game/town_assets/kenney-cars/sedan.glb"),
-	preload("res://game/town_assets/kenney-cars/sedan.glb"),
-	preload("res://game/town_assets/kenney-cars/sedan-sports.glb"),
-]
-const CAR_NAMES := ["Town Car","Blue Town Car","Sporty Car"]
+const CAR_VISUAL = preload("res://game/vehicles/car_visual.gd")
+const CAR_MODELS := [CAR_VISUAL.HATCHBACK,CAR_VISUAL.CONVERTIBLE,CAR_VISUAL.SPORTY]
+const CAR_NAMES := ["Town Hatchback","Town Convertible","Sporty Car"]
 const COSTS := [30,60,100]
 const VEHICLE_LAYER := 2
+const SCOOTER_VISUAL = preload("res://game/vehicles/scooter_visual.gd")
 const SCOOTER_RIDER = preload("res://game/vehicles/scooter_rider.gd")
 const TOWN_LAYOUT = preload("res://game/town_layout.gd")
 const STOP_SPEED := 0.12
@@ -47,11 +46,13 @@ var _recall_button: Button
 var _town_action: Button
 var _recall_home := false
 var _saved_feedback: Label
+var _has_dealer := true
 
-func setup(town: Node, body: CharacterBody3D, character: Node3D, hud: CanvasLayer) -> void:
+func setup(town: Node, body: CharacterBody3D, character: Node3D, hud: CanvasLayer, show_dealer := true) -> void:
 	host = town
+	_has_dealer = show_dealer
 	player = body
-	# This module exists only in town. Pedestrians see parked vehicle hulls;
+	# Pedestrians see parked vehicle hulls;
 	# mount masks the rider, and dismount restores this same walking mask.
 	player.collision_mask |= VEHICLE_LAYER
 	avatar = character
@@ -59,13 +60,13 @@ func setup(town: Node, body: CharacterBody3D, character: Node3D, hud: CanvasLaye
 		var account := get_node_or_null("/root/WillowbrookBrowserSession")
 		if account!=null and account.has_method("vehicle_shop_available"):
 			_account_shop = account
-			account.vehicle_result.connect(_on_saved_purchase)
+			if _has_dealer: account.vehicle_result.connect(_on_saved_purchase)
 			if account.has_method("town_vehicle_state"):
 				_shared=account
 				account.shared_vehicle_event.connect(_on_vehicle_event)
 	if _shared == null:
-		for spot: Vector3 in SCOOTER_SPOTS:
-			_make_vehicle(true,spot,PI)
+		for slot in SCOOTER_SPOTS.size():
+			_make_vehicle(true,SCOOTER_SPOTS[slot],PI,-1,slot)
 	if _account_shop == null:
 		_load_owned_car()
 	_build_hud(hud)
@@ -75,12 +76,17 @@ func is_driving() -> bool:
 	return is_instance_valid(driven)
 
 
-func hides_avatar() -> bool:
-	return _shared == null and is_driving() and not bool(driven.get_meta("scooter"))
-
-
 func controller_panel() -> Control:
 	return overlay
+
+
+func can_travel_map() -> bool:
+	return _shared != null and vehicle_sitting() and _shared_seat == "driver" and absf(speed) <= STOP_SPEED
+
+
+func request_map_travel(block := -1) -> bool:
+	return can_travel_map() and _shared_action("travel",{"housingBlock":block} if block>=0 else {})
+
 
 func is_modal_open() -> bool:
 	return overlay != null and overlay.visible
@@ -95,7 +101,7 @@ func interaction_prompt() -> String:
 		if bool(driven.get_meta("scooter")) and in_scooter_bay(driven.position):
 			return "Return Scooter"
 		return "Get Off Scooter" if bool(driven.get_meta("scooter")) else "Exit Car"
-	if _planar_distance(player.position,LOT) <= 2.9:
+	if _has_dealer and _planar_distance(player.position,LOT) <= 2.9:
 		return "Shop at Willow Wheels"
 	var nearby := _near_vehicle()
 	if nearby != null:
@@ -115,7 +121,7 @@ func interact() -> bool:
 		if is_driving():
 			var op := "return" if bool(driven.get_meta("scooter")) and in_scooter_bay(driven.position) and _shared_seat=="driver" else "exit"
 			return _shared_action(op)
-		if _planar_distance(player.position,LOT)<=2.9:
+		if _has_dealer and _planar_distance(player.position,LOT)<=2.9:
 			_open_purchase()
 			return true
 		var candidate := _near_vehicle()
@@ -131,7 +137,7 @@ func interact() -> bool:
 		else:
 			_exit_vehicle()
 		return true
-	if _planar_distance(player.position,LOT) <= 2.9:
+	if _has_dealer and _planar_distance(player.position,LOT) <= 2.9:
 		_open_purchase()
 		return true
 	var nearby := _near_vehicle()
@@ -176,8 +182,22 @@ func rendered_scooter(id: String) -> Node3D:
 	var body: Node3D = _shared_bodies.get(id)
 	return body if is_instance_valid(body) and bool(body.get_meta("scooter",false)) else null
 
-func shared_vehicle_sitting() -> bool:
-	return _shared != null and not _shared_seat.is_empty() and scooter_mount() == null
+func rendered_car(id: String) -> CharacterBody3D:
+	var body: CharacterBody3D = _shared_bodies.get(id)
+	return body if is_instance_valid(body) and not bool(body.get_meta("scooter",false)) else null
+
+
+func fit_car_rider_pose() -> void:
+	if vehicle_sitting():
+		CAR_VISUAL.fit_pose(avatar,_shared_seat != "passenger")
+
+
+func vehicle_sitting() -> bool:
+	return is_driving() and scooter_mount() == null
+
+
+static func car_seat_offset(seat: String) -> Vector3:
+	return Vector3(.50 if seat == "passenger" else -.50,.40,0)
 
 func _shared_action(op: String, fields: Dictionary = {}) -> bool:
 	if Time.get_ticks_msec() < _shared_action_until: return true
@@ -206,21 +226,8 @@ func _release_shared(at: Vector3) -> void:
 	player.movement_locked=false
 	player.set_physics_process(true)
 	avatar.rotation.y=_old_avatar_yaw
+	CAR_VISUAL.clear_rider(avatar)
 	avatar.show()
-
-func _make_open_car(body: CharacterBody3D, tier: int) -> void:
-	var cabin := Node3D.new()
-	cabin.name="OpenCabin"
-	body.add_child(cabin)
-	var paint := [Color("#d9784f"),Color("#4f96de"),Color("#e76360")][tier] as Color
-	_box_art(cabin,Vector3(0,0.38,0),Vector3(1.75,0.55,3.7),paint)
-	_box_art(cabin,Vector3(0,0.73,-1.22),Vector3(1.7,0.30,.96),paint)
-	_box_art(cabin,Vector3(0,0.78,1.28),Vector3(1.7,0.36,.73),paint)
-	for side: float in [-.87,.87]:
-		_box_art(cabin,Vector3(side,.69,.3),Vector3(.18,.36,1.55),paint)
-		for z: float in [-1.13,1.13]:
-			_box_art(cabin,Vector3(side,.25,z),Vector3(.38,.49,.57),Color("#303339"))
-	cabin.hide()
 
 func _sync_shared(delta: float) -> void:
 	var snap: Dictionary = _shared.town_vehicle_state()
@@ -240,17 +247,16 @@ func _sync_shared(delta: float) -> void:
 			body.queue_free()
 			body=null
 		if not is_instance_valid(body):
-			body=_make_vehicle(scooter,at,float(raw.yaw),tier)
+			body=_make_vehicle(scooter,at,float(raw.yaw),tier,_scooter_palette(id) if scooter else 0)
 			body.set_meta("sharedId",id)
 			_shared_bodies[id]=body
-			if not scooter: _make_open_car(body,tier)
 		else:
-			body.position=at if body.position.distance_to(at)>5.0 else body.position.lerp(at,blend)
-			body.rotation.y=lerp_angle(body.rotation.y,float(raw.yaw),blend)
-		if not scooter:
-			var occupied: bool = raw.get("driver")!=null or raw.get("passenger")!=null
-			body.get_child(1).visible=not occupied
-			body.get_node("OpenCabin").visible=occupied
+			var previous := body.position
+			var previous_yaw := body.rotation.y
+			var snapped := previous.distance_to(at) > 5.0
+			body.position=at if snapped else previous.lerp(at,blend)
+			body.rotation.y=lerp_angle(previous_yaw,float(raw.yaw),blend)
+			_animate_vehicle(body,previous,previous_yaw,delta,snapped)
 		_shared_rows[id]=raw
 	for id: String in _shared_bodies.keys():
 		if seen.has(id): continue
@@ -270,9 +276,11 @@ func _sync_shared(delta: float) -> void:
 			_enter_vehicle(body)
 			_shared_seat=own.seat
 			if _shared_seat=="passenger": _note("Riding along. The driver controls this car.")
-		var offset := Vector3(-.50 if _shared_seat=="driver" else .50,.40,0) if not bool(body.get_meta("scooter")) else Vector3(0,.18,0)
+		var offset := car_seat_offset(_shared_seat) if not bool(body.get_meta("scooter")) else Vector3(0,.18,0)
 		player.global_position=body.to_global(offset)
 		avatar.rotation.y=wrapf(body.rotation.y-player.rotation.y+_old_avatar_yaw,-PI,PI)
+		if not bool(body.get_meta("scooter")):
+			CAR_VISUAL.present_rider(avatar,body,_shared_seat)
 		speed=float(_shared_rows[own.car].speed)
 	elif is_driving():
 		_release_shared(player.global_position+Vector3(1.5,0,0))
@@ -291,6 +299,8 @@ func step_drive(throttle: float, steer: float, delta: float) -> void:
 	var dt := minf(delta,0.2)
 	var steps := maxi(1,ceili(dt/0.025))
 	var step := dt / steps
+	var previous := driven.position
+	var previous_yaw := driven.rotation.y
 	for i in steps:
 		speed = clampf(speed+throttle*7.0*step,-3.5 if scooter else -4.0,7.0 if scooter else 10.0)
 		if is_zero_approx(throttle):
@@ -305,9 +315,14 @@ func step_drive(throttle: float, steer: float, delta: float) -> void:
 			speed = 0.0
 		elif driven.move_and_collide(motion) != null:
 			speed = 0.0
-	player.global_position = driven.global_position + Vector3.UP*(0.22 if scooter else 0.53)
-	if scooter:
-		avatar.rotation.y = wrapf(driven.rotation.y-player.rotation.y+_old_avatar_yaw,-PI,PI)
+	_animate_vehicle(driven,previous,previous_yaw,dt)
+	if not scooter:
+		player.global_position = driven.to_global(car_seat_offset("driver"))
+	else:
+		player.global_position = driven.global_position + Vector3.UP*0.22
+	avatar.rotation.y = wrapf(driven.rotation.y-player.rotation.y+_old_avatar_yaw,-PI,PI)
+	if not scooter:
+		CAR_VISUAL.present_rider(avatar,driven,"driver")
 
 
 static func steer_rate(current_speed: float,scooter: bool) -> float:
@@ -368,9 +383,10 @@ func _enter_vehicle(vehicle: CharacterBody3D) -> void:
 	_old_avatar_yaw = avatar.rotation.y
 	player.collision_layer = 0
 	player.collision_mask = 0
-	if hides_avatar():
-		avatar.hide()
-	player.global_position = driven.global_position + Vector3.UP*(0.53 if hides_avatar() else 0.22)
+	if _shared == null and not bool(driven.get_meta("scooter")):
+		player.global_position = driven.to_global(car_seat_offset("driver"))
+	else:
+		player.global_position = driven.global_position + Vector3.UP*0.22
 	_note("Drive with WASD or the touch thumbstick. Stop before getting off.")
 
 
@@ -400,6 +416,7 @@ func _exit_vehicle() -> void:
 	player.movement_locked = false
 	player.set_physics_process(true)
 	avatar.rotation.y = _old_avatar_yaw
+	CAR_VISUAL.clear_rider(avatar)
 	avatar.show()
 
 
@@ -445,7 +462,7 @@ func _spot_free(at: Vector3, exempt: CharacterBody3D, radius: float) -> bool:
 	return true
 
 
-func _make_vehicle(scooter: bool, at: Vector3, yaw: float, tier: int = -1) -> CharacterBody3D:
+func _make_vehicle(scooter: bool, at: Vector3, yaw: float, tier: int = -1, palette := 0) -> CharacterBody3D:
 	var body := CharacterBody3D.new()
 	body.name = "TownScooter" if scooter else "OwnedCar"
 	body.set_meta("scooter",scooter)
@@ -464,69 +481,40 @@ func _make_vehicle(scooter: bool, at: Vector3, yaw: float, tier: int = -1) -> Ch
 	collider.position.y = 0.10+box.size.y*0.5
 	body.add_child(collider)
 	if scooter:
-		_make_scooter_art(body)
+		var visual := SCOOTER_VISUAL.new()
+		visual.name = "ScooterVisual"
+		visual.paint_index = palette
+		body.add_child(visual)
 	else:
 		_make_car_art(body,tier)
 	parked.append(body)
 	return body
 
 
+func _animate_vehicle(body: CharacterBody3D, previous: Vector3, previous_yaw: float, delta: float, snapped := false) -> void:
+	var travel := 0.0 if snapped else -(body.position - previous).dot(body.basis.z)
+	if body.get_meta("scooter",false):
+		var scooter_visual := body.get_node_or_null("ScooterVisual") as SCOOTER_VISUAL
+		if scooter_visual != null:
+			scooter_visual.animate_motion(travel)
+	else:
+		var visual := body.get_node_or_null("CarVisual") as CAR_VISUAL
+		if visual != null:
+			visual.animate_motion(travel,angle_difference(previous_yaw,body.rotation.y),delta)
+
+
 func _make_car_art(body: CharacterBody3D,tier: int) -> void:
-	var art := CAR_PATHS[tier].instantiate() as Node3D
-	body.add_child(art)
-	var bounds := AABB()
-	var first := true
-	for mesh: MeshInstance3D in art.find_children("*","MeshInstance3D",true,false):
-		var local_box := (body.global_transform.affine_inverse()*mesh.global_transform)*mesh.get_aabb()
-		bounds = local_box if first else bounds.merge(local_box)
-		first = false
-	if not first:
-		var factor := 3.72/maxf(bounds.size.x,bounds.size.z)
-		art.scale *= factor
-		var center := bounds.get_center()
-		# The Kenney models face +Z; the driving basis points along -Z.
-		art.rotation.y += PI
-		art.position = Vector3(center.x,-bounds.position.y,center.z)*factor
-	if tier == 1:
-		# Built-in blue trim; leave imported material and textures shared.
-		_box_art(body,Vector3(0,0.20,-1.65),Vector3(1.25,0.13,0.29),Color("#4f96de"))
-		_box_art(body,Vector3(0,0.20,1.65),Vector3(1.25,0.13,0.29),Color("#4f96de"))
+	var visual := CAR_VISUAL.new()
+	visual.name = "CarVisual"
+	visual.model = CAR_MODELS[tier]
+	body.add_child(visual)
 
 
-func _make_scooter_art(body: CharacterBody3D) -> void:
-	var colors := [Color("#f0a353"),Color("#66bcad"),Color("#b293d9")]
-	var bright: Color = colors[parked.size()%colors.size()]
-	_box_art(body,SCOOTER_RIDER.DECK_CENTER,SCOOTER_RIDER.DECK_SIZE,bright)
-	_box_art(body,Vector3(0,0.60,-0.48),Vector3(0.08,0.82,0.08),bright)
-	_box_art(body,SCOOTER_RIDER.HANDLE,Vector3(0.53,0.08,0.09),Color("#3e4443"))
-	for z: float in [-0.53,0.48]:
-		var wheel := MeshInstance3D.new()
-		var tire := CylinderMesh.new()
-		tire.top_radius = 0.14
-		tire.bottom_radius = 0.14
-		tire.height = 0.085
-		tire.radial_segments = 12
-		wheel.mesh = tire
-		wheel.material_override = _paint(Color("#303a3a"))
-		body.add_child(wheel)
-		wheel.position = Vector3(0,0.14,z)
-		wheel.rotation.z = PI/2.0
-
-
-func _box_art(body: Node3D,at: Vector3,size: Vector3,color: Color) -> void:
-	var piece := MeshInstance3D.new()
-	var block := BoxMesh.new()
-	block.size = size
-	piece.mesh = block
-	piece.material_override = _paint(color)
-	body.add_child(piece)
-	piece.position = at
-
-
-func _paint(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	return material
+static func _scooter_palette(id: String) -> int:
+	# Shared fleet IDs follow the physical bay slots. Palette follows the scooter
+	# itself, not the order in which a client happens to receive rows.
+	var slot := id.substr(1)
+	return posmod(slot.to_int(),SCOOTER_VISUAL.PALETTES.size()) if id.begins_with("s") and slot.is_valid_int() else 0
 
 
 func _load_owned_car() -> void:
@@ -547,7 +535,7 @@ func _load_owned_car() -> void:
 			var door: Vector3 = TOWN_LAYOUT.HOME_DOORS[plot]
 			var side := -1 if door.x < 0.0 else 1
 			var row := door.z-5.0
-			if TOWN_LAYOUT.SIDE_DRIVEWAYS.is_retired_own_pad(at,side,row):
+			if TOWN_LAYOUT.SIDE_DRIVEWAYS.is_retired_own_pad(at,side,row) or TOWN_LAYOUT.SIDE_DRIVEWAYS.is_former_east_pad(at,side,row):
 				var park := TOWN_LAYOUT.SIDE_DRIVEWAYS.park(side,row)
 				at = Vector3(park.x,CAR_PARK.y,park.y)
 				yaw = PI
@@ -574,6 +562,8 @@ func _build_hud(hud: CanvasLayer) -> void:
 	status.add_theme_constant_override("outline_size",4)
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(status)
+	if _shared != null: _build_parking_button(hud)
+	if not _has_dealer: return
 	overlay = CenterContainer.new()
 	hud.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -584,6 +574,7 @@ func _build_hud(hud: CanvasLayer) -> void:
 	column.custom_minimum_size.x = 260
 	panel.add_child(column)
 	var title := Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.text = "Willow Wheels"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size",24)
@@ -607,20 +598,23 @@ func _build_hud(hud: CanvasLayer) -> void:
 		_recall_button.custom_minimum_size.y=42
 		_recall_button.pressed.connect(func(): _shared_action("recall",{"destination":"lot"}))
 		column.add_child(_recall_button)
-		_town_action=Button.new()
-		_town_action.custom_minimum_size=Vector2(138,44)
-		_town_action.focus_mode=Control.FOCUS_NONE
-		hud.add_child(_town_action)
-		_town_action.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_MINSIZE,16)
-		_town_action.position.y-=111
-		_town_action.hide()
-		_town_action.pressed.connect(func(): _shared_action("park" if is_driving() else "recall",{"destination":"home"}))
 	var back := Button.new()
 	back.text = "Back"
 	back.custom_minimum_size.y = 44
 	back.pressed.connect(close_modal)
 	column.add_child(back)
 	overlay.hide()
+
+
+func _build_parking_button(hud: CanvasLayer) -> void:
+	_town_action=Button.new()
+	_town_action.custom_minimum_size=Vector2(138,44)
+	_town_action.focus_mode=Control.FOCUS_NONE
+	hud.add_child(_town_action)
+	_town_action.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_MINSIZE,16)
+	_town_action.position.y-=111
+	_town_action.hide()
+	_town_action.pressed.connect(func(): _shared_action("park" if is_driving() else "recall",{"destination":"home"}))
 
 
 func _open_purchase() -> void:
@@ -686,8 +680,20 @@ func _update_offer() -> void:
 	purchase.show()
 
 
+func _in_purchase_reach() -> bool:
+	if is_driving():
+		return false
+	if _planar_distance(player.position,LOT) <= 2.9:
+		return true
+	var neighbors := host.get_node_or_null("TownLayout/TownNpcs")
+	return neighbors != null and neighbors.can_talk_to("car_lot",player.global_position)
+
+
 func _purchase() -> void:
-	if not is_modal_open() or _planar_distance(player.position,LOT) > 2.9:
+	if not is_modal_open():
+		return
+	if not _in_purchase_reach():
+		_on_saved_purchase("Step closer to the dealer and try again.")
 		return
 	if _account_shop != null:
 		if _account_shop.vehicle_purchase():

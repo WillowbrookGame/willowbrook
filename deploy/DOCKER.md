@@ -73,6 +73,15 @@ Origin, and uses a Secure parent cookie. Do not use a proxy which rewrites brows
 Host/Origin or makes the loopback origin publicly reachable. An optional private
 DNS/certificate setup is separate from the game and not performed by this stack.
 
+## Optional: use your own family voice relay
+
+Voice is off in the default stack. See [family voice setup](../browser-preview/FAMILY-VOICE.md)
+for a host-owned LiveKit server, TLS, UDP, a Web export with the voice bundle,
+and the account allowlist. Cloudflare is optional. Set your own relay URL and
+API key, and keep the relay secret and policy in a private directory outside
+the repository. The opt-in Compose override neither runs a relay nor opens
+ports or changes the game's address.
+
 ## Updates and backups
 
 Before replacing the server or export, stop the stack and back up its named
@@ -86,6 +95,17 @@ writer lock while any instance may be using the account store.
 For Dockge, put the same files inside a new dedicated stack directory and use the
 Compose files above. Use the terminal for one-time provisioning and the explicit
 two-file HTTPS command; do not paste a password into the stack editor. The starter stack leaves optional Family Chat off.
+
+## Optional housing neighborhoods
+
+Set WILLOWBROOK_NEIGHBORHOODS=1 when running Compose to enable Neighborhood
+Lane and Cedar Grove for signed-in players. This works on loopback and private
+LAN HTTPS. New lots are allocated only after the first six Town homes are
+claimed. Connection and household account limits do not change.
+
+Back up the volume before opting in. After an additional lot has been allocated,
+keep the option enabled when restarting or rolling back to a compatible build.
+Older builds and instances without the option will not open the expanded save.
 
 ## Included household features
 

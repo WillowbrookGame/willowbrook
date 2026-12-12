@@ -4,7 +4,7 @@ extends RefCounted
 const ROOF := preload("res://game/jetpack/hangar_roof.gd")
 const LABELS := ["Lift & Land", "Hold a Hover", "Pad Hop", "Fuel Run", "Canyon Course", "Rescue Run"]
 const TIPS := [
-	"Hold Jump to rise above the marker. Release to descend. Fire a short burst to slow down before touching the bullseye.",
+	"Boost to 2 m. Let go, then tap boost as you come down for a soft landing.",
 	"Rise into the turquoise box and stay inside for three seconds. Then land on the bullseye.",
 	"Lift off and touch down on pad A, then take off again and land on pad B.",
 	"Cross the gap and land on the far pad with at least 15% fuel. Use short bursts.",
@@ -25,6 +25,7 @@ const PAD_HOP_RADIUS := 2.60 # Includes the painted rim and a little room for th
 const PAD_HOP_CLEARANCE := .65
 const CEILING := 23.0
 const GRAVITY := 9.8
+const CROSSWIND := Vector2(1.5,0.0)
 const MAX_SAFE_SINK := 4.9
 const BRAKE_HINT_HEIGHT := 4.0
 
@@ -87,6 +88,9 @@ func begin(index: int, free_start := HOME) -> void:
 	hard_landing = false
 	impact_velocity = Vector3.ZERO
 
+func in_crosswind() -> bool:
+	return lesson == 4 and position.z < -20.5 and position.z > -33.0
+
 func step(delta: float, move: Vector2, burn: bool) -> void:
 	if finished:
 		return
@@ -96,8 +100,8 @@ func step(delta: float, move: Vector2, burn: bool) -> void:
 	if thrusting:
 		fuel = maxf(0.0, fuel - delta / tank_seconds)
 	var speed := move.limit_length() * 8.6
-	var wind := 1.5 if lesson == 4 and position.z < -20.5 and position.z > -33.0 else 0.0
-	var lateral := Vector2(velocity.x,velocity.z).move_toward(speed + Vector2(wind,0), delta * (19.0 if not move.is_zero_approx() else 25.0))
+	var wind := CROSSWIND if in_crosswind() else Vector2.ZERO
+	var lateral := Vector2(velocity.x,velocity.z).move_toward(speed + wind, delta * (19.0 if not move.is_zero_approx() else 25.0))
 	velocity.x = lateral.x
 	velocity.z = lateral.y
 	velocity.y = clampf(velocity.y + (12.5 if thrusting else -GRAVITY) * delta, -7.9, 6.25)
@@ -106,7 +110,7 @@ func step(delta: float, move: Vector2, burn: bool) -> void:
 	if position.y >= CEILING:
 		position.y = CEILING
 		velocity.y = minf(velocity.y,0)
-	if position.y > _launch_y+.008:
+	if position.y > _launch_y:
 		airborne = true
 	peak = maxf(peak, position.y)
 	_check_air_tasks(delta,before)

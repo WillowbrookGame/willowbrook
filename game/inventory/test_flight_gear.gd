@@ -3,6 +3,8 @@ const BAG := preload("res://game/inventory/backpack.gd")
 const LIC := preload("res://game/skyhill/license_progress.gd")
 const LAYOUT := preload("res://game/town_layout.gd")
 const PROFILE := preload("res://game/progression/profile.gd")
+const WING_MESH := "res://game/skyhill/art/hang-glider.glb"
+const PACK_MESH := "res://game/jetpack/art/pilot-jetpack.glb"
 var errors := 0
 
 func _initialize() -> void:
@@ -99,6 +101,10 @@ func run() -> void:
 	await frames(3)
 	check(room.active_panel == "gear","A activates the highlighted menu item")
 	check(room.art.get_node("FlightGearDisplay").get_child_count() == 4,"Both models and shelf labels visible")
+	var display: Node3D = room.art.get_node("FlightGearDisplay")
+	check(display.get_child(0).scene_file_path == WING_MESH,"Shop displays the same glider mesh as flight")
+	var shop_pack := display.get_child(2) as Node3D
+	check(shop_pack.scene_file_path == PACK_MESH and (shop_pack.basis * Vector3.FORWARD).dot(Vector3.BACK) > .9,"Shop shows the jetpack badge toward the counter")
 	check(buy_button(room,"Hang Glider").disabled and buy_button(room,"Jetpack").disabled,"Both products have independent license gates")
 	check(root.gui_get_focus_owner().text == "Back to General Store","Both locked products are skipped")
 	tap_menu(JOY_BUTTON_B)
@@ -171,9 +177,10 @@ func run() -> void:
 	bag.choose("jetpack")
 	await frames(3)
 	var start_y: float = town.player.global_position.y
+	check(is_instance_valid(pack.own_pack) and pack.own_pack.visible and pack.own_pack.get_child(0).scene_file_path == PACK_MESH,"Purchased jetpack equips the shop mesh")
 	lateral(.65)
 	await frames(12)
-	check(town.arena_animation.current_animation == &"walk","Pilot is mid-stride before boost")
+	check(town.arena_animation.current_animation in [&"walk", &"sprint"],"Pilot is mid-stride before boost")
 	pad(true)
 	await frames(3)
 	var flight_start_view: float = pack._view_heading
@@ -238,6 +245,7 @@ func run() -> void:
 		check(edge,"Equipping owned glider allows takeoff at a non-bank roof edge")
 		await frames(12)
 		check(glider.state == glider.State.FLYING,"Personal wing clears the non-bank roof")
+		check(glider._glider.get_node("Sail").scene_file_path == WING_MESH,"Purchased glider flies with the shop sail")
 	change_scene_to_file("res://game/beach.tscn")
 	await scene_changed
 	await frames(10)
@@ -268,6 +276,7 @@ func run() -> void:
 	await frames(8)
 	park._action()
 	check(park.state == park.State.FLYING and park.goals.active_route == -2 and not park.landing_target.visible,"Personal Skyhill flight starts without rings or the landing test")
+	set_meta("jetpack_academy_visit", {"avatar":"male-beau","style":"---3-1"})
 	change_scene_to_file("res://game/jetpack/academy.tscn")
 	await scene_changed
 	await frames(10)
@@ -279,5 +288,7 @@ func run() -> void:
 	check(not academy._wing_option.is_empty(),"Academy hangar roof can be used as a glider launch")
 	academy._interact()
 	check(academy.mode == academy.Mode.GLIDE and academy.markers.get_child_count() == 0,"Academy glider flight doesn't activate training")
+	var pilot: Node3D = academy._wing_view.get_node("RiderAnchor").get_child(0)
+	check(pilot.get_meta("player_look","") == "Beau" and pilot.get_meta("style","") == "---3-1", "The Academy wing uses the visiting pilot's outfit")
 	if errors == 0: print("PASS personal flight gear: store, ownership, controller boost, roofs and non-bank launch")
 	quit(errors)

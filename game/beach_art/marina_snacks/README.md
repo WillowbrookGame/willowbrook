@@ -1,0 +1,4 @@
+# Marina's Snack Shop
+Original open-air Blender kiosk for the Beach facelift. The old body, counter approach, Marina's spawn and idle animation, and the fish sale menu are unchanged. A flush boardwalk spur meets the existing promenade. The menu board and cups are decorative, not new products.
+
+Three static vertex-color surfaces, 2,315 triangles, four text labels, and no added lights, physics, or textures. Rebuild the glTF with Blender 5.3 using the neighboring Python generator. Start the Beach preview with -Area Snack. -Probe checks the visual swap, collision and clear approach; game/test_beach_route.gd covers sale preview, cancel, confirm, Stars, and return to Town.

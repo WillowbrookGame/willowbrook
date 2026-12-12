@@ -96,10 +96,11 @@
       wrapper.setAttribute("aria-label",caption);
       wrapper.style.cssText = "position:fixed;inset:0;z-index:2147483600;background:#192a4a80;isolation:isolate;display:grid;overflow:hidden;touch-action:none";
       const notice = document.createElement("section");
-      notice.style.cssText = "grid-area:1/1;place-self:center;z-index:1;max-width:min(360px,85vw);padding:22px;border-radius:16px;background:#fff8ed;color:#24334b;font:16px system-ui";
+      notice.style.cssText = "grid-area:1/1;place-self:center;z-index:1;max-width:min(360px,85vw);padding:22px;border-radius:18px;background:var(--wb-panel,#174743);color:var(--wb-text,#fffaf0);font:16px system-ui";
       const heading = document.createElement("h2");
       heading.textContent = caption;
       heading.style.marginTop = "0";
+      heading.style.color = "var(--wb-title,#ffda88)";
       const message = document.createElement("p");
       message.setAttribute("role","status");
       const retry = document.createElement("button");
@@ -107,7 +108,7 @@
       for (const [button,label] of [[retry,"Retry"],[back,"Back to Arcade"]]) {
         button.type = "button";
         button.textContent = label;
-        button.style.cssText = "font:inherit;min-height:44px;margin-right:8px;cursor:pointer";
+        button.style.cssText = "font:inherit;min-height:44px;margin-right:8px;padding:7px 13px;cursor:pointer;border:0;border-radius:10px;background:var(--wb-face,#29635a);color:var(--wb-text,#fffaf0)";
       }
       const entry = {id,caption,wrapper,opener,onClose,onSend,ready:!!ready,loaded:false,early:[],notice,message,retry};
       retry.addEventListener("click",()=>{if (entry === active) load(entry);back.focus();});

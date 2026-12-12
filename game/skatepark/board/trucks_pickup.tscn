@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://game/skatepark/board/starter_truck.glb" id="truck"]
+
+[node name="TrucksPickup" type="Node3D"]
+
+[node name="LeftTruck" parent="." instance=ExtResource("truck")]
+position = Vector3(-0.155, 0.021, 0)
+rotation = Vector3(0, 0.19, 0)
+
+[node name="RightTruck" parent="." instance=ExtResource("truck")]
+position = Vector3(0.155, 0.021, 0)
+rotation = Vector3(0, -0.19, 0)

@@ -56,7 +56,7 @@ func _run() -> void:
 		if not expect(map.changing,"Could not exit Library through Town door"): return
 		await scene_changed
 		if not expect(current_scene.player.position.is_equal_approx(door+Vector3(0,.04,2.0)),"Library return point changed"): return
-	print("PASS: Library doors, both cushion-height seats, chair and job-table collision, and persisted tuition.")
+	print("PASS: Library doors, both cushion-height seats, chair and return-cart collision, and persisted tuition.")
 	quit(0)
 
 func _check_layout(map: Node3D, room: Node3D) -> bool:
@@ -90,13 +90,8 @@ func _check_layout(map: Node3D, room: Node3D) -> bool:
 	if edited:
 		var old_ray := PhysicsRayQueryParameters3D.create(Vector3(-5,2,3),Vector3(-5,.1,3),1)
 		if not expect(space.intersect_ray(old_ray).is_empty(), "A collider was left at the previous chair position"): return false
-	var group: Node3D = room.art.get_node("JobStations")
-	var props: Dictionary = room.job_art.props
-	if not expect(group.get_child_count() == 5 and props.size() == 5, "A Library station is missing or duplicated"): return false
-	for prop: Dictionary in props.values():
-		var station: Node3D = prop.ring.get_parent()
-		if not expect(station.get_parent() == group and station.get_node("TableTop").visible and not prop.ring.visible, "Library station art and highlight are not attached to the authored scene"): return false
-		var origin := station.global_position
-		var table_ray := PhysicsRayQueryParameters3D.create(origin+Vector3.UP,origin+Vector3.UP*.1,1)
-		if not expect(space.intersect_ray(table_ray).get("collider") == station.get_node("TableBody"), "A Library job table is missing collision at its visible position"): return false
+	if not expect(not room.art.has_node("JobStations"),"The timed Library tables should be gone"): return false
+	var cart := room.get_node("LibraryShelvingPreview/ReturnCart") as Node3D
+	var ray := PhysicsRayQueryParameters3D.create(cart.global_position+Vector3.UP,cart.global_position+Vector3.UP*.1,1)
+	if not expect(space.intersect_ray(ray).get("collider")==cart.get_node("SolidBody"),"The return cart should be solid"): return false
 	return true

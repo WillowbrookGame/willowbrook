@@ -59,11 +59,15 @@ func run() -> void:
 	check(license.award_license(), "Fixture earns license")
 	var state: Dictionary = town.profile.snapshot()
 	state.stars = 60
+	state.wardrobe = {"owned":["33","51"],"style":"---3-1","revision":1}
+	state.character = "female-ama"
 	check(town.profile.commit(state),"Fixture has enough Stars")
+	town._apply_player_avatar(state.character)
 	var bag := BAG.new(town.profile)
 	check(bag.purchase(self,"hang_glider").is_empty() and bag.choose("hang_glider"),"Purchased and equipped personal glider")
 	town.flight_gear.has_glider = true
 	key(KEY_E)
+	check(glider._rider.get_meta("player_look","") == "Ama" and glider._rider.get_meta("style","") == "---3-1","Bank launch uses the pilot's wardrobe")
 	check(glider.state == glider.State.ROLLING and glider._glider.visible, "Licensed launch rides a local glider")
 	for i in 30:
 		await physics_frame
@@ -153,10 +157,12 @@ func run() -> void:
 	check(glider._edge.curtain.visible and glider._edge.crossed and town.flight_deck.on_roof(town.player.global_position), "Pilot position changes only under the cloud cover")
 	check(await wait_for_ready(town) and town.flight_deck.on_roof(town.player.global_position) and town.player.is_physics_processing(), "Boundary return restores controls on the roof")
 	var network := root.get_node("WillowbrookSession")
-	var other := {"id":22,"zone":"town","alias":"Other pilot","position":Vector3(0,20,0),"yaw":1.0,"moving":true,"grounded":false,"glide":[.1,-.4]}
+	var other := {"id":22,"zone":"town","alias":"Other pilot","character":"male-nico","style":"---3-1","position":Vector3(0,20,0),"yaw":1.0,"moving":true,"grounded":false,"glide":[.1,-.4]}
 	network._receive_local([other],[])
 	network._draw_ghosts(.1)
 	check(network._ghosts.has(22) and network._ghosts[22].town_glider.visible, "Another pilot flies with no parked glider at the bank")
+	var guest: Node3D = network._ghosts[22].town_glider.get_node("RiderAnchor").get_child(0)
+	check(guest.get_meta("player_look","") == "Nico" and guest.get_meta("style","") == "---3-1", "Town shows the visiting pilot's character and outfit")
 	other.erase("glide")
 	other.grounded = true
 	network._receive_local([other],[])

@@ -1,24 +1,30 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://game/skyhill/art/hang-glider.glb" id="glider"]
+[ext_resource type="PackedScene" path="res://game/skyhill/art/pilot-sling.glb" id="sling"]
+[ext_resource type="Script" path="res://game/skyhill/glider_view.gd" id="view"]
 
 [node name="Glider" type="Node3D"]
+script = ExtResource("view")
 
 [node name="Sail" parent="." instance=ExtResource("glider")]
-position = Vector3(0, -0.73, 0)
+position = Vector3(0, -0.85, 0)
 rotation_degrees = Vector3(0, 180, 0)
 scale = Vector3(0.76, 0.76, 0.76)
 
 [node name="Nose" type="Marker3D" parent="Sail"]
-position = Vector3(0, 1.82, 1.6)
+position = Vector3(0, 2.075, 1.921)
 
 [node name="LeftWingtip" type="Marker3D" parent="."]
-position = Vector3(-3.72, 0.60, 0.97)
+position = Vector3(-3.72, 0.65, 1.09)
 
 [node name="RightWingtip" type="Marker3D" parent="."]
-position = Vector3(3.72, 0.60, 0.97)
+position = Vector3(3.72, 0.65, 1.09)
+
+[node name="Harness" parent="." instance=ExtResource("sling")]
+position = Vector3(0, 0.64, -0.143)
 
 [node name="RiderAnchor" type="Marker3D" parent="."]
-position = Vector3(0, -0.27, -0.20)
-rotation_degrees = Vector3(-60, 180, 0)
-scale = Vector3(0.92, 0.92, 0.92)
+position = Vector3(0, -0.517, 0.078)
+rotation_degrees = Vector3(80, 180, 0)
+scale = Vector3(1.52, 1.52, 1.52)

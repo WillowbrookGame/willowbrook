@@ -19,7 +19,7 @@ static func touch_available() -> bool:
 		return bool(JavaScriptBridge.eval("(navigator.maxTouchPoints || 0) > 0",true))
 	return DisplayServer.is_touchscreen_available()
 
-static func right_button(button: Button, size: Vector2, inset_bottom: float, s: float, reserve_camera := false) -> void:
+static func right_button(button: Button, size: Vector2, inset_bottom: float, s: float, reserve_camera := false, compact_side_fallback := false) -> void:
 	button.clip_text = true
 	button.custom_minimum_size = size*s
 	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -32,7 +32,15 @@ static func right_button(button: Button, size: Vector2, inset_bottom: float, s: 
 			if view.x/s >= 500.0:
 				shift_x = -camera.offset_left
 			else:
-				shift_y = -camera.offset_top
+				var above_camera := -camera.offset_top
+				var stack_fits := view.y >= above_camera + (24.0 + inset_bottom + size.y) * s
+				var side_fits := view.x >= -camera.offset_left + (24.0 + size.x) * s
+				# On short screens the tall Beach stack can push Jump above the viewport.
+				# Keep it in the adjacent column instead of covering a fishing button.
+				if compact_side_fallback and not stack_fits and side_fits:
+					shift_x = -camera.offset_left
+				else:
+					shift_y = above_camera
 	button.offset_right = -12.0*s-shift_x
 	button.offset_left = -(12.0+size.x)*s-shift_x
 	button.offset_bottom = -(12.0+inset_bottom)*s-shift_y

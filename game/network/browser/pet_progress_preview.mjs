@@ -5,8 +5,9 @@ const keys=(m,...fields)=>Object.keys(m).every(k=>['type','action','operation',.
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(id);
 const nearDesk=(p,zone,now)=>p.zone===zone&&p.grounded&&Math.abs(p.y)<1.25&&now-p.updated<=2500&&Math.abs(p.x)<=3.4&&p.z>=-.85&&p.z<=3.9;
 const loanId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
-const doors=[[-51,-19],[-51,5],[-51,29],[51,-19],[51,5],[51,29]];
-const permittedHome=(profile,homes)=>homes.find(h=>h.owner===profile.id&&doors[h.id]);
+import {normalizedHousePaint} from './standalone-runtime/public/house-paint.js';
+import {atHomeZone,resolveHome,townHomeAddress} from './housing_addresses.mjs';
+const permittedHome=(profile,homes)=>homes.find(h=>h.owner===profile.id);
 const replyError=error=>({error});
 export function createPreviewPets(store){
  const homes=store.state.homes;
@@ -18,10 +19,10 @@ export function createPreviewPets(store){
   const active=Object.hasOwn(saved,'activeId')?saved.activeId:'legacy-'+p.pet;
   return {owned,activeId:owned.some(x=>x.id===active)?active:null};
  };
- function snapshot(p){
+ function snapshot(p,housePaint=false){
   const h=permittedHome(p,homes);
-  return {pets:petSnapshot(p),home:h?{plot:h.id,variant:h.variant}:null,
-   homePlots:homes.filter(h=>doors[h.id]).map(h=>({plot:h.id,available:h.owner===null})),
+  return {pets:petSnapshot(p),home:h?{plot:h.id,variant:h.variant,...(housePaint?{paint:normalizedHousePaint(h.paint)}:{}),...(h.address?{address:{...h.address}}:{})}:null,
+   homePlots:homes.filter(h=>townHomeAddress(h.id)).map(h=>({plot:h.id,available:h.owner===null})),
    mortgage:store.bankStatus(p).mortgage,bankEligible:store.bankStatus(p).bankEligible};
  }
  // fs.rename is the legacy store commit point. Its daily backup runs afterward;
@@ -46,12 +47,28 @@ export function createPreviewPets(store){
  function apply(p,m,now){
   const profile=p.profile;
   if(m.action==='housing'){
+   if(m.operation==='paint'){
+    if(!keys(m,'plot','paint','requestId')||!validId(m.requestId)||!p.housePaint||typeof store.setHomePaint!=='function')
+     return replyError('Choose a supported paint color for your own home.');
+    const own=permittedHome(profile,homes),entry=resolveHome(store,m.plot);
+    if(!entry||entry.home!==own)return replyError('Only the owner can paint this home.');
+    if(!atHomeZone(p,entry.address))return replyError('Return to your home area to paint it.');
+    const error=store.setHomePaint(profile,m.plot,m.paint);
+    return error?{error}:{text:'House paint saved.'};
+   }
+   if(m.operation==='claimNeighborhood'&&keys(m,'requestId')&&validId(m.requestId)){
+    if(!nearDesk(p,'bank',now))return replyError('Speak to the Bank teller first.');
+    const current=permittedHome(profile,homes);
+    if(current?.address?.zone==='neighborhood')return {text:'You already own a neighborhood home.'};
+    const error=store.bank(profile,{action:'claimNeighborhood'},{interiorBusiness:'bank',x:-54,z:-48});
+    return error?{error}:{text:'Your neighborhood home is ready.'};
+   }
    if(m.operation==='leave'&&keys(m)){p.petHome=null;return {text:'Left home.'};}
    if(m.operation==='repay'||m.operation==='upgrade'){
     const repay=m.operation==='repay';
     if(!validId(m.requestId)||!loanId(m.loanId)||(repay
       ?!keys(m,'loanId','amount','requestId')||!Number.isSafeInteger(m.amount)||m.amount<1
-      :!keys(m,'plot','variant','loanId','requestId')||!Number.isInteger(m.plot)||!doors[m.plot]||!['cottage','family'].includes(m.variant)))
+      :!keys(m,'plot','variant','loanId','requestId')||!resolveHome(store,m.plot)||!['cottage','family'].includes(m.variant)))
      return replyError(repay?'Choose a whole-star payment for your current loan.':'Choose the next upgrade for your own home.');
     const fp=JSON.stringify(repay?['repay',m.loanId,m.amount]:['upgrade',m.loanId,m.plot,m.variant]);
     const receipts=Array.isArray(profile.previewHousingReceipts)?profile.previewHousingReceipts:[];
@@ -73,11 +90,12 @@ export function createPreviewPets(store){
     });
     return result.error?result:{text:repay?'Mortgage payment saved.':'Your '+m.variant+' upgrade is ready.'};
    }
-   if(!Number.isInteger(m.plot)||!doors[m.plot])return replyError('Choose a home plot.');
+   const entry=resolveHome(store,m.plot);
+   if(!entry)return replyError('Choose a home plot.');
    if(m.operation==='enter'&&keys(m,'plot')){
-    const home=homes[m.plot], [x,z]=doors[m.plot];
+    const {home,address}=entry,[x,z]=address.door;
     if(home?.owner!==profile.id)return replyError('Only your own home can manage companions.');
-    if(p.zone!=='town'||!p.grounded||Math.abs(p.y)>=1.25||now-p.updated>2500||Math.hypot(x-p.x,z-p.z)>3.0)return replyError('Walk to your own front door.');
+    if(!atHomeZone(p,address)||!p.grounded||Math.abs(p.y)>=1.25||now-p.updated>2500||Math.hypot(x-p.x,z-p.z)>3.0)return replyError('Walk to your own front door.');
     p.petHome={plot:m.plot,at:now,inRoom:false};
     return {text:'Home is ready.'};
    }
@@ -112,7 +130,7 @@ export function createPreviewPets(store){
    return result.error?result:{text:'Pet adopted for 8 stars. Visit your home to bring it along.'};
   }
   if(m.operation==='equip'&&keys(m,'id','requestId')&&(m.id===null||validId(m.id))){
-   if(p.zone!=='private'||!p.petHome?.inRoom||homes[p.petHome.plot]?.owner!==profile.id)return replyError('Choose your companion inside your own home.');
+   if(p.zone!=='private'||!p.petHome?.inRoom||resolveHome(store,p.petHome.plot)?.home.owner!==profile.id)return replyError('Choose your companion inside your own home.');
    if(m.id!==null&&!petSnapshot(profile).owned.some(k=>k.id===m.id))return replyError('Adopt that pet before choosing it.');
    const saved=savedPets(profile), receipts=Array.isArray(saved.equipReceipts)?saved.equipReceipts:[];
    const earlier=receipts.find(r=>r?.requestId===m.requestId);
@@ -127,13 +145,19 @@ export function createPreviewPets(store){
  }
  function moved(p,pose,now){
   if(!p.petHome)return;
+  const address=resolveHome(store,p.petHome.plot)?.address;
+  if(!address){p.petHome=null;return;}
   if(pose.zone==='private'){
-   if(p.petHome.inRoom||p.zone==='town'&&now-p.petHome.at<=5000)p.petHome.inRoom=true;
+   if(p.petHome.inRoom||atHomeZone(p,address)&&now-p.petHome.at<=5000)p.petHome.inRoom=true;
    else p.petHome=null;
-  }else if(!(p.zone==='town'&&pose.zone==='town'&&!p.petHome.inRoom&&now-p.petHome.at<=5000&&Math.hypot(pose.x-doors[p.petHome.plot][0],pose.z-doors[p.petHome.plot][1])<=3.0)){
+  }else if(!(atHomeZone(p,address)&&atHomeZone(pose,address)&&!p.petHome.inRoom&&now-p.petHome.at<=5000&&Math.hypot(pose.x-address.door[0],pose.z-address.door[1])<=3.0)){
    p.petHome=null;
   }
  }
- return {snapshot,apply,moved,companion:p=>{const pets=petSnapshot(p);return pets.owned.find(row=>row.id===pets.activeId)?.species??null;}};
+ // Share only model names with admitted home visitors, never saved IDs or state.
+ function homePetSpecies(p){
+  return [...new Map(petSnapshot(p).owned.map(row=>[row.id,row.species])).values()].slice(0,48).sort();
+ }
+ return {snapshot,apply,moved,homePetSpecies,companion:p=>{const pets=petSnapshot(p);return pets.owned.find(row=>row.id===pets.activeId)?.species??null;}};
 }
 

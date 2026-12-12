@@ -1,0 +1,53 @@
+[gd_scene load_steps=6 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Paint"]
+albedo_color = Color(0.16, 0.38, 0.34, 1)
+metallic = 0.25
+roughness = 0.48
+
+[sub_resource type="BoxMesh" id="Bar"]
+material = SubResource("Paint")
+size = Vector3(0.14, 0.12, 4.4)
+
+[sub_resource type="BoxShape3D" id="BarCollision"]
+size = Vector3(0.14, 0.12, 4.4)
+
+[sub_resource type="BoxMesh" id="Post"]
+material = SubResource("Paint")
+size = Vector3(0.24, 0.48, 0.17)
+
+[sub_resource type="BoxShape3D" id="PostCollision"]
+size = Vector3(0.24, 0.48, 0.17)
+
+[node name="TownStreetRail" type="StaticBody3D" groups=["skate_grind_rail"]]
+metadata/grind_catch_width = 0.64
+
+[node name="Bar" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.51, 0)
+mesh = SubResource("Bar")
+
+[node name="BarCollider" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.51, 0)
+shape = SubResource("BarCollision")
+
+[node name="PostA" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.24, -1.76)
+mesh = SubResource("Post")
+
+[node name="PostACollider" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.24, -1.76)
+shape = SubResource("PostCollision")
+
+[node name="PostB" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.24, 1.76)
+mesh = SubResource("Post")
+
+[node name="PostBCollider" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.24, 1.76)
+shape = SubResource("PostCollision")
+
+[node name="GrindStart" type="Marker3D" parent="."]
+position = Vector3(0, 0.57, -2.2)
+
+[node name="GrindEnd" type="Marker3D" parent="."]
+position = Vector3(0, 0.57, 2.2)

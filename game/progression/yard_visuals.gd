@@ -3,17 +3,21 @@ extends Node3D
 const ROOT := "res://game/town_assets/tiny-homely/"
 const KINDS := ["fence","trees","decor"]
 var _doors: Array
+var _neighborhood_lots: Dictionary = {}
 var _groups := {}
 var _bounds := {}
 
 func configure(doors: Array) -> void:
 	_doors = doors.duplicate()
 
+func configure_neighborhood(lots: Dictionary) -> void:
+	_neighborhood_lots = lots.duplicate()
+
 func update_rows(rows: Array) -> void:
 	var seen := {}
 	for state: Dictionary in rows:
 		var plot := int(state.get("plot",-1))
-		if plot < 0 or plot >= _doors.size():
+		if not _neighborhood_lots.has(plot) and (plot < 0 or plot >= _doors.size()):
 			continue
 		for kind: String in KINDS:
 			if not bool(state.get(kind,false)):
@@ -33,6 +37,11 @@ func _build(plot: int,kind: String) -> Node3D:
 	var group := Node3D.new()
 	group.name = "YardPlot%d_%s" % [plot+1,kind]
 	add_child(group)
+	if _neighborhood_lots.has(plot):
+		var lot: Node3D = _neighborhood_lots[plot]
+		group.global_transform = lot.global_transform
+		_build_neighborhood(group,kind)
+		return group
 	group.position = _doors[plot] - Vector3(0,0,5)
 	match kind:
 		"fence":
@@ -49,6 +58,20 @@ func _build(plot: int,kind: String) -> Node3D:
 			_piece(group,"boots",Vector2(2.4,5.55),.55)
 			_piece(group,"doormat",Vector2(0,5.55),1.2)
 	return group
+
+func _build_neighborhood(group: Node3D, kind: String) -> void:
+	match kind:
+		"fence":
+			for x: float in [-7.0,7.0]:
+				for z: float in [-4.0,-2.4,-0.8,0.8]:
+					_piece(group,"fence_straight",Vector2(x,z),1.6,PI/2)
+		"trees":
+			_piece(group,"tree",Vector2(-6.5,-2.8),1.3)
+			_piece(group,"tree",Vector2(6.5,-2.8),1.3)
+		"decor":
+			_piece(group,"bench_A",Vector2(-3.8,5.6),1.6,PI/2)
+			_piece(group,"foliage_A",Vector2(4.9,3.4),0.8)
+			_piece(group,"doormat",Vector2(0,4.2),1.2)
 
 func _piece(owner_node: Node3D,file: String,spot: Vector2,w: float,yaw := 0.0) -> void:
 	var scene := load(ROOT+file+".gltf") as PackedScene

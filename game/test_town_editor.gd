@@ -43,6 +43,8 @@ func _test() -> void:
 	await physics_frame
 	await physics_frame
 	_check(starter.visible and _hit(space,home_center) == starter_body,"Returning to starter restores authored facade and collision")
+	_check_sign_kit(scenery)
+	_check_skyline(scenery)
 	town.free()
 
 	var edited := SCENERY.instantiate()
@@ -71,8 +73,59 @@ func _test() -> void:
 	for issue in failures:
 		push_error(issue)
 	if failures.is_empty():
-		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision.")
+		print("Town editor passed: save/reopen driveway tree with collision, starter and upgraded house collision, shared sign kits and editable custom storefront signs, and decorative skyline.")
 	quit(0 if failures.is_empty() else 1)
+
+
+func _check_sign_kit(scenery: Node) -> void:
+	var art := scenery.find_children("SignArt", "Node3D", true, false)
+	_check(art.size() == 18, "Expected 18 live shared sign faces; found %s" % art.size())
+	var garden := scenery.get_node("NurseryAndGarden/CommunityGarden") as Node3D
+	var plaque := scenery.get_node("NurseryAndGarden/Sign_CommunityGarden/Label3D1") as Label3D
+	_check(garden.scene_file_path.ends_with("/community-garden.glb") and plaque.text == "COMMUNITY GARDEN", "The garden kit supplies its own plaque with editable lettering")
+	for sign: Node3D in art:
+		_check(sign.scene_file_path.begins_with("res://game/town_assets/willowbrook-signs/"), "Expected standalone editable sign art at " + str(sign.get_path()))
+		_check(sign.find_children("*", "CollisionObject3D", true, false).is_empty()
+			and sign.find_children("*", "Light3D", true, false).is_empty(), "Sign art cannot change collisions or add lights")
+	var arcade := scenery.get_node("ArcadeExterior/Sign_WillowArcade/Label3D1") as Label3D
+	_check(arcade != null and arcade.text == "WILLOW ARCADE", "The marquee's lettering remains editable")
+	for path in ["WillowLibrary/Art/LibraryLettering","SunnyCafe/Art/DirectFasciaLettering",
+			"TownStore/Art/TownStoreLettering","PetVet/Art/ClinicLettering","BeautySalon/Art/SalonLettering"]:
+		var title := scenery.get_node_or_null("ShopsAndLots/" + path) as Label3D
+		_check(title != null and not title.text.strip_edges().is_empty(),"Missing editable storefront lettering: " + path)
+	var stage := scenery.get_node("StarlightStageGrounds/Sign_StarlightStage/Label3D1") as Label3D
+	_check(stage != null and stage.text == "STARLIGHT STAGE", "The stage marquee lettering remains editable")
+	var bank := scenery.get_node("ShopsAndLots/WillowBank/Art/DirectFasciaLettering") as Label3D
+	_check(bank != null and bank.text == "WILLOW BANK", "The Bank fascia lettering remains editable")
+	var street := scenery.get_node("StreetLandmarks/StreetSignPost/Sign_MarketStreet")
+	var labels := street.find_children("*", "Label3D", false, false)
+	_check(labels.size() == 2 and labels[0].text == labels[1].text
+		and labels[0].basis.z.dot(labels[1].basis.z) < -.99, "Street lettering stays readable in both directions")
+	for house in range(6):
+		var side := -1 if house < 3 else 1
+		var label := scenery.get_node("ShopsAndLots/RoadFacingMailbox_%d_%d/HouseNumberPlate/HouseNumber" % [side, house % 3]) as Label3D
+		_check(label.text == str(house+1), "Mailbox must keep its existing number")
+
+
+func _check_skyline(scenery: Node) -> void:
+	var hills := scenery.get_node("Hills")
+	_check(hills.get_child_count() == 15, "Town should instance the layered skyline")
+	_check(hills.find_children("*", "CollisionObject3D", true, false).is_empty()
+		and hills.find_children("*", "Light3D", true, false).is_empty(), "Skyline art stays decorative")
+	var meshes := hills.find_children("*", "MeshInstance3D", true, false)
+	_check(meshes.size() == 15, "Each ridge instance uses one mesh")
+	for ridge: MeshInstance3D in meshes:
+		_check(ridge.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			and ridge.mesh.get_surface_count() == 1, "Each ridge uses one surface and casts no shadow")
+		var palette := ridge.mesh.surface_get_material(0) as StandardMaterial3D
+		_check(palette != null and palette.vertex_color_use_as_albedo, "Godot must render the baked ridge palette")
+		var arrays := ridge.mesh.surface_get_arrays(0)
+		_check(not arrays[Mesh.ARRAY_COLOR].is_empty(), "Ridge palette is baked into its mesh without textures")
+		for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			var world := ridge.to_global(vertex)
+			if absf(world.x) <= 80.0 and absf(world.z) <= 62.0:
+				_check(false, "Ridge art must stay outside the playable Town")
+				break
 
 
 func _hit(space: PhysicsDirectSpaceState3D, at: Vector3) -> Object:

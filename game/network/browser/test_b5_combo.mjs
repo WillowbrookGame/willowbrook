@@ -1,3 +1,4 @@
+import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -82,7 +83,7 @@ try{
  const shared=await b.take(x=>x.type==='world'&&x.yards?.some(y=>y.plot===0&&y.fence));
  assert.deepEqual(shared.yards,[{plot:0,fence:true,trees:false,decor:false}]);
  assert.equal(shared.furniture,undefined);assert.equal(shared.yard,undefined);assert.equal(shared.players.length,0);
- await near(a,19,3);
+ await near(a,carLot.x,carLot.z);
  const car=await doAction('vehicles','buy',{expectedTier:-1});
  assert.equal(car.stars,158);assert.equal(car.vehicleOffer.tier,0);
  await near(a,20,49);

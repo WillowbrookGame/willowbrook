@@ -6,6 +6,7 @@ signal status_changed(message: String)
 const SCOOTER_RIDER = preload("res://game/vehicles/scooter_rider.gd")
 const AVATAR_CATALOG = preload("res://game/avatars/catalog.gd")
 const SKYHILL := preload("res://game/skyhill/presence.gd")
+const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const DIVER_VIEW := preload("res://game/scuba/diver_presentation.gd")
 const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 var _bank_elevator := BANK_ELEVATOR.new()
@@ -66,6 +67,10 @@ func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: Canv
 	host.add_child(_ghost_root)
 	_build_menu(hud)
 	_elapsed = PERIOD
+
+
+func zone_menu_button() -> Button:
+	return _zone_menu_button
 
 
 func set_zone_book_open(host: Node3D, open: bool) -> void:
@@ -215,7 +220,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","reef",SKYHILL.ZONE]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark",SKYHILL.ZONE]
 
 
 func _new_entry(alias: String) -> Dictionary:
@@ -289,9 +294,9 @@ func _join_reply(accepted: bool, assigned_name: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _pose(candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool) -> void:
+func _pose(candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, details: Dictionary) -> void:
 	if hosting and candidate != SKYHILL.ZONE:
-		_apply_pose(multiplayer.get_remote_sender_id(), candidate, pos, yaw, moving, grounded)
+		_apply_pose(multiplayer.get_remote_sender_id(), candidate, pos, yaw, moving, grounded, details)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
@@ -319,16 +324,22 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	if row.zone == "arcade" and candidate != "arcade":
 		hockey.leave(id)
-	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now}, true)
-	row.erase("skyhill")
-	if candidate == SKYHILL.ZONE:
-		row.skyhill = {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
-		if SKYHILL.valid_glide(details.get("glide")):
-			row.skyhill.glide = details.glide
-		elif grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
-			row.skyhill.rest = "sit"
-	elif candidate == "town" and not grounded and SKYHILL.valid_glide(details.get("glide")):
-		row.skyhill = {"glide":details.glide, "character":AVATAR_CATALOG.sanitize(details.get("character"))}
+	var skate := {}
+	if candidate in ["town","skatepark"] and not details.has("glide"):
+		# Accept the original board-only packet as well as a dressed Town walker.
+		var board: Variant = details.get("skate", details)
+		if SKATE_PRESENCE.valid(board): skate = board
+	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
+	row.erase("appearance")
+	if candidate in ["town", SKYHILL.ZONE]:
+		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
+		if AVATAR_CATALOG.WARDROBE.valid(details.get("style")):
+			appearance.style = details.style
+		if (candidate == SKYHILL.ZONE or not grounded) and SKYHILL.valid_glide(details.get("glide")):
+			appearance.glide = details.glide
+		elif candidate == SKYHILL.ZONE and grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
+			appearance.rest = "sit"
+		row.appearance = appearance
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
@@ -406,6 +417,7 @@ func _share(now: int) -> void:
 			"beach": place = "At the beach"
 			"reef": place = "At the reef"
 			SKYHILL.ZONE: place = "At Skyhill Park"
+			"skatepark": place = "At the skate park"
 			"arcade": place = "At the arcade"
 			"town": pass
 			"": place = "In another activity"
@@ -418,9 +430,9 @@ func _share(now: int) -> void:
 			for id: int in _entries.keys():
 				var row: Dictionary = _entries[id]
 				if viewer != id and row.zone == viewer_zone:
-					var pose := {"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded}
-					if row.has("skyhill"):
-						pose.merge(row.skyhill)
+					var pose := {"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded,"skate":row.get("skate",{})}
+					if row.has("appearance"):
+						pose.merge(row.appearance)
 					visible.append(pose)
 		if hockey.side(viewer) >= 0:
 			if viewer == 1:
@@ -456,20 +468,24 @@ func _process(delta: float) -> void:
 		_elapsed = fmod(_elapsed, PERIOD)
 		if admitted and is_instance_valid(_player) and _player.is_inside_tree() and _network_zone(zone):
 			var sample := _presence_sample()
+			var details := sample if zone == SKYHILL.ZONE or sample.has("glide") else _presence_skate()
+			if zone == "town" and not sample.has("glide"):
+				var model := _player.get_node_or_null("ArenaAvatar")
+				if model != null:
+					details = {"character":model.get_meta("avatar_id"),"style":model.get_meta("style","-----"),"skate":details}
 			if hosting:
-				_apply_pose(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded, sample)
+				_apply_pose(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded, details)
 			elif zone == SKYHILL.ZONE:
 				_skyhill_pose.rpc_id(1, sample.position, sample.yaw, sample.moving, sample.grounded, sample)
 			elif zone == "town" and sample.has("glide"):
 				_town_glide_pose.rpc_id(1, sample.position, sample.yaw, sample)
 			else:
-				# Leave the existing wire shape intact outside the new zone.
-				_pose.rpc_id(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded)
+				_pose.rpc_id(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded, details)
 		elif admitted:
 			if hosting:
 				_apply_pose(1,"",Vector3.ZERO,0.0,false,true)
 			else:
-				_pose.rpc_id(1,"",Vector3.ZERO,0.0,false,true)
+				_pose.rpc_id(1,"",Vector3.ZERO,0.0,false,true,{})
 		if hosting:
 			_share(now)
 	_draw_ghosts(delta)
@@ -477,6 +493,7 @@ func _process(delta: float) -> void:
 
 const PET_CATALOG = preload("res://game/pets/catalog.gd")
 const PET_ACTORS = preload("res://game/pets/actors.gd")
+const CAR_VISUAL = preload("res://game/vehicles/car_visual.gd")
 
 func _presence_sample() -> Dictionary:
 	if zone == SKYHILL.ZONE and is_instance_valid(_bound) and _bound.has_method("network_skyhill_pose"):
@@ -495,6 +512,11 @@ func _presence_motion() -> Vector2:
 	return Vector2(_player.rotation.y, Vector2(_player.velocity.x,_player.velocity.z).length_squared())
 
 
+func _presence_skate() -> Dictionary:
+	if zone in ["town","skatepark"] and is_instance_valid(_bound) and _bound.has_method("network_skate_pose"):
+		return _bound.network_skate_pose()
+	return {}
+
 func _draw_ghosts(delta: float) -> void:
 	if not is_instance_valid(_ghost_root) or not _ghost_root.is_inside_tree():
 		return
@@ -505,7 +527,8 @@ func _draw_ghosts(delta: float) -> void:
 	for id: int in rows:
 		var row: Dictionary = rows[id]
 		var character := AVATAR_CATALOG.sanitize(row.get("character"))
-		if _ghosts.has(id) and _ghosts[id].character != character:
+		var style := str(row.get("style","-----"))
+		if _ghosts.has(id) and (_ghosts[id].character != character or _ghosts[id].style != style):
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
 		if not _ghosts.has(id):
@@ -515,10 +538,11 @@ func _draw_ghosts(delta: float) -> void:
 			root.rotation.y = row.yaw
 			if zone == SKYHILL.ZONE:
 				var sky_label := _make_visitor_label(root, row.alias)
-				_ghosts[id] = {"node":root,"character":character,"skyhill":SKYHILL.make_view(root, character, sky_label)}
+				_ghosts[id] = {"node":root,"character":character,"style":style,"skyhill":SKYHILL.make_view(root, character, sky_label, style)}
 			else:
-				_make_land_or_reef_visitor(root, row, id, character)
+				_make_land_or_reef_visitor(root, row, id, character, style)
 		var ghost: Node3D = _ghosts[id].node
+		var previous := ghost.global_position
 		if zone == SKYHILL.ZONE:
 			var sky_view: Dictionary = _ghosts[id].skyhill
 			var flying := SKYHILL.valid_glide(row.get("glide"))
@@ -528,7 +552,7 @@ func _draw_ghosts(delta: float) -> void:
 			ghost.global_position = ghost.global_position.lerp(row.position, weight)
 			ghost.rotation.y = lerp_angle(ghost.rotation.y, row.yaw, weight)
 			sky_view.sitting = sitting
-			SKYHILL.update_view(sky_view, row, delta, snap)
+			SKYHILL.update_view(sky_view, row, delta, snap, ghost.global_position - previous)
 			continue
 		if ghost.global_position.distance_to(row.position) > 8.0:
 			ghost.global_position = row.position
@@ -539,7 +563,13 @@ func _draw_ghosts(delta: float) -> void:
 			DIVER_VIEW.animate(_ghosts[id].animation, bool(row.moving))
 			continue
 		var town_gliding := zone == "town" and SKYHILL.valid_glide(row.get("glide"))
-		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach"] and not row.get("vehicleSeat",false) and not town_gliding else ""
+		var remote := _ghosts[id] as Dictionary
+		var riding := false
+		if zone in ["town","skatepark"]:
+			var skin_state: Dictionary = row.get("skate",{}) if not town_gliding and not row.get("vehicleSeat",false) else {}
+			riding = SKATE_PRESENCE.draw(remote, skin_state, row.position, delta)
+			remote.model.visible = not riding
+		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach"] and not row.get("vehicleSeat",false) and not riding and not town_gliding else ""
 		if active_kind not in PET_CATALOG.SPECIES: active_kind=""
 		var view: Dictionary = _ghosts[id]
 		if active_kind!=view.kind:
@@ -552,6 +582,9 @@ func _draw_ghosts(delta: float) -> void:
 				companion.configure(ghost,0)
 				companion.synchronize({"owned":[{"id":"other","species":active_kind}],"activeId":"other"})
 				view.companion=companion
+		if riding:
+			if view.has("town_glider"): view.town_glider.hide()
+			continue
 		var animator: AnimationPlayer = _ghosts[id].animation
 		var sitting: bool = row.get("rest") == "sit" and zone in ["bank","vet","salon","store","cafe","library"]
 		var model: Node3D = view.model
@@ -559,7 +592,7 @@ func _draw_ghosts(delta: float) -> void:
 			if town_gliding and not view.has("town_glider"):
 				var flyer := (load(SKYHILL.GLIDER) as PackedScene).instantiate() as Node3D
 				ghost.add_child(flyer)
-				flyer.get_node("RiderAnchor").add_child(AVATAR_CATALOG.instantiate(character))
+				flyer.mount_rider(character, style)
 				view.town_glider = flyer
 			if view.has("town_glider"):
 				view.town_glider.visible = town_gliding
@@ -579,10 +612,26 @@ func _draw_ghosts(delta: float) -> void:
 				animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 			SCOOTER_RIDER.clear(model)
 			model.position = Vector3(0,-.02625*model.scale.y,.02875*model.scale.z) if sitting else Vector3.ZERO
+		var car_id: String = row.get("carRide","") if zone in ["town","neighborhood"] else ""
+		var car: Node3D = _bound.car_for_peer(car_id) if not car_id.is_empty() and is_instance_valid(_bound) and _bound.has_method("car_for_peer") else null
+		var was_in_car := model.has_meta("pre_car_scale")
+		if is_instance_valid(car):
+			CAR_VISUAL.present_rider(model,car,row.carSeat)
+			model.rotation.y = wrapf(PI+car.rotation.y-ghost.rotation.y,-PI,PI)
+		else:
+			CAR_VISUAL.clear_rider(model)
 		var clip := "idle" if standing else ("sit" if sitting or row.get("vehicleSeat",false) else ("fall" if not row.grounded else ("walk" if row.moving else "idle")))
+		clip = AVATAR_CATALOG.GROUND_MOTION.from_snapshot(model, animator, clip,
+			ghost.global_position - previous, delta, true)
 		if animator.current_animation != clip and animator.has_animation(clip):
 			animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 			animator.play(clip, 0.0 if standing else .1)
+		if is_instance_valid(car):
+			animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			animator.advance(delta)
+			CAR_VISUAL.fit_pose(model,row.carSeat=="driver")
+		elif was_in_car and not standing:
+			animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 		if standing:
 			animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			if not model.has_meta(SCOOTER_RIDER.ACTIVE):
@@ -608,8 +657,8 @@ func _make_visitor_label(root: Node3D, alias: String) -> Label3D:
 	return label
 
 
-func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, character: String) -> void:
-	var model := AVATAR_CATALOG.instantiate(character)
+func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, character: String, style: String) -> void:
+	var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate_player(character,AVATAR_CATALOG.Activity.LAND,style)
 	root.add_child(model)
 	model.rotation.y = PI
 	model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
@@ -618,7 +667,7 @@ func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, characte
 	if zone == "reef":
 		model.rotation.y = 0.0 # Reef yaw already describes the +Z-facing avatar.
 		animation = DIVER_VIEW.fit(model)
-	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"companion":null,"kind":""}
+	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"companion":null,"kind":""}
 
 
 func _set_status(message: String) -> void:
@@ -643,6 +692,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	var column := VBoxContainer.new()
 	_panel.add_child(column)
 	_summary = Label.new()
+	_summary.theme_type_variation = &"MenuTitle"
 	_summary.custom_minimum_size.x = 280
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_summary)

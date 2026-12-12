@@ -8,7 +8,8 @@ import {once} from 'node:events';
 import {startLocalServer} from './server.mjs';
 
 const source=resolve(process.argv[2]);
-const {WebSocket}=createRequire(join(source,'package.json'))('ws');
+const require=createRequire(join(source,'package.json'));
+const {WebSocket}=require(source.endsWith('standalone-runtime')?'./vendor/ws':'ws');
 const scratch=await mkdtemp(join(tmpdir(),'willowbrook-disposable-accounts-'));
 const webRoot=await mkdtemp(join(tmpdir(),'willowbrook-disposable-web-'));
 const seeds=[{username:'qa_alder',password:'disposable fixture alpha'},{username:'qa_birch',password:'disposable fixture bravo'}];
@@ -57,13 +58,23 @@ try{
  const [a,aw]=await login(seeds[0]),[b,bw]=await login(seeds[1]);
  assert.notEqual(aw.id,bw.id);
  assert.notEqual(aw.session,bw.session);
- assert.deepEqual(Object.keys(aw.progress).sort(),['gardenLastTendedAt','jobs','scavenger','scavengerLeaderboard','serverTime','stars']);
+ const progressKeys=['bankCoinWork','bankEligible','classes','fishing','furniture','gardenLastTendedAt',
+  'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
+  'pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
+  'stars','vehicleOffer','wardrobe','yard'];
+ for(const welcome of [aw,bw]){
+  assert.deepEqual(Object.keys(welcome.progress).sort(),progressKeys);
+  assert.deepEqual(welcome.progress.wardrobe,{character:welcome.character,style:'-----',owned:[],revision:0});
+ }
  assert.equal(aw.alias,seeds[0].username);
  assert.equal(aw.progress.stars,0);
  assert.equal(bw.progress.stars,0);
  a.send(pose('town',0,4));b.send(pose('town',3,4));
  const world=await a.take(m=>m.type==='world'&&m.players.some(q=>q.id===bw.id));
- assert.ok(world.players.every(q=>!('session'in q)&&!('stars'in q)));
+ for(const row of [...world.players,...world.presence]){
+  for(const privateKey of ['session','stars','wardrobe','owned','purchases'])assert.ok(!Object.hasOwn(row,privateKey));
+  assert.ok(!Object.hasOwn(row,'style')); // Original outfit does not need a public override.
+ }
  b.send(pose('beach',3,4));
  await a.take(m=>m.type==='world'&&!m.players.some(q=>q.id===bw.id)&&m.presence.some(q=>q.place==='At the beach'));
  a.send(tend);
@@ -94,6 +105,7 @@ try{
  const loaded=await resumed.take(m=>m.type==='welcome');
  assert.equal(loaded.id,aw.id);
  assert.equal(loaded.progress.stars,2);
+ assert.deepEqual(loaded.progress.wardrobe,aw.progress.wardrobe);
  resumed.send(pose('town',20,49));resumed.send(tend);
  repeated=await resumed.take(m=>m.type==='progress');
  assert.equal(repeated.ok,false);
@@ -106,10 +118,12 @@ try{
  const [jobsPlayer,unchanged]=await login(seeds[1]);
  assert.equal(unchanged.progress.stars,0);
  assert.equal(unchanged.progress.gardenLastTendedAt,null);
- const cafe=unchanged.progress.jobs.available.find(m=>m.kind==='starter'&&m.job==='cafe');
- assert.equal(cafe.zone,'cafe');
+ assert.ok(!unchanged.progress.jobs.available.some(m=>m.job==='cafe'));
+ assert.ok(!unchanged.progress.jobs.available.some(m=>m.job==='store'));
+ const park=unchanged.progress.jobs.available.find(m=>m.kind==='starter'&&m.job==='park');
+ assert.equal(park.zone,'town');
  const stay=at=>setInterval(()=>jobsPlayer.send(pose(at.zone,at.x,at.z)),150);
- const jobInteract=()=>jobsPlayer.send({type:'progress',action:'jobs',operation:'interact',job:'cafe'});
+ const jobInteract=()=>jobsPlayer.send({type:'progress',action:'jobs',operation:'interact',job:'park'});
  const complete=async at=>{
   await new Promise(resolve=>setTimeout(resolve,55));
   jobsPlayer.send(pose(at.zone,at.x,at.z));
@@ -121,12 +135,12 @@ try{
    return await jobsPlayer.take(m=>m.type==='progress'&&m.action==='jobs'&&m.operation==='finish');
   }finally{clearInterval(timer);}
  };
- const step=await complete(cafe);
+ const step=await complete(park);
  assert.equal(step.stars,0);
  const done=await complete(step.jobs.current);
  assert.equal(done.stars,1);
  assert.equal(done.jobs.current,null);
- assert.deepEqual(done.jobs.completed,['cafe']);
+ assert.deepEqual(done.jobs.completed,['park']);
 
  assert.ok(logs.every(r=>!('invite'in r)&&!('session'in r)&&!('username'in r)&&!('password'in r)));
  await assert.rejects(startLocalServer({...options,port:24862}),/separate port/);

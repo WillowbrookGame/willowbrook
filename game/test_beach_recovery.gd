@@ -88,7 +88,8 @@ func _run() -> void:
 	var boats: Array[Node3D] = beach.beach_scenery._boats
 	for index in boats.size():
 		var boat := boats[index] as AnimatableBody3D
-		var at := boat.to_global(Vector3(0,2.9,-1.9 if index == 1 else .15))
+		# Both charter boats now have a raised cabin. Drop onto its flat top.
+		var at := boat.to_global(Vector3(0,4.5,.15))
 		player.global_position = at
 		player.velocity = Vector3.ZERO
 		await _frames(56)
@@ -149,6 +150,8 @@ func _run() -> void:
 	_check(not wings.active() and player.is_physics_processing() and player.global_position.z>=1.0 and beach.beach_activities.recovery.splash_at.z<-18.0,"Glider water contact uses the same splash and dry return")
 	await _frames(65)
 	print("Beach boats and water recovery checks: ",failures," failures")
+	beach.queue_free()
+	await create_timer(.25).timeout
 	quit(failures)
 
 

@@ -17,10 +17,10 @@ try{
  const a=create('a'),b=create('b'),c=create('c'),d=create('d'),e=create('e'),f=create('f');
  const service=()=>createPreviewHunt({store,catalog,spots,random:()=>0});
  let hunt=service();
- const peer={profile:a.profile,zone:'town',x:24,z:-26,y:0,grounded:true,updated:now};
+ const peer={profile:a.profile,zone:'city_hall',x:0,z:-3.35,y:0,grounded:true,updated:now,hallLease:{owner:a.profile.id,entered:true}};
  const start=(id,runId=null)=>hunt.apply(peer,{operation:'start',runId,requestId:id,type:'progress',action:'scavenger'},++next);
  const collect=(item,id)=>{
-  Object.assign(peer,{x:item.x,z:item.z,updated:next});
+  Object.assign(peer,{zone:'town',x:item.x,z:item.z,updated:next});
   return hunt.apply(peer,{operation:'collect',item:item.id,runId:id},++next);
  };
  assert.match(start('first-hunt').text,/eight treasures/);
@@ -41,7 +41,7 @@ try{
  assert.equal(a.profile.previewScavenger.trophyInventoryVersion,1);
  assert.match(collect(final,initial.runId).text,/already/);
  const done=hunt.snapshot(a.profile);assert.equal(done.rewardClaimed,true);assert.equal(done.trophyInventoryPending,false);
- Object.assign(peer,{x:24,z:-26,updated:next});assert.match(start('second-hunt',initial.runId).text,/eight treasures/);
+ Object.assign(peer,{zone:'city_hall',x:0,z:-3.35,updated:next});assert.match(start('second-hunt',initial.runId).text,/eight treasures/);
  const rerun=hunt.snapshot(a.profile);
  for(const item of rerun.placements)assert.ok(collect(item,rerun.runId).text);
  assert.equal(a.profile.furnitureInventory[kind],1);

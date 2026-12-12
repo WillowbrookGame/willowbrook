@@ -3,6 +3,21 @@ import {readFileSync} from 'node:fs';
 import {catalog} from './fishing_catalog_preview.mjs';
 const species=new Map(catalog.map(f=>[f.id,f]));
 const maxBag=500, reach=4.5, maxCast=17.05;
+// Mirror the fixed-step tension simulation in fishing_game.gd.
+const stepMs=50, fightMs=28000, steps=fightMs/stepMs, holdLease=14, snapSteps=8;
+const surges=step=>step%86>=39&&step%86<(step%172<86?75:70);
+const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+function advanceReel(r,now){
+ const until=clamp(Math.floor((now-r.start)/stepMs),0,steps);
+ while(r.step<until&&r.progress<1&&r.red<snapSteps){
+  r.step++;
+  const fighting=surges(r.step), winding=r.step<=r.heldUntil;
+  r.tension=clamp(r.tension+(winding?(fighting?.037:.012):(fighting?-.025:-.035)),0,1);
+  r.red=r.tension>=1?r.red+1:0;
+  if(winding&&r.tension<.84)r.progress=Math.min(1,r.progress+(fighting?.003:.011));
+  else if(!winding&&fighting)r.progress=Math.max(0,r.progress-.0008);
+ }
+}
 const holds=[ [20.15,22.85,-9.25,-4.75],[41.4,44.6,-9.8,-4.2] ];
 const buildings=[[-29.4,-20.6,4.5,11.5],[21.85,27.15,6.8,11.2],[-23.9,-14.1,30.2,37],[-48,-38,4.4,13.6]];
 const spots=[...[-52,-44,-36,-28,-20,-12,12,20,44,52].map(x=>({x,z:-3})),...[-4,-12,-20,-28].flatMap(z=>[{x:-5,z},{x:5,z}]),{x:25,z:-4},{x:39,z:-4},{x:23.5,z:-10},{x:40.5,z:-10}];
@@ -100,8 +115,9 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
  function apply(p,m,now=clock()){
   const op=m.operation;
   const required={cast:['x','z'],reel:['castId'],sell:['quoteId']};
-  const allowed={equip:[],putAway:[],cancel:['castId'],cast:required.cast,reel:required.reel,quote:[],sell:required.sell};
+  const allowed={equip:[],putAway:[],cancel:['castId'],cast:required.cast,reel:['castId','held'],quote:[],sell:required.sell};
   if(!Object.hasOwn(allowed,op)||!rid(m.requestId)||Object.keys(m).some(k=>!['type','action','operation','requestId',...allowed[op]].includes(k)))return no('Choose a supported fishing action.');
+  if(op==='reel'&&Object.hasOwn(m,'held')&&typeof m.held!=='boolean')return no('Use a valid reel input.');
   const old=saved(p.profile);
   if(op==='sell'&&id24(m.quoteId)){
    const sold=old.sales.find(r=>r.quoteId===m.quoteId);
@@ -151,6 +167,23 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
     clearLine(p);return no(!f?'No fish took the bait.':now<v.biteAt?'Too soon! Wait for the bite.':'The fish got away.');
    }
    if(old.inventory.length>=maxBag){clearLine(p);return no('Your fish bag is full.');}
+   if(!v.reel){
+    v.reel={start:now,step:0,tension:.14,progress:.06,heldUntil:m.held?holdLease:0,red:0};
+    v.expiresAt=now+fightMs;
+    l.actions=new Set([m.requestId]);
+    return yes('Hold to reel. Let go when tension climbs!');
+   }
+   const r=v.reel;
+   if(l.actions.has(m.requestId))return yes('');
+   advanceReel(r,now);
+   if(r.red>=snapSteps){clearLine(p);return no('The line snapped! Let go sooner and cast again.');}
+   if(r.progress<1){
+    l.actions.add(m.requestId);
+    // Renew only while the button remains down; silence cools even after lost focus.
+    if(m.held===true)r.heldUntil=Math.min(steps,r.step+holdLease);
+    else if(m.held===false)r.heldUntil=r.step;
+    return yes('');
+   }
    const row={id:id(),type:f.type}, receipt={...row,castId:v.id,requestId:m.requestId};
    const prevDiscovered=Array.isArray(old.discovered)?old.discovered:[];
    const newDiscovery=!prevDiscovered.includes(f.type);

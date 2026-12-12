@@ -11,15 +11,14 @@ var _pack_fall := PACK_FALL.new()
 var _pack_impact_left := 0.0
 var _park_notice := ""
 var _park_notice_left := 0.0
+var _leaving_deck := false
 var _free_roll := false
 var _free_destination := Vector3.INF
 var _look_control: WALK_LOOK
 var _look_finger := -1
 var _look_touch := Vector2.ZERO
-var _mouse_look := false
-var _manual_view := false
-var _look_yaw := 0.0
-var _look_pitch := 0.0
+const PILOT_LOOK := preload("res://game/skyhill/pilot_look.gd")
+var _view := PILOT_LOOK.new()
 var _own_pack := false
 var _pack: Node3D
 var _pack_legs := PACK_LEGS.new()
@@ -32,10 +31,6 @@ var _pack_boost_finger := -1
 var _pack_release := true
 var _pack_button: Button
 var _kit_button: Button
-var _pack_view_yaw: float:
-	get: return _camera_rig.pack_yaw
-var _pack_drive_yaw := 0.0
-var _pack_steering := false
 var _academy_pad: Marker3D
 var _crossing_academy := false
 const PERSONAL_GROUND := PACK_ART.SKYHILL_PERSONAL_GROUND
@@ -72,11 +67,12 @@ const WING_OFFSET := Vector3(0.0, 0.65, 0.75)
 const FLIGHT_KEYS := [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_W, KEY_S, KEY_UP, KEY_DOWN]
 const CLIMB_ABOVE_LAUNCH := 4.0
 const FLIGHT_CEILING := PRESENCE.MAX_Y - 1.0
-const PAD_HINT := "Left stick: steer, up to descend, down to climb."
-const KEY_HINT := "A/D or Left/Right to steer. W descends, S climbs."
-const TOUCH_HINT := "Drag left/right to steer, up to descend, down to climb."
+const PAD_HINT := "Left stick steers. Up dives, down climbs."
+const KEY_HINT := "A/D steer   •   W dives   •   S climbs"
+const TOUCH_HINT := "Drag to steer. Up dives, down climbs."
 
 @onready var launch: Marker3D = $Course/Launch
+@onready var _deck: StaticBody3D = $Scenery/Deck
 @onready var meadow: Marker3D = $Course/MeadowCenter
 @onready var landing_bounds: BoxShape3D = $Course/MeadowCenter/LandingArea/LandingBounds.shape
 @onready var lift_zone: WIND = $Course/WaterfallLift
@@ -98,7 +94,7 @@ const TOUCH_HINT := "Drag left/right to steer, up to descend, down to climb."
 @onready var action: Button = $HUD/Action
 @onready var town_return: Button = $HUD/TownReturn
 @onready var stick: Control = $HUD/Stick
-@onready var knob: ColorRect = $HUD/Stick/Knob
+@onready var knob: Control = $HUD/Stick/Knob
 @onready var walk_stick: Control = $HUD/WalkStick
 @onready var walker: CharacterBody3D = $Scenery/Overlook/Walker
 
@@ -115,7 +111,8 @@ var _cue: AudioStreamPlayer
 var _elapsed := 0.0
 var _town_visit := false
 var _presence: Node
-var _avatar_id := ""
+var _avatar_id := AVATARS.DEFAULT
+var _style := "-----"
 var _network_modal := false
 var _returning_to_town := false
 var _crash_elapsed := 0.0
@@ -147,12 +144,16 @@ var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
 func _ready() -> void:
-	var avatar := TOWN_LINK.take_arrival(get_tree())
-	_town_visit = not avatar.is_empty()
-	_avatar_id = avatar
-	var rider := AVATARS.instantiate(avatar)
-	$Glider/RiderAnchor.add_child(rider)
-	walker.equip(avatar)
+	var arrival := TOWN_LINK.take_arrival(get_tree())
+	_town_visit = not arrival.is_empty()
+	_avatar_id = arrival.get("avatar", AVATARS.DEFAULT)
+	# The standalone web playtest has no Town account. Only accept a roster name.
+	if OS.has_feature("web") and not _town_visit:
+		var pilot := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('pilot') || 'Aria'", true))
+		_avatar_id = AVATARS.ROSTER.data.get(pilot, AVATARS.ROSTER.data["Aria"])[0]
+	_style = arrival.get("style", "-----")
+	glider.mount_rider(_avatar_id, _style)
+	walker.equip(_avatar_id, _style)
 	_instructor.setup(walker.get_parent(), hud)
 	_edge.setup(self)
 	_license = LICENSE.new(LICENSE.player_scope(get_tree(), OS.has_feature("web") and _town_visit))
@@ -164,12 +165,14 @@ func _ready() -> void:
 	_cue = AudioStreamPlayer.new()
 	add_child(_cue)
 	_cue.volume_db = -14.0
-	_cue.stream = _make_lift_cue()
+	if DisplayServer.get_name() != "headless":
+		_cue.stream = _make_lift_cue()
 	_pole_wing.size = Vector3(7.2, 0.36, 0.48)
 	_pole_query.shape = _pole_wing
 	_pole_query.collision_mask = POLE_MASK
 	_camera_rig.setup(camera,walker,COURSE_MASK|PERSONAL_GROUND)
 	_setup_walk_camera()
+	_limit_distant_detail()
 	_on_deck()
 	_setup_personal_pack()
 	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
@@ -181,6 +184,11 @@ func _ready() -> void:
 		walker.reset_physics_interpolation()
 		camera.reset_physics_interpolation()
 		ACADEMY_RIDE.reveal(self)
+	elif OS.has_feature("web") and not _town_visit:
+		# Only a fresh standalone visit can deep-link to the Academy. Let
+		# the return cable car dock here even with the same query string.
+		if JavaScriptBridge.eval("new URLSearchParams(location.search).get('area') === 'academy'", true):
+			_enter_academy.call_deferred(false,true)
 	if _town_visit:
 		_presence = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 		if is_instance_valid(_presence):
@@ -193,12 +201,33 @@ func _ready() -> void:
 		if _document != null:
 			_visibility_callback = JavaScriptBridge.create_callback(_visibility_changed)
 			_document.addEventListener("visibilitychange", _visibility_callback)
+			_view.watch_capture(_document)
 			_visibility_changed([])
+
+# The baked groves carry the distant silhouettes. Reserve the detailed models
+# for pilots close enough to see individual branches, petals and park furniture.
+func _limit_distant_detail() -> void:
+	for group: Node3D in [$Scenery, $Scenery/Woodland, $Scenery/EastBasin/PineGroves]:
+		for item in group.get_children():
+			if item.name.begins_with("Pine"):
+				_limit_range(item, 64.0)
+	_limit_range($Scenery/BanksAndWildflowers, 41.0)
+	_limit_range($Scenery/Overlook/Bench, 64.0)
+	_limit_range($Scenery/Overlook/PicnicTable, 64.0)
+	for path in atmosphere.get_children():
+		if path is Path3D:
+			_limit_range(path, 105.0)
+
+func _limit_range(branch: Node, meters: float) -> void:
+	for detail: MeshInstance3D in branch.find_children("*","MeshInstance3D",true,false):
+		detail.visibility_range_end = meters
+		detail.visibility_range_end_margin = 4.0
 
 func _exit_tree() -> void:
 	_release_walk_look()
 	if is_instance_valid(_presence):
 		_presence.suspend_zone_for(self)
+	_view.close(_document)
 	if _document != null and _visibility_callback != null:
 		_document.removeEventListener("visibilitychange", _visibility_callback)
 	_visibility_callback = null
@@ -210,10 +239,10 @@ func network_skyhill_pose() -> Dictionary:
 		var motion := walker.get_real_velocity()
 		return {"position":walker.global_position,"yaw":walker.body.global_rotation.y,
 			"moving":not seated and not _network_modal and not _app_unfocused and not _tab_hidden and Vector2(motion.x,motion.z).length_squared() > .0225,
-			"grounded":seated or walker.is_on_floor(),"rest":"sit" if seated else "","character":_avatar_id}
+			"grounded":seated or walker.is_on_floor(),"rest":"sit" if seated else "","character":_avatar_id,"style":_style}
 	return {"position":glider.global_position,"yaw":glider.rotation.y,
 		"moving":not _paused and not _network_modal and state in [State.FLYING,State.LANDING],
-		"grounded":state != State.FLYING,"glide":[glider.rotation.x,glider.rotation.z],"character":_avatar_id}
+		"grounded":state != State.FLYING,"glide":[glider.rotation.x,glider.rotation.z],"character":_avatar_id,"style":_style}
 
 func can_open_network_menu() -> bool:
 	return _walking_deck() and not _instructor.panel.visible and not _celebration.active and not _edge.active and not _returning_to_town and not _network_modal and not _tab_hidden and not _app_unfocused
@@ -233,9 +262,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.physical_keycode == KEY_C and _can_walk_look():
-		_toggle_walk_look()
+		_view.toggle()
 		get_viewport().set_input_as_handled()
-	elif event.physical_keycode == KEY_ESCAPE and _mouse_look:
+	elif event.physical_keycode == KEY_ESCAPE and _view.captured():
 		_release_walk_look()
 		get_viewport().set_input_as_handled()
 	elif event.physical_keycode == KEY_E:
@@ -288,6 +317,7 @@ func _select_connected_pad() -> void:
 func _controller_changed(id: int, connected: bool) -> void:
 	if not connected and id == _pad.device:
 		_pad.detach_device(id)
+		_view.disconnect_pad()
 		_pad_back_held = false
 	_select_connected_pad()
 	if is_node_ready():
@@ -315,6 +345,10 @@ func _handle_pad(event: InputEvent) -> bool:
 			_action()
 	return true
 
+func _unhandled_input(event: InputEvent) -> void:
+	if _can_walk_look() and _view.unhandled_mouse(event):
+		get_viewport().set_input_as_handled()
+
 func _input(event: InputEvent) -> void:
 	var viewport := get_viewport()
 	if _edge.active or _academy_ride.active or _crossing_academy:
@@ -322,6 +356,8 @@ func _input(event: InputEvent) -> void:
 			_pad.update(event, true)
 		viewport.set_input_as_handled()
 		return
+	if _view.update_hint(event,_pad.device) and not _walking_deck():
+		_refresh_input_labels()
 	if _instructor.panel.visible or _celebration.active:
 		if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 			var intent := _pad.update(event, false) if GAMEPAD.accepts(event) else ""
@@ -346,12 +382,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if _network_modal:
 		return
-	if event is InputEventMouseButton and event.pressed and event.device != -1 and event.button_index == MOUSE_BUTTON_RIGHT and _can_walk_look():
-		_toggle_walk_look()
-		viewport.set_input_as_handled()
-		return
-	if event is InputEventMouseMotion and event.device != -1 and _mouse_look and _can_walk_look():
-		_walk_look(event.screen_relative*.003)
+	if _can_walk_look() and _view.mouse_input(event):
 		viewport.set_input_as_handled()
 		return
 	if event is InputEventKey and event.physical_keycode == KEY_SPACE and _pack_selected and _walking_deck():
@@ -376,11 +407,11 @@ func _input(event: InputEvent) -> void:
 		stick.show()
 		prompt.text = _flight_instructions()
 	if event is InputEventScreenTouch:
-		if event.pressed and touch_index < 0 and stick.get_global_rect().has_point(event.position):
+		if event.pressed and not event.canceled and touch_index < 0 and stick.get_global_rect().has_point(event.position):
 			touch_index = event.index
 			_set_touch(event.position)
 			get_viewport().set_input_as_handled()
-		elif not event.pressed and event.index == touch_index:
+		elif (not event.pressed or event.canceled) and event.index == touch_index:
 			_clear_stick()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and event.index == touch_index:
@@ -397,16 +428,18 @@ func _setup_walk_camera() -> void:
 	_fit_walk_look()
 
 func _fit_walk_look() -> void:
-	_look_control.fit_hud(get_viewport().get_visible_rect().size.x,1.0)
+	var width := get_viewport().get_visible_rect().size.x
+	_look_control.fit_hud(width, 1.0)
+	# The look stick owns touches before the action buttons. Leave a clear
+	# column for Launch, Stand up, Ride back up, Town and flight gear.
+	var extent := _look_control.size.x
+	if width >= walk_stick.offset_right + extent + 232.0:
+		_look_control.position.x = width - 214.0 - extent
+	else:
+		_look_control.position.y -= 244.0 if is_instance_valid(_kit_button) else 128.0
 
 func _can_walk_look() -> bool:
-	return _walking_deck() and not _pack_flying and not _network_modal and not _paused and not _app_unfocused and not _tab_hidden and not _edge.active and not _instructor.panel.visible and not _celebration.active
-
-func _toggle_walk_look() -> void:
-	if _mouse_look: _release_walk_look()
-	else:
-		_mouse_look = true
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	return _walking_deck() and not _crossing_academy and not _returning_to_town and not _network_modal and not _paused and not _app_unfocused and not _tab_hidden and not _edge.active and not _instructor.panel.visible and not _celebration.active
 
 func _release_walk_look() -> void:
 	_look_finger = -1
@@ -414,18 +447,7 @@ func _release_walk_look() -> void:
 	if is_instance_valid(_look_control):
 		_look_control.recenter()
 		_look_control.hide()
-	if _mouse_look:
-		_mouse_look = false
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-
-func _walk_look(amount: Vector2) -> void:
-	if not _can_walk_look() or amount.length_squared()<.0000001: return
-	if not _manual_view:
-		_manual_view = true
-		_look_yaw = _camera_yaw()
-		_look_pitch = .24
-	_look_yaw = wrapf(_look_yaw-amount.x,-PI,PI)
-	_look_pitch = clampf(_look_pitch+amount.y,-.21,.72)
+	_view.release()
 
 func _handle_deck_touch(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -453,11 +475,11 @@ func _handle_deck_touch(event: InputEvent) -> void:
 			_look_touch = _look_control.aim_at(event.position)
 			get_viewport().set_input_as_handled()
 			return
-		if event.pressed and walk_stick.visible and touch_index < 0 and walk_stick.contains_point(event.position):
+		if event.pressed and not event.canceled and walk_stick.visible and touch_index < 0 and walk_stick.contains_point(event.position):
 			touch_index = event.index
 			_walk_touch = walk_stick.aim_at(event.position)
 			get_viewport().set_input_as_handled()
-		elif not event.pressed and event.index == touch_index:
+		elif (not event.pressed or event.canceled) and event.index == touch_index:
 			_clear_stick()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and event.index == _look_finger:
@@ -479,7 +501,7 @@ func _setup_fly_in() -> void:
 	if not (_own_pack or _own_glider): return
 	# Derive personal-flight ground from the visible terrain without changing
 	# the collision or precise touchdown planes for the scored training runs.
-	for path in ["ValleyFloor","LaunchBluff","WestCliffs","EastCliffs","ScenicRidge","EastBasin/FarRidge"]:
+	for path in ["ValleyFloor","LaunchBluff","WestCliffs","EastCliffs","ScenicRidge","EastBasin/FarRidge","HillVillage"]:
 		var art: Node3D = get_node("Scenery/"+path)
 		var faces := PackedVector3Array()
 		for mesh: MeshInstance3D in art.find_children("*","MeshInstance3D",true,false):
@@ -504,11 +526,11 @@ func _on_fly_in_pad() -> bool:
 	var at := _academy_pad.to_local(walker.global_position)
 	return absf(at.y) < .45 and absf(at.x) < 1.82 and absf(at.z) < 1.02
 
-func _enter_academy(fly_in: bool) -> void:
+func _enter_academy(fly_in: bool, preview := false) -> void:
 	if _crossing_academy: return
 	_crossing_academy = true
 	var tree := get_tree()
-	tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"town":_town_visit,"cable_car":not fly_in,"fly_in":fly_in})
+	tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"style":_style,"town":_town_visit,"cable_car":not fly_in and not preview,"fly_in":fly_in,"preview":preview})
 	if tree.change_scene_to_packed(ACADEMY_SCENE) != OK:
 		tree.remove_meta(ACADEMY_VISIT)
 		_crossing_academy = false
@@ -525,6 +547,7 @@ func _visit_academy() -> void:
 	if not _license.licensed:
 		_open_instructor("Earn your hang-glider license to ride to the Jetpack Academy.",[["Got it",_leave_instructor]],"Jetpack Academy Cable Car")
 		return
+	_release_walk_look()
 	_academy_ride.begin()
 	_flight_keys.clear()
 	_pad.suspend()
@@ -550,7 +573,10 @@ func _refresh_deck_hud() -> void:
 	var is_seated: bool = walker.is_seated()
 	var can_sit: bool = not can_launch and not can_talk and walker.nearby_seat() != null
 	var verb := "Enter Jetpack Academy" if can_enter else ("Ride to Jetpack Academy" if can_ride else ("Stand up" if is_seated else ("Launch" if can_launch else ("Talk to instructor" if can_talk else "Sit"))))
-	action.visible = can_enter or can_ride or can_launch or can_talk or is_seated or can_sit
+	var ride_up := _can_ride_up() and not (can_enter or can_ride or can_launch or can_talk or is_seated or can_sit)
+	if ride_up:
+		verb = "Ride back up"
+	action.visible = can_enter or can_ride or can_launch or can_talk or is_seated or can_sit or ride_up
 	action.text = _action_label(verb)
 	town_return.text = _action_label("Back to Town", "B", "R")
 	walk_stick.visible = _touch_seen and not is_seated
@@ -559,6 +585,8 @@ func _refresh_deck_hud() -> void:
 		_kit_button.visible = _own_pack and not _pack_flying
 	if _park_notice_left > 0.0:
 		prompt.text = _park_notice
+	elif _view.drag_only and _view.hint == PILOT_LOOK.Device.KEYBOARD and not _view.aimed:
+		prompt.text = "Drag to look around."
 	elif can_enter:
 		prompt.text = "Nice landing! Enter the Academy when you're ready."
 	elif can_ride:
@@ -568,26 +596,31 @@ func _refresh_deck_hud() -> void:
 	elif can_sit:
 		prompt.text = "Take a seat and enjoy the view."
 	elif can_launch and _armed_lesson >= 0:
-		prompt.text = LICENSE.LESSONS[_armed_lesson] + " is ready. " + _flight_controls()
+		prompt.text = LICENSE.LESSONS[_armed_lesson] + " is ready.\n" + _flight_controls()
 	elif can_launch and _license.licensed:
-		prompt.text = ("Free flight. Explore Skyhill and stay in bounds. " + _flight_controls()) if _own_glider else "Buy your own hang glider at the General Store."
-	elif can_talk:
-		prompt.text = "Talk to the flight instructor to start your next test."
+		prompt.text = "Ready for free flight.\n" + _flight_controls() if _own_glider else "Get a hang glider at the General Store."
 	elif _armed_lesson >= 0:
-		prompt.text = "Walk to the glider to start " + LICENSE.LESSONS[_armed_lesson] + "."
+		prompt.text = "Walk to the glider for " + LICENSE.LESSONS[_armed_lesson] + "."
+	elif can_talk:
+		prompt.text = "Talk to the instructor to practice." if _license.licensed else "Talk to the instructor to start a lesson."
 	elif _pack_selected:
-		var boost := "A" if _pad.device >= 0 else ("Boost" if _touch_seen else "Space")
+		var boost := _view.boost_label()
 		prompt.text = "Hold %s to fly. Land at the upper station to enter the Academy." % boost
+	elif ride_up:
+		prompt.text = "Explore on foot or ride back up."
 	elif _license.licensed:
-		prompt.text = "Walk to the glider whenever you want to fly."
+		prompt.text = "Walk to the glider for free flight." if _own_glider else "Get a hang glider at the General Store."
 	else:
-		prompt.text = "Talk to the flight instructor on the deck."
+		prompt.text = "Walk over to the flight instructor."
+
+func _can_ride_up() -> bool:
+	return _personal_walk and not _pack_selected and walker.is_on_floor() and not _pack_flying
 
 func _set_touch(point: Vector2) -> void:
 	var travel := (point - stick.get_global_rect().get_center()) / 40.0
 	touch_steer = _stick_axis(travel.x)
 	touch_pitch = _stick_axis(travel.y)
-	knob.position = _knob_center() + Vector2(touch_steer * 35.0, touch_pitch * 28.0)
+	knob.position = _knob_center() + Vector2(touch_steer, touch_pitch).limit_length() * 35.0
 
 func _stick_axis(value: float) -> float:
 	return signf(value) * remap(clampf(absf(value), 0.10, 1.0), 0.10, 1.0, 0.0, 1.0)
@@ -639,6 +672,8 @@ func _action() -> void:
 				_clear_stick()
 				_pad.suspend()
 				_refresh_deck_hud()
+			elif _can_ride_up():
+				_begin_valley_return()
 		State.FLYING, State.LANDING, State.MEADOW, State.CRASHED:
 			if _attempt_lesson >= 0:
 				if state in [State.MEADOW, State.CRASHED]:
@@ -664,13 +699,22 @@ func _return_to_town() -> void:
 		_returning_to_town = false
 		push_error("Couldn't return to Town: %s" % error_string(result))
 
+func _park_glider() -> void:
+	_leaving_deck = false
+	$Glider/RiderAnchor.hide()
+	$Glider/Harness.hide()
+	glider.global_transform = launch.global_transform
+	glider.reset_physics_interpolation()
+	glider.visible = not _license.licensed or _own_glider
+
 func _on_deck() -> void:
-	_own_glider = PERSONAL_GEAR.owns(get_tree(),"hang_glider")
+	# Standalone web players have no Town store. Keep the school's loaner available.
+	_own_glider = (OS.has_feature("web") and not _town_visit) or PERSONAL_GEAR.owns(get_tree(),"hang_glider")
 	_free_roll = false
 	_free_destination = Vector3.INF
 	_pack_impact_left = 0.0
 	_pack_fall.reset()
-	_manual_view = false
+	_view.reset(0.0)
 	_park_notice_left = 0.0
 	_release_walk_look()
 	_personal_walk = false
@@ -678,7 +722,6 @@ func _on_deck() -> void:
 	_pack_release = true
 	walker.collision_mask = 4
 	if is_instance_valid(_pack): _pack.hide()
-	$Glider.visible = not _license.licensed or _own_glider
 	atmosphere.reset_flight()
 	goals.set_route(-2)
 	landing_target.hide()
@@ -692,8 +735,7 @@ func _on_deck() -> void:
 	state = State.DECK
 	flight.reset(launch.global_position, launch.global_rotation.y)
 	walker.set_walking(true)
-	$Glider/RiderAnchor.hide()
-	_glider_pose()
+	_park_glider()
 	_camera_pose(1.0)
 	_set_hud(_flight_controls(), "Launch")
 	if _walking_deck():
@@ -718,11 +760,15 @@ func _launch(lesson := -1) -> void:
 	_last_lift = null
 	walker.set_walking(false)
 	$Glider/RiderAnchor.show()
+	$Glider/Harness.show()
 	var from := _personal_drop() if lesson < 0 and not walker.can_mount() else {}
+	_leaving_deck = from.is_empty() and lesson < 0 and _own_glider and _license.licensed
 	if from.is_empty():
 		flight.reset(launch.global_position + Vector3.UP * (1.0 if lesson == 0 else 0.0),launch.global_rotation.y)
 	else:
 		flight.reset(from.at,from.yaw)
+	_glider_pose()
+	glider.reset_physics_interpolation()
 	if is_instance_valid(_pack_button):
 		_pack_button.hide()
 		_kit_button.hide()
@@ -795,14 +841,19 @@ func _set_hud(label_text: String, button_text: String) -> void:
 	if is_instance_valid(_presence):
 		_presence.set_skyhill_controls_available(self, state == State.DECK)
 	$GroundShadow.set_active(state != State.DECK)
+	_instructor.sign.visible = state == State.DECK
+	var heading := "Skyhill Park"
+	if state in [State.FLYING, State.LANDING]:
+		heading = LICENSE.LESSONS[_attempt_lesson] if _attempt_lesson >= 0 else "Free flight"
+	$HUD/Top.set_phase(heading, state == State.FLYING)
 	_flight_keys.clear()
 	_pad.suspend()
 	_clear_stick()
 	_active_lift = null
 	prompt.remove_theme_color_override("font_color")
 	prompt.text = label_text
-	action.text = _action_label(button_text)
-	action.show()
+	action.text = _action_label(button_text) if not button_text.is_empty() else ""
+	action.visible = not button_text.is_empty()
 	town_return.visible = _town_visit and _walking_deck()
 	walk_stick.visible = _walking_deck() and _touch_seen
 	town_return.text = _action_label("Back to Town", "B", "R")
@@ -823,15 +874,10 @@ func in_meadow(point: Vector3) -> bool:
 	var local := meadow.to_local(point)
 	return absf(local.x) <= landing_bounds.size.x * 0.5 and absf(local.z) <= landing_bounds.size.z * 0.5
 
-# Match the mown strip in art/build_skyhill_art.py, not the entire safe meadow.
+# Painted edges in art/alpine.py. Touchdown and rollout must both fit.
 func on_runway(point: Vector3) -> bool:
 	var local := meadow.to_local(point)
-	if local.z < -43.0 or local.z > 41.0:
-		return false
-	var segment := floorf((local.z + 43.0) / 6.0)
-	var near_z := -43.0 + segment * 6.0
-	var center := lerpf(0.55 * sin(near_z * 0.12), 0.55 * sin((near_z + 6.0) * 0.12), (local.z - near_z) / 6.0)
-	return absf(local.x - center) <= 4.0
+	return absf(local.x) <= 4.0 and local.z >= -43.0 and local.z <= 41.0
 
 func _physics_process(delta: float) -> void:
 	if _network_modal:
@@ -852,7 +898,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _walking_deck():
 		var walk := _walk_touch if touch_index >= 0 else movement
-		_walk_look((_pad.look()+_look_touch).limit_length()*Vector2(2.2,1.35)*delta)
+		if _can_walk_look():
+			_view.turn((_pad.look()+_look_touch).limit_length()*PILOT_LOOK.STICK_RATE*delta)
 		_park_notice_left = maxf(0.0,_park_notice_left-delta)
 		if _pack_impact_left > 0.0:
 			_pack_impact_left = maxf(0.0,_pack_impact_left-delta)
@@ -860,9 +907,9 @@ func _physics_process(delta: float) -> void:
 			if _pack_impact_left <= 0.0: _pack_fall.reset()
 		elif not _step_personal_pack(delta,walk):
 			if _personal_walk:
-				walker.personal_walk(delta,_view_axes(walk,_camera_yaw()))
-				if walker.global_position.y < -5.0 or not _inside_flight_boundary(walker.global_position): _begin_pack_return()
-			else: walker.step(delta,_view_axes(walk,_camera_yaw()) if _manual_view else walk)
+				walker.personal_walk(delta,_view.movement(walk))
+				if walker.global_position.y < -5.0 or not _inside_flight_boundary(walker.global_position): _begin_valley_return()
+			else: walker.step(delta,_view.movement(walk))
 		_refresh_deck_hud()
 		return
 	if state == State.CRASHED:
@@ -900,27 +947,30 @@ func _final_glide_roll(ground: Dictionary, hard: bool) -> void:
 	state = State.LANDING
 	flight.begin_runout(contact,clear)
 	_glider_pose()
-	_set_hud("Touching down...","")
+	_set_hud("Touching down...", "Return to deck")
 
 func _finish_free_glide(at: Vector3, message: String) -> void:
 	_free_roll = false
 	_free_destination = Vector3.INF
 	atmosphere.reset_flight()
 	state = State.DECK
-	_personal_walk = true
-	glider.hide()
+	_personal_walk = _glide_ground(at, 1.0).get("collider") != _deck
+	_park_glider()
 	walker.set_walking(true)
 	walker.global_position = at
 	walker.body.global_rotation.y = flight.heading+PI
-	walker.collision_mask = PERSONAL_MASK
+	walker.collision_mask = PERSONAL_MASK if _personal_walk else 4
 	walker.floor_snap_length = .38
 	walker.reset_physics_interpolation()
-	_manual_view = true
-	_look_yaw = _camera_yaw()
-	_look_pitch = .28
+	_view.reset(camera.global_rotation.y)
+	_view.aimed = true
+	if goals.tours:
+		message += "  " + goals.tour_line(_wind_fields.size())
+	goal_status.hide()
 	_park_notice = message
-	_park_notice_left = 2.0
+	_park_notice_left = 3.0
 	_set_hud(message,"")
+	_refresh_deck_hud()
 
 func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 	if _paused or _app_unfocused or _tab_hidden:
@@ -980,16 +1030,26 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 	var owned_free := _attempt_lesson < 0 and _own_glider and _license.licensed
 	if owned_free:
 		var ground := _glide_ground(prev,12.0)
-		height = prev.y-ground.position.y-GROUND_CLEARANCE if not ground.is_empty() else INF
+		# The wheels start on the boards. Suppress the automatic landing flare
+		# only on the outbound roll, never on a later approach to this deck.
+		_leaving_deck = _leaving_deck and ground.get("collider") == _deck
+		height = INF if _leaving_deck or ground.is_empty() else prev.y - ground.position.y - GROUND_CLEARANCE
 	var climb_room := 1.0 - smoothstep(launch.global_position.y, launch.global_position.y + CLIMB_ABOVE_LAUNCH, prev.y)
 	var next := flight.advance(delta, steer, wind, height, pitch_input, climb_room, FLIGHT_CEILING)
+	if _leaving_deck:
+		next.y = maxf(next.y, launch.global_position.y)
+		flight.position = next
 	# Hysteresis keeps the audible cue from repeating as a pilot grazes the edge.
 	var rising: WIND = strongest if wind > (0.06 if strongest == _active_lift else 0.14) else null
-	if rising != _active_lift and rising != null:
+	if rising != _active_lift and rising != null and _cue.stream != null:
 		_cue.play()
 	_active_lift = rising
 	if wind > 0.45 and strongest != _last_lift:
 		_last_lift = strongest
+		if _attempt_lesson < 0 and goals.visit_lift(strongest, _wind_fields.size()):
+			goal_status.text = goals.tour_line(_wind_fields.size())
+			goal_status.add_theme_color_override("font_color", GOALS.TRIUMPH_COLOR if goals.tours else _progress_color)
+			goal_status.show()
 		prompt.text = _flight_instructions()
 	var space := get_world_3d().direct_space_state
 	var terrain := space.intersect_ray(PhysicsRayQueryParameters3D.create(prev, next, COURSE_MASK | POLE_MASK | (PERSONAL_GROUND if _attempt_lesson < 0 else 0)))
@@ -1013,8 +1073,8 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 			var contact := FLIGHT.classify_touchdown((prev.y - next.y) / delta,
 				lerpf(prev_pitch, flight.pitch, fraction), lerpf(prev_bank, flight.bank, fraction))
 			match contact:
-				FLIGHT.Touchdown.HARD: _crash(touchdown, "Hard landing! Ease off the dive before touching down.")
-				FLIGHT.Touchdown.TILTED: _crash(touchdown, "Wingtip down! Level the glider before touching down.")
+				FLIGHT.Touchdown.HARD: _crash(touchdown, "Hard landing! Ease up on the dive.")
+				FLIGHT.Touchdown.TILTED: _crash(touchdown, "Wingtip down! Keep both wings level.")
 				_:
 					_track_goals(prev, touchdown)
 					_land(touchdown)
@@ -1023,7 +1083,7 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 		_crash(prev.lerp(next, pole_fraction), "Windsock hit! Give the poles a little room.", (prev - next).normalized())
 		return
 	if not terrain.is_empty():
-		var message := "Windsock hit! Give the poles a little room." if terrain.collider.collision_layer == POLE_MASK else "Bump! Keep clear of the cliffs and land in the meadow."
+		var message := "Windsock hit! Give the poles a little room." if terrain.collider.collision_layer == POLE_MASK else "Bump! Steer clear of the cliffs."
 		_crash(terrain.position + (prev - next).normalized() * 0.35, message, terrain.normal)
 		return
 	if not _inside_flight_boundary(next):
@@ -1038,6 +1098,7 @@ func step_flight(delta: float, steer: float, pitch_input := 0.0) -> void:
 
 func _track_goals(from: Vector3, to: Vector3) -> void:
 	if goals.step_segment(from, to):
+		prompt.text = _flight_instructions()
 		goal_status.text = goals.progress_line()
 		if goals.has_completed_trail():
 			goal_status.add_theme_color_override("font_color", GOALS.TRIUMPH_COLOR)
@@ -1076,7 +1137,7 @@ func _process(delta: float) -> void:
 			_return_after_test()
 		else:
 			_on_deck()
-			prompt.text = "Back at the deck. Next time, turn toward the meadow at the warning."
+			prompt.text = "Back at the launch deck."
 	_elapsed += delta
 	for field in _wind_fields:
 		field.animate_ribbons(_elapsed)
@@ -1090,14 +1151,14 @@ func _process(delta: float) -> void:
 	_update_route_guide()
 
 func _action_label(label: String, pad_button := "X", keyboard := "E") -> String:
-	if _pad.device >= 0:
+	if _view.pad_hint:
 		return "%s (%s)" % [label, pad_button]
-	return label if _touch_seen else "%s (%s)" % [label, keyboard]
+	return label if _view.touch_hint else "%s (%s)" % [label, keyboard]
 
 func _flight_controls() -> String:
-	if _pad.device >= 0:
+	if _view.pad_hint:
 		return PAD_HINT
-	return TOUCH_HINT if _touch_seen else KEY_HINT
+	return TOUCH_HINT if _view.touch_hint else KEY_HINT
 
 func _refresh_input_labels() -> void:
 	if _walking_deck():
@@ -1114,34 +1175,58 @@ func _refresh_input_labels() -> void:
 func _flight_instructions() -> String:
 	var controls := _flight_controls()
 	if _attempt_lesson == 0:
-		return controls + "\nLand and come to a stop in the bullseye."
+		return controls + "\nGlide straight. Stop inside the red circle."
 	if _attempt_lesson > 0:
 		var route: int = _attempt_lesson - 1
-		return controls + "\n%s: %d/%d rings. Land and stop on the marked runway." % [LICENSE.LESSONS[_attempt_lesson], goals.next[route], goals.routes[route].size()]
-	match _last_lift:
-		lift_zone: return controls + "\nEast ridge next. Circle there to climb, or follow the windsocks to land."
-		ridge_lift: return controls + "\nCircle to climb, then cross to the west ridge."
-		west_lift: return controls + "\nCircle to climb, then descend toward the waterfall to catch it again."
-	return controls + "\nFree flight: follow rising air to climb."
+		if goals.route_complete(route):
+			return "Level out and stop between the runway stripes."
+		return controls
+	if _last_lift != null:
+		match _next_wind_field():
+			ridge_lift: return controls + "\nHead for the lake. Circle there to climb."
+			west_lift: return controls + "\nCircle to climb, then cross to the west ridge."
+			lift_zone: return controls + "\nCircle, then descend toward the waterfall."
+	return controls + "\nValley Tour • Catch all three lifts."
 
 func _next_wind_field() -> WIND:
 	var index := _wind_fields.find(_last_lift)
-	return _wind_fields[(index + 1) % _wind_fields.size()]
+	for offset in range(1, _wind_fields.size()+1):
+		var candidate := _wind_fields[(index + offset) % _wind_fields.size()]
+		if candidate not in goals.visited:
+			return candidate
+	return lift_zone
 
 # Anchor to the course marker, not to fixed screen pixels. Keep the guide clear
 # of the instructions and controls even if the target lift is outside the view.
 func _update_route_guide() -> void:
-	if _walking_deck() or _attempt_lesson == 0:
+	if state == State.FLYING:
+		var height := flight.position.y - meadow.global_position.y
+		var unsafe := height < 6.0 and in_meadow(flight.position) and (
+			FLIGHT.classify_touchdown(-flight.climb, flight.pitch, flight.bank) != FLIGHT.Touchdown.CLEAN)
+		$HUD/Top.set_reading(height, flight.climb, unsafe)
+	if _walking_deck() or _attempt_lesson == 0 or _paused or _edge.label.visible:
 		guide.hide()
 		return
 	var target := _active_lift if _active_lift != null else _next_wind_field()
 	var marker := target.global_position + Vector3.UP * 7.0
 	var lift_label := target.caption
+	# Training follows the next actual hoop. Never send a beginner to a
+	# cross-valley thermal while they are trying to line up with the runway.
+	var training := _attempt_lesson > 0
+	if training:
+		var route := _attempt_lesson - 1
+		if goals.route_complete(route):
+			marker = meadow.global_position
+			lift_label = "Runway"
+		else:
+			var index: int = goals.next[route]
+			marker = goals.routes[route][index].global_position
+			lift_label = "Ring %d" % (index + 1)
 	var bearing := marker - flight.position
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, flight.heading)
-	var rising := state == State.FLYING and flight.lift > 0.10
+	var rising := not training and state == State.FLYING and flight.lift > 0.10
 	var ahead := bearing.dot(forward) > 1.0 and not camera.is_position_behind(marker)
-	var seek_behind := not ahead and _last_lift != null and state == State.FLYING
+	var seek_behind := not ahead and (training or _last_lift != null) and state == State.FLYING
 	guide.visible = (state == State.DECK or state == State.FLYING) and (rising or ahead or seek_behind)
 	if not guide.visible:
 		return
@@ -1150,6 +1235,17 @@ func _update_route_guide() -> void:
 	if not rising:
 		if ahead:
 			projected = camera.unproject_position(marker)
+			if training:
+				# Keep the hoop opening clear. Close gates need no extra label.
+				var central := Rect2(screen * Vector2(.18, .12), screen * Vector2(.64, .66))
+				if bearing.length() < 27.0 or central.has_point(projected):
+					guide.hide()
+					return
+				projected.y -= 50
+				if bearing.y > 7.0:
+					lift_label += " • climb"
+				elif bearing.y < -12.0:
+					lift_label += " • lower"
 		else:
 			var on_right := bearing.dot(forward.cross(Vector3.UP)) >= 0.0
 			projected = Vector2(screen.x if on_right else 0.0, screen.y * 0.46)
@@ -1166,12 +1262,15 @@ func _update_route_guide() -> void:
 	if guide.size != guide_size:
 		guide.size = guide_size
 	var x := clampf(projected.x - guide.size.x * 0.5, outer, maxf(outer, screen.x - guide.size.x - outer))
-	var lowest := _edge.label if _edge.label.visible else (goal_status if goal_status.visible else prompt)
-	var top := lowest.get_global_rect().end.y + 12.0
+	var lowest := goal_status if goal_status.visible else prompt
+	var top := lowest.get_global_rect().end.y + 18.0
 	var controls_top := minf(stick.position.y, action.position.y)
 	if town_return.visible:
 		controls_top = minf(controls_top, town_return.position.y)
-	var bottom := maxf(top, controls_top - guide.size.y - 8.0)
+	var bottom := controls_top - guide.size.y - 8.0
+	if bottom < top:
+		guide.hide()
+		return
 	guide.position = Vector2(x, clampf(projected.y - guide.size.y * 0.5, top, bottom))
 
 func _glider_pose() -> void:
@@ -1207,6 +1306,7 @@ func _setup_personal_pack() -> void:
 	_kit_button.offset_bottom = -198
 	_kit_button.pressed.connect(_swap_pack)
 	_update_personal_pack()
+	_fit_walk_look()
 
 func _update_personal_pack() -> void:
 	if not is_instance_valid(_pack): return
@@ -1230,13 +1330,6 @@ func _personal_drop() -> Dictionary:
 	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP,point-Vector3.UP*3.0,PERSONAL_MASK)).is_empty(): return {}
 	return {"at":point+Vector3.UP,"yaw":wrapf(walker.body.global_rotation.y+PI,-PI,PI)}
 
-func _camera_yaw() -> float:
-	return _camera_rig.yaw_from_pilot()
-
-func _view_axes(stick_move: Vector2, yaw: float) -> Vector2:
-	var world := Vector3(stick_move.x,0,stick_move.y).rotated(Vector3.UP,yaw)
-	return Vector2(world.x,world.z)
-
 func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 	if not _pack_selected: return false
 	var held := _pack_hold or _pad.jump_held() or _flight_keys.has(KEY_SPACE)
@@ -1248,12 +1341,8 @@ func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 		return false
 	if not _pack_flying:
 		_pack_flying = true
-		_release_walk_look()
 		_personal_walk = true
 		walker.collision_mask = PERSONAL_MASK
-		_camera_rig.begin_jetpack()
-		_pack_drive_yaw = _pack_view_yaw
-		_pack_steering = false
 		walker.floor_snap_length = .38
 		walker.hold_neutral_pose()
 		_pack_legs.reset()
@@ -1261,25 +1350,22 @@ func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 	var sink := clampf(walker.velocity.y + (12.5 if burn else -9.8)*delta,-9.5,6.25)
 	if burn: _pack_fuel = maxf(0.0,_pack_fuel-delta/19.0)
 	for id in ["ExhaustL","ExhaustR"]: _pack.get_node(id).visible = burn
-	prompt.text = "Jetpack %d%% | %s" % [roundi(_pack_fuel*100.0),"Pulse boost to brake!" if sink < -4.9 else "Hold Jump to boost"]
+	var boost := _view.boost_label()
+	var tip := "Hold %s to boost" % boost
+	if _view.drag_only and _view.hint == PILOT_LOOK.Device.KEYBOARD: tip = "Drag to look around"
+	if sink < -4.9: tip = "Tap %s to brake!" % boost
+	prompt.text = "Jetpack %d%% | %s" % [roundi(_pack_fuel*100.0),tip]
 	action.hide()
 	_kit_button.hide()
-	if walk.length_squared() < .012:
-		_pack_steering = false
-	elif not _pack_steering:
-		_pack_steering = true
-		_pack_drive_yaw = _pack_view_yaw
-	walker.personal_flight_step(delta,_view_axes(walk,_pack_drive_yaw),minf(sink,maxf(0.0,(FLIGHT_CEILING-walker.global_position.y)/delta)))
+	walker.personal_flight_step(delta,_view.movement(walk),minf(sink,maxf(0.0,(FLIGHT_CEILING-walker.global_position.y)/delta)))
 	_pack_legs.step(delta,walker.velocity.rotated(Vector3.UP,-walker.body.global_rotation.y))
 	if not _inside_flight_boundary(walker.global_position) or walker.global_position.y < -5.0:
-		_begin_pack_return()
+		_begin_valley_return()
 	elif walker.is_on_floor() and sink <= 0.0:
 		var impact := walker.velocity.slide(Vector3.UP)+Vector3.UP*sink
 		_reset_personal_pack(false)
 		if not _on_fly_in_pad():
-			_manual_view = true
-			_look_yaw = _pack_view_yaw
-			_look_pitch = .24
+			_view.aimed = true
 		if sink < -4.9:
 			_pack_impact_left = 1.05
 			_pack_fall.begin(walker.global_position.y,walker.body.global_basis.z.normalized(),impact)
@@ -1293,10 +1379,11 @@ func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 		_update_edge_warning(walker.global_position,walker.velocity.slide(Vector3.UP).normalized())
 	return true
 
-func _begin_pack_return() -> void:
+func _begin_valley_return() -> void:
 	if _edge.active: return
+	_release_walk_look()
 	_reset_personal_pack(false)
-	prompt.text = "Beyond the valley. Returning to the overlook..."
+	prompt.text = "Returning to the overlook..."
 	_edge.start()
 
 func _reset_personal_pack(return_to_deck: bool) -> void:
@@ -1311,10 +1398,11 @@ func _reset_personal_pack(return_to_deck: bool) -> void:
 func _camera_pose(weight: float) -> void:
 	if not _walking_deck():
 		_camera_rig.frame_glider(weight,flight.position,flight.heading,state == State.DECK,state == State.CRASHED)
-	elif _pack_flying:
-		_camera_rig.frame_jetpack(weight,walker.body.global_rotation.y+PI)
+	elif _pack_flying or _view.aimed:
+		_camera_rig.frame_pilot(weight,_view)
 	else:
-		_camera_rig.frame_walk(weight,_manual_view,_look_yaw,_look_pitch,_academy_pad,_personal_walk)
+		_camera_rig.frame_walk(weight,_academy_pad,_personal_walk)
+		_view.yaw = camera.global_rotation.y
 
 func _make_lift_cue() -> AudioStreamWAV:
 	var pcm := PackedByteArray()
@@ -1341,7 +1429,8 @@ func _open_instructor(copy: String, actions: Array, heading := "Skyhill Flight I
 	action.hide()
 	town_return.hide()
 	walk_stick.hide()
-	prompt.hide()
+	$HUD/Top.hide()
+	_release_walk_look()
 	_instructor.open(copy, actions, heading)
 
 func _leave_instructor(clear_arm := true) -> void:
@@ -1349,7 +1438,7 @@ func _leave_instructor(clear_arm := true) -> void:
 		_armed_lesson = -1
 	landing_target.visible = _armed_lesson == 0
 	_instructor.panel.hide()
-	prompt.show()
+	$HUD/Top.show()
 	town_return.visible = _town_visit and state == State.DECK
 	_flight_keys.clear()
 	_clear_stick()
@@ -1401,13 +1490,13 @@ func _present_license() -> void:
 	walk_stick.hide()
 	action.hide()
 	town_return.hide()
-	prompt.hide()
+	$HUD/Top.hide()
 	_celebration.start(walker, camera, hud)
 	if not _celebration.active:
 		_open_license_dialogue()
 
 func _open_license_dialogue() -> void:
-	$Glider.visible = _own_glider
+	_park_glider()
 	var dialogue := INSTRUCTOR.licensed_dialogue(_own_glider,_arm_lesson,_leave_instructor)
 	_open_instructor(dialogue.copy,dialogue.actions)
 

@@ -49,12 +49,12 @@ func _run() -> void:
 	park.set_physics_process(false)
 	park._on_deck()
 	_capture("deck",park)
-	park._walk_look(Vector2(.42,-.17))
+	park._view.turn(Vector2(.42,-.17))
 	for i in 36:
 		park._camera_pose(WEIGHT)
 		if i%9==0: _capture("walk_orbit_%d"%i,park)
 	park._personal_walk = true
-	park._manual_view = false
+	park._view.aimed = false
 	park.walker.global_position = park._academy_pad.global_position+Vector3(.8,.03,-1.2)
 	for i in 24:
 		park._camera_pose(WEIGHT)
@@ -78,7 +78,7 @@ func _run() -> void:
 		park._camera_pose(WEIGHT)
 		if i%8==0: _capture("crash_%d"%i,park)
 	park._on_deck()
-	park._walk_look(Vector2(-.48,.24))
+	park._view.turn(Vector2(-.48,.24))
 	for i in 32: park._camera_pose(WEIGHT)
 	if not is_instance_valid(park._pack):
 		push_error("The replay could not load the equipped jetpack.")

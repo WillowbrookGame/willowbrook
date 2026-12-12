@@ -1,7 +1,6 @@
 extends RefCounted
-## Visual-only partial ragdoll for jetpack flight. Kenney's boots and legs are
-## each skinned to one rigid hip bone, so two damped hinges give them passive
-## follow-through without adding joints to the imported meshes.
+## Damped hip motion carries the legs through turns. Child joints keep the
+## pose set by the pilot's idle animation at liftoff.
 const BONES := [&"leg-left", &"leg-right"]
 const MAX_PITCH := .53
 const MAX_ROLL := .23

@@ -28,15 +28,15 @@ func _run() -> void:
 	var scenery := SCENERY.instantiate()
 	root.add_child(scenery)
 	var exterior := scenery.get_node("PaintballExterior")
-	var front_door := exterior.get_node("PaintballWarehouseExterior/warehouse-exterior/RollUpDoor_West") as Node3D
+	var front_door := exterior.get_node("PaintballWarehouseExterior/ExteriorSolids/Shutter") as Node3D
 	_check(front_door.is_visible_in_tree() and absf(front_door.global_position.x - ROUTES.ARENA_DOOR.x) < 0.05,
-		"The imported warehouse shutter must remain aligned with the entrance")
+		"The arena shutter must remain aligned with the entrance")
 	for child in exterior.get_children():
 		if child is MeshInstance3D and child.mesh is BoxMesh:
 			var size: Vector3 = child.mesh.size
 			_check(size.y < 1.0 or absf(child.global_position.z - ROUTES.ARENA_DOOR.z) > 1.0,
 				"No second door mesh in front of the warehouse shutter")
-	_check(exterior.has_node("Sign_PaintballArena") and exterior.has_node("StaticBody3D3"),
+	_check(exterior.has_node("Sign_PaintballArena") and exterior.has_node("PaintballWarehouseExterior/ExteriorSolids"),
 		"Keep the arena sign and exterior collision")
 	scenery.free()
 	for issue in failures:

@@ -93,6 +93,7 @@ export function createCodepenClaw({doc=globalThis.document}={}){
       class Button {
  constructor({className,isLocked,pressAction,releaseAction}) {this.el=root.querySelector('.'+className);this.isLocked=isLocked;this.held=false;this.press=()=>{if(disposed||paused||this.isLocked||this.held)return;this.held=true;pressAction?.();};this.release=()=>{if(!this.held)return;this.held=false;if(!this.isLocked)releaseAction?.();};this.cancel=()=>{this.held=false;};
  this.el.type='button';this.el.setAttribute('aria-label',className==='hori-btn'?'Hold right, then release':'Hold up, then release');
+ listen(this.el,'contextmenu',e=>e.preventDefault());
  listen(this.el,'pointerdown',e=>{e.preventDefault();e.stopPropagation();this.el.setPointerCapture?.(e.pointerId);this.press();});for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(this.el,name,e=>{e.preventDefault();e.stopPropagation();this.release();});if(!isLocked)this.activate();}
  activate(){this.isLocked=false;this.el.classList.add('active');} deactivate(){this.isLocked=true;this.held=false;this.el.classList.remove('active');}
  }

@@ -1,12 +1,27 @@
 import {privateHttpsSite,requestMatchesSite} from './https_site_policy.mjs';
 import {createHideSeekPrototype} from './hide_seek_prototype.mjs';
 import {createPreviewYards} from './yard_progress_preview.mjs';
+import {changeWardrobe,wardrobeSnapshot,wearing} from './wardrobe.mjs';
+import {changeAvatarAtMayor} from './avatar_change.mjs';
+import {atCityHallCounter} from './city_hall.mjs';
 import {createHomeVisits} from './home_visits_preview.mjs';
+import {townHomeAddress,openNeighborhoodCount,isOpenNeighborhood} from './housing_addresses.mjs';
 import {createPreviewFurniture} from './furniture_progress_preview.mjs';
 import {createPreviewNeighborQuests} from './neighbor_quest_preview.mjs';
+import {cityHallCommand,cityHallPoseAllowed} from './city_hall.mjs';
 import {createPreviewClasses} from './class_progress_preview.mjs';
 import {createPreviewFishing} from './fishing_progress_preview.mjs';
 import {createPreviewReefPhotos} from './reef_photos_preview.mjs';
+import {createCafeProgress} from './cafe_progress.mjs';
+import {createVetProgress} from './vet_progress.mjs';
+import {createParkMowing,parkReward} from './park_mowing_progress.mjs';
+import {createBankCoinProgress} from './bank_coin_progress.mjs';
+import {createLibraryProgress} from './library_progress.mjs';
+import {createSalonProgress} from './salon_progress.mjs';
+import {createNurseryProgress} from './nursery_progress.mjs';
+import {createStarlightProgress} from './starlight_progress.mjs';
+import {createSkateProgress} from './skate_progress.mjs';
+import {normalizedHousePaint} from './standalone-runtime/public/house-paint.js';
 import {createPreviewPets} from './pet_progress_preview.mjs';
 import {createServer} from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
@@ -22,6 +37,7 @@ import {openPreviewAccounts,validatePreviewDirectory} from './preview_accounts.m
 import {createPreviewJobs} from './job_progress_preview.mjs';
 import {createPreviewHunt} from './scavenger_preview.mjs';
 import {createFamilyChat} from './family_chat_preview.mjs';
+import {createFamilyVoice,voiceConfigFromEnv} from './family_voice.mjs';
 import {requireDeskOptIn,claimDeskWriter,createFamilyDesk,canManagedPlayerChat,globalFamilyChatAllowed} from './family_desk_preview.mjs';
 import {createDeskHttp} from './family_desk_http.mjs';
 import {selectRuntime,sourceArgument,projectRoot,pathsOverlap} from './runtime_source.mjs';
@@ -36,16 +52,37 @@ import {createPaintballLobbies} from './paintball_lobby_preview.mjs';
 import {createPaintballRewards} from './paintball_rewards_preview.mjs';
 import {createPlayground} from './playground_preview.mjs';
 import {createBankElevator} from './bank_elevator.mjs';
-const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','reef','skyhill']);
-const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',skyhill:'At Skyhill Park',private:'In another activity'})[z]||'Indoors';
+const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','reef','skatepark','skyhill']);
+const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',skyhill:'At Skyhill Park',skatepark:'At the skate park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
 function sameCode(a,b){return typeof a==='string'&&/^[0-9a-f]{12}$/i.test(a)&&timingSafeEqual(Buffer.from(a.toUpperCase()),Buffer.from(b));}
 function cleanAlias(value){return (typeof value==='string'?value.slice(0,32).replace(/[^a-z0-9 _-]/gi,'').trim().slice(0,18):'')||'Player';}
+// Cosmetic only: each peer sends its own board; there is no remote pickup action.
+function cleanSkate(zone, value){
+ if(!['town','skatepark'].includes(zone)||!value||typeof value!=='object'||Array.isArray(value))return null;
+ const within=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
+ const vector=(v,min,max)=>Array.isArray(v)&&v.length===3&&v.every(x=>within(x,min,max));
+ const rotation=v=>vector(v,-Math.PI-0.000001,Math.PI+0.000001);
+ if(value.mode==='dropped'&&vector(value.at,-240,240)&&within(value.at[1],-10,25)&&rotation(value.rot)){
+  return {mode:'dropped',at:value.at,rot:value.rot};
+ }
+ if(value.mode==='riding'&&vector(value.at,-3,3)&&rotation(value.rot)&&rotation(value.deck)&&Number.isInteger(value.trick)&&within(value.trick,0,5)&&within(value.weight,0,1)&&within(value.invert,0,1)&&within(value.speed,0,40)&&within(value.steer,-1,1)&&within(value.balance,-1,1)&&['push','air','switched','grind'].every(k=>typeof value[k]==='boolean')){
+  const {mode,at,rot,deck,trick,weight,invert,speed,steer,balance,push,air,switched,grind}=value;
+  return {mode,at,rot,deck,trick,weight,invert,speed,steer,balance,push,air,switched,grind};
+ }
+ return null;
+}
 // Match the shared Town/Skyhill upper presence bound in the Godot clients.
 const elevatedPresenceMaxY=88;
-function cleanPose(m){
+function cleanPose(m,homes=null){
+ if(m.zone==='neighborhood'){
+  const block=m.housingBlock;
+  if(!isOpenNeighborhood(homes,block))return null;
+  if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>44||Math.abs(m.z)>30||m.y<-.8||m.y>12||Math.abs(m.yaw)>Math.PI*2)return null;
+  return {zone:'neighborhood',housingBlock:block,x:m.x,y:m.y,z:m.z,yaw:m.yaw,grounded:m.grounded===true,moving:m.moving===true,rest:'',glide:null,skate:null};
+ }
  if(typeof m.zone!=='string'||!publicZones.has(m.zone)&&m.zone!=='private')return null;
- if(m.zone==='private')return {zone:'private',x:0,y:0,z:0,yaw:0,grounded:true,moving:false,rest:'',glide:null};
+ if(m.zone==='private')return {zone:'private',x:0,y:0,z:0,yaw:0,grounded:true,moving:false,rest:'',glide:null,skate:null};
  const skyhill=m.zone==='skyhill';
  if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:m.zone==='reef'?-22:-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
  // Match the Godot flight presence contract; never forward glide in other zones.
@@ -54,11 +91,14 @@ function cleanPose(m){
  const maxXZ=skyhill&&glide?300:240;
  if(Math.abs(m.x)>maxXZ||Math.abs(m.z)>maxXZ)return null;
  const maySit=skyhill?!glide&&m.grounded===true&&Math.abs(m.x)<=6.25&&m.y>=23&&m.y<=24.2&&m.z>=10.5&&m.z<=21.5:Math.abs(m.y)<1.5&&['bank','vet','salon','store','cafe','library'].includes(m.zone);
- return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide};
+ return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,log=()=>{}}){
+export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
+ if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
+ if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
+ if(enableNeighborhoods&&httpsSite&&parentDeskFile==null)throw Error('Private HTTPS neighborhoods require Family Desk.');
  if(httpsSite&&(!accountsDir||!webRoot||origins.length))throw Error('Private HTTPS requires distinct accounts and Web directories, without the preview Origin override.');
  let releaseDeskWriter=()=>{};
  try{
@@ -75,29 +115,40 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const dataPaths={accountsDir,source:runtime.root,projectRoot,site};
  if(parentDeskFile!==null){if(port===24864)throw Error('Family Desk cannot bind the active game port.');await validatePreviewDirectory(dataPaths);requireDeskOptIn(parentDeskFile,accountsDir);releaseDeskWriter=claimDeskWriter(accountsDir);}
  const worldStore=accountsDir?await load('world-store.mjs'):null;
- const accounts=accountsDir?await openPreviewAccounts({...dataPaths,makeStore:worldStore.makeStore,seeds:seedAccounts,allowEmpty:parentDeskFile!==null,parentDeskEnabled:parentDeskFile!==null}):null;
+ const accounts=accountsDir?await openPreviewAccounts({...dataPaths,makeStore:file=>worldStore.makeStore(file,{enableNeighborhoods,retireNursery:true,retireStarlight:true,retireSalon:true,retireLibrary:true,retireBank:true,retirePark:true}),seeds:seedAccounts,seedLimit:Math.max(16,maxConnections),allowEmpty:parentDeskFile!==null,parentDeskEnabled:parentDeskFile!==null}):null;
  const character=p=>worldStore?.characters.includes(p.character)?p.character:'male-a';
- const desk=parentDeskFile!==null?createFamilyDesk({accounts,accountFile:accounts.accountFile,makeStore:worldStore.makeStore,characters:worldStore.characters,clock:deskClock,chatEnabledAtLaunch:chatEnabled===true,onGlobalChatChanged:()=>chat.refresh(),onPlayerChanged:id=>closeOrRefreshPlayer(id)}):null;
+ const desk=parentDeskFile!==null?createFamilyDesk({accounts,accountFile:accounts.accountFile,makeStore:worldStore.makeStore,characters:worldStore.characters,clock:deskClock,chatEnabledAtLaunch:chatEnabled===true,onGlobalChatChanged:()=>chat.refresh(),onPlayerChanged:id=>{closeOrRefreshPlayer(id);voice.tick(peers.values(),true);},voiceView:(p,perm)=>voice.deskView(p,perm),onVoiceChanged:()=>voice.tick(peers.values(),true)}):null;
  const httpDesk=createDeskHttp({desk,address:()=>server.address(),clock:deskClock,httpsSite});
- let jobs=null,hunt=null,neighborQuests=null;
+ let jobs=null,hunt=null,neighborQuests=null,nursery=null,starlight=null;
  if(accounts){
   const [{businessDefinitions},{employerFor},jobTaskRules,starterRules]=await Promise.all([load('public/business-interiors.js'),load('public/employers.js'),load('public/job-tasks.js'),load('public/starter-quests.js')]);
   neighborQuests=createPreviewNeighborQuests({store:accounts,businessDefinitions,questDefinitions:worldStore.questDefinitions,workReward:worldStore.workReward});
-  jobs=createPreviewJobs({store:accounts,businessDefinitions,employerFor,jobTaskRules,starterRules});
+  jobs=createPreviewJobs({store:accounts,businessDefinitions,employerFor,jobTaskRules,starterRules,retireNursery:!!jobTaskRules.nurseryPotting,retireStarlight:true,retireSalon:true,retireLibrary:true,retireBank:true,retirePark:true});
+  const score=JSON.parse(await readFile(new URL("../../starlight/chart.json",import.meta.url),"utf8"));
+  starlight=createStarlightProgress(accounts,score);
+  if(jobTaskRules.nurseryPotting)nursery=createNurseryProgress(accounts,jobTaskRules.nurseryPotting);
   const [{scavengerHunt},spots]=await Promise.all([load('public/scavenger-hunt.js'),readFile(new URL('../../scavenger/spots.json',import.meta.url),'utf8').then(data=>JSON.parse(data.replace(/^\uFEFF/,'')))]);
   hunt=createPreviewHunt({store:accounts,catalog:scavengerHunt,spots});
  }
  const pets=accounts?createPreviewPets(accounts):null;
+ const wardrobeRooms=accounts?(await load('public/housing.js')).interiorRoomAt:null;
  const furniture=accounts?createPreviewFurniture({store:accounts,housingRules:await load('public/housing.js'),catalogRules:await load('public/furniture-catalog.js')}):null;
  const fishing=accounts?createPreviewFishing(accounts):null;
  const reefPhotos=accounts?createPreviewReefPhotos(accounts):null;
+ const skate=accounts?createSkateProgress(accounts):null;
+ const cafe=accounts?createCafeProgress(accounts):null;
+ const parkMowing=accounts?createParkMowing(accounts):null;
+ const bankCoins=accounts?createBankCoinProgress(accounts,worldStore.workReward):null;
+ const library=accounts?createLibraryProgress(accounts,worldStore.workReward):null;
+ const salon=accounts?createSalonProgress(accounts):null;
+ const vet=accounts?createVetProgress(accounts):null;
  const vehicles=accounts?createPreviewVehicles(accounts):null;
  const flightGear=accounts?createPreviewFlightGear(accounts):null;
  const vehicleRules=accounts?await load('public/car-economy.js'):null;
- const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot):null;
- const classes=accounts?createPreviewClasses(accounts,worldStore):null;
+ const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
+ const classes=accounts?createPreviewClasses(accounts,{...worldStore,workReward:(job,classes)=>job==="park"?parkReward(classes):worldStore.workReward(job,classes)}):null;
  const yards=accounts?createPreviewYards({store:accounts,rules:await load('public/yard-upgrades.js')}):null;
- const progress=(p,serverTime=Date.now())=>({flightGear:flightGear.snapshot(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),...pets.snapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
+ const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),flightGear:flightGear.snapshot(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
@@ -109,7 +160,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    res.writeHead(403,{'cache-control':'no-store'});res.end();return;
   }
   if(await httpDesk(req,res))return;
-  const fail=()=>{res.writeHead(404);res.end();};
+  const fail=()=>{res.writeHead(404,{"cache-control":"no-store"});res.end();};
   if(!['GET','HEAD'].includes(req.method)){fail();return;}
   if(req.url==='/health'){res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true,"scope":"loopback"}');return;}
   if(!site){fail();return;}
@@ -128,6 +179,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  server.once('close',releaseDeskWriter);
  const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
  const admitted=p=>!!p?.profile&&peers.has(p.ws)&&(!accounts||(!p.profile.disabled&&!p.profile.mustChangePassword&&accounts.auth({type:'resume',session:p.session}).profile===p.profile));
+ const voice=createFamilyVoice({config:accounts?voiceConfig:null,admitted,deskState:desk?()=>accounts.state:null,send:(p,m)=>send(p.ws,m)});
  const hideAreas=enableHideSeek===true&&accounts?
    JSON.parse(await readFile(new URL('./hide_seek_geometry.json',import.meta.url),'utf8')):null;
  const nearHideDoor=(pose,at,range)=>at&&Math.hypot(pose.x-at.x,pose.z-at.z)<=range;
@@ -150,7 +202,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const playground=createPlayground({admitted});
  const bankElevator=createBankElevator();
  const paintballRewards=accounts?createPaintballRewards(accounts):null;
- const homeVisits=accounts&&enableHomeVisits===true?createHomeVisits({store:accounts,admitted,send:(p,m)=>send(p.ws,m),furnitureCatalog:(await load('public/furniture-catalog.js')).furnitureCatalog,character}):null;
+ const homeVisits=accounts&&enableHomeVisits===true?createHomeVisits({store:accounts,admitted,send:(p,m)=>send(p.ws,m),furnitureCatalog:(await load('public/furniture-catalog.js')).furnitureCatalog,character,homePetSpecies:p=>p?pets.homePetSpecies(p):[]}):null;
  // Explicit local-only opt-in. An absent or unhealthy worker keeps the arena on its solo route.
  let worker=null,matches=null;
  if(accounts&&enablePaintballLobbyTransport===true&&paintballWorker){
@@ -173,7 +225,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const hockey=createUpstreamHockey({isAuthorized:admitted,send:(p,m)=>send(p.ws,m)});
  const clearArcade=p=>{hockey.leave(p);hoops.leave(p);hoopsScores.leave(p);};
  const clearVehicle=p=>{if(p.vehicleSeat)vehicleWorld?.release(p,true);};
- function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
+ function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){voice.leave(p);clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
   homeVisits?.trim(now);
@@ -182,8 +234,9 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   hideSeek?.tick();
   const environment=enableWeather===true&&accounts?environmentAt(now):null;
   const homeExteriors=accounts?accounts.state.homes
-   .filter(h=>Number.isInteger(h.id)&&h.id>=0&&h.id<6&&h.owner!=null&&['cottage','family'].includes(h.variant))
-   .map(h=>({plot:h.id,variant:h.variant})):null;
+   .filter(h=>townHomeAddress(h.id)&&h.owner!=null)
+   .map(h=>({plot:h.id,variant:h.variant,paint:normalizedHousePaint(h.paint)})):null;
+  const legacyExteriors=homeExteriors?.filter(h=>h.variant!=='starter').map(({plot,variant})=>({plot,variant}));
   const townRides=all.some(p=>p.zone==='town')?playground.active(now):null;
   for(const q of all){
    if(hideSeek&&q.ws.readyState===1&&q.ws.bufferedAmount<32768){
@@ -195,16 +248,19 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(invite){q.hideSeekOpenInvite=invite.id;send(q.ws,invite);}
    }
    const presence=hideSeek?.enrolled(q)?baselinePresence.map((p,i)=>({...p,place:hideSeek.presencePlace(q,all[i],p.place)})):baselinePresence;
-   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&(!hideSeek||hideSeek.visible(q,p))).map(p=>({id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.zone==='town'&&p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),rest:p.rest??'',...(p.glide&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{})}));
+   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(p=>({id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''}));
    const homeScene=homeVisits&&q.zone==='private'?homeVisits.snapshot(q,now):null;
-   send(q.ws,{type:'world',zone:q.zone,presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)},bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(yards&&q.zone==='town'?{yards:yards.town()}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&q.zone==='town'?{vehicles:vehicleWorld.view(q)}:{})});
+   const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
+    .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
+   send(q.ws,{type:'world',zone:q.zone,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)},bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(yards&&q.zone==='town'?{yards:yards.town()}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{
   const origin=req.headers.origin;
   const local=['http://127.0.0.1:'+server.address().port,'http://localhost:'+server.address().port];
   const permitted=httpsSite?requestMatchesSite(req,httpsSite,true):(accounts?local.includes(origin):(!origin||[...origins,...(site?local:[])].includes(origin)));
-  if(req.url!=='/play'||!permitted||peers.size>=16){socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');socket.destroy();return;}
+  if(req.url!=='/play'||!permitted){socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');socket.destroy();return;}
+  if(peers.size>=maxConnections){socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\nContent-Length: 0\r\n\r\n');socket.destroy();return;}
   wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
  });
  function handleArcade(p,m,now){
@@ -242,7 +298,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   const p={ws,profile:null,zone:'private',x:0,y:0,z:0,yaw:0,moving:false,grounded:true,seen:Date.now(),updated:0,window:Date.now(),messages:0,alive:true,interiorBusiness:null,interiorHome:null,carId:null};peers.set(ws,p);
   ws.on('error',()=>{});
   ws.on('pong',()=>p.alive=true);
-  ws.on('close',()=>{bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
+  ws.on('close',()=>{voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
   ws.on('message',data=>{
    const now=Date.now();
    if(now-p.window>=1000){p.window=now;p.messages=0;}
@@ -264,15 +320,15 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      }
      // One visible avatar per account. A stale tab must not stay visible after a reload.
      for(const previous of peers.values())if(previous!==p&&previous.profile?.id===result.profile.id){
-      clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); previous.profile=null;
+      voice.leave(previous);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); previous.profile=null;
       send(previous.ws,{type:'denied',error:'This account joined from another window.'});
       previous.ws.close(1008,'Session replaced');
      }
      try{hunt.reconcile(result.profile);}catch{} // Keep prior earned reward pending if storage temporarily fails.
      try{jobs.creditGarden(result.profile);}
      catch{deny('The local account store could not recover your progress.');return;}
-     p.profile=result.profile;p.session=result.session;vehicleWorld.sync(p);p.chatAvailable=chat.available(p);
-     send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,progress:progress(p,now),chatEnabled:p.chatAvailable,...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{})});
+     p.profile=result.profile;p.session=result.session;p.housePaint=m.housePaint===true&&typeof accounts.setHomePaint==='function';vehicleWorld.sync(p);p.chatAvailable=chat.available(p);p.voiceAvailable=voice.available(p);
+     send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
      if(m.type==='resume'){paintball?.resume(p,now);void matches?.resume(p,now);}
      else{paintball?.forgetAccount(p.profile.id);matches?.forgetAccount(p.profile.id);}
      world();
@@ -286,7 +342,9 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     p.profile={id:++next,username:alias};
     send(ws,{type:'welcome',id:p.profile.id,alias,chatEnabled:false});world();return;
    }
+   if(accounts&&m.type==='voice'){voice.handle(p,m);return;}
    if(accounts&&m.type==='logout'){
+    voice.leave(p);
     try{accounts.logout(p.session);}catch{send(ws,{type:'denied',error:'The local account store could not save the sign-out.'});}
     clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,now,{revoke:true});matches?.disconnect(p,now,{revoke:true});p.profile=null;p.session=null;ws.close(1000,'Signed out');world();return;
    }
@@ -319,11 +377,35 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(vehicleWorld&&m.type==='vehicleInput'){vehicleWorld.input(p,m,now);return;}
    if(vehicleWorld&&m.type==='vehicleAction'){
     const result=vehicleWorld.call(p,m,now);
-    send(ws,{type:'vehicleEvent',ok:!result.error,text:result.error??result.text,...(result.exit?{exit:result.exit}:{})});
+    if(result.travel){
+     for(const rider of result.riders){
+      chat.update(rider);
+      // A travel acknowledgment changes the client's scene and has no retry.
+      // Do not discard it at the soft backpressure limit used for world snapshots.
+      if(rider.ws.readyState===1)rider.ws.send(JSON.stringify({type:'vehicleEvent',ok:true,text:result.text,travel:result.travel}));
+     }
+    }else{
+     send(ws,{type:'vehicleEvent',ok:!result.error,text:result.error??result.text,...(result.exit?{exit:result.exit}:{})});
+    }
     world();return;
    }
    if(accounts&&m.type==='progress'){
+    if(m.action==='housing'&&m.operation==='paint'){
+     const requestId=typeof m.requestId==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId)?m.requestId:null;
+     let result;
+     try{result=p.vehicleSeat?{error:'Get out of the vehicle before painting your home.'}:pets.apply(p,m,now);}
+     catch{result={error:'Could not save the paint update.'};}
+     send(ws,{type:'progress',action:'housing',operation:'paint',...(requestId?{requestId}:{}),ok:!result.error,
+      text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
+     if(!result.error)world();
+     return;
+    }
     if(p.vehicleSeat){send(ws,{type:'progress',action:'tendGarden',ok:false,error:'Get out of the vehicle first.',...progress(p,now)});return;}
+    if(m.action==='cityHall'){
+     const result=cityHallCommand(p,m,now);
+     send(ws,{type:'progress',action:'cityHall',operation:m.operation==='leave'?'leave':'enter',ok:!result.error,text:result.error??result.text,...progress(p,now)});
+     return;
+    }
     if(m.action==='yard'){
      let result;try{result=yards.apply(p,m,now);}catch{result={error:'The local account store could not save the yard improvement.'};}
      send(ws,{type:'progress',action:'yard',operation:'buy',...(typeof m.requestId==='string'?{requestId:m.requestId.slice(0,64)}:{}),ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
@@ -333,6 +415,20 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      let r;try{r=neighborQuests.apply({...p,playground:playground.own(p)},m,now);}catch{r={error:'Neighbor quests are temporarily unavailable.'};}
      const requestId=typeof m.requestId==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId)?m.requestId:null;
      send(ws,{type:'progress',action:'neighborQuest',operation:['start','step','cancel'].includes(m.operation)?m.operation:'invalid',requestId,ok:!r.error,text:r.error??r.text,...progress(p,now),...(r.error?{error:r.error}:{earned:r.earned,replay:r.replay})});
+     return;
+    }
+    if(m.action==='characterChange'){
+     const r=changeAvatarAtMayor(accounts,p,m,now,atCityHallCounter);
+     send(ws,{type:'progress',action:'characterChange',ok:!r.error,requestId:typeof m.requestId==='string'?m.requestId.slice(0,64):'',
+      text:r.error??r.text,characterChoice:r.choice,...progress(p,now)});
+     if(!r.error&&m.operation==='confirm')world();
+     return;
+    }
+    if(m.action==='wardrobe'){
+     let r;try{r=changeWardrobe(accounts,p,m,now,wardrobeRooms);}catch{r={error:'Could not save your wardrobe.'};}
+     send(ws,{type:'progress',action:'wardrobe',ok:!r.error,requestId:typeof m.requestId==='string'?m.requestId.slice(0,64):'',
+      text:r.error??r.text,...progress(p,now)});
+     if(!r.error)world();
      return;
     }
     if(m.action==='furniture'){
@@ -370,6 +466,72 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      send(ws,{type:'progress',action:'fishing',operation:typeof m.operation==='string'?m.operation.slice(0,48):'unknown',
       ...(typeof m.requestId==='string'?{requestId:m.requestId.slice(0,64)}:{}),
       ok,text,...progress(p,now),...payload,...(!ok?{error:text}:{})});
+     return;
+    }
+    if(m.action==='starlight'){
+     let r;try{r=starlight.apply(p,m,now);}catch{r={error:'The stage is temporarily unavailable.',retry:true};}
+     if(!r.silent)send(ws,{type:'progress',action:'starlight',
+      operation:['start','note','finish','end'].includes(m.operation)?m.operation:'invalid',
+      request:typeof m.request==='string'?m.request.slice(0,24):'',
+      run:typeof m.run==='string'?m.run.slice(0,24):'',ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='parkMowing'){
+     let r;try{r=parkMowing.apply(p,m,now);}catch{r={error:'The mower is temporarily unavailable.',retry:true};}
+     if(!r.silent)send(ws,{type:'progress',action:'parkMowing',operation:['start','cut','finish','end'].includes(m.operation)?m.operation:'invalid',
+      request:typeof m.request==='string'?m.request.slice(0,24):'',ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='bankCoins'){
+     let r;try{r=bankCoins.apply(p,m,now);}catch{r={error:'The coin counter is temporarily unavailable.'};}
+     send(ws,{type:'progress',action:'bankCoins',operation:m.operation==='finish'?'finish':'invalid',
+      request:typeof m.request==='string'?m.request.slice(0,24):'',ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='libraryShelf'){
+     let r;try{r=library.apply(p,m,now);}catch{r={error:'The return cart is temporarily unavailable.'};}
+     send(ws,{type:'progress',action:'libraryShelf',
+      operation:['pick','shelve'].includes(m.operation)?m.operation:'invalid',
+      request:typeof m.request==='string'?m.request.slice(0,24):'',index:Number.isInteger(m.index)?m.index:-1,
+      ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='salon'){
+     let r;try{r=salon.apply(p,m,now);}catch{r={error:'Salon progress is temporarily unavailable.',retry:true};}
+     send(ws,{type:'progress',action:'salon',
+      operation:['start','step','finish'].includes(m.operation)?m.operation:'invalid',
+      request:typeof m.request==='string'?m.request.slice(0,24):'',ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='nursery'){
+     let r;try{r=nursery?.apply(p,m,now)??{error:"Potting is unavailable on this server."};}catch{r={error:'Potting is temporarily unavailable.',retry:true};}
+     if(!r.silent)send(ws,{type:'progress',action:'nursery',
+      operation:['start','step','serve','end'].includes(m.operation)?m.operation:'invalid',
+      request:typeof m.request==='string'?m.request.slice(0,24):'',
+      order:typeof m.order==='string'?m.order.slice(0,24):'',ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='vetCare'){
+     let r;try{r=vet.apply(p,m,now);}catch{r={error:'Clinic progress is temporarily unavailable.',retry:true};}
+     if(!r.silent)send(ws,{type:'progress',action:'vetCare',
+      operation:['start','stroke','finish','end'].includes(m.operation)?m.operation:'invalid',
+      request:typeof m.request==='string'?m.request.slice(0,24):'',
+      visit:typeof m.visit==='string'?m.visit.slice(0,24):'',ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='cafe'){
+     let r;try{r=cafe.apply(p,m,now);}catch{r={error:'Cafe orders are temporarily unavailable.',retry:true};}
+     if(!r.silent)send(ws,{type:'progress',action:'cafe',
+      operation:['start','pause','order','prep','serve','end'].includes(m.operation)?m.operation:'invalid',
+      shift:typeof m.shift==='string'?m.shift.slice(0,24):'',
+      ticket:typeof m.ticket==='string'?m.ticket.slice(0,24):'',
+      dish:[1,2,4].includes(m.dish)?m.dish:0,ok:!r.error,...progress(p,now),...r});
+     return;
+    }
+    if(m.action==='skateQuest'){
+     const result=skate.apply(p.profile,m);
+     const packet={type:'progress',action:'skateQuest',operation:'sync',...result,...progress(p,now)};
+     send(ws,packet);
      return;
     }
     if(m.action==='reefPhotos'){
@@ -431,7 +593,8 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(m.type==='move'){
     if(p.vehicleSeat)return;
     if(now-p.updated<30&&p.zone===m.zone)return;
-    const pose=cleanPose(m);if(!pose)return;
+    const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
+    if(!cityHallPoseAllowed(p,pose,now))return;
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
     trackHideDoor(p,pose,now);
     homeVisits?.moved(p,pose,now);
@@ -439,6 +602,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     paintball?.moved(p,pose);
     if(pets)pets.moved(p,pose,now);
     if(fishing)fishing.moved(p,pose);
+    parkMowing?.moved(p,pose);
     Object.assign(p,pose,{updated:now,interiorBusiness:pose.zone==='arcade'?'arcade':null});if(accounts)chat.update(p);return;
    }
    if(m.type==='airHockey'||m.type==='hoops88')handleArcade(p,m,now);
@@ -466,11 +630,12 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   world();
  },90);
  const vehicleTick=vehicleWorld?setInterval(()=>vehicleWorld.tick(Date.now(),0.05),50):null;
+ const voiceTick=voiceConfig&&accounts?setInterval(()=>voice.tick(peers.values()),1000):null;
  const heartbeat=setInterval(()=>{for(const p of peers.values()){if(!p.alive||!admitted(p)&&Date.now()-p.seen>7000){p.ws.terminate();continue;}p.alive=false;p.ws.ping();}},4000);
- await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);}).catch(e=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);hockey.close();worker?.close();wss.close();throw e;});
+ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);}).catch(e=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);clearInterval(voiceTick);hockey.close();worker?.close();wss.close();throw e;});
  const address=server.address();
  log(accounts?{mode:'accounts',url:'ws://127.0.0.1:'+address.port+'/play'}:{invite,url:'ws://127.0.0.1:'+address.port+'/play',origins});
- return {invite,address,disableFamilyChat:()=>chat.disable(),close:async()=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);hockey.close();worker?.close();for(const p of peers.values()){clearVehicle(p);p.ws.terminate();}wss.close();await new Promise(resolve=>server.close(resolve));}};
+ return {invite,address,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close:async()=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);clearInterval(voiceTick);hockey.close();worker?.close();for(const p of peers.values()){voice.leave(p);clearVehicle(p);p.ws.terminate();}wss.close();await new Promise(resolve=>server.close(resolve));}};
  }catch(e){releaseDeskWriter();throw e;}
 }
 
@@ -482,6 +647,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const port=Number(option('--port')[0]??24862);
  if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port must be 1024â€“65535.');
  const accountsDir=option('--accounts-dir')[0]??null;
+ const maxConnections=Number(option('--max-connections')[0]??16);
  let seedAccounts=[];
  if(accountsDir&&process.env.WILLOWBROOK_PREVIEW_ACCOUNTS){
   try{seedAccounts=JSON.parse(process.env.WILLOWBROOK_PREVIEW_ACCOUNTS);}
@@ -491,6 +657,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const enablePaintballLobbyTransport=process.argv.includes('--enable-paintball-lobby');
  const exe=option('--paintball-worker-exe')[0],project=option('--paintball-worker-project')[0];
  const paintballWorker=enablePaintballLobbyTransport&&exe&&project?{exe,project}:null;
- const local=await startLocalServer({source,port,enablePaintballLobbyTransport,paintballWorker,privateHttpsOrigin:httpsOrigins[0]??null,origins:option('--origin'),webRoot:option('--web-root')[0],accountsDir,seedAccounts,chatEnabled:process.argv.includes('--enable-family-chat'),enableWeather:process.argv.includes('--enable-town-weather'),enableHomeVisits:process.argv.includes('--enable-home-visits'),parentDeskFile:option('--parent-desk-file')[0]??null,log:data=>console.log(JSON.stringify(data))});
+ const voiceFile=option('--voice-policy')[0];
+ const voiceConfig=voiceConfigFromEnv(voiceFile);
+ const local=await startLocalServer({voiceConfig,source,port,maxConnections,enablePaintballLobbyTransport,paintballWorker,privateHttpsOrigin:httpsOrigins[0]??null,origins:option('--origin'),webRoot:option('--web-root')[0],accountsDir,seedAccounts,chatEnabled:process.argv.includes('--enable-family-chat'),enableWeather:process.argv.includes('--enable-town-weather'),enableHomeVisits:process.argv.includes('--enable-home-visits'),enableNeighborhoods:process.argv.includes('--enable-neighborhoods'),parentDeskFile:option('--parent-desk-file')[0]??null,log:data=>console.log(JSON.stringify(data))});
  process.on('SIGINT',async()=>{await local.close();process.exit();});
 }

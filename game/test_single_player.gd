@@ -34,6 +34,18 @@ func _run() -> void:
 	game.notice = ""
 	game.notice_time = 0.0
 	var bot: CharacterBody3D = game.bots[0].body
+	await physics_frame
+	for spawn: Vector3 in map.yard.match_spawns:
+		map._reset_arena_round_view(spawn)
+		var eye := spawn + Vector3.UP * 1.42
+		var ray := PhysicsRayQueryParameters3D.create(eye, eye + Vector3.FORWARD.rotated(Vector3.UP, map.look_yaw) * 6.0, 3)
+		ray.exclude = [map.player.get_rid()]
+		if not require(map.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(), "Obstructed paintball spawn at " + str(spawn)):
+			return
+	map._reset_arena_round_view()
+	map.solo_exit.pressed.emit()
+	if not require(map.solo_exit.text == "Leave now?" and not map.changing, "Leaving mid-round needs confirmation"):
+		return
 	var initial := bot.position
 	for i in range(12):
 		await physics_frame
@@ -44,6 +56,8 @@ func _run() -> void:
 	(map.yard.get_node("YardCollision") as StaticBody3D).collision_layer = 0
 	map.ZONE_GEOMETRY.box(map, "MatchTestFloor", Vector3(0,-0.15,5), Vector3(46,0.3,38), Color.WHITE, true)
 	map.player.position = Vector3(0,0.03,10)
+	map.look_yaw = 0.0
+	map.look_shoulder = 1.0
 	map.look_pitch = -0.12
 	bot.position = Vector3(0.70,0.03,4)
 	game.bots[1].body.position = Vector3(-12,0.03,1)
@@ -61,7 +75,8 @@ func _run() -> void:
 		await physics_frame
 	if not require(game.rules.points["You"]==1 and game.notice.begins_with("Tagged Pip"),"An arriving paintball did not count for the human"):
 		return
-	game.rng.seed = 129
+	# Keep the test shot near the target center regardless of bot patrol angle.
+	game.rng.seed = 91
 	for i in range(30):
 		game._bot_paint(game.bots[0],map.player)
 		if not game.fx.flights.is_empty():

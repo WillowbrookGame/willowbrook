@@ -5,12 +5,13 @@ const AVATARS := preload("res://game/avatars/catalog.gd")
 const SPEED := 5.5
 const MOUNT_RANGE := 2.2
 const SEAT_APPROACH_RANGE := 0.54
-# Match the Kenney seated rig contact correction used for the indoor chairs.
+# Match the seated rig contact correction used for the indoor chairs.
 const SIT_VISUAL_OFFSET := Vector3(0, -0.02625, 0.02875) * 2.5
 @onready var arrival: Marker3D = $"../Arrival"
 @onready var mount: Marker3D = $"../GliderMount"
 @onready var body: Node3D = $Body
 var _animation: AnimationPlayer
+var _figure: Node3D
 var _seats: Array[Marker3D] = []
 var _seat: Marker3D
 var _stand_position := Vector3.ZERO
@@ -20,14 +21,11 @@ func _ready() -> void:
 		if node is Marker3D and get_parent().is_ancestor_of(node):
 			_seats.append(node)
 
-func equip(avatar: String) -> void:
-	var figure := AVATARS.instantiate(avatar)
-	figure.scale = Vector3.ONE * 2.5
-	body.add_child(figure)
-	_animation = AVATARS.animator(figure)
-	for clip in ["idle", "walk"]:
-		if _animation.has_animation(clip):
-			_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+func equip(avatar: String, style := "-----") -> void:
+	_figure = AVATARS.instantiate_player(avatar, AVATARS.Activity.LAND, style)
+	_figure.scale = Vector3.ONE * 2.5
+	body.add_child(_figure)
+	_animation = AVATARS.animator(_figure)
 	_animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_animation.play("idle")
 
@@ -43,6 +41,7 @@ func set_walking(enabled: bool) -> void:
 func hold_neutral_pose() -> void:
 	# Flight owns the rig from here. Drop the walk blend and evaluate a
 	# fresh idle pose before the flight solver samples the leg rotations.
+	_animation.speed_scale = 1.0
 	_animation.stop(true)
 	_animation.play(&"idle",0.0)
 	_animation.advance(0.0)
@@ -63,7 +62,10 @@ func step(delta: float, input: Vector2, face_motion := true) -> void:
 	var moving := Vector2(displacement.x, displacement.z).length_squared() > 0.00001
 	if moving and face_motion:
 		body.rotation.y = atan2(displacement.x, displacement.z)
-	var clip := "walk" if moving else "idle"
+	_animate_ground(delta)
+
+func _animate_ground(delta: float) -> void:
+	var clip := AVATARS.GROUND_MOTION.prepare(_figure, _animation, "walk", get_real_velocity(), delta)
 	if _animation.current_animation != clip:
 		_animation.play(clip, 0.1)
 	_animation.advance(delta)
@@ -84,9 +86,7 @@ func personal_walk(delta: float, input: Vector2) -> void:
 	if is_seated(): return
 	var vertical := -.25 if is_on_floor() else maxf(-12.0,velocity.y-19.0*delta)
 	personal_flight_step(delta,input*.64,vertical)
-	var clip := "walk" if input.length_squared() > .02 else "idle"
-	if _animation.current_animation != clip: _animation.play(clip,.12)
-	_animation.advance(delta)
+	_animate_ground(delta)
 
 func can_mount() -> bool:
 	if is_seated():
@@ -128,6 +128,7 @@ func toggle_sitting() -> bool:
 	global_position = seat.global_position
 	body.global_rotation.y = seat.global_rotation.y
 	body.position = SIT_VISUAL_OFFSET.rotated(Vector3.UP, body.rotation.y)
+	_animation.speed_scale = 1.0
 	_animation.play("sit")
 	_animation.advance(0.0)
 	return true

@@ -1,13 +1,28 @@
 extends "res://game/interiors/room.gd"
 
 const LIBRARY_LAYOUT := preload("res://game/library/room_layout.tscn")
+const SHELVING := preload("res://game/library/shelving_preview.gd")
+var shelving: SHELVING
 const CLERK_PROMPT := "Talk to the librarian"
 var _class_request_until := 0
 var course_index := 0
 
 func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, room_hud: CanvasLayer) -> void:
 	super.setup(room_id,room_host,body_player,room_hud)
+	# The spawn faces inward. Start inside the doorway before physics can
+	# shorten the boom, then let the normal camera open up as space allows.
+	room_host.camera_tight = true
 	var account := _account()
+	if not OS.has_feature("web") or (account != null and account.library_shelving_available()):
+		if is_instance_valid(job_art):
+			if is_instance_valid(job_art.panel): job_art.panel.queue_free()
+			job_art.queue_free()
+			job_art = null
+		art.get_node("JobStations").queue_free()
+		shelving = SHELVING.new()
+		shelving.name = "LibraryShelvingPreview"
+		add_child(shelving)
+		shelving.setup(self,account if OS.has_feature("web") else null)
 	if account!=null and not _visiting() and account.has_signal("class_result"):
 		account.class_result.connect(_on_class_result)
 
@@ -26,7 +41,18 @@ func _publishes_sitting() -> bool:
 func _clerk_prompt() -> String:
 	return CLERK_PROMPT
 
+func interaction_prompt() -> String:
+	if is_instance_valid(shelving) and not is_modal_open() and not seated and not _near_exit():
+		var task := shelving.prompt()
+		if not task.is_empty(): return task
+		# Suppress only the retired Library work prompts on builds with the shelving station.
+		var legacy := super.interaction_prompt()
+		if legacy in ["Sit down","Lie down",CLERK_PROMPT]: return legacy
+		return CLERK_PROMPT if _near_clerk() else ""
+	return super.interaction_prompt()
+
 func _interact_room_specific(prompt: String) -> bool:
+	if is_instance_valid(shelving) and prompt == shelving.prompt() and shelving.interact(): return true
 	if prompt != CLERK_PROMPT: return false
 	_library_menu()
 	return true
@@ -68,6 +94,12 @@ func _library_menu(reset := true) -> void:
 		_library_menu()
 	)
 	var job: String = JOBS[course_index]
+	if job == "singing" and (account == null or account.starlight_available()):
+		_label("Starlight pays 2 Stars for 8 of 12 cues. No tuition needed.")
+		return
+	if job == "nursery" and (account == null or account.nursery_potting_available()):
+		_label("Potting orders pay 1 Star. No tuition needed.")
+		return
 	var classes: Dictionary = account.class_state() if account!=null else p.get("classes",{})
 	var state: Dictionary = classes.get(job,{})
 	var tier: int = state.get("tier",0)

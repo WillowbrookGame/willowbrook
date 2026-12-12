@@ -13,6 +13,9 @@ var routes: Array[Array] = []
 var next := [0,0]
 # -2: no rings, -1: unguided flight, 0/1: one training trail.
 var active_route := -1
+# Count each distinct lift once per tour. This belongs to one flight, even in LAN.
+var visited: Array[Node3D] = []
+var tours := 0
 var _original_materials: Array[Material] = []
 var _preview_materials: Array[Material] = []
 var _chime := AudioStreamPlayer.new()
@@ -35,7 +38,8 @@ func _ready() -> void:
 		var preview := original.duplicate() as StandardMaterial3D if original is StandardMaterial3D else null
 		if preview != null:
 			preview.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			preview.albedo_color.a = .34
+			preview.albedo_color.a = .46
+			preview.next_pass = null
 		_preview_materials.append(preview)
 	if DisplayServer.get_name() != "headless":
 		for frequency in NOTES:
@@ -68,6 +72,8 @@ func _process(_delta: float) -> void:
 
 func reset_flight() -> void:
 	silence()
+	visited.clear()
+	tours = 0
 	landing_text = ""
 	bullseye = false
 	landing_celebrated = false
@@ -87,6 +93,24 @@ func _refresh_trail(route: int) -> void:
 		var ring: MeshInstance3D = routes[route][i]
 		ring.visible = (active_route == -1 or active_route == route) and (i == next[route] or i == next[route]+1)
 		ring.material_override = _preview_materials[route] if i == next[route]+1 and _preview_materials[route] != null else _original_materials[route]
+
+func visit_lift(field: Node3D, total: int) -> bool:
+	if field in visited:
+		return false
+	visited.append(field)
+	if visited.size() == total:
+		tours += 1
+		visited.clear()
+		if _landing_chord != null:
+			_play_feedback(_landing_chord, true)
+	return true
+
+func tour_line(total: int) -> String:
+	var laps := "Tours completed  %d" % tours if tours else ""
+	if visited.is_empty():
+		return laps
+	var progress := "Valley tour  %d/%d lifts" % [visited.size(),total]
+	return progress if laps.is_empty() else "%s   •   %s" % [progress,laps]
 
 func progress_line() -> String:
 	var parts: PackedStringArray = []
