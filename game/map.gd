@@ -87,6 +87,7 @@ const TOUCH_ROUTER = preload("res://game/touch_router.gd")
 var _touches := TOUCH_ROUTER.new()
 const HUD_FIT = preload("res://game/hud_fit.gd")
 const MOVEMENT_STICK = preload("res://game/movement_thumbstick.gd")
+var zone_help: Label
 var movement_thumbstick: MOVEMENT_STICK
 var camera_thumbstick: MOVEMENT_STICK
 var _touch_layout_scale := 1.0
@@ -400,11 +401,12 @@ func _build_ui() -> void:
 	hud.add_child(title)
 	title.position = Vector2(18,14)
 	var help := Label.new()
-	help.name = "ZoneHelp"
+	if arena: help.name = "ZoneHelp"
 	help.text = "WASD to move | Right-click or C: camera | Left-click: paint | Space: jump | Esc: cursor\nTouch: left stick to move, right stick to look" if arena else ("WASD to move | Right-click or C: camera | E: interact | V: switch view | Space: jump | Esc: cursor\n"+("Left-click to cast and reel | R to put away the fishing pole" if beach else ("E to use nearby doors and objects." if indoor else "Find the island ferry by the pond.")))
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help.add_theme_constant_override("outline_size", 5)
 	hud.add_child(help)
+	zone_help = help
 	help.position = Vector2(18,49)
 	if not arena and not beach and not indoor:
 		title.hide()
@@ -868,7 +870,7 @@ func _take_ferry() -> void:
 		return
 	changing = true
 	ferry_crossing.begin(landing,player,arena_avatar)
-	for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,$WorldHUD/ZoneHelp]:
+	for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,zone_help]:
 		control.set_meta("before_ferry",control.visible)
 		control.hide()
 	_reset_input_context()
@@ -883,7 +885,7 @@ func _finish_ferry() -> void:
 	_change_zone(TOWN if beach else BEACH,"beach_town_return" if beach else "")
 	if not changing:
 		ferry_crossing.restore_pose(player,arena_avatar)
-		for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,$WorldHUD/ZoneHelp]:
+		for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,zone_help]:
 			control.visible = control.get_meta("before_ferry",false)
 		if fishing_ui != null:
 			fishing_ui.set_actions_suspended(false)
@@ -1204,8 +1206,7 @@ func profile_commit(next: Dictionary) -> bool:
 func set_zone_modal(open: bool) -> void:
 	zone_modal = open
 	if indoor and room_id == "home":
-		for child in ["ZoneTitle","ZoneHelp","MovementThumbstick","CameraThumbstick"]:
-			var control := get_node_or_null("WorldHUD/"+child) as Control
+		for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,zone_help]:
 			if control: control.modulate.a = 0.0 if open else 1.0
 	player.held.clear()
 	player.jump_buffer = 0.0

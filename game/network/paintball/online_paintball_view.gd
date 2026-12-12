@@ -50,7 +50,7 @@ func setup(world: Node3D, canvas: CanvasLayer, account: Node, in_match: bool) ->
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud.add_child(panel)
 	var frame:=PanelContainer.new()
-	frame.theme=preload("res://game/interiors/dialog_theme.gd").create()
+	frame.theme=preload("res://game/network/paintball/dialog_theme.gd").create()
 	panel.add_child(frame)
 	var pad:=MarginContainer.new()
 	for side in ["left","right","top","bottom"]:
@@ -376,7 +376,7 @@ func _apply_view(v: Dictionary) -> void:
 		seen[row.slot]=true
 		if not _actors.has(row.slot):
 			var id := AVATARS.sanitize(row.get("avatar"))
-			var n := AVATARS.instantiate_teammate(row.alias,id) if row.get("bot", false) else AVATARS.instantiate_player(id,AVATARS.Activity.LAND,str(row.get("style","-----")))
+			var n := AVATARS.instantiate_teammate(row.alias,id) if row.get("bot", false) else AVATARS.instantiate_player(id)
 			# Local presentation only. This capsule lets the cursor preview
 			# possible tags. Only the worker can award a point.
 			var body:=CharacterBody3D.new()
@@ -397,6 +397,8 @@ func _apply_view(v: Dictionary) -> void:
 			n.scale=Vector3.ONE*2.9
 			var label:=Label3D.new()
 			label.text=row.alias
+			if row.has("style") and not row.get("bot",false):
+				AVATARS.WARDROBE.apply(n,str(row.style),false)
 			label.position.y=.73
 			label.pixel_size=.0021
 			label.billboard=BaseMaterial3D.BILLBOARD_ENABLED

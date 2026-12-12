@@ -321,7 +321,7 @@ func _create_hud(hud: CanvasLayer) -> void:
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	var panel := PanelContainer.new()
-	panel.theme = preload("res://game/interiors/dialog_theme.gd").create()
+	panel.theme = preload("res://game/network/paintball/dialog_theme.gd").create()
 	_overlay.add_child(panel)
 	var padding := MarginContainer.new()
 	panel.add_child(padding)

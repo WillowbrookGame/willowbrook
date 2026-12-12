@@ -104,7 +104,7 @@ func _open_dialogue() -> void:
 	_panel.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var card := PanelContainer.new()
-	card.theme = preload("res://game/interiors/dialog_theme.gd").create()
+	card.theme = preload("res://game/network/paintball/dialog_theme.gd").create()
 	center.add_child(card)
 	var inset := MarginContainer.new()
 	card.add_child(inset)

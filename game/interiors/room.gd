@@ -712,7 +712,7 @@ func _create_hud() -> void:
 	panel.mouse_filter=Control.MOUSE_FILTER_STOP
 	var window := PanelContainer.new()
 	_room_window = window
-	window.theme = preload("res://game/interiors/dialog_theme.gd").create()
+	window.theme = preload("res://game/network/paintball/dialog_theme.gd").create()
 	window.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.add_child(window)
 	var margin := MarginContainer.new()
