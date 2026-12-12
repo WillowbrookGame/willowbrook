@@ -28,6 +28,12 @@ func _run() -> void:
 		var post := entry.get_node("Arch/LeftPostCollision" if side < 0 else "Arch/RightPostCollision") as CollisionShape3D
 		_check(absf(arch.to_global(Vector3(-3.6 * side, 0, 0)).x - post.global_position.x) < .01,
 			"Summer arch feet align with original collision posts")
+	_check(arch.get_node("ParkNameRear").text == "SKATE PARK", "Town arch keeps its own rear sign")
+	var mural := trailhead.get_node("SummerMural") as MeshInstance3D
+	_check(mural != null and mural.global_basis.z.normalized().dot(Vector3.FORWARD) > .99, "Summer mural faces the open gate")
+	var backing := entry.get_node("PlazaBacking") as StaticBody3D
+	_check(backing.position.z > 9.0 and not town.has_node("SkateParkLayout") and not ResourceLoader.has_cached(QUEST.PARK),
+		"Only the light scenic backing is in Town; no second simulated map")
 	_check(trailhead.find_children("*", "CollisionObject3D", true, false).is_empty(), "New gate dressing adds no physics")
 	_check((entry.get_node("Return") as Node3D).global_position.is_equal_approx(Vector3(-49, .13, 43)),
 		"Town return point is unchanged")

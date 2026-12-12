@@ -2,6 +2,7 @@ extends RefCounted
 ## Visual dressing only. Preserve the authored entrance, practice pieces and route markers.
 const ASSET := preload("res://game/skatepark/gate_art/town-skate-gate.glb")
 const SUMMER_GATE := preload("res://game/skatepark/art/skate_gate_art.gd")
+const MURAL := preload("res://game/skatepark/art/brook.svg")
 const ROOT := "TownSkateGateArt"
 const ARCH_VISUALS := ["LeftPost", "RightPost", "Header", "SignArt", "ParkName", "LeftWall", "RightWall"]
 
@@ -40,7 +41,36 @@ static func install(scenery: Node3D) -> Node3D:
 	gate.add_child(art)
 	# Town faces the sidewalk (-Z); fit the summer posts to the original ±2.21 m centers.
 	SUMMER_GATE.install(art, Vector3.ZERO, PI, Vector3(2.21 / 3.6, .84, .70), "SKATE PARK")
+	_install_park_glimpse(gate, art)
 	apron.hide()
 	for original in originals:
 		original.hide()
 	return art
+
+static func _install_park_glimpse(gate: Node3D, art: Node3D) -> void:
+	var mural := MeshInstance3D.new()
+	mural.name = "SummerMural"
+	mural.position = Vector3(0, 1.15, 9.778)
+	mural.rotation.y = PI
+	mural.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var panel := QuadMesh.new()
+	panel.size = Vector2(4.56, 1.824)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_texture = MURAL
+	paint.roughness = .92
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	panel.material = paint
+	mural.mesh = panel
+	art.add_child(mural)
+
+	# One Town-only solid backing keeps skaters out of the decorative pipe.
+	# Keep it out of the 0–8 m practice space and retain the authored entry.
+	var backing := StaticBody3D.new()
+	backing.name = "PlazaBacking"
+	backing.position = Vector3(0, 1.13, 11.02)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(11.68, 2.16, 2.44)
+	collision.shape = shape
+	backing.add_child(collision)
+	gate.add_child(backing)
