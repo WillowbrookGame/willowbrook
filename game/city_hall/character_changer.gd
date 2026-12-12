@@ -224,9 +224,9 @@ func _refresh(message := "") -> void:
 		confirm.text = "Current character" if same else "Confirm free change" if price==0 else "Change for %d Stars" % price
 		confirm.disabled = same or price>stars
 	hint.text = "Checking with the Mayor..." if quote.is_empty() else (
-		"First switch is free. Later switches cost 50 Stars in this preview." if int(quote.price)==0 else
+		"First switch is free. Later switches cost 50 Stars." if int(quote.price)==0 else
 		"You need %d more Stars to confirm." % (int(quote.price)-stars) if int(quote.price)>stars else
-		"Future switches cost %d Stars in this preview. Preview as many kids as you like." % int(quote.price))
+		"Future switches cost %d Stars. Preview as many kids as you like." % int(quote.price))
 	if not message.is_empty(): hint.text = message
 
 
