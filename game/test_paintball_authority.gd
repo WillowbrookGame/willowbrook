@@ -36,7 +36,7 @@ func _run() -> void:
 	# Verify 2.2s tag immunity and early 12-tag round finish.
 	(auth.arena.find_child("YardCollision", true, false) as StaticBody3D).collision_layer = 0
 	auth.slots["h1"].body.position = Vector3(0, 0.05, 8)
-	auth.slots["h2"].body.position = Vector3(0, 0.05, 4)
+	auth.slots["h2"].body.position = Vector3(0.78, 0.05, 4)
 	await physics_frame
 	auth._tag_ray(auth.slots["h1"], Vector3.FORWARD, t)
 	if not _require(auth.rules.points["h1"] == 1 and int(auth.slots["h2"].immune_until) == t + auth.TAG_IMMUNITY_MS, "First authority tag did not score and set immunity"):

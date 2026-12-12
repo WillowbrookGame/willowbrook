@@ -1,5 +1,6 @@
 extends Node3D
 ## Authoritative virtual match. No account persistence/open sockets or user-facing HUD.
+const SIGHT = preload("res://game/paintball_sight.gd")
 const YARD_SCENE = preload("res://game/warehouse_yard.tscn")
 const RULES = preload("res://game/match_rules.gd")
 const PLAYER = preload("res://game/player.gd")
@@ -349,6 +350,7 @@ func _bot(s: Dictionary, dt: float, now: int) -> void:
 	var motion:=Vector2(0,-.57)
 	if is_instance_valid(nearest):
 		var aim:=nearest.position-body.position-Vector3.UP*.08
+		s.pitch=atan2(aim.y,Vector2(aim.x,aim.z).length())
 		var desired:=atan2(-aim.x,-aim.z)
 		body.rotation.y=rotate_toward(body.rotation.y,desired,7.0*dt)
 		motion=Vector2(float(s.strafe_dir)*0.45,-0.25)
@@ -372,8 +374,17 @@ func _tag_ray(shooter: Dictionary, direction: Vector3, now: int) -> void:
 	var body: PLAYER=shooter.body
 	shooter.next_paint=now+(1050 if shooter.bot else PAINT_COOLDOWN_MS)
 	var origin:=body.position+Vector3.UP*1.05
-	var hit:=_ray(body,origin,origin+direction*42.)
-	var endpoint: Vector3=hit.get("position",origin+direction*42.)
+	var hit: Dictionary
+	var endpoint: Vector3
+	if shooter.bot:
+		hit=_ray(body,origin,origin+direction*SIGHT.REACH)
+		endpoint=hit.get("position",origin+direction*SIGHT.REACH)
+	else:
+		var anchor:=SIGHT.anchor(body,body.global_basis.x)
+		var result:=SIGHT.resolve(body,anchor,direction)
+		origin=result.start
+		hit=result.hit
+		endpoint=result.end
 	var tagged: String=""
 	var immune_ms:=0
 	for id: String in _spawns:
@@ -387,7 +398,9 @@ func _tag_ray(shooter: Dictionary, direction: Vector3, now: int) -> void:
 					victim.flee_at=now+550
 					victim.flee_from=body.position
 			break
-	_emit("paint",{"slot":shooter.id,"tagged":tagged,"immuneMs":immune_ms,"from":_vec(origin),"to":_vec(endpoint)})
+	var event:={"slot":shooter.id,"tagged":tagged,"immuneMs":immune_ms,"from":_vec(origin),"to":_vec(endpoint)}
+	if hit and SIGHT.actor(hit)==null: event.normal=_vec(hit.normal)
+	_emit("paint",event)
 	if rules.phase!=RULES.Phase.PLAYING:
 		_finish_round()
 
@@ -424,5 +437,5 @@ func snapshot(id: String, now: int) -> Dictionary:
 	for sid: String in _spawns:
 		var s: Dictionary=slots[sid]
 		var body: PLAYER=s.body
-		list.append({"slot":sid,"alias":s.alias,"bot":s.bot,"avatar":s.avatar,"connected":s.connected,"ready":s.ready,"position":_vec(body.position),"yaw":body.rotation.y,"grounded":body.is_on_floor(),"moving":body.active,"immuneMs":maxi(0,int(s.immune_until)-now),"points":int(rules.points.get(sid,0)),"total":int(rules.totals.get(sid,0))})
+		list.append({"slot":sid,"alias":s.alias,"bot":s.bot,"avatar":s.avatar,"connected":s.connected,"ready":s.ready,"position":_vec(body.position),"yaw":body.rotation.y,"pitch":s.pitch,"grounded":body.is_on_floor(),"moving":body.active,"immuneMs":maxi(0,int(s.immune_until)-now),"points":int(rules.points.get(sid,0)),"total":int(rules.totals.get(sid,0))})
 	return {"phase":phase,"hostSlot":host_slot,"selfSlot":id,"round":rules.round_number,"countdownMs":maxi(0,countdown_until-now) if phase=="playing" else 0,"remainingMs":maxi(0,deadline-now) if phase in ["playing","loading"] else 0,"players":list,"ranking":_rank(phase=="finished") if phase in ["between","finished"] else [],"events":next_events.duplicate(true)}
