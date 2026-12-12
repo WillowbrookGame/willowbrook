@@ -16,6 +16,21 @@ func _run() -> void:
 	root.add_child(town)
 	current_scene = town
 	await _wait()
+	# Town reuses the exact summer marquee and keeps the authored approach clear.
+	var entry := town.get_node("TownLayout/TownScenery/Recreation/SkateEntrance")
+	var trailhead := entry.get_node("TownSkateGateArt")
+	var arch := trailhead.get_node("SummerSkateArch") as Node3D
+	var marquee := arch.get_node("ParkMarquee") as MeshInstance3D
+	_check(marquee.global_basis.z.normalized().dot(Vector3.FORWARD) > .99, "Town marquee faces the approaching sidewalk")
+	var sign_material := (marquee.mesh as QuadMesh).material as StandardMaterial3D
+	_check(sign_material.albedo_texture.resource_path == "res://game/skatepark/art/lettering.svg", "Town uses the summer lettering asset")
+	for side in [-1.0, 1.0]:
+		var post := entry.get_node("Arch/LeftPostCollision" if side < 0 else "Arch/RightPostCollision") as CollisionShape3D
+		_check(absf(arch.to_global(Vector3(-3.6 * side, 0, 0)).x - post.global_position.x) < .01,
+			"Summer arch feet align with original collision posts")
+	_check(trailhead.find_children("*", "CollisionObject3D", true, false).is_empty(), "New gate dressing adds no physics")
+	_check((entry.get_node("Return") as Node3D).global_position.is_equal_approx(Vector3(-49, .13, 43)),
+		"Town return point is unchanged")
 	_check(not QUEST.state(town).started, "new profile has no active hunt")
 	_check(not town.has_node("TownLayout/TownScenery/Recreation/HalfPipeLow"), "temporary half-pipe removed")
 	_check(not town.skate_town._actors[QUEST.DECK].visible, "parts stay hidden until Riley starts hunt")

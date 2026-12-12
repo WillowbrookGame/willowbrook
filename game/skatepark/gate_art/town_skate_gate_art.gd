@@ -1,6 +1,7 @@
 extends RefCounted
 ## Visual dressing only. Preserve the authored entrance, practice pieces and route markers.
 const ASSET := preload("res://game/skatepark/gate_art/town-skate-gate.glb")
+const SUMMER_GATE := preload("res://game/skatepark/art/skate_gate_art.gd")
 const ROOT := "TownSkateGateArt"
 const ARCH_VISUALS := ["LeftPost", "RightPost", "Header", "SignArt", "ParkName", "LeftWall", "RightWall"]
 
@@ -37,6 +38,8 @@ static func install(scenery: Node3D) -> Node3D:
 		piece.material_override = material
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gate.add_child(art)
+	# Town faces the sidewalk (-Z); fit the summer posts to the original ±2.21 m centers.
+	SUMMER_GATE.install(art, Vector3.ZERO, PI, Vector3(2.21 / 3.6, .84, .70), "SKATE PARK")
 	apron.hide()
 	for original in originals:
 		original.hide()
