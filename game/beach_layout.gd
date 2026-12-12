@@ -113,7 +113,7 @@ func _ready() -> void:
 	add_child(ferry)
 	var pier := scenery.get_node("FerryPier") as Node3D
 	ferry.global_transform = pier.global_transform
-	ferry.build("ISLAND FERRY","To Willowbrook Town",false)
+	ferry.build("Town")
 	for boat: Node3D in scenery.get_node("MooredBoats").get_children():
 		_boats.append(boat)
 		_boat_anchors.append(Vector2(boat.position.y,boat.rotation.z))

@@ -561,7 +561,7 @@ size = Vector3(5.6, 3.6, 0.65)
 size = Vector3(0.18, 3.2, 4)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_r7s4s"]
-size = Vector3(0.18, 3.2, 4)
+size = Vector3(0.18, 3.2, 1.38)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_a5np4"]
 size = Vector3(142.4, 4, 0.36)
@@ -2630,7 +2630,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.78, 1.2, 61.04)
 shape = SubResource("BoxShape3D_03coq")
 
 [node name="StaticBody3D6" type="StaticBody3D" parent="Waterfront"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.22, 1.2, 61.04)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.22, 1.2, 59.64)
 
 [node name="CollisionShape3D1" type="CollisionShape3D" parent="Waterfront/StaticBody3D6"]
 shape = SubResource("BoxShape3D_r7s4s")
@@ -2890,7 +2890,7 @@ mesh = SubResource("BoxMesh_m73lk")
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 2.01, 0.768)
 pixel_size = 0.0081
 modulate = Color(1, 0.9411765, 0.79607844, 1)
-text = "TOWN FERRY"
+text = "FERRY TO ISLAND"
 font_size = 42
 outline_size = 0
 
@@ -2898,21 +2898,11 @@ outline_size = 0
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 1.64, 0.768)
 pixel_size = 0.0081
 modulate = Color(0.80784315, 0.9372549, 0.9529412, 1)
-text = "To Willowbrook Island"
+text = "Board at the gold arrows"
 font_size = 30
 outline_size = 0
 
-[node name="MeshInstance3D42" type="MeshInstance3D" parent="Waterfront/FerryPier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.104, 0.63)
-material_override = SubResource("StandardMaterial3D_u88kq")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_g3m1g")
 
-[node name="MeshInstance3D43" type="MeshInstance3D" parent="Waterfront/FerryPier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.104, 0.31)
-material_override = SubResource("StandardMaterial3D_u88kq")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_4a3vh")
 
 [node name="TownBayWater" type="MeshInstance3D" parent="Waterfront"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.16, 194.75)

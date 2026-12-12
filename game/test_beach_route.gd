@@ -17,7 +17,7 @@ func _run() -> void:
 		return
 	var town_layout := town.get_node("TownLayout")
 	town.player.position = town_layout.BEACH_DOOR + Vector3(0,0.04,-1.4)
-	if not check(town._interaction_text()=="Ferry to the island", "Town ferry not reachable from the pond side"):
+	if not check(town._interaction_text()=="Ferry to Island", "Town ferry not reachable from the pond side"):
 		return
 	town._interact()
 	await scene_changed

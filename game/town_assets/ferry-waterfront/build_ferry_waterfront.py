@@ -94,22 +94,17 @@ for row in range(25):
                 board('WeatheredPier',DAMP,x,z,.045,.041,.066,.071,.008)
 for x in (-2.67,2.67):
     # Pier posts are intentionally outside the walking strip.
-    for z in ([1.15,2.32,3.52,5.77,6.15] if x>0 else [1.15,2.37,3.58,4.78,6.0]):
+    for z in ([1.15,1.62,1.82,3.79,5.01,6.15] if x>0 else [1.15,2.37,3.58,4.78,6.0]):
         board('WeatheredPier',TIMBER,x,z,.29,.29,-.90,1.08,.045)
         board('WeatheredPier',CREAM,x,z,.33,.33,1.08,1.155,.059)
         board('WeatheredPier',NAVY,x,z,.306,.306,.72,.81,.043)
     # Exact original east opening leaves the folding gangway and boarding clear.
-    for z0,z1 in ([(1.15,3.52),(5.77,6.15)] if x>0 else [(1.15,6.0)]):
+    for z0,z1 in ([(1.15,1.82),(3.79,6.15)] if x>0 else [(1.15,6.0)]):
         board('WeatheredPier',NAVY,x,(z0+z1)/2,.14,z1-z0,.82,.94,.028)
         board('WeatheredPier',TIMBER,x,(z0+z1)/2,.105,z1-z0,.49,.574,.019)
     # Flat non-obstructing yellow and white warning stripe at the seaward cap.
     for j in range(5):
         board('WeatheredPier',CREAM if j%2==0 else GOLD,x,5.92+j*.084,.27,.052,.067,.073)
-# An accent stripe to point at the actual gangway lip on the east.
-for i in range(5):
-    board('WeatheredPier',CREAM,1.52+i*.16,4.97,.086,.16,.067,.075,.016)
-prism= [(.0,.075,5.10),(.0,.075,4.84)]
-geometry('WeatheredPier',CREAM,[(2.12,.074,4.97),(1.97,.074,4.775),(1.97,.074,5.165)],[(0,1,2)])
 # Realistic mooring cleats and dark rubber fenders, outside the gangway span.
 for x,z in ((2.53,1.8),(-2.53,4.34),(2.53,6.22)):
     board('WeatheredPier',IRON,x,z,.20,.29,.067,.10,.035)

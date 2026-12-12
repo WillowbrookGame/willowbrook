@@ -692,7 +692,14 @@ func _refresh_prompt() -> void:
 	if layout_key != _last_enter_layout:
 		_last_enter_layout = layout_key
 		fit.right_button(enter_button,Vector2(button_width,48),0.0,scale,true)
-	enter_button.text = "E · " + prompt
+	var short_prompt := prompt
+	if width < 460.0:
+		match prompt:
+			"Ferry to Island": short_prompt = "To Island"
+			"Ferry to Town": short_prompt = "To Town"
+	# A controller player sees the same interaction mapped to X.
+	var key := "X" if not Input.get_connected_joypads().is_empty() else "E"
+	enter_button.text = key + " · " + short_prompt
 
 func _near_at(point: Vector3, radius := INTERACT_RANGE) -> bool:
 	return Vector2(player.position.x-point.x,player.position.z-point.z).length() <= radius
@@ -757,14 +764,14 @@ func _normal_interaction_text() -> String:
 		if fishing_ui.is_modal_open() or _beach_is_sliding():
 			return ""
 		if _near_ferry():
-			return "Ferry to town"
+			return "Ferry to Town"
 		if _near_at(DIVE_DOOR,2.25) and player.position.z > 11.8:
 			return "Enter Dive Shop"
 		if _near_at(beach_scenery.SLIDE_ENTRY) and fishing_ui.game.line.is_empty():
 			return "Ride the slide"
 		return fishing_ui.interaction_prompt()
 	if _near_ferry():
-		return "Ferry to the island"
+		return "Ferry to Island"
 	if _near_door():
 		return "Back to town" if arena else "Enter paintball"
 	if town_progress != null and not arena and not beach:
@@ -857,22 +864,27 @@ func _interact() -> void:
 	else:
 		_try_door()
 
+func _ferry_landing() -> FERRY:
+	if current_zone_id() not in ["town","beach"]:
+		return null
+	return get_node_or_null(("BeachLayout" if beach else "TownLayout")+"/FerryLanding") as FERRY
+
 func _near_ferry() -> bool:
-	if current_zone_id() not in ["town","beach"] or player.position.y > 1.15 or player.position.y < -0.20:
-		return false
-	return _near_at(door_position if beach else TOWN_ROUTES.BEACH_DOOR,2.7)
+	var landing := _ferry_landing()
+	return landing != null and landing.can_board(player.global_position)
 
 func _take_ferry() -> void:
-	if changing or not _near_ferry():
-		return
-	var landing := get_node_or_null(("BeachLayout" if beach else "TownLayout")+"/FerryLanding") as FERRY
-	if landing == null:
+	var landing := _ferry_landing()
+	if changing or landing == null or not landing.can_board(player.global_position):
 		return
 	changing = true
 	ferry_crossing.begin(landing,player,arena_avatar)
 	_reset_input_context()
 	player.velocity = Vector3.ZERO
 	player.movement_locked = true
+	# The gangway collider is stowed during the shot. Keep the real
+	# player (and network position) safely at the activation point.
+	player.set_physics_process(false)
 	if fishing_ui != null:
 		fishing_ui.set_actions_suspended(true)
 	arena_avatar.show()

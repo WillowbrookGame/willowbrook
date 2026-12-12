@@ -88,7 +88,7 @@ func _ready() -> void:
 	ferry.name = "FerryLanding"
 	add_child(ferry)
 	ferry.position = BEACH_DOOR + Vector3(0,.065,0)
-	ferry.build("TOWN FERRY","To Willowbrook Island",false)
+	ferry.build("Island")
 	var town_npcs := NPC_SCRIPT.new()
 	town_npcs.name = "TownNpcs"
 	add_child(town_npcs)

@@ -13,6 +13,7 @@ var clock := 0.0
 var foot := Vector3.ZERO
 var previous_avatar := Transform3D.IDENTITY
 var previous_motion_lock := false
+var previous_physics := true
 const FERRY_WALK_MPS := 3.6
 const FERRY_SAIL_SECONDS := 1.80
 
@@ -20,7 +21,8 @@ func begin(dock: FERRY, player: PLAYER, arena_avatar: Node3D) -> void:
 	landing = dock
 	previous_avatar = arena_avatar.transform
 	previous_motion_lock = player.movement_locked
-	points = landing.boarding_points()
+	previous_physics = player.is_physics_processing()
+	points = landing.boarding_points(player.global_position)
 	segment = 0
 	clock = 0.0
 	foot = player.global_position
@@ -43,11 +45,12 @@ func tick(delta: float, arena_avatar: Node3D, arena_animation: AnimationPlayer, 
 	else:
 		clock += delta
 		# A short beat fully aboard before motion makes the departure legible.
-		landing.sail(clampf((clock-.28)/FERRY_SAIL_SECONDS,0.0,1.0))
+		landing.depart(clock,FERRY_SAIL_SECONDS)
+		var underway := clock - FERRY.BOARD_PAUSE - FERRY.FOLD_SECONDS
 		foot = landing.deck_position()
-		if clock >= 1.52 and not is_instance_valid(card):
+		if underway >= 1.24 and not is_instance_valid(card):
 			card = FERRY.sailing_card(hud,destination)
-		if clock >= .28+FERRY_SAIL_SECONDS+.24:
+		if underway >= FERRY_SAIL_SECONDS+.24:
 			return true
 	var rotation := Basis(Vector3.UP,body_yaw) * previous_avatar.basis
 	var pose := Transform3D(rotation,foot+previous_avatar.origin)
@@ -70,7 +73,8 @@ func tick(delta: float, arena_avatar: Node3D, arena_animation: AnimationPlayer, 
 
 func restore_pose(player: PLAYER, arena_avatar: Node3D) -> void:
 	player.movement_locked = previous_motion_lock
-	landing.sail(0.0)
+	player.set_physics_process(previous_physics)
+	landing.depart(0.0,FERRY_SAIL_SECONDS)
 	landing = null
 	arena_avatar.transform = previous_avatar
 

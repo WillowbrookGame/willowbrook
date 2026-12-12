@@ -51,7 +51,7 @@ func run() -> void:
 	for z in [ferry.z,56.4,57.25]:
 		ok = ok and _has_room(space,Vector3(ferry.x,.06,z),exclude)
 	town.player.position = TOWN.BEACH_DOOR+Vector3(0,.04,-1.4)
-	ok = ok and town._interaction_text() == "Ferry to the island"
+	ok = ok and town._interaction_text() == "Ferry to Island"
 	if DisplayServer.get_name() != "headless" and "--capture" in OS.get_cmdline_user_args():
 		var beauty := Camera3D.new()
 		town.add_child(beauty)
