@@ -1,6 +1,6 @@
 import {randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-const species=['beaver','bee','bunny','cat','caterpillar','chick','cow','crab','deer','dog','elephant','fish','fox','giraffe','hog','koala','lion','monkey','panda','parrot','penguin','pig','polar','tiger'];
+import {petSpecies as species} from './standalone-runtime/public/pet-species.js';
 const keys=(m,...fields)=>Object.keys(m).every(k=>['type','action','operation',...fields].includes(k));
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(id);
 const nearDesk=(p,zone,now)=>p.zone===zone&&p.grounded&&Math.abs(p.y)<1.25&&now-p.updated<=2500&&Math.abs(p.x)<=3.4&&p.z>=-.85&&p.z<=3.9;

@@ -8,7 +8,6 @@ var case_step:=Case.LOOK
 var opening:=false
 var affected: Node3D
 var other: Node3D
-var paw_rest:=Transform3D.IDENTITY
 var prickly: Node3D
 var tweezers: Node3D
 var pointer_tweezers: Node3D
@@ -208,6 +207,13 @@ func _over_tweezers(point: Vector2) -> bool:
 	var nearest:=Geometry2D.get_closest_point_to_segment(point,tip,back)
 	return nearest.distance_to(point)<=clampf(get_viewport().get_visible_rect().size.x*.026,22,41)
 
+func _paw_anchor(side: String) -> BoneAttachment3D:
+	var rig := pup.find_child("Skeleton3D",true,false) as Skeleton3D
+	var anchor := BoneAttachment3D.new()
+	rig.add_child(anchor)
+	anchor.bone_name = "paw-front-" + side
+	return anchor
+
 func bring_next() -> void:
 	super.bring_next()
 	for blot in spots: blot.hide()
@@ -216,9 +222,8 @@ func bring_next() -> void:
 	jaw_gap=1.0
 	tugging=false
 	hint=""
-	affected=pup.find_child("leg-front-left",true,false) as Node3D
-	other=pup.find_child("leg-front-right",true,false) as Node3D
-	if is_instance_valid(affected): paw_rest=affected.transform
+	affected=_paw_anchor("left")
+	other=_paw_anchor("right")
 	prickly=Node3D.new()
 	pup.add_child(prickly)
 	_sphere(Vector3.ZERO,.045,Color("#66432b"),prickly)
@@ -241,16 +246,13 @@ func _walk(delta: float) -> void:
 			pup.rotation.z=.12*limp-.045
 		elif state==Visit.CARE:
 			pup.rotation.z=0
-			pup_anim.stop()
-			if is_instance_valid(affected):
-				affected.transform=paw_rest
-				affected.position+=Vector3(.03,.27,.44)
-				affected.rotation.x=-.48
+			pup_anim.play("offer-paw")
+			pup_anim.advance(0.0)
 			sign.text="She keeps lifting that paw."
 
 func paw_world(front: bool=true) -> Vector3:
 	var leg:=affected if front else other
-	if is_instance_valid(leg): return leg.to_global(Vector3(0,-.21,.075))
+	if is_instance_valid(leg): return leg.to_global(Vector3(-.025,0,.045))
 	return pup.global_position+Vector3(.39 if front else .15,.25,.19 if front else -.17)
 
 func paw_screen(front: bool=true) -> Vector2:
@@ -353,7 +355,6 @@ func _process(delta: float) -> void:
 			step=DONE
 			hint=""
 			prickly.hide()
-			if is_instance_valid(affected): affected.transform=paw_rest
 			_play_puppy("gesture-positive")
 			sign.text="That feels better!"
 			if focused: _overview()

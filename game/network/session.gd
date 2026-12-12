@@ -467,7 +467,7 @@ func _draw_ghosts(delta: float) -> void:
 			var skin_state: Dictionary = row.get("skate",{}) if not row.get("vehicleSeat",false) else {}
 			riding = SKATE_PRESENCE.draw(remote, skin_state, row.position, delta)
 			remote.model.visible = not riding
-		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach"] and not row.get("vehicleSeat",false) and not riding else ""
+		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach","neighborhood"] and not row.get("vehicleSeat",false) and not riding else ""
 		if active_kind not in PET_CATALOG.SPECIES: active_kind=""
 		var view: Dictionary = _ghosts[id]
 		if active_kind!=view.kind:

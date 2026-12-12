@@ -89,6 +89,10 @@
       "bytes": 629,
       "sha256": "a70ff07551cc11e6a00d9a0e5cb0f900bb74c5973a5386515eea10baca9ae6f5"
     },
+    "public/pet-species.js": {
+      "bytes": 323,
+      "sha256": "3b2431116c8eb382b55d312735e6fe09728c0cc3c81c4cd995aca37f750ba01f"
+    },
     "public/scavenger-hunt.js": {
       "bytes": 4449,
       "sha256": "8e0ccf86039560386e80ea461fffadef02d88b13e594d022fce20aa35afa462d"
@@ -202,8 +206,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 59415,
-      "sha256": "10db0fa6036d7cc52c548497c9b89bf0eccc1d596771813e13c0b2de74abcdfa"
+      "bytes": 59556,
+      "sha256": "5fbd7419cf1488e6db3722a8f8f8a73979faea2ba45eeb6c0279cef029bf663f"
     }
   }
 }

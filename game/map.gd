@@ -553,6 +553,9 @@ func _physics_process(delta: float) -> void:
 	if not arena:
 		if vehicles != null:
 			vehicles.tick_drive(delta)
+		if is_instance_valid(outdoor_pets):
+			var mounted: bool = vehicles != null and (vehicles.is_driving() or vehicles.vehicle_sitting())
+			outdoor_pets.visible = not mounted and not _zone_owns_interaction() and ferry_crossing.landing == null
 		if ferry_crossing.landing != null:
 			if ferry_crossing.tick(delta,arena_avatar,arena_animation,camera,get_node("WorldHUD"),"Town" if beach else "the Island"):
 				_finish_ferry()
@@ -617,6 +620,8 @@ func scooter_for_peer(id: String) -> Node3D:
 func _update_camera(delta := 0.0) -> void:
 	var inside := _update_zone_cutaway()
 	var desired_arm := Vector3(look_shoulder * 0.70, 0.30, 2.85 if inside else 3.85)
+	if not inside and is_instance_valid(outdoor_pets) and outdoor_pets.following():
+		desired_arm.z += .94
 	var yaw_basis := Basis(Vector3.UP, look_yaw)
 	var view_basis := yaw_basis * Basis(Vector3.RIGHT, look_pitch)
 	var pivot := player.global_position + Vector3(0, 1.48, 0)

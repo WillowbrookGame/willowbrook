@@ -160,7 +160,9 @@ func _build_station_art(contents: Node3D, kind: String) -> void:
 				_box(contents,Vector3(-.03+i*.053,.73,-.14),Vector3(.018,.082,.22),"69524a")
 		"dog":
 			art.piece("rugRectangle",Vector3.ZERO,Vector3(1.35,.03,1.1),0,false,contents)
-			art.piece("animal-dog",Vector3(0,.035,0),Vector3(0,.82,0),0,false,contents)
+			var puppy := preload("res://game/pets/catalog.gd").make("dog")
+			contents.add_child(puppy)
+			puppy.position.y = .035
 		"customer":
 			var model := art.piece("neighbors/salon-client",Vector3.ZERO,Vector3(0,1.57,0),PI/2,false,contents)
 			art._play_idle(model)

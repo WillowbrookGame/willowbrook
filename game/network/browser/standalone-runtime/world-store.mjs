@@ -1,5 +1,6 @@
 import {isHousePaint,normalizedHousePaint} from './public/house-paint.js';
 import {normalizeFishProfile} from './beach-fishing.mjs';
+import {petSpecies} from './public/pet-species.js';
 import {furniturePlacement,furnitureHasChildren} from './public/furniture-placement.js';
 import {scavengerHunt,scavengerItem,atScavengerPoint,normalizeScavenger,createScavengerPlacements,legacyScavengerPlacements,validScavengerPlacements} from './public/scavenger-hunt.js';
 import {yardUpgrades,yardUpgradeEligible,atYardHome} from './public/yard-upgrades.js';
@@ -48,8 +49,9 @@ function defaults(p,homeCount=plots.length){
  if(!appearancePalette.includes(p.pantsColor))p.pantsColor=0x527d86;
  if(!presentations.includes(p.presentation))p.presentation='classic';
  if(!characters.includes(p.character))p.character=p.presentation==='feminine'?'female-a':'male-a';
- if(!pets.includes(p.pet))p.pet='none';
- p.ownedPets=[...new Set((Array.isArray(p.ownedPets)?p.ownedPets:[]).filter(pet=>pets.includes(pet)&&pet!=='none'))];
+ // Restore the full legacy catalog without expanding the old style shop.
+ if(!petSpecies.includes(p.pet))p.pet='none';
+ p.ownedPets=[...new Set((Array.isArray(p.ownedPets)?p.ownedPets:[]).filter(pet=>petSpecies.includes(pet)))];
  if(p.pet!=='none'&&!p.ownedPets.includes(p.pet))p.ownedPets.push(p.pet);
  if(!p.work||typeof p.work!=='object'||Array.isArray(p.work))p.work={name:null,startedAt:null,completed:{}};
  if(!p.work.completed||typeof p.work.completed!=='object'||Array.isArray(p.work.completed))p.work.completed={};
@@ -588,7 +590,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    const presentation=m.presentation??p.presentation,pet=m.pet===undefined?p.pet:m.pet,vehicle=m.vehicle??p.vehicle;
    const character=m.character===undefined?(presentation!==p.presentation?(presentation==='feminine'?'female-a':'male-a'):p.character):m.character;
    const hairColor=m.hairColor===undefined?p.hairColor:m.hairColor,pantsColor=m.pantsColor===undefined?p.pantsColor:m.pantsColor;
-   if(!palette.includes(m.color)||!['none','cap','crown'].includes(m.hat)||!['none','balloon','book','glasses','sunglasses','cane','luggage'].includes(m.prop)||!presentations.includes(presentation)||!pets.includes(pet)||!vehicles.includes(vehicle)||!appearancePalette.includes(hairColor)||!appearancePalette.includes(pantsColor)||!characters.includes(character))return 'Invalid style';
+   if(!palette.includes(m.color)||!['none','cap','crown'].includes(m.hat)||!['none','balloon','book','glasses','sunglasses','cane','luggage'].includes(m.prop)||!presentations.includes(presentation)||(pet!==p.pet&&!pets.includes(pet))||!vehicles.includes(vehicle)||!appearancePalette.includes(hairColor)||!appearancePalette.includes(pantsColor)||!characters.includes(character))return 'Invalid style';
    const cost=pet!=='none'&&!p.ownedPets.includes(pet)?petPrice:0;
    if(cost&&!atVetDesk(position))return 'Visit the vet to adopt a new pet at the adoption desk';
    if(p.stars<cost)return 'Earn '+cost+' stars to adopt this pet';

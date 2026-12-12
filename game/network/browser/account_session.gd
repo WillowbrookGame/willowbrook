@@ -1133,9 +1133,11 @@ func _update_progress(data: Dictionary) -> void:
 		_reef_photos = data.reefPhotos.duplicate()
 	if data.get("pets") is Dictionary:
 		var next_home: Dictionary = data.home if data.get("home") is Dictionary else {}
-		var changed: bool = _pet_store != data.pets or _owned_home != next_home or not _has_pet_service
+		var next_pets: Dictionary = data.pets.duplicate(true)
+		preload("res://game/pets/catalog.gd").retire_fish({"pets":next_pets})
+		var changed: bool = _pet_store != next_pets or _owned_home != next_home or not _has_pet_service
 		_has_pet_service = true
-		_pet_store = data.pets
+		_pet_store = next_pets
 		_owned_home = next_home
 		_mortgage = data.mortgage if data.get("mortgage") is Dictionary else {}
 		_home_plots = data.homePlots if data.get("homePlots") is Array else []
