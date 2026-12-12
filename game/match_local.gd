@@ -195,7 +195,7 @@ func _create_bot(index: int, avatar_id := AVATARS.DEFAULT) -> void:
 	collider.shape = shape
 	collider.position.y = 0.77
 	body.add_child(collider)
-	var avatar := AVATARS.instantiate(avatar_id)
+	var avatar := AVATARS.instantiate_teammate(NAMES[index],avatar_id)
 	body.add_child(avatar)
 	avatar.rotation.y = PI
 	avatar.scale = Vector3.ONE * 2.9
@@ -217,7 +217,7 @@ func _create_bot(index: int, avatar_id := AVATARS.DEFAULT) -> void:
 	roster[body] = NAMES[index]
 	actor_colors[body] = COLORS[index]
 	var strafe := 1.0 if index % 2 == 1 else -1.0
-	bots.append({"body":body, "animation":animation, "prop":prop, "badge":badge, "avatar_id":String(avatar.get_meta("avatar_id", avatar_id)), "color":COLORS[index], "reload":0.0, "route":0,"stuck":0.0,"target":null,"aim_left":0.0,"flee_delay":0.0,"flee_from":Vector3.ZERO,"strafe_dir":strafe})
+	bots.append({"avatar":avatar, "body":body, "animation":animation, "prop":prop, "badge":badge, "avatar_id":String(avatar.get_meta("avatar_id", avatar_id)), "color":COLORS[index], "reload":0.0, "route":0,"stuck":0.0,"target":null,"aim_left":0.0,"flee_delay":0.0,"flee_from":Vector3.ZERO,"strafe_dir":strafe})
 
 func _update_countdown_ui() -> void:
 	var beat := ceili(start_countdown / COUNTDOWN_STEP)
@@ -303,6 +303,7 @@ func _update_bot(bot: Dictionary, delta: float) -> void:
 	bot.stuck = bot.stuck + delta if speed < 0.5 else 0.0
 	var clip := "walk" if speed > 0.35 else "idle"
 	var animation: AnimationPlayer = bot.animation
+	clip = AVATARS.GROUND_MOTION.prepare(bot.avatar, animation, clip, body.get_real_velocity(), delta)
 	if animation.current_animation != clip:
 		animation.play(clip,0.15)
 	animation.advance(delta)

@@ -88,8 +88,4 @@ func build(_id: String, _profile: Dictionary) -> void:
 	door_guard.add_child(barrier)
 
 	conversation_actor = $VetActor
-	var animations := conversation_actor.find_children("*", "AnimationPlayer", true, false)
-	if not animations.is_empty():
-		var player := animations[0] as AnimationPlayer
-		if player.has_animation("idle"):
-			player.play("idle")
+	_play_idle(conversation_actor)

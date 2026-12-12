@@ -1,5 +1,5 @@
 extends RefCounted
-## Keep account IDs and NPC art stable. Only player views use the new roster.
+## Stable account IDs, player looks and role-specific Town residents.
 const ROSTER := preload("res://game/avatars/player_roster.json")
 enum Activity { LAND, SKATE, DIVE }
 const SUFFIX := ["", "-skate", "-dive"]
@@ -43,6 +43,27 @@ static func instantiate(value: Variant) -> Node3D:
 	model.set_meta("avatar_id",id)
 	return model
 
+## Role names come from the local scene, never from an account or snapshot.
+static func instantiate_neighbor(role: String, fallback: String) -> Node3D:
+	var path := ROOT + "avatars/neighbors/" + role + ".glb"
+	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if scene == null:
+		push_warning("Missing resident " + role)
+		return instantiate(fallback)
+	var model := scene.instantiate() as Node3D
+	model.set_meta("avatar_id",sanitize(fallback))
+	model.set_meta("npc_role",role)
+	var player := animator(model)
+	for clip in ["idle","walk","sprint","sit"]:
+		if player.has_animation(clip):
+			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	return model
+
+static func instantiate_teammate(alias: String, id: String) -> Node3D:
+	if alias not in ["Pip","Scout","Sunny"]:
+		return instantiate_player(id)
+	return instantiate_neighbor(alias.to_lower(),id)
+
 static func player_look(value: Variant) -> String:
 	var id := sanitize(value)
 	for look: String in ROSTER.data:
@@ -68,7 +89,7 @@ static func instantiate_player(value: Variant, activity := Activity.LAND) -> Nod
 			break
 		push_warning("Missing player model " + path)
 	if template == null:
-		# Legacy rigs are also packaged for NPCs and older activities.
+		# Legacy rigs remain packaged as fallbacks.
 		if activity == Activity.LAND:
 			return instantiate(id)
 		var path := ("res://game/scuba/rigs/%s.glb" if activity == Activity.DIVE else "res://game/skatepark/rig/%s-skate.glb") % id

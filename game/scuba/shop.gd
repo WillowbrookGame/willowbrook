@@ -33,6 +33,7 @@ func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer)
 	for item in _actor.find_children("*","AnimationPlayer",true,false):
 		var animation := item as AnimationPlayer
 		if animation.has_animation("idle"):
+			animation.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 			animation.play("idle")
 			break
 

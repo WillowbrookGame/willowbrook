@@ -2,7 +2,7 @@ extends SceneTree
 
 const TOWN := preload("res://game/town.tscn")
 const QUEST := preload("res://game/skatepark/skate_quest.gd")
-const SKATE_RIG := preload("res://game/skatepark/rig/male-a-skate.glb")
+const TRAIL_RIG := preload("res://game/avatars/trail/finn.glb")
 var failures := 0
 
 func _initialize() -> void:
@@ -21,8 +21,8 @@ func _run() -> void:
 	var avatar: Node3D = guard.character
 	var rig := avatar.model.find_child("Skeleton3D",true,false) as Skeleton3D
 	_check(avatar.outfit == "security", "Town uses the security uniform")
-	_check(avatar.animator.has_animation("idle") and avatar.animator.has_animation("walk"), "both original motion clips survived the new rig export")
-	var template := SKATE_RIG.instantiate()
+	_check(avatar.animator.has_animation("idle") and avatar.animator.has_animation("walk"), "both patrol clips survived the new rig export")
+	var template := TRAIL_RIG.instantiate()
 	var reference := template.find_child("Skeleton3D",true,false) as Skeleton3D
 	for part in ["elbow","wrist","knee","ankle"]:
 		for side in ["left","right"]:
@@ -31,7 +31,7 @@ func _run() -> void:
 			var original := reference.find_bone(name)
 			_check(actual >= 0 and original >= 0 and rig.get_bone_name(rig.get_bone_parent(actual)) == reference.get_bone_name(reference.get_bone_parent(original))
 				and rig.get_bone_global_rest(actual).origin.distance_to(reference.get_bone_global_rest(original).origin) < 0.003,
-				"guard matches the skate rig's " + name)
+				"guard matches the walking rig's " + name)
 	template.free()
 	for name in ["BaseHead","BaseHairCrown","BaseHandLeft","BaseHandRight","SecurityHead","BaseBody","SecurityUniform","SecurityInsignia","SecurityCap","CasualOutfit","CasualPocket"]:
 		var part: MeshInstance3D = avatar.model.find_child(name,true,false)

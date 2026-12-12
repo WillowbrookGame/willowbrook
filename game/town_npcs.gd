@@ -8,16 +8,16 @@ const ROUTES = preload("res://game/town_routes.gd")
 const STAGE_HOST_ART_LIFT := .39
 # The host stands at the left deck edge; nudge the skin inboard independent of yaw.
 const STAGE_HOST_ART_INBOARD := .49
-const ART := "res://game/town_assets/kenney-mini-npcs/"
+const ART := "res://game/avatars/neighbors/"
 const ROLES := [
 	{"id":"nursery","label":"Nursery gardener","where":Vector3(-23,0,45),"talk":Vector3(-23,0,46.6),
-		"avatar":"worker","yaw":0.0,"radius":1.7,"color":Color("#628d57")},
+		"model":"gardener","yaw":0.0,"radius":1.7,"color":Color("#628d57")},
 	{"id":"park","label":"Mayor","where":Vector3(25,0,-26),"talk":Vector3(24,0,-26),
-		"avatar":"female-d","yaw":-PI/2.0,"radius":1.7,"color":Color("#638a67")},
+		"model":"mayor","yaw":-PI/2.0,"radius":1.7,"color":Color("#638a67")},
 	{"id":"singing","label":"Stage host","where":Vector3(49,0.05,-49),"talk":Vector3(49,0,-47.5),
-		"avatar":"male-e","yaw":0.0,"radius":1.7,"color":Color("#a468b6")},
+		"model":"host","yaw":0.0,"radius":1.7,"color":Color("#a468b6")},
 	{"id":"car_lot","label":"Car dealer","where":ROUTES.WILLOW_WHEELS_DEALER,"talk":ROUTES.WILLOW_WHEELS,
-		"avatar":"male-b","yaw":0.0,"radius":2.0,"color":Color("#608e9a")},
+		"model":"dealer","yaw":0.0,"radius":2.0,"color":Color("#608e9a")},
 ]
 
 var actors: Dictionary = {}
@@ -122,7 +122,7 @@ func _build_actor(role: Dictionary) -> void:
 	collider.shape = shape
 	collider.position.y = .66
 	body.add_child(collider)
-	var path := ART + "character-" + String(role.avatar) + ".glb"
+	var path := ART + String(role.model) + ".glb"
 	var template := load(path) as PackedScene
 	if template == null:
 		_add_fallback(actor,role.color,STAGE_HOST_ART_LIFT if role.id == "singing" else 0.0)
@@ -132,7 +132,15 @@ func _build_actor(role: Dictionary) -> void:
 	skin.name = "MiniCharacter"
 	if role.id == "singing":
 		skin.position = Vector3(STAGE_HOST_ART_INBOARD,STAGE_HOST_ART_LIFT,0).rotated(Vector3.UP,-actor.rotation.y)
-	skin.scale = Vector3.ONE * (2.7 if String(role.avatar).begins_with("female") else 3.05)
+		# The stage roof blocks the sun. Keep the host readable beneath it.
+		var fill := OmniLight3D.new()
+		fill.name = "StageLight"
+		fill.light_color = Color("#ffe5ce")
+		fill.light_energy = 1.1
+		fill.omni_range = 3.2
+		fill.position = actor.position + Vector3(STAGE_HOST_ART_INBOARD,2.15,1.7)
+		add_child(fill)
+	skin.scale = Vector3.ONE * (3.36 if role.id == "car_lot" else 3.05)
 	var players := skin.find_children("*","AnimationPlayer",true,false)
 	if players.is_empty():
 		return

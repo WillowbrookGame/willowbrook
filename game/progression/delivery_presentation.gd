@@ -161,7 +161,7 @@ func _store_prop(hidden: bool) -> void:
 
 func _show_recipient() -> void:
 	if is_instance_valid(recipient): return
-	recipient = AVATARS.instantiate("female-b")
+	recipient = AVATARS.instantiate_neighbor("librarian","female-b")
 	recipient.name = "LibraryParcelRecipient"
 	add_child(recipient)
 	recipient.global_position = RECIPIENT

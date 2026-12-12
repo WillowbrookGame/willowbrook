@@ -140,7 +140,7 @@ func _board() -> void:
 	add_child(counter)
 
 func _build_customer() -> void:
-	customer = AVATARS.instantiate("female-c")
+	customer = AVATARS.instantiate_neighbor("saver","female-c")
 	customer.name = "ChangeCustomer"
 	customer.position = Vector3(.21,0,-.88)
 	customer.scale = Vector3.ONE * 1.80

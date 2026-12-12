@@ -72,6 +72,29 @@ func _run() -> void:
 		if zone == "salon":
 			room_map.player.position=Vector3(0,.04,-6.3)
 			check(not room_map.room._near_clerk(),"Salon clerk must not interact from behind reception")
+		# Clinic visits and delivery pickups now use their own stations.
+		# Their dedicated playtests cover the full treatment and handoff.
+		if zone in ["vet","store"]:
+			room_map.player.position=room_map.room._desk()+Vector3.UP*.04
+			_key_e()
+			if not check(room_map.room.active_panel==zone,"Talk to the "+zone+" clerk"):
+				quit(failures); return
+			var caption := "Start clinic shift" if zone=="vet" else "Get hired: Delivery"
+			var button := _find_button(room_map.room.fields,caption)
+			if not check(button!=null and not button.disabled,caption+" unavailable"):
+				quit(failures); return
+			button.pressed.emit()
+			if zone=="vet":
+				check(is_instance_valid(room_map.room._visit.owner_actor),"Vet did not receive a customer")
+			else:
+				check(room_map.profile.memberships().has("delivery"),"Store did not hire for deliveries")
+			room_map.room.close_modal()
+			room_map.player.position=Vector3(0,.05,6.55)
+			_key_e()
+			if not check(room_map.changing,"Press E did not exit "+zone):
+				quit(failures); return
+			await scene_changed
+			continue
 		var employer: Dictionary=TASK_DATA.data.employerSites[zone]
 		room_map.player.position=_clear_position(zone,employer,room_map)
 		_key_e()

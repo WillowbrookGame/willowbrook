@@ -8,7 +8,7 @@
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini-shop/display-bread.glb" id="6_o3515"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini-shop/freezers-standing.glb" id="7_xyynk"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/pottedPlant.glb" id="8_iqlal"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-female-a.glb" id="9_slouc"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/shopkeeper.glb" id="9_slouc"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/bookcaseClosedWide.glb" id="10_t0m1k"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/chairCushion.glb" id="11_qu0x2"]
 
@@ -517,10 +517,10 @@ shape = SubResource("BoxShape3D_65f2m")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.05)
 
 [node name="Model" type="Node3D" parent="Shopkeeper" unique_id=814834879 instance=ExtResource("9_slouc")]
-transform = Transform3D(2.45, 0, 0, 0, 2.45, 0, 0, 0, 2.45, 0, -2.1923412e-07, 0.0885409)
+transform = Transform3D(3.11, 0, 0, 0, 3.11, 0, 0, 0, 3.11, 0, 0, 0.0885409)
 
 [node name="ShopkeeperNameplate" type="Label3D" parent="Shopkeeper" unique_id=1771272015]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.16, 0)
 billboard = 1
 text = "Shopkeeper"
 font_size = 34

@@ -6,10 +6,10 @@
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/chairCushion.glb" id="4_t5dej"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/shuriken-salon/trolley.glb" id="5_ppq45"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/pottedPlant.glb" id="6_yohp3"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-female-b.glb" id="7_3c0hd"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/stylist.glb" id="7_3c0hd"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/rugRectangle.glb" id="8_grb1h"]
 [ext_resource type="PackedScene" path="res://game/interiors/art/kenney-furniture/lampRoundFloor.glb" id="9_jy3ld"]
-[ext_resource type="PackedScene" path="res://game/interiors/art/kenney-mini/character-female-c.glb" id="10_1buws"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/salon-client.glb" id="10_1buws"]
 
 [sub_resource type="Environment" id="Environment_ecfur"]
 background_mode = 1
@@ -553,10 +553,10 @@ shape = SubResource("BoxShape3D_kjths")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.7)
 
 [node name="Model" type="Node3D" parent="Stylist" unique_id=71259166 instance=ExtResource("7_3c0hd")]
-transform = Transform3D(2.2533946, 0, 0, 0, 2.2533946, 0, 0, 0, 2.2533946, 0, -2.3504737e-07, 0.0036556919)
+transform = Transform3D(2.74, 0, 0, 0, 2.74, 0, 0, 0, 2.74, 0, 0, 0.0036556919)
 
 [node name="StylistNameplate" type="Label3D" parent="Stylist" unique_id=1225403584]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.92, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.93, 0)
 billboard = 1
 text = "Stylist"
 font_size = 34

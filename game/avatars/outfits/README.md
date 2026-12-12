@@ -1,17 +1,17 @@
 # Modular Town guard
 
-This prototype derives from Kenney Mini Characters 2.0 **male-c** (CC0). No shared avatar file is changed. One skeleton with the same elbows, wrists, knees, and ankles as the skate rig retains the original Town idle and walk clips and animates the head, hair, hands, base layer and both outfit sets. The original baseball cap was removed so a hat belongs to an outfit rather than the face. The security cap swaps in a trimmed head mesh so hair cannot break through the crown. Hands and sleeves are trimmed along matching planes and retain the same skin weights at the cuffs. Switching the outfit hides the covered base mesh instead of drawing two overlapping bodies.
+Sam uses the [Town cast](../neighbors/README.md) builder and the same walking skeleton as the six players. His hands stay visible while the uniform, head, and hair layers switch on a single rig. This lets his walk and idle animations continue uninterrupted through an outfit change.
 
-- `security`: navy uniform, cap, badge, nameplate, belt and radio.
-- `casual`: rust sweatshirt with a pocket and denim.
-- `base`: neutral underlying body for fitting future garments.
+- **Security** includes a navy uniform, peaked cap, badge, nameplate, belt and radio.
+- **Casual** pairs a rust sweatshirt and front pocket with denim.
+- **Base** provides a neutral shirt and trousers for fitting future garments.
 
-Run Godot from Town with `-- --guard-outfit=casual` for a local comparison. The default is security. Edit the Patrol markers in `game/town_security_guard.tscn` to change his stops across Town. He varies the approach between stops and pauses for a short greeting when approached. There are no job or quest rules. His movement and dialogue are local; they are not synchronized between clients.
-
-Rebuild the GLB from the checkout root with Blender 5:
+Run Town with `-- --guard-outfit=casual` for a local comparison. Security is the default. His patrol markers live in `game/town_security_guard.tscn`. Run the patrol test after moving them.
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python game/avatars/outfits/build_guard.py
+godot --headless --path . --import
+godot --headless --fixed-fps 60 --path . --script res://game/test_town_security_guard.gd
 ```
 
-The GLB shares the repository palette. In Godot, the outfit registry is in `dressable_guard.gd`. New sets must bind to the same skeleton and list only the meshes visible for that set. See [the character license](../../KENNEY-CHARACTER-LICENSE.txt).
+Register new sets in `dressable_guard.gd` with only the meshes visible in that outfit. See the [character license](../Kenney-Mini-Characters-LICENSE.txt).

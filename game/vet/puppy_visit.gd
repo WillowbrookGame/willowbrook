@@ -1,5 +1,7 @@
 extends Node3D
 ## The clinic visit lives in the physical room, using the authored puppy rug.
+const OWNER_SPEED := 1.7
+const OWNERS := [["dog-walker","female-c"],["hiker","male-b"],["dog-lover","female-b"]]
 const AV := preload("res://game/avatars/catalog.gd")
 const PETS := preload("res://game/pets/catalog.gd")
 const CALM := 2
@@ -212,7 +214,8 @@ func end_shift() -> void:
 func bring_next() -> void:
 	if is_instance_valid(owner_actor): owner_actor.queue_free()
 	if is_instance_valid(pup): pup.queue_free()
-	owner_actor=AV.instantiate(["female-c","male-b","female-b"][visits%3])
+	var look: Array=OWNERS[visits%OWNERS.size()]
+	owner_actor=AV.instantiate_neighbor(look[0],look[1])
 	add_child(owner_actor)
 	owner_actor.scale=Vector3.ONE*2.25
 	owner_actor.position=ENTRANCE
@@ -224,8 +227,7 @@ func bring_next() -> void:
 		for name_id in ["arm-left","arm-right"]:
 			var index:=owner_rig.find_bone(name_id)
 			if index>=0: owner_arms.append(index)
-	owner_anim.get_animation("walk").loop_mode=Animation.LOOP_LINEAR
-	owner_anim.play("walk",.15)
+	owner_anim.play("walk",.15,OWNER_SPEED/(owner_actor.scale.x*AV.GROUND_MOTION.WALK_SPEED))
 	pup=PETS.make("dog")
 	add_child(pup)
 	pup.scale=Vector3.ONE*1.18
@@ -344,7 +346,7 @@ func _walk(delta: float) -> void:
 	var goal: Vector3=ROUTE[route]
 	var gap:=goal-owner_actor.position
 	if gap.length()>.015:
-		owner_actor.position=owner_actor.position.move_toward(goal,delta*1.7)
+		owner_actor.position=owner_actor.position.move_toward(goal,delta*OWNER_SPEED)
 		owner_actor.rotation.y=lerp_angle(owner_actor.rotation.y,atan2(gap.x,gap.z),1.0-exp(-delta*9.0))
 	if state==Visit.ARRIVING:
 		var dog_goal:=owner_actor.position+Vector3(.54,.045,.19)
@@ -473,7 +475,7 @@ func _complete(earned: int) -> void:
 	paid+=earned
 	visits+=1
 	sign.text="Thank you!"
-	owner_anim.play("walk",.15)
+	owner_anim.play("walk",.15,OWNER_SPEED/(owner_actor.scale.x*AV.GROUND_MOTION.WALK_SPEED))
 	_play_puppy("idle",true)
 	route=ROUTE.size()-2
 	state=Visit.LEAVING

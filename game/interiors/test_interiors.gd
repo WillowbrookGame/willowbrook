@@ -9,6 +9,7 @@ const BANK_ROOM := preload("res://game/bank/room.tscn")
 const VET_ROOM := preload("res://game/vet/room.tscn")
 class MockProfile extends RefCounted:
 	var data := {"stars":150,"employed":"bank","home":{},"loan":{},"classes":{},"pet":{},"furniture":[],"deliveries":[]}
+	func cafe_recipes() -> Dictionary: return {}
 	func take_class(name_: String, amount: int) -> Dictionary:
 		if amount>int(data.stars): return {"ok":false,"text":"Not enough stars"}
 		data.stars -= amount
@@ -17,6 +18,7 @@ class MockProfile extends RefCounted:
 	func prompt(_zone: String,_at: Vector3) -> String: return ""
 class MockHost extends Node3D:
 	var profile := MockProfile.new()
+	var camera_tight := false
 	var modal := false
 	var returned := false
 	func profile_snapshot() -> Dictionary: return profile.data.duplicate(true)
@@ -52,7 +54,11 @@ func _run() -> void:
 		var room = VET_ROOM.instantiate() if zone=="vet" else (BANK_ROOM.instantiate() if zone=="bank" else LIBRARY_ROOM.instantiate() if zone=="library" else STORE_ROOM.instantiate() if zone=="store" else CAFE_ROOM.instantiate() if zone=="cafe" else SALON_ROOM.instantiate() if zone=="salon" else HOME_ROOM.instantiate() if zone=="home" else ROOM.new())
 		host.add_child(room)
 		room.setup(zone,host,pc,hud)
-		_check(room.art.get_child_count()>10,"Room art missing: "+zone)
+		_check(room.art.find_children("*","MeshInstance3D",true,false).size()>10,"Room art missing: "+zone)
+		if zone!="home":
+			var actor: Node3D=room.art.conversation_actor
+			var animation:=actor.find_child("AnimationPlayer",true,false) as AnimationPlayer
+			_check(animation!=null and animation.current_animation=="idle" and animation.get_animation("idle").loop_mode==Animation.LOOP_LINEAR,"Clerk idle missing: "+zone)
 		pc.position=room.spawn_position()
 		_check(not room.is_modal_open(),"Opened modal on entering")
 		await physics_frame

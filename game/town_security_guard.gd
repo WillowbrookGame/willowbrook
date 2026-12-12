@@ -2,6 +2,7 @@ extends CharacterBody3D
 ## Town guard with editable patrol destinations, local navigation and conversation.
 const NAVIGATION := preload("res://game/town_patrol_navigation.gd")
 const DISPLAY_NAME := "Sam"
+const MOTION := preload("res://game/avatars/trail/ground_motion.gd")
 const DRESSABLE := preload("res://game/avatars/outfits/dressable_guard.gd")
 @export_enum("security", "casual", "base") var initial_outfit := "security"
 @export var speed := 2.2
@@ -82,7 +83,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	var actual := get_real_velocity().slide(Vector3.UP)
 	var moving := desired.length_squared() > 0.01 and actual.length_squared() >= 0.02
-	character.play_patrol("walk" if moving else "idle", 0.92)
+	var rate := actual.length() / (character.model.scale.x * MOTION.WALK_SPEED) if moving else 1.0
+	character.play_patrol("walk" if moving else "idle", rate)
 	if moving:
 		_face(desired, delta)
 	if desired.length_squared() > 0.01:

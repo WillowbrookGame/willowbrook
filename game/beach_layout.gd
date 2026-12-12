@@ -137,6 +137,7 @@ func _play_animation(model: Node3D, clip: String) -> void:
 	for item in model.find_children("*", "AnimationPlayer", true, false):
 		var animation := item as AnimationPlayer
 		if animation.has_animation(clip):
+			animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 			animation.play(clip)
 			break
 

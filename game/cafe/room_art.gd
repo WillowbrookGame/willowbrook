@@ -48,11 +48,7 @@ func build(_id: String, _profile: Dictionary) -> void:
 	_place_flowers($LeftPlant,-.35)
 	_place_flowers($RightPlant,1.12)
 	conversation_actor = $Barista
-	var animations := conversation_actor.find_children("*","AnimationPlayer",true,false)
-	if not animations.is_empty():
-		var player := animations[0] as AnimationPlayer
-		if player.has_animation("idle"):
-			player.play("idle")
+	_play_idle(conversation_actor)
 
 func _add_mesh(kit: Node3D, key: String, parent: Node3D, palette: StandardMaterial3D) -> MeshInstance3D:
 	var prototype := kit.find_child(key,true,false) as MeshInstance3D
