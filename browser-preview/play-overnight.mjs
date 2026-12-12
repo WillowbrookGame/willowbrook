@@ -8,9 +8,9 @@ import {openPreviewAccounts} from '../game/network/browser/preview_accounts.mjs'
 import {makeStore} from '../game/network/browser/standalone-runtime/world-store.mjs';
 
 const [folder, godot, mode] = process.argv.slice(2);
-const ports = new Map([[undefined,24971], ['--qa',24974], ['--paintball',24975], ['--paintball-qa',24976]]);
+const ports = new Map([[undefined,24971], ['--qa',24974], ['--paintball',24975], ['--paintball-qa',24976], ['--wardrobe',24977], ['--wardrobe-qa',24978]]);
 if (!folder || !godot || !ports.has(mode)) {
-  throw Error('Usage: node browser-preview/play-overnight.mjs EXPORT_PARENT GODOT_CONSOLE [--qa|--paintball|--paintball-qa]');
+  throw Error('Usage: node browser-preview/play-overnight.mjs EXPORT_PARENT GODOT_CONSOLE [--qa|--paintball|--paintball-qa|--wardrobe|--wardrobe-qa]');
 }
 const base = await realpath(folder);
 const webRoot = await realpath(join(base, 'release'));
@@ -36,7 +36,7 @@ if (fresh) {
   const store = await openPreviewAccounts({accountsDir, source, site:webRoot, makeStore, seeds});
   for (const [i, {username}] of seeds.entries()) {
     const p = store.state.profiles[username];
-    p.character = ['male-c','female-b'][i];
+    p.character = mode?.startsWith('--wardrobe') ? ['female-ivy','male-jalen'][i] : ['male-c','female-b'][i];
     p.stars = 45;
     p.hasJob = true;
     p.starter.unlocked = true;

@@ -419,15 +419,35 @@ func _setup_zone_player() -> void:
 	if OS.has_feature("web") and not get_tree().has_meta("yard_arrival_checked"):
 		get_tree().set_meta("yard_arrival_checked", true)
 		var location = JavaScriptBridge.get_interface("location")
-		if location != null and str(location.hostname) in ["127.0.0.1", "localhost"] and str(location.search) == "?paintball=1":
-			player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
-			look_yaw = 0.0
-			player.rotation.y = look_yaw
+		if location != null and str(location.hostname) in ["127.0.0.1", "localhost"]:
+			var arrival := str(location.search)
+			if arrival == "?paintball=1":
+				player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
+			elif arrival == "?wardrobe=1":
+				var session := _pets_account()
+				if session != null and not session.pets_available():
+					session.pet_snapshot_changed.connect(_arrive_at_home,CONNECT_ONE_SHOT)
+				else:
+					_arrive_at_home()
+			elif arrival == "?shop=1":
+				var stall: Array = CLOTHES.BOOK.data.stall
+				player.position = Vector3(stall[0],.04,stall[1]+2.7)
+			if arrival in ["?paintball=1","?wardrobe=1","?shop=1"]:
+				look_yaw = 0.0
+				player.rotation.y = look_yaw
 	if get_tree().has_meta("paintball_town_return"):
 		get_tree().remove_meta("paintball_town_return")
 		player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
 		look_yaw = PI
 		player.rotation.y = look_yaw
+
+
+func _arrive_at_home() -> void:
+	var account := _pets_account()
+	if account == null: return
+	var plot := int(account.saved_home().get("plot",-1))
+	if plot >= 0 and plot < TOWN_LAYOUT.HOME_DOORS.size():
+		player.position = TOWN_LAYOUT.HOME_DOORS[plot] + Vector3(0,.04,1.3)
 
 
 func _try_door() -> void:
