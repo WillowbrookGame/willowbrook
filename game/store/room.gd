@@ -61,10 +61,11 @@ func _near_clerk() -> bool:
 
 func _store_menu(reset := true) -> void:
 	var p := _snapshot()
-	_open_panel("store","Town Store · Furniture","Order furnishings with stars. Collect the package outside your front door before decorating.",reset)
+	_open_panel("store","General Store","Try on clothes here, or order furniture for delivery to your front door.",reset)
+	_button("Clothes",func(): preload("res://game/wearables/wardrobe.gd").open(self))
 	_hire_button("delivery")
 	if p.get("home",{}).is_empty():
-		_label("Get a home at Willow Bank first.")
+		_label("For furniture, get a home at Willow Bank first.")
 		return
 	var account := _account()
 	_label("Saved stars: %d" % account.saved_stars() if account != null and account.furniture_available() else "You have %d stars." % int(p.get("stars",0)))

@@ -357,7 +357,7 @@ func _apply_player_avatar(character: Variant) -> void:
 	var id := AVATAR_CATALOG.sanitize(character)
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
 	var style := "-----"
-	if account != null and account.has_method("wardrobe_command"):
+	if OS.has_feature("web") and account != null and account.has_method("wardrobe_command"):
 		style = str(account.wardrobe.get("style","-----"))
 	elif not OS.has_feature("web") and profile != null:
 		style = str(profile.snapshot().get("wardrobe",{}).get("style","-----"))
