@@ -58,9 +58,9 @@ func run() -> void:
 	var sofa := {"kind":"sofa","room":0,"x":0.0,"z":-3.5,"rotation":0}
 	for item in [lamp,sofa]:
 		if not expect(PLACEMENT.placement_error(item,[],1,Vector3.INF,.32).is_empty(),"local position should fit"): return
-		if not expect(not PLACEMENT.placement_error(item,[],1,Vector3.INF,.32,{},{},true).is_empty(),"server-invalid position was marked ready"): return
-	lamp.x=4.0
-	sofa.z=-3.0
+		if not expect(PLACEMENT.placement_error(item,[],1,Vector3.INF,.32,{},{},true).is_empty(),"near-wall position rejected"): return
+	lamp.x=5.70
+	sofa.z=-4.30
 	for item in [lamp,sofa]:
 		if not expect(PLACEMENT.placement_error(item,[],1,Vector3.INF,.32,{},{},true).is_empty(),"legal online position rejected"): return
 	set_meta("willowbrook_save_override","")
@@ -71,6 +71,7 @@ func run() -> void:
 	change_scene_to_file("res://game/town.tscn")
 	await scene_changed
 	var next: Dictionary = profile.snapshot()
+	next.stars = 12
 	next.home = {"plot":0,"variant":"starter"}
 	next.furniture = [{"kind":"chair","quantity":3},{"kind":"books","quantity":2},{"kind":"table","id":"fixture-table","room":0,"x":2.0,"z":1.75,"rotation":0}]
 	if not expect(profile.commit(next),"Fixture rejected"): return
@@ -98,7 +99,7 @@ func run() -> void:
 	if not expect(room.art.decor.get_child_count()==2 and not room._edit_at.is_equal_approx(Vector2(-2,-1)) and not room._edit_apply.disabled,"second placement did not get a clear preview"): return
 	root.size=Vector2i(820,1180)
 	await step_frame()
-	if not expect(room.panel.offset_top > 0.0 and room._room_window.get_global_rect().end.y <= root.get_visible_rect().end.y + 1.0,"portrait control dock overflowed"): return
+	if not expect(room._dock.stage.get_global_rect().position.y > 0.0 and room._dock.stage.get_global_rect().end.y <= root.get_visible_rect().end.y + 1.0,"portrait control dock overflowed"): return
 	var touch_at := projected(room,2,-1)
 	drag_touch(touch_at,projected(room,2.5,-1.5))
 	if not expect(room._edit_at.is_equal_approx(Vector2(2.5,-1.5)),"touch failed to drag packed preview: %s" % str(room._edit_at)): return
@@ -143,5 +144,36 @@ func run() -> void:
 	room.close_modal()
 	await step_frame()
 	if not expect(not map.zone_modal and map.camera.is_current() and not room.art.placement_ghost.visible,"close did not restore world camera/input or clear preview"): return
+	room._home_menu()
+	room._workshop_action("unpack")
+	await step_frame()
+	if not expect(room._edit_piece().kind=="wardrobe" and profile.snapshot().roomWorkshop.kit,"missing welcome wardrobe"): return
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_X
+	pad.pressed = true
+	root.push_input(pad,true)
+	if not expect(room._edit_turn==1,"controller rotate failed"): return
+	var edge := PLACEMENT.snap_inside(Vector2(-6,-5),"wardrobe",1)
+	if not expect(edge.is_equal_approx(Vector2(-5.45,-4.0)),"rotated flush failed"): return
+	room._edit_at = edge
+	room._apply_furniture_edit()
+	await step_frame()
+	room._tab_changed("Wallpaper")
+	room._select_paper("starglow")
+	if not expect(profile.snapshot().roomWorkshop.walls[0]=="linen","preview saved without confirmation"): return
+	room._edit_apply.pressed.emit()
+	await step_frame()
+	if not expect(profile.snapshot().stars==4 and profile.snapshot().roomWorkshop.walls[0]=="linen","unlock must not auto-apply"): return
+	room._edit_apply.pressed.emit()
+	await step_frame()
+	if not expect(profile.snapshot().stars==4 and profile.snapshot().roomWorkshop.walls[0]=="starglow","failed to apply owned paper"): return
+	room._select_paper("petal")
+	room.close_modal()
+	await step_frame()
+	if not expect(room.art.get_node("Layout/Room1/BackWall").material_override.get_shader_parameter("paper")==4,"unsaved preview survived close"): return
+	room.player.position = Vector3(-4.0,.04,-4.)
+	if not expect(room.interaction_prompt()=="Change clothes","placed wardrobe inactive"): return
+	room.player.position = Vector3(0,.04,3.5)
+	if not expect(room.interaction_prompt()!="Change clothes","wardrobe available from across the room"): return
 	print("PASS: home editor mouse and touch placement, repeat placement, selecting and moving saved item, portrait layout, stacking, orbit, and camera restore.")
 	quit(0)

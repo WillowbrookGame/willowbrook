@@ -861,6 +861,10 @@ func buy_yard(kind: String) -> bool:
 func furniture_available() -> bool:
 	return admitted and not _furniture.is_empty() and not _owned_home.is_empty()
 
+func room_workshop() -> Dictionary:
+	return _furniture.get("workshop",{}).duplicate(true)
+
+
 func furniture_rows() -> Array:
 	var result: Array = _furniture.get("stock",[]).duplicate(true)
 	for row: Dictionary in _furniture.get("placed",[]).duplicate(true):

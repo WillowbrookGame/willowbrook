@@ -50,12 +50,12 @@
       "sha256": "2f982d7fc3e5fa5f3a261b9fe32536d25fe3c6cc2820f4179187192a3f3c85c5"
     },
     "public/furniture-catalog.js": {
-      "bytes": 2728,
-      "sha256": "d449c73f98ce260e65ebddc55a7777ed3ec2ab584b8fc2f4d55fca403e6de42f"
+      "bytes": 2811,
+      "sha256": "220aa6a5b26275c533868bc89ab96312b9904e59c38f1670aa15bf6bc41e4097"
     },
     "public/furniture-placement.js": {
-      "bytes": 3087,
-      "sha256": "50997c0d73046e164f4afb132f9a6255780c4a53074ea2c1e047c60f1c392c5a"
+      "bytes": 3618,
+      "sha256": "33345f770391f84c1d49a01d663ec6a48b2b7d56f5f55f3116c9f1538793a267"
     },
     "public/garden.js": {
       "bytes": 451,

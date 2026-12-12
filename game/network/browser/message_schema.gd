@@ -174,14 +174,18 @@ static func _fish_display(v: Variant) -> bool:
 static func _fish_shadow(v: Variant) -> bool:
 	return v is Dictionary and _fish_id(v.get("id")) and _num(v.get("x"),-60,60) and _num(v.get("z"),-60,60) and _num(v.get("size"),.1,3) and _num(v.get("headingX",0),-1,1) and _num(v.get("headingZ",0),-1,1)
 
+static func _papers(v: Variant, limit: int) -> bool:
+	return _rows(v,limit,func(k): return k is String and k in ["linen","brook","orchard","honey","starglow","petal"])
+
 static func _home_scene(v: Variant) -> bool:
 	if not v is Dictionary or v.get("variant") not in ["starter","cottage","family"] or not v.get("owner") is bool: return false
 	if not _rows(v.get("visitors"),MAX_BROWSER_CONNECTIONS-1,func(row):
 		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and WEAR.valid(row.get("style","-----")) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false
 	if v.owner: return v.get("locked") is bool and not v.has("decor") and not v.has("petSpecies")
+	if v.has("walls") and not _papers(v.walls,3): return false
 	if v.has("petSpecies") and not _rows(v.petSpecies,48,func(kind): return kind is String and kind in PET_CATALOG.SPECIES): return false
 	return not v.has("locked") and _rows(v.get("decor"),20,func(row):
-		return row is Dictionary and _text(row.get("id"),12) and _text(row.get("kind"),48) and _whole(row.get("room"),0,2) and _num(row.get("x"),-5,5) and _num(row.get("y"),0,4) and _num(row.get("z"),-4,4) and _whole(row.get("rotation"),0,3))
+		return row is Dictionary and _text(row.get("id"),12) and _text(row.get("kind"),48) and _whole(row.get("room"),0,2) and _num(row.get("x"),-6,6) and _num(row.get("y"),0,4) and _num(row.get("z"),-5,5) and _whole(row.get("rotation"),0,3))
 
 static func _visit_reply(v: Dictionary) -> bool:
 	var op: Variant = v.get("action")
@@ -226,9 +230,12 @@ static func _furniture_row(r: Variant) -> bool:
 	return r is Dictionary and _text(r.get("kind"),48) and _whole(r.get("quantity"),1,9007199254740991.0)
 
 static func _furniture_placement(r: Variant) -> bool:
-	return r is Dictionary and _text(r.get("id"),24) and _text(r.get("kind"),48) and _whole(r.get("room"),0,2) and _num(r.get("x"),-5,5) and _num(r.get("z"),-4,4) and _num(r.get("y"),0,4) and _whole(r.get("rotation"),0,3) and _whole(r.get("revision"),0,9007199254740991.0) and (r.get("supportId")==null or _text(r.supportId,24)) and (r.get("surfaceId")==null or _text(r.surfaceId,32))
+	return r is Dictionary and _text(r.get("id"),24) and _text(r.get("kind"),48) and _whole(r.get("room"),0,2) and _num(r.get("x"),-6,6) and _num(r.get("z"),-5,5) and _num(r.get("y"),0,4) and _whole(r.get("rotation"),0,3) and _whole(r.get("revision"),0,9007199254740991.0) and (r.get("supportId")==null or _text(r.supportId,24)) and (r.get("surfaceId")==null or _text(r.surfaceId,32))
 
 static func _furniture(v: Variant) -> bool:
+	if v is Dictionary and v.has("workshop"):
+		var w: Variant = v.workshop
+		if not w is Dictionary or not w.get("kit") is bool or not _papers(w.get("owned"),6) or not _papers(w.get("walls"),3): return false
 	return v is Dictionary and _rows(v.get("stock"),60,_furniture_row) and _rows(v.get("placed"),20,_furniture_placement) and _rows(v.get("deliveries"),50,func(r): return _furniture_row(r) and _text(r.get("id"),24))
 
 static func _neighbor_marker(v: Variant) -> bool:

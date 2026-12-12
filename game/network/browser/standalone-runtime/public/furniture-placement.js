@@ -4,10 +4,14 @@ export const furnitureGrid=.25;
 export function furniturePlacement(home,candidate,{ignoreId=null}={}){
  const kind=candidate.kind,room=candidate.room??0,rotation=candidate.rotation??0,supportId=candidate.supportId??null,surfaceId=candidate.surfaceId??null;
  const item={kind,room,x:candidate.x,z:candidate.z,rotation,supportId,surfaceId,y:0};
- if(!Object.hasOwn(furnitureCatalog,kind)||!Number.isInteger(room)||!roomsForHome(home.variant)[room]||!Number.isInteger(rotation)||rotation<0||rotation>3||![item.x,item.z].every(n=>Number.isFinite(n)&&Math.abs(n*4-Math.round(n*4))<1e-7))return {error:'Choose a valid quarter-step position and rotation'};
- if(Math.abs(item.x)>4||Math.abs(item.z)>3)return {error:'Choose a spot inside this room'};
+ if(!Object.hasOwn(furnitureCatalog,kind)||!Number.isInteger(room)||!roomsForHome(home.variant)[room]||!Number.isInteger(rotation)||rotation<0||rotation>3||![item.x,item.z].every(Number.isFinite))return {error:'Choose a valid quarter-step position and rotation'};
+ // Quarter steps in the interior; the final step can sit flush to any wall.
+ const onGrid=n=>Math.abs(n*4-Math.round(n*4))<.00001;
+ const edge=(lo,hi,limit)=>Math.abs(lo+limit)<.00001||Math.abs(hi-limit)<.00001;
  const bounds=furnitureBounds(kind,item.x,item.z,rotation);
- if(bounds.left< -5.5||bounds.right>5.5||bounds.back< -4.5||bounds.front>4.5)return {error:'This item needs more space away from the wall'};
+ if(bounds.left< -5.90001||bounds.right>5.90001||bounds.back< -4.90001||bounds.front>4.90001)return {error:'This item needs more space away from the wall'};
+ if((!onGrid(item.x)&&!edge(bounds.left,bounds.right,5.9))||(!onGrid(item.z)&&!edge(bounds.back,bounds.front,4.9)))return {error:'Choose a quarter-step or wall position'};
+ if(supportId===null&&bounds.back<1.5&&bounds.front> -1.5&&((room>0&&bounds.left< -4.1)||(roomsForHome(home.variant)[room+1]&&bounds.right>4.1)))return {error:'Keep the doorway clear'};
  if(room===0&&bounds.left<1.5&&bounds.right> -1.5&&bounds.front>1.5)return {error:'Keep the doorway clear'};
  if(supportId!==null){
   if(typeof supportId!=='string'||supportId===ignoreId||!furnitureCatalog[kind].surfacePlaceable)return {error:'This item must stay on the floor'};
@@ -26,6 +30,7 @@ export function furniturePlacement(home,candidate,{ignoreId=null}={}){
   if(other.id===ignoreId||(other.room??0)!==room||other.id===supportId)continue;
   if(supportId!==null){if(other.supportId!==supportId||other.surfaceId!==surfaceId)continue;}
   else if(other.supportId!=null)continue;
+  if(supportId===null&&((kind==='rug')!==(other.kind==='rug')))continue;
   if(furnitureOverlaps(other,item))return {error:'This spot already has furniture'};
  }
  return {error:null,item};

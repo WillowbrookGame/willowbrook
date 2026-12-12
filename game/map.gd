@@ -1283,6 +1283,7 @@ func apply_home_scene(scene: Dictionary) -> void:
 	if not guest_variant.is_empty():
 		if scene.owner or scene.variant!=guest_variant: return
 		_last_guest_scene=Time.get_ticks_msec()
+		if room.has_method("guest_walls"): room.guest_walls(scene.get("walls",[]))
 		if scene.decor!=guest_decor:
 			guest_decor=scene.decor
 			room.refresh_guest_decor()
