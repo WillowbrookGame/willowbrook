@@ -8,8 +8,9 @@ import {openPreviewAccounts} from '../game/network/browser/preview_accounts.mjs'
 import {makeStore} from '../game/network/browser/standalone-runtime/world-store.mjs';
 
 const [folder, godot, mode] = process.argv.slice(2);
-if (!folder || !godot || (mode && mode !== '--qa')) {
-  throw Error('Usage: node browser-preview/play-overnight.mjs EXPORT_PARENT GODOT_CONSOLE [--qa]');
+const ports = new Map([[undefined,24971], ['--qa',24974], ['--paintball',24975], ['--paintball-qa',24976]]);
+if (!folder || !godot || !ports.has(mode)) {
+  throw Error('Usage: node browser-preview/play-overnight.mjs EXPORT_PARENT GODOT_CONSOLE [--qa|--paintball|--paintball-qa]');
 }
 const base = await realpath(folder);
 const webRoot = await realpath(join(base, 'release'));
@@ -18,8 +19,8 @@ const exe = await realpath(godot);
 const source = fileURLToPath(new URL('../', import.meta.url));
 await access(join(webRoot, 'index.pck'));
 await access(join(project, 'game/network/paintball/match_worker.gd'));
-const port = mode ? 24974 : 24971;
-const data = join(base, mode ? 'overnight-qa' : 'morning-playtest');
+const port = ports.get(mode);
+const data = join(base, mode?.endsWith('qa') ? 'overnight-qa' : 'morning-playtest');
 const accountsDir = join(data, 'accounts');
 const marker = join(data, 'willowbrook-overnight-v1');
 const seeds = ['maple','clover'].map(username => ({username, password:'meadow42'}));

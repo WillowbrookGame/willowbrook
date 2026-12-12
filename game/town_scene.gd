@@ -415,6 +415,14 @@ func _setup_zone_player() -> void:
 		player.position = $TownLayout/TownScenery/Recreation/SkateEntrance/Return.global_position
 		look_yaw = 0.0
 		player.rotation.y = look_yaw
+	# Loopback playtest shortcut. Only adjust the initial arrival in Town.
+	if OS.has_feature("web") and not get_tree().has_meta("yard_arrival_checked"):
+		get_tree().set_meta("yard_arrival_checked", true)
+		var location = JavaScriptBridge.get_interface("location")
+		if location != null and str(location.hostname) in ["127.0.0.1", "localhost"] and str(location.search) == "?paintball=1":
+			player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
+			look_yaw = 0.0
+			player.rotation.y = look_yaw
 	if get_tree().has_meta("paintball_town_return"):
 		get_tree().remove_meta("paintball_town_return")
 		player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
