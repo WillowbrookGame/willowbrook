@@ -181,7 +181,7 @@ func _reset_field() -> void:
 		bot.aim_left = 0.0
 		bot.flee_delay = 0.0
 		bot.flee_from = Vector3.ZERO
-		bot.route = (index * 3) % yard.bot_waypoints.size()
+		bot.route = yard.FIRST_ROUTE[index+1]
 		bot.stuck = 0.0
 		var facing: Vector3 = yard.bot_waypoints[bot.route] - body.position
 		body.rotation.y = atan2(-facing.x,-facing.z)
@@ -280,7 +280,7 @@ func _update_bot(bot: Dictionary, delta: float) -> void:
 	var move := goal - body.position
 	move.y = 0.0
 	if move.length_squared() < 0.9 or bot.stuck > 0.65:
-		bot.route = (int(bot.route) + rng.randi_range(1,3)) % yard.bot_waypoints.size()
+		bot.route = yard.open_route(body.position,bot.route,rng)
 		bot.stuck = 0.0
 		bot.strafe_dir = -float(bot.strafe_dir)
 		goal = yard.bot_waypoints[bot.route]
@@ -374,15 +374,7 @@ func is_tagged(actor: Variant) -> bool:
 
 func _flee_waypoint(bot: Dictionary, away_from: Vector3) -> void:
 	var body: CharacterBody3D = bot.body
-	var best_idx: int = bot.route
-	var best_dist := -1.0
-	for i in yard.bot_waypoints.size():
-		var waypoint: Vector3 = yard.bot_waypoints[i]
-		var dist := waypoint.distance_squared_to(away_from)
-		if dist > best_dist and waypoint.distance_squared_to(body.position) > 9.0:
-			best_dist = dist
-			best_idx = i
-	bot.route = best_idx
+	bot.route = yard.open_route(body.position,bot.route,rng,away_from)
 	bot.stuck = 0.0
 	bot.target = null
 

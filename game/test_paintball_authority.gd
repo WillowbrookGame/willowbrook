@@ -35,6 +35,7 @@ func _run() -> void:
 		return
 	# Verify 2.2s tag immunity and early 12-tag round finish.
 	(auth.arena.find_child("YardCollision", true, false) as StaticBody3D).collision_layer = 0
+	auth.slots["h1"].body.rotation.y = 0.0
 	auth.slots["h1"].body.position = Vector3(0, 0.05, 8)
 	auth.slots["h2"].body.position = Vector3(0.78, 0.05, 4)
 	await physics_frame

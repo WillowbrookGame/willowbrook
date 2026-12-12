@@ -130,6 +130,7 @@ var _mouse_holding_fire := false
 
 
 func _build_zone_geometry() -> void:
+	preload("res://game/yard_markings.gd").new().paint(self)
 	door_position = yard.town_exit
 	ZONE_GEOMETRY.build_arena_exit(self, door_position)
 
@@ -288,22 +289,16 @@ func _setup_zone(hud: CanvasLayer) -> void:
 		arena_match.player_scored_tag.connect(flash_hitmarker)
 		arena_match.player_was_tagged.connect(flash_tagged)
 		arena_match.setup(player, marker_preview, hud, yard, profile)
+		player.position = yard.match_spawns[0]
+		_reset_arena_round_view()
 
 
 func _reset_arena_round_view(spawn: Vector3 = player.position) -> void:
 	_reset_input_context()
 	if visor_splat != null:
 		visor_splat.clear()
-	# The original spawn markers sit beside tall walls. Face down each
-	# player's lane, keeping the camera shoulder clear of the shutter.
-	var headings := [95.0, 15.0, 112.0, 90.0]
-	look_yaw = atan2(spawn.x, spawn.z)
+	look_yaw = yard.spawn_yaw(spawn)
 	look_shoulder = 1.0
-	for i in mini(headings.size(), yard.match_spawns.size()):
-		if spawn.distance_to(yard.match_spawns[i]) < 1.0:
-			look_yaw = deg_to_rad(headings[i])
-			if i in [0, 2]: look_shoulder = -1.0
-			break
 	_leave_until = 0
 	solo_exit.text = "Leave solo"
 	look_pitch = -0.043
