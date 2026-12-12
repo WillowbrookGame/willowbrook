@@ -50,7 +50,7 @@ func setup(world: Node3D, canvas: CanvasLayer, account: Node, in_match: bool) ->
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud.add_child(panel)
 	var frame:=PanelContainer.new()
-	frame.theme=preload("res://game/interiors/dialog_theme.gd").create()
+	frame.theme=preload("res://game/network/paintball/dialog_theme.gd").create()
 	panel.add_child(frame)
 	var pad:=MarginContainer.new()
 	for side in ["left","right","top","bottom"]:
