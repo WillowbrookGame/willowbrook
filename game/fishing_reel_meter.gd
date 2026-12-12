@@ -32,18 +32,24 @@ func _init() -> void:
 
 func fit(view: Vector2, scale_factor: float) -> void:
 	_s = scale_factor
-	var right_edge := view.x - 12.0*_s
-	var top := (13.0 if view.x/_s >= 540 else 82.0)*_s
-	for other in get_parent().get_children():
-		if not other is Button: continue
-		var rect: Rect2 = other.get_global_rect()
-		if rect.position.y < top+93.0*_s and rect.end.y > top and rect.position.x > view.x*.38:
-			right_edge = minf(right_edge,rect.position.x-8.0*_s)
-	var w := maxf(120.0*_s,minf(360.0*_s,right_edge-12.0*_s))
-	size = Vector2(w,93.0*_s)
-	position = Vector2(minf((view.x-w)*.5,right_edge-w),top).round()
-	if view.x/_s >= 540 and view.x/_s < 850:
-		position.x = 12*_s
+	if view.x/_s < 400 and view.y/_s < 400:
+		# Fit above Jump and left of the menu on very short touch screens.
+		position = Vector2(12,13)*_s
+		size = Vector2(view.x-170*_s,72*_s)
+		_s = size.y/93.0
+	else:
+		var right_edge := view.x - 12.0*_s
+		var top := (13.0 if view.x/_s >= 540 else 82.0)*_s
+		for other in get_parent().get_children():
+			if not other is Button: continue
+			var rect: Rect2 = other.get_global_rect()
+			if rect.position.y < top+93.0*_s and rect.end.y > top and rect.position.x > view.x*.38:
+				right_edge = minf(right_edge,rect.position.x-8.0*_s)
+		var w := maxf(120.0*_s,minf(360.0*_s,right_edge-12.0*_s))
+		size = Vector2(w,93.0*_s)
+		position = Vector2(minf((view.x-w)*.5,right_edge-w),top).round()
+		if view.x/_s >= 540 and view.x/_s < 850:
+			position.x = 12*_s
 	_panel.set_corner_radius_all(roundi(16*_s))
 	_panel.set_border_width_all(roundi(2*_s))
 	for box: StyleBoxFlat in [_track,_target,_fill]:

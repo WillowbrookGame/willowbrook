@@ -94,9 +94,12 @@ func _run() -> void:
 			key.pressed = true
 			root.push_input(key)
 		_check(not ui.game.equipped and not ui.guide.visible and not ui._winding(),"R and B stow the pole cleanly")
+	# Both catches were simulated in a single frame. Let queued audio start
+	# before releasing the scene and its playback instances.
+	await process_frame
 	world.queue_free()
 	await process_frame
-	await create_timer(.2).timeout
+	await create_timer(.3).timeout
 	if errors == 0:
 		print("PASS camera aim, reserved fish, nibble vs bite, mouse and RT catches, R and B put-away")
 	quit(errors)

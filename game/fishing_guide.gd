@@ -19,7 +19,8 @@ var _hint := ""
 var _species := ""
 var _worth := ""
 var _thumbnail: Texture2D
-var _card_origin := Vector2.ZERO
+var _compact_catch := false
+var _catch_rect := Rect2()
 
 
 func _init() -> void:
@@ -30,18 +31,25 @@ func _init() -> void:
 
 
 func fit(view: Vector2, s: float) -> void:
-	_s = s
+	# Leave room for the top-right menu even at the narrowest touch widths.
+	_s = s * clampf((view.x/s - 158.0)/202.0, .8, 1.0)
 	_tag.set_corner_radius_all(19)
 	_tag.set_border_width_all(2)
-	size = Vector2(202,38)*s
-	# Clear the multiplayer menu, the touch stacks and the book.
+	size = Vector2(202,38)*_s
 	position = Vector2((view.x-size.x)*.5, 13*s).round()
 	if view.x/s < 540:
 		position.x = 12*s
-	_card_origin = Vector2((view.x-288*s)*.5, 13*s)
-	if view.x/s < 640:
-		_card_origin = Vector2(12, 78 if view.x/s < 460 else 13)*s
-	_card_origin -= position
+	# On short screens Jump moves beside the camera stick. Use the same
+	# top-left space as the casting hint and leave the landed fish in view.
+	_compact_catch = view.x/s < 500 and view.y/s < 540
+	if _compact_catch:
+		_catch_rect = Rect2(position,Vector2(202,64)*_s)
+	else:
+		var origin := Vector2((view.x-288*_s)*.5, 13*s)
+		if view.x/s < 640:
+			origin = Vector2(12,78 if view.x/s < 460 else 13)*s
+		_catch_rect = Rect2(origin,Vector2(288,74)*_s)
+	queue_redraw()
 
 
 func aim(game: FISHING, target: Vector3, feet: Vector3, camera: Camera3D) -> void:
@@ -118,18 +126,26 @@ func clear_catch() -> void:
 
 func _draw_catch() -> void:
 	_tag.border_color = GOLD
-	draw_set_transform(_card_origin,0,Vector2.ONE*_s)
-	draw_style_box(_tag,Rect2(0,0,288,74))
-	draw_circle(Vector2(40,37),29,Color("#236773"),true,-1,true)
-	if _thumbnail != null:
-		draw_texture_rect(_thumbnail,Rect2(6,14,68,46),false)
-	draw_set_transform(_card_origin,0)
+	var origin := _catch_rect.position - position
+	draw_set_transform(origin,0,Vector2.ONE*_s)
+	draw_style_box(_tag,Rect2(Vector2.ZERO,_catch_rect.size/_s))
+	if not _compact_catch:
+		draw_circle(Vector2(40,37),29,Color("#236773"),true,-1,true)
+		if _thumbnail != null:
+			draw_texture_rect(_thumbnail,Rect2(6,14,68,46),false)
+	draw_set_transform(origin,0)
+	var inset := 12 if _compact_catch else 77
+	var width := _catch_rect.size.x-(inset+12)*_s
+	var baseline := 26 if _compact_catch else 32
+	_catch_text(_species,Vector2(inset,baseline)*_s,width,19,FOAM)
+	_catch_text(_worth,Vector2(inset,baseline+23)*_s,width,14,GOLD)
+
+
+func _catch_text(value: String, at: Vector2, width: float, pt: int, color: Color) -> void:
 	var font := ThemeDB.fallback_font
-	var pt := 19
-	while pt > 12 and font.get_string_size(_species,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x > 198:
+	while pt > 11 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(pt*_s)).x > width:
 		pt -= 1
-	draw_string(font,Vector2(77,32)*_s,_species,HORIZONTAL_ALIGNMENT_LEFT,198*_s,roundi(pt*_s),FOAM)
-	draw_string(font,Vector2(77,55)*_s,_worth,HORIZONTAL_ALIGNMENT_LEFT,198*_s,roundi(14*_s),GOLD)
+	draw_string(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,width,roundi(pt*_s),color)
 
 
 func _draw() -> void:

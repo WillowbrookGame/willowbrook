@@ -224,7 +224,7 @@ func _run() -> void:
 
 		_check(fishing_ui.guide._species == "Tetra" and fishing_ui.guide._worth.contains("New in Fish Book"), "Server catch shows the discovery on the landing card")
 
-		# 6. Full Beach HUD overlap check with touch controls visible in portrait (360x640) and landscape (640x360).
+		# 6. Full Beach HUD overlap check with touch controls visible in portrait, compact and landscape layouts.
 		fishing_ui.close_modal()
 		fishing_ui._finish_landing()
 		var hud := beach.get_node("WorldHUD") as CanvasLayer
@@ -235,7 +235,7 @@ func _run() -> void:
 			if ctrl != null:
 				ctrl.show()
 		fishing_ui._note("Watch the bobber.")
-		for vp_size: Vector2i in [Vector2i(360, 640), Vector2i(640, 360)]:
+		for vp_size: Vector2i in [Vector2i(360, 640), Vector2i(320, 320), Vector2i(390, 320), Vector2i(640, 360)]:
 			root.size = vp_size
 			await process_frame
 			await physics_frame

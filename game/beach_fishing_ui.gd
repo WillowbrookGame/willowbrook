@@ -93,6 +93,7 @@ var book_button: Button
 var photo_book: Control
 var _zone_help: Label
 var _zone_title: Label
+var _compact_actions := false
 var stats: Label
 var sale_mode := false
 var note_time := 0.0
@@ -394,6 +395,9 @@ func interaction_prompt() -> String:
 	return ""
 
 func _equip_hint() -> void:
+	if _compact_actions:
+		_note("Tap Cast" if HUD_FIT.touch_available() else "Click, F or RT")
+		return
 	_note("Turn with the right stick. Tap Cast." if HUD_FIT.touch_available() else "Click, F or RT to cast  |  R or B to put away")
 
 func try_interact() -> bool:
@@ -733,7 +737,7 @@ func tick(delta: float, show_avatar: bool) -> void:
 	if reeling:
 		var fight := FISHING.fish_surges(int(game.line.reel.step))
 		_pull_kick = float(game.line.reel.tension)*(.9 if fight else .45)
-	stats.visible = not reeling and not is_instance_valid(landed)
+	stats.visible = not _compact_actions and not reeling and not is_instance_valid(landed)
 	var exploring := not game.equipped or actions_suspended
 	_zone_help.visible = exploring
 	_zone_title.visible = exploring
@@ -1093,9 +1097,10 @@ func _resize_fishing_hud() -> void:
 	var s := HUD_FIT.touch_scale(get_viewport()) if camera != null and camera.visible else HUD_FIT.physical_scale(get_viewport())
 	var narrow := view_size.x/s < 460.0
 	var short := view_size.y/s < 455.0
+	_compact_actions = view_size.x/s < 500 and view_size.y/s < 400
 	stats.position = Vector2(12,94)*s
 	stats.add_theme_font_size_override("font_size",roundi(17.0*s))
-	status.add_theme_font_size_override("font_size",roundi(17.0*s))
+	status.add_theme_font_size_override("font_size",roundi((14.0 if _compact_actions else 17.0)*s))
 	var stats_min := stats.get_combined_minimum_size()
 	var stats_h := maxf(26.0*s, stats_min.y)
 	stats.size = Vector2(maxf(stats_min.x, 120.0*s), stats_h)
@@ -1104,6 +1109,10 @@ func _resize_fishing_hud() -> void:
 	book_button.add_theme_font_size_override("font_size",roundi((14.0 if narrow or short else 15.0)*s))
 	var book_size := Vector2(96.0 if narrow else 108.0, 32.0 if short else 36.0)*s
 	var book_pos := stats.position + Vector2(0, stats_h + 4.0*s)
+	# Keep Fish Book accessible when the Jump button uses a second column.
+	if _compact_actions:
+		book_size.x = 86*s
+		book_pos = Vector2(12,88)*s
 	book_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	book_button.custom_minimum_size = book_size
 	book_button.offset_left = book_pos.x
@@ -1111,9 +1120,11 @@ func _resize_fishing_hud() -> void:
 	book_button.offset_right = book_pos.x + book_size.x
 	book_button.offset_bottom = book_pos.y + book_size.y
 	_note_position = Vector2(book_pos.x, book_pos.y + book_size.y + 6.0*s)
+	if _compact_actions:
+		_note_position.y = maxf(136*s,view_size.y-180*s)
 	status.position = _note_position
 	status.size.x = view_size.x-24.0*s
-	HUD_FIT.right_button(cast_button,Vector2(112,46),58,s,true)
+	HUD_FIT.right_button(cast_button,HUD_FIT.BEACH_CAST_SIZE,58,s,true)
 	HUD_FIT.right_button(put_away_button,Vector2(96,46),112,s,true)
 	guide.fit(view_size,s)
 	reel_hud.fit(view_size,s)

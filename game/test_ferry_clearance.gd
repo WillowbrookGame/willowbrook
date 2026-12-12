@@ -34,6 +34,9 @@ func _run() -> void:
 		if not _check_quay(world,dock):
 			quit(1)
 			return
+	current_scene.queue_free()
+	await process_frame
+	await create_timer(.3).timeout
 	print("PASS: hull clearance at both moorings and through 150 fold/sail/settle poses; no ground collision or visible terrain clipping; quay prevents walking into berth.")
 	quit()
 
