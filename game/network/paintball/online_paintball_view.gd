@@ -50,6 +50,7 @@ func setup(world: Node3D, canvas: CanvasLayer, account: Node, in_match: bool) ->
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud.add_child(panel)
 	var frame:=PanelContainer.new()
+	frame.theme=preload("res://game/interiors/dialog_theme.gd").create()
 	panel.add_child(frame)
 	var pad:=MarginContainer.new()
 	for side in ["left","right","top","bottom"]:
@@ -81,7 +82,7 @@ func setup(world: Node3D, canvas: CanvasLayer, account: Node, in_match: bool) ->
 	paint_button=_hud_button("Paint",126.0,paint)
 	leave_button=_hud_button("Leave match",190.0,leave)
 	paint_button.hide()
-	_show_wait("Loading private matchâ€¦")
+	_show_wait("Loading private match…")
 	call_deferred("_request_ready")
 
 func _hud_button(title: String, offset: float, action: Callable) -> Button:
@@ -93,7 +94,14 @@ func _hud_button(title: String, offset: float, action: Callable) -> Button:
 	var resize := func():
 		var camera := hud.get_node_or_null("CameraThumbstick") as Control
 		var scale := FIT.touch_scale(get_viewport()) if camera != null and camera.visible else FIT.physical_scale(get_viewport())
-		FIT.right_button(b,Vector2(118,48),offset,scale,true)
+		if title=="Leave match":
+			b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			b.offset_right=-14*scale
+			b.offset_left=-150*scale
+			b.offset_top=66*scale
+			b.offset_bottom=110*scale
+		else:
+			FIT.right_button(b,Vector2(118,48),offset,scale,true)
 	var viewport := get_viewport()
 	viewport.size_changed.connect(resize)
 	b.tree_exiting.connect(func():
@@ -134,6 +142,7 @@ func _panel(value: bool) -> void:
 	if panel.visible==value: return
 	panel.visible=value
 	host.set_zone_modal(value)
+	if is_instance_valid(leave_button): leave_button.visible=not value
 	if value: reset_inputs()
 
 func open_lobby() -> void:
@@ -161,7 +170,7 @@ func _send_lobby(action: String, ready:=false) -> void:
 func _build_lobby(room: Dictionary) -> void:
 	_lobby_room=room.duplicate(true)
 	_clear_card()
-	_label("Paintball",24)
+	_label("Paintball",24).add_theme_color_override("font_color",Color("#ffda88"))
 	if room.is_empty():
 		_label("Play solo or join the shared Multiplayer lobby.")
 		_button("Play Solo",func(): close_lobby();host._enter_solo_paintball())
@@ -210,7 +219,7 @@ func leave() -> void:
 	if not session.admitted or not session.paintball_match("leave",_epoch):
 		_finish("Left the private match.")
 	else:
-		_show_wait("Leaving matchâ€¦")
+		_show_wait("Leaving match…")
 		_pending="leave";_since=Time.get_ticks_msec()
 
 func _finish(text: String) -> void:
@@ -292,7 +301,7 @@ func tick(dt: float) -> void:
 	if not session.admitted:
 		_queued_advance_round=-1
 		_pending=""
-		if not panel.visible:_show_wait("Reconnecting to the private matchâ€¦")
+		if not panel.visible:_show_wait("Reconnecting to the private match…")
 	elif not _pending.is_empty() and t-_since>2000:
 		if _pending=="leave":
 			_finish("Connection lost while leaving. Back to Town.")
@@ -471,7 +480,8 @@ func _apply_view(v: Dictionary) -> void:
 			var board := PackedStringArray()
 			for i in sorted_players.size():
 				var row: Dictionary = sorted_players[i]
-				board.append("%d. %s %d" % [i+1, String(row.get("alias","")), int(row.get("points",0))])
+				var nickname := "You" if row.slot == v.selfSlot else String(row.get("alias","")).left(8)
+				board.append("%s %d" % [nickname,int(row.get("points",0))])
 			status.text="Round %d / 3   •   %d:%02d   •   You: %d\n%s" % [_round,floori(seconds/60.0),seconds%60,int(owner_pose.get("points",0)),"  ·  ".join(board)]
 			paint_button.visible = not host.camera_thumbstick.visible
 		"between","finished":

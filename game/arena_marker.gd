@@ -4,7 +4,7 @@ signal actor_tag(victim: Node3D)
 
 const MARKER = preload("res://game/toy-paintball-marker.glb")
 const SFX = preload("res://game/paintball_audio.gd")
-const SCALE := 0.24
+const SCALE := 0.34
 const PAINT := Color("#4ce9fc")
 const SHOT_INTERVAL := 0.16
 const MAX_SPLATS := 40
@@ -56,11 +56,15 @@ func setup(avatar: Node3D, animation: AnimationPlayer, owner_body: CharacterBody
 func update_hand(pitch: float, show_marker: bool) -> void:
 	# Trail models have a separate elbow and wrist. Restore the whole chain
 	# after locomotion so the running animation cannot swing the palm away.
-	var tilt := pitch * 0.78 + recoil * 0.09
+	var tilt := pitch * 0.73 + recoil * 0.08
 	for bone: int in [elbow, wrist]:
 		if bone >= 0: skeleton.set_bone_pose_rotation(bone, arm_rest[bone])
 	var pose: Quaternion = arm_rest[right_arm]
-	skeleton.set_bone_pose_rotation(right_arm, pose * Quaternion(Vector3.BACK, -0.20 - tilt))
+	var bend := 0.91 if elbow >= 0 else 0.0
+	skeleton.set_bone_pose_rotation(right_arm, pose * Quaternion(Vector3.BACK, bend*0.5 - 0.16 - tilt))
+	if elbow >= 0:
+		var forearm: Quaternion = arm_rest[elbow]
+		skeleton.set_bone_pose_rotation(elbow, forearm * Quaternion(Vector3.RIGHT, bend))
 	var hand := palm_position()
 	var facing := Basis(Vector3.UP, player.rotation.y) * Basis(Vector3.RIGHT, pitch + recoil * 0.11) * Basis(Vector3.UP, PI)
 	var scaled := facing.scaled(Vector3.ONE * SCALE)
