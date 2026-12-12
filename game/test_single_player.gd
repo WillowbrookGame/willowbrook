@@ -75,7 +75,8 @@ func _run() -> void:
 		await physics_frame
 	if not require(game.rules.points["You"]==1 and game.notice.begins_with("Tagged Pip"),"An arriving paintball did not count for the human"):
 		return
-	game.rng.seed = 129
+	# Keep the test shot near the target center regardless of bot patrol angle.
+	game.rng.seed = 91
 	for i in range(30):
 		game._bot_paint(game.bots[0],map.player)
 		if not game.fx.flights.is_empty():

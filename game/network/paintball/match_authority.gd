@@ -145,14 +145,15 @@ func _begin_round(now: int) -> void:
 		body.touch_motion=Vector2.ZERO
 		body.movement_locked=true
 		body.movement_locked=false
-		body.rotation.y=0
+		body.rotation.y=yard.spawn_yaw(body.position)
+		s.pitch=-0.043
 		body.collision_layer=4 if s.connected else 0
 		s.axis=Vector2.ZERO
 		s.paint=false
 		s.jump=false
 		s.immune_until=0
 		s.flee_at=0
-		s.route=i*3
+		s.route=yard.FIRST_ROUTE[i]
 		s.ticks_blocked=0
 		s.next_paint=countdown_until+(1000+i*200 if s.bot else 0)
 	_emit("round",{"round":rules.round_number})
@@ -312,15 +313,7 @@ func _finish_round() -> void:
 
 func _flee_waypoint(s: Dictionary, away_from: Vector3) -> void:
 	var body: PLAYER=s.body
-	var best_idx: int=int(s.route)%yard.bot_waypoints.size()
-	var best_dist:=-1.0
-	for i in yard.bot_waypoints.size():
-		var waypoint: Vector3=yard.bot_waypoints[i]
-		var dist:=waypoint.distance_squared_to(away_from)
-		if dist>best_dist and waypoint.distance_squared_to(body.position)>9.0:
-			best_dist=dist
-			best_idx=i
-	s.route=best_idx
+	s.route=yard.open_route(body.position,s.route,_rng,away_from)
 	s.ticks_blocked=0
 
 func _bot(s: Dictionary, dt: float, now: int) -> void:
@@ -332,7 +325,7 @@ func _bot(s: Dictionary, dt: float, now: int) -> void:
 	var offset:=goal-body.position
 	offset.y=0
 	if offset.length_squared()<1.2 or int(s.ticks_blocked)>48:
-		s.route=(int(s.route)+_rng.randi_range(1,3))%yard.bot_waypoints.size()
+		s.route=yard.open_route(body.position,s.route,_rng)
 		s.ticks_blocked=0
 		s.strafe_dir=-float(s.strafe_dir)
 	var nearest: PLAYER

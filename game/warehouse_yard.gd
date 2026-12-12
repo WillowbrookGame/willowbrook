@@ -22,6 +22,41 @@ const COLLISION_NAMES := [
 var roof_meshes: Array[GeometryInstance3D] = []
 var roof_cutaway := false
 
+# Bots head for an open section of the yard on arrival or when they stall.
+# Check both edges of the walking lane, not just the center of the bot.
+const FIRST_ROUTE := [13, 14, 7, 1]
+
+func spawn_yaw(spawn: Vector3) -> float:
+	for marker in $GameplayMarkers/MatchSpawns.get_children():
+		if marker is Marker3D and _arena_position(marker).distance_to(spawn) < 1.0:
+			return marker.rotation.y
+	return atan2(spawn.x, spawn.z)
+
+func open_route(at: Vector3, previous: int, rng: RandomNumberGenerator, away := Vector3.INF) -> int:
+	var space := get_world_3d().direct_space_state
+	var best := -INF
+	var chosen := previous
+	for i in bot_waypoints.size():
+		if i == previous: continue
+		var goal := bot_waypoints[i]
+		var offset := goal - at
+		var distance := offset.length()
+		if distance < 2.0 or distance > 18.0: continue
+		var score := rng.randf_range(0, 7) + minf(9, distance)
+		if away.is_finite(): score += goal.distance_to(away)
+		if score <= best: continue
+		var side := Vector3.UP.cross(offset).normalized() * 0.34
+		var clear := true
+		for edge: Vector3 in [side, -side, Vector3.ZERO]:
+			var lift := edge + Vector3.UP * 0.78
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(at+lift,goal+lift,1)):
+				clear = false
+				break
+		if clear:
+			best = score
+			chosen = i
+	return chosen if best > -INF else (previous + 1) % bot_waypoints.size()
+
 func _arena_position(marker: Node3D) -> Vector3:
 	return transform * to_local(marker.global_position)
 
@@ -32,7 +67,32 @@ func _arena_positions(group: Node3D) -> Array[Vector3]:
 			positions.append(_arena_position(child))
 	return positions
 
+# The imported model batches both doorway stacks with the yard pallets.
+# Move only the indoor stacks back from the walking lane. Use the same mesh
+# for display and collision and leave the glTF resource untouched.
+func _clear_loading_bays() -> void:
+	var pallets := $WarehouseModel/Yard_Crane_Props/Props/Pallet_Stacks as MeshInstance3D
+	var original := pallets.mesh
+	var adjusted := ArrayMesh.new()
+	var local := global_transform.affine_inverse() * pallets.global_transform
+	var inverse := local.affine_inverse()
+	for surface in original.get_surface_count():
+		var data := original.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		for i in vertices.size():
+			var p := local * vertices[i]
+			if absf(p.x) > 7.0 or absf(p.z) > 2.5: continue
+			var side := signf(p.x)
+			var center := Vector3(5.8 * side, 0, -0.75 * side)
+			var next := Vector3(5.5 * side, 0, -1.7 * side)
+			vertices[i] = inverse * (next + (p - center) * 0.68)
+		data[Mesh.ARRAY_VERTEX] = vertices
+		adjusted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+		adjusted.surface_set_material(surface, original.surface_get_material(surface))
+	pallets.mesh = adjusted
+
 func _ready() -> void:
+	_clear_loading_bays()
 	if warehouse_roof is GeometryInstance3D:
 		roof_meshes.append(warehouse_roof)
 	if warehouse_roof != null:
