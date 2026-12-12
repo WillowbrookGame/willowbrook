@@ -58,13 +58,23 @@ try{
  const [a,aw]=await login(seeds[0]),[b,bw]=await login(seeds[1]);
  assert.notEqual(aw.id,bw.id);
  assert.notEqual(aw.session,bw.session);
- assert.deepEqual(Object.keys(aw.progress).sort(),['bankEligible','classes','fishing','furniture','gardenLastTendedAt','home','homePlots','jobs','mortgage','neighborQuests','pets','reefPhotos','scavenger','scavengerLeaderboard','serverTime','skateQuest','stars','vehicleOffer','yard']);
+ const progressKeys=['bankCoinWork','bankEligible','classes','fishing','furniture','gardenLastTendedAt',
+  'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
+  'pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
+  'stars','vehicleOffer','wardrobe','yard'];
+ for(const welcome of [aw,bw]){
+  assert.deepEqual(Object.keys(welcome.progress).sort(),progressKeys);
+  assert.deepEqual(welcome.progress.wardrobe,{character:welcome.character,style:'-----',owned:[],revision:0});
+ }
  assert.equal(aw.alias,seeds[0].username);
  assert.equal(aw.progress.stars,0);
  assert.equal(bw.progress.stars,0);
  a.send(pose('town',0,4));b.send(pose('town',3,4));
  const world=await a.take(m=>m.type==='world'&&m.players.some(q=>q.id===bw.id));
- assert.ok(world.players.every(q=>!('session'in q)&&!('stars'in q)));
+ for(const row of [...world.players,...world.presence]){
+  for(const privateKey of ['session','stars','wardrobe','owned','purchases'])assert.ok(!Object.hasOwn(row,privateKey));
+  assert.ok(!Object.hasOwn(row,'style')); // Original outfit does not need a public override.
+ }
  b.send(pose('beach',3,4));
  await a.take(m=>m.type==='world'&&!m.players.some(q=>q.id===bw.id)&&m.presence.some(q=>q.place==='At the beach'));
  a.send(tend);
@@ -95,6 +105,7 @@ try{
  const loaded=await resumed.take(m=>m.type==='welcome');
  assert.equal(loaded.id,aw.id);
  assert.equal(loaded.progress.stars,2);
+ assert.deepEqual(loaded.progress.wardrobe,aw.progress.wardrobe);
  resumed.send(pose('town',20,49));resumed.send(tend);
  repeated=await resumed.take(m=>m.type==='progress');
  assert.equal(repeated.ok,false);
