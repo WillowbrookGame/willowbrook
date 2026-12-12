@@ -472,10 +472,10 @@ func _refresh_board() -> void:
 	var id: String = _jobs.get_item_metadata(_jobs.selected)
 	var guide: Dictionary = _profile.job_guide(id)
 	var hired: bool = account.job_memberships().has(id) if account != null else _profile.memberships().has(id)
-	var lines := PackedStringArray(["%d stars per shift" % guide.reward,"Already hired" if hired else "Ask: %s" % guide.employer,"Start: %s" % guide.station])
+	var lines := PackedStringArray(["%d %s per shift" % [guide.reward,"star" if guide.reward == 1 else "stars"],"Already hired" if hired else "Ask: %s" % guide.employer,"Start: %s" % guide.station])
 	if id == "delivery":
 		lines.append("Deliver the parcel to the named door or front path.")
 	for task: Dictionary in guide.tasks:
-		lines.append("â€¢ " + task.label)
+		lines.append("• " + task.label)
 	_guide.text = "\n".join(lines)
 
