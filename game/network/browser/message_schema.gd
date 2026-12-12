@@ -52,6 +52,7 @@ static func _alias_row(v: Variant) -> bool:
 
 
 static func _pose(v: Variant) -> bool:
+	if v is Dictionary and v.has("woodsPaddle") and (v.get("zone")!="woods" or not v.woodsPaddle is bool): return false
 	return v is Dictionary and v.get("zone") in ZONES and _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-240,240) and _num(v.get("y"),-22 if v.get("zone") == "reef" else -10,25) and _num(v.get("z"),-240,240) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
@@ -427,10 +428,13 @@ static func valid(message: Variant) -> bool:
 		"world":
 			if m.has("makerBarn") and (m.get("zone") != "town" or not _maker_barn(m.makerBarn)): return false
 			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
+			if m.has("woodsComplete") and not m.woodsComplete is bool: return false
 			if m.has("wheel"):
 				var wheel: Variant = m.wheel
 				if m.get("zone")!="woods" or not wheel is Dictionary or not _whole(wheel.get("self"),1,2147483647): return false
-				if not _rows(wheel.get("slots"),4,func(v): return _whole(v,-1,2147483647)) or wheel.slots.size()!=4: return false
+				if wheel.has("saveFailed") and not wheel.saveFailed is bool: return false
+				if not _rows(wheel.get("slots"),4,func(v): return _whole(v,-1,wheel.self) and (v<=0 or v==wheel.self)) or wheel.slots.size()!=4: return false
+				if wheel.slots.count(wheel.self)>1: return false
 			if m.get("zone")=="neighborhood":
 				if not _whole(m.get("housingBlock"),0,12): return false
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false

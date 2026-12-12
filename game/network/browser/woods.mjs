@@ -1,17 +1,46 @@
 import {readFileSync} from 'node:fs';
 
 const {mill, pieces} = JSON.parse(readFileSync(new URL('./woods_route.json', import.meta.url)));
+const targets = [...pieces, mill];
+// Each bit permanently identifies one original hiding place, in route order.
+const allFitted = (1 << pieces.length) - 1;
 
-// Scoped to this server instance. Never write wheel state to the account store.
-export function createWheel() {
-  const slots = pieces.map(() => 0);
-  const targets = [...pieces, mill];
+function fitted(profile) {
+  const mask = profile.woodsPaddles;
+  return Number.isInteger(mask) && mask >= 0 && mask <= allFitted ? mask : 0;
+}
 
-  function reconcile(players) {
-    const woods = players.filter(p => p.zone === 'woods');
-    if (!woods.length) slots.fill(0);
-    for (const [i, owner] of slots.entries()) {
-      if (owner > 0 && !woods.some(p => p.profile.id === owner)) slots[i] = 0;
+// Future activities should check the signed-in profile on the server.
+export function hasCompletedPaddleHunt(profile) {
+  return fitted(profile) === allFitted;
+}
+
+export function createWheel(store) {
+  // Only fitted paddles belong to the profile. A loose one stays with its connection.
+  const carrying = new WeakMap();
+  const failed = new WeakSet();
+
+  function leave(p) {
+    carrying.delete(p);
+    failed.delete(p);
+  }
+
+  function save(profile, next) {
+    const previous = profile.woodsPaddles;
+    profile.woodsPaddles = next;
+    if (!store) return true; // Invite-only players have a temporary profile.
+    try {
+      store.save();
+      return true;
+    } catch {
+      // A write may have reached disk before the store reported an error.
+      try {
+        const data = JSON.parse(readFileSync(store.accountFile, 'utf8'));
+        if (data.profiles[profile.username]?.woodsPaddles === next) return true;
+      } catch {}
+      if (previous === undefined) delete profile.woodsPaddles;
+      else profile.woodsPaddles = previous;
+      return false;
     }
   }
 
@@ -20,13 +49,23 @@ export function createWheel() {
         !Number.isInteger(index) || index < 0 || index >= targets.length) return;
     const [x, y, z] = targets[index];
     if (Math.hypot(x-p.x, y-p.y, z-p.z) > 3.25) return;
-    const held = slots.indexOf(p.profile.id);
-    if (index === pieces.length) {
-      if (held !== -1) slots[held] = -1;
-    } else if (slots[index] === 0 && held === -1) {
-      slots[index] = p.profile.id;
+    const mask = fitted(p.profile);
+    if (index !== pieces.length) {
+      if (!carrying.has(p) && !(mask & (1 << index))) carrying.set(p, index);
+      return;
     }
+    if (!carrying.has(p)) return;
+    const next = mask | (1 << carrying.get(p));
+    if (next === mask || save(p.profile, next)) leave(p);
+    else failed.add(p);
   }
 
-  return {reconcile, interact, view: p => ({slots, self: p.profile.id})};
+  function view(p) {
+    const mask = fitted(p.profile);
+    const self = p.profile.id;
+    const slots = pieces.map((_, i) => mask & (1 << i) ? -1 : carrying.get(p) === i ? self : 0);
+    return {slots, self, ...(failed.has(p) ? {saveFailed:true} : {})};
+  }
+
+  return {interact, leave, view, hasPaddle: p => carrying.has(p)};
 }
