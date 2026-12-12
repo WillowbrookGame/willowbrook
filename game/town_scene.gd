@@ -182,6 +182,10 @@ func _vehicle_route_prompt() -> String:
 	return "Drive to the neighborhood" if car.x <= -74.6 and absf(car.z+12.0) <= 2.65 else ""
 
 
+func _near_airmail() -> bool:
+	return is_instance_valid(get_node_or_null("AirMail")) and _near_at($AirMail/Board.global_position, 2.8)
+
+
 func _town_extra_prompt() -> String:
 	if _near_at($FireflyTrail.position, 3.25): return "Firefly Woods"
 	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
@@ -198,6 +202,7 @@ func _town_extra_prompt() -> String:
 	if is_instance_valid(park_benches):
 		var bench_prompt := park_benches.prompt()
 		if not bench_prompt.is_empty() and (town_progress == null or town_progress.interaction_prompt().is_empty()): return bench_prompt
+	if _near_airmail(): return "To the airfield"
 	if _near_neighborhood_gate(): return "Visit the neighborhood"
 	if town_skating != null and town_skating.can_recover_board():
 		return "Pick up your skateboard"
@@ -221,6 +226,9 @@ func _town_extra_interact() -> bool:
 		nursery.open()
 		return true
 	if is_instance_valid(park_benches) and (town_progress == null or town_progress.interaction_prompt().is_empty()) and park_benches.interact(): return true
+	if _near_airmail():
+		_change_zone("res://game/airfield/airfield.tscn")
+		return true
 	if _near_neighborhood_gate() and _choose_neighborhood(false):
 		return true
 	if skate_town != null and skate_town.interact():
@@ -444,6 +452,11 @@ func _setup_zone_player() -> void:
 		player.position = NURSERY.AT+NURSERY.WORKER
 		look_yaw = 0.0
 		player.rotation.y = 0.0
+	if get_tree().has_meta("airfield_town_return"):
+		get_tree().remove_meta("airfield_town_return")
+		player.position = $AirMail/Return.global_position
+		look_yaw = PI
+		player.rotation.y = look_yaw
 	if get_tree().has_meta(SKATE_QUEST.RETURN):
 		get_tree().remove_meta(SKATE_QUEST.RETURN)
 		player.position = $TownLayout/TownScenery/Recreation/SkateEntrance/Return.global_position

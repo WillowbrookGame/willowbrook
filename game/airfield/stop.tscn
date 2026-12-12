@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://game/airfield/airmail_gate.glb" id="airmail_gate"]
+[ext_resource type="PackedScene" path="res://game/airfield/courier_0.glb" id="courier_0"]
+[ext_resource type="PackedScene" path="res://game/airfield/propeller.glb" id="propeller"]
+
+[sub_resource type="BoxShape3D" id="Box1"]
+size = Vector3(1.05, 3.06, 1.35)
+
+[sub_resource type="BoxShape3D" id="Box2"]
+size = Vector3(0.47, 3.3, 0.47)
+
+[node name="AirMail" type="Node3D"]
+
+[node name="Stop" parent="." instance=ExtResource("airmail_gate")]
+position = Vector3(0, 0, 0)
+
+[node name="Destination" type="Label3D" parent="."]
+position = Vector3(0, 3.18, 0.24)
+text = "AIRFIELD"
+font_size = 58
+outline_size = 5
+outline_modulate = Color(0.08, 0.18, 0.26, 1)
+pixel_size = 0.0118
+visibility_range_end = 57.0
+
+[node name="WeatherVane" parent="." instance=ExtResource("courier_0")]
+position = Vector3(0, 3.89, 0.04)
+rotation = Vector3(0, -0.74, 0)
+scale = Vector3(0.61, 0.61, 0.61)
+
+[node name="Propeller" parent="WeatherVane" instance=ExtResource("propeller")]
+position = Vector3(0, 1.22, 1.76)
+
+[node name="Postbox" type="StaticBody3D" parent="."]
+position = Vector3(-2.29, 1.53, 0.37)
+
+[node name="Shape" type="CollisionShape3D" parent="Postbox"]
+shape = SubResource("Box1")
+
+[node name="Post" type="StaticBody3D" parent="."]
+position = Vector3(2.55, 1.65, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Post"]
+shape = SubResource("Box2")
+
+[node name="Board" type="Marker3D" parent="."]
+position = Vector3(0, 0, 2.25)
+
+[node name="Return" type="Marker3D" parent="."]
+position = Vector3(0, 0.12, 3.7)

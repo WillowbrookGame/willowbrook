@@ -214,7 +214,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark","woods"]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark","woods","airfield"]
 
 
 func _new_entry(alias: String) -> Dictionary:
@@ -369,6 +369,7 @@ func _share(now: int) -> void:
 			"reef": place = "At the reef"
 			"woods": place = "In Firefly Woods"
 			"skatepark": place = "At the skate park"
+			"airfield": place = "At the airfield"
 			"arcade": place = "At the arcade"
 			"town": pass
 			"": place = "In another activity"
@@ -497,6 +498,8 @@ func _draw_ghosts(delta: float) -> void:
 		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("draw_woods_peer"):
 			_bound.draw_woods_peer(_ghosts[id],id)
 		var remote := _ghosts[id] as Dictionary
+		if zone == "airfield" and _bound.has_method("show_pilot") and _bound.show_pilot(remote, row.position, delta):
+			continue
 		var riding := false
 		if zone in ["town","skatepark"]:
 			var skin_state: Dictionary = row.get("skate",{}) if not row.get("vehicleSeat",false) else {}

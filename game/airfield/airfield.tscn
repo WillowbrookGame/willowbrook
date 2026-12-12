@@ -1,0 +1,271 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/airfield/airfield.gd" id="airfield"]
+[ext_resource type="PackedScene" path="res://game/airfield/isle_0.glb" id="isle_0"]
+[ext_resource type="PackedScene" path="res://game/airfield/strip.glb" id="strip"]
+[ext_resource type="PackedScene" path="res://game/airfield/hangar.glb" id="hangar"]
+[ext_resource type="PackedScene" path="res://game/airfield/tower.glb" id="tower"]
+[ext_resource type="PackedScene" path="res://game/airfield/pole.glb" id="pole"]
+[ext_resource type="PackedScene" path="res://game/airfield/sock.glb" id="sock"]
+[ext_resource type="PackedScene" path="res://game/airfield/paints.glb" id="paints"]
+[ext_resource type="PackedScene" path="res://game/airfield/airmail_gate.glb" id="airmail_gate"]
+[ext_resource type="PackedScene" path="res://game/airfield/courier_0.glb" id="courier_0"]
+[ext_resource type="PackedScene" path="res://game/airfield/propeller.glb" id="propeller"]
+[ext_resource type="PackedScene" path="res://game/airfield/light.glb" id="light"]
+[ext_resource type="PackedScene" path="res://game/airfield/isle_1.glb" id="isle_1"]
+[ext_resource type="PackedScene" path="res://game/airfield/mill.glb" id="mill"]
+[ext_resource type="PackedScene" path="res://game/airfield/blades.glb" id="blades"]
+[ext_resource type="PackedScene" path="res://game/airfield/isle_2.glb" id="isle_2"]
+[ext_resource type="PackedScene" path="res://game/airfield/lodge.glb" id="lodge"]
+[ext_resource type="PackedScene" path="res://game/airfield/rainbow.glb" id="rainbow"]
+[ext_resource type="PackedScene" path="res://game/airfield/sail.glb" id="sail"]
+[ext_resource type="PackedScene" path="res://game/airfield/balloon.glb" id="balloon"]
+[ext_resource type="PackedScene" path="res://game/airfield/mail.glb" id="mail"]
+
+[ext_resource type="PackedScene" path="res://game/airfield/skipper.glb" id="skipper"]
+[ext_resource type="PackedScene" path="res://game/airfield/bumble.glb" id="bumble"]
+[ext_resource type="PackedScene" path="res://game/airfield/mittens.glb" id="mittens"]
+[ext_resource type="PackedScene" path="res://game/airfield/bullseye.glb" id="target"]
+
+[sub_resource type="BoxShape3D" id="Box1"]
+size = Vector3(65, 0.5, 91)
+
+[sub_resource type="BoxShape3D" id="Box2"]
+size = Vector3(12, 5.2, 8.08)
+
+[sub_resource type="BoxShape3D" id="Box3"]
+size = Vector3(4.81, 9, 4.9)
+
+[sub_resource type="BoxShape3D" id="Box4"]
+size = Vector3(0.34, 5, 0.34)
+
+[sub_resource type="BoxShape3D" id="Box5"]
+size = Vector3(3.44, 1.5, 1.12)
+
+[sub_resource type="BoxShape3D" id="Box6"]
+size = Vector3(1.05, 3.06, 1.35)
+
+[sub_resource type="BoxShape3D" id="Box7"]
+size = Vector3(0.47, 3.3, 0.47)
+
+[sub_resource type="BoxShape3D" id="Box8"]
+size = Vector3(1.38, 2, 4.47)
+
+[sub_resource type="BoxShape3D" id="Box9"]
+size = Vector3(6.9, 0.62, 1.33)
+
+[node name="WillowbrookAirfield" type="Node3D"]
+script = ExtResource("airfield")
+
+[node name="Field" type="Node3D" parent="."]
+
+[node name="Meadow" parent="Field" instance=ExtResource("isle_0")]
+position = Vector3(0, 0, 0)
+scale = Vector3(54, 1, 69)
+
+[node name="Ground" type="StaticBody3D" parent="Field"]
+position = Vector3(0, -0.25, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Ground"]
+shape = SubResource("Box1")
+
+[node name="Runway" parent="Field" instance=ExtResource("strip")]
+position = Vector3(0, 0, 0)
+
+[node name="Hangar" parent="Field" instance=ExtResource("hangar")]
+position = Vector3(-12, 0, 8)
+
+[node name="Wall" type="StaticBody3D" parent="Field/Hangar"]
+position = Vector3(0, 2.6, 0.16)
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Hangar/Wall"]
+shape = SubResource("Box2")
+
+[node name="Name" type="Label3D" parent="Field/Hangar"]
+position = Vector3(0, 4.82, 4.33)
+text = "AIR MAIL"
+font_size = 58
+outline_size = 5
+outline_modulate = Color(0.08, 0.18, 0.26, 1)
+pixel_size = 0.014
+visibility_range_end = 57.0
+
+[node name="Tower" parent="Field" instance=ExtResource("tower")]
+position = Vector3(13, 0, 11)
+
+[node name="Base" type="StaticBody3D" parent="Field/Tower"]
+position = Vector3(0, 4.5, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Tower/Base"]
+shape = SubResource("Box3")
+
+[node name="Windsock" parent="Field" instance=ExtResource("pole")]
+position = Vector3(7, 0, 24)
+
+[node name="Sleeve" parent="Field/Windsock" instance=ExtResource("sock")]
+position = Vector3(0, 5.72, 0)
+
+[node name="Base" type="StaticBody3D" parent="Field/Windsock"]
+position = Vector3(0, 2.5, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Windsock/Base"]
+shape = SubResource("Box4")
+
+[node name="PaintShop" parent="Field" instance=ExtResource("paints")]
+position = Vector3(-17.3, 0, 18)
+rotation = Vector3(0, 0.75, 0)
+
+[node name="Table" type="StaticBody3D" parent="Field/PaintShop"]
+position = Vector3(0, 0.75, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Field/PaintShop/Table"]
+shape = SubResource("Box5")
+
+[node name="Departures" parent="Field" instance=ExtResource("airmail_gate")]
+position = Vector3(-11, 0, 34)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="Name" type="Label3D" parent="Field/Departures"]
+position = Vector3(0, 3.18, 0.24)
+text = "TOWN"
+font_size = 58
+outline_size = 5
+outline_modulate = Color(0.08, 0.18, 0.26, 1)
+pixel_size = 0.0125
+visibility_range_end = 57.0
+
+[node name="Postbox" type="StaticBody3D" parent="Field/Departures"]
+position = Vector3(-2.29, 1.53, 0.37)
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Departures/Postbox"]
+shape = SubResource("Box6")
+
+[node name="Post" type="StaticBody3D" parent="Field/Departures"]
+position = Vector3(2.55, 1.65, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Departures/Post"]
+shape = SubResource("Box7")
+
+[node name="Spawn" type="Marker3D" parent="Field"]
+position = Vector3(-11, 0.08, 28)
+
+[node name="Plane" type="Node3D" parent="Field"]
+position = Vector3(-10.5, 0, 20)
+rotation = Vector3(0, 0.7, 0)
+
+[node name="Body" parent="Field/Plane" instance=ExtResource("courier_0")]
+position = Vector3(0, 0, 0)
+
+[node name="Propeller" parent="Field/Plane" instance=ExtResource("propeller")]
+position = Vector3(0, 1.22, 1.76)
+
+[node name="Fuselage" type="StaticBody3D" parent="Field/Plane"]
+position = Vector3(0, 1, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Plane/Fuselage"]
+shape = SubResource("Box8")
+
+[node name="Wings" type="StaticBody3D" parent="Field/Plane"]
+position = Vector3(0, 0.79, 0.24)
+
+[node name="Shape" type="CollisionShape3D" parent="Field/Plane/Wings"]
+shape = SubResource("Box9")
+
+[node name="Islands" type="Node3D" parent="."]
+
+[node name="Beacon" type="Node3D" parent="Islands"]
+position = Vector3(0, 0, -181)
+rotation = Vector3(0, 0, 0)
+
+[node name="Island" parent="Islands/Beacon" instance=ExtResource("isle_0")]
+position = Vector3(0, 0, 0)
+scale = Vector3(33, 1, 27)
+
+[node name="Landmark" parent="Islands/Beacon" instance=ExtResource("light")]
+position = Vector3(-6, 0, -3)
+
+[node name="Friend" parent="Islands/Beacon" instance=ExtResource("skipper")]
+position = Vector3(5, 0, 6)
+scale = Vector3(1.46, 1.46, 1.46)
+
+[node name="Target" parent="Islands/Beacon" instance=ExtResource("target")]
+position = Vector3(1, 0, 5)
+
+[node name="Drop" type="Marker3D" parent="Islands/Beacon"]
+position = Vector3(1, 0.54, 5)
+
+[node name="Blossom" type="Node3D" parent="Islands"]
+position = Vector3(158, 0, -91)
+rotation = Vector3(0, -1.05, 0)
+
+[node name="Island" parent="Islands/Blossom" instance=ExtResource("isle_1")]
+position = Vector3(0, 0, 0)
+scale = Vector3(33, 1, 27)
+
+[node name="Landmark" parent="Islands/Blossom" instance=ExtResource("mill")]
+position = Vector3(-6, 0, -3)
+
+[node name="Friend" parent="Islands/Blossom" instance=ExtResource("bumble")]
+position = Vector3(5, 0, 6)
+scale = Vector3(1.46, 1.46, 1.46)
+
+[node name="Target" parent="Islands/Blossom" instance=ExtResource("target")]
+position = Vector3(1, 0, 5)
+
+[node name="Drop" type="Marker3D" parent="Islands/Blossom"]
+position = Vector3(1, 0.54, 5)
+
+[node name="Sails" parent="Islands/Blossom/Landmark" instance=ExtResource("blades")]
+position = Vector3(0, 6, 3.01)
+
+[node name="Frost" type="Node3D" parent="Islands"]
+position = Vector3(-158, 0, -99)
+rotation = Vector3(0, 1.03, 0)
+
+[node name="Island" parent="Islands/Frost" instance=ExtResource("isle_2")]
+position = Vector3(0, 0, 0)
+scale = Vector3(33, 1, 27)
+
+[node name="Landmark" parent="Islands/Frost" instance=ExtResource("lodge")]
+position = Vector3(-6, 0, -3)
+
+[node name="Friend" parent="Islands/Frost" instance=ExtResource("mittens")]
+position = Vector3(5, 0, 6)
+scale = Vector3(1.46, 1.46, 1.46)
+
+[node name="Target" parent="Islands/Frost" instance=ExtResource("target")]
+position = Vector3(1, 0, 5)
+
+[node name="Drop" type="Marker3D" parent="Islands/Frost"]
+position = Vector3(1, 0.54, 5)
+
+[node name="Rainbow" parent="." instance=ExtResource("rainbow")]
+position = Vector3(37, 0, -109)
+rotation = Vector3(0, -0.48, 0)
+
+[node name="Ferry" parent="." instance=ExtResource("sail")]
+position = Vector3(-22, -2.99, -92)
+rotation = Vector3(0, 0.25, 0)
+scale = Vector3(1.55, 1.55, 1.55)
+
+[node name="BigBalloon" parent="." instance=ExtResource("balloon")]
+position = Vector3(-96, 48, -38)
+rotation = Vector3(0, -0.3, 0)
+scale = Vector3(1.28, 1.28, 1.28)
+
+[node name="LostMail" type="Node3D" parent="."]
+
+[node name="Letter1" parent="LostMail" instance=ExtResource("mail")]
+position = Vector3(-16, 1.14, 25)
+
+[node name="Letter2" parent="LostMail" instance=ExtResource("mail")]
+position = Vector3(-22, 1.14, 7)
+
+[node name="Letter3" parent="LostMail" instance=ExtResource("mail")]
+position = Vector3(-12, 1.14, -7)
+
+[node name="Letter4" parent="LostMail" instance=ExtResource("mail")]
+position = Vector3(11, 1.14, -6)
+
+[node name="Letter5" parent="LostMail" instance=ExtResource("mail")]
+position = Vector3(13, 1.14, 17)

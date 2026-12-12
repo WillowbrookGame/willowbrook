@@ -64,6 +64,12 @@ var _chat_available := false
 var _skate_account_id := 0
 var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
+var air_mail_courses := 0
+
+func complete_mail_course(route: int) -> void:
+	if not admitted or zone != "airfield" or route != air_mail_courses: return
+	_send_pose()
+	_send_packet({"type":"progress","action":"airMail","route":route})
 
 func skate_account_progress() -> Dictionary:
 	return _skate_account_progress if admitted else {}
@@ -333,6 +339,7 @@ func _web_leave(message: String) -> void:
 	if _family_voice != null:
 		_family_voice.setAvailable(false)
 	_skate_account_id = 0
+	air_mail_courses = 0
 	_skate_account_progress.clear()
 	_skate_sync_at = 0
 	_hide_enabled = false
@@ -531,6 +538,7 @@ func _on_web_message(message: Dictionary) -> void:
 				_web_leave("This server is not the account playtest.")
 				return
 			_skate_account_id = int(message.id)
+			air_mail_courses = 0
 			_skate_account_progress.clear()
 			_skate_sync_at = 0
 			var return_to_town := _reconnect_attempt >= 0 and (not _network_zone(zone) or zone=="city_hall")
@@ -1098,6 +1106,7 @@ func class_command(course: String, amount: int) -> bool:
 	return false
 
 func _update_progress(data: Dictionary) -> void:
+	if data.has("airMail"): air_mail_courses = int(data.airMail)
 	if data.get("wardrobe") is Dictionary and data.wardrobe != wardrobe:
 		wardrobe = data.wardrobe
 		if wardrobe.has("character"):
@@ -1226,7 +1235,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_star_badge.text = "Stars: %s" % _stars
 	hud.add_child(_star_badge)
 	_star_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE)
-	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark"] else -440.0
+	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield"] else -440.0
 	_star_badge.offset_right = -14.0
 	_star_badge.offset_top = 48.0
 	_star_badge.offset_bottom = 72.0
@@ -1274,7 +1283,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_panel.hide()
 	_create_gate(hud)
 	_sync_gate()
-	if _network_zone(zone) and zone != "reef":
+	if _network_zone(zone) and zone not in ["reef","airfield"]:
 		_hunt_view = HUNT.new()
 		_bound.add_child(_hunt_view)
 		_hunt_view.setup(self,_bound,_player,hud,zone)
