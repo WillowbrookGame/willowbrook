@@ -70,21 +70,30 @@ func check_layout(map: Node3D, variant: String) -> bool:
 	var shell: Node3D = map.room.art.get_node("Layout")
 	if not expect(shell.scene_file_path == "res://game/home/layout_%s.tscn" % variant,"Incorrect Home layout resource"): return false
 	var count := VARIANTS.find(variant)+1
-	var doors := shell.get_node("CottageDoors")
-	if not expect(doors.get_child_count()==count,"Missing finished entry or connecting door"): return false
-	for door in doors.get_children():
-		if not expect(door.get_node("OpenFrame").find_children("ParkedLeaf*","MeshInstance3D",true,false).size()==2,"Door missing a parked leaf"): return false
-		if not expect(door.find_children("*","CollisionObject3D",true,false).is_empty(),"Door art added a blocker"): return false
+	var opening: MeshInstance3D = shell.get_node("Room1/EntryDoorWall")
+	var door: Node3D = opening.get_node("ClosedFrontDoor")
+	if not expect(door.scene_file_path.ends_with("entry-door-%s.glb" % variant),"Wrong exterior-matched interior door"): return false
+	if not expect(shell.find_children("ClosedFrontDoor","Node3D",true,false).size()==1 and not shell.has_node("CottageDoors"),"There must be only one closed house door"): return false
+	var leaf: MeshInstance3D = door.get_node("FrontDoor")
+	var model: PackedScene = load("res://game/home/exterior_art/house-%s.glb" % variant)
+	var facade := model.instantiate()
+	var outdoor_leaf: MeshInstance3D = facade.get_node("FrontDoor")
+	var indoors: StandardMaterial3D = leaf.mesh.surface_get_material(0)
+	var outdoors: StandardMaterial3D = outdoor_leaf.mesh.surface_get_material(0)
+	var matches := indoors.resource_name == outdoors.resource_name and indoors.albedo_color.is_equal_approx(outdoors.albedo_color)
+	facade.free()
+	if not expect(matches,"Interior color does not match the exterior door"): return false
+	var face_bounds := door.global_transform * leaf.get_aabb()
+	if not expect(face_bounds.position.z < 4.90 and face_bounds.position.y < .03,"Closed door panel is hidden by the surrounding wall or floating"): return false
 	map.room.art.cutaway(0,-.32)
-	if not expect(not doors.get_child(0).get_node("OpenFrame").visible and doors.get_child(0).get_node("Threshold").visible,"Door cutaway hid the threshold or obscured the editor"): return false
-	if count>1 and not expect(doors.get_child(1).get_node("OpenFrame").visible,"Far connecting door disappeared in cutaway"): return false
+	if not expect(not opening.visible,"Closed front wall obscures the editor"): return false
 	map.room.art.cutaway(0,PI)
-	if not expect(doors.get_child(0).get_node("OpenFrame").visible,"Entry trim did not reappear after orbit"): return false
+	if not expect(opening.visible,"Front door did not reappear after orbit"): return false
 	if count>1:
 		map.room.art.cutaway(1,PI*.5)
-		if not expect(doors.get_child(1).get_node("OpenFrame").visible,"Connecting door missing on the other side"): return false
+		if not expect(not opening.visible,"Front door leaked into a different room"): return false
 	map.room.art.cutaway(-1,0.)
-	# The fitted leaves leave the full build boundary, but don't let furniture
+	# The closed door leaves the build boundary alone. Do not let furniture
 	# block the actual passage.
 	var doorward := {"kind":"wardrobe","room":0,"x":0.0,"z":4.45,"rotation":0}
 	if not expect(PLACEMENT.placement_error(doorward,[],count,Vector3.INF,.32)=="Keep the doorway clear.","Furniture could block the exit"): return false
@@ -108,6 +117,9 @@ func check_layout(map: Node3D, variant: String) -> bool:
 				var passage := PhysicsRayQueryParameters3D.create(Vector3(index*12.0+5,1,z),Vector3(index*12.0+7,1,z),1)
 				if not expect(space.intersect_ray(passage).is_empty(),"Passage between rooms is blocked"): return false
 	var edited := "--relocated" in OS.get_cmdline_user_args()
+	var door_ray := PhysicsRayQueryParameters3D.create(Vector3(0,1,4.3),Vector3(0,1,5.5),1)
+	var closed := space.intersect_ray(door_ray)
+	if not expect(closed.get("collider")!=null and closed.collider.get_parent()==opening.get_parent(),"Closed front door must stop walking out without interacting"): return false
 	var back_wall: MeshInstance3D = shell.get_node("Room1/BackWall")
 	var wall_ray := PhysicsRayQueryParameters3D.create(Vector3(3,1,-4),Vector3(3,1,-6),1)
 	var hit := space.intersect_ray(wall_ray)

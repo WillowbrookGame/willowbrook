@@ -15,22 +15,41 @@ func build(_id: String, profile: Dictionary) -> void:
 	decor = Node3D.new()
 	decor.name = "Furniture"
 	add_child(decor)
+	_add_closed_door(shell,variant)
 	_dress_rooms(shell)
-	_doors = DOORS.new()
-	_doors.name = "CottageDoors"
-	shell.add_child(_doors)
-	_doors.build(shell,_shells)
 	finish_walls(profile.get("roomWorkshop",{}).get("walls",[]))
 	redraw_decor(profile)
 
-const DOORS := preload("res://game/home/cottage_doors.gd")
-var _doors: DOORS
+# These are built by the same entrance recipe as the street facades.
+const DOORS := {
+	"starter": preload("res://game/home/exterior_art/entry-door-starter.glb"),
+	"cottage": preload("res://game/home/exterior_art/entry-door-cottage.glb"),
+	"family": preload("res://game/home/exterior_art/entry-door-family.glb"),
+}
 const SURFACE := preload("res://game/home/finishes.gdshader")
 const PAPERS := ["linen","brook","orchard","honey","starglow","petal"]
 var _shells: Array[Node3D] = []
 var _cut_room := -1
 var _moving_id := ""
 var _marker: StandardMaterial3D
+
+
+func _add_closed_door(shell: Node3D, variant: String) -> void:
+	var entry := shell.get_node("Room1") as Node3D
+	var lintel := entry.get_node("EntryLintel") as MeshInstance3D
+	var lintel_size := (lintel.mesh as BoxMesh).size
+	var height := lintel.position.y - lintel_size.y*.5
+	# Fill the former broad opening with the same wall finish. The closed
+	# door seals it, but the in-room interaction zone stays in front of it.
+	var insert := box("EntryDoorWall",Vector3(lintel.position.x,height*.5,lintel.position.z),
+		Vector3(lintel_size.x,height,lintel_size.z),Color.WHITE,true,1,entry)
+	var asset: PackedScene = DOORS.get(variant,DOORS.starter)
+	var door := asset.instantiate() as Node3D
+	door.name = "ClosedFrontDoor"
+	insert.add_child(door)
+	door.position = Vector3(0,-height*.5-.33,.004)
+	door.rotation.y = PI
+	door.scale = Vector3(1.45,1.20,1.0)
 
 
 func _dress_rooms(shell: Node3D) -> void:
@@ -76,7 +95,6 @@ func cutaway(index: int, angle: float) -> void:
 			elif label=="Window" or label=="BackWall": show_part = show_part and cos(angle)>.05
 			elif label.begins_with("Entry") or label=="FrontWall": show_part = show_part and cos(angle)<-.05
 			part.visible = index<0 or show_part
-	_doors.cutaway(index,angle)
 	selection(_moving_id)
 
 

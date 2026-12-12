@@ -5,11 +5,13 @@ Game axes: X across, Y up, +Z street frontage. Keep collision and plots in Godot
 from collections import defaultdict
 from math import cos, sin, pi
 from pathlib import Path
+import sys
 
 import bpy
 from mathutils import Vector
 
 OUT=Path(__file__).resolve().parent
+DOORS_ONLY="--" in sys.argv and "--interior-doors-only" in sys.argv[sys.argv.index("--")+1:]
 
 COLORS={
     "House Siding":(.66,.68,.61),
@@ -150,6 +152,10 @@ class House:
                         box("FixedShutters",u,y+dy,.361,.051,.036,self.shutters,.141)
 
     def entrance(self,z,width=1.04,top=2.58):
+        if DOORS_ONLY:
+            # Export only the same door and frame. Porch lights stay outside.
+            self.parts.clear()
+            z=0
         base=.29
         h=top-base
         box=lambda g,u,y,w,h,t,m,depth=.085:self.wallbox(g,"front",z,u,y,w,h,t,m,depth)
@@ -167,6 +173,7 @@ class House:
         box("DoorHardware",width*.305,1.23,.108,.21,.028,"iron",.155)
         self.round("DoorHardware",(width*.305,1.256,z+.187),.048,.042,"bronze",8)
         box("DoorHardware",width*.305,1.246,.077,.047,.079,"bronze",.213)
+        if DOORS_ONLY: return True
         for s in (-1,1):
             x=s*(width*.5+.38)
             box("DoorHardware",x,1.784,.11,.19,.131,"iron",.094)
@@ -275,7 +282,7 @@ class House:
                         self.box("Chimney",point,size,"warm brick" if (i+j+s)%3 else "red masonry")
         self.box("Chimney",(x,top-.077,z),(w+.124,.154,w+.124),"stone deep")
 
-    def export(self):
+    def export(self,prefix="house"):
         for name,(verts,faces,colors) in self.parts.items():
             datablock=bpy.data.meshes.new(name)
             datablock.from_pydata(verts,[],faces)
@@ -290,7 +297,7 @@ class House:
                 datablock.materials.append(self.mats[material])
             for poly,mat in zip(datablock.polygons,colors):
                 poly.material_index=slots[mat]
-        bpy.ops.export_scene.gltf(filepath=str(OUT/f"house-{self.name}.glb"),export_format="GLB")
+        bpy.ops.export_scene.gltf(filepath=str(OUT/f"{prefix}-{self.name}.glb"),export_format="GLB")
 
 
 def starter():
@@ -307,7 +314,9 @@ def starter():
     for d,v in [("front",z),("back",-z)]:
         house.gable_face(d,v,0,x*2,3.27,5.62)
     house.windows("front",z,[(0,4.32,.68,.78,False)])
-    house.entrance(z)
+    if house.entrance(z):
+        house.export("entry-door")
+        return
     house.roof("z",0,7,(-3.50,3.50),3.30,6.00)
     house.porch(z,1.64,3.36)
     # Exposed A-frame portico above the centered door.
@@ -338,7 +347,9 @@ def cottage():
     house.gable_face("front",z-.10,mid,3.26,3.57,5.61)
     house.roof("z",mid,3.55,(.22,3.92),3.63,5.87)
     house.windows("front",z-.055,[(mid,4.51,1.10,.86,False)])
-    house.entrance(z,1.11)
+    if house.entrance(z,1.11):
+        house.export("entry-door")
+        return
     house.porch(z,2.53,3.86,2.75,True)
     house.canopy(z,2.62,3.96,2.73)
     house.chimney(2.61,-1.42,3.80,7.00,.66)
@@ -373,7 +384,9 @@ def family():
     house.gable_face("front",z,0,4.08,5.35,7.19)
     house.roof("z",0,4.38,(2.16,4.86),5.53,7.29)
     house.windows("front",z,[(0,6.18,.73,.77,False)])
-    house.entrance(z,1.12,2.56)
+    if house.entrance(z,1.12,2.56):
+        house.export("entry-door")
+        return
     house.porch(z,6.10,4.88,2.76,True)
     house.canopy(z,6.24,4.965,2.75)
     for s in (-1,1):

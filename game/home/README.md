@@ -8,9 +8,10 @@ Open one of the fixed shells in Godot:
 
 Each shell is used by the same [Home scene](room.tscn) for all six plots. Move a named fixture such as `Room1/BackWall` rather than its `SolidBody` child so the collision moves with it. Keep room origins, floors, the front doorway and the partition openings aligned with the existing placement coordinates; changing that contract also requires changes to progression and furniture placement.
 
-Cottage door trim and open leaves are added to the existing entry and partition
-markers by `cottage_doors.gd`. They do not add collision or reserve space beyond
-the existing doorway clearance. Keep closed geometry out of these walk-throughs.
+Each house has one closed front door derived from its exterior. Press the normal
+interact control from the doormat to exit. Interior rooms connect through open
+passages. The entry and its doormat remain clear of furniture; the closed door
+hides with the front wall in the decorator's cutaway view.
 
 Saved furniture, pets, placement previews and guest state are created in play. Do not put any player's furnishing or save into these scenes.
 
