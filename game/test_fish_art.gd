@@ -68,6 +68,8 @@ func _run() -> void:
 			_check(catch.to_local(mouth).z > 0, id + " snout faces forward")
 		catch.free()
 
+	_check_portrait_landing()
+
 	# Run the real wildlife lanes without starting diver controls, saves or audio.
 	var reef := preload("res://game/scuba/reef.tscn").instantiate()
 	var art := reef.get_node("ReefArt")
@@ -89,3 +91,29 @@ func _run() -> void:
 	if failures == 0:
 		print("PASS 35 rigged catches, animated mouth anchors, matching portraits and 8 reef species")
 	quit(failures)
+
+
+func _check_portrait_landing() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(360, 640)
+	root.add_child(view)
+	var camera := Camera3D.new()
+	camera.fov = 62.0
+	view.add_child(camera)
+	var body := CharacterBody3D.new()
+	view.add_child(body)
+	# Check both shoulders and first person with the longest catch.
+	for shoulder in [-1, 0, 1]:
+		var first_person: bool = shoulder == 0
+		camera.position = Vector3(0, 1.59, -.12) if first_person else Vector3(.7*shoulder, 1.78, 3.85)
+		var landed := LANDING.new()
+		view.add_child(landed)
+		if landed.setup(FISHING.CATALOG.back(), Vector3(5, 0, -11)):
+			landed.advance(1.7, body, camera, first_person)
+			for end in [Vector3.FORWARD, Vector3.BACK]:
+				var point := camera.unproject_position(landed.model.to_global(end * .5))
+				_check(view.get_visible_rect().has_point(point), "Portrait catch clipped at %s" % point)
+		else:
+			_check(false, "Could not load the largest catch")
+		landed.free()
+	view.free()

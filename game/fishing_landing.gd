@@ -39,16 +39,24 @@ func setup(item: Dictionary, from: Vector3) -> bool:
 func advance(delta: float, body: CharacterBody3D, camera: Camera3D, first_person: bool) -> void:
 	elapsed += delta
 	var t := clampf(elapsed / FLIGHT,0.0,1.0)
-	var reach := 1.27 if first_person else 1.02
 	var forward := -body.global_basis.z
 	var right := body.global_basis.x
-	# Meet the rod near the player's outstretched hand. A smaller first-person
-	# presentation remains in front of the camera instead of filling the view.
-	var rest := body.global_position + Vector3.UP*1.48 + forward*reach + right*1.31
+	var aspect := camera.get_viewport().get_visible_rect().size.aspect() if is_instance_valid(camera) else 1.0
+	var side := 1.0
 	var desired_size := 1.0
+	var rest: Vector3
 	if first_person and is_instance_valid(camera):
-		rest = camera.global_position + camera.global_basis * Vector3(.20,-.05,-1.65)
-		desired_size = .66
+		# Center the catch above the touch controls on portrait screens.
+		var wide := smoothstep(.56,.85,aspect)
+		var offset := Vector3(.20*wide,lerpf(.05,-.05,wide),-1.65)
+		rest = camera.global_position + camera.global_basis * offset
+		desired_size = .66 * minf(1.0,aspect/.85)
+	else:
+		# On a narrow view, use the open side of the selected shoulder.
+		if aspect < 1.0 and (camera.global_position - body.global_position).dot(right) < 0.0:
+			side = -1.0
+		rest = body.global_position + Vector3.UP*1.48 + forward*1.02 + right*1.31*side
+		desired_size = minf(1.0,aspect/.69)
 	if _rest == Vector3.ZERO or t < 1.0:
 		_rest = rest
 	else:
@@ -62,7 +70,7 @@ func advance(delta: float, body: CharacterBody3D, camera: Camera3D, first_person
 	var disappear := 1.0-smoothstep(DISPLAY-.28,DISPLAY,elapsed)
 	scale = Vector3.ONE*maxf(.001,close*disappear)
 	# Turn broadside in flight, nose lifted, with a last tail flick on the line.
-	rotation = Vector3(-.42+.14*t-.11*sin(elapsed*8.0),body.rotation.y-PI*.5+.28+.15*sin(elapsed*4.1),.09*sway)
+	rotation = Vector3(-.42+.14*t-.11*sin(elapsed*8.0),body.rotation.y+side*(-PI*.5+.28+.15*sin(elapsed*4.1)),.09*sway)
 
 func mouth() -> Vector3:
 	return _rig.to_global(_rig.get_bone_global_pose(_mouth_bone).origin)
