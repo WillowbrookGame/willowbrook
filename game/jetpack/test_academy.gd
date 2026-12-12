@@ -86,6 +86,42 @@ func finish_flight(model: COURSE, i: int) -> void:
 			guide(model,Vector3(0,5,0),6.2)
 			guide(model,COURSE.HOME-Vector3.UP,3.1,true)
 
+# Fly the bonus course with the same throttle and steering inputs as the
+# lessons. A landing between stars must not reset the circuit or credit a repeat.
+func check_circuit(academy: Node3D) -> void:
+	var circuit = academy.circuit
+	var model: COURSE = academy.course
+	academy.set_physics_process(false)
+	academy.walker.global_position = COURSE.HOME
+	academy._launch_free()
+	for leg in [1,0,2]:
+		var target: Vector3 = circuit.TARGETS[leg] - Vector3.UP*.8
+		for tick in 480:
+			var offset := COURSE.flat(target-model.position)
+			var climb := clampf((target.y-model.position.y)*2.1,-3.1,4.2)
+			model.step(DT,(offset*.62).limit_length(),model.velocity.y < climb)
+			circuit.update_flight(model.position,PI,model.passed)
+			if model.position.distance_to(target) < .45: break
+		check(not circuit.stars[leg].visible and not circuit.complete,"Fly through star %d before landing" % leg)
+		if leg == 1 or leg == 2:
+			guide(model,target*Vector3(1,0,1)-Vector3.UP,4.5,true)
+			academy._physics_process(DT)
+			check(academy.mode == academy.Mode.WALK and model.passed and not circuit.visible,"Return to walking after a safe circuit landing")
+			if leg == 1:
+				academy._launch_free()
+				check(circuit.count == 1 and model.fuel == 1.0,"A refuel preserves the first pickup")
+	check(circuit.complete and circuit.count == 3 and academy.hint.text.contains("complete"),"The final touchdown completes the Star Circuit")
+	academy._launch_free()
+	check(not circuit.complete and circuit.count == 0 and circuit.stars.all(func(star): return star.visible),"A new flight offers the circuit again")
+	circuit.update_flight(model.position,PI,false)
+	academy._refresh()
+	check(academy.bearing.visible and academy.instruments.visible,"Free flight shows a bearing and fuel")
+	academy._back()
+	check(not circuit.visible and not academy.bearing.visible,"Stopping hides free flight targets")
+	academy._after_result()
+	academy._dismiss()
+	academy.set_physics_process(true)
+
 func run() -> void:
 	if not OS.get_user_data_dir().contains("jetpack-fixture-"):
 		push_error("Use a fresh jetpack-fixture-* user data folder")
@@ -98,6 +134,11 @@ func run() -> void:
 		finish_flight(model,i)
 		print(COURSE.LABELS[i],": ",model.result," fuel=",snappedf(model.fuel,.01)," stage=",model.stage," p=",model.position)
 		check(model.finished and model.passed,"Real controls can complete "+COURSE.LABELS[i])
+	var tap_flight := COURSE.new()
+	tap_flight.begin(-1)
+	tap_flight.step(DT,Vector2.ZERO,true)
+	for tick in 20: tap_flight.step(DT,Vector2.ZERO,false)
+	check(tap_flight.passed and not tap_flight.airborne,"A single frame of thrust returns to ground")
 	var takeoff := COURSE.new()
 	takeoff.begin(2)
 	for tick in 11: takeoff.step(DT,Vector2.ZERO,true)
@@ -190,11 +231,13 @@ func run() -> void:
 	tap(JOY_BUTTON_A)
 	academy.walker.global_position = academy.COACH+Vector3(1,.04,0)
 	tap(JOY_BUTTON_X)
-	check(academy.coach.panel.visible,"X talks to the instructor")
+	check(academy.coach.panel.visible and not academy.instruments.visible,"Instructor dialogue replaces the flight panel")
 	tap(JOY_BUTTON_A)
 	check(academy.mode == academy.Mode.READY,"A accepts first lesson without firing its thrusters")
 	await wait_frames(10)
 	check(academy.course.position.is_zero_approx(),"No retained thrust across menu")
+	check(academy.instruments.visible and academy.guidance.text.contains("Hold A") and academy.hint.text.contains("2 m"),"Controller and height cues appear together")
+	check(academy.markers.find_children("*","Label3D",true,false).is_empty(),"The training ring has no label over the pilot")
 	var aligned: float = academy.walker.body.rotation.y
 	axis(1.0,JOY_AXIS_RIGHT_X)
 	await wait_frames(31)
@@ -434,6 +477,7 @@ func run() -> void:
 	roof_drop.airborne = true
 	for i in 90: roof_drop.step(DT,Vector2.ZERO,false)
 	check(roof_drop.hard_landing and absf(roof_drop.position.y-ROOF.height_at(roof_drop.position)) < .01,"A hard landing hits the sloped roof instead of the floor below")
+	check_circuit(academy)
 	var upper: Node3D = academy.ride.departure
 	academy.set_physics_process(false)
 	academy.walker.global_position = upper.to_global(Vector3(0,.04,-4.9))

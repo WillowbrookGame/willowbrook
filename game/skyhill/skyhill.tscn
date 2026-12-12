@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/skyhill/skyhill.gd" id="logic"]
-[ext_resource type="Script" path="res://game/skyhill/flight_panel.gd" id="panel"]
+[ext_resource type="PackedScene" path="res://game/skyhill/flight_panel.tscn" id="panel"]
 [ext_resource type="Script" path="res://game/skyhill/ground_shadow.gd" id="ground_shadow"]
 [ext_resource type="PackedScene" path="res://game/skyhill/overlook.tscn" id="overlook"]
 [ext_resource type="Script" path="res://game/movement_thumbstick.gd" id="walk_stick"]
@@ -896,49 +896,7 @@ far = 625.0
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="Top" type="VBoxContainer" parent="HUD"]
-script = ExtResource("panel")
-theme_override_constants/separation = 4
-offset_left = 26.0
-offset_top = 22.0
-offset_right = 394.0
-mouse_filter = 2
-
-[node name="Header" type="HBoxContainer" parent="HUD/Top"]
-mouse_filter = 2
-theme_override_constants/separation = 8
-
-[node name="Badge" type="Control" parent="HUD/Top/Header"]
-custom_minimum_size = Vector2(27, 0)
-mouse_filter = 2
-
-[node name="Title" type="Label" parent="HUD/Top/Header"]
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(1, 0.91, 0.67, 1)
-theme_override_font_sizes/font_size = 21
-text = "Skyhill Park"
-autowrap_mode = 3
-
-[node name="Altitude" type="Label" parent="HUD/Top/Header"]
-visible = false
-custom_minimum_size = Vector2(64, 0)
-theme_override_font_sizes/font_size = 16
-horizontal_alignment = 2
-
-[node name="Instructions" type="Label" parent="HUD/Top"]
-theme_override_colors/font_outline_color = Color(0.09, 0.19, 0.18, 1)
-theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 16
-text = "Walk over to the flight instructor."
-autowrap_mode = 3
-
-[node name="GoalStatus" type="Label" parent="HUD/Top"]
-visible = false
-theme_override_colors/font_color = Color(1, 0.96, 0.77, 1)
-theme_override_colors/font_outline_color = Color(0.09, 0.19, 0.18, 1)
-theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 15
-autowrap_mode = 3
+[node name="Top" parent="HUD" instance=ExtResource("panel")]
 
 [node name="WaterfallGuide" type="PanelContainer" parent="HUD"]
 visible = false

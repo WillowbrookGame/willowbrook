@@ -292,23 +292,6 @@ def cable_upper_approach():
     rail((-1.33,-1.28),(1.33,-1.28))
 
 
-def jetpack():
-    profile('Thermoformed backpack spine',[(-.21,.62),(-.235,1.13),(-.14,1.27),(.14,1.27),(.235,1.13),(.21,.62),(.13,.54),(-.13,.54)],-.20,-.38,navy,.048)
-    box('Raised airframe shield',(0,.94,-.386),(.35,.49,.13),teal,.056)
-    box('Fuel sight stripe',(0,.955,-.460),(.08,.34,.035),lit,.014)
-    for x in [-.245,.245]:
-        radial('Ceramic thruster pod',(x,0,-.34),[(.57,.093),(.64,.124),(.79,.133),(1.11,.134),(1.20,.087),(1.23,.049)],teal,20)
-        radial('Titanium exhaust bell',(x,0,-.34),[(.49,.109),(.54,.106),(.63,.080),(.69,.076)],metal,20)
-        radial('Inset nozzle throat',(x,0,-.34),[(.482,.064),(.51,.071)],rubber,20)
-        for y in [.67,1.05]:
-            radial('Amber safety band',(x,0,-.34),[(y,.136),(y+.043,.136)],yellow,20)
-        for i in range(3):
-            box('Cooling grille',(x,.81+i*.062,-.472),(.145,.025,.021),navy,.008)
-        rod('Flexible shoulder line',(x,.99,-.29),(x*.56,1.19,-.19),.041,rubber,10)
-        box('Bracket boot',(x,.60,-.23),(.16,.12,.15),navy,.04)
-    box('Harness release badge',(0,.69,-.467),(.144,.079,.036),yellow,.016)
-
-
 def landing_pad():
     radial('Beveled platform shoe',(0,-.078,0),[(.009,1.04),(.045,1.05),(.105,.96),(.112,.94)],navy,48)
     radial('Nonslip center rubber',(0,.037,0),[(0,.81),(.024,.83)],rubber,48)
@@ -448,7 +431,7 @@ def export_runtime(name):
 
 kits=[
     ('research-hangar',academy),('glass-gondola',gondola),('cable-terminal',terminal),
-    ('pilot-jetpack',jetpack),('landing-pad',landing_pad),('course-gate',gate),
+    ('landing-pad',landing_pad),('course-gate',gate),
     ('survey-drone',survey_drone),('ridge-pine',pine),
     ('academy-ridge',lambda:escarpment(34,34,88)),('far-ridge',lambda:escarpment(30,21,36)),('distant-crag',peak),('landing-threshold',threshold)
 ]

@@ -9,6 +9,10 @@ var _wing_view: Node3D
 var _wing_origin := Vector3.ZERO
 var _wing_option := {}
 
+const FLIGHT_PANEL := preload("res://game/skyhill/flight_panel.tscn")
+const BEARING := preload("res://game/jetpack/bearing.gd")
+const CIRCUIT := preload("res://game/jetpack/star_circuit.gd")
+const SHADOW := preload("res://game/jetpack/landing_shadow.gd")
 const ART := preload("res://game/jetpack/academy_art.gd")
 const AIR_LEGS := preload("res://game/jetpack/air_legs.gd")
 const IMPACT_RAGDOLL := preload("res://game/jetpack/impact_ragdoll.gd")
@@ -27,7 +31,7 @@ const META := &"jetpack_academy_visit"
 const PARK_RETURN := &"jetpack_park_return"
 const STATION := Vector3(13,0,14.8)
 const COACH := Vector3(-4,0,6)
-const ARRIVAL := Vector3(4.5,0.04,6.5)
+const ARRIVAL := Vector3(2.1,0.04,11.35)
 const ROOF := preload("res://game/jetpack/hangar_roof.gd")
 const HANGAR_FOOTPRINT := Rect2(-16,-.5,10,9)
 const FOLLOW_DISTANCE := 4.05
@@ -55,11 +59,24 @@ var celebration := CELEBRATE.new()
 var walker: CharacterBody3D
 var camera: Camera3D
 var gear: Node3D
+var _left_jet: Node3D
+var _right_jet: Node3D
 var carried_drone: Node3D
 var hud: CanvasLayer
+var instruments := FLIGHT_PANEL.instantiate() as VBoxContainer
+var bearing := BEARING.new()
+var circuit := CIRCUIT.new()
+var shadow := SHADOW.new()
+var _chime := AudioStreamPlayer.new()
+var _fuel_row := HBoxContainer.new()
+var _fuel_label := Label.new()
+var _fuel_fill := StyleBoxFlat.new()
+var _warning := false
+var _tilt := 0.0
+var _show_height := false
 var title: Label
 var hint: Label
-var descent: Label
+var guidance: Label
 var fuel: ProgressBar
 var act: Button
 var back: Button
@@ -106,6 +123,16 @@ func _ready() -> void:
 	var scope := SAVE.player_scope(get_tree(), OS.has_feature("web") and visit.get("town",false))
 	glider = SAVE.new(scope)
 	progress = SAVE.new(scope, "", "jetpack", COURSE.LABELS.size())
+	if OS.has_feature("web") and not visit.get("town",false):
+		# Standalone Skyhill has no shop. Loan the pack after training.
+		_own_pack = true
+		if visit.get("preview",false):
+			# Direct playtest only. Replaying completed lessons never writes
+			# a pass or an award to the real progression files.
+			glider.passed = SAVE.COMPLETE
+			glider.licensed = true
+			progress.passed = COURSE.LABELS.size()
+			progress.licensed = true
 	_build_world()
 	_build_walker()
 	if visit.get("fly_in",false) and _has_jetpack_license() and _own_pack:
@@ -115,7 +142,8 @@ func _ready() -> void:
 	_build_hud()
 	coach.setup(self,hud)
 	coach.actor.position = COACH
-	coach.actor.get_child(coach.actor.get_child_count()-1).text = "Jetpack Instructor"
+	coach.actor.rotation.y = atan2(ARRIVAL.x-COACH.x,ARRIVAL.z-COACH.z)
+	coach.sign.text = "Jetpack Instructor"
 	pad.follow_connected()
 	Input.joy_connection_changed.connect(_pad_connection)
 	if not glider.licensed:
@@ -137,42 +165,43 @@ func _exit_tree() -> void:
 	if _document != null and _visibility_callback != null:
 		_document.removeEventListener("visibilitychange",_visibility_callback)
 
+@onready var _rotors := $Turbines.get_children()
+
+func _process(delta: float) -> void:
+	if _hidden or _blocked: return
+	for rotor: Node3D in _rotors:
+		rotor.rotate_object_local(Vector3.BACK,delta*.53)
+
 func _build_world() -> void:
-	var world := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#8dbdcc")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#eaf2dc")
-	env.ambient_light_energy = .75
-	env.fog_enabled = true
-	env.fog_light_color = Color("#abc8d0")
-	env.fog_density = .006
-	world.environment = env
-	add_child(world)
-	var sun := DirectionalLight3D.new()
-	add_child(sun)
-	sun.rotation_degrees = Vector3(-53,-32,0)
-	sun.shadow_enabled = true
-	ART.terrain(self,COURSE.MAIN,false)
-	ART.terrain(self,COURSE.REMOTE,true)
+	for bounds: Rect2 in [COURSE.MAIN, COURSE.REMOTE]:
+		var p := bounds.get_center()
+		ART.collider(self, Vector3(p.x,-.22,p.y), Vector3(bounds.size.x,.44,bounds.size.y))
 	ART.hangar(self,ROOF.CENTER)
 	ROOF.add_collider(self)
-	for z: float in [-20.3,-32.8]:
-		ART.model(self,ART.THRESHOLD,Vector3(0,0,z))
-	for p: Vector3 in [Vector3(-28,-10,-17),Vector3(30,-9,-29),Vector3(-47,-19,-52),Vector3(46,-17,-65),Vector3(21,-16,-76)]:
-		var crag := ART.model(self,ART.CRAG,p)
-		crag.scale = Vector3(1.4,1.8,1.5)
-		crag.rotation.y = p.z*.037
-	for p: Vector3 in [Vector3(-14,0,-19),Vector3(13,0,-17),Vector3(-13,0,-49),Vector3(12,0,-46),Vector3(13,0,-4),Vector3(-14,0,-14)]:
-		var tree := ART.model(self,ART.TREE,p)
-		tree.scale = Vector3.ONE*(.73 + fposmod(p.z*.133,.45))
-		tree.rotation.y = p.x*.31
-	for point: Vector3 in [COURSE.HOME,COURSE.PAD_A,COURSE.PAD_B,COURSE.DISTANT]:
-		ART.pad(self,point,2.3)
 	ride.setup(self,STATION,Vector3(17,-6,15),"TO SKYHILL PARK","SKYHILL PARK")
 	markers = Node3D.new()
 	add_child(markers)
+	add_child(circuit)
+	add_child(shadow)
+	add_child(_chime)
+	_chime.volume_db = -15.0
+	if DisplayServer.get_name() != "headless":
+		_chime.stream = _make_chime()
+
+func _make_chime() -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.mix_rate = 22050
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	var pcm := PackedByteArray()
+	for i in int(clip.mix_rate*.38):
+		var t := float(i)/clip.mix_rate
+		var note := sin(TAU*660*t)*exp(-11*t)
+		if t > .09: note += sin(TAU*990*(t-.09))*exp(-14*(t-.09))
+		var value := int(note*18000.0)
+		pcm.append(value & 255)
+		pcm.append((value >> 8) & 255)
+	clip.data = pcm
+	return clip
 
 func _build_walker() -> void:
 	for origin: Vector3 in [ARRIVAL,COURSE.HOME]:
@@ -180,7 +209,7 @@ func _build_walker() -> void:
 		marker.name = "Arrival" if origin == ARRIVAL else "GliderMount"
 		marker.position = origin
 		if origin == ARRIVAL:
-			var toward := COACH - ARRIVAL
+			var toward := COACH + Vector3(1,0,-.9) - ARRIVAL
 			marker.rotation.y = atan2(toward.x,toward.z)
 		add_child(marker)
 	walker = DECK_WALK.new()
@@ -202,48 +231,56 @@ func _build_walker() -> void:
 	air_legs.bind(body)
 	impact_ragdoll.bind(body)
 	gear = ART.worn_pack(body)
+	_left_jet = gear.get_node("ExhaustL")
+	_right_jet = gear.get_node("ExhaustR")
 	carried_drone = ART.model(gear,ART.DRONE,Vector3(.42,.92,.16))
 	carried_drone.scale = Vector3.ONE*.55
 	carried_drone.hide()
 	gear.visible = _has_jetpack_license() and _own_pack
 	camera = Camera3D.new()
 	camera.fov = 63.0
-	camera.far = 170.0
+	camera.far = 300.0
 	add_child(camera)
 	camera.make_current()
 
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
 	add_child(hud)
-	var column := VBoxContainer.new()
-	hud.add_child(column)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	column.offset_left = 16
-	column.offset_right = -16
-	column.offset_top = 12
-	title = Label.new()
-	title.add_theme_font_size_override("font_size",22)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style_label(title)
-	column.add_child(title)
-	hint = Label.new()
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_style_label(hint)
-	column.add_child(hint)
+	hud.add_child(instruments)
+	title = instruments.get_node("Header/Title")
+	hint = instruments.get_node("Instructions")
+	guidance = instruments.get_node("GoalStatus")
+	guidance.add_theme_color_override("font_color",Color("#bcebe6"))
+	hud.add_child(bearing)
+	bearing.hide()
+	instruments.add_child(_fuel_row)
+	_fuel_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fuel_row.add_theme_constant_override("separation",10)
+	_fuel_label.custom_minimum_size.x = 92
+	_fuel_row.add_child(_fuel_label)
 	fuel = ProgressBar.new()
-	fuel.custom_minimum_size = Vector2(192,20)
-	fuel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	fuel.step = .1
-	column.add_child(fuel)
-	descent = Label.new()
-	descent.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style_label(descent)
-	column.add_child(descent)
+	fuel.show_percentage = false
+	fuel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fuel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fuel.custom_minimum_size.y = 10
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#29545f")
+	for style in [track, _fuel_fill]: style.set_corner_radius_all(5)
+	fuel.add_theme_stylebox_override("background",track)
+	fuel.add_theme_stylebox_override("fill",_fuel_fill)
+	fuel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fuel_row.add_child(fuel)
 	act = _button(Vector2(.5,1),Vector2(-105,-64),Vector2(210,48),"Interact",_interact)
 	back = _button(Vector2(1,1),Vector2(-126,-126),Vector2(114,44),"Skyhill",_back)
 	boost_button = _button(Vector2(1,1),Vector2(-104,-64),Vector2(92,48),"Boost",Callable())
+	var boost_style := StyleBoxFlat.new()
+	boost_style.bg_color = Color("#ffbf45")
+	boost_style.border_color = Color("#bd6729")
+	boost_style.border_width_bottom = 4
+	boost_style.set_corner_radius_all(18)
+	for state in ["normal","hover","pressed"]:
+		boost_button.add_theme_stylebox_override(state,boost_style)
+		boost_button.add_theme_color_override("font_"+state+"_color" if state != "normal" else "font_color",ART.INK)
 	boost_button.button_down.connect(func(): _touch_boost = not _blocked and not _hidden and not coach.panel.visible)
 	boost_button.button_up.connect(func(): _touch_boost = false)
 	stick = STICK.new()
@@ -262,17 +299,17 @@ func _fit_touch_camera() -> void:
 	var width := get_viewport().get_visible_rect().size.x
 	stick.fit_hud(width,1.0)
 	look_stick.fit_hud(width,1.0)
-	var above := look_stick.offset_top - 12.0
-	boost_button.offset_top = above - 48.0 if _touch_seen else -64.0
-	boost_button.offset_bottom = boost_button.offset_top + 48.0
-	back.offset_top = above - 101.0 if _touch_seen else -126.0
-	back.offset_bottom = back.offset_top + 44.0
-
-func _style_label(label: Label) -> void:
-	label.add_theme_color_override("font_color",Color("#fff2cd"))
-	label.add_theme_color_override("font_outline_color",ART.INK)
-	label.add_theme_constant_override("outline_size",7)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not _touch_seen: return
+	# Keep Boost in the same spot after takeoff when Look disappears.
+	var small := get_window().size.x < 850
+	var above := look_stick.offset_top - 16.0
+	boost_button.offset_left = -180 if small else -148
+	boost_button.offset_top = above - (86.0 if small else 66.0)
+	boost_button.offset_bottom = above
+	boost_button.add_theme_font_size_override("font_size",26 if small else 21)
+	back.offset_top = boost_button.offset_top - (86.0 if small else 65.0)
+	back.offset_bottom = boost_button.offset_top - 18.0
+	back.add_theme_font_size_override("font_size",21 if small else 16)
 
 func _button(anchor: Vector2, offset: Vector2, dimensions: Vector2, copy: String, callback: Callable) -> Button:
 	var button := Button.new()
@@ -467,6 +504,7 @@ func _physics_process(delta: float) -> void:
 	_landing_notice = maxf(0.0,_landing_notice-delta)
 	if _blocked or _hidden:
 		return
+	if mode in [Mode.GLIDE,Mode.RIDING]: shadow.hide()
 	if mode == Mode.GLIDE:
 		_step_wing(delta)
 		return
@@ -478,6 +516,7 @@ func _physics_process(delta: float) -> void:
 			_return_to_park()
 		return
 	if celebration.active:
+		shadow.follow(walker.global_position)
 		celebration.step(delta,camera)
 		if not celebration.active: _license_dialogue()
 		return
@@ -503,7 +542,17 @@ func _physics_process(delta: float) -> void:
 			mode = Mode.FLY
 			_lock_flight_camera()
 		if mode == Mode.FLY:
+			var previous_stage := course.stage
+			var had_drone := course.collected
 			course.step(delta,steer,burn)
+			if course.lesson < 0:
+				if circuit.update_flight(course.position,_follow_yaw,course.passed):
+					_sound_star(circuit.count)
+				if course.finished:
+					circuit.hide()
+					if course.passed: _landing_notice = 2.6
+			elif course.stage > previous_stage or course.collected != had_drone:
+				_sound_star(course.stage)
 			carried_drone.visible = course.collected
 			walker.global_position = course.position
 			_turn_pilot(Vector2(course.velocity.x,course.velocity.z),delta)
@@ -528,9 +577,15 @@ func _physics_process(delta: float) -> void:
 				_clear_controls()
 				_thrust_visual(false)
 	_wing_option = _find_wing_launch() if mode == Mode.WALK and not coach.panel.visible else {}
+	shadow.follow(walker.global_position)
 	_sync_markers()
 	_camera(delta)
 	_refresh()
+
+func _sound_star(step: int) -> void:
+	if _chime.stream != null:
+		_chime.pitch_scale = 1.0 + step*.12
+		_chime.play()
 
 func _near(point: Vector3, distance: float) -> bool:
 	return walker.global_position.distance_to(point) <= distance
@@ -579,6 +634,15 @@ func _camera(delta: float, snap := false) -> void:
 	var forward := Vector3.BACK.rotated(Vector3.UP,_follow_yaw)
 	var pivot := _camera_anchor + Vector3.UP*1.42
 	var boom := (-forward*FOLLOW_DISTANCE + Vector3.UP*(.82+(_camera_height-1.20)*1.8)).rotated(forward.cross(Vector3.UP),_camera_pitch)
+	# Keep the same horizontal steering distance. Rise above the pilot on
+	# approach so the landing spot stays in view during the braking pulse.
+	var aim := 0.0
+	if mode == Mode.FLY:
+		var clearance := maxf(0.0,course.position.y - maxf(0.0,ROOF.height_at(feet)))
+		aim = 1.25*smoothstep(0.0,10.0,clearance)
+		aim += 2.3*smoothstep(0.0,2.0,clearance)*smoothstep(1.0,6.0,-course.velocity.y)
+	_tilt = aim if snap else lerpf(_tilt,aim,1.0-exp(-4.0*delta))
+	boom.y += _tilt
 	var query := PhysicsRayQueryParameters3D.create(pivot,pivot+boom,1,[walker.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var clear := 1.0 if hit.is_empty() else clampf((pivot.distance_to(hit.position)-.22)/boom.length(),0.0,1.0)
@@ -608,10 +672,14 @@ func _back() -> void:
 		_finish_wing(_wing_origin)
 	elif mode in [Mode.READY,Mode.FLY]:
 		air_legs.reset()
-		course.fail("Practice makes progress. Ready to try again?")
+		_thrust_visual(false)
+		carried_drone.hide()
+		circuit.hide()
+		course.fail("Flight stopped. Ready to try again?")
 		mode = Mode.RESULT
 		_result_left = .4
 		_clear_controls()
+		_refresh()
 	elif _near(STATION,3.0):
 		_go_back()
 
@@ -704,7 +772,7 @@ func _license_dialogue() -> void:
 		gear.hide()
 		_open("You earned your jetpack license! Return the training pack and buy your own at the General Store. Bring it here to fly or replay a test.",[["Got it",_dismiss]])
 		return
-	_open("You earned your jetpack license! Keep your pack on and boost from open ground whenever you like.",[["Go fly",_dismiss],["Replay a test",_replay]])
+	_open("Try the Star Circuit! Fly through all three stars in any order, then land gently. You can land between stars to refuel.",[["Go fly",_dismiss],["Replay a test",_replay]])
 
 func _open(copy: String, choices: Array) -> void:
 	_dialog_pad.reset(pad.left_axes())
@@ -727,12 +795,17 @@ func _can_free_launch() -> bool:
 	return _has_jetpack_license() and _own_pack and walker.is_on_floor() and (on_roof or (COURSE.platform(feet) and not HANGAR_FOOTPRINT.has_point(COURSE.flat(feet)) and not _near(STATION,3.5)))
 
 func _thrust_visual(burning: bool) -> void:
-	for jet in gear.get_children():
-		if jet.name.begins_with("Exhaust"): jet.visible = burning
+	for jet in [_left_jet, _right_jet]:
+		jet.visible = burning
+		if burning:
+			jet.scale.y = 1.0 + .10*sin(Engine.get_physics_frames()*.91)
+			jet.position.y = .48 - .36*jet.scale.y
 
 func _launch_free() -> void:
 	walker.hold_neutral_pose()
 	course.begin(-1,walker.global_position)
+	_landing_notice = 0.0
+	circuit.launch()
 	mode = Mode.FLY
 	gear.show()
 	_lock_flight_camera()
@@ -745,8 +818,10 @@ func _prepare(index: int) -> void:
 	impact_ragdoll.reset()
 	walker.hold_neutral_pose()
 	course.begin(index)
+	_landing_notice = 0.0
 	mode = Mode.READY
 	walker.global_position = COURSE.HOME
+	walker.reset_physics_interpolation()
 	walker.velocity = Vector3.ZERO
 	walker.body.rotation = Vector3(0,PI,0)
 	walker.body.position = Vector3.ZERO
@@ -770,6 +845,7 @@ func _after_result() -> void:
 	walker.body.rotation = Vector3.ZERO
 	walker.set_walking(true)
 	walker.global_position = COACH + Vector3(2,.04,1)
+	walker.reset_physics_interpolation()
 	gear.visible = _has_jetpack_license() and _own_pack
 	carried_drone.hide()
 	_thrust_visual(false)
@@ -798,6 +874,7 @@ func _award() -> void:
 	gear.show()
 	_dismiss()
 	celebration.start(walker,camera,hud,"SKYHILL\nJETPACK LICENSE","Jetpack license earned!")
+	_refresh()
 	if not celebration.active: _license_dialogue()
 
 func _go_back() -> void:
@@ -819,7 +896,8 @@ func _return_to_park() -> void:
 		_open("The cable car could not reach Skyhill.",[["Try again",_go_back]])
 
 func _sync_markers() -> void:
-	var key := "%d:%d:%d:%s" % [mode,course.lesson,course.stage,course.collected]
+	var goal_changed := course.collected or (course.lesson == 0 and course.peak >= 2.0)
+	var key := "%d:%d:%d:%s" % [mode,course.lesson,course.stage,goal_changed]
 	if key == _marker_code:
 		return
 	_marker_code = key
@@ -830,8 +908,9 @@ func _sync_markers() -> void:
 		return
 	match course.lesson:
 		0:
-			ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS,"BULLSEYE")
-			ART.marker(markers,Vector3(0,2.15,0),.75,"RISE ABOVE")
+			if course.peak < 2.0:
+				ART.marker(markers,Vector3(0,2.08,0),1.12)
+			else: ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS)
 		1:
 			if course.stage == 0:
 				var mid := COURSE.HOVER + Vector3.UP*.75
@@ -842,62 +921,154 @@ func _sync_markers() -> void:
 					for s: float in [-1.9,1.9]:
 						ART.span(markers,mid+Vector3(-1.9,y,s),mid+Vector3(1.9,y,s),.035,ART.ICE)
 						ART.span(markers,mid+Vector3(s,y,-1.9),mid+Vector3(s,y,1.9),.035,ART.ICE)
-				ART.words(markers,mid+Vector3.UP*1.8,"HOLD YOUR HOVER",.012)
-			else: ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS,"BULLSEYE")
+			else: ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS)
 		2:
-			ART.marker(markers,COURSE.PAD_A if course.stage == 0 else COURSE.PAD_B,COURSE.PAD_HOP_RADIUS,"PAD A" if course.stage == 0 else "PAD B")
-		3: ART.marker(markers,COURSE.DISTANT,COURSE.LAND_RADIUS,"FAR PAD")
+			ART.marker(markers,COURSE.PAD_A if course.stage == 0 else COURSE.PAD_B,COURSE.PAD_HOP_RADIUS)
+		3: ART.marker(markers,COURSE.DISTANT,COURSE.LAND_RADIUS)
 		4:
-			if course.stage < COURSE.GATES.size(): ART.marker(markers,COURSE.GATES[course.stage],2.20,"GATE %d / 3" % (course.stage+1),true)
-			else: ART.marker(markers,COURSE.DISTANT,COURSE.LAND_RADIUS,"FINISH PAD")
+			if course.stage < COURSE.GATES.size(): ART.marker(markers,COURSE.GATES[course.stage],2.20,true)
+			else: ART.marker(markers,COURSE.DISTANT,COURSE.LAND_RADIUS)
 		5:
 			if not course.collected:
 				var drone := COURSE.DRONE + Vector3.UP*.75
 				ART.model(markers,ART.DRONE,drone)
-				ART.words(markers,drone+Vector3.UP*.80,"HOVER TO RESCUE",.013)
-			else: ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS,"BRING DRONE HOME")
+				ART.marker(markers,drone-Vector3.UP*1.65,2.25)
+			else: ART.marker(markers,COURSE.HOME,COURSE.LAND_RADIUS)
 
 func _refresh() -> void:
 	if not is_instance_valid(title): return
 	var dialogue := coach.panel != null and coach.panel.visible
 	var flying := mode in [Mode.READY,Mode.FLY]
-	act.visible = not dialogue and mode == Mode.WALK and (_near(COACH,2.6) or (glider.licensed and not progress.licensed and _near(COURSE.HOME,2.2)) or _near(STATION,3.0) or not _wing_option.is_empty())
-	act.text = "Cable car to Skyhill" if _near(STATION,3.0) else ("Talk to instructor" if _near(COACH,2.6) else ("Launch hang glider" if not _wing_option.is_empty() else "Use jetpack"))
-	if pad.device >= 0: act.text += " [X]"
+	act.visible = not dialogue and not celebration.active and mode == Mode.WALK and (_near(COACH,2.6) or (glider.licensed and not progress.licensed and _near(COURSE.HOME,2.2)) or _near(STATION,3.0) or not _wing_option.is_empty())
+	if act.visible:
+		if _near(STATION,3.0): act.text = "Ride to Skyhill"
+		elif _near(COACH,2.6): act.text = "Talk to instructor"
+		elif not _wing_option.is_empty(): act.text = "Launch glider"
+		else: act.text = "Training info"
+		if pad.device >= 0: act.text += " (X)"
+		elif not _touch_seen: act.text += " (E)"
 	back.visible = not dialogue and (flying or mode == Mode.GLIDE)
-	back.text = "Stop [B]" if pad.device >= 0 else "Stop [Esc]"
+	back.text = "Stop (B)" if pad.device >= 0 else ("Stop" if _touch_seen else "Stop (Esc)")
 	stick.visible = _touch_seen and not dialogue and mode in [Mode.WALK,Mode.FLY,Mode.READY,Mode.GLIDE] and not celebration.active
 	look_stick.visible = stick.visible and _can_look()
-	boost_button.visible = not dialogue and (flying or mode == Mode.WALK and _can_free_launch()) and _touch_seen
-	fuel.visible = flying
-	fuel.value = course.fuel*100.0
-	descent.visible = mode == Mode.FLY and course.velocity.y < -1.0
-	var braking := course.needs_landing_brake()
+	boost_button.visible = not dialogue and not celebration.active and (flying or mode == Mode.WALK and _can_free_launch()) and _touch_seen
+	instruments.visible = not dialogue and not celebration.active
+	if not instruments.visible or not flying or (course.lesson == 0 and course.peak < 2.0): bearing.hide()
+	if not instruments.visible: return
+	_fuel_row.visible = flying
+	if not flying: guidance.hide()
 	var boost := "A" if pad.device >= 0 else ("Boost" if _touch_seen else "Space")
-	descent.add_theme_color_override("font_color",Color("#ffd377") if braking else Color("#d3f4eb"))
-	descent.text = ("Brake! Pulse " + boost + " before touchdown   |   " if braking else "") + "Descent %.1f m/s" % -course.velocity.y
-	title.text = "Jetpack Academy   |   %d / 6 passed" % progress.passed
-	if mode == Mode.GLIDE:
-		title.text = "Hang Glider: Free Flight"
-		hint.text = "Steer and pitch with the stick or WASD. Choose a level landing spot."
-	elif mode == Mode.RIDING:
-		hint.text = "Riding back to Skyhill..."
-	elif dialogue or celebration.active:
-		hint.text = ""
-	elif mode == Mode.WALK and _landing_notice > 0.0:
-		hint.text = "Hard landing! Try a short boost to brake next time."
-	elif mode == Mode.WALK:
-		hint.text = "Talk to the Jetpack Instructor. The cable car is your way back." if not progress.licensed else ("Hold " + boost + " to take off." if _can_free_launch() else ("Walk to open ground to take off." if _own_pack else "Buy your own jetpack at the General Store."))
-	elif mode == Mode.RESULT:
-		hint.text = course.result
+	if flying:
+		_flight_hints(boost)
 	else:
-		title.text = ("Free Flight" if course.lesson < 0 else COURSE.LABELS[course.lesson])+"   |   Fuel %d%%" % roundi(course.fuel*100.0)
-		hint.text = ("Move: Left Stick   |   Hold A to boost" if pad.device >= 0 else ("Move: Stick   |   Hold Boost" if _touch_seen else "Move: WASD / arrows   |   Hold Space to boost")) if mode == Mode.READY or course.lesson < 0 else COURSE.TIPS[course.lesson]
-		if mode == Mode.FLY and course.lesson == 1:
-			hint.text = "Hover %.1f / 3.0 s" % minf(3.0,course.hold_time) if course.stage == 0 else "Hover complete! Land on the bullseye."
-		elif mode == Mode.FLY and course.lesson == 2 and course.stage == 1:
-			hint.text = "Pad A cleared! Take off again and land on Pad B."
-		elif mode == Mode.FLY and course.lesson == 5 and not course.collected:
-			hint.text = "Hover at the drone: %.1f / 2.0 s" % minf(2.0,course.hold_time)
-		elif mode == Mode.FLY and course.lesson == 5:
-			hint.text = "Drone rescued! Bring it back to the bullseye."
+		var heading := "Hang glider" if mode == Mode.GLIDE else "Jetpack Academy"
+		if mode == Mode.WALK and not progress.licensed:
+			heading += "   ·   %d / 6" % progress.passed
+		_set_heading(heading,false)
+		match mode:
+			Mode.GLIDE: hint.text = "Steer and pitch to find a level landing."
+			Mode.RIDING: hint.text = "Riding back to Skyhill…"
+			Mode.RESULT: hint.text = course.result
+			Mode.WALK: _walk_hints(boost)
+
+func _set_heading(heading: String, airborne: bool) -> void:
+	if title.text != heading or airborne != _show_height:
+		_show_height = airborne
+		instruments.set_phase(heading,airborne)
+
+func _walk_hints(boost: String) -> void:
+	if _landing_notice > 0.0:
+		if course.hard_landing:
+			hint.text = "Hard landing! Tap " + boost + " to slow down."
+		elif circuit.complete:
+			hint.text = "Star Circuit complete! All three stars."
+		else:
+			hint.text = "Nice landing! Ready to fly again."
+	elif _near(STATION,3.0):
+		hint.text = "Ride the cable car back to Skyhill."
+	elif not progress.licensed:
+		hint.text = "Talk to the instructor on the orange circle."
+	elif not _own_pack:
+		hint.text = "Pick up a jetpack at the General Store."
+	elif _near(COACH,2.6):
+		hint.text = "Talk to the instructor to replay a test."
+	elif _can_free_launch():
+		hint.text = "Hold " + boost + " to fly. Find all three stars!"
+	else:
+		hint.text = "Walk to open ground to take off."
+
+func _flight_hints(boost: String) -> void:
+	var i := course.lesson
+	_set_heading("Free flight" if i < 0 else COURSE.LABELS[i],course.airborne)
+	var braking := course.needs_landing_brake()
+	if course.airborne: instruments.set_reading(course.position.y,course.velocity.y,braking)
+	var percent := roundi(course.fuel*100.0)
+	if fuel.value != percent or _fuel_label.text.is_empty():
+		fuel.value = percent
+		_fuel_fill.bg_color = Color("#ffb15e") if percent < 22 else Color("#64eac5")
+		_fuel_label.text = "Fuel  %d%%" % percent
+	hint.text = _objective(i)
+	if mode == Mode.READY:
+		var steer := "Left stick" if pad.device >= 0 else ("Stick" if _touch_seen else "WASD")
+		guidance.text = "Hold %s to rise   •   %s to move" % [boost,steer]
+	elif braking:
+		guidance.text = "Brake! Tap " + boost + " to slow down."
+	elif course.in_crosswind():
+		guidance.text = "Crosswind blowing right →"
+	elif course.velocity.y < -1.0:
+		guidance.text = "Descending  %.1f m/s" % -course.velocity.y
+	else:
+		guidance.hide()
+		return
+	guidance.visible = true
+	if braking != _warning:
+		_warning = braking
+		guidance.add_theme_color_override("font_color",Color("#ffc06f") if braking else Color("#bcebe6"))
+
+func _aim(name_tag: String, point: Vector3, radius := COURSE.LAND_RADIUS) -> void:
+	bearing.point_to(name_tag,point-course.position,_follow_yaw,radius)
+
+func _objective(i: int) -> String:
+	match i:
+		-1:
+			if circuit.nearest >= 0:
+				var star: Vector3 = CIRCUIT.TARGETS[circuit.nearest]
+				_aim("Star",star,CIRCUIT.RADIUS)
+				return "Stars  %d / 3   •   Fly at %d m for the next star." % [circuit.count,roundi(star.y-.8)]
+			bearing.hide()
+			return "All three stars! Land gently to finish." if circuit.count == 3 else "Fly through the three stars."
+		0:
+			if course.peak < 2.0: return "Rise to 2 m above the orange pad."
+			_aim("Home",COURSE.HOME)
+			return "Release to descend. Land on the star."
+		1:
+			if course.stage == 0:
+				_aim("Hover",COURSE.HOVER,1.9)
+				return "Stay in the box at 4 m   •   %.1f / 3 s" % course.hold_time
+			_aim("Home",COURSE.HOME)
+			return "Hover complete! Land on the star."
+		2:
+			if course.stage == 0:
+				_aim("Pad A",COURSE.PAD_A,COURSE.PAD_HOP_RADIUS)
+				return "Land on the blue pad first."
+			_aim("Pad B",COURSE.PAD_B,COURSE.PAD_HOP_RADIUS)
+			return "Pad A cleared! Hop to the yellow pad."
+		3:
+			_aim("Far pad",COURSE.DISTANT)
+			return "Cross the gap. Land with 15% fuel left."
+		4:
+			if course.stage < COURSE.GATES.size():
+				var gate: Vector3 = COURSE.GATES[course.stage]
+				_aim("Gate %d" % (course.stage+1),gate,2.2)
+				if course.position.z < gate.z:
+					return "Loop back and fly through the gate."
+				return "Gate %d of 3   •   Aim for %d m" % [course.stage+1,roundi(gate.y-.72)]
+			_aim("Far pad",COURSE.DISTANT)
+			return "All gates cleared! Land on the far pad."
+		5:
+			if not course.collected:
+				_aim("Drone",COURSE.DRONE,2.25)
+				return "Hover by the drone at 6 m   •   %.1f / 2 s" % course.hold_time
+			_aim("Home",COURSE.HOME)
+			return "Drone aboard! Get home with 10% fuel."
+	return ""

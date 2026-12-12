@@ -190,6 +190,11 @@ func _ready() -> void:
 		walker.reset_physics_interpolation()
 		camera.reset_physics_interpolation()
 		ACADEMY_RIDE.reveal(self)
+	elif OS.has_feature("web") and not _town_visit:
+		# Only a fresh standalone visit can deep-link to the Academy. Let
+		# the return cable car dock here even with the same query string.
+		if JavaScriptBridge.eval("new URLSearchParams(location.search).get('area') === 'academy'", true):
+			_enter_academy.call_deferred(false,true)
 	if _town_visit:
 		_presence = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 		if is_instance_valid(_presence):
@@ -540,11 +545,11 @@ func _on_fly_in_pad() -> bool:
 	var at := _academy_pad.to_local(walker.global_position)
 	return absf(at.y) < .45 and absf(at.x) < 1.82 and absf(at.z) < 1.02
 
-func _enter_academy(fly_in: bool) -> void:
+func _enter_academy(fly_in: bool, preview := false) -> void:
 	if _crossing_academy: return
 	_crossing_academy = true
 	var tree := get_tree()
-	tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"style":_style,"town":_town_visit,"cable_car":not fly_in,"fly_in":fly_in})
+	tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"style":_style,"town":_town_visit,"cable_car":not fly_in and not preview,"fly_in":fly_in,"preview":preview})
 	if tree.change_scene_to_packed(ACADEMY_SCENE) != OK:
 		tree.remove_meta(ACADEMY_VISIT)
 		_crossing_academy = false

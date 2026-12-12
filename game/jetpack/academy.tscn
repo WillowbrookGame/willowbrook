@@ -1,6 +1,61 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/jetpack/academy.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/jetpack/art/academy-grounds.glb" id="grounds"]
+[ext_resource type="PackedScene" path="res://game/jetpack/art/academy-skyline.glb" id="horizon"]
+[ext_resource type="PackedScene" path="res://game/jetpack/art/academy-rotor.glb" id="rotor"]
+
+[sub_resource type="ProceduralSkyMaterial" id="Alpine"]
+sky_top_color = Color(0.065, 0.385, 0.81, 1)
+sky_horizon_color = Color(0.74, 0.93, 1, 1)
+ground_bottom_color = Color(0.25, 0.61, 0.73, 1)
+ground_horizon_color = Color(0.61, 0.83, 0.92, 1)
+
+[sub_resource type="Sky" id="HighSky"]
+sky_material = SubResource("Alpine")
+
+[sub_resource type="Environment" id="Range"]
+background_mode = 2
+sky = SubResource("HighSky")
+ambient_light_source = 2
+ambient_light_color = Color(0.89, 0.93, 1, 1)
+ambient_light_energy = 0.68
+fog_enabled = true
+fog_light_color = Color(0.68, 0.83, 0.92, 1)
+fog_density = 0.0039
+fog_sky_affect = 0.14
 
 [node name="JetpackAcademy" type="Node3D"]
 script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Range")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-49, -34, 0)
+light_energy = 0.76
+
+[node name="Grounds" parent="." instance=ExtResource("grounds")]
+
+[node name="Summits" parent="." instance=ExtResource("horizon")]
+
+[node name="Turbines" type="Node3D" parent="."]
+
+[node name="East" parent="Turbines" instance=ExtResource("rotor")]
+position = Vector3(36, 17, -12.1)
+rotation_degrees = Vector3(0, -32, 10)
+
+[node name="EastRidge" parent="Turbines" instance=ExtResource("rotor")]
+position = Vector3(43, 11.01, -28.3)
+rotation_degrees = Vector3(0, -32, 60)
+scale = Vector3(0.77, 0.77, 0.77)
+
+[node name="West" parent="Turbines" instance=ExtResource("rotor")]
+position = Vector3(-36, 14.05, -53.25)
+rotation_degrees = Vector3(0, 32, 34)
+scale = Vector3(0.85, 0.85, 0.85)
+
+[node name="WestRidge" parent="Turbines" instance=ExtResource("rotor")]
+position = Vector3(-43, 8.58, -34.4)
+rotation_degrees = Vector3(0, 32, 76)
+scale = Vector3(0.66, 0.66, 0.66)
