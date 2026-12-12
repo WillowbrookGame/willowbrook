@@ -43,6 +43,17 @@ func _run() -> void:
 	var first_pos: Vector3 = treasures.items[0].base
 	if not _require(absf(first_pos.x - reef.spawn_position.x) <= 3.2 and first_pos.z < reef.spawn_position.z and reef.spawn_position.distance_to(first_pos) < 8.0 and reef.art.landmark(first_pos) == "Sunbeam Shallows", "First treasure should be in plain sight ahead of entry"):
 		return
+	# Sweep the camera past a pearl without changing its discovery state.
+	var pearl: Node3D = treasures.items[0].node
+	var origin: Vector3 = reef.camera.position
+	reef.camera.position = reef.diver.position.lerp(pearl.position, 1.5)
+	treasures.check_diver(reef.diver.position, reef.camera)
+	if not _require(pearl.scale.x < .1 and treasures.found_count == 0, "Nearby pearl should clear the camera sightline"):
+		return
+	reef.camera.position = origin
+	treasures.check_diver(reef.diver.position, reef.camera)
+	if not _require(is_equal_approx(pearl.scale.x, 1.0), "Pearl should be full size again after orbit"):
+		return
 	# Free swimmers see no treasure clutter before collecting one.
 	await physics_frame
 	if not _require(not reef.activity_counts.visible and not reef.treasure_banner.visible, "Treasure HUD should stay hidden until first discovery"):
@@ -69,5 +80,7 @@ func _run() -> void:
 		return
 	if hint.visible and not _require(banner_rect.position.y >= hint.get_global_rect().end.y, "Discovery banner overlaps SwimHint: banner=%s hint=%s" % [banner_rect, hint.get_global_rect()]):
 		return
+	unload_current_scene()
+	for i in 12: await physics_frame
 	print("PASS: 6 Sunken Reef Treasures across all 5 zones, plain-sight entry pickup, no double-count, and clean HUD")
 	quit()

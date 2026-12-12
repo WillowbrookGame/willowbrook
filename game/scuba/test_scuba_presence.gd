@@ -69,19 +69,22 @@ func _layout_and_schema() -> void:
 
 
 func _check_hud(stars: Control) -> void:
-	for size in [Vector2i(360,640),Vector2i(640,360),Vector2i(1024,768)]:
+	for size in [Vector2i(320,568),Vector2i(360,640),Vector2i(640,360),Vector2i(1024,768)]:
 		root.size=size
 		await process_frame
+		var hint: Label = reef.hud.get_node("SwimHint")
+		if hint.visible:
+			_check(root.get_visible_rect().encloses(hint.get_global_rect()), "Swim controls clipped at %s" % size)
 		reef._layout(true)
 		await process_frame
 		var box := root.get_visible_rect()
-		var controls: Array[Control]=[reef.photo_button,reef.book_button,reef.depth,reef.activity_counts,reef.hud.get_node("SwimHint"),reef.back,reef.rise,reef.sink,reef.move_stick,reef.look_stick]
+		var controls: Array[Control]=[reef.photo_button,reef.book_button,reef.sonar_button,reef.depth,reef.activity_counts,reef.hud.get_node("SwimHint"),reef.back,reef.rise,reef.sink,reef.move_stick,reef.look_stick]
 		if stars!=null: controls.append(stars)
 		for node in reef.hud.get_children():
 			if node is Button and node.text in ["Multiplayer (M)","Account"]: controls.append(node)
-		for action: Control in [reef.photo_button,reef.book_button]:
+		for action: Control in [reef.photo_button,reef.book_button,reef.sonar_button]:
 			var rect:=action.get_global_rect()
-			_check(box.encloses(rect),"Photo/Book stay on-screen at %s: %s" % [size,rect])
+			_check(box.encloses(rect),"%s stays on-screen at %s: %s" % [action.text,size,rect])
 			for other: Control in controls:
 				if other!=action and other.visible:
 					_check(not rect.intersects(other.get_global_rect()),"%s overlaps %s at %s" % [action.name,other.name,size])

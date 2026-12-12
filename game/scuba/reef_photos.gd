@@ -145,7 +145,7 @@ static func capture_in_view(camera: Camera3D, art: Node3D, discovered: Array[Str
 		var pos := node.global_position
 		var offset := pos - origin
 		var dist := offset.length()
-		if dist < 0.25 or dist > MAX_PHOTO_DISTANCE:
+		if dist < 1.4 or dist > MAX_PHOTO_DISTANCE or not camera.is_position_in_frustum(pos):
 			continue
 		var dot := forward.dot(offset / dist)
 		if dot < MIN_VIEW_DOT:

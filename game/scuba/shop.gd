@@ -74,6 +74,22 @@ func interact() -> bool:
 func is_modal_open() -> bool:
 	return is_instance_valid(_panel) or is_instance_valid(_trip) or (is_instance_valid(_book) and _book.visible)
 
+func _input(event: InputEvent) -> void:
+	# The room's world controls consume A before normal UI dispatch.
+	if not (event is InputEventJoypadButton and event.pressed and is_modal_open()):
+		return
+	var modal := _trip if is_instance_valid(_trip) else (_book if is_instance_valid(_book) else _panel)
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused != null and not modal.is_ancestor_of(focused):
+		return
+	if event.button_index == JOY_BUTTON_B:
+		get_viewport().set_input_as_handled()
+		close_modal()
+	elif event.button_index == JOY_BUTTON_A and focused is Button and focused.is_visible_in_tree() and not focused.disabled:
+		get_viewport().set_input_as_handled()
+		focused.pressed.emit()
+
+
 func close_modal() -> void:
 	if is_instance_valid(_trip):
 		_trip.cancel()

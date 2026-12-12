@@ -18,10 +18,14 @@ var _reset_timer := 0.0
 var _last_diver_pos := Vector3.ZERO
 var _has_last_pos := false
 
-static var _hoop_mesh: TorusMesh
+const HOOP = preload("res://game/scuba/reef_kit/melody-ring.glb")
+const RING_SHADER = preload("res://game/scuba/melody_ring.gdshader")
+var lead: Node3D
+static var _hoop_mesh: Mesh
 static var _bead_mesh: SphereMesh
-static var _active_mat: StandardMaterial3D
-static var _passed_mat: StandardMaterial3D
+static var _active_mat: ShaderMaterial
+static var _lead_mat: ShaderMaterial
+static var _passed_mat: ShaderMaterial
 static var _note_cache: Dictionary = {}
 
 
@@ -39,6 +43,7 @@ func _ready() -> void:
 			"phase": float(rings.size()) * 0.85,
 			"passed": false,
 		})
+	_choose_lead()
 
 
 func total_count() -> int:
@@ -73,6 +78,7 @@ func check_diver(diver_pos: Vector3) -> void:
 			passed_count += 1
 			var hoop: MeshInstance3D = entry.hoop
 			hoop.material_override = _passed_mat
+			_choose_lead()
 			_spawn_ring_bubbles(node.position)
 			var done := passed_count >= rings.size()
 			_play_note(passed_count, done)
@@ -89,6 +95,16 @@ func _reset_rings() -> void:
 		entry.passed = false
 		var hoop: MeshInstance3D = entry.hoop
 		hoop.material_override = _active_mat
+	_choose_lead()
+
+
+func _choose_lead() -> void:
+	lead = null
+	for entry: Dictionary in rings:
+		if not entry.passed:
+			lead = entry.node
+			entry.hoop.material_override = _lead_mat
+			break
 
 
 func _process(delta: float) -> void:
@@ -107,27 +123,21 @@ func _process(delta: float) -> void:
 static func _ensure_shared_meshes() -> void:
 	if _hoop_mesh != null:
 		return
-	_hoop_mesh = TorusMesh.new()
-	_hoop_mesh.inner_radius = 1.48
-	_hoop_mesh.outer_radius = 1.66
-	_hoop_mesh.rings = 24
-	_hoop_mesh.ring_segments = 10
-
+	var model := HOOP.instantiate()
+	_hoop_mesh = (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	model.free()
 	_bead_mesh = SphereMesh.new()
 	_bead_mesh.radius = 0.12
 	_bead_mesh.height = 0.24
 	_bead_mesh.radial_segments = 10
 	_bead_mesh.rings = 6
 
-	_active_mat = StandardMaterial3D.new()
-	_active_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_active_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_active_mat.albedo_color = Color(0.54, 0.96, 1.0, 0.56)
-
-	_passed_mat = StandardMaterial3D.new()
-	_passed_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_passed_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_passed_mat.albedo_color = Color(1.0, 0.94, 0.62, 0.22)
+	_active_mat = ShaderMaterial.new()
+	_active_mat.shader = RING_SHADER
+	_lead_mat = _active_mat.duplicate()
+	_lead_mat.set_shader_parameter("lead", true)
+	_passed_mat = _active_mat.duplicate()
+	_passed_mat.set_shader_parameter("passed", true)
 
 
 func _build_ring_node(placement: Transform3D) -> Node3D:
@@ -138,19 +148,9 @@ func _build_ring_node(placement: Transform3D) -> Node3D:
 	hoop.name = "Hoop"
 	hoop.mesh = _hoop_mesh
 	hoop.material_override = _active_mat
-	# Stand the torus vertically so divers swim cleanly through the open center.
-	hoop.rotation.x = PI * 0.5
 	hoop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(hoop)
 
-	for i in 6:
-		var angle := (TAU / 6.0) * float(i)
-		var bead := MeshInstance3D.new()
-		bead.mesh = _bead_mesh
-		bead.material_override = _active_mat
-		bead.position = Vector3(cos(angle) * 1.58, sin(angle) * 1.58, 0.0)
-		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(bead)
 	return root
 
 

@@ -124,38 +124,38 @@ shape = SubResource("BoxShape3D_yyxm7")
 [node name="Activities" type="Node3D" parent="."]
 
 [node name="DiverSpawn" type="Marker3D" parent="Activities"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3, 12)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.25, 14.6)
 
 [node name="MusicalRings" type="Node3D" parent="Activities"]
 
 [node name="Ring01" type="Marker3D" parent="Activities/MusicalRings"]
-transform = Transform3D(0.988771078, 0, 0.149438132, 0, 1, 0, -0.149438132, 0, 0.988771078, 3.6, -4.0, 9.0)
+transform = Transform3D(0.988771078, 0, 0.149438132, 0, 1, 0, -0.149438132, 0, 0.988771078, 0.8, -3.7, 9.3)
 
 [node name="Ring02" type="Marker3D" parent="Activities/MusicalRings"]
-transform = Transform3D(0.939372713, 0, -0.342897807, 0, 1, 0, 0.342897807, 0, 0.939372713, 4.5, -5.2, 4.2)
+transform = Transform3D(0.939372713, 0, -0.342897807, 0, 1, 0, 0.342897807, 0, 0.939372713, 2.25, -5.0, 4.2)
 
 [node name="Ring03" type="Marker3D" parent="Activities/MusicalRings"]
-transform = Transform3D(0.939372713, 0, -0.342897807, 0, 1, 0, 0.342897807, 0, 0.939372713, 1.8, -6.8, -0.5)
+transform = Transform3D(0.939372713, 0, -0.342897807, 0, 1, 0, 0.342897807, 0, 0.939372713, 1.35, -6.5, -0.5)
 
 [node name="Ring04" type="Marker3D" parent="Activities/MusicalRings"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.0, -8.0, -5.7)
 
 [node name="Ring05" type="Marker3D" parent="Activities/MusicalRings"]
-transform = Transform3D(0.900447102, 0, 0.434965534, 0, 1, 0, -0.434965534, 0, 0.900447102, -4.5, -10.5, -10.0)
+transform = Transform3D(0.900447102, 0, 0.434965534, 0, 1, 0, -0.434965534, 0, 0.900447102, -2.4, -10.4, -10.8)
 
 [node name="Ring06" type="Marker3D" parent="Activities/MusicalRings"]
-transform = Transform3D(0.939372713, 0, -0.342897807, 0, 1, 0, 0.342897807, 0, 0.939372713, -3.0, -13.2, -15.5)
+transform = Transform3D(0.939372713, 0, -0.342897807, 0, 1, 0, 0.342897807, 0, 0.939372713, -3.5, -12.9, -16.0)
 
 [node name="Ring07" type="Marker3D" parent="Activities/MusicalRings"]
-transform = Transform3D(0.659983146, 0, -0.751280405, 0, 1, 0, 0.751280405, 0, 0.659983146, 1.5, -14.0, -18.5)
+transform = Transform3D(0.659983146, 0, -0.751280405, 0, 1, 0, 0.751280405, 0, 0.659983146, 0.9, -14.3, -21.5)
 
 [node name="Ring08" type="Marker3D" parent="Activities/MusicalRings"]
-transform = Transform3D(0.453596121, 0, -0.89120736, 0, 1, 0, 0.89120736, 0, 0.453596121, 6.5, -13.2, -21.0)
+transform = Transform3D(0.453596121, 0, -0.89120736, 0, 1, 0, 0.89120736, 0, 0.453596121, 6.5, -13.1, -22.8)
 
 [node name="BubbleGeysers" type="Node3D" parent="Activities"]
 
 [node name="wreck_center_geyser" type="Marker3D" parent="Activities/BubbleGeysers"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, -17.4, -18.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, -17.4, -16.4)
 
 [node name="Top" type="Marker3D" parent="Activities/BubbleGeysers/wreck_center_geyser"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13.4, 0)
@@ -178,7 +178,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.9, 0)
 metadata/pick = 1
 
 [node name="sunbeam_pearl" type="Marker3D" parent="Activities/TreasurePools/SunbeamShallows"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, -3.4, 7.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.85, -4.35, 7.6)
 metadata/title = "Sunbeam Pearl"
 metadata/color = Color(1, 0.952941176, 0.690196078, 1)
 
@@ -285,28 +285,28 @@ metadata/color = Color(0.784313725, 0.71372549, 1, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -3.35, 13)
 metadata/count = 5
 metadata/radius = 3.5
-metadata/scale = 0.23
+metadata/scale = 0.17
 metadata/rate = 0.33
 
 [node name="BlueTang" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, -3.45, 12)
 metadata/count = 4
 metadata/radius = 4.1
-metadata/scale = 0.22
+metadata/scale = 0.17
 metadata/rate = 0.31
 
 [node name="ButterflyFish" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -5.3, 1.0)
 metadata/count = 5
 metadata/radius = 3.7
-metadata/scale = 0.24
+metadata/scale = 0.19
 metadata/rate = 0.29
 
 [node name="CoralGrouper" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, -6.0, 0)
 metadata/count = 3
 metadata/radius = 4.1
-metadata/scale = 0.28
+metadata/scale = 0.22
 metadata/rate = 0.31
 
 [node name="ParrotFish" type="Marker3D" parent="Activities/WildlifeLanes"]

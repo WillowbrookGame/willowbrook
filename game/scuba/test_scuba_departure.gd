@@ -1,0 +1,54 @@
+extends SceneTree
+## Exercise both exits from the crossing without a browser session or real save.
+const TRIP := preload("res://game/scuba/departure.gd")
+var failed := false
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		failed = true
+		push_error(message)
+
+func _run() -> void:
+	set_meta("willowbrook_save_override","")
+	set_meta("room_destination","dive_shop")
+	change_scene_to_file("res://game/room.tscn")
+	await scene_changed
+	var shop := current_scene
+	shop.player.position = Vector3(-1.5,.04,0)
+	shop._interact()
+	shop.room._start_trip()
+	var trip: TRIP = shop.room._trip
+	_check(not trip._skip.visible, "Early skip while the reef is unavailable")
+	trip._back.pressed.emit()
+	await process_frame
+	_check(shop.room._trip == null and not shop.zone_modal and not has_meta("scuba_arrival"), "Cancel did not restore the shop")
+	shop._interact()
+	shop.room._start_trip()
+	trip = shop.room._trip
+	trip._fail()
+	_check(trip._retry.visible and not trip._skip.visible, "Failure should allow retry")
+	trip._retry.pressed.emit()
+	for i in 180:
+		await process_frame
+		if trip._skip.visible: break
+	_check(trip._skip.visible and trip._ready_scene != null, "Retry did not enable diving")
+	for screen in [Vector2i(360,640),Vector2i(640,360),Vector2i(1024,768)]:
+		root.size = screen
+		await process_frame
+		for button in [trip._back,trip._skip]:
+			_check(root.get_visible_rect().encloses(button.get_global_rect()), "Boat control outside viewport")
+	trip._skip.pressed.emit()
+	for i in 150:
+		if current_scene != shop: break
+		await process_frame
+	_check(current_scene != shop, "Dive now did not shorten the crossing")
+	if current_scene == null: await scene_changed
+	_check(current_scene.scene_file_path == TRIP.REEF and not has_meta("scuba_arrival"), "Missing reef or stale transition")
+	unload_current_scene()
+	for i in 12: await physics_frame
+	if not failed:
+		print("PASS: boat cancel, retry, responsive controls, early dive and reef handoff")
+	quit(1 if failed else 0)

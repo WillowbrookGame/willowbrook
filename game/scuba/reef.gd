@@ -1,4 +1,8 @@
 extends Node3D
+const UI = preload("res://game/scuba/dive_style.gd")
+const DIVE_BUTTON = preload("res://game/scuba/dive_button.gd")
+const SONAR = preload("res://game/scuba/reef_sonar.gd")
+const WASH = preload("res://game/scuba/dive_wash.gd")
 const DIVER_VIEW=preload("res://game/scuba/diver_presentation.gd")
 const BUBBLES=preload("res://game/scuba/audio/scuba-bubbles.mp3")
 const DIVER=preload("res://game/scuba/diver.gd")
@@ -28,6 +32,8 @@ var look_stick: Control
 var rise: Button
 var sink: Button
 var back: Button
+var sonar: SONAR
+var sonar_button: Button
 var photo_button: Button
 var book_button: Button
 var photo_book: Control
@@ -46,22 +52,28 @@ var treasures: Node3D
 var rings: Node3D
 var geysers: Node3D
 var _banner_time:=0.0
+var _previous_counts := Vector2i(-1, -1)
+var _original_scale := 1.0
 var _touch=ROUTER.new()
 var _pad=GAMEPAD.new()
 var _yaw:=0.0
-var _pitch:=0.22
-var _mouse_look:=false
+var _pitch:=0.50
+var _lock_denied := false
+var _drag_look := false
+var _pad_hint := false
+var _pad_blurred := false
 var _rise_held:=false
 var _sink_held:=false
 var _pad_rise:=false
-var _pad_sink:=false
 var _changing:=false
 var _document: JavaScriptObject
 var _visibility: JavaScriptObject
+var _lock_error: JavaScriptObject
 var _bubbles: AudioStreamPlayer
 var _vertical_touches: Dictionary={}
 
 func _ready() -> void:
+	_original_scale = get_viewport().scaling_3d_scale
 	var activities := $ReefArt/ReefLayout/Activities
 	var spawn_marker := activities.get_node("DiverSpawn") as Marker3D
 	spawn_position=to_local(spawn_marker.global_position)
@@ -121,18 +133,29 @@ func _ready() -> void:
 	camera.make_current()
 	_update_camera(0.0)
 	_build_hud()
+	if get_tree().has_meta("scuba_arrival"):
+		get_tree().remove_meta("scuba_arrival")
+		var wash := WASH.new()
+		hud.add_child(wash)
+		wash.surface()
+		_bubbles.volume_db = -32.0
+		create_tween().tween_property(_bubbles, "volume_db", -12.0, .54)
 	_presence=get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 	if is_instance_valid(_presence) and _presence.has_method("bind_zone"):
 		_presence.bind_zone("reef",self,diver,hud)
 		_layout()
 	get_viewport().size_changed.connect(_layout)
-	get_window().focus_exited.connect(_reset_input)
+	get_window().focus_exited.connect(_on_focus_lost)
+	get_window().focus_entered.connect(func(): _pad_blurred = false)
 	Input.joy_connection_changed.connect(_controller_changed)
 	_pad.follow_connected()
 	if OS.has_feature("web"):
 		_document=JavaScriptBridge.get_interface("document")
 		_visibility=JavaScriptBridge.create_callback(_visibility_changed)
-		if _document!=null:_document.addEventListener("visibilitychange",_visibility)
+		_lock_error = JavaScriptBridge.create_callback(_on_lock_denied)
+		if _document != null:
+			_document.addEventListener("visibilitychange", _visibility)
+			_document.addEventListener("pointerlockerror", _lock_error)
 
 # Both transports read the displayed avatar's facing and three-dimensional motion.
 func network_presence_motion() -> Vector2:
@@ -140,7 +163,7 @@ func network_presence_motion() -> Vector2:
 
 
 func _button(title: String) -> Button:
-	var b:=Button.new()
+	var b := DIVE_BUTTON.new()
 	b.text=title
 	b.focus_mode=Control.FOCUS_NONE
 	hud.add_child(b)
@@ -149,6 +172,9 @@ func _button(title: String) -> Button:
 func _build_hud() -> void:
 	hud=CanvasLayer.new()
 	add_child(hud)
+	sonar = SONAR.new()
+	sonar.reef = self
+	hud.add_child(sonar)
 	move_stick=STICK.new()
 	look_stick=STICK.new()
 	look_stick.camera_control=true
@@ -156,9 +182,11 @@ func _build_hud() -> void:
 	hud.add_child(look_stick)
 	move_stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	look_stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	rise=_button("Swim up")
-	sink=_button("Swim down")
-	back=_button("Return to dive shop")
+	rise=_button("Up")
+	sink=_button("Down")
+	back=_button("Dive shop")
+	sonar_button=_button("Sonar")
+	sonar_button.pressed.connect(_toggle_sonar)
 	photo_button=_button("Photo")
 	photo_button.name="PhotoButton"
 	photo_button.pressed.connect(take_photo)
@@ -172,41 +200,25 @@ func _build_hud() -> void:
 	sink.button_up.connect(func():_sink_held=false)
 	_touch.configure(hud,diver,null,func():pass,move_stick,look_stick)
 	depth=Label.new()
-	depth.position=Vector2(10,8)
-	depth.add_theme_font_size_override("font_size",20)
-	depth.add_theme_constant_override("outline_size",4)
+	depth.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(depth)
-	activity_counts=Label.new()
-	activity_counts.name="ActivityCounts"
-	activity_counts.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	activity_counts.add_theme_font_size_override("font_size",17)
-	activity_counts.add_theme_constant_override("outline_size",4)
-	activity_counts.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	activity_counts.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	activity_counts.offset_left=10.0
-	activity_counts.offset_right=-10.0
-	activity_counts.offset_top=36.0
+	activity_counts = Label.new()
+	activity_counts.name = "ActivityCounts"
+	activity_counts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	activity_counts.add_theme_color_override("font_color", UI.GOLD)
 	activity_counts.hide()
 	hud.add_child(activity_counts)
-	treasure_banner=Label.new()
-	treasure_banner.name="TreasureBanner"
-	treasure_banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	treasure_banner.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	treasure_banner.add_theme_font_size_override("font_size",24)
-	treasure_banner.add_theme_constant_override("outline_size",6)
-	treasure_banner.add_theme_color_override("font_color",Color("#fff3b0"))
-	treasure_banner.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	treasure_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	treasure_banner.offset_left=24.0
-	treasure_banner.offset_right=-24.0
-	treasure_banner.offset_top=64.0
+	treasure_banner = Label.new()
+	treasure_banner.name = "TreasureBanner"
+	treasure_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	treasure_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	treasure_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	treasure_banner.hide()
 	hud.add_child(treasure_banner)
 	var hint:=Label.new()
 	hint.name="SwimHint"
-	hint.text="WASD: Swim | Space/Shift: Rise/Dive | F: Photo\nR-click/C: Look | B: Book | E: Return"
-	hint.position=Vector2(10,42)
-	hint.add_theme_constant_override("outline_size",4)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_theme_color_override("font_color", UI.FOAM)
 	hud.add_child(hint)
 	_flash=ColorRect.new()
 	_flash.name="ShutterFlash"
@@ -220,63 +232,108 @@ func _build_hud() -> void:
 	photo_book.closed.connect(close_photo_book)
 	_layout()
 
+func _toggle_sonar() -> void:
+	if _changing or _network_modal or is_book_open(): return
+	sonar.enabled = not sonar.enabled
+	sonar_button.set_active(sonar.enabled)
+
+
+func _label_style(label: Label, font_size: int, s: float) -> void:
+	var bg := UI.box(UI.GLASS,roundi(12*s))
+	bg.content_margin_left = 11*s
+	bg.content_margin_right = 11*s
+	bg.content_margin_top = 5*s
+	bg.content_margin_bottom = 5*s
+	label.add_theme_stylebox_override("normal", bg)
+	label.add_theme_font_size_override("font_size", roundi(font_size*s))
+	label.reset_size()
+
+
 func _layout(force_touch := false) -> void:
-	var screen_size:=get_viewport().get_visible_rect().size
-	var touch_ui:=force_touch or FIT.touch_available()
-	var wanted:=FIT.touch_scale(get_viewport()) if touch_ui else FIT.physical_scale(get_viewport())
-	var scale:=minf(wanted,maxf(.7, minf(screen_size.x/345.0,screen_size.y/335.0)))
-	move_stick.visible=touch_ui
-	look_stick.visible=touch_ui
-	move_stick.fit_hud(screen_size.x,scale)
-	look_stick.fit_hud(screen_size.x,scale)
-	FIT.right_button(rise,Vector2(120,48),183.0,scale)
-	FIT.right_button(sink,Vector2(120,48),126.0,scale)
-	var compact_top:=screen_size.x<460.0
-	depth.add_theme_font_size_override("font_size",15 if compact_top else 20)
+	var screen_size := get_viewport().get_visible_rect().size
+	var touch_ui := force_touch or FIT.touch_available()
+	var wanted := FIT.touch_scale(get_viewport()) if touch_ui else FIT.physical_scale(get_viewport())
+	var s := minf(wanted, minf(screen_size.x/335.0,screen_size.y/318.0))
+	if s <= 0.0: return
+	# Retina tablets can draw several times as many pixels as their CSS size.
+	# Keep text at native resolution and scale only the underwater 3D pass.
+	if OS.has_feature("web") and touch_ui:
+		var pixels := get_window().size.x * get_window().size.y
+		var limit := sqrt(1440.0*900.0 / maxf(pixels, 1.0))
+		get_viewport().scaling_3d_scale = minf(_original_scale, maxf(.5, limit))
+	var area := screen_size/s
+	var narrow := area.x < 540
+	var short := area.y < 420
+	sonar.factor = s
+	move_stick.visible = touch_ui
+	look_stick.visible = touch_ui
+	move_stick.fit_hud(screen_size.x,s)
+	look_stick.fit_hud(screen_size.x,s)
+	_label_style(depth, 15 if narrow else 18, s)
+	depth.position = Vector2(12,12)*s
+	_label_style(activity_counts, 14, s)
+	activity_counts.position = Vector2(12,52)*s
+	# Keep the action row stable when the first discovery appears.
+	var row := 85.0
+	if area.x >= 810 and not short:
+		activity_counts.position = Vector2(289,15)*s
+		row = 58.0
+	photo_button.fit(Rect2(12,row,84,44),s)
+	book_button.fit(Rect2(102,row,78,44),s)
+	sonar_button.fit(Rect2(186,row,86,44),s,sonar.enabled)
+	if touch_ui:
+		back.fit(Rect2(12,row+50,117,44),s)
+	else:
+		back.fit(Rect2(12,area.y-60,117,44),s)
+	var base := area.y - (maxf(110.0,-look_stick.offset_top/s + 9) if touch_ui else 16.0)
+	rise.fit(Rect2(area.x-105,base-100,93,47),s)
+	sink.fit(Rect2(area.x-105,base-47,93,47),s)
+	var hint := hud.get_node("SwimHint") as Label
+	var slim := area.x < 1060
+	if _pad_hint:
+		hint.text = "LS  Swim    RS  Look    A/RT  Up/down    Y  Sonar    RB  Photo    LB  Book    X  Shop"
+		if slim:
+			hint.text = "LS  Swim    RS  Look    A/RT  Up/down\nY  Sonar    RB  Photo    LB  Book    X  Shop"
+	else:
+		hint.text = "WASD  Swim    Space/Shift  Up/down    Right-click/C  Look    Esc  Cursor    R  Sonar    F  Photo    B  Book    E  Shop"
+		if narrow:
+			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    Esc  Cursor\nR  Sonar    F  Photo    B  Book    E  Shop"
+		elif slim:
+			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    R  Sonar    F  Photo    B  Book"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label_style(hint, 14, s)
+	hint.visible = not touch_ui and (not slim or area.y >= 480)
+	var lift := 130.0 if area.x < 2.0*136.0 + hint.size.x/s else 14.0
+	hint.position = Vector2((screen_size.x-hint.size.x)*.5,screen_size.y-lift*s-hint.size.y)
+	_label_style(treasure_banner,16 if narrow or short else 19,s)
+	var width := minf(area.x-36, 408.0 if narrow or not short else area.x-280)
+	var banner_y := 61.0 if area.x >= 1000 else 186.0
+	if short and not narrow:
+		banner_y = 139.0
+	treasure_banner.position = Vector2((area.x-width)*.5,banner_y)*s
+	treasure_banner.size = Vector2(width*s,0)
 	if photo_book!=null:
 		photo_book.resize_book()
-	var hint:=hud.get_node("SwimHint") as Label
-	hint.visible=not touch_ui or screen_size.x/scale>640
-	var counts_bottom:=36.0
-	if activity_counts!=null and activity_counts.visible:
-		counts_bottom=activity_counts.offset_top+maxf(24.0,activity_counts.get_combined_minimum_size().y)+4.0
-	hint.position=Vector2(10,maxf(42.0,counts_bottom))
-	var hints_end:=hint.position.y+hint.get_combined_minimum_size().y if hint.visible else counts_bottom
-	var actions_y:=maxf(80.0*scale,hints_end+8.0*scale)
-	var actions_end:=actions_y
-	if photo_button!=null and book_button!=null:
-		var size:=Vector2(72,44)*scale
-		for button: Button in [photo_button,book_button]:
-			var index:=0 if button==photo_button else 1
-			var pos:=Vector2((12.0+80.0*index)*scale,actions_y)
-			button.set_anchors_preset(Control.PRESET_TOP_LEFT)
-			button.custom_minimum_size=size
-			button.offset_left=pos.x
-			button.offset_top=pos.y
-			button.offset_right=pos.x+size.x
-			button.offset_bottom=pos.y+size.y
-			button.add_theme_font_size_override("font_size",roundi(15.0*scale))
-		actions_end+=size.y
-	# The top-right column belongs to Account, Stars, and the browser Chat launcher.
-	# Keep Return in the left column so Chat cannot cover it in short landscape.
-	back.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	back.custom_minimum_size=Vector2(172,48)*scale
-	back.offset_left=12.0*scale
-	back.offset_right=184.0*scale
-	back.offset_top=actions_end+8.0*scale
-	back.offset_bottom=back.offset_top+48.0*scale
-	back.add_theme_font_size_override("font_size",roundi(15.0*scale))
-	actions_end=back.offset_bottom
-	if treasure_banner!=null:
-		treasure_banner.offset_top=actions_end+8.0*scale
+
+
+func _set_pad_hint(active: bool) -> void:
+	if _pad_hint != active:
+		_pad_hint = active
+		_layout()
+
+
+func _on_focus_lost() -> void:
+	_pad_blurred = true
+	_reset_input()
 
 
 func _controller_changed(id: int, connected: bool) -> void:
-	if connected:_pad.follow_connected()
-	else:
-		_pad_rise=false
-		_pad_sink=false
+	if not connected and id == _pad.device:
+		_pad_rise = false
 		_pad.detach_device(id)
+		_set_pad_hint(false)
+	_pad.follow_connected()
+
 
 func _visibility_changed(_args: Array) -> void:
 	if _document==null:return
@@ -350,6 +407,7 @@ func open_photo_book() -> void:
 	photo_book.open("reef")
 	if is_instance_valid(_presence):
 		_presence.set_zone_book_open(self,true)
+	sonar_button.hide()
 	if photo_button!=null:photo_button.hide()
 	if book_button!=null:book_button.hide()
 
@@ -358,6 +416,7 @@ func close_photo_book() -> void:
 		photo_book.hide()
 	if is_instance_valid(_presence):
 		_presence.set_zone_book_open(self,false)
+	sonar_button.show()
 	if photo_button!=null:photo_button.show()
 	if book_button!=null:book_button.show()
 
@@ -409,31 +468,45 @@ func set_zone_modal(open: bool) -> void:
 	if is_instance_valid(diver):diver.velocity=Vector3.ZERO
 
 func _exit_tree() -> void:
+	_release_look()
+	if OS.has_feature("web"):
+		get_viewport().scaling_3d_scale = _original_scale
 	if is_instance_valid(_presence):
 		_presence.suspend_zone_for(self)
-	if _document!=null and _visibility!=null:_document.removeEventListener("visibilitychange",_visibility)
+	if _document != null:
+		_document.removeEventListener("visibilitychange", _visibility)
+		_document.removeEventListener("pointerlockerror", _lock_error)
 
-func _is_mouse_looking() -> bool:
-	if DisplayServer.get_name()=="headless":
-		return _mouse_look
-	if _mouse_look and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
-		_mouse_look=false
-	return Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
+
+func _on_lock_denied(_args: Array) -> void:
+	# Some embedded browsers refuse capture. Never orbit on free cursor motion.
+	_lock_denied = true
+	if _changing or _network_modal or is_book_open():
+		return
+	treasure_banner.text = "Mouse lock unavailable here. Drag to look."
+	treasure_banner.add_theme_color_override("font_color", UI.FOAM)
+	_banner_time = 3.5
+	treasure_banner.show()
+
 
 func _release_look() -> void:
-	_mouse_look=false
-	if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	_touch.release_look()
+	_drag_look = false
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 
 func _toggle_mouse_look() -> void:
-	if _changing or _network_modal:
+	if _changing or _network_modal or is_book_open():
 		return
-	if _is_mouse_looking():
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_release_look()
 	else:
 		_touch.release_look()
-		_mouse_look=true
-		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+		_drag_look = false
+		_lock_denied = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
 
 func _reset_input() -> void:
 	_touch.reset()
@@ -441,30 +514,65 @@ func _reset_input() -> void:
 	_rise_held=false
 	_sink_held=false
 	_pad_rise=false
-	_pad_sink=false
 	_pad.suspend()
 	_release_look()
 
-func _input(event: InputEvent) -> void:
-	if _changing or _network_modal:
-		if GAMEPAD.accepts(event):_pad.update(event,true)
+func _route_pad(event: InputEvent) -> void:
+	var blocked := _changing or _network_modal or _pad_blurred
+	var action: String = _pad.update(event, blocked or is_book_open())
+	if blocked or event.device != _pad.device:
 		return
+	if is_book_open():
+		# Leave A and D-pad navigation to the focused book controls.
+		if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER]:
+			close_photo_book()
+			get_viewport().set_input_as_handled()
+		return
+	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > GAMEPAD.DEADZONE):
+		_set_pad_hint(true)
+	get_viewport().set_input_as_handled()
+	if event is InputEventJoypadButton:
+		if event.button_index == JOY_BUTTON_A and not event.pressed:
+			_pad_rise = false
+		if event.pressed:
+			match event.button_index:
+				JOY_BUTTON_Y: _toggle_sonar()
+				JOY_BUTTON_RIGHT_SHOULDER: take_photo()
+				JOY_BUTTON_LEFT_SHOULDER: open_photo_book()
+	match action:
+		"jump": _pad_rise = true
+		"interact": return_to_shop()
+
+
+func _input(event: InputEvent) -> void:
+	if GAMEPAD.accepts(event) or (event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]):
+		_route_pad(event)
+		return
+	if _changing or _network_modal:
+		return
+	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed:
+		_set_pad_hint(false)
 	if is_book_open():
 		if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_ESCAPE or event.keycode==KEY_B):
 			close_photo_book()
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and event.device!=-1 and _is_mouse_looking():
-		# Release from anywhere if the mouse is locked, even over a HUD control.
-		_release_look()
-		get_viewport().set_input_as_handled()
-		return
-	if event is InputEventMouseMotion and event.device!=-1 and _is_mouse_looking():
-		_look(event.screen_relative,.003)
-		get_viewport().set_input_as_handled()
-		return
+	if event is InputEventMouseButton and event.device != -1:
+		if not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_drag_look = false
+		if event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_release_look()
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventMouseMotion and event.device != -1:
+		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_drag_look = false
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or _drag_look:
+			_look(event.screen_relative, .003)
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventScreenTouch:
-		if not event.pressed and _vertical_touches.has(event.index):
+		if (not event.pressed or event.canceled) and _vertical_touches.has(event.index):
 			_vertical_touches.erase(event.index)
 			get_viewport().set_input_as_handled()
 			return
@@ -480,20 +588,17 @@ func _input(event: InputEvent) -> void:
 	if _touch.route(event,false):
 		get_viewport().set_input_as_handled()
 		return
-	if GAMEPAD.accepts(event):
-		var action:String=_pad.update(event,false)
-		if event is InputEventJoypadButton and event.device==_pad.device:
-			if event.button_index==JOY_BUTTON_A:_pad_rise=event.pressed
-		if event is InputEventJoypadMotion and event.device==_pad.device and event.axis==JOY_AXIS_TRIGGER_RIGHT:
-			_pad_sink=event.axis_value>.42
-		if action=="interact":return_to_shop()
-		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _changing or _network_modal:return
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and event.device!=-1:
-		# The HUD gets first chance at mouse presses. Left-click never enters camera mode.
-		_toggle_mouse_look()
+	if _changing or _network_modal or is_book_open():return
+	if event is InputEventMouseButton and event.pressed and event.device != -1:
+		# Give the HUD first use of the press, just like the town camera.
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_toggle_mouse_look()
+		elif event.button_index == MOUSE_BUTTON_LEFT and _lock_denied:
+			_drag_look = true
+		else:
+			return
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var focused:=get_viewport().gui_get_focus_owner()
@@ -503,6 +608,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode==KEY_ESCAPE:_reset_input()
 		elif event.physical_keycode==KEY_C or event.keycode==KEY_C:
 			_toggle_mouse_look()
+			get_viewport().set_input_as_handled()
+		elif event.physical_keycode==KEY_R or event.keycode==KEY_R:
+			_toggle_sonar()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_F or event.keycode==KEY_F:
 			take_photo()
@@ -515,6 +623,23 @@ func _unhandled_input(event: InputEvent) -> void:
 func _look(at: Vector2, gain: float) -> void:
 	_yaw=wrapf(_yaw-at.x*gain,-PI,PI)
 	_pitch=clampf(_pitch+at.y*gain,-.88,.97)
+
+func _directional_input() -> Vector2:
+	# Godot's UI actions include the left stick, which would double its speed
+	# and bypass the neutral check when leaving a menu.
+	if _pad.device < 0:
+		return Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	var left := Input.is_physical_key_pressed(KEY_LEFT)
+	var right := Input.is_physical_key_pressed(KEY_RIGHT)
+	var up := Input.is_physical_key_pressed(KEY_UP)
+	var down := Input.is_physical_key_pressed(KEY_DOWN)
+	if not _pad_blurred:
+		left = left or Input.is_joy_button_pressed(_pad.device, JOY_BUTTON_DPAD_LEFT)
+		right = right or Input.is_joy_button_pressed(_pad.device, JOY_BUTTON_DPAD_RIGHT)
+		up = up or Input.is_joy_button_pressed(_pad.device, JOY_BUTTON_DPAD_UP)
+		down = down or Input.is_joy_button_pressed(_pad.device, JOY_BUTTON_DPAD_DOWN)
+	return Vector2(float(right) - float(left), float(down) - float(up))
+
 
 func _physics_process(delta: float) -> void:
 	if _flash_time>0.0:
@@ -532,11 +657,11 @@ func _physics_process(delta: float) -> void:
 				if is_book_open():
 					close_photo_book()
 	if _changing or _network_modal or is_book_open():return
-	var kb:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	kb+=Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
+	var kb := _directional_input()
+	kb += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	var axis:Vector2=(kb+_pad.move()+diver.touch_motion).limit_length()
 	var vertical:=float(Input.is_physical_key_pressed(KEY_SPACE) or _rise_held or _pad_rise or 1 in _vertical_touches.values())
-	vertical-=float(Input.is_physical_key_pressed(KEY_SHIFT) or _sink_held or _pad_sink or -1 in _vertical_touches.values())
+	vertical-=float(Input.is_physical_key_pressed(KEY_SHIFT) or _sink_held or _pad.primary_held or -1 in _vertical_touches.values())
 	var aim:Vector2=(_pad.look()+_touch.look_motion).limit_length()
 	_look(aim,delta*1.65)
 	var lift:float=float(geysers.updraft_at(diver.position,vertical<-0.1)) if geysers!=null else 0.0
@@ -544,27 +669,28 @@ func _physics_process(delta: float) -> void:
 	art.update_depth_mood(diver.position.y)
 	_update_camera(delta)
 	if treasures!=null:
-		treasures.check_diver(diver.position)
+		treasures.check_diver(diver.position, camera)
 	if rings!=null:
 		rings.check_diver(diver.position)
 	if _banner_time>0.0:
 		_banner_time=maxf(0.0,_banner_time-delta)
 		if _banner_time<=0.0 and treasure_banner!=null:
 			treasure_banner.hide()
-	depth.text="%s  %dm" % [art.landmark(diver.position),roundi(-diver.position.y)]
-	if activity_counts!=null:
-		var parts:=PackedStringArray()
-		if treasures!=null and treasures.found_count>0:
-			parts.append("Treasures %d / %d" % [treasures.found_count,treasures.total_count()])
-		if rings!=null and rings.passed_count>0:
-			parts.append("Rings %d / %d" % [rings.passed_count,rings.total_count()])
-		var next_text:="  ·  ".join(parts)
-		var next_visible:=not parts.is_empty()
-		var changed:=activity_counts.text!=next_text or activity_counts.visible!=next_visible
-		activity_counts.text=next_text
-		activity_counts.visible=next_visible
-		if changed:
-			_layout()
+	var heading := "%s   ·   %d m" % [art.landmark(diver.position),roundi(-diver.position.y)]
+	if depth.text != heading:
+		depth.text = heading
+		depth.reset_size()
+	var counts := Vector2i(treasures.found_count, rings.passed_count)
+	if counts != _previous_counts:
+		_previous_counts = counts
+		var parts := PackedStringArray()
+		if counts.x > 0:
+			parts.append("Treasures %d / %d" % [counts.x, treasures.total_count()])
+		if counts.y > 0:
+			parts.append("Rings %d / %d" % [counts.y, rings.total_count()])
+		activity_counts.text = "  ·  ".join(parts)
+		activity_counts.visible = not parts.is_empty()
+		activity_counts.reset_size()
 
 
 func _on_ring_passed(passed: int, total: int, completed: bool) -> void:
@@ -591,7 +717,11 @@ func _on_treasure_found(title: String, found: int, total: int) -> void:
 
 func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	var local:=Vector3(axis.x,0,axis.y)
-	var target:=((Basis(Vector3.UP,_yaw)*local)+Vector3.UP*vertical*.72).limit_length()*SPEED
+	var target := (Basis(Vector3.UP,_yaw)*local + Vector3.UP*vertical*.72).limit_length()*SPEED
+	# Help with depth only while steering through the highlighted hoop.
+	# A manual rise/dive or a vent always wins, even with a partial stick tilt.
+	if is_zero_approx(vertical) and is_zero_approx(lift) and rings.lead != null:
+		target = _trim_depth(target, rings.lead)
 	if swim_player!=null:
 		DIVER_VIEW.animate(swim_player,target.length_squared()>.15)
 	target.y+=lift
@@ -606,14 +736,45 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(target.x,target.z),minf(1.0,dt*11.0))
 	avatar.rotation.x=lerpf(avatar.rotation.x,-clampf(diver.velocity.y*.12,-.32,.32),minf(1.0,dt*8.0))
 
+func _trim_depth(target: Vector3, hoop: Node3D) -> Vector3:
+	var speed := target.length()
+	if speed < .1:
+		return target
+	var direction := target / speed
+	var normal := hoop.basis.z
+	var facing := direction.dot(normal)
+	if absf(facing) < .38:
+		return target
+	var offset := hoop.position - diver.position
+	var ahead := offset.dot(normal) / facing
+	if ahead <= 0.0 or ahead > 6.25 or absf(offset.y) > 3.1 or absf(offset.y) < .64:
+		return target
+	var miss := (offset - direction * ahead).dot(hoop.basis.x)
+	if absf(miss) > REEF_RINGS.OPENING_RADIUS:
+		return target
+	var slope := clampf(offset.y / maxf(ahead, 1.1), -.65, .65)
+	return (direction + Vector3.UP * slope).normalized() * speed
+
+
 func _update_camera(dt: float) -> void:
-	var pivot:=diver.position+Vector3.UP*.22
-	var arm:Vector3=(Basis(Vector3.UP,_yaw)*Basis(Vector3.RIGHT,-_pitch))*Vector3(0,.8,3.5)
-	var query:=PhysicsRayQueryParameters3D.create(pivot,pivot+arm,1,[diver.get_rid()])
-	var wall:=get_world_3d().direct_space_state.intersect_ray(query) if dt>0.0 else {}
-	var at:Vector3=pivot+arm if wall.is_empty() else wall.position-arm.normalized()*.12
-	camera.position=at if dt<=0.0 or not wall.is_empty() else camera.position.lerp(at,1.0-exp(-16.0*dt))
-	if camera.position.distance_squared_to(pivot)>.02:camera.look_at(pivot,Vector3.UP)
+	var aspect := get_viewport().get_visible_rect().size.aspect()
+	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
+	var pivot := diver.position + Vector3.UP * .36
+	var arm := Basis(Vector3.UP,_yaw) * Basis(Vector3.RIGHT,-_pitch) * Vector3.BACK
+	var destination := pivot + arm * (5.2 + narrow * 1.45)
+	destination.y = clampf(destination.y, art.floor_at(destination) + .38, .1)
+	var at := destination if dt <= 0.0 else camera.position.lerp(destination, 1.0-exp(-13.0*dt))
+	# Check the smoothed path too, so orbiting beside the arch can't cut through a post.
+	if dt > 0.0:
+		var query := PhysicsRayQueryParameters3D.create(pivot, at, 1, [diver.get_rid()])
+		var wall := get_world_3d().direct_space_state.intersect_ray(query)
+		if not wall.is_empty():
+			at = wall.position - pivot.direction_to(wall.position) * .15
+	camera.position = at
+	if at.distance_squared_to(pivot) > .02:
+		# Keep the swimmer in the lower third and the next opening in sight.
+		camera.look_at(pivot, Vector3.UP)
+		camera.rotate_object_local(Vector3.RIGHT, .203)
 
 func return_to_shop() -> void:
 	if _changing:return
