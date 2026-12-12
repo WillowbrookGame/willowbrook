@@ -24,6 +24,13 @@ const MOWING := preload("res://game/park/mowing_preview.gd")
 var mowing: MOWING
 const PARK_BENCHES := preload("res://game/park/public_benches.gd")
 var park_benches: PARK_BENCHES
+const CLOTHES := preload("res://game/avatars/clothes_stall.gd")
+var clothes: CLOTHES
+
+func _at_clothes() -> bool:
+	if not is_instance_valid(clothes) or not clothes.near(player): return false
+	var account := get_node_or_null("/root/WillowbrookBrowserSession")
+	return account != null and account.admitted and not account.wardrobe.is_empty()
 
 var paintball_lobby_view: Node
 const NEIGHBORHOOD_PICKER := preload("res://game/home/neighborhood/neighborhood_picker.gd")
@@ -56,6 +63,10 @@ func _build_town() -> void:
 
 
 func _build_town_features(hud: CanvasLayer) -> void:
+	if OS.has_feature("web"):
+		clothes = CLOTHES.new()
+		clothes.name = "CloverClothes"
+		add_child(clothes)
 	skate_town = SKATE_TOWN.new()
 	skate_town.name = "SkateTownQuest"
 	add_child(skate_town)
@@ -150,6 +161,7 @@ func _vehicle_route_prompt() -> String:
 
 
 func _town_extra_prompt() -> String:
+	if _at_clothes(): return "Try on clothes"
 	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
 	if is_instance_valid(mowing):
 		var mower_prompt := mowing.prompt()
@@ -172,6 +184,9 @@ func _town_extra_prompt() -> String:
 	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
+	if _at_clothes():
+		preload("res://game/avatars/fitting_room.gd").open(self,false)
+		return true
 	if is_instance_valid(mowing) and mowing.interact(): return true
 	if is_instance_valid(starlight) and starlight.prompt() == "Start stage performance":
 		starlight.start()
@@ -400,11 +415,39 @@ func _setup_zone_player() -> void:
 		player.position = $TownLayout/TownScenery/Recreation/SkateEntrance/Return.global_position
 		look_yaw = 0.0
 		player.rotation.y = look_yaw
+	# Loopback playtest shortcut. Only adjust the initial arrival in Town.
+	if OS.has_feature("web") and not get_tree().has_meta("yard_arrival_checked"):
+		get_tree().set_meta("yard_arrival_checked", true)
+		var location = JavaScriptBridge.get_interface("location")
+		if location != null and str(location.hostname) in ["127.0.0.1", "localhost"]:
+			var arrival := str(location.search)
+			if arrival == "?paintball=1":
+				player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
+			elif arrival == "?wardrobe=1":
+				var session := _pets_account()
+				if session != null and not session.pets_available():
+					session.pet_snapshot_changed.connect(_arrive_at_home,CONNECT_ONE_SHOT)
+				else:
+					_arrive_at_home()
+			elif arrival == "?shop=1":
+				var stall: Array = CLOTHES.BOOK.data.stall
+				player.position = Vector3(stall[0],.04,stall[1]+2.7)
+			if arrival in ["?paintball=1","?wardrobe=1","?shop=1"]:
+				look_yaw = 0.0
+				player.rotation.y = look_yaw
 	if get_tree().has_meta("paintball_town_return"):
 		get_tree().remove_meta("paintball_town_return")
 		player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
 		look_yaw = PI
 		player.rotation.y = look_yaw
+
+
+func _arrive_at_home() -> void:
+	var account := _pets_account()
+	if account == null: return
+	var plot := int(account.saved_home().get("plot",-1))
+	if plot >= 0 and plot < TOWN_LAYOUT.HOME_DOORS.size():
+		player.position = TOWN_LAYOUT.HOME_DOORS[plot] + Vector3(0,.04,1.3)
 
 
 func _try_door() -> void:

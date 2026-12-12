@@ -89,7 +89,8 @@ func _check_ride(origin) -> bool:
 		var on_deck: bool = origin.ferry_crossing.segment == origin.ferry_crossing.points.size()
 		if not on_deck:
 			_check(moved < .01 and not is_instance_valid(origin.ferry_crossing.card),"Boat departed or card covered player before boarding")
-			saw_walk = saw_walk or (origin.arena_avatar.visible and origin.arena_animation.current_animation=="walk" and origin.ferry_crossing.foot.distance_to(start_player) > 1.0)
+			var gait := "sprint" if origin.arena_avatar.has_meta("player_look") else "walk"
+			saw_walk = saw_walk or (origin.arena_avatar.visible and origin.arena_animation.current_animation==gait and origin.ferry_crossing.foot.distance_to(start_player) > 1.0)
 		elif moved < .01:
 			saw_deck = saw_deck or (saw_walk and origin.arena_avatar.visible and origin.arena_avatar.global_position.distance_to(landing.deck_position()) < .28)
 		elif moved > 1.3 and not is_instance_valid(origin.ferry_crossing.card):

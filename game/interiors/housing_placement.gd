@@ -77,6 +77,8 @@ static func placement_error(item: Dictionary, pieces: Array, rooms: int, player_
 			return "Leave more space by the walls."
 		if room == 0 and floor_bounds.position.x < 1.5 and floor_bounds.end.x > -1.5 and floor_bounds.end.y > 1.5:
 			return "Keep the doorway clear."
+		if not supported and ((room > 0 and floor_bounds.intersects(WEST_PASSAGE)) or (room < rooms-1 and floor_bounds.intersects(EAST_PASSAGE))):
+			return "Leave a path to the next room."
 		if not supported and player_at.is_finite():
 			var center := Vector2(player_at.x-room*ROOM_STRIDE,player_at.z)
 			if floor_bounds.grow(.32).has_point(center):

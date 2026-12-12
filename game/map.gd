@@ -87,6 +87,7 @@ const TOUCH_ROUTER = preload("res://game/touch_router.gd")
 var _touches := TOUCH_ROUTER.new()
 const HUD_FIT = preload("res://game/hud_fit.gd")
 const MOVEMENT_STICK = preload("res://game/movement_thumbstick.gd")
+var zone_help: Label
 var movement_thumbstick: MOVEMENT_STICK
 var camera_thumbstick: MOVEMENT_STICK
 var _touch_layout_scale := 1.0
@@ -355,12 +356,14 @@ func _build_player() -> void:
 
 func _apply_player_avatar(character: Variant) -> void:
 	var id := AVATAR_CATALOG.sanitize(character)
+	var account := get_node_or_null("/root/WillowbrookBrowserSession")
+	var style := str(account.wardrobe.get("style","-----")) if account != null and account.has_method("wardrobe_command") else "-----"
 	if is_instance_valid(arena_avatar):
-		if arena_avatar.get_meta("avatar_id","") == id:
+		if arena_avatar.get_meta("avatar_id","") == id and arena_avatar.get_meta("style","-----") == style:
 			return
 		player.remove_child(arena_avatar)
 		arena_avatar.queue_free()
-	arena_avatar = AVATAR_CATALOG.instantiate_player(id)
+	arena_avatar = AVATAR_CATALOG.instantiate_player(id,AVATAR_CATALOG.Activity.LAND,style)
 	arena_avatar.name = "ArenaAvatar"
 	player.add_child(arena_avatar)
 	arena_avatar.rotation.y = PI
@@ -403,6 +406,7 @@ func _build_ui() -> void:
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help.add_theme_constant_override("outline_size", 5)
 	hud.add_child(help)
+	zone_help = help
 	help.position = Vector2(18,49)
 	if not arena and not beach and not indoor:
 		title.hide()
@@ -436,6 +440,7 @@ func _build_ui() -> void:
 	jump_button.custom_minimum_size = Vector2(82,46)
 	jump_button.button_down.connect(_request_world_jump)
 	_touches.configure(hud,player,jump_button,_request_world_jump,movement_thumbstick,camera_thumbstick)
+	_touches.swipe_look = _turn_arena_view
 	hud.add_child(jump_button)
 	_build_zone_buttons(hud)
 	jump_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_MINSIZE,16)
@@ -501,7 +506,7 @@ func _process(_delta: float) -> void:
 	_update_zone_controls(blocked)
 	_refresh_prompt()
 	if jump_button != null:
-		jump_button.visible = not _hide_seeker_locked and not zone_modal and _zone_jump_active() and not _beach_is_sliding() and not _zone_local_actions_paused()
+		jump_button.visible = not changing and not _hide_seeker_locked and not zone_modal and _zone_jump_active() and not _beach_is_sliding() and not _zone_local_actions_paused()
 
 func _physics_process(delta: float) -> void:
 	var controller_look := Vector2.ZERO
@@ -516,6 +521,7 @@ func _physics_process(delta: float) -> void:
 		_turn_arena_view(look_motion*Vector2(TOUCH_YAW_RATE,TOUCH_PITCH_RATE),delta)
 	if not guest_variant.is_empty() and not changing and Time.get_ticks_msec()-_last_guest_scene>3500:
 		visit_ejected()
+		return
 	if room_seated and not _world_input_blocked() and room != null and room.has_method("leave_rest_for_motion"):
 		var direction := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		if direction.length_squared() > .1 or player.analog_motion().length_squared() > .1 or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D):
@@ -864,6 +870,9 @@ func _take_ferry() -> void:
 		return
 	changing = true
 	ferry_crossing.begin(landing,player,arena_avatar)
+	for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,zone_help]:
+		control.set_meta("before_ferry",control.visible)
+		control.hide()
 	_reset_input_context()
 	player.velocity = Vector3.ZERO
 	player.movement_locked = true
@@ -876,6 +885,8 @@ func _finish_ferry() -> void:
 	_change_zone(TOWN if beach else BEACH,"beach_town_return" if beach else "")
 	if not changing:
 		ferry_crossing.restore_pose(player,arena_avatar)
+		for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,zone_help]:
+			control.visible = control.get_meta("before_ferry",false)
 		if fishing_ui != null:
 			fishing_ui.set_actions_suspended(false)
 		ferry_crossing.dismiss_card()
@@ -1038,6 +1049,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if GAMEPAD.accepts(event):
+		if zone_modal and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_A and get_viewport().gui_get_focus_owner() is BaseButton:
+			return
 		_route_gamepad(event)
 		get_viewport().set_input_as_handled()
 		return
@@ -1192,6 +1205,9 @@ func profile_commit(next: Dictionary) -> bool:
 
 func set_zone_modal(open: bool) -> void:
 	zone_modal = open
+	if indoor and room_id == "home":
+		for control: Control in [movement_thumbstick,camera_thumbstick,$WorldHUD/ZoneTitle,zone_help]:
+			if control: control.modulate.a = 0.0 if open else 1.0
 	player.held.clear()
 	player.jump_buffer = 0.0
 	player.movement_locked = open

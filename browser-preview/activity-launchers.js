@@ -57,6 +57,7 @@
     }
   }
   register('getting-started','Getting Started',()=>activate?.('getting-started'),false);
+  register('job-board','Job Board',()=>activate?.('job-board'));
   register('neighbor-quests','Neighbor Quests',()=>activate?.('neighbor-quests'),false);
   more.addEventListener('click',()=>{expanded=!expanded;draw();});
   window.WillowbrookActivityLaunchers={

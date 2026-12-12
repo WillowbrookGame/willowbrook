@@ -86,6 +86,14 @@ func skate_profile_id() -> int:
 	return _skate_account_id if admitted else 0
 
 var _character := AVATAR_CATALOG.DEFAULT
+var wardrobe := {}
+signal wardrobe_result(message: Dictionary)
+
+func wardrobe_command(body: Dictionary) -> bool:
+	if not admitted or wardrobe.is_empty(): return false
+	_send_pose()
+	return _send_packet(body)
+
 var _html_gate: JavaScriptObject
 var _html_gate_open := false
 # Hold only the web login screen while the first Town snapshot is rendered.
@@ -344,6 +352,7 @@ func _web_leave(message: String) -> void:
 	_class_state.clear()
 	_class_request.clear()
 	_character = AVATAR_CATALOG.DEFAULT
+	wardrobe.clear()
 	var reset_world := admitted or _reconnect_attempt >= 0
 	_reconnect_attempt = -1
 	_reconnect_at = 0
@@ -621,7 +630,7 @@ func _on_web_message(message: Dictionary) -> void:
 				var scene: Dictionary = message.homeScene
 				var visible: Array = []
 				for row: Dictionary in scene.visitors:
-					visible.append({"id":int(row.id),"alias":str(row.alias),"zone":zone,"position":Vector3(row.x,row.y,row.z),"yaw":float(row.yaw),"moving":row.moving,"grounded":row.grounded,"character":AVATAR_CATALOG.sanitize(row.character)})
+					visible.append({"id":int(row.id),"alias":str(row.alias),"zone":zone,"position":Vector3(row.x,row.y,row.z),"yaw":float(row.yaw),"moving":row.moving,"grounded":row.grounded,"character":AVATAR_CATALOG.sanitize(row.character),"style":row.get("style","-----")})
 				_receive_local(visible,message.get("presence",[]))
 				if _bound.has_method("apply_home_scene"):
 					_bound.apply_home_scene(scene)
@@ -639,6 +648,7 @@ func _on_web_message(message: Dictionary) -> void:
 			if message.get("action")=="classes" and not _class_request.is_empty() and message.get("requestId")==_class_request.get("requestId"):
 				_class_request.clear()
 				class_result.emit(bool(message.get("ok",false)),str(message.get("error",message.get("text",""))))
+			if message.get("action") == "wardrobe": wardrobe_result.emit(message)
 			if message.get("action") == "vehicles" and not _vehicle_request.is_empty() and message.get("requestId")==_vehicle_request.get("requestId"):
 				_vehicle_request.clear()
 				_vehicle_sent_at = 0
@@ -850,6 +860,9 @@ func buy_yard(kind: String) -> bool:
 
 func furniture_available() -> bool:
 	return admitted and not _furniture.is_empty() and not _owned_home.is_empty()
+
+func furniture_gift_available() -> bool:
+	return furniture_available() and _furniture.get("gift") == true
 
 func furniture_rows() -> Array:
 	var result: Array = _furniture.get("stock",[]).duplicate(true)
@@ -1065,6 +1078,12 @@ func class_command(course: String, amount: int) -> bool:
 	return false
 
 func _update_progress(data: Dictionary) -> void:
+	if data.get("wardrobe") is Dictionary and data.wardrobe != wardrobe:
+		wardrobe = data.wardrobe
+		if wardrobe.has("character"):
+			_character = AVATAR_CATALOG.sanitize(wardrobe.character)
+			if is_instance_valid(_bound) and _bound.has_method("_apply_player_avatar"):
+				_bound._apply_player_avatar(_character)
 	_park_mowing_work = data.get("parkMowingWork",false) == true
 	_bank_coin_work = data.get("bankCoinWork",false) == true
 	_library_shelving = data.get("libraryShelving",false) == true

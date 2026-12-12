@@ -48,8 +48,10 @@ func _run() -> void:
 		await physics_frame
 	player.held.clear()
 	var forward: Vector3 = -map.camera.global_basis.z
-	if forward.x < 0.95 or player.position.x - body_start.x < 0.7 or absf(player.position.z-body_start.z) > 0.1 or map.arena_animation.current_animation != "walk":
-		push_error("Turn, camera-relative movement, or walk animation failed")
+	# Full keyboard input on the Trail rig is a sprint, not a light stick walk.
+	var expected := "sprint" if map.arena_avatar.has_meta("player_look") else "walk"
+	if forward.x < 0.95 or player.position.x - body_start.x < 0.7 or absf(player.position.z-body_start.z) > 0.1 or map.arena_animation.current_animation != expected:
+		push_error("Turn, camera-relative movement, or %s animation failed" % expected)
 		quit(1)
 		return
 	change_scene_to_file("res://game/town.tscn")

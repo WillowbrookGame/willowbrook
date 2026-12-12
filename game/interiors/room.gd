@@ -134,7 +134,12 @@ func refresh_guest_pets(species: Array) -> void:
 	pets.synchronize({"owned":display_rows})
 
 func refresh_guest_decor() -> void:
-	if _visiting(): art.redraw_decor(_snapshot())
+	if not _visiting(): return
+	# Visitors receive the final height but never the owner's private support IDs.
+	var display := _snapshot().duplicate(true)
+	for item: Dictionary in display.furniture:
+		if float(item.get("y",0)) > .01: item.supportId = "display"
+	art.redraw_decor(display)
 
 func refresh_home_lock() -> void:
 	if is_instance_valid(_lock_button):
@@ -288,7 +293,9 @@ func _process(delta: float) -> void:
 			_pending_hire = ""
 			_refresh_hire_menu()
 	if balance != null:
-		balance.text = ("Temporary Stars: %d" if account != null else "Stars: %d") % int(snapshot.get("stars",0))
+		balance.visible = account == null
+		balance.text = "Stars: %d" % int(snapshot.get("stars",0))
+	if id == "home": notice.visible = not host.zone_modal
 	var service := _service()
 	if job_art != null and service != null and service.has_method("current_marker"):
 		var suggested: Dictionary = {}
@@ -438,8 +445,19 @@ func _home_menu(reset := true) -> void:
 	if _visiting(): return
 	var p := _snapshot()
 	var account := _account()
-	var intro := "Choose furniture and drag its preview into place. Small decor can go on furniture. Confirm to save. Right-drag or use Drag to orbit to look around."
+	var intro := "Tap a spot or drag a piece."
 	_open_panel("home","Decorate your home",intro,reset)
+	if account != null and account.has_method("wardrobe_command") and not account.wardrobe.is_empty():
+		var wardrobe := _button("Wardrobe  /  Change character",func():
+			close_modal()
+			preload("res://game/avatars/fitting_room.gd").open(host,true)
+		)
+		wardrobe.custom_minimum_size.y = 54
+		wardrobe.grab_focus()
+	if account != null and account.has_method("furniture_gift_available") and account.furniture_gift_available():
+		var present := _button("Open welcome box   •   8 free pieces",func(): _send_furniture("gift",{}))
+		present.custom_minimum_size.y = 58
+		present.grab_focus()
 	_setup_home_editor(p)
 	if account!=null and account.has_method("home_visits_available") and account.home_visits_available() and host.home_locked!=null:
 		_lock_button=_button("",func():
@@ -694,6 +712,7 @@ func _create_hud() -> void:
 	panel.mouse_filter=Control.MOUSE_FILTER_STOP
 	var window := PanelContainer.new()
 	_room_window = window
+	window.theme = preload("res://game/network/paintball/dialog_theme.gd").create()
 	window.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.add_child(window)
 	var margin := MarginContainer.new()
@@ -704,6 +723,7 @@ func _create_hud() -> void:
 	margin.add_child(column)
 	heading = Label.new()
 	heading.add_theme_font_size_override("font_size",24)
+	heading.add_theme_color_override("font_color",Color("ffda88"))
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(heading)
 	body = Label.new()

@@ -19,7 +19,7 @@ const classes=createPreviewClasses(store,world);
 const now=2_000_000,at={profile:p,zone:'library',x:0,y:0,z:1.2,updated:now,grounded:true};
 const packet=(amount,requestId,course='delivery')=>({type:'progress',action:'classes',operation:'pay',course,amount,tier:p.classes[course].tier,paid:p.classes[course].paid,requestId});
 const ok=(m)=>assert.ok(!classes.apply(at,m,now).error);
-assert.equal(Object.keys(classes.snapshot(p)).length,10);
+assert.deepEqual(Object.keys(classes.snapshot(p)).sort(),['bank','delivery','library','nursery','park','salon','singing']);
 assert.equal(p.hasJob,false);
 assert.match(classes.apply({...at,zone:'town'},packet(1,'outside-lib'),now).error,/librarian/);
 assert.match(classes.apply({...at,updated:1},packet(1,'stale-pose'),now).error,/librarian/);
@@ -86,7 +86,8 @@ try{
  await new Promise((yes,no)=>{ws.once('open',yes);ws.once('error',no);});
  send({type:'login',...qa});
  const hello=await recv(m=>m.type==='welcome');
- assert.equal(hello.progress.classes.park.reward,3);
+ // The browser advertises the mower payout, even before the first class.
+ assert.equal(hello.progress.classes.park.reward,8);
  send({type:'move',zone:'town',x:20,y:0,z:49,yaw:0,grounded:true,moving:false});
  send({type:'progress',action:'tendGarden'});
  assert.equal((await recv(m=>m.type==='progress'&&m.action==='tendGarden')).stars,2);
@@ -96,7 +97,7 @@ try{
  assert.ok(reply.ok,reply.error);
  assert.equal(reply.requestId,'socket-paid-01');
  assert.equal(reply.stars,1);
- assert.deepEqual(reply.classes.park,{tier:0,paid:1,reward:3});
+ assert.deepEqual(reply.classes.park,{tier:0,paid:1,reward:8});
  console.log('PASS: disposable browser WebSocket sends class state with welcome, earns saved stars, pays and acknowledges exact receipt ID');
 }finally{
  ws.terminate();

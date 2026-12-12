@@ -1,4 +1,5 @@
 import {randomBytes} from 'node:crypto';
+import {wearing} from './wardrobe.mjs';
 
 const HOLD_MS=20000, ABSENT_MS=15000, MAX_MATCH_MS=13*60_000;
 const ACTIONS=['ready','view','input','next','leave'];
@@ -57,7 +58,7 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   }
   matches.set(room.id,room);
   for(const s of connected){
-   const row={room,account:s.account,slot:String(s.id),peer:s.peer,held:0,last:now(),limitAt:0,rate:0,busy:false};
+   const row={room,account:s.account,slot:String(s.id),peer:s.peer,look:wearing(s.peer.profile),held:0,last:now(),limitAt:0,rate:0,busy:false};
    memberships.set(row.account,row);
    room.members.push(row);
    hideFromWorld(row.peer);
@@ -122,6 +123,10 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   if(r.view?.phase==='finished')applyMatchRewards(row.room,r.view);
   if(r.ok) row.last=time;
   const view=r.view&&row.room.rewards?.has(row.slot)?{...r.view,rewardStars:row.room.rewards.get(row.slot)}:r.view;
+  for(const actor of view?.players??[]){
+   const member=row.room.members.find(m=>m.slot===actor.slot);
+   if(member&&!actor.bot)Object.assign(actor,member.look);
+  }
   reply(p,action,{ok:r.ok,epoch:row.room.epoch,...(view?{view}:{})});
  }
  function tick(time){

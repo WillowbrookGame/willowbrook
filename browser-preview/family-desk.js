@@ -9,7 +9,25 @@
     "Leo": ["male-e", "male-g", "knight", "zombie"],
     "Mia": ["female-d", "female-e"],
     "Zoe": ["female-a", "female-c"],
-    "June": ["female-b", "female-f"]
+    "June": ["female-b", "female-f"],
+    "Ollie": ["male-ollie"],
+    "Jalen": ["male-jalen"],
+    "Nico": ["male-nico"],
+    "Ivy": ["female-ivy"],
+    "Ama": ["female-ama"],
+    "Lily": ["female-lily"],
+    "Theo": ["male-theo"],
+    "Ezra": ["male-ezra"],
+    "Remy": ["male-remy"],
+    "Nora": ["female-nora"],
+    "Cleo": ["female-cleo"],
+    "Ruby": ["female-ruby"],
+    "Beau": ["male-beau"],
+    "Miles": ["male-miles"],
+    "Hugo": ["male-hugo"],
+    "Poppy": ["female-poppy"],
+    "Zuri": ["female-zuri"],
+    "Aria": ["female-aria"]
   };
   const avatars=Object.values(roster).map(ids=>ids[0]);
   const choices=new Set(['parent-login','parent-invite','player-invite','player-reset']);

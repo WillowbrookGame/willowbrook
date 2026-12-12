@@ -94,17 +94,18 @@ func _run() -> void:
 	var seen := {}
 	for look: String in AVATARS.ROSTER.data:
 		for saved_id: String in AVATARS.ROSTER.data[look]:
-			_check(not seen.has(saved_id) and AVATARS.MODELS.has(saved_id), "Unknown or duplicate ID " + saved_id)
+			_check(not seen.has(saved_id) and AVATARS.sanitize(saved_id) == saved_id, "Unknown or duplicate ID " + saved_id)
 			seen[saved_id] = true
 			var actor := AVATARS.instantiate_player(saved_id)
-			_check(actor.get_meta("avatar_id") == saved_id and actor.scene_file_path == "res://game/avatars/trail/%s.glb" % look.to_lower(), saved_id + " maps to " + look)
+			_check(actor.get_meta("avatar_id") == saved_id and actor.get_meta("player_look") == look and actor.scene_file_path == "res://game/avatars/trail/%s.glb" % AVATARS.player_look(AVATARS.rig_id(saved_id)).to_lower(), saved_id + " maps to " + look)
 			actor.free()
+			if not AVATARS.MODELS.has(saved_id): continue
 			var npc := AVATARS.instantiate(saved_id)
 			_check(not npc.has_meta("player_look") and npc.scene_file_path == AVATARS.ROOT + AVATARS.MODELS[saved_id], "Changed legacy fallback " + saved_id)
 			npc.free()
 		id = AVATARS.ROSTER.data[look][0]
 		_check_character()
-	_check(seen.size() == AVATARS.MODELS.size() and seen.size() == 20, "Incomplete save compatibility")
+	_check(seen.size() == 38 and seen.has_all(AVATARS.MODELS.keys()) and AVATARS.MODELS.size() == 20, "Incomplete save compatibility")
 	_check(AVATARS.player_look(null) == "Kai" and AVATARS.player_look("../unknown") == "Kai", "Invalid IDs must use the default")
 	await _check_game()
 
@@ -200,5 +201,5 @@ func _check_game() -> void:
 	unload_current_scene()
 	await create_timer(.1).timeout
 	if failures == 0:
-		print("PASS 20 saved IDs, legacy fallbacks and six player models: clips, joint motion, walk/run timing, skate and reef rigs, fishing grip")
+		print("PASS 20 legacy IDs, 18 additional IDs and 24 player models: clips, joint motion, walk/run timing, skate and reef rigs, fishing grip")
 	quit(1 if failures else 0)

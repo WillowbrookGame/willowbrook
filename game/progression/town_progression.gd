@@ -2,6 +2,11 @@ extends Node3D
 ## Original town job board, HUD, and next-step marker. All state lives in Profile.
 const BOARD := Vector3(10,0,4)
 const BOARD_RADIUS := 4.5
+const TOWN := preload("res://game/town_layout.gd")
+const WALK_IN := {
+	"cafe":"Sunny Cafe\nChoose Start kitchen shift. Walk behind the left counter to the prep station. Earn 2 Stars per single order or 3 for a combo.",
+	"vet":"Willowbrook Vet\nChoose Start clinic shift. Meet the puppy on the rug to your right and follow its care card."
+}
 const TASK_COLOR := Color("#fac557")
 const FIT = preload("res://game/hud_fit.gd")
 const PARK_ART = preload("res://game/progression/park_cleanup_art.gd")
@@ -27,6 +32,9 @@ var _jobs: OptionButton
 var _cancel: Button
 var _checklist_button: Button
 var _switch: Button
+var _find: Button
+var _target := {}
+var _route := {}
 var _checking_starters := false
 var _scroll: ScrollContainer
 var _marker: Node3D
@@ -162,6 +170,17 @@ func close_modal() -> void:
 		_host.set_zone_modal(false)
 
 
+func guide_home(home: Dictionary) -> void:
+	var plot := int(home.get("plot",-1))
+	var address: Dictionary = home.get("address",{})
+	if address.get("zone") == "neighborhood":
+		var gate := _host.get_node_or_null("NeighborhoodLane") as Node3D
+		if gate and gate.visible:
+			_route = {"label":"Your neighborhood", "position":gate.global_position}
+	elif plot >= 0 and plot < TOWN.HOME_DOORS.size():
+		_route = {"label":"Your home", "position":TOWN.HOME_DOORS[plot]}
+
+
 func _show_result(result: Dictionary) -> void:
 	if not result.is_empty():
 		_notice.text = str(result.get("text",""))
@@ -179,7 +198,7 @@ func _sync_marker() -> void:
 		var active_markers: Array = online.job_markers(true)
 		marker = active_markers[0] if not active_markers.is_empty() else {}
 	var has_tasks := not _onboarding_complete(online)
-	var no_modal: bool = not is_modal_open() and _host.get("zone_modal")!=true
+	var no_modal: bool = not is_modal_open() and _host.get("zone_modal")!=true and _host.get("changing")!=true
 	if _activity_ui != null:
 		_checklist_button.hide()
 		var flags := [no_modal and (online==null or not online.has_method("activity_hud_allowed") or online.activity_hud_allowed()),has_tasks,online!=null and online.has_method("neighbor_quests_completed") and not online.neighbor_quests_completed()]
@@ -192,6 +211,20 @@ func _sync_marker() -> void:
 	var garden_marker := garden.marker()
 	if not garden_marker.is_empty():
 		marker = garden_marker
+	if not _route.is_empty():
+		var offset: Vector3 = _route.position - _player.position
+		offset.y = 0.0
+		if offset.length() < 2.2 or not marker.is_empty():
+			_route.clear()
+			if _time_left <= 0.0:
+				_notice.text = ""
+		else:
+			marker = _route
+			if _time_left <= 0.0:
+				var toward := offset.rotated(Vector3.UP, -_host.look_yaw)
+				var direction := posmod(roundi(atan2(toward.x, -toward.z) / (PI * 0.25)), 8)
+				var words := ["Ahead","Ahead right","Right","Behind right","Turn around","Behind left","Left","Ahead left"]
+				_notice.text = "%s   •   %s   •   %d m" % [_route.label, words[direction], ceili(offset.length())]
 	# The original gives the destination name, not an arrow, for parcel shifts.
 	if marker.is_empty() and not status.begins_with("Deliver to "):
 		var radius := 9.0
@@ -288,10 +321,7 @@ func _create_hud(hud: CanvasLayer) -> void:
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	var panel := PanelContainer.new()
-	var backdrop := StyleBoxFlat.new()
-	backdrop.bg_color = Color("#152334f5")
-	backdrop.set_corner_radius_all(8)
-	panel.add_theme_stylebox_override("panel",backdrop)
+	panel.theme = preload("res://game/network/paintball/dialog_theme.gd").create()
 	_overlay.add_child(panel)
 	var padding := MarginContainer.new()
 	panel.add_child(padding)
@@ -302,6 +332,7 @@ func _create_hud(hud: CanvasLayer) -> void:
 	column.custom_minimum_size.x = 330.0
 	column.add_theme_constant_override("separation",8)
 	_heading = _label("Willowbrook Job Board",24)
+	_heading.add_theme_color_override("font_color",Color("ffda88"))
 	column.add_child(_heading)
 	_board_status = _label("")
 	column.add_child(_board_status)
@@ -309,10 +340,14 @@ func _create_hud(hud: CanvasLayer) -> void:
 	_jobs.custom_minimum_size.y = 42
 	column.add_child(_jobs)
 	var names: Array = _profile.job_names()
+	names.append_array(WALK_IN.keys())
 	for id: String in names:
 		_jobs.add_item("Stage" if id == "singing" else id.capitalize())
 		_jobs.set_item_metadata(_jobs.item_count-1,id)
-	_jobs.item_selected.connect(func(_index: int): _refresh_board())
+	_jobs.item_selected.connect(func(_index: int):
+		_scroll.scroll_vertical = 0
+		_refresh_board()
+	)
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size.y = 150
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -327,7 +362,18 @@ func _create_hud(hud: CanvasLayer) -> void:
 		_scroll.scroll_vertical = 0
 		_refresh_board()
 	)
-	column.add_child(_switch)
+	var actions := HBoxContainer.new()
+	column.add_child(actions)
+	_switch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(_switch)
+	_find = Button.new()
+	_find.text = "Show me"
+	_find.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_find.pressed.connect(func():
+		_route = _target.duplicate()
+		close_modal()
+	)
+	actions.add_child(_find)
 	_cancel = Button.new()
 	_cancel.text = "Cancel Current Activity"
 	_cancel.custom_minimum_size.y = 44
@@ -364,10 +410,10 @@ func _create_hud(hud: CanvasLayer) -> void:
 		_heading.add_theme_font_size_override("font_size",roundi(21.0*s))
 		for label: Label in [_board_status,_guide]:
 			label.add_theme_font_size_override("font_size",roundi(15.0*s))
-		for button: Button in [_jobs,_cancel,_switch,_neighbor_board,close]:
+		for button: Button in [_jobs,_cancel,_switch,_find,_neighbor_board,close]:
 			button.custom_minimum_size.y = (38.0 if height<430.0 else 44.0)*s
 			button.add_theme_font_size_override("font_size",roundi(15.0*s))
-		_scroll.custom_minimum_size.y = clampf(height*.27,74.0,155.0)*s
+		_scroll.custom_minimum_size.y = clampf(height-355.0,58.0,150.0)*s
 	get_viewport().size_changed.connect(_fit_town_hud)
 	_fit_town_hud()
 	if OS.has_feature("web"):
@@ -379,8 +425,9 @@ func _create_hud(hud: CanvasLayer) -> void:
 			_activity_ui.bindTown(str(get_instance_id()),_activity_open_cb,_activity_layout_cb)
 
 func _open_activity(args: Array) -> void:
-	if args.size()!=1 or is_modal_open() or _host.get("zone_modal")==true:return
+	if args.size()!=1 or is_modal_open() or _host.get("zone_modal")==true or _host.get("changing")==true:return
 	if args[0]=="getting-started": _open_board(true)
+	elif args[0]=="job-board": _open_board(false)
 	elif args[0]=="neighbor-quests":
 		var account:=_account()
 		if account!=null and account.has_method("open_neighbor_quests"):account.open_neighbor_quests()
@@ -453,9 +500,13 @@ func _refresh_board() -> void:
 	_neighbor_board.visible=not _checking_starters and account!=null and account.has_method("neighbor_quests_supported") and account.neighbor_quests_supported()
 	_jobs.visible = not _checking_starters
 	_switch.text = "Show Job Board" if _checking_starters else "Show Starter Checklist"
+	_target = {}
+	_find.visible = not _cancel.visible
 	if _checking_starters:
 		var rows := PackedStringArray()
 		for item: Dictionary in _profile.starter_checklist():
+			if _target.is_empty() and not recorded.has(item.id):
+				_target = {"label":item.label, "position":GARDEN.STAND if item.id == "garden" else Vector3(11,0,-24)}
 			var cooldown: int = account.job_starter_wait(String(item.id)) if account != null else item.wait
 			var value := "%d %s" % [item.reward,"star" if item.reward == 1 else "stars"]
 			if cooldown < 0:
@@ -464,17 +515,27 @@ func _refresh_board() -> void:
 				value = "%s ready in %d:%02d" % [value,floori(cooldown/60.0),cooldown%60]
 			rows.append("%s %s  (%s)\n%s" % ["Done:" if (recorded.has(str(item.get("id",""))) if account != null else item.done) else "To do:",item.label,value,item.hint])
 		if account != null:
+			if _target.is_empty() and not account.hunt_first_completed():
+				_target = {"label":"Mayor", "position":TOWN.OUTDOOR_ROLES.park}
 			rows.append("%s Treasure Hunt" % ("Done:" if account.hunt_first_completed() else "To do:"))
 			rows.append("Talk to the Mayor in the park and find all eight treasures. Read the Hunt Champions sign for times.")
 		_guide.text = "\n\n".join(rows)
+		_find.visible = _find.visible and not _target.is_empty()
 		return
 	var id: String = _jobs.get_item_metadata(_jobs.selected)
+	var site := "store" if id == "delivery" else id
+	var title: String = {"singing":"Starlight Stage","park":"Mayor","cafe":"Sunny Cafe"}.get(site,site.capitalize())
+	_target = {"label":title,"position":TOWN.BUSINESS_DOORS.get(site,TOWN.OUTDOOR_ROLES.get(site))}
+	_find.visible = _find.visible and _target.position is Vector3
+	if WALK_IN.has(id):
+		_guide.text = WALK_IN[id]
+		return
 	var guide: Dictionary = _profile.job_guide(id)
 	var hired: bool = account.job_memberships().has(id) if account != null else _profile.memberships().has(id)
 	var lines := PackedStringArray(["%d stars per shift" % guide.reward,"Already hired" if hired else "Ask: %s" % guide.employer,"Start: %s" % guide.station])
 	if id == "delivery":
 		lines.append("Deliver the parcel to the named door or front path.")
 	for task: Dictionary in guide.tasks:
-		lines.append("â€¢ " + task.label)
+		lines.append("• " + task.label)
 	_guide.text = "\n".join(lines)
 

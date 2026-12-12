@@ -397,6 +397,8 @@ func _apply_view(v: Dictionary) -> void:
 			n.scale=Vector3.ONE*2.9
 			var label:=Label3D.new()
 			label.text=row.alias
+			if row.has("style") and not row.get("bot",false):
+				AVATARS.WARDROBE.apply(n,str(row.style),false)
 			label.position.y=.73
 			label.pixel_size=.0021
 			label.billboard=BaseMaterial3D.BILLBOARD_ENABLED

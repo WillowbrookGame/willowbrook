@@ -63,6 +63,7 @@ static func draw(view: Dictionary, data: Dictionary, target: Vector3, delta: flo
 		if not is_instance_valid(rider):
 			rider = RIDER.new()
 			rider.avatar_id = view.get("character", "male-a")
+			rider.style = view.get("style", "-----")
 			rider.name = "RemoteSkateRider"
 			root.add_child(rider)
 			rider.hide()

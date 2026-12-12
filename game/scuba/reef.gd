@@ -36,6 +36,7 @@ var _flash_time:=0.0
 var _profile: RefCounted
 var _photo_account: Node
 var _photo_pending_id:=""
+var _photo_deadline_ms := 0
 var _reef_photos: Array[String]=[]
 var depth: Label
 var activity_counts: Label
@@ -165,12 +166,13 @@ func _build_hud() -> void:
 	book_button=_button("Book")
 	book_button.name="BookButton"
 	book_button.pressed.connect(open_photo_book)
-	back.pressed.connect(return_to_shop)
+	back.pressed.connect(return_to_shop, CONNECT_DEFERRED)
 	rise.button_down.connect(func():_rise_held=true)
 	rise.button_up.connect(func():_rise_held=false)
 	sink.button_down.connect(func():_sink_held=true)
 	sink.button_up.connect(func():_sink_held=false)
 	_touch.configure(hud,diver,null,func():pass,move_stick,look_stick)
+	_touch.swipe_look = _look
 	depth=Label.new()
 	depth.position=Vector2(10,8)
 	depth.add_theme_font_size_override("font_size",20)
@@ -204,7 +206,6 @@ func _build_hud() -> void:
 	hud.add_child(treasure_banner)
 	var hint:=Label.new()
 	hint.name="SwimHint"
-	hint.text="WASD: Swim | Space/Shift: Rise/Dive | F: Photo\nR-click/C: Look | B: Book | E: Return"
 	hint.position=Vector2(10,42)
 	hint.add_theme_constant_override("outline_size",4)
 	hud.add_child(hint)
@@ -236,6 +237,10 @@ func _layout(force_touch := false) -> void:
 	if photo_book!=null:
 		photo_book.resize_book()
 	var hint:=hud.get_node("SwimHint") as Label
+	if touch_ui:
+		hint.text = "Left stick to swim   •   Right stick to look\nHold Swim down to dive. Tap Photo near a fish."
+	else:
+		hint.text = "WASD to swim   •   Space/Shift to rise/dive\nRight-click to look   •   F photo   •   B book   •   E return"
 	hint.visible=not touch_ui or screen_size.x/scale>640
 	var counts_bottom:=36.0
 	if activity_counts!=null and activity_counts.visible:
@@ -395,6 +400,7 @@ func take_photo() -> Dictionary:
 				treasure_banner.show()
 			return {"ok":false,"text":"Connection lost."}
 		_photo_pending_id = req_id
+		_photo_deadline_ms = Time.get_ticks_msec() + 8000
 		return {"ok":true,"pending":true,"request_id":req_id,"entry":match_entry}
 	var res: Dictionary=REEF_PHOTOS.record_photo(String(match_entry.id),_profile)
 	if not bool(res.get("ok",false)):
@@ -486,8 +492,8 @@ func _input(event: InputEvent) -> void:
 			if event.button_index==JOY_BUTTON_A:_pad_rise=event.pressed
 		if event is InputEventJoypadMotion and event.device==_pad.device and event.axis==JOY_AXIS_TRIGGER_RIGHT:
 			_pad_sink=event.axis_value>.42
-		if action=="interact":return_to_shop()
 		get_viewport().set_input_as_handled()
+		if action=="interact":return_to_shop.call_deferred()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _changing or _network_modal:return
@@ -517,6 +523,15 @@ func _look(at: Vector2, gain: float) -> void:
 	_pitch=clampf(_pitch+at.y*gain,-.88,.97)
 
 func _physics_process(delta: float) -> void:
+	# A lost acknowledgement must not lock both the shutter and the book.
+	# Replies are matched by request ID and discoveries by species.
+	if not _photo_pending_id.is_empty() and Time.get_ticks_msec() >= _photo_deadline_ms:
+		_photo_pending_id = ""
+		if treasure_banner != null:
+			treasure_banner.text = "Photo unconfirmed. Check your book or try again."
+			treasure_banner.add_theme_color_override("font_color",Color("#ffd0c2"))
+			_banner_time = 3.0
+			treasure_banner.show()
 	if _flash_time>0.0:
 		_flash_time=maxf(0.0,_flash_time-delta)
 		if _flash!=null:

@@ -70,14 +70,21 @@ func point_at(screen: Vector2, height: float) -> Vector3:
 
 
 func pick_item(screen: Vector2, pieces: Array) -> String:
+	if not is_instance_valid(camera): return ""
+	# Intersect the whole piece. A tap on a chair seat or the front of a
+	# bookcase often misses its top plane, especially from a rotated view.
+	var origin := to_local(camera.project_ray_origin(screen))
+	origin.x -= room * PLACEMENT.ROOM_STRIDE
+	var ray := global_basis.inverse() * camera.project_ray_normal(screen)
 	var selected := ""
-	var highest := -1.0
+	var nearest := INF
 	for item: Dictionary in pieces:
 		if not item.has("id") or not item.has("x") or int(item.get("room", -1)) != room: continue
-		var raised := item.get("supportId") != null
-		var height := float(item.get("y", 0.0)) + PLACEMENT.height(str(item.kind))
-		var at := point_at(screen, height)
-		if at.is_finite() and height > highest and PLACEMENT.footprint(item, raised).grow(.12).has_point(Vector2(at.x, at.z)):
+		var rect := PLACEMENT.footprint(item, item.get("supportId") != null).grow(.12)
+		var bounds := AABB(Vector3(rect.position.x, float(item.get("y",0.0)), rect.position.y),
+			Vector3(rect.size.x, PLACEMENT.height(str(item.kind)), rect.size.y))
+		var hit: Variant = bounds.intersects_ray(origin, ray)
+		if hit is Vector3 and origin.distance_squared_to(hit) < nearest:
 			selected = str(item.id)
-			highest = height
+			nearest = origin.distance_squared_to(hit)
 	return selected
