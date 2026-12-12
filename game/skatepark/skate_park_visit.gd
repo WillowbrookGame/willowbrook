@@ -246,10 +246,7 @@ func _open(title: String, popup := false) -> VBoxContainer:
 		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var panel := PanelContainer.new()
 		panel.name = "ConversationPopup"
-		var backdrop := StyleBoxFlat.new()
-		backdrop.bg_color = Color("#152334f5")
-		backdrop.set_corner_radius_all(8)
-		panel.add_theme_stylebox_override("panel", backdrop)
+		panel.theme_type_variation = &"MenuFrame"
 		center.add_child(panel)
 		var padding := MarginContainer.new()
 		panel.add_child(padding)
@@ -268,6 +265,7 @@ func _open(title: String, popup := false) -> VBoxContainer:
 		column.offset_top = 16
 		column.offset_bottom = -16
 	var header := Label.new()
+	header.theme_type_variation = &"MenuTitle"
 	header.text = title
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	header.add_theme_font_size_override("font_size",26)

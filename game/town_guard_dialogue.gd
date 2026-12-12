@@ -14,10 +14,7 @@ func _ready() -> void:
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
-	var backdrop := StyleBoxFlat.new()
-	backdrop.bg_color = Color("#152334f5")
-	backdrop.set_corner_radius_all(8)
-	panel.add_theme_stylebox_override("panel", backdrop)
+	panel.theme_type_variation = &"MenuFrame"
 	center.add_child(panel)
 	var padding := MarginContainer.new()
 	panel.add_child(padding)
@@ -31,6 +28,7 @@ func _ready() -> void:
 	resized.connect(fit)
 	fit.call()
 	var title := Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.text = speaker_name
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 23)

@@ -259,6 +259,7 @@ func _render_yard_menu() -> void:
 		_yard_fields.remove_child(child)
 		child.queue_free()
 	var title := Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.text = "%s · %d Stars" % ["Home and yard" if _can_paint() else "Yard improvements",_account.saved_stars()]
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_yard_fields.add_child(title)

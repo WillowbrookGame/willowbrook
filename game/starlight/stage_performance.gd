@@ -273,6 +273,7 @@ func _build_hud() -> void:
 	top.add_child(info)
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heading = _label(info,34)
+	heading.theme_type_variation = &"MenuTitle"
 	tip = _label(info,17)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	meter = _label(info,22)

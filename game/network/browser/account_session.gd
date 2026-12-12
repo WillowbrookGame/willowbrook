@@ -1219,6 +1219,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	var menu := VBoxContainer.new()
 	_panel.add_child(menu)
 	_summary = Label.new()
+	_summary.theme_type_variation = &"MenuTitle"
 	_summary.custom_minimum_size.x = 290
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	menu.add_child(_summary)
@@ -1433,6 +1434,7 @@ func _create_gate(hud: CanvasLayer) -> void:
 	col.add_theme_constant_override("separation",10)
 	margin.add_child(col)
 	var title := Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.text = "Willowbrook Playtest"
 	title.add_theme_font_size_override("font_size",24)
 	col.add_child(title)
@@ -1617,6 +1619,7 @@ func _open_employer(offer: Dictionary) -> void:
 	var col := VBoxContainer.new()
 	_employer_panel.add_child(col)
 	var title := Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.text = heading.capitalize()
 	title.add_theme_font_size_override("font_size",23)
 	col.add_child(title)

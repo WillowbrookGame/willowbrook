@@ -260,18 +260,12 @@ func _make_hint() -> void:
 	bar.offset_right = 169
 	bar.offset_top = 15
 	bar.offset_bottom = 16
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#343044f0")
-	style.set_corner_radius_all(12)
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	style.content_margin_left = 11
-	style.content_margin_right = 11
-	bar.add_theme_stylebox_override("panel",style)
+	bar.theme_type_variation = &"MenuChecklist"
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(col)
 	_title = Label.new()
+	_title.theme_type_variation = &"MenuTitle"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_font_size_override("font_size",21)
 	col.add_child(_title)

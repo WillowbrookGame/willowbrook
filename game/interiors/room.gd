@@ -703,6 +703,7 @@ func _create_hud() -> void:
 	column.add_theme_constant_override("separation",8)
 	margin.add_child(column)
 	heading = Label.new()
+	heading.theme_type_variation = &"MenuTitle"
 	heading.add_theme_font_size_override("font_size",24)
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(heading)

@@ -131,18 +131,12 @@ func _hud(hud: CanvasLayer) -> void:
 	_panel=PanelContainer.new()
 	_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_panel)
-	var card:=StyleBoxFlat.new()
-	card.bg_color=Color("#223d31ed")
-	card.set_corner_radius_all(8)
-	card.content_margin_left=11
-	card.content_margin_right=11
-	card.content_margin_bottom=9
-	card.content_margin_top=8
-	_panel.add_theme_stylebox_override("panel",card)
+	_panel.theme_type_variation = &"MenuChecklist"
 	var v:=VBoxContainer.new()
 	v.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(v)
 	_status=_label(v,"",16)
+	_status.add_theme_color_override("font_color",Color("#ffda88"))
 	var grid:=GridContainer.new()
 	grid.columns=2
 	grid.mouse_filter=Control.MOUSE_FILTER_IGNORE

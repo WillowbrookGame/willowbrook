@@ -591,6 +591,7 @@ func _build_hud(hud: CanvasLayer) -> void:
 	column.custom_minimum_size.x = 260
 	panel.add_child(column)
 	var title := Label.new()
+	title.theme_type_variation = &"MenuTitle"
 	title.text = "Willow Wheels"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size",24)

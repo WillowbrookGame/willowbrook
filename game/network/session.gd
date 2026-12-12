@@ -548,6 +548,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	var column := VBoxContainer.new()
 	_panel.add_child(column)
 	_summary = Label.new()
+	_summary.theme_type_variation = &"MenuTitle"
 	_summary.custom_minimum_size.x = 280
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_summary)
