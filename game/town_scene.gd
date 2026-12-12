@@ -80,6 +80,7 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	festival.name = "BalloonFestival"
 	add_child(festival)
 	festival.install(self, scenery)
+	preload("res://game/firefly/trail.gd").install(self, $FireflyTrail)
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
 	if not OS.has_feature("web") or (account != null and account.has_method("park_mowing_action")):
 		mowing=MOWING.new()
@@ -182,6 +183,7 @@ func _vehicle_route_prompt() -> String:
 
 
 func _town_extra_prompt() -> String:
+	if _near_at($FireflyTrail.position, 3.25): return "Firefly Woods"
 	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
 	if is_instance_valid(mowing):
 		var mower_prompt := mowing.prompt()
@@ -205,6 +207,9 @@ func _town_extra_prompt() -> String:
 	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
 func _town_extra_interact() -> bool:
+	if _near_at($FireflyTrail.position, 3.25):
+		_change_zone("res://game/firefly/woods.tscn")
+		return true
 	if is_instance_valid(mowing) and mowing.interact(): return true
 	if is_instance_valid(maker_barn) and maker_barn.nearby():
 		maker_barn.enter()

@@ -226,6 +226,12 @@ func _process(delta: float) -> void:
 	_draw_ghosts(delta)
 
 
+func woods_action(index: int) -> void:
+	if admitted and zone == "woods":
+		_send_pose()
+		_send_packet({"type":"woods","index":index})
+
+
 func _on_web_message(m: Dictionary) -> void:
 	match m.get("type"):
 		"welcome":
@@ -246,6 +252,8 @@ func _on_web_message(m: Dictionary) -> void:
 				if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or m.get("housingBlock")!=_bound.neighborhood_block_id(): return
 			_world_at = Time.get_ticks_msec()
 			_accept_weather(m.get("environment"))
+			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
+				_bound.sync_wheel(m.wheel.slots,int(m.wheel.self))
 			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone in ["town","neighborhood"] else {}
 			if m.get("zone")=="town" and zone=="town":
 				if m.has("makerBarn"): maker_barn_snapshot.emit(m.makerBarn)

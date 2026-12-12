@@ -33,6 +33,8 @@ var _inputs: Dictionary
 var _entries := {}
 var _pending := {}
 var _denied := {}
+const WOODS := preload("res://game/firefly/repair.gd")
+var _mill := WOODS.new()
 var hockey = HOCKEY.new()
 var hockey_state: Dictionary = {}
 var _hockey_requested := false
@@ -161,6 +163,7 @@ func leave_session(message := "Playing offline") -> void:
 	_join_deadline = 0
 	_last_snapshot = 0
 	_entries.clear()
+	_mill.slots.fill(0)
 	hockey = HOCKEY.new()
 	_set_hockey({})
 	_pending.clear()
@@ -211,7 +214,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark"]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark","woods"]
 
 
 func _new_entry(alias: String) -> Dictionary:
@@ -323,6 +326,29 @@ func _receive_local(visible: Array, online: Array) -> void:
 		_refresh_menu()
 
 
+func woods_action(index: int) -> void:
+	if not admitted or zone != "woods": return
+	if hosting:
+		_mill.act(1,index,_player.global_position)
+	else:
+		_woods_request.rpc_id(1,index)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _woods_request(index: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not hosting or not _entries.has(id): return
+	var row: Dictionary = _entries[id]
+	if row.zone == "woods" and Time.get_ticks_msec()-row.pose_at<1800:
+		_mill.act(id,index,row.position)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _woods_snapshot(slots: Array) -> void:
+	if admitted and zone == "woods" and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
+		_bound.sync_wheel(slots,multiplayer.get_unique_id())
+
+
 func _share(now: int) -> void:
 	for id: int in _pending.keys():
 		if now >= int(_pending[id]):
@@ -334,12 +360,14 @@ func _share(now: int) -> void:
 			hockey.leave(id)
 			_entries.erase(id)
 			_peer.disconnect_peer(id)
+	_mill.reconcile(_entries)
 	var public_roster: Array = []
 	for row: Dictionary in _entries.values():
 		var place := "In town"
 		match String(row.zone):
 			"beach": place = "At the beach"
 			"reef": place = "At the reef"
+			"woods": place = "In Firefly Woods"
 			"skatepark": place = "At the skate park"
 			"arcade": place = "At the arcade"
 			"town": pass
@@ -354,6 +382,11 @@ func _share(now: int) -> void:
 				var row: Dictionary = _entries[id]
 				if viewer != id and row.zone == viewer_zone:
 					visible.append({"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded,"skate":row.get("skate",{})})
+		if viewer_zone == "woods":
+			if viewer == 1:
+				_woods_snapshot(_mill.slots)
+			else:
+				_woods_snapshot.rpc_id(viewer,_mill.slots)
 		if hockey.side(viewer) >= 0:
 			if viewer == 1:
 				_set_hockey(hockey.state(viewer,_entries))
@@ -461,6 +494,8 @@ func _draw_ghosts(delta: float) -> void:
 		if zone == "reef":
 			DIVER_VIEW.animate(_ghosts[id].animation, bool(row.moving))
 			continue
+		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("draw_woods_peer"):
+			_bound.draw_woods_peer(_ghosts[id],id)
 		var remote := _ghosts[id] as Dictionary
 		var riding := false
 		if zone in ["town","skatepark"]:

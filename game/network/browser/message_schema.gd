@@ -9,7 +9,7 @@ const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark","neighborhood","private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark","woods","neighborhood","private"]
 
 
 static func parse(packet: PackedByteArray) -> Dictionary:
@@ -427,6 +427,10 @@ static func valid(message: Variant) -> bool:
 		"world":
 			if m.has("makerBarn") and (m.get("zone") != "town" or not _maker_barn(m.makerBarn)): return false
 			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
+			if m.has("wheel"):
+				var wheel: Variant = m.wheel
+				if m.get("zone")!="woods" or not wheel is Dictionary or not _whole(wheel.get("self"),1,2147483647): return false
+				if not _rows(wheel.get("slots"),4,func(v): return _whole(v,-1,2147483647)) or wheel.slots.size()!=4: return false
 			if m.get("zone")=="neighborhood":
 				if not _whole(m.get("housingBlock"),0,12): return false
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false

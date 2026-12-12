@@ -35,7 +35,7 @@ if(process.argv[2]!=='--relocated-fixture'){
   const source=resolve(here,'../../..');
   const project=join(temp,'relocated-project'),relBrowser='game/network/browser';
   // Copy only audited current server modules + DB-independent catalogs. No checkout, installs, exports, or data.
-  const code=['server.mjs','runtime_source.mjs','parent_desk_setup.mjs','test-standalone-runtime.mjs','standalone-runtime-manifest.json','hide_seek_geometry.json','city_hall_route.json'];
+  const code=['server.mjs','runtime_source.mjs','parent_desk_setup.mjs','test-standalone-runtime.mjs','standalone-runtime-manifest.json','hide_seek_geometry.json','city_hall_route.json','woods_route.json'];
   const imports=/^import\s.*?\sfrom '\.\/([^']+)'/gm;
   for(let i=0;i<code.length;i++){
    if(!code[i].endsWith('.mjs'))continue;
