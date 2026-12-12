@@ -41,7 +41,8 @@ try{
  assert.equal(game.visual(q).cast.fishId,null);
  assert.equal(action(q,'cancel').ok,true);
  assert.equal(action(p,'reel',{castId:cast.id}).ok,false);assert.equal(game.visual(p).cast.id,cast.id);
- time=cast.biteAt+20;p.updated=time;q.updated=time;
+ assert.equal(cast.expiresAt-cast.biteAt,5000);
+ time=cast.biteAt+4900;p.updated=time;q.updated=time;
  assert.equal(action(p,'reel',{castId:cast.id,held:'true'}).ok,false);
  assert.equal(action(p,'reel',{castId:cast.id,held:true},'reel-hook').ok,true);
  const r=game.visual(p).cast.reel;

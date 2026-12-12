@@ -156,7 +156,7 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
    const f=available[0], landAt=now+580;
    const biteAt=f?landAt+4000+Math.floor(random()*4001):null;
    const nibbles=f?Array.from({length:1+Math.floor(random()*3)},(_,i)=>i):[];
-   const visual={id:id(),fishId:f?.id??null,...target,startedAt:now,landAt,nibbles:nibbles.map(i=>biteAt-(nibbles.length-i)*900),biteAt,expiresAt:f?biteAt+2500:landAt+20000};
+   const visual={id:id(),fishId:f?.id??null,...target,startedAt:now,landAt,nibbles:nibbles.map(i=>biteAt-(nibbles.length-i)*900),biteAt,expiresAt:f?biteAt+5000:landAt+20000};
    lines.set(p,{...target,visual,origin:{x:p.x,z:p.z},requestId:m.requestId});
    if(f)f.owner=p;
    return yes(f?'Watch the bobber and wait for the bite.':'Line cast. Reel in any time to try another spot.');

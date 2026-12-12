@@ -285,55 +285,55 @@ metadata/color = Color(0.784313725, 0.71372549, 1, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -3.35, 13)
 metadata/count = 5
 metadata/radius = 3.5
-metadata/scale = 0.17
+metadata/scale = 0.91
 metadata/rate = 0.33
 
 [node name="BlueTang" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, -3.45, 12)
 metadata/count = 4
 metadata/radius = 4.1
-metadata/scale = 0.17
+metadata/scale = 0.84
 metadata/rate = 0.31
 
 [node name="ButterflyFish" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -5.3, 1.0)
 metadata/count = 5
 metadata/radius = 3.7
-metadata/scale = 0.19
+metadata/scale = 0.94
 metadata/rate = 0.29
 
 [node name="CoralGrouper" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, -6.0, 0)
 metadata/count = 3
 metadata/radius = 4.1
-metadata/scale = 0.22
+metadata/scale = 1.17
 metadata/rate = 0.31
 
 [node name="ParrotFish" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, -10.8, -14.5)
 metadata/count = 4
 metadata/radius = 4.5
-metadata/scale = 0.29
+metadata/scale = 1.68
 metadata/rate = 0.26
 
 [node name="Tuna" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, -9.8, -19)
 metadata/count = 3
 metadata/radius = 5.2
-metadata/scale = 0.36
+metadata/scale = 2.05
 metadata/rate = 0.26
 
 [node name="Shark" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, -10.5, -18.0)
 metadata/radius = 8.5
-metadata/scale = 0.72
+metadata/scale = 3.88
 metadata/rate = 0.14
 metadata/phase = 0.4
 
 [node name="Sunfish" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, -11.8, -17.5)
 metadata/radius = 7.0
-metadata/scale = 0.68
+metadata/scale = 3.93
 metadata/rate = 0.12
 metadata/phase = 2.6
 

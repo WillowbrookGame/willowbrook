@@ -7,7 +7,7 @@
   "files": {
     "beach-fishing.mjs": {
       "bytes": 8574,
-      "sha256": "afd9e9fd58b281fa2663ebe0c3000b05679e8f0d3f1e5d60a776a6d4386b5f3b"
+      "sha256": "b1c543ac9a6740fedfbbe8bb67c6b1906b0ce75df19fd7390e69bcc230c417ff"
     },
     "hoops-service.mjs": {
       "bytes": 2357,
@@ -22,8 +22,8 @@
       "sha256": "7ceac9da1a4f043b725070c1dc60ccfa9605131d71c317ac52b8cda0ecdf28fa"
     },
     "public/beach-fish-catalog.js": {
-      "bytes": 5598,
-      "sha256": "dafe1cb1231a48d2b7ac4ea3a85210f7a22ba5eb7353422e7c6373efc7061ece"
+      "bytes": 5606,
+      "sha256": "e637de4b7a7ea772ffd7d9de4a5c864e8e56584028994b0bdb69c5842f2c725e"
     },
     "public/beach-fishing-rules.js": {
       "bytes": 1381,

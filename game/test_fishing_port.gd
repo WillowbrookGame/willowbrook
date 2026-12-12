@@ -112,7 +112,7 @@ func _initialize() -> void:
 	_check(blocked.line.empty, "Fish cannot approach the bobber through dry ground")
 	var late_shadow: Vector3 = refresh_test.population[0].position
 	refresh_test.cast_at(late_shadow)
-	refresh_test.advance(11)
+	refresh_test.advance(refresh_test.line.bite_at + 5.01)
 	_check(refresh_test.phase() == "idle" and refresh_test.inventory.is_empty(), "Late reel cannot catch")
 	for reason in ["cancel","idle","hold","timeout"]:
 		var attempt := Fishing.new("",57)

@@ -1,44 +1,44 @@
 extends RefCounted
 
-# Quaternius Animated Cute Fish (CC0); retain the original species values.
+# Species IDs are shared with saves, the Fish Book and the browser catalog.
 # Integer tickets out of 1M. Bands: 1-5 = 84%, 6-10 = 10%, 11-19 = 4.5%,
 # 20-38 = 1.45%, 40-50 = 0.05%. Each successive species has fewer tickets.
 const CATALOG := [
-	{"id": "goldfish", "name": "Goldfish", "value": 1, "weight": 480000, "model": "res://assets/beach-fish/Goldfish.glb"},
-	{"id": "tetra", "name": "Tetra", "value": 2, "weight": 180000, "model": "res://assets/beach-fish/Tetra.glb"},
-	{"id": "bluegoldfish", "name": "Blue Goldfish", "value": 3, "weight": 90000, "model": "res://assets/beach-fish/BlueGoldfish.glb"},
-	{"id": "cardinalfish", "name": "Cardinalfish", "value": 4, "weight": 52000, "model": "res://assets/beach-fish/CardinalFish.glb"},
-	{"id": "betta", "name": "Betta", "value": 5, "weight": 38000, "model": "res://assets/beach-fish/Betta.glb"},
-	{"id": "clownfish", "name": "Clownfish", "value": 6, "weight": 29000, "model": "res://assets/beach-fish/Clownfish.glb"},
-	{"id": "zebraclownfish", "name": "Zebra Clownfish", "value": 7, "weight": 23000, "model": "res://assets/beach-fish/ZebraClownFish.glb"},
-	{"id": "flatfish", "name": "Flatfish", "value": 8, "weight": 19000, "model": "res://assets/beach-fish/Flatfish.glb"},
-	{"id": "tang", "name": "Reef Tang", "value": 9, "weight": 16000, "model": "res://assets/beach-fish/Tang.glb"},
-	{"id": "yellowtang", "name": "Yellow Tang", "value": 10, "weight": 13000, "model": "res://assets/beach-fish/YellowTang.glb"},
-	{"id": "bluetang", "name": "Blue Tang", "value": 11, "weight": 9500, "model": "res://assets/beach-fish/BlueTang.glb"},
-	{"id": "butterflyfish", "name": "Butterflyfish", "value": 12, "weight": 8000, "model": "res://assets/beach-fish/ButterflyFish.glb"},
-	{"id": "royalgramma", "name": "Royal Gramma", "value": 13, "weight": 6800, "model": "res://assets/beach-fish/RoyalGramma.glb"},
-	{"id": "piranha", "name": "Piranha", "value": 14, "weight": 5500, "model": "res://assets/beach-fish/Piranha.glb"},
-	{"id": "redsnapper", "name": "Red Snapper", "value": 15, "weight": 4200, "model": "res://assets/beach-fish/RedSnapper.glb"},
-	{"id": "turbot", "name": "Turbot", "value": 16, "weight": 3400, "model": "res://assets/beach-fish/Turbot.glb"},
-	{"id": "koi", "name": "Koi", "value": 17, "weight": 3000, "model": "res://assets/beach-fish/Koi.glb"},
-	{"id": "flowerhorn", "name": "Flowerhorn", "value": 18, "weight": 2500, "model": "res://assets/beach-fish/FlowerHorn.glb"},
-	{"id": "armoredcatfish", "name": "Armored Catfish", "value": 19, "weight": 2100, "model": "res://assets/beach-fish/ArmoredCatfish.glb"},
-	{"id": "puffer", "name": "Pufferfish", "value": 20, "weight": 2000, "model": "res://assets/beach-fish/Puffer.glb"},
-	{"id": "cowfish", "name": "Cowfish", "value": 22, "weight": 1850, "model": "res://assets/beach-fish/Cowfish.glb"},
-	{"id": "coralgrouper", "name": "Coral Grouper", "value": 24, "weight": 1700, "model": "res://assets/beach-fish/CoralGrouper.glb"},
-	{"id": "parrotfish", "name": "Parrotfish", "value": 26, "weight": 1570, "model": "res://assets/beach-fish/ParrotFish.glb"},
-	{"id": "moorishidol", "name": "Moorish Idol", "value": 28, "weight": 1450, "model": "res://assets/beach-fish/MoorishIdol.glb"},
-	{"id": "mandarinfish", "name": "Mandarinfish", "value": 30, "weight": 1350, "model": "res://assets/beach-fish/MandarinFish.glb"},
-	{"id": "lionfish", "name": "Lionfish", "value": 32, "weight": 1250, "model": "res://assets/beach-fish/Lionfish.glb"},
-	{"id": "blacklionfish", "name": "Black Lionfish", "value": 34, "weight": 1170, "model": "res://assets/beach-fish/BlackLionFish.glb"},
-	{"id": "humphead", "name": "Humphead Wrasse", "value": 36, "weight": 1110, "model": "res://assets/beach-fish/Humphead.glb"},
-	{"id": "tuna", "name": "Tuna", "value": 38, "weight": 1050, "model": "res://assets/beach-fish/Tuna.glb"},
-	{"id": "sunfish", "name": "Ocean Sunfish", "value": 40, "weight": 150, "model": "res://assets/beach-fish/Sunfish.glb"},
-	{"id": "swordfish", "name": "Swordfish", "value": 42, "weight": 115, "model": "res://assets/beach-fish/Swordfish.glb"},
-	{"id": "blobfish", "name": "Blobfish", "value": 44, "weight": 90, "model": "res://assets/beach-fish/Blobfish.glb"},
-	{"id": "anglerfish", "name": "Anglerfish", "value": 46, "weight": 65, "model": "res://assets/beach-fish/Anglerfish.glb"},
-	{"id": "shark", "name": "Reef Shark", "value": 48, "weight": 45, "model": "res://assets/beach-fish/Shark.glb"},
-	{"id": "goblinshark", "name": "Goblin Shark", "value": 50, "weight": 35, "model": "res://assets/beach-fish/GoblinShark.glb"},
+	{"id": "goldfish", "name": "Goldfish", "value": 1, "weight": 480000, "model": "res://game/fish_art/Goldfish.glb"},
+	{"id": "tetra", "name": "Tetra", "value": 2, "weight": 180000, "model": "res://game/fish_art/Tetra.glb"},
+	{"id": "bluegoldfish", "name": "Blue Goldfish", "value": 3, "weight": 90000, "model": "res://game/fish_art/BlueGoldfish.glb"},
+	{"id": "cardinalfish", "name": "Cardinalfish", "value": 4, "weight": 52000, "model": "res://game/fish_art/CardinalFish.glb"},
+	{"id": "betta", "name": "Betta", "value": 5, "weight": 38000, "model": "res://game/fish_art/Betta.glb"},
+	{"id": "clownfish", "name": "Clownfish", "value": 6, "weight": 29000, "model": "res://game/fish_art/Clownfish.glb"},
+	{"id": "zebraclownfish", "name": "Zebra Clownfish", "value": 7, "weight": 23000, "model": "res://game/fish_art/ZebraClownFish.glb"},
+	{"id": "flatfish", "name": "Flatfish", "value": 8, "weight": 19000, "model": "res://game/fish_art/Flatfish.glb"},
+	{"id": "tang", "name": "Reef Tang", "value": 9, "weight": 16000, "model": "res://game/fish_art/Tang.glb"},
+	{"id": "yellowtang", "name": "Yellow Tang", "value": 10, "weight": 13000, "model": "res://game/fish_art/YellowTang.glb"},
+	{"id": "bluetang", "name": "Blue Tang", "value": 11, "weight": 9500, "model": "res://game/fish_art/BlueTang.glb"},
+	{"id": "butterflyfish", "name": "Butterflyfish", "value": 12, "weight": 8000, "model": "res://game/fish_art/ButterflyFish.glb"},
+	{"id": "royalgramma", "name": "Royal Gramma", "value": 13, "weight": 6800, "model": "res://game/fish_art/RoyalGramma.glb"},
+	{"id": "piranha", "name": "Piranha", "value": 14, "weight": 5500, "model": "res://game/fish_art/Piranha.glb"},
+	{"id": "redsnapper", "name": "Red Snapper", "value": 15, "weight": 4200, "model": "res://game/fish_art/RedSnapper.glb"},
+	{"id": "turbot", "name": "Turbot", "value": 16, "weight": 3400, "model": "res://game/fish_art/Turbot.glb"},
+	{"id": "koi", "name": "Koi", "value": 17, "weight": 3000, "model": "res://game/fish_art/Koi.glb"},
+	{"id": "flowerhorn", "name": "Flowerhorn", "value": 18, "weight": 2500, "model": "res://game/fish_art/FlowerHorn.glb"},
+	{"id": "armoredcatfish", "name": "Armored Catfish", "value": 19, "weight": 2100, "model": "res://game/fish_art/ArmoredCatfish.glb"},
+	{"id": "puffer", "name": "Pufferfish", "value": 20, "weight": 2000, "model": "res://game/fish_art/Puffer.glb"},
+	{"id": "cowfish", "name": "Cowfish", "value": 22, "weight": 1850, "model": "res://game/fish_art/Cowfish.glb"},
+	{"id": "coralgrouper", "name": "Coral Grouper", "value": 24, "weight": 1700, "model": "res://game/fish_art/CoralGrouper.glb"},
+	{"id": "parrotfish", "name": "Parrotfish", "value": 26, "weight": 1570, "model": "res://game/fish_art/ParrotFish.glb"},
+	{"id": "moorishidol", "name": "Moorish Idol", "value": 28, "weight": 1450, "model": "res://game/fish_art/MoorishIdol.glb"},
+	{"id": "mandarinfish", "name": "Mandarinfish", "value": 30, "weight": 1350, "model": "res://game/fish_art/MandarinFish.glb"},
+	{"id": "lionfish", "name": "Lionfish", "value": 32, "weight": 1250, "model": "res://game/fish_art/Lionfish.glb"},
+	{"id": "blacklionfish", "name": "Black Lionfish", "value": 34, "weight": 1170, "model": "res://game/fish_art/BlackLionFish.glb"},
+	{"id": "humphead", "name": "Humphead Wrasse", "value": 36, "weight": 1110, "model": "res://game/fish_art/Humphead.glb"},
+	{"id": "tuna", "name": "Tuna", "value": 38, "weight": 1050, "model": "res://game/fish_art/Tuna.glb"},
+	{"id": "sunfish", "name": "Ocean Sunfish", "value": 40, "weight": 150, "model": "res://game/fish_art/Sunfish.glb"},
+	{"id": "swordfish", "name": "Swordfish", "value": 42, "weight": 115, "model": "res://game/fish_art/Swordfish.glb"},
+	{"id": "blobfish", "name": "Blobfish", "value": 44, "weight": 90, "model": "res://game/fish_art/Blobfish.glb"},
+	{"id": "anglerfish", "name": "Anglerfish", "value": 46, "weight": 65, "model": "res://game/fish_art/Anglerfish.glb"},
+	{"id": "shark", "name": "Reef Shark", "value": 48, "weight": 45, "model": "res://game/fish_art/Shark.glb"},
+	{"id": "goblinshark", "name": "Goblin Shark", "value": 50, "weight": 35, "model": "res://game/fish_art/GoblinShark.glb"},
 ]
 
 const MAX_FISH := 500
@@ -48,7 +48,7 @@ const BITE_REACH := 4.5
 const PIER_POOL := Vector3(5, 0, -11)
 const CAST_FLIGHT := 0.58
 const WAIT_EMPTY := 20.0
-const REEL_WINDOW := 2.5
+const REEL_WINDOW := 5.0
 const SALE_LIFETIME := 60.0
 # Same fixed-step rules as fishing_progress_preview.mjs. The server owns time.
 const REEL_STEP := .05

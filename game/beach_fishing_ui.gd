@@ -56,7 +56,11 @@ var arm_index := -1
 var wrist_index := -1
 var arm_pose: Quaternion
 var player_animation: AnimationPlayer
-var shadow_nodes: Dictionary = {}
+# The online population intentionally omits species until a catch is confirmed.
+# Use the same jointed silhouette for every target, offline and online.
+const SHADOW_FISH := preload("res://game/fish_art/Clownfish.glb")
+var shadow_nodes: Dictionary[int, Node3D] = {}
+@onready var _shadow_ink := _paint(Color("#23616b"))
 var bobber: MeshInstance3D
 var aim_ring: MeshInstance3D
 var actions_suspended := false
@@ -856,27 +860,26 @@ func _sync_shadows() -> void:
 		var id: int = fish.id
 		visible_ids[id] = true
 		if not shadow_nodes.has(id):
-			var shape := Node3D.new()
+			var shape := SHADOW_FISH.instantiate() as Node3D
 			add_child(shape)
-			var shade := Color("#23616b")
-			shape.add_child(_shape(shade,Vector3(0.55,0.035,1.1)))
-			var tail := _shape(shade,Vector3(0.22,0.025,0.44))
-			shape.add_child(tail)
-			tail.position.z = 0.43
-			shadow_nodes[id] = {"body": shape, "tail": tail}
-		var shadow: Dictionary = shadow_nodes[id]
+			for part: MeshInstance3D in shape.find_children("*","MeshInstance3D",true,false):
+				part.material_override = _shadow_ink
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var swim := shape.get_node("AnimationPlayer") as AnimationPlayer
+			swim.play(&"Swim")
+			swim.seek(fposmod(float(id)*.37, swim.current_animation_length),true)
+			shadow_nodes[id] = shape
 		var pos: Vector3 = fish.position
 		if game.phase() == "reeling" and game.line.fish_id == id:
 			pos = _reel_target()
 		var direction: Vector3 = fish.heading
-		var body: Node3D = shadow.body
+		var body := shadow_nodes[id]
 		body.position = Vector3(pos.x,WATER_Y+0.025,pos.z)
-		body.rotation.y = atan2(-direction.x,-direction.z)
-		body.scale = Vector3.ONE * float(fish.size)
-		shadow.tail.rotation.y = sin(water_time * 9.0 + id) * 0.24
+		body.rotation.y = atan2(direction.x,direction.z)
+		body.scale = Vector3(1.2,.035,1.34) * float(fish.size)
 	for id in shadow_nodes.keys():
 		if not visible_ids.has(id):
-			shadow_nodes[id].body.queue_free()
+			shadow_nodes[id].queue_free()
 			shadow_nodes.erase(id)
 
 
