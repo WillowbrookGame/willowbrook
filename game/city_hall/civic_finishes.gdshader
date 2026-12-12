@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
-uniform int surface_style; // 0 terrazzo floor, 1 woven runner, 2 Village Green glass, 3 ceiling boards
+uniform int surface_style; // 0 terrazzo floor, 1 woven runner, 2 Village Green glass, 3 ceiling boards, 4 entry doors
 varying vec3 local_point;
 void vertex() { local_point = VERTEX; }
 
@@ -48,11 +48,36 @@ vec3 glass(vec2 p) {
 	return mix(color,vec3(.93,.96,.87),.22*(1.-smoothstep(.018,.041,shine)));
 }
 
+vec3 doors(vec2 p) {
+	vec2 leaf = vec2(fract(p.x*2.),p.y);
+	vec3 cedar = vec3(.245,.408,.320);
+	vec3 deep = vec3(.094,.22,.187);
+	vec3 brass = vec3(.822,.578,.23);
+	float edge=min(min(leaf.x,1.-leaf.x),min(leaf.y,1.-leaf.y));
+	vec3 color = mix(deep,cedar,smoothstep(.022,.046,edge));
+	color *= .967+.028*sin(leaf.x*120. + cos(p.y*15.));
+	vec2 glass_d=abs(leaf-vec2(.5,.33));
+	if(glass_d.x<.339&&glass_d.y<.19) color=deep;
+	if(glass_d.x<.298&&glass_d.y<.165) {
+		vec3 view=glass(vec2(leaf.x,leaf.y));
+		color=mix(view*.80,vec3(.20,.39,.37),.41);
+		if(abs(leaf.y-.34)<.007) color=vec3(.79,.75,.58);
+	}
+	vec2 inset=abs(leaf-vec2(.5,.766));
+	if(inset.x<.342&&inset.y<.153) color=deep;
+	if(inset.x<.301&&inset.y<.126) color=cedar*.83;
+	vec2 grip=abs(vec2(abs(p.x-.5),p.y)-vec2(.067,.613));
+	if(grip.x<.020 && grip.y<.048) color=deep;
+	if(grip.x<.010 && grip.y<.038) color=brass;
+	return color;
+}
+
 void fragment() {
 	vec3 color;
 	if(surface_style==0) color = terrazzo(local_point.xz);
 	else if(surface_style==1) color = runner(local_point.xz);
 	else if(surface_style==2) color = glass(UV);
+	else if(surface_style==4) color = doors(UV);
 	else {
 		float seam = smoothstep(.446,.482,abs(fract(local_point.x*2.5)-.5));
 		color = mix(vec3(.89,.82,.68),vec3(.69,.61,.50),seam*.52);

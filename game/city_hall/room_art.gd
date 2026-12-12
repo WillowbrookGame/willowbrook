@@ -219,6 +219,17 @@ func _exit_trim() -> void:
 	# behind this portal header and should never render backward letters.
 	var way_out := _text("TOWN EXIT",Vector3(0,3.29,6.383),32,.0088,CREAM)
 	way_out.rotation.y = PI
+	# Painted teal doors match the street face. This inward-only surface
+	# never occludes the default chase camera when it starts outside the jamb.
+	var door := MeshInstance3D.new()
+	door.name = "InwardExitDoor"
+	var leaf := QuadMesh.new()
+	leaf.size = Vector2(2.985,3.20)
+	door.mesh = leaf
+	door.material_override = _finish(4)
+	add_child(door)
+	door.position = Vector3(0,1.60,6.615)
+	door.rotation.y = PI
 
 
 func _seal_glyph(at: Vector3) -> void:
