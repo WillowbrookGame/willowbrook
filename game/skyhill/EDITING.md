@@ -1,6 +1,8 @@
 # Skyhill Park: first flight
 Open game/skyhill/skyhill.tscn in Godot and run the current scene (F6) for a standalone flight with the default avatar. Run the project (F5), then visit the trailhead around the southeast road corner, east of Town's playground for the round trip with the current player's avatar. Signed-in browser players and native LAN peers on the same build can see one another on the overlook and in flight. Standalone F6 stays offline. Edit `glider_view.tscn` to change the glider and rider placement for both local and remote views.
 
+Rebuild the compass wing and its removable sling with `python -B game/skyhill/art/build_glider.py`. The builder works in flight coordinates and exports the wing facing +Z, with the pivot at the wheels for the Town Store display. If you edit its shape, keep the wingtip trails, 0.85 m landing clearance and control bar aligned in `glider_view.tscn`. The sling pivots from the keel as the pilot shifts into a bank. Run `test_skyhill_flight.gd` to check both grips on all 24 pilots.
+
 For a local, offline flight deck in the browser, add `-SkyhillPark` to the Windows `browser-preview/build-account.ps1` command in the README. Serve that export with the local preview command. It opens on the deck as Aria. Append `?pilot=Finn` or another exact name from `game/avatars/player_roster.json` to try a different pilot. Only the staging copy changes its main scene. The regular export still starts in Town.
 
 ## Flying the valley
