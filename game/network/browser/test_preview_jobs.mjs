@@ -27,6 +27,7 @@ const p={profile:first.profile,zone:'town',x:0,y:0,z:0,grounded:true,updated:now
 const action=(operation,job,extra={})=>jobs.apply(p,{type:'progress',action:'jobs',operation,...(job?{job}:{}),...extra},now);
 function move(marker){
  Object.assign(p,{zone:marker.zone,x:marker.x,z:marker.z,updated:now,grounded:true});
+ p.hallLease=marker.zone==='city_hall'?{owner:p.profile.id,entered:true}:null;
 }
 function jump(ms){
  now+=ms;
