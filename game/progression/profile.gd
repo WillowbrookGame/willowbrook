@@ -39,21 +39,29 @@ func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int
 	_state = _defaults()
 	if not _save_path.is_empty():
 		for path in [_save_path,_save_path+".bak"]:
-			var cfg := ConfigFile.new()
-			if cfg.load(path) == OK and cfg.get_value("profile","version",0) == PROFILE_VERSION:
-				var candidate: Variant = cfg.get_value("profile","data",null)
-				if candidate is Dictionary:
-					var merged := _defaults()
-					merged.merge(candidate,true)
-					if not WOODS.valid(merged.woods_paddles): merged.woods_paddles = 0
-					PETS.retire_fish(merged)
-					if _valid(merged):
-						_state = merged
-						if _state.work.get("name") in ["cafe","vet","store","nursery","singing","salon","library","bank","park"]:
-							_state.work = {} # Retired shift; leave earned Stars and history intact.
-						if _state.starter.run.get("name") in ["cafe","store"]:
-							_state.starter.run = {} # Retired starter; leave past completions and Stars intact.
-						break
+			var candidate := _load_valid_profile(path)
+			if candidate.is_empty(): continue
+			_state = candidate
+			if _state.work.get("name") in ["cafe","vet","store","nursery","singing","salon","library","bank","park"]:
+				_state.work = {} # Retired shift; leave earned Stars and history intact.
+			if _state.starter.run.get("name") in ["cafe","store"]:
+				_state.starter.run = {} # Retired starter; leave past completions and Stars intact.
+			break
+
+
+# Use the same normalization and validation for recovery and backup rotation.
+func _load_valid_profile(path: String) -> Dictionary:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK or cfg.get_value("profile","version",0) != PROFILE_VERSION:
+		return {}
+	var candidate: Variant = cfg.get_value("profile","data",null)
+	if not candidate is Dictionary:
+		return {}
+	var merged := _defaults()
+	merged.merge(candidate,true)
+	if not WOODS.valid(merged.woods_paddles): merged.woods_paddles = 0
+	PETS.retire_fish(merged)
+	return merged if _valid(merged) else {}
 
 
 func _defaults() -> Dictionary:
@@ -133,8 +141,7 @@ func _write(candidate: Dictionary) -> bool:
 	var path := ProjectSettings.globalize_path(_save_path)
 	var temporary := path+".tmp"
 	var backup := path+".bak"
-	var previous := ConfigFile.new()
-	var has_good_previous: bool = previous.load(path) == OK and previous.get_value("profile","version",0) == PROFILE_VERSION and previous.get_value("profile","data",null) is Dictionary
+	var has_good_previous := not _load_valid_profile(path).is_empty()
 	var cfg := ConfigFile.new()
 	cfg.set_value("profile","version",PROFILE_VERSION)
 	cfg.set_value("profile","data",candidate)
@@ -146,7 +153,8 @@ func _write(candidate: Dictionary) -> bool:
 	if DirAccess.rename_absolute(temporary,path) == OK:
 		return true
 	if has_good_previous:
-		DirAccess.rename_absolute(backup,path)
+		# Keep the valid backup even if restoring the old live copy fails.
+		DirAccess.copy_absolute(backup,path)
 	return false
 
 
