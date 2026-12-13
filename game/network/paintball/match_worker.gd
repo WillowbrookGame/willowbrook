@@ -88,7 +88,11 @@ func _handle(text: String) -> bool:
 		"ready":
 			result={"ok":match_room!=null and match_room.ready_slot(slot,now)}
 		"view":
-			var view:=_pool.view_for_member(key,slot,now)
+			var view: Dictionary
+			if slot.is_empty() and m.get("resultsOnly") == true:
+				view=match_room.results_for_broker() if match_room!=null else {}
+			else:
+				view=_pool.view_for_member(key,slot,now)
 			result={"ok":not view.is_empty(),"view":view}
 		"input":
 			result={"ok":match_room!=null and m.get("frame") is Dictionary and match_room.input(slot,m.frame,now)}

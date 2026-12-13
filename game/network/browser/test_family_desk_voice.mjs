@@ -77,6 +77,7 @@ try{
  const p=setup.login('desk_parent',parentPass).actor;
  const create=(actor,nickname,password)=>setup.action('create-player',actor,{nickname,password,avatar:'male-a'}).player;
  const a=create(o,'pilot_one',aPass),b=create(o,'pilot_two',bPass),c=create(p,'other_player',cPass);
+ accounts.releaseWriter();
  app=await start();
  let owner=await desk('desk_owner',ownerPass),parent=await desk('desk_parent',parentPass);
  assert.equal((await perms(b,true,owner)).code,409,'Operator must opt into Parent Desk voice');

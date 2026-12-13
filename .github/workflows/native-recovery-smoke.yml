@@ -44,3 +44,4 @@ jobs:
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/home/neighborhood/test_neighborhood_routes.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/progression/test_profile_recovery.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/progression/test_job_board_pay.gd
+          timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/test_paintball_authority.gd

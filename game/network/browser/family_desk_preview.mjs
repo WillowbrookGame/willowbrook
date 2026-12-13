@@ -1,5 +1,6 @@
 import {createHash,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import fs from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
 import {isAbsolute,resolve,basename,join} from 'node:path';
 
 const marker='willowbrook-local-family-desk-v1\n';
@@ -39,23 +40,35 @@ function validate(desk){
  if(Object.entries(desk.invites).some(([k,v])=>!/^[a-f0-9]{64}$/.test(k)||!v||!idPattern.test(v.id)||!['parent','player','reset'].includes(v.purpose)||!Number.isSafeInteger(v.expiresAt)||typeof v.issuer!=='string'))throw Error('Invalid family invite data.');
  return desk;
 }
+export function validateFamilyDeskState(state){
+ if(state.familyDesk!==undefined)validate(state.familyDesk);
+ if(Object.hasOwn(state,'familyChatPolicy')&&!validGlobalChat(state.familyChatPolicy))throw Error('Invalid family chat policy.');
+}
 export function requireDeskOptIn(path,accountsDir) {
  if(typeof path!=='string'||!isAbsolute(path)||typeof accountsDir!=='string'||!isAbsolute(accountsDir)||resolve(path).toLowerCase()!==join(resolve(accountsDir),'.willowbrook-family-desk-opt-in').toLowerCase())throw Error('Use the dedicated Family Desk marker inside the selected local account directory.');
  if(!/^willowbrook-(?:family|parent)-desk-[a-z0-9-]+$/i.test(basename(resolve(accountsDir))))throw Error('Family Desk requires its named isolated account folder.');
  const p=resolve(path), info=fs.lstatSync(p);
  if(!info.isFile()||info.isSymbolicLink()||info.size!==Buffer.byteLength(marker)||fs.realpathSync(p).toLowerCase()!==p.toLowerCase()||fs.readFileSync(p,'utf8')!==marker)throw Error('Invalid local family desk opt-in file.');
 }
+export const deskLockName='.willowbrook-family-desk-lock.sqlite';
 export function claimDeskWriter(accountsDir){
- const file=join(accountsDir,'.willowbrook-family-desk-writer');
- const nonce=token();
- let fd;
- try{fd=fs.openSync(file,'wx',0o600);}
- catch(e){if(e.code==='EEXIST')throw Error('Family Desk account data is already locked by an isolated writer.');throw e;}
- try{fs.writeFileSync(fd,nonce);fs.fsyncSync(fd);}catch(e){try{fs.unlinkSync(file);}catch{}throw e;}finally{fs.closeSync(fd);}
- let held=true;
- const release=()=>{if(!held)return;held=false;process.removeListener('exit',release);try{if(fs.readFileSync(file,'utf8')===nonce)fs.unlinkSync(file);}catch{}};
- process.once('exit',release);
- return release;
+ // An older server's nonce has no verifiable owner. Never steal its lock.
+ if(fs.lstatSync(join(accountsDir,'.willowbrook-family-desk-writer'),{throwIfNoEntry:false}))
+  throw Error('Legacy Family Desk writer lock found. Verify the older server has stopped before removing it.');
+ const file=join(accountsDir,deskLockName);
+ const info=fs.lstatSync(file,{throwIfNoEntry:false});
+ if(info&&(!info.isFile()||info.nlink!==1||info.size!==0))throw Error('Invalid Family Desk lock file.');
+ // Use only SQLite's OS-backed writer reservation. Never write any pages,
+ // create a disk journal or unlink the shared inode, even on normal close.
+ const db=new DatabaseSync(file);
+ try{
+  db.exec('PRAGMA journal_mode=MEMORY; BEGIN IMMEDIATE');
+ }catch(error){
+  db.close();
+  if(error.errcode===5)throw Error('Family Desk account data is already locked by an isolated writer.');
+  throw error;
+ }
+ return ()=>{if(db.isOpen)db.close();};
 }
 // The launch flag is still required. Preserve the prior preference for legacy v1
 // saves; unknown policy shapes never enable chat.
@@ -73,8 +86,7 @@ export function canManagedPlayerChat(state,profile){
 }
 export function createFamilyDesk({accounts,accountFile,makeStore,characters,clock=Date.now,chatEnabledAtLaunch=false,onGlobalChatChanged=()=>{},onPlayerChanged=()=>{},voiceView=()=>({}),onVoiceChanged=()=>{}}){
  if(!accounts||!isAbsolute(accountFile)||!Array.isArray(characters)||!characters.includes('male-a'))throw Error('Local family desk dependencies are missing.');
- if(accounts.state.familyDesk!==undefined)validate(accounts.state.familyDesk);
- if(Object.hasOwn(accounts.state,'familyChatPolicy')&&!validGlobalChat(accounts.state.familyChatPolicy))throw Error('Invalid family chat policy.');
+ validateFamilyDeskState(accounts.state);
  const sessions=new Map(), days=86400000;
  const read=()=>accounts.state.familyDesk??fresh();
  const profile=(state,n)=>Object.values(state.profiles).find(p=>p.id===n)??null;

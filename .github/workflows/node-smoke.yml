@@ -43,7 +43,9 @@ jobs:
           node game/network/browser/test_fishing_progress_preview.mjs game/network/browser/standalone-runtime
           node game/network/browser/test-fishing-save-recovery.mjs
       - name: Progress save integrity
-        run: node game/network/browser/test-progress-save-integrity.mjs
+        run: |
+          node game/network/browser/test-progress-save-integrity.mjs
+          node game/network/browser/test-family-desk-recovery.mjs
       - name: Paintball reconnect grace and final rewards
         run: |
           node game/network/browser/test-paintball-match-reconnect.mjs

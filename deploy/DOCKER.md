@@ -89,8 +89,16 @@ Before replacing the server or export, stop the stack and back up its named
 export together for rollback. Use a fresh static export directory and validate the
 browser build there before copying it to the runtime path. `docker compose down`
 leaves account data intact; **do not use `down -v` unless deleting the account data
-is intended**. Stop normally to release the single-writer lock; do not remove a
-writer lock while any instance may be using the account store.
+is intended**. Keep the volume on a local filesystem that supports file locks.
+The empty `.willowbrook-family-desk-lock.sqlite` file stays in the volume.
+The operating system releases its lock when the server exits, even after a
+crash. Leave that file in place.
+
+Older releases used a separate `.willowbrook-family-desk-writer` file.
+If it remains after an upgrade, startup stops because the old file cannot
+identify a live writer. Stop all servers and owner setup processes using the
+volume and back it up before removing only that legacy file. To roll back to
+an older release, restore the pre-upgrade volume backup.
 
 For Dockge, put the same files inside a new dedicated stack directory and use the
 Compose files above. Use the terminal for one-time provisioning and the explicit

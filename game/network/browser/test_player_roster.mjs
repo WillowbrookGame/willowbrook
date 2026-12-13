@@ -99,6 +99,7 @@ try{
   fixture.profiles.player_0.stars=235;
   fixture.profiles.player_1.presentation='feminine'; // A valid character ID wins.
   await writeFile(file,JSON.stringify(fixture));
+  accounts.releaseWriter();
   server=await start();
   const login=i=>connect({type:'login',username:'player_'+i,password});
   const observer=await login(0);
