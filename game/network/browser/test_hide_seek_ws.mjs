@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {startLocalServer} from './server.mjs';
@@ -68,8 +68,11 @@ try{
  assert.equal(frozen.x,0);assert.equal(frozen.z,3);assert.equal(frozen.moving,false);
  const aFrozen=await a.get(m=>m.type==='world'&&m.zone==='town',a.mark());assert.equal(aFrozen.hideSeek.phase,'hide');
  const vet=geometry.vet;
- assert.equal((await enter(b,'vet')).hideSeek.memberCount,2);
+ await b.move('town',vet.door.x,vet.door.z);
+ assert.equal((await b.move('private',0,0)).hideSeek?.memberCount,2,'the client loading placeholder must not remove the player');
+ assert.equal((await b.move('vet',vet.spawn.x,vet.spawn.z)).hideSeek.memberCount,2);
  await b.move('vet',vet.exit.x,vet.exit.z);
+ assert.equal((await b.move('private',0,0)).hideSeek?.memberCount,2);
  // Godot lands 2.0 outside; the server's reference remains 2.2.
  assert.equal((await b.move('town',vet.return.x,vet.door.z+2.0)).hideSeek.memberCount,2);
  await enter(b,'library');
@@ -91,5 +94,40 @@ try{
  assert.equal((await a.act('tag')).state.result,'seeker');
  assert((await b.act('state')).state.found);
  assert((await a.act('leave')).ok);assert((await b.act('leave')).ok);
- console.log('PASS actual local WebSockets: opt-in, account gate, no Beach/private entry, cross-zone invitation/decline, frozen countdown pose and privacy, separate public room identity, legal Vet and library exit and bank entrance, baked bank counter occlusion, clear authoritative tag, results.');
-}finally{await stop();}
+ // A private stay cannot refresh its doorway grace, and a destination
+ // other than the matched public entrance cannot restore the lobby slot.
+ async function joinPair(){
+  await a.move('town',0,3);await b.move('town',0,4);
+  assert((await a.act('join')).ok);assert((await b.act('join')).ok);
+ }
+ async function assertWithdrawn(text){
+  assert.equal((await b.act('state')).state,null,text);
+  assert.equal((await a.act('state')).state.memberCount,1);
+  assert((await a.act('leave')).ok);
+ }
+ await joinPair();
+ assert.equal((await b.move('private',0,0)).hideSeek,null);
+ await assertWithdrawn('private away from a public door');
+ await joinPair();
+ await b.move('town',vet.door.x,vet.door.z);
+ assert.equal((await b.move('private',0,0)).hideSeek.memberCount,2);
+ assert.equal((await b.move('bank',bank.spawn.x,bank.spawn.z)).hideSeek,null);
+ await assertWithdrawn('a different public building is not the matching arrival');
+ await b.move('bank',bank.spawn.x,bank.spawn.z-1);
+ assert((await b.act('join')).ok,'a new round can start after a steady pose in the public room');
+ assert((await b.act('leave')).ok);
+ await joinPair();
+ await b.move('town',vet.door.x,vet.door.z);
+ assert.equal((await b.move('private',0,0)).hideSeek.memberCount,2);
+ const beyondDoor=b.mark();
+ for(let i=0;i<8;i++){await wait(420);b.pose('private',0,0);}
+ await b.get(m=>m.type==='world'&&m.zone==='private'&&m.hideSeek===null,beyondDoor);
+ assert.equal((await b.move('vet',vet.spawn.x,vet.spawn.z)).hideSeek,null);
+ await assertWithdrawn('late arrival does not undo withdrawal');
+ await joinPair();
+ await b.move('town',vet.door.x,vet.door.z);
+ assert.equal((await b.move('private',0,0)).hideSeek.memberCount,2);
+ assert((await b.act('leave')).ok);
+ await assertWithdrawn('explicit leave still works while loading');
+ console.log('PASS actual local WebSockets: opt-in, account gate, no Beach/private entry, cross-zone invitation/decline, frozen countdown pose and privacy, separate public room identity, legal doorway entry and exit through private loading, wrong-door and expiry withdrawal, explicit leave, baked bank counter occlusion, clear authoritative tag, results.');
+}finally{await stop();await rm(accountsDir,{recursive:true,force:true});}

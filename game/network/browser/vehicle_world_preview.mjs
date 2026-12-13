@@ -143,18 +143,20 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   }
   return null;
  }
- function release(p,forced=false){
+ function release(p,forced=false,{requireSavedParking=false}={}){
   const c=get(p);
   if(!c){p.vehicleSeat=null;return {text:'Already on foot.'};}
   if(!forced&&Math.abs(c.speed)>OVER)return {error:'Let the vehicle stop before getting out.'};
   const seat=p.vehicleSeat.seat;
   const landing=safeExit(p,c,seat==='driver'?-1:1);
   if(!forced&&!landing)return {error:'Stop somewhere with room to get out.'};
+  // The explicit park action must persist before changing seats or the player pose.
+  if(requireSavedParking&&!persist(c))return {error:'Could not save the parking position. You are still in the car; try again.'};
   if(seat==='driver'){c.input=null;c.speed=0;}
   c[seat]=null;
   p.vehicleSeat=null;
   Object.assign(p,landing??{x:c.x,z:c.z},{y:0,grounded:true,moving:false});
-  const saved=persist(c);
+  const saved=requireSavedParking||persist(c);
   return {text:saved?'Back on foot.':'Back on foot. Parking position could not be saved.',exit:{x:p.x,z:p.z}};
  }
  function travel(p,c,own,requested){
@@ -208,8 +210,8 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
    const home=ownedDriveway(p);
    if(!home||!sameArea(c,home)||distance(c,home)>5||Math.abs(c.speed)>OVER||c.passenger!==null||!open(home.x,home.z,c,4.4,home))return {error:'Stop near your empty home driveway and let the passenger out first.'};
    const old={x:c.x,z:c.z,yaw:c.yaw};
-   Object.assign(c,home);
-   const answer=release(p);
+   Object.assign(c,pose(home.x,home.z,home.yaw));
+   const answer=release(p,false,{requireSavedParking:true});
    if(answer.error)Object.assign(c,old);
    return answer.error?answer:{...answer,text:'Parked at your home.'};
   }

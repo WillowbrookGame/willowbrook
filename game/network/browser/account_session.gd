@@ -414,7 +414,9 @@ func _web_leave(message: String) -> void:
 
 func _forget_local_world() -> void:
 	var tree := get_tree()
-	for key in ["willowbrook_profile","room_destination","room_plot","town_room_return","paintball_town_return"]:
+	# A neighborhood door return belongs to the account that entered the room.
+	for key in ["willowbrook_profile","room_destination","room_plot","town_room_return","paintball_town_return",
+			"neighborhood_block","neighborhood_town_return","neighborhood_resume_at_door"]:
 		if tree.has_meta(key):
 			tree.remove_meta(key)
 	tree.change_scene_to_file(TOWN_SCENE)

@@ -1,0 +1,45 @@
+name: Native recovery smoke test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'game/**'
+      - 'browser-preview/**'
+      - 'project.godot'
+      - '.github/workflows/native-recovery-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Fetch the pinned official Godot build
+        run: |
+          engine=Godot_v4.7.2-stable_linux.x86_64
+          # Same engine and SHA256 as deploy/build-paintball-runtime.sh.
+          archive="$RUNNER_TEMP/$engine.zip"
+          curl -fsSL --retry 3 --max-time 90 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$engine.zip" -o "$archive"
+          printf '%s  %s\n' cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4 "$archive" | sha256sum --strict --check -
+          test "$(unzip -Z1 "$archive")" = "$engine"
+          unzip -p "$archive" "$engine" > "$RUNNER_TEMP/$engine"
+          chmod 0755 "$RUNNER_TEMP/$engine"
+          printf 'WILLOWBROOK_GODOT=%s\n' "$RUNNER_TEMP/$engine" >> "$GITHUB_ENV"
+
+      - name: Import the game and run native recovery regressions
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/willowbrook-qa-data"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/willowbrook-qa-config"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/willowbrook-qa-cache"
+          log="$RUNNER_TEMP/willowbrook-import.log"
+          timeout 240 "$WILLOWBROOK_GODOT" --headless --path . --editor --import --quit > "$log" 2>&1 || { tail -80 "$log"; exit 1; }
+          if grep -E 'SCRIPT ERROR|ERROR: Failed to (load|import)' "$log"; then exit 1; fi
+          timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/home/neighborhood/test_neighborhood_routes.gd
+          timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/progression/test_profile_recovery.gd

@@ -172,21 +172,52 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const voice=createFamilyVoice({config:accounts?voiceConfig:null,admitted,deskState:desk?()=>accounts.state:null,send:(p,m)=>send(p.ws,m)});
  const hideAreas=enableHideSeek===true&&accounts?
    JSON.parse(await readFile(new URL('./hide_seek_geometry.json',import.meta.url),'utf8')):null;
+ const HIDE_DOOR_HANDOFF_MS=3_000;
  const nearHideDoor=(pose,at,range)=>at&&Math.hypot(pose.x-at.x,pose.z-at.z)<=range;
+ const hideDoorRoutes=hideAreas?Object.entries(hideAreas).filter(([,area])=>area.door&&area.spawn&&area.exit&&area.return):[];
  const hideSeek=hideAreas?createHideSeekPrototype({areas:hideAreas,admitted,resolveScene:(p,t)=>{
-   if(!Object.hasOwn(hideAreas,p.zone)||p.hideSeekInvalidDoor===true||playground.own(p))return false;
+   if(p.hideSeekInvalidDoor===true||playground.own(p))return false;
+   if(p.zone==='private')return p.hideSeekDoor?.expires>t&&!p.petHome?.inRoom?null:false;
+   if(!Object.hasOwn(hideAreas,p.zone))return false;
    return {id:p.zone,pose:p};
  }}):null;
  function trackHideDoor(p,to,t){
-   if(!hideSeek||p.zone===to.zone)return;
-   p.hideSeekInvalidDoor=false;
-   if(!hideSeek.enrolled(p))return;
-   const from=hideAreas[p.zone],nextArea=hideAreas[to.zone];
-   if(!from||!nextArea)return; // out-of-scope travel withdraws on the next match tick
-   const fresh=t-p.updated<=12_000;
-   const legal=p.zone==='town'&&nearHideDoor(p,nextArea.door,4.25)&&nearHideDoor(to,nextArea.spawn,4.25)||
-      to.zone==='town'&&nearHideDoor(p,from.exit,3.75)&&nearHideDoor(to,from.return,4.25);
-   if(!fresh||!legal)p.hideSeekInvalidDoor=true;
+   if(!hideSeek)return;
+   if(!hideSeek.enrolled(p)){
+    p.hideSeekInvalidDoor=false;
+    p.hideSeekDoor=null;
+    return;
+   }
+   if(p.zone===to.zone)return;
+   // An invalid exit is sticky until the round has withdrawn this player.
+   if(p.hideSeekInvalidDoor)return;
+   if(p.hideSeekDoor){
+    const {routes,expires}=p.hideSeekDoor;
+    p.hideSeekDoor=null;
+    if(t>=expires||!routes.some(([zone,landing])=>to.zone===zone&&nearHideDoor(to,landing,4.25)))
+     p.hideSeekInvalidDoor=true;
+    return;
+   }
+   const from=Object.hasOwn(hideAreas,p.zone)?hideAreas[p.zone]:null;
+   if(to.zone==='private'){
+    // The browser reports private with no pose while loading. Keep the
+    // departure only at a fresh, grounded public doorway. Repeated private
+    // poses cannot extend the timer, and arrival is verified separately.
+    const fresh=p.updated>0&&t-p.updated>=0&&t-p.updated<=1800;
+    if(from&&fresh&&p.grounded&&Math.abs(p.y)<1.25&&!p.vehicleSeat&&!p.activity&&p.rest!=='sit'&&!playground.own(p)){
+     const routes=p.zone==='town'
+      ?hideDoorRoutes.filter(([,area])=>nearHideDoor(p,area.door,4.25)).map(([zone,area])=>[zone,area.spawn])
+      :nearHideDoor(p,from.exit,3.75)&&from.return?[['town',from.return]]:[];
+     if(routes.length){p.hideSeekDoor={routes,expires:t+HIDE_DOOR_HANDOFF_MS};return;}
+    }
+    p.hideSeekInvalidDoor=true;
+    return;
+   }
+   const nextArea=Object.hasOwn(hideAreas,to.zone)?hideAreas[to.zone]:null;
+   const legal=from&&nextArea&&t-p.updated<=12_000&&(
+     p.zone==='town'&&nearHideDoor(p,nextArea.door,4.25)&&nearHideDoor(to,nextArea.spawn,4.25)||
+     to.zone==='town'&&nearHideDoor(p,from.exit,3.75)&&nearHideDoor(to,from.return,4.25));
+   if(!legal)p.hideSeekInvalidDoor=true;
  }
 
  const makerBarn=createMakerBarn();
