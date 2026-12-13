@@ -21,6 +21,7 @@ const COLLISION_NAMES := [
 @onready var warehouse_roof := find_child("Warehouse_Roof", true, false) as Node3D
 var roof_meshes: Array[GeometryInstance3D] = []
 var roof_cutaway := false
+var has_arena_floor := false
 
 # Bots head for an open section of the yard on arrival or when they stall.
 # Check both edges of the walking lane, not just the center of the bot.
@@ -71,7 +72,9 @@ func _arena_positions(group: Node3D) -> Array[Vector3]:
 # Move only the indoor stacks back from the walking lane. Use the same mesh
 # for display and collision and leave the glTF resource untouched.
 func _clear_loading_bays() -> void:
-	var pallets := $WarehouseModel/Yard_Crane_Props/Props/Pallet_Stacks as MeshInstance3D
+	var pallets := get_node_or_null("WarehouseModel/Yard_Crane_Props/Props/Pallet_Stacks") as MeshInstance3D
+	if pallets == null or pallets.mesh == null:
+		return
 	var original := pallets.mesh
 	var adjusted := ArrayMesh.new()
 	var local := global_transform.affine_inverse() * pallets.global_transform
@@ -117,6 +120,8 @@ func _ready() -> void:
 		# a physics body or wrapping whole groups in invisible bounding boxes.
 		var to_yard := global_transform.affine_inverse() * mesh_node.global_transform
 		var faces := mesh_node.mesh.get_faces()
+		if mesh_node.name == "Yard_Ground_Walls_Ground" and faces.size() >= 3:
+			has_arena_floor = true
 		var has_stairs := mesh_node.name == "Catwalk_North" or mesh_node.name == "Catwalk_South"
 		for i in range(0, faces.size(), 3):
 			if has_stairs and _stair_tread(faces[i]) and _stair_tread(faces[i+1]) and _stair_tread(faces[i+2]):

@@ -48,6 +48,9 @@ docker run --rm --network none --read-only --cap-drop ALL \
     timeout 120 "$exe" --headless --path /worker/project --editor --import --quit > /tmp/import.log 2>&1 || { tail -30 /tmp/import.log; exit 1; }
     if grep -E "SCRIPT ERROR|ERROR: Failed to (load|import)" /tmp/import.log; then exit 1; fi
     timeout 25 "$exe" --headless --path /worker/project --script res://browser-preview/write-engine-notices.gd -- /worker/GODOT-NOTICES.txt
+    timeout 30 "$exe" --headless --path /worker/project --script res://game/test_paintball_worker_floor.gd > /tmp/paintball-floor.log 2>&1 || { cat /tmp/paintball-floor.log >&2; exit 1; }
+    grep -Fx "PASS: Paintball worker 2-player round start, jump, and landing" /tmp/paintball-floor.log
+    grep -Fx "PASS: Paintball worker 4-player round start, jump, and landing" /tmp/paintball-floor.log
     test -s /worker/GODOT-NOTICES.txt
     test -s /worker/project/.godot/global_script_class_cache.cfg
   '

@@ -48,6 +48,11 @@ func _ready() -> void:
 	arena.add_child(exit_collision)
 
 func open(humans: Array, host: String, now: int) -> bool:
+	# An unimported project can still load the scene markers and start Godot.
+	# Don't admit players if the solid yard never loaded.
+	if not yard.has_arena_floor:
+		push_error("Online Paintball requires an imported Warehouse Yard collision floor.")
+		return false
 	if phase != "idle" or humans.size()<2 or humans.size()>4:
 		return false
 	var seen := {}
