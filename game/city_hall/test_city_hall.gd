@@ -24,6 +24,7 @@ func run() -> void:
 	var p := profile.snapshot()
 	p.starter.completed = {"park":true,"garden":true}
 	p.stars=57
+	p.classes.park={"tier":1,"paid":3}
 	profile.commit(p)
 	set_meta("willowbrook_profile",profile)
 	change_scene_to_file("res://game/town.tscn")
@@ -48,9 +49,7 @@ func run() -> void:
 	if not expect(hire!=null,"Mayor missing hiring"): return
 	hire.pressed.emit()
 	if not expect(profile.memberships().has("park") and button(hall.room,"Apply for park mowing")==null,"Park hire did not persist once"): return
-	button(hall.room,"Park mowing classes").pressed.emit()
-	button(hall.room,"Pay remaining 50 Stars").pressed.emit()
-	if not expect(profile.get_stars()==7 and profile.work_reward("park")==10,"Hall class did not preserve park tier pay"): return
+	if not expect(button(hall.room,"Park mowing classes")==null and profile.get_stars()==57 and profile.work_reward("park")==10,"Mayor still offers tuition or existing pay changed"): return
 	hall.room.close_modal()
 	hall.player.position = Vector3(0,.04,6.1)
 	if not expect(hall._interaction_text()=="Return to town","Hall exit prompt missing"): return
@@ -61,5 +60,5 @@ func run() -> void:
 	town.player.position = Vector3(16,.14,-17.55)
 	for i in 20: await physics_frame
 	if not expect(town._interaction_text()=="Take the mower","Hired shift no longer starts at park bay"): return
-	print("PASS City Hall physical Town/Room/exit routes, Mayor placement, one hire, existing tuition and park bay.")
+	print("PASS City Hall physical Town/Room/exit routes, Mayor placement, one hire, no tuition, earned pay and park bay.")
 	quit()

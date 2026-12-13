@@ -206,8 +206,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 59425,
-      "sha256": "b1f51421668342e1bb6e244a0bebb48cfaed857b207c0c4d978b2fd9d411ac06"
+      "bytes": 58836,
+      "sha256": "d4c7e89442c31c443052d98439cd97dd7e0eb2c686107d7e543685d798173542"
     }
   }
 }

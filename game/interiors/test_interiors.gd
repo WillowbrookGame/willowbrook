@@ -10,11 +10,6 @@ const VET_ROOM := preload("res://game/vet/room.tscn")
 class MockProfile extends RefCounted:
 	var data := {"stars":150,"employed":"bank","home":{},"loan":{},"classes":{},"pet":{},"furniture":[],"deliveries":[]}
 	func cafe_recipes() -> Dictionary: return {}
-	func take_class(name_: String, amount: int) -> Dictionary:
-		if amount>int(data.stars): return {"ok":false,"text":"Not enough stars"}
-		data.stars -= amount
-		data.classes[name_]={"tier":1,"paid":0}
-		return {"ok":true,"text":"Course complete"}
 	func prompt(_zone: String,_at: Vector3) -> String: return ""
 class MockHost extends Node3D:
 	var profile := MockProfile.new()
@@ -80,11 +75,10 @@ func _run() -> void:
 				adopt.pressed.emit()
 				_check(host.profile.data.pets.owned.size()==1 and host.profile.data.stars==132,"Pet purchase not recorded")
 			"library":
-				room._pay_class("delivery",50)
-				_check(host.profile.data.stars==82 and host.profile.data.classes.delivery.tier==1,"Tuition not recorded")
+				_check(_button(room,"Pay 1 star")==null and host.profile.data.stars==132,"Librarian must not take tuition")
 			"store":
 				room._place_order("chair",2)
-				_check(host.profile.data.deliveries.size()==1 and host.profile.data.stars==78,"Furniture order not recorded")
+				_check(host.profile.data.deliveries.size()==1 and host.profile.data.stars==128,"Furniture order not recorded")
 			"home":
 				host.profile.data.furniture=[{"kind":"chair","quantity":2}]
 				room._home_menu()

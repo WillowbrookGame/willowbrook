@@ -84,10 +84,11 @@ func _run() -> void:
 	check(not marker.is_empty(),"Parcel route target is outdoors")
 	check(profile.perform("town",marker.position,174.0).ok and profile.get_stars() == 22,"Correct door delivers parcel for 3 stars")
 	check(profile.snapshot().job.deliveries == 1 and profile.perform("town",marker.position,175.0).is_empty(),"Delivery cannot be repeated without another parcel")
-	check(profile.change_stars(50) and profile.take_class("park",20).ok,"Pay first class installment")
-	check(profile.work_reward("park") == 8 and profile.snapshot().classes.park.paid == 20,"Partial installments do not unlock class")
-	check(not profile.take_class("park",31).ok and profile.get_stars() == 52,"Overpaying leaves balance unchanged")
-	check(profile.take_class("park",30).ok and profile.work_reward("park") == 10,"Full tier 1 class raises only its own job's pay")
+	var previous_course := profile.snapshot()
+	previous_course.classes.park = {"tier":1,"paid":20}
+	check(profile.commit(previous_course),"Seed historical park pay")
+	check(not profile.take_class("park",1).ok and profile.get_stars()==22 and profile.snapshot().classes.park.paid==20,"Retired tutoring must not charge or erase history")
+	check(profile.work_reward("park") == 10,"Earned park tier still pays 10 Stars")
 	check(profile.work_reward("delivery") == 3,"Another job's pay remains unchanged")
 	check(await MOWING.complete_shift(town) and profile.get_stars()==32,"Tier 1 mowing pays 10 stars")
 
