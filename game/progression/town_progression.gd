@@ -473,7 +473,12 @@ func _refresh_board() -> void:
 	var id: String = _jobs.get_item_metadata(_jobs.selected)
 	var guide: Dictionary = _profile.job_guide(id)
 	var hired: bool = account.job_memberships().has(id) if account != null else _profile.memberships().has(id)
-	var lines := PackedStringArray(["%d %s per shift" % [guide.reward,"star" if guide.reward == 1 else "stars"],"Already hired" if hired else "Ask: %s" % guide.employer,"Start: %s" % guide.station])
+	var reward: int = guide.reward
+	# Potting, styling and stage performances have fixed payouts independent of old classes.
+	if account != null and id not in ["nursery","salon","singing"]:
+		reward = int(account.class_state().get(id,{}).get("reward",0))
+	var pay := "%d %s per shift" % [reward,"star" if reward == 1 else "stars"] if reward > 0 else "Waiting for server pay"
+	var lines := PackedStringArray([pay,"Already hired" if hired else "Ask: %s" % guide.employer,"Start: %s" % guide.station])
 	if id == "delivery":
 		lines.append("Deliver the parcel to the named door or front path.")
 	for task: Dictionary in guide.tasks:

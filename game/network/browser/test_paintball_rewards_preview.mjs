@@ -39,6 +39,8 @@ try {
  let openedHumans = null;
  const sent = [];
  const updatedStars = [];
+ let clock = 5000;
+ let winnerLeft = false;
  const worker = {
   healthy: () => true,
   async call(op, payload) {
@@ -55,7 +57,7 @@ try {
       selfSlot: payload.slot,
       hostSlot: '1',
       ranking: [
-       {slot: '1', alias: 'alice', score: 12, rank: 1, bot: false, left: false},
+       {slot: '1', alias: 'alice', score: 12, rank: 1, bot: false, left: winnerLeft},
        {slot: '2', alias: 'bob', score: 8, rank: 2, bot: false, left: false},
       ],
       players: [],
@@ -70,7 +72,8 @@ try {
  const peerB = {profile: state.profiles.bob};
  const matches = createPrivatePaintballMatches({
   worker,
-  admitted: () => true,
+  now: () => clock,
+  admitted: p => !!p?.profile,
   send: (p, m) => sent.push({p, m}),
   hideFromWorld: () => {},
   character: p => p.character || 'male-a',
@@ -99,6 +102,37 @@ try {
  assert.equal(state.profiles.bob.stars, 15);
  assert.deepEqual(updatedStars.sort(), ['alice', 'bob']);
 
+ // A finished match refuses resume. Pay the saved account during the hold
+ // even if the original socket and its profile binding have already gone.
+ for (const scenario of ['held', 'in flight', 'expired', 'revoked', 'left']) {
+  matches.unavailable();
+  peerA.profile = state.profiles.alice;
+  const beforeA = peerA.profile.stars, beforeB = peerB.profile.stars;
+  const receipts = peerA.profile.paintballReceipts.length;
+  sent.length = updatedStars.length = 0;
+  winnerLeft = scenario === 'left';
+  assert.ok((await matches.start(lobby, lobby.slots[0], 1)).ok);
+  const epoch = sent.find(x => x.p === peerB && x.m.action === 'enter').m.epoch;
+  const view = peer => matches.handle(peer, {type: 'paintballMatch', action: 'view', epoch}, clock);
+  const pending = scenario === 'in flight' ? view(peerA) : null;
+  assert.ok(matches.disconnect(peerA, clock, {revoke: scenario === 'revoked'}));
+  peerA.profile = null;
+  clock += scenario === 'expired' ? 20000 : 100;
+  if (pending) {
+   await pending;
+   assert.equal(state.profiles.alice.stars, beforeA + 10, 'Final response survived its requester disconnecting');
+  }
+  await view(peerB);
+  await view(peerB);
+  const eligible = scenario === 'held' || scenario === 'in flight';
+  const saved = JSON.parse(readFileSync(accountFile, 'utf8')).profiles;
+  assert.equal(saved.alice.stars, beforeA + (eligible ? 10 : 0), scenario);
+  assert.equal(saved.alice.paintballReceipts.length, receipts + Number(eligible), scenario);
+  assert.equal(saved.bob.stars, beforeB + 7, scenario);
+  assert.deepEqual(updatedStars, ['bob'], 'Only connected players receive wallet notifications');
+  assert.equal(sent.at(-1).m.view.rewardStars, 7);
+ }
+ console.log('PASS held Paintball winner paid once, including in-flight scoring, with expired, revoked and retired slots excluded');
  console.log('PASS: Paintball online Stars rewards, idempotency, persistence, and two distinct human avatars');
 } finally {
  rmSync(dir, {recursive: true, force: true});

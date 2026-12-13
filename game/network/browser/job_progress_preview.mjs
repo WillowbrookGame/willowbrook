@@ -97,13 +97,12 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
    options.sort((a,b)=>dist(a)-dist(b)||(a.kind==='start'?-1:1));
    const offer=options[0];
    if(!offer)return {error:'There is no job activity here. Look for a marked employer or the work supplies.'};
-   const {kind,job,task}=offer;
+   const {kind,job}=offer;
    if(kind==='hire'){
     error=store.work(p,job,'hire',pAt,now);
     text='You got the job! Visit the work supplies to start.';
    }else if(kind==='starter'){
-    error=store.starterTask(p,{action:'start',quest:job},pAt,now);
-    if(!error)error=store.starterTask(p,{action:'begin',assignmentId:p.starter.run.id,quest:job,task:task.id},pAt,now);
+    error=store.starterTask(p,{action:'startAndBegin',quest:job},pAt,now);
     text='Helping… stay close until the task finishes.';
    }else{
     error=job==='delivery'?store.job(p,'start',pAt,now):store.work(p,job,'start',pAt,now);

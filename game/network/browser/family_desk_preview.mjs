@@ -96,17 +96,7 @@ export function createFamilyDesk({accounts,accountFile,makeStore,characters,cloc
   draft.familyDesk=validate(draft.familyDesk??fresh());
   const result=edit(draft,draft.familyDesk);
   validate(draft.familyDesk);
-  const temp=accountFile+'.tmp';
-  let fd, opened=false, renamed=false;
-  try {
-   fd=fs.openSync(temp,'wx',0o600);opened=true;
-   fs.writeFileSync(fd,JSON.stringify(draft));
-   fs.fsyncSync(fd);fs.closeSync(fd);fd=undefined;
-   fs.renameSync(temp,accountFile);renamed=true;
-  } finally {
-   if(fd!==undefined)fs.closeSync(fd);
-   if(opened&&!renamed)try{fs.unlinkSync(temp);}catch{}
-  }
+  accounts.writeState(draft);
   before.familyDesk=draft.familyDesk;before.sessions=draft.sessions;before.nextProfile=draft.nextProfile;
   if(Object.hasOwn(draft,'familyChatPolicy'))before.familyChatPolicy=draft.familyChatPolicy;
   for(const [k,next] of Object.entries(draft.profiles)){

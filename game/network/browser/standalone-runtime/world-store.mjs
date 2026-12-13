@@ -158,17 +158,31 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  for(const h of state.homes)if(typeof h.paidOff!=='boolean'||(h.owner!==null&&!h.paidOff&&!Object.values(state.profiles).some(p=>p.id===h.owner&&p.mortgage?.homeId===h.id)))throw Error('Invalid housing save; preserve file and restore backup');
  state.housingVersion=state.homes.length>plots.length?2:1;
  let dailyBackupWarning=false;
+ function replaceFile(destination,data,beforeRename){
+  const temp=destination+'.tmp';
+  // Exclusive creation keeps cleanup scoped to this write, even on a collision.
+  const fd=fs.openSync(temp,'wx',0o600);
+  try{
+   try{
+    fs.writeFileSync(fd,data);
+    // Node's permission model forbids fsync, even for an allowed file.
+    if(!process.permission)fs.fsyncSync(fd);
+   }
+   finally{fs.closeSync(fd);}
+   beforeRename?.();
+   fs.renameSync(temp,destination);
+  }catch(error){
+   try{fs.unlinkSync(temp);}catch{}
+   throw error;
+  }
+ }
  function writeState(nextState){
   if(!file)return;
-  const parent=path.dirname(file),tmp=file+'.tmp',backup=file+'.bak';
+  const parent=path.dirname(file);
   fs.mkdirSync(parent,{recursive:true});
-  fs.writeFileSync(tmp,JSON.stringify(nextState));
-  if(fs.existsSync(file)){
-   // Preserve the last backup if the copy itself fails.
-   fs.copyFileSync(file,backup+'.tmp');
-   fs.renameSync(backup+'.tmp',backup);
-  }
-  fs.renameSync(tmp,file);
+  replaceFile(file,JSON.stringify(nextState),()=>{
+   if(fs.existsSync(file))replaceFile(file+'.bak',fs.readFileSync(file));
+  });
   // The primary file is already committed. A daily archival copy failure
   // cannot turn a successful mutation into a failed one for the caller.
   try{
@@ -369,12 +383,14 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!Number.isSafeInteger(now)||now<0)return 'Try this activity again';
   const st=p.starter,run=st.run;
   if(m.action==='cancel'){if(!run||m.assignmentId!==run.id)return 'This activity is no longer active';st.run=null;return publishProgress(original,p);}
-  if(m.action==='start'){
+  if(m.action==='start'||m.action==='startAndBegin'){
    const q=starterQuest(m.quest);if(!q)return 'Choose a town starter activity';
    if(run)return 'Finish or cancel your current starter activity';
    if(p.work.name!==null||p.job.stage!=='none')return 'Finish or cancel your current paid job first';
    if(!atJobTask(position,q.steps[0]))return 'Walk to the activity supplies first';
-   st.run={id:randomBytes(12).toString('hex'),quest:q.id,step:0,pending:null};return publishProgress(original,p);
+   const pending=m.action==='startAndBegin'?{task:q.steps[0].id,beganAt:now}:null;
+   st.run={id:randomBytes(12).toString('hex'),quest:q.id,step:0,pending};
+   return publishProgress(original,p);
   }
   if(!run||m.assignmentId!==run.id)return 'Start this activity at its supplies first';
   if(m.quest!==undefined&&m.quest!==run.quest)return 'Finish your current starter activity';
@@ -656,7 +672,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   }
   else return 'Unknown action';if(receipt)p.furnitureReceipts.push({requestId:m.requestId,payload:receipt.payload});save();return null;
  }
- return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,auth,logout,tendGarden,yardUpgrade,setHomePaint,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
+ return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,writeState,auth,logout,tendGarden,yardUpgrade,setHomePaint,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
 }
 
 

@@ -1,5 +1,4 @@
 
-import { openSync, writeFileSync, fsyncSync, closeSync, renameSync, unlinkSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 
 const own=Object.hasOwn, routeNames=['gardener','librarian'], actions=['start','step','cancel'];
@@ -66,22 +65,8 @@ export function createPreviewNeighborQuests({store,questDefinitions,businessDefi
   return stop.business!==null&&peer.zone===stop.business&&Math.abs(peer.x)<=stop.halfWidth&&Math.abs(peer.z)<=stop.halfDepth;
  }
  function persist(p,quest,nextMeta,stars){
-  // One synchronous local writer, same path/commit protocol as Family Desk.
-  // Confirmed durable rename is the only point at which live state advances.
-  // Keep the legacy runtime's separate daily/.bak rotations untouched.
-  const file=store.accountFile;
-  const temp=file+'.tmp';
   const draft={...store.state,profiles:{...store.state.profiles,[p.username]:{...p,quest,previewNeighborQuest:nextMeta,stars}}};
-  let fd,opened=false,committed=false;
-  try{
-   fd=openSync(temp,'wx',0o600);opened=true;
-   writeFileSync(fd,JSON.stringify(draft));fsyncSync(fd);closeSync(fd);fd=undefined;
-   renameSync(temp,file);committed=true;
-  }catch{return false;}
-  finally{
-   if(fd!==undefined)try{closeSync(fd);}catch{}
-   if(opened&&!committed)try{unlinkSync(temp);}catch{}
-  }
+  try{store.writeState(draft);}catch{return false;}
   p.quest=quest;p.previewNeighborQuest=nextMeta;p.stars=stars;
   return true;
  }

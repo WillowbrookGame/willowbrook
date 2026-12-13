@@ -16,13 +16,15 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   if(!rewards||view?.phase!=='finished'||!Array.isArray(view.ranking))return;
   if(!room.rewards)room.rewards=new Map();
   for(const member of room.members){
-   if(room.rewards.has(member.slot)||!member.peer?.profile)continue;
+   if(room.rewards.has(member.slot))continue;
+   if(member.peer ? !admitted(member.peer) : member.held<=now())continue;
+   if(member.profile.id!==member.account||member.profile.disabled||member.profile.mustChangePassword)continue;
    const entry=view.ranking.find(x=>x&&String(x.slot)===member.slot);
-   if(!entry)continue;
-   const earned=rewards.awardOnline(member.peer.profile,entry.rank,'pb_'+room.id);
+   if(!entry||entry.left||entry.bot)continue;
+   const earned=rewards.awardOnline(member.profile,entry.rank,'pb_'+room.id);
    if(earned>0){
     room.rewards.set(member.slot,earned);
-    if(onStarsUpdated&&admitted(member.peer))onStarsUpdated(member.peer);
+    if(onStarsUpdated&&member.peer&&admitted(member.peer))onStarsUpdated(member.peer);
    }
   }
  }
@@ -58,7 +60,7 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   }
   matches.set(room.id,room);
   for(const s of connected){
-   const row={room,account:s.account,slot:String(s.id),peer:s.peer,look:wearing(s.peer.profile),held:0,last:now(),limitAt:0,rate:0,busy:false};
+   const row={room,account:s.account,slot:String(s.id),peer:s.peer,profile:s.peer.profile,look:wearing(s.peer.profile),held:0,last:now(),limitAt:0,rate:0,busy:false};
    memberships.set(row.account,row);
    room.members.push(row);
    hideFromWorld(row.peer);
@@ -118,10 +120,11 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   row.busy=true;
   const r=await worker.call(action,{room:row.room.id,slot:row.slot,...(action==='input'?{frame:m.frame}:{})});
   row.busy=false;
+  // A final view may arrive while its requester is in the reconnect hold.
+  if(r?.view?.phase==='finished'&&matches.get(row.room.id)===row.room)applyMatchRewards(row.room,r.view);
   if(peerSlot(p)!==row)return;
   if(!r)return reply(p,action,closed());
   if(r.view?.phase==='abandoned')return end(row.room,'This match has ended. Return to Town.');
-  if(r.view?.phase==='finished')applyMatchRewards(row.room,r.view);
   if(r.ok) row.last=time;
   const view=r.view&&row.room.rewards?.has(row.slot)?{...r.view,rewardStars:row.room.rewards.get(row.slot)}:r.view;
   for(const actor of view?.players??[]){
