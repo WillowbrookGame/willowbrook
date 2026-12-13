@@ -106,8 +106,8 @@
       "sha256": "b6ea2c913c8509fb000e427b2458be7a328b13e484189f1d842a841552c48707"
     },
     "public/starter-quests.js": {
-      "bytes": 562,
-      "sha256": "7e68a02e83fb77eb05f59726d5cd1c21e44141e507d5fb4ff379442abf2f1b92"
+      "bytes": 395,
+      "sha256": "c49919bd8ad82463ae11bd968801e4992b891d2a8bd3cec17354e62e4dc91721"
     },
     "public/town-layout.js": {
       "bytes": 1970,
@@ -206,8 +206,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 59556,
-      "sha256": "5fbd7419cf1488e6db3722a8f8f8a73979faea2ba45eeb6c0279cef029bf663f"
+      "bytes": 59425,
+      "sha256": "b1f51421668342e1bb6e244a0bebb48cfaed857b207c0c4d978b2fd9d411ac06"
     }
   }
 }

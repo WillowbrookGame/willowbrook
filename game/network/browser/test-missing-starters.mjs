@@ -37,7 +37,7 @@ assert.equal(jobs.snapshot(peer.profile,now).current.job,'park');
 const bytes=readFileSync(file);
 store=newStore(file);jobs=services();peer.profile=store.auth(login).profile;
 assert.deepEqual(jobs.snapshot(peer.profile,now).completed,['garden']);
-assert.equal(jobs.snapshot(peer.profile,now).eligible,false);
+assert.equal(jobs.snapshot(peer.profile,now).eligible,true);
 assert.equal(peer.profile.activityAt.cafe,now-120_000);
 assert.equal(peer.profile.activityAt.store,now-90_000);
 assert.equal(peer.profile.stars,originalStars);

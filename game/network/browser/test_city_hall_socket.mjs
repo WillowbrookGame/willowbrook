@@ -47,7 +47,7 @@ try{
  await server.close();
  const store=makeStore(file);
  const [fresh,employed]=credentials.map(u=>store.state.profiles[u.username]);
- fresh.starter.completed={park:Date.now(),garden:Date.now()};fresh.stars=60;
+ fresh.stars=60;
  employed.jobMembership=['park'];employed.hasJob=true;employed.classes.park={tier:2,paid:0};employed.stars=11;
  store.save();
  server=await startLocalServer({source,port:0,accountsDir});
@@ -79,6 +79,8 @@ try{
  await a.move('city_hall',...CITY_HALL.counter);
  const hired=await hire();assert.equal(hired.ok,true,hired.text);
  assert.ok(hired.jobs.memberships.includes('park'));
+ assert.deepEqual(hired.jobs.completed,[]);
+ assert.equal(hired.stars,60,'Hiring neither requires errands nor spends Stars');
  const tuition=await pay();assert.equal(tuition.ok,true,tuition.text);assert.equal(tuition.stars,10);
  assert.equal((await pay()).stars,10);
  const started=await hunt();assert.equal(started.ok,true,started.text);

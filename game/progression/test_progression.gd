@@ -20,7 +20,7 @@ func check(test: bool, why: String) -> void:
 func _run() -> void:
 	var path := "user://progress-test-%d-%d.cfg" % [OS.get_process_id(),Time.get_ticks_usec()]
 	var profile := Profile.new(path,37)
-	check(profile.get_stars() == 0 and not profile.starter_eligible(),"Fresh player starts at 0 and needs two activities")
+	check(profile.get_stars() == 0 and not profile.starter_activities_completed(),"Fresh player starts at 0 with both optional activities unfinished")
 	check(not profile.change_stars(-1),"Wallet cannot go below zero")
 	check(profile.starter_checklist(0.0).size() == 2 and profile.available_markers("town").size()==2 and profile.available_markers("cafe").is_empty() && profile.available_markers("store").is_empty(),"Starter checklist and initial markers show the correct locations")
 	var stale := profile.snapshot()
@@ -29,7 +29,9 @@ func _run() -> void:
 	check(profile.commit(stale),"Unified profile accepts fish migration")
 	stale.fish.clear()
 	check(profile.snapshot().fish == ["goldfish"],"Snapshot/commit copy nested data")
-	check(not profile.hire("park","city_hall",Vector3(0,0,-3.35)).ok,"Cannot hire before starter activities")
+	var new_hire := Profile.new("")
+	check(not new_hire.hire("park","town",Vector3.ZERO).ok,"Remote hiring is still denied")
+	check(new_hire.hire("park","city_hall",Vector3(0,0,-3.35)).ok and new_hire.memberships().has("park") and new_hire.get_stars()==0 and not new_hire.starter_activities_completed(),"A new player can get hired without spending Stars or completing errands")
 	check(profile.perform("town",Vector3(0,0,0)).is_empty(),"No action remotely")
 	check(profile.perform("cafe",Vector3(0,0,-3.4),100.0).is_empty() and profile.perform("cafe",Vector3(2.5,0,-0.5),100.0).is_empty(),"Both former snack interactions are gone")
 	check(profile.perform("store",Vector3(3,0,2),100.0).is_empty(),"Retired Store starter cannot be played")
@@ -40,7 +42,7 @@ func _run() -> void:
 	profile.cancel()
 	_complete_starter(profile,"town",Vector3(11,0,-24),Vector3(20,0,-27),120.0)
 	_complete_starter(profile,"town",Vector3(18.5,0,47),Vector3(21.5,0,51),128.0)
-	check(profile.starter_eligible() and profile.get_stars() == 3,"Park and garden unlock paid jobs; combined total is 3")
+	check(profile.starter_activities_completed() and profile.get_stars() == 3,"The optional park and garden activities still pay 3 Stars combined")
 	_complete_starter(profile,"town",Vector3(18.5,0,47),Vector3(21.5,0,51),140.0)
 	check(profile.get_stars() == 3,"Garden does not award twice within cooldown")
 	var checklist: Array[Dictionary] = profile.starter_checklist(150.0)
@@ -61,7 +63,7 @@ func _run() -> void:
 	legacy.starter.run={"name":"store","started":9.0,"step":1}
 	check(previous.commit(legacy),"Write a legacy Cafe save fixture")
 	var restored := Profile.new(legacy_path)
-	check(not restored.active() and restored.get_stars()==12 and restored.starter_eligible()
+	check(not restored.active() and restored.get_stars()==12
 		and restored.snapshot().starter.completed.has("cafe") and restored.snapshot().work_completed.has("cafe"),
 		"Retired in-flight Store shift clears without losing Stars or other history")
 	check(restored.snapshot().classes.vet.paid==17 and restored.snapshot().work_completed.vet==9.0 and restored.memberships().has("vet"),"Retired vet membership, completed work, and class payments remain in the save")
@@ -95,7 +97,7 @@ func _run() -> void:
 	board.close_modal()
 	check(not town.zone_modal,"Board closes and releases world controls")
 	board._checklist_button.pressed.emit()
-	check(town.zone_modal and board._heading.text=="Getting Started" and board._guide.text.contains("watering can") and not board._guide.text.contains("Stock") and not board._board_status.text.contains("Store"),"Getting Started opens the two-action checklist and directions")
+	check(town.zone_modal and board._heading.text=="Getting Started" and board._guide.text.contains("watering can") and board._board_status.text.contains("optional") and not board._guide.text.contains("Stock") and not board._board_status.text.contains("Store"),"Getting Started opens the two-action checklist and directions")
 	board.close_modal()
 	town.player.position = Vector3(11,0,-24)
 	board.interact()

@@ -3,7 +3,7 @@ import {atCityHallCounter} from './city_hall.mjs';
 
 export function createPreviewJobs({store,businessDefinitions,employerFor,jobTaskRules,starterRules,retireNursery=false,retireStarlight=false,retireSalon=false,retireLibrary=false,retireBank=false,retirePark=false}){
  const {workTaskDefinitions,parcelStation,deliveryStop,atJobTask}=jobTaskRules;
- const {starterQuests,starterEligible}=starterRules;
+ const {starterQuests}=starterRules;
  const publicTowns=new Set(['town',...Object.keys(businessDefinitions)]);
  const settings={moveMaxAge:1800};
  const retiredRoute=job=>(retireNursery&&job==="nursery")||(retireStarlight&&job==="singing")||(retireSalon&&job==="salon")||(retireLibrary&&job==="library")||(retireBank&&job==="bank")||(retirePark&&job==="park");
@@ -53,7 +53,8 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
     const rewardedAt=id==='garden'?p.gardenLastTendedAt:p.activityAt?.[id];
     return [id,Number.isFinite(rewardedAt)?Math.min(quest.cooldownMs,Math.max(0,Math.ceil(rewardedAt+quest.cooldownMs-now))):0];
    })),
-   eligible:starterEligible(p.starter),
+   // Keep the existing wire field for older clients; the errands are optional.
+   eligible:true,
    current:record?marker(record.task,record.job,record.kind,record.kind==='delivery'&&p.job.stage==='deliver'?'Deliver the parcel':record.task.label,!!record.run.pending):null,
    available:record?[]:available(p).map(o=>marker(o.task,o.job,o.kind,o.label)),
    employers:['park','nursery','singing'].flatMap(job=>{
@@ -121,14 +122,13 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
    return {text:'Step paused. Return to the marker and try again.'};
   }
   if(now-rec.run.pending.beganAt<rec.task.durationMs)return null;
-  const before=p.stars,canHireBefore=starterEligible(p.starter);
+  const before=p.stars;
   const op=rec.kind==='starter'?store.starterTask:store.workTask;
   const error=op(p,{action:'finish',assignmentId:rec.run.id,task:rec.task.id},pAt,now);
   if(error)return {error};
   const next=active(p), earned=p.stars-before;
   let text=next?'Step complete! Next: '+next.task.label+'.':rec.kind==='starter'?'Activity complete! Its star reward is resting.':'Shift done!';
   if(earned>0)text=(rec.kind==='starter'?'Activity complete! ':'Shift done! ')+'+'+earned+' saved stars.';
-  if(!canHireBefore&&starterEligible(p.starter))text+=' You can now get hired!';
   return {text};
  }
  function creditGarden(profile){
