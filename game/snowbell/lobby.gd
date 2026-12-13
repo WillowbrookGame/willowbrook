@@ -7,6 +7,7 @@ var people := {}
 var racing := false
 var frame := 0
 var last_seed := 0
+var track := 0
 var elapsed := 0.0
 var reply: Callable
 
@@ -17,7 +18,7 @@ func _publish(action: String) -> void:
 	var grid := []
 	for id in seats: grid.append(people[id])
 	for i in seats.size():
-		reply.call(seats[i],{"action":action,"slot":i,"seed":last_seed,"people":grid})
+		reply.call(seats[i],{"action":action,"slot":i,"seed":last_seed,"people":grid,"track":track})
 
 func leave(id: int) -> void:
 	if not seats.has(id): return
@@ -41,6 +42,7 @@ func handle(id: int,row: Dictionary,action: String,cmd: int) -> void:
 			if racing or seats.size()>=5:
 				reply.call(id,{"action":"busy"})
 			elif not seats.has(id):
+				if seats.is_empty(): track = cmd if cmd>=0 and cmd<4 else 0
 				seats.append(id)
 				commands[id] = 10
 				people[id] = {"alias":row.alias,"character":"male-a"}.merged(row.get("appearance",{}),true)

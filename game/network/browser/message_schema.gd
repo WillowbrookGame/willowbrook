@@ -472,6 +472,7 @@ static func _rally(m: Dictionary) -> bool:
 	match m.get("action"):
 		"busy": return true
 		"lobby","start":
+			if not _whole(m.get("track",0),0,3): return false
 			if not m.get("people") is Array or m.people.size()>5 or not _whole(m.get("slot"),0,m.people.size()-1): return false
 			for p in m.people:
 				if not p is Dictionary or not _text(p.get("alias"),32) or not _text(p.get("character"),16) or not WEAR.valid(p.get("style","-----")): return false

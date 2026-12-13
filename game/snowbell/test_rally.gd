@@ -18,11 +18,13 @@ func _test_grid() -> void:
 	var track := Race.Course.new()
 	var players := []
 	for i in 5:
+		var circuit := Race.Course.new(i%Race.Course.ROUTES.size())
+		_check(circuit.outline[0]==circuit.outline[-1] and circuit.length_m>600,"Closed track map")
 		players.append({"alias":"Guest %d"%i,"character":"female-ivy"})
-		var sim := Race.new(track,487+i,players)
+		var sim := Race.new(circuit,487+i,players)
 		_check(sim.grid.size()==5 and sim.grid.filter(func(d):return d.bot).size()==4-i,"Grid count")
 		_check(sim.events.has(0) and sim.events.has(1) and sim.events.has(2),"All lap events")
-		var replica := Race.new(track,487+i,players)
+		var replica := Race.new(circuit,487+i,players)
 		var commands := [10,10,10,10,10]
 		for step in 11000:
 			commands[0] = 10+roundi(8*sin(step*.035)) + (Race.GAS if step>=148 else 0) + (Race.USE if step%29==0 else 0)
@@ -32,6 +34,7 @@ func _test_grid() -> void:
 			if sim.done: break
 		_check(sim.done and sim.grid[4].bot,"A departing racer hands off to the CPU")
 		_check(sim.order[0].finish>0,"Finish line reachable")
+		print(circuit.NAMES[circuit.id],"  ",circuit.length_m," m per lap, winner in ",sim.order[0].finish," s")
 		_check(sim.gates==replica.gates,"Matching input streams agree on present winners")
 		for j in 5:
 			_check(sim.order[j].meters==replica.order[j].meters and sim.order[j].slot==replica.order[j].slot,"Matching input stream gives matching results")
@@ -132,18 +135,62 @@ func _test_tricks() -> void:
 				for i in 85: sim.step([10,10])
 				_check(target.wobble==0,"Trick wears off quickly")
 
+func _test_pack_tricks() -> void:
+	var sim := Race.new(Race.Course.new(),401,[{},{},{},{},{}])
+	var sender := sim.grid[0]
+	for i in 5:
+		var row := sim.grid[i]
+		row.meters = [0,11,-14,8,58][i]
+		row.speed = 25
+	sim.tick = 1
+	sim._rank()
+	sim.grid[3].shield = 4
+	sender.item = Race.DISCO
+	sim.step([10|Race.USE,10,10,10,10])
+	_check(sim.grid[1].wobble>0 and sim.grid[2].wobble>0,"Disco reaches both sides of the pack")
+	_check(not sender.wobble and not sim.grid[3].wobble and not sim.grid[4].wobble,"Disco respects range and shields")
+	var leader := sim.grid[4]
+	sender.item = Race.MINI
+	sim._open(sender)
+	for i in 18: sim.step([10,10,10,10,10])
+	_check(leader.tiny>0 and leader.speed<22 and not leader.wobble,"Mini slows the leader without locking steering")
+	leader.item = Race.GLOBE
+	sim._open(leader)
+	sender.item = Race.MINI
+	sim._open(sender)
+	_check(leader.tiny==0,"Shield clears and blocks Mini")
+	leader.boost = 2.1
+	sim.grid[1].boost = 1.6
+	sender.item = Race.MAGNET
+	sim._open(sender)
+	_check(sim.grid[1].boost==0 and sender.boost>2.5 and leader.boost>2,"Magnet transfers an unprotected boost")
+	sender.boost = 0
+	sender.item = Race.MAGNET
+	sim._open(sender)
+	_check(sender.boost>0 and sender.boost<1.3 and leader.boost>2,"Magnet has a fallback if no jets are available")
+	var seen := {}
+	for i in 90:
+		var previous := sender.last_item
+		sender.item = Race.EMPTY
+		sim._collect(sender,sim.gates[0])
+		_check(sender.item!=previous,"No repeated power for the same racer")
+		seen[sender.item] = true
+	_check(seen.size()==Race.ITEMS.size()-1,"All powers can appear in the pack")
+
 func _test_lobby() -> void:
 	var history := []
 	var room := Lobby.new(func(id,packet): history.append([id,packet]))
 	for id in range(1,7):
-		room.handle(id,{"zone":"snowbell","alias":"Test","appearance":{"character":"male-theo"}},"join",10)
+		room.handle(id,{"zone":"snowbell","alias":"Test","appearance":{"character":"male-theo"}},"join",2 if id==1 else 3)
 	_check(history.back()[1].action=="busy","No sixth seat")
 	room.leave(1)
 	room.handle(2,{"zone":"snowbell"},"start",10)
 	var ready: Dictionary = history.back()[1]
 	_check(ready.action=="start" and ready.people.size()==4 and ready.people[0].character=="male-theo","Waiting host migration")
 	ready.type = "rally"
-	_check(Schema.valid(ready),"Browser accepts lobby")
+	_check(Schema.valid(ready) and ready.track==2,"Track survives lobby host migration")
+	ready.track = 4
+	_check(not Schema.valid(ready),"Reject invalid track IDs")
 	room.leave(3)
 	room.handle(4,{"zone":"snowbell"},"drive",10|Race.USE)
 	room.advance(.06)
@@ -178,6 +225,7 @@ func _run() -> void:
 	_test_grid()
 	_test_gifts()
 	_test_tricks()
+	_test_pack_tricks()
 	_test_lobby()
 	change_scene_to_file("res://game/airfield/airfield.tscn")
 	await scene_changed
@@ -206,8 +254,16 @@ func _run() -> void:
 		push_error("Unable to reach grid on foot "+str(w.player.position))
 		quit(1)
 		return
+	_key(KEY_LEFT)
+	_check(w.course.id==Race.Course.CITY and not w.art.terminal.visible,"Previous track wraps to the city")
+	_key(KEY_RIGHT)
+	_check(w.course.id==Race.Course.SNOW and w.art.terminal.visible,"Return to Snowbell")
+	w.display.boxes.next = Rect2(0,0,50,50)
+	w._pointer(Vector2(20,20),0,true)
+	w._pointer(Vector2(20,20),0,false)
+	_check(w.course.id==Race.Course.COAST,"Tap to choose the coast")
 	_key(KEY_ENTER)
-	_check(w.display.mode=="race" and w.karts.size()==5,"Choose solo with keyboard")
+	_check(w.display.mode=="race" and w.karts.size()==5 and w.race.course.id==Race.Course.COAST,"Choose solo with keyboard")
 	_check(w.karts[0].pilot.get_meta("avatar_id")==w.arena_avatar.get_meta("avatar_id"),"Driver matches walking avatar")
 	_key(KEY_ESCAPE)
 	_check(w.display.quit_prompt,"Confirm exit")
@@ -232,8 +288,11 @@ func _run() -> void:
 		if w.display.mode=="results": break
 	_check(w.display.mode=="results","Show results after racing")
 	var old_seed: int = w._last_seed
+	w._gamepad.attach(14)
+	_button(JOY_BUTTON_DPAD_RIGHT)
+	_check(w.course.id==Race.Course.CANYON,"Change track from results with the D-pad")
 	_key(KEY_ENTER)
-	_check(w.display.mode=="race" and w._last_seed!=old_seed,"Rematch shuffles")
+	_check(w.display.mode=="race" and w._last_seed!=old_seed and w.race.course.id==Race.Course.CANYON,"Rematch on the new track")
 	# Simulate two concurrent fingers and release on focus loss. Headless
 	# tests don't draw Control nodes, so supply a pair of button bounds.
 	w.display.boxes = {"left":Rect2(0,0,70,70),"drift":Rect2(200,0,70,70)}
@@ -256,7 +315,7 @@ func _run() -> void:
 	_button(JOY_BUTTON_B)
 	_button(JOY_BUTTON_DPAD_RIGHT)
 	_button(JOY_BUTTON_A)
-	_check(w.display.mode=="walk" and w.player.is_physics_processing(),"Leave restores walking")
+	_check(w.display.mode=="walk" and w.player.is_physics_processing() and w.art.terminal.visible and w.plane.visible,"Leave restores the airport and walking")
 	w.player.held.up = true
 	for i in 270:
 		await physics_frame

@@ -3,6 +3,7 @@ const P := preload("res://game/snowbell/shapes.gd")
 const Course := preload("res://game/snowbell/course.gd")
 const Race := preload("res://game/snowbell/race.gd")
 const Kart := preload("res://game/snowbell/kart.gd")
+const Scenery := preload("res://game/snowbell/scenery.gd")
 const ROAD := Color("#4d5980")
 const EDGE := Color("#344061")
 const BLUE := Color("#188dd9")
@@ -16,6 +17,7 @@ const SKY := [Color("#26aef9"),Color("#777bf2"),Color("#124578")]
 const HAZE := [Color("#c5f6ff"),Color("#ffb691"),Color("#6ee6dd")]
 var course: Course
 var env: Environment
+var sky_colors := ProceduralSkyMaterial.new()
 var rng := RandomNumberGenerator.new()
 var pickups: Array[MeshInstance3D] = []
 var tokens: Array[ArrayMesh] = []
@@ -25,10 +27,17 @@ var clouds := Node3D.new()
 var courier: Node3D
 var prop: Node3D
 var home_label: Label3D
+var terminal := Node3D.new()
+var landscape: Node3D
+var scenery := Scenery.new()
 
 func build(track: Course,environment: Environment,sun: DirectionalLight3D) -> void:
 	course = track
 	env = environment
+	# Keep one sky across garage previews and rematches.
+	env.sky = Sky.new()
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_64
+	env.sky.sky_material = sky_colors
 	sun.shadow_enabled = false
 	sun.light_energy = .76
 	env.ambient_light_energy = .85
@@ -37,33 +46,51 @@ func build(track: Course,environment: Environment,sun: DirectionalLight3D) -> vo
 	fill.light_energy = .46
 	add_child(fill)
 	rng.seed = 783091
-	atmosphere(0)
+	add_child(terminal)
+	landscape = terminal
 	_harbor()
 	_airport()
+	set_track(track)
+
+func set_track(track: Course) -> void:
+	if landscape!=terminal:
+		landscape.hide()
+		landscape.queue_free()
+	landscape = Node3D.new()
+	add_child(landscape)
+	course = track
+	terminal.visible = course.id==Course.SNOW
+	atmosphere(0)
+	m = P.new()
+	rng.seed = 783091 + track.id
+	if not terminal.visible:
+		scenery.skyline(m,course.id)
+		_flush("Horizon")
 	_circuit()
+	tokens.clear()
 	_prizes()
 
 func atmosphere(i: int) -> void:
 	env.background_mode = Environment.BG_SKY
-	var mat := ProceduralSkyMaterial.new()
-	mat.sky_top_color = SKY[i]
-	mat.sky_horizon_color = HAZE[i]
-	mat.ground_horizon_color = HAZE[i]
-	mat.sky_curve = .22
-	mat.sun_angle_max = 4.0
-	env.sky = Sky.new()
-	env.sky.sky_material = mat
+	var top: Color = SKY[i] if course.id==Course.SNOW else Scenery.SKY[course.id][i]
+	var horizon: Color = HAZE[i] if course.id==Course.SNOW else Scenery.HAZE[course.id][i]
+	sky_colors.sky_top_color = top
+	sky_colors.sky_horizon_color = horizon
+	sky_colors.ground_horizon_color = horizon
+	sky_colors.ground_bottom_color = top
+	sky_colors.sky_curve = .22
+	sky_colors.sun_angle_max = 4.0
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 39
 	env.fog_depth_end = 275
 	env.fog_density = .98
-	env.fog_light_color = HAZE[i]
+	env.fog_light_color = horizon
 	env.fog_sky_affect = 0
 	env.ambient_light_color = [Color("#fff0ee"),Color("#ffcbdf"),Color("#8ddfff")][i]
 
 func _flush(title: String, limit := 0.0) -> void:
-	var mesh := m.put(self,title)
+	var mesh := m.put(landscape,title)
 	mesh.visibility_range_end = limit
 	m = P.new()
 
@@ -108,7 +135,7 @@ func _harbor() -> void:
 		m.box(p+Vector3.DOWN*11,Vector3(3,2,3),Color("#ba664d"))
 	_tree(Vector3(-28,-.86,-39))
 	_flush("Alpine bay")
-	add_child(clouds)
+	terminal.add_child(clouds)
 	for i in 5:
 		var balloon := preload("res://game/airfield/balloon.glb").instantiate() as Node3D
 		clouds.add_child(balloon)
@@ -157,7 +184,7 @@ func _label(p: Vector3, title: String, scale_m: float, yaw:=0.0) -> Label3D:
 	l.outline_modulate = P.INK
 	l.pixel_size = scale_m/64
 	l.visibility_range_end = 94
-	add_child(l)
+	landscape.add_child(l)
 	return l
 
 func _airport() -> void:
@@ -187,7 +214,7 @@ func _airport() -> void:
 			m.box(Vector3(side*2.68,.26+i*.57,0),Vector3(.67,.27,.73),P.SNOW)
 		m.present(Vector3(side*3.7,.58,2),1.32,BERRY if side<0 else BLUE)
 		var kart := Kart.new()
-		add_child(kart)
+		terminal.add_child(kart)
 		kart.build(1 if side<0 else 0)
 		kart.transform = m.xf*Transform3D(Basis(Vector3.UP,PI-side*.48),Vector3(side*2.52,.07,4.45))
 		_floor_block(kart.position+Vector3.UP*.42,Vector3(1.65,.85,1.6))
@@ -252,39 +279,60 @@ func _strip(a: Transform3D,b: Transform3D,x: float,y: float,u: float,v: float,c:
 
 func _circuit() -> void:
 	var count := course.frames.size()
+	var id := course.id
+	var winter := id==Course.SNOW
+	var road: Color = [ROAD,Color("#536789"),Color("#81535a"),Color("#282046")][id]
+	var rim: Color = [P.RED,Color("#ff633d"),Color("#ff922e"),Color("#ff36ae")][id]
+	var shoulder: Color = [P.SNOW,Color("#ffdb8d"),Color("#e58950"),Color("#6544b5")][id]
+	var light: Color = [P.MINT,Color("#fff379"),Color("#fdffac"),Color("#26fcff")][id]
+	var wall: Color = [BLUE,Color("#16aea6"),Color("#974046"),Color("#362762")][id]
 	for i in range(0,count,3):
 		var a := course.frames[i]
 		var b := course.frames[mini(i+3,count)%count]
 		var progress := float(i)/count
 		var bridge := progress>.21 and progress<.39 or progress>.675 and progress<.898
 		var tunnel := progress>.432 and progress<.515
-		var stripe := P.RED if (i/3)%2 else P.SNOW
-		_strip(a,b,-7.6,0,7.6,0,ROAD)
+		match id:
+			Course.COAST:
+				bridge = (progress>.18 and progress<.39) or (progress>.53 and progress<.77)
+				tunnel = false
+			Course.CANYON:
+				bridge = progress>.26 and progress<.43
+				tunnel = progress>.58 and progress<.68
+			Course.CITY:
+				bridge = true
+				tunnel = (progress>.11 and progress<.20) or (progress>.46 and progress<.55)
+		var stripe: Color = rim if (i/3)%2 else P.SNOW
+		_strip(a,b,-7.6,0,7.6,0,road)
 		for side: int in [-1,1]:
 			_strip(a,b,side*6.28,.008,side*6.45,.008,CREAM)
 			_strip(a,b,side*6.67,.018,side*7.64,.08,stripe)
-			_strip(a,b,side*7.62,-.92,side*7.62,.79,BLUE if i%12<6 else P.ICE)
-			_strip(a,b,side*7.6,.81,side*8.1,.81,P.SNOW)
-			_strip(a,b,side*7.606,.51,side*7.606,.64,P.GOLD if bridge else P.MINT)
+			_strip(a,b,side*7.62,-.92,side*7.62,.79,wall if i%12<6 else (P.ICE if winter else EDGE))
+			_strip(a,b,side*7.6,.81,side*8.1,.81,P.SNOW if winter else light)
+			_strip(a,b,side*7.606,.51,side*7.606,.64,P.GOLD if bridge and winter else light)
 			if not bridge:
-				_strip(a,b,side*7.7,-.21,side*16,-.32,P.SNOW)
-				_strip(a,b,side*16,-.32,side*14,-23,Color("#72aedf"))
+				_strip(a,b,side*7.7,-.21,side*16,-.32,shoulder)
+				_strip(a,b,side*16,-.32,side*14,-32,Color("#72aedf") if winter else wall)
 			if i%9==0: _strip(a,b,side*2.12,.012,side*2.27,.012,Color("#a5b8d4"))
+			if id==Course.CITY: _strip(a,b,side*5.85,.014,side*5.94,.014,rim)
 		m.xf = a
-		if bridge and i%15==0:
-			m.cone(Vector3.DOWN*23,22.5,2.2,1.5,BLUE,8)
+		if bridge and id!=Course.CITY and i%15==0:
+			m.cone(Vector3.DOWN*32,31.5,2.2,1.5,wall,8)
 			m.box(Vector3(0,-.93,0),Vector3(15.6,.77,1.3),EDGE)
 		if tunnel:
-			if i%6==0:
-				for k in range(-4,4):
-					var left := Vector3.UP.rotated(Vector3.BACK,k*PI/8)*8.5
-					var right := Vector3.UP.rotated(Vector3.BACK,(k+1)*PI/8)*8.5
-					m.bar(left,right,.56,P.MINT if i%12 else P.GOLD)
-					m.quad(left,right,right+Vector3.FORWARD*6.8,left+Vector3.FORWARD*6.8,EDGE if k%2 else BLUE)
+			# Follow the banking through bends, including at the outer rail.
+			var end := a.affine_inverse()*b
+			for k in range(-4,4):
+				var left := Vector3.UP.rotated(Vector3.BACK,k*PI/8)*10.1
+				var right := Vector3.UP.rotated(Vector3.BACK,(k+1)*PI/8)*10.1
+				if i%6==0: m.bar(left,right,.56,light if i%12 else rim)
+				m.quad(left,right,end*right,end*left,EDGE if k%2 else wall)
 		elif i%9==0:
 			for side: int in [-1,1]:
 				var point := Vector3(10.6*side,-.62,0)
-				if bridge:
+				if not winter:
+					scenery.roadside(m,id,i,side,bridge)
+				elif bridge:
 					m.bar(Vector3(7.68*side,.68,0),Vector3(7.68*side,3.8,0),.18,EDGE)
 					m.ball(Vector3(7.68*side,3.75,0),Vector3.ONE*.49,P.GOLD,6)
 				elif i%54==0 and (side==1 or progress>.08 and progress<.93):
@@ -301,7 +349,8 @@ func _circuit() -> void:
 						for dy: int in [-1,1]:
 							m.bar(Vector3(7.56*side,1.91,z*1.3-1),Vector3(7.56*side,1.91+dy*.64,z*1.3-.34),.28,P.GOLD)
 		if i%81==0 and i!=0 and i<count-30 and not tunnel:
-			_festoons()
+			if winter: _festoons()
+			else: scenery.arch(m,id,i)
 		m.xf = Transform3D.IDENTITY
 		if i%60==57 or i+3>=count: _flush("Track",193)
 	m.xf = course.frame(0)
@@ -309,17 +358,18 @@ func _circuit() -> void:
 		for j in range(-2,2):
 			m.box(Vector3(x*.5+.25,.018,j*.5+.25),Vector3(.5,.02,.5),CREAM if (x+j)%2 else P.INK)
 	for side: int in [-1,1]:
-		m.box(Vector3(7*side,3.4,0),Vector3(.97,6.8,1.3),P.RED)
-		for i in 6: m.box(Vector3(7*side,.44+i,0),Vector3(1,.47,1.34),P.SNOW)
-		m.ball(Vector3(7*side,7.57,0),Vector3.ONE*.94,P.GOLD)
-		m.present(Vector3(10*side,1.2,1),3,BLUE)
+		m.box(Vector3(7*side,4.4,0),Vector3(.97,8.8,1.3),rim)
+		for i in 8: m.box(Vector3(7*side,.44+i,0),Vector3(1,.47,1.34),P.SNOW)
+		m.ball(Vector3(7*side,9.57,0),Vector3.ONE*.94,P.GOLD)
+		if winter: m.present(Vector3(10*side,1.2,1),3,BLUE)
+	m.xf = m.xf.translated_local(Vector3.UP*2)
 	m.box(Vector3(0,6.76,0),Vector3(14,2.1,.97),P.INK)
 	for i in 29:
 		m.ball(Vector3(-6.16+i*.44,7.66,.54),Vector3.ONE*.112,P.GOLD,6)
 	for i in 5:
 		m.box(Vector3(i*.85-1.7,5.4,0),Vector3(.86,.82,.42),P.INK)
 		m.ball(Vector3(i*.85-1.7,5.4,.23),Vector3(.28,.28,.09),P.MINT,8)
-	_label(m.xf*Vector3(0,6.65,.53),"SNOWBELL  RALLY",1.26,m.xf.basis.get_euler().y)
+	_label(m.xf*Vector3(0,6.65,.53),Course.NAMES[id].to_upper(),1.26,m.xf.basis.get_euler().y)
 	_flush("Finish")
 
 func _festoons() -> void:
@@ -339,7 +389,8 @@ func _prizes() -> void:
 		patch.ball(at,Vector3(.8,.13,.8),Color("#ff56af"),8)
 		patch.ball(at+Vector3.UP*.14,Vector3.ONE*(.13+.11*(i%2)),Color("#ffb3df"),6)
 	sticky = patch.mesh()
-	m.present(Vector3.ZERO,1.8,BERRY,P.GOLD)
+	if course.id==Course.SNOW: m.present(Vector3.ZERO,1.8,BERRY,P.GOLD)
+	else: scenery.cube(m,course.id)
 	for side: int in [-1,1]:
 		m.ball(Vector3(1.16*side,.8,0),Vector3(.14,.29,.14),P.MINT,6)
 	m.xf = Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3.DOWN*.93)
@@ -354,22 +405,31 @@ func _prizes() -> void:
 		for j in range(-1,2): _chevron(Vector3(0,0,j*1.32),CREAM,1.13)
 		tokens.append(m.mesh())
 	m = P.new()
-	m.cone(Vector3.DOWN*.41,.78,.6,.32,P.GOLD,9)
-	m.ball(Vector3.UP*.29,Vector3.ONE*.354,P.GOLD,8)
-	m.ball(Vector3.DOWN*.45,Vector3.ONE*.19,BERRY,6)
-	m.hoop(Vector3.UP*.66,.18,.093,BERRY,8)
+	if course.id==Course.SNOW:
+		m.cone(Vector3.DOWN*.41,.78,.6,.32,P.GOLD,9)
+		m.ball(Vector3.UP*.29,Vector3.ONE*.354,P.GOLD,8)
+		m.ball(Vector3.DOWN*.45,Vector3.ONE*.19,BERRY,6)
+		m.hoop(Vector3.UP*.66,.18,.093,BERRY,8)
+	else:
+		m.hoop(Vector3.ZERO,.72,.23,P.GOLD,12)
+		m.hoop(Vector3.ZERO,.55,.07,Color("#fffda2"),12)
 	tokens.append(m.mesh())
 	m = P.new()
-	m.ball(Vector3.ZERO,Vector3.ONE*1.19,P.SNOW,12)
-	m.hoop(Vector3.ZERO,1.15,.156,P.RED)
+	m.ball(Vector3.ZERO,Vector3.ONE*1.19,[P.SNOW,P.SNOW,Color("#b45539"),Color("#9849ec")][course.id],8 if course.id==Course.CANYON else 12)
+	m.hoop(Vector3.ZERO,1.15,.156,P.MINT if course.id==Course.CITY else P.RED)
+	if course.id==Course.COAST:
+		m.xf.basis = Basis(Vector3.UP,PI*.5)
+		m.hoop(Vector3.ZERO,1.14,.23,BLUE)
 	tokens.append(m.mesh())
 	m = P.new()
-	m.present(Vector3.ZERO,1.8,P.GOLD,BERRY)
+	if course.id==Course.SNOW: m.present(Vector3.ZERO,1.8,P.GOLD,BERRY)
+	else: scenery.cube(m,course.id)
 	m.hoop(Vector3.ZERO,1.81,.15,P.GOLD,20)
 	for side: int in [-1,1]:
 		for i in 3:
 			m.box(Vector3(side*(1.9+i*.31),.14+.24*i,0),Vector3(1.25,.21,.18),P.SNOW,Basis(Vector3.BACK,side*.22))
 	tokens.append(m.mesh())
+	if courier: return
 	courier = preload("res://game/airfield/courier_2.glb").instantiate()
 	add_child(courier)
 	prop = preload("res://game/airfield/propeller.glb").instantiate()

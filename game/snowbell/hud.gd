@@ -27,7 +27,7 @@ var fade := 0.0
 var scaling := 1.0
 var view := Vector2.ZERO
 var fingers := {}
-var track_map := PackedVector2Array()
+var track: Race.Course
 var quit_prompt := false
 var muted := false
 var walk_home := false
@@ -91,12 +91,25 @@ func _title(title: String, sub: String) -> void:
 	_text(title,Vector2(80,46),22,YELLOW)
 	_text(sub,Vector2(29,72),16)
 
+func _selector(p: Vector2) -> void:
+	var accent: Color = [MINT,Color("#72e8ff"),Color("#ffae5f"),Color("#fe83ea")][track.id]
+	_box(Rect2(p+Vector2(48,0),Vector2(249,67)),NAVY)
+	_button("prev",Rect2(p,Vector2(43,67)),"‹",false,34)
+	_button("next",Rect2(p+Vector2(302,0),Vector2(43,67)),"›",false,34)
+	draw_set_transform((p+Vector2(82,33))*scaling,0,Vector2.ONE*scaling*.365)
+	draw_polyline(track.outline,INK,17,true)
+	draw_polyline(track.outline,accent,8,true)
+	draw_circle(track.outline[0],9,YELLOW)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scaling)
+	_text(track.NAMES[track.id],p+Vector2(118,29),20,WHITE)
+	_text("%d/4   %s"%[track.id+1,track.FEATURES[track.id]],p+Vector2(118,51),15,accent)
+
 func _menu() -> void:
 	var result := mode=="results"
 	var waiting := mode=="lobby"
-	var h := 411 if result else 366
+	var h := 462 if result else (366 if waiting else 420)
 	var p := Vector2(26 if view.x>650 else (view.x-387)*.5, (view.y-h)*.5)
-	if view.x<650: p.y = view.y-h-35
+	if view.x<650: p.y = maxf(9,view.y-h-35)
 	_box(Rect2(p+Vector2(0,6),Vector2(387,h)),PINK,22)
 	_box(Rect2(p,Vector2(387,h)),INK,22)
 	_checks(p+Vector2(24,20),8,9)
@@ -112,12 +125,13 @@ func _menu() -> void:
 			_text(MEDALS[i],p+Vector2(49,y+24),17,SOFT)
 			_text("You" if row==d else row.name.left(15),p+Vector2(108,y+24),17,YELLOW if row==d else WHITE)
 			_text("%.2f s" % row.finish if row.finish>0 else "—",p+Vector2(275,y+24),17)
-		_button("again",Rect2(p+Vector2(21,290),Vector2(345,47)),"Race again",choice==0)
-		_button("back",Rect2(p+Vector2(21,346),Vector2(345,47)),"Leave the track",choice==1)
+		_selector(p+Vector2(21,278))
+		_button("again",Rect2(p+Vector2(21,354),Vector2(345,45)),"Race again",choice==0)
+		_button("back",Rect2(p+Vector2(21,405),Vector2(345,45)),"Leave the track",choice==1)
 		return
-	_text("Friends on the grid" if waiting else "Snowbell Rally",p+Vector2(21,83),32 if waiting else 39,YELLOW)
+	_text("Friends on the grid" if waiting else "Choose a track",p+Vector2(21,83),32 if waiting else 37,YELLOW)
 	if waiting:
-		_text("Friends can join at the island gate.",p+Vector2(24,116),17)
+		_text(track.NAMES[track.id]+"   •   Join at the gate",p+Vector2(24,116),17)
 		for i in 5:
 			draw_circle(p+Vector2(35,142+i*25),7,Kart.COLORS[i])
 			_text(str(queue[i].alias) if i<queue.size() else Race.NAMES[i]+"   •   CPU",p+Vector2(53,148+i*25),16,WHITE if i<queue.size() else SOFT)
@@ -126,27 +140,23 @@ func _menu() -> void:
 		else:
 			_text("Waiting for the host…",p+Vector2(23,296),18,MINT)
 	else:
-		_text("3 laps   •   5 racers   •   A surprise every lap",p+Vector2(23,115),16)
-		_text("Auto-drive is on. Grab a gift to get a power!",p+Vector2(23,149),16,SOFT)
-		_text("Stick steers    A drifts    X uses a gift" if pad else ("Tap to steer, drift or use a gift." if touch else "A / D steer    Space drifts    E uses a gift"),p+Vector2(23,176),16,MINT)
-		_button("solo",Rect2(p+Vector2(21,197),Vector2(345,49)),"Race solo    •    4 CPU pals",choice==0)
-		_button("friends",Rect2(p+Vector2(21,256),Vector2(345,49)),"Race with friends" if online else "Multiplayer setup",choice==1)
-	_text(message if message else ("B   Back" if pad else ("Go back" if touch else "Esc   Back")),p+Vector2(0,342),16,SOFT,387)
-	boxes.back = Rect2((p+Vector2(10,314))*scaling,Vector2(367,49)*scaling)
+		_selector(p+Vector2(21,102))
+		_text("3 laps   •   5 racers   •   Auto-drive is on",p+Vector2(23,199),16,SOFT)
+		_text("Stick steers    A drifts    X uses a power" if pad else ("Tap to steer, drift or use a power." if touch else "A / D steer   Space drifts   E uses a power"),p+Vector2(23,226),16,MINT)
+		_button("solo",Rect2(p+Vector2(21,248),Vector2(345,49)),"Race solo    •    4 CPU pals",choice==0)
+		_button("friends",Rect2(p+Vector2(21,307),Vector2(345,49)),"Race with friends" if online else "Multiplayer setup",choice==1)
+	_text(message if message else ("B   Back" if pad else ("Go back" if touch else "Esc   Back")),p+Vector2(0,h-24),16,SOFT,387)
+	boxes.back = Rect2((p+Vector2(10,h-52))*scaling,Vector2(367,49)*scaling)
 
 func _map(d: Race.Driver) -> void:
 	var p := Vector2(view.x-93,105)
-	if track_map.is_empty():
-		for i in range(0,race.course.points.size(),5):
-			var v := race.course.points[i]
-			track_map.append(Vector2(v.x+11,v.z+11)*.56)
-		track_map.append(track_map[0])
+	var track_map := race.course.outline
 	draw_set_transform(p*scaling,0,Vector2.ONE*scaling)
 	draw_polyline(track_map,INK,10,true)
 	draw_polyline(track_map,WHITE,4,true)
 	for row in race.grid+[d]:
 		var v := race.course.frame(row.meters).origin
-		var at := Vector2(v.x+11,v.z+11)*.56
+		var at := race.course.map_position(v)
 		draw_circle(at,10 if row==d else 7,INK)
 		draw_circle(at,7 if row==d else 5,YELLOW if row==d else Kart.COLORS[row.slot])
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scaling)
@@ -167,6 +177,24 @@ func _gift(d: Race.Driver,compact: bool) -> void:
 	_box(Rect2(p,Vector2(236,77)),INK,18)
 	var c := p+Vector2(34,33)
 	match d.item:
+		Race.DISCO:
+			for j in 3:
+				draw_arc(c,8+5*j,0,TAU,24,[YELLOW,PINK,MINT][j],3)
+			draw_circle(c,4,WHITE)
+		Race.MINI:
+			for j in 4:
+				var dir := Vector2.RIGHT.rotated(PI*.5*j)
+				var end := c+dir*6
+				draw_line(end,c+dir*20,YELLOW,4)
+				for side in [-1,1]:
+					draw_line(end,end+dir.rotated(.72*side)*9,YELLOW,3)
+			draw_circle(c,3,MINT)
+		Race.MAGNET:
+			draw_arc(c,13,0,PI,16,PINK,8)
+			for side in [-1,1]:
+				var leg := c+Vector2(13*side,0)
+				draw_line(leg,leg+Vector2.UP*11,PINK,8)
+				draw_line(leg+Vector2.UP*11,leg+Vector2.UP*18,WHITE,8)
 		Race.DUCKS:
 			draw_circle(c+Vector2(3,-7),11,YELLOW)
 			draw_circle(c+Vector2(7,-10),2,INK)
@@ -191,7 +219,9 @@ func _gift(d: Race.Driver,compact: bool) -> void:
 				draw_line(c+Vector2(15*side,6),c+Vector2.DOWN*17,WHITE,2)
 	_text(Race.ITEMS[d.item],p+Vector2(63,29),21,YELLOW)
 	_text("%ds"%ceili(remaining*Race.DT),p+Vector2(193,28),16,MINT)
-	_text(Race.HINTS[d.item],p+Vector2(63,52),17)
+	var hint: String = Race.HINTS[d.item]
+	if d.item==Race.MAGNET and race.magnet_target(d): hint = "Boost in reach!"
+	_text(hint,p+Vector2(63,52),17)
 	_box(Rect2(p+Vector2(15,62),Vector2(206,6)),NAVY,3)
 	_box(Rect2(p+Vector2(15,62),Vector2(206.0*remaining/d.gift_ticks(),6)),MINT,3)
 
@@ -237,20 +267,27 @@ func _race() -> void:
 	elif d.showing_power and d.flash>0:
 		note = d.note
 	elif race.delivery.claimed_by<0 and race.delivery.m-d.meters>5 and race.delivery.m-d.meters<81:
-		note = "Catch the winged gift!"
+		note = "Catch the winged gift!" if track.id==0 else "Catch the winged cube!"
 	elif d.flash>0:
 		note = d.note
 	elif fposmod(d.meters,race.course.length_m)<95:
 		note = INTRO[race.events[d.lap]]
+		if track.id!=0:
+			match race.events[d.lap]:
+				0: note = "Chase the gold rings!"
+				1: note = ["","Dodge beach balls!","Dodge the boulders!","Dodge the plasma orbs!"][track.id]
 	if note:
 		var notice_y := (192.0 if compact else 76.0)
 		if t<0: notice_y = view.y*.36-74
 		_text(note, Vector2(0,notice_y),23,YELLOW,view.x,9)
 	if d.finish>0:
 		_text("Waiting for the pack   •   %d / 5" % race.order.filter(func(row): return row.finish>0).size(),Vector2(0,view.y*.83),20,WHITE,view.x,6)
-	var item := "Use now!" if d.item else "Gift"
+	var item := "Use now!" if d.item else ("Gift" if track.id==0 else "Power")
 	if d.item==Race.DUCKS: item = "Send ducks!"
 	if d.item==Race.GUM: item = "Drop gum!"
+	if d.item==Race.DISCO: item = "Dance!"
+	if d.item==Race.MINI: item = "Shrink!"
+	if d.item==Race.MAGNET: item = "Magnet!"
 	var hint := "" if touch else ("X   " if pad else "E   ")
 	if touch:
 		for i in 2:
@@ -273,6 +310,7 @@ func _race() -> void:
 func _flurries(d: Race.Driver) -> void:
 	# Quiet in the central driving area. Boost turns the flakes into streaks.
 	var fast := d.boost>0 and d.finish<=0
+	if not fast and track.id!=0: return
 	for i in 30:
 		var t := fposmod(i*.613+seconds*(1.53 if fast else .42),1.0)
 		var ray := Vector2.RIGHT.rotated(i*2.39996)*view

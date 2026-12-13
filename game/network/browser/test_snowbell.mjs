@@ -37,11 +37,12 @@ try {
   c.command('join');
   a.enter(); b.enter();
   await a.read(m=>m.type==='world'&&m.zone==='snowbell'&&m.players.length===1);
-  a.command('join');
+  a.command('join',3);
   await a.read(m=>m.action==='lobby'&&m.people.length===1);
-  b.command('join');
+  b.command('join',1);
   const lobby=await b.read(m=>m.action==='lobby'&&m.people.length===2);
   assert.equal(lobby.slot,1);
+  assert.equal(lobby.track,3);
   assert.equal(lobby.people[1].alias,seedAccounts[1].username);
   assert.equal(lobby.people[1].character,b.welcome.character);
   b.command('start');
@@ -51,6 +52,8 @@ try {
   const start=await a.read(m=>m.action==='start');
   const second=await b.read(m=>m.action==='start');
   assert.equal(start.seed,second.seed);
+  assert.equal(start.track,3);
+  assert.equal(second.track,3);
   assert.deepEqual(start.people,second.people);
   assert.equal(start.slot,0);
   assert.equal(second.slot,1);
@@ -66,8 +69,8 @@ try {
   await a.read(m=>m.action==='step'&&m.inputs[1]===-1);
   a.command('leave');
   await new Promise(done=>setTimeout(done,120));
-  c.command('join');
-  await c.read(m=>m.action==='lobby'&&m.people.length===1);
+  c.command('join',55);
+  assert.equal((await c.read(m=>m.action==='lobby'&&m.people.length===1)).track,0);
   console.log('PASS Snowbell account lobby, shared race frames, seat handoff and rematch');
 } finally {
   await server.close();

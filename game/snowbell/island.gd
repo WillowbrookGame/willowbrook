@@ -17,6 +17,7 @@ var karts: Array[Kart] = []
 var elapsed := 0.0
 var _use := false
 var _axis_latched := false
+var _track_latched := false
 var _live := false
 var _pending: Array = []
 var _next_frame := 0
@@ -28,6 +29,7 @@ var _last_seed := -1
 var _engine := AudioStreamPlayer.new()
 var music := preload("res://game/snowbell/music.gd").new()
 var _gate_ready := true
+var _selected := 0
 
 func current_zone_id() -> String:
 	return "snowbell"
@@ -40,6 +42,7 @@ func _build_town(env: Environment,sun: DirectionalLight3D) -> void:
 	playground = null
 	add_child(art)
 	art.build(course,env,sun)
+	display.track = course
 	add_child(fx)
 	add_child(music)
 	add_child(_engine)
@@ -142,12 +145,29 @@ func _garage() -> void:
 	_gate_ready = false
 	_clear_grid()
 	_mode("menu")
+	_set_track(_selected)
 	var kart := Kart.new()
 	add_child(kart)
 	kart.build(0,_local().character,_local().style)
 	kart.transform = course.frame(-9)
 	karts.append(kart)
 	_showcase()
+
+func _set_track(index: int) -> void:
+	if course.id!=index:
+		course = Race.Course.new(index)
+		art.set_track(course)
+		plane.visible = index==Race.Course.SNOW
+	display.track = course
+
+func _cycle_track(direction: int) -> void:
+	if display.mode not in ["menu","results"]: return
+	_selected = posmod(course.id+direction,Race.Course.NAMES.size())
+	_set_track(_selected)
+	var kart := karts[display.me if display.mode=="results" else 0]
+	kart.transform = course.frame(-9)
+	_showcase()
+	fx.chime(_selected+1)
 
 func _showcase() -> void:
 	var kart := karts[display.me if display.mode=="results" else 0]
@@ -180,6 +200,7 @@ func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
 	_last_seed = race_seed
 	_last_note = ""
 	music.previous = -1
+	music.track = course.id
 	race = Race.new(course,race_seed,people)
 	race.present_taken.connect(_on_present_taken)
 	race.trick_landed.connect(_on_trick_landed)
@@ -189,7 +210,7 @@ func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
 	for d in race.grid:
 		var kart := Kart.new()
 		add_child(kart)
-		kart.build(d.slot,d.character,d.style)
+		kart.build(d.slot,d.character,d.style,course.id==Race.Course.SNOW)
 		if not d.bot and d.slot!=slot:
 			var label := Label3D.new()
 			label.text = d.name.left(16)
@@ -212,6 +233,7 @@ func _solo() -> void:
 	_start([_local()],new_seed,0,false)
 
 func _join() -> void:
+	if display.mode=="results": _garage()
 	if not session.admitted:
 		_back()
 		session._toggle_menu(true)
@@ -221,7 +243,7 @@ func _join() -> void:
 	display.can_start = false
 	_live = true
 	_packet_at = Time.get_ticks_msec()
-	session.rally_send("join")
+	session.rally_send("join",course.id)
 
 func _leave() -> void:
 	if _live: session.rally_send("leave")
@@ -231,6 +253,7 @@ func _leave() -> void:
 func _back() -> void:
 	_leave()
 	_clear_grid()
+	_set_track(Race.Course.SNOW)
 	look_yaw = 3*PI*.25
 	player.rotation.y = look_yaw
 	look_pitch = -.13
@@ -245,10 +268,15 @@ func rally_packet(packet: Dictionary) -> void:
 			_online_error("Race in progress. Try again soon.")
 		"lobby":
 			if display.mode=="lobby":
+				_set_track(int(packet.get("track",0)))
+				karts[0].transform = course.frame(-9)
 				display.queue = packet.people
 				display.can_start = packet.slot==0
 		"start":
-			if display.mode=="lobby": _start(packet.people,int(packet.seed),int(packet.slot),true)
+			if display.mode=="lobby":
+				_set_track(int(packet.get("track",0)))
+				_selected = course.id
+				_start(packet.people,int(packet.seed),int(packet.slot),true)
 		"step":
 			if display.mode!="race": return
 			if int(packet.frame)!=_next_frame or _pending.size()>360:
@@ -327,14 +355,7 @@ func _play(delta: float) -> void:
 		_leave()
 		_engine.stop()
 		for kart in karts:
-			kart.exhaust.hide()
-			kart.shield.hide()
-			kart.wing.hide()
-			kart.sparks.hide()
-			kart.ducks.hide()
-			kart.bubbles.hide()
-			kart.body.position = Vector3.ZERO
-			kart.body.rotation = Vector3.ZERO
+			kart.park()
 			kart.visible = kart==karts[display.me]
 		_mode("results")
 		_showcase()
@@ -350,7 +371,11 @@ func _on_present_taken(g: Dictionary) -> void:
 
 func _on_trick_landed(sender: int,target: int,trick: int) -> void:
 	if display.me==sender or display.me==target:
-		music.play_trick(trick==Race.DUCKS)
+		match trick:
+			Race.DUCKS,Race.GUM: music.play_trick(trick==Race.DUCKS)
+			Race.DISCO: fx.chime(4)
+			Race.MINI: fx.chime(0)
+			Race.MAGNET: fx.chime(5)
 
 func _present(delta: float) -> void:
 	var d := race.grid[display.me]
@@ -371,6 +396,7 @@ func _present(delta: float) -> void:
 	if d.finish>0:
 		if _engine.playing:
 			_engine.stop()
+			karts[display.me].park()
 			fx.celebrate(karts[display.me].global_position+Vector3.UP)
 		karts[display.me].exhaust.hide()
 		karts[display.me].sparks.hide()
@@ -386,6 +412,8 @@ func _present(delta: float) -> void:
 func _command(action: String) -> void:
 	if display.quit_prompt and action not in ["resume","leave","exit"]: return
 	match action:
+		"prev": _cycle_track(-1)
+		"next": _cycle_track(1)
 		"solo": _solo()
 		"friends": _join()
 		"start":
@@ -421,6 +449,7 @@ func _reset_zone_inputs() -> void:
 	display.fingers.clear()
 	_use = false
 	_axis_latched = false
+	_track_latched = false
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -442,8 +471,14 @@ func _input(event: InputEvent) -> void:
 			KEY_ESCAPE: _command("exit" if display.mode=="race" else "back")
 			KEY_SPACE:
 				if display.mode!="race": _confirm()
-			KEY_UP,KEY_LEFT,KEY_W,KEY_A: display.choice = 0
-			KEY_DOWN,KEY_RIGHT,KEY_S,KEY_D: display.choice = 1
+			KEY_LEFT,KEY_A:
+				if display.quit_prompt: display.choice = 0
+				else: _cycle_track(-1)
+			KEY_RIGHT,KEY_D:
+				if display.quit_prompt: display.choice = 1
+				else: _cycle_track(1)
+			KEY_UP,KEY_W: display.choice = 0
+			KEY_DOWN,KEY_S: display.choice = 1
 	elif event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		if _gamepad.device<0: _gamepad.attach(event.device)
 		if event.device!=_gamepad.device: return
@@ -451,7 +486,12 @@ func _input(event: InputEvent) -> void:
 		display.pad = true
 		display.touch = false
 		if event is InputEventJoypadMotion:
-			if event.axis==JOY_AXIS_LEFT_Y or (display.quit_prompt and event.axis==JOY_AXIS_LEFT_X):
+			if event.axis==JOY_AXIS_LEFT_X and display.mode in ["menu","results"]:
+				if absf(event.axis_value)<.28: _track_latched = false
+				if absf(event.axis_value)>.63 and not _track_latched:
+					_cycle_track(1 if event.axis_value>0 else -1)
+					_track_latched = true
+			elif event.axis==JOY_AXIS_LEFT_Y or (display.quit_prompt and event.axis==JOY_AXIS_LEFT_X):
 				if absf(event.axis_value)<.28: _axis_latched = false
 				if absf(event.axis_value)>.63 and not _axis_latched:
 					display.choice = int(event.axis_value>0)
@@ -462,8 +502,14 @@ func _input(event: InputEvent) -> void:
 					if display.mode!="race" or display.quit_prompt: _confirm()
 				JOY_BUTTON_X: _confirm()
 				JOY_BUTTON_B: _command("exit" if display.mode=="race" else "back")
-				JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_LEFT: display.choice = 0
-				JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_RIGHT: display.choice = 1
+				JOY_BUTTON_DPAD_LEFT:
+					if display.quit_prompt: display.choice = 0
+					else: _cycle_track(-1)
+				JOY_BUTTON_DPAD_RIGHT:
+					if display.quit_prompt: display.choice = 1
+					else: _cycle_track(1)
+				JOY_BUTTON_DPAD_UP: display.choice = 0
+				JOY_BUTTON_DPAD_DOWN: display.choice = 1
 	elif event is InputEventScreenTouch:
 		if event.canceled: display.fingers.erase(event.index)
 		else: _pointer(event.position,event.index,event.pressed)

@@ -14,6 +14,13 @@ var beat: Array[AudioStreamPlayer] = []
 var tricks: Array[AudioStreamPlayer] = []
 var previous := -1
 var muted := false
+var track := 0
+# Syncopated marimba, canyon shuffle and night drive.
+const HOOKS := [[],
+	[76,79,0,81,84,0,79,76,74,0,76,0,79,76,72,0],
+	[69,0,72,76,0,74,72,69,67,69,0,72,0,76,0,79],
+	[71,78,83,0,81,78,76,0,74,81,86,0,83,0,78,76]]
+const ROOTS := [BASS,[36,41,45,43,36,41,38,43],[45,45,38,40,45,41,38,40],[35,38,40,43,35,38,45,42]]
 
 func _ready() -> void:
 	for i in 5:
@@ -77,19 +84,20 @@ func _sample(kind: int) -> AudioStreamWAV:
 
 func play_tick(tick: int) -> void:
 	if muted or tick<0: return
-	var eighth := tick/13
+	var eighth := tick/int([13,14,12,11][track])
 	if eighth==previous: return
 	previous = eighth
 	var bar := (eighth/8)%8
 	var n := eighth%8
 	if n%2==0:
 		beat[int(n%4!=0)].play()
-		var bass: int = BASS[bar]+(7 if n==4 else 0)
+		var bass: int = ROOTS[track][bar]+(7 if n==4 else 0)
 		bell[4].pitch_scale = pow(2,(bass-64)/12.0)
 		bell[4].play()
 	else:
 		beat[2].play()
-	var key: int = THEME[bar][n]
+	var key: int = THEME[bar][n] if track==0 else HOOKS[track][eighth%16]
+	if track!=0 and key and bar in [3,6]: key += 5
 	if key>0 and (eighth/64)%3!=2:
 		var melody := bell[eighth%4]
 		melody.pitch_scale = pow(2,(key-64)/12.0)

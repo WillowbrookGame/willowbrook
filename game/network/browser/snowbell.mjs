@@ -4,10 +4,11 @@ import {randomInt} from 'node:crypto';
 
 export function createRally({send, describe, present}) {
   let seats = [], frame = 0, racing = false, refresh = 0, lastSeed = 0;
+  let track = 0;
   const reply = (peer, packet) => send(peer.ws, {type:'rally', ...packet});
   function publish(action) {
     const people = seats.map(s => s.driver);
-    seats.forEach(({peer}, slot) => reply(peer, {action, slot, people, seed:lastSeed}));
+    seats.forEach(({peer}, slot) => reply(peer, {action, slot, people, seed:lastSeed, track}));
   }
   function leave(peer) {
     const seat = seats.find(s => s.peer === peer);
@@ -25,6 +26,7 @@ export function createRally({send, describe, present}) {
     const seat = seats.find(s => s.peer === peer);
     if (action === 'join' && !seat) {
       if (racing || seats.length >= 5) return reply(peer,{action:'busy'});
+      if (!seats.length) track = Number.isInteger(cmd) && cmd >= 0 && cmd < 4 ? cmd : 0;
       seats.push({peer, driver:describe(peer), cmd:10, use:false});
       publish('lobby');
     } else if (action === 'start' && seat && seat === seats[0] && !racing) {

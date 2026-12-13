@@ -13,9 +13,11 @@ const BRAKE := 128
 const GAS := 256
 const HZ := 60
 const DT := 1.0 / HZ
-enum { EMPTY, COMET, GLOBE, DUCKS, GLIDER, GUM }
-const ITEMS := ["","Comet","Snow globe","Quack pack","Glider","Gum drop"]
-const HINTS := ["","Super speed","Blocks tricks","Slow kart ahead","Fly over trouble","Trap karts behind"]
+enum { EMPTY, COMET, GLOBE, DUCKS, GLIDER, GUM, DISCO, MINI, MAGNET }
+const ITEMS := ["","Comet","Shield","Quack pack","Glider","Gum drop","Disco wave","Mini mix","Jet magnet"]
+const HINTS := ["","Super speed","Blocks tricks","Slow kart ahead","Fly over trouble","Trap karts behind","Slow nearby karts","Shrink the leader","Steal a boost"]
+const TRICKS := [DUCKS,GUM,DISCO,MINI,MAGNET]
+const DISCO_RADIUS := 16.0
 const EVENTS := ["Bell rush","Snowball parade","Turbo tide"]
 const NAMES := ["Pip","Coco","Pepper","Scout","Dot"]
 const LOOKS := ["male-nico","female-poppy","female-ama","male-ezra","female-ivy"]
@@ -44,6 +46,9 @@ class Driver:
 	var last_item := EMPTY
 	var gift_tick := -1
 	var prank := EMPTY
+	var tiny := 0.0
+	var wave := 0.0
+	var magnet := 0.0
 	var used := false
 	var note := ""
 	var flash := 0.0
@@ -58,7 +63,7 @@ class Driver:
 	var slide := false
 	var launch := 0
 	func gift_ticks() -> int:
-		return (5 if item==DUCKS or item==GUM else 2)*HZ
+		return (5 if item in TRICKS else 2)*HZ
 	func cheer(text: String) -> void:
 		if showing_power and flash>0: return
 		showing_power = false
@@ -209,7 +214,7 @@ func _rank() -> void:
 		if not order[i].bot: human_lead = maxf(human_lead,order[i].meters)
 
 func _drive(d: Driver, cmd: int) -> void:
-	for key in [&"boost",&"shield",&"wobble",&"jump",&"flash"]:
+	for key in [&"boost",&"shield",&"wobble",&"jump",&"flash",&"tiny",&"wave",&"magnet"]:
 		d[key] = maxf(0,d[key]-DT)
 	# Use simulation time so a pause or a late packet can't shift the opening.
 	if d.item and (tick-d.gift_tick>=d.gift_ticks() or (cmd & USE and not d.used)):
@@ -246,6 +251,7 @@ func _drive(d: Driver, cmd: int) -> void:
 	if d.boost>0: speed += 10
 	if d.jump>0: speed += 4
 	if d.wobble>0: speed *= .57
+	if d.tiny>0: speed *= .76
 	if cmd&BRAKE: speed *= .45
 	d.speed = move_toward(d.speed,speed,DT*(23 if d.boost>0 or speed<d.speed else 14))
 	d.meters += d.speed*DT
@@ -288,8 +294,8 @@ func _collect(d: Driver,g: Dictionary) -> void:
 		return
 	if g.kind==PRESENT:
 		if d.item: _open(d)
-		var choices := [COMET,GLOBE,GLIDER]
-		if d.rank>1 and order[d.rank-2].finish==0: choices.append(DUCKS)
+		var choices := [COMET,GLOBE,GLIDER,DISCO,MAGNET]
+		if d.rank>1 and order[d.rank-2].finish==0: choices.append_array([DUCKS,MINI])
 		if d.rank<GRID: choices.append(GUM)
 		choices.erase(d.last_item)
 		d.gift_tick = tick
@@ -307,7 +313,7 @@ func _collect(d: Driver,g: Dictionary) -> void:
 				_boost(d,1.65,"Air time!")
 			BELL:
 				d.bells += 1
-				_boost(d,.62,"Bell rush  +%d" % d.bells)
+				_boost(d,.62,("Bell rush  +%d" if course.id==Course.SNOW else "Ring rush  +%d") % d.bells)
 			BALL: _slow(d)
 
 func _boost(d: Driver, seconds: float, text: String) -> void:
@@ -330,7 +336,7 @@ func _check_gum() -> void:
 
 func _trick(sender: Driver,target: Driver,kind: int) -> void:
 	sender.showing_power = false
-	var what := "Ducks" if kind==DUCKS else "Gum"
+	var what := "Ducks" if kind==DUCKS else ("Mini" if kind==MINI else "Gum")
 	if _slow(target,kind):
 		sender.cheer("%s got %s!"%[what,target.name.left(9)])
 		trick_landed.emit(sender.slot,target.slot,kind)
@@ -342,7 +348,7 @@ func _slow(d: Driver, prank:=EMPTY) -> bool:
 	if d.shield>0 or d.jump>0:
 		_boost(d,.85,"Great save!")
 		return false
-	if d.wobble>0: return false
+	if d.wobble>0 or d.tiny>0: return false
 	d.prank = prank
 	match prank:
 		DUCKS:
@@ -351,10 +357,46 @@ func _slow(d: Driver, prank:=EMPTY) -> bool:
 		GUM:
 			d.wobble = 1.35
 			d.cheer("Sticky tires!")
+		DISCO:
+			d.wobble = .9
+			d.cheer("Dance break!")
+		MINI:
+			d.tiny = 2.3
+			d.cheer("Pocket kart!")
 		_:
 			d.wobble = .81
-			d.cheer("Snow swirl!")
+			d.cheer(["Snow swirl!","Splash!","Rock and roll!","Plasma spin!"][course.id])
 	return true
+
+func _disco(d: Driver) -> void:
+	d.wave = .64
+	var hits := 0
+	for other in grid:
+		if other==d or other.finish or absf(other.meters-d.meters)>DISCO_RADIUS: continue
+		if _slow(other,DISCO):
+			hits += 1
+			trick_landed.emit(d.slot,other.slot,DISCO)
+	if hits: d.cheer("Dance party!  x%d"%hits)
+	else: _boost(d,1.1,"Disco dash!")
+
+func magnet_target(d: Driver) -> Driver:
+	var nearest: Driver
+	for other in grid:
+		if other==d or other.finish or other.boost<=0 or other.jump>0 or other.shield>0: continue
+		if not nearest or absf(other.meters-d.meters)<absf(nearest.meters-d.meters):
+			nearest = other
+	return nearest
+
+func _magnet(d: Driver) -> void:
+	var target := magnet_target(d)
+	d.magnet = 1.3
+	if target:
+		_boost(d,1.3+minf(1.55,target.boost),"Stole a boost!")
+		target.boost = 0
+		target.cheer("Jets borrowed!")
+		trick_landed.emit(d.slot,target.slot,MAGNET)
+	else:
+		_boost(d,1.15,"Magnet dash!")
 
 func _open(d: Driver) -> void:
 	d.showing_power = false
@@ -363,6 +405,7 @@ func _open(d: Driver) -> void:
 		GLOBE:
 			d.shield = 5.5
 			d.wobble = 0
+			d.tiny = 0
 			d.cheer("Shield up!")
 		DUCKS:
 			if d.rank>1 and order[d.rank-2].finish==0:
@@ -376,6 +419,16 @@ func _open(d: Driver) -> void:
 		GUM:
 			gum.append({"m":d.meters-1.7,"x":d.lane,"owner":d.slot,"expires":tick+6*HZ})
 			d.cheer("Gum dropped!")
+		DISCO: _disco(d)
+		MINI:
+			var leader := order[0]
+			for other in order:
+				if not other.finish:
+					leader = other
+					break
+			if leader==d: _boost(d,1.4,"Mini dash!")
+			else: _trick(d,leader,MINI)
+		MAGNET: _magnet(d)
 	# Give the power a full beat on screen even if we also hit a turbo pad.
 	d.showing_power = true
 	d.item = EMPTY
