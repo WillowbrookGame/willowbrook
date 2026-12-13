@@ -6,10 +6,8 @@ const TOWN_SCENE := "res://game/town.tscn"
 const HUNT = preload("res://game/scavenger/client.gd")
 const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
 signal city_hall_result(operation: String, ok: bool, text: String)
-signal class_result(ok: bool, message: String)
 var _class_state: Dictionary = {}
 var _bank_request: Dictionary = {}
-var _class_request: Dictionary = {}
 var _neighbor_state: Dictionary = {}
 var _neighbor_request: Dictionary = {}
 var _neighbor_ui: JavaScriptObject
@@ -364,7 +362,6 @@ func _web_leave(message: String) -> void:
 	_vehicle_request.clear()
 	_vehicle_sent_at = 0
 	_class_state.clear()
-	_class_request.clear()
 	_character = AVATAR_CATALOG.DEFAULT
 	wardrobe.clear()
 	var reset_world := admitted or _reconnect_attempt >= 0
@@ -660,9 +657,6 @@ func _on_web_message(message: Dictionary) -> void:
 				if _neighbor_ui!=null:
 					_neighbor_ui.setPending(false,false)
 					_neighbor_ui.feedback(str(message.get("text","")))
-			if message.get("action")=="classes" and not _class_request.is_empty() and message.get("requestId")==_class_request.get("requestId"):
-				_class_request.clear()
-				class_result.emit(bool(message.get("ok",false)),str(message.get("error",message.get("text",""))))
 			if message.get("action") == "wardrobe": wardrobe_result.emit(message)
 			if message.get("action") == "characterChange":
 				var choice: Variant = message.get("characterChoice")
@@ -1081,29 +1075,8 @@ func _sync_fishing_clock(data: Dictionary) -> void:
 	if data.has("serverTime"):
 		_fishing_clock = float(data.serverTime) - float(Time.get_ticks_msec())
 
-func classes_available() -> bool:
-	return admitted and not _class_state.is_empty()
-
 func class_state() -> Dictionary:
 	return _class_state
-
-func pending_class_payment() -> Dictionary:
-	if _class_request.is_empty(): return {}
-	return {"course":_class_request.course,"amount":_class_request.amount}
-
-func class_command(course: String, amount: int) -> bool:
-	if not classes_available() or (zone!="library" and not (zone=="city_hall" and course=="park")): return false
-	var fresh := _class_request.is_empty()
-	if fresh:
-		var row: Dictionary = _class_state.get(course,{})
-		if row.is_empty() or int(row.tier)>=3: return false
-		_class_request={"type":"progress","action":"classes","operation":"pay","course":course,"amount":amount,"tier":int(row.tier),"paid":int(row.paid),"requestId":Crypto.new().generate_random_bytes(16).hex_encode()}
-	elif _class_request.course!=course or _class_request.amount!=amount:
-		return false
-	_send_pose()
-	if _send_packet(_class_request): return true
-	if fresh: _class_request.clear()
-	return false
 
 func _update_progress(data: Dictionary) -> void:
 	if data.has("airMail"): air_mail_courses = int(data.airMail)

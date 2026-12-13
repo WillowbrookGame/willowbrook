@@ -37,6 +37,7 @@ jobs:
         run: |
           node game/network/browser/test_preview_jobs.mjs game/network/browser/standalone-runtime
           node game/network/browser/test_city_hall_socket.mjs
+          node game/network/browser/test_preview_classes.mjs
       - name: Fishing save recovery and sign-in isolation
         run: |
           node game/network/browser/test_fishing_progress_preview.mjs game/network/browser/standalone-runtime

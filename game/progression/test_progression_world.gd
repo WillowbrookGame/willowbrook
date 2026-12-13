@@ -53,26 +53,18 @@ func _run() -> void:
 	if not require(current._interaction_text()=="Talk to the librarian","Librarian UI not reachable"): return
 	current._interact()
 	var ui: Node3D = current.room
-	if not require(ui.is_modal_open(),"Pressing E did not open Classes dialog"): return
-	# Credit test wallet only, then exercise the actual Classes UI for all tiers.
-	var costs := [50,120,200]
-	var rewards := [10,13,15]
-	for i in range(3):
-		var cost: int = costs[i]
-		profile.change_stars(cost)
-		ui.course_index = ui.JOBS.find("park")
-		ui._library_menu(false)
-		var button := _find_button(ui.fields,"Pay remaining %d stars" % cost)
-		if not require(button != null and not button.disabled,"Tier %d pay button unavailable" % (i+1)): return
-		button.pressed.emit()
-		if not require(profile.get_stars() == 11 and profile.work_reward("park") == rewards[i] and profile.work_reward("vet") == 3,"Tier %d tuition/pay was not applied just to this job" % (i+1)): return
+	if not require(ui.is_modal_open(),"Pressing E did not open librarian dialog"): return
+	var legacy: Dictionary = profile.snapshot()
+	legacy.classes.park = {"tier":3,"paid":0}
+	if not require(profile.commit(legacy),"Seed saved Park raise"): return
+	if not require(_find_button(ui.fields,"Pay 1 star")==null and profile.get_stars()==11 and profile.work_reward("park")==15 and profile.work_reward("vet")==3,"No new tuition; keep historically earned mowing pay"): return
 	ui.close_modal()
 	current.go_to_town()
 	await scene_changed
 	current = current_scene
-	if not require(is_same(current.profile,profile) and profile.get_stars()==11,"Tuition or travel changed the wallet"): return
+	if not require(is_same(current.profile,profile) and profile.get_stars()==11,"Library travel changed the wallet"): return
 	if not require(await MOWING.complete_shift(current) and profile.get_stars()==26,"Top-tier mowing should pay 15 stars"): return
-	print("PASS: shared town profile, starter routes, City Hall hiring, Library tuition and four-lawn mowing payouts")
+	print("PASS: shared town profile, starter routes, City Hall hiring, job-only Library and four-lawn mowing payouts")
 	quit()
 
 func _check_recycling_bin() -> bool:

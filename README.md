@@ -21,7 +21,7 @@
 
 ## What's playable today (Early Alpha)
 
-- **Town & Jobs:** Explore Town, take jobs and library classes, earn Stars, and claim and decorate a home.
+- **Town & Jobs:** Explore Town, take jobs, earn Stars, and claim and decorate a home.
 - **Beach, Fishing & Scuba:** Cast from the pier, sell your catch at Marina's shop, or go diving offshore.
 - **Retro Arcade:** Play solo cabinets or challenge an invited friend to Air Hockey or HOOPS '88.
 - **Hide & Seek and Paintball:** Play Hide & Seek around Town or head to the warehouse for solo Paintball. Online Paintball is [optional and needs the matching worker](deploy/DOCKER.md#optional-online-paintball).

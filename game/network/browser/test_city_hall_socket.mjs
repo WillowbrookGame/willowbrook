@@ -82,8 +82,9 @@ try{
  assert.ok(hired.jobs.memberships.includes('park'));
  assert.deepEqual(hired.jobs.completed,[]);
  assert.equal(hired.stars,60,'Hiring neither requires errands nor spends Stars');
- const tuition=await pay();assert.equal(tuition.ok,true,tuition.text);assert.equal(tuition.stars,10);
- assert.equal((await pay()).stars,10);
+ const tuition=await pay();assert.equal(tuition.ok,false,tuition.text);assert.equal(tuition.stars,60);
+ assert.match(tuition.error,/retired/i);
+ assert.equal((await pay()).stars,60);
  const started=await hunt();assert.equal(started.ok,true,started.text);
  assert.equal(started.scavenger.placements.length,8);
  assert.equal((await a.action('parkMowing','start',{request:'aabbccddeeff112233445566'})).ok,false);
@@ -104,8 +105,8 @@ try{
  assert.equal((await hire()).ok,false,'leaving an entered hall invalidates its lease');
  const saved=makeStore(file).state.profiles[fresh.username];
  assert.deepEqual(saved.jobMembership,['park']);
- assert.equal(saved.classes.park.tier,1);
- assert.equal(saved.stars,10);
+ assert.equal(saved.classes.park.tier,0);
+ assert.equal(saved.stars,60);
  assert.ok(saved.previewScavenger.runId);
  console.log('PASS City Hall real sockets: won’t admit remotely or in-air; requires lobby arrival and counter; hire, class, hunt, exit revocation; park bay works and existing tiers are unchanged.');
 }finally{
