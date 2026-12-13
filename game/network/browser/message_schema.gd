@@ -19,7 +19,7 @@ const BUG_SITES = preload("res://game/network/browser/bug_sites.json")
 const CAMP_SITES = preload("res://game/network/browser/camp_sites.json")
 
 static func _specimen(v: Variant) -> bool:
-	return v is Dictionary and _text(v.get("id"),40) and _whole(v.get("kind"),0,2) and _whole(v.get("seed"),1,2147483647) and _whole(v.get("site"),0,BUG_SITES.data.sites.size()-1) and v.get("version")==1 and (not v.has("home") or v.home is bool)
+	return v is Dictionary and _text(v.get("id"),40) and _whole(v.get("kind"),0,BUG_BOOK.data.species.size()-1) and _whole(v.get("seed"),1,2147483647) and _whole(v.get("site"),0,BUG_SITES.data.sites.size()-1) and v.get("version")==1 and (not v.has("home") or v.home is bool)
 
 
 static func _bugs(v: Variant) -> bool:
@@ -28,9 +28,10 @@ static func _bugs(v: Variant) -> bool:
 	if not _num(v.get("showMs",0),0,BUG_BOOK.data.museum.showMs): return false
 	if not _rows(v.get("residents"),int(BUG_BOOK.data.museum.capacity),_specimen) or not _text(v.get("owner",""),32): return false
 	if v.has("items"):
-		if not _rows(v.items,1000,_specimen) or not _rows(v.get("counts"),3,func(i): return _whole(i,0,2147483647)) or v.counts.size()!=3: return false
+		var total: int=BUG_BOOK.data.species.size()
+		if not _rows(v.items,1000,_specimen) or not _rows(v.get("counts"),total,func(i): return _whole(i,0,2147483647)) or v.counts.size()!=total: return false
 	if not _rows(v.get("doors"),64,func(d): return d is Dictionary and _whole(d.get("owner"),1,2147483647) and _text(d.get("name"),32) and _whole(d.get("total"),0,int(BUG_BOOK.data.museum.capacity))): return false
-	if not _rows(v.get("wild"),6,func(b): return _specimen(b) and _whole(b.get("scares"),0,2) and b.get("alert") is bool and _num(b.get("flight"),0,1) and _num(b.get("yaw"),-7,7) and _num(b.get("x"),-36,36) and _num(b.get("z"),-32,32) and _num(b.get("y"),0,3)): return false
+	if not _rows(v.get("wild"),6,func(b): return _specimen(b) and _whole(b.get("scares"),0,2) and b.get("alert") is bool and _num(b.get("flight"),0,1) and _num(b.get("trip",0),0,1) and _num(b.get("yaw"),-7,7) and _num(b.get("x"),-36,36) and _num(b.get("z"),-32,32) and _num(b.get("y"),0,3)): return false
 	if not _rows(v.get("hunters"),64,func(h): return h is Dictionary and _whole(h.get("id"),1,2147483647) and h.get("out") is bool and h.get("slow") is bool): return false
 	for h in v.hunters:
 		var a: Variant=h.get("action")

@@ -21,7 +21,7 @@ var out := false
 var slow := false
 var guest := false
 var items := []
-var counts := [0,0,0]
+var counts := RULES.counts()
 var doors := []
 var me := 1
 var room := 0
@@ -214,7 +214,7 @@ func sync(data: Dictionary, id: int) -> void:
 	if not online or me!=id:
 		revision=-1
 		items=[]
-		counts=[0,0,0]
+		counts=RULES.counts()
 		seen.clear()
 		slow=false
 	me=id
@@ -226,7 +226,7 @@ func sync(data: Dictionary, id: int) -> void:
 	doors=data.doors
 	if data.has("items"):
 		items=data.items
-		counts=data.counts
+		counts=data.counts if data.counts.size()>=RULES.BOOK.data.species.size() else RULES.counts(data.counts)
 		revision=int(data.rev)
 	elif revision!=int(data.rev) and pending.is_empty():
 		host._session.bug_action(_message("state"))
@@ -245,7 +245,7 @@ func sync(data: Dictionary, id: int) -> void:
 			host.add_child(bug)
 			bug.form(o)
 			bug.position=RULES.position(o)
-			bug.scale=Vector3.ONE*(1.22 if int(o.kind)!=2 else 1.16)
+			bug.scale=Vector3.ONE*(1.22 if not RULES.BOOK.data.species[int(o.kind)].flyer else 1.16)
 			bug.rotation.y=o.yaw
 			wild[o.id]=bug
 		var bug: Node3D=wild[o.id]
@@ -266,7 +266,7 @@ func sync(data: Dictionary, id: int) -> void:
 		if native and data.get("reply") is Dictionary and data.reply.get("verdict")=="caught": caught=true
 		if not room and not caught and leaving.data.scares==2:
 			var tween := leaving.create_tween()
-			tween.tween_property(leaving,"position",leaving.position+Vector3(.58,3.4,-.69) if leaving.kind==2 else leaving.position+Vector3(-.5,-.4,-.4),.58)
+			tween.tween_property(leaving,"position",leaving.position+Vector3(.58,3.4,-.69) if RULES.BOOK.data.species[leaving.kind].flyer else leaving.position+Vector3(-.5,-.4,-.4),.58)
 			tween.parallel().tween_property(leaving,"scale",Vector3.ONE*.01,.6)
 			tween.tween_callback(leaving.queue_free)
 		else: leaving.queue_free()
@@ -389,6 +389,7 @@ func tick(dt: float) -> void:
 		var o: Dictionary=bug.data
 		bug.position=bug.position.lerp(RULES.position(o),1.-exp(-21.*dt))
 		bug.rotation.y=lerp_angle(bug.rotation.y,o.yaw,1.-exp(-6.*dt))
+		bug.wild_clock=clock
 		bug.animate(dt,1. if o.alert else 0.,o.flight)
 		# No labels or badges on wild insects. Telegraph danger in the pose.
 		var double := pow(maxf(0.,cos(clock*19.)),5.) if int(o.scares)==2 and fmod(clock,1.32)<.56 else 0.

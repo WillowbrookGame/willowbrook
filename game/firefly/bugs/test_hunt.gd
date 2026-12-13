@@ -63,8 +63,19 @@ func _run() -> void:
 	check(h.slow and world.player.world_walk_scale<.22,"Tiptoe")
 	key(KEY_SHIFT)
 	await frames(3)
+	# Hold each prototype at a fixed stand for the original net regression.
+	# An ordinary fresh forest no longer guarantees all three.
 	for kind in 3:
-		var item: Dictionary=h.native.active.filter(func(o):return o.kind==kind)[0]
+		var item: Dictionary=h.native.active[0]
+		item.kind=kind
+		item.id="fixture"+str(kind)
+		item.x=-26.
+		item.z=14.
+		item.y=RULES.BOOK.data.species[kind].height
+		item.erase("leave")
+		item.feed_at=h.native.clock+50.
+		item.alert=false
+		item.calm=h.native.clock+3.
 		await place(item.x,item.z+1.37)
 		h.angle=0.
 		await frames(3)
@@ -77,6 +88,7 @@ func _run() -> void:
 		await frames(70)
 	check(h.items.size()==3,"Three kinds in case")
 	var bug: Dictionary=h.native.active[0]
+	bug.feed_at=h.native.clock+50.
 	for i in 3:
 		await place(bug.x,bug.z+1.4)
 		h.angle=PI

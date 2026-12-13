@@ -171,20 +171,31 @@ func _gear() -> void:
 	_button("Back",open)
 
 
-func guide() -> void:
-	_begin("Bug Case","Your finds   •   All colors stay with their owner")
-	for k in 3:
-		var count: int=game.counts[k]
-		if count==0: continue
-		var name: String=BUG.BOOK.data.species[k].name
-		_button(name+"    •    "+str(count),species.bind(k,0))
-	if game.counts.max()==0: _label(column,"Face a bug and sweep when the rim glows.",15,MINT)
+func guide(start := 0) -> void:
+	var known := []
+	for k in BUG.BOOK.data.species.size():
+		if game.counts[k]>0: known.append(k)
+	_begin("Bug Case","%d / %d discovered    •    %d in your collection"%[known.size(),game.counts.size(),game.items.size()])
+	for i in range(start,mini(start+5,known.size())):
+		var k: int=known[i]
+		var entry: Dictionary=BUG.BOOK.data.species[k]
+		_button(entry.name+"    •    "+str(game.counts[k]),species.bind(k,0),entry.rare)
+	if start: _button("Previous",guide.bind(start-5))
+	if start+5<known.size(): _button("Next",guide.bind(start+5))
+	if known.is_empty(): _label(column,"Face a bug and sweep when the rim glows.",15,MINT)
 	_button("Back",open)
 
 
 func species(k: int, index: int) -> void:
 	var stack: Array=game.items.filter(func(b):return int(b.kind)==k)
 	_begin(BUG.BOOK.data.species[k].name,"%d caught   •   %d living in your room"%[game.counts[k],stack.filter(func(b):return b.home).size()])
+	var entry: Dictionary=BUG.BOOK.data.species[k]
+	var habitat: String=preload("rules.gd").SITES.data.habitats[int(entry.habitat)]
+	_label(column,("Rare   •   " if entry.rare else "")+habitat,16,MINT)
+	for note in [entry.wild,entry.home]:
+		var line := _label(column,note,15)
+		line.custom_minimum_size.x=326.
+		line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var start := clampi(index,0,maxi(stack.size()-1,0))
 	for i in range(start,mini(start+5,stack.size())):
 		var o: Dictionary=stack[i]
@@ -192,7 +203,8 @@ func species(k: int, index: int) -> void:
 		b.add_theme_color_override("font_color",BUG.paint(o).lightened(.42))
 	if index>0: _button("Previous",species.bind(k,index-5))
 	if stack.size()>index+5: _button("Next",species.bind(k,index+5))
-	_button("Back",guide)
+	var page: int=game.counts.slice(0,k).filter(func(n):return n>0).size()
+	_button("Back",guide.bind(page-page%5))
 
 
 func _display(parent: Control, item: Dictionary, size: int) -> void:
@@ -208,7 +220,7 @@ func _display(parent: Control, item: Dictionary, size: int) -> void:
 	var lens := Camera3D.new()
 	viewport.add_child(lens)
 	lens.projection=Camera3D.PROJECTION_ORTHOGONAL
-	lens.size=1.21 if item.kind==2 else 1.02
+	lens.size=1.47 if item.kind>=3 else (1.21 if item.kind==2 else 1.02)
 	lens.position=Vector3(.72,1.24,1.35)
 	lens.look_at(Vector3.ZERO)
 	var light := DirectionalLight3D.new()

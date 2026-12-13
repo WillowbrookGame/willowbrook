@@ -8,7 +8,7 @@ var clock := 0.
 var active: Array=[]
 var recent: Array=[]
 var departures := {}
-var serial := 0
+var ordinary := 0
 var pending := {}
 var previous := Vector3.ZERO
 var show_end := 0.
@@ -20,6 +20,7 @@ func setup(world: Node) -> void:
 	host=world
 	state=RULES.new_book()
 	state.merge(world.profile.snapshot().get("bug_book",{}),true)
+	state.counts=RULES.counts(state.counts)
 	state.merge({"wild":active,"guest":false,"reply":null,"hunters":[],"doors":[],"residents":[],"room":0,"clock":0,"owner":"My"})
 	for i in 4: _spawn()
 
@@ -47,9 +48,16 @@ func _spawn() -> void:
 			pool.clear()
 			best=score
 		if score==best: pool.append(i)
-	var site: int=pool.pick_random()
-	var kind := serial%3
-	serial+=1
+	var rare: bool=ordinary>=BOOK.data.ordinaryLimit or randf()<BOOK.data.rareRoll
+	var habitats := pool.map(func(i):return TABLE.data.banks[i])
+	var candidates := []
+	for k in BOOK.data.species.size():
+		var entry: Dictionary=BOOK.data.species[k]
+		if entry.rare==rare and entry.habitat in habitats: candidates.append(k)
+	var kind: int=candidates.pick_random()
+	ordinary=0 if rare else ordinary+1
+	var sites := pool.filter(func(i):return TABLE.data.banks[i]==BOOK.data.species[kind].habitat)
+	var site: int=sites.pick_random()
 	var at := RULES.point(TABLE.data.sites[site][0])
 	active.append({"id":Crypto.new().generate_random_bytes(9).hex_encode(),"kind":kind,"seed":randi_range(1,2147483646),
 		"site":site,"x":at.x,"z":at.z,"y":BOOK.data.species[kind].height,"alert":false,"flight":0.,"scares":0,
@@ -83,6 +91,7 @@ func flee(o: Dictionary) -> void:
 	o.scares+=1
 	o.leave=clock
 	o.from=RULES.position(o)
+	o.trip=0.
 	o.dodge=true
 	o.duration=BOOK.data.attention.dodgeMs*.001
 	o.calm=clock+o.duration+.001*BOOK.data.attention.pauseMs[o.scares-1]
@@ -119,11 +128,13 @@ func tick(dt: float) -> void:
 		if o.has("leave"):
 			var t := minf((clock-o.leave)/o.duration,1.)
 			var end := RULES.point(TABLE.data.sites[o.site][o.perch])
-			var lerped: Vector3=o.from.lerp(end,smoothstep(0.,1.,t))
+			var pose := Vector2(smoothstep(0.,1.,t),sin(PI*t)) if o.dodge else RULES.feeding(o.kind,t)
+			var lerped: Vector3=o.from.lerp(end,pose.x)
 			o.yaw=atan2(end.x-o.from.x,end.z-o.from.z)
 			o.x=lerped.x
 			o.z=lerped.z
-			o.flight=sin(PI*t)*(1. if o.dodge else (.65 if o.kind==2 else 0.))
+			o.flight=pose.y
+			o.trip=0. if o.dodge or t==1. else t
 			o.y=BOOK.data.species[o.kind].height+BOOK.data.species[o.kind].flight*o.flight
 			if t==1.: o.erase("leave")
 			if o.dodge: continue
@@ -146,6 +157,7 @@ func tick(dt: float) -> void:
 					o.erase("leave")
 					o.y=kind.height
 					o.flight=0.
+					o.trip=0.
 				var warning: float=kind.runWarningMs if rushing else sense.walkWarningMs
 				o.deadline=clock+.001*(sense.lastWarningMs if o.scares==2 else warning)
 			o.alert=true

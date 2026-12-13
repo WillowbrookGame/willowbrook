@@ -1,7 +1,19 @@
 extends Node3D
 ## The same instance builder paints the trail, net, specimen viewer and conservatory.
 const BOOK = preload("res://game/network/browser/bug_catalog.json")
-const MODELS = [preload("twig.glb"),preload("stag.glb"),preload("glass.glb")]
+const MODELS = [
+	preload("twig.glb"),preload("stag.glb"),preload("glass.glb"),
+	preload("species/button.glb"),preload("species/honeycap.glb"),preload("species/popcorn.glb"),
+	preload("species/moonveil.glb"),preload("species/ripple.glb"),preload("species/reedtail.glb"),
+	preload("species/mirror.glb"),preload("species/ribbon.glb"),preload("species/jewel.glb"),
+	preload("species/pebble.glb"),preload("species/foam.glb"),preload("species/slate.glb"),
+	preload("species/lantern.glb"),preload("species/rose.glb"),preload("species/petal.glb"),
+	preload("species/orchid.glb"),preload("species/harp.glb"),preload("species/velvet.glb"),
+	preload("species/acorn.glb"),preload("species/bark.glb"),preload("species/atlas.glb"),
+	preload("species/royal.glb"),preload("species/pogo.glb"),preload("species/patchwork.glb"),
+	preload("species/comet.glb"),preload("species/sunshield.glb"),preload("species/plume.glb"),
+]
+const PERFORMANCE=preload("performance.gd")
 const COLORS = [
 	["Peach blossom","fb857b","ffdb74","c02c84"],
 	["Kingfisher","208ee3","ffcc53","7df8fa"],
@@ -20,6 +32,8 @@ var alert := 0.
 var flight := 0.
 var span := 0.
 var _flutter := 0.
+var wild_clock := -1.
+var rig: PERFORMANCE
 
 
 static func title(item: Dictionary) -> String:
@@ -42,6 +56,11 @@ func form(item: Dictionary) -> void:
 	phase=(int(item.seed)%113)*.13
 	body=MODELS[kind].instantiate()
 	add_child(body)
+	if kind>=3:
+		rig=PERFORMANCE.new()
+		rig.setup(self,item,paint(item),paint(item,2),paint(item,3))
+		animate(0.,0.,0.)
+		return
 	var masks := {"Body":paint(item),"Trim":paint(item,2),"Spot":paint(item,3)}
 	var materials := {}
 	for part: MeshInstance3D in body.get_children():
@@ -73,6 +92,9 @@ func animate(delta: float, warning: float, airborne: float, show := false,
 	var t: float=phase if not routine else routine.beat*4.
 	alert=lerpf(alert,warning,1.-exp(-13.*delta))
 	flight=move_toward(flight,airborne,delta*4.8)
+	if rig:
+		rig.pose(self,delta,show,routine,weight)
+		return
 	var twitch := pow(maxf(0.,cos(11.*t)),6.)*alert
 	var inspecting := .5+.5*sin(2.4*t)
 	var fans := .5+.5*cos(3.5*t)

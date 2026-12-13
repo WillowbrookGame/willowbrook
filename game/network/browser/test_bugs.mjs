@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBugs,crosses,clear,availableSites} from './bugs.mjs';
+import {createBugs,crosses,clear,availableSites,chooseKind,feeding} from './bugs.mjs';
 
 const {sites,banks,replacementDistance}=JSON.parse(readFileSync(new URL('bug_sites.json',import.meta.url)));
 for(const group of sites)for(const [x,z] of group)for(const [u,v] of group)
@@ -23,7 +23,28 @@ console.log('PASS 270 departure points, every replacement perch at least 12 m aw
 
 let now=3000, failure=false,writes=0;
 const store={state:{profiles:{}},save(){if(failure)throw Error('storage full');writes++;}};
-const bugs=createBugs(store);
+const {species,ordinaryLimit}=JSON.parse(readFileSync(new URL('bug_catalog.json',import.meta.url)));
+assert.equal(species.length,30);
+assert.equal(species.filter(s=>s.rare).length,15);
+assert.equal(new Set(species.map(s=>s.model)).size,30);
+assert.equal(new Set(species.slice(3).map(s=>JSON.stringify(s.trail))).size,27);
+for(const [i,s] of species.entries()){
+  for(let j=0;j<=100;j++){
+    const [f,h]=feeding(i,j/100);
+    assert.ok(f>=0&&f<=1&&h>=0&&h<=1);
+  }
+  if(i>=3)assert.deepEqual(feeding(i,1),[1,0]);
+}
+for(let bank=0;bank<6;bank++){
+  const pool=sites.map((s,i)=>i).filter(i=>banks[i]===bank);
+  assert.equal(species.filter(s=>s.garden===bank).length,5);
+  for(const [streak,roll,rare] of [[0,.05,false],[0,.049,true],[ordinaryLimit,.99,true]]){
+    const s=species[chooseKind(pool,streak,roll)];
+    assert.equal(s.habitat,bank);
+    assert.equal(s.rare,rare);
+  }
+}
+const bugs=createBugs(store,true);
 function camper(id) {
   const profile={id,username:'player'+id,woodsPaddles:7};
   store.state.profiles[profile.username]=profile;
@@ -98,14 +119,14 @@ for(let i=0;i<3;i++){
 assert.ok(view().wild.every(o=>o.id!==target.id));
 assert.ok(farFrom(view().wild.find(o=>!beforeEscape.has(o.id)),lastEscape));
 assert.equal(a.profile.bugBook.items.length,1);
+// Complete the same stack from a saved collection. Waiting on random
+// migrations here could consume the last escape record under test.
+assert.equal(a.profile.bugBook.items[0].kind,0);
 for(let i=0;i<4;i++){
   assert.ok(view().wild.filter(o=>!beforeEscape.has(o.id)).every(o=>farFrom(o,lastEscape)));
-  const q=view().wild.find(o=>o.kind===0);
-  if(!q){
-    const other=view().wild[0];
-    aim(a,other);act(a,'sweep',{target:other.id});tick(300);tick(1300);i--;continue;
-  }
-  aim(a,q);act(a,'sweep',{target:q.id});tick(300);tick(1600);
+  const old=a.profile.bugBook;
+  old.items.push({...old.items[0],id:'saved'+i,seed:1221+i});
+  old.counts[0]++;old.rev++;
 }
 for(const p of all){p.x=-27.75;p.z=11.4;act(p,'enter',{owner:1});}
 assert.ok(bugs.sameRoom(a,b));
@@ -247,7 +268,9 @@ const guest=camper(7);
 guest.profile.bugBook={owned:true,out:true,items:[],counts:[0,0,0],rev:1,receipts:[]};
 let t=4000;
 forest.tick([guest],t);
-const initial=forest.view(guest,t).wild[0];
+const startState=forest.view(guest,t);
+const initial=startState.wild[0];
+assert.equal(startState.counts.length,30);
 const walk=d=>{
   const pose={zone:'woods',grounded:true,moving:true,x:initial.x,y:0,z:initial.z+d};
   t+=180;
@@ -274,12 +297,16 @@ for(let i=0;i<320;i++){
   forest.tick(i<30?team:[guest],t);
   const rows=forest.view(guest,t).wild;
   assert.ok(rows.length>=4&&rows.length<=6);
-  for(const row of rows){ visited.add(row.site); distribution.add(row.kind+'-'+banks[row.site]); }
+  for(const row of rows){
+    if(row.id===initial.id)continue;
+    assert.equal(species[row.kind].habitat,banks[row.site]);
+    visited.add(row.site);distribution.add(row.kind);
+  }
   assert.equal(new Set(rows.map(o=>o.id)).size,rows.length);
   assert.equal(new Set(rows.map(o=>o.site)).size,rows.length);
 }
-assert.equal(distribution.size,18);
-console.log('Explored',visited.size,'sites across all 18 species / habitat pairs');
+assert.ok(distribution.size>=20&&visited.size>72);
+console.log('Explored',visited.size,'sites with',distribution.size,'habitat-matched species');
 console.log('PASS stopping during warning, six players, undisturbed migration and unique perches');
 
 // Use an actual disposable household and two WebSockets to verify stored

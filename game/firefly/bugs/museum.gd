@@ -273,12 +273,12 @@ func update(data: Dictionary) -> void:
 		r.motion.assign(item,bed,r.slot)
 		count[bed]+=1
 		# A lead group performs by the bell. The rest dance in their gardens.
-		var group := int(int(item.kind)==2)
+		var group := int(BUG.BOOK.data.species[int(item.kind)].flyer)
 		r.order=soloists[group]
 		soloists[group]+=1
 	for key in keep:
 		var r: Dictionary=residents[key]
-		r.group_size=mini(12,soloists[int(int(r.item.kind)==2)])
+		r.group_size=mini(12,soloists[int(BUG.BOOK.data.species[int(r.item.kind)].flyer)])
 	for key in residents.keys():
 		if keep.has(key): continue
 		residents.erase(key)
@@ -350,7 +350,7 @@ func wander(dt: float, eye: Vector3) -> void:
 	shadows.visible_instance_count=residents.size()
 	for key in residents:
 		var r: Dictionary=residents[key]
-		var flyer: bool=int(r.item.kind)==2
+		var flyer: bool=BUG.BOOK.data.species[int(r.item.kind)].flyer
 		var motion: ROUTINE=r.motion
 		motion.sample(time)
 		var at := motion.point
@@ -393,7 +393,7 @@ func wander(dt: float, eye: Vector3) -> void:
 		var r: Dictionary=residents[key]
 		var at: Vector3=points[key]
 		var yaw: float=phases[key]
-		var flyer: bool=int(r.item.kind)==2
+		var flyer: bool=BUG.BOOK.data.species[int(r.item.kind)].flyer
 		if key not in close:
 			# One draw for distant residents. Keep individual colors and a
 			# flapping silhouette instead of animating hundreds of tiny joints.

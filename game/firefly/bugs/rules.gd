@@ -30,5 +30,22 @@ static func crosses(at: Vector3, yaw: float, target: Vector3) -> bool:
 	return false
 
 
+static func counts(old: Array=[]) -> Array:
+	var result := old.duplicate()
+	while result.size()<BOOK.data.species.size(): result.append(0)
+	return result
+
+
+static func feeding(kind: int, t: float) -> Vector2:
+	var keys: Array=BOOK.data.species[kind].trail
+	if keys.is_empty(): return Vector2(smoothstep(0.,1.,t),.65*sin(PI*t) if kind==2 else 0.)
+	for i in range(1,keys.size()):
+		var a: Array=keys[i-1]
+		var b: Array=keys[i]
+		if t<=b[0]:
+			return Vector2(a[1],a[2]).lerp(Vector2(b[1],b[2]),smoothstep(a[0],b[0],t))
+	return Vector2(1.,0.)
+
+
 static func new_book() -> Dictionary:
-	return {"owned":false,"out":false,"items":[],"counts":[0,0,0],"rev":0}
+	return {"owned":false,"out":false,"items":[],"counts":counts(),"rev":0}

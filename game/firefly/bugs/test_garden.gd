@@ -1,6 +1,5 @@
 extends "res://game/firefly/test_camping.gd"
-## Simulate the 30-species capacity with repeated versions of the three
-## prototype rigs. Fixtures live only in memory and cannot enter a profile.
+## Four residents per species. Fixtures never enter a profile.
 const ROOM=preload("museum.gd")
 
 
@@ -8,8 +7,11 @@ func _check_routines(room: ROOM) -> void:
 	var climbers := 0
 	var nuts := 0
 	var nectar := 0
+	var kinds := {}
+	var signatures := {}
 	for r in room.residents.values():
 		var motion: ROOM.ROUTINE=r.motion
+		kinds[motion.kind]=true
 		var start: float=(1.-motion.offset)*600./motion.cycles
 		var period: float=600./motion.cycles
 		motion.sample(start)
@@ -29,9 +31,19 @@ func _check_routines(room: ROOM) -> void:
 			2:
 				check(motion.point.distance_to(motion.origin+motion.landing)<.002,"Land on another flower")
 				nectar+=1
+		var trace := PackedVector3Array()
+		for j in 61:
+			motion.sample(start+period*j/60.)
+			check(motion.point.is_finite() and motion.point.y>.05 and motion.point.distance_to(motion.origin)<6.,"Reachable routine "+str(motion.kind))
+			for prop in motion.gifts: check(prop.is_finite(),"Prop transform")
+			trace.append(motion.point.snapped(Vector3.ONE*.001)-motion.pad)
+		if motion.kind>=3 and not signatures.has(motion.kind): signatures[motion.kind]=trace
 		motion.sample(start+600.)
 		check(at.distance_to(motion.point)<.002,"No pop when the shared clock wraps")
-	check(climbers>0 and nuts==40 and nectar==40,"All species performing")
+	check(climbers>0 and nuts==4 and nectar==4 and kinds.size()==30,"All species performing")
+	for i in signatures:
+		for j in signatures:
+			if i<j: check(signatures[i]!=signatures[j],"Distinct routines %d and %d"%[i,j])
 	print("Shared routines checked, branch climbers ",climbers,", acorns ",nuts,", nectar routes ",nectar)
 
 
@@ -58,7 +70,7 @@ func _run() -> void:
 		check(not world.player.test_move(across,Vector3(31.2,0,0)),"Clear end path "+str(side))
 	var rows := []
 	for i in 120:
-		rows.append({"id":"sample"+str(i),"site":i%90,"kind":i%3,"version":1,"seed":i*6353+932,"home":true})
+		rows.append({"id":"sample"+str(i),"site":i%90,"kind":i%30,"version":1,"seed":i*6353+932,"home":true})
 	h.native.state.residents=rows
 	await frames(22)
 	check(room.residents.size()==120 and room.points.size()==120,"All residents present")

@@ -4,14 +4,40 @@ import {randomBytes, randomInt} from 'node:crypto';
 const json = file => JSON.parse(readFileSync(new URL(file,import.meta.url),'utf8'));
 const {sites,cover,banks,replacementDistance} = json('bug_sites.json');
 const {spots} = json('camp_sites.json');
-const {arc,slack,species,stand,door,contact,attention,museum} = json('bug_catalog.json');
+const {arc,slack,species,stand,door,contact,attention,museum,rareRoll,ordinaryLimit} = json('bug_catalog.json');
 const id = () => randomBytes(9).toString('hex');
 const near = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const distance = (a,[x,z]) => Math.hypot(a.x-x,a.z-z);
 const ground = (p,now) => p.zone==='woods' && p.grounded && !p.camp?.pose &&
   now-p.updated<1300 && Math.abs(p.y)<.36;
-const empty = () => ({owned:false,out:false,items:[],counts:[0,0,0],receipts:[],rev:0});
-const book = p => p.profile.bugBook ?? empty();
+const empty = () => ({owned:false,out:false,items:[],counts:Array(species.length).fill(0),receipts:[],rev:0});
+function book(p) {
+  const old=p.profile.bugBook ?? empty();
+  // The first release stored exactly three counters. Keep those IDs stable.
+  if(old.counts.length>=species.length)return old;
+  return {...old,counts:Array.from(species,(_,i)=>old.counts[i]??0)};
+}
+
+// Time, distance along a prechecked line and normalized altitude.
+// Reversals and rests stay on the same clear segment as the sweep test.
+export function feeding(kind,t) {
+  const keys=species[kind].trail;
+  if(!keys.length)return [t*t*(3-2*t),kind===2?.65*Math.sin(Math.PI*t):0];
+  for(let i=1;i<keys.length;i++){
+    const [a,x,h]=keys[i-1],[b,y,k]=keys[i];
+    if(t>b)continue;
+    const u=(t-a)/(b-a), f=u*u*(3-2*u);
+    return [x+(y-x)*f,h+(k-h)*f];
+  }
+  return [1,0];
+}
+
+export function chooseKind(candidates,streak,roll=Math.random()) {
+  const rare=streak>=ordinaryLimit||roll<rareRoll;
+  const habitats=new Set(candidates.map(i=>banks[i]));
+  const kinds=species.flatMap((s,i)=>s.rare===rare&&habitats.has(s.habitat)?[i]:[]);
+  return kinds[randomInt(kinds.length)];
+}
 const sameRoom = (a,b) => (a.gallery??0)===(b.gallery??0);
 const picture = ({kind,seed,id,site}) => ({kind,seed,id,site,version:1});
 const validId = s => typeof s==='string' && /^[a-zA-Z0-9_-]{1,40}$/.test(s);
@@ -51,7 +77,7 @@ export function availableSites(occupied,recent,departures) {
 
 export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
   const live=[], recent=[], pending=[], guests=new Map();
-  let people=[],last=0,serial=0;
+  let people=[],last=0,serial=0,streak=0;
   const departures={};
   const shows=new Map();
   const bell=museum.centre.map((x,i)=>x+museum.bell[i]);
@@ -75,8 +101,11 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     // In the local approach exercise, start facing the stand across the trail.
     const trail=serial===0&&intro==='trail';
     const standIntro=serial===0&&(intro===true||intro==='1');
+    const kind=trail?2:standIntro?0:chooseKind(choices,streak);
+    serial++;
+    if(!trail&&!standIntro)streak=species[kind].rare?0:streak+1;
+    prefer(i=>banks[i]===species[kind].habitat);
     const site=trail?8:standIntro?0:choices[randomInt(choices.length)];
-    const kind=(serial+++(intro==='trail'?2:0))%species.length;
     const [x,z]=sites[site][0];
     live.push({id:id(),site,kind,x,z,y:species[kind].height,seed:randomInt(1,2147483647),
       yaw:trail?Math.atan2(stand[0]-x,stand[1]-z):Math.random()*Math.PI*2,
@@ -97,6 +126,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     const next=sites[b.site].map(([x,z],i)=>({x,z,i})).filter(q=>near(b,q)>.7&&clear(b,q))
       .sort((a,c)=>near(c,threat)-near(a,threat))[0];
     b.alert=false;
+    b.trip=0;
     if(!next){ b.calm=now+900; return; }
     b.route={start:now,x:b.x,z:b.z,next,dodge:true,ms:attention.dodgeMs};
     b.perch=next.i;
@@ -164,6 +194,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     if(!b.alert){
       if(b.route){
         b.route=null;
+        b.trip=0;
         b.flight=0;
         b.y=kind.height;
       }
@@ -227,9 +258,10 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     while(live.length<targetCount())spawn(now);
     for(const b of live)if(b.route){
       const r=b.route,t=Math.min(1,(now-r.start)/r.ms);
-      const f=t*t*(3-2*t);
+      const [f,lift]=r.dodge?[t*t*(3-2*t),Math.sin(Math.PI*t)]:feeding(b.kind,t);
       b.x=r.x+(r.next.x-r.x)*f;b.z=r.z+(r.next.z-r.z)*f;
-      b.flight=Math.sin(Math.PI*t)*(r.dodge?1:b.kind===2?.65:0);
+      b.trip=r.dodge||t===1?0:t;
+      b.flight=lift;
       b.y=species[b.kind].height+b.flight*species[b.kind].flight;
       if(t===1){b.route=null;b.flight=0;}
     }
@@ -330,7 +362,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
       data.showMs=Math.max(0,(shows.get(p.gallery)??0)-now);
       data.owner=owner?.username??'Camper';
     }else{
-      data.wild=live.map(b=>({...picture(b),x:b.x,y:b.y,z:b.z,yaw:b.yaw,scares:b.scares,alert:b.alert,flight:b.flight}));
+      data.wild=live.map(b=>({...picture(b),x:b.x,y:b.y,z:b.z,yaw:b.yaw,scares:b.scares,alert:b.alert,flight:b.flight,trip:b.trip??0}));
       if(distance(p,door)<4)data.doors=directory().filter(q=>q.id!==p.profile.id).slice(0,64)
         .map(q=>({owner:q.id,name:q.username,total:residents(q).length}));
       for(const q of people){
