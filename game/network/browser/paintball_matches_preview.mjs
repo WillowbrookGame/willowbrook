@@ -88,7 +88,8 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   if(!row||row.peer||row.held<=t)return false;
   const result=await worker.call('resume',{room:row.room.id,slot:row.slot});
   if(!result?.ok||!admitted(p)||memberships.get(row.account)!==row||row.peer)return false;
-  row.held=0;row.peer=p;
+  // The disconnected time belongs to the reconnect hold, not the idle window.
+  row.held=0;row.peer=p;row.last=now();
   hideFromWorld(p);
   publishJoin(row);
   return true;
