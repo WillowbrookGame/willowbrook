@@ -183,7 +183,28 @@ if(process.argv[2]!=='--relocated-fixture'){
   a.send({type:'hoops88',action:'start',requestId:'fixture-round-one'});
   assert.ok((await a.take(m=>m.type==='hoops88'&&m.action==='start')).run?.id);
   await close();
-  server=await startLocalServer({port:0,accountsDir:data,webRoot:site});
+  // Interrupt backup rotation with both staging files present. The staged
+  // wallet was never committed and must not supersede the readable primary.
+  const file=join(data,'preview-accounts-v1.json'),committed=await readFile(file);
+  const draft=JSON.parse(committed);
+  draft.profiles.closure_alpha.stars=999;
+  await writeFile(file+'.tmp',JSON.stringify(draft));
+  await writeFile(file+'.bak.tmp',committed.subarray(0,50));
+  const restart=()=>startLocalServer({port:0,accountsDir:data,webRoot:site});
+  await writeFile(file+'.bak.tmp.other','unrelated');
+  await assert.rejects(restart(),/unrelated files/);
+  await rm(file+'.bak.tmp.other');
+  await writeFile(file,'{');
+  await assert.rejects(restart(),SyntaxError);
+  await rm(file);
+  await assert.rejects(restart(),/Missing primary account save/);
+  assert.deepEqual(await readFile(file+'.bak.tmp'),committed.subarray(0,50));
+  assert.deepEqual(JSON.parse(await readFile(file+'.tmp')),draft);
+  await writeFile(file,committed);
+  server=await restart();
+  for(const suffix of ['.tmp','.bak.tmp'])await assert.rejects(access(file+suffix),e=>e.code==='ENOENT');
+  assert.deepEqual(await readFile(file+'.bak'),committed);
+  console.log('PASS restart after interrupted backup, with invalid or missing primary and unrelated files guarded');
   const a2=await connect(seeds[0]);
   assert.equal(a2.welcome.progress.stars,2);
   const state=JSON.parse(await readFile(join(data,'preview-accounts-v1.json'),'utf8'));
