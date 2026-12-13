@@ -16,6 +16,7 @@ OUT = Path(__file__).parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(OUT))
 from build_bugs import Part, angles, xyz
+import build_borders
 
 plan = json.loads((OUT.parents[1]/"network/browser/bug_catalog.json").read_text())["museum"]
 rng = Random(2210)
@@ -144,7 +145,9 @@ for z in [-13.9,-5.7]:
 for i in range(47):
     x=rand(-5.3,5.3)
     p=V((x,rand(0,3.7)*(1-abs(x)*.1),-16.65+rand(-.95,.68)))
-    garden.oval(p,(rand(.62,1.6),rand(.68,1.38),rand(.56,1.04)),pick(["32536a","586483","3e706d"]),7,4)
+    radii=(rand(.62,1.6),rand(.68,1.38),rand(.56,1.04))
+    p.x=max(-4.95+radii[0],min(4.95-radii[0],p.x))
+    garden.oval(p,radii,pick(["32536a","586483","3e706d"]),7,4)
 for i in range(15):
     x=i*.235-1.64
     y=4.5-.4*abs(x)+rand(-.18,.18)
@@ -184,14 +187,25 @@ for side in [-1,1]:
                 a,b=arch(i*pi/24,18*side),arch((i+1)*pi/24,18*side)
                 glass.face([a,b,point(0,6.29)],pick(["245381","2c6287","23577a"]))
                 stone.rod(a,point(0,6.29,.01),.048,MINT,n=5)
+        # Distant pine silhouettes and two continuous rolling ridges.
+        # Each layer has its own depth so the view through the glass is stable.
+        sky=Random(637+side+depth)
+        for layer,c in enumerate(["78587b","435878","225064"]):
+            d=.031+.027*layer
+            def ridge(x):
+                return 3.14-.53*layer+.53*sin(.57*x+layer*2)+.15*sin(x*1.78)
+            for k in range(length*4):
+                x=-length+k*.5
+                glass.face([point(x,1,d),point(x+.5,1,d),point(x+.5,ridge(x+.5),d),point(x,ridge(x),d)],c)
+                if layer==2 and sky.random()<.8:
+                    for tier in range(3):
+                        y=ridge(x)-.21+.18*tier
+                        w=.35-.058*tier
+                        glass.face([point(x-w,y,.102),point(x+w,y,.102),point(x,y+.63,.102)],c)
         for j in range(-length,length,4):
             for k,c in enumerate(["437d81","75bfb5","ffbd90","d88790","9c80aa","6179a9","456c96"]):
                 y=k*.906
-                glass.face([point(j,y),point(j+4,y),point(j+4,y+.91),point(j,y+.91)],c)
-            for k in range(5):
-                x=j+k*.8
-                glass.face([point(x-.96,1.1,.054),point(x+1.8,1.1,.054),
-                            point(x+.32,rand(2.1,3.9),.054)],pick(["396d83","466b8e","415e86"]))
+                glass.face([point(j,y),point(j+4,y),point(j+4,y+.906),point(j,y+.906)],c)
             for k in [0,2]:
                 x=j+k
                 stone.rod(point(x,1,.13),point(x,6.36,.13),.14 if not k else .066,IRON)
@@ -407,17 +421,13 @@ def lantern(p,drop,r):
     light.gem(p-UP*2.33*r,.21*r,.5*r,WHITE)
 
 
-# High perimeter planting softens the straight edges without obstructing paths.
+# Soften the stone-to-planter joins with ferns growing from the stream bank.
+for s in (-1,1):
+    for j in range(4):
+        fronds(V((s*(4.83-j*.39),.045,-15.94)),.81+j*.08)
+# The nursery makes reusable meshes for the four window borders.
+build_borders.build(Batch,stone)
 for s in [-1,1]:
-    for i in range(31):
-        p=V((s*rand(18.37,19.25),0,rand(-17,17)))
-        garden.oval(p,(1.12,rand(.46,1.31),1.23),pick(foliage[:3]),7,3)
-        rosette(p+UP*.57,rand(1.5,2.78),(0,1,3))
-        if i%2:fronds(p+UP*.66-V((s*.54,0,0)),1.29)
-        if i%3==0:flower(p,rand(1.1,2.05),pick([GLOW,ROSE,"ffd461"]))
-    for i in range(26):
-        p=V((pick([-1,1])*rand(3.4,18.9),0,s*rand(16.17,17.36)))
-        rosette(p,rand(1.2,2.52),(0,1,2))
     for i in range(9):
         x=rand(5.2,14.65)
         y=rand(5.26,8.51)

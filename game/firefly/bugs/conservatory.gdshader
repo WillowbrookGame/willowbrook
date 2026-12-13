@@ -5,6 +5,11 @@ uniform float concert = 0.0;
 varying vec3 p;
 void vertex(){
 	p=VERTEX;
+	if(batch==7){
+		vec3 origin=MODEL_MATRIX[3].xyz;
+		float breeze=sin(TIME*1.16+origin.x*.37+origin.z*.54)*.022;
+		VERTEX.x+=breeze*smoothstep(.1,2.4,VERTEX.y);
+	}
 	if(batch==6){
 		// One phase for the entire instance. Never wrap individual corners.
 		float phase=INSTANCE_CUSTOM.x;
@@ -23,6 +28,13 @@ void fragment(){
 	if(OUTPUT_IS_SRGB) col=pow(col,vec3(0.4545));
 	if(batch==6){
 		col=vec3(1.,.67,.78)+vec3(.0,.12,.06)*smoothstep(-.02,.02,p.y);
+	} else if(batch==7 || batch==8){
+		vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+		float edge=abs(dot(n,normalize(vec3(.42,.82,.37))));
+		float sun=.8+.24*edge+.075*cos(4.*p.x-1.4*p.y);
+		float height=smoothstep(-.12,1.48,p.y+.5*p.z);
+		col*=mix(vec3(.53,.68,.72),vec3(1.12,1.08,.99),height)*sun;
+		col*=1.-.22*concert;
 	} else if(batch==0 || batch==2){
 		vec3 n=normalize(cross(dFdx(p),dFdy(p)));
 		float sun=abs(dot(n,normalize(vec3(.48,.85,.35))));

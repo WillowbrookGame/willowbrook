@@ -46,6 +46,16 @@ func _run() -> void:
 	var room: ROOM=h.gallery
 	check(room!=null and room.residents.is_empty(),"Empty new room")
 	check(world.player.is_on_floor(),"Standing in the entrance court")
+	var panels := 0
+	for i in 6:
+		var row: MultiMeshInstance3D=room.get_node("Border"+str(i))
+		panels+=row.multimesh.instance_count
+	check(panels==54 and room.get_node("Urn").multimesh.instance_count==4,"All window beds and corner pots")
+	for side in [-1,1]:
+		var along := Transform3D(Basis.IDENTITY,ROOM.CENTRE+Vector3(side*15.6,.08,-14.))
+		var across := Transform3D(Basis.IDENTITY,ROOM.CENTRE+Vector3(-15.6,.08,side*14.))
+		check(not world.player.test_move(along,Vector3(0,0,28.)),"Clear side path "+str(side))
+		check(not world.player.test_move(across,Vector3(31.2,0,0)),"Clear end path "+str(side))
 	var rows := []
 	for i in 120:
 		rows.append({"id":"sample"+str(i),"site":i%90,"kind":i%3,"version":1,"seed":i*6353+932,"home":true})

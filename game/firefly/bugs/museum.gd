@@ -123,6 +123,70 @@ func _petals(source: MeshInstance3D) -> void:
 	add_child(node)
 
 
+# All border prototypes use metres, with their painted side facing +Z.
+# Instances of each design share a single draw across all the window bays.
+func _borders(hall: Node3D) -> void:
+	var rows := {}
+	for name in ["Border0","Border1","Border2","Border3","Border4","Border5","Wisteria","Pendant","Urn"]:
+		rows[name]=[]
+	var rng := RandomNumberGenerator.new()
+	rng.seed=4631
+	var choices := [0,1,4,2,3,0,5,1,2,4,0,3,5,2,1,0,4]
+	for s in [-1,1]:
+		var side := Basis(Vector3.UP,-s*PI*.5)
+		for j in 17:
+			var at := Vector3(s*18.72,.46,j*2.-16.)
+			var kind: int=choices[j if s>0 else (j+6)%17]
+			var size := Vector3(1.,rng.randf_range(.84,1.18),.96)
+			rows["Border"+str(kind)].append(Transform3D(side.scaled_local(size),at))
+			if j%4==1:
+				rows.Pendant.append(Transform3D(side,at+side.z*.54))
+		for z in [-16.,-10.,-2.,6.,14.]:
+			var vine := side.scaled_local(Vector3(rng.randf_range(.78,1.18),rng.randf_range(.88,1.05),1.))
+			rows.Wisteria.append(Transform3D(vine,Vector3(s*19.33,.48,z*s)))
+		for direction in [-1,1]:
+			var face := Basis(Vector3.UP,PI if direction==1 else 0.)
+			var start := 3 if direction==1 else 6
+			var count := 6 if direction==1 else 4
+			for j in count:
+				var at := Vector3(s*(start+2.*j),.46,direction*16.62)
+				var kind: int=choices[(j+direction*2+s*3+8)%17]
+				var size := Vector3(1.,rng.randf_range(.88,1.13),.94)
+				rows["Border"+str(kind)].append(Transform3D(face.scaled_local(size),at))
+				if j==0 or j==count-1:
+					rows.Pendant.append(Transform3D(face,at+face.z*.49))
+			rows.Wisteria.append(Transform3D(face,Vector3(s*8.,.48,direction*17.28)))
+			var corner := Vector3(s*15.83,0,direction*16.96)
+			rows.Urn.append(Transform3D(face,corner))
+			rows.Wisteria.append(Transform3D(face.scaled_local(Vector3(.89,.86,1.)),corner+Vector3.UP*.89))
+			TRAIL.solid(self,corner+Vector3.UP*.98,Vector3(1.14,2.,1.14))
+		var arch := Basis(Vector3.UP,PI).scaled_local(Vector3(.66,.9,.85))
+		rows.Wisteria.append(Transform3D(arch,Vector3(s*3.68,.52,17.12)))
+	var material := ShaderMaterial.new()
+	material.shader=PAINT
+	material.set_shader_parameter("batch",7)
+	paint.append(material)
+	# Give the pots and brasswork the same lighting, with no breeze.
+	var still := material.duplicate() as ShaderMaterial
+	still.set_shader_parameter("batch",8)
+	paint.append(still)
+	for name in rows:
+		var source: MeshInstance3D=hall.get_node(name)
+		source.hide()
+		var variants: Array=rows[name]
+		var batch := MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.mesh=source.mesh
+		batch.instance_count=variants.size()
+		for i in variants.size(): batch.set_instance_transform(i,variants[i])
+		var bed := MultiMeshInstance3D.new()
+		bed.name=name
+		bed.multimesh=batch
+		bed.material_override=still if name in ["Urn","Pendant"] else material
+		bed.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bed)
+
+
 func build() -> void:
 	position=CENTRE
 	var hall := HALL.instantiate()
@@ -136,9 +200,13 @@ func build() -> void:
 		mesh.material_override=material
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if batch=="Petals": _petals(mesh)
+	_borders(hall)
 	TRAIL.solid(self,Vector3(0,-.18,0),Vector3(40,.36,36))
 	for side in [-1,1]:
-		TRAIL.solid(self,Vector3(side*19.26,3.,0),Vector3(.5,6,36))
+		# Keep campers and their camera boom on the path side of the window beds.
+		TRAIL.solid(self,Vector3(side*18.85,3.,0),Vector3(2.28,6,36))
+		TRAIL.solid(self,Vector3(side*8.,1.75,16.7),Vector3(12.,3.5,2.16))
+		TRAIL.solid(self,Vector3(side*9.,1.75,-16.7),Vector3(8.,3.5,2.16))
 		TRAIL.solid(self,Vector3(0,3.,side*17.8),Vector3(40,6,.5))
 	TRAIL.solid(self,Vector3(0,1.8,-16.7),Vector3(10,3.6,2.4))
 	TRAIL.solid(self,bell+Vector3.UP*.65,Vector3(.63,1.3,.63))
@@ -157,7 +225,7 @@ func build() -> void:
 	doorway.position=EXIT
 	doorway.rotation.y=PI
 	arch(doorway,Vector3.ZERO,"Back to Woods")
-	title=TRAIL.sign_at(doorway,Vector3(0,3.62,.27),"",.007)
+	title=TRAIL.sign_at(doorway,Vector3(0,3.62,.33),"",.0059)
 	bell_light.position=bell+Vector3.UP*2.16
 	bell_light.omni_range=8.
 	bell_light.light_color=Color("ffd6a2")
