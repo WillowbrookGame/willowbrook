@@ -124,6 +124,15 @@ Use the matching Linux x86-64 Paintball runtime for this release in
 worker project. Keep the archive's executable permissions when extracting it.
 Use `WILLOWBROOK_PAINTBALL_RUNTIME` only to override that directory.
 
+A source/Web tarball is not an imported worker project. Godot can start with
+the spawn markers but without the floor collision, so a successful process
+start is not sufficient. Both worker preparation paths require two- and
+four-player countdown, jump, and landing checks. For a non-container Linux
+install, run `bash deploy/prepare-paintball-worker-project.sh RELEASE GODOT
+NEW_PROJECT` as an unprivileged user with the pinned Godot executable, then
+point the broker at the verified imported project. Build and rehearse a fresh
+worker project for each source revision before switching any live service.
+
 ```bash
 docker compose -f compose.yaml -f compose.https-lan.yaml -f compose.paintball.yaml up -d --build
 ```
