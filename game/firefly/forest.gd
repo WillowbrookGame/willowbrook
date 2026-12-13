@@ -20,7 +20,10 @@ var springs: Array[Vector3] = []
 var _trails: Array[PackedVector2Array] = []
 var _canopy: Array[Vector2] = []
 var foxes: Array[Node3D] = []
-var fire: MeshInstance3D
+var firelight := OmniLight3D.new()
+var crackle := AudioStreamPlayer.new()
+var _env: Environment
+var _sun: DirectionalLight3D
 var _clock := 0.0
 var _ripple := 2.0
 var _falls: MeshInstance3D
@@ -50,6 +53,8 @@ func grow(env: Environment, sun: DirectionalLight3D) -> void:
 
 
 func _light(env: Environment, sun: DirectionalLight3D) -> void:
+	_env = env
+	_sun = sun
 	sky.shader = preload("res://game/firefly/twilight.gdshader")
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -322,8 +327,7 @@ func _landmarks() -> void:
 	TRAIL.solid($Camp,Vector3(0,.34,2),Vector3(1.58,.68,1.58))
 	for side in [-1,1]:
 		TRAIL.solid($Camp,Vector3(side*2.06,.28,2.98),Vector3(.54,.56,2.5),Vector3(0,-side*.32,0))
-	fire = piece("Flame",pit-Vector3.UP*.34)
-	for i in 19: _spark(pit+Vector3.UP*rng.randf_range(0,1.44),.52,Color("ff8929"),rng.randf_range(1.2,2.44))
+	_hearth(pit)
 	TRAIL.solid($Treehouse,Vector3(0,4,-1.62),Vector3(2.18,9,2.23))
 	TRAIL.solid($Treehouse,Vector3(0,3.87,0),Vector3(7.61,.26,6.63))
 	TRAIL.solid($Treehouse,Vector3(0,7.61,0),Vector3(4.93,1.54,4.81))
@@ -347,8 +351,79 @@ func _landmarks() -> void:
 		springs.append(p)
 		_spark(p+Vector3.UP,3,Color("f669b1"))
 	for p in [Vector3(-13,0,15),Vector3(9,0,-15),Vector3(24,0,18)]:
-		var fox := piece("Fox",p)
+		var fox: Node3D
+		if foxes.is_empty():
+			fox = preload("res://game/firefly/maple.glb").instantiate()
+			add_child(fox)
+			fox.position = p
+			fox.scale = Vector3.ONE*1.52
+			var animator: AnimationPlayer = fox.get_node("AnimationPlayer")
+			for clip in animator.get_animation_list():
+				if clip!="RESET": animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+			animator.play("idle")
+		else:
+			fox = piece("Fox",p)
 		foxes.append(fox)
+
+
+func _hearth(pit: Vector3) -> void:
+	# The scenery is vertex-painted. Add a little reflected firelight to the
+	# stone ring, logs and tents without putting them in the lighting pass.
+	var reflected := ShaderMaterial.new()
+	reflected.shader=preload("res://game/firefly/firelight.gdshader")
+	reflected.set_shader_parameter("pit",pit)
+	for mesh: MeshInstance3D in $Camp.find_children("*","MeshInstance3D",true,false):
+		mesh.material_override=reflected
+	var hearth := preload("res://game/firefly/hearth.glb").instantiate()
+	add_child(hearth)
+	hearth.position = pit-Vector3.UP*.47
+	var flames := ShaderMaterial.new()
+	flames.shader = preload("res://game/firefly/flame.gdshader")
+	hearth.get_node("Flames").material_override = flames
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_custom_data = true
+	batch.mesh = QuadMesh.new()
+	batch.instance_count = 48
+	for i in batch.instance_count:
+		batch.set_instance_transform(i,Transform3D.IDENTITY)
+		batch.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),1))
+	var sparks := MultiMeshInstance3D.new()
+	sparks.multimesh = batch
+	sparks.extra_cull_margin = 5.
+	sparks.position = pit
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://game/firefly/embers.gdshader")
+	sparks.material_override = ink
+	add_child(sparks)
+	var warmth := ShaderMaterial.new()
+	warmth.shader = preload("res://game/firefly/warmth.gdshader")
+	var wash := MeshInstance3D.new()
+	var disc := PlaneMesh.new()
+	disc.size = Vector2(10,10)
+	wash.mesh = disc
+	wash.position = pit-Vector3.UP*.808
+	wash.material_override = warmth
+	add_child(wash)
+	firelight.light_color = Color("ff9b4c")
+	firelight.omni_range = 6.8
+	firelight.position = pit+Vector3.UP*.46
+	firelight.shadow_enabled = false
+	add_child(firelight)
+	crackle.stream = preload("res://game/firefly/crackle.wav")
+	crackle.volume_db = -64
+	add_child(crackle)
+	crackle.play()
+
+
+func evening(phase: float) -> void:
+	var night := smoothstep(0,.26,phase)*(1.-smoothstep(.67,.88,phase))
+	var dawn := smoothstep(.70,.9,phase)*(1.-smoothstep(.9,1.,phase))
+	sky.set_shader_parameter("night",night)
+	sky.set_shader_parameter("dawn",dawn)
+	_env.fog_light_color = Color("7368ac").lerp(Color("423d83"),night).lerp(Color("e09480"),dawn)
+	_env.ambient_light_energy = .63-.17*night+.16*dawn
+	_sun.light_energy = .49-.24*night+.17*dawn
 
 
 const ZONE := preload("res://game/zone_geometry.gd")
@@ -356,11 +431,15 @@ const ZONE := preload("res://game/zone_geometry.gd")
 func animate(delta: float, at: Vector3, festival: float) -> void:
 	_clock += delta
 	for fox in foxes:
+		if fox==foxes[0]: continue
 		var d := at-fox.position
 		if d.length_squared()<120 and d.length_squared()>.01:
 			fox.rotation.y = lerp_angle(fox.rotation.y,atan2(d.x,d.z),minf(1,delta*3))
 		fox.scale.y = 1+.044*sin(_clock*3.1+fox.position.x)
-	fire.scale = Vector3(1,.85+.24*sin(_clock*14),1)
+	var distance := at.distance_to(firelight.position)
+	firelight.visible = distance<14
+	firelight.light_energy = 2.05+.18*sin(_clock*6.2)+.12*sin(_clock*11.1)
+	crackle.volume_db = lerpf(-5,-64,smoothstep(1,16,distance))
 	# Don't strand the third-person camera outside the curtain of water.
 	var eye := get_viewport().get_camera_3d().global_position
 	var edge := _falls.global_position.x
@@ -368,7 +447,6 @@ func animate(delta: float, at: Vector3, festival: float) -> void:
 	for i in _foam.size():
 		_foam[i].position.y = -.25+.12*sin(_clock*5.5+i*2.1)
 		_foam[i].scale.y = 1.15+.4*sin(_clock*7.1+i*1.5)
-	fire.rotation.y += delta
 	if glow.get_shader_parameter("festival")!=festival:
 		for mat in [water,glow,sky]: mat.set_shader_parameter("festival",festival)
 	_ripple += delta

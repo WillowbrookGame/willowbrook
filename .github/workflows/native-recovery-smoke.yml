@@ -46,3 +46,6 @@ jobs:
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/progression/test_profile_recovery.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/progression/test_job_board_pay.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/test_paintball_authority.gd
+          timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/firefly/test_woods.gd
+          timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/firefly/test_camping.gd
+          timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/firefly/test_seek.gd

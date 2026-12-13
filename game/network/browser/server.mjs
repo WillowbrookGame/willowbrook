@@ -1,3 +1,4 @@
+import {createCamping} from './camping.mjs';
 import {createWheel,hasCompletedPaddleHunt} from './woods.mjs';
 import {privateHttpsSite,requestMatchesSite} from './https_site_policy.mjs';
 import {createHideSeekPrototype} from './hide_seek_prototype.mjs';
@@ -256,6 +257,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  }):null;
  const chat=createFamilyChat({enabled:chatEnabled===true&&!!accounts,policy:()=>globalFamilyChatAllowed(accounts?.state),authorized:p=>!!accounts&&admitted(p)&&canManagedPlayerChat(accounts.state,p.profile),send:(p,m)=>send(p.ws,m),peers:()=>peers.values()});
  const wheel=createWheel(accounts);
+ const camping=createCamping();
  const hoops=createHoopsService();
  const hoopsScores=createHoopsScores(accounts);
  const hockey=createUpstreamHockey({isAuthorized:admitted,send:(p,m)=>send(p.ws,m)});
@@ -264,6 +266,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){voice.leave(p);clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
+  camping.tick(all,now);
   homeVisits?.trim(now);
   const fishPopulation=fishing&&all.some(p=>p.zone==='beach')?fishing.population(now):null;
   const baselinePresence=all.map(p=>({alias:p.profile.username,place:place(p.zone)}));
@@ -289,7 +292,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
-   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='woods'?{wheel:wheel.view(q)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(yards&&q.zone==='town'?{yards:yards.town()}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q)}:{})});
+   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(yards&&q.zone==='town'?{yards:yards.town()}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{
@@ -335,7 +338,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   const p={ws,profile:null,zone:'private',x:0,y:0,z:0,yaw:0,moving:false,grounded:true,seen:Date.now(),updated:0,window:Date.now(),messages:0,alive:true,interiorBusiness:null,interiorHome:null,carId:null};peers.set(ws,p);
   ws.on('error',()=>{});
   ws.on('pong',()=>p.alive=true);
-  ws.on('close',()=>{voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
+  ws.on('close',()=>{camping.leave(p,Date.now());voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
   ws.on('message',data=>{
    const now=Date.now();
    if(now-p.window>=1000){p.window=now;p.messages=0;}
@@ -357,7 +360,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      }
      // One visible avatar per account. A stale tab must not stay visible after a reload.
      for(const previous of peers.values())if(previous!==p&&previous.profile?.id===result.profile.id){
-      voice.leave(previous);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); previous.profile=null;
+      voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); previous.profile=null;
       send(previous.ws,{type:'denied',error:'This account joined from another window.'});
       previous.ws.close(1008,'Session replaced');
      }
@@ -377,7 +380,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     const base=cleanAlias(m.alias);let alias=base,i=2;
     while(names.has(alias.toLowerCase()))alias=base.slice(0,15)+' '+i++;
     p.profile={id:++next,username:alias};
-    send(ws,{type:'welcome',id:p.profile.id,alias,chatEnabled:false});world();return;
+    send(ws,{type:'welcome',id:p.profile.id,alias,chatEnabled:false,campKey:camping.guest(p,m.campKey)});world();return;
    }
    if(accounts&&m.type==='voice'){voice.handle(p,m);return;}
    if(accounts&&m.type==='logout'){
@@ -644,6 +647,11 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     wheel.interact(p,m.index,now);
     return;
    }
+   if(m.type==='camp'){
+    const error=camping.handle(p,m,now);
+    if(error)send(ws,{type:'campError',error});
+    return;
+   }
    if(m.type==='makerBarn'){
     const error=playground.own(p)?'Leave the playground first':makerBarn.handle(p,m,now);
     if(error)send(ws,{type:'makerBarnError',error});
@@ -666,6 +674,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
     if(!cityHallPoseAllowed(p,pose,now,!!accounts))return;
+    camping.move(p,pose,now);
     if(p.zone==='woods'&&pose.zone!=='woods')wheel.leave(p);
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
     trackHideDoor(p,pose,now);

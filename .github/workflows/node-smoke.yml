@@ -58,6 +58,8 @@ jobs:
         run: node game/network/browser/test_maker_barn.mjs
       - name: Firefly Woods personal paddle hunt
         run: node game/network/browser/test_woods.mjs
+      - name: Firefly Chorus and camping
+        run: node game/network/browser/test_camping.mjs
       - name: Bank coin counter wallet
         run: node game/network/browser/test_bank_coin_websocket.mjs
       - name: Library account wallet

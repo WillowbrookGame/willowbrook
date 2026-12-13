@@ -618,6 +618,8 @@ func _draw_ghosts(delta: float) -> void:
 		var remote := _ghosts[id] as Dictionary
 		if zone == "airfield" and is_instance_valid(_bound) and _bound.has_method("show_pilot") and _bound.show_pilot(remote, row.position, delta):
 			continue
+		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("pose_camper") and _bound.pose_camper(id,remote):
+			continue
 		var riding := false
 		if zone in ["town","skatepark"]:
 			var skin_state: Dictionary = row.get("skate",{}) if not town_gliding and not row.get("vehicleSeat",false) else {}

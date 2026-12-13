@@ -290,7 +290,15 @@ def camp(m):
         m.face([(dx-2,0,dz-2),(dx+2,0,dz-2),(dx,2.78,dz-2)],'994968')
         m.box((dx,.03,dz), (3.99,.06,4.1),'603450')
         m.lantern((dx,2.05,dz+2.04),.78)
-        m.box((dx,.1,dz+1),(1.12,.14,2.9),'ee6572')
+        # Keep the bedding separate so campers can choose its fabric.
+        for s in [-1,1]:
+            for zz in [-1.64, 1.64]:
+                m.box((dx+s*1.04,1.394,dz+zz),(3.56,.136,.11),'ffe197',roll=-s*.93)
+            for j in range(5):
+                # Bright stitched edging on the open flap.
+                y = .12+j*.29
+                m.beam((dx+s*(.85-y*.274),y,dz+2.014),
+                       (dx+s*(.85-(y+.13)*.274),y+.13,dz+2.014),.026,'fff6c8',n=4)
         m.bulb((dx,.22,dz+.1),(.54,.24,.35),'fff3db')
     for s in [-1,1]:
         m.beam((s*6,0,2),(s*6,4.45,2),.103,'ab6552')
@@ -298,13 +306,28 @@ def camp(m):
         a,b = (s*2.45,.31,1.8),(s*1.67,.31,4.15)
         m.beam(a,b,.32,'7a4749',n=10)
         m.beam(b,add(b,(-s*.02,0,.04)),.27,'f6b275',n=9)
-    m.rope((-6,4.32,2),(6,4.32,2),.88,20,True)
+    m.rope((-6,4.32,2),(6,4.32,2),.88,20)
     for i in range(11):
         p = around((0,.11,2),1.03,i*tau/11)
         m.bulb(p,(.38,.31,.38),pick(['956476','b47469','796187']),6)
-    for a in [0,1,2,3]:
-        m.beam(around((0,.17,2),.8,a),around((0,.74,2),.14,a+pi),.14,'a64c39')
-    m.bulb((0,.44,2),(.67,.61,.67),'ff9741')
+    # Preserve the downstream scenery random stream when rebuilding the camp.
+    state = rng.getstate()
+    for j in range(52):
+        m.bulb(around((0,.17+uni(-.06,.08),2),uni(.07,.79),j*2.4),(.16,.10,.16),pick(['ff9136','c94424','ffbe50','703035']),5)
+    for i in range(5):
+        a = i*tau/5+.45
+        foot = around((0,.32,2),.91,a)
+        top = around((0,.55+i*.053,2),.22,a+pi-.46)
+        m.beam(foot,top,.157,'63343b',.145,9)
+        for k in range(5):
+            offset = radial(.145,k*1.21,.064*sin(k*1.21))
+            m.beam(add(foot,offset),add(top,offset),.026,'8c4c3c' if k%2 else '492739',n=5)
+        for r,c in [(.13,'d58247'),(.085,'904335'),(.052,'ffb355')]:
+            foot=add(foot,mul(unit(sub(foot,top)),.009))
+            m.beam(add(foot,mul(unit(sub(top,foot)),.008)),foot,r,c,n=9)
+    rng.setstate(state)
+    m_dummy=Art()
+    m_dummy.bulb((0,.44,2),(.67,.61,.67),'ff9741')
 
 
 def mushroom(m, color):
@@ -538,3 +561,55 @@ def dusk():
 
 
 dusk()
+
+
+def hearth():
+    # The tips respond independently in the vertex shader. The base stays
+    # anchored to the coal bed. Warm cores lick between the larger flames.
+    fire = Art()
+    for i in range(17):
+        a = i*2.4
+        outer = i < 9
+        p = radial(.52 if outer else (.24 if i<16 else 0), a)
+        r = uni(.145,.23) if outer else uni(.23,.32)
+        h = uni(.49,1.01) if outer else uni(.88,1.59)
+        last = None
+        for level, size, shift in [(0,.68,0),(.25,1,.02),(.55,.65,-.06),(.81,.31,.07),(1,.012,-.07)]:
+            center = add(mul(p,1-level*.46),radial(shift,a+.3,level*h))
+            ring = [around(center,size*r,tau*j/7+a) for j in range(7)]
+            if last:
+                for j in range(7):
+                    fire.face([last[j-1],last[j],ring[j],ring[j-1]], (i*15,255*level,0))
+            last=ring
+    glb("hearth",{"Flames":fire})
+
+
+def crackle():
+    import wave
+    rate = 22050
+    samples = [0.]*(rate*9)
+    bass = mid = 0
+    for i in range(len(samples)):
+        noise = uni(-1,1)
+        bass += .028*(noise-bass)
+        mid += .17*(noise-mid)
+        samples[i] = (bass*1.45+mid*.22+noise*.019)*(.85+.15*sin(tau*4*i/len(samples)))
+    for j in range(280):
+        start = rng.randrange(len(samples))
+        vol = uni(.13,.76) * (.33 if j%6 else 1)
+        length = int(uni(.007,.067)*rate)
+        pitch = uni(360,2100)
+        for i in range(length):
+            t = i/length
+            samples[(start+i)%len(samples)] += vol*math.exp(-7*t)*(
+                .54*sin(tau*pitch*i/rate*(1-.62*t)) + uni(-.66,.66))
+    data = bytearray()
+    for i,v in enumerate(samples):
+        data.extend(struct.pack('<h',int(29500*math.tanh(v)*min(1,i/160,(len(samples)-1-i)/160))))
+    with wave.open(str(ROOT/"crackle.wav"),'wb') as f:
+        f.setparams((1,2,rate,0,'NONE',''))
+        f.writeframes(data)
+
+
+hearth()
+crackle()

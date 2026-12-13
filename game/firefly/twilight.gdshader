@@ -1,11 +1,15 @@
 shader_type sky;
 uniform float festival = 0.0;
 
+uniform float night = 0.;
+uniform float dawn = 0.;
 void sky() {
 	vec3 ray = EYEDIR;
 	float h = max(0.0, ray.y);
 	vec3 col = mix(vec3(.72,.47,.68),vec3(.19,.19,.47),smoothstep(-.08,.48,h));
 	col = mix(col,vec3(.047,.066,.22),smoothstep(.36,1.,h));
+	col = mix(col,mix(vec3(.26,.22,.46),vec3(.019,.033,.14),smoothstep(0.,.49,h)),night);
+	col = mix(col,mix(vec3(1.,.65,.37),vec3(.39,.57,.93),smoothstep(0.,.5,h)),dawn);
 	float d = distance(ray,normalize(vec3(.20,.39,-1.0)));
 	col += vec3(.28,.19,.08)*exp(-7.*d);
 	col = mix(col,vec3(1.,.956,.7),1.-smoothstep(.072,.074,d));
