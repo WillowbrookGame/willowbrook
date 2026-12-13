@@ -10,6 +10,12 @@
 !game/scavenger/spots.json
 !game/vehicles/
 !game/vehicles/side_driveways.json
+!game/park/
+!game/park/mow_rules.json
+!game/bank/
+!game/bank/coin_rounds.json
+!game/starlight/
+!game/starlight/chart.json
 !deploy/
 !deploy/bootstrap-owner.mjs
 !deploy/lan-config.mjs

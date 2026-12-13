@@ -6,6 +6,9 @@ COPY LICENSE LICENSING.md ./
 COPY --chown=node:node game/network/browser/ game/network/browser/
 COPY --chown=node:node game/scavenger/spots.json game/scavenger/spots.json
 COPY --chown=node:node game/vehicles/side_driveways.json game/vehicles/side_driveways.json
+COPY --chown=node:node game/park/mow_rules.json game/park/mow_rules.json
+COPY --chown=node:node game/bank/coin_rounds.json game/bank/coin_rounds.json
+COPY --chown=node:node game/starlight/chart.json game/starlight/chart.json
 COPY --chown=node:node deploy/*.mjs deploy/
 RUN mkdir -p /var/lib/willowbrook-family-desk-container /web && \
     chown node:node /var/lib/willowbrook-family-desk-container && \

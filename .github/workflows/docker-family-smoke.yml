@@ -1,0 +1,46 @@
+name: Docker family smoke test
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docker-family:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      COMPOSE_PROJECT_NAME: willowbrook-docker-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Create an isolated Web fixture
+        run: |
+          export WILLOWBROOK_WEB_EXPORT="$(mktemp -d "${RUNNER_TEMP}/willowbrook-web.XXXXXX")"
+          chmod 0755 "$WILLOWBROOK_WEB_EXPORT"
+          printf '%s\n' 'Willowbrook Docker smoke fixture' > "$WILLOWBROOK_WEB_EXPORT/index.html"
+          printf 'WILLOWBROOK_WEB_EXPORT=%s\n' "$WILLOWBROOK_WEB_EXPORT" >> "$GITHUB_ENV"
+
+      - name: Build and provision the default Compose image
+        run: |
+          docker compose build willowbrook
+          printf '%s\n' 'Disposable Docker smoke password' |
+            docker compose run --rm -T --no-deps --entrypoint node willowbrook /app/deploy/bootstrap-owner.mjs smoke_owner
+
+      - name: Start the image and verify HTTP on loopback
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 90 willowbrook
+          test "$(curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:24863/health)" = '{"ok":true,"scope":"loopback"}'
+          test "$(curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:24863/)" = 'Willowbrook Docker smoke fixture'
+
+      - name: Show container logs on failure
+        if: failure() && env.WILLOWBROOK_WEB_EXPORT != ''
+        run: docker compose logs --no-color --tail 100 willowbrook
+
+      - name: Remove disposable containers and state
+        if: always() && env.WILLOWBROOK_WEB_EXPORT != ''
+        run: docker compose down --volumes --remove-orphans
