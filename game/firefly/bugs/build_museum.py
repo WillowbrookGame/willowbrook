@@ -407,24 +407,40 @@ def trees():
 
 def pond():
     water=mesh("Spring")
-    for h,r,c in [(0.,3.612,DEEP),(.12,3.55,GOLD),(.185,3.452,OIL),(.375,3.508,BRASS),(.445,3.552,GOLD)]:
-        upright(stone,Y*h,r,.13,c,n=48)
-    water.disk(Y*.596,3.293,3.293,SKY,48)
-    mount(Y*.6,.892,1.1)
+    # One continuous turned basin. Keep the entire moving sheet (.572 to
+    # .620 m) inside the wall, with its cut edge buried under the gold lip.
+    floor,level,inner,edge=.496,.596,3.326,3.404
+    rim=.666
+    assert floor < level-.024 < level+.024 < rim
+    assert inner < edge < 3.552
+    def course(radius,height):
+        return [ring(t,radius)+Y*height for t in angles(48)]
+    prev=course(3.612,0.)
+    for r,h,c in [(3.612,.12,DEEP),(3.55,.12,DEEP),(3.55,.25,GOLD),
+                  (3.452,.25,GOLD),(3.452,.375,OIL),(3.508,.375,BRASS),
+                  (3.508,.445,BRASS),(3.552,.479,GOLD),(3.552,.618,GOLD),
+                  (3.516,rim,LEMON),(3.366,rim,GOLD),(inner,.64,BRASS),
+                  (inner,floor,OIL)]:
+        row=course(r,h)
+        stone.strip(prev,row,c)
+        prev=row
+    stone.disk(Y*floor,inner,inner,DEEP,48)
+    water.disk(Y*level,edge,edge,SKY,48)
+    mount(Y*.532,.892,1.168)
     for j,t in enumerate(angles(16)):
         d=ring(t)
         if j%2==0:
             # Falling ribbons of water between the gilt petals.
-            def point(u):return d*(.385+u*1.97)+Y*(1.593-u+.884*4*u*(1.-u))
+            def point(u):return d*(.385+u*1.97)+Y*(1.593-u+.884*4*u*(1.-u)-.074*u**8)
             for l in range(9):
                 a,b=point(l/9),point((l+1)/9)
                 water.rod(a,b,.067,ICE,.076,5)
             for v in range(3):
-                lamp.gem(point(1)+d*(v*.184-.229)+Y*.084,.053,.125,ICE)
+                lamp.gem(d*(2.355+v*.184-.229)+Y*(level+.081),.053,.125,ICE)
         petal=d*.06+Y*1.29
         florals.leaf(petal,d*1.32+Y*2.053,.34,PINK if j%2 else APRICOT,Y)
         florals.leaf(petal,d*.698+Y*2.349,.252,ROSE if j%2 else LEMON,d)
-        p=d*rng.uniform(2.47,3.02)+Y*.624
+        p=d*rng.uniform(2.47,inner-.382)+Y*.624
         florals.disk(p,.344,.289,JADE if j%3==0 else OIL,9)
         if j%3==1:nursery.blossom(florals,p+Y*.041,Y,.213,nursery.ORCHID)
     lamp.oval(Y*2.14,(.426,.41,.429),LEMON)
