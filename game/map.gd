@@ -270,6 +270,8 @@ func _setup_zone(_hud: CanvasLayer) -> void:
 
 func _bind_world_session(session: Node) -> void:
 	session.bind_zone(current_zone_id(),self,player,get_node("WorldHUD"))
+	if indoor and session.admitted:
+		session.space_room_arrival()
 
 func _update_zone_controls(_blocked: bool) -> void:
 	pass

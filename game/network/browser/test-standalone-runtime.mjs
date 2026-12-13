@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
 import {standaloneRoot,selectRuntime,sourceArgument} from './runtime_source.mjs';
 import {startLocalServer} from './server.mjs';
+import {CITY_HALL,cityHallPoseAllowed} from './city_hall.mjs';
 import {claimDeskWriter} from './family_desk_preview.mjs';
 import {openPreviewAccounts} from './preview_accounts.mjs';
 import {createPaintballRewards} from './paintball_rewards_preview.mjs';
@@ -95,7 +96,7 @@ if(process.argv[2]!=='--relocated-fixture'){
    }
    throw Error('Expected standalone WS message: '+check.toString());
   };
-  send({type:'login',...seed});
+  send(seed.type==='join'?seed:{type:'login',...seed});
   return {send,take,welcome:await take(m=>m.type==='welcome')};
  }
  const base=()=> 'http://127.0.0.1:'+server.address.port;
@@ -119,6 +120,17 @@ if(process.argv[2]!=='--relocated-fixture'){
  assert.equal(desk.familyDesk.owner.username,'closure_owner');
  assert.equal(Object.keys(desk.profiles).length,0);
  try{
+  server=await startLocalServer({port:0,webRoot:site});
+  const guest=alias=>connect({type:'join',code:server.invite,alias});
+  const one=await guest('Oak'),two=await guest('Elm');
+  assert.equal(cityHallPoseAllowed({},move('city_hall',CITY_HALL.roomBounds[0]+1,0),Date.now(),false),false);
+  assert.equal(cityHallPoseAllowed({},move('city_hall',...CITY_HALL.spawn),Date.now()),false);
+  one.send(move('city_hall',...CITY_HALL.spawn));
+  two.send(move('city_hall',...CITY_HALL.spawn));
+  await one.take(m=>m.type==='world'&&m.zone==='city_hall'&&m.players[0]?.id===two.welcome.id);
+  await two.take(m=>m.type==='world'&&m.zone==='city_hall'&&m.players[0]?.id===one.welcome.id);
+  await close();
+  console.log('PASS City Hall visibility on an invite-only server');
   server=await startLocalServer({port:0,accountsDir:data,webRoot:site,seedAccounts:seeds,enableWeather:true,enableHideSeek:true,enableHomeVisits:true});
   assert.equal(server.address.address,'127.0.0.1');
   assert.equal((await fetch(base()+'/health')).status,200);
@@ -143,6 +155,26 @@ if(process.argv[2]!=='--relocated-fixture'){
   b.send(reefPose(-16,5));
   await a.take(m=>m.type==='world'&&m.zone==='reef'&&m.players.some(p=>p.id===b.welcome.id&&p.x===5));
   console.log('PASS two browser protocol peers: deep Reef poses, roster, Beach/Town isolation, and re-entry');
+  for(const zone of ['bank','vet','salon','store','cafe','library','arcade','city_hall','dive_shop']){
+   if(zone==='city_hall'){
+    for(const client of [a,b]){
+     client.send(move('town',...CITY_HALL.door));
+     client.send({type:'progress',action:'cityHall',operation:'enter'});
+     assert.equal((await client.take(m=>m.type==='progress'&&m.action==='cityHall')).ok,true);
+     client.send(move('private',0,0));
+    }
+   }
+   const z=zone==='city_hall'?CITY_HALL.spawn[1]:3;
+   a.send(move(zone,-1,z));
+   b.send(move(zone,1,z));
+   const sees=(client,other,x)=>client.take(m=>m.type==='world'&&m.zone===zone&&m.players.length===1&&
+    m.players[0].id===other.welcome.id&&m.players[0].zone===zone&&m.players[0].x===x);
+   await Promise.all([sees(a,b,1),sees(b,a,-1)]);
+   b.send(move('private',0,0));
+   await a.take(m=>m.type==='world'&&m.zone===zone&&!m.players.length&&
+    m.presence.some(p=>p.alias===b.welcome.alias&&p.place==='In another activity'));
+   console.log('PASS two-way player visibility and departure in '+zone);
+  }
   a.send({...move('airfield',-153,-91),y:23,grounded:false,moving:true});
   b.send(move('airfield',-11,20));
   const flight=await b.take(m=>m.type==='world'&&m.zone==='airfield'&&m.players.some(p=>p.id===a.welcome.id&&p.y===23));

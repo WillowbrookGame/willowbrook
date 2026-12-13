@@ -16,7 +16,7 @@ export function cityHallCommand(p,m,now){
  return {text:'City Hall is open.'};
 }
 
-export function cityHallPoseAllowed(p,pose,now){
+export function cityHallPoseAllowed(p,pose,now,requireLease=true){
  if(pose.zone!==zone){
   // The browser emits a private placeholder while changing scenes. Ignore
   // it only during a valid, short-lived doorway handoff; first arrival must
@@ -27,8 +27,10 @@ export function cityHallPoseAllowed(p,pose,now){
     !near(pose,CITY_HALL.door,CITY_HALL.entryRadius+1)))p.hallLease=null;
   return true;
  }
- if(!validLease(p))return false;
  if(!near(pose,[0,0],12)||Math.abs(pose.x)>CITY_HALL.roomBounds[0]+.3||Math.abs(pose.z)>CITY_HALL.roomBounds[1]+.3||pose.y<-.2||pose.y>5)return false;
+ // Invite-only games share positions but have no account door or Mayor commands.
+ if(!requireLease)return true;
+ if(!validLease(p))return false;
  if(p.hallLease.entered)return p.zone===zone;
  if(now>p.hallLease.expires||p.zone!=='town'||!near(pose,CITY_HALL.spawn,2.2))return false;
  p.hallLease.entered=true;

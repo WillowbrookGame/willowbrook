@@ -9,7 +9,7 @@ const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark","woods","airfield","neighborhood","private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","neighborhood","private"]
 
 
 static func parse(packet: PackedByteArray) -> Dictionary:

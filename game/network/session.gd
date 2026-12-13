@@ -66,6 +66,51 @@ func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: Canv
 	_elapsed = PERIOD
 
 
+# Only adjust an arrival while the player is still waiting at the doorway.
+func space_room_arrival() -> void:
+	var arriving := _player
+	var start := arriving.global_position
+	# Allow for a delayed first LAN update. A slow render shouldn't exhaust the wait.
+	for _tick in 5 * Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		if not admitted or not is_instance_valid(arriving) or arriving != _player:
+			return
+		if not arriving.is_inside_tree() or not arriving.is_physics_processing() or arriving.velocity.y > 0:
+			return
+		if arriving.global_position.distance_to(start) > .1 or not Vector2(arriving.velocity.x,arriving.velocity.z).is_zero_approx():
+			return
+		if arriving.is_on_floor() and not rows.is_empty():
+			_choose_room_spot(start)
+			return
+
+
+func _near_room_spot(a: Vector3, b: Vector3) -> bool:
+	# Keep a jumping player's landing spot clear, too.
+	return Vector2(a.x - b.x, a.z - b.z).length() < .8
+
+
+func _choose_room_spot(start: Vector3) -> void:
+	var peers := rows.values()
+	var nearby := peers.filter(func(row): return _near_room_spot(start, row.position))
+	if nearby.is_empty():
+		return
+	# Prefer spots inside the room so the camera clears narrow doorways.
+	var spots := [Vector3(-.5,0,-1.5), Vector3(.5,0,-1.5), Vector3(-1,0,0), Vector3(1,0,0),
+			Vector3(-1.5,0,-1.5), Vector3(1.5,0,-1.5)]
+	var available: Array[Vector3] = []
+	var raised := _player.global_transform.translated(Vector3.UP * .05)
+	for offset: Vector3 in spots:
+		if peers.any(func(row): return _near_room_spot(start + offset, row.position)):
+			continue
+		if _player.test_move(raised, offset) or not _player.test_move(raised.translated(offset), Vector3.DOWN * .15):
+			continue
+		available.append(offset)
+	# Rank simultaneous arrivals by their unique names after removing occupied spots.
+	var rank := nearby.filter(func(row): return row.alias < _name).size()
+	if rank < available.size():
+		_player.global_position += available[rank]
+
+
 func zone_menu_button() -> Button:
 	return _zone_menu_button
 
@@ -211,7 +256,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","reef","skatepark","woods","airfield"]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield"]
 
 
 func _new_entry(alias: String) -> Dictionary:
@@ -384,7 +429,7 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	if _elapsed >= PERIOD:
 		_elapsed = fmod(_elapsed, PERIOD)
-		if admitted and is_instance_valid(_player) and _network_zone(zone):
+		if admitted and is_instance_valid(_player) and _player.is_inside_tree() and _network_zone(zone):
 			var p := _player.global_position
 			var motion := _presence_motion()
 			var y := motion.x
