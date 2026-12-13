@@ -52,7 +52,7 @@ import {createPaintballLobbies} from './paintball_lobby_preview.mjs';
 import {createPaintballRewards} from './paintball_rewards_preview.mjs';
 import {createMakerBarn} from './maker_barn.mjs';
 import {createPlayground} from './playground_preview.mjs';
-const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','reef','skatepark','woods','airfield']);
+const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','airfield']);
 const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',skatepark:'At the skate park',airfield:'At the airfield',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
 function sameCode(a,b){return typeof a==='string'&&/^[0-9a-f]{12}$/i.test(a)&&timingSafeEqual(Buffer.from(a.toUpperCase()),Buffer.from(b));}
@@ -641,7 +641,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(p.vehicleSeat)return;
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
-    if(!cityHallPoseAllowed(p,pose,now))return;
+    if(!cityHallPoseAllowed(p,pose,now,!!accounts))return;
     if(p.zone==='woods'&&pose.zone!=='woods')wheel.leave(p);
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
     trackHideDoor(p,pose,now);

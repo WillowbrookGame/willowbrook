@@ -1258,7 +1258,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_panel.hide()
 	_create_gate(hud)
 	_sync_gate()
-	if _network_zone(zone) and zone not in ["reef","airfield"]:
+	if _network_zone(zone) and zone not in ["dive_shop","reef","airfield"]:
 		_hunt_view = HUNT.new()
 		_bound.add_child(_hunt_view)
 		_hunt_view.setup(self,_bound,_player,hud,zone)
