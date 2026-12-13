@@ -80,6 +80,7 @@ if(process.send&&process.argv[2]==='--writer'){
   await writeFile(file+'.bak.tmp','partial backup');
   const held=await snapshot();
   await assert.rejects(open(),/already locked/i);
+  await assert.rejects(startLocalServer({port:0,accountsDir:dir}).then(other=>other.close()),/already locked/i);
   assert.equal(setup().status,1);
   assert.deepEqual(await snapshot(),held);
   child.kill('SIGKILL');

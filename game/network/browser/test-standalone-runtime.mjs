@@ -10,6 +10,8 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {standaloneRoot,selectRuntime,sourceArgument} from './runtime_source.mjs';
 import {startLocalServer} from './server.mjs';
 import {claimDeskWriter} from './family_desk_preview.mjs';
+import {openPreviewAccounts} from './preview_accounts.mjs';
+import {createPaintballRewards} from './paintball_rewards_preview.mjs';
 
 const here=dirname(fileURLToPath(import.meta.url));
 const manifest=JSON.parse(await readFile(join(here,'standalone-runtime-manifest.json'),'utf8'));
@@ -72,7 +74,8 @@ if(process.argv[2]!=='--relocated-fixture'){
  const deskData=join(temp,'willowbrook-family-desk-closure');
  const uncreated=join(project,'unsafe-account-location'), alias=join(temp,'project-alias');
  const seeds=[{username:'closure_alpha',password:'disposable closure alpha'},{username:'closure_beta',password:'disposable closure beta'}];
- const {WebSocket}= (await selectRuntime()).webSockets();
+ const runtime=await selectRuntime();
+ const {WebSocket}=runtime.webSockets();
  const clients=[];
  let server;
  async function connect(seed,origin=base()){
@@ -214,5 +217,31 @@ if(process.argv[2]!=='--relocated-fixture'){
   assert.equal(state.profiles.closure_alpha.stars,2);
   assert.equal(state.profiles.closure_beta.stars,0);
   console.log('PASS filesystem-isolated relocated standalone closure, manifest, denied source/export overlap, Desk provisioning, HTTP, origin guard, two real hockey peers, HOOPS authority, persistent profile id and progress.');
+  // A second server must never load a stale wallet that it could write back
+  // on an unrelated login. Close any unexpected contender before failing.
+  const compete=()=>restart().then(other=>other.close());
+  const priorBackup=await readFile(file+'.bak');
+  await assert.rejects(compete(),/already locked/i);
+  assert.deepEqual(await readFile(file+'.bak'),priorBackup);
+  await close();
+  const {makeStore}=await runtime.load('world-store.mjs');
+  const accounts=await openPreviewAccounts({accountsDir:data,source:runtime.root,site,makeStore});
+  const matchId='standalone_match_1';
+  try{
+   await assert.rejects(compete(),/already locked/i);
+   assert.equal(createPaintballRewards(accounts).awardOnline(accounts.state.profiles.closure_beta,1,matchId),10);
+  }finally{accounts.releaseWriter();}
+  // A startup error after listen must release both the port and the writer.
+  let failedPort;
+  await assert.rejects(startLocalServer({port:0,accountsDir:data,webRoot:site,log:({url})=>{
+   failedPort=Number(new URL(url).port);
+   throw Error('fixture logging failure');
+  }}),/fixture logging failure/);
+  server=await startLocalServer({port:failedPort,accountsDir:data,webRoot:site});
+  await connect(seeds[0]);
+  const saved=JSON.parse(await readFile(file)).profiles.closure_beta;
+  assert.equal(saved.stars,10);
+  assert.deepEqual(saved.paintballReceipts,[{id:matchId,stars:10}]);
+  console.log('PASS standalone writers exclude competitors and preserve Stars and receipts across handoff and unrelated login');
  }finally{await close();}
 }

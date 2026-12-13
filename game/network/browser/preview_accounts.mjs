@@ -31,7 +31,7 @@ export async function validatePreviewDirectory({accountsDir,source,projectRoot=n
 async function inspectAccounts(dir,{makeStore,seeds=[],seedLimit=16,allowEmpty=false,parentDeskEnabled=false}){
  const markerFile=join(dir,'.willowbrook-preview-store');
  const listing=await readdir(dir);
- const names=parentDeskEnabled?listing.filter(n=>!['.willowbrook-family-desk-opt-in',deskLockName].includes(n)):listing;
+ const names=listing.filter(n=>n!==deskLockName&&!(parentDeskEnabled&&n==='.willowbrook-family-desk-opt-in'));
  if(names.includes('.willowbrook-family-desk-writer'))throw Error('Legacy Family Desk writer lock found. Verify the older server has stopped before removing it.');
  if(names.length&&(!names.includes('.willowbrook-preview-store')||await readFile(markerFile,'utf8')!==marker))throw Error('Use a new empty preview data folder; an existing non-preview store was not opened.');
  const primary='preview-accounts-v1.json',backup=primary+'.bak';
@@ -65,13 +65,10 @@ export async function openPreviewAccounts(options){
  await mkdir(target,{recursive:true});
  const dir=await realpath(target);
  await validatePreviewDirectory({...options,accountsDir:dir});
- let releaseWriter=()=>{};
- if(options.parentDeskEnabled){
-  // Preflight older stores before creating the permanent lock file. Always
-  // read again under the reservation so a competing writer cannot race us.
-  if(!(await readdir(dir)).includes(deskLockName))await inspectAccounts(dir,options);
-  releaseWriter=claimDeskWriter(dir);
- }
+ // Preflight older stores before creating the permanent lock file. All
+ // persistent servers share one reservation and re-read under that lock.
+ if(!(await readdir(dir)).includes(deskLockName))await inspectAccounts(dir,options);
+ const releaseWriter=claimDeskWriter(dir);
  try{
   const store=await initializeAccounts(dir,options);
   return Object.assign(store,{releaseWriter});

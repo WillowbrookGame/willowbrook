@@ -75,12 +75,14 @@ try{
  const file=join(accountsDir,'preview-accounts-v1.json');
  const world=await import(pathToFileURL(join(source,'world-store.mjs')).href);
  const seeded=await openPreviewAccounts({accountsDir,source,site:null,seeds:seedAccounts,makeStore:world.makeStore});
- const profile=seeded.state.profiles[seedAccounts[0].username];
  const petId='abcdef0123456789abcdef01';
- profile.stars=25;profile.classes.delivery={tier:1,paid:0};
- profile.previewFishing={inventory:[{id:'abcdef0123456789abcdef02',type:'goldfish'}],sales:[],catches:[]};
- profile.previewPets={owned:[{id:petId,species:'beaver'}],activeId:petId};
- seeded.save();
+ try{
+  const profile=seeded.state.profiles[seedAccounts[0].username];
+  profile.stars=25;profile.classes.delivery={tier:1,paid:0};
+  profile.previewFishing={inventory:[{id:'abcdef0123456789abcdef02',type:'goldfish'}],sales:[],catches:[]};
+  profile.previewPets={owned:[{id:petId,species:'beaver'}],activeId:petId};
+  seeded.save();
+ }finally{seeded.releaseWriter();}
  await begin(opts);
  const a=await connect(seedAccounts[0]),b=await connect(seedAccounts[1]);
  assert.equal(a.hello.progress.stars,25);
