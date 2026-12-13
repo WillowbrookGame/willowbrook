@@ -64,7 +64,15 @@ func _inset(row: Container) -> Control:
 	return margin
 
 
-func layout(view: Vector2) -> Rect2:
+# Browser voice is an HTML layer above the game canvas. Measure in CSS pixels
+# and translate the inset into the same coordinates as the Godot workshop.
+static func voice_clearance(view: Vector2) -> float:
+	if not OS.has_feature("web"): return 0.0
+	var fraction: Variant = JavaScriptBridge.eval("(() => { const voice = document.getElementById('family-voice'); const canvas = document.getElementById('canvas'); if (!canvas || !voice || voice.hidden || !voice.getClientRects().length) return 0; const v = voice.getBoundingClientRect(), c = canvas.getBoundingClientRect(); return c.height > 0 && v.top < c.bottom ? Math.max(0, (v.bottom + 6 - c.top) / c.height) : 0; })()",true)
+	return ceilf(float(fraction) * view.y) if fraction is float or fraction is int else 0.0
+
+
+func layout(view: Vector2, top_clearance := 0.0) -> Rect2:
 	var width := minf(1180,view.x-24)
 	stage.offset_left = -width*.5
 	stage.offset_right = width*.5
@@ -73,8 +81,10 @@ func layout(view: Vector2) -> Rect2:
 	title.visible = view.x>=900
 	top.offset_left = 0
 	top.offset_right = 0
-	top.offset_bottom = 10
-	var center := Rect2(10,76,view.x-20,view.y-224)
+	var bar_y := maxf(10.0,top_clearance)
+	top.offset_top = bar_y
+	top.offset_bottom = bar_y
+	var center := Rect2(10,bar_y+66.0,view.x-20,maxf(1.0,view.y-214.0-bar_y))
 	if not stage.visible: center.size.y += 146
 	return center
 

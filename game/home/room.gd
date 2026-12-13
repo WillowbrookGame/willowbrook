@@ -44,6 +44,8 @@ const STARTER := {"wardrobe":1,"sofa":1,"chair":2,"table":1,"bed":1,"lamp":1,"pl
 const PAPER_CATALOG := preload("res://game/network/browser/wallpaper_catalog.json")
 const WALLS := PAPER_CATALOG.data
 var _dock: DOCK
+var _voice_clearance := 0.0
+var _voice_check_in := 0.0
 var _tab := "Furniture"
 var _paper := ""
 var _seen_walls: Array = []
@@ -422,7 +424,24 @@ func _layout_home_editor(viewport_size: Vector2) -> void:
 	if not is_instance_valid(_decorator) or not is_instance_valid(_dock): return
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_edit_pointer = -1
-	_decorator.frame_room(_edit_room,viewport_size,_dock.layout(viewport_size))
+	_voice_clearance = DOCK.voice_clearance(viewport_size)
+	_voice_check_in = .18
+	_decorator.frame_room(_edit_room,viewport_size,_dock.layout(viewport_size,_voice_clearance))
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if not OS.has_feature("web") or not _editing_furniture() or not is_instance_valid(_dock): return
+	# The voice panel can grow on join, feedback, or roster changes without a
+	# viewport resize. Reframe only on an actual change and not during a drag.
+	_voice_check_in -= delta
+	if _voice_check_in > 0.0 or _edit_pointer != -1: return
+	_voice_check_in = .18
+	var view := get_viewport().get_visible_rect().size
+	var next := DOCK.voice_clearance(view)
+	if next == _voice_clearance: return
+	_voice_clearance = next
+	_decorator.frame_room(_edit_room,view,_dock.layout(view,_voice_clearance))
 
 
 func _command(key: int) -> bool:

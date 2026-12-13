@@ -6,6 +6,7 @@ const QUEST := preload("res://game/skatepark/skate_quest.gd")
 const GAMEPAD := preload("res://game/gamepad_state.gd")
 const STICK := preload("res://game/movement_thumbstick.gd")
 const TOUCH := preload("res://game/touch_router.gd")
+const HUD_FIT := preload("res://game/hud_fit.gd")
 const BOARD_DISPLAY := preload("res://game/skatepark/board/board_workbench_display.tscn")
 const SKATE_MOTION := preload("res://game/skatepark/skate_motion.gd")
 const SKATE_CAMERA := preload("res://game/skatepark/skate_camera.gd")
@@ -167,107 +168,85 @@ func _build_touch_hud() -> void:
 	_look_stick.camera_control = true
 	_touch_hud.add_child(_look_stick)
 	_look_stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	get_viewport().size_changed.connect(_fit_sticks)
-	_fit_sticks()
-	_touch_action = _touch_button("Interact", -16, -199, func(): _interact_requested = true)
-	_touch_jump = _touch_button("Jump", -16, -253, _jump_action)
-	_build_touch_tricks()
-	_touch_grind = Button.new()
-	_touch_grind.text = "Grind"
-	_touch_grind.focus_mode = Control.FOCUS_NONE
-	_touch_grind.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	_touch_hud.add_child(_touch_grind)
-	_touch_grind.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_touch_grind.offset_left = -44.0
-	_touch_grind.offset_right = 44.0
-	_touch_grind.offset_top = -244.0
-	_touch_grind.offset_bottom = -198.0
-	_touch_grind.pressed.connect(func():
+	_touch_action = _touch_button("Interact", func(): _interact_requested = true)
+	_touch_jump = _touch_button("Jump", _jump_action)
+	_touch_grind = _touch_button("Grind", func():
 		if skating: skate.request_grind())
+	_touch_grind.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_touch_grind.hide()
-	_touch_invert = Button.new()
-	_touch_invert.text = "Invert"
-	_touch_invert.focus_mode = Control.FOCUS_NONE
-	_touch_hud.add_child(_touch_invert)
-	_touch_invert.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_touch_invert.offset_left = -44.0
-	_touch_invert.offset_right = 44.0
-	_touch_invert.offset_top = -296.0
-	_touch_invert.offset_bottom = -250.0
-	_touch_invert.pressed.connect(func():
+	_touch_invert = _touch_button("Invert", func():
 		if skating: skate.request_invert())
 	_touch_invert.hide()
+	_build_touch_tricks()
 	_touches.configure(_touch_hud, player, _touch_jump, _jump_action, _touch_stick, _look_stick)
-	_fit_sticks()
+	get_viewport().size_changed.connect(_fit_touch_hud)
+	_fit_touch_hud()
 	_update_controls()
 
 func _build_touch_tricks() -> void:
 	var names := ["Kick", "Heel", "Shove", "Indy", "Melon"]
 	var keys := [KEY_Z, KEY_X, KEY_F, KEY_V, KEY_B]
 	for i in names.size():
-		var button := Button.new()
-		button.text = names[i]
-		# Keep Shove and Melon within the 54 px slots between the sticks.
-		button.add_theme_font_size_override("font_size", 13)
-		button.focus_mode = Control.FOCUS_NONE
-		_touch_hud.add_child(button)
-		button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		button.offset_left = -140.0 + 56 * i
-		button.offset_right = button.offset_left + 54.0
-		button.offset_top = -190.0
-		button.offset_bottom = -144.0
 		var trick: int = TRICK_KEYS[keys[i]]
-		button.pressed.connect(func():
+		var button := _touch_button(names[i], func():
 			if skating: skate.request_trick(trick))
 		button.hide()
 		_touch_tricks.append(button)
 
-func _fit_sticks() -> void:
-	var width := get_viewport().get_visible_rect().size.x
-	_touch_stick.fit_hud(width, 1.0)
-	_look_stick.fit_hud(width, 1.0)
-	if _touch_invert == null:
-		return
-	var viewport_size := get_viewport().get_visible_rect().size
-	# At 480 px the upper action buttons still cross the checklist. At
-	# 320 px a bottom-anchored trick row must not rise into the notices.
-	var compact := viewport_size.y < 530.0 and width >= 556.0
-	var side_shift := maxf(0.0, 360.0 - viewport_size.y) if compact else 0.0
-	for button in [_touch_invert, _touch_grind]:
-		button.anchor_left = 0.0 if compact else 0.5
-		button.anchor_right = button.anchor_left
-		button.offset_left = 16.0 if compact else -44.0
-		button.offset_right = 104.0 if compact else 44.0
-	_touch_invert.offset_top = -296.0 + side_shift
-	_touch_invert.offset_bottom = -250.0 + side_shift
-	_touch_grind.offset_top = -244.0 + side_shift
-	_touch_grind.offset_bottom = -198.0 + side_shift
-	_touch_action.offset_top = -247.0 + side_shift
-	_touch_action.offset_bottom = -199.0 + side_shift
-	_touch_jump.offset_top = -301.0 + side_shift
-	_touch_jump.offset_bottom = -253.0 + side_shift
-	for button in _touch_tricks:
-		button.offset_top = maxf(-142.0, 218.0 - viewport_size.y) if compact else -190.0
-		button.offset_bottom = button.offset_top + 46.0
-	trick_notice.add_theme_font_size_override("font_size", 17 if compact else 27)
-	trick_notice.offset_left = 108.0 if compact else 20.0
-	trick_notice.offset_right = -trick_notice.offset_left
+func _fit_touch_hud() -> void:
+	var viewport := get_viewport()
+	var view := viewport.get_visible_rect().size
+	var scale := HUD_FIT.touch_scale(viewport)
+	var width := view.x / scale
+	var height := view.y / scale
+	_touch_stick.fit_hud(view.x, scale)
+	_look_stick.fit_hud(view.x, scale)
+	# Tricks stay left. Jump, grind and board actions stay right. Neither pad
+	# reaches into the middle lane, where the third-person rider is framed.
+	var columns := 3 if width >= 530.0 and height < 480.0 else 2
+	var button_size := Vector2(54, 46) * scale
+	var gap := 6.0 * scale
+	var margin := 12.0 * scale
+	var move_bottom := -_touch_stick.offset_top + gap
+	var look_bottom := -_look_stick.offset_top + gap
+	for i in _touch_tricks.size():
+		_fit_touch_button(_touch_tricks[i], false, i % columns, floori(float(i) / columns), button_size, margin, gap, move_bottom, scale)
+	var action_size := Vector2(clampf(width * .15, 55.0, 78.0), 46.0) * scale
+	var actions: Array[Button] = [_touch_jump, _touch_grind, _touch_action, _touch_invert]
+	for i in actions.size():
+		_fit_touch_button(actions[i], true, i % 2, floori(float(i) / 2.0), action_size, margin, gap, look_bottom, scale)
+	var compact := height < 530.0
+	var gutter := maxf(margin + columns * button_size.x + (columns - 1) * gap, margin + 2.0 * action_size.x + gap)
+	# On short landscape screens feedback can use the clear middle lane.
+	var notice_inset := gutter + gap if compact and width >= 530.0 else 16.0 * scale
+	trick_notice.add_theme_font_size_override("font_size", roundi((17.0 if compact else 27.0) * scale))
+	trick_notice.offset_left = notice_inset
+	trick_notice.offset_right = -notice_inset
 	trick_notice.clip_contents = compact
 	if visit != null:
 		visit.fit_checklist(compact)
+		visit.checklist_notice.offset_left = notice_inset
+		visit.checklist_notice.offset_right = -notice_inset
 
-func _touch_button(title: String, right: float, bottom: float, action: Callable) -> Button:
+func _fit_touch_button(button: Button, on_right: bool, column: int, row: int, size: Vector2, margin: float, gap: float, bottom: float, scale: float) -> void:
+	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT if on_right else Control.PRESET_BOTTOM_LEFT)
+	var side := margin + column * (size.x + gap)
+	button.offset_left = -side - size.x if on_right else side
+	button.offset_right = -side if on_right else side + size.x
+	button.offset_bottom = -bottom - row * (size.y + gap)
+	button.offset_top = button.offset_bottom - size.y
+	button.add_theme_font_size_override("font_size", roundi(13.0 * scale))
+
+func _touch_button(title: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
+	button.clip_text = true
 	button.focus_mode = Control.FOCUS_NONE
 	_touch_hud.add_child(button)
-	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	button.offset_left = right - 92
-	button.offset_right = right
-	button.offset_top = bottom - 48
-	button.offset_bottom = bottom
 	button.pressed.connect(action)
 	return button
+
+
 
 func _jump_action() -> void:
 	if _bench_active(): return
