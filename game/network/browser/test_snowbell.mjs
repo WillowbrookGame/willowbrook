@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createRequire} from 'node:module';
+import {startLocalServer} from './server.mjs';
+
+const {WebSocket}=createRequire(import.meta.url)('./standalone-runtime/vendor/ws');
+const accountsDir=await mkdtemp(join(tmpdir(),'snowbell-disposable-'));
+const seedAccounts=['ski_test','bell_test','later_test'].map(username=>({username,password:'Disposable snowbell test password'}));
+const server=await startLocalServer({port:0,accountsDir,seedAccounts});
+const origin='http://127.0.0.1:'+server.address.port;
+async function pilot(index) {
+  const sock=new WebSocket(origin.replace('http','ws')+'/play',{origin});
+  const queue=[];
+  sock.on('message',raw=>queue.push(JSON.parse(raw)));
+  await once(sock,'open');
+  const send=m=>sock.send(JSON.stringify(m));
+  const read=async predicate=>{
+    const until=Date.now()+4000;
+    while(Date.now()<until) {
+      const i=queue.findIndex(predicate);
+      if(i>=0) return queue.splice(i,1)[0];
+      await new Promise(done=>setTimeout(done,12));
+    }
+    throw Error('Missing '+predicate+' for seat '+index);
+  };
+  send({type:'login',...seedAccounts[index]});
+  const welcome=await read(m=>m.type==='welcome');
+  const command=(action,cmd=10)=>send({type:'rally',action,cmd,slot:0,alias:'ignored',character:'ignored'});
+  const enter=()=>send({type:'move',zone:'snowbell',x:17,y:0,z:-3,yaw:0,moving:false,grounded:true});
+  return {read,sock,command,enter,welcome,queue};
+}
+try {
+  const [a,b,c]=await Promise.all([0,1,2].map(pilot));
+  c.command('join');
+  a.enter(); b.enter();
+  await a.read(m=>m.type==='world'&&m.zone==='snowbell'&&m.players.length===1);
+  a.command('join');
+  await a.read(m=>m.action==='lobby'&&m.people.length===1);
+  b.command('join');
+  const lobby=await b.read(m=>m.action==='lobby'&&m.people.length===2);
+  assert.equal(lobby.slot,1);
+  assert.equal(lobby.people[1].alias,seedAccounts[1].username);
+  assert.equal(lobby.people[1].character,b.welcome.character);
+  b.command('start');
+  await new Promise(done=>setTimeout(done,120));
+  assert.ok(!a.queue.some(p=>p.action==='start'));
+  a.command('start');
+  const start=await a.read(m=>m.action==='start');
+  const second=await b.read(m=>m.action==='start');
+  assert.equal(start.seed,second.seed);
+  assert.deepEqual(start.people,second.people);
+  assert.equal(start.slot,0);
+  assert.equal(second.slot,1);
+  c.enter(); c.command('join');
+  await c.read(m=>m.action==='busy');
+  a.command('drive',20|64); b.command('drive',256);
+  const snap=await a.read(m=>m.action==='step'&&m.inputs[0]===84);
+  assert.deepEqual(snap,await b.read(m=>m.action==='step'&&m.frame===snap.frame));
+  b.command('drive',99999999);
+  const follow=await a.read(m=>m.action==='step'&&m.frame>snap.frame+2);
+  assert.deepEqual(follow.inputs,[20,256]);
+  b.sock.close();
+  await a.read(m=>m.action==='step'&&m.inputs[1]===-1);
+  a.command('leave');
+  await new Promise(done=>setTimeout(done,120));
+  c.command('join');
+  await c.read(m=>m.action==='lobby'&&m.people.length===1);
+  console.log('PASS Snowbell account lobby, shared race frames, seat handoff and rematch');
+} finally {
+  await server.close();
+}

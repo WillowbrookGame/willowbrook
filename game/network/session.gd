@@ -42,6 +42,8 @@ var _hockey_requested := false
 var _elapsed := 0.0
 var _join_deadline := 0
 var _last_snapshot := 0
+const RALLY := preload("res://game/snowbell/lobby.gd")
+var rally := RALLY.new(_send_rally)
 
 
 func _ready() -> void:
@@ -214,6 +216,7 @@ func leave_session(message := "Playing offline") -> void:
 	_join_deadline = 0
 	_last_snapshot = 0
 	_entries.clear()
+	rally = RALLY.new(_send_rally)
 	hockey = HOCKEY.new()
 	_set_hockey({})
 	_bank_elevator = BANK_ELEVATOR.new()
@@ -265,7 +268,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield",SKYHILL.ZONE]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","snowbell",SKYHILL.ZONE]
 
 
 func _new_entry(alias: String) -> Dictionary:
@@ -278,6 +281,7 @@ func _peer_connected(id: int) -> void:
 
 
 func _peer_lost(id: int) -> void:
+	rally.leave(id)
 	hockey.leave(id)
 	_entries.erase(id)
 	_pending.erase(id)
@@ -369,6 +373,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	if row.zone == "arcade" and candidate != "arcade":
 		hockey.leave(id)
+	if row.zone == "snowbell" and candidate != "snowbell":
+		rally.leave(id)
 	row.woodsPaddle = candidate == "woods" and details.get("woodsPaddle",false) == true
 	var skate := {}
 	if candidate in ["town","skatepark"] and not details.has("glide"):
@@ -377,11 +383,11 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		if SKATE_PRESENCE.valid(board): skate = board
 	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
 	row.erase("appearance")
-	if candidate in ["town", SKYHILL.ZONE]:
+	if candidate in ["town", "snowbell", SKYHILL.ZONE]:
 		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
 		if AVATAR_CATALOG.WARDROBE.valid(details.get("style")):
 			appearance.style = details.style
-		if (candidate == SKYHILL.ZONE or not grounded) and SKYHILL.valid_glide(details.get("glide")):
+		if (candidate == SKYHILL.ZONE or (candidate=="town" and not grounded)) and SKYHILL.valid_glide(details.get("glide")):
 			appearance.glide = details.glide
 		elif candidate == SKYHILL.ZONE and grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
 			appearance.rest = "sit"
@@ -394,6 +400,25 @@ func _snapshot(visible: Array, online: Array) -> void:
 		_last_snapshot = Time.get_ticks_msec()
 		_receive_local(visible, online)
 
+
+func rally_send(action: String, cmd := 10) -> void:
+	if not admitted or zone!="snowbell": return
+	if hosting: rally.handle(1,_entries[1],action,cmd)
+	else: _rally_request.rpc_id(1,action,cmd)
+
+@rpc("any_peer","call_remote","reliable")
+func _rally_request(action: String,cmd: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if hosting and _entries.has(id): rally.handle(id,_entries[id],action,cmd)
+
+func _send_rally(id: int,packet: Dictionary) -> void:
+	if id==1: _rally_update(packet)
+	else: _rally_update.rpc_id(id,packet)
+
+@rpc("authority","call_remote","reliable")
+func _rally_update(packet: Dictionary) -> void:
+	if admitted and zone=="snowbell" and is_instance_valid(_bound) and _bound.has_method("rally_packet"):
+		_bound.rally_packet(packet)
 
 func request_bank_elevator(floor_id: int, board: bool) -> bool:
 	if not admitted or zone != "town":
@@ -454,6 +479,7 @@ func _share(now: int) -> void:
 	for id: int in _entries.keys():
 		if id != 1 and now - int(_entries[id].seen) > 12000:
 			hockey.leave(id)
+			rally.leave(id)
 			_entries.erase(id)
 			_peer.disconnect_peer(id)
 	var public_roster: Array = []
@@ -466,6 +492,7 @@ func _share(now: int) -> void:
 			SKYHILL.ZONE: place = "At Skyhill Park"
 			"skatepark": place = "At the skate park"
 			"airfield": place = "At the airfield"
+			"snowbell": place = "On Snowbell Island"
 			"arcade": place = "At the arcade"
 			"town": pass
 			"": place = "In another activity"
@@ -511,13 +538,14 @@ func _process(delta: float) -> void:
 		return
 	if hosting:
 		hockey.advance(delta)
+		rally.advance(delta)
 	_elapsed += delta
 	if _elapsed >= PERIOD:
 		_elapsed = fmod(_elapsed, PERIOD)
 		if admitted and is_instance_valid(_player) and _player.is_inside_tree() and _network_zone(zone):
 			var sample := _presence_sample()
 			var details := sample if zone == SKYHILL.ZONE or sample.has("glide") else _presence_skate()
-			if zone == "town" and not sample.has("glide"):
+			if zone in ["town","snowbell"] and not sample.has("glide"):
 				var model := _player.get_node_or_null("ArenaAvatar")
 				if model != null:
 					details = {"character":model.get_meta("avatar_id"),"style":model.get_meta("style","-----"),"skate":details}

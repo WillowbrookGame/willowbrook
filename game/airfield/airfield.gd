@@ -132,6 +132,16 @@ func _setup_zone(hud: CanvasLayer) -> void:
 	add_child(layer)
 	layer.add_child(display)
 	_fit_zone_hud(0,_touch_layout_scale)
+	if get_tree().has_meta("snowbell_return"):
+		get_tree().remove_meta("snowbell_return")
+		display.selected = Flight.RALLY
+		_launch()
+		flight.pos = Flight.FINAL
+		flight.yaw = PI
+		flight.returned = true
+		flight.land()
+		for gate in _gates: gate.hide()
+		_draw_plane(0)
 
 
 func _fit_zone_hud(_width: float, s: float) -> void:
@@ -223,7 +233,7 @@ func _board(open: bool) -> void:
 
 
 func _launch() -> void:
-	if display.selected > display.passed:
+	if display.selected > display.passed and display.selected != Flight.RALLY:
 		display.queue_redraw()
 		return
 	_board(false)
@@ -274,6 +284,9 @@ func _park() -> void:
 	if is_instance_valid(outdoor_pets): outdoor_pets.show()
 	_save_visit()
 	_update_camera()
+	if flight.trip == Flight.RALLY:
+		display.say("Welcome back to Willowbrook!")
+		return
 	if flight.delivered and flight.returned and flight.trip == display.passed:
 		_saving = flight.trip
 		_save_stamp()
@@ -359,6 +372,11 @@ func _physics_process(delta: float) -> void:
 	var last := flight.phase
 	var count := flight.hits.size()
 	flight.step(delta,stick.limit_length())
+	if flight.trip == Flight.RALLY and flight.phase == Flight.Phase.DROP:
+		_save_visit()
+		get_tree().set_meta("snowbell_paint",_paint)
+		_change_zone("res://game/snowbell/island.tscn")
+		return
 	if flight.phase == Flight.Phase.PARKED:
 		_park()
 		return
@@ -508,7 +526,7 @@ func _route_gamepad(event: InputEvent) -> void:
 
 
 func _choose(direction: int) -> void:
-	display.selected = posmod(display.selected+direction,4)
+	display.selected = posmod(display.selected+direction,5)
 	fx.chime(display.selected)
 
 
@@ -532,7 +550,8 @@ func _consume_zone_input(event: InputEvent) -> bool:
 			match event.physical_keycode:
 				KEY_A,KEY_LEFT: _choose(-1)
 				KEY_D,KEY_RIGHT: _choose(1)
-				KEY_W,KEY_UP,KEY_S,KEY_DOWN: _choose(2)
+				KEY_W,KEY_UP: _choose(-2)
+				KEY_S,KEY_DOWN: _choose(2)
 				KEY_E,KEY_ENTER,KEY_SPACE: _launch()
 				KEY_ESCAPE: _board(false)
 			return true
@@ -553,7 +572,7 @@ func _consume_zone_input(event: InputEvent) -> bool:
 
 func _press_ticket(point: Vector2, pressed: bool, finger: int) -> void:
 	var choice := -1
-	if display.close.has_point(point): choice = 4
+	if display.close.has_point(point): choice = 5
 	for i in display.tickets.size():
 		if display.tickets[i].has_point(point): choice = i
 	if pressed and _board_finger == -1:
@@ -562,7 +581,7 @@ func _press_ticket(point: Vector2, pressed: bool, finger: int) -> void:
 	elif not pressed and finger == _board_finger:
 		_board_finger = -1
 		if choice<0 or choice!=_board_choice: return
-		if choice == 4:
+		if choice == 5:
 			_board(false)
 		else:
 			display.selected = choice

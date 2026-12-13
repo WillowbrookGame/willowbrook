@@ -1241,7 +1241,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_star_badge.text = "Stars: %s" % _stars
 	hud.add_child(_star_badge)
 	_star_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE)
-	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield",SKYHILL.ZONE] else -440.0
+	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","snowbell",SKYHILL.ZONE] else -440.0
 	_star_badge.offset_right = -14.0
 	_star_badge.offset_top = 48.0
 	_star_badge.offset_bottom = 72.0
@@ -1289,7 +1289,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_panel.hide()
 	_create_gate(hud)
 	_sync_gate()
-	if _network_zone(zone) and zone not in ["dive_shop","reef","airfield",SKYHILL.ZONE]:
+	if _network_zone(zone) and zone not in ["dive_shop","reef","airfield","snowbell",SKYHILL.ZONE]:
 		_hunt_view = HUNT.new()
 		_bound.add_child(_hunt_view)
 		_hunt_view.setup(self,_bound,_player,hud,zone)

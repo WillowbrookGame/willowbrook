@@ -256,8 +256,14 @@ func woods_action(index: int) -> void:
 		_send_packet({"type":"woods","index":index})
 
 
+func rally_send(action: String, cmd := 10) -> void:
+	if not admitted or zone!="snowbell": return
+	if action=="join": _send_pose()
+	_send_packet({"type":"rally","action":action,"cmd":cmd})
+
 func _on_web_message(m: Dictionary) -> void:
 	match m.get("type"):
+		"rally": _rally_update(m)
 		"welcome":
 			if admitted or not _join_sent:
 				return

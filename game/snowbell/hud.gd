@@ -1,0 +1,233 @@
+extends Control
+const Race := preload("res://game/snowbell/race.gd")
+const Kart := preload("res://game/snowbell/kart.gd")
+const INK := Color("#132140")
+const NAVY := Color("#22345b")
+const YELLOW := Color("#ffda52")
+const MINT := Color("#59f6d7")
+const PINK := Color("#ed315e")
+const WHITE := Color("#fff9ea")
+const SOFT := Color("#bddefb")
+const MEDALS := ["1st","2nd","3rd","4th","5th"]
+const INTRO := ["Chase the gold bells!","Dodge the rolling snowballs!","Ride the mint arrows!"]
+var font := ThemeDB.fallback_font
+var style := StyleBoxFlat.new()
+var boxes := {}
+var mode := "land"
+var touch := false
+var pad := false
+var race: Race
+var me := 0
+var choice := 0
+var online := false
+var queue: Array = []
+var message := ""
+var seconds := 0.0
+var fade := 0.0
+var scaling := 1.0
+var view := Vector2.ZERO
+var fingers := {}
+var track_map := PackedVector2Array()
+var quit_prompt := false
+var muted := false
+var walk_home := false
+var can_start := false
+
+func _ready() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+
+func _process(delta: float) -> void:
+	seconds += delta
+	queue_redraw()
+
+func _box(rect: Rect2, color: Color, radius:=13) -> void:
+	style.set_corner_radius_all(radius)
+	style.bg_color = color
+	draw_style_box(style,rect)
+
+func _text(text: String, p: Vector2, px: int, color:=WHITE, w := -1.0, outline:=0) -> void:
+	var align := HORIZONTAL_ALIGNMENT_LEFT if w<0 else HORIZONTAL_ALIGNMENT_CENTER
+	if outline: draw_string_outline(font,p,text,align,w,px,outline,INK)
+	draw_string(font,p,text,align,w,px,color)
+
+func _checks(p: Vector2,n: int,s: float) -> void:
+	for j in 2:
+		for i in n:
+			draw_rect(Rect2(p+Vector2(i,j)*s,Vector2.ONE*s),INK if (i+j)%2 else WHITE)
+
+func _button(id: String,rect: Rect2,title: String,active: bool,px:=19) -> void:
+	boxes[id] = Rect2(rect.position*scaling,rect.size*scaling)
+	_box(rect.grow(2),INK)
+	_box(rect,YELLOW if active else NAVY)
+	_text(title,rect.position+Vector2(0,rect.size.y*.5+px*.36),px,INK if active else WHITE,rect.size.x)
+
+func hit(p: Vector2) -> String:
+	for id: String in boxes:
+		if boxes[id].has_point(p): return id
+	return ""
+
+func _draw() -> void:
+	boxes.clear()
+	scaling = clampf(minf(size.x/720,size.y/485),.45,1.55)
+	if mode=="race" and not touch: scaling *= .9
+	if size.x<size.y: scaling = minf(size.x/449,size.y/570)
+	view = size/scaling
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scaling)
+	match mode:
+		"land","depart":
+			_title("Snowbell Island","Landing at Snowbell Field" if mode=="land" else "Flying back to Willowbrook")
+		"walk":
+			_title("Snowbell Island","Go to the plane to fly home" if walk_home else "Follow the red carpet to race")
+		"menu","lobby","results":
+			_menu()
+		"race":
+			_race()
+	if fade>0: draw_rect(Rect2(Vector2.ZERO,view),Color(WHITE,fade))
+
+func _title(title: String, sub: String) -> void:
+	_box(Rect2(13,13,301,72),INK)
+	_checks(Vector2(28,29),4,10)
+	_text(title,Vector2(80,46),22,YELLOW)
+	_text(sub,Vector2(29,72),16)
+
+func _menu() -> void:
+	var result := mode=="results"
+	var waiting := mode=="lobby"
+	var h := 411 if result else 366
+	var p := Vector2(26 if view.x>650 else (view.x-387)*.5, (view.y-h)*.5)
+	if view.x<650: p.y = view.y-h-35
+	_box(Rect2(p+Vector2(0,6),Vector2(387,h)),PINK,22)
+	_box(Rect2(p,Vector2(387,h)),INK,22)
+	_checks(p+Vector2(24,20),8,9)
+	_text("SNOWBELL   /   ISLAND CUP",p+Vector2(112,35),16,MINT)
+	if result:
+		var d := race.grid[me]
+		_text("You won!" if d.rank==1 else "You came "+MEDALS[d.rank-1]+"!",p+Vector2(22,81),34,YELLOW)
+		for i in 5:
+			var row := race.order[i]
+			var y := 94+i*36
+			if row==d: _box(Rect2(p+Vector2(15,y),Vector2(356,34)),NAVY,8)
+			draw_circle(p+Vector2(33,y+17),7,Kart.COLORS[row.slot])
+			_text(MEDALS[i],p+Vector2(49,y+24),17,SOFT)
+			_text("You" if row==d else row.name.left(15),p+Vector2(108,y+24),17,YELLOW if row==d else WHITE)
+			_text("%.2f s" % row.finish if row.finish>0 else "—",p+Vector2(275,y+24),17)
+		_button("again",Rect2(p+Vector2(21,290),Vector2(345,47)),"Race again",choice==0)
+		_button("back",Rect2(p+Vector2(21,346),Vector2(345,47)),"Leave the track",choice==1)
+		return
+	_text("Friends on the grid" if waiting else "Snowbell Rally",p+Vector2(21,83),32 if waiting else 39,YELLOW)
+	if waiting:
+		_text("Friends can join at the island gate.",p+Vector2(24,116),17)
+		for i in 5:
+			draw_circle(p+Vector2(35,142+i*25),7,Kart.COLORS[i])
+			_text(str(queue[i].alias) if i<queue.size() else Race.NAMES[i]+"   •   CPU",p+Vector2(53,148+i*25),16,WHITE if i<queue.size() else SOFT)
+		if can_start:
+			_button("start",Rect2(p+Vector2(21,263),Vector2(345,48)),"Start race",true)
+		else:
+			_text("Waiting for the host…",p+Vector2(23,296),18,MINT)
+	else:
+		_text("3 laps   •   5 racers   •   A surprise every lap",p+Vector2(23,115),16)
+		_text("Your kart drives forward on its own.",p+Vector2(23,149),17,SOFT)
+		_text("Steer with the stick. A drifts, X uses a gift." if pad else ("Tap to steer, drift and open gifts." if touch else "A / D steer     Space drifts     E opens gifts"),p+Vector2(23,176),16,MINT)
+		_button("solo",Rect2(p+Vector2(21,197),Vector2(345,49)),"Race solo    •    4 CPU pals",choice==0)
+		_button("friends",Rect2(p+Vector2(21,256),Vector2(345,49)),"Race with friends" if online else "Multiplayer setup",choice==1)
+	_text(message if message else ("B   Back" if pad else ("Go back" if touch else "Esc   Back")),p+Vector2(0,342),16,SOFT,387)
+	boxes.back = Rect2((p+Vector2(10,314))*scaling,Vector2(367,49)*scaling)
+
+func _map(d: Race.Driver) -> void:
+	var p := Vector2(view.x-93,105)
+	if track_map.is_empty():
+		for i in range(0,race.course.points.size(),5):
+			var v := race.course.points[i]
+			track_map.append(Vector2(v.x+11,v.z+11)*.56)
+		track_map.append(track_map[0])
+	draw_set_transform(p*scaling,0,Vector2.ONE*scaling)
+	draw_polyline(track_map,INK,10,true)
+	draw_polyline(track_map,WHITE,4,true)
+	for row in race.grid+[d]:
+		var v := race.course.frame(row.meters).origin
+		var at := Vector2(v.x+11,v.z+11)*.56
+		draw_circle(at,10 if row==d else 7,INK)
+		draw_circle(at,7 if row==d else 5,YELLOW if row==d else Kart.COLORS[row.slot])
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scaling)
+
+func _race() -> void:
+	var d := race.grid[me]
+	var compact := view.x<690
+	var t := race.tick*Race.DT
+	_flurries(d)
+	_box(Rect2(15,15,198,77),INK,18)
+	_text(MEDALS[d.rank-1],Vector2(15,69),40,YELLOW,95)
+	_text("LAP  %d / 3" % [d.lap+1],Vector2(111,48),19)
+	_text("%02d:%05.2f"%[maxi(0,int(t)/60),fposmod(maxf(0,t),60)],Vector2(111,75),16,MINT)
+	_map(d)
+	var y := view.y-55
+	var center := view.x*.5
+	var fill := clampf(maxf(d.boost/1.8,d.drift/1.6),0,1)
+	if compact:
+		_box(Rect2(center-40,y-37,75,69),INK)
+		_text(str(roundi(d.speed*3.6)),Vector2(center-40,y-8),23,YELLOW,75)
+		_text("km/h",Vector2(center-40,y+15),15,WHITE,75)
+		_box(Rect2(center-30,y+21,55*fill,6),MINT,3)
+	else:
+		_box(Rect2(center-85,y,170,40),INK)
+		_text("%d km/h"%roundi(d.speed*3.6),Vector2(center-84,y+27),19,WHITE,107)
+		for i in 5:
+			_box(Rect2(center+20+i*11,y+10,8,21),YELLOW if i<fill*5 else NAVY,3)
+		_text("Up for gas   •   Down to brake" if pad else ("W   Gas     S   Brake     Space   Drift" if not touch else "Hold a turn + drift"),Vector2(19,y+27 if not touch else y-61),16,WHITE,-1,6)
+	var gas := "RT" if pad else "W"
+	var note := ""
+	if d.finish>0:
+		note = "Finished!   "+MEDALS[d.rank-1]
+	elif t < 0:
+		var num := ceili(-t)
+		note = ("Hold "+gas+" on 1 for a boost!") if not touch else "Hold GAS on 1 for a boost!"
+		var radius := 51.0+7*fposmod(-t,1)
+		draw_circle(Vector2(center,view.y*.36),radius+4,INK)
+		draw_circle(Vector2(center,view.y*.36),radius,YELLOW)
+		_text(str(num),Vector2(0,view.y*.36+26),75,INK,view.x)
+	elif t<.78:
+		_text("GO!",Vector2(0,view.y*.4),68,YELLOW,view.x,14)
+	elif race.delivery.m-d.meters>5 and race.delivery.m-d.meters<81:
+		note = "Catch the winged gift!"
+	elif d.flash>0:
+		note = d.note
+	elif fposmod(d.meters,race.course.length_m)<95:
+		note = INTRO[race.events[d.lap]]
+	if note:
+		var notice_y := (192.0 if compact else 76.0)
+		if t<0: notice_y = view.y*.36-74
+		_text(note, Vector2(0,notice_y),23,YELLOW,view.x,9)
+	if d.finish>0:
+		_text("Waiting for the pack   •   %d / 5" % race.order.filter(func(row): return row.finish>0).size(),Vector2(0,view.y*.83),20,WHITE,view.x,6)
+	var item: String = Race.ITEMS[d.item] if d.item else "Gift"
+	var hint := "" if touch else ("X   " if pad else "E   ")
+	if touch:
+		for i in 2:
+			var id := "left" if i==0 else "right"
+			_button(id,Rect2(12+84*i,y-46,78,86),"‹" if i==0 else "›",id in fingers.values(),46)
+		_button("drift",Rect2(view.x-102,y-46,90,86),"Drift",d.slide,20)
+		_button("gas",Rect2(view.x-185,y-46,76,86),"Gas","gas" in fingers.values(),19)
+		_button("item",Rect2(view.x-171,y-109,159,55),item,d.item>0,18)
+	else:
+		_button("item",Rect2(view.x-190,y-23,171,62),hint+item,d.item>0,20)
+	_button("exit",Rect2(15,103,89,39),"B   Exit" if pad else "Exit",false,15)
+	_button("music",Rect2(112,103,101,39),"Music off" if muted else "Music on",false,15)
+	if quit_prompt:
+		boxes.clear()
+		_box(Rect2(center-191,view.y*.5-81,382,172),INK)
+		_text("Leave this race?",Vector2(0,view.y*.5-26),27,WHITE,view.x)
+		_button("resume",Rect2(center-170,view.y*.5+7,162,55),"Keep racing",choice==0)
+		_button("leave",Rect2(center+8,view.y*.5+7,162,55),"Leave",choice==1)
+
+func _flurries(d: Race.Driver) -> void:
+	# Quiet in the central driving area. Boost turns the flakes into streaks.
+	var fast := d.boost>0 and d.finish<=0
+	for i in 30:
+		var t := fposmod(i*.613+seconds*(1.53 if fast else .42),1.0)
+		var ray := Vector2.RIGHT.rotated(i*2.39996)*view
+		var at := view*.5+ray*(.29+.42*t)
+		if fast:
+			draw_line(at,at+ray*(.024+.067*t),Color(WHITE,.52*t),2.2)
+		else:
+			draw_circle(at,1.0+1.9*t,Color(WHITE,.8*t))

@@ -55,8 +55,9 @@ import {createPaintballRewards} from './paintball_rewards_preview.mjs';
 import {createMakerBarn} from './maker_barn.mjs';
 import {createPlayground} from './playground_preview.mjs';
 import {createBankElevator} from './bank_elevator.mjs';
-const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','airfield','skyhill']);
-const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',skatepark:'At the skate park',airfield:'At the airfield',skyhill:'At Skyhill Park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
+import {createRally} from './snowbell.mjs';
+const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','airfield','snowbell','skyhill']);
+const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',skatepark:'At the skate park',airfield:'At the airfield',snowbell:'On Snowbell Island',skyhill:'At Skyhill Park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
 function sameCode(a,b){return typeof a==='string'&&/^[0-9a-f]{12}$/i.test(a)&&timingSafeEqual(Buffer.from(a.toUpperCase()),Buffer.from(b));}
 function cleanAlias(value){return (typeof value==='string'?value.slice(0,32).replace(/[^a-z0-9 _-]/gi,'').trim().slice(0,18):'')||'Player';}
@@ -237,6 +238,10 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const makerBarn=createMakerBarn();
  const playground=createPlayground({admitted});
  const bankElevator=createBankElevator();
+ const rally=createRally({
+  send, present:p=>peers.has(p.ws)&&!!p.profile,
+  describe:p=>({alias:p.profile.username,character:accounts?character(p.profile):'male-a',...(accounts?wearing(p.profile):{})})
+ });
  const paintballRewards=accounts?createPaintballRewards(accounts):null;
  const homeVisits=accounts&&enableHomeVisits===true?createHomeVisits({store:accounts,admitted,send:(p,m)=>send(p.ws,m),furnitureCatalog:(await load('public/furniture-catalog.js')).furnitureCatalog,character,homePetSpecies:p=>p?pets.homePetSpecies(p):[]}):null;
  // Explicit local-only opt-in. An absent or unhealthy worker keeps the arena on its solo route.
@@ -643,6 +648,10 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     send(ws,{type:'progress',action,ok:!error,...progress(p,now),...(error?{error}:{})});
     return;
    }
+   if(m.type==='rally'){
+    rally.handle(p,m);
+    return;
+   }
    if(m.type==='woods'){
     wheel.interact(p,m.index,now);
     return;
@@ -676,6 +685,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(!cityHallPoseAllowed(p,pose,now,!!accounts))return;
     camping.move(p,pose,now);
     if(p.zone==='woods'&&pose.zone!=='woods')wheel.leave(p);
+    if(p.zone==='snowbell'&&pose.zone!=='snowbell')rally.leave(p);
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
     trackHideDoor(p,pose,now);
     homeVisits?.moved(p,pose,now);
@@ -710,10 +720,12 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   }
   world();
  },90);
+ const rallyTick=setInterval(()=>rally.tick(Date.now()),50);
  const vehicleTick=vehicleWorld?setInterval(()=>vehicleWorld.tick(Date.now(),0.05),50):null;
  const voiceTick=voiceConfig&&accounts?setInterval(()=>voice.tick(peers.values()),1000):null;
  const heartbeat=setInterval(()=>{for(const p of peers.values()){if(!p.alive||!admitted(p)&&Date.now()-p.seen>7000){p.ws.terminate();continue;}p.alive=false;p.ws.ping();}},4000);
  async function close(){
+  clearInterval(rallyTick);
   clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);clearInterval(voiceTick);
   hockey.close();worker?.close();
   for(const p of peers.values()){voice.leave(p);clearVehicle(p);p.ws.terminate();}
