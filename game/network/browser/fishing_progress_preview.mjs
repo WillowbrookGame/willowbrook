@@ -38,17 +38,36 @@ const yes=(text,extra={})=>({ok:true,text,...extra});
 const no=text=>({ok:false,text});
 const dealer=p=>Math.abs(p.x+19)<=3.5&&p.z<30.12&&Math.hypot(p.x+19,p.z-32.65)<=7&&p.grounded&&Math.abs(p.y)<1.25;
 const empty=()=>({inventory:[],sales:[],catches:[],discovered:[]});
+const knownType=t=>typeof t==='string'&&species.has(t);
+const fishRow=r=>id24(r?.id)&&knownType(r.type);
+const catchReceipt=r=>fishRow(r)&&id24(r.castId)&&rid(r.requestId);
+const saleReceipt=r=>id24(r?.quoteId)&&Number.isSafeInteger(r.count)&&r.count>=1&&r.count<=maxBag&&Number.isSafeInteger(r.total)&&r.total>=1&&r.total<=maxBag*50;
+const needsRecovery='Your fishing save needs recovery. You can keep playing; your saved fish and Stars were not changed.';
 export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(0x100000000)/0x100000000,id=()=>randomBytes(12).toString('hex')}={}){
  const fish=new Map(), lines=new Map();
  let refresh=clock(), last=clock();
  function saved(profile){
-  const s=profile.previewFishing;
+  const s=profile?.previewFishing;
   if(s===undefined)return empty();
-  const discoveredOk=s.discovered===undefined||(Array.isArray(s.discovered)&&s.discovered.length<=catalog.length&&s.discovered.every(t=>typeof t==='string'&&species.has(t)));
-  if(!s||!Array.isArray(s.inventory)||s.inventory.length>maxBag||!Array.isArray(s.sales)||!Array.isArray(s.catches)||!discoveredOk||s.inventory.some(r=>!id24(r?.id)||!species.has(r.type))||new Set(s.inventory.map(r=>r.id)).size!==s.inventory.length)throw Error('Invalid fishing save');
+  if(!s||!Array.isArray(s.inventory)||s.inventory.length>maxBag||!s.inventory.every(fishRow)||
+   new Set(s.inventory.map(r=>r.id)).size!==s.inventory.length||
+   !Array.isArray(s.sales)||s.sales.length>100||!s.sales.every(saleReceipt)||
+   !Array.isArray(s.catches)||s.catches.length>64||!s.catches.every(catchReceipt)||
+   (s.discovered!==undefined&&(!Array.isArray(s.discovered)||s.discovered.length>catalog.length||!s.discovered.every(knownType))))return null;
   return s;
  }
  const item=r=>{const f=species.get(r.type);return {id:r.id,type:r.type,name:f.name,value:f.value};};
+ // Display only recognized entries while keeping the complete original record
+ // untouched. A bad fishing record must not stop login or any other activity.
+ function readOnlyPreview(profile){
+  const raw=profile?.previewFishing;
+  const inventory=new Map();
+  for(const r of Array.isArray(raw?.inventory)?raw.inventory.slice(0,maxBag):[]){
+   if(fishRow(r)&&!inventory.has(r.id))inventory.set(r.id,item(r));
+  }
+  const discovered=Array.isArray(raw?.discovered)?[...new Set(raw.discovered.slice(0,catalog.length).filter(knownType))]:[];
+  return {equipped:false,cast:null,inventory:[...inventory.values()],discovered,saveUnavailable:true};
+ }
  function save(profile,old,next,nextStars){
   const previous=profile.previewFishing, stars=profile.stars;
   profile.previewFishing=next;profile.stars=nextStars;
@@ -100,7 +119,7 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
   return [...fish.values()].map(({id,x,z,size,owner,headingX,headingZ})=>({id,x,z,size,reserved:!!owner,headingX,headingZ}));
  }
  const visual=p=>({equipped:p.fishingEquipped===true,cast:lines.get(p)?.visual??null});
- const snapshot=p=>{const s=saved(p.profile);return {...visual(p),inventory:s.inventory.map(item),discovered:Array.isArray(s.discovered)?[...s.discovered]:[]};};
+ const snapshot=p=>{const s=saved(p.profile);return s?{...visual(p),inventory:s.inventory.map(item),discovered:s.discovered?[...s.discovered]:[]}:readOnlyPreview(p.profile);};
  function clearLine(p,putAway=false){
   const l=lines.get(p);lines.delete(p);
   const f=l&&fish.get(l.visual.fishId);if(f?.owner===p){fish.delete(f.id);if(fish.size<2)refresh=Math.min(refresh,clock()+7000+Math.floor(random()*4001));}
@@ -123,6 +142,7 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
   if(!Object.hasOwn(allowed,op)||!rid(m.requestId)||Object.keys(m).some(k=>!['type','action','operation','requestId',...allowed[op]].includes(k)))return no('Choose a supported fishing action.');
   if(op==='reel'&&Object.hasOwn(m,'held')&&typeof m.held!=='boolean')return no('Use a valid reel input.');
   const old=saved(p.profile);
+  if(!old){clearLine(p,true);return no(needsRecovery);}
   if(op==='sell'&&id24(m.quoteId)){
    const sold=old.sales.find(r=>r.quoteId===m.quoteId);
    if(sold)return yes('That fish sale was already saved.',{sold});
