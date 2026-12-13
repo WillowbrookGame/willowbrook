@@ -44,6 +44,8 @@ jobs:
           node game/network/browser/test-fishing-save-recovery.mjs
       - name: Progress save integrity
         run: node game/network/browser/test-progress-save-integrity.mjs
+      - name: Paintball reconnect grace
+        run: node game/network/browser/test-paintball-match-reconnect.mjs
       - name: Park mowing wallet
         run: node game/network/browser/test_park_mowing_websocket.mjs
       - name: Town playground client/server ride timing
