@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,rm,rmdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -146,7 +146,37 @@ try{
  assert.equal((await driver.action('recall',{destination:'home'})).ok,true);
  assert.equal((await driver.action('enter',{car,seat:'driver'})).ok,true);
  await driver.get(m=>m.type==='world'&&m.zone==='neighborhood'&&m.vehicles?.parkHome===true);
- assert.equal((await driver.action('park')).ok,true);
+ // Move off the exact pad so a failed park cannot silently teleport the car.
+ const pullingOut=driver.mark();
+ for(let i=0;i<6;i++){driver.send({type:'vehicleInput',throttle:-1,steer:0});await wait(65);}
+ const stoppedNearHome=await driver.get(m=>m.type==='world'&&m.vehicles?.rows.some(row=>
+  row.id===car&&row.speed===0&&row.z>pad.z+.5&&row.z<pad.z+5),pullingOut);
+ // Save the off-pad position on a normal exit, then get back in. The
+ // failed write must not be confused with an already durable pad position.
+ const offPad=stoppedNearHome.vehicles.rows.find(row=>row.id===car);
+ assert.equal((await driver.action('exit')).ok,true);
+ const reentering=driver.mark();
+ assert.equal((await driver.action('enter',{car,seat:'driver'})).ok,true);
+ const before=(await driver.get(m=>m.type==='world'&&m.vehicles?.self?.car===car,reentering)).vehicles.rows.find(row=>row.id===car);
+ assert.equal(before.z,offPad.z);
+ const saved=await readFile(file,'utf8');
+ const failingWrite=file+'.tmp';
+ await mkdir(failingWrite);
+ try{
+  const failed=await driver.action('park');
+  assert.equal(failed.ok,false,failed.text);
+  assert.match(failed.text,/could not save.*parking/i);
+  assert.equal(failed.exit,undefined);
+  const after=await driver.get(m=>m.type==='world',driver.mark());
+  assert.deepEqual(after.vehicles.self,{car,seat:'driver'});
+  assert.deepEqual(after.vehicles.rows.find(row=>row.id===car),before);
+  assert.equal(after.vehicles.parkHome,true);
+  assert.equal(await readFile(file,'utf8'),saved);
+ }finally{await rmdir(failingWrite);}
+ const parked=await driver.action('park');
+ assert.equal(parked.ok,true,parked.text);
+ assert.equal(parked.text,'Parked at your home.');
+ assert.ok(parked.exit);
  await stop();
  server=await startLocalServer(options);
  const rejoined=await connect(users[14]);
@@ -155,6 +185,6 @@ try{
  assert.ok(stowed);
  assert.ok(Math.abs(stowed.x-pad.x)<.01&&Math.abs(stowed.z-pad.z)<.01);
  assert.equal(stowed.driver,null);
- console.log('PASS turnaround ring, eight connected driveways, owner-only home recall and parking after restart');
+ console.log('PASS turnaround ring, eight connected driveways, owner-only recall, failed home parking retains driver and pose, and retry persists across restart');
  console.log('PASS Town to owner block and back in the same car/seats, passenger cannot trigger, other block cannot see or enter, and both can dismount');
 }finally{await stop();await rm(dir,{recursive:true,force:true,maxRetries:4});}
