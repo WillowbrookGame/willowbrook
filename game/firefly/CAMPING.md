@@ -27,3 +27,9 @@ The group lights a shared sky show in discovery order. Each camper can finish at
 - The browser service tests cover 10,000 routes, 1,000 song sets, 1,000 wildlife deals, all 42 hiding sequences, multiplayer credit, late joins and reconnects.
 - Playtests used disposable accounts in Chrome with keyboard and emulated touch. Two campers completed the same search at different speeds and joined a rematch. A third joined through Camp. The browser font lacked diagonal arrows, so the HUD now draws a rotating compass.
 - Physical touch devices, physical controllers and live voice remain unverified. Native gamepad checks used simulated input.
+
+## Christmas integration review
+
+- The shared map used height alone to route elevated outdoor interactions to flight controls. This hid the fourth paddle and prevented zipline boarding at the treehouse. Prompts and input now check for an installed flight controller before using the shortcut.
+- The full paddle and zipline route passed with the change, along with Town launch and landing, Skyhill presence, valley free flight, indoor presence and touch controls. The Node tests also exercised the Willow Bank elevators, City Hall and a relocated standalone server.
+- The native smoke workflow includes the original Woods route, camping and Wildlight checks. Browser smoke coverage includes the camping and wildlife service. The repository's smoke workflows target main, so the Christmas checks ran locally.

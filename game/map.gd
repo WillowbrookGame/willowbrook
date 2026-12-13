@@ -782,6 +782,11 @@ func _interaction_text() -> String:
 	return ""
 
 
+func _uses_elevated_flight_controls() -> bool:
+	# Elevated paths like the Woods treehouse still need their normal interactions.
+	return town_flight != null and player.global_position.y > 2.2 and _can_use_world_controls()
+
+
 func _normal_interaction_text() -> String:
 	if flight_gear != null and (flight_gear.flying or flight_gear.falling): return ""
 	if _zone_owns_interaction(): return ""
@@ -789,7 +794,7 @@ func _normal_interaction_text() -> String:
 	if not _home_entry_message.is_empty(): return _home_entry_message
 	if zone_modal:
 		return ""
-	if not arena and not indoor and player.global_position.y > 2.2 and _can_use_world_controls():
+	if _uses_elevated_flight_controls():
 		return _zone_exit_prompt()
 	if vehicles != null and vehicles.is_driving():
 		var route := _vehicle_route_prompt()
@@ -858,7 +863,7 @@ func _interact() -> void:
 		return
 	if town_flight != null and (vehicles == null or not vehicles.is_driving()) and (playground == null or playground.ride.is_empty()) and town_flight.try_launch():
 		return
-	if not arena and not indoor and player.global_position.y > 2.2 and _can_use_world_controls():
+	if _uses_elevated_flight_controls():
 		_try_zone_exit()
 		return
 	if _interaction_text() == "Tag":
