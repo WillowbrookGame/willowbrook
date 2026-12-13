@@ -5,7 +5,7 @@ import {furniturePlacement,furnitureHasChildren} from './public/furniture-placem
 import {scavengerHunt,scavengerItem,atScavengerPoint,normalizeScavenger,createScavengerPlacements,legacyScavengerPlacements,validScavengerPlacements} from './public/scavenger-hunt.js';
 import {yardUpgrades,yardUpgradeEligible,atYardHome} from './public/yard-upgrades.js';
 import {atEmployer} from './public/employers.js';
-import {starterQuests,starterQuest,starterEligible} from './public/starter-quests.js';
+import {starterQuests,starterQuest} from './public/starter-quests.js';
 import {parcelStation,deliveryDestinations,deliveryStop,nurseryStation,nurseryTasks,atJobTask,workTaskDefinitions} from './public/job-tasks.js';
 import {garden,atGarden} from './public/garden.js';
 import {furnitureCatalog,atFurnitureShop,furnitureBounds,furnitureOverlaps} from './public/furniture-catalog.js';
@@ -369,7 +369,6 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(action==='hire'){
    if(typeof name!=='string'||!Object.hasOwn(workDefinitions,name))return 'Choose a town job';
    if(!atEmployer(position,name))return 'Talk to this workplace employer to get hired';
-   if(!starterEligible(p.starter))return 'Complete the park and garden starter activities before your first job';
    p.hasJob=true;if(!p.jobMembership.includes(name))p.jobMembership.push(name);save();return null;
   }
   if(action==='cancel'){current.name=null;current.startedAt=null;current.taskRun=null;save();return null;}

@@ -22,16 +22,6 @@ func _run() -> void:
 	if not require(current.profile != null and current.town_progress != null,"Town didn't initialize the profile/Job Board"): return
 	if not await _check_recycling_bin(): return
 	var profile: RefCounted = current.profile
-	if not _task("town",Vector3(11,0,-24)) or not _task("town",Vector3(20,0,-27)): return
-	var garden: Node3D = current.town_progress.garden
-	current.player.position = garden.STAND + Vector3.UP*.04
-	for i in 16: await physics_frame
-	if not require(current._interaction_text()=="Pick up watering can","Garden needs the watering can"): return
-	current._interact()
-	if not require(garden.carried,"The garden did not hand over the can"): return
-	if not _task("town",Vector3(18.5,0,47)) or not _task("town",Vector3(21.5,0,51)): return
-	if not require(profile.get_stars()==3 and profile.starter_eligible(),"Completing the park and garden activities didn't pay and unlock hiring"): return
-
 	if not await _door("city_hall"): return
 	if not require(is_same(current.profile,profile),"City Hall lost the persistent profile"): return
 	current.player.position = Vector3(0,.04,-2.95)
@@ -41,11 +31,21 @@ func _run() -> void:
 	var hire := _find_button(current.room.fields,"Apply for park mowing")
 	if not require(hire!=null and not hire.disabled,"Park application missing"): return
 	hire.pressed.emit()
-	if not require(profile.memberships().has("park"),"Mayor did not hire player"): return
+	if not require(profile.memberships().has("park") and profile.get_stars()==0 and not profile.starter_activities_completed(),"Mayor did not hire the fresh player for free before the optional errands"): return
 	current.room.close_modal()
 	current.go_to_town()
 	await scene_changed
 	current = current_scene
+	if not _task("town",Vector3(11,0,-24)) or not _task("town",Vector3(20,0,-27)): return
+	var garden: Node3D = current.town_progress.garden
+	current.player.position = garden.STAND + Vector3.UP*.04
+	for i in 16: await physics_frame
+	if not require(current._interaction_text()=="Pick up watering can","Garden needs the watering can"): return
+	current._interact()
+	if not require(garden.carried,"The garden did not hand over the can"): return
+	if not _task("town",Vector3(18.5,0,47)) or not _task("town",Vector3(21.5,0,51)): return
+	if not require(profile.get_stars()==3 and profile.starter_activities_completed(),"The optional park and garden activities still pay 3 Stars combined"): return
+
 	if not require(await MOWING.complete_shift(current) and profile.get_stars()==11,"Entry mowing shift should pay 8 stars"): return
 
 	if not await _door("library"): return

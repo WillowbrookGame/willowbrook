@@ -47,7 +47,7 @@ try{
  await server.close();
  const store=makeStore(file);
  const [fresh,employed]=credentials.map(u=>store.state.profiles[u.username]);
- fresh.starter.completed={park:Date.now(),garden:Date.now()};fresh.stars=60;
+ fresh.stars=60;
  employed.jobMembership=['park'];employed.hasJob=true;employed.classes.park={tier:2,paid:0};employed.stars=11;
  store.save();
  server=await startLocalServer({source,port:0,accountsDir});
@@ -69,6 +69,7 @@ try{
  assert.equal((await a.action('cityHall','enter')).ok,false,'on-foot grounded approach required');
  await a.move('town',...out);
  assert.equal((await a.action('cityHall','enter')).ok,true);
+ await a.move('private',0,0); // Actual browser sends this while the next scene binds.
  await a.move('city_hall',...CITY_HALL.counter);
  assert.equal((await hire()).ok,false,'first City Hall pose must be the lobby spawn');
  await a.move('city_hall',...CITY_HALL.spawn);
@@ -79,6 +80,8 @@ try{
  await a.move('city_hall',...CITY_HALL.counter);
  const hired=await hire();assert.equal(hired.ok,true,hired.text);
  assert.ok(hired.jobs.memberships.includes('park'));
+ assert.deepEqual(hired.jobs.completed,[]);
+ assert.equal(hired.stars,60,'Hiring neither requires errands nor spends Stars');
  const tuition=await pay();assert.equal(tuition.ok,true,tuition.text);assert.equal(tuition.stars,10);
  assert.equal((await pay()).stars,10);
  const started=await hunt();assert.equal(started.ok,true,started.text);
@@ -90,6 +93,15 @@ try{
  await a.move('city_hall',...CITY_HALL.spawn);
  await a.move('city_hall',...CITY_HALL.counter);
  assert.equal((await hire()).ok,false,'exit cleared peer admission');
+ // A private pose once inside is a real departure, not a loading placeholder.
+ await a.move('town',...out);
+ assert.equal((await a.action('cityHall','enter')).ok,true);
+ await a.move('city_hall',...CITY_HALL.spawn);
+ await a.move('city_hall',...CITY_HALL.counter);
+ await a.move('private',0,0);
+ await a.move('city_hall',...CITY_HALL.spawn);
+ await a.move('city_hall',...CITY_HALL.counter);
+ assert.equal((await hire()).ok,false,'leaving an entered hall invalidates its lease');
  const saved=makeStore(file).state.profiles[fresh.username];
  assert.deepEqual(saved.jobMembership,['park']);
  assert.equal(saved.classes.park.tier,1);

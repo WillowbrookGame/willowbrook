@@ -44,7 +44,7 @@ func run() -> void:
 	check(art != null and art.find_children("*","MeshInstance3D",true,false).size() == 6, "All six garden art groups are present")
 	check(area.get_node("Sign_CommunityGarden/Label3D1").is_visible_in_tree(), "Garden sign visible in native town")
 	check(town.player.position.distance_to(Vector3(20,.04,43)) < .35, "Preview starts at the garden entrance")
-	check(not town.profile.starter_eligible(), "Garden preview is not pre-completed")
+	check(not town.profile.starter_activities_completed(), "Garden preview is not pre-completed")
 	var space: PhysicsDirectSpaceState3D = town.get_world_3d().direct_space_state
 	for i in 2:
 		var body := area.get_node("RaisedGardenBed_%d/SolidBody" % i)
@@ -138,7 +138,7 @@ func run() -> void:
 	check(town.profile.get_stars() == before+2, "Watering the two beds awards the same two Stars")
 	var loaded := PROFILE.new(FILE)
 	check(loaded.get_stars() == before+2 and loaded.snapshot().starter.completed.has("garden"),"Watering completion and Stars reload from disk")
-	check(not loaded.starter_eligible(), "Watering alone does not remove the other starter requirement")
+	check(not loaded.starter_activities_completed(), "Watering only records the garden activity")
 	if fails == 0:
 		print("PASS Community Garden: pickup, both pours, can returns when leaving, step resumes, and two Stars persist.")
 	quit(fails)

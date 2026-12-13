@@ -54,7 +54,7 @@ func _mayor_menu(reset := true) -> void:
 	var hired: bool = _memberships(_snapshot()).has("park")
 	var guide := "The mower starts and returns at the bay on the south side of the Village Green."
 	_open_panel("mayor","Welcome to City Hall","I'm the Mayor. How can I help?",reset)
-	_label(guide if hired else "Looking for a park job? Complete the starter checklist, then apply here.")
+	_label(guide if hired else "Looking for a park job? Apply here to help mow the Village Green.")
 	if not hired:
 		_button("Apply for park mowing",func():
 			if not _near_mayor(): return

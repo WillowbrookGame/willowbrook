@@ -196,9 +196,7 @@ func change_stars(delta: int) -> bool:
 	return commit(next)
 
 
-func starter_eligible() -> bool:
-	if not _state.employed.is_empty() or not _state.memberships.is_empty():
-		return true
+func starter_activities_completed() -> bool:
 	for id in _data.starterQuests:
 		if not _state.starter.completed.has(id):
 			return false
@@ -289,8 +287,6 @@ func hire(name: String, zone: String, at: Vector3) -> Dictionary:
 		return _result(false,"Talk to the Mayor at City Hall to get hired.")
 	if not _within(zone,at,_data.employerSites[_data.jobEmployer[name]]):
 		return _result(false,"Visit the workplace employer to get hired.")
-	if not starter_eligible():
-		return _result(false,"Tidy the park and water the garden before your first job.")
 	if memberships().has(name):
 		return _result(false,"You're already hired for this job.")
 	var next := snapshot()
@@ -540,7 +536,6 @@ func advance(zone: String, at: Vector3, now: float = -1.0) -> Dictionary:
 		_add_star_reward(next,reward)
 		return _persist(next,"Shift done! +%d stars." % reward)
 	var quest: Dictionary = _data.starterQuests[id]
-	var first_time: bool = not next.starter.completed.has(id)
 	next.starter.completed[id] = t
 	next.starter.run = {}
 	var reward := 0
@@ -549,13 +544,6 @@ func advance(zone: String, at: Vector3, now: float = -1.0) -> Dictionary:
 		next.starter.rewarded[id] = t
 		_add_star_reward(next,reward)
 	var text := "Activity complete! +%d %s." % [reward,"star" if reward == 1 else "stars"] if reward else "Activity complete! Its star reward is still resting."
-	if first_time and not starter_eligible():
-		var all_done := true
-		for starter_id: String in _data.starterQuests:
-			if not next.starter.completed.has(starter_id):
-				all_done = false
-				break
-		if all_done: text += " You can now get hired!"
 	return _persist(next,text)
 
 
