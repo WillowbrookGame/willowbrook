@@ -331,7 +331,13 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     if((p.zone!=='woods'&&p.zone!=='museum')||!validId(m.key))return;
     const key=m.key,op=m.action;
     const old=book(p);
-    if(op==='state'){p.bugRev=null;return;}
+    if(op==='state'){p.bugRev=null;p.rosterRev=null;return;}
+    // Acknowledge only the list sent for this visit. Older clients never
+    // acknowledge, so they keep getting complete world snapshots.
+    if(op==='roster'){
+      if(p.gallery&&m.owner===p.gallery&&m.rev===p.sentRosterRev)p.rosterRev=m.rev;
+      return;
+    }
     if(p.bugReply?.key===key)return;
     const prior=old.receipts.find(r=>r.key===key);
     if(prior)return reply(p,key,prior.verdict,prior.item);
@@ -378,6 +384,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     if(op==='enter'&&!p.gallery&&museum.lobby.some(at=>distance(p,at)<3.)&&
       (m.owner===p.profile.id||directory().some(q=>q.id===m.owner))){
       p.gallery=m.owner;p.bugAction=null;
+      p.rosterRev=null;p.sentRosterRev=null;
       return reply(p,key,'enter');
     }
     if(op==='sneak'&&!p.gallery&&old.out){p.sneak=m.on===true;return reply(p,key,'sneak');}
@@ -443,7 +450,12 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     }
     if(p.gallery){
       const owner=p.gallery===p.profile.id?p.profile:directory().find(q=>q.id===p.gallery);
-      data.residents=residents(owner);
+      data.gardenRev=owner?.bugBook?.rev??0;
+      if(p.rosterRev===data.gardenRev)delete data.residents;
+      else {
+        data.residents=residents(owner);
+        p.sentRosterRev=data.gardenRev;
+      }
       data.visits=[];
       for(const {actor,room,op,key,start,id} of visits.values()){
         if(room===p.gallery&&now-start<museum.actions[op])

@@ -153,8 +153,28 @@ for(let i=0;i<3;i++){
   assert.equal(o.scares,i);
   lastEscape=o;
   aim(a,o,true);aim(b,o,true);
-  act(a,'sweep',{target:''});act(b,'sweep',{target:''});
-  tick(300);tick(900);tick(5300);
+  if(i===2){
+    const latecomer=camper(3);
+    aim(latecomer,o);
+    all.push(latecomer);
+    tick(180);
+    assert.equal(view(latecomer).wild.find(q=>q.id===o.id).scares,2);
+    assert.equal(view(latecomer).owned,false);
+    all.pop();
+    // The first miss spends the final leaf in the same contact window as
+    // a second player's well-aimed sweep. Only one departure may win.
+    aim(b,o);
+    act(a,'sweep',{target:''});act(b,'sweep',{target:o.id});
+  }else{
+    act(a,'sweep',{target:''});act(b,'sweep',{target:''});
+  }
+  tick(300);
+  if(i===2){
+    assert.equal(view(b).reply.verdict,'late');
+    assert.equal(b.profile.bugBook.items.length,0);
+    assert.equal(view().wild.filter(q=>!beforeEscape.has(q.id)).length,1);
+  }
+  tick(900);tick(5300);
   if(i<2){
     const q=view(b).wild.find(k=>k.id===o.id);
     assert.equal(q.scares,i+1);assert.equal(q.seed,o.seed);
@@ -196,6 +216,21 @@ assert.equal(view().reply.verdict,'limit');
 assert.equal(view(b).residents.length,4);
 assert.equal(view(b).visits[0].id,items[3].id);
 assert.equal(view(b).visits[0].op,'place');
+// A visitor must receive a full list until this room and revision are
+// acknowledged. Other clients and active gestures remain independent.
+const rosterRev=view(b).gardenRev;
+act(b,'roster',{owner:2,rev:rosterRev});
+assert.equal(view(b).residents.length,4);
+act(b,'roster',{owner:1,rev:rosterRev-1});
+assert.equal(view(b).residents.length,4);
+act(b,'roster',{owner:1,rev:rosterRev});
+assert.equal(view(b).residents,undefined);
+assert.equal(view(b).visits[0].op,'place');
+assert.equal(view().residents.length,4);
+act(b,'state');
+assert.equal(view(b).residents.length,4);
+act(b,'roster',{owner:1,rev:rosterRev});
+assert.equal(view(b).residents,undefined);
 act(b,'hand',{id:items[3].id});
 assert.equal(view(b).reply.verdict,'busy');
 tick(5500);
@@ -226,10 +261,16 @@ act(b,'portrait',{id:items[3].id});
 assert.equal(view(b).reply.verdict,'cancel');
 act(a,'portrait',{id:items[3].id});
 assert.equal(view().reply.verdict,'portrait');
+assert.notEqual(view(b).gardenRev,rosterRev);
+assert.equal(view(b).residents.length,4);
+act(b,'roster',{owner:1,rev:view(b).gardenRev});
+assert.equal(view(b).residents,undefined);
 act(b,'exit');
 assert.deepEqual(view().visits,[]);
 assert.deepEqual(view(b).doors[0].portrait,{kind:0,seed:items[3].seed});
 act(b,'enter',{owner:1});
+assert.equal(view(b).residents.length,4);
+console.log('PASS per-visit garden acknowledgements, resync and revised residents');
 // A visitor can ring the room's bell. Repeated requests do not restart it.
 act(b,'bell');
 assert.equal(view(b).reply.verdict,'cancel');

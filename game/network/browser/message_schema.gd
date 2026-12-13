@@ -43,7 +43,10 @@ static func _bugs(v: Variant) -> bool:
 	if not _whole(v.get("room"),0,2147483647) or not _whole(v.get("rev"),0,2147483647) or not _num(v.get("clock"),0,600000): return false
 	if not _rows(v.get("visits",[]),64,_garden_action): return false
 	if not _num(v.get("showMs",0),0,BUG_BOOK.data.museum.showMs): return false
-	if not _rows(v.get("residents"),int(BUG_BOOK.data.museum.capacity),_specimen) or not _text(v.get("owner",""),32): return false
+	if not _whole(v.get("gardenRev",0),0,2147483647) or not _text(v.get("owner",""),32): return false
+	if v.has("residents"):
+		if not _rows(v.residents,int(BUG_BOOK.data.museum.capacity),_specimen): return false
+	elif not v.room or not v.has("gardenRev"): return false
 	if v.has("items"):
 		var total: int=BUG_BOOK.data.species.size()
 		if not _rows(v.items,1000,_specimen) or not _rows(v.get("counts"),total,func(i): return _whole(i,0,2147483647)) or v.counts.size()!=total: return false

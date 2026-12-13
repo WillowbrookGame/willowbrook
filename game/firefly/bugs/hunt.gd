@@ -35,6 +35,8 @@ var seen := {}
 var pending := {}
 var wait := 0.
 var revision := -1
+var roster_rev := -1
+var garden_delta := 0.
 var angle := 0.
 var last_yaw := 0.
 var swish: AudioStreamPlayer
@@ -234,7 +236,15 @@ func _answer(r: Dictionary) -> void:
 
 
 func _visit(data: Dictionary) -> void:
+	# Wait for a complete list on entry, scene reload or recovery. The
+	# owner's room revision and this visitor's personal case are independent.
+	var incoming := int(data.get("gardenRev",-1))
+	if data.room and not data.has("residents") and (room!=int(data.room) or roster_rev!=incoming):
+		host._session.bug_action(_message("state"))
+		return
 	if room!=int(data.room):
+		roster_rev=-1
+		garden_delta=0.
 		if pack.layer.visible: pack.close()
 		pack.dismiss()
 		room=int(data.room)
@@ -262,6 +272,12 @@ func _visit(data: Dictionary) -> void:
 	if gallery:
 		gallery.update(data)
 		gallery.visits.sync(data.get("visits",[]),me)
+		if incoming>=0 and data.has("residents") and not native:
+			roster_rev=incoming
+			var ack := _message("roster")
+			ack.owner=room
+			ack.rev=incoming
+			host._session.bug_action(ack)
 
 
 func sync(data: Dictionary, id: int) -> void:
@@ -381,10 +397,16 @@ func peer(id: int, other: Dictionary, resting: bool, dt: float) -> void:
 	if view.active: _leaves(view,other.node.position,other.node.rotation.y)
 
 
-func _gallery_tick(dt: float,p: CharacterBody3D) -> void:
-	var eye: Vector3=p.position-ROOM.CENTRE
+# A slow display can run several physics steps before a single draw.
+# Advance the garden through the whole interval once, at most 60 times/s.
+func _process(delta: float) -> void:
+	if not gallery: return
+	gallery.frame_budget(delta)
+	if garden_delta<=0.: return
+	var dt := garden_delta
+	garden_delta=0.
+	var eye: Vector3=host.player.position-ROOM.CENTRE
 	gallery.visits.tick(host,dt)
-	p.world_walk_scale=0. if gallery.visits.local.get("op") in ["place","hand"] else 1.
 	gallery.wander(dt,eye)
 	if gallery.chime:
 		gallery.chime=false
@@ -416,7 +438,9 @@ func tick(dt: float) -> void:
 			wait=0.
 			host._session.bug_action(pending)
 	if in_museum:
-		if room: _gallery_tick(dt,host.player)
+		if room:
+			garden_delta+=dt
+			host.player.world_walk_scale=0. if gallery.visits.local.get("op") in ["place","hand"] else 1.
 		pack.tick(dt)
 		return
 	if not is_instance_valid(net) or net.rig.get_parent().get_parent()!=host.arena_avatar:

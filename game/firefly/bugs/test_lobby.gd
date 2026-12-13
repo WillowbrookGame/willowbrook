@@ -49,6 +49,19 @@ func _run() -> void:
 	check(h.items.size()==1 and h.owned and not h.out and h.wild.is_empty(),"Saved collection, no hunting in the lobby")
 	check(world.player.is_on_floor() and world._town_extra_prompt()=="","Clear arrival")
 	await photo("lobby")
+	var tags: Array[Label3D]=[]
+	for i in 2:
+		var tag := Label3D.new()
+		tag.text="Visitor "+str(i)
+		world.add_child(tag)
+		tag.global_position=world.camera.to_global(Vector3(0,0,-4.-i))
+		tags.append(tag)
+	world._visitor_names(tags)
+	check(tags[0].visible and not tags[1].visible,"Closest visitor name stays readable in a crowd")
+	tags[1].position+=world.camera.global_basis.x*2.
+	world._visitor_names(tags)
+	check(tags[0].visible and tags[1].visible,"Names return when friends walk apart")
+	for tag in tags: tag.queue_free()
 	for i in world._flowers.size():
 		var at: Vector3=world._flowers[i]
 		await place(at.x,at.z)

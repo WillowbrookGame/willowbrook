@@ -7,6 +7,7 @@ const GOLD := Color("ffbf58")
 const WOOD := Color("895054")
 const BLUE := Color("205062")
 var residents := {}
+var _roster: Array=[]
 var title: Label3D
 
 
@@ -18,6 +19,11 @@ const RULES=preload("rules.gd")
 const EXIT=Vector3(0,0,17.54)
 const ENTRANCE=Vector3(0,.07,11.5)
 const DETAIL_LIMIT=18
+const LIGHT_DETAIL=6
+var _bank := 0
+var detail_limit := DETAIL_LIMIT
+var _slow := 0.
+var _fast := 0.
 const GARDENS=["Hollow Log","Honey Garden","Pink Willow","Mushroom Grove","Reed Garden","Crystal Falls"]
 var plan: Dictionary=BUG.BOOK.data.museum
 var bell := RULES.point(plan.bell)
@@ -207,9 +213,6 @@ func build() -> void:
 
 
 func update(data: Dictionary) -> void:
-	var n: int=data.residents.size()
-	var words: String=data.owner+"   •   "+str(n)+(" resident" if n==1 else " residents")
-	if title.text!=words: ART.fit(title,words,2.4,.004)
 	var now: float=data.clock*.001
 	var offset := fposmod(now-time+300.,600.)-300.
 	if time<0 or absf(offset)>.38: time=now
@@ -217,6 +220,13 @@ func update(data: Dictionary) -> void:
 	var left: float=data.get("showMs",0)*.001
 	if left>0. and finish<=0.: chime=true
 	if left==0. or absf(left-finish)>.23: finish=left
+	# Web snapshots skip the list after acknowledgement. Solo keeps the
+	# same array until a transfer replaces it. Timing and visits still tick.
+	if not data.has("residents") or is_same(_roster,data.residents): return
+	_roster=data.residents
+	var n := _roster.size()
+	var words: String=data.owner+"   •   "+str(n)+(" resident" if n==1 else " residents")
+	if title.text!=words: ART.fit(title,words,2.4,.004)
 	# Route assignment is based only on the shared roster, in save order.
 	# Visitors with different frame rates see the same colors at the same beds.
 	var count := [0,0,0,0,0,0]
@@ -233,6 +243,7 @@ func update(data: Dictionary) -> void:
 		if not residents.has(key):
 			residents[key]={"item":item,"color":BUG.paint(item),"trim":BUG.paint(item,2),"motion":ROUTINE.new()}
 		var r: Dictionary=residents[key]
+		r.far_slot=-1
 		r.bed=bed
 		r.slot=count[bed]
 		r.motion.assign(item,bed,r.slot)
@@ -332,6 +343,22 @@ func _guide(eye: Vector3) -> void:
 	ribbon.visible_instance_count=trail+14
 
 
+# Ignore isolated loading stalls. Restoring detail needs sustained headroom,
+# so walking along the edge of a bed does not keep rebuilding the same rigs.
+func frame_budget(delta: float) -> void:
+	var sample := minf(.1,delta)
+	if detail_limit==DETAIL_LIMIT:
+		_slow=maxf(0.,_slow+(sample if delta>.031 else -sample))
+		if _slow>=.75:
+			detail_limit=LIGHT_DETAIL
+			_slow=0.
+	else:
+		_fast=maxf(0.,_fast+(sample if delta<.020 else -sample*2.))
+		if _fast>=4.:
+			detail_limit=DETAIL_LIMIT
+			_fast=0.
+
+
 func wander(dt: float, eye: Vector3) -> void:
 	time=fposmod(time+dt,600.)
 	finish=maxf(0.,finish-dt)
@@ -343,11 +370,21 @@ func wander(dt: float, eye: Vector3) -> void:
 	var close := []
 	var index := 0
 	var nuts := 0
+	_bank=1-_bank
 	shadows.visible_instance_count=residents.size()
 	for key in residents:
 		var r: Dictionary=residents[key]
-		var flyer: bool=BUG.BOOK.data.species[int(r.item.kind)].flyer
 		var motion: ROUTINE=r.motion
+		# Update alternate distant silhouettes on a slow display. Sample the
+		# absolute room clock on the next frame so the route never drifts.
+		# Acorns, performers, tracked bugs and hand visits always run live.
+		r.rest=detail_limit==LIGHT_DETAIL and index%2==_bank and r.far_slot>=0 and motion.kind!=1 \
+			and not visits.guests.has(key) and tracking!=key and (strength<=0. or r.order>=r.group_size) \
+			and eye.distance_squared_to(points[key])>144.
+		if r.rest:
+			index+=1
+			continue
+		var flyer: bool=BUG.BOOK.data.species[int(r.item.kind)].flyer
 		motion.sample(time)
 		var at := motion.point
 		if motion.kind==1 and not visits.guests.has(key) and strength<.1:
@@ -387,16 +424,23 @@ func wander(dt: float, eye: Vector3) -> void:
 		index+=1
 	acorns.visible_instance_count=nuts
 	close.sort_custom(func(a,b):return residents[a].priority<residents[b].priority)
-	if close.size()>DETAIL_LIMIT: close.resize(DETAIL_LIMIT)
+	# Keep hand visits and the finder's target in full detail even on slow displays.
+	var priority_count := visits.guests.size()+int(tracking!="" and not visits.guests.has(tracking))
+	var limit := clampi(priority_count,detail_limit,DETAIL_LIMIT)
+	if close.size()>limit: close.resize(limit)
 	for key in detail.keys():
 		if key not in close: _drop(key)
 	var far_count := 0
 	for key in residents:
 		var r: Dictionary=residents[key]
+		if r.rest and r.far_slot==far_count:
+			far_count+=3
+			continue
 		var at: Vector3=points[key]
 		var yaw: float=phases[key]
 		var flyer: bool=BUG.BOOK.data.species[int(r.item.kind)].flyer
 		if key not in close:
+			r.far_slot=far_count
 			# One draw for distant residents. Keep individual colors and a
 			# flapping silhouette instead of animating hundreds of tiny joints.
 			_dot(jewels,far_count,at,Vector3(.13,.122,.29),r.color,yaw)
@@ -407,6 +451,7 @@ func wander(dt: float, eye: Vector3) -> void:
 				_dot(jewels,far_count,at+Vector3(side,lift,0).rotated(Vector3.UP,yaw),Vector3(absf(side),.062,.19),r.trim,yaw)
 				far_count+=1
 			continue
+		r.far_slot=-1
 		if not detail.has(key):
 			var model := BUG.new()
 			add_child(model)

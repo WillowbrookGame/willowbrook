@@ -328,6 +328,42 @@ func _update_camera(delta := 0.) -> void:
 	if blend>.32: arena_avatar.show()
 
 
+# A crowd around the book or bell can put a dozen names on the same line.
+# Let the nearer name win a collision. A small bias avoids flickering on ties.
+func _visitor_names(tags: Array[Label3D]) -> void:
+	var eye := camera.global_position
+	tags.sort_custom(func(a,b):
+		var da := eye.distance_squared_to(a.global_position) * (0.91 if a.visible else 1.)
+		var db := eye.distance_squared_to(b.global_position) * (0.91 if b.visible else 1.)
+		return da<db)
+	var occupied: Array[Rect2]=[]
+	for tag in tags:
+		var at := tag.global_position
+		if camera.is_position_behind(at):
+			tag.hide()
+			continue
+		var center := camera.unproject_position(at)
+		var scale := center.distance_to(camera.unproject_position(at+camera.global_basis.x))*tag.pixel_size
+		var font := tag.font if tag.font else ThemeDB.fallback_font
+		var size := (font.get_string_size(tag.text,HORIZONTAL_ALIGNMENT_LEFT,-1,tag.font_size)+Vector2.ONE*tag.outline_size*2)*scale
+		var box := Rect2(center-size*.5,size).grow(2.)
+		tag.visible=not occupied.any(func(other: Rect2): return other.intersects(box))
+		if tag.visible: occupied.append(box)
+
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	if not _session or _session.rows.is_empty(): return
+	var tags: Array[Label3D]=[]
+	for id in _session.rows:
+		var model: Node3D=_session.visitor_model(id)
+		if model:
+			var tag := model.get_node_or_null("../VisitorName") as Label3D
+			if tag: tags.append(tag)
+	if tags.size()==1: tags[0].show()
+	elif tags.size()>1: _visitor_names(tags)
+
+
 func _tick_zone(dt: float) -> void:
 	bugs.tick(dt)
 	if bugs.room: return

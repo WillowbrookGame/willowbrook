@@ -93,6 +93,29 @@ func _run() -> void:
 	await frames(6)
 	check(room.tracking=="sample119" and room.ribbon.visible_instance_count>=14,"Guide to the last resident")
 	await photo("guide")
+	for i in 13: room.frame_budget(.095)
+	await frames(3)
+	check(room.detail_limit==ROOM.LIGHT_DETAIL and room.detail.size()<=ROOM.LIGHT_DETAIL,"Slow display reduces the rig budget")
+	check(room.detail.has("sample119") and room.detail.size()*3+room.jewels.visible_instance_count==360,"Tracked bug and all distant residents retained")
+	var resting := 0
+	for r in room.residents.values():
+		if r.rest: resting+=1
+	check(resting>0,"Distant wings alternate without dropping any silhouettes")
+	# Custom servers may allow more than the usual 16 campers.
+	for i in 23: room.visits.guests["sample"+str(i)]={"pose":null}
+	room.visits.local={"id":"sample22"}
+	room.wander(.05,ROOM.ENTRANCE)
+	check(room.detail.size()==ROOM.DETAIL_LIMIT and room.detail.has("sample22"),"Hand visit priority stays within the hard ceiling")
+	room.visits.local={}
+	room.visits.guests.clear()
+	for i in 5:
+		room.wander(.05,ROOM.ENTRANCE)
+		var slots := {}
+		for r in room.residents.values():
+			if r.far_slot>=0: slots[r.far_slot]=true
+		check(slots.size()+room.detail.size()==120,"Each distant resident has its own slot")
+	for i in 270: room.frame_budget(.016)
+	check(room.detail_limit==ROOM.DETAIL_LIMIT,"Stable frame times restore full detail")
 	h.pack._track("")
 	for i in 6:
 		var pt: Array=room.plan.gardens[i]

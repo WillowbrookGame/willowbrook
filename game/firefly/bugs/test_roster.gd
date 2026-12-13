@@ -53,6 +53,13 @@ func _check_packets() -> void:
 	packet.visits[0].id=""
 	check(SCHEMA._bugs(packet),"Accept applause")
 	packet.visits=[]
+	var brief := packet.duplicate()
+	brief.erase("residents")
+	check(not SCHEMA._bugs(brief),"Missing roster needs a revision")
+	brief.gardenRev=8
+	check(SCHEMA._bugs(brief),"Compact garden timing")
+	brief.room=0
+	check(not SCHEMA._bugs(brief),"Only garden snapshots can omit the roster")
 	packet.doors=[{"owner":2,"name":"Visitor","total":2,"portrait":{"kind":29,"seed":123}}]
 	check(SCHEMA._bugs(packet),"Visitor door portrait")
 	packet.doors[0].rank=2
