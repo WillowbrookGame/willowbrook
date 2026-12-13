@@ -6,6 +6,7 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
  const {starterQuests}=starterRules;
  const publicTowns=new Set(['town',...Object.keys(businessDefinitions)]);
  const settings={moveMaxAge:1800};
+ const retryAt=new WeakMap();
  const retiredRoute=job=>(retireNursery&&job==="nursery")||(retireStarlight&&job==="singing")||(retireSalon&&job==="salon")||(retireLibrary&&job==="library")||(retireBank&&job==="bank")||(retirePark&&job==="park");
  function position(peer,now){
   if(peer.zone==='city_hall')return atCityHallCounter(peer,now)?{x:peer.x,z:peer.z,interiorBusiness:'city_hall',interiorHome:null,carId:null}:null;
@@ -114,18 +115,22 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
  function tick(peer,now){
   const p=peer.profile,rec=active(p);
   if(!rec||!rec.run.pending||!peer.updated)return null;
+  if((retryAt.get(peer)??0)>now)return null;
+  const retry=error=>{retryAt.set(peer,now+2000);return {error};};
   const pAt=position(peer,now);
   if(!pAt)return null;
   if(!atJobTask(pAt,rec.task)){
+   const pending=rec.run.pending;
    rec.run.pending=null;
-   store.save();
+   try{store.save();}catch{rec.run.pending=pending;return retry('Could not save your progress. Nothing changed; try again.');}
    return {text:'Step paused. Return to the marker and try again.'};
   }
   if(now-rec.run.pending.beganAt<rec.task.durationMs)return null;
   const before=p.stars;
   const op=rec.kind==='starter'?store.starterTask:store.workTask;
   const error=op(p,{action:'finish',assignmentId:rec.run.id,task:rec.task.id},pAt,now);
-  if(error)return {error};
+  if(error)return retry(error);
+  retryAt.delete(peer);
   const next=active(p), earned=p.stars-before;
   let text=next?'Step complete! Next: '+next.task.label+'.':rec.kind==='starter'?'Activity complete! Its star reward is resting.':'Shift done!';
   if(earned>0)text=(rec.kind==='starter'?'Activity complete! ':'Shift done! ')+'+'+earned+' saved stars.';
@@ -133,8 +138,12 @@ export function createPreviewJobs({store,businessDefinitions,employerFor,jobTask
  }
  function creditGarden(profile){
   if(!Number.isFinite(profile.gardenLastTendedAt)||Number.isFinite(profile.starter.completed.garden))return;
+  const hadGarden=Object.hasOwn(profile.starter.completed,'garden'),previous=profile.starter.completed.garden;
   profile.starter.completed.garden=profile.gardenLastTendedAt;
-  store.save();
+  try{store.save();}catch(error){
+   if(hadGarden)profile.starter.completed.garden=previous;else delete profile.starter.completed.garden;
+   throw error;
+  }
  }
  return {snapshot,apply,tick,creditGarden};
 }

@@ -42,6 +42,8 @@ jobs:
         run: |
           node game/network/browser/test_fishing_progress_preview.mjs game/network/browser/standalone-runtime
           node game/network/browser/test-fishing-save-recovery.mjs
+      - name: Progress save integrity
+        run: node game/network/browser/test-progress-save-integrity.mjs
       - name: Park mowing wallet
         run: node game/network/browser/test_park_mowing_websocket.mjs
       - name: Town playground client/server ride timing

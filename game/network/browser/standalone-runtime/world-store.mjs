@@ -157,15 +157,42 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  }
  for(const h of state.homes)if(typeof h.paidOff!=='boolean'||(h.owner!==null&&!h.paidOff&&!Object.values(state.profiles).some(p=>p.id===h.owner&&p.mortgage?.homeId===h.id)))throw Error('Invalid housing save; preserve file and restore backup');
  state.housingVersion=state.homes.length>plots.length?2:1;
- function save(){
+ let dailyBackupWarning=false;
+ function writeState(nextState){
   if(!file)return;
-  fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=file+'.tmp';
-  fs.writeFileSync(tmp,JSON.stringify(state));if(fs.existsSync(file))fs.copyFileSync(file,file+'.bak');fs.renameSync(tmp,file);
-  // First successful save of each UTC day; never rotate the live save or .bak.
-  const directory=path.join(path.dirname(file),'backups');fs.mkdirSync(directory,{recursive:true});
-  const dated=path.join(directory,'town-'+new Date().toISOString().slice(0,10)+'.json');
-  if(!fs.existsSync(dated))fs.copyFileSync(file,dated,fs.constants.COPYFILE_EXCL);
-
+  const parent=path.dirname(file),tmp=file+'.tmp',backup=file+'.bak';
+  fs.mkdirSync(parent,{recursive:true});
+  fs.writeFileSync(tmp,JSON.stringify(nextState));
+  if(fs.existsSync(file)){
+   // Preserve the last backup if the copy itself fails.
+   fs.copyFileSync(file,backup+'.tmp');
+   fs.renameSync(backup+'.tmp',backup);
+  }
+  fs.renameSync(tmp,file);
+  // The primary file is already committed. A daily archival copy failure
+  // cannot turn a successful mutation into a failed one for the caller.
+  try{
+   const directory=path.join(parent,'backups');fs.mkdirSync(directory,{recursive:true});
+   const dated=path.join(directory,'town-'+new Date().toISOString().slice(0,10)+'.json');
+   if(!fs.existsSync(dated))fs.copyFileSync(file,dated,fs.constants.COPYFILE_EXCL);
+   dailyBackupWarning=false;
+  }catch{
+   if(!dailyBackupWarning)console.warn('Willowbrook saved progress, but the daily backup could not be written.');
+   dailyBackupWarning=true;
+  }
+ }
+ function save(){writeState(state);}
+ function draftProgress(p,fields){
+  const draft={...p};
+  for(const field of fields)draft[field]=structuredClone(p[field]);
+  return draft;
+ }
+ function publishProgress(profile,draft){
+  try{writeState({...state,profiles:{...state.profiles,[profile.username]:draft}});}
+  catch{return 'Could not save your progress. Nothing changed; try again.';}
+  // Preserve the live profile object shared by authenticated sessions.
+  Object.assign(profile,draft);
+  return null;
  }
  function yardUpgrade(p,m,position){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
@@ -286,20 +313,24 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  function logout(session){delete state.sessions[createHash('sha256').update(String(session)).digest('hex')];save();}
  function tendGarden(p,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
+  const original=p;p=draftProgress(p,["starter"]);
   if(!atGarden(position))return 'Walk to the community garden and leave your seat or vehicle first';
   if(!Number.isSafeInteger(now)||now<0)return 'Please try tending again';
   if(p.gardenLastTendedAt!==null&&now-p.gardenLastTendedAt<garden.cooldownMs)return 'Your garden is resting. Tend it again five minutes after your last visit';
-  p.gardenLastTendedAt=now;p.stars=Math.min(Number.MAX_SAFE_INTEGER,p.stars+garden.reward);save();return null;
+  p.gardenLastTendedAt=now;p.stars=Math.min(Number.MAX_SAFE_INTEGER,p.stars+garden.reward);
+  if(!Number.isFinite(p.starter.completed.garden))p.starter.completed.garden=now;
+  return publishProgress(original,p);
  }
  function activity(p,name,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
+  const original=p;p=draftProgress(p,["activityAt"]);
   if(position?.interiorHome!=null)return 'Exit your home before doing town activities';
   if(typeof name!=='string'||!Object.hasOwn(activities,name))return 'Choose a town activity';
   if(position?.interiorBusiness!=null&&position.interiorBusiness!==name)return 'Visit the correct activity';
   const [x,z]=activities[name];
   if(!position||![position.x,position.z].every(Number.isFinite)||(position.interiorBusiness!==name&&Math.hypot(position.x-x,position.z-z)>7))return 'Get closer to this activity';
   if(Number.isFinite(p.activityAt[name])&&now-p.activityAt[name]<60000)return 'This activity is resting. Try again in a minute';
-  p.activityAt[name]=now;p.stars=Math.min(Number.MAX_SAFE_INTEGER,p.stars+1);save();return null;
+  p.activityAt[name]=now;p.stars=Math.min(Number.MAX_SAFE_INTEGER,p.stars+1);return publishProgress(original,p);
  }
  function scavenger(p,m,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p||p.disabled||p.mustChangePassword)return 'Join the town first';
@@ -334,22 +365,23 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  function scavengerLeaderboard(){return Object.values(state.profiles).filter(p=>!p.disabled&&!p.mustChangePassword&&p.scavengerBest).sort((a,b)=>a.scavengerBest.durationMs-b.scavengerBest.durationMs||a.scavengerBest.finishedAt-b.scavengerBest.finishedAt||a.id-b.id).map((p,i)=>({rank:i+1,displayName:p.username,durationMs:p.scavengerBest.durationMs}));}
  function starterTask(p,m,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
+  const original=p;p=draftProgress(p,["starter","activityAt"]);
   if(!Number.isSafeInteger(now)||now<0)return 'Try this activity again';
   const st=p.starter,run=st.run;
-  if(m.action==='cancel'){if(!run||m.assignmentId!==run.id)return 'This activity is no longer active';st.run=null;save();return null;}
+  if(m.action==='cancel'){if(!run||m.assignmentId!==run.id)return 'This activity is no longer active';st.run=null;return publishProgress(original,p);}
   if(m.action==='start'){
    const q=starterQuest(m.quest);if(!q)return 'Choose a town starter activity';
    if(run)return 'Finish or cancel your current starter activity';
    if(p.work.name!==null||p.job.stage!=='none')return 'Finish or cancel your current paid job first';
    if(!atJobTask(position,q.steps[0]))return 'Walk to the activity supplies first';
-   st.run={id:randomBytes(12).toString('hex'),quest:q.id,step:0,pending:null};save();return null;
+   st.run={id:randomBytes(12).toString('hex'),quest:q.id,step:0,pending:null};return publishProgress(original,p);
   }
   if(!run||m.assignmentId!==run.id)return 'Start this activity at its supplies first';
   if(m.quest!==undefined&&m.quest!==run.quest)return 'Finish your current starter activity';
   const q=starterQuest(run.quest),task=q.steps[run.step];
   if(m.task!==task.id)return 'Follow the next activity step';
   if(!atJobTask(position,task))return 'Walk closer to the marked activity supplies';
-  if(m.action==='begin'){if(run.pending)return 'Finish the current activity step';run.pending={task:task.id,beganAt:now};save();return null;}
+  if(m.action==='begin'){if(run.pending)return 'Finish the current activity step';run.pending={task:task.id,beganAt:now};return publishProgress(original,p);}
   if(m.action!=='finish'||!run.pending||run.pending.task!==task.id)return 'Begin this activity step first';
   if(now-run.pending.beganAt<task.durationMs)return 'Keep helping for a moment';
   run.step++;run.pending=null;
@@ -359,19 +391,20 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    if(!Number.isFinite(st.completed[q.id]))st.completed[q.id]=now;
    st.run=null;
   }
-  save();return null;
+  return publishProgress(original,p);
  }
  function work(p,name,action,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
+  const original=p;p=draftProgress(p,["work","jobMembership"]);
   if(!['hire','start','complete','cancel'].includes(action))return 'Choose a workplace action';
   if(action!=='cancel'&&position?.interiorHome!=null)return 'Exit your home before visiting a workplace';
   const current=p.work;
   if(action==='hire'){
    if(typeof name!=='string'||!Object.hasOwn(workDefinitions,name))return 'Choose a town job';
    if(!atEmployer(position,name))return 'Talk to this workplace employer to get hired';
-   p.hasJob=true;if(!p.jobMembership.includes(name))p.jobMembership.push(name);save();return null;
+   p.hasJob=true;if(!p.jobMembership.includes(name))p.jobMembership.push(name);return publishProgress(original,p);
   }
-  if(action==='cancel'){current.name=null;current.startedAt=null;current.taskRun=null;save();return null;}
+  if(action==='cancel'){current.name=null;current.startedAt=null;current.taskRun=null;return publishProgress(original,p);}
   if(action==='start'){
    if(typeof name!=='string'||!Object.hasOwn(workDefinitions,name))return 'Choose a town job';
    if(!p.jobMembership.includes(name))return 'Talk to the workplace employer to get hired for this job';
@@ -396,7 +429,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    if(now-current.startedAt<definition.durationMs)return 'Keep helping until your work timer finishes';
    p.stars=Math.min(Number.MAX_SAFE_INTEGER,p.stars+workReward(name,p.classes));current.completed[name]=now;current.name=null;current.startedAt=null;
   }
-  save();return null;
+  return publishProgress(original,p);
  }
  function takeClass(p,m){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
@@ -506,30 +539,32 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  }
  function workTask(p,m,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
+  const original=p;p=draftProgress(p,["work"]);
   const name=p.work?.name,tasks=workTaskDefinitions[name]?.tasks,run=tasks?p.work.taskRun:null;
   if(retiredRoute(name))return name==="park"?"Use the mower bay for the Park shift":name==="bank"?"Use the coin counter for the Bank shift":name==="library"?"Use the return cart for the library shift":name==="salon"?"Use the chair for the salon shift":name==="singing"?"Play the performance on Starlight Stage":"Use the potting bench for the nursery shift";
   if(!m||!run||m.assignmentId!==run.id)return 'Start your shift at its work supplies first';
   const task=tasks[run.step];if(!task||m.task!==task.id)return 'Follow the next marked work task';
   if(!atJobTask(position,task))return 'Walk closer to the marked work task';
   if(!Number.isFinite(now)||now<0)return 'Try this task again';
-  if(m.action==='begin'){if(run.pending)return 'Finish this task first';run.pending={task:task.id,beganAt:now};save();return null;}
+  if(m.action==='begin'){if(run.pending)return 'Finish this task first';run.pending={task:task.id,beganAt:now};return publishProgress(original,p);}
   if(m.action!=='finish'||!run.pending||run.pending.task!==task.id)return 'Begin this work task first';
   if(now-run.pending.beganAt<task.durationMs)return 'Keep helping for a moment';
   run.step++;run.pending=null;
   if(run.step===tasks.length){p.stars=Math.min(Number.MAX_SAFE_INTEGER,p.stars+workReward(name,p.classes));p.work.completed[name]=now;p.work.name=null;p.work.startedAt=null;p.work.taskRun=null;}
-  save();return null;
+  return publishProgress(original,p);
  }
 
  function job(p,action,position,now=Date.now(),m={}){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
+  const original=p;p=draftProgress(p,["job"]);
   if(!['start','pickup','deliver','cancel'].includes(action))return 'Choose a delivery job action';
-  if(action==='cancel'){p.job.stage='none';p.job.id=null;save();return null;}
+  if(action==='cancel'){p.job.stage='none';p.job.id=null;return publishProgress(original,p);}
   if(position?.interiorHome!=null)return 'Exit your home before doing deliveries';
   if(action==='start'){
    if(!p.jobMembership.includes('delivery'))return 'Talk to the shopkeeper to get hired for delivery';
    if(p.job.stage!=='none'||p.work.name!==null||p.starter.run)return 'Finish or cancel your current work first';
    if(!atJobTask(position,parcelStation))return 'Visit the parcel station inside the store';
-   Object.assign(p.job,{stage:'pickup',id:randomBytes(12).toString('hex'),destination:null,startedAt:now,legacy:false});save();return null;
+   Object.assign(p.job,{stage:'pickup',id:randomBytes(12).toString('hex'),destination:null,startedAt:now,legacy:false});return publishProgress(original,p);
   }
   if(action==='pickup'&&p.job.stage!=='pickup')return 'Start a delivery at the store first';
   if(action==='deliver'&&p.job.stage!=='deliver')return 'Pick up your parcel at the store first';
@@ -538,12 +573,13 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!atJobTask(position,target))return action==='pickup'?'Visit the parcel station inside the store':'Walk to your marked delivery door and leave your vehicle';
   if(action==='pickup'){p.job.destination=deliveryDestinations[deliveryRandom(deliveryDestinations.length)].id;p.job.stage='deliver';}
   else{p.job.stage='none';p.job.completedAt=now;p.job.deliveries++;p.job.id=null;p.stars=Math.min(Number.MAX_SAFE_INTEGER,p.stars+workReward('delivery',p.classes));}
-  save();return null;
+  return publishProgress(original,p);
  }
  function quest(p,name,action,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
+  const original=p;p=draftProgress(p,["quest"]);
   if(!['start','step','cancel'].includes(action))return 'Choose a quest action';
-  if(action==='cancel'){p.quest.name=null;p.quest.step=0;save();return null;}
+  if(action==='cancel'){p.quest.name=null;p.quest.step=0;return publishProgress(original,p);}
   if(position?.interiorHome!=null)return 'Exit your home before doing quests';
   const q=p.quest;if(action==='step'&&name===undefined)name=q.name;
   if(typeof name!=='string'||!Object.hasOwn(questDefinitions,name))return 'Choose gardener or librarian';
@@ -557,7 +593,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(action==='start'){q.name=name;q.step=0;}
   else if(q.step<questDefinitions[name].length-1)q.step++;
   else{q.name=null;q.step=0;q.completed[name]=now;p.stars=Math.min(Number.MAX_SAFE_INTEGER,p.stars+workReward(name==='gardener'?'nursery':'library',p.classes));}
-  save();return null;
+  return publishProgress(original,p);
  }
  function petCare(p,action,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
