@@ -69,6 +69,7 @@ try{
  assert.equal((await a.action('cityHall','enter')).ok,false,'on-foot grounded approach required');
  await a.move('town',...out);
  assert.equal((await a.action('cityHall','enter')).ok,true);
+ await a.move('private',0,0); // Actual browser sends this while the next scene binds.
  await a.move('city_hall',...CITY_HALL.counter);
  assert.equal((await hire()).ok,false,'first City Hall pose must be the lobby spawn');
  await a.move('city_hall',...CITY_HALL.spawn);
@@ -92,6 +93,15 @@ try{
  await a.move('city_hall',...CITY_HALL.spawn);
  await a.move('city_hall',...CITY_HALL.counter);
  assert.equal((await hire()).ok,false,'exit cleared peer admission');
+ // A private pose once inside is a real departure, not a loading placeholder.
+ await a.move('town',...out);
+ assert.equal((await a.action('cityHall','enter')).ok,true);
+ await a.move('city_hall',...CITY_HALL.spawn);
+ await a.move('city_hall',...CITY_HALL.counter);
+ await a.move('private',0,0);
+ await a.move('city_hall',...CITY_HALL.spawn);
+ await a.move('city_hall',...CITY_HALL.counter);
+ assert.equal((await hire()).ok,false,'leaving an entered hall invalidates its lease');
  const saved=makeStore(file).state.profiles[fresh.username];
  assert.deepEqual(saved.jobMembership,['park']);
  assert.equal(saved.classes.park.tier,1);

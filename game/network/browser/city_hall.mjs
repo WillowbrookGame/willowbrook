@@ -18,6 +18,11 @@ export function cityHallCommand(p,m,now){
 
 export function cityHallPoseAllowed(p,pose,now){
  if(pose.zone!==zone){
+  // The browser emits a private placeholder while changing scenes. Ignore
+  // it only during a valid, short-lived doorway handoff; first arrival must
+  // still be at the lobby spawn, and exiting an entered hall revokes access.
+  if(pose.zone==='private'&&p.zone==='town'&&validLease(p)&&!p.hallLease.entered&&
+    now<=p.hallLease.expires&&near(p,CITY_HALL.door,CITY_HALL.entryRadius+1))return false;
   if(p.hallLease&&(p.hallLease.entered||pose.zone!=='town'||now>p.hallLease.expires||
     !near(pose,CITY_HALL.door,CITY_HALL.entryRadius+1)))p.hallLease=null;
   return true;
