@@ -304,32 +304,8 @@ func hire(name: String, zone: String, at: Vector3) -> Dictionary:
 	return _persist(next,"You're hired for %s! Visit the work supplies to start." % _job_label(name))
 
 
-func take_class(name: String, amount: int) -> Dictionary:
-	if name == "salon": return _result(false,"Styling pays one Star. No tuition is needed.")
-	if name == "nursery": return _result(false,"Potting orders pay one Star. No tuition is needed.")
-	if name == "singing": return _result(false,"Stage performances pay a fixed reward. No tuition is needed.")
-	if not _data.workDefinitions.has(name) or amount < 1:
-		return _result(false,"Choose a job class and a whole-star payment.")
-	var next := snapshot()
-	var row: Dictionary = next.classes.get(name,{"tier":0,"paid":0})
-	var tier: int = row.tier
-	if tier >= _data.classTiers.size():
-		return _result(false,"You've completed all three tiers for this job.")
-	var tier_def: Dictionary = _data.classTiers[tier]
-	var cost := int(tier_def.cost)
-	if amount > cost-int(row.get("paid",0)):
-		return _result(false,"That is more than the remaining class price.")
-	if amount > next.stars:
-		return _result(false,"Earn more stars to pay for the class.")
-	next.stars -= amount
-	row.paid = int(row.get("paid",0)) + amount
-	var message := "%d stars paid toward the %s class." % [amount,_job_label(name)]
-	if row.paid == cost:
-		row.tier += 1
-		row.paid = 0
-		message = "%s tier %d complete! This job now pays %d stars." % [_job_label(name),row.tier,int(PARK_RULES.data.rewards[row.tier]) if name=="park" else int(tier_def.reward)]
-	next.classes[name] = row
-	return _persist(next,message)
+func take_class(_name: String, _amount: int) -> Dictionary:
+	return _result(false,"Job classes have retired. Any pay raises you earned still apply.")
 
 
 func _job_label(name: String) -> String:

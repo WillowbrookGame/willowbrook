@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {plots,activities,questDefinitions} from './public/town-layout.js';
 export {plots,activities,questDefinitions};
-import {atLibraryDesk,classTiers,workReward,atVetDesk,furniturePrices,petPrice,jobBoard,workDefinitions,economy} from './public/economy.js';
+import {classTiers,workReward,atVetDesk,furniturePrices,petPrice,jobBoard,workDefinitions,economy} from './public/economy.js';
 export {classTiers,workReward,furniturePrices,petPrice,jobBoard,workDefinitions,economy};
 import {atBankTeller,bank as bankLocation,starterMortgage,homeVariants,housing,roomsForHome,interiorRoomAt} from './public/housing.js';
 import {blockSize,blockLimit,neighborhoodLotAddress,neighborhoodDoor} from './public/neighborhood-housing.js';
@@ -431,22 +431,15 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   }
   return publishProgress(original,p);
  }
- function takeClass(p,m,position){
+ function takeClass(p,m){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
-  if(!atLibraryDesk(position))return 'Visit the librarian to take a class';
-  if(!m||typeof m.name!=='string'||!Object.hasOwn(workDefinitions,m.name))return 'Choose a class';
-  if(!Number.isSafeInteger(m.amount)||m.amount<1||typeof m.requestId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId))return 'Choose a whole-star payment and a valid payment ID';
+  if(!m||typeof m.name!=='string'||!Object.hasOwn(workDefinitions,m.name)||!Number.isSafeInteger(m.amount)||m.amount<1||
+     typeof m.requestId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId))return 'Choose a valid payment receipt';
+  // Keep legacy receipts available to resolve in-flight retries, but never
+  // charge, alter a tier, or rewrite saved history for a retired course.
   const receipt=p.classReceipts.find(r=>r.requestId===m.requestId);
-  if(retiredRoute(m.name)&&m.name!=="park"&&!receipt)return "This job pays a fixed reward; the old class is retired";
-  if(receipt)return receipt.name===m.name&&receipt.amount===m.amount?null:'This payment ID was already used for another class payment';
-  const progress=p.classes[m.name],next=classTiers[progress.tier];
-  if(!next)return 'You completed every tier for this class';
-  if(m.amount>next.cost-progress.paid)return 'That payment is more than the remaining class cost';
-  if(m.amount>p.stars)return 'Earn more stars for this class payment';
-  p.stars-=m.amount;progress.paid+=m.amount;
-  p.classReceipts.push({requestId:m.requestId,name:m.name,amount:m.amount,tier:next.tier});
-  if(progress.paid===next.cost){progress.tier++;progress.paid=0;}
-  save();return null;
+  if(receipt)return receipt.name===m.name&&receipt.amount===m.amount?null:'This payment ID was already used';
+  return 'Job classes have retired. Any pay raises you earned still apply.';
  }
  function archiveMortgage(p){const loan=p.mortgage;if(loan&&loan.balance===0&&!p.mortgageHistory.some(paid=>paid.id===loan.id))p.mortgageHistory.push({id:loan.id,homeId:loan.homeId,principal:loan.principal});}
  // Opt-in store operation only. The browser does not advertise it until the
