@@ -14,6 +14,69 @@ const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","neighborhood",SKYHILL.ZONE,"private"]
 
 
+const CAMP_SITES = preload("res://game/network/browser/camp_sites.json")
+
+static func _wildlight(v: Variant) -> bool:
+	if not v is Dictionary or not v.get("open") is bool: return false
+	for key in ["current","round"]:
+		if not _whole(v.get(key),0,2147483647): return false
+	if not _whole(v.get("album"),0,4095): return false
+	if v.round==0: return true
+	if not _whole(v.get("mask"),0,7) or not _whole(v.get("team"),0,7): return false
+	if (int(v.mask)&int(v.team))!=int(v.mask): return false
+	if not _rows(v.get("spots"),3,func(i): return _whole(i,0,CAMP_SITES.data.spots.size()-1)): return false
+	if not _rows(v.get("animals"),3,func(i): return _whole(i,0,11)): return false
+	if v.animals.size()!=3 or v.spots.size()!=3: return false
+	if not v.get("paths") is Array or v.paths.size()!=3: return false
+	var families := 0
+	for i in 3:
+		families|=1<<(int(v.animals[i])>>2)
+		if not _rows(v.paths[i],4,func(n): return _whole(n,0,2)) or v.paths[i].size()<2: return false
+	return families==7
+
+
+static func _camp(v: Variant) -> bool:
+	if v is Dictionary and v.has("seek") and not _wildlight(v.seek): return false
+	if not v is Dictionary or not _num(v.get("phase"),0,1) or not v.get("open") is bool: return false
+	for key in ["current","round"]:
+		if not _whole(v.get(key),0,2147483647): return false
+	if not _whole(v.get("mask"),0,7): return false
+	var sites: Dictionary = CAMP_SITES.data
+	if not _rows(v.get("spots"),3,func(i): return _whole(i,0,sites.spots.size()-1)): return false
+	if v.spots.size() != (3 if v.round>0 else 0): return false
+	if not _rows(v.get("order"),3,func(i): return _whole(i,0,2)): return false
+	if v.round>0:
+		if not v.get("calls") is Array or v.calls.size()!=3: return false
+		if not _rows(v.get("ownOrder"),3,func(n): return _whole(n,0,2)): return false
+		var team := 0
+		for n in v.order:
+			if team&(1<<int(n)): return false
+			team|=1<<int(n)
+		var mine := 0
+		for n in v.ownOrder:
+			if mine&(1<<int(n)): return false
+			mine|=1<<int(n)
+		if mine!=int(v.mask) or (mine&team)!=mine: return false
+		for i in 3:
+			if not _rows(v.calls[i],5,func(n): return _whole(n,0,2)) or v.calls[i].size()!=3+i: return false
+	elif not v.order.is_empty() or v.mask!=0: return false
+	var f: Variant = v.get("fox")
+	if not f is Array or f.size()!=4 or not _num(f[0],-35,35) or not _num(f[1],-31,31) or not _num(f[2],-4,4) or f[3] not in ["idle","walk","run","sleep","sniff","happy","alert"]: return false
+	if not v.has("cue"): return false
+	var cue: Variant = v.cue
+	if cue!=null and (not cue is Array or cue.size()!=4 or not _whole(cue[0],1,2147483647) or cue[1] not in ["reply","pet","share","eat","song"] or not _whole(cue[2],1,2147483647) or not _whole(cue[3],0,4)): return false
+	if cue!=null and cue[1]=="reply" and cue[3]>2: return false
+	return _rows(v.get("rows"),MAX_BROWSER_CONNECTIONS,func(row):
+		if not row is Array or row.size()!=7 or not _whole(row[0],1,2147483647): return false
+		if row[1] not in ["","sit","sleep"]: return false
+		var count: int = sites.beds.size() if row[1]=="sleep" else sites.seats.size()
+		if row[1]=="":
+			if row[2]!=-1: return false
+		elif not _whole(row[2],0,count-1): return false
+		return _whole(row[3],-1,4) and row[4] is bool and _whole(row[5],0,4) and _whole(row[6],0,1)
+	)
+
+
 static func parse(packet: PackedByteArray) -> Dictionary:
 	if packet.is_empty() or packet.size() > MAX_PACKET_BYTES:
 		return {}
@@ -411,12 +474,13 @@ static func valid(message: Variant) -> bool:
 	var m: Dictionary = message
 	match m.type:
 		"welcome":
+			if m.has("campKey") and not _text(m.campKey,32): return false
 			if not _whole(m.get("id"),1,2147483647) or not _text(m.get("alias"),32) or m.alias.is_empty() or (m.has("character") and not _text(m.character,16)):
 				return false
 			if m.has("session") or m.has("progress"):
 				return _text(m.get("session"),96) and not m.session.is_empty() and _progress(m.get("progress"))
 			return true
-		"denied","airHockeyError","makerBarnError":
+		"denied","airHockeyError","makerBarnError","campError":
 			return _text(m.get("error"),250)
 		"homeVisit":
 			return _visit_reply(m)
@@ -443,6 +507,7 @@ static func valid(message: Variant) -> bool:
 			if m.has("bankElevator") and (m.get("zone") != "town" or not BANK_ELEVATOR.valid(m.bankElevator)):
 				return false
 			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
+			if m.has("camp") and (m.get("zone")!="woods" or not m.has("wheel") or not _camp(m.camp)): return false
 			if m.has("woodsComplete") and not m.woodsComplete is bool: return false
 			if m.has("wheel"):
 				var wheel: Variant = m.wheel

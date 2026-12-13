@@ -17,6 +17,7 @@ var _weather_phase := 0.0
 var _weather_received := 0
 var _weather_kind := ""
 var _woods_complete := false
+var _camp_key := ""
 
 
 func _ready() -> void:
@@ -223,7 +224,7 @@ func _process(delta: float) -> void:
 				_web_leave("Disconnected. Open Multiplayer to rejoin." if admitted else "Browser multiplayer unavailable. Check the local server and invite code.")
 			WebSocketPeer.STATE_OPEN:
 				if not _join_sent:
-					_join_sent = _send_packet({"type":"join","alias":_name,"code":_invite})
+					_join_sent = _send_packet({"type":"join","alias":_name,"code":_invite,"campKey":_camp_key})
 				_poll_browser_messages()
 		if _hello_deadline > 0 and now > _hello_deadline:
 			_web_leave("The browser server didn’t answer.")
@@ -241,6 +242,14 @@ func woods_hunt_complete() -> bool:
 	return admitted and _woods_complete
 
 
+func camp_action(action: String, index: int, round_id: int, notes: Array = []) -> void:
+	if admitted and zone=="woods":
+		_send_pose()
+		var message := {"type":"camp","action":action,"index":index,"round":round_id}
+		if action=="answer": message.notes=notes
+		_send_packet(message)
+
+
 func woods_action(index: int) -> void:
 	if admitted and zone == "woods":
 		_send_pose()
@@ -252,6 +261,7 @@ func _on_web_message(m: Dictionary) -> void:
 		"welcome":
 			if admitted or not _join_sent:
 				return
+			_camp_key = m.get("campKey","")
 			_name = String(m.get("alias","Player"))
 			_woods_complete = false
 			admitted = true
@@ -271,6 +281,8 @@ func _on_web_message(m: Dictionary) -> void:
 			_woods_complete = m.get("woodsComplete",false)
 			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
 				_bound.sync_wheel(m.wheel.slots,int(m.wheel.self),m.wheel.get("saveFailed",false))
+				if m.has("camp") and _bound.has_method("sync_camp"):
+					_bound.sync_camp(m.camp,int(m.wheel.self))
 			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone in ["town","neighborhood"] else {}
 			if m.get("zone")=="town" and zone=="town":
 				if m.has("makerBarn"): maker_barn_snapshot.emit(m.makerBarn)
@@ -302,6 +314,9 @@ func _on_web_message(m: Dictionary) -> void:
 					car_id=""
 				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
+		"campError":
+			if admitted and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("camp_notice"):
+				_bound.camp_notice(m.error)
 		"makerBarnError":
 			if admitted and zone == "town": maker_barn_error.emit(m.error)
 		"bankElevator":
