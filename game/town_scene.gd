@@ -3,10 +3,13 @@ extends "res://game/map.gd"
 
 const ARENA := "res://game/arena.tscn"
 const TOWN_LAYOUT = preload("res://game/town_layout.gd")
+const SKYHILL_LINK := preload("res://game/skyhill/town_link.gd")
 
 
 const MAKER_BARN := preload("res://game/maker_barn/workshop.gd")
 var maker_barn: MAKER_BARN
+const FLIGHT_DECK := preload("res://game/skyhill/town_flight_deck.gd")
+@onready var flight_deck: FLIGHT_DECK = $TownLayout/TownScenery/ShopsAndLots/WillowBank/BankFlightDeck
 const SKATE_TOWN := preload("res://game/skatepark/skate_town.gd")
 const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
 var skate_town: SKATE_TOWN
@@ -64,6 +67,10 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	maker_barn.name = "MakerBarn"
 	add_child(maker_barn)
 	maker_barn.setup(self,hud)
+	# Roof jump guards affect the player but not the camera sweep.
+	player.set_collision_mask_value(3, true)
+	flight_deck.setup(self, player, hud)
+	_setup_personal_flight(hud,flight_deck)
 	skate_town = SKATE_TOWN.new()
 	skate_town.name = "SkateTownQuest"
 	add_child(skate_town)
@@ -269,11 +276,15 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	if is_instance_valid(_guard_dialogue) and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		_guard_dialogue.dismiss()
 		return true
-	return false
+	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(maker_barn) and maker_barn.focused:
 		maker_barn.handle(event)
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B and flight_deck.notice.visible:
+		_route_gamepad(event)
 		get_viewport().set_input_as_handled()
 		return
 	if is_instance_valid(starlight) and starlight.open:
@@ -286,6 +297,12 @@ func _input(event: InputEvent) -> void:
 		_route_gamepad(event)
 		get_viewport().set_input_as_handled()
 		return
+	# Town's extra skating controls also claim B and Y. Let the active
+	# flight or backpack handle those buttons before the skating router.
+	var bag_button: bool = event is InputEventJoypadButton and event.button_index == JOY_BUTTON_Y
+	if (town_flight != null and town_flight.active()) or (backpack != null and (backpack.is_open() or (bag_button and not town_skating.riding))):
+		super._input(event)
+		return
 	if GAMEPAD.accepts(event, true) and not GAMEPAD.accepts(event):
 		_route_gamepad(event)
 		get_viewport().set_input_as_handled()
@@ -293,6 +310,12 @@ func _input(event: InputEvent) -> void:
 	super._input(event)
 
 func _route_gamepad(event: InputEvent) -> void:
+	if flight_deck.notice.visible:
+		_gamepad.update(event, true)
+		if event is InputEventJoypadButton and event.pressed and event.device == _gamepad.device and not _gamepad_blurred:
+			if event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
+				flight_deck.dismiss()
+		return
 	if is_instance_valid(_neighborhood_picker):
 		if event is InputEventJoypadButton and event.pressed:
 			match event.button_index:
@@ -380,6 +403,10 @@ func _update_zone_controls(blocked: bool) -> void:
 		town_skating.fit_controls(blocked)
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if flight_deck.notice.visible and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ESCAPE, KEY_E]:
+		flight_deck.dismiss()
+		get_viewport().set_input_as_handled()
+		return
 	if town_skating != null and not _world_input_blocked() and event is InputEventKey and event.pressed and not event.echo and town_skating.key(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -402,6 +429,8 @@ func _interact() -> void:
 		if town_skating.riding:
 			town_skating.toggle()
 			return
+	if backpack != null and not _world_input_blocked() and super._normal_interaction_text().is_empty() and backpack.pickup():
+		return
 	super._interact()
 
 func _zone_blocks_world() -> bool:
@@ -427,6 +456,12 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if SKYHILL_LINK.take_return(get_tree()):
+		var arrival: Marker3D = $TownLayout/SkyhillTrailhead/TownReturn
+		player.global_position = arrival.global_position
+		look_yaw = arrival.global_rotation.y
+		player.rotation.y = look_yaw
+		return
 	if get_tree().has_meta("pond_start_here"):
 		get_tree().remove_meta("pond_start_here")
 		player.position = Vector3(-16.7,.04,44.65)
@@ -467,6 +502,71 @@ func _setup_zone_player() -> void:
 		player.position = TOWN_ROUTES.ARENA_DOOR + Vector3(0,0.04,1.6)
 		look_yaw = PI
 		player.rotation.y = look_yaw
+
+func sync_bank_elevator(snapshot: Array) -> void:
+	flight_deck.sync(snapshot)
+
+func bank_elevator_denied() -> void:
+	flight_deck.denied()
+
+func network_town_flight_pose() -> Dictionary:
+	return town_flight.sample() if town_flight != null else {}
+
+func _update_camera(delta := 0.0) -> void:
+	if town_flight != null and town_flight.active() and camera != null:
+		town_flight.camera_pose(camera, delta)
+		return
+	if flight_deck != null and flight_deck.riding and camera != null:
+		flight_deck.update_ride_camera(camera)
+		return
+	super._update_camera(delta)
+
+func restore_walking_camera(yaw: float) -> void:
+	look_yaw = wrapf(yaw, -PI, PI)
+	player.rotation.y = look_yaw
+	camera_tight = false
+	_update_walking_camera(0.0, true)
+	camera.reset_physics_interpolation()
+
+func _town_room_at() -> Dictionary:
+	if player.global_position.y > 2.0 or flight_deck.on_roof(player.global_position):
+		return {}
+	return super._town_room_at()
+
+func _normal_interaction_text() -> String:
+	var existing := super._normal_interaction_text()
+	if not existing.is_empty() or backpack == null or _world_input_blocked():
+		return existing
+	return backpack.prompt()
+
+func _zone_exit_prompt() -> String:
+	var elevator := flight_deck.prompt()
+	if not elevator.is_empty():
+		return elevator
+	var launch := town_flight.prompt() if town_flight != null else ""
+	if not launch.is_empty():
+		return launch
+	var point: Marker3D = $TownLayout/SkyhillTrailhead/InteractPoint
+	var local := point.to_local(player.global_position)
+	return "Visit Skyhill Park" if absf(local.y) <= 1.1 and Vector2(local.x, local.z).length() <= 2.4 else ""
+
+func _try_zone_exit() -> bool:
+	if flight_deck.try_interact():
+		return true
+	if town_flight != null and town_flight.try_launch():
+		return true
+	if _zone_exit_prompt().is_empty():
+		return false
+	var session := get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+	var tree := get_tree()
+	changing = true
+	var result := SKYHILL_LINK.enter(tree, arena_avatar.get_meta("avatar_id", ""), arena_avatar.get_meta("style", "-----"))
+	if result != OK:
+		changing = false
+		push_error("Couldn't open Skyhill Park: %s" % error_string(result))
+	elif session != null:
+		session.suspend_zone_for(self)
+	return true
 
 
 func _try_door() -> void:

@@ -1,0 +1,458 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/skyhill/town_flight_deck.gd" id="flight_deck"]
+[ext_resource type="PackedScene" path="res://game/skyhill/art/bank-glass-elevator.glb" id="blender_cabin"]
+
+[sub_resource type="StandardMaterial3D" id="DeckWood"]
+albedo_color = Color(0.61, 0.38, 0.22, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Trim"]
+albedo_color = Color(0.11, 0.27, 0.27, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Door"]
+albedo_color = Color(0.28, 0.50, 0.48, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Gold"]
+albedo_color = Color(0.91, 0.72, 0.34, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="MeshDeckFloor"]
+material = SubResource("DeckWood")
+size = Vector3(7.84, 0.32, 8.2)
+
+[sub_resource type="BoxShape3D" id="ShapeDeckFloor"]
+size = Vector3(7.84, 0.32, 8.2)
+
+[sub_resource type="BoxMesh" id="MeshFascia"]
+material = SubResource("Trim")
+size = Vector3(7.65, 0.17, 8.25)
+
+[sub_resource type="BoxMesh" id="MeshRailWest"]
+material = SubResource("Trim")
+size = Vector3(0.16, 1.5, 8.05)
+
+[sub_resource type="BoxShape3D" id="ShapeRailWest"]
+size = Vector3(0.16, 1.5, 8.05)
+
+[sub_resource type="BoxMesh" id="MeshRailNorth"]
+material = SubResource("Trim")
+size = Vector3(7.42, 1.5, 0.16)
+
+[sub_resource type="BoxShape3D" id="ShapeRailNorth"]
+size = Vector3(7.42, 1.5, 0.16)
+
+[sub_resource type="BoxMesh" id="MeshRailSouth"]
+material = SubResource("Trim")
+size = Vector3(2.06, 1.5, 0.16)
+
+[sub_resource type="BoxMesh" id="PilotGateMesh"]
+material = SubResource("Door")
+size = Vector3(3.30, 1.5, 0.18)
+
+[sub_resource type="BoxShape3D" id="ShapeRailSouth"]
+size = Vector3(7.42, 1.5, 0.16)
+
+[sub_resource type="BoxMesh" id="MeshStreetMat"]
+material = SubResource("Gold")
+size = Vector3(1.2, 0.045, 2.4)
+
+[sub_resource type="BoxMesh" id="MeshLaunchLane"]
+material = SubResource("Door")
+size = Vector3(2.25, 0.018, 3.8)
+
+[sub_resource type="BoxMesh" id="MeshLaneStripeLeft"]
+material = SubResource("Gold")
+size = Vector3(0.09, 0.018, 3.8)
+
+[sub_resource type="BoxMesh" id="MeshLaneStripeRight"]
+material = SubResource("Gold")
+size = Vector3(0.09, 0.018, 3.8)
+
+[sub_resource type="BoxMesh" id="MeshRampCap"]
+material = SubResource("Gold")
+size = Vector3(2.25, 0.05, 0.46)
+
+[sub_resource type="BoxShape3D" id="CabinFloor"]
+size = Vector3(1.83, 0.13, 2.28)
+
+[sub_resource type="BoxShape3D" id="CabinWall"]
+size = Vector3(1.83, 2.28, 0.06)
+
+[sub_resource type="BoxShape3D" id="DoorBlock"]
+size = Vector3(0.12, 2.3, 2.25)
+
+[sub_resource type="StandardMaterial3D" id="DoorGlass"]
+transparency = 1
+albedo_color = Color(0.41, 0.78, 0.8, 0.31)
+roughness = 0.21
+
+[sub_resource type="BoxMesh" id="DoorLeaf"]
+size = Vector3(0.04, 2.15, 0.82)
+material = SubResource("DoorGlass")
+
+[sub_resource type="BoxMesh" id="DoorEdge"]
+size = Vector3(0.065, 2.2, 0.055)
+material = SubResource("Trim")
+
+[sub_resource type="BoxMesh" id="CallButton"]
+size = Vector3(0.12, 0.14, 0.14)
+material = SubResource("Gold")
+
+[sub_resource type="BoxMesh" id="MeshRailEastShort"]
+material = SubResource("Trim")
+size = Vector3(0.16, 1.5, 2.62)
+
+[sub_resource type="BoxShape3D" id="ShapeRailEastShort"]
+size = Vector3(0.16, 1.5, 2.62)
+
+[sub_resource type="BoxMesh" id="MeshRailEastLong"]
+material = SubResource("Trim")
+size = Vector3(0.16, 1.5, 3.3)
+
+[sub_resource type="BoxShape3D" id="ShapeRailEastLong"]
+size = Vector3(0.16, 1.5, 3.3)
+
+[sub_resource type="BoxMesh" id="MeshShaftA"]
+material = SubResource("Trim")
+size = Vector3(0.17, 12.3, 0.20)
+
+[sub_resource type="BoxShape3D" id="ShapeShaftA"]
+size = Vector3(0.17, 12.3, 0.20)
+
+[sub_resource type="BoxMesh" id="MeshShaftB"]
+material = SubResource("Trim")
+size = Vector3(0.17, 12.3, 0.20)
+
+[sub_resource type="BoxShape3D" id="ShapeShaftB"]
+size = Vector3(0.17, 12.3, 0.20)
+
+[sub_resource type="BoxMesh" id="MeshShaftC"]
+material = SubResource("Trim")
+size = Vector3(0.17, 12.3, 0.20)
+
+[sub_resource type="BoxShape3D" id="ShapeShaftC"]
+size = Vector3(0.17, 12.3, 0.20)
+
+[sub_resource type="BoxMesh" id="MeshShaftD"]
+material = SubResource("Trim")
+size = Vector3(0.17, 12.3, 0.20)
+
+[sub_resource type="BoxShape3D" id="ShapeShaftD"]
+size = Vector3(0.17, 12.3, 0.20)
+
+[sub_resource type="BoxMesh" id="MeshStreetPost"]
+material = SubResource("Trim")
+size = Vector3(0.30, 1.30, 0.25)
+
+[sub_resource type="BoxShape3D" id="ShapeStreetPost"]
+size = Vector3(0.30, 1.30, 0.25)
+
+[sub_resource type="BoxMesh" id="MeshRoofPost"]
+material = SubResource("Trim")
+size = Vector3(0.30, 1.30, 0.25)
+
+[sub_resource type="BoxShape3D" id="ShapeRoofPost"]
+size = Vector3(0.30, 1.30, 0.25)
+
+[sub_resource type="BoxShape3D" id="VaultSide"]
+size = Vector3(0.18, 2.0, 8.12)
+
+[sub_resource type="BoxShape3D" id="VaultFront"]
+size = Vector3(7.48, 2.0, 0.18)
+
+[sub_resource type="BoxShape3D" id="VaultEastSouth"]
+size = Vector3(0.18, 2.0, 2.62)
+
+[sub_resource type="BoxShape3D" id="VaultEastNorth"]
+size = Vector3(0.18, 2.0, 3.3)
+
+[sub_resource type="BoxShape3D" id="RoofGateShape"]
+size = Vector3(0.12, 3.6, 2.25)
+
+[node name="BankFlightDeck" type="Node3D"]
+script = ExtResource("flight_deck")
+
+[node name="DeckFloor" type="StaticBody3D" parent="."]
+position = Vector3(0, 11.925, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="DeckFloor"]
+shape = SubResource("ShapeDeckFloor")
+
+[node name="Art" type="MeshInstance3D" parent="DeckFloor"]
+mesh = SubResource("MeshDeckFloor")
+
+[node name="Fascia" type="MeshInstance3D" parent="."]
+position = Vector3(0, 11.71, 0)
+mesh = SubResource("MeshFascia")
+
+[node name="RailWest" type="StaticBody3D" parent="."]
+position = Vector3(-3.69, 12.84, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="RailWest"]
+shape = SubResource("ShapeRailWest")
+
+[node name="Art" type="MeshInstance3D" parent="RailWest"]
+mesh = SubResource("MeshRailWest")
+
+[node name="RailNorth" type="StaticBody3D" parent="."]
+position = Vector3(0, 12.84, -3.98)
+
+[node name="Collision" type="CollisionShape3D" parent="RailNorth"]
+shape = SubResource("ShapeRailNorth")
+
+[node name="Art" type="MeshInstance3D" parent="RailNorth"]
+mesh = SubResource("MeshRailNorth")
+
+[node name="RailSouth" type="StaticBody3D" parent="."]
+position = Vector3(0, 12.84, 3.98)
+
+[node name="Collision" type="CollisionShape3D" parent="RailSouth"]
+shape = SubResource("ShapeRailSouth")
+
+[node name="LeftArt" type="MeshInstance3D" parent="RailSouth"]
+visible = false
+position = Vector3(-2.68, 0, 0)
+mesh = SubResource("MeshRailSouth")
+
+[node name="RightArt" type="MeshInstance3D" parent="RailSouth"]
+visible = false
+position = Vector3(2.68, 0, 0)
+mesh = SubResource("MeshRailSouth")
+
+[node name="LaunchGate" type="MeshInstance3D" parent="."]
+visible = false
+position = Vector3(0, 12.84, 3.98)
+mesh = SubResource("PilotGateMesh")
+
+[node name="StreetMat" type="MeshInstance3D" parent="."]
+position = Vector3(5.95, 0.015, 0.26)
+mesh = SubResource("MeshStreetMat")
+
+[node name="LaunchLane" type="MeshInstance3D" parent="."]
+position = Vector3(0, 12.094, 1.95)
+mesh = SubResource("MeshLaunchLane")
+
+[node name="LaneStripeLeft" type="MeshInstance3D" parent="."]
+position = Vector3(-1.08, 12.11, 1.95)
+mesh = SubResource("MeshLaneStripeLeft")
+
+[node name="LaneStripeRight" type="MeshInstance3D" parent="."]
+position = Vector3(1.08, 12.11, 1.95)
+mesh = SubResource("MeshLaneStripeRight")
+
+[node name="RampCap" type="MeshInstance3D" parent="."]
+position = Vector3(0, 12.11, 3.55)
+mesh = SubResource("MeshRampCap")
+
+[node name="DeckSign" type="Label3D" parent="."]
+position = Vector3(-1.0, 13.26, -3.85)
+text = "WILLOW BANK  â€¢  PILOT DECK"
+font_size = 42
+pixel_size = 0.004
+modulate = Color(1, 0.91, 0.66, 1)
+outline_size = 8
+
+[node name="StreetStop" type="Marker3D" parent="."]
+position = Vector3(5.9, 0.08, 1.309)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="RoofStop" type="Marker3D" parent="."]
+position = Vector3(3.05, 12.11, 1.309)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="LaunchPoint" type="Marker3D" parent="."]
+position = Vector3(0, 12.15, 3.55)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="RailEastShort" type="StaticBody3D" parent="."]
+position = Vector3(3.69, 12.84, 2.68)
+
+[node name="Collision" type="CollisionShape3D" parent="RailEastShort"]
+shape = SubResource("ShapeRailEastShort")
+
+[node name="Art" type="MeshInstance3D" parent="RailEastShort"]
+mesh = SubResource("MeshRailEastShort")
+
+[node name="RailEastLong" type="StaticBody3D" parent="."]
+position = Vector3(3.69, 12.84, -2.38)
+
+[node name="Collision" type="CollisionShape3D" parent="RailEastLong"]
+shape = SubResource("ShapeRailEastLong")
+
+[node name="Art" type="MeshInstance3D" parent="RailEastLong"]
+mesh = SubResource("MeshRailEastLong")
+
+[node name="ShaftA" type="StaticBody3D" parent="."]
+position = Vector3(4.0, 6.15, -1.04)
+
+[node name="Collision" type="CollisionShape3D" parent="ShaftA"]
+shape = SubResource("ShapeShaftA")
+
+[node name="Art" type="MeshInstance3D" parent="ShaftA"]
+mesh = SubResource("MeshShaftA")
+
+[node name="ShaftB" type="StaticBody3D" parent="."]
+position = Vector3(4.0, 6.15, 1.56)
+
+[node name="Collision" type="CollisionShape3D" parent="ShaftB"]
+shape = SubResource("ShapeShaftB")
+
+[node name="Art" type="MeshInstance3D" parent="ShaftB"]
+mesh = SubResource("MeshShaftB")
+
+[node name="ShaftC" type="StaticBody3D" parent="."]
+position = Vector3(5.63, 6.15, -1.04)
+
+[node name="Collision" type="CollisionShape3D" parent="ShaftC"]
+shape = SubResource("ShapeShaftC")
+
+[node name="Art" type="MeshInstance3D" parent="ShaftC"]
+mesh = SubResource("MeshShaftC")
+
+[node name="ShaftD" type="StaticBody3D" parent="."]
+position = Vector3(5.63, 6.15, 1.56)
+
+[node name="Collision" type="CollisionShape3D" parent="ShaftD"]
+shape = SubResource("ShapeShaftD")
+
+[node name="Art" type="MeshInstance3D" parent="ShaftD"]
+mesh = SubResource("MeshShaftD")
+
+[node name="StreetPost" type="StaticBody3D" parent="."]
+position = Vector3(5.78, 0.66, 1.44)
+
+[node name="Collision" type="CollisionShape3D" parent="StreetPost"]
+shape = SubResource("ShapeStreetPost")
+
+[node name="Art" type="MeshInstance3D" parent="StreetPost"]
+mesh = SubResource("MeshStreetPost")
+
+[node name="RoofPost" type="StaticBody3D" parent="."]
+position = Vector3(3.17, 12.74, 1.46)
+
+[node name="Collision" type="CollisionShape3D" parent="RoofPost"]
+shape = SubResource("ShapeRoofPost")
+
+[node name="Art" type="MeshInstance3D" parent="RoofPost"]
+mesh = SubResource("MeshRoofPost")
+
+[node name="StreetButton" type="MeshInstance3D" parent="."]
+position = Vector3(5.97, 1.21, 1.44)
+mesh = SubResource("CallButton")
+
+[node name="RoofButton" type="MeshInstance3D" parent="."]
+position = Vector3(2.98, 13.30, 1.46)
+mesh = SubResource("CallButton")
+
+[node name="StreetLabel" type="Label3D" parent="."]
+position = Vector3(5.99, 1.61, 1.44)
+rotation_degrees = Vector3(0, 90, 0)
+text = "PILOT ELEVATOR"
+font_size = 38
+pixel_size = 0.004
+outline_size = 8
+
+[node name="RoofLabel" type="Label3D" parent="."]
+position = Vector3(2.95, 13.72, 1.46)
+rotation_degrees = Vector3(0, -90, 0)
+text = "STREET"
+font_size = 38
+pixel_size = 0.004
+outline_size = 8
+
+[node name="JumpGuards" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="West" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(-3.69, 14.48, 0)
+shape = SubResource("VaultSide")
+
+[node name="North" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(0, 14.48, -3.98)
+shape = SubResource("VaultFront")
+
+[node name="South" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(0, 14.48, 3.98)
+shape = SubResource("VaultFront")
+
+[node name="EastSouth" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(3.69, 14.48, 2.68)
+shape = SubResource("VaultEastSouth")
+
+[node name="EastNorth" type="CollisionShape3D" parent="JumpGuards"]
+position = Vector3(3.69, 14.48, -2.38)
+shape = SubResource("VaultEastNorth")
+
+[node name="RoofShaftGate" type="StaticBody3D" parent="."]
+position = Vector3(3.87, 13.87, 0.26)
+
+[node name="Collision" type="CollisionShape3D" parent="RoofShaftGate"]
+shape = SubResource("RoofGateShape")
+
+[node name="Cabin" type="AnimatableBody3D" parent="."]
+position = Vector3(4.8, 0.06, 0.26)
+sync_to_physics = false
+
+[node name="BlenderArt" parent="Cabin" instance=ExtResource("blender_cabin")]
+
+[node name="Floor" type="CollisionShape3D" parent="Cabin"]
+position = Vector3(0, -0.065, 0)
+shape = SubResource("CabinFloor")
+
+[node name="NorthGlass" type="CollisionShape3D" parent="Cabin"]
+position = Vector3(0, 1.14, -1.10)
+shape = SubResource("CabinWall")
+
+[node name="SouthGlass" type="CollisionShape3D" parent="Cabin"]
+position = Vector3(0, 1.14, 1.10)
+shape = SubResource("CabinWall")
+
+[node name="StreetDoor" type="Node3D" parent="Cabin"]
+position = Vector3(0.89, 0, 0)
+
+[node name="StreetDoorBlock" type="CollisionShape3D" parent="Cabin"]
+position = Vector3(0.89, 1.15, 0)
+shape = SubResource("DoorBlock")
+
+[node name="North" type="MeshInstance3D" parent="Cabin/StreetDoor"]
+position = Vector3(0, 1.13, -0.41)
+mesh = SubResource("DoorLeaf")
+
+[node name="Edge" type="MeshInstance3D" parent="Cabin/StreetDoor/North"]
+position = Vector3(0, 0, 0.37)
+mesh = SubResource("DoorEdge")
+
+[node name="South" type="MeshInstance3D" parent="Cabin/StreetDoor"]
+position = Vector3(0, 1.13, 0.41)
+mesh = SubResource("DoorLeaf")
+
+[node name="Edge" type="MeshInstance3D" parent="Cabin/StreetDoor/South"]
+position = Vector3(0, 0, -0.37)
+mesh = SubResource("DoorEdge")
+
+[node name="RoofDoor" type="Node3D" parent="Cabin"]
+position = Vector3(-0.89, 0, 0)
+
+[node name="RoofDoorBlock" type="CollisionShape3D" parent="Cabin"]
+position = Vector3(-0.89, 1.15, 0)
+shape = SubResource("DoorBlock")
+
+[node name="North" type="MeshInstance3D" parent="Cabin/RoofDoor"]
+position = Vector3(0, 1.13, -0.41)
+mesh = SubResource("DoorLeaf")
+
+[node name="Edge" type="MeshInstance3D" parent="Cabin/RoofDoor/North"]
+position = Vector3(0, 0, 0.37)
+mesh = SubResource("DoorEdge")
+
+[node name="South" type="MeshInstance3D" parent="Cabin/RoofDoor"]
+position = Vector3(0, 1.13, 0.41)
+mesh = SubResource("DoorLeaf")
+
+[node name="Edge" type="MeshInstance3D" parent="Cabin/RoofDoor/South"]
+position = Vector3(0, 0, -0.37)
+mesh = SubResource("DoorEdge")

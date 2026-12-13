@@ -76,6 +76,10 @@ func is_driving() -> bool:
 	return is_instance_valid(driven)
 
 
+func controller_panel() -> Control:
+	return overlay
+
+
 func can_travel_map() -> bool:
 	return _shared != null and vehicle_sitting() and _shared_seat == "driver" and absf(speed) <= STOP_SPEED
 

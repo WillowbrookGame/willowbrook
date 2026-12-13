@@ -5,8 +5,11 @@ signal roster_changed
 signal status_changed(message: String)
 const SCOOTER_RIDER = preload("res://game/vehicles/scooter_rider.gd")
 const AVATAR_CATALOG = preload("res://game/avatars/catalog.gd")
+const SKYHILL := preload("res://game/skyhill/presence.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const DIVER_VIEW := preload("res://game/scuba/diver_presentation.gd")
+const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
+var _bank_elevator := BANK_ELEVATOR.new()
 const HOCKEY = preload("res://game/network/hockey_match.gd")
 const PORT := 24861
 const MAX_GUESTS := 11
@@ -120,6 +123,11 @@ func set_zone_book_open(host: Node3D, open: bool) -> void:
 		_zone_menu_button.visible = not open
 
 
+func set_skyhill_controls_available(host: Node3D, available: bool) -> void:
+	if zone == SKYHILL.ZONE and _bound == host and is_instance_valid(_zone_menu_button):
+		_zone_menu_button.visible = available
+
+
 func suspend_zone_for(host: Node3D) -> void:
 	if _bound == host:
 		suspend_zone()
@@ -208,6 +216,7 @@ func leave_session(message := "Playing offline") -> void:
 	_entries.clear()
 	hockey = HOCKEY.new()
 	_set_hockey({})
+	_bank_elevator = BANK_ELEVATOR.new()
 	_pending.clear()
 	_denied.clear()
 	_hockey_requested = false
@@ -256,7 +265,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield"]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield",SKYHILL.ZONE]
 
 
 func _new_entry(alias: String) -> Dictionary:
@@ -330,15 +339,29 @@ func _join_reply(accepted: bool, assigned_name: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _pose(candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, skate: Dictionary, paddle := false) -> void:
+func _pose(candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, details: Dictionary) -> void:
+	if hosting and candidate != SKYHILL.ZONE:
+		_apply_pose(multiplayer.get_remote_sender_id(), candidate, pos, yaw, moving, grounded, details)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _skyhill_pose(pos: Vector3, yaw: float, moving: bool, grounded: bool, details: Dictionary) -> void:
 	if hosting:
-		_apply_pose(multiplayer.get_remote_sender_id(), candidate, pos, yaw, moving, grounded, skate, paddle)
+		_apply_pose(multiplayer.get_remote_sender_id(), SKYHILL.ZONE, pos, yaw, moving, grounded, details)
 
 
-func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, skate := {}, paddle := false) -> void:
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _town_glide_pose(pos: Vector3, yaw: float, appearance: Dictionary) -> void:
+	if hosting:
+		_apply_pose(multiplayer.get_remote_sender_id(), "town", pos, yaw, true, false, appearance)
+
+func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, details: Dictionary = {}) -> void:
 	if not _entries.has(id) or (not candidate.is_empty() and not _network_zone(candidate)) or not pos.is_finite() or not is_finite(yaw):
 		return
-	if absf(pos.x) > 240 or absf(pos.z) > 240 or pos.y < (-22.0 if candidate == "reef" else -10.0) or pos.y > 25:
+	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (-22.0 if candidate == "reef" else -10.0)
+	var max_y := SKYHILL.MAX_Y if candidate in ["town", SKYHILL.ZONE] else 25.0
+	var max_xz := SKYHILL.MAX_GLIDE_XZ if candidate == SKYHILL.ZONE and SKYHILL.valid_glide(details.get("glide")) else 240.0
+	if absf(pos.x) > max_xz or absf(pos.z) > max_xz or pos.y < min_y or pos.y > max_y:
 		return
 	var now := Time.get_ticks_msec()
 	var row: Dictionary = _entries[id]
@@ -346,8 +369,23 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	if row.zone == "arcade" and candidate != "arcade":
 		hockey.leave(id)
-	row.woodsPaddle = candidate == "woods" and paddle
-	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate if candidate in ["town","skatepark"] and SKATE_PRESENCE.valid(skate) else {}}, true)
+	row.woodsPaddle = candidate == "woods" and details.get("woodsPaddle",false) == true
+	var skate := {}
+	if candidate in ["town","skatepark"] and not details.has("glide"):
+		# Accept the original board-only packet as well as a dressed Town walker.
+		var board: Variant = details.get("skate", details)
+		if SKATE_PRESENCE.valid(board): skate = board
+	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
+	row.erase("appearance")
+	if candidate in ["town", SKYHILL.ZONE]:
+		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
+		if AVATAR_CATALOG.WARDROBE.valid(details.get("style")):
+			appearance.style = details.style
+		if (candidate == SKYHILL.ZONE or not grounded) and SKYHILL.valid_glide(details.get("glide")):
+			appearance.glide = details.glide
+		elif candidate == SKYHILL.ZONE and grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
+			appearance.rest = "sit"
+		row.appearance = appearance
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
@@ -356,6 +394,44 @@ func _snapshot(visible: Array, online: Array) -> void:
 		_last_snapshot = Time.get_ticks_msec()
 		_receive_local(visible, online)
 
+
+func request_bank_elevator(floor_id: int, board: bool) -> bool:
+	if not admitted or zone != "town":
+		return false
+	if hosting:
+		_run_bank_elevator(1, floor_id, board, _player.global_position, _player.is_on_floor())
+		return true
+	_bank_elevator_request.rpc_id(1, floor_id, board)
+	return true
+
+@rpc("any_peer", "call_remote", "reliable")
+func _bank_elevator_request(floor_id: int, board: bool) -> void:
+	if not hosting:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if not _entries.has(id) or _entries[id].zone != "town":
+		return
+	_run_bank_elevator(id, floor_id, board, _entries[id].position, _entries[id].grounded)
+
+func _run_bank_elevator(id: int, floor_id: int, board: bool, position: Vector3, grounded: bool) -> void:
+	var now := Time.get_ticks_msec()
+	if not grounded or not BANK_ELEVATOR.at_stop(position, floor_id, board) or not _bank_elevator.request(floor_id, board, id, now):
+		if id == 1:
+			_bank_elevator_rejected()
+		else:
+			_bank_elevator_rejected.rpc_id(id)
+	elif id == 1:
+		_bank_elevator_update(_bank_elevator.snapshot(1, now))
+
+@rpc("authority", "call_remote", "reliable")
+func _bank_elevator_rejected() -> void:
+	if admitted and zone == "town" and is_instance_valid(_bound) and _bound.has_method("bank_elevator_denied"):
+		_bound.bank_elevator_denied()
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _bank_elevator_update(snapshot: Array) -> void:
+	if admitted and zone == "town" and is_instance_valid(_bound) and _bound.has_method("sync_bank_elevator"):
+		_bound.sync_bank_elevator(snapshot)
 
 func _receive_local(visible: Array, online: Array) -> void:
 	rows.clear()
@@ -387,6 +463,7 @@ func _share(now: int) -> void:
 			"beach": place = "At the beach"
 			"reef": place = "At the reef"
 			"woods": place = "In Firefly Woods"
+			SKYHILL.ZONE: place = "At Skyhill Park"
 			"skatepark": place = "At the skate park"
 			"airfield": place = "At the airfield"
 			"arcade": place = "At the arcade"
@@ -401,12 +478,20 @@ func _share(now: int) -> void:
 			for id: int in _entries.keys():
 				var row: Dictionary = _entries[id]
 				if viewer != id and row.zone == viewer_zone:
-					visible.append({"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded,"woodsPaddle":row.get("woodsPaddle",false),"skate":row.get("skate",{})})
+					var pose := {"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded,"woodsPaddle":row.get("woodsPaddle",false),"skate":row.get("skate",{})}
+					if row.has("appearance"):
+						pose.merge(row.appearance)
+					visible.append(pose)
 		if hockey.side(viewer) >= 0:
 			if viewer == 1:
 				_set_hockey(hockey.state(viewer,_entries))
 			else:
 				_hockey_snapshot.rpc_id(viewer,hockey.state(viewer,_entries))
+		if viewer_zone == "town":
+			if viewer == 1:
+				_bank_elevator_update(_bank_elevator.snapshot(viewer, now))
+			else:
+				_bank_elevator_update.rpc_id(viewer, _bank_elevator.snapshot(viewer, now))
 		if viewer == 1:
 			_receive_local(visible, public_roster)
 		else:
@@ -430,18 +515,23 @@ func _process(delta: float) -> void:
 	if _elapsed >= PERIOD:
 		_elapsed = fmod(_elapsed, PERIOD)
 		if admitted and is_instance_valid(_player) and _player.is_inside_tree() and _network_zone(zone):
-			var p := _player.global_position
-			var motion := _presence_motion()
-			var y := motion.x
-			var walk := motion.y > .0225
-			var skate := _presence_skate()
-			# Only the carry visual crosses the network. A host never edits a guest's profile.
-			var paddle: bool = zone == "woods" and is_instance_valid(_bound) and _bound.carrying_paddle()
+			var sample := _presence_sample()
+			var details := sample if zone == SKYHILL.ZONE or sample.has("glide") else _presence_skate()
+			if zone == "town" and not sample.has("glide"):
+				var model := _player.get_node_or_null("ArenaAvatar")
+				if model != null:
+					details = {"character":model.get_meta("avatar_id"),"style":model.get_meta("style","-----"),"skate":details}
+			if zone == "woods" and is_instance_valid(_bound) and _bound.has_method("carrying_paddle"):
+				details = {"woodsPaddle":_bound.carrying_paddle()}
 			if hosting:
-				_apply_pose(1, zone, p, y, walk, _player.is_on_floor(), skate, paddle)
+				_apply_pose(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded, details)
+			elif zone == SKYHILL.ZONE:
+				_skyhill_pose.rpc_id(1, sample.position, sample.yaw, sample.moving, sample.grounded, sample)
+			elif zone == "town" and sample.has("glide"):
+				_town_glide_pose.rpc_id(1, sample.position, sample.yaw, sample)
 			else:
-				_pose.rpc_id(1, zone, p, y, walk, _player.is_on_floor(), skate, paddle)
-		elif admitted and not _network_zone(zone):
+				_pose.rpc_id(1, zone, sample.position, sample.yaw, sample.moving, sample.grounded, details)
+		elif admitted:
 			if hosting:
 				_apply_pose(1,"",Vector3.ZERO,0.0,false,true)
 			else:
@@ -454,6 +544,17 @@ func _process(delta: float) -> void:
 const PET_CATALOG = preload("res://game/pets/catalog.gd")
 const PET_ACTORS = preload("res://game/pets/actors.gd")
 const CAR_VISUAL = preload("res://game/vehicles/car_visual.gd")
+
+func _presence_sample() -> Dictionary:
+	if zone == SKYHILL.ZONE and is_instance_valid(_bound) and _bound.has_method("network_skyhill_pose"):
+		return _bound.network_skyhill_pose()
+	if zone == "town" and is_instance_valid(_bound) and _bound.has_method("network_town_flight_pose"):
+		var flight_sample: Dictionary = _bound.network_town_flight_pose()
+		if not flight_sample.is_empty():
+			return flight_sample
+	var motion := _presence_motion()
+	return {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
+
 
 func _presence_motion() -> Vector2:
 	if zone == "reef" and is_instance_valid(_bound) and _bound.has_method("network_presence_motion"):
@@ -485,24 +586,24 @@ func _draw_ghosts(delta: float) -> void:
 			_ghost_root.add_child(root)
 			root.global_position = row.position
 			root.rotation.y = row.yaw
-			var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate_player(character,AVATAR_CATALOG.Activity.LAND,style)
-			root.add_child(model)
-			model.rotation.y = PI
-			model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
-			var label := Label3D.new()
-			label.text = row.alias
-			label.position.y = 2.12
-			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			label.pixel_size = 0.0065
-			label.modulate = Color("#fff9c9")
-			root.add_child(label)
-			var animation := AVATAR_CATALOG.animator(model)
-			if zone == "reef":
-				model.rotation.y = 0.0 # Reef yaw already describes the +Z-facing avatar.
-				animation = DIVER_VIEW.fit(model)
-			_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"companion":null,"kind":""}
+			if zone == SKYHILL.ZONE:
+				var sky_label := _make_visitor_label(root, row.alias)
+				_ghosts[id] = {"node":root,"character":character,"style":style,"skyhill":SKYHILL.make_view(root, character, sky_label, style)}
+			else:
+				_make_land_or_reef_visitor(root, row, id, character, style)
 		var ghost: Node3D = _ghosts[id].node
 		var previous := ghost.global_position
+		if zone == SKYHILL.ZONE:
+			var sky_view: Dictionary = _ghosts[id].skyhill
+			var flying := SKYHILL.valid_glide(row.get("glide"))
+			var sitting: bool = row.get("rest") == "sit"
+			var snap: bool = sky_view.flying != flying or sky_view.get("sitting",false) != sitting or ghost.global_position.distance_to(row.position) > 8.0
+			var weight := 1.0 if snap else 1.0 - exp(-18.0 * delta)
+			ghost.global_position = ghost.global_position.lerp(row.position, weight)
+			ghost.rotation.y = lerp_angle(ghost.rotation.y, row.yaw, weight)
+			sky_view.sitting = sitting
+			SKYHILL.update_view(sky_view, row, delta, snap, ghost.global_position - previous)
+			continue
 		if ghost.global_position.distance_to(row.position) > 8.0:
 			ghost.global_position = row.position
 		else:
@@ -513,15 +614,16 @@ func _draw_ghosts(delta: float) -> void:
 			continue
 		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("draw_woods_peer"):
 			_bound.draw_woods_peer(_ghosts[id],row.get("woodsPaddle",false))
+		var town_gliding := zone == "town" and SKYHILL.valid_glide(row.get("glide"))
 		var remote := _ghosts[id] as Dictionary
 		if zone == "airfield" and is_instance_valid(_bound) and _bound.has_method("show_pilot") and _bound.show_pilot(remote, row.position, delta):
 			continue
 		var riding := false
 		if zone in ["town","skatepark"]:
-			var skin_state: Dictionary = row.get("skate",{}) if not row.get("vehicleSeat",false) else {}
+			var skin_state: Dictionary = row.get("skate",{}) if not town_gliding and not row.get("vehicleSeat",false) else {}
 			riding = SKATE_PRESENCE.draw(remote, skin_state, row.position, delta)
 			remote.model.visible = not riding
-		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach","neighborhood"] and not row.get("vehicleSeat",false) and not riding else ""
+		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach","neighborhood"] and not row.get("vehicleSeat",false) and not riding and not town_gliding else ""
 		if active_kind not in PET_CATALOG.SPECIES: active_kind=""
 		var view: Dictionary = _ghosts[id]
 		if active_kind!=view.kind:
@@ -535,10 +637,26 @@ func _draw_ghosts(delta: float) -> void:
 				companion.synchronize({"owned":[{"id":"other","species":active_kind}],"activeId":"other"})
 				view.companion=companion
 		if riding:
+			if view.has("town_glider"): view.town_glider.hide()
 			continue
 		var animator: AnimationPlayer = _ghosts[id].animation
 		var sitting: bool = row.get("rest") == "sit" and zone in ["bank","vet","salon","store","cafe","library"]
 		var model: Node3D = view.model
+		if zone == "town":
+			if town_gliding and not view.has("town_glider"):
+				var flyer := (load(SKYHILL.GLIDER) as PackedScene).instantiate() as Node3D
+				ghost.add_child(flyer)
+				flyer.mount_rider(character, style)
+				view.town_glider = flyer
+			if view.has("town_glider"):
+				view.town_glider.visible = town_gliding
+				var name_tag := ghost.get_node_or_null("VisitorName") as Label3D
+				if name_tag != null:
+					name_tag.position.y = 1.75 if town_gliding else 2.12
+			model.visible = not town_gliding
+			if town_gliding:
+				view.town_glider.rotation = Vector3(float(row.glide[0]),0,float(row.glide[1]))
+				continue
 		var scooter_id: String = row.get("scooterRide","") if zone=="town" else ""
 		var standing := not scooter_id.is_empty()
 		var scooter: Node3D = _bound.scooter_for_peer(scooter_id) if standing and is_instance_valid(_bound) and _bound.has_method("scooter_for_peer") else null
@@ -579,6 +697,31 @@ func _draw_ghosts(delta: float) -> void:
 				var footprint := ghost.global_position
 				footprint.y = SCOOTER_RIDER.BODY_WORLD_Y+SCOOTER_RIDER.STAND.y
 				SCOOTER_RIDER.present(model,footprint+Vector3(0,0,SCOOTER_RIDER.STAND.z).rotated(Vector3.UP,ghost.rotation.y))
+
+
+func _make_visitor_label(root: Node3D, alias: String) -> Label3D:
+	var label := Label3D.new()
+	label.name = "VisitorName"
+	label.text = alias
+	label.position.y = 2.12
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.0065
+	label.modulate = Color("#fff9c9")
+	root.add_child(label)
+	return label
+
+
+func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, character: String, style: String) -> void:
+	var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate_player(character,AVATAR_CATALOG.Activity.LAND,style)
+	root.add_child(model)
+	model.rotation.y = PI
+	model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
+	_make_visitor_label(root, row.alias)
+	var animation := AVATAR_CATALOG.animator(model)
+	if zone == "reef":
+		model.rotation.y = 0.0 # Reef yaw already describes the +Z-facing avatar.
+		animation = DIVER_VIEW.fit(model)
+	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"companion":null,"kind":""}
 
 
 func _set_status(message: String) -> void:

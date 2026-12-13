@@ -22,18 +22,20 @@ static func expanded(code: String) -> String:
 	return code.rpad(SLOT_COUNT,"-") if valid(code) else ORIGINAL + "-"
 
 
-static func apply(model: Node3D, code: String, skating: bool, diving := false) -> void:
+static func apply(model: Node3D, code: String, skating: bool, diving := false, hide_bag := false) -> void:
 	var person: int = BOOK.data.names.find(str(model.get_meta("player_look","")))
 	if person < 0: return
 	var baked: bool = person == int(BOOK.data.rigs[person])
 	if diving or not valid(code): code = ORIGINAL
-	if baked and code == ORIGINAL: return
+	if baked and code == ORIGINAL and not hide_bag: return
 	var target := model.find_child("Walker-mesh", true, false) as MeshInstance3D
 	if not target: return
 	var style := expanded(code)
 	var selections: Array[int] = []
 	for i in SLOT_COUNT:
 		selections.append(int(style[i]) if style[i] != "-" else int(BOOK.data.defaults[person][i]))
+	# Flight gear occupies the bag slot without changing the saved outfit.
+	if hide_bag: selections[3] = 0
 	var key := str([person, selections, skating, diving])
 	if not _cache.has(key):
 		if _pieces.is_empty():

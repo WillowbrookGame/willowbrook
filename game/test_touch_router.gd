@@ -1,4 +1,3 @@
-
 extends SceneTree
 const ROUTER=preload("res://game/touch_router.gd")
 const STICK=preload("res://game/movement_thumbstick.gd")
@@ -7,8 +6,9 @@ class TestPlayer extends CharacterBody3D:
 var router := ROUTER.new()
 var actions: Dictionary = {}
 func _initialize() -> void:
-	call_deferred("_run")
-func tap(index: int, point: Vector2, down: bool = true, blocked: bool = false, canceled: bool = false) -> bool:
+	_run.call_deferred()
+
+func tap(index: int, point: Vector2, down := true, blocked := false, canceled := false) -> bool:
 	var ev := InputEventScreenTouch.new()
 	ev.index=index
 	ev.position=point
@@ -101,6 +101,13 @@ func _run() -> void:
 	assert(player.touch_motion.y < -.3)
 	router.reset()
 	assert(player.touch_motion.is_zero_approx())
+	var jump_point: Vector2 = controls.Jump.position + Vector2(8,8)
+	assert(tap(4,jump_point) and router.jump_held)
+	assert(tap(5,jump_point) and router.jump_held)
+	assert(tap(5,jump_point,false) and router.jump_held)
+	assert(tap(4,jump_point,false,false,true) and not router.jump_held)
+	assert(tap(4,jump_point) and router.jump_held)
+	router.reset()
+	assert(not router.jump_held)
 	print("PASS touch ownership: Jump/E/Cast/Put Away/Multiplayer, duplicate suppression, multiple move/look fingers, cancel/modal/reset, desktop pass-through")
 	quit()
-

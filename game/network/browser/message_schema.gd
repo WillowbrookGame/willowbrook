@@ -6,10 +6,12 @@ const JOB_DATA := preload("res://game/progression/web_tasks.json")
 const MAX_PACKET_BYTES := 1048576
 const MAX_BROWSER_CONNECTIONS := 64
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
+const SKYHILL := preload("res://game/skyhill/presence.gd")
+const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","neighborhood","private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","neighborhood",SKYHILL.ZONE,"private"]
 
 
 static func parse(packet: PackedByteArray) -> Dictionary:
@@ -53,7 +55,13 @@ static func _alias_row(v: Variant) -> bool:
 
 static func _pose(v: Variant) -> bool:
 	if v is Dictionary and v.has("woodsPaddle") and (v.get("zone")!="woods" or not v.woodsPaddle is bool): return false
-	return v is Dictionary and v.get("zone") in ZONES and _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-240,240) and _num(v.get("y"),-22 if v.get("zone") == "reef" else -10,25) and _num(v.get("z"),-240,240) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
+	if not v is Dictionary or v.get("zone") not in ZONES:
+		return false
+	var skyhill: bool = v.zone == SKYHILL.ZONE
+	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
+		return false
+	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else 240.0
+	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (-22 if v.zone == "reef" else -10),SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else 25) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
@@ -311,6 +319,8 @@ static func _skate_progress(v: Variant) -> bool:
 
 static func _progress(v: Variant) -> bool:
 	if v is Dictionary and v.has("airMail") and not _whole(v.airMail,0,3): return false
+	if v is Dictionary and v.has("flightGear") and not _rows(v.flightGear,2,func(id): return id in ["hang_glider","jetpack"]):
+		return false
 	if v is Dictionary and v.has("wardrobe"):
 		var w: Variant = v.wardrobe
 		if not w is Dictionary: return false
@@ -410,6 +420,8 @@ static func valid(message: Variant) -> bool:
 			return _text(m.get("error"),250)
 		"homeVisit":
 			return _visit_reply(m)
+		"bankElevator":
+			return m.get("ok") is bool
 		"playground":
 			return m.get("ok") is bool and (not m.has("error") or _text(m.error,100))
 		"vehicleEvent":
@@ -428,6 +440,8 @@ static func valid(message: Variant) -> bool:
 		"paintballMatch": return _pb_match(m)
 		"world":
 			if m.has("makerBarn") and (m.get("zone") != "town" or not _maker_barn(m.makerBarn)): return false
+			if m.has("bankElevator") and (m.get("zone") != "town" or not BANK_ELEVATOR.valid(m.bankElevator)):
+				return false
 			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
 			if m.has("woodsComplete") and not m.woodsComplete is bool: return false
 			if m.has("wheel"):
@@ -445,6 +459,8 @@ static func valid(message: Variant) -> bool:
 		"progress":
 			if m.get("action") == "housing" and m.get("operation") == "paint":
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
+			if m.get("action") == "flightGear":
+				return m.get("ok") is bool and _text(m.get("text"),250) and m.has("flightGear") and _progress(m)
 			if m.get("action") == "characterChange":
 				var choice: Variant = m.get("characterChoice")
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and _text(m.get("text"),250) and _progress(m) and (
