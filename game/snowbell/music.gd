@@ -11,6 +11,7 @@ const THEME := [
 const BASS := [40,38,36,38,40,35,36,43]
 var bell: Array[AudioStreamPlayer] = []
 var beat: Array[AudioStreamPlayer] = []
+var tricks: Array[AudioStreamPlayer] = []
 var previous := -1
 var muted := false
 
@@ -27,6 +28,35 @@ func _ready() -> void:
 		drum.stream = _sample(i)
 		drum.volume_db = -21 if i!=2 else -27
 		beat.append(drum)
+	for ducks: bool in [false,true]:
+		var effect := AudioStreamPlayer.new()
+		add_child(effect)
+		effect.stream = _trick_sample(ducks)
+		effect.volume_db = -10
+		tricks.append(effect)
+
+func play_trick(ducks: bool) -> void:
+	tricks[int(ducks)].play()
+
+# A double squeak for the toy ducks and three quick bubble pops for gum.
+func _trick_sample(ducks: bool) -> AudioStreamWAV:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 11025
+	var samples := PackedByteArray()
+	samples.resize(11024)
+	var span := .24 if ducks else .15
+	for i in 5512:
+		var seconds := i/11025.0
+		var n := floori(seconds/span)
+		if n>=(2 if ducks else 3): break
+		var t := fmod(seconds,span)
+		var phase := TAU*((470-71*n)*t-730*t*t) if ducks else TAU*((295+100*n)*t+3100*t*t)
+		var tone := sin(phase)+.56*sin(phase*3)+.24*sin(phase*5) if ducks else sin(phase)
+		var envelope := smoothstep(0,.009,t)*exp(-t*(14 if ducks else 43))*(1-smoothstep(.7*span,span,t))
+		samples.encode_s16(i*2,roundi(17000*tone*envelope))
+	wav.data = samples
+	return wav
 
 func _sample(kind: int) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()

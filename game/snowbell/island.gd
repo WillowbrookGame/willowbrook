@@ -181,6 +181,8 @@ func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
 	_last_note = ""
 	music.previous = -1
 	race = Race.new(course,race_seed,people)
+	race.present_taken.connect(_on_present_taken)
+	race.trick_landed.connect(_on_trick_landed)
 	display.race = race
 	display.me = slot
 	art.atmosphere(race.sky)
@@ -329,12 +331,26 @@ func _play(delta: float) -> void:
 			kart.shield.hide()
 			kart.wing.hide()
 			kart.sparks.hide()
+			kart.ducks.hide()
+			kart.bubbles.hide()
 			kart.body.position = Vector3.ZERO
 			kart.body.rotation = Vector3.ZERO
 			kart.visible = kart==karts[display.me]
 		_mode("results")
 		_showcase()
 		fx.celebrate(karts[display.me].global_position+Vector3.UP)
+
+func _on_present_taken(g: Dictionary) -> void:
+	var distance: float = g.m-race.grid[display.me].meters
+	if g.claimed_by==display.me:
+		fx.chime(2)
+		fx.chime(5)
+	elif distance>=0 and distance<80:
+		fx.confetti(course.frame(g.m)*Vector3(g.x,2.9,0))
+
+func _on_trick_landed(sender: int,target: int,trick: int) -> void:
+	if display.me==sender or display.me==target:
+		music.play_trick(trick==Race.DUCKS)
 
 func _present(delta: float) -> void:
 	var d := race.grid[display.me]
@@ -364,7 +380,7 @@ func _present(delta: float) -> void:
 		return
 	_engine.pitch_scale = .86+d.speed*.049
 	var note := str(ceili(-race.tick*Race.DT)) if race.tick<=0 else (d.note if d.flash>0 else "")
-	if note!="" and note!=_last_note: fx.chime(5 if note=="0" else (1 if race.tick<0 else 3))
+	if note!="" and note!=_last_note and not d.item: fx.chime(5 if note=="0" else (1 if race.tick<0 else 3))
 	_last_note = note
 
 func _command(action: String) -> void:

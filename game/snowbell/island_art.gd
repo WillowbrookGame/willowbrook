@@ -19,6 +19,7 @@ var env: Environment
 var rng := RandomNumberGenerator.new()
 var pickups: Array[MeshInstance3D] = []
 var tokens: Array[ArrayMesh] = []
+var sticky: ArrayMesh
 var m := P.new()
 var clouds := Node3D.new()
 var courier: Node3D
@@ -332,9 +333,17 @@ func _festoons() -> void:
 		m.tri(a,b,(a+b)*.5+Vector3.DOWN*.91,[P.RED,P.MINT,P.GOLD,P.SNOW][posmod(j,4)])
 
 func _prizes() -> void:
-	m.present(Vector3.ZERO,1.43,BERRY,P.GOLD)
+	var patch := P.new()
+	for i in 7:
+		var at := Vector3(sin(i*2.4)*1.1,.055,cos(i*2.4)*.59)
+		patch.ball(at,Vector3(.8,.13,.8),Color("#ff56af"),8)
+		patch.ball(at+Vector3.UP*.14,Vector3.ONE*(.13+.11*(i%2)),Color("#ffb3df"),6)
+	sticky = patch.mesh()
+	m.present(Vector3.ZERO,1.8,BERRY,P.GOLD)
 	for side: int in [-1,1]:
-		m.ball(Vector3(.92*side,.62,0),Vector3(.12,.24,.12),P.MINT,6)
+		m.ball(Vector3(1.16*side,.8,0),Vector3(.14,.29,.14),P.MINT,6)
+	m.xf = Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3.DOWN*.93)
+	m.hoop(Vector3.ZERO,1.43,.1,P.GOLD)
 	tokens.append(m.mesh())
 	for k in 2:
 		m = P.new()
@@ -376,8 +385,15 @@ func _prizes() -> void:
 func show_gates(race: Race,d: Race.Driver) -> void:
 	var n := 0
 	var time := race.tick*Race.DT
+	for trap in race.gum:
+		if trap.m<d.meters-5 or trap.m>d.meters+104: continue
+		var blob := pickups[n]
+		blob.mesh = sticky
+		blob.transform = course.frame(trap.m).translated_local(Vector3.RIGHT*trap.x)
+		blob.show()
+		n += 1
 	var distance: float = race.delivery.m-d.meters
-	courier.visible = distance<123 and distance>0
+	courier.visible = race.delivery.claimed_by<0 and distance<123 and distance>0
 	if courier.visible:
 		# The pilot crosses the road on final approach, lets go above the
 		# chosen lane and banks up over the sea as the gift drops.
@@ -389,24 +405,24 @@ func show_gates(race: Race,d: Race.Driver) -> void:
 		prop.rotation.z = time*49
 	for i in range(d.next_gate,race.gates.size()):
 		var g := race.gates[i]
-		if g.m>d.meters+142 or g.m>=course.length_m*Race.LAPS: break
+		if g.m>d.meters+142 or g.m>=course.length_m*Race.LAPS or n>=pickups.size(): break
+		if g.claimed_by>=0: continue
 		var ref := course.frame(g.m)
 		var kind: int = g.kind
-		for x: float in (Race.LANES if kind==Race.PRESENT else [race.gate_lane(g)]):
-			if n>=pickups.size(): break
-			var node := pickups[n]
-			if node.mesh!=tokens[kind]: node.mesh = tokens[kind]
-			node.show()
-			node.transform = ref.translated_local(Vector3(x,0,0))
-			if kind in [Race.PRESENT,Race.BELL]:
-				node.translate_object_local(Vector3.UP*(1.17+.15*sin(g.phase+time*4)))
-				node.rotate_object_local(Vector3.UP,time*2.44+x)
-			elif kind==Race.BALL:
-				node.translate_object_local(Vector3.UP*1.1)
-				node.rotate_object_local(Vector3.BACK,-x)
-			elif kind==Race.AIR_MAIL:
-				node.visible = distance<=60
-				node.translate_object_local(Vector3.UP*(1.64+4*smoothstep(32,60,distance)))
-				node.rotate_object_local(Vector3.BACK,.13*sin(time*5))
-			n += 1
+		var x := race.gate_lane(g)
+		var node := pickups[n]
+		if node.mesh!=tokens[kind]: node.mesh = tokens[kind]
+		node.show()
+		node.transform = ref.translated_local(Vector3(x,0,0))
+		if kind in [Race.PRESENT,Race.BELL]:
+			node.translate_object_local(Vector3.UP*(1.17+.15*sin(g.phase+time*4)))
+			node.rotate_object_local(Vector3.UP,time*2.44+x)
+		elif kind==Race.BALL:
+			node.translate_object_local(Vector3.UP*1.1)
+			node.rotate_object_local(Vector3.BACK,-x)
+		elif kind==Race.AIR_MAIL:
+			node.visible = distance<=60
+			node.translate_object_local(Vector3.UP*(1.64+4*smoothstep(32,60,distance)))
+			node.rotate_object_local(Vector3.BACK,.13*sin(time*5))
+		n += 1
 	for i in range(n,pickups.size()): pickups[i].hide()

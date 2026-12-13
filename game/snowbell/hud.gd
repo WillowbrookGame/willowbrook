@@ -127,8 +127,8 @@ func _menu() -> void:
 			_text("Waiting for the host…",p+Vector2(23,296),18,MINT)
 	else:
 		_text("3 laps   •   5 racers   •   A surprise every lap",p+Vector2(23,115),16)
-		_text("Your kart drives forward on its own.",p+Vector2(23,149),17,SOFT)
-		_text("Steer with the stick. A drifts, X uses a gift." if pad else ("Tap to steer, drift and open gifts." if touch else "A / D steer     Space drifts     E opens gifts"),p+Vector2(23,176),16,MINT)
+		_text("Auto-drive is on. Grab a gift to get a power!",p+Vector2(23,149),16,SOFT)
+		_text("Stick steers    A drifts    X uses a gift" if pad else ("Tap to steer, drift or use a gift." if touch else "A / D steer    Space drifts    E uses a gift"),p+Vector2(23,176),16,MINT)
 		_button("solo",Rect2(p+Vector2(21,197),Vector2(345,49)),"Race solo    •    4 CPU pals",choice==0)
 		_button("friends",Rect2(p+Vector2(21,256),Vector2(345,49)),"Race with friends" if online else "Multiplayer setup",choice==1)
 	_text(message if message else ("B   Back" if pad else ("Go back" if touch else "Esc   Back")),p+Vector2(0,342),16,SOFT,387)
@@ -150,6 +150,50 @@ func _map(d: Race.Driver) -> void:
 		draw_circle(at,10 if row==d else 7,INK)
 		draw_circle(at,7 if row==d else 5,YELLOW if row==d else Kart.COLORS[row.slot])
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scaling)
+
+func _gift(d: Race.Driver,compact: bool) -> void:
+	var age := race.tick-d.gift_tick
+	# A short spray of wrapping paper follows the kart at any speed.
+	if age<36:
+		var t := age/36.0
+		var origin := view*Vector2(.5,.63)
+		for i in 24:
+			var ray := Vector2.RIGHT.rotated(i*2.39996)
+			var at := origin+ray*view.y*(.095+(.26+.07*(i%4))*t)+Vector2.DOWN*view.y*t*t*.21
+			var color: Color = [YELLOW,PINK,MINT,WHITE][i%4]
+			draw_line(at,at+ray.rotated(t*7+i)*13,Color(color,1-t*t),5)
+	var p := Vector2(view.x*.5-118,188 if compact else 22)
+	var remaining := d.gift_ticks()-age
+	_box(Rect2(p,Vector2(236,77)),INK,18)
+	var c := p+Vector2(34,33)
+	match d.item:
+		Race.DUCKS:
+			draw_circle(c+Vector2(3,-7),11,YELLOW)
+			draw_circle(c+Vector2(7,-10),2,INK)
+			_box(Rect2(c+Vector2(10,-6),Vector2(11,5)),Color("#ff8124"),3)
+			_box(Rect2(c+Vector2(-17,0),Vector2(32,16)),YELLOW,8)
+			_box(Rect2(c+Vector2(-14,2),Vector2(17,9)),Color("#ffb928"),5)
+		Race.GUM:
+			for offset: Vector2 in [Vector2(10,-11),Vector2(-10,7),Vector2(6,7)]:
+				draw_circle(c+offset,10,Color("#ff58aa"))
+				draw_circle(c+offset-Vector2(3,3),3,WHITE)
+		Race.GLOBE:
+			draw_circle(c,18,MINT,false,3)
+			for i in 6:
+				draw_line(c,c+Vector2.UP.rotated(i*PI/3)*12,WHITE,3)
+		Race.COMET:
+			for i in 3:
+				draw_line(c+Vector2(-18,5+i*6),c+Vector2(5,-9+i*6),PINK,4)
+			draw_circle(c+Vector2(5,-6),13,YELLOW)
+		Race.GLIDER:
+			for side in [-1,1]:
+				draw_colored_polygon([c+Vector2.UP*15,c+Vector2(22*side,9),c+Vector2(0,4)],YELLOW if side==1 else PINK)
+				draw_line(c+Vector2(15*side,6),c+Vector2.DOWN*17,WHITE,2)
+	_text(Race.ITEMS[d.item],p+Vector2(63,29),21,YELLOW)
+	_text("%ds"%ceili(remaining*Race.DT),p+Vector2(193,28),16,MINT)
+	_text(Race.HINTS[d.item],p+Vector2(63,52),17)
+	_box(Rect2(p+Vector2(15,62),Vector2(206,6)),NAVY,3)
+	_box(Rect2(p+Vector2(15,62),Vector2(206.0*remaining/d.gift_ticks(),6)),MINT,3)
 
 func _race() -> void:
 	var d := race.grid[me]
@@ -188,7 +232,11 @@ func _race() -> void:
 		_text(str(num),Vector2(0,view.y*.36+26),75,INK,view.x)
 	elif t<.78:
 		_text("GO!",Vector2(0,view.y*.4),68,YELLOW,view.x,14)
-	elif race.delivery.m-d.meters>5 and race.delivery.m-d.meters<81:
+	elif d.item:
+		_gift(d,compact)
+	elif d.showing_power and d.flash>0:
+		note = d.note
+	elif race.delivery.claimed_by<0 and race.delivery.m-d.meters>5 and race.delivery.m-d.meters<81:
 		note = "Catch the winged gift!"
 	elif d.flash>0:
 		note = d.note
@@ -200,7 +248,9 @@ func _race() -> void:
 		_text(note, Vector2(0,notice_y),23,YELLOW,view.x,9)
 	if d.finish>0:
 		_text("Waiting for the pack   •   %d / 5" % race.order.filter(func(row): return row.finish>0).size(),Vector2(0,view.y*.83),20,WHITE,view.x,6)
-	var item: String = Race.ITEMS[d.item] if d.item else "Gift"
+	var item := "Use now!" if d.item else "Gift"
+	if d.item==Race.DUCKS: item = "Send ducks!"
+	if d.item==Race.GUM: item = "Drop gum!"
 	var hint := "" if touch else ("X   " if pad else "E   ")
 	if touch:
 		for i in 2:

@@ -1,6 +1,9 @@
 extends RefCounted
 ## The same fixed steps run offline and on each connected screen. Only controls
 ## cross the wire. No client reports positions, pickups or finishing order.
+signal present_taken(gate: Dictionary)
+signal trick_landed(sender: int, target: int, trick: int)
+
 const Course := preload("res://game/snowbell/course.gd")
 const LAPS := 3
 const GRID := 5
@@ -10,7 +13,9 @@ const BRAKE := 128
 const GAS := 256
 const HZ := 60
 const DT := 1.0 / HZ
-const ITEMS := ["","Comet","Snow globe","Jingle","Glider"]
+enum { EMPTY, COMET, GLOBE, DUCKS, GLIDER, GUM }
+const ITEMS := ["","Comet","Snow globe","Quack pack","Glider","Gum drop"]
+const HINTS := ["","Super speed","Blocks tricks","Slow kart ahead","Fly over trouble","Trap karts behind"]
 const EVENTS := ["Bell rush","Snowball parade","Turbo tide"]
 const NAMES := ["Pip","Coco","Pepper","Scout","Dot"]
 const LOOKS := ["male-nico","female-poppy","female-ama","male-ezra","female-ivy"]
@@ -36,9 +41,13 @@ class Driver:
 	var air := 0.0
 	var draft := 0.0
 	var item := 0
+	var last_item := EMPTY
+	var gift_tick := -1
+	var prank := EMPTY
 	var used := false
 	var note := ""
 	var flash := 0.0
+	var showing_power := false
 	var lap := 0
 	var rank := 0
 	var finish := 0.0
@@ -48,7 +57,11 @@ class Driver:
 	var bells := 0
 	var slide := false
 	var launch := 0
+	func gift_ticks() -> int:
+		return (5 if item==DUCKS or item==GUM else 2)*HZ
 	func cheer(text: String) -> void:
+		if showing_power and flash>0: return
+		showing_power = false
 		note = text
 		flash = 1.05
 	func height() -> float:
@@ -59,6 +72,8 @@ var rng := RandomNumberGenerator.new()
 var grid: Array[Driver] = []
 var order: Array[Driver] = []
 var gates: Array[Dictionary] = []
+var _claims := {}
+var gum: Array[Dictionary] = []
 var events: Array[int] = []
 var delivery: Dictionary
 var tick := -3 * HZ
@@ -86,7 +101,7 @@ func _init(track: Course, race_seed: int, people: Array) -> void:
 				continue
 			match k:
 				0,4,8,12:
-					_gate(spot, PRESENT, 0)
+					_gate(spot, PRESENT, 0.0 if lap==0 and k==0 else lane)
 				2,10:
 					_gate(spot, RAMP, lane)
 				1,5,9,13:
@@ -113,7 +128,7 @@ func _init(track: Course, race_seed: int, people: Array) -> void:
 	_rank()
 
 func _gate(m: float, kind: int, x: float) -> void:
-	gates.append({"m":m,"kind":kind,"x":x,"phase":rng.randf_range(0,TAU)})
+	gates.append({"m":m,"kind":kind,"x":x,"phase":rng.randf_range(0,TAU),"claimed_by":-1})
 
 func gate_lane(g: Dictionary) -> float:
 	return 5.6*sin(g.phase+tick*.031) if g.kind == BALL else g.x
@@ -125,7 +140,7 @@ func _ai(d: Driver) -> int:
 		d.target = curve*3.7 + rng.randf_range(-1.3,1.3)
 		if d.next_gate < gates.size():
 			var g := gates[d.next_gate]
-			if g.m-d.meters < 32:
+			if g.claimed_by<0 and g.m-d.meters < 32:
 				if g.kind == BALL:
 					d.target = -4.0 if gate_lane(g)>0 else 4.0
 				elif g.kind != PRESENT and rng.randf() < d.pace-.16:
@@ -133,6 +148,10 @@ func _ai(d: Driver) -> int:
 		for other in grid:
 			if other.meters>d.meters and other.meters-d.meters<6 and absf(other.lane-d.target)<1.65:
 				d.target = other.lane-2.4 if other.lane>0 else other.lane+2.4
+		# Stay in formation on the opening straight. Leave the middle lane
+		# clear for a new driver to line up the first box.
+		if d.next_gate==0 and d.slot>0:
+			d.target = (-1 if d.slot%2 else 1)*(3.0 if d.slot<3 else 5.1)
 	var axis := clampf((d.target-d.lane)*.32-d.side*.045+curve*.37,-1,1)
 	var input := 10+roundi(axis*10)
 	if absf(curve)>.56 and d.slot%2==0: input |= DRIFT
@@ -158,6 +177,14 @@ func step(inputs: Array) -> void:
 			d.finish = (tick-(d.meters-course.length_m*LAPS)/maxf(.01,d.speed*DT))*DT
 			if not first_finish: first_finish = tick
 	if tick<0: return
+	for index: int in _claims:
+		var g := gates[index]
+		var winner: Driver = _claims[index].driver
+		g.claimed_by = winner.slot
+		_collect(winner,g)
+		present_taken.emit(g)
+	_claims.clear()
+	_check_gum()
 	for d in grid:
 		if d.finish>0: continue
 		for other in grid:
@@ -184,7 +211,9 @@ func _rank() -> void:
 func _drive(d: Driver, cmd: int) -> void:
 	for key in [&"boost",&"shield",&"wobble",&"jump",&"flash"]:
 		d[key] = maxf(0,d[key]-DT)
-	if cmd & USE and not d.used and d.item: _open(d)
+	# Use simulation time so a pause or a late packet can't shift the opening.
+	if d.item and (tick-d.gift_tick>=d.gift_ticks() or (cmd & USE and not d.used)):
+		_open(d)
 	d.used = bool(cmd & USE)
 	var turn := course.turn_at(d.meters)
 	d.steer = move_toward(d.steer, ((cmd&31)-10)*.1, DT*6.3)
@@ -221,9 +250,8 @@ func _drive(d: Driver, cmd: int) -> void:
 	d.speed = move_toward(d.speed,speed,DT*(23 if d.boost>0 or speed<d.speed else 14))
 	d.meters += d.speed*DT
 	d.lap = clampi(floori(d.meters/course.length_m),0,LAPS-1)
-	if d.next_gate<gates.size() and d.meters>=gates[d.next_gate].m:
-		_collect(d,gates[d.next_gate])
-		d.next_gate += 1
+	if d.next_gate<gates.size():
+		_pass_gate(d,gates[d.next_gate])
 	var drafting := false
 	for other in grid:
 		var gap := other.meters-d.meters
@@ -235,19 +263,42 @@ func _drive(d: Driver, cmd: int) -> void:
 		_boost(d,.8,"Slipstream!")
 		d.draft = 0
 
+func _pass_gate(d: Driver,g: Dictionary) -> void:
+	var gift: bool = g.kind==PRESENT or g.kind==AIR_MAIL
+	# A kart's nose touches the wrapping before its center reaches the box.
+	var line: float = g.m-(1.65 if gift else 0.0)
+	if d.meters<line: return
+	var index := d.next_gate
+	d.next_gate += 1
+	if not gift:
+		_collect(d,g)
+		return
+	if g.claimed_by>=0 or absf(d.lane-g.x)>(2.4 if g.kind==AIR_MAIL else 2.0): return
+	# Resolve after all karts move. For two hits in the same tick the first
+	# crossing wins, with grid slot breaking an exact tie on every client.
+	var past := (d.meters-line)/maxf(.01,d.speed*DT)
+	if not _claims.has(index) or past>_claims[index].past:
+		_claims[index] = {"driver":d,"past":past}
+
 func _collect(d: Driver,g: Dictionary) -> void:
-	if g.kind==AIR_MAIL and absf(d.lane-g.x)<2.4:
+	if g.kind==AIR_MAIL:
 		d.air = 2.7
 		d.jump = d.air
 		_boost(d,3.2,"Special delivery!")
 		return
-	if d.jump>.1: return
 	if g.kind==PRESENT:
-		if d.item or absf(d.lane-snappedf(d.lane,4.3))>1.58: return
-		d.item = rng.randi_range(1,4)
-		if d.rank==1 and d.item==3: d.item = 2
-		d.cheer(ITEMS[d.item]+"!")
-	elif absf(d.lane-gate_lane(g))<2.04:
+		if d.item: _open(d)
+		var choices := [COMET,GLOBE,GLIDER]
+		if d.rank>1 and order[d.rank-2].finish==0: choices.append(DUCKS)
+		if d.rank<GRID: choices.append(GUM)
+		choices.erase(d.last_item)
+		d.gift_tick = tick
+		d.item = choices[rng.randi_range(0,choices.size()-1)]
+		d.last_item = d.item
+		_boost(d,.75,"Gift boost!")
+		return
+	if d.jump>.1: return
+	if absf(d.lane-gate_lane(g))<2.04:
 		match g.kind:
 			PAD: _boost(d,.95,"Turbo!")
 			RAMP:
@@ -263,24 +314,68 @@ func _boost(d: Driver, seconds: float, text: String) -> void:
 	d.boost = maxf(d.boost,seconds)
 	d.cheer(text)
 
-func _slow(d: Driver) -> void:
+func _check_gum() -> void:
+	for i in range(gum.size()-1,-1,-1):
+		var trap := gum[i]
+		if tick>=trap.expires:
+			gum.remove_at(i)
+			continue
+		# Only the first follower to cross the sticky patch uses it up.
+		for d in order:
+			if d.slot==trap.owner or d.finish or d.jump>0 or absf(d.lane-trap.x)>2: continue
+			if d.meters>=trap.m and d.meters-d.speed*DT<trap.m:
+				_trick(grid[trap.owner],d,GUM)
+				gum.remove_at(i)
+				break
+
+func _trick(sender: Driver,target: Driver,kind: int) -> void:
+	sender.showing_power = false
+	var what := "Ducks" if kind==DUCKS else "Gum"
+	if _slow(target,kind):
+		sender.cheer("%s got %s!"%[what,target.name.left(9)])
+		trick_landed.emit(sender.slot,target.slot,kind)
+	else:
+		sender.cheer(what+" blocked!")
+	sender.showing_power = true
+
+func _slow(d: Driver, prank:=EMPTY) -> bool:
 	if d.shield>0 or d.jump>0:
 		_boost(d,.85,"Great save!")
-	else:
-		d.wobble = .81
-		d.cheer("Snow swirl!")
+		return false
+	if d.wobble>0: return false
+	d.prank = prank
+	match prank:
+		DUCKS:
+			d.wobble = 1.1
+			d.cheer("Quack, quack!")
+		GUM:
+			d.wobble = 1.35
+			d.cheer("Sticky tires!")
+		_:
+			d.wobble = .81
+			d.cheer("Snow swirl!")
+	return true
 
 func _open(d: Driver) -> void:
+	d.showing_power = false
 	match d.item:
-		1: _boost(d,2.6,"Comet dash!")
-		2:
+		COMET: _boost(d,2.6,"Comet dash!")
+		GLOBE:
 			d.shield = 5.5
-			_boost(d,1.25,"Snow globe!")
-		3:
-			if d.rank>1: _slow(order[d.rank-2])
-			_boost(d,1.7,"Jingle chime!")
-		4:
+			d.wobble = 0
+			d.cheer("Shield up!")
+		DUCKS:
+			if d.rank>1 and order[d.rank-2].finish==0:
+				_trick(d,order[d.rank-2],DUCKS)
+			else:
+				_boost(d,1.6,"Duck dash!")
+		GLIDER:
 			d.air = 2.55
 			d.jump = d.air
-			_boost(d,2.5,"Glide!")
-	d.item = 0
+			_boost(d,2.5,"Take flight!")
+		GUM:
+			gum.append({"m":d.meters-1.7,"x":d.lane,"owner":d.slot,"expires":tick+6*HZ})
+			d.cheer("Gum dropped!")
+	# Give the power a full beat on screen even if we also hit a turbo pad.
+	d.showing_power = true
+	d.item = EMPTY

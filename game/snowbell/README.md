@@ -10,10 +10,20 @@ At Willowbrook Airfield, choose **Snowbell Island** on the flight board. The sig
 | Extra throttle | W or Up | RT or stick up | Gas |
 | Brake | S or Down | LT or stick down | Release Gas for cruising speed |
 | Charge a drift, then release | Space | A | Drift |
-| Use the gift | E | X | Gift |
+| Use a gift early | E | X | Tap the yellow item button |
 | Leave race | Esc | B | Exit |
 
 The kart rolls automatically. Press the throttle when the countdown shows **1** for a fast start. Follow another kart for a slipstream. Catch the glowing winged parcel to glide. Race three laps with shuffled events, gift rolls and pad positions. Race results are ephemeral and do not award account currency.
+
+Each red present on the road belongs to the first kart that touches it. It disappears for everyone until the next lap. Aim for the middle at the start, then watch for the gold rings in different lanes. A pickup gives a short burst of speed and one random power. The countdown shows how long you have to use it before it fires on its own. You get five seconds to time a trick and two seconds for the other powers.
+
+| Power | What happens |
+| --- | --- |
+| Quack pack | Two toy ducks wobble and slow the next kart ahead for 1.1 seconds. If you move into the lead first, you get a dash. |
+| Gum drop | Leave pink bubblegum on your line for six seconds. The first follower to touch it slows for 1.35 seconds. Steer around it or glide over it. |
+| Snow globe | Shake off a slowdown and block tricks and snowballs for 5.5 seconds. |
+| Comet | Get a long speed boost. |
+| Glider | Soar above the road and dodge trouble. |
 
 ## Implementation
 

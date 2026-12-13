@@ -15,6 +15,8 @@ var tires: Array[MeshInstance3D] = []
 var spin := 0.0
 var sparks: MeshInstance3D
 var wing: MeshInstance3D
+var ducks: MeshInstance3D
+var bubbles: MeshInstance3D
 var shadow: MeshInstance3D
 
 func build(slot: int, character := "", style := "-----") -> void:
@@ -97,6 +99,7 @@ func build(slot: int, character := "", style := "-----") -> void:
 	shadow.position.y = .034
 	shadow.scale.z = 1.26
 	if character.is_empty(): return
+	_build_tricks()
 	pilot = Catalog.instantiate_player(character,Catalog.Activity.LAND,style)
 	body.add_child(pilot)
 	pilot.rotation.y = PI
@@ -109,11 +112,43 @@ func build(slot: int, character := "", style := "-----") -> void:
 	clip.advance(.3)
 	Car.fit_pose(pilot,true)
 
+func _build_tricks() -> void:
+	# Two toy ducks in bobble hats, batched into a single mesh.
+	var m := Paint.new()
+	for side in [-1,1]:
+		m.xf = Transform3D(Basis(Vector3.UP,-side*.58),Vector3(1.35*side,0,0))
+		m.ball(Vector3.ZERO,Vector3(.39,.33,.48),Paint.GOLD,8)
+		m.ball(Vector3(0,.38,.18),Vector3.ONE*.33,Paint.GOLD,8)
+		m.ball(Vector3(0,.33,.5),Vector3(.22,.085,.15),Color("#ff7025"),8)
+		for j in [-1,1]:
+			m.ball(Vector3(.14*j,.46,.46),Vector3.ONE*.057,Paint.INK,6)
+			m.ball(Vector3(.35*j,.05,-.05),Vector3(.1,.17,.28),Color("#ffac24"),6)
+		m.cone(Vector3(0,.6,.18),.36,.28,.05,Paint.RED,8)
+		m.ball(Vector3(0,.96,.18),Vector3.ONE*.095,Paint.SNOW,6)
+	ducks = m.put(self,"Quack Pack")
+	ducks.hide()
+	m = Paint.new()
+	for side in [-1,1]:
+		for j in 5:
+			var at := Vector3(side*(.93+.18*sin(j*3.7)),.25+(j%2)*.24,.97-.41*j)
+			m.ball(at,Vector3.ONE*(.35-.027*j),Color("#ff56af"),8)
+			m.ball(at+Vector3(.055,.16,.21),Vector3.ONE*.074,Paint.SNOW,6)
+	bubbles = m.put(self,"Bubblegum")
+	bubbles.hide()
+
 func pose(d: Race.Driver, road: Transform3D, seconds: float, dt: float) -> void:
 	transform = road.translated_local(Vector3(d.lane,0,0))
 	var height := d.height()
 	body.position.y = height+.012*sin(seconds*24)
-	body.rotation = Vector3(.11*sin(2*PI*d.jump/maxf(d.air,.01)), -d.side*.022-d.steer*(.34 if d.slide else .055)+sin(d.wobble*17)*d.wobble, -.066*d.steer)
+	body.rotation = Vector3(.11*sin(2*PI*d.jump/maxf(d.air,.01)), -d.side*.022-d.steer*(.34 if d.slide else .055)+sin(d.wobble*17)*minf(.65,d.wobble), -.066*d.steer)
+	ducks.visible = d.finish==0 and d.wobble>0 and d.prank==Race.DUCKS
+	bubbles.visible = d.finish==0 and d.wobble>0 and d.prank==Race.GUM
+	if ducks.visible:
+		ducks.position.y = .93+.22*sin(15*seconds)+height
+		ducks.rotation.z = .21*sin(13*seconds)
+	if bubbles.visible:
+		bubbles.position.y = height
+		bubbles.scale.y = 1.12+.24*sin(24*seconds)
 	pilot.rotation.z = d.steer*.091
 	exhaust.visible = d.boost>0
 	exhaust.scale.z = .92+.23*sin(seconds*43)
