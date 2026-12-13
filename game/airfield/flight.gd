@@ -4,6 +4,7 @@ extends RefCounted
 enum Phase { PARKED, ROLL, CRUISE, DROP, APPROACH }
 enum Lesson { GUIDED, STEER, SOLO, WINGS }
 const FREE := 3
+const RALLY := 4
 const SPEED := 14.5
 const EDGE := 210.0
 const RUN_START := Vector3(0,.04,32)
@@ -42,9 +43,9 @@ var _spin := 0.0
 
 
 func begin(route: int, stops: Array[Vector3], completed: int) -> void:
-	assert(route >= 0 and route <= completed and completed <= Lesson.WINGS)
+	assert(route == RALLY or (route >= 0 and route <= completed and completed <= Lesson.WINGS))
 	trip = route
-	lesson = Lesson.WINGS if completed == Lesson.WINGS else route as Lesson
+	lesson = Lesson.GUIDED if route==RALLY else (Lesson.WINGS if completed == Lesson.WINGS else route as Lesson)
 	returned = false
 	_destinations = stops
 	phase = Phase.ROLL
@@ -64,6 +65,12 @@ func begin(route: int, stops: Array[Vector3], completed: int) -> void:
 	points.clear()
 	rings.clear()
 	hits.clear()
+	if trip == RALLY:
+		# A sightseeing flight is always available, even before flight school.
+		rings.assign([Vector3(0,13,-47),Vector3(-8,16,-70),Vector3(-28,18,-92),Vector3(-50,19,-116)])
+		points.assign(rings)
+		points.append(Vector3(-68,21,-144))
+		return
 	for i in stops.size():
 		if trip != FREE and trip != i: continue
 		var goal := stops[i]
@@ -246,6 +253,8 @@ func _land_step(dt: float) -> void:
 
 
 func cloud_alpha() -> float:
+	if trip == RALLY and phase == Phase.CRUISE:
+		return 1.0-smoothstep(16,33,pos.distance_to(points.back()))
 	if phase != Phase.APPROACH or returned or _approach.distance_to(FINAL)<=36: return 0.0
 	return smoothstep(0,.69,clock)*(1-smoothstep(1.22,1.96,clock))
 

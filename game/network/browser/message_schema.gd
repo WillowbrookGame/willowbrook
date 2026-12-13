@@ -11,7 +11,7 @@ const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","neighborhood",SKYHILL.ZONE,"private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","snowbell","neighborhood",SKYHILL.ZONE,"private"]
 
 
 const CAMP_SITES = preload("res://game/network/browser/camp_sites.json")
@@ -468,11 +468,28 @@ static func _pb_match(v: Dictionary) -> bool:
 	if v.has("view") and not _pb_view(v.view):return false
 	return true
 
+static func _rally(m: Dictionary) -> bool:
+	match m.get("action"):
+		"busy": return true
+		"lobby","start":
+			if not _whole(m.get("track",0),0,3): return false
+			if not m.get("people") is Array or m.people.size()>5 or not _whole(m.get("slot"),0,m.people.size()-1): return false
+			for p in m.people:
+				if not p is Dictionary or not _text(p.get("alias"),32) or not _text(p.get("character"),16) or not WEAR.valid(p.get("style","-----")): return false
+			return _whole(m.get("seed"),0,2147483647)
+		"step":
+			if not _whole(m.get("frame"),0,3600) or not m.get("inputs") is Array or m.inputs.is_empty() or m.inputs.size()>5: return false
+			for cmd in m.inputs:
+				if not _whole(cmd,-1,511) or (cmd>=0 and (int(cmd)&31)>20): return false
+			return true
+	return false
+
 static func valid(message: Variant) -> bool:
 	if not message is Dictionary or not message.get("type") is String:
 		return false
 	var m: Dictionary = message
 	match m.type:
+		"rally": return _rally(m)
 		"welcome":
 			if m.has("campKey") and not _text(m.campKey,32): return false
 			if not _whole(m.get("id"),1,2147483647) or not _text(m.get("alias"),32) or m.alias.is_empty() or (m.has("character") and not _text(m.character,16)):
