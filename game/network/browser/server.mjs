@@ -91,7 +91,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
  if(enableNeighborhoods&&httpsSite&&parentDeskFile==null)throw Error('Private HTTPS neighborhoods require Family Desk.');
  if(httpsSite&&(!accountsDir||!webRoot||origins.length))throw Error('Private HTTPS requires distinct accounts and Web directories, without the preview Origin override.');
- let releaseDeskWriter=()=>{};
+ let releaseAccountWriter=()=>{};
  try{
  const runtime=await selectRuntime(source);
  const {WebSocketServer}=runtime.webSockets();
@@ -107,7 +107,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  if(parentDeskFile!==null){if(port===24864)throw Error('Family Desk cannot bind the active game port.');await validatePreviewDirectory(dataPaths);requireDeskOptIn(parentDeskFile,accountsDir);}
  const worldStore=accountsDir?await load('world-store.mjs'):null;
  const accounts=accountsDir?await openPreviewAccounts({...dataPaths,makeStore:file=>worldStore.makeStore(file,{enableNeighborhoods,retireNursery:true,retireStarlight:true,retireSalon:true,retireLibrary:true,retireBank:true,retirePark:true}),seeds:seedAccounts,seedLimit:Math.max(16,maxConnections),allowEmpty:parentDeskFile!==null,parentDeskEnabled:parentDeskFile!==null}):null;
- if(accounts)releaseDeskWriter=accounts.releaseWriter;
+ if(accounts)releaseAccountWriter=accounts.releaseWriter;
  const character=p=>worldStore?.characters.includes(p.character)?p.character:'male-a';
  const desk=parentDeskFile!==null?createFamilyDesk({accounts,accountFile:accounts.accountFile,makeStore:worldStore.makeStore,characters:worldStore.characters,clock:deskClock,chatEnabledAtLaunch:chatEnabled===true,onGlobalChatChanged:()=>chat.refresh(),onPlayerChanged:id=>{closeOrRefreshPlayer(id);voice.tick(peers.values(),true);},voiceView:(p,perm)=>voice.deskView(p,perm),onVoiceChanged:()=>voice.tick(peers.values(),true)}):null;
  const httpDesk=createDeskHttp({desk,address:()=>server.address(),clock:deskClock,httpsSite});
@@ -167,7 +167,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
   }catch{if(!res.headersSent)fail();else res.destroy();}
  });
- server.once('close',releaseDeskWriter);
+ server.once('close',releaseAccountWriter);
  const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
  const admitted=p=>!!p?.profile&&peers.has(p.ws)&&(!accounts||(!p.profile.disabled&&!p.profile.mustChangePassword&&accounts.auth({type:'resume',session:p.session}).profile===p.profile));
  const voice=createFamilyVoice({config:accounts?voiceConfig:null,admitted,deskState:desk?()=>accounts.state:null,send:(p,m)=>send(p.ws,m)});
@@ -680,11 +680,24 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const vehicleTick=vehicleWorld?setInterval(()=>vehicleWorld.tick(Date.now(),0.05),50):null;
  const voiceTick=voiceConfig&&accounts?setInterval(()=>voice.tick(peers.values()),1000):null;
  const heartbeat=setInterval(()=>{for(const p of peers.values()){if(!p.alive||!admitted(p)&&Date.now()-p.seen>7000){p.ws.terminate();continue;}p.alive=false;p.ws.ping();}},4000);
- await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);}).catch(e=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);clearInterval(voiceTick);hockey.close();worker?.close();wss.close();throw e;});
- const address=server.address();
- log(accounts?{mode:'accounts',url:'ws://127.0.0.1:'+address.port+'/play'}:{invite,url:'ws://127.0.0.1:'+address.port+'/play',origins});
- return {invite,address,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close:async()=>{clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);clearInterval(voiceTick);hockey.close();worker?.close();for(const p of peers.values()){voice.leave(p);clearVehicle(p);p.ws.terminate();}wss.close();await new Promise(resolve=>server.close(resolve));}};
- }catch(e){releaseDeskWriter();throw e;}
+ async function close(){
+  clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);clearInterval(voiceTick);
+  hockey.close();worker?.close();
+  for(const p of peers.values()){voice.leave(p);clearVehicle(p);p.ws.terminate();}
+  wss.close();
+  await new Promise(resolve=>server.close(resolve));
+ }
+ try{
+  await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);});
+  const address=server.address();
+  log(accounts?{mode:'accounts',url:'ws://127.0.0.1:'+address.port+'/play'}:{invite,url:'ws://127.0.0.1:'+address.port+'/play',origins});
+  return {invite,address,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close};
+ }catch(error){
+  // Even a failed startup callback can leave a live listener with a stale store.
+  await close();
+  throw error;
+ }
+ }catch(e){releaseAccountWriter();throw e;}
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

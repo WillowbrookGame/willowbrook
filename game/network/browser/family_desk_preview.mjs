@@ -50,6 +50,8 @@ export function requireDeskOptIn(path,accountsDir) {
  const p=resolve(path), info=fs.lstatSync(p);
  if(!info.isFile()||info.isSymbolicLink()||info.size!==Buffer.byteLength(marker)||fs.realpathSync(p).toLowerCase()!==p.toLowerCase()||fs.readFileSync(p,'utf8')!==marker)throw Error('Invalid local family desk opt-in file.');
 }
+// Keep the original filename so standalone servers and existing Family Desk
+// installations contend for the same OS lock.
 export const deskLockName='.willowbrook-family-desk-lock.sqlite';
 export function claimDeskWriter(accountsDir){
  // An older server's nonce has no verifiable owner. Never steal its lock.
@@ -57,7 +59,7 @@ export function claimDeskWriter(accountsDir){
   throw Error('Legacy Family Desk writer lock found. Verify the older server has stopped before removing it.');
  const file=join(accountsDir,deskLockName);
  const info=fs.lstatSync(file,{throwIfNoEntry:false});
- if(info&&(!info.isFile()||info.nlink!==1||info.size!==0))throw Error('Invalid Family Desk lock file.');
+ if(info&&(!info.isFile()||info.nlink!==1||info.size!==0))throw Error('Invalid account writer lock file.');
  // Use only SQLite's OS-backed writer reservation. Never write any pages,
  // create a disk journal or unlink the shared inode, even on normal close.
  const db=new DatabaseSync(file);
@@ -65,7 +67,7 @@ export function claimDeskWriter(accountsDir){
   db.exec('PRAGMA journal_mode=MEMORY; BEGIN IMMEDIATE');
  }catch(error){
   db.close();
-  if(error.errcode===5)throw Error('Family Desk account data is already locked by an isolated writer.');
+  if(error.errcode===5)throw Error('Account data is already locked by another writer.');
   throw error;
  }
  return ()=>{if(db.isOpen)db.close();};
