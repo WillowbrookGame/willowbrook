@@ -6,16 +6,24 @@ varying vec3 p;
 void vertex(){
 	p=VERTEX;
 	if(batch==6){
-		float seed=round(VERTEX.x*0.25);
-		VERTEX.xz+=vec2(0.58*cos(TIME*1.2+seed),0.26*sin(TIME*.8-seed));
-		VERTEX.y=mod(VERTEX.y+7.-TIME*.55,7.);
+		// One phase for the entire instance. Never wrap individual corners.
+		float phase=INSTANCE_CUSTOM.x;
+		float seed=INSTANCE_CUSTOM.y*6.283185;
+		float t=fract(phase+TIME*(0.048+0.036*INSTANCE_CUSTOM.z));
+		float spin=seed+TIME*1.68;
+		VERTEX*=smoothstep(0.,.095,t)*(1.-smoothstep(.91,1.,t));
+		VERTEX.xy=mat2(vec2(cos(spin),sin(spin)),vec2(-sin(spin),cos(spin)))*VERTEX.xy;
+		VERTEX.xz+=vec2(.53*cos(TIME+seed),.35*sin(TIME*.8+seed));
+		VERTEX.y+=6.65*(1.-t)+.065;
 	}
 }
 void fragment(){
 	vec3 col = COLOR.rgb;
 	// GLB colors are in linear light. Match both Compatibility and Forward+.
 	if(OUTPUT_IS_SRGB) col=pow(col,vec3(0.4545));
-	if(batch==0 || batch==2){
+	if(batch==6){
+		col=vec3(1.,.67,.78)+vec3(.0,.12,.06)*smoothstep(-.02,.02,p.y);
+	} else if(batch==0 || batch==2){
 		vec3 n=normalize(cross(dFdx(p),dFdy(p)));
 		float sun=abs(dot(n,normalize(vec3(.48,.85,.35))));
 		float dapple=sin(p.z*1.25+sin(p.x*3.0))+sin(p.x*1.37+p.z*.61+TIME*.36);
@@ -25,7 +33,7 @@ void fragment(){
 		float endbed = length(vec2(abs(p.x)-6.6,abs(p.z)-9.));
 		float sidebed = length(vec2(abs(p.x)-9.,p.z));
 		float dist = min(endbed,sidebed);
-		float canopy = .63+.37*smoothstep(1.65,3.97,dist);
+		float canopy = .74+.26*smoothstep(1.65,3.97,dist);
 		float warm = .25*exp(-.14*dot(p.xz-vec2(0.,5.4),p.xz-vec2(0.,5.4)));
 		float occlusion = mix(canopy,1.,smoothstep(.1,1.85,p.y));
 		col*=mix(vec3(.8,.85,1.),vec3(1.01,.99,.94),occlusion)*occlusion+warm;

@@ -237,21 +237,119 @@ for z,rx in [(11.55,2.89),(5.4,1.51)]:
         u=ring(t,rx*.76)
         stone.leaf(p+u*.18,p+u,rx*(.095 if i%2 else .13),GOLD if i%2 else "58c8a6",(0,1,0))
     stone.disk((0,.063,z),rx*.17,rx*.17,GOLD,18)
-# Sprays of sword leaves, five-petalled primroses and low evergreen bushes.
-def fern(p,h,n=7):
-    p=V(p)
-    for t in angles(n):
-        a=ring(t,rand(.35,.94))
-        garden.leaf(p,p+(a+UP*rand(.4,1.32))*h,h*rand(.1,.2),pick(foliage),(0,1,0))
+# Folded plant surfaces. Each leaf is one bent midrib with paired blades.
+# The two halves catch different light even with the cheap web material.
+tones = [
+    ("124b47","187464","389669","84be5e","cde781"),
+    ("164f5b","146f70","199987","5bd5a6","bcf3bb"),
+    ("315734","5d853a","8dab46","c3ce59","ffdf83"),
+    ("213f54","275e67","408485","77bda5","b2e4bf"),
+    ("382f53","6b4466","a76879","d89d8e","ffd09d"),
+]
+
+
+def blade(root, a, h, reach, width, colors, arch=.28, vein=True):
+    forward, cross = ring(a), ring(a+pi/2)
+    # Lower leaves droop and broaden, young leaves unroll from upright stems.
+    v=V(root)
+    skew=rand(-.21,.21)*reach
+    rows=[]
+    for t,r in ((0,0),(.19,.79),(.47,1),(.76,.72),(1,0)):
+        k=sin(pi*t)
+        center=v+forward*reach*(t*.48+t*t*.52)+UP*(h*t+arch*k)+cross*skew*k
+        w=width*r
+        edge=center-UP*w*.35
+        rows.append((edge-cross*w,center,edge+cross*w))
+    for j in range(4):
+        u,v=rows[j],rows[j+1]
+        garden.face([u[0],v[0],v[1],u[1]],colors[(0,1,1,2)[j]])
+        garden.face([u[1],v[1],v[2],u[2]],colors[(1,2,2,3)[j]])
+        if vein:
+            mid=UP*.006
+            garden.face([u[1]+mid-cross*width*.046,u[1]+mid+cross*width*.046,
+                         v[1]+mid+cross*width*.039,v[1]+mid-cross*width*.039],colors[3])
+            if j in (1,2):
+                for s in [0,2]:
+                    at=u[1]+mid
+                    garden.face([at,at+(v[1]-u[1])*.094,v[s].lerp(v[1],.19)+mid],colors[3])
+
+
+def rosette(p,h,palette):
+    start=rand(0,tau)
+    for j in range(7):
+        a=start+j*2.4
+        b=j/7
+        blade(p,a,h*(.14+.86*b),h*(.83-.56*b),h*(.208-.092*b),
+              tones[pick(palette)],h*(.32-.23*b),j%2==0)
+
+
+def fronds(p,h):
+    # Pairs of small, tapered leaflets on arching stems.
+    for a in angles(4):
+        a+=rand(-.37,.37)
+        color=tones[pick((0,1,2))]
+        scale=h*rand(.72,1.24)
+        def at(t):
+            return V(p)+scale*(ring(a,t*.88)+UP*(t*.51+sin(2.95*t)*.49))
+        for j in range(5):
+            t=.15*j+.18
+            u=at(t)
+            v=at(t+.15)
+            w=ring(a+pi/2,.018*scale)
+            garden.face([u-w,u+w,v+w,v-w],color[3])
+            for s in [-1,1]:
+                length=scale*(.27-.18*t)
+                tip=u+ring(a+s*1.08,length)+UP*(.08*scale)
+                garden.leaf(u,tip,.34*length,color[1+(j+1)//3],(0,1,0))
+        garden.leaf(at(.87),at(1.18),.045*scale,color[3],(0,1,0))
+
+
+def bloom(p,r,c,n=7):
+    # Overlapping spoon-shaped petals with a warm throat.
+    for j,t in enumerate(angles(n)):
+        u=ring(t,r)
+        w=ring(t+pi*.5,r*.29)
+        edge=p+u*.67+UP*r*.11
+        lip=p+u*.94+UP*(.25*r)
+        garden.face([p,edge-w,edge+UP*r*.096,edge+w],"ffb655")
+        garden.face([edge-w,lip-w*.6,lip+w*.6,edge+w,edge+UP*r*.096],c)
+    light.oval(p+UP*r*.13,(r*.34,r*.155,r*.34),GLOW,7,3)
 
 
 def flower(p,h,c):
     p=V(p)
-    tip=p+UP*h+ring(rand(0,tau),.27*h)
-    garden.rod(p,tip,.023,"2a8861",n=4)
-    for t in angles(5):
-        garden.leaf(tip,tip+ring(t,.31*h)+UP*.14*h,.123*h,c,(0,1,0))
-    light.gem(tip+UP*.077*h,.122*h,.113*h,GLOW,5)
+    a=rand(0,tau)
+    mid=p+UP*h*.52+ring(a,.155*h)
+    tip=p+UP*h+ring(a+.37,.25*h)
+    garden.line([p,mid,tip],.019*h,"48824c",4)
+    for s in [-1,1]:
+        blade(mid-UP*((s+1)*.12*h),a+s*1.36,.18*h,.33*h,.094*h,tones[0],.106*h,False)
+    bloom(tip,.277*h,c,6)
+
+
+def nectar(p,i,color):
+    # The nectar cup height exported in the shared catalog is the exact
+    # contact point for a visiting glasswing.
+    for j,(x,y,z) in enumerate(plan["cups"]):
+        tip=p+V((x,y,z))
+        root=p+V((x,0,z))*.79
+        stem=root.lerp(tip,.54)-ring(j*tau/10,.1)
+        garden.line([root,stem,tip],.029,"579748",5)
+        blade(stem,j*tau/10+.61,.13,.43,.16,tones[1],.14)
+        bloom(tip-UP*.04,.313,color if j%3 else WHITE)
+        if i==0 and j%2==0:
+            # A fallen branch slopes from the turf up to the log.
+            v=V((x,0,z)).normalized()
+            a=p+v*3.64-UP*.11
+            b=p+v*2.16+UP*.63
+            garden.rod(a,b,.154,"784746",.123,8)
+            garden.oval(a.lerp(b,.47),(.24,.13,.23),"809c54",6,3)
+            garden.rod(b,b-v*.31+UP*.22,.112,"955645",.053)
+            q=a.lerp(b,.64)
+            side=V((-v.z,0,v.x))
+            garden.rod(q,q+side*.43+UP*.26,.068,"784746",.026)
+            for s in [-1,1]:
+                blade(q+side*.41+UP*.24,j*.63+s,.115,.195,.077,tones[2],.054,False)
 
 
 def mushroom(p,h,c):
@@ -287,9 +385,16 @@ def willow(p):
                 garden.leaf(prev,next+ring(t+j,.22),.122,ROSE if k%2 else "ffb19f",(0,1,0))
                 prev=next
             if j%3==0:light.gem(prev,.093,.193,GLOW)
-    for i in range(143):
-        p1=p+ring(rand(0,tau),rand(1.1,5.6))+UP*rand(.08,6.68)
-        petals.leaf(p1,p1+V((.11,.074,.075)),.065,pick(["ffc5bb","ff91c0","f778a3"]))
+
+    # A single cupped blossom petal. Godot instances this mesh under the tree.
+    base=V((-.081,0,0))
+    mid=V((.006,-.021,0))
+    tip=V((.076,.019,0))
+    for s in [-1,1]:
+        a=V((-.005,.008,.046*s))
+        b=V((.061,.026,.04*s))
+        petals.face([base,a,mid],"ff9abc")
+        petals.face([mid,a,b,tip],"ffd1ce")
 
 
 def lantern(p,drop,r):
@@ -304,14 +409,15 @@ def lantern(p,drop,r):
 
 # High perimeter planting softens the straight edges without obstructing paths.
 for s in [-1,1]:
-    for i in range(44):
+    for i in range(31):
         p=V((s*rand(18.37,19.25),0,rand(-17,17)))
         garden.oval(p,(1.12,rand(.46,1.31),1.23),pick(foliage[:3]),7,3)
-        fern(p,rand(1.14,2.8))
+        rosette(p+UP*.57,rand(1.5,2.78),(0,1,3))
+        if i%2:fronds(p+UP*.66-V((s*.54,0,0)),1.29)
         if i%3==0:flower(p,rand(1.1,2.05),pick([GLOW,ROSE,"ffd461"]))
-    for i in range(36):
+    for i in range(26):
         p=V((pick([-1,1])*rand(3.4,18.9),0,s*rand(16.17,17.36)))
-        fern(p,rand(.67,2.22))
+        rosette(p,rand(1.2,2.52),(0,1,2))
     for i in range(9):
         x=rand(5.2,14.65)
         y=rand(5.26,8.51)
@@ -324,10 +430,13 @@ for i,(x,z) in enumerate(plan["gardens"]):
     stone.disk(p-UP*.005,4.36,3.89,"63a57a",32)
     stone.disk(p,3.88,3.6,"79b36d",32)
     garden.oval(p,(2.04,.48,1.92),"32846d",13,5)
-    for j,t in enumerate(angles(27)):
-        q=p+ring(t,rand(1.14,1.91))
-        fern(q,rand(.62,1.35))
-        if j%2:flower(q,rand(.91,1.57),color if j%3 else WHITE)
+    palette=[(0,2),(0,1,2),(1,3),(3,4),(0,2,3),(1,3)][i]
+    nectar(p,i,color)
+    for j,t in enumerate(angles(17)):
+        q=p+ring(t,rand(1.21,1.67))+UP*.14
+        if j%4==1:fronds(q+UP*.12,rand(.72,1.12))
+        else:rosette(q+UP*.085,rand(.81,1.38),palette)
+        if j%3==0:flower(q,rand(.82,1.25),color if j%2 else WHITE)
         if j%5==0:garden.oval(q,(.58,.43,.62),pick(["566b7b","427373","998779"]),6,3)
     if i==0:
         # Old hollow log with honey-coloured growth rings and shelf fungi.
@@ -337,7 +446,7 @@ for i,(x,z) in enumerate(plan["gardens"]):
         for j in range(8):
             mushroom(p+ring(.78*j,1.4),rand(.49,1.3),"f88a53")
         for j in range(4):
-            fern(a.lerp(b,j/4)+UP*.61,.69)
+            fronds(a.lerp(b,j/4)+UP*.74,.55)
     elif i==1:
         for j,t in enumerate(angles(7)):
             q=p+ring(t,1.21)
@@ -352,10 +461,10 @@ for i,(x,z) in enumerate(plan["gardens"]):
         for j,t in enumerate(angles(9)):
             q=p+ring(t,rand(.45,1.47))
             h=rand(1.7,4.45)
-            garden.rod(q,q+UP*h,.3,"32766a",.164)
-            for r in angles(7):
-                garden.leaf(q+UP*h,q+ring(r,1.42)+UP*(h+rand(.28,1.16)),.56,pick(foliage),(0,1,0))
-            light.gem(q+UP*(h+.37),.196,.35,"9afffb")
+            garden.rod(q,q+UP*h,.089,"477842",.062)
+            for r in angles(6):
+                blade(q+UP*h,r,rand(-.54,.21),rand(.89,1.35),.264,tones[pick([0,1,2])],.52)
+            bloom(q+UP*h,.48,"a4fff6")
     else:
         for j,t in enumerate(angles(12)):
             q=p+ring(t,rand(.36,1.34))

@@ -170,7 +170,7 @@ func _answer(r: Dictionary) -> void:
 			net.start(r.verdict,r.key)
 			slow=false
 			if r.verdict=="pickup":
-				host.badge.say("Tiptoe close. Sweep when the hoop shines gold!",4.)
+				host.badge.say("Freeze when the leaves shake. Tiptoe behind!",4.)
 				host.sound.play([7,14])
 		"late": host.badge.say("Another camper got there first.")
 		"save": host.badge.say("Couldn't save. Nothing changed. Try again.")

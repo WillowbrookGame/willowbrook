@@ -53,6 +53,7 @@ static func arch(parent: Node3D, at: Vector3, text: String) -> void:
 
 const HALL=preload("conservatory.glb")
 const PAINT=preload("conservatory.gdshader")
+const ROUTINE=preload("garden_motion.gd")
 const RULES=preload("rules.gd")
 const EXIT=Vector3(0,0,17.54)
 const ENTRANCE=Vector3(0,.07,11.5)
@@ -70,6 +71,7 @@ var stars: MultiMesh
 var jewels: MultiMesh
 var ribbon: MultiMesh
 var shadows: MultiMesh
+var acorns: MultiMesh
 var bell_light := OmniLight3D.new()
 var chime := false
 var phases := {}
@@ -98,6 +100,29 @@ func _dots(total: int) -> MultiMesh:
 	return set_of_points
 
 
+func _petals(source: MeshInstance3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed=39157
+	var petals := MultiMesh.new()
+	petals.transform_format=MultiMesh.TRANSFORM_3D
+	petals.use_custom_data=true
+	petals.mesh=source.mesh
+	petals.instance_count=108
+	for i in petals.instance_count:
+		var a := rng.randf_range(0.,TAU)
+		var point := RULES.point(plan.gardens[2])+Vector3(sin(a),0,cos(a))*rng.randf_range(1.4,5.3)
+		var basis := Basis(Vector3.UP,a).scaled(Vector3.ONE*rng.randf_range(.74,1.33))
+		petals.set_instance_transform(i,Transform3D(basis,point))
+		petals.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),1.))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh=petals
+	node.material_override=source.material_override
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb=AABB(RULES.point(plan.gardens[2])-Vector3(6.5,.25,6.5),Vector3(13.,7.5,13.))
+	source.hide()
+	add_child(node)
+
+
 func build() -> void:
 	position=CENTRE
 	var hall := HALL.instantiate()
@@ -110,6 +135,7 @@ func build() -> void:
 		paint.append(material)
 		mesh.material_override=material
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if batch=="Petals": _petals(mesh)
 	TRAIL.solid(self,Vector3(0,-.18,0),Vector3(40,.36,36))
 	for side in [-1,1]:
 		TRAIL.solid(self,Vector3(side*19.26,3.,0),Vector3(.5,6,36))
@@ -141,6 +167,7 @@ func build() -> void:
 	jewels=_dots(int(plan.capacity)*3)
 	ribbon=_dots(38)
 	shadows=_dots(int(plan.capacity))
+	acorns=_dots(int(plan.capacity)*3)
 	var shade := shadows.mesh.material as StandardMaterial3D
 	shade.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	shade.albedo_color=Color("19203362")
@@ -171,10 +198,11 @@ func update(data: Dictionary) -> void:
 			bed=(bed+1)%6
 		keep[key]=true
 		if not residents.has(key):
-			residents[key]={"item":item,"color":BUG.paint(item),"trim":BUG.paint(item,2)}
+			residents[key]={"item":item,"color":BUG.paint(item),"trim":BUG.paint(item,2),"motion":ROUTINE.new()}
 		var r: Dictionary=residents[key]
 		r.bed=bed
 		r.slot=count[bed]
+		r.motion.assign(item,bed,r.slot)
 		count[bed]+=1
 		# A lead group performs by the bell. The rest dance in their gardens.
 		var group := int(int(item.kind)==2)
@@ -250,31 +278,35 @@ func wander(dt: float, eye: Vector3) -> void:
 	_show(progress,strength)
 	var close := []
 	var index := 0
+	var nuts := 0
 	shadows.visible_instance_count=residents.size()
 	for key in residents:
 		var r: Dictionary=residents[key]
 		var flyer: bool=int(r.item.kind)==2
-		var seed_id := int(r.item.seed)
-		# Each of the twenty lanes has a separate phase. Grouped pairs
-		# travel together without converging at the same centre point.
-		var a: float=TAU*(time*(8+r.bed)/600.+fposmod(r.slot*.381966,1.))
-		var wave := a*3.+(seed_id%11)
-		var radius: float=2.65+.38*(r.slot%4)+.22*sin(wave)
-		var home := RULES.point(plan.gardens[r.bed])
-		var at := home+Vector3(radius*sin(a),1.64+.52*cos(wave) if flyer else (.21 if int(r.item.kind)==0 else .25),radius*.93*cos(a))
+		var motion: ROUTINE=r.motion
+		motion.sample(time)
+		var at := motion.point
+		if motion.kind==1:
+			var tilt := Vector3.UP.rotated(motion.aside,motion.roll*4.72)
+			_dot(acorns,nuts,motion.nut,Vector3.ONE*.136,Color("f9b65c"))
+			_dot(acorns,nuts+1,motion.nut+tilt*.071,Vector3.ONE*.115,Color("884238"))
+			_dot(acorns,nuts+2,motion.nut+tilt*.192,Vector3.ONE*.034,Color("c77c46"))
+			nuts+=3
 		if strength>0.:
 			var u: float=r.order/float(r.group_size)+progress
 			if r.order<r.group_size:
 				var stage := _wing(u)
 				if not flyer:
-					stage=Vector3(4.92*cos(u*TAU),at.y,2.68+1.23*sin(u*TAU))
+					stage=Vector3(4.92*cos(u*TAU),.195,2.68+1.23*sin(u*TAU))
 				at=at.lerp(stage,strength)
 				at.y+=sin(strength*PI)*(2.15 if flyer else .25)
 			else:
 				at.y+=strength*(.7 if flyer else .14)*pow(maxf(0.,sin(11.*time+float(r.order))),3.)
 		_dot(shadows,index,Vector3(at.x,.024,at.z),Vector3(.26,.006,.17),Color.WHITE)
 		var prev: Vector3=points.get(key,at)
-		var bearing := atan2(at.x-prev.x,at.z-prev.z) if prev.distance_squared_to(at)>.0000001 else a+PI*.5
+		var bearing := motion.yaw
+		if strength>.1 and r.order<r.group_size and prev.distance_squared_to(at)>.0000001:
+			bearing=atan2(at.x-prev.x,at.z-prev.z)
 		points[key]=at
 		phases[key]=lerp_angle(phases.get(key,bearing),bearing,1.-exp(-8.*dt))
 		var d := at.distance_squared_to(eye)
@@ -283,6 +315,7 @@ func wander(dt: float, eye: Vector3) -> void:
 			if strength>.5 and r.order<r.group_size: r.priority-=70.
 			close.append(key)
 		index+=1
+	acorns.visible_instance_count=nuts
 	close.sort_custom(func(a,b):return residents[a].priority<residents[b].priority)
 	if close.size()>DETAIL_LIMIT: close.resize(DETAIL_LIMIT)
 	for key in detail.keys():
@@ -300,7 +333,7 @@ func wander(dt: float, eye: Vector3) -> void:
 			far_count+=1
 			for s in [-1,1]:
 				var side: float=.237*s if flyer else .086*s
-				var lift := .13+.08*cos(time*10.+r.slot) if flyer else .06
+				var lift: float= .13+.08*r.motion.lift*cos(time*10.+r.slot) if flyer else .06
 				_dot(jewels,far_count,at+Vector3(side,lift,0).rotated(Vector3.UP,yaw),Vector3(absf(side),.062,.19),r.trim,yaw)
 				far_count+=1
 			continue
@@ -310,9 +343,11 @@ func wander(dt: float, eye: Vector3) -> void:
 			model.form(r.item)
 			model.scale=Vector3.ONE*1.32
 			detail[key]=model
-		var bug: Node3D=detail[key]
+		var bug: BUG=detail[key]
+		var motion: ROUTINE=r.motion
 		bug.position=at
-		bug.rotation.y=yaw
-		bug.animate(dt,0.,.48 if flyer else 0.,strength>.2 or sin(time*.81+r.slot)>.8)
+		bug.rotation=Vector3(motion.pitch*(1.-strength),yaw,motion.lean*(1.-strength))
+		var airborne := 0. if motion.kind==0 else lerpf(motion.lift,.68 if flyer else 0.,strength)
+		bug.animate(dt,0.,airborne,strength>.2 or motion.show_wings,motion,1.-strength)
 	jewels.visible_instance_count=far_count
 	_guide(eye)

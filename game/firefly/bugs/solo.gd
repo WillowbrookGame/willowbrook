@@ -12,6 +12,8 @@ var serial := 0
 var pending := {}
 var previous := Vector3.ZERO
 var show_end := 0.
+var approach_from := Vector3.ZERO
+var rushing_in := false
 
 
 func setup(world: Node) -> void:
@@ -51,7 +53,7 @@ func _spawn() -> void:
 	var at := RULES.point(TABLE.data.sites[site][0])
 	active.append({"id":Crypto.new().generate_random_bytes(9).hex_encode(),"kind":kind,"seed":randi_range(1,2147483646),
 		"site":site,"x":at.x,"z":at.z,"y":BOOK.data.species[kind].height,"alert":false,"flight":0.,"scares":0,
-		"perch":0,"calm":0.,"yaw":randf()*TAU,"due":clock+randf_range(90,135)})
+		"perch":0,"calm":0.,"yaw":randf()*TAU,"feed_at":clock+randf_range(3.7,6.7),"due":clock+randf_range(90,135)})
 
 
 func retire(o: Dictionary, reason := "migration") -> void:
@@ -72,7 +74,7 @@ func flee(o: Dictionary) -> void:
 	for i in 3:
 		var pt := RULES.point(TABLE.data.sites[o.site][i])
 		var dist: float=host.player.position.distance_to(pt)
-		if i!=o.perch and dist>best and RULES.clear_line(pt,RULES.position(o)):
+		if Vector2(pt.x-o.x,pt.z-o.z).length()>.7 and dist>best and RULES.clear_line(pt,RULES.position(o)):
 			best=dist
 			index=i
 	o.alert=false
@@ -81,8 +83,23 @@ func flee(o: Dictionary) -> void:
 	o.scares+=1
 	o.leave=clock
 	o.from=RULES.position(o)
-	o.calm=clock+(.65+2.5 if o.scares==1 else 4.65)
+	o.dodge=true
+	o.duration=BOOK.data.attention.dodgeMs*.001
+	o.calm=clock+o.duration+.001*BOOK.data.attention.pauseMs[o.scares-1]
+	o.feed_at=o.calm+randf_range(2.1,3.9)
 	o.due=clock+100.
+
+
+func _forage(o: Dictionary) -> void:
+	var index: int=(o.perch+randi_range(1,2))%3
+	var destination := RULES.point(TABLE.data.sites[o.site][index])
+	o.duration=.001*BOOK.data.species[o.kind].feedMs
+	o.feed_at=clock+o.duration+randf_range(1.8,4.1)
+	if not RULES.clear_line(RULES.position(o),destination): return
+	o.dodge=false
+	o.leave=clock
+	o.from=RULES.position(o)
+	o.perch=index
 
 
 func tick(dt: float) -> void:
@@ -91,42 +108,56 @@ func tick(dt: float) -> void:
 	state.showMs=maxf(0.,(show_end-clock)*1000.)
 	if state.room: return
 	var at: Vector3=host.player.position
+	var speed := at.distance_to(previous)/maxf(dt,.001)
+	approach_from=previous
+	rushing_in=speed>BOOK.data.attention.runSpeed and speed<12.
 	if not pending.is_empty() and clock>=pending.due:
 		_finish(pending)
 		pending={}
 	for o in active.duplicate():
 		var p := RULES.position(o)
 		if o.has("leave"):
-			var t := minf((clock-o.leave)/.65,1.)
+			var t := minf((clock-o.leave)/o.duration,1.)
 			var end := RULES.point(TABLE.data.sites[o.site][o.perch])
 			var lerped: Vector3=o.from.lerp(end,smoothstep(0.,1.,t))
 			o.yaw=atan2(end.x-o.from.x,end.z-o.from.z)
 			o.x=lerped.x
 			o.z=lerped.z
-			o.flight=sin(PI*t)
+			o.flight=sin(PI*t)*(1. if o.dodge else (.65 if o.kind==2 else 0.))
 			o.y=BOOK.data.species[o.kind].height+BOOK.data.species[o.kind].flight*o.flight
 			if t==1.: o.erase("leave")
-			continue
+			if o.dodge: continue
+			p=RULES.position(o)
 		if clock<o.calm: continue
 		p.y=0.
 		var dist := at.distance_to(p)
-		var speed := at.distance_to(previous)/maxf(dt,.001)
 		var sense: Dictionary=BOOK.data.attention
 		var kind: Dictionary=BOOK.data.species[o.kind]
 		var rushing: bool=speed>sense.runSpeed
-		var radius: float=kind.runRange if rushing else (sense.walkRange if speed>sense.walkSpeed else sense.sneakRange)
+		var radius: float=kind.runRange if rushing else (sense.walkRange if speed>sense.walkSpeed else kind.sight)
 		var facing := (at-p).normalized().dot(Vector3(sin(o.yaw),0,cos(o.yaw)))
-		if facing<-.5: radius*=sense.behind
+		if facing<-.5: radius*=sense.runBehind if rushing else sense.behind
 		elif facing<=.5: radius*=sense.side
-		if state.out and host.player.is_on_floor() and dist<radius and dist<previous.distance_to(p)-.0001 and RULES.clear_line(at,p):
+		if state.out and speed>.18 and speed<12. and host.player.is_on_floor() and dist<radius and dist<previous.distance_to(p)-.0001 and RULES.clear_line(at,p):
+			o.last_seen=clock
+			o.away=atan2(p.x-at.x,p.z-at.z)
 			if not o.alert:
+				if o.has("leave"):
+					o.erase("leave")
+					o.y=kind.height
+					o.flight=0.
 				var warning: float=kind.runWarningMs if rushing else sense.walkWarningMs
 				o.deadline=clock+.001*(sense.lastWarningMs if o.scares==2 else warning)
 			o.alert=true
 			if clock>=o.deadline: flee(o)
-		else:
-			o.alert=false
+		elif o.alert:
+			if clock-o.last_seen>=sense.freezeMs*.001:
+				o.alert=false
+				o.yaw=o.away
+				o.feed_at=clock+randf_range(1.8,2.8)
+		elif not o.has("leave"):
 			if clock>o.due and dist>6.: retire(o)
+			elif dist<14. and clock>=o.feed_at: _forage(o)
 	previous=at
 
 
@@ -135,7 +166,13 @@ func request(m: Dictionary) -> void:
 		pending=m
 		pending.due=clock+.26
 		pending.at=host.player.position
-		pending.yaw=host.player.rotation.y
+		pending.yaw=host.bugs.angle
+		if rushing_in:
+			for o in active:
+				if o.id!=m.target or o.scares>=2: continue
+				var p := RULES.position(o)
+				if p.distance_to(pending.at)<p.distance_to(approach_from) and RULES.crosses(pending.at,pending.yaw,p):
+					flee(o)
 		return
 	if m.action=="bell" and state.room:
 		if show_end<=clock: show_end=clock+BOOK.data.museum.showMs*.001

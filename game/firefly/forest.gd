@@ -5,6 +5,8 @@ const KIT := preload("res://game/firefly/woodland.glb")
 const WATER := preload("res://game/firefly/creek.gdshader")
 const GLOW := preload("res://game/firefly/glow.gdshader")
 const BOUNDS := Vector2(35,31)
+# Local centres shared with the two canvas shells in build_woods.py.
+const TENTS := [Vector3(-4,0,-2),Vector3(2,0,-4)]
 const GREEN := Color("255765")
 const PATH := Color("a07879")
 var rng := RandomNumberGenerator.new()
@@ -89,7 +91,16 @@ func piece(id: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
 func _place(id: String, at: Vector3, size: float) -> void:
 	if not _batch.has(id): _batch[id] = []
 	var basis := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*size)
-	_batch[id].append(Transform3D(basis,at))
+	# Consume the same rotation even for skipped plants so the seeded forest,
+	# rocks and fireflies outside camp keep their exact placements.
+	var pose := Transform3D(basis,at)
+	if (id.begins_with("Brush") or id.begins_with("Cap") or id=="Rock") and at.distance_squared_to($Camp.position)<144.:
+		var bounds: AABB=pose*meshes[id].get_aabb()
+		for centre: Vector3 in TENTS:
+			# Include the sloping canvas edges, the rear and the front guy ropes.
+			var start: Vector3=$Camp.position+centre-Vector3(2.26,.12,2.26)
+			if bounds.intersects(AABB(start,Vector3(4.52,3.12,5.46))): return
+	_batch[id].append(pose)
 
 
 func _spark(at: Vector3, size: float, color := Color("ffc045"), speed := 0.0, wing := -1.0) -> void:
@@ -317,8 +328,9 @@ func _landmarks() -> void:
 	for i in 28:
 		var a := TAU*i/28
 		_spark($WishingTree.position+Vector3(5.7*cos(a),rng.randf_range(2.6,7),5.7*sin(a)),2.5,Color("ff98b8"),.45)
-	for x in [-4,2]:
-		var z := -2 if x<0 else -4
+	for centre: Vector3 in TENTS:
+		var x := centre.x
+		var z := centre.z
 		for side in [-1,1]:
 			TRAIL.solid($Camp,Vector3(x+side*1.28,1.27,z),Vector3(1.46,2.75,4.14))
 		TRAIL.solid($Camp,Vector3(x,1,z-2),Vector3(4,2,.2))

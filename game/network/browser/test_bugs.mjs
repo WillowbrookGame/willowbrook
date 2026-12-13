@@ -144,8 +144,8 @@ console.log('Bugs: routes, personal pickup, stow, failed save, race, retry, esca
 // Replay the same 90 ms world snapshots at the game's actual net speeds.
 // Follow the clear line from the preview stand to the starter without aiming
 // at a hard-coded heading. The net must be out to trigger a dodge.
-assert.ok(crosses({x:0,z:0,yaw:0},{x:0,z:-1.87}));
-assert.ok(!crosses({x:0,z:0,yaw:0},{x:0,z:-1.99}));
+assert.ok(crosses({x:0,z:0,yaw:0},{x:0,z:-1.81}));
+assert.ok(!crosses({x:0,z:0,yaw:0},{x:0,z:-1.87}));
 function approachTrial(mode){
   const woods=createBugs(null,'trail');
   const player=camper(30),friend=camper(31);
@@ -162,22 +162,53 @@ function approachTrial(mode){
   player.updated=time;
   assert.ok(clear(player,start));
   while(d>1.6){
-    const sneak=mode==='tiptoe'||(mode==='brake'&&noticed);
+    const sneak=mode!=='rush';
     d-=.09*(sneak?1.155:4.62);
     const pose={zone:'woods',moving:true,grounded:true,x:start.x+d*Math.sin(yaw),y:0,z:start.z+d*Math.cos(yaw),yaw};
     time+=90;
     woods.approach(player,pose,time);
     Object.assign(player,pose,{updated:time});
     const bug=step();
+    if(mode==='brake'&&bug.alert&&!noticed){
+      player.moving=false;
+      time+=540;
+      assert.equal(step().alert,false);
+      assert.equal(step().scares,0);
+    }
     noticed ||= bug.alert;
     if(bug.scares){
-      assert.equal(mode,'rush');
+      assert.ok(['rush','tiptoe'].includes(mode));
       assert.ok(noticed&&!crosses(player,bug),'rush triggers the dodge before a sweep is in reach');
       assert.equal(woods.view(friend,time).wild[0].scares,1);
+      if(mode==='rush'){
+        // Follow immediately at a run, planting the net on the first reachable
+        // sample. A new avoidance move must begin during the wind-up.
+        player.moving=false;
+        time+=540;
+        let prey=step();
+        for(let i=0;i<20;i++){
+          const angle=Math.atan2(player.x-prey.x,player.z-prey.z);
+          const gap=Math.hypot(player.x-prey.x,player.z-prey.z)-.4158;
+          const run={...pose,x:prey.x+gap*Math.sin(angle),z:prey.z+gap*Math.cos(angle),yaw:angle};
+          time+=90;
+          woods.approach(player,run,time);
+          Object.assign(player,run,{updated:time});
+          prey=step();
+          if(prey.scares===2)return;
+          if(crosses(player,prey)){
+            woods.handle(player,{action:'sweep',target:prey.id,key:'lunging'},time);
+            time+=300;
+            assert.equal(step().scares,2);
+            assert.equal(woods.view(player,time).reply.verdict,'miss');
+            return;
+          }
+        }
+        assert.fail('Continuous pursuit should trigger the next dodge');
+      }
       return;
     }
   }
-  assert.notEqual(mode,'rush');
+  assert.ok(['brake','packed'].includes(mode));
   assert.equal(noticed,mode==='brake');
   if(!out)return;
   player.moving=false;
@@ -187,7 +218,27 @@ function approachTrial(mode){
   assert.equal(woods.view(player,time).reply.verdict,'caught');
 }
 for(const mode of ['rush','tiptoe','brake','packed'])approachTrial(mode);
-console.log('PASS head-on rush dodged, tiptoe and braking caught, packed net ignored');
+console.log('PASS rush, immediate pursuit and direct tiptoe dodged, freeze and sneak caught, packed net ignored');
+
+// Observe a full feeding trip without approaching or changing the roster.
+{
+  const trip=createBugs(null,true),watcher=camper(44),friend=camper(45);
+  function snapshot(ms) {
+    trip.tick([watcher,friend],ms);
+    const rows=trip.view(watcher,ms).wild;
+    assert.deepEqual(trip.view(friend,ms).wild,rows);
+    return rows[0];
+  }
+  const start=snapshot(1000);
+  snapshot(8100);
+  const halfway=snapshot(9800);
+  const end=snapshot(11600);
+  assert.equal(end.id,start.id);
+  assert.equal(end.scares,0);
+  assert.ok(Math.hypot(halfway.x-start.x,halfway.z-start.z)>.6);
+  assert.ok(sites[end.site].slice(1).some(([x,z])=>Math.hypot(end.x-x,end.z-z)<.01));
+  console.log('PASS two observers see one complete feeding route without a scare');
+}
 
 // Repeated physical snapshots. Freezing before the deadline costs no leaf.
 // Use the near end of the view cone so the randomized heading never matters.
@@ -208,7 +259,7 @@ const walk=d=>{
 walk(1.38);walk(.81);
 assert.equal(walk(.4).alert,true);
 guest.moving=false;
-forest.tick([guest],t+=190);
+forest.tick([guest],t+=540);
 assert.equal(forest.view(guest,t).wild[0].alert,false);
 forest.tick([guest],t+=1800);
 assert.equal(forest.view(guest,t).wild[0].scares,0);

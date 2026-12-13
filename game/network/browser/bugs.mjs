@@ -81,7 +81,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     live.push({id:id(),site,kind,x,z,y:species[kind].height,seed:randomInt(1,2147483647),
       yaw:trail?Math.atan2(stand[0]-x,stand[1]-z):Math.random()*Math.PI*2,
       scares:0,alert:false,flight:0,perch:0,calm:0,
-      migration:now+randomInt(90000,135000),headingAt:now+(trail?60000:4000)});
+      migration:now+randomInt(90000,135000),feedAt:now+(trail?16500:randomInt(3700,6700))});
   }
   function retire(b,now,reason='migration') {
     departures[reason]={x:b.x,z:b.z};
@@ -92,17 +92,28 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
   }
   const targetCount=()=>people.length<2?4:people.length<5?5:6;
   function flee(b,threat,now) {
-    if(b.calm>now||b.route)return;
+    if(b.calm>now||b.route?.dodge)return;
     if(b.scares===2){retire(b,now,'escape');return;}
-    const next=sites[b.site].map(([x,z],i)=>({x,z,i})).filter(q=>q.i!==b.perch&&clear(b,q))
+    const next=sites[b.site].map(([x,z],i)=>({x,z,i})).filter(q=>near(b,q)>.7&&clear(b,q))
       .sort((a,c)=>near(c,threat)-near(a,threat))[0];
     b.alert=false;
     if(!next){ b.calm=now+900; return; }
-    b.route={start:now,x:b.x,z:b.z,next};
+    b.route={start:now,x:b.x,z:b.z,next,dodge:true,ms:attention.dodgeMs};
     b.perch=next.i;
     b.yaw=Math.atan2(next.x-b.x,next.z-b.z);
-    b.calm=now+650+(++b.scares===1?2500:4000);
+    b.calm=now+attention.dodgeMs+attention.pauseMs[b.scares++];
+    b.feedAt=b.calm+randomInt(2100,3900);
     b.migration=now+100000;
+  }
+  function forage(b,now){
+    const index=(b.perch+randomInt(1,3))%3;
+    const [x,z]=sites[b.site][index];
+    const next={x,z,i:index};
+    b.feedAt=now+species[b.kind].feedMs+randomInt(1800,4100);
+    if(!clear(b,next))return;
+    b.route={start:now,x:b.x,z:b.z,next,dodge:false,ms:species[b.kind].feedMs};
+    b.perch=index;
+    b.yaw=Math.atan2(x-b.x,z-b.z);
   }
   function approach(p,pose,now) {
     if(pose.zone!=='woods'){
@@ -129,15 +140,33 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
       const d=near(b,p);
       const facing=(p.x-b.x)*Math.sin(b.yaw)+(p.z-b.z)*Math.cos(b.yaw);
       // A rush is audible from the side. Coming up behind buys more time.
-      const scale=facing>.5*d?1:facing<-.5*d?attention.behind:attention.side;
-      const range=scale*(a.speed>attention.runSpeed?kind.runRange:
-        a.speed>attention.walkSpeed?attention.walkRange:attention.sneakRange);
+      const running=a.speed>attention.runSpeed;
+      const rear=running?attention.runBehind:attention.behind;
+      const scale=facing>.5*d?1:facing<-.5*d?rear:attention.side;
+      const range=scale*(running?kind.runRange:a.speed>attention.walkSpeed?attention.walkRange:kind.sight);
       if(d>=range||d>=near(a,b)-.002||!clear(b,p))continue;
       const score=range-d;
       if(score>strongest){strongest=score;threat=p;}
     }
-    if(!threat){ b.alert=false;return; }
+    if(!threat){
+      if(!b.alert)return;
+      // Stop for a beat and it looks away. Releasing the stick for just
+      // one network frame does not reset the whole warning.
+      if(now-b.lastSeen>=attention.freezeMs){
+        b.alert=false;
+        b.yaw=b.away;
+        b.feedAt=now+randomInt(1800,2800);
+      }
+      return;
+    }
+    b.lastSeen=now;
+    b.away=Math.atan2(b.x-threat.x,b.z-threat.z);
     if(!b.alert){
+      if(b.route){
+        b.route=null;
+        b.flight=0;
+        b.y=kind.height;
+      }
       const rushing=threat.approach.speed>attention.runSpeed;
       const warning=rushing?kind.runWarningMs:attention.walkWarningMs;
       b.alert=true;
@@ -197,10 +226,10 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     if(!people.length){pending.length=0;return;}
     while(live.length<targetCount())spawn(now);
     for(const b of live)if(b.route){
-      const r=b.route,t=Math.min(1,(now-r.start)/650);
+      const r=b.route,t=Math.min(1,(now-r.start)/r.ms);
       const f=t*t*(3-2*t);
       b.x=r.x+(r.next.x-r.x)*f;b.z=r.z+(r.next.z-r.z)*f;
-      b.flight=Math.sin(Math.PI*t);
+      b.flight=Math.sin(Math.PI*t)*(r.dodge?1:b.kind===2?.65:0);
       b.y=species[b.kind].height+b.flight*species[b.kind].flight;
       if(t===1){b.route=null;b.flight=0;}
     }
@@ -210,13 +239,11 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     const idleTick=now-last>=145;
     if(idleTick)last=now;
     for(const b of [...live]){
-      if(b.route||b.calm>now)continue;
+      if(b.route?.dodge||b.calm>now)continue;
       pressure(b,now);
       if(!idleTick||!live.includes(b)||b.alert||b.route)continue;
-      if(now>b.headingAt){
-        b.yaw=(b.yaw+.65+Math.random()*1.3)%(2*Math.PI);b.headingAt=now+4600;
-      }
       if(now>b.migration&&!people.some(p=>near(p,b)<6))retire(b,now);
+      else if(now>=b.feedAt&&people.some(p=>near(p,b)<14))forage(b,now);
     }
   }
   const residents=profile=>(profile?.bugBook?.items??[]).filter(i=>i.home);
@@ -252,6 +279,11 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
       const pose={x:p.x,z:p.z,yaw:p.yaw};
       const b=live.find(q=>q.id===m.target);
       const level=b?.y??.47;
+      // A noisy lunge gives a nearby insect a head start during wind-up.
+      // The net can still intercept its real path. Never auto-spend the last leaf.
+      const a=p.approach;
+      if(b&&b.scares<2&&a&&now<=a.until&&p.moving&&a.speed>attention.runSpeed&&
+        near(b,p)<near(b,a)&&crosses(p,b))flee(b,p,now);
       p.bugAction={key,start:now,op,level};
       p.nextSwing=now+820;
       pending.push({p,key,pose,level,target:m.target,due:now+1000*(contact[0]+contact[1])/2});

@@ -67,9 +67,10 @@ func form(item: Dictionary) -> void:
 	animate(0.,0.,0.)
 
 
-func animate(delta: float, warning: float, airborne: float, show := false) -> void:
+func animate(delta: float, warning: float, airborne: float, show := false,
+		routine: RefCounted=null, weight := 0.) -> void:
 	phase+=delta
-	var t := phase
+	var t: float=phase if not routine else routine.beat*4.
 	alert=lerpf(alert,warning,1.-exp(-13.*delta))
 	flight=move_toward(flight,airborne,delta*4.8)
 	var twitch := pow(maxf(0.,cos(11.*t)),6.)*alert
@@ -82,6 +83,9 @@ func animate(delta: float, warning: float, airborne: float, show := false) -> vo
 	body.rotation.z=.075*sin(3.*t) if kind==0 else .04*cos(t*4.)
 	body.rotation.x=-.08*alert-.14*flight
 	parts.Face.rotation=Vector3(-.18*inspecting-.35*alert-.19*twitch,.31*sin(1.75*t),.15*cos(2.1*t))
+	if routine:
+		body.position.y*=1.-weight*routine.settle
+		parts.Face.rotation.x=lerp_angle(parts.Face.rotation.x,routine.head,weight)
 	for side in ["L","R"]:
 		var s := 1. if side=="L" else -1.
 		var whisker: Node3D=parts["Feeler"+side]
@@ -91,8 +95,11 @@ func animate(delta: float, warning: float, airborne: float, show := false) -> vo
 			var leg: Node3D=parts["Leg"+side+str(j)]
 			var step := t*(6. if kind==0 else 9.)+PI*(j+(1 if s>0 else 0))
 			var stride := (.26+.74*pow(maxf(0.,sin(1.64*t)),2.)) if not show else .75
+			if routine: stride=lerpf(stride,routine.stride*.84,weight)
 			leg.rotation.z=s*(maxf(0.,sin(step))*.36*stride+flight*.5+(.32*alert if j==0 else 0.))
 			leg.rotation.y=s*(stride*.28*cos(step)+.34*flight)
+			if routine and j==0 and kind==0:
+				leg.rotation.z+=s*weight*routine.lift*(.32+.16*sin(2.*t+s))
 		if kind==0: continue
 		var wing: Node3D=parts["Wing"+side]
 		if kind==1:
@@ -102,5 +109,6 @@ func animate(delta: float, warning: float, airborne: float, show := false) -> vo
 			wing.rotation.z=s*(.28+.46*sin(_flutter))
 		else:
 			wing.rotation.z=s*(.56+.5*sin(_flutter)+.17*alert)*(.62 if show else 1.)
+			if routine: wing.rotation.z=lerpf(wing.rotation.z,s*(1.18+.22*cos(t)),weight*routine.settle)
 			wing.rotation.x=-.09+.09*sin(t*3.)
 			wing.rotation.y=s*(.19*flight-.05*sin(t))

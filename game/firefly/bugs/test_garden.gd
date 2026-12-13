@@ -4,6 +4,37 @@ extends "res://game/firefly/test_camping.gd"
 const ROOM=preload("museum.gd")
 
 
+func _check_routines(room: ROOM) -> void:
+	var climbers := 0
+	var nuts := 0
+	var nectar := 0
+	for r in room.residents.values():
+		var motion: ROOM.ROUTINE=r.motion
+		var start: float=(1.-motion.offset)*600./motion.cycles
+		var period: float=600./motion.cycles
+		motion.sample(start)
+		var at := motion.point
+		var nut := motion.nut
+		if motion.kind==2:
+			check(at.distance_to(motion.origin+motion.cup)<.002,"Feet on the nectar cup")
+		motion.sample(start+period*.5)
+		match motion.kind:
+			0:
+				if motion.branch:
+					check(motion.point.y>at.y+.57,"Climb branch")
+					climbers+=1
+			1:
+				check(nut.distance_to(motion.nut)>.55,"Roll the acorn")
+				nuts+=1
+			2:
+				check(motion.point.distance_to(motion.origin+motion.landing)<.002,"Land on another flower")
+				nectar+=1
+		motion.sample(start+600.)
+		check(at.distance_to(motion.point)<.002,"No pop when the shared clock wraps")
+	check(climbers>0 and nuts==40 and nectar==40,"All species performing")
+	print("Shared routines checked, branch climbers ",climbers,", acorns ",nuts,", nectar routes ",nectar)
+
+
 func _run() -> void:
 	world=SCENE.instantiate()
 	root.add_child(world)
@@ -25,6 +56,7 @@ func _run() -> void:
 	var beds := [0,0,0,0,0,0]
 	for r in room.residents.values(): beds[r.bed]+=1
 	check(beds==[20,20,20,20,20,20],"Even capacity in six gardens")
+	_check_routines(room)
 	await photo("entrance")
 	h.pack.finder(115)
 	await frames(4)

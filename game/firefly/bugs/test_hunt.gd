@@ -9,6 +9,15 @@ func _run() -> void:
 	root.add_child(world)
 	current_scene=world
 	await frames(16)
+	# The visible plant bounds include leaf tips after scaling and rotation.
+	for group in world.forest.get_children():
+		if not group is MultiMeshInstance3D: continue
+		if not (group.name.begins_with("Brush") or group.name.begins_with("Cap") or group.name=="Rock"): continue
+		var batch: MultiMesh=group.multimesh
+		for i in batch.instance_count:
+			var box := batch.get_instance_transform(i)*batch.mesh.get_aabb()
+			for centre in [Vector3(-23,0,9),Vector3(-17,0,7)]:
+				check(not box.intersects(AABB(centre-Vector3(2.22,.1,2.22),Vector3(4.44,3.1,5.34))),"Tent free of "+group.name)
 	var h: Node=world.bugs
 	var stats := {"slip":0.,"frames":0,"rim":0.,"samples":0}
 	h.net.modification_processed.connect(_measure.bind(h.net,stats))
@@ -175,7 +184,7 @@ func _test_approach() -> void:
 			solo.host=world
 			solo.state={"room":0,"out":true}
 			var o := {"kind":kind,"site":8,"perch":0,"scares":0,"alert":false,"calm":0.,
-				"x":at.x,"y":RULES.BOOK.data.species[kind].height,"z":at.z,"yaw":yaw,"due":100.}
+				"x":at.x,"y":RULES.BOOK.data.species[kind].height,"z":at.z,"yaw":yaw,"due":100.,"feed_at":100.}
 			solo.active.append(o)
 			var distance := 6.7
 			solo.previous=at+direction*distance
@@ -183,11 +192,14 @@ func _test_approach() -> void:
 				distance-=(4.62 if run else 1.155)/60.
 				world.player.position=at+direction*distance
 				solo.tick(1./60.)
+				if not run and o.alert:
+					for i in 31: solo.tick(1./60.)
+					check(not o.alert and not o.scares,"Freeze to calm")
 			if run:
 				check(o.scares==1 and not RULES.crosses(world.player.position,yaw,at),"Head-on rush spooks before contact")
 				distances.append(distance)
 			else:
-				check(not o.alert and o.scares==0 and RULES.crosses(world.player.position,yaw,at),"Quiet approach reaches a safe sweep")
+				check(not o.alert and o.scares==0 and RULES.crosses(world.player.position,yaw,at),"Quiet approach after freezing reaches a safe sweep")
 	world.player.position=origin
 	check(distances[0]<distances[1] and distances[1]<distances[2],"Increasing sensitivity across the three species")
 	print("Head-on dodge distances in metres ",distances)
