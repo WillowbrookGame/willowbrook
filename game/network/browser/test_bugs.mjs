@@ -128,13 +128,33 @@ for(let i=0;i<4;i++){
   old.items.push({...old.items[0],id:'saved'+i,seed:1221+i});
   old.counts[0]++;old.rev++;
 }
-for(const p of all){p.x=-27.75;p.z=11.4;act(p,'enter',{owner:1});}
+for(const p of all){
+  act(p,'enter',{owner:1});
+  assert.equal(view(p).reply.verdict,'cancel');
+  const pose={zone:'museum',x:0,z:9};
+  bugs.approach(p,pose,now);Object.assign(p,pose);
+  assert.equal(view(p).wild.length,0);
+  act(p,'sweep',{target:''});
+  assert.equal(view(p).reply.verdict,'cancel');
+  act(p,'enter',{owner:1});
+  assert.equal(view(p).reply.verdict,'cancel');
+  p.z=6.1;
+  act(p,'enter',{owner:1});
+  assert.equal(view(p).room,1);
+}
 assert.ok(bugs.sameRoom(a,b));
 const items=a.profile.bugBook.items.filter(o=>o.kind===0);
 assert.equal(items.length,5);
 for(const o of items)act(a,'place',{id:o.id});
 assert.equal(view().reply.verdict,'limit');
 assert.equal(view(b).residents.length,4);
+act(b,'portrait',{id:items[3].id});
+assert.equal(view(b).reply.verdict,'cancel');
+act(a,'portrait',{id:items[3].id});
+assert.equal(view().reply.verdict,'portrait');
+act(b,'exit');
+assert.deepEqual(view(b).doors[0].portrait,{kind:0,seed:items[3].seed});
+act(b,'enter',{owner:1});
 // A visitor can ring the room's bell. Repeated requests do not restart it.
 act(b,'bell');
 assert.equal(view(b).reply.verdict,'cancel');
@@ -345,7 +365,7 @@ async function login(account){
   }
   send({type:'login',...account});
   await until(o=>o.zone==='private');
-  function walk(x,z){send({type:'move',zone:'woods',x,y:0,z,yaw:0,moving:false,grounded:true});}
+  function walk(x,z,zone='woods'){send({type:'move',zone,x,y:0,z,yaw:0,moving:false,grounded:true});}
   walk(-24.34,14.38);
   await until(o=>o.bugs?.wild.length);
   async function request(action,params={}){
@@ -378,23 +398,39 @@ try{
   assert.deepEqual(back.items()[0],caught);
   const state=await back.until(o=>o.bugs.owned);
   assert.equal(state.bugs.out,false);
-  back.walk(-27.75,11.4);
-  await wait(175);
+  back.walk(0,-11.2,'museum');
+  await back.until(o=>o.zone==='museum'&&o.bugs.self===back.who);
   assert.equal((await back.request('enter',{owner:back.who})).room,back.who);
   await other.until(o=>!o.players.length);
   await wait(95);
   assert.equal((await back.request('place',{id:caught.id})).residents.length,1);
-  other.walk(-27.75,11.4);
-  await wait(140);
+  other.walk(-8.6,-11.2,'museum');
+  await other.until(o=>o.zone==='museum'&&o.bugs.doors.some(d=>d.owner===back.who&&d.total===1));
   const visiting=await other.request('enter',{owner:back.who});
   assert.equal(visiting.residents[0].seed,caught.seed);
-  other.walk(172,7.35);
+  other.walk(172,7.35,'museum');
   await wait(155);
   assert.equal((await other.request('bell')).reply.verdict,'bell');
   await back.until(o=>o.bugs?.showMs>11000);
   console.log('PASS visitor bell reaches room owner');
   assert.equal((await other.request('return',{id:caught.id})).reply.verdict,'cancel');
   assert.equal(other.items().length,0);
+  assert.equal((await other.request('visitors',{open:false})).reply.verdict,'cancel');
+  back.walk(172,7,'museum');
+  assert.equal((await back.request('visitors',{open:false})).visitors,false);
+  await other.until(o=>!o.bugs.room&&!o.players.length&&!o.bugs.doors.length);
+  other.walk(0,6,'museum');
+  assert.equal((await other.request('enter',{owner:back.who})).reply.verdict,'cancel');
+  assert.equal((await back.request('visitors',{open:true})).visitors,true);
+  await other.until(o=>o.bugs.doors.length===1);
+  assert.equal((await other.request('enter',{owner:back.who})).room,back.who);
+  await back.until(o=>o.players.length===1);
+  assert.equal((await other.request('exit')).room,0);
+  other.walk(61.7,-7.2,'town');
+  await other.until(o=>o.zone==='town'&&!o.bugs);
+  other.walk(-24,14);
+  await other.until(o=>o.zone==='woods'&&o.bugs.wild.length&&!o.bugs.room);
+  console.log('PASS guest book, private garden, reopen, Town and Woods');
   console.log('PASS two WebSockets, restart, saved stow, exact specimen, room visibility and private case');
 }finally{
   await server?.close();

@@ -29,7 +29,7 @@ func setup(controller: Node, hud: CanvasLayer) -> void:
 	host=game.host
 	for b in [launcher,swing,sneak]:
 		hud.add_child(b)
-		host.camp._button(b,b==swing)
+		CAMP._button(b,b==swing)
 		b.focus_mode=Control.FOCUS_NONE
 		b.custom_minimum_size=Vector2(112,46)
 		b.size=b.custom_minimum_size
@@ -50,11 +50,11 @@ func setup(controller: Node, hud: CanvasLayer) -> void:
 	card.add_theme_stylebox_override("panel",_frame(INK,MINT))
 	card.add_child(column)
 	column.add_theme_constant_override("separation",9)
-	fit(host.camp._width,host.camp._scale)
+	if not game.in_museum: fit(host.camp._width,host.camp._scale)
 
 
 func _frame(bg: Color, edge: Color) -> StyleBoxFlat:
-	var style: StyleBoxFlat=host.camp._box(bg,edge,22)
+	var style: StyleBoxFlat=CAMP._box(bg,edge,22)
 	style.content_margin_left=18
 	style.content_margin_right=18
 	style.content_margin_top=14
@@ -106,7 +106,7 @@ func _begin(title: String, hint := "") -> void:
 
 func _button(text: String, fn: Callable, gold := false) -> Button:
 	var b := Button.new()
-	host.camp._button(b,gold)
+	CAMP._button(b,gold)
 	b.text=text
 	b.custom_minimum_size=Vector2(332,48)
 	b.pressed.connect(fn)
@@ -145,7 +145,7 @@ func open() -> void:
 		var bag: Dictionary=profile.snapshot().backpack
 		for k in bag.items:
 			list.append(BAG.CATALOG[k].name+("  ×%d"%bag.items[k] if bag.items[k]>1 else ""))
-	_begin("Backpack","Visit collection  •  Saves for this visit" if game.guest else "Firefly Woods   /   Gear")
+	_begin("Backpack","Visit collection  •  Saves for this visit" if game.guest else ("Moonwater Museum" if game.in_museum else "Firefly Woods   /   Gear"))
 	var slot := _button("Bug Net    •    "+("In hand" if game.out else "Packed") if game.owned else "Bug Net    •    Find at camp",_gear)
 	slot.icon=ICON
 	slot.toggle_mode=true
@@ -157,17 +157,25 @@ func open() -> void:
 	_button("Bug Case    •    %d"%game.items.size(),guide,true)
 	if game.room:
 		if not game.gallery.residents.is_empty(): _button("Find a resident",finder)
-		_button("Back to Woods",_act.bind("exit"))
+		if game.room==game.me and game.in_museum and not game.native:
+			_button("Visitors    •    "+("Open" if game.visitors else "Closed"),_visitors)
+		_button("Back to lobby",_act.bind("exit"))
 	_label(column,"Supplies    %d / 12"%list.size(),16,MINT)
 	if list.size(): _label(column,"   •   ".join(list),14)
 	_button("Close",close)
 
 
+func _visitors() -> void:
+	_begin("Garden visitors","Visitors will return to the lobby." if game.visitors else "Friends can visit even when you're away.")
+	_button("Close my garden" if game.visitors else "Open my garden",_act.bind("visitors",{"open":not game.visitors}),true)
+	_button("Back",open)
+
+
 func _gear() -> void:
 	_begin("Bug Net","Pick it up beside the orange tent." if not game.owned else "Hold still when the leaves start to shake.")
-	if game.owned and not game.room:
+	if game.owned and not game.room and not game.in_museum:
 		_button("Put Away" if game.out else "Equip",_act.bind("stow" if game.out else "draw"),true).icon=ICON
-	elif game.room: _label(column,"Nets rest in the museum.")
+	elif game.room or game.in_museum: _label(column,"Nets rest in the museum.")
 	_button("Back",open)
 
 
@@ -240,6 +248,8 @@ func detail(o: Dictionary, index: int) -> void:
 	if game.room==game.me:
 		if o.home:
 			_button("Find in garden",_track.bind(o.id),true)
+			if o.get("portrait",false): _label(column,"On my garden door",15,MINT)
+			else: _button("Put on my garden door",_act.bind("portrait",{"id":o.id}))
 			_button("Return to Case",_act.bind("return",{"id":o.id}))
 		else:
 			var here: Array=game.items.filter(func(b):return b.kind==o.kind and b.home)
@@ -304,8 +314,8 @@ func finder(index := 0) -> void:
 
 
 func doors(index := 0) -> void:
-	_begin("The bug museum","Choose a door to visit")
-	_button("My room",_act.bind("enter",{"owner":game.me}),true)
+	_begin("Guest book","Choose a garden to visit")
+	_button("My garden",_act.bind("enter",{"owner":game.me}),true)
 	for i in range(index,mini(index+5,game.doors.size())):
 		var d: Dictionary=game.doors[i]
 		_button("%s   •   %d %s"%[d.name,d.total,"resident" if d.total==1 else "residents"],_act.bind("enter",{"owner":d.owner}))
@@ -363,7 +373,7 @@ func input(event: InputEvent) -> bool:
 	if k==KEY_I:
 		open()
 		return true
-	if game.room and (k==KEY_F or j==JOY_BUTTON_Y):
+	if (game.room or game.in_museum) and (k==KEY_F or j==JOY_BUTTON_Y):
 		open()
 		return true
 	if game.out and not game.room:

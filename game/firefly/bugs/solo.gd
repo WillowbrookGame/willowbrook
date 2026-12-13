@@ -14,15 +14,18 @@ var previous := Vector3.ZERO
 var show_end := 0.
 var approach_from := Vector3.ZERO
 var rushing_in := false
+var indoors := false
 
 
-func setup(world: Node) -> void:
+func setup(world: Node, museum := false) -> void:
+	indoors=museum
 	host=world
 	state=RULES.new_book()
 	state.merge(world.profile.snapshot().get("bug_book",{}),true)
 	state.counts=RULES.counts(state.counts)
 	state.merge({"wild":active,"guest":false,"reply":null,"hunters":[],"doors":[],"residents":[],"room":0,"clock":0,"owner":"My"})
-	for i in 4: _spawn()
+	if not indoors:
+		for i in 4: _spawn()
 
 
 func _spawn() -> void:
@@ -115,7 +118,7 @@ func tick(dt: float) -> void:
 	clock+=dt
 	state.clock=fmod(clock*1000.,600000.)
 	state.showMs=maxf(0.,(show_end-clock)*1000.)
-	if state.room: return
+	if indoors or state.room: return
 	var at: Vector3=host.player.position
 	var speed := at.distance_to(previous)/maxf(dt,.001)
 	approach_from=previous
@@ -190,7 +193,7 @@ func request(m: Dictionary) -> void:
 		if show_end<=clock: show_end=clock+BOOK.data.museum.showMs*.001
 		state.reply={"key":m.key,"verdict":"bell"}
 		return
-	if m.action in ["enter","exit"]:
+	if indoors and m.action in ["enter","exit"]:
 		state.room=1 if m.action=="enter" else 0
 		state.residents=state.items.filter(func(i):return i.home)
 		state.wild=[] if state.room else active
@@ -232,12 +235,17 @@ func _finish(m: Dictionary) -> void:
 			r.item={"kind":caught.kind,"id":caught.id,"site":caught.site,"seed":caught.seed,"version":1,"home":false}
 			next.items.append(r.item)
 			next.counts[caught.kind]+=1
-		"return","place","release":
+		"return","place","release","portrait":
 			if state.room!=1: return
 			var found: Array=next.items.filter(func(i):return i.id==m.id)
 			if found.is_empty(): return
 			var item: Dictionary=found[0]
-			if m.action=="return": item.home=false
+			if m.action=="portrait" and item.home:
+				for r_item in next.items: r_item.erase("portrait")
+				item.portrait=true
+			elif m.action=="return":
+				item.home=false
+				item.erase("portrait")
 			elif m.action=="release" and not item.home and m.confirm==item.id: next.items.erase(item)
 			elif m.action=="place" and not item.home:
 				var here: Array=next.items.filter(func(i):return i.home and i.kind==item.kind)
@@ -245,6 +253,7 @@ func _finish(m: Dictionary) -> void:
 					var swap := here.filter(func(i):return i.id==m.get("swap"))
 					if swap.is_empty(): return
 					swap[0].home=false
+					swap[0].erase("portrait")
 				item.home=true
 			else: return
 		_: return

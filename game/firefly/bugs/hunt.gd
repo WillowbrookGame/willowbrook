@@ -7,6 +7,8 @@ const ROOM=preload("museum.gd")
 const BOOK=RULES.BOOK
 const TRAIL=preload("res://game/firefly/trail.gd")
 var host: Node
+var in_museum := false
+var visitors := false
 var pack := preload("pack.gd").new()
 var native: SOLO
 var net: NET
@@ -34,7 +36,17 @@ var wait := 0.
 var revision := -1
 var angle := 0.
 var last_yaw := 0.
-var swish := AudioStreamPlayer.new()
+var swish: AudioStreamPlayer
+
+
+func setup_lobby(world: Node, hud: CanvasLayer) -> void:
+	host=world
+	in_museum=true
+	pack.setup(self,hud)
+	if not OS.has_feature("web"):
+		native=SOLO.new()
+		native.setup(host,true)
+		sync(native.state,1)
 
 
 func setup(world: Node, hud: CanvasLayer) -> void:
@@ -49,8 +61,15 @@ func setup(world: Node, hud: CanvasLayer) -> void:
 	NET.dress(rack)
 	TRAIL.sign_at(stand,Vector3(0,2.37,0),"Bug Net",.005)
 	stand.hide()
-	ROOM.arch(host,door_at,"Bug Museum")
+	# A trail sign leads to the real Town entrance.
+	var geo=ROOM.GEO
+	geo.box(host,"MuseumPost",door_at+Vector3.UP*.85,Vector3(.17,1.76,.17),ROOM.WOOD)
+	geo.box(host,"MuseumSign",door_at+Vector3.UP*1.61,Vector3(2.43,.64,.16),ROOM.BLUE)
+	geo.box(host,"MuseumTrim",door_at+Vector3.UP*1.96,Vector3(2.58,.09,.23),ROOM.GOLD)
+	TRAIL.sign_at(host,door_at+Vector3(0,1.61,.091),"Town museum",.0051)
+	TRAIL.sign_at(host,door_at+Vector3(0,1.61,-.091),"Town museum",.0051).rotation.y=PI
 	pack.setup(self,hud)
+	swish=AudioStreamPlayer.new()
 	add_child(swish)
 	var sample := AudioStreamWAV.new()
 	sample.format=AudioStreamWAV.FORMAT_16_BITS
@@ -75,7 +94,7 @@ func setup(world: Node, hud: CanvasLayer) -> void:
 func prompt() -> String:
 	if not online: return ""
 	if room:
-		if host._close(ROOM.CENTRE+ROOM.EXIT,2.4): return "Leave museum"
+		if host._close(ROOM.CENTRE+ROOM.EXIT,2.4): return "Back to lobby"
 		if host._close(ROOM.CENTRE+gallery.bell,2.48) and gallery.finish<=0.: return "Flight of Colors"
 		if room==me: return "Bug Case"
 		return "Find a resident" if gallery.residents.size() else ""
@@ -87,8 +106,10 @@ func prompt() -> String:
 func interact(label: String) -> bool:
 	match label:
 		"Take bug net": request("pickup")
-		"Bug Museum": pack.doors()
-		"Leave museum": request("exit")
+		"Bug Museum":
+			host.get_tree().set_meta("town_room_return",{"at":preload("glasshouse.gd").RETURN_AT,"yaw":PI})
+			host._change_zone(host.TOWN)
+		"Back to lobby": request("exit")
 		"Bug Case": pack.guide()
 		"Find a resident": pack.finder()
 		"Flight of Colors": request("bell")
@@ -162,7 +183,7 @@ func _answer(r: Dictionary) -> void:
 	if r.key!=pending.get("key"): return
 	var op: String=pending.action
 	pending={}
-	if not is_instance_valid(net): return
+	if not in_museum and not is_instance_valid(net): return
 	if op=="sweep":
 		net.outcome(r.key,r.verdict,r.get("item",{}) if r.verdict=="caught" else {})
 	match r.verdict:
@@ -179,7 +200,9 @@ func _answer(r: Dictionary) -> void:
 		"release": host.badge.say("Back to the Woods!")
 		"return": host.badge.say("Back in your Bug Case.")
 		"limit": host.badge.say("Four already live here. Choose a swap.")
-		"cancel": host.badge.say("Stand on the trail and try again.")
+		"portrait": host.badge.say("Look above your door in the lobby!")
+		"visitors": host.badge.say("Your garden is open to visitors." if visitors else "Your garden is private.")
+		"cancel": host.badge.say("That garden action is unavailable." if in_museum else "Stand on the trail and try again.")
 
 
 func _visit(data: Dictionary) -> void:
@@ -187,6 +210,7 @@ func _visit(data: Dictionary) -> void:
 		if pack.layer.visible: pack.close()
 		pack.dismiss()
 		room=int(data.room)
+		if room: host.leave_lobby()
 		host.player.velocity=Vector3.ZERO
 		host.look_yaw=0.
 		host.look_pitch=-.13
@@ -205,8 +229,7 @@ func _visit(data: Dictionary) -> void:
 			gallery=null
 			host.badge.garden=""
 			host.badge.queue_redraw()
-			host.player.world_bounds=host.forest.BOUNDS
-			host.player.position=door_at+Vector3(0,.06,1.67)
+			host.return_to_lobby()
 	if gallery: gallery.update(data)
 
 
@@ -220,8 +243,9 @@ func sync(data: Dictionary, id: int) -> void:
 	me=id
 	online=true
 	owned=data.owned
-	out=data.out
+	out=data.out and not in_museum
 	guest=data.guest
+	visitors=data.get("visitors",false)
 	clock=data.clock*.001
 	doors=data.doors
 	if data.has("items"):
@@ -230,7 +254,10 @@ func sync(data: Dictionary, id: int) -> void:
 		revision=int(data.rev)
 	elif revision!=int(data.rev) and pending.is_empty():
 		host._session.bug_action(_message("state"))
-	_visit(data)
+	if in_museum:
+		_visit(data)
+		if data.get("reply") is Dictionary: _answer(data.reply)
+		return
 	hunters.clear()
 	for h in data.hunters: hunters[int(h.id)]=h
 	if not is_instance_valid(net):
@@ -322,6 +349,22 @@ func peer(id: int, other: Dictionary, resting: bool, dt: float) -> void:
 	if view.active: _leaves(view,other.node.position,other.node.rotation.y)
 
 
+func _gallery_tick(dt: float,p: CharacterBody3D) -> void:
+	var eye: Vector3=p.position-ROOM.CENTRE
+	gallery.wander(dt,eye)
+	if gallery.chime:
+		gallery.chime=false
+		host.sound.play([4,7,12,16,19,24,19,16,14,12],.165)
+	var goal: Vector3=ROOM.EXIT
+	var label := "Exit"
+	if gallery.points.has(gallery.tracking):
+		goal=gallery.points[gallery.tracking]
+		label=ROOM.GARDENS[gallery.residents[gallery.tracking].bed]
+	var heading := (goal-eye).rotated(Vector3.UP,-host.look_yaw)
+	host.badge.garden=label
+	host.badge.point(gallery.residents.size(),true,Vector2(heading.x,heading.z).normalized())
+
+
 func tick(dt: float) -> void:
 	if native:
 		native.tick(dt)
@@ -337,6 +380,10 @@ func tick(dt: float) -> void:
 		if wait>1.45 and not native:
 			wait=0.
 			host._session.bug_action(pending)
+	if in_museum:
+		if room: _gallery_tick(dt,host.player)
+		pack.tick(dt)
+		return
 	if not is_instance_valid(net) or net.rig.get_parent().get_parent()!=host.arena_avatar:
 		net=_use_net(host.arena_avatar)
 		net.discovered.connect(pack.reveal)
@@ -367,24 +414,6 @@ func tick(dt: float) -> void:
 		rack.rotation.z=-.15+.23*lift
 		stand.get_child(0).scale=Vector3.ONE*maxf(.001,1.-smoothstep(.3,.52,net.age)) if owned else Vector3.ONE
 		stand.get_child(2).visible=not owned
-	if room:
-		host.camp._camp.hide()
-		host.camp._lamp.hide()
-		host.camp._status.hide()
-		host.camp.tracks.hide()
-		var eye: Vector3=p.position-ROOM.CENTRE
-		gallery.wander(dt,eye)
-		if gallery.chime:
-			gallery.chime=false
-			host.sound.play([4,7,12,16,19,24,19,16,14,12],.165)
-		var goal: Vector3=ROOM.EXIT
-		var label := "Exit"
-		if gallery.points.has(gallery.tracking):
-			goal=gallery.points[gallery.tracking]
-			label=ROOM.GARDENS[gallery.residents[gallery.tracking].bed]
-		var heading := (goal-eye).rotated(Vector3.UP,-host.look_yaw)
-		host.badge.garden=label
-		host.badge.point(gallery.residents.size(),true,Vector2(heading.x,heading.z).normalized())
 	for bug in wild.values():
 		var o: Dictionary=bug.data
 		bug.position=bug.position.lerp(RULES.position(o),1.-exp(-21.*dt))

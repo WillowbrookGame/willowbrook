@@ -48,7 +48,7 @@ var _arrived := false
 var _enabled := false
 
 
-func _box(color: Color, border: Color, radius: int) -> StyleBoxFlat:
+static func _box(color: Color, border: Color, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color=color
 	style.border_color=border
@@ -57,7 +57,7 @@ func _box(color: Color, border: Color, radius: int) -> StyleBoxFlat:
 	return style
 
 
-func _button(b: Button, accent := false) -> void:
+static func _button(b: Button, accent := false) -> void:
 	b.add_theme_font_size_override("font_size",16)
 	b.add_theme_stylebox_override("normal",_box(SUN if accent else Color("233956"),Color("f4b84a") if accent else Color("486885"),14))
 	b.add_theme_stylebox_override("hover",_box(MINT,MINT,14))

@@ -75,7 +75,7 @@ func _draw() -> void:
 			draw_line(center+v*5,center+v*17,GOLD,2,true)
 	var font := ThemeDB.fallback_font
 	if garden!="":
-		draw_string(font,Vector2(56,24),"Museum  "+str(fitted),HORIZONTAL_ALIGNMENT_LEFT,-1,13 if compact else 16,CREAM)
+		draw_string(font,Vector2(56,24),"Moonwater" if fitted<0 else "Museum  "+str(fitted),HORIZONTAL_ALIGNMENT_LEFT,-1,13 if compact else 16,CREAM)
 		draw_string(font,Vector2(56,44),garden,HORIZONTAL_ALIGNMENT_LEFT,-1,11 if compact else 14,MINT)
 		return
 	var title := "Woods" if compact else "Firefly Woods"

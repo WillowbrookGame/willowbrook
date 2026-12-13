@@ -4,11 +4,11 @@ import {randomBytes, randomInt} from 'node:crypto';
 const json = file => JSON.parse(readFileSync(new URL(file,import.meta.url),'utf8'));
 const {sites,cover,banks,replacementDistance} = json('bug_sites.json');
 const {spots} = json('camp_sites.json');
-const {arc,slack,species,stand,door,contact,attention,museum,rareRoll,ordinaryLimit} = json('bug_catalog.json');
+const {arc,slack,species,stand,contact,attention,museum,rareRoll,ordinaryLimit} = json('bug_catalog.json');
 const id = () => randomBytes(9).toString('hex');
 const near = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const distance = (a,[x,z]) => Math.hypot(a.x-x,a.z-z);
-const ground = (p,now) => p.zone==='woods' && p.grounded && !p.camp?.pose &&
+const ground = (p,now) => (p.zone==='woods'||p.zone==='museum') && p.grounded && !p.camp?.pose &&
   now-p.updated<1300 && Math.abs(p.y)<.36;
 const empty = () => ({owned:false,out:false,items:[],counts:Array(species.length).fill(0),receipts:[],rev:0});
 function book(p) {
@@ -146,18 +146,20 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     b.yaw=Math.atan2(x-b.x,z-b.z);
   }
   function approach(p,pose,now) {
-    if(pose.zone!=='woods'){
+    if(pose.zone!==p.zone){
       p.gallery=0;p.bugAction=null;p.bugRev=null;p.bugReply=null;p.sneak=false;
-      return;
     }
-    if(!store && p.campKey && p.camp) {
-      // Share the existing two-minute reconnect lifetime of the invite.
-      if(p.camp.bugBook)p.profile.bugBook=p.camp.bugBook;
-      guests.set(p.profile.id,{profile:p.profile,until:now+120000});
+    if(pose.zone!=='woods'&&pose.zone!=='museum')return;
+    if(!store && p.campKey) {
+      // Reuse the invite's reconnect lifetime. A guest may visit Town in
+      // between. A stale camp snapshot must never undo a museum placement.
+      const saved=guests.get(p.campKey);
+      if(saved && !p.profile.bugBook)p.profile.bugBook=saved.profile.bugBook;
+      guests.set(p.campKey,{profile:p.profile,until:now+120000});
     }
     const elapsed=Math.max(30,now-p.updated);
     p.approach=null;
-    if(p.zone!=='woods'||!pose.moving||!pose.grounded||p.gallery)return;
+    if(pose.zone!=='woods'||p.zone!=='woods'||!pose.moving||!pose.grounded||p.gallery)return;
     const speed=near(p,pose)*1000/elapsed;
     if(speed>.18 && speed<12)p.approach={x:p.x,z:p.z,speed,until:now+155};
   }
@@ -220,7 +222,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
         }catch{}
         if(!committed){p.profile.bugBook=previous;return false;}
       }
-    }else if(p.camp)p.camp.bugBook=next;
+    }
     return true;
   }
   function reply(p,key,verdict,item=null) {
@@ -254,6 +256,9 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     people=all.filter(p=>p.zone==='woods'&&!p.gallery);
     for(const [k,g] of guests)if(g.until<now)guests.delete(k);
     for(const [room,end] of shows)if(now>=end)shows.delete(room);
+    // Revoke visits before the host builds any room-specific presence lists.
+    for(const p of all)if(p.gallery && p.gallery!==p.profile.id &&
+      !directory().some(q=>q.id===p.gallery))p.gallery=0;
     if(!people.length){pending.length=0;return;}
     while(live.length<targetCount())spawn(now);
     for(const b of live)if(b.route){
@@ -280,11 +285,12 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
   }
   const residents=profile=>(profile?.bugBook?.items??[]).filter(i=>i.home);
   function directory() {
-    return store?Object.values(store.state.profiles).filter(q=>!q.disabled&&q.bugBook?.owned):
-      [...guests.values()].map(g=>g.profile);
+    const profiles=store?Object.values(store.state.profiles):[...guests.values()].map(g=>g.profile);
+    return profiles.filter(q=>!q.disabled&&q.bugBook?.visitors!==false&&
+      (q.bugBook?.owned||q.bugBook?.visitors===true));
   }
   function handle(p,m,now) {
-    if(p.zone!=='woods'||!validId(m.key))return;
+    if((p.zone!=='woods'&&p.zone!=='museum')||!validId(m.key))return;
     const key=m.key,op=m.action;
     const old=book(p);
     if(op==='state'){p.bugRev=null;return;}
@@ -294,13 +300,21 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     if(p.bugAction?.key===key)return;
     const reject=()=>reply(p,key,'cancel');
     if(!ground(p,now))return reject();
+    const inside=p.zone==='museum';
+    if(inside!==['bell','enter','exit','return','place','release','visitors','portrait'].includes(op))return reject();
+    if(op==='visitors'){
+      if(p.gallery!==p.profile.id||typeof m.open!=='boolean')return reject();
+      const next=structuredClone(old);
+      next.visitors=m.open;
+      return reply(p,key,save(p,next,key,op)?op:'save');
+    }
     if(op==='bell'){
       if(!p.gallery||distance(p,bell)>2.7||shows.has(p.gallery))return reject();
       shows.set(p.gallery,now+museum.showMs);
       return reply(p,key,'bell');
     }
     if(op==='exit'&&p.gallery){p.gallery=0;return reply(p,key,'exit');}
-    if(op==='enter'&&!p.gallery&&distance(p,door)<2.55&&
+    if(op==='enter'&&!p.gallery&&museum.lobby.some(at=>distance(p,at)<3.)&&
       (m.owner===p.profile.id||directory().some(q=>q.id===m.owner))){
       p.gallery=m.owner;p.bugAction=null;
       return reply(p,key,'enter');
@@ -331,14 +345,17 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
       if(p.gallery!==p.profile.id)return reject();
       const item=next.items.find(b=>b.id===m.id);
       if(!item)return reject();
-      if(op==='release'&&m.confirm===item.id&&!item.home)next.items.splice(next.items.indexOf(item),1);
-      else if(op==='return'&&item.home)item.home=false;
+      if(op==='portrait'&&item.home){
+        for(const resident of next.items)delete resident.portrait;
+        item.portrait=true;
+      }else if(op==='release'&&m.confirm===item.id&&!item.home)next.items.splice(next.items.indexOf(item),1);
+      else if(op==='return'&&item.home){item.home=false;delete item.portrait;}
       else if(op==='place'&&!item.home){
         const here=next.items.filter(i=>i.home&&i.kind===item.kind);
         if(here.length>=4){
           const swap=here.find(i=>i.id===m.swap);
           if(!swap)return reply(p,key,'limit');
-          swap.home=false;
+          swap.home=false;delete swap.portrait;
         }
         item.home=true;
       }else return reject();
@@ -351,7 +368,8 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
   }
   function view(p,now) {
     const old=book(p);
-    const data={owned:old.owned,out:old.out,rev:old.rev,guest:!store,room:p.gallery||0,reply:p.bugReply??null,
+    const data={self:p.profile.id,visitors:old.visitors??old.owned,
+      owned:old.owned,out:p.zone==='woods'&&old.out,rev:old.rev,guest:!store,room:p.gallery||0,reply:p.bugReply??null,
       wild:[],hunters:[],doors:[],residents:[],clock:now%600000};
     if(p.bugRev!==old.rev){
       data.items=old.items;data.counts=old.counts;p.bugRev=old.rev;
@@ -361,10 +379,15 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
       data.residents=residents(owner);
       data.showMs=Math.max(0,(shows.get(p.gallery)??0)-now);
       data.owner=owner?.username??'Camper';
+    }else if(p.zone==='museum'){
+      data.doors=directory().filter(q=>q.id!==p.profile.id).slice(0,64)
+        .map(q=>{
+          const list=residents(q), star=list.find(r=>r.portrait)??list[0];
+          const portrait=star?{kind:star.kind,seed:star.seed}:null;
+          return {owner:q.id,name:q.username,total:list.length,portrait};
+        });
     }else{
       data.wild=live.map(b=>({...picture(b),x:b.x,y:b.y,z:b.z,yaw:b.yaw,scares:b.scares,alert:b.alert,flight:b.flight,trip:b.trip??0}));
-      if(distance(p,door)<4)data.doors=directory().filter(q=>q.id!==p.profile.id).slice(0,64)
-        .map(q=>({owner:q.id,name:q.username,total:residents(q).length}));
       for(const q of people){
         const act=q.bugAction;
         const action=act&&now-act.start<1900?{...act,age:(now-act.start)/1000}:null;

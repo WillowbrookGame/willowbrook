@@ -11,7 +11,7 @@ const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","snowbell","neighborhood",SKYHILL.ZONE,"private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","snowbell","neighborhood",SKYHILL.ZONE,"private"]
 
 
 const BUG_BOOK = preload("res://game/network/browser/bug_catalog.json")
@@ -19,18 +19,26 @@ const BUG_SITES = preload("res://game/network/browser/bug_sites.json")
 const CAMP_SITES = preload("res://game/network/browser/camp_sites.json")
 
 static func _specimen(v: Variant) -> bool:
-	return v is Dictionary and _text(v.get("id"),40) and _whole(v.get("kind"),0,BUG_BOOK.data.species.size()-1) and _whole(v.get("seed"),1,2147483647) and _whole(v.get("site"),0,BUG_SITES.data.sites.size()-1) and v.get("version")==1 and (not v.has("home") or v.home is bool)
+	return v is Dictionary and _text(v.get("id"),40) and _whole(v.get("kind"),0,BUG_BOOK.data.species.size()-1) and _whole(v.get("seed"),1,2147483647) and _whole(v.get("site"),0,BUG_SITES.data.sites.size()-1) and v.get("version")==1 and (not v.has("home") or v.home is bool) and (not v.has("portrait") or v.portrait is bool)
+
+
+static func _garden_door(d: Variant) -> bool:
+	if not d is Dictionary or not _whole(d.get("owner"),1,2147483647) or not _text(d.get("name"),32): return false
+	if not _whole(d.get("total"),0,int(BUG_BOOK.data.museum.capacity)): return false
+	var portrait: Variant=d.get("portrait")
+	return portrait==null or (portrait is Dictionary and _whole(portrait.get("kind"),0,BUG_BOOK.data.species.size()-1) and _whole(portrait.get("seed"),1,2147483647))
 
 
 static func _bugs(v: Variant) -> bool:
 	if not v is Dictionary or not v.get("owned") is bool or not v.get("out") is bool or not v.get("guest") is bool: return false
+	if not _whole(v.get("self",1),1,2147483647) or not v.get("visitors",false) is bool: return false
 	if not _whole(v.get("room"),0,2147483647) or not _whole(v.get("rev"),0,2147483647) or not _num(v.get("clock"),0,600000): return false
 	if not _num(v.get("showMs",0),0,BUG_BOOK.data.museum.showMs): return false
 	if not _rows(v.get("residents"),int(BUG_BOOK.data.museum.capacity),_specimen) or not _text(v.get("owner",""),32): return false
 	if v.has("items"):
 		var total: int=BUG_BOOK.data.species.size()
 		if not _rows(v.items,1000,_specimen) or not _rows(v.get("counts"),total,func(i): return _whole(i,0,2147483647)) or v.counts.size()!=total: return false
-	if not _rows(v.get("doors"),64,func(d): return d is Dictionary and _whole(d.get("owner"),1,2147483647) and _text(d.get("name"),32) and _whole(d.get("total"),0,int(BUG_BOOK.data.museum.capacity))): return false
+	if not _rows(v.get("doors"),64,_garden_door): return false
 	if not _rows(v.get("wild"),6,func(b): return _specimen(b) and _whole(b.get("scares"),0,2) and b.get("alert") is bool and _num(b.get("flight"),0,1) and _num(b.get("trip",0),0,1) and _num(b.get("yaw"),-7,7) and _num(b.get("x"),-36,36) and _num(b.get("z"),-32,32) and _num(b.get("y"),0,3)): return false
 	if not _rows(v.get("hunters"),64,func(h): return h is Dictionary and _whole(h.get("id"),1,2147483647) and h.get("out") is bool and h.get("slow") is bool): return false
 	for h in v.hunters:
@@ -550,7 +558,8 @@ static func valid(message: Variant) -> bool:
 			if m.has("bankElevator") and (m.get("zone") != "town" or not BANK_ELEVATOR.valid(m.bankElevator)):
 				return false
 			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
-			if m.has("bugs") and (m.get("zone")!="woods" or not _bugs(m.bugs)): return false
+			if m.has("bugs") and (m.get("zone") not in ["woods","museum"] or not _bugs(m.bugs)): return false
+			if m.get("zone")=="museum" and m.has("bugs") and not m.bugs.has("self"): return false
 			if m.has("camp") and (m.get("zone")!="woods" or not m.has("wheel") or not _camp(m.camp)): return false
 			if m.has("woodsComplete") and not m.woodsComplete is bool: return false
 			if m.has("wheel"):

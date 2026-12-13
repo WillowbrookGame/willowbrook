@@ -43,6 +43,11 @@ func _check_packets() -> void:
 		packet.residents.append(item)
 		packet.counts[i%30]+=1
 	check(SCHEMA._bugs(packet),"All 120 residents through the browser schema")
+	packet.doors=[{"owner":2,"name":"Visitor","total":2,"portrait":{"kind":29,"seed":123}}]
+	check(SCHEMA._bugs(packet),"Visitor door portrait")
+	packet.doors[0].portrait.kind=30
+	check(not SCHEMA._bugs(packet),"Reject an invalid portrait")
+	packet.doors=[]
 	packet.room=0
 	packet.residents=[]
 	var last: Dictionary=packet.items.back().duplicate()
@@ -107,10 +112,20 @@ func _run() -> void:
 		large.append(sample)
 	h.items=large
 	h.pack.species(0,15)
+	await frames(2)
 	check(h.pack.rows[1].text.begins_with("17"),"Last partial page with 500 specimens")
 	h.pack.close()
 	h.items=saved
-	h.request("enter")
+	unload_current_scene()
+	await frames(3)
+	world=preload("lobby.tscn").instantiate()
+	root.add_child(world)
+	current_scene=world
+	await frames(12)
+	h=world.bugs
+	check(h.items==saved and not h.out,"Bring the full case to Town with the net stowed")
+	await place(0,-11.1)
+	key(KEY_E)
 	await frames(10)
 	for o in h.items:
 		h.request("place",{"id":o.id})

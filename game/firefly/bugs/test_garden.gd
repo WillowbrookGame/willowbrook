@@ -48,12 +48,15 @@ func _check_routines(room: ROOM) -> void:
 
 
 func _run() -> void:
-	world=SCENE.instantiate()
+	world=preload("lobby.tscn").instantiate()
 	root.add_child(world)
 	current_scene=world
 	await frames(12)
 	var h: Node=world.bugs
-	h.request("enter")
+	await place(0,6.1)
+	key(KEY_E)
+	await frames(5)
+	key(KEY_ENTER)
 	await frames(15)
 	var room: ROOM=h.gallery
 	check(room!=null and room.residents.is_empty(),"Empty new room")
@@ -114,16 +117,16 @@ func _run() -> void:
 	await frames(4)
 	check(room.detail.is_empty() and room.points.is_empty(),"All residents cleared")
 	await place(ROOM.CENTRE.x,ROOM.EXIT.z-1.25)
-	check(h.prompt()=="Leave museum","Find exit")
+	check(h.prompt()=="Back to lobby","Find exit")
 	key(KEY_E)
 	await frames(12)
-	check(not h.room and world.player.position.distance_to(h.door_at)<2.,"Return to forest")
+	check(not h.room and world._town_extra_prompt()=="Guest book","Return to the guest book")
 	for i in 3:
 		h.request("enter")
 		await frames(6)
 		h.request("exit")
 		await frames(6)
-	check(not h.room and world.badge.garden=="","Restored forest after repeated visits")
+	check(not h.room and world.badge.garden=="Guest book","Restored lobby after repeated visits")
 	print("120 residents, finder, bell, show and four visits. Failures ",errors)
 	unload_current_scene()
 	# Allow the audio thread to release the last bell notes even at fixed FPS.

@@ -224,7 +224,7 @@ func build() -> void:
 	add_child(doorway)
 	doorway.position=EXIT
 	doorway.rotation.y=PI
-	arch(doorway,Vector3.ZERO,"Back to Woods")
+	arch(doorway,Vector3.ZERO,"Lobby")
 	title=TRAIL.sign_at(doorway,Vector3(0,3.62,.33),"",.0059)
 	bell_light.position=bell+Vector3.UP*2.16
 	bell_light.omni_range=8.

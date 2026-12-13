@@ -140,7 +140,7 @@ func _accept_weather(packet: Variant) -> void:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate == "neighborhood" or super._network_zone(candidate)
+	return candidate in ["neighborhood","museum"] or super._network_zone(candidate)
 
 
 func _send_pose() -> void:
@@ -253,7 +253,7 @@ func camp_action(action: String, index: int, round_id: int, notes: Array = []) -
 
 
 func bug_action(message: Dictionary) -> void:
-	if admitted and zone=="woods":
+	if admitted and zone in ["woods","museum"]:
 		_send_pose()
 		_send_packet(message)
 
@@ -299,6 +299,8 @@ func _on_web_message(m: Dictionary) -> void:
 					_bound.sync_camp(m.camp,int(m.wheel.self))
 				if m.has("bugs") and _bound.has_method("sync_bugs"):
 					_bound.sync_bugs(m.bugs,int(m.wheel.self))
+			if zone=="museum" and m.get("zone")=="museum" and m.has("bugs") and is_instance_valid(_bound) and _bound.has_method("sync_bugs"):
+				_bound.sync_bugs(m.bugs,int(m.bugs.self))
 			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone in ["town","neighborhood"] else {}
 			if m.get("zone")=="town" and zone=="town":
 				if m.has("makerBarn"): maker_barn_snapshot.emit(m.makerBarn)
