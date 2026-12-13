@@ -299,6 +299,35 @@ func _flowers_tick(dt: float) -> void:
 		hall.flutter(mini,hall.time*14.,.95)
 
 
+func _zone_jump_active() -> bool:
+	return super._zone_jump_active() and player.world_walk_scale>0.
+
+
+func _request_world_jump() -> void:
+	if player.world_walk_scale>0.: super._request_world_jump()
+
+
+func _update_camera(delta := 0.) -> void:
+	super._update_camera(delta)
+	if not bugs.gallery: return
+	var visits := bugs.gallery.visits
+	var blend := visits.focus
+	if blend<=0.: return
+	# Ease around the carrying shoulder without changing the walker's aim.
+	var yaw := Basis(Vector3.UP,player.rotation.y)
+	var placing: bool=visits.local.get("op")=="place"
+	var near := Vector3(.084 if placing else .18,1.028,-.34)
+	var pivot := player.global_position+yaw*Vector3(0,1.48,0).lerp(near,blend)
+	var rest := camera.global_position-pivot
+	var arm := yaw*Vector3(.976 if placing else .897,.35 if placing else .429,-.44 if placing else -.27)
+	var path := rest.slerp(arm,blend)
+	var allowed := _camera_clear_distance(pivot,path)
+	var location := pivot+path.normalized()*minf(path.length(),maxf(.53,allowed))
+	var rotation := camera.global_basis.slerp(Basis.looking_at(pivot-location),minf(1.,blend*2.))
+	camera.global_transform=Transform3D(rotation,location)
+	if blend>.32: arena_avatar.show()
+
+
 func _tick_zone(dt: float) -> void:
 	bugs.tick(dt)
 	if bugs.room: return

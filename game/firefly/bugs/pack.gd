@@ -38,7 +38,7 @@ func setup(controller: Node, hud: CanvasLayer) -> void:
 	launcher.pressed.connect(open)
 	swing.text="Sweep"
 	swing.pressed.connect(game.sweep)
-	sneak.pressed.connect(game.tiptoe)
+	sneak.pressed.connect(game.greet if game.in_museum else game.tiptoe)
 	hud.add_child(toast)
 	toast.add_theme_stylebox_override("panel",_frame(Color("19384a"),GOLD))
 	toast.hide()
@@ -73,6 +73,7 @@ func fit(width: float, s: float) -> void:
 	if width<540:
 		swing.position=Vector2(view.x-124,140)*s
 		sneak.position=Vector2(13,188)*s
+	if game.in_museum: sneak.position=Vector2(13,188)*s
 	if layer.visible: _center.call_deferred()
 
 
@@ -122,7 +123,10 @@ func _center() -> void:
 	var s := minf(scale,minf((layer.size.x-12)/card.size.x,(layer.size.y-12)/card.size.y))
 	card.scale=Vector2.ONE*s
 	card.position=(layer.size-card.size*s)*.5
-	if rows.size(): rows[0].grab_focus()
+	for b in rows:
+		if not b.disabled:
+			b.grab_focus()
+			break
 
 
 func close() -> void:
@@ -160,6 +164,7 @@ func open() -> void:
 		if game.room==game.me and game.in_museum and not game.native:
 			_button("Visitors    •    "+("Open" if game.visitors else "Closed"),_visitors)
 		_button("Back to lobby",_act.bind("exit"))
+		if game.greeting()!="": _button(game.greeting(),game.greet,true)
 	_label(column,"Supplies    %d / 12"%list.size(),16,MINT)
 	if list.size(): _label(column,"   •   ".join(list),14)
 	_button("Close",close)
@@ -196,7 +201,10 @@ func guide(start := 0) -> void:
 
 func species(k: int, index: int) -> void:
 	var stack: Array=game.items.filter(func(b):return int(b.kind)==k)
-	_begin(BUG.BOOK.data.species[k].name,"%d caught   •   %d living in your room"%[game.counts[k],stack.filter(func(b):return b.home).size()])
+	var resident_count := stack.filter(func(b):return b.home).size()
+	_begin(BUG.BOOK.data.species[k].name,"%d caught   •   %d living in your room"%[game.counts[k],resident_count])
+	if game.room==game.me and resident_count==4 and stack.size()>resident_count:
+		_label(column,"Pick a bug marked Case to swap.",15,GOLD)
 	var entry: Dictionary=BUG.BOOK.data.species[k]
 	var habitat: String=preload("rules.gd").SITES.data.habitats[int(entry.habitat)]
 	_label(column,("Rare   •   " if entry.rare else "")+habitat,16,MINT)
@@ -298,18 +306,22 @@ func _track(key: String) -> void:
 	if key!="": host.badge.say("Follow the gold lights.",2.6)
 
 
-func finder(index := 0) -> void:
+func finder(index := 0, invite := false) -> void:
 	var keys: Array=game.gallery.residents.keys()
-	_begin("Find a resident","Follow the lights to a favorite")
+	if invite: _begin("Hold out a hand","Pick a bug to visit you for a moment.")
+	else: _begin("Find a resident","Follow the lights to a favorite")
 	for i in range(index,mini(index+5,keys.size())):
 		var r: Dictionary=game.gallery.residents[keys[i]]
 		var known: bool=game.counts[int(r.item.kind)]>0
 		var where: String=BUG.title(r.item) if known else game.gallery.GARDENS[r.bed]
-		var b := _button("%02d   %s   •   %s"%[i+1,BUG.color_name(r.item),where],_track.bind(keys[i]))
+		var choose := _act.bind("hand",{"id":keys[i]}) if invite else _track.bind(keys[i])
+		var busy: bool=invite and game.gallery.visits.guests.has(keys[i])
+		var b := _button("%02d   %s   •   %s"%[i+1,BUG.color_name(r.item),"Visiting" if busy else where],choose)
+		b.disabled=busy
 		b.add_theme_color_override("font_color",r.color.lightened(.49))
-	if index: _button("Previous",finder.bind(index-5))
-	if index+5<keys.size(): _button("Next",finder.bind(index+5))
-	if game.gallery.tracking!="": _button("Stop following",_track.bind(""))
+	if index: _button("Previous",finder.bind(index-5,invite))
+	if index+5<keys.size(): _button("Next",finder.bind(index+5,invite))
+	if not invite and game.gallery.tracking!="": _button("Stop following",_track.bind(""))
 	_button("Close",close)
 
 
@@ -388,6 +400,9 @@ func input(event: InputEvent) -> bool:
 		else: return false
 		return true
 	if host._world_input_blocked(): return false
+	if game.room and (k==KEY_H or j==JOY_BUTTON_LEFT_SHOULDER):
+		game.greet()
+		return true
 	if k==KEY_I:
 		open()
 		return true
@@ -408,8 +423,12 @@ func tick(dt: float) -> void:
 	time+=dt
 	launcher.visible=game.online and not host._world_input_blocked()
 	swing.visible=launcher.visible and game.can_swing()
-	sneak.visible=launcher.visible and game.out and not game.room and host.camp.pose()==""
-	sneak.text="Walk" if game.slow else "Tiptoe"
+	if game.in_museum:
+		sneak.text=game.greeting()
+		sneak.visible=launcher.visible and sneak.text!=""
+	else:
+		sneak.visible=launcher.visible and game.out and not game.room and host.camp.pose()==""
+		sneak.text="Walk" if game.slow else "Tiptoe"
 	for i in range(displays.size()-1,-1,-1):
 		if not is_instance_valid(displays[i]):
 			displays.remove_at(i)

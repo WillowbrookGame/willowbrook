@@ -43,6 +43,16 @@ func _check_packets() -> void:
 		packet.residents.append(item)
 		packet.counts[i%30]+=1
 	check(SCHEMA._bugs(packet),"All 120 residents through the browser schema")
+	packet.visits=[{"actor":2,"id":"3","key":"test","age":3.15,"op":"hand"}]
+	check(SCHEMA._bugs(packet),"Accept a shared visit")
+	packet.visits[0].age=10.
+	check(not SCHEMA._bugs(packet),"Reject an expired visit")
+	packet.visits[0].age=.4
+	packet.visits[0].op="cheer"
+	check(not SCHEMA._bugs(packet),"Applause cannot claim a specimen")
+	packet.visits[0].id=""
+	check(SCHEMA._bugs(packet),"Accept applause")
+	packet.visits=[]
 	packet.doors=[{"owner":2,"name":"Visitor","total":2,"portrait":{"kind":29,"seed":123}}]
 	check(SCHEMA._bugs(packet),"Visitor door portrait")
 	packet.doors[0].rank=2
@@ -140,7 +150,29 @@ func _run() -> void:
 		await frames(2)
 	check(h.gallery.residents.size()==30,"Residents transferred")
 	check(world.profile.snapshot().bug_book.items.size()==30,"All 30 persisted")
-	print("All 30 rigs, trails, museum props, native catches, guide pages and saves. Failures ",errors)
+	# Fast-forward only the test clock. Each original rig must be promoted
+	# even at the opposite end of the room and then resume its route.
+	h.native.state.visits.clear()
+	await frames(2)
+	var visits: Node=h.gallery.visits
+	for o in h.items:
+		h.request("hand",{"id":o.id})
+		check(h.native.state.visits.size()==1,"Invitation "+o.id)
+		if h.native.state.visits.is_empty(): break
+		var v: Dictionary=h.native.state.visits[0]
+		for age in [1.35,3.1,4.1,5.6,7.24]:
+			v.age=age
+			await frames(2)
+			var bug: Node3D=h.gallery.detail[o.id]
+			check(bug.transform.is_finite() and bug.data.seed==o.seed,"Same visitor "+o.id)
+			check(h.gallery.detail.size()<=h.gallery.DETAIL_LIMIT,"Detail limit during visit")
+			if age==3.1:
+				check(bug.global_position.distance_to(world.player.global_position)<1.55,"On hand "+o.id)
+				check((visits.local.leaf==null)==bool(BUG.BOOK.data.species[o.kind].flyer),"Leaf transport "+o.id)
+		v.age=8.4
+		await frames(2)
+		check(visits.guests.is_empty() and world.player.world_walk_scale==1.,"Resume walking "+o.id)
+	print("All 30 rigs, trails, hand visits, native catches, guide pages and saves. Failures ",errors)
 	# As in test_garden, allow the last placement notes to drain at fixed FPS.
 	unload_current_scene()
 	var end := Time.get_ticks_msec()+430

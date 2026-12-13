@@ -595,6 +595,10 @@ func _presence_skate() -> Dictionary:
 		return _bound.network_skate_pose()
 	return {}
 
+func visitor_model(id: int) -> Node3D:
+	return _ghosts.get(id,{}).get("model")
+
+
 func _draw_ghosts(delta: float) -> void:
 	if not is_instance_valid(_ghost_root) or not _ghost_root.is_inside_tree():
 		return

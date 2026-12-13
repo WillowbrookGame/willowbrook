@@ -96,7 +96,10 @@ func prompt() -> String:
 	if not online: return ""
 	if room:
 		if host._close(ROOM.CENTRE+ROOM.EXIT,2.4): return "Back to lobby"
+		if not gallery.visits.local.is_empty() and gallery.visits.local.op!="cheer":
+			return "Wave goodbye" if can_wave() else ""
 		if host._close(ROOM.CENTRE+gallery.bell,2.48) and gallery.finish<=0.: return "Flight of Colors"
+		if gallery.finish>0.: return "Cheer!" if gallery.visits.local.is_empty() else ""
 		if room==me: return "Bug Case"
 		return "Find a resident" if gallery.residents.size() else ""
 	if not owned and host._close(stand_at,2.1): return "Take bug net"
@@ -114,8 +117,31 @@ func interact(label: String) -> bool:
 		"Bug Case": pack.guide()
 		"Find a resident": pack.finder()
 		"Flight of Colors": request("bell")
+		"Wave goodbye","Cheer!": greet()
 		_: return false
 	return true
+
+
+func can_wave() -> bool:
+	if not room: return false
+	var v := gallery.visits.local
+	return v.get("op")=="hand" and v.age>=2.5 and v.age<BOOK.data.museum.goodbyeMs*.001
+
+
+func greeting() -> String:
+	if not room: return ""
+	if can_wave(): return "Goodbye"
+	if not gallery.visits.local.is_empty(): return ""
+	if gallery.finish>0.: return "Cheer!"
+	return "Invite bug" if not gallery.residents.is_empty() else ""
+
+
+func greet() -> void:
+	if pack.layer.visible: pack.close()
+	match greeting():
+		"Goodbye": request("bye",{"visit":gallery.visits.local.key})
+		"Cheer!": request("cheer")
+		"Invite bug": pack.finder(0,true)
 
 
 func can_swing() -> bool:
@@ -197,7 +223,8 @@ func _answer(r: Dictionary) -> void:
 		"late": host.badge.say("Another camper got there first.")
 		"save": host.badge.say("Couldn't save. Nothing changed. Try again.")
 		"full": host.badge.say("Make space in your Bug Case. The bug is safe.")
-		"place": host.badge.say("A new resident! Look for its colors.")
+		"place": host.badge.say("Welcome to the garden!",1.45)
+		"busy": host.badge.say("Already visiting! Try another friend.")
 		"release": host.badge.say("Back to the Woods!")
 		"return": host.badge.say("Back in your Bug Case.")
 		"limit": host.badge.say("Four already live here. Choose a swap.")
@@ -224,14 +251,17 @@ func _visit(data: Dictionary) -> void:
 			var offset := Vector3(-.86,0,0) if room==me else Vector3(.86+float(me%3)*.83,0,float(me%4)*.68)
 			host.player.position=ROOM.CENTRE+ROOM.ENTRANCE+offset
 			host.look_pitch=-.045
-			host.badge.say("Open your Bug Case to add a resident." if room==me and data.residents.is_empty() else "Ring the golden flower to start Flight of Colors.",4.)
+			host.badge.say("Open your Bug Case to add a resident." if room==me and data.residents.is_empty() else ("Invite a bug or ring the golden flower." if data.residents.size() else "Ring the golden flower to start Flight of Colors."),4.)
 		else:
+			host.player.world_walk_scale=1.
 			if gallery: gallery.queue_free()
 			gallery=null
 			host.badge.garden=""
 			host.badge.queue_redraw()
 			host.return_to_lobby()
-	if gallery: gallery.update(data)
+	if gallery:
+		gallery.update(data)
+		gallery.visits.sync(data.get("visits",[]),me)
 
 
 func sync(data: Dictionary, id: int) -> void:
@@ -353,10 +383,13 @@ func peer(id: int, other: Dictionary, resting: bool, dt: float) -> void:
 
 func _gallery_tick(dt: float,p: CharacterBody3D) -> void:
 	var eye: Vector3=p.position-ROOM.CENTRE
+	gallery.visits.tick(host,dt)
+	p.world_walk_scale=0. if gallery.visits.local.get("op") in ["place","hand"] else 1.
 	gallery.wander(dt,eye)
 	if gallery.chime:
 		gallery.chime=false
 		host.sound.play([4,7,12,16,19,24,19,16,14,12],.165)
+		host.badge.say("Cheer to toss leaves into the lights!",2.6)
 	var goal: Vector3=ROOM.EXIT
 	var label := "Exit"
 	if gallery.points.has(gallery.tracking):

@@ -80,6 +80,18 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
   let people=[],last=0,serial=0,streak=0;
   const departures={};
   const shows=new Map();
+  // A short-lived invitation borrows the resident's route, never its ownership.
+  const visits=new Map();
+  function perform(p,op,key,now,id=''){
+    visits.set(p,{actor:p.profile.id,room:p.gallery,op,key,start:now,id});
+  }
+  function pruneVisits(now,all){
+    for(const [p,v] of visits)if(p.gallery!==v.room||now-v.start>=museum.actions[v.op]||
+      (all&&!all.includes(p)))visits.delete(p);
+  }
+  function forgetResident(room,id){
+    for(const [p,v] of visits)if(v.room===room&&v.id===id)visits.delete(p);
+  }
   let standings=null;
   const bell=museum.centre.map((x,i)=>x+museum.bell[i]);
   function spawn(now) {
@@ -148,6 +160,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
   }
   function approach(p,pose,now) {
     if(pose.zone!==p.zone){
+      visits.delete(p);
       p.gallery=0;p.bugAction=null;p.bugRev=null;p.bugReply=null;p.sneak=false;
     }
     if(pose.zone!=='woods'&&pose.zone!=='museum')return;
@@ -263,6 +276,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     // Revoke visits before the host builds any room-specific presence lists.
     for(const p of all)if(p.gallery && p.gallery!==p.profile.id &&
       !directory().some(q=>q.id===p.gallery))p.gallery=0;
+    pruneVisits(now,all);
     if(!people.length){pending.length=0;return;}
     while(live.length<targetCount())spawn(now);
     for(const b of live)if(b.route){
@@ -325,19 +339,42 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     const reject=()=>reply(p,key,'cancel');
     if(!ground(p,now))return reject();
     const inside=p.zone==='museum';
-    if(inside!==['bell','enter','exit','return','place','release','visitors','portrait'].includes(op))return reject();
+    if(inside!==['hand','bye','cheer','bell','enter','exit','return','place','release','visitors','portrait'].includes(op))return reject();
     if(op==='visitors'){
       if(p.gallery!==p.profile.id||typeof m.open!=='boolean')return reject();
       const next=structuredClone(old);
       next.visitors=m.open;
       return reply(p,key,save(p,next,key,op)?op:'save');
     }
+    if(op==='hand'||op==='cheer'||op==='bye'){
+      if(!p.gallery)return reject();
+      pruneVisits(now);
+      const v=visits.get(p);
+      if(op==='bye'){
+        if(v?.op!=='hand'||v.key!==m.visit)return reject();
+        v.start=Math.min(v.start,now-museum.goodbyeMs);
+        return reply(p,key,op);
+      }
+      if(v)return reply(p,key,'busy');
+      const concert=now<(shows.get(p.gallery)??0);
+      if(op==='cheer'){
+        if(!concert)return reject();
+        perform(p,op,key,now);
+      }else{
+        const owner=p.gallery===p.profile.id?p.profile:directory().find(q=>q.id===p.gallery);
+        if(concert||!validId(m.id)||!residents(owner).some(i=>i.id===m.id))return reject();
+        for(const other of visits.values())if(other.room===p.gallery&&other.id===m.id)
+          return reply(p,key,'busy');
+        perform(p,op,key,now,m.id);
+      }
+      return reply(p,key,op);
+    }
     if(op==='bell'){
       if(!p.gallery||distance(p,bell)>2.7||shows.has(p.gallery))return reject();
       shows.set(p.gallery,now+museum.showMs);
       return reply(p,key,'bell');
     }
-    if(op==='exit'&&p.gallery){p.gallery=0;return reply(p,key,'exit');}
+    if(op==='exit'&&p.gallery){visits.delete(p);p.gallery=0;return reply(p,key,'exit');}
     if(op==='enter'&&!p.gallery&&museum.lobby.some(at=>distance(p,at)<3.)&&
       (m.owner===p.profile.id||directory().some(q=>q.id===m.owner))){
       p.gallery=m.owner;p.bugAction=null;
@@ -361,6 +398,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     }
     if(p.bugAction?.op==='sweep'&&!p.bugAction.verdict&&now-p.bugAction.start<650)return reject();
     const next=structuredClone(old);
+    let swappedId;
     if(['draw','stow','pickup'].includes(op)){
       if(p.gallery||old.out===(op!=='stow')||(op==='pickup'?old.owned||distance(p,stand)>2.27:!old.owned))return reject();
       next.owned=true;
@@ -379,12 +417,17 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
         if(here.length>=4){
           const swap=here.find(i=>i.id===m.swap);
           if(!swap)return reply(p,key,'limit');
+          swappedId=swap.id;
           swap.home=false;delete swap.portrait;
         }
         item.home=true;
       }else return reject();
     }
     if(!save(p,next,key,op))return reply(p,key,'save');
+    if(op==='place'){
+      if(swappedId)forgetResident(p.gallery,swappedId);
+      perform(p,op,key,now,m.id);
+    }else if(op==='return')forgetResident(p.gallery,m.id);
     if(['draw','stow','pickup'].includes(op)){
       p.sneak=false;p.bugAction={key,start:now,op,level:.47};p.nextSwing=now+710;
     }
@@ -401,6 +444,11 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     if(p.gallery){
       const owner=p.gallery===p.profile.id?p.profile:directory().find(q=>q.id===p.gallery);
       data.residents=residents(owner);
+      data.visits=[];
+      for(const {actor,room,op,key,start,id} of visits.values()){
+        if(room===p.gallery&&now-start<museum.actions[op])
+          data.visits.push({actor,op,key,id,age:Math.max(0,now-start)/1000});
+      }
       data.showMs=Math.max(0,(shows.get(p.gallery)??0)-now);
       data.owner=owner?.username??'Camper';
     }else if(p.zone==='museum'){

@@ -23,7 +23,7 @@ func setup(world: Node, museum := false) -> void:
 	state=RULES.new_book()
 	state.merge(world.profile.snapshot().get("bug_book",{}),true)
 	state.counts=RULES.counts(state.counts)
-	state.merge({"wild":active,"guest":false,"reply":null,"hunters":[],"doors":[],"residents":[],"room":0,"clock":0,"owner":"My"})
+	state.merge({"wild":active,"guest":false,"reply":null,"hunters":[],"doors":[],"residents":[],"visits":[],"room":0,"clock":0,"owner":"My"})
 	if not indoors:
 		for i in 4: _spawn()
 
@@ -118,6 +118,10 @@ func tick(dt: float) -> void:
 	clock+=dt
 	state.clock=fmod(clock*1000.,600000.)
 	state.showMs=maxf(0.,(show_end-clock)*1000.)
+	if state.room and not state.visits.is_empty():
+		var v: Dictionary=state.visits[0]
+		v.age+=dt
+		if v.age>=BOOK.data.museum.actions[v.op]*.001: state.visits.clear()
 	if indoors or state.room: return
 	var at: Vector3=host.player.position
 	var speed := at.distance_to(previous)/maxf(dt,.001)
@@ -176,7 +180,27 @@ func tick(dt: float) -> void:
 	previous=at
 
 
+func _perform(m: Dictionary) -> void:
+	state.visits=[{"actor":1,"id":m.get("id",""),"key":m.key,"op":m.action,"age":0.}]
+
+
 func request(m: Dictionary) -> void:
+	if state.room and m.action in ["hand","cheer","bye"]:
+		state.reply={"key":m.key,"verdict":"cancel"}
+		if m.action=="bye":
+			if state.visits.is_empty(): return
+			var v: Dictionary=state.visits[0]
+			if v.op!="hand" or v.key!=m.visit: return
+			v.age=maxf(v.age,BOOK.data.museum.goodbyeMs*.001)
+		else:
+			if not state.visits.is_empty():
+				state.reply.verdict="busy"
+				return
+			if (m.action=="cheer")!=(clock<show_end): return
+			if m.action=="hand" and not state.residents.any(func(i):return i.id==m.id): return
+			_perform(m)
+		state.reply.verdict=m.action
+		return
 	if m.action=="sweep":
 		pending=m
 		pending.due=clock+.26
@@ -194,6 +218,7 @@ func request(m: Dictionary) -> void:
 		state.reply={"key":m.key,"verdict":"bell"}
 		return
 	if indoors and m.action in ["enter","exit"]:
+		state.visits.clear()
 		state.room=1 if m.action=="enter" else 0
 		state.residents=state.items.filter(func(i):return i.home)
 		state.wild=[] if state.room else active
@@ -266,4 +291,6 @@ func _finish(m: Dictionary) -> void:
 	if not caught.is_empty(): retire(caught,"catch")
 	state.merge(next,true)
 	state.residents=state.items.filter(func(i):return i.home) if state.room else []
+	if m.action=="place": _perform(m)
+	elif m.action=="return" and not state.visits.is_empty() and state.visits[0].id==m.id: state.visits.clear()
 	r.verdict=m.action if caught.is_empty() else "caught"

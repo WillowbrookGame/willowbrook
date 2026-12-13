@@ -31,10 +31,17 @@ static func _garden_door(d: Variant) -> bool:
 	return portrait==null or (portrait is Dictionary and _whole(portrait.get("kind"),0,BUG_BOOK.data.species.size()-1) and _whole(portrait.get("seed"),1,2147483647))
 
 
+static func _garden_action(a: Variant) -> bool:
+	if not a is Dictionary or not _whole(a.get("actor"),1,2147483647) or not _text(a.get("key"),40): return false
+	if a.get("op") not in ["hand","place","cheer"] or not _text(a.get("id"),40): return false
+	return (a.id=="")==(a.op=="cheer") and _num(a.get("age"),0,BUG_BOOK.data.museum.actions[a.op]*.001)
+
+
 static func _bugs(v: Variant) -> bool:
 	if not v is Dictionary or not v.get("owned") is bool or not v.get("out") is bool or not v.get("guest") is bool: return false
 	if not _whole(v.get("self",1),1,2147483647) or not v.get("visitors",false) is bool: return false
 	if not _whole(v.get("room"),0,2147483647) or not _whole(v.get("rev"),0,2147483647) or not _num(v.get("clock"),0,600000): return false
+	if not _rows(v.get("visits",[]),64,_garden_action): return false
 	if not _num(v.get("showMs",0),0,BUG_BOOK.data.museum.showMs): return false
 	if not _rows(v.get("residents"),int(BUG_BOOK.data.museum.capacity),_specimen) or not _text(v.get("owner",""),32): return false
 	if v.has("items"):

@@ -27,6 +27,8 @@ var time := -1.
 var detail := {}
 var points := {}
 var paint: Array[ShaderMaterial]=[]
+var visits := preload("visits.gd").new()
+var silk: MultiMesh
 var stars: MultiMesh
 var jewels: MultiMesh
 var ribbon: MultiMesh
@@ -37,7 +39,7 @@ var chime := false
 var phases := {}
 
 
-func _dots(total: int) -> MultiMesh:
+func _dots(total: int, override: Material=null) -> MultiMesh:
 	var sphere := SphereMesh.new()
 	sphere.radius=1.
 	sphere.height=2.
@@ -55,6 +57,7 @@ func _dots(total: int) -> MultiMesh:
 	set_of_points.visible_instance_count=0
 	var node := MultiMeshInstance3D.new()
 	node.multimesh=set_of_points
+	node.material_override=override
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	return set_of_points
@@ -191,6 +194,9 @@ func build() -> void:
 	bell_light.light_energy=.86
 	add_child(bell_light)
 	stars=_dots(144)
+	silk=_dots(112)
+	add_child(visits)
+	visits.setup(self)
 	jewels=_dots(int(plan.capacity)*3)
 	ribbon=_dots(38)
 	shadows=_dots(int(plan.capacity))
@@ -258,29 +264,60 @@ func _dot(set_of_points: MultiMesh, i: int, at: Vector3, size: Vector3, color: C
 	set_of_points.set_instance_color(i,color)
 
 
-# Four loops meet at the body. The live specimens lead their own colors
-# around the arch. Even a single resident can illuminate the whole outline.
+# Trace two scalloped wings along a continuous closed path. The curve folds
+# in depth to the beat and carries the real lead flyers through both loops.
+const WING=[
+	Vector2(.0,3.82),Vector2(.84,5.23),Vector2(2.66,6.42),Vector2(4.53,6.94),
+	Vector2(5.08,6.36),Vector2(4.68,5.06),Vector2(3.62,4.14),Vector2(2.44,3.81),
+	Vector2(3.51,3.13),Vector2(3.58,2.12),Vector2(2.82,1.23),Vector2(1.97,1.35),
+	Vector2(1.09,2.21),Vector2(.0,3.82)]
+var flutter := 0.
+
+
 func _wing(t: float) -> Vector3:
-	var a := TAU*t
-	return Vector3(5.36*sin(a)*(.69+.31*cos(a)),4.26+2.37*sin(2.*a)*sin(a)*1.45,-3.35+.48*sin(3.*a))
+	var u := fposmod(t,1.)*2.
+	var side := 1. if u<1. else -1.
+	var step := fposmod(u,1.)*(WING.size()-1)
+	var i := int(step)
+	var p: Vector2=WING[i].cubic_interpolate(WING[i+1],WING[maxi(i-1,0)],WING[mini(i+2,WING.size()-1)],step-i)
+	return Vector3(side*p.x*cos(flutter),p.y,-3.35+p.x*sin(flutter))
 
 
 func _show(progress: float, strength: float) -> void:
 	stars.visible_instance_count=144 if strength>0. else 0
+	silk.visible_instance_count=112 if strength>0. else 0
 	if strength<=0.: return
+	flutter=.23+.24*sin(progress*TAU*4.)+.2*visits.applause
 	var keys := residents.keys()
 	for i in 144:
 		var u := i/144.
 		var k := int(u*maxi(1,keys.size()))
 		var col: Color=residents[keys[k]].color if keys.size() else Color("79ffe5").lerp(GOLD,.5+.5*sin(u*TAU*4.))
 		var pulse := pow(.5+.5*cos(TAU*(u*8.-progress*6.)),4.)
-		var radius := (.046+.058*pulse)*strength
+		var radius := (.063+.064*pulse+.054*visits.applause)*strength
 		_dot(stars,i,_wing(u),Vector3.ONE*radius,col.lightened(.29+.38*pulse))
+	# Gold body, two curling antennae and a reflected loop for the walkers.
+	for j in 8:
+		_dot(silk,j,Vector3(0,2.77+j*.26,-3.35),Vector3.ONE*(.113+.014*j)*strength,GOLD)
+	for s in [-1,1]:
+		for j in 8:
+			var a := j*.284
+			var p := Vector3(s*(.12+.63*(1.-cos(a))),4.61+.81*sin(a),-3.35)
+			_dot(silk,8+(8 if s>0 else 0)+j,p,Vector3.ONE*(.143 if j==7 else .058)*strength,Color("fff4ba"))
+	for j in 88:
+		var u := j/88.
+		var p := _reflection(u)
+		var pulse := pow(.5+.5*cos(TAU*(u*6.-progress*7.)),5.)
+		_dot(silk,j+24,p,Vector3.ONE*(.041+.055*pulse)*strength,Color("6cffe1").lerp(GOLD,pulse))
+
+
+func _reflection(u: float) -> Vector3:
+	return Vector3(4.62*cos(u*TAU),.138,2.03+1.48*sin(u*TAU*2.))
 
 
 func _guide(eye: Vector3) -> void:
 	ribbon.visible_instance_count=0
-	if not points.has(tracking): return
+	if not points.has(tracking) or visits.guests.has(tracking): return
 	var target: Vector3=points[tracking]
 	var start := Vector3(eye.x,.13,eye.z)
 	var trail := clampi(int(start.distance_to(target)*2.),1,24)
@@ -313,7 +350,7 @@ func wander(dt: float, eye: Vector3) -> void:
 		var motion: ROUTINE=r.motion
 		motion.sample(time)
 		var at := motion.point
-		if motion.kind==1:
+		if motion.kind==1 and not visits.guests.has(key) and strength<.1:
 			var tilt := Vector3.UP.rotated(motion.aside,motion.roll*4.72)
 			_dot(acorns,nuts,motion.nut,Vector3.ONE*.136,Color("f9b65c"))
 			_dot(acorns,nuts+1,motion.nut+tilt*.071,Vector3.ONE*.115,Color("884238"))
@@ -324,22 +361,28 @@ func wander(dt: float, eye: Vector3) -> void:
 			if r.order<r.group_size:
 				var stage := _wing(u)
 				if not flyer:
-					stage=Vector3(4.92*cos(u*TAU),.195,2.68+1.23*sin(u*TAU))
+					stage=_reflection(u)+Vector3.UP*.06
 				at=at.lerp(stage,strength)
 				at.y+=sin(strength*PI)*(2.15 if flyer else .25)
 			else:
 				at.y+=strength*(.7 if flyer else .14)*pow(maxf(0.,sin(11.*time+float(r.order))),3.)
+		var invited := visits.guests.has(key)
+		if invited: at=visits.detour(r,at)
 		_dot(shadows,index,Vector3(at.x,.024,at.z),Vector3(.26,.006,.17),Color.WHITE)
 		var prev: Vector3=points.get(key,at)
 		var bearing := motion.yaw
-		if strength>.1 and r.order<r.group_size and prev.distance_squared_to(at)>.0000001:
+		if (invited or strength>.1 and r.order<r.group_size) and prev.distance_squared_to(at)>.0000001:
 			bearing=atan2(at.x-prev.x,at.z-prev.z)
+		if invited:
+			var visit: Dictionary=visits.guests[key]
+			if visit.has("yaw"): bearing=lerp_angle(bearing,visit.yaw,visit.settle)
 		points[key]=at
 		phases[key]=lerp_angle(phases.get(key,bearing),bearing,1.-exp(-8.*dt))
 		var d := at.distance_squared_to(eye)
-		if d<144. or key==tracking or residents.size()<=12:
+		if invited or d<144. or key==tracking or residents.size()<=12:
 			r.priority=-1000. if tracking==key else d-(6. if detail.has(key) else 0.)
 			if strength>.5 and r.order<r.group_size: r.priority-=70.
+			if invited: r.priority=-3000. if visits.local.get("id")==key else -2000.+d*.1
 			close.append(key)
 		index+=1
 	acorns.visible_instance_count=nuts
@@ -368,13 +411,19 @@ func wander(dt: float, eye: Vector3) -> void:
 			var model := BUG.new()
 			add_child(model)
 			model.form(r.item)
-			model.scale=Vector3.ONE*1.32
 			detail[key]=model
 		var bug: BUG=detail[key]
 		var motion: ROUTINE=r.motion
 		bug.position=at
 		bug.rotation=Vector3(motion.pitch*(1.-strength),yaw,motion.lean*(1.-strength))
 		var airborne := 0. if motion.kind==0 else lerpf(motion.lift,.68 if flyer else 0.,strength)
-		bug.animate(dt,0.,airborne,strength>.2 or motion.show_wings,motion,1.-strength)
+		var v: Dictionary=visits.guests.get(key,{})
+		bug.scale=Vector3.ONE*v.get("size",1.32)
+		if v.has("blend"):
+			bug.rotation.x=lerpf(bug.rotation.x,v.pitch,smoothstep(0.,.4,v.blend))
+			bug.rotation.z=lerpf(bug.rotation.z,v.roll,smoothstep(0.,.4,v.blend))
+			airborne=lerpf(airborne,v.air,smoothstep(0.,.35,v.blend))
+		var weight := (1.-strength)*(1.-smoothstep(.0,.4,v.get("blend",0.)))
+		bug.animate(dt,0.,airborne,strength>.2 or motion.show_wings or v.get("settle",0.)>.7,motion,weight)
 	jewels.visible_instance_count=far_count
 	_guide(eye)
