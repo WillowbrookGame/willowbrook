@@ -26,6 +26,7 @@ func _run() -> void:
 	await scene_changed
 	var profile: Dictionary = current_scene.profile_snapshot()
 	profile.stars = 1
+	profile.classes.delivery = {"tier":1,"paid":2}
 	if not expect(current_scene.profile_commit(profile),"Could not seed disposable profile"): return
 	var door: Vector3 = TOWN.BUSINESS_DOORS["library"]
 	for visit in range(2):
@@ -44,19 +45,18 @@ func _run() -> void:
 		if not (await _check_layout(map,room)): return
 		map.player.position = Vector3(0,.04,1.2)
 		interact(map)
-		if not expect(room.is_modal_open() and room.active_panel=="library","Librarian did not open tuition panel"): return
-		var buttons: Array[Node] = room.fields.find_children("*","Button",true,false).filter(func(node): return node.text=="Pay 1 star")
-		if not expect(buttons.size()==1 and buttons[0].disabled==(visit==1),"One-star action visibility changed"): return
-		if visit==0: buttons[0].pressed.emit()
+		if not expect(room.is_modal_open() and room.active_panel=="library","Librarian did not open the job panel"): return
+		var buttons: Array[Node] = room.fields.find_children("*","Button",true,false).filter(func(node): return node.text.to_lower().begins_with("pay"))
+		if not expect(buttons.is_empty(),"Library still offers tuition payments"): return
 		var saved: Dictionary = map.profile_snapshot()
-		if not expect(saved.stars==0 and saved.classes["delivery"].paid==1,"Tuition not charged once or did not persist"): return
+		if not expect(saved.stars==1 and saved.classes.delivery=={"tier":1,"paid":2},"Old class history or wallet changed"): return
 		room.close_modal()
 		map.player.position = Vector3(0,.04,6.55)
 		interact(map)
 		if not expect(map.changing,"Could not exit Library through Town door"): return
 		await scene_changed
 		if not expect(current_scene.player.position.is_equal_approx(door+Vector3(0,.04,2.0)),"Library return point changed"): return
-	print("PASS: Library doors, both cushion-height seats, chair and return-cart collision, and persisted tuition.")
+	print("PASS: Library doors, both cushion-height seats, chair and return-cart collision, and the job-only librarian.")
 	quit(0)
 
 func _check_layout(map: Node3D, room: Node3D) -> bool:

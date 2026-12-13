@@ -77,20 +77,20 @@ try{
  const seeded=await openPreviewAccounts({accountsDir,source,site:null,seeds:seedAccounts,makeStore:world.makeStore});
  const profile=seeded.state.profiles[seedAccounts[0].username];
  const petId='abcdef0123456789abcdef01';
- profile.stars=75;
+ profile.stars=25;profile.classes.delivery={tier:1,paid:0};
  profile.previewFishing={inventory:[{id:'abcdef0123456789abcdef02',type:'goldfish'}],sales:[],catches:[]};
  profile.previewPets={owned:[{id:petId,species:'beaver'}],activeId:petId};
  seeded.save();
  await begin(opts);
  const a=await connect(seedAccounts[0]),b=await connect(seedAccounts[1]);
- assert.equal(a.hello.progress.stars,75);
+ assert.equal(a.hello.progress.stars,25);
  assert.equal(a.hello.progress.pets.activeId,petId);
  assert.equal(a.hello.progress.fishing.inventory.length,1);
  assert.equal((await play(a,8)).best,8);
  await a.move('library',0,1.2);
  a.send({type:'progress',action:'classes',operation:'pay',requestId:'b2-class-fixture-1',course:'delivery',amount:50,tier:0,paid:0});
  const paid=await a.take(m=>m.type==='progress'&&m.action==='classes');
- assert.equal(paid.ok,true,paid.error);
+ assert.equal(paid.ok,false,paid.error);assert.match(paid.error,/retired/i);
  assert.equal(paid.stars,25);
  assert.equal(paid.classes.delivery.reward,5);
  assert.equal(paid.fishing.inventory.length,1);
@@ -120,5 +120,5 @@ try{
  assert.equal(neighbor.hello.progress.classes.delivery.reward,3);
  assert.equal(neighbor.hello.progress.pets.activeId,null);
  assert.equal((await board(neighbor)).best,null);
- console.log('PASS one disposable account sequence: existing pet + fish, true Hoops score, saved tuition debited, quoted fish sale credited, restart restores all four systems with no cross-account leakage');
+ console.log('PASS one disposable account sequence: existing pet + fish, true Hoops score, earned pay kept and new tuition refused, quoted fish sale credited, restart restores all four systems with no cross-account leakage');
 }finally{Date.now=realNow;await finish();}

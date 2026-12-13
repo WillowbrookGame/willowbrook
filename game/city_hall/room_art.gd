@@ -198,7 +198,7 @@ func _civic_wall() -> void:
 	_text("MAYOR'S DESK",Vector3(0,2.008,-6.287),36,.012,CREAM)
 	_text("W I L L O W B R O O K",Vector3(0,1.681,-6.288),29,.007,BRASS)
 	_board(Vector3(-4.20,2.4,-6.383),"COMMUNITY BOARD",
-		[["PARK MOWING","Apply at this desk\nPick up the mower in the park",ROSE],["MOWING CLASSES","Ask the Mayor about training",SKY]])
+		[["PARK MOWING","Apply at this desk\nPick up the mower in the park",ROSE],["MOWER BAY","South side of the Village Green",SKY]])
 	_board(Vector3(4.20,2.4,-6.383),"AROUND TOWN",
 		[["TREASURE HUNT","Find eight hidden treasures\nTalk to the Mayor to start",SKY],["HUNT CHAMPIONS","See scores at the Village Green",GREEN]])
 
