@@ -14,7 +14,30 @@ const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","snowbell","neighborhood",SKYHILL.ZONE,"private"]
 
 
+const BUG_SITES = preload("res://game/network/browser/bug_sites.json")
 const CAMP_SITES = preload("res://game/network/browser/camp_sites.json")
+
+static func _specimen(v: Variant) -> bool:
+	return v is Dictionary and _text(v.get("id"),40) and _whole(v.get("kind"),0,2) and _whole(v.get("seed"),1,2147483647) and _whole(v.get("site"),0,BUG_SITES.data.sites.size()-1) and v.get("version")==1 and (not v.has("home") or v.home is bool)
+
+
+static func _bugs(v: Variant) -> bool:
+	if not v is Dictionary or not v.get("owned") is bool or not v.get("out") is bool or not v.get("guest") is bool: return false
+	if not _whole(v.get("room"),0,2147483647) or not _whole(v.get("rev"),0,2147483647) or not _num(v.get("clock"),0,600000): return false
+	if not _rows(v.get("residents"),12,_specimen) or not _text(v.get("owner",""),32): return false
+	if v.has("items"):
+		if not _rows(v.items,1000,_specimen) or not _rows(v.get("counts"),3,func(i): return _whole(i,0,2147483647)) or v.counts.size()!=3: return false
+	if not _rows(v.get("doors"),64,func(d): return d is Dictionary and _whole(d.get("owner"),1,2147483647) and _text(d.get("name"),32) and _whole(d.get("total"),0,12)): return false
+	if not _rows(v.get("wild"),6,func(b): return _specimen(b) and _whole(b.get("scares"),0,2) and b.get("alert") is bool and _num(b.get("flight"),0,1) and _num(b.get("yaw"),-7,7) and _num(b.get("x"),-36,36) and _num(b.get("z"),-32,32) and _num(b.get("y"),0,3)): return false
+	if not _rows(v.get("hunters"),64,func(h): return h is Dictionary and _whole(h.get("id"),1,2147483647) and h.get("out") is bool and h.get("slow") is bool): return false
+	for h in v.hunters:
+		var a: Variant=h.get("action")
+		if a==null: continue
+		if not a is Dictionary or not _text(a.get("key"),40) or a.get("op") not in ["pickup","draw","stow","sweep"] or not _num(a.get("age"),0,2) or not _num(a.get("level"),0,3): return false
+		if a.has("verdict") and (not _text(a.verdict,16) or (a.verdict=="caught" and not _specimen(a.get("item")))): return false
+	var r: Variant=v.get("reply")
+	return r==null or (r is Dictionary and _text(r.get("key"),40) and _text(r.get("verdict"),16) and (r.verdict!="caught" or _specimen(r.get("item"))))
+
 
 static func _wildlight(v: Variant) -> bool:
 	if not v is Dictionary or not v.get("open") is bool: return false
@@ -524,6 +547,7 @@ static func valid(message: Variant) -> bool:
 			if m.has("bankElevator") and (m.get("zone") != "town" or not BANK_ELEVATOR.valid(m.bankElevator)):
 				return false
 			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
+			if m.has("bugs") and (m.get("zone")!="woods" or not _bugs(m.bugs)): return false
 			if m.has("camp") and (m.get("zone")!="woods" or not m.has("wheel") or not _camp(m.camp)): return false
 			if m.has("woodsComplete") and not m.woodsComplete is bool: return false
 			if m.has("wheel"):

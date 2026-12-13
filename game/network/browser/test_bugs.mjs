@@ -1,0 +1,258 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createBugs,crosses,clear,availableSites} from './bugs.mjs';
+
+const {sites,banks,replacementDistance}=JSON.parse(readFileSync(new URL('bug_sites.json',import.meta.url)));
+for(const group of sites)for(const [x,z] of group)for(const [u,v] of group)
+  assert.ok(clear({x,z},{x:u,z:v}),'clear route '+x+' '+z);
+
+assert.equal(sites.length,90);
+assert.equal(new Set(banks).size,6);
+assert.equal(replacementDistance,12);
+const farFrom=(o,from)=>sites[o.site].every(([x,z])=>Math.hypot(x-from.x,z-from.z)>=replacementDistance);
+let blocked=0;
+for(const group of sites)for(const [x,z] of group){
+  const remaining=availableSites(new Set(),[],[{x,z}]);
+  assert.ok(remaining.every(site=>farFrom({site},{x,z})));
+  blocked=Math.max(blocked,sites.length-remaining.length);
+}
+// Even disjoint exclusion circles for escape, catch and migration plus
+// ten recent sites and five live insects must leave a valid arrival.
+assert.ok(sites.length-3*blocked-15>0);
+console.log('PASS 270 departure points, every replacement perch at least 12 m away');
+
+let now=3000, failure=false,writes=0;
+const store={state:{profiles:{}},save(){if(failure)throw Error('storage full');writes++;}};
+const bugs=createBugs(store);
+function camper(id) {
+  const profile={id,username:'player'+id,woodsPaddles:7};
+  store.state.profiles[profile.username]=profile;
+  return {profile,zone:'woods',x:-23.95,y:0,z:13.6,yaw:0,grounded:true,updated:now};
+}
+const a=camper(1),b=camper(2);
+let all=[a,b];
+function tick(dt=180) {now+=dt;for(const p of all)p.updated=now;bugs.tick(all,now);}
+const view=(p=a)=>bugs.view(p,now);
+let serial=0;
+const act=(p,action,fields={})=>bugs.handle(p,{action,key:'act'+(++serial),...fields},now);
+function aim(p,o,back=false){
+  for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+    Object.assign(p,{x:o.x+1.43*Math.sin(yaw),z:o.z+1.43*Math.cos(yaw),yaw:back?yaw+Math.PI:yaw,updated:now});
+    if(clear(p,o))break;
+  }
+  assert.equal(crosses(p,o),!back);
+}
+tick();
+assert.equal(view().wild.length,5);
+act(a,'pickup');
+assert.ok(view().owned&&!view(b).owned);
+act(b,'pickup');
+act(a,'stow');
+assert.equal(view().out,false);
+act(a,'sweep',{target:''});
+assert.equal(view().reply.verdict,'cancel');
+act(a,'draw');
+tick(990);
+let target=view().wild[0];
+const beforeCatch=new Set(view().wild.map(o=>o.id));
+aim(a,target);aim(b,target);
+failure=true;
+act(a,'sweep',{target:target.id});
+tick(300);failure=false;
+assert.equal(view().reply.verdict,'save');
+assert.equal(view().wild[0].id,target.id);
+assert.equal(view().wild[0].scares,0);
+tick(900);
+act(a,'sweep',{target:target.id});const key='act'+serial;
+act(b,'sweep',{target:target.id});
+tick(300);
+assert.equal(view().reply.verdict,'caught');
+assert.equal(view(b).reply.verdict,'late');
+assert.equal(b.profile.bugBook.items.length,0);
+assert.equal(view().wild.length,5);
+assert.ok(view().wild.every(o=>o.id!==target.id&&o.site!==target.site));
+assert.ok(farFrom(view().wild.find(o=>!beforeCatch.has(o.id)),target));
+tick(1800);
+act(a,'sneak',{on:true});
+const pre=writes;
+bugs.handle(a,{action:'sweep',target:target.id,key},now);
+assert.equal(view().reply.verdict,'caught');
+assert.equal(pre,writes);
+target=view().wild[0];
+const beforeEscape=new Set(view().wild.map(o=>o.id));
+let lastEscape;
+for(let i=0;i<3;i++){
+  const o=view().wild.find(q=>q.id===target.id);
+  assert.equal(o.scares,i);
+  lastEscape=o;
+  aim(a,o,true);aim(b,o,true);
+  act(a,'sweep',{target:''});act(b,'sweep',{target:''});
+  tick(300);tick(900);tick(5300);
+  if(i<2){
+    const q=view(b).wild.find(k=>k.id===o.id);
+    assert.equal(q.scares,i+1);assert.equal(q.seed,o.seed);
+    tick(1800);
+    assert.equal(view().wild.find(k=>k.id===o.id).scares,i+1);
+  }
+}
+assert.ok(view().wild.every(o=>o.id!==target.id));
+assert.ok(farFrom(view().wild.find(o=>!beforeEscape.has(o.id)),lastEscape));
+assert.equal(a.profile.bugBook.items.length,1);
+for(let i=0;i<4;i++){
+  assert.ok(view().wild.filter(o=>!beforeEscape.has(o.id)).every(o=>farFrom(o,lastEscape)));
+  const q=view().wild.find(o=>o.kind===0);
+  if(!q){
+    const other=view().wild[0];
+    aim(a,other);act(a,'sweep',{target:other.id});tick(300);tick(1300);i--;continue;
+  }
+  aim(a,q);act(a,'sweep',{target:q.id});tick(300);tick(1600);
+}
+for(const p of all){p.x=-27.75;p.z=11.4;act(p,'enter',{owner:1});}
+assert.ok(bugs.sameRoom(a,b));
+const items=a.profile.bugBook.items.filter(o=>o.kind===0);
+assert.equal(items.length,5);
+for(const o of items)act(a,'place',{id:o.id});
+assert.equal(view().reply.verdict,'limit');
+assert.equal(view(b).residents.length,4);
+act(b,'return',{id:items[0].id});
+assert.equal(view(b).reply.verdict,'cancel');
+failure=true;act(a,'place',{id:items[4].id,swap:items[0].id});failure=false;
+assert.ok(view(b).residents.some(o=>o.id===items[0].id));
+act(a,'place',{id:items[4].id,swap:items[0].id});
+assert.ok(!view(b).residents.some(o=>o.id===items[0].id));
+act(a,'release',{id:items[0].id,confirm:items[0].id});
+assert.equal(a.profile.bugBook.counts[0],5);
+assert.equal(a.profile.bugBook.items.filter(o=>o.kind===0).length,4);
+act(a,'exit');
+assert.ok(!bugs.sameRoom(a,b));
+assert.equal(a.profile.woodsPaddles,7);
+console.log('Bugs: routes, personal pickup, stow, failed save, race, retry, escapes, fifth, visitor, swap and release passed');
+
+// Repeated physical snapshots. Freezing before the deadline costs no leaf.
+// Use the near end of the view cone so the randomized heading never matters.
+const forest=createBugs(null,true);
+const guest=camper(7);
+guest.profile.bugBook={owned:true,out:true,items:[],counts:[0,0,0],rev:1,receipts:[]};
+let t=4000;
+forest.tick([guest],t);
+const initial=forest.view(guest,t).wild[0];
+const walk=d=>{
+  const pose={zone:'woods',grounded:true,moving:true,x:initial.x,y:0,z:initial.z+d};
+  t+=180;
+  forest.approach(guest,pose,t);
+  Object.assign(guest,pose,{updated:t});
+  forest.tick([guest],t);
+  return forest.view(guest,t).wild[0];
+};
+walk(1.38);walk(.81);
+assert.equal(walk(.4).alert,true);
+guest.moving=false;
+forest.tick([guest],t+=190);
+assert.equal(forest.view(guest,t).wild[0].alert,false);
+forest.tick([guest],t+=1800);
+assert.equal(forest.view(guest,t).wild[0].scares,0);
+const team=Array.from({length:6},(_,i)=>camper(11+i));
+forest.tick(team,t+=180);
+assert.equal(forest.view(team[0],t).wild.length,6);
+const visited=new Set(),distribution=new Set();
+for(let i=0;i<320;i++){
+  t+=140000;
+  // Walk the forest instead of protecting the same intro bug forever.
+  [guest.x,guest.z]=sites[(i*7)%sites.length][i%3];
+  forest.tick(i<30?team:[guest],t);
+  const rows=forest.view(guest,t).wild;
+  assert.ok(rows.length>=4&&rows.length<=6);
+  for(const row of rows){ visited.add(row.site); distribution.add(row.kind+'-'+banks[row.site]); }
+  assert.equal(new Set(rows.map(o=>o.id)).size,rows.length);
+  assert.equal(new Set(rows.map(o=>o.site)).size,rows.length);
+}
+assert.equal(distribution.size,18);
+console.log('Explored',visited.size,'sites across all 18 species / habitat pairs');
+console.log('PASS stopping during warning, six players, undisturbed migration and unique perches');
+
+// Use an actual disposable household and two WebSockets to verify stored
+// specimen identity, private inventory and room isolation after restart.
+import {once} from 'node:events';
+import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setTimeout as wait} from 'node:timers/promises';
+import {selectRuntime} from './runtime_source.mjs';
+import {startLocalServer} from './server.mjs';
+
+const {WebSocket}=(await selectRuntime()).webSockets();
+const tmp=await mkdtemp(join(tmpdir(),'willowbrook-bug-test-'));
+const config={port:0,webRoot:join(tmp,'site'),accountsDir:join(tmp,'accounts')};
+const accounts=['twig','reed'].map(username=>({username,password:'test fixture only'}));
+let server;
+async function login(account){
+  const origin='http://127.0.0.1:'+server.address.port;
+  const ws=new WebSocket(origin.replace('http','ws')+'/play',{origin});
+  let latest,personal,who;
+  ws.on('message',bytes=>{
+    const msg=JSON.parse(bytes);
+    if(msg.type==='welcome')who=msg.id;
+    if(msg.type==='world')latest=msg;
+    if(msg.bugs?.items)personal=msg.bugs.items;
+  });
+  await once(ws,'open');
+  const send=o=>ws.send(JSON.stringify(o));
+  async function until(fn){
+    for(let i=0;i<200;i++){
+      if(latest&&fn(latest))return latest;
+      await wait(18);
+    }
+    throw Error('Missing world update: '+account.username+' '+latest?.bugs?.reply?.verdict);
+  }
+  send({type:'login',...account});
+  await until(o=>o.zone==='private');
+  function walk(x,z){send({type:'move',zone:'woods',x,y:0,z,yaw:0,moving:false,grounded:true});}
+  walk(-24.34,14.38);
+  await until(o=>o.bugs?.wild.length);
+  async function request(action,params={}){
+    const key='browser_'+(++serial);
+    send({type:'bugs',action,key,...params});
+    return (await until(o=>o.bugs?.reply?.key===key)).bugs;
+  }
+  return {who,walk,request,until,items:()=>personal};
+}
+try{
+  await mkdir(config.webRoot);
+  await writeFile(join(config.webRoot,'index.html'),'Bug test');
+  server=await startLocalServer({...config,seedAccounts:accounts});
+  const first=await login(accounts[0]),friend=await login(accounts[1]);
+  const taking=await first.request('pickup');
+  assert.ok(taking.out);
+  await wait(810);
+  const subject=taking.wild[0];
+  first.walk(subject.x,subject.z+1.4);
+  await wait(80);
+  const saved=await first.request('sweep',{target:taking.wild[0].id});
+  assert.equal(saved.reply.verdict,'caught');
+  const caught=saved.reply.item;
+  assert.equal(first.items()[0].id,caught.id);
+  assert.equal(friend.items().length,0);
+  assert.equal((await first.request('stow')).out,false);
+  await server.close();
+  server=await startLocalServer(config);
+  const back=await login(accounts[0]),other=await login(accounts[1]);
+  assert.deepEqual(back.items()[0],caught);
+  const state=await back.until(o=>o.bugs.owned);
+  assert.equal(state.bugs.out,false);
+  back.walk(-27.75,11.4);
+  await wait(175);
+  assert.equal((await back.request('enter',{owner:back.who})).room,back.who);
+  await other.until(o=>!o.players.length);
+  await wait(95);
+  assert.equal((await back.request('place',{id:caught.id})).residents.length,1);
+  other.walk(-27.75,11.4);
+  await wait(140);
+  const visiting=await other.request('enter',{owner:back.who});
+  assert.equal(visiting.residents[0].seed,caught.seed);
+  assert.equal((await other.request('return',{id:caught.id})).reply.verdict,'cancel');
+  assert.equal(other.items().length,0);
+  console.log('PASS two WebSockets, restart, saved stow, exact specimen, room visibility and private case');
+}finally{
+  await server?.close();
+  await rm(tmp,{recursive:true,force:true});
+}

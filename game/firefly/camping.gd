@@ -233,6 +233,7 @@ func _menu() -> void:
 		if local and not state.order.is_empty(): _choose("Send a reply","reply")
 		_choose("Leave chorus","leave")
 	_choose("Lantern off" if row[4] else "Lantern on","lamp")
+	_choose("Backpack","pack")
 	_choose("Back","close")
 	_select(0)
 	_center.call_deferred()
@@ -273,6 +274,9 @@ func _use(action: String, index: int) -> void:
 		return
 	toggle()
 	if action=="close": return
+	if action=="pack":
+		host.bugs.pack.open()
+		return
 	if action in ["show","encore"]:
 		_queue_show(action=="encore")
 		return

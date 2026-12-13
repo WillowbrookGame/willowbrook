@@ -9,6 +9,7 @@ const CLUES := ["the tents","behind the waterfall","the pink willow","the treeho
 const FOREST := preload("res://game/firefly/forest.gd")
 @onready var forest: FOREST = $Forest
 var camp := preload("res://game/firefly/camping.gd").new()
+var bugs := preload("res://game/firefly/bugs/hunt.gd").new()
 var badge := BADGE.new()
 var sound := SOUND.new()
 var _synced := false
@@ -54,18 +55,32 @@ func _build_zone_buttons(hud: CanvasLayer) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if camp.input(event):
+	if bugs.pack.input(event) or (not bugs.room and camp.input(event)):
 		get_viewport().set_input_as_handled()
 		return
 	super._input(event)
 
 
 func _world_primary_action() -> bool:
+	if bugs.room: return false
+	if bugs.out and camp.pose()=="":
+		bugs.sweep()
+		return true
 	return camp.primary()
 
 
+func sync_bugs(data: Dictionary, id: int) -> void:
+	bugs.sync(data,id)
+
+
+func woods_yaw() -> float:
+	return bugs.angle if bugs.out and not bugs.room else player.rotation.y
+
+
 func pose_camper(id: int, peer: Dictionary) -> bool:
-	return camp.view.remote(peer,camp.rows.get(id,[]))
+	var resting := camp.view.remote(peer,camp.rows.get(id,[]))
+	bugs.peer(id,peer,resting,get_process_delta_time())
+	return resting
 
 
 func sync_camp(data: Dictionary, id: int) -> void:
@@ -82,6 +97,7 @@ func _fit_zone_hud(physical_width: float, s: float) -> void:
 		# Keep toast text clear of both the Camp controls and the two-line clue.
 		badge.toast.position.y=164 if physical_width<=775 else 115
 	camp.fit(physical_width,s)
+	bugs.pack.fit(physical_width,s)
 
 
 func _bind_world_session(session: Node) -> void:
@@ -126,6 +142,8 @@ func _setup_zone(_hud: CanvasLayer) -> void:
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shadow)
 	camp.setup(self)
+	add_child(bugs)
+	bugs.setup(self,_hud)
 
 
 func _pack_depth(model: Node3D) -> float:
@@ -194,6 +212,8 @@ func _close(at: Vector3, radius := 2.5) -> bool:
 func _town_extra_prompt() -> String:
 	if _riding: return ""
 	if camp.pose()!="": return camp.prompt()
+	var hunt := bugs.prompt()
+	if bugs.room or not hunt.is_empty(): return hunt
 	if _close($Forest/TownGate.position,3.15): return "Back to Town"
 	if _synced and _close(REPAIR.target(4),2.7):
 		if _held>=0: return "Fit paddle"
@@ -217,6 +237,7 @@ func _town_extra_prompt() -> String:
 func _town_extra_interact() -> bool:
 	var prompt := _town_extra_prompt()
 	if prompt.is_empty(): return false
+	if bugs.interact(prompt): return true
 	if camp.interact(prompt): return true
 	match prompt:
 		"Back to Town":
@@ -438,3 +459,4 @@ func _tick_zone(delta: float) -> void:
 	badge.point(count,_held>=0,Vector2(local.x,local.z).normalized())
 	forest.animate(delta,player.position,_festival)
 	camp.tick(delta)
+	bugs.tick(delta)

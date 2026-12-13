@@ -149,6 +149,8 @@ func _send_pose() -> void:
 	var pos: Vector3 = sample.position
 	var packet := {"type":"move","zone":zone if public_zone else "private","x":pos.x,"y":pos.y,"z":pos.z,
 		"yaw":wrapf(sample.yaw,-PI,PI),"moving":sample.moving,"grounded":sample.grounded}
+	if public_zone and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("woods_yaw"):
+		packet.yaw=wrapf(_bound.woods_yaw(),-PI,PI)
 	if public_zone and zone in ["town", SKYHILL.ZONE]:
 		if sample.has("glide"):
 			packet.glide = sample.glide
@@ -250,6 +252,12 @@ func camp_action(action: String, index: int, round_id: int, notes: Array = []) -
 		_send_packet(message)
 
 
+func bug_action(message: Dictionary) -> void:
+	if admitted and zone=="woods":
+		_send_pose()
+		_send_packet(message)
+
+
 func woods_action(index: int) -> void:
 	if admitted and zone == "woods":
 		_send_pose()
@@ -289,6 +297,8 @@ func _on_web_message(m: Dictionary) -> void:
 				_bound.sync_wheel(m.wheel.slots,int(m.wheel.self),m.wheel.get("saveFailed",false))
 				if m.has("camp") and _bound.has_method("sync_camp"):
 					_bound.sync_camp(m.camp,int(m.wheel.self))
+				if m.has("bugs") and _bound.has_method("sync_bugs"):
+					_bound.sync_bugs(m.bugs,int(m.wheel.self))
 			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone in ["town","neighborhood"] else {}
 			if m.get("zone")=="town" and zone=="town":
 				if m.has("makerBarn"): maker_barn_snapshot.emit(m.makerBarn)
