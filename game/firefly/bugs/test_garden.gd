@@ -60,6 +60,9 @@ func _run() -> void:
 	await frames(15)
 	var room: ROOM=h.gallery
 	check(room!=null and room.residents.is_empty(),"Empty new room")
+	var gate: Node3D=room.get_node("GardenGate")
+	check(gate.mobile.has_node("WingL") and gate.mobile.has_node("WingR"),"Glass wings on the lobby entrance")
+	check(room.title.get_parent()==gate and room.title.text.contains("0 residents"),"Empty gallery plaque")
 	check(world.player.is_on_floor(),"Standing in the entrance court")
 	var panels := 0
 	for i in 6:
@@ -77,6 +80,7 @@ func _run() -> void:
 	h.native.state.residents=rows
 	await frames(22)
 	check(room.residents.size()==120 and room.points.size()==120,"All residents present")
+	check(room.title.text.contains("120 residents"),"Full garden plaque")
 	check(h.items.is_empty(),"Fixtures outside the case")
 	var beds := [0,0,0,0,0,0]
 	for r in room.residents.values(): beds[r.bed]+=1

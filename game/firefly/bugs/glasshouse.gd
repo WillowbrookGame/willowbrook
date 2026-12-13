@@ -11,7 +11,6 @@ var mobile := Node3D.new()
 var dial: Node3D
 var time := 0.
 var flourish := 0.
-var exterior := true
 
 
 static func plaque(parent: Node3D, at: Vector3, words: String, width: float, angle := 0., max_size := .0061) -> Label3D:
@@ -32,8 +31,27 @@ static func fit(label: Label3D, words: String, width: float, max_size := .0061) 
 
 
 func build(street: bool) -> void:
-	exterior=street
 	art=(load("res://game/firefly/bugs/moonwater.glb") if street else load("res://game/firefly/bugs/atrium.glb")).instantiate()
+	_finish_meshes(street)
+	if street:
+		_build_front()
+	else:
+		mobile.position=Vector3(0,5.45,0)
+		mobile.scale=Vector3.ONE*2.24
+
+
+func build_gate() -> Label3D:
+	name="GardenGate"
+	art=load("res://game/firefly/bugs/garden_gate.glb").instantiate()
+	_finish_meshes(false)
+	mobile.position=Vector3(0,4.43,.447)
+	mobile.scale=Vector3.ONE*1.08
+	plaque(self,Vector3(0,3.452,.44),"Lobby",2.32,0.,.007)
+	TRAIL.solid(self,Vector3(0,2.08,.1),Vector3(3.79,4.16,.51))
+	return plaque(self,Vector3(0,2.899,.44),"",2.4,0.,.004)
+
+
+func _finish_meshes(street: bool) -> void:
 	add_child(art)
 	add_child(mobile)
 	for part: MeshInstance3D in art.get_children():
@@ -55,20 +73,19 @@ func build(street: bool) -> void:
 		mat.set_shader_parameter("finish",skin)
 		part.material_override=mat
 		if not street or skin!=0: part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if street:
-		name="MoonwaterMuseum"
-		position=PLOT
-		rotation.y=PI
-		mobile.position=Vector3(0,4.42,2.82)
-		mobile.scale=Vector3.ONE*1.47
-		plaque(self,Vector3(0,3.285,2.576),"Bug Museum",3.77,0.,.0077)
-		TRAIL.solid(self,Vector3(0,1.97,0),Vector3(8.12,3.94,4.45))
-		for side in [-1,1]:
-			TRAIL.solid(self,Vector3(2.73*side,.64,2.534),Vector3(2.25,1.35,.794))
-		ROOFS.add(self,art)
-	else:
-		mobile.position=Vector3(0,5.45,0)
-		mobile.scale=Vector3.ONE*2.24
+
+
+func _build_front() -> void:
+	name="MoonwaterMuseum"
+	position=PLOT
+	rotation.y=PI
+	mobile.position=Vector3(0,4.42,2.82)
+	mobile.scale=Vector3.ONE*1.47
+	plaque(self,Vector3(0,3.285,2.576),"Bug Museum",3.77,0.,.0077)
+	TRAIL.solid(self,Vector3(0,1.97,0),Vector3(8.12,3.94,4.45))
+	for side in [-1,1]:
+		TRAIL.solid(self,Vector3(2.73*side,.64,2.534),Vector3(2.25,1.35,.794))
+	ROOFS.add(self,art)
 
 
 func flutter(target: Node3D, phase: float, amplitude: float) -> void:
@@ -81,7 +98,7 @@ func _process(dt: float) -> void:
 	if not is_visible_in_tree() or not art:return
 	time+=dt
 	flourish=move_toward(flourish,0.,dt*.46)
-	if exterior:
+	if not dial:
 		flutter(mobile,time*1.69,.21)
 		return
 	dial.rotation.y=time*.243

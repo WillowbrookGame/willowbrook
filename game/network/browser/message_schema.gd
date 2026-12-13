@@ -25,6 +25,8 @@ static func _specimen(v: Variant) -> bool:
 static func _garden_door(d: Variant) -> bool:
 	if not d is Dictionary or not _whole(d.get("owner"),1,2147483647) or not _text(d.get("name"),32): return false
 	if not _whole(d.get("total"),0,int(BUG_BOOK.data.museum.capacity)): return false
+	if not _whole(d.get("rank",0),0,2147483647): return false
+	if d.has("caught") and (d.total!=BUG_BOOK.data.museum.capacity or not _whole(d.caught,d.total,2147483647*BUG_BOOK.data.species.size())): return false
 	var portrait: Variant=d.get("portrait")
 	return portrait==null or (portrait is Dictionary and _whole(portrait.get("kind"),0,BUG_BOOK.data.species.size()-1) and _whole(portrait.get("seed"),1,2147483647))
 
@@ -38,6 +40,7 @@ static func _bugs(v: Variant) -> bool:
 	if v.has("items"):
 		var total: int=BUG_BOOK.data.species.size()
 		if not _rows(v.items,1000,_specimen) or not _rows(v.get("counts"),total,func(i): return _whole(i,0,2147483647)) or v.counts.size()!=total: return false
+	if not _whole(v.get("gardenRank",0),0,2147483647): return false
 	if not _rows(v.get("doors"),64,_garden_door): return false
 	if not _rows(v.get("wild"),6,func(b): return _specimen(b) and _whole(b.get("scares"),0,2) and b.get("alert") is bool and _num(b.get("flight"),0,1) and _num(b.get("trip",0),0,1) and _num(b.get("yaw"),-7,7) and _num(b.get("x"),-36,36) and _num(b.get("z"),-32,32) and _num(b.get("y"),0,3)): return false
 	if not _rows(v.get("hunters"),64,func(h): return h is Dictionary and _whole(h.get("id"),1,2147483647) and h.get("out") is bool and h.get("slow") is bool): return false

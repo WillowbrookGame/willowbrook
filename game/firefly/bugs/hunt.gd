@@ -25,6 +25,7 @@ var guest := false
 var items := []
 var counts := RULES.counts()
 var doors := []
+var garden_rank := 0
 var me := 1
 var room := 0
 var hunters := {}
@@ -248,6 +249,7 @@ func sync(data: Dictionary, id: int) -> void:
 	visitors=data.get("visitors",false)
 	clock=data.clock*.001
 	doors=data.doors
+	garden_rank=int(data.get("gardenRank",0))
 	if data.has("items"):
 		items=data.items
 		counts=data.counts if data.counts.size()>=RULES.BOOK.data.species.size() else RULES.counts(data.counts)

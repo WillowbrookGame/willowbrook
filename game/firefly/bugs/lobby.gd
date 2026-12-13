@@ -135,10 +135,16 @@ func _input(event: InputEvent) -> void:
 func sync_bugs(data: Dictionary, id: int) -> void:
 	bugs.sync(data,id)
 	if bugs.room: return
-	for i in range(1,_signs.size()):
-		var title := str(bugs.doors[i-1].name) if i<=bugs.doors.size() else VACANT
+	for i in _signs.size():
+		var title := "My garden" if i==0 else VACANT
+		var rank := bugs.garden_rank if i==0 else 0
+		if i>0:
+			var door: Dictionary=bugs.doors[i-1] if i<=bugs.doors.size() else {}
+			title=door.get("name",VACANT)
+			rank=int(door.get("rank",0))
+			_portrait(i,door.get("portrait"))
+		if rank: title="#%d  %s"%[rank,title]
 		if _signs[i].text!=title: ART.fit(_signs[i],title,2.84)
-		_portrait(i,bugs.doors[i-1].get("portrait") if i<=bugs.doors.size() else null)
 
 
 # The lobby receives just the colors and kind of each chosen portrait.

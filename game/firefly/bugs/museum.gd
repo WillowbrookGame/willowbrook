@@ -10,47 +10,7 @@ var residents := {}
 var title: Label3D
 
 
-static func pebble(parent: Node3D, at: Vector3, radii: Vector3, color: Color, glow := false) -> MeshInstance3D:
-	var gem := MeshInstance3D.new()
-	var shape := SphereMesh.new()
-	shape.radial_segments=9
-	shape.rings=5
-	shape.radius=1.
-	shape.height=2.
-	gem.mesh=shape
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color=color
-	mat.emission_enabled=glow
-	mat.emission=color
-	gem.material_override=mat
-	gem.scale=radii
-	gem.position=at
-	parent.add_child(gem)
-	return gem
-
-
-static func arch(parent: Node3D, at: Vector3, text: String) -> void:
-	var root := Node3D.new()
-	parent.add_child(root)
-	root.position=at
-	GEO.box(root,"Panels",Vector3(0,1.1,0),Vector3(1.72,2.2,.18),BLUE)
-	for side in [-1,1]:
-		GEO.box(root,"Frame",Vector3(side*.92,1.23,0),Vector3(.17,2.46,.34),WOOD)
-		GEO.box(root,"Inlay",Vector3(side*.08,1.07,.105),Vector3(.034,2.14,.035),GOLD)
-		pebble(root,Vector3(side*.24,.98,.18),Vector3.ONE*.096,GOLD,true)
-		for k in 2:
-			pebble(root,Vector3(side*.226,1.66+.31*k,.121),Vector3(.17+.05*k,.105+.033*k,.054),
-				Color("ffac73") if k else Color("59e2ba"),true).rotation.z=side*(.62 if k else -.43)
-		var truss := Node3D.new()
-		root.add_child(truss)
-		truss.position=Vector3(side*.56,2.75,0)
-		truss.rotation.z=-.48*side
-		GEO.box(truss,"Eave",Vector3.ZERO,Vector3(1.39,.15,.47),Color("309a94"))
-		pebble(root,Vector3(side*.93,2.13,.24),Vector3(.094,.17,.094),GOLD,true)
-	GEO.box(root,"Sign",Vector3(0,2.38,.13),Vector3(2.14,.45,.19),WOOD)
-	TRAIL.sign_at(root,Vector3(0,2.37,.24),text,.0044)
-
-
+const ART=preload("glasshouse.gd")
 const HALL=preload("conservatory.glb")
 const PAINT=preload("conservatory.gdshader")
 const ROUTINE=preload("garden_motion.gd")
@@ -220,12 +180,11 @@ func build() -> void:
 		body.add_child(collider)
 		add_child(body)
 		body.position=RULES.point(pt)+Vector3.UP*1.5
-	var doorway := Node3D.new()
+	var doorway := ART.new()
 	add_child(doorway)
 	doorway.position=EXIT
 	doorway.rotation.y=PI
-	arch(doorway,Vector3.ZERO,"Lobby")
-	title=TRAIL.sign_at(doorway,Vector3(0,3.62,.33),"",.0059)
+	title=doorway.build_gate()
 	bell_light.position=bell+Vector3.UP*2.16
 	bell_light.omni_range=8.
 	bell_light.light_color=Color("ffd6a2")
@@ -244,7 +203,7 @@ func build() -> void:
 func update(data: Dictionary) -> void:
 	var n: int=data.residents.size()
 	var words: String=data.owner+"   •   "+str(n)+(" resident" if n==1 else " residents")
-	if title.text!=words: title.text=words
+	if title.text!=words: ART.fit(title,words,2.4,.004)
 	var now: float=data.clock*.001
 	var offset := fposmod(now-time+300.,600.)-300.
 	if time<0 or absf(offset)>.38: time=now

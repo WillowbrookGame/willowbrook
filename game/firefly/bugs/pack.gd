@@ -313,12 +313,30 @@ func finder(index := 0) -> void:
 	_button("Close",close)
 
 
+func _garden_row(title: String, rank: int, total: int, caught: int) -> String:
+	var prefix := "#%d   "%rank if rank>0 else ""
+	var label := prefix+title+"    •    %d "%total+("resident" if total==1 else "residents")
+	if total==int(BUG.BOOK.data.museum.capacity): label+="    •    %d caught"%caught
+	return label
+
+
 func doors(index := 0) -> void:
+	var total := 0
+	for item in game.items:
+		if item.home: total+=1
+	var own := "My garden"
+	if total>0:
+		var caught := 0
+		for count in game.counts: caught+=int(count)
+		own=_garden_row(own,game.garden_rank,total,caught)
 	_begin("Guest book","Choose a garden to visit")
-	_button("My garden",_act.bind("enter",{"owner":game.me}),true)
+	if not game.doors.is_empty():
+		_label(column,"Most residents first. At %d, total catches break ties."%BUG.BOOK.data.museum.capacity,14,MINT)
+	_button(own,_act.bind("enter",{"owner":game.me}),true)
 	for i in range(index,mini(index+5,game.doors.size())):
 		var d: Dictionary=game.doors[i]
-		_button("%s   •   %d %s"%[d.name,d.total,"resident" if d.total==1 else "residents"],_act.bind("enter",{"owner":d.owner}))
+		var label := _garden_row(d.name,int(d.get("rank",0)),int(d.total),int(d.get("caught",0)))
+		_button(label,_act.bind("enter",{"owner":d.owner}))
 	if index: _button("Previous",doors.bind(index-5))
 	if index+5<game.doors.size(): _button("Next",doors.bind(index+5))
 	_button("Back",close)

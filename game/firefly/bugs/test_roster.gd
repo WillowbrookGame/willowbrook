@@ -45,6 +45,14 @@ func _check_packets() -> void:
 	check(SCHEMA._bugs(packet),"All 120 residents through the browser schema")
 	packet.doors=[{"owner":2,"name":"Visitor","total":2,"portrait":{"kind":29,"seed":123}}]
 	check(SCHEMA._bugs(packet),"Visitor door portrait")
+	packet.doors[0].rank=2
+	packet.doors[0].caught=250
+	check(not SCHEMA._bugs(packet),"Show scores only for full gardens")
+	packet.doors[0].total=120
+	check(SCHEMA._bugs(packet),"Full-room tiebreak")
+	packet.doors[0].rank=-1
+	check(not SCHEMA._bugs(packet),"Reject negative rankings")
+	packet.doors[0].rank=2
 	packet.doors[0].portrait.kind=30
 	check(not SCHEMA._bugs(packet),"Reject an invalid portrait")
 	packet.doors=[]

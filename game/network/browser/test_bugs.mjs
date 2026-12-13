@@ -44,6 +44,52 @@ for(let bank=0;bank<6;bank++){
     assert.equal(s.rare,rare);
   }
 }
+// Insertion order deliberately differs from rank. Private and disabled
+// profiles never claim a place. Bugs still in a case do not count as residents.
+{
+  const profiles={};
+  function add(id,total,catches){
+    const counts=Array(30).fill(0);
+    const items=Array.from({length:total},(_,i)=>{
+      counts[i%30]++;
+      return {id:'bug'+i,kind:i%30,home:true,seed:i+1};
+    });
+    counts[0]+=catches-total;
+    if(catches>total)items.push({id:'packed',kind:0,home:false,seed:44});
+    const profile={id,username:'gardener'+id,bugBook:{owned:true,rev:1,items,counts,receipts:[]}};
+    profiles[profile.username]=profile;
+    return profile;
+  }
+  const viewer=add(2,27,500);
+  add(3,120,181);
+  add(4,120,999).bugBook.visitors=false;
+  add(5,120,998).disabled=true;
+  const leader=add(6,120,320);
+  add(7,0,910);
+  add(9,118,4600);
+  add(8,118,130);
+  add(10,119,3600);
+  const world=createBugs({state:{profiles},save(){}});
+  const peer=profile=>({profile,zone:'museum',x:0,y:0,z:6,updated:now,grounded:true});
+  const read=profile=>world.view(peer(profile),now);
+  assert.deepEqual(read(viewer).doors.map(r=>r.owner),[6,3,10,8,9,7]);
+  assert.deepEqual(read(viewer).doors.map(r=>r.rank),[1,2,3,4,4,0]);
+  assert.equal(read(viewer).gardenRank,6);
+  assert.equal(read(leader).gardenRank,1);
+  assert.deepEqual(read(leader).doors.slice(0,4).map(r=>r.owner),[3,10,8,9]);
+  assert.equal(read(viewer).doors[0].caught,320);
+  assert.ok(!('caught' in read(viewer).doors[2]));
+  const host=peer(leader);
+  host.gallery=leader.id;
+  world.handle(host,{action:'return',key:'takeBack',id:'bug1'},now);
+  assert.deepEqual(read(viewer).doors.slice(0,3).map(r=>[r.owner,r.rank]),[[3,1],[6,2],[10,2]]);
+  world.handle(host,{action:'place',key:'restore',id:'bug1'},now);
+  assert.equal(read(viewer).doors[0].owner,6);
+  world.handle(host,{action:'visitors',key:'private',open:false},now);
+  assert.equal(read(viewer).doors[0].owner,3);
+  assert.equal(read(leader).gardenRank,0);
+  console.log('PASS visitor door rankings, full-room tiebreaks, shared ranks, privacy and immediate changes');
+}
 const bugs=createBugs(store,true);
 function camper(id) {
   const profile={id,username:'player'+id,woodsPaddles:7};

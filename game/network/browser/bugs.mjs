@@ -80,6 +80,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
   let people=[],last=0,serial=0,streak=0;
   const departures={};
   const shows=new Map();
+  let standings=null;
   const bell=museum.centre.map((x,i)=>x+museum.bell[i]);
   function spawn(now) {
     const busy=people.flatMap(p=>[
@@ -208,6 +209,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     if(now>=b.deadline)flee(b,threat,now);
   }
   function save(p,next,key,verdict,item=null) {
+    standings=null;
     next.rev++;
     next.receipts=[{key,verdict,item},...next.receipts.slice(0,23)];
     const previous=p.profile.bugBook;
@@ -253,6 +255,8 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     return reply(p,key,'miss');
   }
   function tick(all,now) {
+    // All lobby visitors share a single ranking for this world snapshot.
+    standings=null;
     people=all.filter(p=>p.zone==='woods'&&!p.gallery);
     for(const [k,g] of guests)if(g.until<now)guests.delete(k);
     for(const [room,end] of shows)if(now>=end)shows.delete(room);
@@ -288,6 +292,26 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     const profiles=store?Object.values(store.state.profiles):[...guests.values()].map(g=>g.profile);
     return profiles.filter(q=>!q.disabled&&q.bugBook?.visitors!==false&&
       (q.bugBook?.owned||q.bugBook?.visitors===true));
+  }
+  function gardenStandings() {
+    if(standings)return standings;
+    // Private cases stay private. Only full rooms show the lifetime tiebreak.
+    const rows=directory().map(q=>{
+      const list=residents(q), star=list.find(r=>r.portrait)??list[0];
+      const portrait=star?{kind:star.kind,seed:star.seed}:null;
+      const row={owner:q.id,name:q.username,total:list.length,portrait,rank:0};
+      if(list.length===museum.capacity)row.caught=q.bugBook.counts.reduce((sum,n)=>sum+n,0);
+      return row;
+    });
+    rows.sort((a,b)=>b.total-a.total||(b.caught??0)-(a.caught??0)||a.owner-b.owner);
+    // Equal scores share a place. The permanent profile ID only settles
+    // which door to use if a tie straddles the last available doorway.
+    rows.forEach((row,i)=>{
+      const prev=rows[i-1];
+      if(row.total)row.rank=prev?.total===row.total&&prev.caught===row.caught?prev.rank:i+1;
+    });
+    standings=rows;
+    return rows;
   }
   function handle(p,m,now) {
     if((p.zone!=='woods'&&p.zone!=='museum')||!validId(m.key))return;
@@ -380,12 +404,9 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
       data.showMs=Math.max(0,(shows.get(p.gallery)??0)-now);
       data.owner=owner?.username??'Camper';
     }else if(p.zone==='museum'){
-      data.doors=directory().filter(q=>q.id!==p.profile.id).slice(0,64)
-        .map(q=>{
-          const list=residents(q), star=list.find(r=>r.portrait)??list[0];
-          const portrait=star?{kind:star.kind,seed:star.seed}:null;
-          return {owner:q.id,name:q.username,total:list.length,portrait};
-        });
+      const ranked=gardenStandings();
+      data.gardenRank=ranked.find(row=>row.owner===p.profile.id)?.rank??0;
+      data.doors=ranked.filter(row=>row.owner!==p.profile.id).slice(0,64);
     }else{
       data.wild=live.map(b=>({...picture(b),x:b.x,y:b.y,z:b.z,yaw:b.yaw,scares:b.scares,alert:b.alert,flight:b.flight,trip:b.trip??0}));
       for(const q of people){
