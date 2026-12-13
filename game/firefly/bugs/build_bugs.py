@@ -252,6 +252,7 @@ def insect(kind):
     save(kind)
 
 
-net()
-for species in ("twig","stag","glass"):
-    insect(species)
+if __name__ == "__main__":
+    net()
+    for species in ("twig","stag","glass"):
+        insect(species)

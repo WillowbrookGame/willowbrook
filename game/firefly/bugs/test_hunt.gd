@@ -28,6 +28,7 @@ func _run() -> void:
 	await frames(62)
 	check(h.owned and h.out and not h.stand.visible,"Net handoff")
 	check(h.net.prop.visible and h.net.palm.length()>.1,"Hand anchor")
+	_test_approach()
 	await photo("carry")
 	key(KEY_I)
 	await frames(4)
@@ -159,6 +160,38 @@ func _run() -> void:
 		OS.delay_msec(10)
 		await process_frame
 	quit(1 if errors else 0)
+
+# Walk the same clear trail at net speed and at Tiptoe speed. Advance a private
+# encounter clock between physics frames so no live player or save is changed.
+func _test_approach() -> void:
+	var origin: Vector3=world.player.position
+	var at := RULES.point(RULES.SITES.data.sites[8][0])
+	var direction := (Vector3(origin.x,0,origin.z)-at).normalized()
+	var yaw := atan2(direction.x,direction.z)
+	var distances := []
+	for kind in 3:
+		for run in [false,true]:
+			var solo := preload("solo.gd").new()
+			solo.host=world
+			solo.state={"room":0,"out":true}
+			var o := {"kind":kind,"site":8,"perch":0,"scares":0,"alert":false,"calm":0.,
+				"x":at.x,"y":RULES.BOOK.data.species[kind].height,"z":at.z,"yaw":yaw,"due":100.}
+			solo.active.append(o)
+			var distance := 6.7
+			solo.previous=at+direction*distance
+			while distance>1.55 and not o.scares:
+				distance-=(4.62 if run else 1.155)/60.
+				world.player.position=at+direction*distance
+				solo.tick(1./60.)
+			if run:
+				check(o.scares==1 and not RULES.crosses(world.player.position,yaw,at),"Head-on rush spooks before contact")
+				distances.append(distance)
+			else:
+				check(not o.alert and o.scares==0 and RULES.crosses(world.player.position,yaw,at),"Quiet approach reaches a safe sweep")
+	world.player.position=origin
+	check(distances[0]<distances[1] and distances[1]<distances[2],"Increasing sensitivity across the three species")
+	print("Head-on dodge distances in metres ",distances)
+
 
 func _measure(view: NET,stats: Dictionary) -> void:
 	if not view.active or not view.prop.visible: return

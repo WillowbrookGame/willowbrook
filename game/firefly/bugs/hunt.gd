@@ -75,9 +75,10 @@ func setup(world: Node, hud: CanvasLayer) -> void:
 func prompt() -> String:
 	if not online: return ""
 	if room:
-		if host._close(ROOM.CENTRE+Vector3(0,0,-5),2.4): return "Leave museum"
+		if host._close(ROOM.CENTRE+ROOM.EXIT,2.4): return "Leave museum"
+		if host._close(ROOM.CENTRE+gallery.bell,2.48) and gallery.finish<=0.: return "Flight of Colors"
 		if room==me: return "Bug Case"
-		return ""
+		return "Find a resident" if gallery.residents.size() else ""
 	if not owned and host._close(stand_at,2.1): return "Take bug net"
 	if host._close(door_at,2.3): return "Bug Museum"
 	return ""
@@ -89,6 +90,8 @@ func interact(label: String) -> bool:
 		"Bug Museum": pack.doors()
 		"Leave museum": request("exit")
 		"Bug Case": pack.guide()
+		"Find a resident": pack.finder()
+		"Flight of Colors": request("bell")
 		_: return false
 	return true
 
@@ -167,7 +170,7 @@ func _answer(r: Dictionary) -> void:
 			net.start(r.verdict,r.key)
 			slow=false
 			if r.verdict=="pickup":
-				host.badge.say("Face a bug. Sweep when the hoop glows!",4.)
+				host.badge.say("Tiptoe close. Sweep when the hoop shines gold!",4.)
 				host.sound.play([7,14])
 		"late": host.badge.say("Another camper got there first.")
 		"save": host.badge.say("Couldn't save. Nothing changed. Try again.")
@@ -192,12 +195,16 @@ func _visit(data: Dictionary) -> void:
 			gallery=ROOM.new()
 			host.add_child(gallery)
 			gallery.build()
-			host.player.world_bounds=Vector2(190,31)
-			host.player.position=ROOM.CENTRE+Vector3(-.8 if room==me else .85,.06,1.32)
-			host.badge.say("Open your Bug Case to add residents." if me==room else "Welcome! Watch your friend's bugs roam.",4.)
+			host.player.world_bounds=Vector2(193,19)
+			var offset := Vector3(-.86,0,0) if room==me else Vector3(.86+float(me%3)*.83,0,float(me%4)*.68)
+			host.player.position=ROOM.CENTRE+ROOM.ENTRANCE+offset
+			host.look_pitch=-.045
+			host.badge.say("Open your Bug Case to add a resident." if room==me and data.residents.is_empty() else "Ring the golden flower to start Flight of Colors.",4.)
 		else:
 			if gallery: gallery.queue_free()
 			gallery=null
+			host.badge.garden=""
+			host.badge.queue_redraw()
 			host.player.world_bounds=host.forest.BOUNDS
 			host.player.position=door_at+Vector3(0,.06,1.67)
 	if gallery: gallery.update(data)
@@ -244,7 +251,7 @@ func sync(data: Dictionary, id: int) -> void:
 		var bug: Node3D=wild[o.id]
 		bug.data=o
 		var prior: Array=seen.get(o.id,[int(o.scares),false])
-		if host._close(bug.position,6.2):
+		if host._close(bug.position,7.):
 			if o.alert and not prior[1]: host.sound.play([15,19] if o.scares==2 else [14])
 			if int(o.scares)>prior[0] and out:
 				host.sound.play([14,10])
@@ -281,7 +288,7 @@ func _shed(view: NET, before: int) -> void:
 
 
 func _leaves(view: NET, at: Vector3, yaw: float) -> void:
-	var nearest := 5.
+	var nearest := 7.
 	view.leaves=3
 	view.focus=false
 	view.warning=false
@@ -365,7 +372,19 @@ func tick(dt: float) -> void:
 		host.camp._lamp.hide()
 		host.camp._status.hide()
 		host.camp.tracks.hide()
-		gallery.wander(clock,dt)
+		var eye: Vector3=p.position-ROOM.CENTRE
+		gallery.wander(dt,eye)
+		if gallery.chime:
+			gallery.chime=false
+			host.sound.play([4,7,12,16,19,24,19,16,14,12],.165)
+		var goal: Vector3=ROOM.EXIT
+		var label := "Exit"
+		if gallery.points.has(gallery.tracking):
+			goal=gallery.points[gallery.tracking]
+			label=ROOM.GARDENS[gallery.residents[gallery.tracking].bed]
+		var heading := (goal-eye).rotated(Vector3.UP,-host.look_yaw)
+		host.badge.garden=label
+		host.badge.point(gallery.residents.size(),true,Vector2(heading.x,heading.z).normalized())
 	for bug in wild.values():
 		var o: Dictionary=bug.data
 		bug.position=bug.position.lerp(RULES.position(o),1.-exp(-21.*dt))

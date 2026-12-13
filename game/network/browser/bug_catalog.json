@@ -1,12 +1,16 @@
 {
   "species": [
-    {"name":"Twig Walking Stick","height":0.19,"flight":0.48},
-    {"name":"Crown Stag Beetle","height":0.25,"flight":0.82},
-    {"name":"Cathedral Glasswing","height":1.19,"flight":0.6}
+    {"name":"Twig Walking Stick","garden":0,"height":0.19,"flight":0.48,"runRange":5.65,"runWarningMs":580},
+    {"name":"Crown Stag Beetle","garden":1,"height":0.25,"flight":0.82,"runRange":6.05,"runWarningMs":530},
+    {"name":"Cathedral Glasswing","garden":5,"height":1.19,"flight":0.6,"runRange":6.4,"runWarningMs":480}
   ],
   "arc":[[-1.21,1.00],[-0.7,1.36],[0,1.44],[0.56,1.28],[0.91,1.02]],
-  "slack":0.63,
+  "slack":0.47,
+  "attention":{"runSpeed":2.6,"walkSpeed":1.55,"walkRange":2.65,"sneakRange":1.05,
+    "side":0.87,"behind":0.6,"walkWarningMs":800,"lastWarningMs":1000},
   "contact":[0.16,0.36],
   "stand":[-23.95,13.22],
-  "door":[-27.75,10.4]
+  "door":[-27.75,10.4],
+  "museum":{"centre":[172,0],"bell":[0,5.4],"showMs":14400,"capacity":120,
+    "gardens":[[-6.6,9],[6.6,9],[-9,0],[9,0],[-6.6,-9],[6.6,-9]]}
 }

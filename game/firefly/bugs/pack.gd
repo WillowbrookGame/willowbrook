@@ -155,6 +155,9 @@ func open() -> void:
 		slot.add_theme_color_override("font_pressed_color",MINT)
 		slot.add_theme_color_override("font_hover_pressed_color",MINT)
 	_button("Bug Case    •    %d"%game.items.size(),guide,true)
+	if game.room:
+		if not game.gallery.residents.is_empty(): _button("Find a resident",finder)
+		_button("Back to Woods",_act.bind("exit"))
 	_label(column,"Supplies    %d / 12"%list.size(),16,MINT)
 	if list.size(): _label(column,"   •   ".join(list),14)
 	_button("Close",close)
@@ -223,7 +226,9 @@ func detail(o: Dictionary, index: int) -> void:
 	column.add_child(center)
 	_display(center,o,148)
 	if game.room==game.me:
-		if o.home: _button("Return to Case",_act.bind("return",{"id":o.id}),true)
+		if o.home:
+			_button("Find in garden",_track.bind(o.id),true)
+			_button("Return to Case",_act.bind("return",{"id":o.id}))
 		else:
 			var here: Array=game.items.filter(func(b):return b.kind==o.kind and b.home)
 			if here.size()<4: _button("Move into room",_act.bind("place",{"id":o.id}),true)
@@ -263,6 +268,27 @@ func confirm(o: Dictionary, index: int) -> void:
 	_label(column,"You keep the discovery. The bug flies free.",15,MINT)
 	_button("Keep",detail.bind(o,index))
 	_button("Release",_act.bind("release",{"id":o.id,"confirm":o.id}))
+
+
+func _track(key: String) -> void:
+	close()
+	game.gallery.tracking=key
+	if key!="": host.badge.say("Follow the gold lights.",2.6)
+
+
+func finder(index := 0) -> void:
+	var keys: Array=game.gallery.residents.keys()
+	_begin("Find a resident","Follow the lights to a favorite")
+	for i in range(index,mini(index+5,keys.size())):
+		var r: Dictionary=game.gallery.residents[keys[i]]
+		var known: bool=game.counts[int(r.item.kind)]>0
+		var where: String=BUG.title(r.item) if known else game.gallery.GARDENS[r.bed]
+		var b := _button("%02d   %s   •   %s"%[i+1,BUG.color_name(r.item),where],_track.bind(keys[i]))
+		b.add_theme_color_override("font_color",r.color.lightened(.49))
+	if index: _button("Previous",finder.bind(index-5))
+	if index+5<keys.size(): _button("Next",finder.bind(index+5))
+	if game.gallery.tracking!="": _button("Stop following",_track.bind(""))
+	_button("Close",close)
 
 
 func doors(index := 0) -> void:

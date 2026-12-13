@@ -4,7 +4,7 @@ import {randomBytes, randomInt} from 'node:crypto';
 const json = file => JSON.parse(readFileSync(new URL(file,import.meta.url),'utf8'));
 const {sites,cover,banks,replacementDistance} = json('bug_sites.json');
 const {spots} = json('camp_sites.json');
-const {arc,slack,species,stand,door,contact} = json('bug_catalog.json');
+const {arc,slack,species,stand,door,contact,attention,museum} = json('bug_catalog.json');
 const id = () => randomBytes(9).toString('hex');
 const near = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const distance = (a,[x,z]) => Math.hypot(a.x-x,a.z-z);
@@ -49,10 +49,12 @@ export function availableSites(occupied,recent,departures) {
     departures.every(at=>sites[i].every(pt=>distance(at,pt)>=replacementDistance)));
 }
 
-export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO==='1') {
+export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
   const live=[], recent=[], pending=[], guests=new Map();
   let people=[],last=0,serial=0;
   const departures={};
+  const shows=new Map();
+  const bell=museum.centre.map((x,i)=>x+museum.bell[i]);
   function spawn(now) {
     const busy=people.flatMap(p=>[
       ...(p.camp?.joined?p.camp.round?.spots??[]:[]),
@@ -70,13 +72,16 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO==='1')
     prefer(i=>sites[i].every(pt=>people.every(p=>distance(p,pt)>6)));
     prefer(i=>sites[i].every(pt=>live.every(o=>distance(o,pt)>7)));
     prefer(i=>!used.has(banks[i]));
-    // Only the opt-in local teaching setup starts one encounter by the net.
-    const site=intro&&serial===0?0:choices[randomInt(choices.length)];
-    const kind=serial++%species.length;
+    // In the local approach exercise, start facing the stand across the trail.
+    const trail=serial===0&&intro==='trail';
+    const standIntro=serial===0&&(intro===true||intro==='1');
+    const site=trail?8:standIntro?0:choices[randomInt(choices.length)];
+    const kind=(serial+++(intro==='trail'?2:0))%species.length;
     const [x,z]=sites[site][0];
     live.push({id:id(),site,kind,x,z,y:species[kind].height,seed:randomInt(1,2147483647),
-      yaw:Math.random()*Math.PI*2,scares:0,alert:false,flight:0,perch:0,calm:0,
-      migration:now+randomInt(90000,135000),headingAt:now+4000});
+      yaw:trail?Math.atan2(stand[0]-x,stand[1]-z):Math.random()*Math.PI*2,
+      scares:0,alert:false,flight:0,perch:0,calm:0,
+      migration:now+randomInt(90000,135000),headingAt:now+(trail?60000:4000)});
   }
   function retire(b,now,reason='migration') {
     departures[reason]={x:b.x,z:b.z};
@@ -117,18 +122,27 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO==='1')
   }
   function pressure(b,now) {
     let strongest=0,threat=null;
+    const kind=species[b.kind];
     for(const p of people){
       const a=p.approach;
       if(!a||now>a.until||!p.moving||!ground(p,now)||!book(p).out)continue;
       const d=near(b,p);
-      const inFront=(p.x-b.x)*Math.sin(b.yaw)+(p.z-b.z)*Math.cos(b.yaw)>.5*d;
-      const range=(a.speed>2.4?4.9:a.speed>1.35?2:.83)*(inFront?1:.47);
+      const facing=(p.x-b.x)*Math.sin(b.yaw)+(p.z-b.z)*Math.cos(b.yaw);
+      // A rush is audible from the side. Coming up behind buys more time.
+      const scale=facing>.5*d?1:facing<-.5*d?attention.behind:attention.side;
+      const range=scale*(a.speed>attention.runSpeed?kind.runRange:
+        a.speed>attention.walkSpeed?attention.walkRange:attention.sneakRange);
       if(d>=range||d>=near(a,b)-.002||!clear(b,p))continue;
       const score=range-d;
       if(score>strongest){strongest=score;threat=p;}
     }
     if(!threat){ b.alert=false;return; }
-    if(!b.alert){b.alert=true;b.deadline=now+(b.scares===2?1000:800);}
+    if(!b.alert){
+      const rushing=threat.approach.speed>attention.runSpeed;
+      const warning=rushing?kind.runWarningMs:attention.walkWarningMs;
+      b.alert=true;
+      b.deadline=now+(b.scares===2?attention.lastWarningMs:warning);
+    }
     if(now>=b.deadline)flee(b,threat,now);
   }
   function save(p,next,key,verdict,item=null) {
@@ -179,6 +193,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO==='1')
   function tick(all,now) {
     people=all.filter(p=>p.zone==='woods'&&!p.gallery);
     for(const [k,g] of guests)if(g.until<now)guests.delete(k);
+    for(const [room,end] of shows)if(now>=end)shows.delete(room);
     if(!people.length){pending.length=0;return;}
     while(live.length<targetCount())spawn(now);
     for(const b of live)if(b.route){
@@ -190,12 +205,14 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO==='1')
       if(t===1){b.route=null;b.flight=0;}
     }
     while(pending[0]?.due<=now)resolve(pending.shift(),now);
-    if(now-last<145)return;
-    last=now;
+    // Sample pressure on every world snapshot, including the short run-up
+    // between entering sight and reaching the net's outer edge.
+    const idleTick=now-last>=145;
+    if(idleTick)last=now;
     for(const b of [...live]){
       if(b.route||b.calm>now)continue;
       pressure(b,now);
-      if(!live.includes(b)||b.alert||b.route)continue;
+      if(!idleTick||!live.includes(b)||b.alert||b.route)continue;
       if(now>b.headingAt){
         b.yaw=(b.yaw+.65+Math.random()*1.3)%(2*Math.PI);b.headingAt=now+4600;
       }
@@ -218,6 +235,11 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO==='1')
     if(p.bugAction?.key===key)return;
     const reject=()=>reply(p,key,'cancel');
     if(!ground(p,now))return reject();
+    if(op==='bell'){
+      if(!p.gallery||distance(p,bell)>2.7||shows.has(p.gallery))return reject();
+      shows.set(p.gallery,now+museum.showMs);
+      return reply(p,key,'bell');
+    }
     if(op==='exit'&&p.gallery){p.gallery=0;return reply(p,key,'exit');}
     if(op==='enter'&&!p.gallery&&distance(p,door)<2.55&&
       (m.owner===p.profile.id||directory().some(q=>q.id===m.owner))){
@@ -273,6 +295,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO==='1')
     if(p.gallery){
       const owner=p.gallery===p.profile.id?p.profile:directory().find(q=>q.id===p.gallery);
       data.residents=residents(owner);
+      data.showMs=Math.max(0,(shows.get(p.gallery)??0)-now);
       data.owner=owner?.username??'Camper';
     }else{
       data.wild=live.map(b=>({...picture(b),x:b.x,y:b.y,z:b.z,yaw:b.yaw,scares:b.scares,alert:b.alert,flight:b.flight}));

@@ -11,6 +11,7 @@ var departures := {}
 var serial := 0
 var pending := {}
 var previous := Vector3.ZERO
+var show_end := 0.
 
 
 func setup(world: Node) -> void:
@@ -87,6 +88,7 @@ func flee(o: Dictionary) -> void:
 func tick(dt: float) -> void:
 	clock+=dt
 	state.clock=fmod(clock*1000.,600000.)
+	state.showMs=maxf(0.,(show_end-clock)*1000.)
 	if state.room: return
 	var at: Vector3=host.player.position
 	if not pending.is_empty() and clock>=pending.due:
@@ -109,10 +111,17 @@ func tick(dt: float) -> void:
 		p.y=0.
 		var dist := at.distance_to(p)
 		var speed := at.distance_to(previous)/maxf(dt,.001)
-		var radius := 4.9 if speed>2.4 else (2. if speed>1.35 else .83)
-		if (at-p).normalized().dot(Vector3(sin(o.yaw),0,cos(o.yaw)))<.5: radius*=.47
+		var sense: Dictionary=BOOK.data.attention
+		var kind: Dictionary=BOOK.data.species[o.kind]
+		var rushing: bool=speed>sense.runSpeed
+		var radius: float=kind.runRange if rushing else (sense.walkRange if speed>sense.walkSpeed else sense.sneakRange)
+		var facing := (at-p).normalized().dot(Vector3(sin(o.yaw),0,cos(o.yaw)))
+		if facing<-.5: radius*=sense.behind
+		elif facing<=.5: radius*=sense.side
 		if state.out and host.player.is_on_floor() and dist<radius and dist<previous.distance_to(p)-.0001 and RULES.clear_line(at,p):
-			if not o.alert: o.deadline=clock+(1. if o.scares==2 else .8)
+			if not o.alert:
+				var warning: float=kind.runWarningMs if rushing else sense.walkWarningMs
+				o.deadline=clock+.001*(sense.lastWarningMs if o.scares==2 else warning)
 			o.alert=true
 			if clock>=o.deadline: flee(o)
 		else:
@@ -127,6 +136,10 @@ func request(m: Dictionary) -> void:
 		pending.due=clock+.26
 		pending.at=host.player.position
 		pending.yaw=host.player.rotation.y
+		return
+	if m.action=="bell" and state.room:
+		if show_end<=clock: show_end=clock+BOOK.data.museum.showMs*.001
+		state.reply={"key":m.key,"verdict":"bell"}
 		return
 	if m.action in ["enter","exit"]:
 		state.room=1 if m.action=="enter" else 0

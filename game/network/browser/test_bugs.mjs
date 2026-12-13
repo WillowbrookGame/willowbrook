@@ -114,6 +114,19 @@ assert.equal(items.length,5);
 for(const o of items)act(a,'place',{id:o.id});
 assert.equal(view().reply.verdict,'limit');
 assert.equal(view(b).residents.length,4);
+// A visitor can ring the room's bell. Repeated requests do not restart it.
+act(b,'bell');
+assert.equal(view(b).reply.verdict,'cancel');
+Object.assign(b,{x:172,z:7});
+act(b,'bell');
+assert.equal(view().showMs,14400);
+assert.equal(view(b).showMs,view().showMs);
+tick(780);
+act(b,'bell');
+assert.equal(view().showMs,13620);
+tick(14000);
+assert.equal(view().showMs,0);
+assert.equal(view(b).residents.length,4);
 act(b,'return',{id:items[0].id});
 assert.equal(view(b).reply.verdict,'cancel');
 failure=true;act(a,'place',{id:items[4].id,swap:items[0].id});failure=false;
@@ -127,6 +140,54 @@ act(a,'exit');
 assert.ok(!bugs.sameRoom(a,b));
 assert.equal(a.profile.woodsPaddles,7);
 console.log('Bugs: routes, personal pickup, stow, failed save, race, retry, escapes, fifth, visitor, swap and release passed');
+
+// Replay the same 90 ms world snapshots at the game's actual net speeds.
+// Follow the clear line from the preview stand to the starter without aiming
+// at a hard-coded heading. The net must be out to trigger a dodge.
+assert.ok(crosses({x:0,z:0,yaw:0},{x:0,z:-1.87}));
+assert.ok(!crosses({x:0,z:0,yaw:0},{x:0,z:-1.99}));
+function approachTrial(mode){
+  const woods=createBugs(null,'trail');
+  const player=camper(30),friend=camper(31);
+  let time=8000;
+  const out=mode!=='packed';
+  player.profile.bugBook={owned:true,out,items:[],counts:[0,0,0],rev:1,receipts:[]};
+  const step=()=>{
+    woods.tick([player,friend],time);
+    return woods.view(player,time).wild[0];
+  };
+  const start=step();
+  const yaw=Math.atan2(player.x-start.x,player.z-start.z);
+  let d=Math.hypot(player.x-start.x,player.z-start.z),noticed=false;
+  player.updated=time;
+  assert.ok(clear(player,start));
+  while(d>1.6){
+    const sneak=mode==='tiptoe'||(mode==='brake'&&noticed);
+    d-=.09*(sneak?1.155:4.62);
+    const pose={zone:'woods',moving:true,grounded:true,x:start.x+d*Math.sin(yaw),y:0,z:start.z+d*Math.cos(yaw),yaw};
+    time+=90;
+    woods.approach(player,pose,time);
+    Object.assign(player,pose,{updated:time});
+    const bug=step();
+    noticed ||= bug.alert;
+    if(bug.scares){
+      assert.equal(mode,'rush');
+      assert.ok(noticed&&!crosses(player,bug),'rush triggers the dodge before a sweep is in reach');
+      assert.equal(woods.view(friend,time).wild[0].scares,1);
+      return;
+    }
+  }
+  assert.notEqual(mode,'rush');
+  assert.equal(noticed,mode==='brake');
+  if(!out)return;
+  player.moving=false;
+  woods.handle(player,{action:'sweep',key:'creep',target:start.id},time);
+  time+=300;
+  step();
+  assert.equal(woods.view(player,time).reply.verdict,'caught');
+}
+for(const mode of ['rush','tiptoe','brake','packed'])approachTrial(mode);
+console.log('PASS head-on rush dodged, tiptoe and braking caught, packed net ignored');
 
 // Repeated physical snapshots. Freezing before the deadline costs no leaf.
 // Use the near end of the view cone so the randomized heading never matters.
@@ -249,6 +310,11 @@ try{
   await wait(140);
   const visiting=await other.request('enter',{owner:back.who});
   assert.equal(visiting.residents[0].seed,caught.seed);
+  other.walk(172,7.35);
+  await wait(155);
+  assert.equal((await other.request('bell')).reply.verdict,'bell');
+  await back.until(o=>o.bugs?.showMs>11000);
+  console.log('PASS visitor bell reaches room owner');
   assert.equal((await other.request('return',{id:caught.id})).reply.verdict,'cancel');
   assert.equal(other.items().length,0);
   console.log('PASS two WebSockets, restart, saved stow, exact specimen, room visibility and private case');

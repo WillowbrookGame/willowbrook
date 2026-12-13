@@ -1,0 +1,80 @@
+extends "res://game/firefly/test_camping.gd"
+## Simulate the 30-species capacity with repeated versions of the three
+## prototype rigs. Fixtures live only in memory and cannot enter a profile.
+const ROOM=preload("museum.gd")
+
+
+func _run() -> void:
+	world=SCENE.instantiate()
+	root.add_child(world)
+	current_scene=world
+	await frames(12)
+	var h: Node=world.bugs
+	h.request("enter")
+	await frames(15)
+	var room: ROOM=h.gallery
+	check(room!=null and room.residents.is_empty(),"Empty new room")
+	check(world.player.is_on_floor(),"Standing in the entrance court")
+	var rows := []
+	for i in 120:
+		rows.append({"id":"sample"+str(i),"site":i%90,"kind":i%3,"version":1,"seed":i*6353+932,"home":true})
+	h.native.state.residents=rows
+	await frames(22)
+	check(room.residents.size()==120 and room.points.size()==120,"All residents present")
+	check(h.items.is_empty(),"Fixtures outside the case")
+	var beds := [0,0,0,0,0,0]
+	for r in room.residents.values(): beds[r.bed]+=1
+	check(beds==[20,20,20,20,20,20],"Even capacity in six gardens")
+	await photo("entrance")
+	h.pack.finder(115)
+	await frames(4)
+	h.pack.rows[4].pressed.emit()
+	await frames(6)
+	check(room.tracking=="sample119" and room.ribbon.visible_instance_count>=14,"Guide to the last resident")
+	await photo("guide")
+	h.pack._track("")
+	for i in 6:
+		var pt: Array=room.plan.gardens[i]
+		await place(ROOM.CENTRE.x+pt[0],pt[1]+4.3)
+		await frames(7)
+		check(world.player.is_on_floor() and room.detail.size()<=ROOM.DETAIL_LIMIT,"Bounded detail at garden "+str(i))
+		check(room.detail.size()*3+room.jewels.visible_instance_count==360,"No residents disappear at distance")
+		if i in [0,2,3,5]: await photo("garden"+str(i))
+	await place(ROOM.CENTRE.x,room.bell.z+2.1)
+	world.look_pitch=.13
+	check(h.prompt()=="Flight of Colors","Flower bell")
+	key(KEY_E)
+	await frames(7)
+	check(room.finish>0.,"Show started")
+	# Jump to the peak in the simulated clock so visual checks do not have to wait.
+	h.native.show_end=h.native.clock+8.2
+	await frames(28)
+	check(room.stars.visible_instance_count==144,"Complete outline")
+	await photo("flight")
+	print("Peak display ",room.detail.size()," detailed, ",room.jewels.visible_instance_count/3," distant, draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	h.native.show_end=0.
+	h.native.state.residents=rows.slice(0,1)
+	await frames(10)
+	check(room.residents.size()==1 and room.stars.visible_instance_count==0,"End show with one specimen")
+	h.native.state.residents=[]
+	await frames(4)
+	check(room.detail.is_empty() and room.points.is_empty(),"All residents cleared")
+	await place(ROOM.CENTRE.x,ROOM.EXIT.z-1.25)
+	check(h.prompt()=="Leave museum","Find exit")
+	key(KEY_E)
+	await frames(12)
+	check(not h.room and world.player.position.distance_to(h.door_at)<2.,"Return to forest")
+	for i in 3:
+		h.request("enter")
+		await frames(6)
+		h.request("exit")
+		await frames(6)
+	check(not h.room and world.badge.garden=="","Restored forest after repeated visits")
+	print("120 residents, finder, bell, show and four visits. Failures ",errors)
+	unload_current_scene()
+	# Allow the audio thread to release the last bell notes even at fixed FPS.
+	var end := Time.get_ticks_msec()+300
+	while Time.get_ticks_msec()<end:
+		OS.delay_msec(10)
+		await process_frame
+	quit(1 if errors else 0)

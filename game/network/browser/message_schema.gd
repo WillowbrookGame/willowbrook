@@ -14,6 +14,7 @@ const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","snowbell","neighborhood",SKYHILL.ZONE,"private"]
 
 
+const BUG_BOOK = preload("res://game/network/browser/bug_catalog.json")
 const BUG_SITES = preload("res://game/network/browser/bug_sites.json")
 const CAMP_SITES = preload("res://game/network/browser/camp_sites.json")
 
@@ -24,10 +25,11 @@ static func _specimen(v: Variant) -> bool:
 static func _bugs(v: Variant) -> bool:
 	if not v is Dictionary or not v.get("owned") is bool or not v.get("out") is bool or not v.get("guest") is bool: return false
 	if not _whole(v.get("room"),0,2147483647) or not _whole(v.get("rev"),0,2147483647) or not _num(v.get("clock"),0,600000): return false
-	if not _rows(v.get("residents"),12,_specimen) or not _text(v.get("owner",""),32): return false
+	if not _num(v.get("showMs",0),0,BUG_BOOK.data.museum.showMs): return false
+	if not _rows(v.get("residents"),int(BUG_BOOK.data.museum.capacity),_specimen) or not _text(v.get("owner",""),32): return false
 	if v.has("items"):
 		if not _rows(v.items,1000,_specimen) or not _rows(v.get("counts"),3,func(i): return _whole(i,0,2147483647)) or v.counts.size()!=3: return false
-	if not _rows(v.get("doors"),64,func(d): return d is Dictionary and _whole(d.get("owner"),1,2147483647) and _text(d.get("name"),32) and _whole(d.get("total"),0,12)): return false
+	if not _rows(v.get("doors"),64,func(d): return d is Dictionary and _whole(d.get("owner"),1,2147483647) and _text(d.get("name"),32) and _whole(d.get("total"),0,int(BUG_BOOK.data.museum.capacity))): return false
 	if not _rows(v.get("wild"),6,func(b): return _specimen(b) and _whole(b.get("scares"),0,2) and b.get("alert") is bool and _num(b.get("flight"),0,1) and _num(b.get("yaw"),-7,7) and _num(b.get("x"),-36,36) and _num(b.get("z"),-32,32) and _num(b.get("y"),0,3)): return false
 	if not _rows(v.get("hunters"),64,func(h): return h is Dictionary and _whole(h.get("id"),1,2147483647) and h.get("out") is bool and h.get("slow") is bool): return false
 	for h in v.hunters:

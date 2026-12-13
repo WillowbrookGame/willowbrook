@@ -51,81 +51,268 @@ static func arch(parent: Node3D, at: Vector3, text: String) -> void:
 	TRAIL.sign_at(root,Vector3(0,2.37,.24),text,.0044)
 
 
+const HALL=preload("conservatory.glb")
+const PAINT=preload("conservatory.gdshader")
+const RULES=preload("rules.gd")
+const EXIT=Vector3(0,0,17.54)
+const ENTRANCE=Vector3(0,.07,11.5)
+const DETAIL_LIMIT=18
+const GARDENS=["Hollow Log","Honey Garden","Pink Willow","Mushroom Grove","Reed Garden","Crystal Falls"]
+var plan: Dictionary=BUG.BOOK.data.museum
+var bell := RULES.point(plan.bell)
+var finish := 0.
+var tracking := ""
+var time := -1.
+var detail := {}
+var points := {}
+var paint: Array[ShaderMaterial]=[]
+var stars: MultiMesh
+var jewels: MultiMesh
+var ribbon: MultiMesh
+var shadows: MultiMesh
+var bell_light := OmniLight3D.new()
+var chime := false
+var phases := {}
+
+
+func _dots(total: int) -> MultiMesh:
+	var sphere := SphereMesh.new()
+	sphere.radius=1.
+	sphere.height=2.
+	sphere.radial_segments=6
+	sphere.rings=3
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo=true
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	sphere.material=mat
+	var set_of_points := MultiMesh.new()
+	set_of_points.transform_format=MultiMesh.TRANSFORM_3D
+	set_of_points.use_colors=true
+	set_of_points.mesh=sphere
+	set_of_points.instance_count=total
+	set_of_points.visible_instance_count=0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh=set_of_points
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return set_of_points
+
+
 func build() -> void:
 	position=CENTRE
-	GEO.box(self,"Foundation",Vector3(0,-.18,0),Vector3(14,.34,11),WOOD,true)
-	for i in 22:
-		GEO.box(self,"Plank",Vector3(0,-.015,i*.5-5.25),Vector3(14,.03,.487),Color("a8695b") if i%2 else Color("b77660"))
+	var hall := HALL.instantiate()
+	add_child(hall)
+	for batch in ["Gallery","Opal","Garden","Brook","Falls","Lights","Petals"]:
+		var mesh: MeshInstance3D=hall.get_node(batch)
+		var material := ShaderMaterial.new()
+		material.shader=PAINT
+		material.set_shader_parameter("batch",paint.size())
+		paint.append(material)
+		mesh.material_override=material
+		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	TRAIL.solid(self,Vector3(0,-.18,0),Vector3(40,.36,36))
 	for side in [-1,1]:
-		for pair in [[Vector3(7.*side,1.65,0),Vector3(.16,3.5,11)],[Vector3(0,1.65,5.5*side),Vector3(14,3.5,.16)]]:
-			GEO.box(self,"Wall",pair[0],pair[1],BLUE,true)
-		for i in 7:
-			var x := i*2.-6.
-			GEO.box(self,"Pane",Vector3(x,2,5.38*side),Vector3(1.86,2.48,.06),Color("467d8a") if i%2 else Color("498697"))
-			GEO.box(self,"Rail",Vector3(x,2.65,5.32*side),Vector3(2,.052,.045),GOLD)
-		for i in 6:
-			var z := i*1.8-4.5
-			GEO.box(self,"Rib",Vector3(side*6.84,2,z),Vector3(.18,4,.16),WOOD)
-			pebble(self,Vector3(side*6.72,2.52,z),Vector3(.15,.3,.15),GOLD,true)
-		var beam := Node3D.new()
-		add_child(beam)
-		beam.position=Vector3(side*3.45,4.48,0)
-		beam.rotation.z=-.32*side
-		for i in 6: GEO.box(beam,"Rafter",Vector3(0,0,i*1.8-4.5),Vector3(7.44,.18,.14),WOOD)
-		GEO.box(beam,"Canopy",Vector3(0,.12,0),Vector3(7.44,.07,11),Color("31657a"))
-		for i in 10:
-			var at := Vector3(side*(4.75+.42*cos(i)),0,.9*i-4.24)
-			pebble(self,at,Vector3(1.48,.35,.72),Color("33786b"))
-			for j in 3:
-				var leaf := pebble(self,at+Vector3(.42*(j-1),.41,0),Vector3(.23,.6,.22),Color("49a288"))
-				leaf.rotation.z=(1-j)*.52
-			var flower := at+Vector3(0,1.,0)
-			var petals := Color("ffc66b") if i%2 else Color("ff94c2")
-			for j in 5:
-				var ray := Vector3(0,.17,0).rotated(Vector3.RIGHT,j*TAU*.2)
-				var petal := pebble(self,flower+ray,Vector3(.096,.148,.113),petals)
-				petal.rotation.x=j*TAU*.2
-			pebble(self,flower-Vector3.RIGHT*side*.112,Vector3.ONE*.105,Color("fff1a9"),true)
-		for i in 3:
-			var h := Vector3(side*(1.8+i),3.35+.42*cos(i),-2.2+1.3*i)
-			var drop := 5.45-absf(h.x)*.32-h.y
-			GEO.box(self,"Chain",h+Vector3.UP*drop*.5,Vector3(.022,drop,.022),GOLD)
-			pebble(self,h,Vector3(.156,.256,.156),Color("ffde8b"),true)
-			for direction in [-1,1]:
-				pebble(self,h+Vector3.UP*direction*.205,Vector3(.144,.073,.144),WOOD)
-	arch(self,Vector3(0,0,-5.12),"Back to Woods")
-	title=TRAIL.sign_at(self,Vector3(0,3.63,-4.9),"",.007)
-	var light := OmniLight3D.new()
-	light.position=Vector3(0,3,0)
-	light.omni_range=11
-	light.light_energy=1.16
-	light.light_color=Color("ffefc8")
-	add_child(light)
+		TRAIL.solid(self,Vector3(side*19.26,3.,0),Vector3(.5,6,36))
+		TRAIL.solid(self,Vector3(0,3.,side*17.8),Vector3(40,6,.5))
+	TRAIL.solid(self,Vector3(0,1.8,-16.7),Vector3(10,3.6,2.4))
+	TRAIL.solid(self,bell+Vector3.UP*.65,Vector3(.63,1.3,.63))
+	for pt in plan.gardens:
+		var body := StaticBody3D.new()
+		var collider := CollisionShape3D.new()
+		var stem := CylinderShape3D.new()
+		stem.radius=1.94
+		stem.height=3.
+		collider.shape=stem
+		body.add_child(collider)
+		add_child(body)
+		body.position=RULES.point(pt)+Vector3.UP*1.5
+	var doorway := Node3D.new()
+	add_child(doorway)
+	doorway.position=EXIT
+	doorway.rotation.y=PI
+	arch(doorway,Vector3.ZERO,"Back to Woods")
+	title=TRAIL.sign_at(doorway,Vector3(0,3.62,.27),"",.007)
+	bell_light.position=bell+Vector3.UP*2.16
+	bell_light.omni_range=8.
+	bell_light.light_color=Color("ffd6a2")
+	bell_light.light_energy=.86
+	add_child(bell_light)
+	stars=_dots(144)
+	jewels=_dots(int(plan.capacity)*3)
+	ribbon=_dots(38)
+	shadows=_dots(int(plan.capacity))
+	var shade := shadows.mesh.material as StandardMaterial3D
+	shade.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.albedo_color=Color("19203362")
 
 
 func update(data: Dictionary) -> void:
-	title.text=data.owner+"   •   "+str(data.residents.size())+(" resident" if data.residents.size()==1 else " residents")
+	var n: int=data.residents.size()
+	var words: String=data.owner+"   •   "+str(n)+(" resident" if n==1 else " residents")
+	if title.text!=words: title.text=words
+	var now: float=data.clock*.001
+	var offset := fposmod(now-time+300.,600.)-300.
+	if time<0 or absf(offset)>.38: time=now
+	elif absf(offset)>.08: time+=offset*.2
+	var left: float=data.get("showMs",0)*.001
+	if left>0. and finish<=0.: chime=true
+	if left==0. or absf(left-finish)>.23: finish=left
+	# Route assignment is based only on the shared roster, in save order.
+	# Visitors with different frame rates see the same colors at the same beds.
+	var count := [0,0,0,0,0,0]
+	var soloists := [0,0]
 	var keep := {}
 	for item in data.residents:
-		keep[item.id]=true
-		if residents.has(item.id): continue
-		var bug := BUG.new()
-		add_child(bug)
-		bug.form(item)
-		bug.scale=Vector3.ONE*1.32
-		residents[item.id]=bug
+		var key: String=item.id
+		var bed: int=BUG.BOOK.data.species[int(item.kind)].garden
+		# Overflow is useful when testing all 120 places with the initial rigs.
+		for i in 6:
+			if count[bed]<20: break
+			bed=(bed+1)%6
+		keep[key]=true
+		if not residents.has(key):
+			residents[key]={"item":item,"color":BUG.paint(item),"trim":BUG.paint(item,2)}
+		var r: Dictionary=residents[key]
+		r.bed=bed
+		r.slot=count[bed]
+		count[bed]+=1
+		# A lead group performs by the bell. The rest dance in their gardens.
+		var group := int(int(item.kind)==2)
+		r.order=soloists[group]
+		soloists[group]+=1
+	for key in keep:
+		var r: Dictionary=residents[key]
+		r.group_size=mini(12,soloists[int(int(r.item.kind)==2)])
 	for key in residents.keys():
-		if not keep.has(key):
-			residents[key].queue_free()
-			residents.erase(key)
+		if keep.has(key): continue
+		residents.erase(key)
+		points.erase(key)
+		phases.erase(key)
+		_drop(key)
+		if tracking==key: tracking=""
 
 
-func wander(time: float, dt: float) -> void:
-	for bug in residents.values():
-		var k := int(bug.data.seed)
-		var a := (time*(2+k%5)/600.+k%257/257.)*TAU
-		var radius := 1.67+float(k%28)*.065
-		var y := 1.62+.6*sin(a*3.) if bug.kind==2 else .2
-		bug.position=Vector3(radius*sin(a),y,-1.49+1.78*cos(a*2.+.1*(k%16)))
-		bug.rotation.y=atan2(radius*cos(a),-3.56*sin(a*2.+.1*(k%16)))
-		bug.animate(dt,0.,.4 if bug.kind==2 else 0.,sin(a*4.)>.74)
+func _drop(key: String) -> void:
+	if detail.has(key):
+		detail[key].queue_free()
+		detail.erase(key)
+
+
+func _dot(set_of_points: MultiMesh, i: int, at: Vector3, size: Vector3, color: Color, yaw := 0.) -> void:
+	set_of_points.set_instance_transform(i,Transform3D(Basis(Vector3.UP,yaw).scaled_local(size),at))
+	set_of_points.set_instance_color(i,color)
+
+
+# Four loops meet at the body. The live specimens lead their own colors
+# around the arch. Even a single resident can illuminate the whole outline.
+func _wing(t: float) -> Vector3:
+	var a := TAU*t
+	return Vector3(5.36*sin(a)*(.69+.31*cos(a)),4.26+2.37*sin(2.*a)*sin(a)*1.45,-3.35+.48*sin(3.*a))
+
+
+func _show(progress: float, strength: float) -> void:
+	stars.visible_instance_count=144 if strength>0. else 0
+	if strength<=0.: return
+	var keys := residents.keys()
+	for i in 144:
+		var u := i/144.
+		var k := int(u*maxi(1,keys.size()))
+		var col: Color=residents[keys[k]].color if keys.size() else Color("79ffe5").lerp(GOLD,.5+.5*sin(u*TAU*4.))
+		var pulse := pow(.5+.5*cos(TAU*(u*8.-progress*6.)),4.)
+		var radius := (.046+.058*pulse)*strength
+		_dot(stars,i,_wing(u),Vector3.ONE*radius,col.lightened(.29+.38*pulse))
+
+
+func _guide(eye: Vector3) -> void:
+	ribbon.visible_instance_count=0
+	if not points.has(tracking): return
+	var target: Vector3=points[tracking]
+	var start := Vector3(eye.x,.13,eye.z)
+	var trail := clampi(int(start.distance_to(target)*2.),1,24)
+	for j in trail:
+		var f := (j+fmod(time*1.9,1.))/trail
+		var p := start.lerp(target,f)+Vector3.UP*(.15+.3*sin(f*PI))
+		_dot(ribbon,j,p,Vector3.ONE*.055,GOLD)
+	for j in 14:
+		var t := j*TAU/14.+time
+		var p := target+Vector3(.53*cos(t),.76+.08*cos(t*3.),.53*sin(t))
+		_dot(ribbon,trail+j,p,Vector3.ONE*.052,Color("fffac4"))
+	ribbon.visible_instance_count=trail+14
+
+
+func wander(dt: float, eye: Vector3) -> void:
+	time=fposmod(time+dt,600.)
+	finish=maxf(0.,finish-dt)
+	var progress: float=1.-finish*1000./plan.showMs
+	var strength := smoothstep(.02,.26,progress)*(1.-smoothstep(.76,1.,progress))
+	for mat in paint: mat.set_shader_parameter("concert",strength)
+	bell_light.light_energy=.83+.14*cos(time*2.)+strength*.56
+	_show(progress,strength)
+	var close := []
+	var index := 0
+	shadows.visible_instance_count=residents.size()
+	for key in residents:
+		var r: Dictionary=residents[key]
+		var flyer: bool=int(r.item.kind)==2
+		var seed_id := int(r.item.seed)
+		# Each of the twenty lanes has a separate phase. Grouped pairs
+		# travel together without converging at the same centre point.
+		var a: float=TAU*(time*(8+r.bed)/600.+fposmod(r.slot*.381966,1.))
+		var wave := a*3.+(seed_id%11)
+		var radius: float=2.65+.38*(r.slot%4)+.22*sin(wave)
+		var home := RULES.point(plan.gardens[r.bed])
+		var at := home+Vector3(radius*sin(a),1.64+.52*cos(wave) if flyer else (.21 if int(r.item.kind)==0 else .25),radius*.93*cos(a))
+		if strength>0.:
+			var u: float=r.order/float(r.group_size)+progress
+			if r.order<r.group_size:
+				var stage := _wing(u)
+				if not flyer:
+					stage=Vector3(4.92*cos(u*TAU),at.y,2.68+1.23*sin(u*TAU))
+				at=at.lerp(stage,strength)
+				at.y+=sin(strength*PI)*(2.15 if flyer else .25)
+			else:
+				at.y+=strength*(.7 if flyer else .14)*pow(maxf(0.,sin(11.*time+float(r.order))),3.)
+		_dot(shadows,index,Vector3(at.x,.024,at.z),Vector3(.26,.006,.17),Color.WHITE)
+		var prev: Vector3=points.get(key,at)
+		var bearing := atan2(at.x-prev.x,at.z-prev.z) if prev.distance_squared_to(at)>.0000001 else a+PI*.5
+		points[key]=at
+		phases[key]=lerp_angle(phases.get(key,bearing),bearing,1.-exp(-8.*dt))
+		var d := at.distance_squared_to(eye)
+		if d<144. or key==tracking or residents.size()<=12:
+			r.priority=-1000. if tracking==key else d-(6. if detail.has(key) else 0.)
+			if strength>.5 and r.order<r.group_size: r.priority-=70.
+			close.append(key)
+		index+=1
+	close.sort_custom(func(a,b):return residents[a].priority<residents[b].priority)
+	if close.size()>DETAIL_LIMIT: close.resize(DETAIL_LIMIT)
+	for key in detail.keys():
+		if key not in close: _drop(key)
+	var far_count := 0
+	for key in residents:
+		var r: Dictionary=residents[key]
+		var at: Vector3=points[key]
+		var yaw: float=phases[key]
+		var flyer: bool=int(r.item.kind)==2
+		if key not in close:
+			# One draw for distant residents. Keep individual colors and a
+			# flapping silhouette instead of animating hundreds of tiny joints.
+			_dot(jewels,far_count,at,Vector3(.13,.122,.29),r.color,yaw)
+			far_count+=1
+			for s in [-1,1]:
+				var side: float=.237*s if flyer else .086*s
+				var lift := .13+.08*cos(time*10.+r.slot) if flyer else .06
+				_dot(jewels,far_count,at+Vector3(side,lift,0).rotated(Vector3.UP,yaw),Vector3(absf(side),.062,.19),r.trim,yaw)
+				far_count+=1
+			continue
+		if not detail.has(key):
+			var model := BUG.new()
+			add_child(model)
+			model.form(r.item)
+			model.scale=Vector3.ONE*1.32
+			detail[key]=model
+		var bug: Node3D=detail[key]
+		bug.position=at
+		bug.rotation.y=yaw
+		bug.animate(dt,0.,.48 if flyer else 0.,strength>.2 or sin(time*.81+r.slot)>.8)
+	jewels.visible_instance_count=far_count
+	_guide(eye)
