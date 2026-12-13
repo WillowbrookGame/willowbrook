@@ -55,4 +55,21 @@ func _run() -> void:
 	if not _require(auth.phase == "between" and auth.rules.points["h1"] == auth.TARGET_POINTS, "Reaching 12 tags did not end authority round early"):
 		return
 	print("PASS: online match_authority countdown, distinct avatars, 2.2s tag immunity, and 12-tag early finish")
+	if not _require(auth.results_for_broker().is_empty(),"Intermediate scores must not settle a match"): return
+	if not _require(auth.next_round("h1",t),"Second round did not start"): return
+	t = auth.deadline
+	auth.step(0.05,t)
+	if not _require(auth.next_round("h1",t),"Final round did not start"): return
+	auth.rules.tag("h2","h1")
+	t = auth.deadline
+	auth.disconnect_player("h1",t-500)
+	auth.disconnect_player("h2",t-400)
+	auth.step(0.05,t)
+	if not _require(auth.snapshot("h1",t).is_empty() and not auth.reconnect("h2",t),"Finished match allowed a player view or reconnect"): return
+	var result: Dictionary = auth.results_for_broker()
+	if not _require(result.get("phase") == "finished" and result.size() == 2,"Missing final standings without players"): return
+	for i in 2:
+		var entry: Dictionary = result.ranking[i]
+		if not _require(entry.slot == "h%d" % (i+1) and entry.rank == i+1 and not entry.left,"Held human dropped from final standings"): return
+	print("PASS: Paintball final standings available to the server during a shared outage")
 	quit()

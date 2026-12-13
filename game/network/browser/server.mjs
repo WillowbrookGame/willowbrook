@@ -38,7 +38,7 @@ import {createPreviewJobs} from './job_progress_preview.mjs';
 import {createPreviewHunt} from './scavenger_preview.mjs';
 import {createFamilyChat} from './family_chat_preview.mjs';
 import {createFamilyVoice,voiceConfigFromEnv} from './family_voice.mjs';
-import {requireDeskOptIn,claimDeskWriter,createFamilyDesk,canManagedPlayerChat,globalFamilyChatAllowed} from './family_desk_preview.mjs';
+import {requireDeskOptIn,createFamilyDesk,canManagedPlayerChat,globalFamilyChatAllowed} from './family_desk_preview.mjs';
 import {createDeskHttp} from './family_desk_http.mjs';
 import {selectRuntime,sourceArgument,projectRoot,pathsOverlap} from './runtime_source.mjs';
 
@@ -104,9 +104,10 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  if(chatEnabled===true&&!accountsDir)throw Error('Family chat requires preapproved preview accounts.');
  if(accountsDir&&port===24862)throw Error('Use a separate port for the account preview, e.g. 24863.');
  const dataPaths={accountsDir,source:runtime.root,projectRoot,site};
- if(parentDeskFile!==null){if(port===24864)throw Error('Family Desk cannot bind the active game port.');await validatePreviewDirectory(dataPaths);requireDeskOptIn(parentDeskFile,accountsDir);releaseDeskWriter=claimDeskWriter(accountsDir);}
+ if(parentDeskFile!==null){if(port===24864)throw Error('Family Desk cannot bind the active game port.');await validatePreviewDirectory(dataPaths);requireDeskOptIn(parentDeskFile,accountsDir);}
  const worldStore=accountsDir?await load('world-store.mjs'):null;
  const accounts=accountsDir?await openPreviewAccounts({...dataPaths,makeStore:file=>worldStore.makeStore(file,{enableNeighborhoods,retireNursery:true,retireStarlight:true,retireSalon:true,retireLibrary:true,retireBank:true,retirePark:true}),seeds:seedAccounts,seedLimit:Math.max(16,maxConnections),allowEmpty:parentDeskFile!==null,parentDeskEnabled:parentDeskFile!==null}):null;
+ if(accounts)releaseDeskWriter=accounts.releaseWriter;
  const character=p=>worldStore?.characters.includes(p.character)?p.character:'male-a';
  const desk=parentDeskFile!==null?createFamilyDesk({accounts,accountFile:accounts.accountFile,makeStore:worldStore.makeStore,characters:worldStore.characters,clock:deskClock,chatEnabledAtLaunch:chatEnabled===true,onGlobalChatChanged:()=>chat.refresh(),onPlayerChanged:id=>{closeOrRefreshPlayer(id);voice.tick(peers.values(),true);},voiceView:(p,perm)=>voice.deskView(p,perm),onVoiceChanged:()=>voice.tick(peers.values(),true)}):null;
  const httpDesk=createDeskHttp({desk,address:()=>server.address(),clock:deskClock,httpsSite});

@@ -133,6 +133,65 @@ try {
   assert.equal(sent.at(-1).m.view.rewardStars, 7);
  }
  console.log('PASS held Paintball winner paid once, including in-flight scoring, with expired, revoked and retired slots excluded');
+
+ // No player sends another packet. Only the server clock can collect results.
+ matches.unavailable();
+ peerA.profile = state.profiles.alice;
+ winnerLeft = false;
+ sent.length = updatedStars.length = 0;
+ const before = structuredClone(state.profiles);
+ const call = worker.call;
+ let polls = 0, finishPoll;
+ worker.call = async (op, payload) => {
+  if (op !== 'view') return call(op, payload);
+  assert.equal(payload.resultsOnly, true);
+  assert.ok(!Object.hasOwn(payload, 'slot'));
+  polls++;
+  if (polls === 1) return {ok: false, view: {}};
+  const result = await call(op, payload);
+  if (polls === 2 || polls === 4) await new Promise(resolve => {finishPoll = resolve;});
+  return result;
+ };
+ const tick = async (ms = 300) => {
+  matches.tick(clock += ms);
+  await new Promise(resolve => setImmediate(resolve));
+ };
+ const outage = async () => {
+  assert.ok((await matches.start(lobby, lobby.slots[0], 1)).ok);
+  assert.ok(matches.disconnect(peerA, clock));
+  assert.ok(matches.disconnect(peerB, clock));
+ };
+ await outage();
+ await tick();
+ await tick(90);
+ assert.equal(polls, 1);
+ assert.deepEqual(state.profiles, before, 'No payout before final scoring');
+ await tick();
+ await tick();
+ assert.equal(polls, 2, 'Only one request may be outstanding');
+ const save = store.save;
+ store.save = () => {store.save = save; throw Error('Synthetic first reward write failure');};
+ finishPoll();
+ await tick(1);
+ assert.equal(state.profiles.alice.stars, before.alice.stars);
+ assert.equal(state.profiles.bob.stars, before.bob.stars + 7);
+ await tick();
+ await tick();
+ assert.equal(polls, 3, 'Stop polling once both rewards are saved');
+ assert.deepEqual(updatedStars, []);
+ const paid = JSON.parse(readFileSync(accountFile, 'utf8')).profiles;
+ for (const [name, amount] of [['alice', 10], ['bob', 7]]) {
+  assert.equal(paid[name].stars, before[name].stars + amount);
+  assert.equal(paid[name].paintballReceipts.length, before[name].paintballReceipts.length + 1);
+ }
+ matches.unavailable();
+ await outage();
+ await tick();
+ matches.unavailable();
+ finishPoll();
+ await tick();
+ assert.deepEqual(state.profiles, paid, 'Late standings from a closed match are ignored');
+ console.log('PASS server settles a shared outage without player requests, retries only unpaid Stars and ignores late results');
  console.log('PASS: Paintball online Stars rewards, idempotency, persistence, and two distinct human avatars');
 } finally {
  rmSync(dir, {recursive: true, force: true});

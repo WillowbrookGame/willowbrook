@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import {wearing} from './wardrobe.mjs';
 
-const HOLD_MS=20000, ABSENT_MS=15000, MAX_MATCH_MS=13*60_000;
+const HOLD_MS=20000, ABSENT_MS=15000, MAX_MATCH_MS=13*60_000, RESULT_POLL_MS=250;
 const ACTIONS=['ready','view','input','next','leave'];
 const closed=()=>({ok:false,error:'Online Paintball is unavailable. Solo play still works.'});
 
@@ -13,20 +13,33 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
  const active=p=>!!peerSlot(p);
 
  function applyMatchRewards(room,view){
-  if(!rewards||view?.phase!=='finished'||!Array.isArray(view.ranking))return;
+  if(!rewards||room.settled||view?.phase!=='finished'||!Array.isArray(view.ranking))return;
   if(!room.rewards)room.rewards=new Map();
+  let retry=false;
   for(const member of room.members){
    if(room.rewards.has(member.slot))continue;
    if(member.peer ? !admitted(member.peer) : member.held<=now())continue;
    if(member.profile.id!==member.account||member.profile.disabled||member.profile.mustChangePassword)continue;
    const entry=view.ranking.find(x=>x&&String(x.slot)===member.slot);
-   if(!entry||entry.left||entry.bot)continue;
+   if(!entry){retry=true;continue;}
+   if(entry.left||entry.bot)continue;
    const earned=rewards.awardOnline(member.profile,entry.rank,'pb_'+room.id);
    if(earned>0){
     room.rewards.set(member.slot,earned);
     if(onStarsUpdated&&member.peer&&admitted(member.peer))onStarsUpdated(member.peer);
-   }
+   }else retry=true;
   }
+  room.settled=!retry;
+ }
+
+ async function collectResults(room,time){
+  if(!rewards||room.settled||room.polling||time<room.nextPoll)return;
+  room.polling=true;
+  room.nextPoll=time+RESULT_POLL_MS;
+  try{
+   const result=await worker.call('view',{room:room.id,resultsOnly:true});
+   if(result?.ok&&matches.get(room.id)===room)applyMatchRewards(room,result.view);
+  }finally{room.polling=false;}
  }
 
  function end(room,message){
@@ -50,7 +63,7 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   if(lobby.slots.length<2||lobby.slots.length>4||lobby.slots.some(s=>!s.peer||!admitted(s.peer)||memberships.has(s.account)))
    return {ok:false,error:'At least two connected players are needed.'};
   const connected=lobby.slots.slice();
-  const room={id:randomBytes(12).toString('hex'),epoch:randomBytes(8).toString('hex'),members:[],until:now()+MAX_MATCH_MS};
+  const room={id:randomBytes(12).toString('hex'),epoch:randomBytes(8).toString('hex'),members:[],until:now()+MAX_MATCH_MS,nextPoll:0};
   const humans=connected.map(s=>({slot:String(s.id),alias:s.alias,avatar:character(s.peer.profile)}));
   const result=await worker.call('open',{room:room.id,slot:String(host.id),humans});
   if(!result?.ok||!ready())return closed();
@@ -145,6 +158,7 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
      void remove(row,false);
     }
    }
+   if(room.members.length)void collectResults(room,time);
   }
  }
  return {start,ready,busy:()=>matches.size>0,active,handle,disconnect,resume,forgetAccount,tick,unavailable};

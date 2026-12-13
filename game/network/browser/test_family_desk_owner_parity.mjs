@@ -68,6 +68,7 @@ try{
  assert.equal(initial.familyDesk.version,1);
  assert.ok(/^[a-f0-9]{24}$/.test(initial.familyDesk.children[legacy.id].household));
  assert.ok(!Object.hasOwn(initial,'familyChatPolicy'));
+ accounts.releaseWriter();
  service=await start();
  let owner=await signIn('fixture_owner',passwords[0]);
  let parent=await signIn('fixture_parent',passwords[1]);

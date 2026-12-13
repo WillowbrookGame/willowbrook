@@ -85,6 +85,7 @@ try{
  await writeFile(marker,'willowbrook-local-family-desk-v1\n',{mode:0o600});
  const a=await openPreviewAccounts({accountsDir:state,source,site:webRoot,makeStore:store.makeStore,seeds,allowEmpty:true,parentDeskEnabled:true});
  createFamilyDesk({accounts:a,accountFile:a.accountFile,makeStore:store.makeStore,characters:store.characters}).bootstrapOwner(owner.username,owner.password);
+ a.releaseWriter();
  backend=await startLocalServer({port:0,webRoot,accountsDir:state,parentDeskFile:marker,privateHttpsOrigin:origin,...paintballOptions});
  const login=await req('POST','/api/family-desk/login',owner);
  assert.equal(login.status,200);

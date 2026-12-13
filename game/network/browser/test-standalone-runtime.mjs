@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
 import {standaloneRoot,selectRuntime,sourceArgument} from './runtime_source.mjs';
 import {startLocalServer} from './server.mjs';
+import {claimDeskWriter} from './family_desk_preview.mjs';
 
 const here=dirname(fileURLToPath(import.meta.url));
 const manifest=JSON.parse(await readFile(join(here,'standalone-runtime-manifest.json'),'utf8'));
@@ -58,7 +59,8 @@ if(process.argv[2]!=='--relocated-fixture'){
   await mkdir(deskData);
   await writeFile(marker,'willowbrook-local-family-desk-v1\n');
   execFileSync(process.execPath,[join(project,relBrowser,'parent_desk_setup.mjs'),'--accounts-dir',deskData,'--parent-desk-file',marker,'--owner','closure_owner'],{...runFromFixture,input:'Disposable desk setup password\n',stdio:['pipe','pipe','pipe'],timeout:10000});
-  await assert.rejects(access(join(deskData,'.willowbrook-family-desk-writer')),e=>e.code==='ENOENT');
+  const releaseWriter=claimDeskWriter(deskData);
+  releaseWriter();
   execFileSync(process.execPath,[...fsPermissions(temp),join(project,relBrowser,'test-standalone-runtime.mjs'),'--relocated-fixture',temp,linked?'junction':'no-junction'],{
    ...runFromFixture,stdio:'inherit',timeout:45000
   });

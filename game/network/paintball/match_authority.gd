@@ -458,6 +458,12 @@ func _rank(total: bool) -> Array[Dictionary]:
 func _vec(v: Vector3) -> Array[float]:
 	return [v.x,v.y,v.z]
 
+func results_for_broker() -> Dictionary:
+	# The server can settle a finished match without impersonating a player.
+	if phase != "finished":
+		return {}
+	return {"phase":phase,"ranking":_rank(true)}
+
 func snapshot(id: String, now: int) -> Dictionary:
 	if not _can_play(id): return {}
 	var list: Array[Dictionary]=[]

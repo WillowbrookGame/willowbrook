@@ -69,6 +69,7 @@ try{
  // Historical v1 compatibility, seeded fixture only.
  const legacy=own();assert.equal(legacy.familyDesk.version,1);assert.ok(!Object.hasOwn(legacy,'familyChatPolicy'));
  writeFileSync(file,JSON.stringify(legacy),{mode:0o600});
+ acc.releaseWriter();
  svc=await start(true);
  let owner=await login('probe_owner',passwords[0]);
  const parent=await login('probe_parent',passwords[1]),otherParent=await login('other_parent',passwords[4]);
