@@ -594,6 +594,8 @@ func _physics_process(delta: float) -> void:
 			# The Kenney avatar faces its local positive Z.
 			avatar.rotation.y = atan2(motion.x, motion.z) - player.rotation.y
 		var clip := "walk" if walking else "idle"
+		if not player.is_on_floor():
+			clip = "jump" if player.velocity.y > 0.0 else "fall"
 		clip = AVATARS.GROUND_MOTION.prepare(avatar, animator, clip, motion, delta)
 		if animator != null and animator.has_animation(clip) and animator.current_animation != clip:
 			animator.play(clip, 0.14)
