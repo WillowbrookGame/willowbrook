@@ -90,6 +90,21 @@ for(let bank=0;bank<6;bank++){
   assert.equal(read(leader).gardenRank,0);
   console.log('PASS visitor door rankings, full-room tiebreaks, shared ranks, privacy and immediate changes');
 }
+// The profile store can hold more gardens than the simultaneous connection
+// limit. An offline owner on the last page must still be reachable.
+{
+  const profiles=Array.from({length:100},(_,i)=>({
+    id:i+1,username:'gardener'+i,bugBook:{owned:true,items:[],counts:Array(30).fill(0),rev:1,receipts:[]}
+  }));
+  const museum=createBugs({state:{profiles},save(){}});
+  const visitor={zone:'museum',grounded:true,x:0,y:0,z:6,updated:now,profile:profiles[0]};
+  const list=museum.view(visitor,now).doors;
+  assert.equal(list.length,99);
+  assert.equal(list.at(-1).owner,100);
+  museum.handle(visitor,{action:'enter',owner:list.at(-1).owner,key:'lastGarden'},now);
+  assert.equal(museum.view(visitor,now).room,100);
+  console.log('PASS all 99 other gardens, including the last offline owner');
+}
 const bugs=createBugs(store,true);
 function camper(id) {
   const profile={id,username:'player'+id,woodsPaddles:7};

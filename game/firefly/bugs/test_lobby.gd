@@ -75,6 +75,18 @@ func _run() -> void:
 	await frames(5)
 	check(h.pack.layer.visible and h.pack.rows[0].text=="My garden","Directory opens")
 	await photo("directory")
+	for id in range(2,101):
+		h.doors.append({"owner":id,"name":"Gardener"+str(id),"total":0})
+	h.pack.doors()
+	for i in 19:
+		var next: Button=h.pack.rows[-2]
+		check(next.text=="Next","Guest book page "+str(i+1))
+		next.pressed.emit()
+	check(h.pack.rows[4].text.begins_with("Gardener100 "),"Last offline garden is listed")
+	check(h.pack.rows[-2].text=="Previous","Last page has no next button")
+	h.doors.clear()
+	h.pack.doors()
+	await frames(3)
 	key(KEY_ENTER)
 	await frames(18)
 	check(h.room==h.me and not world.hall.visible,"Own garden")

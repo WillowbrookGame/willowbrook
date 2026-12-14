@@ -75,6 +75,10 @@ func _check_packets() -> void:
 	packet.doors=[]
 	packet.room=0
 	packet.residents=[]
+	for i in range(2,101):
+		packet.doors.append({"owner":i,"name":"Friend"+str(i),"total":0})
+	check(SCHEMA._bugs(packet),"All 99 other profiles in the guest book")
+	packet.doors=[]
 	var last: Dictionary=packet.items.back().duplicate()
 	last.merge({"scares":2,"alert":true,"flight":.28,"trip":.94,"x":0,"y":1.3,"z":5,"yaw":0})
 	packet.wild=[last]

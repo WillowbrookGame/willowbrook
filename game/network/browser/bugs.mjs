@@ -1,10 +1,13 @@
 import {readFileSync} from 'node:fs';
 import {randomBytes, randomInt} from 'node:crypto';
 
-const json = file => JSON.parse(readFileSync(new URL(file,import.meta.url),'utf8'));
-const {sites,cover,banks,replacementDistance} = json('bug_sites.json');
-const {spots} = json('camp_sites.json');
-const {arc,slack,species,stand,contact,attention,museum,rareRoll,ordinaryLimit} = json('bug_catalog.json');
+import grounds from './bug_sites.json' with {type:'json'};
+import camp from './camp_sites.json' with {type:'json'};
+import catalog from './bug_catalog.json' with {type:'json'};
+
+const {sites,cover,banks,replacementDistance} = grounds;
+const {spots} = camp;
+const {arc,slack,species,stand,contact,attention,museum,rareRoll,ordinaryLimit} = catalog;
 const id = () => randomBytes(9).toString('hex');
 const near = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const distance = (a,[x,z]) => Math.hypot(a.x-x,a.z-z);
@@ -466,7 +469,8 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     }else if(p.zone==='museum'){
       const ranked=gardenStandings();
       data.gardenRank=ranked.find(row=>row.owner===p.profile.id)?.rank??0;
-      data.doors=ranked.filter(row=>row.owner!==p.profile.id).slice(0,64);
+      // The directory includes offline gardens. Size it for saved profiles.
+      data.doors=ranked.filter(row=>row.owner!==p.profile.id).slice(0,museum.directoryLimit);
     }else{
       data.wild=live.map(b=>({...picture(b),x:b.x,y:b.y,z:b.z,yaw:b.yaw,scares:b.scares,alert:b.alert,flight:b.flight,trip:b.trip??0}));
       for(const q of people){
