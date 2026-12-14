@@ -1,3 +1,4 @@
+import {createBugs} from './bugs.mjs';
 import {createCamping} from './camping.mjs';
 import {createWheel,hasCompletedPaddleHunt} from './woods.mjs';
 import {privateHttpsSite,requestMatchesSite} from './https_site_policy.mjs';
@@ -56,8 +57,8 @@ import {createMakerBarn} from './maker_barn.mjs';
 import {createPlayground} from './playground_preview.mjs';
 import {createBankElevator} from './bank_elevator.mjs';
 import {createRally} from './snowbell.mjs';
-const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','airfield','snowbell','skyhill']);
-const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',skatepark:'At the skate park',airfield:'At the airfield',snowbell:'On Snowbell Island',skyhill:'At Skyhill Park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
+const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','museum','airfield','snowbell','skyhill']);
+const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',museum:'At the Bug Museum',skatepark:'At the skate park',airfield:'At the airfield',snowbell:'On Snowbell Island',skyhill:'At Skyhill Park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
 function sameCode(a,b){return typeof a==='string'&&/^[0-9a-f]{12}$/i.test(a)&&timingSafeEqual(Buffer.from(a.toUpperCase()),Buffer.from(b));}
 function cleanAlias(value){return (typeof value==='string'?value.slice(0,32).replace(/[^a-z0-9 _-]/gi,'').trim().slice(0,18):'')||'Player';}
@@ -263,6 +264,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const chat=createFamilyChat({enabled:chatEnabled===true&&!!accounts,policy:()=>globalFamilyChatAllowed(accounts?.state),authorized:p=>!!accounts&&admitted(p)&&canManagedPlayerChat(accounts.state,p.profile),send:(p,m)=>send(p.ws,m),peers:()=>peers.values()});
  const wheel=createWheel(accounts);
  const camping=createCamping();
+ const bugs=createBugs(accounts);
  const hoops=createHoopsService();
  const hoopsScores=createHoopsScores(accounts);
  const hockey=createUpstreamHockey({isAuthorized:admitted,send:(p,m)=>send(p.ws,m)});
@@ -272,6 +274,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
   camping.tick(all,now);
+  bugs.tick(all,now);
   homeVisits?.trim(now);
   const fishPopulation=fishing&&all.some(p=>p.zone==='beach')?fishing.population(now):null;
   const baselinePresence=all.map(p=>({alias:p.profile.username,place:place(p.zone)}));
@@ -292,12 +295,12 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(invite){q.hideSeekOpenInvite=invite.id;send(q.ws,invite);}
    }
    const presence=hideSeek?.enrolled(q)?baselinePresence.map((p,i)=>({...p,place:hideSeek.presencePlace(q,all[i],p.place)})):baselinePresence;
-   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(p=>({id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''}));
+   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(p=>({id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''}));
    const homeScene=homeVisits&&q.zone==='private'?homeVisits.snapshot(q,now):null;
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
-   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(yards&&q.zone==='town'?{yards:yards.town()}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q)}:{})});
+   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(yards&&q.zone==='town'?{yards:yards.town()}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{
@@ -652,6 +655,11 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     rally.handle(p,m);
     return;
    }
+   if(m.type==='bugs'){
+    bugs.handle(p,m,now);
+    return;
+   }
+   if(p.gallery&&(m.type==='woods'||m.type==='camp'))return;
    if(m.type==='woods'){
     wheel.interact(p,m.index,now);
     return;
@@ -684,6 +692,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
     if(!cityHallPoseAllowed(p,pose,now,!!accounts))return;
     camping.move(p,pose,now);
+    bugs.approach(p,pose,now);
     if(p.zone==='woods'&&pose.zone!=='woods')wheel.leave(p);
     if(p.zone==='snowbell'&&pose.zone!=='snowbell')rally.leave(p);
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);

@@ -61,13 +61,14 @@ func _load_valid_profile(path: String) -> Dictionary:
 	var merged := _defaults()
 	merged.merge(candidate,true)
 	if not WOODS.valid(merged.woods_paddles): merged.woods_paddles = 0
+	if not merged.bug_book is Dictionary: merged.bug_book={}
 	PETS.retire_fish(merged)
 	return merged if _valid(merged) else {}
 
 
 func _defaults() -> Dictionary:
 	return {
-		"woods_paddles":0, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
+		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
 		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
