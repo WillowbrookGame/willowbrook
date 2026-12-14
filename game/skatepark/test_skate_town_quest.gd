@@ -41,6 +41,15 @@ func _run() -> void:
 	_check(not town.has_node("TownLayout/TownScenery/Recreation/HalfPipeLow"), "temporary half-pipe removed")
 	_check(not town.skate_town._actors[QUEST.DECK].visible, "parts stay hidden until Riley starts hunt")
 	_check(not QUEST.collect(town, QUEST.DECK) and not QUEST.assemble(town,7) and not QUEST.claim_board(town), "cannot skip dialogue and collecting")
+	# Walking up the trailhead can warm the needed resources, but it never
+	# creates a second park or blocks the player before they choose to enter.
+	_teleport(town.player,town.skate_town.gate.global_position + Vector3(0,0,-9))
+	for i in 120:
+		await process_frame
+		if ResourceLoader.has_cached(QUEST.PARK):
+			break
+	_check(ResourceLoader.has_cached(QUEST.PARK), "approach warms the park before interaction")
+	_check(current_scene == town and not town.has_node("SkateParkLayout") and not town.changing, "warming does not open a second map")
 	_teleport(town.player,town.skate_town.gate.global_position)
 	await _wait()
 	_check(town._interaction_text() == "Visit the Skate Park", "Town's normal interaction finds the open entrance")

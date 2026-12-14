@@ -6,6 +6,21 @@ const ITEMS := {
 	QUEST.TRUCKS: preload("res://game/skatepark/board/trucks_pickup.tscn"),
 	QUEST.WHEELS: preload("res://game/skatepark/board/wheels_pickup.tscn"),
 }
+# Warm resources only on the final approach. Keep paths as strings: preloading
+# the park alongside Town would make every player pay for a map they may not visit.
+const WARM_RADIUS := 15.0
+const DISCARD_RADIUS := 23.0
+const WARM_GAP := .12
+const WARM_PATHS := [
+	"res://game/skatepark/art/park_art.gd",
+	"res://game/skatepark/skatepark_layout.tscn",
+	"res://game/skatepark/skate_park_visit.gd",
+	QUEST.PARK,
+]
+var _warm_resources: Array[Resource] = []
+var _warm_delay := 0.0
+var _opening := false
+var _opening_wait_frame := false
 var world: Node3D
 var gate: Node3D
 var spots := {}
@@ -41,12 +56,48 @@ func setup(town: Node3D, hud: CanvasLayer) -> void:
 		_actors[part] = actor
 	_refresh()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if now >= _next_refresh:
 		_next_refresh = now + 250
 		_refresh()
-	_notice.visible = now < _status_until
+	_notice.visible = _opening or now < _status_until
+	if _opening:
+		# A cold entry (e.g. after arriving right at the gate) still gets one
+		# displayed frame of feedback before any blocking Web resource loads.
+		if _opening_wait_frame:
+			_opening_wait_frame = false
+			return
+		_warm_one()
+		if _warm_resources.size() == WARM_PATHS.size():
+			_enter_park()
+		return
+	if world.changing or world._world_input_blocked():
+		return
+	var distance_sq: float = world.player.global_position.distance_squared_to(gate.global_position)
+	if distance_sq > DISCARD_RADIUS * DISCARD_RADIUS:
+		_warm_resources.clear()
+		_warm_delay = 0.0
+	elif absf(world.player.global_position.y - gate.global_position.y) <= 2.0 and distance_sq <= WARM_RADIUS * WARM_RADIUS:
+		_warm_delay -= delta
+		if _warm_delay <= 0.0 and _warm_resources.size() < WARM_PATHS.size():
+			_warm_one()
+			_warm_delay = WARM_GAP
+
+func _warm_one() -> void:
+	if _warm_resources.size() == WARM_PATHS.size():
+		return
+	# The single-threaded Web export cannot rely on background loader threads.
+	# Hold chunks in the ResourceLoader cache across frames; don't create a node.
+	_warm_resources.append(load(WARM_PATHS[_warm_resources.size()]))
+
+func _enter_park() -> void:
+	world._change_zone(QUEST.PARK, QUEST.ENTER)
+	if not world.changing:
+		_opening = false
+		_warm_resources.clear()
+		_notice.text = "Couldn't open the Skate Park. Try again."
+		_status_until = Time.get_ticks_msec() + 3500
 
 func _refresh() -> void:
 	var progress := QUEST.state(self)
@@ -73,7 +124,16 @@ func interact() -> bool:
 	if part < 0:
 		return false
 	if part == 0:
-		world._change_zone(QUEST.PARK, QUEST.ENTER)
+		if _opening or world.changing:
+			return true
+		if _warm_resources.size() == WARM_PATHS.size():
+			_enter_park()
+		else:
+			_opening = true
+			_opening_wait_frame = true
+			world.changing = true
+			_notice.text = "Opening the Skate Park..."
+			_notice.show()
 	elif QUEST.collect(self, part):
 		var bits: int = QUEST.state(self).parts
 		var count := int((bits & QUEST.DECK) != 0) + int((bits & QUEST.TRUCKS) != 0) + int((bits & QUEST.WHEELS) != 0)
