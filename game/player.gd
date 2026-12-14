@@ -55,14 +55,16 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		active = false
 		return
-	var motion := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") + analog_motion()
-	if Input.is_physical_key_pressed(KEY_A) or held.has("left"):
+	# The UI actions also contain controller axes, bypassing the active pad's
+	# neutral gate and counting the same stick twice. Read keyboard keys directly.
+	var motion := analog_motion()
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT) or held.has("left"):
 		motion.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or held.has("right"):
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT) or held.has("right"):
 		motion.x += 1.0
-	if Input.is_physical_key_pressed(KEY_W) or held.has("up"):
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP) or held.has("up"):
 		motion.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or held.has("down"):
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN) or held.has("down"):
 		motion.y += 1.0
 	if _hide_seek_wait_neutral:
 		_hide_seek_wait_neutral = _hide_seek_digital_held()

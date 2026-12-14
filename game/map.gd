@@ -556,6 +556,8 @@ func _physics_process(delta: float) -> void:
 			_gamepad.suspend()
 			player.gamepad_motion = Vector2.ZERO
 	else:
+		if _gamepad.device >= 0:
+			player.gamepad_motion = _gamepad.walking_motion()
 		controller_look = _gamepad.look()
 	var look_motion := (_touches.look_motion + controller_look).limit_length()
 	if not _world_input_blocked() and not look_motion.is_zero_approx():
