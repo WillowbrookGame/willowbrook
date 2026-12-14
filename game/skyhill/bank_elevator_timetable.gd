@@ -34,7 +34,14 @@ static func at_stop(point: Vector3, floor_id: int, board: bool) -> bool:
 	var pos := Vector2(point.x, point.z)
 	return absf(point.y - STOP_Y[floor_id]) < 0.8 and (pos.distance_to(CABIN_XZ) <= 0.92 if board else pos.distance_to(STOP_XZ[floor_id]) <= 1.8)
 
+# JSON decodes floor numbers as floats. Array membership against integer
+# literals rejects those values, dropping the entire Town snapshot.
+static func _whole(value: Variant, minimum: int, maximum: int) -> bool:
+	return (value is int or value is float) and value >= minimum and value <= maximum and value == floorf(value)
+
 static func valid(row: Variant) -> bool:
 	if not row is Array or row.size() != 6:
 		return false
-	return row[0] in [0, 1] and row[1] in [0, 1] and (row[2] is float or row[2] is int) and row[2] >= 0 and row[2] <= RIDE_MS and (row[3] is float or row[3] is int) and row[3] >= 0 and row[3] <= 2147483647 and row[4] is bool and row[5] in [-1, 0, 1]
+	return (_whole(row[0], 0, 1) and _whole(row[1], 0, 1)
+		and _whole(row[2], 0, RIDE_MS) and _whole(row[3], 0, 2147483647)
+		and row[4] is bool and _whole(row[5], -1, 1))
