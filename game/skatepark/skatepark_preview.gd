@@ -518,6 +518,8 @@ func _physics_process(delta: float) -> void:
 		for button in _touch_tricks:
 			button.visible = skating
 			button.disabled = not skate.trick_air
+	if _gamepad.device >= 0 and not _gamepad_blurred and not wipeout.active():
+		player.gamepad_motion = _gamepad.walking_motion()
 	var pad_look := _gamepad.look() if not _gamepad_blurred and not wipeout.active() else Vector2.ZERO
 	var combined_look := (_touches.look_motion + pad_look).limit_length()
 	if not combined_look.is_zero_approx():

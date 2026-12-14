@@ -222,6 +222,55 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 	const retryButton = document.getElementById('status-retry');
 	retryButton.addEventListener('click', () => location.reload());
 	const canvas = document.getElementById('canvas');
+	// Godot listens for keyup on the canvas only. Chat and other page controls
+	// can take focus between keydown and keyup, leaving movement held in Godot.
+	const movementCodes = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
+	const heldMovement = new Map();
+	canvas.addEventListener('keydown', event => {
+		if (movementCodes.has(event.code) && !event.repeat) heldMovement.set(event.code, {key:event.key});
+		if (event.code === 'Escape') releaseMovement();
+	});
+	canvas.addEventListener('keyup', event => heldMovement.delete(event.code));
+	// A release can reach the page but get intercepted before the canvas.
+	window.addEventListener('keyup', event => {
+		const {code} = event;
+		const press = heldMovement.get(code);
+		if (!press) return;
+		requestAnimationFrame(() => {
+			if (heldMovement.get(code) === press) canvas.dispatchEvent(new KeyboardEvent('keyup', {code, key:press.key}));
+		});
+	}, true);
+	let leftDown = false;
+	let fingers = new Set();
+	for (const type of ['mousedown', 'mousemove', 'mouseup']) {
+		window.addEventListener(type, event => { leftDown = !!(event.buttons & 1); }, true);
+	}
+	// The complete contact list also recovers a missed end on the next touch.
+	for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+		window.addEventListener(type, event => {
+			fingers = new Set(Array.from(event.touches, touch => touch.identifier));
+		}, {capture:true, passive:true});
+	}
+	window.WillowbrookMovement = {
+		stickHeld(index) { return index === -1 ? leftDown : fingers.has(index); },
+		padConnected(index) {
+			try { return !!navigator.getGamepads?.()[index]?.connected; }
+			catch { return false; }
+		}
+	};
+	function releaseMovement() {
+		leftDown = false;
+		fingers.clear();
+		for (const [code, {key}] of heldMovement) {
+			canvas.dispatchEvent(new KeyboardEvent('keyup', {code, key}));
+		}
+	}
+	canvas.addEventListener('blur', releaseMovement);
+	window.addEventListener('blur', releaseMovement);
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden) releaseMovement();
+	});
+
 	const deskLinks = document.getElementById('family-desk-links');
 	if (deskLinks) fetch('./api/family-desk/state', {headers:{'X-Willowbrook-Desk':'1'},credentials:'same-origin',cache:'no-store'})
 		.then(response => { deskLinks.hidden = !response.ok; }).catch(() => {});
