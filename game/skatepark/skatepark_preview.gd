@@ -70,6 +70,13 @@ func _ready() -> void:
 	_previous_msaa = get_viewport().msaa_3d
 	if OS.has_feature("pc") and _previous_msaa < Viewport.MSAA_4X:
 		get_viewport().msaa_3d = Viewport.MSAA_4X
+	if OS.has_feature("web"):
+		# Reuse Town's exponential fog variants for the standard materials.
+		# Depth fog would relink them all at the gate. Keep the park palette.
+		var sky: WorldEnvironment = $WorldEnvironment
+		sky.environment = sky.environment.duplicate()
+		sky.environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		sky.environment.fog_density = .0026
 	PARK_ART.apply(self)
 	_camera_orbit.path_end = $SkateParkLayout/Boundary/PreviewPathEnd.get_rid()
 	_gamepad.follow_connected()

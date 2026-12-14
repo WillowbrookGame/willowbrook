@@ -15,9 +15,8 @@ const GROVE := preload("grove.glb")
 const CLOUDS := preload("cloudbank.glb")
 const MURAL := preload("brook.svg")
 const SUN := preload("daybreak.svg")
-const COURT := preload("plaza.gdshader")
-const RAMP := preload("plywood.gdshader")
-const BASIN := preload("basin.gdshader")
+const SURFACE_SHADER := preload("plaza.gdshader")
+enum Surface { PLAZA, RAMP, BASIN }
 const INK := Color("#193952")
 const ORANGE := Color("#fc772b")
 const TEAL := Color("#087575")
@@ -171,13 +170,21 @@ static func _mural(land: Node, at: Vector3, yaw: float) -> void:
 	var frame := _place(land,FRAME,at,yaw)
 	_panel(frame,MURAL,Vector3.ZERO,Vector2(12.04,4.83))
 
-static func _court(mesh: MeshInstance3D, zone: int, base: String, paint: String) -> void:
+# Keep one program for the three painted surfaces. WebGL links multiple
+# lighting and depth variants of every distinct shader on the first draw.
+static func _surface(kind: Surface) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = COURT
+	mat.shader = SURFACE_SHADER
+	mat.set_shader_parameter("surface", kind)
+	mat.set_shader_parameter("badge", SUN)
+	mat.set_shader_parameter("scene", MURAL)
+	return mat
+
+static func _court(mesh: MeshInstance3D, zone: int, base: String, paint: String) -> void:
+	var mat := _surface(Surface.PLAZA)
 	mat.set_shader_parameter("zone",zone)
 	mat.set_shader_parameter("base",Color(base))
 	mat.set_shader_parameter("paint",Color(paint))
-	mat.set_shader_parameter("badge",SUN)
 	var span := mesh.get_aabb().size
 	mat.set_shader_parameter("half_span",Vector2(span.x,span.z)*.5)
 	mesh.set_surface_override_material(0,mat)
@@ -209,16 +216,10 @@ static func _paving(layout: Node) -> void:
 	var deck: MeshInstance3D = pool.get_node("Deck/Mesh")
 	_court(deck,0,"#c6ad86","#c6ad86")
 	deck.set_surface_override_material(1,_mat(Color("#fff1cd")))
-	var basin := ShaderMaterial.new()
-	basin.shader = BASIN
-	basin.set_shader_parameter("badge",SUN)
-	pool.get_node("Basin/Mesh").material_override = basin
+	pool.get_node("Basin/Mesh").material_override = _surface(Surface.BASIN)
 
 static func _wood(kind: String, edge: Color) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = RAMP
-	mat.set_shader_parameter("scene",MURAL)
-	mat.set_shader_parameter("badge",SUN)
+	var mat := _surface(Surface.RAMP)
 	mat.set_shader_parameter("edge",edge)
 	if kind != "": mat.set_shader_parameter(kind,true)
 	return mat
