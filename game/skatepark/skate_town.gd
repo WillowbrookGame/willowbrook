@@ -73,7 +73,8 @@ func interact() -> bool:
 	if part < 0:
 		return false
 	if part == 0:
-		world._change_zone(QUEST.PARK, QUEST.ENTER)
+		if not world.changing:
+			_enter_park()
 	elif QUEST.collect(self, part):
 		var bits: int = QUEST.state(self).parts
 		var count := int((bits & QUEST.DECK) != 0) + int((bits & QUEST.TRUCKS) != 0) + int((bits & QUEST.WHEELS) != 0)
@@ -84,3 +85,17 @@ func interact() -> bool:
 		_notice.text = "Couldn't save this part. Please try again."
 		_status_until = Time.get_ticks_msec() + 3000
 	return true
+
+func _enter_park() -> void:
+	if OS.has_feature("web"):
+		world.changing = true
+		_notice.text = "Opening the Skate Park..."
+		_status_until = Time.get_ticks_msec() + 3500
+		_notice.show()
+		# Let the browser present the message before the park's first draw.
+		await RenderingServer.frame_post_draw
+		await get_tree().process_frame
+	world._change_zone(QUEST.PARK, QUEST.ENTER)
+	if not world.changing:
+		_notice.text = "Couldn't open the Skate Park. Try again."
+		_status_until = Time.get_ticks_msec() + 3500

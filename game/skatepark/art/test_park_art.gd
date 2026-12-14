@@ -24,6 +24,7 @@ func _run() -> void:
 	_check(not layout.get_node("Arrival/ParkSign").visible and base.get_node("Arrival/ParkSign").visible,"Gate art is instance-local")
 	_check(base.get_node("Warmup/WarmupPaving").material_override == null and base.get_node("Warmup/WarmupPaving").get_surface_override_material(0) == null, "Shared paving mesh is untouched")
 	_check(preview.camera.global_position.z > 27.0,"Camera clears the invisible path end")
+	_check_surfaces(layout)
 	_check_entry(layout,base)
 	_check_signs(layout)
 	for key in [KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_1]:
@@ -43,6 +44,16 @@ func _run() -> void:
 	_check(root.msaa_3d == original_msaa, "Viewport setting restored")
 	if not failures: print("SUMMER_PREVIEW_PASSED")
 	quit(1 if failures else 0)
+
+func _check_surfaces(layout: Node) -> void:
+	var plaza: ShaderMaterial = layout.get_node("Ground/MainSlab/Mesh").get_surface_override_material(0)
+	var ramp: ShaderMaterial = layout.get_node("HalfPipeCourt/HalfPipeFlat/Mesh").material_override
+	var basin: ShaderMaterial = layout.get_node("PoolCourt/DrainedPool/Basin/Mesh").material_override
+	_check(plaza.shader == ramp.shader and plaza.shader == basin.shader, "Painted surfaces share one shader")
+	_check(plaza.get_shader_parameter("surface") == 0 and ramp.get_shader_parameter("surface") == 1
+		and basin.get_shader_parameter("surface") == 2, "Each surface selects its own pattern")
+	_check(ramp.get_shader_parameter("flat_bottom") == true and plaza.get_shader_parameter("zone") == 0,
+		"Ramp and court keep their own material parameters")
 
 func _check_entry(layout: Node, base: Node) -> void:
 	var plaza: MeshInstance3D = layout.get_node("Ground/MainSlab/Mesh")
