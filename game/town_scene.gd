@@ -139,7 +139,14 @@ func _limit_town_details(scenery: Node3D) -> void:
 		_detail_range(bed, 26)
 	if mowing != null:
 		_detail_range(mowing.mower, 25)
-		mowing.get_node("ParkGrassTufts").visibility_range_end = 30
+		var tufts := mowing.get_node("ParkGrassTufts") as MultiMeshInstance3D
+		# Draw the instanced grass once behind web sign-in. Its shader variants
+		# otherwise compile mid-stride when the camera crosses the 30 m limit.
+		if OS.has_feature("web") and not get_tree().has_meta("park_grass_warmed"):
+			await RenderingServer.frame_post_draw
+			if not is_inside_tree() or not is_instance_valid(tufts): return
+			get_tree().set_meta("park_grass_warmed", true)
+		tufts.visibility_range_end = 30
 
 
 func _detail_range(prop: Node, distance: float) -> void:
