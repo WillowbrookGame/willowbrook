@@ -66,6 +66,12 @@ function reserve(home){
  return lock;
 }
 
+// Advisory only. The reset always acquires its own exclusive lock again.
+export function recoveryReady(home){
+ try{reserve(home).close();return true;}
+ catch(e){if(e.code==='HOUSEHOLD_BUSY')return false;throw e;}
+}
+
 // Local launcher only. Never expose a password reset action on the game server.
 export async function recoverOwner(home,password){
  const lock=reserve(home);

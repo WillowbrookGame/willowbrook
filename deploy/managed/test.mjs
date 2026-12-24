@@ -9,7 +9,7 @@ import {promisify} from 'node:util';
 import {tmpdir} from 'node:os';
 import {selectRuntime} from '../../game/network/browser/runtime_source.mjs';
 import {publish} from './publish.mjs';
-import {install,manage,recoverOwner} from './manager.mjs';
+import {install,manage,recoverOwner,recoveryReady} from './manager.mjs';
 import {digest,archiveName,manifestName} from './releases.mjs';
 
 const root=await mkdtemp(join(tmpdir(),'willowbrook-managed-')),home=join(root,'home'),source=join(root,'feed');
@@ -135,9 +135,11 @@ try{
  assert.equal((await roster()).find(p=>p.id===id).voiceEnabled,true);
  assert.equal(await digest(policy),original);
  assert.equal(await play(),balance);
- await assert.rejects(recoverOwner(home,pass));
+ assert.equal(recoveryReady(home),false);
+ await assert.rejects(recoverOwner(home,pass),{code:'HOUSEHOLD_BUSY'});
  ws.close();await once(ws,'close');
  await app.close();app=null;
+ assert.equal(recoveryReady(home),true);
  await assert.rejects(recoverOwner(home,'short'));
  const replacement=randomBytes(16).toString('hex');
  await recoverOwner(home,replacement);

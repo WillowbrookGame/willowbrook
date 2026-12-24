@@ -23,11 +23,26 @@ const token=location.hash.slice(1),form=document.querySelector('form'),msg=docum
 const recover=document.querySelector('main').dataset.mode==='recover';
 const [first,second,show,button]=form.elements;
 show.onchange=()=>{first.type=second.type=show.checked?'text':'password';};
+async function waitForServer(){
+ form.hidden=true;
+ msg.textContent='Checking whether the server is closed…';
+ try{
+  const response=await fetch('/ready',{headers:{'X-Setup':token}});
+  if(!response.ok)throw Error();
+  if(!(await response.json()).ready){
+   msg.textContent='Willowbrook is still running. Close the original server window and leave the recovery window open. This page will continue automatically.';
+   setTimeout(waitForServer,1500);
+   return;
+  }
+  msg.textContent='After you save, recovery starts the server for you. Keep the recovery window open.';
+  form.hidden=false;
+ }catch{msg.textContent='Recovery is unavailable. Close this tab and reopen the recovery tool on the hosting computer.';}
+}
 if(recover){
  document.title=document.querySelector('h1').textContent='Reset owner password';
  document.querySelector('main p').textContent='Choose a new password for family_owner. Players, saves and voice permissions stay the same.';
  button.textContent='Save password and start server';
- msg.textContent='Close the original server window first. The recovery window will start the server automatically. Keep it open while playing.';
+ void waitForServer();
 }
 form.onsubmit=async event=>{
  event.preventDefault();
@@ -35,6 +50,7 @@ form.onsubmit=async event=>{
  button.disabled=true;msg.textContent=recover?'Checking your backup and resetting the password…':'Checking game files and creating your server…';
  try{
   const response=await fetch('/',{method:'POST',headers:{'Content-Type':'application/json','X-Setup':token},body:JSON.stringify({password:first.value})});
+  if(recover&&response.status===409){form.reset();show.onchange();await waitForServer();return;}
   if(!response.ok){msg.textContent=await response.text()||'Open the link from your Willowbrook window.';return;}
   form.reset();location.replace((await response.json()).desk);
  }catch{msg.textContent='Please check the Willowbrook window.';}

@@ -6,7 +6,7 @@ import {spawn} from 'node:child_process';
 import {readFile,stat,rename,mkdtemp,rmdir} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join,resolve} from 'node:path';
-import {install,manage,recoverOwner} from './manager.mjs';
+import {install,manage,recoverOwner,recoveryReady} from './manager.mjs';
 
 const source=import.meta.dirname;
 const home=resolve(process.env.WILLOWBROOK_HOME||join(homedir(),'Willowbrook Family'));
@@ -39,6 +39,10 @@ async function setup(recover=false){
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   if(req.headers.host!==host)return res.writeHead(404).end();
+  if(recover&&req.method==='GET'&&req.url==='/ready'&&req.headers['x-setup']===token){
+   try{return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({ready:!busy&&recoveryReady(home)}));}
+   catch{return res.writeHead(503).end();}
+  }
   if(req.method==='GET'&&['/town.webp','/fredoka-latin-wght-normal.woff2'].includes(req.url)){
    const asset=await readFile(join(source,req.url.slice(1))).catch(()=>null);
    if(!asset)return res.writeHead(404).end();
@@ -72,7 +76,11 @@ async function setup(recover=false){
    wizard.close();
   }catch(e){
    console.error('Setup stopped:',e.code??e.name);
-   res.writeHead(500).end(installed?'Saved. Restart Willowbrook after checking the server port.':recover?'Password unchanged. Close the running Willowbrook server, then try again.':'Setup could not finish. Check your download and available disk space.');
+   if(e.code==='HOUSEHOLD_BUSY'&&recover&&!installed){
+    busy=false;
+    return res.writeHead(409).end();
+   }
+   res.writeHead(500).end(installed?'Saved. Restart Willowbrook after checking the server port.':recover?'Password unchanged. Check available disk space and the recovery window for errors.':'Setup could not finish. Check your download and available disk space.');
    if(installed)wizard.close();else busy=false;
   }
  });
