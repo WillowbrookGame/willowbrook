@@ -116,7 +116,9 @@ node game/network/browser/benchmark_startup.mjs WEB_ROOT PLAYWRIGHT_INDEX CHROMI
 The benchmark uses disposable accounts and measures sign-in and automatic
 resume at 1366×768 with a 2× CPU slowdown, 40 Mbps download and 40 ms latency.
 It reports the time to a visible Town chat button, longest browser task, WebGL
-program links and bytes transferred for the engine and game pack. Compare
+program links and bytes transferred for the engine and game pack. The `walk`
+results cover two seconds of forward movement after entry, including new
+program links and the longest gap between animation frames. Compare
 on the same machine. A real device may have different graphics and caching.
 
 ## Arcade and assets

@@ -54,7 +54,29 @@ try{
     gameBytes:files.reduce((n,r)=>n+r.transferSize,0),
     downloadEndMs:Math.round(Math.max(...files.map(r=>r.responseEnd)))};
   });
-  console.log(JSON.stringify({visit,formFilledMs,townMs,...data}));
+  // Cross the park grass draw distance on foot. A stationary sign-in misses
+  // shader work that only starts as the camera moves.
+  await page.locator('#canvas').focus();
+  await page.evaluate(()=>{
+   window.walkFrames=[performance.now()];
+   requestAnimationFrame(function sample(t){
+    if(!window.walkFrames)return;
+    window.walkFrames.push(t);
+    requestAnimationFrame(sample);
+   });
+  });
+  await page.keyboard.down('w');
+  await page.waitForTimeout(2000);
+  await page.keyboard.up('w');
+  const walk=await page.evaluate(()=>{
+   const times=window.walkFrames;
+   window.walkFrames=null;
+   const gaps=times.slice(1).map((t,i)=>t-times[i]);
+   return {links:window.startupMetrics.links,frames:gaps.length,
+    worstFrameMs:Math.round(Math.max(0,...gaps)),over50ms:gaps.filter(g=>g>50).length};
+  });
+  walk.links-=data.links;
+  console.log(JSON.stringify({visit,formFilledMs,townMs,...data,walk}));
  }
 }finally{
  await browser?.close();
