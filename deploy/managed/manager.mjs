@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {isDeepStrictEqual} from 'node:util';
 import {check,stage,verifyTree,digest} from './releases.mjs';
 import {verifyService} from './verify.mjs';
+import {packagedWorker,checkRounds} from './worker.mjs';
 
 const marker='.willowbrook-family-desk-opt-in',wallet='preview-accounts-v1.json';
 const json=async file=>JSON.parse(await readFile(file,'utf8'));
@@ -113,14 +114,17 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
  let state,key,app,offer,job,maintenance=true,message='Check for a new version.',busy=false,checked=false;
  const pkg=release=>join(home,'releases',release.sha256);
  const saves=s=>join(home,s.data);
- const policy=env.WILLOWBROOK_VOICE_POLICY;
+ let policy=env.WILLOWBROOK_VOICE_POLICY,degraded=false;
+ const bundled=env.WILLOWBROOK_MANAGED_PAINTBALL==='1';
  const voiceStamp=async()=>policy?[await digest(policy),env.WILLOWBROOK_VOICE_SECRET_FILE?await digest(env.WILLOWBROOK_VOICE_SECRET_FILE):null]:[];
  const verify=(s,instance)=>verifyService({root:pkg(s.current),home,origin,app:instance,controls,voiceConfig:instance.voiceConfig,env,media});
  const controls={
   get maintenance(){return maintenance;},
+  get voiceReady(){return !maintenance&&!!policy&&!degraded;},
   status:()=>({version:state.current.version,available:offer?.version,notes:offer?.notes,previous:state.previous?.version,
    players:app.connections(),busy,message,checked}),
   request(op){
+   if(degraded){message='Voice is unavailable. Repair the local relay and restart before updating.';return false;}
    if(busy||maintenance||!['check','install','restore'].includes(op))return false;
    const target=op==='install'?offer:state.previous;
    if(op!=='check'&&(!target||app.connections()))return false;
@@ -133,6 +137,7 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
      if(Number(next.version)>=state.highest&&Number(next.version)>Number(state.current.version))offer=next;
      message=offer?'Version '+offer.version+' is available.':'You’re up to date.';
     }else{
+     if(bundled&&target.paintball!==target.revision)throw Object.assign(Error('Missing qualified worker'),{check:'Paintball package'});
      if(op==='install')await stage(home,target,source);
      else await verifyTree(pkg(target),target);
      message='Checking player sign-in and voice before restarting…';
@@ -161,18 +166,22 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
     (relay.protocol==='ws:'&&['127.0.0.1','localhost'].includes(relay.hostname))));
    await access(policy);
   }
-  const exe=env.WILLOWBROOK_PAINTBALL_EXE,project=env.WILLOWBROOK_PAINTBALL_PROJECT;
+  if(bundled)assert.equal(s.current.paintball,s.current.revision,'This release has no verified Paintball worker');
+  const {exe,project}=bundled?await packagedWorker(root,s.current.revision):
+   {exe:env.WILLOWBROOK_PAINTBALL_EXE,project:env.WILLOWBROOK_PAINTBALL_PROJECT};
   if(exe||project){
    assert(exe&&project&&isAbsolute(exe)&&isAbsolute(project),'Specify absolute worker and project paths');
    await access(exe);await access(join(project,'project.godot'));
   }
   const instance=await startLocalServer({port,accountsDir:dir,webRoot:join(root,'web-export'),parentDeskFile:join(dir,marker),
    enablePaintballLobbyTransport:!!exe,paintballWorker:exe?{exe,project}:null,
+   onWorkerLost:()=>{if(bundled&&!maintenance){console.error('Paintball worker lost. Restarting the managed server.');process.exitCode=1;void instance.close();}},
    enableWeather:true,enableHomeVisits:true,enableHideSeek:true,enableNeighborhoods:env.WILLOWBROOK_NEIGHBORHOODS==='1',
    privateHttpsOrigin:origin,voiceConfig,chatEnabled:env.WILLOWBROOK_CHAT==='1',updates:controls});
   try{
    assert.equal(typeof instance.connections,'function');
    if(exe)assert(instance.paintballWorkerPid,'Paintball worker unavailable');
+   if(bundled)await checkRounds(instance.worker);
    await health(instance.address.port,origin);
    instance.voiceConfig=voiceConfig;
    return instance;
@@ -190,6 +199,7 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
    await cp(saves(old),saves(next),{recursive:true,force:false,errorOnExist:true});
    candidate=await boot(next);
    await verify(next,candidate);
+   if(bundled)assert(candidate.worker.healthy(),'Paintball worker unavailable');
    // Reject migrations that silently discard or rewrite existing family data.
    assert(isDeepStrictEqual(await json(join(saves(next),wallet)),latest),'Candidate changed household data');
    assert.deepEqual(await voiceStamp(),before);
@@ -218,8 +228,23 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
   }
   key=await readFile(join(home,'publisher.pem'));
   await verifyTree(pkg(state.current),state.current);
-  app=await boot(state);
-  if(verifyOnStart||migration)await verify(state,app);
+  try{
+   app=await boot(state);
+   if(verifyOnStart||migration)await verify(state,app);
+  }catch(error){
+   // Only the optional same-machine relay can degrade at cold start.
+   // Never waive candidate, restore, migration or external relay checks.
+   if(migration||!verifyOnStart||!policy||env.WILLOWBROOK_VPS_RELAY!=='1'||
+      (app&&!error.check?.startsWith('voice')))throw error;
+   if(app)await app.close();
+   app=null;
+   console.error('Local voice failed during '+(error.check||'configuration')+'. Starting the game without voice. Check the relay and retry setup.');
+   degraded=true;policy=null;checked=true;
+   message='Local voice failed. Repair the relay and restart before updating.';
+   app=await boot(state);
+   await verify(state,app);
+  }
+  if(bundled)assert(app.worker.healthy(),'Paintball worker unavailable');
   if(migration){
    assert(isDeepStrictEqual(await json(join(saves(state),wallet)),migration.snapshot),'Migration changed household data');
    await commit(home,state);

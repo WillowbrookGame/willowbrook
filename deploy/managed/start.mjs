@@ -8,6 +8,7 @@ import {homedir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {install,manage,recoverOwner,recoveryReady} from './manager.mjs';
 import {migrate} from './migrate.mjs';
+import {check,digest,archiveName} from './releases.mjs';
 
 const source=import.meta.dirname;
 const home=resolve(process.env.WILLOWBROOK_HOME||join(homedir(),'Willowbrook Family'));
@@ -99,7 +100,12 @@ async function setup(recover=false){
 }
 const existing=await stat(home).catch(e=>{if(e.code!=='ENOENT')throw e;});
 const [mode,from,settings]=process.argv.slice(2);
-if(mode==='--migrate'||mode==='--init-owner'){
+if(mode==='--check-vps'){
+ const meta=await check(await readFile(join(source,'publisher.pem')),source);
+ if(meta.paintball!==meta.revision||await digest(join(source,archiveName))!==meta.sha256)
+  throw Error('Use a signed VPS release with verified multiplayer Paintball.');
+ console.log('Verified signed VPS package for '+meta.revision);
+}else if(mode==='--migrate'||mode==='--init-owner'){
  if(existing||!process.env.WILLOWBROOK_HOME)throw Error('Set WILLOWBROOK_HOME to a new household directory.');
  const key=await readFile(join(source,'publisher.pem'));
  if(mode==='--migrate'){
@@ -114,7 +120,11 @@ if(mode==='--migrate'||mode==='--init-owner'){
   for await(const chunk of process.stdin){input+=chunk;if(input.length>101)throw Error('Invalid password length');}
   const password=input.replace(/\n$/,'');
   if(password.length<10||password.length>100||/[\r\n]/.test(password))throw Error('Invalid owner password');
-  await install({home,key,source,username:'family_owner',password});
+  const temp=await mkdtemp(home+'-setup-');
+  const dest=join(temp,'family');
+  await install({home:dest,key,source,username:'family_owner',password});
+  await rename(dest,home);
+  await rmdir(temp);
  }
 }else if(mode==='--verify-start'&&(!existing||!origin)){
  throw Error('Expected an installed household with a public HTTPS origin.');

@@ -10,7 +10,7 @@ import {manage} from './manager.mjs';
 
 const wallet='preview-accounts-v1.json';
 const allowed=new Set(['HTTPS_ORIGIN','PORT','NEIGHBORHOODS','CHAT','VOICE_POLICY','VOICE_SECRET_FILE',
- 'VOICE_KEY','VOICE_URL','CHECK_BROWSER','PAINTBALL_EXE','PAINTBALL_PROJECT'].map(k=>'WILLOWBROOK_'+k));
+ 'VOICE_KEY','VOICE_URL','CHECK_BROWSER','PAINTBALL_EXE','PAINTBALL_PROJECT','MANAGED_PAINTBALL'].map(k=>'WILLOWBROOK_'+k));
 
 // Only the operator running the installer can select a source. The source
 // stays intact and the new active pointer is published last, after verification.
@@ -27,6 +27,10 @@ export async function migrate({home,from,settings,source,key,media}){
  const policy=env.WILLOWBROOK_VOICE_POLICY,secret=env.WILLOWBROOK_VOICE_SECRET_FILE;
  if(policy)assert(isAbsolute(policy)&&secret&&isAbsolute(secret)&&env.WILLOWBROOK_VOICE_URL&&env.WILLOWBROOK_VOICE_KEY,'Provide all existing voice settings');
  const current=await check(key,source);
+ if(env.WILLOWBROOK_MANAGED_PAINTBALL){
+  assert(env.WILLOWBROOK_MANAGED_PAINTBALL==='1'&&!env.WILLOWBROOK_PAINTBALL_EXE&&!env.WILLOWBROOK_PAINTBALL_PROJECT);
+  assert.equal(current.paintball,current.revision,'Use a qualified Paintball release');
+ }
  const parent=await realpath(resolve(home,'..'));
  const path=relative(dir,parent);
  assert(isAbsolute(path)||path==='..'||path.startsWith('..'+sep),'Keep the new household outside the source saves');

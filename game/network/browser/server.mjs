@@ -101,7 +101,7 @@ function cleanPose(m,homes=null){
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
+export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,onWorkerLost=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -176,6 +176,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   if(!['GET','HEAD'].includes(req.method)){fail();return;}
   if(req.url==='/health'){res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true,"scope":"loopback"}');return;}
   if(updates&&req.url==='/ready'){res.writeHead(updates.maintenance?503:200,{'cache-control':'no-store'});res.end(updates.maintenance?'Starting':'Willowbrook ready');return;}
+  if(updates&&req.url==='/voice-ready'){res.writeHead(updates.voiceReady?200:503,{'cache-control':'no-store'});res.end(updates.voiceReady?'Voice ready':'Unavailable');return;}
   if(!site){fail();return;}
   try{
    const path=decodeURIComponent(req.url.split('?')[0]);
@@ -260,7 +261,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  let worker=null,matches=null;
  if(accounts&&enablePaintballLobbyTransport===true&&paintballWorker){
   try{
-   worker=startPaintballWorker({...paintballWorker,onLost:()=>matches?.unavailable()});
+   worker=startPaintballWorker({...paintballWorker,onLost:()=>{matches?.unavailable();onWorkerLost?.();}});
    matches=createPrivatePaintballMatches({worker,admitted,character,rewards:paintballRewards,onStarsUpdated:p=>send(p.ws,{type:'progress',action:'paintball',operation:'onlineReward',ok:true,...progress(p)}),send:(p,m)=>send(p.ws,m),hideFromWorld:p=>{
     homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);
     Object.assign(p,{zone:'private',x:0,y:0,z:0,yaw:0,moving:false,grounded:true,rest:'',interiorBusiness:null});
@@ -764,7 +765,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);});
   const address=server.address();
   log(accounts?{mode:'accounts',url:'ws://127.0.0.1:'+address.port+'/play'}:{invite,url:'ws://127.0.0.1:'+address.port+'/play',origins});
-  return {invite,address,connections:()=>peers.size,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close,
+  return {invite,address,connections:()=>peers.size,worker,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close,
    acceptCheck:(req,socket,head)=>server.emit('upgrade',req,socket,head)};
  }catch(error){
   // Even a failed startup callback can leave a live listener with a stale store.
