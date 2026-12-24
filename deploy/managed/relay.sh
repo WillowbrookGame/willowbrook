@@ -29,7 +29,10 @@ fi
 phase='installing the sandboxed Chrome audio checker'
 if [[ ! -x /usr/bin/google-chrome ]]; then
   export DEBIAN_FRONTEND=noninteractive
-  apt-get install -y --no-install-recommends gnupg
+  # Refresh distribution dependencies on retries too. Keep the vendor's
+  # package index isolated so APT never cleans the Ubuntu lists.
+  apt-get update
+  apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends gnupg
   export GNUPGHOME="$tmp/keys"
   mkdir "$GNUPGHOME"
   curl -fsSL --proto '=https' --max-time 60 https://dl.google.com/linux/linux_signing_key.pub | gpg --batch --import
@@ -38,10 +41,12 @@ if [[ ! -x /usr/bin/google-chrome ]]; then
   install -m 644 "$tmp/google.gpg" "$conf/google.gpg"
   echo "deb [arch=amd64 signed-by=$conf/google.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > "$conf/google.list"
   chmod 644 "$conf/google.list"
-  apt-get -o Dir::Etc::sourcelist="$conf/google.list" -o Dir::Etc::sourceparts=- update
+  mkdir -p "$tmp/lists/partial"
+  vendor=(-o Dir::Etc::sourcelist="$conf/google.list" -o Dir::Etc::sourceparts=- -o Dir::State::lists="$tmp/lists")
+  apt-get "${vendor[@]}" update
   # Download using only the signed vendor index, install dependencies from Ubuntu.
-  (cd "$tmp" && apt-get -o Dir::Etc::sourcelist="$conf/google.list" -o Dir::Etc::sourceparts=- download google-chrome-stable)
-  apt-get install -y --no-install-recommends "$tmp"/google-chrome-stable*.deb
+  (cd "$tmp" && apt-get "${vendor[@]}" download google-chrome-stable)
+  apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends "$tmp"/google-chrome-stable*.deb
 fi
 phase='verifying the pinned LiveKit server'
 if [[ ! -d $conf/livekit ]]; then

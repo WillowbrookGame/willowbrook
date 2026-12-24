@@ -106,7 +106,8 @@ fi
 trap 'echo "Installation interrupted. Fix the reported problem and rerun the same command with --retry." >&2' ERR
 if [[ ! -f $conf/packages ]]; then
   apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends caddy ca-certificates curl
+  # Fresh cloud images often start unattended-upgrades during first boot.
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends caddy ca-certificates curl
   systemctl disable --now caddy
   touch "$conf/packages"
 fi
@@ -216,7 +217,9 @@ ready || fail 'Game verification failed. Check DNS, firewall and journalctl -u w
 echo "Parent Desk https://$domain/parent.html (family_owner). Player link https://$domain/"
 if ((skipped)); then fail 'The game is ready. Fix the voice preflight error and rerun the same command with --retry.'; fi
 if [[ -n $voice ]]; then
-  bash "$app/relay.sh" "$voice" "$ip" "$domain" || {
+  # Retry using the helper shipped with this verified installer. Leave
+  # the installed launcher and household untouched.
+  bash "$src/relay.sh" "$voice" "$ip" "$domain" || {
     echo 'Optional voice setup failed. Fix the reported issue and repeat with --retry. Game credentials are unchanged.' >&2
     exit 1
   }
