@@ -10,10 +10,11 @@ umask 077
   tar -tzf "$tmp/server.tar.gz" >/dev/null
   if [[ ${1:-} == --verify ]]; then exit 0; fi
   if [[ ${1:-} == --vps ]]; then
-    [[ $# == 2 && $(uname -sm) == 'Linux x86_64' && $EUID == 0 ]] || { echo 'Use sudo bash Willowbrook-Linux-x64.run --vps play.example.com on a fresh Ubuntu 24.04 x64 VPS.'; exit 1; }
+    [[ $# -ge 2 && $(uname -sm) == 'Linux x86_64' && $EUID == 0 ]] || { echo 'Use sudo bash Willowbrook-Linux-x64.run --vps play.example.com on a fresh Ubuntu 24.04 x64 VPS.'; exit 1; }
     mkdir "$tmp/server"
     tar -xzf "$tmp/server.tar.gz" -C "$tmp/server" --no-same-owner --no-same-permissions
-    bash "$tmp/server/vps.sh" "$2"
+    chmod 700 "$tmp/server/node"
+    bash "$tmp/server/vps.sh" "${@:2}"
     exit 0
   fi
   [[ $# == 0 || ( $# == 1 && $1 == --extract ) ]] || { echo 'Unknown installation option.'; exit 1; }

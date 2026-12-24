@@ -1,0 +1,38 @@
+name: Managed VPS integration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'deploy/managed/**'
+      - 'deploy/prepare-paintball-worker-project.sh'
+      - 'deploy/godot-paintball-stdio'
+      - 'game/network/paintball/**'
+      - 'game/network/browser/paintball_worker_preview.mjs'
+      - '.github/workflows/managed-vps.yml'
+permissions:
+  contents: read
+jobs:
+  packaged-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Stage verified Godot, LiveKit and browser SDK inputs
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 3 --max-time 120 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o godot.zip
+          curl -fLsS --retry 3 --max-time 120 https://github.com/livekit/livekit/releases/download/v1.14.1/livekit_1.14.1_linux_amd64.tar.gz -o relay.tar.gz
+          echo '29343c0fec9fd0ef87e68fd339eb7aae4b8c9c22217db7b5695bb0290f91eb54  relay.tar.gz' | sha256sum --strict -c -
+          tar -xzf relay.tar.gz livekit-server
+          npm pack livekit-client@2.26.2 --ignore-scripts --silent
+          tar -xzf livekit-client-2.26.2.tgz package/dist/livekit-client.umd.js package/LICENSE
+      - name: Qualify imported workers and exercise signed switches with real loopback audio
+        run: |
+          export TEST_GODOT_ZIP="$RUNNER_TEMP/godot.zip" TEST_SDK="$RUNNER_TEMP/package" TEST_LIVEKIT="$RUNNER_TEMP/livekit-server"
+          node deploy/managed/test.mjs
