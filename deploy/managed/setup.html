@@ -27,7 +27,7 @@ if(recover){
  document.title=document.querySelector('h1').textContent='Reset owner password';
  document.querySelector('main p').textContent='Choose a new password for family_owner. Players, saves and voice permissions stay the same.';
  button.textContent='Save password and start server';
- msg.textContent='Close the original server window first. This link expires in 10 minutes.';
+ msg.textContent='Close the original server window first. The recovery window will start the server automatically. Keep it open while playing.';
 }
 form.onsubmit=async event=>{
  event.preventDefault();

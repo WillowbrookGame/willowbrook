@@ -56,7 +56,13 @@ export async function install({home,key,source,username,password}){
 
 function reserve(home){
  const lock=new DatabaseSync(join(home,'manager.sqlite'));
- try{lock.exec('BEGIN IMMEDIATE');}catch(e){lock.close();throw e;}
+ try{lock.exec('BEGIN IMMEDIATE');}catch(e){
+  lock.close();
+  if(e.code==='ERR_SQLITE_ERROR'&&e.errcode===5){
+   throw Object.assign(Error('This Willowbrook household is already in use.'),{code:'HOUSEHOLD_BUSY'});
+  }
+  throw e;
+ }
  return lock;
 }
 

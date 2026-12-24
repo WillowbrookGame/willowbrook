@@ -92,5 +92,20 @@ const existing=await stat(home).catch(e=>{if(e.code!=='ENOENT')throw e;});
 if(process.argv[2]==='--recover'){
  if(!existing)throw Error('No managed household found. Start Willowbrook first.');
  await setup(true);
-}else if(existing){await start();browse(desk);}
+}else if(existing){
+ try{await start();browse(desk);}
+ catch(e){
+  if(e.code!=='HOUSEHOLD_BUSY')throw e;
+  // Another launcher holds the household lock. Never take it over or start a second writer.
+  const health=await fetch(new URL('/health',desk),{redirect:'error',signal:AbortSignal.timeout(2500)})
+   .then(r=>r.ok?r.json():null).catch(()=>null);
+  if(health?.ok===true&&health.scope==='loopback'){
+   console.log('Willowbrook is already running. Opening the Parent Desk. Keep the original window open.');
+   browse(desk);
+  }else{
+   console.error('Another Willowbrook window is using this household. Wait for it to finish starting or updating, then try again.');
+   process.exitCode=1;
+  }
+ }
+}
 else await setup();

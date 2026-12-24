@@ -6,6 +6,5 @@ if exist "%~dp0node.exe" (
   node start.mjs
 )
 if errorlevel 1 (
-  echo Willowbrook could not start. Check that Node.js 24 is installed and the server is not already running.
   pause
 )

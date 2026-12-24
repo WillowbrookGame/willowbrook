@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,randomBytes} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
+import {execFile,execFileSync} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,rm,mkdir,cp,readdir,appendFile,copyFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {join,relative,dirname} from 'node:path';
+import {promisify} from 'node:util';
 import {tmpdir} from 'node:os';
 import {selectRuntime} from '../../game/network/browser/runtime_source.mjs';
 import {publish} from './publish.mjs';
@@ -81,7 +82,12 @@ try{
  await install({home,key,source,username:'family_owner',password:pass});
  await assert.rejects(install({home,key,source,username:'family_owner',password:pass}));
  app=await manage(options);
- await assert.rejects(manage(options));
+ await assert.rejects(manage(options),{code:'HOUSEHOLD_BUSY'});
+ const duplicate=await promisify(execFile)(process.execPath,[join(source,'start.mjs')],{
+  env:{...process.env,WILLOWBROOK_HOME:home,WILLOWBROOK_NO_BROWSER:'1',WILLOWBROOK_PORT:String(app.address.port),WILLOWBROOK_HTTPS_ORIGIN:''},
+  timeout:10000
+ });
+ assert(duplicate.stdout.includes('already running')&&duplicate.stdout.includes(url()+'/parent.html'));
  let owner=await login();
  const command=async operation=>{
   const r=await request('server-update',{operation},owner);
