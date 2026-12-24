@@ -20,6 +20,7 @@ This is the maintainers' shortlist, not a release schedule. Open a GitHub issue 
 - [x] Publish [private LAN HTTPS hosting instructions](deploy/DOCKER.md#optional-private-lan-https-for-a-second-device) and document backups and upgrades. Keep loopback-only hosting as the default. [PR #1](https://github.com/WillowbrookGame/willowbrook/pull/1)
 - [ ] Follow the published private LAN HTTPS recipe from start to finish with a real tablet. Consider a setup helper once the guide is proven.
 - [ ] Explore one-click cloud hosting: let families launch their own invite-only Willowbrook server so friends can join without opening ports on the home network. Start with DigitalOcean, then evaluate Linode and Vultr. Reuse the same portable install and verify backups and upgrades before pursuing listings.
+  - [ ] Future: give each family a stable HTTPS address on its own VPS and a private, one-time owner claim, without requiring DNS setup or SSH. Prove the buyer handoff and tablet join before pursuing a listing. [Issue #242](https://github.com/WillowbrookGame/willowbrook/issues/242)
 
 ## Contributor setup and releases
 
