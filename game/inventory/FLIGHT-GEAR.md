@@ -9,6 +9,9 @@ the browser relay owns the signed-in player's Stars and purchase history.
 The schools still track licenses locally per player and browser, so those
 licenses do not sync between devices. Their checkout attestation is not a
 multiplayer permission or a currency reward.
+In Town and on the Island, signed-in players can equip purchased gear even
+if this browser has no local training record. The schools still track lessons
+and licenses separately.
 
 Open the backpack with I, Xbox Y, or its HUD button. Equip the jetpack and
 hold Space, Xbox A, or Boost. Releasing thrust lets you descend; pulse it to
@@ -19,7 +22,8 @@ as collision where the wall shapes stopped below it. Own gear can be used
 outdoors in Town, on the Island, in Skyhill and at the Academy. Interior,
 vehicle and activity controls are kept separate. The pack follows the torso,
 and the legs release from the walking pose at takeoff. Both Island boats are
-walkable. Any ocean entry splashes and returns the pilot to solid shore.
+walkable. Falling into the water past Town's waterfront returns the pilot
+to the ferry approach with their gear still equipped.
 
 The schools loan gear to students. From the moment a license is awarded,
 only personally owned gear is usable for that school. Speak to its
