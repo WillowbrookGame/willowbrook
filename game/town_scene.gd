@@ -143,8 +143,14 @@ func _limit_town_details(scenery: Node3D) -> void:
 		# Draw the instanced grass once behind web sign-in. Its shader variants
 		# otherwise compile mid-stride when the camera crosses the 30 m limit.
 		if OS.has_feature("web") and not get_tree().has_meta("park_grass_warmed"):
+			# Include the side streets in the hidden first draw. Restore the
+			# player's normal view before the sign-in overlay can close.
+			var normal_fov := camera.fov
+			camera.fov = 135.0
 			await RenderingServer.frame_post_draw
-			if not is_inside_tree() or not is_instance_valid(tufts): return
+			if not is_inside_tree(): return
+			camera.fov = normal_fov
+			if not is_instance_valid(tufts): return
 			get_tree().set_meta("park_grass_warmed", true)
 		tufts.visibility_range_end = 30
 
