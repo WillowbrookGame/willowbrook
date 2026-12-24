@@ -23,14 +23,29 @@ try {
     navigator.getGamepads = () => [pad.connected ? pad : null];
     window.testPad = pad;
   });
-  await page.goto('http://127.0.0.1:'+app.address.port);
+  // Hold the pack so even a fast machine exercises the pre-download form.
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route('**/index.pck', async route => { await hold; await route.continue(); });
+  let connections = 0;
+  page.on('websocket', () => connections++);
+  await page.goto('http://127.0.0.1:'+app.address.port,{waitUntil:'domcontentloaded'});
   await page.locator('#signin-user').fill(account.username,{timeout:90000});
-  await page.locator('#signin-pass').fill(account.password);
-  const connected = page.waitForEvent('websocket');
+  await page.locator('#signin-pass').fill('cancel this attempt');
   await page.locator('#signin-submit').click();
+  assert.ok(await page.locator('#signin-submit').isDisabled());
+  await page.locator('#signin-cancel').click();
+  assert.equal(await page.locator('#signin-pass').inputValue(),'');
+  await page.locator('#signin-pass').fill(account.password);
+  const connected = page.waitForEvent('websocket',{timeout:90000});
+  await page.locator('#signin-submit').click();
+  assert.equal(connections,0);
+  release();
   const socket = await connected;
   const chat = page.locator('#family-chat-toggle');
   await chat.waitFor({state:'visible',timeout:90000});
+  assert.equal(connections,1);
+  assert.equal(await page.locator('#signin-pass').inputValue(),'');
 
   // Inspect the actual movement the game shares with other players.
   async function pose(moving) {

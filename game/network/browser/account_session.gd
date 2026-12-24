@@ -283,10 +283,12 @@ func _ready() -> void:
 func _resume_after_first_draw() -> void:
 	# The first WebGL draw can outlast the login timeout on a cold shader cache.
 	# Keep the returning-player screen up without opening a socket until it finishes.
-	if _read_token().is_empty(): return
-	_auto_resume_active = true
+	_auto_resume_active = not _read_token().is_empty()
 	await RenderingServer.frame_post_draw
-	_resume_if_possible()
+	if _auto_resume_active:
+		_resume_if_possible()
+	elif _html_gate != null:
+		_html_gate.firstDraw()
 
 func _resume_if_possible() -> void:
 	var token := _read_token()

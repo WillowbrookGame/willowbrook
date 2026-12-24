@@ -294,6 +294,28 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 	let preparingTown = false;
 	let gameReady = false;
 	let gateCallbacks = null;
+	let earlyForm = false;
+	let queued = false;
+	let drawn = false;
+
+	// Keep credentials in the existing form only. Do not open a socket while
+	// the first render can still block the browser past the login timeout.
+	function queueLogin(value) {
+		queued = value;
+		showPassword(false);
+		usernameInput.readOnly = passwordInput.readOnly = revealButton.disabled = submitButton.disabled = value;
+		cancelButton.hidden = !value;
+		signInForm.setAttribute('aria-busy', String(value));
+	}
+	function finishLoading() {
+		if (!gameReady || !drawn || !earlyForm || !gateCallbacks || !gateOpen) return;
+		earlyForm = false;
+		feedback.textContent = '';
+		if (queued) {
+			queueLogin(false);
+			signInForm.requestSubmit(submitButton);
+		}
+	}
 
 	function showGate() {
 		if (!gameReady) return;
@@ -441,6 +463,10 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 	})();
 
 	window.WillowbrookSignIn = {
+		firstDraw() {
+			drawn = true;
+			queueMicrotask(finishLoading);
+		},
 		bind(submit, resume, cancel) {
 			if ([submit,resume,cancel].some(cb => typeof cb !== 'function')) return false;
 			gateCallbacks = {submit,resume,cancel};
@@ -450,9 +476,11 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 			gateOpen = value === true;
 			preparingTown = gateOpen && preparing === true;
 			showGate();
+			if (gateOpen && earlyForm) queueMicrotask(finishLoading);
 		},
 		setStatus(message, busy, canResume, resuming) {
 			waitingForResume = resuming === true;
+			if (earlyForm && !waitingForResume && !busy) return;
 			queueMicrotask(showGate);
 			feedback.textContent = typeof message === 'string' ? message : '';
 			submitButton.disabled = busy === true;
@@ -463,6 +491,10 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 	};
 	signInForm.addEventListener('submit', event => {
 		event.preventDefault();
+		if (earlyForm) {
+			if (!queued && signInForm.reportValidity()) queueLogin(true);
+			return;
+		}
 		if (!gateOpen || !gameReady || !gateCallbacks || submitButton.disabled || !signInForm.reportValidity()) return;
 		const password = passwordInput.value;
 		passwordInput.value = '';
@@ -470,13 +502,19 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 		gateCallbacks.submit(usernameInput.value, password);
 	});
 	resumeButton.addEventListener('click', () => { if (gateOpen && !resumeButton.hidden) gateCallbacks?.resume(); });
-	cancelButton.addEventListener('click', () => { if (gateOpen && !cancelButton.hidden) gateCallbacks?.cancel(); });
+	cancelButton.addEventListener('click', () => {
+		if (queued) {
+			queueLogin(false);
+			passwordInput.value = '';
+			passwordInput.focus();
+		} else if (gateOpen && !cancelButton.hidden) gateCallbacks?.cancel();
+	});
 	signInForm.addEventListener('keydown', event => {
 		if (event.key === 'Enter' && !event.isComposing && event.target instanceof HTMLInputElement) {
 			event.preventDefault();
 			if (!event.repeat && !submitButton.disabled) signInForm.requestSubmit(submitButton);
 		}
-		if (event.key === 'Escape' && !cancelButton.hidden) { event.preventDefault();gateCallbacks?.cancel(); }
+		if (event.key === 'Escape' && !cancelButton.hidden) { event.preventDefault();cancelButton.click(); }
 	});
 
 
@@ -496,6 +534,7 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 			statusNotice.style.display = 'none';
 			retryButton.hidden = true;
 			showGate();
+			queueMicrotask(finishLoading);
 			return;
 		}
 		statusOverlay.style.visibility = 'visible';
@@ -519,6 +558,13 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 	}
 
 	function displayFailureNotice(err) {
+		if (earlyForm) {
+			earlyForm = false;
+			queueLogin(false);
+			signInForm.reset();
+			signInCard.hidden = true;
+			statusOverlay.classList.remove('is-signin');
+		}
 		console.error(err);
 		if (err instanceof Error) {
 			setStatusNotice(err.message);
@@ -576,6 +622,16 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 		}
 	} else {
 		setStatusMode('progress');
+		try { earlyForm = !sessionStorage.getItem('willowbrook-account-preview-session'); }
+		catch { earlyForm = true; }
+		if (earlyForm) {
+			statusOverlay.classList.add('is-signin');
+			signInCard.hidden = false;
+			canvas.inert = true;
+			loadingLabel.hidden = true;
+			statusProgress.style.display = 'none';
+			feedback.textContent = 'Loading Willowbrook…';
+		}
 		engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
@@ -584,6 +640,7 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 					const percent = Math.min(100, Math.floor(100 * current / total));
 					const text = percent === 100 ? 'Getting Town ready…' : 'Downloading Willowbrook · ' + percent + '%';
 					if (loadingLabel.textContent !== text) loadingLabel.textContent = text;
+					if (earlyForm && feedback.textContent !== text) feedback.textContent = text;
 				} else {
 					statusProgress.removeAttribute('value');
 					statusProgress.removeAttribute('max');
