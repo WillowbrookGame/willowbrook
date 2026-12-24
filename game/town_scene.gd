@@ -542,7 +542,9 @@ func bank_elevator_denied() -> void:
 	flight_deck.denied()
 
 func network_town_flight_pose() -> Dictionary:
-	return town_flight.sample() if town_flight != null else {}
+	var glide := town_flight.sample() if town_flight != null else {}
+	if not glide.is_empty(): return glide
+	return flight_gear.network_pose() if flight_gear != null else {}
 
 func _update_camera(delta := 0.0) -> void:
 	if town_flight != null and town_flight.active() and camera != null:

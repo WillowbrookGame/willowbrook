@@ -389,6 +389,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 			appearance.style = details.style
 		if (candidate == SKYHILL.ZONE or (candidate=="town" and not grounded)) and SKYHILL.valid_glide(details.get("glide")):
 			appearance.glide = details.glide
+		elif candidate == "town" and skate.is_empty() and (details.get("jetpack") == "worn" or (not grounded and details.get("jetpack") in ["boost","coast"])):
+			appearance.jetpack = details.jetpack
 		elif candidate == SKYHILL.ZONE and grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
 			appearance.rest = "sit"
 		row.appearance = appearance
@@ -549,6 +551,7 @@ func _process(delta: float) -> void:
 				var model := _player.get_node_or_null("ArenaAvatar")
 				if model != null:
 					details = {"character":model.get_meta("avatar_id"),"style":model.get_meta("style","-----"),"skate":details}
+					if sample.has("jetpack"): details.jetpack = sample.jetpack
 			if zone == "woods" and is_instance_valid(_bound) and _bound.has_method("carrying_paddle"):
 				details = {"woodsPaddle":_bound.carrying_paddle()}
 			if hosting:
@@ -598,6 +601,25 @@ func _presence_skate() -> Dictionary:
 func visitor_model(id: int) -> Node3D:
 	return _ghosts.get(id,{}).get("model")
 
+
+const PACK_ART := preload("res://game/jetpack/academy_art.gd")
+const AIR_LEGS := preload("res://game/jetpack/air_legs.gd")
+
+func _show_jetpack(view: Dictionary, state: String) -> bool:
+	if not view.has("pack"):
+		if state.is_empty(): return false
+		view.pack = PACK_ART.worn_pack(view.model)
+		view.legs = AIR_LEGS.new()
+		view.legs.bind(view.model)
+	view.pack.visible = not state.is_empty()
+	for nozzle in ["ExhaustL","ExhaustR"]:
+		view.pack.get_node(nozzle).visible = state == "boost"
+	var flying := state in ["boost","coast"]
+	if not flying and view.get("jet_flying",false):
+		view.legs.reset()
+		view.animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	view.jet_flying = flying
+	return flying
 
 func _draw_ghosts(delta: float) -> void:
 	if not is_instance_valid(_ghost_root) or not _ghost_root.is_inside_tree():
@@ -660,6 +682,10 @@ func _draw_ghosts(delta: float) -> void:
 		var active_kind: String = str(row.get("companionSpecies","")) if zone in ["town","beach","neighborhood"] and not row.get("vehicleSeat",false) and not riding and not town_gliding else ""
 		if active_kind not in PET_CATALOG.SPECIES: active_kind=""
 		var view: Dictionary = _ghosts[id]
+		var jet_flying := false
+		if zone == "town":
+			var show_pack: bool = not riding and not town_gliding and not row.get("vehicleSeat",false)
+			jet_flying = _show_jetpack(view, row.get("jetpack","") if show_pack else "")
 		if active_kind!=view.kind:
 			view.kind=active_kind
 			if is_instance_valid(view.companion): view.companion.queue_free()
@@ -709,12 +735,18 @@ func _draw_ghosts(delta: float) -> void:
 		else:
 			CAR_VISUAL.clear_rider(model)
 		var clip := "idle" if standing else ("sit" if sitting or row.get("vehicleSeat",false) else ("fall" if not row.grounded else ("walk" if row.moving else "idle")))
+		if jet_flying: clip = "idle"
 		clip = AVATAR_CATALOG.GROUND_MOTION.from_snapshot(model, animator, clip,
 			ghost.global_position - previous, delta, true)
 		if animator.current_animation != clip and animator.has_animation(clip):
 			animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-			animator.play(clip, 0.0 if standing else .1)
-		if is_instance_valid(car):
+			animator.play(clip, 0.0 if standing or jet_flying else .1)
+		if jet_flying:
+			animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			animator.advance(delta)
+			var velocity := (ghost.global_position - previous) / maxf(delta,.001)
+			view.legs.step(delta,model.global_basis.orthonormalized().inverse()*velocity)
+		elif is_instance_valid(car):
 			animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			animator.advance(delta)
 			CAR_VISUAL.fit_pose(model,row.carSeat=="driver")
