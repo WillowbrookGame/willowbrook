@@ -19,9 +19,10 @@ if [[ -e $conf/voice-host ]]; then
   [[ $(cat "$conf/voice-host") == "$voice" ]]
 else
   printf '%s\n' "$voice" > "$tmp/host"
-  install -m 600 "$tmp/host" "$conf/voice-host"
+  install -m 600 "$tmp/host" "$conf/voice-host.pending"
+  mv -T "$conf/voice-host.pending" "$conf/voice-host"
 fi
-if [[ -f $conf/voice.env ]] && curl -fsS --max-time 5 "https://$domain/voice-ready" 2>/dev/null | grep -qx 'Voice ready'; then
+if [[ -f $conf/voice.env ]] && systemctl is-active --quiet willowbrook-voice && curl -fsS --max-time 5 "https://$domain/voice-ready" 2>/dev/null | grep -qx 'Voice ready'; then
   echo 'Voice already enabled. Existing credentials preserved.'
   exit 0
 fi

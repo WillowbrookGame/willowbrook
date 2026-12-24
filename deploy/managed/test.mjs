@@ -26,6 +26,16 @@ const {WebSocket}=(await selectRuntime()).webSockets();
 const godot=process.env.TEST_GODOT_ZIP;
 if(godot)env.WILLOWBROOK_MANAGED_PAINTBALL='1';
 let app,ws,edge,relay,painted=false;
+async function assertWorker(folder,version){
+ if(!godot)return;
+ const {current}=JSON.parse(await readFile(join(folder,'active.json')));
+ assert.equal(current.version,version);
+ const expected=join(folder,'releases',current.sha256,'paintball-runtime','project');
+ const args=(await readFile('/proc/'+app.workerPid+'/cmdline','utf8')).split('\0');
+ assert.equal(args[args.indexOf('--path')+1],expected);
+ assert.equal((await readFile(join(expected,'BUILD-REVISION'),'utf8')).trim(),version.repeat(40));
+ console.log('PASS supervised worker matches active generation',version,current.sha256.slice(0,10));
+}
 async function release(version,broken=false){
  await writeFile(join(pkg,'BUILD-REVISION'),version.repeat(40));
  if(broken)await appendFile(join(pkg,'game/network/browser/server.mjs'),'\nthrow Error("broken candidate");\n');
@@ -125,6 +135,7 @@ try{
  assert.throws(init);
  if(godot)execFileSync(process.execPath,[join(source,'start.mjs'),'--check-vps']);
  app=await manage({home:vps,port:0,verifyOnStart:true,env:godot?{WILLOWBROOK_MANAGED_PAINTBALL:'1'}:{}});
+ await assertWorker(vps,'1');
  await login();
  assert.equal(await (await fetch(url()+'/ready')).text(),'Willowbrook ready');
  await app.close();app=null;
@@ -194,10 +205,12 @@ try{
  assert.equal(app.status().version,'1');
  assert.match(app.status().message,/voice media.*restored and verified/);
  assert.equal(calls,failAt+1);
+ await assertWorker(home,'1');
  assert.equal(await play(),balance);
  ws.close();await once(ws,'close');
  owner=await login();
  await command('install');assert.equal(app.status().version,'2');
+ await assertWorker(home,'2');
  owner=await login();
  const roster=async()=> (await request('state',undefined,owner)).data.players;
  assert.equal((await roster())[0].voiceEnabled,true);
@@ -205,6 +218,7 @@ try{
  ws.close();await once(ws,'close');
  assert.equal((await request('create-player',{nickname:'later',avatar:'male-a',password:pass},owner)).status,200);
  await command('restore');assert.equal(app.status().version,'1');
+ await assertWorker(home,'1');
  assert.equal(await play(),balance);
  ws.close();await once(ws,'close');
  owner=await login();
@@ -213,6 +227,7 @@ try{
  await command('check');await command('install');
  assert.equal(app.status().version,'1');
  await app.close();app=await manage(options);
+ await assertWorker(home,'1');
  owner=await login();
  assert.equal((await roster()).length,2);
  assert.equal((await roster()).find(p=>p.id===id).voiceEnabled,true);
@@ -258,6 +273,17 @@ try{
  assert.equal(await play(),balance);
  ws.close();await once(ws,'close');await app.close();app=null;
  console.log('PASS migration locks, rejected bad voice, original intact, owner, wallet and player voice');
+ // A voice outage on cold boot only degrades a same-host opt-in.
+ failAt=calls+1;
+ await assert.rejects(manage({...options,verifyOnStart:true}),{check:'voice media'});
+ failAt=calls+1;
+ app=await manage({...options,verifyOnStart:true,env:{...env,WILLOWBROOK_VPS_RELAY:'1'}});
+ assert.match(app.status().message,/Local voice failed/);
+ assert.equal((await fetch(url()+'/ready')).status,200);
+ assert.equal((await fetch(url()+'/voice-ready')).status,503);
+ await login('parent');
+ await app.close();app=null;
+ console.log('PASS local relay startup failure leaves game available, external configuration fails closed');
  edge=await testEdge(root,port);
  app=await manage({...options,env:{...env,WILLOWBROOK_VOICE_URL:'wss://voice.example.test'},port,origin:edge.origin,source:copy.source,verifyOnStart:true});
  const account=await request('login',{username:'family_owner',password:replacement});

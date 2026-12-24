@@ -9,7 +9,7 @@ fail(){ echo "$*" >&2; exit 1; }
 [[ $ID == ubuntu && $VERSION_ID == 24.04 && $EUID == 0 && $(uname -m) == x86_64 && -d /run/systemd/system ]] || fail 'Use a fresh Ubuntu 24.04 x64 VPS with systemd.'
 domain=$1
 shift
-voice='' dry=0 retry=0
+voice='' dry=0 retry=0 skipped=0
 while (($#)); do
   case "$1" in
     --voice) [[ $# -gt 1 && -z $voice ]] || fail 'Specify one voice hostname.'; voice=$2; shift ;;
@@ -39,7 +39,8 @@ import {resolve4,resolve6} from 'node:dns/promises';
 import {networkInterfaces} from 'node:os';
 const host=process.argv[2];
 const v4=await resolve4(host),v6=await resolve6(host).catch(e=>{if(e.code!=='ENODATA')throw e;return [];});
-if(v4.length!==1||v6.length||!Object.values(networkInterfaces()).flat().some(i=>i.address===v4[0]&&!i.internal))
+const privateIp=/^(0|10|127|169\.254|172\.(1[6-9]|2\d|3[01])|192\.168|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./;
+if(v4.length!==1||v6.length||privateIp.test(v4[0])||!Object.values(networkInterfaces()).flat().some(i=>i.address===v4[0]&&!i.internal))
  throw Error('Use one direct A record on this VPS and no AAAA record for '+host);
 console.log(v4[0]);
 JS
@@ -51,7 +52,7 @@ if [[ -e $conf ]]; then
   if [[ -e $conf/voice-host && -n $voice ]]; then
     [[ $(cat "$conf/voice-host") == "$voice" ]] || fail 'Retry with the original voice hostname.'
   fi
-  if [[ -e $family && ! -f $family/active.json ]]; then fail 'Incomplete household. Preserve the folder and recover from backup.'; fi
+  if [[ ( -e $family || -f $conf/initialized ) && ! -f $family/active.json ]]; then fail 'Incomplete household. Preserve the folder and recover from backup.'; fi
 else
   for path in "$app" "$state" /etc/caddy /opt/willowbrook /etc/nginx /etc/apache2; do
     [[ ! -e $path && ! -L $path ]] || fail "Existing $path detected. Use a fresh VPS or migrate."
@@ -60,17 +61,20 @@ else
     if systemctl cat "$service.service" >/dev/null 2>&1; then fail "Existing $service service detected."; fi
   done
   if id willowbrook >/dev/null 2>&1 || command -v caddy >/dev/null; then fail 'Existing Willowbrook or Caddy detected.'; fi
-  [[ -z $(ss -Hlt 'sport = :80 or sport = :443 or sport = :24863') ]] || fail 'TCP 80, 443 or 24863 is already in use.'
+  listeners=$(ss -Hlt 'sport = :80 or sport = :443 or sport = :24863 or sport = :2019')
+  [[ -z $listeners ]] || fail 'TCP 80, 443, 2019 or 24863 is already in use.'
 fi
 echo "Game $domain -> $ip. Allow public TCP 80/443 for certificates, HTTPS and WSS. Keep TCP 24863 private."
 if [[ -n $voice ]]; then
   echo "Voice $voice needs HTTPS/WSS on 443, direct UDP 7882 and TCP 7881. Keep TCP 7880 private. No TURN."
   if ! voiceip=$(address "$voice") || [[ $voiceip != "$ip" ]]; then
     echo 'Voice DNS must match the game IPv4. Continuing without new voice setup.' >&2
+    skipped=1
     voice=''
     if ((dry)); then exit 1; fi
   elif ! systemctl is-active --quiet willowbrook-voice && [[ -n $(ss -Hlt 'sport = :7880 or sport = :7881')$(ss -Hlu 'sport = :7882') ]]; then
     echo 'Voice ports are occupied. Continuing without new voice setup.' >&2
+    skipped=1
     voice=''
     if ((dry)); then exit 1; fi
   fi
@@ -89,8 +93,11 @@ if [[ ! -e $family ]]; then
   unset again
 fi
 if [[ ! -e $conf ]]; then
-  mkdir -m 755 "$conf"
-  printf '%s %s\n' "$domain" "$bundle" > "$conf/install"
+  initial=$(mktemp -d /etc/willowbrook-managed.XXXXXXXX)
+  printf '%s %s\n' "$domain" "$bundle" > "$initial/install"
+  chmod 755 "$initial"
+  mv -T --no-clobber "$initial" "$conf"
+  [[ ! -e $initial ]] || fail 'Concurrent setup detected.'
 fi
 trap 'echo "Installation interrupted. Fix the reported problem and rerun the same command with --retry." >&2' ERR
 if [[ ! -f $conf/packages ]]; then
@@ -116,6 +123,7 @@ if [[ ! -e $family ]]; then
   printf '%s\n' "$password" | runuser -u willowbrook -- env WILLOWBROOK_HOME="$family" "$app/node" "$app/start.mjs" --init-owner
   unset password
 fi
+touch "$conf/initialized"
 # Only write new files. Refuse drift instead of replacing operator edits.
 managed_file(){
   local tmp
@@ -202,6 +210,7 @@ ready(){
 }
 ready || fail 'Game verification failed. Check DNS, firewall and journalctl -u willowbrook-edge -u willowbrook then use --retry.'
 echo "Parent Desk https://$domain/parent.html (family_owner). Player link https://$domain/"
+if ((skipped)); then fail 'The game is ready. Fix the voice preflight error and rerun the same command with --retry.'; fi
 if [[ -n $voice ]]; then
   bash "$app/relay.sh" "$voice" "$ip" "$domain" || {
     echo 'Optional voice setup failed. Fix the reported issue and repeat with --retry. Game credentials are unchanged.' >&2

@@ -28,7 +28,7 @@ async function testRoom(){
    let receiving=0;
    for(const pc of pcs){
     const stats=await pc.getStats();
-    if([...stats.values()].some(s=>s.type==='inbound-rtp'&&s.kind==='audio'&&s.packetsReceived>5))receiving++;
+    if([...stats.values()].some(s=>s.type==='inbound-rtp'&&s.kind==='audio'&&s.packetsReceived>5&&s.bytesReceived>0))receiving++;
    }
    if(receiving>=2){await result(true);return;}
    await new Promise(r=>setTimeout(r,400));

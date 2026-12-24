@@ -124,6 +124,7 @@ export async function verifyService({root,home,origin,app,controls,voiceConfig,e
    await media({root,temp,credentials,env});
   }
   assert(peers.every(ws=>ws.readyState===1));
+  app.mediaVerified=!!voice;
  }catch{
   throw Object.assign(Error('Connection check failed during '+phase),{check:phase});
  }finally{

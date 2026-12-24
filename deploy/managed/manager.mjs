@@ -120,7 +120,7 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
  const verify=(s,instance)=>verifyService({root:pkg(s.current),home,origin,app:instance,controls,voiceConfig:instance.voiceConfig,env,media});
  const controls={
   get maintenance(){return maintenance;},
-  get voiceReady(){return !maintenance&&!!policy&&!degraded;},
+  get voiceReady(){return !maintenance&&app?.mediaVerified===true;},
   status:()=>({version:state.current.version,available:offer?.version,notes:offer?.notes,previous:state.previous?.version,
    players:app.connections(),busy,message,checked}),
   request(op){
@@ -137,7 +137,8 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
      if(Number(next.version)>=state.highest&&Number(next.version)>Number(state.current.version))offer=next;
      message=offer?'Version '+offer.version+' is available.':'You’re up to date.';
     }else{
-     if(bundled&&target.paintball!==target.revision)throw Object.assign(Error('Missing qualified worker'),{check:'Paintball package'});
+     if((bundled||env.WILLOWBROOK_PAINTBALL_PROJECT)&&target.paintball!==target.revision)
+      throw Object.assign(Error('Missing qualified worker'),{check:'Paintball package'});
      if(op==='install')await stage(home,target,source);
      else await verifyTree(pkg(target),target);
      message='Checking player sign-in and voice before restarting…';
@@ -167,21 +168,28 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
    await access(policy);
   }
   if(bundled)assert.equal(s.current.paintball,s.current.revision,'This release has no verified Paintball worker');
-  const {exe,project}=bundled?await packagedWorker(root,s.current.revision):
+  const qualified=bundled||!!(env.WILLOWBROOK_PAINTBALL_PROJECT&&s.current.paintball===s.current.revision);
+  const {exe,project}=qualified?await packagedWorker(root,s.current.revision):
    {exe:env.WILLOWBROOK_PAINTBALL_EXE,project:env.WILLOWBROOK_PAINTBALL_PROJECT};
   if(exe||project){
    assert(exe&&project&&isAbsolute(exe)&&isAbsolute(project),'Specify absolute worker and project paths');
    await access(exe);await access(join(project,'project.godot'));
+   if(!qualified)assert.equal((await readFile(join(project,'BUILD-REVISION'),'utf8')).trim(),s.current.revision,'Mismatched legacy worker');
   }
   const instance=await startLocalServer({port,accountsDir:dir,webRoot:join(root,'web-export'),parentDeskFile:join(dir,marker),
    enablePaintballLobbyTransport:!!exe,paintballWorker:exe?{exe,project}:null,
-   onWorkerLost:()=>{if(bundled&&!maintenance){console.error('Paintball worker lost. Restarting the managed server.');process.exitCode=1;void instance.close();}},
+   onWorkerLost:()=>{
+    if(qualified&&!maintenance){
+     console.error('Paintball worker lost. Restarting the managed server.');
+     maintenance=true;process.exitCode=1;void instance.close();
+    }
+   },
    enableWeather:true,enableHomeVisits:true,enableHideSeek:true,enableNeighborhoods:env.WILLOWBROOK_NEIGHBORHOODS==='1',
    privateHttpsOrigin:origin,voiceConfig,chatEnabled:env.WILLOWBROOK_CHAT==='1',updates:controls});
   try{
    assert.equal(typeof instance.connections,'function');
    if(exe)assert(instance.paintballWorkerPid,'Paintball worker unavailable');
-   if(bundled)await checkRounds(instance.worker);
+   if(exe)await checkRounds(instance.worker);
    await health(instance.address.port,origin);
    instance.voiceConfig=voiceConfig;
    return instance;
@@ -199,7 +207,7 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
    await cp(saves(old),saves(next),{recursive:true,force:false,errorOnExist:true});
    candidate=await boot(next);
    await verify(next,candidate);
-   if(bundled)assert(candidate.worker.healthy(),'Paintball worker unavailable');
+   if(candidate.worker)assert(candidate.worker.healthy(),'Paintball worker unavailable');
    // Reject migrations that silently discard or rewrite existing family data.
    assert(isDeepStrictEqual(await json(join(saves(next),wallet)),latest),'Candidate changed household data');
    assert.deepEqual(await voiceStamp(),before);
@@ -211,6 +219,7 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
     if(candidate)await candidate.close();
     app=await boot(old);
     await verify(old,app);
+    if(app.worker)assert(app.worker.healthy(),'Recovered Paintball worker unavailable');
     e.restored=true;
    }catch{
     e.recoveryFailed=true;
@@ -244,13 +253,13 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
    app=await boot(state);
    await verify(state,app);
   }
-  if(bundled)assert(app.worker.healthy(),'Paintball worker unavailable');
+  if(app.worker)assert(app.worker.healthy(),'Paintball worker unavailable');
   if(migration){
    assert(isDeepStrictEqual(await json(join(saves(state),wallet)),migration.snapshot),'Migration changed household data');
    await commit(home,state);
   }
   maintenance=Boolean(migration);
  }catch(e){if(app)await app.close();lock.close();throw e;}
- return {get address(){return app.address;},status:controls.status,idle:()=>job,
+ return {get address(){return app.address;},get workerPid(){return app.paintballWorkerPid;},status:controls.status,idle:()=>job,
   async close(){await job;maintenance=true;await app.close();lock.close();}};
 }
