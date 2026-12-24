@@ -3,7 +3,6 @@ extends Node3D
 const SHAPE := preload("res://game/park/mow_mask.gd")
 const MOWER := preload("res://game/park/mowing_art/willow-mower.glb")
 const TURF := preload("res://game/park/mowing_art/turf.gdshader")
-const TUFTS := preload("res://game/park/mowing_art/tufts.gdshader")
 const BAY := Vector3(16,.115,-17.55)
 const START := Vector3(16,.06,-16.36)
 const DECK_RADIUS := .54
@@ -120,10 +119,8 @@ func _install_grass() -> void:
 	tufts.name="ParkGrassTufts"
 	tufts.multimesh=batch
 	tufts.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var grass := ShaderMaterial.new()
-	grass.shader=TUFTS
-	grass.set_shader_parameter("cut_mask",terrain.mask)
-	grass.set_shader_parameter("map_bounds",bounds)
+	var grass := shader.duplicate() as ShaderMaterial
+	grass.set_shader_parameter("tufts",true)
 	tufts.material_override=grass
 	add_child(tufts)
 

@@ -535,6 +535,9 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 		displayFailureNotice('Willowbrook could not load the game engine. Check your connection and try again.');
 		return;
 	}
+	const lite = new URLSearchParams(location.search).get('lite');
+	window.willowbrookLite = lite === '1' || (lite !== '0' &&
+		(navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4));
 	const engine = new Engine(GODOT_CONFIG);
 	const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
@@ -578,6 +581,9 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
 					statusProgress.max = total;
+					const percent = Math.min(100, Math.floor(100 * current / total));
+					const text = percent === 100 ? 'Getting Town ready…' : 'Downloading Willowbrook · ' + percent + '%';
+					if (loadingLabel.textContent !== text) loadingLabel.textContent = text;
 				} else {
 					statusProgress.removeAttribute('value');
 					statusProgress.removeAttribute('max');

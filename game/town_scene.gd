@@ -35,6 +35,7 @@ var park_benches: PARK_BENCHES
 var paintball_lobby_view: Node
 const NEIGHBORHOOD_PICKER := preload("res://game/home/neighborhood/neighborhood_picker.gd")
 var _neighborhood_picker: Control
+var lite_graphics := false
 
 
 func _sync_town_home_exteriors() -> void:
@@ -57,6 +58,9 @@ func _sync_town_home_exteriors() -> void:
 
 func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 	TOWN_WEATHER.dress_sky(env, sun)
+	lite_graphics = OS.has_feature("web") and JavaScriptBridge.eval("window.willowbrookLite === true",true)
+	if lite_graphics:
+		sun.shadow_enabled = false
 	door_position = TOWN_LAYOUT.ARENA_DOOR
 	var town := $TownLayout
 	var museum := MUSEUM.new()

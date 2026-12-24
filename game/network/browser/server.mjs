@@ -27,6 +27,8 @@ import {createSkateProgress} from './skate_progress.mjs';
 import {normalizedHousePaint} from './standalone-runtime/public/house-paint.js';
 import {createPreviewPets} from './pet_progress_preview.mjs';
 import {createServer} from 'node:http';
+import {pipeline} from 'node:stream/promises';
+import {createGzip} from 'node:zlib';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve,join,extname,sep} from 'node:path';
@@ -177,6 +179,10 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(!filename.startsWith(site+sep)){fail();return;}
    const info=await stat(filename);
    if(!info.isFile()){fail();return;}
+   if(path==='/index.wasm'||path==='/index.pck'){
+    await serveGameFile(req,res,filename,info,MIME[extname(path)]);
+    return;
+   }
    res.writeHead(200,{'content-type':MIME[extname(filename).toLowerCase()]||'application/octet-stream','content-length':info.size,'x-content-type-options':'nosniff','cache-control':'no-store'});
    if(req.method==='HEAD'){res.end();return;}
    createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
@@ -776,4 +782,28 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const voiceConfig=voiceConfigFromEnv(voiceFile);
  const local=await startLocalServer({voiceConfig,source,port,maxConnections,enablePaintballLobbyTransport,paintballWorker,privateHttpsOrigin:httpsOrigins[0]??null,origins:option('--origin'),webRoot:option('--web-root')[0],accountsDir,seedAccounts,chatEnabled:process.argv.includes('--enable-family-chat'),enableWeather:process.argv.includes('--enable-town-weather'),enableHomeVisits:process.argv.includes('--enable-home-visits'),enableNeighborhoods:process.argv.includes('--enable-neighborhoods'),parentDeskFile:option('--parent-desk-file')[0]??null,log:data=>console.log(JSON.stringify(data))});
  process.on('SIGINT',async()=>{await local.close();process.exit();});
+}
+
+// Only public Godot binaries can be reused. Always revalidate after a deploy or rollback.
+async function serveGameFile(req,res,filename,info,type){
+ const tag='W/"'+[info.size,info.mtimeMs,info.ctimeMs,info.ino].join('-')+'"';
+ const headers={'cache-control':'private, no-cache',etag:tag,vary:'Accept-Encoding'};
+ if(req.headers['if-none-match']?.split(',').some(value=>value.trim()===tag)){
+  res.writeHead(304,headers).end();
+  return;
+ }
+ const gzip=req.headers['accept-encoding']?.split(',').some(value=>{
+  const match=/^gzip(?:\s*;\s*q=([01](?:\.\d{0,3})?))?$/i.exec(value.trim());
+  return match&&Number(match[1]??1)>0;
+ });
+ headers['content-type']=type;
+ headers['x-content-type-options']='nosniff';
+ if(gzip)headers['content-encoding']='gzip';
+ else headers['content-length']=info.size;
+ res.writeHead(200,headers);
+ if(req.method==='HEAD'){res.end();return;}
+ // Stream with backpressure so slow downloads don't buffer a whole pack.
+ const file=createReadStream(filename);
+ if(gzip)await pipeline(file,createGzip({level:3}),res);
+ else await pipeline(file,res);
 }

@@ -28,11 +28,14 @@ func install(town: Node3D, scenery: Node3D) -> void:
 	_sky_paint = _paint.duplicate()
 	_sky_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_sky_paint.disable_fog = true
-	_balloon_paint = _paint.duplicate()
-	_balloon_paint.disable_fog = true
-	_balloon_paint.emission_enabled = true
-	_balloon_paint.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	_balloon_paint.emission = Color(.22, .22, .22)
+	if town.lite_graphics:
+		_balloon_paint = _sky_paint
+	else:
+		_balloon_paint = _paint.duplicate()
+		_balloon_paint.disable_fog = true
+		_balloon_paint.emission_enabled = true
+		_balloon_paint.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		_balloon_paint.emission = Color(.22, .22, .22)
 	_landscape(scenery)
 	_skyline()
 	# Leave room for a car's outer corner to swing past the arcade intersection.

@@ -36,6 +36,7 @@ theme/custom="res://game/menu_style.tres"
 
 [rendering]
 
+shading/overrides/force_vertex_shading.web=true
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
