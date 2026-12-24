@@ -10,6 +10,20 @@ Use the managed installer for a **new** family server. It is a separate preview 
 
 The default address is [Parent Desk](http://127.0.0.1:24863/parent.html) on the host computer. Other devices require a configured private HTTPS edge. The installer does not open firewall ports or provide a voice relay.
 
+## One-command Linux setup
+
+After downloading the Linux x64 installer, run this in its folder as a regular user on a glibc-based Linux system with Bash, tar and sha256sum.
+
+```bash
+bash Willowbrook-Linux-x64.run
+```
+
+This checks the embedded archive, installs the launcher and bundled Node runtime in `~/.local/share/willowbrook-server`, and starts setup. On a headless server the console shows a private setup link. When connected over SSH, follow the displayed port-forwarding example on your own computer. Keep the server process running. Start it again with `~/.local/share/willowbrook-server/start.sh`. The installer does not overwrite a previous installation.
+
+## Forgotten owner password
+
+Close the running server. On the host, open **Recover Owner Password.cmd** or run `~/.local/share/willowbrook-server/start.sh --recover`. The local recovery page expires after ten minutes. Enter the new password twice and sign in as **family_owner**. Recovery verifies a separate copy of the household before activating it and restarting. The sign-in page provides instructions only. Keep host account access private.
+
 ## Updating
 
 Sign in as **family_owner**. The Server updates card checks for a signed release. When everyone has left, click **Update**. Keep the tab open and sign in again after the restart. If anyone joins during the download, the server waits for a new click.
@@ -36,6 +50,6 @@ Use a protected Ed25519 signing key stored outside all release folders. Keep usi
 
 1. Build a clean `deploy/make-release.ps1` archive from the release commit with `-RequireFamilyVoice` and its verified SDK and media test arguments. This includes the browser SDK even on servers where voice is disabled.
 2. Set `WILLOWBROOK_SIGNING_KEY` to the private PEM path. Run `node deploy/managed/publish.mjs game.tar.gz 1 signed "Release notes"`. Use a new output folder and an increasing integer version on every release.
-3. On each target OS, use the matching official Node 24 runtime and license. Run `node deploy/managed/bundle.mjs signed /path/to/node/LICENSE Willowbrook-Windows-x64.zip` on Windows or change the output name to `Willowbrook-Linux-x64.tar.gz` on Linux. The bundle includes the current Node executable, its license, the launcher, the signed game and the public key.
+3. On each target OS, use the matching official Node 24 runtime and license. Run `node deploy/managed/bundle.mjs signed /path/to/node/LICENSE Willowbrook-Windows-x64.zip` on Windows or change the output name to `Willowbrook-Linux-x64.run` on Linux x64. To cross-package Linux, supply the verified Linux Node executable as the fourth argument with its matching license. The bundle includes Node, its license, the launcher, the signed game and the public key.
 4. Publish the platform installers plus the exact files `willowbrook-family.json` and `willowbrook-family.tar.gz` from the signed folder on the latest stable GitHub release of WillowbrookGame/willowbrook. Until these assets are published, online updates are unavailable. Release checks contact GitHub from the server without including account or save data.
 5. For isolated rehearsals, set the launcher environment variable `WILLOWBROOK_UPDATE_FOLDER` to a local signed folder. The same signature and content checks apply. Run `node deploy/managed/test.mjs` from a checkout for the disposable upgrade and rollback suite.

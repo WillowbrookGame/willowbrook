@@ -5,7 +5,8 @@ body{margin:0;min-height:100dvh;padding:clamp(10px,4vw,36px);isolation:isolate}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:#2089de url(./welcome/town.webp) center/cover no-repeat}
 h1,h2,h3,button,.eyebrow{font-family:Fredoka,system-ui,sans-serif}
 body h1{color:#114d43;font-weight:650}
-@media(max-width:600px){body{padding-top:clamp(72px,15svh,140px)}}
+@media(min-width:960px){body main{width:min(620px,53vw);margin-right:1vw}body::before{background-position:35% center}}
+@media(max-width:600px){body{padding-top:min(43vw,24svh)}body::before{background:linear-gradient(transparent 38vw,#b7d992 58vw),url(./welcome/town.webp) center top/100% auto no-repeat,#b7d992}}
 main{width:min(100%,720px);margin:auto;border:2px solid #c79366;border-radius:22px;padding:clamp(14px,4vw,30px);background:#fff6df;box-shadow:0 12px 44px #24413755}
 header{display:grid;gap:.2rem;border-bottom:1px solid #ddd0a9;padding-bottom:.6rem}
 .home{justify-self:start;margin-bottom:.5rem;color:#235d4b;font-weight:700}
