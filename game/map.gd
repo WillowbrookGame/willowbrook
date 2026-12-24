@@ -46,7 +46,7 @@ var room_plot := -1
 var guest_variant := ""
 var guest_decor: Array = []
 var guest_pet_species: Array = []
-var _last_guest_scene := 0
+var _guest_scene_deadline := 0
 var home_locked: Variant = null
 var room: Node3D
 var town_progress: Node3D
@@ -132,7 +132,8 @@ func _ready() -> void:
 		get_tree().remove_meta("room_plot")
 		guest_variant=str(get_tree().get_meta("room_guest_variant",""))
 		get_tree().remove_meta("room_guest_variant")
-		_last_guest_scene=Time.get_ticks_msec()
+		# Allow the server's 5.5s entry window plus a round trip for the first snapshot.
+		_guest_scene_deadline = Time.get_ticks_msec() + 6000
 	var sky := WorldEnvironment.new()
 	sky.environment = Environment.new()
 	sky.environment.background_mode = Environment.BG_COLOR
@@ -562,8 +563,9 @@ func _physics_process(delta: float) -> void:
 	var look_motion := (_touches.look_motion + controller_look).limit_length()
 	if not _world_input_blocked() and not look_motion.is_zero_approx():
 		_turn_arena_view(look_motion*Vector2(TOUCH_YAW_RATE,TOUCH_PITCH_RATE),delta)
-	if not guest_variant.is_empty() and not changing and Time.get_ticks_msec()-_last_guest_scene>3500:
+	if not guest_variant.is_empty() and not changing and Time.get_ticks_msec() > _guest_scene_deadline:
 		visit_ejected()
+		return
 	if room_seated and not _world_input_blocked() and room != null and room.has_method("leave_rest_for_motion"):
 		var direction := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		if direction.length_squared() > .1 or player.analog_motion().length_squared() > .1 or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D):
@@ -1496,7 +1498,7 @@ func apply_home_scene(scene: Dictionary) -> void:
 	if room_id!="home" or room==null: return
 	if not guest_variant.is_empty():
 		if scene.owner or scene.variant!=guest_variant: return
-		_last_guest_scene=Time.get_ticks_msec()
+		_guest_scene_deadline = Time.get_ticks_msec() + 3500
 		if room.has_method("guest_walls"): room.guest_walls(scene.get("walls",[]))
 		if scene.decor!=guest_decor:
 			guest_decor=scene.decor

@@ -137,6 +137,9 @@ func leave_home(map: Node3D, door: Vector3) -> bool:
 			player.velocity = Vector3.ZERO
 			player.held["down"] = true
 			for frame in range(75):
+				# Keep the simulated visit active during the 225-frame doorway walk.
+				if frame == 0:
+					map.apply_home_scene({"owner":false,"variant":map.guest_variant,"decor":map.guest_decor})
 				await physics_frame
 				if player.position.y < -.2:
 					player.held.clear()
