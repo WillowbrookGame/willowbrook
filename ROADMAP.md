@@ -39,6 +39,10 @@ This is the maintainers' shortlist, not a release schedule. Open a GitHub issue 
 - [ ] Convert the beach wave loop to Ogg, preserve asset credits, check the loop in-browser, and measure the difference in the exported pack and browser download. [Issue #13](https://github.com/WillowbrookGame/willowbrook/issues/13)
 - [ ] Measure proxy compression and duplicate binary assets after the above work. Change them only if measured savings are worthwhile, and keep license notices and Godot resources intact.
 
+## Parent Desk
+
+- [ ] Future: show parents daily playtime, a 30-day total, and Last played for players they manage. Keep the history on the family’s server and expire it after 30 days. [Issue #244](https://github.com/WillowbrookGame/willowbrook/issues/244)
+
 ## Maintenance checklist
 
 - [ ] **Parent Desk framing and CSP:** Prevent other sites from embedding the Parent Desk and restrict what it can load. Verify Parent Desk sign-in and invitations over HTTPS, and smoke-test the game and embedded arcade separately so their browser requirements are not accidentally blocked.
