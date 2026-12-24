@@ -5,7 +5,7 @@
   "description": "Explore town and play together on this Willowbrook server. Internet connection required.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#2089de",
   "theme_color": "#174743",
   "icons": [

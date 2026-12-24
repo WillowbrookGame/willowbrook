@@ -30,6 +30,7 @@ try{
  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
  const manifest=await cdp.send('Page.getAppManifest');
  assert.deepEqual(manifest.errors,[]);
+ assert.equal(JSON.parse(manifest.data).display,'fullscreen');
  assert.equal(new URL(JSON.parse(manifest.data).start_url,manifest.url).href,origin+'/');
  assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors,[]);
  const stored=()=>page.evaluate(async()=>{

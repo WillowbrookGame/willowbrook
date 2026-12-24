@@ -1304,6 +1304,10 @@ func _build_menu(hud: CanvasLayer) -> void:
 	scope.text = "Garden and job stars are saved. Fishing catches and sales are saved."
 	scope.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	menu.add_child(scope)
+	if OS.has_feature("web"):
+		var fullscreen := JavaScriptBridge.get_interface("WillowbrookFullscreen")
+		if fullscreen != null:
+			_add_button(menu,"Toggle fullscreen",func(): fullscreen.toggle())
 	_add_button(menu,"Sign out",_sign_out)
 	_add_button(menu,"Close",func(): _toggle_menu(false))
 	_refresh_menu()

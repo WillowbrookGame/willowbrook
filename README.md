@@ -107,6 +107,11 @@ screen when offered, or use the browser's install menu. On Windows, Edge also
 supports installation. No Play Store account is needed. Managed devices can
 restrict installation. You can still play in the browser.
 
+The installed game requests fullscreen at launch. If it opens in a window,
+choose **Multiplayer (M) → Toggle fullscreen** to enter or leave fullscreen
+where the browser allows it. The button is hidden when the operating system
+already controls fullscreen. Chat and voice stay inside the game window.
+
 Each server hosts its own app. To play on another server, open its address
 and install from there. The installed sign-in screen shows the server host.
 Accounts, saves and voice access stay with that server. Only enter credentials
