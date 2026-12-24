@@ -54,13 +54,17 @@ if [[ -e $conf ]]; then
   fi
   if [[ ( -e $family || -f $conf/initialized ) && ! -f $family/active.json ]]; then fail 'Incomplete household. Preserve the folder and recover from backup.'; fi
 else
-  for path in "$app" "$state" /etc/caddy /opt/willowbrook /etc/nginx /etc/apache2; do
+  # Ubuntu's javascript-common package installs a shared Apache snippet
+  # even on machines without an Apache server or a configured site.
+  for path in "$app" "$state" /etc/caddy /opt/willowbrook /etc/nginx /etc/apache2/apache2.conf /etc/apache2/sites-available /etc/apache2/sites-enabled; do
     [[ ! -e $path && ! -L $path ]] || fail "Existing $path detected. Use a fresh VPS or migrate."
   done
-  for service in willowbrook willowbrook-edge willowbrook-voice caddy; do
+  for service in willowbrook willowbrook-edge willowbrook-voice caddy apache2 nginx; do
     if systemctl cat "$service.service" >/dev/null 2>&1; then fail "Existing $service service detected."; fi
   done
-  if id willowbrook >/dev/null 2>&1 || command -v caddy >/dev/null; then fail 'Existing Willowbrook or Caddy detected.'; fi
+  if id willowbrook >/dev/null 2>&1 || command -v caddy >/dev/null || command -v apache2 >/dev/null || command -v nginx >/dev/null; then
+    fail 'Existing Willowbrook or web server detected.'
+  fi
   listeners=$(ss -Hlt 'sport = :80 or sport = :443 or sport = :24863 or sport = :2019')
   [[ -z $listeners ]] || fail 'TCP 80, 443, 2019 or 24863 is already in use.'
 fi
