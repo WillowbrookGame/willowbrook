@@ -44,7 +44,8 @@ assert.deepEqual(shop.snapshot(second),[]);
 assert.match(shop.purchase({...p,profile:second},order('hang_glider',true,false),now).error,/60 stars/);
 const previewDir=mkdtempSync(join(tmpdir(),'willowbrook-flight-wire-'));
 const seed={username:'wire_pilot',password:'wire-fixture-only'};
-const first=await startLocalServer({port:0,accountsDir:previewDir,seedAccounts:[seed]});
+const spectator={username:'wire_guest',password:'observer-fixture-only'};
+const first=await startLocalServer({port:0,accountsDir:previewDir,seedAccounts:[seed,spectator]});
 await first.close();
 const previewWallet=makeStore(join(previewDir,'preview-accounts-v1.json'));
 previewWallet.state.profiles.wire_pilot.stars=300;
@@ -56,11 +57,11 @@ const origin='http://127.0.0.1:'+relay.address.port;
 const socket=new WebSocket(origin.replace('http','ws')+'/play',{origin});
 const messages=[];
 socket.on('message',buf=>messages.push(JSON.parse(buf)));
-async function take(kind){
+async function take(kind,inbox=messages){
  const limit=Date.now()+3500;
  while(Date.now()<limit){
-  const index=messages.findIndex(kind);
-  if(index>=0)return messages.splice(index,1)[0];
+  const index=inbox.findIndex(kind);
+  if(index>=0)return inbox.splice(index,1)[0];
   await new Promise(resolve=>setTimeout(resolve,10));
  }
  throw Error('Expected packet not received');
@@ -79,8 +80,40 @@ try{
  assert.equal(receipt.wardrobe.character,'female-aria');
  assert.equal(receipt.wardrobe.style,'---3-');
  if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(receipt),{flag:'wx'});
+ socket.send(JSON.stringify(order('jetpack',true,true)));
+ assert.equal((await take(m=>m.type==='progress'&&m.action==='flightGear')).ok,true);
+ const guest=new WebSocket(origin.replace('http','ws')+'/play',{origin});
+ const seen=[];
+ guest.on('message',buf=>seen.push(JSON.parse(buf)));
+ try{
+  await once(guest,'open');
+  guest.send(JSON.stringify({type:'login',...spectator}));
+  await take(m=>m.type==='welcome',seen);
+  const move={type:'move',zone:'town',x:0,y:0,z:1,yaw:0,moving:false,grounded:true};
+  guest.send(JSON.stringify({...move,jetpack:'worn'}));
+  async function observe(x,extra){
+   // Leave room for the relay's 30 ms same-zone movement limit.
+   await new Promise(resolve=>setTimeout(resolve,45));
+   socket.send(JSON.stringify({...move,x,...extra}));
+   const world=await take(m=>m.type==='world'&&m.players.some(p=>p.x===x),seen);
+   return world.players.find(p=>p.x===x);
+  }
+  assert.equal((await observe(1,{jetpack:'worn'})).jetpack,'worn');
+  const other=await take(m=>m.type==='world'&&m.zone==='town'&&m.players.length);
+  assert.ok(!('jetpack' in other.players[0]),'non-owner cannot claim a pack');
+  const air={y:22,grounded:false,moving:true};
+  assert.equal((await observe(2,{...air,jetpack:'boost'})).jetpack,'boost');
+  assert.equal((await observe(3,{...air,jetpack:'coast'})).jetpack,'coast');
+  const glider=await observe(4,{...air,jetpack:'boost',glide:[.12,-.3]});
+  assert.deepEqual(glider.glide,[.12,-.3]);
+  assert.ok(!('jetpack' in glider));
+  const landed=await observe(5,{});
+  assert.ok(!('glide' in landed)&&!('jetpack' in landed));
+  assert.ok(!('jetpack' in await observe(6,{jetpack:'boost'})));
+  assert.ok(!('jetpack' in await observe(7,{...air,jetpack:'invalid'})));
+ }finally{guest.close();}
 }finally{
  socket.close();
  await relay.close();
 }
-console.log('PASS flight gear account wallet, eligibility, position, rollback, idempotence and persistence');
+console.log('PASS flight gear purchases, persistence, two-player jetpack and glider visibility, and landing');

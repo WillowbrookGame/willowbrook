@@ -75,6 +75,7 @@ func run() -> void:
 	for i in 23:
 		await physics_frame
 	check(glider.state == glider.State.FLYING and town.player.global_position.z > -43.8, "Takeoff clears the bank and gains manual control")
+	check(town.network_town_flight_pose().has("glide"),"Town sends the glider's pitch and bank while flying")
 	if not OS.get_cmdline_user_args().is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[0])
@@ -168,6 +169,44 @@ func run() -> void:
 	network._receive_local([other],[])
 	network._draw_ghosts(.1)
 	check(not network._ghosts[22].town_glider.visible and network._ghosts[22].model.visible,"Remote pilot walks again after landing")
+	var view: Dictionary = network._ghosts[22]
+	other.jetpack = "worn"
+	network._draw_ghosts(.1)
+	check(view.pack.is_visible_in_tree() and not view.pack.get_node("ExhaustL").visible,"Equipped pack is visible on foot")
+	other.grounded = false
+	other.jetpack = "boost"
+	network._draw_ghosts(.1)
+	check(view.animation.current_animation == "idle" and view.pack.get_node("ExhaustL").visible and view.pack.get_node("ExhaustR").visible,"Boost shows both jets and no fall clip")
+	other.jetpack = "coast"
+	network._draw_ghosts(.1)
+	check(view.pack.visible and not view.pack.get_node("ExhaustR").visible and view.jet_flying,"Coast keeps the pack without exhaust")
+	other.erase("jetpack")
+	other.glide = [.2,.35]
+	network._draw_ghosts(.1)
+	check(not view.pack.visible and not view.model.visible and view.town_glider.is_visible_in_tree(),"Glider replaces jetpack")
+	other.erase("glide")
+	other.grounded = true
+	network._draw_ghosts(.1)
+	check(view.model.visible and not view.pack.visible and not view.town_glider.visible and view.animation.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE,"Landing restores normal animation and outfit")
+	# Exercise the browser decoder too. The native test above bypasses the wire.
+	var browser := preload("res://game/network/browser/browser_session.gd").new()
+	var schema := preload("res://game/network/browser/message_schema.gd")
+	browser.admitted = true
+	browser._ghost_root = network._ghost_root
+	var pilot := {"id":23,"alias":"Pilot","zone":"town","x":1,"y":18,"z":2,"yaw":0.3,"moving":true,"grounded":false,"jetpack":"boost"}
+	var world := {"type":"world","zone":"town","players":[pilot],"presence":[]}
+	check(schema.valid(world),"Browser accepts remote boost")
+	browser._on_web_message(world)
+	browser._draw_ghosts(.1)
+	check(browser._ghosts[23].pack.is_visible_in_tree(),"Browser displays jetpack")
+	pilot.glide = [.1,-.2]
+	check(not schema.valid(world),"Reject competing gear")
+	pilot.erase("jetpack")
+	check(schema.valid(world),"Browser accepts glider")
+	browser._on_web_message(world)
+	browser._draw_ghosts(.1)
+	check(browser._ghosts[23].town_glider.is_visible_in_tree() and not browser._ghosts[23].pack.visible,"Browser swaps to glider")
+	browser.free()
 	if failures == 0:
 		print("PASS Willow Bank launch license, guarded takeoff, hands-off landing, steering, return, and boundary")
 	quit(failures)

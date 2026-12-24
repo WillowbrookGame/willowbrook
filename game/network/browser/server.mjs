@@ -301,7 +301,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(invite){q.hideSeekOpenInvite=invite.id;send(q.ws,invite);}
    }
    const presence=hideSeek?.enrolled(q)?baselinePresence.map((p,i)=>({...p,place:hideSeek.presencePlace(q,all[i],p.place)})):baselinePresence;
-   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(p=>({id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''}));
+   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(p=>({id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''}));
    const homeScene=homeVisits&&q.zone==='private'?homeVisits.snapshot(q,now):null;
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
@@ -696,6 +696,11 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(p.vehicleSeat)return;
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
+    // Cosmetic only. Clear previous gear even when an older client omits it.
+    pose.jetpack=null;
+    if(pose.zone==='town'&&!pose.glide&&!pose.skate&&!p.vehicleSeat&&
+       (m.jetpack==='worn'||m.grounded===false&&['boost','coast'].includes(m.jetpack))&&
+       flightGear?.snapshot(p.profile).includes('jetpack'))pose.jetpack=m.jetpack;
     if(!cityHallPoseAllowed(p,pose,now,!!accounts))return;
     camping.move(p,pose,now);
     bugs.approach(p,pose,now);

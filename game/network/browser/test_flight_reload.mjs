@@ -32,11 +32,11 @@ try {
     await canvas.focus();
     await socket.waitForEvent('framesent',{predicate:({payload}) => {
       const pose = JSON.parse(payload);
-      return pose.type === 'move' && pose.zone === 'town' && pose.grounded;
+      return pose.type === 'move' && pose.zone === 'town' && pose.grounded && pose.jetpack === 'worn';
     }});
     const airborne = socket.waitForEvent('framesent',{timeout:15000,predicate:({payload}) => {
       const pose = JSON.parse(payload);
-      return pose.type === 'move' && pose.zone === 'town' && pose.y > 3;
+      return pose.type === 'move' && pose.zone === 'town' && pose.y > 3 && pose.jetpack === 'boost';
     }});
     await page.keyboard.down('Space');
     await airborne;

@@ -168,6 +168,11 @@ static func _pose(v: Variant) -> bool:
 	if not v is Dictionary or v.get("zone") not in ZONES:
 		return false
 	var skyhill: bool = v.zone == SKYHILL.ZONE
+	if v.has("jetpack"):
+		if v.zone != "town" or v.has("glide") or v.has("vehicleSeat") or v.has("skate") or v.get("rest","") != "":
+			return false
+		if v.jetpack != "worn" and (v.jetpack not in ["boost","coast"] or v.get("grounded") != false):
+			return false
 	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
 	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else 240.0

@@ -67,6 +67,17 @@ func _refresh_access() -> void:
 func enabled() -> bool:
 	return has_jetpack and host.backpack != null and host.backpack.equipped() == "jetpack"
 
+func network_pose() -> Dictionary:
+	if not enabled() or not is_instance_valid(own_pack) or not own_pack.visible:
+		return {}
+	var state := "worn"
+	if flying:
+		state = "boost" if own_pack.get_node("ExhaustL").visible else "coast"
+	return {"jetpack":state, "position":walker.global_position,
+		"yaw":_heading if flying else walker.rotation.y,
+		"moving":flying or Vector2(walker.velocity.x,walker.velocity.z).length_squared() > .0225,
+		"grounded":not flying and walker.is_on_floor()}
+
 func notice(copy: String) -> void:
 	_hint.text = copy
 	_hint.show()
