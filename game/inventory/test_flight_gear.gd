@@ -201,6 +201,24 @@ func run() -> void:
 	check(not pack.flying and pack.falling,"Hard landing falls and retains the jetpack")
 	await frames(140)
 	check(not pack.falling and town.player.is_on_floor() and bag.snapshot().items.has("jetpack"),"Walking and ownership intact after crash")
+	# Fly beyond the ground collider at the southern waterfront, still inside Town bounds.
+	pad(true)
+	await frames(38)
+	check(pack.flying,"Can take off after a hard landing")
+	town.player.global_position = Vector3(30,4,61.5)
+	pad(false)
+	await frames(180)
+	check(town.player.is_on_floor() and town.player.global_position.y >= -.1 and not pack.flying and not pack.falling,"Landing past the shore returns to solid ground")
+	check(not town.player.movement_locked and pack.enabled() and town.backpack.launcher.is_visible_in_tree(),"Water recovery restores controls and keeps equipped gear")
+	town.backpack.launcher.pressed.emit()
+	check(town.backpack.is_open(),"Backpack opens immediately after recovery")
+	town.backpack.close()
+	await frames(3) # Let the controls see neutral input after closing the menu.
+	pad(true)
+	await frames(45)
+	check(pack.flying and town.player.global_position.y > 1.0,"Jetpack boosts again after recovery")
+	pad(false)
+	await frames(180)
 	var shop := scenery.get_node("ShopsAndLots/SunnyCafe") as Node3D
 	var top := ray(town,shop.global_position)
 	if not top.is_empty():

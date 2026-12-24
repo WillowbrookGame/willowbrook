@@ -32,8 +32,10 @@ var _steering := false
 func setup(world: Node3D, hud: CanvasLayer) -> void:
 	host = world
 	walker = world.player
-	has_glider = BAG.licensed(get_tree(),"hang_glider")
-	has_jetpack = BAG.licensed(get_tree(),"jetpack")
+	var account := get_node_or_null("/root/WillowbrookBrowserSession") if OS.has_feature("web") else null
+	if account != null and account.has_signal("flight_gear_changed"):
+		account.flight_gear_changed.connect(_refresh_access)
+	_refresh_access()
 	walker.flight_step = vertical_step
 	walker.flight_horizontal = horizontal_step
 	walker.flight_contact = contact
@@ -49,6 +51,18 @@ func setup(world: Node3D, hud: CanvasLayer) -> void:
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hint.offset_top = 91
 	_hint.hide()
+
+func _refresh_access() -> void:
+	var account := get_node_or_null("/root/WillowbrookBrowserSession") if OS.has_feature("web") else null
+	if account != null and account.has_method("flight_shop_available") and account.flight_shop_available():
+		# Checkout already required the licenses. A reload or new browser may
+		# lack the local school records, but the purchase belongs to the account.
+		var owned: Array = account.saved_flight_gear()
+		has_glider = "hang_glider" in owned
+		has_jetpack = "jetpack" in owned
+	else:
+		has_glider = BAG.licensed(get_tree(),"hang_glider")
+		has_jetpack = BAG.licensed(get_tree(),"jetpack")
 
 func enabled() -> bool:
 	return has_jetpack and host.backpack != null and host.backpack.equipped() == "jetpack"

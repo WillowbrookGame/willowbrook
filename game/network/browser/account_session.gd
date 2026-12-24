@@ -29,6 +29,7 @@ var _yard_until := 0
 signal furniture_snapshot_changed
 signal furniture_result(ok: bool, message: String)
 signal flight_gear_result(ok: bool, message: String)
+signal flight_gear_changed
 var _flight_gear: Array = []
 var _has_flight_shop := false
 var _flight_purchase_until := 0
@@ -411,6 +412,10 @@ func _web_leave(message: String) -> void:
 	_sync_hunt()
 	close_employer()
 	super._web_leave(message)
+	skyhill_progress_scope = ""
+	_flight_gear = []
+	_has_flight_shop = false
+	flight_gear_changed.emit()
 	if is_instance_valid(_panel):
 		_panel.hide()
 	_sync_gate()
@@ -562,6 +567,8 @@ func _on_web_message(message: Dictionary) -> void:
 				_bound._apply_player_avatar(_character)
 			_update_progress(message.progress)
 			super._on_web_message(message)
+			# Town may have been built before login. Publish only after admission.
+			flight_gear_changed.emit()
 			if message.get("type") == "welcome": pet_snapshot_changed.emit()
 			_sync_hunt(message.progress.get("serverTime"))
 			_neighbor_context()
@@ -661,7 +668,11 @@ func _on_web_message(message: Dictionary) -> void:
 		"progress":
 			if not admitted:
 				return
+			var previous_gear := _flight_gear
+			var had_shop := _has_flight_shop
 			_update_progress(message)
+			if previous_gear != _flight_gear or had_shop != _has_flight_shop:
+				flight_gear_changed.emit()
 			if message.get("action")=="neighborQuest" and not _neighbor_request.is_empty() and message.get("requestId")==_neighbor_request.get("requestId"):
 				_neighbor_request.clear()
 				_neighbor_retry_at=0

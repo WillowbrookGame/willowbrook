@@ -37,12 +37,6 @@ var _browser_scope := ""
 func setup(world: Node3D, walker: CharacterBody3D, hud: CanvasLayer) -> void:
 	host = world
 	player = walker
-	var profile := BAG.for_world(get_tree(),host.profile)
-	if OS.has_feature("web"):
-		_browser_scope = _account_scope()
-	model = BAG.new(profile)
-	if profile == null:
-		return
 	_build_ui(hud)
 	for id: String in (BAG.SAMPLES.keys() if not host.beach else []):
 		var sample: Dictionary = BAG.SAMPLES[id]
@@ -64,7 +58,23 @@ func setup(world: Node3D, walker: CharacterBody3D, hud: CanvasLayer) -> void:
 		sign.pixel_size = .005
 		prop.add_child(sign)
 		pickups[id] = prop
-	profile.changed.connect(_refresh)
+	if OS.has_feature("web"):
+		var account := get_node_or_null("/root/WillowbrookBrowserSession")
+		if account != null and account.has_signal("flight_gear_changed"):
+			account.flight_gear_changed.connect(_bind_profile)
+	_bind_profile()
+
+func _bind_profile() -> void:
+	if model != null and model.profile != null:
+		model.profile.changed.disconnect(_refresh)
+	if OS.has_feature("web"):
+		_browser_scope = _account_scope()
+	model = BAG.new(BAG.for_world(get_tree(),host.profile))
+	launcher.visible = _available()
+	if not launcher.visible:
+		close()
+	else:
+		model.profile.changed.connect(_refresh)
 	_refresh()
 
 func _account_scope() -> String:
@@ -156,7 +166,7 @@ func choose_current() -> void:
 func _refresh() -> void:
 	var bag := model.snapshot()
 	for id in pickups:
-		pickups[id].visible = id not in bag.collected
+		pickups[id].visible = model.profile != null and id not in bag.collected
 	launcher.text = "Backpack  •  %d" % bag.items.size() if not bag.items.is_empty() else "Backpack"
 	var old := item_ids[_index_selected] if _index_selected >= 0 else ""
 	item_ids.clear()

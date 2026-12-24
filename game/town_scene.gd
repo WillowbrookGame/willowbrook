@@ -356,6 +356,13 @@ func _route_gamepad(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Pilots can clear the waterfront rail and descend beyond the ground mesh.
+	# Keep the ferry and glider in charge while they own the player's motion.
+	if player.is_physics_processing() and player.global_position.y < -0.5 and not changing:
+		_reset_input_context()
+		player.global_position = TOWN_ROUTES.BEACH_RETURN
+		player.velocity = Vector3.ZERO
+		flight_gear.recover_from_water()
 	if town_skating != null and town_skating.reward.active:
 		town_skating.tick_reward(delta)
 		return
