@@ -101,7 +101,7 @@ function cleanPose(m,homes=null){
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,log=()=>{}}){
+export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -126,7 +126,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  if(accounts)releaseAccountWriter=accounts.releaseWriter;
  const character=p=>worldStore?.characters.includes(p.character)?p.character:'male-a';
  const desk=parentDeskFile!==null?createFamilyDesk({accounts,accountFile:accounts.accountFile,makeStore:worldStore.makeStore,characters:worldStore.characters,clock:deskClock,chatEnabledAtLaunch:chatEnabled===true,onGlobalChatChanged:()=>chat.refresh(),onPlayerChanged:id=>{closeOrRefreshPlayer(id);voice.tick(peers.values(),true);},voiceView:(p,perm)=>voice.deskView(p,perm),onVoiceChanged:()=>voice.tick(peers.values(),true)}):null;
- const httpDesk=createDeskHttp({desk,address:()=>server.address(),clock:deskClock,httpsSite});
+ const httpDesk=createDeskHttp({desk,address:()=>server.address(),clock:deskClock,httpsSite,updates});
  let jobs=null,hunt=null,neighborQuests=null,nursery=null,starlight=null;
  if(accounts){
   const [{businessDefinitions},{employerFor},jobTaskRules,starterRules]=await Promise.all([load('public/business-interiors.js'),load('public/employers.js'),load('public/job-tasks.js'),load('public/starter-quests.js')]);
@@ -167,6 +167,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   if(httpsSite&&!requestMatchesSite(req,httpsSite)){
    res.writeHead(403,{'cache-control':'no-store'});res.end();return;
   }
+  if(updates?.maintenance&&req.url!=='/health'){res.writeHead(503,{'Retry-After':'3'}).end();return;}
   if(await httpDesk(req,res))return;
   const fail=()=>{res.writeHead(404,{"cache-control":"no-store"});res.end();};
   if(!['GET','HEAD'].includes(req.method)){fail();return;}
@@ -314,7 +315,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   const local=['http://127.0.0.1:'+server.address().port,'http://localhost:'+server.address().port];
   const permitted=httpsSite?requestMatchesSite(req,httpsSite,true):(accounts?local.includes(origin):(!origin||[...origins,...(site?local:[])].includes(origin)));
   if(req.url!=='/play'||!permitted){socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');socket.destroy();return;}
-  if(peers.size>=maxConnections){socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\nContent-Length: 0\r\n\r\n');socket.destroy();return;}
+  if(updates?.maintenance||peers.size>=maxConnections){socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\nContent-Length: 0\r\n\r\n');socket.destroy();return;}
   wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
  });
  function handleArcade(p,m,now){
@@ -756,7 +757,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);});
   const address=server.address();
   log(accounts?{mode:'accounts',url:'ws://127.0.0.1:'+address.port+'/play'}:{invite,url:'ws://127.0.0.1:'+address.port+'/play',origins});
-  return {invite,address,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close};
+  return {invite,address,connections:()=>peers.size,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close};
  }catch(error){
   // Even a failed startup callback can leave a live listener with a stale store.
   await close();

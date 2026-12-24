@@ -15,6 +15,10 @@
   <nav aria-label="Family Desk choices"><button data-choice="parent-login" aria-pressed="true">Parent sign-in</button><button data-choice="parent-invite" aria-pressed="false">Parent invite</button><button data-choice="player-invite" aria-pressed="false">Player invite</button><button data-choice="player-reset" aria-pressed="false">Reset code</button></nav>
   <section id="parent-login" class="choice">
     <h2>Parents, sign in here</h2><form method="post" id="login"><label>Username<input name="username" type="text" autocomplete="username" required maxlength="32"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><button type="submit">Open Parent Desk</button></form>
+    <details><summary>Forgot password?</summary>
+      <p>Server owner? On the hosting computer, close the server window. Open <strong>Recover Owner Password.cmd</strong> in your Willowbrook folder, or run <code>./start.sh --recover</code> on Linux. Choose a new password, then sign in again.</p>
+      <p>For an invited account or a server without the managed launcher, contact the person who hosts your game.</p>
+    </details>
   </section>
   <section id="parent-invite" class="choice" hidden>
     <h2>Join as a parent</h2><p>Enter the code the Willowbrook owner gave you. Choose your own password.</p>
@@ -30,6 +34,22 @@
   </section>
 </div>
 <section id="owner" hidden><h2>Owner desk</h2><p>Give a parent their invitation privately. The parent will choose a password.</p><form method="post" id="invite-parent"><label>Parent username<input name="username" required maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="submit">Make parent invite</button></form><h3>Family Chat for everyone</h3><p id="global-chat-state"></p><button type="button" id="global-chat" disabled>Checking chat</button><p>Turning chat off here does not change each player’s chat permission.</p></section>
+<section id="server-updates" hidden aria-labelledby="server-title">
+  <div class="server-row"><h2 id="server-title">Server updates</h2><span id="server-version"></span></div>
+  <p id="server-players"></p>
+  <p id="server-message" role="status"></p>
+  <p id="server-notes"></p>
+  <div class="actions">
+    <button type="button" id="server-install" hidden>Update server</button>
+    <button type="button" id="server-check">Check for updates</button>
+  </div>
+  <small>Updates restart the server. Everyone must leave the game first. Your saves and voice settings carry over.</small>
+  <details id="server-recovery" hidden>
+    <summary>Recovery</summary>
+    <p id="server-backup"></p>
+    <button type="button" id="server-restore">Restore previous version</button>
+  </details>
+</section>
 <section id="parent" hidden>
   <h2 id="player-management-title">Your players</h2>
   <p id="parent-chat-global-off" hidden>Family Chat is off for everyone. Your player settings still apply when the owner turns it back on.</p>

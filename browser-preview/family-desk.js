@@ -181,7 +181,53 @@
       actions.append(reset);card.append(heading,meta,actions);list.append(card);
     }
   }
+  let updateTimer,updateBusy=false;
+  async function showServer(operation){
+    clearTimeout(updateTimer);
+    const owner=session;
+    if(owner?.role!=='owner'){by('server-updates').hidden=true;return;}
+    const check=by('server-check'),install=by('server-install'),restore=by('server-restore');
+    for(const button of [check,install,restore])button.disabled=true;
+    let delay=15000;
+    try{
+      const {server}=await req('server-update',operation?{operation}:undefined);
+      if(owner!==session)return;
+      by('server-updates').hidden=!server;
+      if(!server)return;
+      if(!operation&&!server.checked&&!server.busy)return showServer('check');
+      const {version,available,previous,players,message,busy,notes}=server;
+      updateBusy=busy;
+      by('server-version').textContent='Version '+version;
+      by('server-players').textContent=players?'Waiting for everyone to leave the game ('+players+' connected).':'Nobody is playing.';
+      by('server-message').textContent=message;
+      by('server-notes').textContent=available?notes:'';
+      by('server-recovery').hidden=!previous;
+      by('server-backup').textContent=previous?'Go back to '+previous+' with your latest saves.':'';
+      check.disabled=busy;
+      install.hidden=!available;
+      install.textContent='Update to '+available;
+      install.disabled=restore.disabled=busy||players>0;
+      delay=busy?2000:5000;
+    }catch{
+      if(owner!==session)return;
+      by('server-message').textContent=updateBusy?'Restarting. Please keep this page open.':'Checking the server again shortly…';
+      try{
+        const state=await req('state');
+        if(owner!==session)return;
+        if(state&&!state.role){session=state;render();notice('Sign in again to check your server version.');return;}
+      }catch{}
+      delay=3000;
+    }
+    if(owner===session)updateTimer=setTimeout(()=>showServer(),delay);
+  }
+  for(const op of ['check','install','restore']){
+    by('server-'+op).addEventListener('click',()=>{
+      if(op==='restore'&&!confirm('Restart using the previous version and your latest saves?'))return;
+      void showServer(op);
+    });
+  }
   function render() {
+    void showServer();
     const role=session?.role;
     by('guest').hidden=!session||Boolean(role);
     const managePlayers=role==='parent'||(role==='owner'&&session?.canManagePlayers===true);

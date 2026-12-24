@@ -1,6 +1,12 @@
 :root{color-scheme:light;font:16px/1.45 system-ui,sans-serif;color:#21453b;background:#d8e4c4}
 *{box-sizing:border-box} [hidden]{display:none!important}
-body{margin:0;min-height:100dvh;background:linear-gradient(#123a4219,#244e3899),url(./loading.webp) center/cover fixed;padding:clamp(10px,4vw,36px)}
+@font-face{font-family:Fredoka;src:url(./welcome/fredoka-latin-wght-normal.woff2) format("woff2");font-weight:300 700;font-display:swap}
+body{margin:0;min-height:100dvh;padding:clamp(10px,4vw,36px);isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:#2089de url(./welcome/town.webp) center/cover no-repeat}
+h1,h2,h3,button,.eyebrow{font-family:Fredoka,system-ui,sans-serif}
+body h1{color:#114d43;font-weight:650}
+@media(min-width:960px){body main{width:min(620px,53vw);margin-right:1vw}body::before{background-position:35% center}}
+@media(max-width:600px){body{padding-top:min(43vw,24svh)}body::before{background:linear-gradient(transparent 38vw,#b7d992 58vw),url(./welcome/town.webp) center top/100% auto no-repeat,#b7d992}}
 main{width:min(100%,720px);margin:auto;border:2px solid #c79366;border-radius:22px;padding:clamp(14px,4vw,30px);background:#fff6df;box-shadow:0 12px 44px #24413755}
 header{display:grid;gap:.2rem;border-bottom:1px solid #ddd0a9;padding-bottom:.6rem}
 .home{justify-self:start;margin-bottom:.5rem;color:#235d4b;font-weight:700}
@@ -28,3 +34,9 @@ fieldset{border:1px solid #c7c4a2;border-radius:9px;padding:.4rem;margin:.3rem 0
 #secret{padding:12px;margin:12px 0;background:#edf0d2;border:1px solid #b1bd93;border-radius:12px}
 #code{display:block;font:700 1.2rem ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
 details{margin-top:12px} summary{cursor:pointer;font-weight:700}
+#server-updates{margin:1.2rem 0;padding:1rem;border:1px solid #a8bf9b;border-radius:16px;background:#ecf3df}
+.server-row{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
+#server-version{font-weight:700;color:#285849}
+#server-message{font-weight:700}
+#server-notes{white-space:pre-line;overflow-wrap:anywhere}
+#server-check,#server-restore{background:#fffdf3;color:#24564b;border:1px solid #377663}

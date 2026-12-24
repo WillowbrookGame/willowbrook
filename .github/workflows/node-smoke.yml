@@ -27,6 +27,8 @@ jobs:
         run: node game/network/browser/test_player_roster.mjs
       - name: Voice release gate
         run: node browser-preview/test-family-voice-release.mjs
+      - name: Parent Desk managed installation and update recovery
+        run: node deploy/managed/test.mjs
       - name: Cafe account wallet
         run: |
           node game/network/browser/test_cafe_progress.mjs
