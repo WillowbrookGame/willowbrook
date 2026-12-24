@@ -7,6 +7,7 @@ var utility_button: Button
 var extra_button_row: Control
 var _jump: Button
 var _jump_action: Callable
+var jump_held := false
 var _look_stick: Control
 var look_motion := Vector2.ZERO
 var _stick: Control
@@ -17,6 +18,7 @@ var _look_index := -1
 var _emulated_mouse_reserved := false
 var _emulated_mouse_retired := false
 var _retired: Dictionary = {}
+var _web_movement: JavaScriptObject
 
 
 func configure(hud: CanvasLayer, player: CharacterBody3D, jump: Button, jump_action: Callable, stick: Control = null, look_stick: Control = null) -> void:
@@ -27,6 +29,21 @@ func configure(hud: CanvasLayer, player: CharacterBody3D, jump: Button, jump_act
 	_look_stick = look_stick
 
 	_stick = stick
+	if OS.has_feature("web"):
+		_web_movement = JavaScriptBridge.get_interface("WillowbrookMovement")
+		var frame := _hud.get_tree().physics_frame
+		if _web_movement != null and not frame.is_connected(check_movement_owner):
+			frame.connect(check_movement_owner)
+
+
+# A missed release otherwise leaves the first finger owning the stick forever.
+# A stationary finger is still a valid hold, however long it stays down.
+func check_movement_owner() -> void:
+	if _web_movement == null or (_move_index < 0 and not _mouse_stick):
+		return
+	if not _web_movement.stickHeld(_move_index):
+		_touches.erase(_move_index)
+		reset_movement()
 
 
 func release_look() -> void:
@@ -57,6 +74,7 @@ func reset() -> void:
 		_retired.erase(_retired.keys()[0])
 	release_look()
 	_touches.clear()
+	jump_held = false
 	_emulated_mouse_retired = _emulated_mouse_retired or _emulated_mouse_reserved
 	_emulated_mouse_reserved = false
 
@@ -115,10 +133,13 @@ func route(event: InputEvent, blocked: bool) -> bool:
 		return true
 	if blocked:
 		return false
+	if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
+		check_movement_owner()
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if not event.pressed and _mouse_stick:
+		if _mouse_stick:
 			reset_movement()
-			return true
+			if not event.pressed:
+				return true
 		if event.pressed and _button_at(event.position) == null and is_instance_valid(_stick) and _stick.contains_point(event.position):
 			if _move_index < 0:
 				_mouse_stick = true
@@ -138,16 +159,26 @@ func route(event: InputEvent, blocked: bool) -> bool:
 				release_look()
 			if owner.kind == "move" and finger == _move_index:
 				reset_movement()
+			elif owner.kind == "jump":
+				jump_held = false
 			elif owner.kind == "button" and not event.canceled and _hit(owner.button,event.position):
 				(owner.button as Button).pressed.emit()
 			return true
+		# A fresh press can reuse the identifier of a contact whose end was lost.
+		if finger == _move_index:
+			_touches.erase(finger)
+			reset_movement()
 		if _touches.has(finger):
 			return true
 		var button := _button_at(event.position)
 		if button != null:
 			if button == _jump:
-				_touches[finger] = {"kind":"idle"}
-				_jump_action.call()
+				if not jump_held:
+					_touches[finger] = {"kind":"jump"}
+					jump_held = true
+					_jump_action.call()
+				else:
+					_touches[finger] = {"kind":"idle"}
 			elif button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS:
 				_touches[finger] = {"kind":"idle"}
 				button.pressed.emit()

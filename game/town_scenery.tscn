@@ -19,6 +19,7 @@
 [ext_resource type="PackedScene" path="res://game/cafe/exterior_art/sunny-cafe.glb" id="13_kyc1k"]
 [ext_resource type="PackedScene" path="res://game/store/exterior_art/town-store.glb" id="14_blq6x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-f.glb" id="15_aa63m"]
+[ext_resource type="PackedScene" path="res://game/skyhill/town_flight_deck.tscn" id="bank_flight_deck"]
 [ext_resource type="PackedScene" path="res://game/vet/exterior_art/pet-vet.glb" id="16_w3kb6"]
 [ext_resource type="PackedScene" path="res://game/salon/exterior_art/beauty-salon.glb" id="17_pqlgh"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="18_d4eno"]
@@ -1764,6 +1765,8 @@ mesh = SubResource("BoxMesh_uokh4")
 
 [node name="WillowBank" type="Node3D" parent="ShopsAndLots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54.752857, 0, -48.389004)
+
+[node name="BankFlightDeck" parent="ShopsAndLots/WillowBank" instance=ExtResource("bank_flight_deck")]
 
 [node name="Art" type="Node3D" parent="ShopsAndLots/WillowBank"]
 metadata/layout_size = Vector3(6.48, 11.766, 7.37)

@@ -8,6 +8,8 @@ const SOUND := preload("res://game/firefly/soundscape.gd")
 const CLUES := ["the tents","behind the waterfall","the pink willow","the treehouse deck"]
 const FOREST := preload("res://game/firefly/forest.gd")
 @onready var forest: FOREST = $Forest
+var camp := preload("res://game/firefly/camping.gd").new()
+var bugs := preload("res://game/firefly/bugs/hunt.gd").new()
 var badge := BADGE.new()
 var sound := SOUND.new()
 var _synced := false
@@ -48,12 +50,59 @@ func _build_zone_overlay(hud: CanvasLayer) -> void:
 	hud.add_child(badge)
 
 
+func _build_zone_buttons(hud: CanvasLayer) -> void:
+	camp.build(hud)
+
+
+func _input(event: InputEvent) -> void:
+	if bugs.pack.input(event) or (not bugs.room and camp.input(event)):
+		get_viewport().set_input_as_handled()
+		return
+	super._input(event)
+
+
+func _world_primary_action() -> bool:
+	if bugs.room: return false
+	if bugs.out and camp.pose()=="":
+		bugs.sweep()
+		return true
+	return camp.primary()
+
+
+func sync_bugs(data: Dictionary, id: int) -> void:
+	bugs.sync(data,id)
+
+
+func woods_yaw() -> float:
+	return bugs.angle if bugs.out and not bugs.room else player.rotation.y
+
+
+func pose_camper(id: int, peer: Dictionary) -> bool:
+	var resting := camp.view.remote(peer,camp.rows.get(id,[]))
+	bugs.peer(id,peer,resting,get_process_delta_time())
+	return resting
+
+
+func sync_camp(data: Dictionary, id: int) -> void:
+	camp.sync(data,id)
+
+
+func camp_notice(text: String) -> void:
+	badge.say(text)
+
+
 func _fit_zone_hud(physical_width: float, s: float) -> void:
 	badge.fit(physical_width,s)
+	if physical_width<960:
+		# Keep toast text clear of both the Camp controls and the two-line clue.
+		badge.toast.position.y=164 if physical_width<=775 else 115
+	camp.fit(physical_width,s)
+	bugs.pack.fit(physical_width,s)
 
 
 func _bind_world_session(session: Node) -> void:
 	_session = session
+	camp.net = session
 	super._bind_world_session(session)
 
 
@@ -92,6 +141,9 @@ func _setup_zone(_hud: CanvasLayer) -> void:
 	_shadow.mesh = disk
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shadow)
+	camp.setup(self)
+	add_child(bugs)
+	bugs.setup(self,_hud)
 
 
 func _pack_depth(model: Node3D) -> float:
@@ -159,6 +211,9 @@ func _close(at: Vector3, radius := 2.5) -> bool:
 
 func _town_extra_prompt() -> String:
 	if _riding: return ""
+	if camp.pose()!="": return camp.prompt()
+	var hunt := bugs.prompt()
+	if bugs.room or not hunt.is_empty(): return hunt
 	if _close($Forest/TownGate.position,3.15): return "Back to Town"
 	if _synced and _close(REPAIR.target(4),2.7):
 		if _held>=0: return "Fit paddle"
@@ -173,14 +228,17 @@ func _town_extra_prompt() -> String:
 	if _close($Forest/Camp.position+Vector3(0,0,2),3.7): return "Campfire song"
 	for cap in forest.springs:
 		if _close(cap,2.23): return "Bounce"
+	if camp.seek_index()>=0 or camp.answer_index()>=0: return camp.prompt()
 	for fox in forest.foxes:
-		if _close(fox.position,2.27): return "Pet fox"
-	return ""
+		if _close(fox.position,2.27): return "Pet Maple" if fox==forest.foxes[0] else "Pet fox"
+	return camp.prompt()
 
 
 func _town_extra_interact() -> bool:
 	var prompt := _town_extra_prompt()
 	if prompt.is_empty(): return false
+	if bugs.interact(prompt): return true
+	if camp.interact(prompt): return true
 	match prompt:
 		"Back to Town":
 			var tree := get_tree()
@@ -208,9 +266,12 @@ func _town_extra_interact() -> bool:
 			_ride($Forest/Landing.global_position,false)
 		"Bounce":
 			_bounce()
-		"Pet fox":
+		"Pet fox","Pet Maple":
 			for fox in forest.foxes:
 				if not _close(fox.position,2.27): continue
+				if fox==forest.foxes[0]:
+					camp.act("pet")
+					break
 				var hop := fox.create_tween()
 				hop.tween_property(fox,"position:y",.58,.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				hop.tween_property(fox,"position:y",0.,.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -218,8 +279,7 @@ func _town_extra_interact() -> bool:
 				_lanterns(fox.position,3)
 				break
 		"Campfire song":
-			sound.play([0,4,7,9,7,4,2,-3,0,4,7,12,9,7],.24)
-			_lanterns($Forest/Camp.position+Vector3(0,.5,2),7)
+			camp.act("song")
 		"Make a wish","Lantern show":
 			_wish_cooldown = 2.7
 			_lanterns(player.position,11)
@@ -301,6 +361,17 @@ func _lanterns(origin: Vector3, count: int) -> void:
 		rise.tween_property(lamp,"position",at+dir*5+Vector3.UP*16,6.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		rise.parallel().tween_property(lamp,"scale",Vector3.ONE*.001,1.3).set_delay(5)
 		rise.tween_callback(lamp.queue_free)
+
+
+func _zone_jump_active() -> bool:
+	return camp.pose()=="" and super._zone_jump_active()
+
+
+func _request_world_jump() -> void:
+	if camp.pose()!="":
+		camp.act("stand")
+	else:
+		super._request_world_jump()
 
 
 func _zone_local_actions_paused() -> bool:
@@ -387,3 +458,5 @@ func _tick_zone(delta: float) -> void:
 	var local := (goal-player.position).rotated(Vector3.UP,-look_yaw)
 	badge.point(count,_held>=0,Vector2(local.x,local.z).normalized())
 	forest.animate(delta,player.position,_festival)
+	camp.tick(delta)
+	bugs.tick(delta)

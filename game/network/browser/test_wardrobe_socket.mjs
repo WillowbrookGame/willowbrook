@@ -55,13 +55,13 @@ try{
   const pack=await fetch(origin+'/index.pck');
   assert.equal(pack.status,200);
   const bytes=Buffer.from(await pack.arrayBuffer());
-  for(const item of ['pieces.glb.import','fashion.json','wearables/wardrobe.gdc','wearables/mirror.gdc'])
+  for(const item of ['pieces.glb.import','fashion.json','skyhill/glider_view.gdc','skyhill/skyhill.gdc','jetpack/academy.gdc','wearables/wardrobe.gdc','wearables/mirror.gdc'])
    assert.ok(bytes.includes(item),'Missing in browser pack: '+item);
  }
  await stop();
  const store=makeStore(join(accountsDir,'preview-accounts-v1.json'));
  const p=store.state.profiles.shopper;
- p.hasJob=true;p.character='male-a';
+ p.hasJob=true;p.character='male-hugo';
  assert.equal(store.bank(p,{action:'apply',home:0},{interiorBusiness:'bank',x:-54,z:-48}),null);
  p.stars=10;
  store.state.homes[0].furniture.push({id:'000000000000000000000001',kind:'wardrobe',room:0,x:2,z:2,rotation:0});
@@ -92,8 +92,14 @@ try{
  assert.equal(changed.wardrobe.style,wear.style);
  await shopper.move('town');
  const view=await observer.get(m=>m.players?.some(row=>row.style===wear.style));
- assert.equal(view.players[0].character,'male-a');
+ assert.equal(view.players[0].character,'male-hugo');
  assert.ok(!Object.hasOwn(view.players[0],'wardrobe'));
+ await observer.move('skyhill');
+ shopper.send({type:'move',zone:'skyhill',x:23,y:35,z:-33,yaw:0,moving:true,grounded:false,glide:[.2,-.4],character:'male-a',style:'000000'});
+ const flying=await observer.get(m=>m.zone==='skyhill'&&m.players?.some(row=>row.glide));
+ assert.equal(flying.players[0].character,'male-hugo');
+ assert.equal(flying.players[0].style,wear.style);
+ assert.ok(!Object.hasOwn(flying.players[0],'wardrobe'));
  await stop();
  await start();
  const resumed=await connect(users[0]);

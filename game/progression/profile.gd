@@ -8,6 +8,7 @@ const PROFILE_VERSION := 1
 const WOODS := preload("res://game/firefly/repair.gd")
 const MAX_STARS := 9007199254740991
 const MAX_FISH := 500
+const BACKPACK := preload("res://game/inventory/backpack.gd")
 const HALL_ROUTE := preload("res://game/network/browser/city_hall_route.json")
 const PARK_RULES := preload("res://game/park/mow_rules.json")
 const PETS := preload("res://game/pets/catalog.gd")
@@ -60,16 +61,17 @@ func _load_valid_profile(path: String) -> Dictionary:
 	var merged := _defaults()
 	merged.merge(candidate,true)
 	if not WOODS.valid(merged.woods_paddles): merged.woods_paddles = 0
+	if not merged.bug_book is Dictionary: merged.bug_book={}
 	PETS.retire_fish(merged)
 	return merged if _valid(merged) else {}
 
 
 func _defaults() -> Dictionary:
 	return {
-		"woods_paddles":0, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
+		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
-		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}
+		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
 	}
 
 
@@ -108,6 +110,8 @@ func _valid(value: Dictionary) -> bool:
 				return false
 			ids[row.id]=true
 		if pet_state.get("activeId")!=null and not ids.has(pet_state.activeId): return false
+	if not BACKPACK.valid(value.get("backpack")):
+		return false
 	var starter: Dictionary = value.starter
 	if not starter.get("completed") is Dictionary or not starter.get("rewarded") is Dictionary or not starter.get("run") is Dictionary:
 		return false

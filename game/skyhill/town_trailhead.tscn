@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://game/skyhill/art/skyhill-trailhead-sign.glb" id="plaque"]
+
+[ext_resource type="PackedScene" path="res://game/skyhill/art/skyhill-town-trail.glb" id="trail"]
+[ext_resource type="PackedScene" path="res://game/trees/silver-spruce.glb" id="pine"]
+[ext_resource type="PackedScene" path="res://game/trees/ridge-cedar.glb" id="ridge_cedar"]
+
+[sub_resource type="StandardMaterial3D" id="Wood"]
+albedo_color = Color(0.30, 0.17, 0.09, 1)
+
+[sub_resource type="BoxMesh" id="Post"]
+material = SubResource("Wood")
+size = Vector3(0.16, 2.65, 0.16)
+
+[sub_resource type="BoxShape3D" id="PostShape"]
+size = Vector3(0.16, 2.65, 0.16)
+
+[node name="SkyhillTrailhead" type="Node3D"]
+
+[node name="InteractPoint" type="Marker3D" parent="."]
+position = Vector3(0, 0, 1.15)
+
+[node name="TownReturn" type="Marker3D" parent="."]
+position = Vector3(0, 0.08, -3.2)
+
+[node name="Sign" type="Node3D" parent="."]
+position = Vector3(0, 0, 1.15)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="LeftPost" type="StaticBody3D" parent="Sign"]
+position = Vector3(-1.28, 1.325, 0)
+
+[node name="Art" type="MeshInstance3D" parent="Sign/LeftPost"]
+mesh = SubResource("Post")
+
+[node name="Collision" type="CollisionShape3D" parent="Sign/LeftPost"]
+shape = SubResource("PostShape")
+
+[node name="RightPost" type="StaticBody3D" parent="Sign"]
+position = Vector3(1.28, 1.325, 0)
+
+[node name="Art" type="MeshInstance3D" parent="Sign/RightPost"]
+mesh = SubResource("Post")
+
+[node name="Collision" type="CollisionShape3D" parent="Sign/RightPost"]
+shape = SubResource("PostShape")
+
+[node name="CarvedPlaque" parent="Sign" instance=ExtResource("plaque")]
+position = Vector3(0, 2.15, 0.055)
+
+[node name="Title" type="Label3D" parent="Sign"]
+position = Vector3(0.36, 2.27, 0.147)
+text = "SKYHILL PARK"
+font_size = 42
+pixel_size = 0.0044
+modulate = Color(1, 0.90, 0.68, 1)
+outline_size = 4
+
+[node name="Subtitle" type="Label3D" parent="Sign"]
+position = Vector3(0.36, 2.03, 0.147)
+text = "HANG GLIDING TRAILHEAD"
+font_size = 25
+pixel_size = 0.0040
+modulate = Color(0.90, 0.94, 0.80, 1)
+outline_size = 3
+
+[node name="TrailScenery" type="Node3D" parent="."]
+
+[node name="WindingDirtTrail" parent="TrailScenery" instance=ExtResource("trail")]
+
+[node name="Pine1" parent="TrailScenery" instance=ExtResource("pine")]
+position = Vector3(0.339, 0, 13.013)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.4499564, 1.8697945, 1.5438821)
+
+[node name="Pine2" parent="TrailScenery" instance=ExtResource("ridge_cedar")]
+position = Vector3(6.576, 0, 10.610)
+rotation_degrees = Vector3(0, 37, 0)
+scale = Vector3(1.2600258, 1.6454192, 1.1001241)
+
+[node name="Pine3" parent="TrailScenery" instance=ExtResource("pine")]
+position = Vector3(9.006, 0, 16.400)
+rotation_degrees = Vector3(0, 74, 0)
+scale = Vector3(1.6819494, 2.1689616, 1.7909032)
+
+[node name="Pine4" parent="TrailScenery" instance=ExtResource("pine")]
+position = Vector3(16.820, 0, 13.868)
+rotation_degrees = Vector3(0, 111, 0)
+scale = Vector3(1.5311539, 1.974503, 1.6303394)
+
+[node name="Pine5" parent="TrailScenery" instance=ExtResource("pine")]
+position = Vector3(21.401, 0, 12.933)
+rotation_degrees = Vector3(0, 148, 0)
+scale = Vector3(1.8095456, 2.3335036, 1.9267648)
+
+[node name="Pine6" parent="TrailScenery" instance=ExtResource("ridge_cedar")]
+position = Vector3(23.148, 0, 18.907)
+rotation_degrees = Vector3(0, 185, 0)
+scale = Vector3(1.7182171, 2.2437534, 1.5001692)
+
+[node name="Pine7" parent="TrailScenery" instance=ExtResource("ridge_cedar")]
+position = Vector3(24.969, 0, 22.152)
+rotation_degrees = Vector3(0, 222, 0)
+scale = Vector3(1.7869457, 2.3335036, 1.560176)
+
+[node name="Pine8" parent="TrailScenery" instance=ExtResource("pine")]
+position = Vector3(27.672, 0, 19.671)
+rotation_degrees = Vector3(0, 259, 0)
+scale = Vector3(1.99514, 2.5728372, 2.1243817)
+
+[node name="Pine9" parent="TrailScenery" instance=ExtResource("pine")]
+position = Vector3(26.231, 0, 25.767)
+rotation_degrees = Vector3(0, 296, 0)
+scale = Vector3(1.5079546, 1.9445863, 1.6056373)

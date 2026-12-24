@@ -6,10 +6,122 @@ const JOB_DATA := preload("res://game/progression/web_tasks.json")
 const MAX_PACKET_BYTES := 1048576
 const MAX_BROWSER_CONNECTIONS := 64
 const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
+const SKYHILL := preload("res://game/skyhill/presence.gd")
+const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","neighborhood","private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","snowbell","neighborhood",SKYHILL.ZONE,"private"]
+
+
+const BUG_BOOK = preload("res://game/network/browser/bug_catalog.json")
+const BUG_SITES = preload("res://game/network/browser/bug_sites.json")
+const CAMP_SITES = preload("res://game/network/browser/camp_sites.json")
+
+static func _specimen(v: Variant) -> bool:
+	return v is Dictionary and _text(v.get("id"),40) and _whole(v.get("kind"),0,BUG_BOOK.data.species.size()-1) and _whole(v.get("seed"),1,2147483647) and _whole(v.get("site"),0,BUG_SITES.data.sites.size()-1) and v.get("version")==1 and (not v.has("home") or v.home is bool) and (not v.has("portrait") or v.portrait is bool)
+
+
+static func _garden_door(d: Variant) -> bool:
+	if not d is Dictionary or not _whole(d.get("owner"),1,2147483647) or not _text(d.get("name"),32): return false
+	if not _whole(d.get("total"),0,int(BUG_BOOK.data.museum.capacity)): return false
+	if not _whole(d.get("rank",0),0,2147483647): return false
+	if d.has("caught") and (d.total!=BUG_BOOK.data.museum.capacity or not _whole(d.caught,d.total,2147483647*BUG_BOOK.data.species.size())): return false
+	var portrait: Variant=d.get("portrait")
+	return portrait==null or (portrait is Dictionary and _whole(portrait.get("kind"),0,BUG_BOOK.data.species.size()-1) and _whole(portrait.get("seed"),1,2147483647))
+
+
+static func _garden_action(a: Variant) -> bool:
+	if not a is Dictionary or not _whole(a.get("actor"),1,2147483647) or not _text(a.get("key"),40): return false
+	if a.get("op") not in ["hand","place","cheer"] or not _text(a.get("id"),40): return false
+	return (a.id=="")==(a.op=="cheer") and _num(a.get("age"),0,BUG_BOOK.data.museum.actions[a.op]*.001)
+
+
+static func _bugs(v: Variant) -> bool:
+	if not v is Dictionary or not v.get("owned") is bool or not v.get("out") is bool or not v.get("guest") is bool: return false
+	if not _whole(v.get("self",1),1,2147483647) or not v.get("visitors",false) is bool: return false
+	if not _whole(v.get("room"),0,2147483647) or not _whole(v.get("rev"),0,2147483647) or not _num(v.get("clock"),0,600000): return false
+	if not _rows(v.get("visits",[]),64,_garden_action): return false
+	if not _num(v.get("showMs",0),0,BUG_BOOK.data.museum.showMs): return false
+	if not _whole(v.get("gardenRev",0),0,2147483647) or not _text(v.get("owner",""),32): return false
+	if v.has("residents"):
+		if not _rows(v.residents,int(BUG_BOOK.data.museum.capacity),_specimen): return false
+	elif not v.room or not v.has("gardenRev"): return false
+	if v.has("items"):
+		var total: int=BUG_BOOK.data.species.size()
+		if not _rows(v.items,1000,_specimen) or not _rows(v.get("counts"),total,func(i): return _whole(i,0,2147483647)) or v.counts.size()!=total: return false
+	if not _whole(v.get("gardenRank",0),0,2147483647): return false
+	if not _rows(v.get("doors"),int(BUG_BOOK.data.museum.directoryLimit),_garden_door): return false
+	if not _rows(v.get("wild"),6,func(b): return _specimen(b) and _whole(b.get("scares"),0,2) and b.get("alert") is bool and _num(b.get("flight"),0,1) and _num(b.get("trip",0),0,1) and _num(b.get("yaw"),-7,7) and _num(b.get("x"),-36,36) and _num(b.get("z"),-32,32) and _num(b.get("y"),0,3)): return false
+	if not _rows(v.get("hunters"),64,func(h): return h is Dictionary and _whole(h.get("id"),1,2147483647) and h.get("out") is bool and h.get("slow") is bool): return false
+	for h in v.hunters:
+		var a: Variant=h.get("action")
+		if a==null: continue
+		if not a is Dictionary or not _text(a.get("key"),40) or a.get("op") not in ["pickup","draw","stow","sweep"] or not _num(a.get("age"),0,2) or not _num(a.get("level"),0,3): return false
+		if a.has("verdict") and (not _text(a.verdict,16) or (a.verdict=="caught" and not _specimen(a.get("item")))): return false
+	var r: Variant=v.get("reply")
+	return r==null or (r is Dictionary and _text(r.get("key"),40) and _text(r.get("verdict"),16) and (r.verdict!="caught" or _specimen(r.get("item"))))
+
+
+static func _wildlight(v: Variant) -> bool:
+	if not v is Dictionary or not v.get("open") is bool: return false
+	for key in ["current","round"]:
+		if not _whole(v.get(key),0,2147483647): return false
+	if not _whole(v.get("album"),0,4095): return false
+	if v.round==0: return true
+	if not _whole(v.get("mask"),0,7) or not _whole(v.get("team"),0,7): return false
+	if (int(v.mask)&int(v.team))!=int(v.mask): return false
+	if not _rows(v.get("spots"),3,func(i): return _whole(i,0,CAMP_SITES.data.spots.size()-1)): return false
+	if not _rows(v.get("animals"),3,func(i): return _whole(i,0,11)): return false
+	if v.animals.size()!=3 or v.spots.size()!=3: return false
+	if not v.get("paths") is Array or v.paths.size()!=3: return false
+	var families := 0
+	for i in 3:
+		families|=1<<(int(v.animals[i])>>2)
+		if not _rows(v.paths[i],4,func(n): return _whole(n,0,2)) or v.paths[i].size()<2: return false
+	return families==7
+
+
+static func _camp(v: Variant) -> bool:
+	if v is Dictionary and v.has("seek") and not _wildlight(v.seek): return false
+	if not v is Dictionary or not _num(v.get("phase"),0,1) or not v.get("open") is bool: return false
+	for key in ["current","round"]:
+		if not _whole(v.get(key),0,2147483647): return false
+	if not _whole(v.get("mask"),0,7): return false
+	var sites: Dictionary = CAMP_SITES.data
+	if not _rows(v.get("spots"),3,func(i): return _whole(i,0,sites.spots.size()-1)): return false
+	if v.spots.size() != (3 if v.round>0 else 0): return false
+	if not _rows(v.get("order"),3,func(i): return _whole(i,0,2)): return false
+	if v.round>0:
+		if not v.get("calls") is Array or v.calls.size()!=3: return false
+		if not _rows(v.get("ownOrder"),3,func(n): return _whole(n,0,2)): return false
+		var team := 0
+		for n in v.order:
+			if team&(1<<int(n)): return false
+			team|=1<<int(n)
+		var mine := 0
+		for n in v.ownOrder:
+			if mine&(1<<int(n)): return false
+			mine|=1<<int(n)
+		if mine!=int(v.mask) or (mine&team)!=mine: return false
+		for i in 3:
+			if not _rows(v.calls[i],5,func(n): return _whole(n,0,2)) or v.calls[i].size()!=3+i: return false
+	elif not v.order.is_empty() or v.mask!=0: return false
+	var f: Variant = v.get("fox")
+	if not f is Array or f.size()!=4 or not _num(f[0],-35,35) or not _num(f[1],-31,31) or not _num(f[2],-4,4) or f[3] not in ["idle","walk","run","sleep","sniff","happy","alert"]: return false
+	if not v.has("cue"): return false
+	var cue: Variant = v.cue
+	if cue!=null and (not cue is Array or cue.size()!=4 or not _whole(cue[0],1,2147483647) or cue[1] not in ["reply","pet","share","eat","song"] or not _whole(cue[2],1,2147483647) or not _whole(cue[3],0,4)): return false
+	if cue!=null and cue[1]=="reply" and cue[3]>2: return false
+	return _rows(v.get("rows"),MAX_BROWSER_CONNECTIONS,func(row):
+		if not row is Array or row.size()!=7 or not _whole(row[0],1,2147483647): return false
+		if row[1] not in ["","sit","sleep"]: return false
+		var count: int = sites.beds.size() if row[1]=="sleep" else sites.seats.size()
+		if row[1]=="":
+			if row[2]!=-1: return false
+		elif not _whole(row[2],0,count-1): return false
+		return _whole(row[3],-1,4) and row[4] is bool and _whole(row[5],0,4) and _whole(row[6],0,1)
+	)
 
 
 static func parse(packet: PackedByteArray) -> Dictionary:
@@ -53,7 +165,13 @@ static func _alias_row(v: Variant) -> bool:
 
 static func _pose(v: Variant) -> bool:
 	if v is Dictionary and v.has("woodsPaddle") and (v.get("zone")!="woods" or not v.woodsPaddle is bool): return false
-	return v is Dictionary and v.get("zone") in ZONES and _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-240,240) and _num(v.get("y"),-22 if v.get("zone") == "reef" else -10,25) and _num(v.get("z"),-240,240) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
+	if not v is Dictionary or v.get("zone") not in ZONES:
+		return false
+	var skyhill: bool = v.zone == SKYHILL.ZONE
+	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
+		return false
+	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else 240.0
+	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (-22 if v.zone == "reef" else -10),SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else 25) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
@@ -311,6 +429,8 @@ static func _skate_progress(v: Variant) -> bool:
 
 static func _progress(v: Variant) -> bool:
 	if v is Dictionary and v.has("airMail") and not _whole(v.airMail,0,3): return false
+	if v is Dictionary and v.has("flightGear") and not _rows(v.flightGear,2,func(id): return id in ["hang_glider","jetpack"]):
+		return false
 	if v is Dictionary and v.has("wardrobe"):
 		var w: Variant = v.wardrobe
 		if not w is Dictionary: return false
@@ -395,21 +515,41 @@ static func _pb_match(v: Dictionary) -> bool:
 	if v.has("view") and not _pb_view(v.view):return false
 	return true
 
+static func _rally(m: Dictionary) -> bool:
+	match m.get("action"):
+		"busy": return true
+		"lobby","start":
+			if not _whole(m.get("track",0),0,3): return false
+			if not m.get("people") is Array or m.people.size()>5 or not _whole(m.get("slot"),0,m.people.size()-1): return false
+			for p in m.people:
+				if not p is Dictionary or not _text(p.get("alias"),32) or not _text(p.get("character"),16) or not WEAR.valid(p.get("style","-----")): return false
+			return _whole(m.get("seed"),0,2147483647)
+		"step":
+			if not _whole(m.get("frame"),0,3600) or not m.get("inputs") is Array or m.inputs.is_empty() or m.inputs.size()>5: return false
+			for cmd in m.inputs:
+				if not _whole(cmd,-1,511) or (cmd>=0 and (int(cmd)&31)>20): return false
+			return true
+	return false
+
 static func valid(message: Variant) -> bool:
 	if not message is Dictionary or not message.get("type") is String:
 		return false
 	var m: Dictionary = message
 	match m.type:
+		"rally": return _rally(m)
 		"welcome":
+			if m.has("campKey") and not _text(m.campKey,32): return false
 			if not _whole(m.get("id"),1,2147483647) or not _text(m.get("alias"),32) or m.alias.is_empty() or (m.has("character") and not _text(m.character,16)):
 				return false
 			if m.has("session") or m.has("progress"):
 				return _text(m.get("session"),96) and not m.session.is_empty() and _progress(m.get("progress"))
 			return true
-		"denied","airHockeyError","makerBarnError":
+		"denied","airHockeyError","makerBarnError","campError":
 			return _text(m.get("error"),250)
 		"homeVisit":
 			return _visit_reply(m)
+		"bankElevator":
+			return m.get("ok") is bool
 		"playground":
 			return m.get("ok") is bool and (not m.has("error") or _text(m.error,100))
 		"vehicleEvent":
@@ -428,7 +568,12 @@ static func valid(message: Variant) -> bool:
 		"paintballMatch": return _pb_match(m)
 		"world":
 			if m.has("makerBarn") and (m.get("zone") != "town" or not _maker_barn(m.makerBarn)): return false
+			if m.has("bankElevator") and (m.get("zone") != "town" or not BANK_ELEVATOR.valid(m.bankElevator)):
+				return false
 			if m.has("housingBlocks") and not _whole(m.housingBlocks,0,13): return false
+			if m.has("bugs") and (m.get("zone") not in ["woods","museum"] or not _bugs(m.bugs)): return false
+			if m.get("zone")=="museum" and m.has("bugs") and not m.bugs.has("self"): return false
+			if m.has("camp") and (m.get("zone")!="woods" or not m.has("wheel") or not _camp(m.camp)): return false
 			if m.has("woodsComplete") and not m.woodsComplete is bool: return false
 			if m.has("wheel"):
 				var wheel: Variant = m.wheel
@@ -445,6 +590,8 @@ static func valid(message: Variant) -> bool:
 		"progress":
 			if m.get("action") == "housing" and m.get("operation") == "paint":
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
+			if m.get("action") == "flightGear":
+				return m.get("ok") is bool and _text(m.get("text"),250) and m.has("flightGear") and _progress(m)
 			if m.get("action") == "characterChange":
 				var choice: Variant = m.get("characterChoice")
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and _text(m.get("text"),250) and _progress(m) and (

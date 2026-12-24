@@ -70,6 +70,13 @@ func _ready() -> void:
 	_previous_msaa = get_viewport().msaa_3d
 	if OS.has_feature("pc") and _previous_msaa < Viewport.MSAA_4X:
 		get_viewport().msaa_3d = Viewport.MSAA_4X
+	if OS.has_feature("web"):
+		# Reuse Town's exponential fog variants for the standard materials.
+		# Depth fog would relink them all at the gate. Keep the park palette.
+		var sky: WorldEnvironment = $WorldEnvironment
+		sky.environment = sky.environment.duplicate()
+		sky.environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		sky.environment.fog_density = .0026
 	PARK_ART.apply(self)
 	_camera_orbit.path_end = $SkateParkLayout/Boundary/PreviewPathEnd.get_rid()
 	_gamepad.follow_connected()
@@ -518,6 +525,8 @@ func _physics_process(delta: float) -> void:
 		for button in _touch_tricks:
 			button.visible = skating
 			button.disabled = not skate.trick_air
+	if _gamepad.device >= 0 and not _gamepad_blurred and not wipeout.active():
+		player.gamepad_motion = _gamepad.walking_motion()
 	var pad_look := _gamepad.look() if not _gamepad_blurred and not wipeout.active() else Vector2.ZERO
 	var combined_look := (_touches.look_motion + pad_look).limit_length()
 	if not combined_look.is_zero_approx():
@@ -592,6 +601,8 @@ func _physics_process(delta: float) -> void:
 			# The Kenney avatar faces its local positive Z.
 			avatar.rotation.y = atan2(motion.x, motion.z) - player.rotation.y
 		var clip := "walk" if walking else "idle"
+		if not player.is_on_floor():
+			clip = "jump" if player.velocity.y > 0.0 else "fall"
 		clip = AVATARS.GROUND_MOTION.prepare(avatar, animator, clip, motion, delta)
 		if animator != null and animator.has_animation(clip) and animator.current_animation != clip:
 			animator.play(clip, 0.14)

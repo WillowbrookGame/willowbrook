@@ -17,6 +17,7 @@ var _weather_phase := 0.0
 var _weather_received := 0
 var _weather_kind := ""
 var _woods_complete := false
+var _camp_key := ""
 
 
 func _ready() -> void:
@@ -139,16 +140,22 @@ func _accept_weather(packet: Variant) -> void:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate == "neighborhood" or super._network_zone(candidate)
+	return candidate in ["neighborhood","museum"] or super._network_zone(candidate)
 
 
 func _send_pose() -> void:
 	var public_zone := _network_zone(zone) and is_instance_valid(_player) and _player.is_inside_tree()
-	var pos: Vector3 = _player.global_position if public_zone else Vector3.ZERO
-	var motion := _presence_motion() if public_zone else Vector2.ZERO
-	var yaw := wrapf(motion.x,-PI,PI)
-	var moving := public_zone and motion.y > .0225
-	var packet := {"type":"move","zone":zone if public_zone else "private","x":pos.x,"y":pos.y,"z":pos.z,"yaw":yaw,"moving":moving,"grounded":not public_zone or _player.is_on_floor()}
+	var sample := _presence_sample() if public_zone else {"position":Vector3.ZERO,"yaw":0.0,"moving":false,"grounded":true}
+	var pos: Vector3 = sample.position
+	var packet := {"type":"move","zone":zone if public_zone else "private","x":pos.x,"y":pos.y,"z":pos.z,
+		"yaw":wrapf(sample.yaw,-PI,PI),"moving":sample.moving,"grounded":sample.grounded}
+	if public_zone and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("woods_yaw"):
+		packet.yaw=wrapf(_bound.woods_yaw(),-PI,PI)
+	if public_zone and zone in ["town", SKYHILL.ZONE]:
+		if sample.has("glide"):
+			packet.glide = sample.glide
+		elif zone == SKYHILL.ZONE:
+			packet.rest = sample.get("rest","")
 	if public_zone and zone=="neighborhood":
 		if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id"): return
 		packet.housingBlock = _bound.neighborhood_block_id()
@@ -157,7 +164,7 @@ func _send_pose() -> void:
 		if is_instance_valid(indoor_room) and indoor_room.has_method("network_rest_pose") and indoor_room.network_rest_pose()=="sit":
 			packet.rest = "sit"
 			packet.yaw = wrapf(float(indoor_room.network_rest_yaw()),-PI,PI)
-	if public_zone:
+	if public_zone and not sample.has("glide"):
 		var skate := _presence_skate()
 		if not skate.is_empty():
 			packet.skate = skate
@@ -168,6 +175,11 @@ func maker_barn_action(action: String, revision: int, slot: int, piece: int) -> 
 	if not admitted or zone != "town" or Time.get_ticks_msec() - _world_at > 3500: return false
 	return _send_packet({"type":"makerBarn","action":action,"revision":revision,"slot":slot,"piece":piece})
 
+func request_bank_elevator(floor_id: int, board: bool) -> bool:
+	if not admitted or zone != "town":
+		return false
+	_send_pose()
+	return _send_packet({"type":"bankElevator","floor":floor_id,"board":board})
 
 func town_rides_available() -> bool:
 	return admitted and zone=="town" and _town_rides_available and Time.get_ticks_msec()-_world_at<3500
@@ -214,7 +226,7 @@ func _process(delta: float) -> void:
 				_web_leave("Disconnected. Open Multiplayer to rejoin." if admitted else "Browser multiplayer unavailable. Check the local server and invite code.")
 			WebSocketPeer.STATE_OPEN:
 				if not _join_sent:
-					_join_sent = _send_packet({"type":"join","alias":_name,"code":_invite})
+					_join_sent = _send_packet({"type":"join","alias":_name,"code":_invite,"campKey":_camp_key})
 				_poll_browser_messages()
 		if _hello_deadline > 0 and now > _hello_deadline:
 			_web_leave("The browser server didn’t answer.")
@@ -232,17 +244,38 @@ func woods_hunt_complete() -> bool:
 	return admitted and _woods_complete
 
 
+func camp_action(action: String, index: int, round_id: int, notes: Array = []) -> void:
+	if admitted and zone=="woods":
+		_send_pose()
+		var message := {"type":"camp","action":action,"index":index,"round":round_id}
+		if action=="answer": message.notes=notes
+		_send_packet(message)
+
+
+func bug_action(message: Dictionary) -> void:
+	if admitted and zone in ["woods","museum"]:
+		_send_pose()
+		_send_packet(message)
+
+
 func woods_action(index: int) -> void:
 	if admitted and zone == "woods":
 		_send_pose()
 		_send_packet({"type":"woods","index":index})
 
 
+func rally_send(action: String, cmd := 10) -> void:
+	if not admitted or zone!="snowbell": return
+	if action=="join": _send_pose()
+	_send_packet({"type":"rally","action":action,"cmd":cmd})
+
 func _on_web_message(m: Dictionary) -> void:
 	match m.get("type"):
+		"rally": _rally_update(m)
 		"welcome":
 			if admitted or not _join_sent:
 				return
+			_camp_key = m.get("campKey","")
 			_name = String(m.get("alias","Player"))
 			_woods_complete = false
 			admitted = true
@@ -262,9 +295,17 @@ func _on_web_message(m: Dictionary) -> void:
 			_woods_complete = m.get("woodsComplete",false)
 			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
 				_bound.sync_wheel(m.wheel.slots,int(m.wheel.self),m.wheel.get("saveFailed",false))
+				if m.has("camp") and _bound.has_method("sync_camp"):
+					_bound.sync_camp(m.camp,int(m.wheel.self))
+				if m.has("bugs") and _bound.has_method("sync_bugs"):
+					_bound.sync_bugs(m.bugs,int(m.wheel.self))
+			if zone=="museum" and m.get("zone")=="museum" and m.has("bugs") and is_instance_valid(_bound) and _bound.has_method("sync_bugs"):
+				_bound.sync_bugs(m.bugs,int(m.bugs.self))
 			_town_vehicle_state=m.get("vehicles",{}) if m.get("zone")==zone and zone in ["town","neighborhood"] else {}
 			if m.get("zone")=="town" and zone=="town":
 				if m.has("makerBarn"): maker_barn_snapshot.emit(m.makerBarn)
+				if m.has("bankElevator") and is_instance_valid(_bound) and _bound.has_method("sync_bank_elevator"):
+					_bound.sync_bank_elevator(m.bankElevator)
 				_town_rides_available = m.get("playground") is Dictionary
 				if _town_rides_available and is_instance_valid(_bound) and _bound.has_method("sync_town_rides"):
 					_bound.sync_town_rides(m.playground)
@@ -289,10 +330,16 @@ func _on_web_message(m: Dictionary) -> void:
 				var car: Dictionary = car_seats.get(car_id,{})
 				if seat_role not in ["driver","passenger"] or car.get(seat_role)!=row.id:
 					car_id=""
-				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
+		"campError":
+			if admitted and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("camp_notice"):
+				_bound.camp_notice(m.error)
 		"makerBarnError":
 			if admitted and zone == "town": maker_barn_error.emit(m.error)
+		"bankElevator":
+			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("bank_elevator_denied"):
+				_bound.bank_elevator_denied()
 		"playground":
 			if admitted and zone=="town" and not m.ok and is_instance_valid(_bound) and _bound.has_method("town_ride_error"):
 				_bound.town_ride_error(str(m.get("error","Could not use this spot.")))

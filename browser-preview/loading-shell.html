@@ -40,173 +40,22 @@ body {
 	outline: none;
 }
 
-#status, #status-splash, #status-progress {
+/* Keep the form reachable over the full-screen canvas if signin.css fails to load. */
+#status {
 	position: absolute;
-	left: 0;
-	right: 0;
-}
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
-#status {
-	background-color: $GODOT_SPLASH_COLOR;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
-
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-splash.show-image--false {
-	display: none;
-}
-
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
-
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
-
-#status-progress, #status-notice {
-	display: none;
-}
-
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
-
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
-		
-/* This is the stock Godot shell with a Willowbrook loading treatment only. */
-#status {
-	visibility: visible;
-	background: #142737;
-	overflow: hidden;
+	inset: 0;
 	z-index: 2;
+	overflow: auto;
+	overscroll-behavior: contain;
+	touch-action: pan-y;
+	background: var(--wb-panel);
 }
-#status-splash {
-	display: block;
-	position: absolute;
-	inset: 0;
-	max-width: none;
-	max-height: none;
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	object-position: 50% 49%;
-}
-#status::after {
-	content: "";
-	pointer-events: none;
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(0deg, #0d1d29e0 0%, #0d1d2933 28%, transparent 52%);
-}
-#loading-label, #status-progress, #status-notice, #status-retry {
-	z-index: 3;
-}
-#loading-label {
-	position: absolute;
-	bottom: max(10%, 62px);
-	inset-inline: 20px;
-	text-align: center;
-	color: #fcf5dd;
-	font: 600 clamp(1rem, 2.2vw, 1.4rem)/1.4 system-ui, sans-serif;
-	text-shadow: 0 2px 12px #0a141c;
-}
-#status-progress {
-	bottom: max(6%, 35px);
-	width: min(56vw, 340px);
-	height: 9px;
-	accent-color: #ffe399;
-}
-#status-notice {
-	max-width: min(540px, calc(100% - 70px));
-}
-#status-retry {
-	margin-top: 14px;
-	padding: 11px 25px;
-	border: 0;
-	border-radius: 8px;
-	background: #ffe399;
-	color: #172638;
-	font: 600 1rem system-ui, sans-serif;
-	cursor: pointer;
-}
-#status-retry:focus-visible { outline: 3px solid white; outline-offset: 3px; }
-#status-splash[hidden], #status-retry[hidden], #loading-label[hidden] { display: none; }
-
-#status[hidden], #signin-card[hidden], #signin-card [hidden] { display: none !important; }
-#status.is-preparing { z-index: 2147483647; }
-/* Account widgets can mount while the first Town view is rendering. */
-#status.is-preparing ~ :is(#town-activity-launchers, #family-voice, #neighbor-quests-open, #hide-seek-invite) { visibility: hidden; }
-#status.is-signin { overflow-y: auto; padding: 18px; box-sizing: border-box; }
-#status.is-signin::after { background: linear-gradient(0deg,#15313280,transparent 70%); }
-#signin-card {
-	position: relative; z-index: 4; width: min(100%, 350px); box-sizing: border-box;
-	margin: auto; padding: 23px 26px 24px; text-align: center;
-	border: 1px solid var(--wb-edge); border-radius: 18px;
-	background: var(--wb-panel); box-shadow: 0 14px 36px #09262470;
-	color: var(--wb-text); font: 1rem/1.3 system-ui, sans-serif;
-}
-#signin-card h1 { color: var(--wb-title); font-size: clamp(1.55rem, 4.6vw, 1.95rem); margin: .1rem 0 .25rem; letter-spacing: -.035em; line-height: 1.12; }
-#signin-card p { margin: .25rem 0 .95rem; color: #c4e6da; }
-#signin-icon {
-	width: 50px; height: 50px; margin: 0 auto 7px; border-radius: 50%;
-	background: #deeee3; display: grid; place-items: center;
-}
-#signin-icon svg { width: 34px; height: 34px; }
-#signin-form { display: grid; gap: 6px; text-align: left; }
-#signin-form label { font-weight: 700; margin-top: 4px; }
-#signin-form input {
-	width: 100%; min-height: 46px; padding: 10px 13px; border: 1px solid #619a88;
-	border-radius: 12px; box-sizing: border-box; background: var(--wb-well); color: var(--wb-text); caret-color: var(--wb-focus); font: inherit;
-}
-#signin-form input::placeholder { color: #bad3c7; }
-#signin-form button {
-	min-height: 48px; border-radius: 13px; border: 0; padding: 8px 14px; font: 700 1.075rem system-ui,sans-serif; cursor: pointer;
-}
-#signin-submit { background: var(--wb-face); color: var(--wb-text); margin-top: 10px; box-shadow: inset 0 0 0 1px #64a697, 0 3px 0 #0f3833; }
-#signin-submit:disabled { opacity: .6; cursor: progress; }
-#signin-cancel, #signin-resume { background: var(--wb-well); color: var(--wb-text); }
-#signin-card :focus-visible { outline: 3px solid var(--wb-focus); outline-offset: 3px; }
-#signin-card a { color: var(--wb-title); }
-#signin-feedback { color: #ffd3ab; display: block; margin: .8rem 0 0; min-width: 0; overflow-wrap: anywhere; }
-#signin-feedback:empty { display: none; }
-@media(max-height:520px) {
-	#status.is-signin { padding: 10px; }
-	#signin-card { padding: 11px 20px 15px; }
-	#signin-icon { display:none; }
-	#signin-card p { margin: .2rem 0 .4rem; }
-}
-
+#welcome-art { display: none; }
+:where(#signin-card) { margin: 1rem; }
+:where(#signin-card svg) { width: 1em; }
+:where(#signin-card a) { color: var(--wb-title); }
+:where(#signin-form) { display: grid; }
+:where(#signin-form input, #signin-form button) { min-height: 44px; }
 
 #family-chat[hidden], #family-chat-box[hidden], #family-chat-toggle[hidden] { display:none !important; }
 #family-chat { position:fixed; z-index:2147483601; right:var(--chat-right, 12px); top:var(--chat-top, 72px); color:var(--wb-text); font:15px/1.35 system-ui,sans-serif; }
@@ -233,12 +82,12 @@ body {
 
 /* Keep active and keyboard focus visible without growing any hit area. */
 @media (hover:hover) {
-	:is(#signin-form,#family-chat,#family-voice,#town-activity-launchers,#neighbor-quests-dialog,#hide-seek-invite,#hide-seek-status,#willowbrook-arcade-overlay) button:enabled:hover {
+	:is(#family-chat,#family-voice,#town-activity-launchers,#neighbor-quests-dialog,#hide-seek-invite,#hide-seek-status,#willowbrook-arcade-overlay) button:enabled:hover {
 		background-color: var(--wb-hover);
 		color: white;
 	}
 }
-:is(#signin-form,#family-chat,#family-voice,#town-activity-launchers,#neighbor-quests-dialog,#hide-seek-invite,#hide-seek-status,#willowbrook-arcade-overlay) button:enabled:active {
+:is(#family-chat,#family-voice,#town-activity-launchers,#neighbor-quests-dialog,#hide-seek-invite,#hide-seek-status,#willowbrook-arcade-overlay) button:enabled:active {
 	background-color: var(--wb-down);
 	box-shadow: inset 0 0 0 2px var(--wb-focus);
 	color: var(--wb-title);
@@ -248,7 +97,9 @@ body {
 	outline-offset: 2px;
 }
 </style>
-		<link rel="preload" href="./loading.webp" as="image" type="image/webp">
+		<link rel="preload" href="./welcome/town.webp" as="image" type="image/webp">
+		<link rel="preload" href="./welcome/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+		<link rel="stylesheet" href="./welcome/signin.css">
 		$GODOT_HEAD_INCLUDE
 	</head>
 	<body>
@@ -261,33 +112,85 @@ body {
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" src="./loading.webp" alt="" hidden onload="this.hidden=false" onerror="this.hidden=true">
+			<div id="welcome-art">
+				<img id="status-splash" src="./welcome/town.webp" alt="" fetchpriority="high" onerror="this.hidden=true">
+				<h1 id="game-title" aria-label="Willowbrook">
+				  <svg viewBox="0 -12 920 230" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
+				    <defs>
+				      <path id="arc" d="M0 184Q460 82 920 184"/>
+				      <linearGradient id="butter" x1="0" x2="0" y1="0" y2="1">
+				        <stop offset=".1" stop-color="#fffde1"/>
+				        <stop offset=".56" stop-color="#ffec8a"/>
+				        <stop offset="1" stop-color="#ffc441"/>
+				      </linearGradient>
+				      <text id="town-logo" font-family="Fredoka, system-ui, sans-serif" font-size="146" textLength="827" lengthAdjust="spacingAndGlyphs" font-weight="700" letter-spacing="-3">
+				        <textPath href="#arc" startOffset="50%" text-anchor="middle">Willowbrook</textPath>
+				      </text>
+				      <g id="shoot">
+				        <path d="M452 68Q413 65 409 21Q447 20 452 68Z" fill="#c0e74d"/>
+				        <path d="M452 68Q444 8 500 1Q504 56 452 68Z" fill="#91db42"/>
+				      </g>
+				      <path id="glint" d="M0-18Q2-3 13 0Q2 2 0 18Q-2 3-13 0Q-2-3 0-18Z"/>
+				    </defs>
+				    <g stroke="#fffef0" stroke-width="32">
+				      <use href="#shoot" stroke-width="22"/>
+				      <use href="#town-logo" y="10"/>
+				      <use href="#town-logo"/>
+				    </g>
+				    <g stroke="#114d43">
+				      <use href="#shoot" stroke-width="9"/>
+				      <path d="m430 42 22 26 23-38" stroke-width="5"/>
+				      <use href="#town-logo" y="10" stroke-width="22"/>
+				      <use href="#town-logo" stroke-width="22"/>
+				    </g>
+				    <use href="#town-logo" y="4" fill="#ea9133"/>
+				    <use href="#town-logo" y="-2" fill="#fffdea"/>
+				    <use href="#town-logo" fill="url(#butter)"/>
+				    <g fill="#ffda4a" stroke="#fffef1" stroke-width="5">
+				      <use href="#glint" transform="translate(17 58) rotate(-13)"/>
+				      <use href="#glint" transform="translate(878 55) rotate(12) scale(1.2)"/>
+				      <use href="#glint" transform="translate(904 85) scale(.6)" fill="#fff"/>
+				    </g>
+				  </svg>
+				</h1>
+				<img id="pippin" src="./welcome/pippin.webp" alt="" onerror="this.hidden=true">
+			</div>
 			<div id="loading-label" role="status" aria-live="polite">Loading Willowbrook</div>
 			<progress id="status-progress" aria-label="Game download progress"></progress>
 			<div id="status-notice" role="alert"></div>
 			<button type="button" id="status-retry" hidden>Try again</button>
 			<section id="signin-card" aria-labelledby="signin-title" hidden>
-				<div id="signin-icon" aria-hidden="true">
-					<svg viewBox="0 0 40 40">
-						<path d="M7 19 20 9l13 10v14H7Z" fill="#fff5dc" stroke="#336449" stroke-width="2" stroke-linejoin="round"/>
-						<path d="M5 19 20 8l15 11" fill="none" stroke="#b56d48" stroke-width="4" stroke-linecap="round"/>
-						<path d="M17 33V23h6v10M10 23h4v4h-4m16-4h4v4h-4" fill="#4c8665"/>
-						<path d="M24 8c2-5 6-5 9-5-1 4-4 7-9 5" fill="#568653"/>
-					</svg>
-				</div>
-				<h1 id="signin-title">Welcome to Willowbrook!</h1>
-				<p>Sign in and come on in.</p>
+				<h2 id="signin-title">
+					<svg viewBox="0 0 42 44" aria-hidden="true"><use href="#glint" x="24" y="23"/><use href="#glint" transform="translate(6 10) scale(.42)"/></svg>
+					Player sign-in
+					<svg viewBox="0 0 42 44" aria-hidden="true"><use href="#glint" x="24" y="23"/><use href="#glint" transform="translate(6 10) scale(.42)"/></svg>
+				</h2>
 				<form method="post" id="signin-form" aria-describedby="signin-feedback">
 					<label for="signin-user">Username</label>
-					<input id="signin-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+					<div class="signin-field">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2z"/></svg>
+						<input id="signin-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+					</div>
 					<label for="signin-pass">Password</label>
-					<input id="signin-pass" name="password" type="password" autocomplete="current-password" maxlength="128" required>
-					<button type="submit" id="signin-submit">Let’s play</button>
+					<div class="signin-field">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 15v2"/></svg>
+						<input id="signin-pass" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+						<button type="button" id="signin-reveal" aria-label="Show password" aria-pressed="false" aria-controls="signin-pass">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.4"/><path class="eye-slash" d="M3 3 21 21"/></svg>
+						</button>
+					</div>
+					<button type="submit" id="signin-submit">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4Q4 0 8 2L21 10Q24 12 21 14L8 22Q4 24 4 20Z" fill="currentColor"/></svg>
+						Let’s play
+					</button>
 					<button type="button" id="signin-resume" hidden>Retry session</button>
 					<button type="button" id="signin-cancel" hidden>Cancel connection</button>
 				</form>
-				<p id="family-desk-links" hidden><a href="./parent.html">Parent Desk</a> · <a href="./parent.html#player-invite">Have a player invite?</a></p>
 				<output id="signin-feedback" role="status" aria-live="polite"></output>
+				<nav id="family-desk-links" aria-label="Family Desk" hidden>
+					<a href="./parent.html">Parent Desk</a>
+					<a href="./parent.html#player-invite">Have a player invite?</a>
+				</nav>
 			</section>
 		</div>
 
@@ -319,6 +222,55 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 	const retryButton = document.getElementById('status-retry');
 	retryButton.addEventListener('click', () => location.reload());
 	const canvas = document.getElementById('canvas');
+	// Godot listens for keyup on the canvas only. Chat and other page controls
+	// can take focus between keydown and keyup, leaving movement held in Godot.
+	const movementCodes = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
+	const heldMovement = new Map();
+	canvas.addEventListener('keydown', event => {
+		if (movementCodes.has(event.code) && !event.repeat) heldMovement.set(event.code, {key:event.key});
+		if (event.code === 'Escape') releaseMovement();
+	});
+	canvas.addEventListener('keyup', event => heldMovement.delete(event.code));
+	// A release can reach the page but get intercepted before the canvas.
+	window.addEventListener('keyup', event => {
+		const {code} = event;
+		const press = heldMovement.get(code);
+		if (!press) return;
+		requestAnimationFrame(() => {
+			if (heldMovement.get(code) === press) canvas.dispatchEvent(new KeyboardEvent('keyup', {code, key:press.key}));
+		});
+	}, true);
+	let leftDown = false;
+	let fingers = new Set();
+	for (const type of ['mousedown', 'mousemove', 'mouseup']) {
+		window.addEventListener(type, event => { leftDown = !!(event.buttons & 1); }, true);
+	}
+	// The complete contact list also recovers a missed end on the next touch.
+	for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+		window.addEventListener(type, event => {
+			fingers = new Set(Array.from(event.touches, touch => touch.identifier));
+		}, {capture:true, passive:true});
+	}
+	window.WillowbrookMovement = {
+		stickHeld(index) { return index === -1 ? leftDown : fingers.has(index); },
+		padConnected(index) {
+			try { return !!navigator.getGamepads?.()[index]?.connected; }
+			catch { return false; }
+		}
+	};
+	function releaseMovement() {
+		leftDown = false;
+		fingers.clear();
+		for (const [code, {key}] of heldMovement) {
+			canvas.dispatchEvent(new KeyboardEvent('keyup', {code, key}));
+		}
+	}
+	canvas.addEventListener('blur', releaseMovement);
+	window.addEventListener('blur', releaseMovement);
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden) releaseMovement();
+	});
+
 	const deskLinks = document.getElementById('family-desk-links');
 	if (deskLinks) fetch('./api/family-desk/state', {headers:{'X-Willowbrook-Desk':'1'},credentials:'same-origin',cache:'no-store'})
 		.then(response => { deskLinks.hidden = !response.ok; }).catch(() => {});
@@ -326,6 +278,13 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 	const signInForm = document.getElementById('signin-form');
 	const usernameInput = document.getElementById('signin-user');
 	const passwordInput = document.getElementById('signin-pass');
+	const revealButton = document.getElementById('signin-reveal');
+	function showPassword(visible) {
+		passwordInput.type = visible ? 'text' : 'password';
+		revealButton.setAttribute('aria-pressed', String(visible));
+	}
+	revealButton.addEventListener('click', () => showPassword(passwordInput.type === 'password'));
+	signInForm.addEventListener('reset', () => showPassword(false));
 	const submitButton = document.getElementById('signin-submit');
 	const resumeButton = document.getElementById('signin-resume');
 	const cancelButton = document.getElementById('signin-cancel');
@@ -507,6 +466,7 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 		if (!gateOpen || !gameReady || !gateCallbacks || submitButton.disabled || !signInForm.reportValidity()) return;
 		const password = passwordInput.value;
 		passwordInput.value = '';
+		showPassword(false);
 		gateCallbacks.submit(usernameInput.value, password);
 	});
 	resumeButton.addEventListener('click', () => { if (gateOpen && !resumeButton.hidden) gateCallbacks?.resume(); });

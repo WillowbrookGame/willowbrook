@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
+render_mode cull_disabled, specular_disabled, vertex_lighting;
 
 void vertex() {
     // Only the bottom tip of each triangle moves. UV.x is zero on the cord.

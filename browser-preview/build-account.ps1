@@ -1,6 +1,7 @@
 param(
  [Parameter(Mandatory=$true)][string] $Godot,
- [Parameter(Mandatory=$true)][string] $Out
+ [Parameter(Mandatory=$true)][string] $Out,
+ [switch] $SkyhillPark
 )
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -17,6 +18,11 @@ $text=[IO.File]::ReadAllText($file)
 $text=[regex]::Replace($text,'(?ms)^\[editor_plugins\]\s*.*?(?=^\[|\z)','')
 $text=[regex]::Replace($text,'(?m)^[^\r\n]*addons/godot_ai/runtime/game_helper\.gd[^\r\n]*\r?\n','')
 if($text -match 'addons/godot_ai/'){throw 'Unexpected editor-addon reference remains in stage; no web export generated.'}
+if($SkyhillPark){
+ $town='run/main_scene="res://game/town.tscn"'
+ if(!$text.Contains($town)){throw 'Could not find the Town entry point in the staged project.'}
+ $text=$text.Replace($town,'run/main_scene="res://game/skyhill/skyhill.tscn"')
+}
 if(Test-Path (Join-Path $stage "browser-preview/loading-shell.html")){
  $text=$text.Replace("[application]",("[application]"+[Environment]::NewLine+"boot_splash/show_image=false"))
 }

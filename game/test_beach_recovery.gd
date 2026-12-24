@@ -44,14 +44,14 @@ func _run() -> void:
 	# Carry nonzero controls into the fall and let actual gravity take the player below water.
 	player.velocity = Vector3(0,-3,0)
 	var crossed_void := false
-	var last := player.position
+	var shore: Vector3 = beach.beach_activities.recovery.last_shore
 	for i in range(45):
 		await physics_frame
-		if player.position.x < 2.19:
+		if player.position.z >= 1.0:
 			crossed_void = true
 			break
-		last = player.position
-	_check(crossed_void and last.y < 0.0 and player.position.distance_to(checkpoint) < .18,"A genuine ungrounded fall returns to the last pier checkpoint")
+	var hit: Vector3 = beach.beach_activities.recovery.splash_at
+	_check(crossed_void and hit.distance_to(Vector3(6,-.17,-15)) < .15 and player.position.distance_to(shore) < .18,"Falling into the ocean splashes and returns to shore, not the pier")
 	_check(fishing.game.line.is_empty() and fishing.game.equipped and fishing.game.inventory==["tetra"] and fishing.game.stars==17
 		and not fishing.splash_pending and not fishing.bobber.visible,"Recovery clears fishing line, not the equipped pole, catch bag, or stars")
 	# Force a second void frame while stale touch/jump/velocity are all present.
@@ -85,10 +85,39 @@ func _run() -> void:
 	await _frames(8)
 	_check(beach.beach_activities.slide_time<0.0 and player.is_physics_processing() and player.position.distance_to(Vector3(-46.05,.04,14.35))<.3,"Recovery doesn't override the slide's on-land exit")
 	_check(fishing.guide.visible and not fishing.guide._float, "Fishing returns to aim after water recovery and the slide")
+	var profile: Dictionary = beach.profile.snapshot()
+	profile.backpack.items.jetpack = 1
+	profile.backpack.selected = "jetpack"
+	beach.profile.commit(profile)
+	beach.flight_gear.has_jetpack = true
+	await _frames(8)
+	player.global_position = Vector3(20,3,-12)
+	player.velocity = Vector3(0,-3,0)
+	beach.flight_gear.flying = true
+	await _frames(65)
+	_check(player.global_position.z>=1.0 and not beach.flight_gear.flying and not beach.flight_gear.falling and beach.backpack.equipped()=="jetpack","Jetpack water contact recovers without flight mode or gear loss")
+	_check(beach.beach_activities.recovery.splash_at.distance_to(Vector3(20,-.17,-12))<.20,"Jetpack impact records the real ocean splash point")
+	# An active hang glider runs before walking physics, so it has its own
+	# surface crossing check but uses the same splash and dry return.
+	var wings = beach.town_flight
+	# Construct an already airborne approach to a clear patch of water.
+	player.global_position = Vector3(-25,.04,9)
+	await _frames(10)
+	var drop_from := Vector3(-22,1.15,-18)
+	wings._launch_origin = player.global_position
+	wings._old_physics = true
+	wings._rider = Node3D.new()
+	wings.add_child(wings._rider)
+	wings.flight.reset(drop_from,0.0)
+	wings.state = wings.State.FLYING
+	player.set_physics_process(false)
+	beach.set_zone_modal(true)
+	await _frames(35)
+	_check(not wings.active() and player.is_physics_processing() and player.global_position.z>=1.0 and beach.beach_activities.recovery.splash_at.z<-18.0,"Glider water contact uses the same splash and dry return")
+	await _frames(65)
+	print("Beach boats and water recovery checks: ",failures," failures")
 	beach.queue_free()
-	await process_frame
-	await create_timer(.2).timeout
-	print("Beach water recovery checks: ",failures," failures")
+	await create_timer(.25).timeout
 	quit(failures)
 
 

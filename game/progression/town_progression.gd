@@ -148,6 +148,9 @@ func tick(delta: float) -> void:
 			_refresh_board()
 
 
+func controller_panel() -> Control:
+	return _overlay
+
 func present_garden(delta: float) -> void:
 	if is_instance_valid(garden): garden.tick(delta)
 

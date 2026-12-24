@@ -28,6 +28,9 @@ var arena_movement := false
 var jump_enabled := false
 var jump_buffer := 0.0
 var _ground_grace := 0.0
+var flight_horizontal := Callable()
+var flight_step := Callable()
+var flight_contact := Callable()
 
 func request_jump() -> void:
 	if (jump_enabled or arena_movement) and not movement_locked and not hide_seek_locked:
@@ -52,14 +55,16 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		active = false
 		return
-	var motion := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") + analog_motion()
-	if Input.is_physical_key_pressed(KEY_A) or held.has("left"):
+	# The UI actions also contain controller axes, bypassing the active pad's
+	# neutral gate and counting the same stick twice. Read keyboard keys directly.
+	var motion := analog_motion()
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT) or held.has("left"):
 		motion.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or held.has("right"):
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT) or held.has("right"):
 		motion.x += 1.0
-	if Input.is_physical_key_pressed(KEY_W) or held.has("up"):
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP) or held.has("up"):
 		motion.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or held.has("down"):
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN) or held.has("down"):
 		motion.y += 1.0
 	if _hide_seek_wait_neutral:
 		_hide_seek_wait_neutral = _hide_seek_digital_held()
@@ -85,8 +90,12 @@ func _physics_process(delta: float) -> void:
 		elif grounded and active and arena_movement:
 			_try_step(horizontal * delta)
 		jump_buffer = maxf(jump_buffer - delta, 0.0)
+	if flight_step.is_valid():
+		vertical = flight_step.call(delta,vertical)
+	if flight_horizontal.is_valid(): horizontal = flight_horizontal.call(motion,horizontal)
 	velocity = Vector3(horizontal.x, vertical, horizontal.z)
 	move_and_slide()
+	if flight_contact.is_valid(): flight_contact.call(vertical)
 	position.x = clampf(position.x, -world_bounds.x, world_bounds.x)
 	position.z = clampf(position.z, -world_bounds.y, world_bounds.y)
 

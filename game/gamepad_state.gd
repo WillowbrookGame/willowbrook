@@ -15,6 +15,11 @@ var _left_ready := true
 var _right_ready := true
 var _trigger_ready := true
 var primary_held := false
+var _web_movement: JavaScriptObject
+
+func _init() -> void:
+	if OS.has_feature("web"):
+		_web_movement = JavaScriptBridge.get_interface("WillowbrookMovement")
 
 static func accepts(event: InputEvent, skate_controls := false) -> bool:
 	if event is InputEventJoypadMotion:
@@ -29,8 +34,34 @@ static func _deadzone(raw: Vector2) -> Vector2:
 		return Vector2.ZERO
 	return raw.normalized() * inverse_lerp(DEADZONE,1.0,magnitude)
 
+func left_axes() -> Vector2:
+	return _left
+
+func jump_held() -> bool:
+	return _a
+
 func move() -> Vector2:
 	return _deadzone(_left) if _left_ready else Vector2.ZERO
+
+# Check the current axes even if another control consumed the neutral event.
+# A browser can stop reporting a pad before it sends a disconnect notification.
+func walking_motion() -> Vector2:
+	if device < 0:
+		return Vector2.ZERO
+	if _web_movement != null and not _web_movement.padConnected(device):
+		_left = Vector2.ZERO
+		_right = Vector2.ZERO
+		_left_ready = false
+		return Vector2.ZERO
+	# Event-only devices have no axes to poll.
+	if device in Input.get_connected_joypads():
+		_left = Vector2(Input.get_joy_axis(device,JOY_AXIS_LEFT_X),Input.get_joy_axis(device,JOY_AXIS_LEFT_Y))
+	if _left.length() <= DEADZONE:
+		_left_ready = true
+	var dpad := Vector2(
+		float(Input.is_joy_button_pressed(device,JOY_BUTTON_DPAD_RIGHT)) - float(Input.is_joy_button_pressed(device,JOY_BUTTON_DPAD_LEFT)),
+		float(Input.is_joy_button_pressed(device,JOY_BUTTON_DPAD_DOWN)) - float(Input.is_joy_button_pressed(device,JOY_BUTTON_DPAD_UP)))
+	return (move() + dpad).limit_length()
 
 func look() -> Vector2:
 	return _deadzone(_right) if _right_ready else Vector2.ZERO
