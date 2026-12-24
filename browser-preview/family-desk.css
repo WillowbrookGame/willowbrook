@@ -28,3 +28,9 @@ fieldset{border:1px solid #c7c4a2;border-radius:9px;padding:.4rem;margin:.3rem 0
 #secret{padding:12px;margin:12px 0;background:#edf0d2;border:1px solid #b1bd93;border-radius:12px}
 #code{display:block;font:700 1.2rem ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
 details{margin-top:12px} summary{cursor:pointer;font-weight:700}
+#server-updates{margin:1.2rem 0;padding:1rem;border:1px solid #a8bf9b;border-radius:16px;background:#ecf3df}
+.server-row{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
+#server-version{font-weight:700;color:#285849}
+#server-message{font-weight:700}
+#server-notes{white-space:pre-line;overflow-wrap:anywhere}
+#server-check,#server-restore{background:#fffdf3;color:#24564b;border:1px solid #377663}

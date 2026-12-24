@@ -23,7 +23,7 @@ function cookie(req,name){
  const value=rows.length===1?rows[0].slice(name.length+1):null;
  return value&&token.test(value)?value:null;
 }
-export function createDeskHttp({desk,address,clock=Date.now,httpsSite=null}) {
+export function createDeskHttp({desk,address,clock=Date.now,httpsSite=null,updates=null}) {
  const buckets=new Map();
  const openActions=new Set(['login','redeem-parent','redeem-player','redeem-reset']);
  function grant(name,limit) {
@@ -47,6 +47,11 @@ export function createDeskHttp({desk,address,clock=Date.now,httpsSite=null}) {
    if(!authority||req.headers['x-willowbrook-desk']!=='1'||(header&&header!=='same-origin'))fail('Same-origin desk request required.',403);
    const action=req.url.slice(prefix.length);
    const current=cookie(req,cName),actor=desk.authenticate(current);
+   if(action==='server-update'&&req.method==='GET'){
+    if(!actor||actor.role!=='owner')fail('Owner sign-in required.',403);
+    grant('updates',60);
+    send(200,{ok:true,server:updates?.status()??null});return true;
+   }
    if(req.method==='GET'&&action==='state'){grant('state',120);send(200,{ok:true,...desk.status(actor)});return true;}
    if(req.method!=='POST'||req.headers.origin!==origin||!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type']??''))fail('Use a same-origin JSON request.',403);
    grant(openActions.has(action)?'open':'auth',openActions.has(action)?18:90);
@@ -57,6 +62,13 @@ export function createDeskHttp({desk,address,clock=Date.now,httpsSite=null}) {
    if(Number(req.headers['content-length'])>2048)fail('Request too large.',413);
    const data=await body(req);
    if(!openActions.has(action)&&!desk.authenticate(current))fail('Sign in to the desk first.',401);
+   if(action==='server-update'){
+    if(actor.role!=='owner')fail('Owner sign-in required.',403);
+    if(!updates)fail('Managed updates are unavailable.',409);
+    if(Object.keys(data).length!==1||!['check','install','restore'].includes(data.operation))fail('Unknown server action.');
+    if(!updates.request(data.operation))fail('Check the server status and try again.',409);
+    send(202,{ok:true,server:updates.status()});return true;
+   }
    if(action==='login'){
     if(Object.keys(data).length!==2||!Object.hasOwn(data,'username')||!Object.hasOwn(data,'password'))fail('Desk sign-in failed.',401);
     const session=desk.login(data.username,data.password);
