@@ -31,7 +31,14 @@ function paint(s,x,z){
 export function createParkMowing(store){
  const runs=new WeakMap();
  return {moved(peer,pose){
-  if(pose.zone!=='town'||!contained(pose.x,pose.z,rules.lawn,3.1))runs.delete(peer);
+  const s=runs.get(peer);
+  if(!s)return;
+  if(pose.zone!=='town')runs.delete(peer);
+  else if(!contained(pose.x,pose.z,rules.lawn,3.1)){
+   // Freeze completed coverage until the client's finish packet arrives.
+   if(ready(s))s.returned=true;
+   else runs.delete(peer);
+  }
  },apply(peer,m,now){
   const p=peer.profile, op=m.operation;
   if(!p||!['start','cut','finish','end'].includes(op)||typeof m.request!=='string'||!/^[0-9a-f]{24}$/.test(m.request)||
@@ -44,7 +51,8 @@ export function createParkMowing(store){
   if(paid)return op==='finish'?{earned:paid.earned,complete:true}:{error:'That mowing shift was already saved.'};
   if(!p.jobMembership.includes('park'))return {error:'Talk to the Mayor at City Hall, north of the Village Green.'};
   if(p.work.name!==null||p.job.stage!=='none'||p.starter.run)return {error:'Finish your current activity first.'};
-  if(!onGround(peer,now)||!contained(peer.x,peer.z,rules.lawn,3.1))
+  const autoReturn=op==='finish'&&s?.returned&&peer.zone==='town';
+  if(!autoReturn&&(!onGround(peer,now)||!contained(peer.x,peer.z,rules.lawn,3.1)))
    return {error:'Stand inside the park to use the mower.',retry:true};
   if(op==='start'){
    if(!near(peer))return {error:'Stand at the mower bay.'};
@@ -54,6 +62,7 @@ export function createParkMowing(store){
   }
   if(s?.request!==m.request)return {error:'This mowing shift ended. Pick up the mower again.'};
   if(op==='cut'){
+   if(s.returned)return {error:'The mower was already returned.'};
    if(!Array.isArray(m.points)||m.points.length<1||m.points.length>32||
       !m.points.every(pt=>point(pt)&&Math.hypot(pt[0]-peer.x,pt[1]-peer.z)<=2.8))
     return {error:'The mower lost track of your position. Start a new shift.'};
@@ -65,7 +74,7 @@ export function createParkMowing(store){
    for(const [x,z] of m.points)paint(s,x,z);
    return {silent:true};
   }
-  if(!near(peer))return {error:'Return to the mower bay after cutting all four lawns.',retry:true};
+  if(!autoReturn&&!near(peer))return {error:'Return to the bay or leave the park to collect your Stars.',retry:true};
   if(!ready(s))return {error:'Not all four lawns were recorded. Start a fresh shift.'};
   const previous=p.work.completed.park,original=p.parkMowingReceipts,stars=p.stars;
   const earned=Math.min(parkReward(p.classes),Number.MAX_SAFE_INTEGER-stars);

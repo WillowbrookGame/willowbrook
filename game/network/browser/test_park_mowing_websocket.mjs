@@ -88,6 +88,7 @@ try{
  assert.equal((await doAt(a,'start',[8,-27])).ok,false);
  assert.equal((await doAt(a,'start',bay,other)).earned,0);
  assert.equal((await doAt(a,'finish',bay,other)).ok,false);
+ assert.equal((await doAt(a,'finish',[1,-16],other)).ok,false);
  a.send(msg('end',other));
  assert.equal((await doAt(a,'finish',bay,other)).stars,30);
  assert.equal((await doAt(a,'start')).earned,0);
@@ -99,7 +100,7 @@ try{
   await pause(2);
  }
  assert.equal((await doAt(a,'finish',[10,-28])).ok,false);
- const paid=await doAt(a,'finish');
+ const paid=await doAt(a,'finish',[1,-16]);
  if(process.env.WILLOWBROOK_TEST_PARK_PACKET)await writeFile(process.env.WILLOWBROOK_TEST_PARK_PACKET,JSON.stringify(paid));
  assert.deepEqual([paid.ok,paid.earned,paid.stars],[true,13,43],JSON.stringify(paid));
  assert.equal((await doAt(a,'finish')).stars,43);
@@ -125,7 +126,7 @@ try{
  assert.equal(mock.stars,43);assert.equal(mock.work.completed.park,5);assert.equal(mock.parkMowingReceipts.length,1);
  fail=false;assert.equal(local.apply(peer,msg('finish',other),now).earned,15);assert.equal(mock.stars,58);
  assert.equal(local.apply(peer,msg('finish',other),now).earned,15);assert.equal(mock.stars,58);
- console.log('PASS Park WebSocket wallet: old paid route retired, literal four-lawns coverage, no partial or remote award, class rates, one durable credit after restart, account isolation, rollback and retry.');
+ console.log('PASS Park WebSocket wallet: full coverage required, walk-away and bay payouts, class rates, one durable credit after restart, account isolation, rollback and retry.');
 }finally{
  Date.now=nowReal;
  for(const ws of sockets)ws.terminate();
