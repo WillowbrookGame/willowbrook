@@ -76,7 +76,11 @@ try{
  assert.equal((await g.act('enter',{plot:0})).ok,false);
  await g.move('town',-51,-19,false);
  assert.equal((await g.act('enter',{plot:0})).ok,false);
- const guest=await visit(g,0,-51,-19);
+ await g.move('town',-51,-19);
+ assert.equal((await g.act('enter',{plot:0})).ok,true);
+ // A slow first indoor frame can outlast the outdoor position freshness check.
+ await wait(2500);
+ const guest=await g.move('private');
  assert.equal(guest.homeScene.owner,false);
  assert.deepEqual(guest.homeScene.decor,[{id:'decor-0',kind:'scavengerTrophy',room:0,x:2,z:0,y:0,rotation:0}]);
  assert.deepEqual(guest.players,[]);

@@ -8,7 +8,8 @@ const no=error=>({error});
 const unavailable=()=>no('This home is not available to visit.');
 const exact=(m,...keys)=>Object.keys(m).length===keys.length+2&&keys.every(k=>has(m,k));
 const number=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
-const near=(p,address,now)=>atHomeZone(p,address)&&p.grounded&&number(p.y,-.8,.8)&&now-p.updated<=2000&&p.updated<=now&&Math.hypot(p.x-address.door[0],p.z-address.door[1])<=3;
+const atDoor=(p,address)=>atHomeZone(p,address)&&p.grounded&&number(p.y,-.8,.8)&&Math.hypot(p.x-address.door[0],p.z-address.door[1])<=3;
+const near=(p,address,now)=>atDoor(p,address)&&now-p.updated<=2000&&p.updated<=now;
 const variant=h=>h&&has(rooms,h.variant)?h.variant:null;
 const inside=(v,x,z)=>number(x,-5.85,(rooms[v]-1)*12+5.85)&&number(z,-4.86,4.86);
 const ownPlot=p=>p.petHome?.inRoom&&p.zone==='private'?p.petHome.plot:null;
@@ -83,7 +84,8 @@ export function createHomeVisits({store,admitted,send,furnitureCatalog,character
   if(!g){if(pose.zone!=='private')poses.delete(p);return;}
   const address=lookup(g.plot)?.address;
   if(!address){release(p);return;}
-  if(pose.zone==='private'&&!g.inside&&now-g.at<=5500&&near(p,address,now)){g.inside=true;return;}
+  // Entry already checked pose freshness. Rendering the room can stall outdoor updates.
+  if(pose.zone==='private'&&!g.inside&&validGuest(p,g,now)&&atDoor(p,address)){g.inside=true;return;}
   if(pose.zone==='private'&&g.inside)return;
   if(atHomeZone(pose,address)&&!g.inside&&now-g.at<=5500&&Math.hypot(pose.x-address.door[0],pose.z-address.door[1])<=3)return;
   release(p);

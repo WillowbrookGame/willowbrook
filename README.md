@@ -99,6 +99,26 @@ it does not reuse existing player accounts. Stop the preview with Ctrl+C.
 For account and Parent Desk tests, use a fresh disposable accounts directory
 and the explicit Parent Desk opt-in. Never run tests against the live server.
 
+### Browser startup on slower devices
+
+The web build uses vertex lighting. Town also turns off real-time sun shadows
+and simplifies balloon lighting when the browser reports at most 4 GB of
+memory or four logical processors. Add `?lite=1` to the game URL to try these
+settings on any device, or `?lite=0` to keep the usual Town shadows and balloons.
+
+To compare exports, run this in each matching checkout with Node 24,
+Playwright's index.mjs and a local Chromium executable.
+
+```sh
+node game/network/browser/benchmark_startup.mjs WEB_ROOT PLAYWRIGHT_INDEX CHROMIUM_EXE lite
+```
+
+The benchmark uses disposable accounts and measures sign-in and automatic
+resume at 1366×768 with a 2× CPU slowdown, 40 Mbps download and 40 ms latency.
+It reports the time to a visible Town chat button, longest browser task, WebGL
+program links and bytes transferred for the engine and game pack. Compare
+on the same machine. A real device may have different graphics and caching.
+
 ## Arcade and assets
 
 The browser build does not require a separate Three.js project or privately

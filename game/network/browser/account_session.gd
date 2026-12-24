@@ -278,7 +278,15 @@ func _ready() -> void:
 		if _hide_bridge != null:
 			_hide_callback = JavaScriptBridge.create_callback(_hide_command)
 			_hide_bridge.bind(_hide_callback)
-		call_deferred("_resume_if_possible")
+		_resume_after_first_draw()
+
+func _resume_after_first_draw() -> void:
+	# The first WebGL draw can outlast the login timeout on a cold shader cache.
+	# Keep the returning-player screen up without opening a socket until it finishes.
+	if _read_token().is_empty(): return
+	_auto_resume_active = true
+	await RenderingServer.frame_post_draw
+	_resume_if_possible()
 
 func _resume_if_possible() -> void:
 	var token := _read_token()

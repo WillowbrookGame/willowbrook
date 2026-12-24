@@ -69,6 +69,11 @@ func run() -> void:
 		push_error("Could not start mowing preview")
 		quit(1)
 		return
+	var turf := job._floor.material_override as ShaderMaterial
+	var grass := job.get_node("ParkGrassTufts").material_override as ShaderMaterial
+	ck(turf.shader == grass.shader and turf != grass,"Turf and grass use separate settings on one shader")
+	ck(grass.get_shader_parameter("tufts") == true and turf.get_shader_parameter("tufts") != true,"Only the grass blades shrink")
+	ck(grass.get_shader_parameter("cut_mask") == job.terrain.mask and turf.get_shader_parameter("cut_mask") == job.terrain.mask,"Both surfaces follow the live mowing mask")
 	ck(world.profile.snapshot().work.is_empty() and world.profile.snapshot().work_completed.park==44.0,"Legacy paid shift retired without resetting completion history")
 	var starter: Dictionary=world.profile._offer("town",Vector3(11,.09,-24),true)
 	ck(starter.get("kind")=="starter" and starter.get("name")=="park","Original Getting Started litter pickup intact")
