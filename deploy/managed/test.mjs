@@ -8,7 +8,7 @@ import {join,relative,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {selectRuntime} from '../../game/network/browser/runtime_source.mjs';
 import {publish} from './publish.mjs';
-import {install,manage} from './manager.mjs';
+import {install,manage,recoverOwner} from './manager.mjs';
 import {digest,archiveName,manifestName} from './releases.mjs';
 
 const root=await mkdtemp(join(tmpdir(),'willowbrook-managed-')),home=join(root,'home'),source=join(root,'feed');
@@ -129,6 +129,21 @@ try{
  assert.equal((await roster()).find(p=>p.id===id).voiceEnabled,true);
  assert.equal(await digest(policy),original);
  assert.equal(await play(),balance);
+ await assert.rejects(recoverOwner(home,pass));
+ ws.close();await once(ws,'close');
+ await app.close();app=null;
+ await assert.rejects(recoverOwner(home,'short'));
+ const replacement=randomBytes(16).toString('hex');
+ await recoverOwner(home,replacement);
+ app=await manage(options);
+ assert.equal((await request('login',{username:'family_owner',password:pass})).status,401);
+ const reset=await request('login',{username:'family_owner',password:replacement});
+ assert.equal(reset.status,200);
+ assert.equal(reset.data.players.length,2);
+ assert.equal(reset.data.players.find(p=>p.id===id).voiceEnabled,true);
+ await login('parent');
+ assert.equal(await play(),balance);
+ console.log('PASS offline owner recovery, unchanged parent and player sign-in, wallet and voice');
  console.log('PASS owner-only updates, idle gate, download rejection, voice permission, restore with current saves, failed boot, restart');
 }finally{
  ws?.terminate();await app?.close();await rm(root,{recursive:true,force:true});

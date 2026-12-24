@@ -2,25 +2,36 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Set up Willowbrook</title>
 <style>
-*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;background:linear-gradient(145deg,#e7f1d3,#99c4a5);color:#18443c;font:17px/1.5 system-ui}
+@font-face{font-family:Fredoka;src:url(/fredoka-latin-wght-normal.woff2) format("woff2");font-weight:300 700;font-display:swap}
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#2089de url(/town.webp) center/cover fixed;color:#18443c;font:17px/1.5 system-ui}
+h1,small,form button{font-family:Fredoka,system-ui,sans-serif}
 main{width:min(92%,460px);padding:32px;background:#fffaeb;border-radius:24px;box-shadow:0 16px 64px #1c483723}
 small{font-weight:750;letter-spacing:.13em;color:#885326}h1{font-size:1.8rem;line-height:1.1;margin:12px 0}
 input,button{width:100%;padding:12px;border:1px solid #809879;border-radius:10px;font:inherit;margin:5px 0 16px}
 button{background:#1b6054;color:white;font-weight:650;cursor:pointer}button:disabled{opacity:.7}label{font-weight:650}#status{margin:0}
 </style>
-<main><small>WILLOWBROOK FAMILY</small>
+<main data-mode="setup"><small>WILLOWBROOK FAMILY</small>
 <h1>Set up your server</h1>
 <p>Your owner name is <strong>family_owner</strong>. Choose a password for the Parent Desk, where you can invite players and manage updates.</p>
 <form><label>Owner password<input type="password" required minlength="10" maxlength="100" placeholder="At least 10 characters" autocomplete="new-password"></label>
 <label>Repeat password<input type="password" required autocomplete="new-password"></label>
+<label style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><input type="checkbox" style="width:20px;height:20px;margin:0">Show passwords</label>
 <button>Create my server</button></form><p role="status" id="status">Only this computer can connect by default.</p></main>
 <script>
 const token=location.hash.slice(1),form=document.querySelector('form'),msg=document.querySelector('#status');
+const recover=document.querySelector('main').dataset.mode==='recover';
+const [first,second,show,button]=form.elements;
+show.onchange=()=>{first.type=second.type=show.checked?'text':'password';};
+if(recover){
+ document.title=document.querySelector('h1').textContent='Reset owner password';
+ document.querySelector('main p').textContent='Choose a new password for family_owner. Players, saves and voice permissions stay the same.';
+ button.textContent='Save password and start server';
+ msg.textContent='Close the original server window first. This link expires in 10 minutes.';
+}
 form.onsubmit=async event=>{
  event.preventDefault();
- const [first,second,button]=form.elements;
  if(first.value!==second.value){msg.textContent='The passwords do not match.';return;}
- button.disabled=true;msg.textContent='Checking game files and creating your server…';
+ button.disabled=true;msg.textContent=recover?'Checking your backup and resetting the password…':'Checking game files and creating your server…';
  try{
   const response=await fetch('/',{method:'POST',headers:{'Content-Type':'application/json','X-Setup':token},body:JSON.stringify({password:first.value})});
   if(!response.ok){msg.textContent=await response.text()||'Open the link from your Willowbrook window.';return;}

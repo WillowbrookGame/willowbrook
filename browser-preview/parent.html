@@ -15,6 +15,10 @@
   <nav aria-label="Family Desk choices"><button data-choice="parent-login" aria-pressed="true">Parent sign-in</button><button data-choice="parent-invite" aria-pressed="false">Parent invite</button><button data-choice="player-invite" aria-pressed="false">Player invite</button><button data-choice="player-reset" aria-pressed="false">Reset code</button></nav>
   <section id="parent-login" class="choice">
     <h2>Parents, sign in here</h2><form method="post" id="login"><label>Username<input name="username" type="text" autocomplete="username" required maxlength="32"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><button type="submit">Open Parent Desk</button></form>
+    <details><summary>Forgot password?</summary>
+      <p>Server owner? On the hosting computer, close the server window. Open <strong>Recover Owner Password.cmd</strong> in your Willowbrook folder, or run <code>./start.sh --recover</code> on Linux. Choose a new password, then sign in again.</p>
+      <p>For an invited account or a server without the managed launcher, contact the person who hosts your game.</p>
+    </details>
   </section>
   <section id="parent-invite" class="choice" hidden>
     <h2>Join as a parent</h2><p>Enter the code the Willowbrook owner gave you. Choose your own password.</p>

@@ -1,6 +1,11 @@
 :root{color-scheme:light;font:16px/1.45 system-ui,sans-serif;color:#21453b;background:#d8e4c4}
 *{box-sizing:border-box} [hidden]{display:none!important}
-body{margin:0;min-height:100dvh;background:linear-gradient(#123a4219,#244e3899),url(./loading.webp) center/cover fixed;padding:clamp(10px,4vw,36px)}
+@font-face{font-family:Fredoka;src:url(./welcome/fredoka-latin-wght-normal.woff2) format("woff2");font-weight:300 700;font-display:swap}
+body{margin:0;min-height:100dvh;padding:clamp(10px,4vw,36px);isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:#2089de url(./welcome/town.webp) center/cover no-repeat}
+h1,h2,h3,button,.eyebrow{font-family:Fredoka,system-ui,sans-serif}
+body h1{color:#114d43;font-weight:650}
+@media(max-width:600px){body{padding-top:clamp(72px,15svh,140px)}}
 main{width:min(100%,720px);margin:auto;border:2px solid #c79366;border-radius:22px;padding:clamp(14px,4vw,30px);background:#fff6df;box-shadow:0 12px 44px #24413755}
 header{display:grid;gap:.2rem;border-bottom:1px solid #ddd0a9;padding-bottom:.6rem}
 .home{justify-self:start;margin-bottom:.5rem;color:#235d4b;font-weight:700}

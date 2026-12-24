@@ -54,10 +54,48 @@ export async function install({home,key,source,username,password}){
  await commit(home,{current,data,highest:Number(current.version)});
 }
 
-export async function manage({home,source,port=24863,origin=null,env=process.env}){
- // Keep the process reservation through the entire swap, including server.close().
+function reserve(home){
  const lock=new DatabaseSync(join(home,'manager.sqlite'));
  try{lock.exec('BEGIN IMMEDIATE');}catch(e){lock.close();throw e;}
+ return lock;
+}
+
+// Local launcher only. Never expose a password reset action on the game server.
+export async function recoverOwner(home,password){
+ const lock=reserve(home);
+ try{
+  const state=await json(join(home,'active.json'));
+  assert.match(state.data,/^willowbrook-family-desk-[a-f0-9-]+$/);
+  const pkg=join(home,'releases',state.current.sha256),dir=join(home,state.data);
+  await verifyTree(pkg,state.current);
+  const {selectRuntime}=await load(pkg,'runtime_source');
+  const {makeStore,characters}=await (await selectRuntime()).load('world-store.mjs');
+  const {createFamilyDesk,requireDeskOptIn,claimDeskWriter}=await load(pkg,'family_desk_preview');
+  requireDeskOptIn(join(dir,marker),dir);
+  const release=claimDeskWriter(dir);
+  try{
+   const before=await json(join(dir,wallet));
+   const username=before.familyDesk.owner.username;
+   // Use the installed version's own password checks and credential format.
+   const scratch=makeStore(null);
+   createFamilyDesk({accounts:scratch,accountFile:join(dir,wallet),makeStore,characters}).bootstrapOwner(username,password);
+   const data=fresh(),copy=join(home,data);
+   await cp(dir,copy,{recursive:true,force:false,errorOnExist:true,filter:p=>p!==join(dir,'.willowbrook-family-desk-lock.sqlite')});
+   const file=join(copy,wallet);
+   const next=structuredClone(before);
+   next.familyDesk.owner=scratch.state.familyDesk.owner;
+   await writeFile(file,JSON.stringify(next),{flush:true,mode:0o600});
+   assert.deepEqual(await json(file),next);
+   const desk=createFamilyDesk({accounts:makeStore(file),accountFile:file,makeStore,characters});
+   assert.equal(desk.login(username,password).actor.role,'owner');
+   await commit(home,{...state,data});
+  }finally{release();}
+ }finally{lock.close();}
+}
+
+export async function manage({home,source,port=24863,origin=null,env=process.env}){
+ // Keep the process reservation through the entire swap, including server.close().
+ const lock=reserve(home);
  let state,key,app,offer,job,maintenance=true,message='Check for a new version.',busy=false,checked=false;
  const pkg=release=>join(home,'releases',release.sha256);
  const saves=s=>join(home,s.data);

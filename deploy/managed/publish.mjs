@@ -21,10 +21,13 @@ export async function publish({archive,version,notes,out,key}){
   const server=await readFile(join(temp,'releases',meta.sha256,'game/network/browser/server.mjs'),'utf8');
   if(!server.includes('updates?.maintenance'))throw Error('Release lacks maintenance support');
  }finally{await rm(temp,{recursive:true,force:true});}
- for(const name of ['manager.mjs','releases.mjs','start.mjs','setup.html','Start Willowbrook.cmd','start.sh']){
+ for(const name of ['manager.mjs','releases.mjs','start.mjs','setup.html','Start Willowbrook.cmd','Recover Owner Password.cmd','start.sh']){
   await copyFile(new URL('./'+name,import.meta.url),join(out,name));
  }
  await chmod(join(out,'start.sh'),0o755);
+ for(const name of ['town.webp','fredoka-latin-wght-normal.woff2','fredoka-OFL.txt']){
+  await copyFile(new URL('../../browser-preview/welcome/'+name,import.meta.url),join(out,name));
+ }
  await writeFile(join(out,'publisher.pem'),createPublicKey(privateKey).export({type:'spki',format:'pem'}));
  const payload=JSON.stringify(meta);
  await writeFile(join(out,manifestName),JSON.stringify({payload,signature:sign(null,Buffer.from(payload),privateKey).toString('base64')}));
