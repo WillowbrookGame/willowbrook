@@ -69,7 +69,7 @@ export async function verifyTree(pkg,meta){
   assert(expected.delete(file),'Unexpected release file');
  }
  assert.equal(expected.size,0);
- for(const file of ['index.html','index.pck','index.wasm','parent.html','family-desk.js','family-voice.js']){
+ for(const file of ['index.html','index.js','index.pck','index.wasm','parent.html','family-desk.js','family-voice.js']){
   assert((await lstat(join(pkg,'web-export',file))).size>0);
  }
  const {verifyVoiceExport}=await import(pathToFileURL(join(pkg,'browser-preview/check-family-voice-release.mjs')));

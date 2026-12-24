@@ -29,7 +29,7 @@
 
 ## Quick start: host the prebuilt game on Linux
 
-For a new household, the [managed installer preview](deploy/managed/README.md) also offers browser setup and owner-only updates from the Parent Desk. Existing Docker and custom installations keep their current update process.
+The [managed installer preview](deploy/managed/README.md) offers owner-only updates from the Parent Desk, [Ubuntu VPS setup](deploy/managed/README.md#hosting-on-a-vps) and [migration from an existing Family Desk](deploy/managed/README.md#migrating-a-family-desk). Existing installations keep their current update process until you migrate.
 
 **No PowerShell, Godot, or Node.js installation is needed on the host.**
 Use a 64-bit Intel or AMD Linux machine with Docker Engine and Docker Compose.

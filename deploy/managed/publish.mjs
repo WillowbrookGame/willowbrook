@@ -19,9 +19,9 @@ export async function publish({archive,version,notes,out,key}){
  try{
   await stage(temp,meta,out);
   const server=await readFile(join(temp,'releases',meta.sha256,'game/network/browser/server.mjs'),'utf8');
-  if(!server.includes('updates?.maintenance'))throw Error('Release lacks maintenance support');
+  if(!server.includes('updates?.maintenance')||!server.includes('updates?.routeCheck'))throw Error('Release lacks managed verification support');
  }finally{await rm(temp,{recursive:true,force:true});}
- for(const name of ['manager.mjs','releases.mjs','start.mjs','setup.html','Start Willowbrook.cmd','Recover Owner Password.cmd','start.sh']){
+ for(const name of ['manager.mjs','releases.mjs','verify.mjs','voice-check.mjs','migrate.mjs','start.mjs','setup.html','Start Willowbrook.cmd','Recover Owner Password.cmd','start.sh','vps.sh']){
   await copyFile(new URL('./'+name,import.meta.url),join(out,name));
  }
  await chmod(join(out,'start.sh'),0o755);

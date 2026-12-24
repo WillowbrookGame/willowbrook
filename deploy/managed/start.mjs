@@ -7,6 +7,7 @@ import {readFile,stat,rename,mkdtemp,rmdir} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {install,manage,recoverOwner,recoveryReady} from './manager.mjs';
+import {migrate} from './migrate.mjs';
 
 const source=import.meta.dirname;
 const home=resolve(process.env.WILLOWBROOK_HOME||join(homedir(),'Willowbrook Family'));
@@ -24,7 +25,7 @@ function browse(url){
  spawn(cmd,[url],{stdio:'ignore',windowsHide:true}).on('error',()=>{});
 }
 async function start(){
- const server=await manage({home,port,origin,source:process.env.WILLOWBROOK_UPDATE_FOLDER||undefined});
+ const server=await manage({home,port,origin,verifyOnStart:process.argv[2]==='--verify-start',source:process.env.WILLOWBROOK_UPDATE_FOLDER||undefined});
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await server.close();process.exit();});
  console.log('Willowbrook is ready. Keep this window open while playing.');
  return server;
@@ -97,7 +98,29 @@ async function setup(recover=false){
  browse('http://'+host+'/#'+token);
 }
 const existing=await stat(home).catch(e=>{if(e.code!=='ENOENT')throw e;});
-if(process.argv[2]==='--recover'){
+const [mode,from,settings]=process.argv.slice(2);
+if(mode==='--migrate'||mode==='--init-owner'){
+ if(existing||!process.env.WILLOWBROOK_HOME)throw Error('Set WILLOWBROOK_HOME to a new household directory.');
+ const key=await readFile(join(source,'publisher.pem'));
+ if(mode==='--migrate'){
+  if(!from||!settings||process.argv.length!==5)throw Error('Use --migrate SAVES SERVER_ENV');
+  const server=await migrate({home,from,settings,source,key});
+  await server.close();
+  console.log('Copy verified. Start the managed server with this same WILLOWBROOK_HOME. Keep the old service stopped.');
+ }else{
+  if(process.stdin.isTTY||from)throw Error('Use the VPS setup prompt.');
+  let input='';
+  process.stdin.setEncoding('utf8');
+  for await(const chunk of process.stdin){input+=chunk;if(input.length>101)throw Error('Invalid password length');}
+  const password=input.replace(/\n$/,'');
+  if(password.length<10||password.length>100||/[\r\n]/.test(password))throw Error('Invalid owner password');
+  await install({home,key,source,username:'family_owner',password});
+ }
+}else if(mode==='--verify-start'&&(!existing||!origin)){
+ throw Error('Expected an installed household with a public HTTPS origin.');
+}else if(mode&&mode!=='--recover'&&mode!=='--verify-start'){
+ throw Error('Unknown launcher option');
+}else if(mode==='--recover'){
  if(!existing)throw Error('No managed household found. Start Willowbrook first.');
  await setup(true);
 }else if(existing){

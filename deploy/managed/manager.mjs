@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 import {readFile,writeFile,mkdir,rename,cp,access} from 'node:fs/promises';
-import {join} from 'node:path';
+import {join,isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {get} from 'node:http';
 import assert from 'node:assert/strict';
+import {isDeepStrictEqual} from 'node:util';
 import {check,stage,verifyTree,digest} from './releases.mjs';
+import {verifyService} from './verify.mjs';
 
 const marker='.willowbrook-family-desk-opt-in',wallet='preview-accounts-v1.json';
 const json=async file=>JSON.parse(await readFile(file,'utf8'));
@@ -105,7 +107,7 @@ export async function recoverOwner(home,password){
  }finally{lock.close();}
 }
 
-export async function manage({home,source,port=24863,origin=null,env=process.env}){
+export async function manage({home,source,port=24863,origin=null,env=process.env,media,verifyOnStart=false,migration=null}){
  // Keep the process reservation through the entire swap, including server.close().
  const lock=reserve(home);
  let state,key,app,offer,job,maintenance=true,message='Check for a new version.',busy=false,checked=false;
@@ -113,6 +115,7 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
  const saves=s=>join(home,s.data);
  const policy=env.WILLOWBROOK_VOICE_POLICY;
  const voiceStamp=async()=>policy?[await digest(policy),env.WILLOWBROOK_VOICE_SECRET_FILE?await digest(env.WILLOWBROOK_VOICE_SECRET_FILE):null]:[];
+ const verify=(s,instance)=>verifyService({root:pkg(s.current),home,origin,app:instance,controls,voiceConfig:instance.voiceConfig,env,media});
  const controls={
   get maintenance(){return maintenance;},
   status:()=>({version:state.current.version,available:offer?.version,notes:offer?.notes,previous:state.previous?.version,
@@ -132,12 +135,16 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
     }else{
      if(op==='install')await stage(home,target,source);
      else await verifyTree(pkg(target),target);
+     message='Checking player sign-in and voice before restarting…';
+     await verify(state,app);
      if(app.connections()){message='Someone joined. Try again when everyone has left.';return;}
      await swap(target);
     }
    }).catch(e=>{
-    message=op==='check'?'Could not check for updates. Try again later.':'Update stopped. Your previous version and saves are still in use.';
-    console.error('Willowbrook '+op+' stopped:',e.code??e.name);
+    if(e.recoveryFailed)message='Recovery needs attention. Check the server window before trying again.';
+    else if(e.check)message='The '+e.check+' check failed. '+(e.restored?'Previous version restored and verified.':'The current version is unchanged.');
+    else message=op==='check'?'Could not check for updates. Try again later.':'Update stopped. Your previous version and saves are still in use.';
+    console.error('Willowbrook '+op+' stopped:',e.check??e.code??e.name);
    }).finally(()=>{busy=false;});
    return true;
   }
@@ -154,19 +161,27 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
     (relay.protocol==='ws:'&&['127.0.0.1','localhost'].includes(relay.hostname))));
    await access(policy);
   }
+  const exe=env.WILLOWBROOK_PAINTBALL_EXE,project=env.WILLOWBROOK_PAINTBALL_PROJECT;
+  if(exe||project){
+   assert(exe&&project&&isAbsolute(exe)&&isAbsolute(project),'Specify absolute worker and project paths');
+   await access(exe);await access(join(project,'project.godot'));
+  }
   const instance=await startLocalServer({port,accountsDir:dir,webRoot:join(root,'web-export'),parentDeskFile:join(dir,marker),
+   enablePaintballLobbyTransport:!!exe,paintballWorker:exe?{exe,project}:null,
    enableWeather:true,enableHomeVisits:true,enableHideSeek:true,enableNeighborhoods:env.WILLOWBROOK_NEIGHBORHOODS==='1',
    privateHttpsOrigin:origin,voiceConfig,chatEnabled:env.WILLOWBROOK_CHAT==='1',updates:controls});
   try{
    assert.equal(typeof instance.connections,'function');
+   if(exe)assert(instance.paintballWorkerPid,'Paintball worker unavailable');
    await health(instance.address.port,origin);
+   instance.voiceConfig=voiceConfig;
    return instance;
   }catch(e){await instance.close();throw e;}
  }
  async function swap(target){
   // No await between the final connection check and closing admission.
   maintenance=true;
-  const old=state,next={current:target,data:fresh(),previous:old.current,highest:Math.max(old.highest,Number(target.version))};
+  const old=state,next={...old,current:target,data:fresh(),previous:old.current,highest:Math.max(old.highest,Number(target.version))};
   let candidate;
   try{
    await app.close();
@@ -174,25 +189,43 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
    const latest=await json(join(saves(old),wallet));
    await cp(saves(old),saves(next),{recursive:true,force:false,errorOnExist:true});
    candidate=await boot(next);
+   await verify(next,candidate);
    // Reject migrations that silently discard or rewrite existing family data.
-   assert.deepEqual(await json(join(saves(next),wallet)),latest);
+   assert(isDeepStrictEqual(await json(join(saves(next),wallet)),latest),'Candidate changed household data');
    assert.deepEqual(await voiceStamp(),before);
    await commit(home,next);
    state=next;app=candidate;offer=null;
    message='Version '+target.version+' is running. Your previous version is available under Recovery.';
   }catch(e){
-   if(candidate)await candidate.close();
-   app=await boot(old);
+   try{
+    if(candidate)await candidate.close();
+    app=await boot(old);
+    await verify(old,app);
+    e.restored=true;
+   }catch{
+    e.recoveryFailed=true;
+    console.error('Could not verify recovery. Check the previous server, network and voice relay.');
+   }
    throw e;
   }finally{maintenance=false;}
  }
  try{
-  state=await json(join(home,'active.json'));
+  state=migration?.state??await json(join(home,'active.json'));
+  if(state.remote){
+   assert.equal(origin,state.remote.origin,'Restore the configured HTTPS origin');
+   assert.equal(port,state.remote.port,'Restore the configured port');
+   if(state.remote.voice)assert(policy,'Restore the voice configuration');
+  }
   key=await readFile(join(home,'publisher.pem'));
   await verifyTree(pkg(state.current),state.current);
   app=await boot(state);
-  maintenance=false;
- }catch(e){lock.close();throw e;}
+  if(verifyOnStart||migration)await verify(state,app);
+  if(migration){
+   assert(isDeepStrictEqual(await json(join(saves(state),wallet)),migration.snapshot),'Migration changed household data');
+   await commit(home,state);
+  }
+  maintenance=Boolean(migration);
+ }catch(e){if(app)await app.close();lock.close();throw e;}
  return {get address(){return app.address;},status:controls.status,idle:()=>job,
   async close(){await job;maintenance=true;await app.close();lock.close();}};
 }
