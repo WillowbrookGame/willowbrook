@@ -89,6 +89,8 @@ done
 
 # Match the existing Windows browser shell, licenses and public Arcade allowlist.
 preview="$source/browser-preview"
+cp -- "$preview/install/"{manifest.json,install.js,willowbrook-192.png,willowbrook-512.png} "$web/"
+cp -- "$preview/install/worker.js" "$web/willowbrook-worker.js"
 grep -Fq 'href="./willowbrook-favicon.svg"' "$web/index.html" ||
   die 'Loading shell is missing its Willowbrook icon.'
 sed -i 's|<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />||' "$web/index.html"

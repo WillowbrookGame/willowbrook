@@ -99,6 +99,39 @@ it does not reuse existing player accounts. Stop the preview with Ctrl+C.
 For account and Parent Desk tests, use a fresh disposable accounts directory
 and the explicit Parent Desk opt-in. Never run tests against the live server.
 
+### Install Willowbrook from a server
+
+Open the server's HTTPS address in a regular Chrome window on Android, a
+Chromebook or a desktop computer. Choose **Install Willowbrook** on the sign-in
+screen when offered, or use the browser's install menu. On Windows, Edge also
+supports installation. No Play Store account is needed. Managed devices can
+restrict installation. You can still play in the browser.
+
+The installed game requests fullscreen at launch. If it opens in a window,
+choose **Multiplayer (M) → Toggle fullscreen** to enter or leave fullscreen
+where the browser allows it. The button is hidden when the operating system
+already controls fullscreen. Chat and voice stay inside the game window.
+
+Each server hosts its own app. To play on another server, open its address
+and install from there. The installed sign-in screen shows the server host.
+Accounts, saves and voice access stay with that server. Only enter credentials
+on servers you trust. The game still needs an online connection.
+
+Hosts should serve the complete web export at the root of a dedicated HTTPS
+origin. The Windows and Linux builds include the manifest, icons and worker.
+Keep the manifest and worker publicly readable at their exported paths.
+Loopback HTTP works for local testing. The worker caches only the public
+`index.wasm` and `index.pck` downloads and revalidates them with that server
+on each launch. Close and reopen to pick up a deployment or rollback.
+If storage is unavailable the game can download normally.
+
+Run the installation and update test on a local web export with a regular
+Chromium executable and a disposable browser profile created by the test.
+
+```sh
+node browser-preview/test-install.mjs WEB_ROOT PLAYWRIGHT_INDEX CHROMIUM_EXE
+```
+
 ### Browser startup on slower devices
 
 The web build uses vertex lighting. Town also turns off real-time sun shadows
@@ -113,7 +146,8 @@ Playwright's index.mjs and a local Chromium executable.
 node game/network/browser/benchmark_startup.mjs WEB_ROOT PLAYWRIGHT_INDEX CHROMIUM_EXE lite
 ```
 
-The benchmark uses disposable accounts and measures sign-in and automatic
+The benchmark disables service workers to measure the network under browser
+throttling. It uses disposable accounts and measures sign-in and automatic
 resume at 1366×768 with a 2× CPU slowdown, 40 Mbps download and 40 ms latency.
 It reports the time to a visible Town chat button, longest browser task, WebGL
 program links and bytes transferred for the engine and game pack. The `walk`

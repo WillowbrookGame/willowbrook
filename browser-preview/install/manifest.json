@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Willowbrook",
+  "short_name": "Willowbrook",
+  "description": "Explore town and play together on this Willowbrook server. Internet connection required.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#2089de",
+  "theme_color": "#174743",
+  "icons": [
+    {"src":"./willowbrook-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"./willowbrook-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}

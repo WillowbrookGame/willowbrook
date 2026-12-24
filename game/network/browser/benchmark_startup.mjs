@@ -17,7 +17,9 @@ let app,browser;
 try{
  app=await startLocalServer({port:0,webRoot:resolve(webRoot),accountsDir,seedAccounts:[account],chatEnabled:true});
  browser=await chromium.launch({executablePath,headless:true,args:['--enable-unsafe-swiftshader']});
- const page=await browser.newPage({viewport:{width:1366,height:768}});
+ // Page-level CDP throttling and transferSize do not measure worker fetches.
+ // Keep this benchmark comparable across releases. Test app reuse separately.
+ const page=await browser.newPage({viewport:{width:1366,height:768},serviceWorkers:'block'});
  const cdp=await page.context().newCDPSession(page);
  await cdp.send('Network.enable');
  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:40,downloadThroughput:5000000,uploadThroughput:1000000});

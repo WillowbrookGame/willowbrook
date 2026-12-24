@@ -221,6 +221,35 @@
 }
 #signin-form[aria-busy=true] + #signin-feedback { color: var(--ink); }
 #signin-feedback:empty { display: none; }
+#install-game, #game-server {
+	display: block;
+	width: 100%;
+	margin: 12px auto 0;
+	font: 550 1rem Fredoka, system-ui, sans-serif;
+	color: var(--ink);
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+#install-game {
+	min-height: 44px;
+	border: 2px solid #397661;
+	border-radius: 16px;
+	background: #e0f4e4;
+	cursor: pointer;
+}
+#install-game:hover { background: #c3eadb; }
+#fullscreen-notice {
+	position: fixed;
+	z-index: 100;
+	bottom: 8%;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: .75rem 1rem;
+	border-radius: 12px;
+	background: var(--wb-panel);
+	color: var(--wb-text);
+	pointer-events: none;
+}
 #family-desk-links {
 	display: flex;
 	flex-wrap: wrap;
