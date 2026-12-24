@@ -9,6 +9,8 @@ import {promisify} from 'node:util';
 import {tmpdir} from 'node:os';
 import {selectRuntime} from '../../game/network/browser/runtime_source.mjs';
 import {publish} from './publish.mjs';
+import {migrate} from './migrate.mjs';
+import {testEdge} from './test-edge.mjs';
 import {install,manage,recoverOwner,recoveryReady} from './manager.mjs';
 import {digest,archiveName,manifestName} from './releases.mjs';
 
@@ -19,7 +21,7 @@ const pass=randomBytes(16).toString('hex');
 const pkg=join(root,'willowbrook'),web=join(pkg,'web-export'),policy=join(root,'voice.json');
 const env={WILLOWBROOK_VOICE_POLICY:policy,WILLOWBROOK_VOICE_SECRET:pass,WILLOWBROOK_VOICE_URL:'ws://localhost:7880',WILLOWBROOK_VOICE_KEY:'test_key'};
 const {WebSocket}=(await selectRuntime()).webSockets();
-let app,ws;
+let app,ws,edge;
 async function release(version,broken=false){
  await writeFile(join(pkg,'BUILD-REVISION'),version.repeat(40));
  if(broken)await appendFile(join(pkg,'game/network/browser/server.mjs'),'\nthrow Error("broken candidate");\n');
@@ -36,7 +38,7 @@ async function release(version,broken=false){
  await publish({archive,version,notes:'New lawns',out,key:privateKey.export({type:'pkcs8',format:'pem'})});
  await cp(out,source,{recursive:true});
 }
-const url=()=> 'http://127.0.0.1:'+app.address.port;
+const url=()=>edge?.origin||'http://127.0.0.1:'+app.address.port;
 async function request(route,data,auth={}){
  const r=await fetch(url()+'/api/family-desk/'+route,{method:data?'POST':'GET',
   headers:{origin:url(),'content-type':'application/json','x-willowbrook-desk':'1',...auth},body:JSON.stringify(data)});
@@ -47,7 +49,12 @@ async function login(username='family_owner'){
  assert.equal(r.status,200);
  return {cookie:r.cookie,'x-willowbrook-csrf':r.data.csrf};
 }
-const options={home,source,port:0,env};
+let calls=0,failAt=0;
+const options={home,source,port:0,env,media:async({credentials})=>{
+ assert.equal(credentials.length,2);
+ assert.notEqual(credentials[0].token,credentials[1].token);
+ if(++calls===failAt)throw Error('Relay failed');
+}};
 async function play(){
  ws=new WebSocket(url().replace('http','ws')+'/play',{origin:url()});
  await once(ws,'open');
@@ -72,13 +79,36 @@ try{
   await copyFile(join(repo,file),join(pkg,file));
  }
  for(const name of ['family-desk.js','family-desk.css','parent.html'])await copyFile(join(repo,'browser-preview',name),join(web,name));
- for(const name of ['index.html','index.wasm','index.pck','family-voice.js'])await writeFile(join(web,name),'fixture');
+ for(const name of ['index.html','index.js','index.wasm','index.pck','family-voice.js'])await writeFile(join(web,name),'fixture');
  await mkdir(join(pkg,'browser-preview'));
  // Tiny fixture for CI. Production packages must pass the real pinned SDK gate.
- await writeFile(join(pkg,'browser-preview/check-family-voice-release.mjs'),'export async function verifyVoiceExport(){}');
+ await writeFile(join(pkg,'browser-preview/check-family-voice-release.mjs'),'export async function verifyVoiceExport(){} export async function verifyPublicVoice(){}');
  await writeFile(policy,JSON.stringify({version:1,enabled:true,rooms:{},deskRoom:'family'}));
  const original=await digest(policy);
  await release('1');
+ const vps=join(root,'vps');
+ const init=()=>execFileSync(process.execPath,[join(source,'start.mjs'),'--init-owner'],{
+  input:pass+'\n',env:{...process.env,WILLOWBROOK_HOME:vps},stdio:'pipe',timeout:15000
+ });
+ init();
+ assert.throws(init);
+ app=await manage({home:vps,port:0,verifyOnStart:true});
+ await login();
+ assert.equal(await (await fetch(url()+'/ready')).text(),'Willowbrook ready');
+ await app.close();app=null;
+ console.log('PASS private VPS owner setup, no overwrite and verified readiness');
+ if(process.platform==='linux'||process.env.TEST_LINUX_NODE){
+  const installer=join(root,'test.run');
+  const bash=process.platform==='win32'?'C:/Program Files/Git/bin/bash.exe':'bash';
+  execFileSync(process.execPath,[join(import.meta.dirname,'bundle.mjs'),source,join(repo,'LICENSE'),installer,process.env.TEST_LINUX_NODE||process.execPath]);
+  execFileSync(bash,['test.run','--verify'],{cwd:root});
+  execFileSync(bash,['-n','vps.sh'],{cwd:source});
+  if(process.platform==='linux'&&process.getuid()!==0){
+   execFileSync(bash,['test.run','--extract'],{cwd:root,env:{...process.env,HOME:root}});
+   assert.equal(await digest(join(root,'.local/share/willowbrook-server/vps.sh')),await digest(join(source,'vps.sh')));
+  }
+  console.log('PASS Linux installer archive and VPS script syntax');
+ }
  await install({home,key,source,username:'family_owner',password:pass});
  await assert.rejects(install({home,key,source,username:'family_owner',password:pass}));
  app=await manage(options);
@@ -116,6 +146,12 @@ try{
  await appendFile(join(source,archiveName),'x');
  await command('install');assert.equal(app.status().version,'1');
  await copyFile(join(root,'release-2',archiveName),join(source,archiveName));
+ failAt=calls+2;
+ await command('install');
+ assert.equal(app.status().version,'1');
+ assert.match(app.status().message,/voice media.*restored and verified/);
+ assert.equal(calls,failAt+1);
+ owner=await login();
  await command('install');assert.equal(app.status().version,'2');
  owner=await login();
  const roster=async()=> (await request('state',undefined,owner)).data.players;
@@ -152,7 +188,43 @@ try{
  await login('parent');
  assert.equal(await play(),balance);
  console.log('PASS offline owner recovery, unchanged parent and player sign-in, wallet and voice');
+ ws.close();await once(ws,'close');
+ const from=join(home,JSON.parse(await readFile(join(home,'active.json'))).data);
+ const wallet=join(from,'preview-accounts-v1.json'),before=await digest(wallet);
+ const port=app.address.port,settings=join(root,'migration.env'),secret=join(root,'relay.secret');
+ await writeFile(secret,pass);
+ await writeFile(settings,[
+  'WILLOWBROOK_PORT='+port,'WILLOWBROOK_HTTPS_ORIGIN=',"WILLOWBROOK_VOICE_POLICY='"+policy+"'",
+  "WILLOWBROOK_VOICE_SECRET_FILE='"+secret+"'",'WILLOWBROOK_VOICE_URL='+env.WILLOWBROOK_VOICE_URL,'WILLOWBROOK_VOICE_KEY=test_key'
+ ].join('\n'));
+ const copy={home:join(root,'copy'),from,settings,source:join(root,'release-2'),key,media:options.media};
+ await assert.rejects(migrate({...copy,home:join(root,'busy')}));
+ await app.close();app=null;
+ failAt=calls+1;
+ await assert.rejects(migrate({...copy,home:join(root,'failed')}),{check:'voice media'});
+ await assert.rejects(readFile(join(root,'failed','active.json')),{code:'ENOENT'});
+ await (await migrate(copy)).close();
+ assert.equal(await digest(wallet),before);
+ app=await manage({...options,home:copy.home,port});
+ assert.equal((await request('login',{username:'family_owner',password:replacement})).status,200);
+ assert.equal(await play(),balance);
+ ws.close();await once(ws,'close');await app.close();app=null;
+ console.log('PASS migration locks, rejected bad voice, original intact, owner, wallet and player voice');
+ edge=await testEdge(root,port);
+ app=await manage({...options,env:{...env,WILLOWBROOK_VOICE_URL:'wss://voice.example.test'},port,origin:edge.origin,source:copy.source,verifyOnStart:true});
+ const account=await request('login',{username:'family_owner',password:replacement});
+ owner={cookie:account.cookie,'x-willowbrook-csrf':account.data.csrf};
+ await command('check');
+ edge.drop=edge.count+1;
+ await command('install');
+ assert.match(app.status().message,/player sign-in.*unchanged/);
+ edge.drop=edge.count+3;
+ await command('install');
+ assert.match(app.status().message,/player sign-in.*restored and verified/);
+ assert.equal(app.status().version,'1');
+ assert.equal(await play(),balance);
+ console.log('PASS HTTPS, WSS outage before and during switch, verified recovery and player login');
  console.log('PASS owner-only updates, idle gate, download rejection, voice permission, restore with current saves, failed boot, restart');
 }finally{
- ws?.terminate();await app?.close();await rm(root,{recursive:true,force:true});
+ ws?.terminate();edge?.dispose();await app?.close();await rm(root,{recursive:true,force:true,maxRetries:5});
 }

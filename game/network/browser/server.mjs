@@ -167,11 +167,15 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   if(httpsSite&&!requestMatchesSite(req,httpsSite)){
    res.writeHead(403,{'cache-control':'no-store'});res.end();return;
   }
-  if(updates?.maintenance&&req.url!=='/health'){res.writeHead(503,{'Retry-After':'3'}).end();return;}
+  // Check static files and signed-out Desk status through the real proxy.
+  // No account actions or authenticated requests until the switch commits.
+  const signedOut=req.method==='GET'&&req.url==='/api/family-desk/state'&&!req.headers.cookie;
+  if(updates?.maintenance&&req.url.startsWith('/api/')&&!signedOut){res.writeHead(503,{'Retry-After':'3'}).end();return;}
   if(await httpDesk(req,res))return;
   const fail=()=>{res.writeHead(404,{"cache-control":"no-store"});res.end();};
   if(!['GET','HEAD'].includes(req.method)){fail();return;}
   if(req.url==='/health'){res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true,"scope":"loopback"}');return;}
+  if(updates&&req.url==='/ready'){res.writeHead(updates.maintenance?503:200,{'cache-control':'no-store'});res.end(updates.maintenance?'Starting':'Willowbrook ready');return;}
   if(!site){fail();return;}
   try{
    const path=decodeURIComponent(req.url.split('?')[0]);
@@ -315,6 +319,9 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   const local=['http://127.0.0.1:'+server.address().port,'http://localhost:'+server.address().port];
   const permitted=httpsSite?requestMatchesSite(req,httpsSite,true):(accounts?local.includes(origin):(!origin||[...origins,...(site?local:[])].includes(origin)));
   if(req.url!=='/play'||!permitted){socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');socket.destroy();return;}
+  // A short-lived check goes through normal upgrade and sign-in on a separate
+  // instance with disposable players. It never opens access to this world.
+  if(updates?.routeCheck?.(req,socket,head))return;
   if(updates?.maintenance||peers.size>=maxConnections){socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\nContent-Length: 0\r\n\r\n');socket.destroy();return;}
   wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
  });
@@ -757,7 +764,8 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,'127.0.0.1',ok);});
   const address=server.address();
   log(accounts?{mode:'accounts',url:'ws://127.0.0.1:'+address.port+'/play'}:{invite,url:'ws://127.0.0.1:'+address.port+'/play',origins});
-  return {invite,address,connections:()=>peers.size,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close};
+  return {invite,address,connections:()=>peers.size,paintballWorkerPid:worker?.pid,disableFamilyChat:()=>chat.disable(),close,
+   acceptCheck:(req,socket,head)=>server.emit('upgrade',req,socket,head)};
  }catch(error){
   // Even a failed startup callback can leave a live listener with a stale store.
   await close();

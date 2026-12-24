@@ -34,6 +34,13 @@ export function voiceConfigFromEnv(file,env=process.env){
 
 const off=()=>({allowed:empty(),deskRoom:null});
 export function readVoicePolicy(file){return readPolicy(file).allowed;}
+// During an update, distinguish a deliberate switch-off from an unreadable
+// or invalid policy. Runtime voice still defaults to off in either case.
+export function voicePolicyStatus(file){
+ const policy=readPolicy(file);
+ if(policy.enabled===undefined)throw Error('Check the family voice policy.');
+ return policy.enabled;
+}
 function readPolicy(file){
  if(!file||!isAbsolute(file))return off();
  let fd;
@@ -45,6 +52,7 @@ function readPolicy(file){
   const n=readSync(fd,buf,0,buf.length,0);
   if(n>MAX)return off();
   const cfg=JSON.parse(buf.subarray(0,n).toString('utf8'));
+  if(cfg?.version===1&&cfg.enabled===false)return {...off(),enabled:false};
   if(cfg?.enabled!==true||cfg.version!==1||!cfg.rooms||typeof cfg.rooms!=='object'||Array.isArray(cfg.rooms))return off();
   const deskRoom=cfg.deskRoom;
   if(deskRoom!==undefined&&(typeof deskRoom!=='string'||!idPattern.test(deskRoom)))return off();
@@ -58,7 +66,7 @@ function readPolicy(file){
     allowed.set(user,room);
    }
   }
-  return {allowed,deskRoom:deskRoom??null};
+  return {allowed,deskRoom:deskRoom??null,enabled:true};
  }catch{return off();}
  finally{if(fd!==undefined)closeSync(fd);}
 }

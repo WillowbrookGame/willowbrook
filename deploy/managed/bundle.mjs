@@ -19,7 +19,8 @@ try{
  const runtime=windows?'node.exe':'node';
  const entries=[archiveName,manifestName,'publisher.pem','start.mjs','setup.html','manager.mjs','releases.mjs',launcher];
  if(windows)entries.push('Recover Owner Password.cmd');
- entries.push('town.webp','fredoka-latin-wght-normal.woff2','fredoka-OFL.txt');
+ else entries.push('vps.sh');
+ entries.push('town.webp','fredoka-latin-wght-normal.woff2','fredoka-OFL.txt','verify.mjs','voice-check.mjs','migrate.mjs');
  for(const name of entries)await copyFile(join(release,name),join(temp,name));
  await copyFile(linuxNode||process.execPath,join(temp,runtime));
  await copyFile(license,join(temp,'NODE-LICENSE.txt'));
