@@ -28,7 +28,7 @@ def apply(o,m,r=0):
     if r:
         mod=o.modifiers.new("Soft workshop edges","BEVEL")
         mod.width=r
-        mod.segments=3
+        mod.segments=1
         o.modifiers.new("Weighted normals","WEIGHTED_NORMAL")
     return o
 
@@ -40,7 +40,7 @@ def box(name,pos,scale,m,r=.02):
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     return apply(o,m,r)
 
-def cyl(name,pos,dims,m,rotation=(0,0,0),verts=24,r=.01):
+def cyl(name,pos,dims,m,rotation=(0,0,0),verts=16,r=.01):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts,radius=1,depth=1,location=pos,rotation=rotation)
     o=bpy.context.object
     o.name=name
@@ -52,7 +52,7 @@ def cyl(name,pos,dims,m,rotation=(0,0,0),verts=24,r=.01):
 from mathutils import Vector
 def rod(name,a,b,r,m):
     a,b=Vector(a),Vector(b)
-    ob=cyl(name,(a+b)*.5,(r,r,(b-a).length),m,verts=12,r=.003)
+    ob=cyl(name,(a+b)*.5,(r,r,(b-a).length),m,verts=10,r=0)
     ob.rotation_euler=(b-a).to_track_quat('Z','Y').to_euler()
     return ob
 
@@ -60,33 +60,59 @@ def rod(name,a,b,r,m):
 box("Stamped cutting shroud",(0,.08,.157),(.74,.62,.13),leaf,.085)
 box("Front mint lip",(0,.357,.164),(.57,.054,.056),lime,.023)
 box("Safety stripe",(0,.384,.159),(.22,.014,.022),yellow,.005)
-box("Engine shell",(0,.092,.289),(.36,.33,.20),iron,.055)
-box("Enamel engine cover",(0,.092,.396),(.325,.295,.07),leaf,.035)
-box("Refuel cap",(.10,.106,.440),(.079,.070,.028),black,.013)
-for i in range(4):
-    box("Motor cooling vent",(-.079+i*.036,.14,.432),(.014,.123,.012),black,.003)
-box("Clipping catcher",(0,-.35,.288),(.49,.43,.33),fabric,.041)
-box("Canvas seam",(0,-.563,.288),(.43,.020,.038),lime,.008)
+# Vented motor with a raised starter, a sun-yellow pull knob and a canvas bag.
+box("Motor base",(0,.09,.239),(.46,.4,.07),black,.032)
+box("Enamel cowling",(0,.09,.312),(.42,.38,.134),leaf,.058)
 for side in (-1,1):
-    rod("Lower handle", (side*.238,-.137,.231),(side*.273,-.613,.66),.018,iron)
-    rod("Upper handle", (side*.273,-.613,.66),(side*.265,-.925,1.034),.018,iron)
-    box("Folding hinge",(side*.275,-.616,.661),(.069,.070,.064),leaf,.012)
-rod("Handle grip",(-.267,-.925,1.034),(.267,-.925,1.034),.031,black)
-rod("Safety bail",(-.216,-.864,1.067),(.216,-.864,1.067),.014,yellow)
+    for i in range(4):
+        box("Louvre",(side*.209,.024+i*.042,.318),(.011,.022,.052),black,0)
+cyl("Starter ring",(0,.09,.377),(.153,.153,.038),badge)
+cyl("Recoil",(0,.09,.402),(.132,.132,.037),black)
+for i in range(12):
+    a=math.tau*i/12
+    box("Fan rib",(.098*math.cos(a),.09+.098*math.sin(a),.42),(.045,.012,.008),iron,0).rotation_euler.z=a
+cyl("Starter badge",(0,.09,.424),(.066,.066,.024),yellow)
+rod("Pull cord",(0,-.093,.34),(0,-.146,.401),.009,black)
+rod("Pull knob",(-.06,-.146,.401),(.06,-.146,.401),.017,yellow)
+box("Clipping catcher",(0,-.347,.254),(.47,.414,.256),fabric,.041)
+box("Catcher lid",(0,-.347,.38),(.49,.435,.056),leaf,.025)
+box("Catcher trim",(0,-.347,.36),(.495,.438,.018),lime,.008)
 for side in (-1,1):
-    # Empty pivot persists as a named Godot node and lets wheels visibly roll.
+    box("Canvas seam",(side*.15,-.553,.251),(.022,.014,.176),lime,.006)
+    rod("Lower handle",(side*.238,-.137,.231),(side*.277,-.515,.463),.019,iron)
+    rod("Upper handle",(side*.277,-.515,.463),(side*.27,-.8,.58),.018,iron)
+    cyl("Hinge",(side*.277,-.515,.463),(.042,.042,.061),yellow,(0,math.pi/2,0))
+    rod("Bail link",(side*.16,-.8,.58),(side*.16,-.753,.608),.012,yellow)
+rod("Handle grip",(-.292,-.8,.58),(.292,-.8,.58),.029,black)
+rod("Safety bail",(-.16,-.753,.608),(.16,-.753,.608),.013,yellow)
+
+# Bake rounded edges and batch fixed parts. Only the four axles move.
+def combine(parts,name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in parts:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active=parts[0]
+    bpy.ops.object.convert(target="MESH")
+    bpy.ops.object.join()
+    bpy.context.object.name=name
+    return bpy.context.object
+
+combine(list(bpy.context.scene.objects),"Willow deck")
+for side in (-1,1):
     for back in (False,True):
         y=-.259 if back else .280
         r=.142 if back else .116
         x=side*.374
-        bpy.ops.object.empty_add(type="PLAIN_AXES",location=(x,y,r))
-        pivot=bpy.context.object
-        pivot.name="Wheel_"+("L" if side<0 else "R")+("_Back" if back else "_Front")
-        wheel=cyl("Tread",(x,y,r),(r,r,.105),black,(0,math.pi/2,0),verts=24,r=.012)
-        hub=cyl("Wheel hub",(x+side*.056,y,r),(r*.58,r*.58,.022),iron,(0,math.pi/2,0),verts=20,r=.008)
-        cap=cyl("Axle cap",(x+side*.07,y,r),(r*.23,r*.23,.014),lime,(0,math.pi/2,0),verts=14,r=.005)
-        for ob in (wheel,hub,cap):
-            matrix=ob.matrix_world.copy()
-            ob.parent=pivot
-            ob.matrix_world=matrix
+        axis=(0,math.pi/2,0)
+        parts=[cyl("Tire",(x,y,r),(r,r,.105),black,axis,r=.016),
+               cyl("Rim",(x+side*.053,y,r),(r*.66,r*.66,.02),badge,axis),
+               cyl("Hub",(x+side*.065,y,r),(r*.49,r*.49,.02),leaf,axis),
+               cyl("Cap",(x+side*.077,y,r),(r*.21,r*.21,.014),yellow,axis,r=.005)]
+        for i in range(14):
+            a=math.tau*i/14
+            tread=box("Tread",(x,y+math.sin(a)*(r-.004),math.cos(a)*(r-.004)+r),(.088,.026,.011),black,0)
+            tread.rotation_euler.x=-a
+            parts.append(tread)
+        wheel=combine(parts,"Wheel_"+("L" if side<0 else "R")+("_Back" if back else "_Front"))
+        bpy.ops.object.transform_apply(location=False,rotation=True,scale=True)
 bpy.ops.export_scene.gltf(filepath=str(DIR/"willow-mower.glb"),export_format="GLB",export_yup=True)

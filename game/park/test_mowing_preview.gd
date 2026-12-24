@@ -3,6 +3,14 @@ const PROFILE := preload("res://game/progression/profile.gd")
 const FILE := "user://park-mowing-test.cfg"
 var errors := 0
 
+class TestAccount extends Node:
+	var finishes:=0
+	func park_mowing_action(operation: String,request: String,_points: Array=[]) -> bool:
+		if operation=="finish" and request=="test-shift": finishes+=1
+		return true
+	func park_mowing_available() -> bool:
+		return true
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -120,15 +128,22 @@ func run() -> void:
 	controls.touch_motion=Vector2.ZERO
 	await frames(6)
 	var subject:=controls.position
+	ck(subject.z < -19 and absf(subject.y-job.mower_base)<.025,"Walk from the curb onto the lawn at grass height")
+	var handle: Vector3=job.mower.to_global(Vector3(0,.58,.8))-subject
+	ck(handle.y<.70 and handle.z<-.30,"Grip stays in front of the walker below shoulder height")
 	job._paid_return()
 	ck(world.profile.get_stars()==8 and job.pushing,"Partial coverage pays nothing")
 	await photo(world,subject+Vector3(2.65,2.23,2.40),subject+Vector3(0,.60,-.62),"park-mowing-hands-on",58.0)
 	job._put_away.pressed.emit()
 	ck(not job.pushing and job.mower.global_position.is_equal_approx(job.BAY) and job.terrain.cut==[0,0,0,0],"Abandon safely parks mower with no pay")
+	ck(job._receipt.visible and job._earned.text=="You earned 0 Stars!" and job.grip==null,"Early return explains the unpaid shift and releases the handles")
+	controls.position=Vector3(16,.4,-20)
+	await frames(24)
+	ck(controls.is_on_floor() and absf(controls.position.y-.125)<.025,"Shoes meet the pavers without the mower")
 	controls.position=job.START
 	await frames(24)
 	world._interact()
-	ck(job.pushing,"Can restart after putting away")
+	ck(job.pushing and not job._receipt.visible,"Restart clears the last receipt")
 	controls.gamepad_motion=Vector2(-.95,-.31)
 	await frames(63)
 	controls.gamepad_motion=Vector2.ZERO
@@ -136,6 +151,7 @@ func run() -> void:
 	controls.position=Vector3(1,.05,-16)
 	await frames()
 	ck(not job.pushing and job.terrain.cut==[0,0,0,0],"Leaving the park returns mower at no charge")
+	ck(job._receipt.visible and job._earned.text=="You earned 0 Stars!","Walking away early explains the unpaid shift")
 	controls.position=job.START
 	await frames(24)
 	world._interact()
@@ -164,6 +180,40 @@ func run() -> void:
 	job._paid_return()
 	ck(not job.pushing and is_equal_approx(controls.world_walk_scale,1.0),"Return restores normal walking")
 	ck(world.profile.get_stars()==18 and PROFILE.new(FILE).get_stars()==18,"One durable class-rate payout")
+	ck(job._receipt.visible and job._earned.text=="You earned 10 Stars!" and not job._panel.visible,"Show the saved class payout instead of the checklist")
+	await snap("park-mowing-receipt")
+	job.tick(5.1)
+	ck(not job._receipt.visible,"Payout popup dismisses automatically")
+	world._interact()
+	sweep_lawns(job)
+	await frames(2)
+	controls.position=Vector3(1,.05,-16)
+	await frames()
+	ck(not job.pushing and job._receipt.visible and job._earned.text=="You earned 10 Stars!","Completed walk-away shows the class payout")
+	ck(PROFILE.new(FILE).get_stars()==28 and controls.world_walk_scale==1.0,"Walk-away saves exactly once and restores walking")
+	controls.position=job.START
+	await frames(24)
+	job._take()
+	sweep_lawns(job)
+	await frames(2)
+	var account:=TestAccount.new()
+	job._account=account
+	job._request="test-shift"
+	controls.position=Vector3(1,.05,-16)
+	await frames()
+	ck(account.finishes==1 and not job.pushing and not job._receipt.visible,"Auto-return parks immediately and waits for the server")
+	job._reply({"operation":"finish","request":"test-shift","ok":false,"retry":true})
+	job._pending_until=1
+	job.tick(.1)
+	ck(account.finishes==2 and not job._receipt.visible,"Retry the same shift without claiming an award")
+	var reply:={"operation":"finish","request":"test-shift","ok":true,"earned":13}
+	job._reply(reply)
+	ck(job._receipt.visible and job._earned.text=="You earned 13 Stars!","Online receipt uses the server award")
+	job.tick(5.1)
+	job._reply(reply)
+	ck(not job._receipt.visible,"Repeated server reply cannot replay the popup")
+	job._account=null
+	account.free()
 	if errors==0: print("PASS Park: native Town, existing four lawns, moving mower, untouched starter/path, abandon, four-zone completion, and durable class payout.")
 	quit(1 if errors else 0)
 

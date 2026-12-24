@@ -13,11 +13,20 @@ var terrain: SHAPE
 var town: Node3D
 var player: CharacterBody3D
 var avatar: Node3D
-var rig: Skeleton3D
-var arms: Array[int] = []
+var grip: MowerGrip
+
+class MowerGrip extends "res://game/firefly/bugs/camper_pose.gd":
+	var mower: Node3D
+
+	func _process_modification() -> void:
+		var bar := rig.global_transform.affine_inverse()*mower.global_transform
+		_hand("left",bar*Vector3(-.225,.58,.8),1.0,-1.2)
+		_hand("right",bar*Vector3(.225,.58,.8),1.0,1.2)
+
 var mower: Node3D
 var wheels: Array[Node3D] = []
 var mower_base := .10
+var path_height: float
 var pushing := false
 var yaw := 0.0
 var _last_deck := Vector2(INF,INF)
@@ -26,6 +35,9 @@ var _body_material: Material
 var _floor: MeshInstance3D
 var _sign: Label3D
 var _panel: PanelContainer
+var _receipt: PanelContainer
+var _receipt_title: Label
+var _earned: Label
 var _status: Label
 var _numbers: Array[Label] = []
 var _bars: Array[ProgressBar] = []
@@ -36,6 +48,8 @@ var _put_away: Button
 var _account: Node
 var _request := ""
 var _pending_until := 0
+var _returning := false
+var _return_attempts := 0
 var _strokes: Array = []
 var _flush_in := 0.0
 
@@ -60,6 +74,13 @@ func setup(world: Node3D,hud: CanvasLayer,account: Node = null) -> void:
 	var crossings: Array[MeshInstance3D] = [existing.get_node("MeshInstance3D2"),existing.get_node("MeshInstance3D3")]
 	terrain=SHAPE.new()
 	terrain.setup(_floor,crossings,solids)
+	# Add walkable surfaces after sampling obstacles for the coverage grid.
+	path_height=crossings[0].global_position.y+crossings[0].get_aabb().end.y
+	var ground:=StaticBody3D.new()
+	ground.name="GreenGround"
+	existing.add_child(ground)
+	_walk_surface(ground,terrain.lawn,mower_base-.006)
+	for path in terrain.paths: _walk_surface(ground,path,path_height)
 	_install_grass()
 	mower=MOWER.instantiate()
 	mower.name="WillowMower"
@@ -78,6 +99,22 @@ func setup(world: Node3D,hud: CanvasLayer,account: Node = null) -> void:
 	_hud(hud)
 	_park()
 	get_viewport().size_changed.connect(_fit)
+
+func _walk_surface(ground: StaticBody3D,area: Rect2,height: float) -> void:
+	# Slope the rim into the street so the capsule can cross it from any side.
+	# The capsule bottom is 15 mm above the soles (see map.gd).
+	var points:=PackedVector3Array()
+	for x in [-1,1]:
+		for z in [-1,1]:
+			var corner:=area.get_center()+area.size*Vector2(x,z)*.5
+			points.append(Vector3(corner.x,height+.015,corner.y))
+			points.append(Vector3(corner.x+x*.32,-.04,corner.y+z*.32))
+	var hull:=ConvexPolygonShape3D.new()
+	hull.points=points
+	var collider:=CollisionShape3D.new()
+	collider.shape=hull
+	ground.add_child(collider)
+	collider.global_transform=Transform3D.IDENTITY
 
 func _install_grass() -> void:
 	var area := terrain.lawn
@@ -159,6 +196,19 @@ func _hud(hud: CanvasLayer) -> void:
 	_put_away.focus_mode=Control.FOCUS_NONE
 	_put_away.pressed.connect(_button_action)
 	v.add_child(_put_away)
+	_receipt=PanelContainer.new()
+	_receipt.theme_type_variation=&"MenuChecklist"
+	_receipt.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_receipt)
+	var summary:=VBoxContainer.new()
+	summary.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_receipt.add_child(summary)
+	_receipt_title=_label(summary,"",18)
+	_receipt_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_earned=_label(summary,"",30)
+	_earned.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_earned.add_theme_color_override("font_color",Color("#ffda78"))
+	_receipt.hide()
 	_fit()
 	_panel.hide()
 
@@ -175,6 +225,11 @@ func _fit() -> void:
 	var view:=get_viewport().get_visible_rect().size
 	var aspect:=view.x/maxf(1.0,view.y)
 	var density:=clampf(1.24/maxf(.55,aspect),1.0,1.80)
+	_receipt.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_receipt.grow_horizontal=Control.GROW_DIRECTION_BOTH
+	_receipt.grow_vertical=Control.GROW_DIRECTION_BOTH
+	_receipt.custom_minimum_size=Vector2(350,100)*density
+	_earned.add_theme_font_size_override("font_size",roundi(30*density))
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_panel.offset_left=-162*density
 	_panel.offset_right=162*density
@@ -189,6 +244,7 @@ func _fit() -> void:
 		_bars[i].custom_minimum_size=Vector2(48.0,7.0)*density
 
 func _progress_text(words: String) -> void:
+	_receipt.hide()
 	_sync_button()
 	_status.text=words
 	_panel.show()
@@ -198,11 +254,17 @@ func _progress_text(words: String) -> void:
 		_bars[i].value=terrain.fraction(i)
 
 func _sync_button() -> void:
+	if _returning:
+		_put_away.visible=not _waiting()
+		_put_away.disabled=false
+		_put_away.text="Retry saving Stars"
+		return
 	_put_away.visible=pushing and (not _completed or _within_bay())
 	_put_away.disabled=_waiting()
 	_put_away.text="Return mower" if _completed else "Put mower away"
 
 func _button_action() -> void:
+	if _returning: _return_attempts=0
 	if _completed:
 		_paid_return()
 	else:
@@ -212,6 +274,7 @@ func _within_bay() -> bool:
 	return Vector2(player.global_position.x-BAY.x,player.global_position.z-BAY.z).length()<=BAY_RADIUS
 
 func prompt() -> String:
+	if _returning: return ""
 	if _account!=null and not _account.park_mowing_available(): return ""
 	if not _within_bay(): return ""
 	if _waiting(): return ""
@@ -234,7 +297,7 @@ func interact() -> bool:
 	elif _completed:
 		_paid_return()
 	else:
-		_abandon("Mower put away. Start again anytime.")
+		abandon()
 	return true
 
 func _hired() -> bool:
@@ -264,7 +327,10 @@ func _reply(message: Dictionary) -> void:
 	var operation: String=message.operation
 	if not message.ok:
 		_pending_until=0
-		if pushing and not message.get("retry",false):
+		if _returning and message.get("retry",false):
+			# A finish packet can arrive just before the next movement update.
+			_retry_return()
+		elif (pushing or _returning) and not message.get("retry",false):
 			_abandon(String(message.error))
 		else:
 			_notice_for=6.0
@@ -274,7 +340,7 @@ func _reply(message: Dictionary) -> void:
 		_pending_until=0
 		if _within_bay(): _take()
 		else: _abandon("Mower back at the bay.")
-	elif operation=="finish" and pushing:
+	elif operation=="finish" and (pushing or _returning):
 		_pending_until=0
 		_finish_saved(int(message.earned))
 
@@ -301,18 +367,24 @@ func _take() -> void:
 	_flush_in=0.0
 	_strokes=[]
 	_progress_text("Mow all four lawns • 88% each")
+	tick(0.0)
 
 func _park() -> void:
 	pushing=false
 	player.world_walk_scale=1.0
 	mower.global_position=BAY
 	mower.global_rotation=Vector3.ZERO
-	if is_instance_valid(avatar): avatar.rotation.y=PI
+	if is_instance_valid(grip):
+		grip.active=false
+		grip.queue_free()
+		grip=null
+	if is_instance_valid(avatar): avatar.get_node("TrailWalker").rotation.y=0.0
 	_sign.text="MOWER BAY"
 	_last_deck=Vector2(INF,INF)
 	_last_walker=Vector3.INF
 
 func _abandon(words: String) -> void:
+	_returning=false
 	if _account!=null and not _request.is_empty(): _account.park_mowing_action("end",_request)
 	_request=""
 	_pending_until=0
@@ -326,30 +398,47 @@ func _abandon(words: String) -> void:
 	_progress_text(words)
 
 func abandon() -> void:
-	if pushing: _abandon("Mower back at the bay.")
+	if not pushing: return
+	_abandon("Mower back at the bay.")
+	_show_receipt(0,"Finish all four lawns to earn Stars")
+
+func _retry_return() -> void:
+	_pending_until=Time.get_ticks_msec()+2000
+	_progress_text("Retrying your Star payout…")
 
 func _paid_return() -> void:
-	if not pushing or not _completed or _saved or _waiting() or not terrain.ready() or not _within_bay(): return
+	if not _returning and (not pushing or not _within_bay()): return
+	if not _completed or _saved or _waiting() or not terrain.ready(): return
+	if _returning: _return_attempts+=1
 	if _account!=null:
 		if _send_strokes() and _account.park_mowing_action("finish",_request):
 			_pending_until=Time.get_ticks_msec()+4500
 			_progress_text("Saving your Stars…")
+		elif _returning: _retry_return()
 		else: _progress_text("Can’t reach the account server. Return mower again to retry.")
 		return
 	var saved: Dictionary=town.profile.snapshot()
 	var value: int=mini(town.profile.work_reward("park"),town.profile.MAX_STARS-int(saved.stars))
 	saved.stars+=value
 	if not town.profile.commit(saved):
-		_progress_text("Couldn't save your Stars. Return mower again to retry.")
+		if _returning: _retry_return()
+		else: _progress_text("Couldn't save your Stars. Return mower again to retry.")
 		return
 	_finish_saved(value)
 
 func _finish_saved(value: int) -> void:
+	_returning=false
 	_saved=true
 	_request=""
-	_notice_for=6.0
-	_park()
-	_progress_text("Park mowed! +%d Stars saved." % value)
+	if pushing: _park()
+	_show_receipt(value,"Mower returned")
+
+func _show_receipt(value: int,title: String) -> void:
+	_notice_for=5.0
+	_panel.hide()
+	_receipt_title.text=title
+	_earned.text="You earned %d %s!" % [value,"Star" if value==1 else "Stars"]
+	_receipt.show()
 
 func _collides(walker: Vector3,direction: Vector3) -> bool:
 	var from := Vector3(walker.x,mower_base+.25,walker.z)
@@ -361,10 +450,18 @@ func _collides(walker: Vector3,direction: Vector3) -> bool:
 	return false
 
 func tick(delta: float) -> void:
+	if _returning:
+		if _pending_until>0 and not _waiting():
+			_pending_until=0
+			if _return_attempts<3: _paid_return()
+			else: _progress_text("Stars not confirmed. Try again.")
+		return
 	if not pushing:
 		if _notice_for>0:
 			_notice_for-=delta
-			if _notice_for<=0: _panel.hide()
+			if _notice_for<=0:
+				_panel.hide()
+				_receipt.hide()
 		return
 	_sync_button()
 	if _pending_until>0 and not _waiting():
@@ -372,7 +469,14 @@ func tick(delta: float) -> void:
 		_progress_text("No reply yet. Return the mower again to retry.")
 	var at:=player.global_position
 	if town.changing or not terrain.lawn.grow(3.1).has_point(Vector2(at.x,at.z)):
-		_abandon("Mower back at the bay.")
+		if _completed:
+			_returning=true
+			_return_attempts=0
+			_park()
+			_sync_button()
+			_paid_return()
+		else:
+			abandon()
 		return
 	var motion:=player.get_real_velocity()
 	motion.y=0
@@ -381,7 +485,10 @@ func tick(delta: float) -> void:
 		yaw=lerp_angle(yaw,atan2(-motion.x,-motion.z),minf(1.0,delta*17.0))
 	var ahead:=Vector3.FORWARD.rotated(Vector3.UP,yaw)
 	var blocked:=_collides(at,ahead)
-	var target:=Vector3(at.x,mower_base,at.z)+ahead*(.66 if blocked else 1.16)
+	# Keep the bar in reach even during sudden turns and against obstacles.
+	var target:=Vector3(at.x,mower_base,at.z)+ahead*1.16
+	for path in terrain.paths:
+		if path.has_point(Vector2(target.x,target.z)): target.y=path_height
 	var walk_jump:=at.distance_to(_last_walker)>.75
 	_last_walker=at
 	var travel:=0.0
@@ -390,7 +497,7 @@ func tick(delta: float) -> void:
 		_last_deck=Vector2(INF,INF)
 	else:
 		var old:=mower.global_position
-		mower.global_position=old.lerp(target,minf(1.0,delta*22.0))
+		mower.global_position=target
 		travel=old.distance_to(mower.global_position)
 	mower.global_rotation=Vector3(0,yaw,0)
 	for wheel in wheels:
@@ -408,8 +515,10 @@ func tick(delta: float) -> void:
 	if terrain.dirty:
 		terrain.sync()
 		_completed=terrain.ready()
-		if _completed: _sign.text="RETURN MOWER"
-		_progress_text("All four done! Return the mower." if _completed else "Mow all four lawns  •  Aim for 88% each")
+		if _completed:
+			_sign.text="RETURN MOWER"
+			if not _strokes.is_empty(): _send_strokes()
+		_progress_text("Done! Return mower or leave the park." if _completed else "Mow all four lawns  •  Aim for 88% each")
 
 func _sweep(from: Vector2,to: Vector2) -> void:
 	# Never paint a teleport or a town transition across the lawn.
@@ -419,26 +528,16 @@ func _sweep(from: Vector2,to: Vector2) -> void:
 	for i in range(1,strokes+1):
 		var point:=from.lerp(to,float(i)/strokes)
 		terrain.paint(point,DECK_RADIUS)
-		if _account!=null and terrain.lawn.grow(DECK_RADIUS).has_point(point):
+		if _account!=null and not _completed and terrain.lawn.grow(DECK_RADIUS).has_point(point):
 			_strokes.append([point.x,point.y])
 
 func _fit_arms() -> void:
 	var current := town.get("arena_avatar") as Node3D
-	if not is_instance_valid(current): return
-	if current!=avatar:
+	if not is_instance_valid(current) or not current.has_node("TrailWalker/Skeleton3D"): return
+	if current!=avatar or not is_instance_valid(grip):
 		avatar=current
-		var found:=avatar.find_children("*","Skeleton3D",true,false)
-		rig=found.front() as Skeleton3D if not found.is_empty() else null
-		arms.clear()
-		if rig!=null:
-			arms.assign([rig.find_bone("arm-left"),rig.find_bone("arm-right")])
-	avatar.rotation.y=yaw+PI-player.global_rotation.y
-	if not is_instance_valid(rig): return
-	for i in arms.size():
-		var b:=arms[i]
-		if b<0: continue
-		var point:=mower.to_global(Vector3(.235 if i==0 else -.235,1.034,.925))
-		var parent:=rig.get_bone_global_pose(rig.get_bone_parent(b))
-		var aim: Vector3=(rig.global_transform*parent).affine_inverse()*point-rig.get_bone_pose_position(b)
-		if aim.length_squared()>.001:
-			rig.set_bone_pose_rotation(b,rig.get_bone_pose_rotation(b).slerp(Quaternion(Vector3.DOWN,aim.normalized()),.9))
+		grip=MowerGrip.new()
+		grip.mower=mower
+		grip.rig=avatar.get_node("TrailWalker/Skeleton3D")
+		grip.rig.add_child(grip)
+	avatar.get_node("TrailWalker").rotation.y=yaw+PI-avatar.global_rotation.y
