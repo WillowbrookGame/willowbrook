@@ -6,6 +6,8 @@
 		<title>$GODOT_PROJECT_NAME</title>
 		<meta id="-gd-engine-icon" name="willowbrook-managed-favicon" content="true">
 		<link rel="icon" type="image/svg+xml" href="./willowbrook-favicon.svg" sizes="any">
+		<link rel="manifest" href="./manifest.json">
+		<meta name="theme-color" content="#174743">
 		<style>
 /* Browser surfaces mirror game/menu_style.tres; shared by the activity overlays. */
 :root {
@@ -187,6 +189,8 @@ body {
 					<button type="button" id="signin-cancel" hidden>Cancel connection</button>
 				</form>
 				<output id="signin-feedback" role="status" aria-live="polite"></output>
+				<button id="install-game" type="button" hidden>Install Willowbrook</button>
+				<div id="game-server" hidden></div>
 				<nav id="family-desk-links" aria-label="Family Desk" hidden>
 					<a href="./parent.html">Parent Desk</a>
 					<a href="./parent.html#player-invite">Have a player invite?</a>
@@ -210,6 +214,7 @@ body {
 			</section>
 		</aside>
 
+		<script src="./install.js"></script>
 		<script src="$GODOT_URL"></script>
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
@@ -632,7 +637,7 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 			statusProgress.style.display = 'none';
 			feedback.textContent = 'Loading Willowbrook…';
 		}
-		engine.startGame({
+		Promise.resolve(window.willowbrookCacheReady).then(() => engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
@@ -646,7 +651,7 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 					statusProgress.removeAttribute('max');
 				}
 			},
-		}).then(() => {
+		})).then(() => {
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}

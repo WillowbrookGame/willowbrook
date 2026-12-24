@@ -16,7 +16,8 @@ const app = await startLocalServer({port:0,webRoot,accountsDir,seedAccounts:[acc
 let browser;
 try {
   browser = await chromium.launch({executablePath,headless:true,args:['--enable-unsafe-swiftshader']});
-  const page = await browser.newPage({viewport:{width:880,height:554},hasTouch:true});
+  // The download hold below needs Playwright to own the pack request.
+  const page = await browser.newPage({viewport:{width:880,height:554},hasTouch:true,serviceWorkers:'block'});
   await page.addInitScript(() => {
     const pad = {id:'Test pad',index:0,connected:true,mapping:'standard',
       axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0}))};

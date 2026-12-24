@@ -32,6 +32,10 @@ if(Test-Path -LiteralPath $svgFavicon -PathType Leaf){
  [IO.File]::WriteAllText($index,$html,[Text.UTF8Encoding]::new($false))
  Copy-Item -LiteralPath $svgFavicon -Destination (Join-Path $outPath 'willowbrook-favicon.svg') -Force
 }
+foreach($asset in 'manifest.json','install.js','willowbrook-192.png','willowbrook-512.png'){
+ Copy-Item -LiteralPath (Join-Path $PSScriptRoot "install/$asset") -Destination $outPath
+}
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install/worker.js') -Destination (Join-Path $outPath 'willowbrook-worker.js')
 $pack=Join-Path $project 'web-arcade\package.ps1'
 if(-not (Test-Path -LiteralPath $pack -PathType Leaf)) { throw 'Arcade web package script is missing.' }
 & $pack -PreviewRoot $outPath
