@@ -5,7 +5,8 @@ import {join} from 'node:path';
 import {startLocalServer} from './server.mjs';
 
 const webRoot=await mkdtemp(join(tmpdir(),'willowbrook-download-'));
-const app=await startLocalServer({webRoot,port:0});
+const updates={maintenance:false};
+const app=await startLocalServer({webRoot,port:0,updates});
 try{
  const base='http://127.0.0.1:'+app.address.port;
  for(const [name,type] of [['index.wasm','application/wasm'],['index.pck','application/octet-stream']]){
@@ -51,12 +52,40 @@ try{
   assert.equal(await next.text(),'new release');
  }
  await writeFile(join(webRoot,'index.html'),'shell');
- for(const path of ['/','/index.html','/missing.pck']){
+ for(const path of ['family-desk.js','parent.html','arbitrary.js','willowbrook-worker.js'])
+  await writeFile(join(webRoot,path),'private');
+ for(const path of ['/','/index.html','/missing.pck','/parent.html','/family-desk.js','/arbitrary.js','/willowbrook-worker.js','/api/family-desk/state','/family-voice.js?other']){
   const result=await fetch(base+path);
   assert.equal(result.headers.get('cache-control'),'no-store');
   await result.text();
  }
- console.log('PASS compressed game downloads, revalidation, changed releases and uncached shell');
+ updates.maintenance=true;
+ for(const [path,method] of [['/api/family-desk/login','POST'],['/api/family-desk/state','GET'],['/api/private','GET']]){
+  const r=await fetch(base+path,{method,headers:{cookie:'fixture=test'}});
+  assert.equal(r.status,503);
+  assert.equal(r.headers.get('retry-after'),'3');
+  assert.equal(r.headers.get('cache-control'),'no-store');
+  assert.equal(r.headers.get('etag'),null);
+ }
+ updates.maintenance=false;
+ let tag;
+ for(const [version,status] of [['first',200],['first',304],['other',200],['first',200]]){
+  const file=join(webRoot,'family-voice.js');
+  await writeFile(file,version);
+  const r=await fetch(base+'/family-voice.js',{headers:tag?{'if-none-match':tag}:{}});
+  assert.equal(r.headers.get('cache-control'),'private, no-cache');
+  if(r.status===304)assert.equal(r.headers.get('etag'),tag);
+  else assert.equal(await r.text(),version);
+  assert.equal(r.status,status);
+  assert.ok(r.headers.get('etag'));
+  tag=r.headers.get('etag');
+ }
+ const query=await fetch(base+'/family-voice.js?other',{headers:{'if-none-match':tag}});
+ assert.equal(query.status,200);
+ assert.equal(query.headers.get('cache-control'),'no-store');
+ assert.equal(query.headers.get('etag'),null);
+ assert.equal(await query.text(),'first');
+ console.log('PASS game downloads, public allowlist, updates, rollback, private shell and maintenance');
 }finally{
  await app.close();
  await rm(webRoot,{recursive:true,force:true});

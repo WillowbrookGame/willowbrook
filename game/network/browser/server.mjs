@@ -61,6 +61,18 @@ import {createMakerBarn} from './maker_barn.mjs';
 import {createPlayground} from './playground_preview.mjs';
 import {createBankElevator} from './bank_elevator.mjs';
 import {createRally} from './snowbell.mjs';
+
+// Only fixed, public game resources. Keep HTML, service workers, Parent Desk,
+// API responses, account data, arbitrary files and failed requests uncached.
+const shellAssets=new Set([
+ '/index.js','/install.js','/loading.webp','/willowbrook-favicon.svg','/web-arcade/shell.js',
+ '/welcome/signin.css','/welcome/pippin.webp','/welcome/town.webp','/welcome/fredoka-latin-wght-normal.woff2',
+ '/index.audio.worklet.js','/index.audio.position.worklet.js',
+ ...['family-voice','neighbor-quests','activity-launchers','hide-seek'].flatMap(name=>['/'+name+'.js','/'+name+'.css'])
+]);
+function publicShell(path){
+ return shellAssets.has(path)||/^\/voice-sdk\/\d+\.\d+\.\d+\/livekit-client\.umd\.min\.js$/.test(path);
+}
 const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','museum','airfield','snowbell','skyhill']);
 const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',museum:'At the Bug Museum',skatepark:'At the skate park',airfield:'At the airfield',snowbell:'On Snowbell Island',skyhill:'At Skyhill Park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
@@ -173,7 +185,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   // Check static files and signed-out Desk status through the real proxy.
   // No account actions or authenticated requests until the switch commits.
   const signedOut=req.method==='GET'&&req.url==='/api/family-desk/state'&&!req.headers.cookie;
-  if(updates?.maintenance&&req.url.startsWith('/api/')&&!signedOut){res.writeHead(503,{'Retry-After':'3'}).end();return;}
+  if(updates?.maintenance&&req.url.startsWith('/api/')&&!signedOut){res.writeHead(503,{'Retry-After':'3','cache-control':'no-store'}).end();return;}
   if(await httpDesk(req,res))return;
   const fail=()=>{res.writeHead(404,{"cache-control":"no-store"});res.end();};
   if(!['GET','HEAD'].includes(req.method)){fail();return;}
@@ -197,6 +209,18 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    }
    const info=await stat(filename);
    if(!info.isFile()){fail();return;}
+   if(req.url===path&&publicShell(path)&&filename===join(site,path)){
+    // Hash the exact small response body, including same-length replacements
+    // within one filesystem clock tick.
+    const body=await readFile(filename);
+    const etag='"'+createHash('sha256').update(body).digest('hex')+'"';
+    const headers={'cache-control':'private, no-cache',etag,'x-content-type-options':'nosniff'};
+    if(req.headers['if-none-match']?.split(',').some(t=>t.trim()===etag)){
+     res.writeHead(304,headers).end();return;
+    }
+    res.writeHead(200,{...headers,'content-type':MIME[extname(filename)]||'application/octet-stream','content-length':body.length});
+    res.end(req.method==='HEAD'?undefined:body);return;
+   }
    res.writeHead(200,{'content-type':MIME[extname(filename).toLowerCase()]||'application/octet-stream','content-length':info.size,'x-content-type-options':'nosniff','cache-control':'no-store'});
    if(req.method==='HEAD'){res.end();return;}
    createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
@@ -332,7 +356,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   // A short-lived check goes through normal upgrade and sign-in on a separate
   // instance with disposable players. It never opens access to this world.
   if(updates?.routeCheck?.(req,socket,head))return;
-  if(updates?.maintenance||peers.size>=maxConnections){socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\nContent-Length: 0\r\n\r\n');socket.destroy();return;}
+  if(updates?.maintenance||peers.size>=maxConnections){socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n');socket.destroy();return;}
   wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
  });
  function handleArcade(p,m,now){
