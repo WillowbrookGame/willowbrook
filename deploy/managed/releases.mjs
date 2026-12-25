@@ -3,7 +3,7 @@
 // command, release path or key can be supplied by a Family Desk request.
 import {createHash,verify} from 'node:crypto';
 import {createReadStream,createWriteStream} from 'node:fs';
-import {readFile,mkdir,mkdtemp,statfs,lstat,readdir,rm,rename} from 'node:fs/promises';
+import {open,readFile,mkdir,mkdtemp,statfs,lstat,readdir,rm,rename} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {pipeline} from 'node:stream/promises';
 import {execFile} from 'node:child_process';
@@ -54,12 +54,24 @@ const portable=name=>name.split('/').every(p=>p&&!['.','..'].includes(p)&&!/[\\:
 export async function verifyTree(pkg,meta){
  assert.equal((await readFile(join(pkg,'BUILD-REVISION'),'utf8')).trim(),meta.revision);
  const sums=(await readFile(join(pkg,'SHA256SUMS'),'utf8')).trimEnd().split('\n');
+ const gameDigests=new Map();
  const expected=new Set(['SHA256SUMS']);
  for(const line of sums){
   const file=line.slice(66);
   assert(portable(file)&&line.slice(64,66)==='  '&&!expected.has(file));
   expected.add(file);
-  assert.equal(await digest(join(pkg,file)),line.slice(0,64));
+  const hash=line.slice(0,64);
+  if(['web-export/index.wasm','web-export/index.pck'].includes(file)){
+   const handle=await open(join(pkg,file),'r');
+   try{
+    const info=await handle.stat({bigint:true});
+    const h=createHash('sha256');
+    for await(const chunk of handle.createReadStream({autoClose:false}))h.update(chunk);
+    assert.equal(h.digest('hex'),hash);
+    assert.equal((await handle.stat({bigint:true})).ctimeNs,info.ctimeNs);
+    gameDigests.set(file.slice('web-export'.length),{hash,info});
+   }finally{await handle.close();}
+  }else assert.equal(await digest(join(pkg,file)),hash);
  }
  for(const entry of await readdir(pkg,{recursive:true,withFileTypes:true})){
   if(entry.isDirectory())continue;
@@ -74,6 +86,7 @@ export async function verifyTree(pkg,meta){
  }
  const {verifyVoiceExport}=await import(pathToFileURL(join(pkg,'browser-preview/check-family-voice-release.mjs')));
  await verifyVoiceExport(join(pkg,'web-export'));
+ return gameDigests;
 }
 export async function stage(home,meta,dir){
  const disk=await statfs(home);
@@ -93,11 +106,11 @@ export async function stage(home,meta,dir){
   }
   await tar('tar',['-xzf',archive,'-C',temp,'--no-same-owner','--no-same-permissions']);
   const pkg=join(temp,'willowbrook');
-  await verifyTree(pkg,meta);
-  try{await rename(pkg,dest);}
+  const gameDigests=await verifyTree(pkg,meta);
+  try{await rename(pkg,dest);return gameDigests;}
   catch(e){
    if(!['EEXIST','ENOTEMPTY','EPERM'].includes(e.code))throw e;
-   await verifyTree(dest,meta);
+   return await verifyTree(dest,meta);
   }
  }finally{await rm(temp,{recursive:true,force:true});}
 }

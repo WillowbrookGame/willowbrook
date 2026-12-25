@@ -69,6 +69,11 @@ try {
     & node (Join-Path $release 'game/network/browser/test_family_voice_media.mjs') $export $VoiceSmokePlaywright $VoiceSmokeRelay $VoiceSmokeChromium
     if ($LASTEXITCODE -ne 0) { throw 'Isolated browser voice join/leave failed; no release archive written.' }
   }
+  $compressor = Join-Path $release 'game/network/browser/game_compression.mjs'
+  if (Test-Path -LiteralPath $compressor) {
+    & node $compressor $export
+    if ($LASTEXITCODE -ne 0) { throw 'Game precompression failed.' }
+  }
   Move-Item -LiteralPath $export -Destination (Join-Path $release 'web-export')
   [IO.File]::WriteAllText((Join-Path $release 'BUILD-REVISION'),$sha+$lf,$utf8)
   $rows = @(Get-ChildItem -LiteralPath $release -Force -File -Recurse | Sort-Object FullName | ForEach-Object {

@@ -111,6 +111,7 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
  // Keep the process reservation through the entire swap, including server.close().
  const lock=reserve(home);
  let state,key,app,offer,job,maintenance=true,message='Check for a new version.',busy=false,checked=false;
+ const verifiedGames=new Map();
  const pkg=release=>join(home,'releases',release.sha256);
  const saves=s=>join(home,s.data);
  const policy=env.WILLOWBROOK_VOICE_POLICY;
@@ -133,8 +134,8 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
      if(Number(next.version)>=state.highest&&Number(next.version)>Number(state.current.version))offer=next;
      message=offer?'Version '+offer.version+' is available.':'You’re up to date.';
     }else{
-     if(op==='install')await stage(home,target,source);
-     else await verifyTree(pkg(target),target);
+     verifiedGames.set(target.sha256,op==='install'
+      ?await stage(home,target,source):await verifyTree(pkg(target),target));
      message='Checking player sign-in and voice before restarting…';
      await verify(state,app);
      if(app.connections()){message='Someone joined. Try again when everyone has left.';return;}
@@ -167,6 +168,7 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
    await access(exe);await access(join(project,'project.godot'));
   }
   const instance=await startLocalServer({port,accountsDir:dir,webRoot:join(root,'web-export'),parentDeskFile:join(dir,marker),
+   gameDigests:verifiedGames.get(s.current.sha256),
    enablePaintballLobbyTransport:!!exe,paintballWorker:exe?{exe,project}:null,
    enableWeather:true,enableHomeVisits:true,enableHideSeek:true,enableNeighborhoods:env.WILLOWBROOK_NEIGHBORHOODS==='1',
    privateHttpsOrigin:origin,voiceConfig,chatEnabled:env.WILLOWBROOK_CHAT==='1',updates:controls});
@@ -217,7 +219,7 @@ export async function manage({home,source,port=24863,origin=null,env=process.env
    if(state.remote.voice)assert(policy,'Restore the voice configuration');
   }
   key=await readFile(join(home,'publisher.pem'));
-  await verifyTree(pkg(state.current),state.current);
+  verifiedGames.set(state.current.sha256,await verifyTree(pkg(state.current),state.current));
   app=await boot(state);
   if(verifyOnStart||migration)await verify(state,app);
   if(migration){

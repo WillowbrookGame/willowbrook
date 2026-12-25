@@ -28,11 +28,12 @@ import {normalizedHousePaint} from './standalone-runtime/public/house-paint.js';
 import {createPreviewPets} from './pet_progress_preview.mjs';
 import {createServer} from 'node:http';
 import {pipeline} from 'node:stream/promises';
+import {compressedFile} from './game_compression.mjs';
 import {createGzip} from 'node:zlib';
-import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve,join,extname,sep} from 'node:path';
-import {realpath,stat,readFile} from 'node:fs/promises';
+import {open,realpath,stat,readFile} from 'node:fs/promises';
 import {createReadStream,readFileSync} from 'node:fs';
 import {createHoopsScores} from './hoops_scores_preview.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
@@ -60,6 +61,18 @@ import {createMakerBarn} from './maker_barn.mjs';
 import {createPlayground} from './playground_preview.mjs';
 import {createBankElevator} from './bank_elevator.mjs';
 import {createRally} from './snowbell.mjs';
+
+// Only fixed, public game resources. Keep HTML, service workers, Parent Desk,
+// API responses, account data, arbitrary files and failed requests uncached.
+const shellAssets=new Set([
+ '/index.js','/install.js','/loading.webp','/willowbrook-favicon.svg','/web-arcade/shell.js',
+ '/welcome/signin.css','/welcome/pippin.webp','/welcome/town.webp','/welcome/fredoka-latin-wght-normal.woff2',
+ '/index.audio.worklet.js','/index.audio.position.worklet.js',
+ ...['family-voice','neighbor-quests','activity-launchers','hide-seek'].flatMap(name=>['/'+name+'.js','/'+name+'.css'])
+]);
+function publicShell(path){
+ return shellAssets.has(path)||/^\/voice-sdk\/\d+\.\d+\.\d+\/livekit-client\.umd\.min\.js$/.test(path);
+}
 const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','museum','airfield','snowbell','skyhill']);
 const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',museum:'At the Bug Museum',skatepark:'At the skate park',airfield:'At the airfield',snowbell:'On Snowbell Island',skyhill:'At Skyhill Park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
@@ -102,7 +115,7 @@ function cleanPose(m,homes=null){
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
+export async function startLocalServer({source,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -116,6 +129,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const [{createUpstreamHockey},{createHoopsService},{arcadeCabinet,arcadeExterior}]=await Promise.all([load('upstream-hockey-service.mjs'),load('hoops-service.mjs'),load('public/arcade-cabinets.js')]);
  const invite=randomBytes(6).toString('hex').toUpperCase(), peers=new Map();
  let next=0;
+ const gameTags=new Map();
  const site=webRoot?await realpath(webRoot):null;
  if(site&&(!(await stat(site)).isDirectory()||pathsOverlap(site,runtime.root)))throw new Error('Web root must be a separate static export directory.');
  if(chatEnabled===true&&!accountsDir)throw Error('Family chat requires preapproved preview accounts.');
@@ -171,7 +185,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   // Check static files and signed-out Desk status through the real proxy.
   // No account actions or authenticated requests until the switch commits.
   const signedOut=req.method==='GET'&&req.url==='/api/family-desk/state'&&!req.headers.cookie;
-  if(updates?.maintenance&&req.url.startsWith('/api/')&&!signedOut){res.writeHead(503,{'Retry-After':'3'}).end();return;}
+  if(updates?.maintenance&&req.url.startsWith('/api/')&&!signedOut){res.writeHead(503,{'Retry-After':'3','cache-control':'no-store'}).end();return;}
   if(await httpDesk(req,res))return;
   const fail=()=>{res.writeHead(404,{"cache-control":"no-store"});res.end();};
   if(!['GET','HEAD'].includes(req.method)){fail();return;}
@@ -183,11 +197,29 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(!path.startsWith('/')||path.includes('\\')||path.split('/').some(p=>p.startsWith('.'))){fail();return;}
    const filename=await realpath(join(site,path==='/'?'index.html':path.slice(1)));
    if(!filename.startsWith(site+sep)){fail();return;}
+   if(path==='/index.wasm'||path==='/index.pck'){
+    const file=await open(filename,'r');
+    try{
+     const info=await file.stat({bigint:true});
+     if(!info.isFile()){fail();return;}
+     const hash=await gameHash(file,path,info,gameDigests?.get(path),gameTags);
+     await serveGameFile(req,res,filename,file,info,MIME[extname(path)],hash);
+    }finally{await file.close();}
+    return;
+   }
    const info=await stat(filename);
    if(!info.isFile()){fail();return;}
-   if(path==='/index.wasm'||path==='/index.pck'){
-    await serveGameFile(req,res,filename,info,MIME[extname(path)]);
-    return;
+   if(req.url===path&&publicShell(path)&&filename===join(site,path)){
+    // Hash the exact small response body, including same-length replacements
+    // within one filesystem clock tick.
+    const body=await readFile(filename);
+    const etag='"'+createHash('sha256').update(body).digest('hex')+'"';
+    const headers={'cache-control':'private, no-cache',etag,'x-content-type-options':'nosniff'};
+    if(req.headers['if-none-match']?.split(',').some(t=>t.trim()===etag)){
+     res.writeHead(304,headers).end();return;
+    }
+    res.writeHead(200,{...headers,'content-type':MIME[extname(filename)]||'application/octet-stream','content-length':body.length});
+    res.end(req.method==='HEAD'?undefined:body);return;
    }
    res.writeHead(200,{'content-type':MIME[extname(filename).toLowerCase()]||'application/octet-stream','content-length':info.size,'x-content-type-options':'nosniff','cache-control':'no-store'});
    if(req.method==='HEAD'){res.end();return;}
@@ -324,7 +356,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   // A short-lived check goes through normal upgrade and sign-in on a separate
   // instance with disposable players. It never opens access to this world.
   if(updates?.routeCheck?.(req,socket,head))return;
-  if(updates?.maintenance||peers.size>=maxConnections){socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\nContent-Length: 0\r\n\r\n');socket.destroy();return;}
+  if(updates?.maintenance||peers.size>=maxConnections){socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nRetry-After: 5\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n');socket.destroy();return;}
   wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
  });
  function handleArcade(p,m,now){
@@ -825,9 +857,50 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  process.on('SIGINT',async()=>{await local.close();process.exit();});
 }
 
-// Only public Godot binaries can be reused. Always revalidate after a deploy or rollback.
-async function serveGameFile(req,res,filename,info,type){
- const tag='W/"'+[info.size,info.mtimeMs,info.ctimeMs,info.ino].join('-')+'"';
+// Only public Godot binaries can be reused. Do not reopen a pathname
+// between selecting the validator and streaming its representation.
+function revision(info){
+ return [info.dev,info.ino,info.size,info.mtimeNs,info.ctimeNs].join('/');
+}
+async function gameDigest(file){
+ const hash=createHash('sha256');
+ for await(const chunk of file.createReadStream({autoClose:false,start:0}))hash.update(chunk);
+ return hash.digest('hex');
+}
+async function gameHash(file,path,info,verified,cache){
+ const key=revision(info);
+ if(verified?.info&&revision(verified.info)===key)return verified.hash;
+ let entry=cache.get(path);
+ if(entry?.key!==key){
+  entry={key,promise:gameDigest(file)};
+  cache.set(path,entry);
+ }
+ try{
+  const hash=await entry.promise;
+  if(revision(await file.stat({bigint:true}))!==key)throw Error('Game changed while hashing');
+  return hash;
+ }catch(error){
+  if(cache.get(path)===entry)cache.delete(path);
+  throw error;
+ }
+}
+
+// A rename leaves the open file intact. For in-place edits, withhold the
+// final chunk until we have checked that the transfer can finish safely.
+async function* gameBytes(file,info){
+ let last,bytes=0n;
+ for await(const chunk of file.createReadStream({autoClose:false,start:0})){
+  bytes+=BigInt(chunk.length);
+  if(last)yield last;
+  last=chunk;
+ }
+ const end=await file.stat({bigint:true});
+ if(bytes!==info.size||end.size!==info.size||end.mtimeNs!==info.mtimeNs)
+  throw Error('Game changed during transfer');
+ if(last)yield last;
+}
+async function serveGameFile(req,res,filename,file,info,type,hash){
+ const tag='W/"sha256-'+hash+'"';
  const headers={'cache-control':'private, no-cache',etag:tag,vary:'Accept-Encoding'};
  if(req.headers['if-none-match']?.split(',').some(value=>value.trim()===tag)){
   res.writeHead(304,headers).end();
@@ -839,12 +912,15 @@ async function serveGameFile(req,res,filename,info,type){
  });
  headers['content-type']=type;
  headers['x-content-type-options']='nosniff';
- if(gzip)headers['content-encoding']='gzip';
- else headers['content-length']=info.size;
- res.writeHead(200,headers);
- if(req.method==='HEAD'){res.end();return;}
- // Stream with backpressure so slow downloads don't buffer a whole pack.
- const file=createReadStream(filename);
- if(gzip)await pipeline(file,createGzip({level:3}),res);
- else await pipeline(file,res);
+ const compressed=gzip?await compressedFile(filename,hash):null;
+ try{
+  if(compressed)headers['content-length']=String(compressed.info.size);
+  if(gzip)headers['content-encoding']='gzip';
+  else headers['content-length']=String(info.size);
+  res.writeHead(200,headers);
+  if(req.method==='HEAD'){res.end();return;}
+  if(compressed)await pipeline(gameBytes(compressed.file,compressed.info),res);
+  else if(gzip)await pipeline(gameBytes(file,info),createGzip({level:3}),res);
+  else await pipeline(gameBytes(file,info),res);
+ }finally{await compressed?.file.close();}
 }
