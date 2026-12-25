@@ -57,6 +57,11 @@
         row.addEventListener('click',()=>{
           if(silenced.has(peer.identity))silenced.delete(peer.identity);else silenced.add(peer.identity);
           for(const v of attached.values())if(v.identity===peer.identity)v.element.muted=silenced.has(peer.identity);
+          // Look up the current publications, including a republished mic.
+          const current=room?.remoteParticipants.get(peer.identity);
+          if(current)for(const pub of current.audioTrackPublications.values()){
+            pub.setSubscribed(!silenced.has(peer.identity));
+          }
           roster();
         });
         people.append(row);
@@ -125,8 +130,13 @@
         audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
       room=next;
       const events=LK.RoomEvent;
+      next.on(events.TrackPublished,(pub,peer)=>{
+        if(room===next&&pub.kind==='audio'&&silenced.has(peer.identity))pub.setSubscribed(false);
+      });
       next.on(events.TrackSubscribed,(track,pub,peer)=>{
         if(room!==next||track.kind!=='audio')return;
+        // A subscription may finish after a local mute.
+        if(silenced.has(peer.identity)){pub.setSubscribed(false);return;}
         const element=track.attach();
         element.muted=silenced.has(peer.identity);
         attached.set(pub.trackSid,{track,element,identity:peer.identity});
@@ -134,7 +144,7 @@
       });
       next.on(events.TrackUnsubscribed,(track,pub)=>{
         const item=attached.get(pub.trackSid);
-        if(item){track.detach(item.element);item.element.remove();attached.delete(pub.trackSid);}
+        if(item?.track===track){track.detach(item.element);item.element.remove();attached.delete(pub.trackSid);}
       });
       for(const event of [events.ParticipantConnected,events.ParticipantDisconnected,events.ActiveSpeakersChanged])next.on(event,()=>{if(room===next)roster();});
       next.on(events.AudioPlaybackStatusChanged,()=>{if(room===next)draw();});
