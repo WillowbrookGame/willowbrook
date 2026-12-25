@@ -33,7 +33,15 @@ async function fixture() {
 {
  const f=await fixture();
  const {matches,first,second,resumed}=f;
+ assert.equal(f.enter.eventDeltas,true);
  await f.view(first);
+ assert.equal(Object.hasOwn(f.calls.at(-1),'afterEvent'),false,'Legacy view gets complete history');
+ const request={type:'paintballMatch',action:'view',epoch:f.enter.epoch};
+ await matches.handle(first,{...request,afterEvent:13},1100);
+ assert.equal(f.calls.at(-1).afterEvent,13);
+ const count=f.calls.length;
+ for(const afterEvent of [-1,1.1,{},null,2**32])await matches.handle(first,{...request,afterEvent},1200);
+ assert.equal(f.calls.length,count);
  assert.equal(matches.disconnect(first,f.at(2_000)),true);
  // A session returns near the end of the hold, long after the old idle timer.
  f.at(21_000);
@@ -46,6 +54,8 @@ async function fixture() {
  assert.equal(matches.active(first),false);
  assert.equal(matches.active(resumed),true);
  assert.equal(f.hidden.at(-1),resumed);
+ await matches.handle(resumed,{...request,afterEvent:13},21900);
+ assert.equal(f.calls.at(-1).afterEvent,13);
  const reentry=f.sent.find(({p,m})=>p===resumed&&m.action==='enter').m;
  assert.equal(reentry.epoch,f.enter.epoch);
  assert.equal(reentry.selfSlot,f.enter.selfSlot);

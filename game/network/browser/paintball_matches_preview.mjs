@@ -55,7 +55,7 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   for(const room of [...matches.values()])end(room,'Online Paintball disconnected. Return to Town; Solo still works.');
  }
  function publishJoin(row){
-  reply(row.peer,'enter',{ok:true,epoch:row.room.epoch,selfSlot:row.slot});
+  reply(row.peer,'enter',{ok:true,epoch:row.room.epoch,selfSlot:row.slot,eventDeltas:true});
  }
  async function start(lobby,host,revision){
   if(!ready())return closed();
@@ -124,14 +124,18 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   if(!admitted(p))return;
   const row=peerSlot(p);
   if(!row||!ready())return reply(p,action,closed());
-  if(m.epoch!==row.room.epoch||action==='invalid'||Object.keys(m).some(k=>!['type','action','epoch',...(action==='input'?['frame']:[])].includes(k)))
+  const readsView=action==='input'||action==='view';
+  const cursor=m.afterEvent;
+  if(m.epoch!==row.room.epoch||action==='invalid'||
+     (cursor!==undefined&&(!readsView||!Number.isSafeInteger(cursor)||cursor<0||cursor>2147483647))||
+     Object.keys(m).some(k=>!['type','action','epoch','afterEvent',...(action==='input'?['frame']:[])].includes(k)))
    return reply(p,action,{ok:false,error:'Choose a match action.'});
   if(action==='leave')return await remove(row,true);
   if(action==='input'&&!validFrame(m.frame))return reply(p,action,{ok:false,error:'Invalid game input.'});
   if(row.limitAt<time-1000){row.limitAt=time;row.rate=0;}
   if(++row.rate>40||row.busy)return;
   row.busy=true;
-  const r=await worker.call(action,{room:row.room.id,slot:row.slot,...(action==='input'?{frame:m.frame}:{})});
+  const r=await worker.call(action,{room:row.room.id,slot:row.slot,...(cursor===undefined?{}:{afterEvent:cursor}),...(action==='input'?{frame:m.frame}:{})});
   row.busy=false;
   // A final view may arrive while its requester is in the reconnect hold.
   if(r?.view?.phase==='finished'&&matches.get(row.room.id)===row.room)applyMatchRewards(row.room,r.view);

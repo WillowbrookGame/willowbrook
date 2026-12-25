@@ -92,11 +92,11 @@ func _handle(text: String) -> bool:
 			if slot.is_empty() and m.get("resultsOnly") == true:
 				view=match_room.results_for_broker() if match_room!=null else {}
 			else:
-				view=_pool.view_for_member(key,slot,now)
+				view=_pool.view_for_member(key,slot,now,int(m.get("afterEvent",0)))
 			result={"ok":not view.is_empty(),"view":view}
 		"input":
 			result={"ok":match_room!=null and m.get("frame") is Dictionary and match_room.input(slot,m.frame,now)}
-			var after:=_pool.view_for_member(key,slot,now)
+			var after:=_pool.view_for_member(key,slot,now,int(m.get("afterEvent",0)))
 			if not after.is_empty(): result.view=after
 		"next":
 			result={"ok":match_room!=null and match_room.next_round(slot,now)}
