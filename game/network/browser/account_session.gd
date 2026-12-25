@@ -157,6 +157,7 @@ signal paintball_packet(packet: Dictionary)
 signal paintball_capability_changed
 var _paintball_available := false
 var _paintball_epoch := ""
+var _paintball_deltas := false
 var _paintball_resume_wait := 0
 const PAINTBALL_SCENE := "res://game/arena.tscn"
 
@@ -174,10 +175,11 @@ func paintball_lobby(action: String, ready := false) -> bool:
 	if action=="ready":packet.ready=ready
 	return _send_packet(packet)
 
-func paintball_match(action: String, epoch: String, frame: Dictionary = {}) -> bool:
+func paintball_match(action: String, epoch: String, frame: Dictionary = {}, after_event := 0) -> bool:
 	if not admitted or _paintball_epoch.is_empty() or epoch!=_paintball_epoch:return false
 	var packet := {"type":"paintballMatch","action":action,"epoch":epoch}
 	if action=="input":packet.frame=frame
+	if _paintball_deltas and action in ["input","view"]: packet.afterEvent=after_event
 	return _send_packet(packet)
 
 func forget_paintball_view(epoch: String) -> void:
@@ -626,6 +628,7 @@ func _on_web_message(message: Dictionary) -> void:
 		"paintballLobby","paintballMatch":
 			if not admitted:return
 			if message.type=="paintballMatch" and message.action=="enter" and message.ok:
+				_paintball_deltas = message.get("eventDeltas",false) == true
 				_enter_private_paintball(message.epoch)
 			paintball_packet.emit(message)
 		"chat":

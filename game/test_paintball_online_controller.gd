@@ -11,8 +11,8 @@ class TestSession extends Node:
 	func paintball_epoch() -> String:
 		return "disposable-test-match"
 
-	func paintball_match(action: String, epoch: String, frame: Dictionary = {}) -> bool:
-		requests.append({"action":action, "epoch":epoch, "frame":frame.duplicate()})
+	func paintball_match(action: String, epoch: String, frame: Dictionary = {}, after_event := 0) -> bool:
+		requests.append({"action":action, "epoch":epoch, "frame":frame.duplicate(), "afterEvent":after_event})
 		return true
 
 	func forget_paintball_view(epoch: String) -> void:
@@ -72,6 +72,7 @@ func _run() -> void:
 	online._next = 0
 	online.tick(0.1)
 	var input: Dictionary = session.requests.back()
+	if not _require(input.afterEvent == 2, "Acknowledge only applied effects"): return
 	if not _require(input.action == "input" and input.frame.paint and input.frame.jump,"Mouse and keyboard reach the authority frame"):
 		return
 	arena.camera_thumbstick.show()

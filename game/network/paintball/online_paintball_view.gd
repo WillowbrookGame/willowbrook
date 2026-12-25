@@ -268,7 +268,7 @@ func _incoming(m: Dictionary) -> void:
 		return
 
 func _send(action: String, frame: Dictionary = {}) -> bool:
-	if not _pending.is_empty() or not session.paintball_match(action,_epoch,frame):return false
+	if not _pending.is_empty() or not session.paintball_match(action,_epoch,frame,_last_eid):return false
 	_pending=action
 	_since=Time.get_ticks_msec()
 	return true

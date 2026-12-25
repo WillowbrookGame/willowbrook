@@ -27,9 +27,9 @@ func create_room(key: String, humans: Array, host_slot: String, now: int) -> boo
 func room_for_broker(key: String) -> MATCH:
 	return _rooms.get(key,{}).get("match") as MATCH
 
-func view_for_member(key: String, slot: String, now: int) -> Dictionary:
+func view_for_member(key: String, slot: String, now: int, after_event := 0) -> Dictionary:
 	var match_room:=room_for_broker(key)
-	return match_room.snapshot(slot,now) if match_room!=null else {}
+	return match_room.snapshot(slot,now,after_event) if match_room!=null else {}
 
 func remove_room(key: String) -> void:
 	var room: Dictionary=_rooms.get(key,{})

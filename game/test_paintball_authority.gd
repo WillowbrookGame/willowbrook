@@ -27,6 +27,14 @@ func _run() -> void:
 	var snap: Dictionary = auth.snapshot("h1", t + 200)
 	if not _require(snap.phase == "playing" and int(snap.countdownMs) > 0, "Authority did not enter 3-2-1 countdown"):
 		return
+	var cursor := int(snap.events.back().eid)
+	if not _require(auth.snapshot("h1",t+200,cursor).events.is_empty(),"Acknowledged events repeated"): return
+	for i in 50: auth._emit("paint",{"slot":"h1"})
+	var missed: Array=auth.snapshot("h1",t+200,cursor).events
+	if not _require(missed.size()==48 and missed[0].eid==cursor+3,"Stale cursor did not recover bounded history"): return
+	if not _require(auth.snapshot("h1",t+200,cursor+48).events.size()==2,"Missed updates lost"): return
+	if not _require(auth.snapshot("h2",t+200).events.size()==48,"One viewer consumed another viewer's history"): return
+	if not _require(auth.snapshot("h1",t+200,999999).events.size()==48,"Future cursor did not resync"): return
 	# Advance past countdown.
 	t += 200 + auth.COUNTDOWN_MS + 50
 	auth.step(0.05, t)
@@ -56,7 +64,10 @@ func _run() -> void:
 		return
 	print("PASS: online match_authority countdown, distinct avatars, 2.2s tag immunity, and 12-tag early finish")
 	if not _require(auth.results_for_broker().is_empty(),"Intermediate scores must not settle a match"): return
+	cursor=int(auth.snapshot("h1",t).events.back().eid)
 	if not _require(auth.next_round("h1",t),"Second round did not start"): return
+	var new_events: Array=auth.snapshot("h1",t,cursor).events
+	if not _require(new_events.size()==1 and new_events[0].kind=="round","Round boundary dropped or repeated effects"): return
 	t = auth.deadline
 	auth.step(0.05,t)
 	if not _require(auth.next_round("h1",t),"Final round did not start"): return

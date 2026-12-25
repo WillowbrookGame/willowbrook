@@ -464,11 +464,17 @@ func results_for_broker() -> Dictionary:
 		return {}
 	return {"phase":phase,"ranking":_rank(true)}
 
-func snapshot(id: String, now: int) -> Dictionary:
+func snapshot(id: String, now: int, after_event := 0) -> Dictionary:
 	if not _can_play(id): return {}
+	# Event IDs are monotonic across rounds within this match. Missing, stale
+	# and out-of-range cursors recover the full retained window.
+	var events: Array[Dictionary] = []
+	for event in next_events:
+		if after_event > _event_id or int(event.eid) > after_event:
+			events.append(event.duplicate(true))
 	var list: Array[Dictionary]=[]
 	for sid: String in _spawns:
 		var s: Dictionary=slots[sid]
 		var body: PLAYER=s.body
 		list.append({"slot":sid,"alias":s.alias,"bot":s.bot,"avatar":s.avatar,"connected":s.connected,"ready":s.ready,"position":_vec(body.position),"yaw":body.rotation.y,"pitch":s.pitch,"grounded":body.is_on_floor(),"moving":body.active,"immuneMs":maxi(0,int(s.immune_until)-now),"points":int(rules.points.get(sid,0)),"total":int(rules.totals.get(sid,0))})
-	return {"phase":phase,"hostSlot":host_slot,"selfSlot":id,"round":rules.round_number,"countdownMs":maxi(0,countdown_until-now) if phase=="playing" else 0,"remainingMs":maxi(0,deadline-now) if phase in ["playing","loading"] else 0,"players":list,"ranking":_rank(phase=="finished") if phase in ["between","finished"] else [],"events":next_events.duplicate(true)}
+	return {"phase":phase,"hostSlot":host_slot,"selfSlot":id,"round":rules.round_number,"countdownMs":maxi(0,countdown_until-now) if phase=="playing" else 0,"remainingMs":maxi(0,deadline-now) if phase in ["playing","loading"] else 0,"players":list,"ranking":_rank(phase=="finished") if phase in ["between","finished"] else [],"events":events}
