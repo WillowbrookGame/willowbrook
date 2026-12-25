@@ -1,0 +1,55 @@
+extends Node
+# Autoload only in an isolated Web export. Use ?trial=festival.
+func _ready() -> void:
+	if JavaScriptBridge.eval("new URLSearchParams(location.search).get('trial')",true)!="festival":return
+	while get_tree().current_scene==null: await get_tree().process_frame
+	print("PROFILE probe ready")
+	while not WillowbrookBrowserSession.admitted:await get_tree().process_frame
+	for i in 15: await get_tree().process_frame
+	var town:=get_tree().current_scene
+	var festival:=town.get_node("BalloonFestival")
+	var sources:Array[MeshInstance3D]=[]
+	var batches: Array[MultiMeshInstance3D]=[]
+	for kind in ["Cloud","Forest","Blossoms"]:
+		var groups: Dictionary={}
+		for piece in festival.get_children():
+			if not piece is MeshInstance3D or piece.mesh!=festival._kit[kind]:continue
+			var cell:=Vector2i(floori(piece.position.x/32.),floori(piece.position.z/32.)) if kind=="Blossoms" else Vector2i.ZERO
+			if not groups.has(cell):groups[cell]=[]
+			groups[cell].append(piece)
+		for pieces in groups.values():
+			if pieces.size()<2:continue
+			var batch:=MultiMeshInstance3D.new()
+			var mm:=MultiMesh.new()
+			mm.transform_format=MultiMesh.TRANSFORM_3D
+			mm.mesh=pieces[0].mesh
+			mm.instance_count=pieces.size()
+			for i in pieces.size():
+				mm.set_instance_transform(i,pieces[i].transform)
+				sources.append(pieces[i])
+			batch.multimesh=mm
+			batch.material_override=pieces[0].material_override
+			batch.cast_shadow=pieces[0].cast_shadow
+			batch.visibility_range_end=pieces[0].visibility_range_end
+			festival.add_child(batch)
+			batches.append(batch)
+	print("PROFILE sources ",sources.size()," batches ",batches.size())
+	for point in [Vector3(0,0,3),Vector3(0,0,-20),Vector3(-30,0,10)]:
+		town.player.position=point
+		for enabled in [false,true]:
+			for piece in sources:piece.visible=not enabled
+			for batch in batches:batch.visible=enabled
+			for i in 12: await RenderingServer.frame_post_draw
+			var times: Array[float]=[]
+			var draws: Array[int]=[]
+			for i in 24:
+				var t:=Time.get_ticks_usec()
+				await RenderingServer.frame_post_draw
+				times.append((Time.get_ticks_usec()-t)/1000.)
+				draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+			draws.sort()
+			times.sort()
+			print("PROFILE ",point," batched=",enabled," draws=",draws[12]," median=",times[12]," p95=",times[22])
+			JavaScriptBridge.eval("window.capture=true",true)
+			while JavaScriptBridge.eval("window.capture",true): await get_tree().process_frame
+	JavaScriptBridge.eval("window.probeDone=true",true)
