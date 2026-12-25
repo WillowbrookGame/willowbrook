@@ -66,7 +66,13 @@ var _facades: Dictionary = {}
 var _starter_facades: Array[Node3D] = []
 
 
+var _roof_shapes: Dictionary = {}
+const BAKED_ROOFS := "res://game/inventory/town_roofs.res"
+
 func _ready() -> void:
+	if not get_tree().has_meta("build_town_roofs") and ResourceLoader.exists(BAKED_ROOFS):
+		var roofs := load(BAKED_ROOFS)
+		if roofs != null: _roof_shapes = roofs.get_meta("shapes",{})
 	# SceneTree tests can still construct TownLayout directly.
 	if scenery == null:
 		scenery = SCENERY.instantiate()
@@ -93,16 +99,16 @@ func _ready() -> void:
 	SCOOTER_STATION_ART.install(scenery)
 	for shop: Node3D in scenery.get_node("ShopsAndLots").get_children():
 		var art := shop.get_node_or_null("Art") as Node3D
-		if art != null: ROOFS.add(shop,art)
+		if art != null: _static_roof(shop,art)
 	var warehouse := scenery.get_node("PaintballExterior/PaintballWarehouseExterior") as Node3D
-	ROOFS.add(warehouse,warehouse)
+	_static_roof(warehouse,warehouse)
 	var arcade := scenery.get_node("ArcadeExterior") as Node3D
-	ROOFS.add(arcade,arcade.get_node("WillowArcade"),.10)
+	_static_roof(arcade,arcade.get_node("WillowArcade"),.10)
 	var stage := scenery.get_node("StarlightStageGrounds/StarlightStage") as Node3D
-	ROOFS.add(stage,stage.get_node("ExteriorArt"))
+	_static_roof(stage,stage.get_node("ExteriorArt"))
 	for plot in HOME_DOORS.size():
 		var starter := scenery.get_node("StarterHomes/HouseExterior_%d" % (plot+1)) as Node3D
-		ROOFS.add(starter,starter.get_child(0) as Node3D)
+		_static_roof(starter,starter.get_child(0) as Node3D)
 		_starter_facades.append(starter)
 		_facades[plot] = starter
 	var ferry := FERRY.new()
@@ -114,6 +120,15 @@ func _ready() -> void:
 	town_npcs.name = "TownNpcs"
 	add_child(town_npcs)
 
+
+# Static geometry is baked in parent coordinates, including each starter's
+# offset. Upgraded homes retain the dynamic path below.
+func _static_roof(parent: Node3D, art: Node3D, min_height := 1.4) -> void:
+	var shape := _roof_shapes.get(String(parent.name)) as ConcavePolygonShape3D
+	if shape != null:
+		ROOFS.attach(parent,shape)
+		return
+	ROOFS.add(parent,art,min_height)
 
 func _apply_scenery_finish() -> void:
 	# Use Godot's bundled fallback font, not an embedded copy or an OS font.
