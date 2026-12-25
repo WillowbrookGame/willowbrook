@@ -175,7 +175,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
- let failedAuth=[];
+ let failedAuth=[],pendingAuth=0;
 
  const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm','.pck':'application/octet-stream','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.json':'application/json','.jpg':'image/jpeg','.webp':'image/webp','.ogg':'audio/ogg','.mp3':'audio/mpeg','.wav':'audio/wav','.woff2':'font/woff2'};
  const server=createServer(async(req,res)=>{
@@ -401,33 +401,58 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(++p.messages>90){ws.close(1008,'Too many messages');return;}
    let m;try{m=JSON.parse(data.toString());}catch{return;}
    if(!m||typeof m!=='object'||Array.isArray(m))return;
+   if(p.signingIn){
+    // Keep the throttle reservation until scrypt completes, even after
+    // cancellation. The callback must never commit a session for this socket.
+    if(m.type==='logout'){
+     p.signingIn.cancelled=true;
+     ws.close(1000,'Signed out');
+    }
+    return;
+   }
    if(!admitted(p)){
     if(accounts){
      const deny=error=>{send(ws,{type:'denied',error});ws.close(1008,'Sign-in required');};
      if(!['login','resume'].includes(m.type)){deny('Sign in to play online.');return;}
      failedAuth=failedAuth.filter(t=>now-t<60000);
-     if(failedAuth.length>=20){deny('Too many sign-in attempts. Try again in a minute.');return;}
-     let result;
-     try{result=accounts.auth(m);}catch{deny('The local account store is temporarily unavailable.');return;}
-     if(result.error||result.profile.disabled||result.profile.mustChangePassword){
-      failedAuth.push(now);
-      deny(m.type==='resume'?'Please sign in again.':'Username or password is incorrect.');
+     if(failedAuth.length+pendingAuth>=20){deny('Too many sign-in attempts. Try again in a minute.');return;}
+     const unavailable=()=>deny('The local account store is temporarily unavailable.');
+     if(m.type==='login'&&accounts.loginAsync){
+      // Reserve a throttle slot even if the connection disappears mid-check.
+      pendingAuth++;
+      const attempt={cancelled:false};
+      p.signingIn=attempt;
+      const connected=()=>!attempt.cancelled&&ws.readyState===1&&peers.has(ws)&&!updates?.maintenance;
+      accounts.loginAsync(m,connected).then(result=>{
+       if(connected())complete(result,Date.now());
+       else if(result.error)failedAuth.push(Date.now());
+      }).catch(unavailable).finally(()=>{pendingAuth--;p.signingIn=null;});
       return;
      }
-     // One visible avatar per account. A stale tab must not stay visible after a reload.
-     for(const previous of peers.values())if(previous!==p&&previous.profile?.id===result.profile.id){
-      voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); previous.profile=null;
-      send(previous.ws,{type:'denied',error:'This account joined from another window.'});
-      previous.ws.close(1008,'Session replaced');
+     let result;
+     try{result=accounts.auth(m);}catch{unavailable();return;}
+     complete(result,now);
+     function complete(result,now){
+      if(result.error||result.profile.disabled||result.profile.mustChangePassword){
+       failedAuth.push(Date.now());
+       deny(m.type==='resume'?'Please sign in again.':'Username or password is incorrect.');
+       return;
+      }
+      // One visible avatar per account. A stale tab must not stay visible after a reload.
+      for(const previous of peers.values())if(previous!==p&&previous.profile?.id===result.profile.id){
+       voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); previous.profile=null;
+       send(previous.ws,{type:'denied',error:'This account joined from another window.'});
+       previous.ws.close(1008,'Session replaced');
+      }
+      try{hunt.reconcile(result.profile);}catch{} // Keep prior earned reward pending if storage temporarily fails.
+      try{jobs.creditGarden(result.profile);}
+      catch{deny('The local account store could not recover your progress.');return;}
+      p.profile=result.profile;p.session=result.session;p.housePaint=m.housePaint===true&&typeof accounts.setHomePaint==='function';vehicleWorld.sync(p);p.chatAvailable=chat.available(p);p.voiceAvailable=voice.available(p);
+      send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
+      if(m.type==='resume'){paintball?.resume(p,now);void matches?.resume(p,now);}
+      else{paintball?.forgetAccount(p.profile.id);matches?.forgetAccount(p.profile.id);}
+      world();
      }
-     try{hunt.reconcile(result.profile);}catch{} // Keep prior earned reward pending if storage temporarily fails.
-     try{jobs.creditGarden(result.profile);}
-     catch{deny('The local account store could not recover your progress.');return;}
-     p.profile=result.profile;p.session=result.session;p.housePaint=m.housePaint===true&&typeof accounts.setHomePaint==='function';vehicleWorld.sync(p);p.chatAvailable=chat.available(p);p.voiceAvailable=voice.available(p);
-     send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
-     if(m.type==='resume'){paintball?.resume(p,now);void matches?.resume(p,now);}
-     else{paintball?.forgetAccount(p.profile.id);matches?.forgetAccount(p.profile.id);}
-     world();
      return;
     }
     if(m.type!=='join')return;
