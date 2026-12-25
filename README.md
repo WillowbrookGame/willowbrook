@@ -27,20 +27,24 @@
 - **Hide & Seek and Paintball:** Play Hide & Seek around Town or head to the warehouse for solo Paintball. Online Paintball is [optional and needs the matching worker](deploy/DOCKER.md#optional-online-paintball).
 - **Parent Desk:** Create one-time invites for your household's players or for other trusted parents. Accounts are managed on your own host.
 
-## Quick start: host the prebuilt game on Linux
+## Quick start: host a family world
+
+[Early Alpha 7 downloads](https://github.com/WillowbrookGame/willowbrook/releases/tag/v0.1.0-alpha.7) include the [Windows x64 ZIP](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.7/Willowbrook-Windows-x64.zip), [Linux x64 installer](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.7/Willowbrook-Linux-x64.run), and [SHA-256 checksums](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.7/SHA256SUMS.txt). Alpha 7 is a prerelease; it is not offered as an automatic update.
 
 The [managed installer preview](deploy/managed/README.md) offers owner-only updates from the Parent Desk, [Ubuntu VPS setup](deploy/managed/README.md#hosting-on-a-vps) and [migration from an existing Family Desk](deploy/managed/README.md#migrating-a-family-desk). Existing installations keep their current update process until you migrate.
+
+### Linux Docker bundle (includes online Paintball)
 
 **No PowerShell, Godot, or Node.js installation is needed on the host.**
 Use a 64-bit Intel or AMD Linux machine with Docker Engine and Docker Compose.
 
-1. From [Early Alpha 6](https://github.com/WillowbrookGame/willowbrook/releases/tag/v0.1.0-alpha.6), download the [Linux x86-64 Docker bundle](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.6/willowbrook-linux-x86_64-alpha.6.tar.gz) and its [SHA-256 checksum file](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.6/willowbrook-linux-x86_64-alpha.6.tar.gz.sha256) into the same directory. The automatically generated source archives are not install bundles.
-2. In the download directory, run `sha256sum -c willowbrook-linux-x86_64-alpha.6.tar.gz.sha256` before extracting. Once it reports `OK`, extract the bundle to a fresh directory, open a terminal in the extracted `willowbrook/` folder, and run `sha256sum -c SHA256SUMS` to verify the extracted files.
-3. Follow the [first-start instructions](https://github.com/WillowbrookGame/willowbrook/blob/v0.1.0-alpha.6/deploy/DOCKER.md#first-start) to create your owner account, start Willowbrook, and invite players from Parent Desk. If you're upgrading, [back up your saves first](https://github.com/WillowbrookGame/willowbrook/blob/v0.1.0-alpha.6/deploy/DOCKER.md#updates-and-backups).
+1. From [Early Alpha 7](https://github.com/WillowbrookGame/willowbrook/releases/tag/v0.1.0-alpha.7), download the [Linux x86-64 Docker bundle](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.7/willowbrook-linux-x86-64-alpha.7.tar.gz) and its [SHA-256 checksum file](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.7/willowbrook-linux-x86-64-alpha.7.tar.gz.sha256) into the same directory. The automatically generated source archives are not install bundles.
+2. In the download directory, run `sha256sum -c willowbrook-linux-x86-64-alpha.7.tar.gz.sha256` before extracting. Once it reports `OK`, extract the bundle to a fresh directory, open a terminal in the extracted `willowbrook/` folder, and run `sha256sum -c SHA256SUMS` to verify the extracted files.
+3. Follow the [first-start instructions](https://github.com/WillowbrookGame/willowbrook/blob/v0.1.0-alpha.7/deploy/DOCKER.md#first-start) to create your owner account, start Willowbrook, and invite players from Parent Desk. If you're upgrading, [back up your saves first](https://github.com/WillowbrookGame/willowbrook/blob/v0.1.0-alpha.7/deploy/DOCKER.md#updates-and-backups).
 
 Players only need a web browser. The default setup is reachable only on the
 Linux host. To play on other devices in your household, follow the
-[private LAN HTTPS instructions](https://github.com/WillowbrookGame/willowbrook/blob/v0.1.0-alpha.6/deploy/DOCKER.md#optional-private-lan-https-for-a-second-device).
+[private LAN HTTPS instructions](https://github.com/WillowbrookGame/willowbrook/blob/v0.1.0-alpha.7/deploy/DOCKER.md#optional-private-lan-https-for-a-second-device).
 
 ## Developer setup
 
