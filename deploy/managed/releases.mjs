@@ -3,7 +3,7 @@
 // command, release path or key can be supplied by a Family Desk request.
 import {createHash,verify} from 'node:crypto';
 import {createReadStream,createWriteStream} from 'node:fs';
-import {readFile,mkdir,mkdtemp,statfs,lstat,readdir,rm,rename} from 'node:fs/promises';
+import {open,readFile,mkdir,mkdtemp,statfs,lstat,readdir,rm,rename} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {pipeline} from 'node:stream/promises';
 import {execFile} from 'node:child_process';
@@ -60,9 +60,18 @@ export async function verifyTree(pkg,meta){
   const file=line.slice(66);
   assert(portable(file)&&line.slice(64,66)==='  '&&!expected.has(file));
   expected.add(file);
-  assert.equal(await digest(join(pkg,file)),line.slice(0,64));
-  if(['web-export/index.wasm','web-export/index.pck'].includes(file))
-   gameDigests.set(file.slice('web-export'.length),line.slice(0,64));
+  const hash=line.slice(0,64);
+  if(['web-export/index.wasm','web-export/index.pck'].includes(file)){
+   const handle=await open(join(pkg,file),'r');
+   try{
+    const info=await handle.stat({bigint:true});
+    const h=createHash('sha256');
+    for await(const chunk of handle.createReadStream({autoClose:false}))h.update(chunk);
+    assert.equal(h.digest('hex'),hash);
+    assert.equal((await handle.stat({bigint:true})).ctimeNs,info.ctimeNs);
+    gameDigests.set(file.slice('web-export'.length),{hash,info});
+   }finally{await handle.close();}
+  }else assert.equal(await digest(join(pkg,file)),hash);
  }
  for(const entry of await readdir(pkg,{recursive:true,withFileTypes:true})){
   if(entry.isDirectory())continue;

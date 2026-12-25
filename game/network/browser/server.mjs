@@ -32,7 +32,7 @@ import {createGzip} from 'node:zlib';
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve,join,extname,sep} from 'node:path';
-import {realpath,stat,readFile} from 'node:fs/promises';
+import {open,realpath,stat,readFile} from 'node:fs/promises';
 import {createReadStream,readFileSync} from 'node:fs';
 import {createHoopsScores} from './hoops_scores_preview.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
@@ -184,28 +184,18 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(!path.startsWith('/')||path.includes('\\')||path.split('/').some(p=>p.startsWith('.'))){fail();return;}
    const filename=await realpath(join(site,path==='/'?'index.html':path.slice(1)));
    if(!filename.startsWith(site+sep)){fail();return;}
-   const info=await stat(filename);
-   if(!info.isFile()){fail();return;}
    if(path==='/index.wasm'||path==='/index.pck'){
-    // Managed generations are immutable and verified before boot. For loose
-    // exports share one streaming hash per file revision across concurrent GETs.
-    let hash=gameDigests?.get(path);
-    if(!hash){
-     const key=[filename,info.size,info.mtimeMs,info.ctimeMs,info.ino].join('|');
-     let entry=gameTags.get(path);
-     if(entry?.key!==key){
-      entry={key,promise:gameDigest(filename)};
-      gameTags.set(path,entry);
-     }
-     try{hash=await entry.promise;}
-     catch(error){
-      if(gameTags.get(path)===entry)gameTags.delete(path);
-      throw error;
-     }
-    }
-    await serveGameFile(req,res,filename,info,MIME[extname(path)],hash);
+    const file=await open(filename,'r');
+    try{
+     const info=await file.stat({bigint:true});
+     if(!info.isFile()){fail();return;}
+     const hash=await gameHash(file,path,info,gameDigests?.get(path),gameTags);
+     await serveGameFile(req,res,file,info,MIME[extname(path)],hash);
+    }finally{await file.close();}
     return;
    }
+   const info=await stat(filename);
+   if(!info.isFile()){fail();return;}
    res.writeHead(200,{'content-type':MIME[extname(filename).toLowerCase()]||'application/octet-stream','content-length':info.size,'x-content-type-options':'nosniff','cache-control':'no-store'});
    if(req.method==='HEAD'){res.end();return;}
    createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
@@ -817,13 +807,49 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  process.on('SIGINT',async()=>{await local.close();process.exit();});
 }
 
-// Only public Godot binaries can be reused. Always revalidate after a deploy or rollback.
-async function gameDigest(filename){
+// Only public Godot binaries can be reused. Do not reopen a pathname
+// between selecting the validator and streaming its representation.
+function revision(info){
+ return [info.dev,info.ino,info.size,info.mtimeNs,info.ctimeNs].join('/');
+}
+async function gameDigest(file){
  const hash=createHash('sha256');
- for await(const chunk of createReadStream(filename))hash.update(chunk);
+ for await(const chunk of file.createReadStream({autoClose:false,start:0}))hash.update(chunk);
  return hash.digest('hex');
 }
-async function serveGameFile(req,res,filename,info,type,hash){
+async function gameHash(file,path,info,verified,cache){
+ const key=revision(info);
+ if(verified?.info&&revision(verified.info)===key)return verified.hash;
+ let entry=cache.get(path);
+ if(entry?.key!==key){
+  entry={key,promise:gameDigest(file)};
+  cache.set(path,entry);
+ }
+ try{
+  const hash=await entry.promise;
+  if(revision(await file.stat({bigint:true}))!==key)throw Error('Game changed while hashing');
+  return hash;
+ }catch(error){
+  if(cache.get(path)===entry)cache.delete(path);
+  throw error;
+ }
+}
+
+// A rename leaves the open file intact. For in-place edits, withhold the
+// final chunk until we have checked that the transfer can finish safely.
+async function* gameBytes(file,info){
+ let last,bytes=0n;
+ for await(const chunk of file.createReadStream({autoClose:false,start:0})){
+  bytes+=BigInt(chunk.length);
+  if(last)yield last;
+  last=chunk;
+ }
+ const end=await file.stat({bigint:true});
+ if(bytes!==info.size||end.size!==info.size||end.mtimeNs!==info.mtimeNs)
+  throw Error('Game changed during transfer');
+ if(last)yield last;
+}
+async function serveGameFile(req,res,file,info,type,hash){
  const tag='W/"sha256-'+hash+'"';
  const headers={'cache-control':'private, no-cache',etag:tag,vary:'Accept-Encoding'};
  if(req.headers['if-none-match']?.split(',').some(value=>value.trim()===tag)){
@@ -837,11 +863,11 @@ async function serveGameFile(req,res,filename,info,type,hash){
  headers['content-type']=type;
  headers['x-content-type-options']='nosniff';
  if(gzip)headers['content-encoding']='gzip';
- else headers['content-length']=info.size;
+ else headers['content-length']=String(info.size);
  res.writeHead(200,headers);
  if(req.method==='HEAD'){res.end();return;}
  // Stream with backpressure so slow downloads don't buffer a whole pack.
- const file=createReadStream(filename);
- if(gzip)await pipeline(file,createGzip({level:3}),res);
- else await pipeline(file,res);
+ const bytes=gameBytes(file,info);
+ if(gzip)await pipeline(bytes,createGzip({level:3}),res);
+ else await pipeline(bytes,res);
 }
