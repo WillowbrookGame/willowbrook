@@ -91,6 +91,11 @@ func setup(world: Node3D) -> void:
 	var marker := StandardMaterial3D.new()
 	marker.albedo_color = GOLD
 	marker.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if OS.has_feature("web"):
+		# Reuse Town's unshaded two-sided vertex-color shader (Firefly trail).
+		# The torus has no tint of its own, so the ring stays gold.
+		marker.vertex_color_use_as_albedo = true
+		marker.cull_mode = BaseMaterial3D.CULL_DISABLED
 	hint.material_override = marker
 	add_child(hint)
 	view = Camera3D.new()
