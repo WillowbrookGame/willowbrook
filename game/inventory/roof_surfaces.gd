@@ -36,13 +36,16 @@ static func add(parent: Node3D, art: Node3D, min_height := 1.4) -> void:
 		keep.append(b)
 		keep.append(c)
 	if keep.is_empty(): return
+	var tri := ConcavePolygonShape3D.new()
+	tri.set_faces(keep)
+	attach(parent,tri)
+
+static func attach(parent: Node3D, shape: ConcavePolygonShape3D) -> void:
 	var solid := StaticBody3D.new()
 	solid.name = "RoofSurface"
 	solid.collision_layer = 1
 	solid.collision_mask = 0
 	parent.add_child(solid)
 	var roof := CollisionShape3D.new()
-	var tri := ConcavePolygonShape3D.new()
-	tri.set_faces(keep)
-	roof.shape = tri
+	roof.shape = shape
 	solid.add_child(roof)
