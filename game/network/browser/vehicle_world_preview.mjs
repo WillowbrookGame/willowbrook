@@ -251,13 +251,21 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   }
   for(const p of online()){const c=get(p);if(c)broadcastPose(p,c);}
  }
- function view(viewer){
+ function view(viewer,areas=new Map()){
   const own=carFor(viewer);
   const ableRecall=own&&own.driver===null&&own.passenger===null;
   const address=ownedDriveway(viewer);
   const home=address&&sameArea(viewer,address)?address:null;
   const parkHome=!!home&&!!own&&sameArea(own,home)&&own?.driver===viewer.profile.id&&own.passenger===null&&Math.abs(own.speed)<=OVER&&distance(own,home)<=5;
-  return {rows:[...cars.values()].filter(c=>sameArea(c,viewer)).map(c=>({id:c.id,kind:c.kind,tier:c.tier,x:c.x,z:c.z,yaw:c.yaw,speed:c.speed,driver:c.driver,passenger:c.passenger,canDrive:c.kind==='scooter'||c.owner===viewer.profile.id})),
+  const key=viewer.zone==='neighborhood'?viewer.housingBlock:viewer.zone;
+  if(!areas.has(key)){
+   areas.set(key,[...cars.values()].filter(c=>sameArea(c,viewer)).map(c=>({
+    owner:c.owner,row:{id:c.id,kind:c.kind,tier:c.tier,x:c.x,z:c.z,yaw:c.yaw,speed:c.speed,
+     driver:c.driver,passenger:c.passenger,canDrive:c.kind==='scooter'}
+   })));
+  }
+  // Ownership is private. Only the owner's capability differs.
+  return {rows:areas.get(key).map(({owner,row})=>owner===viewer.profile.id&&!row.canDrive?{...row,canDrive:true}:row),
    self:viewer.vehicleSeat??null,recallHome:!!ableRecall&&!!home&&distance(viewer,home)<=5,parkHome};
  }
  return {sync,call,input,tick,view,release,get,canPurchase:p=>!get(p)&&!playing(p)&&(!carFor(p)||carFor(p).driver===null&&carFor(p).passenger===null), parkingAvailable:()=>!!parking(null)};
