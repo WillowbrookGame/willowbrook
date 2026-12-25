@@ -29,10 +29,10 @@ import {createPreviewPets} from './pet_progress_preview.mjs';
 import {createServer} from 'node:http';
 import {pipeline} from 'node:stream/promises';
 import {createGzip} from 'node:zlib';
-import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve,join,extname,sep} from 'node:path';
-import {realpath,stat,readFile} from 'node:fs/promises';
+import {open,realpath,stat,readFile} from 'node:fs/promises';
 import {createReadStream,readFileSync} from 'node:fs';
 import {createHoopsScores} from './hoops_scores_preview.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
@@ -102,7 +102,7 @@ function cleanPose(m,homes=null){
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
+export async function startLocalServer({source,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -116,6 +116,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const [{createUpstreamHockey},{createHoopsService},{arcadeCabinet,arcadeExterior}]=await Promise.all([load('upstream-hockey-service.mjs'),load('hoops-service.mjs'),load('public/arcade-cabinets.js')]);
  const invite=randomBytes(6).toString('hex').toUpperCase(), peers=new Map();
  let next=0;
+ const gameTags=new Map();
  const site=webRoot?await realpath(webRoot):null;
  if(site&&(!(await stat(site)).isDirectory()||pathsOverlap(site,runtime.root)))throw new Error('Web root must be a separate static export directory.');
  if(chatEnabled===true&&!accountsDir)throw Error('Family chat requires preapproved preview accounts.');
@@ -183,12 +184,18 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(!path.startsWith('/')||path.includes('\\')||path.split('/').some(p=>p.startsWith('.'))){fail();return;}
    const filename=await realpath(join(site,path==='/'?'index.html':path.slice(1)));
    if(!filename.startsWith(site+sep)){fail();return;}
-   const info=await stat(filename);
-   if(!info.isFile()){fail();return;}
    if(path==='/index.wasm'||path==='/index.pck'){
-    await serveGameFile(req,res,filename,info,MIME[extname(path)]);
+    const file=await open(filename,'r');
+    try{
+     const info=await file.stat({bigint:true});
+     if(!info.isFile()){fail();return;}
+     const hash=await gameHash(file,path,info,gameDigests?.get(path),gameTags);
+     await serveGameFile(req,res,file,info,MIME[extname(path)],hash);
+    }finally{await file.close();}
     return;
    }
+   const info=await stat(filename);
+   if(!info.isFile()){fail();return;}
    res.writeHead(200,{'content-type':MIME[extname(filename).toLowerCase()]||'application/octet-stream','content-length':info.size,'x-content-type-options':'nosniff','cache-control':'no-store'});
    if(req.method==='HEAD'){res.end();return;}
    createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
@@ -800,9 +807,50 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  process.on('SIGINT',async()=>{await local.close();process.exit();});
 }
 
-// Only public Godot binaries can be reused. Always revalidate after a deploy or rollback.
-async function serveGameFile(req,res,filename,info,type){
- const tag='W/"'+[info.size,info.mtimeMs,info.ctimeMs,info.ino].join('-')+'"';
+// Only public Godot binaries can be reused. Do not reopen a pathname
+// between selecting the validator and streaming its representation.
+function revision(info){
+ return [info.dev,info.ino,info.size,info.mtimeNs,info.ctimeNs].join('/');
+}
+async function gameDigest(file){
+ const hash=createHash('sha256');
+ for await(const chunk of file.createReadStream({autoClose:false,start:0}))hash.update(chunk);
+ return hash.digest('hex');
+}
+async function gameHash(file,path,info,verified,cache){
+ const key=revision(info);
+ if(verified?.info&&revision(verified.info)===key)return verified.hash;
+ let entry=cache.get(path);
+ if(entry?.key!==key){
+  entry={key,promise:gameDigest(file)};
+  cache.set(path,entry);
+ }
+ try{
+  const hash=await entry.promise;
+  if(revision(await file.stat({bigint:true}))!==key)throw Error('Game changed while hashing');
+  return hash;
+ }catch(error){
+  if(cache.get(path)===entry)cache.delete(path);
+  throw error;
+ }
+}
+
+// A rename leaves the open file intact. For in-place edits, withhold the
+// final chunk until we have checked that the transfer can finish safely.
+async function* gameBytes(file,info){
+ let last,bytes=0n;
+ for await(const chunk of file.createReadStream({autoClose:false,start:0})){
+  bytes+=BigInt(chunk.length);
+  if(last)yield last;
+  last=chunk;
+ }
+ const end=await file.stat({bigint:true});
+ if(bytes!==info.size||end.size!==info.size||end.mtimeNs!==info.mtimeNs)
+  throw Error('Game changed during transfer');
+ if(last)yield last;
+}
+async function serveGameFile(req,res,file,info,type,hash){
+ const tag='W/"sha256-'+hash+'"';
  const headers={'cache-control':'private, no-cache',etag:tag,vary:'Accept-Encoding'};
  if(req.headers['if-none-match']?.split(',').some(value=>value.trim()===tag)){
   res.writeHead(304,headers).end();
@@ -815,11 +863,11 @@ async function serveGameFile(req,res,filename,info,type){
  headers['content-type']=type;
  headers['x-content-type-options']='nosniff';
  if(gzip)headers['content-encoding']='gzip';
- else headers['content-length']=info.size;
+ else headers['content-length']=String(info.size);
  res.writeHead(200,headers);
  if(req.method==='HEAD'){res.end();return;}
  // Stream with backpressure so slow downloads don't buffer a whole pack.
- const file=createReadStream(filename);
- if(gzip)await pipeline(file,createGzip({level:3}),res);
- else await pipeline(file,res);
+ const bytes=gameBytes(file,info);
+ if(gzip)await pipeline(bytes,createGzip({level:3}),res);
+ else await pipeline(bytes,res);
 }
