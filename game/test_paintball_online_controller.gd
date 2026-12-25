@@ -62,6 +62,18 @@ func _run() -> void:
 	session.paintball_packet.emit({"type":"paintballMatch", "action":"view", "epoch":epoch, "ok":true, "view":state})
 	if not _require(arena.hitmarker.visible and arena.visor_splat.visible and arena.visor_splat.remaining > 1.5, "Online paint tag events did not trigger hitmarker and visor paint splat"):
 		return
+	# Headless can check the material flags that keep first fire on the yard shader.
+	var yard_ink := arena.get_node("BayPaint").material_override as StandardMaterial3D
+	var tints: Array[Color] = []
+	for ball: MeshInstance3D in arena.marker_preview.flights:
+		var ink := ball.material_override as StandardMaterial3D
+		if not _require(ink.shading_mode == yard_ink.shading_mode and ink.cull_mode == yard_ink.cull_mode
+				and ink.vertex_color_use_as_albedo == yard_ink.vertex_color_use_as_albedo
+				and ink.vertex_color_is_srgb == yard_ink.vertex_color_is_srgb, "Paint uses a different shader variant from BayPaint"):
+			return
+		tints.append(ink.albedo_color)
+	if not _require(yard_ink.albedo_color == Color.WHITE and online.COLORS[1] in tints and online.COLORS[2] in tints, "Shot tints changed or recolored the yard"):
+		return
 	# Four physics ticks per regular reply at 60 Hz. A duplicate event window
 	# must not replay the hit while the camera follows the new owner pose.
 	arena.hitmarker.hide()

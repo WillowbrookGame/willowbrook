@@ -9,6 +9,7 @@ const PAINT := Color("#4ce9fc")
 const SHOT_INTERVAL := 0.16
 const MAX_SPLATS := 40
 const SIGHT := preload("res://game/paintball_sight.gd")
+const YARD_MARKINGS := preload("res://game/yard_markings.gd")
 const PALM := Vector3(-0.004, 0.017, 0.002)
 const HANDLE := Vector3(0, 0.26, -0.23)
 var wrist := -1
@@ -129,10 +130,8 @@ func _paint_mesh(radius: float, tint := PAINT) -> MeshInstance3D:
 		mesh.rings = 4
 		paint_shapes[radius] = mesh
 	if not paint_materials.has(tint):
-		var paint := StandardMaterial3D.new()
-		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		paint.albedo_color = tint
-		paint_materials[tint] = paint
+		# SphereMesh has no vertex tint, so only the albedo color varies.
+		paint_materials[tint] = YARD_MARKINGS.paint_material(tint)
 	part.mesh = paint_shapes[radius]
 	part.material_override = paint_materials[tint]
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
