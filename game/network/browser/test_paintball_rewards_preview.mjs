@@ -104,7 +104,7 @@ try {
 
  // A finished match refuses resume. Pay the saved account during the hold
  // even if the original socket and its profile binding have already gone.
- for (const scenario of ['held', 'in flight', 'expired', 'revoked', 'left']) {
+ for (const scenario of ['held', 'in flight', 'expired', 'revoked', 'left', 'resumed']) {
   matches.unavailable();
   peerA.profile = state.profiles.alice;
   const beforeA = peerA.profile.stars, beforeB = peerB.profile.stars;
@@ -118,18 +118,23 @@ try {
   assert.ok(matches.disconnect(peerA, clock, {revoke: scenario === 'revoked'}));
   peerA.profile = null;
   clock += scenario === 'expired' ? 20000 : 100;
+  if(scenario==='resumed'){
+   peerA.profile=state.profiles.alice;
+   assert.ok(await matches.resume(peerA,clock));
+   await view(peerA);
+  }
   if (pending) {
    await pending;
    assert.equal(state.profiles.alice.stars, beforeA + 10, 'Final response survived its requester disconnecting');
   }
   await view(peerB);
   await view(peerB);
-  const eligible = scenario === 'held' || scenario === 'in flight';
+  const eligible = ['held','in flight','resumed'].includes(scenario);
   const saved = JSON.parse(readFileSync(accountFile, 'utf8')).profiles;
   assert.equal(saved.alice.stars, beforeA + (eligible ? 10 : 0), scenario);
   assert.equal(saved.alice.paintballReceipts.length, receipts + Number(eligible), scenario);
   assert.equal(saved.bob.stars, beforeB + 7, scenario);
-  assert.deepEqual(updatedStars, ['bob'], 'Only connected players receive wallet notifications');
+  assert.deepEqual(updatedStars, scenario==='resumed'?['alice','bob']:['bob'], 'Only connected players receive wallet notifications');
   assert.equal(sent.at(-1).m.view.rewardStars, 7);
  }
  console.log('PASS held Paintball winner paid once, including in-flight scoring, with expired, revoked and retired slots excluded');
@@ -141,9 +146,31 @@ try {
  sent.length = updatedStars.length = 0;
  const before = structuredClone(state.profiles);
  const call = worker.call;
+ let activePolls=0;
+ worker.call=async(op,payload)=>{
+  if(op!=='view')return call(op,payload);
+  if(payload.resultsOnly){activePolls++;return {ok:false};}
+  return {ok:true,view:{phase:'playing',players:[]}};
+ };
+ assert.ok((await matches.start(lobby,lobby.slots[0],1)).ok);
+ const activeEpoch=sent.find(x=>x.m.action==='enter').m.epoch;
+ const activeView=peer=>matches.handle(peer,{type:'paintballMatch',action:'view',epoch:activeEpoch},clock);
+ for(let i=0;i<100;i++){
+  clock+=90;
+  await activeView(peerA);
+  await activeView(peerB);
+  matches.tick(clock);
+ }
+ console.log('Result queries during 100 healthy ticks:',activePolls);
+ assert.equal(activePolls,0);
+ matches.tick(clock+=270);
+ assert.equal(activePolls,1,'Missing responses must restart collection');
+ matches.unavailable();
+ sent.length=0;
  let polls = 0, finishPoll;
  worker.call = async (op, payload) => {
   if (op !== 'view') return call(op, payload);
+  if(payload.slot)return {ok:true,view:{phase:'playing',players:[]}};
   assert.equal(payload.resultsOnly, true);
   assert.ok(!Object.hasOwn(payload, 'slot'));
   polls++;
@@ -158,11 +185,13 @@ try {
  };
  const outage = async () => {
   assert.ok((await matches.start(lobby, lobby.slots[0], 1)).ok);
+  const epoch=sent.findLast(x=>x.m.action==='enter').m.epoch;
+  await matches.handle(peerB,{type:'paintballMatch',action:'view',epoch},clock);
   assert.ok(matches.disconnect(peerA, clock));
   assert.ok(matches.disconnect(peerB, clock));
  };
  await outage();
- await tick();
+ await tick(90);
  await tick(90);
  assert.equal(polls, 1);
  assert.deepEqual(state.profiles, before, 'No payout before final scoring');

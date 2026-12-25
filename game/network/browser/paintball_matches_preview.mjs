@@ -86,6 +86,7 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   if(!row)return false;
   if(revoke){void remove(row,false);return true;}
   row.peer=null;row.held=time+HOLD_MS;
+  if(!row.room.members.some(member=>member.peer))row.room.nextPoll=0;
   if(ready())void worker.call('disconnect',{room:row.room.id,slot:row.slot});
   return true;
  }
@@ -143,6 +144,10 @@ export function createPrivatePaintballMatches({worker,admitted,send,hideFromWorl
   if(!r)return reply(p,action,closed());
   if(r.view?.phase==='abandoned')return end(row.room,'This match has ended. Return to Town.');
   if(r.ok) row.last=time;
+  // A fresh authoritative player view already tells us the match is live.
+  // Never defer settlement on request alone, a failed reply or an unpaid final.
+  if(r.ok&&r.view?.phase==='playing'&&!row.room.rewards)
+   row.room.nextPoll=Math.max(row.room.nextPoll,time+RESULT_POLL_MS);
   const view=r.view&&row.room.rewards?.has(row.slot)?{...r.view,rewardStars:row.room.rewards.get(row.slot)}:r.view;
   for(const actor of view?.players??[]){
    const member=row.room.members.find(m=>m.slot===actor.slot);
