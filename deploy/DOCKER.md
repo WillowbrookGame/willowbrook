@@ -40,6 +40,26 @@ It uses Linux host networking so Willowbrook can continue to listen on
 owner/player credentials. The default does not configure a tunnel, port forward,
 or LAN account access.
 
+### If your custom Nginx edge filters request headers
+
+The stock LAN template does not drop all client request headers. For a custom
+edge using `proxy_pass_request_headers off`, use the two files under
+`deploy/nginx-game-cache/` to keep browser revalidation working without
+forwarding unrelated headers:
+
+- Include `validators-map.conf` once in the Nginx `http` context.
+- Include `validators-header.conf` inside the existing location that proxies
+  the public game files, alongside its other `proxy_set_header` directives.
+  Use paths appropriate to your installed configuration.
+
+The map only forwards `If-None-Match` for `/index.wasm` and `/index.pck`.
+Keep your existing authority, Origin, and forwarded-header restrictions.
+Do not turn on shared proxy caching or change the Parent Desk/API locations.
+Run `nginx -t` before reloading. Through the actual HTTPS player URL, compare
+each file's response `ETag` with a conditional GET. Expect HTTP 304 and no
+body for the current tag, and a full HTTP 200 response after the file changes.
+An ordinary warm reopen is also worth checking on the actual device.
+
 ## Optional: private LAN HTTPS for a second device
 
 Use the extra Compose file only on a trusted household network. It adds Nginx,
