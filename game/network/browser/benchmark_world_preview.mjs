@@ -62,10 +62,13 @@ if(process.argv[2]==='--internal-child'){
 }else{
  const count=Number(process.argv[2]??16),seconds=Number(process.argv[3]??20);
  const mixed=process.argv[4]==='--paintball';
+ // Independent stress control. Collapse only identical, already-on-foot
+ // fixture requests at the sender. Never combine real changes or replies.
+ const burst=({'--repeat-exit':4,'--single-exit':1})[process.argv[4]]??0;
  const paintballWorker=mixed?{exe:process.argv[5],project:process.argv[6]}:null;
  if(!Number.isSafeInteger(count)||count<(mixed?3:2)||count>64||!Number.isSafeInteger(seconds)||seconds<5||seconds>180||
-    (mixed?(process.argv.length!==7||!isAbsolute(paintballWorker.exe)||!isAbsolute(paintballWorker.project)):process.argv.length>4))
-  throw Error('Usage: node benchmark_world_preview.mjs [players 2–64] [seconds 5–180] [--paintball /absolute/godot /absolute/project]');
+    (mixed?(process.argv.length!==7||!isAbsolute(paintballWorker.exe)||!isAbsolute(paintballWorker.project)):process.argv.length>(burst?5:4)))
+  throw Error('Usage: node benchmark_world_preview.mjs [players 2–64] [seconds 5–180] [--paintball /absolute/godot /absolute/project | --repeat-exit | --single-exit]');
  const base=await realpath(tmpdir()),dir=await mkdtemp(join(base,'willowbrook-world-benchmark-'));
  assert.equal(dirname(await realpath(dir)),base);
  const child=fork(fileURLToPath(import.meta.url),['--internal-child'],{stdio:['ignore','inherit','inherit','ipc']});
@@ -144,7 +147,11 @@ if(process.argv[2]==='--internal-child'){
    last=now;
   }
   sockets[0].on('message',observe);
+  let ticks=0;
   function tick(){
+   if(++ticks%5===0){
+    for(let i=0;i<burst;i++)send(sockets[0],{type:'vehicleAction',operation:'exit'});
+   }
    const t=(performance.now()-start)/1000;
    sockets.forEach((ws,i)=>{
     if(ws.readyState!==WebSocket.OPEN)return;
@@ -173,7 +180,7 @@ if(process.argv[2]==='--internal-child'){
   const elapsed=(performance.now()-start)/1000;
   assert.ok(reportedSave&&frames>=seconds*3,'Save acknowledgment or snapshot check failed');
   if(mixed)assert.ok(paintballFrames>=seconds*3,'Not enough Paintball input frames were acknowledged');
-  console.log(JSON.stringify({count,paintballPlayers:activeMatch.size,paintballFrames,elapsedSec:+elapsed.toFixed(2),snapshotCount:frames,
+  console.log(JSON.stringify({count,burst,paintballPlayers:activeMatch.size,paintballFrames,elapsedSec:+elapsed.toFixed(2),snapshotCount:frames,
    snapshotMedianMs:quantile(gaps,.5),snapshotP95Ms:quantile(gaps,.95),snapshotP99Ms:quantile(gaps,.99),
    observerBytesPerSecond:Math.round(bytes/elapsed),saveAckMs,...server},null,2));
  }finally{

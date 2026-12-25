@@ -54,6 +54,11 @@ try{
  assert.equal(bought.stars,90);
  const parked=await wait(()=>car(a));
  assert.equal((await wait(()=>car(b))).canDrive,false);
+ assert(!Object.hasOwn(parked,'owner'));
+ assert(!Object.hasOwn(car(b),'owner'));
+ assert.deepEqual({...parked,canDrive:false},car(b));
+ assert(!a.world.players.some(row=>row.id===a.welcome.id));
+ assert(!b.world.players.some(row=>row.id===b.welcome.id));
  assert.equal(parked.canDrive,true); assert.equal(parked.tier,0);
  b.move(51,49.8);await sleep(100);
  b.send({type:'playground',action:'board',target:'swing-0',onFoot:true});
