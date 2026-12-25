@@ -157,7 +157,17 @@ try{
   await a.evaluate(()=>{for(const [socket,client] of window.voiceLoadListeners){void client.disconnect();socket.close();}});
  }
  await a.getByRole('button',{name:/^mute voice_bravo$/i}).click();
- assert.equal(await a.locator('#family-voice audio').first().evaluate(el=>el.muted),true);
+ const remote=a.locator('#family-voice audio').first();
+ await remote.waitFor({state:'detached',timeout:8000});
+ const quiet=await packets(a);
+ await wait(800);
+ assert((await packets(a))<=quiet+3,'Muted mic still sending audio');
+ await a.getByRole('button',{name:/^unmute voice_bravo$/i}).click();
+ await remote.waitFor({state:'attached',timeout:8000});
+ assert.equal(await remote.evaluate(el=>el.muted),false);
+ const resumed=await packets(a);
+ await wait(1200);
+ assert((await packets(a))>resumed,'Unmuting did not restore audio');
  assert.equal(await b.getByText('Mic on',{exact:true}).isVisible(),true);
  await a.getByRole('button',{name:'Mute Mic',exact:true}).click();
  await a.getByText('Mic muted',{exact:true}).waitFor();
