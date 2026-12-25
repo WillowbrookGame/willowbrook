@@ -4,6 +4,7 @@ const AVATARS = preload("res://game/avatars/catalog.gd")
 const FIT = preload("res://game/hud_fit.gd")
 const SFX = preload("res://game/paintball_audio.gd")
 const PROP := preload("res://game/arena_marker.gd")
+const INPUT_INTERVAL_MS := 55
 const COLORS := [Color("#4ce9fc"),Color("#ff7886"),Color("#9cff6b"),Color("#ffbc52")]
 var host: Node3D
 var session: Node
@@ -20,6 +21,9 @@ var leave_button: Button
 var action_button: Button
 var match_phase := ""
 var owner_pose: Dictionary = {}
+var _owner_ticks := 0
+var _owner_interval := 0.0
+var _owner_steps_left := 0
 var _epoch := ""
 var _last_eid := 0
 var _round := -1
@@ -313,7 +317,7 @@ func tick(dt: float) -> void:
 		if valid and _send("next"):return
 		if is_instance_valid(action_button):action_button.disabled=false
 	if session.admitted and t>=_next and _pending.is_empty():
-		_next=t+(55 if is_playing() else 180)
+		_next=t+(INPUT_INTERVAL_MS if is_playing() else 180)
 		if is_playing():_send("input",_frame())
 		else:_send("view")
 	var blend:=1.-exp(-18.*maxf(0.,dt))
@@ -324,7 +328,14 @@ func tick(dt: float) -> void:
 	if not owner_pose.is_empty():
 		var p: CharacterBody3D=host.player
 		var target:=_vec(owner_pose.position)
-		p.position=target if p.position.distance_to(target)>3.5 else p.position.lerp(target,blend)
+		# Move evenly between confirmed positions. Hold if the next reply is late.
+		_owner_ticks+=1
+		if _owner_steps_left>1 and p.position.distance_to(target)<=3.5:
+			p.position=p.position.lerp(target,1.0/_owner_steps_left)
+			_owner_steps_left-=1
+		else:
+			p.position=target
+			_owner_steps_left=0
 	for actor: Dictionary in _actors.values():
 		var n: Node3D=actor.node
 		var body: CharacterBody3D=actor.body
@@ -368,6 +379,14 @@ func _apply_view(v: Dictionary) -> void:
 	for row: Dictionary in v.players:
 		_aliases[row.slot]=String(row.get("alias",row.slot))
 		if row.slot==v.selfSlot:
+			# One in-flight request can span several rendered frames on a tablet.
+			# Smooth the observed spacing in physics ticks, bounded to 150 ms.
+			var hz:=Engine.physics_ticks_per_second
+			var minimum:=ceili(INPUT_INTERVAL_MS*hz/1000.0)
+			var ticks:=clampi(_owner_ticks,minimum,ceili(0.15*hz))
+			_owner_interval=float(minimum) if new_round else lerpf(_owner_interval,float(ticks),0.4)
+			_owner_steps_left=roundi(_owner_interval)
+			_owner_ticks=0
 			if new_round and _round > 0:
 				host.player.position=_vec(row.position)
 				host._reset_arena_round_view(host.player.position)

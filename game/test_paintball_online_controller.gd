@@ -62,6 +62,36 @@ func _run() -> void:
 	session.paintball_packet.emit({"type":"paintballMatch", "action":"view", "epoch":epoch, "ok":true, "view":state})
 	if not _require(arena.hitmarker.visible and arena.visor_splat.visible and arena.visor_splat.remaining > 1.5, "Online paint tag events did not trigger hitmarker and visor paint splat"):
 		return
+	# Four physics ticks per regular reply at 60 Hz. A duplicate event window
+	# must not replay the hit while the camera follows the new owner pose.
+	arena.hitmarker.hide()
+	online._next = Time.get_ticks_msec() + 1000
+	for sample in [1, 2]:
+		state.players[0].position = [sample * 0.4, 0, 7]
+		session.paintball_packet.emit({"type":"paintballMatch", "action":"input", "epoch":epoch, "ok":true, "view":state})
+		for step in 4:
+			var previous: Vector3 = arena.player.position
+			online.tick(1.0 / 60.0)
+			if not _require((arena.player.position - previous).is_equal_approx(Vector3(0.1, 0, 0)), "Uneven owner movement between equally spaced replies"):
+				return
+	online.tick(1.0 / 60.0)
+	if not _require(arena.player.position.is_equal_approx(Vector3(0.8, 0, 7)) and not arena.hitmarker.visible, "Late reply must hold the last pose without replaying hits"):
+		return
+	# A tablet can take twice as long to receive the next pose. Once
+	# settled, the view should keep moving even on the eighth tick.
+	for sample in 6:
+		state.players[0].position = [0.8 + (sample + 1) * 0.4, 0, 7]
+		session.paintball_packet.emit({"type":"paintballMatch", "action":"input", "epoch":epoch, "ok":true, "view":state})
+		for step in 8:
+			var before: Vector3 = arena.player.position
+			online.tick(1.0 / 60.0)
+			if sample == 5 and not _require((arena.player.position - before).is_equal_approx(Vector3(0.05, 0, 0)), "Owner motion stopped early at tablet reply cadence"):
+				return
+	state.players[0].position = [0, 0, -7]
+	session.paintball_packet.emit({"type":"paintballMatch", "action":"view", "epoch":epoch, "ok":true, "view":state})
+	online.tick(1.0 / 60.0)
+	if not _require(arena.player.position == Vector3(0, 0, -7), "Large corrections must still snap"):
+		return
 	state.events = []
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_LEFT
