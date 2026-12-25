@@ -1,0 +1,30 @@
+extends Node
+# Disposable Web export only. Autoload as NurseryProbe. Use ?trial=base,
+# ?trial=warm or ?trial=simple. The simplified material is a cost probe only.
+var warm: Node3D
+var trial: String
+var measured := false
+
+func _ready() -> void:
+	trial = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('trial')",true))
+	if trial=="warm":
+		JavaScriptBridge.eval("window.warming=true",true)
+		while get_tree().current_scene==null: await get_tree().process_frame
+		warm=preload("res://game/nursery/art/little-nursery.glb").instantiate()
+		get_tree().current_scene.add_child(warm)
+		warm.position=Vector3(-23,.17,48.15)
+		JavaScriptBridge.eval("window.warmed=performance.now()",true)
+
+func _process(_dt: float) -> void:
+	var town:=get_tree().current_scene
+	if measured or town==null: return
+	var art:=town.get_node_or_null("NurseryPotting/LittleNurseryBlender")
+	if art==null:return
+	measured=true
+	if warm: warm.queue_free()
+	var meshes:=art.find_children("*","MeshInstance3D",true,false)
+	if trial=="simple":
+		var mat:=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		for part in meshes: part.material_override=mat
+	JavaScriptBridge.eval("window.nurseryAt=performance.now();window.meshes="+str(meshes.size()),true)
