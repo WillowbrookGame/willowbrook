@@ -23,6 +23,8 @@ jobs:
           export WILLOWBROOK_WEB_EXPORT="$(mktemp -d "${RUNNER_TEMP}/willowbrook-web.XXXXXX")"
           chmod 0755 "$WILLOWBROOK_WEB_EXPORT"
           printf '%s\n' 'Willowbrook Docker smoke fixture' > "$WILLOWBROOK_WEB_EXPORT/index.html"
+          printf '%s\n' 'fixture engine' > "$WILLOWBROOK_WEB_EXPORT/index.wasm"
+          printf '%s\n' 'fixture pack' > "$WILLOWBROOK_WEB_EXPORT/index.pck"
           printf 'WILLOWBROOK_WEB_EXPORT=%s\n' "$WILLOWBROOK_WEB_EXPORT" >> "$GITHUB_ENV"
 
       - name: Build and provision the default Compose image
@@ -36,6 +38,9 @@ jobs:
           docker compose up -d --no-build --wait --wait-timeout 90 willowbrook
           test "$(curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:24863/health)" = '{"ok":true,"scope":"loopback"}'
           test "$(curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:24863/)" = 'Willowbrook Docker smoke fixture'
+
+      - name: Verify game-cache validators through a header-filtering nginx edge
+        run: bash deploy/test-nginx-game-cache.sh
 
       - name: Show container logs on failure
         if: failure() && env.WILLOWBROOK_WEB_EXPORT != ''
