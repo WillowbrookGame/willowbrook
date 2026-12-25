@@ -33,7 +33,8 @@ try{
  await stop();
  server=await startLocalServer({...opt,enableHideSeek:true});
  const anon=await connect();anon.send({type:'hideSeek',action:'join'});assert.match((await anon.get(m=>m.type==='denied')).error,/Sign in/);
- const a=await connect(users[0]),b=await connect(users[1]),c=await connect(users[2]);
+ // Serve the bystander first so the hider's public row is cached before the seeker's view.
+ const c=await connect(users[2]),a=await connect(users[0]),b=await connect(users[1]);
  assert(a.welcome.hideSeekEnabled&&b.welcome.hideSeekEnabled);
  await c.move('beach',0,3);assert(!(await c.act('join')).ok);
  await c.move('private',0,3);assert(!(await c.act('join')).ok);
@@ -50,12 +51,17 @@ try{
  assert.equal(b.count('hideSeekInvite'),1);assert.equal(c.count('hideSeekInvite'),1);
  const d=await connect(users[3]);const di=await d.get(m=>m.type==='hideSeekInvite');
  assert.equal(di.id,bi.id);
+ await c.move('town',0,5);
 
  assert(!(await b.act('start')).ok);assert.equal((await a.act('start')).state.role,'seeker');
  assert.equal((await d.get(m=>m.type==='hideSeekInviteClosed')).id,di.id);
  assert(!(await a.act('tag')).ok);
  const hidden=await a.get(m=>m.type==='world'&&m.hideSeek?.phase==='hide');
  assert(!hidden.players.some(p=>p.alias===users[1].username));
+ assert(hidden.players.some(p=>p.id===c.welcome.id));
+ const bystander=await c.get(m=>m.type==='world'&&m.zone==='town',c.mark());
+ assert(bystander.players.some(p=>p.id===b.welcome.id));
+ assert.equal(bystander.presence.find(p=>p.alias===users[1].username).place,'In town');
  assert.equal(hidden.presence.find(p=>p.alias===users[1].username).place,'Hide and Seek');
  assert.deepEqual(Object.keys(hidden.hideSeek).sort(),['found','host','memberCount','phase','remaining','remainingMs','result','role'].sort());
  async function enter(p,zone){const g=geometry[zone];await p.move('town',g.door.x,g.door.z);return p.move(zone,g.spawn.x,g.spawn.z);}
