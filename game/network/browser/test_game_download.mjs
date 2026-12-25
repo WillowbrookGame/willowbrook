@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile,rename} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {startLocalServer} from './server.mjs';
@@ -27,6 +27,23 @@ try{
   assert.equal(plain.headers.get('content-encoding'),null);
   assert.equal(Number(plain.headers.get('content-length')),data.length);
   assert.deepEqual(Buffer.from(await plain.arrayBuffer()),data);
+  // A newly extracted release changes inode and timestamps even for identical bytes.
+  async function install(bytes,previousTag){
+   await writeFile(file+'.next',bytes);
+   await rename(file+'.next',file);
+   return fetch(url,{headers:{'if-none-match':previousTag}});
+  }
+  const unchanged=await install(data,tag);
+  console.log(name,'same bytes, new generation',unchanged.status);
+  assert.equal(unchanged.status,304);
+  assert.equal((await unchanged.arrayBuffer()).byteLength,0);
+  const changed=await install(Buffer.alloc(data.length,43),tag);
+  assert.equal(changed.status,200);
+  assert.deepEqual(Buffer.from(await changed.arrayBuffer()),Buffer.alloc(data.length,43));
+  const rollback=await install(data,changed.headers.get('etag'));
+  assert.equal(rollback.status,200);
+  assert.equal(rollback.headers.get('etag'),tag);
+  assert.deepEqual(Buffer.from(await rollback.arrayBuffer()),data);
   await writeFile(file,'new release');
   const next=await fetch(url,{headers:{'if-none-match':tag}});
   assert.equal(next.status,200);

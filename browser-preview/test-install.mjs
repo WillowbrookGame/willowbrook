@@ -2,7 +2,7 @@
 // node browser-preview/test-install.mjs WEB_ROOT PLAYWRIGHT_INDEX CHROMIUM_EXE
 import assert from 'node:assert/strict';
 import {channel} from 'node:diagnostics_channel';
-import {mkdtemp,rm,writeFile,copyFile} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile,copyFile,rename} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
@@ -60,16 +60,22 @@ try{
   await navigator.serviceWorker.ready;
  });
  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
- for(const version of ['first','second release','first']){
+ for(const [version,status] of [['first',200],['second release',304],['first',304]]){
+  results.length=0;
+  await writeFile(join(site,'engine.next'),'unchanged engine');
+  await rename(join(site,'engine.next'),join(site,'index.wasm'));
+  assert.equal(await page.evaluate(async()=> (await fetch('/index.wasm')).text()),'unchanged engine');
+  await page.waitForFunction(async()=>!!(await caches.match('/index.wasm')));
   await writeFile(join(site,'index.pck'),version);
   assert.equal(await page.evaluate(async()=> (await fetch('/index.pck')).text()),version);
   const read=()=>page.evaluate(async()=> (await caches.match('/index.pck'))?.text());
   const until=Date.now()+5000;
   while(await read()!==version && Date.now()<until)await page.waitForTimeout(50);
   assert.equal(await read(),version);
+  assert.deepEqual(results,[['/index.wasm',status],['/index.pck',200]]);
  }
  await page.evaluate(()=>Promise.all(['/api/family-desk/state','/family-voice.js','/index.pck?other'].map(path=>fetch(path))));
- assert.deepEqual(await stored(),['/index.pck']);
+ assert.deepEqual(await stored(),['/index.pck','/index.wasm']);
  console.log('PASS installability, cold downloads, two 304s, separate hosts, upgrade and rollback');
 }finally{
  responses.unsubscribe(capture);

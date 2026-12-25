@@ -29,7 +29,7 @@ import {createPreviewPets} from './pet_progress_preview.mjs';
 import {createServer} from 'node:http';
 import {pipeline} from 'node:stream/promises';
 import {createGzip} from 'node:zlib';
-import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve,join,extname,sep} from 'node:path';
 import {realpath,stat,readFile} from 'node:fs/promises';
@@ -102,7 +102,7 @@ function cleanPose(m,homes=null){
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,port=24862,origins=[],webRoot=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
+export async function startLocalServer({source,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -116,6 +116,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const [{createUpstreamHockey},{createHoopsService},{arcadeCabinet,arcadeExterior}]=await Promise.all([load('upstream-hockey-service.mjs'),load('hoops-service.mjs'),load('public/arcade-cabinets.js')]);
  const invite=randomBytes(6).toString('hex').toUpperCase(), peers=new Map();
  let next=0;
+ const gameTags=new Map();
  const site=webRoot?await realpath(webRoot):null;
  if(site&&(!(await stat(site)).isDirectory()||pathsOverlap(site,runtime.root)))throw new Error('Web root must be a separate static export directory.');
  if(chatEnabled===true&&!accountsDir)throw Error('Family chat requires preapproved preview accounts.');
@@ -186,7 +187,23 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    const info=await stat(filename);
    if(!info.isFile()){fail();return;}
    if(path==='/index.wasm'||path==='/index.pck'){
-    await serveGameFile(req,res,filename,info,MIME[extname(path)]);
+    // Managed generations are immutable and verified before boot. For loose
+    // exports share one streaming hash per file revision across concurrent GETs.
+    let hash=gameDigests?.get(path);
+    if(!hash){
+     const key=[filename,info.size,info.mtimeMs,info.ctimeMs,info.ino].join('|');
+     let entry=gameTags.get(path);
+     if(entry?.key!==key){
+      entry={key,promise:gameDigest(filename)};
+      gameTags.set(path,entry);
+     }
+     try{hash=await entry.promise;}
+     catch(error){
+      if(gameTags.get(path)===entry)gameTags.delete(path);
+      throw error;
+     }
+    }
+    await serveGameFile(req,res,filename,info,MIME[extname(path)],hash);
     return;
    }
    res.writeHead(200,{'content-type':MIME[extname(filename).toLowerCase()]||'application/octet-stream','content-length':info.size,'x-content-type-options':'nosniff','cache-control':'no-store'});
@@ -801,8 +818,13 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
 }
 
 // Only public Godot binaries can be reused. Always revalidate after a deploy or rollback.
-async function serveGameFile(req,res,filename,info,type){
- const tag='W/"'+[info.size,info.mtimeMs,info.ctimeMs,info.ino].join('-')+'"';
+async function gameDigest(filename){
+ const hash=createHash('sha256');
+ for await(const chunk of createReadStream(filename))hash.update(chunk);
+ return hash.digest('hex');
+}
+async function serveGameFile(req,res,filename,info,type,hash){
+ const tag='W/"sha256-'+hash+'"';
  const headers={'cache-control':'private, no-cache',etag:tag,vary:'Accept-Encoding'};
  if(req.headers['if-none-match']?.split(',').some(value=>value.trim()===tag)){
   res.writeHead(304,headers).end();
