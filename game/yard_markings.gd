@@ -7,6 +7,17 @@ const MINT := Color("#36e0c5")
 const CREAM := Color("#fffcdf")
 var surface := SurfaceTool.new()
 
+# Keep the first shot on the shader variant already drawn by BayPaint.
+# On Web, a different set of material flags can block a frame while linking.
+static func paint_material(tint := Color.WHITE) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = tint
+	return material
+
 func _triangle(a: Vector3, b: Vector3, c: Vector3, ink: Color) -> void:
 	surface.set_color(ink)
 	surface.add_vertex(a)
@@ -74,14 +85,9 @@ func paint(parent: Node3D) -> void:
 			for i in 3:
 				var p := normal*(10.35 + i*0.88) + floor_at
 				_band(p, p+edge*0.6+normal*0.4, normal*0.30, CREAM if i==1 else team)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var paintwork := MeshInstance3D.new()
 	paintwork.name = "BayPaint"
 	paintwork.mesh = surface.commit()
-	paintwork.material_override = material
+	paintwork.material_override = paint_material()
 	paintwork.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(paintwork)
