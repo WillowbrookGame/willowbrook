@@ -369,7 +369,15 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(++p.messages>90){ws.close(1008,'Too many messages');return;}
    let m;try{m=JSON.parse(data.toString());}catch{return;}
    if(!m||typeof m!=='object'||Array.isArray(m))return;
-   if(p.signingIn)return;
+   if(p.signingIn){
+    // Keep the throttle reservation until scrypt completes, even after
+    // cancellation. The callback must never commit a session for this socket.
+    if(m.type==='logout'){
+     p.signingIn.cancelled=true;
+     ws.close(1000,'Signed out');
+    }
+    return;
+   }
    if(!admitted(p)){
     if(accounts){
      const deny=error=>{send(ws,{type:'denied',error});ws.close(1008,'Sign-in required');};
@@ -380,12 +388,13 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      if(m.type==='login'&&accounts.loginAsync){
       // Reserve a throttle slot even if the connection disappears mid-check.
       pendingAuth++;
-      p.signingIn=true;
-      const connected=()=>ws.readyState===1&&peers.has(ws)&&!updates?.maintenance;
+      const attempt={cancelled:false};
+      p.signingIn=attempt;
+      const connected=()=>!attempt.cancelled&&ws.readyState===1&&peers.has(ws)&&!updates?.maintenance;
       accounts.loginAsync(m,connected).then(result=>{
        if(connected())complete(result,Date.now());
        else if(result.error)failedAuth.push(Date.now());
-      }).catch(unavailable).finally(()=>{pendingAuth--;p.signingIn=false;});
+      }).catch(unavailable).finally(()=>{pendingAuth--;p.signingIn=null;});
       return;
      }
      let result;

@@ -114,8 +114,13 @@ export function createFamilyDesk({accounts,accountFile,makeStore,characters,cloc
   before.familyDesk=draft.familyDesk;before.sessions=draft.sessions;before.nextProfile=draft.nextProfile;
   if(Object.hasOwn(draft,'familyChatPolicy'))before.familyChatPolicy=draft.familyChatPolicy;
   for(const [k,next] of Object.entries(draft.profiles)){
-   if(Object.hasOwn(before.profiles,k))Object.assign(before.profiles[k],next);
-   else put(before.profiles,k,next);
+   if(Object.hasOwn(before.profiles,k)){
+    // Only a committed revocation invalidates in-flight password checks.
+    const current=before.profiles[k];
+    if(next.disabled||next.mustChangePassword||next.hash!==current.hash||next.salt!==current.salt)
+     accounts.revokePendingLogins?.(current);
+    Object.assign(current,next);
+   }else put(before.profiles,k,next);
   }
   return result;
  }

@@ -275,6 +275,10 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  }
  // Only browser password verification is asynchronous. Resume and
  // existing store consumers retain a synchronous API.
+ // Revocation must survive a disable/enable cycle during one scrypt call.
+ // These markers belong to live profile objects and never enter the save.
+ const revocations=new WeakMap();
+ function revokePendingLogins(profile){revocations.set(profile,Symbol());}
  async function loginAsync(m,canCommit){
   if(m?.type!=='login'||typeof canCommit!=='function')return {error:'Invalid sign in'};
   return auth(m,canCommit);
@@ -294,10 +298,13 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
    const salt=p?.salt,encoded=p?.hash,hash=encoded&&Buffer.from(encoded,'hex');
    const invalid={error:'Username or password is incorrect'};
    if(!hash||hash.length!==64)return invalid;
+   const marker=revocations.get(p);
+   const allowed=!p.disabled&&!p.mustChangePassword;
    return new Promise((resolve,reject)=>{
     scrypt(password,salt,64,(error,key)=>error?reject(error):resolve(key));
    }).then(key=>{
-    if(!timingSafeEqual(hash,key)||state.profiles[user]!==p||p.salt!==salt||
+    if(!timingSafeEqual(hash,key)||!allowed||revocations.get(p)!==marker||
+       state.profiles[user]!==p||p.salt!==salt||
        p.hash!==encoded||p.disabled||p.mustChangePassword||!canCommit())return invalid;
     return issueSession();
    });
@@ -317,6 +324,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(typeof username!=='string'||typeof password!=='string'||password.length<6||password.length>100)return {error:'Use a username and a password of 6-100 characters'};
   const name=username.trim().toLowerCase(),p=Object.hasOwn(state.profiles,name)?state.profiles[name]:null;
   if(!p)return {error:'Profile not found'};
+  revokePendingLogins(p);
   const salt=randomBytes(16).toString('hex');p.salt=salt;p.hash=scryptSync(password,salt,64).toString('hex');p.mustChangePassword=true;
   for(const [key,entry]of Object.entries(state.sessions||{}))if(entry.id===p.id)delete state.sessions[key];
   save();return {profileId:p.id};
@@ -334,6 +342,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
  function setPlayerEnabled(username,enabled){
   if(typeof username!=='string'||typeof enabled!=='boolean')return {error:'Choose a player and enabled state'};
   const name=username.trim().toLowerCase(),p=Object.hasOwn(state.profiles,name)?state.profiles[name]:null;if(!p)return {error:'Profile not found'};
+  if(!enabled)revokePendingLogins(p);
   p.disabled=!enabled;if(!enabled)for(const [key,entry]of Object.entries(state.sessions||{}))if(entry.id===p.id)delete state.sessions[key];save();return {profileId:p.id};
  }
  function changePassword(session,currentPassword,newPassword){
@@ -345,7 +354,16 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   resetPassword(p.username,newPassword);p.mustChangePassword=false;save();return auth({type:'login',username:p.username,password:newPassword});
  }
  function backup(){const copy=structuredClone(state);copy.sessions={};return copy;}
- function logout(session){delete state.sessions[createHash('sha256').update(String(session)).digest('hex')];save();}
+ function logout(session){
+  const key=createHash('sha256').update(String(session)).digest('hex');
+  const lease=state.sessions[key];
+  if(lease){
+   const profile=Object.values(state.profiles).find(p=>p.id===lease.id);
+   if(profile)revokePendingLogins(profile);
+   delete state.sessions[key];
+  }
+  save();
+ }
  function tendGarden(p,position,now=Date.now()){
   if(!p||state.profiles[p.username]!==p)return 'Join the town first';
   const original=p;p=draftProgress(p,["starter"]);
@@ -693,7 +711,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   }
   else return 'Unknown action';if(receipt)p.furnitureReceipts.push({requestId:m.requestId,payload:receipt.payload});save();return null;
  }
- return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,writeState,auth,loginAsync,logout,tendGarden,yardUpgrade,setHomePaint,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
+ return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,writeState,auth,loginAsync,revokePendingLogins,logout,tendGarden,yardUpgrade,setHomePaint,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
 }
 
 
