@@ -1,3 +1,6 @@
+// With --writers=N, send the same burst to all Town players. N changes
+// require durable saves, the rest sync the identical empty state (control).
+// Example: 12 6 --paintball /absolute/godot /absolute/project --writers=8
 import assert from 'node:assert/strict';
 import {execFileSync,fork} from 'node:child_process';
 import {readFileSync} from 'node:fs';
@@ -55,17 +58,22 @@ if(process.argv[2]==='--internal-child'){
    const used=process.cpuUsage(cpu),elapsed=performance.now()-start;
    const worker=workerStats();
    process.send({...(worker&&workerStart?{paintballCpuPercent:100000*(worker.cpuSecs-workerStart.cpuSecs)/elapsed,paintballRssMiB:worker.rssMiB}:{}),cpuPercent:(used.user+used.system)/10/elapsed,rssMiB:process.memoryUsage().rss/1048576,
-    loopP95ms:jitter.percentile(95)/1e6,loopP99ms:jitter.percentile(99)/1e6});
+    loopMaxMs:jitter.max/1e6,loopP95ms:jitter.percentile(95)/1e6,loopP99ms:jitter.percentile(99)/1e6});
   }
  });
  process.send({port:server.address.port});
 }else{
  const count=Number(process.argv[2]??16),seconds=Number(process.argv[3]??20);
+ const flag=process.argv.at(-1);
+ const burst=/^--writers=\d+$/.test(flag);
+ const writers=burst?Number(process.argv.pop().split('=')[1]):1;
  const mixed=process.argv[4]==='--paintball';
  const paintballWorker=mixed?{exe:process.argv[5],project:process.argv[6]}:null;
  if(!Number.isSafeInteger(count)||count<(mixed?3:2)||count>64||!Number.isSafeInteger(seconds)||seconds<5||seconds>180||
     (mixed?(process.argv.length!==7||!isAbsolute(paintballWorker.exe)||!isAbsolute(paintballWorker.project)):process.argv.length>4))
   throw Error('Usage: node benchmark_world_preview.mjs [players 2–64] [seconds 5–180] [--paintball /absolute/godot /absolute/project]');
+ const arena=mixed?(burst?4:2):0;
+ if(writers>count-arena||count-arena<1)throw Error('Need at least one Town player and enough for all writers');
  const base=await realpath(tmpdir()),dir=await mkdtemp(join(base,'willowbrook-world-benchmark-'));
  assert.equal(dirname(await realpath(dir)),base);
  const child=fork(fileURLToPath(import.meta.url),['--internal-child'],{stdio:['ignore','inherit','inherit','ipc']});
@@ -109,10 +117,10 @@ if(process.argv[2]==='--internal-child'){
    extra.once('error',fail);
   });
   assert.equal(full,503);
-  const activeMatch=new Map();
+  const activeMatch=new Map(),inputGaps=[];
   let paintballFrames=0,sequence=0;
   if(mixed){
-   const racers=sockets.slice(-2);
+   const racers=sockets.slice(-arena);
    for(const ws of racers){
     let joined=false,lastError='';
     for(let i=0;i<45&&!joined;i++){
@@ -130,17 +138,25 @@ if(process.argv[2]==='--internal-child'){
     const ready=expect(ws,m=>m.type==='paintballMatch'&&m.action==='ready'&&m.ok);
     send(ws,{type:'paintballMatch',action:'ready',epoch:entry.epoch});await ready;
     activeMatch.set(ws,entry.epoch);
-    ws.on('message',raw=>{const m=JSON.parse(raw);if(m.type==='paintballMatch'&&m.action==='input'&&m.ok&&m.view)paintballFrames++;});
+    ws.on('message',raw=>{const m=JSON.parse(raw);if(m.type==='paintballMatch'&&m.action==='input'&&m.ok&&m.view){
+      const now=performance.now();
+      if(ws===racers[0]&&ws.lastInput)inputGaps.push(now-ws.lastInput);
+      ws.lastInput=now;
+      paintballFrames++;
+     }});
    }
   }
   const expectedTown=count-activeMatch.size-1;
   let start=performance.now(),frames=0,bytes=0,last=null,saveAt,reportedSave=false;
-  const gaps=[];
+  const gaps=[],saveGaps=[];
   function observe(raw){
    const m=JSON.parse(raw);
    if(m.type!=='world'||m.zone!=='town'||m.players.length!==expectedTown)return;
    const now=performance.now();frames++;bytes+=raw.length;
-   if(last!==null)gaps.push(now-last);
+   if(last!==null){
+    gaps.push(now-last);
+    if(saveAt&&now>=saveAt&&last<saveAt+500)saveGaps.push(now-last);
+   }
    last=now;
   }
   sockets[0].on('message',observe);
@@ -161,19 +177,24 @@ if(process.argv[2]==='--internal-child'){
   }
   const gathered=expect(sockets[0],m=>m.type==='world'&&m.zone==='town'&&m.players.length===expectedTown);
   ticker=setInterval(tick,100);await gathered;
-  start=performance.now();frames=0;bytes=0;last=null;gaps.length=0;child.send('start');
+  start=performance.now();frames=0;bytes=0;last=null;gaps.length=0;inputGaps.length=0;child.send('start');
   await wait(Math.floor(seconds*500));
-  const saved=expect(sockets[0],m=>m.type==='progress'&&m.action==='skateQuest');
+  const town=sockets.slice(0,burst?count-arena:1);
+  const saved=town.map(ws=>expect(ws,m=>m.type==='progress'&&m.action==='skateQuest'));
   saveAt=performance.now();
-  send(sockets[0],{type:'progress',action:'skateQuest',operation:'sync',epoch:0,skate:{...EMPTY_SKATE,started:true}});
-  const result=await saved;reportedSave=result.ok===true;
+  town.forEach((ws,i)=>send(ws,{type:'progress',action:'skateQuest',operation:'sync',epoch:0,skate:{...EMPTY_SKATE,started:i<writers}}));
+  reportedSave=(await Promise.all(saved)).every(result=>result.ok===true);
   const saveAckMs=+(performance.now()-saveAt).toFixed(2);
   await wait(Math.floor(seconds*500));
   const sampled=childReady();child.send('sample');const server=await sampled;
   const elapsed=(performance.now()-start)/1000;
   assert.ok(reportedSave&&frames>=seconds*3,'Save acknowledgment or snapshot check failed');
   if(mixed)assert.ok(paintballFrames>=seconds*3,'Not enough Paintball input frames were acknowledged');
-  console.log(JSON.stringify({count,paintballPlayers:activeMatch.size,paintballFrames,elapsedSec:+elapsed.toFixed(2),snapshotCount:frames,
+  const disk=readFileSync(join(dir,'preview-accounts-v1.json'));
+  const {profiles}=JSON.parse(disk);
+  for(let i=0;i<town.length;i++)assert.equal(profiles[user(i)].skateQuest?.progress.started??false,i<writers);
+  console.log(JSON.stringify({count,writers,syncRequests:town.length,accountBytes:disk.length,
+   maxGapAroundSaveMs:quantile(saveGaps,1),paintballMaxGapMs:quantile(inputGaps,1),paintballPlayers:activeMatch.size,paintballFrames,elapsedSec:+elapsed.toFixed(2),snapshotCount:frames,
    snapshotMedianMs:quantile(gaps,.5),snapshotP95Ms:quantile(gaps,.95),snapshotP99Ms:quantile(gaps,.99),
    observerBytesPerSecond:Math.round(bytes/elapsed),saveAckMs,...server},null,2));
  }finally{
