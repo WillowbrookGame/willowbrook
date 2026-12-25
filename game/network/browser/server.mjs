@@ -38,6 +38,7 @@ import {createHoopsScores} from './hoops_scores_preview.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
 import {createPreviewFlightGear} from './flight_gear_preview.mjs';
 import {createPreviewVehicles} from './vehicle_purchase_preview.mjs';
+import {sessionAdmission} from './session_admission.mjs';
 import {openPreviewAccounts,validatePreviewDirectory} from './preview_accounts.mjs';
 import {createPreviewJobs} from './job_progress_preview.mjs';
 import {createPreviewHunt} from './scavenger_preview.mjs';
@@ -45,7 +46,7 @@ import {createFamilyChat} from './family_chat_preview.mjs';
 import {createFamilyVoice,voiceConfigFromEnv} from './family_voice.mjs';
 import {requireDeskOptIn,createFamilyDesk,canManagedPlayerChat,globalFamilyChatAllowed} from './family_desk_preview.mjs';
 import {createDeskHttp} from './family_desk_http.mjs';
-import {selectRuntime,sourceArgument,projectRoot,pathsOverlap} from './runtime_source.mjs';
+import {standaloneRoot,selectRuntime,sourceArgument,projectRoot,pathsOverlap} from './runtime_source.mjs';
 
 // Original Willowbrook v0.51 Town clock/weather schedule (UTC milliseconds).
 export function environmentAt(now=Date.now()){
@@ -195,7 +196,8 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  });
  server.once('close',releaseAccountWriter);
  const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
- const admitted=p=>!!p?.profile&&peers.has(p.ws)&&(!accounts||(!p.profile.disabled&&!p.profile.mustChangePassword&&accounts.auth({type:'resume',session:p.session}).profile===p.profile));
+ const sessionValid=accounts&&sessionAdmission(accounts,runtime.root===await realpath(standaloneRoot));
+ const admitted=p=>!!p?.profile&&peers.has(p.ws)&&(!accounts||sessionValid(p));
  const voice=createFamilyVoice({config:accounts?voiceConfig:null,admitted,deskState:desk?()=>accounts.state:null,send:(p,m)=>send(p.ws,m)});
  const hideAreas=enableHideSeek===true&&accounts?
    JSON.parse(await readFile(new URL('./hide_seek_geometry.json',import.meta.url),'utf8')):null;
