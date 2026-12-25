@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: MIT
+import assert from 'node:assert/strict';
+import {makeStore} from './standalone-runtime/world-store.mjs';
+import {sessionAdmission} from './session_admission.mjs';
+const store=makeStore(null);
+store.setSettings({registrationEnabled:true,chatEnabled:false});
+const user={username:'admit_qa',password:'only a disposable test pass'};
+const login=type=>store.auth({type,...user});
+const peer=login('register');
+assert.ok(peer.profile);
+const check=sessionAdmission(store,true),original=sessionAdmission(store,false);
+for(let i=2;i<=16;i++)store.state.profiles['other_'+i]={id:i,username:'other_'+i};
+for(const verify of [original,check]){
+ const start=performance.now(),cpu=process.cpuUsage();
+ let ok=0;
+ for(let i=0;i<500000;i++)if(verify(peer))ok++;
+ const used=process.cpuUsage(cpu);
+ assert.equal(ok,500000);
+ console.log(verify===original?'resume':'indexed',Math.round(performance.now()-start),'ms',used.user+used.system,'CPU us');
+}
+const {profile,session}=peer;
+const lease=Object.values(store.state.sessions)[0];
+lease.until=Date.now()-1;
+assert.equal(check(peer),false);
+lease.until=Date.now()+5000;
+assert(check(peer));
+peer.session='not the same key';
+assert.equal(check(peer),false);
+peer.session=session;
+store.state.profiles[user.username]={...profile};
+assert.equal(check(peer),false);
+store.state.profiles[user.username]=profile;
+assert(check(peer));
+store.logout(session);
+assert.equal(check(peer),false);
+Object.assign(peer,login('login'));
+assert(check(peer));
+store.setPlayerEnabled(user.username,false);
+assert.equal(check(peer),false);
+store.setPlayerEnabled(user.username,true);
+assert.equal(check(peer),false);
+Object.assign(peer,login('login'));
+assert(check(peer));
+store.resetPassword(user.username,'another temporary password');
+assert.equal(check(peer),false);
+console.log('PASS expiry, token change, replaced account, logout, disable, reenable, reset');
