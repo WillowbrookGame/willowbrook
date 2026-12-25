@@ -10,7 +10,7 @@ import {parcelStation,deliveryDestinations,deliveryStop,nurseryStation,nurseryTa
 import {garden,atGarden} from './public/garden.js';
 import {furnitureCatalog,atFurnitureShop,furnitureBounds,furnitureOverlaps} from './public/furniture-catalog.js';
 import {carTiers,carLot,atCarLot,lotParking,validCarSpot} from './public/car-economy.js';
-import {randomInt,randomBytes,scryptSync,timingSafeEqual,createHash} from 'node:crypto';
+import {randomInt,randomBytes,scrypt,scryptSync,timingSafeEqual,createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {plots,activities,questDefinitions} from './public/town-layout.js';
@@ -273,7 +273,13 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   p.stars-=cost;p.ownedCar={...(p.ownedCar||lotParking(p.id)),tier:next};
   p.carReceipts.push({requestId:m.requestId,action:m.action,expectedTier:m.expectedTier});save();return null;
  }
- function auth(m){
+ // Only browser password verification is asynchronous. Resume and
+ // existing store consumers retain a synchronous API.
+ async function loginAsync(m,canCommit){
+  if(m?.type!=='login'||typeof canCommit!=='function')return {error:'Invalid sign in'};
+  return auth(m,canCommit);
+ }
+ function auth(m,canCommit=null){
   if(!m||!['register','login','resume'].includes(m.type))return {error:'Invalid sign in'};
   if(m.type==='register'&&!state.settings.registrationEnabled)return {error:'New profiles are disabled by the town owner'};
   state.sessions ||= {};
@@ -284,9 +290,24 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(!/^[a-z0-9_-]{3,20}$/.test(user)||password.length<6||password.length>100)return {error:'Use a 3-20 character username and a password of 6-100 characters'};
   let p=Object.hasOwn(state.profiles,user)?state.profiles[user]:null;
   if(m.type==='register'){if(p)return {error:'That username is taken'};if(Object.keys(state.profiles).length>=100)return {error:'Profile limit reached'};const salt=randomBytes(16).toString('hex');p={id:state.nextProfile++,username:user,salt,hash:scryptSync(password,salt,64).toString('hex'),color:palette[0],hat:'none',prop:'none'};defaults(p);Object.defineProperty(state.profiles,user,{value:p,writable:true,enumerable:true,configurable:true});}
+  else if(canCommit){
+   const salt=p?.salt,encoded=p?.hash,hash=encoded&&Buffer.from(encoded,'hex');
+   const invalid={error:'Username or password is incorrect'};
+   if(!hash||hash.length!==64)return invalid;
+   return new Promise((resolve,reject)=>{
+    scrypt(password,salt,64,(error,key)=>error?reject(error):resolve(key));
+   }).then(key=>{
+    if(!timingSafeEqual(hash,key)||state.profiles[user]!==p||p.salt!==salt||
+       p.hash!==encoded||p.disabled||p.mustChangePassword||!canCommit())return invalid;
+    return issueSession();
+   });
+  }
   else {const hash=p?.hash&&Buffer.from(p.hash,'hex');if(!hash||hash.length!==64||!timingSafeEqual(hash,scryptSync(password,p.salt,64)))return {error:'Username or password is incorrect'};}
   if(p.disabled)return {error:'This player is disabled. Ask the town owner'};
-  const session=randomBytes(24).toString('hex');for(const [k,v]of Object.entries(state.sessions))if(v.until<Date.now())delete state.sessions[k];state.sessions[digest(session)]={id:p.id,until:Date.now()+7*86400000};save();return {profile:p,session};
+  return issueSession();
+  function issueSession(){
+   const session=randomBytes(24).toString('hex');for(const [k,v]of Object.entries(state.sessions))if(v.until<Date.now())delete state.sessions[k];state.sessions[digest(session)]={id:p.id,until:Date.now()+7*86400000};save();return {profile:p,session};
+  }
  }
  function setSettings(settings){
   if(!settings||typeof settings!=='object'||Array.isArray(settings)||!Object.keys(settings).length||Object.keys(settings).some(k=>!['chatEnabled','registrationEnabled'].includes(k)||typeof settings[k]!=='boolean'))return 'Choose valid boolean settings';
@@ -672,7 +693,7 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   }
   else return 'Unknown action';if(receipt)p.furnitureReceipts.push({requestId:m.requestId,payload:receipt.payload});save();return null;
  }
- return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,writeState,auth,logout,tendGarden,yardUpgrade,setHomePaint,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
+ return {recordHoopsBest,hoopsLeaderboard,scavenger,scavengerLeaderboard,state,save,writeState,auth,loginAsync,logout,tendGarden,yardUpgrade,setHomePaint,carShop,furnitureOrder,furnitureSell,furniturePickup,action,activity,work,workTask,starterTask,takeClass,bank,bankStatus,entry,job,quest,petCare,setSettings,resetPassword,createApprovedAccount,setPlayerEnabled,changePassword,backup};
 }
 
 
