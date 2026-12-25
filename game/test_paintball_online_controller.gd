@@ -62,7 +62,95 @@ func _run() -> void:
 	session.paintball_packet.emit({"type":"paintballMatch", "action":"view", "epoch":epoch, "ok":true, "view":state})
 	if not _require(arena.hitmarker.visible and arena.visor_splat.visible and arena.visor_splat.remaining > 1.5, "Online paint tag events did not trigger hitmarker and visor paint splat"):
 		return
+	# Four physics ticks per regular reply at 60 Hz. A duplicate event window
+	# must not replay the hit while the camera follows the new owner pose.
+	arena.hitmarker.hide()
+	online._next = Time.get_ticks_msec() + 1000
+	for sample in [1, 2]:
+		state.players[0].position = [sample * 0.4, 0, 7]
+		session.paintball_packet.emit({"type":"paintballMatch", "action":"input", "epoch":epoch, "ok":true, "view":state})
+		for step in 4:
+			var previous: Vector3 = arena.player.position
+			online.tick(1.0 / 60.0)
+			if not _require((arena.player.position - previous).is_equal_approx(Vector3(0.1, 0, 0)), "Uneven owner movement between equally spaced replies"):
+				return
+	online.tick(1.0 / 60.0)
+	if not _require(arena.player.position.is_equal_approx(Vector3(0.8, 0, 7)) and not arena.hitmarker.visible, "Late reply must hold the last pose without replaying hits"):
+		return
+	# A tablet can take twice as long to receive the next pose. Once
+	# settled, the view should keep moving even on the eighth tick.
+	for sample in 6:
+		state.players[0].position = [0.8 + (sample + 1) * 0.4, 0, 7]
+		session.paintball_packet.emit({"type":"paintballMatch", "action":"input", "epoch":epoch, "ok":true, "view":state})
+		for step in 8:
+			var before: Vector3 = arena.player.position
+			online.tick(1.0 / 60.0)
+			if sample == 5 and not _require((arena.player.position - before).is_equal_approx(Vector3(0.05, 0, 0)), "Owner motion stopped early at tablet reply cadence"):
+				return
+	state.players[0].position = [0, 0, -7]
+	session.paintball_packet.emit({"type":"paintballMatch", "action":"view", "epoch":epoch, "ok":true, "view":state})
+	online.tick(1.0 / 60.0)
+	if not _require(arena.player.position == Vector3(0, 0, -7), "Large corrections must still snap"):
+		return
 	state.events = []
+	# A sent input gets the worker's pre-step pose. Direction changes should
+	# be visible immediately, even if the next packet is still pending.
+	var start: Vector3 = arena.yard.match_spawns[0]
+	var player: CharacterBody3D = arena.player
+	player.position = start
+	arena.look_yaw = 0.0
+	state.players[0].position = [start.x, start.y, start.z]
+	var reply := {"type":"paintballMatch", "action":"input", "epoch":epoch, "ok":true, "view":state}
+	session.paintball_packet.emit(reply)
+	player.touch_motion = Vector2.RIGHT
+	online._next = 0
+	online.tick(1.0 / 60.0)
+	var x: float = player.position.x
+	var sent_count := session.requests.size()
+	player.touch_motion = Vector2.LEFT
+	online.tick(1.0 / 60.0)
+	if not _require(x > start.x and player.position.x < x and session.requests.size() == sent_count and session.requests.back().frame.x == 1.0, "Local turn must not wait for a second reply or send an extra input"):
+		return
+	session.paintball_packet.emit(reply)
+	for step in 12:
+		online.tick(1.0 / 60.0)
+		if not _require(player.position.distance_to(start) <= 0.991, "Preview exceeded its movement bound"):
+			return
+	var furthest := player.position.distance_to(start)
+	online.tick(1.0 / 60.0)
+	if not _require(player.position.distance_to(start) < furthest and player.position != start, "Stale movement should ease back"):
+		return
+	for step in 9:
+		online.tick(1.0 / 60.0)
+	if not _require(player.position.is_equal_approx(start) and state.players[0].position == [start.x, start.y, start.z], "Stale input must return to the unchanged server position"):
+		return
+	state.countdownMs = 1000
+	session.paintball_packet.emit(reply)
+	online.tick(1.0 / 60.0)
+	if not _require(player.position == start, "No local movement during countdown"):
+		return
+	state.countdownMs = 0
+	state.players[0].grounded = false
+	session.paintball_packet.emit(reply)
+	online.tick(1.0 / 60.0)
+	if not _require(player.position == start, "Airborne motion belongs to the worker"):
+		return
+	state.players[0].grounded = true
+	var cover := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.1, 2, 2)
+	collider.shape = box
+	cover.add_child(collider)
+	cover.position = start + Vector3(-0.4, 0.9, 0)
+	arena.add_child(cover)
+	session.paintball_packet.emit(reply)
+	online.tick(1.0 / 60.0)
+	if not _require(player.position == start, "Preview must not cross nearby cover"):
+		return
+	cover.queue_free()
+	player.touch_motion = Vector2.ZERO
+	session.paintball_packet.emit(reply)
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_LEFT
 	mouse.pressed = true

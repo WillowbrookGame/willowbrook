@@ -4,6 +4,9 @@ const AVATARS = preload("res://game/avatars/catalog.gd")
 const FIT = preload("res://game/hud_fit.gd")
 const SFX = preload("res://game/paintball_audio.gd")
 const PROP := preload("res://game/arena_marker.gd")
+const INPUT_INTERVAL_MS := 55
+const PREVIEW_SECONDS := 0.18
+const STALE_POSE_MS := 200
 const COLORS := [Color("#4ce9fc"),Color("#ff7886"),Color("#9cff6b"),Color("#ffbc52")]
 var host: Node3D
 var session: Node
@@ -20,6 +23,12 @@ var leave_button: Button
 var action_button: Button
 var match_phase := ""
 var owner_pose: Dictionary = {}
+var _owner_ticks := 0
+var _owner_interval := 0.0
+var _owner_steps_left := 0
+var _since_send := Vector3.ZERO
+var _preview := Vector3.ZERO
+var _pose_at := 0
 var _epoch := ""
 var _last_eid := 0
 var _round := -1
@@ -63,6 +72,7 @@ func setup(world: Node3D, canvas: CanvasLayer, account: Node, in_match: bool) ->
 	if not in_match:
 		return
 	_epoch=session.paintball_epoch()
+	host.player.collision_mask |= 4 # Include the other players in local movement probes.
 	_actor_root=Node3D.new()
 	_actor_root.name="PrivatePaintballPeers"
 	host.add_child(_actor_root)
@@ -252,6 +262,7 @@ func _incoming(m: Dictionary) -> void:
 	if _epoch.is_empty() or _closed:return
 	if m.action=="enter":
 		if m.epoch==_epoch:
+			_clear_preview()
 			_pending="";_sequence=0;_request_ready()
 		return
 	if m.has("epoch") and m.epoch!=_epoch:return
@@ -260,6 +271,9 @@ func _incoming(m: Dictionary) -> void:
 		if m.action=="leave":host._return_to_town_after_match()
 		return
 	if m.get("epoch","")!=_epoch and m.get("ok",false):return
+	# The input reply samples the worker before it steps that input. Only
+	# retain local movement since that request, never a previous request.
+	_preview=_since_send if _pending=="input" and m.action=="input" and m.ok else Vector3.ZERO
 	if m.action==_pending:_pending=""
 	if m.get("view") is Dictionary: _apply_view(m.view)
 	if not bool(m.ok) and m.action!="ready":
@@ -270,6 +284,7 @@ func _incoming(m: Dictionary) -> void:
 func _send(action: String, frame: Dictionary = {}) -> bool:
 	if not _pending.is_empty() or not session.paintball_match(action,_epoch,frame,_last_eid):return false
 	_pending=action
+	if action=="input":_since_send=Vector3.ZERO
 	_since=Time.get_ticks_msec()
 	return true
 
@@ -282,18 +297,65 @@ func jump() -> void:
 func paint() -> void:
 	if is_playing():_paint=true
 
-func _frame() -> Dictionary:
+func _move_axis() -> Vector2:
 	var p: CharacterBody3D=host.player
 	var axis: Vector2=Input.get_vector("ui_left","ui_right","ui_up","ui_down")+p.analog_motion()
 	if Input.is_physical_key_pressed(KEY_A):axis.x-=1
 	if Input.is_physical_key_pressed(KEY_D):axis.x+=1
 	if Input.is_physical_key_pressed(KEY_W):axis.y-=1
 	if Input.is_physical_key_pressed(KEY_S):axis.y+=1
-	axis=axis.limit_length()
+	return axis.limit_length()
+
+func _frame() -> Dictionary:
+	var axis:=_move_axis()
 	_sequence+=1
 	var frame:={"sequence":_sequence,"x":axis.x,"z":axis.y,"yaw":wrapf(host.look_yaw,-PI,PI),"pitch":host.look_pitch,"jump":_jump,"paint":_paint}
 	reset_inputs()
 	return frame
+
+func _clear_preview() -> void:
+	_since_send=Vector3.ZERO
+	_preview=Vector3.ZERO
+	_pose_at=0
+
+func _display_position(p: CharacterBody3D, target: Vector3, dt: float, now: int) -> Vector3:
+	_owner_ticks+=1
+	if p.position.distance_to(target)>3.5:
+		_clear_preview()
+		_owner_steps_left=0
+		return target
+	var stale:=_pose_at==0 or now-_pose_at>STALE_POSE_MS or _owner_ticks*dt>STALE_POSE_MS*0.001
+	if stale or not is_playing() or _last_view.get("countdownMs",0)>0 or not owner_pose.grounded:
+		# If a reply is lost, ease back instead of snapping a whole stride.
+		if not _preview.is_zero_approx():_owner_steps_left=maxi(_owner_steps_left,roundi(_owner_interval))
+		_clear_preview()
+	var confirmed:=p.position.lerp(target,1.0/maxi(1,_owner_steps_left))
+	_owner_steps_left=maxi(0,_owner_steps_left-1)
+	if _pose_at==0:return confirmed
+	# Only preview grounded horizontal travel. Jump, aim, tags and scoring
+	# stay on their existing paths. Correct toward each new worker pose.
+	var axis:=_move_axis()
+	var step: Vector3=Vector3(axis.x,0,axis.y).rotated(Vector3.UP,host.look_yaw)*p.ARENA_WALK_SPEED*dt
+	if step.is_zero_approx() and _preview.is_zero_approx():return confirmed
+	var limit: float=p.ARENA_WALK_SPEED*PREVIEW_SECONDS
+	_since_send=(_since_send+step).limit_length(limit)
+	_preview=(_preview+step).limit_length(limit)
+	var next: Vector3=(p.position+step).lerp(target+_preview,1.0-exp(-9.0*dt))
+	next.y=target.y
+	next=target+(next-target).limit_length(limit)
+	next.x=clampf(next.x,-p.world_bounds.x,p.world_bounds.x)
+	next.z=clampf(next.z,-p.world_bounds.y,p.world_bounds.y)
+	# Check both paths so a correction near cover cannot carry the preview
+	# through the corner. Don't walk beyond the edge of a platform.
+	var origin:=Transform3D(p.global_basis,target)
+	var travel:=Vector3(next.x-p.position.x,0,next.z-p.position.z)
+	if (p.test_move(origin,next-target) or p.test_move(p.global_transform,travel)
+			or not p.test_move(Transform3D(p.global_basis,next),Vector3.DOWN*0.2)):
+		_since_send=Vector3.ZERO
+		_preview=Vector3.ZERO
+		return confirmed
+	next.y=confirmed.y
+	return next
 
 func tick(dt: float) -> void:
 	if _epoch.is_empty() or _closed:return
@@ -313,7 +375,7 @@ func tick(dt: float) -> void:
 		if valid and _send("next"):return
 		if is_instance_valid(action_button):action_button.disabled=false
 	if session.admitted and t>=_next and _pending.is_empty():
-		_next=t+(55 if is_playing() else 180)
+		_next=t+(INPUT_INTERVAL_MS if is_playing() else 180)
 		if is_playing():_send("input",_frame())
 		else:_send("view")
 	var blend:=1.-exp(-18.*maxf(0.,dt))
@@ -324,7 +386,7 @@ func tick(dt: float) -> void:
 	if not owner_pose.is_empty():
 		var p: CharacterBody3D=host.player
 		var target:=_vec(owner_pose.position)
-		p.position=target if p.position.distance_to(target)>3.5 else p.position.lerp(target,blend)
+		p.position=_display_position(p,target,dt,t)
 	for actor: Dictionary in _actors.values():
 		var n: Node3D=actor.node
 		var body: CharacterBody3D=actor.body
@@ -368,6 +430,16 @@ func _apply_view(v: Dictionary) -> void:
 	for row: Dictionary in v.players:
 		_aliases[row.slot]=String(row.get("alias",row.slot))
 		if row.slot==v.selfSlot:
+			# One in-flight request can span several rendered frames on a tablet.
+			# Smooth the observed spacing in physics ticks, bounded to 150 ms.
+			var hz:=Engine.physics_ticks_per_second
+			var minimum:=ceili(INPUT_INTERVAL_MS*hz/1000.0)
+			var ticks:=clampi(_owner_ticks,minimum,ceili(0.15*hz))
+			_owner_interval=float(minimum) if new_round else lerpf(_owner_interval,float(ticks),0.4)
+			_owner_steps_left=roundi(_owner_interval)
+			_owner_ticks=0
+			if new_round:_clear_preview()
+			_pose_at=Time.get_ticks_msec()
 			if new_round and _round > 0:
 				host.player.position=_vec(row.position)
 				host._reset_arena_round_view(host.player.position)
