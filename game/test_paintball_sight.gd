@@ -81,9 +81,22 @@ func _run() -> void:
 	down.pressed = true
 	map._input(down)
 	var drag := InputEventScreenDrag.new()
-	drag.index = 8
-	drag.relative = Vector2(65,12)
+	# Separate Web touch events can report a delta from the other thumb.
+	var sensitivity := 3.4 / map.get_viewport().get_visible_rect().size.x
+	var yaw: float = map.look_yaw
+	var pitch: float = map.look_pitch
+	drag.index = 3
+	drag.position = down.position - Vector2(769, 0)
 	map._input(drag)
+	drag.index = 8
+	drag.position = down.position + Vector2.RIGHT
+	drag.relative = Vector2(770, 0)
+	map._input(drag)
+	if not check(is_equal_approx(map.look_yaw, yaw - sensitivity), "Paint drag used the other thumb's position"): return
+	drag.position = down.position + Vector2(65, 12)
+	drag.relative = Vector2(64, 12)
+	map._input(drag)
+	if not check(is_equal_approx(map.look_yaw, yaw - 65 * sensitivity) and is_equal_approx(map.look_pitch, pitch - 12 * sensitivity), "Paint drag lost its previous position"): return
 	for i in 22: await physics_frame
 	if not check(preview.shot_count >= 2 and absf(map.look_yaw)>0.1,"Touch hold or steering lost"): return
 	down.pressed = false
@@ -92,5 +105,16 @@ func _run() -> void:
 	var total: int = preview.shot_count
 	for i in 15: await physics_frame
 	if not check(total==preview.shot_count and not preview.holding_fire,"Cancelled finger kept painting"): return
+	# Reusing a touch ID after cancellation starts from the new press.
+	down.pressed = true
+	down.canceled = false
+	down.position += Vector2(3, 0)
+	map._input(down)
+	yaw = map.look_yaw
+	drag.position = down.position
+	map._input(drag)
+	down.pressed = false
+	map._input(down)
+	if not check(map.look_yaw == yaw and not map._consume_zone_input(drag), "Paint retained an old or released drag"): return
 	print("PASS: six looks, three bots and fallback grip, cover, retraction, drag, hold and cancel")
 	quit()

@@ -7,6 +7,7 @@ const SIGHT := preload("res://game/paintball_sight.gd")
 var sight_anchor := Vector3.ZERO
 var _camera_at := Vector3.ZERO
 var _paint_finger := -1
+var _paint_position := Vector2.ZERO
 var _drag_paint := false
 var _tips_left := 0.0
 var _score: Label
@@ -471,6 +472,7 @@ func _zone_blocks_world() -> bool:
 
 func _reset_zone_inputs() -> void:
 	_paint_finger = -1
+	_paint_position = Vector2.ZERO
 	_drag_paint = false
 	_mouse_holding_fire = false
 	if is_instance_valid(touch_fire_button): touch_fire_button.set_pressed_no_signal(false)
@@ -492,16 +494,21 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
 		if event.index == _paint_finger and (event.canceled or not event.pressed):
 			_paint_finger = -1
+			_paint_position = Vector2.ZERO
 			touch_fire_button.set_pressed_no_signal(false)
 			return true
 		if event.pressed and not event.canceled and _paint_finger < 0 and not _world_input_blocked() and touch_fire_button.visible and touch_fire_button.get_global_rect().has_point(event.position):
 			_paint_finger = event.index
+			_paint_position = event.position
 			touch_fire_button.set_pressed_no_signal(true)
 			_fire_marker()
 			return true
 	if event is InputEventScreenDrag and event.index == _paint_finger:
+		# On Web, event.relative can use the other thumb's last position.
+		var drag: Vector2 = event.position - _paint_position
+		_paint_position = event.position
 		if not _world_input_blocked():
-			_turn_arena_view(event.relative, 3.4 / maxf(1.0, get_viewport().get_visible_rect().size.x))
+			_turn_arena_view(drag, 3.4 / maxf(1.0, get_viewport().get_visible_rect().size.x))
 		return true
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		_drag_paint = false
