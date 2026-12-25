@@ -28,6 +28,7 @@ import {normalizedHousePaint} from './standalone-runtime/public/house-paint.js';
 import {createPreviewPets} from './pet_progress_preview.mjs';
 import {createServer} from 'node:http';
 import {pipeline} from 'node:stream/promises';
+import {compressedFile} from './game_compression.mjs';
 import {createGzip} from 'node:zlib';
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -190,7 +191,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      const info=await file.stat({bigint:true});
      if(!info.isFile()){fail();return;}
      const hash=await gameHash(file,path,info,gameDigests?.get(path),gameTags);
-     await serveGameFile(req,res,file,info,MIME[extname(path)],hash);
+     await serveGameFile(req,res,filename,file,info,MIME[extname(path)],hash);
     }finally{await file.close();}
     return;
    }
@@ -849,7 +850,7 @@ async function* gameBytes(file,info){
   throw Error('Game changed during transfer');
  if(last)yield last;
 }
-async function serveGameFile(req,res,file,info,type,hash){
+async function serveGameFile(req,res,filename,file,info,type,hash){
  const tag='W/"sha256-'+hash+'"';
  const headers={'cache-control':'private, no-cache',etag:tag,vary:'Accept-Encoding'};
  if(req.headers['if-none-match']?.split(',').some(value=>value.trim()===tag)){
@@ -862,12 +863,15 @@ async function serveGameFile(req,res,file,info,type,hash){
  });
  headers['content-type']=type;
  headers['x-content-type-options']='nosniff';
- if(gzip)headers['content-encoding']='gzip';
- else headers['content-length']=String(info.size);
- res.writeHead(200,headers);
- if(req.method==='HEAD'){res.end();return;}
- // Stream with backpressure so slow downloads don't buffer a whole pack.
- const bytes=gameBytes(file,info);
- if(gzip)await pipeline(bytes,createGzip({level:3}),res);
- else await pipeline(bytes,res);
+ const compressed=gzip?await compressedFile(filename,hash):null;
+ try{
+  if(compressed)headers['content-length']=String(compressed.info.size);
+  if(gzip)headers['content-encoding']='gzip';
+  else headers['content-length']=String(info.size);
+  res.writeHead(200,headers);
+  if(req.method==='HEAD'){res.end();return;}
+  if(compressed)await pipeline(gameBytes(compressed.file,compressed.info),res);
+  else if(gzip)await pipeline(gameBytes(file,info),createGzip({level:3}),res);
+  else await pipeline(gameBytes(file,info),res);
+ }finally{await compressed?.file.close();}
 }
