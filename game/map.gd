@@ -146,7 +146,7 @@ func _ready() -> void:
 	sun.light_energy = 0.52 if arena else (0.40 if indoor else 0.62)
 	if arena:
 		sun.light_color = Color("#fff2db")
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not (arena and OS.has_feature("web") and HUD_FIT.touch_available())
 	sun.directional_shadow_max_distance = 30.0
 	if not beach and not indoor:
 		add_child(sky)
