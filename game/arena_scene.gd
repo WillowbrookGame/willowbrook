@@ -11,6 +11,25 @@ var _paint_position := Vector2.ZERO
 var _drag_paint := false
 var _tips_left := 0.0
 var _score: Label
+var _prior_3d_scale := 0.0
+
+
+# Keep the touch HUD at display resolution. The 3D pass targets about 2 MP.
+static func _touch_render_scale(pixels: Vector2i, prior: float) -> float:
+	var limit := sqrt(2_000_000.0 / maxf(1.0, pixels.x * pixels.y))
+	return minf(prior, maxf(0.5, limit))
+
+
+func _enable_touch_rendering() -> void:
+	_prior_3d_scale = get_viewport().scaling_3d_scale
+	visor_splat.prepare_touch_drops()
+
+
+func _exit_tree() -> void:
+	if _prior_3d_scale > 0.0:
+		get_viewport().scaling_3d_scale = _prior_3d_scale
+	super()
+
 
 class PaintCursor extends Control:
 	var state := "ready"
@@ -47,6 +66,27 @@ class VisorSplatOverlay extends Control:
 	var remaining := 0.0
 	var blobs: Array[Dictionary] = []
 	var _rng := RandomNumberGenerator.new()
+	var _drop: GradientTexture2D
+
+	func prepare_touch_drops() -> void:
+		# Reuse one soft-edged disc for all moving drops instead of rebuilding
+		# circle geometry on every frame of the tag animation.
+		_drop = GradientTexture2D.new()
+		_drop.width = 256
+		_drop.height = 256
+		_drop.gradient = Gradient.new()
+		_drop.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+		_drop.gradient.offsets = PackedFloat32Array([0.985, 1.0])
+		_drop.fill = GradientTexture2D.FILL_RADIAL
+		_drop.fill_from = Vector2(0.5, 0.5)
+		_drop.fill_to = Vector2(1.0, 0.5)
+
+	func _draw_drop(pos: Vector2, radius: float, color: Color) -> void:
+		if _drop == null:
+			draw_circle(pos, radius, color)
+			return
+		var extent := Vector2.ONE * radius
+		draw_texture_rect(_drop, Rect2(pos - extent, extent * 2.0), false, color)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,11 +149,11 @@ class VisorSplatOverlay extends Control:
 			var drip_len: float = float(b.drip) * min_dim * progress
 			var pos := Vector2(uv.x * sz.x, uv.y * sz.y + drip_len * 0.35)
 			var col := Color(tint.r, tint.g, tint.b, float(b.alpha) * fade)
-			draw_circle(pos, r, col)
+			_draw_drop(pos, r, col)
 			if drip_len > 2.0:
 				var drip_w := maxf(3.0, r * 0.24)
 				draw_line(pos, pos + Vector2(0.0, r * 0.65 + drip_len), col, drip_w, true)
-				draw_circle(pos + Vector2(0.0, r * 0.65 + drip_len), drip_w * 0.55, col)
+				_draw_drop(pos + Vector2(0.0, r * 0.65 + drip_len), drip_w * 0.55, col)
 
 var marker_preview: Node3D
 var arena_match: Node3D
@@ -157,6 +197,8 @@ func _setup_zone_avatar() -> void:
 
 func _build_zone_overlay(hud: CanvasLayer) -> void:
 	visor_splat = VisorSplatOverlay.new()
+	if OS.has_feature("web") and camera_thumbstick.visible:
+		_enable_touch_rendering()
 	visor_splat.name = "VisorPaintSplat"
 	visor_splat.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.add_child(visor_splat)
@@ -242,6 +284,8 @@ func _confirm_solo_exit() -> void:
 
 
 func _fit_zone_hud(physical_width: float, s: float) -> void:
+	if _prior_3d_scale > 0.0:
+		get_viewport().scaling_3d_scale = _touch_render_scale(get_window().size, _prior_3d_scale)
 	var help := $WorldHUD/ZoneHelp as Label
 	help.text = "Hold Paint and drag to aim" if camera_thumbstick.visible else "Click to paint   •   C locks the camera   •   Esc releases it"
 	help.position.y = 82.0*s

@@ -17,6 +17,17 @@ func _run() -> void:
 	await scene_changed
 	var map := current_scene
 	var game: Node3D = map.arena_match
+	var scale: float = map._touch_render_scale(Vector2i(2560, 1600), 1.0)
+	if not require(is_equal_approx(2560 * 1600 * scale * scale, 2_000_000.0), "Tablet 3D pixel budget changed"):
+		return
+	if not require(map._touch_render_scale(Vector2i(1280, 800), 1.0) == 1.0 and map._touch_render_scale(Vector2i(1600, 2560), 0.6) == 0.6, "Touch rendering overrode a smaller target"):
+		return
+	var prior_scale := root.scaling_3d_scale
+	var sun: DirectionalLight3D = map.find_children("*","DirectionalLight3D",false,false)[0]
+	if not require(sun.shadow_enabled and map.visor_splat._drop == null, "Native Paintball should keep its normal rendering"):
+		return
+	map._enable_touch_rendering()
+	var drop: GradientTexture2D = map.visor_splat._drop
 	if not require(game != null and game.overlay.visible and not game.is_playing(),"Single-player start screen was not reached from town"):
 		return
 	var stars_before: int = map.profile.get_stars() if map.profile != null else 0
@@ -89,6 +100,8 @@ func _run() -> void:
 		return
 	if not require(map.visor_splat != null and map.visor_splat.visible and map.visor_splat.remaining > 0.0,"Visor paint splat did not appear when player was tagged"):
 		return
+	if not require(drop != null and drop == map.visor_splat._drop and map.visor_splat.blobs.size() == 16, "Touch visor must reuse the disc for all 16 drops"):
+		return
 	map.visor_splat.tick(game.TAG_COOLDOWN + 0.1)
 	if not require(not map.visor_splat.visible,"Visor paint splat did not clear after immunity ended"):
 		return
@@ -134,8 +147,11 @@ func _run() -> void:
 		return
 	if map.profile != null and not require(map.profile.get_stars() == stars_before + 10,"Stars reward was not saved to profile"):
 		return
+	root.scaling_3d_scale = scale
 	game.action.pressed.emit()
 	await scene_changed
+	if not require(is_equal_approx(root.scaling_3d_scale,prior_scale), "Paintball leaked touch render scale into Town"):
+		return
 	if not require(current_scene.name=="WillowbrookTown" and current_scene.player.position.distance_to(current_scene.door_position)<2.0,"Did not land outside the arena door"):
 		return
 	print("PASS: single-player countdown, 75s/12-tag pacing, tag protection, compact TouchFire, Stars reward, and return spawn")
