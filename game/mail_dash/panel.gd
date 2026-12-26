@@ -1,13 +1,13 @@
 extends Control
 const Route := preload("res://game/mail_dash/route.gd")
-const INK := Color("193352")
+const INK := Color("142b50")
 const FOG := Color("c7dfef")
 const CREAM := Color("fff8e4")
 const GOLD := Color("ffca43")
 const MINT := Color("55edc4")
-const BLUE := Color("2467a4")
+const BLUE := Color("1679c8")
 const RED := Color("ef5145")
-const GLASS := Color("152b49ed")
+const GLASS := Color("10284bed")
 const SOFT := Color("2a4769")
 var game: Node
 var factor:=1.0
@@ -20,10 +20,10 @@ var view:=Vector2.ZERO
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter=MOUSE_FILTER_IGNORE
-	font.base_font=ThemeDB.fallback_font
-	font.variation_embolden=.42
-	heavy.base_font=ThemeDB.fallback_font
-	heavy.variation_embolden=1.12
+	font.base_font=preload("res://game/mail_dash/post.woff2")
+	font.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):535}
+	heavy.base_font=font.base_font
+	heavy.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):700}
 	heavy.variation_transform=Transform2D(Vector2(1,0),Vector2(-.14,1),Vector2.ZERO)
 
 func hit(at: Vector2) -> String:
@@ -48,11 +48,15 @@ func say(x: float,y: float,word: String,s:=20,c:=CREAM,centre:=false,title:=fals
 
 func button(key: String,label: String,x: float,y: float,w: float,h: float,c:=SOFT,s:=20) -> void:
 	rects[key]=Rect2(x,y,w,h)
-	box(x,y+4,w,h,c.darkened(.34),15)
-	box(x,y,w,h,c,15)
+	var r:=mini(22,int(h*.38))
+	box(x-2,y+2,w+4,h+5,Color("0b244c93"),r+2)
+	box(x,y+4,w,h,Color("da7721") if c==GOLD else c.darkened(.34),r)
+	box(x,y,w,h,c,r)
+	box(x+4,y+3,w-8,h*.43,Color("ffffff38") if c==GOLD else Color("ffffff14"),r-2)
 	say(x+w*.5,y+h*.5+s*.34,label,s,INK if c in [MINT,GOLD,CREAM] else CREAM,true)
 
 func envelope(x: float,y: float,a: float) -> void:
+	box(x-a*.5,y-a*.32+2,a,a*.65,Color("cf6b20"),4)
 	box(x-a*.5,y-a*.32,a,a*.65,GOLD,4)
 	draw_polyline(PackedVector2Array([Vector2(x-a*.48,y-a*.25),Vector2(x,y+a*.06),Vector2(x+a*.48,y-a*.25)]),INK,a*.07,true)
 	draw_circle(Vector2(x,y+a*.04),a*.108,RED,true,-1,true)
@@ -107,7 +111,7 @@ func _draw() -> void:
 	if game.notice>0 and state not in ["over","paused","card"]:
 		var msg: String=game.message
 		var width:=font.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+48
-		var y:=156.0 if state=="playing" else h-64
+		var y:=77.0 if state=="playing" else h-64
 		box((w-width)*.5,y,width,45,GLASS,22)
 		say(w*.5,y+30,msg,21,GOLD,true)
 
@@ -116,39 +120,94 @@ func _stripes(x: float,y: float,w: float) -> void:
 		var a:=x+i*22
 		draw_colored_polygon(PackedVector2Array([Vector2(a,y+7),Vector2(a+5,y),Vector2(a+21,y),Vector2(a+16,y+7)]),RED if i%2 else Color("55b6eb"))
 
+func chevron(pos: Vector2,dir: Vector2,r:float,c:Color) -> void:
+	var span:=dir.orthogonal()*r
+	var a:=pos-dir*r*.38-span
+	var b:=pos+dir*r*.58
+	var d:=pos-dir*r*.38+span
+	draw_polyline(PackedVector2Array([a,b,d]),c,r*.43,true)
+	for p in [a,b,d]:draw_circle(p,r*.215,c,true,-1,true)
+
+func glint(x:float,y:float,r:float,c:Color=CREAM) -> void:
+	var pts:=PackedVector2Array()
+	for i in 8:
+		var p:=Vector2.UP.rotated(i*PI/4)*r*(.31 if i%2 else 1.0)
+		pts.append(Vector2(x+p.x*.73,y+p.y))
+	draw_colored_polygon(pts,c)
+
+func _wings(x:float,y:float,sign:int,span:float) -> void:
+	for i in 3:
+		var a:=Vector2(x,y+i*12)
+		var dx:=Vector2(sign*(span-13*i),0)
+		var dy:=Vector2(0,14)
+		var pts:=PackedVector2Array([a,a+dx,a+dx+dy*.45,a+dx*.82+dy,a+dy,a])
+		draw_polyline(pts,INK,9,true)
+		draw_colored_polygon(pts,CREAM if i!=2 else GOLD)
+
+func _word(word:String,x:float,y:float,s:int,c:Color,extrude:Color) -> void:
+	var at:=Vector2(x-heavy.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,s).x*.5,y)
+	draw_string_outline(heavy,at+Vector2(1,8),word,HORIZONTAL_ALIGNMENT_LEFT,-1,s,21,INK)
+	draw_string_outline(heavy,at,word,HORIZONTAL_ALIGNMENT_LEFT,-1,s,18,INK)
+	draw_string_outline(heavy,at,word,HORIZONTAL_ALIGNMENT_LEFT,-1,s,9,CREAM)
+	draw_string(heavy,at+Vector2(0,5),word,HORIZONTAL_ALIGNMENT_LEFT,-1,s,extrude)
+	draw_string(heavy,at,word,HORIZONTAL_ALIGNMENT_LEFT,-1,s,c)
+
+func _brand(x:float,y:float) -> void:
+	draw_set_transform(Vector2(x,y)*factor,-.072,Vector2.ONE*factor)
+	box(-128,-7,256,41,INK,18)
+	say(0,19,"W I L L O W B R O O K",19,CREAM,true)
+	star(-110,12,8)
+	star(110,12,8)
+	_word("AIR MAIL",0,94,91,Color("fffef4"),Color("88cff0"))
+	_wings(-126,126,-1,78)
+	_wings(144,126,1,64)
+	_word("DASH",0,183,122,Color("ffd438"),Color("ed6626"))
+	glint(161,16,14)
+	glint(185,-2,6,GOLD)
+	glint(-193,92,11)
+	glint(134,185,10)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*factor)
+
 func _title(w: float,h: float,waiting: bool) -> void:
-	var x:=w*.07
-	var y:=h*.5-266
-	box(x+6,y+8,427,532,Color("0b284975"),26)
-	box(x,y,427,532,CREAM,26)
-	_stripes(x+18,y+14,395)
-	envelope(x+45,y+57,42)
-	say(x+80,y+63,"W I L L O W B R O O K    •    P O S T",16,BLUE)
-	say(x+27,y+127,"AIR MAIL",61,INK,false,true)
-	say(x+24,y+205,"DASH",90,RED,false,true)
-	for i in 3: box(x+292,y+153+i*14,104-21*i,8,GOLD,4)
-	say(x+29,y+242,"Best   %d m"%int(game.info.best),19,INK)
-	envelope(x+278,y+235,25)
-	say(x+301,y+242,str(int(game.info.letters)),19,INK)
-	button("mode",["Endless run   ›","Family race   ›","Weekly ghost   ›","Team delivery   ›"][game.mode],x+25,y+262,377,49,BLUE)
-	var hint: String=["Pick up a parcel. Find the striped gate.","Join within 8 seconds. Race for 3 gates.","Chase this week's best delivery route.","Deliver 10 parcels together in one outing."][game.mode]
-	say(x+214,y+343,hint,16,INK,true)
-	button("go","Sorting mail…" if waiting else "Start running",x+25,y+364,377,67,GOLD,27)
-	button("card","Stamp book",x+25,y+451,181,53,INK,18)
-	button("ride",["Coral board","Sky board","Mint board","Berry board"][game.style],x+218,y+451,184,53,INK,18)
-	button("exit","Town",22,7,98,43,GLASS)
-	button("mute","Sound off" if game.muted else "Sound on",132,7,122,43,GLASS,17)
-	var a:=minf(w-206,w*.79)
+	var mid:=maxf(254,w*.236)
+	var x:=mid-211
+	var y:=h*.5-251
+	_brand(mid,y)
+	y+=223
+	box(x,y+8,422,288,Color("15284782"),27)
+	box(x,y,422,288,INK,27)
+	box(x+4,y+4,414,280,CREAM,23)
+	_stripes(x+24,y+13,389)
+	button("mode",["Endless run","Family race","Weekly ghost","Team delivery"][game.mode],x+20,y+30,382,48,BLUE,23)
+	envelope(x+52,y+54,31)
+	chevron(Vector2(x+371,y+54),Vector2.RIGHT,8,CREAM)
+	var hint: String=["Grab the parcel and find the striped gate!","Join within 8 seconds. Race for 3 gates.","Chase this week's best delivery route.","Deliver 10 parcels together in one outing."][game.mode]
+	say(mid,y+108,hint,17,INK,true)
+	button("go","Sorting mail…" if waiting else "Start running",x+20,y+122,382,66,GOLD,30)
+	for i in 2: chevron(Vector2(x+348+i*15,y+155),Vector2.RIGHT,11,INK)
+	glint(x+52,y+148,11,Color.WHITE)
+	glint(x+67,y+163,6,Color.WHITE)
+	button("card","Stamp book",x+20,y+207,184,54,SOFT,19)
+	button("ride",["Coral board","Sky board","Mint board","Berry board"][game.style],x+218,y+207,184,54,SOFT,19)
+	button("exit","Town",22,9,98,43,GLASS)
+	button("mute","Sound off" if game.muted else "Sound on",132,9,122,43,GLASS,17)
+	box(w*.58-128,13,256,43,GLASS,20)
+	star(w*.58-106,34,12)
+	say(w*.58-87,40,"Best  %d m"%int(game.info.best),18,CREAM)
+	envelope(w*.58+37,34,24)
+	say(w*.58+57,40,str(int(game.info.letters)),18,GOLD)
+	var a:=minf(w-192,w*.81)
 	if game.mode>0 and not game.leaders.is_empty():
-		box(a-165,111,330,68+game.leaders.size()*37,GLASS,20)
-		say(a,150,"Weekly family records",21,GOLD,true)
+		box(a-151,92,302,68+game.leaders.size()*37,GLASS,20)
+		say(a,131,"Weekly family records",21,GOLD,true)
 		for i in game.leaders.size():
-			say(a,191+i*37,"%s    •    %d m"%[game.leaders[i][0],game.leaders[i][1]],18,CREAM,true)
-	box(a-195,h-113,390,83,GLASS,20)
-	say(a,h-79,"Swipe or use arrow keys",21,CREAM,true)
-	say(a,h-47,"Double tap or press B for your board",17,MINT,true)
+			say(a,172+i*37,"%s    •    %d m"%[game.leaders[i][0],game.leaders[i][1]],18,CREAM,true)
+	box(w-328,h-83,308,64,GLASS,21)
+	say(w-174,h-57,"Swipe or use arrow keys",21,CREAM,true)
+	say(w-174,h-34,"Double tap or press B for your board",16,MINT,true)
 	if not game.web or game.network_issue:
-		say(x+214,y+555,"Practice   •   Stars require an account",16,CREAM,true)
+		box(mid-160,y+300,320,32,GLASS,16)
+		say(mid,y+322,"Practice   •   Stars require an account",16,CREAM,true)
 
 func _card(w: float,h: float) -> void:
 	draw_rect(Rect2(0,0,w,h),Color("112c47a8"))
@@ -178,21 +237,22 @@ func _card(w: float,h: float) -> void:
 	say(w*.5,y+480,"Weekly best   %d m      /      Best score   %d      /      Up to 25 daily Stars"%[data.weekly,data.score],19,BLUE,true)
 
 func _run(w: float,h: float,r: Route) -> void:
-	button("pause","II",19,18,58,57,GLASS,27)
-	box(87,18,229,80)
-	say(105,50,"%d m"%r.distance(),27,CREAM,false,true)
-	say(105,81,str(r.score())+" pts",18,FOG)
-	envelope(227,68,24)
-	say(246,75,str(r.letters),18,GOLD)
+	button("pause","",20,15,57,55,GLASS)
+	for i in 2: box(37+i*14,32,8,23,CREAM,3)
+	box(88,15,225,66,GLASS,18)
+	say(104,47,"%d m"%r.distance(),31,CREAM,false,true)
+	say(105,70,str(r.score())+" pts",17,FOG)
+	envelope(233,46,28)
+	say(254,53,str(r.letters),18,GOLD)
 	var mid:=w*.5
-	box(mid-177,18,354,77)
-	say(mid,48,Route.DISTRICTS[r.district()]+"    /    "+str(r.drops)+" delivered",19,CREAM,true)
-	box(mid-144,69,288,6,SOFT,3)
+	box(mid-166,10,332,55,GLASS,19)
+	say(mid,34,Route.DISTRICTS[r.district()]+"    •    "+str(r.drops)+" delivered",19,CREAM,true)
+	box(mid-142,47,284,6,SOFT,3)
 	var t:=fmod(r.distance(),192)/192
-	box(mid-144,69,maxf(5,288*t),6,MINT,3)
-	envelope(mid+36,72,21)
-	draw_circle(Vector2(mid+108,72),8,MINT,true,-1,true)
-	draw_circle(Vector2(mid-144+288*t,72),6,CREAM,true,-1,true)
+	box(mid-142,47,maxf(5,284*t),6,MINT,3)
+	envelope(mid+35,50,18)
+	star(mid+106,50,9,MINT)
+	draw_circle(Vector2(mid-142+284*t,50),6,CREAM,true,-1,true)
 	var tip:=""
 	if r.row<2: tip="Swipe up to jump"
 	elif r.row<4: tip="Swipe down to slide"
@@ -201,8 +261,8 @@ func _run(w: float,h: float,r: Route) -> void:
 	elif r.parcel: tip="Run through the mail gate!"
 	elif r.row%16==6: tip="Ride up the mint ramp"
 	if tip!="":
-		box(mid-165,104,330,41,GLASS,19)
-		say(mid,131,tip,19,GOLD,true)
+		box(20,94,293,40,GLASS,19)
+		say(166,121,tip,19,GOLD,true)
 	var items: Array=[]
 	if r.express>0: items.append("Express   %d s"%ceili(r.express/60.0))
 	if r.boost>0: items.append(Route.POWERS[r.power]+"   %d s"%ceili(r.boost/60.0))
@@ -218,16 +278,19 @@ func _run(w: float,h: float,r: Route) -> void:
 	elif game.mode==3:
 		var total:=maxi(game.team,r.drops)
 		items.append("Team   %d / 10"%total if total<10 else "Team goal reached!")
+	var top:=142 if tip!="" else 93
 	for i in items.size():
-		box(20,111+i*42,207,36)
-		say(123,135+i*42,items[i],16,MINT,true)
+		box(20,top+i*41,196,34,GLASS,17)
+		say(118,top+23+i*41,items[i],16,MINT,true)
 	for i in 4:
 		var x:=24.0+101*i if i<2 else w-217+101*(i-2)
 		var y:=h-110
 		rects[["l","r","d","u"][i]]=Rect2(x,y,92,88)
-		box(x,y,92,88,GLASS,27)
+		box(x,y+4,92,88,Color("0a264db3"),32)
+		box(x,y,92,88,Color("fff9e9ab"),32)
+		box(x+2,y+2,88,84,GLASS,30)
+		box(x+5,y+5,82,39,Color("ffffff14"),27)
 		var center:=Vector2(x+46,y+44)
 		var dir: Vector2=[Vector2.LEFT,Vector2.RIGHT,Vector2.DOWN,Vector2.UP][i]
-		var side:=dir.orthogonal()
-		draw_polyline(PackedVector2Array([center-10*dir-side*17,center+9*dir,center-10*dir+side*17]),CREAM,7,true)
+		chevron(center,dir,17,CREAM)
 	button("b","Board   ×%d"%r.charges,w-405,h-94,162,55,GOLD if r.charges>0 and not r.board else GLASS)

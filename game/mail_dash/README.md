@@ -1,6 +1,6 @@
 # Air Mail Dash
 
-Walk to the blue mail van on the north side of Town, just east of the Airfield gate. Stand on its chequered line and choose **Air Mail Dash**. The route uses your current outfit. If you have an active companion, it runs beside you. No flight licence or starting Stars are required.
+Find the striped postal garage on the north side of Town, just east of the Airfield gate. Look for the blue van under the winged envelope. Stand on its chequered line and choose **Air Mail Dash**. The route uses your current outfit. If you have an active companion, it runs beside you. No flight licence or starting Stars are required.
 
 ## First delivery
 
@@ -58,4 +58,11 @@ node game/network/browser/test_dash_wallet.mjs
 godot --headless --fixed-fps 60 --path . --script res://game/mail_dash/test_route.gd
 ```
 
-The original prop set is in `post.glb`. The Blender 5 generator at `art/mail_dash/build.py` also writes a Blender project one level above the repository. Reimport the GLB in Godot after regenerating it. The player, pet, jetpack and courier plane come from the existing Willowbrook assets.
+## Art and animation
+
+Run `blender --background --factory-startup --python-exit-code 1 --python art/mail_dash/build.py` from the repository root, then reimport with Godot. The generator also saves an editable `Air Mail Dash.blend` one level above the repository.
+
+* Town loads `postal_stop.glb` on its own. The chequered strip is aligned to the interaction marker in `depot.tscn`. Keep the marquee text and parcel collision shapes aligned with this mesh.
+* `post.glb` holds the route props. A shared vertex palette includes occlusion baked in Blender. `porcelain.gdshader` lights the props and keeps pickups bright at night.
+* `paving.png` is a linear 12 by 24 metre repeating mask. Red stores stone, green stores timber, and blue stores canopy shadows. Keep mipmaps enabled for the lane ahead.
+* The runner uses Willowbrook’s walking and skating rigs, outfit, companion and jetpack. The skatepark rider places both feet on the selected mail board. The Airfield courier model faces local positive Z, so the propeller follows the tangent of its banked flight path. The route test checks both feet and samples the flight heading through a full circuit.

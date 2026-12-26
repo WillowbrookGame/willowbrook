@@ -16,6 +16,7 @@ var avatar: Node3D
 var anim: AnimationPlayer
 var shadow: Node3D
 var pet: Node3D
+var rider:=preload("res://game/skatepark/skate_rider.gd").new()
 var board: MeshInstance3D
 var parcel: MeshInstance3D
 var halo: MeshInstance3D
@@ -96,7 +97,15 @@ func _ready() -> void:
 	if species!="":
 		pet=Pets.make(species)
 		if pet: add_child(pet)
-	board=street.model(player,"Board0")
+	# Use the skatepark's two-foot IK and keep the four postal decks.
+	rider.avatar_id=id
+	rider.style=outfit
+	player.add_child(rider)
+	rider.get_node("StarterSkateboard").hide()
+	board=street.model(rider,"Board0")
+	board.scale=Vector3(.74,.57,.74)
+	board.position.y=.11
+	rider.rotation.y=-2.04
 	parcel=street.model(player,"Package",Vector3(0,.97,.32))
 	parcel.scale=Vector3.ONE*.57
 	halo=street.model(player,"Balloon0",Vector3(0,2.9,0))
@@ -135,8 +144,8 @@ func _ready() -> void:
 	_fit()
 	_render(.016)
 	if web: _warmup()
-	camera.position=Vector3(0,3.5,6)
-	camera.look_at(Vector3(0,1.7,-7))
+	camera.position=Vector3(1.79,1.89,3.62)
+	camera.look_at(Vector3(-2.07,1.16,-.91))
 
 func _warmup() -> void:
 	# First-use WebGL variants can block a frame on mobile. Draw them at
@@ -147,12 +156,9 @@ func _warmup() -> void:
 	hidden.scale=Vector3.ONE*.01
 	var gear:=preload("res://game/jetpack/academy_art.gd").pack(hidden)
 	for jet in ["ExhaustL","ExhaustR"]: gear.get_node(jet).show()
-	var spark:=MultiMeshInstance3D.new()
-	hidden.add_child(spark)
-	spark.multimesh=street.particles.multimesh
-	spark.material_override=street.gold
 	var mailplane:=preload("res://game/airfield/courier_0.glb").instantiate()
 	hidden.add_child(mailplane)
+	hidden.add_child(preload("res://game/airfield/propeller.glb").instantiate())
 	await RenderingServer.frame_post_draw
 	if is_instance_valid(hidden): hidden.queue_free()
 
@@ -451,12 +457,21 @@ func _render(dt: float) -> void:
 	lift=move_toward(lift,target_y,dt*8.5)
 	var jump:=sin(PI*run.jump/40.0)*(2.92 if run.boost and run.power==1 else 1.64)
 	var riding:=run.board>0 or run.express>0 or (run.boost>0 and run.power==4)
-	board.visible=riding or ready
-	board.position.y=.15
-	player.position.y=lift+jump
-	avatar.position.y=.26 if board.visible else 0.0
-	avatar.rotation.y=lerp_angle(avatar.rotation.y,0.0 if ready else PI+clampf((x-player.position.x)*.17,-.34,.34),minf(1,dt*13))
 	var duck:=run.slide>0 and moving
+	var on_deck:=ready or (riding and not run.flying())
+	rider.visible=on_deck
+	avatar.visible=not on_deck
+	if on_deck:
+		var steer:=clampf((x-player.position.x)*.37,-1.0,1.0)
+		var heading:=-2.04 if ready else -steer*.28
+		var travel:=Vector3(2,0,3.6) if ready else Vector3(steer*.35,0,-1.0)
+		var ground:=Vector3.UP.rotated(Vector3.FORWARD,steer*.09)
+		if not ready and target_y>0 and target_y<2: ground=Vector3(0,1,.33).normalized()
+		rider.present(dt,heading,ground,0.0,0.0 if ready else 12.0,steer,false,jump>0,Basis.IDENTITY,false,false,Basis.IDENTITY,0.0,0,travel,duck)
+		if duck: rider.scale.y=.69
+	player.position.y=lift+jump
+	avatar.position.y=0.0
+	avatar.rotation.y=lerp_angle(avatar.rotation.y,0.0 if ready else PI+clampf((x-player.position.x)*.17,-.34,.34),minf(1,dt*13))
 	avatar.rotation.x=lerp(avatar.rotation.x,-.91 if duck else 0.0,minf(1.0,dt*20))
 	avatar.rotation.z=clampf((x-player.position.x)*.11,-.25,.25)
 	if duck: avatar.position.y+=.19
@@ -477,11 +492,11 @@ func _render(dt: float) -> void:
 		pet.position=player.position+Vector3(.92,0,.44)
 		pet.rotation.y=avatar.rotation.y
 		Pets.animate(pet,3.5 if moving else 0.0)
-	var focus:=Vector3(player.position.x*.63,.42+lift*.65,-7)
-	var target:=Vector3(player.position.x*.7,3.98+lift*.75+jump*.18,6.56)
+	var focus:=Vector3(player.position.x*.63,.78+lift*.65,-7)
+	var target:=Vector3(player.position.x*.7,3.67+lift*.75+jump*.18,6.29)
 	if ready:
-		target=Vector3(2.24,2.35,4.65)
-		focus=Vector3(-1.62,1.32,-.91)
+		target=Vector3(1.79,1.89,3.62)
+		focus=Vector3(-2.07,1.16,-.91)
 	camera.position=camera.position.lerp(target,1-exp(-dt*8))
 	camera.look_at(focus)
 	camera.rotation.z=bounce*.055*sin(elapsed*51)

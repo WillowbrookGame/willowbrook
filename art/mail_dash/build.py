@@ -22,6 +22,7 @@ def face(points,c):
  verts.extend((x,-z,y) for x,y,z in points)
  faces.append(list(range(off,len(verts))))
  colors.extend([color(c)]*len(points))
+ normals.extend([None]*len(points))
 def box(x,y,z,a,b,d,c,angle=0,lean=0):
  v=[]
  for i,j,k in [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)]:
@@ -39,146 +40,357 @@ def globe(x,y,z,a,b,d,c,n=8,levels=5):
    if j==0: pts=pts[:3]
    elif j==levels-1: pts.pop(1)
    face(pts,c[i%len(c)] if isinstance(c,list) else c)
+   normals[-len(pts):]=[Vector(((u-x)/(a*a),-(s-z)/(d*d),(v-y)/(b*b))).normalized() for u,v,s in pts]
+# Vertex ambient occlusion keeps the depth of the model on the mobile renderer.
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+normals = []
+dirs=[]
+for j in range(22):
+    h=(j+.5)/11-1
+    r=math.sqrt(1-h*h)
+    dirs.append(Vector((r*cos(2.4*j),r*sin(2.4*j),h)))
+def bake(m,name):
+    bvh=BVHTree.FromPolygons(verts,faces)
+    attr=m.color_attributes.new(name='Col',type='BYTE_COLOR',domain='POINT')
+    # Sample from slightly inside each face to catch neighbouring eaves,
+    # window frames and leaf clusters without self-intersection.
+    detail=name.startswith(('Shop','Tree','Barn','Gate','Lamp','Cart','Van','Depot','Pine','Lodge','Garden','Power','Letter','Cottage','Package','Palm','Balloon','Island','Wheel','Tunnel','Rocket'))
+    for poly in m.polygons:
+        n=poly.normal
+        center=poly.center
+        for i in poly.vertices:
+            normal=normals[i] or n
+            hit=0.
+            if detail:
+                origin=Vector(verts[i]).lerp(center,.23)+n*.013
+                for ray in dirs:
+                    cosine=normal.dot(ray)
+                    if cosine<.03:continue
+                    d=bvh.ray_cast(origin,ray,1.1)[3]
+                    if d is not None: hit+=cosine*(1.-d/1.1)
+            obscurity=min(.64,.119*hit)
+            c=colors[i]
+            attr.data[i].color=(c[0]*(1.-obscurity),c[1]*(1.-obscurity*.94),c[2]*(1.-obscurity*.71),1.)
+    if any(normals):
+        for f in m.polygons:f.use_smooth=True
+        m.normals_split_custom_set_from_vertices([v or (0,0,0) for v in normals])
 def end(name):
- m=bpy.data.meshes.new(name)
- m.from_pydata(verts,[],faces)
- m.materials.append(mat)
- attr=m.color_attributes.new(name='Col',type='BYTE_COLOR',domain='POINT')
- for v,c in zip(attr.data,colors):v.color=c
- o=bpy.data.objects.new(name,m)
- bpy.context.collection.objects.link(o)
- verts.clear();faces.clear();colors.clear()
+    m=bpy.data.meshes.new(name)
+    m.from_pydata(verts,[],faces)
+    m.update()
+    m.materials.append(mat)
+    bake(m,name)
+    o=bpy.data.objects.new(name,m)
+    bpy.context.collection.objects.link(o)
+    verts.clear();faces.clear();colors.clear();normals.clear()
+
+# Chamfered boxes with a rounded silhouette and a fine rim catching the sun.
+def bevel(x,y,z,a,b,d,c,r=.07):
+    r=min(r,a*.42,b*.42,d*.45)
+    def section(k,q):
+        u=a*.5-q;v=b*.5-q;s=r-q*.65
+        return [(x+i,y+j,z+k) for i,j in [(-u+s,-v),(u-s,-v),(u,-v+s),(u,v-s),(u-s,v),(-u+s,v),(-u,v-s),(-u,-v+s)]]
+    back=section(-d*.5,0)
+    lip=section(d*.5-r*.65,0)
+    front=section(d*.5,r*.65)
+    face(back[::-1],c);face(front,c)
+    for row,nxt in [(back,lip),(lip,front)]:
+        for i in range(8):face([row[i-1],row[i],nxt[i],nxt[i-1]],c)
+def ring(x,y,z,a,b,width,c,n=16,start=0,arc=2*pi):
+    def point(i,d):
+        t=start+arc*i/n
+        return (x+cos(t)*(a-d),y+sin(t)*(b-d),z)
+    for i in range(n):face([point(i,0),point(i+1,0),point(i+1,width),point(i,width)],c)
+def cone(x,y,z,bottom,top,h,c,n=9,flute=0):
+    def p(i,q):
+        t=i*2*pi/n
+        r=top if q else bottom
+        return (x+r*sin(t),y+h*q+(flute*(i%2) if not q else 0),z+r*cos(t))
+    for i in range(n):
+        face([p(i,0),p(i+1,0),p(i+1,1),p(i,1)],c if isinstance(c,str) else c[i%len(c)])
+    if top>.02:face([p(i,1) for i in range(n)],c if isinstance(c,str) else c[0])
+def disk(x,y,z,r,c,n=12):
+    face([(x+cos(i*pi*2/n)*r,y+sin(i*pi*2/n)*r,z) for i in range(n)],c)
+def star(x,y,z,r,c):
+    pts=[(x+sin(i*pi/5)*r*(.48 if i%2 else 1),y+cos(i*pi/5)*r*(.48 if i%2 else 1),z) for i in range(10)]
+    for i in range(10):face([pts[i],pts[i-1],(x,y,z+r*.22)],c)
+def gem(x,y,z,r,c):
+    face([(x-r,y,z),(x,y-r*1.5,z),(x+r,y,z),(x,y+r*1.5,z)],c)
 def envelope(x,y,z,s,c=w,seal=red):
- box(x,y,z,s,.65*s,.11*s,c)
- for k in [-1,1]:
-  box(x+k*s*.215,y+s*.11,z+s*.064,.54*s,.045*s,.024*s,wood,-k*-.6)
- globe(x,y-.042*s,z+.08*s,.112*s,.112*s,.042*s,seal,8,4)
+    bevel(x,y,z,s,.655*s,.135*s,c,s*.074)
+    for k in [-1,1]:
+        box(x+k*s*.217,y+s*.117,z+s*.084,.54*s,.044*s,.028*s,'b95e25',k*.57)
+    globe(x,y-.03*s,z+.11*s,.124*s,.124*s,.049*s,seal,9,4)
+    star(x,y-.03*s,z+.164*s,.076*s,'ffea87')
 def wing(x,y,z,s):
- for k in [-1,1]:
-  for j in range(3):
-   box(x+k*s*(.46+j*.07),y+s*(j-1)*.145,z,(.25+j*.105)*s,.118*s,.08*s,iv,k*.15)
-envelope(0,0,0,.74,'ffe24b')
+    for k in [-1,1]:
+        for j in range(3):
+            a=.31+j*.148
+            b=.44+j*.072
+            points=[(b-a*.5,j*.142-.183),(b+a*.22,j*.142-.17),(b+a*.45,j*.142-.097),(b+a*.53,j*.142+.043),(b-a*.5,j*.142-.032)]
+            face([(x+u*k*s,y+v*s,z) for u,v in points][::k],['ffbb4a','ffe9a5',w][j])
+envelope(0,0,0,.79,'ffcf30','e53432')
+face([(-.336,.219,.056),(.336,.219,.056),(0,-.006,.056)],'fff488')
 end('Letter')
-box(0,0,0,.92,.8,.77,sun)
-box(0,.05,0,.95,.15,.79,red)
-box(0,0,0,.17,.82,.81,red)
-envelope(.15,.12,.43,.48)
-for k in (-1,1):box(k*.15,.47,0,.29,.12,.2,red,k*.42)
-wing(0,.12,0,1.16)
+bevel(0,0,0,1.02,.82,.8,'ff9140',.088)
+bevel(0,.24,0,1.08,.32,.86,sun,.052)
+box(0,0,0,.16,.86,.88,red)
+envelope(.04,.02,.46,.61)
+for k in (-1,1):box(k*.15,.5,0,.31,.15,.2,red,k*.42)
+wing(0,.12,0,1.25)
 end('Package')
 for k in (-1,1):
- box(k*.96,1.7,0,.22,3.4,.44,tea)
- box(k*.96,.15,0,.38,.3,.65,navy)
- for j in range(4):box(k*.96,.6+j*.62,0,.24,.26,.46,iv)
-box(0,3.24,0,2.38,.47,.54,tea)
-box(0,3.48,0,2.48,.09,.6,sun)
-wing(0,3.27,.32,1.18)
-envelope(0,3.26,.39,1.05)
-box(0,.018,0,2,.035,1.9,tea)
-for k in (-1,1):box(k*.22,.04,0,.52,.04,.16,w)
+    x=k*1.03
+    bevel(x,1.5,0,.29,3,.55,'087778')
+    bevel(x,.195,0,.46,.39,.68,navy)
+    for j in range(4):box(x,.67+j*.58,0,.31,.235,.57,iv)
+    globe(x,3.52,0,.16,.17,.16,sun)
+    for j in range(3):disk(x,.97+j*.58,.31,.068,'fff277')
+bevel(0,3.13,0,2.61,.63,.67,'026c7c',.16)
+bevel(0,3.2,.1,2.72,.54,.64,'16be97',.15)
+bevel(0,3.49,0,2.74,.12,.7,sun)
+wing(0,3.25,.49,1.44)
+envelope(0,3.28,.54,1.07)
+box(0,.011,0,2,.022,1.9,tea)
+for j in range(2):
+    for k in (-1,1):box(k*.34,.034,j*.66-.28,.48,.04,.16,iv)
 end('Gate')
 for name in ['Hop','Duck']:
- low=name=='Hop'
- basey=.54 if low else 1.68
- for k in [-1,1]:
-  box(.95*k,basey*.54,0,.13,basey*1.08,.22,ink)
-  box(.95*k,.08,0,.32,.16,.63,ink)
-  globe(.95*k,basey+.35,0,.12,.12,.12,sun)
- box(0,basey,0,2.25,.63,.24,red if low else blue)
- for i in (-1,1):
-  for j in [-1,1]:
-   box(i*.87+j*.09,basey,.135,.12,.62,.035,iv,-.35)
-  box(i*.18,basey,.15,.53,.15,.035,w,(-1 if low else 1)*i*.58)
- end(name)
-for name,coat in [('Van',red),('Cart',tea),('Depot',blue)]:
- box(0,.36,0,1.87,.38,3.12,ink)
- box(0,1.35,-.2,2.04,1.84,2.65,coat)
- box(0,1.49,1.08,1.97,1.22,.64,coat)
- box(0,1.62,1.41,1.72,.65,.06,glass)
- box(0,1.93,1.456,1.63,.05,.038,'92e3e6')
- box(0,1.65,1.47,.07,.64,.075,ink)
- box(0,.86,1.36,2.03,.68,.85,coat)
- box(0,.43,1.71,2.13,.17,.32,iv)
- box(0,.81,1.79,.96,.3,.085,ink)
- for k in [-1,1]:
-  box(k*.99,1.44,.06,.09,.25,2.65,iv)
-  box(k*.78,.85,1.81,.34,.26,.08,'fff29d')
-  box(k*1.08,1.61,1.18,.15,.28,.17,ink)
-  for z in [-.92,1]:
-   globe(k*.91,.35,z,.2,.4,.41,ink,10,6)
-   globe(k*1.075,.35,z,.06,.2,.2,iv)
- box(0,2.26,-.02,2.07,.14,3,iv)
- wing(0,2.44,.72,.93)
- envelope(0,2.44,.8,.89,sun)
- if name=='Depot':
-  for k in [-1,1]:
-   box(1.64*k,.36,.78,.88,.72,.89,sun)
-   box(1.64*k,.36,.78,.15,.76,.91,red)
-  for i in range(15):
-   for j in range(2):box((i-7)*.31,.013,2.3+j*.31,.31,.026,.31,w if (i+j)%2 else ink)
- end(name)
+    low=name=='Hop'
+    y=.54 if low else 1.74
+    for k in [-1,1]:
+        box(.95*k,y*.55,0,.145,y*1.1,.2,ink)
+        bevel(.95*k,.09,0,.32,.18,.64,navy)
+        globe(.95*k,y+.389,0,.108,.114,.108,'ffc341')
+        box(.95*k,y+.29,0,.25,.12,.26,ink)
+    bevel(0,y,0,2.27,.65,.28,ink,.09)
+    bevel(0,y,.087,2.22,.57,.19,'f53d33' if low else '1675db',.078)
+    for i in (-1,1):
+        for j in [-1,1]:
+            box(i*.82+j*.103,y,.20,.12,.545,.022,iv,-.35)
+        box(i*.18,y,.21,.53,.145,.028,w,(-1 if low else 1)*i*.55)
+        disk(i*1.027,y,.22,.033,iv)
+    end(name)
+# A bubble cab, split windscreen, painted metal trim, roof parcel and whitewall tyres.
+for name,coat in [('Van','ef5146'),('Cart','13ae99'),('Depot','2975da')]:
+    box(0,.36,0,1.87,.38,3.12,ink)
+    bevel(0,1.35,-.27,2.04,1.87,2.43,coat,.21)
+    bevel(0,1.38,.81,2.02,1.7,1.19,iv,.19)
+    bevel(0,1.66,1.406,1.78,.76,.18,navy,.082)
+    for k in [-1,1]:
+        bevel(.425*k,1.66,1.486,.78,.59,.09,'377e9f',.063)
+        for j in range(2):
+            box(.42*k-.12+j*.17,1.66,1.54,.084-j*.04,.53,.009,'70c9dc',-.36)
+        box(.43*k,1.421,1.555,.49,.042,.024,ink,.21)
+        bevel(k*1.09,1.61,1.18,.18,.3,.2,ink)
+        box(k*1.01,1.42,-.22,.078,.25,2.35,iv)
+        for z in [-.94,1.04]:
+            globe(k*.91,.38,z,.19,.39,.394,ink,9,5)
+            globe(k*1.066,.38,z,.069,.235,.234,iv)
+            globe(k*1.121,.38,z,.049,.141,.14,sun)
+    bevel(0,.87,1.32,2.08,.84,.86,coat,.205)
+    bevel(0,.49,1.72,2.13,.197,.35,iv,.074)
+    bevel(0,.81,1.75,.94,.29,.09,ink)
+    for j in range(6):box(j*.139-.347,.81,1.804,.055,.21,.03,glass)
+    for k in [-1,1]:
+        for z,r,c in [(1.765,.216,'994354'),(1.79,.185,iv),(1.8,.147,'fff7aa')]:
+            disk(k*.743,.89,z,r,c)
+        box(k*.69,.54,1.91,.24,.15,.06,ink)
+    star(0,1.124,1.765,.14,'ffdb50')
+    bevel(0,2.27,-.01,2.16,.18,3.14,coat,.088)
+    bevel(0,2.375,0,1.92,.119,1.47,iv)
+    wing(0,2.56,.755,1.21)
+    envelope(0,2.55,.86,.91,sun)
+    if name=='Depot':
+        # A tiny postal sorting garage with a checkered forecourt.
+        # The lettering lives on the physical marquee in depot.tscn.
+        box(0,.015,.39,4.39,.052,4.94,'c98059')
+        for u in range(6):
+            for j in range(6):
+                box((u-2.5)*.715,.043,j*.713-1.63,.7,.022,.697,'f6cd95' if (j+u)%2 else 'fadba3')
+        for k in [-1,1]:
+            x=k*1.9
+            bevel(x,1.56,.25,.36,3.14,1.12,iv)
+            bevel(x,1.56,.814,.243,3.14,.13,'1671b5')
+            for j in range(6):
+                box(x,1.23+j*.298,.9,.249,.122,.045,iv,-.32)
+            for y in [.11,2.74]:
+                bevel(x,y,.25,.49,.21,1.23,navy)
+            box(x,2.86,.25,.47,.116,1.22,sun)
+            globe(x,3.88,.41,.155,.173,.159,sun)
+            bevel(x,2.39,1,.41,.518,.31,ink)
+            bevel(x,2.39,1.136,.32,.367,.22,'fff7a3')
+            bevel(x,2.678,1,.503,.106,.49,red)
+            bevel(x,2.13,1,.439,.11,.37,navy)
+            for j in range(2):
+                bevel(k*(1.59+j*.109),.427+j*.628,.92,.812-.21*j,.714-.15*j,.792,
+                      'ffad33' if j==0 else ('e75b56' if k<0 else '56beae'))
+                box(k*(1.59+j*.109),.427+j*.628,.925,.136,.728-.15*j,.805,red if j==0 else iv)
+                envelope(k*(1.59+j*.109),.453+j*.628,1.342,.45-.12*j)
+        box(0,3.048,-.36,4.36,.236,3.34,ink)
+        for j in range(15):
+            x=(j-7)*.294
+            c=iv if j%2 else red
+            box(x,3.03,1.17,.295,.136,.82,c,0,-.28)
+            disk(x,2.913,1.585,.147,c,10)
+            box(x,2.968,1.53,.294,.13,.1,c)
+        bevel(0,3.492,.76,4.24,.891,1.02,red,.198)
+        bevel(0,3.475,1.27,4.37,.837,.231,'ffb128',.166)
+        bevel(0,3.475,1.348,4.24,.708,.166,'163967',.123)
+        for k in [-1,1]:
+            star(k*1.851,3.47,1.46,.165,'ffcc35')
+            for j in range(4):globe(k*(.96+j*.251),3.951,.74,.071,.096,.073,'fff891',7,4)
+        wing(0,4.166,.835,2.04)
+        envelope(0,4.191,.952,1.367,'ffcf41')
+        box(0,.047,2.486,4.38,.02,.778,red)
+        for i in range(14):
+            for j in range(2):box((i-6.5)*.302,.061,2.329+j*.303,.302,.014,.303,w if (i+j)%2 else ink)
+    end(name)
 box(0,1.06,0,2.18,.18,6,tea,0,-.33)
+for k in [-1,1]:
+    face([(k*1.076,.04,2.97),(k*1.076,2.052,-2.97),(k*1.076,.04,-2.97)],'087b81')
+for j in range(9):box(0,1.153-(j-4)*.63*.33,(j-4)*.63,1.84,.02,.045,'3bdac0',0,-.33)
 for k in (-1,1):box(k,1.14,0,.14,.08,6,sun,0,-.33)
 for j in [-2,0,2]:
  for k in (-1,1):box(k*.25,1.19-j*.33,j,.47,.05,.27,iv,0,-.33)
 end('Ramp')
 box(0,.94,0,2.12,1.88,12,blue)
 box(0,1.94,0,2.21,.12,12,iv)
+bevel(0,.91,6.02,1.98,1.76,.1,navy)
+for k in (-1,1):
+    bevel(k*.457,1,6.1,.878,1.476,.12,'398cc9')
+    for j in range(4):box(k*.457,.61+.26*j,6.172,.768,.044,.02,'2469a5')
+    box(k*.121,.88,6.18,.053,.371,.065,sun)
+    box(k*1.064,1.05,0,.063,.17,11.83,iv)
+    box(k*1.064,.84,0,.066,.09,11.83,sun)
+    box(k*.754,.21,6.09,.372,.145,.15,red)
+for j in range(11):box(0,2.001,j-5,1.922,.012,.035,'d3b483')
 for k in (-1,1):
  box(k,2.017,0,.11,.06,12,sun)
  for j in [-5,-3,3,5]:globe(k,.31,j,.13,.32,.32,ink)
 end('Roof')
-for i in range(4):
- box(0,0,0,.47,.09,1.29,[red,blue,tea,pink][i])
- box(0,.005,0,.19,.1,1.26,sun)
- for k in [-1,1]:
-  box(0,.046,k*.61,.46,.14,.24,iv)
-  for j in [-1,1]:globe(j*.19,-.09,k*.43,.079,.084,.084,ink)
- end('Board'+str(i))
-for i,c in enumerate([pink,lime,blue,sun,red]):
- globe(0,0,0,.57,.57,.32,c,12,8)
- for k in [-1,1]:box(k*.1,0,.33,.21,.43,.05,iv,-.38)
- box(0,.14,.345,.42,.12,.06,iv)
- wing(0,0,0,1.1)
- end('Power'+str(i))
-for i,c in enumerate(['ffad70','7edbce','ffd867','e77878','8aa5dc','f692b5']):
- roof=[red,tea,blue,red,navy,'a66697'][i]
- h=5.2+i%3*1.18
- box(0,h*.5,0,6.5,h,6.86,c)
- box(0,.2,0,6.65,.4,7,wood)
- box(0,2.95,0,6.66,.18,7,iv)
- for k in [-1,1]:
-  box(k*3.12,h*.5,3.44,.22,h,.1,iv)
-  box(k*1.73,h+.6,0,3.95,.29,7.5,roof,-k*.41)
-  box(k*1.67,h+.56,3.63,3.79,.18,.3,w,-k*.41)
- box(0,h-.02,0,7,.22,7.24,roof)
- for k in [1,-1]:face([(-3.2,h,3.48*k),(3.2,h,3.48*k),(0,h+1.39,3.48*k)][::k],iv)
- globe(0,h+.54,3.5,.33,.33,.06,glass,8,4)
- box(2.25,h+1,1,.6,1.7,.62,wood)
- box(2.25,h+1.88,1,.78,.22,.78,iv)
- for x in [-2,0,2]:
-  for y in [1.39,h-1.18]:
-   box(x,y,3.47,1.47,1.86,.14,iv)
-   box(x,y,3.57,1.22,1.58,.08,glass if i%3!=1 else 'ffdf98')
-   box(x,y,3.65,.08,1.63,.06,w)
-   box(x,y+.23,3.64,1.24,.07,.04,w)
-   box(x,y-.89,3.62,1.57,.16,.38,roof)
-   if y>2 and i%2==0:
-    for j in range(3):globe(x+.42*(j-1),y-.69,3.79,.29,.21,.19,lime if j!=1 else pink,6,4)
- for j in range(13):
-  ac=iv if j%2 else roof
-  box((j-6)*.49,2.68,3.93,.49,.13,1.09,ac,0,-.35)
-  box((j-6)*.49,2.38,4.45,.49,.24,.1,ac)
- end('Shop'+str(i))
-for i,c in enumerate(['66b95a','379483','f29d42','695699','e8fafc','f48eb6']):
- box(0,1.6,0,.43,3.2,.43,wood)
- for k in [-1,1]:
-  box(.46*k,2.4,0,.28,1.5,.28,wood,-.62*k)
-  globe(k*.71,3.3,0,1.06,1.22,1.21,c,7,5)
- globe(0,4.35,0,1.33,1.63,1.43,c if i!=0 else '97d84b',8,5)
- for j in [-1,0,1]:globe(j*.51,.43,.4,.68,.58,.77,c,6,4)
- end('Tree'+str(i))
-for j in [-1,0,1]:globe(2.2*j,-abs(j)*.44,0,2.45,2.2-abs(j),1.98,w,7,5)
+for i,coat in enumerate([red,blue,tea,pink]):
+    for k in [-1,1]:
+        globe(0,0,k*.55,.286,.067,.286,coat)
+        globe(0,.044,k*.55,.241,.032,.222,sun)
+        for j in [-1,1]:
+            globe(j*.22,-.09,k*.43,.082,.106,.106,ink)
+            globe(j*.294,-.09,k*.43,.028,.06,.06,'ffeb83',6,4)
+    box(0,0,0,.572,.12,1.12,coat)
+    for k in [-1,1]:box(k*.13,.061,0,.053,.035,1.13,iv)
+    end('Board'+str(i))
+
+for i,c in enumerate([pink,'80cc45','25ade7','ffa316','f54b45']):
+    wing(0,0,0,1.23)
+    globe(0,0,0,.604,.604,.288,c,12,6)
+    ring(0,0,.185,.536,.536,.047,'ffeb9c',20)
+    disk(0,0,.293,.438,c,16)
+    if i==0:
+        ring(0,.007,.31,.29,.29,.166,iv,10,-pi,pi)
+        for k in [-1,1]:
+            box(.206*k,.129,.329,.166,.28,.051,iv)
+            box(.206*k,.261,.35,.166,.12,.05,ink)
+    elif i==1:
+        bevel(-.034,.101,.31,.304,.401,.07,iv)
+        bevel(.054,-.096,.32,.53,.223,.08,iv)
+        for j in range(2):box(.011,-.218-j*.07,.33,.34,.041,.03,ink,.14)
+    elif i==2:
+        for k in [-1,1]:
+            bevel(.165*k,.09,.32,.22,.43,.058,iv)
+            face([(.159*k,-.35,.336),(.151*k-.088,-.13,.336),(.151*k+.088,-.13,.336)],sun)
+    elif i==3:
+        for y in [.23,-.219]:box(.089,y,.32,.34,.095,.05,w)
+        box(.095,.0,.32,.502,.102,.05,w,.86)
+        box(.239,.158,.32,.087,.122,.05,w)
+        for k in [-1,1]:box(-.23,0,.32,.082,.248,.05,ink,.8*k)
+    else:
+        globe(0,0,.34,.149,.343,.046,w,8,5)
+        disk(0,.062,.397,.076,blue)
+        for k in [-1,1]:box(.14*k,-.142,.33,.089,.223,.04,iv,.45*k)
+        gem(0,-.316,.37,.075,sun)
+    end('Power'+str(i))
+# Sweet shops, fruit stalls and attic apartments.
+for i,c in enumerate(['ffad74','69d4c5','ffce61','ff8e8b','81bbee','ffbfc6']):
+    roof=['d5434d','188a8c','2972a2','c34055','345883','a74e72'][i]
+    h=5.46+i%3*.54
+    box(0,h*.5,0,6.58,h,6.86,c)
+    box(0,.22,0,6.65,.44,7,'9d5647')
+    box(0,2.99,0,6.69,.19,7.33,iv)
+    for k in [-1,1]:
+        box(k*3.12,h*.5,3.44,.22,h,.1,iv)
+        box(k*1.73,h+.72,0,4.04,.27,7.48,roof,-k*.48)
+        box(k*1.71,h+.69,3.71,3.94,.23,.3,w,-k*.48)
+        for layer in range(3):
+            box(k*(.9+layer*.94),h+1.45-layer*.48,0,.17,.2,7.21,roof,-k*.48)
+        for z in (-1.85,1.85):
+            box(k*3.308,1.52,z,.06,1.81,1.34,roof)
+            box(k*3.35,1.52,z,.05,1.5,1.08,'4d91a3')
+            box(k*3.382,1.8,z,.06,.11,1.17,w)
+            box(k*3.382,1.52,z,.06,1.59,.08,w)
+    box(0,h-.04,0,7.05,.25,7.25,roof)
+    for k in [1,-1]:face([(-3.21,h,3.48*k),(3.21,h,3.48*k),(0,h+1.57,3.48*k)][::k],iv)
+    disk(0,h+.62,3.5,.48,roof)
+    disk(0,h+.62,3.53,.39,'fef2c5')
+    box(.07,h+.7,3.55,.046,.28,.07,ink,-.73)
+    box(-.11,h+.55,3.56,.04,.31,.07,ink,-1.03)
+    box(2.25,h+1,1,.6,1.7,.62,wood)
+    box(2.25,h+1.88,1,.78,.22,.78,iv)
+    for x in [-2,0,2]:
+        for y in [1.36,h-1.31]:
+            box(x,y,3.475,1.55,1.87,.137,iv)
+            box(x,y,3.571,1.27,1.61,.08,'2e607e')
+            box(x,y-.09,3.62,1.14,1.26,.033,'4f91ab' if (i+x)%3 else 'ffb452')
+            for j in range(2):
+                box(x-.25+.19*j,y-.09,3.65,.07+j*.07,1.13,.02,'85d4db' if (i+x)%3 else 'ffdc8c',-.35)
+            box(x,y,3.68,.091,1.64,.06,w)
+            box(x,y+.35,3.68,1.24,.086,.04,w)
+            box(x,y-.89,3.65,1.59,.16,.39,roof)
+            if y>2:
+                box(x,y-.76,3.87,1.36,.29,.35,wood)
+                for j in range(3):
+                    globe(x+.43*(j-1),y-.56,3.89,.295,.21,.23,'68a743',5,3)
+                    disk(x+.43*(j-1),y-.53,4.124,.095,[pink,sun,w][j],6)
+        if x:
+            for j in range(3):
+                box(x+(j-1)*.364,1.03,3.84,.32,.27+.12*(j%2),.25,[red,sun,tea][(i+j)%3])
+    box(0,1.12,3.75,1.43,2.24,.11,roof)
+    box(0,1.48,3.84,1.12,.95,.11,glass)
+    box(0,1.48,3.911,.078,.95,.05,iv)
+    globe(.45,.88,3.98,.095,.08,.09,sun,6,3)
+    for j in range(13):
+        x=(j-6)*.496
+        ac=iv if j%2 else roof
+        box(x,2.7,3.99,.497,.115,1.15,ac,0,-.33)
+        box(x,2.39,4.51,.496,.22,.096,ac)
+        disk(x,2.29,4.56,.247,ac,9)
+    # A hanging sign faces the oncoming runner on either side of the street.
+    for k in [-1,1]:
+        box(k*2.78,3.54,4.27,.073,.074,1.51,navy)
+        box(k*2.78,3.08,4.94,.17,.81,.86,roof)
+        for side in [-1,1]:
+            box(k*2.78+side*.09,3.08,4.94,.02,.64,.69,iv)
+            globe(k*2.78+side*.12,3.08,4.94,.055,.197,.23,[red,tea,red][i%3],7,4)
+    end('Shop'+str(i))
+# Gently fluted foliage. The clusters vary by neighbourhood.
+for i,c in enumerate(['4bba72','369e89','e7863a','574398','85bedd','ef7899']):
+    cone(0,0,0,.32,.13,3.21,'995339',7)
+    for k in [-1,1]:
+        box(.46*k,2.4,0,.28,1.5,.28,wood,-.62*k)
+    light=['99db4e','62d3a3','ffca46','9d66bc','e9fbff','ffb1be'][i]
+    for j in range(5):
+        t=j*1.2566
+        globe(.84*cos(t),3.22+.21*sin(3*t),.84*sin(t),1.06,1.12,1.16,c,7,4)
+    globe(0,4.23,0,1.38,1.51,1.43,light,8,5)
+    for j in range(6):
+        t=j*2.4
+        globe(cos(t),4.11+.34*sin(t*3.29),sin(t),.56,.66,.55,light,6,3)
+    if i in (0,1,5):
+        for j in range(10):
+            t=j*2.4
+            globe(1.67*cos(t),3.31+.49*sin(t*3),1.67*sin(t),.123,.149,.123,'ff6955' if i!=5 else w,6,3)
+    end('Tree'+str(i))
+for j in [-1,0,1]:globe(2.31*j,-abs(j)*.39,0,2.71,2.11-abs(j),1.95,w,9,6)
 end('Cloud')
 for i,c in enumerate([red,tea,pink,sun]):
  globe(0,0,0,2.65,3.11,2.65,[c,iv],12,8)
@@ -194,6 +406,7 @@ globe(0,4.1,0,.14,.16,.14,sun)
 end('Lamp')
 for k in [-1,1]:box(k*3.55,2.78,0,.14,5.56,.14,wood)
 for i in range(17):
+ if i%2:globe((i-8)*.43,4.94+.055*((i-8)*.43)**2,0,.09,.09,.09,'ffef96',6,3)
  x=(i-8)*.43;y=4.86+.055*x*x
  box(x,y,0,.46,.045,.05,iv,.11*x)
  face([(x-.2,y,0),(x,y-.49,0),(x+.2,y,0)],[pink,iv,tea,sun,red][i%5])
@@ -261,18 +474,185 @@ for d in [-1,1]:
   box(d*(.53+j*.04),.12+j*.18,0,.19,.19,.19,[tea,iv,sun,iv][j])
 globe(0,.58,0,.56,.56,.28,pink,10,6)
 end('Beacon')
+
+# Garden and farmland
+for j in range(7):
+    x=j*.59-1.77
+    y=.49+.32*sin(j*1.33)**2
+    box(x,y*.48,0,.06,y,.062,'47894a')
+    for k in [-1,1]:box(x+.132*k,y*.37,0,.317,.137,.091,'83d248',.56*k)
+    for i in range(7):
+        t=i*2*pi/7
+        disk(x+.17*cos(t),y+.17*sin(t),.05,.109,'ffca19',6)
+    disk(x,y,.075,.144,'a85634',8)
+end('Garden')
+for j in [-1,1]:
+    box(j*2.24,2.7,0,.28,6,.28,navy,-j*.541)
+for j in [0,5.42]:
+    box(0,j,0,7 if j==0 else 1,.27,.76,red)
+end('Stand')
+for t in (0,.31):
+    ring(0,0,t,4.76,4.76,.18,iv,36)
+    ring(0,0,t,4.43,4.43,.068,sun,36)
+for j in range(12):
+    t=j*pi/6
+    x,y=4.63*cos(t),4.63*sin(t)
+    box(x/2,y/2,.097,4.73,.113,.124,iv,t)
+    disk(x,y,.37,.548,[red,tea,sun,'ff79a7'][j%4])
+    disk(x,y,.38,.342,'ffebb7')
+    disk(x,y,.39,.26,'528ea3')
+disk(0,0,.42,.93,red)
+star(0,0,.45,.82,'fff080')
+end('Wheel')
+for i,c in enumerate([red,tea,pink]):
+    cone(0,.01,0,2.85,2.93,2.5,[iv,c],16)
+    cone(0,2.29,0,3.37,.04,2.91,[iv,c],16,.34)
+    box(0,.95,2.86,1.53,1.91,.11,ink)
+    box(0,5.59,0,.088,1.32,.111,iv)
+    face([(0,5.59,0),(1.51,5.94,0),(0,6.35,0)],sun)
+    end('Tent'+str(i))
+# Sea glass and strawberry parasols
+for i,c in enumerate([red,tea,sun]):
+    globe(0,-.13,0,4.14,.51,3.71,'ffe1a0',11,5)
+    cone(0,0,0,.081,.085,2.52,iv)
+    cone(0,2.21,0,2.11,.074,.92,[iv,c],14,.22)
+    globe(0,3.14,0,.135,.138,.135,c)
+    globe(.72,.708,1.39,.437,.451,.437,[iv,c,iv,blue])
+    for k in [-1,1]:box(k*.79,.314,.53,.763,.06,1.84,c)
+    end('Island'+str(i))
 for j in range(5):
- s=.78+j*.047
- box(0,.17+j*.24,0,s,.2,s,red if j%2==0 else iv)
-globe(0,1.42,0,.59,.53,.6,w)
-globe(0,1.52,.49,.23,.21,.21,sun)
+    cone(0,j*1.73,0,2.17-j*.216,1.954-j*.216,1.74,iv if j%2==0 else red,14)
+    disk(0,.76+j*1.73,2.112-j*.216,.315,navy)
+cone(0,8.62,0,1.72,1.72,.39,navy)
+cone(0,8.96,0,1.14,1.14,1.36,'ffea79')
+for j in range(8):box(1.1*cos(.785*j),9.64,1.1*sin(.785*j),.125,1.45,.116,navy)
+cone(0,10.31,0,1.67,.12,1.25,red)
+globe(0,11.66,0,.204,.256,.204,sun)
+end('BeaconHouse')
+globe(0,.27,0,2.21,.628,.87,red)
+box(0,.46,0,4.01,.23,1.46,iv)
+box(0,2.17,0,.097,3.62,.099,wood)
+for k in [-1,1]:
+    face([(.07*k,1,0),(1.9*k,1,0),(.07*k,3.74+.51*k,0)][::k],w if k<0 else 'ffe578')
+end('Yacht')
+
+# Lantern mushrooms, snow lanterns and frosted firs
+for i,cap in enumerate(['ea6b98','7563db']):
+    for x,h,z in [(.63,.93,.54),(-.88,1.37,-.18),(.26,2.65,-.58)]:
+        cone(x,0,z,.234*h,.107*h,h,'fee897',7)
+        globe(x,h,z,.604*h,.47*h,.607*h,cap,9,6)
+        globe(x,.902*h,z,.638*h,.197*h,.631*h,'ffb768',9,4)
+        for j in range(7):
+            t=j*.898
+            globe(x+.44*h*cos(t),h*1.274,z+.44*h*sin(t),.099*h,.113*h,.095*h,'fff1b4',6,3)
+    end('Lantern'+str(i))
+box(0,1.25,0,.57,2.5,.57,wood)
+for j in range(4):
+    y=1+j*1.137
+    a=2.19-j*.335
+    cone(0,y,0,a,.102,2.61,'317489' if j%2 else '215772',12,.36)
+    cone(0,y+.316,0,a*.96,.04,2.323,'ecfaff',12,.265)
+    for k in range(6):
+        t=k*pi/3+j*.31
+        globe(a*cos(t)*.945,y+.375,a*sin(t)*.945,.17,.21,.17,[sun,red,'89fff5'][k%3],6,4)
+star(0,7,0,.622,sun)
+end('Pine')
+for y,r in [(.76,.823),(1.72,.622)]:
+    globe(0,y,0,r,r,r,'f7ffff',10,6)
+for k in [-1,1]:
+    disk(k*.18,1.794,.615,.067,navy)
+    box(k*.895,1.115,0,.95,.083,.083,wood,.56*k)
+for j in range(3):disk(0,.58+j*.223,.833,.074,ink)
+globe(0,1.666,.639,.118,.114,.266,'fe852c')
+cone(0,1.159,0,.64,.586,.213,red)
+cone(0,2.09,0,.73,.734,.132,ink)
+cone(0,2.15,0,.43,.454,.584,ink)
+cone(0,2.21,0,.464,.464,.148,red)
 end('Snowman')
-for j in range(6):
- t=j*math.pi/3
- x,z=math.cos(t)*.41,math.sin(t)*.41
- face([(x-.18,.18,z-.14),(x+.18,.18,z+.14),(x*1.8,1+j*.23,z*1.8)],['71e5ff','fa95ef','ae82ff'][j%3])
+for k in range(3):
+    x=(k-1)*5.3
+    h=[8,14,10][k]
+    cone(x,0,2*abs(k-1),7.3,.23,h,'658abd',8)
+    cone(x,h*.602,2*abs(k-1),3.44,.251,h*.411,'e6f6ff',8,1.04)
+end('Peaks')
+# Opal columns, suspended rocks, aurora planet
+for j in range(7):
+    x,z=1.12*cos(j*2.41),1.12*sin(j*2.41)
+    h=1.29+(j*7%5)*.578
+    co=['6eefff','ff9cff','a088fa'][j%3]
+    cone(x,0,z,.632,.412,h,[co,'7c70dc',co],6)
+    cone(x,h,z,.417,.025,.917,[co,'eeeaff'],6)
 end('Crystal')
-bpy.ops.export_scene.gltf(filepath=str(out/'post.glb'),export_format='GLB',export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
+cone(0,-2.36,0,.325,2.87,2.31,['6741a7','8054c6'],8)
+cone(0,-.122,0,2.996,2.746,.471,'be7eff',8)
+for k in [-1,1]:
+    star(k*2.56,2.92+k,0,.631,sun)
+    gem(k*1.81,2.02,0,.235,iv)
+end('Asteroid')
+globe(0,0,0,4,4,4,'f68dbe',16,12)
+for j in range(3):
+    y=(j-1)*1.32-.18
+    r=math.sqrt(16-y*y)+.07
+    cone(0,y-.21,0,r+.21*y/r,r-.21*y/r,.42,['ffdf99','ffb2a8','e073c6'][j],18)
+for j in range(3):
+    def band(i,w):
+        t=i*2*pi/36
+        return (w*cos(t),w*.285*sin(t),w*sin(t))
+    r=5.46+j*.77
+    for i in range(36):
+        face([band(i,r),band(i+1,r),band(i+1,r+.66),band(i,r+.66)],['ffb7e8','ffefbf','b2eeff'][j])
+end('Saturn')
+
+# Linear packed masks for a 12 x 24 metre strip. Mipmaps keep the seams
+# quiet at the vanishing point. Red is stone, green is planks, blue is shade.
+def pave():
+    import numpy as np
+    import zlib,struct
+    rng=np.random.default_rng(9)
+    n=512
+    z,x=np.mgrid[:2*n,:n].astype(np.float32)
+    z=(z+.5)*12/n
+    x=(x+.5)*12/n-6
+    def ramp(s):
+        q=np.clip(s,0,1)
+        return q*q*(3-2*q)
+    def brick(u,v,roundness):
+        a=np.abs(u%1-.5)
+        b=np.abs(v%1-.5)
+        sdf=np.hypot(np.maximum(0,a-.5+roundness*.57),np.maximum(0,b-.5+roundness))-roundness
+        sdf=np.maximum(sdf,np.maximum((a-.5)*1.75,b-.5))
+        block=rng.uniform(-.052,.052,(64,64))[np.floor(u).astype(int),np.floor(v).astype(int)]
+        return .838+block-.227*ramp((sdf+.038)*38)+.116*ramp((sdf+.078)*26)*(v%1<.55)
+    stone=brick(x/1.26+np.floor(z/.75)*.5,z/.75,.093)
+    planks=brick(x/3+np.floor(z*2)*.5,z*2,.049)+.021*np.sin(107*z+np.sin(3*x+56*z))
+    shade=ramp((np.abs(x)-2.82)*.48)*.53
+    # Dappled light from overhanging trees and the building line.
+    for side in (-1,1):
+        for i in (0,1):
+            u=x*side
+            v=(z+12-12*i-5+(u-5.9)*.51)%24-12
+            q=u-4.7+.59*side+.23*i
+            canopy=ramp((2.15-np.hypot(q,v))/.59)*.76
+            for j in range(42):
+                a=rng.uniform(0,6.28)
+                r=rng.uniform(1.39,2.37)
+                d=np.hypot(q-r*np.cos(a),v-r*np.sin(a))
+                canopy=np.maximum(canopy,ramp((rng.uniform(.14,.76)-d)/.226)*rng.uniform(.44,1))
+            shade=np.maximum(shade,canopy)
+    seed=rng.normal(0,.013,x.shape)
+    data=np.dstack([stone+seed,planks+seed,shade])
+    def chunk(tag,data):
+        return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
+    pixels=b''.join(b'\0'+row.tobytes() for row in np.uint8(np.clip(data*255,0,255)))
+    hdr=struct.pack('>IIBBBBB',n,n*2,8,2,0,0,0)
+    (out/'paving.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',hdr)+chunk(b'IDAT',zlib.compress(pixels,9))+chunk(b'IEND',b''))
+pave()
+# Keep the Town landmark independent from the full runner scenery.
+for town,filename in [(True,'postal_stop.glb'),(False,'post.glb')]:
+    for obj in bpy.context.scene.objects:
+        obj.select_set((obj.name=='Depot')==town)
+    bpy.ops.export_scene.gltf(filepath=str(out/filename),export_format='GLB',export_yup=True,
+        export_vertex_color='ACTIVE',export_all_vertex_colors=True,use_selection=True)
 for i,o in enumerate(sorted(bpy.context.scene.objects,key=lambda x:x.name)):
- o.location=((i%7)*10,(i//7)*12,0)
+ o.location=((i%8)*20,(i//8)*17,0)
 bpy.ops.wm.save_as_mainfile(filepath=str(base.parent/'Air Mail Dash.blend'))
