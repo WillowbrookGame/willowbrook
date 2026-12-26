@@ -14,6 +14,8 @@ var total := [0,0,0,0,0]
 var standings := [0,1,2,3,4]
 var kit := 0
 var auto_gas := false
+var fx_off := false
+var music_off := false
 var badges := 0
 var records := [0.0,0.0,0.0,0.0]
 var cups := 0
@@ -37,6 +39,8 @@ func load_garage(tree: SceneTree, session: Node) -> void:
 	badges = int(cfg.get_value("garage","badges",0))&15
 	level = clampi(int(cfg.get_value("garage","level",1)),0,2)
 	auto_gas = cfg.get_value("garage","gas",false)==true
+	fx_off = cfg.get_value("audio","fx_off",false)==true
+	music_off = cfg.get_value("audio","music_off",false)==true
 	cups = maxi(0,int(cfg.get_value("garage","cups",0)))
 	for i in 4: records[i] = maxf(0,float(cfg.get_value("laps",str(i),0)))
 	for i in 3: medals[i] = maxi(0,int(cfg.get_value("medals",str(i),0)))
@@ -46,6 +50,8 @@ func save() -> void:
 	var cfg := ConfigFile.new()
 	for field in ["kit","badges","level","cups"]: cfg.set_value("garage",field,get(field))
 	cfg.set_value("garage","gas",auto_gas)
+	cfg.set_value("audio","fx_off",fx_off)
+	cfg.set_value("audio","music_off",music_off)
 	for i in 4: cfg.set_value("laps",str(i),records[i])
 	for i in 3: cfg.set_value("medals",str(i),medals[i])
 	if cfg.save(path)!=OK: push_warning("Could not save the Snowbell garage.")
