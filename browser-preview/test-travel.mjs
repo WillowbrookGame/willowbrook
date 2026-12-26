@@ -42,6 +42,12 @@ try {
     const poster = page.locator('#wb-trip img');
     await poster.evaluate(img=>img.decode());
     if (key==='paint') assert.ok(await poster.evaluate(img=>img.naturalHeight>img.naturalWidth));
+    if (key==='home' || key==='arcade') {
+      for (const media of ['img','video']) {
+        const focus = await page.locator('#wb-trip '+media).evaluate(el=>getComputedStyle(el).objectPosition);
+        assert.equal(focus,'38% 50%',key+' portrait crop');
+      }
+    }
     assert.equal(await page.locator('#wb-trip').count(),1);
     assert.equal(await page.locator('#wb-trip .title').textContent(),title);
     const frame = await page.locator('#wb-trip .film').boundingBox();

@@ -20,6 +20,7 @@
     @keyframes wb-sail{to{transform:scale(1.042)}}
     @keyframes wb-sun{from{transform:translateX(-100%)}to{transform:translateX(265%)}}
     @media(max-aspect-ratio:1/1){
+      #wb-trip img,#wb-trip video{object-position:var(--portrait-focus) center}
       #wb-trip .caption{flex-direction:column;gap:.42em;padding-bottom:6vh;text-align:center}
       #wb-trip .title{font-size:8.2vw}
     }
@@ -102,6 +103,12 @@
       '<span>Loading&hellip;</span><div class="trail"></div></div>';
     layer.querySelector('.title').textContent = title;
     const film = layer.querySelector('.film');
+    // The greeting shots place the bear to the left of the shop or companion.
+    // Keep these crop points in sync with game/travel/screen.gd.
+    let focus = '38%';
+    if (['plane','skyhill','academy','snowbell'].includes(key)) focus = '50%';
+    if (['town','ferry','skate','dive'].includes(key)) focus = '42%';
+    film.style.setProperty('--portrait-focus', focus);
     // Both the player and target need to stay in frame on portrait phones.
     if (key === 'paint') {
       active.poster.style.objectPosition = active.video.style.objectPosition = '52% center';
