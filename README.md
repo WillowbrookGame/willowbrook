@@ -27,7 +27,9 @@
 - **Hide & Seek and Paintball:** Play Hide & Seek around Town or head to the warehouse for solo Paintball. Online Paintball is [optional and needs the matching worker](deploy/DOCKER.md#optional-online-paintball).
 - **Parent Desk:** Create one-time invites for your household's players or for other trusted parents. Accounts are managed on your own host.
 
-In builds from source, walk to the striped balloon between the garden and playground for [Balloon Climb and Skydive](game/balloon_climb/README.md). Race friends to orbit, steer through rings and land back in Town for up to 255 Stars per trip.
+In builds from source, find the blue mail van beside the Airfield gate for [Air Mail Dash](game/mail_dash/README.md). Run solo, race together, chase a weekly ghost or tackle ten deliveries as a team.
+
+Walk to the striped balloon between the garden and playground for [Balloon Climb and Skydive](game/balloon_climb/README.md). Race friends to orbit, steer through rings and land back in Town for up to 255 Stars per trip.
 
 ## Quick start: host a family world
 

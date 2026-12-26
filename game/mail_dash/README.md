@@ -1,0 +1,61 @@
+# Air Mail Dash
+
+Walk to the blue mail van on the north side of Town, just east of the Airfield gate. Stand on its chequered line and choose **Air Mail Dash**. The route uses your current outfit. If you have an active companion, it runs beside you. No flight licence or starting Stars are required.
+
+## First delivery
+
+Collect yellow envelopes, jump over red arrows and slide beneath blue arrows. Switch lanes to miss vans and carts. A mint ramp leads onto the long blue truck. Pick up a winged parcel, then steer through the striped mail gate. The parcel and gate are in different lanes. An arrow trail of letters suggests a way through each row.
+
+| Action | Touch | Keyboard | Gamepad |
+|---|---|---|---|
+| Change lanes | Swipe or tap left or right | Left / Right or A / D | Stick or D-pad |
+| Jump | Swipe up or tap up | Space, Up or W | A or up |
+| Slide or land quickly | Swipe down or tap down | Down or S | B or down |
+| Protect yourself | Double tap the road or press Board | B or Shift | X |
+| Pause or resume | Pause or Keep running | P or Escape | Start |
+| Start or retry | Start running or Run again | Enter or Space | A |
+| Choose a route | Tap the blue route button | Tab | Y |
+| View stamps | Stamp book | C | Touch or mouse |
+| Return to Town | Town at the depot, or pause first | Q at the depot or while paused | Back at the depot or while paused |
+
+A board lasts ten seconds or one impact. Each delivery replenishes a charge, up to two. One balloon rescue is available per run. A collision or a missed package breaks the clean streak. Five consecutive deliveries give eight seconds of Express protection and automatic letter collection. Magnets, spring boots, jetpacks, double points and rocket carts last six seconds each.
+
+Every two gates the route enters another district. Town Square, Willowbrook Farm, Firefly Woods, Shell Beach, Airfield, Snowbell, Balloon Festival and Starlight repeat with new obstacles. The course speeds up from 9.6 to about 17 metres per second. Only ten rows are retained at once.
+
+## Family play
+
+Choose a mode before starting. Family activities use the same weekly course on your own host. The three longest distances appear in the weekly records. The week changes on Monday at midnight UTC.
+
+* **Endless run** gives you a fresh course.
+* **Family race** opens an eight-second starting window for up to four runners. Join together. The highest score at the third gate wins. The route continues after the race. Other runners appear as named mail carts and cannot block you.
+* **Weekly ghost** shows the best recorded lane path on the household course. Start the first record if there is no ghost yet. The recording is limited to 1,200 row crossings.
+* **Team delivery** lets up to four players pool ten deliveries in an outing. Friends can join mid-run. The outing ends when the last player leaves.
+
+## Stars and letters
+
+On a browser account, the server awards each daily stamp once. The second challenge rotates between two deliveries, two clean deliveries, and two deliveries with 32 letters. A challenge must be met within a single run. The daily card changes at 00:00 UTC. A run spanning midnight can still earn lifetime stamps. Start another run for the new daily card.
+
+| Daily stamp | Stars | Lifetime stamp | Stars |
+|---|---:|---|---:|
+| First delivery | 3 | Reach 1 km | 5 |
+| Rotating challenge | 5 | Reach 5 km | 10 |
+| Four deliveries | 7 | Reach 10 km | 20 |
+| Six deliveries | 10 | Ten clean deliveries | 15 |
+| | | Reach all eight districts | 20 |
+| | | Complete 100 career deliveries | 50 |
+
+The daily maximum is **25 Stars**, plus **120 lifetime Stars** across the six achievements. The same card is shared across modes. Score multipliers, team results and race placements award no extra Stars. Saved letters unlock three board colours at 75, 250 and 600. Native practice keeps session records and awards no account currency.
+
+## Implementation and tests
+
+The Godot simulation in `route.gd` and host replay in `../network/browser/mail_dash.mjs` run at 60 ticks per second. The server selects the route, binds it to the current connection, verifies contiguous input ranges against its clock and computes contacts and receipts. Account data and Stars are saved together. Reconnecting requires a new run. A disconnect can lose the unfinished stretch since the last save. The replay can validate a sequence of moves, but cannot distinguish a human from automation producing legal moves.
+
+Ship the server and client from the same revision. No new service or port is needed. From the repository root, run these checks with Node and Godot 4.7.2.
+
+```sh
+node game/network/browser/test_mail_dash.mjs
+node game/network/browser/test_dash_wallet.mjs
+godot --headless --fixed-fps 60 --path . --script res://game/mail_dash/test_route.gd
+```
+
+The original prop set is in `post.glb`. The Blender 5 generator at `art/mail_dash/build.py` also writes a Blender project one level above the repository. Reimport the GLB in Godot after regenerating it. The player, pet, jetpack and courier plane come from the existing Willowbrook assets.

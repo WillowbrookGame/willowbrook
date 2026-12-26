@@ -1,0 +1,22 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://game/mail_dash/depot.gd" id="1"]
+[sub_resource type="BoxShape3D" id="box"]
+size = Vector3(2.1,2.4,3.2)
+[node name="DashDepot" type="Node3D"]
+script = ExtResource("1")
+[node name="Board" type="Marker3D" parent="."]
+position = Vector3(0,0,2.42)
+[node name="Body" type="StaticBody3D" parent="."]
+[node name="Box" type="CollisionShape3D" parent="Body"]
+shape = SubResource("box")
+position = Vector3(0,1.2,0)
+[node name="Sign" type="Label3D" parent="."]
+position = Vector3(0,3.23,0.55)
+text = "AIR MAIL DASH"
+font_size = 58
+pixel_size = 0.009
+outline_size = 9
+outline_modulate = Color(0.05,0.17,0.31,1)
+modulate = Color(1,0.88,0.37,1)
+billboard = 1
+visibility_range_end = 54.0

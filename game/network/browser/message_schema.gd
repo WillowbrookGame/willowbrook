@@ -548,6 +548,20 @@ static func valid(message: Variant) -> bool:
 		return false
 	var m: Dictionary = message
 	match m.type:
+		"mailDash":
+			if not m.get("ok") is bool or not _whole(m.get("stars"),0,9007199254740991.0): return false
+			if not m.ok: return true
+			for key in ["day","week","score","total","daily","once","letters","best","weekly"]:
+				if not _whole(m.get(key),0,9007199254740991.0): return false
+			if not _text(m.get("ghost",""),1200) or not _text(m.get("name",""),64): return false
+			if not _whole(m.get("delay",0),0,8000) or not _whole(m.get("team",0),0,1e9) or not _text(m.get("winner",""),64): return false
+			if not m.get("leaders",[]) is Array or m.get("leaders",[]).size()>3: return false
+			for leader in m.get("leaders",[]):
+				if not leader is Array or leader.size()!=2 or not _text(leader[0],64) or not _whole(leader[1],0,1e9): return false
+			if not m.get("others",[]) is Array or m.get("others",[]).size()>8: return false
+			for peer in m.get("others",[]):
+				if not peer is Array or peer.size()!=4 or not _text(peer[0],64) or not _whole(peer[1],0,1e9) or not _whole(peer[2],0,2) or not _whole(peer[3],0,1e9): return false
+			return _whole(m.get("earned",0),0,145) and _whole(m.get("id",0),0,2147483646) and _whole(m.get("course",0),0,1000000)
 		"balloonStars":
 			return m.get("ok") is bool and _whole(m.get("earned"),0,50) and _whole(m.get("stars"),0,9007199254740991.0)
 		"rally": return _rally(m)
