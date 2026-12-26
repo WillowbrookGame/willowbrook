@@ -1,5 +1,7 @@
 
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const coral=JSON.parse(readFileSync(new URL('./reef_kingdom.json',import.meta.url),'utf8'));
 import {createRequire} from 'node:module';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -58,7 +60,7 @@ try{
  const [a,aw]=await login(seeds[0]),[b,bw]=await login(seeds[1]);
  assert.notEqual(aw.id,bw.id);
  assert.notEqual(aw.session,bw.session);
- const progressKeys=['airMail','bankCoinWork','bankEligible','classes','coralRescues','fishing','flightGear','furniture','gardenLastTendedAt',
+ const progressKeys=['airMail','bankCoinWork','bankEligible','classes','coralPrizes','coralRescues','fishing','flightGear','furniture','gardenLastTendedAt',
   'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
   'pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
   'stars','turtleStep','vehicleOffer','wardrobe','yard'];
@@ -156,26 +158,52 @@ try{
   assert.equal((await help(step)).turtleStep,next,'Retries are idempotent');
  }
  assert.equal((await help(5)).ok,false);
- const finish=async site=>{
-  a.send({type:'progress',action:'coralRescue',site});
+ const finish=async (site,pickup=false,round=1)=>{
+  a.send({type:'progress',action:'coralRescue',site,round,pickup,stars:10000});
   return a.take(m=>m.type==='progress'&&m.action==='coralRescue');
  };
+ const visit=async ([x,y,z])=>{
+  await new Promise(r=>setTimeout(r,50));
+  a.send({...pose('reef',x,z),y});
+ };
+ const spots=aw.progress.coralPrizes.spots;
  assert.equal(aw.progress.coralRescues,0);
- assert.equal((await finish(0)).ok,false,'A diver at Shell Cove cannot return the school');
  assert.equal((await finish(4)).ok,false);
- for(const [site,x,z,flags] of [[2,-41,32,4],[0,-40,48,5],[3,-47,31,13],[1,-35,31,15]]){
-  await new Promise(r=>setTimeout(r,55));
-  a.send({...pose('reef',x,z),y:site===0?-3.5:-5});
-  if(site===2)assert.equal((await finish(1)).ok,false,'Hand a shell to the right crab');
-  assert.equal((await finish(site)).coralRescues,flags);
-  assert.equal((await finish(site)).coralRescues,flags,'Repeated saves are safe');
+ await visit(coral.home);
+ assert.equal((await finish(0)).ok,false,'The school must pass the course');
+ await visit(coral.crabs[1]);
+ assert.equal((await finish(2)).ok,false,'No payout without the shell');
+ assert.equal((await finish(2,true)).ok,false,'No pickup at a distance');
+ let receipt;
+ for(const [site,flags,total] of [[2,4,4],[0,5,9],[3,13,11],[1,15,17]]){
+  if(site===0){
+   for(const point of [coral.school,...coral.gates,coral.home])await visit(point);
+  }else{
+   await visit(coral.shells[spots[site-1]]);
+   assert.equal((await finish(site,true)).ok,true);
+   await visit(coral.crabs[site-1]);
+  }
+  receipt=await finish(site);
+  assert.equal(receipt.coralRescues,flags);
+  assert.equal(receipt.stars,total);
+  assert.equal((await finish(site)).stars,total,'Duplicate delivery never pays twice');
  }
+ const next=receipt.coralPrizes.spots;
+ assert.ok(next.every((n,i)=>n!==spots[i]));
+ assert.equal((await finish(1,false,2)).ok,false);
+ await visit(coral.shells[next[0]]);
+ assert.equal((await finish(1,true,2)).ok,true);
+ await visit(coral.crabs[0]);
+ assert.equal((await finish(1,false,2)).stars,18);
+ assert.equal((await finish(1,false,3)).ok,false);
+ await visit(coral.shells[next[1]]);
+ assert.equal((await finish(2,true,2)).coralPrizes.bag,2);
  const disconnect=once(b.ws,'close');b.ws.close();await disconnect;
  await a.take(m=>m.type==='world'&&m.presence.length===1);
  const reload=await connect();reload.send({type:'resume',session:aw.session});
  const replay=await reload.take(m=>m.type==='welcome');
  assert.equal(replay.id,aw.id);
- assert.equal(replay.progress.stars,2);
+ assert.equal(replay.progress.stars,18);
  assert.equal(replay.progress.gardenLastTendedAt,saved.gardenLastTendedAt);
  await a.take(m=>m.type==='denied');
  await server.close();
@@ -183,7 +211,9 @@ try{
  const resumed=await connect();resumed.send({type:'resume',session:aw.session});
  const loaded=await resumed.take(m=>m.type==='welcome');
  assert.equal(loaded.id,aw.id);
- assert.equal(loaded.progress.stars,2);
+ assert.equal(loaded.progress.stars,18);
+ assert.deepEqual(loaded.progress.coralPrizes.wins,[1,2,1,1]);
+ assert.equal(loaded.progress.coralPrizes.bag,2);
  assert.equal(loaded.progress.coralRescues,15,'All four rescues persist');
  assert.equal(loaded.progress.turtleStep,5,'Pebble remembers the diver after a restart');
  assert.equal(loaded.progress.airMail,3,'Pilot license survives a restart');
@@ -191,12 +221,12 @@ try{
  resumed.send(pose('town',20,49));resumed.send(tend);
  repeated=await resumed.take(m=>m.type==='progress');
  assert.equal(repeated.ok,false);
- assert.equal(repeated.stars,2);
+ assert.equal(repeated.stars,18);
  const signout=once(resumed.ws,'close');resumed.send({type:'logout'});await signout;
  const retired=await connect();retired.send({type:'resume',session:aw.session});
  assert.match((await retired.take(m=>m.type==='denied')).error,/sign in again/i);
  const [,fresh]=await login(seeds[0]);
- assert.equal(fresh.progress.stars,2);
+ assert.equal(fresh.progress.stars,18);
  const [jobsPlayer,unchanged]=await login(seeds[1]);
  assert.equal(unchanged.progress.stars,0);
  assert.equal(unchanged.progress.coralRescues,0,'Each diver has a separate garden');

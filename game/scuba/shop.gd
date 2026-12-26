@@ -146,6 +146,11 @@ func _open_dialogue() -> void:
 	book_btn.custom_minimum_size.y=44
 	book_btn.pressed.connect(open_photo_book)
 	box.add_child(book_btn)
+	var prizes := Button.new()
+	prizes.text = "Reef prizes"
+	prizes.custom_minimum_size.y = 44
+	prizes.pressed.connect(open_prizes)
+	box.add_child(prizes)
 	var back := Button.new()
 	back.text="Not now"
 	back.custom_minimum_size.y=44
@@ -158,7 +163,7 @@ func _open_dialogue() -> void:
 		box.custom_minimum_size.x = minf(298.0,maxf(160.0,width - 30.0))*factor
 		box.add_theme_constant_override("separation",roundi(8*factor))
 		talk.add_theme_font_size_override("font_size",roundi(16*factor))
-		for button: Button in [start,book_btn,back]:
+		for button: Button in [start,book_btn,prizes,back]:
 			button.custom_minimum_size.y=44.0*factor
 			button.add_theme_font_size_override("font_size",roundi(15*factor))
 	resize_dialogue.call()
@@ -167,6 +172,21 @@ func _open_dialogue() -> void:
 		if is_instance_valid(viewport) and viewport.size_changed.is_connected(resize_dialogue):
 			viewport.size_changed.disconnect(resize_dialogue),CONNECT_ONE_SHOT)
 	start.grab_focus()
+
+func open_prizes() -> void:
+	var account := REEF_PHOTOS.browser_session(get_tree())
+	if account!=null and not account.admitted: return
+	var profile := REEF_PHOTOS.resolve_profile(get_tree())
+	var scores: Dictionary = profile.snapshot().coral_prizes if account==null else account.coral_prizes
+	var balance: int = profile.get_stars() if account==null else account.saved_stars()
+	_panel.queue_free()
+	var prizes := preload("res://game/scuba/reef_prizes.gd").new()
+	_panel = prizes
+	prizes.bag = scores.get("bag",0)
+	_hud.add_child(prizes)
+	prizes.display(scores.get("wins",[0,0,0,0]),balance,func():
+		prizes.queue_free()
+		_open_dialogue())
 
 func open_photo_book(account_override: Node = null) -> void:
 	if is_instance_valid(_panel):

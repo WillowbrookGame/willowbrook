@@ -2,6 +2,13 @@ extends Node3D
 ## Two optional rescues share a stretch of reef and the normal swim controls.
 const SCHOOL := preload("res://game/scuba/coral_school.gd")
 const HOLLOW := preload("res://game/scuba/hermit_hollow.gd")
+const REWARD := preload("res://game/scuba/coral_rewards.gd")
+const SHOWCASE := preload("res://game/scuba/reef_prizes.gd")
+var prizes: Dictionary = REWARD.EMPTY.duplicate(true)
+var award := SHOWCASE.new()
+var pearls := preload("res://game/scuba/pearl_trail.gd").new()
+var _pickup := false
+var _round_id := 0
 const HINT := preload("res://game/scuba/turtle_hint.gd")
 const UI := preload("res://game/scuba/dive_style.gd")
 var school := SCHOOL.new()
@@ -20,7 +27,6 @@ var _cool := 0.0
 var _pending := -1
 var _timeout := 0.0
 var _retry := -1
-var _practice := 0
 var _friends: Array[Vector3] = []
 var _celebrate := 0.0
 var _message := ""
@@ -31,11 +37,14 @@ func setup(scene: Node3D, account: Node) -> void:
 	name = "CoralKingdom"
 	reef = scene
 	reef.add_child(self)
+	add_child(pearls)
 	add_child(school)
 	school.setup(reef)
 	add_child(hollow)
 	hollow.setup()
 	reef.hud.add_child(meter)
+	reef.hud.add_child(award)
+	award.hide()
 	button.name = "KingdomAction"
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(interact)
@@ -51,10 +60,15 @@ func _restore(saved: int) -> void:
 	flags = saved
 	_pending = -1
 	_retry = -1
-	_practice = 0
 	_celebrate = 0
 	school.reset((flags&1)!=0)
-	hollow.restore(flags)
+	prizes = _prizes()
+	hollow.restore(flags,prizes)
+
+func _prizes() -> Dictionary:
+	if _account!=null:
+		return _account.coral_prizes.duplicate(true) if not _account.coral_prizes.is_empty() else REWARD.EMPTY.duplicate(true)
+	return reef._profile.snapshot().coral_prizes
 
 func layout(s: float, area: Vector2, touch: bool) -> void:
 	_touch = touch
@@ -64,12 +78,13 @@ func layout(s: float, area: Vector2, touch: bool) -> void:
 	if touch: y = 263 if area.x<440 else area.y-72
 	button.position = Vector2((area.x-222)*.5,minf(y,area.y-48))*s
 	meter.layout(s,area)
+	award.fit(s,area)
 
 func _available() -> bool:
 	return reef.swim_controls_active() and not reef.cargo.towing and not reef.rescue.near_rescue() and (_account==null or _account.admitted)
 
 func busy() -> bool:
-	return school.active or hollow.carrying>=0 or hollow.asked>=0 or _pending>=0 or _retry>=0
+	return school.active or _pending>=0 or _retry>=0
 
 func nearby() -> bool:
 	var at: Vector3 = reef.diver.position
@@ -86,10 +101,8 @@ func _action() -> String:
 		if _retry>0 and hollow.near_crab(at)==_retry-1: return "Retry save"
 		return ""
 	if school.active: return "Pause herding"
-	if _in_hollow(at) or hollow.carrying>=0:
-		if hollow.count==3 and at.distance_to(hollow.crabs[1].position)<3.2 and _celebrate<=0: return "Help crabs again"
-		return hollow.action(at)
-	if at.distance_to(school.center)<6.4:
+	if _in_hollow(at): return hollow.action(at)
+	if at.distance_to(school.center)<6.4 or (school.split and at.distance_to(school.strays)<6.4):
 		if school.housed: return "Herd again" if _celebrate<=0 else ""
 		return "Herd sunfins" if school.leg==0 else "Resume herding"
 	return ""
@@ -107,16 +120,10 @@ func interact() -> void:
 		_save(_retry)
 	elif school.active:
 		school.active = false
-	elif _in_hollow(at) or hollow.carrying>=0:
-		if hollow.count==3:
-			_practice |= 14
-			hollow.stands.shuffle()
-			hollow.restore(0)
-		else:
-			var who := hollow.interact(at)
-			if who>=0: _save(who+1)
+	elif _in_hollow(at):
+		var who := hollow.interact(at)
+		if who>=0: _save(who+1)
 	elif school.housed:
-		_practice |= 1
 		school.reset(false)
 		_tell("Find the sunfins by the peach arch")
 	else:
@@ -128,50 +135,58 @@ func _tell(text: String) -> void:
 	_message = text
 	_celebrate = 3.0
 
-func _save(site: int) -> void:
+func _save(site: int, pickup := false) -> void:
 	_retry = -1
 	_pending = site
+	_pickup = pickup
+	_round_id = int(prizes.wins[site])+1
 	_timeout = 5
-	if (_practice & (1<<site))!=0:
-		_reply(true)
-	elif _account!=null:
-		if not _account.save_coral_rescue(site): _reply(false)
+	if _account!=null:
+		if not _account.save_coral_rescue(site,_round_id,pickup): _reply(false)
 	else:
-		var data: Dictionary = reef._profile.snapshot()
-		data.coral_rescues = flags|(1<<site)
-		_reply(reef._profile.commit(data))
+		_reply(REWARD.save(reef._profile,site,_round_id,pickup))
 
 func _reply(ok: bool) -> void:
 	if _pending<0: return
 	var site := _pending
 	_pending = -1
-	if not ok or (_account!=null and (_account.coral_rescues & (1<<site))==0):
-		_retry = site
+	var saved := _prizes()
+	var valid: bool = (int(saved.bag)&(1<<(site-1)))!=0 if _pickup else saved.wins[site]==_round_id
+	if not valid or not ok:
+		if _pickup:
+			hollow.retry_later()
+			_tell("Shell not saved • swim back to retry")
+		else: _retry = site
 		return
-	flags |= 1<<site
-	if site==0:
-		school.reset(true)
-		_tell("The sunfins are home!")
-	else:
-		hollow.complete(site-1)
-		_tell("All three crabs have homes!" if hollow.count==3 else HOLLOW.NAMES[site-1]+" loves the new shell!")
+	var earned := REWARD.amount(prizes.wins,site)
+	var full_set := not REWARD.complete(prizes.wins) and REWARD.complete(saved.wins)
+	prizes = saved
+	if not _pickup: flags |= 1<<site
+	hollow.restore(flags,prizes)
+	if _pickup:
+		_tell("Found a "+HOLLOW.KINDS[site-1]+"!   Saved")
+		return
+	if site==0: school.reset(true)
+	else: hollow.crabs[site-1].joy = 2.6
+	var balance: int = _account.saved_stars() if _account!=null else reef._profile.get_stars()
+	award.reveal(site,prizes.wins,earned,balance,full_set)
+	_tell("Royal pearl trail unlocked!" if full_set else "The school is home!" if site==0 else HOLLOW.NAMES[site-1]+" loves the shell!")
 
 func target(at: Vector3) -> Dictionary:
 	if _retry==0: return {"label":"Crown Garden","point":school.path.back()}
 	if _retry>0: return {"label":"Crab","point":hollow.crabs[_retry-1].position}
 	if school.active: return school.target()
-	if (_in_hollow(at) or hollow.carrying>=0 or hollow.asked>=0 or school.housed) and hollow.count<3:
+	if _in_hollow(at) or hollow.bag!=0 or school.housed:
 		var crab := hollow.target(at)
-		if crab.is_empty() and reef.sonar.enabled and hollow.carrying<0: return {"point":Vector3(-39,-5,38),"label":"Shells"}
-		return crab
+		if not crab.is_empty(): return crab
 	if not school.housed: return school.target()
-	return {"label":"Kingdom","point":school.start}
+	return {"label":"Crown","point":school.center}
 
 func bearing() -> Dictionary:
 	var at: Vector3 = reef.diver.position
 	if not _available() or reef.sonar.enabled or _pending>=0 or _celebrate>0: return {}
 	if not busy() and (at.x> -9 or at.z<16 or at.z>64 or at.y< -10): return {}
-	if school.housed and hollow.count==3: return {}
+	if school.housed and hollow.bag==0 and (flags&14)==14: return {}
 	if button.visible and not busy(): return {}
 	var goal := target(at)
 	if goal.is_empty() or at.distance_to(goal.point)<(1.1 if school.active else 2.6): return {}
@@ -189,11 +204,15 @@ func _hints(at: Vector3) -> void:
 		var origin := school.start if school.leg==0 else school.path[school.leg-1]
 		var goal := school.path[school.leg]
 		var portion := 1.0-clampf(school.center.distance_to(goal)/origin.distance_to(goal),0,1)
-		meter.display("Sunfin school   "+str(school.leg+1)+" / 4",school.hint,(school.leg+portion)*.25,school.startled)
-	elif _show_hollow and hollow.count<3:
-		meter.display("Hermit Hollow   "+str(hollow.count)+" / 3",hollow.hint,hollow.count/3.0,false)
+		var label := "Sunfins   "+str(school.leg+1)+" / 4"
+		if school.split: label = "6 / 8   •   Two fish broke away!"
+		if school.settling: label = "8 / 8   •   Crown Garden"
+		meter.display(label,school.hint,school.calm if school.settling else (school.leg+portion)*.25,school.startled or school._repel>0)
+	elif _show_hollow:
+		var total := int(prizes.wins[1]>0)+int(prizes.wins[2]>0)+int(prizes.wins[3]>0)
+		meter.display("Hermit Hollow   "+str(total)+" / 3",hollow.hint,total/3.0,false)
 	elif _show_school and not school.housed:
-		meter.display("Lost sunfins","Swim behind the yellow fish",school.leg*.25,false)
+		meter.display("Sunfins   +%d Stars" % REWARD.amount(prizes.wins,0),"Swim behind the yellow fish",school.leg*.25,false)
 
 func _frame(at: Vector3, dt: float, playing: bool) -> void:
 	var turn := 0.0
@@ -221,7 +240,7 @@ func update(dt: float, blocked: bool) -> void:
 			if visible: _restore(0)
 			hide()
 			return
-		if _pending<0 and flags!=_account.coral_rescues: _restore(_account.coral_rescues)
+		if _pending<0 and (flags!=_account.coral_rescues or (not _account.coral_prizes.is_empty() and prizes!=_account.coral_prizes)): _restore(_account.coral_rescues)
 	if _pending>=0:
 		_timeout -= dt
 		if _timeout<=0: _reply(false)
@@ -229,17 +248,18 @@ func update(dt: float, blocked: bool) -> void:
 	_celebrate = maxf(0,_celebrate-dt)
 	var at: Vector3 = reef.diver.position
 	var close := at.x<8 and at.z>2
-	if _pending<0 and _retry<0:
-		if not close: school.active = false
-		if at.z<16 or at.x> -10:
-			hollow.carrying = -1
-			hollow.asked = -1
-	visible = close
+	if not close: school.active = false
+	show()
+	school.visible = close
+	pearls.swim(dt,at,REWARD.complete(prizes.wins))
 	var playing := not blocked and _available()
-	_show_hollow = _in_hollow(at) or hollow.carrying>=0
+	_show_hollow = _in_hollow(at)
 	_show_school = at.distance_to(school.center)<9
 	_frame(at,dt,playing)
-	if not close: return
+	hollow.update(dt,at,reef.camera.position)
+	if not blocked and not reef.cargo.towing and _pending<0 and _retry<0:
+		var found := hollow.find_shell(at)
+		if found>=0: _save(found+1,true)
 	if playing and school.active and _pending<0 and _retry<0:
 		_friends.clear()
 		var session: Node = reef._presence
@@ -247,6 +267,5 @@ func update(dt: float, blocked: bool) -> void:
 			for row: Dictionary in session.rows.values():
 				if row.get("zone")=="reef": _friends.append(row.position)
 		if school.steer(dt,at,_friends): _save(0)
-	school.animate(dt)
-	hollow.update(dt,at,reef._yaw+view_yaw,reef.camera.position)
+	if close: school.animate(dt)
 	if playing: _hints(at)

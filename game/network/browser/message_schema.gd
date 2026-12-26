@@ -457,6 +457,14 @@ static func _skate_progress(v: Variant) -> bool:
 	return _whole(p.get("parts"), 0, 7) and _whole(p.get("tricks"), 0, 511) and p.get("board") in ["", "maple_starter"]
 
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and (v.has("coralPrizes") or v.get("action")=="coralRescue"):
+		var c: Variant = v.get("coralPrizes")
+		if not c is Dictionary or not _whole(c.get("bag"),0,7): return false
+		if not c.get("wins") is Array or c.wins.size()!=4 or not c.get("spots") is Array or c.spots.size()!=3: return false
+		for n in c.wins:
+			if not _whole(n,0,9007199254740991): return false
+		for n in c.spots:
+			if not _whole(n,0,17): return false
 	if v is Dictionary and (v.has("coralRescues") or v.get("action")=="coralRescue") and not _whole(v.get("coralRescues"),0,15): return false
 	if v is Dictionary and (v.has("turtleStep") or v.get("action")=="turtleRescue") and not _whole(v.get("turtleStep"),0,7): return false
 	if v is Dictionary and v.has("airMail") and not _whole(v.airMail,0,3): return false

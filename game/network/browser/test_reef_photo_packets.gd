@@ -8,7 +8,7 @@ func _initialize() -> void:
 		"scavenger": {"trophyAwarded": false, "rewardClaimed": false, "rewardKind": "", "collected": [], "placements": []},
 		"scavengerLeaderboard": [],
 	}
-	var coral := progress.merged({"type":"progress","action":"coralRescue","ok":true,"coralRescues":15})
+	var coral := progress.merged({"type":"progress","action":"coralRescue","ok":true,"coralRescues":15,"coralPrizes":{"wins":[1,1,1,1],"bag":0,"spots":[2,8,17]}})
 	if not _check(not _parse(coral).is_empty(), "Accept Coral Kingdom progress"): return
 	for bad in [-1,3.5,16,"3",true,null]:
 		if not _check(_parse(coral.merged({"coralRescues":bad},true)).is_empty(), "Reject invalid coral progress"): return

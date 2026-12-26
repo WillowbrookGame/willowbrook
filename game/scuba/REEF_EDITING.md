@@ -72,19 +72,26 @@ Swim west of the boat, past the old edge of Sunbeam Shallows. Follow **Sunfins**
 
 ### Herd the Sunfins
 
-Approach the eight yellow fish near X −20, Z +30 at about 3.6 m depth. Start **Herd sunfins**. Swim about 3–4 m behind the school, on the opposite side from the next marker. The fish swim away from nearby divers. Circle around them to steer. If you get too close, back off until the school regroups. You can pause and resume in the same dive.
+Start **Herd sunfins** beside the yellow fish. Swim behind the school and steer it through the moving pearl opening under the peach arch. Fish scatter when crowded. If you miss the opening, regroup for another pass.
 
-Guide the fish through the peach arch. At the gold pearls, swim around the school to push it toward the mint arch. Finish at the anemone in Crown Garden. A nearby diver can help steer. Each diver sees their own school and keeps their own progress.
+Two fish break away at the turn. Circle around them and steer them back to the six waiting fish. Watch the streaks that show the crosscurrent. Steer against it to get through the mint arch. Stay about 5–8 m from the school as the fish settle at the Crown Garden anemone. Another diver can help from the side. Choose **Herd again** at the garden for another run.
 
 ### Hermit Hollow
 
-Look along the sand west of the sunfins. Pip wants a pink spiral, Fizz wants a mint cone and Dot wants a gold fan. Ask a crab for a reminder or use the shape in the thought bubble. The shells change places between visits. Search the pearl-edged beds at X −29, −39 and −51. Take one shell at a time, offer it to its owner, swap at another bed or use **Return shell**. A mismatch leaves the shell in hand. Leaving the area returns loose shells to their beds.
+No quest or prior conversation is required. The three shell types appear in different places around the reef. They have no markers, proximity hints, special stands or Sonar targets. Swim close enough to collect a shell automatically. Your pouch survives leaving a dive. Visit the hermit crabs to hand over any matching shells. Each crab accepts one per set. When all three have new homes the next set is scattered immediately.
 
-### Progress and testing
+### Prizes and testing
 
-The [shared route](../network/browser/reef_kingdom.json) sets the school, arches, home, crabs and beds. Keep the gate openings in the Blender model aligned with those positions. The local profile and browser account save the school and each crab separately. The four completion bits are 1 for the school, 2 for Pip, 4 for Fizz and 8 for Dot. The server checks the handoff position. Steering and matching run on the client. Use matching builds. Neither activity awards Stars.
+| Rescue | Collectible | First | Repeat |
+| --- | --- | ---: | ---: |
+| Sunfin school | Sunfin Medal | 5 Stars | 2 Stars |
+| Pip | Rose Spiral | 2 Stars | 1 Star |
+| Fizz | Jade Spire | 2 Stars | 1 Star |
+| Dot | Sunset Fan | 2 Stars | 1 Star |
 
-After completion, choose **Herd again** by the anemone or **Help crabs again** beside Fizz. Practice leaves the completed save intact. Unfinished herding and held shells reset on a new dive.
+The first complete set adds 4 Stars and a permanent royal pearl bubble trail. Each prize progresses through Bronze, Silver, Gold and Pearl. Talk to the Dive Master and choose **Reef prizes** to see the collection, pouch and balance. Past rescues keep their homes. Play the new challenge to earn its first prize.
+
+The [shared data](../network/browser/reef_kingdom.json) supplies the route, possible shell positions and payouts. Keep the openings in the Blender model aligned with the two gates. The browser server chooses the positions and validates the pickup, handoff or gate sequence. Save the balance, completion counters and pouch in one write. Retries use the same completion number. Ship the client and server together.
 
 Rebuild the western shelf and adjoining inlet together. Import in Godot before testing. For two divers, use the host and guest commands in the mail section with `test_scuba_presence.gd`.
 

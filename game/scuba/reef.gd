@@ -794,14 +794,12 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		target = _trim_depth(target, rings.lead)
 	if not cargo.towing:
 		target = rescue.velocity(diver.position,target,vertical)
-		if kingdom.school.active and not kingdom.school.startled:
+		if kingdom.school.active and not kingdom.school.startled and not kingdom.school.split and not kingdom.school.settling:
 			# Full keyboard input can pace the school. Leave lateral movement free.
 			var offset := kingdom.school.center-diver.position
 			var toward := offset.normalized()
 			var pace := clampf(3.82+(offset.length()-3.55)*1.25,2.5,SPEED)
 			target -= toward*maxf(target.dot(toward)-pace,0.0)
-		elif kingdom.hollow.carrying>=0:
-			target *= .77
 	if swim_player!=null:
 		DIVER_VIEW.animate(swim_player,target.length_squared()>.15)
 	target.y+=lift
@@ -852,6 +850,12 @@ func _update_camera(dt: float) -> void:
 	var destination := pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
 	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
 	var submerged := clampf(destination.y,art.floor_at(destination)+.38,-.18)
+	# The wide follow camera needs to swim under each lintel with the fish.
+	if kingdom.wide>.01:
+		for gate in [kingdom.school.path[0],kingdom.school.path[2]]:
+			var range_xz := Vector2(destination.x-gate.x,destination.z-gate.z).length()
+			var pass_under := (1-smoothstep(3.6,7.1,range_xz))*kingdom.wide
+			submerged = lerpf(submerged,minf(submerged,-2.55),pass_under)
 	destination.y = lerpf(submerged,clampf(destination.y,1.6,3.4),surfacing)
 	var at := destination if dt <= 0.0 else camera.position.lerp(destination, 1.0-exp(-13.0*dt))
 	# Check the smoothed path too, so orbiting beside the arch can't cut through a post.

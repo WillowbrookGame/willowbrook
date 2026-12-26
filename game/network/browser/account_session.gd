@@ -71,6 +71,7 @@ var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
 var air_mail_courses := 0
 var coral_rescues := 0
+var coral_prizes: Dictionary = {}
 var turtle_step := 0
 signal coral_reply(ok: bool)
 signal turtle_reply(ok: bool)
@@ -376,6 +377,7 @@ func _web_leave(message: String) -> void:
 		_family_voice.setAvailable(false)
 	_skate_account_id = 0
 	air_mail_courses = 0
+	coral_prizes = {}
 	coral_rescues = 0
 	turtle_step = 0
 	_skate_account_progress.clear()
@@ -601,6 +603,7 @@ func _on_web_message(message: Dictionary) -> void:
 				return
 			_skate_account_id = int(message.id)
 			air_mail_courses = 0
+			coral_prizes = {}
 			coral_rescues = 0
 			turtle_step = 0
 			_skate_account_progress.clear()
@@ -1152,10 +1155,10 @@ func send_fishing(operation: String, request_id: String, fields: Dictionary = {}
 func fishing_snapshot() -> Dictionary:
 	return _fishing_state
 
-func save_coral_rescue(site: int) -> bool:
+func save_coral_rescue(site: int, round_id: int, pickup: bool) -> bool:
 	if not admitted or zone!="reef" or site<0 or site>3: return false
 	_send_pose()
-	return _send_packet({"type":"progress","action":"coralRescue","site":site})
+	return _send_packet({"type":"progress","action":"coralRescue","site":site,"round":round_id,"pickup":pickup})
 
 func save_turtle_step(step: int) -> bool:
 	if not admitted or zone!="reef" or step!=turtle_step or step==5 or step>7: return false
@@ -1190,6 +1193,9 @@ func class_state() -> Dictionary:
 	return _class_state
 
 func _update_progress(data: Dictionary) -> void:
+	if data.has("coralPrizes"):
+		var raw: Dictionary = data.coralPrizes
+		coral_prizes = {"wins":raw.wins.map(func(n): return int(n)),"bag":int(raw.bag),"spots":raw.spots.map(func(n): return int(n))}
 	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
 	if data.has("turtleStep"): turtle_step = int(data.turtleStep)
 	if data.has("airMail"): air_mail_courses = int(data.airMail)

@@ -14,6 +14,9 @@ func _initialize() -> void:
 func check(ok: bool, message: String) -> void:
 	if ok: return
 	failures += 1
+	if not is_instance_valid(reef):
+		push_error(message)
+		return
 	push_error(message+" at "+str(reef.diver.position)+" fish "+str(game.school.center)+" leg "+str(game.school.leg))
 
 func frames(n: int) -> void:
@@ -97,80 +100,89 @@ func herd() -> void:
 	check(not school.startled,"Give the fish space to regroup")
 	await frames(10)
 	var seen := {}
-	for i in 1600:
+	for i in 3800:
 		if school.housed: break
-		var delta := school.center.direction_to(school.path[school.leg])
-		var follow := school.center-delta*3.02
-		if school.leg==2 and reef._yaw>PI/2: reef._yaw = maxf(PI/2,reef._yaw-.025)
+		if school.split and not seen.has("strays"):
+			seen["strays"] = true
+			await snap("split")
+			await swim(Vector3(-11,-3.55,43))
+			await swim(Vector3(-9.5,-3.55,school.strays.z))
+			look(PI/2)
+		var anchor := school.strays if school.split else school.center
+		var offset := anchor.direction_to(school.goal())
+		var follow := anchor-offset*3.08
+		if school.settling:
+			follow = school.center+Vector3.RIGHT*5.7
+			if not seen.has("calm"):
+				seen["calm"] = true
+				await snap("settle")
 		steer(follow-reef.diver.position)
-		if not seen.has(school.leg) and school.center.distance_to(school.path[school.leg])<6.8:
+		if not seen.has(school.leg) and not school.split and school.center.distance_to(school.path[school.leg])<6.8:
 			seen[school.leg] = true
 			await snap("leg"+str(school.leg))
 		await physics_frame
+	check(seen.has("strays") and seen.has("calm"),"Two break away and all eight settle")
 	steer(Vector3.ZERO)
 	await frames(52)
 	await snap("home")
 	check(school.housed and game.flags==1,"School swims through both arches and back to its garden")
 	check(PROFILE.new(file).snapshot().coral_rescues==1,"School saved")
 
-func recover_shell(kind: int) -> void:
+func discover(kind: int) -> void:
+	var spot := game.hollow.stands[kind]
+	var prior: int = reef._profile.get_stars()
+	reef.diver.position = spot+Vector3(0,1.05,2.75)
+	reef.diver.velocity = Vector3.ZERO
+	look(0,.45)
+	await frames(50)
+	var cue := game.target(reef.diver.position)
+	check(cue.is_empty() or cue.point.distance_to(spot)>2,"Sonar never points to a hidden shell")
+	check(not game.button.text.contains("Take ") and game.hollow.shells[kind].visible,"No pickup prompt before discovery")
+	if kind==0: await snap("shell")
+	await swim(spot+Vector3(0,.86,.28))
+	await frames(18)
+	check((game.hollow.bag & (1<<kind))!=0 and not game.hollow.shells[kind].visible,"Found shell saved to pouch")
+	check(reef._profile.get_stars()==prior,"Only handoffs pay Stars")
+
+func deliver(kind: int) -> void:
 	var hollow := game.hollow
 	var crab := hollow.crabs[kind]
-	var meet := crab.position+Vector3(0,1.12,1.95)
+	var pos := crab.position+Vector3(0,1.12,1.95)
+	reef.diver.position = pos
+	reef.diver.velocity = Vector3.ZERO
 	look(0,.38)
-	await swim(meet)
-	press()
-	check(hollow.asked==kind,"Ask "+str(kind))
-	await frames(30)
-	if kind==0: await snap("wish")
-	# Pass through the open lane between the nursery and shell beds.
-	await swim(Vector3(crab.position.x,-4.55,35))
-	var stand := hollow.stands[kind]
-	await swim(Vector3(stand.x,-4.55,35))
-	look(PI,.35)
-	await swim(stand+Vector3(0,1,-1.95))
-	await frames(30)
-	if kind==0: await snap("shell")
-	press()
-	check(hollow.carrying==kind,"Pick up the requested shell")
-	await frames(26)
-	if kind==0:
-		press()
-		await frames(26)
-		check(hollow.carrying<0 and hollow.shells[kind].position.distance_to(stand)<1,"Return shell to its stand")
-		press()
-		await frames(26)
-	look(0,.34)
-	await swim(Vector3(stand.x,-4.65,35))
-	if kind==0:
-		await swim(hollow.crabs[1].position+Vector3(0,1.1,1.95))
-		press()
-		await frames(30)
-		check(hollow.count==0 and hollow.carrying==0,"Mismatch keeps the shell")
-		await snap("mismatch")
-	await swim(Vector3(crab.position.x,-4.55,35))
-	await swim(meet)
-	await frames(21)
+	await frames(38)
 	if kind==0:
 		await snap("offer")
 		var original: String = reef._profile._save_path
 		reef._profile._save_path = "user://missing-coral-folder/save.cfg"
 		press()
 		await frames(23)
-		check(game._retry==1 and hollow.count==0 and hollow.carrying==0,"Failed save leaves the shell in hand")
+		check(game._retry==1 and hollow.bag&1 and reef._profile.get_stars()==22,"Failed delivery keeps the shell and balance")
 		reef._profile._save_path = original
 	press()
-	await frames(35)
+	await frames(45)
 	var camera: Camera3D = reef.camera
 	var face := camera.unproject_position(crab.position+Vector3.UP*.3)
 	var mask := camera.unproject_position(reef.diver.position+Vector3.UP*.48)
 	check(face.distance_to(mask)>74,"Side view separates the diver and crab")
-	check(crab.home.visible and not crab.preview.visible and hollow.carrying<0,"Happy hermit wears its matching shell")
+	check(crab.home.visible and not crab.preview.visible and not (hollow.bag & (1<<kind)),"Hermit wears its shell")
+	check(game.award.visible,"Prize reveal")
 	if kind==0: await snap("happy")
+
+func check_water() -> void:
+	var space: PhysicsDirectSpaceState3D = reef.diver.get_world_3d().direct_space_state
+	for v: Array in game.hollow.DATA.data.shells:
+		var spot := Vector3(v[0],v[1],v[2])
+		var top := spot+Vector3.UP*2.7
+		var ray := PhysicsRayQueryParameters3D.create(top,spot-Vector3.UP,1,[reef.diver.get_rid()])
+		check(space.intersect_ray(ray).is_empty(),"Unobstructed shell site "+str(spot))
+		check(absf(reef.art.floor_at(spot)+.3-spot.y)<.05,"Shell sits on the sand "+str(spot))
 
 func run() -> void:
 	var old := PROFILE.new("").snapshot()
 	old.erase("coral_rescues")
+	old.erase("coral_prizes")
 	old.turtle_step = 5
 	old.stars = 17
 	var config := ConfigFile.new()
@@ -181,10 +193,23 @@ func run() -> void:
 	set_meta("fishing_save_override","")
 	await enter()
 	check(game.flags==0 and not game.button.visible,"Old saves and the spawn remain usable")
+	check_water()
+	# An off-centre crossing bounces back, even when the school moves forward.
+	var group := game.school
+	group.active = true
+	group.center = group.path[0]+Vector3(2.85,0,-.01)
+	group.motion = Vector3.BACK*3.8
+	var helpers: Array[Vector3] = []
+	group.steer(.016,group.center-Vector3.BACK*3.5,helpers)
+	check(group.leg==0 and group._repel>0,"Missing the moving pearl opening costs a retry")
+	group.reset(false)
 	await herd()
 	await enter()
-	check(game.school.housed,"Fish stay home after a reload")
-	reef.diver.position = Vector3(-35,-4.75,33)
+	check(game.school.housed and reef._profile.get_stars()==22,"Fish stay home and the first five Stars persist")
+	await discover(0)
+	await enter()
+	check(game.hollow.bag==1,"Collected before meeting a crab, still available on the next dive")
+	reef.diver.position = Vector3(-41,-4.75,34)
 	look(0,.4)
 	await frames(30)
 	root.size = Vector2i(360,640)
@@ -202,34 +227,54 @@ func run() -> void:
 		touch.position = rect.get_center()
 		touch.pressed = down
 		root.push_input(touch,true)
-	check(game.hollow.asked==0,"Ask Pip by touch")
+	check(game.hollow.asked==1 and game.hollow.bag==1,"Touch asks Fizz, wrong shell stays in the pouch")
 	await frames(25)
-	press()
-	await frames(24)
 	root.size = Vector2i(1152,680)
 	await process_frame
 	reef._layout(false)
-	await recover_shell(0)
+	await deliver(0)
 	await enter()
 	check(game.flags==3 and game.hollow.count==1,"Partly rescued nursery reloads")
-	reef.diver.position = Vector3(-47,-4.75,33)
-	await frames(8)
-	await recover_shell(2)
-	await recover_shell(1)
+	await discover(2)
+	await discover(1)
+	var previous := game.hollow.spots.duplicate()
+	await deliver(2)
+	await deliver(1)
 	await snap("nursery")
 	var saved := PROFILE.new(file).snapshot()
-	check(saved.coral_rescues==15 and saved.turtle_step==5 and saved.stars==17,"Both rescues, Pebble and Stars persist")
-	await frames(160)
-	press()
-	await frames(25)
-	check(game.hollow.count==0 and PROFILE.new(file).snapshot().coral_rescues==15,"Practice preserves all three homes")
+	check(saved.coral_rescues==15 and saved.turtle_step==5 and saved.stars==32,"15 Stars for the first set, including the bonus")
+	check(game.pearls.visible and saved.coral_prizes.wins==[1,1,1,1],"Four prizes unlock the trail")
+	for i in 3: check(game.hollow.spots[i]!=previous[i],"Fresh hiding place")
+	check(game.REWARD.save(reef._profile,2,1,false) and reef._profile.get_stars()==32,"Duplicate receipt cannot double pay")
+	await discover(1)
+	await deliver(1)
+	check(reef._profile.get_stars()==33 and game.prizes.wins[2]==2,"Repeat delivery earns Silver and one Star")
 	reef.diver.position = Vector3(-44,-3.5,48)
-	await frames(28)
+	await frames(193)
 	press()
-	check(not game.school.housed and PROFILE.new(file).snapshot().coral_rescues==15,"Practice preserves the sunfins")
+	check(not game.school.housed and PROFILE.new(file).snapshot().coral_rescues==15,"Re-herding keeps awards")
+	reef.back.pressed.emit()
+	await scene_changed
+	var shop := current_scene
+	await frames(12)
+	shop.player.position = Vector3(-1.5,.04,0)
+	shop._interact()
+	var cabinet: Button
+	for child in shop.room._panel.find_children("*","Button",true,false):
+		if child.text=="Reef prizes": cabinet = child
+	check(cabinet!=null,"Dive Master offers the collection")
+	cabinet.pressed.emit()
+	await frames(12)
+	var case_ui: Control = shop.room._panel
+	check(case_ui.wins==[1,1,2,1] and case_ui.balance==33,"Dive Shop knows the saved prize tiers and balance")
+	await snap("prizes")
+	case_ui._back.pressed.emit()
+	await frames(4)
+	check(shop.room.is_modal_open() and not is_instance_valid(case_ui),"Return to the Dive Master")
+	shop.room.close_modal()
 	unload_current_scene()
 	await frames(18)
 	for path in [file,file+".bak"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	if failures==0: print("PASS Coral Kingdom swim, school steering, shells, wrong matches, retry, replay and saves")
+	if failures==0: print("PASS Coral Kingdom herding, strays, hidden shells, Stars, prize upgrades, shop and saves")
 	quit(failures)
