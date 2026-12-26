@@ -2,7 +2,7 @@ extends Node3D
 const Library := preload("res://game/rapids/wildwater.glb")
 const Wild := preload("res://game/firefly/wildlight.gd")
 const Catalog := preload("res://game/avatars/catalog.gd")
-const Car := preload("res://game/vehicles/car_visual.gd")
+const Paddler := preload("res://game/rapids/paddler.gd")
 const River := preload("res://game/rapids/river.gd")
 const Paint := preload("res://game/snowbell/shapes.gd")
 static var parts := {}
@@ -11,9 +11,7 @@ var hull := Node3D.new()
 var foam: MeshInstance3D
 var bubble: MeshInstance3D
 var pulse: MeshInstance3D
-var hands := []
-var riders := []
-var arms := []
+var paddlers: Array[Paddler] = []
 var crew_tags := []
 var mascot: Node3D
 var throw_ring: MeshInstance3D
@@ -84,21 +82,20 @@ func build(people: Array,kit: int,animal: int,show_names:=false) -> void:
 		var seat := Node3D.new()
 		hull.add_child(seat)
 		var side := -1 if i%2==0 else 1
-		seat.position = Vector3(side*.66 if people.size()>1 else side*.33,.674,.58 if i<2 else -.58)
-		var pilot := Catalog.instantiate_player(row.character,Catalog.Activity.LAND,row.get("style","-----"))
+		seat.position = Vector3(side*1.,.91,.48 if i<2 else -.72)
+		# The raft helmet and flotation vest replace the street hat and backpack.
+		var style := Catalog.WARDROBE.expanded(row.get("style","-----"))
+		var pilot := Catalog.instantiate_player(row.character,Catalog.Activity.LAND,style.left(2)+"00"+style.substr(4))
 		seat.add_child(pilot)
 		pilot.rotation.y = PI
 		pilot.scale = Vector3.ONE*2.62
-		pilot.set_meta("pre_car_scale",pilot.scale)
 		var anim := Catalog.animator(pilot)
 		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		anim.play("sit")
 		anim.advance(.28)
-		Car.fit_pose(pilot,true)
-		var rig: Skeleton3D = pilot.get_meta("car_rig")
-		arms.append([rig,rig.find_bone("arm-left"),rig.find_bone("arm-right")])
+		var rig: Skeleton3D = pilot.find_children("*","Skeleton3D",true,false).front()
 		var local_kit := int(row.get("kit",kit))
-		prop(seat,"Hat%d"%(int(local_kit/9)%3),Vector3(0,1.026,.004),0,1.18)
+		prop(seat,"Hat%d"%(int(local_kit/9)%3),Vector3(0,1.024,-.012),0,1.28)
 		var gear := Paint.new()
 		gear.box(Vector3(0,.254,.202),Vector3(.56,.34,.155),Color("fe672d"))
 		for v in [-1,1]:
@@ -106,13 +103,15 @@ func build(people: Array,kit: int,animal: int,show_names:=false) -> void:
 			gear.box(Vector3(.159*v,.255,.288),Vector3(.09,.28,.022),Color("fff6c4"))
 		gear.box(Vector3(0,.208,.305),Vector3(.54,.078,.034),Paint.INK)
 		gear.put(seat,"Life jacket")
-		var oar := prop(seat,"Oar%d"%(int(local_kit/3)%3),Vector3(side*.24,.29,-.445))
-		hands.append(oar)
-		riders.append(seat)
-		oar.scale.y = 1.09 if people.size()>1 else 1.27
+		var cushion := Paint.new()
+		cushion.ball(seat.position+Vector3.DOWN*.17,Vector3(.39,.2,.33),Paint.INK,10)
+		cushion.put(hull,"Seat")
+		var oar := prop(hull,"Oar%d"%(int(local_kit/3)%3))
+		paddlers.append(Paddler.new(seat,oar,rig,side))
 		if show_names:
 			var tag := label(seat,Vector3(0,1.83,0),str(row.alias).left(12),.26,true)
 			crew_tags.append(tag)
+	crew_pose(0.,[],0.)
 	var wake := Paint.new()
 	for side in [-1,1]:
 		for i in 15:
@@ -135,31 +134,19 @@ func build(people: Array,kit: int,animal: int,show_names:=false) -> void:
 	throw_ring = prop(self,"Ring")
 	throw_ring.hide()
 
-func crew_pose(t: float,cmd: Array,lean: float) -> void:
-	for i in hands.size():
-		var side := -1 if i%2==0 else 1
-		var oar: Node3D = hands[i]
-		var seat: Node3D = riders[i]
+func crew_pose(t: float,cmd: Array,lean: float,afloat:=true) -> void:
+	for i in paddlers.size():
+		var rider := paddlers[i]
 		var key := int(cmd[i]) if cmd.size()>i else 0
-		if key<0: key = 0
-		var stroke := t*10.48
-		var power := 1.0 if key&River.PADDLE else .23
-		seat.rotation.x = -.25 if key&River.BRACE else .092*power*cos(stroke)
-		seat.rotation.z = -lean*.146
-		oar.rotation.z = side*((1.03 if riders.size()==1 else .81)+.15*sin(stroke)*power)
-		oar.rotation.x = .51*power*cos(stroke)
-		oar.position.y = .3+.091*sin(stroke)*power
-		oar.position.z = -.392+.127*cos(stroke)*power
-		# Aim both toy arms along the moving shaft, including on the opposite bench.
-		var rig: Skeleton3D = arms[i][0]
-		var inverse := rig.global_transform.affine_inverse()*seat.global_transform
-		for j in 2:
-			var arm: int = arms[i][1+j]
-			var dir := 1 if j==0 else -1
-			var grip := oar.transform*Vector3.UP*(.48 if dir==side else -.094)
-			var goal := inverse*grip-rig.get_bone_global_pose(arm).origin
-			var basis := rig.get_bone_global_pose(rig.get_bone_parent(arm)).basis
-			rig.set_bone_pose_rotation(arm,Quaternion(Vector3.RIGHT*dir,(basis.inverse()*goal).normalized()))
+		# A shared crew keeps its seat numbers when another player leaves.
+		# In Rally the computer takes over the departing driver's boat.
+		rider.seat.visible = key>=0 or paddlers.size()==1
+		rider.paddle.visible = rider.seat.visible
+		if not rider.seat.visible:
+			rider.spray.hide()
+			continue
+		if key<0:key = River.PADDLE
+		rider.pose(t,key,lean,i>=2 or i+2<paddlers.size(),afloat)
 		if i<crew_tags.size(): crew_tags[i].visible = key!=0
 
 func animate(b: River.Boat,cmd: Array,t: float,at: Vector3,aim: Vector3,prev: Vector3,cast_at: Vector3) -> void:
@@ -186,7 +173,7 @@ func animate(b: River.Boat,cmd: Array,t: float,at: Vector3,aim: Vector3,prev: Ve
 		var f := 1.-b.cast/10.
 		throw_ring.global_position = (at+Vector3.UP*(1.54+h)).lerp(cast_at+Vector3.UP*.46,f)+Vector3.UP*sin(f*PI)*2.16
 		throw_ring.rotation.z = f*TAU
-	crew_pose(t,cmd,lean)
+	crew_pose(t,cmd,lean,not b.air and not b.finish and b.v>0)
 
 
 static func jacket(fox: Node3D) -> void:

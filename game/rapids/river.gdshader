@@ -35,6 +35,7 @@ void fragment(){
 	float lace=smoothstep(.78,.96,n+.085*front+.23*rapids);
 	float spray=clamp(foam*.87+lace+.33*threads+rapids*(.32+.2*swell+.23*front),0.,1.);
 	water=mix(water,vec3(.82,1.,1.),spray);
-	ALBEDO=water+vec3(.25,.21,.12)*step(1.89,swell+front);
-	ALPHA=.94+.06*spray;
+	// The riverbed was a solid layer of deep water. Tint directly so
+	// the surface can write depth and occlude the submerged geometry.
+	ALBEDO=mix(deep,water,.94+.06*spray)+vec3(.25,.21,.12)*step(1.89,swell+front);
 }

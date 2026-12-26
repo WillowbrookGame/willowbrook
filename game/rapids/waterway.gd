@@ -111,13 +111,13 @@ func clear() -> void:
 
 func slope(m: float,side: int) -> float:
 	var d := fposmod(m,300.)
-	return -floorf(m/300.)*9.-9.*(smoothstep(107,193,d) if side else smoothstep(150,167,d))
+	return -floorf(m/300.)*9.-9.*(smoothstep(110,190,d) if side else smoothstep(150,167,d))
 
 func scale_lane(m: float) -> float:
 	var d := fposmod(m,300.)
 	if d<100 or d>200: return 1.
 	var edge := minf(d-100,200-d)
-	return .33+.401*smoothstep(0,25,edge)
+	return lerpf(1./3.,.731,smoothstep(6,28,edge))
 
 func center(m: float) -> float:
 	return sin(m*.019+_phase)*16.+cos(m*.051+_offset)*2.9
@@ -125,18 +125,18 @@ func center(m: float) -> float:
 func stream(m: float,x: float=0.,side: int=0) -> Vector3:
 	var d := fposmod(m,300.)
 	var split := d>=100 and d<=200
-	var t := smoothstep(0,34,minf(d-100,200-d)) if split else 0.
-	var base := (5.32+11.15*t)*side if split else 0.
+	# The first and last ten metres have no dividers. Let the raft
+	# cross between touching sheets of water as the lanes meet.
+	var gap := 4.78*smoothstep(10,31,minf(d-100,200-d))
+	var base := (16.*scale_lane(m)+gap)*side if split else 0.
 	return Vector3(center(m)+base+x,slope(m,side),-m)
 
 func point(m: float,x: float,side: int=0) -> Vector3:
 	var d := fposmod(m,300.)
 	if d<100 or d>=200: return stream(m,x)
-	var fade := 1.-smoothstep(0,13,minf(d-100,200-d))
-	var flat := clampf((x-4.65*side)*.315,-1.22,1.22)
-	var offset := lerpf(x*.68,flat,fade)
+	var offset := x*(8.*scale_lane(m)-1.64)/6.36
 	var in_channel := stream(m,offset,side)
-	var merge := smoothstep(0.,8.,minf(d-100.,200.-d))
+	var merge := smoothstep(0.,10.,minf(d-100.,200.-d))
 	return Vector3(center(m)+x,slope(m,side),-m).lerp(in_channel,merge)
 
 func _reach(index: int) -> void:
@@ -173,21 +173,25 @@ func _reach(index: int) -> void:
 			if k==25: continue
 			var b := stream(m+2,0,branch)
 			var end_width := maxf(2.66,scale_lane(m+2)*8.) if split else 8.
-			p.quad(a+Vector3(-width,-.55,0),a+Vector3(width,-.55,0),b+Vector3(end_width,-.55,0),b+Vector3(-end_width,-.55,0),Color(DEEP[idx]))
 			for sign_x: int in [-1,1]:
+				var divider: bool = split and branch!=sign_x
+				if divider and (posmod(int(m),300)<110 or posmod(int(m),300)>=190):continue
 				var l := a+Vector3(sign_x*width,0,0)
 				var r := b+Vector3(sign_x*end_width,0,0)
 				p.quad(l+Vector3.DOWN,r+Vector3.DOWN,r+Vector3.UP*.56,l+Vector3.UP*.56,rock)
 				var border := Vector3(sign_x*.44,.6,0)
 				p.quad(l+Vector3.UP*.54,r+Vector3.UP*.54,r+border,l+border,ground.lightened(.18))
-				if split and branch!=sign_x:
+				if divider:
 					if branch!=0: continue
 					var next := stream(m,0,sign_x)-Vector3.RIGHT*width*sign_x
 					var next2 := stream(m+2,0,sign_x)-Vector3.RIGHT*end_width*sign_x
-					p.quad(l+border,r+border,next2+Vector3.UP*.55,next+Vector3.UP*.55,ground)
-					if k%5==2 and absf(next.x-l.x)>4.8:
-						Fleet.prop(chunk,"Crag%d"%shade,l.lerp(next,.5),0,.99)
-						Fleet.prop(chunk,"Quartz%d"%(k%3) if idx in [2,4] else "Fir1",l.lerp(next,.5)+Vector3.UP*.45,0,.68)
+					p.quad(l+border,r+border,next2+Vector3.UP*.55,next+Vector3.UP*.55,ground,ground.darkened(.28))
+					if k%3==1 and absf(next.x-l.x)>3.3:
+						var ridge := l.lerp(next,.5)
+						var stone := Fleet.prop(chunk,"Crag%d"%shade,ridge-Vector3.UP*.35,k,.88)
+						stone.scale.y = 1.1+.19*absf(next.y-l.y)
+						var plant := "Quartz1" if idx in [2,4] else ("Bromeliad" if k%2 else "Fir1")
+						Fleet.prop(chunk,plant,ridge+Vector3.UP*.92,k,.73)
 					continue
 				var extent := Vector3(sign_x*50,1.88,0)
 				p.quad(l+border,r+border,r+extent,l+extent,ground,ground.darkened(.14))
@@ -256,7 +260,9 @@ func _landmarks(chunk: Node3D,p: P,start: int,idx: int) -> void:
 			for k in 24:
 				var a := PI*k/24.
 				var b := PI*(k+1)/24.
-				p.bar(origin+Vector3(cos(a),sin(a),0)*r,origin+Vector3(cos(b),sin(b),0)*r,.56,tint)
+				var u := Vector3(cos(a),sin(a),0)
+				var v := Vector3(cos(b),sin(b),0)
+				p.quad(origin+u*r,origin+v*r,origin+v*(r-.54),origin+u*(r-.54),tint)
 	if start>=0 and posmod(start,300) in [0,250]:
 		var base := stream(start+8)
 		if posmod(start,300)==250:base = stream(start+50)
@@ -389,6 +395,17 @@ func _stream_chunks(m: float) -> void:
 		if blocks.has(i):continue
 		_reach(i)
 		_batch(blocks[i])
+
+# Two network frames can arrive between draws. Remember a short tap
+# even if the button has already been released by the next render.
+func queue_strokes(inputs: Array) -> void:
+	if game.tick<0:return
+	var racing := game.mode==River.RALLY
+	for i in inputs.size():
+		if inputs[i]<0 or not inputs[i]&River.PADDLE or game.previous[i]&River.PADDLE:continue
+		var index := i if racing else 0
+		if not game.boats[index].air:
+			fleet[index].paddlers[0 if racing else i].queued = true
 
 func present(dt: float,inputs: Array) -> void:
 	clock += dt

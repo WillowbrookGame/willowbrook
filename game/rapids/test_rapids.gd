@@ -1,5 +1,6 @@
 extends SceneTree
 const River := preload("res://game/rapids/river.gd")
+const Fleet := preload("res://game/rapids/fleet.gd")
 const Room := preload("res://game/rapids/room.gd")
 const Book := preload("res://game/rapids/logbook.gd")
 const Profile := preload("res://game/progression/profile.gd")
@@ -92,6 +93,71 @@ func contact_and_rescues() -> void:
 	check(b.saved==1 and run.contributions==[1,0,0,0],"Thrower credit")
 	for frame in 18:run.step([8,0])
 	check(b.saved==1,"One ring per rescue")
+	run = River.new(River.EXPEDITION,321,2)
+	run.tick = 15
+	b = run.boats[0]
+	b.next = 2
+	b.s = 3650
+	b.v = 72
+	run.step([8,0])
+	for frame in 9:run.step([0,0])
+	run.step([0,8])
+	check(b.next==2 and b.saved==1 and b.jet==7,"A rescued float cannot award a second boost")
+	check(run.contributions==[1,0,0,0],"No repeat credit for the same animal")
+	run.step([4,0])
+	b.launch(19)
+	run.step([4,4])
+	check(b.spin==18,"Crew can spin while a teammate holds paddle")
+	run = River.new(River.RALLY,111,2)
+	run.tick = 100
+	run.boats[0].finish = 99
+	for t in 30:run.step([4 if t%9==0 else 0,0])
+	check(run.contributions[0]==0,"No extra credit after the finish line")
+
+func paddle_strokes() -> void:
+	for count in [1,4]:
+		var raft := Fleet.new()
+		root.add_child(raft)
+		var crew := []
+		for i in count:crew.append({"character":"female-b" if i%2 else "male-a","kit":3*(i%3)})
+		raft.build(crew,0,-1)
+		var hulls := []
+		for i in 3:hulls.append(Fleet.parts["Raft%d"%i].generate_triangle_mesh())
+		var dipped := false
+		var rear_min := INF
+		var front_max := -INF
+		for frame in 37:
+			# Release after the first frame. The blade still needs to enter
+			# and leave the river before the rider returns to the ready pose.
+			raft.crew_pose(frame/60.,[4,4,4,4] if not frame else [],sin(frame*.31))
+			for i in count:
+				var p := raft.paddlers[i]
+				var handle := p.paddle.transform*(Vector3.UP*p.HANDLE)
+				var tip := p.paddle.transform*(Vector3.UP*p.TIP)
+				var axis := (tip-handle).normalized()
+				if tip.y<-.15 and p.spray.visible:dipped = true
+				if frame==36:check(tip.y>.16 and not p.spray.visible,"Lift blade after a tap")
+				# Sweep the shaft centre and its outside edges against the
+				# actual Blender meshes, including handles and raised trim.
+				for mesh: TriangleMesh in hulls:
+					for offset in [Vector3.ZERO,Vector3.DOWN*.06,Vector3.FORWARD*.06,Vector3.BACK*.06]:
+						check(mesh.intersect_segment(handle+offset,tip+offset).is_empty(),"Paddle clears raft")
+				for j in 2:
+					var wrist := p.rig.get_bone_global_pose(p.arms[j][2])
+					var palm := p.rig.to_global(wrist*Vector3(0,.018,0))
+					var grip := handle if (1 if j==0 else -1)==p.side else handle+axis*p.LOWER_GRIP
+					check(grip.distance_to(palm)<.035,"Both hands grip the shaft")
+				if count==4:
+					for v in p.paddle.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+						var z: float = (p.paddle.transform*v).z
+						if i<2:rear_min = minf(rear_min,z)
+						else:front_max = maxf(front_max,z)
+		check(dipped,"Short tap completes a stroke")
+		if count==4:check(rear_min>front_max+.04,"Out-of-phase paddles clear one another")
+		raft.crew_pose(.7,[4,4,4,4],0.,false)
+		raft.crew_pose(.9,[4,4,4,4],0.,false)
+		check(not raft.paddlers[0].spray.visible and raft.paddlers[0].stroke_at==0.,"A spin does not start a paddle stroke")
+		raft.free()
 
 func tap(w: Node,name: String,index: int,down: bool) -> void:
 	var event := InputEventScreenTouch.new()
@@ -106,6 +172,7 @@ func _test() -> void:
 	crews()
 	reward()
 	contact_and_rescues()
+	paddle_strokes()
 	change_scene_to_file("res://game/rapids/lodge.tscn")
 	await scene_changed
 	var w := current_scene
@@ -116,8 +183,20 @@ func _test() -> void:
 	for i in 8:await physics_frame
 	check(tick==w.game.tick,"Solo paused")
 	w._command("pause")
+	w._on_window_blur()
+	w._on_window_blur()
+	w._on_window_focus()
+	for i in 8:await physics_frame
+	check(w.display.paused and tick==w.game.tick,"Background solo play waits for explicit resume")
+	w._command("pause")
 	w.set_physics_process(false)
 	var run: River = w.game
+	for m in range(110,191):
+		for side in [-1,0,1]:
+			var center: Vector3 = w.water.stream(m,0.,side)
+			for x in [-6.36,6.36]:
+				var edge: Vector3 = w.water.point(m,x,side)
+				check(absf(edge.x-center.x)+1.63<=8.*w.water.scale_lane(m),"Raft stays inside the branch")
 	w.display.boxes = {"paddle":Rect2(0,0,80,80),"right":Rect2(90,0,80,80)}
 	tap(w,"paddle",1,true)
 	tap(w,"right",2,true)
@@ -152,6 +231,20 @@ func _test() -> void:
 	check(w.water.fleet.size()==4,"New Rally grid")
 	w._command("menu")
 	check(w.water.blocks.is_empty() and not w.water.visible,"Return to lodge")
+	w.display.selected = River.EXPEDITION
+	w._begin([w._local(),w._local()],0,345,true,false)
+	var raft: Node = w.water.fleet[0]
+	w.game.tick = 1
+	w._step([0,4])
+	w._step([0,0])
+	raft.crew_pose(1.,w._cmd,0.)
+	check(raft.paddlers[0].stroke_at<0 and raft.paddlers[1].stroke_at==1.,"Short crew tap between draws reaches the correct seat")
+	raft.crew_pose(1.2,[4,-1],0.)
+	check(raft.paddlers[0].seat.visible and not raft.paddlers[1].seat.visible and not raft.paddlers[1].paddle.visible,"Departing paddler leaves the seat")
+	w._on_window_blur()
+	check(not w.display.paused,"Shared run continues on focus loss")
+	w._on_window_focus()
+	w._command("menu")
 	w._command("exit")
 	await scene_changed
 	w = current_scene

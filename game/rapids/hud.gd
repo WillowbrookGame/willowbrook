@@ -185,7 +185,7 @@ func _race() -> void:
 	var delta := n*2500-b.s
 	var rescue := run.kind(n)==River.SAVE or (run.kind(n)==River.DROP and b.branch<0)
 	var err := (0 if run.kind(n)==River.DROP else run.lane(n))-b.x
-	var ready := rescue and delta<=1460 and absi(err)<=290 and not b.cast
+	var ready := rescue and b.cast_target!=n and delta<=1400 and absi(err)<=290 and not b.cast
 	var keys := ["W","Space","S","E"] if not pad else ["A","X","B","Y"]
 	_button("left",16,bottom,size_x,"‹",BLUE,73,46)
 	_button("right",25+size_x,bottom,size_x,"›",BLUE,73,46)
@@ -201,7 +201,7 @@ func _race() -> void:
 	elif ready:
 		cue = "Throw now!"
 		tint = GOLD
-	elif rescue and not b.cast_target==n:
+	elif rescue and b.cast_target!=n:
 		cue = "Line up  "+("‹  Left" if err<0 else "Right  ›") if absi(err)>290 else "Get ready to throw!"
 	elif b.air:cue = "Brace to land!" if b.spin or b.air<9 else "Tap paddle to spin!"
 	elif run.kind(n)==River.FORK:cue = "‹  Rescue    •    Falls    •    "+("Grotto" if run.cave else "Fast")+"  ›"

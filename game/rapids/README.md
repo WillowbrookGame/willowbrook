@@ -13,7 +13,7 @@ Follow the rafting sign in Firefly Woods. Walk under the **Wildwater** arch just
 | Use a Rally gift | E | Y | Gift name |
 | Pause or leave | Esc | Start | II |
 
-Use the directional pad or arrow keys to choose a menu item and A or Enter to confirm. In a crew the captain sets the mode and launches. A solo break stops the run. The river keeps moving for a shared crew.
+Use the directional pad or arrow keys to choose a menu item and A or Enter to confirm. In a crew the captain sets the mode and launches. Switching away pauses a solo run until you choose Resume. In a shared crew your controls go neutral and everyone else keeps going.
 
 - **Expedition** runs through six 300 m stretches. Steer toward an animal's float and tap Throw when the button turns gold. Paddle together within a quarter second for a boost. Hold Paddle for steady strokes, release and tap in midair to spin, then brace through splashdown.
 - **Endless** keeps flowing, with rising speed and three hearts. Dodge hazards, catch a bubble shield or start bracing just before impact. Losing the last heart ends the trip and records the distance.

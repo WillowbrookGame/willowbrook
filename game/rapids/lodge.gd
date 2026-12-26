@@ -67,13 +67,21 @@ func _ready() -> void:
 	book.load_profile(profile,session)
 	_old_scale = get_viewport().scaling_3d_scale
 	if display.touch or OS.has_feature("web"):
-		var pixels := maxf(1,get_window().size.x*get_window().size.y)
-		get_viewport().scaling_3d_scale = minf(_old_scale,clampf(sqrt(1900000./pixels),.5,1))
+		get_viewport().size_changed.connect(_fit_water)
+		_fit_water()
 	reserve.populate(book)
 	_mode("menu")
 
+func _fit_water() -> void:
+	# Keep the HUD at the full screen resolution on high-DPI devices.
+	var pixels := maxf(1,get_window().size.x*get_window().size.y)
+	var budget := 1240000. if DisplayServer.is_touchscreen_available() else 1900000.
+	get_viewport().scaling_3d_scale = minf(_old_scale,clampf(sqrt(budget/pixels),.5,1))
+
 func _exit_tree() -> void:
 	if _active and is_instance_valid(session):session.river_send("leave")
+	if get_viewport().size_changed.is_connected(_fit_water):
+		get_viewport().size_changed.disconnect(_fit_water)
 	get_viewport().scaling_3d_scale = _old_scale
 	super._exit_tree()
 
@@ -202,6 +210,7 @@ func _begin(people: Array,seat: int,course: int,shared: bool,cave: bool) -> void
 	display.me = water.focus
 	water.present(0,_cmd)
 	waves.volume_db = -11
+	if _gamepad_blurred and not shared:_command("pause")
 
 func river_packet(p: Dictionary) -> void:
 	if p.action=="card":
@@ -234,6 +243,7 @@ func river_packet(p: Dictionary) -> void:
 				_finish()
 
 func _step(inputs: Array) -> void:
+	water.queue_strokes(inputs)
 	_cmd = inputs
 	var boat := game.boats[display.me]
 	var before := boat.saved
@@ -283,6 +293,7 @@ func _physics_process(dt: float) -> void:
 		for key in _held.values():cmd |= int(key)
 		for key in display.fingers.values():cmd |= int(display.DRIVE.get(key,0))
 		_taps = 0
+		if display.paused or _gamepad_blurred:cmd = 0
 		if _active:
 			if cmd!=_last:
 				_last = cmd
@@ -322,6 +333,18 @@ func _reset_zone_inputs() -> void:
 	display.fingers.clear()
 	_steer = 0
 	_taps = 0
+
+func _on_window_blur() -> void:
+	super._on_window_blur()
+	if display.mode!="run" or display.paused or game.done:return
+	if display.shared:
+		# Browsers may suspend the tab before the next physics tick.
+		# Don't keep steering the family's raft while away.
+		if _active:
+			_last = 0
+			session.river_send("drive",0)
+	else:
+		_command("pause")
 
 func _pointer(p: Vector2,id: int,pressed: bool,drag:=false) -> void:
 	if not pressed:

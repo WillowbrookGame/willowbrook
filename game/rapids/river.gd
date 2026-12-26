@@ -145,6 +145,7 @@ func step(inputs: Array) -> void:
 	tick += 1
 	if tick<=0: return
 	var combined := 0
+	var presses := 0
 	var strokes := 0
 	var live := 0
 	var steer := 0
@@ -152,10 +153,12 @@ func step(inputs: Array) -> void:
 		var cmd := int(inputs[i]) if i<inputs.size() else -1
 		joined[i] = cmd>=0
 		throws[i] = cmd>=0 and bool(cmd&RING) and not previous[i]&RING
-		if cmd<0: continue
+		if cmd<0 or (mode==RALLY and boats[i].finish): continue
 		live += 1
 		steer += int(bool(cmd&RIGHT))-int(bool(cmd&LEFT))
 		combined |= cmd&60
+		# A held button on one seat must not swallow another seat's tap.
+		presses |= cmd & ~int(previous[i]) & 60
 		if cmd&PADDLE and not previous[i]&PADDLE and tick-paddled[i]>=7:
 			paddled[i] = tick
 			contributions[i] += 1
@@ -171,14 +174,13 @@ func step(inputs: Array) -> void:
 			b.syncs += 1
 			b.boost(27,"Together!")
 		var rescued := b.saved
-		_drive(b,cmd,bot)
+		_drive(b,cmd,bot,presses if mode!=RALLY else cmd & ~b.prev_cmd)
 		if b.saved>rescued:
 			for i in crew:
 				if throws[i] and (mode!=RALLY or i==b.slot):contributions[i] += 1
 	done = boats.all(func(b):return b.finish!=0)
 
-func _drive(b: Boat,cmd: int,bot: bool) -> void:
-	var edge := cmd & ~b.prev_cmd
+func _drive(b: Boat,cmd: int,bot: bool,edge: int) -> void:
 	b.prev_cmd = cmd
 	for field in [&"flash",&"stroke",&"jet",&"slow",&"shield",&"cast",&"splash",&"braced"]:
 		if b[field]>0: b[field] -= 1
@@ -240,9 +242,8 @@ func _drive(b: Boat,cmd: int,bot: bool) -> void:
 	var delta := n*2500-b.s
 	var rescue := type==SAVE or (type==DROP and b.branch<0)
 	var goal := 0 if type==DROP else lane(n)
-	if edge&RING and not b.cast:
+	if edge&RING and not b.cast and b.cast_target!=n:
 		b.cast = 10
-
 		b.cast_target = 0
 		if rescue and delta>=-90 and delta<=1400 and absi(goal-b.x)<=290:
 			b.saved += 1

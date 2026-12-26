@@ -21,6 +21,32 @@ function replay(mode,count,cave){
 const observations=[replay(0,4,true),replay(1,1,false),replay(2,2,true),replay(0,1,false)];
 assert.deepEqual(observations,[[2173,1442729993,173,68,95,0],[1516,1903140835,120,0,0,0],[2077,-2018911030,165,70,0,0],[2172,657936821,173,0,0,0]]);
 
+// At low speed the throw cooldown expires before the raft reaches a float.
+// Retapping must not credit a second rescue, boost or contribution.
+{
+  const r=new River(0,321,2,false),b=r.boats[0];
+  r.tick=15;
+  Object.assign(b,{next:2,s:3650,v:72});
+  r.step([8,0]);
+  for(let i=0;i<9;i++)r.step([0,0]);
+  r.step([0,8]);
+  assert.equal(b.next,2);
+  assert.equal(b.saved,1);
+  assert.equal(b.jet,7);
+  assert.deepEqual(r.contributions,[1,0,0,0]);
+  // The other seat can still initiate a spin while the first keeps paddling.
+  r.step([4,0]);
+  b.air=b.flight=19;
+  r.step([4,4]);
+  assert.equal(b.spin,18);
+}
+{
+  const r=new River(2,111,2,false);
+  r.tick=100;
+  r.boats[0].finish=99;
+  for(let t=0;t<30;t++)r.step([t%9===0?4:0,0]);
+  assert.equal(r.contributions[0],0,'No extra credit after the finish line');
+}
 const dir=mkdtempSync(join(tmpdir(),'willowbrook-wildwater-'));
 try{
   const file=join(dir,'test.json');

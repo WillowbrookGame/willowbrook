@@ -13,7 +13,7 @@ export class River {
     this.boats=Array.from({length:mode===2?4:1},(_,slot)=>({
       slot,s:0,x:mode===2?[-166,166,-498,498][slot]:0,v:0,dx:0,branch:0,hull:3,
       air:0,flight:0,spin:0,spins:0,jet:0,shield:0,slow:0,stroke:0,prev:0,cast:0,splash:0,braced:0,
-      sent:0,syncs:0,hits:0,gems:0,gift:0,saved:0,mask:0,finish:0,next:1
+      sent:0,syncs:0,hits:0,gems:0,gift:0,saved:0,mask:0,finish:0,next:1,castTarget:0
     }));
     this.previous=[0,0,0,0];this.paddled=[-100,-100,-100,-100];this.contributions=[0,0,0,0];
   }
@@ -47,10 +47,11 @@ export class River {
   step(inputs){
     if(this.done||++this.tick<=0)return;
     const throws=[];
-    let combined=0,strokes=0,live=0,steer=0;
+    let combined=0,presses=0,strokes=0,live=0,steer=0;
     for(let i=0;i<this.count;i++){
       const cmd=inputs[i]??-1;
-      if(cmd<0)continue;
+      if(cmd<0||(this.mode===2&&this.boats[i].finish))continue;
+      presses|=cmd&~this.previous[i]&60;
       if(cmd&THROW&&!(this.previous[i]&THROW))throws.push(i);
       live++;steer+=Number(!!(cmd&2))-(cmd&1);combined|=cmd&60;
       if(cmd&STROKE&&!(this.previous[i]&STROKE)&&this.tick-this.paddled[i]>=7){
@@ -67,13 +68,13 @@ export class River {
         b.sent=this.tick;b.syncs++;b.jet=max(b.jet,27);
       }
       const rescued=b.saved;
-      this.drive(b,bot?this.cpu(b):this.mode===2?inputs[b.slot]:combined,bot);
+      const cmd=bot?this.cpu(b):this.mode===2?inputs[b.slot]:combined;
+      this.drive(b,cmd,bot,this.mode===2?cmd&~b.prev:presses);
       if(b.saved>rescued)for(const i of throws)if(this.mode!==2||i===b.slot)this.contributions[i]++;
     }
     this.done=this.boats.every(b=>b.finish);
   }
-  drive(b,cmd,bot){
-    const edge=cmd&~b.prev;
+  drive(b,cmd,bot,edge){
     b.prev=cmd;
     for(const k of ['stroke','jet','slow','shield','cast','splash','braced'])if(b[k])b[k]--;
     if(edge&BRACE)b.braced=14;
@@ -115,9 +116,11 @@ export class River {
     b.v+=clamp(max(32,pace)-b.v,-7,6);
     b.s+=b.v;
     const n=b.next,type=this.kind(n),delta=n*2500-b.s;
-    if(edge&THROW&&!b.cast){
+    if(edge&THROW&&!b.cast&&b.castTarget!==n){
       b.cast=10;
+      b.castTarget=0;
       if((type==='save'||type==='drop'&&b.branch<0)&&delta>=-90&&delta<=1400&&abs(b.x-(type==='drop'?0:this.lane(n)))<=290){
+        b.castTarget=n;
         b.saved++;
         b.mask|=1<<((this.seed%12+(floor(n/12)*3+floor(n%12/4))*5)%12);
         b.jet=max(b.jet,17);
