@@ -1,5 +1,6 @@
 extends Node3D
 ## The course is shared. Movement, the clock, flags and pins belong to this climber.
+const TRAVEL := preload("res://game/travel/transition.gd")
 const Course := preload("res://game/balloon_climb/course.gd")
 const Stars := preload("res://game/balloon_climb/stars.gd")
 const Player := preload("res://game/player.gd")
@@ -101,6 +102,7 @@ var _prepared := false
 var _shadow := Shadow.new()
 
 func _ready() -> void:
+	TRAVEL.prepare("town")
 	session = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 	lite = OS.has_feature("web") and JavaScriptBridge.eval("window.willowbrookLite === true",true)
 	_scale = get_viewport().scaling_3d_scale
@@ -889,7 +891,7 @@ func _return() -> void:
 	_clear_input()
 	var tree := get_tree()
 	tree.set_meta("balloon_return",true)
-	if tree.change_scene_to_file("res://game/town.tscn")!=OK:
+	if await TRAVEL.change(tree,"res://game/town.tscn")!=OK:
 		tree.remove_meta("balloon_return")
 		exiting = false
 		_update_lock()

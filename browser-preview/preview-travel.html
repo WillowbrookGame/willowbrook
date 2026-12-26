@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Willowbrook · Travel loops</title>
+<link rel="stylesheet" href="./welcome/signin.css">
+<style>
+  body { margin:0; background:#11274b; }
+  nav { position:fixed; z-index:100; top:2vh; left:50%; transform:translateX(-50%);
+    display:flex; gap:5px; background:#14294cdd; padding:5px; border-radius:24px; }
+  button, select { font:550 clamp(14px,2vmin,20px) Fredoka,system-ui,sans-serif;
+    border:none; border-radius:20px; color:#fff5da; background:#203f70; cursor:pointer; }
+  button { width:40px; height:40px; font-size:22px; }
+  button:hover,select:hover { background:#315c8e; }
+  select { padding:0 10px; max-width:60vw; }
+</style>
+<body>
+<nav aria-label="Travel preview">
+  <button id="prev" aria-label="Previous loop">‹</button>
+  <select aria-label="Destination">
+    <option value="town">Willowbrook Town</option>
+    <option value="ferry">Willowbrook Island</option>
+    <option value="dive">Dive Shop</option>
+    <option value="plane">Airfield</option>
+    <option value="snowbell">Snowbell Island</option>
+    <option value="skyhill">Skyhill Park</option>
+    <option value="academy">Jetpack Academy</option>
+    <option value="skate">Skate Park</option>
+    <option value="paint">Warehouse Yard</option>
+    <option value="woods">Firefly Woods</option>
+    <option value="museum">Bug Museum</option>
+    <option value="home">The Neighborhood</option>
+    <option value="cafe">Sunny Cafe</option>
+    <option value="arcade">Willowbrook Arcade</option>
+    <option value="library">Willowbrook Library</option>
+    <option value="city_hall">City Hall</option>
+    <option value="bank">Willowbrook Bank</option>
+    <option value="store">General Store</option>
+    <option value="vet">Willowbrook Vet</option>
+    <option value="salon">Salon</option>
+  </select>
+  <button id="next" aria-label="Next loop">›</button>
+</nav>
+<script src="./travel.js"></script>
+<script>
+  const menu = document.querySelector('select');
+  function show(offset = 0) {
+    menu.selectedIndex = (menu.selectedIndex + offset + menu.length) % menu.length;
+    WillowbrookTravel.begin(menu.value, menu.selectedOptions[0].text);
+  }
+  menu.onchange = () => show();
+  document.getElementById('prev').onclick = () => show(-1);
+  document.getElementById('next').onclick = () => show(1);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      show(event.key === 'ArrowRight' ? 1 : -1);
+    }
+  });
+  show();
+</script>
+</body>
+</html>

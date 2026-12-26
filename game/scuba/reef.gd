@@ -1,4 +1,5 @@
 extends Node3D
+const TRAVEL := preload("res://game/travel/transition.gd")
 const UI = preload("res://game/scuba/dive_style.gd")
 const DIVE_BUTTON = preload("res://game/scuba/dive_button.gd")
 const SONAR = preload("res://game/scuba/reef_sonar.gd")
@@ -73,6 +74,7 @@ var _bubbles: AudioStreamPlayer
 var _vertical_touches: Dictionary={}
 
 func _ready() -> void:
+	TRAVEL.prepare("dive")
 	_original_scale = get_viewport().scaling_3d_scale
 	var activities := $ReefArt/ReefLayout/Activities
 	var spawn_marker := activities.get_node("DiverSpawn") as Marker3D
@@ -783,7 +785,7 @@ func return_to_shop() -> void:
 	var tree:=get_tree()
 	tree.set_meta("scuba_shop_return",true)
 	tree.set_meta("room_destination","dive_shop")
-	if tree.change_scene_to_file("res://game/room.tscn")!=OK:
+	if await TRAVEL.change(tree,"res://game/room.tscn","res://game/scuba/shop.tscn")!=OK:
 		_changing=false
 		tree.remove_meta("scuba_shop_return")
 		tree.remove_meta("room_destination")

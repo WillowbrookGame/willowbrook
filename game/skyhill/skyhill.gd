@@ -53,7 +53,7 @@ const LICENSE_CELEBRATION := preload("res://game/skyhill/license_celebration.gd"
 const LESSON_RETURN_PAUSE := 1.65
 const COURSE_EDGE := preload("res://game/skyhill/course_edge.gd")
 const ACADEMY_RIDE := preload("res://game/jetpack/ride.gd")
-const ACADEMY_SCENE := preload("res://game/jetpack/academy.tscn")
+const ACADEMY_SCENE := "res://game/jetpack/academy.tscn"
 const ACADEMY_STOP := Vector3(-4.0,.03,4.06)
 const ACADEMY_VISIT := &"jetpack_academy_visit"
 const ACADEMY_RETURN := &"jetpack_park_return"
@@ -144,6 +144,8 @@ var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
 func _ready() -> void:
+	TOWN_LINK.TRAVEL.prepare("town")
+	TOWN_LINK.TRAVEL.prepare("academy")
 	var arrival := TOWN_LINK.take_arrival(get_tree())
 	_town_visit = not arrival.is_empty()
 	_avatar_id = arrival.get("avatar", AVATARS.DEFAULT)
@@ -531,7 +533,7 @@ func _enter_academy(fly_in: bool, preview := false) -> void:
 	_crossing_academy = true
 	var tree := get_tree()
 	tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"style":_style,"town":_town_visit,"cable_car":not fly_in and not preview,"fly_in":fly_in,"preview":preview})
-	if tree.change_scene_to_packed(ACADEMY_SCENE) != OK:
+	if await TOWN_LINK.TRAVEL.change(tree,ACADEMY_SCENE) != OK:
 		tree.remove_meta(ACADEMY_VISIT)
 		_crossing_academy = false
 		if not fly_in:
@@ -694,7 +696,7 @@ func _return_to_town() -> void:
 	if state != State.DECK or _pack_flying:
 		return
 	_returning_to_town = true
-	var result := TOWN_LINK.return_to_town(get_tree())
+	var result := await TOWN_LINK.return_to_town(get_tree())
 	if result != OK:
 		_returning_to_town = false
 		push_error("Couldn't return to Town: %s" % error_string(result))

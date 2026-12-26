@@ -1,5 +1,6 @@
 extends Node
 ## Town trips opt into the quest; the standalone physics preview remains usable.
+const TRAVEL := preload("res://game/travel/transition.gd")
 const QUEST := preload("res://game/skatepark/skate_quest.gd")
 const BENCH := preload("res://game/skatepark/skate_bench.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
@@ -25,6 +26,7 @@ var _checklist_short := ""
 
 func setup(host: Node3D) -> void:
 	park = host
+	TRAVEL.prepare("town")
 	_setup_checklist_notice()
 	var arrival: Node3D = park.get_node("SkateParkLayout/Arrival")
 	npc = arrival.get_node("GateNPC")
@@ -222,7 +224,7 @@ func _go_to_town() -> void:
 	close()
 	var tree := get_tree()
 	tree.set_meta(QUEST.RETURN, true)
-	if tree.change_scene_to_file(QUEST.TOWN) != OK:
+	if await TRAVEL.change(tree,QUEST.TOWN) != OK:
 		tree.remove_meta(QUEST.RETURN)
 		_transitioning = false
 		_card("Skate Park", "Town didn't load. Please try again.")

@@ -22,7 +22,7 @@ func run() -> void:
 			quit(1)
 			return
 	# Use the normal Town entry contract so the preview can return there too.
-	var result := LINK.enter(self,"")
+	var result := await LINK.enter(self,"")
 	if result != OK:
 		quit(result)
 		return

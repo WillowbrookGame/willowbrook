@@ -110,6 +110,7 @@ var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
 func _ready() -> void:
+	LINK.TRAVEL.prepare("skyhill")
 	_own_pack = PERSONAL_GEAR.owns(get_tree(),"jetpack")
 	_own_wing = PERSONAL_GEAR.owns(get_tree(),"hang_glider")
 	visit = get_tree().get_meta(META, {})
@@ -811,7 +812,11 @@ func _go_back() -> void:
 func _return_to_park() -> void:
 	var tree := get_tree()
 	tree.set_meta(PARK_RETURN,true)
-	var result := LINK.enter(tree,visit.get("avatar",""),visit.get("style","-----")) if visit.get("town",false) else tree.change_scene_to_file(LINK.PARK)
+	var result: Error
+	if visit.get("town",false):
+		result = await LINK.enter(tree,visit.get("avatar",""),visit.get("style","-----"))
+	else:
+		result = await LINK.TRAVEL.change(tree,LINK.PARK)
 	if result != OK:
 		tree.remove_meta(PARK_RETURN)
 		mode = Mode.WALK

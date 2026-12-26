@@ -45,7 +45,7 @@ func run() -> void:
 		check(license.award_license(),"award "+course)
 	var bag := BAG.new(profile)
 	check(bag.purchase(self,"jetpack").is_empty() and bag.purchase(self,"hang_glider").is_empty() and bag.choose("jetpack"),"player owns and equips gear")
-	check(LINK.enter(self,"female-a")==OK,"Town trailhead opens Skyhill")
+	check(await LINK.enter(self,"female-a")==OK,"Town trailhead opens Skyhill")
 	await scene_changed
 	await frames(9)
 	var park := current_scene

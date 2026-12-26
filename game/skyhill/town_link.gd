@@ -1,6 +1,7 @@
 extends RefCounted
 ## The solo transition contract. No presence packets, saves, or flight state changes.
 
+const TRAVEL := preload("res://game/travel/transition.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 const PARK := "res://game/skyhill/skyhill.tscn"
 const TOWN := "res://game/town.tscn"
@@ -9,7 +10,7 @@ const RETURN := &"skyhill_solo_return"
 
 static func enter(tree: SceneTree, avatar: Variant, style := "-----") -> Error:
 	tree.set_meta(ARRIVAL, {"avatar": AVATARS.sanitize(avatar), "style": style})
-	var result := tree.change_scene_to_file(PARK)
+	var result := await TRAVEL.change(tree,PARK)
 	if result != OK:
 		tree.remove_meta(ARRIVAL)
 	return result
@@ -23,7 +24,7 @@ static func take_arrival(tree: SceneTree) -> Dictionary:
 
 static func return_to_town(tree: SceneTree) -> Error:
 	tree.set_meta(RETURN, true)
-	var result := tree.change_scene_to_file(TOWN)
+	var result := await TRAVEL.change(tree,TOWN)
 	if result != OK:
 		tree.remove_meta(RETURN)
 	return result

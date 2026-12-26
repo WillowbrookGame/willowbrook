@@ -72,6 +72,7 @@ func _setup_zone(_hud: CanvasLayer) -> void:
 	session = get_node("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 
 func _ready() -> void:
+	TRAVEL.prepare("plane")
 	super._ready()
 	_mode("land")
 	_flight()

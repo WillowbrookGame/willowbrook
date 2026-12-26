@@ -197,32 +197,3 @@ func _label(parent: Node3D, at: Vector3, caption: String, pixel: float, yaw: flo
 	parent.add_child(sign)
 	sign.position = at
 	sign.rotation.y = yaw
-
-
-static func sailing_card(parent: Node, destination: String) -> ColorRect:
-	var screen := ColorRect.new()
-	screen.name = "FerryCrossing"
-	screen.color = Color("#123646ee")
-	screen.mouse_filter = Control.MOUSE_FILTER_STOP
-	parent.add_child(screen)
-	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var words := VBoxContainer.new()
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	words.add_theme_constant_override("separation", 10)
-	center.add_child(words)
-	for row in [["WILLOWBROOK FERRY",18,Color("#fbd499")],["Sailing to "+destination,32,Color.WHITE],["Across the bay",18,Color("#b9e6eb")]]:
-		var label := Label.new()
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.text = row[0]
-		label.add_theme_font_size_override("font_size",row[1])
-		label.add_theme_color_override("font_color",row[2])
-		words.add_child(label)
-	screen.modulate.a = 0.0
-	var reveal := screen.create_tween()
-	reveal.tween_interval(.21)
-	reveal.tween_property(screen,"modulate:a",1.0,.28)
-	return screen

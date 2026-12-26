@@ -277,7 +277,7 @@ func _board_balloon() -> void:
 		tree_exiting.disconnect(_cancel_departure)
 		cover.stage("Lifting off…",.28)
 	tree.set_meta("balloon_arrival",{"character":arena_avatar.get_meta("avatar_id"),"style":arena_avatar.get_meta("style","-----")})
-	_change_zone("res://game/balloon_climb/climb.tscn")
+	await _change_zone("res://game/balloon_climb/climb.tscn")
 	if not changing:
 		tree.remove_meta("balloon_arrival")
 		_cancel_departure()
@@ -675,16 +675,20 @@ func _try_zone_exit() -> bool:
 		return true
 	if _zone_exit_prompt().is_empty():
 		return false
+	_visit_skyhill()
+	return true
+
+
+func _visit_skyhill() -> void:
 	var session := get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 	var tree := get_tree()
 	changing = true
-	var result := SKYHILL_LINK.enter(tree, arena_avatar.get_meta("avatar_id", ""), arena_avatar.get_meta("style", "-----"))
+	var result := await SKYHILL_LINK.enter(tree, arena_avatar.get_meta("avatar_id", ""), arena_avatar.get_meta("style", "-----"))
 	if result != OK:
 		changing = false
 		push_error("Couldn't open Skyhill Park: %s" % error_string(result))
 	elif session != null:
 		session.suspend_zone_for(self)
-	return true
 
 
 func _try_door() -> void:
@@ -705,7 +709,7 @@ func _enter_solo_paintball() -> void:
 	if changing or not _near_door(): return
 	changing = true
 	var tree := get_tree()
-	var result := tree.change_scene_to_file(ARENA)
+	var result := await TRAVEL.change(tree,ARENA)
 	if result == OK and not tree.has_meta("paintball_practice_test"):
 		tree.set_meta("paintball_single_player",true)
 	if result != OK:

@@ -612,7 +612,7 @@ func _return_to_town_after_match() -> void:
 		return
 	var tree := get_tree()
 	changing = true
-	var result := tree.change_scene_to_file(TOWN)
+	var result := await TRAVEL.change(tree,TOWN)
 	if result == OK:
 		tree.set_meta("paintball_town_return",true)
 	else:
