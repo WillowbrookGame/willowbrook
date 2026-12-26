@@ -2,8 +2,7 @@ extends Node3D
 ## A small, bounded pool for landings, pins, spring launches and arrivals.
 const Paint := preload("res://game/snowbell/shapes.gd")
 var emitter := MultiMeshInstance3D.new()
-var audio := AudioStreamPlayer.new()
-var sounds := {}
+var sound := preload("res://game/balloon_climb/sound.gd").new()
 var born := -10.0
 var life := 0.0
 var amount := 0
@@ -22,37 +21,11 @@ func _ready() -> void:
 	emitter.multimesh = batch
 	emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(emitter)
-	audio.max_polyphony = 3
-	add_child(audio)
-	# Short one-shot effects. No background music.
-	for key: String in ["step","spring","pin","arrival","reset"]:
-		var wave := AudioStreamWAV.new()
-		wave.format = AudioStreamWAV.FORMAT_16_BITS
-		wave.mix_rate = 22050
-		var duration: float = {"step":.09,"spring":.32,"pin":.24,"arrival":1.5,"reset":.19}[key]
-		var bytes := PackedByteArray()
-		bytes.resize(int(duration*wave.mix_rate)*2)
-		for i in bytes.size()/2:
-			var t := float(i)/wave.mix_rate
-			var v := 0.0
-			match key:
-				"step": v = .25*sin(TAU*(148-560*t)*t)
-				"spring": v = sin(TAU*(180*t+620*t*t)+.9*sin(94*t))
-				"pin": v = .8*sin(6360*t)+.2*sin(12680*t)
-				"arrival":
-					var air := sin(6851*t+32*sin(9377*t)+12*sin(4129*t))
-					v = .54*sin(TAU*(88*t+329*t*t))+.34*air*minf(1,7*t)
-				"reset": v = .58*sin(TAU*(370-820*t)*t)
-			var amp := minf(1,t*450)*exp(-4.8*t/duration)
-			bytes.encode_s16(i*2,int(8200*v*amp))
-		wave.data = bytes
-		sounds[key] = wave
+	add_child(sound)
 	set_process(false)
 
 func play(key: String, p: Vector3, color: Color) -> void:
-	if DisplayServer.get_name()!="headless":
-		audio.stream = sounds[key]
-		audio.play()
+	sound.cue(key)
 	burst(key,p,color)
 
 func burst(key: String,p: Vector3,color: Color) -> void:

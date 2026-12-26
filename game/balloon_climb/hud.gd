@@ -124,7 +124,7 @@ func _draw() -> void:
 			var line := y+i*29
 			_box(Vector2(x-147,line),135,25,INK,8)
 			_label(label,x-147,line+17,13,WHITE,135)
-	var info_y := view.y-115 if view.x>=540 or not climb.stick.visible else view.y-226
+	var info_y: float = climb.leave.position.y/s-58
 	if climb.waiting:
 		var prompt := "Waiting for a friend" if climb.countdown<0 else "Ready    "+str(climb.countdown)
 		_tag(prompt,mid,view.y*.27,21,GOLD)

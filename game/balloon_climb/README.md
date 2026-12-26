@@ -70,6 +70,7 @@ From Kite Meadow, collecting the first two stars after a gold save earns a **sin
 | Action | Keyboard | Controller | Touch |
 |---|---|---|---|
 | Board in Town | E | X | Balloon Climb |
+| Flight sound in both games | U | Click the right stick | Sound on / Sound off |
 | Start climbing during the flight | Enter, Space or E | A or X | Start climbing |
 | Move | WASD / arrows | Left stick | Left stick |
 | Jump / keep hopping | Space / hold Space | A / hold A | Jump / hold Jump |
@@ -85,6 +86,14 @@ From Kite Meadow, collecting the first two stars after a gold save earns a **sin
 In the browser, the highest unlocked flag is saved locally per player when browser storage is available. On native builds it lasts for the game session. Restart keeps unlocked flags. The timer, falls, star collection and streak start fresh. A resumed run never replaces a full-run best. Leaving the scene clears the personal best.
 
 **Race a friend** from the starting deck using two different players on the same browser host. Both press Race friends or Join race. The countdown starts when two people are ready. The first observed station landing wins. A race ends 12 seconds after a winner, after two hours, or when fewer than two racers remain during play. Restart leaves the race. The native build supports free climbing and LAN presence. There are no ranked rewards.
+
+## Flight sound
+
+Switch sound off on the climb and it stays off in Skydive and on return visits during the same session. The switch only affects the two flight activities. Opening a menu or leaving the window silences flight audio until you return. Family voice chat keeps its own controls.
+
+The balloon burner and basket give way to gusts, rolling thunder and the hum of the orbital station. Listen for creaking decks, cracking platforms, rocket thrust and fireworks. In Skydive, braking softens the rush of air. The parachute opens with a snap, then rustles more as you turn. A clean ring has an extra click, gold rings shimmer and a bullseye brings a cheer.
+
+The [audio folder](audio) includes five original ElevenLabs Sound Effects v3 takes. The burner, wicker, thunder, rush and canopy were filtered, edited and balanced at 24 kHz. The silk loop uses pieces of the canopy, the crack uses the wicker and the fireworks use the thunder with synthesized sparks. The station fan loop is synthesized locally. Other cues reuse Snowbell audio, the [beach whoosh](../beach_audio/SOURCES.md) and the original climb effects. All playback works offline.
 
 ## Artwork
 
