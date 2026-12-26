@@ -306,6 +306,7 @@ func _layout(force_touch := false) -> void:
 	book_button.fit(Rect2(102,row,78,44),s)
 	sonar_button.fit(Rect2(186,row,86,44),s,sonar.enabled)
 	cargo.layout(s,row,touch_ui)
+	cargo.encounter.layout(s,area,row,touch_ui)
 	boarding.layout(s,area,touch_ui)
 	if touch_ui:
 		back.fit(Rect2(12,row+50,117,44),s)
@@ -443,6 +444,8 @@ func open_photo_book() -> void:
 	kingdom.button.hide()
 	kingdom.meter.hide()
 	wildlife.meter.hide()
+	cargo.encounter.meter.hide()
+	cargo.encounter.button.hide()
 	if is_instance_valid(_presence):
 		_presence.set_zone_book_open(self,true)
 	sonar_button.hide()
@@ -583,9 +586,10 @@ func _route_pad(event: InputEvent) -> void:
 		"jump": _pad_rise = true
 		"interact":
 			if boarding.in_reach(): boarding.offer()
+			elif cargo.encounter.nearby(): cargo.encounter.distract()
 			elif rescue.can_act(): rescue.interact()
 			elif kingdom.can_act(): kingdom.interact()
-			elif not rescue.near_rescue() and not kingdom.nearby(): return_to_shop()
+			elif not rescue.near_rescue() and not kingdom.nearby() and not (cargo.towing and cargo.local.stage==2): return_to_shop()
 
 
 func _input(event: InputEvent) -> void:
@@ -656,6 +660,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
 			if boarding.in_reach():
 				boarding.offer()
+				get_viewport().set_input_as_handled()
+			elif cargo.encounter.nearby():
+				cargo.encounter.distract()
 				get_viewport().set_input_as_handled()
 			elif rescue.can_act():
 				rescue.interact()
@@ -760,6 +767,9 @@ func _physics_process(delta: float) -> void:
 		activity_counts.reset_size()
 	var meter := kingdom.meter if kingdom.meter.visible else rescue.meter
 	if kingdom.meter.visible: rescue.meter.hide()
+	if cargo.encounter.meter.visible:
+		meter.hide()
+		meter = cargo.encounter.meter
 	if meter.visible: wildlife.meter.hide()
 	elif wildlife.meter.visible: meter = wildlife.meter
 	if meter.visible and treasure_banner.visible and meter.get_global_rect().intersects(treasure_banner.get_global_rect()):

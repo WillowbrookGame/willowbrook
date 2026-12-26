@@ -49,7 +49,7 @@ func setup(reef: Node3D) -> void:
 		{"node":shark,"species":"Shark","range":16.0}])
 	add_child(_call)
 	_call.volume_db = -12
-	_build_bubbles()
+	build_bubbles(_bubbles,self)
 	pose(0)
 
 # Smooth the authored bends, then move at a fixed distance per second so a
@@ -93,7 +93,9 @@ func update(dt: float, blocked: bool) -> void:
 		if not _shared or absf(stamp-next)>.65: next = stamp
 		else: next = lerpf(next,stamp,1.0-exp(-3*dt))
 	_shared = stamp>=0
+	var before := shark.transform
 	pose(next)
+	_reef.cargo.encounter.update(dt,blocked,shark,before)
 	_cooldown = maxf(_cooldown-dt,0)
 	_spray()
 	meter.hide()
@@ -136,7 +138,7 @@ func pace(target: Vector3) -> Vector3:
 	var horizontal := Vector3(forward.x,0,forward.z).normalized()
 	return target-horizontal*maxf(0,target.dot(horizontal)-speed+clampf(along*.28,-1.4,.55))
 
-func _build_bubbles() -> void:
+static func build_bubbles(spray: MultiMeshInstance3D, parent: Node3D) -> void:
 	var bubble := SphereMesh.new()
 	bubble.radial_segments = 10
 	bubble.rings = 5
@@ -147,13 +149,13 @@ func _build_bubbles() -> void:
 	film.emission = Color("#3bbdcc")
 	film.roughness = .09
 	bubble.material = film
-	_bubbles.multimesh = MultiMesh.new()
-	_bubbles.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	_bubbles.multimesh.mesh = bubble
-	_bubbles.multimesh.instance_count = 84
-	_bubbles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_bubbles)
-	_bubbles.hide()
+	spray.multimesh = MultiMesh.new()
+	spray.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	spray.multimesh.mesh = bubble
+	spray.multimesh.instance_count = 84
+	spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(spray)
+	spray.hide()
 
 func _spray() -> void:
 	var age := 29.0-_cooldown

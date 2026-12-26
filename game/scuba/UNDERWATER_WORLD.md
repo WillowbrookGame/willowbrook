@@ -48,7 +48,7 @@ Swim in either direction. Keep calm paths home around powerful currents. The ori
 
 1. **Cockpit mailbag.** Introduce the balloon, striped basket and currents on the familiar route. The first stamp sends the crew toward the detached wing.
 2. **Wing case.** Haul a heavy trunk along the sand into a bubble vent. Bubbles fill its lift bag. Steer uphill into the next net. A helper reduces drift. Keep the case recoverable if the rope breaks.
-3. **Lost map tube.** Follow scattered letters through the old boundary into Shipwreck Bay. Find the tube near a sunken mail boat, read the moving water and choose a lull or a sheltered route back to the net. The final stamp reveals a picture of the crystal arch.
+3. **Lost map tube.** Follow scattered letters through the old boundary into Shipwreck Bay. Time the pickup as the mailboat shark turns. Hide in the kelp or draw it away with bubbles, then steer through the current to the net. The final stamp reveals a picture of the crystal arch.
 4. **Follow the postcard.** Swim from the bay through the illuminated cavern chambers and out below Bluewater Overhang. Both entrances stay open even without a postcard. Keep the Dive Shop button available anywhere. Guide friends with temporary pings and depth cues.
 5. **Test the loop.** Two divers meet at 28 m. Leave one at the wreck while the other swims both cave entrances. Check roof, seabed, camera and cargo clearance. Rejoin during a tow, see the same item and completed count, then finish and replay together. Deep poses must work on both transports without widening other zones.
 
@@ -63,14 +63,14 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 - **[Hermit Hollow](REEF_EDITING.md#coral-kingdom) · playable.** Shells turn up during ordinary dives, without clues or markers. They stay in a personal pouch until you give them to Pip, Fizz or Dot. The next set appears in new places.
 - **Reef prizes · playable.** The first complete set earns 15 Stars, four collectible medals and a royal pearl trail. Repeat rescues earn Stars and upgrade the medals. Walk up to the Coral Kingdom case in the Dive Shop, select a 3D prize to inspect it or choose **Other divers** to visit the cases of players online with you.
 - **[Humpback crossing](REEF_EDITING.md#open-water-wildlife) · playable.** Follow the whale on Sonar from Bluewater Wreck into Shipwreck Bay. Match its direction alongside for five seconds to hear a contact call and see bubble rings. The whale is the ninth Reef Photo Book discovery.
-- **Mailboat shark patrol · playable.** A gentle reef shark circles the sunken mailboat and passes the map tube. Both animals share a clock across divers. The shark counts toward the existing Reef Shark photo.
+- **Mailboat shark patrol · playable.** During the [third recovery](REEF_EDITING.md#wreck-mail-recovery), the shark watches the map tube and chases a spotted tow. Either diver can drop a bubble decoy or catch the tube after a bump. A low route through two kelp beds gives solo divers cover. Free swimmers can still take the Reef Shark photo.
 - Give the Dive Master a rotating list of fish and landmark photos. Preserve old Photo Book IDs. Unlock aquarium inhabitants and salvage decorations at the shop, including for players without a home.
 - **Rescue checks · passed on PC.** Cargo and rescue can be interrupted independently. Checks cover the three scares, reloads at checkpoints, older profiles, failed writes, replay, two divers helping one another and separate browser accounts. Repeat those checks before enabling permanent collection rewards.
 
 ## 4 · Open the eastern routes
 
 - Start with a loaner scooter, a gentle current and a reversible course through Current Valley. Teach boost and turning. Offer racing at a buoy with optional times and friends. Spectators keep swimming freely.
-- Add Shark Canyon with telegraphed patrols, cover, bubble decoys and dolphin calls. A playful bump releases only loose cargo. The slower channel stays open to divers without equipment.
+- Build Shark Canyon around the patrol, cover and bubble decoys introduced at the mailboat. Add dolphin calls and new routes. The slower channel stays open to divers without equipment.
 - Test a racer, a photographer and a rescuer together. Check checkpoint order, stopping mid-race and the fastest possible crossing on the slowest available device.
 
 ## 5 · Connect the outer loop

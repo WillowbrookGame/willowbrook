@@ -422,6 +422,19 @@ static func _yard_public(v: Variant) -> bool:
 	return _rows(v,6,func(r): return _yard_flags(r) and _whole(r.get("plot"),0,5))
 
 const CARGO_RULES := preload("res://game/network/browser/reef_cargo.json")
+static func _shark_vector(v: Variant, low: Array, high: Array) -> bool:
+	if not v is Array or v.size()!=3: return false
+	for i in 3:
+		if not _num(v[i],low[i],high[i]): return false
+	return true
+
+static func _reef_guard(v: Variant, rules: Dictionary) -> bool:
+	if not v is Dictionary or v.get("mode") not in ["watch","clear","warning","chase","cover","escape","safe","bubbles","bump"]: return false
+	if not _shark_vector(v.get("at"),[-2,-31,-70],[19,-8,-40]) or not _shark_vector(v.get("front"),[-1.001,-1.001,-1.001],[1.001,1.001,1.001]): return false
+	if not _num(v.get("left"),0,rules.grace) or not _num(v.get("cool"),0,rules.refill): return false
+	if v.mode=="bubbles": return _shark_vector(v.get("bait"),rules.min,rules.max)
+	return v.get("bait") is Array and v.bait.is_empty()
+
 static func _reef_cargo(v: Variant) -> bool:
 	if not v is Dictionary or v.get("mode") not in ["rest","tow","drift","delivered"]: return false
 	for key in ["viewer","lead","helper","round"]:
@@ -432,7 +445,11 @@ static func _reef_cargo(v: Variant) -> bool:
 	if not ping is Dictionary: return false
 	if not ping.is_empty() and not (_whole(ping.get("id"),1,2147483647) and _num(ping.get("x"),-58,58) \
 			and _num(ping.get("y"),-30,1) and _num(ping.get("z"),-78,72)): return false
-	var haul: Dictionary = rules.hauls[(int(v.round)-1)%rules.hauls.size()]
+	var stage: int = (int(v.round)-1)%rules.hauls.size()
+	if stage==2 and v.mode!="delivered":
+		if not _reef_guard(v.get("guard"),rules.shark): return false
+	elif v.has("guard"): return false
+	var haul: Dictionary = rules.hauls[stage]
 	return v.get("charged") is bool and v.get("replay") is bool and _num(v.get("pulse"),0,rules.surge) \
 		and _num(v.get("x"),haul.min[0],haul.max[0]) and _num(v.get("z"),haul.min[1],haul.max[1]) \
 		and _num(v.get("y"),haul.bag[1]-.01,haul.net[1]+.01)

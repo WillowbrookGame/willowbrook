@@ -55,7 +55,7 @@ async function diver(alias) {
  await until((c,m)=>m.zone==='private' && !c);
  pose();
  const id=(await until(c=>!!c)).viewer;
- return {id,pose,until,ws,action:(action,round=1)=>send({type:'reefCargo',action,round})};
+ return {id,pose,until,ws,latest:()=>last?.reefCargo,action:(action,round=1)=>send({type:'reefCargo',action,round})};
 }
 try {
  const a=await diver('Diver'), b=await diver('Buddy');
@@ -110,12 +110,43 @@ try {
  }
  await late.until(c=>c?.round===2 && c.mode==='delivered');
  await late.until(c=>c?.round===3 && c.mode==='rest');
- b.pose(14,-28,-61);
+ late.action('decoy',3);
+ b.pose(12.8,-28,-60.5);
  await late.until((c,m)=>m.players.some(p=>p.id===b.id && p.y===-28));
- b.action('ping',3);
- await late.until(c=>c?.ping.id===b.id && c.ping.y===-28);
+ // Wait just outside the tube, then deliberately clip in during a pass.
+ let watch;
+ for(let i=0;i<120&&!watch;i++){
+  b.pose(12.8,-28,-60.5);
+  await wait(100);
+  watch=b.latest()?.guard?.mode==='watch';
+ }
+ assert.ok(watch);
+ assert.equal(b.latest().guard.cool,0);
+ b.action('attach',3);
+ await late.until(c=>c?.guard?.mode==='warning');
+ await wait(950);
+ b.pose(12.8,-28,-60.5);
+ await b.until(c=>c?.guard?.mode==='chase'||c?.guard?.mode==='bump');
+ const loose=await late.until(c=>c?.guard?.mode==='bump');
+ assert.equal(loose.mode,'drift');
+ assert.equal(loose.lead,0);
+ b.pose(loose.x,loose.y,loose.z);
  b.action('attach',3);
  await late.until(c=>c?.lead===b.id);
+ for(let i=0;i<6;i++){
+  await wait(1000);
+  b.pose(12.8,-28,-60.5);
+ }
+ await late.until(c=>c?.guard?.mode!=='bump' && c?.lead===b.id);
+ b.action('ping',3);
+ await late.until(c=>c?.ping.id===b.id && c.ping.y===-28);
+ late.pose(10,-26,-63);
+ late.action('decoy',3);
+ const decoy=await b.until(c=>c?.guard?.mode==='bubbles');
+ assert.deepEqual(decoy.guard.bait,[10,-26,-63]);
+ b.action('decoy',3);
+ const tow=await late.until(c=>c?.lead===b.id && c?.guard?.mode==='bubbles');
+ assert.deepEqual(tow.guard.bait,decoy.guard.bait);
  for(let i=1;i<=40;i++){
   b.pose(14-i*.18,-28+i*.34,-61+i*.3);
   await wait(100);
@@ -138,7 +169,7 @@ try {
  b.pose(4.2,-8.1,-43.2);
  b.action('replay',3);
  await late.until(c=>c?.round===4 && c.mode==='rest' && c.x===5);
- console.log('PASS browser cargo, helper, handoff, disconnect, rejoin, zone isolation, deep ping, all three deliveries and replay');
+ console.log('PASS browser cargo, helper, handoff, disconnect, rejoin, zone isolation, deep ping, shark bump, recatch, buddy decoy, all three deliveries and replay');
 }finally{
  for(const ws of connections)ws.terminate();
  await server.close();

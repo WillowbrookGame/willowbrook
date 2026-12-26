@@ -91,6 +91,13 @@ func _run() -> void:
 	await swim(Vector3(-.3,-16,-29),"letters")
 	await swim(Vector3(10.2,-25,-54),"mailboat")
 	await swim(Vector3(12.8,-28,-59.8),"tube")
+	var key := InputEventKey.new()
+	key.keycode = KEY_E
+	key.pressed = true
+	root.push_input(key,true)
+	await physics_frame
+	await physics_frame
+	check(cargo.state.guard.mode=="bubbles","E draws the patrol to the decoy")
 	await attach(3)
 	await deliver()
 	check(cargo.state.replay and cargo.tracking and cargo.bearing().has("point"),"Postcard opens cave trail")

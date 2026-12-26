@@ -111,7 +111,13 @@ See [the six-phase underwater world plan](UNDERWATER_WORLD.md) for the regions a
 
 1. **Cockpit mailbag** — Aim for the bubble column east of the plane. Steer against the turquoise streaks and guide the balloon into the striped net. Holding Down overrides the balloon.
 2. **Wing case** — Tow the trunk along the sand to the bubbles at the western overhang. Wait for its balloon to inflate and steer for the net. The bladder stays filled if you lose the line.
-3. **Map tube** — Follow the envelopes down into Shipwreck Bay. The tube sits off the mail boat's port side. Ride a lull in the six-second current cycle or use the calm western side of the lane. The postcard points through the crystal arch and back under the shelf. Both entrances are always open.
+3. **Map tube** — Follow the envelopes down into Shipwreck Bay. The tube sits off the mail boat's port side. Watch the shark turn away before grabbing the tube. A clean pickup gives you three seconds to get moving. Aim for the striped net and ride a lull in the six-second current or use the calm western side. The postcard points through the crystal arch and back under the shelf. Both entrances are always open.
+
+**Escaping the mailboat shark**
+
+- If the shark spots the tow, the orange meter gives a warning before it chases. Swim low into either bed of mint-green kelp or move west of X = 4. Leaving cover gives you three seconds to get away.
+- Press **E**, controller **X** or tap **Bubbles** in the deep water by the mailboat. Swim away from the plume. A friend can drop it off to one side while you tow. The shark follows the bubbles for 4.5 seconds. The crew shares a 12-second refill.
+- A bump unclips both ropes. Swim close and use **Catch** to take the tube back while it floats. Either diver can catch it. The shark gives you seven seconds to get clear. If the tube settles, pick it up where it landed. Both earlier deliveries still count.
 
 Each catch shows a stamp for 4.5 seconds. After the last stamp, return to the final net and choose **Replay** to start over. This shared prototype awards no Stars or saved items. The Dive Shop exit stays available throughout the trip.
 
@@ -122,6 +128,7 @@ After importing, run from the project root.
 ```sh
 godot --headless --path . --script res://game/scuba/test_scuba_cargo.gd
 godot --headless --path . --script res://game/scuba/test_scuba_expedition.gd --fixed-fps 60
+godot --headless --path . --script res://game/scuba/test_scuba_shark.gd --fixed-fps 60
 node game/network/browser/test_reef_cargo.mjs
 ```
 
@@ -136,9 +143,9 @@ godot --headless --path . --script res://game/scuba/test_scuba_cargo_lan.gd -- g
 
 Follow the humpback on Sonar. Swim beside it in the same direction for five seconds. The meter fills as you keep pace and fades if you fall behind. A contact call and three rising bubble rings greet each successful diver. Use **Photo** or F to save the humpback in the Reef Photo Book from up to 32 m away. The original eight IDs remain valid.
 
-The mailboat shark banks around Shipwreck Bay at roughly 18–24 m depth. Both wreck sharks count toward the Reef Shark photo. The new patrol leaves swimmers and cargo alone. The Shark Pass encounter with Pebble remains separate.
+The mailboat shark banks around Shipwreck Bay at roughly 18–24 m depth. Both wreck sharks count toward the Reef Shark photo. During the third haul the same shark guards the tube on the port side. It only chases a tow. Free divers can keep swimming and taking photos. The Shark Pass encounter with Pebble remains separate.
 
-Edit the routes in [reef_wildlife.gd](reef_wildlife.gd). The humpback circles the reef in 96 seconds and the shark completes three laps in that time. Both use elapsed time from the first diver entering the reef. Joining midway or opening the book keeps the circuit moving. Greetings and discoveries belong to each diver.
+Edit the routes in [reef_wildlife.gd](reef_wildlife.gd). The humpback circles the reef in 96 seconds and the shark normally completes three laps in that time. During the final haul, [the cargo host](mailboat_shark.gd) controls the shark and shares its position, heading and timers with each diver. Both use elapsed time from the first diver entering the reef. Joining midway or opening the book keeps the circuit moving. Greetings and discoveries belong to each diver.
 
 Rebuild the humpback with Blender 5.3 using `blender -b --factory-startup --python-exit-code 1 -P game/scuba/reef_kit/build_humpback.py`. Keep local +Z forward. [The swim shader](humpback.gdshader) flexes the tail stock, flukes and long flippers. Import the model in Godot and check the circuit, Photo Book and shared clock.
 

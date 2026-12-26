@@ -3,15 +3,94 @@ import {readFileSync} from 'node:fs';
 const rules = JSON.parse(readFileSync(new URL('./reef_cargo.json', import.meta.url),'utf8'));
 const contact = (p, now) => p.zone === 'reef' && p.profile && now - p.updated < 2500;
 
+// Mirror mailboat_shark.gd. The client can request bubbles at its own pose,
+// but cannot choose the target, reset the cooldown or report a collision.
+function mailboatShark(){
+ const r=rules.shark;
+ const at=[11,-24.6,-61];
+ let front=[0,0,1],bait=[],mode='watch',left=0,cool=0,angle=0;
+ const view=()=>({at:[...at],front,mode,left,cool,bait:mode==='bubbles'?bait:[]});
+ function distract(p){
+  const here=[p.x,p.y,p.z];
+  if(cool>0 || mode==='bump' || !here.every((v,i)=>v>=r.min[i] && v<=r.max[i]))return;
+  bait=here;
+  mode='bubbles'; left=r.bubbles; cool=r.refill;
+ }
+ function pickup(){
+  if(mode==='clear'){mode='escape'; left=r.hide;}
+ }
+ function hidden(p){
+  if(p.x<rules.shelterX)return true;
+  const bed=-17.4-.42*Math.max(0,Math.min(30,-30-p.z));
+  return p.y<=bed+r.height && r.kelp.some(([x,z])=>Math.hypot(p.x-x,p.z-z)<=r.radius);
+ }
+ function swim(target,speed,dt){
+  const delta=target.map((v,i)=>v-at[i]);
+  const d=Math.hypot(...delta);
+  if(!d)return 0;
+  front=delta.map(v=>v/d);
+  for(let i=0;i<3;i++)at[i]+=front[i]*Math.min(d,speed*dt);
+  return Math.max(0,d-speed*dt);
+ }
+ function seen(tube){
+  const delta=tube.map((v,i)=>v-at[i]);
+  const d=Math.hypot(...delta);
+  return d<r.notice || (d<r.watch && delta.reduce((s,v,i)=>s+v*front[i],0)>.12*d);
+ }
+ function advance(dt,tube,diver){
+  cool=Math.max(0,cool-dt);
+  left=Math.max(0,left-dt);
+  angle=(angle+dt*.49)%(2*Math.PI);
+  const patrol=[13.8-2.8*Math.cos(angle),-24.6+1.9*Math.sin(angle),-61+7*Math.sin(angle)];
+  if(mode==='bubbles' && left>0){
+   const a=(r.bubbles-left)*1.85;
+   swim([bait[0]+1.45*Math.cos(a),bait[1]+2.4,bait[2]+1.45*Math.sin(a)],6.4,dt);
+   return false;
+  }
+  if(mode==='bump' && left>0){
+   swim(patrol,4,dt);
+   return false;
+  }
+  if(!diver){
+   swim(patrol,3.6,dt);
+   mode=seen(tube)?'watch':'clear'; left=0;
+   return false;
+  }
+  if(tube[1]>=r.max[1] || tube[2]>=r.max[2]){
+   mode='safe'; left=0;
+  }else if(hidden(diver)){
+   mode='cover'; left=r.hide;
+  }else if((mode==='cover'||mode==='escape') && left>0){
+   mode='escape';
+  }else if(mode==='chase' || (mode==='warning' && left<=0)){
+   mode='chase';
+   if(swim(tube,r.speed,dt)<=r.bump){
+    mode='bump'; left=r.grace;
+    return true;
+   }
+   return false;
+  }else if(mode==='warning' || seen(tube)){
+   if(mode!=='warning')left=r.warning;
+   mode='warning';
+   swim(tube,.85,dt);
+   return false;
+  }else mode='clear';
+  swim(patrol,3.6,dt);
+  return false;
+ }
+ return {view,distract,pickup,advance};
+}
+
 // One haul per server. Match cargo_round.gd, including the short physics substeps.
 // Keep connection references so a new sign-in cannot inherit a dangling rope.
 export function createReefCargo() {
  let x,y,z,mode,round=0,stage,haul,charged,pulse,phase,lead=null,helper=null;
- let remaining=0, last=null;
+ let remaining=0, last=null, guard;
  let ping={}, pingUntil=0;
  function nextHaul(){
   stage=round++ % rules.hauls.length;
   haul=rules.hauls[stage];
+  guard=stage===2?mailboatShark():null;
   [x,y,z]=haul.bag;
   charged=stage!==1;
   phase=pulse=0;
@@ -39,9 +118,13 @@ export function createReefCargo() {
    if(action==='replay' && stage===2 && remaining<=0 && distance(p)<=rules.reach)nextHaul();
    return;
   }
+  if(action==='decoy')return guard?.distract(p);
   if(action==='release')return release(p);
   if(p===lead || p===helper || distance(p)>rules.reach)return;
-  if(action==='attach' && !lead){lead=p; mode='tow';}
+  if(action==='attach' && !lead){
+   if(mode==='rest')guard?.pickup();
+   lead=p; mode='tow';
+  }
   else if(action==='help' && lead && !helper)helper=p;
  }
  function step(dt) {
@@ -50,6 +133,11 @@ export function createReefCargo() {
    if(remaining<=0 && stage<2)nextHaul();
    return;
   }
+  if(guard?.advance(dt,[x,y,z],lead)){
+   helper=null;
+   release(lead);
+  }
+  if(mode==='rest')return;
   const [netX,top,netZ]=haul.net;
   if(stage===2){
    phase=(phase+dt)%6;
@@ -101,13 +189,14 @@ export function createReefCargo() {
   for(const p of [helper,lead]){
    if(p && (!online.includes(p) || !contact(p,now) || distance(p)>rules.rope))release(p);
   }
-  while(dt>0 && mode!=='rest'){
+  while(dt>0 && (mode!=='rest' || guard)){
    const slice=Math.min(dt,1/60);
    step(slice); dt-=slice;
   }
  }
  function view(p) {
   return {viewer:p.profile.id,lead:lead?.profile.id??0,helper:helper?.profile.id??0,mode,round,
+          ...(guard && mode!=='delivered'?{guard:guard.view()}:{}),
           charged,pulse,ping,replay:mode==='delivered'&&stage===2&&remaining<=0,x,y,z};
  }
  return {request,advance,view,release};

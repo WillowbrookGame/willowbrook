@@ -5,6 +5,7 @@ const ART := preload("res://game/scuba/cargo_art.gd")
 const UI := preload("res://game/scuba/dive_style.gd")
 var local := ROUND.new()
 var art := ART.new()
+var encounter := preload("res://game/scuba/shark_encounter.gd").new()
 var button := Button.new()
 var signal_button := Button.new()
 var reef: Node3D
@@ -31,6 +32,7 @@ func setup(scene: Node3D) -> void:
 	reef.add_child(self)
 	add_child(art)
 	art.build(local)
+	encounter.setup(self)
 	state = local.view(1)
 	button.name = "CargoAction"
 	button.focus_mode = Control.FOCUS_NONE
@@ -163,6 +165,8 @@ func update(dt: float, blocked: bool) -> void:
 	_prompt()
 	# Looking up immediately would put the camera inside the coral garden.
 	var focus := smoothstep(local.start.y+.45,local.start.y+3.75,reef.diver.position.y) if towing and local.charged else 0.0
+	# Keep the bed and patrol in view until the tube clears the deep water.
+	if local.stage==2: focus *= smoothstep(-23,-15,reef.diver.position.y)
 	net_focus = move_toward(net_focus,focus,dt*2.8)
 
 func tow_velocity(target: Vector3, vertical: float, geyser: float) -> Vector3:

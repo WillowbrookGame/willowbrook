@@ -63,7 +63,7 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 				point.y = 202
 		elif area.x < 760 and not cargo.state.get("ping",{}).is_empty():
 			point.y = maxf(point.y,250)
-		for control: Control in [reef.rescue.meter,reef.rescue.button,reef.kingdom.meter,reef.kingdom.button]:
+		for control: Control in [cargo.encounter.meter,cargo.encounter.button,reef.rescue.meter,reef.rescue.button,reef.kingdom.meter,reef.kingdom.button]:
 			if not control.visible: continue
 			var obstacle := Rect2(control.position/s,control.size/s).grow_individual(99,22,99,22)
 			if obstacle.has_point(point):

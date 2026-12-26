@@ -1,6 +1,8 @@
 extends RefCounted
 ## Authoritative for solo and LAN. The browser host mirrors these steps in reef_cargo.mjs.
 const RULES := preload("res://game/network/browser/reef_cargo.json")
+const SHARK := preload("res://game/scuba/mailboat_shark.gd")
+var guard: SHARK
 var rules: Dictionary = RULES.data
 var haul: Dictionary
 var stage := 0
@@ -26,6 +28,7 @@ func select_haul(trip: int) -> void:
 	round_id = trip
 	stage = (trip - 1) % rules.hauls.size()
 	haul = rules.hauls[stage]
+	guard = SHARK.new() if stage==2 else null
 	start = point(haul.bag)
 	vent = point(haul.vent) if haul.vent != null else Vector3.ZERO
 	net = point(haul.net)
@@ -41,9 +44,11 @@ static func point(coords: Array) -> Vector3:
 	return Vector3(coords[0],coords[1],coords[2])
 
 func view(id: int) -> Dictionary:
-	return {"viewer":id, "lead":lead, "helper":helper, "mode":mode, "round":round_id,
+	var snapshot := {"viewer":id, "lead":lead, "helper":helper, "mode":mode, "round":round_id,
 		"replay":mode=="delivered" and stage==2 and _time<=0, "charged":charged,
 		"pulse":pulse, "ping":ping, "x":pos.x, "y":pos.y, "z":pos.z}
+	if guard and mode!="delivered": snapshot.guard = guard.view()
+	return snapshot
 
 func current(y: float) -> float:
 	if y <= haul.bottom or y >= haul.top: return 0.0
@@ -64,10 +69,16 @@ func request(id: int, at: Vector3, action: String, trip: int) -> void:
 		if action == "replay" and stage == 2 and _time <= 0 and at.distance_to(net) <= rules.reach:
 			select_haul(round_id+1)
 		return
-	if action == "release":
+	if action == "decoy" and guard:
+		guard.distract(at)
+	elif action == "release":
 		release(id)
 	elif at.distance_to(pos) <= rules.reach and id != lead and id != helper:
 		if action == "attach" and not lead:
+			# A quiet pickup buys the same head start as leaving cover.
+			if guard and mode=="rest" and guard.mode=="clear":
+				guard.mode = "escape"
+				guard.left = guard.rules.hide
 			lead = id
 			mode = "tow"
 		elif action == "help" and lead and not helper:
@@ -91,7 +102,7 @@ func advance(dt: float, swimmers: Dictionary) -> void:
 		if _ping_left <= 0: ping = {}
 	# Short substeps keep the net catch consistent at the 90 ms network cadence.
 	var remaining := minf(dt, .25)
-	while remaining > 0.0 and mode != "rest":
+	while remaining > 0.0 and (mode != "rest" or guard):
 		var step := minf(remaining, 1.0/60.0)
 		_tick(step, swimmers)
 		remaining -= step
@@ -102,12 +113,19 @@ func _tick(dt: float, swimmers: Dictionary) -> void:
 		if _time <= 0.0 and stage < 2:
 			select_haul(round_id+1)
 		return
+	if mode == "rest":
+		guard.advance(dt,pos,false,Vector3.ZERO)
+		return
 	if stage == 2:
 		_phase = fmod(_phase + dt, 6.0)
 		pulse = rules.surge * (.5 - .5*cos(_phase*TAU/6))
 	for id: int in [helper, lead]:
 		if id and (not swimmers.has(id) or pos.distance_to(swimmers[id]) > rules.rope):
 			release(id)
+	if guard and guard.advance(dt,pos,lead!=0,swimmers.get(lead,Vector3.ZERO)):
+		# Contact unclips the shared bridle. Either diver can catch the tube.
+		helper = 0
+		release(lead)
 	var flow := current(pos.y)
 	if lead:
 		# A short elastic bridle leaves room for the balloon beside the swimmer.

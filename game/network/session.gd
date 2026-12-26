@@ -655,7 +655,7 @@ func _process(delta: float) -> void:
 	if hosting:
 		hockey.advance(delta)
 		rally.advance(delta)
-		if _cargo.mode != "rest" or not _cargo.ping.is_empty():
+		if _cargo.mode != "rest" or _cargo.guard or not _cargo.ping.is_empty():
 			var swimmers := {}
 			for id: int in [_cargo.lead, _cargo.helper]:
 				var row: Dictionary = _entries.get(id,{})

@@ -49,6 +49,13 @@ func _run() -> void:
 		if not await wait_for(func(): return cargo.state.mode=="delivered","Deliver after handoff"): return
 		if not await wait_for(func(): return session.rows.size()==1,"Guest reconnected"): return
 		await create_timer(.65).timeout
+		session._cargo.select_haul(3)
+		reef.diver.position = Vector3(12.8,-28,-60.5)
+		if not await wait_for(func(): return cargo.state.get("round")==3 and cargo._action()=="attach","Host sees tube"): return
+		if not await wait_for(func(): return cargo.state.guard.mode=="watch","Shark turns"): return
+		cargo.interact()
+		if not await wait_for(func(): return cargo.state.guard.mode=="bubbles" and cargo.towing,"Friend diverted shark"): return
+		if not await wait_for(func(): return cargo.state.guard.left<3.9,"Shared bubble timer"): return
 	else:
 		if not await wait_for(func(): return FileAccess.file_exists(path) and FileAccess.get_file_as_string(path).length()>=12,"Wait for invite"): return
 		var code := FileAccess.get_file_as_string(path)
@@ -64,8 +71,13 @@ func _run() -> void:
 			quit(1)
 			return
 		if not await wait_for(func(): return cargo.state.get("mode")=="delivered" and not cargo.towing,"Guest sees delivered bag"): return
-		await create_timer(.25).timeout
-	print("PASS shared cargo ",args[0]," helper, takeover, rejoin, delivery")
+		reef.diver.position = Vector3(10,-26,-63)
+		if not await wait_for(func(): return cargo.state.get("round")==3 and cargo.encounter.button.visible,"Guest sees decoy"): return
+		if not await wait_for(func(): return cargo.state.guard.mode=="warning" and cargo.state.lead==1,"Guest sees alarm"): return
+		cargo.encounter.distract()
+		if not await wait_for(func(): return cargo.state.guard.mode=="bubbles" and cargo.encounter.plume.visible,"Shared distraction"): return
+		await create_timer(.35).timeout
+	print("PASS shared cargo ",args[0]," helper, takeover, rejoin, delivery and buddy distraction")
 	session.leave_session()
 	unload_current_scene()
 	for i in 15: await physics_frame
