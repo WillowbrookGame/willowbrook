@@ -2,6 +2,8 @@ extends RefCounted
 ## The same fixed steps run offline and on each connected screen. Only controls
 ## cross the wire. No client reports positions, pickups or finishing order.
 signal present_taken(gate: Dictionary)
+signal power_used(slot: int, item: int)
+signal rail_hit(slot: int)
 signal trick_landed(sender: int, target: int, trick: int)
 
 const Course := preload("res://game/snowbell/course.gd")
@@ -336,7 +338,9 @@ func _drive(d: Driver, cmd: int) -> void:
 	if absf(d.lane)>6.28:
 		d.lane = signf(d.lane)*6.15
 		d.side = -signf(d.lane)*4.8
-		if d.shield<=0 and d.jump<=0: d.speed *= .89
+		if d.shield<=0 and d.jump<=0:
+			d.speed *= .89
+			rail_hit.emit(d.slot)
 	var speed := 27.0 if cmd&GAS or d.bot else 25.4
 	if d.bot:
 		var gap := order[0].meters-d.meters
@@ -520,6 +524,7 @@ func _magnet(d: Driver) -> void:
 		_boost(d,1.15,"Magnet dash!")
 
 func _open(d: Driver) -> void:
+	power_used.emit(d.slot,d.item)
 	d.showing_power = false
 	match d.item:
 		COMET: _boost(d,2.6,"Comet dash!")

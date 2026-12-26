@@ -35,7 +35,6 @@ var view := Vector2.ZERO
 var fingers := {}
 var track: Race.Course
 var quit_prompt := false
-var muted := false
 var walk_home := false
 var can_start := false
 var lobby_level := 1
@@ -134,7 +133,11 @@ func _menu() -> void:
 	_box(Rect2(p+Vector2(0,6),Vector2(387,h)),PINK,22)
 	_box(Rect2(p,Vector2(387,h)),INK,22)
 	_checks(p+Vector2(21,18),8,9)
-	_text("SNOWBELL    /    MOTOR CLUB",p+Vector2(107,33),15,MINT)
+	if mode=="menu":
+		_text("SNOWBELL",p+Vector2(108,33),16,MINT)
+		_button("music",Rect2(p+Vector2(208,10),Vector2(82,38)),"Music off" if club.music_off else "Music on",choice==8,14)
+		_button("effects",Rect2(p+Vector2(297,10),Vector2(69,38)),"FX off" if club.fx_off else "FX on",choice==9,14)
+	else:_text("SNOWBELL    /    MOTOR CLUB",p+Vector2(107,33),15,MINT)
 	if result:
 		_results(p)
 		return
@@ -414,8 +417,9 @@ func _race() -> void:
 		_button("item",item_button,item,d.item>0,18)
 	else:
 		_button("item",item_button,hint+item,d.item>0,20)
-	_button("exit",Rect2(15,103,89,39),"B   Exit" if pad else "Exit",false,15)
-	_button("music",Rect2(112,103,101,39),"Music off" if muted else "Music on",false,15)
+	_button("exit",Rect2(15,103,54,39),"B Exit" if pad else "Exit",false,14)
+	_button("music",Rect2(75,103,75,39),"Music off" if club.music_off else "Music on",false,14)
+	_button("effects",Rect2(156,103,57,39),"FX off" if club.fx_off else "FX on",false,14)
 	if quit_prompt:
 		boxes.clear()
 		_box(Rect2(center-191,view.y*.5-81,382,172),INK)

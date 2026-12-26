@@ -3,7 +3,7 @@ const Race := preload("res://game/snowbell/race.gd")
 const Art := preload("res://game/snowbell/island_art.gd")
 const Kart := preload("res://game/snowbell/kart.gd")
 const Display := preload("res://game/snowbell/hud.gd")
-const Effects := preload("res://game/airfield/effects.gd")
+const Effects := preload("res://game/snowbell/sound.gd")
 const PLANES := [preload("res://game/airfield/courier_0.glb"), preload("res://game/airfield/courier_1.glb"), preload("res://game/airfield/courier_2.glb")]
 var club := preload("res://game/snowbell/club.gd").new()
 var practice := false
@@ -34,7 +34,6 @@ var _packet_at := 0
 var _last_cmd := -1
 var _last_note := ""
 var _last_seed := -1
-var _engine := AudioStreamPlayer.new()
 var music := preload("res://game/snowbell/music.gd").new()
 var _gate_ready := true
 var _selected := 0
@@ -54,9 +53,6 @@ func _build_town(env: Environment,sun: DirectionalLight3D) -> void:
 	display.track = course
 	add_child(fx)
 	add_child(music)
-	add_child(_engine)
-	_engine.stream = Effects._hum()
-	_engine.volume_db = -23
 	plane = PLANES[int(get_tree().get_meta("snowbell_paint",0))].instantiate()
 	add_child(plane)
 	prop = preload("res://game/airfield/propeller.glb").instantiate()
@@ -122,6 +118,7 @@ func _mode(value: String) -> void:
 	display.mode = value
 	display.panel_time = 0.0
 	display.quit_prompt = false
+	_sync_audio()
 	display.choice = 0
 	display.message = ""
 	display.fingers.clear()
@@ -151,7 +148,7 @@ func _flight() -> void:
 	plane.position = Vector3(0,h+.04,z)
 	plane.rotation.x = (.14 if arrive else -.23)*sin(PI*t)
 	prop.rotation.z += .47
-	fx.fly(plane.transform,15*(1-t if arrive else t),false,false)
+	fx.fly(plane.transform,15*(1-t if arrive else t),false,false,not fx.quiet)
 	var reveal := sin(t*PI) if arrive else 0.0
 	camera.global_position = plane.position+Vector3(lerpf(0,5,t)-10.0*reveal,5.1+3.8*reveal,10.3)
 	camera.look_at(plane.position+Vector3(2.5*reveal,1,-3-2.5*reveal))
@@ -229,7 +226,7 @@ func _clear_grid() -> void:
 	karts.clear()
 	art.courier.hide()
 	for item in art.pickups: item.hide()
-	_engine.stop()
+	fx.stop_kart()
 
 func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
 	_clear_grid()
@@ -255,6 +252,8 @@ func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
 		race.grid[0].rank = 1
 	race.present_taken.connect(_on_present_taken)
 	race.trick_landed.connect(_on_trick_landed)
+	race.power_used.connect(_on_power_used)
+	race.rail_hit.connect(_on_rail_hit)
 	display.race = race
 	display.me = slot
 	art.atmosphere(race.sky)
@@ -273,7 +272,7 @@ func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
 			label.visibility_range_end = 32
 			kart.body.add_child(label)
 		karts.append(kart)
-	_engine.play()
+	fx.start_kart()
 	fx.chime(0)
 	_present(0)
 
@@ -358,7 +357,18 @@ func _online_error(msg: String) -> void:
 	_garage()
 	display.message = msg
 
+func _sync_audio() -> void:
+	var blocked := _gamepad_blurred or zone_modal or changing or display.quit_prompt
+	fx.silence(blocked or club.fx_off)
+	music.set_audio(blocked or club.music_off,fx.quiet)
+
+func _on_window_blur() -> void:
+	super._on_window_blur()
+	_sync_audio()
+
 func _physics_process(delta: float) -> void:
+	_sync_audio()
+	fx.ambience(course.id,display.mode,delta)
 	if changing or zone_modal: return
 	if _live and (not session.admitted or Time.get_ticks_msec()-_packet_at>5000):
 		_online_error("Connection lost. Try again.")
@@ -370,6 +380,9 @@ func _physics_process(delta: float) -> void:
 		"land","depart": _flight()
 		"walk":
 			super._physics_process(delta)
+			# The player moves in its own physics tick. Use the last completed step.
+			var step := player.get_position_delta()
+			fx.walk(Vector2(step.x,step.z).length() if player.active and player.is_on_floor() else 0.)
 			if not _near_at(Art.GATE,3.4): _gate_ready = true
 			if _gate_ready and _near_at(Art.GATE,1.75): _garage()
 		"race": _play(delta)
@@ -452,7 +465,8 @@ func _resolve() -> void:
 		race.done = true
 	if race.first_finish: race.settle()
 	if not race.done: return
-	_engine.stop()
+	fx.stop_kart()
+	if display.watching.is_empty():fx.fans()
 	art.courier.hide()
 	for item in art.pickups: item.hide()
 	for kart in karts:
@@ -494,8 +508,16 @@ func _on_present_taken(g: Dictionary) -> void:
 	elif distance>=0 and distance<80:
 		fx.confetti(course.fork_frame(g.m,g.x>0)*Vector3(g.x,2.9,0))
 
+func _on_power_used(slot: int,item: int) -> void:
+	if slot==display.me:fx.power(item)
+
+func _on_rail_hit(slot: int) -> void:
+	if slot==display.me:fx.cue(fx.BUMP,-13.,1.12,420)
+
 func _on_trick_landed(sender: int,target: int,trick: int) -> void:
-	if race.grid[display.me].finish: return
+	if race.grid[display.me].finish or fx.quiet: return
+	if target==display.me and sender!=target and trick in [Race.DISCO,Race.MAGNET,Race.MINI]:
+		fx.power(trick)
 	if display.me==sender or display.me==target:
 		match trick:
 			Race.DUCKS,Race.GUM: music.play_trick(trick==Race.DUCKS)
@@ -506,13 +528,15 @@ func _on_trick_landed(sender: int,target: int,trick: int) -> void:
 func _present(delta: float) -> void:
 	var mine := race.grid[display.me]
 	if mine.finish:
-		if _engine.playing:
-			_engine.stop()
+		if display.watching.is_empty():
+			fx.stop_kart()
+			fx.fans()
 			fx.celebrate(karts[display.me].position+Vector3.UP)
 		if race.grid[_focus_slot].finish or race.grid[_focus_slot].bot: _watch_next()
 		display.watching = race.grid[_focus_slot].name
 		display.quit_prompt = false
 	var d := race.grid[_focus_slot]
+	fx.drive(race,display.me,delta)
 	music.play_tick(race.tick)
 	for other in race.grid:
 		var kart := karts[other.slot]
@@ -528,7 +552,6 @@ func _present(delta: float) -> void:
 	art.weather(d.meters)
 	art.show_gates(race,d)
 	if mine.finish: return
-	_engine.pitch_scale = .86+d.speed*.049
 	var note := str(ceili(-race.tick*Race.DT)) if race.tick<=0 else (d.note if d.flash>0 else "")
 	if note!="" and note!=_last_note and not d.item: fx.chime(5 if note=="0" else (1 if race.tick<0 else 3))
 	_last_note = note
@@ -538,6 +561,8 @@ func _command(action: String) -> void:
 		_back()
 		return
 	if display.quit_prompt and action not in ["resume","leave","exit"]: return
+	if action in ["garage","hall","solo","cup","gas_mode","level","friends","practice","back","menu"]:
+		fx.cue(fx.CLICK,-12.,1.12)
 	match action:
 		"prev": _cycle_track(-1)
 		"next": _cycle_track(1)
@@ -559,7 +584,7 @@ func _command(action: String) -> void:
 			display.choice = ["body","wheels","wing","trail"].find(action)
 			karts[0].wing.visible = action=="wing"
 			karts[0].exhaust.visible = action=="trail"
-			fx.chime(display.choice+1)
+			fx.cue(fx.RATCHET,-9.,.9+display.choice*.074)
 		"watch": _watch_next()
 		"cheer": _use = true
 		"menu": _garage()
@@ -567,11 +592,15 @@ func _command(action: String) -> void:
 		"start":
 			if display.can_start: session.rally_send("start")
 		"item": _use = true
-		"music":
-			music.muted = not music.muted
-			display.muted = music.muted
+		"music","effects":
+			if action=="music":club.music_off = not club.music_off
+			else:club.fx_off = not club.fx_off
+			_sync_audio()
+			club.save()
+			fx.cue(fx.CLICK,-11.)
 		"exit","resume":
 			display.quit_prompt = not display.quit_prompt
+			_sync_audio()
 			display.choice = 0
 			display.fingers.clear()
 			_spin = false
@@ -591,7 +620,7 @@ func _command(action: String) -> void:
 func _confirm() -> void:
 	var pick := display.choice
 	match display.mode:
-		"menu": _command(["solo","friends","cup","level","garage","practice","hall","gas_mode"][pick])
+		"menu": _command(["solo","friends","cup","level","garage","practice","hall","gas_mode","music","effects"][pick])
 		"workshop": _command(["body","wheels","wing","trail","back"][pick])
 		"hall": _command("back")
 		"lobby": _command("start")
@@ -602,7 +631,7 @@ func _confirm() -> void:
 
 func _move_choice(direction: int) -> void:
 	var count := 2
-	if display.mode=="menu": count = 8
+	if display.mode=="menu": count = 10
 	elif display.mode=="results": count = 3
 	elif display.mode=="workshop": count = 5
 	display.choice = posmod(display.choice+direction,count)
@@ -639,7 +668,9 @@ func _input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_E,KEY_ENTER: _confirm()
 			KEY_M:
-				if display.mode=="race": _command("music")
+				if display.mode in ["menu","race"]: _command("music")
+			KEY_F:
+				if display.mode in ["menu","race"]: _command("effects")
 			KEY_ESCAPE: _command("exit" if display.mode=="race" else "back")
 			KEY_SPACE:
 				if display.mode!="race": _confirm()
