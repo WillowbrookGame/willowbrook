@@ -110,8 +110,8 @@ func confirm() -> void:
 	reef._waves.stop()
 	trip = CROSSING.new()
 	trip.homeward = true
+	trip.set_passenger(reef.avatar)
 	add_child(trip)
-	trip.add_passenger(reef.avatar.get_meta("avatar_id"))
 	await trip.arrived
 	await reef.finish_return()
 	# A failed room transition leaves the same diver in the water.

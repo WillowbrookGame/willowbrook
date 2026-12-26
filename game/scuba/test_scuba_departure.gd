@@ -21,13 +21,20 @@ func _run() -> void:
 	shop._interact()
 	shop.room._start_trip()
 	var trip: TRIP = shop.room._trip
+	var first: Node3D = trip._boat.get_node("Passenger")
+	_check(first.get_meta("avatar_id")==shop.arena_avatar.get_meta("avatar_id"),"Passenger must match the Dive Shop player")
 	_check(not trip._skip.visible, "Early skip while the reef is unavailable")
 	trip._back.pressed.emit()
 	await process_frame
-	_check(shop.room._trip == null and not shop.zone_modal and not has_meta("scuba_arrival"), "Cancel did not restore the shop")
+	_check(shop.room._trip == null and not shop.zone_modal and not has_meta("scuba_arrival") and not has_meta("scuba_avatar"), "Cancel did not restore the shop")
+	shop._apply_player_avatar("female-c")
+	TRIP.AVATARS.WARDROBE.apply(shop.arena_avatar,"53331",false)
 	shop._interact()
 	shop.room._start_trip()
 	trip = shop.room._trip
+	var rider: Node3D = trip._boat.get_node("Passenger")
+	_check(rider.get_meta("avatar_id")=="female-c" and rider.scene_file_path==shop.arena_avatar.scene_file_path,"New trip must use the newly selected character")
+	_check(rider.get_meta("style","-----")=="53331","Passenger should wear the shop outfit")
 	trip._fail()
 	_check(trip._retry.visible and not trip._skip.visible, "Failure should allow retry")
 	trip._retry.pressed.emit()
@@ -35,6 +42,7 @@ func _run() -> void:
 		await process_frame
 		if trip._skip.visible: break
 	_check(trip._skip.visible and trip._ready_scene != null, "Retry did not enable diving")
+	_check(trip._boat.get_node("Passenger")==rider,"Retry should keep the passenger on deck")
 	for screen in [Vector2i(360,640),Vector2i(640,360),Vector2i(1024,768)]:
 		root.size = screen
 		await process_frame
@@ -47,8 +55,9 @@ func _run() -> void:
 	_check(current_scene != shop, "Dive now did not shorten the crossing")
 	if current_scene == null: await scene_changed
 	_check(current_scene.scene_file_path == TRIP.REEF and not has_meta("scuba_arrival"), "Missing reef or stale transition")
+	_check(current_scene.avatar.get_meta("avatar_id")=="female-c" and not has_meta("scuba_avatar"),"Passenger should become the same diver")
 	unload_current_scene()
 	for i in 12: await physics_frame
 	if not failed:
-		print("PASS: boat cancel, retry, responsive controls, early dive and reef handoff")
+		print("PASS outbound passenger, outfit, cancel, retry, early dive and wetsuit handoff")
 	quit(1 if failed else 0)

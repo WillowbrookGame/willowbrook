@@ -22,6 +22,8 @@ const MIN_VISIBLE := 5.0
 const LOAD_ON_FRAME := .35
 
 var _boat: Node3D
+var _passenger_id := AVATARS.DEFAULT
+var _passenger_style := "-----"
 var _camera: Camera3D
 var _caption: CAPTION
 var _wash: WASH
@@ -45,7 +47,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var world := SubViewportContainer.new()
 	world.stretch=true
-	world.stretch_shrink=1 if homeward and get_viewport_rect().size.x<=1600 and not FIT.touch_available() else 2
+	world.stretch_shrink=1 if get_viewport_rect().size.x<=1600 and not FIT.touch_available() else 2
 	world.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(world)
 	world.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -56,6 +58,7 @@ func _ready() -> void:
 	_make_coast()
 	_boat=BOAT.instantiate() as Node3D
 	_viewport.add_child(_boat)
+	_add_passenger()
 	_camera=Camera3D.new()
 	_viewport.add_child(_camera)
 	_camera.current=true
@@ -106,13 +109,13 @@ func _make_coast() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#edf7ff")
-	env.ambient_light_energy = .54 if homeward else .73
+	env.ambient_light_energy = .54
 	world.environment = env
 	_viewport.add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-46,32,0)
 	sun.light_color = Color("#fff0d2")
-	if homeward: sun.light_energy = .79
+	sun.light_energy = .79
 	_viewport.add_child(sun)
 	var coast := ISLANDS.instantiate()
 	var palette := StandardMaterial3D.new()
@@ -173,13 +176,18 @@ func _restart() -> void:
 	_waves.play()
 	_wait_for_draw()
 
-func add_passenger(character: Variant) -> void:
-	# With tanks stowed in the racks, the returning player rides on the aft deck.
-	var rider := AVATARS.instantiate_player(character)
+func set_passenger(model: Node3D) -> void:
+	# Snapshot the current character before the crossing enters the tree.
+	_passenger_id = model.get_meta("avatar_id",AVATARS.DEFAULT)
+	_passenger_style = model.get_meta("style","-----")
+
+func _add_passenger() -> void:
+	var rider := AVATARS.instantiate_player(_passenger_id,AVATARS.Activity.LAND,_passenger_style)
 	rider.name = "Passenger"
 	rider.scale = Vector3.ONE*1.84
-	rider.position = Vector3(-.25,.445,-1.55)
-	rider.rotation.y = -.91
+	# The outbound camera looks across the tank rack from the other side.
+	rider.position = Vector3(-.25,.445,-1.55) if homeward else Vector3(.15,.445,-1.98)
+	rider.rotation.y = -.91 if homeward else -2.05
 	_boat.add_child(rider)
 	AVATARS.animator(rider).play("idle")
 
@@ -218,9 +226,7 @@ func _process(delta: float) -> void:
 		arrived.emit()
 		return
 	var tree := get_tree()
-	var account := tree.root.get_node_or_null("WillowbrookBrowserSession")
-	if account != null and account.has_method("player_avatar_id"):
-		tree.set_meta("scuba_avatar",account.player_avatar_id())
+	tree.set_meta("scuba_avatar",_passenger_id)
 	tree.set_meta("scuba_arrival", true)
 	if tree.change_scene_to_packed(_ready_scene) != OK:
 		tree.remove_meta("scuba_avatar")

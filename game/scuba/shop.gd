@@ -196,6 +196,7 @@ func _start_trip() -> void:
 	_panel.queue_free()
 	_panel=null
 	_trip=TRIP.new()
+	_trip.set_passenger(_host.arena_avatar)
 	_hud.add_child(_trip)
 	_trip.cancelled.connect(func():
 		_trip=null
