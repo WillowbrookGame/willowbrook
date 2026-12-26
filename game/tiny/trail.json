@@ -1,0 +1,21 @@
+{
+  "areas":["Garden Kingdom","Ant City","Kitchen Chaos","Bedroom Wilderness","Under the Floorboards","Flowerpot Village"],
+  "ends":[-87,-48,-96,-82,-54,-36],
+  "items":[
+    [0, 3, 3, -77, "Sun lens"],
+    [1, 0, 1.2, -40, "Brass cog"],
+    [2, 0, 0, -89, "Copper coil"],
+    [3, 0, 0, -71, "Bed spring"],
+    [4, 0, 1.4, -46, "Glow crystal"],
+    [0, 7, 0, -18, "Leaf"],
+    [1,-7, 0, -16, "Matchsticks"],
+    [2, 6, 0, -46, "Bottle cap"],
+    [3,-8, 0, -22, "Button"],
+    [0,-2, 0,   1, "Dot"],
+    [0, 6, 0, -12, "Pip"],
+    [0,-6, 0, -26, "Skipper"]
+  ],
+  "workbench":[5,-4,0,1],
+  "machine":[5,4,0,1],
+  "bell":[5,0,0,-8]
+}

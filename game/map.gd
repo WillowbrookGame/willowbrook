@@ -1198,6 +1198,8 @@ func _input(event: InputEvent) -> void:
 				return
 			if backpack.is_open():
 				match event.physical_keycode:
+					KEY_X:
+						if not backpack.use_ray(): return
 					KEY_LEFT: backpack.navigate(Vector2i.LEFT)
 					KEY_RIGHT: backpack.navigate(Vector2i.RIGHT)
 					KEY_UP: backpack.navigate(Vector2i.UP)
@@ -1210,6 +1212,9 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 		elif event is InputEventJoypadButton and (_gamepad.device < 0 or _gamepad.device == event.device) and not _gamepad_blurred:
+			if event.button_index == JOY_BUTTON_X and event.pressed and backpack.use_ray():
+				get_viewport().set_input_as_handled()
+				return
 			if event.button_index == JOY_BUTTON_Y:
 				if event.pressed: backpack.toggle()
 				get_viewport().set_input_as_handled()

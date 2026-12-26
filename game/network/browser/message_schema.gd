@@ -11,7 +11,7 @@ const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","snowbell","neighborhood",SKYHILL.ZONE,"balloon_climb","private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","snowbell","neighborhood",SKYHILL.ZONE,"balloon_climb","tiny","private"]
 
 
 const BUG_BOOK = preload("res://game/network/browser/bug_catalog.json")
@@ -163,11 +163,25 @@ static func _alias_row(v: Variant) -> bool:
 	return v is Dictionary and _text(v.get("alias"),32) and _text(v.get("place"),64)
 
 
+static func _tiny(v: Variant) -> bool:
+	if not v is Dictionary or not _whole(v.get("bits"),0,8191) or not _whole(v.get("area"),0,5): return false
+	if not _whole(v.get("home"),0,4) or not _whole(v.get("paint"),0,5) or not v.get("failed") is bool: return false
+	if not _text(v.get("invite",""),32): return false
+	if v.has("plots") and (v.area!=5 or not _rows(v.plots,16,func(p):
+		return p is Dictionary and _text(p.get("name"),32) and _whole(p.get("home"),0,4) and _whole(p.get("paint"),0,5) and p.get("self") is bool)): return false
+	if v.has("giant"):
+		var g: Variant = v.giant
+		if v.area!=0 or not g is Dictionary or not _text(g.get("name"),32) or not _text(g.get("character",""),16) or not WEAR.valid(g.get("style","-----")): return false
+		if not _num(g.get("x"),14,26) or not _num(g.get("z"),40,54) or not _num(g.get("yaw"),-7,7) or not g.get("moving") is bool: return false
+	return true
+
+
 static func _pose(v: Variant) -> bool:
 	if v is Dictionary and v.has("woodsPaddle") and (v.get("zone")!="woods" or not v.woodsPaddle is bool): return false
 	if not v is Dictionary or v.get("zone") not in ZONES:
 		return false
 	var skyhill: bool = v.zone == SKYHILL.ZONE
+	if v.zone == "tiny" and not _whole(v.get("ride"),0,7): return false
 	if v.zone == "balloon_climb":
 		if not (_num(v.get("x"),-25,25) and _num(v.get("z"),-3210,12) and _num(v.get("y"),-8,920)):
 			return false
@@ -596,6 +610,8 @@ static func valid(message: Variant) -> bool:
 		"paintballLobby": return _pb_lobby(m)
 		"paintballMatch": return _pb_match(m)
 		"world":
+			if m.has("shrinkRay") and (m.get("zone")!="town" or m.shrinkRay!=true): return false
+			if m.has("tiny") and (m.get("zone")!="tiny" or not _tiny(m.tiny)): return false
 			if m.has("climbRace"):
 				var race: Variant = m.climbRace
 				if m.get("zone")!="balloon_climb" or not race is Dictionary or not race.get("joined") is bool: return false
