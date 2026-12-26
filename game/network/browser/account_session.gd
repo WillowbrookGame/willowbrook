@@ -3,6 +3,7 @@ extends "res://game/network/browser/browser_session.gd"
 const SESSION_KEY := "willowbrook-account-preview-session"
 var skyhill_progress_scope := ""
 const TOWN_HUD_FIT = preload("res://game/hud_fit.gd")
+const TRAVEL := preload("res://game/travel/transition.gd")
 const TOWN_SCENE := "res://game/town.tscn"
 const HUNT = preload("res://game/scavenger/client.gd")
 const SKATE_QUEST := preload("res://game/skatepark/skate_quest.gd")
@@ -206,11 +207,11 @@ func _enter_private_paintball(epoch: String) -> void:
 	if not admitted:return
 	_paintball_resume_wait=0
 	var tree:=get_tree()
-	if tree.current_scene!=null and String(tree.current_scene.scene_file_path)==PAINTBALL_SCENE and _paintball_epoch==epoch:
+	if _paintball_epoch==epoch and (tree.has_meta("paintball_online") or (tree.current_scene!=null and String(tree.current_scene.scene_file_path)==PAINTBALL_SCENE)):
 		return
 	_paintball_epoch=epoch
 	tree.set_meta("paintball_online",true)
-	if tree.change_scene_to_file(PAINTBALL_SCENE)!=OK:
+	if await TRAVEL.change(tree,PAINTBALL_SCENE)!=OK:
 		tree.remove_meta("paintball_online")
 		paintball_match("leave",epoch)
 		forget_paintball_view(epoch)
@@ -455,8 +456,12 @@ func _forget_local_world() -> void:
 	if OS.has_feature("web"):
 		var cover = JavaScriptBridge.get_interface("WillowbrookTakeoff")
 		if cover!=null: cover.cancel()
+	# Sign-in owns this reset. Invalidate a trip still preparing the old account.
+	var trip := tree.root.get_node_or_null(TRAVEL.LAYER)
+	if trip: trip.dismiss()
 	for key in ["balloon_arrival","balloon_return","balloon_dive","balloon_pins","willowbrook_profile",
-			"room_destination","room_plot","town_room_return","paintball_town_return",
+			"mail_runner","dash_return",
+			"room_destination","room_plot","town_room_return","paintball_town_return","paintball_online",
 			"neighborhood_block","neighborhood_town_return","neighborhood_resume_at_door"]:
 		if tree.has_meta(key):
 			tree.remove_meta(key)

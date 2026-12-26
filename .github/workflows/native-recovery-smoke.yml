@@ -41,6 +41,7 @@ jobs:
           log="$RUNNER_TEMP/willowbrook-import.log"
           timeout 240 "$WILLOWBROOK_GODOT" --headless --path . --editor --import --quit > "$log" 2>&1 || { tail -80 "$log"; exit 1; }
           if grep -E 'SCRIPT ERROR|ERROR: Failed to (load|import)' "$log"; then exit 1; fi
+          timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/test_travel.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/home/neighborhood/test_neighborhood_routes.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/network/test_indoor_presence.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/progression/test_profile_recovery.gd

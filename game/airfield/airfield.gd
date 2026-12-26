@@ -238,6 +238,7 @@ func _launch() -> void:
 		return
 	_board(false)
 	flight.begin(display.selected,_spots,display.passed)
+	if flight.trip==Flight.RALLY: TRAVEL.prepare("snowbell")
 	_landing_gift = false
 	_view_from_nose = false
 	_orbit = Vector2.ZERO

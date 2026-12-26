@@ -5,7 +5,8 @@ const PLAYER = preload("res://game/player.gd")
 const FERRY = preload("res://game/ferry_landing.gd")
 const AVATARS = preload("res://game/avatars/catalog.gd")
 
-var card: ColorRect
+const TRAVEL := preload("res://game/travel/transition.gd")
+var card: CanvasLayer
 var landing: FERRY
 var points: Array[Vector3] = []
 var segment := 0
@@ -49,7 +50,7 @@ func tick(delta: float, arena_avatar: Node3D, arena_animation: AnimationPlayer, 
 		var underway := clock - FERRY.BOARD_PAUSE - FERRY.FOLD_SECONDS
 		foot = landing.deck_position()
 		if underway >= 1.24 and not is_instance_valid(card):
-			card = FERRY.sailing_card(hud,destination)
+			card = TRAVEL.preview(hud.get_tree(),"ferry","Sailing to "+destination)
 		if underway >= FERRY_SAIL_SECONDS+.24:
 			return true
 	var rotation := Basis(Vector3.UP,body_yaw) * previous_avatar.basis
@@ -81,5 +82,5 @@ func restore_pose(player: PLAYER, arena_avatar: Node3D) -> void:
 
 func dismiss_card() -> void:
 	if is_instance_valid(card):
-		card.queue_free()
+		card.dismiss()
 	card = null

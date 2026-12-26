@@ -25,7 +25,9 @@ const LIBRARY_ROOM_SCENE := "res://game/library/room.tscn"
 const BANK_ROOM_SCENE := "res://game/bank/room.tscn"
 const VET_ROOM_SCENE := "res://game/vet/room.tscn"
 const ROOM := "res://game/room.tscn"
-const ROOM_NAMES := {"city_hall":"City Hall","bank":"Willowbrook Bank","vet":"Willowbrook Vet","salon":"Salon","store":"General Store","cafe":"Sunny Cafe","library":"Willowbrook Library","arcade":"Willowbrook Arcade","home":"Home","dive_shop":"Dive Shop"}
+const TRAVEL := preload("res://game/travel/transition.gd")
+const ROOM_NAMES := TRAVEL.ROOM_NAMES
+var _travel_prompt := ""
 const TOWN_ROUTES = preload("res://game/town_routes.gd")
 const FERRY = preload("res://game/ferry_landing.gd")
 const ENTRY := Vector3(0, 0, -7.7)
@@ -125,6 +127,8 @@ func _ready() -> void:
 		if document != null:
 			document.addEventListener("visibilitychange",_web_visibility_callback)
 	_load_profile()
+	if OS.has_feature("web") and scene_file_path!=TOWN:
+		TRAVEL.prepare("town")
 	if indoor:
 		room_id = str(get_tree().get_meta("room_destination","library"))
 		room_plot = int(get_tree().get_meta("room_plot",-1))
@@ -749,6 +753,9 @@ func _near_door() -> bool:
 
 func _refresh_prompt() -> void:
 	var prompt := _interaction_text()
+	if OS.has_feature("web") and prompt!=_travel_prompt:
+		_travel_prompt = prompt
+		TRAVEL.approach(prompt)
 	enter_button.visible = not changing and not prompt.is_empty() and not _zone_local_actions_paused()
 	var viewport := get_viewport()
 	var fit = preload("res://game/hud_fit.gd")
@@ -938,7 +945,7 @@ func _interact() -> void:
 		if not fishing_ui.game.line.is_empty():
 			fishing_ui.put_away()
 		get_tree().set_meta("room_destination","dive_shop")
-		_change_zone(ROOM)
+		await _change_zone(ROOM)
 		if not changing: get_tree().remove_meta("room_destination")
 	elif beach and _near_at(beach_scenery.SLIDE_ENTRY) and fishing_ui.game.line.is_empty():
 		beach_activities.begin_slide(player,arena_avatar,fishing_ui)
@@ -981,7 +988,7 @@ func _take_ferry() -> void:
 
 
 func _finish_ferry() -> void:
-	_change_zone(TOWN if beach else BEACH,"beach_town_return" if beach else "")
+	await _change_zone(TOWN if beach else BEACH,"beach_town_return" if beach else "")
 	if not changing:
 		ferry_crossing.restore_pose(player,arena_avatar)
 		if fishing_ui != null:
@@ -992,7 +999,8 @@ func _finish_ferry() -> void:
 func _change_zone(scene: String, flag := "") -> void:
 	changing = true
 	var tree := get_tree()
-	var result := tree.change_scene_to_file(scene)
+	var interior := _room_resource(str(tree.get_meta("room_destination","library"))) if scene==ROOM else ""
+	var result := await TRAVEL.change(tree,scene,interior)
 	if result == OK and not flag.is_empty():
 		tree.set_meta(flag,true)
 	elif result != OK:
@@ -1545,7 +1553,7 @@ func _enter_room_confirmed(target: Dictionary) -> void:
 	if target.has("guestVariant"): tree.set_meta("room_guest_variant",target.guestVariant)
 	tree.set_meta("town_room_return",{"at":target.get("housingReturn",at + Vector3(0,0.04,side * 2.0)),"yaw":PI if side > 0.0 else 0.0})
 	if target.has("housingReturn"): tree.set_meta("neighborhood_resume_at_door",true)
-	_change_zone(ROOM)
+	await _change_zone(ROOM)
 	if not changing:
 		tree.remove_meta("room_destination")
 		tree.remove_meta("room_plot")
@@ -1569,12 +1577,17 @@ func _travel_to_neighborhood(block: int, back: Dictionary) -> bool:
 	if tree.has_meta("town_room_return"): tree.remove_meta("town_room_return")
 	tree.set_meta("neighborhood_town_return",back)
 	tree.set_meta("neighborhood_block",block)
-	_change_zone(NEIGHBORHOOD)
+	_open_neighborhood(previous)
+	return changing
+
+
+func _open_neighborhood(previous: Dictionary) -> void:
+	var tree := get_tree()
+	await _change_zone(NEIGHBORHOOD)
 	if not changing:
 		if not previous.is_empty(): tree.set_meta("town_room_return",previous)
 		tree.remove_meta("neighborhood_town_return")
 		tree.remove_meta("neighborhood_block")
-	return changing
 
 
 func go_to_town() -> void:
