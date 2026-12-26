@@ -1,6 +1,54 @@
 import assert from 'node:assert/strict';
 import {createMailDash,runner,advance,move,pattern} from './mail_dash.mjs';
 
+// Keep the host aligned with the client at every speed, including a
+// terminal step packet that ends between row crossings.
+function approach(block,period=75) {
+ const r=runner(1);
+ r.row=4;r.period=period;r.rescue=false;r.upcoming=pattern(1,5);
+ r.upcoming.blocks[1]=block;
+ return r;
+}
+for(const kind of ['cart','van']){
+ for(let period=42;period<=75;period+=3){
+  const r=approach(kind,period);
+  const first=period-Math.floor(2.26*period/(12*(kind==='cart'?1.38:1)));
+  for(let t=1;t<first;t++)advance(r);
+  assert.equal(r.hits,0);
+  advance(r);
+  assert.ok(r.crashed&&r.hits===1&&r.row===4&&r.sub===first,kind+' contact at '+period);
+ }
+}
+const early=approach('van');
+early.sub=57;move(early,'l');
+for(let i=0;i<18;i++)advance(early);
+assert.ok(!early.hits&&early.row===5);
+const late=approach('van');
+late.sub=60;move(late,'l');advance(late);
+assert.ok(late.crashed);
+const side=approach('van');
+side.lane=0;side.sub=62;move(side,'r');
+for(let i=0;i<4;i++)advance(side);
+assert.ok(side.crashed);
+for(const onRamp of [false,true]){
+ const r=approach('roof');
+ if(onRamp)r.roof=1;
+ for(let i=0;i<75;i++)advance(r);
+ assert.equal(r.crashed,!onRamp);
+}
+for(const protection of ['board','rescue','shield','boots','jetpack','rocket','express']){
+ const r=approach('van');
+ if(protection==='board')move(r,'b');
+ if(protection==='rescue')r.rescue=true;
+ if(protection==='shield')r.shield=64;
+ if(protection==='express')r.express=64;
+ if(protection==='boots'){r.power=1;r.boost=90;r.sub=45;move(r,'u');}
+ if(protection==='jetpack'||protection==='rocket'){r.power=protection==='jetpack'?2:4;r.boost=90;}
+ while(!r.crashed&&r.row===4)advance(r);
+ assert.ok(!r.crashed&&r.row===5,protection);
+ assert.equal(r.hits,['board','rescue'].includes(protection)?1:0,protection);
+}
+
 let now=Date.UTC(2026,11,26),writes=0;
 const profiles={};
 function player(username){
@@ -100,6 +148,19 @@ assert.equal(drive(family,a,16),3);
 const status=handle(friend,{action:'step',from:0,to:20,id:b.id,keys:[]});
 assert.equal(status.team,1);
 game.leave(friend);
+const crashPlayer=player('contact');
+const crashTicket=begin(crashPlayer);
+for(let from=0;from<361;from+=90){
+ const to=Math.min(361,from+90);
+ now+=1500;
+ // Spend the balloon on the first barrier and duck the second.
+ const keys=from===270?[[277,'d']]:[];
+ const result=handle(crashPlayer,{action:'step',id:crashTicket.id,from,to,keys,end:to===361});
+ if(to===361){
+  assert.equal(result.best,57);
+  assert.equal(result.earned,0);
+ }
+}
 const paused=player('paused');
 const ticket=begin(paused);
 now+=1100;
@@ -124,4 +185,4 @@ for(let c=1;c<50;c++){
   if(n%16===14)assert.notEqual(q.lane,pattern(c,n-4).lane);
  }
 }
-console.log('PASS Dash replay, timing, duplicate rejection, save rollback, daily cap, all lifetime badges, ghost, 51,450 rows.',writes,'writes');
+console.log('PASS Dash truck contact, replay, timing, duplicate rejection, save rollback, daily cap, all lifetime badges, ghost, 51,450 rows.',writes,'writes');

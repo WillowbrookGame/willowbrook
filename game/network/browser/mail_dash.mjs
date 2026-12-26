@@ -33,16 +33,39 @@ export function pattern(course,n) {
 }
 
 export function runner(course) {
- return {course,tick:0,row:0,sub:0,period:75,lane:1,shift:0,buffer:0,jump:0,slide:0,board:0,
+ return {course,tick:0,row:0,sub:0,period:75,lane:1,shift:0,fromLane:1,cleared:0,buffer:0,jump:0,slide:0,board:0,
   charges:1,shield:0,power:-1,boost:0,express:0,roof:-1,parcel:false,drops:0,
   chain:0,clean:0,letters:0,bonus:0,rescue:true,crashed:false,hits:0,upcoming:pattern(course,1)};
 }
 export function move(r,c) {
  if(r.crashed)return;
- if((c==='l'||c==='r')&&!r.shift){r.lane=Math.max(0,Math.min(2,r.lane+(c==='l'?-1:1)));r.shift=7;}
+ if((c==='l'||c==='r')&&!r.shift){r.fromLane=r.lane;r.lane=Math.max(0,Math.min(2,r.lane+(c==='l'?-1:1)));r.shift=7;}
  if(c==='u'&&r.jump<=8){if(r.jump)r.buffer=1;else{r.jump=40;r.slide=0;}}
  if(c==='d'){r.buffer=0;r.jump=0;r.slide=40;}
  if(c==='b'&&r.charges&&!r.board){r.charges--;r.board=600;}
+}
+function hit(r) {
+ if(r.shield||r.express||(r.boost&&[2,4].includes(r.power)))return;
+ r.hits++;r.clean=0;r.chain=0;
+ if(r.board)r.board=0;
+ else if(r.rescue)r.rescue=false;
+ else r.crashed=true;
+ r.shield=90;
+}
+// Same seven-tick lane crossing and centimetre bounds as Route._vehicles.
+// The front of a moving cart closes at 138% of the street speed.
+function vehicles(r) {
+ const column=r.shift>3?r.fromLane:r.lane;
+ if(r.roof!==column)r.roof=-1;
+ const block=r.upcoming.blocks[column];
+ if(!['van','cart','roof'].includes(block)||(r.cleared&(1<<column)))return;
+ if(block==='roof'&&r.roof===column)return;
+ if(r.boost&&(r.power===2||(r.power===1&&r.jump)))return;
+ const speed=block==='cart'?138:100;
+ const reach=(block==='roof'?485+621:194)+(r.board?62:32);
+ if((r.period-r.sub)*1200*speed>reach*r.period*100)return;
+ hit(r);
+ if(!r.crashed)r.cleared|=1<<column;
 }
 export function advance(r) {
  if(r.crashed)return;
@@ -54,19 +77,13 @@ export function advance(r) {
    (r.lane===u.lane||(r.boost&&[0,2,4].includes(r.power))||r.express)){
   r.letters++;r.bonus+=10*(r.power===3&&r.boost?2:1)*(1+Math.min(4,r.chain));
  }
- if(r.sub<r.period)return;
+ vehicles(r);
+ if(r.crashed||r.sub<r.period)return;
+ r.cleared=0;
  r.sub=0;r.row++;r.period=Math.max(42,75-Math.floor(r.row/16)*3);
  const b=u.blocks[r.lane];
- const safe=!b||b==='ramp'||(b==='roof'&&r.roof===r.lane)||(b==='hop'&&r.jump)||
-  (b==='duck'&&r.slide)||(r.jump&&r.boost&&r.power===1&&b!=='duck');
+ if((b==='hop'&&!r.jump)||(b==='duck'&&!r.slide))hit(r);
  r.roof=b==='ramp'?r.lane:-1;
- if(!safe&&!r.shield&&!r.express&&!(r.boost&&[2,4].includes(r.power))){
-  r.hits++;r.clean=0;r.chain=0;
-  if(r.board)r.board=0;
-  else if(r.rescue)r.rescue=false;
-  else r.crashed=true;
-  r.shield=90;
- }
  if(u.lane===r.lane){
   if(u.item==='power'){r.power=u.power;r.boost=360;}
   if(u.item==='parcel')r.parcel=true;

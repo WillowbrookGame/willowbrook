@@ -6,7 +6,7 @@ const LANE := 2.55
 const SKY := ["209fea","36bce8","211865","079fe5","2e88ec","6591dd","c95295","130c42"]
 const SKYLINE := ["ffe7b0","fff7ab","b072bc","baffef","ffe6cb","ffe1f4","ffb658","6843cc"]
 const ROAD := ["edb88e","e3aa6b","92779e","f7bf7d","7186a5","b7dfff","f3a38b","6155a0"]
-const GRASS := ["94d658","9ed443","285687","17c5cc","7bd394","d5e7fb","81c885","3a236d"]
+const GRASS := ["94d658","9ed443","285687","ffe09b","7bd394","d5e7fb","81c885","3a236d"]
 const EDGE := ["ee704b","b8623b","554780","168fa6","38486e","578ed6","ce3963","25acdc"]
 const LINES := ["fff6c5","fff1ad","ffd697","fff1c0","fffeca","ffffff","ffe599","bafaff"]
 const DUST := ["ffec96","fff0ae","fff156","fffaca","d8ffff","ffffff","fff56d","fcf1ff"]
@@ -25,8 +25,7 @@ var sun := DirectionalLight3D.new()
 var clouds := Node3D.new()
 var deck := ShaderMaterial.new()
 var verge := ShaderMaterial.new()
-var meadow := Color.WHITE
-var water := 0.0
+var border := -1
 var elapsed := 0.0
 var theme := -1
 var gold := ShaderMaterial.new()
@@ -113,7 +112,7 @@ func _ready() -> void:
 		var span:=.18+.093*(i%4)
 		particles.multimesh.set_instance_transform(i,Transform3D(Basis().scaled(Vector3(span,span*1.22,1)),at))
 	slab(self,Vector3(0,-.16,-45),Vector3(8.15,.3,120),deck)
-	slab(self,Vector3(0,-.42,-46),Vector3(250,.51,140),verge)
+	slab(self,Vector3(0,-.293,-46),Vector3(250,.50,140),verge)
 	verge.shader=preload("res://game/mail_dash/verge.gdshader")
 	verge.set_shader_parameter("paving",preload("res://game/mail_dash/paving.png"))
 	for side in [-1,1]:
@@ -215,7 +214,10 @@ func _scenery(group:Node3D, n:int, area:int, s:Dictionary) -> void:
 					model(group,"Tower",Vector3(side*10,0,1.6)).scale=Vector3.ONE*1.97
 				else:
 					model(group,"Barn",Vector3(side*13,0,-1)).rotation.y=-side*1.14
-				if v%2: model(group,"Cart",Vector3(x*1.25,0,5))
+					shadow(group,Vector3(side*13,.006,-1),Vector3(6,0,7.4))
+				if v%2:
+					model(group,"Cart",Vector3(x*1.25,0,3.35))
+					shadow(group,Vector3(x*1.25,.006,3.35),Vector3(2.48,0,3.63))
 				else: model(group,"Beacon",Vector3(x,.06,4.1))
 			5:
 				if v%2: model(group,"Lodge",Vector3(side*10,0,-.31)).rotation.y=side*-1.15
@@ -248,7 +250,7 @@ func _make(n: int,r: Route) -> Dictionary:
 	add_child(group)
 	var area := (n/32)%8
 	var q := r.pattern(n)
-	var s := {"base":group,"coins":[],"item":null,"cart":null,"spin":null,"wheel":null,"trail":null,"blocks":[]}
+	var s := {"base":group,"coins":[],"item":null,"trucks":[],"spin":null,"wheel":null,"blocks":[]}
 	_scenery(group,n,area,s)
 	if n<1: return s
 	for column in 3:
@@ -256,13 +258,15 @@ func _make(n: int,r: Route) -> Dictionary:
 		if block=="": continue
 		var x := (column-1)*LANE
 		var obstacle := model(group,block.capitalize(),Vector3(x,0,0))
-		if block in ["cart","van","hop","duck"]:
-			var blob:=shadow(group,Vector3(x,.015,0),Vector3(2.48,.018,3.63 if block in ["van","cart"] else .96))
-			if block=="cart": s.trail=blob
-			s.blocks.append(blob)
-		if block=="cart": s.cart=obstacle
+		if block in ["cart","van","roof"]:
+			var blob: MeshInstance3D
+			if block=="roof": obstacle.position.z=Route.ROOF_OFFSET_CM*.01
+			else: blob=shadow(group,Vector3(x,.015,0),Vector3(2.48,.018,3.63))
+			s.trucks.append({"body":obstacle,"shadow":blob,"lane":column,"kind":block})
+			continue
+		if block in ["hop","duck"]:
+			s.blocks.append(shadow(group,Vector3(x,.015,0),Vector3(2.48,.018,.96)))
 		if block=="ramp": obstacle.position.z=1.85
-		if block=="roof": obstacle.position.z=4.85
 		s.blocks.append(obstacle)
 	var pos := Vector3((q.lane-1)*LANE,0,0)
 	match q.item:
@@ -277,6 +281,22 @@ func _make(n: int,r: Route) -> Dictionary:
 		var coin := model(group,"Letter",pos+Vector3(0,height,j*3))
 		s.coins.append(coin)
 	return s
+
+func _terrain(offset:float) -> void:
+	# One slab spans fewer than half a district. Find the closest seam,
+	# halfway between the last prop row and the first row of the next area.
+	const SPAN:=32.0*12.0
+	var at:=offset+6.0
+	var nearest:=floori(at/SPAN+.5)
+	if nearest!=border:
+		border=nearest
+		var after:=nearest%GRASS.size()
+		var before:=posmod(after-1,GRASS.size())
+		verge.set_shader_parameter("before",Color(GRASS[before]))
+		verge.set_shader_parameter("after",Color(GRASS[after]))
+		verge.set_shader_parameter("shore",1.0 if after==3 else (-1.0 if before==3 else 0.0))
+	verge.set_shader_parameter("boundary",at-nearest*SPAN)
+	verge.set_shader_parameter("offset",fmod(offset,24))
 
 func _lighting(area:int, blend:float, offset:float) -> void:
 	if area!=theme:
@@ -304,12 +324,8 @@ func _lighting(area:int, blend:float, offset:float) -> void:
 	env.background_color=zenith
 	env.fog_light_color=mist
 	sun.light_color=Color("fff0da").lerp(Color("e1deff"),night)
-	meadow=meadow.lerp(Color(GRASS[area]),blend)
-	water=lerpf(water,1.0 if area==3 else 0.0,blend)
-	verge.set_shader_parameter("tint",meadow)
-	verge.set_shader_parameter("water",water)
+	_terrain(offset)
 	verge.set_shader_parameter("haze",mist)
-	verge.set_shader_parameter("offset",fmod(offset,24))
 	tint=tint.lerp(Color(ROAD[area]),blend)
 	kerb=kerb.lerp(Color(EDGE[area]),blend)
 	line=line.lerp(Color(LINES[area]),blend)
@@ -349,16 +365,25 @@ func step(r: Route,dt: float,offset: float) -> void:
 		var s: Dictionary = rows[n]
 		var z := offset-12*n
 		s.base.position.z = z
-		if s.cart!=null:
-			s.cart.position.z = clampf(z*.38,-4,1.8)
-			s.trail.position.z=s.cart.position.z
+		for truck in s.trucks:
+			var body:MeshInstance3D=truck.body
+			var ahead:bool=n==r.row+1
+			var cleared:bool=ahead and (r.cleared & (1<<truck.lane))!=0
+			# Retire a saved truck and its shadow together. A fatal impact
+			# keeps the actual vehicle in view, including a side swipe.
+			var tail:bool=truck.kind=="roof" and n==r.row and z<2.0 and (r.passed & (1<<truck.lane))==0
+			body.visible=(n>r.row and not cleared) or tail
+			if truck.kind=="cart":
+				body.position.z=clampf(z*(Route.CART_SPEED-100)*.01,-4,1.8)
+				truck.shadow.position.z=body.position.z
+			if truck.shadow: truck.shadow.visible=body.visible
 		if s.wheel!=null: s.wheel.rotation.z=.18*elapsed
 		if s.spin!=null:
 			s.spin.rotation.z=elapsed*.92
 			s.spin.position.x=9+sin(elapsed*.92)*4.1
 			s.spin.position.y=4.1-cos(elapsed*.92)*4.1
 		for ob in s.blocks:
-			ob.visible = z<.35 or (ob.mesh==shapes.Roof and z<2.0)
+			ob.visible = z<.35
 		for j in s.coins.size():
 			var coin: MeshInstance3D = s.coins[j]
 			coin.visible=z+coin.position.z<.1

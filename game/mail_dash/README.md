@@ -20,7 +20,7 @@ Collect yellow envelopes, jump over red arrows and slide beneath blue arrows. Sw
 
 A board lasts ten seconds or one impact. Each delivery replenishes a charge, up to two. One balloon rescue is available per run. A collision or a missed package breaks the clean streak. Five consecutive deliveries give eight seconds of Express protection and automatic letter collection. Magnets, spring boots, jetpacks, double points and rocket carts last six seconds each.
 
-Every two gates the route enters another district. Town Square, Willowbrook Farm, Firefly Woods, Shell Beach, Airfield, Snowbell, Balloon Festival and Starlight repeat with new obstacles. The course speeds up from 9.6 to about 17 metres per second. Only ten rows are retained at once.
+Every two gates the route enters another district. Town Square, Willowbrook Farm, Firefly Woods, Shell Beach, Airfield, Snowbell, Balloon Festival and Starlight repeat with new obstacles. The scenery loops every 3,072 metres. Each solo run uses a fresh seed for the obstacle layouts and letter paths after the opening lesson. The course speeds up from 9.6 to about 17 metres per second. Only ten rows are retained at once.
 
 ## Family play
 
@@ -49,6 +49,8 @@ The daily maximum is **25 Stars**, plus **120 lifetime Stars** across the six ac
 ## Implementation and tests
 
 The Godot simulation in `route.gd` and host replay in `../network/browser/mail_dash.mjs` run at 60 ticks per second. The server selects the route, binds it to the current connection, verifies contiguous input ranges against its clock and computes contacts and receipts. Account data and Stars are saved together. Reconnecting requires a new run. A disconnect can lose the unfinished stretch since the last save. The replay can validate a sequence of moves, but cannot distinguish a human from automation producing legal moves.
+
+Truck contact uses the leading edge of each imported model and the runner or board's forward reach. The server replays the same centimetre comparisons, lane changes and relative cart speed. The route test compares the bumper and rear door offsets with the meshes and checks the final rendered position. If the models change, update the matching dimensions in both simulations.
 
 Ship the server and client from the same revision. No new service or port is needed. From the repository root, run these checks with Node and Godot 4.7.2.
 

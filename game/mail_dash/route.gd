@@ -6,6 +6,16 @@ const POWERS := ["Magnet","Spring boots","Jetpack","Double score","Rocket cart"]
 const MARKS := [1,2,4,6]
 const NAMES := ["1 km","5 km","10 km","Clean ten","World tour","Master Postman"]
 const INPUTS := "lrudb"
+# Distances in centimetres for exact, frame-rate-independent host replay.
+# Van and Cart bumpers extend 1.94 m from the pivot. The long truck's
+# doors extend 6.21 m beyond a 4.85 m offset, immediately after its ramp.
+const BUMPER_CM := 194
+const ROOF_OFFSET_CM := 485
+const DOORS_CM := ROOF_OFFSET_CM+621
+const CART_SPEED := 138
+const STEP_TICKS := 7
+const RUNNER_CM := 32
+const BOARD_CM := 62
 var course := 1
 var tick := 0
 var row := 0
@@ -13,6 +23,11 @@ var sub := 0
 var period := 75
 var lane := 1
 var shift := 0
+var from_lane := 1
+var cleared := 0
+var passed := 0
+var stop_distance := -1.0
+var stop_lane := -1.0
 var jump := 0
 var buffer := false
 var slide := 0
@@ -95,8 +110,9 @@ func move(code: String) -> void:
 	match code:
 		"l","r":
 			if shift<=0:
+				from_lane = lane
 				lane = clampi(lane+(-1 if code=="l" else 1),0,2)
-				shift = 7
+				shift = STEP_TICKS
 		"u":
 			if jump>0 and jump<=8: buffer=true
 			if jump==0:
@@ -111,6 +127,54 @@ func move(code: String) -> void:
 				charges -= 1
 				board = 600
 				event = "Board ready!"
+
+func occupied_lane() -> int:
+	return from_lane if shift>STEP_TICKS/2 else lane
+
+func visual_lane() -> float:
+	if stop_lane>=0: return stop_lane
+	return lerpf(lane,from_lane,float(shift)/STEP_TICKS)
+
+func _hit() -> void:
+	if shield or express or (boost and power in [2,4]): return
+	hits += 1
+	clean = 0
+	chain = 0
+	if board>0:
+		board = 0
+		event = "Board saved you!"
+	elif rescue:
+		rescue = false
+		event = "Balloon rescue!"
+	else:
+		crashed = true
+		event = "Route complete"
+	shield = 90
+
+func _vehicles() -> void:
+	# Take the lane under the courier, including a turn made after the nose
+	# has passed. Once off a roof, steering back cannot teleport us onto it.
+	var column:=occupied_lane()
+	if roof!=column: roof=-1
+	var block:String=upcoming.blocks[column]
+	if block not in ["van","cart","roof"] or (cleared & (1<<column))!=0: return
+	if block=="roof" and roof==column: return
+	if flying() or (boost and power==1 and jump): return
+	var speed:=CART_SPEED if block=="cart" else 100
+	var reach:=(DOORS_CM if block=="roof" else BUMPER_CM)+(BOARD_CM if board else RUNNER_CM)
+	var step:=1200*speed
+	if (period-sub)*step>reach*period*100: return
+	_hit()
+	if not crashed:
+		# A save clears just this obstacle, even if protection expires mid-pass.
+		cleared |= 1<<column
+		return
+	# Stop at first contact, not up to one full physics tick inside the cab.
+	if (period-sub+1)*step>reach*period*100:
+		stop_distance=(row+1)*12.0-float(reach)/speed
+	elif shift==STEP_TICKS/2:
+		# Leave room for a shoulder at the side panel.
+		stop_lane=lerpf(from_lane,lane,.40)
 
 func advance() -> void:
 	if crashed: return
@@ -130,28 +194,17 @@ func advance() -> void:
 		if lane==upcoming.lane or (boost>0 and power in [0,2,4]) or express>0:
 			letters += 1
 			bonus += 10*(2 if power==3 and boost>0 else 1)*(1+mini(4,chain))
-	if sub<period: return
+	_vehicles()
+	if crashed or sub<period: return
+	passed = cleared
+	cleared = 0
 	sub = 0
 	row += 1
 	period = maxi(42,75-(row/16)*3)
 	var block: String = upcoming.blocks[lane]
-	var safe := block in ["","ramp"] or (block=="roof" and roof==lane) or (block=="hop" and jump>0) or (block=="duck" and slide>0)
-	if jump>0 and boost>0 and power==1 and block!="duck": safe = true
+	# Low and overhead barriers still resolve at their thin crossing line.
+	if (block=="hop" and not jump) or (block=="duck" and not slide): _hit()
 	roof = lane if block=="ramp" else -1
-	if not safe and shield==0 and express==0 and not (boost>0 and power in [2,4]):
-		hits += 1
-		clean = 0
-		chain = 0
-		if board>0:
-			board = 0
-			event = "Board saved you!"
-		elif rescue:
-			rescue = false
-			event = "Balloon rescue!"
-		else:
-			crashed = true
-			event = "Route complete"
-		shield = 90
 	if upcoming.lane==lane:
 		match upcoming.item:
 			"power":

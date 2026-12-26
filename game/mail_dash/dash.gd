@@ -52,6 +52,7 @@ var touches := {}
 var last_tap := -1000
 var elapsed := .0
 var old_row := 0
+var previous_lane := 1.0
 var lift := .0
 var bounce := .0
 var fx := {}
@@ -243,6 +244,7 @@ func _start(course: int) -> void:
 	earned=0
 	previous=info.best
 	old_row=0
+	previous_lane=1.0
 	lift=0
 	notice=0
 	network_issue=false
@@ -411,6 +413,7 @@ func _physics_process(dt: float) -> void:
 	var letters:=run.letters
 	var hits:=run.hits
 	var drops:=run.drops
+	previous_lane=run.visual_lane()
 	run.advance()
 	if run.letters>letters: _sound("letter")
 	if run.hits>hits:
@@ -442,15 +445,18 @@ func _process(dt: float) -> void:
 
 func _render(dt: float) -> void:
 	var moving:=state=="playing"
-	var dist:=run.distance()
-	if moving: dist+=Engine.get_physics_interpolation_fraction()*12.0/run.period
+	# Interpolate completed ticks. Predicting the next tick can draw the
+	# bumper through the player before physics gets to resolve contact.
+	var alpha:=Engine.get_physics_interpolation_fraction() if moving else 1.0
+	var dist:=maxf(0.0,run.distance()-(1.0-alpha)*12.0/run.period)
+	if run.stop_distance>=0: dist=run.stop_distance
 	street.step(run,dt,dist)
 	var ready:=state in ["ready","card","wait"]
 	var x: float=0.0 if ready else (run.lane-1)*Street.LANE
-	player.position.x=move_toward(player.position.x,x,dt*20)
+	player.position.x=0.0 if ready else (lerpf(previous_lane,run.visual_lane(),alpha)-1.0)*Street.LANE
 	var target_y:=0.0
 	var frac:=float(run.sub)/run.period
-	if run.roof==run.lane: target_y=2.0
+	if run.roof==run.occupied_lane(): target_y=2.0
 	elif run.upcoming.blocks[run.lane]=="ramp": target_y=clampf((frac-.60)*5,0,2)
 	if run.row%16==8 and frac<.14 and not run.crashed: target_y=2*(1-frac/.14)
 	if run.flying(): target_y=3.28
@@ -473,7 +479,7 @@ func _render(dt: float) -> void:
 	avatar.position.y=0.0
 	avatar.rotation.y=lerp_angle(avatar.rotation.y,0.0 if ready else PI+clampf((x-player.position.x)*.17,-.34,.34),minf(1,dt*13))
 	avatar.rotation.x=lerp(avatar.rotation.x,-.91 if duck else 0.0,minf(1.0,dt*20))
-	avatar.rotation.z=clampf((x-player.position.x)*.11,-.25,.25)
+	avatar.rotation.z=0.0 if run.crashed else clampf((x-player.position.x)*.11,-.25,.25)
 	if duck: avatar.position.y+=.19
 	var clip:="idle"
 	if moving:
