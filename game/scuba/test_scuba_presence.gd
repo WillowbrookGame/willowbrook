@@ -102,6 +102,7 @@ func _lan(args: PackedStringArray) -> void:
 		file.store_string(session.invite_code())
 		file.close()
 		_check(await _until(func(): return _remote_at(-28)),"Host sees guest at 28 m in Shipwreck Bay")
+		_check(await _until(_wildlife_in_sync),"Host starts the shared patrol clock")
 		_check(await _until(func(): return reef.cargo.state.get("ping",{}).get("y")==-28),"Host sees the deep ping")
 		_check(await _until(func(): return _remote_gear()),"Host sees animated diver wearing tank and both fins")
 		var treasure: Dictionary=reef.treasures.items.filter(func(item): return not item.found)[0]
@@ -164,9 +165,14 @@ func _lan(args: PackedStringArray) -> void:
 		await _enter()
 		reef.diver.position=Vector3(23,-16,-21)
 		_check(await _until(func(): return _remote_at(-16.0)),"Guest sees host again after re-entry")
+		_check(await _until(func(): return _wildlife_in_sync() and reef.wildlife.clock>4),"Re-entry catches up to the ongoing whale crossing and patrol")
 		await create_timer(.7).timeout
 		session.leave_session()
 
+
+func _wildlife_in_sync() -> bool:
+	var stamp: float = session.reef_seconds()
+	return stamp>=0 and absf(reef.wildlife.clock-stamp)<.16
 
 func _remote_at(y: float) -> bool:
 	if session.rows.size()!=1: return false

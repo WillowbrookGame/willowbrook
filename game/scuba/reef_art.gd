@@ -15,6 +15,7 @@ const SHALLOW_FOG := Color("#109eaf")
 const DEEP_FOG := Color("#104779")
 var _fish: Array[Dictionary]=[]
 var _visitors: Array[Dictionary]=[]
+var encounters: Array[Dictionary]=[]
 var _env: Environment
 var _sun: DirectionalLight3D
 var _elapsed:=0.0

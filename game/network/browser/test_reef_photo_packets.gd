@@ -13,6 +13,10 @@ func _initialize() -> void:
 	for counts in [[1,2,3],[-1,0,0,1],[2.5,1,1,1],["3",0,0,0],null]:
 		world.presence[0].reefWins = counts
 		if not _check(_parse(world).is_empty(),"Reject invalid case counts"): return
+	var dive := {"type":"world","zone":"reef","players":[],"presence":[],"reefElapsedMs":14021}
+	if not _check(not _parse(dive).is_empty(),"Accept shared wildlife time"): return
+	for bad_time in [-1,0.1,"10",null]:
+		if not _check(_parse(dive.merged({"reefElapsedMs":bad_time},true)).is_empty(),"Reject bogus reef time"): return
 	var coral := progress.merged({"type":"progress","action":"coralRescue","ok":true,"coralRescues":15,"coralPrizes":{"wins":[1,1,1,1],"bag":0,"spots":[2,8,17]}})
 	if not _check(not _parse(coral).is_empty(), "Accept Coral Kingdom progress"): return
 	for bad in [-1,3.5,16,"3",true,null]:
@@ -24,7 +28,7 @@ func _initialize() -> void:
 	var reply := progress.merged({
 		"type": "progress", "action": "reefPhotos", "operation": "record", "requestId": "a1234567",
 		"ok": true, "text": "Reef photo saved!", "reefPhotos": ["shark"],
-		"species": "shark", "newDiscovery": true, "count": 1, "total": 8,
+		"species": "shark", "newDiscovery": true, "count": 1, "total": 9,
 	})
 	if not _check(not _parse(reply).is_empty(), "Accept a successful Reef Photo reply"):
 		return

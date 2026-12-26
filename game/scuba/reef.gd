@@ -17,6 +17,7 @@ const RETURN_BOAT := preload("res://game/scuba/return_boat.gd")
 var boarding := RETURN_BOAT.new()
 const TURTLE := preload("res://game/scuba/turtle_rescue.gd")
 var rescue := TURTLE.new()
+var wildlife := preload("res://game/scuba/reef_wildlife.gd").new()
 var kingdom := preload("res://game/scuba/coral_kingdom.gd").new()
 const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
 const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
@@ -190,6 +191,7 @@ func _build_hud() -> void:
 	cargo.setup(self)
 	rescue.setup(self,_photo_account)
 	kingdom.setup(self,_photo_account)
+	wildlife.setup(self)
 	var guide := CARGO_GUIDE.new()
 	guide.cargo = cargo
 	hud.add_child(guide)
@@ -314,6 +316,7 @@ func _layout(force_touch := false) -> void:
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
 	rescue.layout(s,area,touch_ui)
 	kingdom.layout(s,area,touch_ui)
+	wildlife.meter.layout(s,area)
 	var hint := hud.get_node("SwimHint") as Label
 	var slim := area.x < 1060
 	if _pad_hint:
@@ -439,6 +442,7 @@ func open_photo_book() -> void:
 	rescue.meter.hide()
 	kingdom.button.hide()
 	kingdom.meter.hide()
+	wildlife.meter.hide()
 	if is_instance_valid(_presence):
 		_presence.set_zone_book_open(self,true)
 	sonar_button.hide()
@@ -719,6 +723,7 @@ func _physics_process(delta: float) -> void:
 	cargo.update(delta,blocked)
 	rescue.update(delta,blocked)
 	kingdom.update(delta,blocked)
+	wildlife.update(delta,blocked)
 	if blocked:return
 	var kb := _directional_input()
 	kb += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
@@ -755,6 +760,8 @@ func _physics_process(delta: float) -> void:
 		activity_counts.reset_size()
 	var meter := kingdom.meter if kingdom.meter.visible else rescue.meter
 	if kingdom.meter.visible: rescue.meter.hide()
+	if meter.visible: wildlife.meter.hide()
+	elif wildlife.meter.visible: meter = wildlife.meter
 	if meter.visible and treasure_banner.visible and meter.get_global_rect().intersects(treasure_banner.get_global_rect()):
 		meter.hide()
 	activity_counts.visible = counts!=Vector2i.ZERO and not (meter.visible and meter.get_global_rect().intersects(activity_counts.get_global_rect()))
@@ -794,6 +801,7 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		target = _trim_depth(target, rings.lead)
 	if not cargo.towing:
 		target = rescue.velocity(diver.position,target,vertical)
+		target = wildlife.pace(target)
 		if kingdom.school.active and not kingdom.school.startled and not kingdom.school.split and not kingdom.school.settling:
 			# Full keyboard input can pace the school. Leave lateral movement free.
 			var offset := kingdom.school.center-diver.position

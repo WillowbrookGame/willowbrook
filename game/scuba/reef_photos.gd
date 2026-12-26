@@ -17,6 +17,7 @@ const CATALOG: Array[Dictionary] = [
 	{"id": "tuna", "species": "Tuna", "name": "Tuna", "zone": "Bluewater Wreck"},
 	{"id": "shark", "species": "Shark", "name": "Reef Shark", "zone": "Bluewater Wreck"},
 	{"id": "sunfish", "species": "Sunfish", "name": "Ocean Sunfish", "zone": "Bluewater Overhang"},
+	{"id": "humpback", "species": "Humpback", "name": "Humpback Whale", "zone": "Shipwreck Bay"},
 ]
 
 static var _shutter_stream: AudioStreamWAV
@@ -132,6 +133,7 @@ static func capture_in_view(camera: Camera3D, art: Node3D, discovered: Array[Str
 	var candidates: Array = []
 	candidates.append_array(art._fish)
 	candidates.append_array(art._visitors)
+	candidates.append_array(art.encounters)
 	for item: Variant in candidates:
 		if not item is Dictionary:
 			continue
@@ -145,14 +147,18 @@ static func capture_in_view(camera: Camera3D, art: Node3D, discovered: Array[Str
 		var pos := node.global_position
 		var offset := pos - origin
 		var dist := offset.length()
-		if dist < 1.4 or dist > MAX_PHOTO_DISTANCE or not camera.is_position_in_frustum(pos):
+		var reach: float = item.get("range",MAX_PHOTO_DISTANCE)
+		if dist < 1.4 or dist > reach or not camera.is_position_in_frustum(pos):
 			continue
 		var dot := forward.dot(offset / dist)
 		if dot < MIN_VIEW_DOT:
 			continue
+		if item.has("range"):
+			var sight := PhysicsRayQueryParameters3D.create(origin,pos,1)
+			if not camera.get_world_3d().direct_space_state.intersect_ray(sight).is_empty(): continue
 		var is_new := not discovered.has(String(entry.id))
 		# Prefer centered, nearby subjects, with a gentle tie-breaker for undiscovered species.
-		var score := dot * 2.0 - (dist / MAX_PHOTO_DISTANCE) * 0.65 + (0.12 if is_new else 0.0)
+		var score := dot * 2.0 - (dist / reach) * 0.65 + (0.12 if is_new else 0.0)
 		if score > best_score:
 			best_score = score
 			best_entry = entry.duplicate()

@@ -73,10 +73,12 @@ try {
  await a.until(c=>c?.helper===b.id);
  a.ws.terminate();
  await b.until(c=>c?.lead===b.id && !c.helper);
+ let elapsed;
+ await b.until((c,m)=>{elapsed=m.reefElapsedMs;return Number.isInteger(elapsed)&&elapsed>0;});
  const late=await diver('Observer');
- await late.until(c=>c?.lead===b.id);
+ await late.until((c,m)=>c?.lead===b.id&&m.reefElapsedMs>=elapsed);
  late.pose(1,0,2,'town');
- await late.until((c,m)=>m.zone==='town'&&!c);
+ await late.until((c,m)=>m.zone==='town'&&!c&&!('reefElapsedMs' in m));
  for(let i=1;i<=19;i++){
   b.pose(5+i*.25,-16.25+i*.63,-16.65-i*.19);
   await wait(100);

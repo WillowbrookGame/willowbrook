@@ -53,7 +53,10 @@ func _draw() -> void:
 	if reef.rings.lead != null:
 		tags.append(_mark(reef.rings.lead.global_position,"Ring",UI.GOLD,area,tags))
 	if nearest != null:
-		_mark(nearest.global_position,"Treasure",Color("#a0fff1"),area,tags)
+		tags.append(_mark(nearest.global_position,"Treasure",Color("#a0fff1"),area,tags))
+	var whale: Vector3 = reef.wildlife.whale.global_position
+	if from.distance_to(whale)>10 and not reef.cargo.towing:
+		_mark(whale,"Whale",Color("#afd0ff"),area,tags)
 
 func home_target(from: Vector3) -> Vector3:
 	# In the tunnel, follow the postcard route out under the shelf before

@@ -143,6 +143,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const {WebSocketServer}=runtime.webSockets();
  const {load}=runtime;
  const [{createUpstreamHockey},{createHoopsService},{arcadeCabinet,arcadeExterior}]=await Promise.all([load('upstream-hockey-service.mjs'),load('hoops-service.mjs'),load('public/arcade-cabinets.js')]);
+ let reefStarted=null;
  const invite=randomBytes(6).toString('hex').toUpperCase(), peers=new Map();
  let next=0;
  const gameTags=new Map();
@@ -339,6 +340,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
   climbRace.advance(all,now);
+  reefStarted=all.some(p=>p.zone==='reef')?(reefStarted??now):null;
   reefCargo.advance(all,now);
   camping.tick(all,now);
   bugs.tick(all,now);
@@ -378,7 +380,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
-   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='reef'?{reefCargo:reefCargo.view(q)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
+   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='reef'?{reefCargo:reefCargo.view(q),reefElapsedMs:Math.max(0,now-reefStarted)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{

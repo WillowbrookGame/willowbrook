@@ -5,7 +5,7 @@ const WEAR := preload("res://game/avatars/wardrobe_mesh.gd")
 const JOB_DATA := preload("res://game/progression/web_tasks.json")
 const MAX_PACKET_BYTES := 1048576
 const MAX_BROWSER_CONNECTIONS := 64
-const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
+const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish","humpback"]
 const SKYHILL := preload("res://game/skyhill/presence.gd")
 const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
@@ -630,6 +630,7 @@ static func valid(message: Variant) -> bool:
 		"paintballLobby": return _pb_lobby(m)
 		"paintballMatch": return _pb_match(m)
 		"world":
+			if m.has("reefElapsedMs") and (m.get("zone")!="reef" or not _whole(m.reefElapsedMs,0,9007199254740991)): return false
 			if m.has("reefCargo") and (m.get("zone") != "reef" or not _reef_cargo(m.reefCargo)): return false
 			if m.has("climbRace"):
 				var race: Variant = m.climbRace

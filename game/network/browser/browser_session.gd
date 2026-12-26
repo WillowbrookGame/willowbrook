@@ -64,6 +64,7 @@ func leave_session(message := "Playing offline") -> void:
 
 
 func _web_leave(message: String) -> void:
+	_reef_sample = -1
 	cargo_state = {}
 	_woods_complete = false
 	_retire_current_web()
@@ -311,6 +312,7 @@ func _on_web_message(m: Dictionary) -> void:
 			_woods_complete = m.get("woodsComplete",false)
 			if zone == "reef" and m.get("zone") == zone:
 				cargo_state = m.get("reefCargo", {})
+				_sync_reef_clock(int(m.get("reefElapsedMs",-1)))
 			if zone=="balloon_climb" and m.get("zone")==zone and m.has("climbRace") and is_instance_valid(_bound) and _bound.has_method("sync_race"):
 				_bound.sync_race(m.climbRace)
 			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):

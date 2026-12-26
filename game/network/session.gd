@@ -14,6 +14,10 @@ const HOCKEY = preload("res://game/network/hockey_match.gd")
 const REEF_CARGO = preload("res://game/scuba/cargo_round.gd")
 var _cargo := REEF_CARGO.new()
 var cargo_state: Dictionary = {}
+# Milliseconds since the first diver entered this shared reef.
+var _reef_started := -1
+var _reef_sample := -1
+var _reef_received := 0
 const PORT := 24861
 const MAX_GUESTS := 11
 const PERIOD := 0.09
@@ -65,6 +69,7 @@ func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: Canv
 	if zone == "arcade" and zone_id != "arcade":
 		hockey_leave()
 	zone = zone_id
+	_reef_sample = -1
 	rows.clear()
 	_bound = host
 	_player = player
@@ -231,6 +236,8 @@ func leave_session(message := "Playing offline") -> void:
 	_join_deadline = 0
 	_last_snapshot = 0
 	_reported_wins = []
+	_reef_sample = -1
+	_reef_started = -1
 	_entries.clear()
 	_cargo = REEF_CARGO.new()
 	cargo_state = {}
@@ -478,9 +485,20 @@ func _try_cargo(id: int, action: String, trip: int) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
-func _cargo_update(state: Dictionary) -> void:
+func _cargo_update(state: Dictionary, elapsed_ms: int) -> void:
 	if admitted and zone == "reef":
 		cargo_state = state
+		_sync_reef_clock(elapsed_ms)
+
+
+func _sync_reef_clock(elapsed_ms: int) -> void:
+	_reef_sample = elapsed_ms
+	_reef_received = Time.get_ticks_msec()
+
+
+func reef_seconds() -> float:
+	if not admitted or zone!="reef" or _reef_sample<0: return -1.0
+	return (_reef_sample+Time.get_ticks_msec()-_reef_received)*.001
 
 
 func rally_send(action: String, cmd := 10) -> void:
@@ -565,7 +583,9 @@ func _share(now: int) -> void:
 			_entries.erase(id)
 			_peer.disconnect_peer(id)
 	var public_roster: Array = []
+	var diving := false
 	for row: Dictionary in _entries.values():
+		if row.zone=="reef": diving = true
 		var place := "In town"
 		match String(row.zone):
 			"beach": place = "At the beach"
@@ -581,6 +601,8 @@ func _share(now: int) -> void:
 			"": place = "In another activity"
 			_: place = "Indoors"
 		public_roster.append({"alias":row.alias, "place":place})
+	if not diving: _reef_started = -1
+	elif _reef_started<0: _reef_started = now
 	for viewer: int in _entries.keys():
 		var visible: Array = []
 		var viewer_zone: String = _entries[viewer].zone
@@ -603,8 +625,8 @@ func _share(now: int) -> void:
 			else:
 				_bank_elevator_update.rpc_id(viewer, _bank_elevator.snapshot(viewer, now))
 		if viewer_zone == "reef":
-			if viewer == 1: _cargo_update(_cargo.view(viewer))
-			else: _cargo_update.rpc_id(viewer, _cargo.view(viewer))
+			if viewer == 1: _cargo_update(_cargo.view(viewer),now-_reef_started)
+			else: _cargo_update.rpc_id(viewer, _cargo.view(viewer),now-_reef_started)
 		var online := public_roster
 		if viewer_zone == "dive_shop":
 			online = public_roster.duplicate(true)

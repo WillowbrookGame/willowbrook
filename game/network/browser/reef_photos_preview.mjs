@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 export const reefPhotoCatalog=[
  'clownfish','bluetang','butterflyfish','coralgrouper',
- 'parrotfish','tuna','shark','sunfish',
+ 'parrotfish','tuna','shark','sunfish','humpback',
 ];
 const allowed=new Set(reefPhotoCatalog);
 const rid=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(x);

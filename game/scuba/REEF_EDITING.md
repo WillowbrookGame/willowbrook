@@ -132,6 +132,24 @@ godot --headless --path . --script res://game/scuba/test_scuba_cargo_lan.gd -- h
 godot --headless --path . --script res://game/scuba/test_scuba_cargo_lan.gd -- guest <invite-file> 24871
 ```
 
+## Open water wildlife
+
+Follow the humpback on Sonar. Swim beside it in the same direction for five seconds. The meter fills as you keep pace and fades if you fall behind. A contact call and three rising bubble rings greet each successful diver. Use **Photo** or F to save the humpback in the Reef Photo Book from up to 32 m away. The original eight IDs remain valid.
+
+The mailboat shark banks around Shipwreck Bay at roughly 18–24 m depth. Both wreck sharks count toward the Reef Shark photo. The new patrol leaves swimmers and cargo alone. The Shark Pass encounter with Pebble remains separate.
+
+Edit the routes in [reef_wildlife.gd](reef_wildlife.gd). The humpback circles the reef in 96 seconds and the shark completes three laps in that time. Both use elapsed time from the first diver entering the reef. Joining midway or opening the book keeps the circuit moving. Greetings and discoveries belong to each diver.
+
+Rebuild the humpback with Blender 5.3 using `blender -b --factory-startup --python-exit-code 1 -P game/scuba/reef_kit/build_humpback.py`. Keep local +Z forward. [The swim shader](humpback.gdshader) flexes the tail stock, flukes and long flippers. Import the model in Godot and check the circuit, Photo Book and shared clock.
+
+```sh
+godot --headless --path . --script res://game/scuba/test_scuba_wildlife.gd
+godot --headless --path . --script res://game/scuba/test_scuba_photos.gd
+godot --headless --path . --script res://game/network/browser/test_reef_photo_packets.gd
+node game/network/browser/test_reef_cargo.mjs
+node game/network/browser/test_reef_photos_preview.mjs game/network/browser/standalone-runtime
+```
+
 ## Reef art
 
 Keep the sand aligned with the swim floor. The Coral Gate, cockpit and the deep swim-under shelf retain explicit scene collision. The new cavern shell, bay rocks and mail boat supply their own triangle collision for both camera and diver. Keep the cave exits clear of rock and plant batches. Three colored lights mark the bends. Rebuild just the expanded terrain with `blender -b -P game/scuba/reef_kit/build_reef.py -- --bay-only`. The same generator builds the departure islands and a single mesh shared by all musical hoops. The water and seabed shaders add animated sunlight without extra lights or image textures. Rebuild the kit with `blender -b -P game/scuba/reef_kit/build_reef.py`, then import in Godot and run `test_reef_kit.gd`.
