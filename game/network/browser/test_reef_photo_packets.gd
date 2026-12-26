@@ -8,6 +8,10 @@ func _initialize() -> void:
 		"scavenger": {"trophyAwarded": false, "rewardClaimed": false, "rewardKind": "", "collected": [], "placements": []},
 		"scavengerLeaderboard": [],
 	}
+	var rescue := progress.merged({"type":"progress","action":"turtleRescue","ok":true,"turtleStep":5})
+	if not _check(not _parse(rescue).is_empty(), "Accept a completed turtle rescue"): return
+	for bad in [-1,3.5,6,"3",true,null]:
+		if not _check(_parse(rescue.merged({"turtleStep":bad},true)).is_empty(), "Reject invalid turtle progress"): return
 	var reply := progress.merged({
 		"type": "progress", "action": "reefPhotos", "operation": "record", "requestId": "a1234567",
 		"ok": true, "text": "Reef photo saved!", "reefPhotos": ["shark"],

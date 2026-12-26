@@ -15,6 +15,8 @@ const CARGO_GUIDE = preload("res://game/scuba/cargo_guide.gd")
 var cargo := CARGO.new()
 const RETURN_BOAT := preload("res://game/scuba/return_boat.gd")
 var boarding := RETURN_BOAT.new()
+const TURTLE := preload("res://game/scuba/turtle_rescue.gd")
+var rescue := TURTLE.new()
 const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
 const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
 const FISHING=preload("res://game/fishing_game.gd")
@@ -185,6 +187,7 @@ func _build_hud() -> void:
 	hud=CanvasLayer.new()
 	add_child(hud)
 	cargo.setup(self)
+	rescue.setup(self,_photo_account)
 	var guide := CARGO_GUIDE.new()
 	guide.cargo = cargo
 	hud.add_child(guide)
@@ -307,12 +310,13 @@ func _layout(force_touch := false) -> void:
 	var base := area.y - (maxf(110.0,-look_stick.offset_top/s + 9) if touch_ui else 16.0)
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
+	rescue.layout(s,area,touch_ui)
 	var hint := hud.get_node("SwimHint") as Label
 	var slim := area.x < 1060
 	if _pad_hint:
-		hint.text = "LS  Swim    RS  Look    A/RT  Up/down    Y  Sonar    RB  Photo    LB  Book    X  Return"
+		hint.text = "LS  Swim    RS  Look    A/RT  Up/down    Y  Sonar    RB  Photo    LB  Book    X  Help / Return"
 		if slim:
-			hint.text = "LS  Swim    RS  Look    A/RT  Up/down\nY  Sonar    RB  Photo    LB  Book    X  Return"
+			hint.text = "LS  Swim    RS  Look    A/RT  Up/down\nY  Sonar    RB  Photo    LB  Book    X  Help / Return"
 	else:
 		hint.text = "WASD  Swim    Space/Shift  Up/down    Right-click/C  Look    Esc  Cursor    R  Sonar    F  Photo    B  Book    Q  Cargo"
 		if narrow:
@@ -428,6 +432,7 @@ func open_photo_book() -> void:
 	]
 	photo_book.configure_tabs(tabs)
 	photo_book.open("reef")
+	rescue.button.hide()
 	if is_instance_valid(_presence):
 		_presence.set_zone_book_open(self,true)
 	sonar_button.hide()
@@ -568,7 +573,8 @@ func _route_pad(event: InputEvent) -> void:
 		"jump": _pad_rise = true
 		"interact":
 			if boarding.in_reach(): boarding.offer()
-			else: return_to_shop()
+			elif rescue.can_act(): rescue.interact()
+			elif not rescue.near_rescue(): return_to_shop()
 
 
 func _input(event: InputEvent) -> void:
@@ -640,6 +646,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if boarding.in_reach():
 				boarding.offer()
 				get_viewport().set_input_as_handled()
+			elif rescue.can_act():
+				rescue.interact()
+				get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_C or event.keycode==KEY_C:
 			_toggle_mouse_look()
 			get_viewport().set_input_as_handled()
@@ -698,6 +707,7 @@ func _physics_process(delta: float) -> void:
 	boarding.update_prompt()
 	var blocked := not swim_controls_active()
 	cargo.update(delta,blocked)
+	rescue.update(delta,blocked)
 	if blocked:return
 	var kb := _directional_input()
 	kb += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
@@ -804,8 +814,9 @@ func _trim_depth(target: Vector3, hoop: Node3D) -> Vector3:
 func _update_camera(dt: float) -> void:
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
-	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset()
-	var arm := Basis(Vector3.UP,_yaw) * Basis(Vector3.RIGHT,minf(1.12,-_pitch + .64*cargo.net_focus)) * Vector3.BACK
+	if rescue.is_inside_tree(): rescue.frame_target(dt,_yaw)
+	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset
+	var arm := Basis(Vector3.UP,_yaw+rescue.view_yaw) * Basis(Vector3.RIGHT,minf(1.12,-_pitch + .64*cargo.net_focus)) * Vector3.BACK
 	var destination := pivot + arm * (5.2 + narrow * 1.45 + 2.25*cargo.net_focus)
 	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
 	var submerged := clampf(destination.y,art.floor_at(destination)+.38,-.18)

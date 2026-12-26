@@ -111,6 +111,11 @@ func _lan(args: PackedStringArray) -> void:
 		reef.rings.check_diver(hoop.to_global(Vector3(0,0,-.6)))
 		reef.rings.check_diver(hoop.to_global(Vector3(0,0,.6)))
 		PHOTOS.record_photo("shark",reef._profile)
+		var before: Vector3 = reef.diver.position
+		reef.diver.position = reef.rescue.points[0]
+		reef.rescue.interact()
+		reef.diver.position = before
+		_check(reef.rescue.step==1,"Host can start Pebble's rescue while connected")
 		_check(treasure.found and unpassed.passed and PHOTOS.load_discovered(reef._profile).has("shark"),"Host can complete local activities while connected")
 		_check(await _until(func(): return _remote_moving(),7.0),"Vertical-only guest swim animates; last rows %s" % str(session.rows))
 		_check(await _until(func(): return session.rows.is_empty() and session._ghosts.is_empty()),"Guest leaving Reef removes their diver")
@@ -126,6 +131,7 @@ func _lan(args: PackedStringArray) -> void:
 		var initial_treasures: int=reef.treasures.found_count
 		var initial_rings: int=reef.rings.passed_count
 		await create_timer(.7).timeout
+		_check(reef.rescue.step==0,"A friend's rescue stays independent")
 		_check(reef.treasures.found_count==initial_treasures and reef.rings.passed_count==initial_rings and PHOTOS.load_discovered(reef._profile).is_empty(),"Host's discoveries do not change the guest's collection")
 		reef.diver.position=Vector3(23,-13,-21)
 		reef.rise.button_down.emit()

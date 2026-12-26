@@ -42,6 +42,11 @@ func _draw() -> void:
 		if home.y > from.y+1.5: name += " ↑"
 		elif home.y < from.y-1.5: name += " ↓"
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
+	var rescue: Node3D = reef.rescue
+	if not rescue.button.visible:
+		var name := "Cove" if rescue.step==rescue.ESCORT and not rescue.waiting else "Turtle"
+		if rescue.step in [rescue.END,rescue.LOOP,rescue.FLIPPER]: name = "Knot"
+		tags.append(_mark(rescue.target(),name,Color("#baff91"),area,tags))
 	if reef.rings.lead != null:
 		tags.append(_mark(reef.rings.lead.global_position,"Ring",UI.GOLD,area,tags))
 	if nearest != null:

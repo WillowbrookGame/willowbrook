@@ -70,6 +70,8 @@ var _skate_account_id := 0
 var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
 var air_mail_courses := 0
+var turtle_step := 0
+signal turtle_reply(ok: bool)
 
 signal dash_reply(message: Dictionary)
 
@@ -372,6 +374,7 @@ func _web_leave(message: String) -> void:
 		_family_voice.setAvailable(false)
 	_skate_account_id = 0
 	air_mail_courses = 0
+	turtle_step = 0
 	_skate_account_progress.clear()
 	_skate_sync_at = 0
 	_hide_enabled = false
@@ -595,6 +598,7 @@ func _on_web_message(message: Dictionary) -> void:
 				return
 			_skate_account_id = int(message.id)
 			air_mail_courses = 0
+			turtle_step = 0
 			_skate_account_progress.clear()
 			_skate_sync_at = 0
 			var return_to_town := _reconnect_attempt >= 0 and (not _network_zone(zone) or zone=="city_hall")
@@ -764,6 +768,8 @@ func _on_web_message(message: Dictionary) -> void:
 				fishing_reply.emit(message)
 			if message.get("action") == "cityHall":
 				city_hall_result.emit(str(message.get("operation","")),bool(message.get("ok",false)),str(message.get("text","")))
+			if message.get("action") == "turtleRescue":
+				turtle_reply.emit(message.ok)
 			if message.get("action") == "reefPhotos":
 				reef_photos_reply.emit(message)
 			if message.get("action") == "yard" and message.get("requestId") == _yard_retry.get("id"):
@@ -1140,6 +1146,11 @@ func send_fishing(operation: String, request_id: String, fields: Dictionary = {}
 func fishing_snapshot() -> Dictionary:
 	return _fishing_state
 
+func save_turtle_step(step: int) -> bool:
+	if not admitted or zone!="reef" or step!=turtle_step or step>=5: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"turtleRescue","step":step})
+
 func reef_photos_snapshot() -> Array:
 	return _reef_photos.duplicate() if admitted else []
 
@@ -1168,6 +1179,7 @@ func class_state() -> Dictionary:
 	return _class_state
 
 func _update_progress(data: Dictionary) -> void:
+	if data.has("turtleStep"): turtle_step = int(data.turtleStep)
 	if data.has("airMail"): air_mail_courses = int(data.airMail)
 	if data.get("flightGear") is Array:
 		_has_flight_shop = true

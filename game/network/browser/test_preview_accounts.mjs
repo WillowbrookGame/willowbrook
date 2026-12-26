@@ -61,7 +61,7 @@ try{
  const progressKeys=['airMail','bankCoinWork','bankEligible','classes','fishing','flightGear','furniture','gardenLastTendedAt',
   'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
   'pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
-  'stars','vehicleOffer','wardrobe','yard'];
+  'stars','turtleStep','vehicleOffer','wardrobe','yard'];
  for(const welcome of [aw,bw]){
   assert.deepEqual(Object.keys(welcome.progress).sort(),progressKeys);
   assert.deepEqual(welcome.progress.wardrobe,{character:welcome.character,style:'-----',owned:[],revision:0});
@@ -124,6 +124,31 @@ try{
  }
  assert.equal((await fly(2)).airMail,3);
  assert.equal((await fly(3)).ok,false,'Free flight is not a course');
+ const help=async step=>{
+  a.send({type:'progress',action:'turtleRescue',step});
+  return a.take(m=>m.type==='progress'&&m.action==='turtleRescue');
+ };
+ assert.equal(aw.progress.turtleStep,0);
+ assert.equal((await help(0)).ok,false,'Not diving');
+ a.send(pose('reef',-20,15));
+ assert.equal((await help(0)).ok,false,'Too far from Pebble');
+ const stops=[[4.3,-3.25,10.7],[13.6,-3.4,10.5],[8.8,-4.55,14.5],[4.85,-3.38,10.13],[22,-3.95,18.5]];
+ for(const [step,[x,y,z]] of stops.entries()){
+  await new Promise(r=>setTimeout(r,45));
+  a.send({...pose('reef',x,z),y});
+  if(step===0){
+   assert.equal((await help(1)).ok,false,'Cannot skip the rescue');
+   if(source.endsWith('standalone-runtime')){
+    const tmp=join(scratch,'preview-accounts-v1.json.tmp');
+    await mkdir(tmp);
+    try{assert.equal((await help(0)).turtleStep,0,'Failed save keeps the checkpoint');}
+    finally{await rmdir(tmp);}
+   }
+  }
+  assert.equal((await help(step)).turtleStep,step+1);
+  assert.equal((await help(step)).turtleStep,step+1,'Retries are idempotent');
+ }
+ assert.equal((await help(5)).ok,false);
  const disconnect=once(b.ws,'close');b.ws.close();await disconnect;
  await a.take(m=>m.type==='world'&&m.presence.length===1);
  const reload=await connect();reload.send({type:'resume',session:aw.session});
@@ -138,6 +163,7 @@ try{
  const loaded=await resumed.take(m=>m.type==='welcome');
  assert.equal(loaded.id,aw.id);
  assert.equal(loaded.progress.stars,2);
+ assert.equal(loaded.progress.turtleStep,5,'Pebble remembers the diver after a restart');
  assert.equal(loaded.progress.airMail,3,'Pilot license survives a restart');
  assert.deepEqual(loaded.progress.wardrobe,aw.progress.wardrobe);
  resumed.send(pose('town',20,49));resumed.send(tend);
@@ -151,6 +177,7 @@ try{
  assert.equal(fresh.progress.stars,2);
  const [jobsPlayer,unchanged]=await login(seeds[1]);
  assert.equal(unchanged.progress.stars,0);
+ assert.equal(unchanged.progress.turtleStep,0,'Other divers have their own rescue');
  assert.equal(unchanged.progress.airMail,0,'Each pilot earns their own license');
  assert.equal(unchanged.progress.gardenLastTendedAt,null);
  assert.ok(!unchanged.progress.jobs.available.some(m=>m.job==='cafe'));

@@ -60,6 +60,7 @@ func _load_valid_profile(path: String) -> Dictionary:
 		return {}
 	var merged := _defaults()
 	merged.merge(candidate,true)
+	if not merged.turtle_step is int or merged.turtle_step<0 or merged.turtle_step>5: merged.turtle_step = 0
 	if not WOODS.valid(merged.woods_paddles): merged.woods_paddles = 0
 	if not merged.bug_book is Dictionary: merged.bug_book={}
 	PETS.retire_fish(merged)
@@ -68,7 +69,7 @@ func _load_valid_profile(path: String) -> Dictionary:
 
 func _defaults() -> Dictionary:
 	return {
-		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
+		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "turtle_step":0, "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
 		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
@@ -76,6 +77,7 @@ func _defaults() -> Dictionary:
 
 
 func _valid(value: Dictionary) -> bool:
+	if not value.turtle_step is int or value.turtle_step<0 or value.turtle_step>5: return false
 	if not WOODS.valid(value.get("woods_paddles")): return false
 	if typeof(value.get("stars")) != TYPE_INT or value.stars < 0 or value.stars > MAX_STARS:
 		return false

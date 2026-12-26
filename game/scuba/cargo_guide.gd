@@ -23,6 +23,8 @@ func _draw() -> void:
 	var ping: Dictionary = cargo.state.get("ping",{})
 	if not ping.is_empty() and ping.id != cargo.state.viewer and not cue.get("postcard",false):
 		_draw_cue({"label":"Friend", "point":Vector3(ping.x,ping.y,ping.z)},true)
+	if reef.rescue.button.visible and not cargo.towing: return
+	if cue.is_empty(): cue = reef.rescue.bearing()
 	if cue.is_empty(): return
 	_draw_cue(cue,false)
 
@@ -58,7 +60,7 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 				point.y = 73
 			else:
 				point.y = 202
-		elif area.x < 760 and not cargo.state.ping.is_empty():
+		elif area.x < 760 and not cargo.state.get("ping",{}).is_empty():
 			point.y = maxf(point.y,250)
 		direction = point.direction_to(projected)
 		var delta: Vector3 = cue.point - reef.diver.position

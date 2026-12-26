@@ -31,6 +31,22 @@ R shows the sonar bearing home. In the caverns, follow Exit to clear the shelf. 
 
 After importing, run `godot --headless --path . --script res://game/scuba/test_scuba_return_boat.gd --fixed-fps 60` to check the swim from the wreck, surfacing, boarding, canceling and the full crossing. Run `test_scuba_presence.gd` as a host and guest with the same arguments as the cargo test below to check that one diver can return while a friend stays at the reef.
 
+## Rescue Pebble
+
+Swim to the green turtle on the right of the first musical ring. Press **E**, controller **X** or **Help Pebble** within 2.55 m. Follow the glint on the orange line to the striped float. Untie the float, the middle knot and the loop by the rear flipper, in that order. The cleared cord disappears. Sonar points to the current objective.
+
+Swim toward Shell Cove with Pebble. If you get ahead, return to the turtle and continue together. Reaching the shells alone leaves the escort open. After arriving together, look for a greeting near the first ring on your next dive.
+
+Each diver saves their own meeting, knots and arrival. Leaving during the escort resumes at the freed turtle on the next dive. Shared mail and personal photos stay separate. The rescue awards no Stars. The [route](../network/browser/reef_turtle.json) supplies interaction positions to both Godot and the browser server. Deploy matching builds. Keep the curved escort lane clear of the first ring and the return boat.
+
+Run these checks from the imported project. The first drives the real swim and input paths with a temporary profile. The account test uses two disposable players and restarts a local server.
+
+```sh
+godot --headless --path . --script res://game/scuba/test_scuba_turtle.gd --fixed-fps 60
+godot --headless --path . --script res://game/network/browser/test_reef_photo_packets.gd
+node game/network/browser/test_preview_accounts.mjs game/network/browser/standalone-runtime
+```
+
 ## Wreck mail recovery
 
 See [the six-phase underwater world plan](UNDERWATER_WORLD.md) for the regions and milestones.

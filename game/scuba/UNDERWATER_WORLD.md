@@ -49,11 +49,11 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 ## 3 · Bring the reef to life
 
 - **Return boat · playable.** Use Sonar to find the striped buoy in Sunbeam Shallows. Hold Up to surface. Swim to the stern ladder and press E, controller X or **Board boat**. Choose **Ride back** for a short crossing to the Dive Shop or **Keep swimming** to stay in the water with your tow. **Dock now** skips the crossing. Friends can keep diving.
-- **Dive controls · implemented.** E has no effect away from the ladder. The Dive Shop button remains a shortcut anywhere. Controller X still returns immediately away from the boat.
-- Start with a turtle tugging at a line in Sunbeam Shallows. Follow the line, loosen the knots and escort it to a safe cove. A rescued turtle greets the player later.
+- **Dive controls · implemented.** E interacts with the boat or turtle rescue and otherwise keeps the dive active. Controller X interacts at those stops and returns to the shop elsewhere. The Dive Shop button remains a shortcut anywhere. Both crossings show the selected diver in their wetsuit.
+- **[Rescue Pebble](REEF_EDITING.md#rescue-pebble) · playable.** Find the turtle beside the first ring in Sunbeam Shallows. Trace the orange line to its float, undo three knots and swim together to Shell Cove. Pebble remembers each diver separately and swims over to say hello on later dives.
 - In Coral Kingdom, herd a separated school by approaching from the side. Give a hermit crab a matching shell. Add a gentle shark patrol at the outer wreck and a whale crossing visible to everyone.
 - Give the Dive Master a rotating list of fish and landmark photos. Preserve old Photo Book IDs. Unlock aquarium inhabitants and salvage decorations at the shop, including for players without a home.
-- Verify that a diver can leave a recovery, help an animal and come back. Check separate accounts, interrupted saves and older profiles before enabling permanent rewards.
+- **Rescue checks · passed on PC.** Cargo and rescue can be interrupted independently. Reload, older profiles, failed writes, personal progress with two divers and separate browser accounts are covered. Repeat those checks before enabling permanent collection rewards.
 
 ## 4 · Open the eastern routes
 
