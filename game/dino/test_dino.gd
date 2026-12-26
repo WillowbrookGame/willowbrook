@@ -142,12 +142,24 @@ func check_trip() -> void:
 	w.player.position = w.park.HUB
 	w._interact()
 	check(w.display.mode=="menu","Camp trailhead")
+	for clip in [w.fx.CAMP,w.fx.JEEP,w.fx.REEL]:
+		check(clip.loop and clip.get_length()>1.,"Imported island loop")
 	w._command("solo")
+	w.fx.mix_island(w.game,.16)
+	check(w.fx.motor.stream==w.fx.JEEP and w.fx.motor.playing,"Jeep starts in countdown")
 	w._command("pause")
+	check(w.fx.quiet and not w.fx.motor.playing and not w.fx.bed.playing,"Pause silences island loops")
+	w._command("sound")
 	var tick: int = w.game.tick
 	w._physics_process(.15)
 	check(w.game.tick==tick,"Solo pause freezes the run")
 	w._command("resume")
+	w.fx.mix_island(w.game,.1)
+	w.fx.creature(0)
+	check(w.fx.quiet and not w.fx.motor.playing and not w.fx.voices.any(func(v):return v.playing),"Mute lasts through resume")
+	w._command("sound")
+	w.fx.mix_island(w.game,.1)
+	check(w.fx.motor.playing and w.fx.bed.playing,"Unmute restarts loops")
 	w._command("menu")
 	w._begin([w._local()],0,98401,false,4)
 	for level in 7:
@@ -172,6 +184,10 @@ func check_trip() -> void:
 		for j in w.game.marks:w._excavate(j)
 		w._command("brush")
 		for cell in w.game.goal:w._excavate(cell)
+		if level==0:
+			check(not w.fx.motor.playing,"Dig site has no engine")
+			for clip in [w.fx.PICK,w.fx.BRUSH]:
+				check(w.fx.voices.any(func(v):return v.stream==clip),"Distinct tool cues")
 		check(w.game.win and w.book.earned==Run.PRIZES[level],"Complete dig %d"%level)
 		if not w.game.win:return
 		if level<6:w._command("push")
@@ -180,10 +196,19 @@ func check_trip() -> void:
 	w._command("tow")
 	check(w.display.stage==0,"Recovery has a separate frontier")
 	w._command("solo")
+	w.fx.mix_island(w.game,.2)
+	check(not w.fx.motor.playing,"Idle winch stays quiet")
+	w._step([8])
+	w.fx.mix_island(w.game,.2)
+	check(w.fx.motor.playing and w.fx.motor.stream==w.fx.REEL,"Reeling starts drum")
+	w._step([16])
+	w.fx.mix_island(w.game,.2)
+	check(not w.fx.motor.playing,"Brake stops drum")
 	for i in 100:
 		if w.game.done:break
 		w._step([8])
 	check(w.display.wreck() and not w.game.win and not w.book.gain,"A wedge ends the run without rewards")
+	check(not w.fx.motor.playing and w.fx.voices.any(func(v):return v.stream==w.fx.THUD),"Wedge cuts motor and plays impact")
 	w._command("retry")
 	w.display.boxes["carriage"] = Rect2(100,280,400,64)
 	for end in [98.,500.,502.]:

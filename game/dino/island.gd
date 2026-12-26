@@ -11,8 +11,7 @@ var _swipes := {}
 var trail := preload("res://game/dino/trail.gd").new()
 var display := preload("res://game/dino/hud.gd").new()
 var book := preload("res://game/dino/journal.gd").new()
-var fx := preload("res://game/airfield/effects.gd").new()
-var engine := AudioStreamPlayer.new()
+var fx := preload("res://game/dino/sound.gd").new()
 var session: Node
 var game: Run
 var _saving := false
@@ -44,9 +43,6 @@ func _build_town(env: Environment,sun: DirectionalLight3D) -> void:
 	add_child(trail)
 	add_child(station)
 	add_child(fx)
-	add_child(engine)
-	engine.stream = fx._hum()
-	engine.volume_db = -24
 
 func _setup_zone_player() -> void:
 	player.world_bounds = Vector2(20,18)
@@ -143,10 +139,8 @@ func _mode(next: String) -> void:
 	display.options.clear()
 	display.paused = false
 	_clock = 0.
-	if next=="run" and display.route!=4:
-		engine.stream_paused = false
-		engine.play()
-	else:engine.stop()
+	fx.enter(game if next=="run" else null)
+	_sync_sound()
 	_reset_input_context()
 	var walk := next=="walk"
 	player.movement_locked = not walk
@@ -232,7 +226,7 @@ func dino_packet(p: Dictionary) -> void:
 		if not p.has("care") and display.mode=="menu":_frontier()
 		park.populate(book)
 		_showcase()
-		if p.has("care"):_cared(int(p.care)/16,book.ok)
+		if p.has("care"):_cared(int(p.care)/16,int(p.care)%16,book.ok)
 		return
 	if not _active:return
 	_packet_at = Time.get_ticks_msec()
@@ -272,15 +266,14 @@ func _step(inputs: Array) -> void:
 	_cmd = inputs
 	var last := game.tag
 	game.step(inputs)
-	if last!=game.tag and game is Field:
-		if game.tag>0:fx.chime(game.points)
-	elif last!=game.tag:
+	fx.step_sound(game,last)
+	if last!=game.tag and not game is Field:
 		trail.effect()
 		var row: Dictionary = game.rows[absi(game.tag)]
 		display.flash = display.t+.68
 		if game.tag>0:
 			if row.kind in Run.WORK:
-				fx.chime(game.combo)
+				if row.kind not in ["photo","nest","mud"]:fx.chime(game.combo)
 				display.feedback = "%d in a row!"%game.combo
 				if row.kind=="photo":display.feedback = Run.SPECIES[row.id]+"   /   "+display.POSES[row.id]
 				if row.kind=="cache":display.feedback = "Supplies collected!"
@@ -318,14 +311,15 @@ func _care(action: int,id: int) -> void:
 		var saved := book.care(action,id)
 		park.populate(book)
 		_showcase()
-		_cared(action,saved)
+		_cared(action,id,saved)
 
-func _cared(action: int,saved: bool) -> void:
+func _cared(action: int,id: int,saved: bool) -> void:
 	display.cracks = 0
 	if not saved:
 		_tell("Could not save. Try again.")
 		return
-	fx.chime(action+2)
+	if action<=2:fx.creature(id,action!=2)
+	else:fx.chime(action+2)
 	fx.confetti(Camp.LEDGE+Vector3.UP*2.)
 	_tell(["Welcome to the island!","Full and happy!","Back with family!","Exhibit updated!","Fresh paint!"][action])
 
@@ -375,17 +369,20 @@ func _physics_process(dt: float) -> void:
 				session.dino_send("drive",cmd)
 		else:_step([cmd])
 
+func _sync_sound() -> void:
+	fx.silence(display.muted or display.paused or _gamepad_blurred or zone_modal or changing)
+
 func _process(dt: float) -> void:
 	super._process(dt)
+	_sync_sound()
+	fx.mix_island(game if display.mode=="run" else null,dt)
 	display.visible = not zone_modal
 	if display.mode=="walk" and display.touch and enter_button.visible:enter_button.text = _interaction_text()
 	if display.mode=="run" and (not display.paused or display.shared):
 		if game is Field:
 			station.present(dt)
-			engine.pitch_scale = .65+.008*game.force
 		else:
 			trail.present(dt,_cmd)
-			engine.pitch_scale = .71+.006*game.v+(.18 if game.air else .0)
 
 
 func _page(delta: int) -> void:
@@ -430,11 +427,11 @@ func _command(action: String) -> void:
 			_care(4,next)
 		"hello":
 			park.subject.mood = 1.
-			fx.chime(id)
+			fx.creature(id)
 		"crack":
 			park.wobble = .42
 			display.cracks += 1
-			fx.chime(display.cracks)
+			fx.cue(fx.PICK,-10.,1.+display.cracks*.11)
 			if display.cracks>=3:_care(0,id)
 		"release":_care(2,id)
 		"pick","brush":display.pick = action=="pick"
@@ -470,10 +467,13 @@ func _command(action: String) -> void:
 				display.stage += 1
 				display.depth += 1
 				_begin([_local()],0,randi_range(1,999999),false,mini(4,game.hp+1))
+		"sound":
+			display.muted = not display.muted
+			_sync_sound()
 		"pause","resume":
 			if not game or game.done:return
 			display.paused = not display.paused
-			engine.stream_paused = display.paused
+			_sync_sound()
 			display.choice = 0
 			display.options.clear()
 			display.boxes.clear()
@@ -492,6 +492,7 @@ func _reset_zone_inputs() -> void:
 
 func _on_window_blur() -> void:
 	super._on_window_blur()
+	fx.silence(true)
 	if display.mode!="run" or display.paused or game.done:return
 	if display.shared:
 		# Browsers may suspend the tab before the next physics tick.

@@ -37,6 +37,7 @@ var seat := 0
 var people := []
 var shared := false
 var paused := false
+var muted := false
 var message := ""
 var choice := 0
 var touch := false
@@ -201,7 +202,8 @@ func _menu(x: float,y: float) -> void:
 	_button("nursery",x+234,y+264,102,"Hatchery",BLUE,41,16)
 	_button("paint",x+14,y+316,156,"Jeep   /   "+PAINT[book.data.paint],BLUE,38,16)
 	_button("walk",x+179,y+316,157,"Explore camp",BLUE,38,16)
-	_button("exit",x+14,y+364,322,"Fly home",SKY,38,16)
+	_button("exit",x+14,y+364,156,"Fly home",SKY,38,16)
+	_button("sound",x+179,y+364,157,"Sound off" if muted else "Sound on",BLUE,38,16)
 
 func _journal(x: float,y: float) -> void:
 	var id := specimen
@@ -368,7 +370,8 @@ func _break_panel() -> void:
 		if route==4:advice = "Pick hits a cross. Brush one tile safely."
 		if route==5:advice = "Slide the winch. Avoid head-on hits!"
 		_txt(advice,middle-160,h*.5-32,16,WHITE,320)
-		_button("resume",middle-152,h*.5-10,304,"Continue",MINT)
+		_button("resume",middle-152,h*.5-10,151,"Continue",MINT)
+		_button("sound",middle+7,h*.5-10,145,"Sound off" if muted else "Sound on",BLUE,44,16)
 		_button("menu",middle-152,h*.5+48,304,"Quit and lose unbanked amber")
 
 func _field_bar(r: Field,info: String) -> float:

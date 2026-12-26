@@ -25,6 +25,7 @@ var soil := []
 var moves := 0
 var marks := []
 var cracked := []
+var used_pick := false
 var anchor := 0
 var target_x := 0
 var wedged := false
@@ -118,6 +119,7 @@ func _dig(seat: int,cmd: int) -> void:
 	var cell := (cmd-1)%32
 	if cell>=goal or cmd>32+goal or not soil[cell]:return
 	var pick := cmd>32
+	used_pick = pick
 	var damaged := false
 	cracked = cross_at(cell) if pick else [cell]
 	for tile in cracked:

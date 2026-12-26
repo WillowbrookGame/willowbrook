@@ -4,6 +4,12 @@ Walk up to the plane at Willowbrook Airfield and pick the Dino Island ticket. Th
 
 The desk offers three independent games. Choose the jeep button to cycle driving routes, Fossil dig to uncover a museum piece or Recovery to pull a stranded vehicle to safety. Choose solo or gather up to four players. Each game starts in Fern Valley and has its own progress and first-clear rewards.
 
+## Island sound
+
+Use **Sound on** or **Sound off** at the expedition desk or on the pause panel. This setting lasts for the island visit and leaves family voice chat alone. Pausing or switching away silences the island. The jeep motor follows speed and the winch ratchet follows the load. In a crew, everyone hears the accepted actions, including another player's shutter, pick, brush and brake.
+
+The ten original clips in `audio/` were made with ElevenLabs Sound Effects v3 and edited locally. The three Ogg Vorbis loops cover the forest, jeep and winch. The seven mono WAV effects cover the shutter, adult call, hatchling, impact, mud, pick and brush. The game varies pitch, timing and volume during play. Jumps reuse the [Willowbrook beach whoosh](../beach_audio/SOURCES.md). All sounds ship in the game and work offline without an ElevenLabs connection.
+
 ## Excavate a fossil
 
 Each numbered square shows how many layers remain. A pick removes one layer from the selected square and each of its four neighbors. A gold tile has only loose sand left, so striking it with a pick damages the fossil. A brush removes a single layer safely. Drag it across several squares to sweep a path. Clear the whole site before you run out of moves or break the specimen.
