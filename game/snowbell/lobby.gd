@@ -8,6 +8,8 @@ var racing := false
 var frame := 0
 var last_seed := 0
 var track := 0
+var cup := false
+var level := 1
 var elapsed := 0.0
 var reply: Callable
 
@@ -18,7 +20,7 @@ func _publish(action: String) -> void:
 	var grid := []
 	for id in seats: grid.append(people[id])
 	for i in seats.size():
-		reply.call(seats[i],{"action":action,"slot":i,"seed":last_seed,"people":grid,"track":track})
+		reply.call(seats[i],{"action":action,"slot":i,"seed":last_seed,"people":grid,"track":track,"cup":cup,"level":level})
 
 func leave(id: int) -> void:
 	if not seats.has(id): return
@@ -42,10 +44,16 @@ func handle(id: int,row: Dictionary,action: String,cmd: int) -> void:
 			if racing or seats.size()>=5:
 				reply.call(id,{"action":"busy"})
 			elif not seats.has(id):
-				if seats.is_empty(): track = cmd if cmd>=0 and cmd<4 else 0
+				# Legacy join codes 0..3 still request a single track.
+				var packed := cmd>=1024 and cmd<1024+81*32 and (cmd&24)!=24
+				if seats.is_empty():
+					track = cmd&3 if packed or (cmd>=0 and cmd<4) else 0
+					cup = packed and bool(cmd&4)
+					level = (cmd>>3)&3 if packed else 1
 				seats.append(id)
 				commands[id] = 10
 				people[id] = {"alias":row.alias,"character":"male-a"}.merged(row.get("appearance",{}),true)
+				people[id].kit = (cmd-1024)>>5 if packed else 0
 				_publish("lobby")
 		"start":
 			if not racing and not seats.is_empty() and seats[0]==id:
@@ -77,7 +85,7 @@ func advance(dt: float) -> void:
 		frame += 1
 		for id in seats.duplicate():
 			if id>0: reply.call(id,packet)
-		if frame>3600:
+		if frame>(14400 if cup else 3600):
 			seats.clear()
 			commands.clear()
 			people.clear()

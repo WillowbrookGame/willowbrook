@@ -532,12 +532,14 @@ static func _rally(m: Dictionary) -> bool:
 		"busy": return true
 		"lobby","start":
 			if not _whole(m.get("track",0),0,3): return false
+			if not m.get("cup",false) is bool or not _whole(m.get("level",1),0,2): return false
 			if not m.get("people") is Array or m.people.size()>5 or not _whole(m.get("slot"),0,m.people.size()-1): return false
 			for p in m.people:
 				if not p is Dictionary or not _text(p.get("alias"),32) or not _text(p.get("character"),16) or not WEAR.valid(p.get("style","-----")): return false
+				if not _whole(p.get("kit",0),0,80): return false
 			return _whole(m.get("seed"),0,2147483647)
 		"step":
-			if not _whole(m.get("frame"),0,3600) or not m.get("inputs") is Array or m.inputs.is_empty() or m.inputs.size()>5: return false
+			if not _whole(m.get("frame"),0,14400) or not m.get("inputs") is Array or m.inputs.is_empty() or m.inputs.size()>5: return false
 			for cmd in m.inputs:
 				if not _whole(cmd,-1,511) or (cmd>=0 and (int(cmd)&31)>20): return false
 			return true

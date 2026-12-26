@@ -4,6 +4,9 @@ extends RefCounted
 const HALF := 7.0
 enum { SNOW, COAST, CANYON, CITY }
 const NAMES := ["Snowbell Rally","Kite Coast","Dino Canyon","Nova City"]
+const SPLIT := [216,393,285,210]
+const SPAN := 96.0
+const SHORTCUT := ["Millpond","Wind rings","Fossil cut","Sky rail"]
 const FEATURES := ["Snowy village","Ocean bridges","Dinosaur pass","Skyway loop"]
 const ROUTE := [
 	Vector3(36, .35, -6), Vector3(37, .4, -44), Vector3(60, 3, -68),
@@ -88,3 +91,27 @@ func frame(m: float) -> Transform3D:
 
 func turn_at(m: float) -> float:
 	return turns[posmod(roundi(m), turns.size())]
+
+# Both lanes use course metres for timing and the same curve for art,
+# collision, pickup presentation and the follow camera.
+func branch_m(m: float) -> float:
+	return fposmod(m,length_m)-SPLIT[id]
+
+func divided(m: float) -> bool:
+	var s := branch_m(m)
+	return s>=0 and s<SPAN
+
+func fork_frame(m: float, right: bool) -> Transform3D:
+	var base := frame(m)
+	if not right: return base
+	var s := branch_m(m)
+	if s<=0 or s>=SPAN: return base
+	var blend := smoothstep(0,34,s)*smoothstep(0,34,SPAN-s)
+	var height: float = [-1.65,1.2,1.6,6.8][id]
+	var result := base.translated_local(Vector3(6.8,height,0)*blend)
+	# Align the wheels with the grade on the way up and back down.
+	var t := minf(s,SPAN-s)/34.0
+	if t<1:
+		var slope := 6.0*t*(1-t)/34.0*(1 if s<SPAN*.5 else -1)
+		result = result.rotated_local(Vector3.RIGHT,atan(slope*height))
+	return result

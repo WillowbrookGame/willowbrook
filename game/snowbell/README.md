@@ -1,17 +1,26 @@
 # Snowbell Rally
 
-At Willowbrook Airfield, choose **Snowbell Island** on the flight board. The sightseeing flight is guided, even without a pilot license. After landing, follow the carpet through the checkered arch. Walk back to the plane to return to the airfield.
+At Willowbrook Airfield, choose **Snowbell Island** on the flight board. The sightseeing flight is guided, even without a pilot license. After landing, follow the carpet through the checkered arch. The three lodges offer a practice lap, a garage and a trophy hall. You can also open each from the race gate. Walk back to the plane to return to the airfield.
+
+## Race day
+
+- **Quick race** runs three laps. **Island Cup** visits all four circuits, starting on the selected course. The top five earn 10, 7, 5, 3 and 1 points. Finishing order in the latest round breaks a tie. A timeout scores zero for that round. You can still earn a Cup medal with points from earlier races.
+- Choose **Cozy** to learn, **Rally** to race for the best line or **Expert** for aggressive opponents. Coco targets gifts, Pepper drifts, Scout looks for slipstreams and Dot seeks ramps.
+- **Practice lap** is one solo lap with no opponents. It cannot award trophies or parts.
+- Switch on **Auto gas** for two-thumb steering and drifting. You can still time your launch during the countdown. On touch, release Gas after the start to reveal the Coast button. Hold Coast to slow down.
+- In a family Cup, the host chooses the first course and difficulty. Each guest keeps their own solo difficulty setting. Racers stay together for all four rounds with seven seconds to check the standings between races. A finisher can follow another human driver and cheer while the others finish. Use the on-screen buttons, Left and E, or D-pad Right and X.
+- The garage records the best laps from finished races. Earn Solar tires for three drift boosts in one race, a Phoenix wing for a sky spin, a Sunset trail for three shortcut entries and an Aurora body for a Cup podium. All parts are cosmetic. Records, unlocks and settings are stored per profile on this device. They do not award Stars.
 
 **Race solo** fills four seats with CPU drivers. For **Race with friends**, connect to the same server, visit the gate and join the grid before the first player starts. One lobby runs at a time. The five grid slots stay fixed during a race. The CPU takes over a departing player's kart. A late arrival can play solo or join the next race.
 
-Choose a track in the garage or on the results screen. The first player to join a multiplayer lobby sets the track for everyone. The choice stays in place if the host leaves before the start.
+Choose a track at the gate or on the quick race results screen. The first player to join a multiplayer lobby sets the track for everyone. The choice stays in place if the host leaves before the start.
 
 | Track | Lap | Look for |
 | --- | ---: | --- |
-| Snowbell Rally | 854 m | Snowy cottages, gold bells and snowballs |
-| Kite Coast | 711 m | Breezy ocean bridges, palm trees and beach balls |
-| Dino Canyon | 982 m | Climbing switchbacks, dinosaurs and rolling boulders |
-| Nova City | 943 m | Neon tunnels and a figure eight with an overpass |
+| Snowbell Rally | 854 m | Drift on the icy millpond beneath the Snowbell Express |
+| Kite Coast | 711 m | Launch through wind rings above the lagoon |
+| Dino Canyon | 982 m | Dodge a rolling boulder under the fossil ribs |
+| Nova City | 943 m | Climb the sky rail or draft through the neon tunnel |
 
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
@@ -19,11 +28,13 @@ Choose a track in the garage or on the results screen. The first player to join 
 | Steer | A / D or arrows | Left stick or D-pad | Left / right arrows |
 | Extra throttle | W or Up | RT or stick up | Gas |
 | Brake | S or Down | LT or stick down | Release Gas for cruising speed |
+| Move through menu choices | Up / down | D-pad up / down | Tap a button |
+| Spin in the air | Tap Space | Tap A | Tap Spin |
 | Charge a drift, then release | Space | A | Drift |
 | Use a power early | E | X | Tap the yellow item button |
 | Leave race | Esc | B | Exit |
 
-The kart rolls automatically. Press the throttle when the countdown shows **1** for a fast start. Follow another kart for a slipstream. Catch the glowing winged parcel to glide. Race three laps with shuffled events, gift rolls and pad positions. Race results are ephemeral and do not award account currency.
+The kart rolls automatically. Hold drift while steering and release when the meter turns mint. For a sky spin, release and press again after taking off. Stay right at the gold arrows for a shortcut. Aim for the gold bell or ring near the end. The left lane has steady boost pads. Press the throttle when the countdown shows **1** for a fast start. Follow another kart for a slipstream. Catch the glowing winged parcel to glide. Race three laps with shuffled events, gift rolls and pad positions. Race results are ephemeral and do not award account currency.
 
 Aim for the middle at the start. The first kart to touch a red present or lightning cube gets a burst of speed and a random power. The box disappears for everyone until the next lap. The same racer never rolls the same power twice in a row. The countdown shows how long you have before it fires on its own. You get five seconds to time a trick and two seconds for the other powers.
 
@@ -42,7 +53,9 @@ Aim for the middle at the start. The first kart to touch a red present or lightn
 
 The island is its own map. The track, kart bodies and decorations use batched vertex colors. The existing Air Mail plane, town bell, player catalog and car pose supply the shared Willowbrook assets. The track uses a 1 m sampled centre line with lateral acceleration, banking and soft barriers.
 
-Online play sends control bits and a shared seed. The browser server or native host owns the roster, countdown and ordered 20 Hz input stream. Each client runs three 60 Hz simulation steps per packet. An interrupted stream returns to the menu instead of predicting a different result. Keep the server and Web export on matching revisions.
+Online play sends control bits and a shared seed. The browser server or native host owns the roster, countdown and ordered 20 Hz input stream. Each client runs three 60 Hz simulation steps per packet. An interrupted stream returns to the menu instead of predicting a different result. A Cup uses the same continuous stream through intermissions. A join command packs the starting course, Cup flag, CPU level and kit. Codes 0–3 still request a quick race. Once all human drivers finish, the simulation resolves remaining CPU positions immediately. Keep the server and Web export on matching revisions.
+
+The Blender 5 source is in [art/snowbell/build.py](../../art/snowbell/build.py). From the project root, run `blender --background --factory-startup --python art/snowbell/build.py` to generate the vertex-painted festival.glb library and a working .blend beside the checkout. Reimport the library in Godot before export.
 
 ## Regression checks
 
@@ -53,4 +66,7 @@ godot --headless --fixed-fps 60 --script res://game/airfield/test_airfield.gd
 godot --headless --fixed-fps 60 --script res://game/snowbell/test_rally.gd
 node game/network/browser/test_snowbell.mjs
 node game/network/browser/test-standalone-runtime.mjs
+godot --headless --fixed-fps 60 --script res://game/snowbell/test_balance.gd -- --full
 ```
+
+The full balance run compares four automated driving strategies over the same 12 seeds on each course. It checks for idle wins on Rally difficulty and compares the drift advantage, finish times and time within 12 metres of a rival. Omit `-- --full` for the two-seed smoke test.
