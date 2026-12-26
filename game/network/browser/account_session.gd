@@ -1148,7 +1148,7 @@ static func flight_profile_scope(id: Variant) -> String:
 	return id if id is String else ""
 
 func account_flight_license(course: String) -> Dictionary:
-	if not admitted or not _flight_licenses.has(course): return {}
+	if (not admitted and _reconnect_attempt < 0) or not _flight_licenses.has(course): return {}
 	return _flight_sync.get(course, _flight_licenses[course]).duplicate()
 
 func _flight_advances(next: Dictionary, old: Dictionary) -> bool:
@@ -1157,7 +1157,10 @@ func _flight_advances(next: Dictionary, old: Dictionary) -> bool:
 	return a > b or (a == b and next.get("licensed", false) == true and old.get("licensed", false) != true)
 
 func queue_flight_license(scope: String, course: String, passed: int, licensed: bool) -> bool:
-	if not admitted or skyhill_progress_scope.is_empty() or scope != "account:" + skyhill_progress_scope:
+	# Academy can finish a flight while the session is reconnecting. Keep the
+	# result with this pilot and wait for the next authenticated welcome.
+	if not admitted and _reconnect_attempt < 0: return false
+	if skyhill_progress_scope.is_empty() or scope != "account:" + skyhill_progress_scope:
 		return false
 	if not FLIGHT_COURSES.has(course) or not _flight_licenses.has(course):
 		return false
@@ -1168,8 +1171,9 @@ func queue_flight_license(scope: String, course: String, passed: int, licensed: 
 	if course == "jetpack" and not account_flight_license("skyhill").get("licensed", false):
 		return false
 	_flight_sync[course] = next
-	_send_flight_license(course)
-	_flight_sync_at = Time.get_ticks_msec() + 1500
+	if admitted:
+		_send_flight_license(course)
+		_flight_sync_at = Time.get_ticks_msec() + 1500
 	return true
 
 func _queue_saved_flight_licenses() -> void:

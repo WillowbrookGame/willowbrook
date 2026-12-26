@@ -2,6 +2,8 @@ extends RefCounted
 ## Signed-in browser courses use the account session. Native play uses local files.
 const LESSONS := ["Bullseye Landing", "Meadow Rings", "Ridge Rings"]
 const COMPLETE := 3
+const PRACTICE_KEY := &"skyhill_practice"
+enum Storage { NATIVE, ACCOUNT, PRACTICE }
 var passed := 0
 var licensed := false
 var _path: String
@@ -9,7 +11,8 @@ var _complete: int
 var _section: String
 var _account: Node
 var _scope: String
-var _account_only: bool
+var _storage: Storage
+var _practice: Dictionary
 
 static func player_scope(tree: SceneTree, use_browser_profile: bool) -> String:
 	var scope := "local"
@@ -22,31 +25,44 @@ static func player_scope(tree: SceneTree, use_browser_profile: bool) -> String:
 	return scope
 
 static func for_player(tree: SceneTree, browser_profile: bool, course := "skyhill", count := COMPLETE) -> RefCounted:
-	var online := browser_profile or OS.has_feature("web")
-	var scope := player_scope(tree, online)
-	var record := new(scope, "", course, count, online)
+	# Only the standalone web playtest requests a non-account course on web.
+	# A failed login in Town must never switch an account course to practice.
+	if not browser_profile:
+		if OS.has_feature("web"): return for_practice(tree, course, count)
+		return new("local", "", course, count)
+	var scope := player_scope(tree, true)
+	var record := new(scope, "", course, count, Storage.ACCOUNT)
 	if scope != "local":
 		var account := tree.root.get_node_or_null("WillowbrookBrowserSession")
 		if account != null and account.has_method("account_flight_license"):
 			record._account = account
 			var saved: Dictionary = account.account_flight_license(course)
-			record._merge_account(saved)
+			record._load_record(saved)
 	return record
 
-func _merge_account(saved: Dictionary) -> void:
+static func for_practice(tree: SceneTree, course: String, count: int) -> RefCounted:
+	# This dictionary lasts only for the current run, including cable car trips.
+	# Preview shortcuts modify the scene's copy and never grant a real license.
+	if not tree.has_meta(PRACTICE_KEY): tree.set_meta(PRACTICE_KEY, {})
+	var record := new("practice", "", course, count, Storage.PRACTICE)
+	record._practice = tree.get_meta(PRACTICE_KEY)
+	record._load_record(record._practice.get(course, {}))
+	return record
+
+func _load_record(saved: Dictionary) -> void:
 	var count := int(saved.get("passed", 0))
 	var award: bool = saved.get("licensed", false) == true
 	if count < 0 or count > _complete or (award and count != _complete):
 		return
-	passed = maxi(passed, count)
-	licensed = licensed or award
+	passed = count
+	licensed = award
 
-func _init(scope: String, save_path := "", course := "skyhill", count := COMPLETE, account_only := false) -> void:
+func _init(scope: String, save_path := "", course := "skyhill", count := COMPLETE, storage := Storage.NATIVE) -> void:
 	_scope = scope
 	_complete = count
 	_section = course
-	_account_only = account_only
-	if _account_only:
+	_storage = storage
+	if _storage != Storage.NATIVE:
 		return
 	_path = save_path if not save_path.is_empty() else "user://%s-%s.cfg" % [course, scope.sha256_text()]
 	for path in [_path, _path + ".bak"]:
@@ -72,12 +88,19 @@ func award_license() -> bool:
 	return not licensed and passed == _complete and _commit(passed, true)
 
 func _commit(count: int, award: bool) -> bool:
-	if _account_only or OS.has_feature("web"):
-		if not is_instance_valid(_account) or not _account.queue_flight_license(_scope, _section, count, award):
-			return false
-		passed = count
-		licensed = award
-		return true
+	match _storage:
+		Storage.PRACTICE:
+			_practice[_section] = {"passed":count, "licensed":award}
+		Storage.ACCOUNT:
+			if not is_instance_valid(_account) or not _account.queue_flight_license(_scope, _section, count, award):
+				return false
+		Storage.NATIVE:
+			if OS.has_feature("web") or not _save_file(count, award): return false
+	passed = count
+	licensed = award
+	return true
+
+func _save_file(count: int, award: bool) -> bool:
 	var cfg := ConfigFile.new()
 	cfg.set_value(_section, "passed", count)
 	cfg.set_value(_section, "licensed", award)
@@ -94,8 +117,4 @@ func _commit(count: int, award: bool) -> bool:
 		has_good = old is int and old >= 0 and old <= _complete and old_award is bool and (not old_award or old == _complete)
 	if has_good and DirAccess.copy_absolute(path, backup) != OK:
 		return false
-	if DirAccess.rename_absolute(temp, path) != OK:
-		return false
-	passed = count
-	licensed = award
-	return true
+	return DirAccess.rename_absolute(temp, path) == OK

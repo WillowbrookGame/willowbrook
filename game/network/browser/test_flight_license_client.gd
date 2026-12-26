@@ -55,9 +55,14 @@ func _run() -> void:
 	if not check(academy.passed == 2 and academy.record_pass(2), "resume remote academy lessons"): return
 	if not check(account._flight_sync.jetpack == {"passed":3,"licensed":false}, "new lesson queued"): return
 	if not check(LICENSE.for_player(self, true, "jetpack", 6).passed == 3, "resume an unconfirmed lesson"): return
+	account.admitted = false
+	account._reconnect_attempt = 0
 	for n in range(3,6):
 		if not check(academy.record_pass(n), "save remaining Jetpack lessons"): return
-	if not check(academy.award_license(), "award immediately after final lesson"): return
+	if not check(academy.award_license(), "graduate during a reconnect"): return
+	if not check(account._flight_sync.jetpack.licensed, "retain pending graduation until reauthenticated"): return
+	account._reconnect_attempt = -1
+	account.admitted = true
 	var path := "user://jetpack-%s.cfg" % "account:fresh-fixture".sha256_text()
 	if not check(not FileAccess.file_exists(path), "no browser course file written"): return
 	receipt.flightLicenses.jetpack = {"passed":6,"licensed":false}
@@ -74,6 +79,17 @@ func _run() -> void:
 	if not check(account._flight_sync.is_empty() and LICENSE.for_player(self, true, "jetpack", 6).licensed, "graduation confirmed"): return
 	if not check(not LICENSE.for_player(self, false).licensed, "standalone local-only progress stays separate"): return
 
+	var training := LICENSE.for_practice(self, "skyhill", 3)
+	if not check(training.passed == 0, "offline practice does not inherit the signed-in license"): return
+	for n in 3:
+		if not check(training.record_pass(n), "practice lesson"): return
+	if not check(training.award_license() and LICENSE.for_practice(self, "skyhill", 3).licensed, "cable car keeps practice progress"): return
+	var demo := LICENSE.for_practice(self, "jetpack", 6)
+	demo.passed = 6
+	demo.licensed = true
+	if not check(LICENSE.for_practice(self, "jetpack", 6).passed == 0, "deep-link replay does not change practice lessons"): return
+	remove_meta(LICENSE.PRACTICE_KEY)
+	if not check(LICENSE.for_practice(self, "skyhill", 3).passed == 0 and account._flight_sync.is_empty(), "practice cannot persist or sync"): return
 	account.skyhill_progress_scope = "different-fixture"
 	account._flight_licenses.jetpack = {"passed":0,"licensed":false}
 	var accepted: bool = browser_pilot._account.queue_flight_license("account:fresh-fixture", "jetpack", 6, true)
