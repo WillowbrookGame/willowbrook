@@ -5,6 +5,29 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {startLocalServer} from './server.mjs';
+import {createRally} from './snowbell.mjs';
+
+// Drive the actual lobby clock without waiting twelve minutes for a timeout.
+function checkCupClock() {
+  let packet;
+  const host={zone:'snowbell'}, guest={zone:'snowbell'};
+  const room=createRally({present:()=>true,describe:()=>({alias:'Racer', character:'male-a'}),
+    send:(_,p)=>{packet=p;}});
+  room.handle(host,{action:'join',cmd:1024+4+2});
+  room.handle(guest,{action:'join',cmd:1024+32*81});
+  assert.equal(packet.people[1].kit,0);
+  room.handle(host,{action:'start'});
+  room.leave(host);
+  for(let i=0;i<=14400;i++) room.tick(i*50);
+  assert.equal(packet.frame,14400);
+  assert.deepEqual(packet.inputs,[-1,10]);
+  room.handle(guest,{action:'join',cmd:1024+24+4});
+  assert.equal(packet.action,'lobby');
+  assert.equal(packet.cup,false);
+  assert.equal(packet.level,1);
+  assert.equal(packet.slot,0);
+}
+checkCupClock();
 
 const {WebSocket}=createRequire(import.meta.url)('./standalone-runtime/vendor/ws');
 const accountsDir=await mkdtemp(join(tmpdir(),'snowbell-disposable-'));
@@ -71,6 +94,18 @@ try {
   await new Promise(done=>setTimeout(done,120));
   c.command('join',55);
   assert.equal((await c.read(m=>m.action==='lobby'&&m.people.length===1)).track,0);
+  c.command('leave');
+  c.command('join',1024 + 32*80 + 16 + 4 + 2);
+  const cup=await c.read(m=>m.action==='lobby' && m.cup);
+  assert.equal(cup.track,2);
+  assert.equal(cup.level,2);
+  assert.equal(cup.people[0].kit,80);
+  a.command('join',1024);
+  await a.read(m=>m.action==='lobby' && m.cup && m.people.length===2);
+  c.command('start');
+  const family=await a.read(m=>m.action==='start' && m.cup);
+  assert.equal(family.level,2);
+  assert.equal(family.people[1].kit,0);
   console.log('PASS Snowbell account lobby, shared race frames, seat handoff and rematch');
 } finally {
   await server.close();

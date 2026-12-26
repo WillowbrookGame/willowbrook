@@ -1,4 +1,5 @@
 extends Node3D
+const Festival := preload("res://game/snowbell/festival.gd")
 const P := preload("res://game/snowbell/shapes.gd")
 const Course := preload("res://game/snowbell/course.gd")
 const Race := preload("res://game/snowbell/race.gd")
@@ -13,6 +14,20 @@ const BERRY := Color("#da2360")
 const CREAM := Color("#fff6de")
 const RUN := Vector3(0,0,12)
 const GATE := Vector3(17,0,-3)
+const SHOP := Vector3(16,0,-13)
+const SCHOOL := Vector3(16,0,14)
+const CUPS := Vector3(-15,0,1)
+const PODIUM := Vector3(-15,0,14)
+const STEPS := [Vector3(0,1.36,0),Vector3(-2.55,.87,0),Vector3(2.55,.55,0)]
+var fans: Array[Node3D] = []
+var train: Node3D
+var airship: Node3D
+var rail := Transform3D.IDENTITY
+var clock := 0.0
+var sky_id := 0
+var light_phase := -1
+var gondolas: Array[Node3D] = []
+var trophies: Array[Node3D] = []
 const SKY := [Color("#26aef9"),Color("#777bf2"),Color("#124578")]
 const HAZE := [Color("#c5f6ff"),Color("#ffb691"),Color("#6ee6dd")]
 var course: Course
@@ -66,11 +81,17 @@ func set_track(track: Course) -> void:
 	if not terminal.visible:
 		scenery.skyline(m,course.id)
 		_flush("Horizon")
+	fans.clear()
+	train = null
 	_circuit()
+	_festival()
 	tokens.clear()
 	_prizes()
 
 func atmosphere(i: int) -> void:
+	sky_id = i
+	light_phase = -1
+	if Festival.enamel: Festival.enamel.set_shader_parameter("twilight",[0.0,.26,.66][i] if course.id!=Course.CITY else .56)
 	env.background_mode = Environment.BG_SKY
 	var top: Color = SKY[i] if course.id==Course.SNOW else Scenery.SKY[course.id][i]
 	var horizon: Color = HAZE[i] if course.id==Course.SNOW else Scenery.HAZE[course.id][i]
@@ -118,7 +139,7 @@ func _harbor() -> void:
 	m.cone(Vector3(0,-1.1,0),.34,66,65,P.SNOW,24)
 	# Keep the snow below banked asphalt. Only the runway and the level
 	# pedestrian apron need to be flush with the walking collision.
-	m.box(Vector3(0,-.42,0),Vector3(50,.81,70),P.SNOW)
+	m.box(Vector3(0,-.42,0),Vector3(50,.81,70),Color("#edf6ff"))
 	m.box(Vector3(0,-.42,0),Vector3(22,.81,99),P.SNOW)
 	for i in 28:
 		var at := Vector3.FORWARD.rotated(Vector3.UP,i*TAU/28)*rng.randf_range(110,170)
@@ -174,6 +195,19 @@ func _floor_block(p: Vector3,s: Vector3) -> void:
 	body.position = p
 	add_child(body)
 
+func _round_block(base: Vector3, radius: float, height: float) -> void:
+	# Keep the walking camera outside the skirt of the tree as well as the
+	# trunk. A round footprint still lets a child slide around the branches.
+	var body := StaticBody3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = height
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
+	body.position = base+Vector3.UP*.5*height
+	add_child(body)
+
 func _label(p: Vector3, title: String, scale_m: float, yaw:=0.0) -> Label3D:
 	var l := Label3D.new()
 	l.text = title
@@ -204,7 +238,29 @@ func _airport() -> void:
 	# A red carpet leads off the runway and through the checkered gate.
 	var line := (GATE-Vector3(4,0,10)).normalized()
 	m.xf = Transform3D(Basis.looking_at(line),GATE)
-	m.box(Vector3(0,.012,6.7),Vector3(4.9,.026,18),P.RED)
+	m.box(Vector3(0,.025,6.7),Vector3(4.9,.026,18),P.RED)
+	for j in 17:
+		m.box(Vector3(0,.042,j-1.3),Vector3(3.92,.004,.08),BERRY)
+	for side in [-1,1]:
+		for j in range(0,16,4):
+			var post := Vector3(2.52*side,0,j+.58)
+			if j==4: continue
+			m.cone(post,1.03,.091,.069,EDGE,8)
+			m.cone(post,.22,.21,.13,P.GOLD,8)
+			m.ball(post+Vector3.UP*1.04,Vector3.ONE*.16,P.GOLD,8)
+			m.box(post+Vector3.UP*1.31,Vector3(.25,.36,.25),Color("#fff79b"))
+			m.cone(post+Vector3.UP*1.49,.21,.27,.02,P.RED,8)
+		m.box(Vector3(side*2.68,4.74,0),Vector3(.91,.27,1.11),P.GOLD)
+		m.cone(Vector3(side*2.68,4.86,0),1.02,.71,.02,BERRY)
+		m.ball(Vector3(side*2.68,5.94,0),Vector3.ONE*.18,P.GOLD)
+		for j in 8:
+			m.ball(Vector3(side*(.19+.36*j),3.17,.32),Vector3.ONE*.113,[P.GOLD,P.MINT,CREAM][j%3],6)
+			var t := Vector3(side*(3.21+.82*j),4.72-.56*sin(j*PI/8),0)
+			m.bar(t,t+Vector3(side*.82,-.56*(sin((j+1)*PI/8)-sin(j*PI/8)),0),.042,P.INK)
+			m.tri(t,t+Vector3(side*.59,0,0),t+Vector3(side*.28,-.72,0),[P.GOLD,P.MINT,P.RED][j%3])
+		m.bar(Vector3(side*9.77,0,0),Vector3(side*9.77,4.83,0),.13,EDGE)
+		m.ball(Vector3(side*9.77,4.91,0),Vector3.ONE*.21,P.GOLD)
+
 	for i in range(2,15,3):
 		_chevron(Vector3(0,.043,i),P.GOLD,.8)
 	for side: int in [-1,1]:
@@ -227,18 +283,69 @@ func _airport() -> void:
 	for i in range(0,14,2):
 		_pine(Vector3(-5.3,0,i),rng.randf_range(3,5.6))
 	m.xf = Transform3D.IDENTITY
-	_cottage(Vector3(-16,0,-7),.82)
-	_floor_block(Vector3(-16,2,-7),Vector3(7,4,5))
+	# Doors are on the walking plane. Keep the approach clear of the runway.
+	for i in 3:
+		var yaw := PI if i==1 else 0.0
+		var door: Vector3 = [SHOP,SCHOOL,CUPS][i]
+		var front := Vector3.BACK.rotated(Vector3.UP,yaw)
+		var base := door-front*4.3
+		Festival.put(terminal,["Workshop","School","Clock"][i],base,yaw)
+		_floor_block(base+Vector3.UP*2,Vector3(7.96,4,5.52))
+		var signboard := _label(base+front*3.18+Vector3.UP*3.74,["MY GARAGE","PRACTICE","TROPHY HALL"][i],.61,yaw)
+		signboard.modulate = P.GOLD
+		# A cool pool of shade seats each chalet in the packed snow.
+		m.cone(base+Vector3.DOWN*.021,.025,5.1,5.1,Color("#bfdff6"),18)
+		m.box(door+front*1.1+Vector3.UP*.018,Vector3(3.9,.028,5.32),[P.MINT,BERRY,BLUE][i])
+		for side in [-1,1]:
+			var pos: Vector3 = base+Vector3.RIGHT*side*5.45
+			Festival.put(terminal,"Spruce",pos,0,.85)
+			_round_block(pos,1.94,4.6)
+			m.box(door+front*1.1+Vector3(side*1.87,.046,0),Vector3(.13,.025,5.3),P.GOLD)
+	for i in 3:
+		var pos: Vector3 = PODIUM+STEPS[i]
+		var h := pos.y
+		m.box(pos-Vector3.UP*h*.5,Vector3(2.5,h,2.85),[P.GOLD,P.ICE,Color("#ff9060")][i])
+		_floor_block(pos-Vector3.UP*h*.5,Vector3(2.5,h,2.85))
+		_label(pos+Vector3(0,-h*.5,1.47),str(i+1),minf(.62,h*.78))
+		trophies.append(Festival.put(terminal,"Trophy",pos,0,.72))
+	for side in [-1,1]:
+		var pos: Vector3 = PODIUM+Vector3(side*6.36,0,-2.55)
+		Festival.put(terminal,"Spruce",pos,0,1.13)
+		_round_block(pos,2.57,5.8)
+		m.bar(pos,pos+Vector3(0,5.5,1.55),.15,P.GOLD)
+	m.box(PODIUM+Vector3(0,5.33,-1),Vector3(12.94,1.2,.36),P.INK)
+	_label(PODIUM+Vector3(0,5.33,-.76),"ISLAND CUP",.86).modulate = P.GOLD
+	Festival.put(terminal,"Fans",PODIUM+Vector3(0,0,-3.4))
+	_floor_block(PODIUM+Vector3(0,1,-4.4),Vector3(9,2,2.86))
 	_snowman(Vector3(10,0,-6),1.38)
-	for j in 10:
-		_pine(Vector3(-15-rng.randf()*5,0,6+j*3),rng.randf_range(4,9))
+	_round_block(Vector3(10,0,-6),2.08,5.8)
+	for j in 7:
+		_pine(Vector3(-22.9,0,-30+j*9),rng.randf_range(4,9))
+	# Scenic chairlift between the mountain and the village, well above
+	# the runway. Cabin returns along the other side of the same cable.
+	for side in [-1,1]:
+		m.bar(Vector3(-58,26,-42+side*1.6),Vector3(54,24,-42+side*1.6),.137,EDGE)
+		m.bar(Vector3(56*side,-3,-42),Vector3(56*side,25-side,-42),.91,EDGE)
+		m.box(Vector3(56*side,25-side,-42),Vector3(4.6,.43,4.6),P.GOLD)
 	_flush("Snowbell Field")
+	for j in 6:
+		m.bar(Vector3.ZERO,Vector3.DOWN*1.65,.12,P.INK)
+		m.box(Vector3.DOWN*2.99,Vector3(3.08,2.47,2.32),[BERRY,BLUE,P.GOLD][j%3])
+		m.box(Vector3.DOWN*2.61,Vector3(3.12,1.24,2.34),EDGE)
+		m.box(Vector3.DOWN*1.69,Vector3(3.29,.27,2.47),P.SNOW)
+		for side in [-1,1]:
+			for x in [-1,0,1]:
+				m.box(Vector3(x, -2.58, 1.19*side),Vector3(.79,.93,.06),P.ICE)
+		gondolas.append(m.put(terminal,"Cable car"))
+		m = P.new()
 
 func _chevron(p: Vector3, c: Color, s: float) -> void:
 	for side: int in [-1,1]:
 		m.box(p+Vector3(.64*side,0,0)*s,Vector3(1.62,.016,.36)*s,c,Basis(Vector3.UP,-.55*side))
 
 func _pine(p: Vector3,h: float) -> void:
+	if landscape==terminal and absf(p.x)<26 and absf(p.z)<36:
+		_round_block(m.xf*p,h*.283,h*.79)
 	m.cone(p,h*.34,h*.055,h*.044,Color("#84414e"),6)
 	for i in 3:
 		var base := p+Vector3.UP*h*(.16+.21*i)
@@ -303,7 +410,11 @@ func _circuit() -> void:
 				bridge = true
 				tunnel = (progress>.11 and progress<.20) or (progress>.46 and progress<.55)
 		var stripe: Color = rim if (i/3)%2 else P.SNOW
-		_strip(a,b,-7.6,0,7.6,0,road)
+		if course.divided(i):
+			_split(i,a,b,road,light,wall)
+			if i%60==57: _flush("Fork",193)
+			continue
+		_paving(a,b,road,i,bridge or tunnel)
 		for side: int in [-1,1]:
 			_strip(a,b,side*6.28,.008,side*6.45,.008,CREAM)
 			_strip(a,b,side*6.67,.018,side*7.64,.08,stripe)
@@ -329,6 +440,9 @@ func _circuit() -> void:
 				m.quad(left,right,end*right,end*left,EDGE if k%2 else wall)
 		elif i%9==0:
 			for side: int in [-1,1]:
+				# The inside shoulder of the starting straight borders the
+				# walkable apron. Its own lodges and trees fill that space.
+				if winter and side<0 and a.origin.x>25 and absf(a.origin.z)<41: continue
 				var point := Vector3(10.6*side,-.62,0)
 				if not winter:
 					scenery.roadside(m,id,i,side,bridge)
@@ -336,7 +450,13 @@ func _circuit() -> void:
 					m.bar(Vector3(7.68*side,.68,0),Vector3(7.68*side,3.8,0),.18,EDGE)
 					m.ball(Vector3(7.68*side,3.75,0),Vector3.ONE*.49,P.GOLD,6)
 				elif i%54==0 and (side==1 or progress>.08 and progress<.93):
-					_cottage(point+Vector3.RIGHT*side*2,-side*1.23)
+					var lodge := Festival.put(landscape,"Workshop" if i%108 else "Clock")
+					lodge.transform = a*Transform3D(Basis(Vector3.UP,-side*PI*.5),Vector3(12.4*side,-.59,0))
+					lodge.visibility_range_end = 131
+				elif i%27==0:
+					var fir := Festival.put(landscape,"Spruce")
+					fir.transform = a.translated_local(Vector3(11.5*side,-.6,0))
+					fir.visibility_range_end = 119
 				elif i%45==0:
 					_snowman(point,1.35)
 				elif i%36==0:
@@ -449,7 +569,7 @@ func show_gates(race: Race,d: Race.Driver) -> void:
 		if trap.m<d.meters-5 or trap.m>d.meters+104: continue
 		var blob := pickups[n]
 		blob.mesh = sticky
-		blob.transform = course.frame(trap.m).translated_local(Vector3.RIGHT*trap.x)
+		blob.transform = course.fork_frame(trap.m,trap.x>0).translated_local(Vector3.RIGHT*trap.x)
 		blob.show()
 		n += 1
 	var distance: float = race.delivery.m-d.meters
@@ -458,7 +578,7 @@ func show_gates(race: Race,d: Race.Driver) -> void:
 		# The pilot crosses the road on final approach, lets go above the
 		# chosen lane and banks up over the sea as the gift drops.
 		var across := (distance-60)*.47
-		var drop := course.frame(race.delivery.m)
+		var drop := course.fork_frame(race.delivery.m,race.delivery.x>0)
 		var at := Vector3(race.delivery.x+across,5.9+across*across*.022,0)
 		var tilt := Basis(Vector3.UP,-PI*.5)*Basis(Vector3.BACK,-.33)
 		courier.transform = drop*Transform3D(tilt,at)
@@ -467,7 +587,7 @@ func show_gates(race: Race,d: Race.Driver) -> void:
 		var g := race.gates[i]
 		if g.m>d.meters+142 or g.m>=course.length_m*Race.LAPS or n>=pickups.size(): break
 		if g.claimed_by>=0: continue
-		var ref := course.frame(g.m)
+		var ref := course.fork_frame(g.m,g.x>0)
 		var kind: int = g.kind
 		var x := race.gate_lane(g)
 		var node := pickups[n]
@@ -486,3 +606,139 @@ func show_gates(race: Race,d: Race.Driver) -> void:
 			node.rotate_object_local(Vector3.BACK,.13*sin(time*5))
 		n += 1
 	for i in range(n,pickups.size()): pickups[i].hide()
+
+func _paving(a: Transform3D,b: Transform3D,tint: Color,i: int,covered: bool) -> void:
+	# Bake a soft edge, tire bands and occasional overhead shadows into the road.
+	for side in [-1,1]:
+		var shade := .14 if covered else 0.0
+		var cuts := [0.0,2.8,3.3,4.65,5.07,6.2,7.65]
+		var bands := [.0,.023,.079,.041,.093,.12,.39]
+		for j in 6:
+			var l: Vector3 = Vector3.RIGHT*side*float(cuts[j])
+			var r: Vector3 = Vector3.RIGHT*side*float(cuts[j+1])
+			var x := float(bands[j])+shade
+			var y := float(bands[j+1])+shade
+			var a_l := tint.darkened(x+.036*sin(i*.247))
+			var a_r := tint.darkened(y+.036*sin(i*.247))
+			m.quad(a*l,b*l,b*r,a*r,a_l,a_r)
+
+func _split(i: int, a: Transform3D,b: Transform3D,road: Color,light: Color,wall: Color) -> void:
+	var s: int = i-Course.SPLIT[course.id]
+	var x := course.fork_frame(i,true)
+	var y := course.fork_frame(i+3,true)
+	var fast: Color = [Color("#75dff1"),Color("#bd763f"),Color("#a4503f"),Color("#5546d2")][course.id]
+	_strip(a,b,-7.65,0,0,0,road)
+	_strip(x,y,0,0,7.65,0,fast if s%6 else fast.lightened(.076))
+	for side in [-1,1]:
+		var u := x if side==1 else a
+		var v := y if side==1 else b
+		for edge in [0.0,7.62]:
+			_strip(u,v,side*edge,-.72,side*edge,.53,wall)
+			_strip(u,v,side*(edge-.09),.53,side*(edge+.09),.53,light if s%6 else P.SNOW)
+			_strip(u,v,side*(edge+.19),.02,side*(edge+.34),.02,P.GOLD)
+	if s%12==0:
+		m.xf = x
+		_chevron(Vector3(3.85,.052,0),P.SNOW,.83)
+		m.xf = Transform3D.IDENTITY
+	match course.id:
+		Course.SNOW:
+			if s%9==0:
+				m.xf = x
+				for side in [-1,1]:
+					m.cone(Vector3(3.8+side*4.21,.08,0),2.17,.35,0,P.ICE,6)
+		Course.COAST:
+			_strip(x,y,0,.024,7.59,.024,fast.lightened(.09) if s%6 else fast)
+			if s in [27,42,57]:
+				m.xf = x
+				m.hoop(Vector3(3.8,3.66,0),3.56,.146,P.GOLD,18)
+				m.hoop(Vector3(3.8,3.66,0),3.82,.09,P.SNOW,18)
+				for k in [-1,1]:
+					m.bar(Vector3(3.8+k*3.68,0,0),Vector3(3.8+k*3.68,6,0),.126,BERRY)
+		Course.CANYON:
+			if s%9==0:
+				m.xf = x
+				for side in [-1,1]:
+					var last := Vector3(3.8+4.2*side,-.62,0)
+					for k in 5:
+						var next := last+Vector3(side*cos(.8+k*.55)*1.45,2.08-.32*k,.04)
+						m.bar(last,next,.78-.082*k,CREAM)
+						last = next
+		Course.CITY:
+			_strip(a,b,-7.62,8.18,0,8.18,wall)
+			if s%9==0:
+				m.xf = a
+				for side in [0,-1]:
+					m.bar(Vector3(side*7.62,0,0),Vector3(side*7.62,8.21,0),.23,light)
+				m.box(Vector3(-3.81,8.06,0),Vector3(7.62,.25,.27),BERRY)
+	m.xf = Transform3D.IDENTITY
+
+func _festival() -> void:
+	var start: float = Course.SPLIT[course.id]
+	m.xf = course.frame(start-15)
+	m.box(Vector3(3.92,7.78,0),Vector3(7.68,1.58,.47),P.INK)
+	m.bar(Vector3(7.65,0,0),Vector3(7.65,8.67,0),.32,P.GOLD)
+	_label(m.xf*Vector3(3.92,7.77,.28),Course.SHORTCUT[course.id].to_upper(),.85,m.xf.basis.get_euler().y).modulate=P.GOLD
+	for k in 4:
+		m.xf = course.frame(start-6-k*6)
+		_chevron(Vector3(3.66,.045,0),P.GOLD,1.16)
+	if course.id in [Course.SNOW,Course.CITY]:
+		train = Festival.put(landscape,"Express")
+		rail = course.frame(start+46).rotated_local(Vector3.UP,PI*.5)
+		rail = rail.translated_local(Vector3.UP*(10.6 if course.id==Course.SNOW else 17.5))
+		m.xf = rail
+		m.box(Vector3(0,-.59,0),Vector3(4.34,1.14,96),EDGE)
+		for side in [-1,1]:
+			m.box(Vector3(side*1.18,0,0),Vector3(.22,.18,96),P.GOLD)
+			for j in [22,40]:
+				m.box(Vector3(0,-14,side*j),Vector3(3.1,26.94,3.1),BLUE)
+		for j in range(-45,46,3):
+			m.box(Vector3(0,-.48,j),Vector3(4.47,.26,1.54),P.MINT if j%2 else P.RED)
+	for side in [-1,1]:
+		var stand := Festival.put(landscape,"Fans")
+		stand.transform = course.frame(18).translated_local(Vector3(side*9.4,-.22,0)).rotated_local(Vector3.UP,-side*PI*.5)
+		stand.visibility_range_end = 86
+		fans.append(stand)
+		m.xf = course.frame(18)
+		m.box(Vector3(side*10.35,-.62,0),Vector3(4.45,.85,10),EDGE)
+	airship = Festival.put(landscape,"Blimp",Vector3.ZERO,0,1.64)
+	m.xf = Transform3D.IDENTITY
+	_flush("Festival",185)
+	animate(0)
+
+func animate(delta: float) -> void:
+	clock += delta
+	clouds.rotation.y += delta*.018
+	if terminal.visible:
+		for j in gondolas.size():
+			var t := fposmod(clock*.034+j/3.0,2)
+			var x := 112.0*(1-absf(t-1)) - 56
+			gondolas[j].position = Vector3(x,25-x/56,-42+(1.6 if t<1 else -1.6))
+			gondolas[j].rotation.z = .06*sin(clock*1.4+j)
+	airship.position = Vector3(65,36+3*sin(clock*.46),0).rotated(Vector3.UP,clock*.096)
+	airship.rotation.y = clock*.096
+	if train: train.transform = rail.translated_local(Vector3(0,.09,44-fposmod(clock*15+34,88)))
+	for i in fans.size():
+		fans[i].scale.y = 1+.043*sin(clock*9+i)
+	for i in trophies.size(): trophies[i].rotation.y = .32*sin(clock*1.3+i)
+
+func weather(meters: float) -> void:
+	# Quantise slow lighting changes so the sky is not regenerated per frame.
+	var phase := clampi(floori((meters/course.length_m-.45)*16),0,32)
+	if light_phase==phase: return
+	light_phase = phase
+	var index := (sky_id+phase/16)%3
+	var next := (index+1)%3
+	var mix_t := smoothstep(.05,.94,(phase%16)/16.0)
+	var tops: Array = SKY if course.id==Course.SNOW else Scenery.SKY[course.id]
+	var rims: Array = HAZE if course.id==Course.SNOW else Scenery.HAZE[course.id]
+	var top: Color = tops[index].lerp(tops[next],mix_t)
+	var haze: Color = rims[index].lerp(rims[next],mix_t)
+	sky_colors.sky_top_color = top
+	sky_colors.sky_horizon_color = haze
+	sky_colors.ground_bottom_color = top
+	sky_colors.ground_horizon_color = haze
+	env.fog_light_color = haze
+	var light := [0.0,.26,.66]
+	var dark := lerpf(light[index],light[next],mix_t)
+	Festival.enamel.set_shader_parameter("twilight",dark if course.id!=Course.CITY else .56)
+	env.fog_depth_end = lerpf(275,213,dark)
