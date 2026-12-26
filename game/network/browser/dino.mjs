@@ -2,7 +2,7 @@ import {randomInt} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {Drive,prizes,mult} from './dino_run.mjs';
 
-import {Field,DIG,TOW} from './dino_field.mjs';
+import {Field,DIG,TOW,MAX_COMMAND} from './dino_field.mjs';
 const track=m=>m===DIG?'bones':m===TOW?'tows':'cleared';
 const day=()=>Math.floor(Date.now()/86400000);
 function book(profile){
@@ -110,7 +110,7 @@ export function createDino({store,send,describe,present}){
     if(m.action==='leave')return leave(p);
     if(!valid(p))return;
     if(m.action==='book')return card(p);
-    if(!Number.isInteger(m.cmd)||m.cmd<0||m.cmd>127)return;
+    if(!Number.isInteger(m.cmd)||m.cmd<0||m.cmd>(m.action==='drive'?MAX_COMMAND:127))return;
     const g=seated.get(p);
     if(!g){
       if(m.action==='care')return card(p,'book',{ok:care(store,p.profile,m.cmd),care:m.cmd});
@@ -142,8 +142,11 @@ export function createDino({store,send,describe,present}){
     }else if(m.action==='pause'&&!g.shared)g.paused=m.cmd===1;
     else if(g.mode===DIG){
       if(m.action==='pick'&&m.cmd>0&&m.cmd<=57&&seat.picks.length<6)seat.picks.push(m.cmd);
-    }else if(m.action==='drive'&&m.cmd<=31){
-      seat.held=m.cmd;seat.edge|=m.cmd&24;
+    }else if(m.action==='drive'&&m.cmd<=(g.mode===TOW?MAX_COMMAND:31)){
+      seat.held=m.cmd;
+      // Preserve the last drag position if a release arrives before the next frame.
+      if(g.mode===TOW&&m.cmd>>5)seat.edge=(seat.edge&24)|(m.cmd&~31);
+      seat.edge|=m.cmd&24;
     }
   }
   function tick(){

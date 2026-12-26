@@ -533,7 +533,7 @@ static func _dino(m: Dictionary) -> bool:
 		"step":
 			if not _whole(m.get("frame"),1,2147483647) or not m.get("inputs") is Array or m.inputs.is_empty() or m.inputs.size()>4:return false
 			for n in m.inputs:
-				if not _whole(n,-1,57):return false
+				if not _whole(n,-1,6463):return false
 			return true
 		"book","bank","result":
 			if not m.get("book") is Dictionary or not m.get("ok") is bool:return false

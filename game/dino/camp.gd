@@ -15,6 +15,8 @@ var clock := 0.
 var yaw := 0.
 var egg := false
 var wobble := 0.
+var drum: MeshInstance3D
+var cable: MeshInstance3D
 
 func build() -> void:
 	add_child(exhibit)
@@ -97,6 +99,8 @@ func populate(book) -> void:
 
 func showcase(mode: String,book,id: int,crew: Array) -> void:
 	for node in preview.get_children():node.free()
+	drum = null
+	cable = null
 	egg = false
 	wobble = 0.
 	match mode:
@@ -116,11 +120,18 @@ func showcase(mode: String,book,id: int,crew: Array) -> void:
 			bone.position = -bounds.get_center()*factor
 			subject.position.y = 2.74
 		"rig":
-			Art.part(preview,"WinchRig",Vector3(-1.9,.03,1.46),-.96,1.18)
-			Art.part(preview,"Pulley",Vector3(-.84,0,-1.61))
+			var rail := Art.part(preview,"TowRail",Vector3(-1.15,0,2.72))
+			rail.scale.x = .29
+			drum = Art.part(preview,"Carriage",rail.position)
+			Art.part(drum,"Reel",Vector3(0,.99,0))
+			var line := P.new()
+			line.bar(Vector3.ZERO,Vector3.FORWARD,.108,P.GOLD)
+			cable = line.put(preview,"Cable")
+			Art.part(preview,"Salvage",Vector3(-2.69,0,-.8),.42,1.33)
 			subject = Art.Jeep.new(preview,crew)
-			subject.rotation.y = PI+.71
-			subject.position = Vector3(1.86,.03,-.54)
+			Art.part(subject.body,"Rack%d"%id)
+			subject.rotation.y = PI-.67
+			subject.position = Vector3(1.57,.03,-.96)
 		"museum":subject = _skeleton(preview,Vector3.ZERO,book.data.mount,1.)
 		"nursery","album":
 			var baby: bool = mode=="nursery" and not book.data.released&(1<<id)
@@ -143,6 +154,13 @@ func frame(camera: Camera3D,dt: float) -> void:
 	clock += dt
 	wobble = maxf(0.,wobble-dt)
 	subject.rotation.y = yaw+(.97 if subject.name=="Skeleton" else .21)*sin(clock*.64)
+	if drum:
+		drum.position.x = -1.68+1.27*sin(clock*1.14)
+		drum.get_node("Reel").rotation.x = sin(clock*1.14)
+		cable.position = drum.position+Vector3(0,1.,-.38)
+		var hitch := subject.to_global(Vector3(0,.97,-1.89))
+		cable.look_at(hitch)
+		cable.scale.z = cable.global_position.distance_to(hitch)
 	if subject.has_meta("complete"):
 		# The legs are paired by side. Pivot each pair at the hip so
 		# the feet rock forward while the head nods and the tail swings.

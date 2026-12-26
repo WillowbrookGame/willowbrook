@@ -21,6 +21,7 @@ const REASONS := ["Snap photos","Find supplies","Open rescue gates","Survive end
 var mode := "menu"
 var book: Book
 var run: Run
+var view: Camera3D
 var stage := 0
 var route := 0
 var depth := 0
@@ -81,6 +82,12 @@ func _voice_bounds() -> Rect2:
 func hit(p: Vector2) -> String:
 	for key in boxes:
 		if boxes[key].has_point(p):return key
+	# The end stops extend past the drum's center line. Keep both outer
+	# edges grabbable without changing the mapping from drag to cable angle.
+	if boxes.has("carriage"):
+		var rail: Rect2 = boxes.carriage
+		var pad_x := 30.*scale_ui
+		if rail.grow_individual(pad_x,0,pad_x,0).has_point(p):return "carriage"
 	return ""
 
 func _box(r: Rect2,col: Color,radius:=14) -> void:
@@ -130,6 +137,9 @@ func _draw() -> void:
 		else:_race()
 		if paused:_break_panel()
 		return
+	if wreck():
+		_wedged()
+		return
 	var x := 22. if size.x>=size.y else w*.5-175.
 	var y := panel_top if size.x>=size.y else h-432.
 	_box(Rect2(x,y+5,350,416),INK,26)
@@ -177,7 +187,7 @@ func _menu(x: float,y: float) -> void:
 	var note: String = "Clear "+Run.REGIONS[stage-1]+" first" if locked else "First clear   +%d Stars"%Run.PRIZES[stage]
 	if cleared&(1<<stage):note = "Cleared   /   Find missing discoveries"
 	if route==4 and cleared&(1<<stage):note = BONES[stage]+"   /   Fossil recovered"
-	if route==5 and cleared&(1<<stage):note = "Vehicle recovered"
+	if route==5 and not locked:note = Field.JOBS[stage]+"   /   "+("Recovered" if cleared&(1<<stage) else "+%d Stars"%Run.PRIZES[stage])
 	if route==3:note = "Clear all regions first" if locked else "Great Extinction   /   Best %d"%book.data.best
 	_txt(note,x+12,y+137,16,SKY,326)
 	_button("route",x+14,y+148,109,(Run.MODES[route]+" >") if route<4 else "Jeep runs",GOLD if route<4 else BLUE,41,15)
@@ -249,12 +259,12 @@ func _results(x: float,y: float) -> void:
 	if route==5:title = "Vehicle recovered!" if won else "Recovery stopped"
 	if mode=="vote":title = "Waiting for crew…"
 	_txt(title,x+18,y+53,29,GOLD,314)
-	_txt("%s   /   %d of %d %s"%[Run.REGIONS[run.tier],run.points,run.goal,"tiles" if route==4 else ("gates" if route==5 else "jobs")],x+14,y+94,20,WHITE,322)
+	_txt("%s   /   %d of %d %s"%[Run.REGIONS[run.tier],run.points,run.goal,"tiles" if route==4 else ("crates" if route==5 else "jobs")],x+14,y+94,20,WHITE,322)
 	if won:
 		_txt("+%d Stars     +%d amber"%[book.earned,book.gain],x+14,y+138,23,MINT,322)
 		var find := PackedStringArray()
 		if run.eggs:find.append("Egg")
-		if route==5:find.append("Tow complete")
+		if route==5:find.append("Perfect haul!" if run.points==2 else "Tow complete")
 		if run.bones:find.append("Fossil")
 		if run.shots:find.append("Photo")
 		_txt("   /   ".join(find),x,y+173,18,WHITE,350)
@@ -268,7 +278,7 @@ func _results(x: float,y: float) -> void:
 		if not book.ok:reason = "Could not save this run."
 		elif run.win:reason = "Help twice to earn your share."
 		elif route==4:reason = "Pick thick layers. Brush the sand."
-		elif route==5:reason = "Match the flags and keep tension green."
+		elif route==5:reason = "Let the drum cool." if not run.hp else "Time ran out. Aim for the arrows."
 		elif not run.hp:reason = "Dodge red and grab repairs."
 		_txt(reason,x+14,y+163,18,CORAL,322)
 		_txt("%d safe    /    %d lost"%[book.data.amber,book.cargo],x,y+212,19,SKY,350)
@@ -356,7 +366,7 @@ func _break_panel() -> void:
 		_txt("Crew still driving" if shared else "Trail break",middle-165,h*.5-65,25,GOLD,330)
 		var advice := "Drift to turn faster. Release to boost."
 		if route==4:advice = "Pick hits a cross. Brush one tile safely."
-		if route==5:advice = "Choose a post. Pulse Reel to stay green."
+		if route==5:advice = "Slide the winch. Avoid head-on hits!"
 		_txt(advice,middle-160,h*.5-32,16,WHITE,320)
 		_button("resume",middle-152,h*.5-10,304,"Continue",MINT)
 		_button("menu",middle-152,h*.5+48,304,"Quit and lose unbanked amber")
@@ -404,36 +414,105 @@ func _dig(r: Field) -> void:
 	_button("pick",w*.5-188,by+20,183,"Pick   +",GOLD if pick else BLUE,40)
 	_button("brush",w*.5+5,by+20,183,"Brush",MINT if not pick else BLUE,40)
 
-func _recover(r: Field) -> void:
-	var y := _field_bar(r,"%d s   /   %d of %d gates"%[ceili(r.time_left/20.),r.points,r.goal])
-	if r.done:return
-	var lane: int = r.marks[r.points]
+func wreck() -> bool:
+	return mode=="results" and run is Field and run.mode==Field.TOW and run.wedged
+
+func _wedged() -> void:
 	var mid := w*.5
-	var dx := 12. if w>=812 else mid-174
-	_box(Rect2(dx,y,348,72),PANEL)
-	_txt("Pull "+["left","center","right"][lane+1],dx+6,y+24,18,MINT,142)
-	_txt("Tension    %d%%"%r.force,dx+152,y+24,18,CORAL if r.strain else WHITE,182)
-	var low := r.desired()-r.tolerance()
-	var high := r.desired()+r.tolerance()
-	_box(Rect2(dx+14,y+34,320,13),BLUE,5)
-	_box(Rect2(dx+14+3.2*high,y+34,3.2*(100-high),13),CORAL,5)
-	_box(Rect2(dx+14+3.2*low,y+34,6.4*r.tolerance(),13),MINT,5)
-	draw_circle(Vector2(dx+14+r.force*3.2,y+40),9,INK)
-	draw_circle(Vector2(dx+14+r.force*3.2,y+40),6,WHITE)
-	_box(Rect2(dx+14,y+56,320,6),BLUE,3)
-	_box(Rect2(dx+14,y+56,320.*r.advance/r.SPAN,6),GOLD,3)
-	var tip := "Hold Reel to reach green. Release to ease off."
-	if r.anchor!=lane:tip = "Switch to the marked anchor."
-	elif r.strain:tip = "Ease off the cable!"
-	elif r.force>=low:tip = "Pulse Reel to keep the line green."
-	if r.hit:tip = "Lost a repair! Realign and pull."
-	if r.tick<0:tip = "Pick the anchor. Hold Reel.    %d"%ceili(-r.tick*.05)
-	var width := minf(92.,(w-160.)/3.)
-	var by := h-88.
-	_txt(tip,12,by-15,19,WHITE,362 if w>=812 else w-24,5)
-	for i in 3:
-		var key: String = ["left","drift","right"][i]
-		var label: String = ["Left","Center","Right"][i]
-		if not touch and i==1:label = "A   Center" if pad else "W  Center"
-		_button(key,11+i*width,by,width-6,label,MINT if r.anchor==i-1 else (GOLD if lane==i-1 else BLUE),72,18)
-	_button("use",w-minf(197.,w*.31)-11,by,minf(197.,w*.31),"Reel" if touch else ("X  Reel" if pad else "Space   Reel"),CORAL if r.strain else GOLD,72,23)
+	var y := h-154.
+	_box(Rect2(mid-199,y,398,141),PANEL,22)
+	_txt("Jeep wedged!",mid-180,y+34,25,CORAL,360)
+	_txt(("Try a wider angle   /   %d loose amber lost"%book.cargo) if book.cargo else "Pull around the rock at a wider angle.",mid-186,y+61,16,WHITE,372)
+	_button("retry",mid-185,y+75,209,"Restart solo",GOLD,49,19)
+	_button("menu",mid+33,y+75,152,"Camp",BLUE,49,18)
+
+func _project(x: float,y: float,z: float) -> Vector2:
+	return view.unproject_position(Vector3(x,y,z))/scale_ui
+
+func _warn(r: Field) -> bool:
+	var origin := Vector2(r.x,r.z)
+	var axis := Vector2(r.target_x-r.x,r.RAIL_Z-r.z).normalized()
+	var nearest := 10000.
+	for b in r.rocks:
+		var delta := Vector2(b[0],b[1])-origin
+		var forward := delta.dot(axis)
+		var across := absf(delta.cross(axis))
+		var radius := b[2]+80. as float
+		if forward<=0. or across>=radius:continue
+		var offset := sqrt(radius*radius-across*across)
+		if offset<=.8*radius:continue
+		nearest = minf(nearest,forward-offset)
+	if nearest>950.:return false
+	var impact := (origin+axis*nearest)*.01
+	var p := _project(impact.x,.85,impact.y)
+	var color := Color("ff573c")
+	draw_arc(p,12.,0.,TAU,20,INK,6.)
+	draw_arc(p,12.,0.,TAU,20,color,3.)
+	for side: int in [-1,1]:
+		var v := Vector2(5.,5.*side)
+		draw_line(p-v,p+v,INK,5.)
+		draw_line(p-v,p+v,color,3.)
+	return true
+
+func _recover(r: Field) -> void:
+	var mid := w*.5
+	var top := _below_voice(Rect2(10,8,w-20,53))
+	var tall := w<704
+	var left_width := 178. if tall else 221.
+	_box(Rect2(10,top,left_width,54),PANEL)
+	_txt(r.JOBS[r.tier],20,top+23,19,GOLD,left_width-20.)
+	_txt(r.LOADS[r.tier],20,top+44,15,WHITE,left_width-20.)
+	var right := w-235.
+	_box(Rect2(right,top,162,54),PANEL)
+	_txt("%d s"%ceili(r.time_left/20.),right+6,top+24,19,CORAL if r.time_left<200 else WHITE,58)
+	_txt("%d / 2 crates"%r.points,right+65,top+23,15,GOLD,92)
+	for j in 4:_box(Rect2(right+12+j*36,top+34,31,9),CORAL if j<r.hp else BLUE,4)
+	_button("pause",w-63,top,53,"II",SKY,54,21)
+	var meter := top+60. if tall else top
+	_box(Rect2(mid-115,meter,230,54),PANEL)
+	var heat := CORAL if r.strain>69 else GOLD if r.strain>38 else MINT
+	_txt("DRUM HEAT    %d%%"%r.strain,mid-105,meter+23,16,heat,210)
+	_box(Rect2(mid-98,meter+32,196,10),BLUE,5)
+	if r.strain:_box(Rect2(mid-98,meter+32,1.96*r.strain,10),heat,5)
+	if r.done:return
+	var a := _project(-10.,1.,6.25)
+	var b := _project(10.,1.,6.25)
+	var grip := a.lerp(b,.5+r.anchor*.0005)
+	var rail := Rect2(a.x,a.y-32.,b.x-a.x,64.)
+	boxes["carriage"] = Rect2(rail.position*scale_ui,rail.size*scale_ui)
+	var danger := _warn(r) if not r.recovered else false
+	if not r.recovered:
+		var c := CORAL if danger else WHITE
+		var v := _project(r.x*.01,.85,r.z*.01)
+		if absi(r.target_x-r.anchor)>54:
+			var aim := a.lerp(b,.5+r.target_x*.0005)
+			draw_dashed_line(v,aim,c,1.6,8.)
+		var offset := clampf((b.x-a.x)*.057,22.,37.)
+		for s: int in [-1,1]:
+			var p := grip+Vector2((offset+2.6*sin(t*6.))*s,0)
+			var q := p+Vector2(9*s,0)
+			for j: int in [-1,1]:
+				draw_line(p+Vector2(0,8*j),q,INK,7.)
+				draw_line(p+Vector2(0,8*j),q,c,3.)
+	for i in r.vents.size():
+		if r.vent_phase(i)<67:continue
+		var p := _project(r.vents[i][0]*.01,.5,r.vents[i][1]*.01)
+		var radius := (b.x-a.x)*.0745
+		draw_arc(p,radius,0,TAU,22,CORAL if r.vent_phase(i)>=96 else GOLD,3.)
+		_txt("!",p.x-15,p.y+7,23,WHITE,30,4)
+	var by := h-73.
+	var width := minf(156.,w*.224)
+	var label := "Slide the drum. Reel to the arrows."
+	if not touch:label = "Stick to slide. A to center." if pad else "A / D   Slide     W   Center"
+	if r.started:label = "Two crates   /   +25 amber each" if r.points<2 else "Reel to the arrows"
+	if r.muddy() and r.pulling:label = "Mud! Keep pulling"
+	if r.tide() and r.started:label = "Current   >>>" if r.tide()>0 else "<<<   Current"
+	if r.strain>69:label = "Release Reel to cool!"
+	if r.notice:label = r.note
+	if danger and not r.recovered:label = "Rock ahead! Slide the drum" if touch else ("Rock ahead! Stick to slide" if pad else "Rock ahead! Slide with A / D")
+	if r.braking:label = "Brake locked"
+	var inner := minf(366.,w-2.*width-46.)
+	_box(Rect2(mid-inner*.5,by+9,inner,43),PANEL)
+	_txt(label,mid-inner*.5+8,by+37,17,CORAL if danger else WHITE,inner-16)
+	_button("scan",10,by,width,"Brake" if touch else ("Y   Brake" if pad else "S   Brake"),SKY,61,19)
+	_button("use",w-width-10,by,width,"Cooling" if r.cooldown else ("Reel" if touch else ("X   Reel" if pad else "Space   Reel")),CORAL if r.strain>69 else GOLD,61,20)

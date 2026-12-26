@@ -44,6 +44,24 @@ for(let level=0;level<=12;level++){
   checks.push(sum);
 }
 assert.deepEqual(checks,[1170433032,2140925099,1299971617,39741250,821269801,205331293,1608066607,2076698949,316856728,941095096,1878022827,327602188,572006840]);
+function towControls(r){
+  const side=[100,-100,-100,-100,80,-100,-80][r.tier];
+  const change=[110,115,70,145,-200,148,-120][r.tier];
+  const slider=101+(r.z<change?r.originSide*side:0);
+  return [slider<<5,r.tick%46>=38?16:8];
+}
+const recoveries=[];
+for(let level=0;level<7;level++){
+  const r=new Field(level,TOW,131+level*37,2);
+  let sum=0;
+  while(!r.done&&r.tick<1500){
+    r.step(towControls(r));
+    sum=(sum*31+10000+r.x+7*r.z+13*r.hp+17*r.points+19*r.amber+23*r.strain+31*r.credit[0]+43*r.force)%2147483647;
+  }
+  assert.ok(r.win&&r.points===2);
+  recoveries.push(sum);
+}
+assert.deepEqual(recoveries,[1199200936,1986002291,641066300,1713422317,1889426183,211090896,953724272]);
 const temp=mkdtempSync(join(tmpdir(),'dino-test-'));
 try{
   const file=join(temp,'accounts.json'),store=makeStore(file);
@@ -101,6 +119,23 @@ try{
   cmd(b,'solo');cmd(b,'pause',1);host.tick();assert.equal(b.ws.last.action,'start');
   b.online=false;host.tick();b.online=true;cmd(b,'solo');
   assert.equal(b.ws.last.action,'start');cmd(b,'leave');
+  // A drag followed by lift between frames still moves the drum.
+  cmd(a,'solo',TOW*8);
+  cmd(a,'drive',201<<5);cmd(a,'drive',1<<5);cmd(a,'drive',0);
+  host.tick();
+  assert.deepEqual(a.ws.last.inputs,[1<<5]);
+  // A head-on wedge immediately forfeits the rescue, even with full health.
+  cmd(a,'drive',4);
+  host.tick();
+  cmd(a,'drive',8);
+  for(let i=0;i<60&&a.ws.last.action!=='result';i++)host.tick();
+  const loss=a.ws.last;
+  assert.equal(loss.action,'result');
+  assert.equal(loss.gain,0);
+  assert.equal(loss.earned,0);
+  assert.equal(loss.book.tows,0);
+  cmd(a,'push');
+  assert.equal(a.ws.last,loss);
   // Start both jobs on profiles that have never driven. The driver and
   // helper share the physical task, but only participants get rewards.
   const crew=[a,c];
@@ -127,10 +162,7 @@ try{
         for(let j=0;j<task.goal;j++)tick(j%2?[j+1,0]:[0,j+1]);
       }else{
         while(!task.done&&task.tick<1500){
-          // Guide taps before tension rises, then the other player reels.
-          const side=task.anchor!==task.marks[task.points]?[1,4,2][task.marks[task.points]+1]:0;
-          const tension=40+task.roll(task.points+31)%26;
-          tick([side,task.force<tension?8:0]);
+          tick(towControls(task));
         }
       }
       assert.equal(task.win,true);
@@ -146,6 +178,34 @@ try{
     }
     assert.equal(makeStore(file).state.profiles[a.profile.username].dino[key],127);
   }
+  // After a successful replay only the banked half survives a wedge
+  // on the next site. Neither a late bank nor a push can revive the tow.
+  const balance=a.profile.stars;
+  cmd(a,'solo',TOW*8);
+  const replay=new Field(0,TOW,a.ws.last.seed);
+  while(!replay.done&&replay.tick<1500){
+    const [angle,drum]=towControls(replay);
+    cmd(a,'drive',angle|drum);
+    host.tick();
+    replay.step([angle|drum]);
+  }
+  const safe=a.ws.last.book.amber;
+  assert.ok(replay.win&&a.ws.last.cargo>0);
+  cmd(a,'push');
+  assert.equal(a.ws.last.level,1);
+  cmd(a,'drive',8);
+  for(let i=0;i<60&&a.ws.last.action!=='result';i++)host.tick();
+  assert.equal(a.ws.last.action,'result');
+  assert.equal(a.ws.last.gain,0);
+  cmd(a,'bank');
+  cmd(a,'push');
+  assert.equal(a.ws.last.action,'result');
+  assert.equal(a.profile.dino.amber,safe);
+  assert.equal(a.profile.stars,balance);
+  cmd(a,'solo',TOW*8+1);
+  assert.equal(a.ws.last.depth,0);
+  assert.equal(a.ws.last.hp,4);
+  cmd(a,'leave');
   const p={stars:0};
   for(let l=0;l<7;l++){
     const r=new Drive(l,0,41000+l);

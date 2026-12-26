@@ -47,6 +47,73 @@ def build(end,face,box,bevel,globe,cone,ring,star,leaf):
     cone(0,1.08,0,.57,.57,.15,ink,10)
     cone(0,1.23,0,.42,.38,.12,sun,10)
     end('Pulley')
+    # A single travelling drum on a steel recovery rail.
+    for s in [-1,1]:
+        bevel(0,.33,.43*s,21.7,.35,.28,navy)
+        box(0,.55,.43*s,21.7,.09,.21,iron)
+        bevel(10.53*s,.56,0,.55,1.11,1.5,orange)
+        for z in [-.45,.45]:
+            cone(10.53*s,1.11,z,.123,.11,.113,cream,8)
+        for j in range(5):
+            box(s*(8.4+j*.397),.62,.43,.215,.07,.27,sun)
+    for i in range(-16,17):
+        box(.64*i,.178,0,.248,.19,1.12,iron)
+    end('TowRail')
+    bevel(0,.59,0,2.24,.34,1.46,ink)
+    for s in [-1,1]:
+        bevel(.83*s,.92,0,.42,.77,1.55,orange)
+        rod((s*.8,.99,0),(s*1.09,.99,0),.36,navy,n=14)
+        rod((s*.8,.99,0),(s*1.11,.99,0),.189,cream,n=10)
+        ball(s*.83,1.39,.39,.148,sun)
+        for z in [-.47,.47]:
+            rod((s*.99,.46,z),(s*1.19,.46,z),.24,iron)
+        rod((s*.42,.77,-.76),(s*.42,1.18,-.76),.102,cream)
+    bevel(0,.67,-.76,1.22,.188,.24,orange)
+    end('Carriage')
+    for i in range(13):
+        x=(i-6)*.094
+        rod((x-.045,0,0),(x+.045,0,0),.398,sun if i%2 else cream,n=14)
+    for j in range(3):
+        a=j*2*pi/3
+        rod((-.6,.395*cos(a),.395*sin(a)),(.6,.395*cos(a),.395*sin(a)),.039,orange)
+    end('Reel')
+    # Open-bed salvage sled and the two optional caches.
+    bevel(0,.04,0,3.4,.18,2.24,navy)
+    for i in range(10):
+        box(0,.157,.215*i-.97,3.24,.052,.168,iron)
+    for s in [-1,1]:
+        bevel(1.6*s,.21,0,.16,.23,2.17,mint)
+        for j in range(3):
+            rod((s*.64,.21,j*.52-.79),(0,.21,j*.52-.46),.098,mint)
+        for z in [-.94,.94]:
+            cone(1.58*s,.24,z,.12,.124,.24,cream,8)
+            ball(1.58*s,.54,z,.15,mint)
+    end('Landing')
+    bevel(0,.48,0,1.12,.91,1.01,'aa552a')
+    for side in [-1,1]:
+        for h in [.12,.86]:
+            bevel(0,h,0,1.24,.135,1.12,orange)
+        bevel(.442*side,.5,0,.15,.99,1.13,sun)
+    bevel(0,1.,0,.48,.04,.56,cream)
+    star(0,.51,.551,.284,sun)
+    end('Salvage')
+    # Bolt-on equipment for the stranded vehicle at each worksite.
+    for i,c in enumerate([sun,lime,'cf8158','4398f4',white,red,'ac78ff']):
+        bevel(0,2.58,.41,2.15,.135,1.65,navy)
+        bevel(0,2.68,.41,2.08,.11,1.54,c)
+        if i in [1,2,6]:
+            for j in range(-1,2):
+                rod((j*.53,2.91,-.27),(j*.53,2.91,1.04),.25,[mint,cream,sun][j],n=9)
+            for z in [.02,.83]:box(0,3.162,z,1.7,.071,.12,wood)
+        elif i==4:
+            box(0,2.76,.4,.29,.045,1.1,red)
+            box(0,2.76,.4,1.14,.05,.29,red)
+        elif i==5:
+            for s in [-1,1]:
+                rod((s*.36,2.92,-.23),(s*.36,2.92,1.),.23,iron,n=10)
+        for s in [-1,1]:
+            bevel(.67*s,2.83,-.269,.54,.23,.24,white if i==5 else red)
+        end('Rack%d'%i)
     # Broad wheel arches, enamel tailgate, spare tyre and recovery kit.
     for i,c in enumerate([orange,'00b49c','ef4267','8552d6']):
         bevel(0,.64,0,2.25,.55,3.68,ink,.15)

@@ -5,6 +5,7 @@ const Book := preload("res://game/dino/journal.gd")
 const Room := preload("res://game/dino/room.gd")
 const Profile := preload("res://game/progression/profile.gd")
 const EXPECTED := [1170433032,2140925099,1299971617,39741250,821269801,205331293,1608066607,2076698949,316856728,941095096,1878022827,327602188,572006840]
+const TOW_CHECKS := [1199200936,1986002291,641066300,1713422317,1889426183,211090896,953724272]
 var failures := 0
 var packets := {}
 
@@ -31,6 +32,14 @@ static func drive(r: Run) -> int:
 	if not r.spotted and d<=2900 and d>=1900:cmd |= 16
 	return cmd
 
+static func guide(r: Field) -> int:
+	var side := int([100, -100, -100, -100, 80, -100, -80][r.tier])
+	var change := int([110,115,70,145,-200,148,-120][r.tier])
+	return (101+(side*r.origin_side if r.z<change else 0))<<5
+
+static func reel(r: Field) -> int:
+	return 16 if r.tick%46>=38 else 8
+
 func test() -> void:
 	var pair := Run.new(0,0,21,2)
 	pair.tick = 20
@@ -53,13 +62,22 @@ func test() -> void:
 				if task.soil[cell]==1:task.step([cell+33,0])
 				if task.done:break
 		else:
-			for i in 500:task.step([8,0])
+			for i in 60:task.step([8,0])
+			check(task.wedged and task.hp==4,"Head-on wedge ends a healthy jeep's run")
+			var stopped := task.z
+			for i in 12:task.step([201<<5,8])
+			check(task.z==stopped and task.wedged,"No pulling free after a wedge")
 		check(task.done and not task.win,"Careless actions can fail")
+	for level in 7:
+		var rig := Field.new(level,Field.TOW,131+level*37,2)
+		var checksum := 0
+		while not rig.done and rig.tick<1500:
+			rig.step([guide(rig),reel(rig)])
+			checksum = (checksum*31+10000+rig.x+7*rig.z+13*rig.hp+17*rig.points+19*rig.amber+23*rig.strain+31*rig.credit[0]+43*rig.force)%2147483647
+		check(rig.win and rig.points==2 and checksum==TOW_CHECKS[level],"Tow parity %d, got %d"%[level,checksum])
 	var tow := Field.new(0,Field.TOW,91,2)
 	while not tow.done:
-		var direction := 0
-		if tow.anchor!=tow.marks[tow.points]:direction = [1,4,2][tow.marks[tow.points]+1]
-		tow.step([direction,8 if tow.force<tow.desired() else 0])
+		tow.step([guide(tow),reel(tow)])
 	check(tow.win and tow.credit[0]>=2 and tow.credit[1]>=2,"Credit a guide who taps before the crew reels")
 	var lobby := Room.new(func(id,p):packets[id]=p)
 	for id in range(1,6):lobby.handle(id,{"alias":"Guest","zone":"dino"},"join",0)
@@ -162,11 +180,25 @@ func check_trip() -> void:
 	w._command("tow")
 	check(w.display.stage==0,"Recovery has a separate frontier")
 	w._command("solo")
+	for i in 100:
+		if w.game.done:break
+		w._step([8])
+	check(w.display.wreck() and not w.game.win and not w.book.gain,"A wedge ends the run without rewards")
+	w._command("retry")
+	w.display.boxes["carriage"] = Rect2(100,280,400,64)
+	for end in [98.,500.,502.]:
+		w._pointer(Vector2(end,300.),1,true)
+		w._pointer(Vector2(260.,249.),1,true,true)
+		w._pointer(Vector2(260.,249.),1,false)
+		check(w._slider==81,"Grab either end of the rail and drag off its edge")
+		w._slider = 0
+	check(w.display.mode=="run" and w.game.z== -390 and not w.game.started,"Restart from the start line")
+	w._command("menu")
+	w._command("solo")
 	for level in 7:
 		while not w.game.done and w.game.tick<1400:
 			var g: Field = w.game
-			var guide := int([1,4,2][g.marks[g.points]+1])
-			w._step([guide|(8 if g.force<g.desired() else 0)])
+			w._step([guide(g)|reel(g)])
 			if not g.done and g.tick%20==0:w.station.present(.05)
 		check(w.game.win and w.book.earned==Run.PRIZES[level],"Complete recovery %d"%level)
 		if not w.game.win:return

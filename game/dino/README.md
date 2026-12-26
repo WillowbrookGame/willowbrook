@@ -12,9 +12,13 @@ Early sites use a 4 × 4 grid. Later sites use a 5 × 5 grid with overlapping ro
 
 ## Recover a vehicle
 
-The winch stays anchored on dry ground. Choose the left, center or right pulley to steer the stranded jeep through the turquoise flags. Hold Reel to raise the tension and release to lower it. Keep the needle in the green zone to make progress. A slack cable lets the jeep slide back. A missed gate or sustained overload costs a repair. Each gate has a different load. Later sites have more gates and tighter tension limits.
+Drag the single winch drum along the rail to set the angle of the cable. A red X warns where a straight pull could wedge the jeep. Aim around the boulders, then hold Reel to pull the vehicle onto the ramp marked with turquoise arrows. The clock starts with the first pull. Release to coast or hold Brake to stop and cool the drum. Overheating costs a repair.
 
-Use Left, Up and Right to select a pulley and Space to reel. Gamepad controls use left and right, A for center and X to reel. One player can guide the line while another controls the drum.
+A glancing scrape can slide along a rock. A head-on wedge ends the attempt immediately. You lose any loose amber and must restart the rescue from the beginning. Progress already saved stays safe.
+
+Each site has two optional crates worth 25 amber each on a successful rescue. Mud slows the jeep. Watch for reversing currents in the marsh and at the temple, and time your pulls to avoid erupting vents in the last two sites.
+
+Use Left and Right or A and D to slide, Up or W to center, Space to reel and Down or S to brake. On a gamepad, steer with the stick or D-pad, center with A, reel with X and brake with Y. In a crew, one player can guide the line while another works the reel.
 
 ## Take the wheel
 
@@ -26,15 +30,15 @@ A crew shares one jeep with up to four seats. The driver steers and anyone can s
 
 ## Progress and rewards
 
-| Region | Driving jobs | Dig tiles | Recovery gates | First clear Stars per game |
-| --- | ---: | ---: | ---: | ---: |
-| Fern Valley | 2 | 16 | 3 | 2 |
-| Raptor Jungle | 4 | 16 | 4 | 4 |
-| Fossil Canyon | 5 | 16 | 5 | 6 |
-| Thunder Marsh | 6 | 25 | 6 | 8 |
-| Predator Peaks | 7 | 25 | 7 | 12 |
-| Volcano Core | 8 | 25 | 8 | 15 |
-| Lost World | 10 | 25 | 9 | 20 |
+| Region | Driving jobs | Dig tiles | Recovery site | First clear Stars per game |
+| --- | ---: | ---: | --- | ---: |
+| Fern Valley | 2 | 16 | Bogged down | 2 |
+| Raptor Jungle | 4 | 16 | Log jam | 4 |
+| Fossil Canyon | 5 | 16 | Rockfall | 6 |
+| Thunder Marsh | 6 | 25 | Flash flood | 8 |
+| Predator Peaks | 7 | 25 | Broken causeway | 12 |
+| Volcano Core | 8 | 25 | Lava vents | 15 |
+| Lost World | 10 | 25 | Temple escape | 20 |
 
 The first clears total 67 Stars per game. Each stage requires two contributions from a player for a payout. One winning stage with two different species photographed earns 2 daily Stars. Four rescues in a winning stage earn 5 weekly Stars. The calendar rolls over at midnight UTC and weeks begin on Monday. Replaying an easy stage cannot repeat a completed award.
 

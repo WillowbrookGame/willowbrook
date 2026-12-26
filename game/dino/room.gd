@@ -82,8 +82,9 @@ func handle(id: int,row: Dictionary,action: String,cmd: int) -> void:
 		resume()
 	elif run and route==Field.DIG:
 		if action=="pick" and cmd>0 and cmd<=57 and seats[id].picks.size()<6:seats[id].picks.append(cmd)
-	elif action=="drive" and run and cmd<=31:
+	elif action=="drive" and run and cmd<=(Field.MAX_COMMAND if route==Field.TOW else 31):
 		seats[id].held = cmd
+		if route==Field.TOW and cmd>>5:seats[id].edge = (seats[id].edge&24)|(cmd&~31)
 		seats[id].edge |= cmd&24
 
 func advance(dt: float) -> void:

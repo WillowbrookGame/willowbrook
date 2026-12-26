@@ -27,6 +27,7 @@ var _cmd := []
 var _taps := 0
 var _held := {}
 var _steer := 0
+var _slider := 0
 var _notice := 0.
 var _requested := false
 
@@ -62,6 +63,7 @@ func _setup_zone(_hud: CanvasLayer) -> void:
 	display.touch = camera_thumbstick.visible
 	display.pad = _gamepad.device>=0
 	session = get_node("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+	display.view = camera
 	trail.setup(_sky,camera)
 	trail.hide()
 
@@ -121,7 +123,7 @@ func _frontier(route:=0) -> void:
 
 func _showcase() -> void:
 	var state := display.mode
-	if state in ["run","walk"]:return
+	if state in ["run","walk"] or display.wreck():return
 	var id := mini(6,display.stage)*2
 	if state in ["album","museum","nursery"]:id = display.specimen
 	elif game and game.eggs:id = int(game.rows.back().id)
@@ -153,7 +155,7 @@ func _mode(next: String) -> void:
 	arena_avatar.visible = walk
 	outdoor_pets.visible = walk
 	$WorldHUD.visible = walk
-	park.visible = next!="run"
+	park.visible = next!="run" and not display.wreck()
 	if has_node("OnlineVisitors"):$OnlineVisitors.visible = walk
 	camera.h_offset = 0
 	camera.v_offset = 0
@@ -294,7 +296,9 @@ func _finish() -> void:
 		if not OS.has_feature("web"):session.dino_send("leave")
 		_active = false
 	park.populate(book)
-	if station.r:station.clear()
+	if game is Field and game.mode==Field.TOW and game.wedged:
+		station.present(0.)
+	elif station.r:station.clear()
 	else:trail.clear()
 	_mode("results")
 	if book.gain:fx.celebrate(Camp.LEDGE+Vector3.UP*2)
@@ -349,7 +353,7 @@ func _physics_process(dt: float) -> void:
 		if _notice<=0:display.message = ""
 	if display.mode=="walk":super._physics_process(dt)
 	if display.mode!="run":
-		if display.mode!="walk":park.frame(camera,dt)
+		if display.mode!="walk" and park.visible:park.frame(camera,dt)
 		return
 	if not display.shared and display.paused:return
 	_clock += dt
@@ -358,6 +362,9 @@ func _physics_process(dt: float) -> void:
 		var cmd := _taps|_steer
 		for key in _held.values():cmd |= int(key)
 		for key in display.fingers.values():cmd |= int(display.DRIVE.get(key,0))
+		if display.route==5 and _slider:
+			cmd = (cmd&24)|(_slider<<5)
+			_slider = 0
 		_taps = 0
 		if display.paused or _gamepad_blurred:cmd = 0
 		if display.route==4:
@@ -480,6 +487,7 @@ func _reset_zone_inputs() -> void:
 	_swipes.clear()
 	display.fingers.clear()
 	_steer = 0
+	_slider = 0
 	_taps = 0
 
 func _on_window_blur() -> void:
@@ -507,6 +515,16 @@ func _pointer(p: Vector2,id: int,pressed: bool,drag:=false) -> void:
 		_swipes.erase(id)
 		return
 	var key := display.hit(p)
+	if display.mode=="run" and display.route==5 and not display.paused:
+		# The same finger owns the carriage until lift, even if it drifts
+		# off the rail. A second thumb can reel or brake without steering.
+		if display.fingers.get(id)=="carriage" or (not drag and key=="carriage"):
+			var bounds: Rect2 = display.boxes.get("carriage",Rect2())
+			if bounds.size.x>0:
+				_slider = 1+clampi(roundi((p.x-bounds.position.x)*200./bounds.size.x),0,200)
+				display.fingers[id] = "carriage"
+			return
+		if drag and not display.fingers.has(id):return
 	if key.begins_with("tile"):
 		var tile := int(key.substr(4))
 		if not drag:_swipes[id] = []
