@@ -132,8 +132,15 @@ try{
  assert.equal((await help(0)).ok,false,'Not diving');
  a.send(pose('reef',-20,15));
  assert.equal((await help(0)).ok,false,'Too far from Pebble');
- const stops=[[4.3,-3.25,10.7],[13.6,-3.4,10.5],[8.8,-4.55,14.5],[4.85,-3.38,10.13],[22,-3.95,18.5]];
- for(const [step,[x,y,z]] of stops.entries()){
+ const stops=[[0,1,4.3,-3.25,10.7],[1,2,13.6,-5,10.5],[2,3,8.8,-4.1,14.5],[3,4,4.85,-3.38,10.13],
+  [4,6,14,-3.4,41.5],[6,7,36,-3.5,42.5],[7,5,44,-3.95,61.5]];
+ for(const [step,next,x,y,z] of stops){
+  if(step===1){
+   await new Promise(r=>setTimeout(r,45));
+   a.send({...pose('reef',x,z),y:-2.4});
+   assert.equal((await help(step)).ok,false,'The float still needs to sink');
+  }
+  if(step===4)assert.equal((await help(7)).ok,false,'Cannot skip both channels');
   await new Promise(r=>setTimeout(r,45));
   a.send({...pose('reef',x,z),y});
   if(step===0){
@@ -145,8 +152,8 @@ try{
     finally{await rmdir(tmp);}
    }
   }
-  assert.equal((await help(step)).turtleStep,step+1);
-  assert.equal((await help(step)).turtleStep,step+1,'Retries are idempotent');
+  assert.equal((await help(step)).turtleStep,next);
+  assert.equal((await help(step)).turtleStep,next,'Retries are idempotent');
  }
  assert.equal((await help(5)).ok,false);
  const disconnect=once(b.ws,'close');b.ws.close();await disconnect;

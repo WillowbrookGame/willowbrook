@@ -424,7 +424,7 @@ static func _reef_cargo(v: Variant) -> bool:
 	var ping: Variant = v.get("ping")
 	if not ping is Dictionary: return false
 	if not ping.is_empty() and not (_whole(ping.get("id"),1,2147483647) and _num(ping.get("x"),-58,58) \
-			and _num(ping.get("y"),-30,1) and _num(ping.get("z"),-78,26)): return false
+			and _num(ping.get("y"),-30,1) and _num(ping.get("z"),-78,72 if ping.x>=0 else 26)): return false
 	var haul: Dictionary = rules.hauls[(int(v.round)-1)%rules.hauls.size()]
 	return v.get("charged") is bool and v.get("replay") is bool and _num(v.get("pulse"),0,rules.surge) \
 		and _num(v.get("x"),haul.min[0],haul.max[0]) and _num(v.get("z"),haul.min[1],haul.max[1]) \
@@ -457,7 +457,7 @@ static func _skate_progress(v: Variant) -> bool:
 	return _whole(p.get("parts"), 0, 7) and _whole(p.get("tricks"), 0, 511) and p.get("board") in ["", "maple_starter"]
 
 static func _progress(v: Variant) -> bool:
-	if v is Dictionary and (v.has("turtleStep") or v.get("action")=="turtleRescue") and not _whole(v.get("turtleStep"),0,5): return false
+	if v is Dictionary and (v.has("turtleStep") or v.get("action")=="turtleRescue") and not _whole(v.get("turtleStep"),0,7): return false
 	if v is Dictionary and v.has("airMail") and not _whole(v.airMail,0,3): return false
 	if v is Dictionary and v.has("flightGear") and not _rows(v.flightGear,2,func(id): return id in ["hang_glider","jetpack"]):
 		return false

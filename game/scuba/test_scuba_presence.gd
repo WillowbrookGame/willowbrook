@@ -114,10 +114,12 @@ func _lan(args: PackedStringArray) -> void:
 		var before: Vector3 = reef.diver.position
 		reef.diver.position = reef.rescue.points[0]
 		reef.rescue.interact()
+		_check(reef.rescue.working and reef.rescue.step==0,"Host starts calming Pebble while connected")
 		reef.diver.position = before
-		_check(reef.rescue.step==1,"Host can start Pebble's rescue while connected")
 		_check(treasure.found and unpassed.passed and PHOTOS.load_discovered(reef._profile).has("shark"),"Host can complete local activities while connected")
 		_check(await _until(func(): return _remote_moving(),7.0),"Vertical-only guest swim animates; last rows %s" % str(session.rows))
+		_check(await _until(func(): return reef.rescue.inlet.shielded(Vector3(24,-3,42),reef.diver.position)),"A second diver can shield Pebble from upstream")
+		_check(await _until(func(): return reef.rescue.inlet.lure==0),"Friend activates the distraction in Shark Pass")
 		_check(await _until(func(): return session.rows.is_empty() and session._ghosts.is_empty()),"Guest leaving Reef removes their diver")
 		_check(await _until(func(): return _remote_at(-16.0)),"Guest re-enters without stale ghost")
 		_check(await _until(func(): return session.rows.is_empty() and session.roster.size()==1,15.0),"Disconnect removes guest from host roster")
@@ -138,6 +140,10 @@ func _lan(args: PackedStringArray) -> void:
 		await create_timer(1.5).timeout
 		reef.rise.button_up.emit()
 		_check(reef.diver.position.y > -12.0,"Local guest rises without horizontal motion")
+		reef.diver.position = Vector3(24,-3,39.2)
+		await create_timer(.9).timeout
+		reef.diver.position = reef.rescue.inlet.VENTS[0]
+		await create_timer(.75).timeout
 		reef.diver.position = reef.boarding.ladder.global_position
 		reef.boarding.offer()
 		_check(reef.boarding.visible,"Guest can board while the host dives")

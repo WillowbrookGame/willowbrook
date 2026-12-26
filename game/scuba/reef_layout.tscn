@@ -15,6 +15,9 @@
 [ext_resource type="PackedScene" path="res://game/beach_art/charter_boats/island-reef-dive-boat.glb" id="32_launch"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-boarding.glb" id="33_boarding"]
 
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sanctuary.glb" id="34_rim"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sanctuary-gardens.glb" id="35_fans"]
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_Launch"]
 size = Vector3(3.64, 1.12, 7.6)
 
@@ -407,6 +410,10 @@ omni_range = 12.0
 [node name="Bay" parent="." instance=ExtResource("29_bay")]
 
 [node name="Shoals" parent="." instance=ExtResource("30_shoal")]
+
+[node name="Sanctuary" parent="." instance=ExtResource("34_rim")]
+
+[node name="SanctuaryGardens" parent="." instance=ExtResource("35_fans")]
 
 [node name="Mailboat" parent="." instance=ExtResource("31_boat")]
 

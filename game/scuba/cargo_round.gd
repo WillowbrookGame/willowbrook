@@ -56,7 +56,7 @@ func _near(at: Vector3) -> bool:
 func request(id: int, at: Vector3, action: String, trip: int) -> void:
 	if id <= 0 or trip != round_id: return
 	if action == "ping" and ping.is_empty():
-		if absf(at.x)>58 or at.z < -78 or at.z>26 or at.y < -30 or at.y > 1: return
+		if absf(at.x)>58 or at.z < -78 or at.z>(72 if at.x>=0 else 26) or at.y < -30 or at.y > 1: return
 		ping = {"id":id,"x":at.x,"y":at.y,"z":at.z}
 		_ping_left = rules.pingSeconds
 		return

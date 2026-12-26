@@ -10,8 +10,13 @@ var sparkle: MeshInstance3D
 var heart: MeshInstance3D
 var heart_age := 3.0
 var _curves: Array[Curve3D] = []
+var _coil: Array[Node3D] = []
+var _lead := MeshInstance3D.new()
+var _home: Array[Vector3] = []
+var post := StaticBody3D.new()
 
-func build(points: Array[Vector3]) -> void:
+func build(points: Array[Vector3], inlet: Node3D) -> void:
+	_home = points
 	for i in 3:
 		var at := points[i+1]
 		var knot := Shape.new()
@@ -60,7 +65,78 @@ func build(points: Array[Vector3]) -> void:
 	thanks.oval(Vector3(-.14,.13,.02),Vector3(.048,.028,.02),Color.WHITE,7,.6)
 	heart = thanks.build(self,"Thanks",.6)
 	heart.hide()
-	_cove(points[4])
+	_cove(inlet,points[5])
+	_coral(points[2])
+	var line := CylinderMesh.new()
+	line.top_radius = .048
+	line.bottom_radius = .048
+	line.height = 1
+	line.radial_segments = 7
+	_lead.mesh = line
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = ROPE_COLOR
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_lead.material_override = mat
+	add_child(_lead)
+	_lead.hide()
+
+const ROPE_COLOR := Color("#ff9c48")
+func _coral(at: Vector3) -> void:
+	var root := Shape.new()
+	root.oval(Vector3(0,-1.95,0),Vector3(1.64,.68,1.42),Color("#417384"),9)
+	root.tube([Vector3(0,-2,0),Vector3(.11,-.5,0),Vector3(0,.66,0)],.8,Color("#ce586f"),.62)
+	for j in 6:
+		var a := TAU*j/6
+		var tip := Vector3(cos(a)*.86,1.15+.35*sin(a*2),sin(a)*.86)
+		root.tube([Vector3(0,.14,0),tip*.74,tip],.26,HOT,.52)
+		root.oval(tip,Vector3.ONE*.17,LIGHT,8)
+	root.build(self,"Staghorn",.12).position = at
+	for j in 24:
+		var coil := Shape.new()
+		var p := PackedVector3Array()
+		for k in 3:
+			var t := (j+k*.5)/24
+			p.append(Vector3(sin(TAU*t)*.94,-.47+t*.87,cos(TAU*t)*.94))
+		coil.tube(p,.073,ROPE_COLOR if j%3 else LIGHT)
+		var segment := coil.build(self,"Wrap",.38)
+		segment.position = at
+		_coil.append(segment)
+	# Leave a clear swimming circle around the stem.
+	var hit := CollisionShape3D.new()
+	var stem := CylinderShape3D.new()
+	stem.radius = .84
+	stem.height = 3.5
+	hit.shape = stem
+	post.position = at+Vector3.DOWN*.55
+	post.add_child(hit)
+	add_child(post)
+
+func _rope(start: Vector3, end: Vector3) -> void:
+	var delta := end-start
+	if delta.length()<.05: return
+	_lead.visible = true
+	_lead.position = start.lerp(end,.5)
+	_lead.basis = Basis(Quaternion(Vector3.UP,delta.normalized())).scaled_local(Vector3(1,delta.length(),1))
+
+func move_knots(stage: int, bob: Vector3, carried: bool, angle: float, at: Vector3, leg: Vector3) -> void:
+	_lead.hide()
+	if stage==1:
+		loops[0].position = bob
+		cords[0].visible = not carried
+		sparkle.visible = not carried
+		if carried: _rope(bob,_home[2])
+	if stage<=2:
+		var progress := absf(angle)/TAU
+		for j in _coil.size():
+			var index := j if angle>=0 else 23-j
+			_coil[j].visible = index>=floori(24*progress)
+		var end := _home[2]+Vector3(.94*sin(angle),-.47+progress*.87,.94*cos(angle))
+		loops[1].position = end if stage!=2 or not carried else at.move_toward(end,.68)+Vector3.UP*.12
+		if stage==2 and carried: _rope(end,loops[1].position)
+	if stage<=3:
+		loops[2].position = leg
+		cords[2].hide()
+		if stage==3: _rope(leg,_home[0])
 
 func _heart_point(t: float) -> Vector3:
 	return Vector3(16*pow(sin(t),3),13*cos(t)-5*cos(2*t)-2*cos(3*t)-cos(4*t),0)*.018
@@ -77,6 +153,8 @@ func show_step(step: int, animate: bool) -> void:
 		else:
 			loops[i].visible = active
 			loops[i].scale = Vector3.ONE
+	_lead.hide()
+	for segment in _coil: segment.visible = step<=2
 	sparkle.visible = step==1
 
 func thank() -> void:
@@ -102,7 +180,7 @@ func animate(dt: float, time: float, step: int, turtle: Vector3, camera: Camera3
 		heart.scale = Vector3.ONE*minf(1,.05+heart_age*6)*clampf((2.0-heart_age)*3,.01,1)
 		if heart_age>=2: heart.hide()
 
-func _cove(at: Vector3) -> void:
+func _cove(inlet: Node3D, at: Vector3) -> void:
 	# The three open shells mark the inside of the horseshoe.
 	var bed := Shape.new()
 	var reef := Shape.new()
@@ -136,8 +214,8 @@ func _cove(at: Vector3) -> void:
 			reef.tube([sponge,top],.13,Color("#e46088"),1.13)
 			reef.oval(top,Vector3(.165,.066,.165),Color("#ffa766"),8)
 			reef.oval(top+Vector3.UP*.042,Vector3(.092,.029,.092),Color("#ad4666"),8)
-	bed.build(self,"ShellCove").position = at
-	reef.build(self,"CoveCoral",.2).position = at
+	bed.build(inlet,"ShellCove").position = at
+	reef.build(inlet,"CoveCoral",.2).position = at
 
 func _shell(reef: Shape, root: Vector3, a: float) -> void:
 	var rim := Vector3(cos(a),0,-sin(a))

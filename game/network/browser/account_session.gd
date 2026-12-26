@@ -1147,7 +1147,7 @@ func fishing_snapshot() -> Dictionary:
 	return _fishing_state
 
 func save_turtle_step(step: int) -> bool:
-	if not admitted or zone!="reef" or step!=turtle_step or step>=5: return false
+	if not admitted or zone!="reef" or step!=turtle_step or step==5 or step>7: return false
 	_send_pose()
 	return _send_packet({"type":"progress","action":"turtleRescue","step":step})
 

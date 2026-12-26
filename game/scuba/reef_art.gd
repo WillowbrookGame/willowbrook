@@ -43,7 +43,7 @@ func _ready() -> void:
 		if not launch.is_ancestor_of(mesh): mesh.material_override = palette
 	# Follow the inner and outer facets, leaving both cave mouths open. The
 	# camera and the swimmer share these surfaces. Delicate plants are soft.
-	for group in ["Caverns", "Bay", "Mailboat"]:
+	for group in ["Caverns", "Bay", "Mailboat", "Sanctuary"]:
 		for mesh: MeshInstance3D in layout.get_node(group).find_children("*", "MeshInstance3D", true, false):
 			var solid := StaticBody3D.new()
 			var collision := CollisionShape3D.new()
@@ -131,6 +131,12 @@ func floor_at(at: Vector3) -> float:
 	return -6.4 - clampf(8.0-at.z,0.0,22.0)*.5 - clampf(-30.0-at.z,0.0,30.0)*.42
 
 func landmark(at: Vector3) -> String:
+	if at.z>24 and at.x>=0:
+		if at.z>=57 and at.x>33: return "Shell Cove"
+		if at.z>=43 and at.x>=35: return "Shark Pass"
+		if at.z>=38 and at.z<=46 and at.x<36: return "Current Channel"
+		if at.z<38 and at.x<22: return "Jellyfish Garden"
+		return "Turtle Inlet"
 	if at.z < -26.0:
 		if at.x < -12.0 and at.x > -43.0 and at.z > -68.0: return "Crystal Caverns"
 		return "Shipwreck Bay"

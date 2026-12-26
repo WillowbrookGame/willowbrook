@@ -60,7 +60,7 @@ func _load_valid_profile(path: String) -> Dictionary:
 		return {}
 	var merged := _defaults()
 	merged.merge(candidate,true)
-	if not merged.turtle_step is int or merged.turtle_step<0 or merged.turtle_step>5: merged.turtle_step = 0
+	if not merged.turtle_step is int or merged.turtle_step<0 or merged.turtle_step>7: merged.turtle_step = 0
 	if not WOODS.valid(merged.woods_paddles): merged.woods_paddles = 0
 	if not merged.bug_book is Dictionary: merged.bug_book={}
 	PETS.retire_fish(merged)
@@ -77,7 +77,7 @@ func _defaults() -> Dictionary:
 
 
 func _valid(value: Dictionary) -> bool:
-	if not value.turtle_step is int or value.turtle_step<0 or value.turtle_step>5: return false
+	if not value.turtle_step is int or value.turtle_step<0 or value.turtle_step>7: return false
 	if not WOODS.valid(value.get("woods_paddles")): return false
 	if typeof(value.get("stars")) != TYPE_INT or value.stars < 0 or value.stars > MAX_STARS:
 		return false

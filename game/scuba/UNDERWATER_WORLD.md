@@ -8,12 +8,19 @@ The Dive Shop offers a boat ride, equipment and an optional lead. Once in the wa
 | --- | --- | ---: | ---: |
 | Original reef and Phase 1 | X ±29, Z −26 to +26 | 58 × 52 m | 17.4 m |
 | Phase 2 | X ±58, Z −78 to +26 | 116 × 104 m · 4× | 30 m |
-| Outer ocean target | X ±116, Z −182 to +26 | 232 × 208 m · 16× | 60 m |
+| Phase 3 | Phase 2 plus Turtle Inlet at X 0 to +58, Z +26 to +72 | 14,732 m² · +22% over Phase 2 | 30 m |
+| Outer ocean target (main reef) | X ±116, Z −182 to +26 | 232 × 208 m · 16× | 60 m |
+
+Turtle Inlet adds a 58 × 46 m shelf behind the boat. Anyone can visit the kelp beds, swim through the two arches or watch the jellyfish and shark without starting a rescue. Keep the inlet attached as the main reef expands.
 
 The outer target depends on playtesting. At 5.6 m/s a clear 208 m swim takes about 37 seconds. Aim for a recognizable landmark or decision every 10–15 seconds. Shorten dead water. Show distant silhouettes before adding arrows.
 
 ```text
-                       Dive boat
+                                                       Shell Cove
+                                                            │
+                                     Current Channel ── Shark Pass
+                                            │
+                       Dive boat ─── Jellyfish Garden
                            │
                    Sunbeam Shallows ────────── Current Valley
                            │                         │
@@ -50,10 +57,10 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 
 - **Return boat · playable.** Use Sonar to find the striped buoy in Sunbeam Shallows. Hold Up to surface. Swim to the stern ladder and press E, controller X or **Board boat**. Choose **Ride back** for a short crossing to the Dive Shop or **Keep swimming** to stay in the water with your tow. **Dock now** skips the crossing. Friends can keep diving.
 - **Dive controls · implemented.** E interacts with the boat or turtle rescue and otherwise keeps the dive active. Controller X interacts at those stops and returns to the shop elsewhere. The Dive Shop button remains a shortcut anywhere. Both crossings show the selected diver in their wetsuit.
-- **[Rescue Pebble](REEF_EDITING.md#rescue-pebble) · playable.** Find the turtle beside the first ring in Sunbeam Shallows. Trace the orange line to its float, undo three knots and swim together to Shell Cove. Pebble remembers each diver separately and swims over to say hello on later dives.
-- In Coral Kingdom, herd a separated school by approaching from the side. Give a hermit crab a matching shell. Add a gentle shark patrol at the outer wreck and a whale crossing visible to everyone.
+- **[Rescue Pebble](REEF_EDITING.md#rescue-pebble) · playable.** Earn Pebble's trust beside the first ring. Sink the float, swim a circle around the coral and pull the line between flipper kicks. Guide Pebble along your bubble trail through Jellyfish Garden, Current Channel and Shark Pass. A friend can shield the turtle or attract the shark to a vent. Each section has a safe place to retry. Reach Shell Cove together for a reunion and a greeting on future dives. Aim for 4–6 minutes on a first attempt and check that with a family playtest.
+- In Coral Kingdom, herd a separated school by approaching from the side. Give a hermit crab a matching shell. Add a second gentle shark patrol at the outer wreck and a whale crossing visible to everyone.
 - Give the Dive Master a rotating list of fish and landmark photos. Preserve old Photo Book IDs. Unlock aquarium inhabitants and salvage decorations at the shop, including for players without a home.
-- **Rescue checks · passed on PC.** Cargo and rescue can be interrupted independently. Reload, older profiles, failed writes, personal progress with two divers and separate browser accounts are covered. Repeat those checks before enabling permanent collection rewards.
+- **Rescue checks · passed on PC.** Cargo and rescue can be interrupted independently. Checks cover the three scares, reloads at checkpoints, older profiles, failed writes, replay, two divers helping one another and separate browser accounts. Repeat those checks before enabling permanent collection rewards.
 
 ## 4 · Open the eastern routes
 

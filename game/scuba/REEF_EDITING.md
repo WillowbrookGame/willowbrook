@@ -33,16 +33,35 @@ After importing, run `godot --headless --path . --script res://game/scuba/test_s
 
 ## Rescue Pebble
 
-Swim to the green turtle on the right of the first musical ring. Press **E**, controller **X** or **Help Pebble** within 2.55 m. Follow the glint on the orange line to the striped float. Untie the float, the middle knot and the loop by the rear flipper, in that order. The cleared cord disappears. Sonar points to the current objective.
+Look to the right of the first musical ring in Sunbeam Shallows. Press **E**, controller **X** or the yellow touch button to use the action shown. R or controller Y toggles Sonar. You can explore Turtle Inlet without starting the rescue.
 
-Swim toward Shell Cove with Pebble. If you get ahead, return to the turtle and continue together. Reaching the shells alone leaves the escort open. After arriving together, look for a greeting near the first ring on your next dive.
+1. **Calm Pebble.** Move close, start calming and stay still for about 2½ seconds. Fast swimming drains trust. Swimming away ends the attempt.
+2. **Sink the float.** Follow the orange cord to the striped float. Grab it and hold Shift, RT or **Down** until you reach about 5.2 m. Ease off and the float pulls you back up.
+3. **Unwind the line.** Take the line at the coral. Use the overhead view to swim a circle in either direction. Turning back winds the cord back up. Stay close to the post.
+4. **Free the flipper.** Watch the rear flipper. Pull once during each rest, three times in total. Pulling during a kick costs one good pull.
 
-Each diver saves their own meeting, knots and arrival. Leaving during the escort resumes at the freed turtle on the next dive. Shared mail and personal photos stay separate. The rescue awards no Stars. The [route](../network/browser/reef_turtle.json) supplies interaction positions to both Godot and the browser server. Deploy matching builds. Keep the curved escort lane clear of the first ring and the return boat.
+Pebble now follows the bubbles left along your actual path. Use **Wait here** to scout and **Call Pebble** to start swimming together again. If you get too far ahead, swim back and call. A scare sends Pebble to shelter. Follow the marker and use **Comfort** to try that stretch again. There is no damage or countdown.
 
-Run these checks from the imported project. The first drives the real swim and input paths with a temporary profile. The account test uses two disposable players and restarts a local server.
+| Stretch | How to cross |
+| --- | --- |
+| Jellyfish Garden | Follow the gaps through three rows of moving jellyfish or change depth to avoid the bells and tentacles. Leave room for Pebble to follow. |
+| Current Channel | Swim against the flow to stay upstream of Pebble. Rest behind the two rocks and cross between surges. A second diver can swim upstream to shield the turtle. |
+| Shark Pass | Stay low in tall seagrass. Watch the patrol and slip by, or activate a bubble vent to draw the shark away. A friend can swim to a vent while you lead. |
+| Shell Cove | Arrive together. Pebble celebrates with three family members and greets you on later dives. After the celebration, **Rescue again** at the cove starts a practice run at the first ring and keeps the completed save. |
+
+The [route](../network/browser/reef_turtle.json) supplies the same stops and save order to Godot and the browser server. Use matching builds. Each diver saves progress after every rescue task and completed stretch. On a new dive, return to Pebble at the last checkpoint and call to continue. Completed saves keep ID 5, so the new order is 0 → 1 → 2 → 3 → 4 → 6 → 7 → 5. Cargo, Stars and photos are independent.
+
+The inlet spans X 0 to 58 and Z 26 to 72. Keep the solid banks in **Sanctuary** separate from the soft beds. Check the openings, rocks, grass and vents in [turtle_inlet.gd](turtle_inlet.gd) when moving scenery. Rebuild the inlet from the project root and reimport in Godot.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 -P game/scuba/reef_kit/build_reef.py -- --sanctuary-only
+```
+
+The rescue test drives the swim controls with a temporary profile. The expedition test covers the new shoreline and arches. Use the two-client commands below with `test_scuba_presence.gd` to check shielding, vent help and independent progress. The account test uses two disposable players and restarts a local server.
 
 ```sh
 godot --headless --path . --script res://game/scuba/test_scuba_turtle.gd --fixed-fps 60
+godot --headless --path . --script res://game/scuba/test_scuba_expedition.gd --fixed-fps 60
 godot --headless --path . --script res://game/network/browser/test_reef_photo_packets.gd
 node game/network/browser/test_preview_accounts.mjs game/network/browser/standalone-runtime
 ```

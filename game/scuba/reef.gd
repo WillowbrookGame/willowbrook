@@ -27,6 +27,7 @@ const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
 const EXTENT:=Vector2(58,78)
 const SHORE_Z:=26.0
+const INLET_Z:=72.0
 const TOP:=-.35
 const SPEED:=5.6
 var diver: CharacterBody3D
@@ -330,7 +331,7 @@ func _layout(force_touch := false) -> void:
 	hint.position = Vector2((screen_size.x-hint.size.x)*.5,screen_size.y-lift*s-hint.size.y)
 	_label_style(treasure_banner,16 if narrow or short else 19,s)
 	var width := minf(area.x-36, 408.0 if narrow or not short else area.x-280)
-	var banner_y := 61.0 if area.x >= 1000 else 186.0
+	var banner_y := 87.0 if area.x >= 1000 else 186.0
 	if short and not narrow:
 		banner_y = 139.0
 	treasure_banner.position = Vector2((area.x-width)*.5,banner_y)*s
@@ -433,6 +434,7 @@ func open_photo_book() -> void:
 	photo_book.configure_tabs(tabs)
 	photo_book.open("reef")
 	rescue.button.hide()
+	rescue.meter.hide()
 	if is_instance_valid(_presence):
 		_presence.set_zone_book_open(self,true)
 	sonar_button.hide()
@@ -741,8 +743,11 @@ func _physics_process(delta: float) -> void:
 		if counts.y > 0:
 			parts.append("Rings %d / %d" % [counts.y, rings.total_count()])
 		activity_counts.text = "  ·  ".join(parts)
-		activity_counts.visible = not parts.is_empty()
 		activity_counts.reset_size()
+	var meter := rescue.meter
+	if meter.visible and treasure_banner.visible and meter.get_global_rect().intersects(treasure_banner.get_global_rect()):
+		meter.hide()
+	activity_counts.visible = counts!=Vector2i.ZERO and not (meter.visible and meter.get_global_rect().intersects(activity_counts.get_global_rect()))
 
 
 func _on_ring_passed(passed: int, total: int, completed: bool) -> void:
@@ -777,16 +782,23 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		lift = 0.0
 	elif is_zero_approx(vertical) and is_zero_approx(lift) and rings.lead != null:
 		target = _trim_depth(target, rings.lead)
+	if not cargo.towing:
+		target = rescue.velocity(diver.position,target,vertical)
 	if swim_player!=null:
 		DIVER_VIEW.animate(swim_player,target.length_squared()>.15)
 	target.y+=lift
 	diver.velocity=diver.velocity.move_toward(target,(18.0 if target.length_squared()>.03 else 26.0)*dt)
+	var in_inlet := diver.position.z>SHORE_Z
 	diver.move_and_slide()
 	var at:=diver.position
+	# Slide along the inside corner without snapping back to the old shore.
+	if at.z>SHORE_Z and at.x<0:
+		if in_inlet: at.x = 0
+		else: at.z = SHORE_Z
 	var floor_y:float=art.floor_at(at)
 	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=floor_y+.9 and diver.velocity.y<0.0):
 		diver.velocity.y=0.0
-	diver.position=Vector3(clampf(at.x,-EXTENT.x,EXTENT.x),clampf(at.y,floor_y+.9,TOP),clampf(at.z,-EXTENT.y,SHORE_Z))
+	diver.position=Vector3(clampf(at.x,-EXTENT.x,EXTENT.x),clampf(at.y,floor_y+.9,TOP),clampf(at.z,-EXTENT.y,INLET_Z))
 	if Vector2(target.x,target.z).length_squared()>.04:
 		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(target.x,target.z),minf(1.0,dt*11.0))
 	avatar.rotation.x=lerpf(avatar.rotation.x,-clampf(diver.velocity.y*.12,-.32,.32),minf(1.0,dt*8.0))
@@ -816,8 +828,14 @@ func _update_camera(dt: float) -> void:
 	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
 	if rescue.is_inside_tree(): rescue.frame_target(dt,_yaw)
 	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset
-	var arm := Basis(Vector3.UP,_yaw+rescue.view_yaw) * Basis(Vector3.RIGHT,minf(1.12,-_pitch + .64*cargo.net_focus)) * Vector3.BACK
-	var destination := pivot + arm * (5.2 + narrow * 1.45 + 2.25*cargo.net_focus)
+	# See the whole loop while circling the coral. Pull back for two swimmers.
+	var circle := rescue.circle_view
+	var wide := rescue.wide_view
+	if circle>.001: pivot = pivot.lerp(rescue.points[rescue.LOOP],circle*(.74-.29*narrow))
+	var pitch := lerpf(minf(1.12,-_pitch+.64*cargo.net_focus),-1.46,circle)
+	var arm := Basis(Vector3.UP,_yaw+rescue.view_yaw)*Basis(Vector3.RIGHT,pitch)*Vector3.BACK
+	camera.fov = 66+circle*(26+11*narrow)+wide*4
+	var destination := pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
 	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
 	var submerged := clampf(destination.y,art.floor_at(destination)+.38,-.18)
 	destination.y = lerpf(submerged,clampf(destination.y,1.6,3.4),surfacing)
@@ -825,6 +843,7 @@ func _update_camera(dt: float) -> void:
 	# Check the smoothed path too, so orbiting beside the arch can't cut through a post.
 	if dt > 0.0:
 		var query := PhysicsRayQueryParameters3D.create(pivot, at, 1, [diver.get_rid()])
+		if circle>.01: query.exclude = [diver.get_rid(),rescue.trail.post.get_rid()]
 		var wall := get_world_3d().direct_space_state.intersect_ray(query)
 		if not wall.is_empty():
 			at = wall.position - pivot.direction_to(wall.position) * .15
@@ -838,7 +857,7 @@ func _update_camera(dt: float) -> void:
 	if at.distance_squared_to(pivot) > .02:
 		# Keep the swimmer in the lower third and the next opening in sight.
 		camera.look_at(pivot, Vector3.UP)
-		camera.rotate_object_local(Vector3.RIGHT, .203)
+		camera.rotate_object_local(Vector3.RIGHT, (.203-.045*wide)*(1-circle))
 
 func return_to_shop() -> void:
 	if not swim_controls_active():return

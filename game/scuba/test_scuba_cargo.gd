@@ -17,6 +17,11 @@ func check(ok: bool, why: String) -> void:
 func model() -> void:
 	var round_state := ROUND.new()
 	var start: Vector3 = round_state.start
+	round_state.request(1,Vector3(-3,-3,60),"ping",1)
+	check(round_state.ping.is_empty(),"No inlet west of the boat")
+	round_state.request(1,Vector3(44,-3,61.5),"ping",1)
+	check(not round_state.ping.is_empty(),"Can ping from Shell Cove")
+	round_state = ROUND.new()
 	round_state.request(8,Vector3.ZERO,"attach",1)
 	check(round_state.lead == 0, "Remote grab denied")
 	round_state.request(1,start,"attach",1)

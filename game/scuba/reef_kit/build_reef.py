@@ -68,6 +68,8 @@ class Mesh:
         self.face([p+i for i in range(n-1,-1,-1)],c)
         self.face([p+n+i for i in range(n)],c)
     def export(self,name):
+        if '--sanctuary-only' in sys.argv and not name.startswith('reef-sanctuary'):
+            return
         if '--boat-only' in sys.argv and name not in ('reef-boarding','reef-bay','reef-shoals','reef-sand'):
             return
         if '--bay-only' in sys.argv and name not in (
@@ -650,3 +652,59 @@ for i in range(4):
 for r in [.71,1.04]:
     hoop(boarding,(bx,0,bz),r,.028,22,['abfff6','e2fffb','70d9eb'],True)
 boarding.export('reef-boarding')
+
+# Shell Cove extends the sunny shelf beyond the boat. The sand already runs
+# under this inlet. Split hard silhouettes from the soft, swimmable beds.
+R=random.Random(3037)
+banks=Mesh()
+beds=Mesh()
+lavender=('bd89f5','713e9d','ffdfed')
+lagoon=['144564','1b6976','429288','aae5bd','86bb9a']
+def bank(x,z,w,d,h,colors,full=True):
+    terrace(banks,x,-7.3,z,w,d,h+.9,lagoon if z<47 else crag,9)
+    if not full:return
+    y=-6.48+h
+    fan(beds,x,y,z,min(5.8-h,2.1),R.uniform(-1,1),colors)
+    for j in (-1,1):
+        a=x+w*.76*j
+        kelp(beds,a,-6.58,z+d*.31,R.uniform(2,4.8))
+        sponge(beds,x+.38*j,y,z+.18,R.uniform(.48,.87),colors[0],colors[2])
+    if h<3.8:coral(beds,x+.22,y,z-.27,1.7,colors,R.random()*4)
+
+# Rim and backdrop, with distinct hues as the diver rounds each bend.
+for i,z in enumerate(range(30,79,6)):
+    for x in [-2.2,60.5]:
+        bank(x,z,5.1,5.0,R.uniform(4.1,6.7),[lavender,cool,yellow][i%3],i%2==1)
+for i,x in enumerate(range(4,60,7)):
+    bank(x,74.6,5.7,5.1,R.uniform(4.3,6.7),cool,i%2==0)
+for i,x in enumerate(range(-58,-2,7)):
+    bank(x,30.3,5.3,4.3,R.uniform(2.1,4.9),pink,i%2==1)
+# Jellyfish channel, X 9 to 19. Leave room for surfacing and the follow camera.
+for i,z in enumerate([22,27,32,36]):
+    for side in [-1,1]:
+        bank(14+8.65*side,z,3.6,3.7,[2.25,4.8,3.8,2.8][i],lavender if side==1 else berry)
+        kelp(beds,14+6.3*side,-6.55,z-.67,4.5)
+# Current breaks. Each rock has a pocket of calm on its +Z side.
+for x in [21,29]:
+    bank(x,37.6,1.92,1.63,4.4,yellow)
+    for j in [-1,0,1]:
+        sponge(beds,x+.64*j,-6.45,39.5,.64+.14*j,'ff9033','ffef96')
+for i,x in enumerate([7,12,18,24,29,33]):
+    bank(x,47.7,3.3,2.45,1.8+1.5*math.sin(.72*i)**2,yellow)
+# Quiet side passages around the patrol and a kelp forest leading back home.
+for i,(x,z) in enumerate([(30,30),(36,33),(46,28),(52,36),(47,43),
+        (51,49),(53,55),(52,64),(35,62),(30,56),(23,56),(16,61),(8,53),(6,66),(24,68)]):
+    bank(x,z,3.4,3.3,R.uniform(1.45,4.4),[pink,cool,lavender][i%3])
+    for k in range(3):
+        kelp(beds,x+R.uniform(-3,3),-6.5,z+2.8,4.3)
+# Two linked swim-throughs in the quiet water behind the channel.
+for x,z in [(14,54),(21,62)]:
+    for s in [-1,1]:
+        bank(x+3.75*s,z,1.7,2,5.1,cool)
+    banks.column(x,-1.85,z,[(0,4.5,1.28,0,0),(.78,5.45,1.62,0,0),(1.28,3.9,1.13,.2,.2)],['225472','619899','bee1ad'],10,irregular=.06)
+for i in range(68):
+    x=R.uniform(3,55); z=R.uniform(25,69)
+    star(beds,x,z,R.uniform(.17,.48))
+    if i%2:kelp(beds,x,-6.5,z,R.uniform(.38,.87))
+banks.export('reef-sanctuary')
+beds.export('reef-sanctuary-gardens')
