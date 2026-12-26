@@ -289,12 +289,16 @@ func _cancel_departure() -> void:
 		var cover = JavaScriptBridge.get_interface("WillowbrookTakeoff")
 		if cover!=null: cover.cancel()
 
+func _enter_dash() -> void:
+	var tree := get_tree()
+	tree.set_meta("mail_runner",{"character":arena_avatar.get_meta("avatar_id"),"style":arena_avatar.get_meta("style","-----")})
+	await _change_zone("res://game/mail_dash/dash.tscn")
+	if not changing: tree.remove_meta("mail_runner")
+
+
 func _town_extra_interact() -> bool:
 	if _near_dash():
-		if not changing:
-			get_tree().set_meta("mail_runner",{"character":arena_avatar.get_meta("avatar_id"),"style":arena_avatar.get_meta("style","-----")})
-			_change_zone("res://game/mail_dash/dash.tscn")
-			if not changing: get_tree().remove_meta("mail_runner")
+		if not changing: _enter_dash()
 		return true
 	if _at_balloon():
 		if not changing: _board_balloon()

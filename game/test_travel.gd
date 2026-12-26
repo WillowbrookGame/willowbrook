@@ -5,6 +5,7 @@ const TRAVEL := preload("res://game/travel/transition.gd")
 const FLIGHT := preload("res://game/travel/flight.gd")
 const TOWN := "res://game/town.tscn"
 const ROOM := "res://game/room.tscn"
+const DASH := "res://game/mail_dash/dash.tscn"
 var failures := 0
 
 
@@ -31,6 +32,8 @@ func _run() -> void:
 		_check(route[1]==TRAVEL.ROOM_NAMES[id],"Wrong destination for "+id)
 		keys[route[0]] = true
 	remove_meta("room_destination")
+	_check(TRAVEL.destination(self,DASH)==["plane","Air Mail Dash"],"Missing Air Mail Dash route")
+	_check(keys.size()==20,"Expected all 20 travel shots")
 	var viewport := SubViewport.new()
 	viewport.own_world_3d = true
 	root.add_child(viewport)
@@ -107,6 +110,17 @@ func _round_trip() -> void:
 	current_scene.go_to_town()
 	await _arrive(TOWN)
 	_check(current_scene.player.position.distance_to(door)<2.2,"Lost return point")
+	var depot: Vector3 = current_scene.get_node("DashDepot/Board").global_position
+	var avatar: String = current_scene.arena_avatar.get_meta("avatar_id")
+	current_scene.player.global_position = depot+Vector3(0,.12,1)
+	_check(current_scene._interaction_text()=="Air Mail Dash","Missing garage prompt")
+	current_scene._interact()
+	_check(root.has_node(TRAVEL.LAYER) and has_meta("mail_runner"),"Missing garage departure")
+	await _arrive(DASH)
+	_check(current_scene.rider.avatar_id==avatar and not has_meta("mail_runner"),"Lost Air Mail Dash avatar")
+	current_scene.press("exit")
+	await _arrive(TOWN)
+	_check(current_scene.player.global_position.distance_to(depot)<2.2 and not has_meta("dash_return"),"Lost garage return point")
 	unload_current_scene()
 	for i in 8: await process_frame
 

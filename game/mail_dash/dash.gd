@@ -1,4 +1,5 @@
 extends Node3D
+const TRAVEL := preload("res://game/travel/transition.gd")
 const Route := preload("res://game/mail_dash/route.gd")
 const Street := preload("res://game/mail_dash/street.gd")
 const Display := preload("res://game/mail_dash/panel.gd")
@@ -71,6 +72,7 @@ var prize := false
 var learned := 0
 
 func _ready() -> void:
+	TRAVEL.prepare("town")
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	session=get_node_or_null("/root/WillowbrookBrowserSession" if web else "/root/WillowbrookSession")
 	street.lite = web and JavaScriptBridge.eval("window.willowbrookLite===true",true)
@@ -361,9 +363,10 @@ func press(action: String) -> void:
 		"mute": muted=not muted
 		"exit":
 			if state=="paused": _finish()
-			get_tree().set_meta("dash_return",true)
-			if get_tree().change_scene_to_file("res://game/town.tscn")!=OK:
-				get_tree().remove_meta("dash_return")
+			var tree := get_tree()
+			tree.set_meta("dash_return",true)
+			if await TRAVEL.change(tree,"res://game/town.tscn")!=OK:
+				tree.remove_meta("dash_return")
 				_flash("Town could not load.",2)
 	panel.queue_redraw()
 

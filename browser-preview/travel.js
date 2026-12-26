@@ -33,7 +33,11 @@
   // Retain the return trip and nearby doors. A small first frame can move
   // immediately, even on a slow connection or when autoplay is disabled.
   function prepare(key) {
-    if (shots.has(key)) return;
+    const cached = shots.get(key);
+    if (cached) {
+      prepareVideo(key, cached);
+      return;
+    }
     if (shots.size >= 3) {
       for (const [id, shot] of shots) {
         if (shot === active || id === 'town') continue;
@@ -57,20 +61,28 @@
     const request = new AbortController();
     const shot = {poster, video, request};
     shots.set(key, shot);
-    if (still.matches) return;
+    prepareVideo(key, shot);
+  }
+
+  function prepareVideo(key, shot) {
+    const {video, request} = shot;
+    if (still.matches || shot.loading || video.src) return;
     const path = './travel/' + key + '.mp4';
     if (location.protocol === 'file:') {
       video.src = path;
       return;
     }
     // The game server needn't implement media range requests.
+    shot.loading = true;
     fetch(path, {signal:request.signal}).then(response => {
       if (response.ok) return response.blob();
     }).then(blob => {
       if (!blob || request.signal.aborted) return;
       video.src = shot.url = URL.createObjectURL(blob);
       if (active === shot) play(shot);
-    }).catch(() => {}); // Network failures and cancellations leave the poster.
+    }).catch(() => {
+      // Leave the poster visible. A later visit can retry the download.
+    }).finally(() => { shot.loading = false; });
   }
 
   function play(shot) {
@@ -108,6 +120,13 @@
     video.pause();
     if (video.readyState) video.currentTime = 0;
   }
+
+  still.addEventListener('change', () => {
+    if (still.matches && active) {
+      active.video.pause();
+      active.video.remove();
+    }
+  });
 
   window.WillowbrookTravel = {prepare, begin, finish};
 })();

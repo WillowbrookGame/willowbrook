@@ -21,7 +21,13 @@ try {
     ['town','Willowbrook Town',1100,640],['ferry','Sailing to the Island',360,690],
     ['woods','Firefly Woods',640,320],['plane','Airfield',960,540],['cafe','Sunny Cafe',820,540],
     ['skate','Skate Park',760,480],['library','Willowbrook Library',320,560],
-    ['paint','Warehouse Yard',390,844],
+    ['paint','Warehouse Yard',390,844],['plane','Air Mail Dash',960,540],
+    ['dive','Dive Shop',400,840],['snowbell','Snowbell Island',760,480],
+    ['skyhill','Skyhill Park',768,576],['academy','Jetpack Academy',320,560],
+    ['museum','Bug Museum',1024,576],['home','The Neighborhood',390,844],
+    ['arcade','Willowbrook Arcade',320,560],['city_hall','City Hall',960,540],
+    ['store','General Store',820,540],['vet','Willowbrook Vet',320,560],
+    ['salon','Salon',820,540],
   ]) {
     await page.setViewportSize({width,height});
     await page.evaluate(([key,title])=>{
@@ -49,16 +55,25 @@ try {
       return !document.querySelector('#wb-trip') && film.paused;
     }));
   }
-  await page.route('**/travel/bank.mp4',route=>route.abort());
+  const failed = page.waitForEvent('requestfailed',req=>req.url().endsWith('/travel/bank.mp4'));
+  await page.route('**/travel/bank.mp4',route=>route.abort(),{times:1});
   await page.evaluate(()=>WillowbrookTravel.begin('bank','Willowbrook Bank'));
+  await failed;
   await page.locator('#wb-trip img').evaluate(img=>img.decode());
+  assert.equal(await page.locator('#wb-trip video').getAttribute('src'),null);
+  await page.evaluate(()=>WillowbrookTravel.begin('bank','Willowbrook Bank'));
+  await page.waitForFunction(()=>document.querySelector('#wb-trip video').currentTime>.15);
   await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForSelector('#wb-trip video',{state:'detached'});
   await page.evaluate(()=>WillowbrookTravel.begin('paint','Warehouse Yard'));
   assert.equal(await page.locator('#wb-trip video').count(),0);
   assert.equal(await page.locator('#wb-trip .film').evaluate(el=>getComputedStyle(el).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.evaluate(()=>WillowbrookTravel.begin('paint','Warehouse Yard'));
+  await page.waitForFunction(()=>document.querySelector('#wb-trip video').currentTime>.15);
   await page.evaluate(()=>WillowbrookTravel.finish());
   await page.waitForSelector('#wb-trip',{state:'detached'});
-  console.log('PASS silent travel loops, poster fallback, repeated trips, tablet and portrait fit, reduced motion and cleanup');
+  console.log('PASS 20 silent travel loops, poster fallback and retry, repeated trips, tablet and portrait fit, reduced motion and cleanup');
 } finally {
   await browser?.close();
   await server.close();

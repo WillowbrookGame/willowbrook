@@ -30,6 +30,10 @@ update a subset. For a quick look, render with stride 30 instead of 1 and skip
 encoding. The renderer saves one sample per second at that stride.
 
 `godot --headless --path . --script res://game/test_travel.gd` checks the
-routes, blinks, motion across 120 frames, loop seams and asset pairs. Run without `--headless` to test a Town to
-Cafe round trip. The exported shell is exercised by
-`browser-preview/test-travel.mjs`.
+routes, blinks, motion across 120 frames, loop seams and asset pairs. Run
+without `--headless` to test round trips from Town to Sunny Cafe and Air Mail
+Dash. The postal garage shares the courier plane shot with the Airfield.
+
+Use `node browser-preview/test-travel.mjs WEB_ROOT PLAYWRIGHT_INDEX CHROMIUM_EXE`
+to exercise all 20 clips in an exported shell, including fallback, retry,
+reduced motion and cleanup.

@@ -12,7 +12,7 @@ func run() -> void:
 	set_meta("willowbrook_save_override","")
 	set_meta("fishing_save_override","")
 	set_meta("willowbrook_profile",PROFILE.new(""))
-	if LINK.enter(self,"female-a")!=OK:
+	if await LINK.enter(self,"female-a")!=OK:
 		quit(1)
 		return
 	await scene_changed
