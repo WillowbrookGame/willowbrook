@@ -195,6 +195,19 @@ func _floor_block(p: Vector3,s: Vector3) -> void:
 	body.position = p
 	add_child(body)
 
+func _round_block(base: Vector3, radius: float, height: float) -> void:
+	# Keep the walking camera outside the skirt of the tree as well as the
+	# trunk. A round footprint still lets a child slide around the branches.
+	var body := StaticBody3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = height
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
+	body.position = base+Vector3.UP*.5*height
+	add_child(body)
+
 func _label(p: Vector3, title: String, scale_m: float, yaw:=0.0) -> Label3D:
 	var l := Label3D.new()
 	l.text = title
@@ -286,7 +299,7 @@ func _airport() -> void:
 		for side in [-1,1]:
 			var pos: Vector3 = base+Vector3.RIGHT*side*5.45
 			Festival.put(terminal,"Spruce",pos,0,.85)
-			_floor_block(pos+Vector3.UP,Vector3(1.15,2,1.15))
+			_round_block(pos,1.94,4.6)
 			m.box(door+front*1.1+Vector3(side*1.87,.046,0),Vector3(.13,.025,5.3),P.GOLD)
 	for i in 3:
 		var pos: Vector3 = PODIUM+STEPS[i]
@@ -298,13 +311,14 @@ func _airport() -> void:
 	for side in [-1,1]:
 		var pos: Vector3 = PODIUM+Vector3(side*6.36,0,-2.55)
 		Festival.put(terminal,"Spruce",pos,0,1.13)
-		_floor_block(pos+Vector3.UP,Vector3(1.35,2,1.35))
+		_round_block(pos,2.57,5.8)
 		m.bar(pos,pos+Vector3(0,5.5,1.55),.15,P.GOLD)
 	m.box(PODIUM+Vector3(0,5.33,-1),Vector3(12.94,1.2,.36),P.INK)
 	_label(PODIUM+Vector3(0,5.33,-.76),"ISLAND CUP",.86).modulate = P.GOLD
 	Festival.put(terminal,"Fans",PODIUM+Vector3(0,0,-3.4))
 	_floor_block(PODIUM+Vector3(0,1,-4.4),Vector3(9,2,2.86))
 	_snowman(Vector3(10,0,-6),1.38)
+	_round_block(Vector3(10,0,-6),2.08,5.8)
 	for j in 7:
 		_pine(Vector3(-22.9,0,-30+j*9),rng.randf_range(4,9))
 	# Scenic chairlift between the mountain and the village, well above
@@ -330,6 +344,8 @@ func _chevron(p: Vector3, c: Color, s: float) -> void:
 		m.box(p+Vector3(.64*side,0,0)*s,Vector3(1.62,.016,.36)*s,c,Basis(Vector3.UP,-.55*side))
 
 func _pine(p: Vector3,h: float) -> void:
+	if landscape==terminal and absf(p.x)<26 and absf(p.z)<36:
+		_round_block(m.xf*p,h*.283,h*.79)
 	m.cone(p,h*.34,h*.055,h*.044,Color("#84414e"),6)
 	for i in 3:
 		var base := p+Vector3.UP*h*(.16+.21*i)
@@ -424,6 +440,9 @@ func _circuit() -> void:
 				m.quad(left,right,end*right,end*left,EDGE if k%2 else wall)
 		elif i%9==0:
 			for side: int in [-1,1]:
+				# The inside shoulder of the starting straight borders the
+				# walkable apron. Its own lodges and trees fill that space.
+				if winter and side<0 and a.origin.x>25 and absf(a.origin.z)<41: continue
 				var point := Vector3(10.6*side,-.62,0)
 				if not winter:
 					scenery.roadside(m,id,i,side,bridge)
