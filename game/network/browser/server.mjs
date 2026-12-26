@@ -62,6 +62,7 @@ import {createPlayground} from './playground_preview.mjs';
 import {createBankElevator} from './bank_elevator.mjs';
 import {createRally} from './snowbell.mjs';
 import {createClimbRace} from './balloon_climb.mjs';
+import {createMailDash} from './mail_dash.mjs';
 import {createBalloonStars} from './balloon_stars.mjs';
 
 // Only fixed, public game resources. Keep HTML, service workers, Parent Desk,
@@ -297,6 +298,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const playground=createPlayground({admitted});
  const bankElevator=createBankElevator();
  const climbRace=createClimbRace();
+ const mailDash=accounts?createMailDash(accounts):null;
  const balloonStars=accounts?createBalloonStars(accounts):null;
  const rally=createRally({
   send, present:p=>peers.has(p.ws)&&!!p.profile,
@@ -329,7 +331,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const hockey=createUpstreamHockey({isAuthorized:admitted,send:(p,m)=>send(p.ws,m)});
  const clearArcade=p=>{hockey.leave(p);hoops.leave(p);hoopsScores.leave(p);};
  const clearVehicle=p=>{if(p.vehicleSeat)vehicleWorld?.release(p,true);};
- function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){voice.leave(p);clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
+ function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){voice.leave(p);clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});mailDash?.leave(p);p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
   climbRace.advance(all,now);
@@ -417,7 +419,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   const p={ws,profile:null,zone:'private',x:0,y:0,z:0,yaw:0,moving:false,grounded:true,seen:Date.now(),updated:0,window:Date.now(),messages:0,alive:true,interiorBusiness:null,interiorHome:null,carId:null};peers.set(ws,p);
   ws.on('error',()=>{});
   ws.on('pong',()=>p.alive=true);
-  ws.on('close',()=>{camping.leave(p,Date.now());voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
+  ws.on('close',()=>{mailDash?.leave(p);camping.leave(p,Date.now());voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
   ws.on('message',data=>{
    const now=Date.now();
    if(now-p.window>=1000){p.window=now;p.messages=0;}
@@ -463,7 +465,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
       }
       // One visible avatar per account. A stale tab must not stay visible after a reload.
       for(const previous of peers.values())if(previous!==p&&previous.profile?.id===result.profile.id){
-       voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); previous.profile=null;
+       voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); mailDash?.leave(previous);previous.profile=null;
        send(previous.ws,{type:'denied',error:'This account joined from another window.'});
        previous.ws.close(1008,'Session replaced');
       }
@@ -490,7 +492,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(accounts&&m.type==='logout'){
     voice.leave(p);
     try{accounts.logout(p.session);}catch{send(ws,{type:'denied',error:'The local account store could not save the sign-out.'});}
-    clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,now,{revoke:true});matches?.disconnect(p,now,{revoke:true});p.profile=null;p.session=null;ws.close(1000,'Signed out');world();return;
+    clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,now,{revoke:true});matches?.disconnect(p,now,{revoke:true});mailDash?.leave(p);p.profile=null;p.session=null;ws.close(1000,'Signed out');world();return;
    }
    if(matches?.active(p)&&!['paintballLobby','paintballMatch','chat','hideSeek'].includes(m.type))return;
    if(m.type==='hideSeek'&&hideSeek){
@@ -505,6 +507,11 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    }
    if(m.type==='chat'){if(accounts)chat.handle(p,m,now);return;}
    if(hideSeek?.frozen(p))return; // Preserve the authoritative countdown pose and block other interactions.
+   if(m.type==='mailDash'&&mailDash){
+    const reply=mailDash.handle(p,m,now);
+    if(reply)send(ws,{type:'mailDash',...reply});
+    return;
+   }
    if(m.type==='balloonStars'&&balloonStars){
     const earned=balloonStars.collect(p,m,now);
     if(m.kind!=='restart')send(ws,{type:'balloonStars',ok:earned!==null,earned:earned??0,stars:p.profile.stars});
@@ -814,6 +821,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(pets)pets.moved(p,pose,now);
     if(fishing)fishing.moved(p,pose);
     parkMowing?.moved(p,pose);
+    if(pose.zone!=='private')mailDash?.leave(p);
     balloonStars?.observe(p,pose,now);
     Object.assign(p,pose,{updated:now,interiorBusiness:pose.zone==='arcade'?'arcade':null});if(accounts)chat.update(p);return;
    }

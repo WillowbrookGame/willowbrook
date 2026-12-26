@@ -26,6 +26,10 @@ jobs:
           node game/network/browser/test_balloon_climb.mjs
           node game/network/browser/test_balloon_stars.mjs
           node game/network/browser/test_balloon_wallet.mjs
+      - name: Air Mail Dash replay and saved Stars
+        run: |
+          node game/network/browser/test_mail_dash.mjs
+          node game/network/browser/test_dash_wallet.mjs
       - name: Game downloads and browser cache
         run: node game/network/browser/test_game_download.mjs
       - name: Player roster and account compatibility

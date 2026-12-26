@@ -70,6 +70,14 @@ var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
 var air_mail_courses := 0
 
+signal dash_reply(message: Dictionary)
+
+func send_dash(packet: Dictionary) -> bool:
+	if not admitted or zone!="mail_dash": return false
+	if packet.action!="step": _send_pose()
+	packet.type="mailDash"
+	return _send_packet(packet)
+
 signal balloon_save_failed
 
 func report_balloon(kind: String, index: int, at: Vector3) -> bool:
@@ -560,6 +568,11 @@ func _process(delta: float) -> void:
 		_garden_feedback("The garden didn't respond. Try again.")
 
 func _on_web_message(message: Dictionary) -> void:
+	if message.type=="mailDash":
+		if admitted:
+			_set_star_balance(int(message.stars))
+			if zone=="mail_dash": dash_reply.emit(message)
+		return
 	if message.type=="balloonStars":
 		if admitted:
 			_set_star_balance(int(message.stars))
@@ -1284,7 +1297,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_star_badge.text = "Stars: %s" % _stars
 	hud.add_child(_star_badge)
 	_star_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE)
-	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","snowbell","balloon_climb",SKYHILL.ZONE] else -440.0
+	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","snowbell","balloon_climb","mail_dash",SKYHILL.ZONE] else -440.0
 	_star_badge.offset_right = -14.0
 	_star_badge.offset_top = 48.0
 	_star_badge.offset_bottom = 72.0

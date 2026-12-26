@@ -18,6 +18,8 @@
 
 [ext_resource type="PackedScene" path="res://game/airfield/balloon.glb" id="balloon_stop"]
 
+[ext_resource type="PackedScene" path="res://game/mail_dash/depot.tscn" id="dashdepot"]
+
 [node name="WillowbrookTown" type="Node3D"]
 script = ExtResource("1")
 
@@ -49,6 +51,9 @@ text = "← AIRFIELD"
 font_size = 58
 outline_size = 4
 visibility_range_end = 44.0
+
+[node name="DashDepot" parent="." instance=ExtResource("dashdepot")]
+position = Vector3(-31.38, 0, -46)
 
 [node name="AirMail" parent="." instance=ExtResource("airmail")]
 position = Vector3(-37.8, 0, -46)

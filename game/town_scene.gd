@@ -232,7 +232,11 @@ func _at_balloon() -> bool:
 	var p: Vector3 = player.global_position - $BalloonStop/Board.global_position
 	return absf(p.y)<1.25 and Vector2(p.x,p.z).length()<2.65
 
+func _near_dash() -> bool:
+	return _near_at($DashDepot/Board.global_position, 2.65)
+
 func _town_extra_prompt() -> String:
+	if _near_dash(): return "Air Mail Dash"
 	if _at_balloon(): return "Balloon Climb"
 	if _near_at(MUSEUM.DOOR,2.64): return "Enter Bug Museum"
 	if _near_at($FireflyTrail.position, 3.25): return "Firefly Woods"
@@ -286,6 +290,12 @@ func _cancel_departure() -> void:
 		if cover!=null: cover.cancel()
 
 func _town_extra_interact() -> bool:
+	if _near_dash():
+		if not changing:
+			get_tree().set_meta("mail_runner",{"character":arena_avatar.get_meta("avatar_id"),"style":arena_avatar.get_meta("style","-----")})
+			_change_zone("res://game/mail_dash/dash.tscn")
+			if not changing: get_tree().remove_meta("mail_runner")
+		return true
 	if _at_balloon():
 		if not changing: _board_balloon()
 		return true
@@ -548,6 +558,12 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if get_tree().has_meta("dash_return"):
+		get_tree().remove_meta("dash_return")
+		player.global_position = $DashDepot/Board.global_position+Vector3(0,.12,1)
+		look_yaw = 0
+		player.rotation.y = look_yaw
+		return
 	if get_tree().has_meta("balloon_return"):
 		get_tree().remove_meta("balloon_return")
 		player.global_position = $BalloonStop/Return.global_position
