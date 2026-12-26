@@ -65,6 +65,20 @@ try{
   a.zone='town';send(a,'solo');assert.equal(a.ws.last,undefined);
   a.zone='rapids';send(a,'solo',243);assert.equal(a.ws.last,undefined);
   send(a,'card');assert.equal(a.ws.last.mask,0);
+  send(a,'care',0);assert.equal(a.ws.last.ok,false,'Only rescued animals can be fed');
+  send(a,'care',48);assert.equal(a.ws.last.crests,0,'No client crest awards');
+  send(a,'mission',12*81);assert.equal(a.ws.last.action,'card');
+  for(let id=0;id<12;id++){
+    send(a,'mission',id*81);
+    const packet=a.ws.last;
+    assert.equal(packet.action,'start');
+    assert.equal(packet.mode,0);
+    assert.equal(packet.shared,false);
+    assert.equal(packet.mission,id);
+    assert.equal((packet.seed%12+id%3*5)%12,id);
+    send(a,'leave');
+  }
+  send(a,'card');assert.equal(a.ws.last.crests,0);
   send(a,'join',240);
   assert.equal(a.ws.last.people[0].kit,0,'Outfit requires rescued friends');
   send(b,'join',2);send(c,'join');send(d,'join');send(e,'join');
@@ -79,8 +93,9 @@ try{
   send(a,'solo');send(a,'result');send(a,'pause',1);sim.tick();
   assert.equal(a.ws.last.action,'start');send(a,'leave');
   assert.equal(a.profile.stars,before);
-  function trip(shared=false){
-    send(a,shared?'join':'solo');
+  function trip(shared=false,mission=-1){
+    if(mission>=0)send(a,'mission',mission*81);
+    else send(a,shared?'join':'solo');
     if(shared){send(b,'join');send(a,'start');}
     const packet=a.ws.last;
     assert.equal(packet.action,'start');
@@ -126,5 +141,29 @@ try{
   assert.equal(trip().earned,3);
   store.save=save;
   assert.equal(trip().earned,0);
+  const total=a.profile.stars;
+  // The first animal is always straight ahead in the tutorial reach.
+  const request=trip(false,9);
+  assert.equal(request.crests,1<<9);
+  assert.equal(request.earned,0);
+  for(const action of [0,1,2,3]){
+    send(a,'care',action*12+9);
+    assert.equal(a.ws.last.ok,true);
+  }
+  const garden=makeStore(file).state.profiles[a.profile.username].wildwater;
+  assert.equal(garden.rider,10);
+  for(const key of ['fed','brushed','played','crests'])assert.equal(garden[key],1<<9);
+  send(a,'care',9);
+  assert.equal(a.profile.stars,total);
+  send(a,'solo',54*3);
+  assert.equal(a.ws.last.people[0].friend,9);
+  send(a,'care',4);
+  assert.equal(a.profile.wildwater.fed,1<<9,'No care edits during a trip');
+  send(a,'leave');
+  store.save=()=>{throw new Error('no space')};
+  send(a,'care',4);
+  assert.equal(a.ws.last.ok,false);
+  assert.equal(a.profile.wildwater.fed,1<<9,'Rollback care on a failed write');
+  store.save=save;
   console.log('PASS Wildwater simulation, crews, daily and milestone Stars, write rollback, reload.');
 }finally{rmSync(dir,{recursive:true,force:true});}

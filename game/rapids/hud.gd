@@ -14,6 +14,7 @@ const MODES := ["Save friends on a 1,800 m ride","Three hearts. How far can you 
 const DRIVE := {"left":1,"right":2,"paddle":4,"throw":8,"brace":16,"use":32}
 var mode := "menu"
 var book: Book
+var visit := preload("res://game/rapids/visit.gd").new()
 var run: River
 var selected := 0
 var me := 0
@@ -85,8 +86,11 @@ func _draw() -> void:
 	if mode=="run":
 		_race()
 		return
-	var x := 24. if w>600 else w*.5-175.
-	var y := h*.5-202. if w>600 else h-438.
+	if mode=="visit":
+		visit.draw(self)
+		return
+	var x := 24. if size.x>=size.y else w*.5-175.
+	var y := h*.5-202. if size.x>=size.y else h-438.
 	_box(Rect2(x-4,y+5,358,417),Color("09203e77"),26)
 	_box(Rect2(x,y,350,416),PANEL,22)
 	x += 18
@@ -114,16 +118,16 @@ func _draw() -> void:
 			_button(str(i),x,y+100+i*58,314,"%s    %s%s  ›"%[Book.LABELS[i],Book.OPTIONS[i][p],next])
 		_button("menu",x,y+345,314,"Done",MINT)
 	elif mode=="guide":
-		_txt("Field guide",x,y+41,29,GOLD,314)
-		_txt("Endless best    %d m   •   %d / 12 friends"%[book.best,book.count()],x,y+71,17,WHITE,314)
+		_txt("Field guide",x,y+37,29,GOLD,314)
+		_txt("Choose a friend   •   %d / 12 home"%book.count(),x,y+61,17,WHITE,314)
 		for i in 12:
 			var found := bool(book.mask&(1<<i))
-			_txt(("✓  " if found else "·  ")+Wild.TITLES[i],x+156*(i%2),y+105+25*int(i/2),16,MINT if found else SKY,152)
-		_txt("Paddle together for a burst of speed.",x,y+266,16,WHITE,314)
-		_txt("Tap paddle in the air, brace to land.",x,y+290,16,WHITE,314)
-		_txt("Lantern Grotto open!" if book.cave else "Fix the mill to open Lantern Grotto.",x,y+316,16,GOLD,314)
-		_button("walk",x,y+345,151,"Visit friends",MINT)
-		_button("menu",x+163,y+345,151,"Back")
+			var crest := bool(book.crests&(1<<i))
+			_button("home"+str(i),x+162*(i%2),y+76+41*int(i/2),152,("★ " if crest else ("✓ " if found else ""))+Wild.TITLES[i],GOLD if crest else (MINT if found else BLUE),35,16)
+		var grotto := "Lantern Grotto open!" if book.cave else "Fix the mill to open Lantern Grotto"
+		_txt("Endless best %d m  •  %s"%[book.best,grotto],x,y+340,16,SKY,314)
+		_button("walk",x,y+352,151,"Sanctuary",MINT)
+		_button("menu",x+163,y+352,151,"Back")
 	elif mode=="results":
 		var b := run.boats[me]
 		var title := "%s place!"%["1st","2nd","3rd","4th"][run.order().find(b)] if selected==2 else ("End of run" if selected==1 else "Back at camp!")
@@ -131,12 +135,18 @@ func _draw() -> void:
 		_txt("%s    •    %d m    •    %.1f s"%[River.MODES[selected],int(b.s/100),b.finish*.05],x,y+89,18,WHITE,314)
 		_txt("%d rescued"%b.saved,x,y+140,30,MINT,314)
 		_txt("%d spins    •    %d crystals    •    %d in sync"%[b.spins,b.gems,b.syncs],x,y+174,16,SKY,314)
-		_txt("%d / 12 in sanctuary"%book.count(),x,y+213,19,WHITE,314)
+		if run.mission>=0 and book.mask&(1<<run.mission):
+			_button("home"+str(run.mission),x,y+184,314,"Visit "+Wild.TITLES[run.mission]+"  ›",MINT,39)
+		else:_txt("%d / 12 in sanctuary"%book.count(),x,y+213,19,WHITE,314)
 		var note := "+%d Stars!"%book.earned if book.earned else ("Daily complete" if book.day==book.today else "Save 3 in one run for +3 Stars")
+		if run.mission>=0:
+			note = ("★ Rescue crest!" if b.first_reach&(1<<run.mission) else "Missed the rescue mission") + ("   +%d Stars"%book.earned if book.earned else "")
 		if not book.saved_ok:note = "Save failed • check your connection"
 		if run.contributions[seat]<3:note = "Tap paddle 3 times to keep rescues"
 		_txt(note,x,y+253,19,GOLD,314)
-		_button("join" if shared else "solo",x,y+281,314,"Rejoin crew" if shared else "Ride again",GOLD,49,21)
+		if run.mission>=0:
+			_button("retry",x,y+281,314,"Replay mission",GOLD,49,21)
+		else:_button("join" if shared else "solo",x,y+281,314,"Rejoin crew" if shared else "Ride again",GOLD,49,21)
 		_button("walk",x,y+346,151,"Visit friends",MINT)
 		_button("menu",x+163,y+346,151,"Menu")
 	else:
@@ -174,6 +184,16 @@ func _race() -> void:
 		_button("menu",w*.5-152,h*.5+33,304,"Leave without saving")
 		return
 	_button("pause",w-75,78,60,"II")
+	if run.mission>=0 and b.s<30000:
+		var target := River.marker(run.mission)
+		var found := bool(b.first_reach&(1<<run.mission))
+		var route := "Left fork" if target==6 else "%d m"%(target*25)
+		if b.next>target:route = "Rescued!" if found else "Missed"
+		var span := minf(308.,w-42.)
+		var top := 18. if w>830. else 92.
+		var left := (w-span)*.5 if w>830. else 14.
+		_box(Rect2(left,top,span,37),PANEL)
+		_txt("%s  •  %s"%[Wild.TITLES[run.mission],route],left+5,top+25,18,MINT if found else GOLD,span-10)
 	if b.finish:
 		_txt("Waiting for the fleet…" if not run.done else "Saving…",0,h*.35,27,GOLD,w,7)
 		return
@@ -210,6 +230,6 @@ func _race() -> void:
 	elif run.contributions[seat]<3:cue = "Paddle or rescue %d more to save"%(3-run.contributions[seat])
 	if cue!="":
 		var width := minf(348,w-181)
-		var y := maxf(123,h*.22) if wide else 157.
+		var y := maxf(123,h*.22) if wide and (run.mission<0 or w>830.) else 162.
 		_box(Rect2((w-width)*.5,y-26,width,38),PANEL)
 		_txt(cue,(w-width)*.5+7,y,19,tint,width-14)

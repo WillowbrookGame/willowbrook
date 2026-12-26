@@ -53,6 +53,7 @@ func reward() -> void:
 	var book := Book.new()
 	book.load_profile(data,root)
 	var r := River.new(0,2)
+	check(not book.care(0,0),"Empty homes cannot claim upgrades")
 	var b := r.boats[0]
 	b.mask = 4095
 	b.saved = 12
@@ -71,6 +72,22 @@ func reward() -> void:
 	for i in 4:
 		reload.cycle(i)
 		check(reload.part(i)==1,"Unlock outfit")
+	for id in 12:
+		var mission := River.new(0,River.mission_course(id))
+		mission.mission = id
+		check(mission.animal(River.marker(id))==id,"Requested animal appears in Willow Bend")
+		mission.done = true
+		mission.contributions[0] = 3
+		mission.boats[0].mask = 1<<id
+		reload.complete(mission,0)
+		check(not reload.crests&(1<<id),"A later duplicate cannot claim the rescue crest")
+		mission.boats[0].first_reach = 1<<id
+		reload.complete(mission,0)
+		check(bool(reload.crests&(1<<id)),"Earn first reach crest")
+	for task in 4:check(reload.care(11,task),"Save care action")
+	book.load_profile(data,root)
+	check(book.fed==2048 and book.played==2048 and book.brushed==2048,"Care and upgrades survive reload")
+	check(book.crests==4095 and book.next_friend()==11 and data.snapshot().stars==10,"Crests and raft guest do not award Stars")
 
 func contact_and_rescues() -> void:
 	var run := River.new(River.ENDLESS,44)
@@ -166,6 +183,46 @@ func tap(w: Node,name: String,index: int,down: bool) -> void:
 	event.pressed = down
 	w._input(event)
 
+func gardens(w: Node,id: int) -> void:
+	var visit = w.display.visit
+	var before: int = w.book.profile.snapshot().stars
+	var pet = w.outdoor_pets
+	check(w.display.mode=="visit" and visit.id==id,"Approach opens the correct home")
+	w._command("feed")
+	w._command("fruit"+str((visit.FOOD[id]+1)%3))
+	check(w.book.fed==0,"Wrong snack is safe to retry")
+	w._command("fruit"+str(visit.FOOD[id]))
+	visit.animate(1.,w.camera)
+	w._command("brush")
+	for j in 3:
+		visit.animate(.45,w.camera)
+		check(w.display.choice==2,"Controller stays on the next sparkle")
+		w._command("polish")
+	visit.animate(.9,w.camera)
+	w._command("play")
+	for j in 3:
+		check(w.display.choice==2,"Controller stays on the ball")
+		w._command("toss")
+		visit.animate(.71,w.camera)
+	visit.animate(1.,w.camera)
+	check(visit.guest==null and visit.toy==null,"Visit toys and playmate cleaned up")
+	var bit := 1<<id
+	check(w.book.fed==bit and w.book.brushed==bit and w.book.played==bit,"Three care upgrades")
+	check(w.reserve.glens[id].has_node("Flowers") and w.reserve.glens[id].has_node("Tray") and w.reserve.spinners.has(id),"Home decorated")
+	w._command("board")
+	check(w.book.part(3)==2 and w.book.next_friend()==id,"Choose this rescue for rafting")
+	w._command("walk")
+	check(w.outdoor_pets==pet and pet.visible,"Walking restores existing outdoor pet group")
+	check(w.book.profile.snapshot().stars==before,"Care does not mint Stars")
+	for i in 12:
+		w._command("home"+str(i))
+		check(visit.id==i and w.reserve.glens[i].visible,"Visit from guide")
+	w._command("mission")
+	check(w.game.mission==11 and w.game.animal(10)==11 and w.game.mode==River.EXPEDITION,"Direct mission launch")
+	check(w.water.fleet[0].mascot!=null,"Chosen guest rides on the raft")
+	w._command("menu")
+	check(w.reserve.glens[id].position==w.reserve.places[id],"Restore home location after visit")
+
 func _test() -> void:
 	var actual := [replay(0,4,true),replay(1,1,false),replay(2,2,true),replay(0,1,false)]
 	check(actual==EXPECTED,"Browser parity: "+str(actual))
@@ -225,6 +282,7 @@ func _test() -> void:
 		w.player.position = w.reserve.places[i]
 		w._interact()
 		check(w.reserve.visits&(1<<i)!=0,"Visit friend")
+		gardens(w,i)
 	w._command("menu")
 	w.display.selected = River.RALLY
 	w._command("solo")

@@ -275,7 +275,7 @@ func woods_action(index: int) -> void:
 
 func river_send(action: String, cmd := 0) -> void:
 	if not admitted or zone!="rapids": return
-	if action in ["join","solo","card"]: _send_pose()
+	if action in ["join","solo","card","mission","care"]: _send_pose()
 	_send_packet({"type":"rapids","action":action,"cmd":cmd})
 
 func rally_send(action: String, cmd := 10) -> void:

@@ -98,7 +98,7 @@ func _interaction_text() -> String:
 	if _near_at(Reserve.GUIDE,4.):return "Field guide"
 	if _near_at(Reserve.EXIT,3.3):return "Firefly Woods"
 	var i := reserve.nearest(player.position)
-	if i>=0:return "Say hello" if reserve.hosts[i] else "Field guide"
+	if i>=0:return "Say hello" if reserve.hosts[i] else "Rescue mission"
 	return ""
 
 func _interact() -> void:
@@ -107,14 +107,14 @@ func _interact() -> void:
 		"Raft shop":_mode("shop")
 		"Field guide":_mode("guide")
 		"Firefly Woods":_command("exit")
-		"Say hello":
+		"Say hello","Rescue mission":
 			var i := reserve.nearest(player.position)
-			reserve.greet(i)
+			_visit(i)
 			fx.chime(i)
-			fx.confetti(reserve.hosts[i].position+Vector3.UP)
+			if reserve.hosts[i]:fx.confetti(reserve.hosts[i].global_position+Vector3.UP)
 
 func _local() -> Dictionary:
-	return {"kit":book.kit,"alias":"You","character":arena_avatar.get_meta("avatar_id"),"style":arena_avatar.get_meta("style","-----")}
+	return {"kit":book.kit,"alias":"You","character":arena_avatar.get_meta("avatar_id"),"style":arena_avatar.get_meta("style","-----"),"friend":book.next_friend()}
 
 func _showcase() -> void:
 	if preview:preview.free()
@@ -132,12 +132,13 @@ func _frame_raft() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var tall := screen.x<screen.y
 	camera.fov = 52 if tall else 42
-	camera.position = Reserve.DOCK+Vector3(0,2.59,6.94)
+	camera.position = Reserve.DOCK+Vector3(0,4.24 if tall else 2.59,6.94)
 	camera.look_at(Reserve.DOCK+Vector3(0,.82,0))
 	camera.h_offset = 0 if tall else -1.68*screen.aspect()/1.6
-	camera.v_offset = -1.62 if tall else 0
+	camera.v_offset = -1.96 if tall else 0
 
 func _mode(next: String) -> void:
+	if display.mode=="visit":display.visit.close()
 	display.mode = next
 	display.choice = 0
 	display.message = ""
@@ -158,12 +159,68 @@ func _mode(next: String) -> void:
 	camera.h_offset = 0
 	camera.v_offset = 0
 	if preview:preview.visible = false
+	if next!="run":water.lighting(0)
 	if walk:
 		arena_animation.advance(0)
 		camera.fov = 62
 		_update_camera()
 		_refresh_prompt()
-	elif next!="run":_showcase()
+	elif next not in ["run","visit"]:_showcase()
+
+func _visit(index: int) -> void:
+	if index<0 or index>=12:return
+	_mode("visit")
+	if index in [1,5,8]:water.lighting(4)
+	display.visit.open(reserve,book,index)
+	display.visit.animate(0.,camera)
+	# Focus the first activity (or mission) after the two habitat arrows.
+	display.choice = 2
+
+func _cared(cmd: int,ok: bool) -> void:
+	if not ok:
+		_tell("Could not save. Try again.")
+		return
+	var id := cmd%12
+	var task := int(cmd/12)
+	if task==3:book.board()
+	reserve.populate(book)
+	if display.mode=="visit" and display.visit.id==id:
+		display.visit.note("Ready to ride on your raft!" if task==3 else display.visit.PRIZES[task]+"  ✓")
+		fx.chime(id+1)
+		fx.confetti(reserve.hosts[id].global_position+Vector3.UP*.95)
+
+func _care(key: String) -> void:
+	var visit := display.visit
+	var id := visit.id
+	if key in ["earlier","later"]:
+		_visit(posmod(id+(-1 if key=="earlier" else 1),12))
+		display.choice = 0 if key=="earlier" else 1
+		return
+	if key=="mission":
+		display.selected = River.EXPEDITION
+		_request(false,id)
+		return
+	if not reserve.hosts[id]:return
+	if key=="stop":
+		visit.stop()
+		display.choice = 2
+		return
+	if key in ["feed","brush","play"]:
+		visit.begin(key)
+		display.choice = 2
+		return
+	if key=="board" and book.count()<4:
+		visit.note("Find %d more friends first"%(4-book.count()))
+		return
+	var task := 3 if key=="board" else visit.act(key)
+	if task<0:return
+	var cmd := task*12+id
+	if OS.has_feature("web"):
+		if not session.admitted:
+			_tell("Reconnect to save")
+			return
+		session.river_send("care",cmd)
+	else:_cared(cmd,book.care(id,task))
 
 func _home(next: String) -> void:
 	if _active:session.river_send("leave")
@@ -180,9 +237,10 @@ func _tell(s: String) -> void:
 	display.message = s
 	_notice = 4.
 
-func _request(shared: bool) -> void:
+func _request(shared: bool,mission:=-1) -> void:
 	if not shared and not OS.has_feature("web"):
-		_begin([_local()],0,randi_range(1,999999),false,book.cave)
+		var course := River.mission_course(mission) if mission>=0 else randi_range(1,999999)
+		_begin([_local()],0,course,false,book.cave,mission)
 		return
 	if not session.admitted:
 		if not OS.has_feature("web"):
@@ -193,12 +251,18 @@ func _request(shared: bool) -> void:
 	_mode("waiting")
 	_active = true
 	_packet_at = Time.get_ticks_msec()
+	if mission>=0:
+		session.river_send("mission",mission*81+book.kit)
+		return
 	var code := book.kit*3+display.selected
-	if not OS.has_feature("web") and book.cave: code += 243
+	if not OS.has_feature("web"):
+		if book.cave:code += 243
+		code += (book.next_friend()+1)*486
 	session.river_send("join" if shared else "solo",code)
 
-func _begin(people: Array,seat: int,course: int,shared: bool,cave: bool) -> void:
+func _begin(people: Array,seat: int,course: int,shared: bool,cave: bool,mission:=-1) -> void:
 	game = River.new(display.selected,course,people.size(),cave)
+	game.mission = mission
 	display.people = people
 	display.seat = seat
 	display.shared = shared
@@ -215,7 +279,8 @@ func _begin(people: Array,seat: int,course: int,shared: bool,cave: bool) -> void
 func river_packet(p: Dictionary) -> void:
 	if p.action=="card":
 		book.receive(p)
-		reserve.populate(book)
+		if p.has("care"):_cared(int(p.care),p.ok)
+		else:reserve.populate(book)
 		if display.mode in ["menu","shop","guide"]:_showcase()
 		return
 	if not _active:return
@@ -229,7 +294,7 @@ func river_packet(p: Dictionary) -> void:
 			display.selected = int(p.mode)
 			display.people = p.people
 			display.seat = int(p.slot)
-			if p.action=="start":_begin(p.people,int(p.slot),int(p.seed),p.shared,p.cave)
+			if p.action=="start":_begin(p.people,int(p.slot),int(p.seed),p.shared,p.cave,int(p.get("mission",-1)))
 			else:_mode("lobby")
 		"step":
 			if game==null or int(p.frame)!=game.tick+61 or p.inputs.size()!=game.crew:
@@ -278,6 +343,7 @@ func _physics_process(dt: float) -> void:
 	if display.mode=="walk":super._physics_process(dt)
 	if display.mode!="run":
 		reserve.animate(dt)
+		if display.mode=="visit":display.visit.animate(dt,camera)
 		if preview and preview.visible:
 			preview.rotation.y = PI-.81+.24*sin(display.t*.57)
 			preview.position.y = -.21+.042*sin(display.t*2.)
@@ -308,12 +374,19 @@ func _process(dt: float) -> void:
 
 
 func _command(action: String) -> void:
+	if action.begins_with("home"):
+		_visit(int(action.substr(4)))
+		return
+	if display.mode=="visit" and action not in ["walk","menu","guide","exit"]:
+		_care(action)
+		return
 	match action:
 		"menu","walk","shop","guide":_home(action)
 		"exit":_change_zone("res://game/firefly/woods.tscn","river_return")
 		"prev","next":
 			if display.mode=="menu":display.selected = posmod(display.selected+(1 if action=="next" else -1),3)
 		"solo","join":_request(action=="join")
+		"retry":_request(false,game.mission)
 		"start":session.river_send("start")
 		"0","1","2","3":
 			book.cycle(int(action))
@@ -351,6 +424,11 @@ func _pointer(p: Vector2,id: int,pressed: bool,drag:=false) -> void:
 		display.fingers.erase(id)
 		return
 	var key := display.hit(p)
+	if display.mode=="visit" and key=="polish":
+		# A burst of drag events can hit the same spot before the next draw.
+		display.boxes.erase(key)
+		_command(key)
+		return
 	if display.DRIVE.has(key):
 		if key!=display.fingers.get(id):_taps |= display.DRIVE[key]
 		display.fingers[id] = key
@@ -370,7 +448,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:_pointer(event.position,event.index,true,true)
 	elif event is InputEventMouseButton and event.device!=-1 and event.button_index==MOUSE_BUTTON_LEFT:
 		_pointer(event.position,-1,event.pressed)
-	elif event is InputEventMouseMotion and display.fingers.has(-1):_pointer(event.position,-1,true,true)
+	elif event is InputEventMouseMotion and (display.fingers.has(-1) or (display.mode=="visit" and event.button_mask&MOUSE_BUTTON_MASK_LEFT)):_pointer(event.position,-1,true,true)
 	elif event is InputEventJoypadMotion or event is InputEventJoypadButton or event is InputEventKey:
 		var pad := not event is InputEventKey
 		if pad:
@@ -393,7 +471,8 @@ func _input(event: InputEvent) -> void:
 			_taps |= action
 			_held[k] = action
 		elif (pad and k in [JOY_BUTTON_B,JOY_BUTTON_START]) or (not pad and k==KEY_ESCAPE):
-			_command("pause" if display.mode=="run" else ("walk" if display.mode=="menu" else "menu"))
+			if display.mode=="visit":_command("stop" if display.visit.task!="" else "walk")
+			else:_command("pause" if display.mode=="run" else ("walk" if display.mode=="menu" else "menu"))
 		elif not display.options.is_empty():
 			if action in [1,2] and display.mode=="menu":_command("prev" if action==1 else "next")
 			elif (pad and k==JOY_BUTTON_A) or (not pad and k in [KEY_E,KEY_SPACE,KEY_ENTER]):

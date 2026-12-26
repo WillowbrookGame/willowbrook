@@ -358,28 +358,6 @@ func _event(parent: Node3D,n: int) -> void:
 			p.ball(Vector3(j*.463-1.84,.16,-.18),Vector3(.43,.373,.86),P.SNOW if j%2 else P.ICE,6)
 	if p.vertices.size(): p.put(root,"Signal")
 
-func _batch(chunk: Node3D) -> void:
-	var groups := {}
-	for item in chunk.get_children():
-		if not item is MeshInstance3D or item.material_override!=Fleet.paint: continue
-		if not groups.has(item.mesh): groups[item.mesh] = []
-		groups[item.mesh].append(item)
-	for mesh in groups:
-		var items: Array = groups[mesh]
-		if items.size()<3: continue
-		var batch := MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = mesh
-		batch.instance_count = items.size()
-		for j in items.size():
-			batch.set_instance_transform(j,items[j].transform)
-			items[j].free()
-		var renderer := MultiMeshInstance3D.new()
-		renderer.multimesh = batch
-		renderer.material_override = Fleet.paint
-		renderer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		chunk.add_child(renderer)
-
 func _stream_chunks(m: float) -> void:
 	var band := floori(m/50)
 	if previous_band==band:return
@@ -394,7 +372,7 @@ func _stream_chunks(m: float) -> void:
 	for i in range(band-1,band+4):
 		if blocks.has(i):continue
 		_reach(i)
-		_batch(blocks[i])
+		Fleet.batch(blocks[i])
 
 # Two network frames can arrive between draws. Remember a short tap
 # even if the button has already been released by the next render.

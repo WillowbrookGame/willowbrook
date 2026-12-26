@@ -34,15 +34,16 @@ func handle(id: int,row: Dictionary,action: String,cmd: int) -> void:
 		leave(id)
 		return
 	if row.get("zone")!="rapids": return
-	if action=="join" and not seats.has(id) and cmd>=0 and cmd<486:
+	if action=="join" and not seats.has(id) and cmd>=0 and cmd<486*13:
 		if game or ids.size()==4:
 			send.call(id,{"action":"busy"})
 			return
 		if ids.is_empty(): mode = cmd%3
 		var person: Dictionary = {"alias":row.alias,"character":"male-a"}.merged(row.get("appearance",{}),true)
 		person.kit = int(cmd/3)%81
+		person.friend = int(cmd/486)-1
 		ids.append(id)
-		seats[id] = {"person":person,"cave":cmd>=243,"held":0,"edge":0}
+		seats[id] = {"person":person,"cave":cmd%486>=243,"held":0,"edge":0}
 		publish()
 	elif not seats.has(id): return
 	elif action=="start" and not game and id==ids[0]:

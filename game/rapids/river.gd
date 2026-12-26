@@ -37,6 +37,7 @@ class Boat:
 	var hits := 0
 	var saved := 0
 	var mask := 0
+	var first_reach := 0
 	var last_animal := -1
 	var cast := 0
 	var contact := 0
@@ -71,6 +72,7 @@ var tick := -60
 var boats: Array[Boat] = []
 var crew: int
 var done := false
+var mission := -1
 var contributions := [0,0,0,0]
 var previous := [0,0,0,0]
 var throws := [false,false,false,false]
@@ -119,6 +121,14 @@ func lane(n: int) -> int:
 func animal(n: int) -> int:
 	# Each section offers a different set, with no repeats for four regions.
 	return (course%12+(int(n/12)*3+int(n%12/4))*5)%12
+
+# A rescue request changes only the species offset. The usual fork,
+# throw window and finish rules still apply to this solo Expedition.
+static func mission_course(id: int) -> int:
+	return randi_range(1,83332)*12+posmod(id-(id%3)*5,12)
+
+static func marker(id: int) -> int:
+	return 2+4*(id%3)
 
 func obstacle_x(n: int,at: int) -> int:
 	if kind(n)!=LOG: return lane(n)
@@ -249,6 +259,7 @@ func _drive(b: Boat,cmd: int,bot: bool,edge: int) -> void:
 			b.saved += 1
 			b.last_animal = animal(n)
 			b.mask |= 1<<b.last_animal
+			if n<=10:b.first_reach |= 1<<b.last_animal
 			b.cast_target = n
 			b.boost(17,"Rescued!")
 		else: b.say("Line up with a friend!")

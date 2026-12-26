@@ -13,7 +13,7 @@ export class River {
     this.boats=Array.from({length:mode===2?4:1},(_,slot)=>({
       slot,s:0,x:mode===2?[-166,166,-498,498][slot]:0,v:0,dx:0,branch:0,hull:3,
       air:0,flight:0,spin:0,spins:0,jet:0,shield:0,slow:0,stroke:0,prev:0,cast:0,splash:0,braced:0,
-      sent:0,syncs:0,hits:0,gems:0,gift:0,saved:0,mask:0,finish:0,next:1,castTarget:0
+      sent:0,syncs:0,hits:0,gems:0,gift:0,saved:0,mask:0,firstReach:0,finish:0,next:1,castTarget:0
     }));
     this.previous=[0,0,0,0];this.paddled=[-100,-100,-100,-100];this.contributions=[0,0,0,0];
   }
@@ -122,7 +122,9 @@ export class River {
       if((type==='save'||type==='drop'&&b.branch<0)&&delta>=-90&&delta<=1400&&abs(b.x-(type==='drop'?0:this.lane(n)))<=290){
         b.castTarget=n;
         b.saved++;
-        b.mask|=1<<((this.seed%12+(floor(n/12)*3+floor(n%12/4))*5)%12);
+        const bit=1<<((this.seed%12+(floor(n/12)*3+floor(n%12/4))*5)%12);
+        b.mask|=bit;
+        if(n<=10)b.firstReach|=bit;
         b.jet=max(b.jet,17);
       }
     }
@@ -155,13 +157,18 @@ export class River {
   }
 }
 
+const careFields=['fed','brushed','played'];
 function progress(profile){
   const p=profile.wildwater||{};
   const read=(k,max)=>Number.isSafeInteger(p[k])&&p[k]>=0&&p[k]<=max?p[k]:0;
-  return {mask:read('mask',4095),day:read('day',1000000),milestones:read('milestones',3),best:read('best',1e9)};
+  const mask=read('mask',4095),rider=read('rider',12);
+  const data={mask,day:read('day',1000000),milestones:read('milestones',3),best:read('best',1e9),
+    rider:rider&&(mask&(1<<(rider-1)))?rider:0};
+  for(const k of [...careFields,'crests'])data[k]=read(k,4095)&mask;
+  return data;
 }
 function outfit(profile,packed){
-  const mask=progress(profile).mask;
+  const {mask,rider}=progress(profile);
   const found=mask.toString(2).replaceAll('0','').length;
   const levels=[[0,2,8],[0,1,5],[0,3,7],[0,1,4]];
   let kit=0;
@@ -169,7 +176,7 @@ function outfit(profile,packed){
     const part=floor(packed/(3**i))%3;
     if(found>=levels[i][part])kit+=part*(3**i);
   }
-  return {kit,friend:mask?Math.log2(mask&-mask):-1};
+  return {kit,friend:rider?rider-1:mask?Math.log2(mask&-mask):-1};
 }
 function save(store,profile,data,points){
   const before=profile.wildwater,stars=profile.stars??0;
@@ -186,13 +193,14 @@ function save(store,profile,data,points){
     profile.stars=stars;return false;
   }
 }
-function rewards(store,profile,r,slot,day){
+function rewards(store,profile,r,slot,day,mission){
   const p=progress(profile),b=r.boats[r.mode===2?slot:0];
   let points=0;
   // Everyone can steer and rescue. A passenger who never contributed cannot
   // farm the family's daily or milestone Stars.
   if(r.contributions[slot]>=3){
     p.mask|=b.mask;
+    if(mission>=0)p.crests|=b.firstReach&(1<<mission);
     if(r.mode===1)p.best=max(p.best,floor(b.s/100));
     if(b.saved>=3&&day>p.day){points+=3;p.day=day;}
     if(!r.mode&&b.saved>=3&&!(p.milestones&1)){p.milestones|=1;points+=2;}
@@ -214,7 +222,7 @@ export function createRapids({store,send,describe,present}){
   }
   function publish(room,action){
     const people=room.seats.map(s=>s.person);
-    room.seats.forEach(({p},slot)=>reply(p,{action,slot,people,seed:room.seed,mode:room.mode,cave:room.cave,shared:room.shared}));
+    room.seats.forEach(({p},slot)=>reply(p,{action,slot,people,seed:room.seed,mode:room.mode,mission:room.mission,cave:room.cave,shared:room.shared}));
   }
   function leave(p){
     const room=seated.get(p);
@@ -239,13 +247,27 @@ export function createRapids({store,send,describe,present}){
     if(m.action==='card')return card(p);
     const room=seated.get(p);
     if(!room){
-      if(!['join','solo'].includes(m.action)||!Number.isInteger(m.cmd)||m.cmd<0||m.cmd>=81*3)return;
+      if(!Number.isInteger(m.cmd)||m.cmd<0)return;
+      if(m.action==='care'){
+        // Cosmetic only. Never accept a client rescue, crest or Star count.
+        const data=progress(p.profile),id=m.cmd%12,task=floor(m.cmd/12);
+        if(task>3||!(data.mask&(1<<id))||(task===3&&data.mask.toString(2).replaceAll('0','').length<4))
+          return card(p,'card',{care:-1,ok:false});
+        if(task===3)data.rider=id+1;
+        else data[careFields[task]]|=1<<id;
+        const ok=JSON.stringify(data)===JSON.stringify(progress(p.profile))||save(store,p.profile,data,0);
+        return card(p,'card',{care:m.cmd,ok});
+      }
+      const request=m.action==='mission';
+      if(!request&&!['join','solo'].includes(m.action)||m.cmd>=81*(request?12:3))return;
+      const mission=request?floor(m.cmd/81):-1;
+      const seed=request?randomInt(1,83333)*12+(mission-(mission%3)*5+12)%12:randomInt(1,1000000);
       const shared=m.action==='join';
       if(shared&&lobby&&(lobby.r||lobby.seats.length===4))return reply(p,{action:'busy'});
-      const group=shared&&lobby||{shared,mode:m.cmd%3,seed:randomInt(1,1000000),seats:[],cave:false,paused:false};
+      const group=shared&&lobby||{shared,mission,mode:request?0:m.cmd%3,seed,seats:[],cave:false,paused:false};
       if(shared)lobby=group;
       rooms.add(group);seated.set(p,group);
-      group.seats.push({p,person:{...describe(p),...outfit(p.profile,floor(m.cmd/3))},held:0,edge:0});
+      group.seats.push({p,person:{...describe(p),...outfit(p.profile,request?m.cmd%81:floor(m.cmd/3))},held:0,edge:0});
       if(shared)publish(group,'lobby');else start(group);
     }else if(!room.r&&room.seats[0].p===p&&m.action==='start')start(room);
     else if(room.r&&!room.shared&&m.action==='pause')room.paused=m.cmd===1;
@@ -269,7 +291,7 @@ export function createRapids({store,send,describe,present}){
         if(!p)return;
         reply(p,{action:'step',frame:r.tick+60,inputs});
         if(r.done){
-          card(p,'result',rewards(store,p.profile,r,slot,day()));
+          card(p,'result',rewards(store,p.profile,r,slot,day(),room.mission));
           seated.delete(p);
         }
       });

@@ -33,7 +33,13 @@ Finish with at least three contributions of your own. Each new paddle press spac
 | Complete Expedition with at least three rescues | 2 | Once per profile |
 | Bring all 12 species to the sanctuary | 5 | Once per profile |
 
-Repeated species count toward the trip total. Each species has one home in the sanctuary. Walk over to say hello. Collecting different species unlocks raft colors, paddles, helmets and mascots in the raft shop. Browser accounts keep their rescue book and rewards on the server. Outfit selections stay on that device. Invite-only guest progress lasts for the connection and pays no Stars.
+Repeated species count toward the trip total. Collecting different species unlocks raft colors, paddles, helmets and mascots in the raft shop. Browser accounts keep their rescue book, home improvements, chosen rescue and rewards on the server. Outfit selections stay on that device. Invite-only guest progress lasts for the connection and pays no Stars.
+
+## Rescue sanctuary
+
+Walk up to a home or choose a species in the **Field guide**. Each **Rescue mission** launches a solo Expedition. The target appears in Willow Bend at 50, 150 or 250 metres. For a 150 m rescue, steer left at the 100 m fork. Throw the ring at the marked float and finish the trip with at least three contributions to earn its golden crest. A later encounter with the same species can still bring it home.
+
+Feed a favourite snack to add a bowl, sweep or tap three sparkles to grow flowers, and pass a ball three times to add a spinning pinwheel. A neighbouring animal visits for catch, or Maple joins your first rescue. Activities are replayable and never award Stars. After four species, **Ride on my raft** selects a rescue for the bow. The captain chooses for a shared boat. Your usual Willowbrook pet still follows you when you walk.
 
 Family voice uses the normal Willowbrook browser control when enabled for the account. Joining a raft does not start the microphone.
 
@@ -48,4 +54,4 @@ godot --headless --path . --fixed-fps 60 --script res://game/rapids/test_rapids.
 godot --headless --path . --fixed-fps 60 --script res://game/firefly/test_camping.gd
 ```
 
-Rebuild the original meshes with `blender --background --factory-startup --python-exit-code 1 --python art/rapids/build.py`. This writes `wildwater.glb` here and a Blender scene one directory above the project. Reimport in Godot after rebuilding. Animal rigs come from Firefly Woods. The enamel material and shape helpers come from Snowbell, and the shore ambience uses the [existing beach recording](../beach_audio/SOURCES.md).
+Rebuild the original meshes with `blender --background --factory-startup --python-exit-code 1 --python art/rapids/build.py`. This writes `wildwater.glb` here and a Blender scene one directory above the project. Append `-- --sanctuary` to build `habitats.glb` and the separate sanctuary scene. Reimport in Godot after rebuilding. Animal rigs come from Firefly Woods. The enamel material and shape helpers come from Snowbell, and the shore ambience uses the [existing beach recording](../beach_audio/SOURCES.md).

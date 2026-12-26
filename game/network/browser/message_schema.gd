@@ -535,9 +535,14 @@ static func _rapids(m: Dictionary) -> bool:
 			for key in ["day","today","best","mask","milestones"]:
 				if not _whole(m.get(key),0,1000000000): return false
 			if m.mask>4095 or m.milestones>3: return false
+			for field in ["fed","brushed","played","crests"]:
+				if not _whole(m.get(field,0),0,4095):return false
+			if not _whole(m.get("rider",0),0,12):return false
+			if m.has("care") and (not _whole(m.care,-1,47) or not m.get("ok") is bool):return false
 			return m.action=="card" or (m.get("ok") is bool and _whole(m.get("earned"),0,10))
 		"lobby","start":
 			if not _whole(m.get("mode"),0,2) or not _whole(m.get("seed"),1,999999): return false
+			if not _whole(m.get("mission",-1),-1,11):return false
 			if not m.get("shared") is bool or not m.get("cave") is bool: return false
 			if not m.get("people") is Array or m.people.size()>4 or not _whole(m.get("slot"),0,m.people.size()-1): return false
 			for p in m.people:

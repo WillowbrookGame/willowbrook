@@ -1,5 +1,5 @@
 """Blender 5, run in background. A single mesh per prop with a shared vertex palette."""
-import bpy, math
+import bpy, math, sys
 from math import sin, cos, pi
 from pathlib import Path
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -315,8 +315,18 @@ end('Martin')
 for i in range(5):
     bevel(.58+i*.068,.0,.122*i-.198,1.18-.093*i,.094,.153,'235497' if i>2 else blue,.04)
 end('Feathers')
-bpy.ops.export_scene.gltf(filepath=str(out/'wildwater.glb'),export_format='GLB',export_yup=True,
+library, scene = 'wildwater', 'Wildwater Rapids'
+if '--sanctuary' in sys.argv:
+    # Keep the river and the optional sanctuary library independently exportable.
+    library, scene = 'habitats', 'Wildwater Sanctuary'
+    for obj in list(bpy.context.scene.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from habitats import build
+    build(end, face, box, bevel, globe, cone, ring, star, leaf)
+bpy.ops.export_scene.gltf(filepath=str(out/(library+'.glb')),export_format='GLB',export_yup=True,
     export_vertex_color='ACTIVE',export_all_vertex_colors=True)
 for i,obj in enumerate(bpy.context.scene.objects):
     obj.location=((i%5)*12,(i//5)*10,0)
-bpy.ops.wm.save_as_mainfile(filepath=str(base.parent/'Wildwater Rapids.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(base.parent/(scene+'.blend')))

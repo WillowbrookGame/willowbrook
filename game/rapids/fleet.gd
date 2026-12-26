@@ -26,6 +26,10 @@ static func prop(parent: Node,id: String,at:=Vector3.ZERO,yaw:=0.0,size:=1.) -> 
 		source.free()
 		paint = ShaderMaterial.new()
 		paint.shader = preload("res://game/snowbell/enamel.gdshader")
+	if not parts.has(id) and not parts.has("Glen0"):
+		var gardens := preload("res://game/rapids/habitats.glb").instantiate()
+		for child in gardens.get_children():parts[child.name] = child.mesh
+		gardens.free()
 	var m := MeshInstance3D.new()
 	m.name = id
 	m.mesh = parts[id]
@@ -36,6 +40,28 @@ static func prop(parent: Node,id: String,at:=Vector3.ZERO,yaw:=0.0,size:=1.) -> 
 	m.rotation.y = yaw
 	m.scale = Vector3.ONE*size
 	return m
+
+static func batch(chunk: Node3D) -> void:
+	var groups := {}
+	for item in chunk.get_children():
+		if not item is MeshInstance3D or item.material_override!=paint: continue
+		if not groups.has(item.mesh): groups[item.mesh] = []
+		groups[item.mesh].append(item)
+	for mesh in groups:
+		var items: Array = groups[mesh]
+		if items.size()<3: continue
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = mesh
+		batch.instance_count = items.size()
+		for j in items.size():
+			batch.set_instance_transform(j,items[j].transform)
+			items[j].free()
+		var renderer := MultiMeshInstance3D.new()
+		renderer.multimesh = batch
+		renderer.material_override = paint
+		renderer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chunk.add_child(renderer)
 
 static func label(parent: Node,at: Vector3,text: String,h: float,face:=false) -> Label3D:
 	var sign := Label3D.new()
