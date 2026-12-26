@@ -52,6 +52,7 @@ jobs:
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/firefly/test_seek.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/mail_dash/test_route.gd
           timeout 90 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/snowbell/test_rally.gd
+          timeout 60 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/rapids/test_rapids.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/balloon_climb/test_star_decks.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/balloon_climb/test_works.gd
           timeout 150 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/balloon_climb/test_climb.gd

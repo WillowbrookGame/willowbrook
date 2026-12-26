@@ -158,7 +158,7 @@ func _ready() -> void:
 	walker.equip(_avatar_id, _style)
 	_instructor.setup(walker.get_parent(), hud)
 	_edge.setup(self)
-	_license = LICENSE.new(LICENSE.player_scope(get_tree(), OS.has_feature("web") and _town_visit))
+	_license = LICENSE.for_player(get_tree(), OS.has_feature("web") and _town_visit)
 	action.pressed.connect(_action)
 	town_return.pressed.connect(_return_to_town)
 	_touch_seen = DisplayServer.is_touchscreen_available()

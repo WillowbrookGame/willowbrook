@@ -49,7 +49,15 @@ Aim for the middle at the start. The first kart to touch a red present or lightn
 | Comet | Get a long speed boost. |
 | Glider | Soar above the road and dodge trouble. |
 
+## Sound
+
+Tap **Music** or **FX** at the gate or during a race. On a keyboard, use **M** for music and **F** for effects. With a controller, use the D-pad and confirm your choice at the gate. Snowbell saves both settings with your local garage. Family voice chat has its own controls.
+
+Listen for snow crunch underfoot, the change in engine pitch when a boost kicks in, and the skid as you steer through a drift. The pond has a higher tire hiss. Kite Coast has waves and splashes, Dino Canyon has a roar at the shortcut, and Nova City has an electronic sweep. The crowd cheers at the line and after a successful sky spin.
+
 ## Implementation
+
+The sounds in [audio](audio) play locally. Six ElevenLabs effects supply the motor, drift, snow, wind, crowd and ratchet. The menu click comes from the ratchet. The shield, shrink, magnet and scratch sounds mix the drift with original pitch sweeps. The bump and roar reuse two earlier Dino Island recordings. Surf, splashes and whooshes use the shared beach sounds. One engine, one tire loop and one ambient loop follow the local player. Six players share the short accents. Sound playback never requires a service connection or credits.
 
 The island is its own map. The track, kart bodies and decorations use batched vertex colors. The existing Air Mail plane, town bell, player catalog and car pose supply the shared Willowbrook assets. The track uses a 1 m sampled centre line with lateral acceleration, banking and soft barriers.
 

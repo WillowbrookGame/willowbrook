@@ -280,6 +280,10 @@ func cargo_action(action: String, trip: int) -> void:
 		_send_pose()
 		_send_packet({"type":"reefCargo","action":action,"round":trip})
 
+func river_send(action: String, cmd := 0) -> void:
+	if not admitted or zone!="rapids": return
+	if action in ["join","solo","card","mission","care"]: _send_pose()
+	_send_packet({"type":"rapids","action":action,"cmd":cmd})
 
 func rally_send(action: String, cmd := 10) -> void:
 	if not admitted or zone!="snowbell": return
@@ -288,6 +292,7 @@ func rally_send(action: String, cmd := 10) -> void:
 
 func _on_web_message(m: Dictionary) -> void:
 	match m.get("type"):
+		"rapids": _river_update(m)
 		"rally": _rally_update(m)
 		"welcome":
 			if admitted or not _join_sent:

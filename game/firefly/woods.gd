@@ -42,6 +42,11 @@ func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 func _setup_zone_player() -> void:
 	player.world_bounds = $Forest.BOUNDS
 	player.position = $Spawn.position
+	if get_tree().has_meta("river_return"):
+		get_tree().remove_meta("river_return")
+		player.position = Vector3(13,.09,8.1)
+		look_yaw = PI
+		player.rotation.y = look_yaw
 	look_pitch = -.075
 
 
@@ -109,6 +114,7 @@ func _bind_world_session(session: Node) -> void:
 func _setup_zone(_hud: CanvasLayer) -> void:
 	add_child(sound)
 	camera.far = 105
+	preload("res://game/rapids/reserve.gd").launch($Forest)
 	var scenery: FOREST = $Forest
 	for i in 4:
 		var marker: Marker3D = $Pieces.get_child(i)
@@ -214,6 +220,7 @@ func _town_extra_prompt() -> String:
 	if camp.pose()!="": return camp.prompt()
 	var hunt := bugs.prompt()
 	if bugs.room or not hunt.is_empty(): return hunt
+	if _close(Vector3(13,0,4.8),2.55): return "Wildwater Rapids"
 	if _close($Forest/TownGate.position,3.15): return "Back to Town"
 	if _synced and _close(REPAIR.target(4),2.7):
 		if _held>=0: return "Fit paddle"
@@ -240,6 +247,7 @@ func _town_extra_interact() -> bool:
 	if bugs.interact(prompt): return true
 	if camp.interact(prompt): return true
 	match prompt:
+		"Wildwater Rapids": _change_zone("res://game/rapids/lodge.tscn")
 		"Back to Town":
 			var tree := get_tree()
 			tree.set_meta("town_room_return",{"at":Vector3(75,.08,-12),"yaw":PI*.5})

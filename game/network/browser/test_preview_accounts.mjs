@@ -60,7 +60,7 @@ try{
  const [a,aw]=await login(seeds[0]),[b,bw]=await login(seeds[1]);
  assert.notEqual(aw.id,bw.id);
  assert.notEqual(aw.session,bw.session);
- const progressKeys=['airMail','bankCoinWork','bankEligible','classes','coralPrizes','coralRescues','fishing','flightGear','furniture','gardenLastTendedAt',
+ const progressKeys=['airMail','bankCoinWork','bankEligible','classes','coralPrizes','coralRescues','fishing','flightGear','flightLicenses','furniture','gardenLastTendedAt',
   'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
   'pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
   'stars','turtleStep','vehicleOffer','wardrobe','yard'];
