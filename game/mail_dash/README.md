@@ -22,12 +22,33 @@ A board lasts ten seconds or one impact. Each delivery replenishes a charge, up 
 
 Every two gates the route enters another district. Town Square, Willowbrook Farm, Firefly Woods, Shell Beach, Airfield, Snowbell, Balloon Festival and Starlight repeat with new obstacles. The scenery loops every 3,072 metres. Each solo run uses a fresh seed for the obstacle layouts and letter paths after the opening lesson. The course speeds up from 9.6 to about 17 metres per second. Only ten rows are retained at once.
 
+## District routes
+
+Follow the envelopes for the regular route. After a few practice barriers, the gold pulse on the touch controls shows when to act. The opening hints fade once you clear each obstacle.
+
+| District | What to look for |
+|---|---|
+| Town Square | Head for the green garage shutter and watch the crossing van. |
+| Willowbrook Farm | Weave between tractors and jump the hay bales. |
+| Firefly Woods | Jump logs and slide under branches to collect glowing rings worth 150 points each. |
+| Shell Beach | Take the middle ramp to the high pier for a 150-point ring or stay on the boardwalk. |
+| Airfield | Weave around baggage carts and jump the suitcases beneath the passing Courier. |
+| Snowbell | Slide across the ice under consecutive barriers. Watch for rolling snowballs. |
+| Balloon Festival | Catch the striped balloon and steer through sky rings worth 150 points each. |
+| Starlight | Use longer, higher jumps to clear meteors and dodge incoming comets. |
+
+## Golden deliveries
+
+After the opening delivery, one route in each group of four offers a golden fork. Get the parcel first. Follow the ordinary envelopes to deliver as usual, or follow the gold stripes and collect three seals in order. Jump, slide, then jump. Take the parcel through the gold gate to bank **1,000 bonus points and 12 letters**. A miss breaks the seal sequence. You can still deliver the parcel. A shield can save you from an obstacle, but each seal requires the right move.
+
+The bonus counts towards score and board colours. A golden delivery counts as one delivery for stamps and team totals. It pays no extra Stars.
+
 ## Family play
 
 Choose a mode before starting. Family activities use the same weekly course on your own host. The three longest distances appear in the weekly records. The week changes on Monday at midnight UTC.
 
 * **Endless run** gives you a fresh course.
-* **Family race** opens an eight-second starting window for up to four runners. Join together. The highest score at the third gate wins. The route continues after the race. Other runners appear as named mail carts and cannot block you.
+* **Family race** opens an eight-second starting window for up to four runners. Join together. The highest score at the third gate wins. Equal leaders share the win. Everyone’s score freezes for the race as they cross the third gate, even if they miss that delivery. The route continues after the race. Other runners appear as named mail carts and cannot block you.
 * **Weekly ghost** shows the best recorded lane path on the household course. Start the first record if there is no ghost yet. The recording is limited to 1,200 row crossings.
 * **Team delivery** lets up to four players pool ten deliveries in an outing. Friends can join mid-run. The outing ends when the last player leaves.
 
@@ -44,11 +65,13 @@ On a browser account, the server awards each daily stamp once. The second challe
 | | | Reach all eight districts | 20 |
 | | | Complete 100 career deliveries | 50 |
 
-The daily maximum is **25 Stars**, plus **120 lifetime Stars** across the six achievements. The same card is shared across modes. Score multipliers, team results and race placements award no extra Stars. Saved letters unlock three board colours at 75, 250 and 600. Native practice keeps session records and awards no account currency.
+The daily maximum is **25 Stars**, plus **120 lifetime Stars** across the six achievements. The same card is shared across modes. Score multipliers, team results and race placements award no extra Stars. The opening letters are banked once you jump or slide past a barrier or dodge the first van. Saved letters unlock three board colours at 75, 250 and 600. Native practice keeps session records and awards no account currency.
 
 ## Implementation and tests
 
 The Godot simulation in `route.gd` and host replay in `../network/browser/mail_dash.mjs` run at 60 ticks per second. The server selects the route, binds it to the current connection, verifies contiguous input ranges against its clock and computes contacts and receipts. Account data and Stars are saved together. Reconnecting requires a new run. A disconnect can lose the unfinished stretch since the last save. The replay can validate a sequence of moves, but cannot distinguish a human from automation producing legal moves.
+
+Move inputs at the pause boundary stay queued until play resumes. All pickups and obstacles use the occupied lane, with the crossing at the fourth tick of a seven-tick turn. Distance stamps use the same partial-row metres as the saved record.
 
 Truck contact uses the leading edge of each imported model and the runner or board's forward reach. The server replays the same centimetre comparisons, lane changes and relative cart speed. The route test compares the bumper and rear door offsets with the meshes and checks the final rendered position. If the models change, update the matching dimensions in both simulations.
 

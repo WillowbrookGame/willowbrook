@@ -132,7 +132,7 @@ func model(host: Node3D, key: String, at := Vector3.ZERO) -> MeshInstance3D:
 	var prop := MeshInstance3D.new()
 	host.add_child(prop)
 	prop.mesh = shapes[key]
-	prop.material_override=collectible if key in ["Letter","Package","Hop","Duck","Gate"] or key.begins_with("Power") else palette
+	prop.material_override=collectible if key in ["Letter","Package","Hop","Duck","Gate","GoldGate","Seal","SkyRing","Firefly","GoldTrail","Open"] or key.begins_with("Power") else palette
 	prop.position = at
 	prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return prop
@@ -245,23 +245,67 @@ func _scenery(group:Node3D, n:int, area:int, s:Dictionary) -> void:
 	if n%4==1 and area in [0,1,3,5,6]:
 		model(group,"Flags",Vector3(0,0,-4.5)).scale.x=1.25
 
+const PROPS:={
+	"garage":{"van":"Door"},
+	"harvest":{"van":"Tractor","hop":"Bale"},
+	"woods":{"hop":"Log","duck":"Branch"},
+	"pier":{"roof":"Pier"},
+	"runway":{"cart":"Baggage","hop":"Cases"},
+	"ice":{"cart":"Snowball"},
+	"orbit":{"hop":"Meteor","cart":"Comet"}
+}
+
+func _fork(group:Node3D,q:Dictionary,s:Dictionary) -> void:
+	var pos:=Vector3((q.alt-1)*LANE,0,0)
+	var low:bool=q.blocks[q.alt]=="duck"
+	match q.feature:
+		"seal":
+			model(group,"GoldTrail",pos)
+			s.token=model(group,"Seal",pos+Vector3.UP*(.66 if low else 2.08))
+			s.token.scale=Vector3.ONE*(.73 if low else .94)
+		"lift":
+			s.token=model(group,"Balloon0",pos+Vector3.UP*2.08)
+			s.token.scale=Vector3.ONE*.31
+		"woods":
+			s.token=model(group,"Firefly",pos+Vector3.UP*(.63 if low else 2.03))
+			s.token.scale=Vector3.ONE*(.74 if low else 1.0)
+		"sky": s.token=model(group,"SkyRing",pos+Vector3.UP*4.18)
+		"pier":
+			if q.blocks[q.alt]=="roof": s.token=model(group,"SkyRing",pos+Vector3.UP*2.93+Vector3.BACK*2)
+
 func _make(n: int,r: Route) -> Dictionary:
 	var group := Node3D.new()
 	add_child(group)
 	var area := (n/32)%8
 	var q := r.pattern(n)
-	var s := {"base":group,"coins":[],"item":null,"trucks":[],"spin":null,"wheel":null,"blocks":[]}
+	var s := {"base":group,"coins":[],"item":null,"trucks":[],"spin":null,"wheel":null,"blocks":[],
+		"feature":q.feature,"door":null,"token":null,"mail":null,"flag":null,"lid":null,"stamp":null}
 	_scenery(group,n,area,s)
 	if n<1: return s
+	if q.alt>=0: _fork(group,q,s)
+	if q.feature=="garage":
+		model(group,"Garage",Vector3(0,0,1.82))
+		s.door=model(group,"Open",Vector3((q.lane-1)*LANE,0,1.82))
+	if q.feature=="ice": model(group,"Ice",Vector3((q.lane-1)*LANE,0,6))
 	for column in 3:
 		var block: String = q.blocks[column]
 		if block=="": continue
 		var x := (column-1)*LANE
-		var obstacle := model(group,block.capitalize(),Vector3(x,0,0))
+		var prop:String=PROPS.get(q.feature,{}).get(block,block.capitalize())
+		var obstacle := model(group,prop,Vector3(x,0,0))
 		if block in ["cart","van","roof"]:
 			var blob: MeshInstance3D
 			if block=="roof": obstacle.position.z=Route.ROOF_OFFSET_CM*.01
-			else: blob=shadow(group,Vector3(x,.015,0),Vector3(2.48,.018,3.63))
+			elif q.feature=="garage": obstacle.position.z=1.82
+			else:
+				blob=shadow(group,Vector3(x,.015,0),Vector3(2.48,.018,3.63))
+				if q.feature=="traffic":
+					obstacle.scale=Vector3(1.38,.91,.6)
+					obstacle.rotation.y=signf(x)*PI*.5
+					obstacle.position.z=.54
+				if prop in ["Snowball","Comet"]:
+					obstacle.position.y=1.08
+					obstacle.scale=Vector3.ONE*1.08
 			s.trucks.append({"body":obstacle,"shadow":blob,"lane":column,"kind":block})
 			continue
 		if block in ["hop","duck"]:
@@ -270,7 +314,15 @@ func _make(n: int,r: Route) -> Dictionary:
 		s.blocks.append(obstacle)
 	var pos := Vector3((q.lane-1)*LANE,0,0)
 	match q.item:
-		"gate": s.item=model(group,"Gate",pos)
+		"gate":
+			s.item=model(group,"GoldGate" if q.golden else "Gate",pos)
+			s.mail=model(group,"Postbox",pos+Vector3(1.74 if q.lane!=2 else -1.74,0,-2.4))
+			s.mail.scale=Vector3.ONE*.74
+			s.flag=model(s.mail,"PostFlag",Vector3(.615,1.13,.32))
+			s.flag.rotation.z=-PI*.5
+			s.lid=model(s.mail,"PostLid",Vector3(0,1.36,-.45))
+			s.stamp=model(s.mail,"Letter")
+			s.stamp.hide()
 		"parcel": s.item=model(group,"Package",pos+Vector3.UP*1.18)
 		"power": s.item=model(group,"Power"+str(q.power),pos+Vector3.UP*1.28)
 	for j in range(3,0,-1):
@@ -346,8 +398,8 @@ func _lighting(area:int, blend:float, offset:float) -> void:
 func _fly(t:float) -> void:
 	# The Courier's propeller faces local +Z. Follow the tangent of the
 	# ellipse, including climb and descent, all the way through both turns.
-	airship.position=Vector3(22*sin(t),5.47+.84*sin(2*t),-30+11*cos(t))
-	var tangent:=Vector3(22*cos(t),1.68*cos(2*t),-11*sin(t))
+	airship.position=Vector3(22*sin(t),5.47+.84*sin(2*t),-17+17*cos(t))
+	var tangent:=Vector3(22*cos(t),1.68*cos(2*t),-17*sin(t))
 	airship.look_at(airship.global_position+tangent,Vector3.UP,true)
 	airship.rotate_object_local(Vector3.BACK,.39-.24*cos(t)*cos(t))
 	propeller.rotation.z=elapsed*30.0
@@ -365,6 +417,24 @@ func step(r: Route,dt: float,offset: float) -> void:
 		var s: Dictionary = rows[n]
 		var z := offset-12*n
 		s.base.position.z = z
+		if s.flag:
+			var delivered:bool=n==r.row and r.chain>0
+			var opening:float=smoothstep(-6.0,-1.0,z)*(1.0-smoothstep(2.0,4.0,z))
+			s.lid.rotation.x=-1.48*opening
+			s.stamp.visible=delivered and z<2.3
+			if delivered:
+				var t:=smoothstep(0,2.3,z)
+				s.flag.rotation.z=lerpf(-PI*.5,0,t)
+				s.stamp.position=Vector3(0,3.0-1.7*t,0)
+				s.stamp.rotation.x=-1.48*t
+		if s.door:
+			var raised:=smoothstep(-30.0,-9.0,z)
+			s.door.position.y=raised*3.19
+			s.door.scale.y=1.0-raised*.96
+		if s.token:
+			s.token.visible=n>r.row and (s.feature!="pier" or z< -2.0)
+			s.token.rotation.y=.29*sin(elapsed*4)
+			s.token.rotation.z=.095*cos(elapsed*3.8)
 		for truck in s.trucks:
 			var body:MeshInstance3D=truck.body
 			var ahead:bool=n==r.row+1
@@ -376,6 +446,16 @@ func step(r: Route,dt: float,offset: float) -> void:
 			if truck.kind=="cart":
 				body.position.z=clampf(z*(Route.CART_SPEED-100)*.01,-4,1.8)
 				truck.shadow.position.z=body.position.z
+				if s.feature in ["ice","orbit"]:
+					body.position.z+=.86
+					body.rotation.x=(z+body.position.z)*.92
+					if s.feature=="orbit": body.position.y=1.08+10.0*(1.0-smoothstep(-27.0,-9.0,z))
+					truck.shadow.position.z=body.position.z
+			if s.feature=="traffic":
+				# The cross street clears the suggested lane before contact.
+				var side:=float(truck.lane-1)
+				body.position.x=side*(LANE-6.3*(1.0-smoothstep(-35.0,-12.0,z)))
+				truck.shadow.position.x=body.position.x
 			if truck.shadow: truck.shadow.visible=body.visible
 		if s.wheel!=null: s.wheel.rotation.z=.18*elapsed
 		if s.spin!=null:

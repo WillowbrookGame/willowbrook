@@ -76,6 +76,8 @@ def bake(m,name):
         for f in m.polygons:f.use_smooth=True
         m.normals_split_custom_set_from_vertices([v or (0,0,0) for v in normals])
 def end(name):
+    if name in bpy.data.objects:
+        raise ValueError(f'Duplicate route model {name}')
     m=bpy.data.meshes.new(name)
     m.from_pydata(verts,[],faces)
     m.update()
@@ -602,6 +604,142 @@ for j in range(3):
     for i in range(36):
         face([band(i,r),band(i+1,r),band(i+1,r+.66),band(i,r+.66)],['ffb7e8','ffefbf','b2eeff'][j])
 end('Saturn')
+
+# District challenges. Y up, positive Z faces the courier.
+def arrow(y,z,low=True):
+    bevel(0,y,z,.97,.42,.12,red if low else blue)
+    for k in [-1,1]:
+        box(k*.17,y,z+.075,.48,.114,.028,w,(-1 if low else 1)*k*.50)
+for x in [-3.82,-1.275,1.275,3.82]:
+    bevel(x,1.75,0,.14,3.5,.31,navy)
+    for j in range(5):box(x,.33+j*.64,.16,.14,.27,.08,sun,-.18)
+bevel(0,3.6,0,7.98,.52,.63,'dc4b52')
+for k in [-1,1]:
+    for j in range(4): box(k*(1.04+j*.72),3.59,.34,.43,.45,.07,iv,-.21)
+wing(0,3.72,.37,1.47)
+envelope(0,3.71,.43,1.08)
+end('Garage')
+for name,coat in [('Door','64789a'),('Open','14b396')]:
+    bevel(0,1.62,0,2.41,3.24,.19,coat)
+    for i in range(10):box(0,i*.305+.21,.105,2.38,.031,.015,navy)
+    bevel(0,1.55,.12,1.27,1.16,.14,coat if name=='Open' else red)
+    for k in [-1,1]:
+        if name=='Open':box(k*.20,1.56,.21,.71,.16,.03,w,-k*.72)
+        else:box(0,1.55,.21,1.18,.18,.03,w,k*.785)
+    box(0,.1,0,2.4,.2,.24,ink)
+    end(name)
+# The tractor shares the van's metre scale and front contact plane.
+bevel(0,.64,0,1.43,.71,3.16,'319d6c')
+bevel(0,1.07,.93,1.24,.82,1.67,'5fc549')
+bevel(0,1.76,-.68,1.34,1.14,1.51,glass)
+bevel(0,2.29,-.68,1.64,.17,1.81,'8cdc53')
+bevel(0,.51,1.79,1.61,.25,.30,sun)
+for k in [-1,1]:
+    box(.625*k,1.69,.093,.13,.99,.14,'57b64d')
+    for j,z in enumerate([1.08,-.95]):
+        r=.48+j*.27
+        globe(.83*k,r,z,.31,r,r,ink,10,6)
+        globe(k*1.068,r,z,.12,r*.56,r*.56,sun)
+    disk(k*.43,1.25,1.78,.118,iv)
+for j in range(5):box((j-2)*.12,1.11,1.777,.068,.51,.05,ink)
+box(.53,1.65,.54,.13,1.23,.14,navy)
+end('Tractor')
+bevel(0,.39,0,2.15,.78,.73,'ffb22d',.12)
+for j in range(13):box((j-6)*.15,.41,.365,.067,.53+(j%3)*.09,.031,'ffdf62',.07*sin(j))
+for k in [-1,1]:bevel(.69*k,.405,0,.12,.81,.79,wood)
+arrow(.44,.425)
+end('Bale')
+for high in [False,True]:
+    h=1.71 if high else .48
+    globe(0,h,0,1.25,.38,.38,'96513f',10)
+    for k in [-1,1]:
+        if high:bevel(k*1.024,.93,0,.24,1.86,.33,wood)
+        for j in range(3):
+            globe(k*(.61+j*.19),h+.27+.071*(j%2),.06,.29,.24,.27,'68cb89')
+            disk(k*(.65+j*.18),h+.4,.32,.061,'fff989')
+    arrow(h,.41,not high)
+    end('Branch' if high else 'Log')
+# A raised pier and a high trail above the boardwalk.
+for j in range(12):bevel(0,1.93,-5.5+j,2.04,.16,.97,'e7ae6c')
+for k in [-1,1]:
+    for z in [-5,0,5]:
+        bevel(.86*k,1,z,.24,2,.27,'9e614d')
+        for y in [.24,1.55]:box(.86*k,y,z,.27,.14,.3,iv)
+    box(.99*k,1.84,0,.14,.22,12,tea)
+bevel(0,1.77,5.89,2.1,.31,.23,tea)
+end('Pier')
+bevel(0,.39,0,1.87,.22,3.6,ink)
+bevel(0,.42,1.83,2,.29,.22,sun)
+for k in [-1,1]:
+    for z in [-1.31,1.31]:globe(.77*k,.29,z,.18,.29,.29,navy)
+for i,c in enumerate([red,tea,blue]):
+    z=(i-1)*1.09
+    bevel(0,1,z,1.65,.99,.88,c,.14)
+    for k in [-1,1]:box(.57*k,1,z,.105,1.02,.93,sun)
+    box(0,1.55,z,.41,.14,.2,navy)
+envelope(0,1,1.55,.69)
+end('Baggage')
+for j in [-1,1]:bevel(.52*j,.44,0,.94,.84,.79,pink if j==1 else blue)
+arrow(.44,.42)
+end('Cases')
+globe(0,0,0,1,1,1,'d5f3ff',12,7)
+for j in range(8):
+    a=j*2*pi/8
+    globe(.25*sin(3*a),.94*sin(a),.94*cos(a),.21,.115,.13,'a0dafa')
+end('Snowball')
+bevel(0,.016,0,2.37,.032,11.96,'7fd3f9')
+for i in range(8):
+    box(.79*sin(i*3),.04,i*1.38-4.6,.044,.009,.88 if i%2 else 1.54,iv)
+for k in [-1,1]:box(1.14*k,.04,0,.046,.01,11.83,'eafeff')
+end('Ice')
+globe(0,.46,0,.88,.54,.62,'774796',9)
+for t in range(6):
+    globe(.67*cos(1.04*t),.5+.36*sin(t*1.04),.3,.24,.18,.21,'ff794b')
+arrow(.5,.62)
+end('Meteor')
+# Winged buoys, glowing seals, airborne rings and the golden post.
+for name,col in [('Seal','ffc215'),('Firefly','b9ff41'),('SkyRing','43f0ff')]:
+    ring(0,0,0,.762,.762,.13,col,28)
+    ring(0,0,.02,.699,.699,.05,iv,28)
+    for i in range(8):disk(.70*cos(i*pi/4),.70*sin(i*pi/4),.04,.043,w)
+    if name=='Seal':
+        disk(0,0,.03,.47,'ec7809')
+        star(0,0,.08,.42,'fff460')
+    else:
+        wing(0,.02,0,.76)
+        globe(0,0,.055,.21,.28,.21,col)
+    end(name)
+for k in [-1,1]:
+    for j in range(5):bevel(k*1.05,.028,j*2.33+1.3,.09,.05,1.86,sun)
+    for j in range(3):box(k*.82,.057,j*3.2+1.5,.23,.02,.43,'ffe757')
+end('GoldTrail')
+for k in [-1,1]:
+    bevel(k*1.08,1.61,0,.29,3.22,.5,'fb920a')
+    for j in range(5):bevel(k*1.08,.35+j*.595,0,.33,.21,.55,'fff27c')
+    globe(k*1.08,3.48,0,.21,.21,.21,'fff491')
+bevel(0,3.25,0,2.6,.68,.68,'ff8b0b')
+bevel(0,3.29,.13,2.48,.51,.55,'ffd838')
+wing(0,3.35,.42,1.45)
+disk(0,3.36,.50,.51,'dc5e1a')
+star(0,3.36,.55,.485,'fff579')
+end('GoldGate')
+bevel(0,.78,0,1.24,1.27,.8,'158b9c',.19)
+bevel(0,1.417,0,1.1,.032,.71,navy,.01)
+envelope(0,.76,.42,.79)
+for k in [-1,1]:box(.45*k,.16,0,.15,.32,.39,navy)
+end('Postbox')
+bevel(0,.157,.45,1.39,.39,.94,red,.18)
+box(0,.16,.94,.93,.114,.03,navy)
+end('PostLid')
+bevel(0,.38,0,.10,.86,.11,ink)
+bevel(.18,.68,0,.45,.28,.12,'f43942')
+star(.18,.68,.07,.11,iv)
+end('PostFlag')
+globe(0,0,0,1,1,1,'814b99',12,7)
+for j in range(9):
+    a=2*pi*j/9
+    globe(.36*sin(j*4),.91*sin(a),.91*cos(a),.21,.19,.16,'ff6936' if j%2 else 'ffdc54',7,4)
+end('Comet')
 
 # Linear packed masks for a 12 x 24 metre strip. Mipmaps keep the seams
 # quiet at the vanishing point. Red is stone, green is planks, blue is shade.

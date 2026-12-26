@@ -38,6 +38,9 @@ var ghost := ""
 var rival := ""
 var leaders := []
 var winner := ""
+var tied := false
+var place := 1
+var racers := 1
 var team := 0
 var waiting_race := false
 var message := ""
@@ -61,7 +64,11 @@ var bursts := []
 var muted := false
 var account_id := 0
 var network_issue := false
-var settling := false
+var celebration := 0.0
+var close_call := 0.0
+var lifted:MeshInstance3D
+var prize := false
+var learned := 0
 
 func _ready() -> void:
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -109,6 +116,9 @@ func _ready() -> void:
 	rider.rotation.y=-2.04
 	parcel=street.model(player,"Package",Vector3(0,.97,.32))
 	parcel.scale=Vector3.ONE*.57
+	lifted=street.model(player,"Balloon3",Vector3(0,2.94,0))
+	lifted.scale=Vector3.ONE*.37
+	lifted.hide()
 	halo=street.model(player,"Balloon0",Vector3(0,2.9,0))
 	halo.scale=Vector3.ONE*.235
 	halo.position=Vector3(.88,2.28,.16)
@@ -127,7 +137,7 @@ func _ready() -> void:
 		buddy.add_child(tag)
 		peers.append(buddy)
 	for i in 22:
-		var dot:=street.slab(self,Vector3.ZERO,Vector3(.11,.15,.05),street.paint(["fff093","fa5c63","42dfec"][i%3]))
+		var dot:=street.model(self,"Letter") if i%4==0 else street.slab(self,Vector3.ZERO,Vector3(.11,.15,.05),street.paint(["fff093","fa5c63","42dfec"][i%3]))
 		dot.visible=false
 		bursts.append(dot)
 	_audio()
@@ -172,8 +182,8 @@ func _fit() -> void:
 
 func _audio() -> void:
 	# Short non-musical arcade cues. Allocate and synthesize only on entry.
-	for name: String in ["letter","jump","slide","hit","delivery","board"]:
-		var values: Array={"letter":[.094,1220,1890],"jump":[.18,245,746],"slide":[.21,315,60],"hit":[.23,140,32],"delivery":[.32,568,1480],"board":[.24,428,140]}[name]
+	for name: String in ["letter","jump","slide","hit","delivery","board","wind","gold"]:
+		var values: Array={"letter":[.094,1220,1890],"jump":[.18,245,746],"slide":[.21,315,60],"hit":[.23,140,32],"delivery":[.32,568,1480],"board":[.24,428,140],"wind":[.25,120,56],"gold":[.48,484,2060]}[name]
 		var data:=PackedByteArray()
 		var length:=int(values[0]*22050)
 		data.resize(length*2)
@@ -182,7 +192,8 @@ func _audio() -> void:
 			var t:=float(i)/length
 			phase+=TAU*lerpf(values[1],values[2],t)/22050
 			var sample:=sin(phase)+.2*sin(phase*2)
-			if name=="slide" or name=="hit": sample=sample*.45+randf_range(-.45,.45)
+			if name=="wind": sample=randf_range(-.53,.53)*sin(PI*t)
+			elif name=="slide" or name=="hit": sample=sample*.45+randf_range(-.45,.45)
 			data.encode_s16(i*2,int(9100*sample*minf(1,t*13)*(1-t)*(1-t)))
 		var wave:=AudioStreamWAV.new()
 		wave.format=AudioStreamWAV.FORMAT_16_BITS
@@ -223,7 +234,11 @@ func _reply(m: Dictionary) -> void:
 	elif m.has("id") and int(m.id)!=ticket: return
 	if m.has("others"): others=m.others
 	if m.has("team"): team=int(m.team)
-	if m.has("winner"): winner=m.winner
+	if m.has("winner"):
+		winner=m.winner
+		tied=m.get("tied",false)
+		place=int(m.get("rank",1))
+		racers=int(m.get("racers",1))
 	for k in info.keys(): info[k]=int(m[k])
 	if int(m.get("earned",0))>0:
 		earned+=int(m.earned)
@@ -236,6 +251,9 @@ func _start(course: int) -> void:
 	keys.clear()
 	others.clear()
 	winner=""
+	tied=false
+	place=1
+	racers=1
 	team=0
 	waiting_race=false
 	last_tap=-1000
@@ -244,6 +262,8 @@ func _start(course: int) -> void:
 	earned=0
 	previous=info.best
 	old_row=0
+	close_call=0
+	celebration=0
 	previous_lane=1.0
 	lift=0
 	notice=0
@@ -258,11 +278,15 @@ func _flush(end:=false) -> void:
 	if run.tick==sent:
 		if end and web and ticket>0: session.send_dash({"action":"quit","id":ticket})
 		return
+	# Input edges at the current tick belong to the next simulated range.
+	var pending:=[]
+	while not keys.is_empty() and keys.back()[0]>=run.tick:
+		pending.push_front(keys.pop_back())
 	if web and ticket>0:
 		if not session.send_dash({"action":"step","id":ticket,"from":sent,"to":run.tick,"keys":keys,"end":end}):
 			network_issue=true
 			ticket=0
-	keys=[]
+	keys=pending
 	sent=run.tick
 
 func _pause() -> void:
@@ -283,7 +307,7 @@ func _finish() -> void:
 	waiting_race=false
 	if not web:
 		info.best=maxi(info.best,int(run.distance()))
-		info.letters+=run.letters
+		if run.active: info.letters+=run.letters
 		info.total+=run.drops
 		info.score=maxi(info.score,run.score())
 		get_tree().set_meta("mail_practice",info)
@@ -413,15 +437,23 @@ func _physics_process(dt: float) -> void:
 	var letters:=run.letters
 	var hits:=run.hits
 	var drops:=run.drops
+	var golden:=run.gold_deliveries
+	var misses:=run.near_misses
 	previous_lane=run.visual_lane()
 	run.advance()
 	if run.letters>letters: _sound("letter")
 	if run.hits>hits:
 		_sound("hit")
 		bounce=.35
+	if run.near_misses>misses and run.hits==hits:
+		close_call=.34
+		_sound("wind")
 	if run.drops>drops:
-		_sound("delivery")
-		settling=true
+		prize=run.gold_deliveries>golden
+		_sound("gold" if prize else "delivery")
+		celebration=1.0
+	if run.sub==0 and run.hits==hits and run.row in [2,4,5]:
+		learned|=1<<run.row
 	if run.event!="":
 		_flash(run.event,1.1)
 		run.event=""
@@ -436,7 +468,10 @@ func _flash(text: String,duration: float) -> void:
 func _process(dt: float) -> void:
 	elapsed+=dt
 	notice=maxf(0,notice-dt)
-	bounce=maxf(0,bounce-dt)
+	if state!="paused":
+		bounce=maxf(0,bounce-dt)
+		close_call=maxf(0,close_call-dt)
+		celebration=maxf(0,celebration-dt)
 	if state!="paused": _render(minf(.1,dt))
 	redraw-=dt
 	if redraw<=0:
@@ -457,11 +492,19 @@ func _render(dt: float) -> void:
 	var target_y:=0.0
 	var frac:=float(run.sub)/run.period
 	if run.roof==run.occupied_lane(): target_y=2.0
-	elif run.upcoming.blocks[run.lane]=="ramp": target_y=clampf((frac-.60)*5,0,2)
-	if run.row%16==8 and frac<.14 and not run.crashed: target_y=2*(1-frac/.14)
+	elif run.upcoming.blocks[run.occupied_lane()]=="ramp": target_y=clampf((frac-.60)*5,0,2)
+	if run.passed_roof and frac<.14 and not run.crashed: target_y=2*(1-frac/.14)
 	if run.flying(): target_y=3.28
 	lift=move_toward(lift,target_y,dt*8.5)
-	var jump:=sin(PI*run.jump/40.0)*(2.92 if run.boost and run.power==1 else 1.64)
+	var jump:=sin(PI*run.jump/run.arc)*(2.92 if run.boost and run.power==1 else (2.16 if run.arc==48 else 1.64))
+	# A successful hop is judged at the crossing. Keep the feet or deck
+	# clear of the whole obstacle as the leading and trailing edges pass.
+	var past:=dist-run.row*12.0
+	if run.jump and run.upcoming.blocks[run.occupied_lane()]=="hop":
+		jump=maxf(jump,1.16*smoothstep(9.1,10.84,past))
+	if run.passed_jump:
+		jump=maxf(jump,1.16*(1.0-smoothstep(1.16,2.9,past)))
+	if run.flying(): jump=0.0
 	var riding:=run.board>0 or run.express>0 or (run.boost>0 and run.power==4)
 	var duck:=run.slide>0 and moving
 	var on_deck:=ready or (riding and not run.flying())
@@ -476,6 +519,7 @@ func _render(dt: float) -> void:
 		rider.present(dt,heading,ground,0.0,0.0 if ready else 12.0,steer,false,jump>0,Basis.IDENTITY,false,false,Basis.IDENTITY,0.0,0,travel,duck)
 		if duck: rider.scale.y=.69
 	player.position.y=lift+jump
+	if run.above & (1<<run.occupied_lane()): player.position.y=maxf(player.position.y,2.42)
 	avatar.position.y=0.0
 	avatar.rotation.y=lerp_angle(avatar.rotation.y,0.0 if ready else PI+clampf((x-player.position.x)*.17,-.34,.34),minf(1,dt*13))
 	avatar.rotation.x=lerp(avatar.rotation.x,-.91 if duck else 0.0,minf(1.0,dt*20))
@@ -490,7 +534,9 @@ func _render(dt: float) -> void:
 	if anim.current_animation!=clip and anim.has_animation(clip): anim.play(clip,.075)
 	shadow.position.x=player.position.x
 	shadow.position.y=.032+(lift if not run.flying() else 0.0)
-	pack.visible=run.flying()
+	pack.visible=run.flying() and not run.balloon
+	lifted.visible=run.balloon>0
+	lifted.rotation.z=.08*sin(elapsed*5)
 	parcel.visible=run.parcel
 	parcel.position.z=.65 if pack.visible else .32
 	halo.visible=run.shield>0 and not run.crashed
@@ -505,15 +551,16 @@ func _render(dt: float) -> void:
 		focus=Vector3(-2.07,1.16,-.91)
 	camera.position=camera.position.lerp(target,1-exp(-dt*8))
 	camera.look_at(focus)
-	camera.rotation.z=bounce*.055*sin(elapsed*51)
+	camera.rotation.z=bounce*.055*sin(elapsed*51)+sin(close_call*PI/.34)*.014*(run.lane-run.from_lane)
 	for i in bursts.size():
 		var piece: Node3D=bursts[i]
-		piece.visible=settling and notice>0
+		piece.visible=celebration>0 and (prize or i<10+mini(12,run.chain*3))
 		if not piece.visible: continue
-		var t:=1.0-notice/1.6
-		piece.position=Vector3(sin(i*1.89)*t*4,1+sin(t*PI)*(1+i%4),cos(i*1.89)*t*3)
-		piece.rotation=Vector3(t*11,i,t*13)
-	if notice<=0: settling=false
+		var t:=1.0-celebration
+		var radius:=(2.4 if prize else 1.8)*sqrt(t)*(1.0+.24*(i%4))
+		piece.position=Vector3(sin(i*2.4)*radius,1.4+(5.3+i%6)*t-11*t*t,cos(i*2.4)*radius)
+		piece.rotation=Vector3(t*8+i,t*5,i+t*9)
+		piece.scale=Vector3.ONE*(.48 if i%4==0 else 1.0)*minf(1.0,celebration*3.0)
 	for i in peers.size():
 		var buddy: Node3D=peers[i]
 		buddy.visible=false

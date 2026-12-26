@@ -92,10 +92,11 @@ func _draw() -> void:
 		say(x+238,y+183,"%d points    /    %d deliveries    /    %d letters"%[r.score(),r.drops,r.letters],18,FOG,true)
 		var status:="Best distance   %d m"%int(game.info.best)
 		if done and int(r.distance())>game.previous: status="New personal best!"
-		if game.winner!="": status=game.winner+" wins the race!"
+		if game.tied: status="Shared win!" if game.place==1 else "Tie for first place"
+		elif game.winner!="": status=game.winner+" wins the race!"
 		if game.network_issue: status="Offline   •   Some progress may be unsaved"
 		say(x+238,y+224,status,20,MINT,true)
-		if game.web: say(x+238,y+264,"+%d Stars this run"%game.earned,23,GOLD,true)
+		if game.web: say(x+238,y+264,"+%d Stars this run"%game.earned+("    •    %d golden"%r.gold_deliveries if r.gold_deliveries else ""),23,GOLD,true)
 		else: say(x+238,y+264,"Practice run",20,CREAM,true)
 		button("go","Run again" if done else "Keep running",x+28,y+294,420,61,GOLD,24)
 		button("menu","Depot",x+28,y+372,201,50)
@@ -254,31 +255,66 @@ func _run(w: float,h: float,r: Route) -> void:
 	star(mid+106,50,9,MINT)
 	draw_circle(Vector2(mid-142+284*t,50),6,CREAM,true,-1,true)
 	var tip:=""
-	if r.row<2: tip="Swipe up to jump"
-	elif r.row<4: tip="Swipe down to slide"
-	elif r.row==4: tip="Dodge left or right!"
+	var q:=r.upcoming
+	var slot:=(r.row+1)%16
+	var remaining:=r.period-r.sub
+	var pulse:=false
+	var prompt:=-1
+	if r.row<2 and not game.learned&4:
+		pulse=r.row==1 and remaining<=26
+		tip="Jump now!" if pulse else "Jump over the red arrows"
+		prompt=3
+	elif r.row in [2,3] and not game.learned&16:
+		pulse=r.row==3 and remaining<=26
+		tip="Slide now!" if pulse else "Slide under the blue arrows"
+		prompt=2
+	elif r.row==4 and not game.learned&32:
+		tip="Dodge left or right!"
+		prompt=0
+		pulse=r.lane==1
+	elif q.golden and slot in [9,10,11,12,13,14]:
+		box(20,90,302,76,Color("512f24ed"),17)
+		box(23,93,296,32,Color("ffbd29"),14)
+		for i in 3: star(222+i*34,109,12,CREAM if i<r.seals else Color("a65e25"))
+		say(39,116,"GOLDEN ROUTE",19,INK,false,true)
+		var advice:="Take the parcel for 3 seals"
+		if slot==14: advice="Deliver for +1,000!" if r.seals==3 else "Find the winged gold gate"
+		elif slot>=11:
+			if r.parcel and r.seals==slot-11:
+				advice=("Slide" if slot==12 else "Jump")+"   •   "+["Left","Middle","Right"][q.alt]+" lane"
+				prompt=2 if slot==12 else 3
+				pulse=remaining<=26
+			else: advice="Follow the regular letters"
+		say(171,151,advice,18,CREAM,true)
 	elif r.row%16 in [8,9]: tip="Grab the winged parcel"
 	elif r.parcel: tip="Run through the mail gate!"
 	elif r.row%16==6: tip="Ride up the mint ramp"
+	elif slot in [1,2,3,4,5] and r.row>=16:
+		tip=["Find the green door" if slot<=2 else "Watch for crossing vans","Weave past the tractors","Firefly trail   +150 per ring","Ride the high pier   +150","Dodge the baggage carts","Ice makes slides last longer","Catch the balloon for rings","Low gravity   •   Jump higher"][r.district()]
 	if tip!="":
-		box(20,94,293,40,GLASS,19)
-		say(166,121,tip,19,GOLD,true)
+		box(20,94,293,40,GOLD if pulse else GLASS,19)
+		say(166,121,tip,19,INK if pulse else GOLD,true)
+	if game.close_call>0:
+		var a:float=game.close_call/.34
+		for k in [-1,1]:
+			for j in 5:
+				var p:=Vector2(mid+k*w*(.38+j*.024),h*(.41+j*.07))
+				draw_line(p,p+Vector2(k*80,50),Color(1,1,.83,.74*a),4)
+		say(mid,h*.73+24*a,"Close call!",26,CREAM,true,true)
 	var items: Array=[]
 	if r.express>0: items.append("Express   %d s"%ceili(r.express/60.0))
 	if r.boost>0: items.append(Route.POWERS[r.power]+"   %d s"%ceili(r.boost/60.0))
 	if r.board>0: items.append("Board   %d s"%ceili(r.board/60.0))
 	if r.rescue: items.append("1 balloon rescue")
 	if game.mode==1:
-		var rank:=1
-		for peer in game.others:
-			if peer[1]>r.row: rank+=1
-		if game.winner!="": items.append(game.winner+" wins!")
-		else: items.append("Place %d of %d"%[rank,game.others.size()+1])
+		if game.tied: items.append("Shared win!" if game.place==1 else "Tie for first place")
+		elif game.winner!="": items.append(game.winner+" wins!")
+		else: items.append("Place %d of %d"%[game.place,game.racers])
 	elif game.mode==2: items.append("Ghost   "+game.rival if game.ghost!="" else "Set the first ghost")
 	elif game.mode==3:
 		var total:=maxi(game.team,r.drops)
 		items.append("Team   %d / 10"%total if total<10 else "Team goal reached!")
-	var top:=142 if tip!="" else 93
+	var top:=173 if q.golden and slot in [9,10,11,12,13,14] else (142 if tip!="" else 93)
 	for i in items.size():
 		box(20,top+i*41,196,34,GLASS,17)
 		say(118,top+23+i*41,items[i],16,MINT,true)
@@ -292,5 +328,8 @@ func _run(w: float,h: float,r: Route) -> void:
 		box(x+5,y+5,82,39,Color("ffffff14"),27)
 		var center:=Vector2(x+46,y+44)
 		var dir: Vector2=[Vector2.LEFT,Vector2.RIGHT,Vector2.DOWN,Vector2.UP][i]
-		chevron(center,dir,17,CREAM)
+		if pulse and (i==prompt or (prompt==0 and i==1)):
+			draw_circle(center,39+3*sin(game.elapsed*22),GOLD,true,-1,true)
+			chevron(center,dir,22,INK)
+		else: chevron(center,dir,17,CREAM)
 	button("b","Board   ×%d"%r.charges,w-405,h-94,162,55,GOLD if r.charges>0 and not r.board else GLASS)

@@ -3,24 +3,76 @@
 import {randomInt} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
+function mix(value){
+ return ((value*48271)%2147483647*48271)%2147483647;
+}
 export function pattern(course,n) {
- const slot=n%16, lap=Math.floor(n/16);
- let h=((course+n*719+lap*113)*48271)%2147483647;
- h=(h*48271)%2147483647;
- let path=Math.floor(h/101)%3, item='', take=path;
+ const slot=n%16,lap=Math.floor(n/16),area=Math.floor(lap/2)%8;
+ const h=mix(course+n*719+lap*113);
+ const plan=mix(course+lap*2389+(lap%13)*course%971);
+ const side=2*(Math.floor(plan/37)%2);
+ const address=plan%3,gate=(address+1+Math.floor(plan/83)%2)%3;
+ let path=Math.floor(h/101)%3,item='',feature='',alt=-1;
  const blocks=['','',''];
- if(slot===6){item='power';if(lap===0)take=1;}
- else if(slot===10){item='parcel';take=(course+lap)%3;}
- else if(slot===14){item='gate';take=(course+lap+1)%3;}
+ const golden=lap>0&&(lap-1)%4===mix(course+Math.floor((lap-1)/4)*4891)%4;
+ let power=lap===0?0:lap===1?1:Math.floor(plan/727)%5;
+ if(golden&&power===2)power=3;
+ if(slot===6){item='power';if(lap===0)path=1;}
+ else if(slot===10){item='parcel';path=address;}
+ else if(slot===14){item='gate';path=gate;}
  else if(slot===7||slot===8){
-  path=(course+lap+1)%3;
+  path=Math.floor(plan/251)%3;
   blocks[path]=slot===7?'ramp':'roof';
  }else if(n<=5){
   path=1;
   if(n===2)blocks.fill('hop');
   if(n===4)blocks.fill('duck');
   if(n===5){blocks[1]='van';path=0;}
- }else if(![0,9,11,13,15].includes(slot)||(lap>1&&[0,9,11,15].includes(slot))){
+ }else if(golden&&slot>=11&&slot<=13){
+  feature='seal';path=side;alt=slot===12?2-side:1;
+  blocks[alt]=slot===12?'duck':'hop';
+ }else if(slot>=1&&slot<=5){
+  switch(area){
+   case 0:
+    if(slot===2){feature='garage';blocks.fill('van');blocks[path]='';}
+    if(slot===4){feature='traffic';blocks[side]='van';path=2-side;}
+    break;
+   case 1:
+    feature='harvest';path=[side,1,2-side,1,side][slot-1];
+    blocks[(path+1)%3]='van';blocks[(path+2)%3]='hop';
+    if(slot===2||slot===4)blocks[path]='hop';
+    break;
+   case 2:
+    feature='woods';path=side;alt=slot%2?1:2-side;
+    blocks[alt]=slot%2?'hop':'duck';
+    if(slot===2||slot===4)blocks[path]=slot===2?'duck':'hop';
+    break;
+   case 3:
+    if(slot===2||slot===3){
+     feature='pier';path=side;alt=1;
+     blocks[alt]=slot===2?'ramp':'roof';blocks[2-side]='van';
+    }
+    if(slot===4)blocks.fill('hop');
+    break;
+   case 4:
+    feature='runway';blocks[(path+1)%3]='cart';blocks[(path+2)%3]='hop';
+    if(slot===2||slot===5)blocks[path]='hop';
+    break;
+   case 5:
+    feature='ice';blocks[(path+1)%3]='cart';
+    if(slot===2||slot===3)blocks[path]='duck';
+    break;
+   case 6:
+    path=side;alt=slot%2?1:2-side;feature=slot===1?'lift':'sky';
+    if(slot===2||slot===4)blocks.fill('hop');
+    if(slot===3)blocks.fill('duck');
+    break;
+   case 7:
+    feature='orbit';blocks[(path+2)%3]='cart';
+    if(slot%2)blocks[path]='hop';
+    break;
+  }
+ }else if(slot===12||(lap>1&&[0,9,11,15].includes(slot)&&!(area===7&&slot===0))){
   const kind=h%2===0?'hop':'duck';
   if(h%5===0)blocks.fill(kind);
   else{
@@ -29,24 +81,24 @@ export function pattern(course,n) {
    if(lap>2&&h%4===1)blocks[path]=kind==='hop'?'duck':'hop';
   }
  }
- return {blocks,item,lane:item?take:path,power:lap%5};
+ return {blocks,item,lane:path,power,golden,alt,feature};
 }
 
 export function runner(course) {
- return {course,tick:0,row:0,sub:0,period:75,lane:1,shift:0,fromLane:1,cleared:0,buffer:0,jump:0,slide:0,board:0,
+ return {course,tick:0,row:0,sub:0,period:75,lane:1,shift:0,fromLane:1,cleared:0,above:0,active:false,buffer:0,jump:0,arc:40,slide:0,balloon:0,seals:0,goldDeliveries:0,board:0,
   charges:1,shield:0,power:-1,boost:0,express:0,roof:-1,parcel:false,drops:0,
   chain:0,clean:0,letters:0,bonus:0,rescue:true,crashed:false,hits:0,upcoming:pattern(course,1)};
 }
 export function move(r,c) {
  if(r.crashed)return;
  if((c==='l'||c==='r')&&!r.shift){r.fromLane=r.lane;r.lane=Math.max(0,Math.min(2,r.lane+(c==='l'?-1:1)));r.shift=7;}
- if(c==='u'&&r.jump<=8){if(r.jump)r.buffer=1;else{r.jump=40;r.slide=0;}}
- if(c==='d'){r.buffer=0;r.jump=0;r.slide=40;}
+ if(c==='u'&&r.jump<=(r.arc===48?14:8)){if(r.jump)r.buffer=1;else{r.arc=Math.floor(r.row/32)%8===7?48:40;r.jump=r.arc;r.slide=0;}}
+ if(c==='d'){r.buffer=0;r.jump=0;r.slide=r.upcoming.feature==='ice'?88:40;}
  if(c==='b'&&r.charges&&!r.board){r.charges--;r.board=600;}
 }
 function hit(r) {
- if(r.shield||r.express||(r.boost&&[2,4].includes(r.power)))return;
- r.hits++;r.clean=0;r.chain=0;
+ if(r.balloon||r.shield||r.express||(r.boost&&[2,4].includes(r.power)))return;
+ r.hits++;r.seals=0;r.clean=0;r.chain=0;
  if(r.board)r.board=0;
  else if(r.rescue)r.rescue=false;
  else r.crashed=true;
@@ -54,47 +106,57 @@ function hit(r) {
 }
 // Same seven-tick lane crossing and centimetre bounds as Route._vehicles.
 // The front of a moving cart closes at 138% of the street speed.
-function vehicles(r) {
- const column=r.shift>3?r.fromLane:r.lane;
+function vehicles(r,column) {
  if(r.roof!==column)r.roof=-1;
  const block=r.upcoming.blocks[column];
  if(!['van','cart','roof'].includes(block)||(r.cleared&(1<<column)))return;
  if(block==='roof'&&r.roof===column)return;
- if(r.boost&&(r.power===2||(r.power===1&&r.jump)))return;
+ if(r.above&(1<<column))return;
  const speed=block==='cart'?138:100;
  const reach=(block==='roof'?485+621:194)+(r.board?62:32);
  if((r.period-r.sub)*1200*speed>reach*r.period*100)return;
+ if(r.balloon||(r.boost&&(r.power===2||(r.power===1&&r.jump*10>=r.arc*3&&r.jump*10<=r.arc*7)))){r.above|=1<<column;return;}
  hit(r);
  if(!r.crashed)r.cleared|=1<<column;
 }
 export function advance(r) {
  if(r.crashed)return;
  r.tick++;r.sub++;
- for(const k of ['shift','jump','slide','boost','express','board','shield'])if(r[k])r[k]--;
- if(!r.jump&&r.buffer){r.jump=40;r.buffer=0;}
- const u=r.upcoming;
+ for(const k of ['shift','jump','slide','balloon','boost','express','board','shield'])if(r[k])r[k]--;
+ if(!r.jump&&r.buffer){r.arc=Math.floor(r.row/32)%8===7?48:40;r.jump=r.arc;r.buffer=0;}
+ const u=r.upcoming,column=r.shift>3?r.fromLane:r.lane;
  if([r.period>>2,r.period>>1,(r.period*3)>>2].includes(r.sub)&&
-   (r.lane===u.lane||(r.boost&&[0,2,4].includes(r.power))||r.express)){
+   (column===u.lane||(r.boost&&[0,2,4].includes(r.power))||r.express)){
   r.letters++;r.bonus+=10*(r.power===3&&r.boost?2:1)*(1+Math.min(4,r.chain));
  }
- vehicles(r);
+ vehicles(r,column);
  if(r.crashed||r.sub<r.period)return;
- r.cleared=0;
+ const overRoof=u.blocks[column]==='roof'&&(r.above&(1<<column));
+ r.cleared=r.above=0;
  r.sub=0;r.row++;r.period=Math.max(42,75-Math.floor(r.row/16)*3);
- const b=u.blocks[r.lane];
- if((b==='hop'&&!r.jump)||(b==='duck'&&!r.slide))hit(r);
- r.roof=b==='ramp'?r.lane:-1;
- if(u.lane===r.lane){
+ const b=u.blocks[column];
+ const clear=(b!=='hop'||r.jump>0)&&(b!=='duck'||r.slide>0);
+ if(!clear)hit(r);
+ else if(b==='hop'||b==='duck'||(r.row===5&&column!==1))r.active=true;
+ if(column===u.alt&&!r.crashed){
+  if(u.feature==='seal'&&r.parcel&&clear&&r.seals===r.row%16-11)r.seals++;
+  if(u.feature==='lift')r.balloon=r.period*4+1;
+  if((u.feature==='sky'&&(r.balloon||(r.boost&&r.power===2)))||
+     (u.feature==='woods'&&clear)||(u.feature==='pier'&&(r.roof===column||overRoof)))r.bonus+=150;
+ }
+ r.roof=b==='ramp'?column:-1;
+ if(u.lane===column){
   if(u.item==='power'){r.power=u.power;r.boost=360;}
-  if(u.item==='parcel')r.parcel=true;
+  if(u.item==='parcel'){r.parcel=true;r.seals=0;}
   if(u.item==='gate'&&r.parcel){
    r.drops++;r.chain++;r.clean++;r.bonus+=500*r.chain;r.charges=Math.min(2,r.charges+1);
    if(r.chain%5===0)r.express=480;
+   if(u.golden&&r.seals===3){r.goldDeliveries++;r.letters+=12;r.bonus+=1000;}
   }
  }
  if(u.item==='gate'){
-  if(!r.parcel||u.lane!==r.lane){r.chain=0;r.clean=0;}
-  r.parcel=false;
+  if(!r.parcel||u.lane!==column){r.chain=0;r.clean=0;}
+  r.parcel=false;r.seals=0;
  }
  r.upcoming=pattern(r.course,r.row+1);
 }
@@ -126,10 +188,12 @@ function save(store,p,data,earned){
 }
 // Three rotating skills, all require actual deliveries. The last slot is
 // always the six-drop challenge. Clean streaks reset on rescue or missed gates.
+function distance(r){return r.row*12+Math.floor(r.sub*12/r.period);}
 export function claims(d,r,sameDay=true){
+ const metres=distance(r);
  const skills=[r.drops>=2,r.clean>=2,r.drops>=2&&r.letters>=32];
  const eligible=[r.drops>=1,skills[d.day%3],r.drops>=4,r.drops>=6,
-  r.row*12>=1000,r.row*12>=5000,r.row*12>=10000,r.clean>=10,r.row>=224,d.total>=100];
+  metres>=1000,metres>=5000,metres>=10000,r.clean>=10,r.row>=224,d.total>=100];
  let earned=0;
  eligible.forEach((ok,i)=>{
   const key=i<4?'daily':'once',bit=1<<(i<4?i:i-4);
@@ -159,8 +223,21 @@ export function createMailDash(store){
   const roster=[...group.players.values()];
   const team=group.total;
   const result=race&&(now>group.start+65000||roster.every(x=>x.final));
-  const winner=result?roster.sort((a,b)=>b.points-a.points)[0].name:'';
-  return {team,winner,racers:roster.length};
+  if(!race)return {team,racers:roster.length};
+  const mine=group.players.get(run.owner.profile);
+  // Compare at a common quarter-second mark. An update arriving one
+  // packet earlier must not put both racers in first. A stopped player
+  // cannot hold the standings back by more than two seconds.
+  const last=Math.max(...roster.map(x=>x.samples.length-1));
+  const through=Math.min(...roster.filter(x=>!x.final).map(x=>x.samples.length-1));
+  const mark=Math.max(last-8,through);
+  const points=x=>result||mark>=x.samples.length?x.points:x.samples[mark];
+  const rank=1+roster.filter(x=>points(x)>points(mine)).length;
+  const best=Math.max(...roster.map(x=>x.points));
+  const leaders=roster.filter(x=>x.points===best);
+  const tied=result&&leaders.length>1;
+  const winner=result&&!tied?leaders[0].name:'';
+  return {team,winner,tied,rank,racers:roster.length};
  }
  function leave(p){
   const run=active.get(p.profile);
@@ -197,7 +274,7 @@ export function createMailDash(store){
    const group=groupFor(m.mode,d.week,now);
    const delay=m.mode==='race'?group.start-now:0;
    const run={id,owner:p,mode:m.mode,r:runner(course),created:now,start:now+delay,group,savedRow:0,trail:'',week:d.week,day:d.day};
-   if(group)group.players.set(profile,{name:profile.username,points:0,final:false});
+   if(group)group.players.set(profile,{name:profile.username,points:0,samples:[0],final:false});
    active.set(profile,run);live.add(run);
    let best=0,name='',ghost='';
    if(m.mode==='ghost'){
@@ -230,10 +307,17 @@ export function createMailDash(store){
   }
   let i=0,earned=0,changed=false;
   const before=r.drops;
+  const standing=run.group?.players.get(profile);
   while(r.tick<m.to&&!r.crashed){
    while(i<m.keys.length&&m.keys[i][0]===r.tick)move(r,m.keys[i++][1]);
    const count=r.drops;
    advance(r);
+   // Freeze at the actual finish tick, independent of packet boundaries.
+   if(run.mode==='race'&&!standing.final&&now<=run.group.start+65000){
+    standing.points=r.bonus+distance(r);
+    if(r.tick%15===0)standing.samples.push(standing.points);
+    standing.final=r.row>=46||r.crashed;
+   }
    if(!r.sub){
     if(run.trail.length<1200)run.trail+=r.lane;
     d.total+=r.drops-count;
@@ -242,25 +326,23 @@ export function createMailDash(store){
    }
   }
   if(r.tick!==m.to){leave(p);return fail;}
+  // A runner can stop at a milestone in the middle of a 12 m row.
+  if(r.sub)earned+=claims(d,r,run.day===d.day);
   const done=r.crashed||m.end===true;
   if(earned||before!==r.drops||done||r.row-run.savedRow>=48){
-   d.letters+=r.letters-(run.savedLetters||0);
-   const metres=Math.floor((r.row+r.sub/r.period)*12);
+   if(r.active)d.letters+=r.letters-(run.savedLetters||0);
+   const metres=distance(r);
    d.best=Math.max(d.best,metres);
    d.score=Math.max(d.score,metres+r.bonus);
    if(run.mode!=='solo'&&run.week===d.week&&metres>d.weekly){
     d.weekly=metres;d.trail=run.trail;
    }
    if(!save(store,profile,d,earned)){leave(p);return fail;}
-   run.savedLetters=r.letters;run.savedRow=r.row;changed=true;
+   run.savedLetters=r.active?r.letters:0;run.savedRow=r.row;changed=true;
   }
   if(run.group){
    run.group.total+=r.drops-before;
-   const standing=run.group.players.get(profile);
-   if(!standing.final&&now<=run.group.start+65000){
-    standing.points=r.bonus+r.row*12;
-    standing.final=r.row>=46||done;
-   }
+   if(done)standing.final=true;
   }
   const others=[];
   if(['team','race'].includes(run.mode)){
@@ -271,8 +353,9 @@ export function createMailDash(store){
     if(others.length===8)break;
    }
   }
+  const results=standings(run,now);
   if(done)leave(p);
-  return changed||others.length||run.mode==='race'||run.mode==='team'?state({earned,others,id:run.id,...standings(run,now)}):null;
+  return changed||others.length||run.mode==='race'||run.mode==='team'?state({earned,others,id:run.id,...results}):null;
  }
  return {handle,leave};
 }

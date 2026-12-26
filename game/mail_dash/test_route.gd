@@ -91,7 +91,7 @@ func check_trucks(scene:Dash) -> void:
 	# Inspect the final rendered frame as well as the logical crossing.
 	# The last visible pose must not keep sliding into the van on game over.
 	var original:=scene.run
-	for n in [5,20]:
+	for n in [5,47]:
 		var impact:=Route.new(1)
 		impact.row=n-1
 		impact.upcoming=impact.pattern(n)
@@ -122,7 +122,117 @@ func check_trucks(scene:Dash) -> void:
 		var shore:float=scene.street.verge.get_shader_parameter("shore")
 		check(boundary*shore>2.3 and (boundary+12.0)*shore<0,"Beach and Airfield coexist across the shoreline")
 
+class Recorder:
+	extends Node
+	var packets:=[]
+	func send_dash(packet:Dictionary) -> bool:
+		packets.append(packet.duplicate(true))
+		return true
+
+func check_edges(scene:Dash) -> void:
+	var original:=scene.session
+	var recorder:=Recorder.new()
+	scene.session=recorder
+	scene.web=true
+	scene.ticket=1
+	scene.muted=true
+	scene._start(1)
+	scene.state="playing"
+	for i in 12: scene.run.advance()
+	scene.press("r")
+	scene._pause()
+	check(recorder.packets[0]["keys"].size()==0 and scene.keys==[[12,"r"]],"Pause preserves unsimulated inputs")
+	scene.press("go")
+	scene.run.advance()
+	scene._flush()
+	check(recorder.packets[1].from==12 and recorder.packets[1]["keys"]==[[12,"r"]] and scene.keys.is_empty(),"Resume sends the edge once")
+	scene.web=false
+	scene.session=original
+	recorder.free()
+	scene.state="ready"
+	scene.wait_left=0
+	for i in range(1,8):
+		var r:=Route.new(1)
+		r.row=13
+		r.upcoming=r.pattern(14)
+		r.upcoming.lane=2
+		r.parcel=true
+		r.sub=r.period-i
+		r.move("r")
+		for j in i: r.advance()
+		check(r.drops==int(i>=4),"Gate uses the occupied lane")
+	for period in range(42,76,3):
+		for timing in range(1,period+1):
+			var r:=truck_run("van",period)
+			for t in period-timing: r.advance()
+			r.power=1
+			r.boost=360
+			r.move("u")
+			while r.row==4 and not r.crashed: r.advance()
+			check(not r.crashed or is_equal_approx(r.stop_distance,57.74),"Spring jump never ends inside the cab")
+		var flight:=truck_run("van",period)
+		flight.power=2
+		flight.boost=period-2
+		for i in period: flight.advance()
+		check(flight.row==5 and not flight.crashed,"Landing safely as flight expires")
+
+# Mirror the seed and input schedule in test_mail_dash.mjs. Exercises
+# every alternate path, including long slides, air pickups and gold forks.
+func check_challenges() -> void:
+	var r:=Route.new(2)
+	var seen:={}
+	while r.row<850 and not r.crashed:
+		var q:=r.upcoming
+		seen[q.feature]=true
+		var dest:int=q.alt if q.alt>=0 else q.lane
+		if r.sub>=2 and not r.shift and r.lane!=dest: r.move("l" if r.lane>dest else "r")
+		if r.period-r.sub==20 and not r.balloon:
+			if q.blocks[r.lane]=="hop": r.move("u")
+			if q.blocks[r.lane]=="duck": r.move("d")
+		r.advance()
+	for feature in ["garage","traffic","harvest","woods","pier","runway","ice","lift","sky","orbit","seal"]:
+		check(seen.has(feature),"Missing challenge "+feature)
+	check(r.hits==0 and r.drops==53 and r.gold_deliveries==13,"Every branch can be reached")
+	check(r.bonus==858210 and r.letters==2354,"Host replay fixture")
+	var close:=truck_run("van")
+	close.sub=55
+	close.move("r")
+	for j in 10: close.advance()
+	check(close.near_misses==1 and not close.crashed,"One close call for an evasive swipe")
+
+func check_bales(scene:Dash) -> void:
+	var shapes:=scene.street.shapes
+	var bale:AABB=shapes.Bale.get_aabb()
+	check(bale.end.y<.9 and bale.size.x<2.3,"Bale fits a single lane and a normal jump")
+	check(shapes.Hay.get_aabb().end.y>1.64,"The stacked hay stays off the course")
+	var original:=scene.run
+	scene.state="inspect"
+	for board in [false,true]:
+		for lead in [4,20,37]:
+			var r:=Route.new(2)
+			r.row=33
+			r.period=69
+			r.sub=r.period-lead
+			r.upcoming=r.pattern(34)
+			if board: r.move("b")
+			scene.run=r
+			scene.street.reset()
+			r.move("u")
+			while r.row<34 or r.sub<7:
+				r.advance()
+				scene._render(.016)
+				if absf(r.distance()-408.0)<=1.1:
+					check(scene.player.position.y>bale.end.y+.12,"Bale clears both shoes and board")
+				if r.crashed: break
+			var row:Dictionary=scene.street.rows[34]
+			check(row.blocks.any(func(ob): return ob.mesh==shapes.Bale) and not row.blocks.any(func(ob): return ob.mesh==shapes.Hay),"Harvest uses the low marked bale")
+			check(not r.hits,"Cleared hay")
+	scene.run=original
+	scene.street.reset()
+	scene.state="ready"
+
 func _test() -> void:
+	check_challenges()
 	for seed_value in [1,12980,928375,999999]:
 		var r:=Route.new(seed_value)
 		var visited:={}
@@ -155,6 +265,8 @@ func _test() -> void:
 	check_pose(scene)
 	check_flight(scene)
 	check_trucks(scene)
+	check_bales(scene)
+	check_edges(scene)
 	scene.press("go")
 	scene.wait_left=0
 	await physics_frame
@@ -183,5 +295,5 @@ func _test() -> void:
 		check(scene.street.rows.size()<=10,"Repeated start")
 	scene.queue_free()
 	await process_frame
-	if failures==0: print("PASS Dash 4 x 10.2 km, rescue, air turn, pause, 8 districts, board stance, flight heading, truck contacts, shoreline and repeated entry")
+	if failures==0: print("PASS Dash 5 x 10.2 km, 13 golden deliveries, bonus routes, bale clearance, rescue, air turn, pause, 8 districts, board stance, flight heading, truck contacts, shoreline and repeated entry")
 	quit(1 if failures else 0)

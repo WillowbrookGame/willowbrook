@@ -555,6 +555,7 @@ static func valid(message: Variant) -> bool:
 				if not _whole(m.get(key),0,9007199254740991.0): return false
 			if not _text(m.get("ghost",""),1200) or not _text(m.get("name",""),64): return false
 			if not _whole(m.get("delay",0),0,8000) or not _whole(m.get("team",0),0,1e9) or not _text(m.get("winner",""),64): return false
+			if not _whole(m.get("rank",1),1,4) or not _whole(m.get("racers",1),1,4) or not m.get("tied",false) is bool: return false
 			if not m.get("leaders",[]) is Array or m.get("leaders",[]).size()>3: return false
 			for leader in m.get("leaders",[]):
 				if not leader is Array or leader.size()!=2 or not _text(leader[0],64) or not _whole(leader[1],0,1e9): return false
