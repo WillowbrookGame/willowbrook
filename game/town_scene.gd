@@ -36,6 +36,20 @@ var paintball_lobby_view: Node
 const NEIGHBORHOOD_PICKER := preload("res://game/home/neighborhood/neighborhood_picker.gd")
 var _neighborhood_picker: Control
 var lite_graphics := false
+var skydive: Node3D
+var _flight_queued := false
+
+func _ready() -> void:
+	super._ready()
+	if get_tree().has_meta("balloon_dive"):
+		_apply_player_avatar(get_tree().get_meta("balloon_dive"))
+		get_tree().remove_meta("balloon_dive")
+		skydive = load("res://game/balloon_climb/dive.gd").new()
+		add_child(skydive)
+		skydive.setup(self)
+
+func _process(delta: float) -> void:
+	if skydive == null: super._process(delta)
 
 
 func _sync_town_home_exteriors() -> void:
@@ -214,7 +228,12 @@ func _near_airmail() -> bool:
 	return is_instance_valid(get_node_or_null("AirMail")) and _near_at($AirMail/Board.global_position, 2.8)
 
 
+func _at_balloon() -> bool:
+	var p: Vector3 = player.global_position - $BalloonStop/Board.global_position
+	return absf(p.y)<1.25 and Vector2(p.x,p.z).length()<2.65
+
 func _town_extra_prompt() -> String:
+	if _at_balloon(): return "Balloon Climb"
 	if _near_at(MUSEUM.DOOR,2.64): return "Enter Bug Museum"
 	if _near_at($FireflyTrail.position, 3.25): return "Firefly Woods"
 	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
@@ -240,7 +259,36 @@ func _town_extra_prompt() -> String:
 		return skate_prompt
 	return "Talk to " + $TownSecurityGuard.DISPLAY_NAME if $TownSecurityGuard.can_talk(player) else ""
 
+func _board_balloon() -> void:
+	var tree := get_tree()
+	var net := get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+	var cover = JavaScriptBridge.get_interface("WillowbrookTakeoff") if OS.has_feature("web") else null
+	if cover!=null:
+		changing = true
+		cover.begin(true)
+		# Let Chrome submit the moving layers before starting a blocking map load.
+		tree_exiting.connect(_cancel_departure,CONNECT_ONE_SHOT)
+		await tree.create_timer(.19,true,false,true).timeout
+		if not is_inside_tree() or tree.current_scene!=self: return
+		tree_exiting.disconnect(_cancel_departure)
+		cover.stage("Lifting off…",.28)
+	tree.set_meta("balloon_arrival",{"character":arena_avatar.get_meta("avatar_id"),"style":arena_avatar.get_meta("style","-----")})
+	_change_zone("res://game/balloon_climb/climb.tscn")
+	if not changing:
+		tree.remove_meta("balloon_arrival")
+		_cancel_departure()
+	elif net!=null:
+		net.suspend_zone_for(self)
+
+func _cancel_departure() -> void:
+	if OS.has_feature("web"):
+		var cover = JavaScriptBridge.get_interface("WillowbrookTakeoff")
+		if cover!=null: cover.cancel()
+
 func _town_extra_interact() -> bool:
+	if _at_balloon():
+		if not changing: _board_balloon()
+		return true
 	if _near_at(MUSEUM.DOOR,2.64):
 		_change_zone("res://game/firefly/bugs/lobby.tscn")
 		return true
@@ -304,6 +352,9 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
+	if skydive != null:
+		if skydive.handle(event): get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(maker_barn) and maker_barn.focused:
 		maker_barn.handle(event)
 		get_viewport().set_input_as_handled()
@@ -373,6 +424,9 @@ func _route_gamepad(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if skydive != null:
+		skydive.advance(delta)
+		return
 	# Pilots can clear the waterfront rail and descend beyond the ground mesh.
 	# Keep the ferry and glider in charge while they own the player's motion.
 	if player.is_physics_processing() and player.global_position.y < -0.5 and not changing:
@@ -393,6 +447,7 @@ func _turn_arena_view(relative: Vector2, sensitivity: float) -> void:
 		town_skating.camera_follow.note_look()
 
 func _reset_zone_inputs() -> void:
+	if skydive != null: skydive.reset_controls()
 	super._reset_zone_inputs()
 	if is_instance_valid(maker_barn): maker_barn.cancel_pointer()
 	if town_skating != null:
@@ -422,6 +477,10 @@ func _ensure_starlight() -> void:
 	starlight.setup(self)
 
 func _tick_zone(delta: float) -> void:
+	if not _flight_queued and OS.has_feature("web") and player.position.distance_squared_to($BalloonStop/Board.global_position)<196.0:
+		_flight_queued = true
+		var cover = JavaScriptBridge.get_interface("WillowbrookTakeoff")
+		if cover!=null: cover.prepare()
 	if is_instance_valid(mowing): mowing.tick(delta)
 	_ensure_nursery()
 	_ensure_starlight()
@@ -435,6 +494,7 @@ func _update_zone_controls(blocked: bool) -> void:
 		town_skating.fit_controls(blocked)
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if skydive != null: return
 	if flight_deck.notice.visible and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ESCAPE, KEY_E]:
 		flight_deck.dismiss()
 		get_viewport().set_input_as_handled()
@@ -488,6 +548,12 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if get_tree().has_meta("balloon_return"):
+		get_tree().remove_meta("balloon_return")
+		player.global_position = $BalloonStop/Return.global_position
+		look_yaw = PI
+		player.rotation.y = look_yaw
+		return
 	if SKYHILL_LINK.take_return(get_tree()):
 		var arrival: Marker3D = $TownLayout/SkyhillTrailhead/TownReturn
 		player.global_position = arrival.global_position
@@ -542,11 +608,13 @@ func bank_elevator_denied() -> void:
 	flight_deck.denied()
 
 func network_town_flight_pose() -> Dictionary:
+	if skydive != null: return skydive.sample()
 	var glide := town_flight.sample() if town_flight != null else {}
 	if not glide.is_empty(): return glide
 	return flight_gear.network_pose() if flight_gear != null else {}
 
 func _update_camera(delta := 0.0) -> void:
+	if skydive != null: return
 	if town_flight != null and town_flight.active() and camera != null:
 		town_flight.camera_pose(camera, delta)
 		return

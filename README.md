@@ -27,6 +27,8 @@
 - **Hide & Seek and Paintball:** Play Hide & Seek around Town or head to the warehouse for solo Paintball. Online Paintball is [optional and needs the matching worker](deploy/DOCKER.md#optional-online-paintball).
 - **Parent Desk:** Create one-time invites for your household's players or for other trusted parents. Accounts are managed on your own host.
 
+In builds from source, walk to the striped balloon between the garden and playground for [Balloon Climb and Skydive](game/balloon_climb/README.md). Race friends to orbit, steer through rings and land back in Town for up to 255 Stars per trip.
+
 ## Quick start: host a family world
 
 [Early Alpha 7 downloads](https://github.com/WillowbrookGame/willowbrook/releases/tag/v0.1.0-alpha.7) include the [Windows x64 ZIP](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.7/Willowbrook-Windows-x64.zip), [Linux x64 installer](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.7/Willowbrook-Linux-x64.run), and [SHA-256 checksums](https://github.com/WillowbrookGame/willowbrook/releases/download/v0.1.0-alpha.7/SHA256SUMS.txt). Alpha 7 is a prerelease; it is not offered as an automatic update.

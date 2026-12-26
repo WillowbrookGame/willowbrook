@@ -6,6 +6,7 @@
 !game/network/
 !game/network/browser/
 !game/network/browser/**
+game/network/browser/test_balloon_*.mjs
 !game/scavenger/
 !game/scavenger/spots.json
 !game/vehicles/
@@ -16,6 +17,9 @@
 !game/bank/coin_rounds.json
 !game/starlight/
 !game/starlight/chart.json
+!game/balloon_climb/
+!game/balloon_climb/star_decks.json
+!game/balloon_climb/star_rules.json
 !deploy/
 !deploy/bootstrap-owner.mjs
 !deploy/lan-config.mjs

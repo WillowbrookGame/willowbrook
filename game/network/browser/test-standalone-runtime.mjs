@@ -49,6 +49,7 @@ if(process.argv[2]!=='--relocated-fixture'){
   const files=[
    ...code.map(file=>relBrowser+'/'+file),
    ...Object.keys(manifest.files).map(file=>relBrowser+'/standalone-runtime/'+file),
+   'game/balloon_climb/star_decks.json','game/balloon_climb/star_rules.json',
    'game/scavenger/spots.json','game/vehicles/side_driveways.json','game/starlight/chart.json','game/bank/coin_rounds.json','game/park/mow_rules.json'
   ];
   for(const file of files){
