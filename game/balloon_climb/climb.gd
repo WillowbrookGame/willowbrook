@@ -399,7 +399,9 @@ func _fit() -> void:
 		stick.fit_hud(size.x,s)
 		Fit.right_button(jump,Vector2(102,74),24,s)
 		var room := (size.x-2*maxf(stick.offset_right,-jump.offset_left))/s-16
-		if room>=324:
+		# Four 66 px buttons plus three gaps fit between the touch targets
+		# even on short landscape phones. Keep Look back clear above them.
+		if room>=4*66+3*8:
 			row = minf(row,room)
 		else:
 			y = size.y - (maxf(-stick.offset_top/s,115)+55)*s
@@ -425,7 +427,7 @@ func _fit() -> void:
 
 	var origin := Vector2(14,264) if size.y/s>=570 else Vector2(14,190)
 	if size.y/s<570 and size.y/s>=505 and size.x/s>=410: origin = Vector2(146,172)
-	if size.x/s>=640 and size.y/s<505: origin = Vector2(280,142)
+	if size.x/s>=540 and size.y/s<505: origin = Vector2(280,142)
 	for i in 3:
 		var b: Button = [lower,resume,higher][i]
 		b.add_theme_font_size_override("font_size",roundi((14 if i==1 else 18)*s))

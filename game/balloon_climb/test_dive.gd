@@ -105,10 +105,14 @@ func _run() -> void:
 			zone._focus()
 			await frames(6)
 			check(zone.sound.wind.playing,"Wind resumes with focus")
-		var controls: Rect2 = zone.sound.button.get_global_rect()
-		check(root.get_visible_rect().encloses(controls),"Climb sound stays on screen")
-		for other in [zone.jump,zone.stick,zone.retry,zone.session.zone_menu_button()]:
-			check(not controls.intersects(other.get_global_rect()),"Climb sound clears movement and menu controls")
+		var row_buttons := [zone.leave,zone.reset,zone.retry,zone.sound.button]
+		var nearby := [zone.jump,zone.stick,zone.look,zone.race,zone.lower,zone.resume,zone.higher,zone.dive,zone.session.zone_menu_button()]
+		for button: Button in row_buttons:
+			var rect := button.get_global_rect()
+			check(root.get_visible_rect().encloses(rect),button.text+" stays on screen")
+			for other: Control in nearby:
+				check(not rect.intersects(other.get_global_rect()),button.text+" clears "+other.name)
+			nearby.append(button)
 		check(not is_instance_valid(zone.course.airlock),"no summit kit at the starting flag")
 		zone._dive()
 		check(not zone.exiting,"summit required")
