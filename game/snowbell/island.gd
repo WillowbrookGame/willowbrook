@@ -23,6 +23,7 @@ var race: Race
 var karts: Array[Kart] = []
 var elapsed := 0.0
 var _use := false
+var _spin := false
 var _axis_latched := false
 var _track_latched := false
 var _live := false
@@ -247,7 +248,7 @@ func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
 	music.previous = -1
 	music.track = course.id
 	race = Race.new(course,race_seed,people)
-	race.level = club.level
+	race.level = display.lobby_level if shared else club.level
 	if practice:
 		race.grid.resize(1)
 		race.order = race.grid.duplicate()
@@ -297,6 +298,7 @@ func _join() -> void:
 		session._toggle_menu(true)
 		return
 	_mode("lobby")
+	display.lobby_level = club.level
 	display.queue.clear()
 	display.can_start = false
 	_live = true
@@ -331,7 +333,7 @@ func rally_packet(packet: Dictionary) -> void:
 				_set_track(int(packet.get("track",0)))
 				karts[0].transform = course.frame(-9)
 				club.active = packet.get("cup",false)
-				club.level = int(packet.get("level",1))
+				display.lobby_level = int(packet.get("level",1))
 				display.queue = packet.people
 				display.can_start = packet.slot==0
 		"start":
@@ -339,7 +341,7 @@ func rally_packet(packet: Dictionary) -> void:
 				_set_track(int(packet.get("track",0)))
 				_selected = course.id
 				club.active = packet.get("cup",false)
-				club.level = int(packet.get("level",1))
+				display.lobby_level = int(packet.get("level",1))
 				club.begin()
 				display.queue = packet.people
 				_start(packet.people,int(packet.seed),int(packet.slot),true)
@@ -389,10 +391,10 @@ func _drive_input() -> int:
 	var tips := display.fingers.values()
 	var axis := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT) or "right" in tips)
 	axis -= float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT) or "left" in tips)
-	var drift := Input.is_physical_key_pressed(KEY_SPACE) or "drift" in tips
+	var drift := Input.is_physical_key_pressed(KEY_SPACE) or "drift" in tips or _spin
 	var gas := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP) or "gas" in tips
 	if club.auto_gas and race.tick>=0:
-		gas = "gas" not in tips
+		gas = "coast" not in tips
 	var brake := Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
 	if device>=0:
 		var stick := Input.get_joy_axis(device,JOY_AXIS_LEFT_X)
@@ -410,6 +412,7 @@ func _play(delta: float) -> void:
 	if _live:
 		var now := Time.get_ticks_msec()
 		if now-_sent_at>=45 or (_use and now-_sent_at>=20):
+			_spin = false
 			if cmd!=_last_cmd or now-_sent_at>350:
 				session.rally_send("drive",cmd)
 				_last_cmd = cmd
@@ -420,6 +423,7 @@ func _play(delta: float) -> void:
 		if display.quit_prompt: return
 		race.step([cmd])
 		_use = false
+		_spin = false
 		_resolve()
 	if display.mode=="race": _present(delta)
 
@@ -570,6 +574,7 @@ func _command(action: String) -> void:
 			display.quit_prompt = not display.quit_prompt
 			display.choice = 0
 			display.fingers.clear()
+			_spin = false
 		"again":
 			if club.active and club.round_id<4: _next_race()
 			elif display.queue.is_empty():
@@ -605,6 +610,7 @@ func _move_choice(direction: int) -> void:
 func _reset_zone_inputs() -> void:
 	display.fingers.clear()
 	_use = false
+	_spin = false
 	_axis_latched = false
 	_track_latched = false
 
@@ -623,7 +629,9 @@ func _input(event: InputEvent) -> void:
 			_pointer(event.position,-1,event.pressed)
 		elif event is InputEventJoypadButton and event.button_index==JOY_BUTTON_B and event.pressed: _back()
 		elif event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE: _back()
-		elif event is InputEventScreenTouch: _pointer(event.position,event.index,event.pressed)
+		elif event is InputEventScreenTouch:
+			if event.canceled: display.fingers.erase(event.index)
+			else: _pointer(event.position,event.index,event.pressed)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		display.pad = false
@@ -679,8 +687,9 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		if event.canceled: display.fingers.erase(event.index)
 		else: _pointer(event.position,event.index,event.pressed)
-	elif event is InputEventScreenDrag and display.mode=="race" and display.fingers.get(event.index,"") in ["left","right",""]:
-		display.fingers[event.index] = display.hit(event.position)
+	elif event is InputEventScreenDrag and display.mode=="race" and display.fingers.get(event.index) in ["left","right",""]:
+		var direction := display.hit(event.position)
+		display.fingers[event.index] = direction if direction in ["left","right"] else ""
 	elif event is InputEventMouseButton and event.device!=-1 and event.button_index==MOUSE_BUTTON_LEFT:
 		_pointer(event.position,-1,event.pressed)
 
@@ -689,6 +698,8 @@ func _pointer(p: Vector2,index: int,down: bool) -> void:
 	if down:
 		display.fingers[index] = id
 		if id=="item": _command(id)
+		# A spin tap may start and end between two 20 Hz network samples.
+		if id=="drift" and race.grid[display.me].jump>.32: _spin = true
 	else:
 		if id!="" and id!="item" and display.fingers.get(index,"")==id: _command(id)
 		display.fingers.erase(index)

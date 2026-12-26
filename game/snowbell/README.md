@@ -4,11 +4,11 @@ At Willowbrook Airfield, choose **Snowbell Island** on the flight board. The sig
 
 ## Race day
 
-- **Quick race** runs three laps. **Island Cup** visits all four circuits, starting on the selected course. The top five earn 10, 7, 5, 3 and 1 points. Finishing order in the latest round breaks a tie. A timeout scores zero.
+- **Quick race** runs three laps. **Island Cup** visits all four circuits, starting on the selected course. The top five earn 10, 7, 5, 3 and 1 points. Finishing order in the latest round breaks a tie. A timeout scores zero for that round. You can still earn a Cup medal with points from earlier races.
 - Choose **Cozy** to learn, **Rally** to race for the best line or **Expert** for aggressive opponents. Coco targets gifts, Pepper drifts, Scout looks for slipstreams and Dot seeks ramps.
 - **Practice lap** is one solo lap with no opponents. It cannot award trophies or parts.
-- Switch on **Auto gas** for two-thumb steering and drifting. You can still time your launch during the countdown. Hold Coast on touch to slow down.
-- In a family Cup, the host chooses the first course and difficulty. Racers stay together for all four rounds with seven seconds to check the standings between races. A finisher can follow another human driver and cheer while the others finish. Use the on-screen buttons, Left and E, or D-pad Right and X.
+- Switch on **Auto gas** for two-thumb steering and drifting. You can still time your launch during the countdown. On touch, release Gas after the start to reveal the Coast button. Hold Coast to slow down.
+- In a family Cup, the host chooses the first course and difficulty. Each guest keeps their own solo difficulty setting. Racers stay together for all four rounds with seven seconds to check the standings between races. A finisher can follow another human driver and cheer while the others finish. Use the on-screen buttons, Left and E, or D-pad Right and X.
 - The garage records the best laps from finished races. Earn Solar tires for three drift boosts in one race, a Phoenix wing for a sky spin, a Sunset trail for three shortcut entries and an Aurora body for a Cup podium. All parts are cosmetic. Records, unlocks and settings are stored per profile on this device. They do not award Stars.
 
 **Race solo** fills four seats with CPU drivers. For **Race with friends**, connect to the same server, visit the gate and join the grid before the first player starts. One lobby runs at a time. The five grid slots stay fixed during a race. The CPU takes over a departing player's kart. A late arrival can play solo or join the next race.

@@ -77,7 +77,10 @@ func score(race: Race, slot: int) -> void:
 			if total[a]!=total[b]: return total[a]>total[b]
 			return race.grid[a].rank<race.grid[b].rank)
 	var podium := false
-	if active and round_id==4 and d.finish:
+	# A timeout scores zero for that race. It doesn't erase an overall
+	# podium earned in earlier rounds.
+	var completed: bool = active and round_id==4 and total[slot]>0
+	if completed:
 		cups += 1
 		var place := standings.find(slot)
 		if place<3:
@@ -88,9 +91,10 @@ func score(race: Race, slot: int) -> void:
 		if not records[id] or d.best_lap<records[id]:
 			records[id] = d.best_lap
 			reward = "New best lap!"
-		var earned := [podium,d.drift_count>=3,d.stunts>=1,d.shortcuts>=3]
-		for i in 4:
-			if earned[i] and not (badges&(1<<i)):
-				badges |= 1<<i
-				reward = "Unlocked "+PARTS[i][2]+" "+LABELS[i].to_lower()+"!"
-		save()
+	if not d.finish and not completed: return
+	var earned := [podium,d.finish and d.drift_count>=3,d.finish and d.stunts>=1,d.finish and d.shortcuts>=3]
+	for i in 4:
+		if earned[i] and not (badges&(1<<i)):
+			badges |= 1<<i
+			reward = "Unlocked "+PARTS[i][2]+" "+LABELS[i].to_lower()+"!"
+	save()

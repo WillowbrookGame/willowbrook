@@ -38,6 +38,7 @@ var quit_prompt := false
 var muted := false
 var walk_home := false
 var can_start := false
+var lobby_level := 1
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -142,7 +143,7 @@ func _menu() -> void:
 		return
 	_text("Friends on the grid" if waiting else ("Island Cup" if club.active else "Quick race"),p+Vector2(21,78),31 if waiting else 36,YELLOW)
 	if waiting:
-		_text(track.NAMES[track.id]+"   /   "+("Cup" if club.active else "Race")+"   /   "+Race.LEVELS[club.level],p+Vector2(24,115),17)
+		_text(track.NAMES[track.id]+"   /   "+("Cup" if club.active else "Race")+"   /   "+Race.LEVELS[lobby_level],p+Vector2(24,115),17)
 		for i in 5:
 			draw_circle(p+Vector2(35,142+i*25),7,Kart.COLORS[i])
 			_text(str(queue[i].alias).left(20) if i<queue.size() else Race.NAMES[i]+"   •   CPU",p+Vector2(53,148+i*25),16,WHITE if i<queue.size() else SOFT)
@@ -397,7 +398,9 @@ func _race() -> void:
 			var id := "left" if i==0 else "right"
 			_button(id,Rect2(12+84*i,y-46,78,86),"‹" if i==0 else "›",id in fingers.values(),46)
 		_button("drift",Rect2(view.x-102,y-46,90,86),"Spin" if d.jump>.32 else "Drift",d.slide,20)
-		_button("gas",Rect2(view.x-185,y-46,76,86),"Coast" if club.auto_gas and t>=0 else "Gas","gas" in fingers.values(),19)
+		var coast := club.auto_gas and t>=0 and "gas" not in fingers.values()
+		var pedal := "coast" if coast else "gas"
+		_button(pedal,Rect2(view.x-185,y-46,76,86),"Coast" if coast else "Gas",pedal in fingers.values(),19)
 		_button("item",Rect2(view.x-171,y-109,159,55),item,d.item>0,18)
 	else:
 		_button("item",Rect2(view.x-190,y-23,171,62),hint+item,d.item>0,20)

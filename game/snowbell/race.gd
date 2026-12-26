@@ -7,6 +7,7 @@ signal trick_landed(sender: int, target: int, trick: int)
 const Course := preload("res://game/snowbell/course.gd")
 const LEVELS := ["Cozy","Rally","Expert"]
 const DRIFT_READY := .34
+const INNER_RAIL := .98
 const LAPS := 3
 const GRID := 5
 const DRIFT := 32
@@ -256,13 +257,22 @@ func step(inputs: Array) -> void:
 			if other.slot<=d.slot or other.finish>0 or absf(d.meters-other.meters)>2.1 or absf(d.height()-other.height())>1: continue
 			var gap := d.lane-other.lane
 			if absf(gap)<1.66:
-				var push := (1.66-absf(gap))*.5 * (1 if gap>=0 else -1)
-				d.lane = clampf(d.lane+push,-6.3,6.3)
-				other.lane = clampf(other.lane-push,-6.3,6.3)
-				d.side += push*3
-				other.side -= push*3
+				var push := (1.66-absf(gap)) * (1 if gap>=0 else -1)
+				# Give any displacement blocked by a rail to the other kart.
+				var first := _nudge(d,push*.5)
+				var second := _nudge(other,first-push)
+				if not is_zero_approx(push-first+second): _nudge(d,push-first+second)
+				d.side += push*1.5
+				other.side -= push*1.5
 	_rank()
 	done = order.back().finish>0 or (first_finish>0 and tick-first_finish>=18*HZ) or tick>=170*HZ
+
+func _nudge(d: Driver,amount: float) -> float:
+	var before := d.lane
+	d.lane = clampf(before+amount,-6.28,6.28)
+	if course.divided(d.meters):
+		d.lane = maxf(INNER_RAIL,d.lane) if d.express else minf(-INNER_RAIL,d.lane)
+	return d.lane-before
 
 # Finish the remaining CPU laps with real controls. No results delay and
 # no fabricated times. Network clients reach this point on the same tick.
@@ -320,8 +330,8 @@ func _drive(d: Driver, cmd: int) -> void:
 	d.lane += d.side*DT*minf(1,d.speed/10)
 	if on_split:
 		var sign_x := 1.0 if d.express else -1.0
-		if d.lane*sign_x<.98:
-			d.lane = sign_x*.98
+		if d.lane*sign_x<INNER_RAIL:
+			d.lane = sign_x*INNER_RAIL
 			d.side = sign_x*1.5
 	if absf(d.lane)>6.28:
 		d.lane = signf(d.lane)*6.15
@@ -349,7 +359,8 @@ func _drive(d: Driver, cmd: int) -> void:
 	d.speed = move_toward(d.speed,speed,DT*(23 if d.boost>0 or speed<d.speed else 14))
 	d.meters += d.speed*DT
 	if fork<0 and fork+d.speed*DT>=0:
-		d.express = d.lane>1.1
+		d.express = d.lane>0
+		d.lane = maxf(INNER_RAIL,d.lane) if d.express else minf(-INNER_RAIL,d.lane)
 		if d.express:
 			d.shortcuts += 1
 			d.cheer(Course.SHORTCUT[course.id]+"!")
@@ -438,6 +449,7 @@ func _check_gum() -> void:
 		# Only the first follower to cross the sticky patch uses it up.
 		for d in order:
 			if d.slot==trap.owner or d.finish or d.jump>0 or absf(d.lane-trap.x)>2: continue
+			if course.divided(trap.m) and (trap.x>0)!=d.express: continue
 			if d.meters>=trap.m and d.meters-d.speed*DT<trap.m:
 				_trick(grid[trap.owner],d,GUM)
 				gum.remove_at(i)
