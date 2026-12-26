@@ -29,6 +29,7 @@ var hud := CanvasLayer.new()
 var pad := Pad.new()
 var touches := Touch.new()
 var fx := Effects.new()
+var sound := fx.sound
 var stick := Stick.new()
 var jump := Button.new()
 var retry := Button.new()
@@ -163,7 +164,9 @@ func _takeoff() -> void:
 		var now := Time.get_ticks_msec()
 		smooth = smooth+1 if now-last<40 else 0
 		last = now
-		if departure and smooth==2: cover.launch()
+		if departure and smooth==2:
+			cover.launch()
+			sound.takeoff()
 		var warm := course.sky.next_sky
 		var sky_ready := course.center!=0 or (warm!=null and warm.texture!=null)
 		if sky_ready and smooth>=12 and now-start>=530: break
@@ -276,6 +279,7 @@ func _dress(id: String, style: String) -> void:
 func _update_avatar() -> void:
 	if OS.has_feature("web") and is_instance_valid(session) and session.admitted:
 		if not _had_login:
+			sound.load_preference(session)
 			_dress(session.player_avatar_id(),str(session.wardrobe.get("style","-----")))
 			if not started and surface == 0:
 				# Opposite sides of the launch stripe for consecutive player accounts.
@@ -341,6 +345,7 @@ func _buttons() -> void:
 	add_child(hud)
 	hud.add_child(display)
 	display.climb = self
+	sound.controls(hud,display,session)
 	hud.add_child(stick)
 	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	stick.visible = Fit.touch_available()
@@ -384,6 +389,7 @@ func _fit() -> void:
 	get_viewport().scaling_3d_scale = minf(_scale,maxf(.5,limit))
 	camera.fov = 61 if size.x>size.y else 75
 	display.factor = s
+	sound.fit(Vector2(size.x-108*s,70*s),s,94)
 	var compact := size.x/s < 600
 	retry.text = "Retry" if stick.visible or compact else "Retry   R"
 	reset.text = "Restart"
@@ -457,6 +463,8 @@ func _blocked() -> bool:
 	return boarding or exiting or inactive or modal
 
 func _update_lock() -> void:
+	sound.suspend(exiting or inactive or modal)
+	sound.button.disabled = _blocked()
 	player.set_physics_process(not _blocked())
 	player.movement_locked = waiting or lock_time>0 or _blocked()
 	for b: Button in [leave,retry,reset,jump,race,look,resume,lower,higher,dive]:
@@ -495,8 +503,11 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.button_index == JOY_BUTTON_LEFT_SHOULDER: _toggle_view()
 		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER: _toggle_race()
+		if event.button_index == JOY_BUTTON_RIGHT_STICK: sound.toggle()
 	if event is InputEventKey and not event.echo:
 		match event.physical_keycode:
+			KEY_U:
+				if event.pressed: sound.toggle()
 			KEY_SPACE:
 				_space = event.pressed
 				if _space: _press_jump()
@@ -550,6 +561,7 @@ func sync_race(state: Dictionary) -> void:
 		display.ttl = 0
 		if running:
 			started = true
+			sound.cue("burner",-13,1.24)
 			display.flash("GO!",Course.SUN,.65)
 	if state.winner!="" and winner!=state.winner:
 		display.flash(str(state.winner)+" reached the jump bay first!",Course.SUN,2.5)
@@ -567,6 +579,7 @@ func _press_jump() -> void:
 		boost_pending = true
 		boost_pop = .4
 		fx.play("spring",player.position,Course.SUN)
+		sound.cue("air",-12,1.32)
 	else:
 		_jump()
 
@@ -608,6 +621,7 @@ func _steer(_motion: Vector2, velocity: Vector3) -> Vector3:
 func _physics_process(delta: float) -> void:
 	if _blocked(): return
 	_update_avatar()
+	sound.climb(surface,player.velocity,delta)
 	last_grounded = .0 if player.is_on_floor() else last_grounded+delta
 	boost_pop = maxf(0,boost_pop-delta)
 	if jump.visible: jump.text = "BOOST" if can_boost() else "JUMP"
@@ -647,6 +661,7 @@ func _physics_process(delta: float) -> void:
 		if fireworks<4 and resting>1.2+fireworks*.95:
 			var offset := Vector3(-5 if fireworks%2 else 5,2,-4)
 			fx.burst("arrival",dock+offset,[Course.PAD,Course.SUN,Course.WHITE,Color("#58ffda")][fireworks])
+			sound.cue("firework",-13.,[.83,1.21,1.05,.74][fireworks])
 			fireworks+=1
 	if course.hit(player.position):
 		_miss(true)
@@ -689,6 +704,7 @@ func _land(id: int) -> void:
 		high_chain = maxi(high_chain,chain)
 		furthest = maxi(furthest,roundi(p.y))
 		resting = 0
+	if fresh: sound.deck(Course.kind(id))
 	var pin := course.pins.has(id) and bool(course.pins[id].visible)
 	if pin:
 		course.pins[id].hide()
@@ -712,6 +728,7 @@ func _land(id: int) -> void:
 				reward_spent = true
 				rescue = latest
 				balloon.show()
+				sound.cue("wicker",-12,.84)
 				display.flash("Rescue balloon ready!",Course.SUN,1.05)
 	if id==Course.TOP and not finished:
 		finished = true
@@ -719,6 +736,7 @@ func _land(id: int) -> void:
 		_clear_rescue()
 		if not resumed: best = elapsed if best<=0 else minf(best,elapsed)
 		fx.play("arrival",p+Vector3.UP*1.2,Course.SUN)
+		sound.cue("gear",-13,.59)
 		course.airlock.unlocked = true
 		if OS.has_feature("web") and _prepared and not boarding:
 			var film = JavaScriptBridge.get_interface("WillowbrookTakeoff")
@@ -743,9 +761,11 @@ func _miss(beam: bool) -> void:
 		falls += 1
 		_reset_at(rescue)
 		fx.play("reset",player.position,Course.SUN)
+		sound.cue("burner",-14,1.26)
 		display.flash("Balloon catch!",Course.SUN,1.15)
 	else:
 		_retry()
+		if beam: sound.cue("bump",-12.)
 		if beam: display.flash("Hit!   •   "+display.flash_text,Course.SUN,1.45)
 
 func _reset_at(id: int) -> void:

@@ -30,6 +30,7 @@ var pull := Button.new()
 var leap := Button.new()
 var touches := Touch.new()
 var fx := Effects.new()
+var sound := fx.sound
 var original_scale := 1.0
 var original_far := 0.0
 var original_snap := 0.0
@@ -189,6 +190,8 @@ func _controls() -> void:
 	add_child(hud)
 	board.flight = self
 	hud.add_child(board)
+	sound.controls(hud,board,town.get_node("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession"))
+	sound.button.hide()
 	hud.add_child(briefing)
 	hud.add_child(stick)
 	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -224,6 +227,8 @@ func _fit() -> void:
 	var pixels := 690000 if town.lite_graphics else 860000
 	if _warm_draws>=2: get_viewport().scaling_3d_scale = minf(original_scale,maxf(.45,sqrt(float(pixels)/maxf(1,w.x*w.y))))
 	board.factor = s
+	var panel := maxf(s,minf(view.x/1120,view.y/680))
+	sound.fit(Vector2(14,146)*panel,s,94)
 	stick.fit_hud(view.x,s)
 	for b: Button in [leap,pull,brake]: b.add_theme_font_size_override("font_size",roundi(19*s))
 	leap.size = Vector2(198,56)*s
@@ -232,6 +237,8 @@ func _fit() -> void:
 	Fit.right_button(pull,Vector2(114,58),99,s)
 
 func reset_controls() -> void:
+	# Chrome can suspend the next physics frame immediately on tab blur.
+	if town.zone_modal or town._gamepad_blurred: sound.suspend(true)
 	touches.reset()
 	_key = false
 	_pad = false
@@ -247,6 +254,9 @@ func handle(event: InputEvent) -> bool:
 		if Pad.accepts(event): town._gamepad.update(event,true)
 		return false
 	if touches.route(event,false): return true
+	if event is InputEventJoypadButton and event.device==town._gamepad.device and event.pressed and event.button_index==JOY_BUTTON_RIGHT_STICK:
+		sound.toggle()
+		return true
 	if Pad.accepts(event):
 		var action: String = town._gamepad.update(event,false)
 		if action=="jump":
@@ -257,6 +267,9 @@ func handle(event: InputEvent) -> bool:
 		return true
 	if event is InputEventKey and not event.echo:
 		match event.physical_keycode:
+			KEY_U:
+				if event.pressed:sound.toggle()
+				return true
 			KEY_SPACE:
 				if launched: _key = event.pressed
 				elif event.pressed: launch()
@@ -273,14 +286,18 @@ func launch() -> void:
 	stick.visible = Fit.touch_available()
 	brake.visible = stick.visible
 	town.arena_animation.play("fall",.18)
-	fx.play("spring",START,Art.MINT)
+	fx.burst("spring",START,Art.MINT)
+	sound.cue("air",-7,.66)
+	sound.cue("click",-12,.65)
 
 func deploy() -> void:
 	if not launched or chute or player.position.y>EARLY_OPEN: return
 	chute = true
 	wing.show()
 	pull.hide()
-	fx.play("spring",player.position,Art.RED)
+	fx.burst("spring",player.position,Art.RED)
+	sound.cue("canopy",-5)
+	sound.cue("click",-9,.92)
 	board.flash("Canopy open   •   Fly to the green",Art.WHITE,1.35)
 
 func sample() -> Dictionary:
@@ -295,7 +312,10 @@ func _input_vector() -> Vector2:
 	return axis.limit_length()
 
 func advance(dt: float) -> void:
-	if landed or town.zone_modal or town._gamepad_blurred: return
+	if landed:return
+	sound.suspend(town.zone_modal or town._gamepad_blurred)
+	sound.button.disabled = sound.suspended
+	if sound.suspended:return
 	if warming:
 		if _warm_draws<3+VIEWS.size(): return
 		if _warm_time==0 and _film!=null: _film.launch()
@@ -315,9 +335,11 @@ func advance(dt: float) -> void:
 		warming = false
 		briefing.queue_free()
 		leap.show()
+		sound.button.show()
 		_camera()
 		camera.reset_physics_interpolation()
 	if not launched:
+		sound.standby(dt)
 		town.arena_animation.advance(dt)
 		return
 	elapsed += dt
@@ -341,6 +363,7 @@ func advance(dt: float) -> void:
 	var limit := future.clamp(Vector2(-36,5.8),Vector2(36,43))
 	blocked_edge = not future.is_equal_approx(limit)
 	if blocked_edge: speed = (limit-Vector2(p.x,p.z))/dt
+	sound.dive(down,speed.length(),inflation,chute and braking,dt)
 	player.velocity = Vector3(speed.x,-down,speed.y)
 	player.move_and_slide()
 	if next<GATES.size() and player.position.y<=GATES[next].y:
@@ -374,7 +397,8 @@ func _cross(p: Vector3) -> void:
 	if not Stars.award(self,"ring",next-1,p,earned): save_failed = true
 	var text := "Sun ring" if sun else ("Perfect" if clean else "Through")
 	board.flash("%s   +%d Stars"%[text,earned],Art.GOLD if sun or clean else Art.MINT,.72)
-	fx.play("pin",player.position+Vector3.UP*.7,Art.GOLD if sun else Art.MINT)
+	fx.burst("pin",player.position+Vector3.UP*.7,Art.GOLD if sun else Art.MINT)
+	sound.ring(sun,clean,chain)
 
 func _present(dt: float) -> void:
 	art.update_view(player.position,speed,next,elapsed,inflation)
@@ -426,7 +450,8 @@ func _land() -> void:
 	if landing_stars>0 and not Stars.award(self,"land",0,player.position,landing_stars): save_failed = true
 	var quality := "Bullseye!" if miss<=Stars.pad.bullseye else ("On target!" if landing_stars>0 else "Welcome home!")
 	result = "%s   %.1f m   •   %s+%d Stars"%[quality,miss,"Soft landing   •   " if soft else "",landing_stars]
-	fx.play("arrival",player.position+Vector3.UP*1.25,Art.GOLD)
+	fx.burst("arrival",player.position+Vector3.UP*1.25,Art.GOLD)
+	sound.touchdown(soft,miss<=Stars.pad.bullseye)
 	art.hide()
 	hud.hide()
 	reset_controls()

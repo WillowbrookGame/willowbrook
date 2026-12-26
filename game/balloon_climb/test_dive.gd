@@ -89,6 +89,14 @@ func _run() -> void:
 		zone._land(Course.TOP)
 		await frames(44)
 		check(zone.dive.visible,"reward available")
+		if trial==0:
+			for stream in [zone.sound.WIND,zone.sound.RUSH,zone.sound.STATION,zone.sound.SILK]:
+				check(stream.loop,"Flight ambience loops")
+			var mute := InputEventKey.new()
+			mute.physical_keycode = KEY_U
+			mute.pressed = true
+			zone._input(mute)
+			check(zone.sound.muted and zone.sound.button.text=="Sound off","Climb sound shortcut")
 		check(zone.course.airlock.unlocked and zone.course.airlock.aperture>0,"summit opens the launch bay")
 		var controller := trial<2
 		if controller: zone._input(_button(JOY_BUTTON_X,true))
@@ -106,6 +114,18 @@ func _run() -> void:
 		await frames(25)
 		check(town.arena_avatar.get_meta("avatar_id")=="female-a","same character in Town")
 		check(town.player.position.y==900 and flight.leap.visible,"wait at the edge")
+		if trial==0:
+			check(flight.sound.muted and flight.sound.button.visible,"Carry mute from the summit")
+			_press(JOY_BUTTON_RIGHT_STICK)
+			check(not flight.sound.muted and not flight.launched,"Controller sound switch never launches")
+			flight.sound.button.pressed.emit()
+			check(flight.sound.muted,"Tap flight sound off")
+			flight.sound.button.pressed.emit()
+			town._on_window_blur()
+			check(flight.sound.suspended,"Mute immediately when the window loses focus")
+			town._on_window_focus()
+			await frames(2)
+			check(not flight.sound.suspended and not flight.sound.muted,"Restore the flight mix on focus")
 		if trial==0:
 			var art: Node = flight.art
 			check(art.bay.unlocked and art.rig.visible,"orbital deck and rig")
@@ -159,6 +179,7 @@ func _run() -> void:
 			if i==130:
 				if controller: town._input(_button(JOY_BUTTON_A,true))
 				town.set_zone_modal(true)
+				check(flight.sound.suspended,"Pause the flight mix with Town menus")
 				if controller:
 					# Return the stick to neutral under the menu, before resuming.
 					_steer(Vector2.ZERO)
@@ -192,6 +213,7 @@ func _run() -> void:
 		var touchdown: Vector3 = town.player.position
 		print("FLIGHT ",trial," for ",snappedf(flight.elapsed,.01),"s with ",flight.hits," hits, ",flight.perfect," centres, ",flight.gold," gold. ",flight.result," at ",touchdown)
 		check(town.skydive==null and flight.landed and flight.chute,"landed under canopy")
+		check(not flight.sound.button.visible and not flight.sound.wind.playing and not flight.sound.layer.playing,"No flight controls or looping audio in Town")
 		check(town.player.is_physics_processing() and town.get_node("WorldHUD").visible,"walking and HUD restored")
 		check(root.scaling_3d_scale==scale_before,"render settings restored")
 		if controller: check(checked_clips,"banked under canopy")
