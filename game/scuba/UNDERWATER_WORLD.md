@@ -1,0 +1,78 @@
+# Willowbrook Scuba · One ocean, eight regions
+
+The Dive Shop offers a boat ride, equipment and an optional lead. Once in the water a family can split up, discover things, help a friend and come back together. Keep the same diver, camera and multiplayer room from the Shallows to the deepest cave. No oxygen timer, mandatory party or restart for missing a catch.
+
+## World layout
+
+| Milestone | Horizontal bounds in meters | Footprint | Deepest seabed |
+| --- | --- | ---: | ---: |
+| Original reef and Phase 1 | X ±29, Z −26 to +26 | 58 × 52 m | 17.4 m |
+| Phase 2 | X ±58, Z −78 to +26 | 116 × 104 m · 4× | 30 m |
+| Outer ocean target | X ±116, Z −182 to +26 | 232 × 208 m · 16× | 60 m |
+
+The outer target depends on playtesting. At 5.6 m/s a clear 208 m swim takes about 37 seconds. Aim for a recognizable landmark or decision every 10–15 seconds. Shorten dead water. Show distant silhouettes before adding arrows.
+
+```text
+                       Dive boat
+                           │
+                   Sunbeam Shallows ────────── Current Valley
+                           │                         │
+                     Coral Kingdom                   │
+                      ╱         ╲                    │
+       Crystal Caverns ───── Shipwreck Bay ──── Shark Canyon
+              │                                      │
+         Sunken City ────────── The Deep ─────────────┘
+```
+
+Swim in either direction. Keep calm paths home around powerful currents. The original Fan Garden, Coral Gate, plane wreck and Bluewater Overhang stay in place. Coral Kingdom grows around the garden and gate. The City will have two approaches so friends can meet there even if one wants to avoid the shark.
+
+## 1 · Recover the first mailbag
+
+**First playable on this branch.** One diver finds a striped bag at the cockpit. A second can steady the tow, catch a loose bag or take over instantly when the first diver leaves. The lift balloon raises the swimmer. A visible crosscurrent asks the player to steer. Catch the net to flip a stamp.
+
+- Keep Q, controller B and the nearby touch action interchangeable. Tapping attaches the bag until released. Keep both thumbs free for steering.
+- The host arbitrates grabs, rope length, drift, delivery and replay. Keep the original treasures, ring progress and Photo Book personal.
+- Verify solo delivery, a missed catch, two simultaneous grabs, mid-lift disconnection and rejoining. Run the existing reef checks. Observe an unaided child playtest when available.
+
+## 2 · Open the reef and finish The Lost Mail Plane
+
+**Build next.** A crew should be able to complete the following in one outing. Aim for 3–5 minutes on a first attempt, with no time limit.
+
+1. **Cockpit mailbag.** Introduce the balloon, striped basket and currents on the familiar route. The first stamp sends the crew toward the detached wing.
+2. **Wing case.** Haul a heavy trunk along the sand into a bubble vent. Bubbles fill its lift bag. Steer uphill into the next net. A helper reduces drift. Keep the case recoverable if the rope breaks.
+3. **Lost map tube.** Follow scattered letters through the old boundary into Shipwreck Bay. Find the tube near a sunken mail boat, read the moving water and choose a lull or a sheltered route back to the net. The final stamp reveals a picture of the crystal arch.
+4. **Follow the postcard.** Swim from the bay through the illuminated cavern chambers and out below Bluewater Overhang. Both entrances stay open even without a postcard. Keep the boat exit available anywhere. Guide friends with temporary pings and depth cues.
+5. **Test the loop.** Two divers meet at 28 m. Leave one at the wreck while the other swims both cave entrances. Check roof, seabed, camera and cargo clearance. Rejoin during a tow, see the same item and completed count, then finish and replay together. Deep poses must work on both transports without widening other zones.
+
+The host owns the active parcel, its lift state and each delivery. Changing divers or missing a catch never erases earlier stamps. Use a new request identifier for each parcel. Finish the trip before resetting. Keep the shared trip temporary and award no Stars in this prototype.
+
+## 3 · Bring the reef to life
+
+- Start with a turtle tugging at a line in Sunbeam Shallows. Follow the line, loosen the knots and escort it to a safe cove. A rescued turtle greets the player later.
+- In Coral Kingdom, herd a separated school by approaching from the side. Give a hermit crab a matching shell. Add a gentle shark patrol at the outer wreck and a whale crossing visible to everyone.
+- Give the Dive Master a rotating list of fish and landmark photos. Preserve old Photo Book IDs. Unlock aquarium inhabitants and salvage decorations at the shop, including for players without a home.
+- Verify that a diver can leave a recovery, help an animal and come back. Check separate accounts, interrupted saves and older profiles before enabling permanent rewards.
+
+## 4 · Open the eastern routes
+
+- Start with a loaner scooter, a gentle current and a reversible course through Current Valley. Teach boost and turning. Offer racing at a buoy with optional times and friends. Spectators keep swimming freely.
+- Add Shark Canyon with telegraphed patrols, cover, bubble decoys and dolphin calls. A playful bump releases only loose cargo. The slower channel stays open to divers without equipment.
+- Test a racer, a photographer and a rescuer together. Check checkpoint order, stopping mid-race and the fastest possible crossing on the slowest available device.
+
+## 5 · Connect the outer loop
+
+- Extend Crystal Caverns with lamp reflections, mirror puzzles, safe air pockets and an exit toward the City. In The Deep, ride a ray through a thermal and follow an octopus through ink.
+- Reach the Sunken City from either side. Align three carvings, wake its guardian and light a beacon that marks a shortcut home. The clue helps navigation without locking out new arrivals.
+- Test a solo solve, two friends approaching from opposite sides and a late join during the final puzzle. Check that every chamber has an obvious way out, including after a reconnect.
+
+## 6 · Give families reasons to return
+
+- Rotate shared encounters including a submarine visit, falling cargo, stolen equipment and a bioluminescent night reef. Keep exits and the boat visible at night.
+- Add optional home aquariums using the shop collection. Owners decorate and visitors observe. Repeat trips unlock cosmetic variations while movement stays equally capable for everyone.
+- Test old saves, visiting permissions, five consecutive loops, sign-out, controller loss and backgrounding. Target sustained 30 fps on the weakest supported tablet. Record hardware and actual frame times before treating this as achieved.
+
+## Engineering and release checks
+
+Use [the reef editing notes](REEF_EDITING.md) for the scene and tests. Match the browser server and Godot session rules, validate incoming state, and test both on every change to depth or cooperative objects. Keep one world clock for shared events and local animation for decorative fish. Load detailed scenery around approaching exits, pool effects and keep distant silhouettes simple. Unloading scenery must preserve active puzzles and cargo.
+
+Keep free diving, the boat trip, eight musical rings, six randomized treasures and eight existing photo species available after each phase. Check keyboard, gamepad, portrait touch layout, chat and multiplayer with a real pair of clients. Distinguish a desktop touch simulation from physical tablet testing.
