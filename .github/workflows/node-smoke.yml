@@ -21,6 +21,8 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node game/network/browser/test-standalone-runtime.mjs
+      - name: Snowbell Rally lobby, shared inputs and Island Cup
+        run: node game/network/browser/test_snowbell.mjs
       - name: Balloon Climb race, Skydive rewards and saved Stars
         run: |
           node game/network/browser/test_balloon_climb.mjs
