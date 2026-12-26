@@ -30,6 +30,7 @@ var title: Label
 var details: Label
 var select_button: Button
 var close_button: Button
+var shrink_button: Button
 var item_ids: Array[String] = []
 var pickups := {}
 var _browser_scope := ""
@@ -126,9 +127,16 @@ func toggle() -> void:
 		host._release_look()
 		host.set_zone_modal(true)
 		shade.show()
+		if shrink_button:
+			shrink_button.visible = preload("res://game/tiny/ray.gd").unlocked(host)
 		_refresh()
 		if not item_ids.is_empty(): slots[_index_selected].grab_focus()
 		else: close_button.grab_focus()
+
+func use_ray() -> bool:
+	if not is_open() or not shrink_button or not shrink_button.visible: return false
+	shrink_button.pressed.emit()
+	return true
 
 func close() -> void:
 	if not is_open(): return
@@ -261,6 +269,15 @@ func _build_ui(hud: CanvasLayer) -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		actions.add_child(button)
 	select_button.pressed.connect(choose_current)
+	if host.current_zone_id()=="town":
+		shrink_button = Button.new()
+		shrink_button.text = "Shrink" if FIT.touch_available() else "Shrink  ·  X"
+		shrink_button.hide()
+		actions.add_child(shrink_button)
+		shrink_button.pressed.connect(func():
+			if is_open() and preload("res://game/tiny/ray.gd").unlocked(host):
+				close()
+				preload("res://game/tiny/ray.gd").enter(host,true))
 	close_button.pressed.connect(close)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
@@ -294,6 +311,7 @@ func _fit() -> void:
 		button.add_theme_font_size_override("font_size",roundi(15*s))
 		button.custom_minimum_size.y = 44*s
 	title.add_theme_font_size_override("font_size",roundi(24*s))
+	if shrink_button: shrink_button.add_theme_font_size_override("font_size",roundi(14*s))
 	details.add_theme_font_size_override("font_size",roundi(15*s))
 
 func _tile_style(fill: String, border: String) -> StyleBoxFlat:

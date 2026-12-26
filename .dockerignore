@@ -8,6 +8,9 @@
 !game/network/browser/**
 game/network/browser/test_balloon_*.mjs
 game/network/browser/test_mail_dash.mjs
+game/network/browser/test_tiny.mjs
+!game/tiny/
+!game/tiny/trail.json
 game/network/browser/test_dash_wallet.mjs
 !game/scavenger/
 !game/scavenger/spots.json

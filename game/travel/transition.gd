@@ -15,6 +15,7 @@ const ROUTES := {
 	"res://game/snowbell/island.tscn":["snowbell","Snowbell Island"],
 	"res://game/firefly/woods.tscn":["woods","Firefly Woods"],
 	"res://game/firefly/bugs/lobby.tscn":["museum","Bug Museum"],
+	"res://game/tiny/adventure.tscn":["museum","The Incredible Shrinking Adventure"],
 	"res://game/skyhill/skyhill.tscn":["skyhill","Skyhill Park"],
 	"res://game/jetpack/academy.tscn":["academy","Jetpack Academy"],
 	"res://game/balloon_climb/climb.tscn":["town","Balloon Climb"],

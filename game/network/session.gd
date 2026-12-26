@@ -268,7 +268,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","snowbell","balloon_climb",SKYHILL.ZONE]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","snowbell","balloon_climb","tiny",SKYHILL.ZONE]
 
 
 func _new_entry(alias: String) -> Dictionary:
@@ -364,6 +364,11 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (-22.0 if candidate == "reef" else -10.0)
 	var max_y := SKYHILL.MAX_Y if candidate in ["town", SKYHILL.ZONE] else 25.0
+	if candidate=="tiny":
+		for field: String in ["area","ride","home","paint"]:
+			var value: Variant=details.get(field,0)
+			var limit: int={"area":5,"ride":7,"home":4,"paint":5}[field]
+			if value is not int or value<0 or value>limit: return
 	if details.has("dive"):
 		if candidate!="town" or grounded or details.dive not in ["fall","chute"]: return
 		if details.has("glide") or details.has("skate") or details.has("jetpack"): return
@@ -393,7 +398,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		if SKATE_PRESENCE.valid(board): skate = board
 	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
 	row.erase("appearance")
-	if candidate in ["town", "snowbell", "balloon_climb", SKYHILL.ZONE]:
+	if candidate in ["town", "snowbell", "balloon_climb", "tiny", SKYHILL.ZONE]:
 		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
 		if AVATAR_CATALOG.WARDROBE.valid(details.get("style")):
 			appearance.style = details.style
@@ -405,6 +410,9 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 			appearance.jetpack = details.jetpack
 		elif candidate == SKYHILL.ZONE and grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
 			appearance.rest = "sit"
+		if candidate=="tiny":
+			for field: String in ["area","ride","home","paint"]: appearance[field]=details.get(field,0)
+			appearance.bell=details.get("bell")==true and appearance.area==5
 		row.appearance = appearance
 
 
@@ -474,7 +482,10 @@ func _bank_elevator_update(snapshot: Array) -> void:
 
 func _receive_local(visible: Array, online: Array) -> void:
 	rows.clear()
+	if zone=="tiny" and not OS.has_feature("web") and is_instance_valid(_bound):
+		_bound.native_family(visible,multiplayer.get_unique_id() if admitted else 1)
 	for row: Dictionary in visible:
+		if row.has("giant"): continue
 		if row.zone == zone:
 			rows[row.id] = row
 	var changed := roster != online
@@ -507,6 +518,7 @@ func _share(now: int) -> void:
 			"skatepark": place = "At the skate park"
 			"airfield": place = "At the airfield"
 			"snowbell": place = "On Snowbell Island"
+			"tiny": place = "In the tiny world"
 			"balloon_climb": place = "On Balloon Climb"
 			"arcade": place = "At the arcade"
 			"town": pass
@@ -519,6 +531,10 @@ func _share(now: int) -> void:
 		if not viewer_zone.is_empty():
 			for id: int in _entries.keys():
 				var row: Dictionary = _entries[id]
+				if viewer_zone=="tiny" and row.zone=="town" and row.grounded and row.position.y<2 and absf(row.position.x-20.)<6 and absf(row.position.z-47.)<7:
+					var visitor := {"giant":true,"name":row.alias,"x":row.position.x,"z":row.position.z,"yaw":row.yaw,"moving":row.moving}
+					visitor.merge(row.get("appearance",{}))
+					visible.append(visitor)
 				if viewer != id and row.zone == viewer_zone:
 					var pose := {"id":id,"alias":row.alias,"zone":row.zone,"position":row.position,"yaw":row.yaw,"moving":row.moving,"grounded":row.grounded,"woodsPaddle":row.get("woodsPaddle",false),"skate":row.get("skate",{})}
 					if row.has("appearance"):
@@ -560,11 +576,13 @@ func _process(delta: float) -> void:
 		if admitted and is_instance_valid(_player) and _player.is_inside_tree() and _network_zone(zone):
 			var sample := _presence_sample()
 			var details := sample if zone == SKYHILL.ZONE or sample.has("glide") else _presence_skate()
-			if zone in ["town","snowbell","balloon_climb"] and not sample.has("glide"):
+			if zone in ["town","snowbell","balloon_climb","tiny"] and not sample.has("glide"):
 				var model := _player.get_node_or_null("ArenaAvatar")
 				if model != null:
 					details = {"character":model.get_meta("avatar_id"),"style":model.get_meta("style","-----"),"skate":details}
 					if sample.has("jetpack"): details.jetpack = sample.jetpack
+					if zone=="tiny":
+						for field in ["area","ride","home","paint","bell"]: details[field]=sample[field]
 				if sample.has("dive"):
 					details.erase("skate")
 					details.dive = sample.dive
@@ -593,6 +611,7 @@ const PET_ACTORS = preload("res://game/pets/actors.gd")
 const CAR_VISUAL = preload("res://game/vehicles/car_visual.gd")
 
 func _presence_sample() -> Dictionary:
+	if zone=="tiny" and is_instance_valid(_bound): return _bound.tiny_pose()
 	if zone == "balloon_climb" and is_instance_valid(_bound) and _bound.has_method("network_climb_pose"):
 		return _bound.network_climb_pose()
 	if zone == SKYHILL.ZONE and is_instance_valid(_bound) and _bound.has_method("network_skyhill_pose"):
@@ -642,6 +661,7 @@ func _show_jetpack(view: Dictionary, state: String) -> bool:
 func _draw_ghosts(delta: float) -> void:
 	# The climb keeps all heights on its HUD but only rigs nearby climbers.
 	var visible_rows := rows
+	if zone=="tiny" and is_instance_valid(_bound): visible_rows = _bound.tiny_friends(rows)
 	if zone == "balloon_climb" and is_instance_valid(_bound) and _bound.has_method("nearby_climbers"):
 		visible_rows = _bound.nearby_climbers(rows)
 	if not is_instance_valid(_ghost_root) or not _ghost_root.is_inside_tree():
@@ -660,7 +680,7 @@ func _draw_ghosts(delta: float) -> void:
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
 		if not _ghosts.has(id):
-			if zone=="balloon_climb":
+			if zone in ["balloon_climb","tiny"]:
 				if added_climber: continue
 				added_climber = true
 			var root := Node3D.new()
@@ -697,6 +717,7 @@ func _draw_ghosts(delta: float) -> void:
 			_bound.draw_woods_peer(_ghosts[id],row.get("woodsPaddle",false))
 		var town_gliding := zone == "town" and SKYHILL.valid_glide(row.get("glide"))
 		var remote := _ghosts[id] as Dictionary
+		if zone=="tiny" and is_instance_valid(_bound) and _bound.dress_friend(remote,row): continue
 		if zone == "airfield" and is_instance_valid(_bound) and _bound.has_method("show_pilot") and _bound.show_pilot(remote, row.position, delta):
 			continue
 		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("pose_camper") and _bound.pose_camper(id,remote):

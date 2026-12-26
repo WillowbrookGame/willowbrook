@@ -460,7 +460,7 @@ func _forget_local_world() -> void:
 	var trip := tree.root.get_node_or_null(TRAVEL.LAYER)
 	if trip: trip.dismiss()
 	for key in ["balloon_arrival","balloon_return","balloon_dive","balloon_pins","willowbrook_profile",
-			"mail_runner","dash_return",
+			"mail_runner","dash_return","tiny_arrival",
 			"room_destination","room_plot","town_room_return","paintball_town_return","paintball_online",
 			"neighborhood_block","neighborhood_town_return","neighborhood_resume_at_door"]:
 		if tree.has_meta(key):
@@ -1302,7 +1302,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_star_badge.text = "Stars: %s" % _stars
 	hud.add_child(_star_badge)
 	_star_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE)
-	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","snowbell","balloon_climb","mail_dash",SKYHILL.ZONE] else -440.0
+	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","snowbell","balloon_climb","tiny","mail_dash",SKYHILL.ZONE] else -440.0
 	_star_badge.offset_right = -14.0
 	_star_badge.offset_top = 48.0
 	_star_badge.offset_bottom = 72.0
@@ -1354,7 +1354,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_panel.hide()
 	_create_gate(hud)
 	_sync_gate()
-	if _network_zone(zone) and zone not in ["dive_shop","reef","airfield","snowbell","balloon_climb",SKYHILL.ZONE]:
+	if _network_zone(zone) and zone not in ["dive_shop","reef","airfield","snowbell","balloon_climb","tiny",SKYHILL.ZONE]:
 		_hunt_view = HUNT.new()
 		_bound.add_child(_hunt_view)
 		_hunt_view.setup(self,_bound,_player,hud,zone)
@@ -1415,7 +1415,7 @@ func set_skyhill_controls_available(host: Node3D, available: bool) -> void:
 
 
 func set_zone_book_open(host: Node3D, open: bool) -> void:
-	if _bound != host or zone != "reef":
+	if _bound != host or zone not in ["reef","tiny"]:
 		return
 	super.set_zone_book_open(host, open)
 	if is_instance_valid(_star_badge):
@@ -1425,7 +1425,7 @@ func set_zone_book_open(host: Node3D, open: bool) -> void:
 
 
 func suspend_zone() -> void:
-	if zone in ["reef",SKYHILL.ZONE] and _family_chat != null:
+	if zone in ["reef","tiny",SKYHILL.ZONE] and _family_chat != null:
 		_family_chat.setOccluded(false)
 	super.suspend_zone()
 

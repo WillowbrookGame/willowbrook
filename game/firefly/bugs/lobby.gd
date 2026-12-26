@@ -1,6 +1,7 @@
 extends "res://game/map.gd"
 ## The guest book and painted doors share the same list of open gardens.
 const ART=preload("glasshouse.gd")
+const RAY=preload("res://game/tiny/ray.gd")
 const PORTRAIT=preload("insect.gd")
 const TRAIL=preload("res://game/firefly/trail.gd")
 const RULES=preload("rules.gd")
@@ -59,6 +60,8 @@ func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 		_guard(Vector3(4.19*side,0,11.703),.83,1.54)
 		for end in [-1,1]: _guard(Vector3(13.703*side,0,4.19*end),.83,1.54)
 	_guard(Vector3.ZERO,3.61,1.52)
+	RAY.display(hall)
+	_guard(RAY.AT,1.09,2.09)
 	for point in RULES.BOOK.data.museum.lobby: _doors.append(RULES.point(point))
 	TRAIL.solid(hall,_doors[0]+Vector3.UP*.67,Vector3(1.86,1.34,1.36))
 	ART.plaque(hall,Vector3(0,.909,5.06),"Guest book",1.66,0.,.0041)
@@ -222,6 +225,7 @@ func _near_desk() -> int:
 func _town_extra_prompt() -> String:
 	if bugs.room: return bugs.prompt()
 	if _close(EXIT): return "Back to Town"
+	if _close(RAY.AT,2.72): return "Shrink to ant size"
 	if not bugs.online: return ""
 	var i := _near_desk()
 	if i<0: return ""
@@ -232,6 +236,9 @@ func _town_extra_prompt() -> String:
 
 func _town_extra_interact() -> bool:
 	if bugs.room: return bugs.interact(bugs.prompt())
+	if _close(RAY.AT,2.72):
+		if not changing: RAY.enter(self,false)
+		return true
 	if _close(EXIT):
 		get_tree().set_meta("town_room_return",{"at":ART.RETURN_AT,"yaw":PI})
 		_change_zone(TOWN)

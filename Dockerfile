@@ -9,6 +9,7 @@ COPY --chown=node:node game/vehicles/side_driveways.json game/vehicles/side_driv
 COPY --chown=node:node game/park/mow_rules.json game/park/mow_rules.json
 COPY --chown=node:node game/bank/coin_rounds.json game/bank/coin_rounds.json
 COPY --chown=node:node game/starlight/chart.json game/starlight/chart.json
+COPY --chown=node:node game/tiny/trail.json game/tiny/trail.json
 COPY --chown=node:node game/balloon_climb/star_decks.json game/balloon_climb/star_rules.json game/balloon_climb/
 COPY --chown=node:node deploy/*.mjs deploy/
 RUN mkdir -p /var/lib/willowbrook-family-desk-container /web && \
