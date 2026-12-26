@@ -45,8 +45,8 @@ static func owns(tree: SceneTree, id: String) -> bool:
 	return saved != null and saved.snapshot().backpack.items.has(id)
 
 static func licensed(tree: SceneTree, id: String) -> bool:
-	var scope := LICENSE.player_scope(tree,OS.has_feature("web"))
-	return LICENSE.new(scope).licensed and (id == "hang_glider" or (id == "jetpack" and LICENSE.new(scope,"","jetpack",6).licensed))
+	var online := OS.has_feature("web")
+	return LICENSE.for_player(tree, online).licensed and (id == "hang_glider" or (id == "jetpack" and LICENSE.for_player(tree, online, "jetpack", 6).licensed))
 
 func purchase_issue(tree: SceneTree, id: String) -> String:
 	if profile == null or id not in GEAR: return "This item is unavailable."

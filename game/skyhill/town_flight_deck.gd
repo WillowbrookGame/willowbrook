@@ -75,7 +75,7 @@ func setup(town: Node3D, player: CharacterBody3D, hud: CanvasLayer) -> void:
 	notice.hide()
 
 func _refresh_license() -> void:
-	licensed = LICENSE.new(LICENSE.player_scope(get_tree(), OS.has_feature("web"))).licensed
+	licensed = LICENSE.for_player(get_tree(), OS.has_feature("web")).licensed
 
 func on_roof(point: Vector3) -> bool:
 	var local := to_local(point)

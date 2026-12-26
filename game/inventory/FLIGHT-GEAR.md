@@ -6,12 +6,11 @@ The Jetpack costs 120 Stars and also requires the six-test Academy license.
 Both are displayed before they are available. Buying once adds gear to the
 backpack, not the active slot. In native play the debit and item share one save;
 the browser relay owns the signed-in player's Stars and purchase history.
-The schools still track licenses locally per player and browser, so those
-licenses do not sync between devices. Their checkout attestation is not a
-multiplayer permission or a currency reward.
-In Town and on the Island, signed-in players can equip purchased gear even
-if this browser has no local training record. The schools still track lessons
-and licenses separately.
+Signed-in web players' Skyhill and Academy progress follows their account.
+Sign in once from the browser that holds any older account-scoped progress to
+carry it over; a purchased Hang Glider or Jetpack restores the qualifying
+licenses automatically. Standalone play stays local. Sync preserves the
+furthest lesson and cannot grant Stars or gear.
 
 Open the backpack with I, Xbox Y, or its HUD button. Equip the jetpack and
 hold Space, Xbox A, or Boost. Releasing thrust lets you descend; pulse it to

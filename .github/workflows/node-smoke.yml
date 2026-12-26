@@ -36,6 +36,10 @@ jobs:
           node game/network/browser/test_dash_wallet.mjs
       - name: Game downloads and browser cache
         run: node game/network/browser/test_game_download.mjs
+      - name: Flight license migration and account isolation
+        run: |
+          node game/network/browser/test_flight_licenses.mjs
+          node game/network/browser/test_flight_gear_preview.mjs
       - name: Player roster and account compatibility
         run: node game/network/browser/test_player_roster.mjs
       - name: Voice release gate

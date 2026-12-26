@@ -32,6 +32,11 @@ signal furniture_result(ok: bool, message: String)
 signal flight_gear_result(ok: bool, message: String)
 signal flight_gear_changed
 var _flight_gear: Array = []
+const FLIGHT_PROGRESS := preload("res://game/skyhill/license_progress.gd")
+const FLIGHT_COURSES := {"skyhill":3,"jetpack":6}
+var _flight_licenses: Dictionary = {}
+var _flight_sync: Dictionary = {}
+var _flight_sync_at := 0
 var _has_flight_shop := false
 var _flight_purchase_until := 0
 var _furniture: Dictionary = {}
@@ -441,6 +446,9 @@ func _web_leave(message: String) -> void:
 	close_employer()
 	super._web_leave(message)
 	skyhill_progress_scope = ""
+	_flight_licenses.clear()
+	_flight_sync.clear()
+	_flight_sync_at = 0
 	_flight_gear = []
 	_has_flight_shop = false
 	flight_gear_changed.emit()
@@ -529,6 +537,7 @@ func _process(delta: float) -> void:
 		_town_entry_deadline = 0
 		_sync_gate()
 	_sync_skate_progress(now)
+	_sync_flight_licenses(now)
 	if not _house_paint_request.is_empty() and now >= _house_paint_until:
 		_house_paint_request = ""
 		_house_paint_until = 0
@@ -603,7 +612,10 @@ func _on_web_message(message: Dictionary) -> void:
 			_reconnect_at = 0
 			_auto_resume_active = false
 			_store_token(token)
-			skyhill_progress_scope = String(message.get("id", ""))
+			skyhill_progress_scope = flight_profile_scope(message.get("id", ""))
+			_flight_licenses.clear()
+			_flight_sync.clear()
+			_flight_sync_at = 0
 			_flight_gear = []
 			_has_flight_shop = false
 			_flight_purchase_until = 0
@@ -615,6 +627,7 @@ func _on_web_message(message: Dictionary) -> void:
 				_bound._apply_player_avatar(_character)
 			_update_progress(message.progress)
 			super._on_web_message(message)
+			_queue_saved_flight_licenses()
 			# Town may have been built before login. Publish only after admission.
 			flight_gear_changed.emit()
 			if message.get("type") == "welcome": pet_snapshot_changed.emit()
@@ -1073,6 +1086,47 @@ func flight_shop_available() -> bool:
 func saved_flight_gear() -> Array:
 	return _flight_gear.duplicate() if admitted else []
 
+static func flight_profile_scope(id: Variant) -> String:
+	if id is int or id is float:
+		return str(int(id)) if id > 0 and id == int(id) else ""
+	return id if id is String else ""
+
+func account_flight_license(course: String) -> Dictionary:
+	return _flight_licenses.get(course, {}).duplicate() if admitted else {}
+
+func _flight_advances(next: Dictionary, old: Dictionary) -> bool:
+	var a := int(next.get("passed", 0))
+	var b := int(old.get("passed", 0))
+	return a > b or (a == b and next.get("licensed", false) == true and old.get("licensed", false) != true)
+
+func queue_flight_license(scope: String, course: String, passed: int, licensed: bool) -> void:
+	if not admitted or skyhill_progress_scope.is_empty() or scope != "account:" + skyhill_progress_scope or not _flight_licenses.has(course):
+		return
+	var next := {"passed":passed,"licensed":licensed}
+	if _flight_advances(next, _flight_licenses[course]) and _flight_advances(next, _flight_sync.get(course, {})):
+		_flight_sync[course] = next
+
+func _queue_saved_flight_licenses() -> void:
+	if not admitted or _flight_licenses.is_empty() or skyhill_progress_scope.is_empty():
+		return
+	var scope := "account:" + skyhill_progress_scope
+	for course: String in FLIGHT_COURSES:
+		var local := FLIGHT_PROGRESS.new(scope, "", course, FLIGHT_COURSES[course])
+		queue_flight_license(scope, course, local.passed, local.licensed)
+
+func _sync_flight_licenses(now: int) -> void:
+	if not admitted or _flight_sync.is_empty() or now < _flight_sync_at:
+		return
+	for course: String in FLIGHT_COURSES:
+		if not _flight_sync.has(course):
+			continue
+		if not _flight_advances(_flight_sync[course], _flight_licenses.get(course, {})):
+			_flight_sync.erase(course)
+			continue
+		_flight_sync_at = now + 1500
+		_send_packet({"type":"progress","action":"flightLicense","course":course,"progress":_flight_sync[course]})
+		return
+
 func flight_purchase_pending() -> bool:
 	return Time.get_ticks_msec() < _flight_purchase_until
 
@@ -1169,6 +1223,8 @@ func class_state() -> Dictionary:
 	return _class_state
 
 func _update_progress(data: Dictionary) -> void:
+	if data.get("flightLicenses") is Dictionary:
+		_flight_licenses = data.flightLicenses.duplicate(true)
 	if data.has("airMail"): air_mail_courses = int(data.airMail)
 	if data.get("flightGear") is Array:
 		_has_flight_shop = true
