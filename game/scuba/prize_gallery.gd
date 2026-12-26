@@ -1,0 +1,285 @@
+extends Control
+## An isolated close-up of the shop model keeps other visitors out of the
+## camera. Browsing a guest only changes this copy, never the room or save.
+const FIT := preload("res://game/hud_fit.gd")
+const CASE := preload("res://game/scuba/prize_case.tscn")
+const MODEL := preload("res://game/scuba/prize_case.gd")
+const REWARDS := preload("res://game/scuba/coral_rewards.gd")
+const UI := preload("res://game/scuba/dive_style.gd")
+
+var wins: Array
+var balance: int
+var _own: Array
+var _bag: int
+var _guest := ""
+var _session: Node
+var _close: Callable
+var _selected := -1
+var _case: MODEL
+var _stage := SubViewportContainer.new()
+var _camera := Camera3D.new()
+var _title := Label.new()
+var _caption := Label.new()
+var _hint := Label.new()
+var _back := Button.new()
+var _others := Button.new()
+var _slots: Array[Button] = []
+var _menu := PanelContainer.new()
+var _list := VBoxContainer.new()
+var _dismiss := Button.new()
+var _s := 1.0
+var _entries := {}
+var _turn := 0.0
+var _glow := GradientTexture2D.new()
+
+func display(counts: Array, stars: int, bag: int, session: Node, close: Callable) -> void:
+	_glow.gradient = Gradient.new()
+	_glow.gradient.colors = PackedColorArray([Color("#0e6070"),Color("#031e35")])
+	_glow.fill = GradientTexture2D.FILL_RADIAL
+	_glow.fill_from = Vector2(.5,.5)
+	_glow.fill_to = Vector2(1,1)
+	_glow.width = 256
+	_glow.height = 256
+	_own = counts.duplicate()
+	balance = stars
+	_bag = bag
+	_close = close
+	_session = session
+	if _session!=null: _session.roster_changed.connect(_refresh_roster)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_stage.stretch = true
+	_stage.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_stage)
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.msaa_3d = Viewport.MSAA_2X
+	_stage.add_child(view)
+	_case = CASE.instantiate()
+	view.add_child(_case)
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.environment = Environment.new()
+	_camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_camera.environment.ambient_light_color = Color("#deefff")
+	_camera.environment.ambient_light_energy = .75
+	view.add_child(_camera)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-37,-30,0)
+	sun.light_energy = .9
+	view.add_child(sun)
+	for label in [_title,_caption,_hint]:
+		add_child(label)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.mouse_filter = MOUSE_FILTER_IGNORE
+	_caption.modulate = UI.GOLD
+	_hint.modulate = UI.FOAM
+	for i in 4:
+		var slot := Button.new()
+		slot.name = "Inspect"+str(i)
+		slot.accessibility_name = REWARDS.TITLES[i]
+		slot.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		slot.pressed.connect(_inspect.bind(i))
+		for state in ["normal","pressed","disabled"]:
+			slot.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		slot.add_theme_stylebox_override("hover",UI.box(Color("#fff8c817"),12,Color("#fff8c86b"),2))
+		slot.add_theme_stylebox_override("focus",UI.box(Color.TRANSPARENT,12,UI.GOLD,2))
+		add_child(slot)
+		_slots.append(slot)
+	add_child(_back)
+	add_child(_others)
+	_back.pressed.connect(go_back)
+	_others.pressed.connect(_browse)
+	_build_menu()
+	resized.connect(_layout)
+	_refresh_roster()
+	_show_case("")
+
+func _build_menu() -> void:
+	_menu.hide()
+	add_child(_menu)
+	_menu.add_theme_stylebox_override("panel",UI.box(Color("#0b344d"),22,Color("#53bcbd"),2))
+	var box := VBoxContainer.new()
+	_menu.add_child(box)
+	var heading := Label.new()
+	heading.text = "Other divers"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(heading)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.follow_focus = true
+	box.add_child(scroll)
+	_list.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.add_child(_list)
+	_dismiss.text = "Back to my case"
+	_dismiss.pressed.connect(go_back)
+	box.add_child(_dismiss)
+
+func _refresh_roster() -> void:
+	var next := {}
+	if _session!=null and _session.admitted:
+		for row: Dictionary in _session.roster:
+			if row.has("reefWins"):
+				next[row.alias] = row.reefWins.map(func(n): return int(n))
+	if next==_entries: return
+	_entries = next
+	if _menu.visible: _populate()
+	elif not _guest.is_empty():
+		if not _entries.has(_guest): _show_case("")
+		elif wins!=_entries[_guest]: _show_case(_guest)
+
+func _populate() -> void:
+	for child in _list.get_children():
+		_list.remove_child(child)
+		child.queue_free()
+	var names := _entries.keys()
+	names.sort()
+	for visitor: String in names:
+		var choice := Button.new()
+		choice.text = visitor+"     ·     %d / 4" % (4-_entries[visitor].count(0))
+		choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		choice.pressed.connect(_show_case.bind(visitor))
+		_list.add_child(choice)
+	if names.is_empty():
+		var empty := Label.new()
+		empty.text = "No other divers online yet." if _session!=null and _session.admitted else "Play together to see other divers’ cases."
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.modulate = UI.FOAM
+		_list.add_child(empty)
+	_layout()
+	if names.is_empty(): _dismiss.grab_focus()
+	else: _list.get_child(0).grab_focus()
+
+func _browse() -> void:
+	if not _guest.is_empty():
+		_show_case("")
+		return
+	_menu.show()
+	_stage.hide()
+	_hint.hide()
+	_title.hide()
+	_caption.hide()
+	_back.hide()
+	_others.hide()
+	for slot in _slots: slot.hide()
+	_populate()
+	queue_redraw()
+
+func _show_case(visitor: String) -> void:
+	_guest = visitor
+	wins = _own if visitor.is_empty() else _entries[visitor]
+	_case.fill(wins,_bag if visitor.is_empty() else 0)
+	_menu.hide()
+	_title.show()
+	_caption.show()
+	_hint.show()
+	_stage.show()
+	_back.show()
+	_others.show()
+	_others.text = "Other divers" if visitor.is_empty() else "My case"
+	_inspect(-1)
+	_others.grab_focus()
+
+func go_back() -> void:
+	if _menu.visible:
+		_show_case("")
+	elif _selected>=0:
+		var previous := _selected
+		_inspect(-1)
+		_slots[previous].grab_focus()
+	elif not _guest.is_empty():
+		_show_case("")
+		_browse()
+	else:
+		_close.call()
+
+func _inspect(index: int) -> void:
+	if _selected>=0 and _case.items[_selected]!=null: _case.items[_selected].rotation.y = 0
+	_case.isolate(index)
+	_selected = index
+	_turn = 0
+	set_process(index>=0)
+	for i in 4: _slots[i].visible = index<0 and wins[i]>0
+	_others.visible = index<0
+	if index<0:
+		_back.text = "Back" if _guest.is_empty() else "Divers"
+		_title.text = "My reef prizes" if _guest.is_empty() else _guest+"’s reef prizes"
+		_caption.text = "%d of 4 collected" % (4-wins.count(0))
+		if _guest.is_empty(): _caption.text += "    •    %d Stars" % balance
+		if REWARDS.complete(wins): _caption.text += "    •    Royal pearl trail"
+		_hint.text = "Choose a prize for a closer look" if wins.max()>0 else "Help the sunfins and crabs to fill the case"
+		if _guest.is_empty() and wins.max()==0: _hint.text = "Collect all four for a pearl trail and 4 bonus Stars"
+	else:
+		_back.text = "View case"
+		_back.grab_focus()
+		_title.text = REWARDS.TITLES[index]
+		var level := mini(4,wins[index])
+		_caption.text = "%s    •    %d %s" % [REWARDS.tier(level),wins[index],"rescue" if wins[index]==1 else "rescues"]
+		_hint.text = ["Sunfins herded","Pip’s shell","Fizz’s shell","Dot’s shell"][index]
+		if level<4 and _guest.is_empty(): _hint.text += "    •    Next prize is "+REWARDS.tier(level+1)
+	_layout()
+	queue_redraw()
+
+func _process(dt: float) -> void:
+	_turn += dt
+	_case.items[_selected].rotation.y = _turn*.71
+
+func _layout() -> void:
+	if size.x<1 or size.y<1: return
+	_s = minf(minf(size.x/348,size.y/360),maxf(1.45,FIT.touch_scale(get_viewport())))
+	var s := _s
+	var center := size.x*.5
+	var bottom := size.y-58*s
+	_title.add_theme_font_size_override("font_size",roundi(25*s))
+	_caption.add_theme_font_size_override("font_size",roundi(15*s))
+	_hint.add_theme_font_size_override("font_size",roundi(14*s))
+	_title.position = Vector2(14*s,8*s)
+	_caption.position = Vector2(14*s,44*s)
+	_hint.position = Vector2(4*s,bottom-31*s)
+	for label in [_title,_caption,_hint]:
+		label.size = Vector2(size.x-label.position.x*2,(35 if label==_title else 24)*s)
+	_stage.position = Vector2(0,71*s)
+	_stage.size = Vector2(size.x,maxf(1,bottom-106*s))
+	var aspect := _stage.size.aspect()
+	var full := _selected<0
+	_camera.size = maxf(2.10,3.84/aspect) if full else maxf(.90,.91/aspect)
+	var target := Vector3(0,.955,0) if full else Vector3(0,1.255,0)
+	_camera.position = target+Vector3(0,.62 if full else .88,6)
+	_camera.look_at(target)
+	var unit := _stage.size.y/_camera.size
+	for i in 4:
+		_slots[i].position = _stage.position+_stage.size*.5+Vector2(MODEL.slot_x(i)-.39,-.66)*unit
+		_slots[i].size = Vector2(.78,1.13)*unit
+	UI.button(_back,s)
+	UI.button(_others,s,true)
+	_back.size = Vector2(131,44)*s
+	_others.size = Vector2(166,44)*s
+	_back.position = Vector2(center-(157 if full else 65.5)*s,bottom)
+	_others.position = Vector2(center-9*s,bottom)
+	var style := _menu.get_theme_stylebox("panel")
+	for side in [SIDE_TOP,SIDE_BOTTOM,SIDE_LEFT,SIDE_RIGHT]:
+		style.set_content_margin(side,16*s)
+	_menu.size = Vector2(minf(size.x-24*s,400*s),minf(size.y-24*s,410*s))
+	_menu.position = (size-_menu.size)*.5
+	var box := _menu.get_child(0)
+	box.add_theme_constant_override("separation",roundi(14*s))
+	box.get_child(0).add_theme_font_size_override("font_size",roundi(23*s))
+	_list.add_theme_constant_override("separation",roundi(7*s))
+	for entry in _list.get_children()+[_dismiss]:
+		if entry is Button:
+			entry.custom_minimum_size.y = 44*s
+			UI.button(entry,s,entry==_dismiss)
+		else:
+			entry.custom_minimum_size.y = 110*s
+			entry.add_theme_font_size_override("font_size",roundi(17*s))
+	queue_redraw()
+
+func _draw() -> void:
+	draw_texture_rect(_glow,Rect2(Vector2.ZERO,size),false)
+	for i in 17:
+		var x := (.028+fmod(.429*i,.14)) if i%2 else (.97-fmod(.57*i,.14))
+		var p := Vector2(x*size.x,fmod(i*.39+.04,1)*size.y)
+		draw_arc(p,(5+i%5*3)*_s,0,TAU,32,Color("#81e4e423"),1.5*_s,true)

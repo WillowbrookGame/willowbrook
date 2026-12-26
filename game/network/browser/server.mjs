@@ -369,7 +369,10 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     const invite=hideSeek.invitationFor(q);
     if(invite){q.hideSeekOpenInvite=invite.id;send(q.ws,invite);}
    }
-   const presence=hideSeek?.enrolled(q)?baselinePresence.map((p,i)=>({...p,place:hideSeek.presencePlace(q,all[i],p.place)})):baselinePresence;
+   let presence=hideSeek?.enrolled(q)?baselinePresence.map((p,i)=>({...p,place:hideSeek.presencePlace(q,all[i],p.place)})):baselinePresence;
+   // Only expose the four earned counts to visitors at the Dive Shop.
+   if(accounts&&q.zone==='dive_shop')presence=presence.map((row,i)=>all[i]===q?row:
+    {...row,reefWins:all[i].profile.coralWins??[0,0,0,0]});
    const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(publicPlayer);
    const homeScene=homeVisits&&q.zone==='private'?homeVisits.snapshot(q,now):null;
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)

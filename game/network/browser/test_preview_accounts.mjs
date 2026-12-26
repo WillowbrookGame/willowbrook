@@ -198,6 +198,14 @@ try{
  assert.equal((await finish(1,false,3)).ok,false);
  await visit(coral.shells[next[1]]);
  assert.equal((await finish(2,true,2)).coralPrizes.bag,2);
+ b.send(pose('dive_shop'));
+ const shop=await b.take(m=>m.type==='world'&&m.zone==='dive_shop');
+ const other=shop.presence.find(row=>row.alias===seeds[0].username);
+ assert.deepEqual(other.reefWins,[1,2,1,1]);
+ assert.deepEqual(Object.keys(other).sort(),['alias','place','reefWins']);
+ assert.equal(shop.presence.filter(r=>r.reefWins).length,1,'Own case stays out of visitor list');
+ b.send(pose('town'));
+ assert.ok((await b.take(m=>m.type==='world'&&m.zone==='town')).presence.every(r=>!r.reefWins));
  const disconnect=once(b.ws,'close');b.ws.close();await disconnect;
  await a.take(m=>m.type==='world'&&m.presence.length===1);
  const reload=await connect();reload.send({type:'resume',session:aw.session});

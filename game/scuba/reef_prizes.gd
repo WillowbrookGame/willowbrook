@@ -1,5 +1,5 @@
 extends Control
-## A compact prize reveal on the reef and the permanent case at the shop.
+## A quick receipt on the reef. The trophies live in the Dive Shop.
 const REWARDS := preload("res://game/scuba/coral_rewards.gd")
 const UI := preload("res://game/scuba/dive_style.gd")
 const WHITE := Color("#fff8eb")
@@ -9,12 +9,10 @@ var wins: Array = [0,0,0,0]
 var index := -1
 var earned := 0
 var balance := 0
-var bag := 0
 var bonus := false
 var _time := 0.0
 var _s := 1.0
 var _area := Vector2.ZERO
-var _back: Button
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -34,30 +32,6 @@ func reveal(site: int, counts: Array, amount: int, stars: int, full: bool) -> vo
 	_time = 0
 	show()
 	set_process(true)
-
-func display(counts: Array, stars: int, close: Callable) -> void:
-	index = -1
-	wins = counts.duplicate()
-	balance = stars
-	mouse_filter = MOUSE_FILTER_STOP
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_back = Button.new()
-	_back.text = "Back to Dive Master"
-	add_child(_back)
-	_back.pressed.connect(close)
-	resized.connect(_layout)
-	_layout()
-	_back.grab_focus()
-	show()
-
-func _layout() -> void:
-	_s = minf(1.5,minf(size.x/456.0,size.y/484.0))
-	if _s<=0: return
-	_area = size/_s
-	UI.button(_back,_s,true)
-	_back.size = Vector2(254,46)*_s
-	_back.position = size*.5+Vector2(-127,163)*_s
-	queue_redraw()
 
 func _process(dt: float) -> void:
 	_time += dt
@@ -113,24 +87,6 @@ func _pin(at: Vector2, site: int, r: float) -> void:
 
 func _draw() -> void:
 	if _s<=0: return
-	if index<0:
-		draw_rect(Rect2(Vector2.ZERO,size),Color("#02182cd9"))
-		draw_set_transform(size*.5,0,Vector2.ONE*_s)
-		draw_style_box(UI.box(Color("#082b43"),23,Color("#55cbc0"),2),Rect2(-217,-232,434,464))
-		_label(Vector2(0,-193),"Coral Kingdom",25)
-		_label(Vector2(0,-165),"Reef prizes    •    %d Stars" % balance,16,UI.GOLD)
-		for i in 4:
-			var at := Vector2(-101+202*(i%2),-85+135*(i/2))
-			draw_style_box(UI.box(Color("#0e415c"),15),Rect2(at-Vector2(97,64),Vector2(194,129)))
-			_pin(at+Vector2.UP*22,i,34)
-			_label(at+Vector2.DOWN*33,REWARDS.TITLES[i],16)
-			var level := REWARDS.tier(wins[i])
-			if wins[i]>0: level += "   ×%d" % wins[i]
-			else: level = ["Herd the sunfins","Help Pip","Help Fizz","Help Dot"][i]
-			if i>0 and (bag & (1<<(i-1)))!=0: level = "Shell in pouch"
-			_label(at+Vector2.DOWN*54,level,14,MUTED if not wins[i] else TIERS[mini(4,wins[i])])
-		_label(Vector2(0,144),"Royal pearl trail unlocked!" if REWARDS.complete(wins) else "Collect all four for a pearl trail and +4 Stars",15,UI.GOLD)
-		return
 	var y := 139.0 if _area.x>=940 else (367.0 if _area.x<600 else 237.0)
 	var center := Vector2(_area.x*.5,minf(y,_area.y-109))
 	var zoom := clampf(_time*5,.2,1)*clampf((3.7-_time)*3,.2,1)

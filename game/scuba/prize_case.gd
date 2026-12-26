@@ -1,0 +1,90 @@
+extends Node3D
+## Identical display in the physical shop and the inspection viewport.
+const REWARDS := preload("res://game/scuba/coral_rewards.gd")
+const MODELS := [
+	preload("res://game/scuba/shop_art/sunfin-medal.glb"),
+	preload("res://game/scuba/shop_art/rose-spiral.glb"),
+	preload("res://game/scuba/shop_art/jade-spire.glb"),
+	preload("res://game/scuba/shop_art/sunset-fan.glb"),
+]
+const METAL := [Color("#79abb9"),Color("#ee8c49"),Color("#c8d9ff"),Color("#ffd032"),Color("#9ffff3")]
+const TASKS := ["Herd the sunfins","Help Pip","Help Fizz","Help Dot"]
+var wins: Array = []
+var items: Array[Node3D] = []
+var plates: Array[Label3D] = []
+var _enamel := StandardMaterial3D.new()
+
+func _ready() -> void:
+	_enamel.vertex_color_use_as_albedo = true
+	_enamel.roughness = .48
+	$Cabinet/Enamel.material_override = _enamel
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(.8,1,1,.18)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	$Cabinet.get_node("Glints").material_override = glass
+	_inscription("C O R A L   K I N G D O M",Vector3(0,1.777,.483),.00214,Color("#ffda77"))
+	for i in 4:
+		var x := slot_x(i)
+		_inscription(REWARDS.TITLES[i],Vector3(x,.668,.443),.00146,Color("#fff7db"))
+		plates.append(_inscription("",Vector3(x,.594,.443),.00131,METAL[0]))
+		items.append(null)
+	fill([0,0,0,0])
+
+static func slot_x(i: int) -> float:
+	return -1.2+i*.8
+
+func _inscription(text: String, at: Vector3, scale_px: float, tint: Color) -> Label3D:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 48
+	label.outline_size = 0
+	label.pixel_size = scale_px
+	label.modulate = tint
+	label.position = at
+	add_child(label)
+	return label
+
+func fill(counts: Array, bag := 0) -> void:
+	for i in 4:
+		var tier := mini(4,counts[i])
+		var plate := plates[i]
+		plate.text = TASKS[i] if tier==0 else REWARDS.tier(tier)+"  ×"+str(counts[i])
+		if i>0 and (bag & (1<<(i-1)))!=0: plate.text = "Shell in pouch"
+		plate.modulate = METAL[tier]
+		if not wins.is_empty() and mini(4,wins[i])==tier: continue
+		if items[i]!=null:
+			items[i].free()
+			items[i] = null
+		if tier==0: continue
+		var prize := MODELS[i].instantiate() as Node3D
+		add_child(prize)
+		prize.position = Vector3(slot_x(i),.873,0)
+		prize.scale = Vector3.ONE*_display_scale(i)
+		prize.get_node("Enamel").material_override = _enamel
+		var medal := StandardMaterial3D.new()
+		medal.albedo_color = METAL[tier]
+		medal.roughness = .25
+		medal.metallic = .25
+		medal.emission_enabled = tier==4
+		medal.emission = METAL[tier]*.38
+		prize.get_node("Medal").material_override = medal
+		items[i] = prize
+	wins = counts.duplicate()
+
+func _display_scale(i: int) -> float:
+	return .83 if i==2 else .89
+
+func isolate(index: int) -> void:
+	$Cabinet.visible = index<0
+	for child in get_children():
+		if child is Label3D: child.visible = index<0
+	for i in 4:
+		if items[i]!=null:
+			items[i].visible = index<0 or i==index
+			items[i].position.x = slot_x(i) if index<0 else 0
+			items[i].scale = Vector3.ONE*(_display_scale(i) if index<0 else 1.0)
+
+func near_front(at: Vector3) -> bool:
+	var local := to_local(at)
+	return absf(local.x)<1.93 and local.z>.32 and local.z<2.23 and local.y<1.65

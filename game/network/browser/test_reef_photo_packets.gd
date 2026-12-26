@@ -8,6 +8,11 @@ func _initialize() -> void:
 		"scavenger": {"trophyAwarded": false, "rewardClaimed": false, "rewardKind": "", "collected": [], "placements": []},
 		"scavengerLeaderboard": [],
 	}
+	var world := {"type":"world","zone":"dive_shop","players":[],"presence":[{"alias":"Reef pal","place":"At the reef","reefWins":[0,1,2,4]}]}
+	if not _check(not _parse(world).is_empty(),"Accept shared prize cases"): return
+	for counts in [[1,2,3],[-1,0,0,1],[2.5,1,1,1],["3",0,0,0],null]:
+		world.presence[0].reefWins = counts
+		if not _check(_parse(world).is_empty(),"Reject invalid case counts"): return
 	var coral := progress.merged({"type":"progress","action":"coralRescue","ok":true,"coralRescues":15,"coralPrizes":{"wins":[1,1,1,1],"bag":0,"spots":[2,8,17]}})
 	if not _check(not _parse(coral).is_empty(), "Accept Coral Kingdom progress"): return
 	for bad in [-1,3.5,16,"3",true,null]:

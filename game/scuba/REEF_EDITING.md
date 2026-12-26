@@ -89,7 +89,7 @@ No quest or prior conversation is required. The three shell types appear in diff
 | Fizz | Jade Spire | 2 Stars | 1 Star |
 | Dot | Sunset Fan | 2 Stars | 1 Star |
 
-The first complete set adds 4 Stars and a permanent royal pearl bubble trail. Each prize progresses through Bronze, Silver, Gold and Pearl. Talk to the Dive Master and choose **Reef prizes** to see the collection, pouch and balance. Past rescues keep their homes. Play the new challenge to earn its first prize.
+The first complete set adds 4 Stars and a permanent royal pearl bubble trail. Each prize progresses through Bronze, Silver, Gold and Pearl. Each trophy fills a stand in the [Dive Shop display case](SHOP_EDITING.md). Approach the case or choose **Reef prizes** with the Dive Master. Select a prize for a rotating close-up. The **Other divers** button lists the other players connected to your game. Past rescues keep their homes. Play the new challenge to earn its first prize.
 
 The [shared data](../network/browser/reef_kingdom.json) supplies the route, possible shell positions and payouts. Keep the openings in the Blender model aligned with the two gates. The browser server chooses the positions and validates the pickup, handoff or gate sequence. Save the balance, completion counters and pouch in one write. Retries use the same completion number. Ship the client and server together.
 

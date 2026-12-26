@@ -6,6 +6,8 @@ const TRIP := preload("res://game/scuba/departure.gd")
 const PHOTO_BOOK := preload("res://game/photo_book_ui.gd")
 const REEF_PHOTOS := preload("res://game/scuba/reef_photos.gd")
 const FISHING := preload("res://game/fishing_game.gd")
+const CASE := preload("res://game/scuba/prize_case.gd")
+const GALLERY := preload("res://game/scuba/prize_gallery.gd")
 const DOOR := Vector3(2.20,0,4.15)
 
 var _host: Node3D
@@ -15,6 +17,8 @@ var _panel: Control
 var _trip: Control
 var _book: Control
 var _actor: Node3D
+var _case: CASE
+var _gallery: GALLERY
 
 func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer) -> void:
 	if get_tree().has_meta("scuba_shop_return"):
@@ -29,6 +33,8 @@ func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer)
 	palette.roughness = .88
 	for mesh: MeshInstance3D in layout.get_node("RoomStructure/InteriorArt").find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = palette
+	_case = layout.get_node("ReefPrizeCase")
+	_refresh_case()
 	_actor = layout.get_node("DiveMaster")
 	for item in _actor.find_children("*","AnimationPlayer",true,false):
 		var animation := item as AnimationPlayer
@@ -57,6 +63,7 @@ func interaction_prompt() -> String:
 	var p := _player.position
 	if p.z > 3.20 and p.distance_to(DOOR) < 1.48:
 		return "Exit to beach"
+	if _case.near_front(_player.global_position): return "View reef prizes"
 	if p.z > -1.66 and p.z < 1.5 and is_instance_valid(_actor) and _player.global_position.distance_to(_actor.global_position) < 3.55:
 		return "Talk to Dive Master"
 	return ""
@@ -65,6 +72,9 @@ func interact() -> bool:
 	match interaction_prompt():
 		"Exit to beach":
 			_host.go_to_town()
+			return true
+		"View reef prizes":
+			open_prizes()
 			return true
 		"Talk to Dive Master":
 			_open_dialogue()
@@ -96,6 +106,9 @@ func _input(event: InputEvent) -> void:
 
 
 func close_modal() -> void:
+	if is_instance_valid(_gallery):
+		_gallery.go_back()
+		return
 	if is_instance_valid(_trip):
 		_trip.cancel()
 		return
@@ -173,20 +186,30 @@ func _open_dialogue() -> void:
 			viewport.size_changed.disconnect(resize_dialogue),CONNECT_ONE_SHOT)
 	start.grab_focus()
 
+func _refresh_case() -> Dictionary:
+	var account := REEF_PHOTOS.browser_session(get_tree())
+	var scores: Dictionary = REEF_PHOTOS.resolve_profile(get_tree()).snapshot().coral_prizes if account==null else account.coral_prizes
+	_case.fill(scores.get("wins",[0,0,0,0]),scores.get("bag",0))
+	return scores
+
 func open_prizes() -> void:
 	var account := REEF_PHOTOS.browser_session(get_tree())
 	if account!=null and not account.admitted: return
-	var profile := REEF_PHOTOS.resolve_profile(get_tree())
-	var scores: Dictionary = profile.snapshot().coral_prizes if account==null else account.coral_prizes
-	var balance: int = profile.get_stars() if account==null else account.saved_stars()
-	_panel.queue_free()
-	var prizes := preload("res://game/scuba/reef_prizes.gd").new()
-	_panel = prizes
-	prizes.bag = scores.get("bag",0)
-	_hud.add_child(prizes)
-	prizes.display(scores.get("wins",[0,0,0,0]),balance,func():
-		prizes.queue_free()
-		_open_dialogue())
+	var scores := _refresh_case()
+	var balance: int = REEF_PHOTOS.resolve_profile(get_tree()).get_stars() if account==null else account.saved_stars()
+	var dialogue := is_instance_valid(_panel)
+	if dialogue: _panel.queue_free()
+	else: _host.set_zone_modal(true)
+	_gallery = GALLERY.new()
+	_panel = _gallery
+	_hud.add_child(_gallery)
+	var session := account if account!=null else get_node_or_null("/root/WillowbrookSession")
+	_gallery.display(_case.wins,balance,scores.get("bag",0),session,func():
+		_gallery.queue_free()
+		_gallery=null
+		_panel=null
+		if dialogue: _open_dialogue()
+		else: _host.set_zone_modal(false))
 
 func open_photo_book(account_override: Node = null) -> void:
 	if is_instance_valid(_panel):

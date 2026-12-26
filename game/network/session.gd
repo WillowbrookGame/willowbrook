@@ -20,6 +20,8 @@ const PERIOD := 0.09
 var zone := "town"
 var rows: Dictionary = {}
 var roster: Array = []
+var _case_profile: RefCounted
+var _reported_wins: Array = []
 var admitted := false
 var hosting := false
 var status := "Playing offline"
@@ -66,6 +68,13 @@ func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: Canv
 	rows.clear()
 	_bound = host
 	_player = player
+	if not OS.has_feature("web") and get_tree().has_meta("willowbrook_profile"):
+		var profile: RefCounted = get_tree().get_meta("willowbrook_profile")
+		if profile != null and profile != _case_profile and profile.has_signal("changed") and profile.has_method("snapshot"):
+			if _case_profile != null: _case_profile.changed.disconnect(_report_case)
+			_case_profile = profile
+			_case_profile.changed.connect(_report_case)
+			_report_case()
 	_ghosts.clear()
 	_ghost_root = Node3D.new()
 	_ghost_root.name = "OnlineVisitors"
@@ -181,6 +190,7 @@ func host_session(alias: String, bind_ip: String = "127.0.0.1", port: int = PORT
 	admitted = true
 	multiplayer.multiplayer_peer = peer
 	_entries[1] = _new_entry(_name)
+	_report_case()
 	_set_status("Hosting at %s:%d • code %s" % [_address, _port, _invite])
 	return true
 
@@ -220,6 +230,7 @@ func leave_session(message := "Playing offline") -> void:
 	admitted = false
 	_join_deadline = 0
 	_last_snapshot = 0
+	_reported_wins = []
 	_entries.clear()
 	_cargo = REEF_CARGO.new()
 	cargo_state = {}
@@ -348,6 +359,29 @@ func _join_reply(accepted: bool, assigned_name: String) -> void:
 	admitted = true
 	_last_snapshot = Time.get_ticks_msec()
 	_set_status("Joined as %s" % _name)
+	_report_case()
+
+
+# LAN profiles live on each player's machine. Only publish medal counts on
+# join or when a count changes. These are cosmetic and never grant rewards.
+func _report_case() -> void:
+	if not admitted or _peer == null or _case_profile == null: return
+	var wins: Array = _case_profile.snapshot().get("coral_prizes",{}).get("wins",[])
+	if wins.size()!=4 or wins==_reported_wins: return
+	_reported_wins = wins.duplicate()
+	if hosting:
+		_entries[1].reefWins = _reported_wins
+	else:
+		_report_medals.rpc_id(1, wins)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _report_medals(wins: Array) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not hosting or not _entries.has(id) or wins.size()!=4: return
+	for n in wins:
+		if not n is int or n<0 or n>9007199254740991: return
+	_entries[id].reefWins = wins
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
@@ -571,10 +605,18 @@ func _share(now: int) -> void:
 		if viewer_zone == "reef":
 			if viewer == 1: _cargo_update(_cargo.view(viewer))
 			else: _cargo_update.rpc_id(viewer, _cargo.view(viewer))
+		var online := public_roster
+		if viewer_zone == "dive_shop":
+			online = public_roster.duplicate(true)
+			var i := 0
+			for id: int in _entries.keys():
+				if id!=viewer:
+					online[i].reefWins = _entries[id].get("reefWins",[0,0,0,0])
+				i += 1
 		if viewer == 1:
-			_receive_local(visible, public_roster)
+			_receive_local(visible, online)
 		else:
-			_snapshot.rpc_id(viewer, visible, public_roster)
+			_snapshot.rpc_id(viewer, visible, online)
 
 
 func _process(delta: float) -> void:
