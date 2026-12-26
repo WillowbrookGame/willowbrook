@@ -61,11 +61,13 @@ import {createMakerBarn} from './maker_barn.mjs';
 import {createPlayground} from './playground_preview.mjs';
 import {createBankElevator} from './bank_elevator.mjs';
 import {createRally} from './snowbell.mjs';
+import {createClimbRace} from './balloon_climb.mjs';
+import {createBalloonStars} from './balloon_stars.mjs';
 
 // Only fixed, public game resources. Keep HTML, service workers, Parent Desk,
 // API responses, account data, arbitrary files and failed requests uncached.
 const shellAssets=new Set([
- '/index.js','/install.js','/loading.webp','/willowbrook-favicon.svg','/web-arcade/shell.js',
+ '/index.js','/install.js','/balloon-takeoff.js','/loading.webp','/willowbrook-favicon.svg','/web-arcade/shell.js',
  '/welcome/signin.css','/welcome/pippin.webp','/welcome/town.webp','/welcome/fredoka-latin-wght-normal.woff2',
  '/index.audio.worklet.js','/index.audio.position.worklet.js',
  ...['family-voice','neighbor-quests','activity-launchers','hide-seek'].flatMap(name=>['/'+name+'.js','/'+name+'.css'])
@@ -73,8 +75,8 @@ const shellAssets=new Set([
 function publicShell(path){
  return shellAssets.has(path)||/^\/voice-sdk\/\d+\.\d+\.\d+\/livekit-client\.umd\.min\.js$/.test(path);
 }
-const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','museum','airfield','snowbell','skyhill']);
-const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',museum:'At the Bug Museum',skatepark:'At the skate park',airfield:'At the airfield',snowbell:'On Snowbell Island',skyhill:'At Skyhill Park',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
+const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','museum','airfield','snowbell','skyhill','balloon_climb']);
+const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',museum:'At the Bug Museum',skatepark:'At the skate park',airfield:'At the airfield',snowbell:'On Snowbell Island',skyhill:'At Skyhill Park',balloon_climb:'On Balloon Climb',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
 function sameCode(a,b){return typeof a==='string'&&/^[0-9a-f]{12}$/i.test(a)&&timingSafeEqual(Buffer.from(a.toUpperCase()),Buffer.from(b));}
 function cleanAlias(value){return (typeof value==='string'?value.slice(0,32).replace(/[^a-z0-9 _-]/gi,'').trim().slice(0,18):'')||'Player';}
@@ -105,6 +107,16 @@ function cleanPose(m,homes=null){
  if(typeof m.zone!=='string'||!publicZones.has(m.zone)&&m.zone!=='private')return null;
  if(m.zone==='private')return {zone:'private',x:0,y:0,z:0,yaw:0,grounded:true,moving:false,rest:'',glide:null,skate:null};
  const skyhill=m.zone==='skyhill';
+ if(m.zone==='balloon_climb'){
+  if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>25||m.y< -8||m.y>920||m.z< -3210||m.z>12||Math.abs(m.yaw)>Math.PI*2)return null;
+  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:'',glide:null,skate:null};
+ }
+ // Only a descending pose inside the drop zone can exceed Town's flight ceiling.
+ if(m.dive!==undefined){
+  if(m.zone!=='town'||!['fall','chute'].includes(m.dive)||m.grounded!==false||m.glide||m.jetpack||m.skate||m.vehicleSeat||m.rest)return null;
+  if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>40||m.z<0||m.z>48||m.y<0||m.y>(m.dive==='fall'?901:120)||Math.abs(m.yaw)>Math.PI*2)return null;
+  return {zone:'town',x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:true,grounded:false,rest:'',dive:m.dive,glide:null,skate:null};
+ }
  if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:m.zone==='reef'?-22:-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
  // Match the Godot flight presence contract; never forward glide in other zones.
  const glide=(skyhill||m.zone==='town'&&m.grounded===false)&&Array.isArray(m.glide)&&m.glide.length===2&&m.glide.every(Number.isFinite)&&Math.abs(m.glide[0])<=.7&&Math.abs(m.glide[1])<=1.6?m.glide:null;
@@ -177,7 +189,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  }
  let failedAuth=[],pendingAuth=0;
 
- const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm','.pck':'application/octet-stream','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.json':'application/json','.jpg':'image/jpeg','.webp':'image/webp','.ogg':'audio/ogg','.mp3':'audio/mpeg','.wav':'audio/wav','.woff2':'font/woff2'};
+ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm','.pck':'application/octet-stream','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.json':'application/json','.jpg':'image/jpeg','.webp':'image/webp','.ogg':'audio/ogg','.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav','.woff2':'font/woff2'};
  const server=createServer(async(req,res)=>{
   if(httpsSite&&!requestMatchesSite(req,httpsSite)){
    res.writeHead(403,{'cache-control':'no-store'});res.end();return;
@@ -284,6 +296,8 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const makerBarn=createMakerBarn();
  const playground=createPlayground({admitted});
  const bankElevator=createBankElevator();
+ const climbRace=createClimbRace();
+ const balloonStars=accounts?createBalloonStars(accounts):null;
  const rally=createRally({
   send, present:p=>peers.has(p.ws)&&!!p.profile,
   describe:p=>({alias:p.profile.username,character:accounts?character(p.profile):'male-a',...(accounts?wearing(p.profile):{})})
@@ -318,6 +332,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){voice.leave(p);clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
+  climbRace.advance(all,now);
   camping.tick(all,now);
   bugs.tick(all,now);
   homeVisits?.trim(now);
@@ -335,7 +350,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   const publicRows=new Map(),vehicleRows=new Map();
   const townYards=yards&&all.some(p=>p.zone==='town')?yards.town():null;
   function publicPlayer(p){
-   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
+   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
    return publicRows.get(p);
   }
   for(const q of all){
@@ -353,7 +368,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
-   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
+   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{
@@ -490,6 +505,15 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    }
    if(m.type==='chat'){if(accounts)chat.handle(p,m,now);return;}
    if(hideSeek?.frozen(p))return; // Preserve the authoritative countdown pose and block other interactions.
+   if(m.type==='balloonStars'&&balloonStars){
+    const earned=balloonStars.collect(p,m,now);
+    if(m.kind!=='restart')send(ws,{type:'balloonStars',ok:earned!==null,earned:earned??0,stars:p.profile.stars});
+    return;
+   }
+   if(m.type==='climbRace'){
+    if(p.zone==='balloon_climb')climbRace.request(p,m.action,now);
+    return;
+   }
    if(m.type==='homeVisit'&&homeVisits){
     const r=homeVisits.request(p,m,now,{busy:!!playground.own(p)});
     if(r.silent)return;
@@ -773,6 +797,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
     // Cosmetic only. Clear previous gear even when an older client omits it.
     pose.jetpack=null;
+    pose.dive??=null;
     if(pose.zone==='town'&&!pose.glide&&!pose.skate&&!p.vehicleSeat&&
        (m.jetpack==='worn'||m.grounded===false&&['boost','coast'].includes(m.jetpack))&&
        flightGear?.snapshot(p.profile).includes('jetpack'))pose.jetpack=m.jetpack;
@@ -789,6 +814,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(pets)pets.moved(p,pose,now);
     if(fishing)fishing.moved(p,pose);
     parkMowing?.moved(p,pose);
+    balloonStars?.observe(p,pose,now);
     Object.assign(p,pose,{updated:now,interiorBusiness:pose.zone==='arcade'?'arcade':null});if(accounts)chat.update(p);return;
    }
    if(m.type==='airHockey'||m.type==='hoops88')handleArcade(p,m,now);

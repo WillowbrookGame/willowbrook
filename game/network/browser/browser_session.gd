@@ -143,6 +143,11 @@ func _network_zone(candidate: String) -> bool:
 	return candidate in ["neighborhood","museum"] or super._network_zone(candidate)
 
 
+func climb_ready(join: bool) -> bool:
+	if not admitted or zone != "balloon_climb": return false
+	return _send_packet({"type":"climbRace","action":"join" if join else "leave"})
+
+
 func _send_pose() -> void:
 	var public_zone := _network_zone(zone) and is_instance_valid(_player) and _player.is_inside_tree()
 	var sample := _presence_sample() if public_zone else {"position":Vector3.ZERO,"yaw":0.0,"moving":false,"grounded":true}
@@ -152,7 +157,9 @@ func _send_pose() -> void:
 	if public_zone and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("woods_yaw"):
 		packet.yaw=wrapf(_bound.woods_yaw(),-PI,PI)
 	if public_zone and zone in ["town", SKYHILL.ZONE]:
-		if sample.has("glide"):
+		if sample.has("dive"):
+			packet.dive = sample.dive
+		elif sample.has("glide"):
 			packet.glide = sample.glide
 		elif zone == "town" and sample.has("jetpack"):
 			packet.jetpack = sample.jetpack
@@ -166,7 +173,7 @@ func _send_pose() -> void:
 		if is_instance_valid(indoor_room) and indoor_room.has_method("network_rest_pose") and indoor_room.network_rest_pose()=="sit":
 			packet.rest = "sit"
 			packet.yaw = wrapf(float(indoor_room.network_rest_yaw()),-PI,PI)
-	if public_zone and not sample.has("glide"):
+	if public_zone and not sample.has("glide") and not sample.has("dive"):
 		var skate := _presence_skate()
 		if not skate.is_empty():
 			packet.skate = skate
@@ -295,6 +302,8 @@ func _on_web_message(m: Dictionary) -> void:
 			_world_at = Time.get_ticks_msec()
 			_accept_weather(m.get("environment"))
 			_woods_complete = m.get("woodsComplete",false)
+			if zone=="balloon_climb" and m.get("zone")==zone and m.has("climbRace") and is_instance_valid(_bound) and _bound.has_method("sync_race"):
+				_bound.sync_race(m.climbRace)
 			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
 				_bound.sync_wheel(m.wheel.slots,int(m.wheel.self),m.wheel.get("saveFailed",false))
 				if m.has("camp") and _bound.has_method("sync_camp"):
@@ -332,7 +341,7 @@ func _on_web_message(m: Dictionary) -> void:
 				var car: Dictionary = car_seats.get(car_id,{})
 				if seat_role not in ["driver","passenger"] or car.get(seat_role)!=row.id:
 					car_id=""
-				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"jetpack":row.get("jetpack",""),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"jetpack":row.get("jetpack",""),"dive":row.get("dive",""),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
 		"campError":
 			if admitted and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("camp_notice"):

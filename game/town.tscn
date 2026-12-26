@@ -16,6 +16,8 @@
 
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="wayfinding"]
 
+[ext_resource type="PackedScene" path="res://game/airfield/balloon.glb" id="balloon_stop"]
+
 [node name="WillowbrookTown" type="Node3D"]
 script = ExtResource("1")
 
@@ -50,6 +52,30 @@ visibility_range_end = 44.0
 
 [node name="AirMail" parent="." instance=ExtResource("airmail")]
 position = Vector3(-37.8, 0, -46)
+
+[node name="BalloonStop" type="Node3D" parent="."]
+position = Vector3(30, 0, 54)
+
+[node name="Balloon" parent="BalloonStop" instance=ExtResource("balloon_stop")]
+position = Vector3(0, 5.2, 0)
+scale = Vector3(0.6, 0.6, 0.6)
+
+[node name="Sign" type="Label3D" parent="BalloonStop"]
+position = Vector3(0, 2.04, -1.22)
+text = "BALLOON CLIMB"
+billboard = 1
+pixel_size = 0.009
+font_size = 56
+outline_size = 10
+outline_modulate = Color(0.097, 0.16, 0.29, 1)
+modulate = Color(1, 0.9, 0.47, 1)
+visibility_range_end = 52.0
+
+[node name="Board" type="Marker3D" parent="BalloonStop"]
+position = Vector3(0, 0, -1.2)
+
+[node name="Return" type="Marker3D" parent="BalloonStop"]
+position = Vector3(0, 0.09, -3.1)
 
 [node name="NeighborhoodLane" parent="." instance=ExtResource("5")]
 position = Vector3(-78, 0, -12)

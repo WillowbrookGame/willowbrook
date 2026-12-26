@@ -70,6 +70,13 @@ var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
 var air_mail_courses := 0
 
+signal balloon_save_failed
+
+func report_balloon(kind: String, index: int, at: Vector3) -> bool:
+	if not admitted or zone not in ["balloon_climb","town"]: return false
+	if kind!="land": _send_pose()
+	return _send_packet({"type":"balloonStars","kind":kind,"index":index,"x":at.x,"y":at.y,"z":at.z})
+
 func complete_mail_course(route: int) -> void:
 	if not admitted or zone != "airfield" or route != air_mail_courses: return
 	_send_pose()
@@ -437,7 +444,11 @@ func _web_leave(message: String) -> void:
 func _forget_local_world() -> void:
 	var tree := get_tree()
 	# A neighborhood door return belongs to the account that entered the room.
-	for key in ["willowbrook_profile","room_destination","room_plot","town_room_return","paintball_town_return",
+	if OS.has_feature("web"):
+		var cover = JavaScriptBridge.get_interface("WillowbrookTakeoff")
+		if cover!=null: cover.cancel()
+	for key in ["balloon_arrival","balloon_return","balloon_dive","balloon_pins","willowbrook_profile",
+			"room_destination","room_plot","town_room_return","paintball_town_return",
 			"neighborhood_block","neighborhood_town_return","neighborhood_resume_at_door"]:
 		if tree.has_meta(key):
 			tree.remove_meta(key)
@@ -549,6 +560,11 @@ func _process(delta: float) -> void:
 		_garden_feedback("The garden didn't respond. Try again.")
 
 func _on_web_message(message: Dictionary) -> void:
+	if message.type=="balloonStars":
+		if admitted:
+			_set_star_balance(int(message.stars))
+			if not message.ok: balloon_save_failed.emit()
+		return
 	match String(message.get("type","")):
 		"welcome":
 			if admitted or not _join_sent:
@@ -1198,11 +1214,14 @@ func _update_progress(data: Dictionary) -> void:
 				if remaining.has(id):
 					_starter_wait_until[id] = tick + int(remaining[id])
 	_vehicle_offer = data.get("vehicleOffer",{})
-	_stars = maxi(0,int(data.get("stars",_stars)))
+	_set_star_balance(int(data.get("stars",_stars)))
 	var tended_at: Variant = data.get("gardenLastTendedAt")
 	if (tended_at is int or tended_at is float) and data.has("serverTime"):
 		var remaining_ms := clampf(float(tended_at) + 300000.0 - float(data.serverTime),0.0,300000.0)
 		_garden_until = float(Time.get_ticks_msec()) + remaining_ms
+
+func _set_star_balance(value: int) -> void:
+	_stars = maxi(0,value)
 	if is_instance_valid(_star_badge):
 		_star_badge.text = "Stars: %s" % _stars
 
@@ -1265,7 +1284,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_star_badge.text = "Stars: %s" % _stars
 	hud.add_child(_star_badge)
 	_star_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE)
-	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","snowbell",SKYHILL.ZONE] else -440.0
+	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","snowbell","balloon_climb",SKYHILL.ZONE] else -440.0
 	_star_badge.offset_right = -14.0
 	_star_badge.offset_top = 48.0
 	_star_badge.offset_bottom = 72.0
@@ -1317,7 +1336,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_panel.hide()
 	_create_gate(hud)
 	_sync_gate()
-	if _network_zone(zone) and zone not in ["dive_shop","reef","airfield","snowbell",SKYHILL.ZONE]:
+	if _network_zone(zone) and zone not in ["dive_shop","reef","airfield","snowbell","balloon_climb",SKYHILL.ZONE]:
 		_hunt_view = HUNT.new()
 		_bound.add_child(_hunt_view)
 		_hunt_view.setup(self,_bound,_player,hud,zone)
@@ -1805,6 +1824,7 @@ func neighbor_quests_completed() -> bool:
 	return flags.has("gardener") and flags.has("librarian")
 
 func activity_hud_allowed() -> bool:
+	if get_tree().has_meta("balloon_dive") or (zone=="town" and is_instance_valid(_bound) and _bound.get("skydive")!=null): return false
 	return admitted or _reconnect_attempt>=0
 
 func neighbor_quests_supported() -> bool:

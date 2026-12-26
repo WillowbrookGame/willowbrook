@@ -48,6 +48,9 @@ $welcome=New-Item -ItemType Directory -Path (Join-Path $outPath 'welcome')
 foreach($asset in 'town.webp','pippin.webp','signin.css','fredoka-latin-wght-normal.woff2','fredoka-OFL.txt'){
  Copy-Item -LiteralPath (Join-Path $PSScriptRoot "welcome/$asset") -Destination $welcome.FullName
 }
+foreach($flight in 'balloon-takeoff.js','balloon-flight.mp4','halo-flight.mp4','halo-bay.webp','halo-wave.webp'){
+ Copy-Item -LiteralPath (Join-Path $PSScriptRoot $flight) -Destination $outPath
+}
 foreach($family in 'parent.html','family-desk.css','family-desk.js','avatar-thumbs','neighbor-quests.css','neighbor-quests.js','activity-launchers.css','activity-launchers.js','hide-seek.css','hide-seek.js','family-voice.css','family-voice.js'){
  $familyPath=Join-Path $PSScriptRoot $family
  if(Test-Path -LiteralPath $familyPath){Copy-Item -LiteralPath $familyPath -Destination $outPath -Recurse -Force}
