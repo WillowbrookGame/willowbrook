@@ -1,5 +1,5 @@
 extends RefCounted
-## Local, per-profile license training. No currency, multiplayer reward, or Town unlock logic.
+## Local course progress, mirrored to the signed-in account in the web game.
 const LESSONS := ["Bullseye Landing", "Meadow Rings", "Ridge Rings"]
 const COMPLETE := 3
 var passed := 0
@@ -7,6 +7,8 @@ var licensed := false
 var _path: String
 var _complete: int
 var _section: String
+var _account: Node
+var _scope: String
 
 static func player_scope(tree: SceneTree, use_browser_profile: bool) -> String:
 	var scope := "local"
@@ -18,7 +20,27 @@ static func player_scope(tree: SceneTree, use_browser_profile: bool) -> String:
 				scope = "account:" + profile
 	return scope
 
+static func for_player(tree: SceneTree, browser_profile: bool, course := "skyhill", count := COMPLETE) -> RefCounted:
+	var scope := player_scope(tree, browser_profile)
+	var record := new(scope, "", course, count)
+	if scope != "local":
+		var account := tree.root.get_node_or_null("WillowbrookBrowserSession")
+		if account != null and account.has_method("account_flight_license"):
+			record._account = account
+			var saved: Dictionary = account.account_flight_license(course)
+			record._merge_account(saved)
+	return record
+
+func _merge_account(saved: Dictionary) -> void:
+	var count := int(saved.get("passed", 0))
+	var award: bool = saved.get("licensed", false) == true
+	if count < 0 or count > _complete or (award and count != _complete):
+		return
+	passed = maxi(passed, count)
+	licensed = licensed or award
+
 func _init(scope: String, save_path := "", course := "skyhill", count := COMPLETE) -> void:
+	_scope = scope
 	_complete = count
 	_section = course
 	_path = save_path if not save_path.is_empty() else "user://%s-%s.cfg" % [course, scope.sha256_text()]
@@ -54,11 +76,17 @@ func _commit(count: int, award: bool) -> bool:
 	if cfg.save(temp) != OK:
 		return false
 	var previous := ConfigFile.new()
-	var has_good: bool = previous.load(path) == OK and previous.get_value(_section, "passed", -1) == passed and previous.get_value(_section, "licensed", null) == licensed
+	var has_good := false
+	if previous.load(path) == OK:
+		var old: Variant = previous.get_value(_section, "passed", -1)
+		var old_award: Variant = previous.get_value(_section, "licensed", null)
+		has_good = old is int and old >= 0 and old <= _complete and old_award is bool and (not old_award or old == _complete)
 	if has_good and DirAccess.copy_absolute(path, backup) != OK:
 		return false
 	if DirAccess.rename_absolute(temp, path) != OK:
 		return false
 	passed = count
 	licensed = award
+	if is_instance_valid(_account):
+		_account.queue_flight_license(_scope, _section, passed, licensed)
 	return true

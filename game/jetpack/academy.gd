@@ -116,9 +116,9 @@ func _ready() -> void:
 	visit = get_tree().get_meta(META, {})
 	if get_tree().has_meta(META):
 		get_tree().remove_meta(META)
-	var scope := SAVE.player_scope(get_tree(), OS.has_feature("web") and visit.get("town",false))
-	glider = SAVE.new(scope)
-	progress = SAVE.new(scope, "", "jetpack", COURSE.LABELS.size())
+	var online: bool = OS.has_feature("web") and visit.get("town",false)
+	glider = SAVE.for_player(get_tree(), online)
+	progress = SAVE.for_player(get_tree(), online, "jetpack", COURSE.LABELS.size())
 	if OS.has_feature("web") and not visit.get("town",false):
 		# Standalone Skyhill has no shop. Loan the pack after training.
 		_own_pack = true
