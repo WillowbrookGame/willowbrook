@@ -14,6 +14,19 @@ This is the maintainers' shortlist, not a release schedule. Open a GitHub issue 
 - [ ] Better swim animations: prototype a rig with independent ankles and knees so the feet and fins move together.
 - [ ] Optional self-hosted asset imports: link to creators, keep licenses with every asset, and make imports upgrades rather than prerequisites.
 
+### Arcade games and adventures
+
+- [ ] **Snowbell Rally kart racing upgrades** — Expand [Snowbell Island’s existing races](game/snowbell/README.md) with branching shortcuts, stunt jumps, playful power-ups and cosmetic kart parts. Try a farm circuit where racers can launch off a barn roof or take the road past a moving train.
+- [ ] **Wildwater Rapids** — Steer a raft down changing rivers in Firefly Woods. Rescue animals, choose calm channels or waterfall jumps, and let family members paddle the same raft together.
+- [ ] **Dino Island** — Fly to a fossil site, photograph dinosaurs, assemble a museum skeleton and escape a stampede by jeep. Explore hatching eggs and tending a shared sanctuary.
+- [ ] **Rooftop Rush** — Swing between buildings with a grappling hook. Chain wall runs, awning bounces and glass-roof slides to beat a rooftop time trial.
+- [ ] **The Incredible Shrinking Adventure** — A museum machine shrinks the player to ant size. Ride a beetle through the garden, scale furniture and escape a robot vacuum on the way home.
+- [ ] **Midnight at the Museum** — Team up with torches to catch mischievous ghosts, solve puzzles in rooms that rearrange each night and return wandering exhibits before sunrise.
+- [ ] **Crash Test Carnival** — Build silly stunt vehicles, tackle loops and launch from ramps or cannons. Compete for distance and precision with playful tumbles and quick resets.
+- [ ] **Treasure Seas** — Sail from Shell Beach to changing islands. Follow treasure maps, dive for shipwrecks, weather storms and play water-cannon battles with a family crew.
+
+For activities that award Stars, explore host-verified daily challenges and one-time milestones. Keep repeat-play rewards cosmetic so new players can compete on equal terms.
+
 ## Community and hosting
 
 - [x] Launch a standalone, informational [Willowbrook website](https://willowbrookgame.com/) with family setup and contributor pages.
