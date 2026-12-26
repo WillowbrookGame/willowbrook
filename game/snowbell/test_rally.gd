@@ -353,6 +353,15 @@ func _run() -> void:
 		push_error("Unable to reach grid on foot "+str(w.player.position))
 		quit(1)
 		return
+	_check(w.fx.voices.any(func(v):return v.stream==w.fx.CRUNCH),"Walking to the gate plays snow steps")
+	for clip in [w.fx.WIND,w.fx.KART,w.fx.DRIFT]:
+		_check(clip.loop,"Continuous wind, engine and skid loops")
+	_key(KEY_M)
+	_check(w.music.muted and not w.fx.quiet and w.fx.bed.playing,"Wind continues with music off")
+	_key(KEY_M)
+	_key(KEY_F)
+	_check(w.fx.quiet and not w.music.muted and not w.fx.bed.playing,"Mute effects separately")
+	_key(KEY_F)
 	_key(KEY_LEFT)
 	_check(w.course.id==Race.Course.CITY and not w.art.terminal.visible,"Previous track wraps to the city")
 	_key(KEY_RIGHT)
@@ -366,8 +375,11 @@ func _run() -> void:
 	_check(w.karts[0].pilot.get_meta("avatar_id")==w.arena_avatar.get_meta("avatar_id"),"Driver matches walking avatar")
 	_key(KEY_ESCAPE)
 	_check(w.display.quit_prompt,"Confirm exit")
+	_check(w.music.muted and w.fx.quiet and not w.fx.engine.playing,"Pause silences the kart and music")
 	_key(KEY_ENTER)
 	_check(not w.display.quit_prompt,"Resume")
+	await physics_frame
+	_check(w.fx.engine.playing and w.fx.bed.stream==w.fx.SURF and not w.music.muted,"Restart engine and surf on resume")
 	var count_boxes := func():
 		return w.art.pickups.filter(func(node):return node.visible and node.mesh==w.art.tokens[Race.PRESENT]).size()
 	_check(count_boxes.call()==1,"One floating present on the opening straight")
@@ -386,6 +398,7 @@ func _run() -> void:
 		await physics_frame
 		if w.display.mode=="results": break
 	_check(w.display.mode=="results","Show results after racing")
+	_check(not w.fx.engine.playing and not w.fx.tires.playing,"The kart is silent at the podium")
 	var old_seed: int = w._last_seed
 	w._gamepad.attach(14)
 	_button(JOY_BUTTON_DPAD_RIGHT)
@@ -406,6 +419,7 @@ func _run() -> void:
 	w._pointer(Vector2(325,25),2,true)
 	_check(w._drive_input()==(Race.DRIFT|Race.USE),"Tap a trick while steering and drifting")
 	w._on_window_blur()
+	_check(w.fx.quiet and w.music.muted and not w.fx.engine.playing,"Leaving the window silences Snowbell")
 	w._on_window_focus()
 	_check(w._drive_input()==10,"Release touches after blur")
 	w.display.boxes.exit = Rect2(0,90,70,70)
@@ -486,6 +500,13 @@ func _test_series_scene(w: Node) -> void:
 		seen.append(w.course.id)
 		var sim: Race = w.race
 		_check(sim.level==2 and w.club.level==0,"The host selects the CPU level for this Cup only")
+		if j==0:
+			sim.grid[1].item = Race.GLOBE
+			sim._open(sim.grid[1])
+			_check(not w.fx.voices.any(func(v):return v.stream==w.fx.SHIELD and v.playing),"Another driver's shield stays quiet here")
+			sim.grid[0].item = Race.GLOBE
+			sim._open(sim.grid[0])
+			_check(w.fx.voices.any(func(v):return v.stream==w.fx.SHIELD and v.playing),"The local shield plays its own cue")
 		sim.tick = 4810
 		sim.first_finish = sim.tick
 		sim.grid[0].finish = 80

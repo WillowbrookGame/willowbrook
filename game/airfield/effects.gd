@@ -93,9 +93,11 @@ func stop() -> void:
 	_trail.clear_surfaces()
 
 
-func fly(pose: Transform3D, speed: float, rainbow: bool, boost: bool) -> void:
-	if not _engine.playing: _engine.play()
-	_engine.pitch_scale = .72 + speed*.032
+func fly(pose: Transform3D, speed: float, rainbow: bool, boost: bool, sound_on:=true) -> void:
+	if sound_on:
+		if not _engine.playing: _engine.play()
+		_engine.pitch_scale = .72 + speed*.032
+	elif _engine.playing: _engine.stop()
 	_trail.clear_surfaces()
 	if speed <= 9 or pose.origin.y < 2:
 		_path.clear()

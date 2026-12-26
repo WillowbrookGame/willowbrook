@@ -42,6 +42,15 @@ func _ready() -> void:
 		effect.volume_db = -10
 		tricks.append(effect)
 
+func set_audio(no_music: bool,no_fx: bool) -> void:
+	if no_music and not muted:
+		for note in bell:note.stop()
+		for drum in beat:drum.stop()
+	muted = no_music
+	if no_fx:
+		for effect in tricks:
+			if effect.playing:effect.stop()
+
 func play_trick(ducks: bool) -> void:
 	tricks[int(ducks)].play()
 
