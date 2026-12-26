@@ -48,8 +48,8 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 
 ## 3 · Bring the reef to life
 
-- **Dive controls · implemented.** Pressing E while swimming or towing keeps the dive active. Use the Dive Shop button or controller X for an immediate return.
-- **Return boat · planned.** Swim back to the dive boat at the striped buoy in Sunbeam Shallows. Sonar can guide the diver home. Only within reach of the ladder, offer **Board** with E, controller or touch. Ask whether to return to the Dive Shop or keep swimming. Canceling keeps the tow attached. Boarding takes just that diver home and leaves friends in the water. Keep the Dive Shop button as a shortcut from anywhere.
+- **Return boat · playable.** Use Sonar to find the striped buoy in Sunbeam Shallows. Hold Up to surface. Swim to the stern ladder and press E, controller X or **Board boat**. Choose **Ride back** for a short crossing to the Dive Shop or **Keep swimming** to stay in the water with your tow. **Dock now** skips the crossing. Friends can keep diving.
+- **Dive controls · implemented.** E has no effect away from the ladder. The Dive Shop button remains a shortcut anywhere. Controller X still returns immediately away from the boat.
 - Start with a turtle tugging at a line in Sunbeam Shallows. Follow the line, loosen the knots and escort it to a safe cove. A rescued turtle greets the player later.
 - In Coral Kingdom, herd a separated school by approaching from the side. Give a hermit crab a matching shell. Add a gentle shark patrol at the outer wreck and a whale crossing visible to everyone.
 - Give the Dive Master a rotating list of fish and landmark photos. Preserve old Photo Book IDs. Unlock aquarium inhabitants and salvage decorations at the shop, including for players without a home.

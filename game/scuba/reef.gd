@@ -13,6 +13,8 @@ const REEF_GEYSERS=preload("res://game/scuba/reef_geysers.gd")
 const CARGO = preload("res://game/scuba/reef_cargo.gd")
 const CARGO_GUIDE = preload("res://game/scuba/cargo_guide.gd")
 var cargo := CARGO.new()
+const RETURN_BOAT := preload("res://game/scuba/return_boat.gd")
+var boarding := RETURN_BOAT.new()
 const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
 const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
 const FISHING=preload("res://game/fishing_game.gd")
@@ -23,7 +25,7 @@ const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
 const EXTENT:=Vector2(58,78)
 const SHORE_Z:=26.0
-const TOP:=-1.65
+const TOP:=-.35
 const SPEED:=5.6
 var diver: CharacterBody3D
 var avatar: Node3D
@@ -75,6 +77,7 @@ var _document: JavaScriptObject
 var _visibility: JavaScriptObject
 var _lock_error: JavaScriptObject
 var _bubbles: AudioStreamPlayer
+var _waves := AudioStreamPlayer.new()
 var _vertical_touches: Dictionary={}
 
 func _ready() -> void:
@@ -132,6 +135,9 @@ func _ready() -> void:
 	_bubbles.volume_db=-12.0
 	add_child(_bubbles)
 	_bubbles.play()
+	_waves.name = "SurfaceWaves"
+	_waves.stream = preload("res://game/beach_audio/gentle_waves_stereo.wav")
+	add_child(_waves)
 	camera=Camera3D.new()
 	camera.fov=66.0
 	camera.far=72.0
@@ -240,6 +246,7 @@ func _build_hud() -> void:
 	photo_book=PHOTO_BOOK.new()
 	hud.add_child(photo_book)
 	photo_book.closed.connect(close_photo_book)
+	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
 	_layout()
 
 func _toggle_sonar() -> void:
@@ -292,6 +299,7 @@ func _layout(force_touch := false) -> void:
 	book_button.fit(Rect2(102,row,78,44),s)
 	sonar_button.fit(Rect2(186,row,86,44),s,sonar.enabled)
 	cargo.layout(s,row,touch_ui)
+	boarding.layout(s,area,touch_ui)
 	if touch_ui:
 		back.fit(Rect2(12,row+50,117,44),s)
 	else:
@@ -302,9 +310,9 @@ func _layout(force_touch := false) -> void:
 	var hint := hud.get_node("SwimHint") as Label
 	var slim := area.x < 1060
 	if _pad_hint:
-		hint.text = "LS  Swim    RS  Look    A/RT  Up/down    Y  Sonar    RB  Photo    LB  Book    X  Shop"
+		hint.text = "LS  Swim    RS  Look    A/RT  Up/down    Y  Sonar    RB  Photo    LB  Book    X  Return"
 		if slim:
-			hint.text = "LS  Swim    RS  Look    A/RT  Up/down\nY  Sonar    RB  Photo    LB  Book    X  Shop"
+			hint.text = "LS  Swim    RS  Look    A/RT  Up/down\nY  Sonar    RB  Photo    LB  Book    X  Return"
 	else:
 		hint.text = "WASD  Swim    Space/Shift  Up/down    Right-click/C  Look    Esc  Cursor    R  Sonar    F  Photo    B  Book    Q  Cargo"
 		if narrow:
@@ -351,9 +359,13 @@ func _visibility_changed(_args: Array) -> void:
 	var hidden:=bool(_document.hidden)
 	if hidden:_reset_input()
 	_bubbles.stream_paused=hidden
+	_waves.stream_paused=hidden
 
 func can_open_network_menu() -> bool:
-	return not _changing and not _network_modal and not is_book_open()
+	return swim_controls_active()
+
+func swim_controls_active() -> bool:
+	return not _changing and not _network_modal and not is_book_open() and not boarding.visible
 
 func is_book_open() -> bool:
 	return photo_book!=null and photo_book.visible
@@ -397,7 +409,7 @@ func _show_photo_banner(entry: Dictionary, is_new: bool, count: int, total: int)
 	treasure_banner.show()
 
 func open_photo_book() -> void:
-	if _changing or _network_modal or photo_book==null or is_book_open() or not _photo_pending_id.is_empty():
+	if not swim_controls_active() or photo_book==null or not _photo_pending_id.is_empty():
 		return
 	if _photo_account != null and not bool(_photo_account.get("admitted")):
 		if treasure_banner != null:
@@ -474,6 +486,7 @@ func take_photo() -> Dictionary:
 	return res
 
 func set_zone_modal(open: bool) -> void:
+	if open and boarding.visible: boarding.cancel()
 	_network_modal=open
 	_reset_input()
 	if is_instance_valid(diver):diver.velocity=Vector3.ZERO
@@ -553,10 +566,15 @@ func _route_pad(event: InputEvent) -> void:
 				JOY_BUTTON_LEFT_SHOULDER: open_photo_book()
 	match action:
 		"jump": _pad_rise = true
-		"interact": return_to_shop()
+		"interact":
+			if boarding.in_reach(): boarding.offer()
+			else: return_to_shop()
 
 
 func _input(event: InputEvent) -> void:
+	if boarding.visible:
+		boarding.handle_input(event)
+		return
 	if GAMEPAD.accepts(event) or (event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]):
 		_route_pad(event)
 		return
@@ -602,7 +620,7 @@ func _input(event: InputEvent) -> void:
 		return
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _changing or _network_modal or is_book_open():return
+	if not swim_controls_active():return
 	if event is InputEventMouseButton and event.pressed and event.device != -1:
 		# Give the HUD first use of the press, just like the town camera.
 		if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -618,6 +636,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.keycode==KEY_ESCAPE:_release_look()
 			return
 		if event.keycode==KEY_ESCAPE:_reset_input()
+		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
+			if boarding.in_reach():
+				boarding.offer()
+				get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_C or event.keycode==KEY_C:
 			_toggle_mouse_look()
 			get_viewport().set_input_as_handled()
@@ -673,8 +695,10 @@ func _physics_process(delta: float) -> void:
 				photo_book.configure_tabs(empty_tabs)
 				if is_book_open():
 					close_photo_book()
-	cargo.update(delta, _changing or _network_modal or is_book_open())
-	if _changing or _network_modal or is_book_open():return
+	boarding.update_prompt()
+	var blocked := not swim_controls_active()
+	cargo.update(delta,blocked)
+	if blocked:return
 	var kb := _directional_input()
 	kb += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	var axis:Vector2=(kb+_pad.move()+diver.touch_motion).limit_length()
@@ -783,7 +807,9 @@ func _update_camera(dt: float) -> void:
 	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset()
 	var arm := Basis(Vector3.UP,_yaw) * Basis(Vector3.RIGHT,minf(1.12,-_pitch + .64*cargo.net_focus)) * Vector3.BACK
 	var destination := pivot + arm * (5.2 + narrow * 1.45 + 2.25*cargo.net_focus)
-	destination.y = clampf(destination.y, art.floor_at(destination) + .38, .1)
+	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
+	var submerged := clampf(destination.y,art.floor_at(destination)+.38,-.18)
+	destination.y = lerpf(submerged,clampf(destination.y,1.6,3.4),surfacing)
 	var at := destination if dt <= 0.0 else camera.position.lerp(destination, 1.0-exp(-13.0*dt))
 	# Check the smoothed path too, so orbiting beside the arch can't cut through a post.
 	if dt > 0.0:
@@ -792,15 +818,24 @@ func _update_camera(dt: float) -> void:
 		if not wall.is_empty():
 			at = wall.position - pivot.direction_to(wall.position) * .15
 	camera.position = at
+	art.update_waterline(diver.global_position,camera.global_position)
+	if surfacing > 0 or _waves.playing:
+		_bubbles.volume_db = lerpf(-12,-40,surfacing)
+		_waves.volume_db = lerpf(-42,-18,surfacing)
+		if surfacing > 0 and not _waves.playing: _waves.play()
+		elif surfacing <= 0: _waves.stop()
 	if at.distance_squared_to(pivot) > .02:
 		# Keep the swimmer in the lower third and the next opening in sight.
 		camera.look_at(pivot, Vector3.UP)
 		camera.rotate_object_local(Vector3.RIGHT, .203)
 
 func return_to_shop() -> void:
-	if _changing:return
+	if not swim_controls_active():return
 	_changing=true
 	_reset_input()
+	finish_return()
+
+func finish_return() -> void:
 	var tree:=get_tree()
 	tree.set_meta("scuba_shop_return",true)
 	tree.set_meta("room_destination","dive_shop")

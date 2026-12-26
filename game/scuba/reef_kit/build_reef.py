@@ -68,6 +68,8 @@ class Mesh:
         self.face([p+i for i in range(n-1,-1,-1)],c)
         self.face([p+n+i for i in range(n)],c)
     def export(self,name):
+        if '--boat-only' in sys.argv and name not in ('reef-boarding','reef-bay','reef-shoals','reef-sand'):
+            return
         if '--bay-only' in sys.argv and name not in (
                 'reef-sand','reef-gardens','reef-bluewater','reef-caverns',
                 'reef-crystals','reef-bay','reef-shoals','reef-mailboat'):
@@ -140,6 +142,12 @@ for _ in range(80):
         p=(xx,floor(zz)-.042,zz-w); q=(xx,floor(zz)-.041,zz+w)
         if last:sand.polygon([last[0],last[1],q,p],tint)
         last=p,q
+# A shallow viewing angle from the surface can see past the old shore edge.
+# Continue the last strip of sand under the water beyond the swim boundary.
+for i,x in enumerate(xs[:-1]):
+    a=(len(zs)-1)*len(xs)+i
+    c=sand.c[(len(zs)-2)*(len(xs)-1)+i]
+    sand.face([a,sand.vertex((x,-6.455,108)),sand.vertex((xs[i+1],-6.455,108)),a+1],c)
 sand.export('reef-sand')
 
 reef=Mesh()
@@ -515,7 +523,7 @@ gems.export('reef-crystals')
 # Perimeter cliffs, outer gardens and a sheltered path west of the bay current.
 for side in [-1,1]:
     for z in range(-78,30,7):
-        terrace(bay,61*side,floor(z)-3,z,5.8,6.8,R.uniform(7,16),crag,7)
+        terrace(bay,61*side,floor(z)-3,z,5.8,6.8,min(R.uniform(7,16),-floor(z)+1.8),crag,7)
 for x in range(-57,58,8):
     terrace(bay,x,-32,-81,7.6,5.5,R.uniform(9,18),dark,8)
 beds=[(-6,-42,4),(-6,-50,7),(-3,-57,3),(22,-42,7),(25,-54,5),
@@ -528,6 +536,8 @@ for sign in (-1,1):
 for i,(x,z,h) in enumerate(beds):
     pal=[pink,berry,yellow,cool][i%4]
     y=floor(z)
+    # Leave room for the tallest sea fans under the new waterline.
+    h=min(h,-y-4.8)
     terrace(bay,x,y-2,z,4.6,3.7,h+2,dark if z<-20 else stone,8)
     for j in [-1,1]:
         fan(plants,x+j,y+h-.18,z,R.uniform(2.7,4.2),j*.62,pal)
@@ -584,3 +594,59 @@ for side in (-1,1):
     for sign in (-1,1):
         boat.stem((21.52+sign*.86,-19.43,z),(21.52,-20.1,z),.065,.065,'e94b40')
 boat.export('reef-mailboat')
+
+# Local to ReturnBoat in the shallows. The charter launch is displayed at 1.7x.
+# Its existing steel handrails end at y=-.36, z=-5.56. Extend them into the
+# water so swimmers can see and reach the ladder from below the surface.
+boarding=Mesh()
+steel='bbecf3'
+gold='ffbb22'
+navy='163355'
+cream='fff9df'
+red='ff442c'
+for side,rail in [(-1,-.544),(1,.034)]:
+    end=-.255+side*.54
+    boarding.stem((rail,-.31,-5.55),(end,-.83,-5.76),.058,.077,steel,8)
+    boarding.stem((end,-.83,-5.76),(end,-3.26,-6),.077,.077,steel,8)
+    boarding.stem((end,-2.99,-5.97),(end,-3.3,-6),.098,.098,gold,8)
+    boarding.stem((end,-.79,-5.76),(end,-1.19,-5.8),.095,.095,red,8)
+for i in range(7):
+    y=-.82-i*.38
+    z=-5.76-i*.038
+    boarding.box(-.255,y,z,1.09,.086,.19,gold if i%3==0 else cream)
+    for j in range(-2,3):
+        boarding.box(-.255+j*.134,y+.046,z,.07,.019,.144,navy)
+
+# Orange and white rescue ring, clipped to the aft platform.
+def hoop(m,origin,r,tube,count,colors,flat=False):
+    x,y,z=origin
+    def p(i):
+        a=TAU*i/count
+        return (x+r*math.cos(a),y if flat else y+r*math.sin(a),z+r*math.sin(a) if flat else z)
+    for i in range(count):
+        m.stem(p(i),p(i+1),tube,tube,colors[i%len(colors)],7)
+hoop(boarding,(1.21,.85,-5.08),.49,.135,24,[red,red,red,red,cream,cream])
+hoop(boarding,(1.21,.85,-5.08),.68,.027,24,['f6cb81'])
+boarding.stem((1.21,1.32,-5.08),(1.6,1.32,-4.1),.062,.062,navy,8)
+
+# A striped mooring buoy with a weighted line and diver-down pennant.
+bx,bz=-3.42,-5.13
+for bottom,top,r1,r2,color in [
+        (-1.63,-1.41,.15,.38,navy),(-1.41,-1.1,.38,.57,gold),
+        (-1.1,-.76,.57,.66,red),(-.76,-.47,.66,.66,cream),
+        (-.47,-.12,.66,.57,red),(-.12,.14,.57,.46,cream),
+        (.14,.41,.46,.26,red),(.41,.52,.26,.18,navy),(.5,2.18,.044,.044,steel)]:
+    boarding.stem((bx,bottom+.62,bz),(bx,top+.62,bz),r1,r2,color,16)
+boarding.stem((bx,-.96,bz),(bx,-1.56,bz),.039,.039,'eccc91',6)
+for i in range(3):
+    boarding.stem((bx,-1.54-1.68*i,bz),(bx,-3.22-1.68*i,bz),.039,.039,'eccc91',6)
+    boarding.stem((bx,-2.5-i*1.68,bz),(bx,-2.64-i*1.68,bz),.072,.072,red,8)
+def flag(n,line):
+    y=[0,.04+.19*n,.23+.19*n,1.03][line]
+    return (bx-n*.36,2.74-y-.05*n,bz+.11*math.sin(n*2))
+for i in range(4):
+    for j,c in enumerate([red,cream,red]):
+        boarding.polygon([flag(i,j),flag(i,j+1),flag(i+1,j+1),flag(i+1,j)],c)
+for r in [.71,1.04]:
+    hoop(boarding,(bx,0,bz),r,.028,22,['abfff6','e2fffb','70d9eb'],True)
+boarding.export('reef-boarding')

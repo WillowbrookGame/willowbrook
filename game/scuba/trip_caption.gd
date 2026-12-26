@@ -2,6 +2,7 @@ extends Control
 const UI = preload("res://game/scuba/dive_style.gd")
 var progress := 0.0
 var failed := false
+var homeward := false
 var factor := 1.0
 var _title := FontVariation.new()
 
@@ -28,6 +29,9 @@ func _draw() -> void:
 		PackedColorArray([Color(ink,0),Color(ink,0),ink,ink]))
 	var heading := "Trip interrupted" if failed else "Sunbeam Reef"
 	var tip := "The reef couldn't load. Try again." if failed else "Swim through gold rings to play a melody."
+	if homeward:
+		heading = "Back to the island"
+		tip = "Next stop  ·  Dive Shop"
 	var title_y := y - (46 if compact else 58)
 	var flag := Vector2(left,title_y - (51 if compact or narrow else 74))
 	draw_rect(Rect2(flag,Vector2(27,18)),Color("#ff5851"))

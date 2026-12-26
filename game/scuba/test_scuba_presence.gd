@@ -132,7 +132,11 @@ func _lan(args: PackedStringArray) -> void:
 		await create_timer(1.5).timeout
 		reef.rise.button_up.emit()
 		_check(reef.diver.position.y > -12.0,"Local guest rises without horizontal motion")
-		reef.return_to_shop()
+		reef.diver.position = reef.boarding.ladder.global_position
+		reef.boarding.offer()
+		_check(reef.boarding.visible,"Guest can board while the host dives")
+		reef.boarding.confirm()
+		reef.boarding.trip.request_skip()
 		await scene_changed
 		_check(session.zone!="reef" and session._ghosts.is_empty(),"Returning to shop clears old Reef binding")
 		await create_timer(.7).timeout

@@ -1,6 +1,8 @@
 extends Control
 
 signal cancelled
+signal arrived
+var homeward := false
 
 const REEF := "res://game/scuba/reef.tscn"
 const BOAT := preload("res://game/beach_art/charter_boats/island-reef-dive-boat.glb")
@@ -9,8 +11,11 @@ const SEA := preload("res://game/scuba/crossing.gdshader")
 const WASH := preload("res://game/scuba/dive_wash.gd")
 const CAPTION := preload("res://game/scuba/trip_caption.gd")
 const UI := preload("res://game/scuba/dive_style.gd")
+const AVATARS := preload("res://game/avatars/catalog.gd")
 const FIT := preload("res://game/hud_fit.gd")
 const HEADING := Vector3(.8,0,-.6)
+const RETURN_HEADING := Vector3(-.48,0,-.8772685)
+const RETURN_SECONDS := 4.0
 const DIP := .48
 const WAVES := preload("res://game/beach_audio/gentle_waves_stereo.wav")
 const MIN_VISIBLE := 5.0
@@ -40,7 +45,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var world := SubViewportContainer.new()
 	world.stretch=true
-	world.stretch_shrink=2
+	world.stretch_shrink=1 if homeward and get_viewport_rect().size.x<=1600 and not FIT.touch_available() else 2
 	world.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(world)
 	world.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -63,6 +68,7 @@ func _ready() -> void:
 	add_child(_waves)
 	_waves.play()
 	_caption = CAPTION.new()
+	_caption.homeward = homeward
 	add_child(_caption)
 	_back = Button.new()
 	_back.text = "Back to shop"
@@ -74,9 +80,10 @@ func _ready() -> void:
 	_retry.hide()
 	add_child(_retry)
 	_skip = Button.new()
-	_skip.text = "Dive now"
-	_skip.hide()
-	_skip.pressed.connect(func(): _skip_requested = true)
+	_skip.text = "Dock now" if homeward else "Dive now"
+	_skip.visible = homeward
+	_back.visible = not homeward
+	_skip.pressed.connect(request_skip)
 	add_child(_skip)
 	_wash = WASH.new()
 	add_child(_wash)
@@ -99,12 +106,13 @@ func _make_coast() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#edf7ff")
-	env.ambient_light_energy = .73
+	env.ambient_light_energy = .54 if homeward else .73
 	world.environment = env
 	_viewport.add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-46,32,0)
 	sun.light_color = Color("#fff0d2")
+	if homeward: sun.light_energy = .79
 	_viewport.add_child(sun)
 	var coast := ISLANDS.instantiate()
 	var palette := StandardMaterial3D.new()
@@ -120,7 +128,8 @@ func _make_coast() -> void:
 	water.position.y = -.17
 	_sea = ShaderMaterial.new()
 	_sea.shader = SEA
-	_sea.set_shader_parameter("heading",Vector2(HEADING.x, HEADING.z))
+	var course := RETURN_HEADING if homeward else HEADING
+	_sea.set_shader_parameter("heading",Vector2(course.x,course.z))
 	water.material_override = _sea
 	_viewport.add_child(water)
 
@@ -164,6 +173,19 @@ func _restart() -> void:
 	_waves.play()
 	_wait_for_draw()
 
+func add_passenger(character: Variant) -> void:
+	# With tanks stowed in the racks, the returning player rides on the aft deck.
+	var rider := AVATARS.instantiate_player(character)
+	rider.name = "Passenger"
+	rider.scale = Vector3.ONE*1.84
+	rider.position = Vector3(-.25,.445,-1.55)
+	rider.rotation.y = -.91
+	_boat.add_child(rider)
+	AVATARS.animator(rider).play("idle")
+
+func request_skip() -> void:
+	_skip_requested = true
+
 func _process(delta: float) -> void:
 	if _done or _failed or not _pose_received: return
 	if OS.has_feature("web"):
@@ -175,20 +197,26 @@ func _process(delta: float) -> void:
 	# Don't count an import spike or a hidden-tab gap as visible animation.
 	_visible_seconds+=minf(delta,.10)
 	_pose_boat(_visible_seconds)
-	_caption.progress = minf(_visible_seconds / MIN_VISIBLE, 1.0)
+	var duration := RETURN_SECONDS if homeward else MIN_VISIBLE
+	_caption.progress = minf(_visible_seconds / duration, 1.0)
 	_caption.queue_redraw()
-	if not _attempted and _visible_seconds>=LOAD_ON_FRAME:
+	if not homeward and not _attempted and _visible_seconds>=LOAD_ON_FRAME:
 		_attempted=true
 		call_deferred("_prepare_reef")
-	if _ready_scene == null: return
-	var elapsed := minf(_visible_seconds, (Time.get_ticks_msec()-_visible_since)*.001)
-	if _skip_requested or elapsed >= MIN_VISIBLE - DIP:
+	if not homeward and _ready_scene == null: return
+	var elapsed := _visible_seconds if homeward else minf(_visible_seconds, (Time.get_ticks_msec()-_visible_since)*.001)
+	if _skip_requested or elapsed >= duration - DIP:
 		_skip.hide()
 		_crossing = minf(_crossing + minf(delta,.1), DIP)
 		_wash.amount = _crossing / DIP
 		_waves.volume_db = -17.0 - 26.0 * _wash.amount
-	if _crossing < DIP or (not _skip_requested and elapsed < MIN_VISIBLE): return
+	if _crossing < DIP or (not _skip_requested and elapsed < duration): return
 	_done = true
+	if homeward:
+		_waves.stop()
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		arrived.emit()
+		return
 	var tree := get_tree()
 	var account := tree.root.get_node_or_null("WillowbrookBrowserSession")
 	if account != null and account.has_method("player_avatar_id"):
@@ -222,15 +250,18 @@ func _fail() -> void:
 	_retry.grab_focus()
 
 func _pose_boat(t: float) -> void:
-	var center := HEADING * (t * 5.8)
+	var course := RETURN_HEADING if homeward else HEADING
+	var center := course * (t * 5.8)
 	_boat.position = center + Vector3.UP * (-.434 + sin(t*3.1)*.095)
-	_boat.rotation = Vector3(sin(t*2.4)*.032,atan2(HEADING.x,HEADING.z),sin(t*1.8)*.044)
-	var stern := center - HEADING * 2.2
+	_boat.rotation = Vector3(sin(t*2.4)*.032,atan2(course.x,course.z),sin(t*1.8)*.044)
+	var stern := center - course * 2.2
 	_sea.set_shader_parameter("stern", Vector2(stern.x,stern.z))
 	var aspect := float(_viewport.size.x) / maxf(1.0,float(_viewport.size.y))
 	var narrow := clampf((1.22-aspect)/.7,0.0,1.0)
-	var arc := smoothstep(0.0, MIN_VISIBLE, t)
-	_camera.position = center + Vector3(-.7,3.4,9.3).lerp(Vector3(-5.9,2.68,7.8),arc) * (1.0+.52*narrow)
+	var arc := smoothstep(0.0, RETURN_SECONDS if homeward else MIN_VISIBLE, t)
+	var eye := Vector3(-.7,3.4,9.3).lerp(Vector3(-5.9,2.68,7.8),arc)
+	if homeward: eye = Vector3(6,3.1,7.6).lerp(Vector3(2.2,3.5,9.0),arc)
+	_camera.position = center + eye * (1.0+.52*narrow)
 	_camera.look_at(center + Vector3(-.50, .36 - .92*narrow, 0),Vector3.UP)
 
 

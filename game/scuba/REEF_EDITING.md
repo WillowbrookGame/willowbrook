@@ -23,6 +23,14 @@ godot --headless --path . --script res://game/scuba/test_scuba_mouse_look.gd
 godot --headless --path . --script res://game/scuba/test_scuba_controller.gd
 ```
 
+## Return boat
+
+Move or rotate `Activities/ReturnBoat` as one fixture. Keep its origin at sea level (Y = 0). The launch, striped buoy and ladder sway together. The solid steps and boarding marker stay fixed. Keep the approach from the first ring clear. The boat uses the same launch as the outward crossing. Rebuild its ladder, buoy and the low beds around the waterline with `blender -b -P game/scuba/reef_kit/build_reef.py -- --boat-only`.
+
+R shows the sonar bearing home. In the caverns, follow Exit to clear the shelf. Hold Space to surface, or Shift to dive again. By the stern ladder, E or controller X offers the ride. Use Enter or A to board, Esc or B to keep swimming. On touch, tap **Board boat** and choose either option. **Dock now** skips the return voyage. The Dive Shop shortcut still works anywhere.
+
+After importing, run `godot --headless --path . --script res://game/scuba/test_scuba_return_boat.gd --fixed-fps 60` to check the swim from the wreck, surfacing, boarding, canceling and the full crossing. Run `test_scuba_presence.gd` as a host and guest with the same arguments as the cargo test below to check that one diver can return while a friend stays at the reef.
+
 ## Wreck mail recovery
 
 See [the six-phase underwater world plan](UNDERWATER_WORLD.md) for the regions and milestones.

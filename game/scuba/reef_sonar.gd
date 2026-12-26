@@ -1,5 +1,5 @@
 extends Control
-## Two optional, camera-relative bearings. No timers or saved progress.
+## Camera-relative bearings for the return boat, rings and treasure.
 const UI = preload("res://game/scuba/dive_style.gd")
 var reef: Node3D
 var factor := 1.0
@@ -35,28 +35,47 @@ func _draw() -> void:
 				best = dist
 				nearest = item.node
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE*factor)
-	var ring_tag := Rect2()
+	var tags: Array[Rect2] = []
+	if not reef.boarding.in_reach():
+		var home := home_target(from)
+		var name := "Boat" if home.is_equal_approx(reef.boarding.ladder.global_position) else "Exit"
+		if home.y > from.y+1.5: name += " ↑"
+		elif home.y < from.y-1.5: name += " ↓"
+		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
 	if reef.rings.lead != null:
-		ring_tag = _mark(reef.rings.lead, "Ring", UI.GOLD, area, Rect2())
+		tags.append(_mark(reef.rings.lead.global_position,"Ring",UI.GOLD,area,tags))
 	if nearest != null:
-		_mark(nearest, "Treasure", Color("#a0fff1"), area, ring_tag)
+		_mark(nearest.global_position,"Treasure",Color("#a0fff1"),area,tags)
 
-func _mark(node: Node3D, title: String, tint: Color, area: Vector2, avoid: Rect2) -> Rect2:
+func home_target(from: Vector3) -> Vector3:
+	# In the tunnel, follow the postcard route out under the shelf before
+	# pointing up toward the boat. A straight ascent would hit the ceiling.
+	var trail: Array = reef.cargo.TRAIL
+	if from.z >= -64 and from.z < -20 and from.y < reef.art.floor_at(from)+10:
+		for i in range(2,trail.size()):
+			var next: Vector3 = trail[i]
+			if next.z < from.z+1.5: continue
+			if absf(next.x-from.x) < 9: return next
+			break
+	return reef.boarding.ladder.global_position
+
+func _mark(at: Vector3, title: String, tint: Color, area: Vector2, avoid: Array[Rect2]) -> Rect2:
 	var cam: Camera3D = reef.camera
 	var here: Vector3 = reef.diver.position
-	var at := node.global_position
 	var view := cam.to_local(at)
 	var target := cam.unproject_position(at) / factor if view.z < -.1 else Vector2(-area.x if view.x < 0 else area.x*2,area.y*.5)
-	var edge := area.x < 600
-	var low := Vector2(68 if edge else 165, 202 if edge else 150)
-	var high := Vector2(area.x - low.x, maxf(low.y + 40, area.y - (165 if edge else 94)))
+	var edge := area.x < 810
+	var low := Vector2(68 if edge else 126, 203 if edge else 178)
+	var high := Vector2(area.x - low.x, maxf(low.y + 70, area.y - (165 if edge else 94)))
 	var point := (target - Vector2(0,48)).clamp(low,high)
 	var tag := Rect2(point - Vector2(59,14),Vector2(118,28))
-	if tag.grow(3).intersects(avoid):
-		point.y = avoid.position.y - 20 if avoid.position.y > low.y + 20 else avoid.end.y + 20
-		tag.position.y = point.y - 14
+	for dy in [0,-35,35,-70,70]:
+		tag.position.y = clampf(point.y+dy,low.y,high.y)-14
+		if not avoid.any(func(other: Rect2): return tag.grow(3).intersects(other)):
+			break
+	point = tag.get_center()
 	var dir := point.direction_to(target)
-	var arrow := point + dir * (19.0 / maxf(absf(dir.y),absf(dir.x)*.29))
+	var arrow := point + dir * (19.0 / maxf(.001,maxf(absf(dir.y),absf(dir.x)*.29)))
 	draw_line(point,arrow,UI.INK,3.0,true)
 	var normal := dir.orthogonal()*5.5
 	draw_colored_polygon(PackedVector2Array([arrow-normal,arrow+normal,arrow+dir*9]),tint)

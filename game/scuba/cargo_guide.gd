@@ -49,6 +49,8 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 			bottom = top
 		var lift := 122.0 if not cargo.towing and reef.diver.position.distance_to(cue.point) < 7 else 64.0
 		point = (projected - Vector2(0,lift)).clamp(Vector2(left,top), Vector2(area.x-left,bottom))
+		if point.x > area.x-206:
+			point.y = minf(point.y,reef.rise.position.y/s-32)
 		if point.x < 325 and point.y < 194 and area.x>760: point.y = 194
 		if friend:
 			if area.x >= 760:

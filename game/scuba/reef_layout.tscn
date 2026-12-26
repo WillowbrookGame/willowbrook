@@ -12,6 +12,14 @@
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-bay.glb" id="29_bay"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-shoals.glb" id="30_shoal"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-mailboat.glb" id="31_boat"]
+[ext_resource type="PackedScene" path="res://game/beach_art/charter_boats/island-reef-dive-boat.glb" id="32_launch"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-boarding.glb" id="33_boarding"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Launch"]
+size = Vector3(3.64, 1.12, 7.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Ladder"]
+size = Vector3(1.2, 3.15, 0.3)
 
 [sub_resource type="Environment" id="Environment_frq3c"]
 background_mode = 1
@@ -127,6 +135,31 @@ transform = Transform3D(0.8472551, 0, 0.5311862, 0, 1, 0, -0.5311862, 0, 0.84725
 shape = SubResource("BoxShape3D_yyxm7")
 
 [node name="Activities" type="Node3D" parent="."]
+
+[node name="ReturnBoat" type="Node3D" parent="Activities"]
+position = Vector3(-6.8, 0, 22.4)
+rotation = Vector3(0, -0.56, 0)
+
+[node name="Afloat" type="Node3D" parent="Activities/ReturnBoat"]
+
+[node name="Launch" parent="Activities/ReturnBoat/Afloat" instance=ExtResource("32_launch")]
+position = Vector3(0, -0.5, 0)
+scale = Vector3(1.7, 1.7, 1.7)
+
+[node name="BoardingKit" parent="Activities/ReturnBoat/Afloat" instance=ExtResource("33_boarding")]
+
+[node name="Solid" type="StaticBody3D" parent="Activities/ReturnBoat"]
+
+[node name="Hull" type="CollisionShape3D" parent="Activities/ReturnBoat/Solid"]
+position = Vector3(0, 0.1, -0.9)
+shape = SubResource("BoxShape3D_Launch")
+
+[node name="Steps" type="CollisionShape3D" parent="Activities/ReturnBoat/Solid"]
+position = Vector3(-0.255, -1.7, -5.85)
+shape = SubResource("BoxShape3D_Ladder")
+
+[node name="Ladder" type="Marker3D" parent="Activities/ReturnBoat"]
+position = Vector3(-0.255, -2.45, -6.55)
 
 [node name="DiverSpawn" type="Marker3D" parent="Activities"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.25, 14.6)
