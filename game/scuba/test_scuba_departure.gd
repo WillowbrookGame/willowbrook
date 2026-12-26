@@ -23,6 +23,7 @@ func _run() -> void:
 	var trip: TRIP = shop.room._trip
 	var first: Node3D = trip._boat.get_node("Passenger")
 	_check(first.get_meta("avatar_id")==shop.arena_avatar.get_meta("avatar_id"),"Passenger must match the Dive Shop player")
+	_check(first.scene_file_path.ends_with("-dive.glb"),"The first crossing should start in a wetsuit")
 	_check(not trip._skip.visible, "Early skip while the reef is unavailable")
 	trip._back.pressed.emit()
 	await process_frame
@@ -33,8 +34,10 @@ func _run() -> void:
 	shop.room._start_trip()
 	trip = shop.room._trip
 	var rider: Node3D = trip._boat.get_node("Passenger")
-	_check(rider.get_meta("avatar_id")=="female-c" and rider.scene_file_path==shop.arena_avatar.scene_file_path,"New trip must use the newly selected character")
-	_check(rider.get_meta("style","-----")=="53331","Passenger should wear the shop outfit")
+	var suit := rider.scene_file_path
+	_check(rider.get_meta("avatar_id")=="female-c" and suit==shop.arena_avatar.scene_file_path.get_basename()+"-dive.glb","New trip must use the selected character's wetsuit")
+	_check(not rider.has_meta("style") and shop.arena_avatar.get_meta("style")=="53331","Suit should leave the shop outfit intact")
+	_check(TRIP.AVATARS.animator(rider).current_animation=="idle","Passenger should stand on deck")
 	trip._fail()
 	_check(trip._retry.visible and not trip._skip.visible, "Failure should allow retry")
 	trip._retry.pressed.emit()
@@ -56,8 +59,9 @@ func _run() -> void:
 	if current_scene == null: await scene_changed
 	_check(current_scene.scene_file_path == TRIP.REEF and not has_meta("scuba_arrival"), "Missing reef or stale transition")
 	_check(current_scene.avatar.get_meta("avatar_id")=="female-c" and not has_meta("scuba_avatar"),"Passenger should become the same diver")
+	_check(current_scene.avatar.scene_file_path==suit,"Keep the same wetsuit in the water")
 	unload_current_scene()
 	for i in 12: await physics_frame
 	if not failed:
-		print("PASS outbound passenger, outfit, cancel, retry, early dive and wetsuit handoff")
+		print("PASS outbound wetsuit, standing pose, shop outfit, cancel, retry and early dive")
 	quit(1 if failed else 0)

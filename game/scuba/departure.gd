@@ -23,7 +23,6 @@ const LOAD_ON_FRAME := .35
 
 var _boat: Node3D
 var _passenger_id := AVATARS.DEFAULT
-var _passenger_style := "-----"
 var _camera: Camera3D
 var _caption: CAPTION
 var _wash: WASH
@@ -179,17 +178,23 @@ func _restart() -> void:
 func set_passenger(model: Node3D) -> void:
 	# Snapshot the current character before the crossing enters the tree.
 	_passenger_id = model.get_meta("avatar_id",AVATARS.DEFAULT)
-	_passenger_style = model.get_meta("style","-----")
 
 func _add_passenger() -> void:
-	var rider := AVATARS.instantiate_player(_passenger_id,AVATARS.Activity.LAND,_passenger_style)
+	var rider := AVATARS.instantiate_player(_passenger_id,AVATARS.Activity.DIVE)
+	# The wetsuit shares the walking skeleton but ships without standing clips.
+	var walker := AVATARS.instantiate_player(_passenger_id)
+	var animator := AVATARS.animator(walker)
+	animator.owner = null
+	animator.reparent(rider)
+	walker.free()
 	rider.name = "Passenger"
 	rider.scale = Vector3.ONE*1.84
 	# The outbound camera looks across the tank rack from the other side.
 	rider.position = Vector3(-.25,.445,-1.55) if homeward else Vector3(.15,.445,-1.98)
 	rider.rotation.y = -.91 if homeward else -2.05
 	_boat.add_child(rider)
-	AVATARS.animator(rider).play("idle")
+	animator.play("idle")
+	animator.advance(0.0)
 
 func request_skip() -> void:
 	_skip_requested = true
