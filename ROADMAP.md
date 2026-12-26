@@ -16,7 +16,7 @@ This is the maintainers' shortlist, not a release schedule. Open a GitHub issue 
 
 ### Arcade games and adventures
 
-- [ ] **Snowbell Rally kart racing upgrades** — Expand [Snowbell Island’s existing races](game/snowbell/README.md) with branching shortcuts, stunt jumps, playful power-ups and cosmetic kart parts. Try a farm circuit where racers can launch off a barn roof or take the road past a moving train.
+- [x] **Snowbell Rally kart racing upgrades** — Race the four-track [Island Cup](game/snowbell/README.md) solo or with family. Take branching shortcuts, land sky spins, use playful power-ups and customize your kart in the garage. [PR #276](https://github.com/WillowbrookGame/willowbrook/pull/276)
 - [ ] **Wildwater Rapids** — Steer a raft down changing rivers in Firefly Woods. Rescue animals, choose calm channels or waterfall jumps, and let family members paddle the same raft together.
 - [ ] **Dino Island** — Fly to a fossil site, photograph dinosaurs, assemble a museum skeleton and escape a stampede by jeep. Explore hatching eggs and tending a shared sanctuary.
 - [ ] **Rooftop Rush** — Swing between buildings with a grappling hook. Chain wall runs, awning bounces and glass-roof slides to beat a rooftop time trial.
