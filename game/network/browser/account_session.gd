@@ -573,7 +573,7 @@ func _process(delta: float) -> void:
 		_garden_feedback("The garden didn't respond. Try again.")
 
 func _on_web_message(message: Dictionary) -> void:
-	if message.type=="rapids" and admitted and message.has("stars"):
+	if message.type in ["rapids","dino"] and admitted and message.has("stars"):
 		_set_star_balance(int(message.stars))
 	if message.type=="mailDash":
 		if admitted:
@@ -1304,7 +1304,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_star_badge.text = "Stars: %s" % _stars
 	hud.add_child(_star_badge)
 	_star_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE)
-	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","rapids","snowbell","balloon_climb","mail_dash",SKYHILL.ZONE] else -440.0
+	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","dino","rapids","snowbell","balloon_climb","mail_dash",SKYHILL.ZONE] else -440.0
 	_star_badge.offset_right = -14.0
 	_star_badge.offset_top = 48.0
 	_star_badge.offset_bottom = 72.0
@@ -1356,7 +1356,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	_panel.hide()
 	_create_gate(hud)
 	_sync_gate()
-	if _network_zone(zone) and zone not in ["dive_shop","reef","airfield","rapids","snowbell","balloon_climb",SKYHILL.ZONE]:
+	if _network_zone(zone) and zone not in ["dive_shop","reef","airfield","dino","rapids","snowbell","balloon_climb",SKYHILL.ZONE]:
 		_hunt_view = HUNT.new()
 		_bound.add_child(_hunt_view)
 		_hunt_view.setup(self,_bound,_player,hud,zone)

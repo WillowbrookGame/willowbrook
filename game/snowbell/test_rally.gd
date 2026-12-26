@@ -331,7 +331,9 @@ func _run() -> void:
 	var field := current_scene
 	field.player.position = field.get_node("Field/Plane").position + Vector3.BACK*3
 	_key(KEY_E)
-	_key(KEY_LEFT)
+	# The two guided island flights now share the third row.
+	_key(KEY_DOWN)
+	_key(KEY_DOWN)
 	_key(KEY_ENTER)
 	_check(field.flight.trip==4 and field.display.passed==0,"No license needed for island flight")
 	for i in 1500:

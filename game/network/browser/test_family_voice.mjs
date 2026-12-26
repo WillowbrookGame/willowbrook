@@ -106,6 +106,10 @@ try{
  a.send({type:'rapids',action:'solo',cmd:0});
  await a.take(m=>m.type==='rapids'&&m.action==='step');
  a.voice('keep');await a.answer('ok');
+ a.send({type:'move',zone:'dino',x:0,y:0,z:0,yaw:0});
+ a.send({type:'dino',action:'solo',cmd:0});
+ await a.take(m=>m.type==='dino'&&m.action==='step');
+ a.voice('keep');await a.answer('ok');
  b.voice('leave');await eventually(()=>kicked.some(k=>k.identity===tickets[1].sub));
  c.send({type:'logout'});await eventually(()=>kicked.some(k=>k.identity===tickets[2].sub));
  await state(true,{first_family:[names[0]],other_family:[names[2]]});

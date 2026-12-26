@@ -1,8 +1,8 @@
 extends Control
 ## Draw a single light 2D overlay for flight school and island trips.
 const Flight := preload("res://game/airfield/flight.gd")
-const NAMES := ["Beacon Bay","Blossom Mill","Frost Peak","Free flight","Snowbell Island"]
-const JOBS := ["A scarf for Skipper, the lighthouse keeper", "Seeds for the flower festival", "Mittens for a snowman", "Find all twelve sky stars","Fly to the island for a kart race!"]
+const NAMES := ["Beacon Bay","Blossom Mill","Frost Peak","Free flight","Snowbell Island","Dino Island"]
+const JOBS := ["A scarf for Skipper, the lighthouse keeper", "Seeds for the flower festival", "Mittens for a snowman", "Find all twelve sky stars","Fly to the island for a kart race!","Drive a jeep and rescue dinosaurs!"]
 const THANKS := ["Skipper loves the new scarf!", "Bumble can plant a rainbow!", "My very first mittens!"]
 const COURSES := ["1   Guided flight","2   You steer","3   Solo test","Free flight"]
 const LESSONS := ["Let go for help with turns and height","You turn • We help with height","Fly solo and return low for your license","Your wings • Your controls"]
@@ -75,7 +75,7 @@ func _draw() -> void:
 	var viewport := size/scale_hud
 	var ground := flight.phase == Flight.Phase.PARKED
 	var head := "Willowbrook Airfield"
-	var hint := "Air Mail or Snowbell kart racing"
+	var hint := "Air Mail • Snowbell • Dino Island"
 	if ground:
 		if letters == 5: hint = "Rainbow trails ready!"
 		elif letters > 0: hint = "Find the lost letters"
@@ -95,7 +95,7 @@ func _draw() -> void:
 				if flight.pos.y > Flight.LAND_HEIGHT:
 					hint = "Stick down to descend" if pad or touch else "Hold S to descend"
 		elif flight.trip != Flight.FREE and flight.cursor >= flight.rings.size():
-			hint = "Fly through the clouds" if flight.trip==Flight.RALLY else "Fly to the envelope"
+			hint = "Fly through the clouds" if flight.trip>=Flight.RALLY else "Fly to the envelope"
 		match flight.phase:
 			Flight.Phase.ROLL:
 				head = "Taking off!"
@@ -145,7 +145,7 @@ func _pointer(view: Vector2, p: Vector2) -> void:
 	if safe.has_point(p) and not behind:
 		if flight.trip == Flight.FREE or (not flight.delivered and flight.cursor < flight.rings.size()): return
 		draw_circle(p,21,INK)
-		if flight.delivered or flight.trip==Flight.RALLY:
+		if flight.delivered or flight.trip>=Flight.RALLY:
 			draw_line(p+Vector2(-7,-12),p+Vector2(-7,12),PAPER,3)
 			draw_colored_polygon(PackedVector2Array([p+Vector2(-5,-12),p+Vector2(14,-6),p+Vector2(-5,1)]),GOLD)
 		else:
@@ -194,17 +194,22 @@ func _draw_board() -> void:
 		elif i<passed: postmark = "Practice"
 		_label(postmark,Vector2(0,169),14,GOLD if i==selected else GREEN,HORIZONTAL_ALIGNMENT_CENTER,180)
 	draw_set_transform(origin,0,Vector2.ONE*s)
-	var race := Rect2(23,page.y-149,page.x-46,55)
+	var race := Rect2(23,page.y-149,(page.x-58)*.5,55)
 	tickets.append(Rect2(origin+race.position*s,race.size*s))
 	if selected==Flight.RALLY: _card(race.grow(5),GOLD,15)
 	_card(race,INK if selected==Flight.RALLY else GREEN)
 	for j in 3:
 		for k in 4:
 			_card(Rect2(42+k*9,race.position.y+14+j*9,9,9),PAPER if (j+k)%2 else INK,0)
-	_label("Snowbell Island  •  Kart rally",Vector2(88,race.position.y+35),19,PAPER)
-	_star(Vector2(page.x-52,race.position.y+27),15,GOLD)
+	_label("Snowbell Island",Vector2(87,race.position.y+34),14 if compact else 20,PAPER)
+	race.position.x += race.size.x+12
+	tickets.append(Rect2(origin+race.position*s,race.size*s))
+	if selected==Flight.DINO:_card(race.grow(5),GOLD,15)
+	_card(race,INK if selected==Flight.DINO else Color("ac4221"))
+	_star(race.position+Vector2(31,27),17,GOLD)
+	_label("Dino Island",race.position+Vector2(58,34),17 if compact else 20,PAPER)
 	var instruction: String = LESSONS[mini(selected,passed)]
-	if selected==Flight.RALLY: instruction = "Guided flight   •   No license needed"
+	if selected>=Flight.RALLY: instruction = "Guided flight   •   No license needed"
 	elif selected>passed: instruction = "Finish " + NAMES[passed] + " next"
 	elif passed == Flight.FREE: instruction = LESSONS[3]
 	_label(JOBS[selected],Vector2(0,page.y-65),16,INK,HORIZONTAL_ALIGNMENT_CENTER,page.x)

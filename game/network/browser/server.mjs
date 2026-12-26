@@ -60,6 +60,7 @@ import {createPaintballRewards} from './paintball_rewards_preview.mjs';
 import {createMakerBarn} from './maker_barn.mjs';
 import {createPlayground} from './playground_preview.mjs';
 import {createBankElevator} from './bank_elevator.mjs';
+import {createDino} from './dino.mjs';
 import {createRapids} from './rapids.mjs';
 import {createRally} from './snowbell.mjs';
 import {createClimbRace} from './balloon_climb.mjs';
@@ -77,8 +78,8 @@ const shellAssets=new Set([
 function publicShell(path){
  return shellAssets.has(path)||/^\/voice-sdk\/\d+\.\d+\.\d+\/livekit-client\.umd\.min\.js$/.test(path);
 }
-const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','museum','airfield','rapids','snowbell','skyhill','balloon_climb']);
-const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',museum:'At the Bug Museum',skatepark:'At the skate park',airfield:'At the airfield',snowbell:'On Snowbell Island',rapids:'At Wildwater Rapids',skyhill:'At Skyhill Park',balloon_climb:'On Balloon Climb',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
+const publicZones=new Set(['town','beach','arcade','bank','vet','salon','store','cafe','library','city_hall','dive_shop','reef','skatepark','woods','museum','airfield','dino','rapids','snowbell','skyhill','balloon_climb']);
+const place=z=>({town:'In town',beach:'At the beach',arcade:'At the arcade',reef:'At the reef',woods:'In Firefly Woods',museum:'At the Bug Museum',skatepark:'At the skate park',airfield:'At the airfield',snowbell:'On Snowbell Island',dino:'On Dino Island',rapids:'At Wildwater Rapids',skyhill:'At Skyhill Park',balloon_climb:'On Balloon Climb',neighborhood:'In the neighborhood',private:'In another activity'})[z]||'Indoors';
 const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m));};
 function sameCode(a,b){return typeof a==='string'&&/^[0-9a-f]{12}$/i.test(a)&&timingSafeEqual(Buffer.from(a.toUpperCase()),Buffer.from(b));}
 function cleanAlias(value){return (typeof value==='string'?value.slice(0,32).replace(/[^a-z0-9 _-]/gi,'').trim().slice(0,18):'')||'Player';}
@@ -301,6 +302,9 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const climbRace=createClimbRace();
  const mailDash=accounts?createMailDash(accounts):null;
  const balloonStars=accounts?createBalloonStars(accounts):null;
+ const dino=createDino({store:accounts,send,present:admitted,
+  describe:p=>({alias:p.profile.username,character:accounts?character(p.profile):'male-a',...(accounts?wearing(p.profile):{})})
+ });
  const rapids=createRapids({store:accounts,send,present:admitted,
   describe:p=>({alias:p.profile.username,character:accounts?character(p.profile):'male-a',...(accounts?wearing(p.profile):{})})
  });
@@ -335,7 +339,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const hockey=createUpstreamHockey({isAuthorized:admitted,send:(p,m)=>send(p.ws,m)});
  const clearArcade=p=>{hockey.leave(p);hoops.leave(p);hoopsScores.leave(p);};
  const clearVehicle=p=>{if(p.vehicleSeat)vehicleWorld?.release(p,true);};
- function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){voice.leave(p);clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});rapids.leave(p);mailDash?.leave(p);p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
+ function closeOrRefreshPlayer(id){for(const p of peers.values())if(p.profile?.id===id){if(!admitted(p)){voice.leave(p);clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,Date.now(),{revoke:true});matches?.disconnect(p,Date.now(),{revoke:true});dino.leave(p);rapids.leave(p);mailDash?.leave(p);p.profile=null;p.session=null;p.ws.close(1008,'Play session ended');}else chat.update(p);}}
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
   climbRace.advance(all,now);
@@ -423,7 +427,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   const p={ws,profile:null,zone:'private',x:0,y:0,z:0,yaw:0,moving:false,grounded:true,seen:Date.now(),updated:0,window:Date.now(),messages:0,alive:true,interiorBusiness:null,interiorHome:null,carId:null};peers.set(ws,p);
   ws.on('error',()=>{});
   ws.on('pong',()=>p.alive=true);
-  ws.on('close',()=>{rapids.leave(p);mailDash?.leave(p);camping.leave(p,Date.now());voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
+  ws.on('close',()=>{dino.leave(p);rapids.leave(p);mailDash?.leave(p);camping.leave(p,Date.now());voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
   ws.on('message',data=>{
    const now=Date.now();
    if(now-p.window>=1000){p.window=now;p.messages=0;}
@@ -469,7 +473,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
       }
       // One visible avatar per account. A stale tab must not stay visible after a reload.
       for(const previous of peers.values())if(previous!==p&&previous.profile?.id===result.profile.id){
-       voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); rapids.leave(previous);mailDash?.leave(previous);previous.profile=null;
+       voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); dino.leave(previous);rapids.leave(previous);mailDash?.leave(previous);previous.profile=null;
        send(previous.ws,{type:'denied',error:'This account joined from another window.'});
        previous.ws.close(1008,'Session replaced');
       }
@@ -496,7 +500,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(accounts&&m.type==='logout'){
     voice.leave(p);
     try{accounts.logout(p.session);}catch{send(ws,{type:'denied',error:'The local account store could not save the sign-out.'});}
-    clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,now,{revoke:true});matches?.disconnect(p,now,{revoke:true});rapids.leave(p);mailDash?.leave(p);p.profile=null;p.session=null;ws.close(1000,'Signed out');world();return;
+    clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,now,{revoke:true});matches?.disconnect(p,now,{revoke:true});dino.leave(p);rapids.leave(p);mailDash?.leave(p);p.profile=null;p.session=null;ws.close(1000,'Signed out');world();return;
    }
    if(matches?.active(p)&&!['paintballLobby','paintballMatch','chat','hideSeek'].includes(m.type))return;
    if(m.type==='hideSeek'&&hideSeek){
@@ -767,6 +771,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     send(ws,{type:'progress',action,ok:!error,...progress(p,now),...(error?{error}:{})});
     return;
    }
+   if(m.type==='dino'){dino.handle(p,m);return;}
    if(m.type==='rapids'){rapids.handle(p,m);return;}
    if(m.type==='rally'){
     rally.handle(p,m);
@@ -817,6 +822,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     camping.move(p,pose,now);
     bugs.approach(p,pose,now);
     if(p.zone==='woods'&&pose.zone!=='woods')wheel.leave(p);
+    if(p.zone==='dino'&&pose.zone!=='dino')dino.leave(p);
     if(p.zone==='rapids'&&pose.zone!=='rapids')rapids.leave(p);
     if(p.zone==='snowbell'&&pose.zone!=='snowbell')rally.leave(p);
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
@@ -855,7 +861,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   }
   world();
  },90);
- const rallyTick=setInterval(()=>{rally.tick(Date.now());rapids.tick();},50);
+ const rallyTick=setInterval(()=>{rally.tick(Date.now());rapids.tick();dino.tick();},50);
  const vehicleTick=vehicleWorld?setInterval(()=>vehicleWorld.tick(Date.now(),0.05),50):null;
  const voiceTick=voiceConfig&&accounts?setInterval(()=>voice.tick(peers.values()),1000):null;
  const heartbeat=setInterval(()=>{for(const p of peers.values()){if(!p.alive||!admitted(p)&&Date.now()-p.seen>7000){p.ws.terminate();continue;}p.alive=false;p.ws.ping();}},4000);

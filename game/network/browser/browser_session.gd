@@ -273,6 +273,11 @@ func woods_action(index: int) -> void:
 		_send_packet({"type":"woods","index":index})
 
 
+func dino_send(action: String,cmd:=0) -> void:
+	if not admitted or zone!="dino":return
+	if action in ["solo","join","book","care"]:_send_pose()
+	_send_packet({"type":"dino","action":action,"cmd":cmd})
+
 func river_send(action: String, cmd := 0) -> void:
 	if not admitted or zone!="rapids": return
 	if action in ["join","solo","card","mission","care"]: _send_pose()
@@ -285,6 +290,7 @@ func rally_send(action: String, cmd := 10) -> void:
 
 func _on_web_message(m: Dictionary) -> void:
 	match m.get("type"):
+		"dino": _dino_update(m)
 		"rapids": _river_update(m)
 		"rally": _rally_update(m)
 		"welcome":

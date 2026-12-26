@@ -316,14 +316,19 @@ for i in range(5):
     bevel(.58+i*.068,.0,.122*i-.198,1.18-.093*i,.094,.153,'235497' if i>2 else blue,.04)
 end('Feathers')
 library, scene = 'wildwater', 'Wildwater Rapids'
-if '--sanctuary' in sys.argv:
+if '--sanctuary' in sys.argv or '--dino' in sys.argv:
     # Keep the river and the optional sanctuary library independently exportable.
     library, scene = 'habitats', 'Wildwater Sanctuary'
     for obj in list(bpy.context.scene.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from habitats import build
+    if '--dino' in sys.argv:
+        library, scene, out = 'expedition', 'Dino Island', base/'game'/'dino'
+        sys.path.insert(0, str(base/'art'/'dino'))
+        from island import build
+    else:
+        from habitats import build
     build(end, face, box, bevel, globe, cone, ring, star, leaf)
 bpy.ops.export_scene.gltf(filepath=str(out/(library+'.glb')),export_format='GLB',export_yup=True,
     export_vertex_color='ACTIVE',export_all_vertex_colors=True)

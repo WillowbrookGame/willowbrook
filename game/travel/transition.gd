@@ -13,6 +13,7 @@ const ROUTES := {
 	"res://game/airfield/airfield.tscn":["plane","Airfield"],
 	"res://game/mail_dash/dash.tscn":["plane","Air Mail Dash"],
 	"res://game/rapids/lodge.tscn":["woods","Wildwater Rapids"],
+	"res://game/dino/island.tscn":["plane","Dino Island"],
 	"res://game/snowbell/island.tscn":["snowbell","Snowbell Island"],
 	"res://game/firefly/woods.tscn":["woods","Firefly Woods"],
 	"res://game/firefly/bugs/lobby.tscn":["museum","Bug Museum"],

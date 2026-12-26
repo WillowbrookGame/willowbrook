@@ -132,9 +132,10 @@ func _setup_zone(hud: CanvasLayer) -> void:
 	add_child(layer)
 	layer.add_child(display)
 	_fit_zone_hud(0,_touch_layout_scale)
-	if get_tree().has_meta("snowbell_return"):
-		get_tree().remove_meta("snowbell_return")
-		display.selected = Flight.RALLY
+	var returning := get_tree().has_meta("dino_return")
+	if returning or get_tree().has_meta("snowbell_return"):
+		get_tree().remove_meta("dino_return" if returning else "snowbell_return")
+		display.selected = Flight.DINO if returning else Flight.RALLY
 		_launch()
 		flight.pos = Flight.FINAL
 		flight.yaw = PI
@@ -233,12 +234,13 @@ func _board(open: bool) -> void:
 
 
 func _launch() -> void:
-	if display.selected > display.passed and display.selected != Flight.RALLY:
+	if display.selected > display.passed and display.selected < Flight.RALLY:
 		display.queue_redraw()
 		return
 	_board(false)
 	flight.begin(display.selected,_spots,display.passed)
 	if flight.trip==Flight.RALLY: TRAVEL.prepare("snowbell")
+	if flight.trip==Flight.DINO: TRAVEL.prepare("plane")
 	_landing_gift = false
 	_view_from_nose = false
 	_orbit = Vector2.ZERO
@@ -285,7 +287,7 @@ func _park() -> void:
 	if is_instance_valid(outdoor_pets): outdoor_pets.show()
 	_save_visit()
 	_update_camera()
-	if flight.trip == Flight.RALLY:
+	if flight.trip >= Flight.RALLY:
 		display.say("Welcome back to Willowbrook!")
 		return
 	if flight.delivered and flight.returned and flight.trip == display.passed:
@@ -373,6 +375,10 @@ func _physics_process(delta: float) -> void:
 	var last := flight.phase
 	var count := flight.hits.size()
 	flight.step(delta,stick.limit_length())
+	if flight.trip == Flight.DINO and flight.phase == Flight.Phase.DROP:
+		_save_visit()
+		_change_zone("res://game/dino/island.tscn")
+		return
 	if flight.trip == Flight.RALLY and flight.phase == Flight.Phase.DROP:
 		_save_visit()
 		get_tree().set_meta("snowbell_paint",_paint)
@@ -527,7 +533,7 @@ func _route_gamepad(event: InputEvent) -> void:
 
 
 func _choose(direction: int) -> void:
-	display.selected = posmod(display.selected+direction,5)
+	display.selected = posmod(display.selected+direction,Dispatch.NAMES.size())
 	fx.chime(display.selected)
 
 
@@ -573,7 +579,7 @@ func _consume_zone_input(event: InputEvent) -> bool:
 
 func _press_ticket(point: Vector2, pressed: bool, finger: int) -> void:
 	var choice := -1
-	if display.close.has_point(point): choice = 5
+	if display.close.has_point(point): choice = display.tickets.size()
 	for i in display.tickets.size():
 		if display.tickets[i].has_point(point): choice = i
 	if pressed and _board_finger == -1:
@@ -582,7 +588,7 @@ func _press_ticket(point: Vector2, pressed: bool, finger: int) -> void:
 	elif not pressed and finger == _board_finger:
 		_board_finger = -1
 		if choice<0 or choice!=_board_choice: return
-		if choice == 5:
+		if choice == display.tickets.size():
 			_board(false)
 		else:
 			display.selected = choice
