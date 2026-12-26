@@ -239,7 +239,14 @@ func _map(d: Race.Driver) -> void:
 		draw_circle(at,7 if row==d else 5,YELLOW if row==d else Kart.COLORS[row.slot])
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scaling)
 
-func _gift(d: Race.Driver,compact: bool) -> void:
+func _gift_rect(item_button: Rect2,compact: bool) -> Rect2:
+	# Leave the top center for family voice. Portrait has room below the map.
+	var card := Vector2(236,77)
+	if compact:
+		return Rect2(Vector2((view.x-card.x)*.5,198),card)
+	return Rect2(Vector2(item_button.end.x,item_button.position.y-12)-card,card)
+
+func _gift(d: Race.Driver,panel: Rect2) -> void:
 	var age := race.tick-d.gift_tick
 	# A short spray of wrapping paper follows the kart at any speed.
 	if age<36:
@@ -250,9 +257,9 @@ func _gift(d: Race.Driver,compact: bool) -> void:
 			var at := origin+ray*view.y*(.095+(.26+.07*(i%4))*t)+Vector2.DOWN*view.y*t*t*.21
 			var color: Color = [YELLOW,PINK,MINT,WHITE][i%4]
 			draw_line(at,at+ray.rotated(t*7+i)*13,Color(color,1-t*t),5)
-	var p := Vector2(view.x*.5-118,188 if compact else 22)
+	var p := panel.position
 	var remaining := d.gift_ticks()-age
-	_box(Rect2(p,Vector2(236,77)),INK,18)
+	_box(panel,INK,18)
 	var c := p+Vector2(34,33)
 	match d.item:
 		Race.DISCO:
@@ -354,6 +361,8 @@ func _race() -> void:
 		if d.slide:
 			_box(Rect2(at+Vector2(-64,10),Vector2(128*minf(1,d.drift/Race.DRIFT_READY),5)),MINT if ready else YELLOW,3)
 	var gas := "RT" if pad else "W"
+	var item_button := Rect2(view.x-171,y-109,159,55) if touch else Rect2(view.x-190,y-23,171,62)
+	var gift_panel := _gift_rect(item_button,compact)
 	var note := ""
 	if d.finish>0:
 		note = "Finished!   "+MEDALS[d.rank-1]
@@ -367,9 +376,10 @@ func _race() -> void:
 	elif t<.78:
 		_text("GO!",Vector2(0,view.y*.4),68,YELLOW,view.x,14)
 	elif d.item:
-		_gift(d,compact)
+		_gift(d,gift_panel)
 	elif d.showing_power and d.flash>0:
-		note = d.note
+		var px := 16 if font.get_string_size(d.note,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x>gift_panel.size.x else 18
+		_text(d.note,gift_panel.position+Vector2(0,47),px,YELLOW,gift_panel.size.x,7)
 	elif race.delivery.claimed_by<0 and race.delivery.m-d.meters>5 and race.delivery.m-d.meters<81:
 		note = "Catch the winged gift!" if track.id==0 else "Catch the winged cube!"
 	elif d.flash>0:
@@ -401,9 +411,9 @@ func _race() -> void:
 		var coast := club.auto_gas and t>=0 and "gas" not in fingers.values()
 		var pedal := "coast" if coast else "gas"
 		_button(pedal,Rect2(view.x-185,y-46,76,86),"Coast" if coast else "Gas",pedal in fingers.values(),19)
-		_button("item",Rect2(view.x-171,y-109,159,55),item,d.item>0,18)
+		_button("item",item_button,item,d.item>0,18)
 	else:
-		_button("item",Rect2(view.x-190,y-23,171,62),hint+item,d.item>0,20)
+		_button("item",item_button,hint+item,d.item>0,20)
 	_button("exit",Rect2(15,103,89,39),"B   Exit" if pad else "Exit",false,15)
 	_button("music",Rect2(112,103,101,39),"Music off" if muted else "Music on",false,15)
 	if quit_prompt:
