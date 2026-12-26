@@ -223,6 +223,50 @@ func gardens(w: Node,id: int) -> void:
 	w._command("menu")
 	check(w.reserve.glens[id].position==w.reserve.places[id],"Restore home location after visit")
 
+func mission_and_reconnect(w: Node) -> void:
+	w._command("home1")
+	w._command("mission")
+	var ui = w.display
+	var scale_before: float = ui.scale_ui
+	var meter := Rect2(14,14,217,72)
+	for screen in [Vector2(480,850),Vector2(845,410),Vector2(1130,780),Vector2(1280,720)]:
+		var layout := Vector2(438,760) if screen.x<screen.y else Vector2(762,490)
+		ui.scale_ui = minf(screen.x/layout.x,screen.y/layout.y)
+		ui.voice_area = Rect2((screen.x-334.)*.5,7,334,91)
+		var pause := Rect2(screen.x/ui.scale_ui-75,78,60,44)
+		for rect: Rect2 in [meter,pause]:
+			rect.position.y = ui._below_voice(rect)
+			check(not Rect2(rect.position*ui.scale_ui,rect.size*ui.scale_ui).intersects(ui.voice_area),"Clear family voice at "+str(screen))
+	ui.scale_ui = scale_before
+	ui.voice_area = Rect2()
+	check(ui._below_voice(meter)==14.,"No voice gap when voice is disabled")
+	var b: River.Boat = w.game.boats[0]
+	check(w.display._mission_hint(b)=="Left at 100 m","Direct mission to the correct fork")
+	b.next = 5
+	check(w.display._mission_hint(b)=="Missed","Wrong branch closes the target")
+	b.branch = -1
+	check(w.display._mission_hint(b)=="150 m","Show throw distance after the fork")
+	b.first_reach = 2
+	check(w.display._mission_hint(b)=="Rescued!","Confirm the throw before passing the float")
+	w._command("pause")
+	# Reconnection presents a modal and retires the old socket together.
+	w._active = true
+	w._requested = true
+	w.set_zone_modal(true)
+	w._physics_process(.05)
+	check(not w._requested and not w._active and w.display.mode=="menu" and not w.game,"A reconnect retires a paused boat and requests a fresh book")
+	w.set_zone_modal(false)
+	w._active = true
+	w._mode("waiting")
+	w.river_packet({"action":"step","frame":301,"inputs":[0]})
+	check(w.display.mode=="waiting","Late step cannot cancel a fresh launch")
+	w.river_packet({"action":"lobby","people":[w._local()],"slot":0,"mode":River.EXPEDITION})
+	check(w.display.mode=="lobby","New lobby arrives")
+	w.set_zone_modal(true)
+	w._physics_process(.05)
+	check(not w._active and w.display.mode=="menu","A disconnected lobby cannot stall the next join")
+	w.set_zone_modal(false)
+
 func _test() -> void:
 	var actual := [replay(0,4,true),replay(1,1,false),replay(2,2,true),replay(0,1,false)]
 	check(actual==EXPECTED,"Browser parity: "+str(actual))
@@ -289,6 +333,7 @@ func _test() -> void:
 	check(w.water.fleet.size()==4,"New Rally grid")
 	w._command("menu")
 	check(w.water.blocks.is_empty() and not w.water.visible,"Return to lodge")
+	mission_and_reconnect(w)
 	w.display.selected = River.EXPEDITION
 	w._begin([w._local(),w._local()],0,345,true,false)
 	var raft: Node = w.water.fleet[0]

@@ -297,6 +297,8 @@ func river_packet(p: Dictionary) -> void:
 			if p.action=="start":_begin(p.people,int(p.slot),int(p.seed),p.shared,p.cave,int(p.get("mission",-1)))
 			else:_mode("lobby")
 		"step":
+			# Frames already in transit when leaving belong to the old boat.
+			if display.mode!="run":return
 			if game==null or int(p.frame)!=game.tick+61 or p.inputs.size()!=game.crew:
 				_home("menu")
 				_tell("Lost the river signal. Try again.")
@@ -328,12 +330,20 @@ func _finish() -> void:
 	fx.celebrate(Reserve.DOCK+Vector3.UP)
 
 func _physics_process(dt: float) -> void:
-	if changing or zone_modal:return
+	if changing:return
+	# The reconnect gate opens as soon as the socket drops. The old room
+	# cannot resume, even if the crew is in the lobby or solo is paused.
+	if not session.admitted:
+		_requested = false
+		if _active:
+			_home("menu")
+			_tell("Connection lost. Try again.")
+	if zone_modal:return
 	if OS.has_feature("web") and session.admitted and not _requested and session.zone=="rapids":
 		_requested = true
 		session.river_send("card")
-	if _active and (not session.admitted or ((display.mode=="waiting" or
-			(display.mode=="run" and (not display.paused or display.shared))) and Time.get_ticks_msec()-_packet_at>8000)):
+	if _active and (display.mode=="waiting" or
+			(display.mode=="run" and (not display.paused or display.shared))) and Time.get_ticks_msec()-_packet_at>8000:
 		_home("menu")
 		_tell("Connection lost. Try again.")
 		return

@@ -33,6 +33,10 @@ var scale_ui := 1.
 var w := 0.
 var h := 0.
 var t := 0.
+var voice_area := Rect2()
+var voice_check := 0.
+var voice_view := Vector2.ZERO
+var panel_top := 0.
 var font := ThemeDB.fallback_font
 var style := StyleBoxFlat.new()
 
@@ -42,7 +46,23 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	t += dt
+	if OS.has_feature("web") and mode!="walk" and (size!=voice_view or t>=voice_check):
+		voice_view = size
+		voice_check = t+.25
+		voice_area = _voice_bounds()
 	queue_redraw()
+
+func _voice_bounds() -> Rect2:
+	# The roster can wrap or disappear while a run is in progress.
+	var doc := JavaScriptBridge.get_interface("document")
+	var panel: JavaScriptObject = doc.getElementById("family-voice")
+	var canvas: JavaScriptObject = doc.getElementById("canvas")
+	if not panel or panel.hidden or not canvas:return Rect2()
+	var frame: JavaScriptObject = canvas.getBoundingClientRect()
+	if frame.width<=0 or frame.height<=0:return Rect2()
+	var box: JavaScriptObject = panel.getBoundingClientRect()
+	var units := size/Vector2(frame.width,frame.height)
+	return Rect2(Vector2(box.left-frame.left,box.top-frame.top)*units,Vector2(box.width,box.height)*units)
 
 func hit(p: Vector2) -> String:
 	for key in boxes:
@@ -80,8 +100,15 @@ func _draw() -> void:
 	scale_ui = minf(size.x/762.,size.y/490.)
 	if size.x<size.y:scale_ui = minf(size.x/438.,size.y/760.)
 	if scale_ui<=0:return
+	# In short landscape windows the roster can cover the habitat arrows.
+	# Leave the full map available to the camera and fit only the menu.
+	var inset := 0.
+	if mode!="run" and size.x>=size.y and voice_area.has_area() and voice_area.position.x<374.*scale_ui:
+		inset = minf(voice_area.end.y+6.*scale_ui,size.y*.38)
+		scale_ui = minf(scale_ui,(size.y-inset)/428.)
 	w = size.x/scale_ui
 	h = size.y/scale_ui
+	panel_top = maxf((h-416.)*.5,inset/scale_ui)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scale_ui)
 	if mode=="run":
 		_race()
@@ -90,7 +117,7 @@ func _draw() -> void:
 		visit.draw(self)
 		return
 	var x := 24. if size.x>=size.y else w*.5-175.
-	var y := h*.5-202. if size.x>=size.y else h-438.
+	var y := panel_top if size.x>=size.y else h-438.
 	_box(Rect2(x-4,y+5,358,417),Color("09203e77"),26)
 	_box(Rect2(x,y,350,416),PANEL,22)
 	x += 18
@@ -164,6 +191,20 @@ func _draw() -> void:
 		_txt(message,w*.5-194,h-23,18,GOLD,388)
 
 
+func _mission_hint(b: River.Boat) -> String:
+	var target := River.marker(run.mission)
+	if b.first_reach&(1<<run.mission):return "Rescued!"
+	if b.next>target:return "Missed"
+	if target==6:
+		if b.next<=4:return "Left at 100 m"
+		if b.branch>=0:return "Missed"
+	return "%d m"%(target*25)
+
+func _below_voice(rect: Rect2) -> float:
+	if not voice_area.has_area():return rect.position.y
+	var bar := Rect2(voice_area.position/scale_ui,voice_area.size/scale_ui).grow(6)
+	return bar.end.y if bar.intersects(rect) else rect.position.y
+
 func _race() -> void:
 	var b := run.boats[me]
 	var wide := w>610
@@ -171,11 +212,12 @@ func _race() -> void:
 	var idx := int(b.s/30000)%6 if not b.finish or selected==1 else 5
 	if selected==2:info += "   %d/4"%(run.order().find(b)+1)
 	if selected==1:info += "    "+"♥".repeat(b.hull)
-	_box(Rect2(14,14,217,72),PANEL)
-	_txt(River.REGIONS[idx],26,43,22,MINT)
-	_txt(info,26,69,16,WHITE,192)
+	var top := _below_voice(Rect2(14,14,217,72))
+	_box(Rect2(14,top,217,72),PANEL)
+	_txt(River.REGIONS[idx],26,top+29,22,MINT)
+	_txt(info,26,top+55,16,WHITE,192)
 	if selected!=1:
-		_box(Rect2(18,81,209*minf(1,b.s/180000.),5),GOLD,3)
+		_box(Rect2(18,top+67,209*minf(1,b.s/180000.),5),GOLD,3)
 	if paused:
 		_box(Rect2(w*.5-176,h*.5-96,352,192),PANEL)
 		_txt("Crew still moving!" if shared else "River break",w*.5-150,h*.5-48,25,GOLD,300)
@@ -183,17 +225,13 @@ func _race() -> void:
 		options.append("pause")
 		_button("menu",w*.5-152,h*.5+33,304,"Leave without saving")
 		return
-	_button("pause",w-75,78,60,"II")
-	if run.mission>=0 and b.s<30000:
-		var target := River.marker(run.mission)
-		var found := bool(b.first_reach&(1<<run.mission))
-		var route := "Left fork" if target==6 else "%d m"%(target*25)
-		if b.next>target:route = "Rescued!" if found else "Missed"
-		var span := minf(308.,w-42.)
-		var top := 18. if w>830. else 92.
-		var left := (w-span)*.5 if w>830. else 14.
-		_box(Rect2(left,top,span,37),PANEL)
-		_txt("%s  •  %s"%[Wild.TITLES[run.mission],route],left+5,top+25,18,MINT if found else GOLD,span-10)
+	_button("pause",w-75,_below_voice(Rect2(w-75,78,60,44)),60,"II")
+	var mission_visible := run.mission>=0 and b.s<30000
+	if mission_visible:
+		# Keep the mission under the odometer, clear of the browser voice bar.
+		var hint := _mission_hint(b)
+		_box(Rect2(14,top+78,217,37),PANEL)
+		_txt("%s  •  %s"%[Wild.TITLES[run.mission],hint],19,top+103,17,MINT if b.first_reach&(1<<run.mission) else GOLD,207)
 	if b.finish:
 		_txt("Waiting for the fleet…" if not run.done else "Saving…",0,h*.35,27,GOLD,w,7)
 		return
@@ -215,8 +253,13 @@ func _race() -> void:
 	if b.gift:_button("use",right-126,line,115,("" if touch else keys[3]+"  ")+River.GIFTS[b.gift],GOLD,58,16)
 	var cue := ""
 	var tint := WHITE
+	var width := minf(348,w-181)
+	var x := (w-width)*.5
+	var y := maxf(123.,h*.22) if wide else 162.
+	if x<237.:y = maxf(y,top+(148. if mission_visible else 105.))
+	y = _below_voice(Rect2(x,y-26,width,38))+26.
 	if run.tick<=0:
-		_txt(str(1+int(-run.tick/20)) if run.tick> -60 else "3",0,h*.42,59,GOLD,w,9)
+		_txt(str(1+int(-run.tick/20)) if run.tick> -60 else "3",0,maxf(h*.42,y+76),59,GOLD,w,9)
 		cue = "Tap paddle 3 times to keep rescues"
 	elif ready:
 		cue = "Throw now!"
@@ -229,7 +272,5 @@ func _race() -> void:
 	elif run.tick<55:cue = "Steer with arrows   •   W to paddle" if not touch and not pad else "Paddle to speed up!"
 	elif run.contributions[seat]<3:cue = "Paddle or rescue %d more to save"%(3-run.contributions[seat])
 	if cue!="":
-		var width := minf(348,w-181)
-		var y := maxf(123,h*.22) if wide and (run.mission<0 or w>830.) else 162.
-		_box(Rect2((w-width)*.5,y-26,width,38),PANEL)
-		_txt(cue,(w-width)*.5+7,y,19,tint,width-14)
+		_box(Rect2(x,y-26,width,38),PANEL)
+		_txt(cue,x+7,y,19,tint,width-14)

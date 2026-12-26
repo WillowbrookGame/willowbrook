@@ -172,7 +172,7 @@ func animate(dt: float,cam: Camera3D) -> void:
 func draw(ui) -> void:
 	var tall: bool = ui.size.x<ui.size.y
 	var x: float = (ui.w-350.)*.5 if tall else 24.
-	var y: float = ui.h-428. if tall else (ui.h-416.)*.5
+	var y: float = ui.h-428. if tall else ui.panel_top
 	var found := bool(book.mask&(1<<id))
 	var bit := 1<<id
 	var crest := bool(book.crests&bit)

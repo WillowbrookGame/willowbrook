@@ -76,9 +76,22 @@ try{
     assert.equal(packet.shared,false);
     assert.equal(packet.mission,id);
     assert.equal((packet.seed%12+id%3*5)%12,id);
+    // Follow the actual hints in Willow Bend, including the optional
+    // rescue at the waterfall. Leave before finishing to forfeit the crest.
+    const run=new River(0,packet.seed,1,packet.cave),boat=run.boats[0];
+    const marker=2+4*(id%3);
+    while(boat.next<=marker&&run.tick<800){
+      let cmd=run.cpu(boat);
+      if(marker===6&&boat.next===4)cmd=(cmd&~3)|1;
+      if(marker===6&&boat.next===6&&Math.abs(boat.x)<260&&15000-boat.s<790)cmd|=8;
+      send(a,'drive',cmd);
+      sim.tick();
+      run.step(a.ws.last.inputs);
+    }
+    assert.ok(boat.firstReach&(1<<id),'Rescue mission '+id+' is playable');
     send(a,'leave');
   }
-  send(a,'card');assert.equal(a.ws.last.crests,0);
+  send(a,'card');assert.equal(a.ws.last.crests,0);assert.equal(a.ws.last.mask,0);
   send(a,'join',240);
   assert.equal(a.ws.last.people[0].kit,0,'Outfit requires rescued friends');
   send(b,'join',2);send(c,'join');send(d,'join');send(e,'join');
