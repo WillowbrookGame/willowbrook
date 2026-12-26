@@ -468,6 +468,7 @@ func _forget_local_world() -> void:
 	tree.change_scene_to_file(TOWN_SCENE)
 
 func _schedule_reconnect() -> void:
+	cargo_state = {}
 	_retire_current_web()
 	_auth.clear()
 	_join_sent = false

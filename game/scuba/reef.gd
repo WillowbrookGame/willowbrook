@@ -10,6 +10,9 @@ const DIVER=preload("res://game/scuba/diver.gd")
 const REEF_TREASURES=preload("res://game/scuba/reef_treasures.gd")
 const REEF_RINGS=preload("res://game/scuba/reef_rings.gd")
 const REEF_GEYSERS=preload("res://game/scuba/reef_geysers.gd")
+const CARGO = preload("res://game/scuba/reef_cargo.gd")
+const CARGO_GUIDE = preload("res://game/scuba/cargo_guide.gd")
+var cargo := CARGO.new()
 const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
 const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
 const FISHING=preload("res://game/fishing_game.gd")
@@ -174,6 +177,10 @@ func _button(title: String) -> Button:
 func _build_hud() -> void:
 	hud=CanvasLayer.new()
 	add_child(hud)
+	cargo.setup(self)
+	var guide := CARGO_GUIDE.new()
+	guide.cargo = cargo
+	hud.add_child(guide)
 	sonar = SONAR.new()
 	sonar.reef = self
 	hud.add_child(sonar)
@@ -283,6 +290,7 @@ func _layout(force_touch := false) -> void:
 	photo_button.fit(Rect2(12,row,84,44),s)
 	book_button.fit(Rect2(102,row,78,44),s)
 	sonar_button.fit(Rect2(186,row,86,44),s,sonar.enabled)
+	cargo.layout(s,row,touch_ui)
 	if touch_ui:
 		back.fit(Rect2(12,row+50,117,44),s)
 	else:
@@ -539,6 +547,7 @@ func _route_pad(event: InputEvent) -> void:
 		if event.pressed:
 			match event.button_index:
 				JOY_BUTTON_Y: _toggle_sonar()
+				JOY_BUTTON_B: cargo.interact()
 				JOY_BUTTON_RIGHT_SHOULDER: take_photo()
 				JOY_BUTTON_LEFT_SHOULDER: open_photo_book()
 	match action:
@@ -611,6 +620,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.physical_keycode==KEY_C or event.keycode==KEY_C:
 			_toggle_mouse_look()
 			get_viewport().set_input_as_handled()
+		elif event.physical_keycode==KEY_Q or event.keycode==KEY_Q:
+			cargo.interact()
+			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_R or event.keycode==KEY_R:
 			_toggle_sonar()
 			get_viewport().set_input_as_handled()
@@ -658,6 +670,7 @@ func _physics_process(delta: float) -> void:
 				photo_book.configure_tabs(empty_tabs)
 				if is_book_open():
 					close_photo_book()
+	cargo.update(delta, _changing or _network_modal or is_book_open())
 	if _changing or _network_modal or is_book_open():return
 	var kb := _directional_input()
 	kb += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
@@ -722,7 +735,10 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	var target := (Basis(Vector3.UP,_yaw)*local + Vector3.UP*vertical*.72).limit_length()*SPEED
 	# Help with depth only while steering through the highlighted hoop.
 	# A manual rise/dive or a vent always wins, even with a partial stick tilt.
-	if is_zero_approx(vertical) and is_zero_approx(lift) and rings.lead != null:
+	if cargo.towing:
+		target = cargo.tow_velocity(target,vertical,lift)
+		lift = 0.0
+	elif is_zero_approx(vertical) and is_zero_approx(lift) and rings.lead != null:
 		target = _trim_depth(target, rings.lead)
 	if swim_player!=null:
 		DIVER_VIEW.animate(swim_player,target.length_squared()>.15)
@@ -761,9 +777,9 @@ func _trim_depth(target: Vector3, hoop: Node3D) -> Vector3:
 func _update_camera(dt: float) -> void:
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
-	var pivot := diver.position + Vector3.UP * .36
-	var arm := Basis(Vector3.UP,_yaw) * Basis(Vector3.RIGHT,-_pitch) * Vector3.BACK
-	var destination := pivot + arm * (5.2 + narrow * 1.45)
+	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset()
+	var arm := Basis(Vector3.UP,_yaw) * Basis(Vector3.RIGHT,minf(1.12,-_pitch + .64*cargo.net_focus)) * Vector3.BACK
+	var destination := pivot + arm * (5.2 + narrow * 1.45 + 2.25*cargo.net_focus)
 	destination.y = clampf(destination.y, art.floor_at(destination) + .38, .1)
 	var at := destination if dt <= 0.0 else camera.position.lerp(destination, 1.0-exp(-13.0*dt))
 	# Check the smoothed path too, so orbiting beside the arch can't cut through a post.

@@ -64,6 +64,7 @@ func leave_session(message := "Playing offline") -> void:
 
 
 func _web_leave(message: String) -> void:
+	cargo_state = {}
 	_woods_complete = false
 	_retire_current_web()
 	admitted = false
@@ -273,6 +274,12 @@ func woods_action(index: int) -> void:
 		_send_packet({"type":"woods","index":index})
 
 
+func cargo_action(action: String, trip: int) -> void:
+	if admitted and zone == "reef":
+		_send_pose()
+		_send_packet({"type":"reefCargo","action":action,"round":trip})
+
+
 func rally_send(action: String, cmd := 10) -> void:
 	if not admitted or zone!="snowbell": return
 	if action=="join": _send_pose()
@@ -302,6 +309,8 @@ func _on_web_message(m: Dictionary) -> void:
 			_world_at = Time.get_ticks_msec()
 			_accept_weather(m.get("environment"))
 			_woods_complete = m.get("woodsComplete",false)
+			if zone == "reef" and m.get("zone") == zone:
+				cargo_state = m.get("reefCargo", {})
 			if zone=="balloon_climb" and m.get("zone")==zone and m.has("climbRace") and is_instance_valid(_bound) and _bound.has_method("sync_race"):
 				_bound.sync_race(m.climbRace)
 			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):

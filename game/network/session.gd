@@ -11,6 +11,9 @@ const DIVER_VIEW := preload("res://game/scuba/diver_presentation.gd")
 const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 var _bank_elevator := BANK_ELEVATOR.new()
 const HOCKEY = preload("res://game/network/hockey_match.gd")
+const REEF_CARGO = preload("res://game/scuba/cargo_round.gd")
+var _cargo := REEF_CARGO.new()
+var cargo_state: Dictionary = {}
 const PORT := 24861
 const MAX_GUESTS := 11
 const PERIOD := 0.09
@@ -136,6 +139,8 @@ func suspend_zone_for(host: Node3D) -> void:
 
 
 func suspend_zone() -> void:
+	if zone == "reef":
+		cargo_state = {}
 	if zone == "arcade":
 		hockey_leave()
 	zone = ""
@@ -216,6 +221,8 @@ func leave_session(message := "Playing offline") -> void:
 	_join_deadline = 0
 	_last_snapshot = 0
 	_entries.clear()
+	_cargo = REEF_CARGO.new()
+	cargo_state = {}
 	rally = RALLY.new(_send_rally)
 	hockey = HOCKEY.new()
 	_set_hockey({})
@@ -281,6 +288,7 @@ func _peer_connected(id: int) -> void:
 
 
 func _peer_lost(id: int) -> void:
+	_cargo.release(id)
 	rally.leave(id)
 	hockey.leave(id)
 	_entries.erase(id)
@@ -383,6 +391,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	if row.zone == "arcade" and candidate != "arcade":
 		hockey.leave(id)
+	if row.zone == "reef" and candidate != "reef":
+		_cargo.release(id)
 	if row.zone == "snowbell" and candidate != "snowbell":
 		rally.leave(id)
 	row.woodsPaddle = candidate == "woods" and details.get("woodsPaddle",false) == true
@@ -413,6 +423,30 @@ func _snapshot(visible: Array, online: Array) -> void:
 	if admitted and not hosting:
 		_last_snapshot = Time.get_ticks_msec()
 		_receive_local(visible, online)
+
+
+func cargo_action(action: String, trip: int) -> void:
+	if not admitted or zone != "reef": return
+	if hosting: _try_cargo(1, action, trip)
+	else: _request_cargo.rpc_id(1, action, trip)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_cargo(action: String, trip: int) -> void:
+	if hosting:
+		_try_cargo(multiplayer.get_remote_sender_id(), action, trip)
+
+
+func _try_cargo(id: int, action: String, trip: int) -> void:
+	var row: Dictionary = _entries.get(id,{})
+	if row.get("zone") == "reef" and Time.get_ticks_msec() - row.seen < 2500:
+		_cargo.request(id, row.position, action, trip)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _cargo_update(state: Dictionary) -> void:
+	if admitted and zone == "reef":
+		cargo_state = state
 
 
 func rally_send(action: String, cmd := 10) -> void:
@@ -534,6 +568,9 @@ func _share(now: int) -> void:
 				_bank_elevator_update(_bank_elevator.snapshot(viewer, now))
 			else:
 				_bank_elevator_update.rpc_id(viewer, _bank_elevator.snapshot(viewer, now))
+		if viewer_zone == "reef":
+			if viewer == 1: _cargo_update(_cargo.view(viewer))
+			else: _cargo_update.rpc_id(viewer, _cargo.view(viewer))
 		if viewer == 1:
 			_receive_local(visible, public_roster)
 		else:
@@ -554,6 +591,13 @@ func _process(delta: float) -> void:
 	if hosting:
 		hockey.advance(delta)
 		rally.advance(delta)
+		if _cargo.mode != "rest":
+			var swimmers := {}
+			for id: int in [_cargo.lead, _cargo.helper]:
+				var row: Dictionary = _entries.get(id,{})
+				if row.get("zone") == "reef" and now - row.seen < 2500:
+					swimmers[id] = row.position
+			_cargo.advance(delta, swimmers)
 	_elapsed += delta
 	if _elapsed >= PERIOD:
 		_elapsed = fmod(_elapsed, PERIOD)

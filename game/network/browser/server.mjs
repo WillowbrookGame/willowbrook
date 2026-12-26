@@ -62,6 +62,7 @@ import {createPlayground} from './playground_preview.mjs';
 import {createBankElevator} from './bank_elevator.mjs';
 import {createRally} from './snowbell.mjs';
 import {createClimbRace} from './balloon_climb.mjs';
+import {createReefCargo} from './reef_cargo.mjs';
 import {createMailDash} from './mail_dash.mjs';
 import {createBalloonStars} from './balloon_stars.mjs';
 
@@ -298,6 +299,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const playground=createPlayground({admitted});
  const bankElevator=createBankElevator();
  const climbRace=createClimbRace();
+ const reefCargo=createReefCargo();
  const mailDash=accounts?createMailDash(accounts):null;
  const balloonStars=accounts?createBalloonStars(accounts):null;
  const rally=createRally({
@@ -335,6 +337,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
   climbRace.advance(all,now);
+  reefCargo.advance(all,now);
   camping.tick(all,now);
   bugs.tick(all,now);
   homeVisits?.trim(now);
@@ -370,7 +373,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
-   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
+   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='reef'?{reefCargo:reefCargo.view(q)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{
@@ -519,6 +522,10 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    }
    if(m.type==='climbRace'){
     if(p.zone==='balloon_climb')climbRace.request(p,m.action,now);
+    return;
+   }
+   if(m.type==='reefCargo'){
+    reefCargo.request(p,m.action,m.round,now);
     return;
    }
    if(m.type==='homeVisit'&&homeVisits){
@@ -812,6 +819,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     camping.move(p,pose,now);
     bugs.approach(p,pose,now);
     if(p.zone==='woods'&&pose.zone!=='woods')wheel.leave(p);
+    if(p.zone==='reef'&&pose.zone!=='reef')reefCargo.release(p);
     if(p.zone==='snowbell'&&pose.zone!=='snowbell')rally.leave(p);
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
     trackHideDoor(p,pose,now);

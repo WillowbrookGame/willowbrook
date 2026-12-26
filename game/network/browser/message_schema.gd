@@ -414,6 +414,14 @@ static func _yard(v: Variant) -> bool:
 static func _yard_public(v: Variant) -> bool:
 	return _rows(v,6,func(r): return _yard_flags(r) and _whole(r.get("plot"),0,5))
 
+static func _reef_cargo(v: Variant) -> bool:
+	if not v is Dictionary or v.get("mode") not in ["rest","tow","drift","delivered"]: return false
+	for key in ["viewer","lead","helper","round"]:
+		if not _whole(v.get(key),1 if key in ["viewer","round"] else 0,2147483647): return false
+	if (v.mode == "tow") != (v.lead > 0) or (v.helper and (not v.lead or v.helper == v.lead)): return false
+	return _num(v.get("x"),4.4,16.6) and _num(v.get("y"),-16.7,-4.4) and _num(v.get("z"),-24.7,-14.9)
+
+
 static func _reef_photo_ids(v: Variant) -> bool:
 	return _rows(v, REEF_PHOTO_IDS.size(), func(id): return id is String and id in REEF_PHOTO_IDS) and v.all(func(id): return v.count(id) == 1)
 
@@ -598,6 +606,7 @@ static func valid(message: Variant) -> bool:
 		"paintballLobby": return _pb_lobby(m)
 		"paintballMatch": return _pb_match(m)
 		"world":
+			if m.has("reefCargo") and (m.get("zone") != "reef" or not _reef_cargo(m.reefCargo)): return false
 			if m.has("climbRace"):
 				var race: Variant = m.climbRace
 				if m.get("zone")!="balloon_climb" or not race is Dictionary or not race.get("joined") is bool: return false
