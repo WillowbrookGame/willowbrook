@@ -71,6 +71,18 @@ try {
   await new Promise(done=>setTimeout(done,120));
   c.command('join',55);
   assert.equal((await c.read(m=>m.action==='lobby'&&m.people.length===1)).track,0);
+  c.command('leave');
+  c.command('join',1024 + 32*80 + 16 + 4 + 2);
+  const cup=await c.read(m=>m.action==='lobby' && m.cup);
+  assert.equal(cup.track,2);
+  assert.equal(cup.level,2);
+  assert.equal(cup.people[0].kit,80);
+  a.command('join',1024);
+  await a.read(m=>m.action==='lobby' && m.cup && m.people.length===2);
+  c.command('start');
+  const family=await a.read(m=>m.action==='start' && m.cup);
+  assert.equal(family.level,2);
+  assert.equal(family.people[1].kit,0);
   console.log('PASS Snowbell account lobby, shared race frames, seat handoff and rematch');
 } finally {
   await server.close();

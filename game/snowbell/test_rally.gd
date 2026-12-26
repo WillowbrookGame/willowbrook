@@ -221,7 +221,67 @@ func _button(code: JoyButton) -> void:
 	event.pressed = false
 	root.push_input(event,true)
 
+func _test_cup() -> void:
+	var club := preload("res://game/snowbell/club.gd").new()
+	club.active = true
+	club.begin()
+	var sim := Race.new(Race.Course.new(),331,[{},{}])
+	var me := sim.grid[0]
+	sim.tick = 0
+	me.air = 1.24
+	me.jump = 1.24
+	sim.step([10|Race.DRIFT,10])
+	_check(me.stunt and me.stunts==0,"Trick requires an airborne press")
+	for n in 77: sim.step([10|Race.DRIFT,10])
+	_check(me.stunts==1 and me.boost>0 and not me.stunt,"One boost on landing")
+	me.finish = 43
+	sim.first_finish = sim.tick
+	sim.settle()
+	_check(not sim.done,"Another family driver is still racing")
+	for j in 5: sim.step([10|Race.USE,10])
+	_check(me.cheers==1,"One cheer per press across repeated frames")
+	sim.grid[1].finish = 45
+	for n in range(2,5): sim.grid[n].meters = sim.course.length_m*3-10
+	sim.settle()
+	_check(sim.done and sim.order.back().finish>0,"The CPU tail resolves immediately")
+	for n in 4:
+		var track := Race.Course.new(n)
+		var start: int = track.SPLIT[n]
+		_check(track.fork_frame(start,true)==track.frame(start) and track.fork_frame(start+96,true)==track.frame(start+96),"Split joins without a seam")
+		_check(track.fork_frame(start+48,true).origin.distance_to(track.frame(start+48).origin)>6,"Real lane separation")
+		sim = Race.new(track,9,[{}])
+		sim.tick = 120
+		me = sim.grid[0]
+		me.meters = start-.15
+		me.lane = 3.8
+		me.speed = 28
+		sim.step([10])
+		_check(me.express and me.shortcuts==1,"Right-hand shortcut")
+		me.lane = 1
+		sim.step([0])
+		_check(me.lane>=.97,"No crossing the divider")
+		me.drift_count = 3
+		me.shortcuts = 3
+		me.stunts = 1
+		me.best_lap = 22
+		for j in 5:
+			sim.grid[j].finish = 65+j
+			sim.grid[j].rank = j+1
+		club.score(sim,0)
+	_check(club.total==[40,28,20,12,4] and club.medals==[1,0,0],"Four rounds award one Cup")
+	_check(club.records==[22.0,22.0,22.0,22.0] and club.badges==15,"Best laps and cosmetic milestones")
+	for i in 4:
+		club.cycle(i)
+		club.cycle(i)
+	_check(club.kit==80,"All part selections fit into the lobby code")
+	var packets := []
+	var room := Lobby.new(func(_id,p):packets.append(p))
+	room.handle(7,{"zone":"snowbell","alias":"Guest"},"join",1024+32*80+16+4+3)
+	room.handle(7,{},"leave",10)
+	_check(packets[0].cup and packets[0].level==2 and packets[0].track==3 and packets[0].people[0].kit==80,"Native Cup selection")
+
 func _run() -> void:
+	_test_cup()
 	_test_grid()
 	_test_gifts()
 	_test_tricks()
@@ -316,6 +376,7 @@ func _run() -> void:
 	_button(JOY_BUTTON_DPAD_RIGHT)
 	_button(JOY_BUTTON_A)
 	_check(w.display.mode=="walk" and w.player.is_physics_processing() and w.art.terminal.visible and w.plane.visible,"Leave restores the airport and walking")
+	_test_series_scene(w)
 	w.player.held.up = true
 	for i in 270:
 		await physics_frame
@@ -333,3 +394,46 @@ func _run() -> void:
 	for i in 6: await process_frame
 	print("SNOWBELL_PASSED" if failures==0 else "SNOWBELL_FAILED")
 	quit(0 if failures==0 else 1)
+
+func _test_series_scene(w: Node) -> void:
+	w._garage()
+	w._command("garage")
+	w._command("wing")
+	_check(w.club.part(2)==1 and w.karts[0].wing.visible,"Wing preview in the workshop")
+	w._command("back")
+	w._command("practice")
+	_check(w.practice and w.race.grid.size()==1,"Practice lane has no rivals")
+	w.race.tick = 1500
+	w.race.grid[0].lap = 1
+	w.race.grid[0].last_split = 25
+	w._resolve()
+	_check(w.display.mode=="results" and w.club.round_id==0,"Practice cannot score Cup points")
+	w._garage()
+	w.club.active = true
+	w.club.begin()
+	w._start([w._local(),{"alias":"Friend"}],751,0,true)
+	var seen := []
+	for j in 4:
+		seen.append(w.course.id)
+		var sim: Race = w.race
+		sim.tick = 4810
+		sim.first_finish = sim.tick
+		sim.grid[0].finish = 80
+		if j==0:
+			w._present(.017)
+			_check(w.display.watching=="Friend","Finishers follow a human driver")
+		for n in range(1,5): sim.grid[n].finish = 80+n
+		sim._rank()
+		sim.done = true
+		w._resolve()
+		if j<3:
+			_check(w.display.mode=="interval" and w._live,"Lobby persists between Cup races")
+			# Resume on the exact frame, with a disconnect in the next heat.
+			w._interval = 1
+			w._pending = [[10,10],[10,-1],[10,-1],[10,-1],[10,-1],[10,-1]]
+			w._advance_frames()
+			_check(w.race.tick==-179 and w.race.grid[1].bot,"Pending controls survive a Cup transition")
+			w._pending.clear()
+	_check(w._podium and not w._live and w.club.round_id==4 and w.club.total[0]==40,"One championship podium")
+	_check(seen==[2,3,0,1],"Every course once, starting on the chosen course")
+	w._back()

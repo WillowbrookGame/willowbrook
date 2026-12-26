@@ -4,11 +4,11 @@ import {randomInt} from 'node:crypto';
 
 export function createRally({send, describe, present}) {
   let seats = [], frame = 0, racing = false, refresh = 0, lastSeed = 0;
-  let track = 0;
+  let track = 0, cup = false, level = 1;
   const reply = (peer, packet) => send(peer.ws, {type:'rally', ...packet});
   function publish(action) {
     const people = seats.map(s => s.driver);
-    seats.forEach(({peer}, slot) => reply(peer, {action, slot, people, seed:lastSeed, track}));
+    seats.forEach(({peer}, slot) => reply(peer, {action, slot, people, seed:lastSeed, track, cup, level}));
   }
   function leave(peer) {
     const seat = seats.find(s => s.peer === peer);
@@ -26,8 +26,15 @@ export function createRally({send, describe, present}) {
     const seat = seats.find(s => s.peer === peer);
     if (action === 'join' && !seat) {
       if (racing || seats.length >= 5) return reply(peer,{action:'busy'});
-      if (!seats.length) track = Number.isInteger(cmd) && cmd >= 0 && cmd < 4 ? cmd : 0;
-      seats.push({peer, driver:describe(peer), cmd:10, use:false});
+      // Match lobby.gd. The first driver chooses the series and difficulty.
+      const packed = Number.isInteger(cmd) && cmd >= 1024 && cmd < 1024 + 81 * 32 && (cmd & 24) !== 24;
+      if (!seats.length) {
+        track = packed || (Number.isInteger(cmd) && cmd >= 0 && cmd < 4) ? cmd & 3 : 0;
+        cup = packed && !!(cmd & 4);
+        level = packed ? (cmd >> 3) & 3 : 1;
+      }
+      const kit = packed ? (cmd - 1024) >> 5 : 0;
+      seats.push({peer, driver:{...describe(peer), kit}, cmd:10, use:false});
       publish('lobby');
     } else if (action === 'start' && seat && seat === seats[0] && !racing) {
       racing = true;
@@ -57,7 +64,7 @@ export function createRally({send, describe, present}) {
       return value;
     });
     for (const {peer} of seats) if (peer) reply(peer, {action:'step', frame, inputs});
-    if (++frame > 3600) { seats = []; racing = false; }
+    if (++frame > (cup ? 14400 : 3600)) { seats = []; racing = false; }
   }
   return {tick, handle, leave};
 }

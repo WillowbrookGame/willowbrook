@@ -1,4 +1,5 @@
 extends Node3D
+const Festival := preload("res://game/snowbell/festival.gd")
 const Paint := preload("res://game/snowbell/shapes.gd")
 const Catalog := preload("res://game/avatars/catalog.gd")
 const Car := preload("res://game/vehicles/car_visual.gd")
@@ -22,34 +23,19 @@ var notes: MeshInstance3D
 var magnet: MeshInstance3D
 var shadow: MeshInstance3D
 
-func build(slot: int, character := "", style := "-----", winter:=true) -> void:
+func build(slot: int, character := "", style := "-----", winter:=true, kit:=0) -> void:
 	add_child(body)
 	var m := Paint.new()
 	var c: Color = COLORS[slot]
-	m.box(Vector3(0,.29,0),Vector3(1.15,.25,1.68),Paint.INK)
-	m.box(Vector3(0,.43,0),Vector3(1.21,.29,1.68),c)
-	m.ball(Vector3(0,.51,-.65),Vector3(.69,.36,.57),c,14)
-	m.box(Vector3(0,.63,.38),Vector3(.79,.56,.26),RUBBER,Basis(Vector3.RIGHT,.18))
-	m.box(Vector3(0,.68,.67),Vector3(.94,.45,.53),c)
-	m.box(Vector3(0,.74,.95),Vector3(.65,.28,.12),Paint.INK)
-	for i in 3:
-		m.box(Vector3(0,.66+i*.078,1.02),Vector3(.46,.035,.04),Paint.GOLD)
-	for side: int in [-1,1]:
-		m.bar(Vector3(.43*side,.54,.6),Vector3(.58*side,1,.96),.085,Paint.INK)
-		m.box(Vector3(.76*side,1.01,.91),Vector3(.085,.23,.42),c)
-		m.box(Vector3(.57*side,.45,0),Vector3(.31,.42,.73),c)
-		m.box(Vector3(.57*side,.56,0),Vector3(.325,.08,.74),Paint.SNOW)
-		m.ball(Vector3(.36*side,.62,-1.03), Vector3(.155,.115,.082),Paint.GOLD)
-		m.box(Vector3(.17*side,.81,-.72),Vector3(.11,.045,.58),Paint.SNOW,Basis(Vector3.RIGHT,-.19))
-		var pipe := Vector3(.43*side,.43,.82)
-		m.cone(pipe,.3,.117,.169,Paint.INK,10,PIPE)
-		m.cone(pipe+Vector3.BACK*.25,.09,.181,.181,Paint.ICE,10,PIPE)
-		m.cone(pipe+Vector3.BACK*.34,.01,.127,.121,RUBBER,10,PIPE)
-		m.ball(Vector3(.37*side,.77,.93),Vector3(.11,.06,.047),Color("#ff7a37"))
-	m.box(Vector3(0,1,.89),Vector3(1.52,.09,.32),c,Basis(Vector3.RIGHT,-.13))
-	m.box(Vector3(0,1.025,1.05),Vector3(1.43,.063,.04),Paint.SNOW)
-	m.box(Vector3(0,.32,-1.16),Vector3(1.48,.135,.16),RUBBER)
-	m.box(Vector3(0,.36,-1.235),Vector3(1.29,.06,.04),Paint.GOLD)
+	var shell := kit%3
+	var hub := (kit/3)%3
+	var sail := (kit/9)%3
+	var trail := (kit/27)%3
+	Festival.put(body,["Comet","Rally","Aurora"][shell])
+	# Team trim stays readable from behind, even with identical bodies.
+	m.box(Vector3(0,1.041,1.132),Vector3(1.57,.09,.042),c)
+	for side in [-1,1]:
+		m.box(Vector3(side*.687,.462,.378),Vector3(.275,.12,.08),c)
 	m.hoop(Vector3(0,.91,-.35),.237,.049,RUBBER,12)
 	m.bar(Vector3(-.21,.91,-.35),Vector3(.21,.91,-.35),.06,Paint.INK)
 	m.put(body,"Roadster")
@@ -58,7 +44,11 @@ func build(slot: int, character := "", style := "-----", winter:=true) -> void:
 	for i in 12:
 		var basis := Basis(Vector3.RIGHT,i*TAU/12)
 		m.box(basis.y*.334,Vector3(.345,.02,.081),Color("#32364c"),basis)
-	m.cone(Vector3(.19,0,0),.023,.245,.244,Paint.SNOW,16,AXLE)
+	m.cone(Vector3(.19,0,0),.023,.245,.244,[Paint.SNOW,RUBBER,Paint.GOLD][hub],16,AXLE)
+	if hub:
+		for i in (5 if hub==1 else 8):
+			var spokes := Basis(Vector3.RIGHT,i*TAU/(5 if hub==1 else 8))
+			m.box(Vector3(.258,0,0)+spokes.y*.145,Vector3(.028,.229,.05),Paint.MINT if hub==1 else Paint.GOLD,spokes)
 	m.cone(Vector3(.214,0,0),.036,.183,.148,c,10,AXLE)
 	m.cone(Vector3(.252,0,0),.017,.08,.08,Paint.GOLD,6,AXLE)
 	var wheel := m.mesh()
@@ -66,14 +56,18 @@ func build(slot: int, character := "", style := "-----", winter:=true) -> void:
 		for x: float in [-.72,.72]:
 			var tire := MeshInstance3D.new()
 			tire.mesh = wheel
+			tire.basis = Basis(Vector3.UP,PI if x<0 else 0.0)
 			tire.position = Vector3(x,.34,z)
 			tire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			body.add_child(tire)
 			tires.append(tire)
 	m = Paint.new()
 	for side: int in [-1,1]:
-		m.cone(Vector3(.43*side,0,0),1.6,.138,0,Paint.MINT,7,PIPE)
+		m.cone(Vector3(.43*side,0,0),1.6,.138,0,[Paint.MINT,Paint.RED,Paint.GOLD][trail],7,PIPE)
 		m.cone(Vector3(.43*side,0,.04),.95,.15,0,Paint.SNOW,7,PIPE)
+		if trail:
+			for n in 4:
+				m.bar(Vector3(side*.43,.075,0),Vector3(side*(.58+n*.06),.092*n-.16,1.2+n*.39),.051,Paint.GOLD if (n+trail)%2 else Paint.RED)
 	exhaust = m.put(body,"Jets")
 	exhaust.position = Vector3(0,.43,1.17)
 	exhaust.hide()
@@ -88,6 +82,11 @@ func build(slot: int, character := "", style := "-----", winter:=true) -> void:
 		m.tri(Vector3(0,2.39,-1.05), Vector3(side*2.42,1.9,.88),Vector3(side*.79,2.21,.65),c)
 		m.tri(Vector3(0,2.39,-1.05),Vector3(side*.79,2.21,.65),Vector3(0,2.39,.34),Paint.GOLD)
 		m.bar(Vector3(side*.54,.66,0),Vector3(side*1.64,2.01,.36),.04,Paint.INK)
+		if sail:
+			for j in 3:
+				var tip := Vector3(side*(3.3-j*.48),2.08,1.14+j*.47)
+				m.tri(Vector3(0,2.39,-1.05),tip,Vector3(side*(2.4-j*.48),2.06,.74+j*.38),[Paint.GOLD,Paint.MINT,Paint.RED][sail])
+				m.bar(tip,Vector3(side*.78,2.22,.62),.062,Paint.SNOW)
 	wing = m.put(body,"Kite")
 	wing.hide()
 	m = Paint.new()
@@ -173,7 +172,10 @@ func park() -> void:
 	for effect in [exhaust,shield,wing,sparks,ducks,bubbles,wave,notes,magnet]: effect.hide()
 	body.transform = Transform3D.IDENTITY
 	shadow.scale = Vector3(1,1,1.26)
-	pilot.rotation.z = 0
+	for i in tires.size():
+		tires[i].basis = Basis(Vector3.UP,PI if i%2==0 else 0.0)
+	pilot.rotation = Vector3(0,PI,0)
+	pilot.position.y = .6
 
 func pose(d: Race.Driver, road: Transform3D, seconds: float, dt: float) -> void:
 	transform = road.translated_local(Vector3(d.lane,0,0))
@@ -183,6 +185,7 @@ func pose(d: Race.Driver, road: Transform3D, seconds: float, dt: float) -> void:
 	body.scale = Vector3.ONE*size
 	body.position.y = height+.012*sin(seconds*24)
 	body.rotation = Vector3(.11*sin(2*PI*d.jump/maxf(d.air,.01)), -d.side*.022-d.steer*(.34 if d.slide else .055)+sin(d.wobble*17)*minf(.65,d.wobble), -.066*d.steer)
+	if d.stunt: body.rotation.y += TAU*smoothstep(0,1,1.0-d.jump/d.stunt_time)
 	ducks.visible = d.finish==0 and d.wobble>0 and d.prank==Race.DUCKS
 	bubbles.visible = d.finish==0 and d.wobble>0 and d.prank==Race.GUM
 	wave.visible = not d.finish and d.wave>0
@@ -204,7 +207,9 @@ func pose(d: Race.Driver, road: Transform3D, seconds: float, dt: float) -> void:
 	if bubbles.visible:
 		bubbles.position.y = height
 		bubbles.scale.y = 1.12+.24*sin(24*seconds)
-	pilot.rotation.z = d.steer*.091
+	pilot.rotation.z = d.steer*(.18 if d.slide else .091)
+	pilot.rotation.y = PI-d.steer*.14
+	pilot.position.y = .60+.018*sin(seconds*15)+.065*absf(d.steer)
 	exhaust.visible = d.boost>0
 	exhaust.scale.z = .92+.23*sin(seconds*43)
 	sparks.visible = d.slide and d.drift>.12
