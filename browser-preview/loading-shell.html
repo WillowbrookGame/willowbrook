@@ -157,8 +157,12 @@ body {
 				</h1>
 				<img id="pippin" src="./welcome/pippin.webp" alt="" onerror="this.hidden=true">
 			</div>
-			<div id="loading-label" role="status" aria-live="polite">Loading Willowbrook</div>
-			<progress id="status-progress" aria-label="Game download progress"></progress>
+			<div id="loading-panel">
+				<div id="loading-label" role="status" aria-live="polite">Loading Willowbrook…</div>
+				<div id="loading-track">
+					<progress id="status-progress" max="100" aria-label="Loading Willowbrook"></progress>
+				</div>
+			</div>
 			<div id="status-notice" role="alert"></div>
 			<button type="button" id="status-retry" hidden>Try again</button>
 			<section id="signin-card" aria-labelledby="signin-title" hidden>
@@ -223,6 +227,8 @@ const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 (function () {
 	const statusOverlay = document.getElementById('status');
+	const loadingPanel = document.getElementById('loading-panel');
+	const loadingTrack = document.getElementById('loading-track');
 	const statusProgress = document.getElementById('status-progress');
 	const statusNotice = document.getElementById('status-notice');
 	const loadingLabel = document.getElementById('loading-label');
@@ -305,6 +311,27 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 	let queued = false;
 	let drawn = false;
 
+	// Keep one bar beside the current message, including during early sign-in.
+	function showProgress(label) {
+		loadingPanel.hidden = label !== loadingLabel;
+		loadingTrack.hidden = !label;
+		if (label && loadingTrack.previousElementSibling !== label) label.after(loadingTrack);
+	}
+	function updateDownload(current, total) {
+		const label = earlyForm ? feedback : loadingLabel;
+		let text = 'Loading Willowbrook…';
+		if (total > 0 && current > 0 && current < total) {
+			const percent = Math.floor(100 * current / total);
+			statusProgress.value = percent;
+			text = 'Downloading Willowbrook · ' + percent + '%';
+		} else {
+			// The first WebGL draw and Town snapshot have no byte count.
+			statusProgress.removeAttribute('value');
+			if (total > 0 && current >= total) text = 'Getting Town ready…';
+		}
+		if (label.textContent !== text) label.textContent = text;
+	}
+
 	// Keep credentials in the existing form only. Do not open a socket while
 	// the first render can still block the browser past the login timeout.
 	function queueLogin(value) {
@@ -318,6 +345,7 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 		if (!gameReady || !drawn || !earlyForm || !gateCallbacks || !gateOpen) return;
 		earlyForm = false;
 		feedback.textContent = '';
+		showProgress(null);
 		if (queued) {
 			queueLogin(false);
 			signInForm.requestSubmit(submitButton);
@@ -333,8 +361,10 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 		statusOverlay.classList.toggle('is-preparing', open && preparingTown);
 		statusOverlay.hidden = !open;
 		signInCard.hidden = !open || loading;
-		loadingLabel.hidden = !open || !loading;
 		if (loading) loadingLabel.textContent = preparingTown ? 'Getting Town ready…' : 'Returning to Willowbrook';
+		if (open && loading) showProgress(loadingLabel);
+		else if (open && (earlyForm || submitButton.disabled)) showProgress(feedback);
+		else showProgress(null);
 		if (open || document.getElementById("family-chat-box").hidden) canvas.inert = open;
 		familyChat.sync();
 		if (wasOpen && !open) {
@@ -536,8 +566,8 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 			initializing = false;
 			gameReady = true;
 			statusMode = mode;
-			loadingLabel.hidden = true;
-			statusProgress.style.display = 'none';
+			statusProgress.removeAttribute('value');
+			if (earlyForm) feedback.textContent = 'Getting Town ready…';
 			statusNotice.style.display = 'none';
 			retryButton.hidden = true;
 			showGate();
@@ -545,9 +575,8 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 			return;
 		}
 		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		showProgress(mode === 'progress' ? loadingLabel : null);
 		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		loadingLabel.hidden = mode === 'notice';
 		retryButton.hidden = mode !== 'notice';
 		if (mode === 'notice') retryButton.focus();
 		statusMode = mode;
@@ -635,23 +664,12 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 			statusOverlay.classList.add('is-signin');
 			signInCard.hidden = false;
 			canvas.inert = true;
-			loadingLabel.hidden = true;
-			statusProgress.style.display = 'none';
+			showProgress(feedback);
 			feedback.textContent = 'Loading Willowbrook…';
 		}
 		Promise.resolve(window.willowbrookCacheReady).then(() => engine.startGame({
 			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-					const percent = Math.min(100, Math.floor(100 * current / total));
-					const text = percent === 100 ? 'Getting Town ready…' : 'Downloading Willowbrook · ' + percent + '%';
-					if (loadingLabel.textContent !== text) loadingLabel.textContent = text;
-					if (earlyForm && feedback.textContent !== text) feedback.textContent = text;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
+				if (initializing) updateDownload(current, total);
 			},
 		})).then(() => {
 			setStatusMode('hidden');
