@@ -25,6 +25,12 @@ func _run() -> void:
 	var hint: Label = reef.hud.get_node("SwimHint")
 	_key(KEY_W, true)
 	_key(KEY_SHIFT, true)
+	_key(KEY_E, true)
+	_key(KEY_E, false)
+	if reef._changing or current_scene != reef or "E  Shop" in hint.text:
+		push_error("Pressing E while swimming must keep the dive active and the HUD must match")
+		quit(1)
+		return
 	reef._physics_process(1.0 / 60.0)
 	var moved_forward := Vector2(diver.velocity.x, diver.velocity.z).length() > 0.1
 	var descended := diver.velocity.y < -0.1
@@ -40,5 +46,5 @@ func _run() -> void:
 		push_error("Reef must advertise Shift, allow W+Shift to swim forward and down, and not bind Ctrl to dive")
 		quit(1)
 		return
-	print("PASS: W+Shift swims forward and down; Ctrl is not a dive key; hint matches binding")
+	print("PASS W+Shift swims forward and down, E keeps the dive active and the hint matches")
 	quit()

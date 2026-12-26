@@ -306,9 +306,9 @@ func _layout(force_touch := false) -> void:
 		if slim:
 			hint.text = "LS  Swim    RS  Look    A/RT  Up/down\nY  Sonar    RB  Photo    LB  Book    X  Shop"
 	else:
-		hint.text = "WASD  Swim    Space/Shift  Up/down    Right-click/C  Look    Esc  Cursor    R  Sonar    F  Photo    B  Book    E  Shop"
+		hint.text = "WASD  Swim    Space/Shift  Up/down    Right-click/C  Look    Esc  Cursor    R  Sonar    F  Photo    B  Book    Q  Cargo"
 		if narrow:
-			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    Esc  Cursor\nR  Sonar    F  Photo    B  Book    E  Shop"
+			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    Esc  Cursor\nR  Sonar    F  Photo    B  Book    Q  Cargo"
 		elif slim:
 			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    R  Sonar    F  Photo    B  Book"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -636,7 +636,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.physical_keycode==KEY_B or event.keycode==KEY_B:
 			open_photo_book()
 			get_viewport().set_input_as_handled()
-		elif event.keycode==KEY_E:return_to_shop()
 
 func _look(at: Vector2, gain: float) -> void:
 	_yaw=wrapf(_yaw-at.x*gain,-PI,PI)

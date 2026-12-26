@@ -41,13 +41,15 @@ Swim in either direction. Keep calm paths home around powerful currents. The ori
 1. **Cockpit mailbag.** Introduce the balloon, striped basket and currents on the familiar route. The first stamp sends the crew toward the detached wing.
 2. **Wing case.** Haul a heavy trunk along the sand into a bubble vent. Bubbles fill its lift bag. Steer uphill into the next net. A helper reduces drift. Keep the case recoverable if the rope breaks.
 3. **Lost map tube.** Follow scattered letters through the old boundary into Shipwreck Bay. Find the tube near a sunken mail boat, read the moving water and choose a lull or a sheltered route back to the net. The final stamp reveals a picture of the crystal arch.
-4. **Follow the postcard.** Swim from the bay through the illuminated cavern chambers and out below Bluewater Overhang. Both entrances stay open even without a postcard. Keep the boat exit available anywhere. Guide friends with temporary pings and depth cues.
+4. **Follow the postcard.** Swim from the bay through the illuminated cavern chambers and out below Bluewater Overhang. Both entrances stay open even without a postcard. Keep the Dive Shop button available anywhere. Guide friends with temporary pings and depth cues.
 5. **Test the loop.** Two divers meet at 28 m. Leave one at the wreck while the other swims both cave entrances. Check roof, seabed, camera and cargo clearance. Rejoin during a tow, see the same item and completed count, then finish and replay together. Deep poses must work on both transports without widening other zones.
 
 The host owns the active parcel, its lift state and each delivery. Changing divers or missing a catch never erases earlier stamps. Use a new request identifier for each parcel. Finish the trip before resetting. Keep the shared trip temporary and award no Stars in this prototype.
 
 ## 3 · Bring the reef to life
 
+- **Dive controls · implemented.** Pressing E while swimming or towing keeps the dive active. Use the Dive Shop button or controller X for an immediate return.
+- **Return boat · planned.** Swim back to the dive boat at the striped buoy in Sunbeam Shallows. Sonar can guide the diver home. Only within reach of the ladder, offer **Board** with E, controller or touch. Ask whether to return to the Dive Shop or keep swimming. Canceling keeps the tow attached. Boarding takes just that diver home and leaves friends in the water. Keep the Dive Shop button as a shortcut from anywhere.
 - Start with a turtle tugging at a line in Sunbeam Shallows. Follow the line, loosen the knots and escort it to a safe cove. A rescued turtle greets the player later.
 - In Coral Kingdom, herd a separated school by approaching from the side. Give a hermit crab a matching shell. Add a gentle shark patrol at the outer wreck and a whale crossing visible to everyone.
 - Give the Dive Master a rotating list of fish and landmark photos. Preserve old Photo Book IDs. Unlock aquarium inhabitants and salvage decorations at the shop, including for players without a home.

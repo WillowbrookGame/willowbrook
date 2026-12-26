@@ -44,10 +44,10 @@ func snap(title: String) -> void:
 	await RenderingServer.frame_post_draw
 	check(root.get_texture().get_image().save_png(shots.path_join(title+".png"))==OK,"Capture "+title)
 
-func tap_key() -> void:
+func tap_key(code: Key = KEY_Q) -> void:
 	for down in [true,false]:
 		var key := InputEventKey.new()
-		key.keycode = KEY_Q
+		key.keycode = code
 		key.pressed = down
 		root.push_input(key,true)
 
@@ -94,6 +94,8 @@ func _run() -> void:
 	reef._layout()
 	for frame in 12: await physics_frame
 	await snap("tow")
+	tap_key(KEY_E)
+	check(not reef._changing and cargo.towing,"E keeps the diver and tow in the reef")
 	tap_key()
 	for frame in 17: await physics_frame
 	check(cargo.state.mode=="drift" and "Catch" in cargo.button.text,"Release and intercept")
