@@ -32,8 +32,7 @@ export function createPreviewFlightGear(store){
    return denied('Unknown flight course.');
   const next=readLicense(m.progress,lessons[course]);
   if(!next)return denied('Invalid flight progress.');
-  // The courses are played locally, including offline. Accept only this
-  // account's monotonic course record: no gear, currency or rewards are granted.
+  // Sync accepts only advances for this account. Purchases are separate.
   const current=licenses(profile);
   const old=current[course];
   if(next.passed<old.passed||(next.passed===old.passed&&(!next.licensed||old.licensed)))return {};
@@ -63,10 +62,9 @@ export function createPreviewFlightGear(store){
   if(p.zone!=='store'||!p.grounded||![p.x,p.y,p.z,p.updated].every(Number.isFinite)||
    Math.abs(p.y)>1.25||now-p.updated>2500||p.updated>now||p.z<=-4.60||Math.hypot(p.x,p.z+5.05)>4.75)
    return denied('Speak to the shopkeeper at the General Store counter first.');
-  // Keep compatibility with an older cached client during upgrades.
-  // Current clients sync progress separately; prices and Stars stay server-owned.
+  // Older clients send license flags at checkout. Only confirmed account records count.
   const flight=licenses(profile);
-  if((!flight.skyhill.licensed&&!m.gliderLicensed)||(m.item==='jetpack'&&!flight.jetpack.licensed&&!m.jetpackLicensed))
+  if(!flight.skyhill.licensed||(m.item==='jetpack'&&!flight.jetpack.licensed))
    return denied(m.item==='jetpack'?'Earn your jetpack license first.':'Earn your hang-glider license first.');
   const name=m.item==='jetpack'?'Jetpack':'Hang Glider';
   if(snapshot(profile).includes(m.item))return {text:name+' is already in your backpack.'};

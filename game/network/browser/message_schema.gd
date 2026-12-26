@@ -481,7 +481,18 @@ static func _skate_progress(v: Variant) -> bool:
 	return _whole(p.get("parts"), 0, 7) and _whole(p.get("tricks"), 0, 511) and p.get("board") in ["", "maple_starter"]
 
 const ACTIVITY_SAVES := preload("res://game/network/browser/activity_saves.gd")
+static func _flight_licenses(value: Variant) -> bool:
+	const COURSES := {"skyhill":3, "jetpack":6}
+	if not value is Dictionary or value.size() != COURSES.size(): return false
+	for course: String in COURSES:
+		var record: Variant = value.get(course)
+		if not record is Dictionary or record.size() != 2 or not record.get("licensed") is bool: return false
+		if not _whole(record.get("passed"), 0, COURSES[course]): return false
+		if record.licensed and record.passed != COURSES[course]: return false
+	return true
+
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and v.has("flightLicenses") and not _flight_licenses(v.flightLicenses): return false
 	if v is Dictionary and v.has("activitySaves") and not ACTIVITY_SAVES.valid(v.activitySaves): return false
 	if v is Dictionary and (v.has("coralPrizes") or v.get("action")=="coralRescue"):
 		var c: Variant = v.get("coralPrizes")
@@ -711,6 +722,8 @@ static func valid(message: Variant) -> bool:
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
 			if m.get("action")=="activitySave":
 				return m.get("ok") is bool and m.get("retry") is bool and _text(m.get("requestId"),64) and m.requestId.length()>=8 and m.has("activitySaves") and _progress(m)
+			if m.get("action") == "flightLicense":
+				return m.get("ok") is bool and _text(m.get("text"),250) and m.has("flightLicenses") and _progress(m)
 			if m.get("action") == "flightGear":
 				return m.get("ok") is bool and _text(m.get("text"),250) and m.has("flightGear") and _progress(m)
 			if m.get("action") == "characterChange":

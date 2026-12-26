@@ -576,8 +576,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      return;
     }
     if(m.action==='flightLicense'){
-     if(now-(p.flightLicenseSyncAt??0)<250)return;
-     p.flightLicenseSyncAt=now;
+     // A final lesson and graduation can arrive together. Sync only writes advances.
      const result=flightGear.sync(p,m);
      send(ws,{type:'progress',action:'flightLicense',ok:!result.error,text:result.error??'',...progress(p,now)});
      return;

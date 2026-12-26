@@ -1,5 +1,5 @@
 extends RefCounted
-## Local course progress, mirrored to the signed-in account in the web game.
+## Signed-in browser courses use the account session. Native play uses local files.
 const LESSONS := ["Bullseye Landing", "Meadow Rings", "Ridge Rings"]
 const COMPLETE := 3
 var passed := 0
@@ -9,6 +9,7 @@ var _complete: int
 var _section: String
 var _account: Node
 var _scope: String
+var _account_only: bool
 
 static func player_scope(tree: SceneTree, use_browser_profile: bool) -> String:
 	var scope := "local"
@@ -21,8 +22,9 @@ static func player_scope(tree: SceneTree, use_browser_profile: bool) -> String:
 	return scope
 
 static func for_player(tree: SceneTree, browser_profile: bool, course := "skyhill", count := COMPLETE) -> RefCounted:
-	var scope := player_scope(tree, browser_profile)
-	var record := new(scope, "", course, count)
+	var online := browser_profile or OS.has_feature("web")
+	var scope := player_scope(tree, online)
+	var record := new(scope, "", course, count, online)
 	if scope != "local":
 		var account := tree.root.get_node_or_null("WillowbrookBrowserSession")
 		if account != null and account.has_method("account_flight_license"):
@@ -39,10 +41,13 @@ func _merge_account(saved: Dictionary) -> void:
 	passed = maxi(passed, count)
 	licensed = licensed or award
 
-func _init(scope: String, save_path := "", course := "skyhill", count := COMPLETE) -> void:
+func _init(scope: String, save_path := "", course := "skyhill", count := COMPLETE, account_only := false) -> void:
 	_scope = scope
 	_complete = count
 	_section = course
+	_account_only = account_only
+	if _account_only:
+		return
 	_path = save_path if not save_path.is_empty() else "user://%s-%s.cfg" % [course, scope.sha256_text()]
 	for path in [_path, _path + ".bak"]:
 		var cfg := ConfigFile.new()
@@ -67,6 +72,12 @@ func award_license() -> bool:
 	return not licensed and passed == _complete and _commit(passed, true)
 
 func _commit(count: int, award: bool) -> bool:
+	if _account_only or OS.has_feature("web"):
+		if not is_instance_valid(_account) or not _account.queue_flight_license(_scope, _section, count, award):
+			return false
+		passed = count
+		licensed = award
+		return true
 	var cfg := ConfigFile.new()
 	cfg.set_value(_section, "passed", count)
 	cfg.set_value(_section, "licensed", award)
@@ -87,6 +98,4 @@ func _commit(count: int, award: bool) -> bool:
 		return false
 	passed = count
 	licensed = award
-	if is_instance_valid(_account):
-		_account.queue_flight_license(_scope, _section, passed, licensed)
 	return true

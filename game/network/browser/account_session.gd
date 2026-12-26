@@ -137,7 +137,7 @@ func _sync_skate_progress(now: int) -> void:
 func _sync_activities(now: int) -> void:
 	if not admitted: return
 	activities.flush(self,now)
-	var waiting := not activities.pending.is_empty() or not _pending_skate.is_empty()
+	var waiting := not activities.pending.is_empty() or not _pending_skate.is_empty() or not _flight_sync.is_empty()
 	if not waiting: _saving_since = 0
 	elif _saving_since==0: _saving_since = now
 	var notice := ""
@@ -645,7 +645,9 @@ func _on_web_message(message: Dictionary) -> void:
 				_store_token("")
 				_web_leave("This server is not the account playtest.")
 				return
-			if _skate_account_id!=int(message.id): _pending_skate.clear()
+			if _skate_account_id != int(message.id):
+				_pending_skate.clear()
+				_flight_sync.clear()
 			_skate_account_id = int(message.id)
 			activities.begin(_skate_account_id,message.progress.get("activitySaves"))
 			air_mail_courses = 0
@@ -661,7 +663,6 @@ func _on_web_message(message: Dictionary) -> void:
 			_store_token(token)
 			skyhill_progress_scope = flight_profile_scope(message.get("id", ""))
 			_flight_licenses.clear()
-			_flight_sync.clear()
 			_flight_sync_at = 0
 			_flight_gear = []
 			_has_flight_shop = false
@@ -1147,40 +1148,57 @@ static func flight_profile_scope(id: Variant) -> String:
 	return id if id is String else ""
 
 func account_flight_license(course: String) -> Dictionary:
-	return _flight_licenses.get(course, {}).duplicate() if admitted else {}
+	if not admitted or not _flight_licenses.has(course): return {}
+	return _flight_sync.get(course, _flight_licenses[course]).duplicate()
 
 func _flight_advances(next: Dictionary, old: Dictionary) -> bool:
 	var a := int(next.get("passed", 0))
 	var b := int(old.get("passed", 0))
 	return a > b or (a == b and next.get("licensed", false) == true and old.get("licensed", false) != true)
 
-func queue_flight_license(scope: String, course: String, passed: int, licensed: bool) -> void:
-	if not admitted or skyhill_progress_scope.is_empty() or scope != "account:" + skyhill_progress_scope or not _flight_licenses.has(course):
-		return
+func queue_flight_license(scope: String, course: String, passed: int, licensed: bool) -> bool:
+	if not admitted or skyhill_progress_scope.is_empty() or scope != "account:" + skyhill_progress_scope:
+		return false
+	if not FLIGHT_COURSES.has(course) or not _flight_licenses.has(course):
+		return false
+	if passed < 0 or passed > FLIGHT_COURSES[course] or (licensed and passed != FLIGHT_COURSES[course]):
+		return false
 	var next := {"passed":passed,"licensed":licensed}
-	if _flight_advances(next, _flight_licenses[course]) and _flight_advances(next, _flight_sync.get(course, {})):
-		_flight_sync[course] = next
+	if not _flight_advances(next, account_flight_license(course)): return true
+	if course == "jetpack" and not account_flight_license("skyhill").get("licensed", false):
+		return false
+	_flight_sync[course] = next
+	_send_flight_license(course)
+	_flight_sync_at = Time.get_ticks_msec() + 1500
+	return true
 
 func _queue_saved_flight_licenses() -> void:
 	if not admitted or _flight_licenses.is_empty() or skyhill_progress_scope.is_empty():
 		return
 	var scope := "account:" + skyhill_progress_scope
 	for course: String in FLIGHT_COURSES:
+		if account_flight_license(course).get("licensed", false): continue
+		# Read old account-scoped files only during sign-in. Never write them on web.
 		var local := FLIGHT_PROGRESS.new(scope, "", course, FLIGHT_COURSES[course])
-		queue_flight_license(scope, course, local.passed, local.licensed)
+		if local.passed > 0:
+			queue_flight_license(scope, course, local.passed, local.licensed)
+
+func _receive_flight_licenses(snapshot: Dictionary) -> void:
+	_flight_licenses = snapshot.duplicate(true)
+	for course: String in _flight_sync.keys():
+		if not _flight_advances(_flight_sync[course], _flight_licenses.get(course, {})):
+			_flight_sync.erase(course)
+
+func _send_flight_license(course: String) -> void:
+	_send_packet({"type":"progress","action":"flightLicense","course":course,"progress":_flight_sync[course]})
 
 func _sync_flight_licenses(now: int) -> void:
 	if not admitted or _flight_sync.is_empty() or now < _flight_sync_at:
 		return
+	_flight_sync_at = now + 1500
+	# Retry in prerequisite order, including after a reconnect or a failed disk write.
 	for course: String in FLIGHT_COURSES:
-		if not _flight_sync.has(course):
-			continue
-		if not _flight_advances(_flight_sync[course], _flight_licenses.get(course, {})):
-			_flight_sync.erase(course)
-			continue
-		_flight_sync_at = now + 1500
-		_send_packet({"type":"progress","action":"flightLicense","course":course,"progress":_flight_sync[course]})
-		return
+		if _flight_sync.has(course): _send_flight_license(course)
 
 func flight_purchase_pending() -> bool:
 	return Time.get_ticks_msec() < _flight_purchase_until
@@ -1294,7 +1312,7 @@ func _update_progress(data: Dictionary) -> void:
 	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
 	if data.has("turtleStep"): turtle_step = int(data.turtleStep)
 	if data.get("flightLicenses") is Dictionary:
-		_flight_licenses = data.flightLicenses.duplicate(true)
+		_receive_flight_licenses(data.flightLicenses)
 	if data.has("airMail"): air_mail_courses = int(data.airMail)
 	if data.get("flightGear") is Array:
 		_has_flight_shop = true
