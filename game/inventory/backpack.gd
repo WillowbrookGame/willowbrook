@@ -25,20 +25,40 @@ static func for_world(tree: SceneTree, local: RefCounted = null) -> RefCounted:
 		if tree.has_meta("willowbrook_profile"): return tree.get_meta("willowbrook_profile")
 		return load("res://game/progression/profile.gd").new()
 	var account := tree.root.get_node_or_null("WillowbrookBrowserSession")
-	var scope := str(account.get("skyhill_progress_scope")) if account != null else ""
-	if scope.is_empty(): return null
-	var saved: RefCounted = load("res://game/progression/profile.gd").new("user://backpack-%s.cfg" % scope.sha256_text())
-	if not account.has_method("flight_shop_available") or not account.flight_shop_available(): return saved
-	var state: Dictionary = saved.snapshot()
-	var before: Dictionary = state.backpack.duplicate(true)
-	var online: Array = account.saved_flight_gear()
-	for id: String in GEAR:
-		if id in online: state.backpack.items[id] = 1
-		else: state.backpack.items.erase(id)
-	if state.backpack.selected in GEAR and not state.backpack.items.has(state.backpack.selected):
-		state.backpack.selected = ""
-	if before != state.backpack: saved.commit(state)
-	return saved
+	if account==null or not account.admitted: return null
+	return AccountBag.new(account)
+
+# Adapt only the backpack operations used by Town. Star debits and personal
+# gear always come from the existing store receipt.
+class AccountBag:
+	extends RefCounted
+	signal changed
+	var account: Node
+	var player: int
+
+	func _init(session: Node) -> void:
+		account = session
+		player = session.skate_profile_id()
+
+	func snapshot() -> Dictionary:
+		var contents := {"items":{},"selected":"","collected":[]}
+		var result := {"backpack":contents,"stars":0}
+		if not account.admitted or player!=account.skate_profile_id(): return result
+		var saved: Dictionary = account.activities.value("backpack",{})
+		contents.collected = saved.get("collected",[])
+		for id in contents.collected: contents.items[id] = SAMPLES[id].quantity
+		for id in account.saved_flight_gear():
+			if id in GEAR: contents.items[id] = 1
+		if contents.items.has(saved.get("selected","")): contents.selected = saved.selected
+		result.stars = account.saved_stars()
+		return result
+
+	func commit(next: Dictionary) -> bool:
+		if player!=account.skate_profile_id(): return false
+		var bag: Dictionary = next.backpack
+		if not account.activities.submit(account,"backpack",{"collected":bag.collected,"selected":bag.selected}): return false
+		changed.emit()
+		return true
 
 static func owns(tree: SceneTree, id: String) -> bool:
 	var saved := for_world(tree)

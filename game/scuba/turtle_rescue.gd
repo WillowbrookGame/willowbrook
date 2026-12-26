@@ -74,7 +74,7 @@ func setup(scene: Node3D, account: Node) -> void:
 		_account.turtle_reply.connect(_reply)
 		_restore(_account.turtle_step)
 	else:
-		_restore(reef._profile.snapshot().get("turtle_step",MEET))
+		_restore(reef._profile.snapshot().get("turtle_step",MEET) if reef._profile!=null else MEET)
 
 func _escorting() -> bool:
 	return step in [GARDEN,CURRENT,SHARK]
@@ -146,7 +146,7 @@ func near_rescue() -> bool:
 	return false
 
 func _action() -> String:
-	if not reef.swim_controls_active() or _pending>0 or reef.cargo.towing: return ""
+	if (_account==null and reef._profile==null) or not reef.swim_controls_active() or _pending>0 or reef.cargo.towing: return ""
 	if _account!=null and not _account.admitted: return ""
 	if _retry:
 		if step==END:
@@ -220,6 +220,9 @@ func _complete() -> void:
 		_pending = 5
 		if not _account.save_turtle_step(step): _failed()
 	else:
+		if reef._profile==null:
+			_failed()
+			return
 		var save: Dictionary = reef._profile.snapshot()
 		save.turtle_step = next
 		if reef._profile.commit(save): _set_step(next,true)

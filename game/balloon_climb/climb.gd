@@ -47,7 +47,6 @@ var rescue := -1
 var reward_spent := false
 var balloon: Node3D
 var resumed := false
-var save_key := ""
 var looking_back := false
 var racing := false
 var waiting := false
@@ -294,22 +293,20 @@ func _update_avatar() -> void:
 		_had_login = false
 
 func _load_flag() -> void:
-	var id: int = session.skate_profile_id()
-	if id<=0: return
-	save_key = "willowbrook.climb.v2.%d"%id
-	var saved = JavaScriptBridge.eval("(()=>{try{return Number(localStorage.getItem('%s'))||0}catch{return 0}})()"%save_key,true)
-	highest = Course.safe_leg(clampi(int(saved),0,50))
+	highest = Course.safe_leg(int(session.activities.value("climb",0)))
 	selected = highest
 
 func _save_flag(id: int) -> void:
 	var n := Course.leg(id)
 	if n<=highest: return
+	if OS.has_feature("web"):
+		if not session.activities.submit(session,"climb",n):
+			display.flash("Checkpoint not saved. Reconnect.",Course.WHITE,2.0)
+			return
+	else:
+		get_tree().set_meta("balloon_highest",n)
 	highest = n
 	selected = n
-	if not OS.has_feature("web"):
-		get_tree().set_meta("balloon_highest",n)
-	elif save_key!="":
-		JavaScriptBridge.eval("try{localStorage.setItem('%s','%d')}catch{}"%[save_key,n],true)
 
 func _continue() -> void:
 	if _blocked() or racing or highest<=0 or surface!=0: return

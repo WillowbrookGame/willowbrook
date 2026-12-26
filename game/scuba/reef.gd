@@ -381,6 +381,10 @@ func swim_controls_active() -> bool:
 func is_book_open() -> bool:
 	return photo_book!=null and photo_book.visible
 
+func _photo_save_available() -> bool:
+	if _photo_account!=null: return bool(_photo_account.get("admitted"))
+	return _profile!=null
+
 func use_photo_account(account: Node) -> void:
 	if _photo_account != null and _photo_account.has_signal("reef_photos_reply") and _photo_account.reef_photos_reply.is_connected(_on_reef_photos_reply):
 		_photo_account.reef_photos_reply.disconnect(_on_reef_photos_reply)
@@ -422,7 +426,7 @@ func _show_photo_banner(entry: Dictionary, is_new: bool, count: int, total: int)
 func open_photo_book() -> void:
 	if not swim_controls_active() or photo_book==null or not _photo_pending_id.is_empty():
 		return
-	if _photo_account != null and not bool(_photo_account.get("admitted")):
+	if not _photo_save_available():
 		if treasure_banner != null:
 			treasure_banner.text = "Sign in to view your saved Photo Book."
 			treasure_banner.add_theme_color_override("font_color", Color("#d8f3ff"))
@@ -464,7 +468,7 @@ func close_photo_book() -> void:
 func take_photo() -> Dictionary:
 	if _changing or _network_modal or is_book_open() or not _photo_pending_id.is_empty():
 		return {"ok":false}
-	if _photo_account != null and not bool(_photo_account.get("admitted")):
+	if not _photo_save_available():
 		if treasure_banner != null:
 			treasure_banner.text = "Sign in to save reef photos."
 			treasure_banner.add_theme_color_override("font_color", Color("#d8f3ff"))
@@ -716,7 +720,7 @@ func _physics_process(delta: float) -> void:
 		if _flash!=null:
 			_flash.color.a=(_flash_time/0.22)*0.42
 			if _flash_time<=0.0:_flash.hide()
-	if _photo_account != null and not bool(_photo_account.get("admitted")):
+	if not _photo_save_available():
 		if not _reef_photos.is_empty() or not _photo_pending_id.is_empty() or is_book_open():
 			_reef_photos.clear()
 			_photo_pending_id = ""

@@ -54,7 +54,7 @@ func setup(scene: Node3D, account: Node) -> void:
 	if _account!=null:
 		_account.coral_reply.connect(_reply)
 		_restore(_account.coral_rescues)
-	else: _restore(reef._profile.snapshot().get("coral_rescues",0))
+	else: _restore(reef._profile.snapshot().get("coral_rescues",0) if reef._profile!=null else 0)
 
 func _restore(saved: int) -> void:
 	flags = saved
@@ -68,7 +68,7 @@ func _restore(saved: int) -> void:
 func _prizes() -> Dictionary:
 	if _account!=null:
 		return _account.coral_prizes.duplicate(true) if not _account.coral_prizes.is_empty() else REWARD.EMPTY.duplicate(true)
-	return reef._profile.snapshot().coral_prizes
+	return reef._profile.snapshot().coral_prizes if reef._profile!=null else REWARD.EMPTY.duplicate(true)
 
 func layout(s: float, area: Vector2, touch: bool) -> void:
 	_touch = touch
@@ -81,7 +81,7 @@ func layout(s: float, area: Vector2, touch: bool) -> void:
 	award.fit(s,area)
 
 func _available() -> bool:
-	return reef.swim_controls_active() and not reef.cargo.towing and not reef.rescue.near_rescue() and (_account==null or _account.admitted)
+	return reef.swim_controls_active() and not reef.cargo.towing and not reef.rescue.near_rescue() and (reef._profile!=null if _account==null else _account.admitted)
 
 func busy() -> bool:
 	return school.active or _pending>=0 or _retry>=0
@@ -144,7 +144,7 @@ func _save(site: int, pickup := false) -> void:
 	if _account!=null:
 		if not _account.save_coral_rescue(site,_round_id,pickup): _reply(false)
 	else:
-		_reply(REWARD.save(reef._profile,site,_round_id,pickup))
+		_reply(reef._profile!=null and REWARD.save(reef._profile,site,_round_id,pickup))
 
 func _reply(ok: bool) -> void:
 	if _pending<0: return

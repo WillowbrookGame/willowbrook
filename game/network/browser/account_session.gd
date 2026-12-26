@@ -74,6 +74,10 @@ var _chat_available := false
 var _skate_account_id := 0
 var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
+var _pending_skate := {}
+var activities := preload("res://game/network/browser/activity_saves.gd").new()
+var _saving_since := 0
+var _save_notice := ""
 var air_mail_courses := 0
 var coral_rescues := 0
 var coral_prizes: Dictionary = {}
@@ -102,22 +106,46 @@ func complete_mail_course(route: int) -> void:
 	_send_packet({"type":"progress","action":"airMail","route":route})
 
 func skate_account_progress() -> Dictionary:
-	return _skate_account_progress if admitted else {}
+	if not admitted: return {}
+	return _skate_account_progress if _pending_skate.is_empty() else _pending_skate
 
-func queue_skate_progress() -> void:
-	if not _skate_account_progress.is_empty() and _skate_sync_at == 0:
-		_skate_sync_at = Time.get_ticks_msec() + 1
+func queue_skate_progress(next: Dictionary) -> bool:
+	if not admitted or _skate_account_progress.is_empty() or next.is_empty(): return false
+	var merged := SKATE_QUEST.merge_progress(skate_account_progress().progress,next)
+	if merged==SKATE_QUEST._clean(_skate_account_progress.progress): return true
+	_pending_skate = {"epoch":_skate_account_progress.epoch,"progress":merged}
+	_skate_sync_at = 0
+	_sync_skate_progress(Time.get_ticks_msec())
+	return true
+
+func _accept_skate(value: Variant) -> void:
+	_skate_account_progress = value.duplicate(true) if value is Dictionary else {}
+	if _pending_skate.is_empty(): return
+	if _skate_account_progress.get("epoch")!=_pending_skate.epoch:
+		_pending_skate.clear()
+		return
+	var remote := SKATE_QUEST._clean(_skate_account_progress.progress)
+	_pending_skate.progress = SKATE_QUEST.merge_progress(remote,_pending_skate.progress)
+	if _pending_skate.progress==remote: _pending_skate.clear()
 
 func _sync_skate_progress(now: int) -> void:
-	if not admitted or _skate_sync_at == 0 or now < _skate_sync_at:
-		return
-	var pending := SKATE_QUEST.browser_progress(self, _skate_account_progress)
-	if pending == SKATE_QUEST._clean(_skate_account_progress.progress):
-		_skate_sync_at = 0
-		return
-	_skate_sync_at = now + 1200
+	if not admitted or _pending_skate.is_empty() or now<_skate_sync_at: return
+	_skate_sync_at = now + 1500
 	_send_packet({"type":"progress","action":"skateQuest","operation":"sync",
-		"epoch":_skate_account_progress.epoch,"skate":pending})
+		"epoch":_pending_skate.epoch,"skate":_pending_skate.progress})
+
+func _sync_activities(now: int) -> void:
+	if not admitted: return
+	activities.flush(self,now)
+	var waiting := not activities.pending.is_empty() or not _pending_skate.is_empty()
+	if not waiting: _saving_since = 0
+	elif _saving_since==0: _saving_since = now
+	var notice := ""
+	if not activities.failed.is_empty(): notice = "Save failed"
+	elif waiting and now-_saving_since>1500: notice = "Saving…"
+	if notice!=_save_notice:
+		_save_notice = notice
+		_set_star_balance(_stars)
 
 func skate_profile_id() -> int:
 	return _skate_account_id if admitted else 0
@@ -381,6 +409,10 @@ func _web_leave(message: String) -> void:
 	if _family_voice != null:
 		_family_voice.setAvailable(false)
 	_skate_account_id = 0
+	activities.reset()
+	_pending_skate.clear()
+	_save_notice = ""
+	_saving_since = 0
 	air_mail_courses = 0
 	coral_prizes = {}
 	coral_rescues = 0
@@ -546,6 +578,7 @@ func _process(delta: float) -> void:
 		_town_entry_deadline = 0
 		_sync_gate()
 	_sync_skate_progress(now)
+	_sync_activities(now)
 	_sync_flight_licenses(now)
 	if not _house_paint_request.is_empty() and now >= _house_paint_until:
 		_house_paint_request = ""
@@ -612,7 +645,9 @@ func _on_web_message(message: Dictionary) -> void:
 				_store_token("")
 				_web_leave("This server is not the account playtest.")
 				return
+			if _skate_account_id!=int(message.id): _pending_skate.clear()
 			_skate_account_id = int(message.id)
+			activities.begin(_skate_account_id,message.progress.get("activitySaves"))
 			air_mail_courses = 0
 			coral_prizes = {}
 			coral_rescues = 0
@@ -639,6 +674,9 @@ func _on_web_message(message: Dictionary) -> void:
 				_bound._apply_player_avatar(_character)
 			_update_progress(message.progress)
 			super._on_web_message(message)
+			if OS.has_feature("web"):
+				activities.migrate(self)
+				queue_skate_progress(SKATE_QUEST.legacy_progress(self,_skate_account_progress))
 			_queue_saved_flight_licenses()
 			# Town may have been built before login. Publish only after admission.
 			flight_gear_changed.emit()
@@ -744,6 +782,7 @@ func _on_web_message(message: Dictionary) -> void:
 				return
 			var previous_gear := _flight_gear
 			var had_shop := _has_flight_shop
+			activities.receive(message)
 			_update_progress(message)
 			if previous_gear != _flight_gear or had_shop != _has_flight_shop:
 				flight_gear_changed.emit()
@@ -1272,9 +1311,7 @@ func _update_progress(data: Dictionary) -> void:
 	_salon_styling = data.get("salonStyling",false) == true
 	_nursery_potting = data.get("nurseryPotting",false) == true
 	_starlight_rhythm = data.get("starlightRhythm",false) == true
-	if data.get("skateQuest") is Dictionary and _skate_account_progress != data.skateQuest:
-		_skate_account_progress = data.skateQuest.duplicate(true)
-		queue_skate_progress()
+	if data.has("skateQuest"): _accept_skate(data.skateQuest)
 	if data.get("yard") is Dictionary:
 		_yard = data.yard
 	if data.get("furniture") is Dictionary and _furniture != data.furniture:
@@ -1330,7 +1367,7 @@ func _update_progress(data: Dictionary) -> void:
 func _set_star_balance(value: int) -> void:
 	_stars = maxi(0,value)
 	if is_instance_valid(_star_badge):
-		_star_badge.text = "Stars: %s" % _stars
+		_star_badge.text = "Stars: %s" % _stars if _save_notice.is_empty() else _save_notice
 
 func garden_approach() -> bool:
 	if not admitted or zone != "town" or not is_instance_valid(_player) or not _player.is_inside_tree():
@@ -1388,7 +1425,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	multiplayer_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE,14)
 	multiplayer_button.pressed.connect(func(): _toggle_menu(true))
 	_star_badge = Label.new()
-	_star_badge.text = "Stars: %s" % _stars
+	_star_badge.text = "Stars: %s" % _stars if _save_notice.is_empty() else _save_notice
 	hud.add_child(_star_badge)
 	_star_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE)
 	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","rapids","snowbell","balloon_climb","mail_dash",SKYHILL.ZONE] else -440.0

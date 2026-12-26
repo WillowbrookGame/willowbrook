@@ -32,6 +32,7 @@ static func entry_for_id(id: String) -> Dictionary:
 
 
 static func resolve_profile(tree: SceneTree) -> RefCounted:
+	if OS.has_feature("web"): return null
 	if tree != null and tree.has_meta("willowbrook_profile"):
 		var existing: Variant = tree.get_meta("willowbrook_profile")
 		if existing is RefCounted:
@@ -100,6 +101,7 @@ static func load_collection_reef(profile: RefCounted, session: Node = null) -> A
 
 
 static func record_photo(species_id: String, profile: RefCounted) -> Dictionary:
+	if profile==null: return {"ok":false,"text":"Reconnect to save your reef photo."}
 	var entry := entry_for_id(species_id)
 	if entry.is_empty():
 		return {"ok": false, "text": "Unknown reef wildlife."}
@@ -108,11 +110,10 @@ static func record_photo(species_id: String, profile: RefCounted) -> Dictionary:
 	var is_new := not discovered.has(id)
 	if is_new:
 		discovered.append(id)
-		if profile != null:
-			var next: Dictionary = profile.snapshot()
-			next.reef_photos = discovered.duplicate()
-			if not profile.commit(next):
-				return {"ok": false, "text": "Couldn't save your reef photo."}
+		var next: Dictionary = profile.snapshot()
+		next.reef_photos = discovered.duplicate()
+		if not profile.commit(next):
+			return {"ok": false, "text": "Couldn't save your reef photo."}
 	return {
 		"ok": true,
 		"new_discovery": is_new,

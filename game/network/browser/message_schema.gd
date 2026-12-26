@@ -480,7 +480,9 @@ static func _skate_progress(v: Variant) -> bool:
 			return false
 	return _whole(p.get("parts"), 0, 7) and _whole(p.get("tricks"), 0, 511) and p.get("board") in ["", "maple_starter"]
 
+const ACTIVITY_SAVES := preload("res://game/network/browser/activity_saves.gd")
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and v.has("activitySaves") and not ACTIVITY_SAVES.valid(v.activitySaves): return false
 	if v is Dictionary and (v.has("coralPrizes") or v.get("action")=="coralRescue"):
 		var c: Variant = v.get("coralPrizes")
 		if not c is Dictionary or not _whole(c.get("bag"),0,7): return false
@@ -707,6 +709,8 @@ static func valid(message: Variant) -> bool:
 		"progress":
 			if m.get("action") == "housing" and m.get("operation") == "paint":
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
+			if m.get("action")=="activitySave":
+				return m.get("ok") is bool and m.get("retry") is bool and _text(m.get("requestId"),64) and m.requestId.length()>=8 and m.has("activitySaves") and _progress(m)
 			if m.get("action") == "flightGear":
 				return m.get("ok") is bool and _text(m.get("text"),250) and m.has("flightGear") and _progress(m)
 			if m.get("action") == "characterChange":

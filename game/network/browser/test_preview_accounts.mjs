@@ -60,7 +60,7 @@ try{
  const [a,aw]=await login(seeds[0]),[b,bw]=await login(seeds[1]);
  assert.notEqual(aw.id,bw.id);
  assert.notEqual(aw.session,bw.session);
- const progressKeys=['airMail','bankCoinWork','bankEligible','classes','coralPrizes','coralRescues','fishing','flightGear','flightLicenses','furniture','gardenLastTendedAt',
+ const progressKeys=['activitySaves','airMail','bankCoinWork','bankEligible','classes','coralPrizes','coralRescues','fishing','flightGear','flightLicenses','furniture','gardenLastTendedAt',
   'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
   'pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
   'stars','turtleStep','vehicleOffer','wardrobe','yard'];
@@ -206,6 +206,37 @@ try{
  assert.equal(shop.presence.filter(r=>r.reefWins).length,1,'Own case stays out of visitor list');
  b.send(pose('town'));
  assert.ok((await b.take(m=>m.type==='world'&&m.zone==='town')).presence.every(r=>!r.reefWins));
+ // Old account-scoped data is imported once. A second device cannot replace
+ // the player's current choices with the device's older copy.
+ let serial=0;
+ const activity=async (section,value,operation='update')=>{
+  const requestId='activity_'+(++serial);
+  a.send({type:'progress',action:'activitySave',operation,section,value,requestId});
+  return a.take(m=>m.type==='progress'&&m.action==='activitySave'&&m.requestId===requestId);
+ };
+ assert.deepEqual(aw.progress.activitySaves,{});
+ assert.equal((await activity('climb',9,'import')).ok,true);
+ assert.equal((await activity('climb',17)).activitySaves.climb,17);
+ assert.equal((await activity('climb',5)).activitySaves.climb,17);
+ assert.equal((await activity('climb',51)).ok,false);
+ assert.equal((await activity('stars',200)).ok,false);
+ const bag={collected:['field_notebook','garden_seeds'],selected:'field_notebook'};
+ assert.equal((await activity('backpack',{...bag,collected:['jetpack']})).ok,false);
+ assert.equal((await activity('backpack',{...bag,selected:'jetpack'})).activitySaves.backpack.selected,'');
+ assert.equal((await activity('backpack',bag)).ok,true);
+ assert.deepEqual((await activity('backpack',{collected:[],selected:''},'import')).activitySaves.backpack,bag);
+ const garage={kit:2,badges:1,level:1,gas:true,fx_off:false,music_off:true,records:[36.5,0,0,0],cups:1,medals:[1,0,0]};
+ assert.equal((await activity('snowbell',{...garage,medals:[1,1,0]})).ok,false);
+ assert.equal((await activity('snowbell',{...garage,badges:0})).ok,false);
+ assert.equal((await activity('snowbell',garage)).ok,true);
+ assert.equal((await activity('snowbell',{...garage,records:[41,0,0,0]})).activitySaves.snowbell.records[0],36.5);
+ const raft=await activity('raft',80);
+ assert.equal(raft.stars,18);
+ assert.equal(raft.activitySaves.raft,0,'Outfit uses server rescue counts');
+ const expected={climb:17,backpack:bag,snowbell:garage,raft:0};
+ assert.deepEqual(raft.activitySaves,expected);
+ a.send({type:'progress',action:'reefPhotos',operation:'record',species:'humpback',requestId:'reef_photo_1234'});
+ assert.equal((await a.take(m=>m.action==='reefPhotos')).ok,true);
  const disconnect=once(b.ws,'close');b.ws.close();await disconnect;
  await a.take(m=>m.type==='world'&&m.presence.length===1);
  const reload=await connect();reload.send({type:'resume',session:aw.session});
@@ -220,6 +251,7 @@ try{
  const loaded=await resumed.take(m=>m.type==='welcome');
  assert.equal(loaded.id,aw.id);
  assert.equal(loaded.progress.stars,18);
+ assert.deepEqual(loaded.progress.activitySaves,expected,'Server restart retains activity progress');
  assert.deepEqual(loaded.progress.coralPrizes.wins,[1,2,1,1]);
  assert.equal(loaded.progress.coralPrizes.bag,2);
  assert.equal(loaded.progress.coralRescues,15,'All four rescues persist');
@@ -235,8 +267,15 @@ try{
  assert.match((await retired.take(m=>m.type==='denied')).error,/sign in again/i);
  const [,fresh]=await login(seeds[0]);
  assert.equal(fresh.progress.stars,18);
+ assert.deepEqual(fresh.progress.activitySaves,expected);
+ assert.deepEqual(fresh.progress.reefPhotos,['humpback']);
+ assert.equal(fresh.progress.turtleStep,5);
+ assert.deepEqual(fresh.progress.coralPrizes.wins,[1,2,1,1]);
+ assert.equal(fresh.progress.coralPrizes.bag,2);
  const [jobsPlayer,unchanged]=await login(seeds[1]);
  assert.equal(unchanged.progress.stars,0);
+ assert.deepEqual(unchanged.progress.activitySaves,{});
+ assert.deepEqual(unchanged.progress.reefPhotos,[]);
  assert.equal(unchanged.progress.coralRescues,0,'Each diver has a separate garden');
  assert.equal(unchanged.progress.turtleStep,0,'Other divers have their own rescue');
  assert.equal(unchanged.progress.airMail,0,'Each pilot earns their own license');

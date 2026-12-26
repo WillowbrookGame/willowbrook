@@ -188,13 +188,15 @@ func _open_dialogue() -> void:
 
 func _refresh_case() -> Dictionary:
 	var account := REEF_PHOTOS.browser_session(get_tree())
-	var scores: Dictionary = REEF_PHOTOS.resolve_profile(get_tree()).snapshot().coral_prizes if account==null else account.coral_prizes
+	var scores: Dictionary = {}
+	if account!=null and account.admitted: scores = account.coral_prizes
+	elif not OS.has_feature("web"): scores = REEF_PHOTOS.resolve_profile(get_tree()).snapshot().coral_prizes
 	_case.fill(scores.get("wins",[0,0,0,0]),scores.get("bag",0))
 	return scores
 
 func open_prizes() -> void:
 	var account := REEF_PHOTOS.browser_session(get_tree())
-	if account!=null and not account.admitted: return
+	if OS.has_feature("web") and (account==null or not account.admitted): return
 	var scores := _refresh_case()
 	var balance: int = REEF_PHOTOS.resolve_profile(get_tree()).get_stars() if account==null else account.saved_stars()
 	var dialogue := is_instance_valid(_panel)

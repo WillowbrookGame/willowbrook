@@ -31,7 +31,8 @@ func nursery_order_pay() -> int:
 
 
 func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int = -1) -> void:
-	_save_path = save_path
+	# Web uses the account service, even when a scene bypasses Town.
+	_save_path = "" if OS.has_feature("web") else save_path
 	_data = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
 	if seed_value < 0:
 		_rng.randomize()
@@ -139,6 +140,7 @@ func snapshot() -> Dictionary:
 
 
 func commit(next: Dictionary) -> bool:
+	if OS.has_feature("web"): return false
 	var merged := _defaults()
 	merged.merge(next,true)
 	if not _valid(merged):

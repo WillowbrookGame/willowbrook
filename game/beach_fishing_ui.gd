@@ -103,10 +103,10 @@ var sale_mode := false
 var note_time := 0.0
 
 func setup(body: CharacterBody3D, scenery: Node3D, canvas: CanvasLayer, character: Node3D, animation: AnimationPlayer, town_profile: RefCounted = null) -> void:
-	session_only = OS.has_feature("web") and get_tree().has_meta("willowbrook_separate_profile")
+	session_only = OS.has_feature("web")
 	var fishing_path := "" if get_tree().has_meta("willowbrook_separate_profile") else "user://fishing_profile.cfg"
 	game = FISHING.new(String(get_tree().get_meta("fishing_save_override",fishing_path)))
-	if not get_tree().has_meta("fishing_save_override"):
+	if not session_only and not get_tree().has_meta("fishing_save_override"):
 		game.attach_town_profile(town_profile)
 	player = body
 	layout = scenery
@@ -385,6 +385,7 @@ func _near(at: Vector3) -> bool:
 	return Vector2(player.position.x-at.x,player.position.z-at.z).length() < INTERACTION
 
 func interaction_prompt() -> String:
+	if session_only and (_account==null or not _account.admitted): return ""
 	if actions_suspended or is_modal_open() or not game.line.is_empty():
 		return ""
 	if not game.equipped and _near(layout.POLE):

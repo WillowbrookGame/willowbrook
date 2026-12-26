@@ -21,6 +21,8 @@ var cave := false
 var earned := 0
 var kit := 0
 var path := ""
+var _account: Node
+var _player := 0
 var saved_ok := true
 var profile: RefCounted
 
@@ -49,15 +51,20 @@ func board() -> void:
 	_save_kit()
 
 func _save_kit() -> void:
+	if _account!=null:
+		saved_ok = _player==_account.skate_profile_id() and _account.activities.submit(_account,"raft",kit)
+		return
 	if not path.is_empty():
 		var cfg := ConfigFile.new()
 		cfg.set_value("outfit","kit",kit)
 		if cfg.save(path)!=OK: push_warning("Raft outfit could not be saved")
 
 func _outfit() -> void:
-	if path.is_empty(): return
-	var cfg := ConfigFile.new()
-	if cfg.load(path)==OK: kit = clampi(int(cfg.get_value("outfit","kit",0)),0,80)
+	if _account!=null:
+		kit = int(_account.activities.value("raft",0)) if _player==_account.skate_profile_id() else 0
+	elif not path.is_empty():
+		var cfg := ConfigFile.new()
+		if cfg.load(path)==OK: kit = clampi(int(cfg.get_value("outfit","kit",0)),0,80)
 	for i in 4:
 		if count()<LEVEL[i][part(i)]: kit -= part(i)*int([1,3,9,27][i])
 
@@ -72,8 +79,8 @@ func receive(p: Dictionary) -> void:
 func load_profile(owner: RefCounted,session: Node) -> void:
 	profile = owner
 	if OS.has_feature("web"):
-		if session.has_method("skate_profile_id") and session.skate_profile_id()>0:
-			path = "user://river_web_%s.cfg"%session.skate_profile_id()
+		_account = session
+		_player = session.skate_profile_id()
 		return
 	if profile._save_path!="": path = "user://river_native_%s.cfg"%str(profile._save_path).hash()
 	today = int(Time.get_unix_time_from_system()/86400)

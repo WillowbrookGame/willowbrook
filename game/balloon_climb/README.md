@@ -83,7 +83,7 @@ From Kite Meadow, collecting the first two stars after a gold save earns a **sin
 | New attempt | T | Y | Restart |
 | Return to Town | Esc | B | Town |
 
-In the browser, the highest unlocked flag is saved locally per player when browser storage is available. On native builds it lasts for the game session. Restart keeps unlocked flags. The timer, falls, star collection and streak start fresh. A resumed run never replaces a full-run best. Leaving the scene clears the personal best.
+The account server saves the highest unlocked flag and imports an existing player-specific browser checkpoint on first sign-in. On native builds it lasts for the game session. Restart keeps unlocked flags. The timer, falls, star collection and streak start fresh. A resumed run never replaces a full-run best. Leaving the scene clears the personal best.
 
 **Race a friend** from the starting deck using two different players on the same browser host. Both press Race friends or Join race. The countdown starts when two people are ready. The first observed station landing wins. A race ends 12 seconds after a winner, after two hours, or when fewer than two racers remain during play. Restart leaves the race. The native build supports free climbing and LAN presence. There are no ranked rewards.
 
