@@ -27,6 +27,14 @@ func _press(key: JoyButton) -> void:
 	current_scene._input(_button(key,true))
 	current_scene._input(_button(key,false))
 
+func _tap_sound(flight: Node,cancel:=false) -> void:
+	for down in [true,false]:
+		var tap := InputEventScreenTouch.new()
+		tap.position = flight.sound.button.get_global_rect().get_center()
+		tap.pressed = down
+		tap.canceled = cancel and not down
+		current_scene._input(tap)
+
 func _steer(axis: Vector2) -> void:
 	# Undo the controller dead zone so this pilot follows the same targets
 	# as the touch pilot. Always send both axes, including the neutral return.
@@ -77,11 +85,30 @@ func _run() -> void:
 	check(Schema.valid({"type":"balloonStars","ok":true,"earned":50,"stars":255}),"Star receipt")
 	check(not Schema.valid({"type":"balloonStars","ok":true,"earned":51,"stars":256}),"oversized receipt")
 	for trial in 4:
+		# A 64-pixel dummy window stacks otherwise independent touch targets.
+		if DisplayServer.get_name()=="headless":
+			root.size = [Vector2i(1280,720),Vector2i(568,320),Vector2i(360,780),Vector2i(2560,1210)][trial]
 		set_meta("balloon_arrival",{"character":"female-a","style":"-----"})
 		change_scene_to_file("res://game/balloon_climb/climb.tscn")
 		await scene_changed
 		var zone := current_scene
+		# Exercise the real players on the dummy driver for one full flight.
+		zone.stick.show()
+		zone.jump.show()
+		zone._fit()
+		if trial==0: zone.sound.playback_enabled = true
 		await frames(10)
+		if trial==0:
+			check(zone.sound.wind.playing,"Wind plays on the first deck")
+			zone._blur()
+			check(not zone.sound.wind.playing and not zone.sound.voices.any(func(v):return v.playing),"Blur stops ambience and accents")
+			zone._focus()
+			await frames(6)
+			check(zone.sound.wind.playing,"Wind resumes with focus")
+		var controls: Rect2 = zone.sound.button.get_global_rect()
+		check(root.get_visible_rect().encloses(controls),"Climb sound stays on screen")
+		for other in [zone.jump,zone.stick,zone.retry,zone.session.zone_menu_button()]:
+			check(not controls.intersects(other.get_global_rect()),"Climb sound clears movement and menu controls")
 		check(not is_instance_valid(zone.course.airlock),"no summit kit at the starting flag")
 		zone._dive()
 		check(not zone.exiting,"summit required")
@@ -105,6 +132,7 @@ func _run() -> void:
 		await scene_changed
 		var town := current_scene
 		var flight: Node = town.skydive
+		if trial==0: flight.sound.playback_enabled = true
 		if controller:
 			# Held at scene creation, released while the briefing still owns input.
 			town._gamepad.update(_button(JOY_BUTTON_X,true),true)
@@ -112,21 +140,26 @@ func _run() -> void:
 			town._input(_button(JOY_BUTTON_A,true))
 			check(not flight.launched,"buttons ignored during warmup")
 		await frames(25)
+		var flight_control: Rect2 = flight.sound.button.get_global_rect()
+		check(root.get_visible_rect().encloses(flight_control),"Skydive sound stays on screen")
+		for other in [flight.leap,flight.stick,flight.pull,flight.brake]:
+			check(not flight_control.intersects(other.get_global_rect()),"Flight sound clears leap, steering and canopy controls")
 		check(town.arena_avatar.get_meta("avatar_id")=="female-a","same character in Town")
 		check(town.player.position.y==900 and flight.leap.visible,"wait at the edge")
 		if trial==0:
 			check(flight.sound.muted and flight.sound.button.visible,"Carry mute from the summit")
 			_press(JOY_BUTTON_RIGHT_STICK)
 			check(not flight.sound.muted and not flight.launched,"Controller sound switch never launches")
-			flight.sound.button.pressed.emit()
+			_tap_sound(flight,true)
+			check(not flight.sound.muted,"Canceled touch leaves the sound setting alone")
+			_tap_sound(flight)
 			check(flight.sound.muted,"Tap flight sound off")
-			flight.sound.button.pressed.emit()
+			_tap_sound(flight)
 			town._on_window_blur()
 			check(flight.sound.suspended,"Mute immediately when the window loses focus")
 			town._on_window_focus()
-			await frames(2)
-			check(not flight.sound.suspended and not flight.sound.muted,"Restore the flight mix on focus")
-		if trial==0:
+			await frames(6)
+			check(not flight.sound.suspended and not flight.sound.muted and flight.sound.layer.playing,"Restore station ambience on focus")
 			var art: Node = flight.art
 			check(art.bay.unlocked and art.rig.visible,"orbital deck and rig")
 			check(art.gates.size()==flight.GATES.size() and art.extras.size()==flight.FORKS.size(),"every ring has a mesh")
@@ -172,14 +205,18 @@ func _run() -> void:
 			var p: Vector3 = town.player.position
 			if flight.inflation>=1.0 and not checked_clips and absf(flight.speed.x)>.7:
 				checked_clips = true
+				if trial==0:
+					check(flight.sound.layer.playing and flight.sound.layer.stream==flight.sound.SILK,"Canopy rustles while steering")
 				for side in [-1,1]:
 					var clip := Vector3(side*.22,.75,.43)
 					var mount: Vector3 = (clip-flight.Art.PACK)/flight.Art.PACK_SCALE
 					check(flight.wing.to_global(clip).distance_to(flight.art.rig.to_global(mount))<.001,"both buckles stay on the pack when banking")
 			if i==130:
+				if trial==0:
+					check(flight.sound.wind.playing and flight.sound.wind.stream==flight.sound.RUSH,"Freefall replaces the station sound")
 				if controller: town._input(_button(JOY_BUTTON_A,true))
 				town.set_zone_modal(true)
-				check(flight.sound.suspended,"Pause the flight mix with Town menus")
+				check(flight.sound.suspended and not flight.sound.wind.playing,"Pause the flight mix with Town menus")
 				if controller:
 					# Return the stick to neutral under the menu, before resuming.
 					_steer(Vector2.ZERO)
@@ -251,5 +288,7 @@ func _run() -> void:
 			town.player.touch_motion=Vector2.ZERO
 		await frames(360)
 		check(not is_instance_valid(flight),"clean up flight")
+	unload_current_scene()
+	await process_frame
 	print("PASS skydive" if failures==0 else "FAILURES %d"%failures)
 	quit(0 if failures==0 else 1)

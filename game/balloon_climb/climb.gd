@@ -389,19 +389,23 @@ func _fit() -> void:
 	get_viewport().scaling_3d_scale = minf(_scale,maxf(.5,limit))
 	camera.fov = 61 if size.x>size.y else 75
 	display.factor = s
-	sound.fit(Vector2(size.x-108*s,70*s),s,94)
-	var compact := size.x/s < 600
-	retry.text = "Retry" if stick.visible or compact else "Retry   R"
+	# Keep the upper right clear for the browser's Stars and Family chat.
+	retry.text = "Retry" if stick.visible or size.x/s<600 else "Retry   R"
 	reset.text = "Restart"
 	leave.text = "Town"
-	var width := 75.0 if compact else 94.0
+	var row := minf(size.x/s-16,400.)
 	var y := size.y-57*s
-	var start := (size.x-(3*width+16)*s)/2
 	if stick.visible:
 		stick.fit_hud(size.x,s)
 		Fit.right_button(jump,Vector2(102,74),24,s)
-		if size.x/s < 540:
+		var room := (size.x-2*maxf(stick.offset_right,-jump.offset_left))/s-16
+		if room>=324:
+			row = minf(row,room)
+		else:
 			y = size.y - (maxf(-stick.offset_top/s,115)+55)*s
+	var width := (row-24)/4
+	var start := (size.x-row*s)/2
+	sound.fit(Vector2(start+3*(width+8)*s,y),s,width)
 	for i in 3:
 		var b: Button = [leave,reset,retry][i]
 		b.add_theme_font_size_override("font_size",roundi(15*s))

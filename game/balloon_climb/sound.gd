@@ -25,6 +25,7 @@ var voices: Array[AudioStreamPlayer] = []
 var wind := AudioStreamPlayer.new()
 var layer := AudioStreamPlayer.new()
 var button := Button.new()
+var playback_enabled := DisplayServer.get_name()!="headless"
 var muted := false
 var suspended := false
 var _profile := &"balloon_sound_off"
@@ -85,7 +86,7 @@ func load_preference(session: Node) -> void:
 	_refresh()
 
 func fit(pos: Vector2,s: float,width: float) -> void:
-	button.add_theme_font_size_override("font_size",roundi(14*s))
+	button.add_theme_font_size_override("font_size",roundi((13 if width<76 else 14)*s))
 	button.position = pos
 	button.size = Vector2(width,42)*s
 
@@ -113,7 +114,7 @@ func stop_loops() -> void:
 		loop.volume_db = -60
 
 func cue(key: String,db:=0.,pitch:=1.,gap:=.075) -> void:
-	if muted or suspended or DisplayServer.get_name()=="headless":return
+	if muted or suspended or not playback_enabled:return
 	var now := Time.get_ticks_msec()
 	if now<_cooldown.get(key,0):return
 	_cooldown[key] = now+int(gap*1000)
@@ -125,7 +126,7 @@ func cue(key: String,db:=0.,pitch:=1.,gap:=.075) -> void:
 	voice.play()
 
 func _loop(voice: AudioStreamPlayer,clip: AudioStream,db: float,pitch: float,dt: float) -> void:
-	if muted or suspended or DisplayServer.get_name()=="headless":return
+	if muted or suspended or not playback_enabled:return
 	# Fade out before swapping assets. Keep silent layers stopped.
 	if voice.stream!=clip:
 		if voice.playing and voice.volume_db>-54.:

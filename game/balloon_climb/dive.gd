@@ -73,6 +73,7 @@ const VIEWS := [
 	Vector3(12,55,31),Vector3(0,125,20),Vector3(-7,204,22),
 	Vector3(-9,207,27),Vector3(0,255,29),Vector3(0,277,30)
 ]
+var _family_chat: JavaScriptObject
 var _warm_label: Label3D
 var _warm_draws := 0
 var _warm_time := .0
@@ -80,6 +81,10 @@ var _warm_time := .0
 func setup(host: Node3D) -> void:
 	town = host
 	if OS.has_feature("web"):
+		# While the pilot owns the player, Town cannot open chat. Keep the
+		# inactive browser button off the ring guide until walking resumes.
+		_family_chat = JavaScriptBridge.get_interface("WillowbrookFamilyChat")
+		if _family_chat!=null: _family_chat.setOccluded(true)
 		var cover = JavaScriptBridge.get_interface("WillowbrookTakeoff")
 		if cover!=null and cover.active() and cover.diving==true:
 			_film = cover
@@ -228,8 +233,11 @@ func _fit() -> void:
 	if _warm_draws>=2: get_viewport().scaling_3d_scale = minf(original_scale,maxf(.45,sqrt(float(pixels)/maxf(1,w.x*w.y))))
 	board.factor = s
 	var panel := maxf(s,minf(view.x/1120,view.y/680))
-	sound.fit(Vector2(14,146)*panel,s,94)
 	stick.fit_hud(view.x,s)
+	var corner := Vector2(14,140)*panel
+	if corner.y+48*s>view.y+stick.offset_top:
+		corner.x = stick.offset_right+8*s
+	sound.fit(corner,s,94)
 	for b: Button in [leap,pull,brake]: b.add_theme_font_size_override("font_size",roundi(19*s))
 	leap.size = Vector2(198,56)*s
 	leap.position = Vector2((view.x-leap.size.x)/2,view.y-90*s)
@@ -472,6 +480,7 @@ func _land() -> void:
 	town.look_pitch = -.46
 	town.restore_walking_camera(0)
 	player.set_physics_process(true)
+	_restore_chat()
 	town.get_node("WorldHUD").show()
 	get_viewport().scaling_3d_scale = original_scale
 	for b: Control in [stick,leap,pull,brake]: b.hide()
@@ -482,6 +491,12 @@ func _land() -> void:
 	fade.tween_property(board,"modulate:a",0.0,.6)
 	fade.tween_callback(queue_free)
 
+func _restore_chat() -> void:
+	if _family_chat!=null:
+		_family_chat.setOccluded(false)
+		_family_chat = null
+
 func _exit_tree() -> void:
+	_restore_chat()
 	if _film!=null: _film.cancel()
 	if not landed: get_viewport().scaling_3d_scale = original_scale
