@@ -43,6 +43,7 @@ var _elapsed := 0.0
 var _join_deadline := 0
 var _last_snapshot := 0
 const RALLY := preload("res://game/snowbell/lobby.gd")
+var rapids := preload("res://game/rapids/room.gd").new(_send_rapids)
 var rally := RALLY.new(_send_rally)
 
 
@@ -216,6 +217,7 @@ func leave_session(message := "Playing offline") -> void:
 	_join_deadline = 0
 	_last_snapshot = 0
 	_entries.clear()
+	rapids = preload("res://game/rapids/room.gd").new(_send_rapids)
 	rally = RALLY.new(_send_rally)
 	hockey = HOCKEY.new()
 	_set_hockey({})
@@ -268,7 +270,7 @@ func _valid_zone(candidate: String) -> bool:
 
 
 func _network_zone(candidate: String) -> bool:
-	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","snowbell","balloon_climb",SKYHILL.ZONE]
+	return candidate in ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","airfield","rapids","snowbell","balloon_climb",SKYHILL.ZONE]
 
 
 func _new_entry(alias: String) -> Dictionary:
@@ -281,6 +283,7 @@ func _peer_connected(id: int) -> void:
 
 
 func _peer_lost(id: int) -> void:
+	rapids.leave(id)
 	rally.leave(id)
 	hockey.leave(id)
 	_entries.erase(id)
@@ -383,6 +386,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	if row.zone == "arcade" and candidate != "arcade":
 		hockey.leave(id)
+	if row.zone=="rapids" and candidate!="rapids": rapids.leave(id)
 	if row.zone == "snowbell" and candidate != "snowbell":
 		rally.leave(id)
 	row.woodsPaddle = candidate == "woods" and details.get("woodsPaddle",false) == true
@@ -393,7 +397,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		if SKATE_PRESENCE.valid(board): skate = board
 	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
 	row.erase("appearance")
-	if candidate in ["town", "snowbell", "balloon_climb", SKYHILL.ZONE]:
+	if candidate in ["town", "rapids", "snowbell", "balloon_climb", SKYHILL.ZONE]:
 		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
 		if AVATAR_CATALOG.WARDROBE.valid(details.get("style")):
 			appearance.style = details.style
@@ -414,6 +418,25 @@ func _snapshot(visible: Array, online: Array) -> void:
 		_last_snapshot = Time.get_ticks_msec()
 		_receive_local(visible, online)
 
+
+func river_send(action: String, cmd := 0) -> void:
+	if not admitted or zone!="rapids": return
+	if hosting: rapids.handle(1,_entries[1],action,cmd)
+	else: _river_request.rpc_id(1,action,cmd)
+
+@rpc("any_peer","call_remote","reliable")
+func _river_request(action: String,cmd: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if hosting and _entries.has(id): rapids.handle(id,_entries[id],action,cmd)
+
+func _send_rapids(id: int,packet: Dictionary) -> void:
+	if id==1: _river_update(packet)
+	else: _river_update.rpc_id(id,packet)
+
+@rpc("authority","call_remote","reliable")
+func _river_update(packet: Dictionary) -> void:
+	if admitted and zone=="rapids" and is_instance_valid(_bound) and _bound.has_method("river_packet"):
+		_bound.river_packet(packet)
 
 func rally_send(action: String, cmd := 10) -> void:
 	if not admitted or zone!="snowbell": return
@@ -493,6 +516,7 @@ func _share(now: int) -> void:
 	for id: int in _entries.keys():
 		if id != 1 and now - int(_entries[id].seen) > 12000:
 			hockey.leave(id)
+			rapids.leave(id)
 			rally.leave(id)
 			_entries.erase(id)
 			_peer.disconnect_peer(id)
@@ -506,6 +530,7 @@ func _share(now: int) -> void:
 			SKYHILL.ZONE: place = "At Skyhill Park"
 			"skatepark": place = "At the skate park"
 			"airfield": place = "At the airfield"
+			"rapids": place = "At Wildwater Rapids"
 			"snowbell": place = "On Snowbell Island"
 			"balloon_climb": place = "On Balloon Climb"
 			"arcade": place = "At the arcade"
@@ -553,6 +578,7 @@ func _process(delta: float) -> void:
 		return
 	if hosting:
 		hockey.advance(delta)
+		rapids.advance(delta)
 		rally.advance(delta)
 	_elapsed += delta
 	if _elapsed >= PERIOD:
@@ -560,7 +586,7 @@ func _process(delta: float) -> void:
 		if admitted and is_instance_valid(_player) and _player.is_inside_tree() and _network_zone(zone):
 			var sample := _presence_sample()
 			var details := sample if zone == SKYHILL.ZONE or sample.has("glide") else _presence_skate()
-			if zone in ["town","snowbell","balloon_climb"] and not sample.has("glide"):
+			if zone in ["town","rapids","snowbell","balloon_climb"] and not sample.has("glide"):
 				var model := _player.get_node_or_null("ArenaAvatar")
 				if model != null:
 					details = {"character":model.get_meta("avatar_id"),"style":model.get_meta("style","-----"),"skate":details}

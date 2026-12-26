@@ -12,6 +12,7 @@ const ROUTES := {
 	"res://game/skatepark/skatepark_preview.tscn":["skate","Skate Park"],
 	"res://game/airfield/airfield.tscn":["plane","Airfield"],
 	"res://game/mail_dash/dash.tscn":["plane","Air Mail Dash"],
+	"res://game/rapids/lodge.tscn":["woods","Wildwater Rapids"],
 	"res://game/snowbell/island.tscn":["snowbell","Snowbell Island"],
 	"res://game/firefly/woods.tscn":["woods","Firefly Woods"],
 	"res://game/firefly/bugs/lobby.tscn":["museum","Bug Museum"],
@@ -42,7 +43,7 @@ static func approach(prompt: String) -> void:
 		"Enter paintball": prepare("paint")
 		"Visit Skyhill Park": prepare("skyhill")
 		"To the airfield","Air Mail Dash": prepare("plane")
-		"Firefly Woods": prepare("woods")
+		"Firefly Woods","Wildwater Rapids": prepare("woods")
 		"Enter Bug Museum": prepare("museum")
 		"Visit the neighborhood","Drive to the neighborhood","Visit home": prepare("home")
 		_:
