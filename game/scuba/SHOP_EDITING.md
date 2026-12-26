@@ -14,6 +14,10 @@ Rebuild the equipment from the project root with Blender 5.3.
 blender -b --factory-startup --python-exit-code 1 -P game/scuba/build_dive_gear.py
 ```
 
+## Reef aquarium
+
+Move `ReefAquarium` in `shop_layout.tscn` to move its collision and interaction area. Local +Z faces the glass. The cabinet, coral and salvage meshes are assembled in `aquarium_art.gd`. The room and close-up share the same tank script, fish models and swim animations. The separate inspection camera keeps the view clear of players. [Photo missions](REEF_EDITING.md#photo-missions) control the collection for each diver.
+
 ## Coral Kingdom display
 
 The physical `ReefPrizeCase` in `shop_layout.tscn` owns its collision and interaction area. Move or rotate the case to move both. Its front faces local +Z. The wooden bench is baked into the shop mesh and its collision lives under `WaitingBench`.

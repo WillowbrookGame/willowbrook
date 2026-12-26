@@ -18,7 +18,7 @@ After the server confirms the save, the player can sign in on another device. A 
 | Wildwater | Outfit, checked against unlocked parts. The river server owns rescue progress and rewards. |
 | Skate park | Parts, board, lesson, tricks, certificate and permit |
 | Skyhill and Jetpack Academy | Lessons passed and licenses earned. The store checks confirmed licenses at checkout. |
-| Scuba | Reef photos, Pebble checkpoints, rescued animals, shell pouch, prize case and Stars |
+| Scuba | Reef photos, active photo mission, framed subjects, aquarium fish and relics, Pebble checkpoints, rescued animals, shell pouch, prize case and Stars |
 
 The live cargo tow, current race and other round state stay with the current game. Native play still uses local saves.
 

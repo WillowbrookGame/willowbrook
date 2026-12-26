@@ -71,7 +71,7 @@ func _load_valid_profile(path: String) -> Dictionary:
 
 func _defaults() -> Dictionary:
 	return {
-		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "turtle_step":0, "coral_rescues":0, "coral_prizes":{"wins":[0,0,0,0],"bag":0}, "fishing_migrated":false, "employed":"", "memberships":[],
+		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "reef_survey":{"done":0,"shots":-1}, "turtle_step":0, "coral_rescues":0, "coral_prizes":{"wins":[0,0,0,0],"bag":0}, "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
 		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
@@ -79,6 +79,9 @@ func _defaults() -> Dictionary:
 
 
 func _valid(value: Dictionary) -> bool:
+	var survey: Variant = value.get("reef_survey")
+	if not survey is Dictionary or not survey.get("done") is int or not survey.get("shots") is int: return false
+	if survey.done<0 or survey.done>1000000000 or survey.shots< -1 or survey.shots>3: return false
 	if not value.get("coral_prizes") is Dictionary: return false
 	var prizes: Dictionary = value.coral_prizes
 	if not prizes.get("bag") is int or prizes.bag<0 or prizes.bag>7: return false

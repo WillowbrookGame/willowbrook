@@ -24,6 +24,10 @@ func _run() -> void:
 		await _lan(args)
 	else:
 		await _layout_and_schema()
+	# Give the audio mixer time to release the reef loop before the test exits.
+	if session.admitted: session.leave_session()
+	unload_current_scene()
+	for i in 15: await physics_frame
 	if failures==0: print("PASS Reef "+("native LAN "+args[0] if args.size()>=3 else "schema and real HUD layout"))
 	quit(failures)
 

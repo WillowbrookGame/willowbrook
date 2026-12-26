@@ -52,6 +52,7 @@ jobs:
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/firefly/test_seek.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/mail_dash/test_route.gd
           timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/network/browser/test_activity_saves.gd
+          timeout 60 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_aquarium.gd
           XDG_DATA_HOME="$RUNNER_TEMP/flight-license-fixture" timeout 45 "$WILLOWBROOK_GODOT" --headless --path . --script res://game/network/browser/test_flight_license_client.gd
           timeout 90 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/snowbell/test_rally.gd
           timeout 60 "$WILLOWBROOK_GODOT" --headless --path . --fixed-fps 60 --script res://game/rapids/test_rapids.gd

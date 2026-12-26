@@ -1,0 +1,21 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+
+void fragment() {
+	vec2 p = vec2(UV.x,1.0-UV.y);
+	float t = TIME * .38;
+	float ripple = sin(p.x*48.0+t*2.0)+sin(p.x*71.0-t);
+	float ray = p.x - p.y*.18 + .009*sin(p.y*4.0+t) + .016*sin(p.x*13.0-t);
+	float sun = pow(max(0.0,sin(ray*22.0+t*.24)),4.0)*.15+
+				pow(max(0.0,sin(ray*73.0-t*.36)),8.0)*.085;
+	vec3 water = mix(vec3(.011,.113,.26),vec3(.02,.69,.72),pow(p.y,1.9));
+	water += vec3(.52,.94,1.0)*sun*(.25+p.y*.8);
+	water += .11*vec3(.62,.96,1.0)*smoothstep(.78,1.,p.y)*ripple;
+	for (int i=0;i<3;i++) {
+		float a = float(i);
+		float x = p.x*22.0+a*51.0;
+		float height = .38-.067*a+.056*sin(x)+.048*sin(x*2.3)+.033*sin(x*4.)+.021*sin(x*13.);
+		water=mix(water,vec3(.012,.134-a*.032,.224-a*.045),.7*(1.0-smoothstep(height,height+.01,p.y)));
+	}
+	ALBEDO = water;
+}

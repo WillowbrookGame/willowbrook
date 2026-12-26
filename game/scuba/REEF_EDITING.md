@@ -103,6 +103,31 @@ godot --headless --path . --script res://game/network/browser/test_reef_photo_pa
 node game/network/browser/test_preview_accounts.mjs game/network/browser/standalone-runtime
 ```
 
+## Photo missions
+
+Walk to the aquarium beside the Dive Shop exit or choose **Photo missions & aquarium** at the counter. Select **Take mission**, then **Start dive**. An assignment stays active across dives. A photo already in the book still needs a fresh shot for this assignment.
+
+- Sonar points to the nearer missing target and shows whether to swim up or down. Look for the **Fish** or **Site** tag. The two shots can be taken in either order.
+- Center the subject until the brackets turn mint and **Take photo!** appears. Press F, RB or **Photo**. Hold the same individual in frame for about half a second. Back away to fit a large arch. Solid scenery blocks the shot.
+- Return to the counter or tank and choose **Add to aquarium**. A turn-in awards 5 Stars. Each of the first five assignments adds one fish and one salvage piece. A second and third circuit grow the schools to fifteen swimmers. Further trips continue earning Stars.
+- **Feed fish** draws the school to the surface in the close-up view. It costs nothing and does not affect progress.
+
+| First circuit | Fish | Landmark | Salvage |
+| --- | --- | --- | --- |
+| 1 | Clownfish | Coral Gate | Anchor |
+| 2 | Blue Tang | Peach Arch | Ship bell |
+| 3 | Butterflyfish | Plane cockpit | Propeller |
+| 4 | Coral Grouper | Mailboat flag | Helm |
+| 5 | Parrotfish | Crystal Arch at the bay entrance | Crystal cluster |
+
+Keep the order of the fish and sites in [reef_survey.json](../network/browser/reef_survey.json) stable. The number of completed missions determines the current pairing and tank contents. Move the corresponding coordinates when changing the swim lanes or landmarks. The camera checks framing and visibility. The account server checks the assignment number, subject, current zone and proximity. The album update and mission photo share one save. Claiming the reward updates Stars and the collection together. Repeated receipts cannot pay twice.
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_aquarium.gd
+node game/network/browser/test_reef_photos_preview.mjs game/network/browser/standalone-runtime
+node game/network/browser/test_preview_accounts.mjs game/network/browser/standalone-runtime
+```
+
 ## Wreck mail recovery
 
 See [the six-phase underwater world plan](UNDERWATER_WORLD.md) for the regions and milestones.

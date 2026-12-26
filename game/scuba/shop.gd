@@ -7,6 +7,9 @@ const PHOTO_BOOK := preload("res://game/photo_book_ui.gd")
 const REEF_PHOTOS := preload("res://game/scuba/reef_photos.gd")
 const FISHING := preload("res://game/fishing_game.gd")
 const CASE := preload("res://game/scuba/prize_case.gd")
+const AQUARIUM := preload("res://game/scuba/aquarium.gd")
+const BOARD := preload("res://game/scuba/aquarium_panel.gd")
+const MISSION := preload("res://game/scuba/photo_missions.gd")
 const GALLERY := preload("res://game/scuba/prize_gallery.gd")
 const DOOR := Vector3(2.20,0,4.15)
 
@@ -17,6 +20,7 @@ var _panel: Control
 var _trip: Control
 var _book: Control
 var _actor: Node3D
+var _tank: AQUARIUM
 var _case: CASE
 var _gallery: GALLERY
 
@@ -33,6 +37,10 @@ func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer)
 	palette.roughness = .88
 	for mesh: MeshInstance3D in layout.get_node("RoomStructure/InteriorArt").find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = palette
+	_tank = layout.get_node("ReefAquarium")
+	var account := REEF_PHOTOS.browser_session(get_tree())
+	if account!=null: account.survey_reply.connect(_survey_reply)
+	_refresh_tank()
 	_case = layout.get_node("ReefPrizeCase")
 	_refresh_case()
 	_actor = layout.get_node("DiveMaster")
@@ -63,6 +71,7 @@ func interaction_prompt() -> String:
 	var p := _player.position
 	if p.z > 3.20 and p.distance_to(DOOR) < 1.48:
 		return "Exit to beach"
+	if _tank.near_front(_player.global_position): return "View reef aquarium"
 	if _case.near_front(_player.global_position): return "View reef prizes"
 	if p.z > -1.66 and p.z < 1.5 and is_instance_valid(_actor) and _player.global_position.distance_to(_actor.global_position) < 3.55:
 		return "Talk to Dive Master"
@@ -72,6 +81,9 @@ func interact() -> bool:
 	match interaction_prompt():
 		"Exit to beach":
 			_host.go_to_town()
+			return true
+		"View reef aquarium":
+			open_aquarium()
 			return true
 		"View reef prizes":
 			open_prizes()
@@ -154,6 +166,10 @@ func _open_dialogue() -> void:
 	start.custom_minimum_size.y=50
 	start.pressed.connect(_start_trip)
 	box.add_child(start)
+	var missions := Button.new()
+	missions.text="Photo missions & aquarium"
+	missions.pressed.connect(open_aquarium)
+	box.add_child(missions)
 	var book_btn := Button.new()
 	book_btn.text="Photo Book"
 	book_btn.custom_minimum_size.y=44
@@ -176,7 +192,7 @@ func _open_dialogue() -> void:
 		box.custom_minimum_size.x = minf(298.0,maxf(160.0,width - 30.0))*factor
 		box.add_theme_constant_override("separation",roundi(8*factor))
 		talk.add_theme_font_size_override("font_size",roundi(16*factor))
-		for button: Button in [start,book_btn,prizes,back]:
+		for button: Button in [start,missions,book_btn,prizes,back]:
 			button.custom_minimum_size.y=44.0*factor
 			button.add_theme_font_size_override("font_size",roundi(15*factor))
 	resize_dialogue.call()
@@ -185,6 +201,21 @@ func _open_dialogue() -> void:
 		if is_instance_valid(viewport) and viewport.size_changed.is_connected(resize_dialogue):
 			viewport.size_changed.disconnect(resize_dialogue),CONNECT_ONE_SHOT)
 	start.grab_focus()
+
+func _survey_reply(_subject: String,ok: bool,_text: String) -> void:
+	if ok: _refresh_tank()
+
+func _refresh_tank() -> void:
+	var state := MISSION.read(REEF_PHOTOS.resolve_profile(get_tree()),REEF_PHOTOS.browser_session(get_tree()))
+	_tank.fill(state.get("done",0))
+
+func open_aquarium() -> void:
+	if is_instance_valid(_panel): _panel.queue_free()
+	_host.set_zone_modal(true)
+	var board := BOARD.new()
+	_panel=board
+	_hud.add_child(board)
+	board.display(self,REEF_PHOTOS.resolve_profile(get_tree()),REEF_PHOTOS.browser_session(get_tree()))
 
 func _refresh_case() -> Dictionary:
 	var account := REEF_PHOTOS.browser_session(get_tree())

@@ -137,7 +137,7 @@ func _sync_skate_progress(now: int) -> void:
 func _sync_activities(now: int) -> void:
 	if not admitted: return
 	activities.flush(self,now)
-	var waiting := not activities.pending.is_empty() or not _pending_skate.is_empty() or not _flight_sync.is_empty()
+	var waiting := not survey_pending.is_empty() or not activities.pending.is_empty() or not _pending_skate.is_empty() or not _flight_sync.is_empty()
 	if not waiting: _saving_since = 0
 	elif _saving_since==0: _saving_since = now
 	var notice := ""
@@ -191,6 +191,10 @@ var _garden_notice: Label
 var _garden_notice_until := 0
 var _login_layer: CanvasLayer
 signal fishing_reply(message: Dictionary)
+signal survey_reply(subject: String, ok: bool, text: String)
+var reef_survey := {}
+var survey_pending := {}
+var _survey_retry_at := 0
 signal reef_photos_reply(message: Dictionary)
 var _fishing_state: Dictionary = {}
 var _reef_photos: Array = []
@@ -409,6 +413,8 @@ func _web_leave(message: String) -> void:
 	if _family_voice != null:
 		_family_voice.setAvailable(false)
 	_skate_account_id = 0
+	reef_survey.clear()
+	survey_pending.clear()
 	activities.reset()
 	_pending_skate.clear()
 	_save_notice = ""
@@ -580,6 +586,8 @@ func _process(delta: float) -> void:
 	_sync_skate_progress(now)
 	_sync_activities(now)
 	_sync_flight_licenses(now)
+	if admitted and not survey_pending.is_empty() and now >= _survey_retry_at:
+		_send_survey()
 	if not _house_paint_request.is_empty() and now >= _house_paint_until:
 		_house_paint_request = ""
 		_house_paint_until = 0
@@ -647,7 +655,9 @@ func _on_web_message(message: Dictionary) -> void:
 				return
 			if _skate_account_id != int(message.id):
 				_pending_skate.clear()
+				survey_pending.clear()
 				_flight_sync.clear()
+			reef_survey.clear()
 			_skate_account_id = int(message.id)
 			activities.begin(_skate_account_id,message.progress.get("activitySaves"))
 			air_mail_courses = 0
@@ -834,6 +844,10 @@ func _on_web_message(message: Dictionary) -> void:
 				coral_reply.emit(message.ok)
 			if message.get("action") == "turtleRescue":
 				turtle_reply.emit(message.ok)
+			if message.get("action") == "reefSurvey" and message.requestId == survey_pending.get("requestId"):
+				var subject: String = survey_pending.subject
+				survey_pending.clear()
+				survey_reply.emit(subject,message.ok,message.text)
 			if message.get("action") == "reefPhotos":
 				reef_photos_reply.emit(message)
 			if message.get("action") == "yard" and message.get("requestId") == _yard_retry.get("id"):
@@ -1282,6 +1296,18 @@ func save_turtle_step(step: int) -> bool:
 	_send_pose()
 	return _send_packet({"type":"progress","action":"turtleRescue","step":step})
 
+func send_survey(subject: String) -> bool:
+	if not admitted or not survey_pending.is_empty() or reef_survey.is_empty(): return false
+	survey_pending = {"type":"progress","action":"reefSurvey","subject":subject,"round":reef_survey.done+1,
+		"requestId":Crypto.new().generate_random_bytes(12).hex_encode()}
+	_send_survey()
+	return true
+
+func _send_survey() -> void:
+	_survey_retry_at = Time.get_ticks_msec()+1600
+	_send_pose()
+	_send_packet(survey_pending)
+
 func reef_photos_snapshot() -> Array:
 	return _reef_photos.duplicate() if admitted else []
 
@@ -1350,6 +1376,8 @@ func _update_progress(data: Dictionary) -> void:
 		_fishing_state = data.fishing.duplicate()
 		_fishing_state["_received_at"] = data.serverTime
 		_sync_fishing_clock(data)
+	if data.has("reefSurvey"):
+		reef_survey = {"done":int(data.reefSurvey.done),"shots":int(data.reefSurvey.shots)} if data.reefSurvey is Dictionary else {}
 	if data.get("reefPhotos") is Array:
 		_reef_photos = data.reefPhotos.duplicate()
 	if data.get("pets") is Dictionary:

@@ -43,6 +43,7 @@ var look_stick: Control
 var rise: Button
 var sink: Button
 var back: Button
+var finder := preload("res://game/scuba/photo_finder.gd").new()
 var sonar: SONAR
 var sonar_button: Button
 var photo_button: Button
@@ -64,6 +65,7 @@ var rings: Node3D
 var geysers: Node3D
 var _banner_time:=0.0
 var _previous_counts := Vector2i(-1, -1)
+var _previous_goal := ""
 var _original_scale := 1.0
 var _touch=ROUTER.new()
 var _pad=GAMEPAD.new()
@@ -198,6 +200,8 @@ func _build_hud() -> void:
 	sonar = SONAR.new()
 	sonar.reef = self
 	hud.add_child(sonar)
+	hud.add_child(finder)
+	finder.setup(self)
 	move_stick=STICK.new()
 	look_stick=STICK.new()
 	look_stick.camera_control=true
@@ -475,11 +479,14 @@ func take_photo() -> Dictionary:
 			_banner_time = 2.2
 			treasure_banner.show()
 		return {"ok":false,"text":"Sign in to save reef photos."}
+	var assignment := finder.shoot()
+	if not assignment.is_empty() and not assignment.ok: return assignment
 	REEF_PHOTOS.play_shutter(self)
 	_flash_time=0.22
 	if _flash!=null:
 		_flash.color=Color(1.0,1.0,1.0,0.42)
 		_flash.show()
+	if not assignment.is_empty(): return assignment
 	_reef_photos=REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
 	var match_entry: Dictionary=REEF_PHOTOS.capture_in_view(camera,art,_reef_photos)
 	if match_entry.is_empty():
@@ -735,7 +742,9 @@ func _physics_process(delta: float) -> void:
 	rescue.update(delta,blocked)
 	kingdom.update(delta,blocked)
 	wildlife.update(delta,blocked)
-	if blocked:return
+	if blocked:
+		finder.update(delta,true)
+		return
 	var kb := _directional_input()
 	kb += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	var axis:Vector2=(kb+_pad.move()+diver.touch_motion).limit_length()
@@ -747,6 +756,7 @@ func _physics_process(delta: float) -> void:
 	_swim(axis,vertical,delta,lift)
 	art.update_depth_mood(diver.position.y)
 	_update_camera(delta)
+	finder.update(delta,false)
 	if treasures!=null:
 		treasures.check_diver(diver.position, camera)
 	if rings!=null:
@@ -760,14 +770,16 @@ func _physics_process(delta: float) -> void:
 		depth.text = heading
 		depth.reset_size()
 	var counts := Vector2i(treasures.found_count, rings.passed_count)
-	if counts != _previous_counts:
+	var goal := finder.goal() if sonar.enabled or counts==Vector2i.ZERO else ""
+	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
+		_previous_goal = goal
 		var parts := PackedStringArray()
 		if counts.x > 0:
 			parts.append("Treasures %d / %d" % [counts.x, treasures.total_count()])
 		if counts.y > 0:
 			parts.append("Rings %d / %d" % [counts.y, rings.total_count()])
-		activity_counts.text = "  ·  ".join(parts)
+		activity_counts.text = goal if not goal.is_empty() else "  ·  ".join(parts)
 		activity_counts.reset_size()
 	var meter := kingdom.meter if kingdom.meter.visible else rescue.meter
 	if kingdom.meter.visible: rescue.meter.hide()
@@ -778,7 +790,7 @@ func _physics_process(delta: float) -> void:
 	elif wildlife.meter.visible: meter = wildlife.meter
 	if meter.visible and treasure_banner.visible and meter.get_global_rect().intersects(treasure_banner.get_global_rect()):
 		meter.hide()
-	activity_counts.visible = counts!=Vector2i.ZERO and not (meter.visible and meter.get_global_rect().intersects(activity_counts.get_global_rect()))
+	activity_counts.visible = not activity_counts.text.is_empty() and not (meter.visible and meter.get_global_rect().intersects(activity_counts.get_global_rect()))
 
 
 func _on_ring_passed(passed: int, total: int, completed: bool) -> void:

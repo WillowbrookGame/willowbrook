@@ -62,7 +62,7 @@ try{
  assert.notEqual(aw.session,bw.session);
  const progressKeys=['activitySaves','airMail','bankCoinWork','bankEligible','classes','coralPrizes','coralRescues','fishing','flightGear','flightLicenses','furniture','gardenLastTendedAt',
   'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
-  'pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
+  'pets','reefPhotos','reefSurvey','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
   'stars','turtleStep','vehicleOffer','wardrobe','yard'];
  for(const welcome of [aw,bw]){
   assert.deepEqual(Object.keys(welcome.progress).sort(),progressKeys);
@@ -237,12 +237,38 @@ try{
  assert.deepEqual(raft.activitySaves,expected);
  a.send({type:'progress',action:'reefPhotos',operation:'record',species:'humpback',requestId:'reef_photo_1234'});
  assert.equal((await a.take(m=>m.action==='reefPhotos')).ok,true);
+ const survey=async subject=>{
+  a.send({type:'progress',action:'reefSurvey',requestId:'survey_'+subject,subject,round:1});
+  return a.take(m=>m.action==='reefSurvey');
+ };
+ const counter=async ()=>{
+  await new Promise(r=>setTimeout(r,55));
+  a.send(pose('dive_shop',-2,2));
+ };
+ assert.deepEqual(aw.progress.reefSurvey,{done:0,shots:-1});
+ await counter();
+ assert.deepEqual((await survey('start')).reefSurvey,{done:0,shots:0});
+ assert.equal((await survey('claim')).ok,false);
+ assert.equal((await survey('clownfish')).ok,false);
+ await visit([30,-14,-40]);
+ assert.equal((await survey('gate')).ok,false);
+ await visit([0,-8,0]);
+ assert.deepEqual((await survey('gate')).reefSurvey,{done:0,shots:2});
+ await visit([-6,-3,13]);
+ assert.equal((await survey('sunfish')).ok,false);
+ assert.deepEqual((await survey('clownfish')).reefPhotos,['humpback','clownfish']);
+ assert.equal((await survey('claim')).ok,false);
+ await counter();
+ const reward=await survey('claim');
+ assert.deepEqual(reward.reefSurvey,{done:1,shots:-1});
+ assert.equal(reward.stars,23);
+ assert.equal((await survey('claim')).stars,23,'One award even if the receipt was lost');
  const disconnect=once(b.ws,'close');b.ws.close();await disconnect;
  await a.take(m=>m.type==='world'&&m.presence.length===1);
  const reload=await connect();reload.send({type:'resume',session:aw.session});
  const replay=await reload.take(m=>m.type==='welcome');
  assert.equal(replay.id,aw.id);
- assert.equal(replay.progress.stars,18);
+ assert.equal(replay.progress.stars,23);
  assert.equal(replay.progress.gardenLastTendedAt,saved.gardenLastTendedAt);
  await a.take(m=>m.type==='denied');
  await server.close();
@@ -250,7 +276,8 @@ try{
  const resumed=await connect();resumed.send({type:'resume',session:aw.session});
  const loaded=await resumed.take(m=>m.type==='welcome');
  assert.equal(loaded.id,aw.id);
- assert.equal(loaded.progress.stars,18);
+ assert.equal(loaded.progress.stars,23);
+ assert.deepEqual(loaded.progress.reefSurvey,{done:1,shots:-1});
  assert.deepEqual(loaded.progress.activitySaves,expected,'Server restart retains activity progress');
  assert.deepEqual(loaded.progress.coralPrizes.wins,[1,2,1,1]);
  assert.equal(loaded.progress.coralPrizes.bag,2);
@@ -261,14 +288,14 @@ try{
  resumed.send(pose('town',20,49));resumed.send(tend);
  repeated=await resumed.take(m=>m.type==='progress');
  assert.equal(repeated.ok,false);
- assert.equal(repeated.stars,18);
+ assert.equal(repeated.stars,23);
  const signout=once(resumed.ws,'close');resumed.send({type:'logout'});await signout;
  const retired=await connect();retired.send({type:'resume',session:aw.session});
  assert.match((await retired.take(m=>m.type==='denied')).error,/sign in again/i);
  const [,fresh]=await login(seeds[0]);
- assert.equal(fresh.progress.stars,18);
+ assert.equal(fresh.progress.stars,23);
  assert.deepEqual(fresh.progress.activitySaves,expected);
- assert.deepEqual(fresh.progress.reefPhotos,['humpback']);
+ assert.deepEqual(fresh.progress.reefPhotos,['humpback','clownfish']);
  assert.equal(fresh.progress.turtleStep,5);
  assert.deepEqual(fresh.progress.coralPrizes.wins,[1,2,1,1]);
  assert.equal(fresh.progress.coralPrizes.bag,2);
@@ -276,6 +303,7 @@ try{
  assert.equal(unchanged.progress.stars,0);
  assert.deepEqual(unchanged.progress.activitySaves,{});
  assert.deepEqual(unchanged.progress.reefPhotos,[]);
+ assert.deepEqual(unchanged.progress.reefSurvey,{done:0,shots:-1});
  assert.equal(unchanged.progress.coralRescues,0,'Each diver has a separate garden');
  assert.equal(unchanged.progress.turtleStep,0,'Other divers have their own rescue');
  assert.equal(unchanged.progress.airMail,0,'Each pilot earns their own license');

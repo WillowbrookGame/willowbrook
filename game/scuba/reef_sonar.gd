@@ -42,6 +42,12 @@ func _draw() -> void:
 		if home.y > from.y+1.5: name += " ↑"
 		elif home.y < from.y-1.5: name += " ↓"
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
+	var photo: Dictionary = reef.finder.bearing()
+	if not photo.is_empty() and reef.finder.subject.is_empty():
+		var label: String = photo.label
+		if photo.point.y > from.y+1.5: label += " ↑"
+		elif photo.point.y < from.y-1.5: label += " ↓"
+		tags.append(_mark(photo.point,label,Color("#83ffcf"),area,tags))
 	var rescue: Node3D = reef.rescue
 	if not rescue.button.visible or rescue._escorting():
 		tags.append(_mark(rescue.target(),rescue.marker(),Color("#baff91"),area,tags))
