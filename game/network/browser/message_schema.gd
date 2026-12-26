@@ -11,7 +11,7 @@ const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","snowbell","neighborhood",SKYHILL.ZONE,"balloon_climb","private"]
+const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","rapids","snowbell","neighborhood",SKYHILL.ZONE,"balloon_climb","private"]
 
 
 const BUG_BOOK = preload("res://game/network/browser/bug_catalog.json")
@@ -527,6 +527,36 @@ static func _pb_match(v: Dictionary) -> bool:
 	if v.has("view") and not _pb_view(v.view):return false
 	return true
 
+static func _rapids(m: Dictionary) -> bool:
+	match m.get("action"):
+		"busy": return true
+		"card","result":
+			if not _whole(m.get("stars"),0,9007199254740991.0) or not m.get("cave") is bool: return false
+			for key in ["day","today","best","mask","milestones"]:
+				if not _whole(m.get(key),0,1000000000): return false
+			if m.mask>4095 or m.milestones>3: return false
+			for field in ["fed","brushed","played","crests"]:
+				if not _whole(m.get(field,0),0,4095):return false
+			if not _whole(m.get("rider",0),0,12):return false
+			if m.has("care") and (not _whole(m.care,-1,47) or not m.get("ok") is bool):return false
+			return m.action=="card" or (m.get("ok") is bool and _whole(m.get("earned"),0,10))
+		"lobby","start":
+			if not _whole(m.get("mode"),0,2) or not _whole(m.get("seed"),1,999999): return false
+			if not _whole(m.get("mission",-1),-1,11):return false
+			if not m.get("shared") is bool or not m.get("cave") is bool: return false
+			if not m.get("people") is Array or m.people.size()>4 or not _whole(m.get("slot"),0,m.people.size()-1): return false
+			for p in m.people:
+				if not p is Dictionary or not _text(p.get("alias"),32) or not _text(p.get("character"),16): return false
+				if not WEAR.valid(p.get("style","-----")) or not _whole(p.get("kit"),0,80): return false
+				if not _whole(p.get("friend",-1),-1,11): return false
+			return true
+		"step":
+			if not _whole(m.get("frame"),1,2147483647) or not m.get("inputs") is Array or m.inputs.is_empty() or m.inputs.size()>4: return false
+			for cmd in m.inputs:
+				if not _whole(cmd,-1,63): return false
+			return true
+	return false
+
 static func _rally(m: Dictionary) -> bool:
 	match m.get("action"):
 		"busy": return true
@@ -567,6 +597,7 @@ static func valid(message: Variant) -> bool:
 			return _whole(m.get("earned",0),0,145) and _whole(m.get("id",0),0,2147483646) and _whole(m.get("course",0),0,1000000)
 		"balloonStars":
 			return m.get("ok") is bool and _whole(m.get("earned"),0,50) and _whole(m.get("stars"),0,9007199254740991.0)
+		"rapids": return _rapids(m)
 		"rally": return _rally(m)
 		"welcome":
 			if m.has("campKey") and not _text(m.campKey,32): return false

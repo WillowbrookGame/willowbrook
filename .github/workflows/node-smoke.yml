@@ -23,6 +23,8 @@ jobs:
       - run: node game/network/browser/test-standalone-runtime.mjs
       - name: Snowbell Rally lobby, shared inputs and Island Cup
         run: node game/network/browser/test_snowbell.mjs
+      - name: Wildwater Rapids crews, replay and Stars
+        run: node game/network/browser/test_rapids.mjs
       - name: Balloon Climb race, Skydive rewards and saved Stars
         run: |
           node game/network/browser/test_balloon_climb.mjs

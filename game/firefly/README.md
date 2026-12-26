@@ -4,6 +4,10 @@ Walk to the first cross street by the musical keys and follow the sign east betw
 
 Find four striped paddles, one at a time, and fit them at the mill's short south pier. Ask the mill for a clue when empty-handed. Everyone has a personal set. Friends can pick up the same paddle together and see each other carrying it. Fit all four yourself to start your wheel and the firefly flight. Explore the hollow behind the falls, the foxes, campfire, spring mushrooms, wishing tree and treehouse zipline. The carried paddle straps to the character's back and stays there during the two-handed zipline ride. Fitted paddles are saved when you install them. Leave with an unfitted paddle and it returns to its hiding place. Come back after completing the hunt to replay the lanterns at the mill.
 
+## Wildwater Rapids
+
+Look for the yellow raft beside the mill. Use the Wildwater arch to visit the [rescue sanctuary and river runs](../rapids/README.md). You can start rafting right away. Repair your waterwheel to open Lantern Grotto on the right fork.
+
 ## Ember Camp
 
 Walk west from the fork to the tents. Open **Camp** with F, gamepad Y, or the yellow button. Choose a pennant, switch on your lantern, sing, or take a seat. E or the interaction button starts a marshmallow and eats it when you're ready. Use **Turn stick** to slow the browning. Try sitting quietly with a friend and watching Maple. Move to stand up or wake up. The morning view and cocoa are personal.
