@@ -18,6 +18,9 @@
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sanctuary.glb" id="34_rim"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sanctuary-gardens.glb" id="35_fans"]
 
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-kingdom.glb" id="36_palace"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-kingdom-gardens.glb" id="37_plates"]
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_Launch"]
 size = Vector3(3.64, 1.12, 7.6)
 
@@ -410,6 +413,10 @@ omni_range = 12.0
 [node name="Bay" parent="." instance=ExtResource("29_bay")]
 
 [node name="Shoals" parent="." instance=ExtResource("30_shoal")]
+
+[node name="Kingdom" parent="." instance=ExtResource("36_palace")]
+
+[node name="KingdomGardens" parent="." instance=ExtResource("37_plates")]
 
 [node name="Sanctuary" parent="." instance=ExtResource("34_rim")]
 

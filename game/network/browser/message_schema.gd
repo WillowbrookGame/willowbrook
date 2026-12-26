@@ -424,7 +424,7 @@ static func _reef_cargo(v: Variant) -> bool:
 	var ping: Variant = v.get("ping")
 	if not ping is Dictionary: return false
 	if not ping.is_empty() and not (_whole(ping.get("id"),1,2147483647) and _num(ping.get("x"),-58,58) \
-			and _num(ping.get("y"),-30,1) and _num(ping.get("z"),-78,72 if ping.x>=0 else 26)): return false
+			and _num(ping.get("y"),-30,1) and _num(ping.get("z"),-78,72)): return false
 	var haul: Dictionary = rules.hauls[(int(v.round)-1)%rules.hauls.size()]
 	return v.get("charged") is bool and v.get("replay") is bool and _num(v.get("pulse"),0,rules.surge) \
 		and _num(v.get("x"),haul.min[0],haul.max[0]) and _num(v.get("z"),haul.min[1],haul.max[1]) \
@@ -457,6 +457,7 @@ static func _skate_progress(v: Variant) -> bool:
 	return _whole(p.get("parts"), 0, 7) and _whole(p.get("tricks"), 0, 511) and p.get("board") in ["", "maple_starter"]
 
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and (v.has("coralRescues") or v.get("action")=="coralRescue") and not _whole(v.get("coralRescues"),0,15): return false
 	if v is Dictionary and (v.has("turtleStep") or v.get("action")=="turtleRescue") and not _whole(v.get("turtleStep"),0,7): return false
 	if v is Dictionary and v.has("airMail") and not _whole(v.airMail,0,3): return false
 	if v is Dictionary and v.has("flightGear") and not _rows(v.flightGear,2,func(id): return id in ["hang_glider","jetpack"]):
@@ -653,7 +654,7 @@ static func valid(message: Variant) -> bool:
 					and _whole(choice.get("price"),0,9007199254740991.0) and _whole(choice.get("revision"),0,9007199254740991.0)))
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
+			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"voice":

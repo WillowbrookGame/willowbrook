@@ -58,7 +58,7 @@ try{
  const [a,aw]=await login(seeds[0]),[b,bw]=await login(seeds[1]);
  assert.notEqual(aw.id,bw.id);
  assert.notEqual(aw.session,bw.session);
- const progressKeys=['airMail','bankCoinWork','bankEligible','classes','fishing','flightGear','furniture','gardenLastTendedAt',
+ const progressKeys=['airMail','bankCoinWork','bankEligible','classes','coralRescues','fishing','flightGear','furniture','gardenLastTendedAt',
   'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
   'pets','reefPhotos','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
   'stars','turtleStep','vehicleOffer','wardrobe','yard'];
@@ -156,6 +156,20 @@ try{
   assert.equal((await help(step)).turtleStep,next,'Retries are idempotent');
  }
  assert.equal((await help(5)).ok,false);
+ const finish=async site=>{
+  a.send({type:'progress',action:'coralRescue',site});
+  return a.take(m=>m.type==='progress'&&m.action==='coralRescue');
+ };
+ assert.equal(aw.progress.coralRescues,0);
+ assert.equal((await finish(0)).ok,false,'A diver at Shell Cove cannot return the school');
+ assert.equal((await finish(4)).ok,false);
+ for(const [site,x,z,flags] of [[2,-41,32,4],[0,-40,48,5],[3,-47,31,13],[1,-35,31,15]]){
+  await new Promise(r=>setTimeout(r,55));
+  a.send({...pose('reef',x,z),y:site===0?-3.5:-5});
+  if(site===2)assert.equal((await finish(1)).ok,false,'Hand a shell to the right crab');
+  assert.equal((await finish(site)).coralRescues,flags);
+  assert.equal((await finish(site)).coralRescues,flags,'Repeated saves are safe');
+ }
  const disconnect=once(b.ws,'close');b.ws.close();await disconnect;
  await a.take(m=>m.type==='world'&&m.presence.length===1);
  const reload=await connect();reload.send({type:'resume',session:aw.session});
@@ -170,6 +184,7 @@ try{
  const loaded=await resumed.take(m=>m.type==='welcome');
  assert.equal(loaded.id,aw.id);
  assert.equal(loaded.progress.stars,2);
+ assert.equal(loaded.progress.coralRescues,15,'All four rescues persist');
  assert.equal(loaded.progress.turtleStep,5,'Pebble remembers the diver after a restart');
  assert.equal(loaded.progress.airMail,3,'Pilot license survives a restart');
  assert.deepEqual(loaded.progress.wardrobe,aw.progress.wardrobe);
@@ -184,6 +199,7 @@ try{
  assert.equal(fresh.progress.stars,2);
  const [jobsPlayer,unchanged]=await login(seeds[1]);
  assert.equal(unchanged.progress.stars,0);
+ assert.equal(unchanged.progress.coralRescues,0,'Each diver has a separate garden');
  assert.equal(unchanged.progress.turtleStep,0,'Other divers have their own rescue');
  assert.equal(unchanged.progress.airMail,0,'Each pilot earns their own license');
  assert.equal(unchanged.progress.gardenLastTendedAt,null);

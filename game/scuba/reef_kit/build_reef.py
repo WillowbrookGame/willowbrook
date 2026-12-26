@@ -68,6 +68,8 @@ class Mesh:
         self.face([p+i for i in range(n-1,-1,-1)],c)
         self.face([p+n+i for i in range(n)],c)
     def export(self,name):
+        if '--kingdom-only' in sys.argv and not name.startswith(('reef-sanctuary','reef-kingdom')):
+            return
         if '--sanctuary-only' in sys.argv and not name.startswith('reef-sanctuary'):
             return
         if '--boat-only' in sys.argv and name not in ('reef-boarding','reef-bay','reef-shoals','reef-sand'):
@@ -674,11 +676,12 @@ def bank(x,z,w,d,h,colors,full=True):
 # Rim and backdrop, with distinct hues as the diver rounds each bend.
 for i,z in enumerate(range(30,79,6)):
     for x in [-2.2,60.5]:
-        bank(x,z,5.1,5.0,R.uniform(4.1,6.7),[lavender,cool,yellow][i%3],i%2==1)
+        # A gap at +42 links the two gardens. Move that buttress to the far shore.
+        bank(-60.5 if x<0 and z==42 else x,z,5.1,5.0,R.uniform(4.1,6.7),[lavender,cool,yellow][i%3],i%2==1)
 for i,x in enumerate(range(4,60,7)):
     bank(x,74.6,5.7,5.1,R.uniform(4.3,6.7),cool,i%2==0)
 for i,x in enumerate(range(-58,-2,7)):
-    bank(x,30.3,5.3,4.3,R.uniform(2.1,4.9),pink,i%2==1)
+    bank(x,74.6,5.3,4.3,R.uniform(2.1,4.9),pink,i%2==1)
 # Jellyfish channel, X 9 to 19. Leave room for surfacing and the follow camera.
 for i,z in enumerate([22,27,32,36]):
     for side in [-1,1]:
@@ -708,3 +711,80 @@ for i in range(68):
     if i%2:kelp(beds,x,-6.5,z,R.uniform(.38,.87))
 banks.export('reef-sanctuary')
 beds.export('reef-sanctuary-gardens')
+
+# Coral Kingdom. Keep the sand lanes through the two gates clear for the
+# school. Soft plate coral, sea fans and sponges are a separate draw batch.
+R=random.Random(8703)
+palace=Mesh()
+garden=Mesh()
+royal=['332163','643f87','a05292','df858a','ffba80']
+peach=('ff8974','d4365f','ffe592')
+orchid=('ea68d2','783896','ffc7de')
+aqua=('37e1c3','086996','dcfb82')
+palettes=[peach,orchid,yellow,aqua]
+def plates(x,y,z,r,pal):
+    c,d,lip=pal
+    for j in range(3):
+        a=j*2.4+x
+        s=r*(1-j*.16)
+        garden.column(x+math.sin(a)*r*.28,y+j*.34,z+math.cos(a)*r*.34,
+            [(0,s*.28,s*.28,0,0),(.18,s*.91,s*.81,0,0),(.24,s,s*.92,0,0),
+             (.30,s,s*.92,0,0),(.33,s*.87,s*.79,0,0),(.29,s*.31,s*.28,0,0)],
+             [d,c,lip,lip,c,d],14,.0,.13)
+def tower(x,z,r,h,pal):
+    terrace(palace,x,-7.18,z,r,r*.92,h+.78,royal,9)
+    y=h-6.48
+    plates(x,y,z,r*.65,pal)
+    for j in range(2):
+        a=math.pi*j+x
+        px=x+math.sin(a)*r*.91
+        pz=z+math.cos(a)*r*.91
+        fan(garden,px,-6.52,pz,R.uniform(2.5,4.7),a+1.6,pal)
+        kelp(garden,px+.38,-6.6,pz+.35,R.uniform(2.0,4.9))
+        for k in range(3):
+            sponge(garden,px+k*.39,-6.51,pz-.63,R.uniform(.5,1.35),pal[0],pal[2])
+    if h<3.65: coral(garden,x,y+.54,z,min(2.7,5.52-h),pal,.35)
+
+# Fan-lined gateway and the crown at the far end of the palace.
+for i,z in enumerate(range(30,73,6)):
+    if z!=42:tower(-60,z,4.7,R.uniform(3.2,5.28),palettes[i%4])
+for i,(x,z,r,h) in enumerate([
+        (-10,31,3.15,3.5),(-28,27,2.9,3.6),(-40,24,2.85,2.6),(-51,26,2.35,3.3),
+        (-31,41,2.0,2.6),(-46,39,1.86,2.3),(-53,47,2.1,2.1),(-51,53,2.25,3.4),
+        (-46,56,2.48,4.55),(-41,56,2.6,3.45),(-37,58,2.15,2.54),
+        (-28,58,3.17,4.26),(-22,57,3.62,2.41),(-11,53,3.15,3.27),
+        (-12,63,3.01,4.44),(-33,66,2.55,4.54),(-53,67,3.51,3.85)]):
+    tower(x,z,r,h,palettes[i%4])
+def passage(x,z,dx,dz,pal):
+    for s in [-1,1]:
+        ax=x+s*dx*5.8
+        az=z+s*dz*5.8
+        tower(ax,az,2.32,4.53,pal)
+        coral(garden,ax-s*dx*1.99,-6.48,az-s*dz*1.99,2.45,pal,.2)
+    # Tapered lobes arch over the open lane.
+    for j in range(-4,5):
+        v=j*1.29
+        y=-1.43-.055*v*v
+        w,d=(1.36,1.06) if dx else (1.06,1.36)
+        palace.column(x+v*dx,y,z+v*dz,[(0,w*.61,d*.56,0,0),(.31,w,d,0,0),
+            (.81,w*.83,d*.94,0,0),(1.04,w*.51,d*.53,0,0)],royal[1:],9,.03,.1)
+        if abs(j)>=3:plates(x+v*dx,y+.85,z+v*dz,.69,pal)
+passage(-20,40,1,0,peach)
+passage(-32,48,0,1,aqua)
+passage(-43,63,1,0,orchid)
+# The garden at the end of the route. A crown of staghorns around the nest.
+for j in range(15):
+    a=.73+4.82*j/14
+    x=-44+math.cos(a)*4.6
+    z=48+math.sin(a)*4.6
+    h=1.6+1.95*math.sin(j*math.pi/14)**2
+    coral(garden,x,-6.47,z,h,peach if j%2 else orchid,j*.4)
+    plates(x,-6.44,z,.74,yellow if j%2 else aqua)
+for i in range(82):
+    x=R.uniform(-55,-5)
+    z=R.uniform(26,70)
+    star(garden,x,z,R.uniform(.2,.55))
+    if z>56 or x>-10:
+        kelp(garden,x,-6.53,z,R.uniform(1.55,4.3))
+palace.export('reef-kingdom')
+garden.export('reef-kingdom-gardens')

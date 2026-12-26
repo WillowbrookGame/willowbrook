@@ -45,6 +45,11 @@ func _draw() -> void:
 	var rescue: Node3D = reef.rescue
 	if not rescue.button.visible or rescue._escorting():
 		tags.append(_mark(rescue.target(),rescue.marker(),Color("#baff91"),area,tags))
+	var garden: Dictionary = reef.kingdom.target(from)
+	if not garden.is_empty() and (from.distance_to(garden.point)>3 or reef.kingdom.busy()):
+		# Keep room for the distance on the compact sonar tags.
+		var short := {"Peach arch":"Peach","Mint arch":"Mint","Turn here":"Turn","Crown Garden":"Crown","Shell beds":"Shells"}
+		tags.append(_mark(garden.point,short.get(garden.label,garden.label),Color("#ffcf77"),area,tags))
 	if reef.rings.lead != null:
 		tags.append(_mark(reef.rings.lead.global_position,"Ring",UI.GOLD,area,tags))
 	if nearest != null:

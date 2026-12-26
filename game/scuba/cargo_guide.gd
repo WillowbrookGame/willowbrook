@@ -24,6 +24,7 @@ func _draw() -> void:
 	if not ping.is_empty() and ping.id != cargo.state.viewer and not cue.get("postcard",false):
 		_draw_cue({"label":"Friend", "point":Vector3(ping.x,ping.y,ping.z)},true)
 	if reef.rescue.button.visible and not reef.rescue._escorting() and not cargo.towing: return
+	if cue.is_empty(): cue = reef.kingdom.bearing()
 	if cue.is_empty(): cue = reef.rescue.bearing()
 	if cue.is_empty(): return
 	_draw_cue(cue,false)
@@ -62,7 +63,7 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 				point.y = 202
 		elif area.x < 760 and not cargo.state.get("ping",{}).is_empty():
 			point.y = maxf(point.y,250)
-		for control: Control in [reef.rescue.meter,reef.rescue.button]:
+		for control: Control in [reef.rescue.meter,reef.rescue.button,reef.kingdom.meter,reef.kingdom.button]:
 			if not control.visible: continue
 			var obstacle := Rect2(control.position/s,control.size/s).grow_individual(99,22,99,22)
 			if obstacle.has_point(point):

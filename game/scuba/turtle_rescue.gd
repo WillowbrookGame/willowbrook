@@ -381,6 +381,7 @@ func update(dt: float, blocked: bool) -> void:
 		_release()
 		if _escorting(): escort.pause()
 	if at.distance_squared_to(pebble.position)>42*42 and step<GARDEN:
+		if working and _pending<=0: _release()
 		hide()
 		return
 	show()

@@ -17,6 +17,7 @@ const RETURN_BOAT := preload("res://game/scuba/return_boat.gd")
 var boarding := RETURN_BOAT.new()
 const TURTLE := preload("res://game/scuba/turtle_rescue.gd")
 var rescue := TURTLE.new()
+var kingdom := preload("res://game/scuba/coral_kingdom.gd").new()
 const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
 const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
 const FISHING=preload("res://game/fishing_game.gd")
@@ -26,7 +27,6 @@ const GAMEPAD=preload("res://game/gamepad_state.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
 const EXTENT:=Vector2(58,78)
-const SHORE_Z:=26.0
 const INLET_Z:=72.0
 const TOP:=-.35
 const SPEED:=5.6
@@ -189,6 +189,7 @@ func _build_hud() -> void:
 	add_child(hud)
 	cargo.setup(self)
 	rescue.setup(self,_photo_account)
+	kingdom.setup(self,_photo_account)
 	var guide := CARGO_GUIDE.new()
 	guide.cargo = cargo
 	hud.add_child(guide)
@@ -312,6 +313,7 @@ func _layout(force_touch := false) -> void:
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
 	rescue.layout(s,area,touch_ui)
+	kingdom.layout(s,area,touch_ui)
 	var hint := hud.get_node("SwimHint") as Label
 	var slim := area.x < 1060
 	if _pad_hint:
@@ -435,6 +437,8 @@ func open_photo_book() -> void:
 	photo_book.open("reef")
 	rescue.button.hide()
 	rescue.meter.hide()
+	kingdom.button.hide()
+	kingdom.meter.hide()
 	if is_instance_valid(_presence):
 		_presence.set_zone_book_open(self,true)
 	sonar_button.hide()
@@ -576,7 +580,8 @@ func _route_pad(event: InputEvent) -> void:
 		"interact":
 			if boarding.in_reach(): boarding.offer()
 			elif rescue.can_act(): rescue.interact()
-			elif not rescue.near_rescue(): return_to_shop()
+			elif kingdom.can_act(): kingdom.interact()
+			elif not rescue.near_rescue() and not kingdom.nearby(): return_to_shop()
 
 
 func _input(event: InputEvent) -> void:
@@ -651,6 +656,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif rescue.can_act():
 				rescue.interact()
 				get_viewport().set_input_as_handled()
+			elif kingdom.can_act():
+				kingdom.interact()
+				get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_C or event.keycode==KEY_C:
 			_toggle_mouse_look()
 			get_viewport().set_input_as_handled()
@@ -710,6 +718,7 @@ func _physics_process(delta: float) -> void:
 	var blocked := not swim_controls_active()
 	cargo.update(delta,blocked)
 	rescue.update(delta,blocked)
+	kingdom.update(delta,blocked)
 	if blocked:return
 	var kb := _directional_input()
 	kb += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
@@ -744,7 +753,8 @@ func _physics_process(delta: float) -> void:
 			parts.append("Rings %d / %d" % [counts.y, rings.total_count()])
 		activity_counts.text = "  ·  ".join(parts)
 		activity_counts.reset_size()
-	var meter := rescue.meter
+	var meter := kingdom.meter if kingdom.meter.visible else rescue.meter
+	if kingdom.meter.visible: rescue.meter.hide()
 	if meter.visible and treasure_banner.visible and meter.get_global_rect().intersects(treasure_banner.get_global_rect()):
 		meter.hide()
 	activity_counts.visible = counts!=Vector2i.ZERO and not (meter.visible and meter.get_global_rect().intersects(activity_counts.get_global_rect()))
@@ -784,17 +794,20 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		target = _trim_depth(target, rings.lead)
 	if not cargo.towing:
 		target = rescue.velocity(diver.position,target,vertical)
+		if kingdom.school.active and not kingdom.school.startled:
+			# Full keyboard input can pace the school. Leave lateral movement free.
+			var offset := kingdom.school.center-diver.position
+			var toward := offset.normalized()
+			var pace := clampf(3.82+(offset.length()-3.55)*1.25,2.5,SPEED)
+			target -= toward*maxf(target.dot(toward)-pace,0.0)
+		elif kingdom.hollow.carrying>=0:
+			target *= .77
 	if swim_player!=null:
 		DIVER_VIEW.animate(swim_player,target.length_squared()>.15)
 	target.y+=lift
 	diver.velocity=diver.velocity.move_toward(target,(18.0 if target.length_squared()>.03 else 26.0)*dt)
-	var in_inlet := diver.position.z>SHORE_Z
 	diver.move_and_slide()
 	var at:=diver.position
-	# Slide along the inside corner without snapping back to the old shore.
-	if at.z>SHORE_Z and at.x<0:
-		if in_inlet: at.x = 0
-		else: at.z = SHORE_Z
 	var floor_y:float=art.floor_at(at)
 	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=floor_y+.9 and diver.velocity.y<0.0):
 		diver.velocity.y=0.0
@@ -827,13 +840,14 @@ func _update_camera(dt: float) -> void:
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
 	if rescue.is_inside_tree(): rescue.frame_target(dt,_yaw)
-	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset
+	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset + kingdom.view_offset
 	# See the whole loop while circling the coral. Pull back for two swimmers.
 	var circle := rescue.circle_view
-	var wide := rescue.wide_view
+	var wide := maxf(rescue.wide_view,kingdom.wide)
 	if circle>.001: pivot = pivot.lerp(rescue.points[rescue.LOOP],circle*(.74-.29*narrow))
 	var pitch := lerpf(minf(1.12,-_pitch+.64*cargo.net_focus),-1.46,circle)
-	var arm := Basis(Vector3.UP,_yaw+rescue.view_yaw)*Basis(Vector3.RIGHT,pitch)*Vector3.BACK
+	pitch = lerpf(pitch,minf(pitch,-.54),kingdom.wide)
+	var arm := Basis(Vector3.UP,_yaw+rescue.view_yaw+kingdom.view_yaw)*Basis(Vector3.RIGHT,pitch)*Vector3.BACK
 	camera.fov = 66+circle*(26+11*narrow)+wide*4
 	var destination := pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
 	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
@@ -857,7 +871,7 @@ func _update_camera(dt: float) -> void:
 	if at.distance_squared_to(pivot) > .02:
 		# Keep the swimmer in the lower third and the next opening in sight.
 		camera.look_at(pivot, Vector3.UP)
-		camera.rotate_object_local(Vector3.RIGHT, (.203-.045*wide)*(1-circle))
+		camera.rotate_object_local(Vector3.RIGHT, (.203-.045*wide)*(1-circle)-.116*absf(kingdom.view_yaw)*(1-narrow))
 
 func return_to_shop() -> void:
 	if not swim_controls_active():return

@@ -121,17 +121,13 @@ func _run() -> void:
 	cargo.interact()
 	for i in 4: await physics_frame
 	check(cargo.state.round==4 and cargo.local.stage==0 and cargo.state.mode=="rest","Replay starts a new trip")
-	check(reef.EXTENT==Vector2(58,78) and reef.SHORE_Z==26 and reef.INLET_Z==72,"Preserve the wreck and extend the eastern shelf")
-	diver.position = Vector3(-21,-1,25.9)
-	diver.velocity = Vector3.BACK*5
-	steer(Vector3.BACK)
-	for i in 8: await physics_frame
-	check(is_equal_approx(diver.position.z,26.0),"West shore still ends at the old boundary")
-	diver.position = Vector3(.1,-.8,27)
-	diver.velocity = Vector3.LEFT*5
-	steer(Vector3.LEFT)
-	for i in 8: await physics_frame
-	check(diver.position.x>=0 and diver.position.z>26,"Slide along the inlet bank without teleporting")
+	check(reef.EXTENT==Vector2(58,78) and reef.INLET_Z==72,"Preserve the wreck and extend the western shelf")
+	diver.position = Vector3(-20,-3,23)
+	await swim(Vector3(-20,-3,30))
+	check(reef.art.landmark(diver.position)=="Coral Kingdom","West shore leads into the kingdom")
+	diver.position = Vector3(-7,-2.5,42)
+	await swim(Vector3(4,-2.5,42))
+	check(diver.position.x>0,"A diver can cross directly into the inlet")
 	diver.position = Vector3(14,-3.45,51)
 	await swim(Vector3(14,-3.45,57))
 	diver.position = Vector3(21,-3.45,59)

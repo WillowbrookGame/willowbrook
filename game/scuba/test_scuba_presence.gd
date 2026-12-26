@@ -120,6 +120,12 @@ func _lan(args: PackedStringArray) -> void:
 		_check(await _until(func(): return _remote_moving(),7.0),"Vertical-only guest swim animates; last rows %s" % str(session.rows))
 		_check(await _until(func(): return reef.rescue.inlet.shielded(Vector3(24,-3,42),reef.diver.position)),"A second diver can shield Pebble from upstream")
 		_check(await _until(func(): return reef.rescue.inlet.lure==0),"Friend activates the distraction in Shark Pass")
+		_check(not reef.rescue.working,"Leaving Pebble releases the rescue controls")
+		reef.diver.position = Vector3(-20,-3.6,23.65)
+		reef.kingdom.interact()
+		_check(reef.kingdom.school.active,"Host starts herding at the edge of the school")
+		_check(await _until(func(): return reef.kingdom.school.center.z>31.2),"A nearby guest can move the host's school")
+		reef.diver.position = before
 		_check(await _until(func(): return session.rows.is_empty() and session._ghosts.is_empty()),"Guest leaving Reef removes their diver")
 		_check(await _until(func(): return _remote_at(-16.0)),"Guest re-enters without stale ghost")
 		_check(await _until(func(): return session.rows.is_empty() and session.roster.size()==1,15.0),"Disconnect removes guest from host roster")
@@ -144,6 +150,9 @@ func _lan(args: PackedStringArray) -> void:
 		await create_timer(.9).timeout
 		reef.diver.position = reef.rescue.inlet.VENTS[0]
 		await create_timer(.75).timeout
+		reef.diver.position = Vector3(-20,-3.6,26.8)
+		await create_timer(1.2).timeout
+		_check(not reef.kingdom.school.active and reef.kingdom.flags==0,"Helping leaves the guest's school independent")
 		reef.diver.position = reef.boarding.ladder.global_position
 		reef.boarding.offer()
 		_check(reef.boarding.visible,"Guest can board while the host dives")

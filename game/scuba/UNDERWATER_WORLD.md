@@ -8,27 +8,28 @@ The Dive Shop offers a boat ride, equipment and an optional lead. Once in the wa
 | --- | --- | ---: | ---: |
 | Original reef and Phase 1 | X ±29, Z −26 to +26 | 58 × 52 m | 17.4 m |
 | Phase 2 | X ±58, Z −78 to +26 | 116 × 104 m · 4× | 30 m |
-| Phase 3 | Phase 2 plus Turtle Inlet at X 0 to +58, Z +26 to +72 | 14,732 m² · +22% over Phase 2 | 30 m |
+| Phase 3 · Turtle Inlet | Phase 2 plus Turtle Inlet at X 0 to +58, Z +26 to +72 | 14,732 m² · +22% over Phase 2 | 30 m |
+| Phase 3 · Coral Kingdom | X ±58, Z −78 to +72 | 116 × 150 m · 17,400 m² | 30 m |
 | Outer ocean target (main reef) | X ±116, Z −182 to +26 | 232 × 208 m · 16× | 60 m |
 
-Turtle Inlet adds a 58 × 46 m shelf behind the boat. Anyone can visit the kelp beds, swim through the two arches or watch the jellyfish and shark without starting a rescue. Keep the inlet attached as the main reef expands.
+Turtle Inlet adds a 58 × 46 m shelf behind the boat. Anyone can visit the kelp beds, swim through the two arches or watch the jellyfish and shark without starting a rescue. Coral Kingdom fills the western half with a second 58 × 46 m shelf. The new 2,668 m² adds about 18% to the area available after Turtle Inlet. Enter from the shallows or cross between the two regions at Z +42.
 
 The outer target depends on playtesting. At 5.6 m/s a clear 208 m swim takes about 37 seconds. Aim for a recognizable landmark or decision every 10–15 seconds. Shorten dead water. Show distant silhouettes before adding arrows.
 
 ```text
-                                                       Shell Cove
-                                                            │
-                                     Current Channel ── Shark Pass
-                                            │
-                       Dive boat ─── Jellyfish Garden
-                           │
-                   Sunbeam Shallows ────────── Current Valley
-                           │                         │
-                     Coral Kingdom                   │
-                      ╱         ╲                    │
-       Crystal Caverns ───── Shipwreck Bay ──── Shark Canyon
-              │                                      │
-         Sunken City ────────── The Deep ─────────────┘
+ Crown Garden                                       Shell Cove
+      │                                                  │
+ Coral Kingdom ────── passage ───── Current Channel ── Shark Pass
+      │    ╲                              │
+ Hermit     ╲          Dive boat ── Jellyfish Garden
+ Hollow      ╲             │
+              ─── Sunbeam Shallows ────────── Current Valley
+                      │                             │
+                 Coral Gate                         │
+                    ╱       ╲                       │
+       Crystal Caverns ─── Shipwreck Bay ───── Shark Canyon
+              │                                     │
+         Sunken City ────────── The Deep ────────────┘
 ```
 
 Swim in either direction. Keep calm paths home around powerful currents. The original Fan Garden, Coral Gate, plane wreck and Bluewater Overhang stay in place. Coral Kingdom grows around the garden and gate. The City will have two approaches so friends can meet there even if one wants to avoid the shark.
@@ -56,9 +57,11 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 ## 3 · Bring the reef to life
 
 - **Return boat · playable.** Use Sonar to find the striped buoy in Sunbeam Shallows. Hold Up to surface. Swim to the stern ladder and press E, controller X or **Board boat**. Choose **Ride back** for a short crossing to the Dive Shop or **Keep swimming** to stay in the water with your tow. **Dock now** skips the crossing. Friends can keep diving.
-- **Dive controls · implemented.** E interacts with the boat or turtle rescue and otherwise keeps the dive active. Controller X interacts at those stops and returns to the shop elsewhere. The Dive Shop button remains a shortcut anywhere. Both crossings show the selected diver in their wetsuit.
+- **Dive controls · implemented.** E interacts with the boat, Pebble, the sunfins and the hermit crabs and otherwise keeps the dive active. Controller X interacts at those stops and returns to the shop elsewhere. The Dive Shop button remains a shortcut anywhere. Both crossings show the selected diver in their wetsuit.
 - **[Rescue Pebble](REEF_EDITING.md#rescue-pebble) · playable.** Earn Pebble's trust beside the first ring. Sink the float, swim a circle around the coral and pull the line between flipper kicks. Guide Pebble along your bubble trail through Jellyfish Garden, Current Channel and Shark Pass. A friend can shield the turtle or attract the shark to a vent. Each section has a safe place to retry. Reach Shell Cove together for a reunion and a greeting on future dives. Aim for 4–6 minutes on a first attempt and check that with a family playtest.
-- In Coral Kingdom, herd a separated school by approaching from the side. Give a hermit crab a matching shell. Add a second gentle shark patrol at the outer wreck and a whale crossing visible to everyone.
+- **[Herd the Sunfins](REEF_EDITING.md#coral-kingdom) · playable.** Swim behind eight yellow fish to guide them through the peach arch. Turn the school toward the mint arch and lead it to the anemone in Crown Garden. Rushing in scatters the fish. Friends can help from the sides.
+- **[Hermit Hollow](REEF_EDITING.md#coral-kingdom) · playable.** Read Pip, Fizz and Dot's thought bubbles. Find the matching shells among three shuffled beds. Carry each shell back to its owner. The school and each of the three crabs save separately for each diver.
+- **Next wildlife encounters.** Add a second gentle shark patrol at the outer wreck and a whale crossing visible to everyone.
 - Give the Dive Master a rotating list of fish and landmark photos. Preserve old Photo Book IDs. Unlock aquarium inhabitants and salvage decorations at the shop, including for players without a home.
 - **Rescue checks · passed on PC.** Cargo and rescue can be interrupted independently. Checks cover the three scares, reloads at checkpoints, older profiles, failed writes, replay, two divers helping one another and separate browser accounts. Repeat those checks before enabling permanent collection rewards.
 
