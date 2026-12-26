@@ -119,7 +119,7 @@ function cleanPose(m,homes=null){
   if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>40||m.z<0||m.z>48||m.y<0||m.y>(m.dive==='fall'?901:120)||Math.abs(m.yaw)>Math.PI*2)return null;
   return {zone:'town',x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:true,grounded:false,rest:'',dive:m.dive,glide:null,skate:null};
  }
- if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:m.zone==='reef'?-22:-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
+ if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:m.zone==='reef'?-30:-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
  // Match the Godot flight presence contract; never forward glide in other zones.
  const glide=(skyhill||m.zone==='town'&&m.grounded===false)&&Array.isArray(m.glide)&&m.glide.length===2&&m.glide.every(Number.isFinite)&&Math.abs(m.glide[0])<=.7&&Math.abs(m.glide[1])<=1.6?m.glide:null;
  // Skyhill pilots can use the extra turnaround airspace, including cloud drift.

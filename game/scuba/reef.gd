@@ -21,7 +21,8 @@ const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
-const EXTENT:=Vector2(29,26)
+const EXTENT:=Vector2(58,78)
+const SHORE_Z:=26.0
 const TOP:=-1.65
 const SPEED:=5.6
 var diver: CharacterBody3D
@@ -623,6 +624,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.physical_keycode==KEY_Q or event.keycode==KEY_Q:
 			cargo.interact()
 			get_viewport().set_input_as_handled()
+		elif event.physical_keycode==KEY_P or event.keycode==KEY_P:
+			cargo.ping()
+			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_R or event.keycode==KEY_R:
 			_toggle_sonar()
 			get_viewport().set_input_as_handled()
@@ -749,7 +753,7 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	var floor_y:float=art.floor_at(at)
 	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=floor_y+.9 and diver.velocity.y<0.0):
 		diver.velocity.y=0.0
-	diver.position=Vector3(clampf(at.x,-EXTENT.x,EXTENT.x),clampf(at.y,floor_y+.9,TOP),clampf(at.z,-EXTENT.y,EXTENT.y))
+	diver.position=Vector3(clampf(at.x,-EXTENT.x,EXTENT.x),clampf(at.y,floor_y+.9,TOP),clampf(at.z,-EXTENT.y,SHORE_Z))
 	if Vector2(target.x,target.z).length_squared()>.04:
 		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(target.x,target.z),minf(1.0,dt*11.0))
 	avatar.rotation.x=lerpf(avatar.rotation.x,-clampf(diver.velocity.y*.12,-.32,.32),minf(1.0,dt*8.0))

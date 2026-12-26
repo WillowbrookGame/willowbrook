@@ -26,6 +26,21 @@ func _ready() -> void:
 	palette.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mesh: MeshInstance3D in layout.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = palette
+	# Follow the inner and outer facets, leaving both cave mouths open. The
+	# camera and the swimmer share these surfaces. Delicate plants are soft.
+	for group in ["Caverns", "Bay", "Mailboat"]:
+		for mesh: MeshInstance3D in layout.get_node(group).find_children("*", "MeshInstance3D", true, false):
+			var solid := StaticBody3D.new()
+			var collision := CollisionShape3D.new()
+			var shell := mesh.mesh.create_trimesh_shape()
+			shell.backface_collision = true
+			collision.shape = shell
+			solid.add_child(collision)
+			mesh.add_child(solid)
+	var glow := palette.duplicate() as StandardMaterial3D
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for mesh: MeshInstance3D in layout.get_node("Crystals").find_children("*","MeshInstance3D",true,false):
+		mesh.material_override = glow
 	var sand := ShaderMaterial.new()
 	sand.shader = SAND
 	for mesh: MeshInstance3D in layout.get_node("Seabed").find_children("*", "MeshInstance3D", true, false):
@@ -69,9 +84,13 @@ func update_depth_mood(diver_y: float) -> void:
 		_sun.light_energy = lerpf(1.22, 0.72, depth_t)
 
 func floor_at(at: Vector3) -> float:
-	return -6.4 - clampf((8.0-at.z)/22.0,0.0,1.0)*11.0
+	return -6.4 - clampf(8.0-at.z,0.0,22.0)*.5 - clampf(-30.0-at.z,0.0,30.0)*.42
 
 func landmark(at: Vector3) -> String:
+	if at.z < -26.0:
+		if at.x < -12.0 and at.x > -43.0 and at.z > -68.0: return "Crystal Caverns"
+		return "Shipwreck Bay"
+	if absf(at.x) > 29.0: return "Coral Kingdom"
 	if at.z>=7.0:return "Sunbeam Shallows"
 	if at.z>=-5.5:return "Fan Garden"
 	if at.z>=-13.5:return "Coral Gate"

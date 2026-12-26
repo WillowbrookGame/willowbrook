@@ -7,6 +7,11 @@
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-wreck.glb" id="24_wreck"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-bluewater.glb" id="25_blue"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-limestone-wall.glb" id="26_wall"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-caverns.glb" id="27_cave"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-crystals.glb" id="28_gems"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-bay.glb" id="29_bay"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-shoals.glb" id="30_shoal"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-mailboat.glb" id="31_boat"]
 
 [sub_resource type="Environment" id="Environment_frq3c"]
 background_mode = 1
@@ -343,6 +348,34 @@ position = Vector3(0, 11.9, 3)
 [node name="ReefGardensArt" parent="." instance=ExtResource("22_gardens")]
 
 [node name="BluewaterArt" parent="." instance=ExtResource("25_blue")]
+
+[node name="Caverns" parent="." instance=ExtResource("27_cave")]
+
+[node name="Crystals" parent="." instance=ExtResource("28_gems")]
+
+[node name="LagoonLight" type="OmniLight3D" parent="."]
+position = Vector3(-25, -15, -37)
+light_color = Color(0.25, 0.97, 1, 1)
+light_energy = 3.2
+omni_range = 11.0
+
+[node name="VioletLight" type="OmniLight3D" parent="."]
+position = Vector3(-30, -20, -46)
+light_color = Color(0.72, 0.47, 1, 1)
+light_energy = 2.7
+omni_range = 9.0
+
+[node name="GrottoLight" type="OmniLight3D" parent="."]
+position = Vector3(-25, -23, -56)
+light_color = Color(0.08, 1, 0.9, 1)
+light_energy = 3.6
+omni_range = 12.0
+
+[node name="Bay" parent="." instance=ExtResource("29_bay")]
+
+[node name="Shoals" parent="." instance=ExtResource("30_shoal")]
+
+[node name="Mailboat" parent="." instance=ExtResource("31_boat")]
 
 [node name="Model" parent="Gate/CoralArch" instance=ExtResource("23_gate")]
 

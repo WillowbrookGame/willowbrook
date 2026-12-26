@@ -36,7 +36,7 @@ Swim in either direction. Keep calm paths home around powerful currents. The ori
 
 ## 2 · Open the reef and finish The Lost Mail Plane
 
-**Build next.** A crew should be able to complete the following in one outing. Aim for 3–5 minutes on a first attempt, with no time limit.
+**Playable on this branch.** The reef now extends to Shipwreck Bay and Crystal Caverns. [Controls and PC tests](REEF_EDITING.md#wreck-mail-recovery) cover the three recoveries. Aim for 3–5 minutes on a first attempt, with no time limit. This is a playtest target.
 
 1. **Cockpit mailbag.** Introduce the balloon, striped basket and currents on the familiar route. The first stamp sends the crew toward the detached wing.
 2. **Wing case.** Haul a heavy trunk along the sand into a bubble vent. Bubbles fill its lift bag. Steer uphill into the next net. A helper reduces drift. Keep the case recoverable if the rope breaks.

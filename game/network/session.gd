@@ -370,7 +370,7 @@ func _town_glide_pose(pos: Vector3, yaw: float, appearance: Dictionary) -> void:
 func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, details: Dictionary = {}) -> void:
 	if not _entries.has(id) or (not candidate.is_empty() and not _network_zone(candidate)) or not pos.is_finite() or not is_finite(yaw):
 		return
-	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (-22.0 if candidate == "reef" else -10.0)
+	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (-30.0 if candidate == "reef" else -10.0)
 	var max_y := SKYHILL.MAX_Y if candidate in ["town", SKYHILL.ZONE] else 25.0
 	if details.has("dive"):
 		if candidate!="town" or grounded or details.dive not in ["fall","chute"]: return
@@ -591,7 +591,7 @@ func _process(delta: float) -> void:
 	if hosting:
 		hockey.advance(delta)
 		rally.advance(delta)
-		if _cargo.mode != "rest":
+		if _cargo.mode != "rest" or not _cargo.ping.is_empty():
 			var swimmers := {}
 			for id: int in [_cargo.lead, _cargo.helper]:
 				var row: Dictionary = _entries.get(id,{})

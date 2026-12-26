@@ -39,9 +39,11 @@ func _enter() -> void:
 
 
 func _layout_and_schema() -> void:
-	var pose := {"id":2,"alias":"Diver","zone":"reef","x":0,"y":-17.4,"z":12,"yaw":1,"moving":true,"grounded":false}
+	var pose := {"id":2,"alias":"Diver","zone":"reef","x":20,"y":-28.4,"z":-61,"yaw":1,"moving":true,"grounded":false}
 	var packet := {"type":"world","zone":"reef","players":[pose],"presence":[{"alias":"Diver","place":"At the reef"}]}
 	_check(not SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Full Reef world packet accepts a deep pose")
+	pose.y=-31
+	_check(SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Below seabed rejected")
 	packet.zone="town"
 	pose.zone="town"
 	pose.y=-15.0
@@ -99,7 +101,8 @@ func _lan(args: PackedStringArray) -> void:
 		var file:=FileAccess.open(path,FileAccess.WRITE)
 		file.store_string(session.invite_code())
 		file.close()
-		_check(await _until(func(): return _remote_at(-16.45)),"Host sees guest at the reef floor")
+		_check(await _until(func(): return _remote_at(-28)),"Host sees guest at 28 m in Shipwreck Bay")
+		_check(await _until(func(): return reef.cargo.state.get("ping",{}).get("y")==-28),"Host sees the deep ping")
 		_check(await _until(func(): return _remote_gear()),"Host sees animated diver wearing tank and both fins")
 		var treasure: Dictionary=reef.treasures.items.filter(func(item): return not item.found)[0]
 		reef.treasures.check_diver(treasure.base)
@@ -115,9 +118,11 @@ func _lan(args: PackedStringArray) -> void:
 		_check(await _until(func(): return session.rows.is_empty() and session.roster.size()==1,15.0),"Disconnect removes guest from host roster")
 	else:
 		_check(await _until(func(): return FileAccess.file_exists(path) and FileAccess.get_file_as_string(path).length()>=12),"Invite available")
-		reef.diver.position=Vector3(23,-16.45,-21)
+		reef.diver.position=Vector3(30,-28,-63)
 		_check(session.join_session("Reef guest","127.0.0.1",FileAccess.get_file_as_string(path),port),"Join LAN reef")
 		_check(await _until(func(): return _remote_at(-16.0) and _remote_gear()),"Guest sees host diving at depth")
+		_check(await _until(func(): return reef.cargo.signal_button.visible),"Reef ping available")
+		reef.cargo.signal_button.pressed.emit()
 		var initial_treasures: int=reef.treasures.found_count
 		var initial_rings: int=reef.rings.passed_count
 		await create_timer(.7).timeout

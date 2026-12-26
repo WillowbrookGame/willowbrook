@@ -37,7 +37,7 @@ async function diver(alias) {
  const send=m=>ws.send(JSON.stringify(m));
  const pose=(x=5,y=-16.25,z=-16.65,zone='reef')=>send({type:'move',zone,x,y,z,yaw:0,moving:false,grounded:false});
  async function until(check) {
-  for(let i=0;i<150;i++){
+  for(let i=0;i<320;i++){
    if(last && check(last.reefCargo,last))return last.reefCargo;
    await wait(20);
   }
@@ -79,7 +79,56 @@ try {
  b.action('attach');
  late.pose();
  await late.until(c=>c?.mode==='delivered' && c.round===1 && !c.lead);
- console.log('PASS browser cargo, handshake, helper, handoff, disconnect, rejoin, zone isolation and delivery');
+ const wing=await late.until(c=>c?.round===2 && c.mode==='rest');
+ assert.equal(wing.charged,false);
+ b.pose(-5,-16,-21.8);
+ b.action('attach',1);
+ await wait(180);
+ b.action('attach',2);
+ await late.until(c=>c?.lead===b.id && !c.charged);
+ b.pose(-5,-13,-21.8);
+ await wait(220);
+ await late.until(c=>c?.lead===b.id && c.y< -15 && !c.charged);
+ for(let i=1;i<=14;i++){
+  b.pose(-5-i*.74,-16,-21.8+i*.18);
+  await wait(100);
+ }
+ await late.until(c=>c?.charged && c.lead===b.id);
+ for(let i=1;i<=14;i++){
+  b.pose(-14.9,-16+i*.845,-19.55);
+  await wait(100);
+ }
+ await late.until(c=>c?.round===2 && c.mode==='delivered');
+ await late.until(c=>c?.round===3 && c.mode==='rest');
+ b.pose(14,-28,-61);
+ await late.until((c,m)=>m.players.some(p=>p.id===b.id && p.y===-28));
+ b.action('ping',3);
+ await late.until(c=>c?.ping.id===b.id && c.ping.y===-28);
+ b.action('attach',3);
+ await late.until(c=>c?.lead===b.id);
+ for(let i=1;i<=40;i++){
+  b.pose(14-i*.18,-28+i*.34,-61+i*.3);
+  await wait(100);
+ }
+ await late.until(c=>c?.pulse>1 && c.lead===b.id);
+ b.action('release',3);
+ const drift=await late.until(c=>c?.mode==='drift');
+ b.pose(drift.x,drift.y,drift.z);
+ b.action('attach',3);
+ await late.until(c=>c?.lead===b.id);
+ for(let i=1;i<=30;i++){
+  b.pose(drift.x+(4.2-drift.x)*i/30,drift.y+(-8.1-drift.y)*i/30,drift.z+(-43.2-drift.z)*i/30);
+  await wait(100);
+ }
+ await late.until(c=>c?.mode==='delivered' && c.round===3);
+ await late.until(c=>c?.replay && !c.ping.id);
+ late.pose();
+ late.action('replay',3);
+ await wait(200);
+ b.pose(4.2,-8.1,-43.2);
+ b.action('replay',3);
+ await late.until(c=>c?.round===4 && c.mode==='rest' && c.x===5);
+ console.log('PASS browser cargo, helper, handoff, disconnect, rejoin, zone isolation, deep ping, all three deliveries and replay');
 }finally{
  for(const ws of connections)ws.terminate();
  await server.close();

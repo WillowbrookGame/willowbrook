@@ -25,16 +25,23 @@ godot --headless --path . --script res://game/scuba/test_scuba_controller.gd
 
 ## Wreck mail recovery
 
-The original plane now has one recoverable mailbag. **Find mail** shows a bearing from spawn. Within 3.1 m the same button attaches, releases, catches a drifting bag or helps a diver towing it. Use Q on a keyboard, B on a controller or tap the button. The existing Photo Book still uses B on a keyboard.
+See [the six-phase underwater world plan](UNDERWATER_WORLD.md) for the regions and milestones.
 
-Swim toward the bubbles on the right of the cockpit. The lift balloon brings the diver and bag up together. The east geyser lifts faster. Steer against the stream of turquoise particles to guide the bag into the striped net. Holding Down overrides the balloon. A second diver reduces sideways drift and takes the lead if the first lets go. An unattended bag drifts for 2.5 seconds before settling. A successful delivery raises a stamp for the crew and resets after 12 seconds. This practice haul awards no Stars or saved items.
+**Find mail** shows the next parcel. Swim within 3.1 m and use Q, controller B or the touch action to attach, release, catch a drifting parcel or help a friend. Keyboard B still opens the Photo Book. A second diver reduces drift and takes over if the first lets go. Use P or tap **Ping** in multiplayer to mark your current location for six seconds.
 
-Keep the bag, vent and net in [the shared rules](../network/browser/reef_cargo.json) aligned with the east vent in the layout. The bag uses a bounded area of open water beside the cockpit. Recheck the cockpit and fan coral clearances in [cargo_round.gd](cargo_round.gd) and [the browser host](../network/browser/reef_cargo.mjs) when changing that area. The Godot session hosts LAN hauls even when its own player is elsewhere. Browser clients receive crew and cargo positions through the reef world snapshot. Use matching host and client builds.
+1. **Cockpit mailbag** — Aim for the bubble column east of the plane. Steer against the turquoise streaks and guide the balloon into the striped net. Holding Down overrides the balloon.
+2. **Wing case** — Tow the trunk along the sand to the bubbles at the western overhang. Wait for its balloon to inflate and steer for the net. The bladder stays filled if you lose the line.
+3. **Map tube** — Follow the envelopes down into Shipwreck Bay. The tube sits off the mail boat's port side. Ride a lull in the six-second current cycle or use the calm western side of the lane. The postcard points through the crystal arch and back under the shelf. Both entrances are always open.
+
+Each catch shows a stamp for 4.5 seconds. After the last stamp, return to the final net and choose **Replay** to start over. This shared prototype awards no Stars or saved items. The Dive Shop exit stays available throughout the trip.
+
+Keep [the shared rules](../network/browser/reef_cargo.json) aligned with the vents, nets and seabed. Recheck the clear lanes in [cargo_round.gd](cargo_round.gd) and [the browser host](../network/browser/reef_cargo.mjs) after moving rocks. The Godot session hosts LAN hauls even when its own player is elsewhere. Browser clients receive crew and cargo positions through the reef world snapshot. Use matching host and client builds.
 
 After importing, run from the project root.
 
 ```sh
 godot --headless --path . --script res://game/scuba/test_scuba_cargo.gd
+godot --headless --path . --script res://game/scuba/test_scuba_expedition.gd --fixed-fps 60
 node game/network/browser/test_reef_cargo.mjs
 ```
 
@@ -47,4 +54,4 @@ godot --headless --path . --script res://game/scuba/test_scuba_cargo_lan.gd -- g
 
 ## Reef art
 
-Keep the sand aligned with the swim floor. The Coral Gate, cockpit and the deep swim-under shelf retain explicit scene collision. Reef scenery uses six palette-batched Blender meshes. The same generator builds the departure islands and a single mesh shared by all musical hoops. The water and seabed shaders add animated sunlight without extra lights or image textures. Rebuild the kit with `blender -b -P game/scuba/reef_kit/build_reef.py`, then import in Godot and run `test_reef_kit.gd`.
+Keep the sand aligned with the swim floor. The Coral Gate, cockpit and the deep swim-under shelf retain explicit scene collision. The new cavern shell, bay rocks and mail boat supply their own triangle collision for both camera and diver. Keep the cave exits clear of rock and plant batches. Three colored lights mark the bends. Rebuild just the expanded terrain with `blender -b -P game/scuba/reef_kit/build_reef.py -- --bay-only`. The same generator builds the departure islands and a single mesh shared by all musical hoops. The water and seabed shaders add animated sunlight without extra lights or image textures. Rebuild the kit with `blender -b -P game/scuba/reef_kit/build_reef.py`, then import in Godot and run `test_reef_kit.gd`.

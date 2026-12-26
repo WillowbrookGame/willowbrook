@@ -1,16 +1,24 @@
 import {readFileSync} from 'node:fs';
 
 const rules = JSON.parse(readFileSync(new URL('./reef_cargo.json', import.meta.url),'utf8'));
-const [startX, floor, startZ] = rules.bag;
-const [netX, top, netZ] = rules.net;
-const [ventX, ,ventZ] = rules.vent;
 const contact = (p, now) => p.zone === 'reef' && p.profile && now - p.updated < 2500;
 
 // One haul per server. Match cargo_round.gd, including the short physics substeps.
 // Keep connection references so a new sign-in cannot inherit a dangling rope.
 export function createReefCargo() {
- let x=startX, y=floor, z=startZ, mode='rest', round=1, lead=null, helper=null;
+ let x,y,z,mode,round=0,stage,haul,charged,pulse,phase,lead=null,helper=null;
  let remaining=0, last=null;
+ let ping={}, pingUntil=0;
+ function nextHaul(){
+  stage=round++ % rules.hauls.length;
+  haul=rules.hauls[stage];
+  [x,y,z]=haul.bag;
+  charged=stage!==1;
+  phase=pulse=0;
+  mode='rest';
+ }
+ nextHaul();
+ const near=at=>Math.hypot(x-at[0],z-at[2])<=rules.radius;
  const distance=p=>Math.hypot(x-p.x,y-p.y,z-p.z);
  function release(p) {
   if(helper===p) helper=null;
@@ -20,7 +28,17 @@ export function createReefCargo() {
   }
  }
  function request(p, action, trip, now) {
-  if(trip!==round || !contact(p,now) || mode==='delivered')return;
+  if(trip!==round || !contact(p,now))return;
+  if(action==='ping' && now>=pingUntil){
+   if(Math.abs(p.x)>58 || p.z< -78 || p.z>26 || p.y< -30 || p.y>1)return;
+   ping={id:p.profile.id,x:p.x,y:p.y,z:p.z};
+   pingUntil=now+1000*rules.pingSeconds;
+   return;
+  }
+  if(mode==='delivered'){
+   if(action==='replay' && stage===2 && remaining<=0 && distance(p)<=rules.reach)nextHaul();
+   return;
+  }
   if(action==='release')return release(p);
   if(p===lead || p===helper || distance(p)>rules.reach)return;
   if(action==='attach' && !lead){lead=p; mode='tow';}
@@ -28,11 +46,17 @@ export function createReefCargo() {
  }
  function step(dt) {
   if(mode==='delivered'){
-   remaining-=dt;
-   if(remaining<=0){round++; x=startX; y=floor; z=startZ; mode='rest';}
+   remaining=Math.max(0,remaining-dt);
+   if(remaining<=0 && stage<2)nextHaul();
    return;
   }
-  let flow=y>rules.currentBottom && y<rules.currentTop ? rules.current : 0;
+  const [netX,top,netZ]=haul.net;
+  if(stage===2){
+   phase=(phase+dt)%6;
+   pulse=rules.surge*(.5-.5*Math.cos(phase*Math.PI/3));
+  }
+  let flow=stage===2?(x<rules.shelterX?0:pulse):rules.current;
+  if(y<=haul.bottom || y>=haul.top)flow=0;
   if(lead){
    let tx=lead.x+1.35, ty=lead.y-.35, tz=lead.z-.35;
    if(helper){
@@ -43,17 +67,21 @@ export function createReefCargo() {
    x+=(tx+flow*.42-x)*amount; y+=(ty-y)*amount; z+=(tz-z)*amount;
   }else{
    remaining-=dt;
-   if(remaining>0){
-    y+=(Math.hypot(x-ventX,z-ventZ)<rules.radius?3.7:rules.lift)*dt;
+   if(remaining>0 && charged){
+    y+=(haul.vent && near(haul.vent)?3.7:rules.lift)*dt;
     x+=flow*dt;
    }else{
     y-=2.3*dt;
-    if(y<=floor)mode='rest';
    }
   }
-  x=Math.max(4.5,Math.min(16.5,x)); y=Math.max(floor,Math.min(top,y)); z=Math.max(-24.6,Math.min(-15,z));
-  if(y < -14.1 && x < 6.6)z=Math.max(z,-17.35);
-  if(mode!=='tow' && y < -14){
+  x=Math.max(haul.min[0],Math.min(haul.max[0],x));
+  z=Math.max(haul.min[1],Math.min(haul.max[1],z));
+  const bed=stage===2?-16.25-.42*Math.max(0,Math.min(30,-30-z)):haul.bag[1];
+  if(!charged && near(haul.vent))charged=true;
+  if(!lead && y<=bed)mode='rest';
+  y=Math.max(bed,Math.min(charged?top:bed+.38,y));
+  if(stage===0 && y < -14.1 && x < 6.6)z=Math.max(z,-17.35);
+  if(stage===0 && mode!=='tow' && y < -14){
    for(const [cx,cz] of [[7,-17],[15,-19]]){
     const d=Math.hypot(x-cx,z-cz);
     if(d>=1.75)continue;
@@ -61,14 +89,15 @@ export function createReefCargo() {
     z=cz+(d>.01?(z-cz)/d:0)*1.75;
    }
   }
-  if(y>=top-1.1 && Math.hypot(x-netX,z-netZ)<=rules.radius){
+  if(y>=top-1.1 && near(haul.net)){
    mode='delivered'; lead=helper=null;
-   x=netX; y=top; z=netZ; remaining=rules.replaySeconds;
+   x=netX; y=top; z=netZ; remaining=rules.stampSeconds;
   }
  }
  function advance(online, now) {
   let dt=last===null?0:Math.min(.25,(now-last)/1000);
   last=now;
+  if(ping.id && now>=pingUntil)ping={};
   for(const p of [helper,lead]){
    if(p && (!online.includes(p) || !contact(p,now) || distance(p)>rules.rope))release(p);
   }
@@ -78,7 +107,8 @@ export function createReefCargo() {
   }
  }
  function view(p) {
-  return {viewer:p.profile.id,lead:lead?.profile.id??0,helper:helper?.profile.id??0,mode,round,x,y,z};
+  return {viewer:p.profile.id,lead:lead?.profile.id??0,helper:helper?.profile.id??0,mode,round,
+          charged,pulse,ping,replay:mode==='delivered'&&stage===2&&remaining<=0,x,y,z};
  }
  return {request,advance,view,release};
 }

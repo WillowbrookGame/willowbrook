@@ -3,6 +3,7 @@ extends Control
 const UI := preload("res://game/scuba/dive_style.gd")
 var cargo: Node3D
 var panel := UI.box(UI.INK,14,UI.GOLD,1)
+var friend_panel := UI.box(UI.INK,14,UI.FOAM,1)
 var _tick := 0.0
 
 func _ready() -> void:
@@ -19,20 +20,28 @@ func _draw() -> void:
 	var reef: Node3D = cargo.reef
 	if reef.is_book_open() or reef._network_modal or reef._changing: return
 	var cue: Dictionary = cargo.bearing()
+	var ping: Dictionary = cargo.state.get("ping",{})
+	if not ping.is_empty() and ping.id != cargo.state.viewer and not cue.get("postcard",false):
+		_draw_cue({"label":"Friend", "point":Vector3(ping.x,ping.y,ping.z)},true)
 	if cue.is_empty(): return
+	_draw_cue(cue,false)
+
+func _draw_cue(cue: Dictionary, friend: bool) -> void:
+	var reef: Node3D = cargo.reef
 	var s: float = cargo._s
 	var area := size/s
 	var point := Vector2(area.x*.5, area.y*.36)
+	if cue.get("postcard",false):
+		point.y = maxf(112,area.y*.25)
+		if area.x < 760: point.y = maxf(164,point.y)
 	var direction := Vector2.ZERO
 	var label: String = cue.label
 	var arrived := not cue.has("point")
 	if not arrived:
 		var camera: Camera3D = reef.camera
 		var view := camera.to_local(cue.point)
-		var projected := camera.unproject_position(cue.point)/s
-		if view.z >= -.15:
-			projected = area*.5 + Vector2(-area.x if view.x<0 else area.x,clampf(-view.y*25,-area.y,area.y))
-		var left := 100.0
+		var projected := camera.unproject_position(cue.point)/s if view.z < -.15 else area*.5 + Vector2(-area.x if view.x<0 else area.x,clampf(-view.y*25,-area.y,area.y))
+		var left := 112.0
 		var top := 213.0 if area.x < 760 else 119.0
 		var bottom := area.y - (177.0 if cargo._touch else 102.0)
 		if bottom < top:
@@ -41,15 +50,41 @@ func _draw() -> void:
 		var lift := 122.0 if not cargo.towing and reef.diver.position.distance_to(cue.point) < 7 else 64.0
 		point = (projected - Vector2(0,lift)).clamp(Vector2(left,top), Vector2(area.x-left,bottom))
 		if point.x < 325 and point.y < 194 and area.x>760: point.y = 194
+		if friend:
+			if area.x >= 760:
+				point.x = maxf(point.x,393)
+				point.y = 73
+			else:
+				point.y = 202
+		elif area.x < 760 and not cargo.state.ping.is_empty():
+			point.y = maxf(point.y,250)
 		direction = point.direction_to(projected)
 		var delta: Vector3 = cue.point - reef.diver.position
 		var up_down := "↑" if delta.y>1.8 else ("↓" if delta.y < -1.8 else "·")
 		label += "  %s  %d m" % [up_down,roundi(delta.length())]
-	var half := Vector2(87,17)
+	var half := Vector2(99,17)
 	draw_set_transform(point*s,0,Vector2.ONE*s)
+	if cue.get("postcard",false):
+		_postcard()
 	if not arrived:
 		var edge := direction/maxf(.001,maxf(absf(direction.x)/half.x,absf(direction.y)/half.y))
 		var normal := direction.orthogonal()*6
 		draw_colored_polygon([edge+normal,edge-normal,edge+direction*12],UI.GOLD)
-	draw_style_box(panel,Rect2(-half,half*2))
-	draw_string(ThemeDB.fallback_font,Vector2(-half.x,5.5),label,HORIZONTAL_ALIGNMENT_CENTER,half.x*2,15,UI.GOLD)
+	draw_style_box(friend_panel if friend else panel,Rect2(-half,half*2))
+	draw_string(ThemeDB.fallback_font,Vector2(-half.x,5.5),label,HORIZONTAL_ALIGNMENT_CENTER,half.x*2,15,UI.FOAM if friend else UI.GOLD)
+
+func _postcard() -> void:
+	draw_rect(Rect2(-97,8,194,121),Color("#fff1c7"))
+	draw_rect(Rect2(-91,15,182,86),Color("#1aa5b3"))
+	draw_colored_polygon([Vector2(-91,87),Vector2(-65,44),Vector2(-30,27),Vector2(38,31),
+		Vector2(62,48),Vector2(91,92),Vector2(91,101),Vector2(-91,101)],Color("#3d6186"))
+	draw_circle(Vector2(0,70),32,Color("#112c5c"))
+	draw_colored_polygon([Vector2(-91,84),Vector2(0,76),Vector2(91,84),Vector2(91,102),Vector2(-91,102)],Color("#26949e"))
+	for side in [-1,1]:
+		for i in 4:
+			var base := Vector2(side*(30+10*i),88+i*2)
+			var tip := base + Vector2(side*(i-1)*5,-26-(i%3)*10)
+			draw_colored_polygon([base+Vector2(-8,0),tip,base],Color("#b096fc"))
+			draw_colored_polygon([base,tip,base+Vector2(8,0)],Color("#87fff2"))
+	for i in 5: draw_circle(Vector2(sin(i*1.1)*9,80+i*4),2,UI.GOLD)
+	draw_string(ThemeDB.fallback_font,Vector2(-96,121),"Crystal Caverns",HORIZONTAL_ALIGNMENT_CENTER,192,15,UI.INK)

@@ -128,8 +128,8 @@ func _run() -> void:
 	check(cargo.bearing().get("label")=="Mail recovered!","Celebrate the delivery")
 	for i in 70: cargo.local.advance(.2,{})
 	cargo.local.request(1,cargo.local.start,"attach",1)
-	check(cargo.local.round_id==2 and cargo.local.mode=="rest","Exactly one replay, stale grab ignored")
+	check(cargo.local.round_id==2 and cargo.local.mode=="rest","Next parcel, stale grab ignored")
 	unload_current_scene()
 	for i in 15: await physics_frame
-	if not failed: print("PASS Scuba cargo, steering, vent, current, shared tow rules, touch, keyboard, controller and replay")
+	if not failed: print("PASS Scuba cargo, steering, vent, current, shared tow rules, touch, keyboard, controller and next parcel")
 	quit(failed)

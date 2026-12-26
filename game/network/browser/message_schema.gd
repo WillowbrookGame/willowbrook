@@ -183,7 +183,7 @@ static func _pose(v: Variant) -> bool:
 	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
 	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else 240.0)
-	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (-22 if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
+	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (-30 if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
@@ -414,12 +414,21 @@ static func _yard(v: Variant) -> bool:
 static func _yard_public(v: Variant) -> bool:
 	return _rows(v,6,func(r): return _yard_flags(r) and _whole(r.get("plot"),0,5))
 
+const CARGO_RULES := preload("res://game/network/browser/reef_cargo.json")
 static func _reef_cargo(v: Variant) -> bool:
 	if not v is Dictionary or v.get("mode") not in ["rest","tow","drift","delivered"]: return false
 	for key in ["viewer","lead","helper","round"]:
 		if not _whole(v.get(key),1 if key in ["viewer","round"] else 0,2147483647): return false
 	if (v.mode == "tow") != (v.lead > 0) or (v.helper and (not v.lead or v.helper == v.lead)): return false
-	return _num(v.get("x"),4.4,16.6) and _num(v.get("y"),-16.7,-4.4) and _num(v.get("z"),-24.7,-14.9)
+	var rules: Dictionary = CARGO_RULES.data
+	var ping: Variant = v.get("ping")
+	if not ping is Dictionary: return false
+	if not ping.is_empty() and not (_whole(ping.get("id"),1,2147483647) and _num(ping.get("x"),-58,58) \
+			and _num(ping.get("y"),-30,1) and _num(ping.get("z"),-78,26)): return false
+	var haul: Dictionary = rules.hauls[(int(v.round)-1)%rules.hauls.size()]
+	return v.get("charged") is bool and v.get("replay") is bool and _num(v.get("pulse"),0,rules.surge) \
+		and _num(v.get("x"),haul.min[0],haul.max[0]) and _num(v.get("z"),haul.min[1],haul.max[1]) \
+		and _num(v.get("y"),haul.bag[1]-.01,haul.net[1]+.01)
 
 
 static func _reef_photo_ids(v: Variant) -> bool:

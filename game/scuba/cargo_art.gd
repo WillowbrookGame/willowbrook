@@ -9,6 +9,9 @@ const MINT := Color("#6ef5d9")
 const LEATHER := Color("#923b29")
 const ROPE := Color("#e6c791")
 var bag: MeshInstance3D
+var parcels: Array[MeshInstance3D] = []
+var _stage := -1
+var _stream_phase := 0.0
 var balloon: MeshInstance3D
 var basket: MeshInstance3D
 var stamp: MeshInstance3D
@@ -100,6 +103,50 @@ func _satchel() -> void:
 		_tube(Vector3(sign_x*.18,.75,0),Vector3(sign_x*.3,1.15,0),.023,ROPE)
 	balloon = _finish("LiftBalloon")
 
+func _box(center: Vector3, half: Vector3, tint: Color) -> void:
+	for normal in [Vector3.RIGHT,Vector3.UP,Vector3.BACK]:
+		var u: Vector3 = Vector3(normal.z,normal.x,normal.y)*half
+		var v: Vector3 = Vector3(normal.y,normal.z,normal.x)*half
+		for side in [-1,1]:
+			var p: Vector3 = center + normal*half*side
+			_quad(p-u-v,p-u+v,p+u+v,p+u-v,tint)
+
+func _case() -> MeshInstance3D:
+	_begin()
+	_box(Vector3.ZERO,Vector3(.82,.46,.44),NAVY)
+	_box(Vector3(0,.26,0),Vector3(.85,.06,.46),MINT)
+	for sign_x in [-1,1]:
+		_box(Vector3(sign_x*.57,0,0),Vector3(.069,.485,.465),GOLD)
+		_box(Vector3(sign_x*.23,.57,0),Vector3(.042,.16,.042),IVORY)
+		for y in [-.395,.395]:
+			_box(Vector3(sign_x*.76,y,0),Vector3(.095,.086,.46),LEATHER)
+		var z: float = sign_x*.47
+		_box(Vector3(0,.11,z),Vector3(.18,.18,.044),GOLD)
+		_box(Vector3(0,.13,z*1.1),Vector3(.058,.082,.02),NAVY)
+	_box(Vector3(0,.72,0),Vector3(.27,.052,.052),RED)
+	return _finish("WingCase")
+
+func _map_tube() -> MeshInstance3D:
+	_begin()
+	_tube(Vector3.LEFT,Vector3.RIGHT,.31,Color("#149f9c"),14)
+	for side in [-1,1]:
+		var axis: Vector3 = Vector3.RIGHT * side
+		_tube(axis*.36,axis*.47,.336,IVORY,14)
+		_tube(axis*.79,axis*.93,.37,NAVY,14)
+		_tube(axis*.91,axis*1.1,.4,GOLD,14)
+		_tube(axis*.8+Vector3.UP*.31,axis*.18+Vector3.UP*.74,.045,LEATHER)
+		for i in 14:
+			var end := axis*1.1
+			var edge := Vector3.UP*.4
+			_face(end,end+edge.rotated(axis,TAU*i/14),end+edge.rotated(axis,TAU*(i+1)/14),GOLD)
+		for i in 8:
+			var center: Vector3 = Vector3.BACK*.324*side
+			var a := Vector3.UP*(.28 if i%2==0 else .095)
+			var b := Vector3.UP*(.095 if i%2==0 else .28)
+			_face(center,center+a.rotated(Vector3.BACK,PI*i/4),center+b.rotated(Vector3.BACK,PI*(i+1)/4),IVORY)
+	_tube(Vector3(-.21,.74,0),Vector3(.21,.74,0),.05,RED)
+	return _finish("MapTube")
+
 func _net(at: Vector3, radius: float) -> void:
 	_begin()
 	for i in 32:
@@ -160,8 +207,9 @@ func build(round_state: RefCounted) -> void:
 	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_material.roughness = .88
 	_satchel()
+	parcels = [bag,_case(),_map_tube()]
 	_net(round_state.net,round_state.rules.radius)
-	bag.position = round_state.start
+	select_haul(round_state)
 	stream = _beads(48,MINT)
 	burst = _beads(32,GOLD)
 	burst.hide()
@@ -182,6 +230,17 @@ func build(round_state: RefCounted) -> void:
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow)
 
+func select_haul(haul: RefCounted) -> void:
+	if _stage == haul.stage: return
+	_stage = haul.stage
+	for item in parcels: item.hide()
+	bag = parcels[_stage]
+	bag.show()
+	bag.position = haul.start
+	stamp.position += haul.net-basket.position
+	basket.position = haul.net
+	_stamp = 0.0
+
 func rope(i: int, from: Vector3, attached: bool) -> void:
 	var line := lines[i]
 	var offset := bag.position + Vector3.UP*.65 - from
@@ -190,7 +249,8 @@ func rope(i: int, from: Vector3, attached: bool) -> void:
 		line.position = from
 		line.basis = Basis(Quaternion(Vector3.UP,offset.normalized())) * Basis.from_scale(Vector3(1,offset.length(),1))
 
-func animate(dt: float, target: Vector3, mode: String, arrived: bool) -> void:
+func animate(dt: float, target: Vector3, mode: String, arrived: bool, haul: RefCounted, floor_y: float) -> void:
+	select_haul(haul)
 	_elapsed += dt
 	if arrived: _stamp = 1.6
 	var at := target
@@ -201,20 +261,24 @@ func animate(dt: float, target: Vector3, mode: String, arrived: bool) -> void:
 		bag.position = bag.position.lerp(at,1.0-exp(-18*dt))
 	bag.rotation = Vector3(.045*cos(_elapsed*2),.12*sin(_elapsed),.08*sin(_elapsed*2.5))
 	balloon.position = bag.position
-	balloon.visible = mode in ["tow","drift"]
+	balloon.visible = haul.charged and mode in ["tow","drift"]
 	basket.rotation.y = .035*sin(_elapsed*1.3)
 	stamp.visible = mode == "delivered"
 	if stamp.visible:
 		stamp.rotation = Vector3(0.0, TAU*smoothstep(.65,1.6,_stamp), -.15)
 		stamp.scale = Vector3.ONE * maxf(.01,1.0-smoothstep(1.25,1.6,_stamp))
-	shadow.position = Vector3(bag.position.x,-17.36,bag.position.z)
+	shadow.position = Vector3(bag.position.x,floor_y+.04,bag.position.z)
 	shadow.scale = Vector3(1.6,1,.83)
-	shadow.visible = bag.position.y < -9
+	shadow.visible = bag.position.y < floor_y+8 and _stage != 2
+	var strength: float = haul.pulse/haul.rules.surge if _stage==2 else 1.0
+	_stream_phase = fposmod(_stream_phase + dt*.265*strength,1)
 	for i in stream.multimesh.instance_count:
-		var t := fposmod(_elapsed*.265+i*.618,1.0)
+		var t := fposmod(_stream_phase+i*.618,1.0)
 		var seed := float(i%6)
-		var p := Vector3(6.8+9*t, -12.0+seed+.16*sin(_elapsed+i),-20+.98*cos(seed*2.5))
-		var length := sin(PI*t)*(.46 if i%3==0 else .16)
+		var p := basket.position + Vector3(-4.3+9*t,-7.5+seed+.16*sin(_elapsed+i),.5+.98*cos(seed*2.5))
+		if _stage==2:
+			p = Vector3(haul.rules.shelterX+12*t,-22.4+seed*2,-57+(i%8)*1.6)
+		var length := sin(PI*t)*(.46 if i%3==0 else .16)*maxf(.01,strength)
 		stream.multimesh.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(length,.065,.065)),p))
 	burst.visible = _stamp > 0
 	if burst.visible:
