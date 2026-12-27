@@ -1,6 +1,7 @@
 param(
  [Parameter(Mandatory=$true)][string] $Godot,
  [Parameter(Mandatory=$true)][string] $Out,
+ [string] $ExperimentalShaderTemplate,
  [switch] $SkyhillPark
 )
 $ErrorActionPreference='Stop'
@@ -27,6 +28,9 @@ if(Test-Path (Join-Path $stage "browser-preview/loading-shell.html")){
  $text=$text.Replace("[application]",("[application]"+[Environment]::NewLine+"boot_splash/show_image=false"))
 }
 [IO.File]::WriteAllText($file,$text,[Text.UTF8Encoding]::new($false))
+if($ExperimentalShaderTemplate){
+ & (Join-Path $stage 'browser-preview/shader-experiment/configure.ps1') -Template $ExperimentalShaderTemplate
+}
 & $exe --headless --path $stage --import
 if($LASTEXITCODE){throw "Godot import failed from $stage."}
 $buildArgs=@{Godot=$exe;Out=$output}

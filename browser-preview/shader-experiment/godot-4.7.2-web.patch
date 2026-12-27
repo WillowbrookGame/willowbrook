@@ -1,0 +1,25 @@
+--- a/drivers/gles3/shader_gles3.cpp
++++ b/drivers/gles3/shader_gles3.cpp
+@@ -33,6 +33,7 @@
+ #ifdef GLES3_ENABLED
+ 
+ #include "core/io/dir_access.h"
++#include "core/os/os.h"
+ #include "core/string/string_builder.h"
+ #include "drivers/gles3/rasterizer_util_gles3.h"
+ #include "drivers/gles3/storage/config.h"
+@@ -706,6 +707,14 @@
+ 	if (use_cache && _load_from_cache(p_version)) {
+ 		return;
+ 	}
++#ifdef WEB_ENABLED
++	// Keep the stock path available for same-binary comparisons. Only scene
++	// programs go through the existing synchronous first-bind compiler.
++	if (name == "SceneShaderGLES3" && OS::get_singleton()->get_cmdline_user_args().find(String("--willowbrook-lazy-scene"))) {
++		p_version->variants.resize(variant_count);
++		return;
++	}
++#endif
+ 	p_version->variants.reserve(variant_count);
+ 	for (int i = 0; i < variant_count; i++) {
+ 		p_version->variants.push_back(AHashMap<uint64_t, Version::Specialization>());
