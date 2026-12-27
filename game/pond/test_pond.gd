@@ -1,4 +1,5 @@
 extends SceneTree
+const POND := preload("res://game/pond/pond.gd")
 const TOWN := preload("res://game/town_layout.gd")
 
 func _initialize() -> void:
@@ -13,6 +14,26 @@ func _has_room(space: PhysicsDirectSpaceState3D, position: Vector3, excluded: Ar
 	q.transform.origin = position + Vector3.UP*.79
 	q.exclude = excluded
 	return space.intersect_shape(q,1).is_empty()
+
+func _check_web_water(water: MeshInstance3D) -> bool:
+	var sample := MeshInstance3D.new()
+	water.add_child(sample)
+	sample.hide()
+	POND._install_web_water(sample)
+	var mat := sample.material_override as StandardMaterial3D
+	if mat == null or mat.albedo_texture == null:
+		sample.queue_free()
+		return false
+	var source := water.mesh.surface_get_arrays(0)
+	var baked := sample.mesh.surface_get_arrays(0)
+	var same: bool = source[Mesh.ARRAY_VERTEX] == baked[Mesh.ARRAY_VERTEX]
+	same = same and source[Mesh.ARRAY_INDEX] == baked[Mesh.ARRAY_INDEX]
+	var start := mat.uv1_offset
+	await create_timer(0.35).timeout
+	var animated := mat.uv1_offset != start
+	sample.queue_free()
+	return same and animated and mat.cull_mode == BaseMaterial3D.CULL_DISABLED
+
 
 func run() -> void:
 	if not OS.get_user_data_dir().contains("pond-preview-"):
@@ -30,7 +51,11 @@ func run() -> void:
 		quit(1)
 		return
 	var water := pond.find_child("PondWaterSurface",true,false) as MeshInstance3D
-	ok = ok and water != null and water.material_override is ShaderMaterial
+	ok = ok and water != null
+	if ok and OS.has_feature("web"):
+		ok = water.material_override is StandardMaterial3D
+	elif ok:
+		ok = water.material_override is ShaderMaterial and await _check_web_water(water)
 	ok = ok and pond.get_parent().get_child_count() == 1
 	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/pond/pond-shape.json"))
 	for point: Array in spec.edge:
