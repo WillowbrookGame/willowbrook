@@ -130,6 +130,12 @@ func _build_town_features(hud: CanvasLayer) -> void:
 		mowing.name="ParkMowing"
 		add_child(mowing)
 		mowing.setup(self,hud,account if OS.has_feature("web") else null)
+	if $TownLayout.has_node("TownStream"):
+		$TownLayout/TownStream.refresh_centers()
+		for label: Label3D in scenery.find_children("*", "Label3D", true, false):
+			if label.visibility_range_end == 0 and label.get_aabb().size.x < 2.5:
+				label.visibility_range_end = 42
+				label.visibility_range_end_margin = 3
 	_limit_town_details(scenery)
 	park_benches=PARK_BENCHES.new()
 	park_benches.name="VillageGreenBenches"
@@ -508,6 +514,8 @@ func _ensure_nursery() -> void:
 	nursery.name = "NurseryPotting"
 	add_child(nursery)
 	nursery.setup(self)
+	if $TownLayout.has_node("TownStream"):
+		$TownLayout/TownStream.link_trim(nursery.get_node_or_null("LittleNurseryBlender"))
 	for item in nursery.get_children():
 		if item is Node3D and item.name != "LittleNurseryBlender":
 			_detail_range(item, 27)

@@ -1,5 +1,6 @@
 extends SceneTree
 ## Native world foliage smoke. Add -- --capture after the script name for screenshots.
+const VISUAL := preload("res://game/town_visual.gd")
 const TOWN := "res://game/town.tscn"
 const BEACH := "res://game/beach.tscn"
 const NEIGHBORHOOD := "res://game/home/neighborhood/neighborhood.tscn"
@@ -27,6 +28,19 @@ func art_under(node: Node) -> Array[Node3D]:
 	var found: Array[Node3D] = []
 	for child: Node3D in node.find_children("*","Node3D",true,false):
 		var scene := child.scene_file_path
+		# A streamed crown has either its original GLB or the baked silhouette.
+		# Count the authored placement once and verify it still draws geometry.
+		if child.get_parent() is VISUAL and scene != "":
+			check(scene == child.get_parent().model_path, "Unexpected crown asset")
+			continue
+		if child is VISUAL:
+			scene = child.model_path
+			var drawn := false
+			# The festival replaces some crowns with fruit trees at the trunk.
+			var branch := child if child.is_visible_in_tree() else child.get_parent().get_parent()
+			for mesh: MeshInstance3D in branch.find_children("*", "MeshInstance3D", true, false):
+				if mesh.mesh and mesh.is_visible_in_tree(): drawn = true
+			check(drawn, "No visible crown at " + str(child.get_path()))
 		if scene.begins_with(TREE_PATH) or scene in [PARK_PATH+"oak.glb",PARK_PATH+"willow.glb"]:
 			found.append(child)
 		check(not scene.contains("kenney-suburban/tree-") and not scene.contains("beach-nature/tree_palm"),"Unexpected old tree instance: "+scene)
