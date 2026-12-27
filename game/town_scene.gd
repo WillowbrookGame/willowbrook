@@ -73,8 +73,8 @@ func _sync_town_home_exteriors() -> void:
 func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 	TOWN_WEATHER.dress_sky(env, sun)
 	lite_graphics = OS.has_feature("web") and JavaScriptBridge.eval("window.willowbrookLite === true",true)
-	if lite_graphics:
-		sun.shadow_enabled = false
+	# Town trial: the sun is the only shadow-casting light. Keep all other graphics settings.
+	sun.shadow_enabled = false
 	door_position = TOWN_LAYOUT.ARENA_DOOR
 	var town := $TownLayout
 	var museum := MUSEUM.new()
