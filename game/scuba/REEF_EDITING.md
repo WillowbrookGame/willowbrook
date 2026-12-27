@@ -35,7 +35,7 @@ godot --headless --path . --script res://game/scuba/test_scuba_controller.gd
 
 The wider release radius keeps a U-turn from repeatedly rebuilding the same scene. At spawn the nearest 40 m load immediately. A jump loads anything within 18 m before movement. Normal travel schedules one nonurgent job per rendered frame. Native builds can have two background reads outstanding. The single-threaded web build loads individual resources from the downloaded game package. This reduces the live scene size but the browser still downloads the package at startup.
 
-To add scenery, use a [reef_sector.gd](reef_sector.gd) group in the editable layout. Its pieces map unique kit filenames to local X/Z rectangles. The editor shows every model. Runtime creates the model and optional triangle collision together. Include the full extent of each object, especially overhangs. Use the same design for the Sunken City, with the skyline in the outer band and interiors near their entrances.
+To add scenery, use a [reef_sector.gd](reef_sector.gd) group in the editable layout. Its pieces map unique kit filenames to local X/Z rectangles. The editor shows every model. Runtime creates the model and optional triangle collision together. Include the full extent of each object, especially overhangs. The Sunken City registers its skyline in the outer band, the beacon in the garden band and the three moving carvings in the nearest band.
 
 Keep persistent state on the reef controller. Register interactive scenery using `stream.add` with a constructor and an optional cleanup callback. Release every reference from the HUD before a room disappears. On return, build the room from the current account state. Fish resume at their place on the dive clock. The boat, continuous seabed, cargo, races and encounter controllers stay present.
 
@@ -96,9 +96,23 @@ godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_ca
 node game/network/browser/test_reef_canyon.mjs
 ```
 
+## Sunken City
+
+The northwest wing spans X −116 to 0 and Z −182 to −78. [sunken_city.gd](sunken_city.gd) supplies sonar bearings, streaming footprints and controls. Keep the approach above the western ridge clear to (−51, −7, −87) and allow a swimmer to pass through both the gold arch at (−84, −17, −96) and the turquoise arch at (−48, −21, −166).
+
+Change the six scenery groups in [city_art.gd](city_art.gd) and the shrine and guardian models in [city_relics.gd](city_relics.gd). Rebuild the ten city resources below. Keep the printed bounds within their stream rectangles. The four small kits supply the models in the Dive Shop case too.
+
+[reef_city.json](../network/browser/reef_city.json) gives both the client and server the shrine locations, reach, initial angles, turn increments and Stars. Keep the order and starting angles stable for existing saves. Each carving stores two three-bit offsets. A lit beacon uses bit 18 alone. The server checks the diver's position and previous record before saving. Other players see the four earned flags in the shop.
+
+```sh
+godot --headless --path . --script res://game/scuba/reef_kit/bake_city.gd
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_city.gd
+node game/network/browser/test_reef_city.mjs
+```
+
 ## Crystal Caverns
 
-The original cargo passage opens into Sunstone Hall at (−21, −25, −76). The new northwest shelf ends at Z −154. To regenerate only the ridge opening with Blender 5.3, use `blender --background --python game/scuba/reef_kit/build_reef.py -- --cavern-mouth-only` from the project root. This updates the bay tiles and their bounds. Reimport it before testing. [cavern_art.gd](cavern_art.gd) builds the extension. Keep the arches aligned with the door positions and the final vent clear at (−29, −23, −152).
+The original cargo passage opens into Sunstone Hall at (−21, −25, −76). The cavern shelf meets the city at Z −154. To regenerate only the ridge opening with Blender 5.3, use `blender --background --python game/scuba/reef_kit/build_reef.py -- --cavern-mouth-only` from the project root. This updates the bay tiles and their bounds. Reimport it before testing. [cavern_art.gd](cavern_art.gd) builds the extension. Keep the arches aligned with the door positions and the final vent clear at (−29, −23, −152).
 
 [reef_prisms.json](../network/browser/reef_prisms.json) supplies the Godot client and account server with the same rooms. Centers and doors use world X and Z. Other coordinates are offsets from the room center. Beams have eight headings starting at +X and turning toward +Z in 45° steps. Mirror angles advance by 22.5° per turn. Keep the start angles stable for saved games. The lit angles reconstruct completed halls.
 

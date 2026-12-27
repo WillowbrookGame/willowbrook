@@ -27,6 +27,10 @@ func _draw() -> void:
 		var light: Dictionary=reef.caverns.bearing()
 		if not light.is_empty(): _draw_cue(light,false)
 		return
+	if reef.city.inside and not cargo.towing:
+		var city: Dictionary=reef.city.bearing()
+		if not city.is_empty(): _draw_cue(city,false)
+		return
 	var canyon: Dictionary=reef.canyon.bearing()
 	if not canyon.is_empty():
 		_draw_cue(canyon,false)
@@ -65,6 +69,8 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 			bottom = top
 		var lift := 122.0 if not cargo.towing and reef.diver.position.distance_to(cue.point) < 7 else 64.0
 		point = (projected - Vector2(0,lift)).clamp(Vector2(left,top), Vector2(area.x-left,bottom))
+		if reef.city.inside and not friend and area.x>=760 and absf(point.x-area.x*.5)<160:
+			point.y=minf(point.y,area.y*.34)
 		if point.x > area.x-206:
 			point.y = minf(point.y,reef.rise.position.y/s-32)
 		if point.x < 325 and point.y < 194 and area.x>760: point.y = 194
@@ -76,7 +82,7 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 				point.y = 202
 		elif area.x < 760 and not cargo.state.get("ping",{}).is_empty():
 			point.y = maxf(point.y,250)
-		for control: Control in [reef.caverns.panel,reef.caverns.left,reef.caverns.right,reef.canyon.meter,reef.canyon.ability,reef.canyon.action,cargo.encounter.meter,cargo.encounter.button,reef.rescue.meter,reef.rescue.button,reef.kingdom.meter,reef.kingdom.button]:
+		for control: Control in [reef.city.panel,reef.city.outer,reef.city.inner,reef.caverns.panel,reef.caverns.left,reef.caverns.right,reef.canyon.meter,reef.canyon.ability,reef.canyon.action,cargo.encounter.meter,cargo.encounter.button,reef.rescue.meter,reef.rescue.button,reef.kingdom.meter,reef.kingdom.button]:
 			if not control.visible: continue
 			var obstacle := Rect2(control.position/s,control.size/s).grow_individual(99,22,99,22)
 			if obstacle.has_point(point):

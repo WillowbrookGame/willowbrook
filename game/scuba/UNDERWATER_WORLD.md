@@ -13,6 +13,7 @@ The Dive Shop offers a boat ride, equipment and an optional lead. Once in the wa
 | Phase 4 · Current Valley | Phase 3 plus X +58 to +116, Z −52 to +24 | 21,808 m² · +25% over Phase 3 | 30 m |
 | Phase 4 · Shark Canyon | Current Valley plus X +58 to +116, Z −108 to −52 | 25,056 m² · +15% over Current Valley | 30 m |
 | Phase 5 · Crystal Caverns | Shark Canyon plus X −58 to 0, Z −154 to −78 | 29,464 m² · +17.6% over Phase 4 | 30 m |
+| Phase 5 · Sunken City | Northwest wing now spans X −116 to 0, Z −182 to −78 | 37,120 m² · +26% over Crystal Caverns | 30 m |
 | Outer ocean target (main reef) | X ±116, Z −182 to +26 | 232 × 208 m · 16× | 60 m |
 
 Turtle Inlet adds a 58 × 46 m shelf behind the boat. Anyone can visit the kelp beds, swim through the two arches or watch the jellyfish and shark without starting a rescue. Coral Kingdom fills the western half with a second 58 × 46 m shelf. The new 2,668 m² adds about 18% to the area available after Turtle Inlet. Enter from the shallows or cross between the two regions at Z +42.
@@ -35,7 +36,7 @@ The outer target depends on playtesting. At 5.6 m/s a clear 208 m swim takes abo
          Sunken City ────────── The Deep ────────────┘
 ```
 
-Swim in either direction. Keep calm paths home around powerful currents. The original Fan Garden, Coral Gate, plane wreck and Bluewater Overhang stay in place. Coral Kingdom grows around the garden and gate. The City will have two approaches so friends can meet there even if one wants to avoid the shark.
+Swim in either direction. Keep calm paths home around powerful currents. The original Fan Garden, Coral Gate, plane wreck and Bluewater Overhang stay in place. Coral Kingdom grows around the garden and gate. The Sunken City has two approaches. Friends can meet at the beacon even if one has yet to open the mirror gates.
 
 ## 1 · Recover the first mailbag
 
@@ -91,11 +92,13 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 - **Light puzzles** — Swim close to a mirror. Turn it with Q and E, controller B and X or the Left and Right buttons. The overhead diagram tracks the beams and your position. In Sunstone Hall, reflect the beam onto one star. In Tide Gallery, connect two mirrors. In the Prism Vault, route both halves of the split beam to light two stars at once.
 - **Rewards** — The gates pay 4, 6 and 10 Stars on first completion. Collect a Sun Wheel, Tide Mirror and Twin Prism for the Dive Shop case. Lighting all three halls also earns a floating Prism Lantern that lights later dives. Visit the Caverns shelf to inspect your collection or a friend's.
 - **Progress and exits** — Each diver controls their own mirrors. The account server saves every accepted turn and keeps solved gates open across dives. Backtrack through the entrance at any time or take the bubble lift to the surface beyond the last gate.
-- **Scuba streaming** — [Nearby scenery loads as each diver approaches](REEF_EDITING.md#streaming-the-reef). Fifty groups cover rock walls, gardens, schools, individual puzzle halls and the lift. Return after a long swim to find the same mirror positions, gates and rewards. The browser still downloads one game package. Keep the next city's skyline visible farther out than its streets and puzzle rooms.
-- **Tablet check** — On the TB361FU with Android 16 and Chrome, the USB playtest went from the boat to Sunstone Hall, across the bay to Shark Canyon and back. The cave approach averaged 31.4 fps (95th percentile frame time 32 ms), the canyon 48.3 fps (27 ms) and the cave return 45.5 fps (29 ms). The boat averaged 29.4 fps and the slowest cave frame took 1,044 ms. Keep first-visit pauses on the performance list. The test moved the diver along a scripted route and verified the saved angle after the room unloaded. A touch on the restored mirror opened the gate and awarded 4 Stars.
-- **Next** — Add safe air pockets and connect the far arch to the Sunken City. In The Deep, ride a ray through a thermal and follow an octopus through ink.
-- Reach the Sunken City from either side. Align three carvings, wake its guardian and light a beacon that marks a shortcut home. The clue helps navigation without locking out new arrivals.
-- Test a solo solve, two friends approaching from opposite sides and a late join during the final puzzle. Check that every chamber has an obvious way out, including after a reconnect.
+- **Scuba streaming** — [Nearby scenery loads as each diver approaches](REEF_EDITING.md#streaming-the-reef). Sixty groups cover the reef, including six city districts and four shrines. The skyline appears first, followed by the guardian and then the nearby carvings. Return after a long swim to find the same rings, mirrors, gates and rewards. The browser still downloads one game package.
+- **Tablet check before the city expansion** — On the TB361FU with Android 16 and Chrome, the USB playtest went from the boat to Sunstone Hall, across the bay to Shark Canyon and back. The cave approach averaged 31.4 fps (95th percentile frame time 32 ms), the canyon 48.3 fps (27 ms) and the cave return 45.5 fps (29 ms). The boat averaged 29.4 fps and the slowest cave frame took 1,044 ms. Keep first-visit pauses on the performance list. The test moved the diver along a scripted route and verified the saved angle after the room unloaded. A touch on the restored mirror opened the gate and awarded 4 Stars.
+- **Sunken City is playable** — Follow **City** on sonar over the western ridge, then dive under the gold arch. From the far end of Crystal Caverns, rise on the bubble lift, swim north above the crystals and turn west through the turquoise arch. Both approaches stay open.
+- **Three carvings** — Visit Sun Court, Moon Terrace and Star Archive in any order. Line up both gems with the top mark. Q and E, controller B and X, or the Outer and Inner buttons move the rings. The Sun rings turn independently. Moon couples the rings. Star reverses one ring and doubles the other.
+- **The Heart Beacon** — Earn 5, 6 and 7 Stars for the three seals. At the central beacon, use Light to wake the manta guardian, illuminate the towers and earn 12 more Stars. Use **To boat** there to return to the ladder and keep diving. The Dive Shop case has a City shelf with all three seals and a model of the manta.
+- **Progress** — Each diver keeps their own angles and unlocks. The account server saves every accepted turn and awards each prize once. Browser checks cover separate accounts, a late join, partial and completed puzzles across restarts, and the public prize shelf.
+- **Next** — Check the new routes on the tablet and compare first visits with return trips. Add safe air pockets. In The Deep, ride a ray through a thermal and follow an octopus through ink.
 
 ## 6 · Give families reasons to return
 

@@ -71,7 +71,7 @@ func _load_valid_profile(path: String) -> Dictionary:
 
 func _defaults() -> Dictionary:
 	return {
-		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "reef_survey":{"done":0,"shots":-1}, "reef_race":preload("res://game/scuba/race_records.gd").EMPTY.duplicate(), "prism_log":0, "canyon_log":0, "turtle_step":0, "coral_rescues":0, "coral_prizes":{"wins":[0,0,0,0],"bag":0}, "fishing_migrated":false, "employed":"", "memberships":[],
+		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "reef_survey":{"done":0,"shots":-1}, "reef_race":preload("res://game/scuba/race_records.gd").EMPTY.duplicate(), "city_log":0, "prism_log":0, "canyon_log":0, "turtle_step":0, "coral_rescues":0, "coral_prizes":{"wins":[0,0,0,0],"bag":0}, "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
 		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
@@ -90,6 +90,7 @@ func _valid(value: Dictionary) -> bool:
 	for won in prizes.wins:
 		if not won is int or won<0 or won>MAX_STARS: return false
 	if not value.coral_rescues is int or value.coral_rescues<0 or value.coral_rescues>15: return false
+	if not preload("res://game/scuba/city_log.gd").valid(value.get("city_log")): return false
 	if not preload("res://game/scuba/prism_path.gd").valid(value.get("prism_log")): return false
 	if not value.canyon_log is int or value.canyon_log<0 or value.canyon_log>63 or (value.canyon_log>7 and value.canyon_log%8!=7): return false
 	if not value.turtle_step is int or value.turtle_step<0 or value.turtle_step>7: return false

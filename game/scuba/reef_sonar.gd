@@ -42,9 +42,11 @@ func _draw() -> void:
 		if home.y > from.y+1.5: name += " ↑"
 		elif home.y < from.y-1.5: name += " ↓"
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
-	if reef.caverns.current>=0: return
+	if reef.caverns.current>=0 or reef.city.inside: return
 	if not reef.valley.race.active() and not reef.canyon._inside:
 		tags.append(_mark(reef.caverns.entrance(from),"Mirrors",Color("#f7b2ff"),area,tags))
+		var gate: Vector3=reef.city.entrance(from)
+		tags.append(_mark(gate,"City"+(" ↑" if gate.y>from.y+1.5 else " ↓" if gate.y<from.y-1.5 else ""),UI.GOLD,area,tags))
 		var entry: Vector3=reef.canyon.ENTRY
 		if from.x<58 and from.z< -54: entry=Vector3(60,-7,-67)
 		tags.append(_mark(entry,"Canyon",Color("#78ffeb"),area,tags))
@@ -76,6 +78,7 @@ func _draw() -> void:
 
 func home_target(from: Vector3) -> Vector3:
 	if reef.caverns.current>=0: return reef.caverns.home(from)
+	if reef.city.inside: return reef.city.home(from)
 	# In the tunnel, follow the postcard route out under the shelf before
 	# pointing up toward the boat. A straight ascent would hit the ceiling.
 	var trail: Array = reef.cargo.TRAIL

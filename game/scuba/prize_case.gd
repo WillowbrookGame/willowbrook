@@ -15,9 +15,11 @@ const CANYON:=preload("res://game/scuba/canyon_log.gd")
 var canyon_prizes:=0
 const PRISMS:=preload("res://game/scuba/prism_path.gd")
 const CAVE_ART:=preload("res://game/scuba/cavern_art.gd")
-enum Shelf { CORAL, RACING, CANYON, CAVERNS }
-const HEADERS:=["C O R A L   K I N G D O M","C U R R E N T   V A L L E Y","S H A R K   C A N Y O N","C R Y S T A L   C A V E R N S"]
-const TITLES:=[REWARDS.TITLES,RECORDS.TITLES,CANYON.TITLES,PRISMS.TITLES]
+const RUINS:=preload("res://game/scuba/city_log.gd")
+var city_prizes:=0
+enum Shelf { CORAL, RACING, CANYON, CAVERNS, CITY }
+const HEADERS:=["C O R A L   K I N G D O M","C U R R E N T   V A L L E Y","S H A R K   C A N Y O N","C R Y S T A L   C A V E R N S","S U N K E N   C I T Y"]
+const TITLES:=[REWARDS.TITLES,RECORDS.TITLES,CANYON.TITLES,PRISMS.TITLES,RUINS.TITLES]
 var prism_prizes:=0
 var _page:=Shelf.CORAL
 var race_cups := 0
@@ -90,6 +92,18 @@ func _relic(i: int) -> MeshInstance3D:
 		echo.scale=Vector3.ONE*.204
 	return piece
 
+func _city(i: int) -> MeshInstance3D:
+	var base:=MeshInstance3D.new()
+	base.mesh=CAVE_ART.new().stand(i)
+	var kit: Resource=load("res://game/scuba/reef_kit/city-site-%d.res"%i)
+	var piece:=MeshInstance3D.new()
+	piece.mesh=kit.guardian if i==3 else kit.emblem
+	piece.scale=Vector3.ONE*(.036 if i==3 else .23)
+	piece.position.y=.42
+	if i==3: piece.rotation.x=.58
+	base.add_child(piece)
+	return base
+
 func _crystal(i: int) -> MeshInstance3D:
 	var base:=MeshInstance3D.new()
 	base.mesh=CAVE_ART.new().stand(i)
@@ -121,6 +135,7 @@ func fill(counts: Array, bag := 0, page:=Shelf.CORAL) -> void:
 		if canyon: plate.text="Found" if tier else CANYON.TASKS[i]
 		if canyon and i==0 and tier: plate.text="Golden fins" if canyon_prizes==15 else "Friend"
 		if page==Shelf.RACING: plate.text="Earned" if tier else RECORDS.TASKS[i]
+		if page==Shelf.CITY: plate.text="Earned" if tier else RUINS.TASKS[i]
 		if page==Shelf.CAVERNS: plate.text="Earned" if tier else PRISMS.TASKS[i]
 		if i>0 and (bag & (1<<(i-1)))!=0: plate.text = "Shell in pouch"
 		plate.modulate = METAL[tier]
@@ -130,7 +145,7 @@ func fill(counts: Array, bag := 0, page:=Shelf.CORAL) -> void:
 			items[i] = null
 		if tier==0: continue
 		if page!=Shelf.CORAL:
-			var cup:=_crystal(i) if page==Shelf.CAVERNS else _relic(i) if canyon else _trophy(i)
+			var cup:=_city(i) if page==Shelf.CITY else _crystal(i) if page==Shelf.CAVERNS else _relic(i) if canyon else _trophy(i)
 			add_child(cup)
 			cup.position=Vector3(slot_x(i),.873,0)
 			cup.scale=Vector3.ONE*_display_scale(i)

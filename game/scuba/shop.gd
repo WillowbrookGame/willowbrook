@@ -227,14 +227,18 @@ func _refresh_case() -> Dictionary:
 	elif not OS.has_feature("web"): race=REEF_PHOTOS.resolve_profile(get_tree()).snapshot().reef_race
 	_case.display_cups(race.get("cups",0))
 	var logbook:=0
+	var city:=0
 	var prisms:=0
 	if account!=null and account.admitted:
 		logbook=account.canyon_log
 		prisms=account.prism_log
+		city=int(account.get("city_log")) if account.get("city_log")!=null else 0
 	elif not OS.has_feature("web"):
 		var saved:=REEF_PHOTOS.resolve_profile(get_tree()).snapshot() as Dictionary
 		logbook=saved.canyon_log
 		prisms=saved.prism_log
+		city=saved.city_log
+	_case.city_prizes=preload("res://game/scuba/city_log.gd").prizes(city)
 	_case.prism_prizes=preload("res://game/scuba/prism_path.gd").prizes(prisms)
 	_case.canyon_prizes=preload("res://game/scuba/canyon_log.gd").prizes(logbook)
 	_case.fill(scores.get("wins",[0,0,0,0]),scores.get("bag",0))
@@ -251,6 +255,7 @@ func open_prizes() -> void:
 	_gallery = GALLERY.new()
 	_gallery.own_cups=_case.race_cups
 	_gallery.own_canyon=_case.canyon_prizes
+	_gallery.own_city=_case.city_prizes
 	_gallery.own_prisms=_case.prism_prizes
 	_panel = _gallery
 	_hud.add_child(_gallery)
