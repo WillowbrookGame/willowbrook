@@ -1124,9 +1124,12 @@ func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, characte
 	root.add_child(model)
 	model.rotation.y = PI
 	model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
-	_make_visitor_label(root, row.alias)
+	var name_tag:=_make_visitor_label(root, row.alias)
 	var animation := AVATAR_CATALOG.animator(model)
 	if zone == "reef":
+		# A diver can swim directly between the follow camera and its owner.
+		name_tag.visibility_range_begin=2.8
+		name_tag.visibility_range_begin_margin=.2
 		model.rotation.y = 0.0 # Reef yaw already describes the +Z-facing avatar.
 		animation = DIVER_VIEW.fit(model,row.get("diveLook","00000"))
 	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"diveLook":row.get("diveLook","00000"),"companion":null,"kind":""}

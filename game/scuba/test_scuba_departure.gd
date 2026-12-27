@@ -21,11 +21,13 @@ func _run() -> void:
 	shop._interact()
 	shop.room._start_trip()
 	var trip: TRIP = shop.room._trip
+	_check(root.disable_3d and not trip._viewport.disable_3d,"Only the boat world should draw")
 	var first: Node3D = trip._boat.get_node("Passenger")
 	_check(first.get_meta("avatar_id")==shop.arena_avatar.get_meta("avatar_id"),"Passenger must match the Dive Shop player")
 	_check(first.scene_file_path.ends_with("-dive.glb"),"The first crossing should start in a wetsuit")
 	_check(not trip._skip.visible, "Early skip while the reef is unavailable")
 	trip._back.pressed.emit()
+	_check(not root.disable_3d,"Cancel restores the shop immediately")
 	await process_frame
 	_check(shop.room._trip == null and not shop.zone_modal and not has_meta("scuba_arrival") and not has_meta("scuba_avatar"), "Cancel did not restore the shop")
 	shop._apply_player_avatar("female-c")
@@ -59,9 +61,14 @@ func _run() -> void:
 	if current_scene == null: await scene_changed
 	_check(current_scene.scene_file_path == TRIP.REEF and not has_meta("scuba_arrival"), "Missing reef or stale transition")
 	_check(current_scene.avatar.get_meta("avatar_id")=="female-c" and not has_meta("scuba_avatar"),"Passenger should become the same diver")
+	_check(not root.disable_3d,"Arrival restores the reef")
 	_check(current_scene.avatar.scene_file_path==suit,"Keep the same wetsuit in the water")
 	unload_current_scene()
-	for i in 12: await physics_frame
+	# Fixed-fps tests can exit before the mixer releases the reef's audio.
+	var release_at:=Time.get_ticks_msec()+200
+	while Time.get_ticks_msec()<release_at:
+		if DisplayServer.get_name()=="headless": OS.delay_msec(10)
+		await process_frame
 	if not failed:
 		print("PASS outbound wetsuit, standing pose, shop outfit, cancel, retry and early dive")
 	quit(1 if failed else 0)

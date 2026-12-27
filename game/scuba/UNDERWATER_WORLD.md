@@ -125,7 +125,7 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 - **Dive locker** — Talk to the Dive Master to preview gear on your character. Drag to rotate the preview. Equip any unlocked wetsuit, fins, bubble trail, scooter paint and mask together. Friends see the gear in the reef. The wetsuit also appears on both boat rides. All choices are cosmetic.
 - **Log a dive** — Explore 60 m on a day or night dive. Watch the bar on **Dive shop** fill, then return by boat or use that button. Each qualifying trip counts once, even on a free swim. The browser account server measures distance, saves returns and checks equipment. Earlier visits have no distance records, so counting starts with this update.
 - **Dives 1–6** unlock Tiger reef, Sunburst, Golden fizz, Candy coral, Sun visor and Kelp forest, in order. **Dives 7–12** unlock Aurora wave, Orchid ray, Northern lights, Midnight racer, Prism goggles and Starry lagoon. Pick an aquarium background with **Light** at home and **Save** the layout.
-- Test old saves, visiting permissions, five consecutive loops, sign-out, controller loss and backgrounding. Target sustained 30 fps on the weakest supported tablet. Record hardware and actual frame times before treating this as achieved.
+- **[Phase 6 playtest](REEF_EDITING.md#phase-6-tablet-playtest)** — Five consecutive day and night trips passed on the Lenovo TB361FU with a second browser diver. Older progress, reconnecting, guest permissions, backgrounding and simulated controller loss were covered. Swimming and riding averaged 33.6 fps. Keep the sustained 30 fps target open for cold starts and the weakest supported device. A first swim still paused for nearly a second.
 
 ## Engineering and release checks
 

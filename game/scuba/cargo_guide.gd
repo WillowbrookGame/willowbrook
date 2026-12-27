@@ -109,6 +109,7 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 		if area.x < 760: point.y = maxf(164,point.y)
 	var direction := Vector2.ZERO
 	var label: String = cue.label
+	var depth:=0.
 	var arrived := not cue.has("point")
 	if not arrived:
 		var camera: Camera3D = reef.camera
@@ -142,8 +143,8 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 				point.y = obstacle.end.y if obstacle.end.y<area.y-32 else obstacle.position.y
 		direction = point.direction_to(projected)
 		var delta: Vector3 = cue.point - reef.diver.position
-		var up_down := "↑" if delta.y>1.8 else ("↓" if delta.y < -1.8 else "·")
-		label += "  %s  %d m" % [up_down,roundi(delta.length())]
+		depth=delta.y
+		label += "  %d m"%roundi(delta.length())
 	var half := Vector2(99,17)
 	draw_set_transform(point*s,0,Vector2.ONE*s)
 	if cue.get("postcard",false):
@@ -153,7 +154,7 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 		var normal := direction.orthogonal()*6
 		draw_colored_polygon([edge+normal,edge-normal,edge+direction*12],UI.GOLD)
 	draw_style_box(friend_panel if friend else panel,Rect2(-half,half*2))
-	draw_string(ThemeDB.fallback_font,Vector2(-half.x,5.5),label,HORIZONTAL_ALIGNMENT_CENTER,half.x*2,15,UI.FOAM if friend else UI.GOLD)
+	UI.bearing(self,Rect2(-half,half*2),label,UI.FOAM if friend else UI.GOLD,15,depth,1.8)
 
 func _postcard() -> void:
 	draw_rect(Rect2(-97,8,194,121),Color("#fff1c7"))

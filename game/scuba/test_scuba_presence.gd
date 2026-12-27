@@ -235,6 +235,8 @@ func _remote_at(y: float) -> bool:
 func _remote_gear() -> bool:
 	if session._ghosts.size()!=1: return false
 	var ghost: Dictionary=session._ghosts.values()[0]
+	var tag:=ghost.node.get_node("VisitorName") as Label3D
+	if tag.visibility_range_begin<=0.: return false
 	var left: Node = ghost.model.find_child("LeftDiveFin",true,false)
 	var right: Node = ghost.model.find_child("RightDiveFin",true,false)
 	return ghost.model.find_child("DiveTanks",true,false)!=null \

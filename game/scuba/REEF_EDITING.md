@@ -145,6 +145,37 @@ node game/network/browser/test_reef_gear.mjs
 
 For a handoff, run `test_scuba_gear_lan.gd` twice with the same host and guest arguments as the storm test. The host answers and the guest catches. The solo test includes a simulated portrait touch check. Repeat on a physical tablet when available.
 
+## Phase 6 tablet playtest
+
+The Lenovo TB361FU ran Android 16 and Chrome 159.0.8154.112 in landscape over wireless debugging. The game canvas measured 2560 × 1210 at device pixel ratio 2. A disposable account server on the PC also hosted a second Chrome client. A temporary test driver used the web export with the regular game scenes, mobile textures and no app installation. Both divers were scripted.
+
+Two five-trip runs covered an older account with six photo assignments, a storm find, recovered gear and no dive log. Each run alternated day and night, used both return options and ended with exactly five recorded dives. On the optimized build all 44 checks passed. The second client saw the equipped looks. The shop returned to 211 scene nodes after every trip. Signing out cleared the active account and signing back in restored its progress. A new tab also restored the outfit.
+
+The first night boat trip home averaged 20.2 fps. The crossing now draws its own viewport and skips the hidden shop or reef. The retest averaged 34.3 fps on the night return. The retest also used the mobile texture export settings. The table uses elapsed time between Godot process frames on the tablet, including stalls within each segment. Scene changes, scripted placement at the docks and jumps between regions are outside those samples.
+
+| Retest segment | Seconds | Average fps | Median ms | 95th percentile ms | Slowest ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First departure | 5.86 | 54.6 | 14.0 | 26.1 | 1067.8 |
+| First swim | 15.25 | 30.8 | 29.0 | 40.7 | 987.4 |
+| Two later swims | 31.08 | 32.3 | 29.8 | 40.9 | 296.9 |
+| Two night scooter runs | 27.76 | 36.7 | 26.1 | 39.5 | 101.1 |
+| Two night departures | 9.99 | 34.4 | 28.3 | 45.5 | 63.4 |
+| Two later day departures | 9.99 | 56.3 | 17.0 | 27.1 | 43.4 |
+| Night boat home | 3.99 | 34.3 | 28.2 | 40.1 | 50.5 |
+| Day boat home | 3.96 | 55.6 | 16.4 | 32.0 | 54.4 |
+
+Swimming and riding produced 2,492 frame intervals in 74.09 seconds. Five exceeded 100 ms. The average was 33.6 fps and the 95th percentile was 40.3 ms. The first pause and shorter repeat pauses around the Shallows still need profiling. These samples do not establish a continuous 30 fps minimum or cover slower tablet models.
+
+To repeat the checks, start a second diver in the Shallows. Alternate three day swims with two night runs through Current Valley. Travel at least 60 m per dive and equip the latest reward before going out again. Use the ladder after trips two and five, and the Dive Shop button after the others. On trip three, turn a mirror, visit Shark Canyon and return to check the angle. Sign out after trip five and reconnect. Separately, background Chrome while diving, reopen it and try touch movement, Sonar and the Photo Book. Controller disconnect was simulated on PC. The native two-client tests covered depth, pings, shared salvage and the Pockets handoff. The browser account tests covered visiting permissions, tank packing and restoring the saved display after a restart.
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_departure.gd
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_return_boat.gd
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_looks.gd
+node game/network/browser/test_dive_styles.mjs
+node game/network/browser/test_home_visits_preview.mjs game/network/browser/standalone-runtime
+```
+
 ## Night diving
 
 Choose **Night dive** at the Dive Master. The departure passes a one-trip flag to the reef. Lighting, plankton and jelly schools belong to that trip. Day and night divers share the same reef room, collision, wildlife clock and return boat. Use the gold ladder lights and cyan exit markers to check visibility from below.

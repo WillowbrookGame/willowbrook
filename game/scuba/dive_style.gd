@@ -13,6 +13,22 @@ static func box(fill: Color, radius: int, edge := Color.TRANSPARENT, border := 0
 	style.set_border_width_all(border)
 	return style
 
+# Some Android fallback fonts lack arrow glyphs. Draw the depth cue at the
+# same scale as the tag, independently of the bearing pointer outside it.
+static func bearing(canvas: Control,rect: Rect2,text: String,tint: Color,font_size: int,depth:=0.,threshold:=1.5) -> void:
+	var font:=ThemeDB.fallback_font
+	var center:=rect.get_center()
+	var width:=rect.size.x
+	if absf(depth)>threshold:
+		var span:=minf(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x,width-22.)
+		var at:=center-Vector2((span+13.)*.5,0)
+		var tip:=Vector2.UP*signf(depth)
+		canvas.draw_line(at-tip*6.,at+tip*5.,tint,2.,true)
+		canvas.draw_polyline(PackedVector2Array([at+Vector2.LEFT*4.,at+tip*5.,at+Vector2.RIGHT*4.]),tint,2.,true)
+		center.x+=7.
+		width-=18.
+	canvas.draw_string(font,center+Vector2(-width*.5,font_size*.36),text,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,tint)
+
 static func button(b: Button, s: float, primary := false) -> void:
 	var radius := roundi(15*s)
 	var border := maxi(1, roundi(1.3*s))

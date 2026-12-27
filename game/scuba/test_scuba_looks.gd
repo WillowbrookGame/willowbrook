@@ -101,5 +101,13 @@ func run() -> void:
 	await snap("swim")
 	reef.set_dive_distance(60)
 	check(await reef._log_return() and await reef._log_return() and profile.snapshot().dive_style.dives==13,"Idempotent return beyond the last reward")
+	unload_current_scene()
+	# Fixed-fps tests can exit before the mixer releases the reef's audio.
+	var release_at:=Time.get_ticks_msec()+200
+	while Time.get_ticks_msec()<release_at:
+		if DisplayServer.get_name()=="headless": OS.delay_msec(10)
+		await process_frame
+	for suffix in ["",".bak"]:
+		if FileAccess.file_exists(file+suffix): DirAccess.remove_absolute(file+suffix)
 	print("PASS dive log, preview, equipment, return and persistence" if failed==0 else "FAILED %d checks"%failed)
 	quit(1 if failed else 0)

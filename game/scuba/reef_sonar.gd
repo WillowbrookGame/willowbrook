@@ -40,16 +40,12 @@ func _draw() -> void:
 	if not reef.boarding.in_reach():
 		var home := home_target(from)
 		var name := "Boat" if home.is_equal_approx(reef.boarding.ladder.global_position) else "Exit"
-		if home.y > from.y+1.5: name += " ↑"
-		elif home.y < from.y-1.5: name += " ↓"
-		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
+		tags.append(_mark(home,name,Color("#ffbd99"),area,tags,1.5))
 	if reef.sub.inside: return
 	var salvage: Dictionary=reef.storm.target()
 	if salvage.is_empty(): salvage=reef.theft.target()
 	if not salvage.is_empty():
-		var delta: float=salvage.point.y-from.y
-		var direction:=" ↑" if delta>1.5 else (" ↓" if delta< -1.5 else "")
-		tags.append(_mark(salvage.point,salvage.label+direction,UI.GOLD,area,tags))
+		tags.append(_mark(salvage.point,salvage.label,UI.GOLD,area,tags,1.5))
 	if reef.sub.event.get("id")=="kestrel" and not reef.valley.race.active() and not reef.city.inside and not reef.deep.inside and reef.caverns.current<0:
 		var contact: Vector3=reef.sub.ship.origin if from.x>105 else reef.sub.GATE
 		var label: String="Signal" if from.x<93 else "Kestrel"
@@ -63,9 +59,7 @@ func _draw() -> void:
 			if i==3 and not reef.deep.inside:
 				dest=_deep_entrance(from)
 				guiding_to_deep=true
-			if dest.y<from.y-2: name+=" ↓"
-			elif dest.y>from.y+2: name+=" ↑"
-			tags.append(_mark(dest,name,reef.night.LOG.COLORS[i],area,tags))
+			tags.append(_mark(dest,name,reef.night.LOG.COLORS[i],area,tags,2.))
 	if reef.deep.inside:
 		for i in 2:
 			var pocket: Vector3=reef.deep.LOG.pocket(i)
@@ -77,7 +71,7 @@ func _draw() -> void:
 	if not reef.valley.race.active() and not reef.canyon._inside:
 		tags.append(_mark(reef.caverns.entrance(from),"Mirrors",Color("#f7b2ff"),area,tags))
 		var gate: Vector3=reef.city.entrance(from)
-		tags.append(_mark(gate,"City"+(" ↑" if gate.y>from.y+1.5 else " ↓" if gate.y<from.y-1.5 else ""),UI.GOLD,area,tags))
+		tags.append(_mark(gate,"City",UI.GOLD,area,tags,1.5))
 		var entry: Vector3=reef.canyon.ENTRY
 		if from.x<58 and from.z< -54: entry=Vector3(60,-7,-67)
 		tags.append(_mark(entry,"Canyon",Color("#78ffeb"),area,tags))
@@ -87,10 +81,7 @@ func _draw() -> void:
 		tags.append(_mark(dock.global_position,"Scooter",UI.GOLD,area,tags))
 	var photo: Dictionary = reef.finder.bearing()
 	if not photo.is_empty() and reef.finder.subject.is_empty():
-		var label: String = photo.label
-		if photo.point.y > from.y+1.5: label += " ↑"
-		elif photo.point.y < from.y-1.5: label += " ↓"
-		tags.append(_mark(photo.point,label,Color("#83ffcf"),area,tags))
+		tags.append(_mark(photo.point,photo.label,Color("#83ffcf"),area,tags,1.5))
 	var rescue: Node3D = reef.rescue
 	if not rescue.button.visible or rescue._escorting():
 		tags.append(_mark(rescue.target(),rescue.marker(),Color("#baff91"),area,tags))
@@ -129,7 +120,7 @@ func home_target(from: Vector3) -> Vector3:
 			break
 	return reef.boarding.ladder.global_position
 
-func _mark(at: Vector3, title: String, tint: Color, area: Vector2, avoid: Array[Rect2]) -> Rect2:
+func _mark(at: Vector3, title: String, tint: Color, area: Vector2, avoid: Array[Rect2], depth_threshold:=INF) -> Rect2:
 	var cam: Camera3D = reef.camera
 	var here: Vector3 = reef.diver.position
 	var view := cam.to_local(at)
@@ -151,5 +142,5 @@ func _mark(at: Vector3, title: String, tint: Color, area: Vector2, avoid: Array[
 	draw_colored_polygon(PackedVector2Array([arrow-normal,arrow+normal,arrow+dir*9]),tint)
 	draw_style_box(UI.box(UI.INK,13,tint,1),tag)
 	var meters := roundi(here.distance_to(at))
-	draw_string(ThemeDB.fallback_font, tag.position+Vector2(0,19), "%s  %d m" % [title,meters], HORIZONTAL_ALIGNMENT_CENTER,118,14,tint)
+	UI.bearing(self,tag,"%s  %d m"%[title,meters],tint,14,at.y-here.y,depth_threshold)
 	return tag

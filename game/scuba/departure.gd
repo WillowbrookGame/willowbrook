@@ -42,6 +42,7 @@ var _done := false
 var _ready_scene: PackedScene
 var _viewport: SubViewport
 var _pose_received := false
+var _restore_world:=false
 var _waves: AudioStreamPlayer
 
 func _ready() -> void:
@@ -94,7 +95,20 @@ func _ready() -> void:
 	add_child(_wash)
 	resized.connect(_layout)
 	_layout()
+	# The crossing fills the display from its own world. Keep the parent
+	# simulation and HUD running, but skip drawing the hidden reef or shop.
+	var parent_view:=get_viewport()
+	_restore_world=not parent_view.disable_3d
+	parent_view.disable_3d=true
 	_wait_for_draw()
+
+func _restore_view() -> void:
+	if _restore_world:
+		get_viewport().disable_3d=false
+		_restore_world=false
+
+func _exit_tree() -> void:
+	_restore_view()
 
 
 func _make_coast() -> void:
@@ -300,6 +314,7 @@ func cancel() -> void:
 	_done=true
 	_waves.stop()
 	_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	_restore_view()
 	hide()
 	cancelled.emit()
 	queue_free()

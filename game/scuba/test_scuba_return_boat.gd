@@ -163,6 +163,7 @@ func _run() -> void:
 		push_error("Missing return crossing")
 		quit(1)
 		return
+	check(root.disable_3d and not boat.trip._viewport.disable_3d,"Only the homeward crossing draws")
 	check(boat.trip.homeward and boat.trip._waves.playing and boat.trip._skip.visible,"Homeward crossing with waves and skip")
 	var rider: Node3D = boat.trip._boat.get_node("Passenger")
 	check(rider.get_meta("avatar_id")==reef.avatar.get_meta("avatar_id") and rider.scene_file_path==reef.avatar.scene_file_path,"Same character and wetsuit ride home")
@@ -175,6 +176,7 @@ func _run() -> void:
 		await physics_frame
 	if current_scene==null: await scene_changed
 	check(current_scene!=reef and current_scene.current_zone_id()=="dive_shop","Full crossing returns to Dive Shop")
+	check(not root.disable_3d,"Returning restores the shop view")
 	check(not has_meta("scuba_arrival") and not has_meta("scuba_shop_return"),"No stale trip markers")
 	unload_current_scene()
 	for i in 16: await physics_frame
