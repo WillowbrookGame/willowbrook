@@ -1,6 +1,10 @@
 extends "res://game/map.gd"
 ## Town owns its layout, home exteriors, progression and vehicle mounts.
 
+const CROSSING := preload("res://game/firefly/crossing.gd")
+var crossing: CROSSING
+var _trail_env: Environment
+var _trail_sun: DirectionalLight3D
 const MUSEUM := preload("res://game/firefly/bugs/glasshouse.gd")
 const ARENA := "res://game/arena.tscn"
 const TOWN_LAYOUT = preload("res://game/town_layout.gd")
@@ -72,6 +76,9 @@ func _sync_town_home_exteriors() -> void:
 
 func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 	TOWN_WEATHER.dress_sky(env, sun)
+	if CROSSING.enabled():
+		_trail_env = env
+		_trail_sun = sun
 	lite_graphics = OS.has_feature("web") and JavaScriptBridge.eval("window.willowbrookLite === true",true)
 	# The Web renderer draws sunlit surfaces darker with the Town shadows off.
 	# Set the daylight values before the weather controller records its defaults.
@@ -114,6 +121,9 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	add_child(festival)
 	festival.install(self, scenery)
 	preload("res://game/firefly/trail.gd").install(self, $FireflyTrail)
+	if _trail_env != null:
+		crossing = CROSSING.new()
+		crossing.setup(self,$FireflyTrail,festival.trail_backdrop,_trail_env,_trail_sun)
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
 	if not OS.has_feature("web") or (account != null and account.has_method("park_mowing_action")):
 		mowing=MOWING.new()
@@ -239,11 +249,15 @@ func _at_balloon() -> bool:
 func _near_dash() -> bool:
 	return _near_at($DashDepot/Board.global_position, 2.65)
 
+func _can_travel_to_woods() -> bool:
+	if crossing != null: return crossing.offers_travel()
+	return _near_at($FireflyTrail.position, 3.25)
+
 func _town_extra_prompt() -> String:
 	if _near_dash(): return "Air Mail Dash"
 	if _at_balloon(): return "Balloon Climb"
 	if _near_at(MUSEUM.DOOR,2.64): return "Enter Bug Museum"
-	if _near_at($FireflyTrail.position, 3.25): return "Firefly Woods"
+	if _can_travel_to_woods(): return "Firefly Woods"
 	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
 	if is_instance_valid(mowing):
 		var mower_prompt := mowing.prompt()
@@ -310,8 +324,9 @@ func _town_extra_interact() -> bool:
 	if _near_at(MUSEUM.DOOR,2.64):
 		_change_zone("res://game/firefly/bugs/lobby.tscn")
 		return true
-	if _near_at($FireflyTrail.position, 3.25):
-		_change_zone("res://game/firefly/woods.tscn")
+	if _can_travel_to_woods():
+		if crossing != null: crossing.travel()
+		else: _change_zone("res://game/firefly/woods.tscn")
 		return true
 	if is_instance_valid(mowing) and mowing.interact(): return true
 	if is_instance_valid(maker_barn) and maker_barn.nearby():

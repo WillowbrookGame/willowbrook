@@ -81,11 +81,26 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_host_lost)
 
 
+# The trail uses one host, menu and avatar on both sides of the arch.
+var _trail: Node3D
+
+func cross_trail(host: Node3D, entrance: Node3D) -> void:
+	if _bound != host or zone not in ["town","woods"] or entrance == _trail: return
+	_trail = entrance
+	zone = "woods" if entrance != null else "town"
+	rows.clear()
+	for peer: Dictionary in _ghosts.values():
+		peer.node.queue_free()
+	_ghosts.clear()
+	_elapsed = PERIOD
+
+
 func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer) -> void:
 	if not _valid_zone(zone_id):
 		return
 	if zone == "arcade" and zone_id != "arcade":
 		hockey_leave()
+	_trail = null
 	zone = zone_id
 	reef_event={}
 	race_state={}
@@ -173,6 +188,7 @@ func suspend_zone_for(host: Node3D) -> void:
 
 
 func suspend_zone() -> void:
+	_trail = null
 	if zone == "reef":
 		race_state = {}
 		cargo_state = {}
@@ -727,7 +743,11 @@ func _bank_elevator_update(snapshot: Array) -> void:
 func _receive_local(visible: Array, online: Array) -> void:
 	rows.clear()
 	for row: Dictionary in visible:
-		if row.zone == zone:
+		if row.zone != zone: continue
+		if is_instance_valid(_trail):
+			var local: Dictionary = _trail.from_woods(row)
+			if not local.is_empty(): rows[row.id] = local
+		else:
 			rows[row.id] = row
 	var changed := roster != online
 	roster = online
@@ -906,6 +926,7 @@ func _presence_sample() -> Dictionary:
 			return flight_sample
 	var motion := _presence_motion()
 	var sample := {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
+	if is_instance_valid(_trail): return _trail.to_woods(sample)
 	if zone=="reef" and is_instance_valid(_bound) and _bound.has_method("network_scooter"):
 		var state: String=_bound.network_scooter()
 		if not state.is_empty(): sample.seaScooter=state
