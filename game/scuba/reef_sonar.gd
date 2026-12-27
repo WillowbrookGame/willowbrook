@@ -45,6 +45,7 @@ func _draw() -> void:
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
 	if reef.sub.inside: return
 	var salvage: Dictionary=reef.storm.target()
+	if salvage.is_empty(): salvage=reef.theft.target()
 	if not salvage.is_empty():
 		var delta: float=salvage.point.y-from.y
 		var direction:=" ↑" if delta>1.5 else (" ↓" if delta< -1.5 else "")

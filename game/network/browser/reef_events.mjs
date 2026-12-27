@@ -45,31 +45,71 @@ function award(accounts,p,i){
  }
  return true;
 }
-const {rotation,storm}=rules;
+const {rotation,storm,gear}=rules;
+// The original trophy keeps slot 3. Its zero weight excludes it from the draw.
+const trophy=1<<3;
+function collected(mask){
+ let count=0;
+ for(let bits=mask&~trophy;bits;bits&=bits-1)count++;
+ return count;
+}
+export function gearLog(p){
+ const mask=p?.gearLog;
+ return Number.isInteger(mask)&&mask>=0&&mask<(1<<gear.weights.length)&&
+  Boolean(mask&trophy)===(collected(mask)>=3)?mask:0;
+}
+export function drawGear(random){
+ const weights=gear.weights.slice(),items=[];
+ for(let round=0;round<3;round++){
+  let ticket=random()*weights.reduce((a,b)=>a+b,0);
+  const id=weights.findIndex(weight=>(ticket-=weight)<0);
+  items.push(id);
+  weights[id]=0;
+ }
+ return items;
+}
+export function otterPoint(seed,time){
+ const a=(seed%2?-1:1)*2*Math.PI*time/(gear.turn*3);
+ const [x,y,z]=gear.center,[rx,ry,rz]=gear.radius;
+ return [x+rx*Math.cos(a),y+ry*Math.sin(2*a+seed),z+rz*Math.sin(a)];
+}
+export function gearState(g,time){
+ const turn=Math.floor(time/gear.turn),part=time-turn*gear.turn;
+ const age=time-g.drop/1000;
+ const flying=g.drop>0&&age<gear.flight;
+ const waiting=!flying&&((g.drop>0&&turn*gear.turn<g.drop/1000+gear.flight)||(g.turn===turn&&g.step===0));
+ const choices=gear.calls[g.found];
+ const call=choices[(g.seed+turn*5+Math.floor(turn/3))%choices.length];
+ const step=g.turn===turn?g.step:0;
+ const point=otterPoint(g.seed,flying?time+gear.lead*Math.sin(Math.PI*age/gear.flight):time);
+ return {turn,step,call,point,flying,waiting,age,listen:part<call.length*gear.beat+gear.repeatDelay};
+}
 export const stormLog=p=>Number.isInteger(p?.stormLog)&&p.stormLog>=0&&p.stormLog<=15?p.stormLog:0;
 export function sinking(lane,i,t){
  const [z,a,b]=storm.lanes[lane],age=t-storm.first-i*storm.gap;
  return [a+(b-a)*i/2,Math.max(storm.bed,-age*storm.sink[i]),z];
 }
-// One transaction per launch, including helpers who swam away or disconnected.
-function pay(accounts,crew,stars,prize){
+// Commit one shared recovery, including helpers who swam away or disconnected.
+function pay(accounts,crew,stars,prize,key='stormLog'){
+ const read=key==='gearLog'?gearLog:stormLog;
  const changes=[];
  for(const [username,id] of crew){
   const profile=accounts.state.profiles[username];
   if(!profile||profile.id!==id)continue;
-  if((profile.stormLog??0)!==stormLog(profile)||!Number.isSafeInteger(profile.stars+stars))return false;
-  changes.push({profile,stars:profile.stars,stormLog:profile.stormLog});
+  if((profile[key]??0)!==read(profile)||!Number.isSafeInteger(profile.stars+stars))return false;
+  changes.push({profile,stars:profile.stars,[key]:profile[key]});
  }
  if(!changes.length)return false;
  for(const {profile} of changes){
   profile.stars+=stars;
-  profile.stormLog=stormLog(profile)|(1<<prize);
+  const mask=read(profile)|(1<<prize);
+  profile[key]=key==='gearLog'&&collected(mask)>=3?mask|trophy:mask;
  }
  try{accounts.save();}
  catch{
   let saved;
   try{saved=JSON.parse(readFileSync(accounts.accountFile,'utf8')).profiles;}catch{}
-  if(!changes.every(({profile:p})=>saved?.[p.username]?.stars===p.stars&&saved[p.username].stormLog===p.stormLog)){
+  if(!changes.every(({profile:p})=>saved?.[p.username]?.stars===p.stars&&saved[p.username][key]===p[key])){
    for(const {profile,...before} of changes)Object.assign(profile,before);
    return false;
   }
@@ -77,7 +117,7 @@ function pay(accounts,crew,stars,prize){
  return true;
 }
 export function createReefEvents(random=Math.random){
- let epoch=null,current=null,helpers,latest;
+ let epoch=null,current=null,helpers,latest,misses,callers;
  const pick=a=>a[Math.floor(random()*a.length)];
  function roll(start,cycle){
   const id=pick(Object.keys(rotation.duration).filter(id=>id!==current?.id));
@@ -85,6 +125,9 @@ export function createReefEvents(random=Math.random){
   const lane=id==='storm'?Math.floor(random()*storm.lanes.length):0;
   const loads=id==='storm'?storm.capacity.map(()=>[0,0,0,0,0]):[];
   current={id,cycle,start,next,lane,loads,crew:0};
+  if(id==='gear')current.gear={seed:Math.floor(random()*120),items:drawGear(random),found:0,turn:-1,step:0,drop:0};
+  misses=new Map();
+  callers=new Map();
   helpers=loads.map(()=>new Map());
   latest=new Map();
  }
@@ -99,6 +142,33 @@ export function createReefEvents(random=Math.random){
   const ev=eventAt(time);
   if(time>=ev.duration)ev.phase='return';
   return {...ev,cycle};
+ }
+ function playGear(accounts,p,m,start,now){
+  const ev=visit(start,now);
+  if(ev?.id!=='gear'||ev.cycle!==m.cycle||p.zone!=='reef'||p.seaScooter||!(now-p.updated<=1800))return;
+  const g=current.gear,id=p.profile.id;
+  if(g.found===3||m.found!==g.found||now-latest.get(id)<gear.cooldown*1000)return;
+  const s=gearState(g,ev.time);
+  if(s.turn!==m.turn||s.step!==m.step||s.waiting)return;
+  if(s.flying){
+   if(m.move!==2||s.age<gear.catchDelay||!(distance(p,s.point)<=gear.catchRange))return;
+   const crew=new Map(callers);
+   crew.set(p.profile.username,id);
+   const stars=gear.stars[g.found],prize=g.items[g.found];
+   if(!pay(accounts,crew,stars,prize,'gearLog'))return {failed:true};
+   Object.assign(g,{found:g.found+1,turn:s.turn,step:0,drop:0});
+   callers.clear();
+   return {crew,stars,prize};
+  }
+  if(s.listen||misses.get(id)===s.turn||![0,1].includes(m.move)||!(distance(p,s.point)<=gear.reach))return;
+  latest.set(id,now);
+  if(m.move!==Number(s.call[s.step])){
+   misses.set(id,s.turn);
+   return;
+  }
+  if(!s.step)callers.clear();
+  callers.set(p.profile.username,id);
+  Object.assign(g,{turn:s.turn,step:s.step+1,drop:s.step+1===s.call.length?Math.round(ev.time*1000):0});
  }
  function pump(accounts,p,m,start,now){
   const ev=visit(start,now),{index:i,side,revision}=m;
@@ -169,5 +239,5 @@ export function createReefEvents(random=Math.random){
   p.service=null;
   return true;
  }
- return {visit,observe,act,pump,view:()=>current};
+ return {visit,observe,act,pump,playGear,view:()=>current};
 }

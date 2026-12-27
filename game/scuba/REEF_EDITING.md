@@ -130,6 +130,21 @@ node game/network/browser/test_reef_storm.mjs
 
 Run `test_scuba_storm_lan.gd` in two native processes with `-- host <invite-file> <port>` and `-- guest <invite-file> <port>`. Use the same new file path and port for both.
 
+## Stolen equipment
+
+[The otter game](otter_game.gd) and [account server](../network/browser/reef_events.mjs) use the same `gear` settings in [reef_events.json](../network/browser/reef_events.json). Each 210-second visit has a seed for swimming direction, depth and paw patterns. The host draws three different items without replacement from `gear.weights` and broadcasts the ordered `items` array. Regular items have weight 3, rare items have weight 1, and the trophy has weight 0. All participants see the same items, including late arrivals. Missing a bubble does not reroll the item. Keep the circuit clear around X −16, Z +5. [Pockets](pockets.gd) and the [gear models](otter_art.gd) unload away from the shallows. The [event controller](stolen_equipment.gd) reconstructs them on return.
+
+A call begins every nine seconds. While Pockets demonstrates it, the left and right shells correspond to 0 and 1. Swimmers repeat the sequence in range. A wrong answer locks that diver out until the next call. Teammates can finish the sequence. Once the last paw is matched, the bubble follows the same curve with a temporary lead. It rejoins the otter after 12 seconds. Input carries the visit, item count, turn, step and action. The host checks these against the clock and swimmer position before advancing. The contributors to the successful call and the catcher each receive the same recovery. Spectators receive no reward.
+
+The 16 bits of `gearLog` match the four rows of the case in [otter_game.gd](otter_game.gd). Keep the compass, dive light, camera and Pockets at bits 0–3 for compatibility. Bit 3 unlocks at three distinct gear finds and does not count toward the 15. Bits 13–15 are the gold helm, pearl lamp and sun sextant. Repeat recoveries still pay Stars. Visitors see only the public `gearPrizes` mask. The Dive Shop opens on Gear after a recovery or when the diver has gear and an empty Coral shelf.
+
+```sh
+godot --headless --path . --script res://game/scuba/test_scuba_gear.gd --fixed-fps 60
+node game/network/browser/test_reef_gear.mjs
+```
+
+For a handoff, run `test_scuba_gear_lan.gd` twice with the same host and guest arguments as the storm test. The host answers and the guest catches. The solo test includes a simulated portrait touch check. Repeat on a physical tablet when available.
+
 ## Night diving
 
 Choose **Night dive** at the Dive Master. The departure passes a one-trip flag to the reef. Lighting, plankton and jelly schools belong to that trip. Day and night divers share the same reef room, collision, wildlife clock and return boat. Use the gold ladder lights and cyan exit markers to check visibility from below.

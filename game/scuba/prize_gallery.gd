@@ -12,9 +12,13 @@ const CANYON:=preload("res://game/scuba/canyon_log.gd")
 var own_canyon:=0
 var _relics:={}
 const Shelf:=MODEL.Shelf
+const GEAR:=MODEL.GEAR
+var _gear_link:=Button.new()
 var _page:=Shelf.CORAL
+var own_gear:=0
 var own_storm:=0
 var own_sub:=0
+var _gear:={}
 var _storms:={}
 var _subs:={}
 var own_night:=0
@@ -55,7 +59,8 @@ var _entries := {}
 var _turn := 0.0
 var _glow := GradientTexture2D.new()
 
-func display(counts: Array, stars: int, bag: int, session: Node, close: Callable) -> void:
+func display(counts: Array, stars: int, bag: int, session: Node, close: Callable, initial_shelf:=Shelf.CORAL) -> void:
+	_page=initial_shelf
 	_glow.gradient = Gradient.new()
 	_glow.gradient.colors = PackedColorArray([Color("#0e6070"),Color("#031e35")])
 	_glow.fill = GradientTexture2D.FILL_RADIAL
@@ -79,6 +84,7 @@ func display(counts: Array, stars: int, bag: int, session: Node, close: Callable
 	view.msaa_3d = Viewport.MSAA_2X
 	_stage.add_child(view)
 	_case = CASE.instantiate()
+	_case.gallery_mode=true
 	view.add_child(_case)
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.environment = Environment.new()
@@ -98,10 +104,9 @@ func display(counts: Array, stars: int, bag: int, session: Node, close: Callable
 		label.mouse_filter = MOUSE_FILTER_IGNORE
 	_caption.modulate = UI.GOLD
 	_hint.modulate = UI.FOAM
-	for i in 4:
+	for i in GEAR.TITLES.size():
 		var slot := Button.new()
 		slot.name = "Inspect"+str(i)
-		slot.accessibility_name = REWARDS.TITLES[i]
 		slot.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		slot.pressed.connect(_inspect.bind(i))
 		for state in ["normal","pressed","disabled"]:
@@ -113,6 +118,11 @@ func display(counts: Array, stars: int, bag: int, session: Node, close: Callable
 	add_child(_back)
 	add_child(_others)
 	add_child(_switch)
+	add_child(_gear_link)
+	_gear_link.text="Gear"
+	_gear_link.pressed.connect(func():
+		_page=Shelf.GEAR
+		_show_case(_guest))
 	_switch.pressed.connect(func():
 		_page=(_page+1)%MODEL.HEADERS.size()
 		_show_case(_guest)
@@ -149,6 +159,7 @@ func _refresh_roster() -> void:
 	var next := {}
 	var cups := {}
 	var relics:={}
+	var gear:={}
 	var storms:={}
 	var subs:={}
 	var night:={}
@@ -159,6 +170,7 @@ func _refresh_roster() -> void:
 	if _session!=null and _session.admitted:
 		for row: Dictionary in _session.roster:
 			if row.has("reefWins"):
+				gear[row.alias]=int(row.get("gearPrizes",0))
 				storms[row.alias]=int(row.get("stormPrizes",0))
 				subs[row.alias]=int(row.get("subPrizes",0))
 				night[row.alias]=int(row.get("nightPrizes",0))
@@ -169,7 +181,8 @@ func _refresh_roster() -> void:
 				relics[row.alias]=int(row.get("canyonPrizes",0))
 				cups[row.alias]=int(row.get("raceCups",0))
 				next[row.alias] = row.reefWins.map(func(n): return int(n))
-	if next==_entries and cups==_cups and relics==_relics and storms==_storms and subs==_subs and night==_night and deep==_deep and nurseries==_nurseries and cities==_cities and prisms==_prisms: return
+	if next==_entries and cups==_cups and relics==_relics and gear==_gear and storms==_storms and subs==_subs and night==_night and deep==_deep and nurseries==_nurseries and cities==_cities and prisms==_prisms: return
+	_gear=gear
 	_storms=storms
 	_subs=subs
 	_night=night
@@ -188,6 +201,7 @@ func _refresh_roster() -> void:
 func _mask(visitor: String) -> int:
 	match _page:
 		Shelf.CANYON: return own_canyon if visitor.is_empty() else _relics.get(visitor,0)
+		Shelf.GEAR: return own_gear if visitor.is_empty() else _gear.get(visitor,0)
 		Shelf.STORM: return own_storm if visitor.is_empty() else _storms.get(visitor,0)
 		Shelf.SUB: return own_sub if visitor.is_empty() else _subs.get(visitor,0)
 		Shelf.NIGHT: return own_night if visitor.is_empty() else _night.get(visitor,0)
@@ -206,11 +220,13 @@ func _populate() -> void:
 	for visitor: String in names:
 		var choice := Button.new()
 		var count: int=4-_entries[visitor].count(0)
-		if _page!=Shelf.CORAL:
+		if _page==Shelf.GEAR:
+			count=GEAR.count(_mask(visitor))
+		elif _page!=Shelf.CORAL:
 			count=0
 			for i in 4:
 				if _mask(visitor)&(1<<i): count+=1
-		choice.text = visitor+"     ·     %d / 4" % count
+		choice.text = visitor+"     ·     %d / %d" % [count,GEAR.TOTAL if _page==Shelf.GEAR else 4]
 		choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		choice.pressed.connect(_show_case.bind(visitor))
 		_list.add_child(choice)
@@ -237,18 +253,19 @@ func _browse() -> void:
 	_back.hide()
 	_others.hide()
 	_switch.hide()
+	_gear_link.hide()
 	for slot in _slots: slot.hide()
 	_populate()
 	queue_redraw()
 
 func _show_case(visitor: String) -> void:
+	_selected=-1
 	_guest = visitor
 	wins = _own if visitor.is_empty() else _entries[visitor]
 	if _page!=Shelf.CORAL:
-		var mask:=_mask(visitor)
-		wins=[mask&1,(mask>>1)&1,(mask>>2)&1,(mask>>3)&1]
-	_switch.text=["Racing","Canyon","Caverns","City","Nursery","Deep","Night","Kestrel","Cargo","Coral"][_page]
-	for i in 4: _slots[i].accessibility_name=MODEL.TITLES[_page][i]
+		wins=MODEL.prize_counts(_mask(visitor),_page)
+	_switch.text=["Racing","Canyon","Caverns","City","Nursery","Deep","Night","Kestrel","Cargo","Gear","Coral"][_page]
+	for i in wins.size(): _slots[i].accessibility_name=MODEL.TITLES[_page][i]
 	_case.fill(wins,_bag if visitor.is_empty() and _page==Shelf.CORAL else 0,_page)
 	_menu.hide()
 	_title.show()
@@ -281,7 +298,8 @@ func _inspect(index: int) -> void:
 	_selected = index
 	_turn = 0
 	set_process(index>=0)
-	for i in 4: _slots[i].visible = index<0 and wins[i]>0
+	for i in _slots.size(): _slots[i].visible = index<0 and i<wins.size() and wins[i]>0
+	_gear_link.visible=index<0 and _page not in [Shelf.GEAR,Shelf.STORM]
 	_others.visible = index<0
 	_switch.visible=index<0
 	if index<0:
@@ -292,6 +310,13 @@ func _inspect(index: int) -> void:
 		if _page==Shelf.CORAL and REWARDS.complete(wins): _caption.text += "    •    Royal pearl trail"
 		_hint.text = "Choose a prize for a closer look" if wins.max()>0 else "Help the sunfins and crabs to fill the case"
 		if _guest.is_empty() and wins.max()==0: _hint.text = "Collect all four for a pearl trail and 4 bonus Stars"
+		if _page==Shelf.GEAR:
+			_title.text="Stolen Equipment" if _guest.is_empty() else _guest+"   •   Stolen Equipment"
+			var count:=GEAR.count(_mask(_guest))
+			_caption.text="%d of %d found   •   %d of 3 rare"%[count,GEAR.TOTAL,wins[13]+wins[14]+wins[15]]
+			if _guest.is_empty(): _caption.text+="   •   %d Stars"%balance
+			_hint.text="Find any 3 different items to unlock Pockets" if not wins[GEAR.TROPHY] else "Pockets unlocked   •   Choose a prize"
+			if count==GEAR.TOTAL: _hint.text="Complete collection   •   Choose a prize"
 		if _page==Shelf.STORM:
 			_title.text="Storm Salvage" if _guest.is_empty() else _guest+"   •   Storm Salvage"
 			_hint.text="Lift lost containers to decorate the reef aquarium" if wins.max()==0 else "Aquarium treasures   •   Choose a prize"
@@ -320,6 +345,13 @@ func _inspect(index: int) -> void:
 		if _page==Shelf.RACING:
 			_title.text="My race trophies" if _guest.is_empty() else _guest+"   •   Race trophies"
 			_hint.text="Race at the checkered buoy in Current Valley" if wins.max()==0 else "Choose a trophy for a closer look"
+	elif _page==Shelf.GEAR:
+		_back.text="View case"
+		_back.grab_focus()
+		_title.text=GEAR.TITLES[index]
+		_caption.text="Rare find" if GEAR.rare(index) else "Recovered equipment"
+		if index==GEAR.TROPHY: _caption.text="Trophy for 3 different finds"
+		_hint.text="Sunbeam Shallows   •   Pockets the sea otter"
 	else:
 		_back.text = "View case"
 		_back.grab_focus()
@@ -397,7 +429,9 @@ func _layout() -> void:
 	for i in 4:
 		_slots[i].position = _stage.position+_stage.size*.5+Vector2(MODEL.slot_x(i)-.39,-.66)*unit
 		_slots[i].size = Vector2(.78,1.13)*unit
+	if full and _page==Shelf.GEAR: _layout_gear()
 	UI.button(_back,s)
+	UI.button(_gear_link,s)
 	UI.button(_others,s,true)
 	UI.button(_switch,s)
 	_back.size = Vector2(82 if full else 131,44)*s
@@ -406,6 +440,14 @@ func _layout() -> void:
 	_back.position = Vector2(center-(164 if full else 65.5)*s,bottom)
 	_switch.position=Vector2(center-74*s,bottom)
 	_others.position = Vector2(center+26*s,bottom)
+	if _gear_link.visible:
+		var left:=center-169*s
+		for button in [_back,_switch,_gear_link,_others]:
+			var w: float=116 if button==_others else (67 if button==_gear_link else 69)
+			button.add_theme_font_size_override("font_size",roundi(14*s))
+			button.size=Vector2(w,44)*s
+			button.position=Vector2(left,bottom)
+			left+=(w+5)*s
 	var style := _menu.get_theme_stylebox("panel")
 	for side in [SIDE_TOP,SIDE_BOTTOM,SIDE_LEFT,SIDE_RIGHT]:
 		style.set_content_margin(side,16*s)
@@ -424,8 +466,50 @@ func _layout() -> void:
 			entry.add_theme_font_size_override("font_size",roundi(17*s))
 	queue_redraw()
 
+func _layout_gear() -> void:
+	var area:=_stage.size-Vector2(14,6)*_s
+	var cell:=Vector2(minf(area.x,area.y*1.72),minf(area.y,area.x*1.19))*.25
+	var unit:=maxf(1,minf(cell.x,cell.y))
+	_camera.size=_stage.size.y/unit
+	_camera.position=Vector3(0,0,6)
+	_camera.rotation=Vector3.ZERO
+	_case.layout_gear(cell/unit)
+	var start:=_stage.position+_stage.size*.5-2*cell
+	for i in _slots.size():
+		_slots[i].position=start+Vector2(i%4,floori(i/4.))*cell+Vector2.ONE*2
+		_slots[i].size=cell-Vector2.ONE*4
+
+func _draw_gear() -> void:
+	var font:=ThemeDB.fallback_font
+	for i in wins.size():
+		var rect:=_slots[i].get_rect()
+		var center:=rect.get_center()
+		var rare:=GEAR.rare(i)
+		var trophy:=i==GEAR.TROPHY
+		var accent:=UI.GOLD if rare else (Color("#f0aaff") if trophy else Color("#5fe9d3"))
+		var owned: bool=wins[i]>0
+		var fill:=Color("#071f37").lerp(accent,.13 if owned else .035)
+		var edge:=accent.darkened(.16 if owned else .44) if rare or trophy or owned else Color("#24516a")
+		draw_style_box(UI.box(fill,10,edge,2 if owned else 1),rect)
+		var fs:=roundi(clampf(minf(rect.size.y*.164,rect.size.x*.119),9,15*_s))
+		var title: String=GEAR.TITLES[i]
+		var ink:=accent if rare or trophy else (Color.WHITE if owned else Color("#9ebfcf"))
+		var baseline:=rect.end.y-maxf(4,rect.size.y*.055)
+		draw_string(font,Vector2(rect.position.x,baseline),title,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,fs,ink)
+		if not owned:
+			var mid:=center-Vector2(0,rect.size.y*.095)
+			var radius:=rect.size.y*.173
+			draw_circle(mid,radius,Color("#071c31"))
+			draw_arc(mid,radius,0,TAU,32,edge,1.4,true)
+			draw_string(font,Vector2(rect.position.x,mid.y+radius*.4),"?",HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,roundi(radius*1.2),edge.lightened(.28))
+		if rare or trophy:
+			var p:=rect.position+Vector2.ONE*minf(rect.size.y*.18,13*_s)
+			var r:=minf(7*_s,rect.size.y*.082)
+			draw_colored_polygon(PackedVector2Array([p-Vector2(0,r),p+Vector2(r*.78,0),p+Vector2(0,r),p-Vector2(r*.78,0)]),accent)
+
 func _draw() -> void:
 	draw_texture_rect(_glow,Rect2(Vector2.ZERO,size),false)
+	if _page==Shelf.GEAR and _selected<0 and not _menu.visible: _draw_gear()
 	for i in 17:
 		var x := (.028+fmod(.429*i,.14)) if i%2 else (.97-fmod(.57*i,.14))
 		var p := Vector2(x*size.x,fmod(i*.39+.04,1)*size.y)

@@ -161,6 +161,7 @@ static func _rows(v: Variant, maximum: int, predicate: Callable) -> bool:
 
 static func _alias_row(v: Variant) -> bool:
 	if not v is Dictionary or not _text(v.get("alias"),32) or not _text(v.get("place"),64): return false
+	if v.has("gearPrizes") and not _gear_log(v.gearPrizes): return false
 	if v.has("stormPrizes") and not _whole(v.stormPrizes,0,15): return false
 	if v.has("subPrizes") and not _whole(v.subPrizes,0,15): return false
 	if v.has("nightPrizes") and not _whole(v.nightPrizes,0,15): return false
@@ -518,14 +519,31 @@ static func _flight_licenses(value: Variant) -> bool:
 		if record.licensed and record.passed != COURSES[course]: return false
 	return true
 
+const OTTER:=preload("res://game/scuba/otter_game.gd")
+
+static func _gear_log(value: Variant) -> bool:
+	return _whole(value,0,OTTER.FULL) and OTTER.valid_log(int(value))
+
 static func _event(ev: Variant) -> bool:
 	var table: Dictionary=preload("res://game/network/browser/reef_events.json").data
-	if not ev is Dictionary or ev.size()!=7 or not preload("res://game/scuba/reef_events.gd").known(ev.get("id")): return false
+	if not ev is Dictionary or not preload("res://game/scuba/reef_events.gd").known(ev.get("id")): return false
+	if ev.size()!=(8 if ev.id=="gear" else 7): return false
 	for key in ["cycle","start","next"]:
 		if not _whole(ev.get(key),0,9007199254740991): return false
 	var interval: float=ev.next-ev.start
 	if interval<table.rotation.min or interval>table.rotation.max or not _whole(ev.get("crew"),0,7): return false
 	if not ev.get("loads") is Array or not _whole(ev.get("lane"),0,table.storm.lanes.size()-1): return false
+	if ev.id=="gear":
+		var g: Variant=ev.get("gear")
+		if not g is Dictionary or g.size()!=6 or ev.crew!=0 or ev.lane!=0 or not ev.loads.is_empty(): return false
+		if not g.get("items") is Array or g.items.size()!=3: return false
+		for id in g.items:
+			if not _whole(id,0,OTTER.TOTAL) or not OTTER.is_gear(int(id)) or g.items.count(id)!=1: return false
+		if not _whole(g.get("seed"),0,119) or not _whole(g.get("found"),0,3): return false
+		if not _whole(g.get("turn"),-1,floorf(table.rotation.duration.gear/table.gear.turn)): return false
+		if not _whole(g.get("step"),0,g.found+2) or not _whole(g.get("drop"),0,table.rotation.duration.gear*1000): return false
+		if g.found==3: return g.step==0 and g.drop==0
+		return (g.drop>0)==(g.step==g.found+2)
 	if ev.id=="kestrel": return ev.loads.is_empty() and ev.lane==0
 	if ev.crew!=0 or ev.loads.size()!=table.storm.capacity.size(): return false
 	for i in ev.loads.size():
@@ -538,6 +556,11 @@ static func _event(ev: Variant) -> bool:
 	return true
 
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and (v.has("gearLog") or v.get("action")=="gearPlay"):
+		if not _gear_log(v.get("gearLog")): return false
+		if v.get("action")=="gearPlay" and v.get("ok")==true:
+			if not _whole(v.get("gearStars"),6,12) or not _whole(v.get("prize"),0,OTTER.TOTAL): return false
+			if not OTTER.is_gear(int(v.prize)) or not (int(v.gearLog)&(1<<int(v.prize))): return false
 	if v is Dictionary and (v.has("stormLog") or v.get("action")=="liftBag"):
 		if not _whole(v.get("stormLog"),0,15): return false
 		if v.get("action")=="liftBag" and v.get("ok")==true:
@@ -812,7 +835,7 @@ static func valid(message: Variant) -> bool:
 					and _whole(choice.get("price"),0,9007199254740991.0) and _whole(choice.get("revision"),0,9007199254740991.0)))
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","liftBag","subVisit","moonBloom","deepVisit","mantaRescue","turnSeal","turnMirror","canyonVisit","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
+			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","gearPlay","liftBag","subVisit","moonBloom","deepVisit","mantaRescue","turnSeal","turnMirror","canyonVisit","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"voice":

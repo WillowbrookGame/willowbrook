@@ -8,7 +8,8 @@ import {startLocalServer} from './server.mjs';
 import {selectRuntime} from './runtime_source.mjs';
 import {createReefEvents,sinking,rules} from './reef_events.mjs';
 
-const sim=createReefEvents(()=>.999);
+const rolls=[.5,.999,.999,0,.999,0,.999,.999];
+const sim=createReefEvents(()=>rolls.shift()??.999);
 assert.equal(sim.visit(0,0).id,'storm');
 assert.equal(sim.view().next,600);
 assert.equal(sim.visit(0,180000).id,'idle');

@@ -46,10 +46,15 @@ func _draw() -> void:
 		return
 	if reef.storm.job>=0: return
 	if not reef.sonar.enabled and not cargo.tracking:
+		var otter: Dictionary=reef.theft.target()
+		if not otter.is_empty() and reef.diver.position.distance_to(otter.point)<24 and reef.theft._free():
+			_draw_cue(otter,false)
+			return
 		var drop: Dictionary=reef.storm.target()
 		if not drop.is_empty() and reef.diver.position.distance_to(drop.point)<16:
 			_draw_cue(drop,false)
 			return
+	if reef.theft.active: return
 	var cue: Dictionary = cargo.bearing()
 	var ping: Dictionary = cargo.state.get("ping",{})
 	if not ping.is_empty() and ping.id != cargo.state.viewer and not cue.get("postcard",false):

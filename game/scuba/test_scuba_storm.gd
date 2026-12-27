@@ -56,8 +56,7 @@ func run() -> void:
 	reef=current_scene
 	storm=reef.storm
 	var rotation: RefCounted=reef.encounters
-	rotation.current={"id":"kestrel","next":0,"cycle":-1}
-	rotation.advance(0.)
+	rotation.begin("storm",0,0)
 	rotation.current.lane=0
 	await frames(20)
 	var packet:={"type":"world","zone":"reef","players":[],"presence":[],"reefElapsedMs":20000,"reefEvent":rotation.current.duplicate(true)}
@@ -112,15 +111,36 @@ func run() -> void:
 	check(profile.snapshot().stars==17,"Floor recovery")
 	await visit(Vector3(18,-15,-13.8),80.,.32)
 	check(storm.job==2,"Third container")
-	for i in 12: await press(i%2)
+	root.size=Vector2i(360,640)
+	await process_frame
+	reef._layout(true)
+	await frames(3)
+	for button in [storm.meter.left,storm.meter.right]:
+		var rect: Rect2=button.get_global_rect()
+		for control in [reef.move_stick,reef.look_stick,reef.rise,reef.sink]:
+			check(not control.get_global_rect().intersects(rect),"Bag %s %s clear of %s %s"%[button.text,rect,control.name,control.get_global_rect()])
+		for down in [true,false]:
+			var tap:=InputEventScreenTouch.new()
+			tap.index=5
+			tap.pressed=down
+			tap.position=rect.get_center()
+			root.push_input(tap,true)
+		await frames(18)
+	check(rotation.current.loads[2].slice(0,2)==[1,1],"Portrait touch clips")
+	root.size=Vector2i(1080,664)
+	await process_frame
+	reef._layout(false)
+	for i in 10: await press(i%2)
 	check(profile.snapshot().stars==27 and storm.closest==-1,"All recovered")
 	await visit(Vector3(0,-3,14),181.)
 	check(reef.reef_event.id=="idle" and storm.scene==null and not storm.meter.visible,"Quiet interval")
 	var next: float=rotation.current.next
 	check(next>=300 and next<=600,"Variable delay")
 	await visit(Vector3(0,-3,14),next+18)
-	check(reef.reef_event.id=="kestrel" and reef.reef_event.phase=="berth","Alternate with Kestrel")
-	await visit(Vector3(0,-3,14),rotation.current.next+23)
+	check(reef.reef_event.id in ["kestrel","gear"],"No immediate repeat")
+	var again: float=rotation.current.next
+	rotation.begin("storm",int(again),rotation.current.cycle+1)
+	await visit(Vector3(0,-3,14),again+23)
 	check(reef.reef_event.id=="storm" and rotation.current.loads[0]==[0,0,0,0,0],"Fresh load state")
 	var data: Dictionary=PROFILE.new(save).snapshot()
 	check(data.stars==27 and data.storm_log>0,"Reward persisted")

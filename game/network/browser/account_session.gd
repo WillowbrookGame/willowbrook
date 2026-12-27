@@ -82,6 +82,7 @@ var air_mail_courses := 0
 var reef_race := {}
 var coral_rescues := 0
 var coral_prizes: Dictionary = {}
+var gear_log:=0
 var storm_log:=0
 var sub_log:=0
 signal sub_reply(ok: bool)
@@ -439,6 +440,7 @@ func _web_leave(message: String) -> void:
 	reef_race = {}
 	coral_prizes = {}
 	coral_rescues = 0
+	gear_log=0
 	storm_log=0
 	sub_log=0
 	night_log = 0
@@ -689,6 +691,7 @@ func _on_web_message(message: Dictionary) -> void:
 			reef_race = {}
 			coral_prizes = {}
 			coral_rescues = 0
+			gear_log=0
 			storm_log=0
 			sub_log=0
 			night_log = 0
@@ -876,6 +879,7 @@ func _on_web_message(message: Dictionary) -> void:
 				city_hall_result.emit(str(message.get("operation","")),bool(message.get("ok",false)),str(message.get("text","")))
 			if message.get("action") == "coralRescue":
 				coral_reply.emit(message.ok)
+			if message.get("action")=="gearPlay": gear_reward.emit(int(message.get("gearStars",0)),int(message.get("prize",-1)))
 			if message.get("action")=="liftBag": storm_reward.emit(int(message.get("liftStars",0)),int(message.get("prize",-1)))
 			if message.get("action")=="subVisit": sub_reply.emit(message.ok)
 			if message.get("action") == "moonBloom": bloom_reply.emit(message.ok)
@@ -1333,6 +1337,11 @@ func save_coral_rescue(site: int, round_id: int, pickup: bool) -> bool:
 	_send_pose()
 	return _send_packet({"type":"progress","action":"coralRescue","site":site,"round":round_id,"pickup":pickup})
 
+func gear_play(cycle: int,found: int,turn: int,step: int,move: int) -> void:
+	if not admitted or zone!="reef": return
+	_send_pose()
+	_send_packet({"type":"gearPlay","cycle":cycle,"found":found,"turn":turn,"step":step,"move":move})
+
 func lift_bag(cycle: int,index: int,side: int,revision: int) -> void:
 	if not admitted or zone!="reef": return
 	_send_pose()
@@ -1426,6 +1435,7 @@ func _update_progress(data: Dictionary) -> void:
 		var raw: Dictionary = data.coralPrizes
 		coral_prizes = {"wins":raw.wins.map(func(n): return int(n)),"bag":int(raw.bag),"spots":raw.spots.map(func(n): return int(n))}
 	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
+	if data.has("gearLog"): gear_log=int(data.gearLog)
 	if data.has("stormLog"): storm_log=int(data.stormLog)
 	if data.has("subLog"): sub_log=int(data.subLog)
 	if data.has("nightLog"): night_log=int(data.nightLog)

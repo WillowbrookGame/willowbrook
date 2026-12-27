@@ -4,6 +4,7 @@ extends RefCounted
 const LOG:=preload("res://game/scuba/reef_events.gd")
 const TITLES:=["Signal Buoy","Reef Anchor","Pearl Fan","Golden Bell"]
 var current: Dictionary={}
+var otter:=preload("res://game/scuba/otter_game.gd").new()
 var helpers: Array=[]
 var last: Dictionary={}
 
@@ -12,20 +13,21 @@ func advance(seconds: float) -> Dictionary:
 	while current.is_empty() or seconds>=current.next:
 		var choices: Array=config.duration.keys()
 		choices.erase(current.get("id",""))
-		var id: String=choices.pick_random()
-		var start:=int(current.get("next",0))
-		var lane:=0
-		var loads: Array=[]
-		helpers.clear()
-		last.clear()
-		if id=="storm":
-			lane=randi_range(0,LOG.TABLE.data.storm.lanes.size()-1)
-			for cap in LOG.TABLE.data.storm.capacity:
-				loads.append([0,0,0,0,0])
-				helpers.append({})
-		current={"id":id,"cycle":current.get("cycle",-1)+1,"start":start,
-			"next":start+randi_range(config.min,config.max),"crew":0,"lane":lane,"loads":loads}
+		begin(choices.pick_random(),int(current.get("next",0)),int(current.get("cycle",-1))+1)
 	return view(current,seconds)
+
+func begin(id: String,start: int,cycle: int) -> void:
+	var config: Dictionary=LOG.TABLE.data.rotation
+	helpers.clear()
+	last.clear()
+	current={"id":id,"cycle":cycle,"start":start,"next":start+randi_range(config.min,config.max),
+		"crew":0,"lane":0,"loads":[]}
+	if id=="gear": current.gear=otter.begin()
+	if id=="storm":
+		current.lane=randi_range(0,LOG.TABLE.data.storm.lanes.size()-1)
+		for cap in LOG.TABLE.data.storm.capacity:
+			current.loads.append([0,0,0,0,0])
+			helpers.append({})
 
 static func view(slot: Dictionary,seconds: float) -> Dictionary:
 	if slot.is_empty(): return {"id":"idle"}
@@ -39,6 +41,8 @@ static func view(slot: Dictionary,seconds: float) -> Dictionary:
 			event.phase="return"
 			event.remaining=maxi(0,ceili(event.duration+LOG.TABLE.data.schedule[0].arrival-time))
 		return event
+	if slot.id=="gear":
+		return {"id":"gear","cycle":int(slot.cycle),"time":time,"remaining":ceili(duration-time),"gear":slot.gear}
 	return {"id":"storm","cycle":int(slot.cycle),"time":time,"remaining":ceili(duration-time),
 		"lane":int(slot.lane),"loads":slot.loads}
 

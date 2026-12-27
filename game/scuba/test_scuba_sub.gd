@@ -81,7 +81,7 @@ func run() -> void:
 	await scene_changed
 	reef=current_scene
 	sub=reef.sub
-	reef.encounters.current={"id":"storm","next":0,"cycle":-1}
+	reef.encounters.begin("kestrel",0,0)
 	await frames(30)
 	check(sub.vessel==null and reef.night_dive()==night,"Lighting and distant ship unloaded")
 	reef._toggle_sonar()

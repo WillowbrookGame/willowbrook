@@ -19,8 +19,7 @@ func run() -> void:
 		if not session.host_session("Port","127.0.0.1",int(args[2])):
 			quit(1)
 			return
-		session._rotation.current={"id":"kestrel","next":0,"cycle":-1}
-		session._rotation.advance(0.)
+		session._rotation.begin("storm",0,0)
 		session._rotation.current.lane=0
 		var file:=FileAccess.open(args[1],FileAccess.WRITE)
 		file.store_string(session.invite_code())

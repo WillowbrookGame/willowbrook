@@ -31,6 +31,7 @@ const NIGHT:=preload("res://game/scuba/night_dive.gd")
 var night: NIGHT
 var reef_event: Dictionary={}
 var encounters:=preload("res://game/scuba/reef_rotation.gd").new()
+var theft:=preload("res://game/scuba/stolen_equipment.gd").new()
 var storm:=preload("res://game/scuba/falling_cargo.gd").new()
 var sub:=preload("res://game/scuba/sub_visit.gd").new()
 var deep:=preload("res://game/scuba/the_deep.gd").new()
@@ -177,6 +178,7 @@ func _ready() -> void:
 		_bubbles.volume_db = -32.0
 		create_tween().tween_property(_bubbles, "volume_db", -12.0, .54)
 	_presence=get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+	theft.bind(_presence)
 	storm.bind(_presence)
 	if is_instance_valid(_presence) and _presence.has_method("bind_zone"):
 		_presence.bind_zone("reef",self,diver,hud)
@@ -287,6 +289,7 @@ func _build_hud() -> void:
 	deep.setup(self,_photo_account)
 	sub.setup(self,_photo_account)
 	storm.setup(self)
+	theft.setup(self)
 	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
 	if art.night:
 		night=NIGHT.new()
@@ -390,7 +393,10 @@ func _layout(force_touch := false) -> void:
 	nursery.layout(s,area,touch_ui,row)
 	deep.layout(s,touch_ui,row)
 	sub.layout(s,area,touch_ui,row)
-	storm.meter.fit(s,area,touch_ui)
+	# Shared event controls sit between the two sticks on small screens.
+	var middle:=maxf(112,area.x+2.*look_stick.offset_left/s-8.) if touch_ui else area.x
+	storm.meter.fit(s,area,touch_ui,middle)
+	theft.meter.fit(s,area,touch_ui,middle)
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
 	rescue.layout(s,area,touch_ui)
@@ -691,7 +697,8 @@ func _route_pad(event: InputEvent) -> void:
 					else: _toggle_sonar()
 				JOY_BUTTON_LEFT_STICK: canyon.use_ability()
 				JOY_BUTTON_B:
-					if storm.job>=0: storm.pump(0)
+					if theft.active: theft.act(0)
+					elif storm.job>=0: storm.pump(0)
 					elif city.can_act(): city.act(0)
 					elif caverns.can_turn(): caverns.turn(-1)
 					elif not canyon.ride.riding and (not city.inside or cargo.towing): cargo.interact()
@@ -700,7 +707,8 @@ func _route_pad(event: InputEvent) -> void:
 	match action:
 		"jump": _pad_rise = true
 		"interact":
-			if storm.job>=0: storm.pump(1)
+			if theft.active: theft.act(1)
+			elif storm.job>=0: storm.pump(1)
 			elif sub.can_act(): sub.interact()
 			elif deep.can_act(): deep.interact()
 			elif nursery.can_act(): nursery.interact()
@@ -765,6 +773,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag and _vertical_touches.has(event.index):
 		get_viewport().set_input_as_handled()
 		return
+	_touch.extra_button_row=theft.meter if theft.meter.visible else storm.meter
 	if _touch.route(event,false):
 		get_viewport().set_input_as_handled()
 		return
@@ -793,7 +802,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			canyon.use_ability()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
-			if storm.job>=0:
+			if theft.active:
+				theft.act(1)
+				get_viewport().set_input_as_handled()
+			elif storm.job>=0:
 				storm.pump(1)
 				get_viewport().set_input_as_handled()
 			elif sub.can_act():
@@ -833,7 +845,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_mouse_look()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_Q or event.keycode==KEY_Q:
-			if storm.job>=0: storm.pump(0)
+			if theft.active: theft.act(0)
+			elif storm.job>=0: storm.pump(0)
 			elif city.can_act(): city.act(0)
 			elif caverns.can_turn(): caverns.turn(-1)
 			elif not valley.riding and not canyon.ride.riding and (not city.inside or cargo.towing): cargo.interact()
@@ -910,6 +923,7 @@ func _physics_process(delta: float) -> void:
 		reef_event=encounters.advance(wildlife.clock)
 	sub.update(delta,blocked)
 	storm.update(delta,blocked)
+	theft.update(delta,blocked)
 	if blocked:
 		finder.update(delta,true)
 		return
@@ -954,6 +968,8 @@ func _physics_process(delta: float) -> void:
 	if sub.inside: goal=sub.status()
 	var salvage:=storm.status()
 	if not salvage.is_empty(): goal=salvage
+	var missing:=theft.status()
+	if not missing.is_empty(): goal=missing
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
 		_previous_goal = goal
@@ -1115,6 +1131,10 @@ func _update_camera(dt: float) -> void:
 	camera.fov = 66+circle*(26+11*narrow)+wide*4+8*rush
 	var destination := pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
 	var focus:=pivot
+	if theft.framing>.001:
+		var offset:=theft.shoulder*lerpf(1.85,.88,narrow)
+		destination+=Vector3(offset,.08,-1.16).rotated(Vector3.UP,_yaw)*theft.framing
+		focus+=Vector3(offset*.63,-.53,-.8).rotated(Vector3.UP,_yaw)*theft.framing
 	if frame_shrine>.001:
 		# Look past the swimmer's shoulder while keeping free look and collision.
 		destination+=Vector3(1.02,-.22,-2.68).rotated(Vector3.UP,_yaw)*frame_shrine
@@ -1164,7 +1184,7 @@ func return_to_shop() -> void:
 
 func finish_return() -> void:
 	var tree:=get_tree()
-	tree.set_meta("scuba_shop_return",true)
+	tree.set_meta("scuba_shop_return","gear" if theft.recovered_gear else "reef")
 	tree.set_meta("room_destination","dive_shop")
 	if await TRAVEL.change(tree,"res://game/room.tscn","res://game/scuba/shop.tscn")!=OK:
 		_changing=false

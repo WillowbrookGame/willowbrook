@@ -23,9 +23,12 @@ var _actor: Node3D
 var _tank: AQUARIUM
 var _case: CASE
 var _gallery: GALLERY
+var _gear_return:=false
+var _front_shelf:=CASE.Shelf.CORAL
 
 func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer) -> void:
 	if get_tree().has_meta("scuba_shop_return"):
+		_gear_return=get_tree().get_meta("scuba_shop_return")=="gear"
 		get_tree().remove_meta("scuba_shop_return")
 	_host=host
 	_player=player
@@ -238,6 +241,7 @@ func _refresh_case() -> Dictionary:
 	elif not OS.has_feature("web"): race=REEF_PHOTOS.resolve_profile(get_tree()).snapshot().reef_race
 	_case.display_cups(race.get("cups",0))
 	var logbook:=0
+	var gear:=0
 	var storm:=0
 	var sub:=0
 	var night:=0
@@ -248,6 +252,7 @@ func _refresh_case() -> Dictionary:
 	if account!=null and account.admitted:
 		logbook=account.canyon_log
 		prisms=account.prism_log
+		gear=int(account.get("gear_log")) if account.get("gear_log")!=null else 0
 		storm=int(account.get("storm_log")) if account.get("storm_log")!=null else 0
 		sub=int(account.get("sub_log")) if account.get("sub_log")!=null else 0
 		night=int(account.get("night_log")) if account.get("night_log")!=null else 0
@@ -258,12 +263,14 @@ func _refresh_case() -> Dictionary:
 		var saved:=REEF_PHOTOS.resolve_profile(get_tree()).snapshot() as Dictionary
 		logbook=saved.canyon_log
 		prisms=saved.prism_log
+		gear=saved.gear_log
 		storm=saved.storm_log
 		sub=saved.sub_log
 		night=saved.night_log
 		deep=saved.deep_log
 		nursery=saved.nursery_log
 		city=saved.city_log
+	_case.gear_prizes=gear
 	_case.storm_prizes=storm
 	_tank.decorate(storm)
 	_case.sub_prizes=sub
@@ -273,7 +280,15 @@ func _refresh_case() -> Dictionary:
 	_case.city_prizes=preload("res://game/scuba/city_log.gd").prizes(city)
 	_case.prism_prizes=preload("res://game/scuba/prism_path.gd").prizes(prisms)
 	_case.canyon_prizes=preload("res://game/scuba/canyon_log.gd").prizes(logbook)
-	_case.fill(scores.get("wins",[0,0,0,0]),scores.get("bag",0))
+	var coral: Array=scores.get("wins",[0,0,0,0])
+	var bag:=int(scores.get("bag",0))
+	# The room and inspection view should open on the same earned set.
+	if gear>0 and (_gear_return or (coral.max()==0 and bag==0)):
+		_front_shelf=CASE.Shelf.GEAR
+		_case.fill(CASE.prize_counts(gear,_front_shelf),0,_front_shelf)
+	else:
+		_front_shelf=CASE.Shelf.CORAL
+		_case.fill(coral,bag,_front_shelf)
 	return scores
 
 func open_prizes() -> void:
@@ -287,6 +302,7 @@ func open_prizes() -> void:
 	_gallery = GALLERY.new()
 	_gallery.own_cups=_case.race_cups
 	_gallery.own_canyon=_case.canyon_prizes
+	_gallery.own_gear=_case.gear_prizes
 	_gallery.own_storm=_case.storm_prizes
 	_gallery.own_sub=_case.sub_prizes
 	_gallery.own_night=_case.night_prizes
@@ -297,12 +313,13 @@ func open_prizes() -> void:
 	_panel = _gallery
 	_hud.add_child(_gallery)
 	var session := account if account!=null else get_node_or_null("/root/WillowbrookSession")
-	_gallery.display(_case.wins,balance,scores.get("bag",0),session,func():
+	var close_gallery:=func():
 		_gallery.queue_free()
 		_gallery=null
 		_panel=null
 		if dialogue: _open_dialogue()
-		else: _host.set_zone_modal(false))
+		else: _host.set_zone_modal(false)
+	_gallery.display(scores.get("wins",[0,0,0,0]),balance,scores.get("bag",0),session,close_gallery,_front_shelf)
 
 func open_photo_book(account_override: Node = null) -> void:
 	if is_instance_valid(_panel):

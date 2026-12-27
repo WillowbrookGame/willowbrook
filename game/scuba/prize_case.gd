@@ -21,15 +21,19 @@ const DEEP:=preload("res://game/scuba/deep_log.gd")
 const NIGHT:=preload("res://game/scuba/night_log.gd")
 const SUB:=preload("res://game/scuba/reef_events.gd")
 const STORM:=preload("res://game/scuba/reef_rotation.gd")
+const GEAR:=preload("res://game/scuba/otter_game.gd")
+var gear_prizes:=0
+var gallery_mode:=false
+var _rack: MeshInstance3D
 var storm_prizes:=0
 var sub_prizes:=0
 var night_prizes:=0
 var deep_prizes:=0
 var nursery_prizes:=0
 var city_prizes:=0
-enum Shelf { CORAL, RACING, CANYON, CAVERNS, CITY, NURSERY, DEEP, NIGHT, SUB, STORM }
-const HEADERS:=["C O R A L   K I N G D O M","C U R R E N T   V A L L E Y","S H A R K   C A N Y O N","C R Y S T A L   C A V E R N S","S U N K E N   C I T Y","M A N T A   N U R S E R Y","T H E   D E E P","N I G H T   D I V E","L A N T E R N   S O U N D","S T O R M   S A L V A G E"]
-const TITLES:=[REWARDS.TITLES,RECORDS.TITLES,CANYON.TITLES,PRISMS.TITLES,RUINS.TITLES,NURSERY.TITLES,DEEP.TITLES,NIGHT.TITLES,SUB.TITLES,STORM.TITLES]
+enum Shelf { CORAL, RACING, CANYON, CAVERNS, CITY, NURSERY, DEEP, NIGHT, SUB, STORM, GEAR }
+const HEADERS:=["C O R A L   K I N G D O M","C U R R E N T   V A L L E Y","S H A R K   C A N Y O N","C R Y S T A L   C A V E R N S","S U N K E N   C I T Y","M A N T A   N U R S E R Y","T H E   D E E P","N I G H T   D I V E","L A N T E R N   S O U N D","S T O R M   S A L V A G E","S T O L E N   G E A R"]
+const TITLES:=[REWARDS.TITLES,RECORDS.TITLES,CANYON.TITLES,PRISMS.TITLES,RUINS.TITLES,NURSERY.TITLES,DEEP.TITLES,NIGHT.TITLES,SUB.TITLES,STORM.TITLES,GEAR.TITLES]
 var prism_prizes:=0
 var _page:=Shelf.CORAL
 var race_cups := 0
@@ -110,6 +114,25 @@ func _moon(i: int) -> MeshInstance3D:
 	base.add_child(bell)
 	bell.position.y=.59
 	bell.scale=Vector3.ONE*.207
+	return base
+
+func _gear(i: int) -> MeshInstance3D:
+	var base:=MeshInstance3D.new()
+	base.mesh=CAVE_ART.new().stand(i)
+	var model:=preload("res://game/scuba/pockets.gd")
+	if i==GEAR.TROPHY:
+		var otter:=model.new()
+		base.add_child(otter)
+		otter.build(true)
+		otter.position.y=.425
+		otter.scale=Vector3.ONE*.232
+	else:
+		var piece:=model.part(base,model.ART.new().gear(i))
+		piece.position.y=.425
+		piece.scale=Vector3.ONE*.55
+		if i==1: piece.rotation.z=-.49
+		if i==9: piece.rotation.y=-.36
+		if i==12: piece.rotation=Vector3(.36,-.38,.08)
 	return base
 
 func _storm(i: int) -> MeshInstance3D:
@@ -196,13 +219,66 @@ func _crystal(i: int) -> MeshInstance3D:
 	item.scale=Vector3.ONE*[.18,.183,.245,.36][i]
 	return base
 
+static func prize_counts(mask: int,page:=Shelf.CORAL) -> Array:
+	var counts: Array=[]
+	for i in (GEAR.TITLES.size() if page==Shelf.GEAR else 4):
+		counts.append((mask>>i)&1)
+	return counts
+
+func _build_rack() -> void:
+	_rack=MeshInstance3D.new()
+	_rack.mesh=preload("res://game/scuba/otter_art.gd").new().cabinet()
+	add_child(_rack)
+	var heading:=_inscription("P O C K E T S    •    S T O L E N   G E A R",Vector3(0,2.466,.383),.00151,METAL[3])
+	heading.reparent(_rack,false)
+	for i in GEAR.TITLES.size():
+		var pos:=Vector3(slot_x(i%4),1.76-floori(i/4.)*.56,.344)
+		var label:=_inscription(GEAR.TITLES[i],pos,.00122,METAL[3] if GEAR.rare(i) else Color("#fff7db"))
+		label.reparent(_rack,false)
+
+func _fill_gear(counts: Array) -> void:
+	if not gallery_mode and _rack==null: _build_rack()
+	if _rack!=null: _rack.show()
+	for i in counts.size():
+		if not wins.is_empty() and wins[i]==counts[i]: continue
+		if items[i]!=null: items[i].free()
+		items[i]=null
+		if counts[i]==0: continue
+		var cup:=_gear(i)
+		add_child(cup)
+		items[i]=cup
+		cup.position=Vector3(slot_x(i%4),1.823-floori(i/4.)*.56,0)
+		cup.scale=Vector3.ONE*.615
+	wins=counts.duplicate()
+
+# The inspection viewport lays out the same models over screen-sized labels.
+func layout_gear(cell: Vector2) -> void:
+	for i in items.size():
+		if items[i]==null: continue
+		items[i].position=Vector3((i%4-1.5)*cell.x,(1.5-floori(i/4.))*cell.y-.25,0)
+		items[i].scale=Vector3.ONE*.90
+
 func fill(counts: Array, bag := 0, page:=Shelf.CORAL) -> void:
 	var canyon:=page==Shelf.CANYON
 	if _page!=page:
+		for item in items:
+			if item!=null: item.free()
+		items.clear()
+		items.resize(counts.size())
 		_page=page
 		wins=[]
+		if _rack!=null: _rack.hide()
+		$Cabinet.visible=page!=Shelf.GEAR
+		_shelf.visible=page!=Shelf.GEAR
+		_header.visible=page!=Shelf.GEAR
 		_header.text=HEADERS[page]
-		for i in 4: _titles[i].text=TITLES[page][i]
+		for i in 4:
+			_titles[i].visible=page!=Shelf.GEAR
+			plates[i].visible=page!=Shelf.GEAR
+			_titles[i].text=TITLES[page][i]
+	if page==Shelf.GEAR:
+		_fill_gear(counts)
+		return
 	if canyon and canyon_prizes!=(counts[0]+2*counts[1]+4*counts[2]+8*counts[3]):
 		canyon_prizes=counts[0]+2*counts[1]+4*counts[2]+8*counts[3]
 		wins=[]
@@ -263,13 +339,15 @@ func _display_scale(i: int) -> float:
 	return .83 if i==2 else .89
 
 func isolate(index: int) -> void:
-	$Cabinet.visible = index<0
+	var cabinet:=index<0 and _page!=Shelf.GEAR
+	$Cabinet.visible = cabinet
+	_shelf.visible = cabinet
 	for child in get_children():
-		if child is Label3D: child.visible = index<0
-	for i in 4:
+		if child is Label3D: child.visible = cabinet
+	for i in items.size():
 		if items[i]!=null:
 			items[i].visible = index<0 or i==index
-			items[i].position.x = slot_x(i) if index<0 else 0
+			items[i].position = Vector3(slot_x(i) if index<0 else 0,.873,0)
 			items[i].scale = Vector3.ONE*(_display_scale(i) if index<0 else 1.0)
 
 func near_front(at: Vector3) -> bool:
