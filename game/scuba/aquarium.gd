@@ -19,6 +19,33 @@ var _flakes: Array[Node3D] = []
 var storm_log:=0
 var finds: Dictionary={}
 
+var backdrop:=ShaderMaterial.new()
+
+static func install_view(stage: SubViewportContainer,tank: Node3D) -> void:
+	stage.stretch=true
+	stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var view := SubViewport.new()
+	view.own_world_3d=true
+	view.transparent_bg=true
+	view.msaa_3d=Viewport.MSAA_2X
+	stage.add_child(view)
+	view.add_child(tank)
+	var cam := Camera3D.new()
+	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
+	cam.keep_aspect=Camera3D.KEEP_WIDTH
+	cam.size=4.31
+	cam.position=Vector3(0,1.4,5)
+	cam.rotation_degrees.x=-2.2
+	cam.environment=Environment.new()
+	cam.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	cam.environment.ambient_light_color=Color("#dcf5ff")
+	cam.environment.ambient_light_energy=.92
+	view.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees=Vector3(-36,-27,0)
+	sun.light_energy=.85
+	view.add_child(sun)
+
 func decorate(mask: int) -> void:
 	storm_log=mask
 	for i in 4:
@@ -46,7 +73,6 @@ func _ready() -> void:
 	_part(_cabinet,Vector3.ZERO)
 	var water := QuadMesh.new()
 	water.size=Vector2(3.9,1.82)
-	var backdrop := ShaderMaterial.new()
 	backdrop.shader=WATER
 	_part(water,Vector3(0,1.4,-.5),backdrop)
 	var glass := StandardMaterial3D.new()
@@ -85,12 +111,16 @@ func fill(done: int) -> void:
 	if count==done: return
 	count=done
 	_haul.mesh=ART.new().salvage(done) if done>0 else null
+	_school(range(mini(done,15)))
+
+func _school(indices: Array) -> void:
 	for actor in fish: actor.free()
 	fish.clear()
-	for i in mini(done,15):
-		var actor := FISH[i%5].instantiate() as Node3D
+	for i in indices.size():
+		var species:=int(indices[i])
+		var actor := FISH[species%5].instantiate() as Node3D
 		add_child(actor)
-		actor.scale=Vector3.ONE*(.51 if i<5 else .31)
+		actor.scale=Vector3.ONE*(.51 if species<5 else .31)
 		var animator := actor.get_node("AnimationPlayer") as AnimationPlayer
 		animator.play("Swim")
 		animator.speed_scale=.86+i%4*.115

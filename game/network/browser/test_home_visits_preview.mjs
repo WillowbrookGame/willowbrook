@@ -50,6 +50,10 @@ try{
  assert.equal(store.bank(c,{action:'apply',home:1},{interiorBusiness:'bank',x:-54,z:-48}),null);
  store.state.homes[0].furniture.push({id:'000000000000000000000001',kind:'scavengerTrophy',room:0,x:2,z:0,rotation:0});
  a.stars=12;
+ a.reefSurvey={done:6,shots:-1};
+ a.gearLog=32768;
+ a.stormLog=8;
+ c.roomWorkshop={kit:true}; // A home furnished before aquariums shipped.
  a.ownedPets.push('dog');
  a.previewPets={owned:[{id:'pet-cat-public-fixture',species:'cat'},{id:'pet-cat-second-fixture',species:'cat'}],activeId:'pet-cat-public-fixture'};
  c.ownedPets.push('tiger');
@@ -60,6 +64,7 @@ try{
  assert.match((await stranger.get(m=>m.type==='denied')).error,/Sign in/);
  const o=await connect(users[0]),g=await connect(users[1]),n=await connect(users[2]);
  assert.equal(o.welcome.homeVisits,true);
+ assert.equal(n.welcome.progress.furniture.stock.find(f=>f.kind==='aquarium').quantity,1);
  await o.move('store',0,-1.55);
  const receiptAt=o.mark(), purchase={type:'progress',action:'furniture',operation:'paperBuy',paper:'brook',requestId:'owner-qa-purchase'};
  o.send(purchase);
@@ -128,6 +133,34 @@ try{
  const scene=(await g.get(m=>m.homeScene?.walls?.[0]==='brook')).homeScene;
  assert.equal(scene.decor.find(f=>f.kind==='wardrobe').z,-4.45);
  assert.ok(!Object.hasOwn(scene,'workshop')&&!Object.hasOwn(scene,'stars'));
+ const placed=await furnish('place',{kind:'aquarium',room:0,x:0,z:1,rotation:0,requestId:'qa-place-aquarium'});
+ const tank=placed.furniture.placed.find(f=>f.kind==='aquarium');
+ assert.deepEqual(tank.aquarium.fish,[2,1,1,1,1]);
+ const layout={fish:[2,0,0,1,1],light:2,decor:[3,27,1,11,-1]};
+ const edit={id:tank.id,expectedRevision:0,layout};
+ const visible=await furnish('aquarium',edit);
+ assert.deepEqual(visible.furniture.placed.find(f=>f.kind==='aquarium').aquarium,layout);
+ const publicTank=(await g.get(m=>m.homeScene?.decor?.some(d=>d.aquarium?.light===2))).homeScene.decor.find(d=>d.kind==='aquarium');
+ assert.deepEqual(publicTank.aquarium,layout);
+ assert.equal(publicTank.id,'decor-2');
+ const guestMark=g.mark();
+ g.send({type:'progress',action:'furniture',operation:'aquarium',requestId:'visitor-attempt',...edit});
+ await g.get(m=>m.type==='homeVisit'&&m.action==='readOnly',guestMark);
+ for(const [index,change] of [{fish:[3,0,1,1,1]},{light:4},{decor:[0,1,2,12,8]},{decor:[1,1,0,-1,-1]},{gearLog:15}].entries()){
+  const mark=o.mark(),requestId='invalid-tank-'+index;
+  o.send({type:'progress',action:'furniture',operation:'pose',x:0,y:.05,z:3.5});
+  o.send({type:'progress',action:'furniture',operation:'aquarium',...edit,expectedRevision:1,layout:{...layout,...change},requestId});
+  const denied=await o.get(m=>m.requestId===requestId,mark);
+  assert.equal(denied.ok,false);
+  assert.deepEqual(denied.furniture.placed.find(f=>f.kind==='aquarium').aquarium,layout);
+ }
+ const idempotent=await furnish('aquarium',edit);
+ assert.equal(idempotent.furniture.placed.find(f=>f.kind==='aquarium').revision,1);
+ const packedAt=g.mark();
+ await furnish('pack',{id:tank.id,expectedRevision:1,requestId:'pack-my-tank'});
+ await g.get(m=>m.homeScene?.decor&&!m.homeScene.decor.some(f=>f.kind==='aquarium'),packedAt);
+ const unpacked=await furnish('place',{kind:'aquarium',room:0,x:0,z:1,rotation:2,requestId:'replace-my-tank'});
+ assert.deepEqual(unpacked.furniture.placed.find(f=>f.kind==='aquarium').aquarium,layout);
  const ejectAt=g.mark();
  assert.equal((await o.act('lock',{locked:true})).locked,true);
  await g.get(m=>m.type==='homeVisit'&&m.action==='eject',ejectAt);
@@ -139,6 +172,8 @@ try{
  const o2=await connect(users[0]);await enterOwner(o2,0,-51,-19);
  assert.equal(o2.welcome.progress.furniture.workshop.walls[0],'brook');
  assert.equal(o2.welcome.progress.stars,8);
+ assert.deepEqual(o2.welcome.progress.furniture.placed.find(f=>f.kind==='aquarium').aquarium,layout);
+ assert(!o2.welcome.progress.furniture.stock.some(f=>f.kind==='aquarium'));
  const unlocked=await o2.act('lock',{locked:false});assert.equal(unlocked.ok,true);assert.equal(unlocked.locked,false);
  o2.ws.close();await wait(150);
  assert.deepEqual((await visit(g2,0,-51,-19)).homeScene.petSpecies,['cat','cat','dog']);
@@ -147,11 +182,11 @@ try{
  await stop();
  store=makeStore(file);
  assert.equal(store.state.homes[0].locked,false);
- assert.deepEqual(store.state.homes[0].furniture.map(f=>f.kind),['scavengerTrophy','wardrobe']);
+ assert.deepEqual(store.state.homes[0].furniture.map(f=>f.kind),['scavengerTrophy','wardrobe','aquarium']);
  assert.equal(store.state.profiles[users[1].username].stars,0);
  store.state.profiles[users[0].username].disabled=true;store.save();
  await start(true);
  const g3=await connect(users[1]);await g3.move('town',-51,-19);
  assert.equal((await g3.act('enter',{plot:0})).ok,false);
- console.log('PASS Home Visits real disposable sockets: opt-in, admission, range/on-foot, lock persists across restart, ejection, offline owner distinction, visitor actions blocked, exact décor & same-house pose only, leave, disabled homeowner deny.');
+ console.log('PASS Home Visits real disposable sockets: opt-in, admission, range/on-foot, lock persists across restart, ejection, offline owner distinction, visitor actions blocked, aquarium collection, packing, persistence, exact décor & same-house pose only, leave, disabled homeowner deny.');
 }finally{await stop();await rm(data,{recursive:true,force:true});}

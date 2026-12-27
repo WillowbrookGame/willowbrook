@@ -339,7 +339,7 @@ static func _home_scene(v: Variant) -> bool:
 	if v.has("walls") and not _papers(v.walls,3): return false
 	if v.has("petSpecies") and not _rows(v.petSpecies,48,func(kind): return kind is String and kind in PET_CATALOG.SPECIES): return false
 	return not v.has("locked") and _rows(v.get("decor"),20,func(row):
-		return row is Dictionary and _text(row.get("id"),12) and _text(row.get("kind"),48) and _whole(row.get("room"),0,2) and _num(row.get("x"),-6,6) and _num(row.get("y"),0,4) and _num(row.get("z"),-5,5) and _whole(row.get("rotation"),0,3))
+		return row is Dictionary and _tank_row(row) and _text(row.get("id"),12) and _text(row.get("kind"),48) and _whole(row.get("room"),0,2) and _num(row.get("x"),-6,6) and _num(row.get("y"),0,4) and _num(row.get("z"),-5,5) and _whole(row.get("rotation"),0,3))
 
 static func _visit_reply(v: Dictionary) -> bool:
 	var op: Variant = v.get("action")
@@ -390,11 +390,15 @@ static func _fish_reply(m: Dictionary) -> bool:
 			return false
 	return true
 
+static func _tank_row(row: Dictionary) -> bool:
+	if row.get("kind")!="aquarium": return not row.has("aquarium")
+	return preload("res://game/home/aquarium_collection.gd").valid(row.get("aquarium"))
+
 static func _furniture_row(r: Variant) -> bool:
 	return r is Dictionary and _text(r.get("kind"),48) and _whole(r.get("quantity"),1,9007199254740991.0)
 
 static func _furniture_placement(r: Variant) -> bool:
-	return r is Dictionary and _text(r.get("id"),24) and _text(r.get("kind"),48) and _whole(r.get("room"),0,2) and _num(r.get("x"),-6,6) and _num(r.get("z"),-5,5) and _num(r.get("y"),0,4) and _whole(r.get("rotation"),0,3) and _whole(r.get("revision"),0,9007199254740991.0) and (r.get("supportId")==null or _text(r.supportId,24)) and (r.get("surfaceId")==null or _text(r.surfaceId,32))
+	return r is Dictionary and _tank_row(r) and _text(r.get("id"),24) and _text(r.get("kind"),48) and _whole(r.get("room"),0,2) and _num(r.get("x"),-6,6) and _num(r.get("z"),-5,5) and _num(r.get("y"),0,4) and _whole(r.get("rotation"),0,3) and _whole(r.get("revision"),0,9007199254740991.0) and (r.get("supportId")==null or _text(r.supportId,24)) and (r.get("surfaceId")==null or _text(r.surfaceId,32))
 
 static func _furniture(v: Variant) -> bool:
 	if v is Dictionary and v.has("workshop"):

@@ -25,7 +25,7 @@ node game/network/browser/test_home_visits_preview.mjs
 ## In-game home decorating
 
 Stand in the room you own and choose **Decorate your home**. Select
-**Unpack free set** once for a wardrobe and nine other pieces. The palette
+**Unpack free set** once for a wardrobe, a reef aquarium and nine other pieces. The palette
 shows stored quantities and placed items separately; selecting a piece or
 dragging a preview never saves a move. Confirm with **Place** or **Save
 move**. **Put away** returns a placed object to storage. **Done** drops the
@@ -54,10 +54,20 @@ yard options together. Close the editor and walk to the next room to edit
 it. Guests only see committed decor and wallpaper, never the owner's
 inventory, wallet or previews.
 
+## Reef aquarium
+
+The free set includes one aquarium. Owners who opened it before the aquarium update will find the tank in storage. In **Furniture**, choose **Reef aquarium**, point the arrow into the room and select **Place**. Leave the editor, walk up to the glass and choose **View reef aquarium**.
+
+- **Fish** lets you choose how many of each species to display. Each Dive Shop photo assignment adds one fish to the collection, up to three each of five species. Until you customize the tank, it shows your whole school. **Feed fish** brings them to the surface.
+- **Treasures** has five positions. Cycle through an empty space, three starter decorations, five survey relics, four Falling Cargo finds and the gear and trophy earned from Pockets. Each model can appear once. Displaying an item at home leaves it in your Dive Shop collection.
+- **Light** cycles through Lagoon, Sunset and Moonlight. **Save** applies the preview. **Cancel** discards it. Your layout follows the aquarium into storage and back.
+- When home visits are enabled, visitors can inspect the live display. The server shares the saved layout only. Guests cannot see your unsaved changes or edit or feed the tank.
+
 To run input, placement, persistence and guest regressions after importing:
 
 ```sh
 godot --headless --path . --script res://game/home/test_home_decorator.gd
+godot --headless --path . --script res://game/home/test_home_aquarium.gd
 node game/network/browser/test_furniture_progress_preview.mjs game/network/browser/standalone-runtime
 node game/network/browser/test_home_visits_preview.mjs game/network/browser/standalone-runtime
 ```

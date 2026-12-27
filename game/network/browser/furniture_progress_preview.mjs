@@ -1,3 +1,4 @@
+import {changeTank,tankDisplay} from './home_aquarium.mjs';
 import {readFileSync} from 'node:fs';
 import {workshopSnapshot,workshopChange} from './home_workshop.mjs';
 import {atGeneralStoreCounter} from './wardrobe.mjs';
@@ -14,11 +15,12 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
  const known=k=>typeof k==='string'&&Object.hasOwn(furnitureCatalog,k);
  const own=p=>store.state.homes.find(h=>h.owner===p.id&&resolveHome(store,h.id));
  const lease=p=>p.zone==='private'&&p.petHome?.inRoom&&own(p.profile)?.id===p.petHome.plot?p.petHome:null;
- const ownedFields=['roomWorkshop','stars','furnitureInventory','furnitureDeliveries','furnitureReceipts'];
+ const ownedFields=['homeAquarium','roomWorkshop','stars','furnitureInventory','furnitureDeliveries','furnitureReceipts'];
  function snapshot(profile){
   const home=own(profile);
   const stock=Object.entries(profile.furnitureInventory).filter(([k,n])=>known(k)&&Number.isSafeInteger(n)&&n>0).map(([kind,quantity])=>({kind,quantity}));
   const placed=(home?.furniture??[]).filter(r=>known(r.kind)).map(({id,kind,room,x,z,y,rotation,supportId,surfaceId,revision})=>({id,kind,room:room??0,x,z,y:y??0,rotation:rotation??0,supportId:supportId??null,surfaceId:surfaceId??null,revision:revision??0}));
+  for(const item of placed)if(item.kind==='aquarium')item.aquarium=tankDisplay(profile);
   return {stock,placed,workshop:workshopSnapshot(profile),deliveries:profile.furnitureDeliveries.filter(x=>known(x.kind)&&x.homeId===home?.id).map(({id,kind,quantity})=>({id,kind,quantity}))};
  }
  function pose(p,m,now){
@@ -43,6 +45,7 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
    }catch{}
    Object.assign(profile,previous);
    if(previous.roomWorkshop===undefined) delete profile.roomWorkshop;
+   if(previous.homeAquarium===undefined) delete profile.homeAquarium;
    if(home)home.furniture=oldHome;
    return reject('Could not save the furniture change. Nothing was changed.');
   }
@@ -59,6 +62,7 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
   if(!h)return reject('Visit your own saved home to manage furniture.');
   if(m.operation==='buy'||m.operation==='sell'){
    if(!fields(m,'kind','quantity','requestId')||!known(m.kind)||!Number.isSafeInteger(m.quantity)||m.quantity<1||m.quantity>10)return reject('Choose one to ten items.');
+   if(m.kind==='aquarium')return reject('Your welcome aquarium cannot be bought or sold.');
    if(m.kind==='wardrobe')return reject('Your welcome wardrobe cannot be bought or sold.');
    if(furnitureCatalog[m.kind].rewardOnly)return reject('The Town Explorer trophy is earned and cannot be bought or sold.');
    if(p.zone!=='store'||!p.grounded||Math.abs(p.y)>1.25||now-p.updated>2500||p.z<=-4.60||Math.hypot(p.x,p.z+5.05)>4.75)
@@ -85,6 +89,11 @@ export function createPreviewFurniture({store,housingRules,catalogRules}){
   if(!point||now-point.at>2000||point.y>1.3)return reject('Stand inside your own home and try again.');
   const room=interiorRoomAt(h.variant,point.x,point.z);
   if(room===null)return reject('Stand inside the room you want to decorate.');
+  if(m.operation==='aquarium'){
+   if(!fields(m,'id','layout','expectedRevision','requestId')||!isId(m.id)||!Number.isSafeInteger(m.expectedRevision)||m.expectedRevision<0)
+    return reject('Choose a placed aquarium.');
+   return changeTank(store,profile,h,point,room,m,atomic);
+  }
   if(['unpack','paperApply'].includes(m.operation))return workshopChange(store,profile,h,m,room,atomic);
   const at={x:point.x,z:point.z,interiorHome:h.id}, common={home:h.id,requestId:m.requestId};
   if(m.operation==='place'||m.operation==='move'){

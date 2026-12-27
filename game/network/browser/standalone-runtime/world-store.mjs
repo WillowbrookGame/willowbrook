@@ -132,6 +132,11 @@ export function makeStore(file,{deliveryRandom=randomInt,scavengerRandom=randomI
   if(legacyHousing||h.paidOff===undefined)h.paidOff=h.owner!==null;
   for(const item of h.furniture){if(!Number.isInteger(item.room)||item.room<0||item.room>2)item.room=0;if(item.rotation===undefined)item.rotation=0;if(item.supportId===undefined)item.supportId=null;if(item.surfaceId===undefined)item.surfaceId=null;if(item.y===undefined)item.y=0;if(item.revision===undefined)item.revision=0;}
  }
+ // Older welcome kits predate the tank. Houses can already contain a placed one.
+ for(const p of Object.values(state.profiles)){
+  if(p.roomWorkshop?.kit===true&&!p.furnitureInventory.aquarium&&!state.homes.some(h=>h.owner===p.id&&h.furniture.some(f=>f.kind==='aquarium')))
+   p.furnitureInventory.aquarium=1;
+ }
  // Legacy trophies may already be placed instead of in inventory. Never issue
  // another reward merely because the permanent flag predates this save format.
  for(const p of Object.values(state.profiles))if((p.furnitureInventory[scavengerHunt.rewardKind]||0)>0||state.homes.some(h=>h.owner===p.id&&h.furniture.some(f=>f.kind===scavengerHunt.rewardKind))){p.scavenger.trophyAwarded=true;p.scavenger.rewardClaimed=true;}

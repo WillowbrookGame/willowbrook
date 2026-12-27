@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
+uniform int lamp = 0;
+
 void fragment() {
 	vec2 p = vec2(UV.x,1.0-UV.y);
 	float t = TIME * .38;
@@ -9,6 +11,8 @@ void fragment() {
 	float sun = pow(max(0.0,sin(ray*22.0+t*.24)),4.0)*.15+
 				pow(max(0.0,sin(ray*73.0-t*.36)),8.0)*.085;
 	vec3 water = mix(vec3(.011,.113,.26),vec3(.02,.69,.72),pow(p.y,1.9));
+	if (lamp==1) water = mix(vec3(.09,.025,.19),vec3(1.,.42,.22),pow(p.y,1.55));
+	if (lamp==2) water = mix(vec3(.009,.014,.09),vec3(.23,.18,.85),pow(p.y,1.4));
 	water += vec3(.52,.94,1.0)*sun*(.25+p.y*.8);
 	water += .11*vec3(.62,.96,1.0)*smoothstep(.78,1.,p.y)*ripple;
 	for (int i=0;i<3;i++) {

@@ -17,6 +17,15 @@ func _rect(x: float,y: float,w: float,h: float,c: Color) -> void:
 func _draw() -> void:
 	draw_set_transform((size-Vector2(42,42))*.5)
 	match kind:
+		"aquarium":
+			_rect(1,8,40,26,EDGE)
+			_rect(3,10,36,21,Color("#116a9a"))
+			_rect(3,28,36,3,GOLD)
+			_rect(1,32,40,4,WOOD)
+			for i in 3: draw_circle(Vector2(32+i%2*3,24-5*i),1.4,CREAM)
+			draw_circle(Vector2(20,19),5,GOLD)
+			draw_colored_polygon(PackedVector2Array([Vector2(10,14),Vector2(17,19),Vector2(10,24)]),PINK)
+			draw_circle(Vector2(22,18),1,EDGE)
 		"linen","brook","orchard","honey","starglow","petal":
 			var colors := {"linen":"f4e5c7","brook":"6fc8df","orchard":"67ae88","honey":"ffc554","starglow":"435386","petal":"ee918d"}
 			_rect(2,3,38,36,Color(colors[kind]))

@@ -1,6 +1,6 @@
 // Only completed wallpaper and furniture changes are saved. No client-supplied prices.
 import paperCatalog from './wallpaper_catalog.json' with {type:'json'};
-const starter=Object.freeze({wardrobe:1,sofa:1,chair:2,table:1,bed:1,lamp:1,plant:1,books:1,rug:1});
+const starter=Object.freeze({wardrobe:1,aquarium:1,sofa:1,chair:2,table:1,bed:1,lamp:1,plant:1,books:1,rug:1});
 const known=k=>typeof k==='string'&&Object.hasOwn(paperCatalog,k);
 export function workshopSnapshot(profile){
  const saved=profile?.roomWorkshop;

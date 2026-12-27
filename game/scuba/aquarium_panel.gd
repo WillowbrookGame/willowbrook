@@ -48,29 +48,7 @@ func display(shop: Node3D,profile: RefCounted,account: Node) -> void:
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(_stage)
-	_stage.stretch=true
-	_stage.mouse_filter=MOUSE_FILTER_IGNORE
-	var view := SubViewport.new()
-	view.own_world_3d=true
-	view.transparent_bg=true
-	view.msaa_3d=Viewport.MSAA_2X
-	_stage.add_child(view)
-	view.add_child(tank)
-	var cam := Camera3D.new()
-	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
-	cam.keep_aspect=Camera3D.KEEP_WIDTH
-	cam.size=4.31
-	cam.position=Vector3(0,1.4,5)
-	cam.rotation_degrees.x=-2.2
-	cam.environment=Environment.new()
-	cam.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	cam.environment.ambient_light_color=Color("#dcf5ff")
-	cam.environment.ambient_light_energy=.92
-	view.add_child(cam)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-36,-27,0)
-	sun.light_energy=.85
-	view.add_child(sun)
+	TANK.install_view(_stage,tank)
 	_sheet.add_theme_stylebox_override("panel",UI.box(Color("#082d43"),23,Color("#3693a2"),2))
 	add_child(_sheet)
 	for label in [_title,_summary,_number,_task,_reward,_note]:

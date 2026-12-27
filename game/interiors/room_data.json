@@ -332,6 +332,7 @@
     ]
   },
   "furnitureCatalog": {
+    "aquarium": {"name":"Reef aquarium","file":"aquarium","price":0,"width":3,"depth":0.9,"rewardOnly":true},
     "wardrobe": {"name":"Wardrobe","file":"wardrobe","price":0,"width":1.8,"depth":0.9,"rewardOnly":true},
     "books": {
       "name": "Books",

@@ -9,7 +9,7 @@ const WEST_PASSAGE := Rect2(-5.9,-1.5,1.8,3.0)
 const EAST_PASSAGE := Rect2(4.1,-1.5,1.8,3.0)
 # Measurements from the imported fixtures fitted like the original 0.51.0 web art.
 const HEIGHTS := {
-	"wardrobe":2.35,"bed":.9,"sofa":1.25,"chair":1.15,"table":.698906,"plant":1.5,"rug":.025,
+	"aquarium":1.79,"wardrobe":2.35,"bed":.9,"sofa":1.25,"chair":1.15,"table":.698906,"plant":1.5,"rug":.025,
 	"lamp":1.8,"bookshelf":1.7775,"fridge":2.3,"books":.27625,"scavengerTrophy":1.0,
 	"coffeeTable":.556736,"bedside":.701353,"counter":1.151163,"sink":1.253488,"stove":1.151163,
 }

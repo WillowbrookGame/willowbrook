@@ -56,9 +56,28 @@ func frame() -> ArrayMesh:
 			_stem(knee,p+Vector3(side*.037,h,.044),.048,.004,c.lightened(.18),5)
 	return _mesh()
 
-func salvage(done: int) -> ArrayMesh:
+func starter(id: int) -> ArrayMesh:
+	match id:
+		0:
+			_branch(Vector3.ZERO,0,.225,Color("#ff756b"),3)
+		1:
+			for j in 9:
+				var p:=Vector3(0,.294,-.05).rotated(Vector3.BACK,(j-4)*.29)
+				_stem(Vector3.ZERO,p,.025,.057,Color("#ff957c") if j%2 else Color("#ffceb1"),7)
+			_stem(Vector3(0,.08,.064),Vector3(0,.175,.064),.099,.092,Color("#fff4ee"),12)
+			_stem(Vector3(0,.175,.064),Vector3(0,.204,.064),.092,.05,LIGHT,12)
+		2:
+			var center:=Vector3.UP*.168
+			for j in 5:
+				var arm:=Vector3.UP.rotated(Vector3.BACK,TAU*j/5)
+				_stem(center,center+arm*.24,.094,.016,Color("#ff853c"),6)
+				_stem(center+arm*.12,center+arm*.12+Vector3.BACK*.05,.022,.016,LIGHT,6)
+	return _mesh()
+
+func salvage(done: int,single: int=-1) -> ArrayMesh:
 	for i in mini(5,done):
-		var p := Vector3((i-2)*.69,.72,.25)
+		if single>=0 and single!=i: continue
+		var p := Vector3((i-2)*.69,.72,.25) if single<0 else Vector3.ZERO
 		var c := BRASS if done<10+i+1 else LIGHT
 		var u := Vector3.UP
 		var f := Vector3.BACK
