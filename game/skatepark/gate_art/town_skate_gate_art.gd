@@ -40,7 +40,9 @@ static func install(scenery: Node3D) -> Node3D:
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gate.add_child(art)
 	# Town faces the sidewalk (-Z); fit the summer posts to the original ±2.21 m centers.
-	SUMMER_GATE.install(art, Vector3.ZERO, PI, Vector3(2.21 / 3.6, .84, .70), "SKATE PARK")
+	# Reuse Town's existing Web materials when the gate first enters the camera view.
+	SUMMER_GATE.install(art, Vector3.ZERO, PI, Vector3(2.21 / 3.6, .84, .70), "SKATE PARK",
+			OS.has_feature("web"))
 	_install_park_glimpse(gate, art)
 	apron.hide()
 	for original in originals:
@@ -58,7 +60,8 @@ static func _install_park_glimpse(gate: Node3D, art: Node3D) -> void:
 	var paint := StandardMaterial3D.new()
 	paint.albedo_texture = MURAL
 	paint.roughness = .92
-	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if not OS.has_feature("web"):
+		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	panel.material = paint
 	mural.mesh = panel
 	art.add_child(mural)
