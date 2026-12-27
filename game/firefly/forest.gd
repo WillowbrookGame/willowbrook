@@ -23,6 +23,7 @@ var _trails: Array[PackedVector2Array] = []
 var _canopy: Array[Vector2] = []
 var foxes: Array[Node3D] = []
 var firelight: OmniLight3D
+var _fire_origin: Vector3
 var crackle: AudioStreamPlayer
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -103,14 +104,14 @@ func _light(env: Environment, sun: DirectionalLight3D) -> void:
 	sun.light_color = Color("ffe1cd")
 	sun.light_energy = .49
 	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
+	if not connected: env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color("7368ac")
 	env.fog_light_energy = .86
 	env.fog_depth_begin = 6
 	env.fog_depth_end = 65
 	env.fog_depth_curve = 1.57
-	env.fog_density = .96
-	env.fog_sky_affect = .04
+	env.fog_density = .029 if connected else .96
+	env.fog_sky_affect = .16 if connected else .04
 
 
 func piece(id: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
@@ -124,7 +125,11 @@ func piece(id: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
 
 func _place(id: String, at: Vector3, size: float) -> void:
 	if connected and at.z>30: return
-	if not _batch.has(id): _batch[id] = []
+	# Draw the entry, creek and far bank independently on the long trail.
+	var key := id
+	if connected:
+		key += "_%d" % (0 if at.z>16 else (1 if at.z>3 else 2))
+	if not _batch.has(key): _batch[key] = []
 	var basis := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*size)
 	# Consume the same rotation even for skipped plants so the seeded forest,
 	# rocks and fireflies outside camp keep their exact placements.
@@ -135,7 +140,7 @@ func _place(id: String, at: Vector3, size: float) -> void:
 			# Include the sloping canvas edges, the rear and the front guy ropes.
 			var start: Vector3=$Camp.position+centre-Vector3(2.26,.12,2.26)
 			if bounds.intersects(AABB(start,Vector3(4.52,3.12,5.46))): return
-	_batch[id].append(pose)
+	_batch[key].append(pose)
 
 
 func _spark(at: Vector3, size: float, color := Color("ffc045"), speed := 0.0, wing := -1.0) -> void:
@@ -148,12 +153,13 @@ func _flush() -> void:
 	for id: String in _batch:
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = meshes[id]
+		batch.mesh = meshes[id.get_slice("_",0) if connected else id]
 		batch.instance_count = _batch[id].size()
 		for i in batch.instance_count:
 			batch.set_instance_transform(i,_batch[id][i])
 		var group := MultiMeshInstance3D.new()
 		group.name = id
+		if connected: group.set_meta("band",int(id.get_slice("_",1)))
 		group.multimesh = batch
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(group)
@@ -419,7 +425,7 @@ func _hearth(pit: Vector3) -> void:
 	# stone ring, logs and tents without putting them in the lighting pass.
 	var reflected := ShaderMaterial.new()
 	reflected.shader=preload("res://game/firefly/firelight.gdshader")
-	reflected.set_shader_parameter("pit",pit)
+	reflected.set_shader_parameter("pit",to_global(pit))
 	for mesh: MeshInstance3D in $Camp.find_children("*","MeshInstance3D",true,false):
 		mesh.material_override=reflected
 	var hearth := preload("res://game/firefly/hearth.glb").instantiate()
@@ -453,13 +459,16 @@ func _hearth(pit: Vector3) -> void:
 	wash.position = pit-Vector3.UP*.808
 	wash.material_override = warmth
 	add_child(wash)
-	firelight = OmniLight3D.new()
+	_fire_origin = pit+Vector3.UP*.46
+	# Streamed camps keep the painted flicker and the additive ground glow.
+	if not connected:
+		firelight = OmniLight3D.new()
+		firelight.light_color = Color("ff9b4c")
+		firelight.omni_range = 6.8
+		firelight.position = _fire_origin
+		firelight.shadow_enabled = false
+		add_child(firelight)
 	crackle = AudioStreamPlayer.new()
-	firelight.light_color = Color("ff9b4c")
-	firelight.omni_range = 6.8
-	firelight.position = pit+Vector3.UP*.46
-	firelight.shadow_enabled = false
-	add_child(firelight)
 	crackle.stream = preload("res://game/firefly/crackle.wav")
 	crackle.volume_db = -64
 	add_child(crackle)
@@ -486,9 +495,10 @@ func animate(delta: float, at: Vector3, festival: float) -> void:
 		if d.length_squared()<120 and d.length_squared()>.01:
 			fox.rotation.y = lerp_angle(fox.rotation.y,atan2(d.x,d.z),minf(1,delta*3))
 		fox.scale.y = 1+.044*sin(_clock*3.1+fox.position.x)
-	var distance := at.distance_to(firelight.position)
-	firelight.visible = distance<14
-	firelight.light_energy = 2.05+.18*sin(_clock*6.2)+.12*sin(_clock*11.1)
+	var distance := at.distance_to(_fire_origin)
+	if firelight:
+		firelight.visible = distance<14
+		firelight.light_energy = 2.05+.18*sin(_clock*6.2)+.12*sin(_clock*11.1)
 	crackle.volume_db = lerpf(-5,-64,smoothstep(1,16,distance))
 	# Don't strand the third-person camera outside the curtain of water.
 	var eye := to_local(get_viewport().get_camera_3d().global_position)

@@ -31,6 +31,12 @@ func walk(action: String, n: int) -> void:
 	await frames(2)
 
 
+func check_skyline() -> void:
+	var hills = town.get_node("TownLayout/TownScenery/Hills")
+	for id in ["Skyline01", "Skyline02", "Skyline13"]:
+		check(not hills.get_node(id).is_visible_in_tree(),"Hidden ridge "+id)
+
+
 func _run() -> void:
 	town = TOWN.instantiate()
 	root.add_child(town)
@@ -43,6 +49,7 @@ func _run() -> void:
 		quit(1)
 		return
 	await frames(12)
+	check_skyline()
 	var cam = town.camera
 	var far: float = cam.far
 	var hud = town.get_node("WorldHUD")
@@ -62,10 +69,16 @@ func _run() -> void:
 	check(walker.position.x>72 and walker.position.x<75,"East road from the Green")
 	check(trail.stage == trail.Step.READY and session.zone=="town","Prepare before arrival without switching zones")
 	print(trail.stats())
-	await walk("up",150)
+	await walk("up",110)
+	check(trail.inside and absf(walker.position.z+12)>1.,"First bend")
+	check(trail._next_band>0 and trail._next_band<trail.REVEAL.size(),"Progressive reveal")
+	await walk("up",273)
+	check(trail._next_band==trail.REVEAL.size(),"Fully revealed")
+	check(trail._dusk.fog_mode==trail._env.fog_mode,"Shared fog mode")
 	check(trail.inside and session.zone=="woods","Walk under arch")
+	check_skyline()
 	var w = trail.world
-	check(w.player == walker and town.camera==cam and cam.far==far,"Same walker and camera")
+	check(w.player == walker and town.camera==cam and cam.far<=far,"Same walker and camera")
 	check(hud==town.get_node("WorldHUD") and is_instance_valid(fox),"HUD and pet survive")
 	town._request_world_jump()
 	await frames(9)
@@ -113,19 +126,20 @@ func _run() -> void:
 		check(w._held==-1 and w._slots[i]==-1,"Fit paddle %d"%i)
 	await frames(142)
 	check(w._festival==1. and w.woods_hunt_complete(),"Lantern show and hunt unlocked")
-	await approach(Vector3(0,.1,24),PI,64)
+	await approach(Vector3(0,.1,24),PI,303)
 	check(not trail.inside and session.zone=="town","Exit through arch")
 	await walk("up",325)
 	check(trail.stage==trail.Step.EMPTY and not is_instance_valid(w),"Unload in Town")
-	check(cam.environment==null and trail._town_floor.mesh==trail._old_mesh,"Restore Town")
+	check(cam.environment==null and cam.far==far and trail._town_floor.mesh==trail._old_mesh,"Restore Town")
+	check_skyline()
 	walker.position=Vector3(63,.09,-12)
 	town.look_yaw=-PI*.5
 	walker.rotation.y=town.look_yaw
-	await walk("up",153)
+	await walk("up",386)
 	check(trail.inside and trail.world.woods_hunt_complete(),"Reentry with progress")
 	check(trail.world._slots.count(-1)==4,"Rebuilt wheel")
 	print(trail.stats())
-	await approach(Vector3(0,.1,24),PI,64)
+	await approach(Vector3(0,.1,24),PI,303)
 	await walk("up",325)
 	town.queue_free()
 	# Fixed-FPS physics runs faster than the audio mixer in headless tests.
