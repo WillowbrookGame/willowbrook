@@ -12,6 +12,10 @@ const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 var _bank_elevator := BANK_ELEVATOR.new()
 const HOCKEY = preload("res://game/network/hockey_match.gd")
 const REEF_CARGO = preload("res://game/scuba/cargo_round.gd")
+const HEAT = preload("res://game/scuba/scooter_heat.gd")
+var _races := HEAT.new()
+var race_state := {}
+var _reported_cups := -1
 var _cargo := REEF_CARGO.new()
 var cargo_state: Dictionary = {}
 # Milliseconds since the first diver entered this shared reef.
@@ -70,6 +74,7 @@ func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: Canv
 	if zone == "arcade" and zone_id != "arcade":
 		hockey_leave()
 	zone = zone_id
+	race_state={}
 	_reef_sample = -1
 	rows.clear()
 	_bound = host
@@ -155,6 +160,7 @@ func suspend_zone_for(host: Node3D) -> void:
 
 func suspend_zone() -> void:
 	if zone == "reef":
+		race_state = {}
 		cargo_state = {}
 	if zone == "arcade":
 		hockey_leave()
@@ -237,6 +243,9 @@ func leave_session(message := "Playing offline") -> void:
 	_join_deadline = 0
 	_last_snapshot = 0
 	_reported_wins = []
+	_reported_cups=-1
+	_races=HEAT.new()
+	race_state={}
 	_reef_sample = -1
 	_reef_started = -1
 	_entries.clear()
@@ -309,6 +318,7 @@ func _peer_connected(id: int) -> void:
 
 func _peer_lost(id: int) -> void:
 	_cargo.release(id)
+	_races.leave(id)
 	rapids.leave(id)
 	rally.leave(id)
 	hockey.leave(id)
@@ -376,21 +386,26 @@ func _join_reply(accepted: bool, assigned_name: String) -> void:
 # join or when a count changes. These are cosmetic and never grant rewards.
 func _report_case() -> void:
 	if not admitted or _peer == null or _case_profile == null: return
-	var wins: Array = _case_profile.snapshot().get("coral_prizes",{}).get("wins",[])
-	if wins.size()!=4 or wins==_reported_wins: return
+	var data: Dictionary=_case_profile.snapshot()
+	var wins: Array = data.get("coral_prizes",{}).get("wins",[])
+	var cups: int=data.get("reef_race",{}).get("cups",0)
+	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups): return
+	_reported_cups=cups
 	_reported_wins = wins.duplicate()
 	if hosting:
+		_entries[1].raceCups=cups
 		_entries[1].reefWins = _reported_wins
 	else:
-		_report_medals.rpc_id(1, wins)
+		_report_medals.rpc_id(1, wins, cups)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _report_medals(wins: Array) -> void:
+func _report_medals(wins: Array,cups: int=0) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not hosting or not _entries.has(id) or wins.size()!=4: return
 	for n in wins:
 		if not n is int or n<0 or n>9007199254740991: return
+	_entries[id].raceCups=clampi(cups,0,15)
 	_entries[id].reefWins = wins
 
 
@@ -463,6 +478,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		elif candidate == SKYHILL.ZONE and grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
 			appearance.rest = "sit"
 		row.appearance = appearance
+	if _races.racers.has(id):
+		_races.observe(id,pos,candidate=="reef" and details.get("seaScooter") in ["ride","boost"],now)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
@@ -471,6 +488,21 @@ func _snapshot(visible: Array, online: Array) -> void:
 		_last_snapshot = Time.get_ticks_msec()
 		_receive_local(visible, online)
 
+
+func scooter_action(action: String) -> void:
+	if not admitted or zone!="reef": return
+	if hosting: _try_race(1,action)
+	else: _request_race.rpc_id(1,action)
+
+@rpc("any_peer","call_remote","reliable")
+func _request_race(action: String) -> void:
+	if hosting: _try_race(multiplayer.get_remote_sender_id(),action)
+
+func _try_race(id: int,action: String) -> void:
+	var row: Dictionary=_entries.get(id,{})
+	var now:=Time.get_ticks_msec()
+	if row.get("zone")=="reef" and now-row.seen<1500:
+		_races.command(id,action,row.alias,row.position,row.get("appearance",{}).has("seaScooter"),now)
 
 func cargo_action(action: String, trip: int) -> void:
 	if not admitted or zone != "reef": return
@@ -491,8 +523,9 @@ func _try_cargo(id: int, action: String, trip: int) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
-func _cargo_update(state: Dictionary, elapsed_ms: int) -> void:
+func _cargo_update(state: Dictionary, elapsed_ms: int, heat: Dictionary={}) -> void:
 	if admitted and zone == "reef":
+		race_state=heat
 		cargo_state = state
 		_sync_reef_clock(elapsed_ms)
 
@@ -651,14 +684,15 @@ func _share(now: int) -> void:
 			else:
 				_bank_elevator_update.rpc_id(viewer, _bank_elevator.snapshot(viewer, now))
 		if viewer_zone == "reef":
-			if viewer == 1: _cargo_update(_cargo.view(viewer),now-_reef_started)
-			else: _cargo_update.rpc_id(viewer, _cargo.view(viewer),now-_reef_started)
+			if viewer == 1: _cargo_update(_cargo.view(viewer),now-_reef_started,_races.view(viewer,now))
+			else: _cargo_update.rpc_id(viewer, _cargo.view(viewer),now-_reef_started,_races.view(viewer,now))
 		var online := public_roster
 		if viewer_zone == "dive_shop":
 			online = public_roster.duplicate(true)
 			var i := 0
 			for id: int in _entries.keys():
 				if id!=viewer:
+					online[i].raceCups = _entries[id].get("raceCups",0)
 					online[i].reefWins = _entries[id].get("reefWins",[0,0,0,0])
 				i += 1
 		if viewer == 1:
@@ -682,6 +716,7 @@ func _process(delta: float) -> void:
 		hockey.advance(delta)
 		rapids.advance(delta)
 		rally.advance(delta)
+		if not _races.racers.is_empty(): _races.tick(now)
 		if _cargo.mode != "rest" or _cargo.guard or not _cargo.ping.is_empty():
 			var swimmers := {}
 			for id: int in [_cargo.lead, _cargo.helper]:

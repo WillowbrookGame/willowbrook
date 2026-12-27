@@ -391,7 +391,7 @@ func can_open_network_menu() -> bool:
 	return swim_controls_active()
 
 func swim_controls_active() -> bool:
-	return not _changing and not _network_modal and not is_book_open() and not boarding.visible
+	return not _changing and not _network_modal and not is_book_open() and not boarding.visible and not valley.race.locked()
 
 func is_book_open() -> bool:
 	return photo_book!=null and photo_book.visible
@@ -604,7 +604,9 @@ func _route_pad(event: InputEvent) -> void:
 			_pad_rise = false
 		if event.pressed:
 			match event.button_index:
-				JOY_BUTTON_Y: _toggle_sonar()
+				JOY_BUTTON_Y:
+					if valley.race.available(): valley.race.open()
+					else: _toggle_sonar()
 				JOY_BUTTON_B: cargo.interact()
 				JOY_BUTTON_RIGHT_SHOULDER: take_photo()
 				JOY_BUTTON_LEFT_SHOULDER: open_photo_book()
@@ -620,6 +622,7 @@ func _route_pad(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if valley.race.board.handle(event): return
 	if boarding.visible:
 		boarding.handle_input(event)
 		return
@@ -689,6 +692,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.keycode==KEY_ESCAPE:_release_look()
 			return
 		if event.keycode==KEY_ESCAPE:_reset_input()
+		elif (event.physical_keycode==KEY_T or event.keycode==KEY_T) and valley.race.available():
+			valley.race.open()
+			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
 			if valley.can_act():
 				valley.interact()
@@ -760,6 +766,7 @@ func _physics_process(delta: float) -> void:
 				photo_book.configure_tabs(empty_tabs)
 				if is_book_open():
 					close_photo_book()
+	valley.race.update(delta)
 	boarding.update_prompt()
 	var blocked := not swim_controls_active()
 	cargo.update(delta,blocked)

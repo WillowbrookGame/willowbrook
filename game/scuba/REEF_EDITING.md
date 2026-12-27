@@ -39,6 +39,22 @@ blender -b -P game/scuba/reef_kit/build_reef.py -- --valley-only
 godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_scooter.gd
 ```
 
+### Official scooter races
+
+Mount near the checkered buoy at the shallow entrance, then press T, controller Y or **Scooter race**. Solo trials can run alongside one group of up to six riders. Once two riders join, the first rider can start the three-second countdown. Use Esc or controller B to leave before the start. Dismounting mid-race cancels that entry and keeps the diver in the reef.
+
+The round trip counts gates 1–10 outbound, then 9–1 inbound. The far hoop counts once. It starts the powered pivot and records the split. The three-minute limit applies only to racers. Keep the positions in [reef_race.json](../network/browser/reef_race.json) aligned with **Activities/CurrentValley**. The drive test compares every gate transform. Keep rocks out of the launch grid, buoy approach and bay turnaround.
+
+- [scooter_heat.gd](scooter_heat.gd) runs standalone and LAN timing. [reef_race.mjs](../network/browser/reef_race.mjs) handles browser clients. Each host measures times and checks ordered crossings against position samples. The next guide can light locally before the next host update.
+- The first finish pays 5 Stars and later finishes pay 1. Improving an existing best adds 2. Winning against another rider who crossed the starting gate adds 3. Finishing, breaking 35 seconds, setting a faster time and winning unlock four models in [race_art.gd](race_art.gd).
+- Browser accounts store both best laps, the best complete run, wins, finishes, trophy flags and Stars together on the server. Native games use the active Willowbrook profile. The shop roster shares trophy flags without sharing saved times or Stars.
+- The first command tests the buoy, controls, countdown, both laps, cancellation, rewards and case. For LAN use the two-process host and guest arguments described below with the same script at normal speed. The second command checks two WebSocket clients, finish order after an early departure, failed saves and account recovery after a restart.
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_race.gd
+node game/network/browser/test_reef_race.mjs
+```
+
 ## Return boat
 
 Move or rotate `Activities/ReturnBoat` as one fixture. Keep its origin at sea level (Y = 0). The launch, striped buoy and ladder sway together. The solid steps and boarding marker stay fixed. Keep the approach from the first ring clear. The boat uses the same launch as the outward crossing. Rebuild its ladder, buoy and the low beds around the waterline with `blender -b -P game/scuba/reef_kit/build_reef.py -- --boat-only`.

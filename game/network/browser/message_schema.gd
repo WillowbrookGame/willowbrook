@@ -161,6 +161,7 @@ static func _rows(v: Variant, maximum: int, predicate: Callable) -> bool:
 
 static func _alias_row(v: Variant) -> bool:
 	if not v is Dictionary or not _text(v.get("alias"),32) or not _text(v.get("place"),64): return false
+	if v.has("raceCups") and not _whole(v.raceCups,0,15): return false
 	return not v.has("reefWins") or _reef_wins(v.reefWins)
 
 static func _reef_wins(counts: Variant) -> bool:
@@ -436,6 +437,18 @@ static func _reef_guard(v: Variant, rules: Dictionary) -> bool:
 	if v.mode=="bubbles": return _shark_vector(v.get("bait"),rules.min,rules.max)
 	return v.get("bait") is Array and v.bait.is_empty()
 
+static func _scooter_heat(v: Variant) -> bool:
+	if not v is Dictionary or not _whole(v.get("open"),-1,6): return false
+	if v.get("phase")=="idle": return true
+	if v.get("phase") not in ["lobby","count","run","finish"]: return false
+	if not v.get("solo") is bool or not v.get("competed") is bool or not _whole(v.get("heat"),1,9007199254740991): return false
+	if not _whole(v.get("seat"),0,5) or not _whole(v.get("rank"),1,6) or not _whole(v.get("steps"),0,19): return false
+	if not _whole(v.get("ms"),0,9007199254740991) or not _whole(v.get("split"),0,180000): return false
+	if v.has("reward"):
+		var r: Variant=v.reward
+		if not r is Dictionary or not _whole(r.get("earned"),0,10) or not _whole(r.get("newCups"),0,15) or not r.get("pb") is bool: return false
+	return _rows(v.get("rows"),6,func(row): return row is Dictionary and _text(row.get("nick"),32) and _whole(row.get("steps"),0,19) and _whole(row.get("time"),0,180000)) and not v.rows.is_empty()
+
 static func _reef_cargo(v: Variant) -> bool:
 	if not v is Dictionary or v.get("mode") not in ["rest","tow","drift","delivered"]: return false
 	for key in ["viewer","lead","helper","round"]:
@@ -494,6 +507,10 @@ static func _flight_licenses(value: Variant) -> bool:
 	return true
 
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and v.get("reefRace")!=null:
+		if not v.reefRace is Dictionary or v.reefRace.size()!=6: return false
+		for key in ["best","out","back","finishes","wins","cups"]:
+			if not _whole(v.reefRace.get(key),0,15 if key=="cups" else 1000000000): return false
 	if v is Dictionary and v.get("reefSurvey") != null:
 		var s: Variant = v.reefSurvey
 		if not s is Dictionary or not _whole(s.get("done"),0,1000000000) or not _whole(s.get("shots"),-1,3): return false
@@ -697,6 +714,7 @@ static func valid(message: Variant) -> bool:
 		"paintballMatch": return _pb_match(m)
 		"world":
 			if m.has("reefElapsedMs") and (m.get("zone")!="reef" or not _whole(m.reefElapsedMs,0,9007199254740991)): return false
+			if m.has("reefRace") and (m.get("zone")!="reef" or not _scooter_heat(m.reefRace)): return false
 			if m.has("reefCargo") and (m.get("zone") != "reef" or not _reef_cargo(m.reefCargo)): return false
 			if m.has("climbRace"):
 				var race: Variant = m.climbRace
@@ -725,6 +743,8 @@ static func valid(message: Variant) -> bool:
 		"progress":
 			if m.get("action") == "housing" and m.get("operation") == "paint":
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
+			if m.get("action")=="reefRace":
+				return m.get("ok")==true and m.get("reefRace") is Dictionary and _progress(m)
 			if m.get("action")=="reefSurvey":
 				return m.get("ok") is bool and _text(m.get("text"),250) and _fish_id(m.get("requestId")) and m.has("reefSurvey") and _progress(m)
 			if m.get("action")=="activitySave":

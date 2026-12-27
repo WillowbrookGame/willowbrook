@@ -79,6 +79,7 @@ var activities := preload("res://game/network/browser/activity_saves.gd").new()
 var _saving_since := 0
 var _save_notice := ""
 var air_mail_courses := 0
+var reef_race := {}
 var coral_rescues := 0
 var coral_prizes: Dictionary = {}
 var turtle_step := 0
@@ -420,6 +421,7 @@ func _web_leave(message: String) -> void:
 	_save_notice = ""
 	_saving_since = 0
 	air_mail_courses = 0
+	reef_race = {}
 	coral_prizes = {}
 	coral_rescues = 0
 	turtle_step = 0
@@ -661,6 +663,7 @@ func _on_web_message(message: Dictionary) -> void:
 			_skate_account_id = int(message.id)
 			activities.begin(_skate_account_id,message.progress.get("activitySaves"))
 			air_mail_courses = 0
+			reef_race = {}
 			coral_prizes = {}
 			coral_rescues = 0
 			turtle_step = 0
@@ -1336,6 +1339,10 @@ func class_state() -> Dictionary:
 	return _class_state
 
 func _update_progress(data: Dictionary) -> void:
+	if data.has("reefRace"):
+		reef_race={}
+		if data.reefRace is Dictionary:
+			for key in data.reefRace: reef_race[key]=int(data.reefRace[key])
 	if data.has("coralPrizes"):
 		var raw: Dictionary = data.coralPrizes
 		coral_prizes = {"wins":raw.wins.map(func(n): return int(n)),"bag":int(raw.bag),"spots":raw.spots.map(func(n): return int(n))}

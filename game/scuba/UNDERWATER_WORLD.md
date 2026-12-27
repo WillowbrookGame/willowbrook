@@ -74,8 +74,9 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 
 - **Playable now** — Swim east from Sunbeam Shallows or Shipwreck Bay. Current Valley adds 4,408 m², two rock bridges, a sheltered garden and a moving lane. Borrow a scooter to the right of the dive start or beside either end of the course. Everyone in the room can borrow one.
 - **Practice** — Ride into either gold end hoop, then follow the gold gates. All ten count in order. Steering toward the next gate helps with depth. The boost cell recharges between bursts and at each gate. Dismount anywhere to end the run and resume swimming. Times and the best run are for this dive only.
-- **Next** — Add a race buoy for optional group starts, shared times and finishes. Keep free swimming and photography available during races.
-- Build Shark Canyon around the patrol, cover and bubble decoys introduced at the mailboat. Add dolphin calls and new routes. The slower channel stays open to divers without equipment.
+- **Scooter racing** — Ride up to the checkered buoy at the shallow entrance and press T, controller Y or the race button. Choose a solo time trial or gather two to six players. The first rider starts the countdown. Follow the gold gates to the bay. The scooter turns around for the return lap. The board shows live positions, splits and finishes. Other divers can continue their activities.
+- **Race rewards** — Finish for the Valley Cup, break 35 seconds for the Jet Fin, improve a personal best for the Time Turner and win a group race for the Crew Crown. The Racing page in the Dive Shop case lets divers inspect their trophies and visit other collections. Browser accounts keep official records, trophies and Stars on the server.
+- **Next** — Build Shark Canyon around the patrol, cover and bubble decoys introduced at the mailboat. Add dolphin calls and new routes. The slower channel stays open to divers without equipment.
 - Test a racer, a photographer and a rescuer together. Check checkpoint order, stopping mid-race and the fastest possible crossing on the slowest available device.
 
 ## 5 · Connect the outer loop

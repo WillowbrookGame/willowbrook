@@ -7,6 +7,11 @@ const MODEL := preload("res://game/scuba/prize_case.gd")
 const REWARDS := preload("res://game/scuba/coral_rewards.gd")
 const UI := preload("res://game/scuba/dive_style.gd")
 
+const RECORDS:=preload("res://game/scuba/race_records.gd")
+var own_cups:=0
+var _cups:={}
+var _racing:=false
+var _switch:=Button.new()
 var wins: Array
 var balance: int
 var _own: Array
@@ -89,6 +94,11 @@ func display(counts: Array, stars: int, bag: int, session: Node, close: Callable
 		_slots.append(slot)
 	add_child(_back)
 	add_child(_others)
+	add_child(_switch)
+	_switch.pressed.connect(func():
+		_racing=not _racing
+		_show_case(_guest)
+		_switch.grab_focus())
 	_back.pressed.connect(go_back)
 	_others.pressed.connect(_browse)
 	_build_menu()
@@ -119,16 +129,19 @@ func _build_menu() -> void:
 
 func _refresh_roster() -> void:
 	var next := {}
+	var cups := {}
 	if _session!=null and _session.admitted:
 		for row: Dictionary in _session.roster:
 			if row.has("reefWins"):
+				cups[row.alias]=int(row.get("raceCups",0))
 				next[row.alias] = row.reefWins.map(func(n): return int(n))
-	if next==_entries: return
+	if next==_entries and cups==_cups: return
+	_cups=cups
 	_entries = next
 	if _menu.visible: _populate()
 	elif not _guest.is_empty():
 		if not _entries.has(_guest): _show_case("")
-		elif wins!=_entries[_guest]: _show_case(_guest)
+		elif _racing or wins!=_entries[_guest]: _show_case(_guest)
 
 func _populate() -> void:
 	for child in _list.get_children():
@@ -138,7 +151,12 @@ func _populate() -> void:
 	names.sort()
 	for visitor: String in names:
 		var choice := Button.new()
-		choice.text = visitor+"     ·     %d / 4" % (4-_entries[visitor].count(0))
+		var count: int=4-_entries[visitor].count(0)
+		if _racing:
+			count=0
+			for i in 4:
+				if _cups.get(visitor,0)&(1<<i): count+=1
+		choice.text = visitor+"     ·     %d / 4" % count
 		choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		choice.pressed.connect(_show_case.bind(visitor))
 		_list.add_child(choice)
@@ -164,6 +182,7 @@ func _browse() -> void:
 	_caption.hide()
 	_back.hide()
 	_others.hide()
+	_switch.hide()
 	for slot in _slots: slot.hide()
 	_populate()
 	queue_redraw()
@@ -171,7 +190,12 @@ func _browse() -> void:
 func _show_case(visitor: String) -> void:
 	_guest = visitor
 	wins = _own if visitor.is_empty() else _entries[visitor]
-	_case.fill(wins,_bag if visitor.is_empty() else 0)
+	if _racing:
+		var mask: int=own_cups if visitor.is_empty() else _cups.get(visitor,0)
+		wins=[mask&1,(mask>>1)&1,(mask>>2)&1,(mask>>3)&1]
+	_switch.text="Coral" if _racing else "Racing"
+	for i in 4: _slots[i].accessibility_name=RECORDS.TITLES[i] if _racing else REWARDS.TITLES[i]
+	_case.fill(wins,_bag if visitor.is_empty() and not _racing else 0,_racing)
 	_menu.hide()
 	_title.show()
 	_caption.show()
@@ -197,6 +221,7 @@ func go_back() -> void:
 		_close.call()
 
 func _inspect(index: int) -> void:
+	if index>=0 and _case.items[index]==null: return
 	if _selected>=0 and _case.items[_selected]!=null: _case.items[_selected].rotation.y = 0
 	_case.isolate(index)
 	_selected = index
@@ -204,14 +229,18 @@ func _inspect(index: int) -> void:
 	set_process(index>=0)
 	for i in 4: _slots[i].visible = index<0 and wins[i]>0
 	_others.visible = index<0
+	_switch.visible=index<0
 	if index<0:
 		_back.text = "Back" if _guest.is_empty() else "Divers"
 		_title.text = "My reef prizes" if _guest.is_empty() else _guest+"’s reef prizes"
 		_caption.text = "%d of 4 collected" % (4-wins.count(0))
 		if _guest.is_empty(): _caption.text += "    •    %d Stars" % balance
-		if REWARDS.complete(wins): _caption.text += "    •    Royal pearl trail"
+		if not _racing and REWARDS.complete(wins): _caption.text += "    •    Royal pearl trail"
 		_hint.text = "Choose a prize for a closer look" if wins.max()>0 else "Help the sunfins and crabs to fill the case"
 		if _guest.is_empty() and wins.max()==0: _hint.text = "Collect all four for a pearl trail and 4 bonus Stars"
+		if _racing:
+			_title.text="My race trophies" if _guest.is_empty() else _guest+"   •   Race trophies"
+			_hint.text="Race at the checkered buoy in Current Valley" if wins.max()==0 else "Choose a trophy for a closer look"
 	else:
 		_back.text = "View case"
 		_back.grab_focus()
@@ -220,6 +249,10 @@ func _inspect(index: int) -> void:
 		_caption.text = "%s    •    %d %s" % [REWARDS.tier(level),wins[index],"rescue" if wins[index]==1 else "rescues"]
 		_hint.text = ["Sunfins herded","Pip’s shell","Fizz’s shell","Dot’s shell"][index]
 		if level<4 and _guest.is_empty(): _hint.text += "    •    Next prize is "+REWARDS.tier(level+1)
+		if _racing:
+			_title.text=RECORDS.TITLES[index]
+			_caption.text=RECORDS.TASKS[index]
+			_hint.text="Current Valley   •   Scooter racing"
 	_layout()
 	queue_redraw()
 
@@ -255,10 +288,13 @@ func _layout() -> void:
 		_slots[i].size = Vector2(.78,1.13)*unit
 	UI.button(_back,s)
 	UI.button(_others,s,true)
-	_back.size = Vector2(131,44)*s
-	_others.size = Vector2(166,44)*s
-	_back.position = Vector2(center-(157 if full else 65.5)*s,bottom)
-	_others.position = Vector2(center-9*s,bottom)
+	UI.button(_switch,s)
+	_back.size = Vector2(82 if full else 131,44)*s
+	_others.size = Vector2(137,44)*s
+	_switch.size=Vector2(92,44)*s
+	_back.position = Vector2(center-(164 if full else 65.5)*s,bottom)
+	_switch.position=Vector2(center-74*s,bottom)
+	_others.position = Vector2(center+26*s,bottom)
 	var style := _menu.get_theme_stylebox("panel")
 	for side in [SIDE_TOP,SIDE_BOTTOM,SIDE_LEFT,SIDE_RIGHT]:
 		style.set_content_margin(side,16*s)

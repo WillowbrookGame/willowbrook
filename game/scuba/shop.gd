@@ -222,6 +222,10 @@ func _refresh_case() -> Dictionary:
 	var scores: Dictionary = {}
 	if account!=null and account.admitted: scores = account.coral_prizes
 	elif not OS.has_feature("web"): scores = REEF_PHOTOS.resolve_profile(get_tree()).snapshot().coral_prizes
+	var race: Dictionary={}
+	if account!=null and account.admitted: race=account.reef_race
+	elif not OS.has_feature("web"): race=REEF_PHOTOS.resolve_profile(get_tree()).snapshot().reef_race
+	_case.display_cups(race.get("cups",0))
 	_case.fill(scores.get("wins",[0,0,0,0]),scores.get("bag",0))
 	return scores
 
@@ -234,6 +238,7 @@ func open_prizes() -> void:
 	if dialogue: _panel.queue_free()
 	else: _host.set_zone_modal(true)
 	_gallery = GALLERY.new()
+	_gallery.own_cups=_case.race_cups
 	_panel = _gallery
 	_hud.add_child(_gallery)
 	var session := account if account!=null else get_node_or_null("/root/WillowbrookSession")

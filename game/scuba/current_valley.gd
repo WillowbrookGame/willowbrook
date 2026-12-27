@@ -7,6 +7,7 @@ const CRUISE := 10.8
 const BOOST := 17.6
 const REACH := 2.65
 const APERTURE := 2.34
+var race:=preload("res://game/scuba/scooter_race.gd").new()
 var reef: Node3D
 var gates: Array[MeshInstance3D] = []
 var docks: Array[Node3D] = []
@@ -59,6 +60,7 @@ func setup(scene: Node3D, layout: Node3D) -> void:
 		var unit := SCOOTER.new()
 		base.add_child(unit)
 		var signpost := Label3D.new()
+		signpost.name="RentalSign"
 		signpost.text="SCOOTERS"
 		signpost.font_size=52
 		signpost.outline_size=14
@@ -81,6 +83,7 @@ func setup(scene: Node3D, layout: Node3D) -> void:
 	battery.show_percentage=false
 	reef.hud.add_child(battery)
 	battery.hide()
+	race.setup(self)
 
 func _piece(parent: Node3D,shape: Mesh) -> MeshInstance3D:
 	var piece := MeshInstance3D.new()
@@ -130,6 +133,7 @@ func can_act() -> bool:
 
 func interact() -> void:
 	if not reef.swim_controls_active() or not can_act(): return
+	if riding: race.dismount()
 	riding=not riding
 	held=false
 	boosting=false
@@ -165,6 +169,7 @@ func _entrance(at: Vector3) -> int:
 
 func layout(scale_ui: float,row: float,touch: bool,base: float,area: Vector2) -> void:
 	_touch=touch
+	race.board.layout(scale_ui,area,touch)
 	UI.button(action,scale_ui,true)
 	UI.button(boost,scale_ui)
 	action.position=Vector2(135 if touch else 12,row+50)*scale_ui
@@ -179,6 +184,7 @@ func layout(scale_ui: float,row: float,touch: bool,base: float,area: Vector2) ->
 func update(dt: float,blocked: bool) -> void:
 	_clock+=dt
 	for dock in docks:
+		dock.get_parent().get_node("RentalSign").visible=not riding
 		dock.position.y=.08+.055*sin(_clock*2)
 		dock.rotation.z=.035*sin(_clock*1.8)
 	action.visible=not blocked and can_act()
@@ -204,9 +210,10 @@ func update(dt: float,blocked: bool) -> void:
 	boost.text=("" if _touch else ("B  " if reef._pad_hint else "Q  "))+("Wait" if _cool>0 else "Boost")
 	battery.value=charge*100
 	_finish=maxf(0,_finish-dt)
-	if direction!=0: elapsed+=dt
+	if direction!=0 and not race.active(): elapsed+=dt
 
 func steer(axis: Vector2,vertical: float,dt: float) -> Vector3:
+	if race.pivot(dt): return Vector3.ZERO
 	var at: Vector3=reef.diver.position
 	turn=move_toward(turn,axis.x,dt*7.5)
 	reef._yaw=wrapf(reef._yaw-turn*dt*2.12,-PI,PI)
@@ -250,6 +257,9 @@ func _color_course() -> void:
 
 func advance(a: Vector3,b: Vector3) -> void:
 	if not riding: return
+	if race.active():
+		race.moved(a,b)
+		return
 	if direction!=0 and (b.x<47 or b.distance_to(gates[goal].position)>34):
 		direction=0
 		_color_course()
@@ -262,6 +272,8 @@ func advance(a: Vector3,b: Vector3) -> void:
 	var hit := start.lerp(end,start.z/(start.z-end.z))
 	if hit.length()>APERTURE: return
 	if direction==0:
+		# The current alone must not enter practice after a race finish.
+		if is_zero_approx(throttle): return
 		var inbound := 1 if goal==0 else -1
 		if (end.z-start.z)*inbound<=0: return
 		direction=inbound
@@ -278,14 +290,19 @@ func advance(a: Vector3,b: Vector3) -> void:
 	_color_course()
 
 func bearing() -> Dictionary:
+	if race.locked() or race._turn>0 or race.near(): return {}
 	var target := gates[goal].position
 	if _finish>0 or reef.diver.position.distance_to(target)<2.0: return {}
 	var title := "Start here" if direction==0 else "Gold gate"
+	if direction==0 and goal==0 and reef.diver.position.x<40:
+		return {"label":"Race buoy","point":race.local.buoy}
 	if direction==0 and reef.diver.position.x>target.x+2: title="Turn around"
 	return {"label":title,"point":target}
 
 func status() -> String:
+	if race.active() or race._notice>0: return race.status()
+	if race.near() and direction==0: return "Race or ride on for practice"
 	if _finish>0: return "Finish!  %.1f s   ·   Best %.1f s" % [elapsed,best]
-	if direction==0: return "Current Valley   ·   Enter a gold hoop"
+	if direction==0: return "Current Valley   ·   Race buoy ahead" if goal==0 else "Current Valley   ·   Reverse practice"
 	var count := goal if direction==1 else gates.size()-1-goal
 	return "Gates  %d / %d    ·    %.1f s" % [count,gates.size(),elapsed]

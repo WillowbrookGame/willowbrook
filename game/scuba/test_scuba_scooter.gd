@@ -152,6 +152,7 @@ func _run() -> void:
 	for i in 20: await physics_frame
 	check(absf(angle_difference(start,reef._yaw))>.35,"Steer in place")
 	reef.diver.touch_motion=Vector2.ZERO
+	valley.throttle=valley.CRUISE
 	valley.advance(Vector3(54,-3.3,10),Vector3(56,-3.3,10))
 	valley.advance(Vector3(86,-5.6,3),Vector3(88,-5.6,3))
 	check(valley.goal==1,"Skipping gates never counts")

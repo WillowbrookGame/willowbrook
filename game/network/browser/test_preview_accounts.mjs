@@ -62,7 +62,7 @@ try{
  assert.notEqual(aw.session,bw.session);
  const progressKeys=['activitySaves','airMail','bankCoinWork','bankEligible','classes','coralPrizes','coralRescues','fishing','flightGear','flightLicenses','furniture','gardenLastTendedAt',
   'home','homePlots','jobs','libraryShelving','mortgage','neighborQuests','nurseryPotting','parkMowingWork',
-  'pets','reefPhotos','reefSurvey','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
+  'pets','reefPhotos','reefRace','reefSurvey','salonStyling','scavenger','scavengerLeaderboard','serverTime','skateQuest','starlightRhythm',
   'stars','turtleStep','vehicleOffer','wardrobe','yard'];
  for(const welcome of [aw,bw]){
   assert.deepEqual(Object.keys(welcome.progress).sort(),progressKeys);
@@ -202,7 +202,7 @@ try{
  const shop=await b.take(m=>m.type==='world'&&m.zone==='dive_shop');
  const other=shop.presence.find(row=>row.alias===seeds[0].username);
  assert.deepEqual(other.reefWins,[1,2,1,1]);
- assert.deepEqual(Object.keys(other).sort(),['alias','place','reefWins']);
+ assert.deepEqual(Object.keys(other).sort(),['alias','place','raceCups','reefWins']);
  assert.equal(shop.presence.filter(r=>r.reefWins).length,1,'Own case stays out of visitor list');
  b.send(pose('town'));
  assert.ok((await b.take(m=>m.type==='world'&&m.zone==='town')).presence.every(r=>!r.reefWins));

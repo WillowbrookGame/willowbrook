@@ -9,6 +9,13 @@ const MODELS := [
 ]
 const METAL := [Color("#79abb9"),Color("#ee8c49"),Color("#c8d9ff"),Color("#ffd032"),Color("#9ffff3")]
 const TASKS := ["Herd the sunfins","Help Pip","Help Fizz","Help Dot"]
+const RECORDS := preload("res://game/scuba/race_records.gd")
+const RACE_ART := preload("res://game/scuba/race_art.gd")
+var race_cups := 0
+var _race_page := false
+var _header: Label3D
+var _titles: Array[Label3D]=[]
+var _shelf := Node3D.new()
 var wins: Array = []
 var items: Array[Node3D] = []
 var plates: Array[Label3D] = []
@@ -23,10 +30,11 @@ func _ready() -> void:
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	$Cabinet.get_node("Glints").material_override = glass
-	_inscription("C O R A L   K I N G D O M",Vector3(0,1.777,.483),.00214,Color("#ffda77"))
+	add_child(_shelf)
+	_header=_inscription("C O R A L   K I N G D O M",Vector3(0,1.777,.483),.00214,Color("#ffda77"))
 	for i in 4:
 		var x := slot_x(i)
-		_inscription(REWARDS.TITLES[i],Vector3(x,.668,.443),.00146,Color("#fff7db"))
+		_titles.append(_inscription(REWARDS.TITLES[i],Vector3(x,.668,.443),.00146,Color("#fff7db")))
 		plates.append(_inscription("",Vector3(x,.594,.443),.00131,METAL[0]))
 		items.append(null)
 	fill([0,0,0,0])
@@ -45,11 +53,34 @@ func _inscription(text: String, at: Vector3, scale_px: float, tint: Color) -> La
 	add_child(label)
 	return label
 
-func fill(counts: Array, bag := 0) -> void:
+func _trophy(i: int) -> MeshInstance3D:
+	var model:=MeshInstance3D.new()
+	model.mesh=RACE_ART.new().trophy(i)
+	model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return model
+
+func display_cups(mask: int) -> void:
+	if race_cups==mask: return
+	race_cups=mask
+	for child in _shelf.get_children(): child.free()
+	for i in 4:
+		if mask & (1<<i):
+			var cup:=_trophy(i)
+			_shelf.add_child(cup)
+			cup.position=Vector3(slot_x(i),1.904,0)
+			cup.scale=Vector3.ONE*.65
+
+func fill(counts: Array, bag := 0, racing := false) -> void:
+	if _race_page!=racing:
+		_race_page=racing
+		wins=[]
+		_header.text="C U R R E N T   V A L L E Y" if racing else "C O R A L   K I N G D O M"
+		for i in 4: _titles[i].text=RECORDS.TITLES[i] if racing else REWARDS.TITLES[i]
 	for i in 4:
 		var tier := mini(4,counts[i])
 		var plate := plates[i]
 		plate.text = TASKS[i] if tier==0 else REWARDS.tier(tier)+"  ×"+str(counts[i])
+		if racing: plate.text="Earned" if tier else RECORDS.TASKS[i]
 		if i>0 and (bag & (1<<(i-1)))!=0: plate.text = "Shell in pouch"
 		plate.modulate = METAL[tier]
 		if not wins.is_empty() and mini(4,wins[i])==tier: continue
@@ -57,6 +88,13 @@ func fill(counts: Array, bag := 0) -> void:
 			items[i].free()
 			items[i] = null
 		if tier==0: continue
+		if racing:
+			var cup:=_trophy(i)
+			add_child(cup)
+			cup.position=Vector3(slot_x(i),.873,0)
+			cup.scale=Vector3.ONE*_display_scale(i)
+			items[i]=cup
+			continue
 		var prize := MODELS[i].instantiate() as Node3D
 		add_child(prize)
 		prize.position = Vector3(slot_x(i),.873,0)
