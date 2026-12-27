@@ -249,11 +249,21 @@ func _at_balloon() -> bool:
 func _near_dash() -> bool:
 	return _near_at($DashDepot/Board.global_position, 2.65)
 
+func sync_camp(data: Dictionary, id: int) -> void:
+	if crossing != null and crossing.inside and is_instance_valid(crossing.camp):
+		crossing.camp.sync(data,id)
+
+
+func _near_maple() -> bool:
+	return crossing != null and crossing.inside and is_instance_valid(crossing.camp) and crossing.camp.nearby(player)
+
+
 func _can_travel_to_woods() -> bool:
 	if crossing != null: return crossing.offers_travel()
 	return _near_at($FireflyTrail.position, 3.25)
 
 func _town_extra_prompt() -> String:
+	if _near_maple(): return "Pet Maple"
 	if _near_dash(): return "Air Mail Dash"
 	if _at_balloon(): return "Balloon Climb"
 	if _near_at(MUSEUM.DOOR,2.64): return "Enter Bug Museum"
@@ -315,6 +325,9 @@ func _enter_dash() -> void:
 
 
 func _town_extra_interact() -> bool:
+	if _near_maple():
+		crossing.camp.pet(player)
+		return true
 	if _near_dash():
 		if not changing: _enter_dash()
 		return true

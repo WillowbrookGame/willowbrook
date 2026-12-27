@@ -57,7 +57,7 @@ func _run() -> void:
 	await walk("up",534)
 	check(walker.position.x>72 and walker.position.x<75,"East road from the Green")
 	check(trail.stage == trail.Step.READY and session.zone=="town","Prepare before arrival without switching zones")
-	check(trail.stats().jobs_us.size()==4,"Separate preparation steps")
+	check(trail.stats().jobs_us.size()==8,"Separate preparation steps")
 	await walk("up",45)
 	check(trail.inside and session.zone=="woods","Enter on foot")
 	check(town._interaction_text().is_empty(),"No travel action under the arch")
@@ -79,13 +79,28 @@ func _run() -> void:
 		check(session.rows[42].position.distance_to(walker.position)<.01,"Peer position round trip")
 		check(absf(session.rows[42].yaw-town.look_yaw)<.01,"Peer heading round trip")
 	session.rows.clear()
+	await walk("left",95)
+	check(walker.position.z < -24 and walker.is_on_floor(),"Take the Ember Camp fork")
+	var site = trail.camp
+	for frame in 840:
+		if town._interaction_text()=="Pet Maple": break
+		await physics_frame
+	check(town._interaction_text()=="Pet Maple","Maple approaches a quiet camper")
+	town._interact()
+	await frames(6)
+	check(site.pets==1 and site._state[3]=="happy","Pet Maple once")
+	await walk("right",95)
+	check(absf(walker.position.z+12)<.35,"Return to main trail")
+
 	await walk("down",480)
 	check(session.zone=="town" and trail.stage==trail.Step.EMPTY,"Release after returning")
 	check(is_equal_approx(cam.far,far),"Restore the view distance in Town")
 	var idle_nodes := get_node_count()
 	for lap in 5:
 		await walk("up",480)
-		check(trail.inside and walker.is_on_floor(),"Repeat entry %d"%lap)
+		await walk("left",93)
+		check(walker.position.z < -24 and trail.inside and walker.is_on_floor(),"Repeat camp entry %d"%lap)
+		await walk("right",93)
 		await walk("down",480)
 		check(session.zone=="town" and trail.stage==trail.Step.EMPTY,"Repeat release %d"%lap)
 		check(town.find_children("FirstBend","Node3D",true,false).is_empty(),"Free the strip")

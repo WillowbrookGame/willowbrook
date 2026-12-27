@@ -1,6 +1,9 @@
 extends Node3D
-## An optional first stretch of the Woods. Local -Z points through the Town arch.
+## An optional walk to Ember Camp through the first stretch of the Woods. Local -Z points through the Town arch.
 ## The Town floor already extends beneath the entire route. Keep its collision.
+const CAMP := preload("res://game/firefly/trail_camp.gd")
+var camp: CAMP
+var _camp_backdrop: Node3D
 const TRAIL := preload("res://game/firefly/trail.gd")
 const KIT := "res://game/firefly/woodland.glb"
 const BROOK := "res://game/firefly/dusk.wav"
@@ -16,6 +19,7 @@ var inside := false
 var _town: Node3D
 var _backdrop: Node3D
 var _pack: PackedScene
+var _fire_mesh: Mesh
 var _section: Node3D
 var _brook: AudioStreamPlayer
 var _lights: MultiMeshInstance3D
@@ -49,6 +53,7 @@ func setup(town: Node3D, gate: Node3D, backdrop: Node3D, env: Environment, sun: 
 	name = "FireflyCrossing"
 	_town = town
 	_backdrop = backdrop
+	_camp_backdrop = town.get_node("BalloonFestival").camp_backdrop
 	_env = env
 	_sun = sun
 	_sunlight = sun.light_color
@@ -62,7 +67,7 @@ func setup(town: Node3D, gate: Node3D, backdrop: Node3D, env: Environment, sun: 
 # Keep the old action on late/failed preparation and beyond the bend.
 func offers_travel() -> bool:
 	var p := to_local(_town.player.global_position)
-	if inside: return -p.z >= END-3.0 and _town.player.transform.basis.z.dot(global_basis.z)>0
+	if inside: return p.x > -3 and -p.z >= END-3.0 and _town.player.transform.basis.z.dot(global_basis.z)>0
 	return (stage != Step.READY or not _walking()) and p.length_squared() < 3.25*3.25
 
 
@@ -84,8 +89,11 @@ static func centre(d: float) -> float:
 	return -2.0 * clampf(1.0-absf(d-12.0)/6.0,0.0,1.0)
 
 
-# Only open the arch from the road. Walking along the map edge, jumping past
-# the side of a post or travelling in a vehicle cannot enter the corridor.
+# Share the same footprint between walking and multiplayer visibility.
+func _on_branch(p: Vector3) -> bool:
+	return is_instance_valid(camp) and camp.step == CAMP.JOBS.size() and p.x < -2.0 and p.x >= -26.0 and is_equal_approx(CAMP.limit(p.x,-p.z),-p.z)
+
+
 func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
 	var p := to_local(next)
 	var old := to_local(previous)
@@ -95,6 +103,13 @@ func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
 	elif inside and p.z > 0:
 		_cross(false)
 	if inside:
+		# Use the union of the old corridor and the fork. Slide along its
+		# edges without snapping a camper back onto the main path.
+		if _on_branch(p): return next
+		if _on_branch(old) and (p.x<centre(-p.z)-WIDTH or -p.z>END):
+			p.x = maxf(-26.0,p.x)
+			p.z = -CAMP.limit(p.x,-p.z)
+			return to_global(p)
 		p.z = maxf(p.z,-END)
 		var x := centre(-p.z)
 		var radius := lerpf(1.84,WIDTH,smoothstep(.25,3.0,-p.z))
@@ -122,9 +137,9 @@ func to_woods(sample: Dictionary) -> Dictionary:
 
 
 func from_woods(peer: Dictionary) -> Dictionary:
-	# Keep full-map campers and rafters out of the small entrance view.
+	# Only show Woods visitors within the two sections that exist here.
 	var p: Vector3 = peer.position-WOODS_GATE
-	if -p.z < 0 or -p.z > END or absf(p.x-centre(-p.z)) > WIDTH: return {}
+	if not _on_branch(p) and (-p.z < 0 or -p.z > END or absf(p.x-centre(-p.z)) > WIDTH): return {}
 	var copy := peer.duplicate()
 	copy.position = to_global(p)
 	copy.yaw = wrapf(peer.yaw+global_rotation.y,-PI,PI)
@@ -145,6 +160,19 @@ func _process(delta: float) -> void:
 		_prepare()
 		_timings[job] = Time.get_ticks_usec()-start
 		return
+	if gap < 22*22 and not is_instance_valid(camp):
+		camp = CAMP.new()
+		camp.position = -WOODS_GATE
+		_section.add_child(camp)
+		_camp_backdrop.position.x += 23.0
+	if is_instance_valid(camp) and not camp.failed:
+		if camp.step < CAMP.JOBS.size():
+			var job: String = CAMP.JOBS[camp.step]
+			var start := Time.get_ticks_usec()
+			camp.prepare(_paint,_fire_mesh)
+			_timings[job] = Time.get_ticks_usec()-start
+		else:
+			camp.update(delta,_town.player,inside)
 	var amount := smoothstep(0,12.0,-to_local(pos).z) if inside else 0.0
 	_blend(amount)
 	_elapsed += delta
@@ -175,9 +203,13 @@ func _prepare() -> void:
 		Step.DETAIL:
 			_plant(false)
 			var geo := preload("res://game/zone_geometry.gd")
-			geo.box(_section,"TrailPost",Vector3(-2.15,1,-19),Vector3(.18,2,.18),Color("a55b3e"))
-			geo.box(_section,"TrailSign",Vector3(-2.15,1.86,-19),Vector3(3.25,.78,.2),Color("18495a"))
-			TRAIL.sign_at(_section,Vector3(-2.15,1.86,-18.88),"Mill & Camp",.0086)
+			geo.box(_section,"TrailPost",Vector3(-2.15,1,-17),Vector3(.18,2,.18),Color("a55b3e"))
+			geo.box(_section,"TrailSign",Vector3(-2.15,1.86,-17),Vector3(3.25,.78,.2),Color("18495a"))
+			# Draw the pointer with wood pieces. The Web font lacks arrow glyphs.
+			TRAIL.sign_at(_section,Vector3(-1.88,1.86,-16.88),"Ember Camp",.0065)
+			for side in [-1,1]:
+				geo.box(_section,"Arrow",Vector3(-3.45,1.86+side*.1,-16.87),Vector3(.34,.08,.035),Color("fff4ba"))
+				_section.get_child(-1).rotation.z = side*.75
 			_brook = AudioStreamPlayer.new()
 			_brook.stream = load(BROOK)
 			_brook.volume_db = -80
@@ -196,7 +228,11 @@ func _release() -> void:
 	_blend(0)
 	_town.player.trail_boundary = Callable()
 	if stage in [Step.DETAIL,Step.READY]: _backdrop.position.x -= 19.0
+	if is_instance_valid(camp):
+		_camp_backdrop.position.x -= 23.0
+		camp = null
 	if is_instance_valid(_section): _section.queue_free()
+	_fire_mesh = null
 	_pack = null
 	stage = Step.EMPTY
 	_drops += 1
@@ -231,18 +267,22 @@ func _ground() -> void:
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
 	for d in 26:
-		for x in range(-13,14):
+		for x in range(-34,14):
 			var i := verts.size()
 			var offset := x+_seeded.randf_range(-.23,.23)
 			var bend := centre(d)+smoothstep(17,25,d)*5.5
 			var path := 1.0-smoothstep(1.0,2.1,absf(offset-bend))
+			if offset < -1.0:
+				path = maxf(path,1.0-smoothstep(1.1,2.35,absf(d-CAMP.depth(offset))))
 			var grass := Color("255765").lerp(Color("418477"),_seeded.randf())
 			var shade := grass.lerp(Color("a07879"),path)
 			var lip := Color("649e4a").lerp(Color("d7a963"),path)
 			var col := lip.lerp(shade,smoothstep(0,7,d))
-			colors.append(col.lerp(Color("649e4a"),smoothstep(8,13,absf(offset))))
+			var pit := Vector2(offset+19,d-17).length()
+			col = col.lerp(Color("ce743b"),.9*(1.0-smoothstep(.8,5.6,pit)))
+			colors.append(col.lerp(Color("649e4a"),smoothstep(8,13,maxf(offset,-offset-21))))
 			verts.append(Vector3(offset,.034,-d))
-			if x>-13 and d>0: indices.append_array([i-28,i-1,i,i-28,i,i-27])
+			if x>-34 and d>0: indices.append_array([i-49,i-1,i,i-49,i,i-48])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -259,6 +299,7 @@ func _ground() -> void:
 
 func _plant(trees: bool) -> void:
 	var kit := _pack.instantiate()
+	if trees: _fire_mesh = kit.find_child("Flame",true,false).mesh
 	var species := ["Fir0","Fir1","Rock"] if trees else ["Brush0","Brush1","Cap1","Gravel","Star"]
 	for id: String in species:
 		var model := kit.find_child(id,true,false) as MeshInstance3D
@@ -287,8 +328,21 @@ func _plant(trees: bool) -> void:
 				height = _seeded.randf_range(.5,3.3)
 				offset *= .64
 				size *= .155
+			# Open the side trail and frame the tents with a second treeline.
+			var x := centre(d)+offset
+			if x < -1.75 and absf(d-CAMP.depth(x)) < (4.4 if trees else 2.25) and id!="Star" and id!="Gravel":
+				x = _seeded.randf_range(-28,-9)
+				d = _seeded.randf_range(3,7) if i%4==1 else _seeded.randf_range(22,24)
+			if i%6==0:
+				x = _seeded.randf_range(-32,-27) if trees else _seeded.randf_range(-24,-11)
+				d = _seeded.randf_range(7,23) if trees else _seeded.randf_range(7,9)
+			# Keep the camera boom clear when looking left at the fork.
+			if trees and x>0 and d>7 and d<21: x += 5
+			if trees and x<0 and x>-12 and d>6.5 and d<21: d = 5.0 if d<12 else 23.5
+			if x < -11 and x > -26 and d>12 and id!="Star":
+				d = 5.5 if trees else 9.0
 			var basis := Basis(Vector3.UP,_seeded.randf_range(-PI,PI)).scaled(Vector3.ONE*size)
-			batch.set_instance_transform(i,Transform3D(basis,Vector3(centre(d)+offset,height,-d)))
+			batch.set_instance_transform(i,Transform3D(basis,Vector3(x,height,-d)))
 		var cluster := MultiMeshInstance3D.new()
 		cluster.name = id
 		cluster.multimesh = batch
@@ -301,4 +355,6 @@ func _plant(trees: bool) -> void:
 
 func stats() -> Dictionary:
 	return {"stage":Step.keys()[stage],"jobs_us":_timings,"loads":_builds,"drops":_drops,
-		"crossings":_changes,"fallbacks":_fallbacks,"inside":inside}
+		"crossings":_changes,"fallbacks":_fallbacks,"inside":inside,
+		"camp_step":camp.step if is_instance_valid(camp) else -1,
+		"pets":camp.pets if is_instance_valid(camp) else 0}

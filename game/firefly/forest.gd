@@ -6,7 +6,7 @@ const WATER := preload("res://game/firefly/creek.gdshader")
 const GLOW := preload("res://game/firefly/glow.gdshader")
 const BOUNDS := Vector2(35,31)
 # Local centres shared with the two canvas shells in build_woods.py.
-const TENTS := [Vector3(-4,0,-2),Vector3(2,0,-4)]
+const TENTS := TRAIL.TENTS
 const GREEN := Color("255765")
 const PATH := Color("a07879")
 var rng := RandomNumberGenerator.new()
@@ -328,17 +328,9 @@ func _landmarks() -> void:
 	for i in 28:
 		var a := TAU*i/28
 		_spark($WishingTree.position+Vector3(5.7*cos(a),rng.randf_range(2.6,7),5.7*sin(a)),2.5,Color("ff98b8"),.45)
-	for centre: Vector3 in TENTS:
-		var x := centre.x
-		var z := centre.z
-		for side in [-1,1]:
-			TRAIL.solid($Camp,Vector3(x+side*1.28,1.27,z),Vector3(1.46,2.75,4.14))
-		TRAIL.solid($Camp,Vector3(x,1,z-2),Vector3(4,2,.2))
+	TRAIL.camp_collision($Camp)
 	var pit: Vector3 = $Camp.position+Vector3(0,.82,2)
 	_spark(pit,6.3,Color("ff6518"))
-	TRAIL.solid($Camp,Vector3(0,.34,2),Vector3(1.58,.68,1.58))
-	for side in [-1,1]:
-		TRAIL.solid($Camp,Vector3(side*2.06,.28,2.98),Vector3(.54,.56,2.5),Vector3(0,-side*.32,0))
 	_hearth(pit)
 	TRAIL.solid($Treehouse,Vector3(0,4,-1.62),Vector3(2.18,9,2.23))
 	TRAIL.solid($Treehouse,Vector3(0,3.87,0),Vector3(7.61,.26,6.63))

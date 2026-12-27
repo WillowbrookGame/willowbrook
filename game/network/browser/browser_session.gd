@@ -333,8 +333,8 @@ func _on_web_message(m: Dictionary) -> void:
 				if is_instance_valid(_bound) and _bound.has_method("set_dive_distance"): _bound.set_dive_distance(int(m.get("reefMeters",0)))
 			if zone=="balloon_climb" and m.get("zone")==zone and m.has("climbRace") and is_instance_valid(_bound) and _bound.has_method("sync_race"):
 				_bound.sync_race(m.climbRace)
-			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
-				_bound.sync_wheel(m.wheel.slots,int(m.wheel.self),m.wheel.get("saveFailed",false))
+			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound):
+				if _bound.has_method("sync_wheel"): _bound.sync_wheel(m.wheel.slots,int(m.wheel.self),m.wheel.get("saveFailed",false))
 				if m.has("camp") and _bound.has_method("sync_camp"):
 					_bound.sync_camp(m.camp,int(m.wheel.self))
 				if m.has("bugs") and _bound.has_method("sync_bugs"):

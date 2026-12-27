@@ -1,6 +1,20 @@
 extends RefCounted
 ## Share the threshold between Town and the trail. Local +Z faces the approach.
 
+const TENTS := [Vector3(-4,0,-2),Vector3(2,0,-4)]
+
+static func camp_collision(camp: Node3D) -> void:
+	for centre: Vector3 in TENTS:
+		var x := centre.x
+		var z := centre.z
+		for side in [-1,1]:
+			solid(camp,Vector3(x+side*1.28,1.27,z),Vector3(1.46,2.75,4.14))
+		solid(camp,Vector3(x,1,z-2),Vector3(4,2,.2))
+	solid(camp,Vector3(0,.34,2),Vector3(1.58,.68,1.58))
+	for side in [-1,1]:
+		solid(camp,Vector3(side*2.06,.28,2.98),Vector3(.54,.56,2.5),Vector3(0,-side*.32,0))
+
+
 static func sign_at(parent: Node3D, at: Vector3, words: String, size: float) -> Label3D:
 	var text := Label3D.new()
 	text.text = words
