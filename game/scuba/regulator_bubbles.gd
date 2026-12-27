@@ -16,7 +16,11 @@ var _birth := PackedVector3Array()
 var _kick := PackedVector3Array()
 var _rng := RandomNumberGenerator.new()
 
-func setup(mouth: Node3D) -> void:
+var _trail:=0
+var _pulse:=0.0
+
+func setup(mouth: Node3D,trail:=0) -> void:
+	_trail=trail
 	_mouth = mouth
 	# World-space positions let released bubbles keep rising after a turn or dive.
 	top_level = true
@@ -30,6 +34,7 @@ func setup(mouth: Node3D) -> void:
 	sphere.rings = 4
 	var film := ShaderMaterial.new()
 	film.shader = BUBBLE_SHADER
+	film.set_shader_parameter("trail",trail)
 	sphere.material = film
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -61,6 +66,17 @@ func _process(delta: float) -> void:
 		_release(-side, .025, true)
 		_release(side, .016, true)
 		_puff += 1
+	if _trail>0:
+		_pulse-=step
+		if _pulse<=0:
+			_pulse+=.115
+			# Reuse the same bounded bubble pool and draw call for the wake.
+			var diver:=get_parent() as Node3D
+			var i:=_cursor
+			var side:=1. if i%2==0 else -1.
+			_release(side,.041)
+			_birth[i]=diver.to_global(Vector3(.095*side,.09,-.1))
+			_kick[i]=diver.global_basis.orthonormalized()*Vector3(.16*side,.03,-.43)
 	var count := 0
 	for i in CAPACITY:
 		_age[i] += step
@@ -76,6 +92,7 @@ func _process(delta: float) -> void:
 func _position_at(i: int, t: float) -> Vector3:
 	var p := _birth[i]+_kick[i]*(1.0-exp(-4.0*t)) + Vector3.UP*(.65*t+.68*t*t)
 	p.x += .043*sin(t*7.0+i)*t
+	if _trail==2: p+=Vector3(.12*cos(t*6.+i),0,.12*sin(t*6.+i))
 	p.z += .031*sin(t*5.5+i*.7)*t
 	return p
 

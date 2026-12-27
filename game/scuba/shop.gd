@@ -2,6 +2,8 @@ extends Node3D
 
 const HUD_FIT := preload("res://game/hud_fit.gd")
 const LAYOUT := preload("res://game/scuba/shop_layout.tscn")
+const LOGBOOK:=preload("res://game/scuba/dive_log.gd")
+const LOCKER:=preload("res://game/scuba/dive_locker.gd")
 const TRIP := preload("res://game/scuba/departure.gd")
 const PHOTO_BOOK := preload("res://game/photo_book_ui.gd")
 const REEF_PHOTOS := preload("res://game/scuba/reef_photos.gd")
@@ -23,6 +25,7 @@ var _actor: Node3D
 var _tank: AQUARIUM
 var _case: CASE
 var _gallery: GALLERY
+var _reward: Button
 var _gear_return:=false
 var _front_shelf:=CASE.Shelf.CORAL
 
@@ -46,6 +49,10 @@ func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer)
 	_refresh_tank()
 	_case = layout.get_node("ReefPrizeCase")
 	_refresh_case()
+	if get_tree().has_meta("scuba_unlock"):
+		var number:=int(get_tree().get_meta("scuba_unlock"))
+		get_tree().remove_meta("scuba_unlock")
+		_announce.call_deferred(number)
 	_actor = layout.get_node("DiveMaster")
 	for item in _actor.find_children("*","AnimationPlayer",true,false):
 		var animation := item as AnimationPlayer
@@ -188,12 +195,20 @@ func _open_dialogue() -> void:
 	book_btn.text="Photo Book"
 	book_btn.custom_minimum_size.y=44
 	book_btn.pressed.connect(open_photo_book)
-	box.add_child(book_btn)
+	var extras:=HBoxContainer.new()
+	box.add_child(extras)
+	extras.add_child(book_btn)
 	var prizes := Button.new()
 	prizes.text = "Reef prizes"
 	prizes.custom_minimum_size.y = 44
 	prizes.pressed.connect(open_prizes)
-	box.add_child(prizes)
+	extras.add_child(prizes)
+	for button in [book_btn,prizes]: button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var locker:=Button.new()
+	var count:=int(LOGBOOK.read(REEF_PHOTOS.resolve_profile(get_tree()),REEF_PHOTOS.browser_session(get_tree())).dives)
+	locker.text="Dive locker   ·   %d dive%s"%[count,"" if count==1 else "s"]
+	locker.pressed.connect(open_locker)
+	box.add_child(locker)
 	var back := Button.new()
 	back.text="Not now"
 	back.custom_minimum_size.y=44
@@ -206,7 +221,7 @@ func _open_dialogue() -> void:
 		box.custom_minimum_size.x = minf(298.0,maxf(160.0,width - 30.0))*factor
 		box.add_theme_constant_override("separation",roundi(8*factor))
 		talk.add_theme_font_size_override("font_size",roundi(16*factor))
-		for button: Button in [start,moon,missions,book_btn,prizes,back]:
+		for button: Button in [start,moon,missions,book_btn,prizes,locker,back]:
 			button.custom_minimum_size.y=44.0*factor
 			button.add_theme_font_size_override("font_size",roundi(15*factor))
 	resize_dialogue.call()
@@ -222,6 +237,34 @@ func _survey_reply(_subject: String,ok: bool,_text: String) -> void:
 func _refresh_tank() -> void:
 	var state := MISSION.read(REEF_PHOTOS.resolve_profile(get_tree()),REEF_PHOTOS.browser_session(get_tree()))
 	_tank.fill(state.get("done",0))
+
+func _announce(number: int) -> void:
+	if not is_inside_tree(): return
+	var prize:=LOGBOOK.reward(number)
+	_reward=Button.new()
+	_reward.name="DiveReward"
+	_hud.add_child(_reward)
+	var s:=HUD_FIT.touch_scale(get_viewport())
+	preload("res://game/scuba/dive_style.gd").button(_reward,s,true)
+	_reward.add_theme_font_size_override("font_size",roundi(s*15.))
+	_reward.text="Dive %d logged   ·   Open locker"%number
+	if not prize.is_empty(): _reward.text=prize+"\nUnlocked!   ·   Open locker"
+	if number<0: _reward.text="Dive save unconfirmed   ·   Check locker"
+	_reward.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_reward.grow_horizontal=Control.GROW_DIRECTION_BOTH
+	_reward.custom_minimum_size=Vector2(310,56)*s
+	_reward.position.y=64*s
+	_reward.pressed.connect(open_locker.bind(number))
+	get_tree().create_timer(10.).timeout.connect(_reward.queue_free,CONNECT_ONE_SHOT)
+
+func open_locker(unlock:=0) -> void:
+	if is_instance_valid(_reward): _reward.queue_free()
+	if is_instance_valid(_panel): _panel.queue_free()
+	_host.set_zone_modal(true)
+	var locker:=LOCKER.new()
+	_panel=locker
+	_hud.add_child(locker)
+	locker.display(self,REEF_PHOTOS.resolve_profile(get_tree()),REEF_PHOTOS.browser_session(get_tree()),_host.arena_avatar.get_meta("avatar_id","male-a"),unlock)
 
 func open_aquarium() -> void:
 	if is_instance_valid(_panel): _panel.queue_free()
@@ -351,6 +394,7 @@ func _start_trip(night:=false) -> void:
 	_trip=TRIP.new()
 	_trip.night=night
 	_trip.set_passenger(_host.arena_avatar)
+	_trip.look=LOGBOOK.read(REEF_PHOTOS.resolve_profile(get_tree()),REEF_PHOTOS.browser_session(get_tree())).look
 	_hud.add_child(_trip)
 	_trip.cancelled.connect(func():
 		_trip=null

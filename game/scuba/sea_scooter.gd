@@ -4,12 +4,13 @@ var motors: Array[Node3D] = []
 var wakes: Array[CPUParticles3D] = []
 var spin := 0.0
 
-func _init() -> void:
+func _init(paint:=0) -> void:
 	name="SeaScooter"
 	if ART.hull_mesh==null:
 		ART.hull_mesh=ART.new().hull()
 		ART.rotor_mesh=ART.new().rotor()
-	_part(ART.hull_mesh)
+	if paint!=0 and not ART.paints.has(paint): ART.paints[paint]=ART.new().hull(paint)
+	_part(ART.paints.get(paint,ART.hull_mesh))
 	for signum in [-1,1]:
 		var rotor := _part(ART.rotor_mesh)
 		rotor.position=Vector3(signum*.88,0,.14)

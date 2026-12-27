@@ -51,6 +51,7 @@ try{
  store.state.homes[0].furniture.push({id:'000000000000000000000001',kind:'scavengerTrophy',room:0,x:2,z:0,rotation:0});
  a.stars=12;
  a.reefSurvey={done:6,shots:-1};
+ a.diveStyle={dives:6,look:'10000'};
  a.gearLog=32768;
  a.stormLog=8;
  c.roomWorkshop={kit:true}; // A home furnished before aquariums shipped.
@@ -136,11 +137,11 @@ try{
  const placed=await furnish('place',{kind:'aquarium',room:0,x:0,z:1,rotation:0,requestId:'qa-place-aquarium'});
  const tank=placed.furniture.placed.find(f=>f.kind==='aquarium');
  assert.deepEqual(tank.aquarium.fish,[2,1,1,1,1]);
- const layout={fish:[2,0,0,1,1],light:2,decor:[3,27,1,11,-1]};
+ const layout={fish:[2,0,0,1,1],light:3,decor:[3,27,1,11,-1]};
  const edit={id:tank.id,expectedRevision:0,layout};
  const visible=await furnish('aquarium',edit);
  assert.deepEqual(visible.furniture.placed.find(f=>f.kind==='aquarium').aquarium,layout);
- const publicTank=(await g.get(m=>m.homeScene?.decor?.some(d=>d.aquarium?.light===2))).homeScene.decor.find(d=>d.kind==='aquarium');
+ const publicTank=(await g.get(m=>m.homeScene?.decor?.some(d=>d.aquarium?.light===3))).homeScene.decor.find(d=>d.kind==='aquarium');
  assert.deepEqual(publicTank.aquarium,layout);
  assert.equal(publicTank.id,'decor-2');
  const guestMark=g.mark();

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Shared reef diver presentation, used for the player and visual-only remote divers.
+const LOOK=preload("res://game/scuba/dive_look.gd")
 const SCOOTER=preload("res://game/scuba/sea_scooter.gd")
 const TANK=preload("res://game/scuba/rigs/reef-twin-tank.glb")
 const REGULATOR=preload("res://game/scuba/rigs/mouth-regulator.glb")
@@ -17,7 +18,8 @@ static func instantiate(character: Variant) -> Node3D:
 	return model
 
 
-static func fit(avatar: Node3D) -> AnimationPlayer:
+static func fit(avatar: Node3D,look: String="00000") -> AnimationPlayer:
+	LOOK.suit(avatar,look)
 	avatar.scale=Vector3.ONE*2.8
 	avatar.position.y=-.5
 	var swim:=SWIM.bind(avatar)
@@ -36,6 +38,7 @@ static func fit(avatar: Node3D) -> AnimationPlayer:
 		"male-c":.175,"male-e":.166}.get(id,.159))
 	if avatar.has_meta("player_look"):
 		mouth_depth = .139
+	LOOK.accessories(avatar,look,mouth_depth)
 	SWIM.attach_wearable(avatar,mouth,"head",Transform3D(Basis.IDENTITY,Vector3(0,.413,mouth_depth)))
 	if is_instance_valid(tank) and is_instance_valid(mouth):
 		var hose := HOSE.new()
@@ -46,7 +49,7 @@ static func fit(avatar: Node3D) -> AnimationPlayer:
 		var bubbles := BREATH.new()
 		bubbles.name="RegulatorBubbles"
 		avatar.add_child(bubbles)
-		bubbles.setup(mouth)
+		bubbles.setup(mouth,int(look[2]))
 	for mesh: Node in avatar.find_children("*","GeometryInstance3D",true,false):
 		(mesh as GeometryInstance3D).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return swim
@@ -92,7 +95,7 @@ static func ride(avatar: Node3D, swim: AnimationPlayer, moving: bool, state: Str
 		animate(swim,moving)
 		return
 	if scooter==null:
-		scooter=SCOOTER.new()
+		scooter=SCOOTER.new(int(str(avatar.get_meta("dive_look","00000"))[3]))
 		avatar.add_child(scooter)
 		scooter.scale=Vector3.ONE/2.8
 		scooter.position=Vector3(0,.121,.255)

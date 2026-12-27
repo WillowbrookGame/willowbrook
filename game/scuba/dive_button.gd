@@ -3,10 +3,15 @@ extends Button
 const UI = preload("res://game/scuba/dive_style.gd")
 var _s := 1.0
 var active := false
+var _progress:=0.
+
+func set_progress(value: float) -> void:
+	_progress=value
+	set_active(value>=1.)
 
 func fit(rect: Rect2, s: float, lit := false) -> void:
 	_s = s
-	set_active(lit)
+	set_active(lit or _progress>=1.)
 	custom_minimum_size = Vector2.ZERO
 	position = rect.position * s
 	size = rect.size * s
@@ -44,6 +49,9 @@ func _draw() -> void:
 			draw_line(Vector2.ZERO,Vector2(7,-7),ink,2,true)
 			draw_circle(Vector2.ZERO,1.7,ink)
 		"Dive shop":
+			var track:=Vector2(14-x/_s,15)
+			draw_line(track,track+Vector2(size.x/_s-28,0),Color(ink,.25),3.)
+			draw_line(track,track+Vector2((size.x/_s-28)*_progress,0),UI.GOLD if not active else ink,3.)
 			draw_line(Vector2(-8,0),Vector2(8,0),ink,2,true)
 			draw_polyline(PackedVector2Array([Vector2(-2,-6),Vector2(-8,0),Vector2(-2,6)]),ink,2,true)
 		"Up", "Down":

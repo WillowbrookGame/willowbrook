@@ -82,6 +82,8 @@ var air_mail_courses := 0
 var reef_race := {}
 var coral_rescues := 0
 var coral_prizes: Dictionary = {}
+signal dive_style_result(operation: String,ok: bool,message: String)
+var dive_style: Dictionary={}
 var gear_log:=0
 var storm_log:=0
 var sub_log:=0
@@ -440,6 +442,7 @@ func _web_leave(message: String) -> void:
 	reef_race = {}
 	coral_prizes = {}
 	coral_rescues = 0
+	dive_style.clear()
 	gear_log=0
 	storm_log=0
 	sub_log=0
@@ -691,6 +694,7 @@ func _on_web_message(message: Dictionary) -> void:
 			reef_race = {}
 			coral_prizes = {}
 			coral_rescues = 0
+			dive_style.clear()
 			gear_log=0
 			storm_log=0
 			sub_log=0
@@ -840,6 +844,8 @@ func _on_web_message(message: Dictionary) -> void:
 				if _neighbor_ui!=null:
 					_neighbor_ui.setPending(false,false)
 					_neighbor_ui.feedback(str(message.get("text","")))
+			if message.get("action")=="diveStyle":
+				dive_style_result.emit(message.operation,message.ok,message.text)
 			if message.get("action") == "wardrobe": wardrobe_result.emit(message)
 			if message.get("action") == "characterChange":
 				var choice: Variant = message.get("characterChoice")
@@ -1337,6 +1343,13 @@ func save_coral_rescue(site: int, round_id: int, pickup: bool) -> bool:
 	_send_pose()
 	return _send_packet({"type":"progress","action":"coralRescue","site":site,"round":round_id,"pickup":pickup})
 
+func save_dive_style(look: String="") -> bool:
+	if not admitted or zone!=("reef" if look.is_empty() else "dive_shop"): return false
+	_send_pose()
+	var packet:={"type":"progress","action":"diveStyle","operation":"return" if look.is_empty() else "equip"}
+	if not look.is_empty(): packet.look=look
+	return _send_packet(packet)
+
 func gear_play(cycle: int,found: int,turn: int,step: int,move: int) -> void:
 	if not admitted or zone!="reef": return
 	_send_pose()
@@ -1435,6 +1448,7 @@ func _update_progress(data: Dictionary) -> void:
 		var raw: Dictionary = data.coralPrizes
 		coral_prizes = {"wins":raw.wins.map(func(n): return int(n)),"bag":int(raw.bag),"spots":raw.spots.map(func(n): return int(n))}
 	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
+	if data.has("diveStyle"): dive_style={"dives":int(data.diveStyle.dives),"look":data.diveStyle.look}
 	if data.has("gearLog"): gear_log=int(data.gearLog)
 	if data.has("stormLog"): storm_log=int(data.stormLog)
 	if data.has("subLog"): sub_log=int(data.subLog)

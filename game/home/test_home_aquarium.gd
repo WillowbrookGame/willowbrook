@@ -127,9 +127,9 @@ func run() -> void:
 	check(board._guest and board.tank.layout==layout and board._save==null,"Read-only view")
 	await snap("visitor")
 	var update:=scene.duplicate(true)
-	update.decor[0].aquarium.light=2
+	update.decor[0].aquarium.light=4
 	map.apply_home_scene(update)
-	check(board.tank.layout.light==2 and profile.snapshot().homeAquarium.light==1,"Visitor follows owner saves")
+	check(board.tank.layout.light==4 and profile.snapshot().homeAquarium.light==1,"Visitor sees the owner’s Starry lagoon without unlocking it")
 	map.apply_home_scene({"variant":"starter","owner":false,"decor":[]})
 	check(not room.is_modal_open(),"Packing closes the visitor view")
 	unload_current_scene()

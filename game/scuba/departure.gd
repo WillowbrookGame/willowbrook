@@ -23,6 +23,7 @@ const MIN_VISIBLE := 5.0
 const LOAD_ON_FRAME := .35
 
 var _boat: Node3D
+var look:="00000"
 var _passenger_id := AVATARS.DEFAULT
 var _camera: Camera3D
 var _caption: CAPTION
@@ -191,6 +192,7 @@ func _restart() -> void:
 
 func set_passenger(model: Node3D) -> void:
 	# Snapshot the current character before the crossing enters the tree.
+	look = model.get_meta("dive_look","00000")
 	_passenger_id = model.get_meta("avatar_id",AVATARS.DEFAULT)
 
 func _add_passenger() -> void:
@@ -207,6 +209,7 @@ func _add_passenger() -> void:
 	rider.position = Vector3(-.25,.445,-1.55) if homeward else Vector3(.15,.445,-1.98)
 	rider.rotation.y = -.91 if homeward else -2.05
 	_boat.add_child(rider)
+	preload("res://game/scuba/dive_look.gd").suit(rider,look)
 	animator.play("idle")
 	animator.advance(0.0)
 

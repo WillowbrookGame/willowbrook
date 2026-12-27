@@ -1,0 +1,14 @@
+{
+  "meters":60,
+  "maxSpeed":24,
+  "categories":["Wetsuit","Fins","Bubble trail","Scooter","Mask","Aquarium"],
+  "names":[
+    ["Reef blue","Tiger reef","Aurora wave"],
+    ["Lagoon","Sunburst","Orchid ray"],
+    ["Sea foam","Golden fizz","Northern lights"],
+    ["Rescue","Candy coral","Midnight racer"],
+    ["No mask","Sun visor","Prism goggles"],
+    ["Lagoon","Kelp forest","Starry lagoon"]
+  ],
+  "unlock":[[0,1,7],[0,2,8],[0,3,9],[0,4,10],[0,5,11],[0,6,12]]
+}

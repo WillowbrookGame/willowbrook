@@ -515,8 +515,12 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		if SKATE_PRESENCE.valid(board): skate = board
 	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
 	row.erase("appearance")
-	if candidate=="reef" and details.get("seaScooter") in ["ride","boost","echo","manta"]:
-		row.appearance={"seaScooter":details.seaScooter}
+	if candidate=="reef":
+		row.appearance={"character":AVATAR_CATALOG.sanitize(details.get("character"))}
+		if preload("res://game/scuba/dive_log.gd").allowed(details.get("diveLook")):
+			row.appearance.diveLook=details.diveLook
+		if details.get("seaScooter") in ["ride","boost","echo","manta"]:
+			row.appearance.seaScooter=details.seaScooter
 	if candidate in ["town", "rapids", "snowbell", "balloon_climb", SKYHILL.ZONE]:
 		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
 		if AVATAR_CATALOG.WARDROBE.valid(details.get("style")):
@@ -854,8 +858,11 @@ func _process(delta: float) -> void:
 		if admitted and is_instance_valid(_player) and _player.is_inside_tree() and _network_zone(zone):
 			var sample := _presence_sample()
 			var details := sample if zone == SKYHILL.ZONE or sample.has("glide") else _presence_skate()
-			if zone=="reef" and sample.has("seaScooter"):
-				details={"seaScooter":sample.seaScooter}
+			if zone=="reef":
+				details={}
+				if sample.has("seaScooter"): details.seaScooter=sample.seaScooter
+				if is_instance_valid(_bound) and _bound.has_method("network_dive_look"):
+					details.merge(_bound.network_dive_look())
 			if zone in ["town","rapids","snowbell","balloon_climb"] and not sample.has("glide"):
 				var model := _player.get_node_or_null("ArenaAvatar")
 				if model != null:
@@ -956,7 +963,7 @@ func _draw_ghosts(delta: float) -> void:
 		var row: Dictionary = visible_rows[id]
 		var character := AVATAR_CATALOG.sanitize(row.get("character"))
 		var style := str(row.get("style","-----"))
-		if _ghosts.has(id) and (_ghosts[id].character != character or _ghosts[id].style != style):
+		if _ghosts.has(id) and (_ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
 		if not _ghosts.has(id):
@@ -1121,8 +1128,8 @@ func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, characte
 	var animation := AVATAR_CATALOG.animator(model)
 	if zone == "reef":
 		model.rotation.y = 0.0 # Reef yaw already describes the +Z-facing avatar.
-		animation = DIVER_VIEW.fit(model)
-	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"companion":null,"kind":""}
+		animation = DIVER_VIEW.fit(model,row.get("diveLook","00000"))
+	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"diveLook":row.get("diveLook","00000"),"companion":null,"kind":""}
 
 
 func _set_status(message: String) -> void:

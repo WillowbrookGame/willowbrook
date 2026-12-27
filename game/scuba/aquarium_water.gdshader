@@ -21,5 +21,30 @@ void fragment() {
 		float height = .38-.067*a+.056*sin(x)+.048*sin(x*2.3)+.033*sin(x*4.)+.021*sin(x*13.);
 		water=mix(water,vec3(.012,.134-a*.032,.224-a*.045),.7*(1.0-smoothstep(height,height+.01,p.y)));
 	}
+	if (lamp==3) {
+		water = mix(vec3(.01,.055,.10),vec3(.22,.93,.57),p.y*p.y)+vec3(.95,1.,.49)*sun;
+		for (int i=0;i<2;i++) {
+			float layer = float(i);
+			float sway = .10*p.y*sin(6.*p.y+t+layer);
+			float row = p.x*(9.+3.*layer)+sway+layer*.47;
+			float h = .63+.34*cos(floor(row)*4.2+layer);
+			float x = fract(row)-.5;
+			float y = p.y/h;
+			float leaf = fract(6.*y-.43*abs(x)+step(0.,x)*.5);
+			float blade = (1.-smoothstep(.42,.49,abs(x)+.3*y))*(1.-smoothstep(.03,.18,abs(leaf-.5)));
+			float stem = 1.-smoothstep(.014,.046,abs(x));
+			water = mix(water,vec3(.008,.27-layer*.16,.18-layer*.08),max(blade,stem)*(1.-smoothstep(.87,1.,y)));
+		}
+	}
+	if (lamp==4) {
+		water = mix(vec3(.009,.008,.08),vec3(.19,.05,.51),p.y);
+		water += vec3(.12,.72,.85)*exp(-12.*abs(p.y-.69-.14*sin(8.*p.x+t)))*(.4+sun);
+		vec2 grid = p*vec2(26.,12.);
+		float seed = fract(sin(dot(floor(grid),vec2(13.7,78.3)))*812.77);
+		vec2 star = abs(fract(grid)-.25-.5*vec2(seed,fract(seed*17.)));
+		float glow = .56+.43*sin(t*5.+seed*30.);
+		water += vec3(.66,.94,1.)*glow*(1.-smoothstep(.013,.135,length(star))) * step(.46,seed);
+		water += glow*step(.9,seed)*max(0.,1.-length(star)*4.-min(star.x,star.y)*27.);
+	}
 	ALBEDO = water;
 }

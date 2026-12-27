@@ -60,7 +60,7 @@ The free set includes one aquarium. Owners who opened it before the aquarium upd
 
 - **Fish** lets you choose how many of each species to display. Each Dive Shop photo assignment adds one fish to the collection, up to three each of five species. Until you customize the tank, it shows your whole school. **Feed fish** brings them to the surface.
 - **Treasures** has five positions. Cycle through an empty space, three starter decorations, five survey relics, four Falling Cargo finds and the gear and trophy earned from Pockets. Each model can appear once. Displaying an item at home leaves it in your Dive Shop collection.
-- **Light** cycles through Lagoon, Sunset and Moonlight. **Save** applies the preview. **Cancel** discards it. Your layout follows the aquarium into storage and back.
+- **Light** starts with Lagoon, Sunset and Moonlight. Log six dives for Kelp forest and twelve for Starry lagoon. Preview both in the [Dive locker](../scuba/UNDERWATER_WORLD.md#6--give-families-reasons-to-return). **Save** applies the preview. **Cancel** discards it. Your layout follows the aquarium into storage and back.
 - When home visits are enabled, visitors can inspect the live display. The server shares the saved layout only. Guests cannot see your unsaved changes or edit or feed the tank.
 
 To run input, placement, persistence and guest regressions after importing:

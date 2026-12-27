@@ -1,3 +1,4 @@
+import {lightLimit} from './dive_styles.mjs';
 import {surveySnapshot} from './reef_survey.mjs';
 import {gearLog,stormLog} from './reef_events.mjs';
 
@@ -9,7 +10,7 @@ export function tankLayout(profile,layout){
  const fish=Array.from({length:5},(_,i)=>Math.min(3,Math.floor((done+4-i)/5)));
  if(layout===undefined)return {fish,decor:[0,-1,1,-1,2],light:0};
  if(!layout||Object.keys(layout).length!==3||!row(layout.fish,3)||layout.fish.some((n,i)=>n>fish[i])||
-    !Number.isInteger(layout.light)||layout.light<0||layout.light>2||!Array.isArray(layout.decor)||layout.decor.length!==5)return null;
+    !Number.isInteger(layout.light)||layout.light<0||layout.light>lightLimit(profile)||!Array.isArray(layout.decor)||layout.decor.length!==5)return null;
  const unlocked=id=>id<3|| (id<8?done>id-3:id<12?stormLog(profile)&(1<<(id-8)):gearLog(profile)&(1<<(id-12)));
  if(!layout.decor.every((id,i,a)=>Number.isInteger(id)&&id>=-1&&id<28&&unlocked(id)&&(id===-1||a.indexOf(id)===i)))return null;
  return {fish:layout.fish.slice(),decor:layout.decor.slice(),light:layout.light};

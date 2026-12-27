@@ -92,6 +92,9 @@ var _pad_blurred := false
 var _rise_held:=false
 var _sink_held:=false
 var _pad_rise:=false
+const LOGBOOK:=preload("res://game/scuba/dive_log.gd")
+var _distance:=0.
+var _logged:=false
 var _changing:=false
 var _document: JavaScriptObject
 var _visibility: JavaScriptObject
@@ -147,7 +150,7 @@ func _ready() -> void:
 	avatar=DIVER_VIEW.instantiate(character)
 	avatar.rotation.y=PI # Kenney avatar faces local +Z; the initial swim view looks -Z.
 	diver.add_child(avatar)
-	swim_player=DIVER_VIEW.fit(avatar)
+	swim_player=DIVER_VIEW.fit(avatar,LOGBOOK.read(_profile,_photo_account).look)
 	var avatar_animation:=AVATARS.animator(avatar) if swim_player==null else null
 	if avatar_animation!=null and avatar_animation.has_animation("idle"):
 		avatar_animation.play("idle")
@@ -1063,6 +1066,9 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		diver.velocity.y=0.0
 	diver.position=Vector3(at.x,clampf(at.y,floor_y+.9,TOP),at.z)
 	if canyon.ride.jump>0: diver.position.y=canyon.ride.height()
+	if _photo_account==null and not OS.has_feature("web") and _distance<LOGBOOK.RULES.data.meters:
+		var step:=before.distance_to(diver.position)
+		if step<=LOGBOOK.RULES.data.maxSpeed*dt+1.: set_dive_distance(_distance+step)
 	valley.advance(before,diver.position)
 	avatar.rotation.z=lerpf(avatar.rotation.z,nursery.bank if nursery.riding else valley.turn*.22,minf(1,dt*6))
 	if valley.riding or canyon.ride.riding or nursery.riding:
@@ -1176,6 +1182,43 @@ func _update_camera(dt: float) -> void:
 	nursery.frame(camera)
 	if deep.inside: deep.frame(camera)
 
+func network_dive_look() -> Dictionary:
+	return {"diveLook":avatar.get_meta("dive_look"),"character":avatar.get_meta("avatar_id")}
+
+func set_dive_distance(meters: float) -> void:
+	var goal:=float(LOGBOOK.RULES.data.meters)
+	var old:=_distance
+	_distance=clampf(meters,0,goal)
+	if back==null or int(old)==int(_distance): return
+	back.set_progress(_distance/goal)
+	if _distance==goal and not treasure_banner.visible:
+		treasure_banner.text="Dive ready! Return to the shop to log it."
+		treasure_banner.add_theme_color_override("font_color",UI.GOLD)
+		_banner_time=3.
+		treasure_banner.show()
+
+func dive_status() -> String:
+	var left:=ceili(LOGBOOK.RULES.data.meters-_distance)
+	return "Dive ready to log!" if left<=0 else "Explore %d m more to log this dive."%left
+
+func _log_return() -> bool:
+	if _logged or _distance<LOGBOOK.RULES.data.meters: return true
+	if _photo_account==null:
+		_logged=LOGBOOK.save(_profile)
+	elif _photo_account.has_method("save_dive_style"):
+		var reply: Array=[]
+		var receive:=func(op: String,ok: bool,_text: String):
+			if op=="return": reply.append(ok)
+		_photo_account.dive_style_result.connect(receive)
+		if _photo_account.save_dive_style():
+			var until:=Time.get_ticks_msec()+3500
+			while reply.is_empty() and Time.get_ticks_msec()<until:
+				await get_tree().process_frame
+		if is_instance_valid(_photo_account): _photo_account.dive_style_result.disconnect(receive)
+		_logged=not reply.is_empty() and reply[0]
+	if _logged: get_tree().set_meta("scuba_unlock",LOGBOOK.read(_profile,_photo_account).dives)
+	return _logged
+
 func return_to_shop() -> void:
 	if not swim_controls_active():return
 	_changing=true
@@ -1184,6 +1227,9 @@ func return_to_shop() -> void:
 
 func finish_return() -> void:
 	var tree:=get_tree()
+	if not await _log_return():
+		# A lost reply must never trap a player in the reef.
+		tree.set_meta("scuba_unlock",-1)
 	tree.set_meta("scuba_shop_return","gear" if theft.recovered_gear else "reef")
 	tree.set_meta("room_destination","dive_shop")
 	if await TRAVEL.change(tree,"res://game/room.tscn","res://game/scuba/shop.tscn")!=OK:

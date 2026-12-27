@@ -196,6 +196,7 @@ static func _pose(v: Variant) -> bool:
 	if v.has("dive"):
 		if v.zone!="town" or v.get("grounded")!=false or v.dive not in ["fall","chute"] or v.has("vehicleSeat") or v.has("jetpack") or v.has("glide") or v.has("skate") or v.get("rest","")!="": return false
 		if not (_num(v.get("x"),-40,40) and _num(v.get("z"),0,48) and _num(v.get("y"),0,901 if v.dive=="fall" else 120)): return false
+	if v.has("diveLook") and (v.zone!="reef" or not DIVE_LOG.allowed(v.diveLook)): return false
 	if v.has("seaScooter") and (v.zone!="reef" or v.seaScooter not in ["ride","boost","echo","manta"]): return false
 	if v.has("jetpack"):
 		if v.zone != "town" or v.has("glide") or v.has("vehicleSeat") or v.has("skate") or v.get("rest","") != "":
@@ -523,6 +524,7 @@ static func _flight_licenses(value: Variant) -> bool:
 		if record.licensed and record.passed != COURSES[course]: return false
 	return true
 
+const DIVE_LOG:=preload("res://game/scuba/dive_log.gd")
 const OTTER:=preload("res://game/scuba/otter_game.gd")
 
 static func _gear_log(value: Variant) -> bool:
@@ -560,6 +562,9 @@ static func _event(ev: Variant) -> bool:
 	return true
 
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and (v.has("diveStyle") or v.get("action")=="diveStyle"):
+		var style: Variant=v.get("diveStyle")
+		if not style is Dictionary or not _whole(style.get("dives"),0,9007199254740991) or not DIVE_LOG.allowed(style.get("look"),int(style.dives)): return false
 	if v is Dictionary and (v.has("gearLog") or v.get("action")=="gearPlay"):
 		if not _gear_log(v.get("gearLog")): return false
 		if v.get("action")=="gearPlay" and v.get("ok")==true:
@@ -792,6 +797,7 @@ static func valid(message: Variant) -> bool:
 			if m.has("reefEvent"):
 				var ev: Variant=m.reefEvent
 				if m.get("zone")!="reef" or not _event(ev): return false
+			if m.has("reefMeters") and (m.get("zone")!="reef" or not _whole(m.reefMeters,0,DIVE_LOG.RULES.data.meters)): return false
 			if m.has("reefElapsedMs") and (m.get("zone")!="reef" or not _whole(m.reefElapsedMs,0,9007199254740991)): return false
 			if m.has("reefRace") and (m.get("zone")!="reef" or not _scooter_heat(m.reefRace)): return false
 			if m.has("reefCargo") and (m.get("zone") != "reef" or not _reef_cargo(m.reefCargo)): return false
@@ -824,6 +830,8 @@ static func valid(message: Variant) -> bool:
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
 			if m.get("action")=="reefRace":
 				return m.get("ok")==true and m.get("reefRace") is Dictionary and _progress(m)
+			if m.get("action")=="diveStyle":
+				return m.get("operation") in ["return","equip"] and m.get("ok") is bool and _text(m.get("text"),250) and _progress(m)
 			if m.get("action")=="reefSurvey":
 				return m.get("ok") is bool and _text(m.get("text"),250) and _fish_id(m.get("requestId")) and m.has("reefSurvey") and _progress(m)
 			if m.get("action")=="activitySave":

@@ -122,7 +122,7 @@ func _step(i: int,delta: int) -> void:
 func _lamp() -> void:
 	if _guest or _until>0: return
 	var next:=tank.layout.duplicate(true)
-	next.light=(int(next.light)+1)%BOOK.LIGHTS.size()
+	next.light=(int(next.light)+1)%(_limits.light+1)
 	tank.arrange(next)
 	_refresh()
 

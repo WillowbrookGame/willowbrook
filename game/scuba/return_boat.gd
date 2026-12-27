@@ -84,7 +84,7 @@ func offer() -> void:
 	if not reef.swim_controls_active() or not in_reach(): return
 	reef._reset_input()
 	reef.diver.velocity = Vector3.ZERO
-	message.text = "Your friends can keep diving." if reef.cargo._online else "You can dive again from the shop."
+	message.text = reef.dive_status()
 	reef.hud.hide()
 	board.hide()
 	show()
