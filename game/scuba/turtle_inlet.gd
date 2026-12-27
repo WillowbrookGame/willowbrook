@@ -77,8 +77,11 @@ func _make_garden() -> void:
 			var a := TAU*j/8
 			bell.oval(Vector3(cos(a)*.665,.51,sin(a)*.665),Vector3.ONE*.102,Color("#fff1fa"),7)
 		var cap := bell.build(jelly,"Bell",.52)
-		cap.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		cap.material_override.albedo_color = Color(1,1,1,.84)
+		# On Web, reuse the opaque glow shader already drawn by the rescue trail.
+		# A transparent bell otherwise compiles a new variant on the first turn.
+		if not OS.has_feature("web"):
+			cap.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			cap.material_override.albedo_color = Color(1,1,1,.84)
 		var silk := Shape.new()
 		for j in 8:
 			var a := TAU*j/8
