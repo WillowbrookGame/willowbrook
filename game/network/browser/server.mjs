@@ -82,6 +82,7 @@ import {createBalloonStars} from './balloon_stars.mjs';
 // Only fixed, public game resources. Keep HTML, service workers, Parent Desk,
 // API responses, account data, arbitrary files and failed requests uncached.
 const shellAssets=new Set([
+ '/game-assets.json',
  '/index.js','/install.js','/balloon-takeoff.js','/loading.webp','/willowbrook-favicon.svg','/web-arcade/shell.js',
  '/welcome/signin.css','/welcome/pippin.webp','/welcome/town.webp','/welcome/fredoka-latin-wght-normal.woff2',
  '/index.audio.worklet.js','/index.audio.position.worklet.js',
@@ -226,7 +227,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    if(!path.startsWith('/')||path.includes('\\')||path.split('/').some(p=>p.startsWith('.'))){fail();return;}
    const filename=await realpath(join(site,path==='/'?'index.html':path.slice(1)));
    if(!filename.startsWith(site+sep)){fail();return;}
-   if(path==='/index.wasm'||path==='/index.pck'){
+   if(path==='/index.wasm'||path==='/index.pck'||path==='/scuba.pck'){
     const file=await open(filename,'r');
     try{
      const info=await file.stat({bigint:true});

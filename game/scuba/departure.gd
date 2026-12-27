@@ -39,6 +39,7 @@ var _attempted := false
 var _failed := false
 var _done := false
 var _ready_scene: PackedScene
+var _packs: JavaScriptObject
 var _viewport: SubViewport
 var _pose_received := false
 var _waves: AudioStreamPlayer
@@ -257,6 +258,23 @@ func _process(delta: float) -> void:
 
 func _prepare_reef() -> void:
 	if _done or not is_inside_tree(): return
+	# Only the optional split Web shell provides this bridge. The boat,
+	# passenger and shop stay usable without the reef payload.
+	if OS.has_feature("web"):
+		_packs=JavaScriptBridge.get_interface("WillowbrookPacks")
+	if _packs!=null and _packs.state!="mounted":
+		_packs.begin()
+		while _packs.state=="loading":
+			_caption.download=int(_packs.percent)
+			await get_tree().process_frame
+			if _done or not is_inside_tree(): return
+		_caption.download=-1
+		if _packs.state=="ready":
+			_packs.mounting()
+			_packs.finish(ProjectSettings.load_resource_pack("/scuba.pck",false))
+		if _packs.state!="mounted":
+			_fail()
+			return
 	# Single-thread Web builds do not depend on threaded loader completion.
 	# This deferred read happens only after the first visible boat frames.
 	_ready_scene=ResourceLoader.load(REEF,"PackedScene") as PackedScene if ResourceLoader.exists(REEF,"PackedScene") else null
@@ -294,6 +312,7 @@ func _pose_boat(t: float) -> void:
 
 func cancel() -> void:
 	if _done: return
+	if _packs!=null: _packs.cancel()
 	_done=true
 	_waves.stop()
 	_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
