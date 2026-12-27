@@ -41,4 +41,17 @@ static func install(scenery: Node3D) -> Node3D:
 		if old is MeshInstance3D and old.name not in KEEP_PIER:
 			old.hide()
 	pier.add_child(kit)
+	var water := waterfront.get_node_or_null("TownBayWater") as MeshInstance3D
+	if OS.has_feature("web") and water != null:
+		_install_web_bay(water)
 	return kit
+
+
+static func _install_web_bay(water: MeshInstance3D) -> void:
+	# Depth and shore color stay anchored. Scroll a small seamless tile over them.
+	water.mesh = load("res://game/town_assets/ferry-waterfront/town_bay.res")
+	var material := water.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+	water.material_override = material
+	# Whole tile counts close the loop at the original crest speed.
+	water.create_tween().set_loops().tween_property(
+			material, "uv1_offset", Vector3(-4, -3, 0), 112.0).from(Vector3.ZERO)
