@@ -26,6 +26,8 @@ func _run() -> void:
 	_check(first.get_meta("avatar_id")==shop.arena_avatar.get_meta("avatar_id"),"Passenger must match the Dive Shop player")
 	_check(first.scene_file_path.ends_with("-dive.glb"),"The first crossing should start in a wetsuit")
 	_check(not trip._skip.visible, "Early skip while the reef is unavailable")
+	trip._prepare_reef(true)
+	_check(trip._parts.size()==1 and trip._ready_scene==null and not trip._skip.visible,"First load step leaves the crossing cancellable")
 	trip._back.pressed.emit()
 	_check(not root.disable_3d,"Cancel restores the shop immediately")
 	await process_frame
@@ -43,10 +45,14 @@ func _run() -> void:
 	trip._fail()
 	_check(trip._retry.visible and not trip._skip.visible, "Failure should allow retry")
 	trip._retry.pressed.emit()
+	for part in TRIP.REEF_PARTS:
+		trip._prepare_reef(true)
+		_check(trip._parts.back()!=null and not trip._skip.visible,"Load "+part+" before offering Dive now")
 	for i in 180:
 		await process_frame
 		if trip._skip.visible: break
 	_check(trip._skip.visible and trip._ready_scene != null, "Retry did not enable diving")
+	_check(trip._parts.is_empty(),"The loaded scene takes ownership of the warmed resources")
 	_check(trip._boat.get_node("Passenger")==rider,"Retry should keep the passenger on deck")
 	for screen in [Vector2i(360,640),Vector2i(640,360),Vector2i(1024,768)]:
 		root.size = screen

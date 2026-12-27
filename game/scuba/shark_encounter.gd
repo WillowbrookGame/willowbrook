@@ -7,6 +7,7 @@ const ROUND := preload("res://game/scuba/cargo_round.gd")
 var meter := preload("res://game/scuba/turtle_hint.gd").new()
 var button := Button.new()
 var plume := MultiMeshInstance3D.new()
+var kelp: StandardMaterial3D
 var cargo: Node3D
 var rules: Dictionary = ROUND.RULES.data.shark
 var _return_time := 0.0
@@ -54,7 +55,7 @@ func _kelp() -> void:
 				base = tip
 				edge = rim
 	stones.build(self,"StoneBeds")
-	var kelp := blades.build(self,"MintKelp",.26).material_override as StandardMaterial3D
+	kelp = blades.build(self,"MintKelp",.26).material_override as StandardMaterial3D
 	kelp.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	kelp.distance_fade_min_distance = 1.75
 	kelp.distance_fade_max_distance = 4.6

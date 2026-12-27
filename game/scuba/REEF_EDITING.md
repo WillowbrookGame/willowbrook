@@ -176,6 +176,26 @@ node game/network/browser/test_dive_styles.mjs
 node game/network/browser/test_home_visits_preview.mjs game/network/browser/standalone-runtime
 ```
 
+## Pre-merge playtest
+
+The final pass used disposable profiles, Godot 4.7.2 and Node 24. Keep the client and account server together when releasing this branch.
+
+- **Crossings and first swim.** On the single-threaded web export, `departure.gd` reads the largest reef dependencies over successive frames of the crossing. Keep `REEF_PARTS` in sync with expensive new dependencies. Only show **Dive now** after the complete scene is available. The opening offscreen draw now includes the wreck kelp material so its close-up fade is ready before the first swim.
+- **Tablet.** Three more scripted trips on the same Lenovo passed all 32 checks with a second Chrome diver. The trips covered two day swims, a night scooter run, steering a previously unlocked manta in The Deep, returning by ladder and shortcut, reloading the mirror room, equipping rewards and signing back in. Each trip counted once. The two swims averaged 30.7 and 33.0 fps. The scooter run averaged 35.7 fps.
+- **Pauses.** The longest sampled first crossing frame fell from 1,068 to 305 ms and the longest first swim frame from 987 to 137 ms. These samples exclude scene changes. On a cold start, drawing the reef for the first time took about 15 seconds on the tablet. Another frame during arrival took about one second. The initial load and sustained performance on slower devices remain open.
+- **Controls and sound.** Portrait touch testing exposed a sonar label behind the look stick. After adjusting the label bounds, the Godot HUD test checked six viewport sizes, including both tablet orientations. A player confirmed the Xbox pad worked. The automated controller test uses synthetic input, including disconnect. Chrome suspended Web Audio on automatic launch. Tapping the game resumed it and the test detected audio on the boat and underwater.
+- **Shared play.** The browser protocol test runs four clients during a Pockets visit. Two race while the others photograph the reef and help Pebble. After a server restart each account retains its own progress. Paired native clients also passed presence, cargo handoff, storm salvage and gear recovery.
+- **Regression checks.** All 40 standalone Scuba test scripts passed, as did 60 Node test scripts and the private HTTPS test. One headless streaming run reported a dummy renderer material error. Repeated runs and a Windows graphics run passed without that error. Some headless tests still warn about objects at shutdown. The standard Web Preview export loaded in Chrome and a fresh player signed into Town on a local Family Desk server.
+
+For the next family session, observe first-time divers finding their way home, timing the first mail delivery and Pebble rescue, framing a photo and reading Inky's clues without coaching.
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_departure.gd
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_presence.gd
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_controller.gd
+node game/network/browser/test_reef_race.mjs
+```
+
 ## Night diving
 
 Choose **Night dive** at the Dive Master. The departure passes a one-trip flag to the reef. Lighting, plankton and jelly schools belong to that trip. Day and night divers share the same reef room, collision, wildlife clock and return boat. Use the gold ladder lights and cyan exit markers to check visibility from below.

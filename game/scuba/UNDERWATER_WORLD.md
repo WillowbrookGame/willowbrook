@@ -74,7 +74,7 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 - **[Photo missions and Dive Shop aquarium](REEF_EDITING.md#photo-missions) · playable.** Choose a mission at the counter or aquarium. Frame a living fish and a landmark in either order and return both photos for 5 Stars. The first five missions add five animated species and five pieces of salvage. Subsequent missions mix the pairs and grow the schools. Feed the fish at the shop without owning a home. All nine original Photo Book IDs stay intact.
 - **Rescue checks · passed on PC.** Cargo and rescue can be interrupted independently. Checks cover the three scares, reloads at checkpoints, older profiles, failed writes, replay, two divers helping one another and separate browser accounts. The two-player PC checks also cover cargo handoffs, shared shark distractions, independent boat returns and visiting prize cases.
 - **Aquarium checks · passed on PC.** All five assignments were completed in Godot. A second Chrome profile recovered a finished mission and one photo from the next assignment after a server restart. Repeating a turn-in awarded no extra Stars.
-- **Remaining playtests.** Check first-time navigation, photo framing and Pebble's 4–6 minute target with a family. Try the controls and performance on a physical tablet. Check chat and let two players pursue different assignments during a shared dive.
+- **Family playtest.** Check first-time navigation, photo framing and Pebble's 4–6 minute target with a family. The [pre-merge pass](REEF_EDITING.md#pre-merge-playtest) covered tablet controls and simultaneous progress on different assignments.
 
 ## 4 · Open the eastern routes
 
@@ -87,7 +87,7 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 - **Friend of the pod** — Leap above the surface with Echo and the two adults. Earn 15 Stars, an animated miniature and the ability to call Echo on later dives. Use G to ride, then G to scatter sharks and locate relics. Ride forward while rising to breach. Press E to collect a relic or dismount.
 - **Relics** — The Sun Compass, Moon Conch and Star Lantern each pay 4 Stars. The full set adds 8 Stars and unlocks golden fins. Open Reef prizes in the Dive Shop, then Racing and Canyon to inspect your collection or visit another diver.
 - **Canyon checks** — The PC playtest covered the protected channel, both anchors, the escort, breaching, relic rewards and the case. A fresh Chrome profile recovered Echo, the three relics and 35 Stars after a server restart.
-- **Next** — Try a racer, a photographer and a rescuer together. Check visibility, checkpoint order and stopping mid-race. Test the fastest crossing and timed rescue controls on the slowest available tablet.
+- **Mixed multiplayer passed** — Two racers, a photographer and a rescuer shared the reef during a Pockets visit. Check the fastest crossing and timed rescue controls on a slower tablet when available.
 
 ## 5 · Connect the outer loop
 
@@ -104,7 +104,7 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 - **[The Deep](REEF_EDITING.md#the-deep) is playable** — Follow Sonar past Shark Canyon or swim east from the western ruins. The seabed slopes to 60 m. Anyone can explore and complete the route. The guardian from Ripple's rescue can join you here.
 - **Air pockets and thermals** — Rise into the west air bell and pause above its waterline. Dive to the amber ring at the base of each chimney and steer up with the flow. The second column bends twice. Miss a crest and you can retry that column immediately. Rest at the east bell before descending to the ink garden. No oxygen timer.
 - **Inky's garden** — Dismount to meet the octopus. Watch Inky's forehead, follow the ink and check the fan with the matching pearl count. Find the right fan three times to bring Inky home and light up the jellyfish garden. The complete trip awards 40 Stars and four models for the Dive Shop case.
-- **Next** — Playtest the outer loop on the tablet. Compare first visits with return trips, try both swimming and manta steering, and check whether first-time players read Inky's clues unaided. The [advanced city adventure](UNDERWATER_ROADMAP.md) remains a separate expansion.
+- **Outer loop** — The tablet pass covered swimming, manta steering in The Deep and revisiting a streamed mirror room. Check whether first-time players read Inky's clues unaided. The [advanced city adventure](UNDERWATER_ROADMAP.md) remains a separate expansion.
 
 ## 6 · Give families reasons to return
 
@@ -125,7 +125,7 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 - **Dive locker** — Talk to the Dive Master to preview gear on your character. Drag to rotate the preview. Equip any unlocked wetsuit, fins, bubble trail, scooter paint and mask together. Friends see the gear in the reef. The wetsuit also appears on both boat rides. All choices are cosmetic.
 - **Log a dive** — Explore 60 m on a day or night dive. Watch the bar on **Dive shop** fill, then return by boat or use that button. Each qualifying trip counts once, even on a free swim. The browser account server measures distance, saves returns and checks equipment. Earlier visits have no distance records, so counting starts with this update.
 - **Dives 1–6** unlock Tiger reef, Sunburst, Golden fizz, Candy coral, Sun visor and Kelp forest, in order. **Dives 7–12** unlock Aurora wave, Orchid ray, Northern lights, Midnight racer, Prism goggles and Starry lagoon. Pick an aquarium background with **Light** at home and **Save** the layout.
-- **[Phase 6 playtest](REEF_EDITING.md#phase-6-tablet-playtest)** — Five consecutive day and night trips passed on the Lenovo TB361FU with a second browser diver. Older progress, reconnecting, guest permissions, backgrounding and simulated controller loss were covered. Swimming and riding averaged 33.6 fps. Keep the sustained 30 fps target open for cold starts and the weakest supported device. A first swim still paused for nearly a second.
+- **[Phase 6 playtest](REEF_EDITING.md#phase-6-tablet-playtest)** — Five consecutive day and night trips passed on the Lenovo TB361FU with a second browser diver. Older progress, reconnecting, guest permissions, backgrounding and simulated controller loss were covered. The [pre-merge retest](REEF_EDITING.md#pre-merge-playtest) reduced the longest first swim pause to 137 ms. Initial loading and the sustained 30 fps target on slower tablets remain open.
 
 ## Engineering and release checks
 

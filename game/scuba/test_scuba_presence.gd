@@ -92,7 +92,7 @@ func _layout_and_schema() -> void:
 
 
 func _check_hud(stars: Control) -> void:
-	for size in [Vector2i(320,568),Vector2i(360,640),Vector2i(640,360),Vector2i(1024,768)]:
+	for size in [Vector2i(320,568),Vector2i(360,640),Vector2i(640,360),Vector2i(1024,768),Vector2i(1600,2170),Vector2i(2560,1210)]:
 		root.size=size
 		await process_frame
 		var hint: Label = reef.hud.get_node("SwimHint")
@@ -101,6 +101,12 @@ func _check_hud(stars: Control) -> void:
 		reef._layout(true)
 		await process_frame
 		var box := root.get_visible_rect()
+		var scale: float = reef.sonar.factor
+		var bounds: Rect2 = reef.sonar.tag_bounds(box.size / scale)
+		var labels := Rect2(bounds.position * scale, bounds.size * scale).grow_individual(59*scale,14*scale,59*scale,14*scale)
+		_check(box.encloses(labels),"Sonar labels stay on screen at %s" % size)
+		for pad: Control in [reef.move_stick,reef.look_stick,reef.rise,reef.sink]:
+			_check(not labels.intersects(pad.get_global_rect()),"Sonar overlaps %s at %s" % [pad.name,size])
 		var controls: Array[Control]=[reef.photo_button,reef.book_button,reef.sonar_button,reef.depth,reef.activity_counts,reef.hud.get_node("SwimHint"),reef.back,reef.rise,reef.sink,reef.move_stick,reef.look_stick]
 		if stars!=null: controls.append(stars)
 		for node in reef.hud.get_children():

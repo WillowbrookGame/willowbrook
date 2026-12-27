@@ -21,6 +21,18 @@ const DIP := .48
 const WAVES := preload("res://game/beach_audio/gentle_waves_stereo.wav")
 const MIN_VISIBLE := 5.0
 const LOAD_ON_FRAME := .35
+# The web export runs on one thread. Warm the reef's heaviest dependencies
+# one per frame while the boat is moving, then load the small scene wrapper.
+const REEF_PARTS := [
+	"reef_kit/reef-sand.glb", "reef_kit/reef-wreck.glb", "reef_layout.tscn",
+	"reef_art.gd", "reef_rings.gd", "reef_treasures.gd", "reef_geysers.gd",
+	"reef_cargo.gd", "cargo_guide.gd", "turtle_rescue.gd", "return_boat.gd",
+	"reef_wildlife.gd", "coral_kingdom.gd", "current_valley.gd", "shark_canyon.gd",
+	"crystal_caverns.gd", "sunken_city.gd", "manta_nursery.gd", "the_deep.gd",
+	"night_dive.gd", "sub_visit.gd", "falling_cargo.gd", "stolen_equipment.gd",
+	"reef_sonar.gd", "photo_finder.gd", "diver_presentation.gd", "reef.gd",
+]
+var _parts: Array[Resource] = []
 
 var _boat: Node3D
 var look:="00000"
@@ -189,6 +201,7 @@ func _wait_for_draw() -> void:
 
 func _restart() -> void:
 	if _done: return
+	_parts.clear()
 	_attempted=false
 	_failed=false
 	_pose_received=false
@@ -272,11 +285,15 @@ func _process(delta: float) -> void:
 		_done = false
 		_fail()
 
-func _prepare_reef() -> void:
+func _prepare_reef(incremental := OS.has_feature("web")) -> void:
 	if _done or not is_inside_tree(): return
-	# Single-thread Web builds do not depend on threaded loader completion.
-	# This deferred read happens only after the first visible boat frames.
+	if incremental and _parts.size() < REEF_PARTS.size() and not ResourceLoader.has_cached(REEF):
+		var path := REEF.get_base_dir().path_join(REEF_PARTS[_parts.size()])
+		_parts.append(ResourceLoader.load(path))
+		_attempted = false
+		return
 	_ready_scene=ResourceLoader.load(REEF,"PackedScene") as PackedScene if ResourceLoader.exists(REEF,"PackedScene") else null
+	_parts.clear()
 	if _ready_scene == null:
 		_fail()
 	else:

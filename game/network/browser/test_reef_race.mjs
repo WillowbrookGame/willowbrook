@@ -66,8 +66,8 @@ const {WebSocket}=(await selectRuntime()).webSockets();
 const webRoot=await mkdtemp(join(tmpdir(),'scooter-web-'));
 await writeFile(join(webRoot,'index.html'),'Scooter fixture');
 const accountsDir=await mkdtemp(join(tmpdir(),'scooter-accounts-'));
-const seeds=['qa_wave','qa_jet'].map(username=>({username,password:'temporary race fixture'}));
-const options={webRoot,accountsDir,port:0};
+const seeds=['qa_wave','qa_jet','qa_photo','qa_rescue'].map(username=>({username,password:'temporary race fixture'}));
+const options={webRoot,accountsDir,port:0,reefRandom:()=>.9}; // Pockets is visiting throughout the race.
 let server=await startLocalServer({...options,seedAccounts:seeds});
 const peers=[];
 async function login(seed){
@@ -79,12 +79,13 @@ async function login(seed){
   const m=JSON.parse(bytes);
   if(m.type==='welcome')state.progress=m.progress;
   if(m.type==='world')state.world=m;
-  if(m.type==='progress'&&m.action==='reefRace')state.progress=m;
+  if(m.type==='progress'&&['reefRace','reefSurvey','turtleRescue'].includes(m.action))state.progress=m;
  });
  await once(ws,'open');
  state.send({type:'login',...seed});
  await until(()=>state.progress);
  state.pose=([x,y,z])=>state.send({type:'move',zone:'reef',x,y,z,yaw:0,grounded:false,moving:true,seaScooter:'ride'});
+ state.swim=([x,y,z],zone='reef')=>state.send({type:'move',zone,x,y,z,yaw:0,grounded:zone==='dive_shop',moving:false});
  state.cmd=action=>state.send({type:'reefRace',action});
  return state;
 }
@@ -93,7 +94,13 @@ async function until(test){
  throw Error('Missing race update');
 }
 try{
- const [x,y]=await Promise.all(seeds.map(login));
+ const [x,y,photo,rescue]=await Promise.all(seeds.map(login));
+ const survey=subject=>photo.send({type:'progress',action:'reefSurvey',requestId:'survey_'+subject,subject,round:1});
+ photo.swim([-2,0,2],'dive_shop');
+ survey('start');
+ await until(()=>photo.progress.reefSurvey.shots===0);
+ photo.swim([0,-8,0]);
+ rescue.swim([4.3,-3.25,10.7]);
  const grid=[[51,-3.3,10],[51,-3.3,9.34]];
  x.pose(grid[0]);y.pose(grid[1]);
  x.cmd('join');
@@ -106,9 +113,29 @@ try{
   x.pose(grid[0]);y.pose(grid[1]);await wait(100);
  }
  assert.equal(x.world.reefRace.phase,'run');
+ for(const client of [x,y,photo,rescue]){
+  assert.equal(client.world.players.length,3);
+  assert.equal(client.world.reefEvent.id,'gear');
+  assert.deepEqual(client.world.reefEvent,x.world.reefEvent);
+  assert.ok(client.world.players.every(p=>!('turtleStep' in p||'reefSurvey' in p)));
+ }
+ for(const client of [photo,rescue])assert.equal(client.world.reefRace.phase,'idle');
  const first=course(grid[0],1.35),second=course(grid[1],1.20);
  let leading=false;
  for(let i=0;i<280;i++){
+  // Other divers keep playing while the server measures gate crossings.
+  if(i===4){
+   photo.swim([0,-8,0]);
+   survey('gate');
+   rescue.swim([4.3,-3.25,10.7]);
+   rescue.send({type:'progress',action:'turtleRescue',step:0});
+  }
+  if(i===16){
+   photo.swim([-6,-3,13]);
+   survey('clownfish');
+   rescue.swim([13.6,-5,10.5]);
+   rescue.send({type:'progress',action:'turtleRescue',step:1});
+  }
   const p=first.next(),q=second.next();
   if(p.done&&q.done)break;
   if(x.progress.reefRace.finishes&&x.world.reefRace.phase==='finish')x.cmd('leave');
@@ -118,6 +145,14 @@ try{
  }
  await until(()=>x.progress.reefRace.wins===1&&y.progress.reefRace.finishes===1);
  assert.ok(leading);
+ assert.equal(photo.progress.reefSurvey.shots,3);
+ assert.equal(rescue.progress.turtleStep,2);
+ assert.equal(rescue.progress.reefSurvey.shots,-1);
+ assert.equal(photo.progress.turtleStep,0);
+ assert.equal(x.progress.turtleStep,0);
+ assert.equal(y.progress.reefSurvey.shots,-1);
+ assert.equal(photo.progress.stars,0);
+ assert.equal(rescue.progress.stars,0);
  await until(()=>y.world.reefRace.phase==='finish');
  assert.equal(y.world.reefRace.rank,2);
  assert.equal(y.world.reefRace.rows[0].time,x.progress.reefRace.best);
@@ -138,6 +173,11 @@ try{
  const again=await login(seeds[0]);
  assert.deepEqual(again.progress.reefRace,saved);
  assert.equal(again.progress.stars,8);
+ const [camera,helper]=await Promise.all(seeds.slice(2).map(login));
+ assert.equal(camera.progress.reefSurvey.shots,3);
+ assert.equal(helper.progress.turtleStep,2);
+ assert.equal(camera.progress.reefRace.finishes+helper.progress.reefRace.finishes,0);
+ console.log('PASS four divers sharing Pockets during a race, photo mission and rescue with independent saves');
  console.log('PASS solo PB, rollback, order, quit, two account racers, live positions, trophies, Stars and server restart',saved);
 }finally{
  for(const ws of peers)ws.terminate();

@@ -120,14 +120,31 @@ func home_target(from: Vector3) -> Vector3:
 			break
 	return reef.boarding.ladder.global_position
 
+func tag_bounds(area: Vector2) -> Rect2:
+	var edge := area.x < 810
+	var low := Vector2(68 if edge else 126, 203 if edge else 178)
+	var high := Vector2(area.x - low.x, maxf(low.y + 70, area.y - (165 if edge else 94)))
+	if reef.look_stick.visible:
+		# Touch targets can be larger than the HUD scale on HiDPI screens.
+		# Leave room for the arrow as well as the label. On short screens
+		# use the space between the sticks instead of covering either one.
+		var ceiling: float = reef.rise.position.y / factor - 30
+		if ceiling >= low.y + 70:
+			high.y = minf(high.y, ceiling)
+		else:
+			var inset := maxf(-reef.look_stick.offset_left / factor, 105) + 76
+			low.x = minf(area.x * .5, maxf(low.x, inset))
+			high.x = area.x - low.x
+	return Rect2(low, high-low)
+
 func _mark(at: Vector3, title: String, tint: Color, area: Vector2, avoid: Array[Rect2], depth_threshold:=INF) -> Rect2:
 	var cam: Camera3D = reef.camera
 	var here: Vector3 = reef.diver.position
 	var view := cam.to_local(at)
 	var target := cam.unproject_position(at) / factor if view.z < -.1 else Vector2(-area.x if view.x < 0 else area.x*2,area.y*.5)
-	var edge := area.x < 810
-	var low := Vector2(68 if edge else 126, 203 if edge else 178)
-	var high := Vector2(area.x - low.x, maxf(low.y + 70, area.y - (165 if edge else 94)))
+	var bounds := tag_bounds(area)
+	var low := bounds.position
+	var high := bounds.end
 	var point := (target - Vector2(0,48)).clamp(low,high)
 	var tag := Rect2(point - Vector2(59,14),Vector2(118,28))
 	for dy in [0,-35,35,-70,70]:

@@ -319,14 +319,19 @@ func _prime_water_effects() -> void:
 	lens.far=72
 	var effects:=[preload("res://game/scuba/prism_light.gdshader"),preload("res://game/scuba/canyon_garden.gdshader"),
 		preload("res://game/scuba/deep_water.gdshader"),preload("res://game/scuba/octopus.gdshader")]
-	for i in effects.size():
-		var probe:=MeshInstance3D.new()
+	# The first metre of swimming brings the wreck kelp into view. Its
+	# distance fade needs a separate shader variant on tablet GPUs.
+	var materials: Array[Material] = [cargo.encounter.kelp]
+	for effect in effects:
 		var m:=ShaderMaterial.new()
-		m.shader=effects[i]
+		m.shader=effect
+		materials.append(m)
+	for i in materials.size():
+		var probe:=MeshInstance3D.new()
 		probe.mesh=QuadMesh.new()
-		probe.material_override=m
+		probe.material_override=materials[i]
 		probe.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		probe.position=Vector3(i%2-.5,.45 if i<2 else -.45,-1.6)
+		probe.position=Vector3((i%3-1)*.6,.4 if i<3 else -.4,-1.6)
 		probe.layers=1<<18
 		lens.add_child(probe)
 	await RenderingServer.frame_post_draw
