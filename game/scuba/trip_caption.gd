@@ -2,6 +2,7 @@ extends Control
 var night:=false
 const UI = preload("res://game/scuba/dive_style.gd")
 var progress := 0.0
+var download := -1
 var failed := false
 var homeward := false
 var factor := 1.0
@@ -36,6 +37,8 @@ func _draw() -> void:
 	if homeward:
 		heading = "Back to the island"
 		tip = "Next stop  ·  Dive Shop"
+	if download>=0:
+		tip="Downloading Scuba · %d%%" % download
 	var title_y := y - (46 if compact else 58)
 	var flag := Vector2(left,title_y - (51 if compact or narrow else 74))
 	draw_rect(Rect2(flag,Vector2(27,18)),Color("#ff5851"))

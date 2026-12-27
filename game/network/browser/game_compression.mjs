@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import {createHash} from 'node:crypto';
-import {createReadStream,createWriteStream} from 'node:fs';
+import {createReadStream,createWriteStream,existsSync} from 'node:fs';
 import {mkdir,open,realpath} from 'node:fs/promises';
 import {join,dirname,basename,resolve} from 'node:path';
 import {pipeline} from 'node:stream/promises';
@@ -10,7 +10,9 @@ import {fileURLToPath} from 'node:url';
 export async function precompress(root){
  const folder=join(root,'.gzip');
  await mkdir(folder);
- for(const name of ['index.wasm','index.pck']){
+ const files=['index.wasm','index.pck'];
+ if(existsSync(join(root,'scuba.pck')))files.push('scuba.pck');
+ for(const name of files){
   await pipeline(createReadStream(join(root,name)),createGzip({level:3}),
    createWriteStream(join(folder,name+'.gz'),{flags:'wx'}));
  }
