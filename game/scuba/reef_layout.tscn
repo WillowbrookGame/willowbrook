@@ -170,6 +170,49 @@ position = Vector3(-0.255, -2.45, -6.55)
 [node name="DiverSpawn" type="Marker3D" parent="Activities"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.25, 14.6)
 
+[node name="ScooterDocks" type="Node3D" parent="Activities"]
+
+[node name="Shallows" type="Marker3D" parent="Activities/ScooterDocks"]
+position = Vector3(2.32, -3.02, 16.7)
+
+[node name="Valley" type="Marker3D" parent="Activities/ScooterDocks"]
+position = Vector3(51, -3.3, 13.7)
+
+[node name="Bay" type="Marker3D" parent="Activities/ScooterDocks"]
+position = Vector3(51, -15.8, -34)
+
+[node name="CurrentValley" type="Node3D" parent="Activities"]
+
+[node name="Gate01" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(55, -3.3, 10)
+
+[node name="Gate02" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(72, -3.3, 10)
+
+[node name="Gate03" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(87, -5.6, 3)
+
+[node name="Gate04" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(98, -9.4, -6)
+
+[node name="Gate05" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(101, -12.7, -17)
+
+[node name="Gate06" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(99, -10, -28)
+
+[node name="Gate07" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(92, -13.5, -36)
+
+[node name="Gate08" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(81, -16.5, -38)
+
+[node name="Gate09" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(68, -13.8, -35)
+
+[node name="Gate10" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(55, -16, -38)
+
 [node name="MusicalRings" type="Node3D" parent="Activities"]
 
 [node name="Ring01" type="Marker3D" parent="Activities/MusicalRings"]
@@ -366,6 +409,22 @@ metadata/count = 3
 metadata/radius = 5.2
 metadata/scale = 2.05
 metadata/rate = 0.26
+
+[node name="ValleySchool" type="Marker3D" parent="Activities/WildlifeLanes"]
+position = Vector3(72, -6.7, -15)
+metadata/species = "ButterflyFish"
+metadata/count = 5
+metadata/radius = 5.4
+metadata/scale = 1.07
+metadata/rate = 0.37
+
+[node name="ValleyBlue" type="Marker3D" parent="Activities/WildlifeLanes"]
+position = Vector3(89, -7.3, -30)
+metadata/species = "BlueTang"
+metadata/count = 4
+metadata/radius = 4.4
+metadata/scale = 1.16
+metadata/rate = 0.47
 
 [node name="Shark" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, -10.5, -18.0)

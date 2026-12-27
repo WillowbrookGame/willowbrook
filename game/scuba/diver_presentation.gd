@@ -1,5 +1,6 @@
 extends RefCounted
 ## Shared reef diver presentation, used for the player and visual-only remote divers.
+const SCOOTER=preload("res://game/scuba/sea_scooter.gd")
 const TANK=preload("res://game/scuba/rigs/reef-twin-tank.glb")
 const REGULATOR=preload("res://game/scuba/rigs/mouth-regulator.glb")
 const HOSE=preload("res://game/scuba/dive_hose.gd")
@@ -50,6 +51,24 @@ static func fit(avatar: Node3D) -> AnimationPlayer:
 		(mesh as GeometryInstance3D).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return swim
 
+
+static func ride(avatar: Node3D, swim: AnimationPlayer, moving: bool, state: String) -> void:
+	var scooter := avatar.get_node_or_null("SeaScooter") as SCOOTER
+	if state.is_empty():
+		if scooter!=null and scooter.visible:
+			scooter.drive(false,false)
+			scooter.set_process(false)
+			scooter.hide()
+		animate(swim,moving)
+		return
+	if scooter==null:
+		scooter=SCOOTER.new()
+		avatar.add_child(scooter)
+		scooter.scale=Vector3.ONE/2.8
+		scooter.position=Vector3(0,.121,.255)
+	scooter.show()
+	scooter.drive(moving,state=="boost")
+	if swim!=null and swim.current_animation!=SWIM.RIDE: swim.play(SWIM.RIDE,.17)
 
 static func animate(swim: AnimationPlayer, moving: bool) -> void:
 	if swim == null: return

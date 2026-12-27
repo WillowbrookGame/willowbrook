@@ -8,7 +8,7 @@ Expand **Activities** to move the placement markers in the 3D viewport. Their ma
 - **MusicalRings** sets each ring's position and facing. Translate or rotate the whole marker and the hoop and its swim-through trigger follow it. Scene order defines the gold guide. Players can still pass rings in any order. Keep the opening hoop reachable by swimming straight ahead. Aim for less than 3 m of depth change between hoops so the gentle depth assist can follow the course.
 - **BubbleGeysers** uses a base marker plus a `Top` child. Keep the base on the seabed and move `Top` vertically to set the end of the lift column. Keep the 2.15 m lift radius clear of the melody route.
 - **TreasurePools** groups the candidate pickups by reef zone. Move a named candidate marker; the number chosen per zone and random selection still apply. Keep each candidate within its named zone and reachable.
-- **WildlifeLanes** sets each species' swim-lane center. Leave room around that center for the fish to circle; the name identifies the species and its Photo Book entry.
+- **WildlifeLanes** sets each species' swim-lane center. Leave room around that center for the fish to circle; the name identifies the species and its Photo Book entry. Repeat schools set the original name in `metadata/species`.
 
 Fish movement, swim controls, depth-based lighting, effects and the return trip remain runtime behavior. Before moving major landmarks, check that they do not block the swimming route or overlap a fish lane. Keep the sand surfaces aligned with the depth calculation in `reef_art.gd` unless you update and test both together.
 
@@ -21,6 +21,22 @@ godot --headless --path . --script res://game/scuba/test_scuba_guidance.gd
 godot --headless --path . --script res://game/scuba/test_scuba_departure.gd
 godot --headless --path . --script res://game/scuba/test_scuba_mouse_look.gd
 godot --headless --path . --script res://game/scuba/test_scuba_controller.gd
+```
+
+## Current Valley and underwater scooters
+
+The new water spans X +58 to +116 and Z −52 to +24. The swim boundary follows the eastern extension in [reef_bounds.gd](reef_bounds.gd). Keep the browser ping check in [reef_cargo.mjs](../network/browser/reef_cargo.mjs) in step with that outline.
+
+- **Activities/ScooterDocks** places three loaners. The launch position is 22 cm above each cradle. A straight run from the Shallows should clear Pebble's coral post. Sonar shows the closest dock.
+- **Activities/CurrentValley** sets the gates in scene order. The two end hoops face the approaches. The course uses neighboring markers to orient each gate and drive the current. Keep a clear lane under both bridges and a calm path through the inner garden.
+- **Controls** — E or controller X borrows and dismounts. W/S drives forward and reverses. A/D turns. Use Space/Shift for depth and hold Q while driving to boost. On controller use the left stick, A/RT and B. Touch uses the same sticks and depth buttons as swimming, plus Ride scooter, Boost and Dismount.
+- **Practice** — Cross from the outside at either end and follow the gold hoop. The best time lasts until the dive ends. Peers share the rider and boost appearance. Each diver has independent gates, charge and timing.
+
+Regenerate the eastern cliffs, plants and sand with the first command. Reimport the models in Godot before running the second. The drive test uses the reef's real colliders and both directions.
+
+```sh
+blender -b -P game/scuba/reef_kit/build_reef.py -- --valley-only
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_scooter.gd
 ```
 
 ## Return boat

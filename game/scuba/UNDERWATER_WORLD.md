@@ -10,6 +10,7 @@ The Dive Shop offers a boat ride, equipment and an optional lead. Once in the wa
 | Phase 2 | X ±58, Z −78 to +26 | 116 × 104 m · 4× | 30 m |
 | Phase 3 · Turtle Inlet | Phase 2 plus Turtle Inlet at X 0 to +58, Z +26 to +72 | 14,732 m² · +22% over Phase 2 | 30 m |
 | Phase 3 · Coral Kingdom | X ±58, Z −78 to +72 | 116 × 150 m · 17,400 m² | 30 m |
+| Phase 4 · Current Valley | Phase 3 plus X +58 to +116, Z −52 to +24 | 21,808 m² · +25% over Phase 3 | 30 m |
 | Outer ocean target (main reef) | X ±116, Z −182 to +26 | 232 × 208 m · 16× | 60 m |
 
 Turtle Inlet adds a 58 × 46 m shelf behind the boat. Anyone can visit the kelp beds, swim through the two arches or watch the jellyfish and shark without starting a rescue. Coral Kingdom fills the western half with a second 58 × 46 m shelf. The new 2,668 m² adds about 18% to the area available after Turtle Inlet. Enter from the shallows or cross between the two regions at Z +42.
@@ -71,7 +72,9 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 
 ## 4 · Open the eastern routes
 
-- Start with a loaner scooter, a gentle current and a reversible course through Current Valley. Teach boost and turning. Offer racing at a buoy with optional times and friends. Spectators keep swimming freely.
+- **Playable now** — Swim east from Sunbeam Shallows or Shipwreck Bay. Current Valley adds 4,408 m², two rock bridges, a sheltered garden and a moving lane. Borrow a scooter to the right of the dive start or beside either end of the course. Everyone in the room can borrow one.
+- **Practice** — Ride into either gold end hoop, then follow the gold gates. All ten count in order. Steering toward the next gate helps with depth. The boost cell recharges between bursts and at each gate. Dismount anywhere to end the run and resume swimming. Times and the best run are for this dive only.
+- **Next** — Add a race buoy for optional group starts, shared times and finishes. Keep free swimming and photography available during races.
 - Build Shark Canyon around the patrol, cover and bubble decoys introduced at the mailboat. Add dolphin calls and new routes. The slower channel stays open to divers without equipment.
 - Test a racer, a photographer and a rescuer together. Check checkpoint order, stopping mid-race and the fastest possible crossing on the slowest available device.
 

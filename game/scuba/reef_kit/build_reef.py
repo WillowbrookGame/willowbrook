@@ -68,6 +68,8 @@ class Mesh:
         self.face([p+i for i in range(n-1,-1,-1)],c)
         self.face([p+n+i for i in range(n)],c)
     def export(self,name):
+        if '--valley-only' in sys.argv and name not in ('reef-sand','reef-bay','reef-shoals'):
+            return
         if '--kingdom-only' in sys.argv and not name.startswith(('reef-sanctuary','reef-kingdom')):
             return
         if '--sanctuary-only' in sys.argv and not name.startswith('reef-sanctuary'):
@@ -113,9 +115,10 @@ def mix(a,b,t):
     return ''.join(f'{round(int(a[i:i+2],16)*(1-t)+int(b[i:i+2],16)*t):02x}' for i in (0,2,4))
 
 sand=Mesh()
-xs=range(-64,65,2)
+xs=range(-64,129,2)
 zs=range(-84,35,2)
 offshore=random.Random(418)
+valley=random.Random(931)
 for j,z in enumerate(zs):
     for x in xs:
         sand.vertex((x,floor(z)-.055,z))
@@ -130,7 +133,7 @@ for j,z in enumerate(zs[:-1]):
         shelf=mix('baa47e','789595',t)
         f=max(0,min(1,(dist-2.7)/10))*.60
         c=mix(channel,shelf,f)
-        rng=R if -36<=x<36 and z>=-34 else offshore
+        rng=R if -36<=x<36 and z>=-34 else (offshore if x<64 else valley)
         c=mix(c,'556c90',min(.58,max(0,(-30-zz)/55)))
         c=mix(c,'dce6c0' if rng.random()<.65 else '8e9587',rng.uniform(0,.1))
         sand.face([a,a+len(xs),a+len(xs)+1,a+1],c)
@@ -527,7 +530,8 @@ gems.export('reef-crystals')
 # Perimeter cliffs, outer gardens and a sheltered path west of the bay current.
 for side in [-1,1]:
     for z in range(-78,30,7):
-        terrace(bay,61*side,floor(z)-3,z,5.8,6.8,min(R.uniform(7,16),-floor(z)+1.8),crag,7)
+        rim=120 if side==1 and -52<=z<=24 else 61*side
+        terrace(bay,rim,floor(z)-3,z,5.8,6.8,min(R.uniform(7,16),-floor(z)+1.8),crag,7)
 for x in range(-57,58,8):
     terrace(bay,x,-32,-81,7.6,5.5,R.uniform(9,18),dark,8)
 beds=[(-6,-42,4),(-6,-50,7),(-3,-57,3),(22,-42,7),(25,-54,5),
@@ -549,6 +553,54 @@ for i,(x,z,h) in enumerate(beds):
         for k in range(4):
             sponge(plants,x+j*k*.42,y+h-.12,z+.88,.85+k*.19,pal[0],pal[2])
     coral(plants,x,y+h-.18,z,2.5,yellow if i%2 else pink)
+# Current Valley. Keep the canyon run and the inside bypass clear. Isolate
+# the new seed so the rest of the reef, including shell sites, stays fixed.
+previous=R
+R=valley
+for x in range(61,121,7):
+    for z in (-55,27):
+        terrace(bay,x,floor(z)-3,z,7,6,min(-floor(z)+2.1,R.uniform(12,21)),crag,8)
+
+def pinnacle(x,z,rise,width,pal):
+    base=floor(z)
+    top=min(-2.6,base+rise)
+    terrace(bay,x,base-2.5,z,width,width*.87,top-base+2.5,dark if z<-8 else stone,8)
+    # Shelves of brightly rimmed table coral grow along the faces.
+    for j in range(5):
+        a=2.4*j+x
+        t=.38+j*.12
+        w=width*(1.08-.42*t)
+        r=min(width*.53,1.8)*R.uniform(.6,1.1)
+        plants.column(x+w*math.cos(a),base+(top-base)*t,z+.86*w*math.sin(a),
+            [(0,.25*r,.22*r,0,0),(.32,r,.8*r,0,0),(.43,r,.8*r,0,0),(.49,.86*r,.68*r,0,0)],
+            [pal[1],pal[0],pal[2],pal[0]],n=9,irregular=.11)
+    fan(plants,x,top-.18,z,min(-top-.4,3.7),R.uniform(-1.4,1.4),pal)
+    for j in (-1,1):
+        sponge(plants,x+j*.66,top-.1,z+.72,1.1,pal[0],pal[2])
+        kelp(plants,x+width*j,base-.1,z,min(-base-1,rise*.8))
+
+# Long spurs separate the calm inner garden from the moving water.
+for i,(x,z,h,w) in enumerate([
+        (60,19,2,4),(70,21,3,5),(81,15,3,4),(90,11,3,4),(101,6,6,4),
+        (111,-4,9,4),(114,-27,14,5),(107,-40,11,5),(94,-46,10,5),
+        (81,-49,17,6),(68,-46,10,5),(59,-19,9,4),(70,-2,6,4),(81,-7,9,4),
+        (89,-14,12,4),(90,-23,9,4),(79,-27,13,4),(63,-27,6,4),
+        (73,-16,3,2.8),(83,-20,4,2),(106,16,2,4),(113,12,3,4)]):
+    pinnacle(x,z,h,w,[pink,yellow,cool,berry][i%4])
+# Two natural bridges. Each has real collision and room below for a chase camera.
+for x,z,cap,ax,az in [(101,-17,-5,1,0),(81,-38,-10,0,1)]:
+    for sign in (-1,1):
+        px=x+ax*8.7*sign; pz=z+az*8.7*sign
+        pinnacle(px,pz,cap-floor(pz),3.7,cool if sign>0 else pink)
+    def bridge(t):
+        return (x+ax*t,cap+1.9-.04*t*t,z+az*t)
+    for j in range(-9,9,3):
+        bay.stem(bridge(j),bridge(j+3),1.35+abs(j)*.09,1.35+abs(j+3)*.09,crag[(j//3)%4],8)
+    for j in (-6,-2,3,6):
+        px,py,pz=bridge(j)
+        coral(plants,px,py+1.1,pz,1.6,yellow if j<0 else pink)
+
+R=previous
 bay.export('reef-bay')
 
 # Scattered sealed envelopes mark a safe route down to the mail boat.

@@ -448,6 +448,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		if SKATE_PRESENCE.valid(board): skate = board
 	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
 	row.erase("appearance")
+	if candidate=="reef" and details.get("seaScooter") in ["ride","boost"]:
+		row.appearance={"seaScooter":details.seaScooter}
 	if candidate in ["town", "rapids", "snowbell", "balloon_climb", SKYHILL.ZONE]:
 		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
 		if AVATAR_CATALOG.WARDROBE.valid(details.get("style")):
@@ -693,6 +695,8 @@ func _process(delta: float) -> void:
 		if admitted and is_instance_valid(_player) and _player.is_inside_tree() and _network_zone(zone):
 			var sample := _presence_sample()
 			var details := sample if zone == SKYHILL.ZONE or sample.has("glide") else _presence_skate()
+			if zone=="reef" and sample.has("seaScooter"):
+				details={"seaScooter":sample.seaScooter}
 			if zone in ["town","rapids","snowbell","balloon_climb"] and not sample.has("glide"):
 				var model := _player.get_node_or_null("ArenaAvatar")
 				if model != null:
@@ -735,7 +739,11 @@ func _presence_sample() -> Dictionary:
 		if not flight_sample.is_empty():
 			return flight_sample
 	var motion := _presence_motion()
-	return {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
+	var sample := {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
+	if zone=="reef" and is_instance_valid(_bound) and _bound.has_method("network_scooter"):
+		var state: String=_bound.network_scooter()
+		if not state.is_empty(): sample.seaScooter=state
+	return sample
 
 
 func _presence_motion() -> Vector2:
@@ -824,7 +832,7 @@ func _draw_ghosts(delta: float) -> void:
 			ghost.global_position = ghost.global_position.lerp(row.position, 1.0 - exp(-18.0 * delta))
 		ghost.rotation.y = lerp_angle(ghost.rotation.y, row.yaw, 1.0 - exp(-18.0 * delta))
 		if zone == "reef":
-			DIVER_VIEW.animate(_ghosts[id].animation, bool(row.moving))
+			DIVER_VIEW.ride(_ghosts[id].model, _ghosts[id].animation, bool(row.moving), row.get("seaScooter",""))
 			continue
 		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("draw_woods_peer"):
 			_bound.draw_woods_peer(_ghosts[id],row.get("woodsPaddle",false))

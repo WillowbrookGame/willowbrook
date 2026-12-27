@@ -156,6 +156,8 @@ func _send_pose() -> void:
 	var pos: Vector3 = sample.position
 	var packet := {"type":"move","zone":zone if public_zone else "private","x":pos.x,"y":pos.y,"z":pos.z,
 		"yaw":wrapf(sample.yaw,-PI,PI),"moving":sample.moving,"grounded":sample.grounded}
+	if public_zone and zone=="reef" and sample.has("seaScooter"):
+		packet.seaScooter=sample.seaScooter
 	if public_zone and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("woods_yaw"):
 		packet.yaw=wrapf(_bound.woods_yaw(),-PI,PI)
 	if public_zone and zone in ["town", SKYHILL.ZONE]:
@@ -357,7 +359,7 @@ func _on_web_message(m: Dictionary) -> void:
 				var car: Dictionary = car_seats.get(car_id,{})
 				if seat_role not in ["driver","passenger"] or car.get(seat_role)!=row.id:
 					car_id=""
-				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"jetpack":row.get("jetpack",""),"dive":row.get("dive",""),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"seaScooter":row.get("seaScooter",""),"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"jetpack":row.get("jetpack",""),"dive":row.get("dive",""),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
 		"campError":
 			if admitted and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("camp_notice"):

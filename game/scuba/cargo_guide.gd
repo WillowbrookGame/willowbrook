@@ -23,6 +23,10 @@ func _draw() -> void:
 	var ping: Dictionary = cargo.state.get("ping",{})
 	if not ping.is_empty() and ping.id != cargo.state.viewer and not cue.get("postcard",false):
 		_draw_cue({"label":"Friend", "point":Vector3(ping.x,ping.y,ping.z)},true)
+	if reef.valley.riding:
+		var gate: Dictionary=reef.valley.bearing()
+		if not gate.is_empty(): _draw_cue(gate,false)
+		return
 	if reef.rescue.button.visible and not reef.rescue._escorting() and not cargo.towing: return
 	if cue.is_empty(): cue = reef.kingdom.bearing()
 	if cue.is_empty(): cue = reef.rescue.bearing()

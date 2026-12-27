@@ -46,6 +46,13 @@ func _layout_and_schema() -> void:
 	var pose := {"id":2,"alias":"Diver","zone":"reef","x":20,"y":-28.4,"z":-61,"yaw":1,"moving":true,"grounded":false}
 	var packet := {"type":"world","zone":"reef","players":[pose],"presence":[{"alias":"Diver","place":"At the reef"}]}
 	_check(not SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Full Reef world packet accepts a deep pose")
+	pose.seaScooter="boost"
+	pose.x=109
+	pose.z=0
+	_check(not SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Boosting in Current Valley")
+	pose.seaScooter="impossible"
+	_check(SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Unknown scooter state rejected")
+	pose.erase("seaScooter")
 	pose.y=-31
 	_check(SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Below seabed rejected")
 	packet.zone="town"
@@ -122,6 +129,11 @@ func _lan(args: PackedStringArray) -> void:
 		_check(reef.rescue.working and reef.rescue.step==0,"Host starts calming Pebble while connected")
 		reef.diver.position = before
 		_check(treasure.found and unpassed.passed and PHOTOS.load_discovered(reef._profile).has("shark"),"Host can complete local activities while connected")
+		_check(await _until(func():
+			if session._ghosts.is_empty(): return false
+			var remote: Dictionary=session._ghosts.values()[0]
+			return remote.node.position.x>70 and remote.animation.current_animation==SWIM.RIDE and remote.model.has_node("SeaScooter")
+		),"Host sees the guest riding through Current Valley")
 		_check(await _until(func(): return _remote_moving(),7.0),"Vertical-only guest swim animates; last rows %s" % str(session.rows))
 		_check(await _until(func(): return reef.rescue.inlet.shielded(Vector3(24,-3,42),reef.diver.position)),"A second diver can shield Pebble from upstream")
 		_check(await _until(func(): return reef.rescue.inlet.lure==0),"Friend activates the distraction in Shark Pass")
@@ -146,6 +158,12 @@ func _lan(args: PackedStringArray) -> void:
 		await create_timer(.7).timeout
 		_check(reef.rescue.step==0,"A friend's rescue stays independent")
 		_check(reef.treasures.found_count==initial_treasures and reef.rings.passed_count==initial_rings and PHOTOS.load_discovered(reef._profile).is_empty(),"Host's discoveries do not change the guest's collection")
+		reef.diver.position=reef.valley.docks[0].global_position
+		reef.valley.interact()
+		_check(reef.valley.riding,"Borrow while the host dives")
+		reef.diver.position=Vector3(83,-7,-20)
+		await create_timer(.85).timeout
+		reef.valley.interact()
 		reef.diver.position=Vector3(23,-13,-21)
 		reef.rise.button_down.emit()
 		await create_timer(1.5).timeout

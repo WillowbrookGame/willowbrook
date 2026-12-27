@@ -89,7 +89,7 @@ func _ready() -> void:
 		var size := float(marker.get_meta("scale"))
 		var rate := float(marker.get_meta("rate"))
 		if marker.has_meta("count"):
-			_school(String(marker.name), origin, int(marker.get_meta("count")), radius, size, rate)
+			_school(String(marker.get_meta("species",marker.name)), origin, int(marker.get_meta("count")), radius, size, rate)
 		else:
 			_visitor(String(marker.name), origin, radius, size, rate, float(marker.get_meta("phase")))
 	update_depth_mood(-3.0)
@@ -132,6 +132,7 @@ func floor_at(at: Vector3) -> float:
 	return -6.4 - clampf(8.0-at.z,0.0,22.0)*.5 - clampf(-30.0-at.z,0.0,30.0)*.42
 
 func landmark(at: Vector3) -> String:
+	if at.x>52 and at.z>=-52 and at.z<=24: return "Current Valley"
 	if at.z>24 and at.x<0:
 		if at.x< -32 and at.z<38: return "Hermit Hollow"
 		if at.x< -37 and at.z>=43: return "Crown Garden"
@@ -145,7 +146,8 @@ func landmark(at: Vector3) -> String:
 	if at.z < -26.0:
 		if at.x < -12.0 and at.x > -43.0 and at.z > -68.0: return "Crystal Caverns"
 		return "Shipwreck Bay"
-	if absf(at.x) > 29.0: return "Coral Kingdom"
+	if at.x < -29: return "Coral Kingdom"
+	if at.x > 29: return "Valley Approach"
 	if at.z>=7.0:return "Sunbeam Shallows"
 	if at.z>=-5.5:return "Fan Garden"
 	if at.z>=-13.5:return "Coral Gate"

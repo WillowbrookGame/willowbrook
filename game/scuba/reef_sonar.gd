@@ -42,6 +42,10 @@ func _draw() -> void:
 		if home.y > from.y+1.5: name += " ↑"
 		elif home.y < from.y-1.5: name += " ↓"
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
+	if reef.valley.riding: return
+	var dock: Node3D=reef.valley.nearest_dock()
+	if from.distance_to(dock.global_position)>4:
+		tags.append(_mark(dock.global_position,"Scooter",UI.GOLD,area,tags))
 	var photo: Dictionary = reef.finder.bearing()
 	if not photo.is_empty() and reef.finder.subject.is_empty():
 		var label: String = photo.label

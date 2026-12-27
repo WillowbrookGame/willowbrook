@@ -182,6 +182,7 @@ static func _pose(v: Variant) -> bool:
 	if v.has("dive"):
 		if v.zone!="town" or v.get("grounded")!=false or v.dive not in ["fall","chute"] or v.has("vehicleSeat") or v.has("jetpack") or v.has("glide") or v.has("skate") or v.get("rest","")!="": return false
 		if not (_num(v.get("x"),-40,40) and _num(v.get("z"),0,48) and _num(v.get("y"),0,901 if v.dive=="fall" else 120)): return false
+	if v.has("seaScooter") and (v.zone!="reef" or v.seaScooter not in ["ride","boost"]): return false
 	if v.has("jetpack"):
 		if v.zone != "town" or v.has("glide") or v.has("vehicleSeat") or v.has("skate") or v.get("rest","") != "":
 			return false
@@ -443,8 +444,9 @@ static func _reef_cargo(v: Variant) -> bool:
 	var rules: Dictionary = CARGO_RULES.data
 	var ping: Variant = v.get("ping")
 	if not ping is Dictionary: return false
-	if not ping.is_empty() and not (_whole(ping.get("id"),1,2147483647) and _num(ping.get("x"),-58,58) \
-			and _num(ping.get("y"),-30,1) and _num(ping.get("z"),-78,72)): return false
+	if not ping.is_empty() and not (_whole(ping.get("id"),1,2147483647) and _num(ping.get("x"),-58,116) \
+			and _num(ping.get("y"),-30,1) and _num(ping.get("z"),-78,72) \
+			and preload("res://game/scuba/reef_bounds.gd").inside(Vector3(ping.x,ping.y,ping.z))): return false
 	var stage: int = (int(v.round)-1)%rules.hauls.size()
 	if stage==2 and v.mode!="delivered":
 		if not _reef_guard(v.get("guard"),rules.shark): return false

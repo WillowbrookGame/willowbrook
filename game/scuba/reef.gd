@@ -27,8 +27,10 @@ const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
-const EXTENT:=Vector2(58,78)
-const INLET_Z:=72.0
+var valley := preload("res://game/scuba/current_valley.gd").new()
+const BOUNDS:=preload("res://game/scuba/reef_bounds.gd")
+const EXTENT:=BOUNDS.EXTENT
+const INLET_Z:=BOUNDS.INLET_Z
 const TOP:=-.35
 const SPEED:=5.6
 var diver: CharacterBody3D
@@ -180,6 +182,9 @@ func network_presence_motion() -> Vector2:
 	return Vector2(avatar.global_rotation.y, diver.velocity.length_squared())
 
 
+func network_scooter() -> String:
+	return valley.state()
+
 func _button(title: String) -> Button:
 	var b := DIVE_BUTTON.new()
 	b.text=title
@@ -254,6 +259,7 @@ func _build_hud() -> void:
 	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_flash.hide()
 	hud.add_child(_flash)
+	valley.setup(self,$ReefArt/ReefLayout/Activities)
 	photo_book=PHOTO_BOOK.new()
 	hud.add_child(photo_book)
 	photo_book.closed.connect(close_photo_book)
@@ -317,6 +323,7 @@ func _layout(force_touch := false) -> void:
 	else:
 		back.fit(Rect2(12,area.y-60,117,44),s)
 	var base := area.y - (maxf(110.0,-look_stick.offset_top/s + 9) if touch_ui else 16.0)
+	valley.layout(s,row,touch_ui,base,area)
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
 	rescue.layout(s,area,touch_ui)
@@ -334,6 +341,9 @@ func _layout(force_touch := false) -> void:
 			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    Esc  Cursor\nR  Sonar    F  Photo    B  Book    Q  Cargo"
 		elif slim:
 			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    R  Sonar    F  Photo    B  Book"
+	if valley.riding:
+		hint.text = "LS  Drive / steer    RS  Aim    A/RT  Up/down    Hold B  Boost    X  Dismount" if _pad_hint else "W/S  Drive    A/D  Turn    Space/Shift  Up/down    Hold Q  Boost    E  Dismount"
+		if slim: hint.text=hint.text.replace("    Hold","\nHold")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label_style(hint, 14, s)
 	hint.visible = not touch_ui and (not slim or area.y >= 480)
@@ -364,6 +374,7 @@ func _on_focus_lost() -> void:
 func _controller_changed(id: int, connected: bool) -> void:
 	if not connected and id == _pad.device:
 		_pad_rise = false
+		valley.held=false
 		_pad.detach_device(id)
 		_set_pad_hint(false)
 	_pad.follow_connected()
@@ -562,6 +573,7 @@ func _toggle_mouse_look() -> void:
 
 
 func _reset_input() -> void:
+	valley.held=false
 	_touch.reset()
 	_vertical_touches.clear()
 	_rise_held=false
@@ -585,6 +597,9 @@ func _route_pad(event: InputEvent) -> void:
 		_set_pad_hint(true)
 	get_viewport().set_input_as_handled()
 	if event is InputEventJoypadButton:
+		if event.button_index == JOY_BUTTON_B and valley.riding:
+			valley.held=event.pressed
+			return
 		if event.button_index == JOY_BUTTON_A and not event.pressed:
 			_pad_rise = false
 		if event.pressed:
@@ -596,7 +611,8 @@ func _route_pad(event: InputEvent) -> void:
 	match action:
 		"jump": _pad_rise = true
 		"interact":
-			if boarding.in_reach(): boarding.offer()
+			if valley.can_act(): valley.interact()
+			elif boarding.in_reach(): boarding.offer()
 			elif cargo.encounter.nearby(): cargo.encounter.distract()
 			elif rescue.can_act(): rescue.interact()
 			elif kingdom.can_act(): kingdom.interact()
@@ -633,13 +649,18 @@ func _input(event: InputEvent) -> void:
 			_look(event.screen_relative, .003)
 			get_viewport().set_input_as_handled()
 			return
+	if valley.riding and event is InputEventKey and (event.physical_keycode==KEY_Q or event.keycode==KEY_Q):
+		if not event.echo: valley.held=event.pressed
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		if (not event.pressed or event.canceled) and _vertical_touches.has(event.index):
 			_vertical_touches.erase(event.index)
 			get_viewport().set_input_as_handled()
 			return
 		if event.pressed:
-			if rise.get_global_rect().has_point(event.position):_vertical_touches[event.index]=1
+			if valley.boost.visible and valley.boost.get_global_rect().has_point(event.position):_vertical_touches[event.index]=2
+			elif rise.get_global_rect().has_point(event.position):_vertical_touches[event.index]=1
 			elif sink.get_global_rect().has_point(event.position):_vertical_touches[event.index]=-1
 			if _vertical_touches.has(event.index):
 				get_viewport().set_input_as_handled()
@@ -669,7 +690,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.keycode==KEY_ESCAPE:_reset_input()
 		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
-			if boarding.in_reach():
+			if valley.can_act():
+				valley.interact()
+				get_viewport().set_input_as_handled()
+			elif boarding.in_reach():
 				boarding.offer()
 				get_viewport().set_input_as_handled()
 			elif cargo.encounter.nearby():
@@ -685,7 +709,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_mouse_look()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_Q or event.keycode==KEY_Q:
-			cargo.interact()
+			if not valley.riding: cargo.interact()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_P or event.keycode==KEY_P:
 			cargo.ping()
@@ -742,6 +766,7 @@ func _physics_process(delta: float) -> void:
 	rescue.update(delta,blocked)
 	kingdom.update(delta,blocked)
 	wildlife.update(delta,blocked)
+	valley.update(delta,blocked)
 	if blocked:
 		finder.update(delta,true)
 		return
@@ -771,6 +796,7 @@ func _physics_process(delta: float) -> void:
 		depth.reset_size()
 	var counts := Vector2i(treasures.found_count, rings.passed_count)
 	var goal := finder.goal() if sonar.enabled or counts==Vector2i.ZERO else ""
+	if valley.riding: goal=valley.status()
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
 		_previous_goal = goal
@@ -820,12 +846,14 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	var target := (Basis(Vector3.UP,_yaw)*local + Vector3.UP*vertical*.72).limit_length()*SPEED
 	# Help with depth only while steering through the highlighted hoop.
 	# A manual rise/dive or a vent always wins, even with a partial stick tilt.
-	if cargo.towing:
+	if valley.riding:
+		target=valley.steer(axis,vertical,dt)
+	elif cargo.towing:
 		target = cargo.tow_velocity(target,vertical,lift)
 		lift = 0.0
 	elif is_zero_approx(vertical) and is_zero_approx(lift) and rings.lead != null:
 		target = _trim_depth(target, rings.lead)
-	if not cargo.towing:
+	if not cargo.towing and not valley.riding:
 		target = rescue.velocity(diver.position,target,vertical)
 		target = wildlife.pace(target)
 		if kingdom.school.active and not kingdom.school.startled and not kingdom.school.split and not kingdom.school.settling:
@@ -834,17 +862,23 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 			var toward := offset.normalized()
 			var pace := clampf(3.82+(offset.length()-3.55)*1.25,2.5,SPEED)
 			target -= toward*maxf(target.dot(toward)-pace,0.0)
-	if swim_player!=null:
-		DIVER_VIEW.animate(swim_player,target.length_squared()>.15)
+	var before := diver.position
+	DIVER_VIEW.ride(avatar,swim_player,target.length_squared()>.15,valley.state())
 	target.y+=lift
-	diver.velocity=diver.velocity.move_toward(target,(18.0 if target.length_squared()>.03 else 26.0)*dt)
+	target+=valley.flow(before)
+	var accel := 18.0 if target.length_squared()>.03 else 26.0
+	diver.velocity=diver.velocity.move_toward(target,(49.0 if valley.riding else accel)*dt)
 	diver.move_and_slide()
-	var at:=diver.position
+	var at:=BOUNDS.limit(before,diver.position)
 	var floor_y:float=art.floor_at(at)
 	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=floor_y+.9 and diver.velocity.y<0.0):
 		diver.velocity.y=0.0
-	diver.position=Vector3(clampf(at.x,-EXTENT.x,EXTENT.x),clampf(at.y,floor_y+.9,TOP),clampf(at.z,-EXTENT.y,INLET_Z))
-	if Vector2(target.x,target.z).length_squared()>.04:
+	diver.position=Vector3(at.x,clampf(at.y,floor_y+.9,TOP),at.z)
+	valley.advance(before,diver.position)
+	avatar.rotation.z=lerpf(avatar.rotation.z,valley.turn*.22,minf(1,dt*6))
+	if valley.riding:
+		avatar.rotation.y=_yaw+PI
+	elif Vector2(target.x,target.z).length_squared()>.04:
 		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(target.x,target.z),minf(1.0,dt*11.0))
 	avatar.rotation.x=lerpf(avatar.rotation.x,-clampf(diver.velocity.y*.12,-.32,.32),minf(1.0,dt*8.0))
 
@@ -880,7 +914,8 @@ func _update_camera(dt: float) -> void:
 	var pitch := lerpf(minf(1.12,-_pitch+.64*cargo.net_focus),-1.46,circle)
 	pitch = lerpf(pitch,minf(pitch,-.54),kingdom.wide)
 	var arm := Basis(Vector3.UP,_yaw+rescue.view_yaw+kingdom.view_yaw)*Basis(Vector3.RIGHT,pitch)*Vector3.BACK
-	camera.fov = 66+circle*(26+11*narrow)+wide*4
+	var rush := smoothstep(SPEED,valley.BOOST,absf(valley.throttle))
+	camera.fov = 66+circle*(26+11*narrow)+wide*4+8*rush
 	var destination := pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
 	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
 	var submerged := clampf(destination.y,art.floor_at(destination)+.38,-.18)

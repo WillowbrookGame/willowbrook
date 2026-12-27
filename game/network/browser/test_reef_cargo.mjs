@@ -43,7 +43,7 @@ async function diver(alias) {
  });
  await once(ws,'open');
  const send=m=>ws.send(JSON.stringify(m));
- const pose=(x=5,y=-16.25,z=-16.65,zone='reef')=>send({type:'move',zone,x,y,z,yaw:0,moving:false,grounded:false});
+ const pose=(x=5,y=-16.25,z=-16.65,zone='reef',seaScooter)=>send({type:'move',zone,x,y,z,yaw:0,moving:!!seaScooter,grounded:false,seaScooter});
  async function until(check) {
   for(let i=0;i<320;i++){
    if(last && check(last.reefCargo,last))return last.reefCargo;
@@ -59,6 +59,12 @@ async function diver(alias) {
 }
 try {
  const a=await diver('Diver'), b=await diver('Buddy');
+ a.pose(101,-13,-18,'reef','boost');
+ await b.until((c,m)=>m.players.some(p=>p.id===a.id&&p.x===101&&p.seaScooter==='boost'));
+ a.action('ping');
+ await b.until(c=>c?.ping.id===a.id&&c.ping.x===101);
+ a.pose();
+ await b.until((c,m)=>m.players.some(p=>p.id===a.id&&p.x===5&&!('seaScooter' in p)));
  a.action('attach');
  await b.until(c=>c?.lead===a.id);
  b.action('help');

@@ -81,7 +81,7 @@ func layout(s: float, area: Vector2, touch: bool) -> void:
 	award.fit(s,area)
 
 func _available() -> bool:
-	return reef.swim_controls_active() and not reef.cargo.towing and not reef.rescue.near_rescue() and (reef._profile!=null if _account==null else _account.admitted)
+	return reef.swim_controls_active() and not reef.valley.riding and not reef.cargo.towing and not reef.rescue.near_rescue() and (reef._profile!=null if _account==null else _account.admitted)
 
 func busy() -> bool:
 	return school.active or _pending>=0 or _retry>=0

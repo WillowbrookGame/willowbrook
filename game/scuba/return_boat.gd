@@ -78,7 +78,7 @@ func in_reach() -> bool:
 	return offset.z <= .38 and offset.y >= -1.5 and Vector2(offset.x,offset.z).length() <= REACH
 
 func update_prompt() -> void:
-	board.visible = reef.swim_controls_active() and in_reach()
+	board.visible = reef.swim_controls_active() and not reef.valley.riding and in_reach()
 
 func offer() -> void:
 	if not reef.swim_controls_active() or not in_reach(): return

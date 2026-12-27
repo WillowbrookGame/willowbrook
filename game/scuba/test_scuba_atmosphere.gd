@@ -56,8 +56,8 @@ func _run() -> void:
 	var deep_sun: float = reef.art._sun.light_energy
 	if not _require(deep_bg.g < shallow_bg.g - 0.15 and deep_fog.g < shallow_fog.g - 0.15 and deep_amb < shallow_amb and deep_sun < shallow_sun, "Deep water mood should darken/shift deeper blue"):
 		return
-	# Deep-water visitors cruise without altering the 24 reef school fish contract.
-	if not _require(reef.art._fish.size() == 24, "Reef school fish count should remain 24, got %d" % reef.art._fish.size()):
+	# The original 24 plus the two Current Valley schools.
+	if not _require(reef.art._fish.size() == 33, "Expected 33 reef school fish, got %d" % reef.art._fish.size()):
 		return
 	if not _require(reef.art._visitors.size() == 2, "Reef should have 2 deep-water visitors"):
 		return
