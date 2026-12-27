@@ -689,7 +689,7 @@ func _on_web_message(message: Dictionary) -> void:
 				_flight_sync.clear()
 			reef_survey.clear()
 			_skate_account_id = int(message.id)
-			activities.begin(_skate_account_id,message.progress.get("activitySaves"))
+			activities.begin(_skate_account_id,message.progress.get("activitySaves"),message.get("climbStart"))
 			air_mail_courses = 0
 			reef_race = {}
 			coral_prizes = {}

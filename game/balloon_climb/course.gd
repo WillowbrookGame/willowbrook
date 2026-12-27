@@ -109,6 +109,10 @@ static func stage(i: int) -> int:
 	var n := leg(i)
 	return n if n<3 else 3+(n-3)/4
 
+# The three tutorial stages have one flag each. Later regions have four.
+static func stage_start(n: int) -> int:
+	return n if n<3 else n-(n-3)%4
+
 static func altitude(height: float) -> String:
 	var h := clampf(height,0,HEIGHT)
 	var idx := h/12 if h<36 else 3+(h-36)/72

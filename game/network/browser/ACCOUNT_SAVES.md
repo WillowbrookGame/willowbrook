@@ -12,13 +12,15 @@ After the server confirms the save, the player can sign in on another device. A 
 
 | Activity | Account data |
 | --- | --- |
-| Balloon Climb | Highest unlocked checkpoint |
+| Balloon Climb | Last named stage for automatic return, plus the highest unlocked flag for manual selection |
 | Backpack | Collected samples and equipped item. Gear ownership comes from the store. |
 | Snowbell | Garage parts, badges, best laps, cups, medals, difficulty, auto gas and audio settings |
 | Wildwater | Outfit, checked against unlocked parts. The river server owns rescue progress and rewards. |
 | Skate park | Parts, board, lesson, tricks, certificate and permit |
 | Skyhill and Jetpack Academy | Lessons passed and licenses earned. The store checks confirmed licenses at checkout. |
 | Scuba | Reef photos, active photo mission, framed subjects, aquarium fish and relics, Pebble checkpoints, rescued animals, shell pouch, prize case and Stars |
+
+Balloon Climb saves both values in one account write. The optional `climbStart` field is the zero-based index of the stage’s first flag. It travels in the player's private welcome message and can move backward on a replay. The numeric `activitySaves.climb` value only increases. Existing checkpoints without a stage use the entrance for their highest unlocked flag. The first three stages begin at indices 0, 1 and 2. The remaining stages start at 3, 7, 11 and every fourth flag through 47. The final stage starts at Orbital Dock, before the summit.
 
 The live cargo tow, current race and other round state stay with the current game. Native play still uses local saves.
 

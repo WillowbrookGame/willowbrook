@@ -209,15 +209,18 @@ try{
  // Old account-scoped data is imported once. A second device cannot replace
  // the player's current choices with the device's older copy.
  let serial=0;
- const activity=async (section,value,operation='update')=>{
+ const activity=async (section,value,operation='update',climbStart=undefined)=>{
   const requestId='activity_'+(++serial);
-  a.send({type:'progress',action:'activitySave',operation,section,value,requestId});
+  a.send({type:'progress',action:'activitySave',operation,section,value,requestId,climbStart});
   return a.take(m=>m.type==='progress'&&m.action==='activitySave'&&m.requestId===requestId);
  };
  assert.deepEqual(aw.progress.activitySaves,{});
  assert.equal((await activity('climb',9,'import')).ok,true);
  assert.equal((await activity('climb',17)).activitySaves.climb,17);
  assert.equal((await activity('climb',5)).activitySaves.climb,17);
+ assert.equal((await activity('climb',17,'update',15)).ok,true);
+ assert.equal((await activity('climb',17,'update',7)).ok,true);
+ assert.equal((await activity('climb',17,'update',19)).ok,false);
  assert.equal((await activity('climb',51)).ok,false);
  assert.equal((await activity('stars',200)).ok,false);
  const bag={collected:['field_notebook','garden_seeds'],selected:'field_notebook'};
@@ -279,6 +282,7 @@ try{
  assert.equal(loaded.progress.stars,23);
  assert.deepEqual(loaded.progress.reefSurvey,{done:1,shots:-1});
  assert.deepEqual(loaded.progress.activitySaves,expected,'Server restart retains activity progress');
+ assert.equal(loaded.climbStart,7,'Server restart remembers the replay stage separately');
  assert.deepEqual(loaded.progress.coralPrizes.wins,[1,2,1,1]);
  assert.equal(loaded.progress.coralPrizes.bag,2);
  assert.equal(loaded.progress.coralRescues,15,'All four rescues persist');
@@ -295,6 +299,7 @@ try{
  const [,fresh]=await login(seeds[0]);
  assert.equal(fresh.progress.stars,23);
  assert.deepEqual(fresh.progress.activitySaves,expected);
+ assert.equal(fresh.climbStart,7,'A fresh sign-in returns to the same stage');
  assert.deepEqual(fresh.progress.reefPhotos,['humpback','clownfish']);
  assert.equal(fresh.progress.turtleStep,5);
  assert.deepEqual(fresh.progress.coralPrizes.wins,[1,2,1,1]);
@@ -302,6 +307,7 @@ try{
  const [jobsPlayer,unchanged]=await login(seeds[1]);
  assert.equal(unchanged.progress.stars,0);
  assert.deepEqual(unchanged.progress.activitySaves,{});
+ assert.equal(unchanged.climbStart,undefined,'Another account starts at the launch deck');
  assert.deepEqual(unchanged.progress.reefPhotos,[]);
  assert.deepEqual(unchanged.progress.reefSurvey,{done:0,shots:-1});
  assert.equal(unchanged.progress.coralRescues,0,'Each diver has a separate garden');

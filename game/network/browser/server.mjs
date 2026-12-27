@@ -502,7 +502,8 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
       try{jobs.creditGarden(result.profile);}
       catch{deny('The local account store could not recover your progress.');return;}
       p.profile=result.profile;p.session=result.session;p.housePaint=m.housePaint===true&&typeof accounts.setHomePaint==='function';vehicleWorld.sync(p);p.chatAvailable=chat.available(p);p.voiceAvailable=voice.available(p);
-      send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
+      send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,
+       climbStart:p.profile.climbStart,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
       if(m.type==='resume'){paintball?.resume(p,now);void matches?.resume(p,now);}
       else{paintball?.forgetAccount(p.profile.id);matches?.forgetAccount(p.profile.id);}
       world();

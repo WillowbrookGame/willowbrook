@@ -58,24 +58,38 @@ function merge(profile,key,old,v){
 export function saveActivity(store,profile,m){
  const {section,value,operation}=m;
  const before=activitySnapshot(profile);
+ // The optional replay position is a zero-based stage entrance. Keep the
+ // original numeric unlock separate so replaying never loses a gold flag.
+ const fields=['type','action','requestId','operation','section','value'];
+ const moving=Object.hasOwn(m,'climbStart');
+ if(moving){
+  const n=m.climbStart;
+  if(section!=='climb'||operation!=='update'||!integer(value,50)||!integer(n,47)||(n>3&&(n-3)%4!==0)||n>value)
+   return {ok:false,retry:false};
+  fields.push('climbStart');
+ }
  if(!before||!sections.includes(section)||!['import','update'].includes(operation)||
-    !valid(section,value)||!keys(m,['type','action','requestId','operation','section','value']))
+    !valid(section,value)||!keys(m,fields))
   return {ok:false,retry:false};
  // An old browser may still have its original file. Never let it replace a
  // section that has already been saved on the account.
  if(operation==='import'&&Object.hasOwn(before,section))return {ok:true,retry:false};
  const next={...before,[section]:merge(profile,section,before[section],value)};
- if(equal(before,next))return {ok:true,retry:false};
+ const previousStart=profile.climbStart;
+ if(equal(before,next)&&(!moving||m.climbStart===previousStart))return {ok:true,retry:false};
  const previous=profile.activitySaves;
  profile.activitySaves=next;
+ if(moving)profile.climbStart=m.climbStart;
  try{store.save();}
  catch{
   // A backup may fail after the atomic account write was committed.
   let disk;
-  try{disk=JSON.parse(readFileSync(store.accountFile,'utf8')).profiles[profile.username]?.activitySaves;}catch{}
-  if(!equal(next,disk)){
+  try{disk=JSON.parse(readFileSync(store.accountFile,'utf8')).profiles[profile.username];}catch{}
+  if(!equal(next,disk?.activitySaves)||(moving&&disk?.climbStart!==m.climbStart)){
    if(previous===undefined)delete profile.activitySaves;
    else profile.activitySaves=previous;
+   if(previousStart===undefined)delete profile.climbStart;
+   else profile.climbStart=previousStart;
    return {ok:false,retry:true};
   }
  }

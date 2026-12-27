@@ -7,6 +7,7 @@ const GEAR := ["hang_glider","jetpack"]
 var player := 0
 var enabled := false
 var confirmed := {}
+var _climb_start := -1
 var pending := {}
 var failed := {}
 
@@ -14,15 +15,17 @@ func reset() -> void:
 	player = 0
 	enabled = false
 	confirmed.clear()
+	_climb_start = -1
 	pending.clear()
 	failed.clear()
 
-func begin(id: int, data: Variant) -> void:
+func begin(id: int, data: Variant, saved_start: Variant = null) -> void:
 	if id!=player: reset()
 	player = id
 	enabled = data is Dictionary and id>0
 	if not enabled: return
 	confirmed = data.duplicate(true)
+	_climb_start = int(saved_start) if _whole(saved_start,47) else -1
 	for section in pending.keys():
 		if pending[section].packet.operation=="import" and confirmed.has(section):
 			pending.erase(section)
@@ -33,7 +36,12 @@ func value(section: String, fallback: Variant) -> Variant:
 	var v: Variant = pending[section].packet.value if pending.has(section) else confirmed.get(section,fallback)
 	return v.duplicate(true) if v is Dictionary else v
 
-func submit(session: Node, section: String, data: Variant, importing := false) -> bool:
+func climb_start() -> int:
+	if not enabled: return -1
+	if pending.has("climb"): return int(pending.climb.packet.get("climbStart",-1))
+	return _climb_start
+
+func submit(session: Node, section: String, data: Variant, importing := false, start := -1) -> bool:
 	if not session.admitted or session.skate_profile_id()!=player or section not in SECTIONS: return false
 	if not enabled:
 		failed[section] = true
@@ -43,10 +51,11 @@ func submit(session: Node, section: String, data: Variant, importing := false) -
 		failed[section] = true
 		return false
 	failed.erase(section)
-	if value(section,null)==data: return true
+	if value(section,null)==data and (start<0 or start==climb_start()): return true
 	var packet := {"type":"progress","action":"activitySave","section":section,
 		"operation":"import" if importing else "update","requestId":Crypto.new().generate_random_bytes(12).hex_encode(),
 		"value":data.duplicate(true) if data is Dictionary else data}
+	if section=="climb" and start>=0: packet.climbStart = start
 	pending[section] = {"packet":packet,"due":0}
 	flush(session,Time.get_ticks_msec())
 	return true
@@ -66,6 +75,8 @@ func receive(message: Dictionary) -> void:
 	for section in pending.keys():
 		if pending[section].packet.requestId!=message.requestId: continue
 		if message.ok:
+			if section=="climb" and pending.climb.packet.has("climbStart"):
+				_climb_start = pending.climb.packet.climbStart
 			pending.erase(section)
 			failed.erase(section)
 		elif not message.retry:
