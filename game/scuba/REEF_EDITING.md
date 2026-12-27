@@ -25,7 +25,7 @@ godot --headless --path . --script res://game/scuba/test_scuba_controller.gd
 
 ## Current Valley and underwater scooters
 
-The new water spans X +58 to +116 and Z −52 to +24. The swim boundary follows the eastern extension in [reef_bounds.gd](reef_bounds.gd). Keep the browser ping check in [reef_cargo.mjs](../network/browser/reef_cargo.mjs) in step with that outline.
+Current Valley spans X +58 to +116 and Z −52 to +24. Shark Canyon extends the same strip north to Z −108. The swim boundary follows the eastern extension in [reef_bounds.gd](reef_bounds.gd). Keep the browser ping check in [reef_cargo.mjs](../network/browser/reef_cargo.mjs) in step with that outline.
 
 - **Activities/ScooterDocks** places three loaners. The launch position is 22 cm above each cradle. A straight run from the Shallows should clear Pebble's coral post. Sonar shows the closest dock.
 - **Activities/CurrentValley** sets the gates in scene order. The two end hoops face the approaches. The course uses neighboring markers to orient each gate and drive the current. Keep a clear lane under both bridges and a calm path through the inner garden.
@@ -53,6 +53,19 @@ The round trip counts gates 1–10 outbound, then 9–1 inbound. The far hoop co
 ```sh
 godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_race.gd
 node game/network/browser/test_reef_race.mjs
+```
+
+### Shark Canyon and Echo
+
+The northeastern extension adds 3,248 m². The original seabed ends at Z −84. [canyon_art.gd](canyon_art.gd) continues it at the same depth and builds the collidable towers, kelp beds, net and rescue arches. Leave both entrances clear at 7 m. The protected route follows X 70. Patrols only engage below 11.75 m, east of X 76 and north of Z −60.
+
+[reef_canyon.json](../network/browser/reef_canyon.json) is shared by Godot and the account server. Keep the sites in order when editing. The first seven are the net, two anchors, release and three arches. The last three are independent relics. Each player has a personal rescue. Others can see the mount in the water and inspect earned prizes in the shop. The server checks proximity and order, requires a visit before the timed cuts and saves each award with its unlock. Timing and pursuit run on the client.
+
+Run both checks from the project root.
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_canyon.gd
+node game/network/browser/test_reef_canyon.mjs
 ```
 
 ## Return boat

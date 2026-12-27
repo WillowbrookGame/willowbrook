@@ -127,7 +127,7 @@ func nearest_dock() -> Node3D:
 
 func can_act() -> bool:
 	if riding: return true
-	if reef.cargo.towing or reef.rescue.working or reef.rescue.can_act() or reef.kingdom.busy(): return false
+	if reef.canyon.ride.riding or reef.cargo.towing or reef.rescue.working or reef.rescue.can_act() or reef.kingdom.busy(): return false
 	if reef.rescue._escorting() and reef.rescue.near_rescue(): return false
 	return nearest_dock().global_position.distance_to(reef.diver.position)<=REACH
 

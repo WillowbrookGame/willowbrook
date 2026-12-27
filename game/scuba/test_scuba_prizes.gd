@@ -103,7 +103,7 @@ func check_gallery(panel: Control,cabinet: Node3D,profile: RefCounted) -> void:
 	check(panel._menu.visible and panel._list.get_child(0) is Label,"Explain empty offline list")
 	await snap("offline")
 	session.admitted = true
-	session._receive_local([], [{"alias":"Maya","place":"At the reef","reefWins":[1,0,0,1],"raceCups":9},{"alias":"Finn","place":"Indoors","reefWins":[0,0,0,0]}])
+	session._receive_local([], [{"alias":"Maya","place":"At the reef","reefWins":[1,0,0,1],"raceCups":9,"canyonPrizes":5},{"alias":"Finn","place":"Indoors","reefWins":[0,0,0,0]}])
 	await wait_frames(4)
 	check(panel._list.get_child_count()==2,"Connected divers appear")
 	await snap("menu")
@@ -113,6 +113,8 @@ func check_gallery(panel: Control,cabinet: Node3D,profile: RefCounted) -> void:
 	check(cabinet.wins==[1,2,3,4] and profile.snapshot().stars==37,"Inspecting a visitor leaves the shop and profile intact")
 	click(panel._switch)
 	check(panel.wins==[1,0,0,1] and panel._case.items.count(null)==2 and cabinet.race_cups==0,"A friend's racing trophies stay on their own shelf")
+	click(panel._switch)
+	check(panel.wins==[1,0,1,0] and panel._case.items.count(null)==2,"Visitor canyon prizes")
 	click(panel._switch)
 	await snap("other")
 	tap_pad(JOY_BUTTON_B)

@@ -54,6 +54,21 @@ static func fit(avatar: Node3D) -> AnimationPlayer:
 
 static func ride(avatar: Node3D, swim: AnimationPlayer, moving: bool, state: String) -> void:
 	var scooter := avatar.get_node_or_null("SeaScooter") as SCOOTER
+	var echo:=avatar.get_node_or_null("Echo") as Node3D
+	if echo!=null: echo.visible=state=="echo"
+	if state=="echo":
+		if echo==null:
+			echo=preload("res://game/scuba/dolphin.gd").new()
+			echo.name="Echo"
+			avatar.add_child(echo)
+			echo.position=Vector3(0,-.018,.144)
+			echo.scale=Vector3.ONE/2.8
+		echo.fast=moving
+		if scooter!=null:
+			scooter.hide()
+			scooter.set_process(false)
+		if swim!=null and swim.current_animation!=SWIM.RIDE: swim.play(SWIM.RIDE,.17)
+		return
 	if state.is_empty():
 		if scooter!=null and scooter.visible:
 			scooter.drive(false,false)

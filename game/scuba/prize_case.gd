@@ -11,6 +11,9 @@ const METAL := [Color("#79abb9"),Color("#ee8c49"),Color("#c8d9ff"),Color("#ffd03
 const TASKS := ["Herd the sunfins","Help Pip","Help Fizz","Help Dot"]
 const RECORDS := preload("res://game/scuba/race_records.gd")
 const RACE_ART := preload("res://game/scuba/race_art.gd")
+const CANYON:=preload("res://game/scuba/canyon_log.gd")
+var canyon_prizes:=0
+var _canyon_page:=false
 var race_cups := 0
 var _race_page := false
 var _header: Label3D
@@ -70,16 +73,35 @@ func display_cups(mask: int) -> void:
 			cup.position=Vector3(slot_x(i),1.904,0)
 			cup.scale=Vector3.ONE*.65
 
-func fill(counts: Array, bag := 0, racing := false) -> void:
-	if _race_page!=racing:
+func _relic(i: int) -> MeshInstance3D:
+	var piece:=MeshInstance3D.new()
+	piece.mesh=preload("res://game/scuba/dolphin_art.gd").new().prize(i)
+	if i==0:
+		var echo:=preload("res://game/scuba/dolphin.gd").new()
+		echo.royal=canyon_prizes==15
+		piece.add_child(echo)
+		echo.position=Vector3(0,.417,0)
+		echo.rotation=Vector3(-.32,-1.21,.14)
+		echo.scale=Vector3.ONE*.204
+	return piece
+
+func fill(counts: Array, bag := 0, racing := false, canyon:=false) -> void:
+	if _race_page!=racing or _canyon_page!=canyon:
+		_canyon_page=canyon
 		_race_page=racing
 		wins=[]
 		_header.text="C U R R E N T   V A L L E Y" if racing else "C O R A L   K I N G D O M"
-		for i in 4: _titles[i].text=RECORDS.TITLES[i] if racing else REWARDS.TITLES[i]
+		if canyon: _header.text="S H A R K   C A N Y O N"
+		for i in 4: _titles[i].text=CANYON.TITLES[i] if canyon else RECORDS.TITLES[i] if racing else REWARDS.TITLES[i]
+	if canyon and canyon_prizes!=(counts[0]+2*counts[1]+4*counts[2]+8*counts[3]):
+		canyon_prizes=counts[0]+2*counts[1]+4*counts[2]+8*counts[3]
+		wins=[]
 	for i in 4:
 		var tier := mini(4,counts[i])
 		var plate := plates[i]
 		plate.text = TASKS[i] if tier==0 else REWARDS.tier(tier)+"  ×"+str(counts[i])
+		if canyon: plate.text="Found" if tier else CANYON.TASKS[i]
+		if canyon and i==0 and tier: plate.text="Golden fins" if canyon_prizes==15 else "Friend"
 		if racing: plate.text="Earned" if tier else RECORDS.TASKS[i]
 		if i>0 and (bag & (1<<(i-1)))!=0: plate.text = "Shell in pouch"
 		plate.modulate = METAL[tier]
@@ -88,8 +110,8 @@ func fill(counts: Array, bag := 0, racing := false) -> void:
 			items[i].free()
 			items[i] = null
 		if tier==0: continue
-		if racing:
-			var cup:=_trophy(i)
+		if racing or canyon:
+			var cup:=_relic(i) if canyon else _trophy(i)
 			add_child(cup)
 			cup.position=Vector3(slot_x(i),.873,0)
 			cup.scale=Vector3.ONE*_display_scale(i)

@@ -225,6 +225,7 @@ func run() -> void:
 			await snap("watch")
 			panel.go_back()
 			panel._switch.pressed.emit()
+			panel._switch.pressed.emit()
 			check(panel.wins==[0,0,0,0],"Original case intact")
 			panel.go_back()
 	if lan:

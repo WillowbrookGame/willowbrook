@@ -226,6 +226,10 @@ func _refresh_case() -> Dictionary:
 	if account!=null and account.admitted: race=account.reef_race
 	elif not OS.has_feature("web"): race=REEF_PHOTOS.resolve_profile(get_tree()).snapshot().reef_race
 	_case.display_cups(race.get("cups",0))
+	var logbook:=0
+	if account!=null and account.admitted: logbook=account.canyon_log
+	elif not OS.has_feature("web"): logbook=REEF_PHOTOS.resolve_profile(get_tree()).snapshot().canyon_log
+	_case.canyon_prizes=preload("res://game/scuba/canyon_log.gd").prizes(logbook)
 	_case.fill(scores.get("wins",[0,0,0,0]),scores.get("bag",0))
 	return scores
 
@@ -239,6 +243,7 @@ func open_prizes() -> void:
 	else: _host.set_zone_modal(true)
 	_gallery = GALLERY.new()
 	_gallery.own_cups=_case.race_cups
+	_gallery.own_canyon=_case.canyon_prizes
 	_panel = _gallery
 	_hud.add_child(_gallery)
 	var session := account if account!=null else get_node_or_null("/root/WillowbrookSession")

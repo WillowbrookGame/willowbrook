@@ -71,7 +71,7 @@ export function createReefRace(store,onSaved){
  }
  function request(p,action,now){
   if(action==='leave'){leave(p);return;}
-  if(p.zone!=='reef'||!p.seaScooter||now-p.updated>1500||distance(point(p),cfg.buoy)>10)return;
+  if(p.zone!=='reef'||!['ride','boost'].includes(p.seaScooter)||now-p.updated>1500||distance(point(p),cfg.buoy)>10)return;
   if(action==='start'){
    if(group.length<2||group[0]!==p||races.get(p).phase!=='lobby')return;
    group.forEach((q,seat)=>Object.assign(races.get(q),{seat,phase:'count',start:now+cfg.readyMs}));
@@ -95,7 +95,7 @@ export function createReefRace(store,onSaved){
  function observe(p,now){
   const r=races.get(p);
   if(!r)return;
-  if(p.zone!=='reef'||!p.seaScooter){leave(p);return;}
+  if(p.zone!=='reef'||!['ride','boost'].includes(p.seaScooter)){leave(p);return;}
   const prev=r.point,at=point(p),dt=Math.max(0,now-r.seen);
   r.seen=now;r.point=at;
   if(r.phase==='finish')return;

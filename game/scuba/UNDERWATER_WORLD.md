@@ -11,6 +11,7 @@ The Dive Shop offers a boat ride, equipment and an optional lead. Once in the wa
 | Phase 3 · Turtle Inlet | Phase 2 plus Turtle Inlet at X 0 to +58, Z +26 to +72 | 14,732 m² · +22% over Phase 2 | 30 m |
 | Phase 3 · Coral Kingdom | X ±58, Z −78 to +72 | 116 × 150 m · 17,400 m² | 30 m |
 | Phase 4 · Current Valley | Phase 3 plus X +58 to +116, Z −52 to +24 | 21,808 m² · +25% over Phase 3 | 30 m |
+| Phase 4 · Shark Canyon | Current Valley plus X +58 to +116, Z −108 to −52 | 25,056 m² · +15% over Current Valley | 30 m |
 | Outer ocean target (main reef) | X ±116, Z −182 to +26 | 232 × 208 m · 16× | 60 m |
 
 Turtle Inlet adds a 58 × 46 m shelf behind the boat. Anyone can visit the kelp beds, swim through the two arches or watch the jellyfish and shark without starting a rescue. Coral Kingdom fills the western half with a second 58 × 46 m shelf. The new 2,668 m² adds about 18% to the area available after Turtle Inlet. Enter from the shallows or cross between the two regions at Z +42.
@@ -76,8 +77,12 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 - **Practice** — Ride into either gold end hoop, then follow the gold gates. All ten count in order. Steering toward the next gate helps with depth. The boost cell recharges between bursts and at each gate. Dismount anywhere to end the run and resume swimming. Times and the best run are for this dive only.
 - **Scooter racing** — Ride up to the checkered buoy at the shallow entrance and press T, controller Y or the race button. Choose a solo time trial or gather two to six players. The first rider starts the countdown. Follow the gold gates to the bay. The scooter turns around for the return lap. The board shows live positions, splits and finishes. Other divers can continue their activities.
 - **Race rewards** — Finish for the Valley Cup, break 35 seconds for the Jet Fin, improve a personal best for the Time Turner and win a group race for the Crew Crown. The Racing page in the Dive Shop case lets divers inspect their trophies and visit other collections. Browser accounts keep official records, trophies and Stars on the server.
-- **Next** — Build Shark Canyon around the patrol, cover and bubble decoys introduced at the mailboat. Add dolphin calls and new routes. The slower channel stays open to divers without equipment.
-- Test a racer, a photographer and a rescuer together. Check checkpoint order, stopping mid-race and the fastest possible crossing on the slowest available device.
+- **Shark Canyon** — Use sonar to find the cyan markers past the bay or Current Valley. Stay shallower than 11 m for safe passage. In deeper water, two sharks respond to direction, speed and scooter noise. Green kelp hides you. Dismount to drop bubbles with G, a left stick click or the Bubbles button.
+- **Rescue Echo** — Answer three whistles on the gold beat. Cut each anchor twice, return to the net and lead Echo through three rising arches to the pod. Use E, controller X or the action button. A bump interrupts your current attempt. Each completed site is saved.
+- **Friend of the pod** — Leap above the surface with Echo and the two adults. Earn 15 Stars, an animated miniature and the ability to call Echo on later dives. Use G to ride, then G to scatter sharks and locate relics. Ride forward while rising to breach. Press E to collect a relic or dismount.
+- **Relics** — The Sun Compass, Moon Conch and Star Lantern each pay 4 Stars. The full set adds 8 Stars and unlocks golden fins. Open Reef prizes in the Dive Shop, then Racing and Canyon to inspect your collection or visit another diver.
+- **Canyon checks** — The PC playtest covered the protected channel, both anchors, the escort, breaching, relic rewards and the case. A fresh Chrome profile recovered Echo, the three relics and 35 Stars after a server restart.
+- **Next** — Try a racer, a photographer and a rescuer together. Check visibility, checkpoint order and stopping mid-race. Test the fastest crossing and timed rescue controls on the slowest available tablet.
 
 ## 5 · Connect the outer loop
 

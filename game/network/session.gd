@@ -15,6 +15,7 @@ const REEF_CARGO = preload("res://game/scuba/cargo_round.gd")
 const HEAT = preload("res://game/scuba/scooter_heat.gd")
 var _races := HEAT.new()
 var race_state := {}
+var _reported_canyon := -1
 var _reported_cups := -1
 var _cargo := REEF_CARGO.new()
 var cargo_state: Dictionary = {}
@@ -389,22 +390,26 @@ func _report_case() -> void:
 	var data: Dictionary=_case_profile.snapshot()
 	var wins: Array = data.get("coral_prizes",{}).get("wins",[])
 	var cups: int=data.get("reef_race",{}).get("cups",0)
-	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups): return
+	var canyon:=preload("res://game/scuba/canyon_log.gd").prizes(data.get("canyon_log",0))
+	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups and canyon==_reported_canyon): return
+	_reported_canyon=canyon
 	_reported_cups=cups
 	_reported_wins = wins.duplicate()
 	if hosting:
+		_entries[1].canyonPrizes=canyon
 		_entries[1].raceCups=cups
 		_entries[1].reefWins = _reported_wins
 	else:
-		_report_medals.rpc_id(1, wins, cups)
+		_report_medals.rpc_id(1, wins, cups,canyon)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _report_medals(wins: Array,cups: int=0) -> void:
+func _report_medals(wins: Array,cups: int=0,canyon: int=0) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not hosting or not _entries.has(id) or wins.size()!=4: return
 	for n in wins:
 		if not n is int or n<0 or n>9007199254740991: return
+	_entries[id].canyonPrizes=clampi(canyon,0,15)
 	_entries[id].raceCups=clampi(cups,0,15)
 	_entries[id].reefWins = wins
 
@@ -463,7 +468,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		if SKATE_PRESENCE.valid(board): skate = board
 	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
 	row.erase("appearance")
-	if candidate=="reef" and details.get("seaScooter") in ["ride","boost"]:
+	if candidate=="reef" and details.get("seaScooter") in ["ride","boost","echo"]:
 		row.appearance={"seaScooter":details.seaScooter}
 	if candidate in ["town", "rapids", "snowbell", "balloon_climb", SKYHILL.ZONE]:
 		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
@@ -502,7 +507,7 @@ func _try_race(id: int,action: String) -> void:
 	var row: Dictionary=_entries.get(id,{})
 	var now:=Time.get_ticks_msec()
 	if row.get("zone")=="reef" and now-row.seen<1500:
-		_races.command(id,action,row.alias,row.position,row.get("appearance",{}).has("seaScooter"),now)
+		_races.command(id,action,row.alias,row.position,row.get("appearance",{}).get("seaScooter") in ["ride","boost"],now)
 
 func cargo_action(action: String, trip: int) -> void:
 	if not admitted or zone != "reef": return
@@ -692,6 +697,7 @@ func _share(now: int) -> void:
 			var i := 0
 			for id: int in _entries.keys():
 				if id!=viewer:
+					online[i].canyonPrizes = _entries[id].get("canyonPrizes",0)
 					online[i].raceCups = _entries[id].get("raceCups",0)
 					online[i].reefWins = _entries[id].get("reefWins",[0,0,0,0])
 				i += 1

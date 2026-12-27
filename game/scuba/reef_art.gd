@@ -6,6 +6,7 @@ const ISLANDS := preload("res://game/scuba/reef_kit/dive-islands.glb")
 var _sea := ShaderMaterial.new()
 var _waterline := MeshInstance3D.new()
 var _coast: Node3D
+var _east_coast: Node3D
 var _above := false
 var _sky: ShaderMaterial
 const FISH:="res://game/fish_art/"
@@ -40,6 +41,13 @@ func _ready() -> void:
 	_coast.hide()
 	layout.add_child(_coast)
 	_disable_shadows(_coast)
+	_east_coast=ISLANDS.instantiate()
+	_east_coast.name="FarIslands"
+	_east_coast.position=Vector3(84,0,-96)
+	_east_coast.rotation.y=-.44
+	_east_coast.hide()
+	layout.add_child(_east_coast)
+	_disable_shadows(_east_coast)
 	for mesh: MeshInstance3D in layout.find_children("*", "MeshInstance3D", true, false):
 		if not launch.is_ancestor_of(mesh): mesh.material_override = palette
 	# Follow the inner and outer facets, leaving both cave mouths open. The
@@ -105,6 +113,7 @@ func update_waterline(swimmer: Vector3, eye: Vector3) -> void:
 	if _above != (eye.y > 0):
 		_above = eye.y > 0
 		_coast.visible = _above
+		_east_coast.visible=_above
 		_sky.set_shader_parameter("above_water",_above)
 		_last_depth = INF
 		update_depth_mood(swimmer.y)
@@ -132,6 +141,7 @@ func floor_at(at: Vector3) -> float:
 	return -6.4 - clampf(8.0-at.z,0.0,22.0)*.5 - clampf(-30.0-at.z,0.0,30.0)*.42
 
 func landmark(at: Vector3) -> String:
+	if at.x>=58 and at.z< -52: return "Shark Canyon"
 	if at.x>52 and at.z>=-52 and at.z<=24: return "Current Valley"
 	if at.z>24 and at.x<0:
 		if at.x< -32 and at.z<38: return "Hermit Hollow"
