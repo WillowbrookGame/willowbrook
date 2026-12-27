@@ -41,7 +41,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/pot_small.glb" id="33_bqk2h"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_yellowA.glb" id="34_d1aap"]
 [ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-slide.glb" id="37_gyrud"]
-[ext_resource type="Shader" path="res://game/activities/playground_art/playground_surface.gdshader" id="wb_play_surface"]
+[ext_resource type="Texture2D" path="res://game/activities/playground_art/playground_surface.png" id="wb_play_surface"]
 [ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-swing-frame.glb" id="38_qsbxf"]
 [ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-seesaw-base.glb" id="39_2menl"]
 [ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-sandbox.glb" id="40_5clh4"]
@@ -971,8 +971,12 @@ size = Vector3(2.2, 0.38, 5.2)
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gkjmq"]
 albedo_color = Color(0.84313726, 0.78431374, 0.58431375, 1)
 
-[sub_resource type="ShaderMaterial" id="PlaygroundSoftSurface"]
-shader = ExtResource("wb_play_surface")
+[sub_resource type="StandardMaterial3D" id="PlaygroundSoftSurface"]
+albedo_texture = ExtResource("wb_play_surface")
+metallic_specular = 0.0
+roughness = 0.96
+uv1_scale = Vector3(-3, -2, 1)
+uv1_offset = Vector3(2, 2, 0)
 
 [sub_resource type="BoxMesh" id="BoxMesh_iia67"]
 size = Vector3(21, 0.1, 16)
