@@ -14,6 +14,7 @@ import {createPreviewNeighborQuests} from './neighbor_quest_preview.mjs';
 import {cityHallCommand,cityHallPoseAllowed} from './city_hall.mjs';
 import {createPreviewClasses} from './class_progress_preview.mjs';
 import {createPreviewFishing} from './fishing_progress_preview.mjs';
+import {surveyRequest,surveySnapshot} from './reef_survey.mjs';
 import {createPreviewReefPhotos} from './reef_photos_preview.mjs';
 import {createCafeProgress} from './cafe_progress.mjs';
 import {createVetProgress} from './vet_progress.mjs';
@@ -23,6 +24,7 @@ import {createLibraryProgress} from './library_progress.mjs';
 import {createSalonProgress} from './salon_progress.mjs';
 import {createNurseryProgress} from './nursery_progress.mjs';
 import {createStarlightProgress} from './starlight_progress.mjs';
+import {activitySnapshot,saveActivity} from './activity_saves.mjs';
 import {createSkateProgress} from './skate_progress.mjs';
 import {normalizedHousePaint} from './standalone-runtime/public/house-paint.js';
 import {createPreviewPets} from './pet_progress_preview.mjs';
@@ -63,6 +65,18 @@ import {createBankElevator} from './bank_elevator.mjs';
 import {createRapids} from './rapids.mjs';
 import {createRally} from './snowbell.mjs';
 import {createClimbRace} from './balloon_climb.mjs';
+import {coralRescues,coralPrizes,finishCoralRescue,observeCoral} from './reef_kingdom.mjs';
+import {diveStyle,observeDive,styleRequest} from './dive_styles.mjs';
+import {createReefEvents,subLog,stormLog,gearLog} from './reef_events.mjs';
+import {nightLog,observeBloom,lightBloom} from './reef_night.mjs';
+import {deepLog,deepPrizes,visitDeep,trackThermal,reefMinimum} from './reef_deep.mjs';
+import {nurseryLog,nurseryPrizes,visitNursery,canRideManta} from './reef_nursery.mjs';
+import {cityLog,cityPrizes,turnSeal} from './reef_city.mjs';
+import {prismLog,turnMirror} from './reef_prisms.mjs';
+import {canyonLog,canyonPrizes,observeCanyon,visitCanyon} from './reef_canyon.mjs';
+import {helpTurtle,turtleStep} from './reef_turtle.mjs';
+import {createReefRace,raceRecord} from './reef_race.mjs';
+import {createReefCargo} from './reef_cargo.mjs';
 import {createMailDash} from './mail_dash.mjs';
 import {createBalloonStars} from './balloon_stars.mjs';
 
@@ -119,7 +133,7 @@ function cleanPose(m,homes=null){
   if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>40||m.z<0||m.z>48||m.y<0||m.y>(m.dive==='fall'?901:120)||Math.abs(m.yaw)>Math.PI*2)return null;
   return {zone:'town',x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:true,grounded:false,rest:'',dive:m.dive,glide:null,skate:null};
  }
- if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:m.zone==='reef'?-22:-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
+ if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:m.zone==='reef'?reefMinimum(m.x,m.z):-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
  // Match the Godot flight presence contract; never forward glide in other zones.
  const glide=(skyhill||m.zone==='town'&&m.grounded===false)&&Array.isArray(m.glide)&&m.glide.length===2&&m.glide.every(Number.isFinite)&&Math.abs(m.glide[0])<=.7&&Math.abs(m.glide[1])<=1.6?m.glide:null;
  // Skyhill pilots can use the extra turnaround airspace, including cloud drift.
@@ -129,7 +143,7 @@ function cleanPose(m,homes=null){
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
+export async function startLocalServer({source,reefRandom,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -141,6 +155,8 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const {WebSocketServer}=runtime.webSockets();
  const {load}=runtime;
  const [{createUpstreamHockey},{createHoopsService},{arcadeCabinet,arcadeExterior}]=await Promise.all([load('upstream-hockey-service.mjs'),load('hoops-service.mjs'),load('public/arcade-cabinets.js')]);
+ let reefStarted=null;
+ const reefEvents=createReefEvents(reefRandom);
  const invite=randomBytes(6).toString('hex').toUpperCase(), peers=new Map();
  let next=0;
  const gameTags=new Map();
@@ -185,7 +201,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
  const classes=accounts?createPreviewClasses(accounts,{...worldStore,workReward:(job,classes)=>job==="park"?parkReward(classes):worldStore.workReward(job,classes)}):null;
  const yards=accounts?createPreviewYards({store:accounts,rules:await load('public/yard-upgrades.js')}):null;
- const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),flightGear:flightGear.snapshot(p.profile),flightLicenses:flightGear.licenses(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),airMail:p.profile.airMail??0,skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
+ const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),flightGear:flightGear.snapshot(p.profile),flightLicenses:flightGear.licenses(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),reefSurvey:surveySnapshot(p.profile),diveStyle:diveStyle(p.profile),reefRace:raceRecord(p.profile),canyonLog:canyonLog(p.profile),prismLog:prismLog(p.profile),cityLog:cityLog(p.profile),nurseryLog:nurseryLog(p.profile),deepLog:deepLog(p.profile),gearLog:gearLog(p.profile),stormLog:stormLog(p.profile),subLog:subLog(p.profile),nightLog:nightLog(p.profile),turtleStep:turtleStep(p.profile),coralRescues:coralRescues(p.profile),coralPrizes:coralPrizes(p),airMail:p.profile.airMail??0,activitySaves:activitySnapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
@@ -299,6 +315,8 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const playground=createPlayground({admitted});
  const bankElevator=createBankElevator();
  const climbRace=createClimbRace();
+ const reefCargo=createReefCargo();
+ const reefRace=createReefRace(accounts,p=>send(p.ws,{type:'progress',action:'reefRace',ok:true,...progress(p)}));
  const mailDash=accounts?createMailDash(accounts):null;
  const balloonStars=accounts?createBalloonStars(accounts):null;
  const rapids=createRapids({store:accounts,send,present:admitted,
@@ -339,6 +357,10 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  function world(){
   const all=[...peers.values()].filter(admitted),now=Date.now();
   climbRace.advance(all,now);
+  reefStarted=all.some(p=>p.zone==='reef')?(reefStarted??now):null;
+  reefEvents.visit(reefStarted,now);
+  reefCargo.advance(all,now);
+  reefRace.advance(all,now);
   camping.tick(all,now);
   bugs.tick(all,now);
   homeVisits?.trim(now);
@@ -356,7 +378,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
   const publicRows=new Map(),vehicleRows=new Map();
   const townYards=yards&&all.some(p=>p.zone==='town')?yards.town():null;
   function publicPlayer(p){
-   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
+   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(accounts&&p.zone==='reef'?{diveLook:diveStyle(p.profile)?.look??'00000'}:{}),...(p.seaScooter&&p.zone==='reef'?{seaScooter:p.seaScooter}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
    return publicRows.get(p);
   }
   for(const q of all){
@@ -368,13 +390,16 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     const invite=hideSeek.invitationFor(q);
     if(invite){q.hideSeekOpenInvite=invite.id;send(q.ws,invite);}
    }
-   const presence=hideSeek?.enrolled(q)?baselinePresence.map((p,i)=>({...p,place:hideSeek.presencePlace(q,all[i],p.place)})):baselinePresence;
+   let presence=hideSeek?.enrolled(q)?baselinePresence.map((p,i)=>({...p,place:hideSeek.presencePlace(q,all[i],p.place)})):baselinePresence;
+   // Visitors see trophy unlocks only at the Dive Shop. Times and balances stay private.
+   if(accounts&&q.zone==='dive_shop')presence=presence.map((row,i)=>all[i]===q?row:
+    {...row,reefWins:all[i].profile.coralWins??[0,0,0,0],raceCups:raceRecord(all[i].profile)?.cups??0,canyonPrizes:canyonPrizes(all[i].profile),cityPrizes:cityPrizes(all[i].profile),nurseryPrizes:nurseryPrizes(all[i].profile),deepPrizes:deepPrizes(all[i].profile),gearPrizes:gearLog(all[i].profile),stormPrizes:stormLog(all[i].profile),subPrizes:subLog(all[i].profile),nightPrizes:nightLog(all[i].profile),prismPrizes:[0,1,3,15][prismLog(all[i].profile)>>9]});
    const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(publicPlayer);
    const homeScene=homeVisits&&q.zone==='private'?homeVisits.snapshot(q,now):null;
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
-   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
+   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='reef'?{reefRace:reefRace.view(q,now),reefCargo:reefCargo.view(q),reefEvent:reefEvents.view(),reefElapsedMs:Math.max(0,now-reefStarted),reefMeters:Math.floor(q.diveTrip?.meters??0)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{
@@ -477,7 +502,8 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
       try{jobs.creditGarden(result.profile);}
       catch{deny('The local account store could not recover your progress.');return;}
       p.profile=result.profile;p.session=result.session;p.housePaint=m.housePaint===true&&typeof accounts.setHomePaint==='function';vehicleWorld.sync(p);p.chatAvailable=chat.available(p);p.voiceAvailable=voice.available(p);
-      send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
+      send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,
+       climbStart:p.profile.climbStart,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
       if(m.type==='resume'){paintball?.resume(p,now);void matches?.resume(p,now);}
       else{paintball?.forgetAccount(p.profile.id);matches?.forgetAccount(p.profile.id);}
       world();
@@ -525,6 +551,24 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(p.zone==='balloon_climb')climbRace.request(p,m.action,now);
     return;
    }
+   if(m.type==='reefRace'){
+    reefRace.request(p,m.action,now);
+    return;
+   }
+   if(accounts&&(m.type==='liftBag'||m.type==='gearPlay')){
+    const action=m.type,play=action==='gearPlay'?reefEvents.playGear:reefEvents.pump;
+    const result=play(accounts,p,m,reefStarted,now);
+    if(result?.failed)send(ws,{type:'progress',action,ok:false,...progress(p,now)});
+    if(result?.crew)for(const peer of peers.values()){
+     if(admitted(peer)&&result.crew.get(peer.profile.username)===peer.profile.id)
+      send(peer.ws,{type:'progress',action,ok:true,[action==='liftBag'?'liftStars':'gearStars']:result.stars,prize:result.prize,...progress(peer,now)});
+    }
+    return;
+   }
+   if(m.type==='reefCargo'){
+    reefCargo.request(p,m.action,m.round,now);
+    return;
+   }
    if(m.type==='homeVisit'&&homeVisits){
     const r=homeVisits.request(p,m,now,{busy:!!playground.own(p)});
     if(r.silent)return;
@@ -554,9 +598,14 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     world();return;
    }
    if(accounts&&m.type==='progress'){
+    if(m.action==='activitySave'){
+     if(typeof m.requestId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId))return;
+     const result=saveActivity(accounts,p.profile,m);
+     send(ws,{type:'progress',action:'activitySave',requestId:m.requestId,...result,...progress(p,now)});
+     return;
+    }
     if(m.action==='flightLicense'){
-     if(now-(p.flightLicenseSyncAt??0)<250)return;
-     p.flightLicenseSyncAt=now;
+     // A final lesson and graduation can arrive together. Sync only writes advances.
      const result=flightGear.sync(p,m);
      send(ws,{type:'progress',action:'flightLicense',ok:!result.error,text:result.error??'',...progress(p,now)});
      return;
@@ -699,6 +748,56 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
       dish:[1,2,4].includes(m.dish)?m.dish:0,ok:!r.error,...progress(p,now),...r});
      return;
     }
+    if(m.action==='coralRescue'){
+     const ok=finishCoralRescue(accounts,p,m,now);
+     send(ws,{type:'progress',action:'coralRescue',ok,...progress(p,now)});
+     return;
+    }
+    if(m.action==='diveStyle'){
+     const result=styleRequest(accounts,p,m,now);
+     send(ws,{type:'progress',action:'diveStyle',operation:m.operation==='equip'?'equip':'return',...result,...progress(p,now)});
+     return;
+    }
+    if(m.action==='subVisit'){
+     const ok=reefEvents.act(accounts,p,m,reefStarted,now);
+     send(ws,{type:'progress',action:'subVisit',ok,...progress(p,now)});
+     return;
+    }
+    if(m.action==='moonBloom'){
+     const ok=lightBloom(accounts,p,m,now);
+     send(ws,{type:'progress',action:'moonBloom',ok,...progress(p,now)});
+     return;
+    }
+    if(m.action==='deepVisit'){
+     const ok=visitDeep(accounts,p,m,now);
+     send(ws,{type:'progress',action:'deepVisit',ok,...progress(p,now)});
+     return;
+    }
+    if(m.action==='mantaRescue'){
+     const ok=visitNursery(accounts,p,m,now);
+     send(ws,{type:'progress',action:'mantaRescue',ok,...progress(p,now)});
+     return;
+    }
+    if(m.action==='turnSeal'){
+     const ok=turnSeal(accounts,p,m,now);
+     send(ws,{type:'progress',action:'turnSeal',ok,...progress(p,now)});
+     return;
+    }
+    if(m.action==='turnMirror'){
+     const ok=turnMirror(accounts,p,m,now);
+     send(ws,{type:'progress',action:'turnMirror',ok,...progress(p,now)});
+     return;
+    }
+    if(m.action==='canyonVisit'){
+     const ok=visitCanyon(accounts,p,m.site,now);
+     send(ws,{type:'progress',action:'canyonVisit',ok,...progress(p,now)});
+     return;
+    }
+    if(m.action==='turtleRescue'){
+     const ok=helpTurtle(accounts,p,m.step,now);
+     send(ws,{type:'progress',action:'turtleRescue',ok,...progress(p,now)});
+     return;
+    }
     if(m.action==='airMail'){
      // Flight physics are local. Persist only the signed-in pilot's next
      // course, once. Old packets and practice flights cannot advance it.
@@ -728,6 +827,12 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      const result=skate.apply(p.profile,m);
      const packet={type:'progress',action:'skateQuest',operation:'sync',...result,...progress(p,now)};
      send(ws,packet);
+     return;
+    }
+    if(m.action==='reefSurvey'){
+     if(typeof m.requestId!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId))return;
+     const result=surveyRequest(accounts,reefPhotos,p,m,now);
+     send(ws,{type:'progress',action:'reefSurvey',requestId:m.requestId,...result,...progress(p,now)});
      return;
     }
     if(m.action==='reefPhotos'){
@@ -815,6 +920,9 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
     // Cosmetic only. Clear previous gear even when an older client omits it.
+    pose.seaScooter=pose.zone==='reef'&&['ride','boost'].includes(m.seaScooter)?m.seaScooter:null;
+    if(accounts&&pose.zone==='reef'&&m.seaScooter==='echo'&&canyonPrizes(p.profile))pose.seaScooter='echo';
+    if(accounts&&pose.zone==='reef'&&m.seaScooter==='manta'&&canRideManta(p.profile))pose.seaScooter='manta';
     pose.jetpack=null;
     pose.dive??=null;
     if(pose.zone==='town'&&!pose.glide&&!pose.skate&&!p.vehicleSeat&&
@@ -824,6 +932,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     camping.move(p,pose,now);
     bugs.approach(p,pose,now);
     if(p.zone==='woods'&&pose.zone!=='woods')wheel.leave(p);
+    if(p.zone==='reef'&&pose.zone!=='reef')reefCargo.release(p);
     if(p.zone==='rapids'&&pose.zone!=='rapids')rapids.leave(p);
     if(p.zone==='snowbell'&&pose.zone!=='snowbell')rally.leave(p);
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
@@ -836,7 +945,16 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     parkMowing?.moved(p,pose);
     if(pose.zone!=='private')mailDash?.leave(p);
     balloonStars?.observe(p,pose,now);
-    Object.assign(p,pose,{updated:now,interiorBusiness:pose.zone==='arcade'?'arcade':null});if(accounts)chat.update(p);return;
+    if(accounts)observeCoral(p,pose);
+    if(accounts&&(pose.zone==='reef'||p.diveTrip))observeDive(p,pose,now);
+    Object.assign(p,pose,{updated:now,interiorBusiness:pose.zone==='arcade'?'arcade':null});
+    if(accounts&&(p.zone==='reef'||p.updraft))trackThermal(p);
+    if(accounts&&(p.zone==='reef'||p.service||p.aboard))reefEvents.observe(p,reefEvents.visit(reefStarted,now));
+    p.nightDive=p.zone==='reef'&&m.nightDive===true;
+    if(accounts&&(p.nightDive||p.orbit))observeBloom(p,now);
+    if(accounts)observeCanyon(p,now);
+    reefRace.observe(p,now);
+    if(accounts)chat.update(p);return;
    }
    if(m.type==='airHockey'||m.type==='hoops88')handleArcade(p,m,now);
   });

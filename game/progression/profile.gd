@@ -31,7 +31,8 @@ func nursery_order_pay() -> int:
 
 
 func _init(save_path: String = "user://willowbrook_profile.cfg", seed_value: int = -1) -> void:
-	_save_path = save_path
+	# Web uses the account service, even when a scene bypasses Town.
+	_save_path = "" if OS.has_feature("web") else save_path
 	_data = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
 	if seed_value < 0:
 		_rng.randomize()
@@ -60,6 +61,8 @@ func _load_valid_profile(path: String) -> Dictionary:
 		return {}
 	var merged := _defaults()
 	merged.merge(candidate,true)
+	if not merged.coral_rescues is int or merged.coral_rescues<0 or merged.coral_rescues>15: merged.coral_rescues = 0
+	if not merged.turtle_step is int or merged.turtle_step<0 or merged.turtle_step>7: merged.turtle_step = 0
 	if not WOODS.valid(merged.woods_paddles): merged.woods_paddles = 0
 	if not merged.bug_book is Dictionary: merged.bug_book={}
 	PETS.retire_fish(merged)
@@ -68,7 +71,7 @@ func _load_valid_profile(path: String) -> Dictionary:
 
 func _defaults() -> Dictionary:
 	return {
-		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "fishing_migrated":false, "employed":"", "memberships":[],
+		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "reef_survey":{"done":0,"shots":-1}, "reef_race":preload("res://game/scuba/race_records.gd").EMPTY.duplicate(), "dive_style":{"dives":0,"look":"00000"}, "gear_log":0, "storm_log":0, "sub_log":0, "night_log":0, "deep_log":0, "nursery_log":0, "city_log":0, "prism_log":0, "canyon_log":0, "turtle_step":0, "coral_rescues":0, "coral_prizes":{"wins":[0,0,0,0],"bag":0}, "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
 		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
@@ -76,6 +79,30 @@ func _defaults() -> Dictionary:
 
 
 func _valid(value: Dictionary) -> bool:
+	var survey: Variant = value.get("reef_survey")
+	if not survey is Dictionary or not survey.get("done") is int or not survey.get("shots") is int: return false
+	if survey.done<0 or survey.done>1000000000 or survey.shots< -1 or survey.shots>3: return false
+	if not preload("res://game/scuba/race_records.gd").valid(value.get("reef_race")): return false
+	if not value.get("coral_prizes") is Dictionary: return false
+	var prizes: Dictionary = value.coral_prizes
+	if not prizes.get("bag") is int or prizes.bag<0 or prizes.bag>7: return false
+	if not prizes.get("wins") is Array or prizes.wins.size()!=4: return false
+	for won in prizes.wins:
+		if not won is int or won<0 or won>MAX_STARS: return false
+	if not value.coral_rescues is int or value.coral_rescues<0 or value.coral_rescues>15: return false
+	var styles: Variant=value.get("dive_style")
+	if not styles is Dictionary or not styles.get("dives") is int or styles.dives<0 or not preload("res://game/scuba/dive_log.gd").allowed(styles.get("look"),styles.dives): return false
+	if not value.get("gear_log") is int or not preload("res://game/scuba/otter_game.gd").valid_log(value.gear_log): return false
+	if not value.get("storm_log") is int or value.storm_log<0 or value.storm_log>15: return false
+	if not value.get("sub_log") is int or value.sub_log<0 or value.sub_log>15 or value.sub_log==8: return false
+	if not value.get("night_log") is int or value.night_log<0 or value.night_log>15: return false
+	if not value.get("deep_log") is int or value.deep_log<0 or value.deep_log>8: return false
+	if not preload("res://game/scuba/nursery_log.gd").valid(value.get("nursery_log")): return false
+	if value.nursery_log!=0 and value.city_log!=preload("res://game/scuba/city_log.gd").LIT: return false
+	if not preload("res://game/scuba/city_log.gd").valid(value.get("city_log")): return false
+	if not preload("res://game/scuba/prism_path.gd").valid(value.get("prism_log")): return false
+	if not value.canyon_log is int or value.canyon_log<0 or value.canyon_log>63 or (value.canyon_log>7 and value.canyon_log%8!=7): return false
+	if not value.turtle_step is int or value.turtle_step<0 or value.turtle_step>7: return false
 	if not WOODS.valid(value.get("woods_paddles")): return false
 	if typeof(value.get("stars")) != TYPE_INT or value.stars < 0 or value.stars > MAX_STARS:
 		return false
@@ -129,6 +156,7 @@ func snapshot() -> Dictionary:
 
 
 func commit(next: Dictionary) -> bool:
+	if OS.has_feature("web"): return false
 	var merged := _defaults()
 	merged.merge(next,true)
 	if not _valid(merged):

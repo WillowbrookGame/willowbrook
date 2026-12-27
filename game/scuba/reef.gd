@@ -10,6 +10,15 @@ const DIVER=preload("res://game/scuba/diver.gd")
 const REEF_TREASURES=preload("res://game/scuba/reef_treasures.gd")
 const REEF_RINGS=preload("res://game/scuba/reef_rings.gd")
 const REEF_GEYSERS=preload("res://game/scuba/reef_geysers.gd")
+const CARGO = preload("res://game/scuba/reef_cargo.gd")
+const CARGO_GUIDE = preload("res://game/scuba/cargo_guide.gd")
+var cargo := CARGO.new()
+const RETURN_BOAT := preload("res://game/scuba/return_boat.gd")
+var boarding := RETURN_BOAT.new()
+const TURTLE := preload("res://game/scuba/turtle_rescue.gd")
+var rescue := TURTLE.new()
+var wildlife := preload("res://game/scuba/reef_wildlife.gd").new()
+var kingdom := preload("res://game/scuba/coral_kingdom.gd").new()
 const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
 const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
 const FISHING=preload("res://game/fishing_game.gd")
@@ -18,8 +27,23 @@ const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
-const EXTENT:=Vector2(29,26)
-const TOP:=-1.65
+const NIGHT:=preload("res://game/scuba/night_dive.gd")
+var night: NIGHT
+var reef_event: Dictionary={}
+var encounters:=preload("res://game/scuba/reef_rotation.gd").new()
+var theft:=preload("res://game/scuba/stolen_equipment.gd").new()
+var storm:=preload("res://game/scuba/falling_cargo.gd").new()
+var sub:=preload("res://game/scuba/sub_visit.gd").new()
+var deep:=preload("res://game/scuba/the_deep.gd").new()
+var nursery:=preload("res://game/scuba/manta_nursery.gd").new()
+var city:=preload("res://game/scuba/sunken_city.gd").new()
+var caverns:=preload("res://game/scuba/crystal_caverns.gd").new()
+var canyon:=preload("res://game/scuba/shark_canyon.gd").new()
+var valley := preload("res://game/scuba/current_valley.gd").new()
+const BOUNDS:=preload("res://game/scuba/reef_bounds.gd")
+const EXTENT:=BOUNDS.EXTENT
+const INLET_Z:=BOUNDS.INLET_Z
+const TOP:=-.35
 const SPEED:=5.6
 var diver: CharacterBody3D
 var avatar: Node3D
@@ -33,6 +57,7 @@ var look_stick: Control
 var rise: Button
 var sink: Button
 var back: Button
+var finder := preload("res://game/scuba/photo_finder.gd").new()
 var sonar: SONAR
 var sonar_button: Button
 var photo_button: Button
@@ -54,6 +79,7 @@ var rings: Node3D
 var geysers: Node3D
 var _banner_time:=0.0
 var _previous_counts := Vector2i(-1, -1)
+var _previous_goal := ""
 var _original_scale := 1.0
 var _touch=ROUTER.new()
 var _pad=GAMEPAD.new()
@@ -66,15 +92,23 @@ var _pad_blurred := false
 var _rise_held:=false
 var _sink_held:=false
 var _pad_rise:=false
+const LOGBOOK:=preload("res://game/scuba/dive_log.gd")
+var _distance:=0.
+var _logged:=false
 var _changing:=false
 var _document: JavaScriptObject
 var _visibility: JavaScriptObject
 var _lock_error: JavaScriptObject
 var _bubbles: AudioStreamPlayer
+var _waves := AudioStreamPlayer.new()
 var _vertical_touches: Dictionary={}
 
 func _ready() -> void:
 	TRAVEL.prepare("dive")
+	if art.night:
+		_yaw=.34
+		_pitch=.34
+	if get_tree().has_meta("scuba_night"): get_tree().remove_meta("scuba_night")
 	_original_scale = get_viewport().scaling_3d_scale
 	var activities := $ReefArt/ReefLayout/Activities
 	var spawn_marker := activities.get_node("DiverSpawn") as Marker3D
@@ -116,7 +150,7 @@ func _ready() -> void:
 	avatar=DIVER_VIEW.instantiate(character)
 	avatar.rotation.y=PI # Kenney avatar faces local +Z; the initial swim view looks -Z.
 	diver.add_child(avatar)
-	swim_player=DIVER_VIEW.fit(avatar)
+	swim_player=DIVER_VIEW.fit(avatar,LOGBOOK.read(_profile,_photo_account).look)
 	var avatar_animation:=AVATARS.animator(avatar) if swim_player==null else null
 	if avatar_animation!=null and avatar_animation.has_animation("idle"):
 		avatar_animation.play("idle")
@@ -128,9 +162,13 @@ func _ready() -> void:
 	_bubbles.volume_db=-12.0
 	add_child(_bubbles)
 	_bubbles.play()
+	_waves.name = "SurfaceWaves"
+	_waves.stream = preload("res://game/beach_audio/gentle_waves_stereo.wav")
+	add_child(_waves)
 	camera=Camera3D.new()
 	camera.fov=66.0
 	camera.far=72.0
+	camera.set_cull_mask_value(19,false)
 	add_child(camera)
 	camera.make_current()
 	_update_camera(0.0)
@@ -143,6 +181,8 @@ func _ready() -> void:
 		_bubbles.volume_db = -32.0
 		create_tween().tween_property(_bubbles, "volume_db", -12.0, .54)
 	_presence=get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+	theft.bind(_presence)
+	storm.bind(_presence)
 	if is_instance_valid(_presence) and _presence.has_method("bind_zone"):
 		_presence.bind_zone("reef",self,diver,hud)
 		_layout()
@@ -164,6 +204,12 @@ func network_presence_motion() -> Vector2:
 	return Vector2(avatar.global_rotation.y, diver.velocity.length_squared())
 
 
+func night_dive() -> bool:
+	return night!=null
+
+func network_scooter() -> String:
+	return "manta" if nursery.riding else "echo" if canyon.ride.riding else valley.state()
+
 func _button(title: String) -> Button:
 	var b := DIVE_BUTTON.new()
 	b.text=title
@@ -174,9 +220,18 @@ func _button(title: String) -> Button:
 func _build_hud() -> void:
 	hud=CanvasLayer.new()
 	add_child(hud)
+	cargo.setup(self)
+	rescue.setup(self,_photo_account)
+	kingdom.setup(self,_photo_account)
+	wildlife.setup(self)
+	var guide := CARGO_GUIDE.new()
+	guide.cargo = cargo
+	hud.add_child(guide)
 	sonar = SONAR.new()
 	sonar.reef = self
 	hud.add_child(sonar)
+	hud.add_child(finder)
+	finder.setup(self)
 	move_stick=STICK.new()
 	look_stick=STICK.new()
 	look_stick.camera_control=true
@@ -229,10 +284,58 @@ func _build_hud() -> void:
 	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_flash.hide()
 	hud.add_child(_flash)
+	valley.setup(self,$ReefArt/ReefLayout/Activities)
+	canyon.setup(self,_photo_account)
+	caverns.setup(self,_photo_account)
+	city.setup(self,_photo_account)
+	nursery.setup(self,_photo_account)
+	deep.setup(self,_photo_account)
+	sub.setup(self,_photo_account)
+	storm.setup(self)
+	theft.setup(self)
+	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
+	if art.night:
+		night=NIGHT.new()
+		night.setup(self,_photo_account)
+	art.stream.update(diver.position,true)
+	if OS.has_feature("web"): _prime_water_effects()
 	photo_book=PHOTO_BOOK.new()
 	hud.add_child(photo_book)
 	photo_book.closed.connect(close_photo_book)
 	_layout()
+
+func _prime_water_effects() -> void:
+	# Draw the specialized materials once while the dive is opening.
+	# A tiny offscreen viewport keeps WebGL's first shader compile out of
+	# the swim through the tunnel. This does not load any distant models.
+	var view:=SubViewport.new()
+	view.size=Vector2i(8,8)
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(view)
+	var lens:=Camera3D.new()
+	view.add_child(lens)
+	lens.position=Vector3(0,-9,-16)
+	lens.rotation.y=-PI*.55
+	lens.far=72
+	var effects:=[preload("res://game/scuba/prism_light.gdshader"),preload("res://game/scuba/canyon_garden.gdshader"),
+		preload("res://game/scuba/deep_water.gdshader"),preload("res://game/scuba/octopus.gdshader")]
+	# The first metre of swimming brings the wreck kelp into view. Its
+	# distance fade needs a separate shader variant on tablet GPUs.
+	var materials: Array[Material] = [cargo.encounter.kelp]
+	for effect in effects:
+		var m:=ShaderMaterial.new()
+		m.shader=effect
+		materials.append(m)
+	for i in materials.size():
+		var probe:=MeshInstance3D.new()
+		probe.mesh=QuadMesh.new()
+		probe.material_override=materials[i]
+		probe.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		probe.position=Vector3((i%3-1)*.6,.4 if i<3 else -.4,-1.6)
+		probe.layers=1<<18
+		lens.add_child(probe)
+	await RenderingServer.frame_post_draw
+	view.queue_free()
 
 func _toggle_sonar() -> void:
 	if _changing or _network_modal or is_book_open(): return
@@ -283,25 +386,60 @@ func _layout(force_touch := false) -> void:
 	photo_button.fit(Rect2(12,row,84,44),s)
 	book_button.fit(Rect2(102,row,78,44),s)
 	sonar_button.fit(Rect2(186,row,86,44),s,sonar.enabled)
+	cargo.layout(s,row,touch_ui)
+	cargo.encounter.layout(s,area,row,touch_ui)
+	boarding.layout(s,area,touch_ui)
 	if touch_ui:
 		back.fit(Rect2(12,row+50,117,44),s)
 	else:
 		back.fit(Rect2(12,area.y-60,117,44),s)
 	var base := area.y - (maxf(110.0,-look_stick.offset_top/s + 9) if touch_ui else 16.0)
+	valley.layout(s,row,touch_ui,base,area)
+	canyon.layout(s,area,touch_ui,base,row)
+	caverns.layout(s,area,touch_ui,row)
+	city.layout(s,area,touch_ui,row)
+	nursery.layout(s,area,touch_ui,row)
+	deep.layout(s,touch_ui,row)
+	sub.layout(s,area,touch_ui,row)
+	# Shared event controls sit between the two sticks on small screens.
+	var middle:=maxf(112,area.x+2.*look_stick.offset_left/s-8.) if touch_ui else area.x
+	storm.meter.fit(s,area,touch_ui,middle)
+	theft.meter.fit(s,area,touch_ui,middle)
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
+	rescue.layout(s,area,touch_ui)
+	kingdom.layout(s,area,touch_ui)
+	wildlife.meter.layout(s,area)
 	var hint := hud.get_node("SwimHint") as Label
 	var slim := area.x < 1060
 	if _pad_hint:
-		hint.text = "LS  Swim    RS  Look    A/RT  Up/down    Y  Sonar    RB  Photo    LB  Book    X  Shop"
+		hint.text = "LS  Swim    RS  Look    A/RT  Up/down    Y  Sonar    RB  Photo    LB  Book    X  Help / Return"
 		if slim:
-			hint.text = "LS  Swim    RS  Look    A/RT  Up/down\nY  Sonar    RB  Photo    LB  Book    X  Shop"
+			hint.text = "LS  Swim    RS  Look    A/RT  Up/down\nY  Sonar    RB  Photo    LB  Book    X  Help / Return"
 	else:
-		hint.text = "WASD  Swim    Space/Shift  Up/down    Right-click/C  Look    Esc  Cursor    R  Sonar    F  Photo    B  Book    E  Shop"
+		hint.text = "WASD  Swim    Space/Shift  Up/down    Right-click/C  Look    Esc  Cursor    R  Sonar    F  Photo    B  Book    Q  Cargo"
 		if narrow:
-			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    Esc  Cursor\nR  Sonar    F  Photo    B  Book    E  Shop"
+			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    Esc  Cursor\nR  Sonar    F  Photo    B  Book    Q  Cargo"
 		elif slim:
 			hint.text = "WASD  Swim    Space/Shift  Up/down\nRight-click/C  Look    R  Sonar    F  Photo    B  Book"
+	if valley.riding:
+		hint.text = "LS  Drive / steer    RS  Aim    A/RT  Up/down    Hold B  Boost    X  Dismount" if _pad_hint else "W/S  Drive    A/D  Turn    Space/Shift  Up/down    Hold Q  Boost    E  Dismount"
+		if slim: hint.text=hint.text.replace("    Hold","\nHold")
+	if canyon.ride.riding:
+		hint.text="LS  Steer    A/RT  Up/down    LS click  Pulse    X  Swim" if _pad_hint else "W/S  Ride    A/D  Turn    Space/Shift  Up/down    G  Pulse    E  Swim"
+	if caverns.can_turn():
+		hint.text="B / X   Turn mirror     LS   Swim     RS   Look" if _pad_hint else "Q / E   Turn mirror     WASD   Swim     Space/Shift   Up/down     C   Look"
+	if city.inside and city._free():
+		hint.text="LS   Swim     RS   Look     Y   Sonar" if _pad_hint else "WASD   Swim     Space/Shift   Up/down     C   Look     R   Sonar     F   Photo"
+	if city.can_act():
+		if city.selected==3: hint.text="X   Use beacon" if _pad_hint else "E   Use beacon"
+		else: hint.text="B / X   Outer / Inner     LS   Swim     RS   Look" if _pad_hint else "Q / E   Outer / Inner     WASD   Swim     Space/Shift   Up/down     C   Look"
+	if nursery.riding:
+		hint.text="LS  Fly / bank    RS  Look    A/RT  Rise / dive    X  Swim" if _pad_hint else "W/S   Glide     A/D   Bank     Space / Shift   Rise / dive     E   Swim"
+	if sub.aboard:
+		hint.text="LS  Walk     RS  Look     X  Use" if _pad_hint else "WASD   Walk     Right-click / C   Look     E   Use"
+	rise.visible=not sub.aboard
+	sink.visible=not sub.aboard
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label_style(hint, 14, s)
 	hint.visible = not touch_ui and (not slim or area.y >= 480)
@@ -309,7 +447,7 @@ func _layout(force_touch := false) -> void:
 	hint.position = Vector2((screen_size.x-hint.size.x)*.5,screen_size.y-lift*s-hint.size.y)
 	_label_style(treasure_banner,16 if narrow or short else 19,s)
 	var width := minf(area.x-36, 408.0 if narrow or not short else area.x-280)
-	var banner_y := 61.0 if area.x >= 1000 else 186.0
+	var banner_y := 87.0 if area.x >= 1000 else 186.0
 	if short and not narrow:
 		banner_y = 139.0
 	treasure_banner.position = Vector2((area.x-width)*.5,banner_y)*s
@@ -332,6 +470,7 @@ func _on_focus_lost() -> void:
 func _controller_changed(id: int, connected: bool) -> void:
 	if not connected and id == _pad.device:
 		_pad_rise = false
+		valley.held=false
 		_pad.detach_device(id)
 		_set_pad_hint(false)
 	_pad.follow_connected()
@@ -342,12 +481,20 @@ func _visibility_changed(_args: Array) -> void:
 	var hidden:=bool(_document.hidden)
 	if hidden:_reset_input()
 	_bubbles.stream_paused=hidden
+	_waves.stream_paused=hidden
 
 func can_open_network_menu() -> bool:
-	return not _changing and not _network_modal and not is_book_open()
+	return swim_controls_active()
+
+func swim_controls_active() -> bool:
+	return not _changing and not _network_modal and not city._returning and not is_book_open() and not boarding.visible and not valley.race.locked()
 
 func is_book_open() -> bool:
 	return photo_book!=null and photo_book.visible
+
+func _photo_save_available() -> bool:
+	if _photo_account!=null: return bool(_photo_account.get("admitted"))
+	return _profile!=null
 
 func use_photo_account(account: Node) -> void:
 	if _photo_account != null and _photo_account.has_signal("reef_photos_reply") and _photo_account.reef_photos_reply.is_connected(_on_reef_photos_reply):
@@ -388,9 +535,9 @@ func _show_photo_banner(entry: Dictionary, is_new: bool, count: int, total: int)
 	treasure_banner.show()
 
 func open_photo_book() -> void:
-	if _changing or _network_modal or photo_book==null or is_book_open() or not _photo_pending_id.is_empty():
+	if not swim_controls_active() or photo_book==null or not _photo_pending_id.is_empty():
 		return
-	if _photo_account != null and not bool(_photo_account.get("admitted")):
+	if not _photo_save_available():
 		if treasure_banner != null:
 			treasure_banner.text = "Sign in to view your saved Photo Book."
 			treasure_banner.add_theme_color_override("font_color", Color("#d8f3ff"))
@@ -407,6 +554,13 @@ func open_photo_book() -> void:
 	]
 	photo_book.configure_tabs(tabs)
 	photo_book.open("reef")
+	rescue.button.hide()
+	rescue.meter.hide()
+	kingdom.button.hide()
+	kingdom.meter.hide()
+	wildlife.meter.hide()
+	cargo.encounter.meter.hide()
+	cargo.encounter.button.hide()
 	if is_instance_valid(_presence):
 		_presence.set_zone_book_open(self,true)
 	sonar_button.hide()
@@ -425,18 +579,21 @@ func close_photo_book() -> void:
 func take_photo() -> Dictionary:
 	if _changing or _network_modal or is_book_open() or not _photo_pending_id.is_empty():
 		return {"ok":false}
-	if _photo_account != null and not bool(_photo_account.get("admitted")):
+	if not _photo_save_available():
 		if treasure_banner != null:
 			treasure_banner.text = "Sign in to save reef photos."
 			treasure_banner.add_theme_color_override("font_color", Color("#d8f3ff"))
 			_banner_time = 2.2
 			treasure_banner.show()
 		return {"ok":false,"text":"Sign in to save reef photos."}
+	var assignment := finder.shoot()
+	if not assignment.is_empty() and not assignment.ok: return assignment
 	REEF_PHOTOS.play_shutter(self)
 	_flash_time=0.22
 	if _flash!=null:
 		_flash.color=Color(1.0,1.0,1.0,0.42)
 		_flash.show()
+	if not assignment.is_empty(): return assignment
 	_reef_photos=REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
 	var match_entry: Dictionary=REEF_PHOTOS.capture_in_view(camera,art,_reef_photos)
 	if match_entry.is_empty():
@@ -465,6 +622,7 @@ func take_photo() -> Dictionary:
 	return res
 
 func set_zone_modal(open: bool) -> void:
+	if open and boarding.visible: boarding.cancel()
 	_network_modal=open
 	_reset_input()
 	if is_instance_valid(diver):diver.velocity=Vector3.ZERO
@@ -511,6 +669,7 @@ func _toggle_mouse_look() -> void:
 
 
 func _reset_input() -> void:
+	valley.held=false
 	_touch.reset()
 	_vertical_touches.clear()
 	_rise_held=false
@@ -534,20 +693,50 @@ func _route_pad(event: InputEvent) -> void:
 		_set_pad_hint(true)
 	get_viewport().set_input_as_handled()
 	if event is InputEventJoypadButton:
+		if event.button_index == JOY_BUTTON_B and valley.riding:
+			valley.held=event.pressed
+			return
 		if event.button_index == JOY_BUTTON_A and not event.pressed:
 			_pad_rise = false
 		if event.pressed:
 			match event.button_index:
-				JOY_BUTTON_Y: _toggle_sonar()
+				JOY_BUTTON_Y:
+					if valley.race.available(): valley.race.open()
+					else: _toggle_sonar()
+				JOY_BUTTON_LEFT_STICK: canyon.use_ability()
+				JOY_BUTTON_B:
+					if theft.active: theft.act(0)
+					elif storm.job>=0: storm.pump(0)
+					elif city.can_act(): city.act(0)
+					elif caverns.can_turn(): caverns.turn(-1)
+					elif not canyon.ride.riding and (not city.inside or cargo.towing): cargo.interact()
 				JOY_BUTTON_RIGHT_SHOULDER: take_photo()
 				JOY_BUTTON_LEFT_SHOULDER: open_photo_book()
 	match action:
 		"jump": _pad_rise = true
-		"interact": return_to_shop()
+		"interact":
+			if theft.active: theft.act(1)
+			elif storm.job>=0: storm.pump(1)
+			elif sub.can_act(): sub.interact()
+			elif deep.can_act(): deep.interact()
+			elif nursery.can_act(): nursery.interact()
+			elif city.can_act(): city.act(1)
+			elif caverns.can_turn(): caverns.turn(1)
+			elif canyon.can_act(): canyon.interact()
+			elif valley.can_act(): valley.interact()
+			elif boarding.in_reach(): boarding.offer()
+			elif cargo.encounter.nearby(): cargo.encounter.distract()
+			elif rescue.can_act(): rescue.interact()
+			elif kingdom.can_act(): kingdom.interact()
+			elif not sub.inside and not deep.inside and caverns.current<0 and not city.inside and not canyon._inside and not rescue.near_rescue() and not kingdom.nearby() and not (cargo.towing and cargo.local.stage==2): return_to_shop()
 
 
 func _input(event: InputEvent) -> void:
-	if GAMEPAD.accepts(event) or (event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]):
+	if valley.race.board.handle(event): return
+	if boarding.visible:
+		boarding.handle_input(event)
+		return
+	if GAMEPAD.accepts(event) or (event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_B, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]):
 		_route_pad(event)
 		return
 	if _changing or _network_modal:
@@ -573,26 +762,32 @@ func _input(event: InputEvent) -> void:
 			_look(event.screen_relative, .003)
 			get_viewport().set_input_as_handled()
 			return
+	if valley.riding and event is InputEventKey and (event.physical_keycode==KEY_Q or event.keycode==KEY_Q):
+		if not event.echo: valley.held=event.pressed
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		if (not event.pressed or event.canceled) and _vertical_touches.has(event.index):
 			_vertical_touches.erase(event.index)
 			get_viewport().set_input_as_handled()
 			return
 		if event.pressed:
-			if rise.get_global_rect().has_point(event.position):_vertical_touches[event.index]=1
-			elif sink.get_global_rect().has_point(event.position):_vertical_touches[event.index]=-1
+			if valley.boost.visible and valley.boost.get_global_rect().has_point(event.position):_vertical_touches[event.index]=2
+			elif rise.visible and rise.get_global_rect().has_point(event.position):_vertical_touches[event.index]=1
+			elif sink.visible and sink.get_global_rect().has_point(event.position):_vertical_touches[event.index]=-1
 			if _vertical_touches.has(event.index):
 				get_viewport().set_input_as_handled()
 				return
 	if event is InputEventScreenDrag and _vertical_touches.has(event.index):
 		get_viewport().set_input_as_handled()
 		return
+	_touch.extra_button_row=theft.meter if theft.meter.visible else storm.meter
 	if _touch.route(event,false):
 		get_viewport().set_input_as_handled()
 		return
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _changing or _network_modal or is_book_open():return
+	if not swim_controls_active():return
 	if event is InputEventMouseButton and event.pressed and event.device != -1:
 		# Give the HUD first use of the press, just like the town camera.
 		if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -608,8 +803,64 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.keycode==KEY_ESCAPE:_release_look()
 			return
 		if event.keycode==KEY_ESCAPE:_reset_input()
+		elif (event.physical_keycode==KEY_T or event.keycode==KEY_T) and valley.race.available():
+			valley.race.open()
+			get_viewport().set_input_as_handled()
+		elif event.physical_keycode==KEY_G or event.keycode==KEY_G:
+			canyon.use_ability()
+			get_viewport().set_input_as_handled()
+		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
+			if theft.active:
+				theft.act(1)
+				get_viewport().set_input_as_handled()
+			elif storm.job>=0:
+				storm.pump(1)
+				get_viewport().set_input_as_handled()
+			elif sub.can_act():
+				sub.interact()
+				get_viewport().set_input_as_handled()
+			elif deep.can_act():
+				deep.interact()
+				get_viewport().set_input_as_handled()
+			elif nursery.can_act():
+				nursery.interact()
+				get_viewport().set_input_as_handled()
+			elif city.can_act():
+				city.act(1)
+				get_viewport().set_input_as_handled()
+			elif caverns.can_turn():
+				caverns.turn(1)
+				get_viewport().set_input_as_handled()
+			elif canyon.can_act():
+				canyon.interact()
+				get_viewport().set_input_as_handled()
+			elif valley.can_act():
+				valley.interact()
+				get_viewport().set_input_as_handled()
+			elif boarding.in_reach():
+				boarding.offer()
+				get_viewport().set_input_as_handled()
+			elif cargo.encounter.nearby():
+				cargo.encounter.distract()
+				get_viewport().set_input_as_handled()
+			elif rescue.can_act():
+				rescue.interact()
+				get_viewport().set_input_as_handled()
+			elif kingdom.can_act():
+				kingdom.interact()
+				get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_C or event.keycode==KEY_C:
 			_toggle_mouse_look()
+			get_viewport().set_input_as_handled()
+		elif event.physical_keycode==KEY_Q or event.keycode==KEY_Q:
+			if theft.active: theft.act(0)
+			elif storm.job>=0: storm.pump(0)
+			elif city.can_act(): city.act(0)
+			elif caverns.can_turn(): caverns.turn(-1)
+			elif not valley.riding and not canyon.ride.riding and (not city.inside or cargo.towing): cargo.interact()
+			get_viewport().set_input_as_handled()
+		elif event.physical_keycode==KEY_P or event.keycode==KEY_P:
+			cargo.ping()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_R or event.keycode==KEY_R:
 			_toggle_sonar()
@@ -620,7 +871,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.physical_keycode==KEY_B or event.keycode==KEY_B:
 			open_photo_book()
 			get_viewport().set_input_as_handled()
-		elif event.keycode==KEY_E:return_to_shop()
 
 func _look(at: Vector2, gain: float) -> void:
 	_yaw=wrapf(_yaw-at.x*gain,-PI,PI)
@@ -649,7 +899,7 @@ func _physics_process(delta: float) -> void:
 		if _flash!=null:
 			_flash.color.a=(_flash_time/0.22)*0.42
 			if _flash_time<=0.0:_flash.hide()
-	if _photo_account != null and not bool(_photo_account.get("admitted")):
+	if not _photo_save_available():
 		if not _reef_photos.is_empty() or not _photo_pending_id.is_empty() or is_book_open():
 			_reef_photos.clear()
 			_photo_pending_id = ""
@@ -658,7 +908,33 @@ func _physics_process(delta: float) -> void:
 				photo_book.configure_tabs(empty_tabs)
 				if is_book_open():
 					close_photo_book()
-	if _changing or _network_modal or is_book_open():return
+	art.stream.update(diver.position)
+	valley.race.update(delta)
+	boarding.update_prompt()
+	var blocked := not swim_controls_active()
+	cargo.update(delta,blocked)
+	rescue.update(delta,blocked)
+	kingdom.update(delta,blocked)
+	wildlife.update(delta,blocked)
+	valley.update(delta,blocked)
+	canyon.update(delta,blocked)
+	caverns.update(delta,blocked)
+	city.update(delta,blocked)
+	deep.update(delta,blocked)
+	nursery.update(delta,blocked)
+	if night!=null: night.update(delta,blocked)
+	if is_instance_valid(_presence) and _presence.admitted:
+		reef_event=encounters.view(_presence.reef_event,wildlife.clock)
+	elif OS.has_feature("web"):
+		reef_event={"id":"idle"}
+	else:
+		reef_event=encounters.advance(wildlife.clock)
+	sub.update(delta,blocked)
+	storm.update(delta,blocked)
+	theft.update(delta,blocked)
+	if blocked:
+		finder.update(delta,true)
+		return
 	var kb := _directional_input()
 	kb += Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	var axis:Vector2=(kb+_pad.move()+diver.touch_motion).limit_length()
@@ -667,9 +943,11 @@ func _physics_process(delta: float) -> void:
 	var aim:Vector2=(_pad.look()+_touch.look_motion).limit_length()
 	_look(aim,delta*1.65)
 	var lift:float=float(geysers.updraft_at(diver.position,vertical<-0.1)) if geysers!=null else 0.0
+	if vertical>=0: lift+=caverns.lift(diver.position)+nursery.lift
 	_swim(axis,vertical,delta,lift)
 	art.update_depth_mood(diver.position.y)
 	_update_camera(delta)
+	finder.update(delta,false)
 	if treasures!=null:
 		treasures.check_diver(diver.position, camera)
 	if rings!=null:
@@ -679,20 +957,50 @@ func _physics_process(delta: float) -> void:
 		if _banner_time<=0.0 and treasure_banner!=null:
 			treasure_banner.hide()
 	var heading := "%s   ·   %d m" % [art.landmark(diver.position),roundi(-diver.position.y)]
+	if sub.aboard: heading="Kestrel   ·   Bridge"
+	if diver.position.y>0: heading="Above the waves   ·   %d m"%roundi(diver.position.y)
 	if depth.text != heading:
 		depth.text = heading
 		depth.reset_size()
 	var counts := Vector2i(treasures.found_count, rings.passed_count)
-	if counts != _previous_counts:
+	var goal := finder.goal() if sonar.enabled or counts==Vector2i.ZERO else ""
+	if valley.riding: goal=valley.status()
+	if canyon._inside or canyon.ride.riding or caverns.current>=0: goal=""
+	if caverns.current>=0 and (valley.riding or canyon.ride.riding): goal="Dismount to turn the mirrors"
+	if city.inside and not cargo.towing: goal=city.status()
+	if nursery.inside or nursery.riding: goal=nursery.status()
+	if deep.inside: goal=deep.status()
+	if night!=null:
+		var bloom:=night.status()
+		if not bloom.is_empty(): goal=bloom
+	if sub.inside: goal=sub.status()
+	var salvage:=storm.status()
+	if not salvage.is_empty(): goal=salvage
+	var missing:=theft.status()
+	if not missing.is_empty(): goal=missing
+	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
+		_previous_goal = goal
 		var parts := PackedStringArray()
 		if counts.x > 0:
 			parts.append("Treasures %d / %d" % [counts.x, treasures.total_count()])
 		if counts.y > 0:
 			parts.append("Rings %d / %d" % [counts.y, rings.total_count()])
-		activity_counts.text = "  ·  ".join(parts)
-		activity_counts.visible = not parts.is_empty()
+		activity_counts.text = goal if not goal.is_empty() else "  ·  ".join(parts)
 		activity_counts.reset_size()
+	var meter := kingdom.meter if kingdom.meter.visible else rescue.meter
+	if kingdom.meter.visible: rescue.meter.hide()
+	if cargo.encounter.meter.visible:
+		meter.hide()
+		meter = cargo.encounter.meter
+	if canyon.meter.visible:
+		meter.hide()
+		meter=canyon.meter
+	if meter.visible: wildlife.meter.hide()
+	elif wildlife.meter.visible: meter = wildlife.meter
+	if meter.visible and treasure_banner.visible and meter.get_global_rect().intersects(treasure_banner.get_global_rect()):
+		meter.hide()
+	activity_counts.visible = not activity_counts.text.is_empty() and not (meter.visible and meter.get_global_rect().intersects(activity_counts.get_global_rect()))
 
 
 func _on_ring_passed(passed: int, total: int, completed: bool) -> void:
@@ -718,25 +1026,63 @@ func _on_treasure_found(title: String, found: int, total: int) -> void:
 	treasure_banner.show()
 
 func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
+	if sub.aboard:
+		sub.walk(axis,dt)
+		return
 	var local:=Vector3(axis.x,0,axis.y)
 	var target := (Basis(Vector3.UP,_yaw)*local + Vector3.UP*vertical*.72).limit_length()*SPEED
 	# Help with depth only while steering through the highlighted hoop.
 	# A manual rise/dive or a vent always wins, even with a partial stick tilt.
-	if is_zero_approx(vertical) and is_zero_approx(lift) and rings.lead != null:
+	if nursery.riding:
+		target=nursery.steer(axis,vertical,dt)
+		lift=0
+	elif canyon.ride.riding:
+		target=canyon.ride.steer(axis,vertical,dt)
+		lift=0
+	elif valley.riding:
+		target=valley.steer(axis,vertical,dt)
+	elif cargo.towing:
+		target = cargo.tow_velocity(target,vertical,lift)
+		lift = 0.0
+	elif is_zero_approx(vertical) and is_zero_approx(lift) and rings.lead != null:
 		target = _trim_depth(target, rings.lead)
-	if swim_player!=null:
-		DIVER_VIEW.animate(swim_player,target.length_squared()>.15)
+	if not cargo.towing and not valley.riding and not canyon.ride.riding and not nursery.riding:
+		target = rescue.velocity(diver.position,target,vertical)
+		target = wildlife.pace(target)
+		if kingdom.school.active and not kingdom.school.startled and not kingdom.school.split and not kingdom.school.settling:
+			# Full keyboard input can pace the school. Leave lateral movement free.
+			var offset := kingdom.school.center-diver.position
+			var toward := offset.normalized()
+			var pace := clampf(3.82+(offset.length()-3.55)*1.25,2.5,SPEED)
+			target -= toward*maxf(target.dot(toward)-pace,0.0)
+	var before := diver.position
+	DIVER_VIEW.ride(avatar,swim_player,target.length_squared()>.15,network_scooter())
+	if canyon.ride.riding and canyon.record==63: avatar.get_node("Echo").gild()
+	if canyon.patrol.push.length_squared()>.05: target=canyon.patrol.push
 	target.y+=lift
-	diver.velocity=diver.velocity.move_toward(target,(18.0 if target.length_squared()>.03 else 26.0)*dt)
+	target+=valley.flow(before)
+	if deep.inside: target=deep.flow(before,target,vertical)
+	var accel := 18.0 if target.length_squared()>.03 else 26.0
+	diver.velocity=diver.velocity.move_toward(target,(49.0 if nursery.riding or valley.riding or canyon.ride.riding or canyon.patrol.push.length_squared()>.05 else accel)*dt)
 	diver.move_and_slide()
-	var at:=diver.position
+	var at:=BOUNDS.limit(before,diver.position)
 	var floor_y:float=art.floor_at(at)
 	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=floor_y+.9 and diver.velocity.y<0.0):
 		diver.velocity.y=0.0
-	diver.position=Vector3(clampf(at.x,-EXTENT.x,EXTENT.x),clampf(at.y,floor_y+.9,TOP),clampf(at.z,-EXTENT.y,EXTENT.y))
-	if Vector2(target.x,target.z).length_squared()>.04:
+	diver.position=Vector3(at.x,clampf(at.y,floor_y+.9,TOP),at.z)
+	if canyon.ride.jump>0: diver.position.y=canyon.ride.height()
+	if _photo_account==null and not OS.has_feature("web") and _distance<LOGBOOK.RULES.data.meters:
+		var step:=before.distance_to(diver.position)
+		if step<=LOGBOOK.RULES.data.maxSpeed*dt+1.: set_dive_distance(_distance+step)
+	valley.advance(before,diver.position)
+	avatar.rotation.z=lerpf(avatar.rotation.z,nursery.bank if nursery.riding else valley.turn*.22,minf(1,dt*6))
+	if valley.riding or canyon.ride.riding or nursery.riding:
+		avatar.rotation.y=_yaw+PI
+	elif Vector2(target.x,target.z).length_squared()>.04:
 		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(target.x,target.z),minf(1.0,dt*11.0))
 	avatar.rotation.x=lerpf(avatar.rotation.x,-clampf(diver.velocity.y*.12,-.32,.32),minf(1.0,dt*8.0))
+
+	if canyon.ride.jump>0: avatar.rotation.x=clampf((.82-canyon.ride.jump)*.95,-.69,.69)
 
 func _trim_depth(target: Vector3, hoop: Node3D) -> Vector3:
 	var speed := target.length()
@@ -759,31 +1105,137 @@ func _trim_depth(target: Vector3, hoop: Node3D) -> Vector3:
 
 
 func _update_camera(dt: float) -> void:
+	if sub.aboard:
+		sub.frame(camera)
+		return
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
-	var pivot := diver.position + Vector3.UP * .36
-	var arm := Basis(Vector3.UP,_yaw) * Basis(Vector3.RIGHT,-_pitch) * Vector3.BACK
-	var destination := pivot + arm * (5.2 + narrow * 1.45)
-	destination.y = clampf(destination.y, art.floor_at(destination) + .38, .1)
+	if rescue.is_inside_tree(): rescue.frame_target(dt,_yaw)
+	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset + kingdom.view_offset
+	# See the whole loop while circling the coral. Pull back for two swimmers.
+	var frame_shrine:=maxf(city.framing,nursery.framing)
+	var circle := rescue.circle_view
+	var wide := maxf(rescue.wide_view,kingdom.wide)
+	if night!=null: wide=maxf(wide,night.wide)
+	# Rock walls occlude the distant water in the chambers. Keep the full
+	# horizon at the surface and draw only the nearby halls on touch screens.
+	if FIT.touch_available(): camera.far=lerpf(72,39,caverns.framing)
+	if caverns.framing>.001:
+		var side:=lerpf(1.58,-1.34,narrow)
+		pivot+=Vector3(side,-.42,0).rotated(Vector3.UP,_yaw)*caverns.framing
+		wide=maxf(wide,.42*caverns.framing)
+	if frame_shrine>.001:
+		pivot+=Vector3(3.25-1.8*narrow,-.25,0).rotated(Vector3.UP,_yaw)*frame_shrine
+		wide=maxf(wide,.43*frame_shrine)
+	if canyon.framing>.001:
+		wide=maxf(wide,canyon.framing)
+		pivot+=Vector3(1.45-.8*narrow,-.52,0).rotated(Vector3.UP,_yaw)*canyon.framing
+	if circle>.001: pivot = pivot.lerp(rescue.points[rescue.LOOP],circle*(.74-.29*narrow))
+	var pitch := lerpf(minf(1.12,-_pitch+.64*cargo.net_focus),-1.46,circle)
+	pitch = lerpf(pitch,minf(pitch,-.54),kingdom.wide)
+	var arm := Basis(Vector3.UP,_yaw+rescue.view_yaw+kingdom.view_yaw)*Basis(Vector3.RIGHT,pitch)*Vector3.BACK
+	var rush := smoothstep(SPEED,valley.BOOST,absf(valley.throttle))
+	if canyon.ride.riding: rush=1
+	if nursery.riding:
+		wide=1
+		rush=smoothstep(5,16,diver.velocity.length())
+	camera.fov = 66+circle*(26+11*narrow)+wide*4+8*rush
+	var destination := pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
+	var focus:=pivot
+	if theft.framing>.001:
+		var offset:=theft.shoulder*lerpf(1.85,.88,narrow)
+		destination+=Vector3(offset,.08,-1.16).rotated(Vector3.UP,_yaw)*theft.framing
+		focus+=Vector3(offset*.63,-.53,-.8).rotated(Vector3.UP,_yaw)*theft.framing
+	if frame_shrine>.001:
+		# Look past the swimmer's shoulder while keeping free look and collision.
+		destination+=Vector3(1.02,-.22,-2.68).rotated(Vector3.UP,_yaw)*frame_shrine
+		focus+=Vector3(-3.1+1.6*narrow,-.38,-3.2).rotated(Vector3.UP,_yaw)*frame_shrine
+	if city.reveal>.001:
+		var altar:=city.LOG.site(3)
+		destination=destination.lerp(altar+Vector3(-3,4.9,21),city.reveal)
+		focus=focus.lerp(altar+Vector3(-2.5,4.1,-1),city.reveal)
+	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
+	var submerged := clampf(destination.y,art.floor_at(destination)+.38,-.18)
+	# The wide follow camera needs to swim under each lintel with the fish.
+	if kingdom.wide>.01:
+		for gate in [kingdom.school.path[0],kingdom.school.path[2]]:
+			var range_xz := Vector2(destination.x-gate.x,destination.z-gate.z).length()
+			var pass_under := (1-smoothstep(3.6,7.1,range_xz))*kingdom.wide
+			submerged = lerpf(submerged,minf(submerged,-2.55),pass_under)
+	destination.y = lerpf(submerged,clampf(destination.y,1.6,3.4),surfacing)
 	var at := destination if dt <= 0.0 else camera.position.lerp(destination, 1.0-exp(-13.0*dt))
 	# Check the smoothed path too, so orbiting beside the arch can't cut through a post.
 	if dt > 0.0:
 		var query := PhysicsRayQueryParameters3D.create(pivot, at, 1, [diver.get_rid()])
+		if circle>.01: query.exclude = [diver.get_rid(),rescue.trail.post.get_rid()]
 		var wall := get_world_3d().direct_space_state.intersect_ray(query)
 		if not wall.is_empty():
 			at = wall.position - pivot.direction_to(wall.position) * .15
 	camera.position = at
-	if at.distance_squared_to(pivot) > .02:
+	art.update_waterline(diver.global_position,camera.global_position)
+	if surfacing > 0 or _waves.playing:
+		_bubbles.volume_db = lerpf(-12,-40,surfacing)
+		_waves.volume_db = lerpf(-42,-18,surfacing)
+		if surfacing > 0 and not _waves.playing: _waves.play()
+		elif surfacing <= 0: _waves.stop()
+	if at.distance_squared_to(focus) > .02:
 		# Keep the swimmer in the lower third and the next opening in sight.
-		camera.look_at(pivot, Vector3.UP)
-		camera.rotate_object_local(Vector3.RIGHT, .203)
+		camera.look_at(focus, Vector3.UP)
+		camera.rotate_object_local(Vector3.RIGHT, (.203-.045*wide)*(1-circle)-.116*absf(kingdom.view_yaw)*(1-narrow))
+
+	if canyon.ride.riding: canyon.ride.frame(camera)
+	nursery.frame(camera)
+	if deep.inside: deep.frame(camera)
+
+func network_dive_look() -> Dictionary:
+	return {"diveLook":avatar.get_meta("dive_look"),"character":avatar.get_meta("avatar_id")}
+
+func set_dive_distance(meters: float) -> void:
+	var goal:=float(LOGBOOK.RULES.data.meters)
+	var old:=_distance
+	_distance=clampf(meters,0,goal)
+	if back==null or int(old)==int(_distance): return
+	back.set_progress(_distance/goal)
+	if _distance==goal and not treasure_banner.visible:
+		treasure_banner.text="Dive ready! Return to the shop to log it."
+		treasure_banner.add_theme_color_override("font_color",UI.GOLD)
+		_banner_time=3.
+		treasure_banner.show()
+
+func dive_status() -> String:
+	var left:=ceili(LOGBOOK.RULES.data.meters-_distance)
+	return "Dive ready to log!" if left<=0 else "Explore %d m more to log this dive."%left
+
+func _log_return() -> bool:
+	if _logged or _distance<LOGBOOK.RULES.data.meters: return true
+	if _photo_account==null:
+		_logged=LOGBOOK.save(_profile)
+	elif _photo_account.has_method("save_dive_style"):
+		var reply: Array=[]
+		var receive:=func(op: String,ok: bool,_text: String):
+			if op=="return": reply.append(ok)
+		_photo_account.dive_style_result.connect(receive)
+		if _photo_account.save_dive_style():
+			var until:=Time.get_ticks_msec()+3500
+			while reply.is_empty() and Time.get_ticks_msec()<until:
+				await get_tree().process_frame
+		if is_instance_valid(_photo_account): _photo_account.dive_style_result.disconnect(receive)
+		_logged=not reply.is_empty() and reply[0]
+	if _logged: get_tree().set_meta("scuba_unlock",LOGBOOK.read(_profile,_photo_account).dives)
+	return _logged
 
 func return_to_shop() -> void:
-	if _changing:return
+	if not swim_controls_active():return
 	_changing=true
 	_reset_input()
+	finish_return()
+
+func finish_return() -> void:
 	var tree:=get_tree()
-	tree.set_meta("scuba_shop_return",true)
+	if not await _log_return():
+		# A lost reply must never trap a player in the reef.
+		tree.set_meta("scuba_unlock",-1)
+	tree.set_meta("scuba_shop_return","gear" if theft.recovered_gear else "reef")
 	tree.set_meta("room_destination","dive_shop")
 	if await TRAVEL.change(tree,"res://game/room.tscn","res://game/scuba/shop.tscn")!=OK:
 		_changing=false

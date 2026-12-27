@@ -4,6 +4,7 @@ Run Blender in background: blender -b -P game/scuba/reef_kit/build_reef.py
 """
 import math
 import random
+import sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -11,6 +12,15 @@ from mathutils import Vector
 ROOT=Path(__file__).resolve().parent
 R=random.Random(722)
 TAU=math.tau
+# Split long batches along routes. Keep each connected rock or plant whole,
+# including its normals and (on the walls) all the faces of its collider.
+SECTORS={
+    'reef-bay': ((0,58), (-30,)),
+    'reef-shoals': ((0,58), (-30,)),
+    'reef-kingdom-gardens': ((-32,), (46,)),
+    'reef-sanctuary-gardens': ((16,), (46,)),
+}
+
 class Mesh:
     def __init__(self):
         self.v=[]; self.f=[]; self.c=[]
@@ -66,7 +76,62 @@ class Mesh:
             self.face([p+i,p+j,p+n+j,p+n+i],c)
         self.face([p+i for i in range(n-1,-1,-1)],c)
         self.face([p+n+i for i in range(n)],c)
+    def split(self,name):
+        roots=list(range(len(self.v)))
+        def root(i):
+            while i!=roots[i]:
+                roots[i]=roots[roots[i]]
+                i=roots[i]
+            return i
+        for face in self.f:
+            first=root(face[0])
+            for i in face[1:]:
+                roots[root(i)]=first
+        xs,zs=SECTORS[name]
+        parts={}
+        for face,color in zip(self.f,self.c):
+            x,y,_=self.v[root(face[0])]
+            cell=sum(x>cut for cut in xs)+(1+len(xs))*sum(-y>cut for cut in zs)
+            if cell not in parts:parts[cell]=(Mesh(),{})
+            piece,indices=parts[cell]
+            for i in face:
+                if i not in indices:
+                    indices[i]=len(piece.v)
+                    piece.v.append(self.v[i])
+            piece.face([indices[i] for i in face],color)
+        assert sum(len(m.f) for m,_ in parts.values())==len(self.f)
+        scene=['[gd_scene format=3]', '',
+               '[ext_resource type="Script" path="res://game/scuba/reef_sector.gd" id="1"]', '',
+               '[node name="'+name+'" type="Node3D"]','script = ExtResource("1")','pieces = {']
+        for index,key in enumerate(sorted(parts)):
+            piece,_=parts[key]
+            tile=name+(f'-{key}' if index else '')
+            piece.write_glb(tile)
+            x,y,_=zip(*piece.v)
+            a,b=math.floor(min(x)),math.floor(-max(y))
+            w,h=math.ceil(max(x))-a,math.ceil(-min(y))-b
+            scene.append(f'"{tile}.glb": Rect2({a}, {b}, {w}, {h}),')
+        scene[-1]=scene[-1].rstrip(',')
+        (ROOT/(name+'.tscn')).write_text('\n'.join(scene+['}','']),encoding='utf-8',newline='\n')
     def export(self,name):
+        if '--stream-only' in sys.argv and name not in SECTORS:return
+        if '--cavern-mouth-only' in sys.argv and name!='reef-bay':
+            return
+        if '--valley-only' in sys.argv and name not in ('reef-sand','reef-bay','reef-shoals'):
+            return
+        if '--kingdom-only' in sys.argv and not name.startswith(('reef-sanctuary','reef-kingdom')):
+            return
+        if '--sanctuary-only' in sys.argv and not name.startswith('reef-sanctuary'):
+            return
+        if '--boat-only' in sys.argv and name not in ('reef-boarding','reef-bay','reef-shoals','reef-sand'):
+            return
+        if '--bay-only' in sys.argv and name not in (
+                'reef-sand','reef-gardens','reef-bluewater','reef-caverns',
+                'reef-crystals','reef-bay','reef-shoals','reef-mailboat'):
+            return
+        if name in SECTORS:self.split(name)
+        else:self.write_glb(name)
+    def write_glb(self,name):
         bpy.ops.object.select_all(action='SELECT')
         bpy.ops.object.delete(use_global=False)
         mesh=bpy.data.meshes.new(name+'Surface')
@@ -97,13 +162,15 @@ class Mesh:
         print(f'REEF {name}: {len(mesh.loop_triangles)} tris, 1 surface')
         bpy.ops.export_scene.gltf(filepath=str(ROOT/(name+'.glb')),export_format='GLB',export_vertex_color='ACTIVE')
 def floor(z):
-    return -6.4-max(0,min(22,8-z))*.5
+    return -6.4-max(0,min(22,8-z))*.5-max(0,min(30,-30-z))*.42
 def mix(a,b,t):
     return ''.join(f'{round(int(a[i:i+2],16)*(1-t)+int(b[i:i+2],16)*t):02x}' for i in (0,2,4))
 
 sand=Mesh()
-xs=[i*2 for i in range(-18,19)]
-zs=[-34,-32,-30,-28,-26,-24,-22,-20,-18,-16,-14,-12,-10,-8,-6,-4,-2,0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34]
+xs=range(-64,129,2)
+zs=range(-84,35,2)
+offshore=random.Random(418)
+valley=random.Random(931)
 for j,z in enumerate(zs):
     for x in xs:
         sand.vertex((x,floor(z)-.055,z))
@@ -118,7 +185,9 @@ for j,z in enumerate(zs[:-1]):
         shelf=mix('baa47e','789595',t)
         f=max(0,min(1,(dist-2.7)/10))*.60
         c=mix(channel,shelf,f)
-        c=mix(c,'dce6c0' if R.random()<.65 else '8e9587',R.uniform(0,.1))
+        rng=R if -36<=x<36 and z>=-34 else (offshore if x<64 else valley)
+        c=mix(c,'556c90',min(.58,max(0,(-30-zz)/55)))
+        c=mix(c,'dce6c0' if rng.random()<.65 else '8e9587',rng.uniform(0,.1))
         sand.face([a,a+len(xs),a+len(xs)+1,a+1],c)
 # Thin sinuous ripples contour each bed; all are within 1cm of the swim floor.
 for _ in range(80):
@@ -132,6 +201,12 @@ for _ in range(80):
         p=(xx,floor(zz)-.042,zz-w); q=(xx,floor(zz)-.041,zz+w)
         if last:sand.polygon([last[0],last[1],q,p],tint)
         last=p,q
+# A shallow viewing angle from the surface can see past the old shore edge.
+# Continue the last strip of sand under the water beyond the swim boundary.
+for i,x in enumerate(xs[:-1]):
+    a=(len(zs)-1)*len(xs)+i
+    c=sand.c[(len(zs)-2)*(len(xs)-1)+i]
+    sand.face([a,sand.vertex((x,-6.455,108)),sand.vertex((xs[i+1],-6.455,108)),a+1],c)
 sand.export('reef-sand')
 
 reef=Mesh()
@@ -269,7 +344,8 @@ for side in (-1,1):
         terrace(reef,x,y,z,R.uniform(2.2,5.0),R.uniform(2.9,5.1),R.uniform(1.7,4.5),crag)
 for x in range(-27,28,6):
     z=R.uniform(-31.5,-28.9)
-    terrace(reef,x,floor(z)-.55,z,R.uniform(3.2,5.3),R.uniform(2.5,4.1),R.uniform(5.2,12.4),dark)
+    # Keep existing garden seeds stable as we cut channels through this ridge.
+    terrace(reef if x in (-9,21,27) else Mesh(),x,floor(z)-.55,z,R.uniform(3.2,5.3),R.uniform(2.5,4.1),R.uniform(5.2,12.4),dark)
 reef.export('reef-gardens')
 
 gate=Mesh()
@@ -344,7 +420,7 @@ wreck.export('reef-wreck')
 trench=Mesh()
 # Detached sheet-metal wing and an opposing limestone shoulder make the deep
 # landmarks tell apart even through fog. Keep every geyser's base free.
-for x,z,w,d,h in [(-22,-23,3.7,2.65,.61),(-20,-26.1,3.2,1.1,2.39),(-25,-22,2.8,3,5.0),(-18,-25.9,3.0,2.1,4.8),(-15.7,-26,2.1,1.9,5.7),
+for x,z,w,d,h in [(-22,-23,3.7,2.65,.61),(-20,-26.1,3.2,1.1,.68),(-25,-22,2.8,3,5.0),(-17,-25.9,2.2,2.1,4.8),(-15.7,-26,2.1,1.9,5.7),
                    (20,-22,3.0,2.45,2.32),(24,-22.6,4,2.4,3.0),(17.1,-26,3.0,2.5,3.7)]:
     terrace(trench,x,floor(z)-.45,z,w,d,h,dark)
 for x,z in [(-20.9,-22.5),(-23.1,-21.9),(-20,-24.4),(-17.1,-25.1),(21.4,-22.3)]:
@@ -443,3 +519,378 @@ for i in range(8):
     ring.column(1.58*math.cos(a),1.58*math.sin(a),0,
                 [(-.15,.06,.06,0,0),(0,.155,.155,0,0),(.15,.06,.06,0,0)],['ffffff'],n=6,irregular=0)
 ring.export('melody-ring')
+
+# Two vaulted chambers with a narrow saddle between them. The same shell
+# renders both faces and supplies the camera and swimming collision mesh.
+R.seed(556)
+cave=Mesh()
+gems=Mesh()
+bay=Mesh()
+plants=Mesh()
+boat=Mesh()
+facets=[['536abc','58cadf','92f6fd','dcffff'],['6d46ac','9473e9','df9cfa','ffe5ff'],
+        ['147e9d','25d5c3','9fffdb','edfff6']]
+def cluster(x,y,z,h,down=1):
+    for i in range(5):
+        angle=i*2.4
+        a=math.cos(angle); b=math.sin(angle)
+        length=h*(1 if i==0 else R.uniform(.28,.76))
+        p=Vector((x+a*i*h*.05,y,z+b*i*h*.05))
+        axis=Vector((a*i*.16,down,b*i*.16)).normalized()*length
+        tip=p+axis
+        pal=R.choice(facets)
+        def rim(j):
+            return Vector((math.cos(j*TAU/5),0,math.sin(j*TAU/5)))*length*.142
+        for j in range(5):
+            u=rim(j); v=rim(j+1)
+            q=p+axis*.74
+            gems.polygon([p+u,p+v,q+v,q+u],pal[j%3])
+            gems.polygon([q+u,q+v,tip],pal[2+j%2])
+
+sections=[(-21.65,-26.6,4.25,6),(-22,-30,5.1,7),(-24,-35,7,9.6),
+          (-27,-39,7.4,10),(-30,-44,4.7,7),(-30,-48,5.15,7.2),
+          (-28,-52,7.8,11),(-25,-56,8.4,10.7),(-22,-60,5.7,8),(-21,-64,5.5,7.8)]
+inside=['233861','274673','37547c','386385','235272','505589']
+outside=['2f4267','466589','45879c','468391','648f9f']
+last=None
+for number,(x,z,w,h) in enumerate(sections):
+    y=floor(z)
+    frame=[(-1,-.19),(-1,.31),(-.86,.67),(-.5,.91),(0,1),(.55,.9),(.88,.62),(1,.26),(1,-.19)]
+    inner=[(x+dx*w,y+dy*h,z) for dx,dy in frame]
+    outer=[(x+dx*(w+R.uniform(3.8,6.4)),y+dy*(h+R.uniform(2,4.1)),z) for dx,dy in frame]
+    rim=inner+outer[::-1]
+    if last:
+        for j in range(len(rim)):
+            cave.polygon([rim[j-1],rim[j],last[j],last[j-1]],R.choice(inside if 0<j<len(inner) else outside))
+    last=rim
+    if number in (0,len(sections)-1):
+        for j in range(1,len(inner)):
+            cave.polygon([inner[j-1],inner[j],outer[j],outer[j-1]],R.choice(outside))
+        for i in range(-3,4):
+            cluster(x+i*w*.27,y+h*(1.1-.036*i*i),z,R.uniform(1.6,3))
+    for side in (-1,1):
+        cluster(x+side*(w-1.22),y-.12,z,R.uniform(1.8,4))
+        cluster(x+side*w*.45,y+h*.96,z,R.uniform(1.18,2.95),-1)
+        for i in range(3):
+            terrace(bay,x+side*(w-.63),y-.75,z+i*.67,1.35,1.55,R.uniform(.9,2),dark,6)
+        fan(plants,x+side*w*.8,y,z+.85,2,.65,cool if number%2 else berry)
+    for i in range(3):
+        cluster(x+R.uniform(-1,1),y-.05,z+i*.85,.28)
+cave.export('reef-caverns')
+gems.export('reef-crystals')
+
+# Perimeter cliffs, outer gardens and a sheltered path west of the bay current.
+for side in [-1,1]:
+    for z in range(-78,30,7):
+        rim=120 if side==1 and -52<=z<=24 else 61*side
+        terrace(bay,rim,floor(z)-3,z,5.8,6.8,min(R.uniform(7,16),-floor(z)+1.8),crag,7)
+for x in range(-57,58,8):
+    # Open the two pillars in line with the cave exit. Still consume their
+    # random samples so every other landmark keeps its authored position.
+    terrace(Mesh() if x in (-25,-17) else bay,x,-32,-81,7.6,5.5,R.uniform(9,18),dark,8)
+beds=[(-6,-42,4),(-6,-50,7),(-3,-57,3),(22,-42,7),(25,-54,5),
+      (9,-70,3),(-10,-75,6),(-33,-70,6),(35,-69,8),(-13,-37,7)]
+for sign in (-1,1):
+    for z in range(-64,24,12):
+        beds.append((sign*R.uniform(45,51),z,R.uniform(3,10)))
+        if sign>0 or z>=-16:
+            beds.append((sign*R.uniform(34,40),z+R.uniform(-2,4),R.uniform(3,7)))
+for i,(x,z,h) in enumerate(beds):
+    pal=[pink,berry,yellow,cool][i%4]
+    y=floor(z)
+    # Leave room for the tallest sea fans under the new waterline.
+    h=min(h,-y-4.8)
+    terrace(bay,x,y-2,z,4.6,3.7,h+2,dark if z<-20 else stone,8)
+    for j in [-1,1]:
+        fan(plants,x+j,y+h-.18,z,R.uniform(2.7,4.2),j*.62,pal)
+        kelp(plants,x+j*3.8,y-.4,z,h+1.8)
+        for k in range(4):
+            sponge(plants,x+j*k*.42,y+h-.12,z+.88,.85+k*.19,pal[0],pal[2])
+    coral(plants,x,y+h-.18,z,2.5,yellow if i%2 else pink)
+# Current Valley. Keep the canyon run and the inside bypass clear. Isolate
+# the new seed so the rest of the reef, including shell sites, stays fixed.
+previous=R
+R=valley
+for x in range(61,121,7):
+    for z in (-55,27):
+        terrace(bay,x,floor(z)-3,z,7,6,min(-floor(z)+2.1,R.uniform(12,21)),crag,8)
+
+def pinnacle(x,z,rise,width,pal):
+    base=floor(z)
+    top=min(-2.6,base+rise)
+    terrace(bay,x,base-2.5,z,width,width*.87,top-base+2.5,dark if z<-8 else stone,8)
+    # Shelves of brightly rimmed table coral grow along the faces.
+    for j in range(5):
+        a=2.4*j+x
+        t=.38+j*.12
+        w=width*(1.08-.42*t)
+        r=min(width*.53,1.8)*R.uniform(.6,1.1)
+        plants.column(x+w*math.cos(a),base+(top-base)*t,z+.86*w*math.sin(a),
+            [(0,.25*r,.22*r,0,0),(.32,r,.8*r,0,0),(.43,r,.8*r,0,0),(.49,.86*r,.68*r,0,0)],
+            [pal[1],pal[0],pal[2],pal[0]],n=9,irregular=.11)
+    fan(plants,x,top-.18,z,min(-top-.4,3.7),R.uniform(-1.4,1.4),pal)
+    for j in (-1,1):
+        sponge(plants,x+j*.66,top-.1,z+.72,1.1,pal[0],pal[2])
+        kelp(plants,x+width*j,base-.1,z,min(-base-1,rise*.8))
+
+# Long spurs separate the calm inner garden from the moving water.
+for i,(x,z,h,w) in enumerate([
+        (60,19,2,4),(70,21,3,5),(81,15,3,4),(90,11,3,4),(101,6,6,4),
+        (111,-4,9,4),(114,-27,14,5),(107,-40,11,5),(94,-46,10,5),
+        (81,-49,17,6),(68,-46,10,5),(59,-19,9,4),(70,-2,6,4),(81,-7,9,4),
+        (89,-14,12,4),(90,-23,9,4),(79,-27,13,4),(63,-27,6,4),
+        (73,-16,3,2.8),(83,-20,4,2),(106,16,2,4),(113,12,3,4)]):
+    pinnacle(x,z,h,w,[pink,yellow,cool,berry][i%4])
+# Two natural bridges. Each has real collision and room below for a chase camera.
+for x,z,cap,ax,az in [(101,-17,-5,1,0),(81,-38,-10,0,1)]:
+    for sign in (-1,1):
+        px=x+ax*8.7*sign; pz=z+az*8.7*sign
+        pinnacle(px,pz,cap-floor(pz),3.7,cool if sign>0 else pink)
+    def bridge(t):
+        return (x+ax*t,cap+1.9-.04*t*t,z+az*t)
+    for j in range(-9,9,3):
+        bay.stem(bridge(j),bridge(j+3),1.35+abs(j)*.09,1.35+abs(j+3)*.09,crag[(j//3)%4],8)
+    for j in (-6,-2,3,6):
+        px,py,pz=bridge(j)
+        coral(plants,px,py+1.1,pz,1.6,yellow if j<0 else pink)
+
+R=previous
+bay.export('reef-bay')
+
+# Scattered sealed envelopes mark a safe route down to the mail boat.
+for i in range(11):
+    z=-27-3.18*i; x=-1+1.37*i+math.sin(i*1.4)*1.35; y=floor(z)+1.27
+    def letter(a,b):
+        return (x+a,y+b,z+b*.45+a*.25*math.cos(i))
+    plants.polygon([letter(-.58,-.33),letter(.58,-.33),letter(.58,.33),letter(-.58,.33)],'fff0bd')
+    for sign in [-1,1]:
+        plants.stem(letter(.56*sign,.31),letter(0,-.1),.042,.042,'db493d')
+    plants.stem(letter(0,-.1),letter(.01,-.1),.113,.113,'fa652b',8)
+    plants.stem((x,y-1.4,z),(x,y-.29,z),.035,.03,'be8540')
+plants.export('reef-shoals')
+
+# A listing postal launch. Clinker planks taper to a raised prow, with
+# portholes, a glazed wheelhouse, bent mast and a matching mail flag.
+outline=[(-2.6,-5.2),(2.6,-5.2),(2.9,.8),(2.25,3.7),(0,6.6),(-2.25,3.7),(-2.9,.8)]
+last=None
+for y,s,c in [(-30.65,.58,'192853'),(-29,.84,'303e60'),(-28.28,.96,'ae433a'),
+              (-28,1,'ffc452'),(-26.7,1,'265677'),(-26.43,1.04,'fff0bd')]:
+    rim=[(22+x*s,y-x*.13,-64+z*s) for x,z in outline]
+    if last:
+        for j in range(len(rim)):
+            boat.polygon([rim[j-1],rim[j],last[j],last[j-1]],c)
+    last=rim
+boat.polygon(last,'965445')
+for side in (-1,1):
+    for i in range(4):
+        p=Vector((22+side*2.95,-27.34-side*.34,-68+i*1.26))
+        out=Vector((side,0,0))
+        boat.stem(p-out*.56,p+out*.13,.36,.36,'ffc457',10)
+        boat.stem(p+out*.13,p+out*.17,.248,.248,'103557',10)
+boat.box(22,-25.68,-64,4,2.1,4,'ffc259')
+boat.box(22,-24.12,-64,3.85,1.17,3.9,'1a5375')
+for a in [-1,0,1]:
+    for b in [-1,1]:
+        boat.box(22+a*1.9,-24,-64+1.9*b,.19,1.45,.19,'fee6be')
+boat.box(22,-23.42,-64,4.6,.32,4.5,'d44b44')
+boat.stem((22,-24,-65),(21.66,-21.6,-65),.57,.55,'204861',9)
+boat.stem((21.66,-21.6,-65),(21.57,-21.1,-65),.63,.63,'ef6854',9)
+boat.stem((22,-27,-61),(20,-19,-62),.19,.09,'ae7658')
+boat.stem((20,-19,-62),(20,-18.6,-62),.18,.18,'ffc259')
+boat.box(21.52,-19.92,-62,2.75,1.6,.07,'e83837')
+for side in (-1,1):
+    z=-62+.06*side
+    boat.box(21.52,-19.92,z,1.75,1,.044,'fff1c6')
+    for sign in (-1,1):
+        boat.stem((21.52+sign*.86,-19.43,z),(21.52,-20.1,z),.065,.065,'e94b40')
+boat.export('reef-mailboat')
+
+# Local to ReturnBoat in the shallows. The charter launch is displayed at 1.7x.
+# Its existing steel handrails end at y=-.36, z=-5.56. Extend them into the
+# water so swimmers can see and reach the ladder from below the surface.
+boarding=Mesh()
+steel='bbecf3'
+gold='ffbb22'
+navy='163355'
+cream='fff9df'
+red='ff442c'
+for side,rail in [(-1,-.544),(1,.034)]:
+    end=-.255+side*.54
+    boarding.stem((rail,-.31,-5.55),(end,-.83,-5.76),.058,.077,steel,8)
+    boarding.stem((end,-.83,-5.76),(end,-3.26,-6),.077,.077,steel,8)
+    boarding.stem((end,-2.99,-5.97),(end,-3.3,-6),.098,.098,gold,8)
+    boarding.stem((end,-.79,-5.76),(end,-1.19,-5.8),.095,.095,red,8)
+for i in range(7):
+    y=-.82-i*.38
+    z=-5.76-i*.038
+    boarding.box(-.255,y,z,1.09,.086,.19,gold if i%3==0 else cream)
+    for j in range(-2,3):
+        boarding.box(-.255+j*.134,y+.046,z,.07,.019,.144,navy)
+
+# Orange and white rescue ring, clipped to the aft platform.
+def hoop(m,origin,r,tube,count,colors,flat=False):
+    x,y,z=origin
+    def p(i):
+        a=TAU*i/count
+        return (x+r*math.cos(a),y if flat else y+r*math.sin(a),z+r*math.sin(a) if flat else z)
+    for i in range(count):
+        m.stem(p(i),p(i+1),tube,tube,colors[i%len(colors)],7)
+hoop(boarding,(1.21,.85,-5.08),.49,.135,24,[red,red,red,red,cream,cream])
+hoop(boarding,(1.21,.85,-5.08),.68,.027,24,['f6cb81'])
+boarding.stem((1.21,1.32,-5.08),(1.6,1.32,-4.1),.062,.062,navy,8)
+
+# A striped mooring buoy with a weighted line and diver-down pennant.
+bx,bz=-3.42,-5.13
+for bottom,top,r1,r2,color in [
+        (-1.63,-1.41,.15,.38,navy),(-1.41,-1.1,.38,.57,gold),
+        (-1.1,-.76,.57,.66,red),(-.76,-.47,.66,.66,cream),
+        (-.47,-.12,.66,.57,red),(-.12,.14,.57,.46,cream),
+        (.14,.41,.46,.26,red),(.41,.52,.26,.18,navy),(.5,2.18,.044,.044,steel)]:
+    boarding.stem((bx,bottom+.62,bz),(bx,top+.62,bz),r1,r2,color,16)
+boarding.stem((bx,-.96,bz),(bx,-1.56,bz),.039,.039,'eccc91',6)
+for i in range(3):
+    boarding.stem((bx,-1.54-1.68*i,bz),(bx,-3.22-1.68*i,bz),.039,.039,'eccc91',6)
+    boarding.stem((bx,-2.5-i*1.68,bz),(bx,-2.64-i*1.68,bz),.072,.072,red,8)
+def flag(n,line):
+    y=[0,.04+.19*n,.23+.19*n,1.03][line]
+    return (bx-n*.36,2.74-y-.05*n,bz+.11*math.sin(n*2))
+for i in range(4):
+    for j,c in enumerate([red,cream,red]):
+        boarding.polygon([flag(i,j),flag(i,j+1),flag(i+1,j+1),flag(i+1,j)],c)
+for r in [.71,1.04]:
+    hoop(boarding,(bx,0,bz),r,.028,22,['abfff6','e2fffb','70d9eb'],True)
+boarding.export('reef-boarding')
+
+# Shell Cove extends the sunny shelf beyond the boat. The sand already runs
+# under this inlet. Split hard silhouettes from the soft, swimmable beds.
+R=random.Random(3037)
+banks=Mesh()
+beds=Mesh()
+lavender=('bd89f5','713e9d','ffdfed')
+lagoon=['144564','1b6976','429288','aae5bd','86bb9a']
+def bank(x,z,w,d,h,colors,full=True):
+    terrace(banks,x,-7.3,z,w,d,h+.9,lagoon if z<47 else crag,9)
+    if not full:return
+    y=-6.48+h
+    fan(beds,x,y,z,min(5.8-h,2.1),R.uniform(-1,1),colors)
+    for j in (-1,1):
+        a=x+w*.76*j
+        kelp(beds,a,-6.58,z+d*.31,R.uniform(2,4.8))
+        sponge(beds,x+.38*j,y,z+.18,R.uniform(.48,.87),colors[0],colors[2])
+    if h<3.8:coral(beds,x+.22,y,z-.27,1.7,colors,R.random()*4)
+
+# Rim and backdrop, with distinct hues as the diver rounds each bend.
+for i,z in enumerate(range(30,79,6)):
+    for x in [-2.2,60.5]:
+        # A gap at +42 links the two gardens. Move that buttress to the far shore.
+        bank(-60.5 if x<0 and z==42 else x,z,5.1,5.0,R.uniform(4.1,6.7),[lavender,cool,yellow][i%3],i%2==1)
+for i,x in enumerate(range(4,60,7)):
+    bank(x,74.6,5.7,5.1,R.uniform(4.3,6.7),cool,i%2==0)
+for i,x in enumerate(range(-58,-2,7)):
+    bank(x,74.6,5.3,4.3,R.uniform(2.1,4.9),pink,i%2==1)
+# Jellyfish channel, X 9 to 19. Leave room for surfacing and the follow camera.
+for i,z in enumerate([22,27,32,36]):
+    for side in [-1,1]:
+        bank(14+8.65*side,z,3.6,3.7,[2.25,4.8,3.8,2.8][i],lavender if side==1 else berry)
+        kelp(beds,14+6.3*side,-6.55,z-.67,4.5)
+# Current breaks. Each rock has a pocket of calm on its +Z side.
+for x in [21,29]:
+    bank(x,37.6,1.92,1.63,4.4,yellow)
+    for j in [-1,0,1]:
+        sponge(beds,x+.64*j,-6.45,39.5,.64+.14*j,'ff9033','ffef96')
+for i,x in enumerate([7,12,18,24,29,33]):
+    bank(x,47.7,3.3,2.45,1.8+1.5*math.sin(.72*i)**2,yellow)
+# Quiet side passages around the patrol and a kelp forest leading back home.
+for i,(x,z) in enumerate([(30,30),(36,33),(46,28),(52,36),(47,43),
+        (51,49),(53,55),(52,64),(35,62),(30,56),(23,56),(16,61),(8,53),(6,66),(24,68)]):
+    bank(x,z,3.4,3.3,R.uniform(1.45,4.4),[pink,cool,lavender][i%3])
+    for k in range(3):
+        kelp(beds,x+R.uniform(-3,3),-6.5,z+2.8,4.3)
+# Two linked swim-throughs in the quiet water behind the channel.
+for x,z in [(14,54),(21,62)]:
+    for s in [-1,1]:
+        bank(x+3.75*s,z,1.7,2,5.1,cool)
+    banks.column(x,-1.85,z,[(0,4.5,1.28,0,0),(.78,5.45,1.62,0,0),(1.28,3.9,1.13,.2,.2)],['225472','619899','bee1ad'],10,irregular=.06)
+for i in range(68):
+    x=R.uniform(3,55); z=R.uniform(25,69)
+    star(beds,x,z,R.uniform(.17,.48))
+    if i%2:kelp(beds,x,-6.5,z,R.uniform(.38,.87))
+banks.export('reef-sanctuary')
+beds.export('reef-sanctuary-gardens')
+
+# Coral Kingdom. Keep the sand lanes through the two gates clear for the
+# school. Soft plate coral, sea fans and sponges are a separate draw batch.
+R=random.Random(8703)
+palace=Mesh()
+garden=Mesh()
+royal=['332163','643f87','a05292','df858a','ffba80']
+peach=('ff8974','d4365f','ffe592')
+orchid=('ea68d2','783896','ffc7de')
+aqua=('37e1c3','086996','dcfb82')
+palettes=[peach,orchid,yellow,aqua]
+def plates(x,y,z,r,pal):
+    c,d,lip=pal
+    for j in range(3):
+        a=j*2.4+x
+        s=r*(1-j*.16)
+        garden.column(x+math.sin(a)*r*.28,y+j*.34,z+math.cos(a)*r*.34,
+            [(0,s*.28,s*.28,0,0),(.18,s*.91,s*.81,0,0),(.24,s,s*.92,0,0),
+             (.30,s,s*.92,0,0),(.33,s*.87,s*.79,0,0),(.29,s*.31,s*.28,0,0)],
+             [d,c,lip,lip,c,d],14,.0,.13)
+def tower(x,z,r,h,pal):
+    terrace(palace,x,-7.18,z,r,r*.92,h+.78,royal,9)
+    y=h-6.48
+    plates(x,y,z,r*.65,pal)
+    for j in range(2):
+        a=math.pi*j+x
+        px=x+math.sin(a)*r*.91
+        pz=z+math.cos(a)*r*.91
+        fan(garden,px,-6.52,pz,R.uniform(2.5,4.7),a+1.6,pal)
+        kelp(garden,px+.38,-6.6,pz+.35,R.uniform(2.0,4.9))
+        for k in range(3):
+            sponge(garden,px+k*.39,-6.51,pz-.63,R.uniform(.5,1.35),pal[0],pal[2])
+    if h<3.65: coral(garden,x,y+.54,z,min(2.7,5.52-h),pal,.35)
+
+# Fan-lined gateway and the crown at the far end of the palace.
+for i,z in enumerate(range(30,73,6)):
+    if z!=42:tower(-60,z,4.7,R.uniform(3.2,5.28),palettes[i%4])
+for i,(x,z,r,h) in enumerate([
+        (-10,31,3.15,3.5),(-28,27,2.9,3.6),(-40,24,2.85,2.6),(-51,26,2.35,3.3),
+        (-31,41,2.0,2.6),(-46,39,1.86,2.3),(-53,47,2.1,2.1),(-51,53,2.25,3.4),
+        (-46,56,2.48,4.55),(-41,56,2.6,3.45),(-37,58,2.15,2.54),
+        (-28,58,3.17,4.26),(-22,57,3.62,2.41),(-11,53,3.15,3.27),
+        (-12,63,3.01,4.44),(-33,66,2.55,4.54),(-53,67,3.51,3.85)]):
+    tower(x,z,r,h,palettes[i%4])
+def passage(x,z,dx,dz,pal):
+    for s in [-1,1]:
+        ax=x+s*dx*5.8
+        az=z+s*dz*5.8
+        tower(ax,az,2.32,4.53,pal)
+        coral(garden,ax-s*dx*1.99,-6.48,az-s*dz*1.99,2.45,pal,.2)
+    # Tapered lobes arch over the open lane.
+    for j in range(-4,5):
+        v=j*1.29
+        y=-1.43-.055*v*v
+        w,d=(1.36,1.06) if dx else (1.06,1.36)
+        palace.column(x+v*dx,y,z+v*dz,[(0,w*.61,d*.56,0,0),(.31,w,d,0,0),
+            (.81,w*.83,d*.94,0,0),(1.04,w*.51,d*.53,0,0)],royal[1:],9,.03,.1)
+        if abs(j)>=3:plates(x+v*dx,y+.85,z+v*dz,.69,pal)
+passage(-20,40,1,0,peach)
+passage(-32,48,0,1,aqua)
+passage(-43,63,1,0,orchid)
+# The garden at the end of the route. A crown of staghorns around the nest.
+for j in range(15):
+    a=.73+4.82*j/14
+    x=-44+math.cos(a)*4.6
+    z=48+math.sin(a)*4.6
+    h=1.6+1.95*math.sin(j*math.pi/14)**2
+    coral(garden,x,-6.47,z,h,peach if j%2 else orchid,j*.4)
+    plates(x,-6.44,z,.74,yellow if j%2 else aqua)
+for i in range(82):
+    x=R.uniform(-55,-5)
+    z=R.uniform(26,70)
+    star(garden,x,z,R.uniform(.2,.55))
+    if z>56 or x>-10:
+        kelp(garden,x,-6.53,z,R.uniform(1.55,4.3))
+palace.export('reef-kingdom')
+garden.export('reef-kingdom-gardens')

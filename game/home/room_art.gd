@@ -1,5 +1,18 @@
 extends "res://game/interiors/room_art.gd"
 
+const TANK:=preload("res://game/home/reef_tank.gd")
+var aquarium: TANK
+var _tank_layout: Dictionary={}
+
+func redraw_decor(profile: Dictionary) -> void:
+	aquarium=null
+	_tank_layout={}
+	for item: Dictionary in profile.get("furniture",[]):
+		if item.get("kind")=="aquarium":
+			_tank_layout=TANK.BOOK.from_wire(item.aquarium) if item.has("aquarium") else TANK.BOOK.initial(profile)
+			break
+	super.redraw_decor(profile)
+
 const LAYOUTS := {
 	"starter": preload("res://game/home/layout_starter.tscn"),
 	"cottage": preload("res://game/home/layout_cottage.tscn"),
@@ -105,6 +118,19 @@ func selection(id: String) -> void:
 
 
 func piece(file: String, at: Vector3, desired: Vector3, yaw := 0.0, solid := false, target: Node3D = null) -> Node3D:
+	if file=="aquarium":
+		var stand:=Node3D.new()
+		(target if target else self).add_child(stand)
+		stand.position=at
+		stand.rotation.y=yaw
+		var tank:=TANK.new()
+		stand.add_child(tank)
+		tank.scale=Vector3.ONE*.72
+		tank.arrange(_tank_layout if not _tank_layout.is_empty() else TANK.BOOK.initial({}))
+		if solid:
+			aquarium=tank
+			body_box(stand,Vector3.UP*desired.y*.5,desired,3)
+		return stand
 	if file!="wardrobe": return super.piece(file,at,desired,yaw,solid,target)
 	var cabinet := Node3D.new()
 	cabinet.name = "WillowWardrobe"

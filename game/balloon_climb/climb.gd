@@ -47,7 +47,6 @@ var rescue := -1
 var reward_spent := false
 var balloon: Node3D
 var resumed := false
-var save_key := ""
 var looking_back := false
 var racing := false
 var waiting := false
@@ -94,6 +93,7 @@ var _cam_z := .0
 var _ghost_timer := 0.0
 var _near := {}
 var _had_login := false
+var _checked_arrival := false
 var _space := false
 var _held_jump := false
 var _session_live := false
@@ -125,9 +125,7 @@ func _ready() -> void:
 		_session_live = true
 	_fit()
 	_reset_at(0)
-	if OS.has_feature("web"):
-		course.prime_names()
-		if session.admitted: _takeoff()
+	if OS.has_feature("web"): course.prime_names()
 	lock_time = 0
 	_update_avatar()
 	_update_lock()
@@ -281,39 +279,45 @@ func _update_avatar() -> void:
 		if not _had_login:
 			sound.load_preference(session)
 			_dress(session.player_avatar_id(),str(session.wardrobe.get("style","-----")))
-			if not started and surface == 0:
-				# Opposite sides of the launch stripe for consecutive player accounts.
+			if not _checked_arrival and not started and surface==0 and not racing:
+				# Restore before takeoff hides the starting platform groups.
 				lane = -.86 if session.skate_profile_id()%2 else .86
 				player.position.x = lane
 				_follow(1)
 				_load_flag()
-				session.space_room_arrival()
+				if surface==0: session.space_room_arrival()
+			_checked_arrival = true
 		_had_login = true
 		if not _prepared: _takeoff()
 	else:
 		_had_login = false
 
 func _load_flag() -> void:
-	var id: int = session.skate_profile_id()
-	if id<=0: return
-	save_key = "willowbrook.climb.v2.%d"%id
-	var saved = JavaScriptBridge.eval("(()=>{try{return Number(localStorage.getItem('%s'))||0}catch{return 0}})()"%save_key,true)
-	highest = Course.safe_leg(clampi(int(saved),0,50))
+	highest = Course.safe_leg(int(session.activities.value("climb",0)))
 	selected = highest
+	var start: int = session.activities.climb_start()
+	# Older accounts only have a highest unlocked flag.
+	if start<0 or start>highest or Course.stage_start(start)!=start:
+		start = Course.stage_start(highest)
+	if start>0: _resume_at_flag(start)
 
-func _save_flag(id: int) -> void:
+func _save_flag(id: int) -> bool:
 	var n := Course.leg(id)
-	if n<=highest: return
-	highest = n
-	selected = n
-	if not OS.has_feature("web"):
+	if session!=null and "activities" in session:
+		if not session.activities.submit(session,"climb",maxi(highest,n),false,Course.stage_start(n)):
+			display.flash("Checkpoint not saved. Reconnect.",Course.WHITE,2.0)
+			return false
+	elif n>highest:
 		get_tree().set_meta("balloon_highest",n)
-	elif save_key!="":
-		JavaScriptBridge.eval("try{localStorage.setItem('%s','%d')}catch{}"%[save_key,n],true)
+	if n>highest:
+		highest = n
+		selected = n
+	return true
 
 func _continue() -> void:
 	if _blocked() or racing or highest<=0 or surface!=0: return
 	_resume_at_flag(Course.safe_leg(clampi(selected,0,highest)))
+	_save_flag(checkpoint)
 
 func _select(step: int) -> void:
 	if _blocked() or not resume.visible: return
@@ -701,8 +705,8 @@ func _land(id: int) -> void:
 			_clear_rescue()
 			anchor = id
 			reward_spent = false
-			_save_flag(id)
-			display.flash("Saved at %d   •   %s   •   %.2f g"%[Course.leg(id)+1,Course.NAMES[Course.stage(id)],Course.gravity(id)],Course.SUN,1.6)
+			if _save_flag(id):
+				display.flash("Flag %d   •   %s   •   %.2f g"%[Course.leg(id)+1,Course.NAMES[Course.stage(id)],Course.gravity(id)],Course.SUN,1.6)
 		else:
 			display.flash("Silver %d   •   Next save at %d"%[Course.leg(id)+1,mini(52,Course.leg(anchor)+(5 if Course.leg(anchor)>=31 else 3))],Course.WHITE,1.4)
 	if fresh and not finished:
@@ -819,6 +823,7 @@ func _restart() -> void:
 	if racing:
 		session.climb_ready(false)
 	_new_run()
+	if highest>0: _save_flag(0)
 
 func _new_run() -> void:
 	resumed = false

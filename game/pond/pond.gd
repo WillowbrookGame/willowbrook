@@ -21,9 +21,12 @@ static func install(existing: Node3D) -> void:
 	pond.rotation_degrees.y = float(spec.get("rotationDegrees",0.0))
 	var water := pond.find_child("PondWaterSurface",true,false) as MeshInstance3D
 	if water != null:
-		var material := ShaderMaterial.new()
-		material.shader = RIPPLE
-		water.material_override = material
+		if OS.has_feature("web"):
+			_install_web_water(water)
+		else:
+			var material := ShaderMaterial.new()
+			material.shader = RIPPLE
+			water.material_override = material
 		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var boundary := StaticBody3D.new()
 	boundary.name = "PondWaterBoundary"
@@ -38,3 +41,20 @@ static func install(existing: Node3D) -> void:
 		points.append(Vector2(point[0],-point[1])*.956)
 	collision.polygon = points
 	boundary.add_child(collision)
+
+
+static func _install_web_water(water: MeshInstance3D) -> void:
+	# Reuse Town's standard two-sided material instead of compiling a pond shader mid-turn.
+	water.mesh = load("res://game/pond/pond_water_web.res")
+	var material := water.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+	water.material_override = material
+	var tile := material.uv1_scale
+	var columns := roundi(1.0 / tile.x)
+	var frames := columns * roundi(1.0 / tile.y)
+	var advance := func(position: float) -> void:
+		var frame := int(position) % frames
+		@warning_ignore("integer_division")
+		var offset := Vector3(frame % columns, frame / columns, 0) * tile
+		if material.uv1_offset != offset:
+			material.uv1_offset = offset
+	water.create_tween().set_loops().tween_method(advance, 0.0, float(frames), 16.0)

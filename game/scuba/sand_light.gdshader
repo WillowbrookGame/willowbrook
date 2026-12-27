@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 // Project a moving lattice of sunlight onto the existing sand mesh.
+uniform bool night=false;
 varying vec2 bed;
 varying float strength;
 
@@ -17,4 +18,8 @@ void fragment() {
 	float line = 1.0 - smoothstep(0.0, 0.26, abs(cell.x + cell.y));
 	ALBEDO = COLOR.rgb * mix(vec3(0.66, 0.84, 0.92), vec3(0.95, 0.96, 0.92), cell.y * 0.5 + 0.5);
 	EMISSION = vec3(0.64, 0.98, 1.0) * line * strength;
+	if(night){
+		ALBEDO*=vec3(.31,.49,.76);
+		EMISSION*=vec3(.05,.46,.61);
+	}
 }

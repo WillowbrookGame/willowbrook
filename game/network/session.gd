@@ -11,12 +11,38 @@ const DIVER_VIEW := preload("res://game/scuba/diver_presentation.gd")
 const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 var _bank_elevator := BANK_ELEVATOR.new()
 const HOCKEY = preload("res://game/network/hockey_match.gd")
+const REEF_CARGO = preload("res://game/scuba/cargo_round.gd")
+const HEAT = preload("res://game/scuba/scooter_heat.gd")
+var _races := HEAT.new()
+var race_state := {}
+var _reported_sub:=-1
+var reef_event:={}
+signal gear_reward(stars: int,prize: int)
+signal storm_reward(stars: int,prize: int)
+var _rotation:=preload("res://game/scuba/reef_rotation.gd").new()
+var _reported_gear:=-1
+var _reported_storm:=-1
+var _reported_night := -1
+var _reported_deep := -1
+var _reported_nursery := -1
+var _reported_city := -1
+var _reported_prisms := -1
+var _reported_canyon := -1
+var _reported_cups := -1
+var _cargo := REEF_CARGO.new()
+var cargo_state: Dictionary = {}
+# Milliseconds since the first diver entered this shared reef.
+var _reef_started := -1
+var _reef_sample := -1
+var _reef_received := 0
 const PORT := 24861
 const MAX_GUESTS := 11
 const PERIOD := 0.09
 var zone := "town"
 var rows: Dictionary = {}
 var roster: Array = []
+var _case_profile: RefCounted
+var _reported_wins: Array = []
 var admitted := false
 var hosting := false
 var status := "Playing offline"
@@ -61,9 +87,19 @@ func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: Canv
 	if zone == "arcade" and zone_id != "arcade":
 		hockey_leave()
 	zone = zone_id
+	reef_event={}
+	race_state={}
+	_reef_sample = -1
 	rows.clear()
 	_bound = host
 	_player = player
+	if not OS.has_feature("web") and get_tree().has_meta("willowbrook_profile"):
+		var profile: RefCounted = get_tree().get_meta("willowbrook_profile")
+		if profile != null and profile != _case_profile and profile.has_signal("changed") and profile.has_method("snapshot"):
+			if _case_profile != null: _case_profile.changed.disconnect(_report_case)
+			_case_profile = profile
+			_case_profile.changed.connect(_report_case)
+			_report_case()
 	_ghosts.clear()
 	_ghost_root = Node3D.new()
 	_ghost_root.name = "OnlineVisitors"
@@ -137,6 +173,9 @@ func suspend_zone_for(host: Node3D) -> void:
 
 
 func suspend_zone() -> void:
+	if zone == "reef":
+		race_state = {}
+		cargo_state = {}
 	if zone == "arcade":
 		hockey_leave()
 	zone = ""
@@ -177,6 +216,7 @@ func host_session(alias: String, bind_ip: String = "127.0.0.1", port: int = PORT
 	admitted = true
 	multiplayer.multiplayer_peer = peer
 	_entries[1] = _new_entry(_name)
+	_report_case()
 	_set_status("Hosting at %s:%d • code %s" % [_address, _port, _invite])
 	return true
 
@@ -216,7 +256,17 @@ func leave_session(message := "Playing offline") -> void:
 	admitted = false
 	_join_deadline = 0
 	_last_snapshot = 0
+	_reported_wins = []
+	_reported_cups=-1
+	_races=HEAT.new()
+	race_state={}
+	_reef_sample = -1
+	_reef_started = -1
+	_rotation.current={}
+	reef_event={}
 	_entries.clear()
+	_cargo = REEF_CARGO.new()
+	cargo_state = {}
 	rapids = preload("res://game/rapids/room.gd").new(_send_rapids)
 	rally = RALLY.new(_send_rally)
 	hockey = HOCKEY.new()
@@ -283,6 +333,8 @@ func _peer_connected(id: int) -> void:
 
 
 func _peer_lost(id: int) -> void:
+	_cargo.release(id)
+	_races.leave(id)
 	rapids.leave(id)
 	rally.leave(id)
 	hockey.leave(id)
@@ -343,6 +395,70 @@ func _join_reply(accepted: bool, assigned_name: String) -> void:
 	admitted = true
 	_last_snapshot = Time.get_ticks_msec()
 	_set_status("Joined as %s" % _name)
+	_report_case()
+
+
+# LAN profiles live on each player's machine. Only publish medal counts on
+# join or when a count changes. These are cosmetic and never grant rewards.
+func _report_case() -> void:
+	if not admitted or _peer == null or _case_profile == null: return
+	var data: Dictionary=_case_profile.snapshot()
+	var wins: Array = data.get("coral_prizes",{}).get("wins",[])
+	var cups: int=data.get("reef_race",{}).get("cups",0)
+	var canyon:=preload("res://game/scuba/canyon_log.gd").prizes(data.get("canyon_log",0))
+	var gear:=int(data.get("gear_log",0))
+	var storm:=int(data.get("storm_log",0))
+	var sub:=int(data.get("sub_log",0))
+	var night:=int(data.get("night_log",0))
+	var deep:=preload("res://game/scuba/deep_log.gd").prizes(data.get("deep_log",0))
+	var nursery:=preload("res://game/scuba/nursery_log.gd").prizes(data.get("nursery_log",0))
+	var city:=preload("res://game/scuba/city_log.gd").prizes(data.get("city_log",0))
+	var prisms:=preload("res://game/scuba/prism_path.gd").prizes(data.get("prism_log",0))
+	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups and canyon==_reported_canyon and prisms==_reported_prisms and city==_reported_city and gear==_reported_gear and storm==_reported_storm and sub==_reported_sub and night==_reported_night and deep==_reported_deep and nursery==_reported_nursery): return
+	_reported_gear=gear
+	_reported_storm=storm
+	_reported_sub=sub
+	_reported_night=night
+	_reported_deep=deep
+	_reported_nursery=nursery
+	_reported_city=city
+	_reported_prisms=prisms
+	_reported_canyon=canyon
+	_reported_cups=cups
+	_reported_wins = wins.duplicate()
+	if hosting:
+		_entries[1].prismPrizes=prisms
+		_entries[1].cityPrizes=city
+		_entries[1].gearPrizes=gear
+		_entries[1].stormPrizes=storm
+		_entries[1].subPrizes=sub
+		_entries[1].nightPrizes=night
+		_entries[1].deepPrizes=deep
+		_entries[1].nurseryPrizes=nursery
+		_entries[1].canyonPrizes=canyon
+		_entries[1].raceCups=cups
+		_entries[1].reefWins = _reported_wins
+	else:
+		_report_medals.rpc_id(1, wins, cups,canyon,prisms,city,nursery,deep,night,sub,storm,gear)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _report_medals(wins: Array,cups: int=0,canyon: int=0,prisms: int=0,city: int=0,nursery: int=0,deep: int=0,night: int=0,sub: int=0,storm: int=0,gear: int=0) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not hosting or not _entries.has(id) or wins.size()!=4: return
+	for n in wins:
+		if not n is int or n<0 or n>9007199254740991: return
+	_entries[id].prismPrizes=clampi(prisms,0,15)
+	_entries[id].cityPrizes=clampi(city,0,15)
+	_entries[id].gearPrizes=gear if _rotation.otter.valid_log(gear) else 0
+	_entries[id].stormPrizes=clampi(storm,0,15)
+	_entries[id].subPrizes=clampi(sub,0,15)
+	_entries[id].nightPrizes=clampi(night,0,15)
+	_entries[id].deepPrizes=clampi(deep,0,15)
+	_entries[id].nurseryPrizes=clampi(nursery,0,15)
+	_entries[id].canyonPrizes=clampi(canyon,0,15)
+	_entries[id].raceCups=clampi(cups,0,15)
+	_entries[id].reefWins = wins
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
@@ -365,7 +481,7 @@ func _town_glide_pose(pos: Vector3, yaw: float, appearance: Dictionary) -> void:
 func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, details: Dictionary = {}) -> void:
 	if not _entries.has(id) or (not candidate.is_empty() and not _network_zone(candidate)) or not pos.is_finite() or not is_finite(yaw):
 		return
-	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (-22.0 if candidate == "reef" else -10.0)
+	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (preload("res://game/scuba/deep_log.gd").minimum(pos) if candidate == "reef" else -10.0)
 	var max_y := SKYHILL.MAX_Y if candidate in ["town", SKYHILL.ZONE] else 25.0
 	if details.has("dive"):
 		if candidate!="town" or grounded or details.dive not in ["fall","chute"]: return
@@ -386,6 +502,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		return
 	if row.zone == "arcade" and candidate != "arcade":
 		hockey.leave(id)
+	if row.zone == "reef" and candidate != "reef":
+		_cargo.release(id)
 	if row.zone=="rapids" and candidate!="rapids": rapids.leave(id)
 	if row.zone == "snowbell" and candidate != "snowbell":
 		rally.leave(id)
@@ -397,6 +515,12 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		if SKATE_PRESENCE.valid(board): skate = board
 	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
 	row.erase("appearance")
+	if candidate=="reef":
+		row.appearance={"character":AVATAR_CATALOG.sanitize(details.get("character"))}
+		if preload("res://game/scuba/dive_log.gd").allowed(details.get("diveLook")):
+			row.appearance.diveLook=details.diveLook
+		if details.get("seaScooter") in ["ride","boost","echo","manta"]:
+			row.appearance.seaScooter=details.seaScooter
 	if candidate in ["town", "rapids", "snowbell", "balloon_climb", SKYHILL.ZONE]:
 		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
 		if AVATAR_CATALOG.WARDROBE.valid(details.get("style")):
@@ -410,6 +534,8 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		elif candidate == SKYHILL.ZONE and grounded and not moving and details.get("rest") == "sit" and SKYHILL.allows_seat(pos):
 			appearance.rest = "sit"
 		row.appearance = appearance
+	if _races.racers.has(id):
+		_races.observe(id,pos,candidate=="reef" and details.get("seaScooter") in ["ride","boost"],now)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
@@ -418,6 +544,109 @@ func _snapshot(visible: Array, online: Array) -> void:
 		_last_snapshot = Time.get_ticks_msec()
 		_receive_local(visible, online)
 
+
+func scooter_action(action: String) -> void:
+	if not admitted or zone!="reef": return
+	if hosting: _try_race(1,action)
+	else: _request_race.rpc_id(1,action)
+
+@rpc("any_peer","call_remote","reliable")
+func _request_race(action: String) -> void:
+	if hosting: _try_race(multiplayer.get_remote_sender_id(),action)
+
+func _try_race(id: int,action: String) -> void:
+	var row: Dictionary=_entries.get(id,{})
+	var now:=Time.get_ticks_msec()
+	if row.get("zone")=="reef" and now-row.seen<1500:
+		_races.command(id,action,row.alias,row.position,row.get("appearance",{}).get("seaScooter") in ["ride","boost"],now)
+
+func gear_play(cycle: int,found: int,turn: int,step: int,move: int) -> void:
+	if not admitted or zone!="reef": return
+	if hosting: _try_gear(1,cycle,found,turn,step,move)
+	else: _request_gear.rpc_id(1,cycle,found,turn,step,move)
+
+@rpc("any_peer","call_remote","reliable")
+func _request_gear(cycle: int,found: int,turn: int,step: int,move: int) -> void:
+	if hosting: _try_gear(multiplayer.get_remote_sender_id(),cycle,found,turn,step,move)
+
+func _try_gear(id: int,cycle: int,found: int,turn: int,step: int,move: int) -> void:
+	var row: Dictionary=_entries.get(id,{})
+	var now:=Time.get_ticks_msec()
+	if not _at_reef(row,now): return
+	var event:=_rotation.view(_rotation.current,(now-_reef_started)*.001)
+	var reward:=_rotation.otter.play(id,row.position,event,cycle,found,turn,step,move)
+	for peer in reward.get("crew",[]):
+		if peer==1: _gear_award(reward.stars,reward.prize)
+		elif _entries.has(peer): _gear_award.rpc_id(peer,reward.stars,reward.prize)
+
+@rpc("authority","call_remote","reliable")
+func _gear_award(stars: int,prize: int) -> void:
+	if not admitted: return
+	var saved:=_rotation.otter.award(_case_profile,stars,prize)
+	gear_reward.emit(stars if saved else 0,prize)
+
+func _at_reef(row: Dictionary,now: int) -> bool:
+	return _reef_started>=0 and row.get("zone")=="reef" and now-row.seen<=1800 and row.get("appearance",{}).get("seaScooter") not in ["ride","boost"]
+
+func lift_bag(cycle: int,index: int,side: int,revision: int) -> void:
+	if not admitted or zone!="reef": return
+	if hosting: _try_bag(1,cycle,index,side,revision)
+	else: _request_bag.rpc_id(1,cycle,index,side,revision)
+
+@rpc("any_peer","call_remote","reliable")
+func _request_bag(cycle: int,index: int,side: int,revision: int) -> void:
+	if hosting: _try_bag(multiplayer.get_remote_sender_id(),cycle,index,side,revision)
+
+func _try_bag(id: int,cycle: int,index: int,side: int,revision: int) -> void:
+	var row: Dictionary=_entries.get(id,{})
+	var now:=Time.get_ticks_msec()
+	if not _at_reef(row,now): return
+	var reward:=_rotation.pump(id,row.position,(now-_reef_started)*.001,cycle,index,side,revision)
+	for peer in reward.get("crew",[]):
+		if peer==1: _bag_award(reward.stars,reward.prize)
+		elif _entries.has(peer): _bag_award.rpc_id(peer,reward.stars,reward.prize)
+
+@rpc("authority","call_remote","reliable")
+func _bag_award(stars: int,prize: int) -> void:
+	if not admitted: return
+	var saved:=_rotation.award(_case_profile,stars,prize)
+	storm_reward.emit(stars if saved else 0,prize)
+
+func cargo_action(action: String, trip: int) -> void:
+	if not admitted or zone != "reef": return
+	if hosting: _try_cargo(1, action, trip)
+	else: _request_cargo.rpc_id(1, action, trip)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_cargo(action: String, trip: int) -> void:
+	if hosting:
+		_try_cargo(multiplayer.get_remote_sender_id(), action, trip)
+
+
+func _try_cargo(id: int, action: String, trip: int) -> void:
+	var row: Dictionary = _entries.get(id,{})
+	if row.get("zone") == "reef" and Time.get_ticks_msec() - row.seen < 2500:
+		_cargo.request(id, row.position, action, trip)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func _cargo_update(state: Dictionary, elapsed_ms: int, heat: Dictionary={}, event: Dictionary={}) -> void:
+	if admitted and zone == "reef":
+		reef_event=event
+		race_state=heat
+		cargo_state = state
+		_sync_reef_clock(elapsed_ms)
+
+
+func _sync_reef_clock(elapsed_ms: int) -> void:
+	_reef_sample = elapsed_ms
+	_reef_received = Time.get_ticks_msec()
+
+
+func reef_seconds() -> float:
+	if not admitted or zone!="reef" or _reef_sample<0: return -1.0
+	return (_reef_sample+Time.get_ticks_msec()-_reef_received)*.001
 
 func river_send(action: String, cmd := 0) -> void:
 	if not admitted or zone!="rapids": return
@@ -521,7 +750,9 @@ func _share(now: int) -> void:
 			_entries.erase(id)
 			_peer.disconnect_peer(id)
 	var public_roster: Array = []
+	var diving := false
 	for row: Dictionary in _entries.values():
+		if row.zone=="reef": diving = true
 		var place := "In town"
 		match String(row.zone):
 			"beach": place = "At the beach"
@@ -538,6 +769,18 @@ func _share(now: int) -> void:
 			"": place = "In another activity"
 			_: place = "Indoors"
 		public_roster.append({"alias":row.alias, "place":place})
+	if not diving:
+		_reef_started=-1
+		_rotation.current={}
+	else:
+		if _reef_started<0: _reef_started=now
+		var events:=preload("res://game/scuba/reef_events.gd")
+		var event:=_rotation.advance((now-_reef_started)*.001)
+		if event.id=="kestrel" and event.phase=="berth":
+			var dock:=events.vessel(event.time).origin
+			for peer: Dictionary in _entries.values():
+				if peer.zone=="reef" and peer.position.distance_to(dock)<=19:
+					_rotation.current.crew|=int(peer.get("subPrizes",0))&7
 	for viewer: int in _entries.keys():
 		var visible: Array = []
 		var viewer_zone: String = _entries[viewer].zone
@@ -559,10 +802,31 @@ func _share(now: int) -> void:
 				_bank_elevator_update(_bank_elevator.snapshot(viewer, now))
 			else:
 				_bank_elevator_update.rpc_id(viewer, _bank_elevator.snapshot(viewer, now))
+		if viewer_zone == "reef":
+			if viewer == 1: _cargo_update(_cargo.view(viewer),now-_reef_started,_races.view(viewer,now),_rotation.current)
+			else: _cargo_update.rpc_id(viewer, _cargo.view(viewer),now-_reef_started,_races.view(viewer,now),_rotation.current)
+		var online := public_roster
+		if viewer_zone == "dive_shop":
+			online = public_roster.duplicate(true)
+			var i := 0
+			for id: int in _entries.keys():
+				if id!=viewer:
+					online[i].gearPrizes=_entries[id].get("gearPrizes",0)
+					online[i].stormPrizes=_entries[id].get("stormPrizes",0)
+					online[i].subPrizes=_entries[id].get("subPrizes",0)
+					online[i].nightPrizes = _entries[id].get("nightPrizes",0)
+					online[i].deepPrizes = _entries[id].get("deepPrizes",0)
+					online[i].nurseryPrizes = _entries[id].get("nurseryPrizes",0)
+					online[i].cityPrizes = _entries[id].get("cityPrizes",0)
+					online[i].prismPrizes = _entries[id].get("prismPrizes",0)
+					online[i].canyonPrizes = _entries[id].get("canyonPrizes",0)
+					online[i].raceCups = _entries[id].get("raceCups",0)
+					online[i].reefWins = _entries[id].get("reefWins",[0,0,0,0])
+				i += 1
 		if viewer == 1:
-			_receive_local(visible, public_roster)
+			_receive_local(visible, online)
 		else:
-			_snapshot.rpc_id(viewer, visible, public_roster)
+			_snapshot.rpc_id(viewer, visible, online)
 
 
 func _process(delta: float) -> void:
@@ -580,12 +844,25 @@ func _process(delta: float) -> void:
 		hockey.advance(delta)
 		rapids.advance(delta)
 		rally.advance(delta)
+		if not _races.racers.is_empty(): _races.tick(now)
+		if _cargo.mode != "rest" or _cargo.guard or not _cargo.ping.is_empty():
+			var swimmers := {}
+			for id: int in [_cargo.lead, _cargo.helper]:
+				var row: Dictionary = _entries.get(id,{})
+				if row.get("zone") == "reef" and now - row.seen < 2500:
+					swimmers[id] = row.position
+			_cargo.advance(delta, swimmers)
 	_elapsed += delta
 	if _elapsed >= PERIOD:
 		_elapsed = fmod(_elapsed, PERIOD)
 		if admitted and is_instance_valid(_player) and _player.is_inside_tree() and _network_zone(zone):
 			var sample := _presence_sample()
 			var details := sample if zone == SKYHILL.ZONE or sample.has("glide") else _presence_skate()
+			if zone=="reef":
+				details={}
+				if sample.has("seaScooter"): details.seaScooter=sample.seaScooter
+				if is_instance_valid(_bound) and _bound.has_method("network_dive_look"):
+					details.merge(_bound.network_dive_look())
 			if zone in ["town","rapids","snowbell","balloon_climb"] and not sample.has("glide"):
 				var model := _player.get_node_or_null("ArenaAvatar")
 				if model != null:
@@ -628,7 +905,11 @@ func _presence_sample() -> Dictionary:
 		if not flight_sample.is_empty():
 			return flight_sample
 	var motion := _presence_motion()
-	return {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
+	var sample := {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
+	if zone=="reef" and is_instance_valid(_bound) and _bound.has_method("network_scooter"):
+		var state: String=_bound.network_scooter()
+		if not state.is_empty(): sample.seaScooter=state
+	return sample
 
 
 func _presence_motion() -> Vector2:
@@ -682,7 +963,7 @@ func _draw_ghosts(delta: float) -> void:
 		var row: Dictionary = visible_rows[id]
 		var character := AVATAR_CATALOG.sanitize(row.get("character"))
 		var style := str(row.get("style","-----"))
-		if _ghosts.has(id) and (_ghosts[id].character != character or _ghosts[id].style != style):
+		if _ghosts.has(id) and (_ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
 		if not _ghosts.has(id):
@@ -717,7 +998,7 @@ func _draw_ghosts(delta: float) -> void:
 			ghost.global_position = ghost.global_position.lerp(row.position, 1.0 - exp(-18.0 * delta))
 		ghost.rotation.y = lerp_angle(ghost.rotation.y, row.yaw, 1.0 - exp(-18.0 * delta))
 		if zone == "reef":
-			DIVER_VIEW.animate(_ghosts[id].animation, bool(row.moving))
+			DIVER_VIEW.ride(_ghosts[id].model, _ghosts[id].animation, bool(row.moving), row.get("seaScooter",""))
 			continue
 		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("draw_woods_peer"):
 			_bound.draw_woods_peer(_ghosts[id],row.get("woodsPaddle",false))
@@ -843,12 +1124,15 @@ func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, characte
 	root.add_child(model)
 	model.rotation.y = PI
 	model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
-	_make_visitor_label(root, row.alias)
+	var name_tag:=_make_visitor_label(root, row.alias)
 	var animation := AVATAR_CATALOG.animator(model)
 	if zone == "reef":
+		# A diver can swim directly between the follow camera and its owner.
+		name_tag.visibility_range_begin=2.8
+		name_tag.visibility_range_begin_margin=.2
 		model.rotation.y = 0.0 # Reef yaw already describes the +Z-facing avatar.
-		animation = DIVER_VIEW.fit(model)
-	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"companion":null,"kind":""}
+		animation = DIVER_VIEW.fit(model,row.get("diveLook","00000"))
+	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"diveLook":row.get("diveLook","00000"),"companion":null,"kind":""}
 
 
 func _set_status(message: String) -> void:

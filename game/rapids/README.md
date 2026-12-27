@@ -33,7 +33,7 @@ Finish with at least three contributions of your own. Each new paddle press spac
 | Complete Expedition with at least three rescues | 2 | Once per profile |
 | Bring all 12 species to the sanctuary | 5 | Once per profile |
 
-Repeated species count toward the trip total. Collecting different species unlocks raft colors, paddles, helmets and mascots in the raft shop. Browser accounts keep their rescue book, home improvements, chosen rescue and rewards on the server. Outfit selections stay on that device. Invite-only guest progress lasts for the connection and pays no Stars.
+Repeated species count toward the trip total. Collecting different species unlocks raft colors, paddles, helmets and mascots in the raft shop. Browser accounts keep their rescue book, home improvements, chosen rescue and rewards on the server. The server also saves outfit selections and checks them against the rescue book. Invite-only guest progress lasts for the connection and pays no Stars.
 
 ## Rescue sanctuary
 

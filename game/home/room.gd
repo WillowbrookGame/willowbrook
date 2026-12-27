@@ -1,6 +1,8 @@
 extends "res://game/interiors/room.gd"
 
 const HOME_ART := preload("res://game/home/room_art.gd")
+const TANK_PANEL:=preload("res://game/home/aquarium_panel.gd")
+var _tank_panel: TANK_PANEL
 
 const EDIT_CAMERA := preload("res://game/interiors/home_decorator_camera.gd")
 var _decorator: EDIT_CAMERA
@@ -40,7 +42,7 @@ func _near_exit() -> bool:
 
 const DOCK := preload("res://game/home/workshop_dock.gd")
 const OUTFITS := "res://game/wearables/wardrobe.gd"
-const STARTER := {"wardrobe":1,"sofa":1,"chair":2,"table":1,"bed":1,"lamp":1,"plant":1,"books":1,"rug":1}
+const STARTER := {"wardrobe":1,"aquarium":1,"sofa":1,"chair":2,"table":1,"bed":1,"lamp":1,"plant":1,"books":1,"rug":1}
 const PAPER_CATALOG := preload("res://game/network/browser/wallpaper_catalog.json")
 const WALLS := PAPER_CATALOG.data
 var _dock: DOCK
@@ -59,6 +61,9 @@ func _snapshot() -> Dictionary:
 	var account := _account()
 	if not _visiting() and account!=null and account.has_method("room_workshop"):
 		p.roomWorkshop = account.room_workshop()
+	elif account==null and not _visiting() and p.get("roomWorkshop",{}).get("kit",false):
+		if not p.furniture.any(func(item): return item.kind=="aquarium"):
+			_add_stock(p.furniture,"aquarium",1)
 	return p
 
 
@@ -70,7 +75,9 @@ func guest_walls(patterns: Array) -> void:
 
 func interaction_prompt() -> String:
 	var prompt := super.interaction_prompt()
-	if is_modal_open() or _visiting() or not is_instance_valid(player) or player.position.y>1.3: return prompt
+	if is_modal_open() or not is_instance_valid(player) or player.position.y>1.3: return prompt
+	if prompt in ["","Decorate your home","Sit down","Lie down"] and _at_tank(): return "View reef aquarium"
+	if _visiting(): return prompt
 	if prompt not in ["","Decorate your home","Sit down","Lie down"]: return prompt
 	var room := floori((player.position.x+6.)/12.)
 	for row: Dictionary in _snapshot().get("furniture",[]):
@@ -81,6 +88,13 @@ func interaction_prompt() -> String:
 
 
 func _interact_room_specific(prompt: String) -> bool:
+	if prompt=="View reef aquarium" and _at_tank():
+		_tank_panel=TANK_PANEL.new()
+		hud.add_child(_tank_panel)
+		var limits: Dictionary={} if _visiting() else TANK_PANEL.BOOK.for_owner(_snapshot(),_account())
+		_tank_panel.open(self,(art as HOME_ART).aquarium.layout,limits)
+		host.set_zone_modal(true)
+		return true
 	if prompt!="Change clothes" or _visiting() or interaction_prompt()!=prompt: return false
 	if ResourceLoader.exists(OUTFITS):
 		var bridge = load(OUTFITS)
@@ -89,6 +103,56 @@ func _interact_room_specific(prompt: String) -> bool:
 		feedback("Outfit changing is not installed in this preview.")
 	return true
 
+
+func _at_tank() -> bool:
+	var tank: Node3D=(art as HOME_ART).aquarium
+	if not is_instance_valid(tank): return false
+	var at:=tank.to_local(player.global_position)
+	return absf(at.x)<2.5 and at.z>.5 and at.z<3.0 and absf(at.y)<1.8
+
+func is_modal_open() -> bool:
+	return is_instance_valid(_tank_panel) or super.is_modal_open()
+
+func controller_panel() -> Control:
+	return _tank_panel if is_instance_valid(_tank_panel) else super.controller_panel()
+
+func close_modal() -> void:
+	if not is_instance_valid(_tank_panel):
+		super.close_modal()
+		return
+	_tank_panel.hide()
+	_tank_panel.queue_free()
+	_tank_panel=null
+	host.set_zone_modal(false)
+
+func refresh_guest_decor() -> void:
+	super.refresh_guest_decor()
+	if not _visiting() or not is_instance_valid(_tank_panel): return
+	if not _at_tank(): close_modal()
+	else: _tank_panel.accept_layout((art as HOME_ART).aquarium.layout)
+
+func save_aquarium(layout: Dictionary) -> void:
+	if _visiting() or not is_instance_valid(_tank_panel): return
+	var profile:=_snapshot()
+	var account:=_account()
+	if not _at_tank() or not TANK_PANEL.BOOK.valid(layout,TANK_PANEL.BOOK.for_owner(profile,account)):
+		_tank_panel.failed("Check your collection and try again.")
+		return
+	if account!=null:
+		for row: Dictionary in profile.furniture:
+			if row.kind=="aquarium" and row.has("id"):
+				if account.furniture_command("aquarium",{"id":row.id,"expectedRevision":int(row.revision),"layout":layout}): return
+		_tank_panel.failed("Reconnect to save your aquarium.")
+		return
+	if OS.has_feature("web"):
+		_tank_panel.failed("Sign in to save your aquarium.")
+		return
+	profile.homeAquarium=layout
+	if not _commit(profile,"Aquarium saved."):
+		_tank_panel.failed("Could not save your aquarium.")
+		return
+	(art as HOME_ART).aquarium.arrange(layout)
+	_tank_panel.accept_layout(layout,"Aquarium saved.")
 
 func _home_menu(reset := true) -> void:
 	if _visiting(): return
@@ -103,6 +167,10 @@ func _on_furniture_result(ok: bool, message: String) -> void:
 	if ok:
 		(art as HOME_ART).finish_walls(_snapshot().get("roomWorkshop",{}).get("walls",[]))
 	super._on_furniture_result(ok,message)
+	if is_instance_valid(_tank_panel):
+		var tank: Node3D=(art as HOME_ART).aquarium
+		if ok and is_instance_valid(tank): _tank_panel.accept_layout(tank.layout,message)
+		else: _tank_panel.failed(message)
 
 
 func feedback(message: String) -> void:
@@ -226,7 +294,7 @@ func _build_furniture_editor(p: Dictionary) -> void:
 		_edit_indices.append(i)
 	if _edit_indices.is_empty():
 		_editor_key = ""
-		_edit_hint.text = "Unpack your wardrobe and nine more pieces." if not _workshop.kit else "Visit the General Store for furniture."
+		_edit_hint.text = "Unpack a wardrobe, reef aquarium and nine more pieces." if not _workshop.kit else "Visit the General Store for furniture."
 		return
 	_edit_surfaces = OptionButton.new()
 	_edit_surfaces.name = "FurnitureSurface"
@@ -346,6 +414,7 @@ func _refresh_furniture_preview() -> void:
 	_edit_hint.text = "%s  /  Drag to move. Tap Place to save." % DATA.data.furnitureCatalog[_edit_piece().kind].name if ready else str(result.error)
 	if ready and _edit_piece().has("x"): _edit_hint.text = "Drag to move. Tap another piece to select it."
 	if ready and _edit_piece().kind=="wardrobe": _edit_hint.text = "Place the wardrobe, then walk up to change clothes."
+	if ready and _edit_piece().kind=="aquarium": _edit_hint.text="Face the arrow into the room. Walk up to decorate your reef."
 	_edit_hint.add_theme_color_override("font_color",Color("fffaf0") if ready else Color("ffb6a2"))
 	(art as HOME_ART).selection(str(_edit_piece().get("id","")))
 	art.show_placement_ghost(result.item,ready)

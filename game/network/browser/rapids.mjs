@@ -167,7 +167,7 @@ function progress(profile){
   for(const k of [...careFields,'crests'])data[k]=read(k,4095)&mask;
   return data;
 }
-function outfit(profile,packed){
+export function outfit(profile,packed){
   const {mask,rider}=progress(profile);
   const found=mask.toString(2).replaceAll('0','').length;
   const levels=[[0,2,8],[0,1,5],[0,3,7],[0,1,4]];

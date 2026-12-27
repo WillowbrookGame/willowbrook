@@ -5,6 +5,7 @@ const DATA=preload("res://game/scuba/animation/quaternius_swim.json")
 const GROUP:=&"scuba"
 const AQUATIC_IDLE:=&"scuba/Swim_Idle_Loop"
 const STROKE:=&"scuba/Swim_Fwd_Loop"
+const RIDE:=&"scuba/Scooter"
 const BONE_NAMES:=["torso","head","arm-left","arm-right","leg-left","leg-right"]
 
 static func bind(model: Node3D) -> AnimationPlayer:
@@ -37,6 +38,31 @@ static func bind(model: Node3D) -> AnimationPlayer:
 				animation.rotation_track_insert_key(track,float(times[i]),Quaternion(q[0],q[1],q[2],q[3]).normalized())
 		if flutter:_add_flutter(animation,skeleton,str(animation_root.get_path_to(skeleton)),clip=="Swim_Fwd_Loop")
 		library.add_animation(clip,animation)
+	# Keep the arms on the grips and the fins trailing in the prop wash.
+	var ride := Animation.new()
+	ride.length=1.6
+	ride.loop_mode=Animation.LOOP_LINEAR
+	var tilt := Quaternion(Vector3.RIGHT,1.28)
+	var grip := Vector3(.225,-.19,.46).normalized()
+	var posture := {"torso":tilt,"head":Quaternion(Vector3.RIGHT,-1.0)}
+	for side in ["left","right"]:
+		var signum := 1.0 if side=="left" else -1.0
+		posture["arm-"+side]=tilt.inverse()*Quaternion(Vector3.RIGHT*signum,grip*Vector3(signum,1,1))
+		var leg := ride.add_track(Animation.TYPE_ROTATION_3D)
+		ride.track_set_path(leg,NodePath(str(animation_root.get_path_to(skeleton))+":leg-"+side))
+		for j in 9:
+			ride.rotation_track_insert_key(leg,ride.length*j/8,Quaternion(Vector3.RIGHT,1.38+.082*signum*sin(j*PI/4)))
+		if flutter:
+			for joint in ["knee-","ankle-"]:
+				var id := skeleton.find_bone(joint+side)
+				var rest := skeleton.get_bone_rest(id).basis.get_rotation_quaternion()
+				var hinge := (skeleton.get_bone_global_rest(id).basis.inverse()*Vector3.RIGHT).normalized()
+				posture[joint+side]=rest*Quaternion(hinge,.15 if joint=="knee-" else 1.12)
+	for bone in posture:
+		var track := ride.add_track(Animation.TYPE_ROTATION_3D)
+		ride.track_set_path(track,NodePath(str(animation_root.get_path_to(skeleton))+":"+bone))
+		ride.rotation_track_insert_key(track,0,posture[bone])
+	library.add_animation("Scooter",ride)
 	player.add_animation_library(GROUP,library)
 	player.play(AQUATIC_IDLE)
 	return player

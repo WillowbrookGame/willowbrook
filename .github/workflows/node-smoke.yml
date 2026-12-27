@@ -21,6 +21,12 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node game/network/browser/test-standalone-runtime.mjs
+      - name: Account progress, migration and failed writes
+        run: |
+          node game/network/browser/test_activity_saves.mjs
+          node game/network/browser/test_skate_progress.mjs
+          node game/network/browser/test_preview_accounts.mjs game/network/browser/standalone-runtime
+          node game/network/browser/test_reef_photos_preview.mjs game/network/browser/standalone-runtime
       - name: Snowbell Rally lobby, shared inputs and Island Cup
         run: node game/network/browser/test_snowbell.mjs
       - name: Wildwater Rapids crews, replay and Stars

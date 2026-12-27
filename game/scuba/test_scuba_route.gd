@@ -61,7 +61,7 @@ func _run() -> void:
 	_check(not shop.room.is_modal_open() and not shop.zone_modal, "Declining should restore movement")
 	await process_frame
 	shop._interact()
-	var start := _button(shop.room._panel, "Go on a dive trip")
+	var start := _button(shop.room._panel, "Day dive")
 	if start == null:
 		quit(1)
 		return
@@ -140,8 +140,9 @@ func _check_reef(reef: Node3D) -> void:
 	_check(layout.scene_file_path == "res://game/scuba/reef_layout.tscn", "Reef did not load its editable layout")
 	_check(layout.has_node("Seabed/Slope/Model") and layout.has_node("Wreck/Cockpit/SolidBody") and layout.has_node("ReefGardensArt"), "Named Reef scenery is missing")
 	var school: Array = reef.art._fish
-	_check(school.size() == 24, "Fish school inventory changed")
-	if school.size() != 24: return
+	var east := school.filter(func(fish): return fish.origin.x>58)
+	_check(school.size()-east.size()==24 and east.size()==9, "Expected 24 original fish and 9 in Current Valley")
+	if school.is_empty(): return
 	var fish: Node3D = school[0].node
 	var start := fish.position
 	var arch := layout.get_node("Gate/CoralArch") as Node3D

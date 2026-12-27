@@ -5,7 +5,8 @@ const SIGN := preload("lettering.svg")
 const PENNANTS := preload("pennants.glb")
 const BREEZE := preload("breeze.gdshader")
 
-static func install(parent: Node3D, at: Vector3, yaw: float, fit: Vector3, back_text: String) -> Node3D:
+static func install(parent: Node3D, at: Vector3, yaw: float, fit: Vector3, back_text: String,
+		simple_materials := false) -> Node3D:
 	var gate := GATE.instantiate() as Node3D
 	gate.name = "SummerSkateArch"
 	gate.position = at
@@ -22,7 +23,8 @@ static func install(parent: Node3D, at: Vector3, yaw: float, fit: Vector3, back_
 	material.albedo_texture = SIGN
 	material.roughness = .9
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if not simple_materials:
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	quad.material = material
 	front.mesh = quad
 	front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -41,13 +43,17 @@ static func install(parent: Node3D, at: Vector3, yaw: float, fit: Vector3, back_
 	back.rotation.y = PI
 	gate.add_child(back)
 
-	var fabric := ShaderMaterial.new()
-	fabric.shader = BREEZE
+	# The imported pennants already have a double-sided vertex-color material.
+	var fabric: ShaderMaterial
+	if not simple_materials:
+		fabric = ShaderMaterial.new()
+		fabric.shader = BREEZE
 	for side in [-1, 1]:
 		var line := PENNANTS.instantiate() as Node3D
 		line.position = Vector3(3.6 * side, 3.78, 0)
 		line.rotation.y = -.36 if side == 1 else PI + .36
-		for mesh: MeshInstance3D in line.find_children("*", "MeshInstance3D", true, false):
-			mesh.material_override = fabric
+		if fabric != null:
+			for mesh: MeshInstance3D in line.find_children("*", "MeshInstance3D", true, false):
+				mesh.material_override = fabric
 		gate.add_child(line)
 	return gate

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded;
 uniform vec2 stern;
+uniform bool night=false;
 uniform vec2 heading;
 varying vec2 uv;
 
@@ -25,4 +26,10 @@ void fragment() {
 	wake *= smoothstep(-1.5, 0.0, back) * (1.0 - smoothstep(0.5, 11.5, back));
 	sea = mix(sea, vec3(0.87, 1.0, 0.98), min(1.0, wake));
 	ALBEDO = mix(sea, vec3(0.61, 0.85, 0.94), smoothstep(65.0, 169.0, dist));
+	if(night){
+		vec3 swells=mix(vec3(.063,.095,.25),vec3(.015,.21,.31),near);
+		swells+=vec3(.026,.054,.1)*(crest*.44+chop*.56);
+		swells+=vec3(.33,.58,.87)*sparkle*(.3+.7*near);
+		ALBEDO=mix(swells,vec3(.22,1.,.91),min(1.,wake)) + vec3(.02,.35,.57)*exp(-side*.42)*near;
+	}
 }

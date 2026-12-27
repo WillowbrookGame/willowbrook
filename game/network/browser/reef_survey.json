@@ -1,0 +1,17 @@
+{
+  "stars": 5,
+  "fish": [
+    {"id":"clownfish", "name":"Clownfish", "zone":"Sunbeam Shallows", "at":[-6,-3.35,13]},
+    {"id":"bluetang", "name":"Blue Tang", "zone":"Sunbeam Shallows", "at":[6.5,-3.45,12]},
+    {"id":"butterflyfish", "name":"Butterflyfish", "zone":"Fan Garden", "at":[-6,-5.3,1]},
+    {"id":"coralgrouper", "name":"Coral Grouper", "zone":"Fan Garden", "at":[7.5,-6,0]},
+    {"id":"parrotfish", "name":"Parrotfish", "zone":"Coral Gate", "at":[-11,-10.8,-14.5]}
+  ],
+  "sites": [
+    {"id":"gate", "name":"Coral Gate", "zone":"South of Fan Garden", "at":[0,-8.4,-5.7], "relic":"Anchor"},
+    {"id":"peach", "name":"Peach Arch", "zone":"Coral Kingdom", "at":[-20,-3.6,40], "relic":"Ship bell"},
+    {"id":"plane", "name":"Plane cockpit", "zone":"Bluewater Wreck", "at":[4,-16.1,-20], "relic":"Propeller"},
+    {"id":"flag", "name":"Mailboat flag", "zone":"Shipwreck Bay", "at":[21.52,-19.92,-62], "relic":"Helm"},
+    {"id":"crystal", "name":"Crystal Arch", "zone":"Deep end of the caves", "at":[-21,-24.8,-64], "relic":"Crystal cluster"}
+  ]
+}

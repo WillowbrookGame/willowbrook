@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/scuba/reef_sector.gd" id="1"]
+
+[node name="reef-bay" type="Node3D"]
+script = ExtResource("1")
+pieces = {
+"reef-bay.glb": Rect2(-68, -88, 68, 60),
+"reef-bay-1.glb": Rect2(-11, -88, 66, 53),
+"reef-bay-2.glb": Rect2(46, -86, 80, 59),
+"reef-bay-3.glb": Rect2(-68, -36, 52, 70),
+"reef-bay-4.glb": Rect2(30, -33, 26, 58),
+"reef-bay-5.glb": Rect2(54, -35, 73, 70)
+}

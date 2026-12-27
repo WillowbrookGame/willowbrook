@@ -1,6 +1,6 @@
 extends RefCounted
 ## Cup scoring is derived from the shared simulation. Garage rewards are
-## device-local cosmetics, never account currency or inputs to kart physics.
+## cosmetics, never account currency or inputs to kart physics.
 const Race := preload("res://game/snowbell/race.gd")
 const POINTS := [10,7,5,3,1]
 const PARTS := [["Comet","Rally GT","Aurora"],["Whitewall","Carbon","Solar"],["Kite","Manta","Phoenix"],["Ice","Cherry","Sunset"]]
@@ -22,12 +22,14 @@ var cups := 0
 var medals := [0,0,0]
 var reward := ""
 var path := ""
+var _account: Node
+var _player := 0
 
 func load_garage(tree: SceneTree, session: Node) -> void:
 	var key := "local"
 	if OS.has_feature("web"):
-		if not session.has_method("skate_profile_id") or session.skate_profile_id()<=0: return
-		key = str(session.skate_profile_id())
+		bind_account(session)
+		return
 	else:
 		var profile: RefCounted = tree.get_meta("willowbrook_profile",null)
 		if not profile or profile._save_path=="": return
@@ -45,7 +47,25 @@ func load_garage(tree: SceneTree, session: Node) -> void:
 	for i in 4: records[i] = maxf(0,float(cfg.get_value("laps",str(i),0)))
 	for i in 3: medals[i] = maxi(0,int(cfg.get_value("medals",str(i),0)))
 
+func bind_account(session: Node) -> void:
+	_account = session
+	_player = session.skate_profile_id()
+	var data: Dictionary = session.activities.value("snowbell",{})
+	if data.is_empty(): return
+	for field in ["kit","badges","level","cups"]: set(field,int(data[field]))
+	auto_gas = data.gas
+	fx_off = data.fx_off
+	music_off = data.music_off
+	for i in 4: records[i] = float(data.records[i])
+	for i in 3: medals[i] = int(data.medals[i])
+
 func save() -> void:
+	if _account!=null:
+		var data := {"kit":kit,"badges":badges,"level":level,"cups":cups,"gas":auto_gas,
+			"fx_off":fx_off,"music_off":music_off,"records":records,"medals":medals}
+		if _player!=_account.skate_profile_id() or not _account.activities.submit(_account,"snowbell",data):
+			reward = "Garage not saved. Reconnect."
+		return
 	if path.is_empty(): return
 	var cfg := ConfigFile.new()
 	for field in ["kit","badges","level","cups"]: cfg.set_value("garage",field,get(field))

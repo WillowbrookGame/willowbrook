@@ -5,7 +5,7 @@ const WEAR := preload("res://game/avatars/wardrobe_mesh.gd")
 const JOB_DATA := preload("res://game/progression/web_tasks.json")
 const MAX_PACKET_BYTES := 1048576
 const MAX_BROWSER_CONNECTIONS := 64
-const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish"]
+const REEF_PHOTO_IDS := ["clownfish","bluetang","butterflyfish","coralgrouper","parrotfish","tuna","shark","sunfish","humpback"]
 const SKYHILL := preload("res://game/skyhill/presence.gd")
 const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
@@ -160,8 +160,29 @@ static func _rows(v: Variant, maximum: int, predicate: Callable) -> bool:
 
 
 static func _alias_row(v: Variant) -> bool:
-	return v is Dictionary and _text(v.get("alias"),32) and _text(v.get("place"),64)
+	if not v is Dictionary or not _text(v.get("alias"),32) or not _text(v.get("place"),64): return false
+	if v.has("gearPrizes") and not _gear_log(v.gearPrizes): return false
+	if v.has("stormPrizes") and not _whole(v.stormPrizes,0,15): return false
+	if v.has("subPrizes") and not _whole(v.subPrizes,0,15): return false
+	if v.has("nightPrizes") and not _whole(v.nightPrizes,0,15): return false
+	if v.has("deepPrizes") and not _whole(v.deepPrizes,0,15): return false
+	if v.has("nurseryPrizes") and not _whole(v.nurseryPrizes,0,15): return false
+	if v.has("cityPrizes") and not _whole(v.cityPrizes,0,15): return false
+	if v.has("prismPrizes") and not _whole(v.prismPrizes,0,15): return false
+	if v.has("canyonPrizes") and not _whole(v.canyonPrizes,0,15): return false
+	if v.has("raceCups") and not _whole(v.raceCups,0,15): return false
+	return not v.has("reefWins") or _reef_wins(v.reefWins)
 
+static func _reef_wins(counts: Variant) -> bool:
+	if not counts is Array or counts.size()!=4: return false
+	for n in counts:
+		if not _whole(n,0,9007199254740991): return false
+	return true
+
+
+static func _reef_y(v: Dictionary) -> float:
+	if not _num(v.get("x"),-240,240) or not _num(v.get("z"),-240,240): return -30
+	return preload("res://game/scuba/deep_log.gd").minimum(Vector3(v.x,0,v.z))
 
 static func _pose(v: Variant) -> bool:
 	if v is Dictionary and v.has("woodsPaddle") and (v.get("zone")!="woods" or not v.woodsPaddle is bool): return false
@@ -175,6 +196,8 @@ static func _pose(v: Variant) -> bool:
 	if v.has("dive"):
 		if v.zone!="town" or v.get("grounded")!=false or v.dive not in ["fall","chute"] or v.has("vehicleSeat") or v.has("jetpack") or v.has("glide") or v.has("skate") or v.get("rest","")!="": return false
 		if not (_num(v.get("x"),-40,40) and _num(v.get("z"),0,48) and _num(v.get("y"),0,901 if v.dive=="fall" else 120)): return false
+	if v.has("diveLook") and (v.zone!="reef" or not DIVE_LOG.allowed(v.diveLook)): return false
+	if v.has("seaScooter") and (v.zone!="reef" or v.seaScooter not in ["ride","boost","echo","manta"]): return false
 	if v.has("jetpack"):
 		if v.zone != "town" or v.has("glide") or v.has("vehicleSeat") or v.has("skate") or v.get("rest","") != "":
 			return false
@@ -183,7 +206,7 @@ static func _pose(v: Variant) -> bool:
 	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
 	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else 240.0)
-	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (-22 if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
+	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
@@ -317,7 +340,7 @@ static func _home_scene(v: Variant) -> bool:
 	if v.has("walls") and not _papers(v.walls,3): return false
 	if v.has("petSpecies") and not _rows(v.petSpecies,48,func(kind): return kind is String and kind in PET_CATALOG.SPECIES): return false
 	return not v.has("locked") and _rows(v.get("decor"),20,func(row):
-		return row is Dictionary and _text(row.get("id"),12) and _text(row.get("kind"),48) and _whole(row.get("room"),0,2) and _num(row.get("x"),-6,6) and _num(row.get("y"),0,4) and _num(row.get("z"),-5,5) and _whole(row.get("rotation"),0,3))
+		return row is Dictionary and _tank_row(row) and _text(row.get("id"),12) and _text(row.get("kind"),48) and _whole(row.get("room"),0,2) and _num(row.get("x"),-6,6) and _num(row.get("y"),0,4) and _num(row.get("z"),-5,5) and _whole(row.get("rotation"),0,3))
 
 static func _visit_reply(v: Dictionary) -> bool:
 	var op: Variant = v.get("action")
@@ -368,11 +391,15 @@ static func _fish_reply(m: Dictionary) -> bool:
 			return false
 	return true
 
+static func _tank_row(row: Dictionary) -> bool:
+	if row.get("kind")!="aquarium": return not row.has("aquarium")
+	return preload("res://game/home/aquarium_collection.gd").valid(row.get("aquarium"))
+
 static func _furniture_row(r: Variant) -> bool:
 	return r is Dictionary and _text(r.get("kind"),48) and _whole(r.get("quantity"),1,9007199254740991.0)
 
 static func _furniture_placement(r: Variant) -> bool:
-	return r is Dictionary and _text(r.get("id"),24) and _text(r.get("kind"),48) and _whole(r.get("room"),0,2) and _num(r.get("x"),-6,6) and _num(r.get("z"),-5,5) and _num(r.get("y"),0,4) and _whole(r.get("rotation"),0,3) and _whole(r.get("revision"),0,9007199254740991.0) and (r.get("supportId")==null or _text(r.supportId,24)) and (r.get("surfaceId")==null or _text(r.surfaceId,32))
+	return r is Dictionary and _tank_row(r) and _text(r.get("id"),24) and _text(r.get("kind"),48) and _whole(r.get("room"),0,2) and _num(r.get("x"),-6,6) and _num(r.get("z"),-5,5) and _num(r.get("y"),0,4) and _whole(r.get("rotation"),0,3) and _whole(r.get("revision"),0,9007199254740991.0) and (r.get("supportId")==null or _text(r.supportId,24)) and (r.get("surfaceId")==null or _text(r.surfaceId,32))
 
 static func _furniture(v: Variant) -> bool:
 	if v is Dictionary and v.has("workshop"):
@@ -414,6 +441,53 @@ static func _yard(v: Variant) -> bool:
 static func _yard_public(v: Variant) -> bool:
 	return _rows(v,6,func(r): return _yard_flags(r) and _whole(r.get("plot"),0,5))
 
+const CARGO_RULES := preload("res://game/network/browser/reef_cargo.json")
+static func _shark_vector(v: Variant, low: Array, high: Array) -> bool:
+	if not v is Array or v.size()!=3: return false
+	for i in 3:
+		if not _num(v[i],low[i],high[i]): return false
+	return true
+
+static func _reef_guard(v: Variant, rules: Dictionary) -> bool:
+	if not v is Dictionary or v.get("mode") not in ["watch","clear","warning","chase","cover","escape","safe","bubbles","bump"]: return false
+	if not _shark_vector(v.get("at"),[-2,-31,-70],[19,-8,-40]) or not _shark_vector(v.get("front"),[-1.001,-1.001,-1.001],[1.001,1.001,1.001]): return false
+	if not _num(v.get("left"),0,rules.grace) or not _num(v.get("cool"),0,rules.refill): return false
+	if v.mode=="bubbles": return _shark_vector(v.get("bait"),rules.min,rules.max)
+	return v.get("bait") is Array and v.bait.is_empty()
+
+static func _scooter_heat(v: Variant) -> bool:
+	if not v is Dictionary or not _whole(v.get("open"),-1,6): return false
+	if v.get("phase")=="idle": return true
+	if v.get("phase") not in ["lobby","count","run","finish"]: return false
+	if not v.get("solo") is bool or not v.get("competed") is bool or not _whole(v.get("heat"),1,9007199254740991): return false
+	if not _whole(v.get("seat"),0,5) or not _whole(v.get("rank"),1,6) or not _whole(v.get("steps"),0,19): return false
+	if not _whole(v.get("ms"),0,9007199254740991) or not _whole(v.get("split"),0,180000): return false
+	if v.has("reward"):
+		var r: Variant=v.reward
+		if not r is Dictionary or not _whole(r.get("earned"),0,10) or not _whole(r.get("newCups"),0,15) or not r.get("pb") is bool: return false
+	return _rows(v.get("rows"),6,func(row): return row is Dictionary and _text(row.get("nick"),32) and _whole(row.get("steps"),0,19) and _whole(row.get("time"),0,180000)) and not v.rows.is_empty()
+
+static func _reef_cargo(v: Variant) -> bool:
+	if not v is Dictionary or v.get("mode") not in ["rest","tow","drift","delivered"]: return false
+	for key in ["viewer","lead","helper","round"]:
+		if not _whole(v.get(key),1 if key in ["viewer","round"] else 0,2147483647): return false
+	if (v.mode == "tow") != (v.lead > 0) or (v.helper and (not v.lead or v.helper == v.lead)): return false
+	var rules: Dictionary = CARGO_RULES.data
+	var ping: Variant = v.get("ping")
+	if not ping is Dictionary: return false
+	if not ping.is_empty() and not (_whole(ping.get("id"),1,2147483647) and _num(ping.get("x"),-116,116) \
+			and _num(ping.get("y"),_reef_y(ping),1) and _num(ping.get("z"),-234,72) \
+			and preload("res://game/scuba/reef_bounds.gd").inside(Vector3(ping.x,ping.y,ping.z))): return false
+	var stage: int = (int(v.round)-1)%rules.hauls.size()
+	if stage==2 and v.mode!="delivered":
+		if not _reef_guard(v.get("guard"),rules.shark): return false
+	elif v.has("guard"): return false
+	var haul: Dictionary = rules.hauls[stage]
+	return v.get("charged") is bool and v.get("replay") is bool and _num(v.get("pulse"),0,rules.surge) \
+		and _num(v.get("x"),haul.min[0],haul.max[0]) and _num(v.get("z"),haul.min[1],haul.max[1]) \
+		and _num(v.get("y"),haul.bag[1]-.01,haul.net[1]+.01)
+
+
 static func _reef_photo_ids(v: Variant) -> bool:
 	return _rows(v, REEF_PHOTO_IDS.size(), func(id): return id is String and id in REEF_PHOTO_IDS) and v.all(func(id): return v.count(id) == 1)
 
@@ -439,7 +513,98 @@ static func _skate_progress(v: Variant) -> bool:
 			return false
 	return _whole(p.get("parts"), 0, 7) and _whole(p.get("tricks"), 0, 511) and p.get("board") in ["", "maple_starter"]
 
+const ACTIVITY_SAVES := preload("res://game/network/browser/activity_saves.gd")
+static func _flight_licenses(value: Variant) -> bool:
+	const COURSES := {"skyhill":3, "jetpack":6}
+	if not value is Dictionary or value.size() != COURSES.size(): return false
+	for course: String in COURSES:
+		var record: Variant = value.get(course)
+		if not record is Dictionary or record.size() != 2 or not record.get("licensed") is bool: return false
+		if not _whole(record.get("passed"), 0, COURSES[course]): return false
+		if record.licensed and record.passed != COURSES[course]: return false
+	return true
+
+const DIVE_LOG:=preload("res://game/scuba/dive_log.gd")
+const OTTER:=preload("res://game/scuba/otter_game.gd")
+
+static func _gear_log(value: Variant) -> bool:
+	return _whole(value,0,OTTER.FULL) and OTTER.valid_log(int(value))
+
+static func _event(ev: Variant) -> bool:
+	var table: Dictionary=preload("res://game/network/browser/reef_events.json").data
+	if not ev is Dictionary or not preload("res://game/scuba/reef_events.gd").known(ev.get("id")): return false
+	if ev.size()!=(8 if ev.id=="gear" else 7): return false
+	for key in ["cycle","start","next"]:
+		if not _whole(ev.get(key),0,9007199254740991): return false
+	var interval: float=ev.next-ev.start
+	if interval<table.rotation.min or interval>table.rotation.max or not _whole(ev.get("crew"),0,7): return false
+	if not ev.get("loads") is Array or not _whole(ev.get("lane"),0,table.storm.lanes.size()-1): return false
+	if ev.id=="gear":
+		var g: Variant=ev.get("gear")
+		if not g is Dictionary or g.size()!=6 or ev.crew!=0 or ev.lane!=0 or not ev.loads.is_empty(): return false
+		if not g.get("items") is Array or g.items.size()!=3: return false
+		for id in g.items:
+			if not _whole(id,0,OTTER.TOTAL) or not OTTER.is_gear(int(id)) or g.items.count(id)!=1: return false
+		if not _whole(g.get("seed"),0,119) or not _whole(g.get("found"),0,3): return false
+		if not _whole(g.get("turn"),-1,floorf(table.rotation.duration.gear/table.gear.turn)): return false
+		if not _whole(g.get("step"),0,g.found+2) or not _whole(g.get("drop"),0,table.rotation.duration.gear*1000): return false
+		if g.found==3: return g.step==0 and g.drop==0
+		return (g.drop>0)==(g.step==g.found+2)
+	if ev.id=="kestrel": return ev.loads.is_empty() and ev.lane==0
+	if ev.crew!=0 or ev.loads.size()!=table.storm.capacity.size(): return false
+	for i in ev.loads.size():
+		var row: Variant=ev.loads[i]
+		if not row is Array or row.size()!=5: return false
+		var cap: int=table.storm.capacity[i]
+		if not _whole(row[0],0,cap) or not _whole(row[1],0,cap) or absf(row[0]-row[1])>1: return false
+		if not _whole(row[2],0,table.rotation.duration.storm*1000) or not _whole(row[3],0,1) or not _whole(row[4],0,10000): return false
+		if (row[2]>0)!=(row[0]==cap and row[1]==cap): return false
+	return true
+
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and (v.has("diveStyle") or v.get("action")=="diveStyle"):
+		var style: Variant=v.get("diveStyle")
+		if not style is Dictionary or not _whole(style.get("dives"),0,9007199254740991) or not DIVE_LOG.allowed(style.get("look"),int(style.dives)): return false
+	if v is Dictionary and (v.has("gearLog") or v.get("action")=="gearPlay"):
+		if not _gear_log(v.get("gearLog")): return false
+		if v.get("action")=="gearPlay" and v.get("ok")==true:
+			if not _whole(v.get("gearStars"),6,12) or not _whole(v.get("prize"),0,OTTER.TOTAL): return false
+			if not OTTER.is_gear(int(v.prize)) or not (int(v.gearLog)&(1<<int(v.prize))): return false
+	if v is Dictionary and (v.has("stormLog") or v.get("action")=="liftBag"):
+		if not _whole(v.get("stormLog"),0,15): return false
+		if v.get("action")=="liftBag" and v.get("ok")==true:
+			if not _whole(v.get("liftStars"),6,13) or not _whole(v.get("prize"),0,3): return false
+	if v is Dictionary and (v.has("subLog") or v.get("action")=="subVisit"):
+		if not _whole(v.get("subLog"),0,15): return false
+	if v is Dictionary and (v.has("nightLog") or v.get("action")=="moonBloom"):
+		if not _whole(v.get("nightLog"),0,15): return false
+	if v is Dictionary and (v.has("deepLog") or v.get("action")=="deepVisit"):
+		if not _whole(v.get("deepLog"),0,8): return false
+	if v is Dictionary and (v.has("nurseryLog") or v.get("action")=="mantaRescue"):
+		if not _whole(v.get("nurseryLog"),0,243) or not preload("res://game/scuba/nursery_log.gd").valid(int(v.nurseryLog)): return false
+	if v is Dictionary and (v.has("cityLog") or v.get("action")=="turnSeal"):
+		if not _whole(v.get("cityLog"),0,preload("res://game/scuba/city_log.gd").LIT): return false
+	if v is Dictionary and (v.has("prismLog") or v.get("action")=="turnMirror"):
+		if not _whole(v.get("prismLog"),0,1536) or not preload("res://game/scuba/prism_path.gd").valid(int(v.prismLog)): return false
+	if v is Dictionary and (v.has("canyonLog") or v.get("action")=="canyonVisit"):
+		if not _whole(v.get("canyonLog"),0,63) or (v.canyonLog>7 and int(v.canyonLog)%8!=7): return false
+	if v is Dictionary and v.get("reefRace")!=null:
+		if not v.reefRace is Dictionary or v.reefRace.size()!=6: return false
+		for key in ["best","out","back","finishes","wins","cups"]:
+			if not _whole(v.reefRace.get(key),0,15 if key=="cups" else 1000000000): return false
+	if v is Dictionary and v.get("reefSurvey") != null:
+		var s: Variant = v.reefSurvey
+		if not s is Dictionary or not _whole(s.get("done"),0,1000000000) or not _whole(s.get("shots"),-1,3): return false
+	if v is Dictionary and v.has("flightLicenses") and not _flight_licenses(v.flightLicenses): return false
+	if v is Dictionary and v.has("activitySaves") and not ACTIVITY_SAVES.valid(v.activitySaves): return false
+	if v is Dictionary and (v.has("coralPrizes") or v.get("action")=="coralRescue"):
+		var c: Variant = v.get("coralPrizes")
+		if not c is Dictionary or not _whole(c.get("bag"),0,7): return false
+		if not _reef_wins(c.get("wins")) or not c.get("spots") is Array or c.spots.size()!=3: return false
+		for n in c.spots:
+			if not _whole(n,0,17): return false
+	if v is Dictionary and (v.has("coralRescues") or v.get("action")=="coralRescue") and not _whole(v.get("coralRescues"),0,15): return false
+	if v is Dictionary and (v.has("turtleStep") or v.get("action")=="turtleRescue") and not _whole(v.get("turtleStep"),0,7): return false
 	if v is Dictionary and v.has("airMail") and not _whole(v.airMail,0,3): return false
 	if v is Dictionary and v.has("flightGear") and not _rows(v.flightGear,2,func(id): return id in ["hang_glider","jetpack"]):
 		return false
@@ -629,6 +794,13 @@ static func valid(message: Variant) -> bool:
 		"paintballLobby": return _pb_lobby(m)
 		"paintballMatch": return _pb_match(m)
 		"world":
+			if m.has("reefEvent"):
+				var ev: Variant=m.reefEvent
+				if m.get("zone")!="reef" or not _event(ev): return false
+			if m.has("reefMeters") and (m.get("zone")!="reef" or not _whole(m.reefMeters,0,DIVE_LOG.RULES.data.meters)): return false
+			if m.has("reefElapsedMs") and (m.get("zone")!="reef" or not _whole(m.reefElapsedMs,0,9007199254740991)): return false
+			if m.has("reefRace") and (m.get("zone")!="reef" or not _scooter_heat(m.reefRace)): return false
+			if m.has("reefCargo") and (m.get("zone") != "reef" or not _reef_cargo(m.reefCargo)): return false
 			if m.has("climbRace"):
 				var race: Variant = m.climbRace
 				if m.get("zone")!="balloon_climb" or not race is Dictionary or not race.get("joined") is bool: return false
@@ -656,6 +828,16 @@ static func valid(message: Variant) -> bool:
 		"progress":
 			if m.get("action") == "housing" and m.get("operation") == "paint":
 				return m.get("ok") is bool and _text(m.get("requestId"),64) and m.requestId.length() >= 8 and _text(m.get("text"),250) and (not m.has("error") or _text(m.error,250)) and _progress(m)
+			if m.get("action")=="reefRace":
+				return m.get("ok")==true and m.get("reefRace") is Dictionary and _progress(m)
+			if m.get("action")=="diveStyle":
+				return m.get("operation") in ["return","equip"] and m.get("ok") is bool and _text(m.get("text"),250) and _progress(m)
+			if m.get("action")=="reefSurvey":
+				return m.get("ok") is bool and _text(m.get("text"),250) and _fish_id(m.get("requestId")) and m.has("reefSurvey") and _progress(m)
+			if m.get("action")=="activitySave":
+				return m.get("ok") is bool and m.get("retry") is bool and _text(m.get("requestId"),64) and m.requestId.length()>=8 and m.has("activitySaves") and _progress(m)
+			if m.get("action") == "flightLicense":
+				return m.get("ok") is bool and _text(m.get("text"),250) and m.has("flightLicenses") and _progress(m)
 			if m.get("action") == "flightGear":
 				return m.get("ok") is bool and _text(m.get("text"),250) and m.has("flightGear") and _progress(m)
 			if m.get("action") == "characterChange":
@@ -665,7 +847,7 @@ static func valid(message: Variant) -> bool:
 					and _whole(choice.get("price"),0,9007199254740991.0) and _whole(choice.get("revision"),0,9007199254740991.0)))
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
+			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","gearPlay","liftBag","subVisit","moonBloom","deepVisit","mantaRescue","turnSeal","turnMirror","canyonVisit","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"voice":

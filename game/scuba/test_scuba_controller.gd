@@ -38,6 +38,8 @@ func _run() -> void:
 	set_meta("room_destination", "dive_shop")
 	change_scene_to_file("res://game/room.tscn")
 	await scene_changed
+	# Let the window and the input driver finish their first focus update.
+	await process_frame
 	var pads := Input.get_connected_joypads()
 	print("Detected controllers before synthetic input: ", pads)
 	if not pads.is_empty():
@@ -52,6 +54,7 @@ func _run() -> void:
 	_check(not shop.zone_modal, "B should dismiss the dialogue")
 	await process_frame
 	_tap(JOY_BUTTON_X)
+	await process_frame
 	_tap(JOY_BUTTON_A)
 	var trip: Control = shop.room._trip
 	if not _check(trip != null, "A should board from the focused button"):
@@ -119,6 +122,10 @@ func _run() -> void:
 	reef._controller_changed(device, false)
 	_check(reef._pad.look().is_zero_approx() and not reef._pad.primary_held, "Disconnect should clear input")
 	_tap(JOY_BUTTON_X)
+	# The windowed game draws a travel cover and loads the shop asynchronously.
+	for i in 300:
+		if current_scene != reef: break
+		await process_frame
 	if current_scene == null: await scene_changed
 	_check(current_scene != reef and current_scene.current_zone_id() == "dive_shop", "X should return to the shop")
 	unload_current_scene()

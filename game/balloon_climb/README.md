@@ -54,7 +54,9 @@ Hitting all the standard rings earns 84 Stars. Choosing all three gold rings on 
 
 The HUD shows the gravity of your current jump. It drops from 1.00 g in Town’s sky to 0.52 g at Orbital Dock. An ordinary jump at the dock takes about 1.83 seconds to land at its starting height. The same jump at the start takes about 0.95 seconds. Higher regions stretch the gaps, so take time to line up, then release the stick to stop on small pads.
 
-**Gold flags save. Silver flags mark progress.** The HUD shows the flag that catches a fall. Retry returns there too. The flag picker only offers unlocked gold saves.
+**Returning to Balloon Climb** automatically places a signed-in browser player at the first flag of the last named stage they played. For example, leave The Rigging at flag 10 and you will return to flag 8. Wait for **Saving…** to clear before closing the tab. The same account can continue on another device.
+
+**Gold flags save. Silver flags mark progress.** During a climb, the HUD shows the flag that catches a fall. Retry returns there too. Choose **Restart** to go back to the launch deck, race a friend or pick any unlocked gold flag. Restart makes the first stage your next starting point. Choosing an earlier flag remembers its stage and keeps later flags unlocked.
 
 | Starting flag | Where progress is saved | Main-route jumps per save |
 |---|---|---:|
@@ -83,7 +85,7 @@ From Kite Meadow, collecting the first two stars after a gold save earns a **sin
 | New attempt | T | Y | Restart |
 | Return to Town | Esc | B | Town |
 
-In the browser, the highest unlocked flag is saved locally per player when browser storage is available. On native builds it lasts for the game session. Restart keeps unlocked flags. The timer, falls, star collection and streak start fresh. A resumed run never replaces a full-run best. Leaving the scene clears the personal best.
+The server keeps the current stage and the highest unlocked flag together. If a save only has a highest flag, including an imported player-specific browser checkpoint, the game starts at the beginning of that flag’s stage. Native builds keep their session-only flag picker. The timer, falls, star collection and streak start fresh. A resumed run never replaces a full-run best. Leaving the scene clears the personal best.
 
 **Race a friend** from the starting deck using two different players on the same browser host. Both press Race friends or Join race. The countdown starts when two people are ready. The first observed station landing wins. A race ends 12 seconds after a winner, after two hours, or when fewer than two racers remain during play. Restart leaves the race. The native build supports free climbing and LAN presence. There are no ranked rewards.
 
@@ -111,6 +113,7 @@ Run from the project root after importing with Godot 4.7.2 and using Node 24.
 
 ```sh
 godot --headless --fixed-fps 60 --script res://game/balloon_climb/test_climb.gd
+godot --headless --fixed-fps 60 --script res://game/balloon_climb/test_stage_resume.gd
 godot --headless --fixed-fps 60 --script res://game/balloon_climb/test_dive.gd
 godot --headless --script res://game/balloon_climb/test_star_decks.gd
 godot --headless --script res://game/balloon_climb/test_works.gd

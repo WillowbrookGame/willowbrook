@@ -4,6 +4,8 @@ This is the maintainers' shortlist, not a release schedule. Open a GitHub issue 
 
 ## Game and expansions
 
+See the [underwater roadmap](game/scuba/UNDERWATER_ROADMAP.md) for the longer-term city adventure and its independent releases.
+
 - [ ] Reef photo scavenger hunt: the Dive Master gives players a list of fish and reef sights to photograph. Keep free diving available.
 - [ ] Boat rentals: make the beach rental shop and docks playable, with optional Stars-based rentals.
 - [ ] Fishing collection book: record discoveries even after the fish are sold. [Issue #19](https://github.com/WillowbrookGame/willowbrook/issues/19)
@@ -48,6 +50,7 @@ For activities that award Stars, explore host-verified daily challenges and one-
 
 ## Browser performance
 
+- [ ] Investigate the first swim and camera pauses, slow Town startup and crowded dive cues. Recheck the cargo route and Balloon Climb saves using the [Lenovo playtest checklist](browser-preview/LENOVO_PLAYTEST.md).
 - [ ] Add cache revalidation for public game assets. Keep account and Parent Desk responses uncached. Test repeat loads and confirm an upgrade fetches the new bundle.
 - [ ] Convert the beach wave loop to Ogg, preserve asset credits, check the loop in-browser, and measure the difference in the exported pack and browser download. [Issue #13](https://github.com/WillowbrookGame/willowbrook/issues/13)
 - [ ] Measure proxy compression and duplicate binary assets after the above work. Change them only if measured savings are worthwhile, and keep license notices and Godot resources intact.

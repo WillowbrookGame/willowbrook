@@ -1,12 +1,27 @@
 [gd_scene format=4]
 
+[ext_resource type="Script" path="res://game/scuba/reef_sector.gd" id="sector"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/outer-reef.tscn" id="outer"]
+
 
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sand.glb" id="21_sand"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-gardens.glb" id="22_gardens"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-coral-gate.glb" id="23_gate"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-wreck.glb" id="24_wreck"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-bluewater.glb" id="25_blue"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-limestone-wall.glb" id="26_wall"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-bay.tscn" id="29_bay"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-shoals.tscn" id="30_shoal"]
+[ext_resource type="PackedScene" path="res://game/beach_art/charter_boats/island-reef-dive-boat.glb" id="32_launch"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-boarding.glb" id="33_boarding"]
+
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sanctuary-gardens.tscn" id="35_fans"]
+
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-kingdom-gardens.tscn" id="37_plates"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Launch"]
+size = Vector3(3.64, 1.12, 7.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Ladder"]
+size = Vector3(1.2, 3.15, 0.3)
 
 [sub_resource type="Environment" id="Environment_frq3c"]
 background_mode = 1
@@ -44,6 +59,8 @@ size = Vector3(3.5, 2.35, 4.1)
 size = Vector3(5.62, 1.05, 2.72)
 
 [node name="ReefLayout" type="Node3D" unique_id=2111915983]
+
+[node name="OuterReef" parent="." instance=ExtResource("outer")]
 
 [node name="UnderwaterEnvironment" type="WorldEnvironment" parent="." unique_id=1487874116]
 environment = SubResource("Environment_frq3c")
@@ -123,8 +140,76 @@ shape = SubResource("BoxShape3D_yyxm7")
 
 [node name="Activities" type="Node3D" parent="."]
 
+[node name="ReturnBoat" type="Node3D" parent="Activities"]
+position = Vector3(-6.8, 0, 22.4)
+rotation = Vector3(0, -0.56, 0)
+
+[node name="Afloat" type="Node3D" parent="Activities/ReturnBoat"]
+
+[node name="Launch" parent="Activities/ReturnBoat/Afloat" instance=ExtResource("32_launch")]
+position = Vector3(0, -0.5, 0)
+scale = Vector3(1.7, 1.7, 1.7)
+
+[node name="BoardingKit" parent="Activities/ReturnBoat/Afloat" instance=ExtResource("33_boarding")]
+
+[node name="Solid" type="StaticBody3D" parent="Activities/ReturnBoat"]
+
+[node name="Hull" type="CollisionShape3D" parent="Activities/ReturnBoat/Solid"]
+position = Vector3(0, 0.1, -0.9)
+shape = SubResource("BoxShape3D_Launch")
+
+[node name="Steps" type="CollisionShape3D" parent="Activities/ReturnBoat/Solid"]
+position = Vector3(-0.255, -1.7, -5.85)
+shape = SubResource("BoxShape3D_Ladder")
+
+[node name="Ladder" type="Marker3D" parent="Activities/ReturnBoat"]
+position = Vector3(-0.255, -2.45, -6.55)
+
 [node name="DiverSpawn" type="Marker3D" parent="Activities"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.25, 14.6)
+
+[node name="ScooterDocks" type="Node3D" parent="Activities"]
+
+[node name="Shallows" type="Marker3D" parent="Activities/ScooterDocks"]
+position = Vector3(2.32, -3.02, 16.7)
+
+[node name="Valley" type="Marker3D" parent="Activities/ScooterDocks"]
+position = Vector3(51, -3.3, 13.7)
+
+[node name="Bay" type="Marker3D" parent="Activities/ScooterDocks"]
+position = Vector3(51, -15.8, -34)
+
+[node name="CurrentValley" type="Node3D" parent="Activities"]
+
+[node name="Gate01" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(55, -3.3, 10)
+
+[node name="Gate02" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(72, -3.3, 10)
+
+[node name="Gate03" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(87, -5.6, 3)
+
+[node name="Gate04" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(98, -9.4, -6)
+
+[node name="Gate05" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(101, -12.7, -17)
+
+[node name="Gate06" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(99, -10, -28)
+
+[node name="Gate07" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(92, -13.5, -36)
+
+[node name="Gate08" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(81, -16.5, -38)
+
+[node name="Gate09" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(68, -13.8, -35)
+
+[node name="Gate10" type="Marker3D" parent="Activities/CurrentValley"]
+position = Vector3(55, -16, -38)
 
 [node name="MusicalRings" type="Node3D" parent="Activities"]
 
@@ -323,6 +408,22 @@ metadata/radius = 5.2
 metadata/scale = 2.05
 metadata/rate = 0.26
 
+[node name="ValleySchool" type="Marker3D" parent="Activities/WildlifeLanes"]
+position = Vector3(72, -6.7, -15)
+metadata/species = "ButterflyFish"
+metadata/count = 5
+metadata/radius = 5.4
+metadata/scale = 1.07
+metadata/rate = 0.37
+
+[node name="ValleyBlue" type="Marker3D" parent="Activities/WildlifeLanes"]
+position = Vector3(89, -7.3, -30)
+metadata/species = "BlueTang"
+metadata/count = 4
+metadata/radius = 4.4
+metadata/scale = 1.16
+metadata/rate = 0.47
+
 [node name="Shark" type="Marker3D" parent="Activities/WildlifeLanes"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, -10.5, -18.0)
 metadata/radius = 8.5
@@ -340,9 +441,65 @@ metadata/phase = 2.6
 [node name="Model" parent="Seabed/Slope" instance=ExtResource("21_sand")]
 position = Vector3(0, 11.9, 3)
 
-[node name="ReefGardensArt" parent="." instance=ExtResource("22_gardens")]
+[node name="ReefGardensArt" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-gardens.glb": Rect2(-38, -35, 74, 61)}
 
-[node name="BluewaterArt" parent="." instance=ExtResource("25_blue")]
+[node name="BluewaterArt" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-bluewater.glb": Rect2(-28, -29, 57, 18)}
+
+[node name="Caverns" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-caverns.glb": Rect2(-43, -64, 34, 38)}
+solid = true
+
+[node name="Crystals" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-crystals.glb": Rect2(-36, -65, 21, 41)}
+glow = true
+
+[node name="LagoonLight" type="OmniLight3D" parent="."]
+position = Vector3(-25, -15, -37)
+light_color = Color(0.25, 0.97, 1, 1)
+light_energy = 3.2
+omni_range = 11.0
+
+[node name="VioletLight" type="OmniLight3D" parent="."]
+position = Vector3(-30, -20, -46)
+light_color = Color(0.72, 0.47, 1, 1)
+light_energy = 2.7
+omni_range = 9.0
+
+[node name="GrottoLight" type="OmniLight3D" parent="."]
+position = Vector3(-25, -23, -56)
+light_color = Color(0.08, 1, 0.9, 1)
+light_energy = 3.6
+omni_range = 12.0
+
+[node name="Bay" parent="." instance=ExtResource("29_bay")]
+solid = true
+
+[node name="Shoals" parent="." instance=ExtResource("30_shoal")]
+
+[node name="Kingdom" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-kingdom.glb": Rect2(-66, 21, 60, 56)}
+solid = true
+
+[node name="KingdomGardens" parent="." instance=ExtResource("37_plates")]
+
+[node name="Sanctuary" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-sanctuary.glb": Rect2(-66, 18, 133, 66)}
+solid = true
+
+[node name="SanctuaryGardens" parent="." instance=ExtResource("35_fans")]
+
+[node name="Mailboat" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-mailboat.glb": Rect2(18, -70, 8, 13)}
+solid = true
 
 [node name="Model" parent="Gate/CoralArch" instance=ExtResource("23_gate")]
 

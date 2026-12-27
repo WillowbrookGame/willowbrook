@@ -64,6 +64,9 @@ func leave_session(message := "Playing offline") -> void:
 
 
 func _web_leave(message: String) -> void:
+	_reef_sample = -1
+	race_state = {}
+	cargo_state = {}
 	_woods_complete = false
 	_retire_current_web()
 	admitted = false
@@ -154,6 +157,10 @@ func _send_pose() -> void:
 	var pos: Vector3 = sample.position
 	var packet := {"type":"move","zone":zone if public_zone else "private","x":pos.x,"y":pos.y,"z":pos.z,
 		"yaw":wrapf(sample.yaw,-PI,PI),"moving":sample.moving,"grounded":sample.grounded}
+	if public_zone and zone=="reef" and is_instance_valid(_bound) and _bound.has_method("night_dive") and _bound.night_dive():
+		packet.nightDive=true
+	if public_zone and zone=="reef" and sample.has("seaScooter"):
+		packet.seaScooter=sample.seaScooter
 	if public_zone and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("woods_yaw"):
 		packet.yaw=wrapf(_bound.woods_yaw(),-PI,PI)
 	if public_zone and zone in ["town", SKYHILL.ZONE]:
@@ -273,6 +280,16 @@ func woods_action(index: int) -> void:
 		_send_packet({"type":"woods","index":index})
 
 
+func scooter_action(action: String) -> void:
+	if admitted and zone=="reef":
+		_send_pose()
+		_send_packet({"type":"reefRace","action":action})
+
+func cargo_action(action: String, trip: int) -> void:
+	if admitted and zone == "reef":
+		_send_pose()
+		_send_packet({"type":"reefCargo","action":action,"round":trip})
+
 func river_send(action: String, cmd := 0) -> void:
 	if not admitted or zone!="rapids": return
 	if action in ["join","solo","card","mission","care"]: _send_pose()
@@ -308,6 +325,12 @@ func _on_web_message(m: Dictionary) -> void:
 			_world_at = Time.get_ticks_msec()
 			_accept_weather(m.get("environment"))
 			_woods_complete = m.get("woodsComplete",false)
+			if zone == "reef" and m.get("zone") == zone:
+				race_state = m.get("reefRace",{})
+				cargo_state = m.get("reefCargo", {})
+				reef_event=m.get("reefEvent",{})
+				_sync_reef_clock(int(m.get("reefElapsedMs",-1)))
+				if is_instance_valid(_bound) and _bound.has_method("set_dive_distance"): _bound.set_dive_distance(int(m.get("reefMeters",0)))
 			if zone=="balloon_climb" and m.get("zone")==zone and m.has("climbRace") and is_instance_valid(_bound) and _bound.has_method("sync_race"):
 				_bound.sync_race(m.climbRace)
 			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
@@ -347,7 +370,7 @@ func _on_web_message(m: Dictionary) -> void:
 				var car: Dictionary = car_seats.get(car_id,{})
 				if seat_role not in ["driver","passenger"] or car.get(seat_role)!=row.id:
 					car_id=""
-				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"jetpack":row.get("jetpack",""),"dive":row.get("dive",""),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"seaScooter":row.get("seaScooter",""),"diveLook":row.get("diveLook","00000"),"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"jetpack":row.get("jetpack",""),"dive":row.get("dive",""),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
 			_receive_local(visible,m.get("presence",[]))
 		"campError":
 			if admitted and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("camp_notice"):

@@ -1,0 +1,24 @@
+{
+  "height": -25,
+  "reach": 3.25,
+  "rooms": [
+    {
+      "title": "Sunstone Hall", "center": [-21,-93], "door": [-25,-104],
+      "source": [-8,1], "direction": 0,
+      "mirrors": [[0,1]], "start": [1], "lit": [6],
+      "targets": [[0,-7]], "stars": 4
+    },
+    {
+      "title": "Tide Gallery", "center": [-31,-116], "door": [-30,-128],
+      "source": [7,4], "direction": 4,
+      "mirrors": [[-5,4],[-5,-4]], "start": [7,1], "lit": [2,6],
+      "targets": [[7,-4]], "stars": 6
+    },
+    {
+      "title": "Prism Vault", "center": [-29,-139], "door": [-29,-149],
+      "source": [0,8], "direction": 6, "prism": [0,3],
+      "mirrors": [[-8,3],[8,3],[8,-5]], "start": [5,3,7], "lit": [2,6,2],
+      "targets": [[-8,-5],[0,-5]], "stars": 10
+    }
+  ]
+}

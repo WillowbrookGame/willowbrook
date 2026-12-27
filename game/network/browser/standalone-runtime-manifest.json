@@ -50,8 +50,8 @@
       "sha256": "2f982d7fc3e5fa5f3a261b9fe32536d25fe3c6cc2820f4179187192a3f3c85c5"
     },
     "public/furniture-catalog.js": {
-      "bytes": 2811,
-      "sha256": "220aa6a5b26275c533868bc89ab96312b9904e59c38f1670aa15bf6bc41e4097"
+      "bytes": 2880,
+      "sha256": "6ac3670594c3fb0eccdfcf933fa9594e8fa2e6418b2959aeb1cfb3ba4836b48a"
     },
     "public/furniture-placement.js": {
       "bytes": 3618,
@@ -206,8 +206,8 @@
       "sha256": "3ae4c2b86b06d3d225f2630c12d6897ec9272d5a17fb8d3657f3df74661b47b2"
     },
     "world-store.mjs": {
-      "bytes": 62637,
-      "sha256": "092a8758b76a8e268a713ff5c6d4ab40cdd203bc139b4b57846c491a3e9d79f5"
+      "bytes": 62956,
+      "sha256": "98fabca67d782f37e2b6cb4ad162de546b83b45aca48a581cd0a8a14f77ceb7b"
     }
   }
 }

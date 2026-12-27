@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/scuba/reef_sector.gd" id="1"]
+
+[node name="reef-shoals" type="Node3D"]
+script = ExtResource("1")
+pieces = {
+"reef-shoals.glb": Rect2(-55, -77, 55, 44),
+"reef-shoals-1.glb": Rect2(-1, -72, 57, 43),
+"reef-shoals-2.glb": Rect2(62, -54, 52, 25),
+"reef-shoals-3.glb": Rect2(-54, -30, 54, 56),
+"reef-shoals-4.glb": Rect2(1, -31, 58, 54),
+"reef-shoals-5.glb": Rect2(57, -32, 63, 58)
+}

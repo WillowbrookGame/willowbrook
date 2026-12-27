@@ -112,12 +112,12 @@ for i in range(7):
     x=-.5+i*.239
     y=2.36-.21*math.sin(i*.48)
     disc(x,y,map_z+.148,.025,.017,cream,8)
-# Guest-side bench integrated into the side wall, not in the path.
-box(-5.58,.43,.85,1.05,.16,3.07,oak)
-box(-5.72,.58,.85,.79,.17,2.88,coral)
-for z in (-.38,2.06):
+# Leave the front stretch of the left wall open for the freestanding prize case.
+box(-5.58,.43,-3.15,1.05,.16,3.07,oak)
+box(-5.72,.58,-3.15,.79,.17,2.88,coral)
+for z in (-4.38,-1.94):
     box(-5.58,.19,z,.88,.38,.13,navy)
-box(-6.00,.89,.85,.22,.69,3.06,oak)
+box(-6.00,.89,-3.15,.22,.69,3.06,oak)
 # The fins on these hooks are instances of the wearable GLB in shop_layout.tscn.
 for z in (-2.70,-.74,1.22):
     box(5.99,2.02,z,.30,1.34,1.54,oak)

@@ -37,13 +37,12 @@ async function signIn(seed){
  await once(ws,'open');
  ws.send(JSON.stringify({type:'login',...seed}));
  const welcome=await take(m=>m.type==='welcome');
- const sync=async data=>{
+ const receipt=()=>take(m=>m.type==='progress'&&m.action==='flightLicense');
+ const sync=data=>{
   ws.send(JSON.stringify(data));
-  const answer=await take(m=>m.type==='progress'&&m.action==='flightLicense');
-  await new Promise(r=>setTimeout(r,270)); // server guards repeated writes
-  return answer;
+  return receipt();
  };
- return {ws,welcome,sync};
+ return {ws,welcome,sync,receipt};
 }
 async function stop(){
  for(const ws of sockets)ws.terminate();
@@ -74,7 +73,11 @@ try{
  assert.equal((await first.sync(packet('skyhill',2,true))).ok,false);
  assert.equal((await first.sync({...packet('skyhill',3,true),profileId:99})).ok,false);
  assert.deepEqual((await first.sync(packet('skyhill',2,false))).flightLicenses.skyhill,{passed:2,licensed:false});
- const award=await first.sync(packet('skyhill',3,true));
+ // The last pass and graduation can be submitted on the same frame.
+ first.ws.send(JSON.stringify(packet('skyhill',3,false)));
+ first.ws.send(JSON.stringify(packet('skyhill',3,true)));
+ assert.deepEqual((await first.receipt()).flightLicenses.skyhill,{passed:3,licensed:false});
+ const award=await first.receipt();
  assert.equal(award.ok,true);
  assert.deepEqual(award.flightLicenses.skyhill,learned);
  assert.deepEqual(award.flightGear,[]);

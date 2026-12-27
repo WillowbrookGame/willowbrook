@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/scuba/prize_case.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/scuba/shop_art/reef-vitrine.glb" id="2"]
+
+[node name="ReefPrizeCase" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Cabinet" parent="." instance=ExtResource("2")]
+
+[node name="DisplayLight" type="OmniLight3D" parent="."]
+position = Vector3(0, 2.04, 1.13)
+light_color = Color(1, 0.933, 0.833, 1)
+light_energy = 1.15
+omni_range = 2.85
+omni_attenuation = 0.72

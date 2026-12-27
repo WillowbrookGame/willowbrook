@@ -1,0 +1,12 @@
+{
+  "stops": [
+    {"name":"Pebble", "point":[4.3,-3.25,10.7], "next":1, "reach":2.65},
+    {"name":"Striped float", "point":[13.6,-2.4,10.5], "next":2, "reach":2.4},
+    {"name":"Coral loop", "point":[8.8,-4.1,14.5], "next":3, "reach":3.7},
+    {"name":"Flipper", "point":[4.85,-3.38,10.13], "next":4, "reach":2.65},
+    {"name":"Jelly garden", "point":[14,-3.4,41.5], "next":6, "reach":3.35},
+    {"name":"Home", "point":[44,-3.95,61.5], "next":5, "reach":3.25},
+    {"name":"Current", "point":[36,-3.5,42.5], "next":7, "reach":3.35},
+    {"name":"Shell Cove", "point":[44,-3.95,61.5], "next":5, "reach":3.25}
+  ]
+}

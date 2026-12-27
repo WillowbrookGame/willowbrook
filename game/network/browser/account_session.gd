@@ -74,7 +74,35 @@ var _chat_available := false
 var _skate_account_id := 0
 var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
+var _pending_skate := {}
+var activities := preload("res://game/network/browser/activity_saves.gd").new()
+var _saving_since := 0
+var _save_notice := ""
 var air_mail_courses := 0
+var reef_race := {}
+var coral_rescues := 0
+var coral_prizes: Dictionary = {}
+signal dive_style_result(operation: String,ok: bool,message: String)
+var dive_style: Dictionary={}
+var gear_log:=0
+var storm_log:=0
+var sub_log:=0
+signal sub_reply(ok: bool)
+var night_log := 0
+var deep_log := 0
+var nursery_log := 0
+signal bloom_reply(ok: bool)
+signal deep_reply(ok: bool)
+signal manta_reply(ok: bool)
+var city_log := 0
+signal seal_reply(ok: bool)
+var prism_log := 0
+signal mirror_reply(ok: bool)
+var canyon_log := 0
+signal canyon_reply(ok: bool)
+var turtle_step := 0
+signal coral_reply(ok: bool)
+signal turtle_reply(ok: bool)
 
 signal dash_reply(message: Dictionary)
 
@@ -97,22 +125,46 @@ func complete_mail_course(route: int) -> void:
 	_send_packet({"type":"progress","action":"airMail","route":route})
 
 func skate_account_progress() -> Dictionary:
-	return _skate_account_progress if admitted else {}
+	if not admitted: return {}
+	return _skate_account_progress if _pending_skate.is_empty() else _pending_skate
 
-func queue_skate_progress() -> void:
-	if not _skate_account_progress.is_empty() and _skate_sync_at == 0:
-		_skate_sync_at = Time.get_ticks_msec() + 1
+func queue_skate_progress(next: Dictionary) -> bool:
+	if not admitted or _skate_account_progress.is_empty() or next.is_empty(): return false
+	var merged := SKATE_QUEST.merge_progress(skate_account_progress().progress,next)
+	if merged==SKATE_QUEST._clean(_skate_account_progress.progress): return true
+	_pending_skate = {"epoch":_skate_account_progress.epoch,"progress":merged}
+	_skate_sync_at = 0
+	_sync_skate_progress(Time.get_ticks_msec())
+	return true
+
+func _accept_skate(value: Variant) -> void:
+	_skate_account_progress = value.duplicate(true) if value is Dictionary else {}
+	if _pending_skate.is_empty(): return
+	if _skate_account_progress.get("epoch")!=_pending_skate.epoch:
+		_pending_skate.clear()
+		return
+	var remote := SKATE_QUEST._clean(_skate_account_progress.progress)
+	_pending_skate.progress = SKATE_QUEST.merge_progress(remote,_pending_skate.progress)
+	if _pending_skate.progress==remote: _pending_skate.clear()
 
 func _sync_skate_progress(now: int) -> void:
-	if not admitted or _skate_sync_at == 0 or now < _skate_sync_at:
-		return
-	var pending := SKATE_QUEST.browser_progress(self, _skate_account_progress)
-	if pending == SKATE_QUEST._clean(_skate_account_progress.progress):
-		_skate_sync_at = 0
-		return
-	_skate_sync_at = now + 1200
+	if not admitted or _pending_skate.is_empty() or now<_skate_sync_at: return
+	_skate_sync_at = now + 1500
 	_send_packet({"type":"progress","action":"skateQuest","operation":"sync",
-		"epoch":_skate_account_progress.epoch,"skate":pending})
+		"epoch":_pending_skate.epoch,"skate":_pending_skate.progress})
+
+func _sync_activities(now: int) -> void:
+	if not admitted: return
+	activities.flush(self,now)
+	var waiting := not survey_pending.is_empty() or not activities.pending.is_empty() or not _pending_skate.is_empty() or not _flight_sync.is_empty()
+	if not waiting: _saving_since = 0
+	elif _saving_since==0: _saving_since = now
+	var notice := ""
+	if not activities.failed.is_empty(): notice = "Save failed"
+	elif waiting and now-_saving_since>1500: notice = "Saving…"
+	if notice!=_save_notice:
+		_save_notice = notice
+		_set_star_balance(_stars)
 
 func skate_profile_id() -> int:
 	return _skate_account_id if admitted else 0
@@ -158,6 +210,10 @@ var _garden_notice: Label
 var _garden_notice_until := 0
 var _login_layer: CanvasLayer
 signal fishing_reply(message: Dictionary)
+signal survey_reply(subject: String, ok: bool, text: String)
+var reef_survey := {}
+var survey_pending := {}
+var _survey_retry_at := 0
 signal reef_photos_reply(message: Dictionary)
 var _fishing_state: Dictionary = {}
 var _reef_photos: Array = []
@@ -376,7 +432,27 @@ func _web_leave(message: String) -> void:
 	if _family_voice != null:
 		_family_voice.setAvailable(false)
 	_skate_account_id = 0
+	reef_survey.clear()
+	survey_pending.clear()
+	activities.reset()
+	_pending_skate.clear()
+	_save_notice = ""
+	_saving_since = 0
 	air_mail_courses = 0
+	reef_race = {}
+	coral_prizes = {}
+	coral_rescues = 0
+	dive_style.clear()
+	gear_log=0
+	storm_log=0
+	sub_log=0
+	night_log = 0
+	deep_log = 0
+	nursery_log = 0
+	city_log = 0
+	prism_log = 0
+	canyon_log = 0
+	turtle_step = 0
 	_skate_account_progress.clear()
 	_skate_sync_at = 0
 	_hide_enabled = false
@@ -476,6 +552,7 @@ func _forget_local_world() -> void:
 	tree.change_scene_to_file(TOWN_SCENE)
 
 func _schedule_reconnect() -> void:
+	cargo_state = {}
 	_retire_current_web()
 	_auth.clear()
 	_join_sent = false
@@ -537,7 +614,10 @@ func _process(delta: float) -> void:
 		_town_entry_deadline = 0
 		_sync_gate()
 	_sync_skate_progress(now)
+	_sync_activities(now)
 	_sync_flight_licenses(now)
+	if admitted and not survey_pending.is_empty() and now >= _survey_retry_at:
+		_send_survey()
 	if not _house_paint_request.is_empty() and now >= _house_paint_until:
 		_house_paint_request = ""
 		_house_paint_until = 0
@@ -603,8 +683,28 @@ func _on_web_message(message: Dictionary) -> void:
 				_store_token("")
 				_web_leave("This server is not the account playtest.")
 				return
+			if _skate_account_id != int(message.id):
+				_pending_skate.clear()
+				survey_pending.clear()
+				_flight_sync.clear()
+			reef_survey.clear()
 			_skate_account_id = int(message.id)
+			activities.begin(_skate_account_id,message.progress.get("activitySaves"),message.get("climbStart"))
 			air_mail_courses = 0
+			reef_race = {}
+			coral_prizes = {}
+			coral_rescues = 0
+			dive_style.clear()
+			gear_log=0
+			storm_log=0
+			sub_log=0
+			night_log = 0
+			deep_log = 0
+			nursery_log = 0
+			city_log = 0
+			prism_log = 0
+			canyon_log = 0
+			turtle_step = 0
 			_skate_account_progress.clear()
 			_skate_sync_at = 0
 			var return_to_town := _reconnect_attempt >= 0 and (not _network_zone(zone) or zone=="city_hall")
@@ -614,7 +714,6 @@ func _on_web_message(message: Dictionary) -> void:
 			_store_token(token)
 			skyhill_progress_scope = flight_profile_scope(message.get("id", ""))
 			_flight_licenses.clear()
-			_flight_sync.clear()
 			_flight_sync_at = 0
 			_flight_gear = []
 			_has_flight_shop = false
@@ -627,6 +726,9 @@ func _on_web_message(message: Dictionary) -> void:
 				_bound._apply_player_avatar(_character)
 			_update_progress(message.progress)
 			super._on_web_message(message)
+			if OS.has_feature("web"):
+				activities.migrate(self)
+				queue_skate_progress(SKATE_QUEST.legacy_progress(self,_skate_account_progress))
 			_queue_saved_flight_licenses()
 			# Town may have been built before login. Publish only after admission.
 			flight_gear_changed.emit()
@@ -732,6 +834,7 @@ func _on_web_message(message: Dictionary) -> void:
 				return
 			var previous_gear := _flight_gear
 			var had_shop := _has_flight_shop
+			activities.receive(message)
 			_update_progress(message)
 			if previous_gear != _flight_gear or had_shop != _has_flight_shop:
 				flight_gear_changed.emit()
@@ -741,6 +844,8 @@ func _on_web_message(message: Dictionary) -> void:
 				if _neighbor_ui!=null:
 					_neighbor_ui.setPending(false,false)
 					_neighbor_ui.feedback(str(message.get("text","")))
+			if message.get("action")=="diveStyle":
+				dive_style_result.emit(message.operation,message.ok,message.text)
 			if message.get("action") == "wardrobe": wardrobe_result.emit(message)
 			if message.get("action") == "characterChange":
 				var choice: Variant = message.get("characterChoice")
@@ -778,6 +883,23 @@ func _on_web_message(message: Dictionary) -> void:
 				fishing_reply.emit(message)
 			if message.get("action") == "cityHall":
 				city_hall_result.emit(str(message.get("operation","")),bool(message.get("ok",false)),str(message.get("text","")))
+			if message.get("action") == "coralRescue":
+				coral_reply.emit(message.ok)
+			if message.get("action")=="gearPlay": gear_reward.emit(int(message.get("gearStars",0)),int(message.get("prize",-1)))
+			if message.get("action")=="liftBag": storm_reward.emit(int(message.get("liftStars",0)),int(message.get("prize",-1)))
+			if message.get("action")=="subVisit": sub_reply.emit(message.ok)
+			if message.get("action") == "moonBloom": bloom_reply.emit(message.ok)
+			if message.get("action") == "deepVisit": deep_reply.emit(message.ok)
+			if message.get("action") == "mantaRescue": manta_reply.emit(message.ok)
+			if message.get("action") == "turnSeal": seal_reply.emit(message.ok)
+			if message.get("action") == "turnMirror": mirror_reply.emit(message.ok)
+			if message.get("action") == "canyonVisit": canyon_reply.emit(message.ok)
+			if message.get("action") == "turtleRescue":
+				turtle_reply.emit(message.ok)
+			if message.get("action") == "reefSurvey" and message.requestId == survey_pending.get("requestId"):
+				var subject: String = survey_pending.subject
+				survey_pending.clear()
+				survey_reply.emit(subject,message.ok,message.text)
 			if message.get("action") == "reefPhotos":
 				reef_photos_reply.emit(message)
 			if message.get("action") == "yard" and message.get("requestId") == _yard_retry.get("id"):
@@ -1092,40 +1214,61 @@ static func flight_profile_scope(id: Variant) -> String:
 	return id if id is String else ""
 
 func account_flight_license(course: String) -> Dictionary:
-	return _flight_licenses.get(course, {}).duplicate() if admitted else {}
+	if (not admitted and _reconnect_attempt < 0) or not _flight_licenses.has(course): return {}
+	return _flight_sync.get(course, _flight_licenses[course]).duplicate()
 
 func _flight_advances(next: Dictionary, old: Dictionary) -> bool:
 	var a := int(next.get("passed", 0))
 	var b := int(old.get("passed", 0))
 	return a > b or (a == b and next.get("licensed", false) == true and old.get("licensed", false) != true)
 
-func queue_flight_license(scope: String, course: String, passed: int, licensed: bool) -> void:
-	if not admitted or skyhill_progress_scope.is_empty() or scope != "account:" + skyhill_progress_scope or not _flight_licenses.has(course):
-		return
+func queue_flight_license(scope: String, course: String, passed: int, licensed: bool) -> bool:
+	# Academy can finish a flight while the session is reconnecting. Keep the
+	# result with this pilot and wait for the next authenticated welcome.
+	if not admitted and _reconnect_attempt < 0: return false
+	if skyhill_progress_scope.is_empty() or scope != "account:" + skyhill_progress_scope:
+		return false
+	if not FLIGHT_COURSES.has(course) or not _flight_licenses.has(course):
+		return false
+	if passed < 0 or passed > FLIGHT_COURSES[course] or (licensed and passed != FLIGHT_COURSES[course]):
+		return false
 	var next := {"passed":passed,"licensed":licensed}
-	if _flight_advances(next, _flight_licenses[course]) and _flight_advances(next, _flight_sync.get(course, {})):
-		_flight_sync[course] = next
+	if not _flight_advances(next, account_flight_license(course)): return true
+	if course == "jetpack" and not account_flight_license("skyhill").get("licensed", false):
+		return false
+	_flight_sync[course] = next
+	if admitted:
+		_send_flight_license(course)
+		_flight_sync_at = Time.get_ticks_msec() + 1500
+	return true
 
 func _queue_saved_flight_licenses() -> void:
 	if not admitted or _flight_licenses.is_empty() or skyhill_progress_scope.is_empty():
 		return
 	var scope := "account:" + skyhill_progress_scope
 	for course: String in FLIGHT_COURSES:
+		if account_flight_license(course).get("licensed", false): continue
+		# Read old account-scoped files only during sign-in. Never write them on web.
 		var local := FLIGHT_PROGRESS.new(scope, "", course, FLIGHT_COURSES[course])
-		queue_flight_license(scope, course, local.passed, local.licensed)
+		if local.passed > 0:
+			queue_flight_license(scope, course, local.passed, local.licensed)
+
+func _receive_flight_licenses(snapshot: Dictionary) -> void:
+	_flight_licenses = snapshot.duplicate(true)
+	for course: String in _flight_sync.keys():
+		if not _flight_advances(_flight_sync[course], _flight_licenses.get(course, {})):
+			_flight_sync.erase(course)
+
+func _send_flight_license(course: String) -> void:
+	_send_packet({"type":"progress","action":"flightLicense","course":course,"progress":_flight_sync[course]})
 
 func _sync_flight_licenses(now: int) -> void:
 	if not admitted or _flight_sync.is_empty() or now < _flight_sync_at:
 		return
+	_flight_sync_at = now + 1500
+	# Retry in prerequisite order, including after a reconnect or a failed disk write.
 	for course: String in FLIGHT_COURSES:
-		if not _flight_sync.has(course):
-			continue
-		if not _flight_advances(_flight_sync[course], _flight_licenses.get(course, {})):
-			_flight_sync.erase(course)
-			continue
-		_flight_sync_at = now + 1500
-		_send_packet({"type":"progress","action":"flightLicense","course":course,"progress":_flight_sync[course]})
-		return
+		if _flight_sync.has(course): _send_flight_license(course)
 
 func flight_purchase_pending() -> bool:
 	return Time.get_ticks_msec() < _flight_purchase_until
@@ -1195,6 +1338,80 @@ func send_fishing(operation: String, request_id: String, fields: Dictionary = {}
 func fishing_snapshot() -> Dictionary:
 	return _fishing_state
 
+func save_coral_rescue(site: int, round_id: int, pickup: bool) -> bool:
+	if not admitted or zone!="reef" or site<0 or site>3: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"coralRescue","site":site,"round":round_id,"pickup":pickup})
+
+func save_dive_style(look: String="") -> bool:
+	if not admitted or zone!=("reef" if look.is_empty() else "dive_shop"): return false
+	_send_pose()
+	var packet:={"type":"progress","action":"diveStyle","operation":"return" if look.is_empty() else "equip"}
+	if not look.is_empty(): packet.look=look
+	return _send_packet(packet)
+
+func gear_play(cycle: int,found: int,turn: int,step: int,move: int) -> void:
+	if not admitted or zone!="reef": return
+	_send_pose()
+	_send_packet({"type":"gearPlay","cycle":cycle,"found":found,"turn":turn,"step":step,"move":move})
+
+func lift_bag(cycle: int,index: int,side: int,revision: int) -> void:
+	if not admitted or zone!="reef": return
+	_send_pose()
+	_send_packet({"type":"liftBag","cycle":cycle,"index":index,"side":side,"revision":revision})
+
+func visit_sub(previous: int,station: int,cycle: int,taps: Array) -> bool:
+	if not admitted or zone!="reef" or previous!=sub_log: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"subVisit","previous":previous,"cycle":cycle,"station":station,"taps":taps})
+
+func light_bloom(previous: int,site: int) -> bool:
+	if not admitted or zone!="reef" or previous!=night_log: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"moonBloom","previous":previous,"site":site})
+
+func visit_deep(previous: int) -> bool:
+	if not admitted or zone!="reef" or previous!=deep_log: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"deepVisit","previous":previous})
+
+func visit_nursery(previous: int,command: int) -> bool:
+	if not admitted or zone!="reef" or previous!=nursery_log: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"mantaRescue","previous":previous,"command":command})
+
+func turn_seal(previous: int,site: int,button: int) -> bool:
+	if not admitted or zone!="reef" or previous!=city_log: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"turnSeal","previous":previous,"site":site,"button":button})
+
+func turn_mirror(previous: int,mirror: int,turn: int) -> bool:
+	if not admitted or zone!="reef" or previous!=prism_log: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"turnMirror","previous":previous,"mirror":mirror,"turn":turn})
+
+func save_canyon_visit(site: int) -> bool:
+	if not admitted or zone!="reef": return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"canyonVisit","site":site})
+
+func save_turtle_step(step: int) -> bool:
+	if not admitted or zone!="reef" or step!=turtle_step or step==5 or step>7: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"turtleRescue","step":step})
+
+func send_survey(subject: String) -> bool:
+	if not admitted or not survey_pending.is_empty() or reef_survey.is_empty(): return false
+	survey_pending = {"type":"progress","action":"reefSurvey","subject":subject,"round":reef_survey.done+1,
+		"requestId":Crypto.new().generate_random_bytes(12).hex_encode()}
+	_send_survey()
+	return true
+
+func _send_survey() -> void:
+	_survey_retry_at = Time.get_ticks_msec()+1600
+	_send_pose()
+	_send_packet(survey_pending)
+
 func reef_photos_snapshot() -> Array:
 	return _reef_photos.duplicate() if admitted else []
 
@@ -1223,8 +1440,27 @@ func class_state() -> Dictionary:
 	return _class_state
 
 func _update_progress(data: Dictionary) -> void:
+	if data.has("reefRace"):
+		reef_race={}
+		if data.reefRace is Dictionary:
+			for key in data.reefRace: reef_race[key]=int(data.reefRace[key])
+	if data.has("coralPrizes"):
+		var raw: Dictionary = data.coralPrizes
+		coral_prizes = {"wins":raw.wins.map(func(n): return int(n)),"bag":int(raw.bag),"spots":raw.spots.map(func(n): return int(n))}
+	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
+	if data.has("diveStyle"): dive_style={"dives":int(data.diveStyle.dives),"look":data.diveStyle.look}
+	if data.has("gearLog"): gear_log=int(data.gearLog)
+	if data.has("stormLog"): storm_log=int(data.stormLog)
+	if data.has("subLog"): sub_log=int(data.subLog)
+	if data.has("nightLog"): night_log=int(data.nightLog)
+	if data.has("deepLog"): deep_log=int(data.deepLog)
+	if data.has("nurseryLog"): nursery_log=int(data.nurseryLog)
+	if data.has("cityLog"): city_log=int(data.cityLog)
+	if data.has("prismLog"): prism_log=int(data.prismLog)
+	if data.has("canyonLog"): canyon_log=int(data.canyonLog)
+	if data.has("turtleStep"): turtle_step = int(data.turtleStep)
 	if data.get("flightLicenses") is Dictionary:
-		_flight_licenses = data.flightLicenses.duplicate(true)
+		_receive_flight_licenses(data.flightLicenses)
 	if data.has("airMail"): air_mail_courses = int(data.airMail)
 	if data.get("flightGear") is Array:
 		_has_flight_shop = true
@@ -1241,9 +1477,7 @@ func _update_progress(data: Dictionary) -> void:
 	_salon_styling = data.get("salonStyling",false) == true
 	_nursery_potting = data.get("nurseryPotting",false) == true
 	_starlight_rhythm = data.get("starlightRhythm",false) == true
-	if data.get("skateQuest") is Dictionary and _skate_account_progress != data.skateQuest:
-		_skate_account_progress = data.skateQuest.duplicate(true)
-		queue_skate_progress()
+	if data.has("skateQuest"): _accept_skate(data.skateQuest)
 	if data.get("yard") is Dictionary:
 		_yard = data.yard
 	if data.get("furniture") is Dictionary and _furniture != data.furniture:
@@ -1260,6 +1494,8 @@ func _update_progress(data: Dictionary) -> void:
 		_fishing_state = data.fishing.duplicate()
 		_fishing_state["_received_at"] = data.serverTime
 		_sync_fishing_clock(data)
+	if data.has("reefSurvey"):
+		reef_survey = {"done":int(data.reefSurvey.done),"shots":int(data.reefSurvey.shots)} if data.reefSurvey is Dictionary else {}
 	if data.get("reefPhotos") is Array:
 		_reef_photos = data.reefPhotos.duplicate()
 	if data.get("pets") is Dictionary:
@@ -1299,7 +1535,7 @@ func _update_progress(data: Dictionary) -> void:
 func _set_star_balance(value: int) -> void:
 	_stars = maxi(0,value)
 	if is_instance_valid(_star_badge):
-		_star_badge.text = "Stars: %s" % _stars
+		_star_badge.text = "Stars: %s" % _stars if _save_notice.is_empty() else _save_notice
 
 func garden_approach() -> bool:
 	if not admitted or zone != "town" or not is_instance_valid(_player) or not _player.is_inside_tree():
@@ -1357,7 +1593,7 @@ func _build_menu(hud: CanvasLayer) -> void:
 	multiplayer_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE,14)
 	multiplayer_button.pressed.connect(func(): _toggle_menu(true))
 	_star_badge = Label.new()
-	_star_badge.text = "Stars: %s" % _stars
+	_star_badge.text = "Stars: %s" % _stars if _save_notice.is_empty() else _save_notice
 	hud.add_child(_star_badge)
 	_star_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,Control.PRESET_MODE_MINSIZE)
 	_star_badge.offset_left = -140.0 if zone in ["reef","skatepark","airfield","rapids","snowbell","balloon_climb","mail_dash",SKYHILL.ZONE] else -440.0

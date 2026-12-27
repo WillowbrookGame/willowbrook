@@ -79,7 +79,7 @@ var _profile_valid := true
 
 
 func _init(save_path: String = "user://fishing_profile.cfg", random_seed: int = -1) -> void:
-	_save_path = save_path
+	_save_path = "" if OS.has_feature("web") else save_path
 	if random_seed < 0:
 		_rng.randomize()
 	else:
@@ -622,6 +622,7 @@ func _reject_profile() -> void:
 
 
 func _save_profile(star_delta: int) -> bool:
+	if OS.has_feature("web"): return false
 	if _town_profile != null:
 		var next: Dictionary = _town_profile.snapshot()
 		# Reject stale writes rather than losing another change to the same bag.

@@ -116,7 +116,7 @@ func _run() -> void:
 	var sunfish_caption := sunfish_card.find_child("Caption", true, false) as Label if sunfish_card != null else null
 	_check(book.visible and book.active_tab_id() == "reef", "Reef opens Photo Book directly to Reef tab")
 	_check(tab_bar != null and tab_bar.visible, "Photo Book shows both Fishing and Reef tabs")
-	_check(progress != null and progress.text == "2 / 8 discovered", "Reef tab shows 2 / 8 discovered")
+	_check(progress != null and progress.text == "2 / 9 discovered", "Reef tab shows 2 / 9 discovered")
 	_check(sunfish_caption != null and sunfish_caption.text == "???", "Unphotographed Sunfish shows ???")
 	reef.close_photo_book()
 	await process_frame
@@ -160,16 +160,16 @@ func _run() -> void:
 	_check(bool(online_shot.get("ok", false)) and bool(online_shot.get("pending", false)) and session.last_photo_species == "clownfish", "Signed-in Reef photo sends request to server account")
 	_check(REEF_PHOTOS.load_discovered(temp_profile).is_empty(), "Signed-in Reef photo does not write to temporary local profile")
 	session.reef_photos.append("clownfish")
-	session.reef_photos_reply.emit({"requestId": session.last_photo_req, "ok": true, "species": "clownfish", "newDiscovery": true, "count": 2, "total": 8})
+	session.reef_photos_reply.emit({"requestId": session.last_photo_req, "ok": true, "species": "clownfish", "newDiscovery": true, "count": 2, "total": 9})
 
-	# Check Reef book tabs agree with signed-in account (2/35 Fishing, 2/8 Reef).
+	# Check Reef book tabs agree with signed-in account (2/35 Fishing, 2/9 Reef).
 	reef.open_photo_book()
 	await process_frame
 	var reef_prog := (reef.photo_book.find_child("BookProgress", true, false) as Label).text
 	reef.photo_book.open("fishing")
 	await process_frame
 	var reef_fish_prog := (reef.photo_book.find_child("BookProgress", true, false) as Label).text
-	_check(reef_prog == "2 / 8 discovered" and reef_fish_prog == "2 / 35 discovered", "Reef Photo Book reads signed-in account for both tabs: reef=%s fish=%s" % [reef_prog, reef_fish_prog])
+	_check(reef_prog == "2 / 9 discovered" and reef_fish_prog == "2 / 35 discovered", "Reef Photo Book reads signed-in account for both tabs: reef=%s fish=%s" % [reef_prog, reef_fish_prog])
 	reef.close_photo_book()
 
 	# Check Dive Shop book tabs agree with the exact same signed-in account.
@@ -187,7 +187,7 @@ func _run() -> void:
 	shop._book.open("fishing")
 	await process_frame
 	var shop_fish_prog := (shop._book.find_child("BookProgress", true, false) as Label).text
-	_check(shop_reef_prog == "2 / 8 discovered" and shop_fish_prog == "2 / 35 discovered", "Dive Shop Photo Book matches signed-in account for both tabs: reef=%s fish=%s" % [shop_reef_prog, shop_fish_prog])
+	_check(shop_reef_prog == "2 / 9 discovered" and shop_fish_prog == "2 / 35 discovered", "Dive Shop Photo Book matches signed-in account for both tabs: reef=%s fish=%s" % [shop_reef_prog, shop_fish_prog])
 	shop_host.queue_free()
 
 	# Check Beach book tabs agree with the exact same signed-in account.
@@ -207,7 +207,7 @@ func _run() -> void:
 		beach.fishing_ui.photo_book.open("reef")
 		await process_frame
 		var beach_reef_prog := (beach.fishing_ui.photo_book.find_child("BookProgress", true, false) as Label).text
-		_check(beach_fish_prog == "2 / 35 discovered" and beach_reef_prog == "2 / 8 discovered", "Beach Photo Book matches signed-in account for both tabs: fish=%s reef=%s" % [beach_fish_prog, beach_reef_prog])
+		_check(beach_fish_prog == "2 / 35 discovered" and beach_reef_prog == "2 / 9 discovered", "Beach Photo Book matches signed-in account for both tabs: fish=%s reef=%s" % [beach_fish_prog, beach_reef_prog])
 	else:
 		_check(false, "Failed to load Beach scene for cross-entry Photo Book consistency check")
 
