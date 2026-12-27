@@ -29,7 +29,7 @@ func _build(view: Node, body: CharacterBody3D) -> void:
 	for x in range(-30,31):
 		for z in range(-25,26):
 			var bridge := absi(z)<=4
-			query.transform=Transform3D(Basis.IDENTITY,Vector3(x,.93 if bridge else .82,z))
+			query.transform=Transform3D(global_basis,to_global(Vector3(x,.93 if bridge else .82,z)))
 			if (bridge and x!=-3) or not space.intersect_shape(query,1).is_empty():
 				_grid.set_point_solid(Vector2i(x,z))
 	for i in 3:
@@ -85,7 +85,7 @@ func _retrace(at: Vector2i) -> void:
 func close(body: Node3D, data: Dictionary) -> int:
 	if not data.get("round",0) or _round!=int(data.round): return -1
 	for i in spots.size():
-		if not (int(data.mask)&(1<<i)) and body.position.distance_to(spots[i])<=3.85: return i
+		if not (int(data.mask)&(1<<i)) and to_local(body.global_position).distance_to(spots[i])<=3.85: return i
 	return -1
 
 
@@ -113,7 +113,7 @@ func _visits(view: Node, body: CharacterBody3D, data: Dictionary, delta: float) 
 		_halos[f].position.y=1.26+.14*sin(_age*3+i)
 		_halos[f].scale=Vector3.ONE*(1.3 if int(data.team)&(1<<i) else 1.)
 		var m: Node3D=_visitors[i]
-		var toward: Vector3=body.position-spots[i]
+		var toward: Vector3=to_local(body.global_position)-spots[i]
 		var d := toward.length()
 		var anim: AnimationPlayer=m.get_node("AnimationPlayer")
 		if d>17. or not is_visible_in_tree():
@@ -169,7 +169,7 @@ func tick(delta: float, view: Node, body: CharacterBody3D, data: Dictionary) -> 
 		return
 	if selected<0 or (int(data.mask)&(1<<selected)): cycle(data)
 	goal=spots[selected]
-	var at := Vector2i(roundi(body.position.x),roundi(body.position.z))
+	var at := Vector2i(roundi(to_local(body.global_position).x),roundi(to_local(body.global_position).z))
 	if _cell!=at: _retrace(at)
 	var family := int(data.animals[selected])>>2
 	for f in 3: _tracks[f].visible=f==family
@@ -187,7 +187,7 @@ func tick(delta: float, view: Node, body: CharacterBody3D, data: Dictionary) -> 
 func status(view: Node, data: Dictionary) -> String:
 	if data.mask==7: return "All three found!   •   Dance again in Camp"
 	var spot: Dictionary=view.sites.spots[int(data.spots[selected])]
-	var pos: Vector3=view.host.player.position
+	var pos: Vector3=view.host.local_walker()
 	var aim: Vector3=_route[mini(3,_route.size()-1)] if _route.size()>2 else goal
 	var dir := (aim-pos).rotated(Vector3.UP,-view.host.look_yaw)
 	heading=atan2(dir.x,-dir.z)

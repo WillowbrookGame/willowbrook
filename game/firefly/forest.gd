@@ -22,8 +22,8 @@ var springs: Array[Vector3] = []
 var _trails: Array[PackedVector2Array] = []
 var _canopy: Array[Vector2] = []
 var foxes: Array[Node3D] = []
-var firelight := OmniLight3D.new()
-var crackle := AudioStreamPlayer.new()
+var firelight: OmniLight3D
+var crackle: AudioStreamPlayer
 var _env: Environment
 var _sun: DirectionalLight3D
 var _clock := 0.0
@@ -31,7 +31,50 @@ var _ripple := 2.0
 var _falls: MeshInstance3D
 var _foam: Array[MeshInstance3D] = []
 
+# The standalone map drains the same jobs synchronously. The connected
+# trail advances one job per frame, including one strip of terrain.
+var connected := false
+var _row := -38
+var _verts := PackedVector3Array()
+var _colors_ground := PackedColorArray()
+var _indices := PackedInt32Array()
+var job := "kit"
+
 func grow(env: Environment, sun: DirectionalLight3D) -> void:
+	while job != "ready":
+		grow_step(env,sun)
+
+
+func grow_step(env: Environment, sun: DirectionalLight3D) -> void:
+	match job:
+		"kit":
+			_unpack(env,sun)
+			_paths()
+			job = "trees"
+		"trees":
+			_trees()
+			job = "terrain"
+		"terrain":
+			_rows()
+			if _row == 39: job = "meadow"
+		"meadow":
+			_meadow()
+			job = "creek"
+		"creek":
+			_creek()
+			job = "landmarks"
+		"landmarks":
+			_landmarks()
+			job = "batches"
+		"batches":
+			_flush()
+			if not connected: TRAIL.gate($TownGate, "Willowbrook")
+			for mesh: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			job = "ready"
+
+
+func _unpack(env: Environment, sun: DirectionalLight3D) -> void:
 	rng.seed = 650
 	var kit := KIT.instantiate()
 	for node: MeshInstance3D in kit.find_children("*","MeshInstance3D",true,false):
@@ -43,15 +86,6 @@ func grow(env: Environment, sun: DirectionalLight3D) -> void:
 	for node: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
 		node.material_override = baked
 	_light(env, sun)
-	_paths()
-	_trees()
-	_meadow()
-	_creek()
-	_landmarks()
-	_flush()
-	TRAIL.gate($TownGate, "Willowbrook")
-	for mesh: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _light(env: Environment, sun: DirectionalLight3D) -> void:
@@ -89,6 +123,7 @@ func piece(id: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
 
 
 func _place(id: String, at: Vector3, size: float) -> void:
+	if connected and at.z>30: return
 	if not _batch.has(id): _batch[id] = []
 	var basis := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*size)
 	# Consume the same rotation even for skipped plants so the seeded forest,
@@ -216,25 +251,28 @@ func _ground_color(p: Vector2) -> Color:
 	return c * Color(shade,shade,shade) * Color.WHITE.lerp(Color(.83,.86,.94),rng.randf())
 
 
-func _meadow() -> void:
+func _rows() -> void:
 	# One vertex-coloured carpet, including the sloping banks of the ford.
-	var verts := PackedVector3Array()
-	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
-	for z in range(-38,39):
+	var end := mini(_row+4,39)
+	for z in range(_row,end):
 		for x in range(-43,44):
 			var p := Vector2(x+rng.randf_range(-.31,.31),z)
 			if abs(z)>4: p.y += rng.randf_range(-.29,.29)
 			var h := clampf(abs(z)-4,-2,0)*.425
-			var i := verts.size()
-			verts.append(Vector3(p.x,h,p.y))
-			colors.append(_ground_color(p))
-			if z>-38 and x>-43: indices.append_array([i-88,i-1,i,i-88,i,i-87])
+			if connected and z>=22: h += .016
+			var i := _verts.size()
+			_verts.append(Vector3(p.x,h,p.y))
+			_colors_ground.append(_ground_color(p))
+			if z>-38 and x>-43 and (not connected or z<=30): _indices.append_array([i-88,i-1,i,i-88,i,i-87])
+	_row = end
+
+
+func _meadow() -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_VERTEX] = _verts
+	arrays[Mesh.ARRAY_COLOR] = _colors_ground
+	arrays[Mesh.ARRAY_INDEX] = _indices
 	var ground := ArrayMesh.new()
 	ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var grass := TRAIL.paint()
@@ -243,9 +281,15 @@ func _meadow() -> void:
 	ground.surface_set_material(0,grass)
 	var meadow := MeshInstance3D.new()
 	meadow.mesh = ground
+	_verts.clear()
+	_colors_ground.clear()
+	_indices.clear()
 	add_child(meadow)
 	for side in [-1,1]:
-		TRAIL.solid(self,Vector3(0,-.5,side*21),Vector3(80,1,34))
+		if connected and side==1:
+			TRAIL.solid(self,Vector3(0,-.5,17),Vector3(80,1,26))
+		else:
+			TRAIL.solid(self,Vector3(0,-.5,side*21),Vector3(80,1,34))
 		TRAIL.solid(self,Vector3(0,-.425-.055,side*3),Vector3(80,.1,2.19),Vector3(-side*atan(.425),0,0))
 	TRAIL.solid(self,Vector3(0,-1.35,0),Vector3(80,1,4.1))
 	for line in _trails:
@@ -340,7 +384,7 @@ func _landmarks() -> void:
 		TRAIL.solid($Treehouse,Vector3(side*1.61,5.43,1.62),Vector3(1.45,2.86,.2))
 		_spark($Treehouse.position+Vector3(side*1.58,5.6,1.97),3.4)
 		_spark($Treehouse.position+Vector3(side*3.64,6.5,3),3.7)
-	var start: Vector3 = $Treehouse/Zipline.global_position+Vector3.UP*2.1
+	var start: Vector3 = to_local($Treehouse/Zipline.global_position)+Vector3.UP*2.1
 	var finish: Vector3 = $Landing.position+Vector3.UP*2.1
 	# Cantilevered supports keep both ends clear of the rider.
 	for p: Vector3 in [start,finish]:
@@ -348,7 +392,7 @@ func _landmarks() -> void:
 		ZONE.box(self,"ZipPost",p+Vector3(-1.14,.18-height*.5,0),Vector3(.15,height,.15),Color("9c6050"))
 		ZONE.box(self,"ZipArm",p+Vector3(-.54,0,0),Vector3(1.34,.14,.15),Color("b3744e"))
 	ZONE.box(self,"SkyWire",(start+finish)*.5,Vector3(.035,.035,start.distance_to(finish)),Color("eed18b"))
-	$SkyWire.look_at(finish)
+	$SkyWire.look_at(to_global(finish))
 	for p in [Vector3(-18,0,-10),Vector3(-14,0,-15),Vector3(-20,0,-18),Vector3(20,0,17),Vector3(23,0,13)]:
 		_place("Cap%d"%(springs.size()%3),p,1)
 		TRAIL.solid(self,p+Vector3.UP*.77,Vector3(1.62,1.61,1.62))
@@ -409,6 +453,8 @@ func _hearth(pit: Vector3) -> void:
 	wash.position = pit-Vector3.UP*.808
 	wash.material_override = warmth
 	add_child(wash)
+	firelight = OmniLight3D.new()
+	crackle = AudioStreamPlayer.new()
 	firelight.light_color = Color("ff9b4c")
 	firelight.omni_range = 6.8
 	firelight.position = pit+Vector3.UP*.46
@@ -445,8 +491,8 @@ func animate(delta: float, at: Vector3, festival: float) -> void:
 	firelight.light_energy = 2.05+.18*sin(_clock*6.2)+.12*sin(_clock*11.1)
 	crackle.volume_db = lerpf(-5,-64,smoothstep(1,16,distance))
 	# Don't strand the third-person camera outside the curtain of water.
-	var eye := get_viewport().get_camera_3d().global_position
-	var edge := _falls.global_position.x
+	var eye := to_local(get_viewport().get_camera_3d().global_position)
+	var edge := _falls.position.x
 	_falls.visible = (eye.x-edge)*(at.x-edge)>0 and absf(eye.x-edge)>.31
 	for i in _foam.size():
 		_foam[i].position.y = -.25+.12*sin(_clock*5.5+i*2.1)

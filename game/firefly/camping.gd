@@ -177,7 +177,7 @@ func pose() -> String:
 
 
 func nearby() -> bool:
-	return host.player.position.distance_to(VIEW.FIRE)<8.6
+	return host.local_walker().distance_to(VIEW.FIRE)<8.6
 
 
 func _choose(label: String, action: String, index := -1, accent := false) -> void:
@@ -419,7 +419,7 @@ func act(action: String, index := -1, notes: Array = []) -> void:
 		if _song_time>0: return
 		_song_time=4.
 	if native:
-		native.act(action,index,host.player.position,notes)
+		native.act(action,index,host.local_walker(),notes)
 		sync(native.view,1)
 	else:
 		var activity: Dictionary=state.seek if action.begins_with("seek_") else state
@@ -530,7 +530,7 @@ func sync(data: Dictionary, id: int) -> void:
 			var swarm := int(data.order.back())
 			if not new_notes: host.sound.play([NOTES[swarm],12])
 			host.badge.say(VIEW.NAMES[swarm]+" sings!  "+echo.FIGURES[int(data.calls[swarm].back())]+" joins the sky show.")
-		if new_notes: host._lanterns(host.player.position,5)
+		if new_notes: host._lanterns(host.local_walker(),5)
 	_last_round=int(data.round)
 	_last_mask=int(data.mask)
 	_last_order=data.order.size()
@@ -539,7 +539,7 @@ func sync(data: Dictionary, id: int) -> void:
 
 func tick(delta: float) -> void:
 	_song_time-=delta
-	if native: native.tick(delta,host.player)
+	if native: native.tick(delta,host.player,host.local_walker())
 	elif not net.admitted:
 		if _layer.visible: toggle()
 		_close_echo()
@@ -586,7 +586,7 @@ func tick(delta: float) -> void:
 		_lamp.text="Answer" if answer_index()>=0 else _lamp.text
 		if _hint>=0:
 			var s: Dictionary=view.sites.spots[int(state.spots[_hint])]
-			var dir: Vector3=(Vector3(s.x,0,s.z)-host.player.position).rotated(Vector3.UP,-host.look_yaw)
+			var dir: Vector3=(Vector3(s.x,0,s.z)-host.local_walker()).rotated(Vector3.UP,-host.look_yaw)
 			_compass.visible=_help>=2
 			_compass.rotation=atan2(dir.x,-dir.z)
 			var guide := "   %d m"%roundi(dir.length()) if _help>=2 else ""

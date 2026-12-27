@@ -3,6 +3,7 @@ extends "res://game/map.gd"
 
 const CROSSING := preload("res://game/firefly/crossing.gd")
 var crossing: CROSSING
+var _full_trail := false
 var _trail_env: Environment
 var _trail_sun: DirectionalLight3D
 const MUSEUM := preload("res://game/firefly/bugs/glasshouse.gd")
@@ -122,7 +123,8 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	festival.install(self, scenery)
 	preload("res://game/firefly/trail.gd").install(self, $FireflyTrail)
 	if _trail_env != null:
-		crossing = CROSSING.new()
+		_full_trail = CROSSING.full_enabled()
+		crossing = preload("res://game/firefly/full_crossing.gd").new() if _full_trail else CROSSING.new()
 		crossing.setup(self,$FireflyTrail,festival.trail_backdrop,_trail_env,_trail_sun)
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
 	if not OS.has_feature("web") or (account != null and account.has_method("park_mowing_action")):
@@ -255,7 +257,18 @@ func _at_balloon() -> bool:
 func _near_dash() -> bool:
 	return _near_at($DashDepot/Board.global_position, 2.65)
 
+func _in_forest() -> bool:
+	return _full_trail and crossing.inside
+
+
+func _forest():
+	return crossing.get("world")
+
+
 func sync_camp(data: Dictionary, id: int) -> void:
+	if _in_forest():
+		_forest().sync_camp(data,id)
+		return
 	if crossing != null and crossing.inside and is_instance_valid(crossing.camp):
 		crossing.camp.sync(data,id)
 
@@ -390,6 +403,7 @@ func _end_guard_conversation() -> void:
 	set_zone_modal(false)
 
 func _consume_zone_input(event: InputEvent) -> bool:
+	if _in_forest(): return false
 	if is_instance_valid(_neighborhood_picker) and event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_ESCAPE: _neighborhood_picker.cancel()
@@ -404,6 +418,13 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
+	if _in_forest():
+		var woods = _forest()
+		if woods.bugs.pack.input(event) or woods.camp.input(event):
+			get_viewport().set_input_as_handled()
+			return
+		super._input(event)
+		return
 	if skydive != null:
 		if skydive.handle(event): get_viewport().set_input_as_handled()
 		return
@@ -476,6 +497,9 @@ func _route_gamepad(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _in_forest():
+		super._physics_process(delta)
+		return
 	if skydive != null:
 		skydive.advance(delta)
 		return
@@ -494,6 +518,7 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(park_benches): park_benches.match_avatar()
 
 func _turn_arena_view(relative: Vector2, sensitivity: float) -> void:
+	if _in_forest(): _forest()._framing = false
 	super._turn_arena_view(relative, sensitivity)
 	if town_skating != null and town_skating.riding and not relative.is_zero_approx():
 		town_skating.camera_follow.note_look()
@@ -531,6 +556,9 @@ func _ensure_starlight() -> void:
 	starlight.setup(self)
 
 func _tick_zone(delta: float) -> void:
+	if _in_forest():
+		_forest().stream_tick(delta)
+		return
 	if not _flight_queued and OS.has_feature("web") and player.position.distance_squared_to($BalloonStop/Board.global_position)<196.0:
 		_flight_queued = true
 		var cover = JavaScriptBridge.get_interface("WillowbrookTakeoff")
@@ -548,6 +576,9 @@ func _update_zone_controls(blocked: bool) -> void:
 		town_skating.fit_controls(blocked)
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if _in_forest():
+		super._unhandled_key_input(event)
+		return
 	if skydive != null: return
 	if flight_deck.notice.visible and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ESCAPE, KEY_E]:
 		flight_deck.dismiss()
@@ -564,6 +595,9 @@ func _zone_owns_interaction() -> bool:
 	return true
 
 func _interact() -> void:
+	if _in_forest():
+		if not _world_input_blocked(): _forest()._town_extra_interact()
+		return
 	if is_instance_valid(park_benches) and park_benches.seated:
 		if not _world_input_blocked(): park_benches.stand()
 		return
@@ -583,6 +617,9 @@ func _zone_blocks_world() -> bool:
 	return town_skating != null and town_skating.wipeout.active()
 
 func _request_world_jump() -> void:
+	if _in_forest():
+		if not _world_input_blocked(): _forest()._request_world_jump()
+		return
 	if is_instance_valid(park_benches) and park_benches.seated: return
 	if is_instance_valid(mowing) and mowing.pushing: return
 	if town_skating != null and town_skating.riding:
@@ -592,6 +629,7 @@ func _request_world_jump() -> void:
 	super._request_world_jump()
 
 func _zone_jump_active() -> bool:
+	if _in_forest(): return _forest()._zone_jump_active()
 	if is_instance_valid(park_benches) and park_benches.seated: return false
 	if is_instance_valid(mowing) and mowing.pushing: return false
 	return (town_skating != null and town_skating.riding) or super._zone_jump_active()
@@ -696,6 +734,7 @@ func _town_room_at() -> Dictionary:
 	return super._town_room_at()
 
 func _normal_interaction_text() -> String:
+	if _in_forest(): return "" if _world_input_blocked() else _forest()._town_extra_prompt()
 	var existing := super._normal_interaction_text()
 	if not existing.is_empty() or backpack == null or _world_input_blocked():
 		return existing
@@ -759,3 +798,42 @@ func _enter_solo_paintball() -> void:
 	if result != OK:
 		changing = false
 		push_error("Couldn't load the destination map: %s" % error_string(result))
+
+
+func _world_primary_action() -> bool:
+	if _in_forest(): return _forest()._world_primary_action()
+	return super._world_primary_action()
+
+
+func _zone_local_actions_paused() -> bool:
+	return _in_forest() and _forest()._riding
+
+
+func _fit_zone_hud(width: float, scale_factor: float) -> void:
+	if _full_trail and crossing.stage == CROSSING.Step.READY:
+		_forest()._fit_zone_hud(width,scale_factor)
+
+
+func sync_wheel(slots: Array, id: int, failed := false) -> void:
+	if _in_forest(): _forest().sync_wheel(slots,id,failed)
+
+
+func sync_bugs(data: Dictionary, id: int) -> void:
+	if _in_forest(): _forest().sync_bugs(data,id)
+
+
+func camp_notice(text: String) -> void:
+	if _in_forest(): _forest().camp_notice(text)
+
+
+func woods_yaw() -> float:
+	if _in_forest(): return _forest().woods_yaw()
+	return player.rotation.y-crossing.global_rotation.y if crossing else player.rotation.y
+
+
+func draw_woods_peer(peer: Dictionary, carrying: bool) -> void:
+	if _in_forest(): _forest().draw_woods_peer(peer,carrying)
+
+
+func pose_camper(id: int, peer: Dictionary) -> bool:
+	return _in_forest() and _forest().pose_camper(id,peer)
