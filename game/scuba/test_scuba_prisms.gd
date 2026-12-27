@@ -162,8 +162,8 @@ func run() -> void:
 				var at: Vector3=reef.diver.position
 				await enter()
 				reef.diver.position=at
-				hall=cave.halls[1]
 				await frames(8)
+				hall=cave.halls[1]
 				check(cave.stage==1 and hall.path.used.has(1) and not cave.halls[0].gate.collision_layer,"Reloaded with first door open")
 			if i==2 and k==0: check(hall.path.hit.size()==1 and cave.stage==2,"One star cannot open the split gate")
 		check(cave.stage==i+1,"Solved hall %d, state %d"%[i,cave.record])

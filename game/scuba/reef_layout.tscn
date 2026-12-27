@@ -1,25 +1,21 @@
 [gd_scene format=4]
 
+[ext_resource type="Script" path="res://game/scuba/reef_sector.gd" id="sector"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/outer-reef.tscn" id="outer"]
+
 
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sand.glb" id="21_sand"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-gardens.glb" id="22_gardens"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-coral-gate.glb" id="23_gate"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-wreck.glb" id="24_wreck"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-bluewater.glb" id="25_blue"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-limestone-wall.glb" id="26_wall"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-caverns.glb" id="27_cave"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-crystals.glb" id="28_gems"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-bay.glb" id="29_bay"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-shoals.glb" id="30_shoal"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-mailboat.glb" id="31_boat"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-bay.tscn" id="29_bay"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-shoals.tscn" id="30_shoal"]
 [ext_resource type="PackedScene" path="res://game/beach_art/charter_boats/island-reef-dive-boat.glb" id="32_launch"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-boarding.glb" id="33_boarding"]
 
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sanctuary.glb" id="34_rim"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sanctuary-gardens.glb" id="35_fans"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-sanctuary-gardens.tscn" id="35_fans"]
 
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-kingdom.glb" id="36_palace"]
-[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-kingdom-gardens.glb" id="37_plates"]
+[ext_resource type="PackedScene" path="res://game/scuba/reef_kit/reef-kingdom-gardens.tscn" id="37_plates"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Launch"]
 size = Vector3(3.64, 1.12, 7.6)
@@ -63,6 +59,8 @@ size = Vector3(3.5, 2.35, 4.1)
 size = Vector3(5.62, 1.05, 2.72)
 
 [node name="ReefLayout" type="Node3D" unique_id=2111915983]
+
+[node name="OuterReef" parent="." instance=ExtResource("outer")]
 
 [node name="UnderwaterEnvironment" type="WorldEnvironment" parent="." unique_id=1487874116]
 environment = SubResource("Environment_frq3c")
@@ -443,13 +441,23 @@ metadata/phase = 2.6
 [node name="Model" parent="Seabed/Slope" instance=ExtResource("21_sand")]
 position = Vector3(0, 11.9, 3)
 
-[node name="ReefGardensArt" parent="." instance=ExtResource("22_gardens")]
+[node name="ReefGardensArt" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-gardens.glb": Rect2(-38, -35, 74, 61)}
 
-[node name="BluewaterArt" parent="." instance=ExtResource("25_blue")]
+[node name="BluewaterArt" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-bluewater.glb": Rect2(-28, -29, 57, 18)}
 
-[node name="Caverns" parent="." instance=ExtResource("27_cave")]
+[node name="Caverns" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-caverns.glb": Rect2(-43, -64, 34, 38)}
+solid = true
 
-[node name="Crystals" parent="." instance=ExtResource("28_gems")]
+[node name="Crystals" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-crystals.glb": Rect2(-36, -65, 21, 41)}
+glow = true
 
 [node name="LagoonLight" type="OmniLight3D" parent="."]
 position = Vector3(-25, -15, -37)
@@ -470,18 +478,28 @@ light_energy = 3.6
 omni_range = 12.0
 
 [node name="Bay" parent="." instance=ExtResource("29_bay")]
+solid = true
 
 [node name="Shoals" parent="." instance=ExtResource("30_shoal")]
 
-[node name="Kingdom" parent="." instance=ExtResource("36_palace")]
+[node name="Kingdom" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-kingdom.glb": Rect2(-66, 21, 60, 56)}
+solid = true
 
 [node name="KingdomGardens" parent="." instance=ExtResource("37_plates")]
 
-[node name="Sanctuary" parent="." instance=ExtResource("34_rim")]
+[node name="Sanctuary" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-sanctuary.glb": Rect2(-66, 18, 133, 66)}
+solid = true
 
 [node name="SanctuaryGardens" parent="." instance=ExtResource("35_fans")]
 
-[node name="Mailboat" parent="." instance=ExtResource("31_boat")]
+[node name="Mailboat" type="Node3D" parent="."]
+script = ExtResource("sector")
+pieces = {"reef-mailboat.glb": Rect2(18, -70, 8, 13)}
+solid = true
 
 [node name="Model" parent="Gate/CoralArch" instance=ExtResource("23_gate")]
 

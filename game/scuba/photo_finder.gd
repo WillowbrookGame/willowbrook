@@ -76,7 +76,7 @@ func update(delta: float, blocked: bool) -> void:
 		if i==0:
 			var species: String = PHOTOS.entry_for_id(target.id).species
 			for fish: Dictionary in reef.art._fish:
-				if fish.species==species: nodes.append(fish.node)
+				if fish.species==species and fish.node!=null: nodes.append(fish.node)
 		else: nodes.append(null)
 		for node in nodes:
 			var pos := node.global_position if node!=null else MISSION.point(target)

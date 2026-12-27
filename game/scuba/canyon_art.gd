@@ -38,14 +38,31 @@ func _tower(x: float,z: float,h: float,r: float) -> void:
 		_stem(a,a+Vector3.UP*.29,w*1.065,w*1.065,tint.lightened(.16),8)
 	_stem(base+Vector3.UP*h,base+Vector3.UP*(h+.64),r*.67,r*.57,Color("#479792"),8)
 
-func cliffs() -> ArrayMesh:
+func cliffs() -> Array[ArrayMesh]:
+	# Preserve the seeded tower order. Group whole towers by shoreline so
+	# their triangle collisions can be built on separate frames.
 	rng.seed=142
-	for x in range(56,126,6): _tower(x,-112,rng.randf_range(17,28),5.8)
+	var batches: Array[SurfaceTool]=[]
+	for i in 6:
+		var batch:=SurfaceTool.new()
+		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+		batches.append(batch)
+	for x in range(56,126,6):
+		_surface=batches[0 if x<92 else 1]
+		_tower(x,-112,rng.randf_range(17,28),5.8)
 	for z in range(-109,-54,6):
+		_surface=batches[2 if z< -80 else 3]
 		_tower(120,z,rng.randf_range(15,29),5.9)
-		if z< -79: _tower(54,z,rng.randf_range(17,25),5.6)
+		if z< -79:
+			_surface=batches[4]
+			_tower(54,z,rng.randf_range(17,25),5.6)
+	_surface=batches[5]
 	for p: Vector3 in SHELVES: _tower(p.x,p.z,p.y,3.6)
-	return _mesh()
+	var pieces: Array[ArrayMesh]=[]
+	for batch in batches:
+		_surface=batch
+		pieces.append(_mesh())
+	return pieces
 
 func _crystal(a: Vector3,up: Vector3,r: float,c: Color) -> void:
 	_stem(a,a+up*.68,r*.68,r,c,5)

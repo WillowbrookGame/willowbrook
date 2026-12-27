@@ -8,12 +8,17 @@ var s:=1.0
 var panel:=UI.box(Color("#071632ed"),17,Color("#74dfef"),1)
 var scale_map:=7.3
 var caption:=""
-var point:=Vector2.ZERO
-var yaw:=0.0
+var _diver:=Node2D.new()
+var _record:=-1
 
 func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE
+	_diver.draw.connect(_draw_heading)
+	add_child(_diver)
 	hide()
+
+func _draw_heading() -> void:
+	_diver.draw_colored_polygon([Vector2(0,-8),Vector2(-5,6),Vector2(0,4),Vector2(5,6)],UI.GOLD)
 
 func layout(factor: float,area: Vector2) -> void:
 	s=factor
@@ -26,6 +31,23 @@ func layout(factor: float,area: Vector2) -> void:
 	else:
 		position=Vector2(area.x-270,62)*factor
 	size=Vector2(256,226)*s
+	_diver.scale=Vector2.ONE*s
+	queue_redraw()
+
+func track(room: Node3D,mirror: int,state: int,text: String,at: Vector3,yaw: float) -> void:
+	# Leave the static chart on the canvas between turns. Moving the diver
+	# only changes one transform, even on a high-density touch display.
+	if hall!=room or selected!=mirror or caption!=text or _record!=state:
+		hall=room
+		selected=mirror
+		caption=text
+		_record=state
+		queue_redraw()
+	_diver.visible=mirror<0
+	if _diver.visible:
+		var p:=Vector2(at.x-room.room.center[0],at.z-room.room.center[1])
+		_diver.position=_plot(p).clamp(Vector2(20,45),Vector2(236,174))*s
+		_diver.rotation=-yaw
 
 func _text(value: String,y: float,px: int,color: Color) -> void:
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
@@ -51,7 +73,7 @@ func _draw() -> void:
 	_text("%d / 3    •    "%(hall.number+1)+data.title,23,16,beam)
 	draw_rect(Rect2(10,34,236,153),Color("#102644"))
 	for x in range(-14,15,2):
-		for y in range(-8,9,2): draw_circle(_plot(Vector2(x,y)),1.1,Color("#305072"))
+		for y in range(-8,9,2): draw_rect(Rect2(_plot(Vector2(x,y))-Vector2.ONE,Vector2(2,2)),Color("#305072"))
 	for segment: Array in hall.path.segments:
 		var color: Color=beam if segment[3]<0 else PATH.SPLIT[segment[3]]
 		var a:=_plot(segment[0])
@@ -81,8 +103,4 @@ func _draw() -> void:
 		if i==selected: draw_arc(center,14,0,TAU,32,UI.GOLD,2,true)
 		draw_line(center-normal*9,center+normal*9,UI.GOLD if i==selected else Color.WHITE,4,true)
 	for i in data.targets.size(): _star(_plot(PATH.flat(data.targets[i])),hall.path.hit.has(i),beam)
-	if selected<0:
-		var here:=_plot(point).clamp(Vector2(20,45),Vector2(236,174))
-		var d:=Vector2.UP.rotated(-yaw)
-		draw_colored_polygon([here+d*8,here-d*6+d.orthogonal()*5,here-d*4,here-d*6-d.orthogonal()*5],UI.GOLD)
 	_text(caption,211,14,UI.FOAM)

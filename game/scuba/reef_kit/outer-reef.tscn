@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/scuba/reef_sector.gd" id="1_o2hmv"]
+
+[node name="OuterReef" type="Node3D" unique_id=932628344]
+
+[node name="CanyonCliffs" type="Node3D" parent="." unique_id=115224031]
+script = ExtResource("1_o2hmv")
+pieces = {
+"canyon-cliffs-1.res": Rect2(85, -119, 43, 14),
+"canyon-cliffs-2.res": Rect2(113, -115, 14, 37),
+"canyon-cliffs-3.res": Rect2(113, -86, 14, 37),
+"canyon-cliffs-4.res": Rect2(47, -116, 14, 37),
+"canyon-cliffs-5.res": Rect2(63, -104, 47, 40),
+"canyon-cliffs.res": Rect2(49, -119, 44, 14)
+}
+solid = true
+
+[node name="Gardens" type="Node3D" parent="." unique_id=1043186063]
+script = ExtResource("1_o2hmv")
+pieces = {
+"canyon-garden.res": Rect2(62, -107, 53, 47),
+"cavern-garden.res": Rect2(-61, -162, 64, 89)
+}

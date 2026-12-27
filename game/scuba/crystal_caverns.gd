@@ -34,31 +34,15 @@ func setup(scene: Node3D,session: Node) -> void:
 	account=session
 	reef.add_child(self)
 	if account!=null and account.has_signal("mirror_reply"): account.mirror_reply.connect(_reply)
-	HALL.piece(self,ART.new().sand())
-	var rock:=HALL.piece(self,ART.new().shell())
-	rock.create_trimesh_collision()
-	rock.get_child(0).get_child(0).shape.backface_collision=true
-	HALL.piece(self,ART.new().garden())
-	var arch:=HALL.piece(self,ART.new().portal(ART.ICE),PATH.HOME)
-	var welcome:=Label3D.new()
-	welcome.text="CRYSTAL CAVERNS"
-	welcome.modulate=ART.ICE
-	welcome.position=Vector3(0,2.8,.83)
-	welcome.pixel_size=.006
-	welcome.outline_size=14
-	welcome.font_size=52
-	welcome.visibility_range_end=23
-	welcome.visibility_range_begin=4.6
-	arch.add_child(welcome)
+	var stream: RefCounted=reef.art.stream
+	halls.resize(3)
+	stream.add("CavernShell",Rect2(-52,-150,44,75),_build_shell)
 	for i in 3:
-		var hall:=HALL.new()
-		add_child(hall)
-		hall.setup(i)
-		halls.append(hall)
-	# The far side of the last gate is open to the surface, ready for the City.
-	var spire:=HALL.piece(self,ART.new().prism(ART.ICE),EXIT+Vector3.DOWN*4.8)
-	spire.scale=Vector3.ONE*2.0
-	_build_lift()
+		var center:=PATH.flat(PATH.RULES.data.rooms[i].center)
+		stream.add("Hall"+str(i),Rect2(center-Vector2(16,13),Vector2(32,26)),_build_hall.bind(i),
+			"res://game/scuba/reef_kit/hall-%d.res"%i,stream.LIFE,_release_hall.bind(i))
+	stream.add("CavernLift",Rect2(-32,-154,6,5),_build_lift,"",stream.GARDEN)
+	HALL.piece(self,ART.new().sand())
 	_lamp=HALL.piece(self,ART.new().lamp())
 	_lamp.scale=Vector3.ONE*.48
 	_lamp.hide()
@@ -67,7 +51,12 @@ func setup(scene: Node3D,session: Node) -> void:
 	_light.omni_range=6
 	_light.light_energy=2.25
 	_lamp.add_child(_light)
-	_halo=halls[1]._glow(_lamp,Vector3.ZERO,5.6)
+	var shine:=ShaderMaterial.new()
+	shine.shader=HALL.LIGHT
+	shine.set_shader_parameter("tint",PATH.COLORS[1])
+	shine.set_shader_parameter("glow",true)
+	_halo=HALL.piece(_lamp,QuadMesh.new())
+	_halo.material_override=shine
 	add_child(_turn_sound)
 	if DisplayServer.get_name()!="headless":
 		_turn_sound.stream=_click()
@@ -80,7 +69,40 @@ func setup(scene: Node3D,session: Node) -> void:
 	left.pressed.connect(turn.bind(-1))
 	right.pressed.connect(turn.bind(1))
 
-func _build_lift() -> void:
+func _build_shell(_asset: Resource) -> Node3D:
+	var rock:=HALL.piece(self,ART.new().shell())
+	rock.create_trimesh_collision()
+	rock.get_child(0).get_child(0).shape.backface_collision=true
+	var arch:=HALL.piece(rock,ART.new().portal(ART.ICE),PATH.HOME)
+	var welcome:=Label3D.new()
+	welcome.text="CRYSTAL CAVERNS"
+	welcome.modulate=ART.ICE
+	welcome.position=Vector3(0,2.8,.83)
+	welcome.pixel_size=.006
+	welcome.outline_size=14
+	welcome.font_size=52
+	welcome.visibility_range_end=23
+	welcome.visibility_range_begin=4.6
+	arch.add_child(welcome)
+	return rock
+
+func _build_hall(kit: Resource,i: int) -> Node3D:
+	var hall:=HALL.new()
+	add_child(hall)
+	hall.setup(i,kit)
+	halls[i]=hall
+	hall.show_path(record,false)
+	return hall
+
+func _release_hall(i: int) -> void:
+	if panel.hall==halls[i]: panel.hall=null
+	halls[i]=null
+
+func _build_lift(_asset: Resource) -> Node3D:
+	var vent:=Node3D.new()
+	add_child(vent)
+	var spire:=HALL.piece(vent,ART.new().prism(ART.ICE),EXIT+Vector3.DOWN*4.8)
+	spire.scale=Vector3.ONE*2.0
 	var spray:=CPUParticles3D.new()
 	spray.position=EXIT-Vector3.UP*3
 	spray.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
@@ -103,7 +125,8 @@ func _build_lift() -> void:
 	film.albedo_color=Color(.69,1,1,.55)
 	mesh.material=film
 	spray.mesh=mesh
-	add_child(spray)
+	vent.add_child(spray)
+	return vent
 
 func lift(p: Vector3) -> float:
 	if p.z> -150: return 0
@@ -142,7 +165,7 @@ func _sync(animate: bool) -> void:
 	record=_read()
 	stage=record>>9
 	for i in 3:
-		if not _prepared or i==previous or i==stage or not animate:
+		if halls[i]!=null and (not _prepared or i==previous or i==stage or not animate):
 			halls[i].show_path(record,animate and i==previous)
 	_prepared=true
 	if animate:
@@ -150,8 +173,9 @@ func _sync(animate: bool) -> void:
 			_turn_sound.pitch_scale=1.42 if stage>previous else .94
 			_turn_sound.play()
 		if stage>previous:
-			var prize:=int(halls[previous].room.stars)
-			_banner(("Prism Lantern unlocked" if stage==3 else halls[previous].room.title+" lit")+"   ·   +%d Stars"%prize)
+			var room: Dictionary=PATH.RULES.data.rooms[previous]
+			var prize:=int(room.stars)
+			_banner(("Prism Lantern unlocked" if stage==3 else room.title+" lit")+"   ·   +%d Stars"%prize)
 
 func _banner(title: String) -> void:
 	reef.treasure_banner.text=title
@@ -210,7 +234,7 @@ func _next(hall: HALL) -> int:
 func home(_p: Vector3) -> Vector3:
 	if current<0: return PATH.HOME
 	if current==0: return PATH.HOME+Vector3.BACK*3
-	return PATH.door(halls[current-1].room)+Vector3.BACK*.65
+	return PATH.door(PATH.RULES.data.rooms[current-1])+Vector3.BACK*.65
 
 func entrance(p: Vector3) -> Vector3:
 	if p.x< -15 and p.x> -38 and p.z< -24 and p.z> -64 and p.y<reef.art.floor_at(p)+10:
@@ -258,7 +282,11 @@ func update(dt: float,blocked: bool) -> void:
 	current=_chamber(p)
 	framing=lerpf(framing,1.0 if current>=0 else 0.0,1-exp(-dt*5.6))
 	selected=-1
-	if was>=0 and was!=current: halls[was].mark(-1)
+	# The closed stone doors hide the halls behind them. Keep their state
+	# and collision ready so the next room appears as soon as the gate opens.
+	for i in halls.size():
+		if halls[i]!=null: halls[i].visible=i<=stage or i==current or (i==2 and p.z< -146)
+	if was>=0 and was!=current and halls[was]!=null: halls[was].mark(-1)
 	if current>=0:
 		var h:=halls[current]
 		if current==stage:
@@ -281,12 +309,8 @@ func update(dt: float,blocked: bool) -> void:
 		right.disabled=pending
 	if not panel.visible: return
 	var h:=halls[current]
-	panel.hall=h
-	panel.selected=selected
-	panel.point=Vector2(p.x-h.room.center[0],p.z-h.room.center[1])
-	panel.yaw=reef._yaw
-	panel.caption=["Light the star","Link both mirrors","Light both stars together"][current]
-	if pending: panel.caption="Turning mirror…"
-	elif selected>=0 and not h.path.used.has(selected): panel.caption="Bring light to this mirror"
-	elif selected>=0 and _next(h)!=selected: panel.caption="Follow the beam"
-	panel.queue_redraw()
+	var tip: String=["Light the star","Link both mirrors","Light both stars together"][current]
+	if pending: tip="Turning mirror…"
+	elif selected>=0 and not h.path.used.has(selected): tip="Bring light to this mirror"
+	elif selected>=0 and _next(h)!=selected: tip="Follow the beam"
+	panel.track(h,selected,record,tip,p,reef._yaw)

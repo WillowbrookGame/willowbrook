@@ -3,6 +3,9 @@ const WATER = preload("res://game/scuba/sunlit_water.gdshader")
 const SAND = preload("res://game/scuba/sand_light.gdshader")
 const SURFACE := preload("res://game/scuba/reef_surface.gdshader")
 const ISLANDS := preload("res://game/scuba/reef_kit/dive-islands.glb")
+const SECTOR:=preload("res://game/scuba/reef_sector.gd")
+var stream:=preload("res://game/scuba/reef_stream.gd").new()
+var _swimming: Array[Dictionary]=[]
 var _sea := ShaderMaterial.new()
 var _waterline := MeshInstance3D.new()
 var _coast: Node3D
@@ -50,21 +53,11 @@ func _ready() -> void:
 	_disable_shadows(_east_coast)
 	for mesh: MeshInstance3D in layout.find_children("*", "MeshInstance3D", true, false):
 		if not launch.is_ancestor_of(mesh): mesh.material_override = palette
-	# Follow the inner and outer facets, leaving both cave mouths open. The
-	# camera and the swimmer share these surfaces. Delicate plants are soft.
-	for group in ["Caverns", "Bay", "Mailboat", "Sanctuary", "Kingdom"]:
-		for mesh: MeshInstance3D in layout.get_node(group).find_children("*", "MeshInstance3D", true, false):
-			var solid := StaticBody3D.new()
-			var collision := CollisionShape3D.new()
-			var shell := mesh.mesh.create_trimesh_shape()
-			shell.backface_collision = true
-			collision.shape = shell
-			solid.add_child(collision)
-			mesh.add_child(solid)
 	var glow := palette.duplicate() as StandardMaterial3D
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for mesh: MeshInstance3D in layout.get_node("Crystals").find_children("*","MeshInstance3D",true,false):
-		mesh.material_override = glow
+	for sector in layout.find_children("*","Node3D",true,false):
+		if sector is SECTOR:
+			sector.register(stream,self,glow if sector.glow else palette)
 	var sand := ShaderMaterial.new()
 	sand.shader = SAND
 	for mesh: MeshInstance3D in layout.get_node("Seabed").find_children("*", "MeshInstance3D", true, false):
@@ -94,14 +87,24 @@ func _ready() -> void:
 	for marker: Marker3D in layout.get_node("Activities/WildlifeLanes").find_children("*", "Marker3D", false):
 		var origin := to_local(marker.global_position)
 		var radius := float(marker.get_meta("radius"))
-		var size := float(marker.get_meta("scale"))
+		var ratio := float(marker.get_meta("scale"))
 		var rate := float(marker.get_meta("rate"))
-		if marker.has_meta("count"):
-			_school(String(marker.get_meta("species",marker.name)), origin, int(marker.get_meta("count")), radius, size, rate)
-		else:
-			_visitor(String(marker.name), origin, radius, size, rate, float(marker.get_meta("phase")))
-	update_depth_mood(-3.0)
-	_update_fish()
+		var species:=str(marker.get_meta("species",marker.name))
+		var visitor:=not marker.has_meta("count")
+		var lane: Array[Dictionary]=[]
+		var count:=int(marker.get_meta("count",1))
+		for i in count:
+			var item:={"node":null,"species":species,"origin":origin,"radius":radius,"rate":rate,
+				"size":ratio if visitor else ratio*(.94+.05*float(i%3)),"visitor":visitor,
+				"phase":float(marker.get_meta("phase",0)) if visitor else float(i)*TAU/count}
+			lane.append(item)
+			if visitor: _visitors.append(item)
+			else: _fish.append(item)
+		var area:=Rect2(Vector2(origin.x,origin.z),Vector2.ZERO).grow(radius)
+		stream.add("Fish/"+marker.name,area,_enter_lane.bind(lane),FISH+species+".glb",stream.LIFE,_exit_lane.bind(lane))
+
+func _exit_tree() -> void:
+	stream.close()
 
 func update_waterline(swimmer: Vector3, eye: Vector3) -> void:
 	# Recenter in whole grid steps so the waves remain anchored in world space.
@@ -169,12 +172,13 @@ func _disable_shadows(node: Node3D) -> void:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _asset(path: String, at: Vector3, size: float, phase: float) -> Node3D:
-	var packed:=load(path) as PackedScene
-	if packed==null:return null
+	return _spawn(load(path) as PackedScene,at,size,phase)
+
+func _spawn(packed: PackedScene, at: Vector3, size: float, phase: float) -> Node3D:
 	var node:=packed.instantiate() as Node3D
 	if node==null:return null
 	node.position=at
-	node.set_meta("art_source",path.get_file())
+	node.set_meta("art_source",packed.resource_path.get_file())
 	node.scale=Vector3.ONE*size
 	_disable_shadows(node)
 	for mesh: MeshInstance3D in node.find_children("*","MeshInstance3D",true,false):
@@ -187,35 +191,31 @@ func _asset(path: String, at: Vector3, size: float, phase: float) -> Node3D:
 	animator.seek(phase / TAU * animator.current_animation_length, true)
 	return node
 
-func _school(species: String, origin: Vector3, count: int, radius: float, ratio: float, rate: float) -> void:
-	for i in count:
-		var n:=_asset(FISH+species+".glb",origin,ratio*(.94+.05*float(i%3)),float(i)*TAU/count)
-		if n==null:continue
-		n.set_meta("reef_fish",true)
-		# Equal phase separation and shared angular speed prevent school members passing through one another.
-		_fish.append({"node":n,"species":species,"origin":origin,"radius":radius,"phase":float(i)*TAU/count,"rate":rate})
+func _enter_lane(model: PackedScene,lane: Array[Dictionary]) -> Node3D:
+	for item in lane:
+		var fish:=_spawn(model,item.origin,item.size,item.phase)
+		item.node=fish
+		if item.visitor: fish.set_meta("reef_visitor",item.species)
+		else: fish.set_meta("reef_fish",true)
+		_swimming.append(item)
+		_place_fish(item)
+	return null
 
-func _visitor(species: String, origin: Vector3, radius: float, ratio: float, rate: float, phase: float) -> void:
-	var n:=_asset(FISH+species+".glb",origin,ratio,phase)
-	if n==null:return
-	n.set_meta("reef_visitor",species)
-	_visitors.append({"node":n,"species":species,"origin":origin,"radius":radius,"phase":phase,"rate":rate})
+func _exit_lane(lane: Array[Dictionary]) -> void:
+	for item in lane:
+		_swimming.erase(item)
+		item.node.queue_free()
+		item.node=null
 
-func _update_fish() -> void:
-	for a: Dictionary in _fish:
-		var n:Node3D=a.node
-		var theta:float=_elapsed*a.rate+a.phase
-		var baseline:Vector3=a.origin
-		var tangent:=Vector3(-sin(theta),0,cos(theta)*BW)
-		n.position=baseline+Vector3(cos(theta)*a.radius,.21*sin(theta*2.0+a.phase),sin(theta)*a.radius*BW)
-		n.rotation = Vector3(-.11*cos(theta*2.0+a.phase),atan2(tangent.x,tangent.z),.09)
-	for v: Dictionary in _visitors:
-		var n:Node3D=v.node
-		var theta:float=_elapsed*v.rate+v.phase
-		var baseline:Vector3=v.origin
-		var tangent:=Vector3(-sin(theta),0,cos(theta)*BW)
-		n.position=baseline+Vector3(cos(theta)*v.radius,.35*sin(theta+v.phase),sin(theta)*v.radius*BW)
-		n.rotation = Vector3(-.05*cos(theta+v.phase),atan2(tangent.x,tangent.z),.045)
+func _place_fish(a: Dictionary) -> void:
+	var n: Node3D=a.node
+	var theta: float=_elapsed*a.rate+a.phase
+	var baseline: Vector3=a.origin
+	var tangent:=Vector3(-sin(theta),0,cos(theta)*BW)
+	var beat: float=(theta if a.visitor else theta*2.0)+a.phase
+	var height:=.35 if a.visitor else .21
+	n.position=baseline+Vector3(cos(theta)*a.radius,height*sin(beat),sin(theta)*a.radius*BW)
+	n.rotation=Vector3((-.05 if a.visitor else -.11)*cos(beat),atan2(tangent.x,tangent.z),.045 if a.visitor else .09)
 
 func _process(delta:float) -> void:
 	_elapsed += delta
@@ -225,4 +225,4 @@ func _process(delta:float) -> void:
 	_fish_tick += delta
 	if _fish_tick >= 1.0/30.0:
 		_fish_tick = fmod(_fish_tick, 1.0/30.0)
-		_update_fish()
+		for fish in _swimming: _place_fish(fish)

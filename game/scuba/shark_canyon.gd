@@ -44,10 +44,6 @@ func setup(scene: Node3D,account: Node) -> void:
 	_account=account
 	if _account!=null and _account.has_signal("canyon_reply"): _account.canyon_reply.connect(_reply)
 	_piece(ART.new().floor_mesh())
-	var rock:=_piece(ART.new().cliffs())
-	rock.create_trimesh_collision()
-	rock.get_child(0).get_child(0).shape.backface_collision=true
-	_piece(ART.new().garden())
 	var buoy:=ART.new().marker()
 	for at in [ENTRY,Vector3(60,-7,-67),Vector3(70,-8,-70),Vector3(70,-8,-90),Vector3(70,-8,-102)]:
 		var post:=_piece(buoy,at)

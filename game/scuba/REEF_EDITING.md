@@ -23,6 +23,34 @@ godot --headless --path . --script res://game/scuba/test_scuba_mouse_look.gd
 godot --headless --path . --script res://game/scuba/test_scuba_controller.gd
 ```
 
+## Streaming the reef
+
+[reef_stream.gd](reef_stream.gd) looks up the 64 m grid cell around the local diver, then measures horizontal distance to each nearby footprint. Every client has its own set of loaded sectors. A player across the map can keep working on a rescue without forcing their friends to load that scenery.
+
+| Group | Prefetch within | Build within | Release beyond |
+| --- | ---: | ---: | ---: |
+| Landmarks and solid rocks | 102 m | 84 m | 116 m |
+| Gardens, crystals and the bubble lift | 78 m | 62 m | 92 m |
+| Fish lanes and puzzle rooms | 56 m | 44 m | 68 m |
+
+The wider release radius keeps a U-turn from repeatedly rebuilding the same scene. At spawn the nearest 40 m load immediately. A jump loads anything within 18 m before movement. Normal travel schedules one nonurgent job per rendered frame. Native builds can have two background reads outstanding. The single-threaded web build loads individual resources from the downloaded game package. This reduces the live scene size but the browser still downloads the package at startup.
+
+To add scenery, use a [reef_sector.gd](reef_sector.gd) group in the editable layout. Its pieces map unique kit filenames to local X/Z rectangles. The editor shows every model. Runtime creates the model and optional triangle collision together. Include the full extent of each object, especially overhangs. Use the same design for the Sunken City, with the skyline in the outer band and interiors near their entrances.
+
+Keep persistent state on the reef controller. Register interactive scenery using `stream.add` with a constructor and an optional cleanup callback. Release every reference from the HUD before a room disappears. On return, build the room from the current account state. Fish resume at their place on the dive clock. The boat, continuous seabed, cargo, races and encounter controllers stay present.
+
+Rebuild the Blender tiles after editing the bay, shoals or outer gardens. The generator preserves connected pieces. Rebuild the Godot meshes after editing canyon cliffs, large crystal gardens or the mirror kits. Include the generated scenes, models and import settings when committing. Run from the project root.
+
+```sh
+blender -b -P game/scuba/reef_kit/build_reef.py -- --stream-only
+godot --headless --path . --import
+godot --headless --path . --script res://game/scuba/reef_kit/bake_sectors.gd
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_stream.gd
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_prisms.gd
+```
+
+Check `reef.art.stream.stats()` for active, prefetched and released sectors. On a physical tablet, compare a first visit and a return trip, including the slowest frames. Turn a mirror, cross to Shark Canyon and come back before ending the dive.
+
 ## Current Valley and underwater scooters
 
 Current Valley spans X +58 to +116 and Z −52 to +24. Shark Canyon extends the same strip north to Z −108. The swim boundary follows the eastern extension in [reef_bounds.gd](reef_bounds.gd). Keep the browser ping check in [reef_cargo.mjs](../network/browser/reef_cargo.mjs) in step with that outline.
@@ -70,7 +98,7 @@ node game/network/browser/test_reef_canyon.mjs
 
 ## Crystal Caverns
 
-The original cargo passage opens into Sunstone Hall at (−21, −25, −76). The new northwest shelf ends at Z −154. To regenerate only the ridge opening with Blender 5.3, use `blender --background --python game/scuba/reef_kit/build_reef.py -- --cavern-mouth-only` from the project root. This updates the bay mesh. Reimport it before testing. [cavern_art.gd](cavern_art.gd) builds the extension. Keep the arches aligned with the door positions and the final vent clear at (−29, −23, −152).
+The original cargo passage opens into Sunstone Hall at (−21, −25, −76). The new northwest shelf ends at Z −154. To regenerate only the ridge opening with Blender 5.3, use `blender --background --python game/scuba/reef_kit/build_reef.py -- --cavern-mouth-only` from the project root. This updates the bay tiles and their bounds. Reimport it before testing. [cavern_art.gd](cavern_art.gd) builds the extension. Keep the arches aligned with the door positions and the final vent clear at (−29, −23, −152).
 
 [reef_prisms.json](../network/browser/reef_prisms.json) supplies the Godot client and account server with the same rooms. Centers and doors use world X and Z. Other coordinates are offsets from the room center. Beams have eight headings starting at +X and turning toward +Z in 45° steps. Mirror angles advance by 22.5° per turn. Keep the start angles stable for saved games. The lit angles reconstruct completed halls.
 

@@ -151,6 +151,7 @@ func _ready() -> void:
 	camera=Camera3D.new()
 	camera.fov=66.0
 	camera.far=72.0
+	camera.set_cull_mask_value(19,false)
 	add_child(camera)
 	camera.make_current()
 	_update_camera(0.0)
@@ -264,11 +265,39 @@ func _build_hud() -> void:
 	valley.setup(self,$ReefArt/ReefLayout/Activities)
 	canyon.setup(self,_photo_account)
 	caverns.setup(self,_photo_account)
+	art.stream.update(diver.position,true)
+	if OS.has_feature("web"): _prime_water_effects()
 	photo_book=PHOTO_BOOK.new()
 	hud.add_child(photo_book)
 	photo_book.closed.connect(close_photo_book)
 	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
 	_layout()
+
+func _prime_water_effects() -> void:
+	# Draw the two specialized materials once while the dive is opening.
+	# A tiny offscreen viewport keeps WebGL's first shader compile out of
+	# the swim through the tunnel. This does not load any distant models.
+	var view:=SubViewport.new()
+	view.size=Vector2i(8,8)
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(view)
+	var lens:=Camera3D.new()
+	view.add_child(lens)
+	lens.position=Vector3(0,-9,-16)
+	lens.rotation.y=-PI*.55
+	lens.far=72
+	for i in 2:
+		var probe:=MeshInstance3D.new()
+		var m:=ShaderMaterial.new()
+		m.shader=preload("res://game/scuba/prism_light.gdshader") if i==0 else preload("res://game/scuba/canyon_garden.gdshader")
+		probe.mesh=QuadMesh.new()
+		probe.material_override=m
+		probe.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		probe.position=Vector3(i-.5,0,-1.6)
+		probe.layers=1<<18
+		lens.add_child(probe)
+	await RenderingServer.frame_post_draw
+	view.queue_free()
 
 func _toggle_sonar() -> void:
 	if _changing or _network_modal or is_book_open(): return
@@ -791,6 +820,7 @@ func _physics_process(delta: float) -> void:
 				photo_book.configure_tabs(empty_tabs)
 				if is_book_open():
 					close_photo_book()
+	art.stream.update(diver.position)
 	valley.race.update(delta)
 	boarding.update_prompt()
 	var blocked := not swim_controls_active()
@@ -959,6 +989,9 @@ func _update_camera(dt: float) -> void:
 	# See the whole loop while circling the coral. Pull back for two swimmers.
 	var circle := rescue.circle_view
 	var wide := maxf(rescue.wide_view,kingdom.wide)
+	# Rock walls occlude the distant water in the chambers. Keep the full
+	# horizon at the surface and draw only the nearby halls on touch screens.
+	if FIT.touch_available(): camera.far=lerpf(72,39,caverns.framing)
 	if caverns.framing>.001:
 		var side:=lerpf(1.58,-1.34,narrow)
 		pivot+=Vector3(side,-.42,0).rotated(Vector3.UP,_yaw)*caverns.framing

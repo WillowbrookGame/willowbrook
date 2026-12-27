@@ -1,6 +1,7 @@
 extends Node3D
 ## The drawing, mirror models and lit receivers all consume the same ray trace.
-const ART:=preload("res://game/scuba/cavern_art.gd")
+const KIT:=preload("res://game/scuba/prism_kit.gd")
+var kit: KIT
 const PATH:=preload("res://game/scuba/prism_path.gd")
 const LIGHT:=preload("res://game/scuba/prism_light.gdshader")
 var room: Dictionary
@@ -44,10 +45,11 @@ func _glow(parent: Node3D,p: Vector3,width: float) -> MeshInstance3D:
 
 func _pedestal(p: Array,shape: Mesh) -> MeshInstance3D:
 	var at:=PATH.at(room,PATH.flat(p))
-	piece(self,ART.new().plinth(tint),at)
+	piece(self,kit.plinth,at)
 	return piece(self,shape,at)
 
-func setup(index: int) -> void:
+func setup(index: int,models: KIT) -> void:
+	kit=models
 	number=index
 	room=PATH.RULES.data.rooms[index]
 	name=room.title.replace(" ","")
@@ -63,7 +65,7 @@ func setup(index: int) -> void:
 	add_child(rays)
 	if room.has("prism"):
 		# Feed the splitter from a ceiling lamp, leaving the approach unobstructed.
-		source=piece(self,ART.new().star(tint,true),PATH.at(room,PATH.flat(room.source))+Vector3.UP*6.1)
+		source=piece(self,kit.light,PATH.at(room,PATH.flat(room.source))+Vector3.UP*6.1)
 		source.rotation.x=2.26
 		for color: Color in PATH.SPLIT:
 			var ray:=_core.duplicate() as StandardMaterial3D
@@ -75,28 +77,28 @@ func setup(index: int) -> void:
 			shine.set_shader_parameter("tint",color)
 			_split.append([ray,sheath,shine])
 	else:
-		source=_pedestal(room.source,ART.new().star(tint,true))
+		source=_pedestal(room.source,kit.light)
 		source.rotation.y=PI*.5
 	_glow(source,Vector3.ZERO,5.4)
 	if room.has("prism"):
-		prism=_pedestal(room.prism,ART.new().prism(tint))
+		prism=_pedestal(room.prism,kit.prism)
 		_glow(prism,Vector3.ZERO,4.6)
 	for v: Array in room.mirrors:
-		var m:=_pedestal(v,ART.new().mirror())
+		var m:=_pedestal(v,kit.mirror)
 		mirrors.append(m)
 		highlights.append(_glow(m,Vector3.UP*1.08,2.8))
 		_effects.append(null)
-	_dark=ART.new().star(Color("#5373aa"))
-	_lit=ART.new().star(tint,true)
+	_dark=kit.dark
+	_lit=kit.light
 	for p: Array in room.targets:
 		var receiver:=_pedestal(p,_dark)
 		targets.append(receiver)
 		lamps.append(_glow(receiver,Vector3.ZERO,6))
 	var threshold:=PATH.door(room)
-	piece(self,ART.new().portal(tint),threshold+Vector3.BACK*.56)
+	piece(self,kit.portal,threshold+Vector3.BACK*.56)
 	add_child(gate)
 	gate.position=threshold
-	locks=piece(gate,ART.new().shutter(tint))
+	locks=piece(gate,kit.shutter)
 	var blocker:=CollisionShape3D.new()
 	var bounds:=BoxShape3D.new()
 	bounds.size=Vector3(9.8,11,.89)
@@ -171,7 +173,7 @@ func show_path(record: int,animate: bool) -> void:
 			_effects[i]=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			_effects[i].tween_property(m,"rotation:y",target,.18)
 		else: m.rotation.y=target
-	for item in rays.get_children(): item.free()
+	for item in rays.get_children(): item.queue_free()
 	path=PATH.trace(room,record if active else 0,solved)
 	for i in targets.size():
 		var on: bool=path.hit.has(i)

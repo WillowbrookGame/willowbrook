@@ -12,6 +12,15 @@ from mathutils import Vector
 ROOT=Path(__file__).resolve().parent
 R=random.Random(722)
 TAU=math.tau
+# Split long batches along routes. Keep each connected rock or plant whole,
+# including its normals and (on the walls) all the faces of its collider.
+SECTORS={
+    'reef-bay': ((0,58), (-30,)),
+    'reef-shoals': ((0,58), (-30,)),
+    'reef-kingdom-gardens': ((-32,), (46,)),
+    'reef-sanctuary-gardens': ((16,), (46,)),
+}
+
 class Mesh:
     def __init__(self):
         self.v=[]; self.f=[]; self.c=[]
@@ -67,7 +76,45 @@ class Mesh:
             self.face([p+i,p+j,p+n+j,p+n+i],c)
         self.face([p+i for i in range(n-1,-1,-1)],c)
         self.face([p+n+i for i in range(n)],c)
+    def split(self,name):
+        roots=list(range(len(self.v)))
+        def root(i):
+            while i!=roots[i]:
+                roots[i]=roots[roots[i]]
+                i=roots[i]
+            return i
+        for face in self.f:
+            first=root(face[0])
+            for i in face[1:]:
+                roots[root(i)]=first
+        xs,zs=SECTORS[name]
+        parts={}
+        for face,color in zip(self.f,self.c):
+            x,y,_=self.v[root(face[0])]
+            cell=sum(x>cut for cut in xs)+(1+len(xs))*sum(-y>cut for cut in zs)
+            if cell not in parts:parts[cell]=(Mesh(),{})
+            piece,indices=parts[cell]
+            for i in face:
+                if i not in indices:
+                    indices[i]=len(piece.v)
+                    piece.v.append(self.v[i])
+            piece.face([indices[i] for i in face],color)
+        assert sum(len(m.f) for m,_ in parts.values())==len(self.f)
+        scene=['[gd_scene format=3]', '',
+               '[ext_resource type="Script" path="res://game/scuba/reef_sector.gd" id="1"]', '',
+               '[node name="'+name+'" type="Node3D"]','script = ExtResource("1")','pieces = {']
+        for index,key in enumerate(sorted(parts)):
+            piece,_=parts[key]
+            tile=name+(f'-{key}' if index else '')
+            piece.write_glb(tile)
+            x,y,_=zip(*piece.v)
+            a,b=math.floor(min(x)),math.floor(-max(y))
+            w,h=math.ceil(max(x))-a,math.ceil(-min(y))-b
+            scene.append(f'"{tile}.glb": Rect2({a}, {b}, {w}, {h}),')
+        scene[-1]=scene[-1].rstrip(',')
+        (ROOT/(name+'.tscn')).write_text('\n'.join(scene+['}','']),encoding='utf-8',newline='\n')
     def export(self,name):
+        if '--stream-only' in sys.argv and name not in SECTORS:return
         if '--cavern-mouth-only' in sys.argv and name!='reef-bay':
             return
         if '--valley-only' in sys.argv and name not in ('reef-sand','reef-bay','reef-shoals'):
@@ -82,6 +129,9 @@ class Mesh:
                 'reef-sand','reef-gardens','reef-bluewater','reef-caverns',
                 'reef-crystals','reef-bay','reef-shoals','reef-mailboat'):
             return
+        if name in SECTORS:self.split(name)
+        else:self.write_glb(name)
+    def write_glb(self,name):
         bpy.ops.object.select_all(action='SELECT')
         bpy.ops.object.delete(use_global=False)
         mesh=bpy.data.meshes.new(name+'Surface')
