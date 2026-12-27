@@ -56,6 +56,21 @@ static func ride(avatar: Node3D, swim: AnimationPlayer, moving: bool, state: Str
 	var scooter := avatar.get_node_or_null("SeaScooter") as SCOOTER
 	var echo:=avatar.get_node_or_null("Echo") as Node3D
 	if echo!=null: echo.visible=state=="echo"
+	var manta:=avatar.get_node_or_null("Manta") as Node3D
+	if manta!=null: manta.visible=state=="manta"
+	if state=="manta":
+		if manta==null:
+			manta=preload("res://game/scuba/manta.gd").new()
+			manta.name="Manta"
+			avatar.add_child(manta)
+			manta.setup(false,8.6/2.8)
+			manta.position=Vector3(0,-.064,.09)
+		manta.fast=moving
+		if scooter!=null:
+			scooter.hide()
+			scooter.set_process(false)
+		if swim!=null and swim.current_animation!=SWIM.RIDE: swim.play(SWIM.RIDE,.17)
+		return
 	if state=="echo":
 		if echo==null:
 			echo=preload("res://game/scuba/dolphin.gd").new()

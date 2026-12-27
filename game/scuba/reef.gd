@@ -27,6 +27,7 @@ const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
+var nursery:=preload("res://game/scuba/manta_nursery.gd").new()
 var city:=preload("res://game/scuba/sunken_city.gd").new()
 var caverns:=preload("res://game/scuba/crystal_caverns.gd").new()
 var canyon:=preload("res://game/scuba/shark_canyon.gd").new()
@@ -187,7 +188,7 @@ func network_presence_motion() -> Vector2:
 
 
 func network_scooter() -> String:
-	return "echo" if canyon.ride.riding else valley.state()
+	return "manta" if nursery.riding else "echo" if canyon.ride.riding else valley.state()
 
 func _button(title: String) -> Button:
 	var b := DIVE_BUTTON.new()
@@ -267,6 +268,7 @@ func _build_hud() -> void:
 	canyon.setup(self,_photo_account)
 	caverns.setup(self,_photo_account)
 	city.setup(self,_photo_account)
+	nursery.setup(self,_photo_account)
 	art.stream.update(diver.position,true)
 	if OS.has_feature("web"): _prime_water_effects()
 	photo_book=PHOTO_BOOK.new()
@@ -362,6 +364,7 @@ func _layout(force_touch := false) -> void:
 	canyon.layout(s,area,touch_ui,base,row)
 	caverns.layout(s,area,touch_ui,row)
 	city.layout(s,area,touch_ui,row)
+	nursery.layout(s,area,touch_ui,row)
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
 	rescue.layout(s,area,touch_ui)
@@ -391,6 +394,8 @@ func _layout(force_touch := false) -> void:
 	if city.can_act():
 		if city.selected==3: hint.text="X   Use beacon" if _pad_hint else "E   Use beacon"
 		else: hint.text="B / X   Outer / Inner     LS   Swim     RS   Look" if _pad_hint else "Q / E   Outer / Inner     WASD   Swim     Space/Shift   Up/down     C   Look"
+	if nursery.riding:
+		hint.text="LS  Fly / bank    RS  Look    A/RT  Rise / dive    X  Swim" if _pad_hint else "W/S   Glide     A/D   Bank     Space / Shift   Rise / dive     E   Swim"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label_style(hint, 14, s)
 	hint.visible = not touch_ui and (not slim or area.y >= 480)
@@ -664,7 +669,8 @@ func _route_pad(event: InputEvent) -> void:
 	match action:
 		"jump": _pad_rise = true
 		"interact":
-			if city.can_act(): city.act(1)
+			if nursery.can_act(): nursery.interact()
+			elif city.can_act(): city.act(1)
 			elif caverns.can_turn(): caverns.turn(1)
 			elif canyon.can_act(): canyon.interact()
 			elif valley.can_act(): valley.interact()
@@ -753,7 +759,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			canyon.use_ability()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
-			if city.can_act():
+			if nursery.can_act():
+				nursery.interact()
+				get_viewport().set_input_as_handled()
+			elif city.can_act():
 				city.act(1)
 				get_viewport().set_input_as_handled()
 			elif caverns.can_turn():
@@ -846,6 +855,7 @@ func _physics_process(delta: float) -> void:
 	canyon.update(delta,blocked)
 	caverns.update(delta,blocked)
 	city.update(delta,blocked)
+	nursery.update(delta,blocked)
 	if blocked:
 		finder.update(delta,true)
 		return
@@ -857,7 +867,7 @@ func _physics_process(delta: float) -> void:
 	var aim:Vector2=(_pad.look()+_touch.look_motion).limit_length()
 	_look(aim,delta*1.65)
 	var lift:float=float(geysers.updraft_at(diver.position,vertical<-0.1)) if geysers!=null else 0.0
-	if vertical>=0: lift+=caverns.lift(diver.position)
+	if vertical>=0: lift+=caverns.lift(diver.position)+nursery.lift
 	_swim(axis,vertical,delta,lift)
 	art.update_depth_mood(diver.position.y)
 	_update_camera(delta)
@@ -881,6 +891,7 @@ func _physics_process(delta: float) -> void:
 	if canyon._inside or canyon.ride.riding or caverns.current>=0: goal=""
 	if caverns.current>=0 and (valley.riding or canyon.ride.riding): goal="Dismount to turn the mirrors"
 	if city.inside and not cargo.towing: goal=city.status()
+	if nursery.inside or nursery.riding: goal=nursery.status()
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
 		_previous_goal = goal
@@ -933,7 +944,10 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	var target := (Basis(Vector3.UP,_yaw)*local + Vector3.UP*vertical*.72).limit_length()*SPEED
 	# Help with depth only while steering through the highlighted hoop.
 	# A manual rise/dive or a vent always wins, even with a partial stick tilt.
-	if canyon.ride.riding:
+	if nursery.riding:
+		target=nursery.steer(axis,vertical,dt)
+		lift=0
+	elif canyon.ride.riding:
 		target=canyon.ride.steer(axis,vertical,dt)
 		lift=0
 	elif valley.riding:
@@ -943,7 +957,7 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		lift = 0.0
 	elif is_zero_approx(vertical) and is_zero_approx(lift) and rings.lead != null:
 		target = _trim_depth(target, rings.lead)
-	if not cargo.towing and not valley.riding and not canyon.ride.riding:
+	if not cargo.towing and not valley.riding and not canyon.ride.riding and not nursery.riding:
 		target = rescue.velocity(diver.position,target,vertical)
 		target = wildlife.pace(target)
 		if kingdom.school.active and not kingdom.school.startled and not kingdom.school.split and not kingdom.school.settling:
@@ -959,7 +973,7 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	target.y+=lift
 	target+=valley.flow(before)
 	var accel := 18.0 if target.length_squared()>.03 else 26.0
-	diver.velocity=diver.velocity.move_toward(target,(49.0 if valley.riding or canyon.ride.riding or canyon.patrol.push.length_squared()>.05 else accel)*dt)
+	diver.velocity=diver.velocity.move_toward(target,(49.0 if nursery.riding or valley.riding or canyon.ride.riding or canyon.patrol.push.length_squared()>.05 else accel)*dt)
 	diver.move_and_slide()
 	var at:=BOUNDS.limit(before,diver.position)
 	var floor_y:float=art.floor_at(at)
@@ -968,8 +982,8 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	diver.position=Vector3(at.x,clampf(at.y,floor_y+.9,TOP),at.z)
 	if canyon.ride.jump>0: diver.position.y=canyon.ride.height()
 	valley.advance(before,diver.position)
-	avatar.rotation.z=lerpf(avatar.rotation.z,valley.turn*.22,minf(1,dt*6))
-	if valley.riding or canyon.ride.riding:
+	avatar.rotation.z=lerpf(avatar.rotation.z,nursery.bank if nursery.riding else valley.turn*.22,minf(1,dt*6))
+	if valley.riding or canyon.ride.riding or nursery.riding:
 		avatar.rotation.y=_yaw+PI
 	elif Vector2(target.x,target.z).length_squared()>.04:
 		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(target.x,target.z),minf(1.0,dt*11.0))
@@ -1003,6 +1017,7 @@ func _update_camera(dt: float) -> void:
 	if rescue.is_inside_tree(): rescue.frame_target(dt,_yaw)
 	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset + kingdom.view_offset
 	# See the whole loop while circling the coral. Pull back for two swimmers.
+	var frame_shrine:=maxf(city.framing,nursery.framing)
 	var circle := rescue.circle_view
 	var wide := maxf(rescue.wide_view,kingdom.wide)
 	# Rock walls occlude the distant water in the chambers. Keep the full
@@ -1012,9 +1027,9 @@ func _update_camera(dt: float) -> void:
 		var side:=lerpf(1.58,-1.34,narrow)
 		pivot+=Vector3(side,-.42,0).rotated(Vector3.UP,_yaw)*caverns.framing
 		wide=maxf(wide,.42*caverns.framing)
-	if city.framing>.001:
-		pivot+=Vector3(3.25-1.8*narrow,-.25,0).rotated(Vector3.UP,_yaw)*city.framing
-		wide=maxf(wide,.43*city.framing)
+	if frame_shrine>.001:
+		pivot+=Vector3(3.25-1.8*narrow,-.25,0).rotated(Vector3.UP,_yaw)*frame_shrine
+		wide=maxf(wide,.43*frame_shrine)
 	if canyon.framing>.001:
 		wide=maxf(wide,canyon.framing)
 		pivot+=Vector3(1.45-.8*narrow,-.52,0).rotated(Vector3.UP,_yaw)*canyon.framing
@@ -1024,13 +1039,16 @@ func _update_camera(dt: float) -> void:
 	var arm := Basis(Vector3.UP,_yaw+rescue.view_yaw+kingdom.view_yaw)*Basis(Vector3.RIGHT,pitch)*Vector3.BACK
 	var rush := smoothstep(SPEED,valley.BOOST,absf(valley.throttle))
 	if canyon.ride.riding: rush=1
+	if nursery.riding:
+		wide=1
+		rush=smoothstep(5,16,diver.velocity.length())
 	camera.fov = 66+circle*(26+11*narrow)+wide*4+8*rush
 	var destination := pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
 	var focus:=pivot
-	if city.framing>.001:
+	if frame_shrine>.001:
 		# Look past the swimmer's shoulder while keeping free look and collision.
-		destination+=Vector3(1.02,-.22,-2.68).rotated(Vector3.UP,_yaw)*city.framing
-		focus+=Vector3(-3.1+1.6*narrow,-.38,-3.2).rotated(Vector3.UP,_yaw)*city.framing
+		destination+=Vector3(1.02,-.22,-2.68).rotated(Vector3.UP,_yaw)*frame_shrine
+		focus+=Vector3(-3.1+1.6*narrow,-.38,-3.2).rotated(Vector3.UP,_yaw)*frame_shrine
 	if city.reveal>.001:
 		var altar:=city.LOG.site(3)
 		destination=destination.lerp(altar+Vector3(-3,4.9,21),city.reveal)
@@ -1065,6 +1083,7 @@ func _update_camera(dt: float) -> void:
 		camera.rotate_object_local(Vector3.RIGHT, (.203-.045*wide)*(1-circle)-.116*absf(kingdom.view_yaw)*(1-narrow))
 
 	if canyon.ride.riding: canyon.ride.frame(camera)
+	nursery.frame(camera)
 
 func return_to_shop() -> void:
 	if not swim_controls_active():return

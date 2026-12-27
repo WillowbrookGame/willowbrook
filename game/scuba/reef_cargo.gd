@@ -73,7 +73,7 @@ func _action() -> String:
 	return "help" if not state.helper else ""
 
 func interact() -> void:
-	if reef.valley.riding or _press_time > 0 or reef._changing or reef._network_modal or reef.is_book_open() or state.is_empty(): return
+	if reef.nursery.riding or reef.valley.riding or _press_time > 0 or reef._changing or reef._network_modal or reef.is_book_open() or state.is_empty(): return
 	var action := _action()
 	if action.is_empty():
 		tracking = not tracking

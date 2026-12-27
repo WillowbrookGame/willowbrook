@@ -96,6 +96,20 @@ godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_ca
 node game/network/browser/test_reef_canyon.mjs
 ```
 
+## Manta Nursery
+
+This optional chapter connects behind the temple. It adds 6,032 m² at X −116 to 0, Z −234 to −182 for a total of 43,152 m². Light the Heart Beacon, swim through the gap between columns near X −86.4 at a depth of 22 m and meet Ripple beneath the first arch. E, controller X and the large action button work throughout the rescue. Swim to the next shelter before calling. The chart shows departure times that let Ripple pass each vent safely. At the third crossing, compare what the two sluices change. A miss returns Ripple to the last safe arch.
+
+[Manta Nursery](manta_nursery.gd) owns progress and drives the mounted diver. [Nursery water](nursery_water.gd) owns the streamed actors, gate and currents. Five scenery resources and a kit load independently. The restored garden opens after the reunion. Mount in the city, steer with W/S and A/D or the left stick, dive to gain speed and bank through four gates. Use the action button to dismount anywhere. Each gate gives a brief boost. The four first-time awards total 35 Stars and four models for the shop case.
+
+The shared [tide data](../network/browser/reef_nursery.json) gives coordinates and timing in milliseconds. The first arch is step 1, reunion is step 4 and the Sky Crown is step 8. Bits 4–7 hold two quarter-turn settings only at step 3. [Server validation](../network/browser/reef_nursery.mjs) requires an active reef pose, a lit beacon, the correct checkpoint, proximity and the right mount state. The server evaluates each crossing on its own six-second clock with 120 ms of network tolerance. Only the prize flags are visible to others. Keep existing checkpoint numbers stable across releases.
+
+```sh
+godot --headless --path . --script res://game/scuba/reef_kit/bake_nursery.gd
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_nursery.gd
+node game/network/browser/test_reef_nursery.mjs
+```
+
 ## Sunken City
 
 The northwest wing spans X −116 to 0 and Z −182 to −78. [sunken_city.gd](sunken_city.gd) supplies sonar bearings, streaming footprints and controls. Keep the approach above the western ridge clear to (−51, −7, −87) and allow a swimmer to pass through both the gold arch at (−84, −17, −96) and the turquoise arch at (−48, −21, −166).
@@ -230,7 +244,7 @@ node game/network/browser/test_preview_accounts.mjs game/network/browser/standal
 
 ## Wreck mail recovery
 
-See [the six-phase underwater world plan](UNDERWATER_WORLD.md) for the regions and milestones.
+See [the six-phase underwater world plan](UNDERWATER_WORLD.md) for the regions and milestones. The [underwater roadmap](UNDERWATER_ROADMAP.md) covers the separate city adventure and its release boundary.
 
 **Find mail** shows the next parcel. Swim within 3.1 m and use Q, controller B or the touch action to attach, release, catch a drifting parcel or help a friend. Keyboard B still opens the Photo Book. A second diver reduces drift and takes over if the first lets go. Use P or tap **Ping** in multiplayer to mark your current location for six seconds.
 

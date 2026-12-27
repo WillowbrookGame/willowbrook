@@ -134,7 +134,7 @@ func _reply(ok: bool) -> void:
 	if not ok: _banner("Turn missed. Move closer and retry.")
 
 func _free() -> bool:
-	return not reef.valley.riding and not reef.canyon.ride.riding and not reef.cargo.towing and not _returning
+	return not reef.nursery.riding and not reef.valley.riding and not reef.canyon.ride.riding and not reef.cargo.towing and not _returning
 
 func can_act() -> bool:
 	if not _free() or selected<0: return false
@@ -191,7 +191,7 @@ func home(p: Vector3) -> Vector3:
 func bearing() -> Dictionary:
 	if not inside or can_act(): return {}
 	var p: Vector3=reef.diver.position
-	if p.x> -47 and p.z< -154: return {"point":entrance(p),"label":"Sea gate"}
+	if p.x> -47 and p.z< -154 and p.z>=-177: return {"point":entrance(p),"label":"Sea gate"}
 	if p.x> -75 and p.z> -99: return {"point":ARCH,"label":"Sun gate"}
 	var best:=INF
 	var next:=3
@@ -206,6 +206,7 @@ func bearing() -> Dictionary:
 
 func status() -> String:
 	if selected>=0 and not _free(): return "Swim freely to use the shrine"
+	if mask==15 and reef.nursery.step<4: return "Beacon lit   ·   Find the nursery"
 	if mask==15: return "Beacon lit   ·   Ride the current home"
 	if mask==7: return "Light the beacon to wake the guardian"
 	var count: int=(mask&1)+((mask>>1)&1)+((mask>>2)&1)

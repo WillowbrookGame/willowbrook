@@ -82,6 +82,8 @@ var air_mail_courses := 0
 var reef_race := {}
 var coral_rescues := 0
 var coral_prizes: Dictionary = {}
+var nursery_log := 0
+signal manta_reply(ok: bool)
 var city_log := 0
 signal seal_reply(ok: bool)
 var prism_log := 0
@@ -430,6 +432,7 @@ func _web_leave(message: String) -> void:
 	reef_race = {}
 	coral_prizes = {}
 	coral_rescues = 0
+	nursery_log = 0
 	city_log = 0
 	prism_log = 0
 	canyon_log = 0
@@ -675,6 +678,7 @@ func _on_web_message(message: Dictionary) -> void:
 			reef_race = {}
 			coral_prizes = {}
 			coral_rescues = 0
+			nursery_log = 0
 			city_log = 0
 			prism_log = 0
 			canyon_log = 0
@@ -857,6 +861,7 @@ func _on_web_message(message: Dictionary) -> void:
 				city_hall_result.emit(str(message.get("operation","")),bool(message.get("ok",false)),str(message.get("text","")))
 			if message.get("action") == "coralRescue":
 				coral_reply.emit(message.ok)
+			if message.get("action") == "mantaRescue": manta_reply.emit(message.ok)
 			if message.get("action") == "turnSeal": seal_reply.emit(message.ok)
 			if message.get("action") == "turnMirror": mirror_reply.emit(message.ok)
 			if message.get("action") == "canyonVisit": canyon_reply.emit(message.ok)
@@ -1309,6 +1314,11 @@ func save_coral_rescue(site: int, round_id: int, pickup: bool) -> bool:
 	_send_pose()
 	return _send_packet({"type":"progress","action":"coralRescue","site":site,"round":round_id,"pickup":pickup})
 
+func visit_nursery(previous: int,command: int) -> bool:
+	if not admitted or zone!="reef" or previous!=nursery_log: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"mantaRescue","previous":previous,"command":command})
+
 func turn_seal(previous: int,site: int,button: int) -> bool:
 	if not admitted or zone!="reef" or previous!=city_log: return false
 	_send_pose()
@@ -1377,6 +1387,7 @@ func _update_progress(data: Dictionary) -> void:
 		var raw: Dictionary = data.coralPrizes
 		coral_prizes = {"wins":raw.wins.map(func(n): return int(n)),"bag":int(raw.bag),"spots":raw.spots.map(func(n): return int(n))}
 	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
+	if data.has("nurseryLog"): nursery_log=int(data.nurseryLog)
 	if data.has("cityLog"): city_log=int(data.cityLog)
 	if data.has("prismLog"): prism_log=int(data.prismLog)
 	if data.has("canyonLog"): canyon_log=int(data.canyonLog)

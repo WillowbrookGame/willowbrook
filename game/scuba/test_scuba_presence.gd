@@ -50,6 +50,10 @@ func _layout_and_schema() -> void:
 	pose.x=109
 	pose.z=0
 	_check(not SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Boosting in Current Valley")
+	pose.seaScooter="manta"
+	pose.x=-91
+	pose.z=-225
+	_check(not SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Manta ride beyond the temple")
 	pose.seaScooter="impossible"
 	_check(SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Unknown scooter state rejected")
 	pose.erase("seaScooter")
@@ -134,6 +138,11 @@ func _lan(args: PackedStringArray) -> void:
 			var remote: Dictionary=session._ghosts.values()[0]
 			return remote.node.position.x>70 and remote.animation.current_animation==SWIM.RIDE and remote.model.has_node("SeaScooter")
 		),"Host sees the guest riding through Current Valley")
+		_check(await _until(func():
+			if session._ghosts.is_empty(): return false
+			var ghost: Dictionary=session._ghosts.values()[0]
+			return ghost.node.position.z< -181 and ghost.model.has_node("Manta") and ghost.model.get_node("Manta").visible
+		),"Host sees a guest mounted beyond the temple")
 		_check(await _until(func(): return _remote_moving(),7.0),"Vertical-only guest swim animates; last rows %s" % str(session.rows))
 		_check(await _until(func(): return reef.rescue.inlet.shielded(Vector3(24,-3,42),reef.diver.position)),"A second diver can shield Pebble from upstream")
 		_check(await _until(func(): return reef.rescue.inlet.lure==0),"Friend activates the distraction in Shark Pass")
@@ -164,6 +173,18 @@ func _lan(args: PackedStringArray) -> void:
 		reef.diver.position=Vector3(83,-7,-20)
 		await create_timer(.85).timeout
 		reef.valley.interact()
+		var done: Dictionary=reef._profile.snapshot()
+		done.city_log=262144
+		done.nursery_log=4
+		_check(reef._profile.commit(done),"Seed guardian ride")
+		reef.city._sync(false)
+		reef.nursery._refresh()
+		reef.diver.position=Vector3(-22,-17,-199)
+		await create_timer(.3).timeout
+		reef.nursery.interact()
+		_check(reef.nursery.riding,"Guest rides guardian")
+		await create_timer(.93).timeout
+		reef.nursery.interact()
 		reef.diver.position=Vector3(23,-13,-21)
 		reef.rise.button_down.emit()
 		await create_timer(1.5).timeout

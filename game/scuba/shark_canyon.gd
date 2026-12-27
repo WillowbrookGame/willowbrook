@@ -197,7 +197,7 @@ func can_act() -> bool:
 
 func can_call() -> bool:
 	if ride.riding: return true
-	if reef.valley.riding or reef.cargo.towing or reef.rescue.working or reef.kingdom.busy(): return false
+	if reef.nursery.riding or reef.valley.riding or reef.cargo.towing or reef.rescue.working or reef.kingdom.busy(): return false
 	if reef.rescue._escorting() and reef.rescue.near_rescue(): return false
 	return step==7 or _inside
 
@@ -282,6 +282,7 @@ func update(dt: float,blocked: bool) -> void:
 		beats=0
 		cycle=0
 		if reef.valley.riding: reef.valley.interact()
+		if reef.nursery.riding: reef.nursery._dismount()
 		if ride.riding:
 			_summon_delay=2.5
 			ride.drop()

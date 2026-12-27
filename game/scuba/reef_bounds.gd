@@ -5,7 +5,7 @@ const EAST:=116.0
 const NORTH:=-108.0
 const SOUTH:=24.0
 const WEST:=-116.0
-const CITY_NORTH:=-182.0
+const CITY_NORTH:=-234.0
 
 static func inside(at: Vector3) -> bool:
 	var coast:=absf(at.x)<=EXTENT.x and at.z>=-EXTENT.y and at.z<=INLET_Z

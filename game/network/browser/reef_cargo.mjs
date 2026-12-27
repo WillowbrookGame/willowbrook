@@ -110,7 +110,7 @@ export function createReefCargo() {
   if(trip!==round || !contact(p,now))return;
   if(action==='ping' && now>=pingUntil){
    const valley=p.x>=58&&p.x<=116&&p.z>=-108&&p.z<=24;
-   const west=p.x>=-116&&p.x<=0&&p.z>=-182&&p.z<=-78;
+   const west=p.x>=-116&&p.x<=0&&p.z>=-234&&p.z<=-78;
    if((!valley&&!west&&(Math.abs(p.x)>58||p.z< -78||p.z>72))||p.y< -30||p.y>1)return;
    ping={id:p.profile.id,x:p.x,y:p.y,z:p.z};
    pingUntil=now+1000*rules.pingSeconds;

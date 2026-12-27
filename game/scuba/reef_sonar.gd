@@ -50,7 +50,7 @@ func _draw() -> void:
 		var entry: Vector3=reef.canyon.ENTRY
 		if from.x<58 and from.z< -54: entry=Vector3(60,-7,-67)
 		tags.append(_mark(entry,"Canyon",Color("#78ffeb"),area,tags))
-	if reef.valley.riding or reef.canyon.ride.riding or reef.canyon._inside: return
+	if reef.nursery.riding or reef.valley.riding or reef.canyon.ride.riding or reef.canyon._inside: return
 	var dock: Node3D=reef.valley.nearest_dock()
 	if from.distance_to(dock.global_position)>4:
 		tags.append(_mark(dock.global_position,"Scooter",UI.GOLD,area,tags))
@@ -78,6 +78,7 @@ func _draw() -> void:
 
 func home_target(from: Vector3) -> Vector3:
 	if reef.caverns.current>=0: return reef.caverns.home(from)
+	if reef.nursery.inside: return Vector3(-84,-5,-147)
 	if reef.city.inside: return reef.city.home(from)
 	# In the tunnel, follow the postcard route out under the shelf before
 	# pointing up toward the boat. A straight ascent would hit the ceiling.

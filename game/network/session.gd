@@ -15,6 +15,7 @@ const REEF_CARGO = preload("res://game/scuba/cargo_round.gd")
 const HEAT = preload("res://game/scuba/scooter_heat.gd")
 var _races := HEAT.new()
 var race_state := {}
+var _reported_nursery := -1
 var _reported_city := -1
 var _reported_prisms := -1
 var _reported_canyon := -1
@@ -393,9 +394,11 @@ func _report_case() -> void:
 	var wins: Array = data.get("coral_prizes",{}).get("wins",[])
 	var cups: int=data.get("reef_race",{}).get("cups",0)
 	var canyon:=preload("res://game/scuba/canyon_log.gd").prizes(data.get("canyon_log",0))
+	var nursery:=preload("res://game/scuba/nursery_log.gd").prizes(data.get("nursery_log",0))
 	var city:=preload("res://game/scuba/city_log.gd").prizes(data.get("city_log",0))
 	var prisms:=preload("res://game/scuba/prism_path.gd").prizes(data.get("prism_log",0))
-	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups and canyon==_reported_canyon and prisms==_reported_prisms and city==_reported_city): return
+	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups and canyon==_reported_canyon and prisms==_reported_prisms and city==_reported_city and nursery==_reported_nursery): return
+	_reported_nursery=nursery
 	_reported_city=city
 	_reported_prisms=prisms
 	_reported_canyon=canyon
@@ -404,21 +407,23 @@ func _report_case() -> void:
 	if hosting:
 		_entries[1].prismPrizes=prisms
 		_entries[1].cityPrizes=city
+		_entries[1].nurseryPrizes=nursery
 		_entries[1].canyonPrizes=canyon
 		_entries[1].raceCups=cups
 		_entries[1].reefWins = _reported_wins
 	else:
-		_report_medals.rpc_id(1, wins, cups,canyon,prisms,city)
+		_report_medals.rpc_id(1, wins, cups,canyon,prisms,city,nursery)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _report_medals(wins: Array,cups: int=0,canyon: int=0,prisms: int=0,city: int=0) -> void:
+func _report_medals(wins: Array,cups: int=0,canyon: int=0,prisms: int=0,city: int=0,nursery: int=0) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not hosting or not _entries.has(id) or wins.size()!=4: return
 	for n in wins:
 		if not n is int or n<0 or n>9007199254740991: return
 	_entries[id].prismPrizes=clampi(prisms,0,15)
 	_entries[id].cityPrizes=clampi(city,0,15)
+	_entries[id].nurseryPrizes=clampi(nursery,0,15)
 	_entries[id].canyonPrizes=clampi(canyon,0,15)
 	_entries[id].raceCups=clampi(cups,0,15)
 	_entries[id].reefWins = wins
@@ -478,7 +483,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		if SKATE_PRESENCE.valid(board): skate = board
 	row.merge({"zone":candidate,"position":pos,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":grounded,"seen":now,"pose_at":now,"skate":skate}, true)
 	row.erase("appearance")
-	if candidate=="reef" and details.get("seaScooter") in ["ride","boost","echo"]:
+	if candidate=="reef" and details.get("seaScooter") in ["ride","boost","echo","manta"]:
 		row.appearance={"seaScooter":details.seaScooter}
 	if candidate in ["town", "rapids", "snowbell", "balloon_climb", SKYHILL.ZONE]:
 		var appearance := {"character":AVATAR_CATALOG.sanitize(details.get("character"))}
@@ -707,6 +712,7 @@ func _share(now: int) -> void:
 			var i := 0
 			for id: int in _entries.keys():
 				if id!=viewer:
+					online[i].nurseryPrizes = _entries[id].get("nurseryPrizes",0)
 					online[i].cityPrizes = _entries[id].get("cityPrizes",0)
 					online[i].prismPrizes = _entries[id].get("prismPrizes",0)
 					online[i].canyonPrizes = _entries[id].get("canyonPrizes",0)

@@ -146,7 +146,7 @@ func near_rescue() -> bool:
 	return false
 
 func _action() -> String:
-	if (_account==null and reef._profile==null) or not reef.swim_controls_active() or _pending>0 or reef.cargo.towing or reef.valley.riding: return ""
+	if (_account==null and reef._profile==null) or not reef.swim_controls_active() or _pending>0 or reef.cargo.towing or reef.nursery.riding or reef.valley.riding: return ""
 	if _account!=null and not _account.admitted: return ""
 	if _retry:
 		if step==END:

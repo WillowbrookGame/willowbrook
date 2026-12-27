@@ -4,6 +4,8 @@ This is the maintainers' shortlist, not a release schedule. Open a GitHub issue 
 
 ## Game and expansions
 
+See the [underwater roadmap](game/scuba/UNDERWATER_ROADMAP.md) for the longer-term city adventure and its independent releases.
+
 - [ ] Reef photo scavenger hunt: the Dive Master gives players a list of fish and reef sights to photograph. Keep free diving available.
 - [ ] Boat rentals: make the beach rental shop and docks playable, with optional Stars-based rentals.
 - [ ] Fishing collection book: record discoveries even after the fish are sold. [Issue #19](https://github.com/WillowbrookGame/willowbrook/issues/19)

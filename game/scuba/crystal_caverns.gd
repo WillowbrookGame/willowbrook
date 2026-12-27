@@ -190,7 +190,7 @@ func _reply(ok: bool) -> void:
 	if not ok: _banner("Turn missed. Move closer and retry.")
 
 func can_turn() -> bool:
-	return current>=0 and current==stage and selected>=0 and not reef.valley.riding and not reef.canyon.ride.riding and not reef.cargo.towing
+	return current>=0 and current==stage and selected>=0 and not reef.valley.riding and not reef.canyon.ride.riding and not reef.nursery.riding and not reef.cargo.towing
 
 func turn(direction: int) -> void:
 	if not reef.swim_controls_active() or not can_turn() or pending or _cool>0: return
@@ -260,7 +260,7 @@ func bearing() -> Dictionary:
 	return {"label":"Mirror "+str(index+1),"point":halls[current].mirrors[index].position}
 
 func _lantern(p: Vector3,dt: float) -> void:
-	_lamp.visible=stage==3 and p.y< -1.1 and not reef.valley.riding and not reef.canyon.ride.riding
+	_lamp.visible=stage==3 and p.y< -1.1 and not reef.valley.riding and not reef.canyon.ride.riding and not reef.nursery.riding
 	if not _lamp.visible: return
 	var dest:=p+Vector3(1.02,.58+.091*sin(_clock*2.7),.31).rotated(Vector3.UP,reef._yaw)
 	if _lamp.position.distance_to(dest)>4: _lamp.position=dest
@@ -299,7 +299,7 @@ func update(dt: float,blocked: bool) -> void:
 	var active:=can_turn() and not blocked
 	left.visible=active
 	right.visible=active
-	panel.visible=not blocked and current>=0 and current==stage and not reef.cargo.towing and not reef.valley.riding and not reef.canyon.ride.riding
+	panel.visible=not blocked and current>=0 and current==stage and not reef.cargo.towing and not reef.valley.riding and not reef.canyon.ride.riding and not reef.nursery.riding
 	if active:
 		reef.cargo.button.hide()
 		reef.cargo.signal_button.hide()

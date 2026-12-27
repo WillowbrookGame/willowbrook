@@ -13,6 +13,8 @@ var own_canyon:=0
 var _relics:={}
 const Shelf:=MODEL.Shelf
 var _page:=Shelf.CORAL
+var own_nursery:=0
+var _nurseries:={}
 var own_city:=0
 var _cities:={}
 var own_prisms:=0
@@ -139,17 +141,20 @@ func _refresh_roster() -> void:
 	var next := {}
 	var cups := {}
 	var relics:={}
+	var nurseries:={}
 	var cities:={}
 	var prisms:={}
 	if _session!=null and _session.admitted:
 		for row: Dictionary in _session.roster:
 			if row.has("reefWins"):
+				nurseries[row.alias]=int(row.get("nurseryPrizes",0))
 				cities[row.alias]=int(row.get("cityPrizes",0))
 				prisms[row.alias]=int(row.get("prismPrizes",0))
 				relics[row.alias]=int(row.get("canyonPrizes",0))
 				cups[row.alias]=int(row.get("raceCups",0))
 				next[row.alias] = row.reefWins.map(func(n): return int(n))
-	if next==_entries and cups==_cups and relics==_relics and cities==_cities and prisms==_prisms: return
+	if next==_entries and cups==_cups and relics==_relics and nurseries==_nurseries and cities==_cities and prisms==_prisms: return
+	_nurseries=nurseries
 	_cities=cities
 	_prisms=prisms
 	_relics=relics
@@ -163,6 +168,7 @@ func _refresh_roster() -> void:
 func _mask(visitor: String) -> int:
 	match _page:
 		Shelf.CANYON: return own_canyon if visitor.is_empty() else _relics.get(visitor,0)
+		Shelf.NURSERY: return own_nursery if visitor.is_empty() else _nurseries.get(visitor,0)
 		Shelf.CITY: return own_city if visitor.is_empty() else _cities.get(visitor,0)
 		Shelf.CAVERNS: return own_prisms if visitor.is_empty() else _prisms.get(visitor,0)
 		_: return own_cups if visitor.is_empty() else _cups.get(visitor,0)
@@ -217,7 +223,7 @@ func _show_case(visitor: String) -> void:
 	if _page!=Shelf.CORAL:
 		var mask:=_mask(visitor)
 		wins=[mask&1,(mask>>1)&1,(mask>>2)&1,(mask>>3)&1]
-	_switch.text=["Racing","Canyon","Caverns","City","Coral"][_page]
+	_switch.text=["Racing","Canyon","Caverns","City","Nursery","Coral"][_page]
 	for i in 4: _slots[i].accessibility_name=MODEL.TITLES[_page][i]
 	_case.fill(wins,_bag if visitor.is_empty() and _page==Shelf.CORAL else 0,_page)
 	_menu.hide()
@@ -262,6 +268,9 @@ func _inspect(index: int) -> void:
 		if _page==Shelf.CORAL and REWARDS.complete(wins): _caption.text += "    •    Royal pearl trail"
 		_hint.text = "Choose a prize for a closer look" if wins.max()>0 else "Help the sunfins and crabs to fill the case"
 		if _guest.is_empty() and wins.max()==0: _hint.text = "Collect all four for a pearl trail and 4 bonus Stars"
+		if _page==Shelf.NURSERY:
+			_title.text="Manta Nursery" if _guest.is_empty() else _guest+"   •   Manta Nursery"
+			_hint.text="Guide Ripple home and fly the sky gates" if wins.count(0)>0 else "Garden restored   •   Choose a prize"
 		if _page==Shelf.CITY:
 			_title.text="Sunken City" if _guest.is_empty() else _guest+"   •   Sunken City"
 			_hint.text="Align three carvings and light the beacon" if wins.count(0)>0 else "Guardian awake   •   Choose a prize"
@@ -283,6 +292,10 @@ func _inspect(index: int) -> void:
 		_caption.text = "%s    •    %d %s" % [REWARDS.tier(level),wins[index],"rescue" if wins[index]==1 else "rescues"]
 		_hint.text = ["Sunfins herded","Pip’s shell","Fizz’s shell","Dot’s shell"][index]
 		if level<4 and _guest.is_empty(): _hint.text += "    •    Next prize is "+REWARDS.tier(level+1)
+		if _page==Shelf.NURSERY:
+			_title.text=MODEL.NURSERY.TITLES[index]
+			_caption.text=["First crossing","Twin jets","Friend of the guardian","Four sky gates"][index]
+			_hint.text="Manta Nursery   •   "+MODEL.NURSERY.TASKS[index]
 		if _page==Shelf.CITY:
 			_title.text=MODEL.RUINS.TITLES[index]
 			_caption.text=MODEL.RUINS.RULES.data.sites[index].name
