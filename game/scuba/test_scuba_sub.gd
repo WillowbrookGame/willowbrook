@@ -56,7 +56,7 @@ func hit(i: int) -> void:
 func check_event() -> void:
 	var schema:=preload("res://game/network/browser/message_schema.gd")
 	var packet:={"type":"world","zone":"reef","players":[],"presence":[],"reefElapsedMs":28400,
-		"reefEvent":{"id":"kestrel","cycle":0,"crew":7}}
+		"reefEvent":{"id":"kestrel","cycle":0,"crew":7,"start":0,"next":300,"lane":0,"loads":[]}}
 	check(not schema.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Accept current visit")
 	for bad in [{"crew":8},{"id":"fake"},{"cycle":-1},{"crew":1.5}]:
 		var test:=packet.duplicate(true)
@@ -81,6 +81,7 @@ func run() -> void:
 	await scene_changed
 	reef=current_scene
 	sub=reef.sub
+	reef.encounters.current={"id":"storm","next":0,"cycle":-1}
 	await frames(30)
 	check(sub.vessel==null and reef.night_dive()==night,"Lighting and distant ship unloaded")
 	reef._toggle_sonar()

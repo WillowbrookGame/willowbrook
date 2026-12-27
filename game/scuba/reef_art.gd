@@ -134,10 +134,27 @@ func update_waterline(swimmer: Vector3, eye: Vector3) -> void:
 		_last_depth = INF
 		update_depth_mood(swimmer.y)
 
+var storm:=0.0
+
+func weather(strength: float) -> void:
+	if strength==storm: return
+	storm=strength
+	_sea.set_shader_parameter("storm",storm)
+	_sky.set_shader_parameter("storm",storm)
+	_last_depth=INF
+
 func update_depth_mood(diver_y: float) -> void:
 	if absf(diver_y - _last_depth) < .08:
 		return
 	_last_depth = diver_y
+	_base_mood(diver_y)
+	if storm>0.0:
+		_env.fog_light_color=_env.fog_light_color.lerp(Color("#233958") if not night else Color("#131b40"),.72*storm)
+		_env.fog_density+=.006*storm
+		_sun.light_energy*=1.-.46*storm
+		_env.ambient_light_energy*=1.-.12*storm
+
+func _base_mood(diver_y: float) -> void:
 	var depth_t := clampf((-diver_y - 3.0) / 13.0, 0.0, 1.0)
 	_sea.set_shader_parameter("depth_t",depth_t)
 	if night:

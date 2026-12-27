@@ -45,16 +45,87 @@ function award(accounts,p,i){
  }
  return true;
 }
-export function createReefEvents(){
- let epoch=null,current=null;
+const {rotation,storm}=rules;
+export const stormLog=p=>Number.isInteger(p?.stormLog)&&p.stormLog>=0&&p.stormLog<=15?p.stormLog:0;
+export function sinking(lane,i,t){
+ const [z,a,b]=storm.lanes[lane],age=t-storm.first-i*storm.gap;
+ return [a+(b-a)*i/2,Math.max(storm.bed,-age*storm.sink[i]),z];
+}
+// One transaction per launch, including helpers who swam away or disconnected.
+function pay(accounts,crew,stars,prize){
+ const changes=[];
+ for(const [username,id] of crew){
+  const profile=accounts.state.profiles[username];
+  if(!profile||profile.id!==id)continue;
+  if((profile.stormLog??0)!==stormLog(profile)||!Number.isSafeInteger(profile.stars+stars))return false;
+  changes.push({profile,stars:profile.stars,stormLog:profile.stormLog});
+ }
+ if(!changes.length)return false;
+ for(const {profile} of changes){
+  profile.stars+=stars;
+  profile.stormLog=stormLog(profile)|(1<<prize);
+ }
+ try{accounts.save();}
+ catch{
+  let saved;
+  try{saved=JSON.parse(readFileSync(accounts.accountFile,'utf8')).profiles;}catch{}
+  if(!changes.every(({profile:p})=>saved?.[p.username]?.stars===p.stars&&saved[p.username].stormLog===p.stormLog)){
+   for(const {profile,...before} of changes)Object.assign(profile,before);
+   return false;
+  }
+ }
+ return true;
+}
+export function createReefEvents(random=Math.random){
+ let epoch=null,current=null,helpers,latest;
+ const pick=a=>a[Math.floor(random()*a.length)];
+ function roll(start,cycle){
+  const id=pick(Object.keys(rotation.duration).filter(id=>id!==current?.id));
+  const next=start+rotation.min+Math.floor(random()*(rotation.max-rotation.min+1));
+  const lane=id==='storm'?Math.floor(random()*storm.lanes.length):0;
+  const loads=id==='storm'?storm.capacity.map(()=>[0,0,0,0,0]):[];
+  current={id,cycle,start,next,lane,loads,crew:0};
+  helpers=loads.map(()=>new Map());
+  latest=new Map();
+ }
  function visit(start,now){
   if(start===null){epoch=null;current=null;return null;}
-  const ev=eventAt(Math.max(0,now-start)/1000);
-  if(start!==epoch||current?.id!==ev.id||current.cycle!==ev.cycle){
-   current={id:ev.id,cycle:ev.cycle,crew:0};
-   epoch=start;
+  if(start!==epoch){epoch=start;roll(0,0);}
+  const elapsed=Math.max(0,now-start)/1000;
+  while(elapsed>=current.next)roll(current.next,current.cycle+1);
+  const {id,cycle}=current,time=elapsed-current.start;
+  if(time>=rotation.duration[id])return {id:'idle',cycle};
+  if(id!=='kestrel')return {id,cycle,time};
+  const ev=eventAt(time);
+  if(time>=ev.duration)ev.phase='return';
+  return {...ev,cycle};
+ }
+ function pump(accounts,p,m,start,now){
+  const ev=visit(start,now),{index:i,side,revision}=m;
+  if(ev?.id!=='storm'||ev.cycle!==m.cycle||!Number.isInteger(i)||i<0||i>=current.loads.length||
+    ![0,1].includes(side)||p.zone!=='reef'||p.seaScooter||!(now-p.updated<=1800)||
+    ev.time<storm.first+i*storm.gap||now-latest.get(p.profile.id)<storm.cooldown)return;
+  const load=current.loads[i],point=sinking(current.lane,i,ev.time),cap=storm.capacity[i];
+  if(load[2]||revision!==load[4]||load[side]>=cap||!(distance(p,point)<=storm.range))return;
+  if(load[side]&&!load[1-side])return;
+  const next=[...load];
+  next[side]++;
+  next[4]++;
+  if(point[1]>storm.bed)next[3]=1;
+  if(next[side]-next[1-side]>1)next[side]-=2;
+  const crew=new Map(helpers[i]);
+  if(next[side]>load[side])crew.set(p.profile.username,p.profile.id);
+  let reward;
+  if(next[0]===cap&&next[1]===cap){
+   const stars=storm.stars[i]+storm.bonus*next[3],prize=pick(storm.loot);
+   if(!pay(accounts,crew,stars,prize))return {failed:true};
+   next[2]=Math.round(ev.time*1000);
+   reward={crew,stars,prize};
   }
-  return ev;
+  helpers[i]=crew;
+  current.loads[i]=next;
+  latest.set(p.profile.id,now);
+  return reward;
  }
  function observe(p,ev){
   if(p.zone!=='reef'||!ev||ev.id!=='kestrel'||p.seaScooter||!inSound(p.x,p.z)){
@@ -98,5 +169,5 @@ export function createReefEvents(){
   p.service=null;
   return true;
  }
- return {visit,observe,act,view:()=>current};
+ return {visit,observe,act,pump,view:()=>current};
 }

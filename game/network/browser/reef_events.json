@@ -1,4 +1,10 @@
 {
+  "rotation":{"min":300,"max":600,"duration":{"kestrel":162,"storm":180}},
+  "storm":{
+    "lanes":[[-17,-22,18],[-29,-38,26],[-27,-6,14],[-29,22,-6]],
+    "first":14,"gap":7,"bed":-16.45,"sink":[0.8,1,1.2],"capacity":[4,5,6],
+    "cooldown":250,"range":4.6,"stars":[6,8,10],"bonus":3,"loot":[0,0,0,1,1,1,2,2,2,3]
+  },
   "schedule": [{"id":"kestrel","duration":142,"arrival":16,"departure":106}],
   "sound":[116,232,-104,-24],
   "depth":-10,

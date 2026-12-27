@@ -120,6 +120,7 @@ func _refresh() -> void:
 	var done: int = _state.done
 	var shots: int = _state.shots
 	var targets := MISSION.pair(done)
+	tank.decorate(_shop._tank.storm_log)
 	tank.fill(done)
 	_shop._tank.fill(done)
 	feed.disabled=done==0

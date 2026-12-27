@@ -44,6 +44,12 @@ func _draw() -> void:
 		var sub: Dictionary=reef.sub.target()
 		if not sub.is_empty(): _draw_cue(sub,false)
 		return
+	if reef.storm.job>=0: return
+	if not reef.sonar.enabled and not cargo.tracking:
+		var drop: Dictionary=reef.storm.target()
+		if not drop.is_empty() and reef.diver.position.distance_to(drop.point)<16:
+			_draw_cue(drop,false)
+			return
 	var cue: Dictionary = cargo.bearing()
 	var ping: Dictionary = cargo.state.get("ping",{})
 	if not ping.is_empty() and ping.id != cargo.state.viewer and not cue.get("postcard",false):

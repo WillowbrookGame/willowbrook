@@ -27,7 +27,6 @@ var _next_hit:=0.
 var _call:=false
 var _touch:=false
 var _gear: MeshInstance3D
-var _departed:=false
 var callers:=0
 var _ride_cycle:=-1
 var _last_visit:=-1
@@ -197,7 +196,6 @@ func board() -> void:
 	if vessel==null or aboard: return
 	aboard=true
 	_ride_cycle=event.cycle
-	_departed=false
 	callers=0
 	reef._reset_input()
 	reef.avatar.hide()
@@ -238,6 +236,7 @@ func frame(camera: Camera3D) -> void:
 	reef.art.update_waterline(reef.diver.position,camera.position)
 
 func _callout() -> String:
+	if event.phase=="return" and event.remaining==0: return "Mission complete"
 	if event.phase=="approach": return "Arriving in %ds"%event.remaining
 	if event.phase=="berth": return "Departs in %ds"%event.remaining
 	return "Returns in %ds"%event.remaining
@@ -289,6 +288,7 @@ func update(dt: float,blocked: bool) -> void:
 	ship=LOG.vessel(event.time)
 	if event.cycle!=_last_visit:
 		_last_visit=event.cycle
+		_call=false
 		taps.clear()
 		crew=0
 	if pending!=-2:
@@ -310,8 +310,7 @@ func update(dt: float,blocked: bool) -> void:
 	if is_instance_valid(_gear): _gear.visible=bool(mask&8)
 	if aboard:
 		reef.diver.position=ship*cabin_at
-		if event.phase=="voyage": _departed=true
-		if event.phase=="berth" and (_departed or event.cycle!=_ride_cycle):
+		if (event.phase=="return" and event.remaining==0) or event.cycle!=_ride_cycle:
 			leave()
 			reef.city._banner("Back in Lantern Sound")
 	if vessel!=null:

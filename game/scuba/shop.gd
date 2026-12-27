@@ -238,6 +238,7 @@ func _refresh_case() -> Dictionary:
 	elif not OS.has_feature("web"): race=REEF_PHOTOS.resolve_profile(get_tree()).snapshot().reef_race
 	_case.display_cups(race.get("cups",0))
 	var logbook:=0
+	var storm:=0
 	var sub:=0
 	var night:=0
 	var deep:=0
@@ -247,6 +248,7 @@ func _refresh_case() -> Dictionary:
 	if account!=null and account.admitted:
 		logbook=account.canyon_log
 		prisms=account.prism_log
+		storm=int(account.get("storm_log")) if account.get("storm_log")!=null else 0
 		sub=int(account.get("sub_log")) if account.get("sub_log")!=null else 0
 		night=int(account.get("night_log")) if account.get("night_log")!=null else 0
 		deep=int(account.get("deep_log")) if account.get("deep_log")!=null else 0
@@ -256,11 +258,14 @@ func _refresh_case() -> Dictionary:
 		var saved:=REEF_PHOTOS.resolve_profile(get_tree()).snapshot() as Dictionary
 		logbook=saved.canyon_log
 		prisms=saved.prism_log
+		storm=saved.storm_log
 		sub=saved.sub_log
 		night=saved.night_log
 		deep=saved.deep_log
 		nursery=saved.nursery_log
 		city=saved.city_log
+	_case.storm_prizes=storm
+	_tank.decorate(storm)
 	_case.sub_prizes=sub
 	_case.night_prizes=night
 	_case.deep_prizes=preload("res://game/scuba/deep_log.gd").prizes(deep)
@@ -282,6 +287,7 @@ func open_prizes() -> void:
 	_gallery = GALLERY.new()
 	_gallery.own_cups=_case.race_cups
 	_gallery.own_canyon=_case.canyon_prizes
+	_gallery.own_storm=_case.storm_prizes
 	_gallery.own_sub=_case.sub_prizes
 	_gallery.own_night=_case.night_prizes
 	_gallery.own_deep=_case.deep_prizes

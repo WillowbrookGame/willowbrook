@@ -20,7 +20,7 @@ assert.equal(eventAt(106).phase,'voyage');
 assert.equal(eventAt(142).cycle,1);
 assert.deepEqual(vessel(0)([0,0,0]),vessel(142)([0,0,0]));
 assert.equal(subLog({subLog:-5}),0);
-const events=createReefEvents(),accounts={save(){}};
+const events=createReefEvents(()=>0),accounts={save(){}};
 const diver={profile:{stars:0},zone:'reef'};
 const pose=(time,point)=>{
  const [x,y,z]=vessel(time%142)(point);
@@ -65,8 +65,13 @@ assert(doJob(116,3));
 assert(!doJob(116,3),'duplicate scan');
 assert.equal(diver.profile.stars,25);
 events.visit(0,143000);
-assert.deepEqual(events.view(),{id:'kestrel',cycle:1,crew:0});
-events.visit(null,144000);
+assert.equal(events.view().crew,7);
+assert.equal(events.visit(0,159000).phase,'return');
+assert.equal(events.visit(0,162000).id,'idle');
+assert.equal(events.visit(0,300000).id,'storm');
+assert.equal(events.visit(0,600000).cycle,2);
+assert.equal(events.view().crew,0);
+events.visit(null,601000);
 assert.equal(events.view(),null);
 
 const {WebSocket}=(await selectRuntime()).webSockets();
@@ -74,7 +79,7 @@ const webRoot=await mkdtemp(join(tmpdir(),'kestrel-game-'));
 await writeFile(join(webRoot,'index.html'),'Research');
 const accountsDir=await mkdtemp(join(tmpdir(),'kestrel-test-'));
 const seeds=['service_a','service_b'].map(username=>({username,password:'disposable visit'}));
-const options={webRoot,accountsDir,port:0};
+const options={reefRandom:()=>0,webRoot,accountsDir,port:0};
 let server=await startLocalServer({...options,seedAccounts:seeds});
 const clients=[];
 async function until(f){

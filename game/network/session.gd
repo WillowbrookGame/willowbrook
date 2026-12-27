@@ -17,7 +17,9 @@ var _races := HEAT.new()
 var race_state := {}
 var _reported_sub:=-1
 var reef_event:={}
-var _host_event:={}
+signal storm_reward(stars: int,prize: int)
+var _rotation:=preload("res://game/scuba/reef_rotation.gd").new()
+var _reported_storm:=-1
 var _reported_night := -1
 var _reported_deep := -1
 var _reported_nursery := -1
@@ -258,7 +260,7 @@ func leave_session(message := "Playing offline") -> void:
 	race_state={}
 	_reef_sample = -1
 	_reef_started = -1
-	_host_event={}
+	_rotation.current={}
 	reef_event={}
 	_entries.clear()
 	_cargo = REEF_CARGO.new()
@@ -402,13 +404,15 @@ func _report_case() -> void:
 	var wins: Array = data.get("coral_prizes",{}).get("wins",[])
 	var cups: int=data.get("reef_race",{}).get("cups",0)
 	var canyon:=preload("res://game/scuba/canyon_log.gd").prizes(data.get("canyon_log",0))
+	var storm:=int(data.get("storm_log",0))
 	var sub:=int(data.get("sub_log",0))
 	var night:=int(data.get("night_log",0))
 	var deep:=preload("res://game/scuba/deep_log.gd").prizes(data.get("deep_log",0))
 	var nursery:=preload("res://game/scuba/nursery_log.gd").prizes(data.get("nursery_log",0))
 	var city:=preload("res://game/scuba/city_log.gd").prizes(data.get("city_log",0))
 	var prisms:=preload("res://game/scuba/prism_path.gd").prizes(data.get("prism_log",0))
-	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups and canyon==_reported_canyon and prisms==_reported_prisms and city==_reported_city and sub==_reported_sub and night==_reported_night and deep==_reported_deep and nursery==_reported_nursery): return
+	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups and canyon==_reported_canyon and prisms==_reported_prisms and city==_reported_city and storm==_reported_storm and sub==_reported_sub and night==_reported_night and deep==_reported_deep and nursery==_reported_nursery): return
+	_reported_storm=storm
 	_reported_sub=sub
 	_reported_night=night
 	_reported_deep=deep
@@ -421,6 +425,7 @@ func _report_case() -> void:
 	if hosting:
 		_entries[1].prismPrizes=prisms
 		_entries[1].cityPrizes=city
+		_entries[1].stormPrizes=storm
 		_entries[1].subPrizes=sub
 		_entries[1].nightPrizes=night
 		_entries[1].deepPrizes=deep
@@ -429,17 +434,18 @@ func _report_case() -> void:
 		_entries[1].raceCups=cups
 		_entries[1].reefWins = _reported_wins
 	else:
-		_report_medals.rpc_id(1, wins, cups,canyon,prisms,city,nursery,deep,night,sub)
+		_report_medals.rpc_id(1, wins, cups,canyon,prisms,city,nursery,deep,night,sub,storm)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _report_medals(wins: Array,cups: int=0,canyon: int=0,prisms: int=0,city: int=0,nursery: int=0,deep: int=0,night: int=0,sub: int=0) -> void:
+func _report_medals(wins: Array,cups: int=0,canyon: int=0,prisms: int=0,city: int=0,nursery: int=0,deep: int=0,night: int=0,sub: int=0,storm: int=0) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not hosting or not _entries.has(id) or wins.size()!=4: return
 	for n in wins:
 		if not n is int or n<0 or n>9007199254740991: return
 	_entries[id].prismPrizes=clampi(prisms,0,15)
 	_entries[id].cityPrizes=clampi(city,0,15)
+	_entries[id].stormPrizes=clampi(storm,0,15)
 	_entries[id].subPrizes=clampi(sub,0,15)
 	_entries[id].nightPrizes=clampi(night,0,15)
 	_entries[id].deepPrizes=clampi(deep,0,15)
@@ -543,6 +549,30 @@ func _try_race(id: int,action: String) -> void:
 	var now:=Time.get_ticks_msec()
 	if row.get("zone")=="reef" and now-row.seen<1500:
 		_races.command(id,action,row.alias,row.position,row.get("appearance",{}).get("seaScooter") in ["ride","boost"],now)
+
+func lift_bag(cycle: int,index: int,side: int,revision: int) -> void:
+	if not admitted or zone!="reef": return
+	if hosting: _try_bag(1,cycle,index,side,revision)
+	else: _request_bag.rpc_id(1,cycle,index,side,revision)
+
+@rpc("any_peer","call_remote","reliable")
+func _request_bag(cycle: int,index: int,side: int,revision: int) -> void:
+	if hosting: _try_bag(multiplayer.get_remote_sender_id(),cycle,index,side,revision)
+
+func _try_bag(id: int,cycle: int,index: int,side: int,revision: int) -> void:
+	var row: Dictionary=_entries.get(id,{})
+	var now:=Time.get_ticks_msec()
+	if _reef_started<0 or row.get("zone")!="reef" or now-row.seen>1800 or row.get("appearance",{}).get("seaScooter") in ["ride","boost"]: return
+	var reward:=_rotation.pump(id,row.position,(now-_reef_started)*.001,cycle,index,side,revision)
+	for peer in reward.get("crew",[]):
+		if peer==1: _bag_award(reward.stars,reward.prize)
+		elif _entries.has(peer): _bag_award.rpc_id(peer,reward.stars,reward.prize)
+
+@rpc("authority","call_remote","reliable")
+func _bag_award(stars: int,prize: int) -> void:
+	if not admitted: return
+	var saved:=_rotation.award(_case_profile,stars,prize)
+	storm_reward.emit(stars if saved else 0,prize)
 
 func cargo_action(action: String, trip: int) -> void:
 	if not admitted or zone != "reef": return
@@ -703,18 +733,16 @@ func _share(now: int) -> void:
 		public_roster.append({"alias":row.alias, "place":place})
 	if not diving:
 		_reef_started=-1
-		_host_event={}
+		_rotation.current={}
 	else:
 		if _reef_started<0: _reef_started=now
 		var events:=preload("res://game/scuba/reef_events.gd")
-		var event:=events.at((now-_reef_started)*.001)
-		if _host_event.get("id")!=event.id or _host_event.get("cycle")!=event.cycle:
-			_host_event={"id":event.id,"cycle":event.cycle,"crew":0}
+		var event:=_rotation.advance((now-_reef_started)*.001)
 		if event.id=="kestrel" and event.phase=="berth":
 			var dock:=events.vessel(event.time).origin
 			for peer: Dictionary in _entries.values():
 				if peer.zone=="reef" and peer.position.distance_to(dock)<=19:
-					_host_event.crew|=int(peer.get("subPrizes",0))&7
+					_rotation.current.crew|=int(peer.get("subPrizes",0))&7
 	for viewer: int in _entries.keys():
 		var visible: Array = []
 		var viewer_zone: String = _entries[viewer].zone
@@ -737,14 +765,15 @@ func _share(now: int) -> void:
 			else:
 				_bank_elevator_update.rpc_id(viewer, _bank_elevator.snapshot(viewer, now))
 		if viewer_zone == "reef":
-			if viewer == 1: _cargo_update(_cargo.view(viewer),now-_reef_started,_races.view(viewer,now),_host_event)
-			else: _cargo_update.rpc_id(viewer, _cargo.view(viewer),now-_reef_started,_races.view(viewer,now),_host_event)
+			if viewer == 1: _cargo_update(_cargo.view(viewer),now-_reef_started,_races.view(viewer,now),_rotation.current)
+			else: _cargo_update.rpc_id(viewer, _cargo.view(viewer),now-_reef_started,_races.view(viewer,now),_rotation.current)
 		var online := public_roster
 		if viewer_zone == "dive_shop":
 			online = public_roster.duplicate(true)
 			var i := 0
 			for id: int in _entries.keys():
 				if id!=viewer:
+					online[i].stormPrizes=_entries[id].get("stormPrizes",0)
 					online[i].subPrizes=_entries[id].get("subPrizes",0)
 					online[i].nightPrizes = _entries[id].get("nightPrizes",0)
 					online[i].deepPrizes = _entries[id].get("deepPrizes",0)

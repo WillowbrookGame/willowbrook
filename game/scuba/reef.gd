@@ -30,6 +30,8 @@ const FIT=preload("res://game/hud_fit.gd")
 const NIGHT:=preload("res://game/scuba/night_dive.gd")
 var night: NIGHT
 var reef_event: Dictionary={}
+var encounters:=preload("res://game/scuba/reef_rotation.gd").new()
+var storm:=preload("res://game/scuba/falling_cargo.gd").new()
 var sub:=preload("res://game/scuba/sub_visit.gd").new()
 var deep:=preload("res://game/scuba/the_deep.gd").new()
 var nursery:=preload("res://game/scuba/manta_nursery.gd").new()
@@ -175,6 +177,7 @@ func _ready() -> void:
 		_bubbles.volume_db = -32.0
 		create_tween().tween_property(_bubbles, "volume_db", -12.0, .54)
 	_presence=get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+	storm.bind(_presence)
 	if is_instance_valid(_presence) and _presence.has_method("bind_zone"):
 		_presence.bind_zone("reef",self,diver,hud)
 		_layout()
@@ -283,6 +286,7 @@ func _build_hud() -> void:
 	nursery.setup(self,_photo_account)
 	deep.setup(self,_photo_account)
 	sub.setup(self,_photo_account)
+	storm.setup(self)
 	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
 	if art.night:
 		night=NIGHT.new()
@@ -386,6 +390,7 @@ func _layout(force_touch := false) -> void:
 	nursery.layout(s,area,touch_ui,row)
 	deep.layout(s,touch_ui,row)
 	sub.layout(s,area,touch_ui,row)
+	storm.meter.fit(s,area,touch_ui)
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
 	rescue.layout(s,area,touch_ui)
@@ -686,7 +691,8 @@ func _route_pad(event: InputEvent) -> void:
 					else: _toggle_sonar()
 				JOY_BUTTON_LEFT_STICK: canyon.use_ability()
 				JOY_BUTTON_B:
-					if city.can_act(): city.act(0)
+					if storm.job>=0: storm.pump(0)
+					elif city.can_act(): city.act(0)
 					elif caverns.can_turn(): caverns.turn(-1)
 					elif not canyon.ride.riding and (not city.inside or cargo.towing): cargo.interact()
 				JOY_BUTTON_RIGHT_SHOULDER: take_photo()
@@ -694,7 +700,8 @@ func _route_pad(event: InputEvent) -> void:
 	match action:
 		"jump": _pad_rise = true
 		"interact":
-			if sub.can_act(): sub.interact()
+			if storm.job>=0: storm.pump(1)
+			elif sub.can_act(): sub.interact()
 			elif deep.can_act(): deep.interact()
 			elif nursery.can_act(): nursery.interact()
 			elif city.can_act(): city.act(1)
@@ -786,7 +793,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			canyon.use_ability()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
-			if sub.can_act():
+			if storm.job>=0:
+				storm.pump(1)
+				get_viewport().set_input_as_handled()
+			elif sub.can_act():
 				sub.interact()
 				get_viewport().set_input_as_handled()
 			elif deep.can_act():
@@ -823,7 +833,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_mouse_look()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_Q or event.keycode==KEY_Q:
-			if city.can_act(): city.act(0)
+			if storm.job>=0: storm.pump(0)
+			elif city.can_act(): city.act(0)
 			elif caverns.can_turn(): caverns.turn(-1)
 			elif not valley.riding and not canyon.ride.riding and (not city.inside or cargo.towing): cargo.interact()
 			get_viewport().set_input_as_handled()
@@ -891,8 +902,14 @@ func _physics_process(delta: float) -> void:
 	deep.update(delta,blocked)
 	nursery.update(delta,blocked)
 	if night!=null: night.update(delta,blocked)
-	reef_event=preload("res://game/scuba/reef_events.gd").at(wildlife.clock)
+	if is_instance_valid(_presence) and _presence.admitted:
+		reef_event=encounters.view(_presence.reef_event,wildlife.clock)
+	elif OS.has_feature("web"):
+		reef_event={"id":"idle"}
+	else:
+		reef_event=encounters.advance(wildlife.clock)
 	sub.update(delta,blocked)
+	storm.update(delta,blocked)
 	if blocked:
 		finder.update(delta,true)
 		return
@@ -935,6 +952,8 @@ func _physics_process(delta: float) -> void:
 		var bloom:=night.status()
 		if not bloom.is_empty(): goal=bloom
 	if sub.inside: goal=sub.status()
+	var salvage:=storm.status()
+	if not salvage.is_empty(): goal=salvage
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
 		_previous_goal = goal

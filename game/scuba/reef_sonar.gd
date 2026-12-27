@@ -44,6 +44,11 @@ func _draw() -> void:
 		elif home.y < from.y-1.5: name += " ↓"
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
 	if reef.sub.inside: return
+	var salvage: Dictionary=reef.storm.target()
+	if not salvage.is_empty():
+		var delta: float=salvage.point.y-from.y
+		var direction:=" ↑" if delta>1.5 else (" ↓" if delta< -1.5 else "")
+		tags.append(_mark(salvage.point,salvage.label+direction,UI.GOLD,area,tags))
 	if reef.sub.event.get("id")=="kestrel" and not reef.valley.race.active() and not reef.city.inside and not reef.deep.inside and reef.caverns.current<0:
 		var contact: Vector3=reef.sub.ship.origin if from.x>105 else reef.sub.GATE
 		var label: String="Signal" if from.x<93 else "Kestrel"

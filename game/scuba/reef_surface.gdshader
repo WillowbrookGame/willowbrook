@@ -7,11 +7,13 @@ uniform vec2 starboard;
 uniform vec2 swimmer;
 uniform float depth_t;
 uniform bool night=false;
+uniform float storm=0.;
 varying vec3 sea;
 
 void vertex() {
 	VERTEX.y += 0.042*sin(1.4*VERTEX.z + 0.75*VERTEX.x + TIME*1.8)
 		+ 0.025*cos(1.1*VERTEX.x - VERTEX.z - TIME*1.4);
+	VERTEX.y += storm*.15*sin(VERTEX.z*1.1+VERTEX.x*.48+TIME*2.2);
 	sea = VERTEX;
 }
 
@@ -40,6 +42,8 @@ void fragment() {
 			ocean+=vec3(.05,.59,.57)*exp(-length(p-swimmer)*.91);
 			ocean+=vec3(.06,.44,.42)*foam;
 		}
+		ocean=mix(ocean,ocean*vec3(.56,.52,.67)+vec3(.015,.025,.045),storm);
+		foam=max(foam,storm*near*smoothstep(1.43,1.95,wave+chop));
 		ALBEDO = mix(ocean,vec3(.91,1.,1.),max(foam,.86*sparkle));
 		float close = 1.0-smoothstep(.45,2.3,length(p-swimmer));
 		float clear = 1.-smoothstep(5.,9.,dist);
@@ -59,6 +63,7 @@ void fragment() {
 				+vec3(.025,.094,.15)*rays+.016*near*(swell+wave)
 				+vec3(.08,.82,.98)*max(.42*sparkle,foam)+vec3(.02,.06,.11)*window;
 		}
+		ALBEDO *= mix(vec3(1.),vec3(.46,.54,.72),storm);
 		ALPHA = (1.-.58*window)*(1.-smoothstep(22.,68.,dist));
 	}
 }

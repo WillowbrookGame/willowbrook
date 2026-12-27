@@ -100,7 +100,7 @@ node game/network/browser/test_reef_canyon.mjs
 
 The eastern passage at X 116, Z −34 connects Current Valley to 9,280 m² of new water. Stay near 5 m depth through the opening. Swim to the side of the submarine facing positive Z at the berth. The vessel uses local +X for the bow and local +Z for the hatch. The bridge is a first-person space inside that same moving vessel. Its console faces the survey arch at X 183. The two moorings and the gate share positions between the artwork and the collision shapes in [Lantern Sound](lantern_sound.gd).
 
-[The shared schedule](../network/browser/reef_events.json) uses seconds since the first diver entered. [Godot](reef_events.gd) and the [account server](../network/browser/reef_events.mjs) evaluate it from the same reef clock. A new slot can supply an ID and duration. Kestrel also uses arrival and departure times. The course rows give time, X, Z and horizontal velocity in X and Z. Check both position and velocity at the loop boundary when moving the arch or the berth. Keep the docking segment stationary during repairs.
+[Kestrel's timetable](../network/browser/reef_events.json) uses seconds since the current encounter started. [Godot](reef_events.gd) and the [account server](../network/browser/reef_events.mjs) wrap the 142-second course once to finish the approach back to the berth. The hatch stays closed to new passengers during the return. The course rows give time, X, Z and horizontal velocity in X and Z. Check both position and velocity at the loop boundary when moving the arch or the berth. Keep the docking segment stationary during repairs.
 
 The crew mask lasts for one visit. Returning contributors bring saved repairs into range at the berth. The server checks station proximity, timing, crew coverage, boarding and the scan window. The four low bits of `subLog` represent the drive, battery, sonar and survey. Stars and the corresponding models are awarded once per account. The crew can enter together while each diver still has a personal shelf. Individual pings at the bridge are optional and cosmetic. The [golden shoal](golden_shoal.gd) streams separately from Kestrel. Its members drift around reef coordinates. Pings raise the three nearest jellies at the berth, and the scan lights the passing groups in a wave.
 
@@ -114,6 +114,21 @@ godot --headless --path . --script res://game/scuba/test_kestrel_clearance.gd
 godot --headless --path . --script res://game/scuba/test_scuba_sub.gd --fixed-fps 60
 node game/network/browser/test_reef_events.mjs
 ```
+
+## Falling cargo and event rotation
+
+[The host](reef_rotation.gd) or [account server](../network/browser/reef_events.mjs) chooses one encounter on first entry. `rotation.duration` gives the active time for each encounter. The next start is sampled between `min` and `max` in seconds from the previous start, excluding the last encounter from the draw. The snapshot carries the start and next start, cycle, lane, load states and crew mask. Joining late, opening the book or leaving the bay keeps the clock running. An empty reef clears it.
+
+The `storm.lanes` rows in [reef_events.json](../network/browser/reef_events.json) hold Z, first X and final X. The middle load lands halfway between. Check every drop from surface to bed for clearance and keep the freighter on the negative Z side. The three loads hit the water at 14, 21 and 28 seconds. Adjust `sink` and `capacity` per load. [The scene](storm_scene.gd) releases the ship and cargo when the diver leaves the area. [The controller](falling_cargo.gd) reconstructs their poses on return.
+
+Each load tracks left and right pressure, launch time in milliseconds, the intercept bonus and a revision. The first stroke on each side attaches the bag. Further strokes fill it. Pumping two levels ahead vents one level from the previous fill. Both bags at capacity launch the load once. The server checks the dive, pose, cooldown, side and revision. It saves the contributors’ awards together. The four low bits of `stormLog` unlock the four [models](storm_art.gd) in the case and aquarium. Each entry in `loot` is equally likely, giving the bell one chance in ten.
+
+```sh
+godot --headless --path . --script res://game/scuba/test_scuba_storm.gd --fixed-fps 60
+node game/network/browser/test_reef_storm.mjs
+```
+
+Run `test_scuba_storm_lan.gd` in two native processes with `-- host <invite-file> <port>` and `-- guest <invite-file> <port>`. Use the same new file path and port for both.
 
 ## Night diving
 

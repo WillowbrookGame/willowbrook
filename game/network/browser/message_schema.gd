@@ -161,6 +161,7 @@ static func _rows(v: Variant, maximum: int, predicate: Callable) -> bool:
 
 static func _alias_row(v: Variant) -> bool:
 	if not v is Dictionary or not _text(v.get("alias"),32) or not _text(v.get("place"),64): return false
+	if v.has("stormPrizes") and not _whole(v.stormPrizes,0,15): return false
 	if v.has("subPrizes") and not _whole(v.subPrizes,0,15): return false
 	if v.has("nightPrizes") and not _whole(v.nightPrizes,0,15): return false
 	if v.has("deepPrizes") and not _whole(v.deepPrizes,0,15): return false
@@ -517,7 +518,30 @@ static func _flight_licenses(value: Variant) -> bool:
 		if record.licensed and record.passed != COURSES[course]: return false
 	return true
 
+static func _event(ev: Variant) -> bool:
+	var table: Dictionary=preload("res://game/network/browser/reef_events.json").data
+	if not ev is Dictionary or ev.size()!=7 or not preload("res://game/scuba/reef_events.gd").known(ev.get("id")): return false
+	for key in ["cycle","start","next"]:
+		if not _whole(ev.get(key),0,9007199254740991): return false
+	var interval: float=ev.next-ev.start
+	if interval<table.rotation.min or interval>table.rotation.max or not _whole(ev.get("crew"),0,7): return false
+	if not ev.get("loads") is Array or not _whole(ev.get("lane"),0,table.storm.lanes.size()-1): return false
+	if ev.id=="kestrel": return ev.loads.is_empty() and ev.lane==0
+	if ev.crew!=0 or ev.loads.size()!=table.storm.capacity.size(): return false
+	for i in ev.loads.size():
+		var row: Variant=ev.loads[i]
+		if not row is Array or row.size()!=5: return false
+		var cap: int=table.storm.capacity[i]
+		if not _whole(row[0],0,cap) or not _whole(row[1],0,cap) or absf(row[0]-row[1])>1: return false
+		if not _whole(row[2],0,table.rotation.duration.storm*1000) or not _whole(row[3],0,1) or not _whole(row[4],0,10000): return false
+		if (row[2]>0)!=(row[0]==cap and row[1]==cap): return false
+	return true
+
 static func _progress(v: Variant) -> bool:
+	if v is Dictionary and (v.has("stormLog") or v.get("action")=="liftBag"):
+		if not _whole(v.get("stormLog"),0,15): return false
+		if v.get("action")=="liftBag" and v.get("ok")==true:
+			if not _whole(v.get("liftStars"),6,13) or not _whole(v.get("prize"),0,3): return false
 	if v is Dictionary and (v.has("subLog") or v.get("action")=="subVisit"):
 		if not _whole(v.get("subLog"),0,15): return false
 	if v is Dictionary and (v.has("nightLog") or v.get("action")=="moonBloom"):
@@ -740,7 +764,7 @@ static func valid(message: Variant) -> bool:
 		"world":
 			if m.has("reefEvent"):
 				var ev: Variant=m.reefEvent
-				if m.get("zone")!="reef" or not ev is Dictionary or ev.size()!=3 or not preload("res://game/scuba/reef_events.gd").known(ev.get("id")) or not _whole(ev.get("cycle"),0,9007199254740991) or not _whole(ev.get("crew"),0,7): return false
+				if m.get("zone")!="reef" or not _event(ev): return false
 			if m.has("reefElapsedMs") and (m.get("zone")!="reef" or not _whole(m.reefElapsedMs,0,9007199254740991)): return false
 			if m.has("reefRace") and (m.get("zone")!="reef" or not _scooter_heat(m.reefRace)): return false
 			if m.has("reefCargo") and (m.get("zone") != "reef" or not _reef_cargo(m.reefCargo)): return false
@@ -788,7 +812,7 @@ static func valid(message: Variant) -> bool:
 					and _whole(choice.get("price"),0,9007199254740991.0) and _whole(choice.get("revision"),0,9007199254740991.0)))
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","subVisit","moonBloom","deepVisit","mantaRescue","turnSeal","turnMirror","canyonVisit","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
+			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","liftBag","subVisit","moonBloom","deepVisit","mantaRescue","turnSeal","turnMirror","canyonVisit","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"voice":

@@ -16,6 +16,18 @@ var _time := 0.0
 var _food := 0.0
 var _flakes: Array[Node3D] = []
 
+var storm_log:=0
+var finds: Dictionary={}
+
+func decorate(mask: int) -> void:
+	storm_log=mask
+	for i in 4:
+		if mask&(1<<i) and not finds.has(i):
+			var piece:=_part(preload("res://game/scuba/storm_art.gd").new().prize(i),Vector3((i-1.5)*.69,.706,.31))
+			piece.scale=Vector3.ONE*.32
+			finds[i]=piece
+		if finds.has(i): finds[i].visible=bool(mask&(1<<i))
+
 func near_front(at: Vector3) -> bool:
 	var p := to_local(at)
 	return absf(p.x)<2.18 and p.z>.5 and p.z<2.22

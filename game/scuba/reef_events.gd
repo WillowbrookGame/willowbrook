@@ -6,9 +6,7 @@ const TITLES:=["Drive Rotor","Power Cell","Echo Dish","Kestrel"]
 const TASKS:=["Tune drive","Fix power","Align sonar","Bridge scan"]
 
 static func known(id: Variant) -> bool:
-	for slot in TABLE.data.schedule:
-		if slot.id==id: return true
-	return false
+	return id is String and TABLE.data.rotation.duration.has(id)
 
 static func at(seconds: float,slots: Array=TABLE.data.schedule) -> Dictionary:
 	var period:=0.0
