@@ -36,12 +36,18 @@ func _draw() -> void:
 				nearest = item.node
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE*factor)
 	var tags: Array[Rect2] = []
+	if reef.sub.aboard: return
 	if not reef.boarding.in_reach():
 		var home := home_target(from)
 		var name := "Boat" if home.is_equal_approx(reef.boarding.ladder.global_position) else "Exit"
 		if home.y > from.y+1.5: name += " ↑"
 		elif home.y < from.y-1.5: name += " ↓"
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
+	if reef.sub.inside: return
+	if reef.sub.event.get("id")=="kestrel" and not reef.valley.race.active() and not reef.city.inside and not reef.deep.inside and reef.caverns.current<0:
+		var contact: Vector3=reef.sub.ship.origin if from.x>105 else reef.sub.GATE
+		var label: String="Signal" if from.x<93 else "Kestrel"
+		tags.append(_mark(contact,label,UI.GOLD,area,tags))
 	var guiding_to_deep:=false
 	if reef.night!=null and not reef.valley.race.active():
 		var i: int=reef.night.nearest(from)
@@ -101,6 +107,7 @@ func _deep_entrance(from: Vector3) -> Vector3:
 	return Vector3(66,-7,-70) if from.z> -78 and from.x<58 else Vector3(68,-8,-116)
 
 func home_target(from: Vector3) -> Vector3:
+	if reef.sub.inside: return reef.sub.GATE
 	if reef.caverns.current>=0: return reef.caverns.home(from)
 	if reef.deep.inside: return Vector3(65,-6,-103)
 	if reef.nursery.inside: return Vector3(-84,-5,-147)

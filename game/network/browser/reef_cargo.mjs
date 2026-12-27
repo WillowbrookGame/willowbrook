@@ -1,3 +1,4 @@
+import {inSound} from './reef_events.mjs';
 import {inDeep,reefMinimum} from './reef_deep.mjs';
 import {readFileSync} from 'node:fs';
 
@@ -112,7 +113,7 @@ export function createReefCargo() {
   if(action==='ping' && now>=pingUntil){
    const valley=p.x>=58&&p.x<=116&&p.z>=-108&&p.z<=24;
    const west=p.x>=-116&&p.x<=0&&p.z>=-234&&p.z<=-78;
-   if((!valley&&!west&&!inDeep(p.x,p.z)&&(Math.abs(p.x)>58||p.z< -78||p.z>72))||p.y<reefMinimum(p.x,p.z)||p.y>1)return;
+   if((!valley&&!west&&!inSound(p.x,p.z)&&!inDeep(p.x,p.z)&&(Math.abs(p.x)>58||p.z< -78||p.z>72))||p.y<reefMinimum(p.x,p.z)||p.y>1)return;
    ping={id:p.profile.id,x:p.x,y:p.y,z:p.z};
    pingUntil=now+1000*rules.pingSeconds;
    return;

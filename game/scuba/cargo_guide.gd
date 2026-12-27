@@ -39,6 +39,11 @@ func _draw_bloom(reef: Node3D) -> void:
 func _draw() -> void:
 	var reef: Node3D = cargo.reef
 	if reef.is_book_open() or reef._network_modal or reef._changing: return
+	if reef.sub.aboard: return
+	if reef.sub.inside and not cargo.towing:
+		var sub: Dictionary=reef.sub.target()
+		if not sub.is_empty(): _draw_cue(sub,false)
+		return
 	var cue: Dictionary = cargo.bearing()
 	var ping: Dictionary = cargo.state.get("ping",{})
 	if not ping.is_empty() and ping.id != cargo.state.viewer and not cue.get("postcard",false):

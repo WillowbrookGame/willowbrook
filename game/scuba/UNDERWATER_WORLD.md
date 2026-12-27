@@ -1,4 +1,4 @@
-# Willowbrook Scuba · One ocean, eight regions
+# Willowbrook Scuba · One connected ocean
 
 The Dive Shop offers a boat ride, equipment and an optional lead. Once in the water a family can split up, discover things, help a friend and come back together. Keep the same diver, camera and multiplayer room from the Shallows to the deepest cave. No oxygen timer, mandatory party or restart for missing a catch.
 
@@ -16,6 +16,7 @@ The Dive Shop offers a boat ride, equipment and an optional lead. Once in the wa
 | Phase 5 · Sunken City | Northwest wing now spans X −116 to 0, Z −182 to −78 | 37,120 m² · +26% over Crystal Caverns | 30 m |
 | Manta Nursery | West wing continues to Z −234 | 43,152 m² | 30 m |
 | Phase 5 · The Deep | X 0 to +116, Z −216 to −108 | 55,680 m² · +29% over the nursery | 60 m |
+| Phase 6 · Lantern Sound | X +116 to +232, Z −104 to −24 | 64,960 m² · +16.7% over The Deep | 60 m |
 | Outer ocean target (main reef) | X ±116, Z −182 to +26 | 232 × 208 m · 16× | 60 m |
 
 Turtle Inlet adds a 58 × 46 m shelf behind the boat. Anyone can visit the kelp beds, swim through the two arches or watch the jellyfish and shark without starting a rescue. Coral Kingdom fills the western half with a second 58 × 46 m shelf. The new 2,668 m² adds about 18% to the area available after Turtle Inlet. Enter from the shallows or cross between the two regions at Z +42.
@@ -110,7 +111,11 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 - **[Night Dive](REEF_EDITING.md#night-diving) is playable** — Choose **Night dive** at the Dive Master. Friends who choose **Day dive** can still swim with you. Follow glowing plankton and coral, look for the cyan exit lights and find the boat by its gold ladder lights. Both boat rides follow your choice.
 - **Wake the moon jellies** — Swim around Moonbell in Sunbeam Shallows, Rose Veil in Coral Kingdom, Sunburst in Shipwreck Bay and Starfall in The Deep. Go in any order. Use Sonar to find the next jelly. Stay near its depth and follow the light ring in either direction. Backtracking unwinds the circle.
 - **Night rewards** — Each first bloom pays 5 Stars and adds an animated jelly to the Dive Shop case. The full set adds 10 Stars for a total of 30 and unlocks Moonbell as a companion on night dives. The account server saves each bloom. Other divers can visit the Night shelf.
-- **Next** — Rotate shared encounters including a submarine visit, falling cargo and stolen equipment.
+- **[Lantern Sound and Kestrel](REEF_EDITING.md#lantern-sound-and-kestrel) are playable** — Follow **Signal** on Sonar through Current Valley. Cross the eastern rim at around 5 m depth. Watch for the research submarine's lights and drop to 10 m. The sub takes 16 seconds to approach, stays for 90 seconds and heads out for a 36-second survey. The next approach follows immediately. Day and night divers share the visit.
+- **Repair and board** — Dismount. Swim close to the drive rotor, power cell or echo dish on the marked side. Press E, controller X or **Lock signal** each time the white line enters gold. A miss costs one hit. Each first repair earns a model and 5, 7 or 8 Stars. Cover all three alone or divide them among the crew. Each diver who contributed can board at the round hatch. Completed repairs carry over.
+- **Research voyage** — Walk forward to the bridge. While moored, time three optional sonar pings to call the shoal. Once underway, use **Scan** as Kestrel passes the golden jellies along the reef. The first scan earns 20 Stars, a model of Kestrel and a wearable survey pack. The four discoveries total 40 Stars. Inspect the Kestrel shelf or visit a friend's display in the Dive Shop.
+- **Return** — Walk aft to leave through the hatch, or ride through the illuminated arch and back to the berth. Kestrel disembarks its passengers on arrival. Use Sonar to find the way back through Current Valley to the boat.
+- **Next** — Add falling cargo and stolen equipment to the shared event rotation.
 - Add optional home aquariums using the shop collection. Owners decorate and visitors observe. Repeat trips unlock cosmetic variations while movement stays equally capable for everyone.
 - Test old saves, visiting permissions, five consecutive loops, sign-out, controller loss and backgrounding. Target sustained 30 fps on the weakest supported tablet. Record hardware and actual frame times before treating this as achieved.
 

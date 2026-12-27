@@ -328,6 +328,7 @@ func _on_web_message(m: Dictionary) -> void:
 			if zone == "reef" and m.get("zone") == zone:
 				race_state = m.get("reefRace",{})
 				cargo_state = m.get("reefCargo", {})
+				reef_event=m.get("reefEvent",{})
 				_sync_reef_clock(int(m.get("reefElapsedMs",-1)))
 			if zone=="balloon_climb" and m.get("zone")==zone and m.has("climbRace") and is_instance_valid(_bound) and _bound.has_method("sync_race"):
 				_bound.sync_race(m.climbRace)

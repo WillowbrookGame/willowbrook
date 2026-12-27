@@ -96,6 +96,25 @@ godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_ca
 node game/network/browser/test_reef_canyon.mjs
 ```
 
+## Lantern Sound and Kestrel
+
+The eastern passage at X 116, Z −34 connects Current Valley to 9,280 m² of new water. Stay near 5 m depth through the opening. Swim to the side of the submarine facing positive Z at the berth. The vessel uses local +X for the bow and local +Z for the hatch. The bridge is a first-person space inside that same moving vessel. Its console faces the survey arch at X 183. The two moorings and the gate share positions between the artwork and the collision shapes in [Lantern Sound](lantern_sound.gd).
+
+[The shared schedule](../network/browser/reef_events.json) uses seconds since the first diver entered. [Godot](reef_events.gd) and the [account server](../network/browser/reef_events.mjs) evaluate it from the same reef clock. A new slot can supply an ID and duration. Kestrel also uses arrival and departure times. The course rows give time, X, Z and horizontal velocity in X and Z. Check both position and velocity at the loop boundary when moving the arch or the berth. Keep the docking segment stationary during repairs.
+
+The crew mask lasts for one visit. Returning contributors bring saved repairs into range at the berth. The server checks station proximity, timing, crew coverage, boarding and the scan window. The four low bits of `subLog` represent the drive, battery, sonar and survey. Stars and the corresponding models are awarded once per account. The crew can enter together while each diver still has a personal shelf. Individual pings at the bridge are optional and cosmetic. The [golden shoal](golden_shoal.gd) streams separately from Kestrel. Its members drift around reef coordinates. Pings raise the three nearest jellies at the berth, and the scan lights the passing groups in a wave.
+
+Two browser peers split the repairs and both boarded. A separate exported-game run across three Chrome profiles and two account server restarts restored the survey pack and all 40 Stars. At the berth, Chrome on the TB361FU tablet displayed 1,509 frames in 30.6 seconds, averaging 49.2 fps. The median interval was 22.22 ms, the 95th percentile was 33.29 ms and the slowest was 100 ms. This sample covers the berth only.
+
+The [visit controller](sub_visit.gd) stays alive when the ship leaves streaming range. Static terrain, coral, the moving hull and the bridge use separate meshes. After editing [the ship](kestrel_art.gd) or [the basin](lantern_sound.gd), run the bake script and keep the six resulting resources in `reef_kit`. Run the clearance test after baking or changing the course. It samples the moving legs at 60 Hz with padded hull sections against the baked scenery and the full horizontal drift of each jelly. Check the passage, arch clearance, hatch reach, joystick and camera inside the cabin, a return trip, and a late join during a shared repair.
+
+```sh
+godot --headless --path . --script res://game/scuba/bake_sound.gd
+godot --headless --path . --script res://game/scuba/test_kestrel_clearance.gd
+godot --headless --path . --script res://game/scuba/test_scuba_sub.gd --fixed-fps 60
+node game/network/browser/test_reef_events.mjs
+```
+
 ## Night diving
 
 Choose **Night dive** at the Dive Master. The departure passes a one-trip flag to the reef. Lighting, plankton and jelly schools belong to that trip. Day and night divers share the same reef room, collision, wildlife clock and return boat. Use the gold ladder lights and cyan exit markers to check visibility from below.

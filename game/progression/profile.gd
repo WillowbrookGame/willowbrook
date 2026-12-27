@@ -71,7 +71,7 @@ func _load_valid_profile(path: String) -> Dictionary:
 
 func _defaults() -> Dictionary:
 	return {
-		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "reef_survey":{"done":0,"shots":-1}, "reef_race":preload("res://game/scuba/race_records.gd").EMPTY.duplicate(), "night_log":0, "deep_log":0, "nursery_log":0, "city_log":0, "prism_log":0, "canyon_log":0, "turtle_step":0, "coral_rescues":0, "coral_prizes":{"wins":[0,0,0,0],"bag":0}, "fishing_migrated":false, "employed":"", "memberships":[],
+		"woods_paddles":0, "bug_book":{}, "stars":0, "fish":[], "fish_discovered":[], "reef_photos":[], "reef_survey":{"done":0,"shots":-1}, "reef_race":preload("res://game/scuba/race_records.gd").EMPTY.duplicate(), "sub_log":0, "night_log":0, "deep_log":0, "nursery_log":0, "city_log":0, "prism_log":0, "canyon_log":0, "turtle_step":0, "coral_rescues":0, "coral_prizes":{"wins":[0,0,0,0],"bag":0}, "fishing_migrated":false, "employed":"", "memberships":[],
 		"classes":{}, "home":{}, "loan":{}, "pet":{}, "furniture":[], "furniture_stock":{},
 		"deliveries":[], "portfolio":{}, "job":{"stage":"none","deliveries":0},
 		"work":{}, "work_completed":{}, "cafe_recipes":{}, "starter":{"completed":{},"rewarded":{},"run":{}}, "backpack":BACKPACK.default_state()
@@ -90,6 +90,7 @@ func _valid(value: Dictionary) -> bool:
 	for won in prizes.wins:
 		if not won is int or won<0 or won>MAX_STARS: return false
 	if not value.coral_rescues is int or value.coral_rescues<0 or value.coral_rescues>15: return false
+	if not value.get("sub_log") is int or value.sub_log<0 or value.sub_log>15 or value.sub_log==8: return false
 	if not value.get("night_log") is int or value.night_log<0 or value.night_log>15: return false
 	if not value.get("deep_log") is int or value.deep_log<0 or value.deep_log>8: return false
 	if not preload("res://game/scuba/nursery_log.gd").valid(value.get("nursery_log")): return false

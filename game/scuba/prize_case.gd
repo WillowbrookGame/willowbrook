@@ -19,13 +19,15 @@ const RUINS:=preload("res://game/scuba/city_log.gd")
 const NURSERY:=preload("res://game/scuba/nursery_log.gd")
 const DEEP:=preload("res://game/scuba/deep_log.gd")
 const NIGHT:=preload("res://game/scuba/night_log.gd")
+const SUB:=preload("res://game/scuba/reef_events.gd")
+var sub_prizes:=0
 var night_prizes:=0
 var deep_prizes:=0
 var nursery_prizes:=0
 var city_prizes:=0
-enum Shelf { CORAL, RACING, CANYON, CAVERNS, CITY, NURSERY, DEEP, NIGHT }
-const HEADERS:=["C O R A L   K I N G D O M","C U R R E N T   V A L L E Y","S H A R K   C A N Y O N","C R Y S T A L   C A V E R N S","S U N K E N   C I T Y","M A N T A   N U R S E R Y","T H E   D E E P","N I G H T   D I V E"]
-const TITLES:=[REWARDS.TITLES,RECORDS.TITLES,CANYON.TITLES,PRISMS.TITLES,RUINS.TITLES,NURSERY.TITLES,DEEP.TITLES,NIGHT.TITLES]
+enum Shelf { CORAL, RACING, CANYON, CAVERNS, CITY, NURSERY, DEEP, NIGHT, SUB }
+const HEADERS:=["C O R A L   K I N G D O M","C U R R E N T   V A L L E Y","S H A R K   C A N Y O N","C R Y S T A L   C A V E R N S","S U N K E N   C I T Y","M A N T A   N U R S E R Y","T H E   D E E P","N I G H T   D I V E","L A N T E R N   S O U N D"]
+const TITLES:=[REWARDS.TITLES,RECORDS.TITLES,CANYON.TITLES,PRISMS.TITLES,RUINS.TITLES,NURSERY.TITLES,DEEP.TITLES,NIGHT.TITLES,SUB.TITLES]
 var prism_prizes:=0
 var _page:=Shelf.CORAL
 var race_cups := 0
@@ -108,6 +110,23 @@ func _moon(i: int) -> MeshInstance3D:
 	bell.scale=Vector3.ONE*.207
 	return base
 
+func _sub(i: int) -> MeshInstance3D:
+	var base:=MeshInstance3D.new()
+	base.mesh=CAVE_ART.new().stand(i)
+	var kit:=preload("res://game/scuba/kestrel.gd")
+	var piece:=MeshInstance3D.new()
+	base.add_child(piece)
+	piece.position.y=.55
+	if i==3:
+		piece.mesh=load(kit.KIT+"hull.res")
+		piece.scale=Vector3.ONE*.026
+		piece.rotation=Vector3(.18,-.36,.18)
+		kit.add_mesh(piece,load(kit.KIT+"screw.res"),Vector3.LEFT*14.2)
+	else:
+		piece.mesh=kit.ART.new().instrument(i,true)
+		piece.scale=Vector3.ONE*.326
+	return base
+
 func _deep(i: int) -> MeshInstance3D:
 	var base:=MeshInstance3D.new()
 	base.mesh=CAVE_ART.new().stand(i)
@@ -182,6 +201,7 @@ func fill(counts: Array, bag := 0, page:=Shelf.CORAL) -> void:
 		if canyon: plate.text="Found" if tier else CANYON.TASKS[i]
 		if canyon and i==0 and tier: plate.text="Golden fins" if canyon_prizes==15 else "Friend"
 		if page==Shelf.RACING: plate.text="Earned" if tier else RECORDS.TASKS[i]
+		if page==Shelf.SUB: plate.text="Earned" if tier else SUB.TASKS[i]
 		if page==Shelf.NIGHT: plate.text="Earned" if tier else NIGHT.TASKS[i]
 		if page==Shelf.DEEP: plate.text="Earned" if tier else DEEP.TASKS[i]
 		if page==Shelf.NURSERY: plate.text="Earned" if tier else NURSERY.TASKS[i]
@@ -197,6 +217,7 @@ func fill(counts: Array, bag := 0, page:=Shelf.CORAL) -> void:
 		if page!=Shelf.CORAL:
 			var cup: MeshInstance3D
 			match page:
+				Shelf.SUB: cup=_sub(i)
 				Shelf.NIGHT: cup=_moon(i)
 				Shelf.DEEP: cup=_deep(i)
 				Shelf.NURSERY: cup=_nursery(i)

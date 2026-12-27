@@ -29,6 +29,8 @@ const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
 const NIGHT:=preload("res://game/scuba/night_dive.gd")
 var night: NIGHT
+var reef_event: Dictionary={}
+var sub:=preload("res://game/scuba/sub_visit.gd").new()
 var deep:=preload("res://game/scuba/the_deep.gd").new()
 var nursery:=preload("res://game/scuba/manta_nursery.gd").new()
 var city:=preload("res://game/scuba/sunken_city.gd").new()
@@ -280,6 +282,7 @@ func _build_hud() -> void:
 	city.setup(self,_photo_account)
 	nursery.setup(self,_photo_account)
 	deep.setup(self,_photo_account)
+	sub.setup(self,_photo_account)
 	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
 	if art.night:
 		night=NIGHT.new()
@@ -382,6 +385,7 @@ func _layout(force_touch := false) -> void:
 	city.layout(s,area,touch_ui,row)
 	nursery.layout(s,area,touch_ui,row)
 	deep.layout(s,touch_ui,row)
+	sub.layout(s,area,touch_ui,row)
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
 	rescue.layout(s,area,touch_ui)
@@ -413,6 +417,10 @@ func _layout(force_touch := false) -> void:
 		else: hint.text="B / X   Outer / Inner     LS   Swim     RS   Look" if _pad_hint else "Q / E   Outer / Inner     WASD   Swim     Space/Shift   Up/down     C   Look"
 	if nursery.riding:
 		hint.text="LS  Fly / bank    RS  Look    A/RT  Rise / dive    X  Swim" if _pad_hint else "W/S   Glide     A/D   Bank     Space / Shift   Rise / dive     E   Swim"
+	if sub.aboard:
+		hint.text="LS  Walk     RS  Look     X  Use" if _pad_hint else "WASD   Walk     Right-click / C   Look     E   Use"
+	rise.visible=not sub.aboard
+	sink.visible=not sub.aboard
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label_style(hint, 14, s)
 	hint.visible = not touch_ui and (not slim or area.y >= 480)
@@ -686,7 +694,8 @@ func _route_pad(event: InputEvent) -> void:
 	match action:
 		"jump": _pad_rise = true
 		"interact":
-			if deep.can_act(): deep.interact()
+			if sub.can_act(): sub.interact()
+			elif deep.can_act(): deep.interact()
 			elif nursery.can_act(): nursery.interact()
 			elif city.can_act(): city.act(1)
 			elif caverns.can_turn(): caverns.turn(1)
@@ -696,7 +705,7 @@ func _route_pad(event: InputEvent) -> void:
 			elif cargo.encounter.nearby(): cargo.encounter.distract()
 			elif rescue.can_act(): rescue.interact()
 			elif kingdom.can_act(): kingdom.interact()
-			elif not deep.inside and caverns.current<0 and not city.inside and not canyon._inside and not rescue.near_rescue() and not kingdom.nearby() and not (cargo.towing and cargo.local.stage==2): return_to_shop()
+			elif not sub.inside and not deep.inside and caverns.current<0 and not city.inside and not canyon._inside and not rescue.near_rescue() and not kingdom.nearby() and not (cargo.towing and cargo.local.stage==2): return_to_shop()
 
 
 func _input(event: InputEvent) -> void:
@@ -741,8 +750,8 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.pressed:
 			if valley.boost.visible and valley.boost.get_global_rect().has_point(event.position):_vertical_touches[event.index]=2
-			elif rise.get_global_rect().has_point(event.position):_vertical_touches[event.index]=1
-			elif sink.get_global_rect().has_point(event.position):_vertical_touches[event.index]=-1
+			elif rise.visible and rise.get_global_rect().has_point(event.position):_vertical_touches[event.index]=1
+			elif sink.visible and sink.get_global_rect().has_point(event.position):_vertical_touches[event.index]=-1
 			if _vertical_touches.has(event.index):
 				get_viewport().set_input_as_handled()
 				return
@@ -777,7 +786,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			canyon.use_ability()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
-			if deep.can_act():
+			if sub.can_act():
+				sub.interact()
+				get_viewport().set_input_as_handled()
+			elif deep.can_act():
 				deep.interact()
 				get_viewport().set_input_as_handled()
 			elif nursery.can_act():
@@ -879,6 +891,8 @@ func _physics_process(delta: float) -> void:
 	deep.update(delta,blocked)
 	nursery.update(delta,blocked)
 	if night!=null: night.update(delta,blocked)
+	reef_event=preload("res://game/scuba/reef_events.gd").at(wildlife.clock)
+	sub.update(delta,blocked)
 	if blocked:
 		finder.update(delta,true)
 		return
@@ -904,6 +918,7 @@ func _physics_process(delta: float) -> void:
 		if _banner_time<=0.0 and treasure_banner!=null:
 			treasure_banner.hide()
 	var heading := "%s   ·   %d m" % [art.landmark(diver.position),roundi(-diver.position.y)]
+	if sub.aboard: heading="Kestrel   ·   Bridge"
 	if diver.position.y>0: heading="Above the waves   ·   %d m"%roundi(diver.position.y)
 	if depth.text != heading:
 		depth.text = heading
@@ -919,6 +934,7 @@ func _physics_process(delta: float) -> void:
 	if night!=null:
 		var bloom:=night.status()
 		if not bloom.is_empty(): goal=bloom
+	if sub.inside: goal=sub.status()
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
 		_previous_goal = goal
@@ -967,6 +983,9 @@ func _on_treasure_found(title: String, found: int, total: int) -> void:
 	treasure_banner.show()
 
 func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
+	if sub.aboard:
+		sub.walk(axis,dt)
+		return
 	var local:=Vector3(axis.x,0,axis.y)
 	var target := (Basis(Vector3.UP,_yaw)*local + Vector3.UP*vertical*.72).limit_length()*SPEED
 	# Help with depth only while steering through the highlighted hoop.
@@ -1040,6 +1059,9 @@ func _trim_depth(target: Vector3, hoop: Node3D) -> Vector3:
 
 
 func _update_camera(dt: float) -> void:
+	if sub.aboard:
+		sub.frame(camera)
+		return
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
 	if rescue.is_inside_tree(): rescue.frame_target(dt,_yaw)

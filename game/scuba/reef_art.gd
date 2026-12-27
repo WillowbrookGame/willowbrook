@@ -170,6 +170,7 @@ func floor_at(at: Vector3) -> float:
 	return -6.4 - clampf(8.0-at.z,0.0,22.0)*.5 - clampf(-30.0-at.z,0.0,30.0)*.42
 
 func landmark(at: Vector3) -> String:
+	if preload("res://game/scuba/reef_events.gd").inside(at): return "Lantern Sound"
 	if DEEP.inside(at): return "The Deep"
 	if at.z< -177 and at.x<=0: return "Manta Nursery"
 	if at.x< -58 or at.z< -154 or (at.x< -47 and at.z< -81): return "Sunken City"

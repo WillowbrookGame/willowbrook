@@ -9,6 +9,25 @@ This is an independent, long-term game design for a living underwater city. The 
 - **The city adventure** — Start a separate development branch from the integrated Scuba build for future districts. Carry forward existing divers, controls, account saves and the shared ocean. Give the city its own story, scientific instruments, progression, playtests and release milestones.
 - **For every release** — Keep the current ocean playable with older account data. Make future doors scenery until their destinations exist. Ship the server and compatible client together. Test a new diver, a returning player and friends at different stages. Keep a route home at every stage.
 
+## Kestrel crew missions
+
+**Later build · Optional Scuba expansion.** Phase 6 can ship with the existing [Kestrel visit](REEF_EDITING.md#lantern-sound-and-kestrel). Crew missions can ship independently of the city districts.
+
+Give friends a shared bridge where they can see each other walking, taking stations and operating the instruments. A sonar ping should show the same contact on everyone's display.
+
+| Station | Job during a survey |
+| --- | --- |
+| Captain | Steer the submarine and hold it steady for a scan. |
+| Navigator | Plot a course around the reef and mark the next safe turn. |
+| Sonar operator | Find the shoal, share its bearing and time the scan. |
+| Engineer | Balance power between propulsion and sonar as the crew approaches the shoal. |
+
+For example, the sonar operator finds a moving shoal beyond the arch. The navigator marks an intercept, the captain slows alongside it and the engineer diverts power to complete the scan. Show the discovery to the whole crew.
+
+- Let players swap stations and cover vacant roles so solo divers and smaller groups can finish. Keep the existing repair and survey rewards available.
+- Award each contributor a team bonus for a successful mission. Save it once per player and mission on the account server, including across reconnects.
+- Test late boarding, a crew member disconnecting mid-scan, station handoffs and the ride home with divers on different devices.
+
 ## The player's journey
 
 The first dive is about curiosity and movement. Rescues teach observation, then the caverns and nursery teach experiments and prediction. The mature city can sustain a full adventure of its own. It should reward keeping a notebook, comparing evidence and revisiting a machine with a better model of how it works.

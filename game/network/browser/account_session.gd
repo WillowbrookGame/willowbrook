@@ -82,6 +82,8 @@ var air_mail_courses := 0
 var reef_race := {}
 var coral_rescues := 0
 var coral_prizes: Dictionary = {}
+var sub_log:=0
+signal sub_reply(ok: bool)
 var night_log := 0
 var deep_log := 0
 var nursery_log := 0
@@ -436,6 +438,7 @@ func _web_leave(message: String) -> void:
 	reef_race = {}
 	coral_prizes = {}
 	coral_rescues = 0
+	sub_log=0
 	night_log = 0
 	deep_log = 0
 	nursery_log = 0
@@ -684,6 +687,7 @@ func _on_web_message(message: Dictionary) -> void:
 			reef_race = {}
 			coral_prizes = {}
 			coral_rescues = 0
+			sub_log=0
 			night_log = 0
 			deep_log = 0
 			nursery_log = 0
@@ -869,6 +873,7 @@ func _on_web_message(message: Dictionary) -> void:
 				city_hall_result.emit(str(message.get("operation","")),bool(message.get("ok",false)),str(message.get("text","")))
 			if message.get("action") == "coralRescue":
 				coral_reply.emit(message.ok)
+			if message.get("action")=="subVisit": sub_reply.emit(message.ok)
 			if message.get("action") == "moonBloom": bloom_reply.emit(message.ok)
 			if message.get("action") == "deepVisit": deep_reply.emit(message.ok)
 			if message.get("action") == "mantaRescue": manta_reply.emit(message.ok)
@@ -1324,6 +1329,11 @@ func save_coral_rescue(site: int, round_id: int, pickup: bool) -> bool:
 	_send_pose()
 	return _send_packet({"type":"progress","action":"coralRescue","site":site,"round":round_id,"pickup":pickup})
 
+func visit_sub(previous: int,station: int,cycle: int,taps: Array) -> bool:
+	if not admitted or zone!="reef" or previous!=sub_log: return false
+	_send_pose()
+	return _send_packet({"type":"progress","action":"subVisit","previous":previous,"cycle":cycle,"station":station,"taps":taps})
+
 func light_bloom(previous: int,site: int) -> bool:
 	if not admitted or zone!="reef" or previous!=night_log: return false
 	_send_pose()
@@ -1407,6 +1417,7 @@ func _update_progress(data: Dictionary) -> void:
 		var raw: Dictionary = data.coralPrizes
 		coral_prizes = {"wins":raw.wins.map(func(n): return int(n)),"bag":int(raw.bag),"spots":raw.spots.map(func(n): return int(n))}
 	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
+	if data.has("subLog"): sub_log=int(data.subLog)
 	if data.has("nightLog"): night_log=int(data.nightLog)
 	if data.has("deepLog"): deep_log=int(data.deepLog)
 	if data.has("nurseryLog"): nursery_log=int(data.nurseryLog)
