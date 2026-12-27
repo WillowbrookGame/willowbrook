@@ -96,6 +96,22 @@ godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_ca
 node game/network/browser/test_reef_canyon.mjs
 ```
 
+## The Deep
+
+The trench connects the east side of the ruins to the far side of Shark Canyon. It adds 12,528 m² at X 0 to +116 and Z −216 to −108. Follow Sonar past the canyon above the sharks or cross the shelf near (0, −10, −164). The west air bell is at (22, −21, −161). Rise into its underside, rest for half a second and dive to the first amber ring. Release Down to catch the current. Steer toward the arrows and stay between them through the mint rim. The second current bends sharply at 38 m. The east air bell is at (92, −23, −149).
+
+Swim the whole route or mount an unlocked guardian with E, controller X or **Ride manta**. Dismount at the den around (95, −53, −173). **Meet Inky**, **Show again** and **Check fan** use the same action. Spot the luminous dots before the ink spreads. Each correct match saves a checkpoint. A decoy repeats the clue without spending Stars. The last fan brings back the jellyfish and unlocks the animated Inky model.
+
+[Route data](../network/browser/reef_deep.json) is shared by [the controller](the_deep.gd) and [the account server](../network/browser/reef_deep.mjs). Checkpoints 1 and 4 mark air bells, 2 and 3 mark complete currents, 5 starts the encounter and 6–8 record fan choices. Browser rewards come from the server, which checks the diver's pose and tracks the base, middle and crest of each ride. A reconnect preserves completed stages. The visitor sees only four prize flags. Retain the same slope in [deep_log.gd](deep_log.gd) and the server so deeper poses and pings are valid only inside the basin.
+
+The seabed, flowers, two shelters and active animals stream separately. Regenerate the baked meshes after changing geometry or current coordinates. The route test covers both crossings, current loss, decoys, touch controls, reloading and the shop shelf.
+
+```sh
+godot --headless --path . --script res://game/scuba/reef_kit/bake_deep.gd
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_deep.gd
+node game/network/browser/test_reef_deep.mjs
+```
+
 ## Manta Nursery
 
 This optional chapter connects behind the temple. It adds 6,032 m² at X −116 to 0, Z −234 to −182 for a total of 43,152 m². Light the Heart Beacon, swim through the gap between columns near X −86.4 at a depth of 22 m and meet Ripple beneath the first arch. E, controller X and the large action button work throughout the rescue. Swim to the next shelter before calling. The chart shows departure times that let Ripple pass each vent safely. At the third crossing, compare what the two sluices change. A miss returns Ripple to the last safe arch.

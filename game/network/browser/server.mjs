@@ -66,6 +66,7 @@ import {createRapids} from './rapids.mjs';
 import {createRally} from './snowbell.mjs';
 import {createClimbRace} from './balloon_climb.mjs';
 import {coralRescues,coralPrizes,finishCoralRescue,observeCoral} from './reef_kingdom.mjs';
+import {deepLog,deepPrizes,visitDeep,trackThermal,reefMinimum} from './reef_deep.mjs';
 import {nurseryLog,nurseryPrizes,visitNursery,canRideManta} from './reef_nursery.mjs';
 import {cityLog,cityPrizes,turnSeal} from './reef_city.mjs';
 import {prismLog,turnMirror} from './reef_prisms.mjs';
@@ -129,7 +130,7 @@ function cleanPose(m,homes=null){
   if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>40||m.z<0||m.z>48||m.y<0||m.y>(m.dive==='fall'?901:120)||Math.abs(m.yaw)>Math.PI*2)return null;
   return {zone:'town',x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:true,grounded:false,rest:'',dive:m.dive,glide:null,skate:null};
  }
- if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:m.zone==='reef'?-30:-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
+ if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:m.zone==='reef'?reefMinimum(m.x,m.z):-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
  // Match the Godot flight presence contract; never forward glide in other zones.
  const glide=(skyhill||m.zone==='town'&&m.grounded===false)&&Array.isArray(m.glide)&&m.glide.length===2&&m.glide.every(Number.isFinite)&&Math.abs(m.glide[0])<=.7&&Math.abs(m.glide[1])<=1.6?m.glide:null;
  // Skyhill pilots can use the extra turnaround airspace, including cloud drift.
@@ -196,7 +197,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
  const classes=accounts?createPreviewClasses(accounts,{...worldStore,workReward:(job,classes)=>job==="park"?parkReward(classes):worldStore.workReward(job,classes)}):null;
  const yards=accounts?createPreviewYards({store:accounts,rules:await load('public/yard-upgrades.js')}):null;
- const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),flightGear:flightGear.snapshot(p.profile),flightLicenses:flightGear.licenses(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),reefSurvey:surveySnapshot(p.profile),reefRace:raceRecord(p.profile),canyonLog:canyonLog(p.profile),prismLog:prismLog(p.profile),cityLog:cityLog(p.profile),nurseryLog:nurseryLog(p.profile),turtleStep:turtleStep(p.profile),coralRescues:coralRescues(p.profile),coralPrizes:coralPrizes(p),airMail:p.profile.airMail??0,activitySaves:activitySnapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
+ const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),flightGear:flightGear.snapshot(p.profile),flightLicenses:flightGear.licenses(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),reefSurvey:surveySnapshot(p.profile),reefRace:raceRecord(p.profile),canyonLog:canyonLog(p.profile),prismLog:prismLog(p.profile),cityLog:cityLog(p.profile),nurseryLog:nurseryLog(p.profile),deepLog:deepLog(p.profile),turtleStep:turtleStep(p.profile),coralRescues:coralRescues(p.profile),coralPrizes:coralPrizes(p),airMail:p.profile.airMail??0,activitySaves:activitySnapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
@@ -387,7 +388,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
    let presence=hideSeek?.enrolled(q)?baselinePresence.map((p,i)=>({...p,place:hideSeek.presencePlace(q,all[i],p.place)})):baselinePresence;
    // Visitors see trophy unlocks only at the Dive Shop. Times and balances stay private.
    if(accounts&&q.zone==='dive_shop')presence=presence.map((row,i)=>all[i]===q?row:
-    {...row,reefWins:all[i].profile.coralWins??[0,0,0,0],raceCups:raceRecord(all[i].profile)?.cups??0,canyonPrizes:canyonPrizes(all[i].profile),cityPrizes:cityPrizes(all[i].profile),nurseryPrizes:nurseryPrizes(all[i].profile),prismPrizes:[0,1,3,15][prismLog(all[i].profile)>>9]});
+    {...row,reefWins:all[i].profile.coralWins??[0,0,0,0],raceCups:raceRecord(all[i].profile)?.cups??0,canyonPrizes:canyonPrizes(all[i].profile),cityPrizes:cityPrizes(all[i].profile),nurseryPrizes:nurseryPrizes(all[i].profile),deepPrizes:deepPrizes(all[i].profile),prismPrizes:[0,1,3,15][prismLog(all[i].profile)>>9]});
    const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(publicPlayer);
    const homeScene=homeVisits&&q.zone==='private'?homeVisits.snapshot(q,now):null;
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
@@ -736,6 +737,11 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
      send(ws,{type:'progress',action:'coralRescue',ok,...progress(p,now)});
      return;
     }
+    if(m.action==='deepVisit'){
+     const ok=visitDeep(accounts,p,m,now);
+     send(ws,{type:'progress',action:'deepVisit',ok,...progress(p,now)});
+     return;
+    }
     if(m.action==='mantaRescue'){
      const ok=visitNursery(accounts,p,m,now);
      send(ws,{type:'progress',action:'mantaRescue',ok,...progress(p,now)});
@@ -910,6 +916,7 @@ export async function startLocalServer({source,port=24862,origins=[],webRoot=nul
     balloonStars?.observe(p,pose,now);
     if(accounts)observeCoral(p,pose);
     Object.assign(p,pose,{updated:now,interiorBusiness:pose.zone==='arcade'?'arcade':null});
+    if(accounts&&(p.zone==='reef'||p.updraft))trackThermal(p);
     if(accounts)observeCanyon(p,now);
     reefRace.observe(p,now);
     if(accounts)chat.update(p);return;

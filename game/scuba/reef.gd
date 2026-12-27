@@ -27,6 +27,7 @@ const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
+var deep:=preload("res://game/scuba/the_deep.gd").new()
 var nursery:=preload("res://game/scuba/manta_nursery.gd").new()
 var city:=preload("res://game/scuba/sunken_city.gd").new()
 var caverns:=preload("res://game/scuba/crystal_caverns.gd").new()
@@ -269,6 +270,7 @@ func _build_hud() -> void:
 	caverns.setup(self,_photo_account)
 	city.setup(self,_photo_account)
 	nursery.setup(self,_photo_account)
+	deep.setup(self,_photo_account)
 	art.stream.update(diver.position,true)
 	if OS.has_feature("web"): _prime_water_effects()
 	photo_book=PHOTO_BOOK.new()
@@ -278,7 +280,7 @@ func _build_hud() -> void:
 	_layout()
 
 func _prime_water_effects() -> void:
-	# Draw the two specialized materials once while the dive is opening.
+	# Draw the specialized materials once while the dive is opening.
 	# A tiny offscreen viewport keeps WebGL's first shader compile out of
 	# the swim through the tunnel. This does not load any distant models.
 	var view:=SubViewport.new()
@@ -290,14 +292,16 @@ func _prime_water_effects() -> void:
 	lens.position=Vector3(0,-9,-16)
 	lens.rotation.y=-PI*.55
 	lens.far=72
-	for i in 2:
+	var effects:=[preload("res://game/scuba/prism_light.gdshader"),preload("res://game/scuba/canyon_garden.gdshader"),
+		preload("res://game/scuba/deep_water.gdshader"),preload("res://game/scuba/octopus.gdshader")]
+	for i in effects.size():
 		var probe:=MeshInstance3D.new()
 		var m:=ShaderMaterial.new()
-		m.shader=preload("res://game/scuba/prism_light.gdshader") if i==0 else preload("res://game/scuba/canyon_garden.gdshader")
+		m.shader=effects[i]
 		probe.mesh=QuadMesh.new()
 		probe.material_override=m
 		probe.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		probe.position=Vector3(i-.5,0,-1.6)
+		probe.position=Vector3(i%2-.5,.45 if i<2 else -.45,-1.6)
 		probe.layers=1<<18
 		lens.add_child(probe)
 	await RenderingServer.frame_post_draw
@@ -365,6 +369,7 @@ func _layout(force_touch := false) -> void:
 	caverns.layout(s,area,touch_ui,row)
 	city.layout(s,area,touch_ui,row)
 	nursery.layout(s,area,touch_ui,row)
+	deep.layout(s,touch_ui,row)
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
 	rescue.layout(s,area,touch_ui)
@@ -669,7 +674,8 @@ func _route_pad(event: InputEvent) -> void:
 	match action:
 		"jump": _pad_rise = true
 		"interact":
-			if nursery.can_act(): nursery.interact()
+			if deep.can_act(): deep.interact()
+			elif nursery.can_act(): nursery.interact()
 			elif city.can_act(): city.act(1)
 			elif caverns.can_turn(): caverns.turn(1)
 			elif canyon.can_act(): canyon.interact()
@@ -678,7 +684,7 @@ func _route_pad(event: InputEvent) -> void:
 			elif cargo.encounter.nearby(): cargo.encounter.distract()
 			elif rescue.can_act(): rescue.interact()
 			elif kingdom.can_act(): kingdom.interact()
-			elif caverns.current<0 and not city.inside and not canyon._inside and not rescue.near_rescue() and not kingdom.nearby() and not (cargo.towing and cargo.local.stage==2): return_to_shop()
+			elif not deep.inside and caverns.current<0 and not city.inside and not canyon._inside and not rescue.near_rescue() and not kingdom.nearby() and not (cargo.towing and cargo.local.stage==2): return_to_shop()
 
 
 func _input(event: InputEvent) -> void:
@@ -759,7 +765,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			canyon.use_ability()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
-			if nursery.can_act():
+			if deep.can_act():
+				deep.interact()
+				get_viewport().set_input_as_handled()
+			elif nursery.can_act():
 				nursery.interact()
 				get_viewport().set_input_as_handled()
 			elif city.can_act():
@@ -855,6 +864,7 @@ func _physics_process(delta: float) -> void:
 	canyon.update(delta,blocked)
 	caverns.update(delta,blocked)
 	city.update(delta,blocked)
+	deep.update(delta,blocked)
 	nursery.update(delta,blocked)
 	if blocked:
 		finder.update(delta,true)
@@ -892,6 +902,7 @@ func _physics_process(delta: float) -> void:
 	if caverns.current>=0 and (valley.riding or canyon.ride.riding): goal="Dismount to turn the mirrors"
 	if city.inside and not cargo.towing: goal=city.status()
 	if nursery.inside or nursery.riding: goal=nursery.status()
+	if deep.inside: goal=deep.status()
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
 		_previous_goal = goal
@@ -972,6 +983,7 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	if canyon.patrol.push.length_squared()>.05: target=canyon.patrol.push
 	target.y+=lift
 	target+=valley.flow(before)
+	if deep.inside: target=deep.flow(before,target,vertical)
 	var accel := 18.0 if target.length_squared()>.03 else 26.0
 	diver.velocity=diver.velocity.move_toward(target,(49.0 if nursery.riding or valley.riding or canyon.ride.riding or canyon.patrol.push.length_squared()>.05 else accel)*dt)
 	diver.move_and_slide()
@@ -1084,6 +1096,7 @@ func _update_camera(dt: float) -> void:
 
 	if canyon.ride.riding: canyon.ride.frame(camera)
 	nursery.frame(camera)
+	if deep.inside: deep.frame(camera)
 
 func return_to_shop() -> void:
 	if not swim_controls_active():return

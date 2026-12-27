@@ -59,7 +59,7 @@ func update(dt: float,blocked: bool,_riding: bool) -> bool:
 			var d:=Vector3.RIGHT.rotated(Vector3.UP,i*2.4+phase)*(1.8*phase+.32)
 			plume.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*(.13+.19*phase)),d+Vector3.UP*5*phase))
 	hidden=_cover(at)
-	danger=at.x>76 and at.z< -60 and at.y< -11.75
+	danger=at.x>76 and at.z< -60 and at.z>=-108 and at.y< -11.75
 	noisy=speed>6.1 or (reef.valley.riding and speed>1)
 	var exposed:=danger and not hidden and not blocked and grace<=0 and lure<=0
 	var bumped:=false

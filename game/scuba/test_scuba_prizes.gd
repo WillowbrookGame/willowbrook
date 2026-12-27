@@ -58,6 +58,7 @@ func run() -> void:
 	data.coral_rescues = 15 if not lan or args[0]=="host" else 10
 	if lan:
 		data.city_log=35 if args[0]=="host" else 262144
+		data.deep_log=0 if args[0]=="host" else 4
 		data.nursery_log=0 if args[0]=="host" else 8
 	check(profile.commit(data),"Seed display profile")
 	change_scene_to_file("res://game/room.tscn")
@@ -106,7 +107,7 @@ func check_gallery(panel: Control,cabinet: Node3D,profile: RefCounted) -> void:
 	check(panel._menu.visible and panel._list.get_child(0) is Label,"Explain empty offline list")
 	await snap("offline")
 	session.admitted = true
-	session._receive_local([], [{"alias":"Maya","place":"At the reef","reefWins":[1,0,0,1],"raceCups":9,"canyonPrizes":5,"prismPrizes":3,"cityPrizes":6,"nurseryPrizes":7},{"alias":"Finn","place":"Indoors","reefWins":[0,0,0,0]}])
+	session._receive_local([], [{"alias":"Maya","place":"At the reef","reefWins":[1,0,0,1],"raceCups":9,"canyonPrizes":5,"prismPrizes":3,"cityPrizes":6,"nurseryPrizes":7,"deepPrizes":3},{"alias":"Finn","place":"Indoors","reefWins":[0,0,0,0]}])
 	await wait_frames(4)
 	check(panel._list.get_child_count()==2,"Connected divers appear")
 	await snap("menu")
@@ -124,6 +125,8 @@ func check_gallery(panel: Control,cabinet: Node3D,profile: RefCounted) -> void:
 	check(panel.wins==[0,1,1,0] and panel._case.items.count(null)==2,"Visitor city prizes")
 	click(panel._switch)
 	check(panel.wins==[1,1,1,0] and panel._case.items.count(null)==1,"Visitor nursery prizes")
+	click(panel._switch)
+	check(panel.wins==[1,1,0,0] and panel._case.items.count(null)==2,"Visitor Deep prizes")
 	click(panel._switch)
 	await snap("other")
 	tap_pad(JOY_BUTTON_B)
@@ -173,6 +176,8 @@ func network(args: PackedStringArray,panel: Control,profile: RefCounted) -> void
 	check(panel.wins==([1,1,1,1] if host else [1,0,0,0]),"Other diver's city seals and guardian")
 	panel._switch.pressed.emit()
 	check(panel.wins==([1,1,1,1] if host else [0,0,0,0]),"Remote nursery shelf")
+	panel._switch.pressed.emit()
+	check(panel.wins==([1,1,1,0] if host else [0,0,0,0]),"Remote Deep shelf")
 	panel._switch.pressed.emit()
 	if host:
 		check(await until(func(): return panel.wins==[1,1,0,1]),"Updated case arrives")

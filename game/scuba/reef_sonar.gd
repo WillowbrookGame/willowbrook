@@ -42,6 +42,15 @@ func _draw() -> void:
 		if home.y > from.y+1.5: name += " ↑"
 		elif home.y < from.y-1.5: name += " ↓"
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
+	if reef.deep.inside:
+		for i in 2:
+			var pocket: Vector3=reef.deep.LOG.pocket(i)
+			tags.append(_mark(pocket,("West" if i==0 else "East")+" air",UI.FOAM,area,tags))
+		return
+	if reef.caverns.current<0 and not reef.valley.race.active():
+		var path:=Vector3(66,-7,-70) if from.z> -78 and from.x<58 else Vector3(68,-8,-116)
+		if reef.city.inside or from.x<0 and from.z< -78: path=Vector3(16,-10,-164)
+		tags.append(_mark(path,"The Deep",Color("#dfaaff"),area,tags))
 	if reef.caverns.current>=0 or reef.city.inside: return
 	if not reef.valley.race.active() and not reef.canyon._inside:
 		tags.append(_mark(reef.caverns.entrance(from),"Mirrors",Color("#f7b2ff"),area,tags))
@@ -78,6 +87,7 @@ func _draw() -> void:
 
 func home_target(from: Vector3) -> Vector3:
 	if reef.caverns.current>=0: return reef.caverns.home(from)
+	if reef.deep.inside: return Vector3(65,-6,-103)
 	if reef.nursery.inside: return Vector3(-84,-5,-147)
 	if reef.city.inside: return reef.city.home(from)
 	# In the tunnel, follow the postcard route out under the shelf before

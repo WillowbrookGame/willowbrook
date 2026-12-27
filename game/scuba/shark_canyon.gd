@@ -271,7 +271,7 @@ func update(dt: float,blocked: bool) -> void:
 		_refresh()
 	if ride.riding and (step!=7 or reef.cargo.towing): ride.drop()
 	var at: Vector3=reef.diver.position
-	_inside=at.x>=58 and at.z<=-52
+	_inside=at.x>=58 and at.z<=-52 and at.z>=-108
 	var close_view:=0.0
 	if _inside and not reef.valley.riding:
 		close_view=1-smoothstep(3,13,at.distance_to(LOG.point(step))) if step<4 else .65

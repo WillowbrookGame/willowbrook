@@ -59,6 +59,12 @@ func _layout_and_schema() -> void:
 	pose.erase("seaScooter")
 	pose.y=-31
 	_check(SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Below seabed rejected")
+	pose.x=60
+	pose.z=-174
+	pose.y=-59
+	_check(not SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Inside The Deep")
+	pose.y=-61
+	_check(SCHEMA.parse(JSON.stringify(packet).to_utf8_buffer()).is_empty(),"Below The Deep rejected")
 	packet.zone="town"
 	pose.zone="town"
 	pose.y=-15.0
@@ -143,6 +149,7 @@ func _lan(args: PackedStringArray) -> void:
 			var ghost: Dictionary=session._ghosts.values()[0]
 			return ghost.node.position.z< -181 and ghost.model.has_node("Manta") and ghost.model.get_node("Manta").visible
 		),"Host sees a guest mounted beyond the temple")
+		_check(await _until(func(): return _remote_at(-55)),"Host sees guest inside The Deep")
 		_check(await _until(func(): return _remote_moving(),7.0),"Vertical-only guest swim animates; last rows %s" % str(session.rows))
 		_check(await _until(func(): return reef.rescue.inlet.shielded(Vector3(24,-3,42),reef.diver.position)),"A second diver can shield Pebble from upstream")
 		_check(await _until(func(): return reef.rescue.inlet.lure==0),"Friend activates the distraction in Shark Pass")
@@ -183,6 +190,8 @@ func _lan(args: PackedStringArray) -> void:
 		await create_timer(.3).timeout
 		reef.nursery.interact()
 		_check(reef.nursery.riding,"Guest rides guardian")
+		await create_timer(.93).timeout
+		reef.diver.position=Vector3(64,-55,-173)
 		await create_timer(.93).timeout
 		reef.nursery.interact()
 		reef.diver.position=Vector3(23,-13,-21)

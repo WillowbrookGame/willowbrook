@@ -15,6 +15,7 @@ const REEF_CARGO = preload("res://game/scuba/cargo_round.gd")
 const HEAT = preload("res://game/scuba/scooter_heat.gd")
 var _races := HEAT.new()
 var race_state := {}
+var _reported_deep := -1
 var _reported_nursery := -1
 var _reported_city := -1
 var _reported_prisms := -1
@@ -394,10 +395,12 @@ func _report_case() -> void:
 	var wins: Array = data.get("coral_prizes",{}).get("wins",[])
 	var cups: int=data.get("reef_race",{}).get("cups",0)
 	var canyon:=preload("res://game/scuba/canyon_log.gd").prizes(data.get("canyon_log",0))
+	var deep:=preload("res://game/scuba/deep_log.gd").prizes(data.get("deep_log",0))
 	var nursery:=preload("res://game/scuba/nursery_log.gd").prizes(data.get("nursery_log",0))
 	var city:=preload("res://game/scuba/city_log.gd").prizes(data.get("city_log",0))
 	var prisms:=preload("res://game/scuba/prism_path.gd").prizes(data.get("prism_log",0))
-	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups and canyon==_reported_canyon and prisms==_reported_prisms and city==_reported_city and nursery==_reported_nursery): return
+	if wins.size()!=4 or (wins==_reported_wins and cups==_reported_cups and canyon==_reported_canyon and prisms==_reported_prisms and city==_reported_city and deep==_reported_deep and nursery==_reported_nursery): return
+	_reported_deep=deep
 	_reported_nursery=nursery
 	_reported_city=city
 	_reported_prisms=prisms
@@ -407,22 +410,24 @@ func _report_case() -> void:
 	if hosting:
 		_entries[1].prismPrizes=prisms
 		_entries[1].cityPrizes=city
+		_entries[1].deepPrizes=deep
 		_entries[1].nurseryPrizes=nursery
 		_entries[1].canyonPrizes=canyon
 		_entries[1].raceCups=cups
 		_entries[1].reefWins = _reported_wins
 	else:
-		_report_medals.rpc_id(1, wins, cups,canyon,prisms,city,nursery)
+		_report_medals.rpc_id(1, wins, cups,canyon,prisms,city,nursery,deep)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _report_medals(wins: Array,cups: int=0,canyon: int=0,prisms: int=0,city: int=0,nursery: int=0) -> void:
+func _report_medals(wins: Array,cups: int=0,canyon: int=0,prisms: int=0,city: int=0,nursery: int=0,deep: int=0) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not hosting or not _entries.has(id) or wins.size()!=4: return
 	for n in wins:
 		if not n is int or n<0 or n>9007199254740991: return
 	_entries[id].prismPrizes=clampi(prisms,0,15)
 	_entries[id].cityPrizes=clampi(city,0,15)
+	_entries[id].deepPrizes=clampi(deep,0,15)
 	_entries[id].nurseryPrizes=clampi(nursery,0,15)
 	_entries[id].canyonPrizes=clampi(canyon,0,15)
 	_entries[id].raceCups=clampi(cups,0,15)
@@ -449,7 +454,7 @@ func _town_glide_pose(pos: Vector3, yaw: float, appearance: Dictionary) -> void:
 func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: bool, grounded: bool, details: Dictionary = {}) -> void:
 	if not _entries.has(id) or (not candidate.is_empty() and not _network_zone(candidate)) or not pos.is_finite() or not is_finite(yaw):
 		return
-	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (-30.0 if candidate == "reef" else -10.0)
+	var min_y := SKYHILL.MIN_Y if candidate == SKYHILL.ZONE else (preload("res://game/scuba/deep_log.gd").minimum(pos) if candidate == "reef" else -10.0)
 	var max_y := SKYHILL.MAX_Y if candidate in ["town", SKYHILL.ZONE] else 25.0
 	if details.has("dive"):
 		if candidate!="town" or grounded or details.dive not in ["fall","chute"]: return
@@ -712,6 +717,7 @@ func _share(now: int) -> void:
 			var i := 0
 			for id: int in _entries.keys():
 				if id!=viewer:
+					online[i].deepPrizes = _entries[id].get("deepPrizes",0)
 					online[i].nurseryPrizes = _entries[id].get("nurseryPrizes",0)
 					online[i].cityPrizes = _entries[id].get("cityPrizes",0)
 					online[i].prismPrizes = _entries[id].get("prismPrizes",0)

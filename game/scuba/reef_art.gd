@@ -1,4 +1,5 @@
 extends Node3D
+const DEEP:=preload("res://game/scuba/deep_log.gd")
 const WATER = preload("res://game/scuba/sunlit_water.gdshader")
 const SAND = preload("res://game/scuba/sand_light.gdshader")
 const SURFACE := preload("res://game/scuba/reef_surface.gdshader")
@@ -128,8 +129,9 @@ func update_depth_mood(diver_y: float) -> void:
 	var depth_t := clampf((-diver_y - 3.0) / 13.0, 0.0, 1.0)
 	_sea.set_shader_parameter("depth_t",depth_t)
 	if _env != null:
-		_env.background_color = SHALLOW_BG.lerp(DEEP_BG, depth_t)
-		_env.fog_light_color = SHALLOW_FOG.lerp(DEEP_FOG, depth_t)
+		var trench:=smoothstep(28,52,-diver_y)
+		_env.background_color = SHALLOW_BG.lerp(DEEP_BG, depth_t).lerp(Color("#090d32"),trench)
+		_env.fog_light_color = SHALLOW_FOG.lerp(DEEP_FOG, depth_t).lerp(Color("#142454"),trench)
 		_sky.set_shader_parameter("horizon", _env.background_color)
 		_sky.set_shader_parameter("surface", Color("#8dfff4").lerp(Color("#097eb4"), depth_t))
 		_env.ambient_light_energy = lerpf(0.78, 0.54, depth_t)
@@ -141,9 +143,12 @@ func update_depth_mood(diver_y: float) -> void:
 		_sun.light_energy = .87 if _above else lerpf(1.22, 0.72, depth_t)
 
 func floor_at(at: Vector3) -> float:
+	# The camera may swing outside the diver's bounds at the far wall.
+	if at.x>0 and at.z<=-108: return DEEP.bed(at)
 	return -6.4 - clampf(8.0-at.z,0.0,22.0)*.5 - clampf(-30.0-at.z,0.0,30.0)*.42
 
 func landmark(at: Vector3) -> String:
+	if DEEP.inside(at): return "The Deep"
 	if at.z< -177 and at.x<=0: return "Manta Nursery"
 	if at.x< -58 or at.z< -154 or (at.x< -47 and at.z< -81): return "Sunken City"
 	if at.x<=0 and at.z< -78: return "Crystal Caverns"

@@ -121,7 +121,7 @@ func _can_mount() -> bool:
 	if step<4 or reef.city.mask!=15 or not _free() or _celebrate>0: return false
 	if reef.rescue.working or reef.kingdom.busy() or reef.caverns.current>=0 or reef.canyon._inside: return false
 	if reef.city.can_act() or reef.valley.can_act() or reef.boarding.in_reach(): return false
-	return inside or reef.city.inside
+	return inside or reef.city.inside or (reef.deep.inside and not reef.deep.can_act())
 
 func can_act() -> bool:
 	return riding or _close_command()>=0 or _can_mount()

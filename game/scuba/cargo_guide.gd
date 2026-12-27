@@ -23,6 +23,10 @@ func _draw() -> void:
 	var ping: Dictionary = cargo.state.get("ping",{})
 	if not ping.is_empty() and ping.id != cargo.state.viewer and not cue.get("postcard",false):
 		_draw_cue({"label":"Friend", "point":Vector3(ping.x,ping.y,ping.z)},true)
+	if reef.deep.inside and not cargo.towing:
+		var deep: Dictionary=reef.deep.bearing()
+		if not deep.is_empty(): _draw_cue(deep,false)
+		return
 	var nursery: Dictionary=reef.nursery.bearing()
 	if not nursery.is_empty():
 		_draw_cue(nursery,false)
@@ -87,7 +91,7 @@ func _draw_cue(cue: Dictionary, friend: bool) -> void:
 				point.y = 202
 		elif area.x < 760 and not cargo.state.get("ping",{}).is_empty():
 			point.y = maxf(point.y,250)
-		for control: Control in [reef.nursery.panel,reef.nursery.action,reef.city.panel,reef.city.outer,reef.city.inner,reef.caverns.panel,reef.caverns.left,reef.caverns.right,reef.canyon.meter,reef.canyon.ability,reef.canyon.action,cargo.encounter.meter,cargo.encounter.button,reef.rescue.meter,reef.rescue.button,reef.kingdom.meter,reef.kingdom.button]:
+		for control: Control in [reef.deep.action,reef.nursery.panel,reef.nursery.action,reef.city.panel,reef.city.outer,reef.city.inner,reef.caverns.panel,reef.caverns.left,reef.caverns.right,reef.canyon.meter,reef.canyon.ability,reef.canyon.action,cargo.encounter.meter,cargo.encounter.button,reef.rescue.meter,reef.rescue.button,reef.kingdom.meter,reef.kingdom.button]:
 			if not control.visible: continue
 			var obstacle := Rect2(control.position/s,control.size/s).grow_individual(99,22,99,22)
 			if obstacle.has_point(point):

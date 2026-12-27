@@ -220,7 +220,7 @@ func update(dt: float,blocked: bool) -> void:
 	if account!=null and not pending and record!=_read(): _sync(false)
 	var p: Vector3=reef.diver.position
 	var was_inside:=inside
-	inside=p.x< -58 or p.z< -154 or (p.z< -81 and p.x< -47 and reef.caverns.current<0)
+	inside=p.x< -58 or (p.x<=0 and p.z< -154) or (p.z< -81 and p.x< -47 and reef.caverns.current<0)
 	selected=-1
 	if inside:
 		for i in 4:
