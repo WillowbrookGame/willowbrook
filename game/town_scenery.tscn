@@ -33,7 +33,7 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/street_lantern.gltf" id="23_0k1j1"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/lily_large.glb" id="24_vgk4m"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/stone_smallA.glb" id="25_uym70"]
-[ext_resource type="Texture2D" path="res://game/town_assets/beach-snapshot-backdrop/beach-from-town.png" id="26_4cd82"]
+[ext_resource type="StandardMaterial3D" path="res://game/town_assets/ferry-waterfront/town_beach.res" id="26_4cd82"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/pot_large.glb" id="29_5vsnu"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_redA.glb" id="30_nkoxv"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_purpleA.glb" id="31_gd12d"]
@@ -737,23 +737,6 @@ shader = SubResource("Shader_bgfrv")
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_t0dig"]
 size = Vector2(500, 272)
-
-[sub_resource type="Shader" id="Shader_oicgj"]
-code = "shader_type spatial;
-render_mode unshaded,cull_disabled,shadows_disabled;
-uniform sampler2D snapshot : source_color, filter_linear_mipmap;
-void fragment() {
-	vec4 image = texture(snapshot,vec2(UV.x,0.80-((1.0-UV.y)*0.42)));
-	float edges = smoothstep(0.0,0.12,UV.x)*(1.0-smoothstep(0.88,1.0,UV.x));
-	float top_bottom = smoothstep(0.0,0.12,UV.y)*(1.0-smoothstep(0.72,1.0,UV.y));
-	ALBEDO = mix(image.rgb,vec3(0.44,0.62,0.67),0.18);
-	ALPHA = image.a*edges*top_bottom;
-}"
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_ctuvr"]
-render_priority = 0
-shader = SubResource("Shader_oicgj")
-shader_parameter/snapshot = ExtResource("26_4cd82")
 
 [sub_resource type="QuadMesh" id="QuadMesh_25pwf"]
 size = Vector2(145, 25)
@@ -2919,7 +2902,7 @@ mesh = SubResource("PlaneMesh_t0dig")
 
 [node name="DistantBeachSnapshot" type="MeshInstance3D" parent="Waterfront"]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -5, 7, 132)
-material_override = SubResource("ShaderMaterial_ctuvr")
+material_override = ExtResource("26_4cd82")
 cast_shadow = 0
 mesh = SubResource("QuadMesh_25pwf")
 
