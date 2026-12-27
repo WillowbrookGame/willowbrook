@@ -68,6 +68,19 @@ godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_ca
 node game/network/browser/test_reef_canyon.mjs
 ```
 
+## Crystal Caverns
+
+The original cargo passage opens into Sunstone Hall at (−21, −25, −76). The new northwest shelf ends at Z −154. To regenerate only the ridge opening with Blender 5.3, use `blender --background --python game/scuba/reef_kit/build_reef.py -- --cavern-mouth-only` from the project root. This updates the bay mesh. Reimport it before testing. [cavern_art.gd](cavern_art.gd) builds the extension. Keep the arches aligned with the door positions and the final vent clear at (−29, −23, −152).
+
+[reef_prisms.json](../network/browser/reef_prisms.json) supplies the Godot client and account server with the same rooms. Centers and doors use world X and Z. Other coordinates are offsets from the room center. Beams have eight headings starting at +X and turning toward +Z in 45° steps. Mirror angles advance by 22.5° per turn. Keep the start angles stable for saved games. The lit angles reconstruct completed halls.
+
+[prism_path.gd](prism_path.gd) and [reef_prisms.mjs](../network/browser/reef_prisms.mjs) trace each turn. The low nine bits of the save hold three 3-bit turn counts, with the number of completed rooms above them. The server checks the previous state and proximity, then saves the turn and any newly earned Stars together. Only the prize flags are shared with visitors to the Dive Shop. Run both checks after changing a room.
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_prisms.gd
+node game/network/browser/test_reef_prisms.mjs
+```
+
 ## Return boat
 
 Move or rotate `Activities/ReturnBoat` as one fixture. Keep its origin at sea level (Y = 0). The launch, striped buoy and ladder sway together. The solid steps and boarding marker stay fixed. Keep the approach from the first ring clear. The boat uses the same launch as the outward crossing. Rebuild its ladder, buoy and the low beds around the waterline with `blender -b -P game/scuba/reef_kit/build_reef.py -- --boat-only`.

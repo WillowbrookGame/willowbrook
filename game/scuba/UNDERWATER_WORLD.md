@@ -12,6 +12,7 @@ The Dive Shop offers a boat ride, equipment and an optional lead. Once in the wa
 | Phase 3 · Coral Kingdom | X ±58, Z −78 to +72 | 116 × 150 m · 17,400 m² | 30 m |
 | Phase 4 · Current Valley | Phase 3 plus X +58 to +116, Z −52 to +24 | 21,808 m² · +25% over Phase 3 | 30 m |
 | Phase 4 · Shark Canyon | Current Valley plus X +58 to +116, Z −108 to −52 | 25,056 m² · +15% over Current Valley | 30 m |
+| Phase 5 · Crystal Caverns | Shark Canyon plus X −58 to 0, Z −154 to −78 | 29,464 m² · +17.6% over Phase 4 | 30 m |
 | Outer ocean target (main reef) | X ±116, Z −182 to +26 | 232 × 208 m · 16× | 60 m |
 
 Turtle Inlet adds a 58 × 46 m shelf behind the boat. Anyone can visit the kelp beds, swim through the two arches or watch the jellyfish and shark without starting a rescue. Coral Kingdom fills the western half with a second 58 × 46 m shelf. The new 2,668 m² adds about 18% to the area available after Turtle Inlet. Enter from the shallows or cross between the two regions at Z +42.
@@ -86,7 +87,11 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 
 ## 5 · Connect the outer loop
 
-- Extend Crystal Caverns with lamp reflections, mirror puzzles, safe air pockets and an exit toward the City. In The Deep, ride a ray through a thermal and follow an octopus through ink.
+- **Crystal Caverns is playable** — Follow the Mirrors marker on sonar through the original cargo tunnel at about 25 m depth. The new passage opens into 4,408 m² of water northwest of Shipwreck Bay.
+- **Light puzzles** — Swim close to a mirror. Turn it with Q and E, controller B and X or the Left and Right buttons. The overhead diagram tracks the beams and your position. In Sunstone Hall, reflect the beam onto one star. In Tide Gallery, connect two mirrors. In the Prism Vault, route both halves of the split beam to light two stars at once.
+- **Rewards** — The gates pay 4, 6 and 10 Stars on first completion. Collect a Sun Wheel, Tide Mirror and Twin Prism for the Dive Shop case. Lighting all three halls also earns a floating Prism Lantern that lights later dives. Visit the Caverns shelf to inspect your collection or a friend's.
+- **Progress and exits** — Each diver controls their own mirrors. The account server saves every accepted turn and keeps solved gates open across dives. Backtrack through the entrance at any time or take the bubble lift to the surface beyond the last gate.
+- **Next** — Add safe air pockets and connect the far arch to the Sunken City. In The Deep, ride a ray through a thermal and follow an octopus through ink.
 - Reach the Sunken City from either side. Align three carvings, wake its guardian and light a beacon that marks a shortcut home. The clue helps navigation without locking out new arrivals.
 - Test a solo solve, two friends approaching from opposite sides and a late join during the final puzzle. Check that every chamber has an obvious way out, including after a reconnect.
 

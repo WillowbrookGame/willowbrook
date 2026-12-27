@@ -27,6 +27,7 @@ const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
+var caverns:=preload("res://game/scuba/crystal_caverns.gd").new()
 var canyon:=preload("res://game/scuba/shark_canyon.gd").new()
 var valley := preload("res://game/scuba/current_valley.gd").new()
 const BOUNDS:=preload("res://game/scuba/reef_bounds.gd")
@@ -262,6 +263,7 @@ func _build_hud() -> void:
 	hud.add_child(_flash)
 	valley.setup(self,$ReefArt/ReefLayout/Activities)
 	canyon.setup(self,_photo_account)
+	caverns.setup(self,_photo_account)
 	photo_book=PHOTO_BOOK.new()
 	hud.add_child(photo_book)
 	photo_book.closed.connect(close_photo_book)
@@ -327,6 +329,7 @@ func _layout(force_touch := false) -> void:
 	var base := area.y - (maxf(110.0,-look_stick.offset_top/s + 9) if touch_ui else 16.0)
 	valley.layout(s,row,touch_ui,base,area)
 	canyon.layout(s,area,touch_ui,base,row)
+	caverns.layout(s,area,touch_ui,row)
 	rise.fit(Rect2(area.x-105,base-100,93,47),s)
 	sink.fit(Rect2(area.x-105,base-47,93,47),s)
 	rescue.layout(s,area,touch_ui)
@@ -349,6 +352,8 @@ func _layout(force_touch := false) -> void:
 		if slim: hint.text=hint.text.replace("    Hold","\nHold")
 	if canyon.ride.riding:
 		hint.text="LS  Steer    A/RT  Up/down    LS click  Pulse    X  Swim" if _pad_hint else "W/S  Ride    A/D  Turn    Space/Shift  Up/down    G  Pulse    E  Swim"
+	if caverns.can_turn():
+		hint.text="B / X   Turn mirror     LS   Swim     RS   Look" if _pad_hint else "Q / E   Turn mirror     WASD   Swim     Space/Shift   Up/down     C   Look"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label_style(hint, 14, s)
 	hint.visible = not touch_ui and (not slim or area.y >= 480)
@@ -614,19 +619,21 @@ func _route_pad(event: InputEvent) -> void:
 					else: _toggle_sonar()
 				JOY_BUTTON_LEFT_STICK: canyon.use_ability()
 				JOY_BUTTON_B:
-					if not canyon.ride.riding: cargo.interact()
+					if caverns.can_turn(): caverns.turn(-1)
+					elif not canyon.ride.riding: cargo.interact()
 				JOY_BUTTON_RIGHT_SHOULDER: take_photo()
 				JOY_BUTTON_LEFT_SHOULDER: open_photo_book()
 	match action:
 		"jump": _pad_rise = true
 		"interact":
-			if canyon.can_act(): canyon.interact()
+			if caverns.can_turn(): caverns.turn(1)
+			elif canyon.can_act(): canyon.interact()
 			elif valley.can_act(): valley.interact()
 			elif boarding.in_reach(): boarding.offer()
 			elif cargo.encounter.nearby(): cargo.encounter.distract()
 			elif rescue.can_act(): rescue.interact()
 			elif kingdom.can_act(): kingdom.interact()
-			elif not canyon._inside and not rescue.near_rescue() and not kingdom.nearby() and not (cargo.towing and cargo.local.stage==2): return_to_shop()
+			elif caverns.current<0 and not canyon._inside and not rescue.near_rescue() and not kingdom.nearby() and not (cargo.towing and cargo.local.stage==2): return_to_shop()
 
 
 func _input(event: InputEvent) -> void:
@@ -707,7 +714,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			canyon.use_ability()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_E or event.keycode==KEY_E:
-			if canyon.can_act():
+			if caverns.can_turn():
+				caverns.turn(1)
+				get_viewport().set_input_as_handled()
+			elif canyon.can_act():
 				canyon.interact()
 				get_viewport().set_input_as_handled()
 			elif valley.can_act():
@@ -729,7 +739,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_mouse_look()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_Q or event.keycode==KEY_Q:
-			if not valley.riding and not canyon.ride.riding: cargo.interact()
+			if caverns.can_turn(): caverns.turn(-1)
+			elif not valley.riding and not canyon.ride.riding: cargo.interact()
 			get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_P or event.keycode==KEY_P:
 			cargo.ping()
@@ -789,6 +800,7 @@ func _physics_process(delta: float) -> void:
 	wildlife.update(delta,blocked)
 	valley.update(delta,blocked)
 	canyon.update(delta,blocked)
+	caverns.update(delta,blocked)
 	if blocked:
 		finder.update(delta,true)
 		return
@@ -800,6 +812,7 @@ func _physics_process(delta: float) -> void:
 	var aim:Vector2=(_pad.look()+_touch.look_motion).limit_length()
 	_look(aim,delta*1.65)
 	var lift:float=float(geysers.updraft_at(diver.position,vertical<-0.1)) if geysers!=null else 0.0
+	if vertical>=0: lift+=caverns.lift(diver.position)
 	_swim(axis,vertical,delta,lift)
 	art.update_depth_mood(diver.position.y)
 	_update_camera(delta)
@@ -820,7 +833,8 @@ func _physics_process(delta: float) -> void:
 	var counts := Vector2i(treasures.found_count, rings.passed_count)
 	var goal := finder.goal() if sonar.enabled or counts==Vector2i.ZERO else ""
 	if valley.riding: goal=valley.status()
-	if canyon._inside or canyon.ride.riding: goal=""
+	if canyon._inside or canyon.ride.riding or caverns.current>=0: goal=""
+	if caverns.current>=0 and (valley.riding or canyon.ride.riding): goal="Dismount to turn the mirrors"
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
 		_previous_goal = goal
@@ -945,6 +959,10 @@ func _update_camera(dt: float) -> void:
 	# See the whole loop while circling the coral. Pull back for two swimmers.
 	var circle := rescue.circle_view
 	var wide := maxf(rescue.wide_view,kingdom.wide)
+	if caverns.framing>.001:
+		var side:=lerpf(1.58,-1.34,narrow)
+		pivot+=Vector3(side,-.42,0).rotated(Vector3.UP,_yaw)*caverns.framing
+		wide=maxf(wide,.42*caverns.framing)
 	if canyon.framing>.001:
 		wide=maxf(wide,canyon.framing)
 		pivot+=Vector3(1.45-.8*narrow,-.52,0).rotated(Vector3.UP,_yaw)*canyon.framing

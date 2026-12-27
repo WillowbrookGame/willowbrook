@@ -141,6 +141,7 @@ func floor_at(at: Vector3) -> float:
 	return -6.4 - clampf(8.0-at.z,0.0,22.0)*.5 - clampf(-30.0-at.z,0.0,30.0)*.42
 
 func landmark(at: Vector3) -> String:
+	if at.x<=0 and at.z< -78: return "Crystal Caverns"
 	if at.x>=58 and at.z< -52: return "Shark Canyon"
 	if at.x>52 and at.z>=-52 and at.z<=24: return "Current Valley"
 	if at.z>24 and at.x<0:

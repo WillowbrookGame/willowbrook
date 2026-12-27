@@ -11,10 +11,12 @@ const RECORDS:=preload("res://game/scuba/race_records.gd")
 const CANYON:=preload("res://game/scuba/canyon_log.gd")
 var own_canyon:=0
 var _relics:={}
-var _canyon:=false
+const Shelf:=MODEL.Shelf
+var _page:=Shelf.CORAL
+var own_prisms:=0
+var _prisms:={}
 var own_cups:=0
 var _cups:={}
-var _racing:=false
 var _switch:=Button.new()
 var wins: Array
 var balance: int
@@ -100,9 +102,7 @@ func display(counts: Array, stars: int, bag: int, session: Node, close: Callable
 	add_child(_others)
 	add_child(_switch)
 	_switch.pressed.connect(func():
-		var was_racing:=_racing
-		_racing=not (_canyon or _racing)
-		_canyon=was_racing
+		_page=(_page+1)%MODEL.HEADERS.size()
 		_show_case(_guest)
 		_switch.grab_focus())
 	_back.pressed.connect(go_back)
@@ -137,20 +137,29 @@ func _refresh_roster() -> void:
 	var next := {}
 	var cups := {}
 	var relics:={}
+	var prisms:={}
 	if _session!=null and _session.admitted:
 		for row: Dictionary in _session.roster:
 			if row.has("reefWins"):
+				prisms[row.alias]=int(row.get("prismPrizes",0))
 				relics[row.alias]=int(row.get("canyonPrizes",0))
 				cups[row.alias]=int(row.get("raceCups",0))
 				next[row.alias] = row.reefWins.map(func(n): return int(n))
-	if next==_entries and cups==_cups and relics==_relics: return
+	if next==_entries and cups==_cups and relics==_relics and prisms==_prisms: return
+	_prisms=prisms
 	_relics=relics
 	_cups=cups
 	_entries = next
 	if _menu.visible: _populate()
 	elif not _guest.is_empty():
 		if not _entries.has(_guest): _show_case("")
-		elif _canyon or _racing or wins!=_entries[_guest]: _show_case(_guest)
+		elif _page!=Shelf.CORAL or wins!=_entries[_guest]: _show_case(_guest)
+
+func _mask(visitor: String) -> int:
+	match _page:
+		Shelf.CANYON: return own_canyon if visitor.is_empty() else _relics.get(visitor,0)
+		Shelf.CAVERNS: return own_prisms if visitor.is_empty() else _prisms.get(visitor,0)
+		_: return own_cups if visitor.is_empty() else _cups.get(visitor,0)
 
 func _populate() -> void:
 	for child in _list.get_children():
@@ -161,10 +170,10 @@ func _populate() -> void:
 	for visitor: String in names:
 		var choice := Button.new()
 		var count: int=4-_entries[visitor].count(0)
-		if _canyon or _racing:
+		if _page!=Shelf.CORAL:
 			count=0
 			for i in 4:
-				if (_relics if _canyon else _cups).get(visitor,0)&(1<<i): count+=1
+				if _mask(visitor)&(1<<i): count+=1
 		choice.text = visitor+"     ·     %d / 4" % count
 		choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		choice.pressed.connect(_show_case.bind(visitor))
@@ -199,13 +208,12 @@ func _browse() -> void:
 func _show_case(visitor: String) -> void:
 	_guest = visitor
 	wins = _own if visitor.is_empty() else _entries[visitor]
-	if _racing or _canyon:
-		var mask: int=own_cups if visitor.is_empty() else _cups.get(visitor,0)
-		if _canyon: mask=own_canyon if visitor.is_empty() else _relics.get(visitor,0)
+	if _page!=Shelf.CORAL:
+		var mask:=_mask(visitor)
 		wins=[mask&1,(mask>>1)&1,(mask>>2)&1,(mask>>3)&1]
-	_switch.text="Coral" if _canyon else "Canyon" if _racing else "Racing"
-	for i in 4: _slots[i].accessibility_name=CANYON.TITLES[i] if _canyon else RECORDS.TITLES[i] if _racing else REWARDS.TITLES[i]
-	_case.fill(wins,_bag if visitor.is_empty() and not (_racing or _canyon) else 0,_racing,_canyon)
+	_switch.text=["Racing","Canyon","Caverns","Coral"][_page]
+	for i in 4: _slots[i].accessibility_name=MODEL.TITLES[_page][i]
+	_case.fill(wins,_bag if visitor.is_empty() and _page==Shelf.CORAL else 0,_page)
 	_menu.hide()
 	_title.show()
 	_caption.show()
@@ -245,14 +253,17 @@ func _inspect(index: int) -> void:
 		_title.text = "My reef prizes" if _guest.is_empty() else _guest+"’s reef prizes"
 		_caption.text = "%d of 4 collected" % (4-wins.count(0))
 		if _guest.is_empty(): _caption.text += "    •    %d Stars" % balance
-		if not (_canyon or _racing) and REWARDS.complete(wins): _caption.text += "    •    Royal pearl trail"
+		if _page==Shelf.CORAL and REWARDS.complete(wins): _caption.text += "    •    Royal pearl trail"
 		_hint.text = "Choose a prize for a closer look" if wins.max()>0 else "Help the sunfins and crabs to fill the case"
 		if _guest.is_empty() and wins.max()==0: _hint.text = "Collect all four for a pearl trail and 4 bonus Stars"
-		if _canyon:
+		if _page==Shelf.CAVERNS:
+			_title.text="Crystal Caverns" if _guest.is_empty() else _guest+"   •   Crystal Caverns"
+			_hint.text="Light all three halls for the Prism Lantern" if wins.count(0)>0 else "All halls lit   •   Choose a prize"
+		if _page==Shelf.CANYON:
 			_title.text="Shark Canyon" if _guest.is_empty() else _guest+"   •   Shark Canyon"
 			_hint.text="Find three relics with Echo for golden fins" if wins[0] else "Free Echo in Shark Canyon"
 			if wins.count(0)==0: _hint.text="Golden fins unlocked   •   Choose a prize"
-		if _racing:
+		if _page==Shelf.RACING:
 			_title.text="My race trophies" if _guest.is_empty() else _guest+"   •   Race trophies"
 			_hint.text="Race at the checkered buoy in Current Valley" if wins.max()==0 else "Choose a trophy for a closer look"
 	else:
@@ -263,11 +274,15 @@ func _inspect(index: int) -> void:
 		_caption.text = "%s    •    %d %s" % [REWARDS.tier(level),wins[index],"rescue" if wins[index]==1 else "rescues"]
 		_hint.text = ["Sunfins herded","Pip’s shell","Fizz’s shell","Dot’s shell"][index]
 		if level<4 and _guest.is_empty(): _hint.text += "    •    Next prize is "+REWARDS.tier(level+1)
-		if _canyon:
+		if _page==Shelf.CAVERNS:
+			_title.text=MODEL.PRISMS.TITLES[index]
+			_caption.text=["Sunstone Hall","Tide Gallery","Prism Vault","A light for every dive"][index]
+			_hint.text="Crystal Caverns   •   "+MODEL.PRISMS.TASKS[index]
+		if _page==Shelf.CANYON:
 			_title.text=CANYON.TITLES[index]
 			_caption.text=["Friend of the pod","West of the twin spires","In the eastern trench","Beyond the first arch"][index]
 			_hint.text="Shark Canyon   •   Echo and the lost relics"
-		if _racing:
+		if _page==Shelf.RACING:
 			_title.text=RECORDS.TITLES[index]
 			_caption.text=RECORDS.TASKS[index]
 			_hint.text="Current Valley   •   Scooter racing"

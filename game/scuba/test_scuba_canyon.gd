@@ -205,7 +205,7 @@ func run() -> void:
 		panel._switch.pressed.emit()
 		panel._switch.pressed.emit()
 		await frames(18)
-		check(panel._case.items.count(null)==0 and panel._canyon,"Four inspectable prizes")
+		check(panel._case.items.count(null)==0 and panel._page==panel.Shelf.CANYON,"Four inspectable prizes")
 		await snap("case")
 		panel._inspect(0)
 		await frames(14)

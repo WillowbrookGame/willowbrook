@@ -13,9 +13,14 @@ const RECORDS := preload("res://game/scuba/race_records.gd")
 const RACE_ART := preload("res://game/scuba/race_art.gd")
 const CANYON:=preload("res://game/scuba/canyon_log.gd")
 var canyon_prizes:=0
-var _canyon_page:=false
+const PRISMS:=preload("res://game/scuba/prism_path.gd")
+const CAVE_ART:=preload("res://game/scuba/cavern_art.gd")
+enum Shelf { CORAL, RACING, CANYON, CAVERNS }
+const HEADERS:=["C O R A L   K I N G D O M","C U R R E N T   V A L L E Y","S H A R K   C A N Y O N","C R Y S T A L   C A V E R N S"]
+const TITLES:=[REWARDS.TITLES,RECORDS.TITLES,CANYON.TITLES,PRISMS.TITLES]
+var prism_prizes:=0
+var _page:=Shelf.CORAL
 var race_cups := 0
-var _race_page := false
 var _header: Label3D
 var _titles: Array[Label3D]=[]
 var _shelf := Node3D.new()
@@ -85,14 +90,27 @@ func _relic(i: int) -> MeshInstance3D:
 		echo.scale=Vector3.ONE*.204
 	return piece
 
-func fill(counts: Array, bag := 0, racing := false, canyon:=false) -> void:
-	if _race_page!=racing or _canyon_page!=canyon:
-		_canyon_page=canyon
-		_race_page=racing
+func _crystal(i: int) -> MeshInstance3D:
+	var base:=MeshInstance3D.new()
+	base.mesh=CAVE_ART.new().stand(i)
+	var item:=MeshInstance3D.new()
+	base.add_child(item)
+	item.position.y=.404
+	match i:
+		0: item.mesh=CAVE_ART.new().star(PRISMS.COLORS[0],true)
+		1: item.mesh=CAVE_ART.new().mirror()
+		2: item.mesh=CAVE_ART.new().prism(PRISMS.COLORS[2])
+		3: item.mesh=CAVE_ART.new().lamp()
+	item.scale=Vector3.ONE*[.18,.183,.245,.36][i]
+	return base
+
+func fill(counts: Array, bag := 0, page:=Shelf.CORAL) -> void:
+	var canyon:=page==Shelf.CANYON
+	if _page!=page:
+		_page=page
 		wins=[]
-		_header.text="C U R R E N T   V A L L E Y" if racing else "C O R A L   K I N G D O M"
-		if canyon: _header.text="S H A R K   C A N Y O N"
-		for i in 4: _titles[i].text=CANYON.TITLES[i] if canyon else RECORDS.TITLES[i] if racing else REWARDS.TITLES[i]
+		_header.text=HEADERS[page]
+		for i in 4: _titles[i].text=TITLES[page][i]
 	if canyon and canyon_prizes!=(counts[0]+2*counts[1]+4*counts[2]+8*counts[3]):
 		canyon_prizes=counts[0]+2*counts[1]+4*counts[2]+8*counts[3]
 		wins=[]
@@ -102,7 +120,8 @@ func fill(counts: Array, bag := 0, racing := false, canyon:=false) -> void:
 		plate.text = TASKS[i] if tier==0 else REWARDS.tier(tier)+"  ×"+str(counts[i])
 		if canyon: plate.text="Found" if tier else CANYON.TASKS[i]
 		if canyon and i==0 and tier: plate.text="Golden fins" if canyon_prizes==15 else "Friend"
-		if racing: plate.text="Earned" if tier else RECORDS.TASKS[i]
+		if page==Shelf.RACING: plate.text="Earned" if tier else RECORDS.TASKS[i]
+		if page==Shelf.CAVERNS: plate.text="Earned" if tier else PRISMS.TASKS[i]
 		if i>0 and (bag & (1<<(i-1)))!=0: plate.text = "Shell in pouch"
 		plate.modulate = METAL[tier]
 		if not wins.is_empty() and mini(4,wins[i])==tier: continue
@@ -110,8 +129,8 @@ func fill(counts: Array, bag := 0, racing := false, canyon:=false) -> void:
 			items[i].free()
 			items[i] = null
 		if tier==0: continue
-		if racing or canyon:
-			var cup:=_relic(i) if canyon else _trophy(i)
+		if page!=Shelf.CORAL:
+			var cup:=_crystal(i) if page==Shelf.CAVERNS else _relic(i) if canyon else _trophy(i)
 			add_child(cup)
 			cup.position=Vector3(slot_x(i),.873,0)
 			cup.scale=Vector3.ONE*_display_scale(i)

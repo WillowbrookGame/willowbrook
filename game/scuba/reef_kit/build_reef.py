@@ -68,6 +68,8 @@ class Mesh:
         self.face([p+i for i in range(n-1,-1,-1)],c)
         self.face([p+n+i for i in range(n)],c)
     def export(self,name):
+        if '--cavern-mouth-only' in sys.argv and name!='reef-bay':
+            return
         if '--valley-only' in sys.argv and name not in ('reef-sand','reef-bay','reef-shoals'):
             return
         if '--kingdom-only' in sys.argv and not name.startswith(('reef-sanctuary','reef-kingdom')):
@@ -533,7 +535,9 @@ for side in [-1,1]:
         rim=120 if side==1 and -52<=z<=24 else 61*side
         terrace(bay,rim,floor(z)-3,z,5.8,6.8,min(R.uniform(7,16),-floor(z)+1.8),crag,7)
 for x in range(-57,58,8):
-    terrace(bay,x,-32,-81,7.6,5.5,R.uniform(9,18),dark,8)
+    # Open the two pillars in line with the cave exit. Still consume their
+    # random samples so every other landmark keeps its authored position.
+    terrace(Mesh() if x in (-25,-17) else bay,x,-32,-81,7.6,5.5,R.uniform(9,18),dark,8)
 beds=[(-6,-42,4),(-6,-50,7),(-3,-57,3),(22,-42,7),(25,-54,5),
       (9,-70,3),(-10,-75,6),(-33,-70,6),(35,-69,8),(-13,-37,7)]
 for sign in (-1,1):
