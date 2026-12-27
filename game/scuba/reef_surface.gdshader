@@ -6,6 +6,7 @@ uniform vec2 launch;
 uniform vec2 starboard;
 uniform vec2 swimmer;
 uniform float depth_t;
+uniform bool night=false;
 varying vec3 sea;
 
 void vertex() {
@@ -33,6 +34,12 @@ void fragment() {
 	if (CAMERA_POSITION_WORLD.y > 0.0) {
 		vec3 ocean = mix(vec3(.02,.44,.68),vec3(.02,.82,.81),near+.06*swell);
 		ocean += .032*near*(wave+chop);
+		if(night){
+			ocean=mix(vec3(.07,.08,.22),vec3(.008,.15,.28),near);
+			ocean+=vec3(.035,.062,.11)*near*(wave+chop)*.45;
+			ocean+=vec3(.05,.59,.57)*exp(-length(p-swimmer)*.91);
+			ocean+=vec3(.06,.44,.42)*foam;
+		}
 		ALBEDO = mix(ocean,vec3(.91,1.,1.),max(foam,.86*sparkle));
 		float close = 1.0-smoothstep(.45,2.3,length(p-swimmer));
 		float clear = 1.-smoothstep(5.,9.,dist);
@@ -47,6 +54,11 @@ void fragment() {
 		float rays = smoothstep(-.1,1.,band)*(.6+.4*sin(2.5*angle-TIME*.35));
 		ALBEDO = water + vec3(.06,.20,.18)*window + .035*near*(swell+wave)
 			+ vec3(.13,.25,.25)*rays + vec3(.55,.84,.82)*max(.50*sparkle,foam);
+		if(night){
+			ALBEDO=mix(vec3(.025,.17,.31),vec3(.028,.044,.138),depth_t)
+				+vec3(.025,.094,.15)*rays+.016*near*(swell+wave)
+				+vec3(.08,.82,.98)*max(.42*sparkle,foam)+vec3(.02,.06,.11)*window;
+		}
 		ALPHA = (1.-.58*window)*(1.-smoothstep(22.,68.,dist));
 	}
 }

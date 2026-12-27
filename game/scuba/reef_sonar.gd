@@ -42,15 +42,25 @@ func _draw() -> void:
 		if home.y > from.y+1.5: name += " ↑"
 		elif home.y < from.y-1.5: name += " ↓"
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags))
+	var guiding_to_deep:=false
+	if reef.night!=null and not reef.valley.race.active():
+		var i: int=reef.night.nearest(from)
+		if i>=0:
+			var dest: Vector3=reef.night.LOG.site(i)
+			var name: String=reef.night.LOG.TITLES[i]
+			if i==3 and not reef.deep.inside:
+				dest=_deep_entrance(from)
+				guiding_to_deep=true
+			if dest.y<from.y-2: name+=" ↓"
+			elif dest.y>from.y+2: name+=" ↑"
+			tags.append(_mark(dest,name,reef.night.LOG.COLORS[i],area,tags))
 	if reef.deep.inside:
 		for i in 2:
 			var pocket: Vector3=reef.deep.LOG.pocket(i)
 			tags.append(_mark(pocket,("West" if i==0 else "East")+" air",UI.FOAM,area,tags))
 		return
-	if reef.caverns.current<0 and not reef.valley.race.active():
-		var path:=Vector3(66,-7,-70) if from.z> -78 and from.x<58 else Vector3(68,-8,-116)
-		if reef.city.inside or from.x<0 and from.z< -78: path=Vector3(16,-10,-164)
-		tags.append(_mark(path,"The Deep",Color("#dfaaff"),area,tags))
+	if not guiding_to_deep and reef.caverns.current<0 and not reef.valley.race.active():
+		tags.append(_mark(_deep_entrance(from),"The Deep",Color("#dfaaff"),area,tags))
 	if reef.caverns.current>=0 or reef.city.inside: return
 	if not reef.valley.race.active() and not reef.canyon._inside:
 		tags.append(_mark(reef.caverns.entrance(from),"Mirrors",Color("#f7b2ff"),area,tags))
@@ -84,6 +94,11 @@ func _draw() -> void:
 	var whale: Vector3 = reef.wildlife.whale.global_position
 	if from.distance_to(whale)>10 and not reef.cargo.towing:
 		_mark(whale,"Whale",Color("#afd0ff"),area,tags)
+
+func _deep_entrance(from: Vector3) -> Vector3:
+	if reef.caverns.current>=0: return reef.caverns.home(from)
+	if reef.city.inside or from.x<0 and from.z< -78: return Vector3(16,-10,-164)
+	return Vector3(66,-7,-70) if from.z> -78 and from.x<58 else Vector3(68,-8,-116)
 
 func home_target(from: Vector3) -> Vector3:
 	if reef.caverns.current>=0: return reef.caverns.home(from)

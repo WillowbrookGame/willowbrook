@@ -61,7 +61,7 @@ func _run() -> void:
 	_check(not shop.room.is_modal_open() and not shop.zone_modal, "Declining should restore movement")
 	await process_frame
 	shop._interact()
-	var start := _button(shop.room._panel, "Go on a dive trip")
+	var start := _button(shop.room._panel, "Day dive")
 	if start == null:
 		quit(1)
 		return

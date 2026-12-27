@@ -110,6 +110,7 @@ func confirm() -> void:
 	reef._waves.stop()
 	trip = CROSSING.new()
 	trip.homeward = true
+	trip.night=reef.night_dive()
 	trip.set_passenger(reef.avatar)
 	add_child(trip)
 	await trip.arrived

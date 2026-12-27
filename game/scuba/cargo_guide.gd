@@ -16,6 +16,26 @@ func _process(dt: float) -> void:
 		_tick = .04
 		queue_redraw()
 
+func _draw_bloom(reef: Node3D) -> void:
+	var night: Node3D=reef.night
+	var s: float=reef.sonar.factor
+	var area:=size/s
+	var center:=Vector2(area.x-74,128)
+	if area.y<485 or area.x<540: center=Vector2(area.x*.5,area.y-76)
+	var r:=39.0
+	var v: Vector3=reef.diver.position-night.LOG.site(night.near)
+	var delta:=Vector2(v.x,v.z).rotated(reef._yaw)
+	var point: Vector2=center+delta.limit_length(6.35)*(r/4.4)
+	var c: Color=night.LOG.COLORS[night.near]
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*s)
+	draw_circle(center,59,Color("#041629cd"))
+	draw_circle(center,r,c,false,1.6,true)
+	draw_circle(center,6,c)
+	if absf(night.arc)>.012:
+		draw_arc(center,r,delta.angle()-night.arc,delta.angle(),56,UI.GOLD,4.5,true)
+	draw_circle(point,6.2,UI.INK)
+	draw_circle(point,4.5,Color.WHITE)
+
 func _draw() -> void:
 	var reef: Node3D = cargo.reef
 	if reef.is_book_open() or reef._network_modal or reef._changing: return
@@ -23,6 +43,14 @@ func _draw() -> void:
 	var ping: Dictionary = cargo.state.get("ping",{})
 	if not ping.is_empty() and ping.id != cargo.state.viewer and not cue.get("postcard",false):
 		_draw_cue({"label":"Friend", "point":Vector3(ping.x,ping.y,ping.z)},true)
+	if reef.night!=null and reef.night._swimming() and not cargo.tracking:
+		if reef.night.near>=0:
+			_draw_bloom(reef)
+			return
+		var next: int=reef.night.nearest(reef.diver.position)
+		if next>=0 and not reef.sonar.enabled and reef.diver.position.distance_to(reef.night.LOG.site(next))<24:
+			_draw_cue({"point":reef.night.LOG.site(next),"label":reef.night.LOG.TITLES[next]},false)
+			return
 	if reef.deep.inside and not cargo.towing:
 		var deep: Dictionary=reef.deep.bearing()
 		if not deep.is_empty(): _draw_cue(deep,false)

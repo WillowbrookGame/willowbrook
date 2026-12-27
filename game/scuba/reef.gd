@@ -27,6 +27,8 @@ const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
+const NIGHT:=preload("res://game/scuba/night_dive.gd")
+var night: NIGHT
 var deep:=preload("res://game/scuba/the_deep.gd").new()
 var nursery:=preload("res://game/scuba/manta_nursery.gd").new()
 var city:=preload("res://game/scuba/sunken_city.gd").new()
@@ -95,6 +97,10 @@ var _vertical_touches: Dictionary={}
 
 func _ready() -> void:
 	TRAVEL.prepare("dive")
+	if art.night:
+		_yaw=.34
+		_pitch=.34
+	if get_tree().has_meta("scuba_night"): get_tree().remove_meta("scuba_night")
 	_original_scale = get_viewport().scaling_3d_scale
 	var activities := $ReefArt/ReefLayout/Activities
 	var spawn_marker := activities.get_node("DiverSpawn") as Marker3D
@@ -188,6 +194,9 @@ func network_presence_motion() -> Vector2:
 	return Vector2(avatar.global_rotation.y, diver.velocity.length_squared())
 
 
+func night_dive() -> bool:
+	return night!=null
+
 func network_scooter() -> String:
 	return "manta" if nursery.riding else "echo" if canyon.ride.riding else valley.state()
 
@@ -271,12 +280,15 @@ func _build_hud() -> void:
 	city.setup(self,_photo_account)
 	nursery.setup(self,_photo_account)
 	deep.setup(self,_photo_account)
+	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
+	if art.night:
+		night=NIGHT.new()
+		night.setup(self,_photo_account)
 	art.stream.update(diver.position,true)
 	if OS.has_feature("web"): _prime_water_effects()
 	photo_book=PHOTO_BOOK.new()
 	hud.add_child(photo_book)
 	photo_book.closed.connect(close_photo_book)
-	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
 	_layout()
 
 func _prime_water_effects() -> void:
@@ -866,6 +878,7 @@ func _physics_process(delta: float) -> void:
 	city.update(delta,blocked)
 	deep.update(delta,blocked)
 	nursery.update(delta,blocked)
+	if night!=null: night.update(delta,blocked)
 	if blocked:
 		finder.update(delta,true)
 		return
@@ -903,6 +916,9 @@ func _physics_process(delta: float) -> void:
 	if city.inside and not cargo.towing: goal=city.status()
 	if nursery.inside or nursery.riding: goal=nursery.status()
 	if deep.inside: goal=deep.status()
+	if night!=null:
+		var bloom:=night.status()
+		if not bloom.is_empty(): goal=bloom
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
 		_previous_goal = goal
@@ -1032,6 +1048,7 @@ func _update_camera(dt: float) -> void:
 	var frame_shrine:=maxf(city.framing,nursery.framing)
 	var circle := rescue.circle_view
 	var wide := maxf(rescue.wide_view,kingdom.wide)
+	if night!=null: wide=maxf(wide,night.wide)
 	# Rock walls occlude the distant water in the chambers. Keep the full
 	# horizon at the surface and draw only the nearby halls on touch screens.
 	if FIT.touch_available(): camera.far=lerpf(72,39,caverns.framing)

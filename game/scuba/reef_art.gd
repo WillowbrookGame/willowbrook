@@ -7,6 +7,8 @@ const ISLANDS := preload("res://game/scuba/reef_kit/dive-islands.glb")
 const SECTOR:=preload("res://game/scuba/reef_sector.gd")
 var stream:=preload("res://game/scuba/reef_stream.gd").new()
 var _swimming: Array[Dictionary]=[]
+var night:=false
+var polyps: ShaderMaterial
 var _sea := ShaderMaterial.new()
 var _waterline := MeshInstance3D.new()
 var _coast: Node3D
@@ -31,6 +33,10 @@ var _fish_tick := 0.0
 const BW:=.76
 
 func _ready() -> void:
+	night=get_tree().get_meta("scuba_night",false)
+	if night:
+		polyps=ShaderMaterial.new()
+		polyps.shader=preload("res://game/scuba/night_reef.gdshader")
 	var layout := $ReefLayout as Node3D
 	_disable_shadows(layout)
 	var palette := StandardMaterial3D.new()
@@ -58,27 +64,33 @@ func _ready() -> void:
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for sector in layout.find_children("*","Node3D",true,false):
 		if sector is SECTOR:
-			sector.register(stream,self,glow if sector.glow else palette)
+			var plants:=sector.name in [&"ReefGardensArt",&"Shoals",&"KingdomGardens",&"SanctuaryGardens"]
+			sector.register(stream,self,polyps if night and plants else (glow if sector.glow else palette))
 	var sand := ShaderMaterial.new()
 	sand.shader = SAND
+	sand.set_shader_parameter("night",night)
 	for mesh: MeshInstance3D in layout.get_node("Seabed").find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = sand
 	var world_env := layout.get_node_or_null("UnderwaterEnvironment") as WorldEnvironment
 	if world_env != null and world_env.environment != null:
 		_env = world_env.environment.duplicate() as Environment
 		_sky = ShaderMaterial.new()
-		_sky.shader = WATER
+		_sky.shader = preload("res://game/scuba/moonlit_water.gdshader") if night else WATER
 		_env.sky = Sky.new()
 		_env.sky.sky_material = _sky
 		_env.background_mode = Environment.BG_SKY
 		_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 		world_env.environment = _env
 	_sun = layout.get_node_or_null("Sunlight") as DirectionalLight3D
+	if night:
+		_sun.light_color=Color("#93c3ff")
+		_env.ambient_light_color=Color("#95aeff")
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(160,160)
 	plane.subdivide_width = 79
 	plane.subdivide_depth = 79
 	_sea.shader = SURFACE
+	_sea.set_shader_parameter("night",night)
 	_waterline.name = "Waterline"
 	_waterline.mesh = plane
 	_waterline.material_override = _sea
@@ -128,6 +140,16 @@ func update_depth_mood(diver_y: float) -> void:
 	_last_depth = diver_y
 	var depth_t := clampf((-diver_y - 3.0) / 13.0, 0.0, 1.0)
 	_sea.set_shader_parameter("depth_t",depth_t)
+	if night:
+		var abyss:=smoothstep(21,54,-diver_y)
+		_env.background_color=Color("#081943").lerp(Color("#080c2c"),depth_t).lerp(Color("#0c0620"),abyss)
+		_env.fog_light_color=Color("#102353").lerp(Color("#101b48"),depth_t).lerp(Color("#150e35"),abyss)
+		_env.fog_density=.006 if _above else .039
+		_sky.set_shader_parameter("horizon",_env.background_color)
+		_sky.set_shader_parameter("surface",Color("#0b678a").lerp(Color("#17305b"),depth_t))
+		_env.ambient_light_energy=.44 if _above else lerpf(.48,.30,depth_t)
+		_sun.light_energy=.55 if _above else lerpf(.51,.25,depth_t)
+		return
 	if _env != null:
 		var trench:=smoothstep(28,52,-diver_y)
 		_env.background_color = SHALLOW_BG.lerp(DEEP_BG, depth_t).lerp(Color("#090d32"),trench)

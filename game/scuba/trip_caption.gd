@@ -1,4 +1,5 @@
 extends Control
+var night:=false
 const UI = preload("res://game/scuba/dive_style.gd")
 var progress := 0.0
 var failed := false
@@ -29,6 +30,9 @@ func _draw() -> void:
 		PackedColorArray([Color(ink,0),Color(ink,0),ink,ink]))
 	var heading := "Trip interrupted" if failed else "Sunbeam Reef"
 	var tip := "The reef couldn't load. Try again." if failed else "Swim through gold rings to play a melody."
+	if night and not failed:
+		heading="Night dive"
+		tip="Circle the moon jellies to light up the reef."
 	if homeward:
 		heading = "Back to the island"
 		tip = "Next stop  ·  Dive Shop"

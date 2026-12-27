@@ -18,12 +18,14 @@ const CAVE_ART:=preload("res://game/scuba/cavern_art.gd")
 const RUINS:=preload("res://game/scuba/city_log.gd")
 const NURSERY:=preload("res://game/scuba/nursery_log.gd")
 const DEEP:=preload("res://game/scuba/deep_log.gd")
+const NIGHT:=preload("res://game/scuba/night_log.gd")
+var night_prizes:=0
 var deep_prizes:=0
 var nursery_prizes:=0
 var city_prizes:=0
-enum Shelf { CORAL, RACING, CANYON, CAVERNS, CITY, NURSERY, DEEP }
-const HEADERS:=["C O R A L   K I N G D O M","C U R R E N T   V A L L E Y","S H A R K   C A N Y O N","C R Y S T A L   C A V E R N S","S U N K E N   C I T Y","M A N T A   N U R S E R Y","T H E   D E E P"]
-const TITLES:=[REWARDS.TITLES,RECORDS.TITLES,CANYON.TITLES,PRISMS.TITLES,RUINS.TITLES,NURSERY.TITLES,DEEP.TITLES]
+enum Shelf { CORAL, RACING, CANYON, CAVERNS, CITY, NURSERY, DEEP, NIGHT }
+const HEADERS:=["C O R A L   K I N G D O M","C U R R E N T   V A L L E Y","S H A R K   C A N Y O N","C R Y S T A L   C A V E R N S","S U N K E N   C I T Y","M A N T A   N U R S E R Y","T H E   D E E P","N I G H T   D I V E"]
+const TITLES:=[REWARDS.TITLES,RECORDS.TITLES,CANYON.TITLES,PRISMS.TITLES,RUINS.TITLES,NURSERY.TITLES,DEEP.TITLES,NIGHT.TITLES]
 var prism_prizes:=0
 var _page:=Shelf.CORAL
 var race_cups := 0
@@ -95,6 +97,16 @@ func _relic(i: int) -> MeshInstance3D:
 		echo.rotation=Vector3(-.32,-1.21,.14)
 		echo.scale=Vector3.ONE*.204
 	return piece
+
+func _moon(i: int) -> MeshInstance3D:
+	var base:=MeshInstance3D.new()
+	base.mesh=CAVE_ART.new().stand(i)
+	var bell:=MeshInstance3D.new()
+	bell.mesh=preload("res://game/scuba/moon_jelly.gd").new().build(i)
+	base.add_child(bell)
+	bell.position.y=.59
+	bell.scale=Vector3.ONE*.207
+	return base
 
 func _deep(i: int) -> MeshInstance3D:
 	var base:=MeshInstance3D.new()
@@ -170,6 +182,7 @@ func fill(counts: Array, bag := 0, page:=Shelf.CORAL) -> void:
 		if canyon: plate.text="Found" if tier else CANYON.TASKS[i]
 		if canyon and i==0 and tier: plate.text="Golden fins" if canyon_prizes==15 else "Friend"
 		if page==Shelf.RACING: plate.text="Earned" if tier else RECORDS.TASKS[i]
+		if page==Shelf.NIGHT: plate.text="Earned" if tier else NIGHT.TASKS[i]
 		if page==Shelf.DEEP: plate.text="Earned" if tier else DEEP.TASKS[i]
 		if page==Shelf.NURSERY: plate.text="Earned" if tier else NURSERY.TASKS[i]
 		if page==Shelf.CITY: plate.text="Earned" if tier else RUINS.TASKS[i]
@@ -184,6 +197,7 @@ func fill(counts: Array, bag := 0, page:=Shelf.CORAL) -> void:
 		if page!=Shelf.CORAL:
 			var cup: MeshInstance3D
 			match page:
+				Shelf.NIGHT: cup=_moon(i)
 				Shelf.DEEP: cup=_deep(i)
 				Shelf.NURSERY: cup=_nursery(i)
 				Shelf.CITY: cup=_city(i)

@@ -157,6 +157,8 @@ func _send_pose() -> void:
 	var pos: Vector3 = sample.position
 	var packet := {"type":"move","zone":zone if public_zone else "private","x":pos.x,"y":pos.y,"z":pos.z,
 		"yaw":wrapf(sample.yaw,-PI,PI),"moving":sample.moving,"grounded":sample.grounded}
+	if public_zone and zone=="reef" and is_instance_valid(_bound) and _bound.has_method("night_dive") and _bound.night_dive():
+		packet.nightDive=true
 	if public_zone and zone=="reef" and sample.has("seaScooter"):
 		packet.seaScooter=sample.seaScooter
 	if public_zone and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("woods_yaw"):

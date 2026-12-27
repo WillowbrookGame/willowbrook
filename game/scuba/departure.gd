@@ -3,6 +3,7 @@ extends Control
 signal cancelled
 signal arrived
 var homeward := false
+var night:=false
 
 const REEF := "res://game/scuba/reef.tscn"
 const BOAT := preload("res://game/beach_art/charter_boats/island-reef-dive-boat.glb")
@@ -71,6 +72,7 @@ func _ready() -> void:
 	_waves.play()
 	_caption = CAPTION.new()
 	_caption.homeward = homeward
+	_caption.night=night
 	add_child(_caption)
 	_back = Button.new()
 	_back.text = "Back to shop"
@@ -109,12 +111,23 @@ func _make_coast() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#edf7ff")
 	env.ambient_light_energy = .54
+	if night:
+		var stars:=ShaderMaterial.new()
+		stars.shader=preload("res://game/scuba/moonlit_water.gdshader")
+		stars.set_shader_parameter("above_water",true)
+		stars.set_shader_parameter("moon",Vector3(-.38 if homeward else .4,.087,-1))
+		env.sky.sky_material=stars
+		env.ambient_light_color=Color("#93b5ff")
+		env.ambient_light_energy=.44
 	world.environment = env
 	_viewport.add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-46,32,0)
 	sun.light_color = Color("#fff0d2")
 	sun.light_energy = .79
+	if night:
+		sun.light_color=Color("#b5eaff")
+		sun.light_energy=.48
 	_viewport.add_child(sun)
 	var coast := ISLANDS.instantiate()
 	var palette := StandardMaterial3D.new()
@@ -130,6 +143,7 @@ func _make_coast() -> void:
 	water.position.y = -.17
 	_sea = ShaderMaterial.new()
 	_sea.shader = SEA
+	_sea.set_shader_parameter("night",night)
 	var course := RETURN_HEADING if homeward else HEADING
 	_sea.set_shader_parameter("heading",Vector2(course.x,course.z))
 	water.material_override = _sea
@@ -233,9 +247,11 @@ func _process(delta: float) -> void:
 	var tree := get_tree()
 	tree.set_meta("scuba_avatar",_passenger_id)
 	tree.set_meta("scuba_arrival", true)
+	tree.set_meta("scuba_night",night)
 	if tree.change_scene_to_packed(_ready_scene) != OK:
 		tree.remove_meta("scuba_avatar")
 		tree.remove_meta("scuba_arrival")
+		tree.remove_meta("scuba_night")
 		_done = false
 		_fail()
 

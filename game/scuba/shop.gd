@@ -161,11 +161,22 @@ func _open_dialogue() -> void:
 	talk.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	talk.add_theme_font_size_override("font_size",22)
 	box.add_child(talk)
+	var trips:=HBoxContainer.new()
+	box.add_child(trips)
 	var start := Button.new()
-	start.text="Go on a dive trip"
+	start.text="Day dive"
 	start.custom_minimum_size.y=50
 	start.pressed.connect(_start_trip)
-	box.add_child(start)
+	trips.add_child(start)
+	var moon:=Button.new()
+	moon.name="NightDive"
+	moon.text="Night dive"
+	moon.pressed.connect(_start_trip.bind(true))
+	trips.add_child(moon)
+	for choice: Button in [start,moon]:
+		choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	start.focus_neighbor_right=start.get_path_to(moon)
+	moon.focus_neighbor_left=moon.get_path_to(start)
 	var missions := Button.new()
 	missions.text="Photo missions & aquarium"
 	missions.pressed.connect(open_aquarium)
@@ -192,7 +203,7 @@ func _open_dialogue() -> void:
 		box.custom_minimum_size.x = minf(298.0,maxf(160.0,width - 30.0))*factor
 		box.add_theme_constant_override("separation",roundi(8*factor))
 		talk.add_theme_font_size_override("font_size",roundi(16*factor))
-		for button: Button in [start,missions,book_btn,prizes,back]:
+		for button: Button in [start,moon,missions,book_btn,prizes,back]:
 			button.custom_minimum_size.y=44.0*factor
 			button.add_theme_font_size_override("font_size",roundi(15*factor))
 	resize_dialogue.call()
@@ -227,6 +238,7 @@ func _refresh_case() -> Dictionary:
 	elif not OS.has_feature("web"): race=REEF_PHOTOS.resolve_profile(get_tree()).snapshot().reef_race
 	_case.display_cups(race.get("cups",0))
 	var logbook:=0
+	var night:=0
 	var deep:=0
 	var nursery:=0
 	var city:=0
@@ -234,6 +246,7 @@ func _refresh_case() -> Dictionary:
 	if account!=null and account.admitted:
 		logbook=account.canyon_log
 		prisms=account.prism_log
+		night=int(account.get("night_log")) if account.get("night_log")!=null else 0
 		deep=int(account.get("deep_log")) if account.get("deep_log")!=null else 0
 		nursery=int(account.get("nursery_log")) if account.get("nursery_log")!=null else 0
 		city=int(account.get("city_log")) if account.get("city_log")!=null else 0
@@ -241,9 +254,11 @@ func _refresh_case() -> Dictionary:
 		var saved:=REEF_PHOTOS.resolve_profile(get_tree()).snapshot() as Dictionary
 		logbook=saved.canyon_log
 		prisms=saved.prism_log
+		night=saved.night_log
 		deep=saved.deep_log
 		nursery=saved.nursery_log
 		city=saved.city_log
+	_case.night_prizes=night
 	_case.deep_prizes=preload("res://game/scuba/deep_log.gd").prizes(deep)
 	_case.nursery_prizes=preload("res://game/scuba/nursery_log.gd").prizes(nursery)
 	_case.city_prizes=preload("res://game/scuba/city_log.gd").prizes(city)
@@ -263,6 +278,7 @@ func open_prizes() -> void:
 	_gallery = GALLERY.new()
 	_gallery.own_cups=_case.race_cups
 	_gallery.own_canyon=_case.canyon_prizes
+	_gallery.own_night=_case.night_prizes
 	_gallery.own_deep=_case.deep_prizes
 	_gallery.own_nursery=_case.nursery_prizes
 	_gallery.own_city=_case.city_prizes
@@ -300,11 +316,12 @@ func open_photo_book(account_override: Node = null) -> void:
 	_book.configure_tabs(tabs)
 	_book.open("reef")
 
-func _start_trip() -> void:
+func _start_trip(night:=false) -> void:
 	if is_instance_valid(_trip): return
 	_panel.queue_free()
 	_panel=null
 	_trip=TRIP.new()
+	_trip.night=night
 	_trip.set_passenger(_host.arena_avatar)
 	_hud.add_child(_trip)
 	_trip.cancelled.connect(func():

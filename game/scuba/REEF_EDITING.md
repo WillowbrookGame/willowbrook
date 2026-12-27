@@ -96,6 +96,21 @@ godot --headless --path . --fixed-fps 60 --script res://game/scuba/test_scuba_ca
 node game/network/browser/test_reef_canyon.mjs
 ```
 
+## Night diving
+
+Choose **Night dive** at the Dive Master. The departure passes a one-trip flag to the reef. Lighting, plankton and jelly schools belong to that trip. Day and night divers share the same reef room, collision, wildlife clock and return boat. Use the gold ladder lights and cyan exit markers to check visibility from below.
+
+Edit the four centers and circle rules in [reef_night.json](../network/browser/reef_night.json). Preserve the order of Moonbell, Rose Veil, Sunburst and Starfall. Each position in the list corresponds to a saved bit in `nightLog`. Leave a clear 4.4 m radius around each center at the jelly's depth. Test a full circle on the swim stick in both directions. The white dot on the small compass shows the diver and the gold arc shows progress. Check that turning back unwinds progress and leaving the ring resets it.
+
+[Night lights](night_lights.gd) batches glows and registers garden patches with the reef streamer. [Night Dive](night_dive.gd) rebuilds each school from progress when it streams back in. [The browser server](../network/browser/reef_night.mjs) checks the diver's path and awards Stars once per jelly. A fresh Chrome profile restored four prizes, 30 Stars and the companion after two server restarts.
+
+On the TB361FU tablet, a 31.9 second Chrome display sample at the starting reef recorded 1,070 intervals, averaging 33.5 fps. The median was 33.32 ms, the 95th percentile was 33.38 ms and the slowest frame took 55.56 ms. Repeat while crossing regions, riding and returning to the shop before assessing sustained performance.
+
+```sh
+godot --headless --path . --script res://game/scuba/test_scuba_night.gd --fixed-fps 60
+node game/network/browser/test_reef_night.mjs
+```
+
 ## The Deep
 
 The trench connects the east side of the ruins to the far side of Shark Canyon. It adds 12,528 m² at X 0 to +116 and Z −216 to −108. Follow Sonar past the canyon above the sharks or cross the shelf near (0, −10, −164). The west air bell is at (22, −21, −161). Rise into its underside, rest for half a second and dive to the first amber ring. Release Down to catch the current. Steer toward the arrows and stay between them through the mint rim. The second current bends sharply at 38 m. The east air bell is at (92, −23, −149).

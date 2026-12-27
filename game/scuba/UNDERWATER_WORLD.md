@@ -107,7 +107,10 @@ The host owns the active parcel, its lift state and each delivery. Changing dive
 
 ## 6 · Give families reasons to return
 
-- Rotate shared encounters including a submarine visit, falling cargo, stolen equipment and a bioluminescent night reef. Keep exits and the boat visible at night.
+- **[Night Dive](REEF_EDITING.md#night-diving) is playable** — Choose **Night dive** at the Dive Master. Friends who choose **Day dive** can still swim with you. Follow glowing plankton and coral, look for the cyan exit lights and find the boat by its gold ladder lights. Both boat rides follow your choice.
+- **Wake the moon jellies** — Swim around Moonbell in Sunbeam Shallows, Rose Veil in Coral Kingdom, Sunburst in Shipwreck Bay and Starfall in The Deep. Go in any order. Use Sonar to find the next jelly. Stay near its depth and follow the light ring in either direction. Backtracking unwinds the circle.
+- **Night rewards** — Each first bloom pays 5 Stars and adds an animated jelly to the Dive Shop case. The full set adds 10 Stars for a total of 30 and unlocks Moonbell as a companion on night dives. The account server saves each bloom. Other divers can visit the Night shelf.
+- **Next** — Rotate shared encounters including a submarine visit, falling cargo and stolen equipment.
 - Add optional home aquariums using the shop collection. Owners decorate and visitors observe. Repeat trips unlock cosmetic variations while movement stays equally capable for everyone.
 - Test old saves, visiting permissions, five consecutive loops, sign-out, controller loss and backgrounding. Target sustained 30 fps on the weakest supported tablet. Record hardware and actual frame times before treating this as achieved.
 
