@@ -39,6 +39,8 @@ func build(world: Node3D) -> void:
 	add_child(ocean)
 	add_child(_waves)
 	_waves.position.y = -2.94
+	if field.get("host_town"):
+		_floor_patch(Vector3(-17.2,.016,26.5),Vector2(10.8,4.5),"ffda9b")
 	_floor_patch(Vector3(-12,.014,18), Vector2(13.6,14.6), "efbd7c")
 	_floor_patch(Vector3(-11,.018,29), Vector2(4.4,7.4), "ffda9b")
 	_floor_patch(Vector3(12,.018,18), Vector2(13,7.5), "f2ca86")
@@ -66,7 +68,7 @@ func build(world: Node3D) -> void:
 			var a := TAU*j/6.0
 			_scatter(ROCKS,island.position+Vector3(32*cos(a),-2.66,27*sin(a)),.84,a)
 		for j in 9:
-			var garden := island.to_global(Vector3(8+j%3*2,.03,floorf(j/3.0)*2))
+			var garden := island.transform * Vector3(8+j%3*2,.03,floorf(j/3.0)*2)
 			_scatter(FLOWERS,garden,2.0)
 	for side in [-1,1]:
 		for j in 24:
@@ -78,14 +80,16 @@ func build(world: Node3D) -> void:
 			if j % 3 == 0:
 				_scatter(FLOWERS,Vector3(side*27.8,0,z),1.13)
 		for j in range(-8,9):
+			if field.get("host_town") and side==1 and j in [-4,-3]: continue
 			_scatter(FENCE,Vector3(j*3.42,0,side*44.5),1)
-			if abs(j)>2:
+			if abs(j)>2 and not (field.get("host_town") and side==1 and j==-2):
 				_scatter(FIR,Vector3(j*3.8,0,side*48),_rng.randf_range(.93,1.5))
 		for j in 17:
 			_scatter(FLOWERS,Vector3(side*_rng.randf_range(7,24),.01,_rng.randf_range(-35,-9)),1.15)
 	for point in [Vector3(-20,0,26),Vector3(-7,0,30),Vector3(-21,0,15),Vector3(-18,0,30),Vector3(9,0,15),Vector3(16,0,15)]:
 		_scatter(FLOWERS,point,1.14)
-	for point in [Vector3(-24,0,26),Vector3(-21,0,-2),Vector3(20,0,26),Vector3(22,0,6),Vector3(15,0,-18)]:
+	for point: Vector3 in [Vector3(-24,0,26),Vector3(-21,0,-2),Vector3(20,0,26),Vector3(22,0,6),Vector3(15,0,-18)]:
+		if field.get("host_town") and point.x==-24: point.x = -27
 		_scatter(CHERRY,point,1.45)
 		var trunk := StaticBody3D.new()
 		add_child(trunk)
@@ -124,7 +128,7 @@ func _grove(center: Vector3, kind: int, count: int, island: Node3D = null) -> vo
 		var angle := i*TAU/count
 		var pos := center + Vector3(cos(angle)*_rng.randf_range(15,25),0,sin(angle)*_rng.randf_range(15,21))
 		if island:
-			var local := island.to_local(pos)
+			var local := island.transform.affine_inverse() * pos
 			if local.z > 5 and absf(local.x)<12: continue
 		_scatter([FIR,CHERRY,SPRUCE][kind],pos,_rng.randf_range(.95,1.84))
 

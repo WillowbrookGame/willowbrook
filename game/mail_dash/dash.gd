@@ -72,7 +72,7 @@ var prize := false
 var learned := 0
 
 func _ready() -> void:
-	TRAVEL.prepare("town")
+	TRAVEL.prepare("plane" if get_tree().has_meta("airfield_dash") else "town")
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	session=get_node_or_null("/root/WillowbrookBrowserSession" if web else "/root/WillowbrookSession")
 	street.lite = web and JavaScriptBridge.eval("window.willowbrookLite===true",true)
@@ -367,7 +367,7 @@ func press(action: String) -> void:
 			tree.set_meta("dash_return",true)
 			if await TRAVEL.change(tree,"res://game/town.tscn")!=OK:
 				tree.remove_meta("dash_return")
-				_flash("Town could not load.",2)
+				_flash("Could not return. Try again.",2)
 	panel.queue_redraw()
 
 func _move(code: String) -> void:

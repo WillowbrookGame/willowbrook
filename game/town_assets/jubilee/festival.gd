@@ -10,6 +10,7 @@ var _balloon_paint: StandardMaterial3D
 var _floaters: Array[Node3D] = []
 var _heights: Array[float] = []
 var camp_backdrop: MeshInstance3D
+var airfield_backdrop: MeshInstance3D
 var trail_backdrop: MeshInstance3D
 var _clock := 0.0
 var _lift := 0.0
@@ -75,7 +76,8 @@ func _skyline() -> void:
 		var pos := Vector3(sin(angle)*127, 24 + i*7 % 15, cos(angle)*121)
 		_piece("Cloud", pos, 7 + i*11 % 10, angle)
 	for i in [-2, -1, 0, 1, 2]:
-		_piece("Forest", Vector3(44*i, 0, -71))
+		var row := _piece("Forest", Vector3(44*i, 0, -71))
+		if i == -1: airfield_backdrop = row
 	for side in [-1, 1]:
 		for z in [-45, -1, 43]:
 			var trees := _piece("Forest", Vector3(87*side, 0, z), 1.0, side*PI/2)

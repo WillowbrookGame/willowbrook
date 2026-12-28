@@ -2,14 +2,10 @@ extends "res://game/map.gd"
 
 const Flight := preload("res://game/airfield/flight.gd")
 const Dispatch := preload("res://game/airfield/dispatch.gd")
-const Scenery := preload("res://game/airfield/scenery.gd")
+const SCENERY_PATH := "res://game/airfield/scenery.gd"
 const Effects := preload("res://game/airfield/effects.gd")
 const PilotLicense := preload("res://game/airfield/pilot_license.gd")
 const Celebration := preload("res://game/airfield/license_celebration.gd")
-const BODIES := [preload("res://game/airfield/courier_0.glb"),preload("res://game/airfield/courier_1.glb"),preload("res://game/airfield/courier_2.glb")]
-const PROP := preload("res://game/airfield/propeller.glb")
-const HALO := preload("res://game/airfield/halo.glb")
-const PARCEL := preload("res://game/airfield/parcel.glb")
 const PAINT_NAMES := ["Cherry red", "Lagoon green", "Berry swirl"]
 const LOGBOOK := &"willowbrook_airmail"
 var flight := Flight.new()
@@ -17,6 +13,9 @@ var display := Dispatch.new()
 var fx := Effects.new()
 var recall := Button.new()
 var _craft := Node3D.new()
+var _bodies: Array[PackedScene] = []
+var _propeller: PackedScene
+var _halo: PackedScene
 var _prop: Node3D
 var _parcel: Node3D
 var _gates: Array[Node3D] = []
@@ -40,6 +39,61 @@ var _save_deadline := 0
 var _signs: Array[Label3D] = []
 
 
+# In connected mode Town owns the player, input router, camera and session.
+# This scene supplies the same tickets, plane simulation and rewards in both modes.
+var host_town
+var _apron := Vector3.ZERO
+
+
+func _ready() -> void:
+	if host_town == null:
+		super._ready()
+		return
+	set_process(false)
+	set_physics_process(false)
+	set_process_input(false)
+	set_process_unhandled_input(false)
+	set_process_unhandled_key_input(false)
+	player = host_town.player
+	camera = host_town.camera
+	_gamepad = host_town._gamepad
+	_touches = host_town._touches
+	arena_avatar = host_town.arena_avatar
+	arena_animation = host_town.arena_animation
+	outdoor_pets = host_town.outdoor_pets
+	enter_button = host_town.enter_button
+	jump_button = host_town.jump_button
+	movement_thumbstick = host_town.movement_thumbstick
+	camera_thumbstick = host_town.camera_thumbstick
+	_touch_layout_scale = host_town._touch_layout_scale
+	_resize_world_hud = host_town._resize_world_hud
+	_apron = position
+	_install_plane()
+	_setup_zone(host_town.get_node("WorldHUD"))
+	display.hide()
+
+
+func _exit_tree() -> void:
+	if host_town == null: super._exit_tree()
+	elif is_instance_valid(recall): recall.queue_free()
+
+
+func _near_at(point: Vector3, radius := INTERACT_RANGE) -> bool:
+	return super._near_at(to_global(point),radius)
+
+
+func _update_camera(delta := 0.0) -> void:
+	if host_town:
+		host_town.look_yaw = look_yaw
+		host_town.look_pitch = look_pitch
+		host_town._update_camera(delta)
+	else: super._update_camera(delta)
+
+
+func airborne() -> bool:
+	return flight.phase != Flight.Phase.PARKED
+
+
 func current_zone_id() -> String:
 	return "airfield"
 
@@ -50,20 +104,32 @@ func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 	env.fog_density = .00235
 	env.fog_light_color = Color("#b7e6f7")
 	sun.directional_shadow_max_distance = 34
-	var scenery := Scenery.new()
+	install_scenery()
+	_install_plane()
+
+
+func install_scenery() -> void:
+	var scenery = load(SCENERY_PATH).new()
 	add_child(scenery)
 	scenery.build(self)
+
+
+func _install_plane() -> void:
+	for index in 3:
+		_bodies.append(load("res://game/airfield/courier_%d.glb" % index))
+	_propeller = load("res://game/airfield/propeller.glb")
+	_halo = load("res://game/airfield/halo.glb")
 	add_child(fx)
 	add_child(_craft)
 	_craft.hide()
-	_prop = PROP.instantiate()
+	_prop = _propeller.instantiate()
 	_craft.add_child(_prop)
 	_prop.position = Vector3(0,1.22,1.76)
-	_parcel = PARCEL.instantiate()
+	_parcel = load("res://game/airfield/parcel.glb").instantiate()
 	add_child(_parcel)
 	_parcel.hide()
 	for island: Node3D in $Islands.get_children():
-		_spots.append(island.get_node("Drop").global_position)
+		_spots.append(to_local(island.get_node("Drop").global_position))
 	var session := get_node_or_null("/root/WillowbrookBrowserSession")
 	_stamps_key = str(session.skate_profile_id()) if OS.has_feature("web") and session != null else "local"
 	var records: Dictionary = get_tree().get_meta(LOGBOOK,{})
@@ -108,7 +174,7 @@ func _set_paint(i: int) -> void:
 	for root: Node3D in [$Field/Plane,_craft]:
 		var previous := root.get_node_or_null("Body")
 		if previous: previous.free()
-		var model: Node3D = BODIES[i].instantiate()
+		var model: Node3D = _bodies[i].instantiate()
 		model.name = "Body"
 		root.add_child(model)
 
@@ -153,7 +219,13 @@ func _fit_zone_hud(_width: float, s: float) -> void:
 
 
 func _process(delta: float) -> void:
-	super._process(delta)
+	if not host_town: super._process(delta)
+	else:
+		arena_avatar = host_town.arena_avatar
+		arena_animation = host_town.arena_animation
+		zone_modal = host_town.zone_modal
+		_gamepad_blurred = host_town._gamepad_blurred
+		changing = host_town.changing
 	if _save_deadline > 0 and not zone_modal and not _gamepad_blurred:
 		_check_save()
 	display.visible = not zone_modal and not _award.active
@@ -166,12 +238,12 @@ func _process(delta: float) -> void:
 	var cruise := flight.phase == Flight.Phase.CRUISE
 	recall.visible = play and flight.phase in [Flight.Phase.ROLL,Flight.Phase.CRUISE]
 	var back := "Land now" if flight.trip == Flight.FREE else "End run"
-	recall.text = back if display.touch and not display.pad else ("B" if display.pad else "R") + " · " + back
+	recall.text = back if display.touch and not display.pad else ("B" if display.pad else "R") + " Â· " + back
 	if enter_button.visible:
-		var prefix := "X · " if display.pad else ("" if display.touch else "E · ")
-		enter_button.text = prefix + _interaction_text()
+		var prefix := "X Â· " if display.pad else ("" if display.touch else "E Â· ")
+		enter_button.text = prefix + (host_town._normal_interaction_text() if host_town else _interaction_text())
 	jump_button.visible = play and (cruise or (flight.phase == Flight.Phase.PARKED and not _tower))
-	jump_button.text = ("A · Roll" if display.pad else "Roll") if cruise else "Jump"
+	jump_button.text = ("A Â· Roll" if display.pad else "Roll") if cruise else "Jump"
 	movement_thumbstick.visible = play and not _tower and (cruise or flight.phase == Flight.Phase.PARKED or (flight.phase == Flight.Phase.ROLL and flight.solo()))
 	camera_thumbstick.visible = play and display.touch and flight.phase not in [Flight.Phase.DROP,Flight.Phase.APPROACH]
 	if camera_thumbstick.visible and not _touch_layout:
@@ -184,7 +256,7 @@ func _interaction_text() -> String:
 	if _tower: return "Go back down"
 	if flight.phase == Flight.Phase.CRUISE and flight.can_call_copilot(): return "I'll steer" if flight.assist else "Copilot"
 	if flight.phase != Flight.Phase.PARKED: return ""
-	if _near_at($Field/Departures.position,3.6): return "Back to Town"
+	if not host_town and _near_at($Field/Departures.position,3.6): return "Back to Town"
 	if _near_at($Field/PaintShop.position,3.15): return "Change paint"
 	if _near_at($Field/Tower.position,4.8): return "Tower view"
 	if _near_at($Field/Plane.position,4.65): return "Save stamp" if _saving >= 0 else "Choose flight"
@@ -201,8 +273,8 @@ func _interact() -> void:
 			_save_visit()
 			_change_zone(TOWN,"airfield_town_return")
 		"Change paint":
-			_set_paint((_paint+1)%BODIES.size())
-			fx.celebrate($Field/Plane.position+Vector3.UP*1.7)
+			_set_paint((_paint+1)%_bodies.size())
+			fx.celebrate($Field/Plane.global_position+Vector3.UP*1.7)
 			display.say(PAINT_NAMES[_paint])
 			_save_visit()
 		"Choose flight":
@@ -216,6 +288,9 @@ func _interact() -> void:
 			look_yaw = 1.62 if _tower else 0.0
 			look_pitch = -.48 if _tower else DEFAULT_LOOK_PITCH
 			player.rotation.y = look_yaw
+			if host_town:
+				host_town.look_yaw = look_yaw
+				host_town.look_pitch = look_pitch
 		"Copilot","I'll steer":
 			flight.assist = not flight.assist
 			display.say("Relax! I'll fly for you." if flight.assist else "Your turn to fly!",1.7)
@@ -237,6 +312,11 @@ func _launch() -> void:
 		display.queue_redraw()
 		return
 	_board(false)
+	if host_town:
+		# Free flight can circle 210 m, across Town and the ferry. Isolate
+		# the flight volume while keeping every waypoint field-local.
+		position.y = 1200.
+		camera.far = 580.
 	flight.begin(display.selected,_spots,display.passed)
 	if flight.trip==Flight.RALLY: TRAVEL.prepare("snowbell")
 	_landing_gift = false
@@ -245,17 +325,17 @@ func _launch() -> void:
 	_stay = 0
 	player.set_physics_process(false)
 	player.velocity = Vector3.ZERO
-	player.position = flight.pos
+	player.global_position = to_global(flight.pos)
 	player.rotation.y = 0
 	arena_avatar.hide()
 	if is_instance_valid(outdoor_pets): outdoor_pets.hide()
 	$Field/Plane.hide()
 	_craft.show()
 	for i in flight.rings.size():
-		var gate: Node3D = HALO.instantiate()
+		var gate: Node3D = _halo.instantiate()
 		add_child(gate)
 		gate.position = flight.rings[i]
-		gate.look_at(Vector3(0,gate.position.y,Flight.RUN_END.z))
+		gate.look_at(to_global(Vector3(0,gate.position.y,Flight.RUN_END.z)))
 		_gates.append(gate)
 	fx.chime(2)
 	_draw_plane(0)
@@ -275,7 +355,10 @@ func _park() -> void:
 	$Field/Plane.show()
 	for gate in _gates: gate.queue_free()
 	_gates.clear()
-	player.position = $Field/Plane.position + Vector3(-.5,.08,4)
+	if host_town:
+		position = _apron
+		camera.far = host_town.air_link.WALK_FAR
+	player.global_position = $Field/Plane.global_position + Vector3(-.5,.08,4)
 	player.rotation.y = 0
 	player.set_physics_process(true)
 	player.velocity = Vector3.ZERO
@@ -298,17 +381,17 @@ func _park() -> void:
 		fx.celebrate(player.position+Vector3.UP)
 		display.say("All twelve sky stars!",4)
 	elif flight.returned:
-		display.say("Welcome back, pilot!   •   %d sky stars" % flight.hits.size())
+		display.say("Welcome back, pilot!   â€¢   %d sky stars" % flight.hits.size())
 	elif flight.trip != Flight.FREE:
 		display.say("Try again! Fly home to finish the run.")
 	else:
-		display.say("Welcome back!   •   %d sky stars" % flight.hits.size())
+		display.say("Welcome back!   â€¢   %d sky stars" % flight.hits.size())
 
 
 func _save_stamp() -> void:
 	player.movement_locked = true
 	_save_deadline = Time.get_ticks_msec() + 4000
-	display.say("Saving your stamp…",4)
+	display.say("Saving your stampâ€¦",4)
 	PilotLicense.record_pass(self,_saving)
 	_check_save()
 
@@ -321,14 +404,14 @@ func _check_save() -> void:
 	_save_deadline = 0
 	player.movement_locked = false
 	if saved <= _saving:
-		display.say("Stamp not saved yet • Try again at the plane",5)
+		display.say("Stamp not saved yet â€¢ Try again at the plane",5)
 		return
 	_saving = -1
 	display.passed = saved
 	display.selected = saved
 	if saved < PilotLicense.COMPLETE:
 		fx.celebrate(player.position+Vector3.UP)
-		display.say("Stamp earned!   Next up • " + Dispatch.NAMES[saved],4)
+		display.say("Stamp earned!   Next up â€¢ " + Dispatch.NAMES[saved],4)
 		return
 	_reset_input_context()
 	player.movement_locked = true
@@ -358,9 +441,12 @@ func _physics_process(delta: float) -> void:
 	if _save_deadline > 0: return
 	_time += delta
 	if flight.phase == Flight.Phase.PARKED:
-		super._physics_process(delta)
+		if host_town:
+			look_yaw = host_town.look_yaw
+			look_pitch = host_town.look_pitch
+		else: super._physics_process(delta)
 		if _tower:
-			camera.global_transform = Transform3D(Basis(Vector3.UP,look_yaw)*Basis(Vector3.RIGHT,look_pitch),$Field/Tower.position+Vector3.UP*16.3)
+			camera.global_transform = Transform3D(Basis(Vector3.UP,look_yaw)*Basis(Vector3.RIGHT,look_pitch),$Field/Tower.global_position+Vector3.UP*16.3)
 		_tick_mail()
 		return
 	var stick := player.analog_motion() + Input.get_vector("ui_left","ui_right","ui_up","ui_down")
@@ -410,7 +496,7 @@ func _tick_mail() -> void:
 				display.say("All five! Rainbow trails unlocked!")
 				fx.celebrate(player.position)
 			else:
-				display.say("Lost letter!   %d / 5   •   Find all five" % display.letters)
+				display.say("Lost letter!   %d / 5   â€¢   Find all five" % display.letters)
 				fx.chime(display.letters)
 			_save_visit()
 
@@ -418,14 +504,14 @@ func _tick_mail() -> void:
 func _draw_plane(delta: float) -> void:
 	var heading := Basis(Vector3.UP,flight.yaw)
 	var tilt := heading*Basis(Vector3.RIGHT,flight.pitch)*Basis(Vector3.BACK,flight.bank+flight.roll)
-	player.position = flight.pos
+	player.global_position = to_global(flight.pos)
 	player.rotation.y = flight.yaw
 	_craft.transform = Transform3D(tilt*Basis(Vector3.UP,PI),flight.pos+Vector3.UP*1.22-tilt.y*1.22)
 	_prop.rotation.z += delta*(11+flight.speed*1.34)
 	fx.fly(_craft.transform,flight.speed,display.letters==5 or display.passed==PilotLicense.COMPLETE,flight.boost>1)
 	var cruise := flight.phase == Flight.Phase.CRUISE
 	var aim := heading*Basis(Vector3.UP,_orbit.x)*Basis(Vector3.RIGHT,clampf(_orbit.y,-.65,.65))
-	var eye := flight.pos+Vector3.UP*1.4
+	var eye := to_global(flight.pos)+Vector3.UP*1.4
 	var chase := eye+aim*Vector3(0,3.35,9.3)
 	camera.fov = 62+smoothstep(14.5,22.5,flight.speed)*8
 	camera.global_position = chase
@@ -444,16 +530,16 @@ func _draw_plane(delta: float) -> void:
 		_parcel.rotation.y = $Islands.get_child(flight.trip).rotation.y
 		var island: Node3D = $Islands.get_child(flight.trip)
 		camera.global_position = island.to_global(Vector3(lerpf(15,5,t),lerpf(17,6.8,t),lerpf(36,17,t)))
-		camera.look_at(_parcel.position.lerp(island.to_global(Vector3(0,3.25,4)),.17+t*.83))
+		camera.look_at(_parcel.global_position.lerp(island.to_global(Vector3(0,3.25,4)),.17+t*.83))
 		if not _landing_gift and t>=.97:
 			_landing_gift = true
-			fx.celebrate(stop)
+			fx.celebrate(to_global(stop))
 			var friend := island.get_node("Friend")
 			var hop := create_tween().set_loops(3).set_trans(Tween.TRANS_SINE)
 			hop.tween_property(friend,"position:y",1.5,.21)
 			hop.tween_property(friend,"position:y",0.0,.22)
 	if cruise:
-		var next := flight.target()
+		var next := to_global(flight.target())
 		display.behind = camera.is_position_behind(next)
 		display.target = camera.unproject_position(next)
 
@@ -521,7 +607,9 @@ func _route_gamepad(event: InputEvent) -> void:
 		"skate_back":
 			if _tower: _interact()
 			else: _land()
-		"interact": _interact()
+		"interact":
+			if host_town: host_town._interact()
+			else: _interact()
 		"jump": _request_world_jump()
 		"primary": _world_primary_action()
 
@@ -592,10 +680,10 @@ func _press_ticket(point: Vector2, pressed: bool, finger: int) -> void:
 func show_pilot(remote: Dictionary, pos: Vector3, delta: float) -> bool:
 	# Normal jumps peak below 2.2 m. Flight never needs a new packet or
 	# a larger world envelope. Draw a cosmetic courier for airborne friends.
-	var flying := pos.y > 2.7
+	var flying := to_local(pos).y > 2.7
 	if flying and not remote.has("airplane"):
-		var plane: Node3D = BODIES[1].instantiate()
-		var propeller := PROP.instantiate()
+		var plane: Node3D = _bodies[1].instantiate()
+		var propeller := _propeller.instantiate()
 		plane.add_child(propeller)
 		propeller.position = Vector3(0,1.22,1.76)
 		plane.rotation.y = PI

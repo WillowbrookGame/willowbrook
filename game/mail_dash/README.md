@@ -1,6 +1,6 @@
 # Air Mail Dash
 
-Find the striped postal garage on the north side of Town, just east of the Airfield gate. Look for the blue van under the winged envelope. Stand on its chequered line and choose **Air Mail Dash**. The route uses your current outfit. If you have an active companion, it runs beside you. No flight licence or starting Stars are required.
+In the [connected Airfield preview](../airfield/README.md), walk through the striped gate between the Bank and Vet and follow the lane. The postal garage is left of the Air Mail hangar. Leaving Dash brings you back to the garage. With the preview disabled, find the garage just east of the Airfield gate in Town. Look for the blue van under the winged envelope. Stand on its chequered line and choose **Air Mail Dash**. The route uses your current outfit. If you have an active companion, it runs beside you. No flight licence or starting Stars are required.
 
 ## First delivery
 

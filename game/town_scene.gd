@@ -44,7 +44,16 @@ var lite_graphics := false
 var skydive: Node3D
 var _flight_queued := false
 
+var air_link
 var ferry_link
+
+
+func _at_field() -> bool:
+	return air_link != null and air_link.inside
+
+
+func show_pilot(remote: Dictionary, pos: Vector3, delta: float) -> bool:
+	return _at_field() and air_link.field.show_pilot(remote,pos,delta)
 
 
 func _ready() -> void:
@@ -60,6 +69,14 @@ func _ready() -> void:
 		if get_tree().has_meta("island_ferry_return"):
 			get_tree().remove_meta("island_ferry_return")
 			ferry_link.return_from_shop()
+	var stream_air := "--airfield-stream" in OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		var search: String = JavaScriptBridge.get_interface("window").location.search
+		stream_air = "airfield-stream=1" in search.trim_prefix("?").split("&")
+	if stream_air:
+		air_link = load("res://game/airfield/link.gd").new()
+		add_child(air_link)
+		air_link.setup(self)
 	if _full_trail and get_tree().has_meta("valley_return"):
 		get_tree().remove_meta("valley_return")
 		crossing.call("return_to_landing")
@@ -72,6 +89,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if skydive == null: super._process(delta)
+	if _at_field(): air_link.field._process(delta)
 
 
 func _sync_town_home_exteriors() -> void:
@@ -264,6 +282,7 @@ func _vehicle_route_prompt() -> String:
 
 
 func _near_airmail() -> bool:
+	if air_link and not air_link.failed: return false
 	return is_instance_valid(get_node_or_null("AirMail")) and _near_at($AirMail/Board.global_position, 2.8)
 
 
@@ -272,6 +291,7 @@ func _at_balloon() -> bool:
 	return absf(p.y)<1.25 and Vector2(p.x,p.z).length()<2.65
 
 func _near_dash() -> bool:
+	if air_link and not air_link.failed: return _at_field() and _near_at($DashDepot/Board.global_position,2.65)
 	return _near_at($DashDepot/Board.global_position, 2.65)
 
 func _in_forest() -> bool:
@@ -360,10 +380,13 @@ func _cancel_departure() -> void:
 		if cover!=null: cover.cancel()
 
 func _enter_dash() -> void:
+	if _at_field(): get_tree().set_meta("airfield_dash",true)
 	var tree := get_tree()
 	tree.set_meta("mail_runner",{"character":arena_avatar.get_meta("avatar_id"),"style":arena_avatar.get_meta("style","-----")})
 	await _change_zone("res://game/mail_dash/dash.tscn")
-	if not changing: tree.remove_meta("mail_runner")
+	if not changing:
+		tree.remove_meta("mail_runner")
+		tree.remove_meta("airfield_dash")
 
 
 func _town_extra_interact() -> bool:
@@ -426,6 +449,7 @@ func _end_guard_conversation() -> void:
 	set_zone_modal(false)
 
 func _consume_zone_input(event: InputEvent) -> bool:
+	if _at_field(): return air_link.field._consume_zone_input(event)
 	if _in_forest(): return false
 	if is_instance_valid(_neighborhood_picker) and event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
@@ -441,6 +465,9 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
+	if _at_field():
+		super._input(event)
+		return
 	if _at_island_pier():
 		super._input(event)
 		return
@@ -485,6 +512,9 @@ func _input(event: InputEvent) -> void:
 	super._input(event)
 
 func _route_gamepad(event: InputEvent) -> void:
+	if _at_field():
+		air_link.field._route_gamepad(event)
+		return
 	if flight_deck.notice.visible:
 		_gamepad.update(event, true)
 		if event is InputEventJoypadButton and event.pressed and event.device == _gamepad.device and not _gamepad_blurred:
@@ -523,6 +553,7 @@ func _route_gamepad(event: InputEvent) -> void:
 
 
 func current_zone_id() -> String:
+	if _at_field(): return "airfield"
 	if indoor: return room_id
 	return "beach" if _at_island_pier() else super.current_zone_id()
 
@@ -548,6 +579,11 @@ func _take_ferry() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _at_field():
+		var field = air_link.field
+		if not field.airborne() and not field._zone_blocks_world(): super._physics_process(delta)
+		field._physics_process(delta)
+		return
 	if ferry_link and ferry_crossing.landing:
 		ferry_link.advance(delta)
 		return
@@ -575,6 +611,9 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(park_benches): park_benches.match_avatar()
 
 func _turn_arena_view(relative: Vector2, sensitivity: float) -> void:
+	if _at_field() and air_link.field.airborne():
+		air_link.field._turn_arena_view(relative,sensitivity)
+		return
 	if _in_forest(): _forest()._framing = false
 	super._turn_arena_view(relative, sensitivity)
 	if town_skating != null and town_skating.riding and not relative.is_zero_approx():
@@ -613,6 +652,7 @@ func _ensure_starlight() -> void:
 	starlight.setup(self)
 
 func _tick_zone(delta: float) -> void:
+	if _at_field(): return
 	if _at_island_pier(): return
 	if _in_forest():
 		_forest().stream_tick(delta)
@@ -631,9 +671,12 @@ func _tick_zone(delta: float) -> void:
 
 func _update_zone_controls(blocked: bool) -> void:
 	if town_skating != null:
-		town_skating.fit_controls(blocked)
+		town_skating.fit_controls(blocked or _at_field())
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if _at_field():
+		super._unhandled_key_input(event)
+		return
 	if _in_forest():
 		super._unhandled_key_input(event)
 		return
@@ -659,6 +702,11 @@ func _shop_controls() -> bool:
 
 
 func _interact() -> void:
+	if _at_field():
+		if not _world_input_blocked():
+			if _near_dash(): _enter_dash()
+			else: air_link.field._interact()
+		return
 	if _shop_controls():
 		ferry_link.coast.dive_shop.interact()
 		return
@@ -684,9 +732,13 @@ func _interact() -> void:
 	super._interact()
 
 func _zone_blocks_world() -> bool:
+	if _at_field(): return air_link.field._zone_blocks_world()
 	return town_skating != null and town_skating.wipeout.active()
 
 func _request_world_jump() -> void:
+	if _at_field():
+		air_link.field._request_world_jump()
+		return
 	if _in_forest():
 		if not _world_input_blocked(): _forest()._request_world_jump()
 		return
@@ -710,6 +762,7 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if get_tree().has_meta("airfield_dash") and get_tree().has_meta("dash_return"): return
 	if get_tree().has_meta("dash_return"):
 		get_tree().remove_meta("dash_return")
 		player.global_position = $DashDepot/Board.global_position+Vector3(0,.12,1)
@@ -813,6 +866,9 @@ func _town_room_at() -> Dictionary:
 	return super._town_room_at()
 
 func _normal_interaction_text() -> String:
+	if _at_field():
+		if _world_input_blocked(): return ""
+		return "Air Mail Dash" if _near_dash() else air_link.field._interaction_text()
 	if _shop_controls(): return ferry_link.coast.dive_shop.prompt()
 	if _at_island_pier(): return super._normal_interaction_text()
 	if _in_forest(): return "" if _world_input_blocked() else _forest()._town_extra_prompt()
@@ -884,6 +940,7 @@ func _enter_solo_paintball() -> void:
 
 
 func _world_primary_action() -> bool:
+	if _at_field(): return air_link.field._world_primary_action()
 	if _in_forest(): return _forest()._world_primary_action()
 	return super._world_primary_action()
 
@@ -893,6 +950,7 @@ func _zone_local_actions_paused() -> bool:
 
 
 func _fit_zone_hud(width: float, scale_factor: float) -> void:
+	if _at_field(): air_link.field._fit_zone_hud(width,scale_factor)
 	if _full_trail and crossing.stage == CROSSING.Step.READY:
 		_forest()._fit_zone_hud(width,scale_factor)
 
@@ -920,3 +978,9 @@ func draw_woods_peer(peer: Dictionary, carrying: bool) -> void:
 
 func pose_camper(id: int, peer: Dictionary) -> bool:
 	return _in_forest() and _forest().pose_camper(id,peer)
+
+func _toggle_walking_view() -> bool:
+	if _at_field():
+		if air_link.field._tower: return false
+		if air_link.field.airborne(): return air_link.field._toggle_walking_view()
+	return super._toggle_walking_view()

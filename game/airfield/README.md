@@ -2,6 +2,22 @@
 
 The striped gate on the north side of Town, between the bank and the vet, goes to a separate outdoor map. Turn left at the last musical arch when walking toward the arcade. The matching gate behind the plane goes back to Town.
 
+## Connected route on the prototype branch
+
+For an isolated Web preview, append `?town-stream=1&woods-full=1&ferry-stream=1&lazy-scene=1&airfield-stream=1`. The last flag enables the northern walk. Without it the original gate and Town depot remain available.
+
+Walk through the striped gate between the Bank and Vet. Follow the cherry trees to the Air Mail hangar. The Dash truck is on the left. Choosing **Air Mail Dash** starts the existing minigame. Its exit returns you to the truck. Follow the Town sign to walk home.
+
+The link prepares the controller with Town, stages models as the player approaches, and releases the field beyond 42 m from the Town gate on the way back. The extra evergreens and the lane stay visible from Town. The model list in `link.gd` stages expensive scene dependencies, so check initial frame timings after changing the airfield art. This is scene streaming within the existing Web package.
+
+Town owns the player, camera and controls. Network poses and flight waypoints stay relative to the field. Takeoff temporarily moves the flight volume above Town to keep the original course clear. The server still checks and records the next stamp. The Dash wallet and replay protocol are unchanged. Use disposable accounts for testing.
+
+Run the connected walk, failure, flight and return checks with an in-memory test profile.
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://game/airfield/test_link.gd -- --town-stream --woods-full --ferry-stream --airfield-stream
+```
+
 ## Play
 
 Use the usual walking, jumping and camera controls. Interact with the plane to see four tickets. You can also change the plane's paint at the cans, look out from the tower, or collect five lost letters on foot. The letters or a pilot license unlock rainbow trails. Paint, letters and the twelve-star free flight badge last for the current play session.
