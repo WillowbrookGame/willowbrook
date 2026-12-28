@@ -19,8 +19,11 @@ at the door. Head back to the gangway for the ferry home.
 Town keeps its camera, player, water and session. The boat carries the visible
 avatar while the player body stays at the departure dock. On the outward leg
 the client builds the pier, mounts the pre-baked sand and prepares activity
-areas across several frames. The ferry removes the distant postcard when
-Town starts. The curved shore draws before the piers and horizon.
+areas across several frames. Town uses one opaque, non-colliding
+Island mesh at the same transform as the full shore. The detailed landing
+replaces it on the same frame that the pier and shoreline become visible.
+The distant mesh returns on the home leg or a cancelled departure. The
+reverse view already uses TownStream's existing distance meshes.
 A missing ground check holds the boat for up to a second before returning
 control at the origin. The return trip releases the Island and fishing HUD.
 
@@ -38,7 +41,13 @@ editing beach scenery. The streamed shore has its own outline. After changing
 the outline, sand material or ferry berth, regenerate IslandSand.scn with
 `godot --headless --path . --script res://game/bake_island_coast.gd`.
 It bakes the visible surface, waterline distance, floor and perimeter guard.
-The original unconnected Island keeps its old shape. After edits to roofs
+The original unconnected Island keeps its old shape. After a coast bake,
+or changes to distant landmarks, run
+`godot --headless --path . --script res://game/bake_island_distance.gd`.
+The distant silhouette uses the real sand geometry plus simplified shapes.
+Match the palm, awning and roof positions to the foreground art when editing.
+The Strand mesh includes plants and fishing gear, so adjust individual shell
+positions in build_cove.py instead of moving the entire mesh. After edits to roofs
 or boats run
 `godot --headless --path . --script res://game/bake_island_shapes.gd` with
 the imported project. This stores the original collision surfaces without

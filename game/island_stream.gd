@@ -57,10 +57,6 @@ func prepare(step: int) -> bool:
 			var scenery := part("Cove")
 			if not scenery: return false
 			for piece: MeshInstance3D in scenery.find_children("*","MeshInstance3D",true,false):
-				# Pull the loose shells inland from the small fishing coves.
-				if piece.name=="Strand":
-					piece.scale.x = .86
-					piece.position.z += 2.3
 				if piece.material_override is ShaderMaterial:
 					piece.material_override.set_shader_parameter("coast_inverse",global_transform.affine_inverse())
 		9:

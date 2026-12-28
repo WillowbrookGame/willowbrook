@@ -14,6 +14,7 @@ var origin: Dock
 var dest: Dock
 var island: Dock
 var strip: Node3D
+var distant := MeshInstance3D.new()
 var on_island := false
 const LAST_STAGE := 25
 const sailing := 6.5
@@ -41,7 +42,10 @@ func setup(host) -> void:
 	town.get_node("TownLayout/TownScenery/Waterfront/DistantBeachSnapshot").queue_free()
 	position = Vector3(-5,0,144)
 	rotation.y = PI
-
+	distant.name = "DistantIsland"
+	distant.mesh = load(ROOT+"IslandDistance.res")
+	distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(distant)
 
 
 func begin() -> void:
@@ -129,6 +133,7 @@ func _prepare(resuming := false) -> void:
 				# Draw the foreground first. Add distant piers, cove and sky
 				# in separate frames, while the ramp is still stowing.
 				if stage==8 and not _failed:
+					distant.hide()
 					strip.show()
 	costs[job] = Time.get_ticks_usec()-start
 	stage += 1
@@ -271,6 +276,8 @@ func _complete() -> void:
 		body.collision_mask = _old_mask
 		coast.leave()
 		coast = null
+		strip.hide()
+		distant.show()
 		strip.queue_free()
 		strip = null
 		island = null
@@ -290,6 +297,8 @@ func _complete() -> void:
 func _abort() -> void:
 	_release()
 	if not on_island and strip:
+		strip.hide()
+		distant.show()
 		strip.queue_free()
 		strip = null
 		island = null

@@ -27,7 +27,9 @@ func run() -> void:
 	current_scene = town
 	await frames(10)
 	link = town.ferry_link
-	check(not town.has_node(POSTCARD),"Open water at the pier")
+	check(not town.has_node(POSTCARD) and link.distant.visible,"Island visible from Town")
+	check(link.distant.mesh.get_surface_count()==1 and link.distant.get_child_count()==0,"One visual surface")
+	check(link.distant.mesh.get_faces().size()<=7500,"Distant triangle budget")
 	var net = root.get_node("WillowbrookSession")
 	var player = town.player
 	var camera = town.camera
@@ -41,6 +43,8 @@ func run() -> void:
 		check(town.changing and player.movement_locked,"Repeated tap")
 		for frame in 1050:
 			await physics_frame
+			var full_shore: bool = link.strip!=null and link.strip.visible
+			check(link.distant.visible!=full_shore,"Exactly one Island during boarding or sailing")
 			check(not root.has_node("WillowbrookTravel"),"Unexpected card")
 			if not town.changing: break
 		await frames(8)
@@ -55,7 +59,7 @@ func run() -> void:
 		player.held.clear()
 		check(net._presence_sample().position.z<pos.z-1.,"Walk inland")
 		if home:
-			check(not link.strip and not town.has_node(POSTCARD),"Release Island")
+			check(link.distant.visible and not link.strip and not town.has_node(POSTCARD),"Release Island")
 			check(not town.beach and town.fishing_ui==null and not town.has_node("BeachFishing"),"Release fishing controls")
 		elif i==0:
 			await activities()
@@ -66,7 +70,7 @@ func run() -> void:
 		town._interact()
 		link._failed=true
 		await frames(6)
-		check(not town.changing and not player.movement_locked and net.zone=="town" and not town.has_node(POSTCARD),"Abort and restore")
+		check(link.distant.visible and not town.changing and not player.movement_locked and net.zone=="town" and not town.has_node(POSTCARD),"Abort and restore")
 		# Even if the player boards at the lip, missing ground must not
 		# commit the zone or leave the gangway up. Force a late readiness signal.
 		var dock = town._ferry_landing()
@@ -79,7 +83,7 @@ func run() -> void:
 		await frames(650)
 		check(link._hold>=1. and not town.changing and not link.on_island,"Timeout restores origin")
 		check(not player.movement_locked and player.is_on_floor() and not town.has_node(POSTCARD) and dock._boat.visible,"Safe recovery at ramp")
-		check(not link.strip and net.zone=="town","No partial Island after timeout")
+		check(link.distant.visible and not link.strip and net.zone=="town","No partial Island after timeout")
 	print("Ferry errors ",errors)
 	quit(1 if errors else 0)
 
