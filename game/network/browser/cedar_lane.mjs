@@ -10,9 +10,13 @@ export const connected=p=>p.cedarLane===true&&(p.zone==='town'||inGrove(p)||(p.m
 export const loopCenter=block=>block===1?58:-58;
 export const loopDepth=z=>z+2*Math.max(-6,Math.min(6,z));
 export const loopAddress=d=>d-Math.max(-12,Math.min(12,d*2/3));
+// The 16 m gap between lots holds the connector. Keep the original
+// coordinates for standalone streets and all stored home addresses.
+export const streetX=x=>x-8+8*Math.max(-1,Math.min(1,x/1.5));
+export const addressX=x=>x+8-8*Math.max(-1,Math.min(1,(x+8)/9.5));
 function sweep(x){
- const t=Math.max(0,1-Math.abs(x-4.8)/31.8);
- return 11.4*t*t*(3-2*t);
+ const t=Math.max(0,Math.min(1,(27-Math.abs(x))/21));
+ return 8.5*t*t*(3-2*t);
 }
 export function streetZ(area,x,z){
  if(!inGrove(area)&&!inMaple(area))return z;
@@ -29,15 +33,15 @@ export function addressZ(area,x,z){
  return side*((at-arc+6)/(1+.16*arc)-6);
 }
 export const worldPoint=(area,row)=>inGrove(area)||inMaple(area)
- ?{...row,x:row.x-(inMaple(area)?202:120),z:streetZ(area,row.x,row.z)-12}:row;
+ ?{...row,x:streetX(row.x)-(inMaple(area)?278:144),z:streetZ(area,row.x,row.z)-12}:row;
 export function otherSide(area,x,z,maple=false){
  if(area.residential)return null;
  if(maple&&Math.abs(z)<=3.6){
-  if(inGrove(area)&&x< -41.2)return {zone:'neighborhood',housingBlock:1,x:x+82,z};
-  if(inMaple(area)&&x>40.8)return {zone:'neighborhood',housingBlock:0,x:x-82,z};
+  if(inGrove(area)&&x< -53.2)return {zone:'neighborhood',housingBlock:1,x:x+118,z};
+  if(inMaple(area)&&x>64.8)return {zone:'neighborhood',housingBlock:0,x:x-118,z};
  }
- if(inGrove(area)&&x>westEdge+120)return {zone:'town',housingBlock:null,x:x-120,z:z-12};
- if(area.zone==='town'&&x<westEdge)return {zone:'neighborhood',housingBlock:0,x:x+120,z:z+12};
+ if(inGrove(area)&&x>westEdge+144)return {zone:'town',housingBlock:null,x:x-144,z:z-12};
+ if(area.zone==='town'&&x<westEdge)return {zone:'neighborhood',housingBlock:0,x:x+144,z:z+12};
  return null;
 }
 export function acrossLane(q,p){

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {acrossLane,cedarLots,worldPoint,streetZ,addressZ} from './cedar_lane.mjs';
+import {acrossLane,cedarLots,worldPoint,streetX,addressX,streetZ,addressZ} from './cedar_lane.mjs';
 import {atHomeZone} from './housing_addresses.mjs';
 import {createVehicleWorld,loopGround,neighborhoodDriveway} from './vehicle_world_preview.mjs';
 
@@ -14,7 +14,7 @@ homes.push({id:6,owner:1,locked:true,variant:'family',paint:'default',furniture:
 assert.deepEqual(cedarLots(homes)[0],{lot:0,occupied:true,variant:'family',paint:'default',trees:false,fence:false,decor:false});
 
 const [driver,passenger]=Object.values(profiles).map(profile=>({profile,zone:'town',cedarLane:true,x:-72,y:0,z:-12,grounded:true,updated:0}));
-const grove={zone:'neighborhood',housingBlock:0,cedarLane:true,x:36,z:1};
+const grove={zone:'neighborhood',housingBlock:0,cedarLane:true,x:60,z:1};
 assert(acrossLane(driver,grove)&&acrossLane(grove,driver));
 assert(!acrossLane({...driver,cedarLane:false},grove));
 assert(!acrossLane(driver,{...grove,housingBlock:1}));
@@ -56,20 +56,25 @@ assert.equal(passenger.vehicleSeat.seat,'passenger');
 console.log('PASS Cedar public lots, private and legacy isolation, driver and passenger both ways without a coordinate jump');
 
 // A new block must exist and both seats must acknowledge its approach.
-Object.assign(body,{zone:'neighborhood',housingBlock:0,x:-39,z:0,yaw:Math.PI/2,speed:0});
+Object.assign(body,{zone:'neighborhood',housingBlock:0,x:-51,z:0,yaw:Math.PI/2,speed:0});
 for(const p of [driver,passenger])Object.assign(p,{zone:'neighborhood',housingBlock:0,mapleLane:true,mapleReady:true});
 drive(1,30);
 assert.equal(body.housingBlock,0);
+Object.assign(body,{x:-46,z:6,speed:0,yaw:0,residential:false});
+drive(1,8);
+assert(body.z>4);
 while(homes.length<22)homes.push({id:homes.length});
+drive(1,15);
+assert(Math.abs(body.z)<3.6);
 passenger.mapleReady=false;
-Object.assign(body,{x:-40,speed:0});
+Object.assign(body,{x:-52,z:0,yaw:Math.PI/2,speed:0});
 drive(1,25);
 assert.equal(body.housingBlock,0);
 passenger.mapleReady=true;
 drive(1,30);
 assert.equal(body.housingBlock,1);
-const maple={...grove,mapleLane:true,housingBlock:1,x:39};
-const gate={...grove,mapleLane:true,x:-39};
+const maple={...grove,mapleLane:true,housingBlock:1,x:63};
+const gate={...grove,mapleLane:true,x:-51};
 assert(acrossLane(gate,maple)&&acrossLane(maple,gate));
 assert(!acrossLane({...gate,mapleLane:false},maple));
 assert(!acrossLane(gate,{...maple,zone:'private'}));
@@ -77,14 +82,20 @@ drive(-1,125);
 assert.equal(body.housingBlock,0);
 assert.equal(driver.vehicleSeat.seat,'driver');
 assert.equal(passenger.vehicleSeat.seat,'passenger');
+// Follow the centre line directly over the former roundabout island.
+Object.assign(body,{housingBlock:0,x:-39,z:0,yaw:Math.PI/2,speed:0,residential:false});
+drive(1,51);
+assert.equal(body.housingBlock,1);
+assert(Math.abs(body.z)<1e-6);
 console.log('PASS Maple bend in both directions, passenger readiness, private isolation and seat continuity');
 
 // Keep the original lot and vehicle frames even at the deepest part of a bend.
 for(const area of [grove,maple]){
  const side=area.housingBlock===0?1:-1;
- assert.equal(streetZ(area,4.8,0),11.4*side);
- for(const x of [-41.2,-34,-27,37,40.8])assert.equal(streetZ(area,x,0),0);
- for(let x=-42;x<42;x+=.5){
+ assert.equal(streetZ(area,4.8,0),8.5*side);
+ for(const x of [-53.2,-46,-27,37,64.8])assert.equal(streetZ(area,x,0),0);
+ for(let x=-54;x<66;x+=.5){
+  assert(Math.abs(addressX(streetX(x))-x)<1e-8);
   let last=-Infinity;
   for(const z of [-28,-16,-12.42,-11,-10.6,-8.6,-6,-3,0,3,6,8.6,10.6,11,12.42,16,28]){
    const projected=streetZ(area,x,z);
@@ -100,7 +111,7 @@ for(const area of [grove,maple]){
   for(let step=0;step<280&&direction*(body.x-start)<58;step++){
    const before=worldPoint(body,body);
    const dx=direction*4.3;
-   const want=Math.atan2(-dx,before.z+12-streetZ(area,body.x+dx,0));
+   const want=Math.atan2(-dx,before.z+12-streetZ(area,addressX(streetX(body.x)+dx),0));
    const steer=Math.max(-1,Math.min(1,(body.yaw-want)*3.8));
    world.input(driver,{throttle:Math.max(-1,Math.min(1,(6.8-body.speed)*.7)),steer},now+=50);
    world.tick(now,.05);
@@ -126,6 +137,9 @@ for(const area of [grove,maple]){
  assert(!atHomeZone(street,address)&&atHomeZone(loop,address)&&atHomeZone(area,address));
  for(let i=0;i<8;i++){
   const pad=neighborhoodDriveway(i,block);
+  // The entire flared lip must land on the straight, with at least
+  // four more metres of curb before the nearest bend.
+  assert(streetX(pad.x)-2.84>=-52+4&&streetX(pad.x)+2.84<=42-4);
   for(let d=12;d<=22.61;d+=.1){
    const z=sign*58+Math.sign(pad.z)*d;
    const local=addressZ(loop,pad.x,z);
@@ -135,11 +149,11 @@ for(const area of [grove,maple]){
  }
  for(let i=0;i<360;i++){
   const angle=i*Math.PI/180,dx=Math.cos(angle),dz=Math.sin(angle);
-  const x=(dx<0?-27:25)+9*dx,z=sign*58+(dz<0?-3:3)+9*dz;
+  const x=addressX((dx<0?-52:42)+9*dx),z=sign*58+(dz<0?-3:3)+9*dz;
   assert(loopGround(x,addressZ(loop,x,z)));
  }
  assert(!loopGround(0,0));
- Object.assign(body,{housingBlock:block,x:-36,z:sign*6,speed:0,yaw:sign===1?Math.PI:0,residential:false});
+ Object.assign(body,{housingBlock:block,x:0,z:0,speed:0,yaw:sign===1?Math.PI:0,residential:false});
  for(const p of [driver,passenger])p.housingBlock=block;
  for(const direction of [1,-1]){
   for(let step=0;step<360;step++){
@@ -153,10 +167,10 @@ for(const area of [grove,maple]){
     const seat=worldPoint(p,p);
     assert(Math.abs(Math.hypot(seat.x-after.x,seat.z-after.z)-.5)<1e-6);
    }
-   if(direction===1?sign*(after.z+12)>50:sign*(after.z+12)<7)break;
+   if(direction===1?sign*(after.z+12)>45:sign*(after.z+12)<-7)break;
   }
   assert.equal(body.residential,direction===1);
-  assert(direction===1?sign*streetZ(body,body.x,body.z)>50:sign*body.z<7);
+  assert(direction===1?sign*streetZ(body,body.x,body.z)>45:sign*body.z<2);
  }
 }
 console.log('PASS both residential junctions with both seats, corners, all driveways and address separation');

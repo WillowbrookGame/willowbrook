@@ -118,7 +118,7 @@ function cleanPose(m,homes=null){
  if(m.zone==='neighborhood'){
   const block=m.housingBlock;
   if(!isOpenNeighborhood(homes,block))return null;
-  if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>44||Math.abs(m.z)>30||m.y<-.8||m.y>12||Math.abs(m.yaw)>Math.PI*2)return null;
+  if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>(m.cedarLane===true&&(block===0||block===1&&m.mapleLane===true)?66:44)||Math.abs(m.z)>30||m.y<-.8||m.y>12||Math.abs(m.yaw)>Math.PI*2)return null;
   return {zone:'neighborhood',housingBlock:block,x:m.x,y:m.y,z:m.z,yaw:m.yaw,grounded:m.grounded===true,moving:m.moving===true,rest:'',glide:null,skate:null};
  }
  if(typeof m.zone!=='string'||!publicZones.has(m.zone)&&m.zone!=='private')return null;

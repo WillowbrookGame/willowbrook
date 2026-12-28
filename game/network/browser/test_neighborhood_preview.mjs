@@ -166,9 +166,9 @@ try{
   assert(m.cedarLots.every(r=>r.occupied));
   return m;
  }
- await observe(mapleOwner,1,36);
- const view=await observe(late,0,-38);
- assert.deepEqual(view.players.filter(p=>p.id===mapleOwner.welcome.id).map(p=>p.x),[-166]);
+ await observe(mapleOwner,1,60);
+ const view=await observe(late,0,-50);
+ assert.deepEqual(view.players.filter(p=>p.id===mapleOwner.welcome.id).map(p=>p.x),[-218]);
  assert.equal((await late.move('neighborhood',{...door,housingBlock:1})).mapleLots,undefined);
  assert.equal((await late.visit('enter',{plot:6})).ok,false);
  assert.equal((await late.visit('enter',{plot:14})).ok,true);

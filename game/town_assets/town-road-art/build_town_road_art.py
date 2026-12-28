@@ -24,7 +24,7 @@ for name, ix, iz, bits in re.findall(pattern,s,re.M):
 assert len(tiles)>=60 and len(tiles)==len(set(tiles.values()))
 if CEDAR:
     # Local to the block. The last tile replaces Town's (-6,-1) T junction.
-    tiles={(i,0): f"Cedar_{i}" for i in range(-2,4 if MAPLE else 5)}
+    tiles={(i,0): f"Cedar_{i}" for i in range(-3,6 if MAPLE else 7)}
 CARDINAL=((1,0),(0,1),(-1,0),(0,-1))
 BANK_TILES={(-5,-3),(-4,-3),(-3,-3)}
 # The already approved three-tile Bank feature is retained verbatim.
@@ -39,21 +39,24 @@ Y=.018
 TOP=.094
 
 # Use the same block-local survey as cedar_grove.gd and cedar_lane.mjs.
-# Both gates and the entire turnaround stay flat. The inner verge opens
-# into a public green while the road and the outer houses travel together.
+# Insert a 16 m gap between the middle plots. The connector is centred
+# at -8. All T junctions are built straight, outside the bending strips.
+def street_x(x):
+    return x-8+8*max(-1,min(1,x/1.5))
+
 def street_z(x,z,maple):
     side = -1 if maple else 1
-    t = max(0,1-abs(x-4.8)/31.8)
+    t = max(0,min(1,(27-abs(x))/21))
     weight = 1-.16*max(0,min(5,-side*z-6))
-    return z+side*11.4*t*t*(3-2*t)*weight
+    return z+side*8.5*t*t*(3-2*t)*weight
 
 def polygon(batch,color,points):
-    if CEDAR and batch[0] in (0,1,4):
+    if CEDAR and batch[0] in (0,1,4,6):
         # Bend the long strips at sub-metre intervals. Do not connect
         # the corners of a 12 m tile with one straight asphalt chord.
         maple = MAPLE and batch[0]!=1
         def emit(pts):
-            face(batch,color,[(x,y,street_z(x,z,maple)) for x,y,z in pts])
+            face(batch,color,[(street_x(x),y,street_z(x,z,maple)) for x,y,z in pts])
         if len(points)==4 and points[0][0]==points[1][0] and points[2][0]==points[3][0]:
             a,b,c,d=points
             n=math.ceil(abs(d[0]-a[0])/.65)
@@ -83,37 +86,22 @@ def disk(batch,color,x,z,r,y,n=12):
     polygon(batch,color,[(x+r*math.cos(i*math.tau/n),y,z+r*math.sin(i*math.tau/n)) for i in range(n)])
 
 # Intersection of the street edges on the 8.4 m turnaround park circle.
-ROUND_X = -34
+ROUND_X = -46
 RADIUS = 8.4
 JOIN = ROUND_X + math.sqrt(RADIUS**2 - 4.8**2)
 
-def turnaround(batch, through):
+def turnaround(batch):
     angle = math.asin(4.8/RADIUS)
     def section(i):
-        # Leave a second chord on the west of Cedar when Maple opens.
-        if through:
-            a = angle + (math.pi-2*angle)*(i%25)/24 + (math.pi if i>=25 else 0)
-        else:
-            a = angle + (math.tau-2*angle)*i/48
+        a = angle + (math.tau-2*angle)*i/48
         def point(r,h):
-            if through and i in (24,25):
-                return (2*ROUND_X-JOIN,h,(1 if i==24 else -1)*(4.8+r-RADIUS))
-            if i in (0,49 if through else 48):
+            if i in (0,48):
                 return (JOIN,h,(1 if i==0 else -1)*(4.8+r-RADIUS))
             return (ROUND_X+r*math.cos(a),h,r*math.sin(a))
         return point
-    for i in range(49 if through else 48):
-        if through and i==24:
-            x = 2*ROUND_X-JOIN
-            polygon(batch,"asphalt",[(ROUND_X,Y,0),(x,Y,4.8),(x,Y,-4.8)])
-            continue
+    for i in range(48):
         p,q = section(i),section(i+1)
         polygon(batch,"asphalt",[(ROUND_X,Y,0),p(RADIUS,Y),q(RADIUS,Y)])
-        # Break the curb at the residential junction. CedarBend is the
-        # replacement Cedar ring in the Maple file, so it still exits north.
-        outer=p(RADIUS,Y)
-        if -40.6<outer[0]<-31.4 and outer[2]*(1 if MAPLE and batch[0]==4 else -1)>0:
-            continue
         for color,r0,h0,r1,h1 in (
             ("gutter",8.04,Y+.001,8.4,Y+.001),
             ("curb",8.4,Y+.001,8.56,TOP),
@@ -130,16 +118,17 @@ for (ix,iz), label in sorted(tiles.items()):
     if (ix,iz)==(-6,-1): batch=(-1,-1)
     arms={(dx,dz) for dx,dz in CARDINAL if (ix+dx,iz+dz) in tiles}
     if CEDAR:
+        if ix==0: continue  # custom T tile below
         batch = (0,0) if ix>=1 else (4 if MAPLE else 1,0)
-        arms = set(CARDINAL) if ix==4 else {(-1,0),(1,0)}
+        arms = set(CARDINAL) if ix==6 else {(-1,0),(1,0)}
     if len(arms)<2: raise ValueError(f"unrecognized road topology: {label}")
     grid=(-6,-4.8,4.8,6)
     xgrid=grid
-    if CEDAR and ix==-2:
+    if CEDAR and ix==-3:
         xgrid=(JOIN-x, JOIN-x, 4.8, 6)
-        turnaround(batch if MAPLE else (6,0),False)
-    if MAPLE and ix==3:
-        xgrid=(-6,-4.8,4.8,82+2*ROUND_X-JOIN-x)
+        turnaround(batch if MAPLE else (6,0))
+    if MAPLE and ix==5:
+        xgrid=(-6,-4.8,4.8,118+2*ROUND_X-JOIN-x)
     paved={(1,1)}|{(1+dx,1+dz) for dx,dz in arms}
     straight=arms in ({(-1,0),(1,0)},{(0,-1),(0,1)})
     vertical=arms=={(0,-1),(0,1)}
@@ -292,31 +281,75 @@ if MAPLE:
         lump(light,x-.10*h,h*.82,z+.06*h,h*.29,h*.25,h*.30)
         lump(tint,x+.26*h,h*.62,z-.06*h,h*.24,h*.21,h*.25)
     for side in (-1,1):
-        for x in range(-42,40,8):
-            if x>-30 or side<0:
-                maple(x,street_z(x,side*rand.uniform(18,21),True),rand.uniform(6.8,10))
-        for x in range(-39,41,8):
-            if side<0 and x< -30: continue
-            maple(x,center+side*rand.uniform(35,39),rand.uniform(7,11))
-        for x in (-21,-17,16,21):
-            maple(x,center+side*4,rand.uniform(4.1,6.3))
+        for x in range(-42,57,8):
+            if side<0 or abs(x)>3:
+                maple(street_x(x),street_z(x,side*rand.uniform(18,21),True),rand.uniform(6.8,10))
+        for x in range(-39,52,8):
+            if side<0 and abs(x)<3: continue
+            maple(street_x(x),center+side*rand.uniform(35,39),rand.uniform(7,11))
+        for x in (-31,-21,-17,16,21,33):
+            maple(x-8,center+side*4,rand.uniform(4.1,6.3))
         for x in (-15,3,21,38):
             if side==1 and x==3: continue
-            maple(x,street_z(x,side*9.9,True),rand.uniform(4.5,5.7))
+            maple(street_x(x),street_z(x,side*9.9,True),rand.uniform(4.5,5.7))
     for z in range(-20,22,8):
-        maple(-46,z,rand.uniform(7,9))
+        maple(-80,z,rand.uniform(7,9))
 
 if CEDAR:
     if MAPLE:
-        # Cedar's western ring opens without replacing the curved street.
-        turnaround((1,0),True)
+        # A straight replacement for Cedar's end cap. Its western edge
+        # shares a chord with the first Maple tile.
+        bridge=(1,0)
+        lo,hi=2*ROUND_X-JOIN,JOIN
+        box(bridge,"asphalt",lo,-4.8,hi,4.8,Y)
+        for side in (-1,1):
+            for color,u,v,h in (("slab",4.94,6,TOP),("gutter",4.44,4.8,Y+.001),("curb",4.8,4.94,TOP)):
+                box(bridge,color,lo,min(side*u,side*v),hi,max(side*u,side*v),h)
+        for x in range(-51,-39,3):
+            box(bridge,"yellow",x-.56,-.045,x+.56,.045,Y+.004)
 
-    # The side street is a rounded rectangle around a public common.
-    # The western arm continues out to the roundabout. Match loopGround.
+    # Approach and common are joined by a two-way road with flared mouths.
+    # Work in metres from the centre of the T, positive toward the houses.
+    junction=(4 if MAPLE else 1,0)
+    def pave(color,left,right,start,end,y):
+        z0,z1=sorted((direction*start,direction*end))
+        face(junction,color,[(x-8,y,z) for x,z in ((left,z0),(left,z1),(right,z1),(right,z0))])
+    def kerb(a,b,normal):
+        for material,u,v,h,k in (("gutter",-.25,0,Y+.002,Y+.002),("curb",0,.16,Y+.002,TOP),("slab",.16,1.2,TOP,TOP)):
+            def corner(p,r,height):
+                return (p[0]-8+r*normal[0],height,direction*(p[1]+r*normal[1]))
+            face(junction,material,[corner(a,u,h),corner(a,v,k),corner(b,v,k),corner(b,u,h)])
+    pave("asphalt",-14,14,-13.3,-3.7,Y)
+    kerb((-14,-13.3),(14,-13.3),(0,-1))
+    pave("asphalt",-4,4,-3.7,42,Y)
+    for side in (-1,1):
+        kerb((side*6,-3.7),(side*14,-3.7),(0,1))
+        kerb((side*4,-1.7),(side*4,40),(side,0))
+        # Quarter-circle curb returns cut into the sidewalks at both ends.
+        for edge,d in ((-3.7,1),(42,-1)):
+            def point(i,r,h):
+                a=math.pi*.5*i/10
+                return (side*(6-r*math.sin(a))-8,h,direction*(edge+d*(2-r*math.cos(a))))
+            for j in range(10):
+                face(junction,"asphalt",[(side*4-8,Y,edge*direction),point(j,2,Y),point(j+1,2,Y)])
+                for mat,r,t,h,k in (("gutter",2.25,2,Y+.002,Y+.002),("curb",2,1.84,Y+.002,TOP),("slab",1.84,.8,TOP,TOP)):
+                    face(junction,mat,[point(j,r,h),point(j,t,k),point(j+1,t,k),point(j+1,r,h)])
+    for x in (-12,-9,9,12):
+        pave("yellow",x-.56,x+.56,-8.545,-8.455,Y+.004)
+    for t in range(4,39,3):
+        pave("yellow",-.045,.045,t,t+1.1,Y+.004)
+    for t in (.5,38.8):
+        for j in range(10):
+            x=(j-4.5)*.74
+            pave("paint",x-.19,x+.19,t-.43,t+.43,Y+.004)
+    for side in (-1,1):
+        x=side*2
+        pave("paint",x-1.68,x+1.68,1.65 if side==direction else 37.45,1.85 if side==direction else 37.65,Y+.004)
+
     street=(5,0)
     COLORS.update(path=(.63,.52,.35), border=(.45,.34,.20),grass=(.34,.56,.23))
     points=[]
-    for j,(x,z) in enumerate(((25,3),(-27,3),(-27,-3),(25,-3))):
+    for j,(x,z) in enumerate(((42,3),(-52,3),(-52,-3),(42,-3))):
         for k in range(17):
             a=(j+k/16)*math.pi/2
             points.append((x,z,math.cos(a),math.sin(a)))
@@ -328,54 +361,43 @@ if CEDAR:
     for j,p in enumerate(points):
         q=points[(j+1)%len(points)]
         a,b=ring(p,9,Y),ring(q,9,Y)
-        west=a[0]<-31 and b[0]<-31 and (a[2]+b[2]-2*center)*direction<0
+        mouth=abs(a[0]-b[0])>40 and (a[2]-center)*direction<0
         strip(p,q,5,13,Y,Y,"asphalt")
         strip(p,q,5,5.3,Y+.001,Y+.001,"gutter")
         strip(p,q,4.8,5,TOP,Y+.001,"curb")
         strip(p,q,3.6,4.8,TOP,TOP,"slab")
-        if not west and not (a[0]>27 and b[0]>27 and abs(a[2]-center)>3):
+        if mouth:
+            for left,right in ((-44,-6),(6,50)):
+                kerb((left,42),(right,42),(0,-1))
+        else:
             strip(p,q,12.7,13,Y+.001,Y+.001,"gutter")
             strip(p,q,13,13.2,Y+.001,TOP,"curb")
             strip(p,q,13.2,14.4,TOP,TOP,"slab")
         if abs(a[0]-b[0])>40:
             sign=1 if a[2]>center else -1
-            for x in range(-25,26,3):
-                if abs(abs(x)-9)>1:
+            for x in range(-50,43,3):
+                if min(abs(x+25),abs(x-9))>1 and (not mouth or abs(x+8)>5):
                     box(street,"yellow",x-.56,a[2]-.045,x+.56,a[2]+.045,Y+.004)
-            for x in (-9,9):
+            for x in (-25,9):
                 for k in range(10):
                     t=a[2]+(k-4.5)*.75
                     box(street,"paint",x-.42,t-.2,x+.42,t+.2,Y+.004)
                 t=center+sign*6.7
                 box(street,"path",x-.83,min(t,center),x+.83,max(t,center),.038)
-        elif j%4==1 and not west:
+        elif j%4==1:
             strip(p,q,8.95,9.05,Y+.003,Y+.003,"yellow")
-    # The spur meets the loop at a T. The solid ground beneath is shared.
-    def spur(color,x1,x2,a,b,y):
-        z0,z1=sorted((direction*a,direction*b))
-        box(street,color,x1,z0,x2,z1,y)
-    spur("asphalt",-40,-32,4.3,53,Y+.003)
-    for x in (-40,-32):
-        side=1 if x==-32 else -1
-        u,v=sorted((x,x+1.35*side))
-        spur("slab",u,v,9,48,TOP)
-        spur("gutter",x-.12,x+.12,9,48,Y+.005)
-    for k in range(11,48,3):
-        spur("yellow",-36.045,-35.955,k,k+1.1,Y+.006)
-    # Link the two end driveways to the eastern arm around the corner.
-    for sign in (-1,1):
-        z0,z1=sorted((center+sign*3,center+sign*17))
-        box(street,"asphalt",31,z0,36.8,z1,Y+.006)
-    for lo,hi in ((-22,-7),(7,20)) if MAPLE else ((-22,20),):
+    # Both ends turn beyond the entire frontage, including the
+    # 2.84 m flared driveway lips. Keep the corner curbs continuous.
+    for lo,hi in ((-45,-15),(-1,35)) if MAPLE else ((-45,35),):
         box(street,"path",lo,center-.8,hi,center+.8,.034)
     # A sand play area and a shoreline footpath use the street palette.
     if not MAPLE:
-        disk(street,"path",.25,center,5.25,.037,32)
+        disk(street,"path",-7.75,center,5.25,.037,32)
     else:
         for j in range(48):
             def rim(k,r):
                 a=math.tau*k/48
-                return 7.9*r*math.cos(a),.041,center+5.15*r*math.sin(a)
+                return -8+7.9*r*math.cos(a),.041,center+5.15*r*math.sin(a)
             face(street,"path",[rim(j,1),rim(j+1,1),rim(j+1,1.16),rim(j,1.16)])
 
     # Distant banks cover the horizon through the spaces between homes.
@@ -390,13 +412,15 @@ if CEDAR:
             face((5,0),color,[rim[j-1],rim[j],(x,y+h,z)])
     rand=random.Random(351 if MAPLE else 422)
     for sign in (-1,1):
-        for j in range(6):
-            x=-39+j*14+rand.uniform(-3,3)
-            mound(x,-1,sign*((112 if sign==direction else 49)+j%2*6),18,rand.uniform(6,13),9,
+        # Only the outer bank belongs here. An opposite bank can intrude
+        # on the adjacent loop when viewed past the seam.
+        for j in range(7 if sign==direction else 0):
+            x=-51+j*14+rand.uniform(-3,3)
+            mound(x,-1,sign*(114+j%2*6),18,rand.uniform(6,13),9,
                   "bank" if j%2==0 else "far_bank",9)
-        for x in (-13.5,4,21.4):
+        for x in (-30,14):
             # Keep the front of the green open to the street.
-            z=center+sign*4.6 if x!=4 else street_z(x,sign*8.5,MAPLE)
+            z=center+sign*4.6
             for j in range(4):
                 u=x-.9+j*.57
                 v=z+rand.uniform(-.2,.2)
@@ -415,7 +439,7 @@ if CEDAR:
                 mat=obj.data.materials[poly.material_index]
                 COLORS[mat.name]=tuple(mat.diffuse_color[:3])
                 original=[obj.matrix_world @ obj.data.vertices[j].co for j in poly.vertices]
-                for x in (-20.1,-2.1,15.9,33.9):
+                for x in (-36.1,-18.1,15.9,33.9):
                     for sign in (-1,1):
                         pts=[]
                         for u,v,h in original:
@@ -438,7 +462,7 @@ for (column,row),(verts,faces,colors) in sorted(batches.items()):
     if CEDAR: name = "Approach" if column==0 else "ParkStreet"
     if CEDAR and column==6: name="Turnaround"
     if CEDAR and column==5: name="Frontages"
-    if MAPLE: name = ("MapleEast","CedarBend","DuckPond","Maples","MapleWest","Frontages")[column]
+    if MAPLE: name = ("MapleEast","CedarLink","DuckPond","Maples","MapleWest","Frontages")[column]
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     mesh.update()

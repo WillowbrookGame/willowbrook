@@ -15,34 +15,52 @@ does not create any lots. Use the neighborhood-aware server store even
 when disabling the route. Omit `maple=1` to keep the H3 map and picker.
 
 The server publishes only public exterior rows, from committed addresses.
-A Maple client places block 1 at (-202, 0, -12), 82 m west of block 0.
-The seam at world x = -161.2 uses local x = -41.2 and +40.8 respectively.
-The client prepares one lot per frame below x = -100 and releases Maple
-east of -87 on the main approach. Both floors and the live doors precede the road swap.
+A Maple client places block 1 at (-278, 0, -12), 134 m west of block 0.
+The seam at world x = -213.2 uses local x = -53.2 and +64.8 respectively.
+The client prepares one lot per frame below x = -124 and releases Maple
+east of -105 on the main approach. Both floors and the live doors precede the road swap.
+Opening Maple replaces the whole Cedar turnaround, including
+its benches and collision shapes, with a straight section. The only
+roundabout is at the far end of the open road.
 Passengers and driver must all acknowledge readiness. Home permissions,
 vehicle parking, yards and mailboxes keep the original server address.
 Later blocks still use the picker. The two blocks can both be resident.
 
 ### H4.5 · Residential side streets
 
-From the Library, head west under the Neighborhoods arch. At the first
-roundabout turn right (north) to Cedar Grove or continue west and turn
-left (south) at the second roundabout for Maple Hollow. Return by the
-same entrance. Each loop has eight houses, two crossings and a footpath.
-The slide, swing and hopscotch at Cedar are scenery. Town retains the
-interactive playground. The Maple loop goes around the duck pond.
+From the Library, head west under the Neighborhoods arch. Turn right
+(north) at the first T for Cedar Grove, or follow the winding road past
+that turn and take the left (south) for Maple Hollow. The first turn is
+at world (-152, -3.5) in XZ, the second at (-286, -20.5). Each connector
+meets a straight stretch on both the main road and the near side of the
+loop. Eight houses surround each common. The slide, swing and hopscotch
+at Cedar are scenery. Town retains the interactive playground.
 
-Each entrance follows local x = -36. The common is 58 m from the main
-road, at world z = -70 in Cedar and +46 in Maple. At 26 m along the
-connector, connected players and vehicles switch to residential coordinates.
+When adding another connected block, continue the main road through the
+old end cap and place the turnaround at the new end. Keep the entrance
+clear of driveways and place backdrop banks only past the outer row.
+This preview connects Cedar and Maple only. Further blocks use the picker.
+
+Both sides of each loop have 94 m of straight curb between bends
+(local x = -52 to +42 in the rendered scene). Keep the entire driveway
+flare on this straight. The nearest edge is 5.26 m from the bend.
+The connected route has longer approaches than standalone blocks.
+The western walking limit is -348 m. Keep the browser packet limits for
+players, cars and dismounts in sync when extending the road again.
+The connector centre is local x = -8. Each common is offset 58 m from the
+block axis, at world z = -70 in Cedar and +46 in Maple. At a depth of
+26 m from the axis, players and vehicles switch to residential coordinates.
 The flag distinguishes an address from the same x and z on the through
 road. Keep it with the car when parking or changing seats. The original
 standalone map omits this flag. No home record or lot number changes.
 
 In the loop, expand the central 12 m of the original block to 36 m,
 leaving the outer yards at their original scale. The two rows of doors
-and parking spaces move 12 m outward from the common. The main road
-retains its 11.4 m bend. Keep these three implementations in sync.
+and parking spaces move 12 m outward from the common. The through road
+bends by 8.5 m and levels out for each junction. Both frames insert
+16 m between the two middle plots, stretching only the centre 3 m of
+the address grid. Convert both movement and seat offsets in world metres.
+Keep these three implementations in sync.
 
 - The Blender generator bends Town paving, sidewalks and driveway aprons.
 - In `home/neighborhood/cedar_grove.gd`, the game places houses, mailboxes
@@ -54,7 +72,8 @@ retains its 11.4 m bend. Keep these three implementations in sync.
 Run the matching local server and Web pack together. Stored lots, standalone
 blocks and the fallback picker use the existing coordinates. Run
 `node game/network/browser/test_cedar_lane.mjs` from the project root to
-check gates, inverse mapping and steering with a passenger in both directions.
+check the former island, gates, inverse mapping and steering with a
+passenger in both directions.
 
 Run H3's checks below, including `test_neighborhood_preview.mjs` for
 simultaneous claims, owner reconnect and the late observer. Rebuild the
@@ -99,11 +118,11 @@ either. Retained memory, extended travel and reconnects still need checks.
 
 Use a local preview with disposable server accounts, `--enable-home-visits`
 and `--enable-neighborhoods`. Open `/?home-door=1&cedar=1` with streaming
-Town interiors. Follow the west road past the Library and under the Cedar
-Grove sign. Lot 1 is on the right just before the turnaround. The two rows
+Town interiors. Follow the west road past the Library and turn right
+under the Cedar Grove sign. Lot 1 is on the northwest side of the loop. The two rows
 use the original doors and share one streamed room with the six Town homes.
 
-The browser draws block 0 at (-120, 0, -12) in Town. Walkers cross at
+The browser draws block 0 at (-144, 0, -12) in Town. Walkers cross at
 x = -79.2. The server switches occupied cars and both seats together only
 when everyone in the car supports the route. Crossing peers see the same
 public positions on both sides of the arch. The overlap ends at 40 metres.

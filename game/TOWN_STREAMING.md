@@ -21,7 +21,7 @@ Use the same Godot version as the project. After changing a model, run the bake 
 
 ```sh
 godot --headless --script res://game/bake_town_distance.gd
-godot --headless --script res://game/bake_town_skyline.gd -- --town-stream --library-stream
+godot --headless --script res://game/bake_town_skyline.gd -- --town-stream --library-stream --cedar-grove
 godot --headless --fixed-fps 60 --script res://game/test_town_stream.gd -- --town-stream --library-stream
 godot --headless --fixed-fps 60 --script res://game/test_town_stream.gd -- --town-stream
 godot --headless --fixed-fps 60 --script res://game/test_town_editor.gd -- --town-stream

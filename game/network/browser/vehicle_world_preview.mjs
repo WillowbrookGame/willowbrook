@@ -1,4 +1,4 @@
-import {connected,acrossLane,worldPoint,otherSide,streetZ,addressZ,loopCenter,loopDepth} from './cedar_lane.mjs';
+import {connected,acrossLane,worldPoint,otherSide,streetX,addressX,streetZ,addressZ,loopCenter,loopDepth} from './cedar_lane.mjs';
 import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import {readFileSync} from 'node:fs';
@@ -28,30 +28,30 @@ export function neighborhoodDriveway(lot,block){
  return {x:[-27,-9,9,27][lot%4]+6.9,z:side*10.6,yaw:side<0?0:Math.PI,zone:'neighborhood',housingBlock:block};
 }
 const lanes=Array.from({length:8},(_,lot)=>neighborhoodDriveway(lot,0));
-function throughGround(x,z){
+function throughGround(x,z,connectedStreet=false){
  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
- // Match the authored TurnaroundPark at (-34, 0) and keep the car out of
+ // Match the connected or standalone turnaround and keep the car out of
  // the island. The main street opens directly into the ring from the east.
- const radius=Math.hypot(x+34,z);
- return (x>=-29.85&&x<=41&&Math.abs(z)<=3.6)||(radius>=4.05&&radius<=7.78);
+ const centre=connectedStreet?-46:-34;
+ const radius=Math.hypot(x-centre,z);
+ return (x>=centre+4.15&&x<=(connectedStreet?65:41)&&Math.abs(z)<=3.6)||(radius>=4.05&&radius<=7.78);
 }
 export function neighborhoodVehicleGround(x,z){
  return throughGround(x,z)||lanes.some(l=>Math.sign(l.z)===Math.sign(z)&&Math.abs(z)>=3.0&&Math.abs(z)<=13.35&&Math.abs(x-l.x)<=(Math.abs(z)<6.1?2.9:2.03));
 }
-// A rounded rectangle around the common, with the seven-metre-wide
-// access road continuing to the main roundabout along its western side.
+// Tangent points at -52 and +42 leave room for the full width of every apron.
 export function loopGround(x,z){
  const depth=Math.abs(loopDepth(z));
- const dx=Math.abs(x+1)-26,dz=depth-3;
+ const dx=Math.abs(streetX(x)+5)-47,dz=depth-3;
  const radius=Math.hypot(Math.max(dx,0),Math.max(dz,0))+Math.min(Math.max(dx,dz),0);
  if(Math.abs(radius-9)<=2.65)return true;
- return lanes.some(l=>Math.sign(l.z)===Math.sign(z)&&depth>=(l.x>30?4:12)&&depth<=25.35&&
-  Math.abs(x-l.x)<=(depth<18?2.7:2.03));
+ return lanes.some(l=>Math.sign(l.z)===Math.sign(z)&&depth>=12&&depth<=25.35&&
+  Math.abs(streetX(x)-streetX(l.x))<=(depth<18?2.7:2.03));
 }
 function connector(area,x,z){
  const s=Math.sign(loopCenter(area.housingBlock));
  const depth=streetZ(area,x,z)*s;
- return depth>=5&&depth<=55&&Math.abs(x+36)<=2.65;
+ return depth>=-8.5&&depth<=46&&Math.abs(streetX(x)+8)<=2.65;
 }
 const samePose=(a,b)=>!!a&&!!b&&['x','z','yaw'].every(k=>a[k]===b[k]);
 function clearOfHomes(c,x,z,yaw){
@@ -72,11 +72,13 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  const hasRoute=()=>validBlock(0);
  const town={zone:'town',housingBlock:null,residential:undefined};
  const vehicleZone=p=>p.zone==='town'||(p.zone==='neighborhood'&&validBlock(p.housingBlock));
- const ground=(area,x,z)=>{
+ const ground=(area,x,z,extended=validBlock(1))=>{
   if(area.zone!=='neighborhood')return validVehicleGround(x,z)||(hasRoute()&&x>=-79.4&&x<=-72&&Math.abs(z+12)<=3.6);
   if(area.residential===true)return loopGround(x,z)||connector(area,x,z);
-  if(area.housingBlock===0&&validBlock(1)&&x>=-41.2&&x< -39&&Math.abs(z)<=3.6)return true;
-  return area.residential===false?throughGround(x,z)||connector(area,x,z):neighborhoodVehicleGround(x,z);
+  // An open extension replaces the entire old ring, including its island.
+  if(area.residential===false&&area.housingBlock===0&&extended&&x< -25)
+   return x>=-53.2&&Math.abs(z)<=3.6;
+  return area.residential===false?throughGround(x,z,true)||connector(area,x,z):neighborhoodVehicleGround(x,z);
  };
  const clear=(c,x,z,yaw)=>{
   if(c.zone!=='neighborhood')return clearOfHomes(c,x,z,yaw);
@@ -90,7 +92,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  BAY.forEach(([x,z],i)=>cars.set('s'+i,{id:'s'+i,kind:'scooter',tier:0,...town,x,z,yaw:Math.PI,speed:0,driver:null,passenger:null,input:null}));
  const carFor=p=>cars.get('a'+p.profile?.id);
  const separation=(a,b)=>a.zone==='neighborhood'&&(a.residential!=null||b.residential!=null)
-  ?Math.hypot(a.x-b.x,streetZ(a,a.x,a.z)-streetZ(b,b.x,b.z)):distance(a,b);
+  ?Math.hypot(streetX(a.x)-streetX(b.x),streetZ(a,a.x,a.z)-streetZ(b,b.x,b.z)):distance(a,b);
  const open=(x,z,except,gap,area=town)=>![...cars.values()].some(c=>c!==except&&sameArea(c,area)&&separation(c,{...area,x,z})<gap);
  const parking=except=>{
   for(const z of [12,-12,36,-36])for(const x of [24,16,32,8,40,48,56,-8,-16,-24,-32,-40,-48,-56]){
@@ -159,10 +161,13 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  }
  const fresh=(p,now)=>vehicleZone(p)&&p.grounded&&Math.abs(p.y)<1&&now-p.updated<=2500;
  const get=p=>p.vehicleSeat?cars.get(p.vehicleSeat.car):null;
+ function stepX(c,dx,lane){
+  return lane&&c.zone==='neighborhood'?addressX(streetX(c.x)+dx):c.x+dx;
+ }
  function position(c,seat,lane){
   const side=c.kind==='car'?(seat==='driver'?-.50:.50):0;
   const y=c.kind==='car'?0.48:0.22;
-  const x=c.x+Math.cos(c.yaw)*side,dz=-Math.sin(c.yaw)*side;
+  const x=stepX(c,Math.cos(c.yaw)*side,lane),dz=-Math.sin(c.yaw)*side;
   const z=lane?addressZ(c,x,streetZ(c,c.x,c.z)+dz):c.z+dz;
   return {x,z,y,yaw:c.yaw,moving:Math.abs(c.speed)>OVER};
  }
@@ -174,7 +179,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   const radius=c.kind==='scooter'?1.15:2.3;
   const cos=Math.cos(c.yaw),sin=Math.sin(c.yaw);
   for(const [a,b] of [[radius*side,0],[-radius*side,0],[radius*side,1.5],[-radius*side,1.5],[0,-2.3],[0,2.3]]){
-   const x=c.x+cos*a+sin*b,dz=-sin*a+cos*b;
+   const x=stepX(c,cos*a+sin*b,connected(p)),dz=-sin*a+cos*b;
    const z=connected(p)?addressZ(c,x,streetZ(c,c.x,c.z)+dz):c.z+dz;
    if(ground(c,x,z)&&open(x,z,c,2.1,c)&&!online().some(q=>q!==p&&sameArea(q,c)&&!q.vehicleSeat&&separation(q,{...c,x,z})<.8))return {x,z};
   }
@@ -287,7 +292,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
     const steer=1.8+((c.kind==='scooter'?1.05:.85)-1.8)*curve;
     const turned=wrap(c.yaw-impulse.steer*steer*step*(c.speed<-.01?-1:1));
     if(clear(c,c.x,c.z,turned))c.yaw=turned;
-    const x=c.x-Math.sin(c.yaw)*c.speed*step,dz=-Math.cos(c.yaw)*c.speed*step;
+    const x=stepX(c,-Math.sin(c.yaw)*c.speed*step,through),dz=-Math.cos(c.yaw)*c.speed*step;
     // Integrate in metres in the driver's view, then apply the existing
     // road, driveway and parking rules at the original block address.
     const worldZ=streetZ(c,c.x,c.z)+dz;
@@ -298,11 +303,15 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
     const next=through?otherSide(frame,x,z,maple):null;
     if(next)next.residential=next.zone==='neighborhood'?false:undefined;
     if(!next&&through&&validBlock(1)&&c.zone==='neighborhood'&&
-       ((c.housingBlock===0&&x< -41.2&&x<c.x)||(c.housingBlock===1&&x>40.8&&x>c.x))){
+       ((c.housingBlock===0&&x< -53.2&&x<c.x)||(c.housingBlock===1&&x>64.8&&x>c.x))){
      c.speed=0;break;
     }
     const area=next??frame,nx=next?.x??x,nz=next?.z??z;
-    if(!ground(area,nx,nz)||!clear(area,nx,nz,c.yaw)||!open(nx,nz,c,gap,area)){
+    // A car can be on the outside of the old ring when the next block
+    // opens. Let it steer back onto the new road without teleporting.
+    const rejoin=maple&&c.zone==='neighborhood'&&c.housingBlock===0&&c.residential===false&&
+     c.x< -25&&nx>=-53.2&&nx< -25&&Math.abs(c.z)>3.6&&Math.abs(nz)<=Math.abs(c.z);
+    if((!rejoin&&!ground(area,nx,nz,maple))||!clear(area,nx,nz,c.yaw)||!open(nx,nz,c,gap,area)){
      c.speed=0;break;
     }
     if(next){

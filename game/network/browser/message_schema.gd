@@ -11,6 +11,8 @@ const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
+# Maple's western edge is at -348 m. Allow for a vehicle seat or dismount.
+const WEST_STREET_LIMIT := -350.
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","rapids","snowbell","neighborhood",SKYHILL.ZONE,"balloon_climb","private"]
 
 
@@ -206,7 +208,7 @@ static func _pose(v: Variant) -> bool:
 	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
 	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else (256.0 if v.zone=="neighborhood" else 240.0))
-	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
+	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),WEST_STREET_LIMIT if v.zone=="neighborhood" else -max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
@@ -621,7 +623,7 @@ static func _vehicle_seat(v: Variant) -> bool:
 
 
 static func _vehicle_row(v: Variant) -> bool:
-	return v is Dictionary and _text(v.get("id"),16) and v.get("kind") in ["car","scooter"] and _whole(v.get("tier"),0,2) and _num(v.get("x"),-256,256) and _num(v.get("z"),-256,256) and _num(v.get("yaw"),-3.2,3.2) and _num(v.get("speed"),-4,10) and _nullable_num(v.get("driver"),1,9007199254740991.0) and _nullable_num(v.get("passenger"),1,9007199254740991.0) and v.get("canDrive") is bool
+	return v is Dictionary and _text(v.get("id"),16) and v.get("kind") in ["car","scooter"] and _whole(v.get("tier"),0,2) and _num(v.get("x"),WEST_STREET_LIMIT,256) and _num(v.get("z"),-256,256) and _num(v.get("yaw"),-3.2,3.2) and _num(v.get("speed"),-4,10) and _nullable_num(v.get("driver"),1,9007199254740991.0) and _nullable_num(v.get("passenger"),1,9007199254740991.0) and v.get("canDrive") is bool
 
 
 static func _home_exteriors(v: Variant) -> bool:
@@ -784,7 +786,7 @@ static func valid(message: Variant) -> bool:
 			var exit: Variant = m.get("exit")
 			var travel: Variant = m.get("travel")
 			var travel_ok: bool = travel == null or (m.get("ok")==true and travel is Dictionary and travel.get("zone") in ["town","neighborhood"] and _num(travel.get("x"),-85,85) and _num(travel.get("z"),-45,45) and _num(travel.get("yaw"),-3.2,3.2) and (travel.zone=="town" or _whole(travel.get("housingBlock"),0,12)))
-			return travel_ok and m.get("ok") is bool and _text(m.get("text"),160) and (exit==null or (exit is Dictionary and _num(exit.get("x"),-256,256) and _num(exit.get("z"),-256,256)))
+			return travel_ok and m.get("ok") is bool and _text(m.get("text"),160) and (exit==null or (exit is Dictionary and _num(exit.get("x"),WEST_STREET_LIMIT,256) and _num(exit.get("z"),-256,256)))
 		"hideSeekInvite":
 			return _text(m.get("id"),16) and m.id.length() == 16 and _text(m.get("host"),32) and (not m.has("remainingMs") or _whole(m.remainingMs,0,60000))
 		"hideSeekInviteClosed":

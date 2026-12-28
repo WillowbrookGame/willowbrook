@@ -77,6 +77,11 @@ func _ready() -> void:
 	if scenery == null:
 		scenery = SCENERY.instantiate()
 		add_child(scenery)
+	# The west curb is now a through junction. Set the whole trees back
+	# before streaming so the art and solid trunks stay together.
+	if "--cedar-grove" in OS.get_cmdline_user_args():
+		for id in [23,24,25]:
+			scenery.get_node("Trees/Tree_%d" % id).position.x = -82.
 	var walk_library := "--library-stream" in OS.get_cmdline_user_args()
 	if walk_library:
 		var model := "res://game/library/exterior_art/walk-in-library.glb"
