@@ -31,11 +31,19 @@ func _run() -> void:
 		walker.global_position = frame.to_global(Vector3(0,.06,1.45))
 		town.restore_walking_camera(frame.rotation.y)
 		for i in 30: await physics_frame
-		_check(link.id==key and link.inner!=null and not link.hud.visible,"Prepare "+key)
-		if failures: break
 		if key=="cafe":
+			_check(link.id==key and link.space==null and link._paths.is_empty(),"No Cafe work on approach")
 			town._interact()
-			for i in 30: await physics_frame
+			for i in 5: await physics_frame
+			_check(link.swing>0. and not frame.stop.disabled and not link.inner,"Latch before passable")
+			walker.global_position = frame.to_global(Vector3(0,.06,4.))
+			for i in 5: await physics_frame
+			_check(not link.opening and link.swing==0. and link._assets.is_empty(),"Cancel partial preparation")
+			walker.global_position = frame.to_global(Vector3(0,.06,1.45))
+			for i in 5: await physics_frame
+			town._interact()
+			for i in 90: await physics_frame
+			_check(link.inner!=null and link.swing==1. and frame.stop.disabled,"Cafe ready after retry")
 			walker.touch_motion = Vector2.UP
 			for i in 12: await physics_frame
 			_check(link.inside,"Step through")
@@ -46,6 +54,8 @@ func _run() -> void:
 			_check(not link.inside and link.swing==0.,"Reverse through the open door")
 			walker.global_position = frame.to_global(Vector3(0,.06,1.45))
 			for i in 5: await physics_frame
+		_check(link.id==key and link.inner!=null and not link.hud.visible,"Prepare "+key)
+		if failures: break
 		for enter in [true,false]:
 			if not enter:
 				walker.position = Vector3(0,.07,link.inner.position.z-1.65)
@@ -53,7 +63,7 @@ func _run() -> void:
 				for i in 5: await physics_frame
 			_check(town._interaction_text().begins_with("Open"),"Prompt at "+key)
 			town._interact()
-			for i in 30: await physics_frame
+			for i in (90 if key=="cafe" and enter else 30): await physics_frame
 			_check(link.swing==1. and link._source().screen.visible,"Open view at "+key)
 			walker.touch_motion = Vector2.UP
 			for i in 32: await physics_frame

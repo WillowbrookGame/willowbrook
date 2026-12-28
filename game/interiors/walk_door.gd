@@ -9,6 +9,8 @@ const CREAM := Color("fff1d3")
 const GLASS := Color("91bcc1")
 var hinge: Node3D
 var screen: MeshInstance3D
+var _lever: Node3D
+var _light: StandardMaterial3D
 var stop: CollisionShape3D
 var _paint := {}
 var _cube := BoxMesh.new()
@@ -30,7 +32,7 @@ func _block(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
 	parent.add_child(part)
 
 
-func setup(color: Color, depth: float) -> void:
+func setup(color: Color, depth: float, latch := false) -> void:
 	var frame := StaticBody3D.new()
 	frame.collision_layer = 3
 	add_child(frame)
@@ -63,7 +65,17 @@ func setup(color: Color, depth: float) -> void:
 		_block(hinge,Vector3(x,.47,.045),Vector3(.771,.59,.041),INK)
 		_block(hinge,Vector3(x,.47,.07),Vector3(.678,.496,.028),color.lightened(.1))
 	_block(hinge,Vector3(.96,.105,.05),Vector3(1.82,.095,.045),BRASS)
-	_block(hinge,Vector3(1.804,1.116,.115),Vector3(.065,.35,.09),BRASS)
+	if latch:
+		_lever = Node3D.new()
+		hinge.add_child(_lever)
+		_lever.position = Vector3(1.785,1.13,.14)
+		_block(_lever,Vector3(0,0,-.035),Vector3(.12,.12,.115),BRASS)
+		_block(_lever,Vector3(-.125,0,.036),Vector3(.31,.064,.068),BRASS)
+		_light = StandardMaterial3D.new()
+		_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_light.albedo_color = Color("ffdfa1")
+	else:
+		_block(hinge,Vector3(1.804,1.116,.115),Vector3(.065,.35,.09),BRASS)
 	screen = MeshInstance3D.new()
 	screen.position.y = HEIGHT*.5
 	screen.mesh = QuadMesh.new()
@@ -74,7 +86,17 @@ func setup(color: Color, depth: float) -> void:
 	add_child(screen)
 
 
+# Only a narrow seam opens before the live view is ready. Cover the
+# original painted facade behind it and keep the threshold solid.
+func unlatch(amount: float) -> void:
+	screen.material_override = _light
+	screen.visible = amount > 0.
+	swing(amount)
+
+
 func swing(amount: float) -> void:
+	if _lever:
+		_lever.rotation.z = .41*smoothstep(0.,.12,amount)*(1.-smoothstep(.2,.46,amount))
 	hinge.rotation.y = -smoothstep(0.,1.,amount)*PI*.49
 	stop.disabled = amount>.82
 

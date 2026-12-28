@@ -2,6 +2,15 @@ extends Node3D
 ## Stream just the nearest public interior. Preserve the original local
 ## coordinates for interaction markers, job cameras and server presence.
 const DOOR := preload("walk_door.gd")
+const CAFE_OPEN_SECONDS := .86
+const LATCH_LIMIT := .20
+const MIN_SWING_SECONDS := .40
+const CAFE_PARTS := [
+	"res://game/cafe/interior_art/cafe-interior.glb",
+	"res://game/cafe/kitchen_art/cafe-kitchen-kit.glb",
+	"res://game/cafe/kitchen_recipe.gd",
+	"res://game/cafe/kitchen_world.gd",
+]
 const NAMES := {
 	"cafe":"Sunny Cafe","store":"General Store","salon":"Salon","vet":"Willowbrook Vet",
 	"bank":"Bank","city_hall":"City Hall","arcade":"Arcade","museum":"Bug Museum",
@@ -32,6 +41,7 @@ var _view: Camera3D
 var _window: SubViewport
 var _glass: StandardMaterial3D
 var _crossed := false
+var _latch_seconds := 0.
 
 
 func setup(host: Node3D) -> void:
@@ -46,7 +56,7 @@ func setup(host: Node3D) -> void:
 		add_child(frame)
 		frame.position = doors[key]+Vector3.BACK*side*(.28 if key=="museum" else .72)
 		frame.rotation.y = PI if side < 0 else 0.
-		frame.setup(Color(COLORS[key]),1.)
+		frame.setup(Color(COLORS[key]),1.,key=="cafe")
 		frames[key] = frame
 
 
@@ -85,12 +95,22 @@ func _prepare(key: String) -> void:
 	if key!="arcade":
 		for file in ["room_data.json","housing_placement.gd","room_art.gd","room_jobs.gd","room.gd"]:
 			_paths.append(base+"interiors/"+file)
+	# Avoid resolving the whole kitchen in one room.gd load.
+	if key=="cafe": _paths.append_array(CAFE_PARTS)
 	for file in ["room_art.gd","room_layout.tscn","room.gd","room.tscn"]:
 		var path: String = base+key+"/"+file
 		if ResourceLoader.exists(path): _paths.append(path)
 
 
 func _step() -> void:
+	# Retain already resident dependencies in the same frame. Only the
+	# first missing resource gets a synchronous load this frame.
+	while id=="cafe" and _assets.size()<_paths.size():
+		var path := _paths[_assets.size()]
+		if not ResourceLoader.has_cached(path): break
+		var cached := ResourceLoader.get_cached_ref(path)
+		if not cached: break
+		_assets.append(cached)
 	if _assets.size() < _paths.size():
 		var resource := load(_paths[_assets.size()])
 		if not resource:
@@ -133,6 +153,7 @@ func _step() -> void:
 
 
 func _fail() -> void:
+	swing = 0.
 	failed[id] = true
 	frames[id].queue_free()
 	frames.erase(id)
@@ -154,9 +175,13 @@ func _process(_delta: float) -> void:
 		if id != nearest:
 			if nearest.is_empty() and not id.is_empty() and frames[id].global_position.distance_to(town.player.global_position)<21.: return
 			_release()
-			if not nearest.is_empty(): _prepare(nearest)
+			# A nearby Cafe is a target for interaction only. Even the
+			# dependency list waits until the player taps the door.
+			if nearest=="cafe": id = nearest
+			elif not nearest.is_empty(): _prepare(nearest)
 	if id.is_empty(): return
 	if not inner:
+		if id=="cafe" and not opening: return
 		_step()
 		return
 	if swing == 0.: return
@@ -198,6 +223,9 @@ func open(key: String) -> void:
 		if key=="city_hall" and not inside and town._pets_account(): town._pets_account().city_hall_command("leave")
 		return
 	if id=="city_hall" and not inside: _lease = Time.get_ticks_msec()+8000
+	if key=="cafe":
+		_latch_seconds = 0.
+		if _paths.is_empty(): _prepare(key)
 	opening = true
 	_crossed = false
 
@@ -213,7 +241,23 @@ func _physics_process(delta: float) -> void:
 	if not opening and swing==0.: return
 	var p := _offset()
 	if p.length()>3. or (_lease and Time.get_ticks_msec()>_lease): _cancel()
-	if not inner: return
+	if not inner:
+		if id=="cafe":
+			if not opening:
+				frames.cafe.unlatch(0.)
+				swing = 0.
+				_release()
+				return
+			# Follow completed work rather than reaching the latch stop
+			# and freezing there. The last steps build the room, art and HUD.
+			_latch_seconds += delta
+			var done := _assets.size()
+			if room:
+				done += 1
+				if room.art: done += 1
+			swing = LATCH_LIMIT * (done+1) / (_paths.size()+3)
+			frames.cafe.unlatch(swing)
+		return
 	# A player can turn right around while the door is open. City Hall
 	# must close on exit so re-entry always gets a new server lease.
 	if opening and swing>.82 and p.z<.16 and absf(p.x)<.95 and p.y<2.2 and not town._world_input_blocked():
@@ -222,7 +266,14 @@ func _physics_process(delta: float) -> void:
 		if id=="city_hall" and not inside: opening = false
 	elif _crossed and (p.z>1.94 or absf(p.x)>1.18):
 		opening = false
-	swing = move_toward(swing,1. if opening else 0.,delta/.38)
+	# Loading counts toward the opening time. Keep a short, visible
+	# swing even after a slow load. Exiting and closing stay quick.
+	var duration := .38
+	if id=="cafe" and opening and not inside and not _crossed:
+		duration = CAFE_OPEN_SECONDS
+		if _latch_seconds>0.:
+			duration = maxf(MIN_SWING_SECONDS,CAFE_OPEN_SECONDS-_latch_seconds)/(1.-LATCH_LIMIT)
+	swing = move_toward(swing,1. if opening else 0.,delta/duration)
 	inner.swing(swing)
 	frames[id].swing(swing)
 	if swing==0.:
