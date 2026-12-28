@@ -1,6 +1,7 @@
 """Rebuild the original low-poly Island Dive Shop kit with Blender."""
 from pathlib import Path
-import bpy, math, random
+import bpy, math, random, sys
+walk_in = "--walk-in" in sys.argv
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
 rng=random.Random(824)
@@ -46,7 +47,11 @@ for j in range(26):
         if b-a>.02:
             box((a+b)/2,.007,z,b-a-.012,.014,.374,rng.choice(['c6a479','caa879','d0ac7f','d3ad7e','cba47d']))
 # Matching room walls and side baseboards, without interior clutter.
-for x,z,w,a in [(0,-5.425,12.46,0),(-6.16,-.43,9.92,math.pi/2),(6.16,-.43,9.92,math.pi/2),(0,4.55,12.46,0)]:
+walls = [(0,-5.425,12.46,0),(-6.16,-.43,9.92,math.pi/2),(6.16,-.43,9.92,math.pi/2),(0,4.55,12.46,0)]
+if walk_in:
+    walls[-1:] = [(-2.48,4.55,7.50,0),(4.68,4.55,3.10,0)]
+    box(2.20,3.41,4.55,1.86,1.02,.18,cream)
+for x,z,w,a in walls:
     box(x,1.96,z,w,3.92,.18,cream,a)
     for y,h,d,c in [(.53,1.06,.225,petrol),(.105,.15,.304,navy),(1.09,.10,.284,oak),(3.81,.16,.244,warm)]:
         box(x,y,z,w,h,d,c,a)
@@ -68,17 +73,22 @@ for x,z in [(-2.32,-2.15),(3.12,-.25),(0,2.1)]:
     box(x,3.81,z,.11,.21,.15,petrol)
 # Wide beach exit, closed and neatly finished with push hardware and lookout panes.
 dr=2.20
-box(dr,1.55,4.427,2.16,3.10,.15,oak)
-box(dr,1.47,4.324,1.82,2.93,.12,petrol)
-box(dr,.60,4.246,1.51,.84,.045,navy)
-box(dr,.60,4.217,1.40,.73,.027,teal)
-box(dr,2.04,4.246,1.44,1.06,.046,navy)
-for x in (dr-.35,dr+.35):
-    box(x,2.05,4.217,.65,.95,.025,'7dafa8')
-    box(x,2.08,4.201,.65,.035,.012,jade)
-box(dr,1.38,4.21,1.19,.08,.07,brass)
-box(dr,1.32,4.203,1.39,.20,.032,navy)
-box(dr,1.39,4.151,1.26,.051,.059,brass)
+if walk_in:
+    for x in (dr-1,dr+1):
+        box(x,1.46,4.39,.15,2.92,.24,oak)
+    box(dr,3.,4.39,2.15,.17,.24,oak)
+else:
+    box(dr,1.55,4.427,2.16,3.10,.15,oak)
+    box(dr,1.47,4.324,1.82,2.93,.12,petrol)
+    box(dr,.60,4.246,1.51,.84,.045,navy)
+    box(dr,.60,4.217,1.40,.73,.027,teal)
+    box(dr,2.04,4.246,1.44,1.06,.046,navy)
+    for x in (dr-.35,dr+.35):
+        box(x,2.05,4.217,.65,.95,.025,'7dafa8')
+        box(x,2.08,4.201,.65,.035,.012,jade)
+    box(dr,1.38,4.21,1.19,.08,.07,brass)
+    box(dr,1.32,4.203,1.39,.20,.032,navy)
+    box(dr,1.39,4.151,1.26,.051,.059,brass)
 box(dr,.018,3.76,2.17,.012,.84,navy)
 box(dr,.026,3.76,2.04,.009,.73,jade)
 # Counter is tucked left of the walk-in path, and low enough to see check-in host.
@@ -162,4 +172,4 @@ m.node_tree.links.new(n.outputs['Color'],m.node_tree.nodes.get('Principled BSDF'
 mesh.materials.append(m)
 mesh.calc_loop_triangles()
 print(f'DIVE SHOP {len(mesh.loop_triangles)} triangles; 1 material')
-bpy.ops.export_scene.gltf(filepath=str(Path(__file__).with_name('island-dive-interior.glb')),export_format='GLB',export_vertex_color='ACTIVE')
+bpy.ops.export_scene.gltf(filepath=str(Path(__file__).with_name('walk-in-interior.glb' if walk_in else 'island-dive-interior.glb')),export_format='GLB',export_vertex_color='ACTIVE')

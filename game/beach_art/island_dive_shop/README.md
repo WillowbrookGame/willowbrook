@@ -4,3 +4,10 @@ Original Blender exterior for the Beach facelift. The new shop mounts at the old
 There are three shared-palette mesh batches (3,371 triangles), two labels, no textures, and no added lights or collision. Build the binary glTF with Blender 5.3 using the neighboring generator.
 
 Run the Beach facelift preview with -Area Dive. Add -Probe to check visual loading, the existing wall and roof rays, and clear entry, or -Capture for screenshots. The existing island boat and scuba route probes exercise the actual departure, Reef and return.
+## Connected Island variant
+
+The streamed ferry uses a wider shell fitted to the existing Dive Shop layout. Pass `-- --walk-in` after the Blender script name when rebuilding both `build_island_dive_co.py` here and `game/scuba/shop_art/build_dive_shop.py`. This writes separate walk-in GLBs. Keep the original solid storefront and indoor layout for the standalone route.
+
+The Island controller loads the interior within 22.5 m and releases it beyond 26 m. The door swings away from the player. Walking across the threshold changes the multiplayer zone while the same player and camera stay active. The animation runs locally. Other players become visible in the same zone. Leaving the shop for a dive still uses the existing boat and Reef route.
+
+Run `godot --headless --fixed-fps 60 --script res://game/test_dive_door.gd -- --ferry-stream --woods-full --town-stream` from the project directory to check the door and return trip.

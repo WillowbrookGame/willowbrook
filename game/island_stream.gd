@@ -3,6 +3,7 @@ extends "res://game/beach_runtime.gd"
 const ROOT := "res://game/ferry_art/"
 const ROOFS := preload("res://game/inventory/roof_surfaces.gd")
 var town
+var dive_shop
 var pier: Node3D
 var _shapes: Dictionary
 var _services: Node3D
@@ -38,7 +39,13 @@ func prepare(step: int) -> bool:
 				ROOFS.attach(lot,_shapes[lot.name])
 			_play_animation(_services.get_node("Shops/Marina"),"idle")
 		1: load("res://game/beach_art/marina_snacks/marina_snacks_art.gd").install(_services)
-		2: load("res://game/beach_art/island_dive_shop/island_dive_art.gd").install(_services)
+		2:
+			var exterior := load("res://game/beach_art/island_dive_shop/walk-in-shop.glb") as PackedScene
+			if not exterior: return false
+			var art = load("res://game/beach_art/island_dive_shop/island_dive_art.gd").install(_services,exterior)
+			if not art: return false
+			dive_shop = load("res://game/scuba/island_shop.gd").new()
+			dive_shop.setup(town,_services.get_node("Shops/DiveShop"),art)
 		3: load("res://game/beach_art/island_promenade/island_promenade.gd").install(pier)
 		4:
 			_fishing = part("Fishing")

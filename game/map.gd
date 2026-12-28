@@ -600,7 +600,7 @@ func _physics_process(delta: float) -> void:
 			vehicles.tick_drive(delta)
 		if is_instance_valid(outdoor_pets):
 			var mounted: bool = vehicles != null and (vehicles.is_driving() or vehicles.vehicle_sitting())
-			outdoor_pets.visible = not mounted and not _zone_owns_interaction() and ferry_crossing.landing == null
+			outdoor_pets.visible = not indoor and not mounted and not _zone_owns_interaction() and ferry_crossing.landing == null
 		if ferry_crossing.landing != null:
 			if ferry_crossing.tick(delta,arena_avatar,arena_animation,camera,get_node("WorldHUD"),"Town" if beach else "the Island"):
 				_finish_ferry()

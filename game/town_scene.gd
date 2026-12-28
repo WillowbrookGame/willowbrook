@@ -523,6 +523,7 @@ func _route_gamepad(event: InputEvent) -> void:
 
 
 func current_zone_id() -> String:
+	if indoor: return room_id
 	return "beach" if _at_island_pier() else super.current_zone_id()
 
 
@@ -651,7 +652,16 @@ func _zone_owns_interaction() -> bool:
 		return false
 	return true
 
+func _shop_controls() -> bool:
+	if not _at_island_pier(): return false
+	var entrance = ferry_link.coast.dive_shop
+	return not entrance.failed and (entrance.inside or entrance.near_door() or _near_at(DIVE_DOOR,2.25))
+
+
 func _interact() -> void:
+	if _shop_controls():
+		ferry_link.coast.dive_shop.interact()
+		return
 	if _at_island_pier():
 		super._interact()
 		return
@@ -772,6 +782,7 @@ func network_town_flight_pose() -> Dictionary:
 	return flight_gear.network_pose() if flight_gear != null else {}
 
 func _update_zone_cutaway() -> bool:
+	if indoor: return true
 	if _in_forest():
 		var woods = _forest()
 		var village = woods.forest.get("village")
@@ -802,6 +813,7 @@ func _town_room_at() -> Dictionary:
 	return super._town_room_at()
 
 func _normal_interaction_text() -> String:
+	if _shop_controls(): return ferry_link.coast.dive_shop.prompt()
 	if _at_island_pier(): return super._normal_interaction_text()
 	if _in_forest(): return "" if _world_input_blocked() else _forest()._town_extra_prompt()
 	var existing := super._normal_interaction_text()

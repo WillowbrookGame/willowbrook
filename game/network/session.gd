@@ -94,6 +94,11 @@ func cross_ferry(host: Node3D, entrance: Node3D) -> void:
 	_cross_outdoors(entrance,"beach")
 
 
+func cross_dive_shop(host: Node3D, space: Node3D, entering: bool) -> void:
+	if _bound != host or zone not in ["beach","dive_shop"]: return
+	_cross_outdoors(space,"dive_shop" if entering else "beach")
+
+
 func _cross_outdoors(entrance: Node3D, destination: String) -> void:
 	_trail = entrance
 	zone = destination if entrance != null else "town"
@@ -756,7 +761,7 @@ func _receive_local(visible: Array, online: Array) -> void:
 	rows.clear()
 	for row: Dictionary in visible:
 		if row.zone != zone: continue
-		if zone=="beach" and is_instance_valid(_trail):
+		if zone in ["beach","dive_shop"] and is_instance_valid(_trail):
 			var island_row: Dictionary = row.duplicate()
 			island_row.position = _trail.to_global(row.position)
 			island_row.yaw = wrapf(row.yaw+_trail.global_rotation.y,-PI,PI)
@@ -943,7 +948,7 @@ func _presence_sample() -> Dictionary:
 			return flight_sample
 	var motion := _presence_motion()
 	var sample := {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
-	if zone=="beach" and is_instance_valid(_trail):
+	if zone in ["beach","dive_shop"] and is_instance_valid(_trail):
 		sample.position = _trail.to_local(sample.position)
 		sample.yaw = wrapf(sample.yaw-_trail.global_rotation.y,-PI,PI)
 		return sample
