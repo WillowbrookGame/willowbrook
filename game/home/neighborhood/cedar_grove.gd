@@ -352,10 +352,9 @@ func _build() -> void:
 	for slot in ORDER:
 		street.remove_child(all[slot])
 		pending.append(all[slot])
-	for part in ["Streets","NorthWalk","SouthWalk","TurnaroundPark/Road"]:
+	for part in ["Streets","NorthWalk","SouthWalk","TurnaroundPark/Road","Arrival"]:
 		block.get_node(part).hide()
 	block.get_node("Ground/Grass").position.y = .005
-	block.get_node("Arrival/TownReturn/TownReturnSign").text = "Town â†’"
 	add_child(block)
 	yards = load("res://game/progression/yard_visuals.gd").new()
 	block.add_child(yards)
@@ -368,7 +367,6 @@ func _build() -> void:
 		# Meet the Cedar lawn without coplanar grass. The ground bodies
 		# overlap slightly at the seam so a walker always has support.
 		lawn.position.x = -23.2
-		block.get_node("Arrival").hide()
 
 
 func _lawn(extended: bool) -> void:
@@ -522,16 +520,6 @@ func _gate() -> void:
 	sign.get_node("Board").add_child(back)
 	sign.show()
 	block.add_child(sign)
-	var pointer := Label3D.new()
-	pointer.text = "← Maple Hollow" if offset else "Cedar Grove →"
-	pointer.position = Vector3(SPUR+7.,2.25,signf(_center())*1.4)
-	pointer.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	pointer.outline_size = 10
-	pointer.modulate = Color("fff1c1")
-	pointer.font_size = 43
-	pointer.pixel_size = .007
-	pointer.visibility_range_end = 40.
-	block.add_child(pointer)
 	for end in [-1,1]:
 		var bench := block.get_node("TurnaroundPark/GreenBench1").duplicate() as Node3D
 		bench.position = Vector3(-46. if end<0 else 36.,.04,_center())
