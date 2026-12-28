@@ -283,7 +283,7 @@ func follow_through_door() -> bool:
 	var guide := 1.-smoothstep(.15,1.85,-eye.z)
 	eye.x = lerpf(eye.x,clampf(eye.x,-.65,.65),guide)
 	eye.y = lerpf(eye.y,clampf(eye.y,.4,2.34),guide)
-	var turn := Basis(Vector3.UP,peer.rotation.y+PI-here.rotation.y)
+	var turn := Basis(Vector3.UP,peer.global_rotation.y+PI-here.global_rotation.y)
 	var view := turn * yaw * Basis(Vector3.RIGHT,town.look_pitch)
 	var pos := peer.to_global(Vector3(-eye.x,eye.y,maxf(.09,-eye.z)))
 	town.camera.global_transform = Transform3D(view,pos)
@@ -295,7 +295,9 @@ func follow_through_door() -> bool:
 
 func prompt(key: String) -> String:
 	if opening or swing>0.: return ""
-	if key=="home" and not inside: return home.prompt()
+	if key=="home":
+		if not inside: return home.prompt()
+		if home.plot>=6: return "Open door to Cedar Grove"
 	return "Open "+("door to Town" if inside else str(NAMES[key]))
 
 
@@ -373,7 +375,7 @@ func _cross(p: Vector3) -> void:
 	inside = not inside
 	_lease = 0
 	var dest := _source()
-	var turn := dest.rotation.y+PI-source.rotation.y
+	var turn := dest.global_rotation.y+PI-source.global_rotation.y
 	if inside:
 		_outside_parent = walker.get_parent()
 		_outside_bounds = walker.world_bounds

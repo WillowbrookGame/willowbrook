@@ -820,6 +820,12 @@ static func valid(message: Variant) -> bool:
 				if wheel.has("saveFailed") and not wheel.saveFailed is bool: return false
 				if not _rows(wheel.get("slots"),4,func(v): return _whole(v,-1,wheel.self) and (v<=0 or v==wheel.self)) or wheel.slots.size()!=4: return false
 				if wheel.slots.count(wheel.self)>1: return false
+			if m.has("cedarLots"):
+				if m.get("zone") not in ["town","neighborhood"] or (m.zone=="neighborhood" and m.get("housingBlock")!=0): return false
+				if not _rows(m.cedarLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("occupied") is bool and r.get("variant") in ["starter","cottage","family"] and house_paint_id(r.get("paint"))): return false
+				if m.cedarLots.size()!=8: return false
+				for slot in 8:
+					if m.cedarLots[slot].lot!=slot: return false
 			if m.get("zone")=="neighborhood":
 				if not _whole(m.get("housingBlock"),0,12): return false
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false

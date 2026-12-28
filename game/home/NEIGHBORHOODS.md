@@ -4,6 +4,34 @@ The six existing Town homes retain their IDs, door locations and saved state.
 The hosted browser code now resolves those addresses from one catalog. No save
 migration, player-cap change or extra claimable lots are enabled on the normal server.
 
+## H3 · Walk or drive to Cedar Grove
+
+Use a local preview with disposable server accounts, `--enable-home-visits`
+and `--enable-neighborhoods`. Open `/?home-door=1&cedar=1` with streaming
+Town interiors. Follow the west road past the Library and under the Cedar
+Grove sign. Lot 1 is on the right just before the turnaround. The two rows
+use the original doors and share one streamed room with the six Town homes.
+
+The browser draws block 0 at (-120, 0, -12) in Town. Walkers cross at
+x = -79.2. The server switches occupied cars and both seats together only
+when everyone in the car supports the route. Crossing peers see the same
+public positions on both sides of the arch. The overlap ends at 40 metres.
+Private rooms and other blocks stay separate. Only block 0 streams in H3.
+
+The first visit displays eight numbered front-yard signs without writing
+homes. The first eligible claim at the Bank when Town is full creates the
+block and assigns the first empty lot. The server retains its original
+block-local coordinates for door checks, yard upgrades, mailbox pickup and
+parking. The public lot rows carry occupancy and exterior appearance only.
+
+Omit `cedar=1` to use the original entrance and neighborhood scenes again.
+Keep neighborhood support enabled on any server with expanded saves.
+No migration or change to the default launch is required.
+
+For regression checks, run `node test_cedar_lane.mjs` in
+`game/network/browser`, the existing neighborhood store, preview and car
+travel tests there, and the Godot script `test_neighborhood_packets.gd`.
+
 ## H2 · Walk into all six Town homes
 
 Use a matching local browser build and account server with `--enable-home-visits`

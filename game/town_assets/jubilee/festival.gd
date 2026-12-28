@@ -11,6 +11,7 @@ var _floaters: Array[Node3D] = []
 var _heights: Array[float] = []
 var camp_backdrop: MeshInstance3D
 var airfield_backdrop: MeshInstance3D
+var west_backdrops: Array[MeshInstance3D] = []
 var trail_backdrop: MeshInstance3D
 var _clock := 0.0
 var _lift := 0.0
@@ -81,6 +82,7 @@ func _skyline() -> void:
 	for side in [-1, 1]:
 		for z in [-45, -1, 43]:
 			var trees := _piece("Forest", Vector3(87*side, 0, z), 1.0, side*PI/2)
+			if side == -1 and z != 43: west_backdrops.append(trees)
 			if side == 1 and z == -1: trail_backdrop = trees
 			if side == 1 and z == -45: camp_backdrop = trees
 	_balloon("Pippin", Vector3(5.75, 13.75, -49), 4.45, -.23)

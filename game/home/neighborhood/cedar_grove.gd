@@ -1,0 +1,253 @@
+extends Node3D
+## The west edge of Town meets block 0. Keep door and driveway markers local.
+const ORIGIN := Vector3(-120,0,-12)
+const EDGE := -79.2
+const ROOT := "res://game/home/neighborhood/"
+const ORDER := [3,7,2,6,1,5,0,4]
+var town
+var home
+var account
+var known := false
+var rows: Array = []
+var block: Node3D
+var lots := {}
+var markers := {}
+var yards
+var pending: Array = []
+var lane: Node3D
+const LOT_FACADE := preload("res://game/home/neighborhood/lot_facade.gd")
+# Single-threaded Web builds load dependent GLBs synchronously. Hold them
+# until the street has its own references, one import per approach frame.
+const PARTS := [
+	"res://game/trees/ridge-cedar.glb",
+	"res://game/town_assets/tiny-homely/mailbox.gltf",
+	"res://game/trees/sun-maple.glb",
+	ROOT+"neighborhood_lot.tscn",
+	"res://game/park/green_art/park-bench.glb",
+	"res://game/park/green_art/park-oak.glb",
+	ROOT+"driveway_art/neighborhood-driveway.glb",
+	ROOT+"neighborhood_block.tscn",
+]
+var imports: Array[Resource] = []
+var dressing := 0
+
+func setup(host,doors) -> void:
+	town = host
+	home = doors
+	account = home.account
+	position = ORIGIN
+	lane = town.get_node("NeighborhoodLane")
+
+func inside() -> bool:
+	return known and account.zone=="neighborhood"
+
+func publish(next: Array) -> void:
+	if known and rows==next: return
+	if not known:
+		# Set the skyline once. Streaming the nearby houses must not move mountains.
+		var hills: Node = town.get_node("TownLayout/TownScenery/Hills")
+		hills.get_node("Skyline06").position.x = -204.
+		hills.get_node("Skyline07").position.x = -195.
+		for trees in town.get_node("BalloonFestival").west_backdrops: trees.position.x = -167.
+	known = true
+	lane.get_node("Board/Name").text = "CEDAR GROVE"
+	rows = next.duplicate(true)
+	for slot in lots:
+		var lot: Node3D = lots[slot]
+		var row: Dictionary = rows[slot]
+		if lot.get_meta("variant","starter")!=row.variant:
+			_replace(slot)
+		else:
+			town.TOWN_LAYOUT.HOUSE_PAINT.apply_to(lot,row.paint)
+			home.cedar_status(slot,lot,row.occupied)
+	if yards: _refresh_yards()
+
+func _process(_delta: float) -> void:
+	if not known or town.indoor or town.changing: return
+	var at: Vector3 = town.player.global_position
+	if account.zone not in ["town","neighborhood"]: return
+	if not town.cedar_enabled():
+		if at.x<EDGE: town.player.global_position = Vector3(-75,.05,-12)
+		_release()
+		var hills: Node = town.get_node("TownLayout/TownScenery/Hills")
+		hills.get_node("Skyline06").position.x = -124.
+		hills.get_node("Skyline07").position.x = -115.
+		for trees in town.get_node("BalloonFestival").west_backdrops: trees.position.x = -87.
+		known = false
+		return
+	if at.x> -23 or absf(at.z+12)>51:
+		if block or not imports.is_empty(): _release()
+		return
+	if not block:
+		if at.x < -34 and absf(at.z+12)<33:
+			if imports.size()<PARTS.size():
+				imports.append(load(PARTS[imports.size()]))
+			else:
+				_build()
+		return
+	if not pending.is_empty():
+		var slot: int = ORDER[8-pending.size()]
+		var lot: Node3D = pending.pop_front()
+		_install(slot,lot)
+		if pending.is_empty():
+			_refresh_yards()
+			town.home_lot.set_street_markers(markers)
+	elif dressing<3:
+		match dressing:
+			0: block.get_node("Driveways").show()
+			1: _plant()
+			2:
+				_play_green()
+				imports.clear()
+		dressing += 1
+	if at.x< -64 and absf(at.z+12)<31 and not town.player.trail_boundary.is_valid():
+		town.player.trail_boundary = constrain
+	elif (at.x> -62 or absf(at.z+12)>32) and town.player.trail_boundary==constrain:
+		town.player.trail_boundary = Callable()
+	# A walker can also approach along the old Town limit at x = -80.
+	# Only the road opening leads into the block.
+	if not inside() and at.x<EDGE and at.x>=-80.01 and absf(at.z+12)>5.4:
+		town.player.global_position.x = EDGE+.01
+		return
+	account.cross_cedar(town,at.x<EDGE)
+
+func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
+	if previous.x>=EDGE and (absf(next.z+12)>5.4 or not pending.is_empty()):
+		next.x = maxf(next.x,EDGE+.01)
+	elif previous.x<EDGE:
+		next.x = maxf(next.x,ORIGIN.x-42.)
+		next.z = clampf(next.z,ORIGIN.z-28.,ORIGIN.z+28.)
+		if absf(next.z+12)>5.4: next.x = minf(next.x,EDGE-.01)
+	next.z = clampf(next.z,-bounds.y,bounds.y)
+	return next
+
+func _build() -> void:
+	var scene := imports.back() as PackedScene
+	block = scene.instantiate()
+	block.get_node("Driveways").hide()
+	dressing = 0
+	var street := block.get_node("Lots")
+	var all := street.get_children()
+	for slot in ORDER:
+		street.remove_child(all[slot])
+		pending.append(all[slot])
+	block.get_node("Streets/EastExit").hide()
+	block.get_node("Ground/Grass").position.y = .005
+	block.get_node("Arrival/TownReturn/TownReturnSign").text = "Town â†’"
+	for part in ["RoadOut","RoadBeyond","RoadIntoHills"]: lane.get_node(part).hide()
+	add_child(block)
+	yards = load("res://game/progression/yard_visuals.gd").new()
+	block.add_child(yards)
+	# Keep the horizon behind the playable ground, including views from the car.
+	var lawn := block.get_node("Ground/Grass") as MeshInstance3D
+	lawn.scale = Vector3(1.44,1,1.55)
+	lawn.position.x = -19.
+
+func _install(slot: int, lot: Node3D) -> void:
+	block.get_node("Lots").add_child(lot)
+	lots[slot] = lot
+	var row: Dictionary = rows[slot]
+	LOT_FACADE.apply(lot,row.variant,row.paint)
+	var model := lot.get_node("StarterExterior" if row.variant=="starter" else "UpgradedFacade")
+	home.bind_cedar(slot,lot,model)
+	home.cedar_status(slot,lot,row.occupied)
+	markers[6+slot] = {"mailbox":lot.get_node("Mailbox").global_position,"yard":lot.get_node("Yard").global_position}
+	var label := Label3D.new()
+	label.text = "Lot %d" % (slot+1)
+	label.font_size = 36
+	label.pixel_size = .005
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.visibility_range_begin = 4.0
+	label.visibility_range_end = 19.
+	lot.add_child(label)
+	label.position = lot.get_node("Mailbox").position+Vector3.UP*1.21
+
+func _replace(slot: int) -> void:
+	var old: Node3D = lots[slot]
+	if home.plot==6+slot and home.link.id=="home": home.cancel("The house has changed.")
+	var lot: Node3D = load(ROOT+"neighborhood_lot.tscn").instantiate()
+	lot.transform = old.transform
+	lot.set_meta("lot",slot)
+	old.get_parent().remove_child(old)
+	old.queue_free()
+	home.signs.erase(6+slot)
+	_install(slot,lot)
+
+func _refresh_yards() -> void:
+	yards.configure_neighborhood(lots)
+	var flags := []
+	for row in rows:
+		var data: Dictionary = row.duplicate()
+		data.plot = int(row.lot)
+		flags.append(data)
+	yards.update_rows(flags)
+
+func _release() -> void:
+	if town.player.trail_boundary==constrain: town.player.trail_boundary = Callable()
+	home.clear_cedar()
+	town.home_lot.set_street_markers({})
+	for lot in pending: lot.free()
+	pending.clear()
+	lots.clear()
+	markers.clear()
+	yards = null
+	if block: block.queue_free()
+	block = null
+	imports.clear()
+	for part in ["RoadOut","RoadBeyond","RoadIntoHills"]: lane.get_node(part).show()
+
+func _exit_tree() -> void:
+	for lot in pending: lot.free()
+	pending.clear()
+
+func target() -> Dictionary:
+	var id: int = home.plot
+	if not lots.has(id-6): return {}
+	var anchor: Vector3 = lots[id-6].get_node("Door").global_position
+	if not town._near_at(anchor,2.75): return {}
+	return {"id":"home","plot":id,"at":anchor,"guest":int(account.saved_home().get("plot",-1))!=id}
+
+func _plant() -> void:
+	var pine := load("res://game/trees/ridge-cedar.glb") as PackedScene
+	for i in 26:
+		var tree := pine.instantiate() as Node3D
+		block.add_child(tree)
+		tree.position = Vector3(-40+i%13*6.6,0,(-1 if i<13 else 1)*(25+i%3))
+		tree.scale *= 8.25+1.27*(i%4)
+	for i in 7:
+		var tree := pine.instantiate() as Node3D
+		block.add_child(tree)
+		tree.position = Vector3(-42+i%2*2,0,(-1 if i%2 else 1)*(10+i*2))
+		tree.scale *= 7.6+1.45*(i%3)
+
+	for side in [-1,1]:
+		for x in [-18,0,18,37]:
+			var tree := pine.instantiate() as Node3D
+			block.add_child(tree)
+			tree.position = Vector3(x,0,side*(16 if x!=37 else 8))
+			tree.scale *= 5.8+.43*side
+
+
+func _play_green() -> void:
+	# Small chalk hopscotch court beside the turnaround, away from driveways.
+	var green := Node3D.new()
+	green.name = "Hopscotch"
+	block.add_child(green)
+	green.position = Vector3(-35,.01,-9)
+	var palette := ["f9bd57","6ecac2","f68472","85a4e6"]
+	var n := 0
+	for row in 7:
+		for offset in ([-.45,.45] if row%2 else [0.]):
+			var step := Node3D.new()
+			green.add_child(step)
+			step.position = Vector3(offset,0,-.92*row)
+			home.door._block(step,Vector3.ZERO,Vector3(.86,.022,.86),Color(palette[n%4]))
+			n += 1
+			var number := Label3D.new()
+			number.position.y = .017
+			number.rotation.x = -PI/2
+			number.text = str(n)
+			number.font_size = 54
+			number.pixel_size = .009
+			number.visibility_range_end = 15.
+			step.add_child(number)

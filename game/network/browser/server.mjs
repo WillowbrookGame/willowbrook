@@ -38,6 +38,7 @@ import {resolve,join,extname,sep} from 'node:path';
 import {open,realpath,stat,readFile} from 'node:fs/promises';
 import {createReadStream,readFileSync} from 'node:fs';
 import {createHoopsScores} from './hoops_scores_preview.mjs';
+import {connected,acrossLane,worldPoint,cedarLots} from './cedar_lane.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
 import {createPreviewFlightGear} from './flight_gear_preview.mjs';
 import {createPreviewVehicles} from './vehicle_purchase_preview.mjs';
@@ -394,12 +395,16 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
    // Visitors see trophy unlocks only at the Dive Shop. Times and balances stay private.
    if(accounts&&q.zone==='dive_shop')presence=presence.map((row,i)=>all[i]===q?row:
     {...row,reefWins:all[i].profile.coralWins??[0,0,0,0],raceCups:raceRecord(all[i].profile)?.cups??0,canyonPrizes:canyonPrizes(all[i].profile),cityPrizes:cityPrizes(all[i].profile),nurseryPrizes:nurseryPrizes(all[i].profile),deepPrizes:deepPrizes(all[i].profile),gearPrizes:gearLog(all[i].profile),stormPrizes:stormLog(all[i].profile),subPrizes:subLog(all[i].profile),nightPrizes:nightLog(all[i].profile),prismPrizes:[0,1,3,15][prismLog(all[i].profile)>>9]});
-   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock)&&(!hideSeek||hideSeek.visible(q,p))).map(publicPlayer);
+   const lane=connected(q);
+   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&
+    ((p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock))||
+     (acrossLane(q,p)&&!p.glide&&!p.dive&&!p.skate&&!p.jetpack))&&
+    (!hideSeek||hideSeek.visible(q,p))).map(p=>lane?{...worldPoint(p,publicPlayer(p)),zone:q.zone}:publicPlayer(p));
    const homeScene=homeVisits&&q.zone==='private'?homeVisits.snapshot(q,now):null;
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
-   send(q.ws,{type:'world',zone:q.zone,...(q.zone==='reef'?{reefRace:reefRace.view(q,now),reefCargo:reefCargo.view(q),reefEvent:reefEvents.view(),reefElapsedMs:Math.max(0,now-reefStarted),reefMeters:Math.floor(q.diveTrip?.meters??0)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
+   send(q.ws,{type:'world',zone:q.zone,...(lane?{cedarLots:cedarLots(accounts.state.homes)}:{}),...(q.zone==='reef'?{reefRace:reefRace.view(q,now),reefCargo:reefCargo.view(q),reefEvent:reefEvents.view(),reefElapsedMs:Math.max(0,now-reefStarted),reefMeters:Math.floor(q.diveTrip?.meters??0)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{
@@ -597,7 +602,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
       if(rider.ws.readyState===1)rider.ws.send(JSON.stringify({type:'vehicleEvent',ok:true,text:result.text,travel:result.travel}));
      }
     }else{
-     send(ws,{type:'vehicleEvent',ok:!result.error,text:result.error??result.text,...(result.exit?{exit:result.exit}:{})});
+     send(ws,{type:'vehicleEvent',ok:!result.error,text:result.error??result.text,...(result.exit?{exit:connected(p)?worldPoint(p,result.exit):result.exit}:{})});
     }
     world();return;
    }
@@ -924,6 +929,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
     // Cosmetic only. Clear previous gear even when an older client omits it.
+    pose.cedarLane=enableNeighborhoods&&m.cedarLane===true;
     pose.riverValley=pose.zone==='woods'&&m.riverValley===true;
     pose.seaScooter=pose.zone==='reef'&&['ride','boost'].includes(m.seaScooter)?m.seaScooter:null;
     if(accounts&&pose.zone==='reef'&&m.seaScooter==='echo'&&canyonPrizes(p.profile))pose.seaScooter='echo';

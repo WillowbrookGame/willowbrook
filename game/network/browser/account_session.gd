@@ -962,18 +962,30 @@ func _on_web_message(message: Dictionary) -> void:
 			if message.get("type") == "welcome": pet_snapshot_changed.emit()
 
 func request_home_door(plot: int, guest: bool, request_id: String) -> bool:
-	if zone!="town" or not home_visits_available() or not pets_available() or not _player.is_on_floor(): return false
+	if zone!=("neighborhood" if plot>=6 else "town") or not home_visits_available() or not pets_available() or not _player.is_on_floor(): return false
 	_send_pose()
 	if guest:
 		return _send_packet({"type":"homeVisit","action":"enter","plot":plot,"requestId":request_id})
 	return _send_packet({"type":"progress","action":"housing","operation":"enter","plot":plot,"requestId":request_id})
 
 
+func cross_cedar(host: Node3D, entering: bool) -> void:
+	if host!=_bound or zone not in ["town","neighborhood"] or not admitted: return
+	if town_vehicle_state().get("self") is Dictionary: return
+	# Both snapshots are in world coordinates. Keep the same peer nodes.
+	var next := "neighborhood" if entering else "town"
+	if next==zone: return
+	zone = next
+	_send_pose()
+
+
 func cross_home_door(host: Node3D, space: Node3D, plot: int) -> void:
 	if host!=_bound: return
 	var address := "home:%d" % plot
-	if zone!=("town" if space else address): return
+	var street := "neighborhood" if plot>=6 else "town"
+	if zone!=(street if space else address): return
 	_cross_outdoors(space,address)
+	if not space: zone = street
 	if admitted: _send_pose()
 
 

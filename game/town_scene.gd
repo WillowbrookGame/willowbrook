@@ -45,6 +45,7 @@ var skydive: Node3D
 var _flight_queued := false
 
 var interiors
+var cedar
 var library_link
 var air_link
 var ferry_link
@@ -76,6 +77,10 @@ func _ready() -> void:
 		interiors = load("res://game/interiors/town_interiors.gd").new()
 		add_child(interiors)
 		interiors.setup(self)
+		if interiors.home and "--cedar-grove" in OS.get_cmdline_user_args():
+			cedar = load("res://game/home/neighborhood/cedar_grove.gd").new()
+			add_child(cedar)
+			cedar.setup(self,interiors.home)
 	var stream_air := "--airfield-stream" in OS.get_cmdline_user_args()
 	if stream_air:
 		air_link = load("res://game/airfield/link.gd").new()
@@ -237,6 +242,14 @@ func _detail_range(prop: Node, distance: float) -> void:
 		mesh.visibility_range_end_margin = 2.0
 
 
+func cedar_enabled() -> bool:
+	return cedar!=null and cedar.account.neighborhood_available() and cedar.account.home_visits_available()
+
+
+func neighborhood_block_id() -> int:
+	return 0
+
+
 func _neighborhood_gate_block() -> int:
 	var account := _pets_account()
 	if account == null or account.neighborhood_count() <= 0: return -1
@@ -277,10 +290,12 @@ func _try_vehicle_route() -> bool:
 
 
 func _near_neighborhood_gate() -> bool:
+	if cedar and cedar.known and cedar.account.neighborhood_count()==1: return false
 	return $NeighborhoodLane.visible and _near_at($NeighborhoodLane.global_position,3.0)
 
 
 func _vehicle_route_prompt() -> String:
+	if cedar and cedar.known and cedar.account.neighborhood_count()==1: return ""
 	if not $NeighborhoodLane.visible or vehicles == null or not vehicles.can_travel_map(): return ""
 	var car: Vector3 = vehicles.driven.position
 	return "Drive to the neighborhood" if car.x <= -74.6 and absf(car.z+12.0) <= 2.65 else ""
@@ -568,6 +583,7 @@ func _route_gamepad(event: InputEvent) -> void:
 func current_zone_id() -> String:
 	if _at_field(): return "airfield"
 	if indoor: return super.current_zone_id()
+	if cedar and cedar.inside(): return "neighborhood"
 	return "beach" if _at_island_pier() else super.current_zone_id()
 
 
@@ -898,6 +914,7 @@ func _town_room_at() -> Dictionary:
 	if player.global_position.y > 2.0 or flight_deck.on_roof(player.global_position):
 		return {}
 	var target := super._town_room_at()
+	if cedar and cedar.inside(): target = cedar.target()
 	if target.get("id")=="home":
 		if not _linked_home(target): return target
 		if target.plot!=interiors.home.plot: return {}

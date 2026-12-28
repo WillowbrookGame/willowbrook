@@ -32,7 +32,7 @@ func setup(rooms, session) -> void:
 # Upgrades replace a facade. A starter can be shown again after a sale,
 # so keep its hinge, gate and collision recess with that specific shell.
 func bind_facades() -> void:
-	for index in doors.size():
+	for index in town.TOWN_LAYOUT.HOME_DOORS.size():
 		var shell: Node3D = town.get_node("TownLayout").home_facade(index)
 		var frame = shell.get_node_or_null("WalkDoor")
 		if not frame:
@@ -64,6 +64,7 @@ func select_nearest(at: Vector3) -> void:
 	var best := plot
 	var distance: float = door.global_position.distance_squared_to(at)
 	for index in doors.size():
+		if not is_instance_valid(doors[index]): continue
 		var d := doors[index].global_position.distance_squared_to(at)
 		if d < distance:
 			best = index
@@ -72,20 +73,56 @@ func select_nearest(at: Vector3) -> void:
 
 
 func _plots(rows: Array) -> void:
-	occupied.clear()
+	for index in 6: occupied.erase(index)
 	for row: Dictionary in rows:
 		occupied[int(row.plot)] = true
-	for index in doors.size():
+	for index in 6:
 		if not occupied.has(index) and not signs.has(index):
 			signs[index] = _sale_sign(index)
 		if signs.has(index): signs[index].visible = not occupied.has(index)
 	if deadline and not occupied.has(plot): cancel()
 
 
-func _sale_sign(index: int) -> Node3D:
+func bind_cedar(slot: int, lot: Node3D, model: Node3D) -> void:
+	var index := 6+slot
+	if doors.size()==6: doors.resize(14)
+	var frame = link.DOOR.new()
+	lot.add_child(frame)
+	frame.position = lot.get_node("Door").position
+	frame.setup_home(model,true)
+	doors[index] = frame
+	if plot==index: _select(index)
+
+
+func clear_cedar() -> void:
+	if plot>=6: _select(0)
+	for index in range(6,doors.size()):
+		occupied.erase(index)
+		signs.erase(index)
+	doors.resize(6)
+
+
+func cedar_status(slot: int, lot: Node3D, claimed: bool) -> void:
+	var index := 6+slot
+	if claimed:
+		occupied[index] = true
+	else:
+		occupied.erase(index)
+		if not is_instance_valid(signs.get(index)):
+			var sign := _sale_sign(slot,lot)
+			signs[index] = sign
+		if plot==index and deadline: cancel()
+	if is_instance_valid(signs.get(index)): signs[index].visible = not claimed
+
+
+func _sale_sign(index: int, lot: Node3D = null) -> Node3D:
 	var sale := Node3D.new()
-	link.add_child(sale)
-	sale.position = town.TOWN_LAYOUT.HOME_DOORS[index]+Vector3(-2.25,0,.90)
+	if lot:
+		lot.add_child(sale)
+		sale.position = Vector3(-2.4,0,6.8)
+	else:
+		link.add_child(sale)
+		sale.position = town.TOWN_LAYOUT.HOME_DOORS[index]+Vector3(-2.25,0,.90)
 	sale.rotation.y = .16
 	door._block(sale,Vector3(0,.77,0),Vector3(.11,1.54,.11),Color("ffebc6"))
 	door._block(sale,Vector3(0,1.28,0),Vector3(1.76,.82,.14),Color("ffebc6"))
@@ -139,7 +176,9 @@ func _reply(message: Dictionary) -> void:
 
 func _at_door() -> bool:
 	var player = town.player
-	return link.id=="home" and not town.indoor and not town.changing and account.zone=="town" and account.home_visits_available() and player.is_on_floor() and player.global_position.distance_to(town.TOWN_LAYOUT.HOME_DOORS[plot])<=3.
+	var street := "town" if plot<6 else "neighborhood"
+	var anchor: Vector3 = town.TOWN_LAYOUT.HOME_DOORS[plot] if plot<6 else door.get_parent().get_node("Door").global_position
+	return link.id=="home" and not town.indoor and not town.changing and account.zone==street and account.home_visits_available() and player.is_on_floor() and player.global_position.distance_to(anchor)<=3.
 
 
 func expired() -> bool:
@@ -173,7 +212,7 @@ func cancel(reason := "") -> void:
 			town.player.velocity = Vector3.ZERO
 			town.player.reset_physics_interpolation()
 			link.camera_across = false
-			town.restore_walking_camera(0.)
+			town.restore_walking_camera(door.global_rotation.y)
 		link.close_home()
 	variant = ""
 	guest = false

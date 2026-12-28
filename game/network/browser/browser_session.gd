@@ -173,6 +173,12 @@ func _send_pose() -> void:
 			packet.jetpack = sample.jetpack
 		elif zone == SKYHILL.ZONE:
 			packet.rest = sample.get("rest","")
+	if public_zone and zone in ["town","neighborhood"] and is_instance_valid(_bound) and _bound.has_method("cedar_enabled") and _bound.cedar_enabled():
+		packet.cedarLane = true
+		if zone=="neighborhood":
+			var local: Vector3 = _bound.cedar.to_local(pos)
+			packet.x = local.x
+			packet.z = local.z
 	if public_zone and zone=="neighborhood":
 		if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id"): return
 		packet.housingBlock = _bound.neighborhood_block_id()
@@ -321,6 +327,13 @@ func _on_web_message(m: Dictionary) -> void:
 		"world":
 			if not admitted:
 				return
+			if m.has("cedarLots") and is_instance_valid(_bound) and _bound.has_method("cedar_enabled") and _bound.cedar_enabled():
+				_bound.cedar.publish(m.cedarLots)
+				if zone in ["town","neighborhood"]:
+					# Occupied cars are authoritative. Walkers ignore packets from
+					# the old side until the server receives their crossing pose.
+					if m.get("vehicles",{}).get("self") is Dictionary: zone = m.zone
+					if zone!=m.zone: return
 			if zone=="neighborhood" and m.get("zone")=="neighborhood":
 				if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or m.get("housingBlock")!=_bound.neighborhood_block_id(): return
 			_world_at = Time.get_ticks_msec()

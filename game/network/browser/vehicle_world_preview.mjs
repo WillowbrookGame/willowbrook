@@ -1,3 +1,4 @@
+import {connected,acrossLane,worldPoint,otherSide} from './cedar_lane.mjs';
 import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import {readFileSync} from 'node:fs';
@@ -236,6 +237,9 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   for(const c of cars.values()){
    const impulse=c.driver!==null&&c.input&&now-c.input.at<=TIMEOUT?c.input:null;
    if(!impulse){c.speed=0;c.input=null;continue;}
+   // Only cross when every occupied seat understands the continuous route.
+   const riders=online().filter(p=>p.vehicleSeat?.car===c.id);
+   const through=hasRoute()&&c.kind==='car'&&riders.length===(c.passenger===null?1:2)&&riders.every(connected);
    const steps=Math.max(1,Math.ceil(dt/.025)),step=dt/steps,limit=c.kind==='scooter'?7:10;
    for(let i=0;i<steps;i++){
     c.speed=clamp(c.speed+impulse.throttle*7*step,c.kind==='scooter'?-3.5:-4,limit);
@@ -246,7 +250,15 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
     if(clear(c,c.x,c.z,turned))c.yaw=turned;
     const x=c.x-Math.sin(c.yaw)*c.speed*step,z=c.z-Math.cos(c.yaw)*c.speed*step;
     const gap=.58*(c.kind==='car'?3.7:1.2);
-    if(ground(c,x,z)&&clear(c,x,z,c.yaw)&&open(x,z,c,gap,c)){c.x=x;c.z=z;}else{c.speed=0;break;}
+    const next=through?otherSide(c,x,z):null;
+    const area=next??c,nx=next?.x??x,nz=next?.z??z;
+    if(!ground(area,nx,nz)||!clear({...c,zone:area.zone},nx,nz,c.yaw)||!open(nx,nz,c,gap,area)){
+     c.speed=0;break;
+    }
+    if(next){
+     Object.assign(c,next);
+     for(const p of riders)Object.assign(p,{zone:c.zone,housingBlock:c.housingBlock,updated:now});
+    }else{c.x=x;c.z=z;}
    }
   }
   for(const p of online()){const c=get(p);if(c)broadcastPose(p,c);}
@@ -257,10 +269,11 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   const address=ownedDriveway(viewer);
   const home=address&&sameArea(viewer,address)?address:null;
   const parkHome=!!home&&!!own&&sameArea(own,home)&&own?.driver===viewer.profile.id&&own.passenger===null&&Math.abs(own.speed)<=OVER&&distance(own,home)<=5;
-  const key=viewer.zone==='neighborhood'?viewer.housingBlock:viewer.zone;
+  const lane=connected(viewer);
+  const key=lane?viewer:viewer.zone==='neighborhood'?viewer.housingBlock:viewer.zone;
   if(!areas.has(key)){
-   areas.set(key,[...cars.values()].filter(c=>sameArea(c,viewer)).map(c=>({
-    owner:c.owner,row:{id:c.id,kind:c.kind,tier:c.tier,x:c.x,z:c.z,yaw:c.yaw,speed:c.speed,
+   areas.set(key,[...cars.values()].filter(c=>sameArea(c,viewer)||acrossLane(viewer,c)).map(c=>({
+    owner:c.owner,row:{id:c.id,kind:c.kind,tier:c.tier,...(lane?worldPoint(c,{x:c.x,z:c.z}):{x:c.x,z:c.z}),yaw:c.yaw,speed:c.speed,
      driver:c.driver,passenger:c.passenger,canDrive:c.kind==='scooter'}
    })));
   }

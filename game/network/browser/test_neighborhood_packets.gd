@@ -16,6 +16,19 @@ func _initialize() -> void:
 	ok = ok and not SCHEMA._pet_payload(payload)
 	var packet := {"type":"world","zone":"neighborhood","housingBlock":0,"presence":[],"players":[{"zone":"neighborhood","id":1,"alias":"Fixture","x":-27.0,"y":0.0,"z":-12.42,"yaw":0.0,"grounded":true,"moving":false}]}
 	ok = ok and SCHEMA.valid(packet)
+	packet.cedarLots = []
+	for slot in 8:
+		packet.cedarLots.append({"lot":slot,"variant":"starter","paint":"default","occupied":false,"trees":false,"decor":false,"fence":false})
+	packet.players[0].x = -147.
+	ok = ok and SCHEMA.valid(packet)
+	packet.housingBlock = 1
+	ok = ok and not SCHEMA.valid(packet)
+	packet.housingBlock = 0
+	packet.cedarLots[7].lot = 6
+	ok = ok and not SCHEMA.valid(packet)
+	packet.cedarLots.pop_back()
+	ok = ok and not SCHEMA.valid(packet)
+	packet.erase("cedarLots")
 	packet.housingBlock = 13
 	ok = ok and not SCHEMA.valid(packet)
 	packet.erase("housingBlock")

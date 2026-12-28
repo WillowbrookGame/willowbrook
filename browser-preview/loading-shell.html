@@ -245,6 +245,7 @@ function willowbrookLaunchArgs(search) {
 		if (options.get(flag) !== '0') args.push('--' + flag);
 	}
 	if (options.get('home-door') === '1' && args.includes('--interiors-stream')) args.push('--home-door');
+	if (options.get('cedar') === '1' && args.includes('--home-door')) args.push('--cedar-grove');
 	if (lazyTemplate && options.get('lazy-scene') !== '0') args.push('--willowbrook-lazy-scene');
 	return args;
 }
