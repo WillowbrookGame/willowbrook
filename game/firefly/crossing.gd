@@ -43,17 +43,11 @@ var _fallbacks := 0
 
 
 static func full_enabled() -> bool:
-	if OS.has_feature("web"):
-		var query: String = JavaScriptBridge.get_interface("window").location.search
-		return "woods-full=1" in query.trim_prefix("?").split("&")
 	return "--woods-full" in OS.get_cmdline_user_args()
 
 
 static func enabled() -> bool:
 	if full_enabled(): return true
-	if OS.has_feature("web"):
-		var query: String = JavaScriptBridge.get_interface("window").location.search
-		return "woods-trail=1" in query.trim_prefix("?").split("&")
 	return "--woods-trail" in OS.get_cmdline_user_args()
 
 

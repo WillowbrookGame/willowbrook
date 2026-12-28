@@ -1,10 +1,6 @@
 # Willowbrook Air Mail
 
-The striped gate on the north side of Town, between the bank and the vet, goes to a separate outdoor map. Turn left at the last musical arch when walking toward the arcade. The matching gate behind the plane goes back to Town.
-
-## Connected route on the prototype branch
-
-For an isolated Web preview, append `?town-stream=1&woods-full=1&ferry-stream=1&lazy-scene=1&airfield-stream=1`. The last flag enables the northern walk. Without it the original gate and Town depot remain available.
+The connected browser route is enabled by default. Use `?airfield-stream=0` for the original gate and Town depot.
 
 Walk through the striped gate between the Bank and Vet. Follow the cherry trees to the Air Mail hangar. The Dash truck is on the left. Choosing **Air Mail Dash** starts the existing minigame. Its exit returns you to the truck. Follow the Town sign to walk home.
 

@@ -61,9 +61,6 @@ func show_pilot(remote: Dictionary, pos: Vector3, delta: float) -> bool:
 func _ready() -> void:
 	super._ready()
 	var enabled := "--ferry-stream" in OS.get_cmdline_user_args()
-	if OS.has_feature("web"):
-		var query: String = JavaScriptBridge.get_interface("window").location.search
-		enabled = "ferry-stream=1" in query.trim_prefix("?").split("&")
 	if enabled:
 		ferry_link = load("res://game/ferry_link.gd").new()
 		add_child(ferry_link)
@@ -75,17 +72,11 @@ func _ready() -> void:
 		library_link = load("res://game/library/entrance.gd").new()
 		library_link.setup(self,$TownLayout/TownScenery/ShopsAndLots/WillowLibrary)
 	var walk_in := "--interiors-stream" in OS.get_cmdline_user_args()
-	if OS.has_feature("web"):
-		var params: String = JavaScriptBridge.get_interface("window").location.search
-		walk_in = "interiors-stream=1" in params.trim_prefix("?").split("&")
 	if walk_in:
 		interiors = load("res://game/interiors/town_interiors.gd").new()
 		add_child(interiors)
 		interiors.setup(self)
 	var stream_air := "--airfield-stream" in OS.get_cmdline_user_args()
-	if OS.has_feature("web"):
-		var search: String = JavaScriptBridge.get_interface("window").location.search
-		stream_air = "airfield-stream=1" in search.trim_prefix("?").split("&")
 	if stream_air:
 		air_link = load("res://game/airfield/link.gd").new()
 		add_child(air_link)

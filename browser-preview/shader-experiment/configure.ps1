@@ -15,16 +15,10 @@ $shell = Join-Path $preview 'loading-shell.html'
 $config = [IO.File]::ReadAllText($preset)
 $html = [IO.File]::ReadAllText($shell)
 $empty = 'custom_template/release=""'
-$anchor = 'const engine = new Engine(GODOT_CONFIG);'
+$anchor = 'const lazyTemplate = false;'
 if (!$config.Contains($empty) -or !$config.Contains('variant/thread_support=false') -or !$html.Contains($anchor)) {
  throw 'Expected the standard Willowbrook single-thread Web Preview preset and shell.'
 }
-$option = @"
-if (new URLSearchParams(location.search).get('lazy-scene') === '1') {
-		GODOT_CONFIG.args.push('--', '--willowbrook-lazy-scene');
-	}
-	const engine = new Engine(GODOT_CONFIG);
-"@
 $utf8 = [Text.UTF8Encoding]::new($false)
 [IO.File]::WriteAllText($preset, $config.Replace($empty, 'custom_template/release="' + $zip + '"'), $utf8)
-[IO.File]::WriteAllText($shell, $html.Replace($anchor, $option), $utf8)
+[IO.File]::WriteAllText($shell, $html.Replace($anchor, 'const lazyTemplate = true;'), $utf8)

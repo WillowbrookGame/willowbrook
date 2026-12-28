@@ -78,9 +78,6 @@ func _ready() -> void:
 		scenery = SCENERY.instantiate()
 		add_child(scenery)
 	var walk_library := "--library-stream" in OS.get_cmdline_user_args()
-	if OS.has_feature("web"):
-		var query: String = JavaScriptBridge.get_interface("window").location.search
-		walk_library = "library-stream=1" in query.trim_prefix("?").split("&")
 	if walk_library:
 		var model := "res://game/library/exterior_art/walk-in-library.glb"
 		if ResourceLoader.exists(model):

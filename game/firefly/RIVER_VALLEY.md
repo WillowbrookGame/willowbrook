@@ -1,10 +1,6 @@
 # Firefly Woods | River Valley prototype
 
-This is the opt-in connected Woods layout. Start a matched preview client and
-server from this branch. Use the existing Web Preview build with
-`?woods-full=1&town-stream=1&lazy-scene=1` or the native game with
-`-- --woods-full --town-stream`. The existing standalone Woods layout is
-still the default. Do not mix map versions in a playtest.
+Use a matched preview client and server from this branch. The browser opens the connected Woods by default. Use `?woods-full=0` for the standalone Woods. Native Godot needs `-- --woods-full --town-stream` for the connected route. Do not mix map versions in a playtest.
 
 ## Walkthrough
 

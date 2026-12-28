@@ -15,7 +15,7 @@ godot --headless --path . --script res://game/interiors/test_room_shifts.gd -- l
 
 ## Connected Town prototype
 
-Append `&library-stream=1` to the connected Airfield preview, or use the flags below. Without the Library flag the original exterior and separate room remain available. The reading room loads from the Web package when the player taps **Open Library**. No new save format or account is required.
+The walk-in Library is enabled in the normal browser build. Use `?library-stream=0` for the original exterior and separate room. The reading room loads from the Web package when the player taps **Open Library**. No new save format or account is required.
 
 The doorway stays at (-16, -19). Tap **Open Library** at the door, walk through and tap **Open door** to leave. The leaf swings away from the player. It waits for the doorway to clear before closing. Walking away during preparation cancels the load. After a visit the room unloads beyond 25 m. The closed gate protects the threshold until assembly finishes. A failed resource load restores the regular travel prompt.
 

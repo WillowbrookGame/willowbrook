@@ -1,8 +1,6 @@
 # Town to Willowbrook Island
 
-Use a disposable local preview account with
-`?woods-full=1&town-stream=1&lazy-scene=1&ferry-stream=1`.
-The original scene and travel card remain available without the ferry flag.
+The connected ferry runs by default in the browser. Open `?ferry-stream=0` to use the original scene and travel card.
 The prototype retains the Web package, the server save format and the Woods settings.
 
 ## Playing

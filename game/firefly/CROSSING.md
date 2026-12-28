@@ -4,7 +4,7 @@ Branch `codex/town-ember-camp` extends the first bend (`2043982`, based on `b237
 
 ## Try it
 
-Append `?woods-trail=1` to the root of a local Web Preview, or pass `-- --woods-trail` to Godot when running Town. Omit the option to restore the original interaction at the arch.
+Append `?woods-trail=1` to the root of a local Web Preview, or pass `-- --woods-trail` to Godot when running Town. Use `?classic=1` on Web or omit the native option to restore the original interaction at the arch.
 
 Walk east from the Green along the street at Z = −12. Go through the Firefly Woods arch on foot. Turn left at the Ember Camp sign and follow the path toward the tents. Stop by the lanterns and wait for Maple to approach. Use **Pet Maple**. Turn around, take the right at the fork and walk home. Reverse under the arch to test the zone change.
 

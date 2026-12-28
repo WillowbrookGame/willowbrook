@@ -24,9 +24,6 @@ var releases := 0
 
 
 static func enabled() -> bool:
-	if OS.has_feature("web"):
-		var query: String = JavaScriptBridge.get_interface("window").location.search
-		return "town-stream=1" in query.trim_prefix("?").split("&")
 	return "--town-stream" in OS.get_cmdline_user_args()
 
 

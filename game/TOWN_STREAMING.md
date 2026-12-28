@@ -1,6 +1,6 @@
 # Visual streaming across Town
 
-This prototype branches from the Ember Camp build at `573d1c7`. Append `?woods-trail=1&town-stream=1` to a local Web preview, or pass `-- --woods-trail --town-stream` to Godot. The switches work independently. Omit the streaming switch to instantiate all original placement models.
+Browser launches stream Town detail by default. Use `?town-stream=0` for all original placement models, or `?classic=1` to restore all classic routes. Native Godot still needs `-- --woods-full --town-stream` for the connected Woods and Town detail streaming.
 
 ## What changes
 
@@ -25,7 +25,7 @@ The crossing check allows time for audio playback to finish during accelerated s
 
 ## Public doors
 
-The connected Web preview uses `?woods-full=1&town-stream=1&lazy-scene=1&ferry-stream=1&airfield-stream=1&library-stream=1&interiors-stream=1`. The on-demand Web shader experiment also requires the [custom export template](../browser-preview/shader-experiment/README.md).
+Open the Web preview without query parameters. For the full rollback and individual overrides, see [Browser launch and rollback](../README.md#browser-launch-and-rollback). The on-demand Web shader experiment also requires the [custom export template](../browser-preview/shader-experiment/README.md).
 
 The [Library](library/README.md) uses a physical doorway. Sunny Cafe, General Store, Salon, Vet, Bank, City Hall, Arcade and Bug Museum use linked doorways. Walking past selects an interaction target. Tapping Open starts room preparation from the existing game pack. The first part of the swing follows preparation progress and the threshold stays solid until the room is ready. The camera follows the walker through the frame. Manual first person remains available. City Hall requires a new server authorization on re-entry.
 

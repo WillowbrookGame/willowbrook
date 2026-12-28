@@ -226,6 +226,32 @@ body {
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+
+// Pass only known switches to the same entry points as native Godot.
+// A classic link wins over old bookmarks and lasts for this page only.
+function willowbrookLaunchArgs(search) {
+	const classicBuild = false;
+	const lazyTemplate = false;
+	const options = new URLSearchParams(search);
+	if (classicBuild || options.get('classic') === '1') return [];
+	const args = [];
+	const shortTrail = options.get('woods-trail') === '1';
+	if (options.get('woods-full') === '1' || (!shortTrail && options.get('woods-full') !== '0')) {
+		args.push('--woods-full');
+	} else if (shortTrail) {
+		args.push('--woods-trail');
+	}
+	for (const flag of ['town-stream', 'ferry-stream', 'airfield-stream', 'library-stream', 'interiors-stream']) {
+		if (options.get(flag) !== '0') args.push('--' + flag);
+	}
+	if (lazyTemplate && options.get('lazy-scene') !== '0') args.push('--willowbrook-lazy-scene');
+	return args;
+}
+const worldArgs = willowbrookLaunchArgs(location.search);
+if (worldArgs.length) {
+	if (!GODOT_CONFIG.args.includes('--')) GODOT_CONFIG.args.push('--');
+	GODOT_CONFIG.args.push(...worldArgs);
+}
 (function () {
 	const statusOverlay = document.getElementById('status');
 	const loadingPanel = document.getElementById('loading-panel');
