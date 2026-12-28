@@ -77,6 +77,7 @@ func build_guide() -> void:
 func finish_stream() -> void:
 	bugs = HUNT.new()
 	_setup_hunt(stream_hud)
+	bugs.pack.separate_launcher=false
 	if guide: stream_hud.move_child(guide,-1)
 	if not _latest_bugs.is_empty():
 		bugs.sync(_latest_bugs.data,_latest_bugs.id)
@@ -157,7 +158,7 @@ func _build_zone_overlay(hud: CanvasLayer) -> void:
 
 
 func _build_zone_buttons(hud: CanvasLayer) -> void:
-	camp.build(hud)
+	camp.build(hud,town_host!=null)
 
 
 func set_zone_modal(open: bool) -> void:
@@ -212,10 +213,13 @@ func _fit_zone_hud(physical_width: float, s: float) -> void:
 	if guide:
 		guide.fit(s)
 		if physical_width>775 and OS.has_feature("web"):
-			badge.position.x=252*s
-			badge.toast.position.x-=239
+			# The browser's quest buttons occupy the upper left. Keep the
+			# compass just left of Multiplayer without moving the toast.
+			var right_x := get_viewport().get_visible_rect().size.x - (224+176)*s
+			badge.toast.position.x-=(right_x-badge.position.x)/s
+			badge.position.x=right_x
 	if physical_width<960:
-		# Keep toast text clear of both the Camp controls and the two-line clue.
+		# Keep toast text clear of both the Woods controls and the two-line clue.
 		badge.toast.position.y=164 if physical_width<=775 else 115
 	camp.fit(physical_width,s)
 	if bugs: bugs.pack.fit(physical_width,s)

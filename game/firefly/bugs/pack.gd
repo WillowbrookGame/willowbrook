@@ -15,6 +15,7 @@ var rows: Array[Button]=[]
 var displays: Array[Node3D]=[]
 var toast := PanelContainer.new()
 var until := 0.
+var separate_launcher := true
 var launcher := Button.new()
 var swing := Button.new()
 var sneak := Button.new()
@@ -421,13 +422,15 @@ func input(event: InputEvent) -> bool:
 
 func tick(dt: float) -> void:
 	time+=dt
-	launcher.visible=game.online and not host._world_input_blocked()
-	swing.visible=launcher.visible and game.can_swing()
+	# In River Valley, Woods opens the backpack. Net controls stay independent.
+	var available: bool=game.online and not host._world_input_blocked()
+	launcher.visible=separate_launcher and available
+	swing.visible=available and game.can_swing()
 	if game.in_museum:
 		sneak.text=game.greeting()
-		sneak.visible=launcher.visible and sneak.text!=""
+		sneak.visible=available and sneak.text!=""
 	else:
-		sneak.visible=launcher.visible and game.out and not game.room and host.camp.pose()==""
+		sneak.visible=available and game.out and not game.room and host.camp.pose()==""
 		sneak.text="Walk" if game.slow else "Tiptoe"
 	for i in range(displays.size()-1,-1,-1):
 		if not is_instance_valid(displays[i]):

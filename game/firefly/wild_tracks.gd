@@ -184,8 +184,8 @@ func tick(delta: float, view: Node, body: CharacterBody3D, data: Dictionary) -> 
 			step.scale=Vector3.ONE*(1.16+.29*sin(_age*6.-i*.8))
 
 
-func status(view: Node, data: Dictionary) -> String:
-	if data.mask==7: return "All three found!   •   Dance again in Camp"
+func status(view: Node, data: Dictionary, menu_name := "Camp") -> String:
+	if data.mask==7: return "All three found!   •   Dance again in "+menu_name
 	var spot: Dictionary=view.sites.spots[int(data.spots[selected])]
 	var pos: Vector3=view.host.local_walker()
 	var aim: Vector3=_route[mini(3,_route.size()-1)] if _route.size()>2 else goal

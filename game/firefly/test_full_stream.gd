@@ -44,18 +44,29 @@ func tap(button: Button, cancel := false) -> void:
 
 
 func check_woods_buttons(w) -> void:
-	await tap(w.camp._camp)
-	check(w.camp._layer.visible and town.zone_modal,"Touch opens Camp")
-	if w.camp._layer.visible: w.camp.toggle()
+	var camp = w.camp
+	var woods: Button = camp._camp
+	var guide: Button = w.guide.launch
+	check(woods.text=="Woods" and guide.text=="Trail map","Connected Woods labels")
+	check(woods.position.y==guide.position.y and not woods.get_global_rect().intersects(guide.get_global_rect()),"Two distinct touch targets on one row")
+	await tap(woods,true)
+	check(not camp._layer.visible and not town.zone_modal,"Canceled Woods touch")
+	var before: bool = camp.mine()[4]
+	for lit in [before,not before]:
+		check(not camp._lamp.visible and not w.bugs.pack.launcher.visible,"No extra shortcuts while exploring")
+		await tap(woods)
+		check(camp._layer.visible and town.zone_modal,"Touch opens Woods")
+		var lamp: Button = camp._choices.get_child(1)
+		check(lamp.text==("Lantern off" if lit else "Lantern on"),"Lantern choice reflects current state")
+		lamp.pressed.emit()
+		await frames(6)
+		check(camp.mine()[4]!=lit and not town.zone_modal,"Lantern changes and releases controls")
+	await tap(woods)
+	var pack: Button = camp._choices.get_child(0)
+	check(pack.text=="Backpack","Backpack in Woods")
+	pack.pressed.emit()
 	await frames(3)
-	var before: bool = w.camp.mine()[4]
-	await tap(w.camp._lamp,true)
-	check(w.camp.mine()[4]==before,"Canceled lantern touch")
-	await tap(w.camp._lamp)
-	check(w.camp.mine()[4]!=before,"Touch changes lantern")
-	if w.camp.mine()[4]!=before: await tap(w.camp._lamp)
-	await tap(w.bugs.pack.launcher)
-	check(w.bugs.pack.layer.visible and town.zone_modal,"Touch opens Backpack")
+	check(w.bugs.pack.layer.visible and town.zone_modal,"Woods opens Backpack")
 	if w.bugs.pack.layer.visible: w.bugs.pack.close()
 	await frames(3)
 	await tap(w.guide.launch)
@@ -148,6 +159,10 @@ func _run() -> void:
 	w.camp.act("sit")
 	await frames(20)
 	check(w.camp.pose()=="sit","Sit at Ember Camp")
+	check(w.camp._lamp.text=="Roast" and not w.guide.launch.visible,"Seated camp action")
+	await tap(w.camp._lamp)
+	await frames(6)
+	check(w.camp._lamp.visible and w.camp._lamp.text=="Turn stick","Touch starts roasting")
 	town._request_world_jump()
 	await frames(8)
 	check(w.camp.pose()=="","Stand at Ember Camp")

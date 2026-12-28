@@ -8,6 +8,11 @@ still the default. Do not mix map versions in a playtest.
 
 ## Walkthrough
 
+The two Woods shortcuts are **Woods** (F or gamepad Y) and **Trail map** (T).
+Open **Woods** for your backpack, lantern, animal tracking and chorus.
+Near the fire, the same menu adds camping activities. Net and camp controls
+appear when you can use them.
+
 Walk east past the arch, follow the winding trail through the lanterns and
 take a net from the stand. Tap **Trail map** or press **T**. Tap a name to
 point the compass at a clearing. Tap again to clear it. The bearing is

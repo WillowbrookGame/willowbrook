@@ -25,9 +25,9 @@ func setup(world: Node, hud: CanvasLayer) -> void:
 	host=world
 	launch.text="Trail map"
 	launch.focus_mode=FOCUS_NONE
+	preload("res://game/firefly/camping.gd")._button(launch)
 	launch.custom_minimum_size=Vector2(108,46)
 	launch.size=launch.custom_minimum_size
-	preload("res://game/firefly/camping.gd")._button(launch)
 	launch.pressed.connect(toggle)
 	hud.add_child(launch)
 	hud.add_child(self)
@@ -37,7 +37,7 @@ func setup(world: Node, hud: CanvasLayer) -> void:
 	resized.connect(queue_redraw)
 
 func fit(s: float) -> void:
-	launch.position=Vector2(129,134)*s
+	launch.position=Vector2(129,80)*s
 	launch.scale=Vector2.ONE*s
 
 func toggle() -> void:
