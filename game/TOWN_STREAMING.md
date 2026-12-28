@@ -9,12 +9,20 @@ Browser launches stream Town detail by default. Use `?town-stream=0` for all ori
 - All three styles of the six Town homes, the walk-in Library, community garden and nursery switch fixed trim visibility. House paint, the Library door, nursery windows, interactions and physics stay live. Other active systems and the skyline stay resident. Smaller labels use a 42 m range with a 3 m margin.
 - The standard Web pack includes both the original models and the distance cache. Local instantiation uses synchronous Godot loads. Very fast travel can briefly show distance art up close. This does not implement network streaming or guarantee lower graphics memory.
 
+### Western neighborhood skyline
+
+On the connected streets with Town detail streaming and the walk-in Library, the first crossing west of x = −128 m loads one opaque skyline mesh. Full scenery returns east of −117 m or when leaving the route. The different thresholds prevent repeated swaps while turning. The mesh uses the existing Town material and adds about 356 KB to the pack. Homes and their paint, wind ribbons, balloons, roads, hills and physics stay live. Some tiny objects, including street furniture and birds, disappear in the distance. The original nodes remain in memory.
+
+Rebuild the skyline after changing the distance meshes, scenery placement or festival trees. The bake samples western views at two heights. Inspect the Maple arch, both ends of the block and the eastbound switch after baking. Without the resource or either streaming feature, the original scenery stays visible.
+
 ## Rebuild and verify
 
 Use the same Godot version as the project. After changing a model, run the bake in the imported project, check for errors, then commit the rebuilt resource with the model. The bake preserves model coordinates and normals, combines opaque colors, and omits small garden faces. For selected buildings the offline bake also removes small triangles with no exposed sample from 26 directions. Check the distant facades from both sides after rebaking, especially recessed details. Runtime roof collision continues to use the existing roof cache. Missing distance or roof caches fall back to full art.
 
 ```sh
 godot --headless --script res://game/bake_town_distance.gd
+godot --headless --script res://game/bake_town_skyline.gd -- --town-stream --library-stream
+godot --headless --fixed-fps 60 --script res://game/test_town_stream.gd -- --town-stream --library-stream
 godot --headless --fixed-fps 60 --script res://game/test_town_stream.gd -- --town-stream
 godot --headless --fixed-fps 60 --script res://game/test_town_editor.gd -- --town-stream
 godot --headless --fixed-fps 60 --script res://game/trees/test_world_trees.gd -- --town-stream

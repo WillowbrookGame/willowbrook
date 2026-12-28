@@ -32,6 +32,27 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	var physics := layout.find_children("*","CollisionObject3D",true,false)
+	var skyline := preload("res://game/town_skyline.gd").new()
+	var shops := layout.scenery.get_node("ShopsAndLots")
+	var quay := layout.get_node("FerryLanding")
+	quay.hide()
+	skyline.update(layout,true,-130.)
+	if layout.has_meta("walk_library"):
+		check(skyline.proxy!=null and not shops.visible, "Use the western skyline")
+		check(layout.scenery.get_node("StarterHomes").visible, "Keep homes and paint live")
+		check(layout.find_children("*","CollisionObject3D",true,false)==physics, "Keep original collision")
+		skyline.update(layout,true,-122.)
+		check(not shops.visible, "Hold skyline in the transition band")
+		skyline.update(layout,true,-115.)
+		check(shops.visible and not quay.visible, "Restore only previously visible groups")
+		skyline.update(layout,true,-122.)
+		check(shops.visible, "Keep original scenery in the transition band")
+		skyline.update(layout,true,-170.)
+		skyline.update(layout,false,-170.)
+		check(shops.visible and not skyline.proxy.visible, "Restore after leaving the route")
+	else:
+		check(shops.visible and not skyline.proxy, "Keep full scenery without the walk-in Library")
+	quay.show()
 	var visited := {}
 	var first_count := -1
 	for lap in 2:

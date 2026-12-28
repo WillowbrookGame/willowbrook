@@ -12,6 +12,7 @@ var offset := 0
 var bend: Node3D
 var grove
 var last_visible := -1
+var skyline := preload("res://game/town_skyline.gd").new()
 const ROOT := "res://game/home/neighborhood/"
 const ORDER := [3,7,2,6,1,5,0,4]
 var town
@@ -151,7 +152,9 @@ func publish(next: Array) -> void:
 	if yards: _refresh_yards()
 
 func _process(_delta: float) -> void:
-	if offset or not known or town.indoor or town.changing: return
+	if offset or not known or town.indoor: return
+	skyline.update(town.get_node("TownLayout"), inside() and not town.changing and town.cedar_enabled(), town.player.global_position.x)
+	if town.changing: return
 	var at: Vector3 = town.player.global_position
 	if account.zone not in ["town","neighborhood"]: return
 	if not town.cedar_enabled():
