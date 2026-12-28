@@ -113,6 +113,10 @@ func _ready() -> void:
 		var art := shop.get_node_or_null("Art") as Node3D
 		if art != null: _static_roof(shop,art)
 	var warehouse := scenery.get_node("PaintballExterior/PaintballWarehouseExterior") as Node3D
+	if walk_library and has_node("TownStream"):
+		# Keep the original shell for the roof bake and the live entrance hinge.
+		var slot := scenery.get_node("ShopsAndLots/WillowLibrary/Art/WillowLibraryOriginal")
+		if slot.get_child_count(): $TownStream.link_trim(slot.get_child(0))
 	_static_roof(warehouse,warehouse)
 	var arcade := scenery.get_node("ArcadeExterior") as Node3D
 	_static_roof(arcade,arcade.get_node("WillowArcade"),.10)
@@ -202,6 +206,7 @@ func _set_home_facade(plot: int, variant: String, paint: String) -> void:
 		starter.hide()
 		starter.process_mode = Node.PROCESS_MODE_DISABLED
 	elif is_instance_valid(old):
+		if has_node("TownStream"): $TownStream.unlink_trim(old.get_child(0))
 		remove_child(old)
 		old.queue_free()
 	if variant == "starter":
@@ -242,6 +247,7 @@ func _set_home_facade(plot: int, variant: String, paint: String) -> void:
 	shape_node.shape = shape
 	solid.add_child(shape_node)
 	ROOFS.add(shell,model)
+	if has_node("TownStream"): $TownStream.link_trim(model)
 	_facades[plot] = shell
 	HOUSE_PAINT.apply_to(shell, paint)
 
