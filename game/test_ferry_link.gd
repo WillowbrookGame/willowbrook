@@ -1,5 +1,6 @@
 extends SceneTree
 ## --headless --fixed-fps 60 --script res://game/test_ferry_link.gd -- --ferry-stream --woods-full --town-stream
+const POSTCARD := "TownLayout/TownScenery/Waterfront/DistantBeachSnapshot"
 var town
 var link
 var errors := 0
@@ -26,6 +27,7 @@ func run() -> void:
 	current_scene = town
 	await frames(10)
 	link = town.ferry_link
+	check(not town.has_node(POSTCARD),"Open water at the pier")
 	var net = root.get_node("WillowbrookSession")
 	var player = town.player
 	var camera = town.camera
@@ -53,7 +55,7 @@ func run() -> void:
 		player.held.clear()
 		check(net._presence_sample().position.z<pos.z-1.,"Walk inland")
 		if home:
-			check(not link.strip and link.snapshot.visible,"Release Island")
+			check(not link.strip and not town.has_node(POSTCARD),"Release Island")
 			check(not town.beach and town.fishing_ui==null and not town.has_node("BeachFishing"),"Release fishing controls")
 		elif i==0:
 			await activities()
@@ -64,7 +66,7 @@ func run() -> void:
 		town._interact()
 		link._failed=true
 		await frames(6)
-		check(not town.changing and not player.movement_locked and net.zone=="town" and link.snapshot.visible,"Abort and restore")
+		check(not town.changing and not player.movement_locked and net.zone=="town" and not town.has_node(POSTCARD),"Abort and restore")
 		# Even if the player boards at the lip, missing ground must not
 		# commit the zone or leave the gangway up. Force a late readiness signal.
 		var dock = town._ferry_landing()
@@ -76,7 +78,7 @@ func run() -> void:
 		link._ready_frame = Engine.get_process_frames()+700
 		await frames(650)
 		check(link._hold>=1. and not town.changing and not link.on_island,"Timeout restores origin")
-		check(not player.movement_locked and player.is_on_floor() and link.snapshot.visible and dock._boat.visible,"Safe recovery at ramp")
+		check(not player.movement_locked and player.is_on_floor() and not town.has_node(POSTCARD) and dock._boat.visible,"Safe recovery at ramp")
 		check(not link.strip and net.zone=="town","No partial Island after timeout")
 	print("Ferry errors ",errors)
 	quit(1 if errors else 0)
@@ -85,6 +87,18 @@ func run() -> void:
 func activities() -> void:
 	var player = town.player
 	var shore = link.coast
+	var sand = link.strip.get_node("IslandSand/Sand").material_override
+	check(sand is ShaderMaterial and sand.get_shader_parameter("grain") is Texture2D,"Island sand grain")
+	var space = player.get_world_3d().direct_space_state
+	for point in [Vector3(-52,0,24),Vector3(40,0,36),Vector3(46,0,31),Vector3(-7,0,2),Vector3(18,0,29),Vector3(-42,0,31)]:
+		var at = link.to_global(point)
+		check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP,at-Vector3.UP,1)).is_empty(),"Missing sand under "+str(point))
+	for point in [Vector3(-55,0,39),Vector3(55,0,40),Vector3(25,0,38),Vector3(53,0,7),Vector3(5,0,41)]:
+		var at = link.to_global(point)
+		check(space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP,at-Vector3.UP,1)).is_empty(),"Invisible floor over cove or berth "+str(point))
+	var inlet_ray := PhysicsRayQueryParameters3D.create(link.to_global(Vector3(25,.55,28)),link.to_global(Vector3(25,.55,37)),2)
+	var rail: Dictionary = space.intersect_ray(inlet_ray)
+	check(not rail.is_empty() and rail.collider.name=="ShoreGuard","Guard follows the inlet")
 	const Beach = preload("res://game/beach_runtime.gd")
 	for local in [shore.POLE,Vector3(32,.9,-7),shore.SHOP_NPC,shore.SLIDE_ENTRY]:
 		player.global_position = link.to_global(local+Vector3.UP*.1)

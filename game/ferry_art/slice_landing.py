@@ -39,17 +39,9 @@ def extract(name, groups):
 
 extract("ArrivalPier", {"FerryPier", "PathToFerry"})
 extract("Shoreline", {"Palms", "LoungeAreas"})
-extract("IslandServices", {"Shops", "LoanerFishingRod", "IslandBoundaries"})
+extract("IslandServices", {"Shops", "LoanerFishingRod"})
 extract("IslandFishing", {"FishingPier"})
 extract("IslandCharter", {"CharterDock"})
 extract("IslandBoats", {"MooredBoats"})
 extract("IslandCove", {"Cove"})
 extract("IslandHorizon", {"GannetPoint", "BeachSeabirds"})
-
-# Keep just the sand surface and colliders. Town already supplies ocean and sky.
-base = (root.parent / "beach_base.tscn").read_text(encoding="utf8")
-sand = base[base.index('[sub_resource type="ArrayMesh"'):base.index('[sub_resource type="FastNoiseLite"')]
-geometry = base[base.index('[node name="Sand"'):base.index('[node name="Water"')]
-geometry = geometry.replace('material_override = SubResource("SandMaterial")', '')
-sand += '[node name="IslandSand" type="Node3D"]\n\n' + geometry
-(root / "IslandSand.tscn").write_bytes(("[gd_scene format=4]\n\n" + sand.rstrip() + "\n").encode())

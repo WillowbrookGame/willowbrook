@@ -18,9 +18,9 @@ at the door. Head back to the gangway for the ferry home.
 
 Town keeps its camera, player, water and session. The boat carries the visible
 avatar while the player body stays at the departure dock. On the outward leg
-the client builds the pier, cuts the sand, mounts the landing and prepares
-the activity areas across frames. The near shore replaces the distant image
-before the piers and horizon draw. Script preparation runs in stages.
+the client builds the pier, mounts the pre-baked sand and prepares activity
+areas across several frames. The ferry removes the distant postcard when
+Town starts. The curved shore draws before the piers and horizon.
 A missing ground check holds the boat for up to a second before returning
 control at the origin. The return trip releases the Island and fishing HUD.
 
@@ -34,7 +34,12 @@ The separate shop discards Town, so its covered exit rebuilds both shores.
 ## Regeneration and checks
 
 From the project root run `python game/ferry_art/slice_landing.py` after
-editing beach scenery or ground. After edits to roofs or boats run
+editing beach scenery. The streamed shore has its own outline. After changing
+the outline, sand material or ferry berth, regenerate IslandSand.scn with
+`godot --headless --path . --script res://game/bake_island_coast.gd`.
+It bakes the visible surface, waterline distance, floor and perimeter guard.
+The original unconnected Island keeps its old shape. After edits to roofs
+or boats run
 `godot --headless --path . --script res://game/bake_island_shapes.gd` with
 the imported project. This stores the original collision surfaces without
 scanning the meshes on the tablet.

@@ -3,7 +3,6 @@ extends Node3D
 ## Keep Town's camera, player and water. Only the visible shuttle crosses.
 const Dock = preload("res://game/ferry_landing.gd")
 const Routes = preload("res://game/town_routes.gd")
-const Shore = preload("res://game/ferry_shore.gd")
 const Ground = preload("res://game/avatars/catalog.gd").GROUND_MOTION
 const SPAWN := Vector3(0,.05,34)
 const STOW := Dock.BOARD_PAUSE + Dock.FOLD_SECONDS
@@ -15,7 +14,6 @@ var origin: Dock
 var dest: Dock
 var island: Dock
 var strip: Node3D
-var snapshot: Node3D
 var on_island := false
 const LAST_STAGE := 25
 const sailing := 6.5
@@ -40,7 +38,7 @@ var _shore := Vector3.ZERO
 func setup(host) -> void:
 	town = host
 	ride = town.ferry_crossing
-	snapshot = town.get_node("TownLayout/TownScenery/Waterfront/DistantBeachSnapshot")
+	town.get_node("TownLayout/TownScenery/Waterfront/DistantBeachSnapshot").queue_free()
 	position = Vector3(-5,0,144)
 	rotation.y = PI
 
@@ -102,15 +100,11 @@ func _prepare(resuming := false) -> void:
 				strip.hide()
 				add_child(strip)
 			1:
-				# Cut the original sand in its native coordinates before placing it.
-				var base = load(ROOT+"IslandSand.tscn").instantiate()
-				var sand = base.get_node("Sand")
-				var mat := StandardMaterial3D.new()
-				mat.albedo_color = Color("ecc686")
-				sand.material_override = mat
-				town.add_child(base)
-				Shore.install(sand,sand.get_node("SandBody/BoxCollision"),Shore.ISLAND_BERTH)
-				base.reparent(strip,false)
+				var beach = load(ROOT+"IslandSand.scn") as PackedScene
+				if not beach:
+					_failed = true
+					return
+				strip.add_child(beach.instantiate())
 			2:
 				island = Dock.new()
 				strip.add_child(island)
@@ -122,6 +116,8 @@ func _prepare(resuming := false) -> void:
 			3:
 				var scene = load(ROOT+"Shoreline.tscn").instantiate()
 				strip.add_child(scene)
+				scene.get_node("Palms/Palm02").position = Vector3(-42,0,31)
+				scene.get_node("Palms/Palm06").position = Vector3(46,0,31)
 			4:
 				coast = load("res://game/island_stream.gd").new()
 				strip.add_child(coast)
@@ -134,7 +130,6 @@ func _prepare(resuming := false) -> void:
 				# in separate frames, while the ramp is still stowing.
 				if stage==8 and not _failed:
 					strip.show()
-					snapshot.hide()
 	costs[job] = Time.get_ticks_usec()-start
 	stage += 1
 
@@ -276,7 +271,6 @@ func _complete() -> void:
 		body.collision_mask = _old_mask
 		coast.leave()
 		coast = null
-		snapshot.show()
 		strip.queue_free()
 		strip = null
 		island = null
@@ -299,7 +293,6 @@ func _abort() -> void:
 		strip.queue_free()
 		strip = null
 		island = null
-		snapshot.show()
 	elif on_island and town.fishing_ui:
 		town.fishing_ui.set_actions_suspended(false)
 	town.player.global_position = _entry
