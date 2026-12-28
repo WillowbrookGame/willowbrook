@@ -4,6 +4,19 @@ const TILE := 24
 const ORIGIN := Vector2i(-72,-56)
 const GRID := Vector2i(6,5)
 const DOCK := Vector3(50,0,13.8)
+const RAFT := DOCK+Vector3(0,0,-4.3)
+const CABINS := [Vector3(38,0,16),Vector3(59,0,16)]
+const HABITATS := [35.,40.6,46.2,53.8,59.4,65.]
+const SANCTUARY := [
+	[[30,24],[38,21],[50,21],[59,21],[64,24]],
+	[[38,21],[38,16]],[[59,21],[59,16]],[[50,14],[50,30],[50,42]],
+	[[32,32],[36,30],[50,30],[63,30],[65,32],[65,34],[62,34],[50,34],[34,34],[32,32]],
+	[[36,30],[32,34],[32,40],[36,42],[50,42],[62,42],[65,40]],
+	[[30,24],[30,10],[30,4]]]
+
+static func habitat(i: int) -> Vector3:
+	return Vector3(HABITATS[i%6],0,26 if i<6 else 38)
+
 const ROOT := "res://game/firefly/river_valley/"
 const RIVER := [[-72,-16],[-50,-16],[-42,-14],[-33,-2],[-27,1],[-18,-1],[-8,0],[8,0],[15,1],[24,0],[31,-1],[39,3],[46,9],[54,9],[61,3],[69,-9],[72,-10]]
 # Each pair of trails meets on a shared point. Keep the bridge and the ford

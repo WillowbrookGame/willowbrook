@@ -268,6 +268,12 @@ func _forest():
 	return crossing.get("world")
 
 
+func river_packet(packet: Dictionary) -> void:
+	if _in_forest():
+		var village = _forest().forest.get("village")
+		if village: village.river_packet(packet)
+
+
 func sync_camp(data: Dictionary, id: int) -> void:
 	if _in_forest():
 		_forest().sync_camp(data,id)
@@ -713,6 +719,14 @@ func network_town_flight_pose() -> Dictionary:
 	var glide := town_flight.sample() if town_flight != null else {}
 	if not glide.is_empty(): return glide
 	return flight_gear.network_pose() if flight_gear != null else {}
+
+func _update_zone_cutaway() -> bool:
+	if _in_forest():
+		var woods = _forest()
+		var village = woods.forest.get("village")
+		return village!=null and village.near_cabin(woods.local_walker())
+	return false
+
 
 func _update_camera(delta := 0.0) -> void:
 	if skydive != null: return

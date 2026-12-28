@@ -358,7 +358,10 @@ func _town_extra_prompt() -> String:
 	if camp.pose()!="": return camp.prompt()
 	var hunt := bugs.prompt()
 	if bugs.room or not hunt.is_empty(): return hunt
-	if _close(VALLEY.DOCK if town_host!=null else Vector3(13,0,4.8),2.55): return "Wildwater Rapids"
+	if town_host!=null and forest.get("village"):
+		var action: String = forest.village.prompt(local_walker())
+		if not action.is_empty(): return action
+	if town_host==null and _close(Vector3(13,0,4.8),2.55): return "Wildwater Rapids"
 	if town_host == null and _close($Forest/TownGate.position,3.15): return "Back to Town"
 	if _synced and _close(REPAIR.target(4,town_host!=null),2.7):
 		if _held>=0: return "Fit paddle"
@@ -384,8 +387,9 @@ func _town_extra_interact() -> bool:
 	if prompt.is_empty(): return false
 	if bugs.interact(prompt): return true
 	if camp.interact(prompt): return true
+	if town_host!=null and forest.get("village") and forest.village.interact(prompt): return true
 	match prompt:
-		"Wildwater Rapids": _change_zone("res://game/rapids/lodge.tscn")
+		"Wildwater Rapids" when town_host==null: _change_zone("res://game/rapids/lodge.tscn")
 		"Back to Town":
 			var tree := get_tree()
 			tree.set_meta("town_room_return",{"at":Vector3(75,.08,-12),"yaw":PI*.5})

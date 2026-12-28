@@ -20,9 +20,11 @@ available for multiplayer.
 * Ridge loop. Cross Mill Bridge. Turn east at the willow for the treehouse,
   climb the ladder and ride the wire back across the river. The ridge lookout
   is above the treehouse. Walk back through the ford.
-* Downstream loop. Follow the south bank to the raft landing. The existing
-  Wildwater activity still uses its own scene. Exit to return to the new
-  landing, then loop back through Firefly Meadow.
+* Downstream loop. Follow the south bank past the lookout to Wildwater.
+  Walk inside the raft shop for equipment or the river lodge for the field
+  guide. A loop south of the cabins passes twelve wildlife habitats. Pick a
+  rescue, then walk under the arch to the yellow raft. Interact there to
+  launch a rescue, a solo ride or a family crew. Leave to resume at the dock.
 
 ## Implementation and boundaries
 
@@ -55,9 +57,30 @@ available for multiplayer.
   and memory across five loops. Investigate 100 ms frames and block expansion
   at 200 ms. Verify the net mesh goes away on leaving and the map, camp, wheel,
   multiplayer, pets, return from Wildwater and account recovery still work.
-* W8 remains future work. Keep the ride simulation and multiplayer authority
-  separate from visual streaming. Reserve the downstream turn for a shared
-  segment before attempting a continuous launch.
+* W8 prototype. The landing, shells and deck stream in separate steps. Room
+  fittings enter within 12 m of a door and release beyond 17 m. Habitat
+  models use 20 m and 26 m. The server's existing Wildwater logbook supplies
+  rescued animals, care and equipment. The selected rescue is temporary.
+  The ride screen owns a temporary camera and leaves the Woods session and
+  walking player in place. The server checks boarding at (50, 9.5). Legacy
+  standalone scenes still work independently. A continuous boat ride into
+  the downstream turn remains future work.
+
+## Wildwater checkpoint
+
+One short single-tab Lenovo TB361FU run with disposable accounts. Position
+shortcuts between sites, ordinary movement through the doors and to the
+raft, touch selections on the menus. The two rooms streamed independently.
+The Frost ram mission started, then leaving restored the same player,
+camera and spot on the dock. The landing released on departure.
+
+The combined walking sample had 271 frames at 52.1 fps, p95 33.3 ms and a
+66.6 ms maximum. The first menu (shop) had a 1677.8 ms frame coinciding with
+ten new WebGL links. The later raft menu took 273 ms to accept input and
+boarding included a 277.8 ms frame. These exceed the W7 expansion threshold.
+Profile first use of the shared preview and ride setup before expanding.
+No full race, extended loops or live family session on the tablet this pass.
+Native and server regression tests cover crew logic, completion and saves.
 
 ## Maintenance
 

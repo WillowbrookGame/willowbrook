@@ -7,6 +7,7 @@ const CAMP := preload("res://game/network/browser/camp_sites.json")
 const CLEARINGS := [[0,64,7],[0,49,6],[1,57,7],[-6,-34,6],[57,-49,9],[-10,47,7],[-19,11,10],[38,-30,8],[-6,-44,9],[50,13,8],[50,23,6],[-54,-16,10],[4,0,8],[20,8,7],[-49,32,8],[17,45,8],[57,-43,9]]
 var rng := RandomNumberGenerator.new()
 var lines: Array[PackedVector2Array] = []
+var new_paths: Array[PackedVector2Array] = []
 var trees: Array[Vector3] = []
 var heights := PackedFloat32Array()
 var stock := {}
@@ -33,6 +34,13 @@ func _initialize() -> void:
 		var scale := rng.randf_range(.75,1.44)
 		if absf(p.x)>66 or p.y< -51 or p.y>59: scale *= 1.32
 		if is_open(p): trees.append(Vector3(p.x,scale,p.y))
+	# Carve the new paths after sampling the old forest. Moving one cabin
+	# must not reshuffle distant trees or change the hunting grounds.
+	for path in L.SANCTUARY:
+		var curve := PackedVector2Array()
+		for pair in path: curve.append(Vector2(pair[0],pair[1]))
+		new_paths.append(curve)
+	_bake_lodge()
 	for z in range(-56,65):
 		for x in range(-72,73):
 			heights.append(elevation(Vector2(x,z)))
@@ -55,15 +63,38 @@ func save(resource: Resource, path: String) -> void:
 		push_error("Could not write "+path)
 		quit(1)
 
-func distance(p: Vector2) -> float:
+func distance(p: Vector2, paths:=lines) -> float:
 	var d := INF
-	for path in lines:
+	for path in paths:
 		for k in range(1,path.size()):
 			var a := path[k-1]
 			var b := path[k]
 			if absf(p.x-a.x)>absf(b.x-a.x)+5. or absf(p.y-a.y)>absf(b.y-a.y)+5.: continue
 			d = minf(d,Geometry2D.get_closest_point_to_segment(p,a,b).distance_squared_to(p))
 	return sqrt(d)
+
+func village(p: Vector2) -> bool:
+	if p.x<26: return false
+	if Rect2(32,8,35,13).has_point(p) or Rect2(26,0,8,9).has_point(p): return true
+	return p.x>31 and (absf(p.y-26)<3 or absf(p.y-38)<3)
+
+# The original single mesh has a solid cabin and a painted door. Retain
+# the shingles, chimney, porch, panes, trim and sign. Rebuild hollow walls.
+func _bake_lodge() -> void:
+	var model := preload("res://game/rapids/fleet.gd").Library.instantiate()
+	var a: Array = model.get_node("Lodge").mesh.surface_get_arrays(0)
+	model.free()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var kept := PackedInt32Array()
+	for i in range(0,index.size(),3):
+		var c := (v[index[i]]+v[index[i+1]]+v[index[i+2]])/3.
+		if c.y>3.46 or (c.z>.19 and absf(c.x)>1.2) or (c.y<.09 and c.z>0.18):
+			kept.append_array(index.slice(i,i+3))
+	a[Mesh.ARRAY_INDEX]=kept
+	var shell := ArrayMesh.new()
+	shell.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	save(shell,L.ROOT+"cedar.res")
 
 func clear(p: Vector2) -> bool:
 	if absf(p.y-L.channel(p.x))<5.*L.width(p.x): return false
@@ -90,6 +121,7 @@ func elevation(p: Vector2) -> float:
 	h += 1.75*smoothstep(28,48,p.y)*(1.-smoothstep(51,62,p.y))*smoothstep(14,35,absf(p.x))
 	h = lerpf(h,4.,1.-smoothstep(6.,13.,p.distance_to(Vector2(-49,32))))
 	h *= smoothstep(5.,13.,bank)*smoothstep(6.,12.,p.distance_to(Vector2(38,-30)))
+	h *= 1.-smoothstep(28.,34.,p.x)*smoothstep(2.,8.,p.y)
 	return floor_y+h
 
 func ground(p: Vector2) -> float:
@@ -105,7 +137,7 @@ func paint(p: Vector2) -> Color:
 	c = c.lerp(Color("579a68"),.72*(1.-smoothstep(5,19,p.distance_to(Vector2(14,45)))))
 	c = c.lerp(Color("434678"),.64*smoothstep(20,46,-p.y))
 	c = c.lerp(Color("cca478"),1.-smoothstep(3.4,5.4,river+.29*sin(p.x*1.5)))
-	c = c.lerp(Color("ac7f74"),1.-smoothstep(1.12,2.34,distance(p)+rng.randf_range(-.29,.29)))
+	c = c.lerp(Color("ac7f74"),1.-smoothstep(1.12,2.34,minf(distance(p),distance(p,new_paths))+rng.randf_range(-.29,.29)))
 	c = c.lerp(Color("ff9148"),.83*(1.-smoothstep(1.,6.,p.distance_to(Vector2(-19,13)))))
 	c = c.lerp(Color("dc739a"),.72*(1.-smoothstep(2.,11.,p.distance_to(Vector2(-6,-44)))))
 	var shade := 1.
@@ -115,16 +147,21 @@ func paint(p: Vector2) -> Color:
 	return c*Color(shade,shade,shade)*Color.WHITE.lerp(Color(.83,.86,.94),rng.randf())
 
 func put(id: String,p: Vector2,size: float,offset := 0.,stretch := Vector3.ONE) -> void:
-	if not stock.has(id): stock[id] = []
 	var at := Vector3(p.x,ground(p)+offset,p.y)
 	var basis := Basis(Vector3.UP,rng.randf()*TAU).scaled(stretch*size)
+	# Sample first, then omit plants and stones in the new clearings.
+	# This keeps the seeded sequence for every other tile identical.
+	if p.x>25 and p.y> -1 and (village(p) or distance(p,new_paths)<(3.3 if id.begins_with("Fir") else 1.74)): return
+	if not stock.has(id): stock[id] = []
 	stock[id].append(Transform3D(basis,at))
 
 func light(p: Vector2, y: float, tint: Color, size: float, speed: float) -> void:
+	var phase := rng.randf()
+	if village(p): return
 	if not stock.has("fly"): stock.fly=[]
 	stock.fly.append(Transform3D(Basis.IDENTITY,Vector3(p.x,ground(p)+y,p.y)))
 	sparks.append(tint)
-	sparks.append(Color(rng.randf(),speed,size,0))
+	sparks.append(Color(phase,speed,size,0))
 
 func bake(key: Vector2i) -> void:
 	var corner := Vector2(L.ORIGIN+key*L.TILE)
@@ -135,10 +172,11 @@ func bake(key: Vector2i) -> void:
 	canopy.clear()
 	for tree in trees:
 		var p := Vector2(tree.x,tree.z)
-		if area.grow(5).has_point(p): canopy.append(tree)
+		var cleared := village(p) or distance(p,new_paths)<3.3
+		if not cleared and area.grow(5).has_point(p): canopy.append(tree)
 		if not area.has_point(p): continue
 		put("Fir%d"%rng.randi_range(0,1),p,tree.y,-.18)
-		if absf(p.x)<67 and p.y> -53: trunks.append(tree)
+		if not cleared and absf(p.x)<67 and p.y> -53: trunks.append(tree)
 		if rng.randf()<.47: put("Rock",p+Vector2(.58,.2),rng.randf_range(.45,1.38),-.25)
 	var v := PackedVector3Array()
 	var colors := PackedColorArray()

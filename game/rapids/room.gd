@@ -33,7 +33,9 @@ func handle(id: int,row: Dictionary,action: String,cmd: int) -> void:
 	if action=="leave":
 		leave(id)
 		return
-	if row.get("zone")!="rapids": return
+	if row.get("zone")=="woods":
+		if action=="join" and row.get("position",Vector3.INF).distance_to(Vector3(50,0,9.5))>3.25: return
+	elif row.get("zone")!="rapids": return
 	if action=="join" and not seats.has(id) and cmd>=0 and cmd<486*13:
 		if game or ids.size()==4:
 			send.call(id,{"action":"busy"})

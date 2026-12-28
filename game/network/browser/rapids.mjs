@@ -215,7 +215,7 @@ export function createRapids({store,send,describe,present}){
   const rooms=new Set(),seated=new Map();
   let lobby=null;
   const reply=(p,data)=>send(p.ws,{type:'rapids',...data});
-  const valid=p=>!!p?.profile&&p.zone==='rapids'&&present(p);
+  const valid=p=>!!p?.profile&&(p.zone==='rapids'||(p.zone==='woods'&&p.riverValley===true))&&present(p);
   const day=()=>floor(Date.now()/86400000);
   function card(p,action='card',result={}){
     reply(p,{action,...progress(p.profile),stars:p.profile.stars??0,today:day(),cave:hasCompletedPaddleHunt(p.profile),...result});
@@ -258,6 +258,8 @@ export function createRapids({store,send,describe,present}){
         const ok=JSON.stringify(data)===JSON.stringify(progress(p.profile))||save(store,p.profile,data,0);
         return card(p,'card',{care:m.cmd,ok});
       }
+      // A guide can select a rescue anywhere. Boarding still requires the raft.
+      if(p.zone==='woods'&&!(Math.hypot(p.x-50,p.z-9.5)<=3.25))return;
       const request=m.action==='mission';
       if(!request&&!['join','solo'].includes(m.action)||m.cmd>=81*(request?12:3))return;
       const mission=request?floor(m.cmd/81):-1;

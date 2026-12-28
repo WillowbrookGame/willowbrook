@@ -63,6 +63,20 @@ try{
     send:(ws,p)=>{ws.last=p;}});
   const send=(p,action,cmd=0)=>sim.handle(p,{action,cmd,stars:999999,mask:4095,earned:10,frame:99999});
   a.zone='town';send(a,'solo');assert.equal(a.ws.last,undefined);
+  Object.assign(a,{zone:'woods',x:50,z:11.9});
+  send(a,'solo');assert.equal(a.ws.last,undefined,'Standalone Woods cannot board');
+  Object.assign(a,{riverValley:true,z:15});
+  send(a,'card');assert.equal(a.ws.last.action,'card');
+  for(const key of ['join','solo','mission']){
+    send(a,key);assert.equal(a.ws.last.action,'card','The sign is too far from the raft');
+  }
+  a.z=11.9;
+  send(a,'mission',162);assert.equal(a.ws.last.mission,2);
+  send(a,'leave');
+  send(a,'join');assert.equal(a.ws.last.action,'lobby');
+  send(b,'join');assert.equal(a.ws.last.people.length,2);
+  send(a,'leave');send(b,'leave');
+  a.ws={};
   a.zone='rapids';send(a,'solo',243);assert.equal(a.ws.last,undefined);
   send(a,'card');assert.equal(a.ws.last.mask,0);
   send(a,'care',0);assert.equal(a.ws.last.ok,false,'Only rescued animals can be fed');

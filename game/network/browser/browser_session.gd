@@ -292,7 +292,7 @@ func cargo_action(action: String, trip: int) -> void:
 		_send_packet({"type":"reefCargo","action":action,"round":trip})
 
 func river_send(action: String, cmd := 0) -> void:
-	if not admitted or zone!="rapids": return
+	if not admitted or not _at_river(): return
 	if action in ["join","solo","card","mission","care"]: _send_pose()
 	_send_packet({"type":"rapids","action":action,"cmd":cmd})
 

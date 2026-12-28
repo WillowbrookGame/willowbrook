@@ -6,7 +6,7 @@ Find four striped paddles, one at a time, and fit them at the mill's short south
 
 ## Wildwater Rapids
 
-Look for the yellow raft beside the mill. Use the Wildwater arch to visit the [rescue sanctuary and river runs](../rapids/README.md). You can start rafting right away. Repair your waterwheel to open Lantern Grotto on the right fork.
+For the [connected River Valley](RIVER_VALLEY.md), walk downstream and board the yellow raft at the end of the dock. In standalone Woods, look for the yellow raft beside the mill. Use the Wildwater arch to visit the [rescue sanctuary and river runs](../rapids/README.md). You can start rafting right away. Repair your waterwheel to open Lantern Grotto on the right fork.
 
 ## Ember Camp
 

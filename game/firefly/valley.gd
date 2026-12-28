@@ -7,15 +7,16 @@ const RETAIN := 55.
 const SIGHTS := {
 	"mill":Vector2(4,0), "bridge":Vector2(-3,0), "camp":Vector2(-19,11),
 	"treehouse":Vector2(38,-30), "grotto":Vector2(-54,-16), "willow":Vector2(-6,-44),
-	"landing":Vector2(50,14), "summit":Vector2(57,-43), "circle":Vector2(-49,32)}
+	"landing":Vector2(47,22), "summit":Vector2(57,-43), "circle":Vector2(-49,32)}
 const SIGNS := [
 	[5,55,"Bug Net","Ember Camp",-1],[-6,38,"Mill Bridge","Camp",-1],
 	[5,31,"Firefly Meadow","Wildwater",1],[-6,19,"Ember Camp","Crystal Falls",-1],
 	[2,10,"Mill","Rafting",1],[-7,-10,"Pink Willow","Crystal Falls",-1],
 	[10,-15,"Treehouse","Sunrise Ridge",1],[21,10,"Wildwater","River Bend",1],
-	[-29,10,"Lantern Ring","Crystal Falls",-1],[40,18,"Wildwater","Landing",1]]
+	[-29,10,"Lantern Ring","Crystal Falls",-1],[33,19,"Wildwater","Landing",1],[43,23,"Sanctuary","Nature trail",1]]
 var tiles := {}
 var sights := {}
+var village
 var loads := 0
 var drops := 0
 var peak := 0
@@ -110,6 +111,7 @@ func _plan(at: Vector2) -> void:
 		if not sights.has(id) and d<ENTER:
 			_nearby.append(id)
 		elif sights.has(id) and d>RETAIN:
+			if id=="landing": village=null
 			sights[id].queue_free()
 			sights.erase(id)
 	_nearby.sort_custom(func(a,b): return at.distance_squared_to(SIGHTS[a])<at.distance_squared_to(SIGHTS[b]))
@@ -215,21 +217,22 @@ func _step(p: Vector2,depth: float) -> void:
 				item.visibility_range_end=32
 				item.layers=0
 				_ready_draws.append(item)
+		return
+	if village: _pending_job=village.stream(p)
 
 func _once(id: String) -> void:
 	_pending_job=id
 	_tasks[id]=true
 
 func _sight(id: String) -> void:
+	if id=="landing":
+		village=load("res://game/firefly/village.gd").new()
+		sights[id]=village
+		add_child(village)
+		return
 	var holder := Node3D.new()
 	sights[id]=holder
 	match id:
-		"landing":
-			add_child(holder)
-			holder.position=L.DOCK-Vector3(13,0,4.8)
-			preload("res://game/rapids/reserve.gd").launch(holder,false)
-			TRAIL.solid(holder,Vector3(13,-.13,3),Vector3(4.9,.27,4.6))
-			return
 		"summit","circle":
 			add_child(holder)
 			_sanctuary(holder,id=="summit")

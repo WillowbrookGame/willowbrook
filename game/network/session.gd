@@ -520,7 +520,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		hockey.leave(id)
 	if row.zone == "reef" and candidate != "reef":
 		_cargo.release(id)
-	if row.zone=="rapids" and candidate!="rapids": rapids.leave(id)
+	if row.zone in ["rapids","woods"] and candidate!=row.zone: rapids.leave(id)
 	if row.zone == "snowbell" and candidate != "snowbell":
 		rally.leave(id)
 	row.woodsPaddle = candidate == "woods" and details.get("woodsPaddle",false) == true
@@ -664,8 +664,11 @@ func reef_seconds() -> float:
 	if not admitted or zone!="reef" or _reef_sample<0: return -1.0
 	return (_reef_sample+Time.get_ticks_msec()-_reef_received)*.001
 
+func _at_river() -> bool:
+	return zone=="rapids" or (zone=="woods" and is_instance_valid(_trail))
+
 func river_send(action: String, cmd := 0) -> void:
-	if not admitted or zone!="rapids": return
+	if not admitted or not _at_river(): return
 	if hosting: rapids.handle(1,_entries[1],action,cmd)
 	else: _river_request.rpc_id(1,action,cmd)
 
@@ -680,7 +683,7 @@ func _send_rapids(id: int,packet: Dictionary) -> void:
 
 @rpc("authority","call_remote","reliable")
 func _river_update(packet: Dictionary) -> void:
-	if admitted and zone=="rapids" and is_instance_valid(_bound) and _bound.has_method("river_packet"):
+	if admitted and _at_river() and is_instance_valid(_bound) and _bound.has_method("river_packet"):
 		_bound.river_packet(packet)
 
 func rally_send(action: String, cmd := 10) -> void:

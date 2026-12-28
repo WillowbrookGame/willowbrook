@@ -9,7 +9,7 @@ const INK := Color("142339")
 const POINTS := [
 	["Town",0,64,0,19],["Bug Net",-10,47,-42,14],["Firefly Meadow",17,45,58,10],
 	["Lantern Ring",-49,32,0,19],["Ember Camp",-19,13,-36,16],
-	["Crystal Falls",-50,-16,-3,-18],["Mill",4,4,23,15],["Wildwater",50,14,7,18],
+	["Crystal Falls",-50,-16,-3,-18],["Mill",4,4,23,15],["Wildwater",50,12,7,18],["Sanctuary",50,30,0,18],
 	["Pink Willow",-6,-41,-38,-18],["Treehouse",38,-26,8,18],
 	["Sunrise Ridge",57,-43,-19,-18],["Ford",24,0,0,-16]]
 const SIZE := Vector2(760,540)
@@ -110,7 +110,7 @@ func _draw() -> void:
 		var p:=Vector2(38+fmod(91.371*i,681),72+fmod(25.73*i,395))
 		var s:=6.+fmod(i*2.89,7.)
 		draw_colored_polygon([p+Vector2(-s,s),p+Vector2(0,-s*1.65),p+Vector2(s,s)],Color("20534e"))
-	for line in L.PATHS:
+	for line in L.PATHS+L.SANCTUARY:
 		var route:=PackedVector2Array()
 		for pair in line: route.append(_pos(Vector2(pair[0],pair[1])))
 		draw_polyline(route,Color("c39972"),3.2,true)

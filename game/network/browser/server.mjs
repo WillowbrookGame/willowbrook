@@ -934,7 +934,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     bugs.approach(p,pose,now);
     if(p.zone==='woods'&&pose.zone!=='woods')wheel.leave(p);
     if(p.zone==='reef'&&pose.zone!=='reef')reefCargo.release(p);
-    if(p.zone==='rapids'&&pose.zone!=='rapids')rapids.leave(p);
+    if((p.zone==='rapids'||p.riverValley)&&(p.zone!==pose.zone||p.riverValley&&!pose.riverValley))rapids.leave(p);
     if(p.zone==='snowbell'&&pose.zone!=='snowbell')rally.leave(p);
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
     trackHideDoor(p,pose,now);
