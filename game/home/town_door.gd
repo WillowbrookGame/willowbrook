@@ -96,11 +96,14 @@ func bind_cedar(slot: int, lot: Node3D, model: Node3D) -> void:
 
 func clear_cedar(first: int = 6) -> void:
 	if doors.size()<=first: return
-	if plot>=first: _select(0)
-	for index in range(first,doors.size()):
+	# Earlier streets can now leave memory while later doors stay bound.
+	var end := mini(first+8,doors.size())
+	if plot>=first and plot<end: _select(0)
+	for index in range(first,end):
 		occupied.erase(index)
 		signs.erase(index)
-	doors.resize(first)
+		doors[index] = null
+	while doors.size()>6 and doors.back()==null: doors.pop_back()
 
 
 func cedar_status(slot: int, lot: Node3D, claimed: bool) -> void:

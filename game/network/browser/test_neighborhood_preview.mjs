@@ -10,7 +10,7 @@ const source=process.argv[2],runtime=await selectRuntime(source);
 const {makeStore}=await runtime.load('world-store.mjs');
 const {WebSocket}=runtime.webSockets();
 const accountsDir=await mkdtemp(join(tmpdir(),'willowbrook-neighborhood-wire-'));
-const users=Array.from({length:32},(_,i)=>({username:'qa_neighborhood_'+i,password:'disposable neighborhood fixture '+i}));
+const users=Array.from({length:39},(_,i)=>({username:'qa_neighborhood_'+i,password:'disposable neighborhood fixture '+i}));
 const opts={source,port:0,accountsDir,enableHomeVisits:true};
 let server, sockets=[];
 async function start(extra={}){server=await startLocalServer({...opts,...extra});}
@@ -175,11 +175,10 @@ try{
  console.log('PASS Maple owner reconnect, late join, seven vacancies, shared seam and matching Lot 1 isolation');
  console.log('PASS neighborhood claims, scope, visits, mailbox pickup, home upgrades, and restart');
 
- // H5b. Keep the established Maple owner. Exercise the next two boundaries
- // using real Bank requests with two observers already on the empty loop.
+ // Watch two empty loops, then the first extension from Birch's end cap.
  const disk=()=>makeStore(file,{enableNeighborhoods:true}).state;
  const ownerBefore=disk().homes[14].owner;
- for(const [block,key] of [[2,'fernLots'],[3,'birchLots']]){
+ for(const [block,key] of [[2,'fernLots'],[3,'birchLots'],[4,'nearbyStreets']]){
   await stop();
   const fixture=makeStore(file,{enableNeighborhoods:true});
   const first=6+8*block;
@@ -193,18 +192,19 @@ try{
   await start({enableNeighborhoods:true});
   const observers=await Promise.all([connect(users[0]),connect(users[1])]);
   const buyers=await Promise.all([connect(users[first-1]),connect(users[first])]);
-  async function watch(peer){
+  const lotsFor=m=>block===4?m.nearbyStreets?.[0]:m[key];
+  async function watch(peer,at=Math.min(3,block)){
    const index=peer.mark();
-   peer.send({type:'move',zone:'neighborhood',housingBlock:block,cedarLane:true,mapleLane:true,
-    fourStreets:true,readyStreet:3,residential:true,x:-27,z:0,y:0,yaw:0,grounded:true});
-   return peer.get(m=>m.type==='world'&&m.fourStreets&&m.housingBlock===block,index);
+   peer.send({type:'move',zone:'neighborhood',housingBlock:at,cedarLane:true,mapleLane:true,
+    fourStreets:true,growingLane:true,firstStreet:at-1,readyStreet:at,residential:block!==4,x:block===4?-46:-27,z:0,y:0,yaw:0,grounded:true});
+   return peer.get(m=>m.type==='world'&&m.fourStreets&&m.housingBlock===at,index);
   }
-  for(const observer of observers)assert.equal((await watch(observer))[key],undefined);
+  for(const observer of observers)assert.equal(lotsFor(await watch(observer)),undefined);
   const claim=(peer,i)=>peer.house('claimNeighborhood',{requestId:'h5b-bank-'+block+'-'+i});
   await Promise.all(buyers.map(p=>p.move('bank')));
   if(block===2){
    assert.equal((await claim(buyers[0],0)).home.plot,first-1);
-   for(const observer of observers)assert.equal((await watch(observer))[key],undefined);
+   for(const observer of observers)assert.equal(lotsFor(await watch(observer)),undefined);
    // Occupy the exclusive temp filename in this disposable account directory.
    await writeFile(file+'.tmp','fixture',{flag:'wx'});
    try{
@@ -214,23 +214,23 @@ try{
     assert.equal(failed.mortgage,null);
     assert.equal(failed.home,null);
     assert.equal(disk().homes.length,first);
-    for(const observer of observers)assert.equal((await watch(observer))[key],undefined);
+    for(const observer of observers)assert.equal(lotsFor(await watch(observer)),undefined);
    }finally{await unlink(file+'.tmp');}
   }
   const marks=observers.map(p=>p.mark());
-  // On Birch race for the final Fern vacancy and the first Birch house.
+  // Race the final vacancy against the next block's first purchase.
   const replies=block===2?[await claim(buyers[1],1)]:await Promise.all(buyers.map(claim));
   const winner=replies.findIndex(r=>r.home?.plot===first);
   assert(winner>=0);
-  if(block===3)assert.deepEqual(replies.map(r=>r.home.plot).sort((a,b)=>a-b),[first-1,first]);
+  if(block>=3)assert.deepEqual(replies.map(r=>r.home.plot).sort((a,b)=>a-b),[first-1,first]);
   const receipt=replies[winner];
   assert.deepEqual(receipt.home.address,{zone:'neighborhood',block,lot:0});
   assert.equal(receipt.mortgage.homeId,first);
   for(const [i,peer] of observers.entries()){
-   const m=await peer.get(m=>m.type==='world'&&m[key],marks[i]);
+   const m=await peer.get(m=>m.type==='world'&&lotsFor(m),marks[i]);
    assert.equal(m.housingBlocks,block+1);
-   assert.deepEqual(m[key].map(r=>r.occupied),[true,false,false,false,false,false,false,false]);
-   assert(m[key].every((r,j)=>r.lot===j&&!('owner' in r)&&!('mortgage' in r)));
+   assert.deepEqual(lotsFor(m).map(r=>r.occupied),[true,false,false,false,false,false,false,false]);
+   assert(lotsFor(m).every((r,j)=>r.lot===j&&!('owner' in r)&&!('mortgage' in r)));
   }
   const idx=block===2?1:winner;
   await buyers[idx].move('bank');
@@ -241,8 +241,8 @@ try{
   await start({enableNeighborhoods:true});
   const reconnect=await connect(users[first-1+idx]);
   assert.equal(reconnect.welcome.progress.home.plot,first);
-  const late=await watch(await connect(users[2]));
-  assert.equal(late[key].filter(r=>!r.occupied).length,7);
+  const late=await watch(await connect(users[2]),block);
+  assert.equal(lotsFor(late).filter(r=>!r.occupied).length,7);
   console.log('PASS',key,'two observers, stable address, retry, restart, seven vacancies,',
    block===2?'failed save and successful retry':'concurrent last and first purchases');
  }

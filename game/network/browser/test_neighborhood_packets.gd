@@ -30,10 +30,10 @@ func _initialize() -> void:
 	packet.players[0].x = -348.
 	packet.vehicles = {"rows":[{"id":"a7","kind":"car","tier":0,"x":-286.,"z":-20.,"yaw":0.,"speed":0.,"driver":null,"passenger":null,"canDrive":true}],"self":null,"parkHome":false,"recallHome":false}
 	ok = ok and SCHEMA.valid(packet)
-	packet.vehicles.rows[0].x = -621.
+	packet.vehicles.rows[0].x = -1827.
 	ok = ok and not SCHEMA.valid(packet)
 	packet.erase("vehicles")
-	packet.players[0].x = -621.
+	packet.players[0].x = -1827.
 	ok = ok and not SCHEMA.valid(packet)
 	packet.players[0].x = -616.
 	packet.housingBlock = 3
@@ -47,12 +47,24 @@ func _initialize() -> void:
 	ok = ok and SCHEMA.valid(packet)
 	packet.housingBlock = 4
 	ok = ok and not SCHEMA.valid(packet)
-	packet.erase("fourStreets")
+	packet.nearbyStreets = []
+	ok = ok and not SCHEMA.valid(packet)
+	packet.housingBlocks = 13
+	packet.housingBlock = 12
+	packet.mapleLots = packet.cedarLots.duplicate(true)
+	packet.fernLots = packet.cedarLots
+	packet.birchLots = packet.cedarLots
+	packet.players[0].x = -1822.
+	packet.nearbyStreets = [packet.cedarLots,packet.cedarLots]
+	ok = ok and SCHEMA.valid(packet)
+	packet.nearbyStreets.pop_back()
+	ok = ok and not SCHEMA.valid(packet)
+	for field in ["fourStreets","nearbyStreets","fernLots","birchLots"]: packet.erase(field)
 	packet.housingBlock = 1
 	packet.housingBlocks = 2
 	packet.mapleLots = packet.cedarLots.duplicate(true)
 	packet.players[0].x = -244.
-	ok = ok and SCHEMA.valid({"type":"vehicleEvent","ok":true,"text":"Exit","exit":{"x":-614.,"z":-12.}})
+	ok = ok and SCHEMA.valid({"type":"vehicleEvent","ok":true,"text":"Exit","exit":{"x":-1822.,"z":-12.}})
 	packet.mapleLots[0].lot = 1
 	ok = ok and not SCHEMA.valid(packet)
 	packet.erase("mapleLots")

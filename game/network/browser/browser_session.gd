@@ -179,6 +179,8 @@ func _send_pose() -> void:
 			packet.mapleLane = true
 			packet.mapleReady = _bound.cedar.ready_index>=1
 			packet.fourStreets = true
+			packet.growingLane = true
+			packet.firstStreet = _bound.cedar.first_ready
 			packet.readyStreet = _bound.cedar.ready_index
 		if zone=="neighborhood":
 			var local: Vector3 = _bound.cedar.street_position(pos)
@@ -339,6 +341,11 @@ func _on_web_message(m: Dictionary) -> void:
 					_bound.cedar.publish_street(1,m.get("mapleLots",[]))
 					_bound.cedar.publish_street(2,m.get("fernLots",[]))
 					_bound.cedar.publish_street(3,m.get("birchLots",[]))
+					if m.has("nearbyStreets"):
+						var start := maxi(4,int(m.get("housingBlock",0))-1)
+						_bound.cedar.extend_route(int(m.housingBlocks))
+						for i in m.nearbyStreets.size():
+							_bound.cedar.publish_street(start+i,m.nearbyStreets[i])
 				elif m.has("mapleLots"):
 					_bound.cedar.publish_street(1,m.mapleLots)
 				if zone in ["town","neighborhood"]:

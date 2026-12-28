@@ -1,14 +1,20 @@
 extends Node3D
 ## The west edge of Town meets block 0. Keep door and driveway markers local.
-const ORIGIN := Vector3(-144,0,-12)
-const EDGE := -79.2
-const MAPLE_OFFSET := Vector3(-134,0,0)
+const LAYOUT := preload("res://game/home/neighborhood/street_layout.gd")
+const ORIGIN := LAYOUT.ORIGIN
+const EDGE := LAYOUT.EDGE
+const STEP := LAYOUT.STEP
 const NAMES := preload("res://game/home/neighborhood/neighborhood_names.gd")
 const SPUR := -8.
 const LOOP := 58.
 const SPLIT := 26.
 const PLAY := "res://game/activities/playground_art/"
-const ART := ["cedar","maple","fern","birch"]
+# Use the same surveyed frontage and street palette on both sides.
+const ART := ["cedar","maple","fern","birch","birch","fern","maple",
+	"fern","birch","maple","fern","maple","birch"]
+var first_ready := 0
+var joined := false
+var art := "cedar"
 var maple_enabled := "--maple-hollow" in OS.get_cmdline_user_args()
 var extensions: Array = []
 var ready_index := 0
@@ -78,7 +84,7 @@ func all_connected() -> bool:
 
 
 func street_position(world: Vector3) -> Vector3:
-	var pos := to_local(world) - MAPLE_OFFSET*current
+	var pos := to_local(world) - STEP*current
 	pos.x = address_x(pos.x)
 	if on_loop(world):
 		var depth := pos.z - (LOOP if current%2==1 else -LOOP)
@@ -129,13 +135,21 @@ static func address_z(x: float, z: float, hollow: bool) -> float:
 # for a street that has no lots in the server's address book.
 func publish_street(index: int, next: Array) -> void:
 	if not maple_enabled: return
-	if extensions.size()<index:
+	extend_route(index+1)
+	extensions[index-1].publish(next)
+
+
+func extend_route(count: int) -> void:
+	if not maple_enabled: return
+	while extensions.size()+1<count:
+		var index := extensions.size()+1
 		var child = get_script().new()
 		child.name = NAMES.name_for(index).replace(" ","")
 		child.offset = index*8
+		child.art = ART[index]
 		child.grove = self
 		child.setup(town,home)
-		child.position = MAPLE_OFFSET*index
+		child.position = STEP*index
 		add_child(child)
 		child.set_process(false)
 		extensions.append(child)
@@ -143,7 +157,6 @@ func publish_street(index: int, next: Array) -> void:
 		hills.get_node("Skyline06").position.x = -272.+child.position.x
 		hills.get_node("Skyline07").position.x = -265.+child.position.x
 		for trees in town.get_node("BalloonFestival").west_backdrops: trees.position.x = -236.+child.position.x
-	extensions[index-1].publish(next)
 
 
 func _markers() -> void:
@@ -155,29 +168,42 @@ func _markers() -> void:
 	town.home_lot.set_street_markers(combined)
 
 
+func _street(index: int):
+	return self if index==0 else extensions[index-1]
+
+
+func _ready_at(index: int) -> bool:
+	if index<0 or index>extensions.size(): return false
+	var street = _street(index)
+	return street.block!=null and street.dressing==3
+
+
 func _extension(at: Vector3) -> void:
-	# Load in order, starting a street before its seam. On the way back
-	# release from the far end first, preserving nearer door indices.
-	while ready_index>0 and at.x>ORIGIN.x+(ready_index-1)*MAPLE_OFFSET.x+39.:
-		extensions[ready_index-1]._release()
-		ready_index -= 1
-	var previous = self
-	for i in extensions.size():
-		var child = extensions[i]
-		if at.x>ORIGIN.x+i*MAPLE_OFFSET.x+20. and i>=ready_index and not child.block: break
-		child._stream()
-		if not child.block or child.dressing<3: break
-		if i>=ready_index:
-			previous._lawn(true)
-			child.bend.show()
-			ready_index = i+1
-		previous = child
-	for i in ready_index+1:
-		var street = self if i==0 else extensions[i-1]
-		var distance := absf(at.x-ORIGIN.x-i*MAPLE_OFFSET.x)
-		street.block.visible = distance<195.
-		street.roads.visible = i==0 or distance<195.
-		street.block.get_node("Lots").visible = distance<149. and (i==current or absf(at.z+12.)<28.)
+	# Keep the current block and at most one neighbor on either side.
+	# Reserve extra lead time for cars and leave room to reverse.
+	var lead := 178. if account.town_vehicle_state().get("self") is Dictionary else 158.
+	for i in extensions.size()+1:
+		var street = _street(i)
+		var distance := absf(at.x-ORIGIN.x-i*STEP.x)
+		var retained: bool = street.block!=null or not street.imports.is_empty()
+		if i!=current and (absi(i-current)>1 or distance>(194. if retained else lead)):
+			if retained: street._retire()
+		elif street.known:
+			street._stream()
+	first_ready = current-1 if _ready_at(current-1) else current
+	ready_index = current+1 if _ready_at(current+1) else current
+	for i in range(first_ready,ready_index+1):
+		if not _ready_at(i): continue
+		var street = _street(i)
+		var link_ready := _ready_at(i+1)
+		# Preserve the old cap until its replacement has solid ground.
+		if street.joined!=link_ready: street._lawn(link_ready)
+		if i>0:
+			street.bend.show()
+			street.roads.show()
+			street.block.show()
+		var near := absf(at.x-ORIGIN.x-i*STEP.x)<149.
+		street.block.get_node("Lots").visible = i==current or (near and absf(at.z+12.)<28.)
 
 
 func publish(next: Array) -> void:
@@ -226,11 +252,11 @@ func _process(_delta: float) -> void:
 		known = false
 		return
 	if at.x> -23 or (not inside() and absf(at.z+12)>51):
-		if block or not imports.is_empty(): _release()
+		if block or not imports.is_empty() or current>0: _release()
 		return
-	if block or (at.x < -34 and absf(at.z+12)<33): _stream()
-	if not block: return
+	if not block and current==0 and (at.x>=-34 or absf(at.z+12)>=33): return
 	_extension(at)
+	if not _ready_at(current): return
 	if at.x< -64 and (inside() or absf(at.z+12)<31) and not town.player.trail_boundary.is_valid():
 		town.player.trail_boundary = constrain
 	elif (at.x> -62 or (not inside() and absf(at.z+12)>32)) and town.player.trail_boundary==constrain:
@@ -243,7 +269,7 @@ func _process(_delta: float) -> void:
 	if not (account.town_vehicle_state().get("self") is Dictionary):
 		var next := current
 		if absf(at.z+12)<=5.4:
-			next = clampi(floori((at.x-EDGE)/MAPLE_OFFSET.x),0,ready_index)
+			next = clampi(floori((at.x-EDGE)/STEP.x),first_ready,ready_index)
 		if next!=current:
 			current = next
 			account.cross_block(town)
@@ -257,7 +283,7 @@ func _stream() -> void:
 		elif imports.size()<PARTS.size()+(0 if offset else PARK_PARTS.size()):
 			imports.append(load(PARTS[imports.size()-(0 if offset else PARK_PARTS.size())]))
 		elif offset and imports.size()==PARTS.size():
-			imports.append(load("res://game/town_assets/town-road-art/%s-road-art.glb" % ART[offset>>3]))
+			imports.append(load("res://game/town_assets/town-road-art/%s-road-art.glb" % art))
 		else:
 			_build()
 		return
@@ -276,25 +302,29 @@ func _stream() -> void:
 		match dressing:
 			0: roads.get_node("Frontages").show()
 			1:
-				if offset==8: _maples()
+				if art=="maple": _maples()
 				elif offset: _common()
 				else: _plant()
 			2:
 				if not offset: _play_green()
+				elif offset>=32: _landmark()
 				imports.clear()
 		dressing += 1
 
 
 func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
-	if previous.x>=EDGE and (absf(next.z+12)>5.4 or not pending.is_empty()):
+	if previous.x>=EDGE and (absf(next.z+12)>5.4 or not _ready_at(0)):
 		next.x = maxf(next.x,EDGE+.01)
 	elif previous.x<EDGE:
-		next.x = maxf(next.x,ORIGIN.x+MAPLE_OFFSET.x*ready_index-70.)
+		var west := ORIGIN.x+STEP.x*ready_index+LAYOUT.END
+		if ready_index<extensions.size(): west = EDGE+(ready_index+1)*STEP.x+.01
+		next.x = maxf(next.x,west)
+		if first_ready>0: next.x = minf(next.x,EDGE+STEP.x*first_ready-.01)
 		if absf(next.z+12)>5.4:
-			next.x = minf(next.x,EDGE+current*MAPLE_OFFSET.x-.01)
+			next.x = minf(next.x,EDGE+current*STEP.x-.01)
 			if current<ready_index:
-				next.x = maxf(next.x,EDGE+(current+1)*MAPLE_OFFSET.x+.01)
-		var x := next.x-ORIGIN.x-MAPLE_OFFSET.x*current
+				next.x = maxf(next.x,EDGE+(current+1)*STEP.x+.01)
+		var x := next.x-ORIGIN.x-STEP.x*current
 		var depth := (next.z-ORIGIN.z)*(1 if current%2==1 else -1)
 		# Each street opens only at its sign. Guide walkers back toward
 		# the spur at the belt of trees instead of through rear gardens.
@@ -316,10 +346,12 @@ func _build() -> void:
 		block.hide()
 		roads = (imports.back() as PackedScene).instantiate()
 		ROAD_ART.apply_palette(roads)
+		# Mirror only the visual road. Doors and collision use the survey.
+		if (art=="fern")!=(_center()<0.): roads.scale.z = -1.
 		bend = roads.get_node("CedarLink")
-		bend.position = -MAPLE_OFFSET
+		bend.position = -STEP
 		bend.hide()
-		if offset==8:
+		if art=="maple":
 			var pond := roads.get_node("DuckPond") as Node3D
 			pond.position = POND
 			pond.scale = Vector3(1.45,1,1.18)
@@ -376,6 +408,7 @@ func _frontages() -> void:
 
 
 func _lawn(extended: bool) -> void:
+	joined = extended
 	# A street being streamed out is not the end of the route.
 	var last: bool = (offset>>3)==(grove.extensions.size() if offset else extensions.size())
 	roads.get_node("Turnaround").visible = last
@@ -452,19 +485,22 @@ func _refresh_yards() -> void:
 	yards.update_rows(flags)
 
 func _release() -> void:
-	if not offset:
-		for child in extensions: child._release()
-		ready_index = 0
-	elif block:
-		var i := offset>>3
-		var previous = grove if i==1 else grove.extensions[i-2]
-		if previous.block: previous._lawn(false)
+	for child in extensions: child._retire()
+	_retire()
 	current = 0
+	first_ready = 0
+	ready_index = 0
+	if town.player.trail_boundary==constrain: town.player.trail_boundary = Callable()
+
+
+func _retire() -> void:
+	if not block and imports.is_empty(): return
+	dressing = 0
+	joined = false
 	if offset and roads:
 		roads.queue_free()
 		roads = null
 		bend = null
-	if town.player.trail_boundary==constrain: town.player.trail_boundary = Callable()
 	home.clear_cedar(6+offset)
 	for lot in pending: lot.free()
 	pending.clear()
@@ -526,7 +562,7 @@ func _maples() -> void:
 	shape.points = rim
 	bank.shape = shape
 	shore.add_child(bank)
-	shore.position = POND
+	shore.position = Vector3(SPUR,0,_center())
 	block.add_child(shore)
 	_gate()
 
@@ -534,13 +570,13 @@ func _maples() -> void:
 func _common() -> void:
 	_gate()
 	for side in [-1,1]:
-		if offset==16:
+		if art=="fern":
 			for x in [-16,0]:
 				_obstacle(block,Vector3(x,.5,_center()+side*2.),Vector3(8.15,1.,.17))
 		else:
 			_obstacle(block,Vector3(SPUR,.5,_center()+side*1.12),Vector3(6.15,1.,.17))
 			_obstacle(block,Vector3(SPUR,.3,_center()+side*3.5),Vector3(3.5,.6,4.3))
-	if offset==24:
+	if art=="birch":
 		# The Town walker cannot step up a vertical lip. Ease both ends of
 		# the deck into the grass so the crossing works without jumping.
 		var deck := StaticBody3D.new()
@@ -556,6 +592,42 @@ func _common() -> void:
 		deck.add_child(solid)
 		deck.position = Vector3(SPUR,0,_center())
 		block.add_child(deck)
+
+
+# The common, clear of the crossings at -25 and +9, can reuse Town's
+# low-poly scenery without occupying yards or the opposite road reserve.
+func _landmark() -> void:
+	var park := "park/green_art/"
+	match offset>>3:
+		4:
+			var mill := _feature("firefly/mill",-10.4,-4.55,.61,Vector3(3.1,2.6,1.75))
+			var wheel := (load("res://game/firefly/wheel.glb") as PackedScene).instantiate() as Node3D
+			mill.add_child(wheel)
+			wheel.position.y = 1.92
+			var paint := preload("res://game/firefly/trail.gd").paint()
+			for mesh: MeshInstance3D in mill.find_children("*","MeshInstance3D",true,false):
+				mesh.material_override = paint
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		5:
+			for x in [-10.,-6.]: _feature("jetpack/art/ridge-pine",x,3.7,1.1,Vector3(.5,2,.5))
+		6: _feature(park+"park-fountain",19.,3.6,.95,Vector3(2.8,1.6,2.8))
+		7:
+			for x in [-11.,-8.,-5.]: _feature(park+"park-lantern",x,-3.6,.9,Vector3(.38,2.,.38))
+		8: _feature(park+"oak-picnic",-14.,3.6,1.,Vector3(2.,.85,1.6))
+		9:
+			for side in [-1,1]: _feature(park+"park-oak",19.,side*3.7,.8,Vector3(.55,2.,.55))
+		10: _feature("activities/playground_art/willow-sandbox",-8.,3.8,.94,Vector3(3.3,.37,3.3))
+		11: _feature(park+"park-oak",-18.,-3.5,1.,Vector3(.7,2.,.7))
+		12: _feature(park+"park-willow",-14.,-3.8,1.,Vector3(.65,2.,.65))
+
+
+func _feature(asset: String, x: float, z: float, size: float, hull: Vector3) -> Node3D:
+	var model := (load("res://game/"+asset+".glb") as PackedScene).instantiate() as Node3D
+	block.add_child(model)
+	model.position = Vector3(x,.03,_center()+z)
+	model.scale *= size
+	_obstacle(block,Vector3(x,hull.y*.5,_center()+z),hull)
+	return model
 
 
 func _gate() -> void:

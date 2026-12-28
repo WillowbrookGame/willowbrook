@@ -29,14 +29,7 @@ rows for Cedar and each later block with stored lots. Visiting a street
 does not allocate homes. The store still owns the address catalog, claims,
 permissions and parking. `housingBlocks` counts existing housing destinations
 for the fallback picker. Omit `maple=1` for the H3 route and picker,
-keeping the neighborhood-aware store. Later blocks use the picker until H5c.
-
-The origin for block i is (−144 − 134i, 0, −12). The first seam at
-x = −213.2 corresponds to local x = −53.2 and +64.8 on either side.
-Stream the next street 20 m before reaching the preceding origin. Release
-it on return 39 m east of that origin. The driver and passenger must both
-acknowledge the road before crossing. Only Birch has a turnaround, including
-the park benches and their collisions.
+keeping the neighborhood-aware store.
 
 ## H5b · First purchase on an open street
 
@@ -61,13 +54,47 @@ Run `node game/network/browser/test_neighborhood_preview.mjs` for the
 disposable two-observer check, including a blocked save, concurrent
 purchases at a street boundary, retries, reconnect and restart.
 
+## H5c · Extend the road after Birch
+
+With no vacancies, purchase 39 opens Brookside at the fifth turn, on the
+right. Each later block opens on its first committed claim. The original
+four public loops remain in place. With an existing save the route reaches
+the last established block, including when its owners are offline.
+
+Only the end of the road has a roundabout. Keep its pavement and benches
+until the new segment has a floor, an approach, street furniture and doors.
+Swap the end cap for the straight link in place. A car can drive off a
+retired ring. If it was parked on the old circle, restore it on the same
+street near the road edge. Only parking again changes the saved position.
+
+The client announces a growing lane and acknowledges both ends of its
+loaded stretch. Keep the current street and at most one adjacent street
+on each side. Start preparing a neighbor within 158 m of its origin
+(178 m by car). Release it beyond 194 m or two blocks away. Each block
+owns only its own eight door bindings. A passenger can delay crossing in
+either direction. Extra exterior rows cover the current and neighboring
+blocks beyond Birch. The housing store and fallback picker keep using the
+original block and lot IDs.
+
+Brookside uses the creek with a mill. Later streets reuse the three shared
+greens with their own arches and park accents. Continue alternating sides
+and keep the grass opposite each T available for future attractions.
+
+Willow Bend Lot 8 has ID 109. The 13-block catalog and six Town addresses
+allow a synthetic check of 110 slots. The real 100-profile and default
+16-connection limits are unchanged. This is not a capacity test.
+
 ### Street geometry
+
+The origin for block i is (−144 − 134i, 0, −12). The first seam at
+x = −213.2 corresponds to local x = −53.2 and +64.8 on either side.
+
 
 Both sides of each loop have 94 m of straight curb between bends
 (local x = -52 to +42 in the rendered scene). Keep the entire driveway
 flare on this straight. The nearest edge is 5.26 m from the bend.
 The connected route has longer approaches than standalone blocks.
-The western walking limit is -616 m. Keep the browser packet limits for
+The western walking limit at Willow Bend is -1822 m. Keep the browser packet limits for
 players, cars and dismounts in sync when extending the road again.
 The connector centre is local x = -8. Each common is offset 58 m from the
 block axis, at world z = -70 in Cedar and Fern, +46 in Maple and Birch. At a depth of

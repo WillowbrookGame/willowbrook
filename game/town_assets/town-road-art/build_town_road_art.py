@@ -312,7 +312,7 @@ if EXTENSION:
         for x in (-15,3,21,38):
             if abs(street_x(x)+8)<10: continue
             tree(street_x(x),street_z(x,side*9.9,not FERN),rand.uniform(4.5,5.7))
-    for z in range(-20,22,8) if BIRCH else ():
+    for z in (-20,-12,12,20) if BIRCH else ():
         tree(-80,z,rand.uniform(7,9))
 
 if CEDAR:

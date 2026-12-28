@@ -11,8 +11,8 @@ const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
-# Maple's western edge is at -348 m. Allow for a vehicle seat or dismount.
-const WEST_STREET_LIMIT := -620.
+# Keep the outer seat and dismount margin in sync with the street survey.
+const WEST_STREET_LIMIT := preload("res://game/home/neighborhood/street_layout.gd").WEST_LIMIT
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","rapids","snowbell","neighborhood",SKYHILL.ZONE,"balloon_climb","private"]
 
 
@@ -827,15 +827,27 @@ static func valid(message: Variant) -> bool:
 				if m.fourStreets!=true or not m.has("cedarLots") or not _whole(m.get("housingBlocks"),1,13): return false
 				if m.has("mapleLots")!=(m.housingBlocks>=2) or m.has("fernLots")!=(m.housingBlocks>=3) or m.has("birchLots")!=(m.housingBlocks>=4): return false
 			elif m.has("fernLots") or m.has("birchLots"): return false
+			if m.has("nearbyStreets") and not m.has("fourStreets"): return false
 			if m.has("cedarLots"):
 				if m.get("zone") not in ["town","neighborhood"]: return false
-				if m.zone=="neighborhood" and not _whole(m.get("housingBlock"),0,3 if m.has("fourStreets") else (1 if m.has("mapleLots") else 0)): return false
-				for key in ["cedarLots","mapleLots","fernLots","birchLots"]:
-					if not m.has(key): continue
-					if not _rows(m[key],8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("occupied") is bool and r.get("variant") in ["starter","cottage","family"] and house_paint_id(r.get("paint"))): return false
-					if m[key].size()!=8: return false
+				var last := 1 if m.has("mapleLots") else 0
+				var blocks: Array = [m.cedarLots]
+				for key in ["mapleLots","fernLots","birchLots"]:
+					if m.has(key): blocks.append(m[key])
+				if m.has("fourStreets"): last = 3
+				if m.has("nearbyStreets"):
+					last = maxi(3,int(m.housingBlocks)-1)
+					if not m.nearbyStreets is Array or not _whole(m.get("housingBlock",0),0,last): return false
+					var here := int(m.get("housingBlock",0))
+					var count := maxi(0,mini(last+1,here+2)-maxi(4,here-1))
+					if m.nearbyStreets.size()!=count: return false
+					blocks.append_array(m.nearbyStreets)
+				if m.zone=="neighborhood" and not _whole(m.get("housingBlock"),0,last): return false
+				for lots in blocks:
+					if not _rows(lots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("occupied") is bool and r.get("variant") in ["starter","cottage","family"] and house_paint_id(r.get("paint"))): return false
+					if lots.size()!=8: return false
 					for slot in 8:
-						if m[key][slot].lot!=slot: return false
+						if lots[slot].lot!=slot: return false
 			if m.get("zone")=="neighborhood":
 				if not _whole(m.get("housingBlock"),0,12): return false
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false

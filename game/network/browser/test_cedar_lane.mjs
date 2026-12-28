@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {acrossLane,cedarLots,worldPoint,streetX,addressX,streetZ,addressZ} from './cedar_lane.mjs';
+import {acrossLane,cedarLots,nearbyStreets,worldPoint,streetX,addressX,streetZ,addressZ} from './cedar_lane.mjs';
 import {atHomeZone} from './housing_addresses.mjs';
 import {createVehicleWorld,loopGround,neighborhoodDriveway} from './vehicle_world_preview.mjs';
 
@@ -201,3 +201,72 @@ for(const pad of [neighborhoodDriveway(0,1),neighborhoodDriveway(6,3)]){
  assert(loopGround(pad.x,pad.z,true));
 }
 console.log('PASS four residential junctions with both seats, corners, all driveways and address separation');
+
+// Append-only synthetic catalog. No extra profiles or increased player limit.
+for(const p of [driver,passenger])Object.assign(p,{growingLane:true,firstStreet:2,readyStreet:12});
+for(let block=3;block<12;block++){
+ const first=6+(block+1)*8;
+ while(homes.length<first)homes.push({id:homes.length,owner:1000+homes.length});
+ for(const p of [driver,passenger])p.housingBlock=block;
+ Object.assign(body,{housingBlock:block,x:-52,z:0,yaw:Math.PI/2,speed:0,residential:false});
+ // A claimed readiness index must never open a street that is not in the save.
+ drive(1,24);
+ assert.equal(body.housingBlock,block);
+ for(let lot=0;lot<8;lot++)homes.push({id:first+lot,owner:lot?null:1000+first,address:{zone:'neighborhood',block:block+1,lot}});
+ passenger.readyStreet=block+1;
+ const visible=nearbyStreets(homes,driver);
+ assert(visible.length<=3);
+ assert.deepEqual(visible.at(-1).map(r=>r.occupied),[true,false,false,false,false,false,false,false]);
+ Object.assign(body,{x:-46,z:6,speed:0,yaw:0});
+ drive(1,20);
+ assert(Math.abs(body.z)<3.6);
+ Object.assign(body,{x:-52,z:0,yaw:Math.PI/2,speed:0});
+ passenger.readyStreet=block;
+ drive(1,24);
+ assert.equal(body.housingBlock,block);
+ passenger.readyStreet=block+1;
+ drive(1,24);
+ assert.equal(body.housingBlock,block+1);
+ const witness={...driver,vehicleSeat:null,housingBlock:block,x:-52,z:0,profile:{id:400}};
+ assert(acrossLane(witness,driver));
+ assert.equal(world.view(witness).rows.filter(r=>r.id==='a1').length,1);
+ passenger.firstStreet=block+1;
+ drive(-1,115);
+ assert.equal(body.housingBlock,block+1);
+ passenger.firstStreet=block;
+ drive(-1,24);
+ assert.equal(body.housingBlock,block);
+ assert.equal(passenger.vehicleSeat.seat,'passenger');
+}
+const final={...driver,housingBlock:12,residential:true};
+assert.equal(nearbyStreets(homes,final).length,2);
+assert.equal(worldPoint(final,{x:27,z:12.42}).x,-1725);
+assert(!acrossLane({...final,housingBlock:11,growingLane:false},final));
+console.log('PASS Brookside to Willow Bend, all 9 new seams, blocked early crossings, old ring escape, seat continuity, observer and reverse readiness');
+
+// Reopen a saved car on Birch's former ring. Then call and park the
+// same car at the last address without changing any capacity limits.
+const ownedCar={tier:0,x:16,z:12,yaw:0};
+const profile={id:700,ownedCar,previewVehicleParkingV1:{legacy:{...ownedCar},zone:'neighborhood',
+ housingBlock:3,residential:false,x:-46,z:6,yaw:0}};
+const walker={...final,profile,vehicleSeat:null,housingBlock:3,residential:false,x:-46,z:2.5,y:0,grounded:true,updated:now};
+const parkingStore={state:{homes,profiles:{owner:profile}},save(){}};
+homes[109].owner=profile.id;
+const restart=()=>createVehicleWorld(parkingStore,()=>[walker],()=>false,()=>true,true);
+const parkingWorld=restart();
+parkingWorld.sync(walker);
+const restored=parkingWorld.view(walker).rows.find(r=>r.id==='a700');
+assert.equal(restored.x,-608);
+assert.equal(restored.z,-9.5);
+assert.equal(profile.previewVehicleParkingV1.z,6);
+const pad=neighborhoodDriveway(7,12);
+Object.assign(walker,pad,{residential:true});
+assert(!parkingWorld.call(walker,{operation:'recall',destination:'home'},now).error);
+assert(!parkingWorld.call(walker,{operation:'enter',seat:'driver',car:'a700'},now).error);
+assert(!parkingWorld.call(walker,{operation:'park'},now).error);
+assert.equal(profile.previewVehicleParkingV1.housingBlock,12);
+assert.equal(profile.previewVehicleParkingV1.residential,true);
+const reopened=restart();
+reopened.sync(walker);
+assert.equal(reopened.view(walker).rows.find(r=>r.id==='a700').x,worldPoint(final,pad).x);
+console.log('PASS saved Birch ring parking restore and Willow Bend Lot 8 recall, park and reconnect');

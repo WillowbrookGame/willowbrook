@@ -1,4 +1,4 @@
-import {connected,acrossLane,worldPoint,otherSide,streetX,addressX,streetZ,addressZ,loopCenter,loopDepth,publicBlock,streetCount,readyIndex} from './cedar_lane.mjs';
+import {connected,acrossLane,worldPoint,otherSide,streetX,addressX,streetZ,addressZ,loopCenter,loopDepth,publicBlock,streetCount,readyIndex,readyFrom,roadCount,catalogBlock} from './cedar_lane.mjs';
 import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import {readFileSync} from 'node:fs';
@@ -73,7 +73,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  const town={zone:'town',housingBlock:null,residential:undefined};
  const vehicleZone=p=>p.zone==='town'||(p.zone==='neighborhood'&&(validBlock(p.housingBlock)||hasRoute()&&publicBlock(p.housingBlock)&&(p.fourStreets||p.residential!=null)));
  // The final ring must also be available during dismount and parking restore.
- const ground=(area,x,z,extended=area.housingBlock===0?validBlock(1):area.housingBlock<streetCount-1)=>{
+ const ground=(area,x,z,extended=area.housingBlock===0?validBlock(1):area.housingBlock<roadCount(store.state.homes)-1)=>{
   if(area.zone!=='neighborhood')return validVehicleGround(x,z)||(hasRoute()&&x>=-79.4&&x<=-72&&Math.abs(z+12)<=3.6);
   if(area.residential===true)return loopGround(x,z,validBlock(area.housingBlock))||connector(area,x,z);
   // An open extension replaces the entire old ring, including its island.
@@ -121,7 +121,15 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   const modern=Number.isFinite(saved?.yaw)&&samePose(saved?.legacy,owned)
    ?{...pose(saved.x,saved.z,wrap(saved.yaw)),...(saved.zone==='neighborhood'?{zone:'neighborhood',housingBlock:saved.housingBlock,residential:saved.residential}:town)}:null;
   // Previously saved driveway centres still belong to the same lots.
-  if(modern?.zone==='neighborhood'&&publicBlock(modern.housingBlock)&&modern.residential==null&&Math.abs(modern.z)>8)modern.residential=true;
+  if(modern?.zone==='neighborhood'&&catalogBlock(modern.housingBlock)&&modern.residential==null&&Math.abs(modern.z)>8)modern.residential=true;
+  // A saved stop on a retired ring still belongs to this block. Use
+  // the nearest shoulder, leaving the original save alone until parking.
+  if(modern?.zone==='neighborhood'&&modern.residential===false&&
+     modern.housingBlock<roadCount(store.state.homes)-1&&modern.x< -38&&
+     throughGround(modern.x,modern.z,true)&&!ground(modern,modern.x,modern.z)){
+   modern.x=Math.max(-51,modern.x);
+   modern.z=clamp(modern.z,-2.5,2.5);
+  }
   const original={...pose(owned.x,owned.z,wrap(owned.yaw+Math.PI)),...town};
   const wasPad=PLOT_ROWS.some(d=>formerPad(original.x,original.z,d));
   const last=modern??original;
@@ -182,7 +190,10 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   for(const [a,b] of [[radius*side,0],[-radius*side,0],[radius*side,1.5],[-radius*side,1.5],[0,-2.3],[0,2.3]]){
    const x=stepX(c,cos*a+sin*b,connected(p)),dz=-sin*a+cos*b;
    const z=connected(p)?addressZ(c,x,streetZ(c,c.x,c.z)+dz):c.z+dz;
-   if(ground(c,x,z)&&open(x,z,c,2.1,c)&&!online().some(q=>q!==p&&sameArea(q,c)&&!q.vehicleSeat&&separation(q,{...c,x,z})<.8))return {x,z};
+   // When the road extends under a stopped car, allow walking off the old ring.
+   const formerRing=c.zone==='neighborhood'&&c.residential===false&&c.housingBlock<roadCount(store.state.homes)-1&&
+    Math.hypot(c.x+46,c.z)<=7.8&&x>=-53.2&&Math.abs(z)<10;
+   if((ground(c,x,z)||formerRing)&&open(x,z,c,2.1,c)&&!online().some(q=>q!==p&&sameArea(q,c)&&!q.vehicleSeat&&separation(q,{...c,x,z})<.8))return {x,z};
   }
   return null;
  }
@@ -286,8 +297,10 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
    const through=hasRoute()&&c.kind==='car'&&riders.length===(c.passenger===null?1:2)&&riders.every(connected);
    // A passenger must have the same solid road as the driver.
    const four=through&&riders.every(p=>p.fourStreets);
-   const last=four?streetCount-1:Number(through&&validBlock(1));
-   const ready=four?Math.min(...riders.map(readyIndex)):Number(last&&riders.every(p=>p.mapleLane&&p.mapleReady));
+   const growing=four&&riders.every(p=>p.growingLane);
+   const last=growing?roadCount(store.state.homes)-1:four?streetCount-1:Number(through&&validBlock(1));
+   const ready=four?Math.min(last,...riders.map(readyIndex)):Number(last&&riders.every(p=>p.mapleLane&&p.mapleReady));
+   const first=growing?Math.max(...riders.map(readyFrom)):0;
    const steps=Math.max(1,Math.ceil(dt/.025)),step=dt/steps,limit=c.kind==='scooter'?7:10;
    for(let i=0;i<steps;i++){
     c.speed=clamp(c.speed+impulse.throttle*7*step,c.kind==='scooter'?-3.5:-4,limit);
@@ -304,7 +317,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
     const frame=through&&c.zone==='neighborhood'?{...c,residential}:c;
     const z=through?addressZ(frame,x,worldZ):c.z+dz;
     const gap=.58*(c.kind==='car'?3.7:1.2);
-    const next=through?otherSide(frame,x,z,ready):null;
+    const next=through?otherSide(frame,x,z,ready,first):null;
     if(next)next.residential=next.zone==='neighborhood'?false:undefined;
     if(!next&&through&&!residential&&c.zone==='neighborhood'&&
        ((c.housingBlock<last&&x< -53.2&&x<c.x)||(c.housingBlock>0&&x>64.8&&x>c.x))){
@@ -314,8 +327,8 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
     // A car can be on the outside of the old ring when the next block
     // opens. Let it steer back onto the new road without teleporting.
     const rejoin=c.zone==='neighborhood'&&c.housingBlock<ready&&c.residential===false&&
-     c.x< -25&&nx>=-53.2&&nx< -25&&Math.abs(c.z)>3.6&&Math.abs(nz)<=Math.abs(c.z);
-    if((!rejoin&&!ground(area,nx,nz,area.housingBlock<last))||!clear(area,nx,nz,c.yaw)||!open(nx,nz,c,gap,area)){
+     c.x< -25&&nx< -25&&(nx>=-53.2||nx>=c.x)&&Math.abs(c.z)>3.6&&Math.abs(nz)<=Math.abs(c.z);
+    if((!rejoin&&!ground(area,nx,nz,area.housingBlock<ready))||!clear(area,nx,nz,c.yaw)||!open(nx,nz,c,gap,area)){
      c.speed=0;break;
     }
     if(next){

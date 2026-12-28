@@ -1,13 +1,27 @@
+import {blockLimit} from './standalone-runtime/public/neighborhood-housing.js';
+import {openNeighborhoodCount} from './housing_addresses.mjs';
+
 // Only the public presentation crosses the junction. Stored plots, movement,
 // doorstep checks and parking always use the original zone-local frames.
 export const westEdge=-79.2;
 export const inGrove=p=>p.zone==='neighborhood'&&p.housingBlock===0;
 export const streetCount=4;
 export const publicBlock=id=>Number.isInteger(id)&&id>=0&&id<streetCount;
-const onStreet=p=>p.zone==='neighborhood'&&publicBlock(p.housingBlock);
+export const catalogBlock=id=>Number.isInteger(id)&&id>=0&&id<blockLimit;
+export const roadCount=homes=>Math.min(blockLimit,Math.max(streetCount,openNeighborhoodCount(homes)));
+const onStreet=p=>p.zone==='neighborhood'&&catalogBlock(p.housingBlock);
 export const connected=p=>p.cedarLane===true&&(p.zone==='town'||inGrove(p)||
- (onStreet(p)&&p.mapleLane===true&&(p.housingBlock===1||p.fourStreets===true)));
-export const readyIndex=m=>Number.isInteger(m.readyStreet)&&publicBlock(m.readyStreet)?m.readyStreet:0;
+ (onStreet(p)&&p.mapleLane===true&&(p.housingBlock===1||p.fourStreets===true&&(publicBlock(p.housingBlock)||p.growingLane===true))));
+export const readyIndex=m=>catalogBlock(m.readyStreet)?m.readyStreet:0;
+export const readyFrom=m=>catalogBlock(m.firstStreet)?m.firstStreet:0;
+// Send only the extra exteriors within one crossing of this viewer.
+// The total route length still comes from the committed address count.
+export function nearbyStreets(homes,viewer){
+ const block=viewer.zone==='neighborhood'?viewer.housingBlock:0;
+ const start=Math.max(streetCount,block-1);
+ const end=Math.min(roadCount(homes),block+2);
+ return Array.from({length:Math.max(0,end-start)},(_,i)=>cedarLots(homes,start+i));
+}
 // Match the connected street survey in cedar_grove.gd and its Blender bake.
 // Both loops use the original lot coordinates. Stretch only the empty
 // middle of the block, leaving doors, mailboxes and parking at 1:1 scale.
@@ -38,12 +52,12 @@ export function addressZ(area,x,z){
 }
 export const worldPoint=(area,row)=>onStreet(area)
  ?{...row,x:streetX(row.x)-(144+134*area.housingBlock),z:streetZ(area,row.x,row.z)-12}:row;
-export function otherSide(area,x,z,lastReady=0){
+export function otherSide(area,x,z,lastReady=0,firstReady=0){
  if(area.residential)return null;
  if(onStreet(area)&&Math.abs(z)<=3.6){
   const i=area.housingBlock;
   if(i<lastReady&&x< -53.2)return {zone:'neighborhood',housingBlock:i+1,x:x+118,z};
-  if(i>0&&i<=lastReady&&x>64.8)return {zone:'neighborhood',housingBlock:i-1,x:x-118,z};
+  if(i>firstReady&&i<=lastReady&&x>64.8)return {zone:'neighborhood',housingBlock:i-1,x:x-118,z};
  }
  if(inGrove(area)&&x>westEdge+144)return {zone:'town',housingBlock:null,x:x-144,z:z-12};
  if(area.zone==='town'&&x<westEdge)return {zone:'neighborhood',housingBlock:0,x:x+144,z:z+12};
@@ -56,6 +70,7 @@ export function acrossLane(q,p){
  if(j===null||Math.abs(i-j)!==1)return false;
  if(Math.max(i,j)>0&&!q.mapleLane)return false;
  if(Math.max(i,j)>1&&!q.fourStreets)return false;
+ if(Math.max(i,j)>=streetCount&&!q.growingLane)return false;
  const a=worldPoint(q,q),b=worldPoint(p,p);
  return Math.abs(a.z+12)<24&&Math.abs(b.z+12)<24&&Math.hypot(a.x-b.x,a.z-b.z)<40;
 }
