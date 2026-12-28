@@ -58,11 +58,20 @@ func _run() -> void:
 	var fox = pets.get_node("OutdoorCompanion")
 	check(trail.stage == trail.Step.EMPTY,"Nothing loaded on the Green")
 	walker.position = Vector3(55,.09,-12)
-	await frames(23)
+	await frames(12)
 	check(trail.stage==trail.Step.TREES,"Partial build")
 	walker.position = Vector3(0,.09,-12)
 	await frames(4)
 	check(trail.stage==trail.Step.EMPTY and trail.world==null,"Cancel unfinished approach")
+	for pending in ["camp","bugs","publish"]:
+		walker.position = Vector3(55,.09,-12)
+		for i in 90:
+			await frames(1)
+			if trail._job == pending: break
+		check(trail._job == pending,"Reached setup before "+pending)
+		walker.position = Vector3(0,.09,-12)
+		await frames(4)
+		check(trail.stage==trail.Step.EMPTY and trail.world==null,"Cancel before "+pending)
 	town.look_yaw = -PI*.5
 	walker.rotation.y = town.look_yaw
 	await walk("up",534)

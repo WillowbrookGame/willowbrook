@@ -1,18 +1,6 @@
 extends Node3D
 ## The same instance builder paints the trail, net, specimen viewer and conservatory.
 const BOOK = preload("res://game/network/browser/bug_catalog.json")
-const MODELS = [
-	preload("twig.glb"),preload("stag.glb"),preload("glass.glb"),
-	preload("species/button.glb"),preload("species/honeycap.glb"),preload("species/popcorn.glb"),
-	preload("species/moonveil.glb"),preload("species/ripple.glb"),preload("species/reedtail.glb"),
-	preload("species/mirror.glb"),preload("species/ribbon.glb"),preload("species/jewel.glb"),
-	preload("species/pebble.glb"),preload("species/foam.glb"),preload("species/slate.glb"),
-	preload("species/lantern.glb"),preload("species/rose.glb"),preload("species/petal.glb"),
-	preload("species/orchid.glb"),preload("species/harp.glb"),preload("species/velvet.glb"),
-	preload("species/acorn.glb"),preload("species/bark.glb"),preload("species/atlas.glb"),
-	preload("species/royal.glb"),preload("species/pogo.glb"),preload("species/patchwork.glb"),
-	preload("species/comet.glb"),preload("species/sunshield.glb"),preload("species/plume.glb"),
-]
 const PERFORMANCE=preload("performance.gd")
 const COLORS = [
 	["Peach blossom","fb857b","ffdb74","c02c84"],
@@ -34,6 +22,14 @@ var span := 0.
 var _flutter := 0.
 var wild_clock := -1.
 var rig: PERFORMANCE
+# Hold a reference while the insect is alive so identical species share
+# the cached resource without pinning the entire catalog at the arch.
+var model: PackedScene
+
+
+static func species_model(index: int) -> PackedScene:
+	var folder := "res://game/firefly/bugs/" if index<3 else "res://game/firefly/bugs/species/"
+	return load(folder+str(BOOK.data.species[index].model)+".glb") as PackedScene
 
 
 static func title(item: Dictionary) -> String:
@@ -54,7 +50,8 @@ func form(item: Dictionary) -> void:
 	data=item
 	kind=int(item.kind)
 	phase=(int(item.seed)%113)*.13
-	body=MODELS[kind].instantiate()
+	model=species_model(kind)
+	body=model.instantiate()
 	add_child(body)
 	if kind>=3:
 		rig=PERFORMANCE.new()

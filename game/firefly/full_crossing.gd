@@ -1,14 +1,10 @@
 extends "res://game/firefly/crossing.gd"
 ## Stream the real forest behind the Town gate. No second map, camera or player.
 const WOODS_PATH := "res://game/firefly/woods.tscn"
-# Warm independent script subtrees on different frames. Keep these paths
-# as strings so loading Town cannot pull the whole forest into memory.
-const PARTS := [
-	"forest", "camp_view", "wildlight", "wild_tracks", "chorus_show", "camping",
-	"bugs/insect", "bugs/net", "bugs/solo", "bugs/museum", "bugs/pack",
-	"bugs/hunt", "../rapids/fleet", "../rapids/reserve", "woods"
-]
-var _prepared: Array[Resource] = []
+# Keep the script and its shared dependencies resident across trail visits.
+var _woods_script: Script
+var _trail_state: int
+var _firs := []
 var world
 var _job := "load"
 var _light: DirectionalLight3D
@@ -29,6 +25,8 @@ var _path: Node3D
 
 func setup(town: Node3D, gate: Node3D, backdrop: Node3D, env: Environment, sun: DirectionalLight3D) -> void:
 	super.setup(town,gate,backdrop,env,sun)
+	_woods_script = load("res://game/firefly/woods.gd")
+	_prepare_firs()
 	_town_floor = town.get_node("TownLayout/TownScenery/Ground")
 	_old_mesh = _town_floor.mesh
 	# These three Town backdrop meshes intersect the playable forest.
@@ -74,7 +72,7 @@ func _process(_delta: float) -> void:
 	if stage == Step.FAILED: return
 	if stage != Step.READY:
 		var start := Time.get_ticks_usec()
-		var label: String = PARTS[_prepared.size()] if _job=="load" and _prepared.size()<PARTS.size() else _job
+		var label := _job
 		_advance()
 		var cost := Time.get_ticks_usec()-start
 		_timings[label] = maxi(cost,_timings.get(label,0))
@@ -102,19 +100,10 @@ func _process(_delta: float) -> void:
 
 func _advance() -> void:
 	if _job=="load":
-		if _prepared.size()<PARTS.size():
-			var path := WOODS_PATH.get_base_dir().path_join(PARTS[_prepared.size()]+".gd").simplify_path()
-			var part := load(path)
-			if part==null:
-				stage = Step.FAILED
-				return
-			_prepared.append(part)
-			return
 		var scene := load(WOODS_PATH) as PackedScene
 		if scene == null:
 			stage = Step.FAILED
 			return
-		_prepared.clear()
 		stage = Step.GROUND
 		world = scene.instantiate()
 		world.town_host = _town
@@ -131,9 +120,29 @@ func _advance() -> void:
 		return
 	if _job=="trail":
 		_build_trail()
-		_job = "activities"
+		_job = "audio"
 		return
-	if _job!="activities":
+	if _job=="audio":
+		world._setup_audio()
+		_job = "wheel"
+		return
+	if _job=="wheel":
+		world._setup_landmarks()
+		_job = "camp"
+		return
+	if _job=="camp":
+		world._setup_camp()
+		_job = "bugs"
+		return
+	if _job=="bugs":
+		world.finish_stream()
+		_job = "partition"
+		return
+	if _job=="partition":
+		_partition()
+		_job = "publish"
+		return
+	if _job!="publish":
 		world.forest.grow_step(_dusk,_light)
 		_job = world.forest.job
 		if _job=="terrain": stage = Step.TREES
@@ -141,7 +150,6 @@ func _advance() -> void:
 			_job = "trail"
 			stage = Step.DETAIL
 		return
-	world.finish_stream()
 	_brook = world.sound.brook
 	# Remove the part of Town's oversized floor under the ford. Keep the
 	# original west edge and a small overlap at the entrance.
@@ -151,7 +159,6 @@ func _advance() -> void:
 	_energy = _sun.light_energy
 	_ambient_energy = _env.ambient_light_energy
 	_town_far = _town.camera.far
-	_partition()
 	_path.show()
 	world.show()
 	_town.player.trail_boundary = constrain
@@ -236,7 +243,6 @@ func _release() -> void:
 	if is_instance_valid(world):
 		world.queue_free()
 		world = null
-	_prepared.clear()
 	_dusk = null
 	_job = "load"
 	stage = Step.EMPTY
@@ -255,6 +261,46 @@ func stats() -> Dictionary:
 # Distance from the arch, in metres. Both ends meet the existing path.
 static func _bend(d: float) -> float:
 	return 4.4*(smoothstep(1.,9.,d)-2.*smoothstep(9.,23.,d)+smoothstep(23.,31.,d))
+
+
+# Keep the near row in Town. The remaining three strips are attached to
+# the connector and become visible independently as the walker approaches.
+func _prepare_firs() -> void:
+	var kit := (load(KIT) as PackedScene).instantiate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 813
+	# Keep the original trail layout. Each ground vertex consumes two draws.
+	for i in 34*87:
+		rng.randf()
+		rng.randf()
+	for species in 3:
+		var mesh: Mesh = kit.find_child("Fir%d"%species,true,false).mesh
+		for band in range(-1,3):
+			var batch := MultiMesh.new()
+			batch.transform_format = MultiMesh.TRANSFORM_3D
+			batch.mesh = mesh
+			batch.instance_count = 6
+			for j in 6:
+				var i := (band+1)*6+j
+				rng.randf()
+				rng.randf()
+				var size := rng.randf_range(.48,.94)+.44
+				var d := 1.+2.65*floorf(i*.5)+rng.randf()
+				var offset := 5.2+species*4.+rng.randf_range(-.5,.5)
+				var at := Vector3(_bend(d)+offset*(-1. if i%2 else 1.),.03,-d)
+				batch.set_instance_transform(j,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size),at))
+			if band<0: _plant_strip(self,batch,band)
+			else: _firs.append([batch,band])
+	_trail_state = rng.state
+	kit.free()
+
+
+func _plant_strip(parent: Node3D, batch: MultiMesh, band: int) -> void:
+	var group := MultiMeshInstance3D.new()
+	group.multimesh = batch
+	group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if band>=0: group.set_meta("trail_band",band)
+	parent.add_child(group)
 
 
 func _build_trail() -> void:
@@ -290,34 +336,27 @@ func _build_trail() -> void:
 	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_path.add_child(floor_mesh)
 	TRAIL.solid(_path,Vector3(0,-.5,-LENGTH*.5),Vector3(86,1,LENGTH+.2))
-	for id in ["Fir0","Fir1","Fir2","Rock","Brush0","Cap1","Gravel","Star"]:
-		var trees: bool = id.begins_with("Fir")
+	for strip in _firs: _plant_strip(_path,strip[0],strip[1])
+	rng.state = _trail_state
+	for id in ["Rock","Brush0","Cap1","Gravel","Star"]:
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = world.forest.meshes[id]
-		batch.instance_count = 24 if trees else 56
+		batch.instance_count = 56
 		for i in batch.instance_count:
 			var d := rng.randf_range(1.,LENGTH)
 			var side := -1. if i%2 else 1.
 			var offset := rng.randf_range(2.5,5.2)
 			var size := rng.randf_range(.48,.94)
 			var h := .03
-			if trees:
-				d = 1.+2.65*floorf(i*.5)+rng.randf()
-				offset = 5.2+float(id.right(1))*4.+rng.randf_range(-.5,.5)
-				size += .44
-			elif id=="Gravel": offset *= .29
+			if id=="Gravel": offset *= .29
 			elif id=="Cap1": size *= .48
 			elif id=="Star":
 				h += rng.randf_range(.6,2.2)
 				size *= .12
 			var at := Vector3(_bend(d)+offset*side,h,-d)
 			batch.set_instance_transform(i,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size),at))
-		var group := MultiMeshInstance3D.new()
-		group.multimesh = batch
-		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		group.set_meta("trail_band",0 if trees else (2 if id=="Star" else 1))
-		_path.add_child(group)
+		_plant_strip(_path,batch,2 if id=="Star" else 1)
 
 
 func _partition() -> void:

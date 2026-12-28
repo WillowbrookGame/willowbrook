@@ -64,10 +64,9 @@ func _ready() -> void:
 
 func finish_stream() -> void:
 	bugs = HUNT.new()
-	_setup_zone(stream_hud)
+	_setup_hunt(stream_hud)
 	var width := get_viewport().get_visible_rect().size.x
 	_fit_zone_hud(width,clampf(width/1280.,.66,1.2))
-	sound.brook.stop()
 	stream_hud.process_mode = Node.PROCESS_MODE_DISABLED
 
 
@@ -78,7 +77,7 @@ func local_walker() -> Vector3:
 func _exit_tree() -> void:
 	if town_host == null:
 		super._exit_tree()
-	elif bugs == null:
+	elif not camp.view.get_parent():
 		# Cancelled before camp.setup attached these nodes to the forest.
 		camp.view.free()
 		camp.tracks.free()
@@ -200,8 +199,19 @@ func _bind_world_session(session: Node) -> void:
 
 
 func _setup_zone(_hud: CanvasLayer) -> void:
+	_setup_audio()
+	_setup_landmarks()
+	_setup_camp()
+	_setup_hunt(_hud)
+
+
+func _setup_audio() -> void:
 	sound = SOUND.new()
 	add_child(sound)
+	if town_host != null: sound.brook.stop()
+
+
+func _setup_landmarks() -> void:
 	if town_host == null: camera.far = 105
 	preload("res://game/rapids/reserve.gd").launch($Forest)
 	var scenery: FOREST = $Forest
@@ -236,7 +246,13 @@ func _setup_zone(_hud: CanvasLayer) -> void:
 	_shadow.mesh = disk
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shadow)
+
+
+func _setup_camp() -> void:
 	camp.setup(self)
+
+
+func _setup_hunt(_hud: CanvasLayer) -> void:
 	add_child(bugs)
 	bugs.setup(self,_hud)
 
