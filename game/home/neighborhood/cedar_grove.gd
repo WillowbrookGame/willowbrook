@@ -15,6 +15,9 @@ var markers := {}
 var yards
 var pending: Array = []
 var lane: Node3D
+var roads: Node3D
+const ROAD_ART := preload("res://game/town_assets/town-road-art/town_road_art.gd")
+const CEDAR_ROADS := preload("res://game/town_assets/town-road-art/cedar-road-art.glb")
 const LOT_FACADE := preload("res://game/home/neighborhood/lot_facade.gd")
 # Single-threaded Web builds load dependent GLBs synchronously. Hold them
 # until the street has its own references, one import per approach frame.
@@ -38,12 +41,26 @@ func setup(host,doors) -> void:
 	position = ORIGIN
 	lane = town.get_node("NeighborhoodLane")
 
+# Keep the gate junction and approach visible when the houses stream out.
+# The standalone neighborhood and Town without Cedar still use the old lane.
+func _roads(active: bool) -> void:
+	if active and not roads:
+		roads = CEDAR_ROADS.instantiate()
+		ROAD_ART.apply_palette(roads)
+		add_child(roads)
+		roads.get_node("ParkStreet").hide()
+	if roads: roads.visible = active
+	for part in ["Junction","RoadOut","RoadBeyond","RoadIntoHills"]:
+		lane.get_node(part).visible = not active
+
+
 func inside() -> bool:
 	return known and account.zone=="neighborhood"
 
 func publish(next: Array) -> void:
 	if known and rows==next: return
 	if not known:
+		_roads(true)
 		# Set the skyline once. Streaming the nearby houses must not move mountains.
 		var hills: Node = town.get_node("TownLayout/TownScenery/Hills")
 		hills.get_node("Skyline06").position.x = -204.
@@ -73,6 +90,7 @@ func _process(_delta: float) -> void:
 		hills.get_node("Skyline06").position.x = -124.
 		hills.get_node("Skyline07").position.x = -115.
 		for trees in town.get_node("BalloonFestival").west_backdrops: trees.position.x = -87.
+		_roads(false)
 		known = false
 		return
 	if at.x> -23 or absf(at.z+12)>51:
@@ -124,6 +142,8 @@ func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
 func _build() -> void:
 	var scene := imports.back() as PackedScene
 	block = scene.instantiate()
+	# Raise only the driveway art so the flares clear Town's 94 mm sidewalk.
+	block.get_node("Driveways").position.y = .045
 	block.get_node("Driveways").hide()
 	dressing = 0
 	var street := block.get_node("Lots")
@@ -131,10 +151,11 @@ func _build() -> void:
 	for slot in ORDER:
 		street.remove_child(all[slot])
 		pending.append(all[slot])
-	block.get_node("Streets/EastExit").hide()
+	for part in ["Streets","NorthWalk","SouthWalk","TurnaroundPark/Road"]:
+		block.get_node(part).hide()
+	roads.get_node("ParkStreet").show()
 	block.get_node("Ground/Grass").position.y = .005
 	block.get_node("Arrival/TownReturn/TownReturnSign").text = "Town â†’"
-	for part in ["RoadOut","RoadBeyond","RoadIntoHills"]: lane.get_node(part).hide()
 	add_child(block)
 	yards = load("res://game/progression/yard_visuals.gd").new()
 	block.add_child(yards)
@@ -145,6 +166,10 @@ func _build() -> void:
 
 func _install(slot: int, lot: Node3D) -> void:
 	block.get_node("Lots").add_child(lot)
+	# Extend the existing path to the narrower Town sidewalk at 6 m.
+	var path := lot.get_node("FrontPath") as MeshInstance3D
+	path.scale.z = 6.5 / 5.6
+	path.position.z = 6.85
 	lots[slot] = lot
 	var row: Dictionary = rows[slot]
 	LOT_FACADE.apply(lot,row.variant,row.paint)
@@ -194,7 +219,7 @@ func _release() -> void:
 	if block: block.queue_free()
 	block = null
 	imports.clear()
-	for part in ["RoadOut","RoadBeyond","RoadIntoHills"]: lane.get_node(part).show()
+	if roads: roads.get_node("ParkStreet").hide()
 
 func _exit_tree() -> void:
 	for lot in pending: lot.free()
@@ -233,7 +258,7 @@ func _play_green() -> void:
 	var green := Node3D.new()
 	green.name = "Hopscotch"
 	block.add_child(green)
-	green.position = Vector3(-35,.01,-9)
+	green.position = Vector3(-35,.01,-10.4)
 	var palette := ["f9bd57","6ecac2","f68472","85a4e6"]
 	var n := 0
 	for row in 7:

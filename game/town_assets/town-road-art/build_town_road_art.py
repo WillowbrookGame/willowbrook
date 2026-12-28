@@ -3,12 +3,13 @@ Run from this folder in Blender background mode. The Town scene owns layout
 and physics; this generator only replaces the render surface.
 """
 from pathlib import Path
-import json, math, random, re
+import json, math, random, re, sys
 import bpy
 from mathutils import Vector
 
 HERE=Path(__file__).resolve().parent
 SCENERY=HERE.parents[1]/"town_scenery.tscn"
+CEDAR = "--" in sys.argv and "--cedar" in sys.argv[sys.argv.index("--")+1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s=SCENERY.read_text(encoding="utf-8")
 pattern=r'^\[node name="(Road_(-?\d+)_(-?\d+))"[^\n]+parent="Roads"[^\n]+\]\s+transform = Transform3D\(([^\n]+)\)'
@@ -19,6 +20,9 @@ for name, ix, iz, bits in re.findall(pattern,s,re.M):
     assert tuple(data[-3:])==(ix*12,.015,iz*12), name
     tiles[ix,iz]=name
 assert len(tiles)>=60 and len(tiles)==len(set(tiles.values()))
+if CEDAR:
+    # Local to the block. The last tile replaces Town's (-6,-1) T junction.
+    tiles={(i,0): f"Cedar_{i}" for i in range(-2,5)}
 CARDINAL=((1,0),(0,1),(-1,0),(0,-1))
 BANK_TILES={(-5,-3),(-4,-3),(-3,-3)}
 # The already approved three-tile Bank feature is retained verbatim.
@@ -48,6 +52,31 @@ def box(batch,color,x0,z0,x1,z1,y):
 def disk(batch,color,x,z,r,y,n=12):
     polygon(batch,color,[(x+r*math.cos(i*math.tau/n),y,z+r*math.sin(i*math.tau/n)) for i in range(n)])
 
+# Intersection of the street edges on the 8.4 m turnaround park circle.
+ROUND_X = -34
+RADIUS = 8.4
+JOIN = ROUND_X + math.sqrt(RADIUS**2 - 4.8**2)
+
+def turnaround(batch):
+    angle = math.asin(4.8/RADIUS)
+    def section(i):
+        a = angle + (math.tau-2*angle)*i/48
+        def point(r,h):
+            if i in (0,48):
+                return (JOIN,h,(1 if i==0 else -1)*(4.8+r-RADIUS))
+            return (ROUND_X+r*math.cos(a),h,r*math.sin(a))
+        return point
+    for i in range(48):
+        p,q = section(i),section(i+1)
+        polygon(batch,"asphalt",[(ROUND_X,Y,0),p(RADIUS,Y),q(RADIUS,Y)])
+        for color,r0,h0,r1,h1 in (
+            ("gutter",8.04,Y+.001,8.4,Y+.001),
+            ("curb",8.4,Y+.001,8.56,TOP),
+            ("slab",8.56,TOP,9.6,TOP)):
+            polygon(batch,color,[p(r0,h0),p(r1,h1),q(r1,h1),q(r0,h0)])
+    # Close the chord where the two straight lanes meet the circle.
+    polygon(batch,"asphalt",[(ROUND_X,Y,0),(JOIN,Y,4.8),(JOIN,Y,-4.8)])
+
 for (ix,iz), label in sorted(tiles.items()):
     if (ix,iz) in BANK_TILES: continue
     x,z=12*ix,12*iz
@@ -55,19 +84,28 @@ for (ix,iz), label in sorted(tiles.items()):
     # Town swaps this tile for the gated Neighborhood Lane at runtime.
     if (ix,iz)==(-6,-1): batch=(-1,-1)
     arms={(dx,dz) for dx,dz in CARDINAL if (ix+dx,iz+dz) in tiles}
+    if CEDAR:
+        batch = (0,0) if ix>=1 else (1,0)
+        arms = set(CARDINAL) if ix==4 else {(-1,0),(1,0)}
     if len(arms)<2: raise ValueError(f"unrecognized road topology: {label}")
     grid=(-6,-4.8,4.8,6)
+    xgrid=grid
+    if CEDAR and ix==-2:
+        xgrid=(JOIN-x, JOIN-x, 4.8, 6)
+        turnaround(batch)
     paved={(1,1)}|{(1+dx,1+dz) for dx,dz in arms}
     straight=arms in ({(-1,0),(1,0)},{(0,-1),(0,1)})
     vertical=arms=={(0,-1),(0,1)}
     rand=random.Random(3081+ix*131+iz*1759)
     # Mark a few good through-crossings instead of blanketing every junction.
     crossing={(2,-3):3.80,(-2,-1):3.80,(1,1):-3.80,(4,3):-3.80,(0,0):3.80}
+    if CEDAR: crossing={(3,0):2.2,(0,0):2.2}
     cross=crossing.get((ix,iz))
     for i in range(3):
         for j in range(3):
-            a,b=x+grid[i],x+grid[i+1]
+            a,b=x+xgrid[i],x+xgrid[i+1]
             c,d=z+grid[j],z+grid[j+1]
+            if a==b: continue
             if (i,j) in paved:
                 box(batch,"asphalt",a,c,b,d,Y)
                 continue
@@ -93,6 +131,10 @@ for (ix,iz), label in sorted(tiles.items()):
                 (north,"z",c,cc,aa,bb),(south,"z",d,dd,aa,bb)):
                 if not active: continue
                 def bevel(u,v,low0,low1):
+                    # Cedar has grass below the road instead of a paved base.
+                    # Join the bevel to its gutter so grass cannot show through.
+                    if CEDAR:
+                        low0 = low1 = Y+.001
                     pts=[(edge,low0,u),(inner,TOP,u),(inner,TOP,v),(edge,low1,v)]
                     if side=="z": pts=[(z,y,x) for x,y,z in pts]
                     polygon(batch,"curb",pts)
@@ -118,9 +160,11 @@ for (ix,iz), label in sorted(tiles.items()):
     # Restrained color mottling, not a unique texture per road segment.
     for n in range(14):
         u,v=rand.uniform(-4.27,4.27),rand.uniform(-4.27,4.27)
+        if CEDAR and x+u<JOIN: continue
         box(batch,"variation",x+u,z+v,x+u+rand.uniform(.045,.24),z+v+.039,Y+.002)
     if straight:
         for a in (-4.75,-1.58,1.59,4.76):
+            if CEDAR and x+a-.57<JOIN: continue
             if cross is not None and abs(a-cross)<1.37: continue
             if vertical: box(batch,"yellow",x-.042,z+a-.57,x+.042,z+a+.57,Y+.004)
             else: box(batch,"yellow",x+a-.57,z-.042,x+a+.57,z+.042,Y+.004)
@@ -149,6 +193,7 @@ material.node_tree.links.new(source.outputs["Color"],mat.inputs["Base Color"])
 count=0
 for (column,row),(verts,faces,colors) in sorted(batches.items()):
     name="NeighborhoodRoadTile" if (column,row)==(-1,-1) else f"TownRoad_{column}_{row}"
+    if CEDAR: name = "Approach" if column==0 else "ParkStreet"
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     mesh.update()
@@ -166,7 +211,9 @@ for (column,row),(verts,faces,colors) in sorted(batches.items()):
     mesh.materials.append(material)
     count+=sum(len(p.vertices)-2 for p in mesh.polygons)
 assert count<12000, count
-bpy.ops.export_scene.gltf(filepath=str(HERE/"town-road-art.glb"),export_format="GLB",
+asset = "cedar-road-art.glb" if CEDAR else "town-road-art.glb"
+bpy.ops.export_scene.gltf(filepath=str(HERE/asset),export_format="GLB",
                          export_yup=True,export_animations=False)
-(HERE/"road_tiles.json").write_text(json.dumps({"tiles":sorted(tiles.values()),"triangles":count,"chunks":len(batches)},indent=2)+"\n",encoding="utf-8")
-print("TOWN STREET",len(tiles),"tiles;",count,"triangles;",len(batches),"batches, Bank art separate")
+if not CEDAR:
+    (HERE/"road_tiles.json").write_text(json.dumps({"tiles":sorted(tiles.values()),"triangles":count,"chunks":len(batches)},indent=2)+"\n",encoding="utf-8")
+print(asset,len(tiles),"tiles;",count,"triangles;",len(batches),"batches")
