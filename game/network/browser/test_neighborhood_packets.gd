@@ -30,13 +30,29 @@ func _initialize() -> void:
 	packet.players[0].x = -348.
 	packet.vehicles = {"rows":[{"id":"a7","kind":"car","tier":0,"x":-286.,"z":-20.,"yaw":0.,"speed":0.,"driver":null,"passenger":null,"canDrive":true}],"self":null,"parkHome":false,"recallHome":false}
 	ok = ok and SCHEMA.valid(packet)
-	packet.vehicles.rows[0].x = -351.
+	packet.vehicles.rows[0].x = -621.
 	ok = ok and not SCHEMA.valid(packet)
 	packet.erase("vehicles")
-	packet.players[0].x = -351.
+	packet.players[0].x = -621.
 	ok = ok and not SCHEMA.valid(packet)
+	packet.players[0].x = -616.
+	packet.housingBlock = 3
+	packet.fourStreets = true
+	ok = ok and SCHEMA.valid(packet)
+	packet.fernLots = packet.mapleLots
+	ok = ok and not SCHEMA.valid(packet)
+	packet.erase("fernLots")
+	packet.erase("mapleLots")
+	packet.housingBlocks = 1
+	ok = ok and SCHEMA.valid(packet)
+	packet.housingBlock = 4
+	ok = ok and not SCHEMA.valid(packet)
+	packet.erase("fourStreets")
+	packet.housingBlock = 1
+	packet.housingBlocks = 2
+	packet.mapleLots = packet.cedarLots.duplicate(true)
 	packet.players[0].x = -244.
-	ok = ok and SCHEMA.valid({"type":"vehicleEvent","ok":true,"text":"Exit","exit":{"x":-337.,"z":-12.}})
+	ok = ok and SCHEMA.valid({"type":"vehicleEvent","ok":true,"text":"Exit","exit":{"x":-614.,"z":-12.}})
 	packet.mapleLots[0].lot = 1
 	ok = ok and not SCHEMA.valid(packet)
 	packet.erase("mapleLots")

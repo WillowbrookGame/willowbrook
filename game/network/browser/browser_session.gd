@@ -177,7 +177,9 @@ func _send_pose() -> void:
 		packet.cedarLane = true
 		if _bound.cedar.maple_enabled:
 			packet.mapleLane = true
-			packet.mapleReady = _bound.cedar.maple_ready()
+			packet.mapleReady = _bound.cedar.ready_index>=1
+			packet.fourStreets = true
+			packet.readyStreet = _bound.cedar.ready_index
 		if zone=="neighborhood":
 			var local: Vector3 = _bound.cedar.street_position(pos)
 			packet.x = local.x
@@ -333,7 +335,12 @@ func _on_web_message(m: Dictionary) -> void:
 				return
 			if m.has("cedarLots") and is_instance_valid(_bound) and _bound.has_method("cedar_enabled") and _bound.cedar_enabled():
 				_bound.cedar.publish(m.cedarLots)
-				if m.has("mapleLots"): _bound.cedar.publish_maple(m.mapleLots)
+				if m.get("fourStreets",false):
+					_bound.cedar.publish_street(1,m.get("mapleLots",[]))
+					_bound.cedar.publish_street(2,m.get("fernLots",[]))
+					_bound.cedar.publish_street(3,m.get("birchLots",[]))
+				elif m.has("mapleLots"):
+					_bound.cedar.publish_street(1,m.mapleLots)
 				if zone in ["town","neighborhood"]:
 					# Occupied cars are authoritative. Walkers ignore packets from
 					# the old side until the server receives their crossing pose.

@@ -85,7 +85,7 @@ func _plots(rows: Array) -> void:
 
 func bind_cedar(slot: int, lot: Node3D, model: Node3D) -> void:
 	var index := 6+slot
-	if doors.size()<=index: doors.resize(14 if index<14 else 22)
+	if doors.size()<=index: doors.resize(6+8*((slot>>3)+1))
 	var frame = link.DOOR.new()
 	lot.add_child(frame)
 	frame.position = lot.get_node("Door").position

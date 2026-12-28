@@ -4,51 +4,51 @@ The six existing Town homes retain their IDs, door locations and saved state.
 The hosted browser code now resolves those addresses from one catalog. No save
 migration, player-cap change or extra claimable lots are enabled on the normal server.
 
-## H4 · Maple Hollow
+## H5a · Four public streets
 
-Start the same local preview as H3 and use `/?home-door=1&cedar=1&maple=1`.
-Follow the winding road west past Cedar Grove. When all fourteen earlier
-homes are occupied, the next successful Bank claim opens Maple Hollow.
-Plot 14 is Lot 1 on the northwest side of the pond. Slots 15–21 display
-seven front-yard signs until claimed. Logging in or walking to the bend
-does not create any lots. Use the neighborhood-aware server store even
-when disabling the route. Omit `maple=1` to keep the H3 map and picker.
+Start the local H3 preview below and visit `/?home-door=1&cedar=1&maple=1`.
+Use matching client and server versions. Head west from the Library.
+The same opt-in route now reaches all four neighborhoods before anyone buys a home.
 
-The server publishes only public exterior rows, from committed addresses.
-A Maple client places block 1 at (-278, 0, -12), 134 m west of block 0.
-The seam at world x = -213.2 uses local x = -53.2 and +64.8 respectively.
-The client prepares one lot per frame below x = -124 and releases Maple
-east of -105 on the main approach. Both floors and the live doors precede the road swap.
-Opening Maple replaces the whole Cedar turnaround, including
-its benches and collision shapes, with a straight section. The only
-roundabout is at the far end of the open road.
-Passengers and driver must all acknowledge readiness. Home permissions,
-vehicle parking, yards and mailboxes keep the original server address.
-Later blocks still use the picker. The two blocks can both be resident.
+| Street | Turn | Junction (world X, Z) | Public green | Address range |
+| --- | --- | --- | --- | --- |
+| Cedar Grove | Right | −152, −3.5 | Playground | 6–13 |
+| Maple Hollow | Left | −286, −20.5 | Duck pond | 14–21 |
+| Fern Meadow | Right | −420, −3.5 | Wildflowers and split rails | 22–29 |
+| Birch Crossing | Left | −554, −20.5 | Creek and footbridge | 30–37 |
 
-### H4.5 · Residential side streets
+The six Town homes stay in place. Cedar always shows eight houses with
+front-yard signs on vacancies. The next three streets start with public
+ground only. No model, driveway, door, marker, number or sale sign is
+installed for an unbuilt lot. A saved Maple Lot 1 still has ID 14.
+Keep the grass opposite each T available for a future right-angle access
+road. Leave the curb and sidewalk continuous and the site free of buildings.
 
-From the Library, head west under the Neighborhoods arch. Turn right
-(north) at the first T for Cedar Grove, or follow the winding road past
-that turn and take the left (south) for Maple Hollow. The first turn is
-at world (-152, -3.5) in XZ, the second at (-286, -20.5). Each connector
-meets a straight stretch on both the main road and the near side of the
-loop. Eight houses surround each common. The slide, swing and hopscotch
-at Cedar are scenery. Town retains the interactive playground.
+A `fourStreets` client can visit blocks 0–3. The server returns exterior
+rows for Cedar and each later block with stored lots. Visiting a street
+does not allocate homes. The store still owns the address catalog, claims,
+permissions and parking. `housingBlocks` counts existing housing destinations
+for the fallback picker. Omit `maple=1` for the H3 route and picker,
+keeping the neighborhood-aware store. H5b covers live first-claim transitions
+and H5c covers extending the road beyond Birch. Later blocks use the picker.
 
-When adding another connected block, continue the main road through the
-old end cap and place the turnaround at the new end. Keep the entrance
-clear of driveways and place backdrop banks only past the outer row.
-This preview connects Cedar and Maple only. Further blocks use the picker.
+The origin for block i is (−144 − 134i, 0, −12). The first seam at
+x = −213.2 corresponds to local x = −53.2 and +64.8 on either side.
+Stream the next street 20 m before reaching the preceding origin. Release
+it on return 39 m east of that origin. The driver and passenger must both
+acknowledge the road before crossing. Only Birch has a turnaround, including
+the park benches and their collisions.
+
+### Street geometry
 
 Both sides of each loop have 94 m of straight curb between bends
 (local x = -52 to +42 in the rendered scene). Keep the entire driveway
 flare on this straight. The nearest edge is 5.26 m from the bend.
 The connected route has longer approaches than standalone blocks.
-The western walking limit is -348 m. Keep the browser packet limits for
+The western walking limit is -616 m. Keep the browser packet limits for
 players, cars and dismounts in sync when extending the road again.
 The connector centre is local x = -8. Each common is offset 58 m from the
-block axis, at world z = -70 in Cedar and +46 in Maple. At a depth of
+block axis, at world z = -70 in Cedar and Fern, +46 in Maple and Birch. At a depth of
 26 m from the axis, players and vehicles switch to residential coordinates.
 The flag distinguishes an address from the same x and z on the through
 road. Keep it with the car when parking or changing seats. The original
@@ -77,16 +77,18 @@ passenger in both directions.
 
 Run H3's checks below, including `test_neighborhood_preview.mjs` for
 simultaneous claims, owner reconnect and the late observer. Rebuild the
-two roads, trees and pond in `town_assets/town-road-art` after any change
+four roads and their greens in `town_assets/town-road-art` after any change
 to the shared survey or neighborhood driveway model. Leave off the flags
 only for the Town grid.
 
 ~~~sh
 blender --background --python build_town_road_art.py -- --cedar
 blender --background --python build_town_road_art.py -- --maple
+blender --background --python build_town_road_art.py -- --fern
+blender --background --python build_town_road_art.py -- --birch
 ~~~
 
-One short Lenovo TB361FU pass on the winding layout measured 52.3 FPS
+One earlier H4 Lenovo TB361FU pass on the winding layout measured 52.3 FPS
 walking west through Cedar, 57.9 driving into Maple with a passenger and
 37.1 walking back toward Cedar. No movement frame exceeded 50 ms. The
 first guest opening at Cedar Lot 3 took 1.43 s with two intervals above

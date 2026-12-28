@@ -1,4 +1,4 @@
-import {connected,acrossLane,worldPoint,otherSide,streetX,addressX,streetZ,addressZ,loopCenter,loopDepth} from './cedar_lane.mjs';
+import {connected,acrossLane,worldPoint,otherSide,streetX,addressX,streetZ,addressZ,loopCenter,loopDepth,publicBlock,streetCount,readyIndex} from './cedar_lane.mjs';
 import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import {readFileSync} from 'node:fs';
@@ -40,12 +40,12 @@ export function neighborhoodVehicleGround(x,z){
  return throughGround(x,z)||lanes.some(l=>Math.sign(l.z)===Math.sign(z)&&Math.abs(z)>=3.0&&Math.abs(z)<=13.35&&Math.abs(x-l.x)<=(Math.abs(z)<6.1?2.9:2.03));
 }
 // Tangent points at -52 and +42 leave room for the full width of every apron.
-export function loopGround(x,z){
+export function loopGround(x,z,built=true){
  const depth=Math.abs(loopDepth(z));
  const dx=Math.abs(streetX(x)+5)-47,dz=depth-3;
  const radius=Math.hypot(Math.max(dx,0),Math.max(dz,0))+Math.min(Math.max(dx,dz),0);
  if(Math.abs(radius-9)<=2.65)return true;
- return lanes.some(l=>Math.sign(l.z)===Math.sign(z)&&depth>=12&&depth<=25.35&&
+ return built&&lanes.some(l=>Math.sign(l.z)===Math.sign(z)&&depth>=12&&depth<=25.35&&
   Math.abs(streetX(x)-streetX(l.x))<=(depth<18?2.7:2.03));
 }
 function connector(area,x,z){
@@ -71,12 +71,13 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  const validBlock=block=>neighborhoods&&isOpenNeighborhood(store.state.homes,block);
  const hasRoute=()=>validBlock(0);
  const town={zone:'town',housingBlock:null,residential:undefined};
- const vehicleZone=p=>p.zone==='town'||(p.zone==='neighborhood'&&validBlock(p.housingBlock));
- const ground=(area,x,z,extended=validBlock(1))=>{
+ const vehicleZone=p=>p.zone==='town'||(p.zone==='neighborhood'&&(validBlock(p.housingBlock)||hasRoute()&&publicBlock(p.housingBlock)&&(p.fourStreets||p.residential!=null)));
+ // The final ring must also be available during dismount and parking restore.
+ const ground=(area,x,z,extended=area.housingBlock===0?validBlock(1):area.housingBlock<streetCount-1)=>{
   if(area.zone!=='neighborhood')return validVehicleGround(x,z)||(hasRoute()&&x>=-79.4&&x<=-72&&Math.abs(z+12)<=3.6);
-  if(area.residential===true)return loopGround(x,z)||connector(area,x,z);
+  if(area.residential===true)return loopGround(x,z,validBlock(area.housingBlock))||connector(area,x,z);
   // An open extension replaces the entire old ring, including its island.
-  if(area.residential===false&&area.housingBlock===0&&extended&&x< -25)
+  if(area.residential===false&&extended&&x< -25)
    return x>=-53.2&&Math.abs(z)<=3.6;
   return area.residential===false?throughGround(x,z,true)||connector(area,x,z):neighborhoodVehicleGround(x,z);
  };
@@ -105,7 +106,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   if(!h||!Number.isInteger(h.id))return null;
   if(h.address?.zone==='neighborhood'&&validBlock(h.address.block)){
    const pad=neighborhoodDriveway(h.address.lot,h.address.block);
-   if(pad&&h.address.block<2&&connected(p))pad.residential=true;
+   if(pad&&connected({...p,...pad}))pad.residential=true;
    return pad;
   }
   return PLOT_ROWS[h.id]?{...PLOT_ROWS[h.id],...town}:null;
@@ -120,7 +121,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
   const modern=Number.isFinite(saved?.yaw)&&samePose(saved?.legacy,owned)
    ?{...pose(saved.x,saved.z,wrap(saved.yaw)),...(saved.zone==='neighborhood'?{zone:'neighborhood',housingBlock:saved.housingBlock,residential:saved.residential}:town)}:null;
   // Previously saved driveway centres still belong to the same lots.
-  if(modern?.zone==='neighborhood'&&modern.housingBlock<2&&modern.residential==null&&Math.abs(modern.z)>8)modern.residential=true;
+  if(modern?.zone==='neighborhood'&&publicBlock(modern.housingBlock)&&modern.residential==null&&Math.abs(modern.z)>8)modern.residential=true;
   const original={...pose(owned.x,owned.z,wrap(owned.yaw+Math.PI)),...town};
   const wasPad=PLOT_ROWS.some(d=>formerPad(original.x,original.z,d));
   const last=modern??original;
@@ -283,7 +284,10 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
    // Only cross when every occupied seat understands the continuous route.
    const riders=online().filter(p=>p.vehicleSeat?.car===c.id);
    const through=hasRoute()&&c.kind==='car'&&riders.length===(c.passenger===null?1:2)&&riders.every(connected);
-   const maple=through&&validBlock(1)&&riders.every(p=>p.mapleLane&&p.mapleReady);
+   // A passenger must have the same solid road as the driver.
+   const four=through&&riders.every(p=>p.fourStreets);
+   const last=four?streetCount-1:Number(through&&validBlock(1));
+   const ready=four?Math.min(...riders.map(readyIndex)):Number(last&&riders.every(p=>p.mapleLane&&p.mapleReady));
    const steps=Math.max(1,Math.ceil(dt/.025)),step=dt/steps,limit=c.kind==='scooter'?7:10;
    for(let i=0;i<steps;i++){
     c.speed=clamp(c.speed+impulse.throttle*7*step,c.kind==='scooter'?-3.5:-4,limit);
@@ -300,18 +304,18 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
     const frame=through&&c.zone==='neighborhood'?{...c,residential}:c;
     const z=through?addressZ(frame,x,worldZ):c.z+dz;
     const gap=.58*(c.kind==='car'?3.7:1.2);
-    const next=through?otherSide(frame,x,z,maple):null;
+    const next=through?otherSide(frame,x,z,ready):null;
     if(next)next.residential=next.zone==='neighborhood'?false:undefined;
-    if(!next&&through&&validBlock(1)&&c.zone==='neighborhood'&&
-       ((c.housingBlock===0&&x< -53.2&&x<c.x)||(c.housingBlock===1&&x>64.8&&x>c.x))){
+    if(!next&&through&&!residential&&c.zone==='neighborhood'&&
+       ((c.housingBlock<last&&x< -53.2&&x<c.x)||(c.housingBlock>0&&x>64.8&&x>c.x))){
      c.speed=0;break;
     }
     const area=next??frame,nx=next?.x??x,nz=next?.z??z;
     // A car can be on the outside of the old ring when the next block
     // opens. Let it steer back onto the new road without teleporting.
-    const rejoin=maple&&c.zone==='neighborhood'&&c.housingBlock===0&&c.residential===false&&
+    const rejoin=c.zone==='neighborhood'&&c.housingBlock<ready&&c.residential===false&&
      c.x< -25&&nx>=-53.2&&nx< -25&&Math.abs(c.z)>3.6&&Math.abs(nz)<=Math.abs(c.z);
-    if((!rejoin&&!ground(area,nx,nz,maple))||!clear(area,nx,nz,c.yaw)||!open(nx,nz,c,gap,area)){
+    if((!rejoin&&!ground(area,nx,nz,area.housingBlock<last))||!clear(area,nx,nz,c.yaw)||!open(nx,nz,c,gap,area)){
      c.speed=0;break;
     }
     if(next){

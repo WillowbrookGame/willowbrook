@@ -10,8 +10,11 @@ from mathutils import Vector
 HERE=Path(__file__).resolve().parent
 SCENERY=HERE.parents[1]/"town_scenery.tscn"
 options = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
-MAPLE = "--maple" in options
-CEDAR = MAPLE or "--cedar" in options
+FERN = "--fern" in options
+BIRCH = "--birch" in options
+HOLLOW = "--maple" in options
+EXTENSION = HOLLOW or FERN or BIRCH
+CEDAR = EXTENSION or "--cedar" in options
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s=SCENERY.read_text(encoding="utf-8")
 pattern=r'^\[node name="(Road_(-?\d+)_(-?\d+))"[^\n]+parent="Roads"[^\n]+\]\s+transform = Transform3D\(([^\n]+)\)'
@@ -24,7 +27,7 @@ for name, ix, iz, bits in re.findall(pattern,s,re.M):
 assert len(tiles)>=60 and len(tiles)==len(set(tiles.values()))
 if CEDAR:
     # Local to the block. The last tile replaces Town's (-6,-1) T junction.
-    tiles={(i,0): f"Cedar_{i}" for i in range(-3,6 if MAPLE else 7)}
+    tiles={(i,0): f"Cedar_{i}" for i in range(-3,6 if EXTENSION else 7)}
 CARDINAL=((1,0),(0,1),(-1,0),(0,-1))
 BANK_TILES={(-5,-3),(-4,-3),(-3,-3)}
 # The already approved three-tile Bank feature is retained verbatim.
@@ -54,7 +57,7 @@ def polygon(batch,color,points):
     if CEDAR and batch[0] in (0,1,4,6):
         # Bend the long strips at sub-metre intervals. Do not connect
         # the corners of a 12 m tile with one straight asphalt chord.
-        maple = MAPLE and batch[0]!=1
+        maple = EXTENSION and not FERN and batch[0]!=1
         def emit(pts):
             face(batch,color,[(street_x(x),y,street_z(x,z,maple)) for x,y,z in pts])
         if len(points)==4 and points[0][0]==points[1][0] and points[2][0]==points[3][0]:
@@ -119,15 +122,15 @@ for (ix,iz), label in sorted(tiles.items()):
     arms={(dx,dz) for dx,dz in CARDINAL if (ix+dx,iz+dz) in tiles}
     if CEDAR:
         if ix==0: continue  # custom T tile below
-        batch = (0,0) if ix>=1 else (4 if MAPLE else 1,0)
+        batch = (0,0) if ix>=1 else (4 if EXTENSION else 1,0)
         arms = set(CARDINAL) if ix==6 else {(-1,0),(1,0)}
     if len(arms)<2: raise ValueError(f"unrecognized road topology: {label}")
     grid=(-6,-4.8,4.8,6)
     xgrid=grid
     if CEDAR and ix==-3:
         xgrid=(JOIN-x, JOIN-x, 4.8, 6)
-        turnaround(batch if MAPLE else (6,0))
-    if MAPLE and ix==5:
+        turnaround((6,0))
+    if EXTENSION and ix==5:
         xgrid=(-6,-4.8,4.8,118+2*ROUND_X-JOIN-x)
     paved={(1,1)}|{(1+dx,1+dz) for dx,dz in arms}
     straight=arms in ({(-1,0),(1,0)},{(0,-1),(0,1)})
@@ -222,9 +225,9 @@ for (ix,iz), label in sorted(tiles.items()):
 # The pond is a single opaque batch beside Maple's green. The water,
 # lily pads, stones and duck family need only the existing street shader.
 if CEDAR:
-    direction=1 if MAPLE else -1
+    direction=1 if EXTENSION and not FERN else -1
     center=58*direction
-if MAPLE:
+if EXTENSION:
     batch_id=(2,0)
     COLORS.update(water=(.044,.39,.50), shallow=(.10,.58,.60), shore=(.66,.49,.25),
                   leaf=(.16,.49,.19), lily=(.99,.36,.35), white=(.98,.91,.65),
@@ -247,25 +250,26 @@ if MAPLE:
                 cols.append(COLORS[color])
             bottom=top
         polygon(batch_id,color,bottom)
-    oval("shore",0,0,5,3.7,.024)
-    oval("shallow",0,0,4.74,3.45,.031)
-    oval("water",0,0,4.30,3.14,.036)
-    for i in range(3):
-        x,z=1.45-i*1.18,.4-i*.32
-        k=1 if i==0 else .65
-        oval("shallow",x,z,.69*k,.37*k,.042)
-        lump("white" if not i else "yellow",x,.20*k,z,.48*k,.29*k,.29*k)
-        lump("head" if not i else "yellow",x+.29*k,.53*k,z,.22*k,.23*k,.21*k)
-        lump("bill",x+.52*k,.50*k,z,.13*k,.064*k,.13*k)
-        for side in [-1,1]: lump("iron",x+.39*k,.60*k,z+side*.184*k,.035*k,.035*k,.035*k)
-    for i in range(9):
-        a=i*2.41
-        x,z=math.cos(a),math.sin(a)
-        disk(batch_id,"leaf",3.3*x,2.35*z,.33,.052,9)
-        if i%2: lump("lily",3.3*x,.12,2.35*z,.16,.13,.14)
-        lump("slab",4.9*x,.07,3.6*z,.41,.24,.33)
-        for j in range(3):
-            lump("reed",4.67*x+.13*j,.21,3.46*z,.066,.32+.08*j,.06)
+    if HOLLOW:
+        oval("shore",0,0,5,3.7,.024)
+        oval("shallow",0,0,4.74,3.45,.031)
+        oval("water",0,0,4.30,3.14,.036)
+        for i in range(3):
+            x,z=1.45-i*1.18,.4-i*.32
+            k=1 if i==0 else .65
+            oval("shallow",x,z,.69*k,.37*k,.042)
+            lump("white" if not i else "yellow",x,.20*k,z,.48*k,.29*k,.29*k)
+            lump("head" if not i else "yellow",x+.29*k,.53*k,z,.22*k,.23*k,.21*k)
+            lump("bill",x+.52*k,.50*k,z,.13*k,.064*k,.13*k)
+            for side in [-1,1]: lump("iron",x+.39*k,.60*k,z+side*.184*k,.035*k,.035*k,.035*k)
+        for i in range(9):
+            a=i*2.41
+            x,z=math.cos(a),math.sin(a)
+            disk(batch_id,"leaf",3.3*x,2.35*z,.33,.052,9)
+            if i%2: lump("lily",3.3*x,.12,2.35*z,.16,.13,.14)
+            lump("slab",4.9*x,.07,3.6*z,.41,.24,.33)
+            for j in range(3):
+                lump("reed",4.67*x+.13*j,.21,3.46*z,.066,.32+.08*j,.06)
 
     # A single canopy batch frames the horizon behind the lots. Keep the
     # approach clear so the sign, parking pads and front doors stay readable.
@@ -273,8 +277,24 @@ if MAPLE:
     COLORS.update(bark=(.25,.115,.056), amber=(.93,.36,.055), honey=(.99,.58,.095),
                   copper=(.72,.17,.045), lime=(.52,.70,.12), moss=(.19,.48,.14))
     rand=random.Random(146)
-    def maple(x,z,h):
+    COLORS.update(ivory=(.95,.89,.72),mark=(.12,.09,.085),wood=(.44,.225,.085),
+                  timber=(.61,.34,.15),violet=(.47,.24,.82),daisy=(1,.94,.75),spruce=(.075,.32,.16))
+    def beam(color,x,y,z,w,h,d):
+        bottom=[(x+i*w/2,y,z+j*d/2) for i,j in ((-1,-1),(-1,1),(1,1),(1,-1))]
+        top=[(a,b+h,c) for a,b,c in bottom]
+        face(batch_id,color,top)
+        for j in range(4):
+            face(batch_id,color,[bottom[j-1],bottom[j],top[j],top[j-1]])
+    def tree(x,z,h):
+        if BIRCH:
+            beam("ivory",x,0,z,.046*h,h*.75,.046*h)
+            for k in range(4):
+                beam("mark",x+(-1)**k*.009*h,h*(.09+k*.114),z,.032*h,.011*h,.048*h)
+            lump(rand.choice(["lime","moss","honey"]),x,.66*h,z,h*.23,h*.33,h*.22)
+            lump("lime",x-.06*h,.85*h,z,h*.16,h*.22,h*.16)
+            return
         tint=rand.choice(["amber","copper","lime","moss"])
+        if FERN: tint=rand.choice(["spruce","moss"])
         light="lime" if tint in ("lime","moss") else "honey"
         lump("bark",x,h*.28,z,h*.052,h*.34,h*.052)
         lump(tint,x,h*.65,z,h*.4,h*.32,h*.37)
@@ -282,21 +302,21 @@ if MAPLE:
         lump(tint,x+.26*h,h*.62,z-.06*h,h*.24,h*.21,h*.25)
     for side in (-1,1):
         for x in range(-42,57,8):
-            if side<0 or abs(x)>3:
-                maple(street_x(x),street_z(x,side*rand.uniform(18,21),True),rand.uniform(6.8,10))
+            if abs(street_x(x)+8)>10:
+                tree(street_x(x),street_z(x,side*rand.uniform(18,21),not FERN),rand.uniform(6.8,10))
         for x in range(-39,52,8):
-            if side<0 and abs(x)<3: continue
-            maple(street_x(x),center+side*rand.uniform(35,39),rand.uniform(7,11))
-        for x in (-31,-21,-17,16,21,33):
-            maple(x-8,center+side*4,rand.uniform(4.1,6.3))
+            if side==-direction and abs(x)<3: continue
+            tree(street_x(x),center+side*rand.uniform(35,39),rand.uniform(7,11))
+        for x in (-31,-21,-13,12,21,33):
+            tree(x-8,center+side*4,rand.uniform(4.1,6.3))
         for x in (-15,3,21,38):
-            if side==1 and x==3: continue
-            maple(street_x(x),street_z(x,side*9.9,True),rand.uniform(4.5,5.7))
-    for z in range(-20,22,8):
-        maple(-80,z,rand.uniform(7,9))
+            if abs(street_x(x)+8)<10: continue
+            tree(street_x(x),street_z(x,side*9.9,not FERN),rand.uniform(4.5,5.7))
+    for z in range(-20,22,8) if BIRCH else ():
+        tree(-80,z,rand.uniform(7,9))
 
 if CEDAR:
-    if MAPLE:
+    if EXTENSION:
         # A straight replacement for Cedar's end cap. Its western edge
         # shares a chord with the first Maple tile.
         bridge=(1,0)
@@ -310,7 +330,7 @@ if CEDAR:
 
     # Approach and common are joined by a two-way road with flared mouths.
     # Work in metres from the centre of the T, positive toward the houses.
-    junction=(4 if MAPLE else 1,0)
+    junction=(4 if EXTENSION else 1,0)
     def pave(color,left,right,start,end,y):
         z0,z1=sorted((direction*start,direction*end))
         face(junction,color,[(x-8,y,z) for x,z in ((left,z0),(left,z1),(right,z1),(right,z0))])
@@ -388,17 +408,61 @@ if CEDAR:
             strip(p,q,8.95,9.05,Y+.003,Y+.003,"yellow")
     # Both ends turn beyond the entire frontage, including the
     # 2.84 m flared driveway lips. Keep the corner curbs continuous.
-    for lo,hi in ((-45,-15),(-1,35)) if MAPLE else ((-45,35),):
+    for lo,hi in ((-45,-15),(-1,35)) if HOLLOW else ((-45,35),):
         box(street,"path",lo,center-.8,hi,center+.8,.034)
     # A sand play area and a shoreline footpath use the street palette.
-    if not MAPLE:
+    if not EXTENSION:
         disk(street,"path",-7.75,center,5.25,.037,32)
-    else:
+    elif HOLLOW:
         for j in range(48):
             def rim(k,r):
                 a=math.tau*k/48
                 return -8+7.9*r*math.cos(a),.041,center+5.15*r*math.sin(a)
             face(street,"path",[rim(j,1),rim(j+1,1),rim(j+1,1.16),rim(j,1.16)])
+
+    # Both greens keep the path clear between the two crosswalks. Only
+    # plant in the common and outside the permanent residential footprints.
+    if FERN or BIRCH:
+        batch_id=street
+        def rail(x,z,n,spacing):
+            for j in range(n+1):
+                beam("wood",x+j*spacing,0,z,.17,1,.17)
+                beam("timber",x+j*spacing,1,z,.18,.07,.18)
+            for y in (.32,.75):
+                beam("timber",x+n*spacing/2,y,z,n*spacing,.14,.11)
+    if FERN:
+        for side in (-1,1):
+            for x in (-20,-4):
+                rail(x,center+side*2,4,2)
+            for x in (-40,-33,-18,-13,-8,-3,2,18,24,30):
+                for j in range(10):
+                    u=x+rand.uniform(-2,2)
+                    v=center+side*rand.uniform(2.3,5.4)
+                    h=rand.uniform(.31,.68)
+                    beam("reed",u,0,v,.055,h,.055)
+                    color=rand.choice(["violet","lily","daisy","yellow"])
+                    disk(street,color,u,v,.17,h,6)
+                    disk(street,"honey",u,v,.075,h+.008,5)
+                    for sign in (-1,1):
+                        face(street,color,[(u-.15,h,v),(u,h-.13,v+.11*sign),(u+.15,h,v)])
+    if BIRCH:
+        # A shallow stream under the plank walk, ending in two reed pools.
+        def course(v,w,y):
+            return (-8+.8*math.sin(v*.85)+w,y,center+v)
+        for width,y,color in ((1.9,.042,"shore"),(1.65,.046,"shallow"),(1.24,.05,"water")):
+            for k in range(-10,10):
+                face(street,color,[course(v,w,y) for v,w in
+                    ((k/2,-width),(k/2,width),(k/2+.5,width),(k/2+.5,-width))])
+            for side in (-1,1):
+                x,_,z=course(side*5,0,y)
+                oval(color,x,z,width+.4,width*.67,y+.001)
+        for side in (-1,1):
+            rail(-11,center+side*1.12,4,1.5)
+            for k in range(16):
+                x,_,z=course(side*rand.uniform(2,5),rand.choice([-1,1])*rand.uniform(1.7,2.1),0)
+                lump("reed" if k%3 else "slab",x,.14,z,.13,rand.uniform(.2,.52),.12)
+        for j in range(18):
+            beam("wood" if j%3==0 else "timber",-11+(j+.5)/3,.04,center,.327,.075,2.32)
 
     # Distant banks cover the horizon through the spaces between homes.
     # Small flowering shrubs frame the two walks, outside driveway flares.
@@ -410,7 +474,7 @@ if CEDAR:
         for j in range(n):
             face((5,0),color,[points[j-1],points[j],rim[j],rim[j-1]])
             face((5,0),color,[rim[j-1],rim[j],(x,y+h,z)])
-    rand=random.Random(351 if MAPLE else 422)
+    rand=random.Random(351 if EXTENSION else 422)
     for sign in (-1,1):
         # Only the outer bank belongs here. An opposite bank can intrude
         # on the adjacent loop when viewed past the seam.
@@ -428,7 +492,7 @@ if CEDAR:
                 mound(u,0,v,.55,height,.44,"fern" if j%2 else "sage")
                 for k in (-1,1):
                     mound(u+.21*k,height*.8,v-.13*sign,.105,.12,.105,
-                          "aster" if MAPLE else "bloom",4)
+                          "aster" if EXTENSION else "bloom",4)
     # Keep the original concrete, brick joints and curb flares. Bake eight
     # pads as a single surface so the mouths follow the new curb exactly.
     pad=HERE.parents[1]/"home/neighborhood/driveway_art/neighborhood-driveway.glb"
@@ -446,7 +510,7 @@ if CEDAR:
                             # Shorten the old lip where it projected into the travel lane.
                             px,pz=x-sign*u,sign*(10.6+v+.72*max(0,-v-5.8))
                             pts.append((px,h+.045,center+sign*12+pz))
-                        face((5,0),mat.name,pts)
+                        face((7,0) if EXTENSION else (5,0),mat.name,pts)
         bpy.data.objects.remove(obj,do_unlink=True)
 
 material=bpy.data.materials.new("Town street palette")
@@ -462,7 +526,7 @@ for (column,row),(verts,faces,colors) in sorted(batches.items()):
     if CEDAR: name = "Approach" if column==0 else "ParkStreet"
     if CEDAR and column==6: name="Turnaround"
     if CEDAR and column==5: name="Frontages"
-    if MAPLE: name = ("MapleEast","CedarLink","DuckPond","Maples","MapleWest","Frontages")[column]
+    if EXTENSION: name = ("MapleEast","CedarLink","DuckPond","Canopy","MapleWest","Frontages","Turnaround","Driveways")[column]
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     mesh.update()
@@ -479,8 +543,8 @@ for (column,row),(verts,faces,colors) in sorted(batches.items()):
     bpy.context.collection.objects.link(obj)
     mesh.materials.append(material)
     count+=sum(len(p.vertices)-2 for p in mesh.polygons)
-assert count<(29000 if MAPLE else 12000), count
-asset = "maple-road-art.glb" if MAPLE else "cedar-road-art.glb" if CEDAR else "town-road-art.glb"
+assert count<(29000 if EXTENSION else 12000), count
+asset = "fern-road-art.glb" if FERN else "birch-road-art.glb" if BIRCH else "maple-road-art.glb" if EXTENSION else "cedar-road-art.glb" if CEDAR else "town-road-art.glb"
 bpy.ops.export_scene.gltf(filepath=str(HERE/asset),export_format="GLB",
                          export_yup=True,export_animations=False)
 if not CEDAR:

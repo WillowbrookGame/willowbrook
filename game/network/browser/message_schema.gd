@@ -12,7 +12,7 @@ const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
 # Maple's western edge is at -348 m. Allow for a vehicle seat or dismount.
-const WEST_STREET_LIMIT := -350.
+const WEST_STREET_LIMIT := -620.
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","rapids","snowbell","neighborhood",SKYHILL.ZONE,"balloon_climb","private"]
 
 
@@ -823,10 +823,14 @@ static func valid(message: Variant) -> bool:
 				if not _rows(wheel.get("slots"),4,func(v): return _whole(v,-1,wheel.self) and (v<=0 or v==wheel.self)) or wheel.slots.size()!=4: return false
 				if wheel.slots.count(wheel.self)>1: return false
 			if m.has("mapleLots") and (not m.has("cedarLots") or not _whole(m.get("housingBlocks"),2,13)): return false
+			if m.has("fourStreets"):
+				if m.fourStreets!=true or not m.has("cedarLots") or not _whole(m.get("housingBlocks"),1,13): return false
+				if m.has("mapleLots")!=(m.housingBlocks>=2) or m.has("fernLots")!=(m.housingBlocks>=3) or m.has("birchLots")!=(m.housingBlocks>=4): return false
+			elif m.has("fernLots") or m.has("birchLots"): return false
 			if m.has("cedarLots"):
 				if m.get("zone") not in ["town","neighborhood"]: return false
-				if m.zone=="neighborhood" and not _whole(m.get("housingBlock"),0,1 if m.has("mapleLots") else 0): return false
-				for key in ["cedarLots","mapleLots"]:
+				if m.zone=="neighborhood" and not _whole(m.get("housingBlock"),0,3 if m.has("fourStreets") else (1 if m.has("mapleLots") else 0)): return false
+				for key in ["cedarLots","mapleLots","fernLots","birchLots"]:
 					if not m.has(key): continue
 					if not _rows(m[key],8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("occupied") is bool and r.get("variant") in ["starter","cottage","family"] and house_paint_id(r.get("paint"))): return false
 					if m[key].size()!=8: return false

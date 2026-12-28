@@ -128,10 +128,32 @@ for(const area of [grove,maple]){
 }
 console.log('PASS winding lanes, unchanged anchors, round trips and steering with both seats in both directions');
 
+// Public ground is independent of address allocation. Keep a fresh store
+// at six Town plots, with the same driver and passenger throughout.
+homes.splice(6);
+for(const p of [driver,passenger])Object.assign(p,{fourStreets:true,readyStreet:3});
+for(let i=0;i<3;i++){
+ const east={...gate,housingBlock:i,fourStreets:true},west={...maple,housingBlock:i+1,fourStreets:true};
+ assert(acrossLane(east,west)&&acrossLane(west,east));
+ assert(!acrossLane(east,{...west,housingBlock:i+2}));
+ Object.assign(body,{housingBlock:i,x:-52,z:0,yaw:Math.PI/2,speed:0,residential:false});
+ for(const p of [driver,passenger])p.housingBlock=i;
+ passenger.readyStreet=i;
+ drive(1,25);
+ assert.equal(body.housingBlock,i);
+ passenger.readyStreet=3;
+ drive(1,30);
+ assert.equal(body.housingBlock,i+1);
+ drive(-1,125);
+ assert.equal(body.housingBlock,i);
+ assert.equal(passenger.vehicleSeat.seat,'passenger');
+}
+console.log('PASS three public seams, passenger readiness, seat continuity and adjacent visibility');
+
 // Drive past the point where the approach changes to local lot coordinates.
 // Reusing a door's coordinates on the through road must never allow entry.
-for(const area of [grove,maple]){
- const block=area.housingBlock,sign=block===0?-1:1;
+for(let block=0;block<4;block++){
+ const area={...maple,fourStreets:true,housingBlock:block},sign=block%2?1:-1;
  const loop={...area,residential:true},street={...area,residential:false};
  const address={zone:'neighborhood',block};
  assert(!atHomeZone(street,address)&&atHomeZone(loop,address)&&atHomeZone(area,address));
@@ -173,4 +195,9 @@ for(const area of [grove,maple]){
   assert(direction===1?sign*streetZ(body,body.x,body.z)>45:sign*body.z<2);
  }
 }
-console.log('PASS both residential junctions with both seats, corners, all driveways and address separation');
+assert.equal(homes.length,6);
+for(const pad of [neighborhoodDriveway(0,1),neighborhoodDriveway(6,3)]){
+ assert(!loopGround(pad.x,pad.z,false));
+ assert(loopGround(pad.x,pad.z,true));
+}
+console.log('PASS four residential junctions with both seats, corners, all driveways and address separation');

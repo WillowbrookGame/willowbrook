@@ -38,7 +38,7 @@ import {resolve,join,extname,sep} from 'node:path';
 import {open,realpath,stat,readFile} from 'node:fs/promises';
 import {createReadStream,readFileSync} from 'node:fs';
 import {createHoopsScores} from './hoops_scores_preview.mjs';
-import {connected,acrossLane,worldPoint,cedarLots} from './cedar_lane.mjs';
+import {connected,acrossLane,worldPoint,cedarLots,publicBlock,readyIndex} from './cedar_lane.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
 import {createPreviewFlightGear} from './flight_gear_preview.mjs';
 import {createPreviewVehicles} from './vehicle_purchase_preview.mjs';
@@ -117,8 +117,9 @@ const elevatedPresenceMaxY=88;
 function cleanPose(m,homes=null){
  if(m.zone==='neighborhood'){
   const block=m.housingBlock;
-  if(!isOpenNeighborhood(homes,block))return null;
-  if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>(m.cedarLane===true&&(block===0||block===1&&m.mapleLane===true)?66:44)||Math.abs(m.z)>30||m.y<-.8||m.y>12||Math.abs(m.yaw)>Math.PI*2)return null;
+  const publicStreet=homes&&m.cedarLane===true&&m.mapleLane===true&&m.fourStreets===true&&publicBlock(block);
+  if(!publicStreet&&!isOpenNeighborhood(homes,block))return null;
+  if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>(publicStreet||m.cedarLane===true&&(block===0||block===1&&m.mapleLane===true)?66:44)||Math.abs(m.z)>30||m.y<-.8||m.y>12||Math.abs(m.yaw)>Math.PI*2)return null;
   return {zone:'neighborhood',housingBlock:block,x:m.x,y:m.y,z:m.z,yaw:m.yaw,grounded:m.grounded===true,moving:m.moving===true,rest:'',glide:null,skate:null};
  }
  if(typeof m.zone!=='string'||!publicZones.has(m.zone)&&m.zone!=='private')return null;
@@ -405,6 +406,9 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
    send(q.ws,{type:'world',zone:q.zone,...(lane?{cedarLots:cedarLots(accounts.state.homes)}:{}),
+    ...(lane&&q.fourStreets?{fourStreets:true,
+     ...(isOpenNeighborhood(accounts.state.homes,2)?{fernLots:cedarLots(accounts.state.homes,2)}:{}),
+     ...(isOpenNeighborhood(accounts.state.homes,3)?{birchLots:cedarLots(accounts.state.homes,3)}:{})}:{}),
     ...(lane&&q.mapleLane&&isOpenNeighborhood(accounts.state.homes,1)?{mapleLots:cedarLots(accounts.state.homes,1)}:{}),...(q.zone==='reef'?{reefRace:reefRace.view(q,now),reefCargo:reefCargo.view(q),reefEvent:reefEvents.view(),reefElapsedMs:Math.max(0,now-reefStarted),reefMeters:Math.floor(q.diveTrip?.meters??0)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
   }
  }
@@ -929,6 +933,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     // Occupied seats cannot move themselves, but can acknowledge streamed ground.
     if(p.vehicleSeat){
      if(p.mapleLane)p.mapleReady=m.mapleReady===true;
+     if(p.fourStreets)p.readyStreet=readyIndex(m);
      return;
     }
     if(now-p.updated<30&&p.zone===m.zone)return;
@@ -937,9 +942,10 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     pose.cedarLane=enableNeighborhoods&&m.cedarLane===true;
     pose.mapleLane=pose.cedarLane&&m.mapleLane===true;
     pose.mapleReady=pose.mapleLane&&m.mapleReady===true;
+    pose.fourStreets=pose.mapleLane&&m.fourStreets===true;
+    pose.readyStreet=pose.fourStreets?readyIndex(m):0;
     // Clear on every transition. Standalone streets retain their original frame.
-    pose.residential=pose.zone==='neighborhood'&&pose.cedarLane&&(pose.housingBlock===0||
-     (pose.housingBlock===1&&pose.mapleLane))?m.residential===true:undefined;
+    pose.residential=pose.zone==='neighborhood'&&connected(pose)?m.residential===true:undefined;
     pose.riverValley=pose.zone==='woods'&&m.riverValley===true;
     pose.seaScooter=pose.zone==='reef'&&['ride','boost'].includes(m.seaScooter)?m.seaScooter:null;
     if(accounts&&pose.zone==='reef'&&m.seaScooter==='echo'&&canyonPrizes(p.profile))pose.seaScooter='echo';
