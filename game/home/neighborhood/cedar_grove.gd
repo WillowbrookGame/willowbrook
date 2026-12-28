@@ -4,6 +4,9 @@ const ORIGIN := Vector3(-120,0,-12)
 const EDGE := -79.2
 const MAPLE_OFFSET := Vector3(-82,0,0)
 const BEND := EDGE - 82.
+const LOOP := 58.
+const SPLIT := 26.
+const PLAY := "res://game/activities/playground_art/"
 const MAPLE_ART := "res://game/town_assets/town-road-art/maple-road-art.glb"
 var maple_enabled := "--maple-hollow" in OS.get_cmdline_user_args()
 var maple
@@ -32,6 +35,7 @@ const CEDAR_ROADS := preload("res://game/town_assets/town-road-art/cedar-road-ar
 const LOT_FACADE := preload("res://game/home/neighborhood/lot_facade.gd")
 # Single-threaded Web builds load dependent GLBs synchronously. Hold them
 # until the street has its own references, one import per approach frame.
+const PARK_PARTS := [PLAY+"willow-slide.glb",PLAY+"willow-swing-frame.glb",PLAY+"willow-swing-seat.glb"]
 const PARTS := [
 	"res://game/trees/ridge-cedar.glb",
 	"res://game/town_assets/tiny-homely/mailbox.gltf",
@@ -74,12 +78,24 @@ func all_connected() -> bool:
 
 func street_position(world: Vector3) -> Vector3:
 	var pos := to_local(world) - (MAPLE_OFFSET if current==1 else Vector3.ZERO)
-	pos.z = address_z(pos.x, pos.z, current==1)
+	if on_loop(world):
+		var depth := pos.z - (LOOP if current==1 else -LOOP)
+		pos.z = depth - clampf(depth*2./3.,-12.,12.)
+	else:
+		pos.z = address_z(pos.x,pos.z,current==1)
 	return pos
 
 
+func on_loop(world: Vector3) -> bool:
+	return (world.z-ORIGIN.z)*(1 if current==1 else -1)>=SPLIT
+
+
+func _center() -> float:
+	return LOOP if offset else -LOOP
+
+
 # Survey used by build_town_road_art.py and cedar_lane.mjs. The gate and
-# turnaround stay fixed. Stretch the inner verge into a little public park.
+# turnaround stay fixed. Both residential streets branch from the outer ring.
 static func sweep(x: float) -> float:
 	return 11.4*smoothstep(0.,1.,1.-absf(x-4.8)/31.8)
 
@@ -133,7 +149,7 @@ func _markers() -> void:
 
 func _extension(at: Vector3) -> void:
 	if not maple: return
-	if at.x > -87.:
+	if at.x > -87. and not on_loop(at):
 		if maple.block or not maple.imports.is_empty():
 			maple._release()
 			last_visible = -1
@@ -159,9 +175,10 @@ func publish(next: Array) -> void:
 		var hills: Node = town.get_node("TownLayout/TownScenery/Hills")
 		hills.get_node("Skyline06").position.x = -204.
 		hills.get_node("Skyline07").position.x = -195.
+		hills.get_node("Skyline08").position.z = -144.
 		for trees in town.get_node("BalloonFestival").west_backdrops: trees.position.x = -167.
 	known = true
-	if not offset: lane.get_node("Board/Name").text = "CEDAR GROVE"
+	if not offset: lane.get_node("Board/Name").text = "NEIGHBORHOODS"
 	rows = next.duplicate(true)
 	for slot in lots:
 		var lot: Node3D = lots[slot]
@@ -185,6 +202,8 @@ func _process(_delta: float) -> void:
 		var hills: Node = town.get_node("TownLayout/TownScenery/Hills")
 		hills.get_node("Skyline06").position.x = -124.
 		hills.get_node("Skyline07").position.x = -115.
+		hills.get_node("Skyline08").position.z = -84.
+		lane.get_node("Board/Name").text = "NEIGHBORHOOD"
 		for trees in town.get_node("BalloonFestival").west_backdrops: trees.position.x = -87.
 		_roads(false)
 		if maple:
@@ -192,7 +211,7 @@ func _process(_delta: float) -> void:
 			maple = null
 		known = false
 		return
-	if at.x> -23 or absf(at.z+12)>51:
+	if at.x> -23 or (not inside() and absf(at.z+12)>51):
 		if block or not imports.is_empty(): _release()
 		return
 	if block or (at.x < -34 and absf(at.z+12)<33): _stream()
@@ -200,7 +219,7 @@ func _process(_delta: float) -> void:
 	_extension(at)
 	if maple_ready():
 		# Keep both sides near the bend. Distant lots do not submit meshes.
-		var section := 0 if at.x> -105. else (2 if at.x< -215. else 1)
+		var section := 0 if at.x> -105. or at.z< -40. else (2 if at.x< -215. or at.z>16. else 1)
 		if section!=last_visible:
 			block.get_node("Lots").visible = section!=2
 			maple.block.get_node("Lots").visible = section!=0
@@ -230,8 +249,10 @@ func _process(_delta: float) -> void:
 
 func _stream() -> void:
 	if not block:
-		if imports.size()<PARTS.size():
-			imports.append(load(PARTS[imports.size()]))
+		if not offset and imports.size()<PARK_PARTS.size():
+			imports.append(load(PARK_PARTS[imports.size()]))
+		elif imports.size()<PARTS.size()+(0 if offset else PARK_PARTS.size()):
+			imports.append(load(PARTS[imports.size()-(0 if offset else PARK_PARTS.size())]))
 		elif offset and imports.size()==PARTS.size():
 			imports.append(load(MAPLE_ART))
 		else:
@@ -270,13 +291,22 @@ func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
 		else:
 			next.x = maxf(next.x,ORIGIN.x-42.)
 		var x := next.x-ORIGIN.x-(MAPLE_OFFSET.x if current==1 else 0.)
-		next.z = ORIGIN.z + clampf(next.z-ORIGIN.z,street_z(x,-28.,current==1),street_z(x,28.,current==1))
+		var depth := (next.z-ORIGIN.z)*(1 if current==1 else -1)
+		# Each street opens only at its sign. Guide walkers back toward
+		# the spur at the belt of trees instead of through rear gardens.
+		if x> -29. and depth>13. and depth<SPLIT:
+			var before := (previous.z-ORIGIN.z)*(1 if current==1 else -1)
+			if before<=13.: depth=13.
+			elif before>=SPLIT: depth=SPLIT
+			else: next.x=minf(next.x,ORIGIN.x+(MAPLE_OFFSET.x if current==1 else 0.)-29.)
+		depth = clampf(depth,-28.-sweep(x),LOOP+40.)
+		next.z = ORIGIN.z + depth*(1 if current==1 else -1)
 		if absf(next.z+12)>5.4: next.x = minf(next.x,EDGE-.01)
-	next.z = clampf(next.z,-bounds.y,bounds.y)
+	if next.x>=EDGE: next.z = clampf(next.z,-bounds.y,bounds.y)
 	return next
 
 func _build() -> void:
-	var scene := imports[PARTS.size()-1] as PackedScene
+	var scene := imports[-2 if offset else -1] as PackedScene
 	block = scene.instantiate()
 	if offset:
 		block.hide()
@@ -287,7 +317,7 @@ func _build() -> void:
 		bend.hide()
 		var pond := roads.get_node("DuckPond") as Node3D
 		pond.position = POND
-		pond.scale = Vector3(.64,1,.64)
+		pond.scale = Vector3(1.45,1,1.18)
 		roads.hide()
 		add_child(roads)
 	else:
@@ -298,7 +328,8 @@ func _build() -> void:
 	roads.get_node("Frontages").hide()
 	var floor_shape := block.get_node("Ground/Collision") as CollisionShape3D
 	var ground := floor_shape.shape.duplicate() as BoxShape3D
-	ground.size.z = 84.
+	ground.size.z = 148.
+	floor_shape.position.z = signf(_center())*31.
 	floor_shape.shape = ground
 	dressing = 0
 	var street := block.get_node("Lots")
@@ -315,7 +346,8 @@ func _build() -> void:
 	block.add_child(yards)
 	# Keep the horizon behind the playable ground, including views from the car.
 	var lawn := block.get_node("Ground/Grass") as MeshInstance3D
-	lawn.scale = Vector3(1.44,1,1.55)
+	lawn.scale = Vector3(1.44,1,2.85)
+	lawn.position.z = floor_shape.position.z
 	lawn.position.x = -19.
 	if offset:
 		# Meet the Cedar lawn without coplanar grass. The ground bodies
@@ -331,21 +363,14 @@ func _lawn(extended: bool) -> void:
 
 func _install(slot: int, lot: Node3D) -> void:
 	block.get_node("Lots").add_child(lot)
-	# Replacements already inherit a bent transform. Derive depth from the
-	# immutable slot again so upgrades never move a house twice.
+	# Derive every placement from its address, even for replacement models.
 	var side := -1. if slot<4 else 1.
-	var x := lot.position.x
-	lot.position.z = street_z(x,side*16.,offset!=0)
-	# Keep the parking markers at their actual positions for local queries.
+	lot.position.z = _center()+side*28.
 	var pad := block.get_node("Driveways").get_child(slot) as Node3D
-	pad.position.z = street_z(pad.position.x,side*10.6,offset!=0)
+	pad.position.z = _center()+side*22.6
 	var path := lot.get_node("FrontPath") as MeshInstance3D
-	var reach := absf(lot.position.z-street_z(x,side*6.,offset!=0))+.55
-	path.scale.z = (reach-3.6)/5.6
-	path.position.z = (reach+3.6)*.5
-	for part in ["Mailbox","MailboxArt"]:
-		var box := lot.get_node(part) as Node3D
-		box.position.z = absf(lot.position.z-street_z(x-side*2.2,side*8.6,offset!=0))
+	path.scale.z = 7.6/5.6
+	path.position.z = 7.4
 	lots[slot] = lot
 	var row: Dictionary = rows[slot]
 	LOT_FACADE.apply(lot,row.variant,row.paint)
@@ -420,67 +445,104 @@ func target() -> Dictionary:
 
 func _plant() -> void:
 	var pine := load("res://game/trees/ridge-cedar.glb") as PackedScene
-	for i in 26:
-		var tree := pine.instantiate() as Node3D
-		block.add_child(tree)
-		var x := -40+i%13*6.6
-		tree.position = Vector3(x,0,street_z(x,(-1 if i<13 else 1)*(25+i%3),false))
-		tree.scale *= 8.25+1.27*(i%4)
-	for i in (0 if maple_enabled else 7):
-		var tree := pine.instantiate() as Node3D
-		block.add_child(tree)
-		tree.position = Vector3(-42+i%2*2,0,(-1 if i%2 else 1)*(10+i*2))
-		tree.scale *= 7.6+1.45*(i%3)
-
 	for side in [-1,1]:
-		for x in [-18,0,18,37]:
+		for x in [-25,-18,-12,-5,4,11,18,24,32,38]:
 			var tree := pine.instantiate() as Node3D
 			block.add_child(tree)
-			tree.position = Vector3(x,0,street_z(x,side*(16 if x!=37 else 8),false))
-			tree.scale *= 5.8+.43*side
+			tree.position = Vector3(x,0,street_z(x,side*(17.+cos(x)*2.),false))
+			tree.scale *= 7.+2.*sin(x)
+		for x in [-35,-25,-18,-10,-2,7,17,26,36]:
+			if side==1 and x< -30: continue
+			var pine_tree := pine.instantiate() as Node3D
+			block.add_child(pine_tree)
+			pine_tree.position = Vector3(x,0,_center()+side*(37+sin(x)))
+			pine_tree.scale *= 9.+cos(x)*2.
+		for x in [-22,-16,15,21]:
+			var shade := pine.instantiate() as Node3D
+			block.add_child(shade)
+			shade.position = Vector3(x,0,_center()+side*3.5)
+			shade.scale *= 6.+cos(x)
+	_gate()
 
 
-const POND := Vector3(4.2,0,-2.55)
+const POND := Vector3(0,0,LOOP)
 
 func _maples() -> void:
 	var shore := StaticBody3D.new()
 	var bank := CollisionShape3D.new()
-	var shape := CylinderShape3D.new()
-	shape.radius = 2.28
-	shape.height = 1.8
+	var shape := ConvexPolygonShape3D.new()
+	var rim := PackedVector3Array()
+	for i in 20:
+		var a := TAU*i/20.
+		for y in [0.,1.6]: rim.append(Vector3(6.85*cos(a),y,4.1*sin(a)))
+	shape.points = rim
 	bank.shape = shape
 	shore.add_child(bank)
 	shore.position = POND
 	block.add_child(shore)
+	_gate()
+
+
+func _gate() -> void:
 	var sign := lane.duplicate() as Node3D
-	sign.name = "MapleArch"
+	sign.name = "LoopArch"
 	for part in ["Junction","RoadOut","RoadBeyond","RoadIntoHills"]:
 		sign.get_node(part).free()
-	sign.position = Vector3(37,0,0)
-	sign.get_node("Board/Name").text = "MAPLE HOLLOW"
-	sign.get_node("Board/Name").double_sided = true
+	sign.rotation.y = PI if offset else 0.
+	sign.position = Vector3(-36,0,signf(_center())*14)
+	sign.get_node("LeftPost").position.x = -4.1
+	sign.get_node("RightPost").position.x = 4.1
+	sign.get_node("Board").scale.x = 1.23
+	sign.get_node("Board/Name").text = "MAPLE HOLLOW" if offset else "CEDAR GROVE"
+	var back := sign.get_node("Board/Name").duplicate() as Label3D
+	back.rotation.y = PI
+	back.position.z *= -1.
+	sign.get_node("Board").add_child(back)
 	sign.show()
 	block.add_child(sign)
+	var pointer := Label3D.new()
+	pointer.text = "← Maple Hollow" if offset else "Cedar Grove →"
+	pointer.position = Vector3(-30,2.25,signf(_center())*9.4)
+	pointer.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	pointer.outline_size = 10
+	pointer.modulate = Color("fff1c1")
+	pointer.font_size = 43
+	pointer.pixel_size = .007
+	pointer.visibility_range_end = 40.
+	block.add_child(pointer)
+	for end in [-1,1]:
+		var bench := block.get_node("TurnaroundPark/GreenBench1").duplicate() as Node3D
+		bench.position = Vector3(end*23.,.04,_center())
+		bench.rotation.y = end*PI/2
+		block.add_child(bench)
 
 
 func _play_green() -> void:
-	# Small chalk hopscotch court inside the sweeping bend, away from driveways.
+	# The equipment is scenery. The interactive rides stay at Town's park.
+	var slide := (imports[0] as PackedScene).instantiate() as Node3D
+	block.add_child(slide)
+	slide.position = Vector3(-2,.07,_center()-1.)
+	slide.scale *= .85
+	var swing := (imports[1] as PackedScene).instantiate() as Node3D
+	block.add_child(swing)
+	swing.position = Vector3(2,.07,_center())
+	var seat := (imports[2] as PackedScene).instantiate() as Node3D
+	swing.add_child(seat)
+	seat.position.y = 3.47
+	_obstacle(slide,Vector3(0,.9,1.2),Vector3(1.6,1.8,5.3))
+	_obstacle(swing,Vector3(0,.65,0),Vector3(3.8,1.3,1.3))
 	var green := Node3D.new()
 	green.name = "Hopscotch"
 	block.add_child(green)
-	green.position = Vector3(1.44,.01,2.55)
+	green.position = Vector3(-12,.04,_center()+2.8)
 	green.rotation.y = -PI/2
-	var tree := (load("res://game/trees/ridge-cedar.glb") as PackedScene).instantiate() as Node3D
-	block.add_child(tree)
-	tree.position = Vector3(1.65,0,4.35)
-	tree.scale *= 6.2
 	var palette := ["f9bd57","6ecac2","f68472","85a4e6"]
 	var n := 0
 	for row in 7:
-		for offset in ([-.45,.45] if row%2 else [0.]):
+		for column in ([-.45,.45] if row%2 else [0.]):
 			var step := Node3D.new()
 			green.add_child(step)
-			step.position = Vector3(offset,0,-.92*row)
+			step.position = Vector3(column,0,-.92*row)
 			home.door._block(step,Vector3.ZERO,Vector3(.86,.022,.86),Color(palette[n%4]))
 			n += 1
 			var number := Label3D.new()
@@ -491,3 +553,13 @@ func _play_green() -> void:
 			number.pixel_size = .009
 			number.visibility_range_end = 15.
 			step.add_child(number)
+
+func _obstacle(asset: Node3D, at: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	var solid := CollisionShape3D.new()
+	solid.shape = box
+	body.add_child(solid)
+	body.position = at
+	asset.add_child(body)

@@ -48,7 +48,7 @@ def street_z(x,z,maple):
     return z+side*11.4*t*t*(3-2*t)*weight
 
 def polygon(batch,color,points):
-    if CEDAR and batch[0] in (0,1,4,5):
+    if CEDAR and batch[0] in (0,1,4):
         # Bend the long strips at sub-metre intervals. Do not connect
         # the corners of a 12 m tile with one straight asphalt chord.
         maple = MAPLE and batch[0]!=1
@@ -109,6 +109,11 @@ def turnaround(batch, through):
             continue
         p,q = section(i),section(i+1)
         polygon(batch,"asphalt",[(ROUND_X,Y,0),p(RADIUS,Y),q(RADIUS,Y)])
+        # Break the curb at the residential junction. CedarBend is the
+        # replacement Cedar ring in the Maple file, so it still exits north.
+        outer=p(RADIUS,Y)
+        if -40.6<outer[0]<-31.4 and outer[2]*(1 if MAPLE and batch[0]==4 else -1)>0:
+            continue
         for color,r0,h0,r1,h1 in (
             ("gutter",8.04,Y+.001,8.4,Y+.001),
             ("curb",8.4,Y+.001,8.56,TOP),
@@ -227,6 +232,9 @@ for (ix,iz), label in sorted(tiles.items()):
 
 # The pond is a single opaque batch beside Maple's green. The water,
 # lily pads, stones and duck family need only the existing street shader.
+if CEDAR:
+    direction=1 if MAPLE else -1
+    center=58*direction
 if MAPLE:
     batch_id=(2,0)
     COLORS.update(water=(.044,.39,.50), shallow=(.10,.58,.60), shore=(.66,.49,.25),
@@ -285,7 +293,13 @@ if MAPLE:
         lump(tint,x+.26*h,h*.62,z-.06*h,h*.24,h*.21,h*.25)
     for side in (-1,1):
         for x in range(-42,40,8):
-            maple(x,street_z(x,side*rand.uniform(25,29),True),rand.uniform(6.8,10))
+            if x>-30 or side<0:
+                maple(x,street_z(x,side*rand.uniform(18,21),True),rand.uniform(6.8,10))
+        for x in range(-39,41,8):
+            if side<0 and x< -30: continue
+            maple(x,center+side*rand.uniform(35,39),rand.uniform(7,11))
+        for x in (-21,-17,16,21):
+            maple(x,center+side*4,rand.uniform(4.1,6.3))
         for x in (-15,3,21,38):
             if side==1 and x==3: continue
             maple(x,street_z(x,side*9.9,True),rand.uniform(4.5,5.7))
@@ -297,18 +311,72 @@ if CEDAR:
         # Cedar's western ring opens without replacing the curved street.
         turnaround((1,0),True)
 
-    # One extra promenade along the inside of each bend. The staggered
-    # green and pond are walkable from the marked crossing at lot 3.
-    side = 1 if MAPLE else -1
-    COLORS.update(path=(.63,.52,.35), border=(.45,.34,.20))
-    def walk(x,edge):
-        t = min(1,(x+15)/8,(24-x)/8)
-        z = side*(5.4+2.9*t)
-        return (x,.047,street_z(x,z,MAPLE)+edge)
-    for j in range(78):
-        x=-15+j*.5
-        for lo,hi,color in [(-.74,-.6,"border"),(-.6,.6,"path"),(.6,.74,"border")]:
-            face((5,0),color,[walk(x,lo),walk(x,hi),walk(x+.5,hi),walk(x+.5,lo)])
+    # The side street is a rounded rectangle around a public common.
+    # The western arm continues out to the roundabout. Match loopGround.
+    street=(5,0)
+    COLORS.update(path=(.63,.52,.35), border=(.45,.34,.20),grass=(.34,.56,.23))
+    points=[]
+    for j,(x,z) in enumerate(((25,3),(-27,3),(-27,-3),(25,-3))):
+        for k in range(17):
+            a=(j+k/16)*math.pi/2
+            points.append((x,z,math.cos(a),math.sin(a)))
+    def ring(v,r,y):
+        x,z,u,w=v
+        return x+r*u,y,center+z+r*w
+    def strip(p,q,lo,hi,y,h,color):
+        face(street,color,[ring(p,lo,y),ring(q,lo,y),ring(q,hi,h),ring(p,hi,h)])
+    for j,p in enumerate(points):
+        q=points[(j+1)%len(points)]
+        a,b=ring(p,9,Y),ring(q,9,Y)
+        west=a[0]<-31 and b[0]<-31 and (a[2]+b[2]-2*center)*direction<0
+        strip(p,q,5,13,Y,Y,"asphalt")
+        strip(p,q,5,5.3,Y+.001,Y+.001,"gutter")
+        strip(p,q,4.8,5,TOP,Y+.001,"curb")
+        strip(p,q,3.6,4.8,TOP,TOP,"slab")
+        if not west and not (a[0]>27 and b[0]>27 and abs(a[2]-center)>3):
+            strip(p,q,12.7,13,Y+.001,Y+.001,"gutter")
+            strip(p,q,13,13.2,Y+.001,TOP,"curb")
+            strip(p,q,13.2,14.4,TOP,TOP,"slab")
+        if abs(a[0]-b[0])>40:
+            sign=1 if a[2]>center else -1
+            for x in range(-25,26,3):
+                if abs(abs(x)-9)>1:
+                    box(street,"yellow",x-.56,a[2]-.045,x+.56,a[2]+.045,Y+.004)
+            for x in (-9,9):
+                for k in range(10):
+                    t=a[2]+(k-4.5)*.75
+                    box(street,"paint",x-.42,t-.2,x+.42,t+.2,Y+.004)
+                t=center+sign*6.7
+                box(street,"path",x-.83,min(t,center),x+.83,max(t,center),.038)
+        elif j%4==1 and not west:
+            strip(p,q,8.95,9.05,Y+.003,Y+.003,"yellow")
+    # The spur meets the loop at a T. The solid ground beneath is shared.
+    def spur(color,x1,x2,a,b,y):
+        z0,z1=sorted((direction*a,direction*b))
+        box(street,color,x1,z0,x2,z1,y)
+    spur("asphalt",-40,-32,4.3,53,Y+.003)
+    for x in (-40,-32):
+        side=1 if x==-32 else -1
+        u,v=sorted((x,x+1.35*side))
+        spur("slab",u,v,9,48,TOP)
+        spur("gutter",x-.12,x+.12,9,48,Y+.005)
+    for k in range(11,48,3):
+        spur("yellow",-36.045,-35.955,k,k+1.1,Y+.006)
+    # Link the two end driveways to the eastern arm around the corner.
+    for sign in (-1,1):
+        z0,z1=sorted((center+sign*3,center+sign*17))
+        box(street,"asphalt",31,z0,36.8,z1,Y+.006)
+    for lo,hi in ((-22,-7),(7,20)) if MAPLE else ((-22,20),):
+        box(street,"path",lo,center-.8,hi,center+.8,.034)
+    # A sand play area and a shoreline footpath use the street palette.
+    if not MAPLE:
+        disk(street,"path",.25,center,5.25,.037,32)
+    else:
+        for j in range(48):
+            def rim(k,r):
+                a=math.tau*k/48
+                return 7.9*r*math.cos(a),.041,center+5.15*r*math.sin(a)
+            face(street,"path",[rim(j,1),rim(j+1,1),rim(j+1,1.16),rim(j,1.16)])
 
     # Distant banks cover the horizon through the spaces between homes.
     # Small flowering shrubs frame the two walks, outside driveway flares.
@@ -324,11 +392,11 @@ if CEDAR:
     for sign in (-1,1):
         for j in range(6):
             x=-39+j*14+rand.uniform(-3,3)
-            mound(x,-1,sign*(49+j%2*6),18,rand.uniform(6,13),9,
+            mound(x,-1,sign*((112 if sign==direction else 49)+j%2*6),18,rand.uniform(6,13),9,
                   "bank" if j%2==0 else "far_bank",9)
         for x in (-13.5,4,21.4):
             # Keep the front of the green open to the street.
-            z=street_z(x,sign*(10.2 if sign==side else 7.9),MAPLE)
+            z=center+sign*4.6 if x!=4 else street_z(x,sign*8.5,MAPLE)
             for j in range(4):
                 u=x-.9+j*.57
                 v=z+rand.uniform(-.2,.2)
@@ -353,7 +421,7 @@ if CEDAR:
                         for u,v,h in original:
                             # Shorten the old lip where it projected into the travel lane.
                             px,pz=x-sign*u,sign*(10.6+v+.72*max(0,-v-5.8))
-                            pts.append((px,h+.045,street_z(px,pz,MAPLE)))
+                            pts.append((px,h+.045,center+sign*12+pz))
                         face((5,0),mat.name,pts)
         bpy.data.objects.remove(obj,do_unlink=True)
 
@@ -387,7 +455,7 @@ for (column,row),(verts,faces,colors) in sorted(batches.items()):
     bpy.context.collection.objects.link(obj)
     mesh.materials.append(material)
     count+=sum(len(p.vertices)-2 for p in mesh.polygons)
-assert count<(22000 if MAPLE else 12000), count
+assert count<(29000 if MAPLE else 12000), count
 asset = "maple-road-art.glb" if MAPLE else "cedar-road-art.glb" if CEDAR else "town-road-art.glb"
 bpy.ops.export_scene.gltf(filepath=str(HERE/asset),export_format="GLB",
                          export_yup=True,export_animations=False)

@@ -182,6 +182,7 @@ func _send_pose() -> void:
 			var local: Vector3 = _bound.cedar.street_position(pos)
 			packet.x = local.x
 			packet.z = local.z
+			packet.residential = _bound.cedar.on_loop(pos)
 	if public_zone and zone=="neighborhood":
 		if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id"): return
 		packet.housingBlock = _bound.neighborhood_block_id()

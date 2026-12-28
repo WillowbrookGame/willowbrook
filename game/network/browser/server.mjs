@@ -937,6 +937,9 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     pose.cedarLane=enableNeighborhoods&&m.cedarLane===true;
     pose.mapleLane=pose.cedarLane&&m.mapleLane===true;
     pose.mapleReady=pose.mapleLane&&m.mapleReady===true;
+    // Clear on every transition. Standalone streets retain their original frame.
+    pose.residential=pose.zone==='neighborhood'&&pose.cedarLane&&(pose.housingBlock===0||
+     (pose.housingBlock===1&&pose.mapleLane))?m.residential===true:undefined;
     pose.riverValley=pose.zone==='woods'&&m.riverValley===true;
     pose.seaScooter=pose.zone==='reef'&&['ride','boost'].includes(m.seaScooter)?m.seaScooter:null;
     if(accounts&&pose.zone==='reef'&&m.seaScooter==='echo'&&canyonPrizes(p.profile))pose.seaScooter='echo';

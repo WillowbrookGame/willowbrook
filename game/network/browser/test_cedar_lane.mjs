@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {acrossLane,cedarLots,worldPoint,streetZ,addressZ} from './cedar_lane.mjs';
-import {createVehicleWorld} from './vehicle_world_preview.mjs';
+import {atHomeZone} from './housing_addresses.mjs';
+import {createVehicleWorld,loopGround,neighborhoodDriveway} from './vehicle_world_preview.mjs';
 
 const profiles={driver:{id:1,username:'driver',ownedCar:{tier:0,x:-72,z:-12,yaw:-Math.PI/2}},
  passenger:{id:2,username:'passenger'}};
@@ -115,3 +116,47 @@ for(const area of [grove,maple]){
  }
 }
 console.log('PASS winding lanes, unchanged anchors, round trips and steering with both seats in both directions');
+
+// Drive past the point where the approach changes to local lot coordinates.
+// Reusing a door's coordinates on the through road must never allow entry.
+for(const area of [grove,maple]){
+ const block=area.housingBlock,sign=block===0?-1:1;
+ const loop={...area,residential:true},street={...area,residential:false};
+ const address={zone:'neighborhood',block};
+ assert(!atHomeZone(street,address)&&atHomeZone(loop,address)&&atHomeZone(area,address));
+ for(let i=0;i<8;i++){
+  const pad=neighborhoodDriveway(i,block);
+  for(let d=12;d<=22.61;d+=.1){
+   const z=sign*58+Math.sign(pad.z)*d;
+   const local=addressZ(loop,pad.x,z);
+   assert(Math.abs(streetZ(loop,pad.x,local)-z)<1e-8);
+   assert(loopGround(pad.x,local));
+  }
+ }
+ for(let i=0;i<360;i++){
+  const angle=i*Math.PI/180,dx=Math.cos(angle),dz=Math.sin(angle);
+  const x=(dx<0?-27:25)+9*dx,z=sign*58+(dz<0?-3:3)+9*dz;
+  assert(loopGround(x,addressZ(loop,x,z)));
+ }
+ assert(!loopGround(0,0));
+ Object.assign(body,{housingBlock:block,x:-36,z:sign*6,speed:0,yaw:sign===1?Math.PI:0,residential:false});
+ for(const p of [driver,passenger])p.housingBlock=block;
+ for(const direction of [1,-1]){
+  for(let step=0;step<360;step++){
+   const before=worldPoint(body,body);
+   world.input(driver,{throttle:direction,steer:0},now+=50);
+   world.tick(now,.05);
+   const after=worldPoint(body,body);
+   assert(Math.hypot(after.x-before.x,after.z-before.z)<.51);
+   for(const p of [driver,passenger]){
+    assert.equal(p.residential,body.residential);
+    const seat=worldPoint(p,p);
+    assert(Math.abs(Math.hypot(seat.x-after.x,seat.z-after.z)-.5)<1e-6);
+   }
+   if(direction===1?sign*(after.z+12)>50:sign*(after.z+12)<7)break;
+  }
+  assert.equal(body.residential,direction===1);
+  assert(direction===1?sign*streetZ(body,body.x,body.z)>50:sign*body.z<7);
+ }
+}
+console.log('PASS both residential junctions with both seats, corners, all driveways and address separation');
