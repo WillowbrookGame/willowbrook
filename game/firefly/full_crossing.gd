@@ -230,6 +230,7 @@ func _cross(entering: bool) -> void:
 	super._cross(entering)
 	if _town.backpack:
 		_town.backpack.launcher.visible=not entering and _town.backpack._available()
+	_town._touches.zone_hud = world.stream_hud if entering else null
 	world.stream_hud.visible = entering
 	world.stream_hud.process_mode = Node.PROCESS_MODE_INHERIT if entering else Node.PROCESS_MODE_DISABLED
 	if entering:

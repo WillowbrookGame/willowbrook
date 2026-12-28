@@ -31,6 +31,40 @@ func walk(action: String, n: int) -> void:
 	await frames(2)
 
 
+func tap(button: Button, cancel := false) -> void:
+	check(button.is_visible_in_tree() and not button.disabled,"Visible "+button.text)
+	for down in [true,false]:
+		var event := InputEventScreenTouch.new()
+		event.position = button.get_global_rect().get_center()
+		event.index = 2
+		event.pressed = down
+		event.canceled = cancel and not down
+		town._input(event)
+		await frames(2)
+
+
+func check_woods_buttons(w) -> void:
+	await tap(w.camp._camp)
+	check(w.camp._layer.visible and town.zone_modal,"Touch opens Camp")
+	if w.camp._layer.visible: w.camp.toggle()
+	await frames(3)
+	var before: bool = w.camp.mine()[4]
+	await tap(w.camp._lamp,true)
+	check(w.camp.mine()[4]==before,"Canceled lantern touch")
+	await tap(w.camp._lamp)
+	check(w.camp.mine()[4]!=before,"Touch changes lantern")
+	if w.camp.mine()[4]!=before: await tap(w.camp._lamp)
+	await tap(w.bugs.pack.launcher)
+	check(w.bugs.pack.layer.visible and town.zone_modal,"Touch opens Backpack")
+	if w.bugs.pack.layer.visible: w.bugs.pack.close()
+	await frames(3)
+	await tap(w.guide.launch)
+	check(w.guide.visible and town.zone_modal,"Touch opens Trail map")
+	if w.guide.visible: w.guide.toggle()
+	await frames(3)
+	check(not town.zone_modal and town._touches._touches.is_empty(),"Walking controls released")
+
+
 func check_skyline() -> void:
 	var hills = town.get_node("TownLayout/TownScenery/Hills")
 	for id in ["Skyline01", "Skyline02", "Skyline13"]:
@@ -108,6 +142,7 @@ func _run() -> void:
 	await approach(Vector3(-10,.1,48),0,0)
 	await frames(24)
 	check(w._town_extra_prompt()=="Take bug net","Net is in the first clearing")
+	await check_woods_buttons(w)
 	await approach(Vector3(-19,.08,17.7),0,0)
 	await frames(12)
 	w.camp.act("sit")
@@ -196,6 +231,7 @@ func _run() -> void:
 	await approach(Vector3(0,.1,58),PI,303)
 	check(not is_instance_valid(net_model),"Net model released at the arch")
 	check(not trail.inside and session.zone=="town","Exit through arch")
+	check(town._touches.zone_hud==null,"Detach Woods touch controls on return")
 	await walk("up",325)
 	check(trail.stage==trail.Step.EMPTY and not is_instance_valid(w),"Unload in Town")
 	check(cam.environment==null and cam.far==far and trail._town_floor.mesh==trail._old_mesh,"Restore Town")
@@ -206,6 +242,7 @@ func _run() -> void:
 	await walk("up",386)
 	check(trail.inside and trail.world.woods_hunt_complete(),"Reentry with progress")
 	check(trail.world._slots.count(-1)==4,"Rebuilt wheel")
+	await check_woods_buttons(trail.world)
 	print(trail.stats())
 	await approach(Vector3(0,.1,58),PI,303)
 	await walk("up",325)
