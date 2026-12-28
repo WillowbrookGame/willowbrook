@@ -22,3 +22,33 @@ godot --headless --fixed-fps 60 --delay-msec 3 --script res://game/firefly/test_
 ```
 
 The crossing check allows time for audio playback to finish during accelerated simulation. Check both flags together using a disposable local player. Visit the ferry, Green, both residential streets, arcade and playground. Walk through the arch, turn left to Ember Camp and return facing Town. Check roof edges, signs and tree crowns when reversing. Recheck painted houses, flight, driving, multiplayer and peak process memory before considering release.
+
+## Public doors
+
+The connected Web preview uses `?woods-full=1&town-stream=1&lazy-scene=1&ferry-stream=1&airfield-stream=1&library-stream=1&interiors-stream=1`. The on-demand Web shader experiment also requires the [custom export template](../browser-preview/shader-experiment/README.md).
+
+The [Library](library/README.md) uses a physical doorway. Sunny Cafe, General Store, Salon, Vet, Bank, City Hall, Arcade and Bug Museum use linked doorways. Walking past selects an interaction target. Tapping Open starts room preparation from the existing game pack. The first part of the swing follows preparation progress and the threshold stays solid until the room is ready. The camera follows the walker through the frame. Manual first person remains available. City Hall requires a new server authorization on re-entry.
+
+Run both checks from the imported project root.
+
+```sh
+godot --headless --fixed-fps 60 --path . --script res://game/library/test_entrance.gd -- --town-stream --woods-full --ferry-stream --airfield-stream --library-stream --interiors-stream
+godot --headless --fixed-fps 60 --path . --script res://game/interiors/test_town_interiors.gd -- --town-stream --woods-full --ferry-stream --airfield-stream --library-stream --interiors-stream
+```
+
+### Lenovo checkpoint at `4343ddd`
+
+One Chrome tab on a Lenovo TB361FU with a disposable local account and a following pet. The test placed the player at each approach and inside exit, tapped Open, then walked through. Sunny Cafe had its own earlier round trip. All 16 crossings at the other eight doors passed with a steady camera during the swing. From the accepted request to an open passage took 730–1,029 ms entering and 298–333 ms exiting. Shared resources could be reused across visits.
+
+| Building | Entry passable (ms) | Longest gap opening (ms) | Longest gap walking in (ms) |
+| --- | ---: | ---: | ---: |
+| Library | 1029 | 93 | 35 |
+| General Store | 757 | 164 | 50 |
+| Salon | 775 | 186 | 30 |
+| Vet | 802 | 224 | 103 |
+| Bank | 780 | 204 | 40 |
+| City Hall | 730 | 96 | 34 |
+| Arcade | 736 | 176 | 36 |
+| Bug Museum | 839 | 257 | 44 |
+
+Gaps are intervals between game samples from one pass. Investigate the Museum lobby scene, Vet and Bank room loads and the separate Vet crossing hitch before expanding. Before enabling this route by default, verify the ordinary launch with the flags omitted, City Hall denial, multiplayer reconnects and saved progress with disposable accounts.

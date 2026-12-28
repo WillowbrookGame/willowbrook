@@ -15,9 +15,9 @@ godot --headless --path . --script res://game/interiors/test_room_shifts.gd -- l
 
 ## Connected Town prototype
 
-Append `&library-stream=1` to the connected Airfield preview, or use the flags below. Without the Library flag the original exterior and separate room remain available. The new interior streams from the Web package on approach. No new save format or account is required.
+Append `&library-stream=1` to the connected Airfield preview, or use the flags below. Without the Library flag the original exterior and separate room remain available. The reading room loads from the Web package when the player taps **Open Library**. No new save format or account is required.
 
-The doorway stays at (-16, -19). Tap **Open Library** at the door, walk through and tap **Open door** to leave. The leaf swings away from the player. It waits for the doorway to clear before closing. The reading room starts loading within 18 m and unloads beyond 25 m. The closed gate protects the threshold until assembly finishes. A failed resource load restores the regular travel prompt.
+The doorway stays at (-16, -19). Tap **Open Library** at the door, walk through and tap **Open door** to leave. The leaf swings away from the player. It waits for the doorway to clear before closing. Walking away during preparation cancels the load. After a visit the room unloads beyond 25 m. The closed gate protects the threshold until assembly finishes. A failed resource load restores the regular travel prompt.
 
 The wider brick wings surround the same editable furniture layout at 75% horizontal scale and full height. The original local coordinates still drive online visitors, hiring and the return cart. Keep registration, rewards and quest progress on the existing server. The room shares Town's lighting, player, camera and following pet.
 
