@@ -1,7 +1,8 @@
 import {readFileSync} from 'node:fs';
 
-const {mill, pieces} = JSON.parse(readFileSync(new URL('./woods_route.json', import.meta.url)));
+const {mill, pieces, valley} = JSON.parse(readFileSync(new URL('./woods_route.json', import.meta.url)));
 const targets = [...pieces, mill];
+const valleyTargets = [...valley.pieces, mill];
 // Each bit permanently identifies one original hiding place, in route order.
 const allFitted = (1 << pieces.length) - 1;
 
@@ -47,7 +48,7 @@ export function createWheel(store) {
   function interact(p, index, now) {
     if (p.zone !== 'woods' || !p.grounded || now - p.updated > 1800 ||
         !Number.isInteger(index) || index < 0 || index >= targets.length) return;
-    const [x, y, z] = targets[index];
+    const [x, y, z] = (p.riverValley ? valleyTargets : targets)[index];
     if (Math.hypot(x-p.x, y-p.y, z-p.z) > 3.25) return;
     const mask = fitted(p.profile);
     if (index !== pieces.length) {

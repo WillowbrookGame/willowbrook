@@ -29,7 +29,7 @@ var _reward: Button
 var _gear_return:=false
 var _front_shelf:=CASE.Shelf.CORAL
 
-func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer) -> void:
+func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer, interior: PackedScene = null) -> void:
 	if get_tree().has_meta("scuba_shop_return"):
 		_gear_return=get_tree().get_meta("scuba_shop_return")=="gear"
 		get_tree().remove_meta("scuba_shop_return")
@@ -37,6 +37,17 @@ func setup(_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer)
 	_player=player
 	_hud=hud
 	var layout := LAYOUT.instantiate() as Node3D
+	if interior:
+		# The streamed facade supplies the doorway and front collision.
+		# The connected Island already lights the case. A local omni forces
+		# new lighting variants on the surrounding beach and sand materials.
+		layout.get_node("ReefPrizeCase/DisplayLight").free()
+		var walls := layout.get_node("RoomStructure")
+		for part in ["FrontWallBody","DoorCameraGuard","InteriorArt"]:
+			walls.get_node(part).free()
+		var art := interior.instantiate()
+		art.name = "InteriorArt"
+		walls.add_child(art)
 	add_child(layout)
 	var palette := StandardMaterial3D.new()
 	palette.vertex_color_use_as_albedo = true
@@ -78,8 +89,8 @@ func bounds() -> Vector2:
 
 func interaction_prompt() -> String:
 	if is_modal_open(): return ""
-	var p := _player.position
-	if p.z > 3.20 and p.distance_to(DOOR) < 1.48:
+	var p := to_local(_player.global_position)
+	if not _host.get("ferry_link") and p.z > 3.20 and p.distance_to(DOOR) < 1.48:
 		return "Exit to beach"
 	if _tank.near_front(_player.global_position): return "View reef aquarium"
 	if _case.near_front(_player.global_position): return "View reef prizes"
@@ -391,6 +402,8 @@ func _start_trip(night:=false) -> void:
 	if is_instance_valid(_trip): return
 	_panel.queue_free()
 	_panel=null
+	if _host.get("ferry_link") != null:
+		get_tree().set_meta("connected_dive_shop",true)
 	_trip=TRIP.new()
 	_trip.night=night
 	_trip.set_passenger(_host.arena_avatar)
@@ -398,4 +411,5 @@ func _start_trip(night:=false) -> void:
 	_hud.add_child(_trip)
 	_trip.cancelled.connect(func():
 		_trip=null
+		if _host.get("ferry_link") != null: get_tree().remove_meta("connected_dive_shop")
 		_host.set_zone_modal(false))

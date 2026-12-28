@@ -275,7 +275,7 @@ func enter_station() -> void:
 func _overview() -> void:
 	camera.position=OVERVIEW_EYE
 	camera.fov=43
-	camera.look_at(OVERVIEW_TARGET)
+	camera.look_at(to_global(OVERVIEW_TARGET))
 
 func try_open_pointer(event: InputEvent) -> bool:
 	opening=true

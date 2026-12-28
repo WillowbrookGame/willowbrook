@@ -1,9 +1,10 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://game/bank/exterior_art/willow-bank.glb" id="willow_bank_exterior"]
+[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-community-garden/community-garden.glb" id="wb_community_garden"]
+[ext_resource type="Script" path="res://game/town_visual.gd" id="town_visual"]
+
 [ext_resource type="PackedScene" path="res://game/home/neighborhood/driveway_art/town-driveway.glb" id="TownDriveway"]
 
-[ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-community-garden/community-garden.glb" id="wb_community_garden"]
 [ext_resource type="PackedScene" path="res://game/skatepark/skate_town_entrance.tscn" id="skate_entry"]
 [ext_resource type="PackedScene" path="res://game/skatepark/town_street_rail.tscn" id="town_street_rail"]
 [ext_resource type="PackedScene" path="res://game/skatepark/concrete_grind_ledge.tscn" id="town_street_ledge"]
@@ -14,14 +15,8 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-straight.glb" id="2_7a0df"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-intersection.glb" id="3_qd4uu"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-roads/road-crossroad.glb" id="4_na1v2"]
-[ext_resource type="PackedScene" path="res://game/paintball_art/paintball-arena.glb" id="arena_exterior"]
-[ext_resource type="PackedScene" path="res://game/library/exterior_art/willow-library.glb" id="12_yp2oy"]
-[ext_resource type="PackedScene" path="res://game/cafe/exterior_art/sunny-cafe.glb" id="13_kyc1k"]
-[ext_resource type="PackedScene" path="res://game/store/exterior_art/town-store.glb" id="14_blq6x"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-commercial/building-f.glb" id="15_aa63m"]
 [ext_resource type="PackedScene" path="res://game/skyhill/town_flight_deck.tscn" id="bank_flight_deck"]
-[ext_resource type="PackedScene" path="res://game/vet/exterior_art/pet-vet.glb" id="16_w3kb6"]
-[ext_resource type="PackedScene" path="res://game/salon/exterior_art/beauty-salon.glb" id="17_pqlgh"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-homely/mailbox.gltf" id="18_d4eno"]
 [ext_resource type="PackedScene" path="res://game/world_props/doorstep-peach.glb" id="19_54vcp"]
 [ext_resource type="PackedScene" path="res://game/world_props/doorstep-lilac.glb" id="wb_lilac"]
@@ -29,7 +24,6 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-fountain/willow-fountain.glb" id="21_qatsl"]
 [ext_resource type="Shader" path="res://game/town_assets/willowbrook-fountain/fountain_water.gdshader" id="wb_fountain_water"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-cleanup/park-recycling-bin.glb" id="wb_recycling_bin"]
-[ext_resource type="PackedScene" path="res://game/park/green_art/park-bench.glb" id="22_5sviy"]
 [ext_resource type="PackedScene" path="res://game/town_assets/tiny-park/street_lantern.gltf" id="23_0k1j1"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/lily_large.glb" id="24_vgk4m"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/stone_smallA.glb" id="25_uym70"]
@@ -40,21 +34,13 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/plant_bushSmall.glb" id="32_v3jmx"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/pot_small.glb" id="33_bqk2h"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-nature/flower_yellowA.glb" id="34_d1aap"]
-[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-slide.glb" id="37_gyrud"]
 [ext_resource type="Texture2D" path="res://game/activities/playground_art/playground_surface.png" id="wb_play_surface"]
-[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-swing-frame.glb" id="38_qsbxf"]
-[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-seesaw-base.glb" id="39_2menl"]
-[ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-sandbox.glb" id="40_5clh4"]
 [ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-swing-seat.glb" id="wb_swing_seat"]
 [ext_resource type="PackedScene" path="res://game/activities/playground_art/willow-seesaw-beam.glb" id="wb_seesaw_beam"]
-[ext_resource type="PackedScene" path="res://game/park/green_art/oak-picnic.glb" id="41_t8fgo"]
-[ext_resource type="PackedScene" path="res://game/starlight/exterior_art/starlight-stage.glb" id="starlight_shell"]
 [ext_resource type="PackedScene" path="res://game/town_assets/ipoly-concert/microphone.glb" id="48_vjshl"]
 [ext_resource type="PackedScene" path="res://game/world_props/hiring-kiosk.glb" id="51_hgupm"]
 [ext_resource type="PackedScene" path="res://game/town_assets/scooter-rack/rack-godot.glb" id="52_mlixl"]
 [ext_resource type="PackedScene" path="res://game/vehicles/art/town-hatchback.glb" id="53_6mal4"]
-[ext_resource type="PackedScene" path="res://game/vehicles/art/town-sporty.glb" id="54_phws1"]
-[ext_resource type="PackedScene" path="res://game/vehicles/art/town-convertible.glb" id="wb_town_convertible"]
 [ext_resource type="PackedScene" path="res://game/town_assets/kenney-furniture/desk.glb" id="55_blxf2"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/address.glb" id="wb_sign_address"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-signs/civic.glb" id="wb_sign_civic"]
@@ -67,13 +53,9 @@
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/double.glb" id="wb_ridge_double"]
 [ext_resource type="PackedScene" path="res://game/town_assets/willowbrook-ridges/coastal.glb" id="wb_ridge_coastal"]
 
-[ext_resource type="PackedScene" path="res://game/trees/silver-spruce.glb" id="silver-spruce"]
-[ext_resource type="PackedScene" path="res://game/trees/ridge-cedar.glb" id="ridge-cedar"]
-[ext_resource type="PackedScene" path="res://game/trees/sun-maple.glb" id="sun-maple"]
 [ext_resource type="PackedScene" path="res://game/park/green_art/park-oak.glb" id="park-oak"]
 [ext_resource type="PackedScene" path="res://game/park/green_art/park-willow.glb" id="park-willow"]
 
-[ext_resource type="PackedScene" path="res://game/arcade/exterior_art/willow-arcade.glb" id="willow_arcade"]
 
 [sub_resource type="BoxShape3D" id="WillowBank_Tower"]
 size = Vector3(6.18, 10.78, 6.94)
@@ -1363,7 +1345,9 @@ position = Vector3(36, 0, -52.336)
 metadata/layout_size = Vector3(9.69, 8.46, 13.32)
 metadata/layout_anchor = Vector3(36, 0, -52.336)
 
-[node name="ExteriorArt" parent="PaintballExterior/PaintballWarehouseExterior" instance=ExtResource("arena_exterior")]
+[node name="ExteriorArt" type="Node3D" parent="PaintballExterior/PaintballWarehouseExterior"]
+script = ExtResource("town_visual")
+model_path = "res://game/paintball_art/paintball-arena.glb"
 
 [node name="ExteriorSolids" type="StaticBody3D" parent="PaintballExterior/PaintballWarehouseExterior"]
 
@@ -1450,7 +1434,9 @@ outline_size = 3
 [node name="WillowArcade" type="Node3D" parent="ArcadeExterior"]
 position = Vector3(0, 0, -51)
 
-[node name="ExteriorArt" parent="ArcadeExterior/WillowArcade" instance=ExtResource("willow_arcade")]
+[node name="ExteriorArt" type="Node3D" parent="ArcadeExterior/WillowArcade"]
+script = ExtResource("town_visual")
+model_path = "res://game/arcade/exterior_art/willow-arcade.glb"
 
 [node name="ExteriorSolids" type="StaticBody3D" parent="ArcadeExterior/WillowArcade"]
 
@@ -1513,7 +1499,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.67, 0, -21.8374)
 metadata/layout_size = Vector3(10.448, 6.938, 7.394)
 metadata/layout_anchor = Vector3(-14.67, 0, -21.8374)
 
-[node name="WillowLibraryOriginal" parent="ShopsAndLots/WillowLibrary/Art" instance=ExtResource("12_yp2oy")]
+[node name="WillowLibraryOriginal" type="Node3D" parent="ShopsAndLots/WillowLibrary/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/library/exterior_art/willow-library.glb"
 
 [node name="LibraryLettering" type="Label3D" parent="ShopsAndLots/WillowLibrary/Art"]
 position = Vector3(-1.33, 3.35, 2.99)
@@ -1596,7 +1584,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.9315, 0, 23.7231)
 metadata/layout_size = Vector3(6.93, 10.194, 8.24)
 metadata/layout_anchor = Vector3(16.9315, 0, 23.7231)
 
-[node name="SunnyCafeOriginal" parent="ShopsAndLots/SunnyCafe/Art" instance=ExtResource("13_kyc1k")]
+[node name="SunnyCafeOriginal" type="Node3D" parent="ShopsAndLots/SunnyCafe/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/cafe/exterior_art/sunny-cafe.glb"
 
 [node name="DirectFasciaLettering" type="Label3D" parent="ShopsAndLots/SunnyCafe/Art"]
 position = Vector3(-0.12, 3.55, -3.467)
@@ -1660,7 +1650,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, 24.015)
 metadata/layout_size = Vector3(9.78, 8.844, 9.65)
 metadata/layout_anchor = Vector3(-16, 0, 24.015)
 
-[node name="TownStoreOriginal" parent="ShopsAndLots/TownStore/Art" instance=ExtResource("14_blq6x")]
+[node name="TownStoreOriginal" type="Node3D" parent="ShopsAndLots/TownStore/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/store/exterior_art/town-store.glb"
 
 [node name="TownStoreLettering" type="Label3D" parent="ShopsAndLots/TownStore/Art"]
 position = Vector3(0, 3.59, -3.575)
@@ -1759,7 +1751,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54.752857, 0, -48.389004)
 metadata/layout_size = Vector3(6.48, 11.766, 7.37)
 metadata/layout_anchor = Vector3(-54.752857, 0, -48.389004)
 
-[node name="BankExterior" parent="ShopsAndLots/WillowBank/Art" instance=ExtResource("willow_bank_exterior")]
+[node name="BankExterior" type="Node3D" parent="ShopsAndLots/WillowBank/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/bank/exterior_art/willow-bank.glb"
 
 [node name="DirectFasciaLettering" type="Label3D" parent="ShopsAndLots/WillowBank/Art"]
 position = Vector3(0, 3.20, 3.424)
@@ -1830,7 +1824,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.542856, 0, -48.83)
 metadata/layout_size = Vector3(6.84, 5.963, 8.53)
 metadata/layout_anchor = Vector3(-18.542856, 0, -48.83)
 
-[node name="PetVetOriginal" parent="ShopsAndLots/PetVet/Art" instance=ExtResource("16_w3kb6")]
+[node name="PetVetOriginal" type="Node3D" parent="ShopsAndLots/PetVet/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/vet/exterior_art/pet-vet.glb"
 
 [node name="ClinicLettering" type="Label3D" parent="ShopsAndLots/PetVet/Art"]
 position = Vector3(0.73, 3.57, 3.803)
@@ -1904,7 +1900,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.457144, 0, -48.83)
 metadata/layout_size = Vector3(7.12, 5.469, 8.66)
 metadata/layout_anchor = Vector3(17.457144, 0, -48.83)
 
-[node name="BeautySalonOriginal" parent="ShopsAndLots/BeautySalon/Art" instance=ExtResource("17_pqlgh")]
+[node name="BeautySalonOriginal" type="Node3D" parent="ShopsAndLots/BeautySalon/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/salon/exterior_art/beauty-salon.glb"
 
 [node name="SalonLettering" type="Label3D" parent="ShopsAndLots/BeautySalon/Art"]
 position = Vector3(0.60, 3.53, 3.742)
@@ -2408,7 +2406,9 @@ transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.7116448)
 metadata/layout_anchor = Vector3(10, 0.1, -28)
 
-[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_10_28/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_10_28/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-bench.glb"
 rotation = Vector3(0, 3.141592653589793, 0)
 scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
@@ -2426,7 +2426,9 @@ transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.7116448)
 metadata/layout_anchor = Vector3(22, 0.1, -28)
 
-[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_22_28/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_22_28/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-bench.glb"
 rotation = Vector3(0, 3.141592653589793, 0)
 scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
@@ -2467,7 +2469,9 @@ transform = Transform3D(-1.3, 0, -1.13649605e-07, 0, 1.3, 0, 1.13649605e-07, 0, 
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.711645)
 metadata/layout_anchor = Vector3(10, 0.1, -20)
 
-[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_10_20/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_10_20/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-bench.glb"
 rotation = Vector3(0, 3.141592653589793, 0)
 scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
@@ -2485,7 +2489,9 @@ transform = Transform3D(-1.3, 0, -1.13649605e-07, 0, 1.3, 0, 1.13649605e-07, 0, 
 metadata/layout_size = Vector3(2.6, 1.8277268, 1.711645)
 metadata/layout_anchor = Vector3(22, 0.1, -20)
 
-[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_22_20/Art" instance=ExtResource("22_5sviy")]
+[node name="OakAndIronBench" type="Node3D" parent="VillageGreen/Bench_22_20/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-bench.glb"
 rotation = Vector3(0, 3.141592653589793, 0)
 scale = Vector3(0.76923077, 0.76923077, 0.76923077)
 
@@ -2916,7 +2922,9 @@ transform = Transform3D(15.552182, 0, 6.5428185, 0, 16.872429, 0, -6.5428185, 0,
 metadata/layout_size = Vector3(4.862771, 12.941153, 5.1560783)
 metadata/layout_anchor = Vector3(-75, 0, -47)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_10/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_10/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(0.44961186, 0, 0, 0, 0.767, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_10"]
@@ -2933,7 +2941,9 @@ transform = Transform3D(-16.069519, 0, 5.142895, 0, 16.872429, 0, -5.142895, 0, 
 metadata/layout_size = Vector3(4.6314607, 12.941153, 4.9871855)
 metadata/layout_anchor = Vector3(-60, 0, -46)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_11/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_11/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_11"]
@@ -2950,7 +2960,9 @@ transform = Transform3D(-10.80079, 0, 12.962321, 0, 16.872429, 0, -12.962321, 0,
 metadata/layout_size = Vector3(5.4228077, 12.941153, 5.3524375)
 metadata/layout_anchor = Vector3(-48, 0, -55)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_12/Art" instance=ExtResource("ridge-cedar")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_12/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/ridge-cedar.glb"
 transform = Transform3D(0.44399655, 0, 0, 0, 0.767, 0, 0, 0, 0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_12"]
@@ -2967,7 +2979,9 @@ transform = Transform3D(-11.884024, 0, -3.344516, 0, 12.345679, 0, 3.344516, 0, 
 metadata/layout_size = Vector3(3.3136408, 7.0000005, 3.5916517)
 metadata/layout_anchor = Vector3(-28, 0, -49)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_13/Art" instance=ExtResource("sun-maple")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_13/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/sun-maple.glb"
 transform = Transform3D(-0.29366601, 0, 0, 0, 0.567, 0, 0, 0, -0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_13"]
@@ -2984,7 +2998,9 @@ transform = Transform3D(-3.3970785, 0, 11.869104, 0, 12.345679, 0, -11.869104, 0
 metadata/layout_size = Vector3(3.599088, 7.0000005, 3.323274)
 metadata/layout_anchor = Vector3(-11.5, 0, -49.6)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_14/Art" instance=ExtResource("sun-maple")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_14/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/sun-maple.glb"
 transform = Transform3D(0.25468379, 0, 0, 0, 0.567, 0, 0, 0, 0.31371361, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_14"]
@@ -3001,7 +3017,9 @@ transform = Transform3D(15.310832, 0, 7.089238, 0, 16.872429, 0, -7.089238, 0, 1
 metadata/layout_size = Vector3(4.9447603, 12.941153, 5.212421)
 metadata/layout_anchor = Vector3(13, 0, -47)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_15/Art" instance=ExtResource("park-oak")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_15/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-oak.glb"
 transform = Transform3D(-0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, -0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_15"]
@@ -3018,7 +3036,9 @@ transform = Transform3D(7.1569304, 0, -15.279306, 0, 16.872429, 0, 15.279306, 0,
 metadata/layout_size = Vector3(5.219006, 12.941153, 4.954575)
 metadata/layout_anchor = Vector3(24, 0, -46)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_16/Art" instance=ExtResource("park-oak")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_16/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-oak.glb"
 transform = Transform3D(0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, 0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_16"]
@@ -3035,7 +3055,9 @@ transform = Transform3D(12.521944, 0, 11.308394, 0, 16.872429, 0, -11.308394, 0,
 metadata/layout_size = Vector3(5.38311, 12.941153, 5.422618)
 metadata/layout_anchor = Vector3(66, 0, -54)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_17/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_17/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_17"]
@@ -3052,7 +3074,9 @@ transform = Transform3D(12.171563, 0, 2.06612, 0, 12.345679, 0, -2.06612, 0, 12.
 metadata/layout_size = Vector3(3.0635016, 7.0000005, 3.3924925)
 metadata/layout_anchor = Vector3(63, 0, -46)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_18/Art" instance=ExtResource("sun-maple")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_18/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/sun-maple.glb"
 transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_18"]
@@ -3069,7 +3093,9 @@ transform = Transform3D(2.1199672, 0, -12.1623, 0, 12.345679, 0, 12.1623, 0, 2.1
 metadata/layout_size = Vector3(3.4015734, 7.0000005, 3.0746372)
 metadata/layout_anchor = Vector3(74, 0, -49)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_19/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_19/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(-0.44961186, 0, 0, 0, 0.567, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_19"]
@@ -3086,7 +3112,9 @@ transform = Transform3D(-0.3824078, 0, 12.339756, 0, 12.345679, 0, -12.339756, 0
 metadata/layout_size = Vector3(3.0790358, 7.0000005, 2.689755)
 metadata/layout_anchor = Vector3(77, 0, -20)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_20/Art" instance=ExtResource("sun-maple")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_20/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/sun-maple.glb"
 transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_20"]
@@ -3103,7 +3131,9 @@ transform = Transform3D(13.908472, 0, 9.551611, 0, 16.872429, 0, -9.551611, 0, 1
 metadata/layout_size = Vector3(5.2479987, 12.941153, 5.3898396)
 metadata/layout_anchor = Vector3(76, 0, 6)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_21/Art" instance=ExtResource("ridge-cedar")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_21/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/ridge-cedar.glb"
 transform = Transform3D(-0.44399655, 0, 0, 0, 0.767, 0, 0, 0, -0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_21"]
@@ -3120,7 +3150,9 @@ transform = Transform3D(-0.522624, 0, 16.864334, 0, 16.872429, 0, -16.864334, 0,
 metadata/layout_size = Vector3(4.208016, 12.941153, 3.6759984)
 metadata/layout_anchor = Vector3(77, 0, 27)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_22/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_22/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(0.44961186, 0, 0, 0, 0.767, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_22"]
@@ -3137,7 +3169,9 @@ transform = Transform3D(-0.522624, 0, -16.864334, 0, 16.872429, 0, 16.864334, 0,
 metadata/layout_size = Vector3(4.208016, 12.941153, 3.6759984)
 metadata/layout_anchor = Vector3(-77, 0, -21)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_23/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_23/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_23"]
@@ -3154,7 +3188,9 @@ transform = Transform3D(-0.3824078, 0, -12.339756, 0, 12.345679, 0, 12.339756, 0
 metadata/layout_size = Vector3(3.0790358, 7.0000005, 2.689755)
 metadata/layout_anchor = Vector3(-77, 0, 8)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_24/Art" instance=ExtResource("sun-maple")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_24/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/sun-maple.glb"
 transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_24"]
@@ -3171,7 +3207,9 @@ transform = Transform3D(-0.522624, 0, -16.864334, 0, 16.872429, 0, 16.864334, 0,
 metadata/layout_size = Vector3(4.208016, 12.941153, 3.6759984)
 metadata/layout_anchor = Vector3(-77, 0, 31)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_25/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_25/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_25"]
@@ -3188,7 +3226,9 @@ transform = Transform3D(-6.943875, 0, -10.207762, 0, 12.345679, 0, 10.207762, 0,
 metadata/layout_size = Vector3(3.941784, 7.0000005, 3.8355255)
 metadata/layout_anchor = Vector3(-65, 0, 48)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_26/Art" instance=ExtResource("sun-maple")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_26/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/sun-maple.glb"
 transform = Transform3D(0.29366601, 0, 0, 0, 0.567, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_26"]
@@ -3205,7 +3245,9 @@ transform = Transform3D(6.853251, 0, 10.268825, 0, 12.345679, 0, -10.268825, 0, 
 metadata/layout_size = Vector3(3.937551, 7.0000005, 3.826354)
 metadata/layout_anchor = Vector3(-35.8, 0, 46.5)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_27/Art" instance=ExtResource("ridge-cedar")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_27/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/ridge-cedar.glb"
 transform = Transform3D(-0.44399655, 0, 0, 0, 0.567, 0, 0, 0, -0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_27"]
@@ -3222,7 +3264,9 @@ transform = Transform3D(-0.16391046, 0, -12.344591, 0, 12.345679, 0, 12.344591, 
 metadata/layout_size = Vector3(3.0342293, 7.0000005, 2.6376777)
 metadata/layout_anchor = Vector3(-33, 0, 50)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_28/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_28/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(0.44961186, 0, 0, 0, 0.567, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_28"]
@@ -3239,7 +3283,9 @@ transform = Transform3D(16.723999, 0, 2.2330956, 0, 16.872429, 0, -2.2330956, 0,
 metadata/layout_size = Vector3(4.0621104, 12.941153, 4.5338736)
 metadata/layout_anchor = Vector3(-25, 0, 55)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_29/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_29/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(-0.44961186, 0, 0, 0, 0.767, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_29"]
@@ -3256,7 +3302,9 @@ transform = Transform3D(-9.241523, 0, -14.116412, 0, 16.872429, 0, 14.116412, 0,
 metadata/layout_size = Vector3(5.375113, 12.941153, 5.216407)
 metadata/layout_anchor = Vector3(-21, 0, 59)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_30/Art" instance=ExtResource("ridge-cedar")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_30/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/ridge-cedar.glb"
 transform = Transform3D(0.44399655, 0, 0, 0, 0.767, 0, 0, 0, 0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_30"]
@@ -3273,7 +3321,9 @@ transform = Transform3D(0.074672274, 0, 16.872265, 0, 16.872429, 0, -16.872265, 
 metadata/layout_size = Vector3(4.1156745, 12.941153, 3.5688152)
 metadata/layout_anchor = Vector3(-11, 0, 59)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_31/Art" instance=ExtResource("park-oak")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_31/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-oak.glb"
 transform = Transform3D(-0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, -0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_31"]
@@ -3290,7 +3340,9 @@ transform = Transform3D(-7.021408, 0, 15.342056, 0, 16.872429, 0, -15.342056, 0,
 metadata/layout_size = Vector3(5.205734, 12.941153, 4.9348483)
 metadata/layout_anchor = Vector3(2, 0, 58.3)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_32/Art" instance=ExtResource("sun-maple")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_32/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/sun-maple.glb"
 transform = Transform3D(0.29366601, 0, 0, 0, 0.767, 0, 0, 0, 0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_32"]
@@ -3307,7 +3359,9 @@ transform = Transform3D(9.307435, 0, 8.110946, 0, 12.345679, 0, -8.110946, 0, 9.
 metadata/layout_size = Vector3(3.9296556, 7.0000005, 3.9686084)
 metadata/layout_anchor = Vector3(7, 0, 54.5)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_33/Art" instance=ExtResource("ridge-cedar")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_33/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/ridge-cedar.glb"
 transform = Transform3D(-0.44399655, 0, 0, 0, 0.567, 0, 0, 0, -0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_33"]
@@ -3324,7 +3378,9 @@ transform = Transform3D(-4.642674, 0, -16.221111, 0, 16.872429, 0, 16.221111, 0,
 metadata/layout_size = Vector3(4.9187536, 12.941153, 4.541808)
 metadata/layout_anchor = Vector3(11.6, 0, 52.8)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_34/Art" instance=ExtResource("park-oak")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_34/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-oak.glb"
 transform = Transform3D(0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, 0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_34"]
@@ -3341,7 +3397,9 @@ transform = Transform3D(9.449556, 0, -7.9449153, 0, 12.345679, 0, 7.9449153, 0, 
 metadata/layout_size = Vector3(3.9192185, 7.0000005, 3.9682033)
 metadata/layout_anchor = Vector3(37, 0, 54)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_35/Art" instance=ExtResource("sun-maple")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_35/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/sun-maple.glb"
 transform = Transform3D(-0.29366601, 0, 0, 0, 0.567, 0, 0, 0, -0.361731, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_35"]
@@ -3358,7 +3416,9 @@ transform = Transform3D(-11.336825, 0, 4.887965, 0, 12.345679, 0, -4.887965, 0, 
 metadata/layout_size = Vector3(3.5735443, 7.0000005, 3.783492)
 metadata/layout_anchor = Vector3(53, 0, 56)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_36/Art" instance=ExtResource("ridge-cedar")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_36/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/ridge-cedar.glb"
 transform = Transform3D(0.44399655, 0, 0, 0, 0.567, 0, 0, 0, 0.44771574, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_36"]
@@ -3375,7 +3435,9 @@ transform = Transform3D(4.8377438, 0, 11.358347, 0, 12.345679, 0, -11.358347, 0,
 metadata/layout_size = Vector3(3.7781532, 7.0000005, 3.5658696)
 metadata/layout_anchor = Vector3(64, 0, 55)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_37/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_37/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(-0.44961186, 0, 0, 0, 0.567, 0, 0, 0, -0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_37"]
@@ -3443,7 +3505,9 @@ transform = Transform3D(-6.578186, 0, -10.447166, 0, 12.345679, 0, 10.447166, 0,
 metadata/layout_size = Vector3(3.923002, 7.0000005, 3.7970445)
 metadata/layout_anchor = Vector3(23, 0, 22)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_41/Art" instance=ExtResource("sun-maple")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_41/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/sun-maple.glb"
 transform = Transform3D(-0.25468379, 0, 0, 0, 0.567, 0, 0, 0, -0.31371361, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_41"]
@@ -3460,7 +3524,9 @@ transform = Transform3D(-11.647552, 0, 12.207105, 0, 16.872429, 0, -12.207105, 0
 metadata/layout_size = Vector3(5.417485, 12.941153, 5.3992686)
 metadata/layout_anchor = Vector3(-22.8, 0, 25)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_42/Art" instance=ExtResource("park-oak")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_42/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-oak.glb"
 transform = Transform3D(0.043617818, 0, 0, 0, 0.098491172, 0, 0, 0, 0.048092686, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_42"]
@@ -3477,7 +3543,9 @@ transform = Transform3D(-16.871769, 0, 0.14934309, 0, 16.872429, 0, -0.14934309,
 metadata/layout_size = Vector3(3.5868556, 12.941153, 4.1312675)
 metadata/layout_anchor = Vector3(-22, 0, -26)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Tree_43/Art" instance=ExtResource("park-oak")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Tree_43/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/park-oak.glb"
 transform = Transform3D(-0.037827842, 0, 0, 0, 0.098491172, 0, 0, 0, -0.041708701, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Tree_43"]
@@ -3494,7 +3562,9 @@ transform = Transform3D(-16.74311, 0, -2.0849788, 0, 16.872429, 0, 2.0849788, 0,
 metadata/layout_size = Vector3(4.03014, 12.941153, 4.507347)
 metadata/layout_anchor = Vector3(-65.8, 0, -2.4)
 
-[node name="TreeCrown" type="Node3D" parent="Trees/Plot2DrivewayTree/Art" instance=ExtResource("silver-spruce")]
+[node name="TreeCrown" type="Node3D" parent="Trees/Plot2DrivewayTree/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/trees/silver-spruce.glb"
 transform = Transform3D(0.44961186, 0, 0, 0, 0.767, 0, 0, 0, 0.55291386, 0, 0, 0)
 
 [node name="SolidBody" type="StaticBody3D" parent="Trees/Plot2DrivewayTree"]
@@ -3990,7 +4060,9 @@ metadata/layout_anchor = Vector3(43, 0.12, 48.5)
 
 [node name="slide_A" type="Node3D" parent="Recreation/PlaygroundSlide/Art"]
 
-[node name="WillowSlide" parent="Recreation/PlaygroundSlide/Art/slide_A" instance=ExtResource("37_gyrud")]
+[node name="WillowSlide" type="Node3D" parent="Recreation/PlaygroundSlide/Art/slide_A"]
+script = ExtResource("town_visual")
+model_path = "res://game/activities/playground_art/willow-slide.glb"
 
 [node name="SolidBody" type="StaticBody3D" parent="Recreation/PlaygroundSlide"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15279007, 0.9, 1.1793137)
@@ -4006,7 +4078,9 @@ transform = Transform3D(1.1249998, 0, 0, 0, 1.1249998, 0, 0, 0, 1.1249998, 0, 0,
 metadata/layout_size = Vector3(4.5, 4.4343777, 3.4480722)
 metadata/layout_anchor = Vector3(51, 0.12, 47)
 
-[node name="WillowSwingFrame" parent="Recreation/PlaygroundSwing/Art" instance=ExtResource("38_qsbxf")]
+[node name="WillowSwingFrame" type="Node3D" parent="Recreation/PlaygroundSwing/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/activities/playground_art/willow-swing-frame.glb"
 
 [node name="swing_A_small_seat" type="Node3D" parent="Recreation/PlaygroundSwing/Art"]
 position = Vector3(0.0000076293945, 3.4700005, 0)
@@ -4027,7 +4101,9 @@ transform = Transform3D(0.875, 0, 0, 0, 0.875, 0, 0, 0, 0.875, 0, 0, 0)
 metadata/layout_size = Vector3(1.3474679, 0.83125, 3.5)
 metadata/layout_anchor = Vector3(44, 0.12, 55)
 
-[node name="WillowSeesawBase" parent="Recreation/PlaygroundSeesaw/Art" instance=ExtResource("39_2menl")]
+[node name="WillowSeesawBase" type="Node3D" parent="Recreation/PlaygroundSeesaw/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/activities/playground_art/willow-seesaw-base.glb"
 
 [node name="seesaw_small_seat" type="Node3D" parent="Recreation/PlaygroundSeesaw/Art"]
 position = Vector3(0, 0.5, 0)
@@ -4045,7 +4121,9 @@ transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 53, 0.148, 53)
 metadata/layout_size = Vector3(3.6, 0.40, 3.6)
 metadata/layout_anchor = Vector3(53, 0.12, 53)
 
-[node name="WillowSandbox" parent="Recreation/PlaygroundSandbox" instance=ExtResource("40_5clh4")]
+[node name="WillowSandbox" type="Node3D" parent="Recreation/PlaygroundSandbox"]
+script = ExtResource("town_visual")
+model_path = "res://game/activities/playground_art/willow-sandbox.glb"
 
 [node name="PlaygroundPicnic" type="Node3D" parent="Recreation"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57, 0.11999996, 48)
@@ -4054,7 +4132,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57, 0.11999996, 48)
 metadata/layout_size = Vector3(2.02, 0.78, 1.64)
 metadata/layout_anchor = Vector3(57, 0.12, 48)
 
-[node name="OakPicnicTable" type="Node3D" parent="Recreation/PlaygroundPicnic/Art" instance=ExtResource("41_t8fgo")]
+[node name="OakPicnicTable" type="Node3D" parent="Recreation/PlaygroundPicnic/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/park/green_art/oak-picnic.glb"
 
 [node name="EastSeat" type="Marker3D" parent="Recreation/PlaygroundPicnic"]
 position = Vector3(0.86, 0.468, 0)
@@ -4077,7 +4157,9 @@ position = Vector3(54, 0, -49)
 metadata/layout_size = Vector3(12.046, 5.451, 8.792)
 metadata/layout_anchor = Vector3(54, 0, -49)
 
-[node name="ExteriorArt" parent="StarlightStageGrounds/StarlightStage" instance=ExtResource("starlight_shell")]
+[node name="ExteriorArt" type="Node3D" parent="StarlightStageGrounds/StarlightStage"]
+script = ExtResource("town_visual")
+model_path = "res://game/starlight/exterior_art/starlight-stage.glb"
 
 [node name="StageShell" type="StaticBody3D" parent="StarlightStageGrounds/StarlightStage"]
 
@@ -4553,7 +4635,9 @@ transform = Transform3D(-1.22, 0, 0, 0, 1.22, 0, 0, 0, -1.22, 0, 0, 0)
 metadata/layout_size = Vector3(2.2941177, 1.9411763, 4.5)
 metadata/layout_anchor = Vector3(27.9, 0.088, 2.3)
 
-[node name="TownConvertible" type="Node3D" parent="VehicleBays/WillowWheels/DisplayConvertible/Art" instance=ExtResource("wb_town_convertible")]
+[node name="TownConvertible" type="Node3D" parent="VehicleBays/WillowWheels/DisplayConvertible/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/vehicles/art/town-convertible.glb"
 
 [node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/DisplayConvertible"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.472, -0.04411769)
@@ -4569,7 +4653,9 @@ transform = Transform3D(-1.22, 0, 0, 0, 1.22, 0, 0, 0, -1.22, 0, 0, 0)
 metadata/layout_size = Vector3(2.2941177, 1.9411763, 4.5)
 metadata/layout_anchor = Vector3(32.2, 0.088, 2.3)
 
-[node name="TownSporty" type="Node3D" parent="VehicleBays/WillowWheels/DisplaySporty/Art" instance=ExtResource("54_phws1")]
+[node name="TownSporty" type="Node3D" parent="VehicleBays/WillowWheels/DisplaySporty/Art"]
+script = ExtResource("town_visual")
+model_path = "res://game/vehicles/art/town-sporty.glb"
 
 [node name="SolidBody" type="StaticBody3D" parent="VehicleBays/WillowWheels/DisplaySporty"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.472, -0.04411769)

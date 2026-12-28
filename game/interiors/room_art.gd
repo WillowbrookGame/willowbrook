@@ -11,6 +11,7 @@ var _ghost_material: StandardMaterial3D
 var public_seats: Array[Dictionary] = []
 
 func build(id: String, profile: Dictionary) -> void:
+	if get_parent() and get_parent().has_meta("connected_room") and _build_special_room(id,profile): return
 	var world := WorldEnvironment.new()
 	world.environment = Environment.new()
 	world.environment.background_mode = Environment.BG_COLOR

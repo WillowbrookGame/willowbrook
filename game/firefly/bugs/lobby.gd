@@ -26,6 +26,68 @@ var _width := 1024.
 var _zoom := 1.
 
 
+var host_town: Node3D
+
+
+func _ready() -> void:
+	if not host_town:
+		super._ready()
+		return
+	player = host_town.player
+	camera = host_town.camera
+	profile = host_town.profile
+	arena_avatar = host_town.arena_avatar
+	_session = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+	set_physics_process(false)
+	set_process_input(false)
+	set_process_unhandled_input(false)
+	set_process_unhandled_key_input(false)
+
+
+func _exit_tree() -> void:
+	if not host_town: super._exit_tree()
+
+
+func setup(_id: String, _town: Node3D, _walker: CharacterBody3D, hud: CanvasLayer) -> void:
+	var light := DirectionalLight3D.new()
+	_build_town(Environment.new(),light)
+	light.free()
+	_build_zone_overlay(hud)
+	_setup_zone(hud)
+	sound.brook.stop()
+	var s: float = host_town._touch_layout_scale
+	_fit_zone_hud(get_viewport().get_visible_rect().size.x/s,s)
+
+
+func bounds() -> Vector2:
+	return BOUNDS
+
+
+func tick(dt: float) -> void:
+	look_yaw = host_town.look_yaw
+	look_pitch = host_town.look_pitch
+	_tick_zone(dt)
+
+
+func interaction_prompt() -> String:
+	return _town_extra_prompt()
+
+
+func interact() -> bool:
+	return _town_extra_interact()
+
+
+func set_zone_modal(open: bool) -> void:
+	if host_town:
+		zone_modal = open
+		host_town.set_zone_modal(open)
+	else: super.set_zone_modal(open)
+
+
+func _world_input_blocked() -> bool:
+	return host_town._world_input_blocked() if host_town else super._world_input_blocked()
+
+
 func current_zone_id() -> String:
 	return "museum"
 
@@ -115,7 +177,7 @@ func _setup_zone(hud: CanvasLayer) -> void:
 	add_child(bugs)
 	bugs.setup_lobby(self,hud)
 	bugs.pack.fit(_width,_zoom)
-	camera.far=95.
+	if not host_town: camera.far=95.
 
 
 func _fit_zone_hud(width: float,s: float) -> void:
@@ -133,7 +195,11 @@ func _input(event: InputEvent) -> void:
 
 
 func sync_bugs(data: Dictionary, id: int) -> void:
+	var prior := bool(bugs.room)
 	bugs.sync(data,id)
+	if host_town and prior != bool(bugs.room):
+		host_town.look_yaw = look_yaw
+		host_town.look_pitch = look_pitch
 	if bugs.room: return
 	for i in _signs.size():
 		var title := "My garden" if i==0 else VACANT
@@ -221,7 +287,7 @@ func _near_desk() -> int:
 
 func _town_extra_prompt() -> String:
 	if bugs.room: return bugs.prompt()
-	if _close(EXIT): return "Back to Town"
+	if not host_town and _close(EXIT): return "Back to Town"
 	if not bugs.online: return ""
 	var i := _near_desk()
 	if i<0: return ""
@@ -232,7 +298,7 @@ func _town_extra_prompt() -> String:
 
 func _town_extra_interact() -> bool:
 	if bugs.room: return bugs.interact(bugs.prompt())
-	if _close(EXIT):
+	if not host_town and _close(EXIT):
 		get_tree().set_meta("town_room_return",{"at":ART.RETURN_AT,"yaw":PI})
 		_change_zone(TOWN)
 		return true
@@ -280,7 +346,7 @@ func _flowers_tick(dt: float) -> void:
 		if _close(_flowers[i],.79): occupied|=1<<i
 		if _session:
 			for row in _session.rows.values():
-				if row.position.distance_squared_to(_flowers[i])<.625: occupied|=1<<i
+				if to_local(row.position).distance_squared_to(_flowers[i])<.625: occupied|=1<<i
 		if occupied&(1<<i) and not _lights.has(i): _bloom(i)
 		_glow[i].visible=(_played&(1<<i))!=0 or _lights.has(i)
 	for i: int in _lights.keys():
@@ -309,6 +375,10 @@ func _request_world_jump() -> void:
 
 func _update_camera(delta := 0.) -> void:
 	super._update_camera(delta)
+	focus_gallery()
+
+
+func focus_gallery() -> void:
 	if not bugs.gallery: return
 	var visits := bugs.gallery.visits
 	var blend := visits.focus
@@ -321,7 +391,7 @@ func _update_camera(delta := 0.) -> void:
 	var rest := camera.global_position-pivot
 	var arm := yaw*Vector3(.976 if placing else .897,.35 if placing else .429,-.44 if placing else -.27)
 	var path := rest.slerp(arm,blend)
-	var allowed := _camera_clear_distance(pivot,path)
+	var allowed: float = host_town._camera_clear_distance(pivot,path) if host_town else _camera_clear_distance(pivot,path)
 	var location := pivot+path.normalized()*minf(path.length(),maxf(.53,allowed))
 	var rotation := camera.global_basis.slerp(Basis.looking_at(pivot-location),minf(1.,blend*2.))
 	camera.global_transform=Transform3D(rotation,location)
@@ -352,7 +422,7 @@ func _visitor_names(tags: Array[Label3D]) -> void:
 
 
 func _process(dt: float) -> void:
-	super._process(dt)
+	if not host_town: super._process(dt)
 	if not _session or _session.rows.is_empty(): return
 	var tags: Array[Label3D]=[]
 	for id in _session.rows:

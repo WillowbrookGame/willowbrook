@@ -1,5 +1,6 @@
 """Original low-poly Island Dive Co. exterior. Blender: -b -P this file."""
-import bpy
+import bpy, sys
+walk_in = "--walk-in" in sys.argv
 from math import sin, cos, tau
 from pathlib import Path
 from random import Random
@@ -42,8 +43,18 @@ def board_front(x,y,z,w,h,panec):
     box(x,y-.34,z+.13,w-.09,.045,.04,cream)
 
 # Fixed 8.8 x 7 m gameplay envelope. Wall faces align with the existing collider.
-box(0,2.20,0,8.8,4.44,7,mint)
-box(0,.15,0,8.82,.30,7.02,wood)
+if walk_in:
+    # Four thin walls around the actual shop. Leave the centre clear for the leaf.
+    box(0,2.20,-3.47,8.8,4.44,.06,mint)
+    for side in (-4.37,4.37):
+        box(side,2.20,0,.06,4.44,7,mint)
+    for lo,hi in [(-4.4,-.08),(1.78,4.4)]:
+        box((lo+hi)/2,2.2,3.47,hi-lo,4.44,.06,mint)
+        box((lo+hi)/2,.15,3.49,hi-lo,.30,.04,wood)
+    box(.85,3.64,3.47,1.86,1.56,.06,mint)
+else:
+    box(0,2.20,0,8.8,4.44,7,mint)
+    box(0,.15,0,8.82,.30,7.02,wood)
 box(0,4.63,0,8.85,.50,7.04,navy)
 box(0,4.95,0,8.98,.18,7.16,cream)
 # Four-sided shallow standing-seam roof, solid top stays at y=5.30.
@@ -60,16 +71,29 @@ for i in range(1,13):
 for x in (-4.34,4.34):
     for z in (-3.44,3.44): box(x,2.26,z,.19,4.34,.19,cream)
 # Plinth remains trim, not a new step that requires collision.
-box(-1.73,.44,3.515,5.15,.15,.062,teal); box(3.13,.44,3.515,2.27,.15,.062,teal)
+box(-2.24 if walk_in else -1.73,.44,3.515,4.12 if walk_in else 5.15,.15,.062,teal)
+box(3.13,.44,3.515,2.27,.15,.062,teal)
 # Front entrance exactly aligned to existing portal, with display windows both sides.
 group="Shopfront"
 door=.85
-box(door,1.47,3.545,2.13,2.90,.14,white)
+if walk_in:
+    for x in (-.15,1.85):
+        box(x,1.45,3.25,.15,2.9,.77,white)
+    box(door,2.95,3.25,2.15,.18,.77,white)
+    group="DoorLeaf"
+else:
+    box(door,1.47,3.545,2.13,2.90,.14,white)
 box(door,1.46,3.632,1.81,2.81,.086,navy)
 box(door,1.66,3.682,1.61,1.97,.026,"4D919D")
 box(door,1.66,3.709,.045,1.95,.025,cream)
 box(door,1.12,3.712,1.63,.075,.032,teal)
 box(door+.44,.97,3.74,.23,.038,.078,brass)
+if walk_in:
+    box(door,1.62,3.575,1.56,1.82,.04,"4D919D")
+    box(door,1.37,3.54,1.36,.08,.07,brass)
+    box(door,1.67,3.54,.05,1.76,.025,cream)
+    group="Shopfront"
+    box(door,.024,3.21,1.91,.052,.98,wood)
 box(door,.06,3.64,2.15,.08,.28,wood)
 for x,w in [(-2.20,2.72),(3.10,1.68)]:
     board_front(x,1.99,3.55,w,1.99,"417384")
@@ -144,6 +168,12 @@ material.node_tree.links.new(a.outputs["Color"],nodes.get("Principled BSDF").inp
 nodes.get("Principled BSDF").inputs["Roughness"].default_value=.90
 tri=0
 for name,(v,f,colors) in parts.items():
+    if walk_in and name in ("ShopShell","Shopfront"):
+        # Fit the 12.46 m room inside. Keep hinges, canopy and boardwalk fixed.
+        def widen(x,depth,y):
+            x += min(0,x+.30)*.83 + max(0,x-2.1)*.35
+            return x, depth+max(0,depth+3.1)*.57, y
+        v=[widen(*point) for point in v]
     m=bpy.data.meshes.new(name);m.from_pydata(v,[],f);m.update()
     o=bpy.data.objects.new(name,m);bpy.context.collection.objects.link(o)
     o.data.materials.append(material)
@@ -151,6 +181,6 @@ for name,(v,f,colors) in parts.items():
     for pol,c in zip(m.polygons,colors):
         tri+=len(pol.loop_indices)-2
         for i in pol.loop_indices: color.data[i].color=c
-out=Path(__file__).with_name("island-dive-co.glb")
+out=Path(__file__).with_name("walk-in-shop.glb" if walk_in else "island-dive-co.glb")
 bpy.ops.export_scene.gltf(filepath=str(out),export_format="GLB",export_materials="EXPORT",export_animations=False,export_vertex_color="MATERIAL",export_normals=True)
 print("DIVE SHOP TRIANGLES",tri)

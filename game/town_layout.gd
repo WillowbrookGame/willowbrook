@@ -77,6 +77,18 @@ func _ready() -> void:
 	if scenery == null:
 		scenery = SCENERY.instantiate()
 		add_child(scenery)
+	var walk_library := "--library-stream" in OS.get_cmdline_user_args()
+	if walk_library:
+		var model := "res://game/library/exterior_art/walk-in-library.glb"
+		if ResourceLoader.exists(model):
+			scenery.get_node("ShopsAndLots/WillowLibrary/Art/WillowLibraryOriginal").model_path = model
+			scenery.get_node("Trees/Tree_43").position = Vector3(-27.6,0,-26)
+			_roof_shapes = _roof_shapes.duplicate()
+			_roof_shapes.erase("WillowLibrary")
+			set_meta("walk_library",true)
+	preload("res://game/town_stream.gd").install(self, scenery, not _roof_shapes.is_empty())
+	if has_node("TownStream"):
+		$TownStream.link_trim(scenery.get_node("NurseryAndGarden/CommunityGarden"))
 	_apply_scenery_finish()
 	# Keep the old roadside tree but clear the new west wall and approach.
 	var civic_tree := scenery.get_node("Trees/Tree_16") as Node3D
@@ -110,6 +122,8 @@ func _ready() -> void:
 		var starter := scenery.get_node("StarterHomes/HouseExterior_%d" % (plot+1)) as Node3D
 		_static_roof(starter,starter.get_child(0) as Node3D)
 		_starter_facades.append(starter)
+		if has_node("TownStream"):
+			$TownStream.link_trim(starter.get_child(0))
 		_facades[plot] = starter
 	var ferry := FERRY.new()
 	ferry.name = "FerryLanding"

@@ -1,0 +1,12 @@
+[gd_scene format=4]
+
+[ext_resource type="PackedScene" path="res://game/world_props/gannet-point.glb" id="wb_gannet_point"]
+
+[ext_resource type="PackedScene" path="res://game/beach_art/seabirds/beach_seabirds.tscn" id="wb_beach_birds"]
+
+[node name="IslandHorizon" type="Node3D"]
+
+[node name="GannetPoint" parent="." instance=ExtResource("wb_gannet_point")]
+position = Vector3(-32, -0.17, -111)
+
+[node name="BeachSeabirds" parent="." instance=ExtResource("wb_beach_birds")]

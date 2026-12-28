@@ -920,6 +920,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
     // Cosmetic only. Clear previous gear even when an older client omits it.
+    pose.riverValley=pose.zone==='woods'&&m.riverValley===true;
     pose.seaScooter=pose.zone==='reef'&&['ride','boost'].includes(m.seaScooter)?m.seaScooter:null;
     if(accounts&&pose.zone==='reef'&&m.seaScooter==='echo'&&canyonPrizes(p.profile))pose.seaScooter='echo';
     if(accounts&&pose.zone==='reef'&&m.seaScooter==='manta'&&canRideManta(p.profile))pose.seaScooter='manta';
@@ -933,7 +934,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     bugs.approach(p,pose,now);
     if(p.zone==='woods'&&pose.zone!=='woods')wheel.leave(p);
     if(p.zone==='reef'&&pose.zone!=='reef')reefCargo.release(p);
-    if(p.zone==='rapids'&&pose.zone!=='rapids')rapids.leave(p);
+    if((p.zone==='rapids'||p.riverValley)&&(p.zone!==pose.zone||p.riverValley&&!pose.riverValley))rapids.leave(p);
     if(p.zone==='snowbell'&&pose.zone!=='snowbell')rally.leave(p);
     if(p.zone==='arcade'&&pose.zone!=='arcade')clearArcade(p);
     trackHideDoor(p,pose,now);

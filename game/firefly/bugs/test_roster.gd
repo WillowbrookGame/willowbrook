@@ -9,7 +9,7 @@ const MOTION=preload("garden_motion.gd")
 func _check_rig(item: Dictionary) -> void:
 	var kind: int=item.kind
 	var entry: Dictionary=BUG.BOOK.data.species[kind]
-	check(BUG.MODELS[kind].resource_path.get_file()==entry.model+".glb","Catalog mesh "+str(kind))
+	check(BUG.species_model(kind).resource_path.get_file()==entry.model+".glb","Catalog mesh "+str(kind))
 	var test := BUG.new()
 	world.add_child(test)
 	test.form(item)

@@ -223,7 +223,7 @@ func _next_hop(dest: int) -> int:
 	return _at
 
 
-func tick(delta: float, body: CharacterBody3D) -> void:
+func tick(delta: float, body: CharacterBody3D, woods_position := body.position) -> void:
 	_elapsed+=delta
 	view.phase=fmod(_elapsed/480.,1.)
 	if self_row[5]>0:
@@ -231,7 +231,7 @@ func tick(delta: float, body: CharacterBody3D) -> void:
 		self_row[5]=mini(4,1+int(_warm/3.3))
 	var f: Array = view.fox
 	var fox := Vector2(f[0],f[1])
-	var pos := Vector2(body.position.x,body.position.z)
+	var pos := Vector2(woods_position.x,woods_position.z)
 	var resting: bool = self_row[1]!=""
 	if resting: pos=_place((sites.seats if self_row[1]=="sit" else sites.beds)[self_row[2]])
 	var v := body.get_real_velocity().length() if not resting else 0.

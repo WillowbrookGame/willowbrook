@@ -2,6 +2,7 @@
 extends RefCounted
 ## Assign a touch once. A tap reserved by a visible HUD button never becomes a look drag.
 var _hud: CanvasLayer
+var zone_hud: CanvasLayer
 var _player: CharacterBody3D
 var utility_button: Button
 var extra_button_row: Control
@@ -85,6 +86,9 @@ func _hit(button: Button, point: Vector2) -> bool:
 func _button_at(point: Vector2) -> Button:
 	# In a HUD the direct controls are jump/interact, fishing buttons, and utility menus.
 	# Modal windows deliberately keep native Godot GUI rather than this action routing.
+	# The connected Woods draws its own controls above the Town HUD.
+	var zone_button := _hud_button(zone_hud,point)
+	if zone_button != null: return zone_button
 	if _hit(utility_button,point):
 		return utility_button
 	if is_instance_valid(extra_button_row) and extra_button_row.is_visible_in_tree():
@@ -92,10 +96,14 @@ func _button_at(point: Vector2) -> Button:
 			var button := extra_button_row.get_child(i) as Button
 			if _hit(button, point):
 				return button
-	if not is_instance_valid(_hud):
+	return _hud_button(_hud,point)
+
+
+func _hud_button(hud: CanvasLayer, point: Vector2) -> Button:
+	if not is_instance_valid(hud) or not hud.visible:
 		return null
-	for i in range(_hud.get_child_count() - 1,-1,-1):
-		var button := _hud.get_child(i) as Button
+	for i in range(hud.get_child_count() - 1,-1,-1):
+		var button := hud.get_child(i) as Button
 		if _hit(button,point):
 			return button
 	return null

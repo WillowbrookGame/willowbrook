@@ -6,7 +6,7 @@ const WATER := preload("res://game/firefly/creek.gdshader")
 const GLOW := preload("res://game/firefly/glow.gdshader")
 const BOUNDS := Vector2(35,31)
 # Local centres shared with the two canvas shells in build_woods.py.
-const TENTS := [Vector3(-4,0,-2),Vector3(2,0,-4)]
+const TENTS := TRAIL.TENTS
 const GREEN := Color("255765")
 const PATH := Color("a07879")
 var rng := RandomNumberGenerator.new()
@@ -22,8 +22,9 @@ var springs: Array[Vector3] = []
 var _trails: Array[PackedVector2Array] = []
 var _canopy: Array[Vector2] = []
 var foxes: Array[Node3D] = []
-var firelight := OmniLight3D.new()
-var crackle := AudioStreamPlayer.new()
+var firelight: OmniLight3D
+var _fire_origin: Vector3
+var crackle: AudioStreamPlayer
 var _env: Environment
 var _sun: DirectionalLight3D
 var _clock := 0.0
@@ -31,7 +32,50 @@ var _ripple := 2.0
 var _falls: MeshInstance3D
 var _foam: Array[MeshInstance3D] = []
 
+# The standalone map drains the same jobs synchronously. The connected
+# trail advances one job per frame, including one strip of terrain.
+var connected := false
+var _row := -38
+var _verts := PackedVector3Array()
+var _colors_ground := PackedColorArray()
+var _indices := PackedInt32Array()
+var job := "kit"
+
 func grow(env: Environment, sun: DirectionalLight3D) -> void:
+	while job != "ready":
+		grow_step(env,sun)
+
+
+func grow_step(env: Environment, sun: DirectionalLight3D) -> void:
+	match job:
+		"kit":
+			_unpack(env,sun)
+			_paths()
+			job = "trees"
+		"trees":
+			_trees()
+			job = "terrain"
+		"terrain":
+			_rows()
+			if _row == 39: job = "meadow"
+		"meadow":
+			_meadow()
+			job = "creek"
+		"creek":
+			_creek()
+			job = "landmarks"
+		"landmarks":
+			_landmarks()
+			job = "batches"
+		"batches":
+			_flush()
+			if not connected: TRAIL.gate($TownGate, "Willowbrook")
+			for mesh: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			job = "ready"
+
+
+func _unpack(env: Environment, sun: DirectionalLight3D) -> void:
 	rng.seed = 650
 	var kit := KIT.instantiate()
 	for node: MeshInstance3D in kit.find_children("*","MeshInstance3D",true,false):
@@ -43,15 +87,6 @@ func grow(env: Environment, sun: DirectionalLight3D) -> void:
 	for node: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
 		node.material_override = baked
 	_light(env, sun)
-	_paths()
-	_trees()
-	_meadow()
-	_creek()
-	_landmarks()
-	_flush()
-	TRAIL.gate($TownGate, "Willowbrook")
-	for mesh: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _light(env: Environment, sun: DirectionalLight3D) -> void:
@@ -69,14 +104,14 @@ func _light(env: Environment, sun: DirectionalLight3D) -> void:
 	sun.light_color = Color("ffe1cd")
 	sun.light_energy = .49
 	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
+	if not connected: env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color("7368ac")
 	env.fog_light_energy = .86
 	env.fog_depth_begin = 6
 	env.fog_depth_end = 65
 	env.fog_depth_curve = 1.57
-	env.fog_density = .96
-	env.fog_sky_affect = .04
+	env.fog_density = .029 if connected else .96
+	env.fog_sky_affect = .16 if connected else .04
 
 
 func piece(id: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
@@ -89,7 +124,12 @@ func piece(id: String, at: Vector3, parent: Node3D = self) -> MeshInstance3D:
 
 
 func _place(id: String, at: Vector3, size: float) -> void:
-	if not _batch.has(id): _batch[id] = []
+	if connected and at.z>30: return
+	# Draw the entry, creek and far bank independently on the long trail.
+	var key := id
+	if connected:
+		key += "_%d" % (0 if at.z>16 else (1 if at.z>3 else 2))
+	if not _batch.has(key): _batch[key] = []
 	var basis := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*size)
 	# Consume the same rotation even for skipped plants so the seeded forest,
 	# rocks and fireflies outside camp keep their exact placements.
@@ -100,7 +140,7 @@ func _place(id: String, at: Vector3, size: float) -> void:
 			# Include the sloping canvas edges, the rear and the front guy ropes.
 			var start: Vector3=$Camp.position+centre-Vector3(2.26,.12,2.26)
 			if bounds.intersects(AABB(start,Vector3(4.52,3.12,5.46))): return
-	_batch[id].append(pose)
+	_batch[key].append(pose)
 
 
 func _spark(at: Vector3, size: float, color := Color("ffc045"), speed := 0.0, wing := -1.0) -> void:
@@ -113,12 +153,13 @@ func _flush() -> void:
 	for id: String in _batch:
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = meshes[id]
+		batch.mesh = meshes[id.get_slice("_",0) if connected else id]
 		batch.instance_count = _batch[id].size()
 		for i in batch.instance_count:
 			batch.set_instance_transform(i,_batch[id][i])
 		var group := MultiMeshInstance3D.new()
 		group.name = id
+		if connected: group.set_meta("band",int(id.get_slice("_",1)))
 		group.multimesh = batch
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(group)
@@ -216,25 +257,28 @@ func _ground_color(p: Vector2) -> Color:
 	return c * Color(shade,shade,shade) * Color.WHITE.lerp(Color(.83,.86,.94),rng.randf())
 
 
-func _meadow() -> void:
+func _rows() -> void:
 	# One vertex-coloured carpet, including the sloping banks of the ford.
-	var verts := PackedVector3Array()
-	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
-	for z in range(-38,39):
+	var end := mini(_row+4,39)
+	for z in range(_row,end):
 		for x in range(-43,44):
 			var p := Vector2(x+rng.randf_range(-.31,.31),z)
 			if abs(z)>4: p.y += rng.randf_range(-.29,.29)
 			var h := clampf(abs(z)-4,-2,0)*.425
-			var i := verts.size()
-			verts.append(Vector3(p.x,h,p.y))
-			colors.append(_ground_color(p))
-			if z>-38 and x>-43: indices.append_array([i-88,i-1,i,i-88,i,i-87])
+			if connected and z>=22: h += .016
+			var i := _verts.size()
+			_verts.append(Vector3(p.x,h,p.y))
+			_colors_ground.append(_ground_color(p))
+			if z>-38 and x>-43 and (not connected or z<=30): _indices.append_array([i-88,i-1,i,i-88,i,i-87])
+	_row = end
+
+
+func _meadow() -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_VERTEX] = _verts
+	arrays[Mesh.ARRAY_COLOR] = _colors_ground
+	arrays[Mesh.ARRAY_INDEX] = _indices
 	var ground := ArrayMesh.new()
 	ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var grass := TRAIL.paint()
@@ -243,9 +287,15 @@ func _meadow() -> void:
 	ground.surface_set_material(0,grass)
 	var meadow := MeshInstance3D.new()
 	meadow.mesh = ground
+	_verts.clear()
+	_colors_ground.clear()
+	_indices.clear()
 	add_child(meadow)
 	for side in [-1,1]:
-		TRAIL.solid(self,Vector3(0,-.5,side*21),Vector3(80,1,34))
+		if connected and side==1:
+			TRAIL.solid(self,Vector3(0,-.5,17),Vector3(80,1,26))
+		else:
+			TRAIL.solid(self,Vector3(0,-.5,side*21),Vector3(80,1,34))
 		TRAIL.solid(self,Vector3(0,-.425-.055,side*3),Vector3(80,.1,2.19),Vector3(-side*atan(.425),0,0))
 	TRAIL.solid(self,Vector3(0,-1.35,0),Vector3(80,1,4.1))
 	for line in _trails:
@@ -307,6 +357,10 @@ func _creek() -> void:
 		if i%3: _place("Pad",p-Vector3(0,-.035,s*1.32),rng.randf_range(.59,1.07))
 	for i in range(-3,4):
 		_place("Rock",Vector3(24+.38*sin(1.5*i),-.59,i*1.08),.78)
+	_banks()
+
+
+func _banks() -> void:
 	for x in [-1.77,1.77]:
 		for z in [-4.36,0,4.36]: _spark($Bridge.position+Vector3(x,1.48,z),2.71)
 		TRAIL.solid($Bridge,Vector3(x,.51,0),Vector3(.19,1.12,8.83))
@@ -328,18 +382,15 @@ func _landmarks() -> void:
 	for i in 28:
 		var a := TAU*i/28
 		_spark($WishingTree.position+Vector3(5.7*cos(a),rng.randf_range(2.6,7),5.7*sin(a)),2.5,Color("ff98b8"),.45)
-	for centre: Vector3 in TENTS:
-		var x := centre.x
-		var z := centre.z
-		for side in [-1,1]:
-			TRAIL.solid($Camp,Vector3(x+side*1.28,1.27,z),Vector3(1.46,2.75,4.14))
-		TRAIL.solid($Camp,Vector3(x,1,z-2),Vector3(4,2,.2))
+	TRAIL.camp_collision($Camp)
 	var pit: Vector3 = $Camp.position+Vector3(0,.82,2)
 	_spark(pit,6.3,Color("ff6518"))
-	TRAIL.solid($Camp,Vector3(0,.34,2),Vector3(1.58,.68,1.58))
-	for side in [-1,1]:
-		TRAIL.solid($Camp,Vector3(side*2.06,.28,2.98),Vector3(.54,.56,2.5),Vector3(0,-side*.32,0))
 	_hearth(pit)
+	_ridge()
+	_wildlife()
+
+
+func _ridge() -> void:
 	TRAIL.solid($Treehouse,Vector3(0,4,-1.62),Vector3(2.18,9,2.23))
 	TRAIL.solid($Treehouse,Vector3(0,3.87,0),Vector3(7.61,.26,6.63))
 	TRAIL.solid($Treehouse,Vector3(0,7.61,0),Vector3(4.93,1.54,4.81))
@@ -348,7 +399,7 @@ func _landmarks() -> void:
 		TRAIL.solid($Treehouse,Vector3(side*1.61,5.43,1.62),Vector3(1.45,2.86,.2))
 		_spark($Treehouse.position+Vector3(side*1.58,5.6,1.97),3.4)
 		_spark($Treehouse.position+Vector3(side*3.64,6.5,3),3.7)
-	var start: Vector3 = $Treehouse/Zipline.global_position+Vector3.UP*2.1
+	var start: Vector3 = to_local($Treehouse/Zipline.global_position)+Vector3.UP*2.1
 	var finish: Vector3 = $Landing.position+Vector3.UP*2.1
 	# Cantilevered supports keep both ends clear of the rider.
 	for p: Vector3 in [start,finish]:
@@ -356,7 +407,10 @@ func _landmarks() -> void:
 		ZONE.box(self,"ZipPost",p+Vector3(-1.14,.18-height*.5,0),Vector3(.15,height,.15),Color("9c6050"))
 		ZONE.box(self,"ZipArm",p+Vector3(-.54,0,0),Vector3(1.34,.14,.15),Color("b3744e"))
 	ZONE.box(self,"SkyWire",(start+finish)*.5,Vector3(.035,.035,start.distance_to(finish)),Color("eed18b"))
-	$SkyWire.look_at(finish)
+	$SkyWire.look_at(to_global(finish))
+
+
+func _wildlife() -> void:
 	for p in [Vector3(-18,0,-10),Vector3(-14,0,-15),Vector3(-20,0,-18),Vector3(20,0,17),Vector3(23,0,13)]:
 		_place("Cap%d"%(springs.size()%3),p,1)
 		TRAIL.solid(self,p+Vector3.UP*.77,Vector3(1.62,1.61,1.62))
@@ -383,7 +437,7 @@ func _hearth(pit: Vector3) -> void:
 	# stone ring, logs and tents without putting them in the lighting pass.
 	var reflected := ShaderMaterial.new()
 	reflected.shader=preload("res://game/firefly/firelight.gdshader")
-	reflected.set_shader_parameter("pit",pit)
+	reflected.set_shader_parameter("pit",to_global(pit))
 	for mesh: MeshInstance3D in $Camp.find_children("*","MeshInstance3D",true,false):
 		mesh.material_override=reflected
 	var hearth := preload("res://game/firefly/hearth.glb").instantiate()
@@ -417,11 +471,16 @@ func _hearth(pit: Vector3) -> void:
 	wash.position = pit-Vector3.UP*.808
 	wash.material_override = warmth
 	add_child(wash)
-	firelight.light_color = Color("ff9b4c")
-	firelight.omni_range = 6.8
-	firelight.position = pit+Vector3.UP*.46
-	firelight.shadow_enabled = false
-	add_child(firelight)
+	_fire_origin = pit+Vector3.UP*.46
+	# Streamed camps keep the painted flicker and the additive ground glow.
+	if not connected:
+		firelight = OmniLight3D.new()
+		firelight.light_color = Color("ff9b4c")
+		firelight.omni_range = 6.8
+		firelight.position = _fire_origin
+		firelight.shadow_enabled = false
+		add_child(firelight)
+	crackle = AudioStreamPlayer.new()
 	crackle.stream = preload("res://game/firefly/crackle.wav")
 	crackle.volume_db = -64
 	add_child(crackle)
@@ -448,14 +507,16 @@ func animate(delta: float, at: Vector3, festival: float) -> void:
 		if d.length_squared()<120 and d.length_squared()>.01:
 			fox.rotation.y = lerp_angle(fox.rotation.y,atan2(d.x,d.z),minf(1,delta*3))
 		fox.scale.y = 1+.044*sin(_clock*3.1+fox.position.x)
-	var distance := at.distance_to(firelight.position)
-	firelight.visible = distance<14
-	firelight.light_energy = 2.05+.18*sin(_clock*6.2)+.12*sin(_clock*11.1)
-	crackle.volume_db = lerpf(-5,-64,smoothstep(1,16,distance))
+	var distance := at.distance_to(_fire_origin)
+	if firelight:
+		firelight.visible = distance<14
+		firelight.light_energy = 2.05+.18*sin(_clock*6.2)+.12*sin(_clock*11.1)
+	if crackle: crackle.volume_db = lerpf(-5,-64,smoothstep(1,16,distance))
 	# Don't strand the third-person camera outside the curtain of water.
-	var eye := get_viewport().get_camera_3d().global_position
-	var edge := _falls.global_position.x
-	_falls.visible = (eye.x-edge)*(at.x-edge)>0 and absf(eye.x-edge)>.31
+	var eye := to_local(get_viewport().get_camera_3d().global_position)
+	if _falls:
+		var edge := _falls.position.x
+		_falls.visible = (eye.x-edge)*(at.x-edge)>0 and absf(eye.x-edge)>.31
 	for i in _foam.size():
 		_foam[i].position.y = -.25+.12*sin(_clock*5.5+i*2.1)
 		_foam[i].scale.y = 1.15+.4*sin(_clock*7.1+i*1.5)

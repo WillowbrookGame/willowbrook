@@ -28,6 +28,7 @@ var _origin_id := 0
 
 
 static func destination(tree: SceneTree, path: String) -> Array:
+	if path == "res://game/town.tscn" and tree.has_meta("airfield_dash"): return ["plane","Airfield"]
 	if path == "res://game/room.tscn":
 		var room := str(tree.get_meta("room_destination","library"))
 		if ROOM_NAMES.has(room):

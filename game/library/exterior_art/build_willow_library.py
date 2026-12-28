@@ -4,6 +4,7 @@ from pathlib import Path
 from mathutils import Vector
 bpy.ops.wm.read_factory_settings(use_empty=True)
 out=Path(__file__).resolve().parent
+walk = '--walk-in' in sys.argv
 random.seed(48)
 def mat(name,c,r=.84):
     m=bpy.data.materials.new(name);m.diffuse_color=(*c,1);m.use_nodes=True
@@ -67,10 +68,23 @@ def window_arch(x,w,z0,base,rise):
     face('Window belt sash',x,z0+1.0,w-.18,.05,blue,y-.162)
     face('Stone sill',x,z0-.037,w+.32,.105,stone,y-.14,d=.23)
 # Main mass and flat roof, with limestone framing around the clay brick.
-box('Library brick core',0,.36,2.84,10.0,5.94,5.68,brick)
-box('Slate base',0,.36,.24,10.09,6.03,.48,plinth)
-box('Limestone lower skirt',0,.36,.52,10.15,6.05,.13,stone_shadow)
-box('Reading room sill belt',0,.36,1.20,10.15,6.02,.12,stone)
+if walk:
+    # Hollow walls behind the original front entrance. Leave an open reveal.
+    for name,z,w,d,h,m in [('brick',2.84,10.,5.94,5.68,brick),
+                         ('base',.24,10.09,6.03,.48,plinth),
+                         ('skirt',.52,10.15,6.05,.13,stone_shadow),
+                         ('sill',1.20,10.15,6.02,.12,stone)]:
+        for x in [-w/2+.045,w/2-.045]:
+            box(name,x,.36,z,.09,d,h,m)
+        box(name,0,.36+d/2-.046,z,w,.092,h,m)
+        for l,r in [(-w/2,-2.12),(-.54,w/2)]:
+            box(name,(l+r)/2,.36-d/2+.053,z,r-l,.106,h,m)
+    box('Header',-1.33,-2.55,4.18,1.59,.126,3.,brick)
+else:
+    box('Library brick core',0,.36,2.84,10.0,5.94,5.68,brick)
+    box('Slate base',0,.36,.24,10.09,6.03,.48,plinth)
+    box('Limestone lower skirt',0,.36,.52,10.15,6.05,.13,stone_shadow)
+    box('Reading room sill belt',0,.36,1.20,10.15,6.02,.12,stone)
 box('Cornice shadow',0,.36,5.16,10.20,6.12,.11,brick_dark)
 box('Limestone cornice',0,.36,5.30,10.36,6.18,.20,stone)
 box('Blue roof membrane',0,.36,5.625,10.22,6.10,.21,blue)
@@ -91,7 +105,12 @@ for k in range(10):
         face('Individual clay brick',xp,z+.019,.21,.105,brick_hi if (k+int(x))%4<2 else brick_dark,y=-2.622,d=.025)
 # Entry pavilion and book relief, centered on the existing, slightly off-axis door.
 entry=-1.33
-face('Entry limestone pavilion',entry,2.73,2.37,5.41,stone,y=-2.652,d=.26)
+if walk:
+    for x in [entry-.986,entry+.986]:
+        face('Reveal',x,1.35,.39,2.7,stone,y=-2.54,d=.53)
+    face('Keystone',entry,4.045,2.37,2.78,stone,y=-2.59,d=.38)
+else: face('Entry limestone pavilion',entry,2.73,2.37,5.41,stone,y=-2.652,d=.26)
+leaf_start=len(parts)
 face('Midnight double door',entry,1.35,1.56,2.64,blue,y=-2.835,d=.102)
 for x in [entry-.385,entry+.385]:
     face('Door clear glass',x,1.62,.58,1.45,glass,y=-2.91,d=.045)
@@ -99,6 +118,21 @@ for x in [entry-.385,entry+.385]:
     face('Door kick panel',x,.39,.62,.50,night,y=-2.905)
     for z in [1.26,1.85]:face('Entry sash',x,z,.64,.041,blue,y=-2.94)
 for x in [entry-.105,entry+.105]:face('Brass pull handle',x,1.18,.062,.34,brass,y=-2.96,d=.11)
+if walk:
+    leaves=parts[leaf_start:]
+    del parts[leaf_start:]
+    for sign in (-1,1):
+        box('Inner oak panel',entry+sign*.385,-2.772,1.34,.74,.03,2.55,night)
+        box('Inner glass',entry+sign*.385,-2.748,1.62,.58,.027,1.45,glass)
+        box('Inner pull',entry+sign*.105,-2.70,1.18,.062,.09,.34,brass)
+    leaves.extend(parts[leaf_start:])
+    del parts[leaf_start:]
+    bpy.ops.object.select_all(action='DESELECT')
+    for item in leaves:item.select_set(True)
+    bpy.context.view_layer.objects.active=leaves[0]
+    bpy.ops.object.join()
+    leaf=bpy.context.object
+    leaf.name='DoorLeaf'
 face('Entry lintel',entry,2.803,2.07,.17,stone_shadow,y=-2.85,d=.24)
 face('Threshold',entry,.07,1.73,.14,stone_shadow,y=-2.85,d=.29)
 for x in [entry-.98,entry+.98]:
@@ -156,6 +190,16 @@ for x in [-4.61,2.29]:
         px=x+random.uniform(-.27,.27);py=-2.905+random.uniform(-.19,.19);h=random.uniform(.15,.32)
         rod('Rosemary leaves',(px,py,.636),(px+random.uniform(-.09,.09),py,.635+h),.057,rosemary if i%2 else clover,5,.009)
         if i%4==0:rod('Cream flower',(px,py,.68+h),(px,py,.72+h),.045,petal,6,.018)
+if walk:
+    # Stretch only the wings and the back. Door, lettering and book drop
+    # stay at their authored Town locations.
+    for item in parts:
+        if item.name.startswith(('Book drop','Book slot','Window garden','Trough','Planter','Rosemary','Cream flower')):continue
+        for v in item.data.vertices:
+            x,y,z=v.co
+            if x < -2.85:v.co.x=-2.85+(x+2.85)*5.68/2.15
+            if x > .22:v.co.x=.22+(x-.22)*5.65/4.78
+            if y > -2.35:v.co.y=-2.35+(y+2.35)*10.85/5.68
 if '--save-blend' in sys.argv:
     src=out.parent.parent.parent/'art-source'
     src.mkdir(exist_ok=True);(src/'.gdignore').touch()
@@ -167,4 +211,5 @@ bpy.ops.object.join()
 model=bpy.context.object;model.name='WillowLibrary_Original'
 model.data.calc_loop_triangles()
 print('WILLOW_LIBRARY_TRIANGLES',len(model.data.loop_triangles),'MATERIALS',len(model.data.materials))
-bpy.ops.export_scene.gltf(filepath=str(out/'willow-library.glb'),export_format='GLB',use_selection=True)
+if walk:leaf.select_set(True)
+bpy.ops.export_scene.gltf(filepath=str(out/('walk-in-library.glb' if walk else 'willow-library.glb')),export_format='GLB',use_selection=True)

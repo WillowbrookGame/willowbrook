@@ -2,6 +2,7 @@ extends "res://game/interiors/room.gd"
 
 const LIBRARY_LAYOUT := preload("res://game/library/room_layout.tscn")
 const SHELVING := preload("res://game/library/shelving_preview.gd")
+var entrance
 var shelving: SHELVING
 const CLERK_PROMPT := "Talk to the librarian"
 
@@ -9,7 +10,7 @@ func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, roo
 	super.setup(room_id,room_host,body_player,room_hud)
 	# The spawn faces inward. Start inside the doorway before physics can
 	# shorten the boom, then let the normal camera open up as space allows.
-	room_host.camera_tight = true
+	if not entrance: room_host.camera_tight = true
 	var account := _account()
 	if not OS.has_feature("web") or (account != null and account.library_shelving_available()):
 		if is_instance_valid(job_art):
@@ -26,7 +27,13 @@ func _room_title(key: String) -> String:
 	return "Willowbrook Library" if key == "library" else ""
 
 func _new_room_art() -> ART:
-	return LIBRARY_LAYOUT.instantiate() as ART
+	var layout = LIBRARY_LAYOUT.instantiate()
+	if entrance:
+		layout.walk_in = entrance.pieces.front()
+		# Town already owns the world lighting.
+		layout.get_node("RoomEnvironment").free()
+		layout.get_node("RoomLight").free()
+	return layout
 
 func _welcomes_visitors() -> bool:
 	return true
@@ -37,7 +44,12 @@ func _publishes_sitting() -> bool:
 func _clerk_prompt() -> String:
 	return CLERK_PROMPT
 
+func _near_exit() -> bool:
+	return entrance.can_open() if entrance else super._near_exit()
+
+
 func interaction_prompt() -> String:
+	if entrance and _near_exit() and not is_modal_open() and not seated: return "Open door"
 	if is_instance_valid(shelving) and not is_modal_open() and not seated and not _near_exit():
 		var task := shelving.prompt()
 		if not task.is_empty(): return task
@@ -48,6 +60,9 @@ func interaction_prompt() -> String:
 	return super.interaction_prompt()
 
 func _interact_room_specific(prompt: String) -> bool:
+	if entrance and prompt == "Open door":
+		entrance.open()
+		return true
 	if is_instance_valid(shelving) and prompt == shelving.prompt() and shelving.interact(): return true
 	if prompt != CLERK_PROMPT: return false
 	_library_menu()

@@ -15,7 +15,7 @@ var bags: Array[MeshInstance3D] = []
 var maple: Node3D
 var _clock := 0.
 var _bedtime := 0.
-var _cocoa := Node3D.new()
+var _cocoa: Node3D
 var _steam := []
 var _circle := 0.
 var _last_pose := ""
@@ -89,6 +89,7 @@ func setup(world: Node) -> void:
 	shadow.scale=Vector3(.59,1.,.92)
 	maple.add_child(shadow)
 	for i in 2: bags.append(_bag(i))
+	_cocoa = Node3D.new()
 	add_child(_cocoa)
 	_cocoa.hide()
 	var mug := CylinderMesh.new()
@@ -198,8 +199,8 @@ func _rest(model: Node3D, row: Array) -> Vector3:
 	var nap: bool=row[1]=="sleep"
 	var pos := point((sites.beds if nap else sites.seats)[int(row[2])])
 	var yaw := 0. if nap else atan2(FIRE.x-pos.x,FIRE.z-pos.z)
-	model.global_rotation=Vector3(-PI*.5+.145 if nap else 0.,yaw,0.)
-	model.global_position=pos+(Vector3(0,.36,.725) if nap else Vector3(0,.55,.07).rotated(Vector3.UP,yaw))
+	model.global_rotation=Vector3(-PI*.5+.145 if nap else 0.,yaw+global_rotation.y,0.)
+	model.global_position=to_global(pos+(Vector3(0,.36,.725) if nap else Vector3(0,.55,.07).rotated(Vector3.UP,yaw)))
 	return pos
 
 
@@ -215,7 +216,7 @@ func remote(peer: Dictionary, row: Array) -> bool:
 		return false
 	model.set_meta("camp_rest",true)
 	var pos := _rest(model,row)
-	if label: label.global_position=pos+Vector3.UP*(1.12 if row[1]=="sleep" else 1.97)
+	if label: label.global_position=to_global(pos)+Vector3.UP*(1.12 if row[1]=="sleep" else 1.97)
 	var clip := "sit" if row[1]=="sit" else "idle"
 	if peer.animation.current_animation!=clip:
 		peer.animation.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
@@ -256,7 +257,7 @@ func _dress(row: Array, model: Node3D, slot: int) -> void:
 	if not kit.pole.visible and not kit.lamp.visible: return
 	var rig := model.get_node("TrailWalker/Skeleton3D") as Skeleton3D
 	var bone := rig.find_bone("wrist-right")
-	var wrist := rig.to_global(rig.get_bone_global_pose(bone).origin)
+	var wrist := to_local(rig.to_global(rig.get_bone_global_pose(bone).origin))
 	if kit.lamp.visible:
 		kit.lamp.visible=not model.get_parent().has_node("Trolley")
 		kit.lamp.position=wrist-Vector3.UP*.31
@@ -264,7 +265,7 @@ func _dress(row: Array, model: Node3D, slot: int) -> void:
 	if kit.pole.visible:
 		var tip := FIRE.lerp(wrist,.27)+Vector3.UP*(.94+.035*sin(_clock*3.))
 		kit.pole.position=wrist.lerp(tip,.5)
-		kit.pole.look_at(tip)
+		kit.pole.look_at(to_global(tip))
 		kit.pole.scale.z=wrist.distance_to(tip)
 		kit.sweet.position=tip+Vector3.UP*(.09 if row[6] else 0.)
 		kit.sweet.rotation=kit.pole.rotation
@@ -295,7 +296,7 @@ func tick(delta: float, state: Dictionary, rows: Dictionary, me: int, peers: Dic
 		host._shadow.hide()
 		var nap := pose=="sleep"
 		var focal := pos+Vector3(0,.78,.68) if nap else pos.lerp(FIRE,.48)+Vector3.UP*.81
-		host.camera.look_at_from_position(focal+Vector3(0,1.64 if nap else 1.67,4.28 if nap else 4.55).rotated(Vector3.UP,clampf(host.look_yaw,-.32,.32) if nap else host.look_yaw),focal)
+		host.camera.look_at_from_position(to_global(focal+Vector3(0,1.64 if nap else 1.67,4.28 if nap else 4.55).rotated(Vector3.UP,clampf(host.look_yaw,-.32,.32) if nap else host.look_yaw)),to_global(focal))
 		_bedtime+=delta
 		if nap and _bedtime>6.5:
 			_cocoa.show()

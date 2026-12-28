@@ -65,7 +65,7 @@ func _refresh_access() -> void:
 		has_jetpack = BAG.licensed(get_tree(),"jetpack")
 
 func enabled() -> bool:
-	return has_jetpack and host.backpack != null and host.backpack.equipped() == "jetpack"
+	return has_jetpack and not host.indoor and host.current_zone_id() != "airfield" and host.backpack != null and host.backpack.equipped() == "jetpack"
 
 func network_pose() -> Dictionary:
 	if not enabled() or not is_instance_valid(own_pack) or not own_pack.visible:
@@ -89,7 +89,7 @@ func reset_controls() -> void:
 
 func _process(delta: float) -> void:
 	var equipped := enabled()
-	host.jump_button.text = "Boost" if equipped else "Jump"
+	if host.current_zone_id()!="airfield": host.jump_button.text = "Boost" if equipped else "Jump"
 	if equipped and _last_avatar != host.arena_avatar:
 		_last_avatar = host.arena_avatar
 		own_pack = ART.worn_pack(_last_avatar)

@@ -69,6 +69,32 @@ sed -e '/^[[:space:]]*boot_splash\/show_image[[:space:]]*=/d' \
   "$source/project.godot" > "$stage/project.godot"
 mv -- "$stage/project.godot" "$source/project.godot"
 
+# Same reversible Web defaults as build-account.ps1. The stock Godot
+# templates remain available even when building the connected route.
+shell="$source/browser-preview/loading-shell.html"
+if [[ ${WILLOWBROOK_CLASSIC:-0} == 1 ]]; then
+  grep -Fq 'const classicBuild = false;' "$shell" || die 'Missing classic build switch.'
+  sed -i 's/const classicBuild = false;/const classicBuild = true;/' "$shell"
+else
+  template=${WILLOWBROOK_WEB_TEMPLATE:-}
+  candidate="$(dirname -- "$godot")/willowbrook-web-4.7.2.zip"
+  if [[ -z $template && -f $candidate ]]; then
+    expected=$(<"$source/browser-preview/shader-experiment/template.sha256")
+    actual=$(sha256sum < "$candidate")
+    [[ ${actual%% *} == "$expected" ]] || die 'Unexpected Willowbrook Web template checksum.'
+    template=$candidate
+  fi
+  if [[ -n $template ]]; then
+    grep -Fq 'custom_template/release=""' "$source/export_presets.cfg" || die 'Expected a stock Web preset.'
+    grep -Fq 'const lazyTemplate = false;' "$shell" || die 'Missing shader template switch.'
+    cp -- "$template" "$source/scene-template.zip"
+    sed -i 's|custom_template/release=""|custom_template/release="res://scene-template.zip"|' "$source/export_presets.cfg"
+    sed -i 's/const lazyTemplate = false;/const lazyTemplate = true;/' "$shell"
+  else
+    printf '%s\n' 'Connected Town will use stock eager shaders. See browser-preview/shader-experiment/README.md for the on-demand template.' >&2
+  fi
+fi
+
 run_godot() {
   local step=$1
   shift

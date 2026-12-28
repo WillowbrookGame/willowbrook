@@ -1,7 +1,9 @@
 param(
  [Parameter(Mandatory=$true)][string] $Godot,
  [Parameter(Mandatory=$true)][string] $Out,
- [switch] $SkyhillPark
+ [string] $ExperimentalShaderTemplate,
+ [switch] $SkyhillPark,
+ [switch] $Classic
 )
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -27,6 +29,31 @@ if(Test-Path (Join-Path $stage "browser-preview/loading-shell.html")){
  $text=$text.Replace("[application]",("[application]"+[Environment]::NewLine+"boot_splash/show_image=false"))
 }
 [IO.File]::WriteAllText($file,$text,[Text.UTF8Encoding]::new($false))
+# Only auto-select the verified Willowbrook template beside this Godot.
+# Leave the editor installation and the stock export templates untouched.
+if($Classic -or $SkyhillPark -or $env:WILLOWBROOK_CLASSIC -eq '1'){
+ $shell=Join-Path $stage 'browser-preview/loading-shell.html'
+ $html=[IO.File]::ReadAllText($shell)
+ if(!$html.Contains('const classicBuild = false;')){throw 'Missing classic build switch.'}
+ [IO.File]::WriteAllText($shell,$html.Replace('const classicBuild = false;', 'const classicBuild = true;'),[Text.UTF8Encoding]::new($false))
+}else{
+ $template=$ExperimentalShaderTemplate
+ if(!$template){$template=$env:WILLOWBROOK_WEB_TEMPLATE}
+ if(!$template){
+  $candidate=Join-Path (Split-Path -Parent $exe) 'willowbrook-web-4.7.2.zip'
+  if(Test-Path -LiteralPath $candidate -PathType Leaf){
+   $expected=(Get-Content -LiteralPath (Join-Path $stage 'browser-preview/shader-experiment/template.sha256') -Raw).Trim()
+   if((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash -ne $expected){throw 'Unexpected Willowbrook Web template checksum.'}
+   $template=$candidate
+  }
+ }
+ if($template){
+  & (Join-Path $stage 'browser-preview/shader-experiment/configure.ps1') -Template $template
+  Write-Output 'Connected Town with on-demand Web scene shaders.'
+ }else{
+  Write-Warning 'Connected Town will use stock eager shaders. See browser-preview/shader-experiment/README.md for the on-demand template.'
+ }
+}
 & $exe --headless --path $stage --import
 if($LASTEXITCODE){throw "Godot import failed from $stage."}
 $buildArgs=@{Godot=$exe;Out=$output}

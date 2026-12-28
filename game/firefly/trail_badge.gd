@@ -4,6 +4,11 @@ const INK := Color("14213cec")
 const CREAM := Color("fff1cd")
 const GOLD := Color("ffce66")
 const MINT := Color("72f2da")
+var destination := "":
+	set(value):
+		if destination!=value:
+			destination=value
+			queue_redraw()
 var garden := ""
 var fitted := 0
 var carrying := false
@@ -65,7 +70,7 @@ func _draw() -> void:
 	draw_style_box(box,Rect2(0,0,152 if compact else 224,58))
 	var center := Vector2(28,29)
 	draw_arc(center,18,0,TAU,36,GOLD,1.4,true)
-	if carrying or fitted==4:
+	if carrying or fitted==4 or destination!="":
 		var side := direction.orthogonal()
 		draw_colored_polygon([center+direction*14,center+side*9-direction*8,center-direction*4,center-side*9-direction*8],MINT)
 	else:
@@ -77,6 +82,10 @@ func _draw() -> void:
 	if garden!="":
 		draw_string(font,Vector2(56,24),"Moonwater" if fitted<0 else "Museum  "+str(fitted),HORIZONTAL_ALIGNMENT_LEFT,-1,13 if compact else 16,CREAM)
 		draw_string(font,Vector2(56,44),garden,HORIZONTAL_ALIGNMENT_LEFT,-1,11 if compact else 14,MINT)
+		return
+	if destination!="":
+		draw_string(font,Vector2(56,24),"Trail map",HORIZONTAL_ALIGNMENT_LEFT,-1,15,GOLD)
+		draw_string(font,Vector2(56,44),destination,HORIZONTAL_ALIGNMENT_LEFT,-1,12 if compact else 15,MINT)
 		return
 	var title := "Woods" if compact else "Firefly Woods"
 	var hint := "Your wheel"

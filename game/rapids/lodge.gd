@@ -148,14 +148,8 @@ func _mode(next: String) -> void:
 	_clock = 0.
 	_reset_input_context()
 	var walk := next=="walk"
-	player.movement_locked = not walk
-	player.set_physics_process(walk)
-	player.velocity = Vector3.ZERO
-	arena_avatar.visible = walk
-	outdoor_pets.visible = walk
-	$WorldHUD.visible = walk
+	_set_walking(walk)
 	reserve.visible = next!="run"
-	if has_node("OnlineVisitors"):$OnlineVisitors.visible = walk
 	camera.h_offset = 0
 	camera.v_offset = 0
 	if preview:preview.visible = false
@@ -166,6 +160,15 @@ func _mode(next: String) -> void:
 		_update_camera()
 		_refresh_prompt()
 	elif next not in ["run","visit"]:_showcase()
+
+func _set_walking(walk: bool) -> void:
+	player.movement_locked = not walk
+	player.set_physics_process(walk)
+	player.velocity = Vector3.ZERO
+	arena_avatar.visible = walk
+	outdoor_pets.visible = walk
+	$WorldHUD.visible = walk
+	if has_node("OnlineVisitors"):$OnlineVisitors.visible = walk
 
 func _visit(index: int) -> void:
 	if index<0 or index>=12:return
@@ -392,7 +395,11 @@ func _command(action: String) -> void:
 		return
 	match action:
 		"menu","walk","shop","guide":_home(action)
-		"exit":_change_zone("res://game/firefly/woods.tscn","river_return")
+		"exit":
+			if preload("res://game/firefly/crossing.gd").full_enabled():
+				_change_zone(TOWN,"valley_return")
+			else:
+				_change_zone("res://game/firefly/woods.tscn","river_return")
 		"prev","next":
 			if display.mode=="menu":display.selected = posmod(display.selected+(1 if action=="next" else -1),3)
 		"solo","join":_request(action=="join")

@@ -62,15 +62,16 @@ func advance(delta: float, body: CharacterBody3D, camera: Camera3D, first_person
 	else:
 		_rest = _rest.lerp(rest,1.0 - exp(-9.5*delta))
 	var sway := sin(elapsed*5.6)*exp(-maxf(0.0,elapsed-FLIGHT)*1.3)
-	var airborne := origin.lerp(_rest,1.0-pow(1.0-t,1.45))
+	var sea := get_parent_node_3d()
+	var airborne := (sea.to_global(origin) if sea else origin).lerp(_rest,1.0-pow(1.0-t,1.45))
 	airborne.y += sin(t*PI)*1.35 - .22*(1.0-t)
 	airborne += right*sway*.14*t + Vector3.UP*.048*sin(9.0*elapsed)*t
-	position = airborne
+	global_position = airborne
 	var close := lerpf(1.0,desired_size,smoothstep(.55,1.0,t))
 	var disappear := 1.0-smoothstep(DISPLAY-.28,DISPLAY,elapsed)
 	scale = Vector3.ONE*maxf(.001,close*disappear)
 	# Turn broadside in flight, nose lifted, with a last tail flick on the line.
-	rotation = Vector3(-.42+.14*t-.11*sin(elapsed*8.0),body.rotation.y+side*(-PI*.5+.28+.15*sin(elapsed*4.1)),.09*sway)
+	global_rotation = Vector3(-.42+.14*t-.11*sin(elapsed*8.0),body.rotation.y+side*(-PI*.5+.28+.15*sin(elapsed*4.1)),.09*sway)
 
 func mouth() -> Vector3:
 	return _rig.to_global(_rig.get_bone_global_pose(_mouth_bone).origin)

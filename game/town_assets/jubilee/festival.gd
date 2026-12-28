@@ -9,6 +9,9 @@ var _sky_paint: StandardMaterial3D
 var _balloon_paint: StandardMaterial3D
 var _floaters: Array[Node3D] = []
 var _heights: Array[float] = []
+var camp_backdrop: MeshInstance3D
+var airfield_backdrop: MeshInstance3D
+var trail_backdrop: MeshInstance3D
 var _clock := 0.0
 var _lift := 0.0
 var _prior_msaa: Viewport.MSAA
@@ -73,10 +76,13 @@ func _skyline() -> void:
 		var pos := Vector3(sin(angle)*127, 24 + i*7 % 15, cos(angle)*121)
 		_piece("Cloud", pos, 7 + i*11 % 10, angle)
 	for i in [-2, -1, 0, 1, 2]:
-		_piece("Forest", Vector3(44*i, 0, -71))
+		var row := _piece("Forest", Vector3(44*i, 0, -71))
+		if i == -1: airfield_backdrop = row
 	for side in [-1, 1]:
 		for z in [-45, -1, 43]:
-			_piece("Forest", Vector3(87*side, 0, z), 1.0, side*PI/2)
+			var trees := _piece("Forest", Vector3(87*side, 0, z), 1.0, side*PI/2)
+			if side == 1 and z == -1: trail_backdrop = trees
+			if side == 1 and z == -45: camp_backdrop = trees
 	_balloon("Pippin", Vector3(5.75, 13.75, -49), 4.45, -.23)
 	_balloon("Sorbet", Vector3(-15, 17.5, -67), 4.55, 0)
 	_balloon("SeaGlass", Vector3(40, 15.4, -62), 4.1, 0)
@@ -144,6 +150,8 @@ func _landscape(scenery: Node3D) -> void:
 		_bed(side*24, 43.2, 0)
 	for pos in [Vector2(-11, -45), Vector2(-27, -44), Vector2(-24, -28.6),
 			Vector2(-9.1, 43.2), Vector2(-.9, 43.2), Vector2(33, 47), Vector2(60, -45)]:
+		if pos == Vector2(-24,-28.6) and scenery.get_parent().has_meta("walk_library"):
+			pos.x = -26
 		_bed(pos.x, pos.y, 0)
 
 

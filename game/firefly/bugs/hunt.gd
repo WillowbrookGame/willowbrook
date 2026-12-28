@@ -54,6 +54,9 @@ func setup_lobby(world: Node, hud: CanvasLayer) -> void:
 
 func setup(world: Node, hud: CanvasLayer) -> void:
 	host=world
+	if world.town_host!=null:
+		stand_at=RULES.point(preload("res://game/network/browser/woods_route.json").data.valley.stand)
+		door_at=stand_at+Vector3(-3.7,0,-1.6)
 	stand=preload("net_stand.glb").instantiate()
 	host.add_child(stand)
 	stand.position=stand_at
@@ -171,7 +174,7 @@ func target(at: Vector3, yaw: float) -> Dictionary:
 
 func sweep() -> bool:
 	if not can_swing(): return false
-	var aim := target(host.player.position,angle)
+	var aim := target(host.to_local(host.player.global_position),angle)
 	var message := _message("sweep")
 	message.target=aim.get("id","")
 	net.start("sweep",message.key,0.,aim.get("y",.47))
@@ -204,7 +207,7 @@ func _use_net(model: Node3D) -> NET:
 	var next := NET.new()
 	next.name="BugNet"
 	next.mount(model,host._pack_depth(model))
-	next.reach=stand_at+Vector3.UP*.737
+	next.reach=host.to_global(stand_at+Vector3.UP*.737)
 	return next
 
 
@@ -394,7 +397,7 @@ func peer(id: int, other: Dictionary, resting: bool, dt: float) -> void:
 	var velocity: Vector3=other.model.get_meta("ground_velocity",Vector3.ZERO)
 	if view.action=="sweep" and view.result=="" and act==null: view.outcome(view.token,"cancel",{})
 	view.step(dt,h.get("out",false),resting or other.node.has_node("Trolley") or room>0,velocity.length(),h.get("slow",false),other.animation)
-	if view.active: _leaves(view,other.node.position,other.node.rotation.y)
+	if view.active: _leaves(view,host.to_local(other.node.global_position),other.node.global_rotation.y-host.global_rotation.y)
 
 
 # A slow display can run several physics steps before a single draw.
@@ -448,28 +451,29 @@ func tick(dt: float) -> void:
 		net.discovered.connect(pack.reveal)
 	var p: CharacterBody3D=host.player
 	var paused: bool=not online or host._riding or host.camp.pose()!="" or room>0 or host.camp.concert.visible or host.camp.echo.visible or host.camp.wild.visible
-	var vel := p.get_real_velocity()
+	var vel: Vector3 = host.global_basis.inverse()*p.get_real_velocity()
+	var local_yaw: float = p.global_rotation.y-host.global_rotation.y
 	var speed := Vector2(vel.x,vel.z).length()
 	var planting := net.action=="sweep" and net.age<.43
 	if out and not paused:
 		if not planting:
-			angle=rotate_toward(angle,atan2(-vel.x,-vel.z),dt*16.) if speed>.25 else wrapf(angle+angle_difference(last_yaw,p.rotation.y),-PI,PI)
-		host.arena_avatar.get_node("TrailWalker").rotation.y=angle_difference(p.rotation.y,angle)
-	else: angle=p.rotation.y
-	last_yaw=p.rotation.y
+			angle=rotate_toward(angle,atan2(-vel.x,-vel.z),dt*16.) if speed>.25 else wrapf(angle+angle_difference(last_yaw,local_yaw),-PI,PI)
+		host.arena_avatar.get_node("TrailWalker").rotation.y=angle_difference(local_yaw,angle)
+	else: angle=local_yaw
+	last_yaw=local_yaw
 	net.step(dt,out,paused,speed,slow,host.arena_animation)
 	p.world_walk_scale=1.
 	if out and not paused:
 		p.world_walk_scale=.14 if slow else .56
 		if planting or net.action=="pickup" and net.age<.42: p.world_walk_scale=0.
 		elif net.action=="sweep" and net.age<.74: p.world_walk_scale*=smoothstep(.43,.74,net.age)
-		_leaves(net,p.position,angle)
+		_leaves(net,host.to_local(p.global_position),angle)
 	stand.visible=online and not room and (not owned or net.action=="pickup" and net.age<.52)
 	if stand.visible:
 		var lift := smoothstep(.12,.35,net.age) if owned else 0.
 		var rest := stand_at+Vector3(0,.737,.04)
 		rack.visible=not owned or net.age<.30
-		rack.global_position=rest.lerp(net.rig.to_global(net.palm),lift)
+		rack.global_position=host.to_global(rest).lerp(net.rig.to_global(net.palm),lift)
 		rack.rotation.z=-.15+.23*lift
 		stand.get_child(0).scale=Vector3.ONE*maxf(.001,1.-smoothstep(.3,.52,net.age)) if owned else Vector3.ONE
 		stand.get_child(2).visible=not owned

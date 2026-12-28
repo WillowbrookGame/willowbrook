@@ -1,6 +1,11 @@
 extends "res://game/map.gd"
 ## Town owns its layout, home exteriors, progression and vehicle mounts.
 
+const CROSSING := preload("res://game/firefly/crossing.gd")
+var crossing: CROSSING
+var _full_trail := false
+var _trail_env: Environment
+var _trail_sun: DirectionalLight3D
 const MUSEUM := preload("res://game/firefly/bugs/glasshouse.gd")
 const ARENA := "res://game/arena.tscn"
 const TOWN_LAYOUT = preload("res://game/town_layout.gd")
@@ -39,8 +44,46 @@ var lite_graphics := false
 var skydive: Node3D
 var _flight_queued := false
 
+var interiors
+var library_link
+var air_link
+var ferry_link
+
+
+func _at_field() -> bool:
+	return air_link != null and air_link.inside
+
+
+func show_pilot(remote: Dictionary, pos: Vector3, delta: float) -> bool:
+	return _at_field() and air_link.field.show_pilot(remote,pos,delta)
+
+
 func _ready() -> void:
 	super._ready()
+	var enabled := "--ferry-stream" in OS.get_cmdline_user_args()
+	if enabled:
+		ferry_link = load("res://game/ferry_link.gd").new()
+		add_child(ferry_link)
+		ferry_link.setup(self)
+		if get_tree().has_meta("island_ferry_return"):
+			get_tree().remove_meta("island_ferry_return")
+			ferry_link.return_from_shop()
+	if $TownLayout.has_meta("walk_library"):
+		library_link = load("res://game/library/entrance.gd").new()
+		library_link.setup(self,$TownLayout/TownScenery/ShopsAndLots/WillowLibrary)
+	var walk_in := "--interiors-stream" in OS.get_cmdline_user_args()
+	if walk_in:
+		interiors = load("res://game/interiors/town_interiors.gd").new()
+		add_child(interiors)
+		interiors.setup(self)
+	var stream_air := "--airfield-stream" in OS.get_cmdline_user_args()
+	if stream_air:
+		air_link = load("res://game/airfield/link.gd").new()
+		add_child(air_link)
+		air_link.setup(self)
+	if _full_trail and get_tree().has_meta("valley_return"):
+		get_tree().remove_meta("valley_return")
+		crossing.call("return_to_landing")
 	if get_tree().has_meta("balloon_dive"):
 		_apply_player_avatar(get_tree().get_meta("balloon_dive"))
 		get_tree().remove_meta("balloon_dive")
@@ -50,6 +93,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if skydive == null: super._process(delta)
+	if _at_field(): air_link.field._process(delta)
 
 
 func _sync_town_home_exteriors() -> void:
@@ -72,6 +116,9 @@ func _sync_town_home_exteriors() -> void:
 
 func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 	TOWN_WEATHER.dress_sky(env, sun)
+	if CROSSING.enabled():
+		_trail_env = env
+		_trail_sun = sun
 	lite_graphics = OS.has_feature("web") and JavaScriptBridge.eval("window.willowbrookLite === true",true)
 	# The Web renderer draws sunlit surfaces darker with the Town shadows off.
 	# Set the daylight values before the weather controller records its defaults.
@@ -114,12 +161,22 @@ func _build_town_features(hud: CanvasLayer) -> void:
 	add_child(festival)
 	festival.install(self, scenery)
 	preload("res://game/firefly/trail.gd").install(self, $FireflyTrail)
+	if _trail_env != null:
+		_full_trail = CROSSING.full_enabled()
+		crossing = preload("res://game/firefly/full_crossing.gd").new() if _full_trail else CROSSING.new()
+		crossing.setup(self,$FireflyTrail,festival.trail_backdrop,_trail_env,_trail_sun)
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
 	if not OS.has_feature("web") or (account != null and account.has_method("park_mowing_action")):
 		mowing=MOWING.new()
 		mowing.name="ParkMowing"
 		add_child(mowing)
 		mowing.setup(self,hud,account if OS.has_feature("web") else null)
+	if $TownLayout.has_node("TownStream"):
+		$TownLayout/TownStream.refresh_centers()
+		for label: Label3D in scenery.find_children("*", "Label3D", true, false):
+			if label.visibility_range_end == 0 and label.get_aabb().size.x < 2.5:
+				label.visibility_range_end = 42
+				label.visibility_range_end_margin = 3
 	_limit_town_details(scenery)
 	park_benches=PARK_BENCHES.new()
 	park_benches.name="VillageGreenBenches"
@@ -229,6 +286,7 @@ func _vehicle_route_prompt() -> String:
 
 
 func _near_airmail() -> bool:
+	if air_link and not air_link.failed: return false
 	return is_instance_valid(get_node_or_null("AirMail")) and _near_at($AirMail/Board.global_position, 2.8)
 
 
@@ -237,13 +295,46 @@ func _at_balloon() -> bool:
 	return absf(p.y)<1.25 and Vector2(p.x,p.z).length()<2.65
 
 func _near_dash() -> bool:
+	if air_link and not air_link.failed: return _at_field() and _near_at($DashDepot/Board.global_position,2.65)
 	return _near_at($DashDepot/Board.global_position, 2.65)
 
+func _in_forest() -> bool:
+	return _full_trail and crossing.inside
+
+
+func _forest():
+	return crossing.get("world")
+
+
+func river_packet(packet: Dictionary) -> void:
+	if _in_forest():
+		var village = _forest().forest.get("village")
+		if village: village.river_packet(packet)
+
+
+func sync_camp(data: Dictionary, id: int) -> void:
+	if _in_forest():
+		_forest().sync_camp(data,id)
+		return
+	if crossing != null and crossing.inside and is_instance_valid(crossing.camp):
+		crossing.camp.sync(data,id)
+
+
+func _near_maple() -> bool:
+	return crossing != null and crossing.inside and is_instance_valid(crossing.camp) and crossing.camp.nearby(player)
+
+
+func _can_travel_to_woods() -> bool:
+	if crossing != null: return crossing.offers_travel()
+	return _near_at($FireflyTrail.position, 3.25)
+
 func _town_extra_prompt() -> String:
+	if _near_maple(): return "Pet Maple"
 	if _near_dash(): return "Air Mail Dash"
 	if _at_balloon(): return "Balloon Climb"
-	if _near_at(MUSEUM.DOOR,2.64): return "Enter Bug Museum"
-	if _near_at($FireflyTrail.position, 3.25): return "Firefly Woods"
+	if _near_at(MUSEUM.DOOR,2.64):
+		return interiors.prompt("museum") if interiors and interiors.frames.has("museum") else "Enter Bug Museum"
+	if _can_travel_to_woods(): return "Firefly Woods"
 	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
 	if is_instance_valid(mowing):
 		var mower_prompt := mowing.prompt()
@@ -294,13 +385,19 @@ func _cancel_departure() -> void:
 		if cover!=null: cover.cancel()
 
 func _enter_dash() -> void:
+	if _at_field(): get_tree().set_meta("airfield_dash",true)
 	var tree := get_tree()
 	tree.set_meta("mail_runner",{"character":arena_avatar.get_meta("avatar_id"),"style":arena_avatar.get_meta("style","-----")})
 	await _change_zone("res://game/mail_dash/dash.tscn")
-	if not changing: tree.remove_meta("mail_runner")
+	if not changing:
+		tree.remove_meta("mail_runner")
+		tree.remove_meta("airfield_dash")
 
 
 func _town_extra_interact() -> bool:
+	if _near_maple():
+		crossing.camp.pet(player)
+		return true
 	if _near_dash():
 		if not changing: _enter_dash()
 		return true
@@ -308,10 +405,12 @@ func _town_extra_interact() -> bool:
 		if not changing: _board_balloon()
 		return true
 	if _near_at(MUSEUM.DOOR,2.64):
-		_change_zone("res://game/firefly/bugs/lobby.tscn")
+		if interiors and interiors.frames.has("museum"): interiors.open("museum")
+		else: _change_zone("res://game/firefly/bugs/lobby.tscn")
 		return true
-	if _near_at($FireflyTrail.position, 3.25):
-		_change_zone("res://game/firefly/woods.tscn")
+	if _can_travel_to_woods():
+		if crossing != null: crossing.travel()
+		else: _change_zone("res://game/firefly/woods.tscn")
 		return true
 	if is_instance_valid(mowing) and mowing.interact(): return true
 	if is_instance_valid(maker_barn) and maker_barn.nearby():
@@ -356,6 +455,8 @@ func _end_guard_conversation() -> void:
 	set_zone_modal(false)
 
 func _consume_zone_input(event: InputEvent) -> bool:
+	if _at_field(): return air_link.field._consume_zone_input(event)
+	if _in_forest(): return false
 	if is_instance_valid(_neighborhood_picker) and event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_ESCAPE: _neighborhood_picker.cancel()
@@ -370,6 +471,25 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
+	if indoor and room_id=="museum" and room.bugs.pack.input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if indoor:
+		super._input(event)
+		return
+	if _at_field():
+		super._input(event)
+		return
+	if _at_island_pier():
+		super._input(event)
+		return
+	if _in_forest():
+		var woods = _forest()
+		if woods.guide.handle(event) or (woods.bugs and woods.bugs.pack.input(event)) or (woods.camp.host and woods.camp.input(event)):
+			get_viewport().set_input_as_handled()
+			return
+		super._input(event)
+		return
 	if skydive != null:
 		if skydive.handle(event): get_viewport().set_input_as_handled()
 		return
@@ -404,6 +524,9 @@ func _input(event: InputEvent) -> void:
 	super._input(event)
 
 func _route_gamepad(event: InputEvent) -> void:
+	if _at_field():
+		air_link.field._route_gamepad(event)
+		return
 	if flight_deck.notice.visible:
 		_gamepad.update(event, true)
 		if event is InputEventJoypadButton and event.pressed and event.device == _gamepad.device and not _gamepad_blurred:
@@ -441,7 +564,50 @@ func _route_gamepad(event: InputEvent) -> void:
 		_guard_dialogue.dismiss()
 
 
+func current_zone_id() -> String:
+	if _at_field(): return "airfield"
+	if indoor: return room_id
+	return "beach" if _at_island_pier() else super.current_zone_id()
+
+
+func _at_island_pier() -> bool:
+	return ferry_link != null and ferry_link.on_island
+
+
+func _beach_position() -> Vector3:
+	if _at_island_pier(): return ferry_link.to_local(player.global_position)
+	return super._beach_position()
+
+
+func _ferry_landing() -> FERRY:
+	if _at_island_pier(): return ferry_link.island
+	return super._ferry_landing()
+
+
+func _take_ferry() -> void:
+	if changing: return
+	super._take_ferry()
+	if ferry_link and ferry_crossing.landing: ferry_link.begin()
+
+
 func _physics_process(delta: float) -> void:
+	if indoor:
+		super._physics_process(delta)
+		return
+	if _at_field():
+		var field = air_link.field
+		if not field.airborne() and not field._zone_blocks_world(): super._physics_process(delta)
+		field._physics_process(delta)
+		return
+	if ferry_link and ferry_crossing.landing:
+		ferry_link.advance(delta)
+		return
+	if _at_island_pier():
+		super._physics_process(delta)
+		return
+	if _in_forest():
+		super._physics_process(delta)
+		return
 	if skydive != null:
 		skydive.advance(delta)
 		return
@@ -460,6 +626,10 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(park_benches): park_benches.match_avatar()
 
 func _turn_arena_view(relative: Vector2, sensitivity: float) -> void:
+	if _at_field() and air_link.field.airborne():
+		air_link.field._turn_arena_view(relative,sensitivity)
+		return
+	if _in_forest(): _forest()._framing = false
 	super._turn_arena_view(relative, sensitivity)
 	if town_skating != null and town_skating.riding and not relative.is_zero_approx():
 		town_skating.camera_follow.note_look()
@@ -480,6 +650,8 @@ func _ensure_nursery() -> void:
 	nursery.name = "NurseryPotting"
 	add_child(nursery)
 	nursery.setup(self)
+	if $TownLayout.has_node("TownStream"):
+		$TownLayout/TownStream.link_trim(nursery.get_node_or_null("LittleNurseryBlender"))
 	for item in nursery.get_children():
 		if item is Node3D and item.name != "LittleNurseryBlender":
 			_detail_range(item, 27)
@@ -495,6 +667,12 @@ func _ensure_starlight() -> void:
 	starlight.setup(self)
 
 func _tick_zone(delta: float) -> void:
+	if indoor: return
+	if _at_field(): return
+	if _at_island_pier(): return
+	if _in_forest():
+		_forest().stream_tick(delta)
+		return
 	if not _flight_queued and OS.has_feature("web") and player.position.distance_squared_to($BalloonStop/Board.global_position)<196.0:
 		_flight_queued = true
 		var cover = JavaScriptBridge.get_interface("WillowbrookTakeoff")
@@ -509,9 +687,15 @@ func _tick_zone(delta: float) -> void:
 
 func _update_zone_controls(blocked: bool) -> void:
 	if town_skating != null:
-		town_skating.fit_controls(blocked)
+		town_skating.fit_controls(blocked or _at_field())
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if _at_field():
+		super._unhandled_key_input(event)
+		return
+	if _in_forest():
+		super._unhandled_key_input(event)
+		return
 	if skydive != null: return
 	if flight_deck.notice.visible and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ESCAPE, KEY_E]:
 		flight_deck.dismiss()
@@ -527,7 +711,33 @@ func _zone_owns_interaction() -> bool:
 		return false
 	return true
 
+func _shop_controls() -> bool:
+	if not _at_island_pier(): return false
+	var entrance = ferry_link.coast.dive_shop
+	return not entrance.failed and (entrance.inside or entrance.near_door() or _near_at(DIVE_DOOR,2.25))
+
+
 func _interact() -> void:
+	if interiors and interiors.inside:
+		if interiors.near_exit() and _interaction_text()!="Tag":
+			if not _world_input_blocked(): interiors.open(room_id)
+		else:
+			super._interact()
+		return
+	if _at_field():
+		if not _world_input_blocked():
+			if _near_dash(): _enter_dash()
+			else: air_link.field._interact()
+		return
+	if _shop_controls():
+		ferry_link.coast.dive_shop.interact()
+		return
+	if _at_island_pier():
+		super._interact()
+		return
+	if _in_forest():
+		if not _world_input_blocked(): _forest()._town_extra_interact()
+		return
 	if is_instance_valid(park_benches) and park_benches.seated:
 		if not _world_input_blocked(): park_benches.stand()
 		return
@@ -544,9 +754,16 @@ func _interact() -> void:
 	super._interact()
 
 func _zone_blocks_world() -> bool:
+	if _at_field(): return air_link.field._zone_blocks_world()
 	return town_skating != null and town_skating.wipeout.active()
 
 func _request_world_jump() -> void:
+	if _at_field():
+		air_link.field._request_world_jump()
+		return
+	if _in_forest():
+		if not _world_input_blocked(): _forest()._request_world_jump()
+		return
 	if is_instance_valid(park_benches) and park_benches.seated: return
 	if is_instance_valid(mowing) and mowing.pushing: return
 	if town_skating != null and town_skating.riding:
@@ -556,6 +773,7 @@ func _request_world_jump() -> void:
 	super._request_world_jump()
 
 func _zone_jump_active() -> bool:
+	if _in_forest(): return _forest()._zone_jump_active()
 	if is_instance_valid(park_benches) and park_benches.seated: return false
 	if is_instance_valid(mowing) and mowing.pushing: return false
 	return (town_skating != null and town_skating.riding) or super._zone_jump_active()
@@ -566,6 +784,7 @@ func network_skate_pose() -> Dictionary:
 	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
 
 func _setup_zone_player() -> void:
+	if get_tree().has_meta("airfield_dash") and get_tree().has_meta("dash_return"): return
 	if get_tree().has_meta("dash_return"):
 		get_tree().remove_meta("dash_return")
 		player.global_position = $DashDepot/Board.global_position+Vector3(0,.12,1)
@@ -637,6 +856,15 @@ func network_town_flight_pose() -> Dictionary:
 	if not glide.is_empty(): return glide
 	return flight_gear.network_pose() if flight_gear != null else {}
 
+func _update_zone_cutaway() -> bool:
+	if indoor: return true
+	if _in_forest():
+		var woods = _forest()
+		var village = woods.forest.get("village")
+		return village!=null and village.near_cabin(woods.local_walker())
+	return false
+
+
 func _update_camera(delta := 0.0) -> void:
 	if skydive != null: return
 	if town_flight != null and town_flight.active() and camera != null:
@@ -646,6 +874,7 @@ func _update_camera(delta := 0.0) -> void:
 		flight_deck.update_ride_camera(camera)
 		return
 	super._update_camera(delta)
+	if indoor and room_id=="museum": room.focus_gallery()
 
 func restore_walking_camera(yaw: float) -> void:
 	look_yaw = wrapf(yaw, -PI, PI)
@@ -657,15 +886,65 @@ func restore_walking_camera(yaw: float) -> void:
 func _town_room_at() -> Dictionary:
 	if player.global_position.y > 2.0 or flight_deck.on_roof(player.global_position):
 		return {}
-	return super._town_room_at()
+	var target := super._town_room_at()
+	if interiors and interiors.frames.has(target.get("id","")):
+		target.prompt = interiors.prompt(target.id)
+		if target.prompt.is_empty(): return {}
+	if library_link and not library_link.failed and target.get("id") == "library":
+		if not library_link.can_open(): return {}
+		target.prompt = "Open Library"
+	return target
+
+
+func _enter_room(target: Dictionary) -> void:
+	if library_link and not library_link.failed and target.id == "library":
+		library_link.open()
+	else:
+		super._enter_room(target)
+
+func _enter_room_confirmed(target: Dictionary) -> void:
+	if interiors and interiors.frames.has(target.id):
+		interiors.open(target.id)
+	else:
+		super._enter_room_confirmed(target)
+
+
+func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
+	if interiors and interiors.camera_across:
+		if interiors.follow_through_door(): return
+		# The lens has changed coordinate spaces. Never interpolate
+		# between the Town and the distant room.
+		super._update_walking_camera(delta,true)
+		camera.reset_physics_interpolation()
+		return
+	super._update_walking_camera(delta,check_collision)
+
+
+func _walking_arm(arm: Vector3) -> Vector3:
+	if library_link and library_link.swing>.82:
+		return library_link.guide_camera(arm)
+	return arm
+
 
 func _normal_interaction_text() -> String:
+	if interiors and interiors.inside:
+		if _world_input_blocked(): return ""
+		if interiors.near_exit(): return interiors.prompt(room_id)
+		return super._normal_interaction_text()
+	if _at_field():
+		if _world_input_blocked(): return ""
+		return "Air Mail Dash" if _near_dash() else air_link.field._interaction_text()
+	if _shop_controls(): return ferry_link.coast.dive_shop.prompt()
+	if _at_island_pier(): return super._normal_interaction_text()
+	if _in_forest(): return "" if _world_input_blocked() else _forest()._town_extra_prompt()
 	var existing := super._normal_interaction_text()
 	if not existing.is_empty() or backpack == null or _world_input_blocked():
 		return existing
 	return backpack.prompt()
 
 func _zone_exit_prompt() -> String:
+	if indoor: return ""
+	if _at_island_pier(): return ""
 	var elevator := flight_deck.prompt()
 	if not elevator.is_empty():
 		return elevator
@@ -677,6 +956,8 @@ func _zone_exit_prompt() -> String:
 	return "Visit Skyhill Park" if absf(local.y) <= 1.1 and Vector2(local.x, local.z).length() <= 2.4 else ""
 
 func _try_zone_exit() -> bool:
+	if indoor: return false
+	if _at_island_pier(): return false
 	if flight_deck.try_interact():
 		return true
 	if town_flight != null and town_flight.try_launch():
@@ -723,3 +1004,52 @@ func _enter_solo_paintball() -> void:
 	if result != OK:
 		changing = false
 		push_error("Couldn't load the destination map: %s" % error_string(result))
+
+
+func _world_primary_action() -> bool:
+	if _at_field(): return air_link.field._world_primary_action()
+	if _in_forest(): return _forest()._world_primary_action()
+	return super._world_primary_action()
+
+
+func _zone_local_actions_paused() -> bool:
+	return _in_forest() and _forest()._riding
+
+
+func _fit_zone_hud(width: float, scale_factor: float) -> void:
+	if indoor and room_id=="museum": room._fit_zone_hud(width,scale_factor)
+	if _at_field(): air_link.field._fit_zone_hud(width,scale_factor)
+	if _full_trail and crossing.stage == CROSSING.Step.READY:
+		_forest()._fit_zone_hud(width,scale_factor)
+
+
+func sync_wheel(slots: Array, id: int, failed := false) -> void:
+	if _in_forest(): _forest().sync_wheel(slots,id,failed)
+
+
+func sync_bugs(data: Dictionary, id: int) -> void:
+	if indoor and room_id=="museum": room.sync_bugs(data,id)
+	if _in_forest(): _forest().sync_bugs(data,id)
+
+
+func camp_notice(text: String) -> void:
+	if _in_forest(): _forest().camp_notice(text)
+
+
+func woods_yaw() -> float:
+	if _in_forest(): return _forest().woods_yaw()
+	return player.rotation.y-crossing.global_rotation.y if crossing else player.rotation.y
+
+
+func draw_woods_peer(peer: Dictionary, carrying: bool) -> void:
+	if _in_forest(): _forest().draw_woods_peer(peer,carrying)
+
+
+func pose_camper(id: int, peer: Dictionary) -> bool:
+	return _in_forest() and _forest().pose_camper(id,peer)
+
+func _toggle_walking_view() -> bool:
+	if _at_field():
+		if air_link.field._tower: return false
+		if air_link.field.airborne(): return air_link.field._toggle_walking_view()
+	return super._toggle_walking_view()

@@ -6,9 +6,9 @@ const MILL := 4
 const FULL := (1 << MILL) - 1
 
 
-static func target(index: int) -> Vector3:
+static func target(index: int, valley := false) -> Vector3:
 	var route: Dictionary = ROUTE.data
-	var point: Array = route.mill if index==MILL else route.pieces[index]
+	var point: Array = route.mill if index==MILL else (route.valley.pieces[index] if valley else route.pieces[index])
 	return Vector3(point[0],point[1],point[2])
 
 

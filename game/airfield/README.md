@@ -1,6 +1,31 @@
 # Willowbrook Air Mail
 
-The striped gate on the north side of Town, between the bank and the vet, goes to a separate outdoor map. Turn left at the last musical arch when walking toward the arcade. The matching gate behind the plane goes back to Town.
+The connected browser route is enabled by default. Use `?airfield-stream=0` for the original gate and Town depot.
+
+Walk through the striped gate between the Bank and Vet. Follow the cherry trees to the Air Mail hangar. The Dash truck is on the left. Choosing **Air Mail Dash** starts the existing minigame. Its exit returns you to the truck. Follow the Town sign to walk home.
+
+The link prepares the controller with Town, stages models as the player approaches, and releases the field beyond 42 m from the Town gate on the way back. The extra evergreens and the lane stay visible from Town. The model list in `link.gd` stages expensive scene dependencies, so check initial frame timings after changing the airfield art. This is scene streaming within the existing Web package.
+
+Town owns the player, camera and controls. Network poses and flight waypoints stay relative to the field. Takeoff temporarily moves the flight volume above Town to keep the original course clear. The server still checks and records the next stamp. The Dash wallet and replay protocol are unchanged. Use disposable accounts for testing.
+
+Run the connected walk, failure, flight and return checks with an in-memory test profile.
+
+```sh
+godot --headless --path . --fixed-fps 60 --script res://game/airfield/test_link.gd -- --town-stream --woods-full --ferry-stream --airfield-stream
+```
+
+### Town startup follow-up · 27 December 2026
+
+The current startup time is acceptable for the connected prototype. Revisit it in a later performance pass. Preparing the Airfield controller with Town helped remove a 267 ms hitch on approach. Across five Lenovo round trips on `132eb9c`, the longest frame during the ten walks was 78 ms. Preserve that smooth crossing when tuning startup.
+
+Navigation to playable Town, including test sign-in, on a Lenovo TB361FU with one Chrome tab over the same wireless ADB connection. Each column records one fresh origin and one reopen.
+
+| Launch | Dive Shop `b4ae38d` | Airfield `132eb9c` | Difference |
+| --- | ---: | ---: | ---: |
+| Fresh origin | 19.042 s | 20.831 s | +1.789 s |
+| Reopen | 8.515 s | 9.238 s | +0.723 s |
+
+The pack finished 1.584 s later on the fresh launch. After both the engine and pack finished, the time to controls grew by 0.204 s fresh and 0.761 s on reopen. Other starts varied, so this pair cannot establish the cause. Alternate builds over several starts and measure request timing, controller preparation and the first evergreen draw separately. Then repeat the gate walk in both directions.
 
 ## Play
 

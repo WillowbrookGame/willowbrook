@@ -42,6 +42,7 @@ var _player: Node3D
 var _badge: Label
 var _session: Node
 var _rain: MultiMeshInstance3D
+var _trail_hold := 0.0
 var _default_sky: Color
 var _default_ambient: float
 var _default_sun: float
@@ -63,8 +64,19 @@ func setup(env: Environment, sun: DirectionalLight3D, player: Node3D, badge: Lab
 func _process(delta: float) -> void:
 	if _session == null or not _session.has_method("outdoor_environment"):
 		return
+	# The attached Woods entrance borrows this sky. Keep the last Town palette
+	# while the server sends Woods snapshots, then resume on the first Town one.
+	if _session.get("zone") == "woods":
+		_trail_hold = .6
+		_badge.hide()
+		_view = ""
+		if _rain != null: _rain.hide()
+		return
 	var state: Dictionary = _session.outdoor_environment()
 	var available := not state.is_empty()
+	if _trail_hold > 0.0:
+		_trail_hold = 0.0 if available else maxf(0.0,_trail_hold-delta)
+		if _trail_hold > 0.0: return
 	if not available and _view.is_empty() and _tint_blend <= 0.0:
 		return
 	_tint_blend = move_toward(_tint_blend,1.0 if available else 0.0,minf(delta,0.25)*0.75) if available else 0.0

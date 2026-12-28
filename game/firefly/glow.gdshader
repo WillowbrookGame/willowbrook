@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never, fog_disabled;
 uniform float festival = 0.0;
+uniform vec3 wheel = vec3(4., 6.47, -1.2);
+uniform vec3 across = vec3(1.,0.,0.);
 varying vec4 tint;
 varying float spark;
 
@@ -29,7 +31,7 @@ void vertex() {
 				wing = vec3((s < .75 ? -1. : 1.)*u*u*.65,.89+.85*u,.25);
 			}
 		}
-		p = mix(p, vec3(4.,6.47+.34*sin(TIME*1.7),-1.2)+wing,festival);
+		p = mix(p, wheel + across*wing.x + vec3(0.,wing.y+.34*sin(TIME*1.7),0.) + cross(across,vec3(0.,1.,0.))*wing.z,festival);
 	}
 	vec3 view = (VIEW_MATRIX*vec4(p,1.)).xyz;
 	float flicker = speed>0. ? .61+.36*sin(t*2.5+phase*3.) : .84+.08*sin(TIME*2.6+phase);

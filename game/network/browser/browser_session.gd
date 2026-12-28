@@ -162,6 +162,7 @@ func _send_pose() -> void:
 	if public_zone and zone=="reef" and sample.has("seaScooter"):
 		packet.seaScooter=sample.seaScooter
 	if public_zone and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("woods_yaw"):
+		if sample.get("river_valley",false): packet.riverValley=true
 		packet.yaw=wrapf(_bound.woods_yaw(),-PI,PI)
 	if public_zone and zone in ["town", SKYHILL.ZONE]:
 		if sample.has("dive"):
@@ -291,7 +292,7 @@ func cargo_action(action: String, trip: int) -> void:
 		_send_packet({"type":"reefCargo","action":action,"round":trip})
 
 func river_send(action: String, cmd := 0) -> void:
-	if not admitted or zone!="rapids": return
+	if not admitted or not _at_river(): return
 	if action in ["join","solo","card","mission","care"]: _send_pose()
 	_send_packet({"type":"rapids","action":action,"cmd":cmd})
 
@@ -333,8 +334,8 @@ func _on_web_message(m: Dictionary) -> void:
 				if is_instance_valid(_bound) and _bound.has_method("set_dive_distance"): _bound.set_dive_distance(int(m.get("reefMeters",0)))
 			if zone=="balloon_climb" and m.get("zone")==zone and m.has("climbRace") and is_instance_valid(_bound) and _bound.has_method("sync_race"):
 				_bound.sync_race(m.climbRace)
-			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound) and _bound.has_method("sync_wheel"):
-				_bound.sync_wheel(m.wheel.slots,int(m.wheel.self),m.wheel.get("saveFailed",false))
+			if zone=="woods" and m.get("zone")=="woods" and m.has("wheel") and is_instance_valid(_bound):
+				if _bound.has_method("sync_wheel"): _bound.sync_wheel(m.wheel.slots,int(m.wheel.self),m.wheel.get("saveFailed",false))
 				if m.has("camp") and _bound.has_method("sync_camp"):
 					_bound.sync_camp(m.camp,int(m.wheel.self))
 				if m.has("bugs") and _bound.has_method("sync_bugs"):

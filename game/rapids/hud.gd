@@ -13,6 +13,8 @@ const CORAL := Color("ff8568")
 const MODES := ["Save friends on a 1,800 m ride","Three hearts. How far can you go?","Race four rafts with surprise gifts"]
 const DRIVE := {"left":1,"right":2,"paddle":4,"throw":8,"brace":16,"use":32}
 var mode := "menu"
+var embedded := false
+var target := -1
 var book: Book
 var visit := preload("res://game/rapids/visit.gd").new()
 var run: River
@@ -133,8 +135,14 @@ func _draw() -> void:
 		_button("join",x+163,y+221,151,"Family crew",MINT,52)
 		_button("shop",x,y+286,151,"Raft shop")
 		_button("guide",x+163,y+286,151,"Field guide")
-		_button("walk",x,y+344,151,"Sanctuary")
-		_button("exit",x+163,y+344,151,"To woods")
+		if embedded:
+			if target>=0:
+				_button("rescue",x,y+344,192,"Rescue "+Wild.TITLES[target],GOLD,48,17)
+				_button("walk",x+201,y+344,113,"Dock")
+			else: _button("walk",x,y+344,314,"Back to dock")
+		else:
+			_button("walk",x,y+344,151,"Sanctuary")
+			_button("exit",x+163,y+344,151,"To woods")
 	elif mode=="shop":
 		_txt("Raft shop",x,y+48,32,GOLD,314)
 		_txt("New friends unlock more gear",x,y+78,17,SKY,314)
@@ -153,7 +161,7 @@ func _draw() -> void:
 			_button("home"+str(i),x+162*(i%2),y+76+41*int(i/2),152,("★ " if crest else ("✓ " if found else ""))+Wild.TITLES[i],GOLD if crest else (MINT if found else BLUE),35,16)
 		var grotto := "Lantern Grotto open!" if book.cave else "Fix the mill to open Lantern Grotto"
 		_txt("Endless best %d m  •  %s"%[book.best,grotto],x,y+340,16,SKY,314)
-		_button("walk",x,y+352,151,"Sanctuary",MINT)
+		_button("walk",x,y+352,151,"Back to woods" if embedded else "Sanctuary",MINT)
 		_button("menu",x+163,y+352,151,"Back")
 	elif mode=="results":
 		var b := run.boats[me]
@@ -174,7 +182,7 @@ func _draw() -> void:
 		if run.mission>=0:
 			_button("retry",x,y+281,314,"Replay mission",GOLD,49,21)
 		else:_button("join" if shared else "solo",x,y+281,314,"Rejoin crew" if shared else "Ride again",GOLD,49,21)
-		_button("walk",x,y+346,151,"Visit friends",MINT)
+		_button("walk",x,y+346,151,"Back to dock" if embedded else "Visit friends",MINT)
 		_button("menu",x+163,y+346,151,"Menu")
 	else:
 		_txt("Family crew" if mode=="lobby" else "Getting ready…",x,y+52,31,GOLD,314)

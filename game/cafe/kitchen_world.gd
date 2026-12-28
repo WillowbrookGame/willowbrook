@@ -168,7 +168,7 @@ func configure(map: Node3D, walker: CharacterBody3D, browser_account: Node = nul
 	camera.near=.055
 	add_child(camera)
 	camera.position=Vector3(-3.77,5.57,-6.90)
-	camera.look_at(Vector3(-3.83,.80,-4.34))
+	camera.look_at(to_global(Vector3(-3.83,.80,-4.34)))
 	get_viewport().size_changed.connect(_frame_station)
 	_frame_station()
 	_build_hud()
@@ -347,7 +347,7 @@ func end_shift() -> void:
 	_props()
 
 func near_station() -> bool:
-	var feet:=player.global_position-WORK
+	var feet:=player.position-WORK
 	return active and not focused and not model.finished and absf(feet.x)<1.20 and feet.z>-.56 and feet.z<.68 and absf(feet.y)<.52
 
 func enter_station() -> void:

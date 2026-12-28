@@ -100,7 +100,7 @@ func _draw() -> void:
 		else: say(x+238,y+264,"Practice run",20,CREAM,true)
 		button("go","Run again" if done else "Keep running",x+28,y+294,420,61,GOLD,24)
 		button("menu","Depot",x+28,y+372,201,50)
-		button("exit","Back to Town",x+247,y+372,201,50)
+		button("exit","Back to Airfield" if get_tree().has_meta("airfield_dash") else "Back to Town",x+247,y+372,201,50)
 	else:
 		_run(w,h,r)
 		if state=="count":
@@ -190,7 +190,7 @@ func _title(w: float,h: float,waiting: bool) -> void:
 	glint(x+67,y+163,6,Color.WHITE)
 	button("card","Stamp book",x+20,y+207,184,54,SOFT,19)
 	button("ride",["Coral board","Sky board","Mint board","Berry board"][game.style],x+218,y+207,184,54,SOFT,19)
-	button("exit","Town",22,9,98,43,GLASS)
+	button("exit","Airfield" if get_tree().has_meta("airfield_dash") else "Town",22,9,98,43,GLASS)
 	button("mute","Sound off" if game.muted else "Sound on",132,9,122,43,GLASS,17)
 	box(w*.58-128,13,256,43,GLASS,20)
 	star(w*.58-106,34,12)

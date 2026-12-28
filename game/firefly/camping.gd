@@ -21,6 +21,8 @@ var _personal := false
 var state := {}
 var rows := {}
 var me := 1
+var _woods_menu := false
+var _menu_name := "Camp"
 var _camp := Button.new()
 var _lamp := Button.new()
 var _status := Label.new()
@@ -70,7 +72,10 @@ static func _button(b: Button, accent := false) -> void:
 	b.custom_minimum_size=Vector2(178,48)
 
 
-func build(hud: CanvasLayer) -> void:
+func build(hud: CanvasLayer, woods_menu := false) -> void:
+	_woods_menu=woods_menu
+	_menu_name="Woods" if woods_menu else "Camp"
+	_camp.text=_menu_name
 	for button in [_camp,_lamp]:
 		_button(button,button==_camp)
 		button.focus_mode=Control.FOCUS_NONE
@@ -151,7 +156,7 @@ func fit(width: float, scale: float) -> void:
 		b.custom_minimum_size=Vector2(108,46)
 		b.size=b.custom_minimum_size
 	_camp.position=Vector2(13,80)*scale
-	_lamp.position=Vector2(129,80)*scale
+	_lamp.position=(Vector2(13,134) if _woods_menu else Vector2(129,80))*scale
 	_status.scale=Vector2.ONE*scale
 	_status.position=Vector2(0,13 if width>775 else 129)*scale
 	_status.size=Vector2(width,51)
@@ -177,7 +182,7 @@ func pose() -> String:
 
 
 func nearby() -> bool:
-	return host.player.position.distance_to(VIEW.FIRE)<8.6
+	return host.local_walker().distance_to(VIEW.FIRE)<8.6
 
 
 func _choose(label: String, action: String, index := -1, accent := false) -> void:
@@ -196,6 +201,9 @@ func _menu() -> void:
 	var row := mine()
 	var playing: bool = state.round>0
 	_title.text="Ember Camp" if local else "Firefly Woods"
+	if _woods_menu:
+		_choose("Backpack","pack")
+		_choose("Lantern off" if row[4] else "Lantern on","lamp")
 	_description.text="Sit quietly and Maple may join you." if local else "Follow the west path to the orange tent."
 	if pose()=="sit":
 		if row[5]>0:
@@ -232,10 +240,11 @@ func _menu() -> void:
 		if int(state.mask)!=7: _choose(["Next clue","Show direction","Another swarm"][_help],"hint")
 		if local and not state.order.is_empty(): _choose("Send a reply","reply")
 		_choose("Leave chorus","leave")
-	_choose("Lantern off" if row[4] else "Lantern on","lamp")
-	_choose("Backpack","pack")
+	if not _woods_menu:
+		_choose("Lantern off" if row[4] else "Lantern on","lamp")
+		_choose("Backpack","pack")
 	_choose("Back","close")
-	_select(0)
+	_select(2 if _woods_menu and local else 0)
 	_center.call_deferred()
 
 
@@ -419,7 +428,7 @@ func act(action: String, index := -1, notes: Array = []) -> void:
 		if _song_time>0: return
 		_song_time=4.
 	if native:
-		native.act(action,index,host.player.position,notes)
+		native.act(action,index,host.local_walker(),notes)
 		sync(native.view,1)
 	else:
 		var activity: Dictionary=state.seek if action.begins_with("seek_") else state
@@ -530,7 +539,7 @@ func sync(data: Dictionary, id: int) -> void:
 			var swarm := int(data.order.back())
 			if not new_notes: host.sound.play([NOTES[swarm],12])
 			host.badge.say(VIEW.NAMES[swarm]+" sings!  "+echo.FIGURES[int(data.calls[swarm].back())]+" joins the sky show.")
-		if new_notes: host._lanterns(host.player.position,5)
+		if new_notes: host._lanterns(host.local_walker(),5)
 	_last_round=int(data.round)
 	_last_mask=int(data.mask)
 	_last_order=data.order.size()
@@ -539,7 +548,7 @@ func sync(data: Dictionary, id: int) -> void:
 
 func tick(delta: float) -> void:
 	_song_time-=delta
-	if native: native.tick(delta,host.player)
+	if native: native.tick(delta,host.player,host.local_walker())
 	elif not net.admitted:
 		if _layer.visible: toggle()
 		_close_echo()
@@ -551,7 +560,7 @@ func tick(delta: float) -> void:
 		rows.clear()
 	if not _arrived and _enabled and nearby() and not _wild_round:
 		_arrived=true
-		host.badge.say("Ember Camp  •  Open Camp to sit, roast or play!",5)
+		host.badge.say("Ember Camp  •  Open %s to sit, roast or play!"%_menu_name,5)
 	if pose()!="" and host.player.active and not _waking:
 		_waking=true
 		act("stand")
@@ -563,34 +572,38 @@ func tick(delta: float) -> void:
 	view.tick(delta,state,rows,me,net._ghosts)
 	var available: bool=_enabled and not host._world_input_blocked()
 	_camp.visible=available
-	_lamp.visible=available and _width>=500.
 	_status.visible=available
-	if not available: return
-	_camp.text="Y  Camp" if not Input.get_connected_joypads().is_empty() else ("Camp" if host.camera_thumbstick.visible else "F  Camp")
+	if not available:
+		_lamp.hide()
+		return
+	if not _woods_menu:
+		_camp.text="Y  Camp" if not Input.get_connected_joypads().is_empty() else ("Camp" if host.camera_thumbstick.visible else "F  Camp")
 	var row := mine()
-	_lamp.text="Light off" if row[4] else "Light on"
+	var action := "" if _woods_menu else ("Light off" if row[4] else "Light on")
 	_status.text=""
 	_compass.hide()
 	if pose()=="sit":
-		_lamp.text="Turn stick" if row[5]>0 else "Roast"
+		action="Turn stick" if row[5]>0 else "Roast"
 		_status.text=HEAT[int(row[5])]+"  •  Move to stand" if row[5] else "Sitting  •  Move to stand"
 	elif pose()=="sleep":
-		_lamp.hide()
+		action=""
 		_status.text="Sleeping  •  Move to wake up"
 	elif state.get("seek",{}).get("round",0):
-		if tracks.guiding: _lamp.text="Look" if seek_index()>=0 else "Next trail"
-		_status.text=tracks.status(view,state.seek)
+		if tracks.guiding: action="Look" if seek_index()>=0 else "Next trail"
+		_status.text=tracks.status(view,state.seek,_menu_name)
 		_compass.visible=tracks.guiding and seek_index()<0
 		_compass.rotation=tracks.heading
 	elif state.round>0:
-		_lamp.text="Answer" if answer_index()>=0 else _lamp.text
+		if answer_index()>=0: action="Answer"
 		if _hint>=0:
 			var s: Dictionary=view.sites.spots[int(state.spots[_hint])]
-			var dir: Vector3=(Vector3(s.x,0,s.z)-host.player.position).rotated(Vector3.UP,-host.look_yaw)
+			var dir: Vector3=(Vector3(s.x,0,s.z)-host.local_walker()).rotated(Vector3.UP,-host.look_yaw)
 			_compass.visible=_help>=2
 			_compass.rotation=atan2(dir.x,-dir.z)
 			var guide := "   %d m"%roundi(dir.length()) if _help>=2 else ""
 			_status.text="Chorus  %d / 3   •   "%state.order.size()+VIEW.NAMES[_hint]+guide+"\n"+str(s.hint if _help else s.area)
-		else: _status.text="All three found  •  Replay in Camp"
-	elif state.get("seek",{}).get("open",false): _status.text="Animal tracks  •  Join in Camp"
-	elif state.open: _status.text="Firefly Chorus  •  Join in Camp"
+		else: _status.text="All three found  •  Replay in "+_menu_name
+	elif state.get("seek",{}).get("open",false): _status.text="Animal tracks  •  Join in "+_menu_name
+	elif state.open: _status.text="Firefly Chorus  •  Join in "+_menu_name
+	_lamp.text=action
+	_lamp.visible=not action.is_empty() and (_woods_menu or _width>=500.)

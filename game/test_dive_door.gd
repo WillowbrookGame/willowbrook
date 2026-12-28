@@ -1,0 +1,104 @@
+extends SceneTree
+## Run with --fixed-fps 60 --script res://game/test_dive_door.gd -- --ferry-stream
+var town
+var door
+var link
+var net
+var errors := 0
+
+
+func _initialize() -> void:
+	set_meta("willowbrook_save_override","")
+	set_meta("fishing_save_override","")
+	run.call_deferred()
+
+
+func check(ok: bool, message: String) -> void:
+	if ok: return
+	errors += 1
+	push_error(message)
+
+
+func frames(n: int) -> void:
+	for i in n: await physics_frame
+
+
+func walk(key: String, n: int) -> void:
+	town.player.held[key] = true
+	await frames(n)
+	town.player.held.clear()
+	await frames(3)
+
+
+func place(z: float) -> void:
+	town.player.global_position = link.to_global(Vector3(-24.15,.1,z))
+	town.player.velocity = Vector3.ZERO
+	town.restore_walking_camera(PI)
+	await frames(10)
+
+
+func run() -> void:
+	town = load("res://game/town.tscn").instantiate()
+	root.add_child(town)
+	current_scene = town
+	await frames(10)
+	link = town.ferry_link
+	net = root.get_node("WillowbrookSession")
+	var avatar = town.player
+	var camera = town.camera
+	link.return_from_shop()
+	await frames(55)
+	door = link.coast.dive_shop
+	check(door.shop!=null and not door.inside and town._interaction_text()=="Open Dive Shop","Approach")
+	await walk("up",26)
+	check(door._offset().z>0 and not door.gate.disabled,"Closed leaf blocks entry")
+	town._interact()
+	await frames(28)
+	check(door.gate.disabled and door.swing==1.,"Open door from boardwalk")
+	await walk("down",48)
+	await frames(30)
+	check(not door.gate.disabled and door.swing==0. and net.zone=="beach","Walk away closes door")
+	await place(13.2)
+	town._interact()
+	await frames(28)
+	await walk("up",14)
+	await frames(60)
+	check(door.gate.disabled and door.swing==1.,"Never close on someone standing in the passage")
+	await walk("up",38)
+	await frames(30)
+	check(door.inside and net.zone=="dive_shop" and not door.gate.disabled,"Walk inside and close")
+	check(net._presence_sample().position.distance_to(door.shop.to_local(avatar.global_position))<.01,"Shop coordinates")
+	check(town.player==avatar and town.camera==camera and not root.has_node("WillowbrookTravel"),"Same player and camera")
+	town.player.global_position=door.shop.to_global(Vector3(-1.5,.1,0))
+	await frames(10)
+	check(town._interaction_text()=="Talk to Dive Master","Dive Master")
+	town._interact()
+	await frames(5)
+	check(door.shop.is_modal_open(),"Open shop choices")
+	door.shop.close_modal()
+	await frames(5)
+	town.player.global_position=door.shop.to_global(Vector3(2.2,.1,3.2))
+	await frames(8)
+	check(town._interaction_text()=="Open door","Inside door prompt")
+	town._interact()
+	await frames(28)
+	await walk("down",56)
+	await frames(26)
+	check(not door.inside and net.zone=="beach" and door.swing==0.,"Walk out and close")
+	check(not town.fishing_ui.actions_suspended and not town.indoor,"Fishing restored")
+	town.player.global_position=link.to_global(link.SPAWN)
+	await frames(12)
+	check(not door.shop and not town.room,"Room released")
+	await place(13.2)
+	await frames(60)
+	check(door.shop and not door.gate.disabled and town._interaction_text()=="Open Dive Shop","Reload once")
+	# Finish on the far shore so the normal ferry teardown also retires
+	# the shop, its displays and the Island sound players.
+	avatar.global_position = link.to_global(Vector3(0,.84,39.5))
+	await frames(18)
+	town._interact()
+	await frames(900)
+	check(net.zone=="town" and not link.strip and not town.room,"Return to Town")
+	await create_timer(.15).timeout
+	print("Door errors ",errors)
+	quit(1 if errors else 0)

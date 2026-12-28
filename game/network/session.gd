@@ -81,11 +81,60 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_host_lost)
 
 
+# The trail uses one host, menu and avatar on both sides of the arch.
+var _trail: Node3D
+
+func cross_trail(host: Node3D, entrance: Node3D) -> void:
+	if _bound != host or zone not in ["town","woods"] or entrance == _trail: return
+	_cross_outdoors(entrance,"woods")
+
+
+func cross_airfield(host: Node3D, entrance: Node3D) -> void:
+	if _bound != host or zone not in ["town","airfield"] or entrance == _trail: return
+	_cross_outdoors(entrance,"airfield")
+
+
+func cross_ferry(host: Node3D, entrance: Node3D) -> void:
+	if _bound != host or zone not in ["town","beach"] or entrance == _trail: return
+	_cross_outdoors(entrance,"beach")
+
+
+func cross_library(host: Node3D, entrance: Node3D) -> void:
+	if _bound != host or zone not in ["town","library"] or entrance == _trail: return
+	_cross_outdoors(entrance,"library")
+
+
+const PUBLIC_ROOMS := ["cafe","store","salon","vet","bank","city_hall","arcade","museum"]
+const LOCAL_ZONES := ["beach","dive_shop","airfield","library"] + PUBLIC_ROOMS
+
+func cross_public_room(host: Node3D, space: Node3D, destination: String) -> void:
+	if _bound != host or destination not in PUBLIC_ROOMS: return
+	if zone != ("town" if space else destination): return
+	if zone=="arcade": hockey_leave()
+	_cross_outdoors(space,destination)
+
+
+func cross_dive_shop(host: Node3D, space: Node3D, entering: bool) -> void:
+	if _bound != host or zone not in ["beach","dive_shop"]: return
+	_cross_outdoors(space,"dive_shop" if entering else "beach")
+
+
+func _cross_outdoors(entrance: Node3D, destination: String) -> void:
+	_trail = entrance
+	zone = destination if entrance != null else "town"
+	rows.clear()
+	for peer: Dictionary in _ghosts.values():
+		peer.node.queue_free()
+	_ghosts.clear()
+	_elapsed = PERIOD
+
+
 func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer) -> void:
 	if not _valid_zone(zone_id):
 		return
 	if zone == "arcade" and zone_id != "arcade":
 		hockey_leave()
+	_trail = null
 	zone = zone_id
 	reef_event={}
 	race_state={}
@@ -173,6 +222,7 @@ func suspend_zone_for(host: Node3D) -> void:
 
 
 func suspend_zone() -> void:
+	_trail = null
 	if zone == "reef":
 		race_state = {}
 		cargo_state = {}
@@ -504,7 +554,7 @@ func _apply_pose(id: int, candidate: String, pos: Vector3, yaw: float, moving: b
 		hockey.leave(id)
 	if row.zone == "reef" and candidate != "reef":
 		_cargo.release(id)
-	if row.zone=="rapids" and candidate!="rapids": rapids.leave(id)
+	if row.zone in ["rapids","woods"] and candidate!=row.zone: rapids.leave(id)
 	if row.zone == "snowbell" and candidate != "snowbell":
 		rally.leave(id)
 	row.woodsPaddle = candidate == "woods" and details.get("woodsPaddle",false) == true
@@ -648,8 +698,11 @@ func reef_seconds() -> float:
 	if not admitted or zone!="reef" or _reef_sample<0: return -1.0
 	return (_reef_sample+Time.get_ticks_msec()-_reef_received)*.001
 
+func _at_river() -> bool:
+	return zone=="rapids" or (zone=="woods" and is_instance_valid(_trail))
+
 func river_send(action: String, cmd := 0) -> void:
-	if not admitted or zone!="rapids": return
+	if not admitted or not _at_river(): return
 	if hosting: rapids.handle(1,_entries[1],action,cmd)
 	else: _river_request.rpc_id(1,action,cmd)
 
@@ -664,7 +717,7 @@ func _send_rapids(id: int,packet: Dictionary) -> void:
 
 @rpc("authority","call_remote","reliable")
 func _river_update(packet: Dictionary) -> void:
-	if admitted and zone=="rapids" and is_instance_valid(_bound) and _bound.has_method("river_packet"):
+	if admitted and _at_river() and is_instance_valid(_bound) and _bound.has_method("river_packet"):
 		_bound.river_packet(packet)
 
 func rally_send(action: String, cmd := 10) -> void:
@@ -727,7 +780,16 @@ func _bank_elevator_update(snapshot: Array) -> void:
 func _receive_local(visible: Array, online: Array) -> void:
 	rows.clear()
 	for row: Dictionary in visible:
-		if row.zone == zone:
+		if row.zone != zone: continue
+		if zone in LOCAL_ZONES and is_instance_valid(_trail):
+			var island_row: Dictionary = row.duplicate()
+			island_row.position = _trail.to_global(row.position)
+			island_row.yaw = wrapf(row.yaw+_trail.global_rotation.y,-PI,PI)
+			rows[row.id] = island_row
+		elif is_instance_valid(_trail):
+			var local: Dictionary = _trail.from_woods(row)
+			if not local.is_empty(): rows[row.id] = local
+		else:
 			rows[row.id] = row
 	var changed := roster != online
 	roster = online
@@ -906,6 +968,11 @@ func _presence_sample() -> Dictionary:
 			return flight_sample
 	var motion := _presence_motion()
 	var sample := {"position":_player.global_position,"yaw":motion.x,"moving":motion.y > .0225,"grounded":_player.is_on_floor()}
+	if zone in LOCAL_ZONES and is_instance_valid(_trail):
+		sample.position = _trail.to_local(sample.position)
+		sample.yaw = wrapf(sample.yaw-_trail.global_rotation.y,-PI,PI)
+		return sample
+	if is_instance_valid(_trail): return _trail.to_woods(sample)
 	if zone=="reef" and is_instance_valid(_bound) and _bound.has_method("network_scooter"):
 		var state: String=_bound.network_scooter()
 		if not state.is_empty(): sample.seaScooter=state

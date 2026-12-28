@@ -84,7 +84,7 @@ func configure(room_host: Node3D, walker: CharacterBody3D, scene_puppy: Node3D, 
 	camera.fov=43.0
 	add_child(camera)
 	camera.position=Vector3(5.12,2.22,2.69)
-	camera.look_at(Vector3(2.66,.52,1.18))
+	camera.look_at(to_global(Vector3(2.66,.52,1.18)))
 	var glow:=OmniLight3D.new()
 	glow.position=Vector3(2.75,1.8,1.98)
 	glow.light_color=Color("#fff1da")

@@ -219,7 +219,7 @@ func draw(ui) -> void:
 		ui._txt("Take the left fork  •  throw at 150 m" if distance==150 else "Throw a ring at %d m"%distance,x,y+256,18,ui.GOLD,314)
 		ui._button("mission",x,y+267,314,"★  Replay rescue" if crest else "Rescue mission   ›",ui.GOLD,47)
 		ui._button("guide",x,y+350,151,"Field guide")
-		ui._button("walk",x+163,y+350,151,"Sanctuary",ui.MINT)
+		ui._button("walk",x+163,y+350,151,"Back to woods" if ui.embedded else "Sanctuary",ui.MINT)
 	var hint := tip if fade>0 else ("Care adds gifts to this home" if found else "Earn a golden rescue crest")
 	if ui.message!="":hint = ui.message
 	ui._txt(hint,x,y+339,16,ui.MINT,314)

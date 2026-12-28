@@ -1,0 +1,95 @@
+[gd_scene format=4]
+
+[ext_resource type="PackedScene" path="res://game/beach_art/pier_spinning_rod/pier-spinning-rod.glb" id="6_fp7bv"]
+[ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/dive-shop.glb" id="10_53cjr"]
+[ext_resource type="PackedScene" path="res://game/beach_art/beach-shops/snack-kiosk.glb" id="11_2jdh1"]
+[ext_resource type="PackedScene" path="res://game/avatars/neighbors/marina.glb" id="12_67n61"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_slide/beach-slide.glb" id="13_oe7sr"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_3hpgp"]
+size = Vector3(8.8, 5.3, 7)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_46ie6"]
+size = Vector3(9.8, 4.8, 6.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_xmupp"]
+size = Vector3(2.6, 3.2, 2.85)
+
+[sub_resource type="BoxShape3D" id="BeachSlideChuteUpper"]
+size = Vector3(1.7, 1.45, 2.7)
+
+[sub_resource type="BoxShape3D" id="BeachSlideChuteLower"]
+size = Vector3(1.79, 0.24, 3.55)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wwqje"]
+albedo_color = Color(0.9607843, 0.8, 0.41568628, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_aq0p1"]
+top_radius = 0.68
+bottom_radius = 0.68
+height = 0.022
+radial_segments = 24
+
+[node name="IslandServices" type="Node3D"]
+
+[node name="Shops" type="Node3D" parent="." unique_id=1141332410]
+
+[node name="DiveShop" type="Node3D" parent="Shops" unique_id=734476531]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 0, 8)
+
+[node name="dive-shop" type="Node3D" parent="Shops/DiveShop" unique_id=970789046 instance=ExtResource("10_53cjr")]
+transform = Transform3D(0.36630037, 0, 0, 0, 0.36630037, 0, 0, 0, 0.36630037, -0.7692306, -0.25641027, -0.357143)
+
+[node name="SolidBody" type="StaticBody3D" parent="Shops/DiveShop" unique_id=1901580902]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.65, 0)
+collision_mask = 0
+
+[node name="BoxCollision" type="CollisionShape3D" parent="Shops/DiveShop/SolidBody" unique_id=1122939235]
+shape = SubResource("BoxShape3D_3hpgp")
+
+[node name="SnackKiosk" type="Node3D" parent="Shops" unique_id=411482394]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19, 0, 30)
+
+[node name="Model" type="Node3D" parent="Shops/SnackKiosk" unique_id=307956128 instance=ExtResource("11_2jdh1")]
+transform = Transform3D(-0.48, 0, -4.196293e-08, 0, 0.48, 0, 4.196293e-08, 0, -0.48, 0, 0, 0)
+
+[node name="SolidBody" type="StaticBody3D" parent="Shops/SnackKiosk" unique_id=980219302]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 3.5999985)
+collision_mask = 0
+
+[node name="BoxCollision" type="CollisionShape3D" parent="Shops/SnackKiosk/SolidBody" unique_id=1099828772]
+shape = SubResource("BoxShape3D_46ie6")
+
+[node name="Marina" type="Node3D" parent="Shops" unique_id=1963751016 instance=ExtResource("12_67n61")]
+transform = Transform3D(-3.7, 0, -3.2346426e-07, 0, 3.7, 0, 3.2346426e-07, 0, -3.7, -19, 0.48, 32.65)
+
+[node name="BeachSlide" type="Node3D" parent="Shops" unique_id=507280617]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43, 0, 9)
+
+[node name="IslandSlideArt" type="Node3D" parent="Shops/BeachSlide" unique_id=471093576 instance=ExtResource("13_oe7sr")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.05, 0, -1.797)
+
+[node name="SolidBody" type="StaticBody3D" parent="Shops/BeachSlide" unique_id=1391087424]
+collision_mask = 0
+
+[node name="BoxCollision" type="CollisionShape3D" parent="Shops/BeachSlide/SolidBody" unique_id=1822696811]
+position = Vector3(-3.05, 1.6, -2.75)
+shape = SubResource("BoxShape3D_xmupp")
+
+[node name="UpperChuteCollision" type="CollisionShape3D" parent="Shops/BeachSlide/SolidBody"]
+position = Vector3(-3.05, 0.725, -0.3)
+shape = SubResource("BeachSlideChuteUpper")
+
+[node name="LowerChuteCollision" type="CollisionShape3D" parent="Shops/BeachSlide/SolidBody"]
+position = Vector3(-3.05, 0.12, 2.74)
+shape = SubResource("BeachSlideChuteLower")
+
+[node name="SlideEntryMarker" type="MeshInstance3D" parent="Shops/BeachSlide" unique_id=1373168123]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.0499992, 0.026, -5.5)
+material_override = SubResource("StandardMaterial3D_wwqje")
+mesh = SubResource("CylinderMesh_aq0p1")
+
+[node name="LoanerFishingRod" type="Node3D" parent="." unique_id=860835223]
+transform = Transform3D(0.9396926, -0.34202012, 0, 0.34202012, 0.9396926, 0, 0, 0, 1, 2.8, 0.015, 2)
+
+[node name="PierSpinningRod" type="Node3D" parent="LoanerFishingRod" unique_id=295016049 instance=ExtResource("6_fp7bv")]
+transform = Transform3D(2.45, 0, 0, 0, 2.45, 0, 0, 0, 2.45, 0, 0, 0)

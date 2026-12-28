@@ -21,7 +21,7 @@ var wheel: Node3D
 var mist: MeshInstance3D
 var focus := -1
 var fireflies: MeshInstance3D
-var overlook := Node3D.new()
+var overlook: Node3D
 const OVERLOOK := Vector3(0,0,-107)
 var shadow: PlaneMesh
 
@@ -45,9 +45,9 @@ static func gate(parent: Node3D,at: Vector3,title: String) -> void:
 	Fleet.label(parent,at+Vector3(0,3.26,.164),title,.53)
 	if at==EXIT:Fleet.label(parent,at+Vector3(0,3.26,-.164),title,.53).rotation.y = PI
 
-static func launch(parent: Node3D) -> void:
+static func launch(parent: Node3D, marker := true) -> void:
 	var origin := Vector3(13,0,4.8)
-	gate(parent,origin,"WILDWATER")
+	gate(parent,origin if marker else origin+Vector3(0,0,3.5),"WILDWATER")
 	var m := Paint.new()
 	for i in 11:
 		m.box(origin+Vector3(0,.008,1.-.427*i),Vector3(4.9,.124,.403),Color("b76b49") if i%2 else Color("d98e51"))
@@ -55,10 +55,98 @@ static func launch(parent: Node3D) -> void:
 	Fleet.prop(parent,"Raft0",origin+Vector3(0,-.29,-4.3),-.91,.9)
 	for i in [-1,1]:
 		Fleet.prop(parent,"Bromeliad",origin+Vector3(2.96*i,0,1))
+	if not marker: return
 	Fleet.label(parent,Vector3(2.6,2.2,13.35),"Rafting   ›",.47,true)
 	m = Paint.new()
 	m.box(Vector3(2.6,1,13.35),Vector3(.17,2,.17),Color("81422e"))
 	m.put(parent,"Trail marker")
+
+func _init() -> void:
+	for list in [hosts,poses,places,glens]: list.resize(12)
+
+func _pond() -> void:
+	var pond := MeshInstance3D.new()
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(300,228)
+	sheet.subdivide_width = 54
+	sheet.subdivide_depth = 40
+	pond.mesh = sheet
+	_spray = ShaderMaterial.new()
+	_spray.shader = preload("res://game/rapids/river.gdshader")
+	_spray.set_shader_parameter("flow",.24)
+	pond.material_override = _spray
+	pond.position = Vector3(0,-.24,-90)
+	add_child(pond)
+
+func _sparkle() -> void:
+	var sparkle := Paint.new()
+	for i in 27:
+		var a := 2.4*i
+		var p := Vector3(sin(a)*2.09,.6+fposmod(.72*i,2.55),cos(a)*1.42)
+		var tint := Paint.SNOW if i%2 else Paint.GOLD
+		sparkle.ball(p,Vector3(.028,.079,.028),tint,4)
+		sparkle.ball(p,Vector3(.063,.025,.027),tint,4)
+	fireflies = sparkle.put(self,"Wish lights")
+	fireflies.hide()
+
+func add_glen(i: int,p: Vector3) -> void:
+	places[i] = p
+	var glen := Node3D.new()
+	add_child(glen)
+	glens[i] = glen
+	glen.position = p
+	Fleet.prop(glen,"Glen%d"%i)
+	Trail.solid(glen,Vector3(0,1,-1.31),Vector3(3.58,2.4,1.36))
+	Trail.solid(glen,Vector3(0,.45,.38),Vector3(1.89,1.17,1.81))
+	if i==6:wheel = Fleet.prop(glen,"Wheel",Vector3(.79,1.09,-.52),0,.91)
+	if i==11:
+		var cascade := MeshInstance3D.new()
+		var ribbon := QuadMesh.new()
+		ribbon.size = Vector2(1.96,2.15)
+		ribbon.subdivide_width = 15
+		ribbon.subdivide_depth = 4
+		var current := ShaderMaterial.new()
+		current.shader = preload("res://game/rapids/cascade.gdshader")
+		ribbon.material = current
+		cascade.mesh = ribbon
+		cascade.position = Vector3(0,1.43,-.865)
+		glen.add_child(cascade)
+		var foam := Paint.new()
+		for j in 18:
+			foam.ball(Vector3(j*.116-1.,.21*sin(j*4.51),.08*cos(j)),Vector3(.126,.153,.094),Paint.SNOW if j%3 else Paint.ICE,6)
+		mist = foam.put(glen,"Mist")
+	hosts[i] = null
+	var tag := Fleet.label(glen,Vector3(0,2.22,.78),"Find "+Fleet.Wild.TITLES[i],.3,true)
+	tag.visibility_range_end = 9.5
+	poses[i] = tag
+
+func drop_glen(i: int) -> void:
+	glens[i].queue_free()
+	glens[i] = null
+	poses[i] = null
+	hosts[i] = null
+	spinners.erase(i)
+
+# The river screen needs just the water and a distant tree line. Only a
+# close-up visit needs the overlook and the selected animal.
+func build_preview() -> void:
+	_pond()
+	for i in range(-7,8):
+		var p := Vector3(i*3.1,-.7,-32.-cos(i)*3.)
+		Fleet.prop(self,"Crag0",p,i,1.76)
+		Fleet.prop(self,"Fir%d"%(absi(i)%3),p+Vector3.UP*1.4,i,1.74)
+		Fleet.prop(self,"Lotus%d"%(absi(i)%3),Vector3(i*2,-.25,-21.-sin(i)*2),i,.84)
+	Fleet.batch(self)
+
+func prepare_visit(i: int,book: Book) -> void:
+	if not fireflies:
+		_sparkle()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 907
+		_build_overlook(rng)
+	if not glens[i]:
+		add_glen(i,Vector3(0,0,60+6*i))
+		populate(book)
 
 func build() -> void:
 	var m := Paint.new()
@@ -74,18 +162,7 @@ func build() -> void:
 	m.box(Vector3(0,-.02,6),Vector3(4.85,.036,30),Color("efd18a"))
 	m.box(Vector3(0,-.018,1.4),Vector3(41,.036,3.7),Color("eab771"))
 	m.box(Vector3(0,-.017,10.5),Vector3(41,.037,3),Color("eab771"))
-	var pond := MeshInstance3D.new()
-	var sheet := PlaneMesh.new()
-	sheet.size = Vector2(300,228)
-	sheet.subdivide_width = 54
-	sheet.subdivide_depth = 40
-	pond.mesh = sheet
-	_spray = ShaderMaterial.new()
-	_spray.shader = preload("res://game/rapids/river.gdshader")
-	_spray.set_shader_parameter("flow",.24)
-	pond.material_override = _spray
-	pond.position = Vector3(0,-.24,-90)
-	add_child(pond)
+	_pond()
 	for i in 27:
 		var x := (i-13)*.95
 		m.box(Vector3(x,.028,-6.48),Vector3(.91,.086,6.1),Color("b97642") if i%2 else Color("c88557"))
@@ -120,35 +197,7 @@ func build() -> void:
 		Fleet.prop(self,"Fir%d"%(i%3),p+Vector3.UP*2.6,i,2.31)
 	for i in 12:
 		var p := Vector3((5.45+(i%3)*5.96)*(-1 if i<6 else 1),0,5.97+8.36*(int(i/3)%2))
-		places.append(p)
-		var glen := Node3D.new()
-		add_child(glen)
-		glens.append(glen)
-		glen.position = p
-		Fleet.prop(glen,"Glen%d"%i)
-		Trail.solid(self,p+Vector3(0,1,-1.31),Vector3(3.58,2.4,1.36))
-		Trail.solid(self,p+Vector3(0,.45,.38),Vector3(1.89,1.17,1.81))
-		if i==6:wheel = Fleet.prop(glen,"Wheel",Vector3(.79,1.09,-.52),0,.91)
-		if i==11:
-			var cascade := MeshInstance3D.new()
-			var ribbon := QuadMesh.new()
-			ribbon.size = Vector2(1.96,2.15)
-			ribbon.subdivide_width = 15
-			ribbon.subdivide_depth = 4
-			var current := ShaderMaterial.new()
-			current.shader = preload("res://game/rapids/cascade.gdshader")
-			ribbon.material = current
-			cascade.mesh = ribbon
-			cascade.position = Vector3(0,1.43,-.865)
-			glen.add_child(cascade)
-			var foam := Paint.new()
-			for j in 18:
-				foam.ball(Vector3(j*.116-1.,.21*sin(j*4.51),.08*cos(j)),Vector3(.126,.153,.094),Paint.SNOW if j%3 else Paint.ICE,6)
-			mist = foam.put(glen,"Mist")
-		hosts.append(null)
-		var tag := Fleet.label(glen,Vector3(0,2.22,.78),"Find "+Fleet.Wild.TITLES[i],.3,true)
-		tag.visibility_range_end = 9.5
-		poses.append(tag)
+		add_glen(i,p)
 	for side in [-1,1]:
 		for i in 7:
 			Fleet.prop(self,"Willow",Vector3(side*(24.7+sin(i*2.1)),0,-6+i*4.28),i,.87+.21*sin(i))
@@ -166,15 +215,7 @@ func build() -> void:
 			m.box(Vector3(j*1.58,.006,z),Vector3(1.48,.026,1.53),Color("ffdc97") if j%2 else Color("ffd689"))
 			for side in [-1,1]:
 				m.box(Vector3(j*1.58,.011,z+side*1.27),Vector3(1.55,.027,.087),Color("fff2bd"))
-	var sparkle := Paint.new()
-	for i in 27:
-		var a := 2.4*i
-		var p := Vector3(sin(a)*2.09,.6+fposmod(.72*i,2.55),cos(a)*1.42)
-		var tint := Paint.SNOW if i%2 else Paint.GOLD
-		sparkle.ball(p,Vector3(.028,.079,.028),tint,4)
-		sparkle.ball(p,Vector3(.063,.025,.027),tint,4)
-	fireflies = sparkle.put(self,"Wish lights")
-	fireflies.hide()
+	_sparkle()
 	fox = Fleet.friend(self,-1,Vector3(2.65,.04,-2),1.19)
 	fox.rotation.y = -.62
 	Fleet.jacket(fox)
@@ -192,6 +233,7 @@ func build() -> void:
 func _build_overlook(rng: RandomNumberGenerator) -> void:
 	# Frame the same home on the far side of the lake for a visit. Moving
 	# only the visuals keeps paths, multiplayer positions and pets in place.
+	overlook = Node3D.new()
 	add_child(overlook)
 	overlook.position = OVERLOOK
 	var bank := Paint.new()
@@ -219,6 +261,9 @@ func _build_overlook(rng: RandomNumberGenerator) -> void:
 	bank.put(overlook,"Lagoon")
 	Fleet.batch(overlook)
 	overlook.hide()
+	make_shade()
+
+func make_shade() -> void:
 	shadow = PlaneMesh.new()
 	shadow.size = Vector2(1.66,1.18)
 	var mat := ShaderMaterial.new()
@@ -226,9 +271,9 @@ func _build_overlook(rng: RandomNumberGenerator) -> void:
 	shadow.material = mat
 
 func populate(book: Book) -> void:
-	flag.text = "%d / 12 friends"%book.count()
+	if flag: flag.text = "%d / 12 friends"%book.count()
 	for i in 12:
-		if not book.mask&(1<<i):continue
+		if not glens[i] or not book.mask&(1<<i):continue
 		var glen := glens[i]
 		if not hosts[i]:
 			hosts[i] = Fleet.friend(glen,i,Vector3(0,.29,.39),1.58)
@@ -261,6 +306,7 @@ func show_garden(index: int) -> void:
 		glens[focus].position = places[focus]
 	focus = index
 	for i in 12:
+		if not glens[i]: continue
 		glens[i].visible = index<0 or i==index
 		poses[i].visible = index<0
 	overlook.visible = index>=0
@@ -289,9 +335,9 @@ func greet(index: int) -> void:
 
 func animate(dt: float) -> void:
 	t += dt
-	wheel.rotation.z = -.81*t
+	if is_instance_valid(wheel): wheel.rotation.z = -.81*t
 	for i in spinners:spinners[i].rotation.z = t*1.91+.63*sin(.8*t+i)
-	mist.position = Vector3(.056*sin(5.*t),.53+.058*cos(8.*t),-.67)
+	if is_instance_valid(mist): mist.position = Vector3(.056*sin(5.*t),.53+.058*cos(8.*t),-.67)
 	if focus>=0:
 		fireflies.position.y = .13*sin(2.4*t)
 		fireflies.rotation.y = t*.41

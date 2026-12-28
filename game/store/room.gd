@@ -83,8 +83,8 @@ func _near_clerk() -> bool:
 		return false
 	# The checkout counter has a solid body. At its normal checkout
 	# queue, terminate LOS on the customer-side counter, not inside the till.
-	if absf(at.x) <= 1.9 and at.z >= -2.35 and at.z <= -.3:
-		return PROX.visible_from(self,at,npc_at,4.75,Vector3(0,0,-2.35),[player.get_rid()])
+	if absf(at.x) <= 1.9 and player.position.z >= -2.35 and player.position.z <= -.3:
+		return PROX.visible_from(self,at,npc_at,4.75,to_global(Vector3(0,0,-2.35)),[player.get_rid()])
 	return PROX.visible_from(self,at,npc_at,4.75,npc_at,[player.get_rid()])
 
 func controller_back() -> void:

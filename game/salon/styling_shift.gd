@@ -114,7 +114,7 @@ func configure(owner_room: Node3D, world: Node3D, player: CharacterBody3D, accou
 	camera.fov = 62
 	add_child(camera)
 	camera.position = Vector3(5.69,2.50,-.14)
-	camera.look_at(Vector3(5.51,1.36,-3.17))
+	camera.look_at(to_global(Vector3(5.51,1.36,-3.17)))
 	brush = _add(BRUSH,BRUSH_AT)
 	brush.scale = Vector3.ONE*.84
 	trim_tools = TRIM.new()

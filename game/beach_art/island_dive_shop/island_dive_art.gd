@@ -3,7 +3,7 @@ extends RefCounted
 const ASSET := preload("res://game/beach_art/island_dive_shop/island-dive-co.glb")
 const ROOT := "IslandDiveCo"
 
-static func install(scenery: Node3D) -> Node3D:
+static func install(scenery: Node3D, exterior: PackedScene = ASSET) -> Node3D:
 	var lot := scenery.get_node_or_null("Shops/DiveShop") as Node3D
 	if lot == null:
 		return null
@@ -16,7 +16,7 @@ static func install(scenery: Node3D) -> Node3D:
 		return null
 	if not (collider.shape as BoxShape3D).size.is_equal_approx(Vector3(8.8,5.3,7.0)):
 		return null
-	var art := ASSET.instantiate() as Node3D
+	var art := exterior.instantiate() as Node3D
 	art.name = ROOT
 	var palette := StandardMaterial3D.new()
 	palette.vertex_color_use_as_albedo = true
