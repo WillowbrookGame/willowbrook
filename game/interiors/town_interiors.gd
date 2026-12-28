@@ -8,6 +8,16 @@ const CAFE_PARTS := [
 	"res://game/cafe/kitchen_recipe.gd",
 	"res://game/cafe/kitchen_world.gd",
 ]
+# These activities would otherwise be parsed together with the room script.
+# Keep the visit inheritance chain in base-to-derived order.
+const VET_PARTS := [
+	"res://game/vet/puppy_visit.gd",
+	"res://game/vet/paw_visit.gd",
+	"res://game/vet/varied_visit.gd",
+]
+const BANK_PARTS := [
+	"res://game/bank/coin_preview.gd",
+]
 const NAMES := {
 	"cafe":"Sunny Cafe","store":"General Store","salon":"Salon","vet":"Willowbrook Vet",
 	"bank":"Bank","city_hall":"City Hall","arcade":"Arcade","museum":"Bug Museum",
@@ -89,13 +99,16 @@ func _prepare(key: String) -> void:
 	id = key
 	var base := "res://game/"
 	if key=="museum":
-		_paths.append_array([base+"firefly/bugs/hunt.gd",base+"firefly/bugs/lobby.tscn"])
+		var bugs := base+"firefly/bugs/"
+		_paths.append_array([bugs+"hunt.gd",bugs+"atrium.glb",bugs+"lobby.tscn"])
 		return
 	if key!="arcade":
 		for file in ["room_data.json","housing_placement.gd","room_art.gd","room_jobs.gd","room.gd"]:
 			_paths.append(base+"interiors/"+file)
-	# Avoid resolving the whole kitchen in one room.gd load.
-	if key=="cafe": _paths.append_array(CAFE_PARTS)
+	match key:
+		"cafe": _paths.append_array(CAFE_PARTS)
+		"vet": _paths.append_array(VET_PARTS)
+		"bank": _paths.append_array(BANK_PARTS)
 	for file in ["room_art.gd","room_layout.tscn","room.gd","room.tscn"]:
 		var path: String = base+key+"/"+file
 		if ResourceLoader.exists(path): _paths.append(path)

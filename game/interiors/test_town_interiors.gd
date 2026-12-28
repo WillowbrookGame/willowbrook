@@ -32,15 +32,20 @@ func _run() -> void:
 		town.restore_walking_camera(frame.rotation.y)
 		for i in 30: await physics_frame
 		_check(link.id==key and link.space==null and link._paths.is_empty(),"No work on approach to "+key)
-		if key=="cafe":
+		if key=="museum":
+			_check(ResourceLoader.has_cached("res://game/firefly/bugs/lobby.gd"),"Shared lobby script prepared")
+			_check(not ResourceLoader.has_cached("res://game/firefly/bugs/atrium.glb"),"Keep atrium behind the door")
+		if key in ["cafe","vet","bank","museum"]:
 			town._interact()
-			for i in 5: await physics_frame
-			_check(link.swing>0. and not frame.stop.disabled and not link.inner,"Latch before passable")
+			# The Museum can finish in four steps with the Woods scripts resident.
+			for i in (2 if key=="museum" else 5): await physics_frame
+			_check(link.swing>0. and not frame.stop.disabled and not link.inner,"Latch before passable at "+key)
 			walker.global_position = frame.to_global(Vector3(0,.06,4.))
 			for i in 5: await physics_frame
-			_check(not link.opening and link.swing==0. and link._assets.is_empty(),"Cancel partial preparation")
+			_check(not link.opening and link.swing==0. and link._assets.is_empty() and link.space==null,"Cancel partial preparation at "+key)
 			walker.global_position = frame.to_global(Vector3(0,.06,1.45))
 			for i in 5: await physics_frame
+		if key=="cafe":
 			town._interact()
 			for i in 90: await physics_frame
 			_check(link.inner!=null and link.swing==1. and frame.stop.disabled,"Cafe ready after retry")

@@ -51,7 +51,21 @@ One Chrome tab on a Lenovo TB361FU with a disposable local account and a followi
 | Arcade | 736 | 176 | 36 |
 | Bug Museum | 839 | 257 | 44 |
 
-Gaps are intervals between game samples from one pass. Investigate the Museum lobby scene, Vet and Bank room loads and the separate Vet crossing hitch before expanding. The default and classic URLs were checked separately in desktop Chrome at `5547673`.
+Gaps are intervals between game samples from one pass. The default and classic URLs were checked separately in desktop Chrome at 5547673.
+
+### Three-door follow-up against 119f007
+
+One matched pass per build on the Lenovo TB361FU with one foreground Chrome tab, a disposable local account and a fox. Visit order was Vet, Bank, Bug Museum. Each run started in a fresh game instance. The Vet paid the shared room costs first, unlike the earlier route. The test positioned the player near each entrance and exit, tapped Open, walked through and checked the zone, HUD, camera, avatar and pet. All six crossings passed on each build.
+
+| First entry | Peak opening gap (ms) | Request to passable (ms) | Peak walking gap (ms) |
+| --- | ---: | ---: | ---: |
+| Vet | 255.9 → 121.3 | 1082 → 1200 | 211.8 → 79.6 |
+| Bank | 210.3 → 123.8 | 796 → 743 | 35.4 → 60.7 |
+| Bug Museum | 259.2 → 115.4 | 846 → 713 | 48.1 → 68.0 |
+
+The Vet now prepares the three visit scripts in inheritance order. The Bank prepares coin work before the teller room. Both use the existing one-load-per-frame door queue. The full trail prepares the Museum lobby script with Woods and Valley at startup. The lobby scene and atrium model still wait for Open. The lobby scene load fell from 217.7 to 0.4 ms and the separate atrium load took 66.9 ms. This comparison does not isolate the startup cost of preparing the lobby script.
+
+Opening gaps cover the accepted request through full swing. Passable means the threshold first allows walking. The Vet traded 118 ms of extra waiting for a smaller peak. Its earlier crossing gap coincided with first-use shader work and needs a separate cold check. The Bank and Museum walking peaks increased but stayed below 70 ms. These are individual observations.
 
 ## Connected browser milestone and follow-up work
 
@@ -66,6 +80,6 @@ The [browser launch settings](../README.md#browser-launch-and-rollback) now enab
 
 ### Performance and future routes
 
-- Compare the first Wildwater activity menu with repeat opens. Separate first-use audio and menu preparation from walking. For the Town door outliers above, capture script and scene loading separately from camera movement. Recheck the Vet walk and investigate pauses over 100 ms, prioritizing stalls of 200 ms or more before expanding.
+- Compare the first Wildwater activity menu with repeat opens. Separate first-use audio and menu preparation from walking. Recheck the Vet as the first room, especially time to pass and shader work when walking inside. Remaining opening gaps over 100 ms include the varied Vet visit, Bank coin work and Museum atrium. Prioritize stalls of 200 ms or more.
 - Keep the current startup tradeoff for now. Follow the [Airfield comparison](airfield/README.md) to distinguish transfer time from engine and Town preparation, and preserve the smooth gate crossing.
 - Start residential streaming with one home and verify owner and guest access on the server. Keep the overflow Neighborhood separate until instance assignment, full destinations and reconnect routing are handled. Air Mail Dash, flights, raft rides and Scuba retain their activity transitions.
