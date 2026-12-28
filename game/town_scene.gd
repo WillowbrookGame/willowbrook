@@ -44,6 +44,7 @@ var lite_graphics := false
 var skydive: Node3D
 var _flight_queued := false
 
+var interiors
 var library_link
 var air_link
 var ferry_link
@@ -73,6 +74,14 @@ func _ready() -> void:
 	if $TownLayout.has_meta("walk_library"):
 		library_link = load("res://game/library/entrance.gd").new()
 		library_link.setup(self,$TownLayout/TownScenery/ShopsAndLots/WillowLibrary)
+	var walk_in := "--interiors-stream" in OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		var params: String = JavaScriptBridge.get_interface("window").location.search
+		walk_in = "interiors-stream=1" in params.trim_prefix("?").split("&")
+	if walk_in:
+		interiors = load("res://game/interiors/town_interiors.gd").new()
+		add_child(interiors)
+		interiors.setup(self)
 	var stream_air := "--airfield-stream" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var search: String = JavaScriptBridge.get_interface("window").location.search
@@ -332,7 +341,8 @@ func _town_extra_prompt() -> String:
 	if _near_maple(): return "Pet Maple"
 	if _near_dash(): return "Air Mail Dash"
 	if _at_balloon(): return "Balloon Climb"
-	if _near_at(MUSEUM.DOOR,2.64): return "Enter Bug Museum"
+	if _near_at(MUSEUM.DOOR,2.64):
+		return interiors.prompt("museum") if interiors and interiors.frames.has("museum") else "Enter Bug Museum"
 	if _can_travel_to_woods(): return "Firefly Woods"
 	if is_instance_valid(park_benches) and park_benches.seated: return park_benches.STAND
 	if is_instance_valid(mowing):
@@ -404,7 +414,8 @@ func _town_extra_interact() -> bool:
 		if not changing: _board_balloon()
 		return true
 	if _near_at(MUSEUM.DOOR,2.64):
-		_change_zone("res://game/firefly/bugs/lobby.tscn")
+		if interiors and interiors.frames.has("museum"): interiors.open("museum")
+		else: _change_zone("res://game/firefly/bugs/lobby.tscn")
 		return true
 	if _can_travel_to_woods():
 		if crossing != null: crossing.travel()
@@ -469,6 +480,12 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
+	if indoor and room_id=="museum" and room.bugs.pack.input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if indoor:
+		super._input(event)
+		return
 	if _at_field():
 		super._input(event)
 		return
@@ -583,6 +600,9 @@ func _take_ferry() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if indoor:
+		super._physics_process(delta)
+		return
 	if _at_field():
 		var field = air_link.field
 		if not field.airborne() and not field._zone_blocks_world(): super._physics_process(delta)
@@ -656,6 +676,7 @@ func _ensure_starlight() -> void:
 	starlight.setup(self)
 
 func _tick_zone(delta: float) -> void:
+	if indoor: return
 	if _at_field(): return
 	if _at_island_pier(): return
 	if _in_forest():
@@ -706,6 +727,12 @@ func _shop_controls() -> bool:
 
 
 func _interact() -> void:
+	if interiors and interiors.inside:
+		if interiors.near_exit() and _interaction_text()!="Tag":
+			if not _world_input_blocked(): interiors.open(room_id)
+		else:
+			super._interact()
+		return
 	if _at_field():
 		if not _world_input_blocked():
 			if _near_dash(): _enter_dash()
@@ -856,6 +883,7 @@ func _update_camera(delta := 0.0) -> void:
 		flight_deck.update_ride_camera(camera)
 		return
 	super._update_camera(delta)
+	if indoor and room_id=="museum": room.focus_gallery()
 
 func restore_walking_camera(yaw: float) -> void:
 	look_yaw = wrapf(yaw, -PI, PI)
@@ -868,6 +896,9 @@ func _town_room_at() -> Dictionary:
 	if player.global_position.y > 2.0 or flight_deck.on_roof(player.global_position):
 		return {}
 	var target := super._town_room_at()
+	if interiors and interiors.frames.has(target.get("id","")):
+		target.prompt = interiors.prompt(target.id)
+		if target.prompt.is_empty(): return {}
 	if library_link and not library_link.failed and target.get("id") == "library":
 		if not library_link.can_open(): return {}
 		target.prompt = "Open Library"
@@ -880,7 +911,22 @@ func _enter_room(target: Dictionary) -> void:
 	else:
 		super._enter_room(target)
 
+func _enter_room_confirmed(target: Dictionary) -> void:
+	if interiors and interiors.frames.has(target.id):
+		interiors.open(target.id)
+	else:
+		super._enter_room_confirmed(target)
+
+
+func _tight_door() -> bool:
+	return interiors != null and interiors.tight_view()
+
+
 func _normal_interaction_text() -> String:
+	if interiors and interiors.inside:
+		if _world_input_blocked(): return ""
+		if interiors.near_exit(): return interiors.prompt(room_id)
+		return super._normal_interaction_text()
 	if _at_field():
 		if _world_input_blocked(): return ""
 		return "Air Mail Dash" if _near_dash() else air_link.field._interaction_text()
@@ -893,6 +939,7 @@ func _normal_interaction_text() -> String:
 	return backpack.prompt()
 
 func _zone_exit_prompt() -> String:
+	if indoor: return ""
 	if _at_island_pier(): return ""
 	var elevator := flight_deck.prompt()
 	if not elevator.is_empty():
@@ -905,6 +952,7 @@ func _zone_exit_prompt() -> String:
 	return "Visit Skyhill Park" if absf(local.y) <= 1.1 and Vector2(local.x, local.z).length() <= 2.4 else ""
 
 func _try_zone_exit() -> bool:
+	if indoor: return false
 	if _at_island_pier(): return false
 	if flight_deck.try_interact():
 		return true
@@ -965,6 +1013,7 @@ func _zone_local_actions_paused() -> bool:
 
 
 func _fit_zone_hud(width: float, scale_factor: float) -> void:
+	if indoor and room_id=="museum": room._fit_zone_hud(width,scale_factor)
 	if _at_field(): air_link.field._fit_zone_hud(width,scale_factor)
 	if _full_trail and crossing.stage == CROSSING.Step.READY:
 		_forest()._fit_zone_hud(width,scale_factor)
@@ -975,6 +1024,7 @@ func sync_wheel(slots: Array, id: int, failed := false) -> void:
 
 
 func sync_bugs(data: Dictionary, id: int) -> void:
+	if indoor and room_id=="museum": room.sync_bugs(data,id)
 	if _in_forest(): _forest().sync_bugs(data,id)
 
 

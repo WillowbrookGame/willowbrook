@@ -159,7 +159,8 @@ func _build_room() -> void:
 	lighting.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	lighting.environment.ambient_light_color = Color("#f8f2ff")
 	lighting.environment.ambient_light_energy = .83
-	add_child(lighting)
+	if has_meta("connected_room"): lighting.free()
+	else: add_child(lighting)
 	layout = LAYOUT.instantiate()
 	add_child(layout)
 	INTERIOR.dress(layout)

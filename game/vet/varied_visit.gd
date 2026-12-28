@@ -286,7 +286,7 @@ func _walk(delta: float) -> void:
 func _overview() -> void:
 	camera.position=EXAM_EYE
 	camera.fov=38
-	camera.look_at(EXAM_TARGET)
+	camera.look_at(to_global(EXAM_TARGET))
 
 func _focus_paw() -> void:
 	# Picking a paw changes the tools, not the framing.

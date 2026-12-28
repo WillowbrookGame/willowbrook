@@ -76,6 +76,9 @@ func _room_title(key: String) -> String:
 # Connected rooms can build the physical layout one frame before the UI.
 func build_room_art(key: String, snapshot: Dictionary) -> void:
 	art = _new_room_art()
+	if has_meta("connected_room"):
+		for kind in ["WorldEnvironment","DirectionalLight3D"]:
+			for light in art.find_children("*",kind,true,false): light.free()
 	art.name = "RoomArt"
 	add_child(art)
 	art.build(key,snapshot)

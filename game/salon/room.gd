@@ -86,6 +86,6 @@ func _near_clerk() -> bool:
 		return false
 	# Keep the established approach from the public side of reception.
 	# The customer aisle can talk across it; keep the rest of the sight checks.
-	if absf(at.x) <= 1.6 and at.z >= -4.24 and at.z <= -1.8:
-		return PROX.visible_from(self,at,npc_at,4.3,Vector3(0,0,-4.24),[player.get_rid()])
+	if absf(at.x) <= 1.6 and player.position.z >= -4.24 and player.position.z <= -1.8:
+		return PROX.visible_from(self,at,npc_at,4.3,to_global(Vector3(0,0,-4.24)),[player.get_rid()])
 	return PROX.visible_from(self,at,npc_at,4.3,npc_at,[player.get_rid()])

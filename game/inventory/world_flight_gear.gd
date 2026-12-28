@@ -65,7 +65,7 @@ func _refresh_access() -> void:
 		has_jetpack = BAG.licensed(get_tree(),"jetpack")
 
 func enabled() -> bool:
-	return has_jetpack and host.current_zone_id() not in ["airfield","library"] and host.backpack != null and host.backpack.equipped() == "jetpack"
+	return has_jetpack and not host.indoor and host.current_zone_id() != "airfield" and host.backpack != null and host.backpack.equipped() == "jetpack"
 
 func network_pose() -> Dictionary:
 	if not enabled() or not is_instance_valid(own_pack) or not own_pack.visible:

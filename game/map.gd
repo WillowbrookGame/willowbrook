@@ -574,9 +574,9 @@ func _physics_process(delta: float) -> void:
 		var direction := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		if direction.length_squared() > .1 or player.analog_motion().length_squared() > .1 or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D):
 			room.leave_rest_for_motion()
-	if not beach and town_progress != null and town_progress.has_method("tick"):
+	if not indoor and not beach and town_progress != null and town_progress.has_method("tick"):
 		town_progress.tick(delta)
-	if not beach and home_lot != null:
+	if not indoor and not beach and home_lot != null:
 		home_lot.tick(delta)
 	if indoor and room != null:
 		if room.has_method("tick"):
@@ -600,7 +600,7 @@ func _physics_process(delta: float) -> void:
 			vehicles.tick_drive(delta)
 		if is_instance_valid(outdoor_pets):
 			var mounted: bool = vehicles != null and (vehicles.is_driving() or vehicles.vehicle_sitting())
-			outdoor_pets.visible = (not indoor or room_id == "library") and not mounted and not _zone_owns_interaction() and ferry_crossing.landing == null
+			outdoor_pets.visible = (not indoor or room_id == "library" or (room and room.has_meta("connected_room"))) and not mounted and not _zone_owns_interaction() and ferry_crossing.landing == null
 		if ferry_crossing.landing != null:
 			if ferry_crossing.tick(delta,arena_avatar,arena_animation,camera,get_node("WorldHUD"),"Town" if beach else "the Island"):
 				_finish_ferry()
@@ -684,6 +684,10 @@ func _update_camera(delta := 0.0) -> void:
 	if flight_gear != null and flight_gear.flight_camera(camera,delta): return
 	_update_walking_camera(delta)
 
+func _tight_door() -> bool:
+	return false
+
+
 func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
 	var inside := _update_zone_cutaway()
 	var desired_arm := Vector3(look_shoulder * 0.70, 0.30, 2.85 if inside else 3.85)
@@ -694,7 +698,7 @@ func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
 	var pivot := player.global_position + Vector3(0, 1.48, 0)
 	# Leave vehicle/arena cameras as before. Their visuals or firing view must
 	# not be moved by a walking-camera preference.
-	if not arena and first_person and (vehicles == null or not vehicles.is_driving()):
+	if not arena and (first_person or _tight_door()) and (vehicles == null or not vehicles.is_driving()):
 		var seated := room_seated or _beach_is_seated() or (playground != null and not playground.ride.is_empty())
 		var eye_offset := Vector3.UP * (-0.31 if seated else 0.11) - yaw_basis.z * 0.12
 		var eye_distance := _camera_clear_distance(pivot,eye_offset)
