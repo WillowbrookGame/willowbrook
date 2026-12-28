@@ -1,0 +1,29 @@
+extends Node
+# Autoload in a disposable Web export only. Use ?trial=routes.
+func _ready() -> void:
+	if JavaScriptBridge.eval("new URLSearchParams(location.search).get('trial')",true)!="routes":return
+	while get_tree().current_scene==null: await get_tree().process_frame
+	print("PROFILE probe ready")
+	while not WillowbrookBrowserSession.admitted: await get_tree().process_frame
+	for i in 12: await get_tree().process_frame
+	for path in ["skatepark/skatepark_preview","arena","home/neighborhood/neighborhood","airfield/airfield"]:
+		if get_tree().change_scene_to_file("res://game/"+path+".tscn")!=OK: return
+		await get_tree().scene_changed
+		var scene:=get_tree().current_scene
+		var lights:=scene.find_children("*","DirectionalLight3D",true,false)
+		var active:=lights.filter(func(light):return light.shadow_enabled)
+		for mode in ["normal","shadows-off","scale-80","normal"]:
+			for light in active: light.shadow_enabled=mode=="normal"
+			get_viewport().scaling_3d_scale=.8 if mode=="scale-80" else 1.
+			for i in 8: await RenderingServer.frame_post_draw
+			var samples: Array[float]=[]
+			var draws: Array[int]=[]
+			for i in 24:
+				var start:=Time.get_ticks_usec()
+				await RenderingServer.frame_post_draw
+				samples.append((Time.get_ticks_usec()-start)/1000.)
+				draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+			samples.sort()
+			draws.sort()
+			print("PROFILE ",path," ",mode," shadow lights=",active.size()," median=",samples[12]," p95=",samples[22]," draws=",draws[12])
+	JavaScriptBridge.eval("window.probeDone=true",true)
