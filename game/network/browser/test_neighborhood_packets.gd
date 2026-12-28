@@ -23,6 +23,13 @@ func _initialize() -> void:
 	ok = ok and SCHEMA.valid(packet)
 	packet.housingBlock = 1
 	ok = ok and not SCHEMA.valid(packet)
+	packet.mapleLots = packet.cedarLots.duplicate(true)
+	packet.housingBlocks = 2
+	packet.players[0].x = -244.
+	ok = ok and SCHEMA.valid(packet)
+	packet.mapleLots[0].lot = 1
+	ok = ok and not SCHEMA.valid(packet)
+	packet.erase("mapleLots")
 	packet.housingBlock = 0
 	packet.cedarLots[7].lot = 6
 	ok = ok and not SCHEMA.valid(packet)

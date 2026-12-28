@@ -4,6 +4,41 @@ The six existing Town homes retain their IDs, door locations and saved state.
 The hosted browser code now resolves those addresses from one catalog. No save
 migration, player-cap change or extra claimable lots are enabled on the normal server.
 
+## H4 · Maple Hollow
+
+Start the same local preview as H3 and use `/?home-door=1&cedar=1&maple=1`.
+Follow the west road around Cedar Grove's green. When all fourteen earlier
+homes are occupied, the next successful Bank claim opens Maple Hollow.
+The owner of plot 14 has Lot 1 beside the duck pond. Slots 15–21 display
+seven front-yard signs until claimed. Logging in or walking to the bend
+does not create any lots. Use the neighborhood-aware server store even
+when disabling the route. Omit `maple=1` to keep the H3 map and picker.
+
+The server publishes only public exterior rows, from committed addresses.
+A Maple client places block 1 at (-202, 0, -12), 82 m west of block 0.
+The seam at world x = -161.2 uses local x = -41.2 and +40.8 respectively.
+The client prepares one lot per frame below x = -100 and releases Maple
+east of -87. Both floors and the live doors precede the road swap.
+Passengers and driver must all acknowledge readiness. Home permissions,
+vehicle parking, yards and mailboxes keep the original server address.
+Later blocks still use the picker. The two blocks can both be resident.
+
+Run H3's checks below, including `test_neighborhood_preview.mjs` for
+simultaneous claims, owner reconnect and the late observer. Rebuild the
+alternate bend, road, trees and pond with Blender in `town_assets/town-road-art`
+using `blender --background --python build_town_road_art.py -- --maple`.
+The default generator and `--cedar` remain separate.
+
+### Before adding more streets
+
+One Lenovo run showed 57.1 FPS walking west through the new gate, 55.6
+driving west with a passenger and 25.4 walking east toward Town. The
+eastbound median was 1,135 draws compared with 425 westbound. Profile
+sight lines and distant houses before H5. First guest opening took 1.53 s
+and peaked at 149 ms, including 113 ms loading `home/room.gd`. Separate
+that first use from repeat entry in the follow-up. The release checks for
+retained memory, extended travel and reconnects are still outstanding.
+
 ## H3 · Walk or drive to Cedar Grove
 
 Use a local preview with disposable server accounts, `--enable-home-visits`

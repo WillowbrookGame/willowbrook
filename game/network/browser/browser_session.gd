@@ -175,8 +175,11 @@ func _send_pose() -> void:
 			packet.rest = sample.get("rest","")
 	if public_zone and zone in ["town","neighborhood"] and is_instance_valid(_bound) and _bound.has_method("cedar_enabled") and _bound.cedar_enabled():
 		packet.cedarLane = true
+		if _bound.cedar.maple_enabled:
+			packet.mapleLane = true
+			packet.mapleReady = _bound.cedar.maple_ready()
 		if zone=="neighborhood":
-			var local: Vector3 = _bound.cedar.to_local(pos)
+			var local: Vector3 = _bound.cedar.street_position(pos)
 			packet.x = local.x
 			packet.z = local.z
 	if public_zone and zone=="neighborhood":
@@ -329,10 +332,13 @@ func _on_web_message(m: Dictionary) -> void:
 				return
 			if m.has("cedarLots") and is_instance_valid(_bound) and _bound.has_method("cedar_enabled") and _bound.cedar_enabled():
 				_bound.cedar.publish(m.cedarLots)
+				if m.has("mapleLots"): _bound.cedar.publish_maple(m.mapleLots)
 				if zone in ["town","neighborhood"]:
 					# Occupied cars are authoritative. Walkers ignore packets from
 					# the old side until the server receives their crossing pose.
-					if m.get("vehicles",{}).get("self") is Dictionary: zone = m.zone
+					if m.get("vehicles",{}).get("self") is Dictionary:
+						zone = m.zone
+						_bound.cedar.current = int(m.get("housingBlock",0))
 					if zone!=m.zone: return
 			if zone=="neighborhood" and m.get("zone")=="neighborhood":
 				if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or m.get("housingBlock")!=_bound.neighborhood_block_id(): return

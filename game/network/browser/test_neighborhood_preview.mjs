@@ -153,5 +153,25 @@ try{
  assert.deepEqual(back.welcome.progress.home,{plot:6,variant:'family',address:{zone:'neighborhood',block:0,lot:0}});
  assert.equal(saved.state.homes[6].yardUpgrades.fence,true);
  assert.equal(back.welcome.progress.furniture.stock.find(row=>row.kind==='chair').quantity,1);
+ const mapleOwner=await connect(users.slice(6)[peers.indexOf(otherBlock)]);
+ assert.deepEqual(mapleOwner.welcome.progress.home.address,{zone:'neighborhood',block:1,lot:0});
+ const late=await connect(users[1]);
+ async function observe(peer,block,x){
+  const mark=peer.mark();
+  peer.send({type:'move',zone:'neighborhood',housingBlock:block,x,y:0,z:0,yaw:0,grounded:true,cedarLane:true,mapleLane:true});
+  const m=await peer.get(v=>v.type==='world'&&v.housingBlock===block&&v.mapleLots,mark);
+  assert.equal(m.housingBlocks,2);
+  assert.equal(m.mapleLots.length,8);
+  assert.deepEqual(m.mapleLots.map(r=>r.occupied),[true,false,false,false,false,false,false,false]);
+  assert(m.cedarLots.every(r=>r.occupied));
+  return m;
+ }
+ await observe(mapleOwner,1,36);
+ const view=await observe(late,0,-38);
+ assert.deepEqual(view.players.filter(p=>p.id===mapleOwner.welcome.id).map(p=>p.x),[-166]);
+ assert.equal((await late.move('neighborhood',{...door,housingBlock:1})).mapleLots,undefined);
+ assert.equal((await late.visit('enter',{plot:6})).ok,false);
+ assert.equal((await late.visit('enter',{plot:14})).ok,true);
+ console.log('PASS Maple owner reconnect, late join, seven vacancies, shared seam and matching Lot 1 isolation');
  console.log('PASS neighborhood claims, scope, visits, mailbox pickup, home upgrades, and restart');
 }finally{await stop();await rm(accountsDir,{recursive:true,force:true});}

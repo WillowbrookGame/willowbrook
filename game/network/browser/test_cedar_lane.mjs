@@ -53,3 +53,27 @@ assert.equal(body.zone,'town');
 assert.equal(driver.vehicleSeat.seat,'driver');
 assert.equal(passenger.vehicleSeat.seat,'passenger');
 console.log('PASS Cedar public lots, private and legacy isolation, driver and passenger both ways without a coordinate jump');
+
+// A new block must exist and both seats must acknowledge its approach.
+Object.assign(body,{zone:'neighborhood',housingBlock:0,x:-39,z:0,yaw:Math.PI/2,speed:0});
+for(const p of [driver,passenger])Object.assign(p,{zone:'neighborhood',housingBlock:0,mapleLane:true,mapleReady:true});
+drive(1,30);
+assert.equal(body.housingBlock,0);
+while(homes.length<22)homes.push({id:homes.length});
+passenger.mapleReady=false;
+Object.assign(body,{x:-40,speed:0});
+drive(1,25);
+assert.equal(body.housingBlock,0);
+passenger.mapleReady=true;
+drive(1,30);
+assert.equal(body.housingBlock,1);
+const maple={...grove,mapleLane:true,housingBlock:1,x:39};
+const gate={...grove,mapleLane:true,x:-39};
+assert(acrossLane(gate,maple)&&acrossLane(maple,gate));
+assert(!acrossLane({...gate,mapleLane:false},maple));
+assert(!acrossLane(gate,{...maple,zone:'private'}));
+drive(-1,125);
+assert.equal(body.housingBlock,0);
+assert.equal(driver.vehicleSeat.seat,'driver');
+assert.equal(passenger.vehicleSeat.seat,'passenger');
+console.log('PASS Maple bend in both directions, passenger readiness, private isolation and seat continuity');

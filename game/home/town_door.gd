@@ -85,7 +85,7 @@ func _plots(rows: Array) -> void:
 
 func bind_cedar(slot: int, lot: Node3D, model: Node3D) -> void:
 	var index := 6+slot
-	if doors.size()==6: doors.resize(14)
+	if doors.size()<=index: doors.resize(14 if index<14 else 22)
 	var frame = link.DOOR.new()
 	lot.add_child(frame)
 	frame.position = lot.get_node("Door").position
@@ -94,12 +94,13 @@ func bind_cedar(slot: int, lot: Node3D, model: Node3D) -> void:
 	if plot==index: _select(index)
 
 
-func clear_cedar() -> void:
-	if plot>=6: _select(0)
-	for index in range(6,doors.size()):
+func clear_cedar(first: int = 6) -> void:
+	if doors.size()<=first: return
+	if plot>=first: _select(0)
+	for index in range(first,doors.size()):
 		occupied.erase(index)
 		signs.erase(index)
-	doors.resize(6)
+	doors.resize(first)
 
 
 func cedar_status(slot: int, lot: Node3D, claimed: bool) -> void:
@@ -109,7 +110,7 @@ func cedar_status(slot: int, lot: Node3D, claimed: bool) -> void:
 	else:
 		occupied.erase(index)
 		if not is_instance_valid(signs.get(index)):
-			var sign := _sale_sign(slot,lot)
+			var sign := _sale_sign(slot%8,lot)
 			signs[index] = sign
 		if plot==index and deadline: cancel()
 	if is_instance_valid(signs.get(index)): signs[index].visible = not claimed

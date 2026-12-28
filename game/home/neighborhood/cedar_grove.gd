@@ -2,6 +2,16 @@ extends Node3D
 ## The west edge of Town meets block 0. Keep door and driveway markers local.
 const ORIGIN := Vector3(-120,0,-12)
 const EDGE := -79.2
+const MAPLE_OFFSET := Vector3(-82,0,0)
+const BEND := EDGE - 82.
+const MAPLE_ART := "res://game/town_assets/town-road-art/maple-road-art.glb"
+var maple_enabled := "--maple-hollow" in OS.get_cmdline_user_args()
+var maple
+var current := 0
+var offset := 0
+var bend: Node3D
+var grove
+var last_visible := -1
 const ROOT := "res://game/home/neighborhood/"
 const ORDER := [3,7,2,6,1,5,0,4]
 var town
@@ -57,9 +67,70 @@ func _roads(active: bool) -> void:
 func inside() -> bool:
 	return known and account.zone=="neighborhood"
 
+func all_connected() -> bool:
+	return account.neighborhood_count() <= (2 if maple else 1)
+
+
+func street_position(world: Vector3) -> Vector3:
+	return to_local(world) - (MAPLE_OFFSET if current==1 else Vector3.ZERO)
+
+
+func maple_ready() -> bool:
+	return maple!=null and maple.block!=null and maple.dressing==3
+
+
+func publish_maple(next: Array) -> void:
+	if not maple_enabled: return
+	if not maple:
+		# The server sends these rows only after committing block 1. Reuse
+		# the lot installer, but let the parent own movement and streaming.
+		maple = get_script().new()
+		maple.name = "MapleHollow"
+		maple.offset = 8
+		maple.grove = self
+		maple.setup(town,home)
+		maple.position = MAPLE_OFFSET
+		add_child(maple)
+		maple.set_process(false)
+		var hills: Node = town.get_node("TownLayout/TownScenery/Hills")
+		hills.get_node("Skyline06").position.x = -286.
+		hills.get_node("Skyline07").position.x = -277.
+		for trees in town.get_node("BalloonFestival").west_backdrops: trees.position.x = -249.
+	maple.publish(next)
+
+
+func _markers() -> void:
+	if offset:
+		grove._markers()
+		return
+	var combined := markers.duplicate()
+	if maple: combined.merge(maple.markers)
+	town.home_lot.set_street_markers(combined)
+
+
+func _extension(at: Vector3) -> void:
+	if not maple: return
+	if at.x > -87.:
+		if maple.block or not maple.imports.is_empty():
+			maple._release()
+			last_visible = -1
+			_lawn(false)
+			roads.get_node("ParkStreet").show()
+		return
+	if at.x < -100. or maple.block:
+		maple._stream()
+		if maple_ready() and not maple.bend.visible:
+			# Swap the ring only after both solid floors and all doors exist.
+			roads.get_node("ParkStreet").hide()
+			_lawn(true)
+			maple.bend.show()
+			maple.roads.show()
+			maple.block.show()
+
+
 func publish(next: Array) -> void:
 	if known and rows==next: return
-	if not known:
+	if not known and not offset:
 		_roads(true)
 		# Set the skyline once. Streaming the nearby houses must not move mountains.
 		var hills: Node = town.get_node("TownLayout/TownScenery/Hills")
@@ -67,7 +138,7 @@ func publish(next: Array) -> void:
 		hills.get_node("Skyline07").position.x = -195.
 		for trees in town.get_node("BalloonFestival").west_backdrops: trees.position.x = -167.
 	known = true
-	lane.get_node("Board/Name").text = "CEDAR GROVE"
+	if not offset: lane.get_node("Board/Name").text = "CEDAR GROVE"
 	rows = next.duplicate(true)
 	for slot in lots:
 		var lot: Node3D = lots[slot]
@@ -76,11 +147,11 @@ func publish(next: Array) -> void:
 			_replace(slot)
 		else:
 			town.TOWN_LAYOUT.HOUSE_PAINT.apply_to(lot,row.paint)
-			home.cedar_status(slot,lot,row.occupied)
+			home.cedar_status(offset+slot,lot,row.occupied)
 	if yards: _refresh_yards()
 
 func _process(_delta: float) -> void:
-	if not known or town.indoor or town.changing: return
+	if offset or not known or town.indoor or town.changing: return
 	var at: Vector3 = town.player.global_position
 	if account.zone not in ["town","neighborhood"]: return
 	if not town.cedar_enabled():
@@ -91,33 +162,24 @@ func _process(_delta: float) -> void:
 		hills.get_node("Skyline07").position.x = -115.
 		for trees in town.get_node("BalloonFestival").west_backdrops: trees.position.x = -87.
 		_roads(false)
+		if maple:
+			maple.queue_free()
+			maple = null
 		known = false
 		return
 	if at.x> -23 or absf(at.z+12)>51:
 		if block or not imports.is_empty(): _release()
 		return
-	if not block:
-		if at.x < -34 and absf(at.z+12)<33:
-			if imports.size()<PARTS.size():
-				imports.append(load(PARTS[imports.size()]))
-			else:
-				_build()
-		return
-	if not pending.is_empty():
-		var slot: int = ORDER[8-pending.size()]
-		var lot: Node3D = pending.pop_front()
-		_install(slot,lot)
-		if pending.is_empty():
-			_refresh_yards()
-			town.home_lot.set_street_markers(markers)
-	elif dressing<3:
-		match dressing:
-			0: block.get_node("Driveways").show()
-			1: _plant()
-			2:
-				_play_green()
-				imports.clear()
-		dressing += 1
+	if block or (at.x < -34 and absf(at.z+12)<33): _stream()
+	if not block: return
+	_extension(at)
+	if maple_ready():
+		# Keep both sides near the bend. Distant lots do not submit meshes.
+		var section := 0 if at.x> -105. else (2 if at.x< -215. else 1)
+		if section!=last_visible:
+			block.get_node("Lots").visible = section!=2
+			maple.block.get_node("Lots").visible = section!=0
+			last_visible = section
 	if at.x< -64 and absf(at.z+12)<31 and not town.player.trail_boundary.is_valid():
 		town.player.trail_boundary = constrain
 	elif (at.x> -62 or absf(at.z+12)>32) and town.player.trail_boundary==constrain:
@@ -127,21 +189,83 @@ func _process(_delta: float) -> void:
 	if not inside() and at.x<EDGE and at.x>=-80.01 and absf(at.z+12)>5.4:
 		town.player.global_position.x = EDGE+.01
 		return
+	if not (account.town_vehicle_state().get("self") is Dictionary):
+		# A player standing just west of the old ring keeps their address
+		# until they actually move through the new opening.
+		var next := current
+		if not maple_ready() or at.x>=BEND:
+			next = 0
+		elif absf(at.z+12)<=5.4:
+			next = 1
+		if next!=current:
+			current = next
+			account.cross_block(town)
 	account.cross_cedar(town,at.x<EDGE)
+
+
+func _stream() -> void:
+	if not block:
+		if imports.size()<PARTS.size():
+			imports.append(load(PARTS[imports.size()]))
+		elif offset and imports.size()==PARTS.size():
+			imports.append(load(MAPLE_ART))
+		else:
+			_build()
+		return
+	if not pending.is_empty():
+		var slot: int = ORDER[8-pending.size()]
+		var lot: Node3D = pending.pop_front()
+		_install(slot,lot)
+		if pending.is_empty():
+			_refresh_yards()
+			_markers()
+	elif dressing<3:
+		match dressing:
+			0: block.get_node("Driveways").show()
+			1:
+				if offset: _maples()
+				else: _plant()
+			2:
+				if not offset: _play_green()
+				imports.clear()
+		dressing += 1
+
 
 func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
 	if previous.x>=EDGE and (absf(next.z+12)>5.4 or not pending.is_empty()):
 		next.x = maxf(next.x,EDGE+.01)
 	elif previous.x<EDGE:
-		next.x = maxf(next.x,ORIGIN.x-42.)
+		if maple_ready():
+			next.x = maxf(next.x,ORIGIN.x+MAPLE_OFFSET.x-42.)
+			if absf(next.z+12)>5.4:
+				if current==0:
+					next.x = maxf(next.x,minf(previous.x,BEND+.01))
+				else:
+					next.x = minf(next.x,BEND-.01)
+		else:
+			next.x = maxf(next.x,ORIGIN.x-42.)
 		next.z = clampf(next.z,ORIGIN.z-28.,ORIGIN.z+28.)
 		if absf(next.z+12)>5.4: next.x = minf(next.x,EDGE-.01)
 	next.z = clampf(next.z,-bounds.y,bounds.y)
 	return next
 
 func _build() -> void:
-	var scene := imports.back() as PackedScene
+	var scene := imports[PARTS.size()-1] as PackedScene
 	block = scene.instantiate()
+	if offset:
+		block.hide()
+		roads = CEDAR_ROADS.instantiate()
+		roads.get_node("Approach").free()
+		ROAD_ART.apply_palette(roads)
+		var extra := (imports.back() as PackedScene).instantiate()
+		ROAD_ART.apply_palette(extra)
+		roads.add_child(extra)
+		bend = extra.get_node("CedarBend")
+		bend.position = -MAPLE_OFFSET
+		bend.hide()
+		extra.get_node("DuckPond").position = Vector3(-36.8,0,-15)
+		roads.hide()
+		add_child(roads)
 	# Raise only the driveway art so the flares clear Town's 94 mm sidewalk.
 	block.get_node("Driveways").position.y = .045
 	block.get_node("Driveways").hide()
@@ -163,6 +287,17 @@ func _build() -> void:
 	var lawn := block.get_node("Ground/Grass") as MeshInstance3D
 	lawn.scale = Vector3(1.44,1,1.55)
 	lawn.position.x = -19.
+	if offset:
+		# Meet the Cedar lawn without coplanar grass. The ground bodies
+		# overlap slightly at the seam so a walker always has support.
+		lawn.position.x = -22.56
+		block.get_node("Arrival").hide()
+
+
+func _lawn(extended: bool) -> void:
+	var lawn := block.get_node("Ground/Grass") as MeshInstance3D
+	lawn.scale.x = 1.0 if extended else 1.44
+	lawn.position.x = 1.44 if extended else -19.
 
 func _install(slot: int, lot: Node3D) -> void:
 	block.get_node("Lots").add_child(lot)
@@ -174,9 +309,9 @@ func _install(slot: int, lot: Node3D) -> void:
 	var row: Dictionary = rows[slot]
 	LOT_FACADE.apply(lot,row.variant,row.paint)
 	var model := lot.get_node("StarterExterior" if row.variant=="starter" else "UpgradedFacade")
-	home.bind_cedar(slot,lot,model)
-	home.cedar_status(slot,lot,row.occupied)
-	markers[6+slot] = {"mailbox":lot.get_node("Mailbox").global_position,"yard":lot.get_node("Yard").global_position}
+	home.bind_cedar(offset+slot,lot,model)
+	home.cedar_status(offset+slot,lot,row.occupied)
+	markers[6+offset+slot] = {"mailbox":lot.get_node("Mailbox").global_position,"yard":lot.get_node("Yard").global_position}
 	var label := Label3D.new()
 	label.text = "Lot %d" % (slot+1)
 	label.font_size = 36
@@ -189,14 +324,15 @@ func _install(slot: int, lot: Node3D) -> void:
 
 func _replace(slot: int) -> void:
 	var old: Node3D = lots[slot]
-	if home.plot==6+slot and home.link.id=="home": home.cancel("The house has changed.")
+	if home.plot==6+offset+slot and home.link.id=="home": home.cancel("The house has changed.")
 	var lot: Node3D = load(ROOT+"neighborhood_lot.tscn").instantiate()
 	lot.transform = old.transform
 	lot.set_meta("lot",slot)
 	old.get_parent().remove_child(old)
 	old.queue_free()
-	home.signs.erase(6+slot)
+	home.signs.erase(6+offset+slot)
 	_install(slot,lot)
+	_markers()
 
 func _refresh_yards() -> void:
 	yards.configure_neighborhood(lots)
@@ -208,13 +344,20 @@ func _refresh_yards() -> void:
 	yards.update_rows(flags)
 
 func _release() -> void:
+	if maple: maple._release()
+	current = 0
+	if offset and roads:
+		roads.queue_free()
+		roads = null
+		bend = null
+	last_visible = -1
 	if town.player.trail_boundary==constrain: town.player.trail_boundary = Callable()
-	home.clear_cedar()
-	town.home_lot.set_street_markers({})
+	home.clear_cedar(6+offset)
 	for lot in pending: lot.free()
 	pending.clear()
 	lots.clear()
 	markers.clear()
+	_markers()
 	yards = null
 	if block: block.queue_free()
 	block = null
@@ -226,9 +369,10 @@ func _exit_tree() -> void:
 	pending.clear()
 
 func target() -> Dictionary:
+	if current==1 and maple: return maple.target()
 	var id: int = home.plot
-	if not lots.has(id-6): return {}
-	var anchor: Vector3 = lots[id-6].get_node("Door").global_position
+	if not lots.has(id-6-offset): return {}
+	var anchor: Vector3 = lots[id-6-offset].get_node("Door").global_position
 	if not town._near_at(anchor,2.75): return {}
 	return {"id":"home","plot":id,"at":anchor,"guest":int(account.saved_home().get("plot",-1))!=id}
 
@@ -239,7 +383,7 @@ func _plant() -> void:
 		block.add_child(tree)
 		tree.position = Vector3(-40+i%13*6.6,0,(-1 if i<13 else 1)*(25+i%3))
 		tree.scale *= 8.25+1.27*(i%4)
-	for i in 7:
+	for i in (0 if maple_enabled else 7):
 		var tree := pine.instantiate() as Node3D
 		block.add_child(tree)
 		tree.position = Vector3(-42+i%2*2,0,(-1 if i%2 else 1)*(10+i*2))
@@ -251,6 +395,27 @@ func _plant() -> void:
 			block.add_child(tree)
 			tree.position = Vector3(x,0,side*(16 if x!=37 else 8))
 			tree.scale *= 5.8+.43*side
+
+
+func _maples() -> void:
+	var shore := StaticBody3D.new()
+	var bank := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 3.5
+	shape.height = 1.8
+	bank.shape = shape
+	shore.add_child(bank)
+	shore.position = Vector3(-36.8,0,-15)
+	block.add_child(shore)
+	var sign := lane.duplicate() as Node3D
+	sign.name = "MapleArch"
+	for part in ["Junction","RoadOut","RoadBeyond","RoadIntoHills"]:
+		sign.get_node(part).free()
+	sign.position = Vector3(37,0,0)
+	sign.get_node("Board/Name").text = "MAPLE HOLLOW"
+	sign.get_node("Board/Name").double_sided = true
+	sign.show()
+	block.add_child(sign)
 
 
 func _play_green() -> void:

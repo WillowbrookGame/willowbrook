@@ -9,7 +9,9 @@ from mathutils import Vector
 
 HERE=Path(__file__).resolve().parent
 SCENERY=HERE.parents[1]/"town_scenery.tscn"
-CEDAR = "--" in sys.argv and "--cedar" in sys.argv[sys.argv.index("--")+1:]
+options = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+MAPLE = "--maple" in options
+CEDAR = MAPLE or "--cedar" in options
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s=SCENERY.read_text(encoding="utf-8")
 pattern=r'^\[node name="(Road_(-?\d+)_(-?\d+))"[^\n]+parent="Roads"[^\n]+\]\s+transform = Transform3D\(([^\n]+)\)'
@@ -22,7 +24,7 @@ for name, ix, iz, bits in re.findall(pattern,s,re.M):
 assert len(tiles)>=60 and len(tiles)==len(set(tiles.values()))
 if CEDAR:
     # Local to the block. The last tile replaces Town's (-6,-1) T junction.
-    tiles={(i,0): f"Cedar_{i}" for i in range(-2,5)}
+    tiles={(i,0): f"Cedar_{i}" for i in range(-2,4 if MAPLE else 5)}
 CARDINAL=((1,0),(0,1),(-1,0),(0,-1))
 BANK_TILES={(-5,-3),(-4,-3),(-3,-3)}
 # The already approved three-tile Bank feature is retained verbatim.
@@ -60,13 +62,23 @@ JOIN = ROUND_X + math.sqrt(RADIUS**2 - 4.8**2)
 def turnaround(batch):
     angle = math.asin(4.8/RADIUS)
     def section(i):
-        a = angle + (math.tau-2*angle)*i/48
+        # Leave a second chord on the west of Cedar when Maple opens.
+        if MAPLE:
+            a = angle + (math.pi-2*angle)*(i%25)/24 + (math.pi if i>=25 else 0)
+        else:
+            a = angle + (math.tau-2*angle)*i/48
         def point(r,h):
-            if i in (0,48):
+            if MAPLE and i in (24,25):
+                return (2*ROUND_X-JOIN,h,(1 if i==24 else -1)*(4.8+r-RADIUS))
+            if i in (0,49 if MAPLE else 48):
                 return (JOIN,h,(1 if i==0 else -1)*(4.8+r-RADIUS))
             return (ROUND_X+r*math.cos(a),h,r*math.sin(a))
         return point
-    for i in range(48):
+    for i in range(49 if MAPLE else 48):
+        if MAPLE and i==24:
+            x = 2*ROUND_X-JOIN
+            polygon(batch,"asphalt",[(ROUND_X,Y,0),(x,Y,4.8),(x,Y,-4.8)])
+            continue
         p,q = section(i),section(i+1)
         polygon(batch,"asphalt",[(ROUND_X,Y,0),p(RADIUS,Y),q(RADIUS,Y)])
         for color,r0,h0,r1,h1 in (
@@ -93,6 +105,8 @@ for (ix,iz), label in sorted(tiles.items()):
     if CEDAR and ix==-2:
         xgrid=(JOIN-x, JOIN-x, 4.8, 6)
         turnaround(batch)
+    if MAPLE and ix==3:
+        xgrid=(-6,-4.8,4.8,82+2*ROUND_X-JOIN-x)
     paved={(1,1)}|{(1+dx,1+dz) for dx,dz in arms}
     straight=arms in ({(-1,0),(1,0)},{(0,-1),(0,1)})
     vertical=arms=={(0,-1),(0,1)}
@@ -164,7 +178,7 @@ for (ix,iz), label in sorted(tiles.items()):
         box(batch,"variation",x+u,z+v,x+u+rand.uniform(.045,.24),z+v+.039,Y+.002)
     if straight:
         for a in (-4.75,-1.58,1.59,4.76):
-            if CEDAR and x+a-.57<JOIN: continue
+            if CEDAR and (x+a-.57<JOIN or x+a+.57>x+xgrid[-1]): continue
             if cross is not None and abs(a-cross)<1.37: continue
             if vertical: box(batch,"yellow",x-.042,z+a-.57,x+.042,z+a+.57,Y+.004)
             else: box(batch,"yellow",x+a-.57,z-.042,x+a+.57,z+.042,Y+.004)
@@ -183,6 +197,72 @@ for (ix,iz), label in sorted(tiles.items()):
         disk(batch,"iron",x+.65,z+1.23,.25,Y+.004)
         disk(batch,"gutter",x+.65,z+1.23,.196,Y+.005)
 
+# The pond is a single opaque batch beside Maple's green. The water,
+# lily pads, stones and duck family need only the existing street shader.
+if MAPLE:
+    batch_id=(2,0)
+    COLORS.update(water=(.044,.39,.50), shallow=(.10,.58,.60), shore=(.66,.49,.25),
+                  leaf=(.16,.49,.19), lily=(.99,.36,.35), white=(.98,.91,.65),
+                  bill=(.99,.35,.03),head=(.02,.23,.16),reed=(.37,.55,.10))
+    def oval(color,x,z,w,d,y):
+        polygon(batch_id,color,[(x+w*math.cos(i*math.tau/36),y,z+d*math.sin(i*math.tau/36)) for i in range(36)])
+    def lump(color,x,y,z,w,h,d):
+        def band(level):
+            return [(x+w*math.cos(k*math.tau/8)*math.cos(level),y+h*math.sin(level),
+                     z+d*math.sin(k*math.tau/8)*math.cos(level)) for k in range(8)]
+        bottom=band(-1.23)
+        for angle in (0,.86,1.34):
+            top=band(angle)
+            for j in range(8):
+                # Winding faces out for the lower half as well.
+                verts,faces,cols=batches.setdefault(batch_id,([],[],[]))
+                pts=[bottom[j-1],top[j-1],top[j],bottom[j]]
+                faces.append(tuple(range(len(verts),len(verts)+4)))
+                verts.extend((a,-c,b) for a,b,c in pts)
+                cols.append(COLORS[color])
+            bottom=top
+        polygon(batch_id,color,bottom)
+    oval("shore",0,0,5,3.7,.024)
+    oval("shallow",0,0,4.74,3.45,.031)
+    oval("water",0,0,4.30,3.14,.036)
+    for i in range(3):
+        x,z=1.45-i*1.18,.4-i*.32
+        k=1 if i==0 else .65
+        oval("shallow",x,z,.69*k,.37*k,.042)
+        lump("white" if not i else "yellow",x,.20*k,z,.48*k,.29*k,.29*k)
+        lump("head" if not i else "yellow",x+.29*k,.53*k,z,.22*k,.23*k,.21*k)
+        lump("bill",x+.52*k,.50*k,z,.13*k,.064*k,.13*k)
+        for side in [-1,1]: lump("iron",x+.39*k,.60*k,z+side*.184*k,.035*k,.035*k,.035*k)
+    for i in range(9):
+        a=i*2.41
+        x,z=math.cos(a),math.sin(a)
+        disk(batch_id,"leaf",3.3*x,2.35*z,.33,.052,9)
+        if i%2: lump("lily",3.3*x,.12,2.35*z,.16,.13,.14)
+        lump("slab",4.9*x,.07,3.6*z,.41,.24,.33)
+        for j in range(3):
+            lump("reed",4.67*x+.13*j,.21,3.46*z,.066,.32+.08*j,.06)
+
+    # A single canopy batch frames the horizon behind the lots. Keep the
+    # approach clear so the sign, parking pads and front doors stay readable.
+    batch_id=(3,0)
+    COLORS.update(bark=(.25,.115,.056), amber=(.93,.36,.055), honey=(.99,.58,.095),
+                  copper=(.72,.17,.045), lime=(.52,.70,.12), moss=(.19,.48,.14))
+    rand=random.Random(146)
+    def maple(x,z,h):
+        tint=rand.choice(["amber","copper","lime","moss"])
+        light="lime" if tint in ("lime","moss") else "honey"
+        lump("bark",x,h*.28,z,h*.052,h*.34,h*.052)
+        lump(tint,x,h*.65,z,h*.4,h*.32,h*.37)
+        lump(light,x-.10*h,h*.82,z+.06*h,h*.29,h*.25,h*.30)
+        lump(tint,x+.26*h,h*.62,z-.06*h,h*.24,h*.21,h*.25)
+    for side in (-1,1):
+        for x in range(-42,40,8):
+            maple(x,side*rand.uniform(24,28),rand.uniform(6.8,10))
+        for x in (3,21,38):
+            maple(x,side*9.1,rand.uniform(4.5,5.7))
+    for z in range(-20,22,8):
+        maple(-46,z,rand.uniform(7,9))
+
 material=bpy.data.materials.new("Town street palette")
 material.use_nodes=True
 mat=material.node_tree.nodes.get("Principled BSDF")
@@ -194,6 +274,7 @@ count=0
 for (column,row),(verts,faces,colors) in sorted(batches.items()):
     name="NeighborhoodRoadTile" if (column,row)==(-1,-1) else f"TownRoad_{column}_{row}"
     if CEDAR: name = "Approach" if column==0 else "ParkStreet"
+    if MAPLE: name = ("MapleEast","CedarBend","DuckPond","Maples")[column]
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     mesh.update()
@@ -210,8 +291,8 @@ for (column,row),(verts,faces,colors) in sorted(batches.items()):
     bpy.context.collection.objects.link(obj)
     mesh.materials.append(material)
     count+=sum(len(p.vertices)-2 for p in mesh.polygons)
-assert count<12000, count
-asset = "cedar-road-art.glb" if CEDAR else "town-road-art.glb"
+assert count<(16000 if MAPLE else 12000), count
+asset = "maple-road-art.glb" if MAPLE else "cedar-road-art.glb" if CEDAR else "town-road-art.glb"
 bpy.ops.export_scene.gltf(filepath=str(HERE/asset),export_format="GLB",
                          export_yup=True,export_animations=False)
 if not CEDAR:

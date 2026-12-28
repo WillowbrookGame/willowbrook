@@ -404,7 +404,8 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
-   send(q.ws,{type:'world',zone:q.zone,...(lane?{cedarLots:cedarLots(accounts.state.homes)}:{}),...(q.zone==='reef'?{reefRace:reefRace.view(q,now),reefCargo:reefCargo.view(q),reefEvent:reefEvents.view(),reefElapsedMs:Math.max(0,now-reefStarted),reefMeters:Math.floor(q.diveTrip?.meters??0)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
+   send(q.ws,{type:'world',zone:q.zone,...(lane?{cedarLots:cedarLots(accounts.state.homes)}:{}),
+    ...(lane&&q.mapleLane&&isOpenNeighborhood(accounts.state.homes,1)?{mapleLots:cedarLots(accounts.state.homes,1)}:{}),...(q.zone==='reef'?{reefRace:reefRace.view(q,now),reefCargo:reefCargo.view(q),reefEvent:reefEvents.view(),reefElapsedMs:Math.max(0,now-reefStarted),reefMeters:Math.floor(q.diveTrip?.meters??0)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
   }
  }
  server.on('upgrade',(req,socket,head)=>{
@@ -925,11 +926,17 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     return;
    }
    if(m.type==='move'){
-    if(p.vehicleSeat)return;
+    // Occupied seats cannot move themselves, but can acknowledge streamed ground.
+    if(p.vehicleSeat){
+     if(p.mapleLane)p.mapleReady=m.mapleReady===true;
+     return;
+    }
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
     // Cosmetic only. Clear previous gear even when an older client omits it.
     pose.cedarLane=enableNeighborhoods&&m.cedarLane===true;
+    pose.mapleLane=pose.cedarLane&&m.mapleLane===true;
+    pose.mapleReady=pose.mapleLane&&m.mapleReady===true;
     pose.riverValley=pose.zone==='woods'&&m.riverValley===true;
     pose.seaScooter=pose.zone==='reef'&&['ride','boost'].includes(m.seaScooter)?m.seaScooter:null;
     if(accounts&&pose.zone==='reef'&&m.seaScooter==='echo'&&canyonPrizes(p.profile))pose.seaScooter='echo';

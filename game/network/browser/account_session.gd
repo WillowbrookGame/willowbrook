@@ -969,6 +969,10 @@ func request_home_door(plot: int, guest: bool, request_id: String) -> bool:
 	return _send_packet({"type":"progress","action":"housing","operation":"enter","plot":plot,"requestId":request_id})
 
 
+func cross_block(host: Node3D) -> void:
+	if admitted and host==_bound and zone=="neighborhood": _send_pose()
+
+
 func cross_cedar(host: Node3D, entering: bool) -> void:
 	if host!=_bound or zone not in ["town","neighborhood"] or not admitted: return
 	if town_vehicle_state().get("self") is Dictionary: return

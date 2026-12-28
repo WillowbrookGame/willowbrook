@@ -55,7 +55,8 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  const hasRoute=()=>validBlock(0);
  const town={zone:'town',housingBlock:null};
  const vehicleZone=p=>p.zone==='town'||(p.zone==='neighborhood'&&validBlock(p.housingBlock));
- const ground=(area,x,z)=>area.zone==='neighborhood'?neighborhoodVehicleGround(x,z):
+ const ground=(area,x,z)=>area.zone==='neighborhood'?(neighborhoodVehicleGround(x,z)||
+  (area.housingBlock===0&&validBlock(1)&&x>=-41.2&&x< -39&&Math.abs(z)<=3.6)):
   validVehicleGround(x,z)||(hasRoute()&&x>=-79.4&&x<=-72&&Math.abs(z+12)<=3.6);
  const clear=(c,x,z,yaw)=>{
   if(c.zone!=='neighborhood')return clearOfHomes(c,x,z,yaw);
@@ -240,6 +241,7 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
    // Only cross when every occupied seat understands the continuous route.
    const riders=online().filter(p=>p.vehicleSeat?.car===c.id);
    const through=hasRoute()&&c.kind==='car'&&riders.length===(c.passenger===null?1:2)&&riders.every(connected);
+   const maple=through&&validBlock(1)&&riders.every(p=>p.mapleLane&&p.mapleReady);
    const steps=Math.max(1,Math.ceil(dt/.025)),step=dt/steps,limit=c.kind==='scooter'?7:10;
    for(let i=0;i<steps;i++){
     c.speed=clamp(c.speed+impulse.throttle*7*step,c.kind==='scooter'?-3.5:-4,limit);
@@ -250,7 +252,11 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
     if(clear(c,c.x,c.z,turned))c.yaw=turned;
     const x=c.x-Math.sin(c.yaw)*c.speed*step,z=c.z-Math.cos(c.yaw)*c.speed*step;
     const gap=.58*(c.kind==='car'?3.7:1.2);
-    const next=through?otherSide(c,x,z):null;
+    const next=through?otherSide(c,x,z,maple):null;
+    if(!next&&through&&validBlock(1)&&c.zone==='neighborhood'&&
+       ((c.housingBlock===0&&x< -41.2&&x<c.x)||(c.housingBlock===1&&x>40.8&&x>c.x))){
+     c.speed=0;break;
+    }
     const area=next??c,nx=next?.x??x,nz=next?.z??z;
     if(!ground(area,nx,nz)||!clear({...c,zone:area.zone},nx,nz,c.yaw)||!open(nx,nz,c,gap,area)){
      c.speed=0;break;

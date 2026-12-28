@@ -297,6 +297,7 @@ func prompt(key: String) -> String:
 	if opening or swing>0.: return ""
 	if key=="home":
 		if not inside: return home.prompt()
+		if home.plot>=14: return "Open door to Maple Hollow"
 		if home.plot>=6: return "Open door to Cedar Grove"
 	return "Open "+("door to Town" if inside else str(NAMES[key]))
 

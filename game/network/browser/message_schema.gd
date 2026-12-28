@@ -205,7 +205,7 @@ static func _pose(v: Variant) -> bool:
 			return false
 	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
-	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else 240.0)
+	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else (256.0 if v.zone=="neighborhood" else 240.0))
 	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
@@ -820,12 +820,16 @@ static func valid(message: Variant) -> bool:
 				if wheel.has("saveFailed") and not wheel.saveFailed is bool: return false
 				if not _rows(wheel.get("slots"),4,func(v): return _whole(v,-1,wheel.self) and (v<=0 or v==wheel.self)) or wheel.slots.size()!=4: return false
 				if wheel.slots.count(wheel.self)>1: return false
+			if m.has("mapleLots") and (not m.has("cedarLots") or not _whole(m.get("housingBlocks"),2,13)): return false
 			if m.has("cedarLots"):
-				if m.get("zone") not in ["town","neighborhood"] or (m.zone=="neighborhood" and m.get("housingBlock")!=0): return false
-				if not _rows(m.cedarLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("occupied") is bool and r.get("variant") in ["starter","cottage","family"] and house_paint_id(r.get("paint"))): return false
-				if m.cedarLots.size()!=8: return false
-				for slot in 8:
-					if m.cedarLots[slot].lot!=slot: return false
+				if m.get("zone") not in ["town","neighborhood"]: return false
+				if m.zone=="neighborhood" and not _whole(m.get("housingBlock"),0,1 if m.has("mapleLots") else 0): return false
+				for key in ["cedarLots","mapleLots"]:
+					if not m.has(key): continue
+					if not _rows(m[key],8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("occupied") is bool and r.get("variant") in ["starter","cottage","family"] and house_paint_id(r.get("paint"))): return false
+					if m[key].size()!=8: return false
+					for slot in 8:
+						if m[key][slot].lot!=slot: return false
 			if m.get("zone")=="neighborhood":
 				if not _whole(m.get("housingBlock"),0,12): return false
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false

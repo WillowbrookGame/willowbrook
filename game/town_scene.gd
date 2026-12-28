@@ -247,7 +247,7 @@ func cedar_enabled() -> bool:
 
 
 func neighborhood_block_id() -> int:
-	return 0
+	return cedar.current if cedar else 0
 
 
 func _neighborhood_gate_block() -> int:
@@ -290,12 +290,12 @@ func _try_vehicle_route() -> bool:
 
 
 func _near_neighborhood_gate() -> bool:
-	if cedar and cedar.known and cedar.account.neighborhood_count()==1: return false
+	if cedar and cedar.known and cedar.all_connected(): return false
 	return $NeighborhoodLane.visible and _near_at($NeighborhoodLane.global_position,3.0)
 
 
 func _vehicle_route_prompt() -> String:
-	if cedar and cedar.known and cedar.account.neighborhood_count()==1: return ""
+	if cedar and cedar.known and cedar.all_connected(): return ""
 	if not $NeighborhoodLane.visible or vehicles == null or not vehicles.can_travel_map(): return ""
 	var car: Vector3 = vehicles.driven.position
 	return "Drive to the neighborhood" if car.x <= -74.6 and absf(car.z+12.0) <= 2.65 else ""
