@@ -63,6 +63,26 @@ async function connect(server, account) {
 }
 
 testSaveFailure();
+// The two layouts share progress bits but each marker has its own reach check.
+for (const riverValley of [false,true]) {
+  const wheel = createWheel();
+  const p = {profile:{id:8},zone:'woods',riverValley,grounded:true,updated:700};
+  const move = ([x,y,z]) => Object.assign(p,{x,y,z});
+  const [right,wrong] = riverValley ? [route.valley,route] : [route,route.valley];
+  for (const i of [1,2,3,0]) {
+    if (i !== 0) {
+      move(wrong.pieces[i]);
+      wheel.interact(p,i,720);
+      assert.equal(wheel.hasPaddle(p),false);
+    }
+    move(right.pieces[i]);
+    wheel.interact(p,i,730);
+    assert.equal(wheel.hasPaddle(p),true);
+    move(route.mill);
+    wheel.interact(p,4,740);
+  }
+  assert.equal(p.profile.woodsPaddles,15);
+}
 const tmp = await mkdtemp(join(tmpdir(),'willowbrook-woods-'));
 const webRoot = join(tmp,'web'), accountsDir = join(tmp,'accounts');
 const accounts = ['robin','finch'].map(username=>({username,password:'disposable woods fixture'}));

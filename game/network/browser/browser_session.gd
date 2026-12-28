@@ -162,6 +162,7 @@ func _send_pose() -> void:
 	if public_zone and zone=="reef" and sample.has("seaScooter"):
 		packet.seaScooter=sample.seaScooter
 	if public_zone and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("woods_yaw"):
+		if sample.get("river_valley",false): packet.riverValley=true
 		packet.yaw=wrapf(_bound.woods_yaw(),-PI,PI)
 	if public_zone and zone in ["town", SKYHILL.ZONE]:
 		if sample.has("dive"):

@@ -45,7 +45,7 @@ static func gate(parent: Node3D,at: Vector3,title: String) -> void:
 	Fleet.label(parent,at+Vector3(0,3.26,.164),title,.53)
 	if at==EXIT:Fleet.label(parent,at+Vector3(0,3.26,-.164),title,.53).rotation.y = PI
 
-static func launch(parent: Node3D) -> void:
+static func launch(parent: Node3D, marker := true) -> void:
 	var origin := Vector3(13,0,4.8)
 	gate(parent,origin,"WILDWATER")
 	var m := Paint.new()
@@ -55,6 +55,7 @@ static func launch(parent: Node3D) -> void:
 	Fleet.prop(parent,"Raft0",origin+Vector3(0,-.29,-4.3),-.91,.9)
 	for i in [-1,1]:
 		Fleet.prop(parent,"Bromeliad",origin+Vector3(2.96*i,0,1))
+	if not marker: return
 	Fleet.label(parent,Vector3(2.6,2.2,13.35),"Rafting   ›",.47,true)
 	m = Paint.new()
 	m.box(Vector3(2.6,1,13.35),Vector3(.17,2,.17),Color("81422e"))

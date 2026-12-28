@@ -357,6 +357,10 @@ func _creek() -> void:
 		if i%3: _place("Pad",p-Vector3(0,-.035,s*1.32),rng.randf_range(.59,1.07))
 	for i in range(-3,4):
 		_place("Rock",Vector3(24+.38*sin(1.5*i),-.59,i*1.08),.78)
+	_banks()
+
+
+func _banks() -> void:
 	for x in [-1.77,1.77]:
 		for z in [-4.36,0,4.36]: _spark($Bridge.position+Vector3(x,1.48,z),2.71)
 		TRAIL.solid($Bridge,Vector3(x,.51,0),Vector3(.19,1.12,8.83))
@@ -382,6 +386,11 @@ func _landmarks() -> void:
 	var pit: Vector3 = $Camp.position+Vector3(0,.82,2)
 	_spark(pit,6.3,Color("ff6518"))
 	_hearth(pit)
+	_ridge()
+	_wildlife()
+
+
+func _ridge() -> void:
 	TRAIL.solid($Treehouse,Vector3(0,4,-1.62),Vector3(2.18,9,2.23))
 	TRAIL.solid($Treehouse,Vector3(0,3.87,0),Vector3(7.61,.26,6.63))
 	TRAIL.solid($Treehouse,Vector3(0,7.61,0),Vector3(4.93,1.54,4.81))
@@ -399,6 +408,9 @@ func _landmarks() -> void:
 		ZONE.box(self,"ZipArm",p+Vector3(-.54,0,0),Vector3(1.34,.14,.15),Color("b3744e"))
 	ZONE.box(self,"SkyWire",(start+finish)*.5,Vector3(.035,.035,start.distance_to(finish)),Color("eed18b"))
 	$SkyWire.look_at(to_global(finish))
+
+
+func _wildlife() -> void:
 	for p in [Vector3(-18,0,-10),Vector3(-14,0,-15),Vector3(-20,0,-18),Vector3(20,0,17),Vector3(23,0,13)]:
 		_place("Cap%d"%(springs.size()%3),p,1)
 		TRAIL.solid(self,p+Vector3.UP*.77,Vector3(1.62,1.61,1.62))
@@ -499,11 +511,12 @@ func animate(delta: float, at: Vector3, festival: float) -> void:
 	if firelight:
 		firelight.visible = distance<14
 		firelight.light_energy = 2.05+.18*sin(_clock*6.2)+.12*sin(_clock*11.1)
-	crackle.volume_db = lerpf(-5,-64,smoothstep(1,16,distance))
+	if crackle: crackle.volume_db = lerpf(-5,-64,smoothstep(1,16,distance))
 	# Don't strand the third-person camera outside the curtain of water.
 	var eye := to_local(get_viewport().get_camera_3d().global_position)
-	var edge := _falls.position.x
-	_falls.visible = (eye.x-edge)*(at.x-edge)>0 and absf(eye.x-edge)>.31
+	if _falls:
+		var edge := _falls.position.x
+		_falls.visible = (eye.x-edge)*(at.x-edge)>0 and absf(eye.x-edge)>.31
 	for i in _foam.size():
 		_foam[i].position.y = -.25+.12*sin(_clock*5.5+i*2.1)
 		_foam[i].scale.y = 1.15+.4*sin(_clock*7.1+i*1.5)

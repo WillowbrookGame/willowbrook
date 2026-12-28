@@ -35,6 +35,11 @@ var _framing := false
 # All activity coordinates remain relative to this rotated forest.
 var town_host: Node3D
 var stream_hud: CanvasLayer
+var guide: Control
+var _latest_bugs := {}
+var _latest_camp := {}
+const VALLEY := preload("res://game/firefly/valley_layout.gd")
+
 
 func _ready() -> void:
 	if town_host == null:
@@ -62,12 +67,23 @@ func _ready() -> void:
 	_build_zone_buttons(stream_hud)
 
 
+func build_guide() -> void:
+	guide=preload("res://game/firefly/valley_map.gd").new()
+	guide.setup(self,stream_hud)
+	var width := get_viewport().get_visible_rect().size.x
+	_fit_zone_hud(width,clampf(width/1280.,.66,1.2))
+
+
 func finish_stream() -> void:
 	bugs = HUNT.new()
 	_setup_hunt(stream_hud)
+	if guide: stream_hud.move_child(guide,-1)
+	if not _latest_bugs.is_empty():
+		bugs.sync(_latest_bugs.data,_latest_bugs.id)
+		_latest_bugs.clear()
 	var width := get_viewport().get_visible_rect().size.x
 	_fit_zone_hud(width,clampf(width/1280.,.66,1.2))
-	stream_hud.process_mode = Node.PROCESS_MODE_DISABLED
+	if not town_host.crossing.inside: stream_hud.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func local_walker() -> Vector3:
@@ -88,10 +104,16 @@ func leave_stream() -> void:
 	player.world_walk_scale = 1.
 	var rig := arena_avatar.get_node_or_null("TrailWalker/Skeleton3D")
 	if rig and rig.has_node("BugNet"):
-		rig.get_node("BugNet").queue_free()
+		# The skeleton modifier and its visible prop are siblings. Town
+		# keeps this avatar, so removing just the modifier leaks a net per trip.
+		var modifier := rig.get_node("BugNet")
+		if is_instance_valid(modifier.prop): modifier.prop.queue_free()
+		modifier.queue_free()
 		arena_avatar.get_node("TrailWalker").rotation.y = 0.
-	bugs.out = false
-	forest.crackle.volume_db = -64
+	if bugs: bugs.out = false
+	_latest_bugs.clear()
+	_latest_camp.clear()
+	if forest.crackle: forest.crackle.volume_db = -64
 	if OS.has_feature("web"):
 		_synced = false
 		_held = -1
@@ -154,7 +176,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _world_primary_action() -> bool:
-	if bugs.room: return false
+	if not bugs or bugs.room: return false
 	if bugs.out and camp.pose()=="":
 		bugs.sweep()
 		return true
@@ -162,21 +184,23 @@ func _world_primary_action() -> bool:
 
 
 func sync_bugs(data: Dictionary, id: int) -> void:
-	bugs.sync(data,id)
+	if bugs: bugs.sync(data,id)
+	else: _latest_bugs = {"data":data,"id":id}
 
 
 func woods_yaw() -> float:
-	return bugs.angle if bugs.out and not bugs.room else player.global_rotation.y-global_rotation.y
+	return bugs.angle if bugs and bugs.out and not bugs.room else player.global_rotation.y-global_rotation.y
 
 
 func pose_camper(id: int, peer: Dictionary) -> bool:
-	var resting := camp.view.remote(peer,camp.rows.get(id,[]))
-	bugs.peer(id,peer,resting,get_process_delta_time())
+	var resting := camp.host!=null and camp.view.remote(peer,camp.rows.get(id,[]))
+	if bugs: bugs.peer(id,peer,resting,get_process_delta_time())
 	return resting
 
 
 func sync_camp(data: Dictionary, id: int) -> void:
-	camp.sync(data,id)
+	if camp.host: camp.sync(data,id)
+	else: _latest_camp = {"data":data,"id":id}
 
 
 func camp_notice(text: String) -> void:
@@ -185,11 +209,16 @@ func camp_notice(text: String) -> void:
 
 func _fit_zone_hud(physical_width: float, s: float) -> void:
 	badge.fit(physical_width,s)
+	if guide:
+		guide.fit(s)
+		if physical_width>775 and OS.has_feature("web"):
+			badge.position.x=252*s
+			badge.toast.position.x-=239
 	if physical_width<960:
 		# Keep toast text clear of both the Camp controls and the two-line clue.
 		badge.toast.position.y=164 if physical_width<=775 else 115
 	camp.fit(physical_width,s)
-	bugs.pack.fit(physical_width,s)
+	if bugs: bugs.pack.fit(physical_width,s)
 
 
 func _bind_world_session(session: Node) -> void:
@@ -213,10 +242,11 @@ func _setup_audio() -> void:
 
 func _setup_landmarks() -> void:
 	if town_host == null: camera.far = 105
-	preload("res://game/rapids/reserve.gd").launch($Forest)
+	if town_host == null: preload("res://game/rapids/reserve.gd").launch($Forest)
 	var scenery: FOREST = $Forest
 	for i in 4:
 		var marker: Marker3D = $Pieces.get_child(i)
+		if town_host!=null: marker.position=REPAIR.target(i,true)
 		var part := scenery.piece("Paddle",Vector3.UP*1.08,marker)
 		part.position.x = 1.01 if i==3 else 0.
 		part.rotation.x = PI*.5
@@ -250,6 +280,9 @@ func _setup_landmarks() -> void:
 
 func _setup_camp() -> void:
 	camp.setup(self)
+	if not _latest_camp.is_empty():
+		camp.sync(_latest_camp.data,_latest_camp.id)
+		_latest_camp.clear()
 
 
 func _setup_hunt(_hud: CanvasLayer) -> void:
@@ -321,13 +354,13 @@ func _close(at: Vector3, radius := 2.5) -> bool:
 
 
 func _town_extra_prompt() -> String:
-	if _riding: return ""
+	if _riding or not bugs or not camp.host: return ""
 	if camp.pose()!="": return camp.prompt()
 	var hunt := bugs.prompt()
 	if bugs.room or not hunt.is_empty(): return hunt
-	if _close(Vector3(13,0,4.8),2.55): return "Wildwater Rapids"
+	if _close(VALLEY.DOCK if town_host!=null else Vector3(13,0,4.8),2.55): return "Wildwater Rapids"
 	if town_host == null and _close($Forest/TownGate.position,3.15): return "Back to Town"
-	if _synced and _close(REPAIR.target(4),2.7):
+	if _synced and _close(REPAIR.target(4,town_host!=null),2.7):
 		if _held>=0: return "Fit paddle"
 		if _slots.count(-1)==4: return "Lantern show" if _wish_cooldown<=0 else ""
 		return "Find a paddle"
@@ -401,7 +434,7 @@ func _town_extra_interact() -> bool:
 
 
 func _use(index: int) -> void:
-	if not _synced or index<0 or index>REPAIR.MILL or not _close(REPAIR.target(index),3.25): return
+	if not _synced or index<0 or index>REPAIR.MILL or not _close(REPAIR.target(index,town_host!=null),3.25): return
 	if OS.has_feature("web"):
 		_save_failed = false
 		_session.woods_action(index)
@@ -448,7 +481,7 @@ func sync_wheel(slots: Array, id: int, failed := false) -> void:
 		sound.play([4,7,12])
 		badge.say("Paddle found! Follow the compass to the mill.")
 	if count==4 and before<4:
-		_framing = not first_person and _close(REPAIR.target(4),3.) and absf(look_yaw)<.52
+		_framing = not first_person and _close(REPAIR.target(4,town_host!=null),3.) and absf(look_yaw)<.52
 		sound.play([0,4,7,12,9,14,16,19,16,14,12],.18)
 		badge.say("Paddle hunt complete!\nLook up above the mill.",5)
 		_lanterns($Forest/Mill.position,22)
@@ -570,9 +603,12 @@ func _tick_zone(delta: float) -> void:
 	_show_paddle(arena_avatar,_held>=0)
 	_shadow.visible = player.is_on_floor() and not _riding and player.position.y>-.2
 	_shadow.position = local_walker()+Vector3.UP*.028
-	var goal: Vector3 = $Forest/TownGate.position if complete else REPAIR.target(4)
+	var goal: Vector3 = $Forest/TownGate.position if complete else REPAIR.target(4,town_host!=null)
 	var local := (goal-local_walker()).rotated(Vector3.UP,-look_yaw)
-	badge.point(count,_held>=0,Vector2(local.x,local.z).normalized())
+	if guide:
+		guide.guide()
+		badge.destination=guide.POINTS[guide.selected][0] if guide.selected>=0 and _held<0 else ""
+	badge.point(count,_held>=0,guide.heading if badge.destination!="" else Vector2(local.x,local.z).normalized())
 	forest.animate(delta,local_walker(),_festival)
-	camp.tick(delta)
-	bugs.tick(delta)
+	if camp.host: camp.tick(delta)
+	if bugs: bugs.tick(delta)

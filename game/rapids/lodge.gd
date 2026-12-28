@@ -392,7 +392,11 @@ func _command(action: String) -> void:
 		return
 	match action:
 		"menu","walk","shop","guide":_home(action)
-		"exit":_change_zone("res://game/firefly/woods.tscn","river_return")
+		"exit":
+			if preload("res://game/firefly/crossing.gd").full_enabled():
+				_change_zone(TOWN,"valley_return")
+			else:
+				_change_zone("res://game/firefly/woods.tscn","river_return")
 		"prev","next":
 			if display.mode=="menu":display.selected = posmod(display.selected+(1 if action=="next" else -1),3)
 		"solo","join":_request(action=="join")

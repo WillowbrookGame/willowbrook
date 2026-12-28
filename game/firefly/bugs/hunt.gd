@@ -54,6 +54,9 @@ func setup_lobby(world: Node, hud: CanvasLayer) -> void:
 
 func setup(world: Node, hud: CanvasLayer) -> void:
 	host=world
+	if world.town_host!=null:
+		stand_at=RULES.point(preload("res://game/network/browser/woods_route.json").data.valley.stand)
+		door_at=stand_at+Vector3(-3.7,0,-1.6)
 	stand=preload("net_stand.glb").instantiate()
 	host.add_child(stand)
 	stand.position=stand_at

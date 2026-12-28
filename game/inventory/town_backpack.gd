@@ -70,7 +70,7 @@ func _bind_profile() -> void:
 	if OS.has_feature("web"):
 		_browser_scope = _account_scope()
 	model = BAG.new(BAG.for_world(get_tree(),host.profile))
-	launcher.visible = _available()
+	launcher.visible = _available() and not (host.has_method("_in_forest") and host._in_forest())
 	if not launcher.visible:
 		close()
 	else:

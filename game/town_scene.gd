@@ -46,6 +46,9 @@ var _flight_queued := false
 
 func _ready() -> void:
 	super._ready()
+	if _full_trail and get_tree().has_meta("valley_return"):
+		get_tree().remove_meta("valley_return")
+		crossing.call("return_to_landing")
 	if get_tree().has_meta("balloon_dive"):
 		_apply_player_avatar(get_tree().get_meta("balloon_dive"))
 		get_tree().remove_meta("balloon_dive")
@@ -420,7 +423,7 @@ func _consume_zone_input(event: InputEvent) -> bool:
 func _input(event: InputEvent) -> void:
 	if _in_forest():
 		var woods = _forest()
-		if woods.bugs.pack.input(event) or woods.camp.input(event):
+		if woods.guide.handle(event) or (woods.bugs and woods.bugs.pack.input(event)) or (woods.camp.host and woods.camp.input(event)):
 			get_viewport().set_input_as_handled()
 			return
 		super._input(event)

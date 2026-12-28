@@ -236,7 +236,7 @@ func _finish(m: Dictionary) -> void:
 	var caught := {}
 	match m.action:
 		"pickup","draw","stow":
-			if m.action=="pickup" and host._close(RULES.point(BOOK.data.stand),2.27): next.owned=true
+			if m.action=="pickup" and host._close(host.bugs.stand_at,2.27): next.owned=true
 			if not next.owned or state.room: return
 			next.out=m.action!="stow"
 		"sweep":

@@ -1,8 +1,9 @@
 extends "res://game/firefly/crossing.gd"
 ## Stream the real forest behind the Town gate. No second map, camera or player.
-const WOODS_PATH := "res://game/firefly/woods.tscn"
+const WOODS_PATH := "res://game/firefly/valley.tscn"
 # Keep the script and its shared dependencies resident across trail visits.
 var _woods_script: Script
+var _valley_script: Script
 var _trail_state: int
 var _firs := []
 var world
@@ -16,7 +17,7 @@ var _energy: float
 var _ambient_energy: float
 var _woods_sky := false
 const LENGTH := 32.
-const REVEAL := [-12., -6., 0., 4., 8., 12., 16., 20., 24., 27.]
+const REVEAL := [-12., -6., 0.]
 var _bands: Array = []
 var _next_band := 0
 var _town_far: float
@@ -26,6 +27,7 @@ var _path: Node3D
 func setup(town: Node3D, gate: Node3D, backdrop: Node3D, env: Environment, sun: DirectionalLight3D) -> void:
 	super.setup(town,gate,backdrop,env,sun)
 	_woods_script = load("res://game/firefly/woods.gd")
+	_valley_script = load("res://game/firefly/valley.gd")
 	_prepare_firs()
 	_town_floor = town.get_node("TownLayout/TownScenery/Ground")
 	_old_mesh = _town_floor.mesh
@@ -79,16 +81,17 @@ func _process(_delta: float) -> void:
 		return
 	var depth := -p.z
 	_reveal(depth)
+	world.forest.stream(world.local_walker(),depth)
 	var amount := smoothstep(0.,LENGTH,depth) if inside else 0.
 	# Keep a long sightline near the gate. Fog covers distant Town detail.
-	_town.camera.far = lerpf(_town_far,minf(64.,_town_far),amount)
+	_town.camera.far = lerpf(_town_far,minf(46.,_town_far),amount)
 	_blend(amount)
 	_env.fog_density = lerpf(_fog.x,_dusk.fog_density,amount)
 	_sun.light_energy = lerpf(_energy,_light.light_energy,amount)
 	_env.ambient_light_energy = lerpf(_ambient_energy,_dusk.ambient_light_energy,amount)
 	if amount>0:
 		_env.fog_light_color = _fog_color.lerp(_dusk.fog_light_color,amount)
-		_brook.volume_db = lerpf(-26.,-9.,amount)-minf(10.,absf(p.z+LENGTH+30.)*.7)
+		_brook.volume_db = lerpf(-26.,-9.,amount)-minf(10.,absf(world.local_walker().z-preload("res://game/firefly/valley_layout.gd").channel(world.local_walker().x))*.7)
 	# Keep Town's sky through the gate, then use the camp day/night cycle.
 	if amount>=1. and not _woods_sky:
 		_woods_sky = true
@@ -107,7 +110,7 @@ func _advance() -> void:
 		stage = Step.GROUND
 		world = scene.instantiate()
 		world.town_host = _town
-		world.position = -WOODS_GATE+Vector3.FORWARD*LENGTH
+		world.position = -world.get_node("Forest/TownGate").position+Vector3.FORWARD*LENGTH
 		world.hide()
 		add_child(world)
 		world.forest.connected = true
@@ -118,37 +121,33 @@ func _advance() -> void:
 		_dusk = _env.duplicate() as Environment
 		_job = "kit"
 		return
+	if _job=="kit":
+		world.forest.prepare(_dusk,_light)
+		stage=Step.TREES
+		_job="basin"
+		return
+	if _job=="basin":
+		if world.forest.install_floor(): _job="trail"
+		return
 	if _job=="trail":
 		_build_trail()
-		_job = "audio"
+		_job="audio"
 		return
 	if _job=="audio":
 		world._setup_audio()
-		_job = "wheel"
+		_job="wheel"
 		return
 	if _job=="wheel":
 		world._setup_landmarks()
-		_job = "camp"
+		_job="guide"
 		return
-	if _job=="camp":
-		world._setup_camp()
-		_job = "bugs"
-		return
-	if _job=="bugs":
-		world.finish_stream()
-		_job = "partition"
+	if _job=="guide":
+		world.build_guide()
+		_job="partition"
 		return
 	if _job=="partition":
 		_partition()
-		_job = "publish"
-		return
-	if _job!="publish":
-		world.forest.grow_step(_dusk,_light)
-		_job = world.forest.job
-		if _job=="terrain": stage = Step.TREES
-		if _job=="ready":
-			_job = "trail"
-			stage = Step.DETAIL
+		_job="publish"
 		return
 	_brook = world.sound.brook
 	# Remove the part of Town's oversized floor under the ford. Keep the
@@ -167,6 +166,23 @@ func _advance() -> void:
 	_builds += 1
 
 
+func return_to_landing() -> void:
+	# The ride still changes scenes. Restore the connected map under that
+	# travel cover before handing the same player back to the town controller.
+	for i in 24:
+		if stage==Step.READY or stage==Step.FAILED: break
+		_advance()
+	if stage!=Step.READY: return
+	var spawn := preload("res://game/firefly/valley_layout.gd").DOCK+Vector3(0,.13,3.5)
+	_town.player.global_position=world.to_global(spawn)
+	_town.look_yaw=global_rotation.y+PI
+	_town.player.global_rotation.y=_town.look_yaw
+	_cross(true)
+	while _next_band<REVEAL.size(): _reveal(96.)
+	world.forest.prime(spawn)
+	_process(0.)
+
+
 func offers_travel() -> bool:
 	return not inside and super.offers_travel()
 
@@ -179,8 +195,8 @@ func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
 	elif inside and p.z>0 and absf(p.x)<1.86:
 		_cross(false)
 	if inside:
-		p.x = clampf(p.x,-35.,35.)
-		p.z = clampf(p.z,-61.-LENGTH,0.)
+		p.x = clampf(p.x,-66.,66.)
+		p.z = clampf(p.z,-116.-LENGTH,0.)
 		if p.z > -LENGTH:
 			# Slide along the verge. Do not pull a player walking along
 			# the forest edge sideways into the corridor.
@@ -197,6 +213,7 @@ func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
 
 
 func to_woods(sample: Dictionary) -> Dictionary:
+	sample.river_valley = true
 	sample.position = world.to_local(sample.position)
 	sample.yaw = wrapf(sample.yaw-global_rotation.y,-PI,PI)
 	return sample
@@ -211,6 +228,8 @@ func from_woods(peer: Dictionary) -> Dictionary:
 
 func _cross(entering: bool) -> void:
 	super._cross(entering)
+	if _town.backpack:
+		_town.backpack.launcher.visible=not entering and _town.backpack._available()
 	world.stream_hud.visible = entering
 	world.stream_hud.process_mode = Node.PROCESS_MODE_INHERIT if entering else Node.PROCESS_MODE_DISABLED
 	if entering:
@@ -253,6 +272,9 @@ func stats() -> Dictionary:
 	result["job"] = _job
 	result["bands"] = _next_band
 	if stage==Step.READY:
+		result["glades"]=[world.forest.tiles.size(),world.forest.loads,world.forest.drops,world.forest.peak]
+		result["steps_us"]=world.forest.steps.duplicate()
+		result["sights"]=world.forest.sights.keys()
 		result["local"] = str(world.local_walker())
 		result["held"] = world._held
 		result["fitted"] = world._slots.count(-1)
@@ -363,17 +385,6 @@ func _partition() -> void:
 	for i in REVEAL.size(): _bands.append([])
 	for item in _path.get_children():
 		if item.has_meta("trail_band"): _defer_draw(item,item.get_meta("trail_band"))
-	for item in world.forest.find_children("*","GeometryInstance3D",true,false):
-		var pos: Vector3 = world.to_local(item.global_position)
-		var band := 3 if pos.z>16 else (6 if pos.z>3 else 8)
-		if item.has_meta("band"):
-			band = 3+2*int(item.get_meta("band"))
-		elif item.name=="Fireflies": band = 4
-		elif item is Label3D: band = 9
-		elif item.material_override is ShaderMaterial: band = 7 if pos.z>3 else 9
-		elif item is MeshInstance3D and item.mesh and item.mesh.get_aabb().size.x>70:
-			band = 2
-		_defer_draw(item,band)
 
 
 func _defer_draw(item: GeometryInstance3D, band: int) -> void:

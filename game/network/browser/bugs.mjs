@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {randomBytes, randomInt} from 'node:crypto';
 
+import route from './woods_route.json' with {type:'json'};
 import grounds from './bug_sites.json' with {type:'json'};
 import camp from './camp_sites.json' with {type:'json'};
 import catalog from './bug_catalog.json' with {type:'json'};
@@ -410,7 +411,7 @@ export function createBugs(store, intro=process.env.WILLOWBROOK_BUG_INTRO) {
     const next=structuredClone(old);
     let swappedId;
     if(['draw','stow','pickup'].includes(op)){
-      if(p.gallery||old.out===(op!=='stow')||(op==='pickup'?old.owned||distance(p,stand)>2.27:!old.owned))return reject();
+      if(p.gallery||old.out===(op!=='stow')||(op==='pickup'?old.owned||distance(p,p.riverValley?route.valley.stand:stand)>2.27:!old.owned))return reject();
       next.owned=true;
       next.out=op!=='stow';
     }else{
