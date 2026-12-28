@@ -194,8 +194,6 @@ func publish(next: Array) -> void:
 	known = true
 	if not offset: lane.get_node("Board/Name").text = "NEIGHBORHOODS"
 	rows = next.duplicate(true)
-	if block and not rows.is_empty() and pending.is_empty() and lots.is_empty():
-		_queue_lots()
 	for slot in lots:
 		var lot: Node3D = lots[slot]
 		var row: Dictionary = rows[slot]
@@ -204,7 +202,7 @@ func publish(next: Array) -> void:
 		else:
 			town.TOWN_LAYOUT.HOUSE_PAINT.apply_to(lot,row.paint)
 			home.cedar_status(offset+slot,lot,row.occupied)
-	if yards: _refresh_yards()
+	if yards and lots.size()==ORDER.size(): _refresh_yards()
 
 func _process(_delta: float) -> void:
 	if offset or not known or town.indoor: return
@@ -263,11 +261,15 @@ func _stream() -> void:
 		else:
 			_build()
 		return
-	if not pending.is_empty():
-		var slot: int = ORDER[8-pending.size()]
-		var lot: Node3D = pending.pop_front()
+	# A first claim may arrive while this public loop is in use. Keep
+	# the floor, park and traffic live. Build one lot per frame, reading
+	# the latest committed row even if another sale arrives mid-build.
+	if lots.size()<rows.size():
+		if not yards: _frontages()
+		var slot: int = ORDER[lots.size()]
+		var lot: Node3D = pending.pop_front() if not pending.is_empty() else _new_lot(slot)
 		_install(slot,lot)
-		if pending.is_empty():
+		if lots.size()==ORDER.size():
 			_refresh_yards()
 			_markers()
 	elif dressing<3:
@@ -348,7 +350,6 @@ func _build() -> void:
 		block.get_node(part).hide()
 	block.get_node("Ground/Grass").position.y = .005
 	add_child(block)
-	if not rows.is_empty(): _frontages()
 	# Keep the horizon behind the playable ground, including views from the car.
 	var lawn := block.get_node("Ground/Grass") as MeshInstance3D
 	lawn.scale = Vector3(2,1,4.25)
@@ -361,13 +362,11 @@ func _build() -> void:
 	_lawn(false)
 
 
-func _queue_lots() -> void:
-	for slot in ORDER:
-		var lot: Node3D = load(ROOT+"neighborhood_lot.tscn").instantiate()
-		lot.set_meta("lot",slot)
-		if slot>=4: lot.rotation.y = PI
-		pending.append(lot)
-	_frontages()
+func _new_lot(slot: int) -> Node3D:
+	var lot: Node3D = load(ROOT+"neighborhood_lot.tscn").instantiate()
+	lot.set_meta("lot",slot)
+	if slot>=4: lot.rotation.y = PI
+	return lot
 
 
 func _frontages() -> void:
@@ -404,6 +403,7 @@ func _install(slot: int, lot: Node3D) -> void:
 	lots[slot] = lot
 	var row: Dictionary = rows[slot]
 	LOT_FACADE.apply(lot,row.variant,row.paint)
+	_clear_build_site(lot)
 	var model := lot.get_node("StarterExterior" if row.variant=="starter" else "UpgradedFacade")
 	home.bind_cedar(offset+slot,lot,model)
 	home.cedar_status(offset+slot,lot,row.occupied)
@@ -418,12 +418,24 @@ func _install(slot: int, lot: Node3D) -> void:
 	lot.add_child(label)
 	label.position = lot.get_node("Mailbox").position+Vector3.UP*1.21
 
+# Everyone runs this for their own walker, including on a late stream-in.
+# The wall shape follows the actual facade and the lot's row rotation.
+func _clear_build_site(lot: Node3D) -> void:
+	if town.indoor or account.zone!="neighborhood": return
+	if account.town_vehicle_state().get("self") is Dictionary: return
+	var wall := lot.get_node("HouseWalls/Shape") as CollisionShape3D
+	var half := (wall.shape as BoxShape3D).size*.5
+	var at := wall.to_local(town.player.global_position)
+	if absf(at.x)>half.x+.5 or absf(at.z)>half.z+.5 or at.y>half.y: return
+	town.player.global_position = lot.get_node("SafeExit").global_position
+	town.player.velocity = Vector3.ZERO
+
+
 func _replace(slot: int) -> void:
 	var old: Node3D = lots[slot]
 	if home.plot==6+offset+slot and home.link.id=="home": home.cancel("The house has changed.")
-	var lot: Node3D = load(ROOT+"neighborhood_lot.tscn").instantiate()
+	var lot := _new_lot(slot)
 	lot.transform = old.transform
-	lot.set_meta("lot",slot)
 	old.get_parent().remove_child(old)
 	old.queue_free()
 	home.signs.erase(6+offset+slot)

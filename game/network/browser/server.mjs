@@ -860,8 +860,11 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     if(m.action==='pets'||m.action==='housing'){
      let result;try{result=pets.apply(p,m,now);}catch{result={error:'Could not save that update.'};}
      const operation=typeof m.operation==='string'?m.operation.slice(0,48):'unknown';
-     const requestId=m.action==='housing'&&['enter','repay','upgrade'].includes(operation)&&typeof m.requestId==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId)?m.requestId:null;
+     const requestId=m.action==='housing'&&['enter','claimNeighborhood','repay','upgrade'].includes(operation)&&typeof m.requestId==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(m.requestId)?m.requestId:null;
      send(ws,{type:'progress',action:m.action,operation,...(requestId?{requestId}:{}),ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
+     // The Bank has finished its synchronous commit. Send exterior state to
+     // spectators now, keeping the loan and address receipt private.
+     if(!result.error&&m.action==='housing'&&operation==='claimNeighborhood')world();
      return;
     }
     if(m.action==='scavenger'){

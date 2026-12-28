@@ -29,8 +29,7 @@ rows for Cedar and each later block with stored lots. Visiting a street
 does not allocate homes. The store still owns the address catalog, claims,
 permissions and parking. `housingBlocks` counts existing housing destinations
 for the fallback picker. Omit `maple=1` for the H3 route and picker,
-keeping the neighborhood-aware store. H5b covers live first-claim transitions
-and H5c covers extending the road beyond Birch. Later blocks use the picker.
+keeping the neighborhood-aware store. Later blocks use the picker until H5c.
 
 The origin for block i is (−144 − 134i, 0, −12). The first seam at
 x = −213.2 corresponds to local x = −53.2 and +64.8 on either side.
@@ -38,6 +37,29 @@ Stream the next street 20 m before reaching the preceding origin. Release
 it on return 39 m east of that origin. The driver and passenger must both
 acknowledge the road before crossing. Only Birch has a turnaround, including
 the park benches and their collisions.
+
+## H5b · First purchase on an open street
+
+At Willow Bank, fill the six Town homes first. The neighborhood application
+then takes the first available address. Filling the last vacancy does not
+build the next street. With no vacancies, purchases 15, 23 and 31 put the
+first owner on Lot 1 of Maple Hollow, Fern Meadow and Birch Crossing.
+
+The existing server transaction saves eight addresses, one owner and one
+mortgage together. Only after success does the server broadcast the new
+exteriors. The receipt stays with the buyer. Repeating the request returns
+the existing home. A failed save leaves the street, loan and previous
+addresses unchanged.
+
+For a loop already in view, the client installs one home per frame and
+reads the latest occupancy for each lot. The seven vacancies get signs.
+A walker inside a new wall moves to that home's front path. The road, park,
+vehicles and turnaround stay in place. A late visitor uses the same
+server rows and door bindings. No new save fields are required.
+
+Run `node game/network/browser/test_neighborhood_preview.mjs` for the
+disposable two-observer check, including a blocked save, concurrent
+purchases at a street boundary, retries, reconnect and restart.
 
 ### Street geometry
 
