@@ -1,0 +1,131 @@
+[gd_scene format=4]
+
+[ext_resource type="PackedScene" path="res://game/trees/shore-palm.glb" id="14_066o8"]
+[ext_resource type="PackedScene" path="res://game/trees/shore-palm.glb" id="15_q1jwx"]
+[ext_resource type="PackedScene" path="res://game/trees/bent-palm.glb" id="16_s34us"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_umbrellas/umbrella-dune.glb" id="20_dune"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_umbrellas/umbrella-coral.glb" id="21_coral"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_umbrellas/umbrella-lagoon.glb" id="22_lagoon"]
+[ext_resource type="PackedScene" path="res://game/beach_art/island_umbrellas/umbrella-ocean.glb" id="23_ocean"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_saqh6"]
+albedo_color = Color(0.9137255, 0.6156863, 0.4627451, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_n6i5x"]
+size = Vector3(2, 0.16, 3.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bwmj7"]
+albedo_color = Color(0.9137255, 0.6156863, 0.4627451, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_x6khr"]
+size = Vector3(2, 0.16, 3.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1it6c"]
+albedo_color = Color(0.9137255, 0.6156863, 0.4627451, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_f3x60"]
+size = Vector3(2, 0.16, 3.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_l35pc"]
+albedo_color = Color(0.9137255, 0.6156863, 0.4627451, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dnwrw"]
+size = Vector3(2, 0.16, 3.4)
+
+[node name="Shoreline" type="Node3D"]
+
+[node name="Palms" type="Node3D" parent="." unique_id=1703775441]
+
+[node name="Palm01" type="Node3D" parent="Palms" unique_id=595149788]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -52, 0, 24)
+
+[node name="tree_palmDetailedTall2" type="Node3D" parent="Palms/Palm01" unique_id=554395255 instance=ExtResource("14_066o8")]
+transform = Transform3D(6.1862542, 0, -2.5428902, 0, 7.35, 0, 2.5428902, 0, 6.1862542, 0, 0, 0)
+
+[node name="Palm02" type="Node3D" parent="Palms" unique_id=858345153]
+transform = Transform3D(-0.12884454, 0, 0.9916648, 0, 1, 0, -0.9916648, 0, -0.12884454, -43, 0, 36)
+
+[node name="tree_palmDetailedShort2" type="Node3D" parent="Palms/Palm02" unique_id=615264353 instance=ExtResource("15_q1jwx")]
+transform = Transform3D(4.0166615, 0, -3.9735287, 0, 5.65, 0, 3.9735287, 0, 4.0166615, 0, 0, 0)
+
+[node name="Palm03" type="Node3D" parent="Palms" unique_id=408490736]
+transform = Transform3D(-0.9667982, 0, -0.2555412, 0, 1, 0, 0.2555412, 0, -0.9667982, -47, 0, 18)
+
+[node name="tree_palmBend2" type="Node3D" parent="Palms/Palm03" unique_id=1273512423 instance=ExtResource("16_s34us")]
+transform = Transform3D(6.825, 0, 0, 0, 7.5, 0, 0, 0, 6.825, 0, 0, 0)
+
+[node name="Palm04" type="Node3D" parent="Palms" unique_id=798525635]
+transform = Transform3D(0.37797767, 0, -0.92581475, 0, 1, 0, 0.92581475, 0, 0.37797767, -40, 0, 29)
+
+[node name="tree_palmDetailedTall2" type="Node3D" parent="Palms/Palm04" unique_id=1957244260 instance=ExtResource("14_066o8")]
+transform = Transform3D(6.7980816, 0, -2.7943849, 0, 7.35, 0, 2.7943849, 0, 6.7980816, 0, 0, 0)
+
+[node name="Palm05" type="Node3D" parent="Palms" unique_id=2038985139]
+transform = Transform3D(0.8693974, 0, 0.4941135, 0, 1, 0, -0.4941135, 0, 0.8693974, 43, 0, 25)
+
+[node name="tree_palmDetailedShort2" type="Node3D" parent="Palms/Palm05" unique_id=1826081213 instance=ExtResource("15_q1jwx")]
+transform = Transform3D(3.655162, 0, -3.6159111, 0, 5.65, 0, 3.6159111, 0, 3.655162, 0, 0, 0)
+
+[node name="Palm06" type="Node3D" parent="Palms" unique_id=1522091117]
+transform = Transform3D(-0.6020119, 0, 0.7984871, 0, 1, 0, -0.7984871, 0, -0.6020119, 52, 0, 36)
+
+[node name="tree_palmBend2" type="Node3D" parent="Palms/Palm06" unique_id=1902342254 instance=ExtResource("16_s34us")]
+transform = Transform3D(7.5, 0, 0, 0, 7.5, 0, 0, 0, 7.5, 0, 0, 0)
+
+[node name="Palm07" type="Node3D" parent="Palms" unique_id=1579028134]
+transform = Transform3D(-0.71426576, 0, -0.6998746, 0, 1, 0, 0.6998746, 0, -0.71426576, 48, 0, 19)
+
+[node name="tree_palmDetailedTall2" type="Node3D" parent="Palms/Palm07" unique_id=1104657380 instance=ExtResource("14_066o8")]
+transform = Transform3D(6.1862542, 0, -2.5428902, 0, 7.35, 0, 2.5428902, 0, 6.1862542, 0, 0, 0)
+
+[node name="Palm08" type="Node3D" parent="Palms" unique_id=559183323]
+transform = Transform3D(0.78607005, 0, -0.6181374, 0, 1, 0, 0.6181374, 0, 0.78607005, 40, 0, 36)
+
+[node name="tree_palmDetailedShort2" type="Node3D" parent="Palms/Palm08" unique_id=2108773288 instance=ExtResource("15_q1jwx")]
+transform = Transform3D(4.0166615, 0, -3.9735287, 0, 5.65, 0, 3.9735287, 0, 4.0166615, 0, 0, 0)
+
+[node name="LoungeAreas" type="Node3D" parent="." unique_id=45096804]
+
+[node name="Lounge01" type="Node3D" parent="LoungeAreas" unique_id=1790421150]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -52, 0, 0)
+
+[node name="Towel" type="MeshInstance3D" parent="LoungeAreas/Lounge01" unique_id=1604818957]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 5.85)
+material_override = SubResource("StandardMaterial3D_saqh6")
+mesh = SubResource("BoxMesh_n6i5x")
+
+[node name="ShadeUmbrella" parent="LoungeAreas/Lounge01" unique_id=770568300 instance=ExtResource("20_dune")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
+
+[node name="Lounge02" type="Node3D" parent="LoungeAreas" unique_id=739284546]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, 0)
+
+[node name="Towel" type="MeshInstance3D" parent="LoungeAreas/Lounge02" unique_id=233957336]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 5.85)
+material_override = SubResource("StandardMaterial3D_bwmj7")
+mesh = SubResource("BoxMesh_x6khr")
+
+[node name="ShadeUmbrella" parent="LoungeAreas/Lounge02" unique_id=1027538413 instance=ExtResource("21_coral")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
+
+[node name="Lounge03" type="Node3D" parent="LoungeAreas" unique_id=865002614]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 0)
+
+[node name="Towel" type="MeshInstance3D" parent="LoungeAreas/Lounge03" unique_id=314471133]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 5.85)
+material_override = SubResource("StandardMaterial3D_1it6c")
+mesh = SubResource("BoxMesh_f3x60")
+
+[node name="ShadeUmbrella" parent="LoungeAreas/Lounge03" unique_id=1112734556 instance=ExtResource("22_lagoon")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
+
+[node name="Lounge04" type="Node3D" parent="LoungeAreas" unique_id=778263577]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43, 0, 0)
+
+[node name="Towel" type="MeshInstance3D" parent="LoungeAreas/Lounge04" unique_id=1992981075]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 5.85)
+material_override = SubResource("StandardMaterial3D_l35pc")
+mesh = SubResource("BoxMesh_dnwrw")
+
+[node name="ShadeUmbrella" parent="LoungeAreas/Lounge04" unique_id=613826436 instance=ExtResource("23_ocean")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)

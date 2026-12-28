@@ -44,8 +44,19 @@ var lite_graphics := false
 var skydive: Node3D
 var _flight_queued := false
 
+var ferry_link
+
+
 func _ready() -> void:
 	super._ready()
+	var enabled := "--ferry-stream" in OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		var query: String = JavaScriptBridge.get_interface("window").location.search
+		enabled = "ferry-stream=1" in query.trim_prefix("?").split("&")
+	if enabled:
+		ferry_link = load("res://game/ferry_link.gd").new()
+		add_child(ferry_link)
+		ferry_link.setup(self)
 	if _full_trail and get_tree().has_meta("valley_return"):
 		get_tree().remove_meta("valley_return")
 		crossing.call("return_to_landing")
@@ -427,6 +438,9 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
+	if _at_island_pier():
+		super._input(event)
+		return
 	if _in_forest():
 		var woods = _forest()
 		if woods.guide.handle(event) or (woods.bugs and woods.bugs.pack.input(event)) or (woods.camp.host and woods.camp.input(event)):
@@ -505,7 +519,32 @@ func _route_gamepad(event: InputEvent) -> void:
 		_guard_dialogue.dismiss()
 
 
+func current_zone_id() -> String:
+	return "beach" if _at_island_pier() else super.current_zone_id()
+
+
+func _at_island_pier() -> bool:
+	return ferry_link != null and ferry_link.on_island
+
+
+func _ferry_landing() -> FERRY:
+	if _at_island_pier(): return ferry_link.island
+	return super._ferry_landing()
+
+
+func _take_ferry() -> void:
+	if changing: return
+	super._take_ferry()
+	if ferry_link and ferry_crossing.landing: ferry_link.begin()
+
+
 func _physics_process(delta: float) -> void:
+	if ferry_link and ferry_crossing.landing:
+		ferry_link.advance(delta)
+		return
+	if _at_island_pier():
+		super._physics_process(delta)
+		return
 	if _in_forest():
 		super._physics_process(delta)
 		return
@@ -565,6 +604,7 @@ func _ensure_starlight() -> void:
 	starlight.setup(self)
 
 func _tick_zone(delta: float) -> void:
+	if _at_island_pier(): return
 	if _in_forest():
 		_forest().stream_tick(delta)
 		return
@@ -604,6 +644,9 @@ func _zone_owns_interaction() -> bool:
 	return true
 
 func _interact() -> void:
+	if _at_island_pier():
+		if not _world_input_blocked() and _near_ferry(): _take_ferry()
+		return
 	if _in_forest():
 		if not _world_input_blocked(): _forest()._town_extra_interact()
 		return
@@ -751,6 +794,7 @@ func _town_room_at() -> Dictionary:
 	return super._town_room_at()
 
 func _normal_interaction_text() -> String:
+	if _at_island_pier(): return "Ferry to Town" if _near_ferry() and not changing and not zone_modal else ""
 	if _in_forest(): return "" if _world_input_blocked() else _forest()._town_extra_prompt()
 	var existing := super._normal_interaction_text()
 	if not existing.is_empty() or backpack == null or _world_input_blocked():

@@ -1,0 +1,427 @@
+[gd_scene format=4]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hfni3"]
+size = Vector3(5.6, 0.46, 8.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e4x3v"]
+albedo_color = Color(0.12941177, 0.3019608, 0.3764706, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_xpk07"]
+size = Vector3(5.7, 0.24, 7.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wpplv"]
+albedo_color = Color(0.8352941, 0.6392157, 0.4627451, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_icym7"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uoawg"]
+albedo_color = Color(0.7529412, 0.54901963, 0.3882353, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_fvcrn"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mnkpq"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_1057m"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rsu68"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_qrg50"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ebusq"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_nli7t"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_q3d7r"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_42phe"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_5fw2i"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wvlnr"]
+size = Vector3(5.6, 0.145, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kipd4"]
+albedo_color = Color(0.6117647, 0.40392157, 0.28627452, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_8lcxu"]
+size = Vector3(0.3, 1.95, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hmm0e"]
+albedo_color = Color(1, 0.9411765, 0.79607844, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_nu81y"]
+size = Vector3(0.34, 0.1, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_r3rr3"]
+size = Vector3(0.3, 1.95, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_deg7b"]
+size = Vector3(0.34, 0.1, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ng8hx"]
+size = Vector3(0.3, 1.95, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_tj82s"]
+size = Vector3(0.34, 0.1, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wm6nf"]
+size = Vector3(0.13, 0.14, 5.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_102pr"]
+size = Vector3(0.095, 0.085, 5.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_4ehqt"]
+size = Vector3(0.32, 0.11, 0.57)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eu62s"]
+size = Vector3(0.3, 1.95, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_4gedp"]
+size = Vector3(0.34, 0.1, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_8ann6"]
+size = Vector3(0.3, 1.95, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_4d356"]
+size = Vector3(0.34, 0.1, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_0l7pp"]
+size = Vector3(0.3, 1.95, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_efbiq"]
+size = Vector3(0.34, 0.1, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_u2ogl"]
+size = Vector3(0.3, 1.95, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_i2sfh"]
+size = Vector3(0.34, 0.1, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_l1ocm"]
+size = Vector3(0.13, 0.14, 0.67)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rltji"]
+size = Vector3(0.095, 0.085, 0.67)
+
+[sub_resource type="BoxMesh" id="BoxMesh_xdkg2"]
+size = Vector3(0.13, 0.14, 2.20)
+
+[sub_resource type="BoxMesh" id="BoxMesh_v04r5"]
+size = Vector3(0.095, 0.085, 2.20)
+
+[sub_resource type="BoxMesh" id="BoxMesh_3byc5"]
+size = Vector3(0.32, 0.11, 0.57)
+
+[sub_resource type="BoxMesh" id="BoxMesh_qmrl4"]
+size = Vector3(0.14, 1.7, 0.18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_13obo"]
+size = Vector3(0.14, 1.7, 0.18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_erxuw"]
+size = Vector3(3.3, 1.07, 0.17)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eth11"]
+albedo_color = Color(0.16862746, 0.5176471, 0.5647059, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_txjm6"]
+size = Vector3(3.44, 0.12, 0.24)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vkhvx"]
+cull_mode = 2
+albedo_color = Color(0.79607844, 0.6901961, 0.53333336, 1)
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_4vsxk"]
+_surfaces = [{
+"aabb": AABB(-4.256957, 0.028, 23, 6.8121085, 1e-05, 15),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 90,
+"vertex_data": PackedByteArray("WjtfwEJg5TwAALhBoG1swEJg5TwAAMBBsGDMP0Jg5TwAALhBsGDMP0Jg5TwAALhBoG1swEJg5TwAAMBB9MG/P0Jg5TwAAMBBoG1swEJg5TwAAMBBYbZpwEJg5TwAAMhB9MG/P0Jg5TwAAMBB9MG/P0Jg5TwAAMBBYbZpwEJg5TwAAMhBdn6aP0Jg5TwAAMhBYbZpwEJg5TwAAMhBu9dtwEJg5TwAANBBdn6aP0Jg5TwAAMhBdn6aP0Jg5TwAAMhBu9dtwEJg5TwAANBBneqKP0Jg5TwAANBBu9dtwEJg5TwAANBBs/CAwEJg5TwAANhBneqKP0Jg5TwAANBBneqKP0Jg5TwAANBBs/CAwEJg5TwAANhBwMGjP0Jg5TwAANhBs/CAwEJg5TwAANhB/jiIwEJg5TwAAOBBwMGjP0Jg5TwAANhBwMGjP0Jg5TwAANhB/jiIwEJg5TwAAOBBsaS6P0Jg5TwAAOBB/jiIwEJg5TwAAOBBy9uDwEJg5TwAAOhBsaS6P0Jg5TwAAOBBsaS6P0Jg5TwAAOBBy9uDwEJg5TwAAOhBeRisP0Jg5TwAAOhBy9uDwEJg5TwAAOhByw52wEJg5TwAAPBBeRisP0Jg5TwAAOhBeRisP0Jg5TwAAOhByw52wEJg5TwAAPBBP8OUP0Jg5TwAAPBByw52wEJg5TwAAPBBKfNxwEJg5TwAAPhBP8OUP0Jg5TwAAPBBP8OUP0Jg5TwAAPBBKfNxwEJg5TwAAPhBv02hP0Jg5TwAAPhBKfNxwEJg5TwAAPhBO0F1wEJg5TwAAABCv02hP0Jg5TwAAPhBv02hP0Jg5TwAAPhBO0F1wEJg5TwAAABCT+nEP0Jg5TwAAABCO0F1wEJg5TwAAABCZKxowEJg5TwAAARCT+nEP0Jg5TwAAABCT+nEP0Jg5TwAAABCZKxowEJg5TwAAARCEj/QP0Jg5TwAAARCZKxowEJg5TwAAARCSCFMwEJg5TwAAAhCEj/QP0Jg5TwAAARCEj/QP0Jg5TwAAARCSCFMwEJg5TwAAAhCpDnCP0Jg5TwAAAhCSCFMwEJg5TwAAAhCzrM4wEJg5TwAAAxCpDnCP0Jg5TwAAAhCpDnCP0Jg5TwAAAhCzrM4wEJg5TwAAAxCL+fLP0Jg5TwAAAxCzrM4wEJg5TwAAAxCZYw4wEJg5TwAABBCL+fLP0Jg5TwAAAxCL+fLP0Jg5TwAAAxCZYw4wEJg5TwAABBCmC0AQEJg5TwAABBCZYw4wEJg5TwAABBCDRU3wEJg5TwAABRCmC0AQEJg5TwAABBCmC0AQEJg5TwAABBCDRU3wEJg5TwAABRCTIgaQEJg5TwAABRCDRU3wEJg5TwAABRCmocjwEJg5TwAABhCTIgaQEJg5TwAABRCTIgaQEJg5TwAABRCmocjwEJg5TwAABhCmocjQEJg5TwAABhC/3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+/")
+}]
+
+[node name="ArrivalPier" type="Node3D"]
+
+[node name="FerryPier" type="Node3D" parent="." unique_id=520644223]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.065, 39.15)
+
+[node name="LandingDeckBody" type="StaticBody3D" parent="FerryPier" unique_id=855331439]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.225, 3.25)
+collision_mask = 0
+
+[node name="BoxCollision" type="CollisionShape3D" parent="FerryPier/LandingDeckBody" unique_id=1107220333]
+shape = SubResource("BoxShape3D_hfni3")
+
+[node name="PierBase" type="MeshInstance3D" parent="FerryPier" unique_id=2081099929]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.14, 2.6500015)
+material_override = SubResource("StandardMaterial3D_e4x3v")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_xpk07")
+
+[node name="Plank01" type="MeshInstance3D" parent="FerryPier" unique_id=1861611653]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, -0.7799988)
+material_override = SubResource("StandardMaterial3D_wpplv")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_icym7")
+
+[node name="Plank02" type="MeshInstance3D" parent="FerryPier" unique_id=497106791]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, -0.15999985)
+material_override = SubResource("StandardMaterial3D_uoawg")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_fvcrn")
+
+[node name="Plank03" type="MeshInstance3D" parent="FerryPier" unique_id=1066222216]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 0.45999908)
+material_override = SubResource("StandardMaterial3D_uoawg")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mnkpq")
+
+[node name="Plank04" type="MeshInstance3D" parent="FerryPier" unique_id=940783196]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 1.0800018)
+material_override = SubResource("StandardMaterial3D_wpplv")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_1057m")
+
+[node name="Plank05" type="MeshInstance3D" parent="FerryPier" unique_id=1281869737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 1.7000008)
+material_override = SubResource("StandardMaterial3D_uoawg")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_rsu68")
+
+[node name="Plank06" type="MeshInstance3D" parent="FerryPier" unique_id=1605413465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 2.3199997)
+material_override = SubResource("StandardMaterial3D_uoawg")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_qrg50")
+
+[node name="Plank07" type="MeshInstance3D" parent="FerryPier" unique_id=1510214343]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 2.9399986)
+material_override = SubResource("StandardMaterial3D_wpplv")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_ebusq")
+
+[node name="Plank08" type="MeshInstance3D" parent="FerryPier" unique_id=1875806972]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 3.5600014)
+material_override = SubResource("StandardMaterial3D_uoawg")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_nli7t")
+
+[node name="Plank09" type="MeshInstance3D" parent="FerryPier" unique_id=95229499]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 4.1800003)
+material_override = SubResource("StandardMaterial3D_uoawg")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_q3d7r")
+
+[node name="Plank10" type="MeshInstance3D" parent="FerryPier" unique_id=1379154339]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 4.799999)
+material_override = SubResource("StandardMaterial3D_wpplv")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_42phe")
+
+[node name="Plank11" type="MeshInstance3D" parent="FerryPier" unique_id=1303937874]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 5.419998)
+material_override = SubResource("StandardMaterial3D_uoawg")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_5fw2i")
+
+[node name="Plank12" type="MeshInstance3D" parent="FerryPier" unique_id=1835802446]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008000001, 6.040001)
+material_override = SubResource("StandardMaterial3D_uoawg")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_wvlnr")
+
+[node name="PierDetail13" type="MeshInstance3D" parent="FerryPier" unique_id=1245563638]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 0.14, 1.1500015)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_8lcxu")
+
+[node name="PierDetail14" type="MeshInstance3D" parent="FerryPier" unique_id=211277907]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 1.1299999, 1.1500015)
+material_override = SubResource("StandardMaterial3D_hmm0e")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_nu81y")
+
+[node name="PierDetail15" type="MeshInstance3D" parent="FerryPier" unique_id=1475773923]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 0.14, 3.5800018)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_r3rr3")
+
+[node name="PierDetail16" type="MeshInstance3D" parent="FerryPier" unique_id=452245545]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 1.1299999, 3.5800018)
+material_override = SubResource("StandardMaterial3D_hmm0e")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_deg7b")
+
+[node name="PierDetail17" type="MeshInstance3D" parent="FerryPier" unique_id=1884014930]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 0.14, 6)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_ng8hx")
+
+[node name="PierDetail18" type="MeshInstance3D" parent="FerryPier" unique_id=1198333426]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 1.1299999, 6)
+material_override = SubResource("StandardMaterial3D_hmm0e")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_tj82s")
+
+[node name="PierDetail19" type="MeshInstance3D" parent="FerryPier" unique_id=432325619]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 0.83, 3.5800018)
+material_override = SubResource("StandardMaterial3D_e4x3v")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_wm6nf")
+
+[node name="PierDetail20" type="MeshInstance3D" parent="FerryPier" unique_id=211577409]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 0.54, 3.5800018)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_102pr")
+
+[node name="PierDetail21" type="MeshInstance3D" parent="FerryPier" unique_id=1379819666]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.65, 0.120000005, 6.330002)
+material_override = SubResource("StandardMaterial3D_hmm0e")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_4ehqt")
+
+[node name="PierDetail22" type="MeshInstance3D" parent="FerryPier" unique_id=1353600535]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.14, 1.1500015)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_eu62s")
+
+[node name="PierDetail23" type="MeshInstance3D" parent="FerryPier" unique_id=1220709515]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 1.1299999, 1.1500015)
+material_override = SubResource("StandardMaterial3D_hmm0e")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_4gedp")
+
+[node name="PierDetail24" type="MeshInstance3D" parent="FerryPier" unique_id=84574713]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.14, 1.82)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_8ann6")
+
+[node name="PierDetail25" type="MeshInstance3D" parent="FerryPier" unique_id=1898552283]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 1.1299999, 1.82)
+material_override = SubResource("StandardMaterial3D_hmm0e")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_4d356")
+
+[node name="PierDetail26" type="MeshInstance3D" parent="FerryPier" unique_id=291394824]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.14, 3.79)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_0l7pp")
+
+[node name="PierDetail27" type="MeshInstance3D" parent="FerryPier" unique_id=1488343589]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 1.1299999, 3.79)
+material_override = SubResource("StandardMaterial3D_hmm0e")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_efbiq")
+
+[node name="PierDetail28" type="MeshInstance3D" parent="FerryPier" unique_id=2026963307]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.14, 6)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_u2ogl")
+
+[node name="PierDetail29" type="MeshInstance3D" parent="FerryPier" unique_id=1054572454]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 1.1299999, 6)
+material_override = SubResource("StandardMaterial3D_hmm0e")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_i2sfh")
+
+[node name="PierDetail30" type="MeshInstance3D" parent="FerryPier" unique_id=1486497510]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.83, 1.485)
+material_override = SubResource("StandardMaterial3D_e4x3v")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_l1ocm")
+
+[node name="PierDetail31" type="MeshInstance3D" parent="FerryPier" unique_id=1771142907]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.54, 1.485)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_rltji")
+
+[node name="PierDetail32" type="MeshInstance3D" parent="FerryPier" unique_id=1585307202]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.83, 4.89)
+material_override = SubResource("StandardMaterial3D_e4x3v")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_xdkg2")
+
+[node name="PierDetail33" type="MeshInstance3D" parent="FerryPier" unique_id=1605583657]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.54, 4.89)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_v04r5")
+
+[node name="PierDetail34" type="MeshInstance3D" parent="FerryPier" unique_id=1243854910]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.120000005, 6.330002)
+material_override = SubResource("StandardMaterial3D_hmm0e")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_3byc5")
+
+[node name="PierDetail35" type="MeshInstance3D" parent="FerryPier" unique_id=1191316174]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.01, 0.85, 0.95000076)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_qmrl4")
+
+[node name="PierDetail36" type="MeshInstance3D" parent="FerryPier" unique_id=1951790245]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.29, 0.85, 0.95000076)
+material_override = SubResource("StandardMaterial3D_kipd4")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_13obo")
+
+[node name="PierDetail37" type="MeshInstance3D" parent="FerryPier" unique_id=636556960]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 1.79, 0.91999817)
+material_override = SubResource("StandardMaterial3D_e4x3v")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_erxuw")
+
+[node name="PierDetail38" type="MeshInstance3D" parent="FerryPier" unique_id=15540783]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 2.345, 0.91999817)
+material_override = SubResource("StandardMaterial3D_eth11")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_txjm6")
+
+[node name="FerrySignTitle" type="Label3D" parent="FerryPier" unique_id=1086478482]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 2.01, 0.79999924)
+pixel_size = 0.0081
+modulate = Color(1, 0.9411765, 0.79607844, 1)
+text = "FERRY TO TOWN"
+font_size = 42
+outline_size = 0
+
+[node name="FerrySignDestination" type="Label3D" parent="FerryPier" unique_id=579056912]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.65, 1.6399999, 0.79999924)
+pixel_size = 0.0081
+modulate = Color(0.80784315, 0.9372549, 0.9529412, 1)
+text = "Board at the gold arrows"
+font_size = 30
+outline_size = 0
+
+
+
+[node name="PathToFerry" type="MeshInstance3D" parent="." unique_id=255760801]
+material_override = SubResource("StandardMaterial3D_vkhvx")
+mesh = SubResource("ArrayMesh_4vsxk")
