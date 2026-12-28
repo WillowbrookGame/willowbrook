@@ -56,4 +56,4 @@ Exercise the original beach and ferry tests without flags. Test the full
 Woods route with both links enabled. For Web, record the first and repeat
 crossings, turn, walk, first interactions and the separate shop transition.
 Check first-person boarding, retained memory, online peers, pets, reconnect
-and the full Reef round trip before enabling this by default.
+and the full Reef round trip before releasing the connected build.

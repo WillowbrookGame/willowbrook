@@ -51,4 +51,21 @@ One Chrome tab on a Lenovo TB361FU with a disposable local account and a followi
 | Arcade | 736 | 176 | 36 |
 | Bug Museum | 839 | 257 | 44 |
 
-Gaps are intervals between game samples from one pass. Investigate the Museum lobby scene, Vet and Bank room loads and the separate Vet crossing hitch before expanding. Before enabling this route by default, verify the ordinary launch with the flags omitted, City Hall denial, multiplayer reconnects and saved progress with disposable accounts.
+Gaps are intervals between game samples from one pass. Investigate the Museum lobby scene, Vet and Bank room loads and the separate Vet crossing hitch before expanding. The default and classic URLs were checked separately in desktop Chrome at `5547673`.
+
+## Connected browser milestone and follow-up work
+
+The [browser launch settings](../README.md#browser-launch-and-rollback) now enable the connected routes by default. Use matching client and server revisions. Open `/?classic=1` to compare the previous travel routes without editing accounts or site data. A source merge does not update the running game.
+
+### Before a release
+
+- Verify the [Web template](../browser-preview/shader-experiment/README.md) on the build machine. Without the local template, the build keeps the connected map but falls back to eager compilation. Check both links on the actual packaged build.
+- Repeat five round trips on the expanded map with disposable server accounts. Check retained memory after leaving each area, a second player's position and room visibility, reconnects on both sides of a crossing, pet continuity and exactly one quest payout after signing back in. The earlier five-trip campsite check predates River Valley and the public doors.
+- Check City Hall denial and re-entry in the browser, the Bank elevator, one playable Arcade cabinet and a Museum garden visit. A successful doorway crossing covers only the threshold and room handoff.
+- Recheck the separate Reef entry and return with a saved catch and a pet. Investigate the known entry glitch during the Scuba pass. The connected Dive Shop ends at the dive interaction.
+
+### Performance and future routes
+
+- Compare the first Wildwater activity menu with repeat opens. Separate first-use audio and menu preparation from walking. For the Town door outliers above, capture script and scene loading separately from camera movement. Recheck the Vet walk and investigate pauses over 100 ms, prioritizing stalls of 200 ms or more before expanding.
+- Keep the current startup tradeoff for now. Follow the [Airfield comparison](airfield/README.md) to distinguish transfer time from engine and Town preparation, and preserve the smooth gate crossing.
+- Start residential streaming with one home and verify owner and guest access on the server. Keep the overflow Neighborhood separate until instance assignment, full destinations and reconnect routing are handled. Air Mail Dash, flights, raft rides and Scuba retain their activity transitions.

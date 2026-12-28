@@ -94,6 +94,8 @@ Use an empty output directory outside the project.
 
 ### Browser launch and rollback
 
+See the [integration checkpoint and remaining checks](game/TOWN_STREAMING.md#connected-browser-milestone-and-follow-up-work) before packaging a release.
+
 The normal game link opens connected Town, Firefly Woods and Wildwater, the Island ferry, the Dive Shop, the Airfield and the nine public Town interiors. Use matching game and server revisions. Native and editor runs keep their existing defaults.
 
 - Open `/?classic=1` to restore the separate travel routes, full Town detail and eager shader compilation for this page. This takes precedence over earlier test flags. For a URL with a query string, append `&classic=1`. Removing the parameter and reloading restores connected play.
