@@ -82,6 +82,44 @@ Profile first use of the shared preview and ride setup before expanding.
 No full race, extended loops or live family session on the tablet this pass.
 Native and server regression tests cover crew logic, completion and saves.
 
+## Raft shop first-open investigation
+
+Local experiment off Wildwater commit `7997874`. The Web river screen tries
+`AudioServer.PLAYBACK_TYPE_STREAM` on its own wave player. The wave recording,
+volume, outfit, sky and game assets stay the same. This setting changes how
+Godot mixes the audio already in the pack. It applies to the shared embedded
+river screen, including its raft menu and ride. The separate standalone lodge
+and global audio settings are unchanged.
+
+Two short single-tab sessions on one Lenovo TB361FU with an isolated local
+server, one first open and one reopen each. Both used the same WebAssembly
+binary and the same route. The second session added outfit and audio markers.
+These are individual observations. The original 1,677.8 ms frame and these
+new runs had different WebGL timings. Use the paired rows below to compare.
+
+| Time in ms | Default first | Stream first | Default repeat | Stream repeat |
+| --- | ---: | ---: | ---: | ---: |
+| Longest browser frame | 1322.3 | 888.7 | 166.8 | 122.2 |
+| Request to first observed buttons | 1444.1 | 1021.6 | 260.4 | 232.3 |
+| Screen script and dependencies | 351.9 | 340.9 | 0.1 | 0.1 |
+| Wave play call | 349.9 | 0.3 | 28.4 | 0.2 |
+| Rider and equipment | 169.7 | 111.5 | 3.3 | 3.4 |
+| First render | 304.6 | 317.0 | 62.2 | 62.1 |
+
+The first screen loads synchronously in `village.gd`. The Web sample path
+in this Godot template mixes the full recording before registering it.
+Streaming removes most of the wait at `waves.play()`. Ten WebGL links still
+occur in each first draw and none on either reopen. Five first-use programs
+have depth fog enabled. The extra rider markers put 108.1 ms in the outfit
+step on first use. Furniture was already resident before each interaction.
+
+Keep the experiment separate. On the first stream open the player reported
+playing, but both position samples read 0.003 s about 0.38 s apart.
+Playback advanced on reopen after a touch. Check first-tap sound, looping and
+ride audio by ear before adoption. Next, split the shared preview setup so
+the controls can open without waiting for all the scripts, rider and first
+draw in one frame. Verify movement and first boarding to catch displaced work.
+
 ## Maintenance
 
 After editing the centreline, paths, elevations, clearings or placement rules,

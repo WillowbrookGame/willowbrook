@@ -31,6 +31,8 @@ func _ready() -> void:
 	waves.stream = preload("res://game/beach_audio/gentle_waves_stereo.wav")
 	waves.volume_db = -18
 	waves.finished.connect(waves.play)
+	# Avoid synchronously registering the entire stereo recording at first use.
+	if OS.has_feature("web"): waves.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	waves.play()
 	display.book = book
 	display.embedded = true
