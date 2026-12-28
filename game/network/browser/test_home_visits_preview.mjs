@@ -28,9 +28,9 @@ async function connect(user){
 }
 async function enterOwner(p,plot,x,z){
  await p.move('town',x,z);
- const n=p.mark();p.send({type:'progress',action:'housing',operation:'enter',plot});
+ const n=p.mark();p.send({type:'progress',action:'housing',operation:'enter',plot,requestId:'qa-home-owner'});
  const r=await p.get(m=>m.type==='progress'&&m.action==='housing'&&m.operation==='enter',n);
- assert.equal(r.ok,true);
+ assert.equal(r.requestId,'qa-home-owner');assert.equal(r.ok,true);
  await p.move('town',x,z); // A normal pose can arrive while the home scene is loading.
  return p.move('private');
 }
@@ -79,11 +79,17 @@ try{
   assert.deepEqual(saved.furniture.workshop.walls,['linen','linen','linen']);
  }
  await g.move('town',0,3);
- assert.equal((await g.act('enter',{plot:0})).ok,false);
+ const deniedDoor=await g.act('enter',{plot:0,requestId:'qa-denied'});
+ assert.equal(deniedDoor.requestId,'qa-denied');
+ assert.equal(deniedDoor.ok,false);
  await g.move('town',-51,-19,false);
  assert.equal((await g.act('enter',{plot:0})).ok,false);
  await g.move('town',-51,-19);
- assert.equal((await g.act('enter',{plot:0})).ok,true);
+ const firstDoor=await g.act('enter',{plot:0,requestId:'qa-cancel'});
+ assert.equal(firstDoor.requestId,'qa-cancel');assert.equal(firstDoor.ok,true);
+ await g.act('leave');
+ const secondDoor=await g.act('enter',{plot:0,requestId:'qa-retry'});
+ assert.equal(secondDoor.requestId,'qa-retry');assert.equal(secondDoor.ok,true);
  // A slow first indoor frame can outlast the outdoor position freshness check.
  await wait(2500);
  const guest=await g.move('private');

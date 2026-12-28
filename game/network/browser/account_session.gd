@@ -43,6 +43,9 @@ var _furniture: Dictionary = {}
 var _furniture_retry: Dictionary = {}
 var _furniture_waiting_until := 0
 signal home_visit_notice(message: Dictionary)
+signal door_reply(message: Dictionary)
+signal town_plots_changed(occupied: Array)
+var _plots_known := false
 var _home_visits := false
 signal pet_snapshot_changed
 signal bank_result(message: String)
@@ -513,6 +516,7 @@ func _web_leave(message: String) -> void:
 	_fishing_state.clear()
 	_reef_photos.clear()
 	_fishing_world.clear()
+	_plots_known = false
 	_town_home_exteriors.clear()
 	_job_state.clear()
 	_starter_wait_until.clear()
@@ -795,7 +799,10 @@ func _on_web_message(message: Dictionary) -> void:
 			if admitted and _home_visits:
 				if message.get("action")=="eject" and is_instance_valid(_bound) and _bound.is_inside_tree() and _bound.has_method("visit_ejected"):
 					_bound.call_deferred("visit_ejected")
-				home_visit_notice.emit(message)
+				if message.get("action")=="enter" and message.has("requestId"):
+					door_reply.emit(message)
+				else:
+					home_visit_notice.emit(message)
 		"world":
 			if admitted and _neighborhoods_enabled: _housing_blocks = int(message.get("housingBlocks",_housing_blocks))
 			if admitted and _hide_enabled:
@@ -803,7 +810,11 @@ func _on_web_message(message: Dictionary) -> void:
 			if admitted and zone=="neighborhood" and message.get("zone")=="neighborhood" and is_instance_valid(_bound) and _bound.has_method("sync_neighborhood_lots") and message.get("housingBlock")==_bound.neighborhood_block_id():
 				_bound.sync_neighborhood_lots(message.get("neighborhoodLots",[]))
 			if admitted and message.get("zone")=="town":
-				_town_home_exteriors = message.get("homeExteriors",[])
+				var plots: Array = message.get("homeExteriors",[])
+				if message.has("homeExteriors") and (not _plots_known or plots != _town_home_exteriors):
+					_plots_known = true
+					_town_home_exteriors = plots
+					town_plots_changed.emit(plots)
 				if _town_entry_deadline > 0 and _town_snapshot_draw < 0:
 					_town_snapshot_draw = Engine.get_frames_drawn()
 			if message.get("zone") == "town" and message.get("yards") is Array and message.yards != _yard_public:
@@ -917,6 +928,8 @@ func _on_web_message(message: Dictionary) -> void:
 						_house_paint_request = ""
 						_house_paint_until = 0
 						house_paint_result.emit(bool(message.get("ok",false)),str(message.get("error",message.get("text",""))))
+				elif message.action=="housing" and operation=="enter" and message.has("requestId"):
+					door_reply.emit(message)
 				elif message.action=="housing" and operation in ["repay","upgrade"]:
 					if not _bank_request.is_empty() and message.get("requestId")==_bank_request.get("requestId"):
 						_bank_request.clear()
@@ -943,6 +956,22 @@ func _on_web_message(message: Dictionary) -> void:
 		_:
 			super._on_web_message(message)
 			if message.get("type") == "welcome": pet_snapshot_changed.emit()
+
+func request_home_door(plot: int, guest: bool, request_id: String) -> bool:
+	if zone!="town" or not home_visits_available() or not pets_available() or not _player.is_on_floor(): return false
+	_send_pose()
+	if guest:
+		return _send_packet({"type":"homeVisit","action":"enter","plot":plot,"requestId":request_id})
+	return _send_packet({"type":"progress","action":"housing","operation":"enter","plot":plot,"requestId":request_id})
+
+
+func cross_home_door(host: Node3D, space: Node3D, plot: int) -> void:
+	if host!=_bound: return
+	var address := "home:%d" % plot
+	if zone!=("town" if space else address): return
+	_cross_outdoors(space,address)
+	if admitted: _send_pose()
+
 
 func home_visits_available() -> bool:
 	return admitted and _home_visits
@@ -1058,10 +1087,10 @@ func cafe_command(operation: String, shift: String, details: Dictionary = {}) ->
 func _send_pose() -> void:
 	super._send_pose()
 	if home_visits_available() and zone.begins_with("home:") and is_instance_valid(_player) and _player.is_inside_tree():
-		var location := _player.global_position
+		var location := _trail.to_local(_player.global_position) if _trail else _player.global_position
 		_send_packet({"type":"homeVisit","action":"pose","x":location.x,"y":location.y,"z":location.z,"yaw":wrapf(_player.rotation.y,-PI,PI),"moving":_player.velocity.length_squared()>.0225,"grounded":_player.is_on_floor()})
 	if furniture_available() and zone == "home:%s" % str(int(_owned_home.get("plot",-1))) and is_instance_valid(_player) and _player.is_inside_tree():
-		var at := _player.global_position
+		var at := _trail.to_local(_player.global_position) if _trail else _player.global_position
 		_send_packet({"type":"progress","action":"furniture","operation":"pose","x":at.x,"y":at.y,"z":at.z})
 
 func yard_eligible() -> bool:
@@ -1419,6 +1448,10 @@ func send_reef_photo(species_id: String, request_id: String) -> bool:
 	if not admitted:
 		return false
 	return _send_packet({"type":"progress","action":"reefPhotos","operation":"record","species":species_id,"requestId":request_id})
+
+func town_plots_known() -> bool:
+	return admitted and _plots_known
+
 
 func town_home_exteriors() -> Array:
 	return _town_home_exteriors if admitted else []

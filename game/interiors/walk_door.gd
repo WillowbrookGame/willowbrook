@@ -119,9 +119,13 @@ func unlatch(amount: float) -> void:
 	swing(amount)
 
 
-func swing(amount: float) -> void:
+func handle(amount: float) -> void:
 	if _lever:
 		_lever.rotation.z = .41*smoothstep(0.,.12,amount)*(1.-smoothstep(.2,.46,amount))
+
+
+func swing(amount: float) -> void:
+	handle(amount)
 	hinge.rotation.y = -smoothstep(0.,1.,amount)*PI*.49
 	stop.disabled = amount>.82
 

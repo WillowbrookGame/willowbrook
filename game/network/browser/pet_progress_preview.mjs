@@ -92,7 +92,7 @@ export function createPreviewPets(store){
    }
    const entry=resolveHome(store,m.plot);
    if(!entry)return replyError('Choose a home plot.');
-   if(m.operation==='enter'&&keys(m,'plot')){
+   if(m.operation==='enter'&&keys(m,'plot','requestId')&&(!Object.hasOwn(m,'requestId')||validId(m.requestId))){
     const {home,address}=entry,[x,z]=address.door;
     if(home?.owner!==profile.id)return replyError('Only your own home can manage companions.');
     if(!atHomeZone(p,address)||!p.grounded||Math.abs(p.y)>=1.25||now-p.updated>2500||Math.hypot(x-p.x,z-p.z)>3.0)return replyError('Walk to your own front door.');

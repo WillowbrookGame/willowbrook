@@ -20,6 +20,9 @@ const world = ['--', '--woods-full', '--town-stream', '--ferry-stream',
 	'--airfield-stream', '--library-stream', '--interiors-stream'];
 const full = [...world, '--willowbrook-lazy-scene'];
 assert.deepEqual(launch(''), full);
+assert.deepEqual(launch('?home-door=1'), [...world, '--home-door', '--willowbrook-lazy-scene']);
+assert.deepEqual(launch('?home-door=1&classic=1'), []);
+assert.deepEqual(launch('?home-door=1&interiors-stream=0'), full.filter(x => x !== '--interiors-stream'));
 assert.deepEqual(launch('?lite=0&unknown=1'), full);
 assert.deepEqual(launch('?classic=1&woods-full=1&interiors-stream=1&lazy-scene=1'), []);
 assert.deepEqual(launch('?classic=0&woods-full=1', {classic:true}), []);

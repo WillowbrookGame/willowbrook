@@ -566,7 +566,7 @@ func _route_gamepad(event: InputEvent) -> void:
 
 func current_zone_id() -> String:
 	if _at_field(): return "airfield"
-	if indoor: return room_id
+	if indoor: return super.current_zone_id()
 	return "beach" if _at_island_pier() else super.current_zone_id()
 
 
@@ -887,6 +887,7 @@ func _town_room_at() -> Dictionary:
 	if player.global_position.y > 2.0 or flight_deck.on_roof(player.global_position):
 		return {}
 	var target := super._town_room_at()
+	if target.get("id")=="home" and not _linked_home(target): return target
 	if interiors and interiors.frames.has(target.get("id","")):
 		target.prompt = interiors.prompt(target.id)
 		if target.prompt.is_empty(): return {}
@@ -896,14 +897,28 @@ func _town_room_at() -> Dictionary:
 	return target
 
 
+func _linked_home(target: Dictionary) -> bool:
+	return interiors and interiors.home and target.get("id")=="home" and target.get("plot")==interiors.home.PLOT and _pets_account().home_visits_available()
+
+
+func visit_ejected() -> void:
+	if interiors and interiors.home and interiors.id=="home" and interiors.home.guest:
+		interiors.home.cancel("This home is no longer open to visitors.")
+		return
+	super.visit_ejected()
+
+
 func _enter_room(target: Dictionary) -> void:
+	if _linked_home(target):
+		interiors.home.begin(target.get("guest",false))
+		return
 	if library_link and not library_link.failed and target.id == "library":
 		library_link.open()
 	else:
 		super._enter_room(target)
 
 func _enter_room_confirmed(target: Dictionary) -> void:
-	if interiors and interiors.frames.has(target.id):
+	if target.id!="home" and interiors and interiors.frames.has(target.id):
 		interiors.open(target.id)
 	else:
 		super._enter_room_confirmed(target)

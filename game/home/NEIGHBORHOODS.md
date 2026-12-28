@@ -4,6 +4,53 @@ The six existing Town homes retain their IDs, door locations and saved state.
 The hosted browser code now resolves those addresses from one catalog. No save
 migration, player-cap change or extra claimable lots are enabled on the normal server.
 
+## H1 · One walk-in house
+
+Use a matching local browser build and account server with `--enable-home-visits`
+and disposable profiles. Open `/?home-door=1` with connected Town interiors.
+Only the first Town house (plot 0, west of the Library at -51, -19) uses the
+new door. The other five keep the old route. Omit the query to roll back.
+This does not enable neighborhood expansion or change the save format.
+
+The door uses a fresh request ID for each tap. The server checks ownership
+or visitor access at the original door location. The latch can move while
+waiting, but the room stays unloaded until approval. Only an unfurnished
+shell appears across the open threshold. The owner uses the account snapshot
+on entry. Visitors receive the server's saved display after crossing into
+private presence. The outside sign reads For Sale only for a confirmed vacant
+plot. Crossing back, losing access and cancelling must all discard the room.
+
+### Recheck
+
+- Run `node browser-preview/test-world-launch.mjs` and
+  `node game/network/browser/test_home_visits_preview.mjs` from the repository root.
+- Give the first account the starter house with saved decor. Lock the door.
+  Check owner cancellation, entry, lock changes and the return to Town.
+- Verify that the second account stays outside while locked. Unlock, visit,
+  check read-only decor and same-house presence, leave, re-enter and relock
+  from the owner account. The visitor should return to the front path.
+- Delay a reply, walk away and try the same door again. Only the current
+  request may open it. Wait out the grant and reconnect from inside.
+  Require fresh approval. Verify the sign separately with an empty plot.
+
+### Lenovo checkpoint
+
+One foreground tab on a TB361FU, separate local owner and visitor runs.
+The owner cancelled a partial load before retrying. Lock changes used the
+account action directly. In the visitor run a second socket played the owner.
+Gaps are between game samples. Wait starts when the approved swing begins.
+
+| Entry | Passable (ms) | Peak opening gap (ms) | Peak walking gap (ms) |
+| --- | ---: | ---: | ---: |
+| Owner retry | 1133 | 162.7 | 49.8 |
+| First guest visit | 1331 | 176.6 | 50.7 |
+| Repeat guest visit | 672 | 25.8 | 26.7 |
+
+Watch the first loads of reef_tank.gd and home/room.gd. A short door
+check does not cover all upgrades, editor actions, or all six plots.
+Before expanding, check the furnished family layout and switching doors
+while awaiting a reply. Keep guest data out of outdoor previews.
+
 ## Walkthrough preview
 
 Open `game/home/neighborhood/neighborhood_preview.tscn` and press F6 after
