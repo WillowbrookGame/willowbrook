@@ -164,15 +164,19 @@ class House:
             box("FacadeTrim",s*(width*.5+.07),base+h*.5,.136,h+.12,.192,"linen trim",.065)
         box("FacadeTrim",0,top+.025,width+.29,.15,.189,"linen trim",.080)
         box("FacadeTrim",0,base+.012,width+.07,.075,.203,"bone fascia",.12)
+        # Keep the moving leaf together. The other windows and the two
+        # porch lanterns stay in the fixed Glazing and DoorHardware meshes.
+        glass = "Glazing" if DOORS_ONLY else "FrontDoor"
+        knob = "DoorHardware" if DOORS_ONLY else "FrontDoor"
         for x in (-width*.23,width*.23):
             box("FrontDoor",x,.755,width*.36,.66,.024,"shadow trim",.139)
             box("FrontDoor",x,.765,width*.30,.60,.025,self.door_style,.157)
-            box("Glazing",x,1.81,width*.352,.719,.025,"window slate",.141)
-            box("Glazing",x,1.811,width*.277,.604,.02,"window glass",.157)
-            box("Glazing",x,1.83,width*.30,.038,.02,"linen trim",.176)
-        box("DoorHardware",width*.305,1.23,.108,.21,.028,"iron",.155)
-        self.round("DoorHardware",(width*.305,1.256,z+.187),.048,.042,"bronze",8)
-        box("DoorHardware",width*.305,1.246,.077,.047,.079,"bronze",.213)
+            box(glass,x,1.81,width*.352,.719,.025,"window slate",.141)
+            box(glass,x,1.811,width*.277,.604,.02,"window glass",.157)
+            box(glass,x,1.83,width*.30,.038,.02,"linen trim",.176)
+        box(knob,width*.305,1.23,.108,.21,.028,"iron",.155)
+        self.round(knob,(width*.305,1.256,z+.187),.048,.042,"bronze",8)
+        box(knob,width*.305,1.246,.077,.047,.079,"bronze",.213)
         if DOORS_ONLY: return True
         for s in (-1,1):
             x=s*(width*.5+.38)

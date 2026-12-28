@@ -21,17 +21,35 @@ func setup(rooms, session) -> void:
 	link = rooms
 	town = link.town
 	account = session
-	for index in town.TOWN_LAYOUT.HOME_DOORS.size():
-		var frame = link.DOOR.new()
-		frame.name = "Home%d" % (index+1)
-		link.add_child(frame)
-		frame.position = town.TOWN_LAYOUT.HOME_DOORS[index]+Vector3.BACK*.52
-		frame.setup(Color("25605b"),.8,true)
-		doors.append(frame)
+	doors.resize(town.TOWN_LAYOUT.HOME_DOORS.size())
+	bind_facades()
 	_select(0)
 	account.door_reply.connect(_reply)
 	account.town_plots_changed.connect(_plots)
 	if account.town_plots_known(): _plots(account.town_home_exteriors())
+
+
+# Upgrades replace a facade. A starter can be shown again after a sale,
+# so keep its hinge, gate and collision recess with that specific shell.
+func bind_facades() -> void:
+	for index in doors.size():
+		var shell: Node3D = town.get_node("TownLayout").home_facade(index)
+		var frame = shell.get_node_or_null("WalkDoor")
+		if not frame:
+			frame = link.DOOR.new()
+			frame.name = "WalkDoor"
+			shell.add_child(frame)
+			frame.position = town.TOWN_LAYOUT.HOME_DOORS[index]
+			frame.setup_home(shell.get_child(0),true)
+		if doors[index]==frame: continue
+		if is_instance_valid(doors[index]) and doors[index].is_inside_tree():
+			doors[index].unlatch(0.)
+			doors[index].hinge.show()
+		doors[index] = frame
+		if index==plot:
+			door = frame
+			link.frames.home = frame
+			if deadline or (link.id=="home" and link.inside): cancel("This home changed. Try again.")
 
 
 func _select(index: int) -> void:
@@ -59,19 +77,19 @@ func _plots(rows: Array) -> void:
 		occupied[int(row.plot)] = true
 	for index in doors.size():
 		if not occupied.has(index) and not signs.has(index):
-			signs[index] = _sale_sign(doors[index],index)
+			signs[index] = _sale_sign(index)
 		if signs.has(index): signs[index].visible = not occupied.has(index)
 	if deadline and not occupied.has(plot): cancel()
 
 
-func _sale_sign(frame, index: int) -> Node3D:
+func _sale_sign(index: int) -> Node3D:
 	var sale := Node3D.new()
-	frame.add_child(sale)
-	sale.position = Vector3(-2.25,0,.38)
+	link.add_child(sale)
+	sale.position = town.TOWN_LAYOUT.HOME_DOORS[index]+Vector3(-2.25,0,.90)
 	sale.rotation.y = .16
-	frame._block(sale,Vector3(0,.77,0),Vector3(.11,1.54,.11),Color("ffebc6"))
-	frame._block(sale,Vector3(0,1.28,0),Vector3(1.76,.82,.14),Color("ffebc6"))
-	frame._block(sale,Vector3(0,1.40,.08),Vector3(1.65,.47,.03),Color("a03930"))
+	door._block(sale,Vector3(0,.77,0),Vector3(.11,1.54,.11),Color("ffebc6"))
+	door._block(sale,Vector3(0,1.28,0),Vector3(1.76,.82,.14),Color("ffebc6"))
+	door._block(sale,Vector3(0,1.40,.08),Vector3(1.65,.47,.03),Color("a03930"))
 	for top in [true,false]:
 		var words := Label3D.new()
 		words.text = "FOR SALE" if top else "Lot %d  •  Ask at the Bank" % (index+1)

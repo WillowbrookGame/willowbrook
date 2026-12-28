@@ -58,6 +58,7 @@ func _run() -> void:
 			unique_material.albedo_color=Color(PAINT[i])
 			paint.set_surface_override_material(0,unique_material)
 			_check(original.albedo_color!=unique_material.albedo_color and not (house.get_node("Glazing") as MeshInstance3D).get_surface_override_material(0),"Paint override changes only instance siding")
+		_check_swing(house,front,SIZE[i])
 		house.position.x=[-10.8,0.0,11.8][i]
 	if "--capture" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
 		root.msaa_3d=Viewport.MSAA_4X
@@ -73,6 +74,37 @@ func _run() -> void:
 		print(ProjectSettings.globalize_path(file))
 	print("Willowbrook three-tier facade assets: ",failures," failures")
 	quit(failures)
+
+func _check_swing(house: Node3D, front: MeshInstance3D, size: Vector3) -> void:
+	var materials := PackedStringArray()
+	for index in front.mesh.get_surface_count():
+		materials.append(front.mesh.surface_get_material(index).resource_name)
+	_check("window glass" in materials and "bronze" in materials,"Door panes and knob travel with the leaf")
+	var shell := Node3D.new()
+	house.get_parent().add_child(shell)
+	house.reparent(shell)
+	var wall := StaticBody3D.new()
+	wall.name = "HouseWalls"
+	shell.add_child(wall)
+	var collider := CollisionShape3D.new()
+	var original := BoxShape3D.new()
+	original.size = Vector3(size.x*.88,3.2,size.z-1.)
+	collider.shape = original
+	wall.add_child(collider)
+	wall.position = Vector3(0,1.6,-.27)
+	var frame := preload("res://game/interiors/walk_door.gd").new()
+	shell.add_child(frame)
+	var closed := front.global_transform
+	frame.setup_home(house,true)
+	_check(front.global_transform.is_equal_approx(closed),"Binding preserves the imported door position")
+	_check(collider.shape!=original and wall.get_child_count()==3,"Stoop recess leaves the shared collider intact")
+	frame.swing(1.)
+	_check(frame.stop.disabled and not front.global_transform.is_equal_approx(closed),"The original leaf swings clear")
+	for part in ["Glazing","DoorHardware","FacadeTrim"]:
+		_check(house.has_node(part),"Fixed trim, windows and lamps stay on the house")
+	frame.swing(0.)
+	_check(not frame.stop.disabled and front.global_transform.is_equal_approx(closed),"Closing restores the original door and barrier")
+
 
 func _check(ok: bool,msg: String) -> void:
 	if not ok:

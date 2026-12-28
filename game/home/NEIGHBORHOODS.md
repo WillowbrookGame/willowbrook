@@ -23,6 +23,26 @@ on entry. Visitors receive the server's saved display after crossing into
 private presence. The outside sign reads For Sale only for a confirmed vacant
 plot. Crossing back, losing access and cancelling must all discard the room.
 
+### Original house doors
+
+The original front door opens at the recessed stoop on each tier. Keep the
+server address and yard interaction radius fixed when upgrading a house.
+The hinge, gate and narrow recess belong to the current facade. The sign
+belongs to the yard. The matching interior leaf uses the same proportions.
+The public doors still use the wider opening.
+
+Run the headless Godot script `res://browser-preview/test-house-exteriors.gd`
+after changing house art. It checks the imported panes, knob, hinge motion,
+return to the closed pose, fixed trim and collision shape isolation.
+
+One Lenovo TB361FU circuit with one foreground Chrome tab checked the
+owner at Lot 6 and visits to Lots 2, 4, 3, 5 and 1. All six opened and
+returned to the right path. Lot 1 first refused entry while locked. The
+test placed the player near each door and walked through both ways.
+Time from approved swing to passage was 1473 ms on first use and 669–700 ms
+afterwards. The largest opening gap was 166 ms loading the home script.
+The largest walking gap across twelve crossings was 80 ms.
+
 ### H2 recheck
 
 - Seed a starter, cottage and family home on each side. Give the homes distinct

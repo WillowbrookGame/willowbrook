@@ -113,6 +113,7 @@ func _sync_town_home_exteriors() -> void:
 	if rows != _home_exterior_rows:
 		_home_exterior_rows = rows.duplicate(true)
 		town_layout.set_home_exteriors(rows)
+		if interiors and interiors.home: interiors.home.bind_facades()
 
 func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 	TOWN_WEATHER.dress_sky(env, sun)

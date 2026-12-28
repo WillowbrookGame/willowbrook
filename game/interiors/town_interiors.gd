@@ -173,9 +173,20 @@ func _step() -> void:
 	space.add_child(inner)
 	inner.position.z = {"museum":11.52,"city_hall":5.85,"home":4.39}.get(id,6.06)
 	inner.rotation.y = PI
-	inner.setup(Color(COLORS.get(id,"25605b")),1.1)
+	if id=="home":
+		var entry: Node3D = room.art.get_node("Layout/Room1/EntryDoorWall/ClosedFrontDoor")
+		# Match the exterior opening at native scale, down at floor level.
+		entry.scale = Vector3.ONE
+		entry.position.y += .06
+		entry.position.z = -.30
+		inner.setup_home(entry,false)
+	else:
+		inner.setup(Color(COLORS.get(id,"25605b")),1.1)
 	room.process_mode = Node.PROCESS_MODE_DISABLED
 	if not _window: _make_window()
+	# Match the projection to the narrower residential leaf. Restore
+	# the public doorway aspect on the next non-residential entrance.
+	_window.size = Vector2i(roundi(536*inner.aperture.aspect()),536) if id=="home" else Vector2i(384,536)
 
 
 func close_home() -> void:
@@ -289,10 +300,11 @@ func prompt(key: String) -> String:
 
 
 func open(key: String) -> void:
-	if key!=id or swing>0. or opening or _offset().length()>3.:
+	var yard := key=="home" and not inside
+	if key!=id or swing>0. or opening or (not yard and _offset().length()>3.):
 		if key=="city_hall" and not inside and town._pets_account(): town._pets_account().city_hall_command("leave")
 		return
-	if key=="home" and not inside and (home.variant.is_empty() or not home.deadline): return
+	if yard and (home.variant.is_empty() or not home.deadline or not home._at_door()): return
 	if id=="city_hall" and not inside: _lease = Time.get_ticks_msec()+8000
 	_latch_seconds = 0.
 	if _paths.is_empty(): _prepare(key)
@@ -310,10 +322,13 @@ func _cancel() -> void:
 func _physics_process(delta: float) -> void:
 	if not opening and swing==0.: return
 	var p := _offset()
-	if id=="home" and not inside and home.deadline and (p.length()>3. or home.expired() or not home._at_door()):
-		home.cancel()
-		return
-	if p.length()>3. or (_lease and Time.get_ticks_msec()>_lease): _cancel()
+	# The house permission radius is centered on the original yard anchor.
+	if id=="home" and not inside and home.deadline:
+		if home.expired() or not home._at_door():
+			home.cancel()
+			return
+	elif p.length()>3. or (_lease and Time.get_ticks_msec()>_lease):
+		_cancel()
 	if not inner:
 		if not opening:
 			frames[id].unlatch(0.)
@@ -331,7 +346,8 @@ func _physics_process(delta: float) -> void:
 	# City Hall must get a fresh server lease on every entry. Keep the
 	# view open for the departing camera without allowing a return trip.
 	var left_hall := id in ["city_hall","home"] and _crossed and not inside
-	if opening and not left_hall and swing>.82 and p.z<.16 and absf(p.x)<.95 and p.y<2.2 and not town._world_input_blocked():
+	var half_width := _source().aperture.x*.5 if id=="home" else .95
+	if opening and not left_hall and swing>.82 and p.z<.16 and absf(p.x)<half_width and p.y<2.2 and not town._world_input_blocked():
 		_cross(p)
 		_crossed = true
 	elif _crossed and not camera_across and (left_hall or p.z>1.94 or absf(p.x)>1.18):

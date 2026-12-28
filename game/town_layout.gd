@@ -174,6 +174,10 @@ static func on_driveway(at: Vector3) -> bool:
 	return false
 
 
+func home_facade(plot: int) -> Node3D:
+	return _facades[plot]
+
+
 ## Cosmetic tier comes from the server for all Town viewers, or the offline own plot.
 ## The road-side portal anchor never moves: upgrades grow into the lot, not the road.
 func set_home_exteriors(rows: Array) -> void:
