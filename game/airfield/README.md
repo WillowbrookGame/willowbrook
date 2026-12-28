@@ -18,6 +18,19 @@ Run the connected walk, failure, flight and return checks with an in-memory test
 godot --headless --path . --fixed-fps 60 --script res://game/airfield/test_link.gd -- --town-stream --woods-full --ferry-stream --airfield-stream
 ```
 
+### Town startup follow-up · 27 December 2026
+
+The current startup time is acceptable for the connected prototype. Revisit it in a later performance pass. Preparing the Airfield controller with Town helped remove a 267 ms hitch on approach. Across five Lenovo round trips on `132eb9c`, the longest frame during the ten walks was 78 ms. Preserve that smooth crossing when tuning startup.
+
+Navigation to playable Town, including test sign-in, on a Lenovo TB361FU with one Chrome tab over the same wireless ADB connection. Each column records one fresh origin and one reopen.
+
+| Launch | Dive Shop `b4ae38d` | Airfield `132eb9c` | Difference |
+| --- | ---: | ---: | ---: |
+| Fresh origin | 19.042 s | 20.831 s | +1.789 s |
+| Reopen | 8.515 s | 9.238 s | +0.723 s |
+
+The pack finished 1.584 s later on the fresh launch. After both the engine and pack finished, the time to controls grew by 0.204 s fresh and 0.761 s on reopen. Other starts varied, so this pair cannot establish the cause. Alternate builds over several starts and measure request timing, controller preparation and the first evergreen draw separately. Then repeat the gate walk in both directions.
+
 ## Play
 
 Use the usual walking, jumping and camera controls. Interact with the plane to see four tickets. You can also change the plane's paint at the cans, look out from the tower, or collect five lost letters on foot. The letters or a pilot license unlock rainbow trails. Paint, letters and the twelve-star free flight badge last for the current play session.
