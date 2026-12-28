@@ -333,6 +333,7 @@ static func _papers(v: Variant, limit: int) -> bool:
 	return _rows(v,limit,func(k): return k is String and k in ["linen","brook","orchard","honey","starglow","petal"])
 
 static func _home_scene(v: Variant) -> bool:
+	if v is Dictionary and v.has("plot") and not _whole(v.plot,0,109): return false
 	if not v is Dictionary or v.get("variant") not in ["starter","cottage","family"] or not v.get("owner") is bool: return false
 	if not _rows(v.get("visitors"),MAX_BROWSER_CONNECTIONS-1,func(row):
 		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and WEAR.valid(row.get("style","-----")) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false

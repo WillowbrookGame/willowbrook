@@ -205,6 +205,7 @@ func _process(_delta: float) -> void:
 		var nearest := ""
 		var distance := 17.
 		if not town.indoor:
+			if home: home.select_nearest(town.player.global_position)
 			for key: String in frames:
 				var d: float = frames[key].global_position.distance_to(town.player.global_position)
 				if d < distance:

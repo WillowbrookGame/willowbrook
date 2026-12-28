@@ -833,6 +833,10 @@ func _on_web_message(message: Dictionary) -> void:
 			super._on_web_message(message)
 			if _home_visits and zone.begins_with("home:") and message.get("homeScene") is Dictionary and is_instance_valid(_bound) and _bound.is_inside_tree():
 				var scene: Dictionary = message.homeScene
+				# A late update must not move furniture or visitors into another home.
+				# Legacy scenes can still use older servers without the plot field.
+				if scene.has("plot") or is_instance_valid(_trail):
+					if zone!="home:%d" % int(scene.get("plot",-1)): return
 				var visible: Array = []
 				for row: Dictionary in scene.visitors:
 					visible.append({"id":int(row.id),"alias":str(row.alias),"zone":zone,"position":Vector3(row.x,row.y,row.z),"yaw":float(row.yaw),"moving":row.moving,"grounded":row.grounded,"character":AVATAR_CATALOG.sanitize(row.character),"style":row.get("style","-----")})

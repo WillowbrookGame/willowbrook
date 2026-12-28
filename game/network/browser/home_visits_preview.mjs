@@ -106,7 +106,7 @@ export function createHomeVisits({store,admitted,send,furnitureCatalog,character
    const {x,y,z,yaw,moving,grounded}=row;
    visitors.push({id:other.profile.id,alias:other.profile.username,character:character(other.profile),...wearing(other.profile),x,y,z,yaw,moving,grounded});
   }
-  return {variant:h.variant,owner:state.owner,...(state.owner?{locked:h.locked===true}:{decor:decor(h),walls:workshopSnapshot(enabledOwner(h)).walls,petSpecies:homePetSpecies(enabledOwner(h))}),visitors};
+  return {plot:state.plot,variant:h.variant,owner:state.owner,...(state.owner?{locked:h.locked===true}:{decor:decor(h),walls:workshopSnapshot(enabledOwner(h)).walls,petSpecies:homePetSpecies(enabledOwner(h))}),visitors};
  }
  return {trim,request,moved,release,snapshot,guest:p=>guests.has(p)};
 }

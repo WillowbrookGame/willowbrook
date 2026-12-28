@@ -4,13 +4,16 @@ The six existing Town homes retain their IDs, door locations and saved state.
 The hosted browser code now resolves those addresses from one catalog. No save
 migration, player-cap change or extra claimable lots are enabled on the normal server.
 
-## H1 · One walk-in house
+## H2 · Walk into all six Town homes
 
 Use a matching local browser build and account server with `--enable-home-visits`
 and disposable profiles. Open `/?home-door=1` with connected Town interiors.
-Only the first Town house (plot 0, west of the Library at -51, -19) uses the
-new door. The other five keep the old route. Omit the query to roll back.
-This does not enable neighborhood expansion or change the save format.
+Omit the query to restore the previous route. No new lots or save migration
+are required. Both rows use the same streamed room, with a separate hinged
+door and numbered front-yard sign for each address. Only one door can hold
+a pending request, grant or room at a time. Switching addresses cancels the
+previous request. The connected route requires the server's plot in the private
+homeScene message and ignores updates for any other address.
 
 The door uses a fresh request ID for each tap. The server checks ownership
 or visitor access at the original door location. The latch can move while
@@ -20,7 +23,43 @@ on entry. Visitors receive the server's saved display after crossing into
 private presence. The outside sign reads For Sale only for a confirmed vacant
 plot. Crossing back, losing access and cancelling must all discard the room.
 
-### Recheck
+### H2 recheck
+
+- Seed a starter, cottage and family home on each side. Give the homes distinct
+  wallpaper, furniture, pets and aquarium contents. Visit one locked home as
+  owner and the other five as guest. Try a locked guest entry before unlocking.
+  Verify the return path, released room, owner editor and read-only visit.
+- Delay permission at one house and select another. Check that a late reply
+  cannot open the new door. Walk away and check release. Confirm numbered
+  signs in vacant yards and no signs at occupied doors on a mixed street.
+- Run the socket test below for committed edits, restart and guest isolation.
+  Check the browser quest buttons and Town touch controls hide during editing
+  and aquarium viewing, then come back when closed.
+
+### H2 Lenovo checkpoint
+
+One foreground Chrome tab on a TB361FU. A short scripted check placed the
+player near each threshold and walked through both ways. All 12 crossings
+passed, including the visit after unlocking Lot 1. Timing starts at the
+approved swing. Gaps are between game samples, in milliseconds.
+
+| Lot in test order | Layout and role | Passable | Peak opening gap | Peak walking gap |
+| --- | --- | ---: | ---: | ---: |
+| 6 | Family owner | 1460 | 176.2 | 222.2 |
+| 3 | Family guest | 694 | 30.2 | 70.2 |
+| 4 | Starter guest | 702 | 25.0 | 59.3 |
+| 2 | Cottage guest | 687 | 36.8 | 28.1 |
+| 5 | Cottage guest | 670 | 33.5 | 29.9 |
+| 1 | Starter guest | 677 | 23.9 | 27.2 |
+
+The first aquarium panel had a separate 421 ms gap. Shader queries overlapped
+that gap and the first furnished crossing. After hiding Town touch controls,
+a single owner recheck measured 1694 ms to pass, 216 ms peak opening gap
+(including 146 ms preparing reef_tank.gd) and 139 ms peak walking gap.
+Investigate these first-use stalls before expanding to Cedar Grove. The final
+browser launcher visibility change was checked separately on desktop.
+
+### H1 reference checks
 
 - Run `node browser-preview/test-world-launch.mjs` and
   `node game/network/browser/test_home_visits_preview.mjs` from the repository root.
@@ -33,7 +72,7 @@ plot. Crossing back, losing access and cancelling must all discard the room.
   request may open it. Wait out the grant and reconnect from inside.
   Require fresh approval. Verify the sign separately with an empty plot.
 
-### Lenovo checkpoint
+### H1 Lenovo checkpoint
 
 One foreground tab on a TB361FU, separate local owner and visitor runs.
 The owner cancelled a partial load before retrying. Lock changes used the
@@ -48,8 +87,8 @@ Gaps are between game samples. Wait starts when the approved swing begins.
 
 Watch the first loads of reef_tank.gd and home/room.gd. A short door
 check does not cover all upgrades, editor actions, or all six plots.
-Before expanding, check the furnished family layout and switching doors
-while awaiting a reply. Keep guest data out of outdoor previews.
+See H2 above for the furnished family layout and switching doors while
+awaiting a reply. Keep guest data out of outdoor previews.
 
 ## Walkthrough preview
 

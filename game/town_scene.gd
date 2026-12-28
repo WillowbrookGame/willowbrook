@@ -685,6 +685,16 @@ func _tick_zone(delta: float) -> void:
 	if town_progress != null:
 		town_progress.present_garden(delta)
 
+func set_zone_modal(open: bool) -> void:
+	super.set_zone_modal(open)
+	# The walk-in home owns a separate canvas. Keep Town's sticks and
+	# quest buttons off the aquarium and furniture controls.
+	if room_id=="home" and interiors and interiors.inside and room:
+		$WorldHUD.visible = not (open and room.is_modal_open())
+		# Town progression stops ticking indoors. Refresh its browser buttons now.
+		if town_progress: town_progress._sync_marker()
+
+
 func _update_zone_controls(blocked: bool) -> void:
 	if town_skating != null:
 		town_skating.fit_controls(blocked or _at_field())
@@ -887,7 +897,9 @@ func _town_room_at() -> Dictionary:
 	if player.global_position.y > 2.0 or flight_deck.on_roof(player.global_position):
 		return {}
 	var target := super._town_room_at()
-	if target.get("id")=="home" and not _linked_home(target): return target
+	if target.get("id")=="home":
+		if not _linked_home(target): return target
+		if target.plot!=interiors.home.plot: return {}
 	if interiors and interiors.frames.has(target.get("id","")):
 		target.prompt = interiors.prompt(target.id)
 		if target.prompt.is_empty(): return {}
@@ -898,7 +910,9 @@ func _town_room_at() -> Dictionary:
 
 
 func _linked_home(target: Dictionary) -> bool:
-	return interiors and interiors.home and target.get("id")=="home" and target.get("plot")==interiors.home.PLOT and _pets_account().home_visits_available()
+	if not interiors or not interiors.home or target.get("id")!="home": return false
+	var plot := int(target.get("plot",-1))
+	return plot>=0 and plot<interiors.home.doors.size() and _pets_account().home_visits_available()
 
 
 func visit_ejected() -> void:
@@ -910,7 +924,7 @@ func visit_ejected() -> void:
 
 func _enter_room(target: Dictionary) -> void:
 	if _linked_home(target):
-		interiors.home.begin(target.get("guest",false))
+		interiors.home.begin(target.plot,target.get("guest",false))
 		return
 	if library_link and not library_link.failed and target.id == "library":
 		library_link.open()

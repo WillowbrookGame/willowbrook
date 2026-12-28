@@ -474,7 +474,7 @@ func _close_home_editor() -> void:
 	for label in _hidden_labels:
 		if is_instance_valid(label): label.show()
 	_hidden_labels.clear()
-	balance.show()
+	balance.visible = not has_meta("connected_room")
 	notice.show()
 	_choice = -1
 	_tab = "Furniture"
