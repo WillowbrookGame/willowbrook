@@ -1,6 +1,7 @@
 extends Node3D
-## Keep the exterior and collision resident. Stage the room as the player
-## approaches, with a separate HUD that lives exactly as long as the room.
+## The Library has a physical doorway. Keep its shell and collision
+## resident and stage the room only when the player opens the door.
+const MOTION := preload("res://game/interiors/walk_door.gd")
 const DOOR := Vector3(-1.33,0,2.835)
 const STEPS := [
 	"res://game/library/interior_art/walk-in-woodwork.glb",
@@ -31,6 +32,7 @@ var room
 var _preparing
 var hud: CanvasLayer
 var pieces: Array[Resource] = []
+var _latch_seconds := 0.
 
 
 func setup(host: Node3D, building: Node3D) -> void:
@@ -94,23 +96,21 @@ func _offset() -> Vector3:
 
 func _process(_delta: float) -> void:
 	if inside or failed or town.changing: return
-	var distance := _offset().length()
-	if distance > 25. and swing == 0. and not opening:
-		if _preparing:
-			_preparing.queue_free()
-			_preparing = null
-		if room:
-			room.queue_free()
-			room = null
-		pieces.clear()
-		return
-	if room or (distance > 18. and pieces.is_empty()): return
+	if not opening and swing==0. and _offset().length()>25. and room:
+		room.queue_free()
+		room = null
+	if room or not opening: return
+	while pieces.size()<STEPS.size():
+		var path: String = STEPS[pieces.size()]
+		if not ResourceLoader.has_cached(path): break
+		var cached := ResourceLoader.get_cached_ref(path)
+		if not cached: break
+		pieces.append(cached)
 	if pieces.size() < STEPS.size():
 		var part := load(STEPS[pieces.size()])
 		if not part:
 			failed = true
-			opening = false
-			pieces.clear()
+			_cancel_loading()
 			return
 		pieces.append(part)
 		return
@@ -150,6 +150,25 @@ func open() -> void:
 	if not can_open(): return
 	opening = true
 	outward = inside
+	_latch_seconds = 0.
+
+
+func _cancel_loading() -> void:
+	if _preparing:
+		_preparing.queue_free()
+		_preparing = null
+	pieces.clear()
+	opening = false
+	swing = 0.
+	hinge.rotation.y = 0.
+
+
+# Ease the shoulder in through the physical gap. Keep the usual camera
+# collision sweep and let the arm expand again once clear of the jamb.
+func guide_camera(arm: Vector3) -> Vector3:
+	var depth := -_offset().z if not outward else _offset().z
+	var amount := smoothstep(-.5,1.8,depth)*(1.-smoothstep(2.6,5.,depth))
+	return arm.lerp(Vector3(town.look_shoulder*.2,.2,2.4),amount)
 
 
 func _in_sweep(p: Vector3) -> bool:
@@ -160,7 +179,16 @@ func _physics_process(delta: float) -> void:
 	if not opening and swing == 0. and not inside: return
 	var p := _offset()
 	if not room:
-		if p.length()>3.: opening = false
+		if p.length()>3.:
+			_cancel_loading()
+			return
+		_latch_seconds += delta
+		var done := pieces.size()
+		if _preparing:
+			done += 1
+			if _preparing.art: done += 1
+		swing = MOTION.latch_amount(done,STEPS.size()+2)
+		hinge.rotation.y = smoothstep(0.,1.,swing)*PI*.5
 		return
 	if not inside and p.z<-.58 and absf(p.x)<1. and p.y<2.65:
 		_cross(true)
@@ -170,11 +198,14 @@ func _physics_process(delta: float) -> void:
 	var pets = town.outdoor_pets
 	if pets and pets.following():
 		occupied = occupied or _in_sweep(to_local(pets._outside.global_position)-DOOR)
+	if outward != inside and not town.first_person and p.length()<4.:
+		var eye := to_local(town.camera.global_position)-DOOR
+		occupied = occupied or (eye.z>-.6 if inside else eye.z<.08)
 	if opening and not occupied and (outward != inside or p.length()>2.7):
 		opening = false
 	elif not opening and swing>.82 and occupied:
 		opening = true
-	swing = move_toward(swing,1. if opening else 0.,delta/.38)
+	swing = MOTION.advance(swing,opening,not outward and not inside,_latch_seconds,delta)
 	hinge.rotation.y = smoothstep(0.,1.,swing)*PI*.5*(-1. if outward else 1.)
 	gate.disabled = swing>.82
 

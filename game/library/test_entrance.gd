@@ -27,10 +27,19 @@ func _run() -> void:
 		quit(1)
 		return
 	_check(not link.room and not link.failed, "The Library should start empty")
-	link.set_process(false)
 	walker.position = Vector3(-16,.1,-17)
 	town.restore_walking_camera(0.)
+	for i in 30: await physics_frame
+	_check(link.pieces.is_empty() and not link.room and not link._preparing,"No Library work on approach")
+	town._interact()
+	for i in 4: await physics_frame
+	_check(link.swing>0. and not link.gate.disabled,"Library latch while loading")
+	walker.position = Vector3(-16,.1,-14)
+	for i in 4: await physics_frame
+	_check(link.swing==0. and not link.opening and not link._preparing and link.pieces.is_empty(),"Cancel Library load")
+	walker.position = Vector3(-16,.1,-17)
 	for i in 6: await physics_frame
+	link.set_process(false)
 	town._interact()
 	walker.held.up = true
 	for i in 35: await physics_frame
@@ -38,6 +47,7 @@ func _run() -> void:
 	link.set_process(true)
 	for i in 100:
 		await physics_frame
+		_check(town.arena_avatar.visible,"Stay in third person entering Library")
 		if walker.position.z < -23.5: break
 	walker.held.clear()
 	for i in 38: await physics_frame

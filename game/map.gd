@@ -684,8 +684,8 @@ func _update_camera(delta := 0.0) -> void:
 	if flight_gear != null and flight_gear.flight_camera(camera,delta): return
 	_update_walking_camera(delta)
 
-func _tight_door() -> bool:
-	return false
+func _walking_arm(arm: Vector3) -> Vector3:
+	return arm
 
 
 func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
@@ -698,7 +698,7 @@ func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
 	var pivot := player.global_position + Vector3(0, 1.48, 0)
 	# Leave vehicle/arena cameras as before. Their visuals or firing view must
 	# not be moved by a walking-camera preference.
-	if not arena and (first_person or _tight_door()) and (vehicles == null or not vehicles.is_driving()):
+	if not arena and first_person and (vehicles == null or not vehicles.is_driving()):
 		var seated := room_seated or _beach_is_seated() or (playground != null and not playground.ride.is_empty())
 		var eye_offset := Vector3.UP * (-0.31 if seated else 0.11) - yaw_basis.z * 0.12
 		var eye_distance := _camera_clear_distance(pivot,eye_offset)
@@ -712,7 +712,7 @@ func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
 	var boom_basis := yaw_basis * Basis(Vector3.RIGHT, clampf(look_pitch, -0.48, 0.14))
 	var blend := 1.0 - exp(-10.0 * delta)
 	camera_arm = camera_arm.lerp(desired_arm, blend) if delta > 0.0 else desired_arm
-	var world_arm := boom_basis * camera_arm
+	var world_arm := boom_basis * _walking_arm(camera_arm)
 	var allowed := world_arm.length()
 	if delta > 0.0 or check_collision:
 		allowed = _camera_clear_distance(pivot, world_arm)

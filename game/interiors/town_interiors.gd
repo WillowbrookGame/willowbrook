@@ -2,9 +2,6 @@ extends Node3D
 ## Stream just the nearest public interior. Preserve the original local
 ## coordinates for interaction markers, job cameras and server presence.
 const DOOR := preload("walk_door.gd")
-const CAFE_OPEN_SECONDS := .86
-const LATCH_LIMIT := .20
-const MIN_SWING_SECONDS := .40
 const CAFE_PARTS := [
 	"res://game/cafe/interior_art/cafe-interior.glb",
 	"res://game/cafe/kitchen_art/cafe-kitchen-kit.glb",
@@ -58,7 +55,7 @@ func setup(host: Node3D) -> void:
 		add_child(frame)
 		frame.position = doors[key]+Vector3.BACK*side*(.28 if key=="museum" else .72)
 		frame.rotation.y = PI if side < 0 else 0.
-		frame.setup(Color(COLORS[key]),1.,key=="cafe")
+		frame.setup(Color(COLORS[key]),1.,true)
 		frames[key] = frame
 
 
@@ -107,7 +104,7 @@ func _prepare(key: String) -> void:
 func _step() -> void:
 	# Retain already resident dependencies in the same frame. Only the
 	# first missing resource gets a synchronous load this frame.
-	while id=="cafe" and _assets.size()<_paths.size():
+	while _assets.size()<_paths.size():
 		var path := _paths[_assets.size()]
 		if not ResourceLoader.has_cached(path): break
 		var cached := ResourceLoader.get_cached_ref(path)
@@ -177,13 +174,12 @@ func _process(_delta: float) -> void:
 		if id != nearest:
 			if nearest.is_empty() and not id.is_empty() and frames[id].global_position.distance_to(town.player.global_position)<21.: return
 			_release()
-			# A nearby Cafe is a target for interaction only. Even the
-			# dependency list waits until the player taps the door.
-			if nearest=="cafe": id = nearest
-			elif not nearest.is_empty(): _prepare(nearest)
+			# Approaching selects an interaction target only. Even the
+			# dependency list waits until the door has been requested.
+			id = nearest
 	if id.is_empty(): return
 	if not inner:
-		if id=="cafe" and not opening: return
+		if not opening: return
 		_step()
 		return
 	if swing == 0.: return
@@ -214,12 +210,7 @@ func near_exit() -> bool:
 	return absf(p.x)<1.52 and p.z<2.25 and p.z>-.7 and p.y<2.
 
 
-func tight_view() -> bool:
-	return id!="cafe" and swing>0. and _offset().length()<1.65
-
-
-# Follow through the open Cafe frame instead of snapping to the avatar's
-# eyes on interaction. Only walking advances the camera through the door.
+# Only walking advances the shoulder camera through the open frame.
 func follow_through_door() -> bool:
 	var here := _source()
 	var peer: DOOR = frames[id] if inside else inner
@@ -257,9 +248,8 @@ func open(key: String) -> void:
 		if key=="city_hall" and not inside and town._pets_account(): town._pets_account().city_hall_command("leave")
 		return
 	if id=="city_hall" and not inside: _lease = Time.get_ticks_msec()+8000
-	if key=="cafe":
-		_latch_seconds = 0.
-		if _paths.is_empty(): _prepare(key)
+	_latch_seconds = 0.
+	if _paths.is_empty(): _prepare(key)
 	opening = true
 	_crossed = false
 
@@ -276,40 +266,32 @@ func _physics_process(delta: float) -> void:
 	var p := _offset()
 	if p.length()>3. or (_lease and Time.get_ticks_msec()>_lease): _cancel()
 	if not inner:
-		if id=="cafe":
-			if not opening:
-				frames.cafe.unlatch(0.)
-				swing = 0.
-				_release()
-				return
-			# Follow completed work rather than reaching the latch stop
-			# and freezing there. The last steps build the room, art and HUD.
-			_latch_seconds += delta
-			var done := _assets.size()
-			if room:
-				done += 1
-				if room.art: done += 1
-			swing = LATCH_LIMIT * (done+1) / (_paths.size()+3)
-			frames.cafe.unlatch(swing)
+		if not opening:
+			frames[id].unlatch(0.)
+			swing = 0.
+			_release()
+			return
+		_latch_seconds += delta
+		var done := _assets.size()
+		if room:
+			done += 1
+			if room.has_method("build_room_art") and room.art: done += 1
+		swing = DOOR.latch_amount(done,_paths.size()+2)
+		frames[id].unlatch(swing)
 		return
-	# A player can turn right around while the door is open. City Hall
-	# must close on exit so re-entry always gets a new server lease.
-	if opening and swing>.82 and p.z<.16 and absf(p.x)<.95 and p.y<2.2 and not town._world_input_blocked():
+	# City Hall must get a fresh server lease on every entry. Keep the
+	# view open for the departing camera without allowing a return trip.
+	var left_hall := id=="city_hall" and _crossed and not inside
+	if opening and not left_hall and swing>.82 and p.z<.16 and absf(p.x)<.95 and p.y<2.2 and not town._world_input_blocked():
 		_cross(p)
 		_crossed = true
-		if id=="city_hall" and not inside: opening = false
-	elif _crossed and not camera_across and (p.z>1.94 or absf(p.x)>1.18):
+	elif _crossed and not camera_across and (left_hall or p.z>1.94 or absf(p.x)>1.18):
 		opening = false
-	# Loading counts toward the opening time. Keep a short, visible
-	# swing even after a slow load. Exiting and closing stay quick.
-	var duration := .38
-	if id=="cafe" and opening and not inside and not _crossed:
-		duration = CAFE_OPEN_SECONDS
-		if _latch_seconds>0.:
-			duration = maxf(MIN_SWING_SECONDS,CAFE_OPEN_SECONDS-_latch_seconds)/(1.-LATCH_LIMIT)
-	swing = move_toward(swing,1. if opening else 0.,delta/duration)
+	swing = DOOR.advance(swing,opening,not inside and not _crossed,_latch_seconds,delta)
 	inner.swing(swing)
 	frames[id].swing(swing)
+	if id=="city_hall" and _crossed and not inside:
+		frames[id].stop.disabled = false
 	if swing==0.:
 		_window.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		for frame in [inner,frames[id]]:
@@ -338,9 +320,8 @@ func _cross(p: Vector3) -> void:
 	if id=="museum":
 		if inside: room.sound.brook.play()
 		else: room.sound.brook.stop()
-	if id=="cafe":
-		camera_across = not camera_across and not town.first_person and town.camera_distance>=1.58
-		_entry_arm = town.camera_arm.normalized()*town.camera_distance
+	camera_across = not camera_across and not town.first_person and town.camera_distance>=1.58
+	_entry_arm = town.camera_arm.normalized()*town.camera_distance
 	if _stream: _stream.set_process(not inside and not camera_across)
 	walker.reparent(space if inside else _outside_parent,false)
 	walker.global_position = dest.to_global(Vector3(-p.x,maxf(p.y,.045),.27))

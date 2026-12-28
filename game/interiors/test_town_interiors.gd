@@ -31,8 +31,8 @@ func _run() -> void:
 		walker.global_position = frame.to_global(Vector3(0,.06,1.45))
 		town.restore_walking_camera(frame.rotation.y)
 		for i in 30: await physics_frame
+		_check(link.id==key and link.space==null and link._paths.is_empty(),"No work on approach to "+key)
 		if key=="cafe":
-			_check(link.id==key and link.space==null and link._paths.is_empty(),"No Cafe work on approach")
 			town._interact()
 			for i in 5: await physics_frame
 			_check(link.swing>0. and not frame.stop.disabled and not link.inner,"Latch before passable")
@@ -70,7 +70,6 @@ func _run() -> void:
 			walker.global_position = frame.to_global(Vector3(0,.06,1.45))
 			town.restore_walking_camera(frame.rotation.y)
 			for i in 5: await physics_frame
-		_check(link.id==key and link.inner!=null and not link.hud.visible,"Prepare "+key)
 		if failures: break
 		for enter in [true,false]:
 			if not enter:
@@ -80,17 +79,20 @@ func _run() -> void:
 			_check(town._interaction_text().begins_with("Open"),"Prompt at "+key)
 			var before: Vector3 = camera.global_position
 			town._interact()
-			for i in (90 if key=="cafe" and enter else 30): await physics_frame
+			if enter:
+				for i in 6: await physics_frame
+				_check(link.swing>0. and not frame.stop.disabled,"Latch holds at "+key)
+			for i in (90 if enter else 30): await physics_frame
 			_check(link.swing==1. and link._source().screen.visible,"Open view at "+key)
-			if key=="cafe":
-				_check(camera.global_position.distance_to(before)<.08 and town.arena_avatar.visible,"Hold Cafe view while opening")
+			_check(camera.global_position.distance_to(before)<.08 and town.arena_avatar.visible,"Hold view while opening "+key)
 			walker.touch_motion = Vector2.UP
-			for i in 32: await physics_frame
+			for i in 32:
+				await physics_frame
+				_check(town.arena_avatar.visible,"Keep shoulder view through "+key)
 			walker.touch_motion = Vector2.ZERO
 			for i in 26: await physics_frame
 			_check(town.current_zone_id()==(key if enter else "town"),"Zone at "+key)
-			if key=="cafe":
-				_check(not link.camera_across and town.arena_avatar.visible and camera.global_position.distance_to(walker.global_position)<6.,"Camera followed into "+town.current_zone_id())
+			_check(not link.camera_across and town.arena_avatar.visible and camera.global_position.distance_to(walker.global_position)<6.,"Camera followed into "+town.current_zone_id())
 			_check(link.inside==enter and link.hud.visible==enter,"Room UI at "+key)
 			_check(walker.get_parent()==(link.space if enter else outside),"Room coordinates at "+key)
 			_check(walker==town.player and camera==town.camera and walker.is_on_floor(),"Continuity at "+key)

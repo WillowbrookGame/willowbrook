@@ -1,5 +1,10 @@
 extends Node3D
 ## Local +Z faces the person approaching. Both frames share one live view.
+# A small initial movement tracks preparation. Give the player a visible
+# swing even on a slow load. Exit and closing use the short animation.
+const OPEN_SECONDS := .86
+const LATCH_LIMIT := .20
+const MIN_SWING_SECONDS := .40
 const WIDTH := 1.92
 const HEIGHT := 2.68
 const VIEW_LAYER := 1 << 18
@@ -14,6 +19,19 @@ var _light: StandardMaterial3D
 var stop: CollisionShape3D
 var _paint := {}
 var _cube := BoxMesh.new()
+
+
+static func latch_amount(done: int, total: int) -> float:
+	return LATCH_LIMIT * (done+1) / (total+1)
+
+
+static func advance(amount: float, opening: bool, entering: bool, elapsed: float, delta: float) -> float:
+	var duration := .38
+	if opening and entering:
+		duration = OPEN_SECONDS
+		if elapsed>0.:
+			duration = maxf(MIN_SWING_SECONDS,OPEN_SECONDS-elapsed)/(1.-LATCH_LIMIT)
+	return move_toward(amount,1. if opening else 0.,delta/duration)
 
 
 func _block(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
