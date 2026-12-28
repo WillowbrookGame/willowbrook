@@ -382,7 +382,8 @@ func is_modal_open() -> bool:
 	return overlay.visible or (photo_book != null and photo_book.visible)
 
 func _near(at: Vector3) -> bool:
-	return Vector2(player.position.x-at.x,player.position.z-at.z).length() < INTERACTION
+	var feet := to_local(player.global_position)
+	return Vector2(feet.x-at.x,feet.z-at.z).length() < INTERACTION
 
 func interaction_prompt() -> String:
 	if session_only and (_account==null or not _account.admitted): return ""
@@ -398,7 +399,8 @@ func interaction_prompt() -> String:
 	# The kiosk has one coarse solid shell. Talk through the open serving frontage,
 	# stopping the sight line at that frontage, never through the sides or rear.
 	var front := layout.to_global(Vector3(layout.MARINA_POSITION.x,0,30.12))
-	if at.z < front.z and absf(at.x-front.x) <= 3.5 and PROX.visible_from(layout,at,marina,7.0,front,[player.get_rid()]):
+	var local := layout.to_local(at)
+	if local.z < 30.12 and absf(local.x-layout.MARINA_POSITION.x) <= 3.5 and PROX.visible_from(layout,at,marina,7.0,front,[player.get_rid()]):
 		return "Talk to Marina"
 	return ""
 
@@ -433,7 +435,7 @@ func _face_customer(actor_name: String) -> void:
 		if Vector2(direction.x,direction.z).length_squared() > 0.01:
 			_turning_actor = actor
 			_resting_yaw = actor.rotation.y
-			actor.rotation.y = atan2(direction.x,direction.z)
+			actor.global_rotation.y = atan2(direction.x,direction.z)
 
 func _release_reel_inputs() -> void:
 	_mouse_hold = false
@@ -571,9 +573,10 @@ func _rod_tip() -> Vector3:
 func _aim_target(camera: Camera3D) -> Vector3:
 	if not is_instance_valid(camera):
 		return Vector3.INF
-	var origin := camera.global_position
-	var direction := -camera.global_basis.z
-	var feet := player.global_position
+	# Fishing state and server casts use beach coordinates. Camera and rays use world coordinates.
+	var origin := to_local(camera.global_position)
+	var direction := global_basis.inverse()*(-camera.global_basis.z)
+	var feet := to_local(player.global_position)
 	var horizontal := Vector3(direction.x,0,direction.z).normalized()
 	var water_at_feet := Vector3(feet.x,WATER_Y,feet.z)
 	var target := water_at_feet + horizontal*10.0
@@ -592,7 +595,7 @@ func _aim_target(camera: Camera3D) -> Vector3:
 			if layout.is_water(ahead):
 				target = ahead
 				break
-	if not target.is_finite() or not _cast_path_clear(_rod_tip(),target):
+	if not target.is_finite() or not _cast_path_clear(to_local(_rod_tip()),target):
 		return Vector3.INF
 	return target
 
@@ -607,7 +610,7 @@ func _cast_path_clear(from: Vector3, target: Vector3) -> bool:
 	for i in range(1,13):
 		var t := float(i)/12.0
 		var point := from.lerp(end,t)+Vector3.UP*sin(t*PI)*h
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(last,point,1,[player.get_rid()])).is_empty():
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(to_global(last),to_global(point),1,[player.get_rid()])).is_empty():
 			return false
 		# A straight water-plane projection must not cross either moored hull.
 		for fraction: float in [.33,.67,1.0]:
@@ -708,7 +711,7 @@ func tick(delta: float, show_avatar: bool) -> void:
 		_update_stats()
 	elif result.has("text") and not String(result.text).is_empty():
 		_note(result.text)
-	if not game.line.is_empty() and player.position.distance_to(cast_origin) > 3.1:
+	if not game.line.is_empty() and player.global_position.distance_to(cast_origin) > 3.1:
 		_cancel_active_cast()
 		_note("You reeled in as you walked away.")
 	if splash_pending:
@@ -732,7 +735,7 @@ func tick(delta: float, show_avatar: bool) -> void:
 		bite_audio.play()
 	elif not biting and bite_audio.playing:
 		bite_audio.stop()
-	var wave_gain := _wave_volume(player.global_position.z)
+	var wave_gain := _wave_volume(to_local(player.global_position).z)
 	wave_audio.volume_db = lerpf(wave_audio.volume_db,wave_gain,1.0 - exp(-4.0 * delta))
 	_note_timer(delta)
 	_pull_kick = maxf(0.0,_pull_kick - delta*3.8)
@@ -796,7 +799,7 @@ func tick(delta: float, show_avatar: bool) -> void:
 	elif _aim_timer<=0.0:
 		_aim_timer = .10
 		var target := _aim_target(camera)
-		guide.aim(game,target,player.global_position,camera)
+		guide.aim(game,target,to_local(player.global_position),camera,global_basis)
 		aim_ring.visible = target.is_finite()
 		if aim_ring.visible:
 			aim_ring.position = Vector3(target.x,WATER_Y+.018,target.z)
@@ -804,7 +807,7 @@ func tick(delta: float, show_avatar: bool) -> void:
 	_draw_line()
 	if show_guide:
 		var pin := aim_ring.position if aim_ring.visible else Vector3.INF
-		guide.sync(game,camera,bobber.position if bobber.visible else pin)
+		guide.sync(game,camera,bobber.global_position if bobber.visible else (to_global(pin) if pin.is_finite() else pin))
 	elif is_instance_valid(landed):
 		guide.visible = cast_button.visible
 	else:
@@ -839,7 +842,7 @@ func _build_beach_audio() -> void:
 	catch_audio = _audio_player("CatchSplash",CATCH_SOUND,-6.0)
 	# Import owns the loop points. Load on the beach instead of preloading in every map.
 	var waves := load(WAVE_PATH) as AudioStreamWAV
-	wave_audio = _audio_player("BeachWaves",waves,_wave_volume(player.global_position.z))
+	wave_audio = _audio_player("BeachWaves",waves,_wave_volume(to_local(player.global_position).z))
 	wave_audio.play()
 
 
@@ -847,6 +850,8 @@ func _audio_player(node_name: String, stream: AudioStream, volume: float) -> Aud
 	# A stereo bed and close-up fishing sounds, all owned by this beach scene.
 	var audio := AudioStreamPlayer.new()
 	audio.name = node_name
+	if OS.has_feature("web") and node_name=="BeachWaves" and not global_transform.is_equal_approx(Transform3D.IDENTITY):
+		audio.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	audio.stream = stream
 	audio.volume_db = volume
 	add_child(audio)
@@ -913,7 +918,8 @@ func _build_water_effects() -> void:
 func _reel_target() -> Vector3:
 	# The moving float and the hooked shadow stay together on open water.
 	var source: Vector3 = game.line.position
-	var shore := Vector3(player.position.x,source.y,player.position.z)
+	var feet := to_local(player.global_position)
+	var shore := Vector3(feet.x,source.y,feet.z)
 	var progress := .08 + clampf(float(game.line.reel.progress),0.0,1.0)*.51
 	var side := (shore-source).normalized().cross(Vector3.UP)
 	var pulled := source.lerp(shore,progress) + side*.36*sin(water_time*5.0)

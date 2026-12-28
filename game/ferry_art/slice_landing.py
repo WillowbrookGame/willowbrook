@@ -1,4 +1,4 @@
-"""Regenerate the two ferry preview scenes from the original Island art."""
+"""Regenerate the streamed Island sectors from the original Island art."""
 from pathlib import Path
 import re
 
@@ -39,6 +39,12 @@ def extract(name, groups):
 
 extract("ArrivalPier", {"FerryPier", "PathToFerry"})
 extract("Shoreline", {"Palms", "LoungeAreas"})
+extract("IslandServices", {"Shops", "LoanerFishingRod", "IslandBoundaries"})
+extract("IslandFishing", {"FishingPier"})
+extract("IslandCharter", {"CharterDock"})
+extract("IslandBoats", {"MooredBoats"})
+extract("IslandCove", {"Cove"})
+extract("IslandHorizon", {"GannetPoint", "BeachSeabirds"})
 
 # Keep just the sand surface and colliders. Town already supplies ocean and sky.
 base = (root.parent / "beach_base.tscn").read_text(encoding="utf8")

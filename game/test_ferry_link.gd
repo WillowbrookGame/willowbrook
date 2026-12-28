@@ -37,7 +37,7 @@ func run() -> void:
 		town._interact()
 		town._interact()
 		check(town.changing and player.movement_locked,"Repeated tap")
-		for frame in 650:
+		for frame in 1050:
 			await physics_frame
 			check(not root.has_node("WillowbrookTravel"),"Unexpected card")
 			if not town.changing: break
@@ -52,7 +52,11 @@ func run() -> void:
 		await frames(18)
 		player.held.clear()
 		check(net._presence_sample().position.z<pos.z-1.,"Walk inland")
-		if home: check(not link.strip and link.snapshot.visible,"Release Island")
+		if home:
+			check(not link.strip and link.snapshot.visible,"Release Island")
+			check(not town.beach and town.fishing_ui==null and not town.has_node("BeachFishing"),"Release fishing controls")
+		elif i==0:
+			await activities()
 		if errors: break
 	if not errors:
 		player.global_position=Vector3(-5,.1,58.5)
@@ -68,11 +72,38 @@ func run() -> void:
 		await frames(5)
 		town._interact()
 		check(town.changing,"Board directly from the ramp")
-		await frames(15)
+		await frames(295)
 		link._ready_frame = Engine.get_process_frames()+700
-		await frames(420)
+		await frames(650)
 		check(link._hold>=1. and not town.changing and not link.on_island,"Timeout restores origin")
 		check(not player.movement_locked and player.is_on_floor() and link.snapshot.visible and dock._boat.visible,"Safe recovery at ramp")
 		check(not link.strip and net.zone=="town","No partial Island after timeout")
 	print("Ferry errors ",errors)
 	quit(1 if errors else 0)
+
+
+func activities() -> void:
+	var player = town.player
+	var shore = link.coast
+	const Beach = preload("res://game/beach_runtime.gd")
+	for local in [shore.POLE,Vector3(32,.9,-7),shore.SHOP_NPC,shore.SLIDE_ENTRY]:
+		player.global_position = link.to_global(local+Vector3.UP*.1)
+		player.velocity = Vector3.ZERO
+		await frames(24)
+		check(player.is_on_floor(),"Walkable activity at "+str(local))
+		match local:
+			Beach.POLE:
+				check(town._interaction_text()=="Pick up fishing pole","Pole in Island coordinates")
+				town._interact()
+				check(town.fishing_ui.game.equipped,"Equip pole")
+				town.fishing_ui.put_away()
+			Beach.SHOP_NPC:
+				check(town._interaction_text()=="Talk to Marina","Kiosk prompt")
+				check(shore._boats.is_empty(),"Distant boats retire")
+			Beach.SLIDE_ENTRY:
+				check(town._interaction_text()=="Ride the slide","Slide prompt")
+				town._interact()
+				await frames(295)
+				check(link.to_local(player.global_position).distance_to(Vector3(-46.05,0,14.35))<.5 and player.is_on_floor(),"Slide landing")
+			_:
+				check(shore._boats.size()==2,"Charter hulls active")

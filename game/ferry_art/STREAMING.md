@@ -1,42 +1,47 @@
-# Town to Island ferry experiment
+# Town to Willowbrook Island
 
-Based on River Valley `667412c`. This is the two-dock proof from the ferry plan.
-Use a disposable local preview account. The Web preview accepts
-`?woods-full=1&town-stream=1&lazy-scene=1&ferry-stream=1`. Add
-`&ferry-seconds=1.8` for the short sail. The default experimental sail is
-3 seconds. Without the ferry flag the original Island and travel card remain.
+Use a disposable local preview account with
+`?woods-full=1&town-stream=1&lazy-scene=1&ferry-stream=1`.
+The original scene and travel card remain available without the ferry flag.
+The prototype retains the Web package, the server save format and the Woods settings.
 
-Walk south to the Town pier. Board with the normal action and look back
-from the sand. Walk back onto the pier and board for Town. The fence marks
-the end of this test area. Fishing, shopping, the slide, charter and Scuba
-are on the original map only. No persistent progress is created here.
+## Playing
 
-## Design
+Walk south from Town and board at the signed pier. The shuttle sails for
+6.5 seconds, in addition to the walks and ramp animation. It slows to turn,
+then backs into the other berth. Walk along the promenade to the fishing pole,
+Finn's pier or the charter dock. Try Marina's kiosk and the slide. Entering
+the Dive Shop still uses its own scene. Leaving the shop restores the Island
+at the door. Head back to the gangway for the ferry home.
 
-Town remains the host. The existing water, camera, player and nearby-detail
-streamer stay active. The client builds a small landing in stages while the
-avatar boards. It displays one moving boat and reverses it into the berth.
-The proof retains the Town core and uses a rotated Island root. Only the
-local presentation moves at sea. Once ashore the session changes between
-`town` and `beach`, transforming position and yaw at the network boundary.
-The landing is freed after returning. If the landing misses the readiness
-check for a second, return control at the origin. The proof does not
-automatically switch to the full Island on a failed crossing.
+## Streaming
 
-Run `python game/ferry_art/slice_landing.py` after edits to the source
-Island scenery or ground. The small scene slices reuse existing geometry
-without loading the activity scripts. The town bay replaces the Island
-water and sky. The shops are distant shells. Decorative palms and umbrellas
-are also repeated near the bounded walk.
+Town keeps its camera, player, water and session. The boat carries the visible
+avatar while the player body stays at the departure dock. On the outward leg
+the client builds the pier, cuts the sand, mounts the landing and prepares
+the activity areas across frames. The near shore replaces the distant image
+before the piers and horizon draw. Script preparation runs in stages.
+A missing ground check holds the boat for up to a second before returning
+control at the origin. The return trip releases the Island and fishing HUD.
 
-## Checks
+The Island root is rotated by half a turn. Player presence, fishing state and
+activity definitions use the original beach coordinates. Camera, physics rays
+and the actor pose use world coordinates. The main walking surfaces stay
+resident ashore. Charter boats and their walkable hulls load within 39 m of
+the marina basin and retire beyond 50 m. The charter is scenery as before.
+The separate shop discards Town, so its covered exit rebuilds both shores.
 
-Run the engine with `--headless --fixed-fps 60 --script res://game/test_ferry_link.gd -- --ferry-stream --woods-full --town-stream`.
-Also run `test_island_ferry.gd` and `test_ferry_clearance.gd` without flags
-and the full Woods test with both links enabled. The clearance test covers
-legacy motion. Check the new turning arc visually in both directions.
+## Regeneration and checks
 
-Before expansion, profile the shoreline group, smooth the swap from the
-distant postcard, check first-person boarding, audio, pets, two clients,
-network recovery and retained memory. Test the independent full Island to
-Town return after Scuba. Do not enable by default on the basis of pier timings.
+From the project root run `python game/ferry_art/slice_landing.py` after
+editing beach scenery or ground. After edits to roofs or boats run
+`godot --headless --path . --script res://game/bake_island_shapes.gd` with
+the imported project. This stores the original collision surfaces without
+scanning the meshes on the tablet.
+
+Run `godot --headless --fixed-fps 60 --script res://game/test_ferry_link.gd -- --ferry-stream --woods-full --town-stream`.
+Exercise the original beach and ferry tests without flags. Test the full
+Woods route with both links enabled. For Web, record the first and repeat
+crossings, turn, walk, first interactions and the separate shop transition.
+Check first-person boarding, retained memory, online peers, pets, reconnect
+and the full Reef round trip before enabling this by default.

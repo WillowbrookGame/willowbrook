@@ -1,9 +1,12 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
+uniform mat4 coast_inverse = mat4(1.0);
+
 // Bake the daylight per vertex, with a little blue air between the islands.
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
+	p = (coast_inverse * vec4(p,1.)).xyz;
 	vec3 paint = sqrt(COLOR.rgb);
 	float haze = smoothstep(48.,180.,length(p.xz));
 	COLOR.rgb = mix(paint,vec3(.68,.875,.98),haze*.6);

@@ -1,5 +1,5 @@
 extends Node3D
-## Opt-in dock-to-dock test. This node is the Island coordinate system.
+## Opt-in continuous Island. This node is the Island coordinate system.
 ## Keep Town's camera, player and water. Only the visible shuttle crosses.
 const Dock = preload("res://game/ferry_landing.gd")
 const Routes = preload("res://game/town_routes.gd")
@@ -17,7 +17,10 @@ var island: Dock
 var strip: Node3D
 var snapshot: Node3D
 var on_island := false
-var sailing := 3.0
+const LAST_STAGE := 25
+const sailing := 6.5
+var coast
+var _old_mask := 1
 var stage := 0
 var costs := {}
 var _frame := -1
@@ -40,9 +43,7 @@ func setup(host) -> void:
 	snapshot = town.get_node("TownLayout/TownScenery/Waterfront/DistantBeachSnapshot")
 	position = Vector3(-5,0,144)
 	rotation.y = PI
-	if OS.has_feature("web"):
-		var query: String = JavaScriptBridge.get_interface("window").location.search
-		if "ferry-seconds=1.8" in query.trim_prefix("?").split("&"): sailing = 1.8
+
 
 
 func begin() -> void:
@@ -63,11 +64,29 @@ func begin() -> void:
 	town.outdoor_pets.hide()
 
 
-func _prepare() -> void:
+# The standalone Dive Shop replaces the current map. On its normal covered
+# return there is no retained Town, so rebuild both shores before first draw.
+func return_from_shop() -> void:
+	var dock: Dock = town.get_node("TownLayout/FerryLanding")
+	ride.begin(dock,town.player,town.arena_avatar)
+	begin()
+	_shore = to_global(town.DIVE_DOOR+Vector3(0,.06,.75))
+	for i in LAST_STAGE+1:
+		_prepare(true)
+		if _failed:
+			_abort()
+			return
+	dest.depart(0.,sailing)
+	_complete()
+
+
+func _prepare(resuming := false) -> void:
 	# Multiple physics steps can share a single rendered frame.
 	var frame := Engine.get_process_frames()
-	if frame == _frame or _ready_frame >= 0 or _failed: return
+	if (not resuming and frame == _frame) or _ready_frame >= 0 or _failed: return
 	_frame = frame
+	# Pace expensive work over the crossing, never twice on one draw.
+	if not resuming and not on_island and stage>=5 and ride.clock<(stage-5)*.19: return
 	var start := Time.get_ticks_usec()
 	var job := stage
 	if on_island:
@@ -103,50 +122,21 @@ func _prepare() -> void:
 			3:
 				var scene = load(ROOT+"Shoreline.tscn").instantiate()
 				strip.add_child(scene)
-				for i in 4:
-					var palm = scene.get_node("Palms/Palm0"+str(i+1)).duplicate()
-					scene.add_child(palm)
-					palm.position = [Vector3(-10,0,35),Vector3(10,0,32),Vector3(-8,0,22),Vector3(12,0,19)][i]
-				for i in 2:
-					var seat = scene.get_node("LoungeAreas/Lounge0"+str(i+1)).duplicate()
-					scene.add_child(seat)
-					seat.position = Vector3(14 if i else -12,0,23)
-			4: _landmark("marina_snacks/marina-snacks",Vector3(-19,0,30))
-			5: _landmark("island_dive_shop/island-dive-co",Vector3(-25,0,8))
-			6:
-				_fence()
-				snapshot.hide()
-				strip.show()
-			7: _moor()
+			4:
+				coast = load("res://game/island_stream.gd").new()
+				strip.add_child(coast)
+				coast.town = town
+				coast.pier = strip
+			LAST_STAGE: _moor()
+			_:
+				if not coast.prepare(stage-5): _failed = true
+				# Draw the foreground first. Add distant piers, cove and sky
+				# in separate frames, while the ramp is still stowing.
+				if stage==8 and not _failed:
+					strip.show()
+					snapshot.hide()
 	costs[job] = Time.get_ticks_usec()-start
 	stage += 1
-
-
-func _landmark(asset: String, at: Vector3) -> void:
-	var shell = load("res://game/beach_art/"+asset+".glb").instantiate()
-	var paint := StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.roughness = .92
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for mesh: MeshInstance3D in shell.find_children("*","MeshInstance3D",true,false):
-		mesh.material_override = paint
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	strip.add_child(shell)
-	shell.position = at
-
-
-func _fence() -> void:
-	# A visible end to this prototype's short walk.
-	for pair in [[Vector3(0,0,22),Vector3.RIGHT,8],[Vector3(-8,0,22),Vector3.BACK,8],[Vector3(8,0,22),Vector3.BACK,8]]:
-		for j in range(pair[2]+1):
-			var pos: Vector3 = pair[0]+pair[1]*2.*j
-			island._block(strip,pos+Vector3.UP*.49,Vector3(.16,.98,.16),Dock.TIMBER)
-			island._block(strip,pos+Vector3.UP,Vector3(.19,.12,.19),Dock.CREAM)
-			if j<pair[2]:
-				island._block(strip,pos+pair[1]+Vector3.UP*.7,Vector3.ONE*.085+pair[1]*2.,Dock.TIMBER)
-	island._block(strip,Vector3(0,1.22,22),Vector3(3.8,.78,.12),Dock.TEAL)
-	island._label(strip,Vector3(0,1.36,22.08),"ISLAND PIER",.007,0)
-	island._label(strip,Vector3(0,1.06,22.08),"Ferry preview  •  Turn back here",.0038,0)
 
 
 func _moor() -> void:
@@ -181,7 +171,7 @@ func advance(delta: float) -> void:
 		return
 	var walking := false
 	if ride.segment < ride.points.size():
-		if _move_to(ride.points[ride.segment],delta*1.34): ride.segment += 1
+		if _move_to(ride.points[ride.segment],delta*1.12): ride.segment += 1
 		walking = true
 	elif ride.clock < STOW+sailing:
 		ride.clock = minf(ride.clock+delta,STOW+sailing)
@@ -204,7 +194,7 @@ func advance(delta: float) -> void:
 		var left: float = STOW+sailing+Dock.FOLD_SECONDS-ride.clock
 		dest.depart(Dock.BOARD_PAUSE+maxf(left,0.),sailing)
 		if left<=0.:
-			if _move_to(_walk_off.front(),delta*2.): _walk_off.pop_front()
+			if _move_to(_walk_off.front(),delta*1.33): _walk_off.pop_front()
 			walking = true
 	else:
 		_end += delta
@@ -218,12 +208,12 @@ func _sail(t: float) -> void:
 	# Follow a port turn in open water, then back into the slot. The hull
 	# must clear the pier before rotating since the stern extends past the lip.
 	var start := _start.origin
-	var finish := dest._boat.global_position if dest else start+_start.basis.z*31.69
+	var finish := dest._boat.global_position if dest else start+_start.basis*Vector3(-9.3,0,31.69)
 	var span := _start.basis.inverse()*(finish-start)
 	var radius := absf(span.x)*.5
 	var run := span.z-7.
-	var length := run+PI*radius
-	var distance := length*smoothstep(0.,.79,t)
+	# Give the turn its own time instead of whipping the stern around at full speed.
+	var distance := run*smoothstep(0.,.44,t) + PI*radius*smoothstep(.44,.79,t)
 	var angle := clampf((distance-run)/maxf(.01,radius),0.,PI)
 	var x := radius*(cos(angle)-1.)
 	var z := minf(distance,run)+radius*sin(angle)+7.*smoothstep(.79,1.,t)
@@ -257,11 +247,8 @@ func _present(delta: float,walking: bool) -> void:
 
 func _limit(_old: Vector3, next: Vector3, _bounds: Vector2) -> Vector3:
 	var p := to_local(next)
-	p.z = clampf(p.z,22.48,46.1)
-	var edge := 7.62 if p.z<38.8 else 2.38
-	var ramp := p.z>41.15 and p.z<42.7
-	p.x = clampf(p.x,-edge,3.12 if ramp else edge)
-	if p.y<-.28: p = SPAWN
+	p.z = clampf(p.z,-54.,54.)
+	p.x = clampf(p.x,-56.,56.)
 	return to_global(p)
 
 
@@ -280,10 +267,15 @@ func _complete() -> void:
 	_release()
 	on_island = not on_island
 	if on_island:
+		_old_mask = body.collision_mask
+		body.collision_mask = 3
 		_old_boundary = body.trail_boundary
 		body.trail_boundary = _limit
 	else:
 		body.trail_boundary = _old_boundary
+		body.collision_mask = _old_mask
+		coast.leave()
+		coast = null
 		snapshot.show()
 		strip.queue_free()
 		strip = null
@@ -295,7 +287,8 @@ func _complete() -> void:
 	body.reset_physics_interpolation()
 	var net = town.get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 	if net: net.cross_ferry(town,self if on_island else null)
-	if town.backpack: town.backpack.launcher.visible = not on_island
+	if on_island: coast.enter()
+	if town.backpack: town.backpack.launcher.visible = not on_island and town.backpack._available()
 	origin = null
 	dest = null
 
@@ -307,6 +300,8 @@ func _abort() -> void:
 		strip = null
 		island = null
 		snapshot.show()
+	elif on_island and town.fishing_ui:
+		town.fishing_ui.set_actions_suspended(false)
 	town.player.global_position = _entry
 	origin = null
 	dest = null

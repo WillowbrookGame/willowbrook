@@ -1,10 +1,11 @@
 extends RefCounted
 ## Beach-only soft respawn. Does not touch wallet, fish bag, or equipped rod.
-const BEACH := preload("res://game/beach_layout.gd")
+const BEACH := preload("res://game/beach_runtime.gd")
 const WATER_FALL_Y := -0.77
 const SAMPLE_INTERVAL := 0.12
 const FALLBACKS := [Vector3(0,0.05,34),Vector3(0,0.05,29),Vector3(4,0.05,34)]
 const SAMPLE_OFFSETS := [Vector3.ZERO,Vector3(.19,0,0),Vector3(-.19,0,0),Vector3(0,0,.19),Vector3(0,0,-.19)]
+var coast := Transform3D.IDENTITY
 var last_safe := Vector3.INF
 var last_shore := Vector3.INF
 var splash_at := Vector3.INF
@@ -25,7 +26,7 @@ func tick(body: CharacterBody3D, delta: float, enabled: bool) -> bool:
 			var safe := _safe_point(body,feet)
 			if safe.is_finite():
 				last_safe = safe
-				if _on_shore(safe): last_shore = safe
+				if _on_shore(coast.affine_inverse()*safe): last_shore = safe
 	return false
 
 func _on_shore(point: Vector3) -> bool:
@@ -35,7 +36,7 @@ func restore(body: CharacterBody3D, water: Vector3) -> bool:
 	var safe := _safe_point(body,last_shore)
 	if not safe.is_finite():
 		for fallback: Vector3 in FALLBACKS:
-			safe = _safe_point(body,fallback)
+			safe = _safe_point(body,coast*fallback)
 			if safe.is_finite(): break
 	if not safe.is_finite(): return false
 	splash_at = Vector3(water.x,BEACH.WATER_Y,water.z) if water.is_finite() else Vector3.INF
@@ -53,7 +54,9 @@ func restore(body: CharacterBody3D, water: Vector3) -> bool:
 
 func _safe_point(body: CharacterBody3D, hint: Vector3) -> Vector3:
 	# Beach walking surfaces only; avoid roofs, the void, and the out-of-bounds side.
-	if not hint.is_finite() or absf(hint.x) >= 55.5 or hint.z < -35.0 or hint.z > 42.0 or hint.y < -0.12 or hint.y > 1.35:
+	if not hint.is_finite(): return Vector3.INF
+	var local := coast.affine_inverse()*hint
+	if absf(local.x) >= 55.5 or local.z < -35.0 or local.z > 42.0 or local.y < -0.12 or local.y > 1.35:
 		return Vector3.INF
 	var space := body.get_world_3d().direct_space_state
 	var support_y := 0.0

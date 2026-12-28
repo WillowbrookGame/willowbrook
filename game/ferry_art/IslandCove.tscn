@@ -1,0 +1,9 @@
+[gd_scene format=4]
+
+[ext_resource type="PackedScene" path="res://game/beach_art/cove/cove.glb" id="cove_art"]
+[ext_resource type="Script" path="res://game/beach_art/cove/cove.gd" id="cove_script"]
+
+[node name="IslandCove" type="Node3D"]
+
+[node name="Cove" parent="." instance=ExtResource("cove_art")]
+script = ExtResource("cove_script")

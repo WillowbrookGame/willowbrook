@@ -57,6 +57,9 @@ func _ready() -> void:
 		ferry_link = load("res://game/ferry_link.gd").new()
 		add_child(ferry_link)
 		ferry_link.setup(self)
+		if get_tree().has_meta("island_ferry_return"):
+			get_tree().remove_meta("island_ferry_return")
+			ferry_link.return_from_shop()
 	if _full_trail and get_tree().has_meta("valley_return"):
 		get_tree().remove_meta("valley_return")
 		crossing.call("return_to_landing")
@@ -527,6 +530,11 @@ func _at_island_pier() -> bool:
 	return ferry_link != null and ferry_link.on_island
 
 
+func _beach_position() -> Vector3:
+	if _at_island_pier(): return ferry_link.to_local(player.global_position)
+	return super._beach_position()
+
+
 func _ferry_landing() -> FERRY:
 	if _at_island_pier(): return ferry_link.island
 	return super._ferry_landing()
@@ -645,7 +653,7 @@ func _zone_owns_interaction() -> bool:
 
 func _interact() -> void:
 	if _at_island_pier():
-		if not _world_input_blocked() and _near_ferry(): _take_ferry()
+		super._interact()
 		return
 	if _in_forest():
 		if not _world_input_blocked(): _forest()._town_extra_interact()
@@ -794,7 +802,7 @@ func _town_room_at() -> Dictionary:
 	return super._town_room_at()
 
 func _normal_interaction_text() -> String:
-	if _at_island_pier(): return "Ferry to Town" if _near_ferry() and not changing and not zone_modal else ""
+	if _at_island_pier(): return super._normal_interaction_text()
 	if _in_forest(): return "" if _world_input_blocked() else _forest()._town_extra_prompt()
 	var existing := super._normal_interaction_text()
 	if not existing.is_empty() or backpack == null or _world_input_blocked():
@@ -802,6 +810,7 @@ func _normal_interaction_text() -> String:
 	return backpack.prompt()
 
 func _zone_exit_prompt() -> String:
+	if _at_island_pier(): return ""
 	var elevator := flight_deck.prompt()
 	if not elevator.is_empty():
 		return elevator
@@ -813,6 +822,7 @@ func _zone_exit_prompt() -> String:
 	return "Visit Skyhill Park" if absf(local.y) <= 1.1 and Vector2(local.x, local.z).length() <= 2.4 else ""
 
 func _try_zone_exit() -> bool:
+	if _at_island_pier(): return false
 	if flight_deck.try_interact():
 		return true
 	if town_flight != null and town_flight.try_launch():

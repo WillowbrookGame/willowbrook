@@ -52,7 +52,7 @@ func fit(view: Vector2, s: float) -> void:
 	queue_redraw()
 
 
-func aim(game: FISHING, target: Vector3, feet: Vector3, camera: Camera3D) -> void:
+func aim(game: FISHING, target: Vector3, feet: Vector3, camera: Camera3D, beach_basis := Basis.IDENTITY) -> void:
 	_near_fish = target.is_finite() and not game.fish_in_reach(target).is_empty()
 	if feet.z > 5.0:
 		_near_fish = false
@@ -72,8 +72,8 @@ func aim(game: FISHING, target: Vector3, feet: Vector3, camera: Camera3D) -> voi
 		if distance >= closest:
 			continue
 		closest = distance
-		var side := offset.dot(camera.global_basis.x)
-		var ahead := offset.dot(-camera.global_basis.z)
+		var side := (beach_basis*offset).dot(camera.global_basis.x)
+		var ahead := (beach_basis*offset).dot(-camera.global_basis.z)
 		if ahead < 0 or absf(side) > distance*.26:
 			_hint = "Turn left for fish" if side < 0 else "Turn right for fish"
 		elif distance > 17.0:

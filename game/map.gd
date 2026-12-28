@@ -574,9 +574,9 @@ func _physics_process(delta: float) -> void:
 		var direction := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		if direction.length_squared() > .1 or player.analog_motion().length_squared() > .1 or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D):
 			room.leave_rest_for_motion()
-	if town_progress != null and town_progress.has_method("tick"):
+	if not beach and town_progress != null and town_progress.has_method("tick"):
 		town_progress.tick(delta)
-	if home_lot != null:
+	if not beach and home_lot != null:
 		home_lot.tick(delta)
 	if indoor and room != null:
 		if room.has_method("tick"):
@@ -779,7 +779,14 @@ func _refresh_prompt() -> void:
 	var key := "X" if not Input.get_connected_joypads().is_empty() else "E"
 	enter_button.text = key + " · " + short_prompt
 
+func _beach_position() -> Vector3:
+	return player.position
+
+
 func _near_at(point: Vector3, radius := INTERACT_RANGE) -> bool:
+	if beach:
+		var at := _beach_position()
+		return Vector2(at.x-point.x,at.z-point.z).length() <= radius
 	return Vector2(player.position.x-point.x,player.position.z-point.z).length() <= radius
 
 func _interaction_text() -> String:
@@ -818,7 +825,7 @@ func _normal_interaction_text() -> String:
 				return treasure
 	if indoor:
 		return room.interaction_prompt() if room != null else ("Back to town" if _near_door() else "")
-	if playground != null:
+	if not beach and playground != null:
 		if Time.get_ticks_msec()<_ride_notice_deadline: return _ride_notice
 		if Time.get_ticks_msec()<_ride_pending: return "Checking playground..."
 		var nearest := playground.nearby(player.position)
@@ -851,7 +858,7 @@ func _normal_interaction_text() -> String:
 			return ""
 		if _near_ferry():
 			return "Ferry to Town"
-		if _near_at(DIVE_DOOR,2.25) and player.position.z > 11.8:
+		if _near_at(DIVE_DOOR,2.25) and _beach_position().z > 11.8:
 			return "Enter Dive Shop"
 		if _near_at(beach_scenery.SLIDE_ENTRY) and fishing_ui.game.line.is_empty():
 			return "Ride the slide"
@@ -898,7 +905,7 @@ func _interact() -> void:
 		if not vehicles.is_driving():
 			_touches.reset_movement()
 		return
-	if playground != null:
+	if not beach and playground != null:
 		if Time.get_ticks_msec()<_ride_pending: return
 		var shared := _town_ride_session()
 		if not playground.ride.is_empty():
@@ -940,16 +947,19 @@ func _interact() -> void:
 		return
 	if beach and _near_ferry():
 		_take_ferry()
-	elif beach and _near_at(DIVE_DOOR,2.25) and player.position.z > 11.8:
+	elif beach and _near_at(DIVE_DOOR,2.25) and _beach_position().z > 11.8:
 		# As with Town doors, use the ordinary shared E/touch/X action.
 		if not fishing_ui.game.line.is_empty():
 			fishing_ui.put_away()
 		get_tree().set_meta("room_destination","dive_shop")
+		if get("ferry_link") != null: get_tree().set_meta("connected_dive_shop",true)
 		await _change_zone(ROOM)
-		if not changing: get_tree().remove_meta("room_destination")
+		if not changing:
+			get_tree().remove_meta("room_destination")
+			if get_tree().has_meta("connected_dive_shop"): get_tree().remove_meta("connected_dive_shop")
 	elif beach and _near_at(beach_scenery.SLIDE_ENTRY) and fishing_ui.game.line.is_empty():
 		beach_activities.begin_slide(player,arena_avatar,fishing_ui)
-		look_yaw = PI
+		look_yaw = wrapf(PI+beach_scenery.global_rotation.y,-PI,PI)
 		player.rotation.y = look_yaw
 	elif _near_ferry():
 		_take_ferry()
@@ -1592,7 +1602,12 @@ func _open_neighborhood(previous: Dictionary) -> void:
 
 func go_to_town() -> void:
 	if indoor and room_id == "dive_shop" and not changing:
-		_change_zone(BEACH,"scuba_beach_return")
+		if get_tree().has_meta("connected_dive_shop"):
+			get_tree().remove_meta("connected_dive_shop")
+			await _change_zone(TOWN,"island_ferry_return")
+			if not changing: get_tree().set_meta("connected_dive_shop",true)
+		else:
+			_change_zone(BEACH,"scuba_beach_return")
 		return
 	if indoor and not changing:
 		var account := _pets_account()
