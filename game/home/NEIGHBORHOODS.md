@@ -33,11 +33,21 @@ The default generator and `--cedar` remain separate.
 
 One Lenovo run showed 57.1 FPS walking west through the new gate, 55.6
 driving west with a passenger and 25.4 walking east toward Town. The
-eastbound median was 1,135 draws compared with 425 westbound. Profile
-sight lines and distant houses before H5. First guest opening took 1.53 s
-and peaked at 149 ms, including 113 ms loading `home/room.gd`. Separate
-that first use from repeat entry in the follow-up. The release checks for
-retained memory, extended travel and reconnects are still outstanding.
+eastbound median was 1,135 draws compared with 425 westbound. First guest
+opening took 1.53 s and peaked at 149 ms, including 113 ms loading `home/room.gd`. Separate
+that first use from repeat entry in future tests.
+
+The western [skyline](../TOWN_STREAMING.md) improved the short eastbound
+walk from 24.9 to 34.5 FPS on the Lenovo. On that build, separating the
+[owner tools](README.md) reduced the first Maple guest opening from
+1,572 to 1,383 ms and the time to pass from 1,472 to 1,262 ms. The worst
+interval fell from 155 to 109 ms. One first and one repeat per version
+give a spot check only. Repeat opening took 972 and 1,007 ms respectively.
+
+Remaining work includes the first room script and setup (109 and 101 ms
+intervals) and rebuilding a stocked editor (124 ms interval on reopening
+with no script loads). Separate UI creation from rendering before changing
+either. Retained memory, extended travel and reconnects still need checks.
 
 ## H3 · Walk or drive to Cedar Grove
 

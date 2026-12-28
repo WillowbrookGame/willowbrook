@@ -117,9 +117,8 @@ func _prepare(key: String) -> void:
 		"home":
 			# Split the reef tank's script and model imports across door frames.
 			_paths.append_array([base+"scuba/aquarium.gd",base+"scuba/pockets.gd"])
-			for part in ["reef_tank.gd","layout_starter.tscn","layout_cottage.tscn","layout_family.tscn","workshop_dock.gd","aquarium_panel.gd"]:
+			for part in ["reef_tank.gd","layout_starter.tscn","layout_cottage.tscn","layout_family.tscn","aquarium_panel.gd"]:
 				_paths.append(base+"home/"+part)
-			_paths.append(base+"interiors/home_decorator_camera.gd")
 	for file in ["room_art.gd","room_layout.tscn","room.gd","room.tscn"]:
 		var path: String = base+key+"/"+file
 		if ResourceLoader.exists(path): _paths.append(path)

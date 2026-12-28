@@ -31,6 +31,10 @@ func _run() -> void:
 	await scene_changed
 	var map := current_scene
 	if not expect(map.room._visiting() and map.room.pets.get_child_count()==0,"Guest room starts without personal pets"): return
+	map.room._home_menu()
+	if not expect(not map.room.is_modal_open() and map.room._editor==null,"Guest opened owner tools"): return
+	for path in map.room.EDITOR_PARTS:
+		if not expect(not ResourceLoader.has_cached(path),"Guest loaded owner tools: "+path): return
 	var chair := {"kind":"chair","id":"guest-chair","room":0,"x":-2,"z":-2,"rotation":0}
 	var snapshot := {"owner":false,"variant":"starter","decor":[chair],"petSpecies":["cat","cat","dog"]}
 	map.apply_home_scene(snapshot)
