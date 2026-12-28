@@ -1,0 +1,20 @@
+extends Node
+# Disposable Web QA autoload only. Report the actual Jump hit rectangle and
+# first rendered frame with positive vertical velocity after a real DOM tap.
+func _ready() -> void:
+	while not WillowbrookBrowserSession.admitted: await get_tree().process_frame
+	for i in 30: await get_tree().process_frame
+	var town:=get_tree().current_scene
+	var center: Vector2=town.jump_button.get_global_rect().get_center()/get_viewport().get_visible_rect().size
+	JavaScriptBridge.eval("window.jumpAt="+JSON.stringify([center.x,center.y]),true)
+	for i in 4:
+		var start:=Time.get_ticks_usec()
+		for j in 100: town._refresh_prompt()
+		print("PROFILE prompt us ",(Time.get_ticks_usec()-start)/100.0)
+		await get_tree().process_frame
+	var rising:=false
+	while is_instance_valid(town):
+		await RenderingServer.frame_post_draw
+		if town.player.velocity.y>0.1 and not rising:
+			JavaScriptBridge.eval("window.jumped=performance.now()",true)
+		rising=town.player.velocity.y>0.1
