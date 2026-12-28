@@ -14,6 +14,7 @@ var guest := false
 var variant := ""
 var pending := ""
 var deadline := 0
+var tank_ready := false
 
 
 func setup(rooms, session) -> void:

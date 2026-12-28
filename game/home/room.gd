@@ -26,6 +26,39 @@ var _edit_pointer := -1
 var _edit_mouse_button := MOUSE_BUTTON_LEFT
 
 
+# Draw public sample materials a frame at a time during the first swing.
+# The viewport belongs to this room, so cancellation releases it too.
+# No furniture, profile or guest data is used to prepare the shaders.
+func prepare_tank(door: Node) -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(16,16)
+	view.own_world_3d = true
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(view)
+	view.find_world_3d().environment = get_world_3d().environment
+	var camera := Camera3D.new()
+	camera.position = Vector3(0,1.3,5)
+	view.add_child(camera)
+	view.add_child(DirectionalLight3D.new())
+
+	await get_tree().process_frame
+	var sample := TANK_PANEL.TANK.new()
+	view.add_child(sample)
+	for part in sample.get_children(): part.hide()
+	await get_tree().process_frame
+	sample._school([0])
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await get_tree().process_frame
+	for part in sample.get_children():
+		if part is MeshInstance3D and part.material_override==sample.backdrop: part.show()
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await get_tree().process_frame
+	for part in sample.get_children(): part.show()
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	door.tank_ready = true
+	view.queue_free()
+
 
 func _new_room_art() -> ART:
 	return HOME_ART.new()

@@ -115,6 +115,8 @@ func _prepare(key: String) -> void:
 		"vet": _paths.append_array(VET_PARTS)
 		"bank": _paths.append_array(BANK_PARTS)
 		"home":
+			# Split the reef tank's script and model imports across door frames.
+			_paths.append_array([base+"scuba/aquarium.gd",base+"scuba/pockets.gd"])
 			for part in ["reef_tank.gd","layout_starter.tscn","layout_cottage.tscn","layout_family.tscn","workshop_dock.gd","aquarium_panel.gd"]:
 				_paths.append(base+"home/"+part)
 			_paths.append(base+"interiors/home_decorator_camera.gd")
@@ -161,6 +163,8 @@ func _step() -> void:
 	space.add_child(hud)
 	var tight: bool = town.camera_tight
 	if id!="home": room.setup(id,town,town.player,hud)
+	elif OS.has_feature("web") and not home.tank_ready:
+		room.prepare_tank(home)
 	town.camera_tight = tight
 	if "balance" in room and room.balance:
 		room.balance.hide()

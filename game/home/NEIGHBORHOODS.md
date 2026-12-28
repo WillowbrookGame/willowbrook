@@ -56,8 +56,39 @@ The first aquarium panel had a separate 421 ms gap. Shader queries overlapped
 that gap and the first furnished crossing. After hiding Town touch controls,
 a single owner recheck measured 1694 ms to pass, 216 ms peak opening gap
 (including 146 ms preparing reef_tank.gd) and 139 ms peak walking gap.
-Investigate these first-use stalls before expanding to Cedar Grove. The final
-browser launcher visibility change was checked separately on desktop.
+The browser launcher visibility change was checked separately on desktop.
+
+### H2 first-use follow-up
+
+On connected Web builds the first approved home door draws a stock fish,
+water and glass over several frames in a temporary 16 × 16 viewport.
+It uses no saved decor. Releasing the room also releases the sample.
+The independent aquarium preview shares the sky and fog shader options,
+with zero haze, and uses a smaller gradient. Its first layout runs after
+viewport creation. Live visitor updates take priority over the initial view.
+
+One short Lot 6 owner route per candidate on the same Lenovo, one foreground
+Chrome tab. Compare the largest sample gaps below in milliseconds. The two
+original H2 captures show the range before the change.
+
+| Capture | Door opening | Crossing | Aquarium | Editor | Swing to pass | Tap to pass |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| H2 circuit | 176 | 222 | 421 | 115 | 1460 | 1819 |
+| H2 owner recheck | 216 | 139 | 204 | 107 | 1694 | 2028 |
+| Shader preparation | 153 | 80 | 230 | 114 | 1608 | 1954 |
+| Staged panel | 173 | 68 | 121 | 140 | 1570 | 1950 |
+
+The close-up linked zero new WebGL programs, down from five. The first
+candidate still built the controls and viewport together. Splitting that
+work and batching theme updates brought both target gaps below 200 ms.
+The door's full wait remains within the two earlier readings. Watch the
+first home/room.gd load (116 ms of a 173 ms gap), editor and aquarium on
+the next combined route. These single runs are a prototype check only.
+
+Recheck a furnished family home first after a fresh launch. Open its tank,
+return to the editor, exit and verify the yard. Use the home aquarium
+regression script for editing, feeding and guest updates and the socket
+test for server persistence and permissions.
 
 ### H1 reference checks
 
