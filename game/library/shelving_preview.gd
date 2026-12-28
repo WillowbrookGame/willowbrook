@@ -144,11 +144,12 @@ func _hired() -> bool:
 	return room._memberships().has("library")
 
 func _near(at: Vector3, radius: float) -> bool:
-	return absf(player.position.y) < .75 and Vector2(player.position.x-at.x,player.position.z-at.z).length() < radius
+	var p := to_local(player.global_position)
+	return absf(p.y) < .75 and Vector2(p.x-at.x,p.z-at.z).length() < radius
 
 func _shelf_near() -> int:
 	for i in CASES.size():
-		if player.position.z > CASES[i].z+.50 and _near(CASES[i]+Vector3(0,0,1.72),1.50):
+		if to_local(player.global_position).z > CASES[i].z+.50 and _near(CASES[i]+Vector3(0,0,1.72),1.50):
 			return i
 	return -1
 
@@ -222,10 +223,10 @@ func _pick_up() -> void:
 	carried = cart_books[count]
 	carried_from = carried.global_transform
 	var book_center := carried.to_global(Vector3(0,.19,0))
-	var side := player.position-CART
+	var side := player.global_position-to_global(CART)
 	side.y = 0
 	if side.length_squared()<.001: side = Vector3.BACK
-	var face := book_center-player.position
+	var face := book_center-player.global_position
 	face.y = 0
 	var right := face.normalized().cross(Vector3.UP)
 	var stand := book_center+side.normalized()*.69-right*.24
@@ -246,14 +247,14 @@ func _place(shelf: int) -> void:
 		previous.queue_free()
 	_shelf_target = CASES[shelf]+Vector3(-.33+float(slot)*.33,SHELF_TOP,.115)
 	_shelf_entry = _shelf_target+Vector3(0,0,.40)
-	var stand := _shelf_target+Vector3(-.28,0,.84)
-	_begin_motion("shelve",stand,_shelf_entry+Vector3(0,.19,0))
+	var stand := to_global(_shelf_target+Vector3(-.28,0,.84))
+	_begin_motion("shelve",stand,to_global(_shelf_entry)+Vector3(0,.19,0))
 
 func _begin_motion(kind: String, stand: Vector3, face: Vector3) -> void:
 	animating = true
 	_motion = kind
 	_elapsed = 0.0
-	_stand = Vector3(stand.x,player.position.y,stand.z)
+	_stand = Vector3(stand.x,player.global_position.y,stand.z)
 	_face = face
 	_face_owned = true
 	host.set_zone_modal(true)
@@ -262,7 +263,7 @@ func _physics_process(delta: float) -> void:
 	if not animating: return
 	_elapsed += delta
 	if _elapsed < .32:
-		var toward := _stand-player.position
+		var toward := _stand-player.global_position
 		toward.y = 0.0
 		player.move_and_collide(toward.limit_length(delta*4.0))
 	if _motion == "pickup" and _elapsed >= PICKUP_TIME:
@@ -330,7 +331,7 @@ func _process(delta: float) -> void:
 			_reach(avatar,carry_point.lerp(snag,smoothstep(.03,.30,_elapsed)),1.0)
 			return
 		var lift := smoothstep(.30,PICKUP_TIME,_elapsed)
-		hold_basis = carried_from.basis.slerp(carry_basis,lift)
+		hold_basis = carried_from.basis.orthonormalized().slerp(carry_basis,lift)
 		hand_point = snag.lerp(carry_point,lift)+Vector3.UP*sin(lift*PI)*.11
 		var wrist := _reach(avatar,hand_point,1.0)
 		book_point = snag.lerp(wrist,smoothstep(.30,.47,_elapsed))-hold_basis*BOOK_GRIP
@@ -338,13 +339,13 @@ func _process(delta: float) -> void:
 		var standing := Basis(Vector3.UP,PI/2)
 		var reach := smoothstep(.20,.60,_elapsed)
 		hold_basis = carry_basis.slerp(standing,reach)
-		hand_point = carry_point.lerp(_shelf_entry+standing*BOOK_GRIP,reach)
+		hand_point = carry_point.lerp(to_global(_shelf_entry)+standing*BOOK_GRIP,reach)
 		var wrist := _reach(avatar,hand_point,1.0-smoothstep(.62,SHELF_TIME,_elapsed))
 		if _elapsed < .58:
-			book_point = (wrist-hold_basis*BOOK_GRIP).lerp(_shelf_entry,smoothstep(.46,.58,_elapsed))
+			book_point = (wrist-hold_basis*BOOK_GRIP).lerp(to_global(_shelf_entry),smoothstep(.46,.58,_elapsed))
 		else:
 			hold_basis = standing
-			book_point = _shelf_entry.lerp(_shelf_target,smoothstep(.58,SHELF_TIME,_elapsed))
+			book_point = to_global(_shelf_entry).lerp(to_global(_shelf_target),smoothstep(.58,SHELF_TIME,_elapsed))
 	else:
 		book_point = _reach(avatar,carry_point,1.0)-hold_basis*BOOK_GRIP
 	carried.global_transform = Transform3D(hold_basis,book_point)

@@ -1989,6 +1989,7 @@ func job_offer(include_hire := true) -> Dictionary:
 	if not admitted or not is_instance_valid(_player) or not _player.is_on_floor():
 		return {}
 	var p := _player.global_position
+	if zone == "library" and is_instance_valid(_trail): p = _trail.to_local(p)
 	var best: Dictionary = {}
 	var closest := INF
 	for row: Dictionary in job_markers():

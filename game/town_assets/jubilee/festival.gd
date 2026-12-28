@@ -150,6 +150,8 @@ func _landscape(scenery: Node3D) -> void:
 		_bed(side*24, 43.2, 0)
 	for pos in [Vector2(-11, -45), Vector2(-27, -44), Vector2(-24, -28.6),
 			Vector2(-9.1, 43.2), Vector2(-.9, 43.2), Vector2(33, 47), Vector2(60, -45)]:
+		if pos == Vector2(-24,-28.6) and scenery.get_parent().has_meta("walk_library"):
+			pos.x = -26
 		_bed(pos.x, pos.y, 0)
 
 

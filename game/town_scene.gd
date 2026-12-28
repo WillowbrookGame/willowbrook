@@ -44,6 +44,7 @@ var lite_graphics := false
 var skydive: Node3D
 var _flight_queued := false
 
+var library_link
 var air_link
 var ferry_link
 
@@ -69,6 +70,9 @@ func _ready() -> void:
 		if get_tree().has_meta("island_ferry_return"):
 			get_tree().remove_meta("island_ferry_return")
 			ferry_link.return_from_shop()
+	if $TownLayout.has_meta("walk_library"):
+		library_link = load("res://game/library/entrance.gd").new()
+		library_link.setup(self,$TownLayout/TownScenery/ShopsAndLots/WillowLibrary)
 	var stream_air := "--airfield-stream" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var search: String = JavaScriptBridge.get_interface("window").location.search
@@ -863,7 +867,18 @@ func restore_walking_camera(yaw: float) -> void:
 func _town_room_at() -> Dictionary:
 	if player.global_position.y > 2.0 or flight_deck.on_roof(player.global_position):
 		return {}
-	return super._town_room_at()
+	var target := super._town_room_at()
+	if library_link and not library_link.failed and target.get("id") == "library":
+		if not library_link.can_open(): return {}
+		target.prompt = "Open Library"
+	return target
+
+
+func _enter_room(target: Dictionary) -> void:
+	if library_link and not library_link.failed and target.id == "library":
+		library_link.open()
+	else:
+		super._enter_room(target)
 
 func _normal_interaction_text() -> String:
 	if _at_field():

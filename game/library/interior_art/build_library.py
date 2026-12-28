@@ -1,6 +1,7 @@
 """Generate Library interior artwork with Blender: blender -b -P build_library.py."""
 from pathlib import Path
-import bpy, math, random
+import bpy, math, random, sys
+walk = "--walk-in" in sys.argv
 from mathutils import Vector
 
 bpy.ops.object.select_all(action='SELECT')
@@ -85,18 +86,19 @@ for x in [-1.41,1.41]:
 box(0,3.11,7.00,2.95,.18,.20,dark)
 box(0,3.23,6.88,2.97,.11,.10,light)
 box(0,.016,6.86,2.73,.027,.27,oak)
-# Closed divided-light oak doors. Interaction still leads to Town from the room.
-for side in (-1,1):
-    x = .685 * side
-    box(x,1.48,7.028,1.32,2.93,.09,oak)
-    box(x,.64,6.968,1.12,1.03,.04,dark)
-    box(x,.64,6.941,.98,.88,.025,teal)
-    box(x,2.08,6.959,1.10,1.42,.05,'a0b9a9')
-    box(x,2.08,6.919,.046,1.42,.04,oak)
-    box(x,2.08,6.917,1.10,.046,.04,oak)
-    box(x-side*.49,1.40,6.905,.09,.29,.04,brass)
-    box(x-side*.49,1.45,6.860,.19,.052,.06,brass)
-box(0,3.025,6.978,2.70,.14,.075,light)
+if not walk:
+    # Closed divided-light oak doors. Interaction still leads to Town from the room.
+    for side in (-1,1):
+        x = .685 * side
+        box(x,1.48,7.028,1.32,2.93,.09,oak)
+        box(x,.64,6.968,1.12,1.03,.04,dark)
+        box(x,.64,6.941,.98,.88,.025,teal)
+        box(x,2.08,6.959,1.10,1.42,.05,'a0b9a9')
+        box(x,2.08,6.919,.046,1.42,.04,oak)
+        box(x,2.08,6.917,1.10,.046,.04,oak)
+        box(x-side*.49,1.40,6.905,.09,.29,.04,brass)
+        box(x-side*.49,1.45,6.860,.19,.052,.06,brass)
+    box(0,3.025,6.978,2.70,.14,.075,light)
 # Single-sided ceiling: visible from below, culled if an orbit camera gets above it.
 ceiling=bpy.data.meshes.new("Plaster underside")
 ceiling.from_pydata([(-9.0,-7.02,4.00),(-9.0,7.02,4.00),(9.0,7.02,4.00),(9.0,-7.02,4.00)],[],[(0,1,2,3)])
@@ -202,5 +204,5 @@ m.node_tree.links.new(attr.outputs['Color'],nodes.get('Principled BSDF').inputs[
 mesh.materials.append(m)
 mesh.calc_loop_triangles()
 print(f'LIBRARY_ART {len(mesh.loop_triangles)} triangles, 1 material')
-bpy.ops.export_scene.gltf(filepath=str(Path(__file__).with_name('library-interior.glb')),
+bpy.ops.export_scene.gltf(filepath=str(Path(__file__).with_name('walk-in-woodwork.glb' if walk else 'library-interior.glb')),
                          export_format='GLB', export_vertex_color='ACTIVE')

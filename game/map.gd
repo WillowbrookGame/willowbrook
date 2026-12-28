@@ -583,7 +583,7 @@ func _physics_process(delta: float) -> void:
 			room.tick(delta)
 		var online := get_node_or_null("/root/WillowbrookBrowserSession")
 		if profile != null and room.has_method("feedback") and not (OS.has_feature("web") and online != null and online.has_method("job_offer")):
-			var outcome: Dictionary = profile.advance(room_id,player.global_position)
+			var outcome: Dictionary = profile.advance(room_id,room.to_local(player.global_position))
 			if not str(outcome.get("text","")).is_empty():
 				room.feedback(str(outcome.text))
 	if _shared_ride and _town_ride_session()==null:
@@ -600,7 +600,7 @@ func _physics_process(delta: float) -> void:
 			vehicles.tick_drive(delta)
 		if is_instance_valid(outdoor_pets):
 			var mounted: bool = vehicles != null and (vehicles.is_driving() or vehicles.vehicle_sitting())
-			outdoor_pets.visible = not indoor and not mounted and not _zone_owns_interaction() and ferry_crossing.landing == null
+			outdoor_pets.visible = (not indoor or room_id == "library") and not mounted and not _zone_owns_interaction() and ferry_crossing.landing == null
 		if ferry_crossing.landing != null:
 			if ferry_crossing.tick(delta,arena_avatar,arena_animation,camera,get_node("WorldHUD"),"Town" if beach else "the Island"):
 				_finish_ferry()
@@ -848,6 +848,7 @@ func _normal_interaction_text() -> String:
 				return delivery_hint
 		var target := _town_room_at()
 		if not target.is_empty():
+			if target.has("prompt"): return target.prompt
 			return "Visit home" if target.get("guest",false) else "Enter %s" % str(ROOM_NAMES.get(target.id,target.id))
 		if vehicles != null:
 			var vehicle_prompt := str(vehicles.interaction_prompt())

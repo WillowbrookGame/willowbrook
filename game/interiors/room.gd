@@ -48,10 +48,7 @@ func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, roo
 	host = room_host
 	player = body_player
 	hud = room_hud
-	art = _new_room_art()
-	art.name = "RoomArt"
-	add_child(art)
-	art.build(id,_snapshot())
+	if not art: build_room_art(id,_snapshot())
 	_create_hud()
 	var account := _account()
 	if _visiting():
@@ -75,6 +72,13 @@ func setup(room_id: String, room_host: Node3D, body_player: CharacterBody3D, roo
 
 func _room_title(key: String) -> String:
 	return TITLE.get(key, "")
+
+# Connected rooms can build the physical layout one frame before the UI.
+func build_room_art(key: String, snapshot: Dictionary) -> void:
+	art = _new_room_art()
+	art.name = "RoomArt"
+	add_child(art)
+	art.build(key,snapshot)
 
 func _new_room_art() -> ART:
 	return ART.new()
@@ -232,7 +236,7 @@ func interaction_prompt() -> String:
 		var offer: Dictionary = account.job_offer(false)
 		if not offer.is_empty(): return String(offer.label)
 	elif service != null and service.has_method("prompt"):
-		var task: String = service.prompt(id,player.position)
+		var task: String = service.prompt(id,to_local(player.global_position))
 		if not task.is_empty(): return task
 	var candidate := _near_seat()
 	if not candidate.is_empty(): return "Lie down" if candidate.get("pose") == "lie" else "Sit down"
@@ -263,7 +267,7 @@ func interact() -> bool:
 				return true
 			var service := _service()
 			if service == null or not service.has_method("perform"): return false
-			_show_result(service.perform(id,player.position))
+			_show_result(service.perform(id,to_local(player.global_position)))
 	return true
 
 func _process(delta: float) -> void:
@@ -306,7 +310,7 @@ func _process(delta: float) -> void:
 			var best := 5.5
 			for row: Dictionary in (account.job_markers() if account != null else service.available_markers(id)):
 				if not row.has("position"): continue
-				var distance := player.position.distance_to(row.position)
+				var distance := to_local(player.global_position).distance_to(row.position)
 				if distance<best:
 					best=distance
 					suggested=row
@@ -371,7 +375,7 @@ func _hire_button(job: String) -> void:
 		if service == null or not service.has_method("hire"):
 			feedback("Visit the job board to get hired.")
 			return
-		_show_result(service.hire(job,id,player.position))
+		_show_result(service.hire(job,id,to_local(player.global_position)))
 		_refresh_hire_menu()
 	)
 	button.disabled = not _pending_hire.is_empty()

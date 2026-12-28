@@ -49,7 +49,7 @@ func build(world: Node3D) -> void:
 		var a := TAU*i/32.0
 		_scatter(CLOUD, Vector3(291*cos(a),_rng.randf_range(27,68),291*sin(a)),_rng.randf_range(2,5))
 		if i % 3 == 0:
-			_scatter(SAIL,Vector3(202*cos(a),-3,202*sin(a)),1.9,a)
+			_boat(Vector3(202*cos(a),-3,202*sin(a)),1.9,a)
 		if i % 4 == 0:
 			var point := Vector3(260*cos(a),0,260*sin(a))
 			_scatter(ISLE,point,1,0,Vector3(32,1,26))
@@ -57,7 +57,7 @@ func build(world: Node3D) -> void:
 			_grove(point, i%3, 6)
 	for i in range(10):
 		var point := Vector3(124,0,0).rotated(Vector3.UP,TAU*i/10.0+.14)
-		_scatter(SAIL,point+Vector3(14,-3,7),1.3,i)
+		_boat(point+Vector3(14,-3,7),1.3,i)
 		if i in [0, 3, 5, 7, 9]:
 			_scatter(BALLOON,point+Vector3(0,48+i,0),1.4)
 		_scatter(CLOUD,point+Vector3(-29,50+(i%3)*7,-9),1.65)
@@ -115,6 +115,16 @@ func build(world: Node3D) -> void:
 		add_child(batch)
 		source.free()
 	_placements.clear()
+
+
+# Airfield is now north of Town. The old ocean rings overlap the Green
+# while the field is resident, leaving sails above the ground at y = 0.
+func _boat(point: Vector3, size: float, yaw: float) -> void:
+	if field.get("host_town"):
+		var at := to_global(point)
+		var bounds := preload("res://game/town_routes.gd").WORLD_BOUNDS + Vector2(6,6)
+		if absf(at.x) < bounds.x and absf(at.z) < bounds.y: return
+	_scatter(SAIL,point,size,yaw)
 
 
 func _scatter(scene: PackedScene, point: Vector3, size: float, yaw := 0.0, stretch := Vector3.ONE) -> void:

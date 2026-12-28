@@ -1,13 +1,14 @@
 extends "res://game/interiors/room_art.gd"
 
 const READING_CHAIR_HEIGHT := 1.30
-const INTERIOR := preload("res://game/library/interior_art/library-interior.glb")
+var walk_in: PackedScene
 const PLANT_POT := preload("res://game/nursery/art/terracotta-pot.glb")
 const PLANT_FLOWERS := preload("res://game/nursery/art/red-flower.glb")
 
 # The saved scene still owns every collision, furniture anchor and actor.
 func build(_id: String, _profile: Dictionary) -> void:
-	var interior := INTERIOR.instantiate() as Node3D
+	var model: PackedScene = walk_in if walk_in else load("res://game/library/interior_art/library-interior.glb")
+	var interior := model.instantiate() as Node3D
 	interior.name = "LibraryInteriorWoodwork"
 	var palette := StandardMaterial3D.new()
 	palette.vertex_color_use_as_albedo = true
@@ -20,7 +21,7 @@ func build(_id: String, _profile: Dictionary) -> void:
 	$RightReadingRug.hide()
 	$ExitMat.hide()
 	$TownExitSign.hide()
-	_build_closed_door_collision()
+	if not walk_in: _build_closed_door_collision()
 	_replace_reading_plant($LeftReadingPlant, -.35)
 	_replace_reading_plant($RightReadingPlant, 1.20)
 	var joints := StandardMaterial3D.new()
