@@ -921,6 +921,8 @@ func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
 
 
 func _walking_arm(arm: Vector3) -> Vector3:
+	if _at_island_pier() and ferry_link.coast.dive_shop.swing>.82:
+		return ferry_link.coast.dive_shop.guide_camera(arm)
 	if library_link and library_link.swing>.82:
 		return library_link.guide_camera(arm)
 	return arm

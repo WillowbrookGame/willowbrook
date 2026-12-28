@@ -21,6 +21,13 @@ var _paint := {}
 var _cube := BoxMesh.new()
 
 
+# Physical entrances share the same shoulder path and normal camera sweep.
+static func guide_camera(arm: Vector3, shoulder: float, local_z: float, outward: bool) -> Vector3:
+	var depth := local_z if outward else -local_z
+	var amount := smoothstep(-.5,1.8,depth)*(1.-smoothstep(2.6,5.,depth))
+	return arm.lerp(Vector3(shoulder*.2,.2,2.4),amount)
+
+
 static func latch_amount(done: int, total: int) -> float:
 	return LATCH_LIMIT * (done+1) / (total+1)
 
