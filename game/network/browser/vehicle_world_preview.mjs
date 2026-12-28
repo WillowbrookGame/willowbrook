@@ -1,4 +1,4 @@
-import {connected,acrossLane,worldPoint,otherSide} from './cedar_lane.mjs';
+import {connected,acrossLane,worldPoint,otherSide,streetZ,addressZ} from './cedar_lane.mjs';
 import {carLot} from './standalone-runtime/public/car-economy.js';
 
 import {readFileSync} from 'node:fs';
@@ -130,17 +130,20 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
  }
  const fresh=(p,now)=>vehicleZone(p)&&p.grounded&&Math.abs(p.y)<1&&now-p.updated<=2500;
  const get=p=>p.vehicleSeat?cars.get(p.vehicleSeat.car):null;
- function position(c,seat){
+ function position(c,seat,lane){
   const side=c.kind==='car'?(seat==='driver'?-.50:.50):0;
   const y=c.kind==='car'?0.48:0.22;
-  return {x:c.x+Math.cos(c.yaw)*side,z:c.z-Math.sin(c.yaw)*side,y,yaw:c.yaw,moving:Math.abs(c.speed)>OVER};
+  const x=c.x+Math.cos(c.yaw)*side,dz=-Math.sin(c.yaw)*side;
+  const z=lane?addressZ(c,x,streetZ(c,c.x,c.z)+dz):c.z+dz;
+  return {x,z,y,yaw:c.yaw,moving:Math.abs(c.speed)>OVER};
  }
- function broadcastPose(p,c){Object.assign(p,position(c,p.vehicleSeat.seat),{grounded:false});}
+ function broadcastPose(p,c){Object.assign(p,position(c,p.vehicleSeat.seat,connected(p)),{grounded:false});}
  function safeExit(p,c,side){
   const radius=c.kind==='scooter'?1.15:2.3;
   const cos=Math.cos(c.yaw),sin=Math.sin(c.yaw);
   for(const [a,b] of [[radius*side,0],[-radius*side,0],[radius*side,1.5],[-radius*side,1.5],[0,-2.3],[0,2.3]]){
-   const x=c.x+cos*a+sin*b,z=c.z-sin*a+cos*b;
+   const x=c.x+cos*a+sin*b,dz=-sin*a+cos*b;
+   const z=connected(p)?addressZ(c,x,streetZ(c,c.x,c.z)+dz):c.z+dz;
    if(ground(c,x,z)&&open(x,z,c,2.1,c)&&!online().some(q=>q!==p&&sameArea(q,c)&&!q.vehicleSeat&&distance(q,{x,z})<.8))return {x,z};
   }
   return null;
@@ -250,7 +253,10 @@ export function createVehicleWorld(store,online,playing=()=>false,legacyValid=()
     const steer=1.8+((c.kind==='scooter'?1.05:.85)-1.8)*curve;
     const turned=wrap(c.yaw-impulse.steer*steer*step*(c.speed<-.01?-1:1));
     if(clear(c,c.x,c.z,turned))c.yaw=turned;
-    const x=c.x-Math.sin(c.yaw)*c.speed*step,z=c.z-Math.cos(c.yaw)*c.speed*step;
+    const x=c.x-Math.sin(c.yaw)*c.speed*step,dz=-Math.cos(c.yaw)*c.speed*step;
+    // Integrate in metres in the driver's view, then apply the existing
+    // road, driveway and parking rules at the original block address.
+    const z=through?addressZ(c,x,streetZ(c,c.x,c.z)+dz):c.z+dz;
     const gap=.58*(c.kind==='car'?3.7:1.2);
     const next=through?otherSide(c,x,z,maple):null;
     if(!next&&through&&validBlock(1)&&c.zone==='neighborhood'&&

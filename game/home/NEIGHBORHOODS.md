@@ -9,7 +9,7 @@ migration, player-cap change or extra claimable lots are enabled on the normal s
 Start the same local preview as H3 and use `/?home-door=1&cedar=1&maple=1`.
 Follow the west road around Cedar Grove's green. When all fourteen earlier
 homes are occupied, the next successful Bank claim opens Maple Hollow.
-The owner of plot 14 has Lot 1 beside the duck pond. Slots 15–21 display
+Plot 14 is Lot 1 by the far turnaround, past the pond. Slots 15–21 display
 seven front-yard signs until claimed. Logging in or walking to the bend
 does not create any lots. Use the neighborhood-aware server store even
 when disabling the route. Omit `maple=1` to keep the H3 map and picker.
@@ -23,11 +23,49 @@ Passengers and driver must all acknowledge readiness. Home permissions,
 vehicle parking, yards and mailboxes keep the original server address.
 Later blocks still use the picker. The two blocks can both be resident.
 
+### Winding streets before H5
+
+From the Library, pass under Cedar's arch and follow the southward sweep
+around the hopscotch green. Go around the island at the end and continue
+under the Maple Hollow sign. The road curves north around the duck pond.
+Each green has a second footpath and a marked crossing. The main street
+is the driving route. Both streets keep their original eight addresses.
+
+The connected view bends up to 11.4 m. The gates, junction and turnarounds
+keep their coordinates. The inside verge widens between 6 and 11 m off
+the street center. The projection is reversible. Keep the survey in these
+three files in sync when changing it.
+
+- The Blender generator bends Town paving, sidewalks and driveway aprons.
+- In `home/neighborhood/cedar_grove.gd`, the game places houses, mailboxes
+  and parking markers. It sends walking positions back through `address_z`.
+- In `network/browser/cedar_lane.mjs`, `worldPoint` positions people and cars
+  for connected viewers. Vehicle steering uses world metres and converts
+  back to block coordinates before checking the permitted lanes and parking.
+
+Run the matching local server and Web pack together. Stored lots, standalone
+blocks and the fallback picker use the existing coordinates. Run
+`node game/network/browser/test_cedar_lane.mjs` from the project root to
+check gates, inverse mapping and steering with a passenger in both directions.
+
 Run H3's checks below, including `test_neighborhood_preview.mjs` for
 simultaneous claims, owner reconnect and the late observer. Rebuild the
-alternate bend, road, trees and pond with Blender in `town_assets/town-road-art`
-using `blender --background --python build_town_road_art.py -- --maple`.
-The default generator and `--cedar` remain separate.
+two roads, trees and pond in `town_assets/town-road-art` after any change
+to the shared survey or neighborhood driveway model. Leave off the flags
+only for the Town grid.
+
+~~~sh
+blender --background --python build_town_road_art.py -- --cedar
+blender --background --python build_town_road_art.py -- --maple
+~~~
+
+One short Lenovo TB361FU pass on the winding layout measured 52.3 FPS
+walking west through Cedar, 57.9 driving into Maple with a passenger and
+37.1 walking back toward Cedar. No movement frame exceeded 50 ms. The
+first guest opening at Cedar Lot 3 took 1.43 s with two intervals above
+100 ms, peaking at 109.7 ms. The route and camera differ from the earlier
+straight street checks. All 16 doors, 16 mailboxes and 16 driveway markers
+matched their projected server positions to within 1 mm.
 
 ### Before adding more streets
 

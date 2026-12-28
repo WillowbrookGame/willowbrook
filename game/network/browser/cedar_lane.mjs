@@ -4,8 +4,27 @@ export const westEdge=-79.2;
 export const inGrove=p=>p.zone==='neighborhood'&&p.housingBlock===0;
 const inMaple=p=>p.zone==='neighborhood'&&p.housingBlock===1;
 export const connected=p=>p.cedarLane===true&&(p.zone==='town'||inGrove(p)||(p.mapleLane===true&&inMaple(p)));
+// Match the connected street survey in cedar_grove.gd and its Blender bake.
+// Only the verge opposite the houses on the outer arc expands. Saved street
+// coordinates stay rectangular, including every driveway and both junctions.
+function sweep(x){
+ const t=Math.max(0,1-Math.abs(x-4.8)/31.8);
+ return 11.4*t*t*(3-2*t);
+}
+export function streetZ(area,x,z){
+ if(!inGrove(area)&&!inMaple(area))return z;
+ const side=inMaple(area)?-1:1;
+ return z+side*sweep(x)*(1-.16*Math.max(0,Math.min(5,-side*z-6)));
+}
+export function addressZ(area,x,z){
+ if(!inGrove(area)&&!inMaple(area))return z;
+ const side=inMaple(area)?-1:1,arc=sweep(x),at=side*z;
+ if(at>=arc-6)return z-side*arc;
+ if(at<=.2*arc-11)return z-side*.2*arc;
+ return side*((at-arc+6)/(1+.16*arc)-6);
+}
 export const worldPoint=(area,row)=>inGrove(area)||inMaple(area)
- ?{...row,x:row.x-(inMaple(area)?202:120),z:row.z-12}:row;
+ ?{...row,x:row.x-(inMaple(area)?202:120),z:streetZ(area,row.x,row.z)-12}:row;
 export function otherSide(area,x,z,maple=false){
  if(maple&&Math.abs(z)<=3.6){
   if(inGrove(area)&&x< -41.2)return {zone:'neighborhood',housingBlock:1,x:x+82,z};

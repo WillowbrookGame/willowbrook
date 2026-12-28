@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {acrossLane,cedarLots,worldPoint} from './cedar_lane.mjs';
+import {acrossLane,cedarLots,worldPoint,streetZ,addressZ} from './cedar_lane.mjs';
 import {createVehicleWorld} from './vehicle_world_preview.mjs';
 
 const profiles={driver:{id:1,username:'driver',ownedCar:{tier:0,x:-72,z:-12,yaw:-Math.PI/2}},
@@ -77,3 +77,41 @@ assert.equal(body.housingBlock,0);
 assert.equal(driver.vehicleSeat.seat,'driver');
 assert.equal(passenger.vehicleSeat.seat,'passenger');
 console.log('PASS Maple bend in both directions, passenger readiness, private isolation and seat continuity');
+
+// Keep the original lot and vehicle frames even at the deepest part of a bend.
+for(const area of [grove,maple]){
+ const side=area.housingBlock===0?1:-1;
+ assert.equal(streetZ(area,4.8,0),11.4*side);
+ for(const x of [-41.2,-34,-27,37,40.8])assert.equal(streetZ(area,x,0),0);
+ for(let x=-42;x<42;x+=.5){
+  let last=-Infinity;
+  for(const z of [-28,-16,-12.42,-11,-10.6,-8.6,-6,-3,0,3,6,8.6,10.6,11,12.42,16,28]){
+   const projected=streetZ(area,x,z);
+   assert(projected>last);
+   assert(Math.abs(addressZ(area,x,projected)-z)<1e-8);
+   last=projected;
+  }
+ }
+ for(const direction of [-1,1]){
+  const start=direction===1?-25:34;
+  Object.assign(body,{housingBlock:area.housingBlock,x:start,z:0,speed:0,yaw:-direction*Math.PI/2});
+  for(const p of [driver,passenger])p.housingBlock=body.housingBlock;
+  for(let step=0;step<280&&direction*(body.x-start)<58;step++){
+   const before=worldPoint(body,body);
+   const dx=direction*4.3;
+   const want=Math.atan2(-dx,before.z+12-streetZ(area,body.x+dx,0));
+   const steer=Math.max(-1,Math.min(1,(body.yaw-want)*3.8));
+   world.input(driver,{throttle:Math.max(-1,Math.min(1,(6.8-body.speed)*.7)),steer},now+=50);
+   world.tick(now,.05);
+   const after=worldPoint(body,body);
+   assert(Math.hypot(after.x-before.x,after.z-before.z)<.51);
+   assert(Math.abs(body.z)<2);
+   for(const p of [driver,passenger]){
+    const seat=worldPoint(p,p);
+    assert(Math.abs(Math.hypot(seat.x-after.x,seat.z-after.z)-.5)<1e-6);
+   }
+  }
+  assert(direction*(body.x-start)>=58);
+ }
+}
+console.log('PASS winding lanes, unchanged anchors, round trips and steering with both seats in both directions');
