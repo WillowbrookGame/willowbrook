@@ -42,6 +42,8 @@ var _window: SubViewport
 var _glass: StandardMaterial3D
 var _crossed := false
 var _latch_seconds := 0.
+var camera_across := false
+var _entry_arm: Vector3
 
 
 func setup(host: Node3D) -> void:
@@ -185,8 +187,11 @@ func _process(_delta: float) -> void:
 		_step()
 		return
 	if swing == 0.: return
-	var src := _source()
-	var dst: DOOR = frames[id] if inside else inner
+	# The player can cross before the shoulder camera. Project the live
+	# doorway from the side the camera still occupies.
+	var viewing_inside := inside != camera_across
+	var src: DOOR = inner if viewing_inside else frames[id]
+	var dst: DOOR = frames[id] if viewing_inside else inner
 	dst.screen.hide()
 	dst.hinge.hide()
 	src.hinge.show()
@@ -210,7 +215,36 @@ func near_exit() -> bool:
 
 
 func tight_view() -> bool:
-	return swing>0. and _offset().length()<1.65
+	return id!="cafe" and swing>0. and _offset().length()<1.65
+
+
+# Follow through the open Cafe frame instead of snapping to the avatar's
+# eyes on interaction. Only walking advances the camera through the door.
+func follow_through_door() -> bool:
+	var here := _source()
+	var peer: DOOR = frames[id] if inside else inner
+	var p := _offset()
+	var yaw := Basis(Vector3.UP,town.look_yaw)
+	var boom := yaw * Basis(Vector3.RIGHT,clampf(town.look_pitch,-.48,.14))
+	var amount := smoothstep(.27,2.4,p.z)
+	var arm := _entry_arm.lerp(Vector3(town.look_shoulder*.2,.2,2.4),amount)
+	var eye := p + Vector3.UP*1.48 + here.global_basis.inverse() * (boom * arm)
+	if town.first_person or eye.z>=0. or absf(p.x)>1.18 or p.length()>3.:
+		camera_across = false
+		if _stream: _stream.set_process(not inside)
+		return false
+	# Keep the lens between the jambs as it clears the frame.
+	var guide := 1.-smoothstep(.15,1.85,-eye.z)
+	eye.x = lerpf(eye.x,clampf(eye.x,-.65,.65),guide)
+	eye.y = lerpf(eye.y,clampf(eye.y,.4,2.34),guide)
+	var turn := Basis(Vector3.UP,peer.rotation.y+PI-here.rotation.y)
+	var view := turn * yaw * Basis(Vector3.RIGHT,town.look_pitch)
+	var pos := peer.to_global(Vector3(-eye.x,eye.y,maxf(.09,-eye.z)))
+	town.camera.global_transform = Transform3D(view,pos)
+	town.camera_arm = arm
+	town.camera_distance = arm.length()
+	town.arena_avatar.show()
+	return true
 
 
 func prompt(key: String) -> String:
@@ -264,7 +298,7 @@ func _physics_process(delta: float) -> void:
 		_cross(p)
 		_crossed = true
 		if id=="city_hall" and not inside: opening = false
-	elif _crossed and (p.z>1.94 or absf(p.x)>1.18):
+	elif _crossed and not camera_across and (p.z>1.94 or absf(p.x)>1.18):
 		opening = false
 	# Loading counts toward the opening time. Keep a short, visible
 	# swing even after a slow load. Exiting and closing stay quick.
@@ -304,7 +338,10 @@ func _cross(p: Vector3) -> void:
 	if id=="museum":
 		if inside: room.sound.brook.play()
 		else: room.sound.brook.stop()
-	if _stream: _stream.set_process(not inside)
+	if id=="cafe":
+		camera_across = not camera_across and not town.first_person and town.camera_distance>=1.58
+		_entry_arm = town.camera_arm.normalized()*town.camera_distance
+	if _stream: _stream.set_process(not inside and not camera_across)
 	walker.reparent(space if inside else _outside_parent,false)
 	walker.global_position = dest.to_global(Vector3(-p.x,maxf(p.y,.045),.27))
 	walker.velocity = walker.velocity.rotated(Vector3.UP,turn)

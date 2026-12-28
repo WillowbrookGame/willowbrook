@@ -918,6 +918,17 @@ func _enter_room_confirmed(target: Dictionary) -> void:
 		super._enter_room_confirmed(target)
 
 
+func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
+	if interiors and interiors.camera_across:
+		if interiors.follow_through_door(): return
+		# The lens has changed coordinate spaces. Never interpolate
+		# between the Town and the distant room.
+		super._update_walking_camera(delta,true)
+		camera.reset_physics_interpolation()
+		return
+	super._update_walking_camera(delta,check_collision)
+
+
 func _tight_door() -> bool:
 	return interiors != null and interiors.tight_view()
 

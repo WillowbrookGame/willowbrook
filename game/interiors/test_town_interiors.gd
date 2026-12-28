@@ -47,12 +47,28 @@ func _run() -> void:
 			walker.touch_motion = Vector2.UP
 			for i in 12: await physics_frame
 			_check(link.inside,"Step through")
+			_check(link.camera_across and frame.screen.visible,"Follow through live Cafe door")
 			walker.touch_motion = Vector2.DOWN
 			for i in 32: await physics_frame
 			walker.touch_motion = Vector2.ZERO
 			for i in 24: await physics_frame
-			_check(not link.inside and link.swing==0.,"Reverse through the open door")
+			_check(not link.inside and link.swing==0. and not link.camera_across,"Reverse through the open door")
+			# A manually selected first-person camera stays with the player.
+			town.first_person = true
 			walker.global_position = frame.to_global(Vector3(0,.06,1.45))
+			for i in 5: await physics_frame
+			town._interact()
+			for i in 60: await physics_frame
+			walker.touch_motion = Vector2.UP
+			for i in 12: await physics_frame
+			_check(link.inside and not link.camera_across and not town.arena_avatar.visible and town.camera_distance==0.,"Keep first person through Cafe")
+			walker.touch_motion = Vector2.DOWN
+			for i in 32: await physics_frame
+			walker.touch_motion = Vector2.ZERO
+			for i in 24: await physics_frame
+			town.first_person = false
+			walker.global_position = frame.to_global(Vector3(0,.06,1.45))
+			town.restore_walking_camera(frame.rotation.y)
 			for i in 5: await physics_frame
 		_check(link.id==key and link.inner!=null and not link.hud.visible,"Prepare "+key)
 		if failures: break
@@ -62,14 +78,19 @@ func _run() -> void:
 				town.restore_walking_camera(PI)
 				for i in 5: await physics_frame
 			_check(town._interaction_text().begins_with("Open"),"Prompt at "+key)
+			var before: Vector3 = camera.global_position
 			town._interact()
 			for i in (90 if key=="cafe" and enter else 30): await physics_frame
 			_check(link.swing==1. and link._source().screen.visible,"Open view at "+key)
+			if key=="cafe":
+				_check(camera.global_position.distance_to(before)<.08 and town.arena_avatar.visible,"Hold Cafe view while opening")
 			walker.touch_motion = Vector2.UP
 			for i in 32: await physics_frame
 			walker.touch_motion = Vector2.ZERO
 			for i in 26: await physics_frame
 			_check(town.current_zone_id()==(key if enter else "town"),"Zone at "+key)
+			if key=="cafe":
+				_check(not link.camera_across and town.arena_avatar.visible and camera.global_position.distance_to(walker.global_position)<6.,"Camera followed into "+town.current_zone_id())
 			_check(link.inside==enter and link.hud.visible==enter,"Room UI at "+key)
 			_check(walker.get_parent()==(link.space if enter else outside),"Room coordinates at "+key)
 			_check(walker==town.player and camera==town.camera and walker.is_on_floor(),"Continuity at "+key)
