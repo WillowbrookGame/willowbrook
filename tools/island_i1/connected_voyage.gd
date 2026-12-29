@@ -354,7 +354,7 @@ func _visitor_pose(row: Dictionary) -> Variant:
 		angle = paddle_yaw if row.id==state.player else row.rest.yaw
 		# The crawl rotates the torso forward, lowering the head by .46 m.
 		# Follow the clip blend, including for spectators.
-		var stroke: bool = row.rest.get("moving",false) and state.tick-row.rest.tick<8
+		var stroke := _visitor_moving(row)
 		var level := -.57 if stroke else -1.03
 		if figures.has(row.id):
 			var actor: Node3D = figures[row.id]
@@ -362,6 +362,18 @@ func _visitor_pose(row: Dictionary) -> Variant:
 			actor.set_meta("waterline",level)
 		p.y = level+.04*sin(state.tick*.06)
 	return Transform3D(Basis(Vector3.UP,angle),stops.reef.root.position+p)
+
+func _advance_visitor(dt: float) -> bool:
+	if deck_mode=="": return super._advance_visitor(dt)
+	if deck_mode!="swim": return false
+	var previous := swimmer
+	paddle_yaw += (int(_held("port"))-int(_held("starboard")))*dt*2.
+	var dir := Vector3(sin(paddle_yaw),0,cos(paddle_yaw))
+	swimmer += dir*(int(_held("ahead"))-int(_held("reverse")))*dt*2.6
+	var pool: Array = stops.reef.d.deck.pool
+	swimmer.x = clampf(swimmer.x,pool[0]-pool[2],pool[0]+pool[2])
+	swimmer.z = clampf(swimmer.z,pool[1]-pool[3],pool[1]+pool[3])
+	return not swimmer.is_equal_approx(previous)
 
 func _draw_crew() -> void:
 	super._draw_crew()
@@ -374,13 +386,7 @@ func _draw_crew() -> void:
 	elif deck_mode=="sit":
 		camera.look_at_from_position(root+Vector3(.1,2.35,19.94),root+Vector3(-4,1.29,21))
 	elif deck_mode=="swim":
-		var dt := minf(get_process_delta_time(),.06)
-		paddle_yaw += (int(_held("port"))-int(_held("starboard")))*dt*2.
 		var dir := Vector3(sin(paddle_yaw),0,cos(paddle_yaw))
-		swimmer += dir*(int(_held("ahead"))-int(_held("reverse")))*dt*2.6
-		var pool: Array = stops.reef.d.deck.pool
-		swimmer.x = clampf(swimmer.x,pool[0]-pool[2],pool[0]+pool[2])
-		swimmer.z = clampf(swimmer.z,pool[1]-pool[3],pool[1]+pool[3])
 		camera.look_at_from_position(root+swimmer-dir*4.3+Vector3.UP*3.9,root+swimmer+dir*.48)
 	elif local_pos.z>14:
 		var focus := root+local_pos

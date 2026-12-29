@@ -9,6 +9,7 @@ var greeted := false
 var resume_at := 0
 var sent_at := -1000
 var figures := {}
+var _local_visitor_moving := false
 var ships := {}
 var crew_test
 var last_craft := 0
@@ -176,6 +177,14 @@ func _figure(row: Dictionary) -> Node3D:
 func _visitor_pose(_row: Dictionary) -> Variant:
 	return null
 
+# The local pose already accounts for obstacles and swim bounds. Only
+# spectators need to infer a stride or stroke from the last network tick.
+func _visitor_moving(row: Dictionary) -> bool:
+	if row.id==state.player: return _local_visitor_moving
+	if row.has("rest"):
+		return row.rest.get("moving",false) and state.tick-row.rest.tick<8
+	return row.get("moving",false)
+
 func _draw_crew() -> void:
 	boat.visible = not in_activity and (state.aboard or not state.busy)
 	var seen := {}
@@ -235,7 +244,7 @@ func _draw_crew() -> void:
 		# Reused crew models face along +Z on foot and when riding.
 		actor.get_child(0).rotation.y = 0. if row.boat or row.port not in ["home","snow"] else PI
 		# Lantern Key reuses the walking rig when boarding either seat.
-		var walking_here: bool = not row.boat and row.port not in ["home","snow"] and row.get("moving",false)
+		var walking_here: bool = not row.boat and row.port not in ["home","snow"] and not row.has("rest") and _visitor_moving(row)
 		var clip := "walk" if walking_here else "idle"
 		if row.has("rest"):
 			if row.rest.kind=="sit": clip = "sit"
@@ -244,10 +253,13 @@ func _draw_crew() -> void:
 				if not actor.has_meta("swim"):
 					swim.bind(actor.get_child(0))
 					actor.set_meta("swim",true)
-				clip = swim.STROKE if state.tick-row.rest.tick<8 and row.rest.get("moving",false) else swim.AQUATIC_IDLE
+				clip = swim.STROKE if _visitor_moving(row) else swim.AQUATIC_IDLE
 		actor.get_child(1).visible = not row.has("rest") or row.rest.kind!="swim"
 		if actor.get_meta("clip","idle")!=clip:
-			Avatars.animator(actor.get_child(0)).play(clip,0. if row.boat else .18)
+			var blend := 0. if row.boat else .18
+			if row.id==state.player and clip=="idle" and actor.get_meta("clip","")=="walk":
+				blend = .07
+			Avatars.animator(actor.get_child(0)).play(clip,blend)
 			actor.set_meta("clip",clip)
 		actor.get_child(1).position.x = -.66 if row.seat==1 else .66
 	first_arrival = false

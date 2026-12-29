@@ -186,7 +186,28 @@ func _visitor_pose(row: Dictionary) -> Variant:
 		angle = heading
 	return Transform3D(Basis(Vector3.UP,angle),stops[row.port].root.position+p)
 
+func _advance_visitor(dt: float) -> bool:
+	var stop: Dictionary = stops[state.port]
+	var root: Node3D = stop.root
+	var dir := Vector3(sin(heading),0,cos(heading))
+	var previous := local_pos
+	heading += (int(_down("port"))-int(_down("starboard")))*dt*2.
+	var p := local_pos+dir*(int(_down("ahead"))-int(_down("reverse")))*dt*6.
+	var center := at(stop.d.center)-root.position
+	var margin := 1.2 if stop.d.shape=="platform" else 3.
+	if _floor_ok(root.position+p) and ((absf(p.x)<=2 and p.z>=5.5 and p.z<=center.z) or ((p-center)*XZ).length()<stop.d.radius-margin):
+		for obstacle in obstacles[state.port]:
+			if ((p-center-obstacle)*XZ).length()<obstacle.y:
+				p = local_pos
+				break
+		local_pos = p
+	return not local_pos.is_equal_approx(previous)
+
 func _draw_crew() -> void:
+	# Move before choosing the pose, animation and camera for this frame.
+	_local_visitor_moving = false
+	if _on_key() and stops[state.port].safe:
+		_local_visitor_moving = _advance_visitor(minf(get_process_delta_time(),.06))
 	super._draw_crew()
 	var active := {}
 	for row in state.get("departures",[]):
@@ -209,17 +230,6 @@ func _draw_crew() -> void:
 	if not stop.safe:
 		camera.look_at_from_position(root.position+Vector3(8,9,-12),root.position+Vector3(0,1,24))
 		return
-	var dt := minf(get_process_delta_time(),.06)
-	heading += (int(_down("port"))-int(_down("starboard")))*dt*2.
-	var p := local_pos+dir*(int(_down("ahead"))-int(_down("reverse")))*dt*6.
-	var center := at(stop.d.center)-root.position
-	var margin := 1.2 if stop.d.shape=="platform" else 3.
-	if _floor_ok(root.position+p) and ((absf(p.x)<=2 and p.z>=5.5 and p.z<=center.z) or ((p-center)*XZ).length()<stop.d.radius-margin):
-		for obstacle in obstacles[state.port]:
-			if ((p-center-obstacle)*XZ).length()<obstacle.y:
-				p = local_pos
-				break
-		local_pos = p
 	var focus: Vector3 = root.position+local_pos
 	camera.look_at_from_position(focus-dir*6.4+Vector3.UP*3.5,focus+Vector3.UP*1.28)
 
