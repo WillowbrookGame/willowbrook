@@ -18,7 +18,7 @@ var building_coast := false
 var building_field := false
 var disconnected := false
 const Desk := preload("res://connected_desk.gd")
-const FLIGHT_SCRIPTS := ["helm","voyage","voyage_crew","voyage_cross","voyage_islands","connected_voyage"]
+const TRAVEL_SCRIPTS := ["helm","voyage","voyage_crew","voyage_cross","voyage_islands","connected_voyage"]
 var desk: Desk
 var snapshot := {}
 var choice := ""
@@ -77,8 +77,13 @@ func _mount() -> void:
 	town.process_mode = PROCESS_MODE_DISABLED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if town.town_progress: town.town_progress._sync_marker()
-	if town._at_field() and snapshot.port=="home" and snapshot.field and not snapshot.air.pilot and not snapshot.air.rider:
+	# Resume an occupied seat or an away port directly. Only idle home
+	# terminals have a choice to make before building the crossing.
+	var pier: bool = not snapshot.field and town._at_island_pier()
+	var field: bool = snapshot.field and town._at_field()
+	if (pier or field) and snapshot.port=="home" and not snapshot.aboard and not snapshot.air.pilot and not snapshot.air.rider:
 		desk = Desk.new()
+		desk.pier = pier
 		desk.picked.connect(_pick)
 		add_child(desk)
 		return
@@ -125,7 +130,7 @@ func _attach(scene) -> void:
 	view.add_child(voyage)
 
 func _refresh_desk() -> void:
-	desk.refresh(snapshot.air,choice!="",minf(1.,float(prep)/(FLIGHT_SCRIPTS.size()+LAST_STEP)),boarding!=0)
+	desk.refresh(snapshot,choice!="",minf(1.,float(prep)/(TRAVEL_SCRIPTS.size()+LAST_STEP)),boarding!=0)
 
 func _pick(key: String) -> void:
 	if not desk or desk.leaving or boarding: return
@@ -133,12 +138,19 @@ func _pick(key: String) -> void:
 		desk.leaving = net._send_packet({"type":"islandTravel","op":"exit"})
 	elif choice=="" and desk.choices[key].visible:
 		choice = key
-		invitation = snapshot.air.flight
+		invitation = snapshot.invite if desk.pier else snapshot.air.flight
 	_refresh_desk()
 
-func _prepare_plane() -> void:
+func _choice_available() -> bool:
+	match choice:
+		"ride": return invitation!=0 and snapshot.invite==invitation
+		"board": return not snapshot.busy
+		"airRide": return snapshot.air.invite and snapshot.air.flight==invitation
+		_: return not snapshot.air.busy
+
+func _prepare_departure() -> void:
 	if desk.leaving or choice=="": return
-	if snapshot.air.pilot or snapshot.air.rider:
+	if snapshot.aboard or snapshot.air.pilot or snapshot.air.rider:
 		desk.queue_free()
 		desk = null
 		town.hide()
@@ -149,26 +161,26 @@ func _prepare_plane() -> void:
 		_reset_prep()
 		return
 	if boarding:
-		# A competing pilot may have acquired the seat between snapshots.
+		# Another crew may have claimed the berth or seat between snapshots.
 		if Time.get_ticks_msec()>boarding:
 			boarding = 0
 			_pick("exit")
 		return
-	if (choice=="airRide" and (not snapshot.air.invite or snapshot.air.flight!=invitation)) or (choice!="airRide" and snapshot.air.busy):
+	if not _choice_available():
 		_pick("exit")
 		return
 	# Paint the choice first. Keep each script reference until the derived
 	# class has loaded, so loading its parent cannot undo an earlier slice.
 	if prep==0:
 		_viewport()
-	elif prep<=FLIGHT_SCRIPTS.size():
-		var script = load("res://"+FLIGHT_SCRIPTS[prep-1]+".gd")
+	elif prep<=TRAVEL_SCRIPTS.size():
+		var script = load("res://"+TRAVEL_SCRIPTS[prep-1]+".gd")
 		if not script or not script.can_instantiate():
 			_pick("exit")
 			return
 		resources.append(script)
 	else:
-		match prep-FLIGHT_SCRIPTS.size():
+		match prep-TRAVEL_SCRIPTS.size():
 			# Start with sky only, then draw distant terrain and runway
 			# separately. Keep the departure desk visible over these draws.
 			1:
@@ -183,11 +195,14 @@ func _prepare_plane() -> void:
 			5: voyage.ground.show()
 			6: pass # Let the last draw finish before reserving the plane.
 			_:
-				# The same runway raycasts and server-side reservation rules
-				# apply to a manual pilot, guided ride and passenger.
-				if voyage.strip!="home": return
-				voyage._send({"op":"strip","port":"home"})
-				voyage._send({"op":choice})
+				# Do not reserve a seat before the correct landing is safe.
+				if desk.pier:
+					if not voyage.home_safe: return
+					voyage._send({"op":choice,"boat":invitation})
+				else:
+					if voyage.strip!="home": return
+					voyage._send({"op":"strip","port":"home"})
+					voyage._send({"op":choice})
 				boarding = Time.get_ticks_msec()+3000
 	prep += 1
 	_refresh_desk()
@@ -240,7 +255,7 @@ func _process(_dt: float) -> void:
 			pilot.add_child(sign_)
 		return
 	if desk:
-		_prepare_plane()
+		_prepare_departure()
 		return
 	if not voyage: return
 	var s: Dictionary = voyage.state

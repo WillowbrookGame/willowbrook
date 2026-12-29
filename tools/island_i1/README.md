@@ -422,7 +422,7 @@ Walk away cancels before the seat request. The hidden viewport draws
 sky, distant terrain and the runway on separate frames. Only request a
 seat after the home strip has passed its existing floor checks. Server
 license, invitation, passenger, takeoff and rescue rules stay in effect.
-The pier and reconnect paths still use the travel world directly.
+Reconnecting aboard or recovering at an away port still opens travel directly.
 
 One TB361FU Chrome tab measured 112 ms to first choices and 68 ms on
 reopening, previously 1,415 and 312 ms on f13dc73. The first flight took
@@ -459,3 +459,29 @@ then accelerated the remaining laps. The disposable server stored the
 lap record and the player returned to the plaza with the pet. The
 standalone Snowbell regression suite passed. Keep race entry, charter
 departure, multiplayer and repeated-trip memory on the I10 checklist.
+
+### I10 charter pier follow-up
+
+Show the charter panel on the walking beach. Take the helm or accept a
+current invitation to start staged preparation. Keep Walk away available
+until requesting the seat. Recheck the invitation or berth during loading
+and require a safe pier before sending the request.
+
+One TB361FU tab took 47-76 ms to show the choices. The earlier full
+opening took 318-320 ms after other trips. The endpoints differ. The new
+wait from selection to usable controls was 1,424 ms first and 530-563 ms
+on repeats. Preparation peaked at 192.7 ms first and 133.4 ms on repeats.
+Desktop first preparation still exceeded 200 ms for captain and guest.
+
+Three short departures with tow home and one mid-load cancellation left
+no tracked travel instances or orphan nodes. Idle resources rose by ten
+on first use. Reported idle video memory went from 191.14 to 206.81 MiB,
+level over the last return and cancel. Recheck on longer mixed routes.
+
+For polish, remove route buoys and show Snowbell's peaks from the normal
+beach at their charted bearing. Check the Gannet Point sightline before
+boarding and after returning. Replace the voyage's flat beach and box
+shops with the actual textured Willowbrook shore as the boat approaches,
+before docking. Stage visuals only, reuse resident assets and keep the
+distant model until ready. Check circling, retreat and re-entry for pops,
+hitches and retained memory. Keep the tow and rescue actions.
