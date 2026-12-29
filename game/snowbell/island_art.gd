@@ -23,6 +23,7 @@ var fans: Array[Node3D] = []
 var train: Node3D
 var airship: Node3D
 var rail := Transform3D.IDENTITY
+var village_viaduct := false
 var clock := 0.0
 var sky_id := 0
 var light_phase := -1
@@ -384,7 +385,7 @@ func _cottage(p: Vector3,yaw: float) -> void:
 func _strip(a: Transform3D,b: Transform3D,x: float,y: float,u: float,v: float,c: Color) -> void:
 	m.quad(a*Vector3(x,y,0),a*Vector3(u,v,0),b*Vector3(u,v,0),b*Vector3(x,y,0),c)
 
-func _circuit() -> void:
+func _circuit(first_frame := 0, stop_frame := 2147483647) -> void:
 	var count := course.frames.size()
 	var id := course.id
 	var winter := id==Course.SNOW
@@ -393,7 +394,8 @@ func _circuit() -> void:
 	var shoulder: Color = [P.SNOW,Color("#ffdb8d"),Color("#e58950"),Color("#6544b5")][id]
 	var light: Color = [P.MINT,Color("#fff379"),Color("#fdffac"),Color("#26fcff")][id]
 	var wall: Color = [BLUE,Color("#16aea6"),Color("#974046"),Color("#362762")][id]
-	for i in range(0,count,3):
+	# Sea arrivals can schedule complete batches of 60 frames on separate ticks.
+	for i in range(first_frame,mini(count,stop_frame),3):
 		var a := course.frames[i]
 		var b := course.frames[mini(i+3,count)%count]
 		var progress := float(i)/count
@@ -473,6 +475,7 @@ func _circuit() -> void:
 			else: scenery.arch(m,id,i)
 		m.xf = Transform3D.IDENTITY
 		if i%60==57 or i+3>=count: _flush("Track",193)
+	if stop_frame<count: return
 	m.xf = course.frame(0)
 	for x in range(-14,14):
 		for j in range(-2,2):
@@ -690,6 +693,11 @@ func _festival() -> void:
 		for side in [-1,1]:
 			m.box(Vector3(side*1.18,0,0),Vector3(.22,.18,96),P.GOLD)
 			for j in [22,40]:
+				# Over the village, span the pedestrian street and marina instead
+				# of planting a column in the road or at the end of the pier.
+				if village_viaduct and course.id==Course.SNOW and j==40:
+					m.bar(Vector3(0,-7,side*22),Vector3(0,-1,side*40),.81,EDGE)
+					continue
 				m.box(Vector3(0,-14,side*j),Vector3(3.1,26.94,3.1),BLUE)
 		for j in range(-45,46,3):
 			m.box(Vector3(0,-.48,j),Vector3(4.47,.26,1.54),P.MINT if j%2 else P.RED)

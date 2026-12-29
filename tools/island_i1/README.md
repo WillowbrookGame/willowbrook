@@ -94,3 +94,57 @@ the ferry lane using live input messages. Its channel.csv includes ferry distanc
 Use consecutive usec values for desktop frame intervals. Screenshot readbacks can stall
 these traces. Add --timing to a trial for a separate CSV without screenshot readbacks.
 No browser, tablet performance or live save conclusions follow from them.
+
+## I3 · Snowbell village by sea
+
+Use a separate empty scratch directory outside the checkout and the same Godot version.
+The staged project starts at the charter pier and imports the tracked game assets without
+the normal login or profile autoloads. The host creates an in-memory test family with a
+fox, garage settings, badges, records and medals. Nothing survives stopping the host.
+The ordinary game still starts in Town with the existing guided flight.
+
+From the checkout root, with GODOT_EXE replaced by the absolute console executable path,
+run these steps. Use the scratch directory as the working directory for trial.py.
+
+```sh
+python tools/island_i1/stage_voyage.py ../voyage
+GODOT_EXE --headless --path ../voyage --import
+GODOT_EXE --headless --path ../voyage --script res://survey.gd
+cd ../voyage
+python trial.py
+cd -
+node tools/island_i1/voyage_checks.mjs ../voyage
+GODOT_EXE --headless --fixed-fps 60 --path ../voyage res://voyage_sweep.tscn
+python tools/island_i1/play.py ../voyage GODOT_EXE --voyage
+```
+
+Follow the buoys through the break in the mountains and brake before the dock.
+Press E below 2 m/s when Dock appears. Walk with W/S, turn with A/D and use E at
+the gate, practice school, garage, trophy hall or pier. The side streets loop back
+to the main path. The new village buildings are exterior scenery. Leave an activity
+to return to the plaza. Back the boat out before turning around for Willowbrook.
+
+Add --roundtrip to drive the normal trial or --roundtrip --fault to hold the
+landing until retry. Add --timing to skip native screenshots. A shortened native
+test uses --voyage --roundtrip --headless --pier --quick-walk. It starts at the
+Snowbell dock and ends before the return crossing. The regular trial logs the
+round trip in voyage_frames.json. Column order is phase, microsecond timestamp,
+frame interval in microseconds, host tick, load stage, Snowbell and home readiness,
+boat X, Z, speed, node count, static and video memory in bytes, then optional
+player X, Y, Z and route index. Web builds can report zero for static memory.
+
+For the browser test, export the staged Web Preview pack as index.pck into a
+scratch folder with the matching index.js, index.wasm and audio worklets.
+Install Python websockets 15 in the testing environment. Use
+`python tools/island_i1/voyage_web.py ../voyage WEB_FOLDER RUN.ndjson`.
+The HTTP and socket listeners bind only to 127.0.0.1 on ports 18343 and 18344.
+Open http://127.0.0.1:18343/ locally. On an authorized Android device reverse
+those two ports for the trial. Use /?trial for timings or /?trial&fault for
+recovery. Creating RUN.stop next to the log shuts the listeners down.
+
+The handoff keeps the rally, garage and Cup controllers separate from the
+village. The real account service, passenger seats, multiplayer race lobby,
+reconnect and the full Town walk to the charter pier are outside this fixture.
+The host checks boat position, speed and ownership. The client checks collision
+and reports port readiness. Move walking and boarding proximity checks to the
+shared server before using this flow with real players.

@@ -69,13 +69,16 @@ func _ready() -> void:
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(layer)
 	layer.draw.connect(_panel)
-	if port<=0 or link.connect_to_host("127.0.0.1",port)!=OK: failure = "Harbor unavailable"
+	_connect_harbor(port)
 	if smoke or channel_run:
 		var role := "channel" if channel_run else ("angler" if angler else "captain")
 		if timing: role += "-timing"
 		log_file = FileAccess.open("res://"+role+".csv",FileAccess.WRITE)
 		log_file.store_line("usec,dt_ms,tick,x,z,yaw,speed,helm,cast,gap,boat_visible,pier_visible,inshore,step,ferry_m")
 	began = Time.get_ticks_msec()
+
+func _connect_harbor(port: int) -> void:
+	if port<=0 or link.connect_to_host("127.0.0.1",port)!=OK: failure = "Harbor unavailable"
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.is_pressed() or e.is_echo(): return
@@ -117,8 +120,7 @@ func _send(msg: Dictionary) -> void:
 	if link.get_status()==StreamPeerTCP.STATUS_CONNECTED:
 		link.put_data((JSON.stringify(msg)+"\n").to_utf8_buffer())
 
-func _process(dt: float) -> void:
-	layer.queue_redraw()
+func _receive() -> void:
 	link.poll()
 	if link.get_status()!=StreamPeerTCP.STATUS_CONNECTED:
 		if link.get_status()!=StreamPeerTCP.STATUS_CONNECTING or Time.get_ticks_msec()-began>5000:
@@ -132,13 +134,15 @@ func _process(dt: float) -> void:
 		if cut>=0:
 			state = JSON.parse_string(buffer.left(cut).get_slice("\n",buffer.left(cut).count("\n")))
 			buffer = buffer.substr(cut+1)
-	if state.is_empty(): return
+func _process(dt: float) -> void:
+	layer.queue_redraw()
+	_receive()
+	if state.is_empty() or failure: return
 	if state.tick>=last_tick+2 or last_tick<0:
 		if channel_run:
 			_channel()
 		else:
-			_send({"op":"input","throttle":int(_down("ahead"))-int(_down("reverse")),
-				"steer":int(_down("port"))-int(_down("starboard")),"brake":_down("stop") or (not focused and not smoke)})
+			_controls()
 		last_tick = state.tick
 	var b: Dictionary = state.boat
 	boat.position = Vector3(b.x,-.646,b.z)
@@ -176,6 +180,10 @@ func _process(dt: float) -> void:
 		log_file.store_csv_line(PackedStringArray([Time.get_ticks_usec(),dt*1000,state.tick,b.x,b.z,b.yaw,b.speed,
 			state.helm,state.cast,state.gap,boat.visible,pier_art.visible,inshore!=null,step,ferry_m]))
 		if smoke: _trial()
+
+func _controls() -> void:
+	_send({"op":"input","throttle":int(_down("ahead"))-int(_down("reverse")),
+		"steer":int(_down("port"))-int(_down("starboard")),"brake":_down("stop") or (not focused and not smoke)})
 
 func _card(rect: Rect2, color: Color) -> void:
 	var style := StyleBoxFlat.new()
@@ -216,6 +224,9 @@ func _map() -> void:
 	_text(1101,46,"N",15)
 	_text(1118,152,"Snowbell",12,INK,83)
 
+func _navigation_label(dist: int) -> String:
+	return "%d m to pier" % dist
+
 func _panel() -> void:
 	buttons.clear()
 	if state.is_empty() or failure:
@@ -226,17 +237,17 @@ func _panel() -> void:
 	var dist := roundi(Vector2(b.x+48,b.z-151).length())
 	_card(Rect2(22,22,325,92),INK)
 	_text(43,55,"WILLOWBROOK   /   CHARTER",15,MINT)
-	_text(43,91,("%.1f m/s    ·    %d m to pier" % [absf(b.speed),dist]) if state.helm else "Deep Sea Charters",22)
+	_text(43,91,("%.1f m/s    ·    " % absf(b.speed))+_navigation_label(dist) if state.helm else "Deep Sea Charters",21)
 	_map()
 	var msg: String = state.notice
 	if state.helm:
-		if state.assist: msg = "Docking at Willowbrook..."
+		if state.assist: msg = "Docking at Snowbell..." if state.assist=="snow" else "Docking at Willowbrook..."
 		elif state.obstacle: msg = "Shallow water! Reverse or turn away."
 		elif state.warning: msg = "Open ocean ahead. Turn back toward the islands."
 		elif state.near and not state.ready: msg = "Brake to dock at the pier."
 		elif dist<9 and not msg: msg = "Hold Reverse to back out of the berth."
 		_button("guide","Buoys   "+("on" if guide.visible else "off"),939,23,131,51)
-		_button("tow","Tow home",939,84,131,51)
+		_button("tow","Tow back" if state.get("port")=="snow" else "Tow home",939,84,131,51)
 		if not state.assist:
 			_button("port","A   Left",24,606,133,86)
 			_button("starboard","D   Right",168,606,133,86)

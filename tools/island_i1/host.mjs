@@ -2,10 +2,15 @@ import {createServer} from 'node:net';
 import {Harbor,loadSea,dt} from './helm_world.mjs';
 
 // Desktop transport only. No HTTP endpoints, accounts or shared game process.
-const harbor=new Harbor(loadSea(process.argv[2]));
+const World=process.argv.includes('--voyage')?(await import('./voyage_world.mjs')).Voyage:Harbor;
+const harbor=new World(loadSea(process.argv[2]));
 const peers=new Map();
 const server=createServer(socket=>{
   const p=harbor.join();
+  if (process.argv.includes('--pier') && harbor.unload) {
+    harbor.command(p,{op:'board'});
+    harbor.unload();
+  }
   peers.set(socket,p);
   socket.setNoDelay(true);
   socket.setTimeout(6000,()=>socket.destroy());

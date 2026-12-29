@@ -1,0 +1,41 @@
+"""Copy tracked game dependencies into a disposable project without the account autoloads."""
+from pathlib import Path
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+sys.dont_write_bytecode = True
+from stage import HERE, GAME, stage
+
+target = Path(sys.argv[1]).resolve()
+stage(target)
+root = GAME.parent
+names = subprocess.check_output(['git','ls-files','-z','game','export_presets.cfg'],cwd=root).decode().split('\0')
+for name in names:
+    if not name or 'standalone-runtime' in name:
+        continue
+    src = root/name
+    if not src.is_file():
+        continue
+    dest = target/name
+    if not dest.exists() or dest.stat().st_mtime_ns != src.stat().st_mtime_ns:
+        dest.parent.mkdir(exist_ok=True,parents=True)
+        shutil.copy2(src,dest)
+proj = target/'project.godot'
+proj.write_text(proj.read_text().replace('ocean.tscn','voyage.tscn').replace('I1 Survey','I3 Village')+
+                '\ndriver/depth_prepass/enable.web=false\nshading/overrides/force_vertex_shading.web=true\n')
+meta = json.loads((target/'inputs.json').read_text())
+for src in HERE.glob('voyage*'):
+    if not src.is_file():
+        continue
+    meta['sha256'][src.relative_to(root).as_posix()] = hashlib.sha256(src.read_bytes()).hexdigest()
+    if src.suffix in {'.gd','.tscn'}:
+        shutil.copy2(src,target/src.name)
+for name in ['stage_voyage.py','host.mjs','play.py']:
+    src=HERE/name
+    meta['sha256'][src.relative_to(root).as_posix()]=hashlib.sha256(src.read_bytes()).hexdigest()
+for name in ['snowbell/island_art.gd','snowbell/island.gd','snowbell/race.gd','snowbell/club.gd',
+             'network/browser/activity_saves.mjs']:
+    meta['sha256']['game/'+name]=hashlib.sha256((GAME/name).read_bytes()).hexdigest()
+(target/'inputs.json').write_text(json.dumps(meta,indent=2))

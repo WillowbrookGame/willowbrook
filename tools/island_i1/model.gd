@@ -217,6 +217,15 @@ func _near() -> void:
 	cone(details,Vector3.DOWN*6,69,65,5,ICE,24)
 	cone(details,Vector3.DOWN*1.1,66,65,.34,WHITE,24)
 	box(details,Vector3(0,-.42,0),Vector3(22,.81,99),WHITE)
+	_preview_track()
+	var b: Array = routes.marina
+	box(details,at(b,-4.34),Vector3(b[2],.6,b[3]),PIER)
+	box(details,Vector3(-35,-4.34,-128),Vector3(4,.6,13),PIER)
+	for x in [-45,-25]:
+		cone(details,Vector3(x,-6,-136),.37,.37,4.2,PIER)
+		cone(details,Vector3(x,-1.8,-136),.39,.39,.55,Color("ffc451"))
+
+func _preview_track() -> void:
 	box(details,Vector3.ZERO,Vector3(11,.04,95),ROAD)
 	for i in range(-10,11):
 		box(details,Vector3(0,.03,4*i),Vector3(.29,.03,2),WHITE)
@@ -231,12 +240,6 @@ func _near() -> void:
 			bank.rotation.y = road.rotation.y
 	for f in survey.supports:
 		cone(details,Vector3(f[0],-6,f[2]),2.2,1.5,f[1]+6,ICE)
-	var b: Array = routes.marina
-	box(details,at(b,-4.34),Vector3(b[2],.6,b[3]),PIER)
-	box(details,Vector3(-35,-4.34,-128),Vector3(4,.6,13),PIER)
-	for x in [-45,-25]:
-		cone(details,Vector3(x,-6,-136),.37,.37,4.2,PIER)
-		cone(details,Vector3(x,-1.8,-136),.39,.39,.55,Color("ffc451"))
 
 func prepare(p: Vector3, force_all := false) -> void:
 	var near := ((p-snow.position)*XZ).length()
