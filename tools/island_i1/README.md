@@ -285,3 +285,60 @@ opened the menu and immediately requested the five-kart grid. Investigate
 this before I7. The earlier I3 practice test only spawned one kart.
 The tablet pass predates the camera and label adjustment, offset blimp,
 late chairlift go-around guard and separate grid timing markers.
+
+## I7 / Optional dock-only islands
+
+Use the I3 disposable Web setup, passing `--islands` to both
+`stage_voyage.py` and `voyage_web.py`. Run the survey, route generation
+and import steps as before. The `--cross` fixture still loads the I6
+chart with no extra stops. Nothing is enabled in the live game.
+
+```sh
+node tools/island_i1/test_helm.mjs ../voyage --islands
+node tools/island_i1/voyage_islands_checks.mjs ../voyage
+```
+
+Choose Charter pier, take the helm and reverse clear. Head southeast
+for the striped lighthouse at (94,453). Approach its pier from the north
+and brake within 19 m of (94,409). Dock when the button appears. Walk
+down the jetty with your pet. Return to the end to board again or use
+Rescue home. A second player can join an open seat at either end.
+
+`voyage_ports.json` holds the extended eastern rim and small island
+descriptions in Town metres. Each needs a unique ID, center, radius,
+north-side dock, local arrival, distant shape, colors, boat access and
+home fallback. The simple template uses a flat disc and a pier pointing
+north. Only the existing major fields support landing. Check against
+the ocean limits, Reef and shipping routes before adding another stop.
+The host can retire a stop with `Fleet.retire(id)`. This is a server
+method only. Re-export matching client and server data when editing
+the registry. Removing the optional switch returns to the original chart.
+
+For a short fresh-host trip use `/?keytrip`. The driver first approaches
+Snowbell, then changes course. It checks unloading and reconnects at
+home. For five trips use `/?circuit` and open `/?guest&mate` in a second
+browser profile when the fifth start event appears. The two visits to
+the key use different outbound routes. Two guided flights follow. The
+crew then sails to Snowbell, walks to the field and flies back. These
+diagnostics use the ordinary input and socket paths with temporary
+server profiles. The separate Node test uses seeded server fixtures for
+late readiness, route retirement and replay of an existing quest receipt.
+
+### I7 follow-up log
+
+The single-tab TB361FU visit averaged 49.4 FPS, p95 29.1 ms. Review the
+104.4 ms frame at 6.788 s as the home pier appeared before boarding.
+At 33.263 s the Snowbell approach reached 59.2 ms. At 36.604 to
+36.739 s the festival setup produced 63.7, 70.9 and 63.7 ms frames
+near Town coordinates (-146,449). The key dock was ready 16.42 s
+before docking. Its approach, landing and walk had no 100 ms frames.
+The 900.1 ms interruption at the end was a deliberate socket reconnect.
+The earlier solo race startup remains a separate accepted delay.
+
+Desktop used a 2.5x host clock for functional and memory checks. Both
+key returns settled at 310 nodes and 38.42 MiB reported video memory.
+Both solo flights settled at 297 nodes and 37.79 MiB. The shared flight
+left one camera, both players, no boats and no island detail. Desktop
+timings are not a Lenovo performance comparison. The initial desktop
+lead had a pier-visibility bug that hid the boat offshore. The passenger
+and Lenovo used the corrected build.

@@ -231,6 +231,9 @@ func _map() -> void:
 func _navigation_label(dist: int) -> String:
 	return "%d m to pier" % dist
 
+func _dock_label() -> String:
+	return "Docking at Snowbell..." if state.assist=="snow" else "Docking at Willowbrook..."
+
 func _panel() -> void:
 	buttons.clear()
 	if state.is_empty() or failure:
@@ -245,13 +248,13 @@ func _panel() -> void:
 	_map()
 	var msg: String = state.notice
 	if state.helm:
-		if state.assist: msg = "Docking at Snowbell..." if state.assist=="snow" else "Docking at Willowbrook..."
+		if state.assist: msg = _dock_label()
 		elif state.obstacle: msg = "Shallow water! Reverse or turn away."
 		elif state.warning: msg = "Open ocean ahead. Turn back toward the islands."
 		elif state.near and not state.ready: msg = "Brake to dock at the pier."
 		elif dist<9 and not msg: msg = "Hold Reverse to back out of the berth."
 		_button("guide","Buoys   "+("on" if guide.visible else "off"),939,23,131,51)
-		_button("tow","Tow back" if state.get("port")=="snow" else "Tow home",939,84,131,51)
+		_button("tow","Tow back" if state.get("port","home")!="home" else "Tow home",939,84,131,51)
 		if not state.assist:
 			_button("port","A   Left",24,606,133,86)
 			_button("starboard","D   Right",168,606,133,86)

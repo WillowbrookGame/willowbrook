@@ -1,0 +1,236 @@
+extends "res://voyage_cross.gd"
+## Optional I7 fixture. The same north-facing landing works for each small key.
+const Circuit := preload("res://voyage_circuit.gd")
+var stops := {}
+var local_pos := Vector3.ZERO
+var heading := 0.
+var visiting := ""
+var walking_tick := -100
+var obstacles := {}
+
+func _ready() -> void:
+	tab_key = "i7-key"
+	var data: Dictionary = read("voyage_ports")
+	var rim := []
+	var inserted := false
+	for p in chart.limit:
+		if p[0]>0 and p[1]>360 and p[1]<700:
+			if not inserted: rim.append_array(data.eastRim)
+			inserted = true
+		else: rim.append(p)
+	chart.limit = rim
+	super._ready()
+	for d in data.islands:
+		var root := Node3D.new()
+		add_child(root)
+		root.position = at(d.dock)
+		root.hide()
+		var c := at(d.center)-root.position
+		var sand := Color(d.colors[0])
+		var trim := Color(d.colors[1])
+		cone(root,c-Vector3.UP*2,d.radius,d.radius-2,2.35,sand,24)
+		cone(root,c+Vector3.UP*.35,d.radius-6,d.radius-6,.009,Color("9ac46b"),20)
+		if d.shape=="lighthouse":
+			var base := c+Vector3(-8,.35,4)
+			cone(root,base,4,3,2,ICE)
+			for j in 5:
+				cone(root,base+Vector3.UP*(2+3*j),3-j*.3,2.7-j*.3,3,WHITE if j%2==0 else trim,14)
+			cone(root,base+Vector3.UP*17,2.4,2.4,.55,INK)
+			cone(root,base+Vector3.UP*17.55,1.56,1.56,2.6,GOLD)
+			cone(root,base+Vector3.UP*20.15,2.45,.12,2.1,trim)
+		stops[d.id] = {"d":d,"root":root,"near":null,"safe":false,"check":0}
+
+	if OS.has_feature("web"):
+		var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
+		if "circuit" in args or "keytrip" in args or "guest" in args:
+			crew_test = null  # The guest tab also uses the shared trace role.
+			airborne_test = Circuit.new()
+			airborne_test.setup(self,args)
+			trial = airborne_test
+
+func _detail(stop: Dictionary) -> void:
+	var n := Node3D.new()
+	stop.root.add_child(n)
+	stop.near = n
+	var d: Dictionary = stop.d
+	var length: float = d.center[1]-d.dock[1]
+	var c := Vector3(0,0,length)
+	var green := Color(d.colors[2])
+	var keep_out := [Vector3(-5,1.6,-8),Vector3(5,1.6,-8)]
+	if d.shape=="lighthouse": keep_out.append(Vector3(-8,4.2,4))
+	obstacles[d.id] = keep_out
+	# The boardwalk overlaps the walkable shelf. Verify both before admitting crews.
+	var jetty := Node3D.new()
+	n.add_child(jetty)
+	jetty.position = Vector3(0,.36,(length+5)/2)
+	_slab(jetty,5,length-5)
+	var body := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var disk := CylinderShape3D.new()
+	disk.radius = d.radius-2
+	disk.height = .6
+	collision.shape = disk
+	body.add_child(collision)
+	body.position = c+Vector3.UP*.05
+	n.add_child(body)
+	for z in range(5,int(length)-6):
+		box(n,Vector3(0,.23,z+.5),Vector3(5,.26,.967),Color("b57845") if z%3 else Color("cc9156"))
+		if z%4==1 and z<length-d.radius+4:
+			for side in [-1,1]:
+				cone(n,Vector3(side*2.32,-1,z+.25),.18,.18,2.3,PIER)
+				cone(n,Vector3(side*2.32,1.3,z+.25),.19,.19,.18,WHITE)
+	for j in 16:
+		var a := TAU*j/16.
+		if absf(sin(a))<.31 and cos(a)<0: continue
+		var p: Vector3 = c+Vector3(sin(a),0,cos(a))*(d.radius-5-j%4)
+		keep_out.append(Vector3(p.x,1.6,p.z-c.z))
+		cone(n,p,1.7,.64,1+j%3,Color("7e9396"))
+		if j%3==1: continue
+		cone(n,p,.35,.26,3,PIER)
+		for i in 3: cone(n,p+Vector3.UP*(1.5+i*1.7),2.8-i*.55,.12,4+j%2,green if i<2 else PINE)
+	for side in [-1,1]:
+		box(n,c+Vector3(side*5,.6,-8),Vector3(1.6,.6,1.6),PIER)
+		box(n,c+Vector3(side*5,1.1,-8),Vector3(1.8,.4,1.8),GOLD)
+	stop.check = Engine.get_physics_frames()+2
+	_note("build_"+d.id)
+
+func _on_key() -> bool:
+	return not state.is_empty() and not state.aboard and stops.has(state.port)
+
+func prepare(p: Vector3,force := false) -> void:
+	if _on_key(): p = stops[state.port].root.position
+	if _flying():
+		var plane: Dictionary = state.air.plane
+		p = Vector3(plane.x,plane.y,plane.z)
+	if _field_view(): p = FIELD
+	super.prepare(p,force)
+	if state.is_empty(): return
+	for id in stops:
+		var stop: Dictionary = stops[id]
+		var root: Node3D = stop.root
+		root.visible = id in state.get("stops",[]) and not in_activity
+		var dist := ((root.position-p)*XZ).length()
+		if stop.near and (dist>185 or not root.visible):
+			stop.near.queue_free()
+			stop.near = null
+			obstacles.erase(id)
+			stop.safe = false
+			_note("drop_"+id)
+		elif root.visible and not stop.near and dist<143: _detail(stop)
+		elif stop.near and not stop.safe and Engine.get_physics_frames()>=stop.check:
+			var ok := true
+			for z in [6.,12.,20.,at(stop.d.center).z-root.position.z]:
+				for x in [-1.,1.]:
+					if not _floor_ok(root.position+Vector3(x,.36,z)): ok = false
+			if ok:
+				stop.safe = true
+				_note("ready_"+id)
+
+func _ready_port() -> String:
+	for id in stops:
+		if stops[id].safe: return id
+	return super._ready_port()
+
+func _can_dock() -> bool:
+	return _ready_port()==state.dockPort
+
+func _receive() -> void:
+	var reconnect := not failure.is_empty()
+	super._receive()
+	if state.is_empty() or not failure.is_empty(): return
+	if not _on_key():
+		visiting = ""
+	elif visiting!=state.port or reconnect:
+		visiting = state.port
+		var point: Dictionary = _self_foot()
+		local_pos = Vector3(point.x,point.y,point.z)
+		heading = 0.
+		walking_tick = -100
+		touched.clear()
+		_note("arrive_"+visiting)
+
+func _self_foot() -> Dictionary:
+	for r in state.riders:
+		if r.id==state.player: return r.foot
+	return {}
+
+func _controls() -> void:
+	if not _on_key():
+		super._controls()
+		return
+	if not stops[state.port].safe or visiting=="": return
+	if state.tick-walking_tick<3: return
+	walking_tick = state.tick
+	_send({"op":"walk","x":local_pos.x,"z":local_pos.z,"yaw":heading})
+
+func _visitor_pose(row: Dictionary) -> Variant:
+	if not stops.has(row.port) or not stops[row.port].safe: return null
+	var pose: Dictionary = row.foot
+	var p := Vector3(pose.x,pose.y,pose.z)
+	var angle: float = pose.yaw
+	if row.id==state.player:
+		p = local_pos
+		angle = heading
+	return Transform3D(Basis(Vector3.UP,angle),stops[row.port].root.position+p)
+
+func _draw_crew() -> void:
+	super._draw_crew()
+	if not _on_key(): return
+	boat.hide()
+	var stop: Dictionary = stops[state.port]
+	var root: Node3D = stop.root
+	var dir := Vector3(sin(heading),0,cos(heading))
+	if not stop.safe:
+		camera.look_at_from_position(root.position+Vector3(8,9,-12),root.position+Vector3(0,1,24))
+		return
+	var dt := minf(get_process_delta_time(),.06)
+	heading += (int(_down("port"))-int(_down("starboard")))*dt*2.
+	var p := local_pos+dir*(int(_down("ahead"))-int(_down("reverse")))*dt*6.
+	var center := at(stop.d.center)-root.position
+	if _floor_ok(root.position+p) and ((absf(p.x)<=2 and p.z>=5.5 and p.z<=center.z) or ((p-center)*XZ).length()<stop.d.radius-3):
+		for obstacle in obstacles[state.port]:
+			if ((p-center-obstacle)*XZ).length()<obstacle.y:
+				p = local_pos
+				break
+		local_pos = p
+	var focus: Vector3 = root.position+local_pos
+	camera.look_at_from_position(focus-dir*6.4+Vector3.UP*3.5,focus+Vector3.UP*1.28)
+
+func _map() -> void:
+	super._map()
+	for s in stops.values():
+		if s.root.visible:
+			var pt := _map_point(s.d.center)
+			layer.draw_circle(pt,4.3,GOLD)
+			_text(int(pt.x)-60,int(pt.y)+14,s.d.name,11,WHITE,82)
+
+func _navigation_label(dist: int) -> String:
+	for s in stops.values():
+		if s.root.visible:
+			var m: float = ((boat.position-s.root.position)*XZ).length()
+			if m<190 and state.port!=s.d.id: return "%s %d m" % [s.d.name,m]
+	if stops.has(state.port): return "Pier %d m" % dist
+	return super._navigation_label(dist)
+
+func _dock_label() -> String:
+	if stops.has(state.assist): return "Docking at "+stops[state.assist].d.name
+	return super._dock_label()
+
+func _panel() -> void:
+	if not _on_key() or failure:
+		super._panel()
+		return
+	buttons.clear()
+	var stop: Dictionary = stops[state.port]
+	_card(Rect2(20,20,332,85),INK)
+	_text(40,55,stop.d.name,22,MINT)
+	_text(40,88,"Boat landing" if stop.safe else "Checking the pier...",18)
+	_button("home","Rescue home",995,26,240,66)
+	if not stop.safe: return
+	if local_pos.z<9.6:
+		if state.invite: _button("ride","Join charter",475,598,310,76,MINT)
+		elif not state.busy: _button("board","E    Board charter",475,598,310,76,MINT)
+	_button("port","A   Left",24,606,133,86)
+	_button("starboard","D   Right",168,606,133,86)
+	_button("ahead","W   Walk",1102,509,154,86,MINT)
+	_button("reverse","S   Back",1102,606,154,86)

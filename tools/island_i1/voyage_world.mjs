@@ -42,12 +42,18 @@ export class Voyage extends Harbor {
     p.port='home';
     return p;
   }
+  get dockPort() {
+    for(const d of this.sea.ports?.values()??[]){
+      if(Math.abs(this.boat.x-d.x)<=9 && this.boat.z>=d.z-19 && this.boat.z<=d.z)return d.id;
+    }
+    return this.arrival?'snow':'home';
+  }
   get arrival() {
     const {x,z}=this.local(this.boat);
     return Math.abs(x+35)<=11 && z>=-164 && z<=-144;
   }
   get ready() {
-    return super.ready || (!this.assist && this.arrival && Math.abs(this.boat.speed)<2);
+    return super.ready || (!this.assist && this.dockPort!=='home' && Math.abs(this.boat.speed)<2);
   }
   command(p,m) {
     if (!this.guests.has(p) || !m) return;
@@ -68,41 +74,44 @@ export class Voyage extends Harbor {
         return;
       }
       if (m.op==='dock') {
-        if (!this.ready || m.safe!==(this.arrival?'snow':'home'))
+        if (!this.ready || m.safe!==this.dockPort)
           return this.tell(p,'Wait for the landing or turn back.');
-        if (this.arrival) {
+        if (this.dockPort!=='home') {
           this.input=null;
           this.boat.speed=0;
-          this.assist='snow';
+          this.assist=this.dockPort;
           return;
         }
       }
     }
     super.command(p,m);
   }
-  unload() {
-    this.boat={...this.pier,yaw:this.yaw,speed:0};
+  unload(port='snow') {
+    const {x,z,yaw}=this.sea.ports?.get(port)??{...this.pier,yaw:this.yaw};
+    this.boat={x,z,yaw,speed:0};
     this.assist=null;
     this.input=null;
     this.obstacle='';
-    this.captain.port='snow';
+    this.captain.port=port;
     this.ashore=true;
   }
   move() {
     if (!this.ashore) super.move();
   }
   dock() {
-    if (this.assist!=='snow') {
+    const extra=this.sea.ports?.get(this.assist);
+    if (!extra && this.assist!=='snow') {
       const p=this.captain;
       super.dock();
       if (!this.captain) p.port='home';
       return;
     }
     const b=this.boat;
-    const d=Math.hypot(this.pier.x-b.x,this.pier.z-b.z);
+    const pier=extra??this.pier;
+    const d=Math.hypot(pier.x-b.x,pier.z-b.z);
     const t=Math.min(1,dt*3/Math.max(d,.001));
-    const turn=angle(this.yaw-b.yaw);
-    const next={x:b.x+t*(this.pier.x-b.x),z:b.z+t*(this.pier.z-b.z),
+    const turn=angle((extra?.yaw??this.yaw)-b.yaw);
+    const next={x:b.x+t*(pier.x-b.x),z:b.z+t*(pier.z-b.z),
       yaw:b.yaw+approach(0,turn,dt*1.5)};
     if (this.sea.blocked(next)) {
       this.assist=null;
@@ -110,10 +119,10 @@ export class Voyage extends Harbor {
       return;
     }
     Object.assign(b,next);
-    if (t===1 && Math.abs(turn)<.03) this.unload();
+    if (t===1 && Math.abs(turn)<.03) this.unload(this.assist);
   }
   view(p) {
-    return {...super.view(p),ashore:p===this.captain && this.ashore,arrival:this.arrival,
+    return {...super.view(p),ashore:p===this.captain && this.ashore,arrival:this.arrival,dockPort:this.dockPort,
       port:p.port,garage:p.profile.activitySaves.snowbell,pets:p.profile.pets,writes:this.writes};
   }
 }

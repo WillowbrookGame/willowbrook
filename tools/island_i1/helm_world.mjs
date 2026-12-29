@@ -30,9 +30,24 @@ function polygon(points) {
   };
 }
 
-export function loadSea(folder) {
+export function loadSea(folder,extended=false) {
   const read=name=>JSON.parse(readFileSync(join(folder,name+'.json'),'utf8'));
   const chart=read('geography'), survey=read('survey'), routes=read('routes');
+  // Keep the I1 chart intact when the optional routes are disabled.
+  const ports=new Map();
+  if(extended){
+    const {eastRim,islands}=read('voyage_ports');
+    chart.limit=chart.limit.flatMap(([x,z],i)=>x>0 && z>360 && z<700?
+      (chart.limit[i-1][1]<=360?eastRim:[]):[[x,z]]);
+    for(const def of islands){
+      const [x,z]=def.dock;
+      if(!/^[a-z][a-z0-9_]*$/.test(def.id)||['home','snow'].includes(def.id)||ports.has(def.id)||
+        def.fallback!=='home'||!def.transport.includes('boat')||x!==def.center[0]||
+        z>def.center[1]-def.radius-12||def.spawn[1]<5||def.spawn[1]>8||Math.abs(def.spawn[0])>1)
+        throw Error('Invalid island or north pier: '+def.id);
+      ports.set(def.id,{...def,x,z,yaw:0,speed:0});
+    }
+  }
   const width=Math.max(-survey.hull_min[0],survey.hull_max[0]);
   const length=Math.max(-survey.hull_min[2],survey.hull_max[2]);
   const radius=Math.hypot(width,length);
@@ -53,6 +68,10 @@ export function loadSea(folder) {
       && Math.abs(X*a+Z*b)<=length+(w*Math.abs(a)+d*Math.abs(b))/2;
   }
   function blocked(p) {
+    for(const d of ports.values()){
+      if(Math.hypot(p.x-d.center[0],p.z-d.center[1])<d.radius+radius ||
+        overlaps(p,[d.x,(d.z+5+d.center[1])/2,5,d.center[1]-d.z-5]))return 'shore';
+    }
     if (p.z<59.8+radius) return 'mainland';
     if (p.z<190 && Math.abs(p.x)<105) {
       if (shore(p).gap>=-radius-1.1) return 'sand';
@@ -76,7 +95,8 @@ export function loadSea(folder) {
     e.warning=e.gap<e.warn && (narrow<.99 || outward>.3 || e.gap<2);
     return e;
   }
-  return {chart,edge,blocked,overlaps,routes};
+  for(const d of ports.values())if(blocked(d)||edge(d).gap<20)throw Error('Unsafe dock: '+d.id);
+  return {chart,edge,blocked,overlaps,routes,ports};
 }
 
 export class Harbor {

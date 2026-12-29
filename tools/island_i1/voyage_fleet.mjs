@@ -13,12 +13,30 @@ export class Fleet {
     this.sea=sea;
     this.pier=new Voyage(sea);
     this.ports={home:{...this.pier.boat},snow:{...this.pier.pier,yaw:this.pier.yaw,speed:0}};
+    for(const [id,{x,z,yaw}] of sea.ports??[])this.ports[id]={x,z,yaw,speed:0};
     this.tick=0;
     this.players=new Map();
     this.boats=new Set();
     this.pier.blocksCast=rect=>[...this.boats].some(b=>sea.overlaps(b.sim.boat,rect));
     this.berths=new Map();
     this.serial=0;
+  }
+  spawn(p){
+    const d=this.sea.ports?.get(p.port);
+    return d?{x:d.spawn[0]+(p.id%2?.6:-.6),z:d.spawn[1],y:.36,yaw:0}:foot(p.id);
+  }
+  // Administrative removal only. Never exposed as a socket command.
+  retire(id){
+    const def=this.sea.ports?.get(id);
+    if(!def)return;
+    for(const b of [...this.boats]){
+      if(b.lease===id || b.sim.captain.port===id)this.land(b,def.fallback);
+    }
+    for(const p of this.players.values())if(p.port===id){
+      p.port=def.fallback;p.field=false;p.foot=this.spawn(p);p.ready=null;
+    }
+    this.sea.ports.delete(id);
+    delete this.ports[id];
   }
   join(key) {
     let p=this.players.get(key);
@@ -33,7 +51,7 @@ export class Fleet {
     p.online=true;
     p.ready=null;
     p.moved=this.tick;
-    if (!p.boat) p.foot=foot(p.id);
+    if (!p.boat) p.foot=this.spawn(p);
     return p;
   }
   leave(p) {
@@ -77,7 +95,7 @@ export class Fleet {
     else b.rider=null;
     p.boat=null;
     p.ready=null;
-    p.foot=foot(p.id);
+    p.foot=this.spawn(p);
     p.moved=this.tick;
     if (!b.captain && !b.rider) {
       this.release(b);
@@ -96,6 +114,7 @@ export class Fleet {
   }
   message(p,msg) {this.pier.tell(p,msg);}
   atPier(p) {
+    if(this.sea.ports?.has(p.port))return distance(p.foot,this.spawn(p))<4.3;
     return p.port==='home' || (distance(p.foot,foot())<4.3 && Math.abs(p.foot.y+4.04)<1);
   }
   board(p,m) {
@@ -139,6 +158,21 @@ export class Fleet {
     if (!b) {
       if (m.op==='board' || m.op==='ride') return this.board(p,m);
       if (p.port==='home' && m.op==='cast') this.pier.command(p,m);
+      const d=this.sea.ports?.get(p.port);
+      if(d){
+        if(m.op==='home'){p.port=d.fallback;p.visits++;p.foot=foot(p.id);}
+        if(m.op==='walk' && [m.x,m.z,m.yaw].every(Number.isFinite) && this.tick>p.moved &&
+           distance(p.foot,m)<=Math.min(4,(this.tick-p.moved)*.16+.12)){
+          const onPier=Math.abs(m.x)<=2 && m.z>=5.5 && m.z<=d.center[1]-d.z;
+          const onLand=Math.hypot(m.x,m.z+d.z-d.center[1])<d.radius-3;
+          if(onPier||onLand){
+            if(distance(p.foot,m)>.01)p.stride=this.tick;
+            p.foot={x:m.x,y:.36,z:m.z,yaw:m.yaw};
+            p.moved=this.tick;
+          }
+        }
+        return;
+      }
       if (p.port!=='snow') return;
       if (m.op==='walk') this.walk(p,m);
       if (m.op==='home') {p.port='home';p.visits++;p.foot=foot();}
@@ -152,7 +186,7 @@ export class Fleet {
     if (m.boat!==b.id) return;
     const sim=b.sim;
     if (m.op==='ready') {
-      p.ready=m.port==='snow'||m.port==='home'?m.port:null;
+      p.ready=Object.hasOwn(this.ports,m.port)?m.port:null;
       p.report=this.tick;
       return;
     }
@@ -189,7 +223,7 @@ export class Fleet {
     if (b.pending) return;
     if (m.op==='input') sim.command(sim.captain,m);
     if (m.op==='dock' && sim.ready) {
-      const dest=sim.arrival?'snow':'home';
+      const dest=sim.dockPort;
       if (!this.reserve(b,dest,false)) return this.message(p,'Dock busy. Wait outside or turn back.');
       this.stop(b);
       b.pending=dest;
@@ -237,9 +271,10 @@ export class Fleet {
     const boat=b?s.boat:this.ports[p.port];
     const riders=[...this.players.values()].filter(q=>q.online).map(q=>({
       id:q.id,port:q.port,boat:q.boat?.id??0,seat:q.boat?(q.boat.captain===q?1:2):0,
-      foot:q.foot,pet:q.profile.pets.owned[0].species
+      foot:q.foot,moving:this.tick-q.stride<10,pet:q.profile.pets.owned[0].species
     }));
     return {...s.view(b?s.captain:p),tick:this.tick,boat,port:p.port,ashore:!b && p.port==='snow',
+      ...(this.sea.ports?.size?{stops:[...this.sea.ports.keys()]}:{}),
       helm:b?.captain===p,aboard:!!b,craft:b?.id??0,player:p.id,
       open:!!b?.open,invite:held?.open?held.id:0,busy:!!held,spawn:p.foot.x,
       passenger:!!b?.rider?.online,adrift:!!b && !b.captain?.online,

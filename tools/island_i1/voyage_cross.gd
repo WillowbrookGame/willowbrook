@@ -21,7 +21,7 @@ func _mainland() -> void:
 	Aerial.new().mainland(self)
 
 func _ready() -> void:
-	tab_key = "i6-key"
+	if tab_key=="i4-key": tab_key = "i6-key"
 	# Clear the north approach in the aerial backdrop. The I1 chart, all
 	# boat exclusions, the bridge, village and track keep their positions.
 	routes.omit.append_array([0.,36.])
@@ -171,7 +171,7 @@ func _draw_crew() -> void:
 		camera.fov = 61
 	if not flying and not _field_view():
 		super._draw_crew()
-		boat.visible = boat.visible and pier_art.visible
+		boat.visible = boat.visible and (state.aboard or pier_art.visible)
 	else:
 		for id in figures: figures[id].queue_free()
 		figures.clear()

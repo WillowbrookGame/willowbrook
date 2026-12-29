@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {Harbor,loadSea,dt} from './helm_world.mjs';
 import {createPreviewFishing} from '../../game/network/browser/fishing_progress_preview.mjs';
 
-const folder=process.argv[2], sea=loadSea(folder);
+const folder=process.argv[2], sea=loadSea(folder,process.argv.includes('--islands'));
 const results={}, trace=['case,tick,x,z,yaw,speed,clearance,warning,blocked'];
 const round=x=>Number(x.toFixed(4));
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));

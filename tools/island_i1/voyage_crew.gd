@@ -88,9 +88,12 @@ func _receive() -> void:
 		walking = false
 		touched.clear()
 
+func _ready_port() -> String:
+	return "snow" if shore_safe else ("home" if home_safe else "")
+
 func _controls() -> void:
 	if state.aboard and state.tick-sent_at>=12:
-		var safe := "snow" if shore_safe else ("home" if home_safe else "")
+		var safe := _ready_port()
 		if crew_test and crew_test.delay_landing(): safe = ""
 		_send({"op":"ready","port":safe})
 		sent_at = state.tick
@@ -137,6 +140,9 @@ func _figure(row: Dictionary) -> Node3D:
 	pet.position = Vector3(.72,0,-.4)
 	return root
 
+func _visitor_pose(_row: Dictionary) -> Variant:
+	return null
+
 func _draw_crew() -> void:
 	boat.visible = not in_activity and (state.aboard or not state.busy)
 	var seen := {}
@@ -166,6 +172,10 @@ func _draw_crew() -> void:
 			if not poses.has(row.boat): continue
 			pose = poses[row.boat]
 			pose = pose.translated_local(Vector3(-.73 if row.seat==1 else .73,1.03,-1.76))
+		elif row.port not in ["home","snow"]:
+			var visitor = _visitor_pose(row)
+			if visitor == null: continue
+			pose = visitor
 		elif row.port=="snow":
 			if row.id==state.player or not shore_safe: continue
 			var p: Dictionary = row.foot
@@ -184,6 +194,12 @@ func _draw_crew() -> void:
 		# on initial pier entry only. Never hide seats or delay input.
 		actor.visible = not (first_arrival and not row.boat and row.port=="home")
 		actor.global_transform = pose
+		# Reused crew models face along +Z on foot and when riding.
+		actor.get_child(0).rotation.y = 0. if row.boat or row.port not in ["home","snow"] else PI
+		if row.port not in ["home","snow"] and not row.boat:
+			var anim := Avatars.animator(actor.get_child(0))
+			var clip := "walk" if row.get("moving",false) else "idle"
+			if anim.current_animation!=clip: anim.play(clip,.18)
 		actor.get_child(1).position.x = -.66 if row.seat==1 else .66
 	first_arrival = false
 	for id in figures.keys():

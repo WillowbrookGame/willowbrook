@@ -281,6 +281,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	elif retry and e.keycode==KEY_R and e.is_pressed(): _action("retry")
 	else: super._unhandled_key_input(e)
 
+func _can_dock() -> bool:
+	return shore_safe if state.arrival else home_safe
+
 func _navigation_label(dist: int) -> String:
 	if state.port=="snow": return "Pier  %d m" % dist
 	return "Snowbell  %d m" % roundi(((boat.position-target)*XZ).length())
@@ -291,7 +294,7 @@ func _panel() -> void:
 	if not walking or failure:
 		super._panel()
 		if state.is_empty() or failure or not state.helm: return
-		if state.arrival and not shore_safe or not state.arrival and not home_safe:
+		if not _can_dock():
 			if buttons.has("dock"):
 				buttons.erase("dock")
 				_card(Rect2(522,596,236,80),Color("103646"))

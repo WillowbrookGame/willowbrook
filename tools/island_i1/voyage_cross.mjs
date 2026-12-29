@@ -30,7 +30,7 @@ export class Crossing extends Fleet {
   }
   seat(p){return p===this.air.pilot||p===this.air.rider}
   atGate(p){
-    return p.port==='home'?p.field:Math.hypot(p.foot.x-5,p.foot.z-6)<5;
+    return p.port==='home'?p.field:p.port==='snow' && Math.hypot(p.foot.x-5,p.foot.z-6)<5;
   }
   releaseAir(dest){
     for(const p of [this.air.pilot,this.air.rider]){

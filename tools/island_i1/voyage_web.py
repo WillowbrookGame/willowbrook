@@ -17,6 +17,7 @@ parser.add_argument('log', type=Path)
 parser.add_argument('--port',type=int,default=18343)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--pier',action='store_true')
+mode.add_argument('--islands',action='store_true')
 mode.add_argument('--cross',action='store_true')
 mode.add_argument('--bay',action='store_true')
 mode.add_argument('--fleet',action='store_true')
@@ -27,7 +28,7 @@ lock=threading.Lock()
 def record(data,role):
     with lock, args.log.open('a',encoding='utf8') as out:
         row=[time.time(),data]
-        if args.fleet or args.bay or args.cross: row.append(role)
+        if args.fleet or args.bay or args.cross or args.islands: row.append(role)
         out.write(json.dumps(row,separators=(',',':'))+'\n')
 
 files={'index.js':'application/javascript','index.wasm':'application/wasm','index.pck':'application/octet-stream',
@@ -102,7 +103,7 @@ def connect(ws):
             except OSError:
                 pass
 
-host=subprocess.Popen(['node',Path(__file__).with_name('host.mjs'),args.stage,'--cross' if args.cross else '--bay' if args.bay else '--fleet' if args.fleet else '--voyage']+(['--pier'] if args.pier else []),stdout=subprocess.PIPE,text=True)
+host=subprocess.Popen(['node',Path(__file__).with_name('host.mjs'),args.stage,'--islands' if args.islands else '--cross' if args.cross else '--bay' if args.bay else '--fleet' if args.fleet else '--voyage']+(['--pier'] if args.pier else []),stdout=subprocess.PIPE,text=True)
 try:
     port=int(host.stdout.readline())
     with serve(connect,local,args.port+1,origins=[origin],max_size=512,compression=None) as ws:

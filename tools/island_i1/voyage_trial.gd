@@ -55,7 +55,10 @@ func finish(ok: bool) -> void:
 func extra_frame(_row: Array) -> void:
 	pass
 
-func frame(_dt: float) -> void:
+func frame(dt: float) -> void:
+	record_frame(dt)
+
+func record_frame(_dt: float) -> void:
 	if done: return
 	var now := Time.get_ticks_usec()
 	var row := [phase,now,now-last if last else 0,client.state.tick,client.stage,client.shore_safe,client.home_safe,

@@ -1,0 +1,11 @@
+{
+  "eastRim": [[286,384],[307,427],[317,478],[310,532],[289,586],[253,633],[215,671],[179,696]],
+  "islands": [
+    {
+      "id":"lantern", "name":"Lantern Key", "shape":"lighthouse",
+      "center":[94,453], "radius":25, "dock":[94,409], "spawn":[0,6],
+      "transport":["boat"], "fallback":"home",
+      "colors":["ebb978","d8493c","275e59"]
+    }
+  ]
+}

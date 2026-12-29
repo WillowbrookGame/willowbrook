@@ -2,13 +2,14 @@ import {createServer} from 'node:net';
 import {Harbor,loadSea,dt} from './helm_world.mjs';
 
 // Desktop transport only. No HTTP endpoints, accounts or shared game process.
-const cross=process.argv.includes('--cross');
+const islands=process.argv.includes('--islands');
+const cross=islands||process.argv.includes('--cross');
 const bay=process.argv.includes('--bay');
 const fleet=cross||bay||process.argv.includes('--fleet');
 const World=cross?(await import('./voyage_cross.mjs')).Crossing:
   bay?(await import('./voyage_bay.mjs')).Bay:fleet?(await import('./voyage_fleet.mjs')).Fleet:
   process.argv.includes('--voyage')?(await import('./voyage_world.mjs')).Voyage:Harbor;
-const harbor=new World(loadSea(process.argv[2]));
+const harbor=new World(loadSea(process.argv[2],islands));
 const peers=new Map();
 const server=createServer(socket=>{
   let p=fleet?null:harbor.join();
