@@ -270,7 +270,7 @@ export class Fleet {
     const boat=b?s.boat:this.ports[p.port];
     const riders=[...this.players.values()].filter(q=>q.online).map(q=>({
       id:q.id,port:q.port,boat:q.boat?.id??0,seat:q.boat?(q.boat.captain===q?1:2):0,
-      foot:q.foot,moving:this.tick-q.stride<10,pet:q.profile.pets.owned[0].species
+      foot:q.foot,moving:this.tick-q.stride<10,pet:q.pet??q.profile.pets.owned[0]?.species??''
     }));
     return {...s.view(b?s.captain:p),tick:this.tick,boat,port:p.port,ashore:!b && p.port==='snow',
       ...(this.sea.ports?.size?{stops:[...this.sea.ports.keys()]}:{}),

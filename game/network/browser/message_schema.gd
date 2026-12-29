@@ -766,6 +766,21 @@ static func valid(message: Variant) -> bool:
 		"balloonStars":
 			return m.get("ok") is bool and _whole(m.get("earned"),0,50) and _whole(m.get("stars"),0,9007199254740991.0)
 		"rapids": return _rapids(m)
+		"islandTravel":
+			if m.get("status")=="denied": return true
+			if m.get("status")=="exit": return m.get("terminal") in ["airfield","beach"]
+			var s: Variant = m.get("state")
+			if m.get("status")!="active" or not s is Dictionary or not s.get("air") is Dictionary: return false
+			if not _whole(s.get("tick"),0,9007199254740991.0) or not _text(s.get("port"),32): return false
+			if not s.get("ships") is Array or not s.get("riders") is Array or s.ships.size()>64 or s.riders.size()>64: return false
+			for vehicle in [s.get("boat"),s.air.get("plane")]+s.ships:
+				if not vehicle is Dictionary: return false
+				for key in ["x","z","speed","yaw"]:
+					if not _num(vehicle.get(key),-5000,5000): return false
+			for row in s.riders:
+				if not row is Dictionary or not _whole(row.get("id"),1,2147483647) or not row.get("foot") is Dictionary: return false
+				if not _text(row.get("character"),16) or not _text(row.get("pet"),40): return false
+			return s.get("pets") is Dictionary and s.get("aboard") is bool and s.get("ashore") is bool
 		"rally": return _rally(m)
 		"welcome":
 			if m.has("campKey") and not _text(m.campKey,32): return false

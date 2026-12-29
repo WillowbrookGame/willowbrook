@@ -54,7 +54,7 @@ func _ready() -> void:
 	courier.position = FIELD+Vector3(0,.04,32)
 	courier.rotation.y = PI
 	guide.hide()
-	if OS.has_feature("web"):
+	if OS.has_feature("web") and not account:
 		var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
 		if "airfirst" in args or "seafirst" in args or "parktrip" in args:
 			airborne_test = CrossTrial.new()
@@ -237,7 +237,7 @@ func _panel() -> void:
 		super._panel()
 		if state.is_empty() or failure or in_activity or state.aboard:return
 		if walking: _desk()
-		elif state.port=="home": _button("transfer","Airfield",874,24,182,60)
+		elif not account and state.port=="home": _button("transfer","Airfield",874,24,182,60)
 		return
 	buttons.clear()
 	var a: Dictionary = state.air
@@ -246,7 +246,7 @@ func _panel() -> void:
 	_text(40,54,"WILLOWBROOK   /   SKY PILOT",16,MINT)
 	if _field_view():
 		_text(40,88,"Air Mail  /  Departures",20)
-		_button("transfer","Charter pier",984,25,248,70)
+		if not account: _button("transfer","Charter pier",984,25,248,70)
 		_desk()
 		return
 	if shore_safe: rally.prepare_race_text(layer)

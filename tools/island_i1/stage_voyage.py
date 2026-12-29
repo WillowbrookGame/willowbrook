@@ -1,4 +1,4 @@
-"""Copy tracked game dependencies into a disposable project without the account autoloads."""
+"""Copy tracked game dependencies into a disposable project for isolated travel or the opt-in connected game."""
 from pathlib import Path
 import hashlib
 import json
@@ -41,4 +41,21 @@ for name in ['town_distance.res','home/neighborhood/street_layout.gd','snowbell/
              'airfield/courier_0.glb','airfield/pilot_license.gd','snowbell/island_art.gd','snowbell/island.gd','snowbell/race.gd','snowbell/club.gd',
              'network/browser/activity_saves.mjs']:
     meta['sha256']['game/'+name]=hashlib.sha256((GAME/name).read_bytes()).hexdigest()
+if '--connected' in sys.argv:
+    # Ordinary Web export, kept outside the checkout. Do not copy account
+    # stores, an editor profile, untracked files or the server runtime.
+    names = subprocess.check_output(
+        ['git','ls-files','-z','browser-preview','web-arcade','project.godot',
+         'LICENSE','LICENSING.md','THIRD_PARTY_ART.md'], cwd=root).decode().split('\0')
+    for name in names:
+        if not name:
+            continue
+        src = root/name
+        dest = target/name
+        dest.parent.mkdir(exist_ok=True,parents=True)
+        shutil.copy2(src,dest)
+    for src in HERE.glob('connected*'):
+        meta['sha256'][src.relative_to(root).as_posix()] = hashlib.sha256(src.read_bytes()).hexdigest()
+        if src.suffix=='.gd':
+            shutil.copy2(src,target/src.name)
 (target/'inputs.json').write_text(json.dumps(meta,indent=2))

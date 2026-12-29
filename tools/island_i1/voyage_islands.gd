@@ -40,7 +40,7 @@ func _ready() -> void:
 			cone(root,base+Vector3.UP*20.15,2.45,.12,2.1,trim)
 		stops[d.id] = {"d":d,"root":root,"near":null,"safe":false,"check":0}
 
-	if OS.has_feature("web"):
+	if OS.has_feature("web") and not account:
 		var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
 		if "circuit" in args or "keytrip" in args or "guest" in args:
 			crew_test = null  # The guest tab also uses the shared trace role.

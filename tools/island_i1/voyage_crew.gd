@@ -3,6 +3,7 @@ extends "res://voyage.gd"
 const CrewTrial := preload("res://voyage_crew_trial.gd")
 const Avatars := preload("res://game/avatars/catalog.gd")
 const Pets := preload("res://game/pets/catalog.gd")
+var account: Node
 var ticket := ""
 var tab_key := "i4-key"
 var greeted := false
@@ -34,6 +35,7 @@ func _ready() -> void:
 	wake.hide()
 	line.hide()
 	bobber.hide()
+	if account: return
 	# Only an opaque key for this tab. All port, profile and seat data lives on the host.
 	ticket = str(JavaScriptBridge.eval("(()=>{try{return sessionStorage.getItem('"+tab_key+"')||''}catch{return ''}})()",true))
 	var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
@@ -47,6 +49,9 @@ func _send(m: Dictionary) -> void:
 	super._send(m)
 
 func _receive() -> void:
+	if account:
+		_accept_state()
+		return
 	ws.poll()
 	if ws.get_ready_state()==WebSocketPeer.STATE_CLOSED:
 		failure = "Reconnecting to the harbor..."
@@ -68,6 +73,10 @@ func _receive() -> void:
 	if state.ticket!=ticket:
 		ticket = state.ticket
 		JavaScriptBridge.eval("try{sessionStorage.setItem('"+tab_key+"',"+JSON.stringify(ticket)+")}catch{}",true)
+	_accept_state()
+
+func _accept_state() -> void:
+	if state.is_empty(): return
 	if failure:
 		failure = ""
 		last_tick = -1
@@ -124,6 +133,10 @@ func _note(what: String) -> void:
 	super._note(what)
 
 func _avatar(id: int) -> String:
+	if account:
+		for row in state.riders:
+			if row.id==id: return Avatars.sanitize(row.character)
+		return account._character
 	return "male-a" if id%2 else "female-a"
 
 func _figure(row: Dictionary) -> Node3D:
@@ -135,7 +148,7 @@ func _figure(row: Dictionary) -> Node3D:
 	model.scale = Vector3.ONE*2.5
 	var anim := Avatars.animator(model)
 	anim.play("idle")
-	var pet := Pets.make(row.pet)
+	var pet := Pets.make(row.pet) if row.pet else Node3D.new()
 	root.add_child(pet)
 	pet.position = Vector3(.72,0,-.4)
 	return root

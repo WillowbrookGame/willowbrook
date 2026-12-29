@@ -375,5 +375,36 @@ by 72.5 ms for slopes and track barriers. Split these tasks before
 changing the park art. The longest walking frame was 39.8 ms.
 The earlier solo race start and home pier hitches remain follow-ups.
 
-I9 connects the preview to the real game and replaces the home transfer
-shortcut. I10 checks the combined routes before S1 revisits Reef entry.
+## I9 - Connected game preview
+
+Use a new, empty scratch directory outside the checkout. Follow the I3 steps
+through trial.py with --connected passed to stage_voyage.py. This restores
+the real Town start scene, Web shell and account autoloads. Build from the
+scratch project's browser-preview/build.ps1 with matching Godot templates
+and a separate empty Web output directory. From the checkout root run
+
+```sh
+node tools/island_i1/connected_checks.mjs ../voyage
+node tools/island_i1/connected_preview.mjs ../voyage ../voyage-web
+```
+
+Open the printed loopback URL with the temporary accounts shown in the
+console. Each launch uses a fresh local server store. The Sky Pilot stands
+by the Airfield runway. Ask for a guided ride or complete the three Air Mail
+courses for manual flight. Take the ferry and walk to the offshore end of
+the charter pier for the boat. Walk away to use normal fishing. Omit the
+island-travel query or launch the standard host to test fallback play.
+
+The preview uses one authenticated /play connection. The normal account
+store owns the last safe port, license, pet, quests and garage. A short
+disconnect may restore a charter seat. Restarting the host with the same
+test store restores a safe dock abroad instead of a moving vehicle.
+The map stays resident and paused during the trip, with a separate 3D
+viewport for the crossing. There is no home terminal transfer button.
+Budget for the first opening and retained memory before I10. Check both
+directions, the social rally and five returns with a second player.
+
+After the route checks, revisit the wake and Snowbell paths. Replace the
+22 separate wake marks with a low-cost continuous trail if the boat budget
+holds. Move benches and trees clear of the route, including corners and
+the space beside the player for a companion. Preserve park landmarks.

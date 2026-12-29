@@ -266,7 +266,7 @@ func _panel() -> void:
 		if not state.taken and not state.cast:
 			_button("board","E    Take the helm",397,604,237,72,MINT)
 		elif state.taken and not msg: msg = "Charter at sea"
-		_button("cast","F    Reel in" if state.cast else "F    Cast at berth",646,604,237,72)
+		if not has_meta("connected"): _button("cast","F    Reel in" if state.cast else "F    Cast at berth",646,604,237,72)
 	if msg:
 		var w := int(font.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x)+48
 		_card(Rect2(640-w/2,480,w,54),INK)

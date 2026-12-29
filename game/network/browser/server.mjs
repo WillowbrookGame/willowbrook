@@ -146,7 +146,7 @@ function cleanPose(m,homes=null){
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,reefRandom,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
+export async function startLocalServer({source,reefRandom,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],islandTravel=null,chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -329,6 +329,8 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
   send, present:p=>peers.has(p.ws)&&!!p.profile,
   describe:p=>({alias:p.profile.username,character:accounts?character(p.profile):'male-a',...(accounts?wearing(p.profile):{})})
  });
+ // This optional adapter is injected only by the isolated island host.
+ const travel=accounts && islandTravel ? islandTravel({accounts,pets,character,admitted,send,fishing,rally}) : null;
  const paintballRewards=accounts?createPaintballRewards(accounts):null;
  const homeVisits=accounts&&enableHomeVisits===true?createHomeVisits({store:accounts,admitted,send:(p,m)=>send(p.ws,m),furnitureCatalog:(await load('public/furniture-catalog.js')).furnitureCatalog,character,homePetSpecies:p=>p?pets.homePetSpecies(p):[]}):null;
  // Explicit local-only opt-in. An absent or unhealthy worker keeps the arena on its solo route.
@@ -460,7 +462,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
   const p={ws,profile:null,zone:'private',x:0,y:0,z:0,yaw:0,moving:false,grounded:true,seen:Date.now(),updated:0,window:Date.now(),messages:0,alive:true,interiorBusiness:null,interiorHome:null,carId:null};peers.set(ws,p);
   ws.on('error',()=>{});
   ws.on('pong',()=>p.alive=true);
-  ws.on('close',()=>{rapids.leave(p);mailDash?.leave(p);camping.leave(p,Date.now());voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
+  ws.on('close',()=>{travel?.leave(p);rapids.leave(p);mailDash?.leave(p);camping.leave(p,Date.now());voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
   ws.on('message',data=>{
    const now=Date.now();
    if(now-p.window>=1000){p.window=now;p.messages=0;}
@@ -506,7 +508,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
       }
       // One visible avatar per account. A stale tab must not stay visible after a reload.
       for(const previous of peers.values())if(previous!==p&&previous.profile?.id===result.profile.id){
-       voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); rapids.leave(previous);mailDash?.leave(previous);previous.profile=null;
+       travel?.leave(previous);voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); rapids.leave(previous);mailDash?.leave(previous);previous.profile=null;
        send(previous.ws,{type:'denied',error:'This account joined from another window.'});
        previous.ws.close(1008,'Session replaced');
       }
@@ -515,7 +517,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
       catch{deny('The local account store could not recover your progress.');return;}
       p.profile=result.profile;p.session=result.session;p.housePaint=m.housePaint===true&&typeof accounts.setHomePaint==='function';vehicleWorld.sync(p);p.chatAvailable=chat.available(p);p.voiceAvailable=voice.available(p);
       send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,
-       climbStart:p.profile.climbStart,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
+       ...(travel?{islandTravel:true,islandResume:travel.recovery(p)}:{}),climbStart:p.profile.climbStart,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
       if(m.type==='resume'){paintball?.resume(p,now);void matches?.resume(p,now);}
       else{paintball?.forgetAccount(p.profile.id);matches?.forgetAccount(p.profile.id);}
       world();
@@ -532,11 +534,16 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
    }
    if(accounts&&m.type==='voice'){voice.handle(p,m);return;}
    if(accounts&&m.type==='logout'){
+    travel?.leave(p);
     voice.leave(p);
     try{accounts.logout(p.session);}catch{send(ws,{type:'denied',error:'The local account store could not save the sign-out.'});}
     clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,now,{revoke:true});matches?.disconnect(p,now,{revoke:true});rapids.leave(p);mailDash?.leave(p);p.profile=null;p.session=null;ws.close(1000,'Signed out');world();return;
    }
    if(matches?.active(p)&&!['paintballLobby','paintballMatch','chat','hideSeek'].includes(m.type))return;
+   if(travel && m.type==='islandTravel'){travel.handle(p,m);return;}
+   // An active traveler cannot also walk, fish or claim work at the old terminal.
+   if(travel?.active(p) && !['rally','chat'].includes(m.type) &&
+      !(m.type==='progress' && m.action==='activitySave'))return;
    if(m.type==='hideSeek'&&hideSeek){
     const action=['join','start','tag','leave','state','accept','decline'].includes(m.action)?m.action:'invalid';
     const result=action==='state'&&Object.keys(m).length===2?{ok:true}:hideSeek.handle(p,m);
@@ -1020,6 +1027,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
  const voiceTick=voiceConfig&&accounts?setInterval(()=>voice.tick(peers.values()),1000):null;
  const heartbeat=setInterval(()=>{for(const p of peers.values()){if(!p.alive||!admitted(p)&&Date.now()-p.seen>7000){p.ws.terminate();continue;}p.alive=false;p.ws.ping();}},4000);
  async function close(){
+  travel?.close();
   clearInterval(rallyTick);
   clearInterval(snapshots);clearInterval(heartbeat);clearInterval(vehicleTick);clearInterval(voiceTick);
   hockey.close();worker?.close();

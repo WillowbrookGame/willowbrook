@@ -125,7 +125,7 @@ func advance() -> void:
 
 func arrive(where: Vector3, data: Dictionary, pets: Dictionary) -> void:
 	saved = data.duplicate(true)
-	club.bind_account(self)
+	club.bind_account(session if session else self)
 	visiting = true
 	player.position = where+Vector3.UP*.08
 	player.rotation.y = PI
@@ -177,6 +177,9 @@ func _mode(next: String) -> void:
 		returned.emit()
 
 func _join() -> void:
+	if session:
+		super._join()
+		return
 	display.message = "Friends races are available in the full game."
 
 func _input(event: InputEvent) -> void:

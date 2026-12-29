@@ -40,10 +40,10 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		args = PackedStringArray(str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&"))
-	if "trial" in args:
+	if not has_meta("connected") and "trial" in args:
 		trial = Trial.new()
 		trial.setup(self,args)
-	fault = "fault" in args
+	fault = not has_meta("connected") and "fault" in args
 
 func _connect_harbor(port: int) -> void:
 	if not OS.has_feature("web"): return super._connect_harbor(port)
