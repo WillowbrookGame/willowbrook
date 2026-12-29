@@ -62,28 +62,53 @@ cost 111–155 ms together. Savings and a transition below 200 ms remain
 untested. Repeat selection reached controls in 4.93 and 4.96 s, including
 3.28 and 3.36 s rebuilding the world. Keep freeing each Reef on climb.
 
-**S6a proposal.** Review the existing entry spikes against the 200 ms
-threshold before implementing shared visibility. Start with one real
-charter and one diver on separate disposable accounts. Test both headings
-on desktop with a switch that can restore the current S1 and S5 behavior.
+## S6a · One charter overhead
 
-- In `connected_host.mjs`, `publish` returns early for a diver and filters
-  diving riders off the deck. Preserve both rules. Send a separate,
-  bounded nearby view through the existing session. Use the host's
-  accepted poses and transient IDs. Include only position, depth, heading
-  and motion as needed. Clear stale views on exit, disconnect and timeout.
-  Keep account data, saves and physics out of the visual representation.
-- Reuse `survey.gd` and `bake_shallows.gd` for coordinate conversion.
-  Check the ladder at Reef (-6.8, 22.4) and Town (-28.90, 274.44). A
-  stationary hull there fails the host shore test. Use Town X -58.90 to
-  1.10 along Z 284.44. The midpoint maps to Reef (-13.23, 14.74).
-  Static hull checks passed in both directions at 0.5 m intervals.
-  Verify actual steering, alignment and harmless surfacing there.
-- Prove the hull first. Then show a swimmer from the boat and deck
-  window. Add wake and depth-dependent sound last. Check caves, sunset
-  and stale actors. Compare matched effects-off and effects-on passes
-  with a desktop partner and one Lenovo tab. Separate S5 entry costs
-  from crossing frames. Keep the five-trip integration run for S7.
+In the connected preview a diver subscribes after entering the Reef.
+Append `&reef-traffic=0` to the island travel URL before loading to skip
+the subscription. This leaves the shallows and normal Reef session alone.
+The host sends one crewed boat within 36 m, up to 20 m deep, through
+the existing session. It sends the transient craft ID, Reef X/Z and yaw
+with a server tick. No crew profiles, extra saved data or collision bodies.
+The client interpolates three shared meshes, hides them in caverns or
+beyond 32 m and clears the view on withdrawal or after 600 ms of silence.
+The retiring Reef owns the view.
+
+Run `node tools/island_i1/charter_view_checks.mjs <staged-project>`
+against the matching chart. The inverse transform uses the scene origin
+and rotation from the same chart as the shallow seabed. Steer along
+Town Z 284.44 across X −58.90 to 1.10 and back. The midpoint maps to
+Reef (−13.23, 14.74), 10 m south of the ladder and clear of shore.
+
+**Measured from 37acfd3 plus S6a.** One desktop run and one Lenovo
+TB361FU Chrome run, one tab, disposable accounts, shared day. A scripted
+desktop captain used the regular login, board, helm and tow protocol.
+The diver held position during passes, surfaced through the stopped
+boat, swam back and climbed. The hull cleared after both range exits
+and tow. The old Reef was released. No browser or game errors logged.
+
+| Lenovo passes | FPS | p95 | Worst | Peak draws | Peak video MiB | Hull JSON bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off, east + west | 46.87 | 26.6 ms | 71.5 ms | 106 | 242.14 | 0 |
+| On, east + west | 47.30 | 26.5 ms | 61.0 ms | 120 | 242.14 | 9,852 |
+
+Each east pass included a screenshot. West without capture peaked at
+31.8 ms off and 31.2 ms on. Treat these as similar in one short run.
+The nearest passes were 0.17 and 0.19 m from the diver. The view agreed
+within 1.7 cm and 0.024 degrees at matching ticks. At the crossing it
+trailed the captain's received state by roughly 0.18 s (2.5–2.6 m at
+14.5 m/s). This estimate includes buffering and sampling. It is not a
+comparison of two rendered screens. Keep the delay visible in S6b checks.
+
+The Lenovo ascent peaked at 67.4 ms. Desktop ascent reached 115.6 ms
+with a 95.4 ms WebGL program query. The tablet still recorded a 351.6 ms
+entry and 154.3 ms initial swim before the captain joined, with visibility
+off. Keep the S5 follow-up open. No release decision from this run.
+
+**Next, S6b.** Show one swimmer from the charter and platform window.
+Check depth, caves, sunset, disconnect, simultaneous positions and
+duplicate cleanup. Leave wake and engine sound for S6c, then measure
+sailing and swimming separately. Keep the five returns for S7.
 
 ## S5 follow-up · Waterline hitches and connected horizon
 

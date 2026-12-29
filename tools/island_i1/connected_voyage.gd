@@ -18,6 +18,7 @@ var entry_requested := false
 var crossing_time := 0.
 var wash_audio: AudioStreamPlayer
 var waiting_water := 0
+var overhead: CharterView
 var exit_op := ""
 var entry_choice := 0
 const ENTRIES := ["Ladder","Step in","Jump"]
@@ -277,6 +278,8 @@ func water_reply(status: String) -> void:
 		reef.preparing=false
 		reef._activate()
 		account._send_pose()
+		if not OS.has_feature("web") or JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic') !== '0'",true):
+			_send({"op":"watchCharter","enabled":true})
 		_splash()
 		reef._bubbles.volume_db=-30
 		var fade: Tween=reef.create_tween()
@@ -317,7 +320,20 @@ func climb(stuck: bool) -> void:
 func swim_tick() -> void:
 	if waiting_water and Time.get_ticks_msec()>=waiting_water: _water_request(exit_op)
 
+func receive_charter(tick: int, hull: Variant) -> void:
+	if deck_mode!="diving" or not dive_prep: return
+	if hull==null:
+		if overhead: overhead.clear()
+		return
+	if not overhead:
+		overhead=CharterView.new()
+		dive_prep.reef.add_child(overhead)
+		overhead.setup(boat)
+	overhead.push(tick,hull)
+
 func land(disconnected: bool) -> void:
+	# The view belongs to the retiring Reef, never the saved deck.
+	overhead=null
 	var reef=dive_prep.reef
 	if reef.theft.recovered_gear: get_tree().set_meta("scuba_shop_return","gear")
 	reef._reset_input()
@@ -766,3 +782,57 @@ func _travel_scenery(enabled: bool) -> void:
 
 func beach_ready() -> bool:
 	return shore_view!=null and shore_view.finished
+
+# One display-only hull in the diver's World3D. Share existing meshes
+# without duplicating the boat scene, crew, collision shapes or helm.
+class CharterView extends Node3D:
+	var samples: Array[Dictionary]=[]
+	var craft:=0
+	var display_tick:=0.
+	var last_ms:=0
+
+	func setup(source: Node3D) -> void:
+		hide()
+		scale=source.scale
+		for part in source.find_children("*","MeshInstance3D",true,false):
+			if part.name not in [&"HullDeck",&"Outboards",&"Pilothouse"]: continue
+			var copy:=MeshInstance3D.new()
+			copy.mesh=part.mesh
+			copy.transform=source.global_transform.affine_inverse()*part.global_transform
+			copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(copy)
+
+	func clear() -> void:
+		hide()
+		craft=0
+		samples.clear()
+		set_process(false)
+
+	func push(tick: int, hull: Dictionary) -> void:
+		# Town sea is at -.16, while the Reef surface is at zero.
+		var pos:=Vector3(hull.x,-.646-(-.16),hull.z)
+		if craft!=int(hull.id) or samples.is_empty() or tick-samples.back().tick>20:
+			clear()
+			craft=int(hull.id)
+			display_tick=tick-7.
+			set_process(true)
+		elif tick<=samples.back().tick: return
+		last_ms=Time.get_ticks_msec()
+		samples.append({"tick":tick,"pos":pos,"yaw":hull.yaw})
+		if samples.size()>5: samples.pop_front()
+
+	func _process(dt: float) -> void:
+		if samples.is_empty() or Time.get_ticks_msec()-last_ms>600:
+			clear()
+			return
+		var newest: float=samples.back().tick
+		display_tick=minf(newest,display_tick+dt*clampf(60.+(newest-display_tick-7.)*1.5,54.,66.))
+		while samples.size()>1 and samples[1].tick<=display_tick:
+			samples.pop_front()
+		var a:=samples.front() as Dictionary
+		var b:=samples[1] if samples.size()>1 else a
+		var t:=clampf((display_tick-a.tick)/maxf(1.,b.tick-a.tick),0.,1.)
+		position=(a.pos as Vector3).lerp(b.pos,t)
+		rotation.y=lerp_angle(a.yaw,b.yaw,t)
+		var reef=get_parent()
+		visible=reef.caverns.current<0 and reef.diver.position.distance_squared_to(position)<32.*32.

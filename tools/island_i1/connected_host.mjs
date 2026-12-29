@@ -9,6 +9,28 @@ const allowed=new Set(['strip','ready','board','ride','invite','swap','take','to
 const idle=(w,q)=>!q.boat && !w.seat(q);
 const near=(p,x,z)=>p.grounded && !p.vehicleSeat && Math.abs(p.y)<2 && Math.hypot(p.x-x,p.z-z)<=4;
 
+// Inverse of bake_shallows.gd's placement on the Town chart. Only the
+// nearest occupied charter crosses the zone boundary, in Reef coordinates.
+export function nearestCharter(sea,boats,p){
+  if(p.zone!=='reef'||p.y < -20)return null;
+  const [ox,oz,deg]=sea.chart.reef;
+  const angle=deg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const tx=ox+c*p.x-s*p.z, tz=oz+s*p.x+c*p.z;
+  let best=null,range=36;
+  for(const crew of boats){
+    if(!crew.captain?.online && !crew.rider?.online)continue;
+    const b=crew.sim.boat;
+    const gap=Math.hypot(b.x-tx,b.z-tz);
+    if(gap>=range)continue;
+    range=gap;
+    const x=b.x-ox,z=b.z-oz;
+    // The helm moves along (sin yaw, cos yaw), clockwise from +Z.
+    best={id:crew.id,x:Math.round((c*x+s*z)*100)/100,z:Math.round((c*z-s*x)*100)/100,
+          yaw:Math.round((b.yaw+angle)*1000)/1000};
+  }
+  return best;
+}
+
 export function islandTravel(stage){
   return ({accounts,pets,character,admitted,send,fishing,rally,progress,logDive})=>{
     const w=new Crossing(loadSea(stage,true));
@@ -104,6 +126,7 @@ export function islandTravel(stage){
       }
       logDive(p);
       q.diving=false;
+      q.watch=null;
       q.foot={...q.foot,x:q.id%2 ? .64 : -.64,z:27,yaw:Math.PI};
       reply(p,{status:'dry'});
       return true;
@@ -113,6 +136,7 @@ export function islandTravel(stage){
       if(!q)return;
       if(q.diving)logDive(p);
       q.diving=false;
+      q.watch=null;
       checkpoint(q);
       q.rest=null;
       active.delete(p);
@@ -155,6 +179,14 @@ export function islandTravel(stage){
       if(!admitted(p)){leave(p);return;}
       checkpoint(q);
       if(q.diving){
+        // A dropped subscription or an empty range sends just one clear.
+        if(q.watch && w.tick>=q.watch.next){
+          const hull=q.watch.enabled?nearestCharter(w.sea,w.boats,p):null;
+          if(hull || q.watch.seen)reply(p,{status:'overhead',tick:w.tick,hull});
+          q.watch.seen=!!hull;
+          q.watch.next=w.tick+6;
+          if(!q.watch.enabled)q.watch=null;
+        }
         const h=q.ladderHelp;
         if(h && Math.hypot(p.x-h.x,p.y-h.y,p.z-h.z)>=1.5)q.ladderHelp=null;
         return;
@@ -195,6 +227,11 @@ export function islandTravel(stage){
       const q=active.get(p);
       if(!q)return;
       if(q.diving){
+        if(m.op==='watchCharter' && typeof m.enabled==='boolean'){
+          if(!q.watch && m.enabled)q.watch={next:0,seen:false};
+          if(q.watch)q.watch.enabled=m.enabled;
+          return;
+        }
         if(m.op==='guide' && p.zone==='reef')q.ladderHelp={start:Date.now(),x:p.x,y:p.y,z:p.z};
         if(m.op==='descend')reply(p,{status:'wet'});
         return;

@@ -780,6 +780,11 @@ static func valid(message: Variant) -> bool:
 		"worldClock":
 			return _whole(m.get("seq"),1,2147483647) and _clock(m.get("worldClock"))
 		"islandTravel":
+			if m.get("status")=="overhead":
+				if not _whole(m.get("tick"),0,9007199254740991.0) or not m.has("hull"): return false
+				var hull: Variant=m.hull
+				if hull==null: return true
+				return hull is Dictionary and _whole(hull.get("id"),1,2147483647) and _num(hull.get("x"),-5000,5000) and _num(hull.get("z"),-5000,5000) and _num(hull.get("yaw"),-10,10)
 			if m.get("status") in ["wet","dry","blocked","tooFar"]: return true
 			if m.get("status")=="introduction": return m.get("ok") is bool
 			if m.get("status")=="denied": return true

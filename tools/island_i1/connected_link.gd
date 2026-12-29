@@ -57,6 +57,9 @@ func open(resume := false) -> void:
 		waiting = Time.get_ticks_msec()+6000
 
 func receive(packet: Dictionary) -> void:
+	if packet.status=="overhead":
+		if underwater and voyage: voyage.receive_charter(packet.tick,packet.hull)
+		return
 	waiting = 0
 	match packet.status:
 		"wet","dry","tooFar","blocked":
