@@ -1,4 +1,4 @@
-"""Build a disposable, offline Godot project with only the I1 dependencies."""
+"""Build a disposable, offline Godot project for the I1 survey and I2 helm."""
 from pathlib import Path
 import hashlib
 import json
@@ -29,6 +29,12 @@ def stage(target):
 
     for name in ["project.godot", "ocean.gd", "model.gd", "ocean.tscn", "geography.json", "survey.gd"]:
         asset(HERE / name, name)
+    for name in ["helm.gd", "helm.tscn"]:
+        asset(HERE / name, name)
+    for name in ["helm_world.mjs", "host.mjs", "play.py", "test_helm.mjs"]:
+        asset(HERE / name)
+    for name in ["fishing_progress_preview.mjs", "fishing_catalog_preview.mjs"]:
+        asset(GAME / "network/browser" / name)
     asset(HERE / "stage.py")
     asset(HERE / "trial.py", "trial.py")
     for name in ["snowbell/course.gd", "scuba/reef_events.gd", "network/browser/reef_events.json",

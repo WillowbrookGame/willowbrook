@@ -24,9 +24,7 @@ const buildings=[[-29.4,-20.6,4.5,11.5],[21.85,27.15,6.8,11.2],[-23.9,-14.1,30.2
 const pierPool={x:5,z:-11};
 const spots=[...[-52,-44,-36,-28,-20,-12,12,20,44,52].map(x=>({x,z:-3})),...[-4,-12,-20,-28].flatMap(z=>[{x:-5,z},z===-12?pierPool:{x:5,z}]),{x:25,z:-4},{x:39,z:-4},{x:23.5,z:-10},{x:40.5,z:-10}];
 const within=(p,[x1,x2,z1,z2])=>p.x>=x1&&p.x<=x2&&p.z>=z1&&p.z<=z2;
-const boat=p=>holds.some(r=>within(p,r));
 const dock=p=>(Math.abs(p.x)<=2.2&&p.z>=-23)||(Math.abs(p.x)<=3.25&&p.z>=-35&&p.z<=-23)||(Math.abs(p.x-32)<=2.2&&p.z>=-11)||(Math.abs(p.x-32)<=7&&p.z>=-11.45&&p.z<=-6);
-const water=p=>Math.abs(p.x)<57&&p.z>=-55&&p.z<1&&!dock(p)&&!boat(p);
 const stand=p=>p.grounded&&Math.abs(p.y)<1.4&&Math.abs(p.x)<57&&(p.z>=1&&p.z<=5||p.z<1&&dock(p));
 const d=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 const stretch=(p,q,t)=>({x:p.x+(q.x-p.x)*t,z:p.z+(q.z-p.z)*t});
@@ -43,7 +41,12 @@ const fishRow=r=>id24(r?.id)&&knownType(r.type);
 const catchReceipt=r=>fishRow(r)&&id24(r.castId)&&rid(r.requestId);
 const saleReceipt=r=>id24(r?.quoteId)&&Number.isSafeInteger(r.count)&&r.count>=1&&r.count<=maxBag&&Number.isSafeInteger(r.total)&&r.total>=1&&r.total<=maxBag*50;
 const needsRecovery='Your fishing save needs recovery. You can keep playing; your saved fish and Stars were not changed.';
-export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(0x100000000)/0x100000000,id=()=>randomBytes(12).toString('hex')}={}){
+export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(0x100000000)/0x100000000,id=()=>randomBytes(12).toString('hex'),offshoreHull=null}={}){
+ // With no charter host the preview retains its original two permanent moorings.
+ const boat=p=>within(p,holds[0])||(offshoreHull?offshoreHull(p):within(p,holds[1]));
+ const water=p=>Math.abs(p.x)<57&&p.z>=-55&&p.z<1&&!dock(p)&&!boat(p);
+ // Return an idle line if the boat crosses. A fish already on the reel stays hooked.
+ const crossed=l=>offshoreHull&&!l.visual.reel&&!clear(l.origin,l,v=>!offshoreHull(v));
  const fish=new Map(), lines=new Map();
  let refresh=clock(), last=clock();
  function saved(profile){
@@ -133,7 +136,7 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
  }
  function update(p,now){
   const l=lines.get(p);
-  if(l&&(now>l.visual.expiresAt||!eligible(p,now)||!stand(p)||d(p,l.origin)>1.25))clearLine(p);
+  if(l&&(now>l.visual.expiresAt||!eligible(p,now)||!stand(p)||d(p,l.origin)>1.25||crossed(l)))clearLine(p);
  }
  function apply(p,m,now=clock()){
   const op=m.operation;
@@ -187,6 +190,7 @@ export function createPreviewFishing(store,{clock=Date.now,random=()=>randomInt(
    const v=l.visual, f=fish.get(v.fishId);
    if(now<v.landAt)return no('Wait for the line to land.');
    if(!stand(p)||d(p,l.origin)>1.25){clearLine(p);return no('Stay beside your fishing line.');}
+   if(crossed(l)){clearLine(p);return no('Boat passing! Cast again in clear water.');}
    if(!f||f.owner!==p||now<v.biteAt||now>v.expiresAt){
     clearLine(p);return no(!f?'No fish took the bait.':now<v.biteAt?'Too soon! Wait for the bite.':'The fish got away.');
    }

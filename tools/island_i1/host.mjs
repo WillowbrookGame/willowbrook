@@ -1,0 +1,47 @@
+import {createServer} from 'node:net';
+import {Harbor,loadSea,dt} from './helm_world.mjs';
+
+// Desktop transport only. No HTTP endpoints, accounts or shared game process.
+const harbor=new Harbor(loadSea(process.argv[2]));
+const peers=new Map();
+const server=createServer(socket=>{
+  const p=harbor.join();
+  peers.set(socket,p);
+  socket.setNoDelay(true);
+  socket.setTimeout(6000,()=>socket.destroy());
+  socket.on('error',()=>socket.destroy());
+  socket.on('close',()=>{
+    peers.delete(socket);
+    harbor.leave(p);
+  });
+  let data='';
+  socket.on('data',bytes=>{
+    data+=bytes.toString();
+    let end;
+    while ((end=data.indexOf('\n'))>=0) {
+      if (end>512) return socket.destroy();
+      let message;
+      try { message=JSON.parse(data.slice(0,end)); }
+      catch { return socket.destroy(); }
+      harbor.command(p,message);
+      data=data.slice(end+1);
+    }
+    if (data.length>512) socket.destroy();
+  });
+});
+server.listen(0,'127.0.0.1',()=>console.log(server.address().port));
+let then=performance.now(), due=0;
+setInterval(()=>{
+  const now=performance.now();
+  due+=Math.min(100,now-then);
+  then=now;
+  if (due<dt*1000) return;
+  while (due>=dt*1000) {
+    harbor.advance();
+    due-=dt*1000;
+  }
+  for (const [socket,p] of peers) {
+    if (!socket.writable || socket.writableLength>8192) continue;
+    socket.write(JSON.stringify(harbor.view(p))+'\n');
+  }
+},5);

@@ -14,6 +14,7 @@ var survey = read("survey")
 var routes = read("routes")
 var island: Node3D
 var pier_art: Node3D
+var inshore: Node3D
 var snow: Node3D
 var ridge: Node3D
 var details: Node3D
@@ -189,9 +190,12 @@ func _beach() -> void:
 	pier_art = Node3D.new()
 	island.add_child(pier_art)
 	prop(pier_art,"deep-sea-charters",Vector3(-37,-.72,140),1,PI)
-	prop(pier_art,"island-inshore-charter",Vector3(-26.5,-.629,151),1.85,PI)
+	_moor_inshore()
 	ferry = prop(self,"willowbrook-shuttle",Vector3(-.35,.077,65.58))
 	boat = prop(self,"island-offshore-charter",Vector3(-48,-.646,151),1.9,PI)
+
+func _moor_inshore() -> void:
+	inshore = prop(pier_art,"island-inshore-charter",Vector3(-26.5,-.629,151),1.85,PI)
 
 func _mountains(parent: Node3D, close: bool) -> void:
 	for i in survey.peaks.size():
