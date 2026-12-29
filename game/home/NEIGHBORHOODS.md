@@ -84,6 +84,51 @@ Willow Bend Lot 8 has ID 109. The 13-block catalog and six Town addresses
 allow a synthetic check of 110 slots. The real 100-profile and default
 16-connection limits are unchanged. This is not a capacity test.
 
+### H5 integration and remaining work
+
+The opt-in route passed five Town–Brookside round trips on `a98ce38`.
+One foreground Chrome tab on a Lenovo TB361FU drove with a desktop
+passenger on an isolated server. Automated steering used normal vehicle
+inputs through all 50 crossings. The test positioned players for boarding,
+door visits and quest stops. Keep the H5 switches off by default pending
+a separate rollout decision.
+
+| Measurement | Result |
+| --- | --- |
+| Navigation to Town controls, including local transfer and sign-in | 21.63 s, uncontrolled cache |
+| Ten drives, 48,464 frame intervals | 58.6 FPS, p95 22.3 ms, worst 66.6 ms |
+| Brookside Lot 1 guest request to full swing | 1.43 s first, 1.01 s repeat |
+| Worst guest opening frame | 111 ms first, 33.4 ms repeat |
+| Chrome PSS in MiB after each Town dismount | 1,427 / 1,439 / 1,460 / 1,474 / 1,454 |
+
+Every return released all streets. No orphan nodes appeared. The same
+player, camera and fox persisted. Chrome started at 1,440 MiB, peaked at
+1,479 MiB in samples and fell to 1,381 MiB while idle before clearing
+the recording arrays. The recorder disconnected during export after the
+final measurement. The trace was recovered in chunks. The 878 ms export
+pause occurred outside gameplay.
+
+The passenger disconnected after trip three and rejoined without a
+duplicate. Both guest visits returned to the correct doorstep. A restarted
+copy of the disposable store preserved the Café delivery step. Completing
+the Library quest paid three stars once. Replaying the receipt paid zero.
+Switching the desktop owner to the fallback picker and back preserved
+Brookside Lot 1. The reopened store retained 39 owner and loan pairs
+across 46 plots. Keep neighborhood storage enabled during route rollback.
+
+#### Checks before enabling housing by default or increasing capacity
+
+- Profile the first guest opening separately from the stocked furniture
+  editor. The 111 ms gap overlapped 72 ms of `home/room.gd` preparation.
+  Check full wait and time to walk through as well as the longest frame.
+- Repeat the purchase and visit through the packaged Bank UI, then test
+  reconnecting inside a home and on the far side of a crossing. Confirm
+  locks, deliveries, furniture and parking survive a restart.
+- Run the [simulated-player checks](#release-test-simulated-players)
+  on disposable data. Two connected players and a synthetic last address
+  give no evidence for higher concurrency. Check longer-session memory
+  separately.
+
 ### Street geometry
 
 The origin for block i is (−144 − 134i, 0, −12). The first seam at
@@ -145,7 +190,7 @@ first guest opening at Cedar Lot 3 took 1.43 s with two intervals above
 straight street checks. All 16 doors, 16 mailboxes and 16 driveway markers
 matched their projected server positions to within 1 mm.
 
-### Before adding more streets
+### Earlier two-street measurements
 
 One Lenovo run showed 57.1 FPS walking west through the new gate, 55.6
 driving west with a passenger and 25.4 walking east toward Town. The
@@ -163,7 +208,8 @@ give a spot check only. Repeat opening took 972 and 1,007 ms respectively.
 Remaining work includes the first room script and setup (109 and 101 ms
 intervals) and rebuilding a stocked editor (124 ms interval on reopening
 with no script loads). Separate UI creation from rendering before changing
-either. Retained memory, extended travel and reconnects still need checks.
+either. See the [H5 integration results](#h5-integration-and-remaining-work)
+for the later route, memory and passenger reconnect checks.
 
 ## H3 · Walk or drive to Cedar Grove
 

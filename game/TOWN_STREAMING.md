@@ -82,7 +82,7 @@ The [browser launch settings](../README.md#browser-launch-and-rollback) now enab
 ### Before a release
 
 - Verify the [Web template](../browser-preview/shader-experiment/README.md) on the build machine. Without the local template, the build keeps the connected map but falls back to eager compilation. Check both links on the actual packaged build.
-- Repeat five round trips on the expanded map with disposable server accounts. Check retained memory after leaving each area, a second player's position and room visibility, reconnects on both sides of a crossing, pet continuity and exactly one quest payout after signing back in. The earlier five-trip campsite check predates River Valley and the public doors.
+- The [H5 integration check](home/NEIGHBORHOODS.md#h5-integration-and-remaining-work) covered five Town–Brookside round trips, passenger reconnect, guest visits, pets, one quest payout and fallback routing. Repeat the wider route through River Valley, public interiors and the Island on the packaged build. Track retained memory, room visibility and reconnects on both sides of each crossing.
 - Check City Hall denial and re-entry in the browser, the Bank elevator, one playable Arcade cabinet and a Museum garden visit. A successful doorway crossing covers only the threshold and room handoff.
 - Recheck the separate Reef entry and return with a saved catch and a pet. Investigate the known entry glitch during the Scuba pass. The connected Dive Shop ends at the dive interaction.
 
@@ -90,4 +90,6 @@ The [browser launch settings](../README.md#browser-launch-and-rollback) now enab
 
 - Compare the first Wildwater activity menu with repeat opens. Separate first-use audio and menu preparation from walking. Recheck the Vet as the first room, especially time to pass and shader work when walking inside. Remaining opening gaps over 100 ms include the varied Vet visit, Bank coin work and Museum atrium. Prioritize stalls of 200 ms or more.
 - Keep the current startup tradeoff for now. Follow the [Airfield comparison](airfield/README.md) to distinguish transfer time from engine and Town preparation, and preserve the smooth gate crossing.
-- Start residential streaming with one home and verify owner and guest access on the server. Keep the overflow Neighborhood separate until instance assignment, full destinations and reconnect routing are handled. Air Mail Dash, flights, raft rides and Scuba retain their activity transitions.
+- The six Town houses and growing neighborhoods remain opt-in. Follow the [housing checks](home/NEIGHBORHOODS.md#h5-integration-and-remaining-work) before changing defaults or player limits. Keep the land opposite each residential junction available for future attractions.
+- Recheck the first Dive Shop door wait. Loading on interaction reduced the worst approach frame from 144.4 to 33.4 ms in the paired Lenovo run. The wait to walk through rose from 0.30 to 1.75 s. Measure that wait separately from entering the Reef.
+- For the Scuba pass, reproduce the Reef entry glitch on the current activity transition first. Record first and repeat entry to usable controls, first-turn frame gaps, retained memory and return to the correct Island location. Verify the server's catch inventory, pet and multiplayer state before choosing a streaming design. Air Mail Dash, flights and raft rides also retain activity transitions.
