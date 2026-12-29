@@ -1,9 +1,19 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://game/scuba/reef.gd" id="1"]
 
 [ext_resource type="Script" path="res://game/scuba/reef_art.gd" id="2_art"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_layout.tscn" id="3_layout"]
+[ext_resource type="Script" path="res://game/fishing_game.gd" id="part_fishing"]
+[ext_resource type="Script" path="res://game/photo_book_ui.gd" id="part_photo_book"]
+[ext_resource type="Script" path="res://game/scuba/diver_presentation.gd" id="part_diver_view"]
+[ext_resource type="Script" path="res://game/scuba/reef_photos.gd" id="part_reef_photos"]
+[ext_resource type="Script" path="res://game/scuba/reef_geysers.gd" id="part_reef_geysers"]
+[ext_resource type="Script" path="res://game/scuba/reef_treasures.gd" id="part_reef_treasures"]
+[ext_resource type="Script" path="res://game/scuba/cargo_guide.gd" id="part_cargo_guide"]
+[ext_resource type="Script" path="res://game/avatars/catalog.gd" id="part_avatars"]
+[ext_resource type="Script" path="res://game/scuba/diver.gd" id="part_diver"]
+[ext_resource type="Script" path="res://game/scuba/dive_wash.gd" id="part_wash"]
 [ext_resource type="Script" path="res://game/scuba/reef_cargo.gd" id="activity_cargo"]
 [ext_resource type="Script" path="res://game/scuba/return_boat.gd" id="activity_boarding"]
 [ext_resource type="Script" path="res://game/scuba/turtle_rescue.gd" id="activity_rescue"]
@@ -22,6 +32,16 @@
 
 [node name="WillowbrookReef" type="Node3D"]
 script = ExtResource("1")
+fishing_script = ExtResource("part_fishing")
+photo_book_script = ExtResource("part_photo_book")
+DIVER_VIEW = ExtResource("part_diver_view")
+reef_photos_script = ExtResource("part_reef_photos")
+reef_geysers_script = ExtResource("part_reef_geysers")
+reef_treasures_script = ExtResource("part_reef_treasures")
+cargo_guide_script = ExtResource("part_cargo_guide")
+avatars_script = ExtResource("part_avatars")
+diver_script = ExtResource("part_diver")
+wash_script = ExtResource("part_wash")
 cargo_script = ExtResource("activity_cargo")
 boarding_script = ExtResource("activity_boarding")
 rescue_script = ExtResource("activity_rescue")

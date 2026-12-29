@@ -10,6 +10,7 @@ var locker_ready := false
 const LANDING_FRAMES := 12
 var locker_wait := LANDING_FRAMES
 var deck_mode := ""
+var gear_up
 var dive_prep
 var _deck_files
 var _prefetched:=false
@@ -99,6 +100,8 @@ func _process(dt: float) -> void:
 			cancel_dive()
 		elif not locker:
 			dive_prep.advance(self,_avatar(state.player))
+			if gear_up and (dive_prep.failed or gear_up.advance(self)):
+				_end_gear_up()
 			if entry_requested and dive_prep.ready:
 				request_dive()
 	if locker_ready and not dive_prep and deck_mode=="" and stops.reef.safe:
@@ -132,18 +135,27 @@ func _open_locker() -> void:
 
 # Only the server-confirmed locker action starts a new job. A saved suit,
 # walking past the locker or seeing another diver never counts as intent.
-func prepare_dive() -> void:
+func prepare_dive(animate := true) -> void:
 	if not _on_platform(): return
 	cancel_dive()
 	_prefetched=true
 	dive_prep=_deck_files if _deck_files and not _deck_files.failed else load("res://game/scuba/reef_preparation.gd").new()
 	_deck_files=null
 	dive_prep.prefetch_only=false
+	if animate:
+		deck_mode = "gear"
+		gear_up = load("res://game/scuba/gear_up.gd").new()
+
+func _end_gear_up() -> void:
+	if gear_up: gear_up.finish()
+	gear_up = null
+	if deck_mode=="gear": deck_mode=""
 
 func _on_platform() -> bool:
 	return account.admitted and state.has("deck") and state.deck.introduced and not state.aboard and stops.reef.safe and failure.is_empty()
 
 func cancel_dive() -> void:
+	_end_gear_up()
 	if dive_prep: dive_prep.close()
 	dive_prep=null
 	entry_requested=false
@@ -300,12 +312,13 @@ func _action(key: String) -> void:
 		cancel_dive()
 		return
 	if key=="checkDive":
-		if dive_prep and dive_prep.failed: prepare_dive()
+		if dive_prep and dive_prep.failed: prepare_dive(false)
 		else: request_dive()
 		return
 	if key=="use" and state.has("deck"):
 		touched.clear()
-		if deck_mode!="": close_modal()
+		if gear_up: _end_gear_up()
+		elif deck_mode!="": close_modal()
 		else: _visit(_station())
 		return
 	if key=="exit": exit_terminal()
@@ -343,6 +356,10 @@ func _panel() -> void:
 	if deck_mode!="" and not failure and deck_mode!="swim":
 		buttons.clear()
 		if locker: return
+		if gear_up:
+			_button("use","E    Skip",1030,622,214,70)
+			_button("cancelDive","Cancel dive",28,622,214,70)
+			return
 		if deck_mode=="preparing":
 			_card(Rect2(430,285,420,96),INK)
 			_text(484,343,"Getting your gear ready…",23,MINT)
@@ -407,6 +424,9 @@ func _visit(label: String) -> void:
 			_open_locker()
 
 func close_modal() -> void:
+	if gear_up:
+		cancel_dive()
+		return
 	touched.clear()
 	if deck_mode in ["sit","swim"]:
 		_send({"op":"stand"})
@@ -492,6 +512,10 @@ func _visitor_camera(origin: Vector3) -> void:
 		var eye := pivot+boom*Vector3(.7,.3,3.85)
 		eye.y = maxf(eye.y,origin.y+.45)
 		camera.global_transform = Transform3D(yaw*Basis(Vector3.RIGHT,_view_pitch),eye)
+		if gear_up:
+			var focus := origin+local_pos+Vector3.UP*.83
+			var shot := Transform3D(yaw,focus+yaw*Vector3(0,.32,2.68)).looking_at(focus)
+			camera.global_transform = camera.global_transform.interpolate_with(shot,gear_up.framing)
 
 # The ferry strip belongs to the paused walking world. Only borrow its art.
 var shore_view

@@ -21,6 +21,7 @@ var ready := false
 var task := ""
 # Never render the entire private world on every sector read.
 const SLICE_USEC := 4000
+var _hud_drawn := false
 var _launch_loaded := false
 var _camera_mask := 0
 var _geometry: Array[Node] = []
@@ -101,12 +102,17 @@ func advance(host: Node, character: String) -> void:
 		if task=="_build_camera":
 			_camera_mask=reef.camera.cull_mask
 			reef.camera.cull_mask=0
-		elif reef.next_task():
-			return
 		else:
-			reef.refresh_entry_light()
+			return
+	elif not _hud_drawn:
+		# Do not link the canvas shaders on the layout frame. Keep the
+		# private HUD out of subsequent material draws, then restore it.
+		task="first HUD draw"
+		reef.refresh_entry_light()
+		_hud_drawn=true
 	elif not _launch_loaded:
 		task="launch sectors"
+		reef.hud.hide()
 		var until:=Time.get_ticks_usec()+SLICE_USEC
 		while true:
 			var status: Error=reef.art.stream.prepare_near(reef.spawn_position)
@@ -135,6 +141,7 @@ func advance(host: Node, character: String) -> void:
 		return
 	else:
 		task="ready"
+		reef.hud.show()
 		_keep.clear()
 		ready=true
 		return
@@ -161,13 +168,22 @@ func _material_key(item: GeometryInstance3D) -> Array:
 	var material: Material=item.material_override
 	if not material and item is MeshInstance3D and item.mesh and item.mesh.get_surface_count()>0:
 		material=item.get_active_material(0)
+	# One material may link separate programs for skinned, instanced,
+	# vertex-coloured or differently lit meshes on the Web renderer.
 	var instanced:=item is MultiMeshInstance3D
+	var mesh: Mesh
+	if item is MeshInstance3D: mesh=item.mesh
+	elif instanced and item.multimesh: mesh=item.multimesh.mesh
+	var format_bits: int=mesh.surface_get_format(0) if mesh is ArrayMesh and mesh.get_surface_count()>0 else 0
+	var variant_key:=[instanced,format_bits & (Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TANGENT),item.cast_shadow]
+	if mesh and mesh.get_surface_count()>1: variant_key.append(mesh)
+	if not material and mesh and mesh.get_surface_count()>0: material=mesh.surface_get_material(0)
 	if material is StandardMaterial3D:
-		return [instanced,material.shading_mode,material.transparency,material.vertex_color_use_as_albedo,
+		return [variant_key,material.billboard_mode,material.no_depth_test,material.shading_mode,material.transparency,material.vertex_color_use_as_albedo,
 			material.albedo_texture!=null,material.emission_enabled,material.cull_mode,
 			material.disable_fog,material.normal_enabled,material.distance_fade_mode]
-	if material is ShaderMaterial: return [instanced,material.shader]
-	return [instanced,material]
+	if material is ShaderMaterial: return [variant_key,material.shader]
+	return [variant_key,material]
 
 func check_entry() -> bool:
 	if not ready or failed or not is_instance_valid(reef): return false

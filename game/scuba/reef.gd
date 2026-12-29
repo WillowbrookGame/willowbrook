@@ -3,16 +3,20 @@ const TRAVEL := preload("res://game/travel/transition.gd")
 const UI = preload("res://game/scuba/dive_style.gd")
 const DIVE_BUTTON = preload("res://game/scuba/dive_button.gd")
 const SONAR = preload("res://game/scuba/reef_sonar.gd")
-const WASH = preload("res://game/scuba/dive_wash.gd")
-const DIVER_VIEW=preload("res://game/scuba/diver_presentation.gd")
 const BUBBLES=preload("res://game/scuba/audio/scuba-bubbles.mp3")
-const DIVER=preload("res://game/scuba/diver.gd")
-const REEF_TREASURES=preload("res://game/scuba/reef_treasures.gd")
 const REEF_RINGS=preload("res://game/scuba/reef_rings.gd")
-const REEF_GEYSERS=preload("res://game/scuba/reef_geysers.gd")
-const CARGO_GUIDE = preload("res://game/scuba/cargo_guide.gd")
 # The scene retains these dependencies for both entry paths. Keep them out
 # of the controller's preload graph so Web can compile each activity once.
+@export_storage var fishing_script: Script
+@export_storage var photo_book_script: Script
+@export_storage var DIVER_VIEW: Script
+@export_storage var reef_photos_script: Script
+@export_storage var reef_geysers_script: Script
+@export_storage var reef_treasures_script: Script
+@export_storage var cargo_guide_script: Script
+@export_storage var avatars_script: Script
+@export_storage var diver_script: Script
+@export_storage var wash_script: Script
 @export_storage var cargo_script: Script
 @export_storage var boarding_script: Script
 @export_storage var rescue_script: Script
@@ -33,13 +37,9 @@ var boarding: CanvasLayer
 var rescue: Node3D
 var wildlife: Node3D
 var kingdom: Node3D
-const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
-const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
-const FISHING=preload("res://game/fishing_game.gd")
 const STICK=preload("res://game/movement_thumbstick.gd")
 const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
-const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
 var night: Node3D
 var reef_event: Dictionary={}
@@ -128,7 +128,7 @@ var _steps: Array[Callable] = [_build_sites, _build_diver, _build_sound, _build_
 	_build_valley, _build_canyon, _build_caverns,
 	_build_city, _build_nursery, _build_deep, _build_sub,
 	_build_storm, _build_theft, _build_boarding, _build_night,
-	_build_hud, _build_book]
+	_build_hud, _build_book, _layout]
 
 func _ready() -> void:
 	if preparing: return
@@ -153,7 +153,7 @@ func _build_sites() -> void:
 	var activities := $ReefArt/ReefLayout/Activities
 	var spawn_marker := activities.get_node("DiverSpawn") as Marker3D
 	spawn_position=to_local(spawn_marker.global_position)
-	treasures=REEF_TREASURES.new()
+	treasures=reef_treasures_script.new()
 	treasures.name="ReefTreasures"
 	treasures.placements=activities.get_node("TreasurePools")
 	add_child(treasures)
@@ -163,20 +163,20 @@ func _build_sites() -> void:
 	rings.placements=activities.get_node("MusicalRings")
 	add_child(rings)
 	rings.ring_passed.connect(_on_ring_passed)
-	geysers=REEF_GEYSERS.new()
+	geysers=reef_geysers_script.new()
 	geysers.name="ReefGeysers"
 	geysers.placements=activities.get_node("BubbleGeysers")
 	add_child(geysers)
-	_profile=REEF_PHOTOS.resolve_profile(get_tree())
-	var browser_account := REEF_PHOTOS.browser_session(get_tree())
+	_profile=reef_photos_script.resolve_profile(get_tree())
+	var browser_account: Node = reef_photos_script.browser_session(get_tree())
 	if browser_account != null:
 		use_photo_account(browser_account)
 	else:
-		_reef_photos=REEF_PHOTOS.load_discovered(_profile)
+		_reef_photos=reef_photos_script.load_discovered(_profile)
 
 func _build_diver() -> void:
 	var character: Variant=deck_character
-	diver=DIVER.new()
+	diver=diver_script.new()
 	diver.name="Diver"
 	diver.collision_layer=0
 	diver.collision_mask=1
@@ -192,7 +192,7 @@ func _build_diver() -> void:
 	avatar.rotation.y=PI # Kenney avatar faces local +Z; the initial swim view looks -Z.
 	diver.add_child(avatar)
 	swim_player=DIVER_VIEW.fit(avatar,LOGBOOK.read(_profile,_photo_account).look)
-	var avatar_animation:=AVATARS.animator(avatar) if swim_player==null else null
+	var avatar_animation: AnimationPlayer =avatars_script.animator(avatar) if swim_player==null else null
 	if avatar_animation!=null and avatar_animation.has_animation("idle"):
 		avatar_animation.play("idle")
 
@@ -236,7 +236,7 @@ func _activate() -> void:
 	_bubbles.play()
 	if get_tree().has_meta("scuba_arrival"):
 		get_tree().remove_meta("scuba_arrival")
-		var wash := WASH.new()
+		var wash = wash_script.new()
 		hud.add_child(wash)
 		wash.surface()
 		_bubbles.volume_db = -32.0
@@ -307,7 +307,7 @@ func _build_wildlife() -> void:
 	wildlife.setup(self)
 
 func _build_hud() -> void:
-	var guide := CARGO_GUIDE.new()
+	var guide = cargo_guide_script.new()
 	guide.cargo = cargo
 	hud.add_child(guide)
 	sonar = SONAR.new()
@@ -415,10 +415,9 @@ func _build_night() -> void:
 		night.setup(self,_photo_account)
 
 func _build_book() -> void:
-	photo_book=PHOTO_BOOK.new()
+	photo_book=photo_book_script.new()
 	hud.add_child(photo_book)
 	photo_book.closed.connect(close_photo_book)
-	_layout()
 
 func _prime_water_effects(only:=-1) -> void:
 	# Draw the specialized materials once while the dive is opening.
@@ -621,13 +620,13 @@ func use_photo_account(account: Node) -> void:
 	_photo_pending_id = ""
 	if _photo_account != null and _photo_account.has_signal("reef_photos_reply"):
 		_photo_account.reef_photos_reply.connect(_on_reef_photos_reply)
-	_reef_photos = REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
+	_reef_photos = reef_photos_script.load_collection_reef(_profile, _photo_account)
 
 func _on_reef_photos_reply(message: Dictionary) -> void:
 	if _photo_pending_id.is_empty() or String(message.get("requestId", "")) != _photo_pending_id:
 		return
 	_photo_pending_id = ""
-	_reef_photos = REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
+	_reef_photos = reef_photos_script.load_collection_reef(_profile, _photo_account)
 	if not bool(message.get("ok", false)):
 		if treasure_banner != null:
 			treasure_banner.text = String(message.get("error", message.get("text", "Couldn't save your reef photo.")))
@@ -635,9 +634,9 @@ func _on_reef_photos_reply(message: Dictionary) -> void:
 			_banner_time = 2.4
 			treasure_banner.show()
 		return
-	var entry: Dictionary = REEF_PHOTOS.entry_for_id(String(message.get("species", "")))
+	var entry: Dictionary = reef_photos_script.entry_for_id(String(message.get("species", "")))
 	if not entry.is_empty():
-		_show_photo_banner(entry, bool(message.get("newDiscovery", false)), int(message.get("count", _reef_photos.size())), int(message.get("total", REEF_PHOTOS.CATALOG.size())))
+		_show_photo_banner(entry, bool(message.get("newDiscovery", false)), int(message.get("count", _reef_photos.size())), int(message.get("total", reef_photos_script.CATALOG.size())))
 
 func _show_photo_banner(entry: Dictionary, is_new: bool, count: int, total: int) -> void:
 	if treasure_banner == null:
@@ -664,11 +663,11 @@ func open_photo_book() -> void:
 		return
 	_reset_input()
 	if is_instance_valid(diver):diver.velocity=Vector3.ZERO
-	_reef_photos=REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
-	var caught: Array=REEF_PHOTOS.load_collection_fishing(_profile, _photo_account)
+	_reef_photos=reef_photos_script.load_collection_reef(_profile, _photo_account)
+	var caught: Array=reef_photos_script.load_collection_fishing(_profile, _photo_account)
 	var tabs: Array[Dictionary]=[
-		FISHING.book_tab(caught),
-		REEF_PHOTOS.book_tab(_reef_photos),
+		fishing_script.book_tab(caught),
+		reef_photos_script.book_tab(_reef_photos),
 	]
 	photo_book.configure_tabs(tabs)
 	photo_book.open("reef")
@@ -706,17 +705,17 @@ func take_photo() -> Dictionary:
 		return {"ok":false,"text":"Sign in to save reef photos."}
 	var assignment := finder.shoot()
 	if not assignment.is_empty() and not assignment.ok: return assignment
-	REEF_PHOTOS.play_shutter(self)
+	reef_photos_script.play_shutter(self)
 	_flash_time=0.22
 	if _flash!=null:
 		_flash.color=Color(1.0,1.0,1.0,0.42)
 		_flash.show()
 	if not assignment.is_empty(): return assignment
-	_reef_photos=REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
-	var match_entry: Dictionary=REEF_PHOTOS.capture_in_view(camera,art,_reef_photos)
+	_reef_photos=reef_photos_script.load_collection_reef(_profile, _photo_account)
+	var match_entry: Dictionary=reef_photos_script.capture_in_view(camera,art,_reef_photos)
 	if match_entry.is_empty():
 		if treasure_banner!=null:
-			treasure_banner.text="No reef wildlife in frame — swim closer!"
+			treasure_banner.text="No reef wildlife in frame â€” swim closer!"
 			treasure_banner.add_theme_color_override("font_color",Color("#d8f3ff"))
 			_banner_time=2.0
 			treasure_banner.show()
@@ -732,7 +731,7 @@ func take_photo() -> Dictionary:
 			return {"ok":false,"text":"Connection lost."}
 		_photo_pending_id = req_id
 		return {"ok":true,"pending":true,"request_id":req_id,"entry":match_entry}
-	var res: Dictionary=REEF_PHOTOS.record_photo(String(match_entry.id),_profile)
+	var res: Dictionary=reef_photos_script.record_photo(String(match_entry.id),_profile)
 	if not bool(res.get("ok",false)):
 		return res
 	_reef_photos=res.discovered
@@ -1023,7 +1022,7 @@ func _physics_process(delta: float) -> void:
 			_reef_photos.clear()
 			_photo_pending_id = ""
 			if photo_book != null:
-				var empty_tabs: Array[Dictionary] = [FISHING.book_tab([]), REEF_PHOTOS.book_tab([])]
+				var empty_tabs: Array[Dictionary] = [fishing_script.book_tab([]), reef_photos_script.book_tab([])]
 				photo_book.configure_tabs(empty_tabs)
 				if is_book_open():
 					close_photo_book()
@@ -1075,9 +1074,9 @@ func _physics_process(delta: float) -> void:
 		_banner_time=maxf(0.0,_banner_time-delta)
 		if _banner_time<=0.0 and treasure_banner!=null:
 			treasure_banner.hide()
-	var heading := "%s   ·   %d m" % [art.landmark(diver.position),roundi(-diver.position.y)]
-	if sub.aboard: heading="Kestrel   ·   Bridge"
-	if diver.position.y>0: heading="Above the waves   ·   %d m"%roundi(diver.position.y)
+	var heading := "%s   Â·   %d m" % [art.landmark(diver.position),roundi(-diver.position.y)]
+	if sub.aboard: heading="Kestrel   Â·   Bridge"
+	if diver.position.y>0: heading="Above the waves   Â·   %d m"%roundi(diver.position.y)
 	if depth.text != heading:
 		depth.text = heading
 		depth.reset_size()
@@ -1105,7 +1104,7 @@ func _physics_process(delta: float) -> void:
 			parts.append("Treasures %d / %d" % [counts.x, treasures.total_count()])
 		if counts.y > 0:
 			parts.append("Rings %d / %d" % [counts.y, rings.total_count()])
-		activity_counts.text = goal if not goal.is_empty() else "  ·  ".join(parts)
+		activity_counts.text = goal if not goal.is_empty() else "  Â·  ".join(parts)
 		activity_counts.reset_size()
 	var meter: Control = kingdom.meter if kingdom.meter.visible else rescue.meter
 	if kingdom.meter.visible: rescue.meter.hide()
