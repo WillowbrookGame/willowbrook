@@ -154,6 +154,50 @@ before changing the artwork. Keep measuring total wait and cancellation.
 The local D2-boarding data bundle contains the raw traces, hashes,
 frame breakdowns, screenshots and probe sources.
 
+### Before D3 · Breaking down the attachment hitch
+
+On `2fe00b0`, one TB361FU run repeated the lit ferry-to-helm route at
+22:00 with one visible Chrome tab, disposable local accounts and the
+same 1152 × 648 charter viewport. Selection to controls took **1386 ms**.
+The attachment frame repeated at **199.1 ms** (previously 203.8 ms).
+Chrome's longest boarding gap was 200.0 ms. The boat and detailed beach
+frames were 87.0 and 75.6 ms. No WebGL program linked on attachment.
+
+| Inside attachment frame | Lenovo ms |
+| --- | ---: |
+| Construct voyage, including 25.2 ms reading and parsing routes | 30.0 |
+| Add to scene tree and run ready methods | 117.5 |
+| Other work inside the attachment call | 0.3 |
+| After attachment until pre-draw | 36.9 |
+| Pre-draw to post-draw | 9.8 |
+| Remaining frame work (rounded) | 4.7 |
+
+The attachment call took 147.8 ms including setup around construction
+and tree entry. Inside tree entry, the environment took 35.6 ms including
+25.6 ms loading and binding the seabed and 1.4 ms for fish. Beach, pier
+and boats took 31.2 ms. Air travel setup took 34.0 ms including 21.8 ms
+for two pilots. Assigning the shared sky material and applying sea light
+took 0.4 ms together. These timings overlap their parent rows.
+
+**The late uploads are from the Sky Pilot signs.** After attachment and
+before pre-draw, the Lenovo sent 24 small 256 × 256 and nine 512 × 512
+luminance-alpha images. The seventh larger call took 24.2 ms. In two
+desktop runs of the same diagnostic pack, skipping just the two
+`Label3D` nodes in `voyage_cross.gd::_pilot` removed all nine larger
+uploads and left all 24 smaller ones. This identifies the trigger.
+WebGL call time can include earlier queued work. The desktop comparison
+does not predict how many milliseconds deferral would save on the Lenovo.
+
+**Next experiment.** Give the connected client a compact route resource.
+The 1,523,603-byte `routes.json` costs 9.1 ms to read and 16.1 ms to
+parse. Removing only the replay paths leaves 383 bytes of compact JSON.
+Keep the full file for the host, replay viewer and tests. Then stage the
+pilot signs separately during preparation, before they can come into view.
+Keep the pilots, lettering, lighting and seat checks. Compare full wait,
+peak frame and cancellation, and check that the stall has not moved to
+the airfield or Snowbell. No gameplay changes were made in this trace.
+The local D2-attachment bundle includes the probes, raw data and timings.
+
 ## D1 · Shared server clock
 
 The connected preview defaults to the host's local civil day. Sunrise runs
