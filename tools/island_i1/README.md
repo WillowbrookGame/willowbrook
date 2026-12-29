@@ -39,6 +39,52 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## S4 · Prepare the Reef on deck · performance hold
+
+The connected preview keeps the existing shop trip playable. After an
+introduced visitor docks, the locker finishes preparing first. The deck then
+reads a limited set of shared files. Only a successful **Put on gear** reply
+starts building the Reef. **Check dive** (R or Y) tests readiness and samples
+the current light. A premature request stays on deck while movement continues.
+**Cancel dive** (Escape or B) releases the prepared scene. A failed load
+offers **Retry**. Reboarding and disconnecting also discard the job.
+
+S4 stops before water entry. The tiny private viewport has disabled processing
+and input. It prepares the existing layout, activities, materials and launch
+sectors without changing the active camera, audio or server zone. S5 will
+need to own the actual handoff and return path. To roll back the prototype
+as a unit, use the preceding revision `0ffbcbc` in a separate checkout.
+
+One TB361FU run per build, with one Chrome tab and a disposable local account.
+Door interaction to passable took 1.787 s on the original connected Island.
+The first return went to the standalone shop, so there was no second door.
+
+| Original Web trip with Skip | First | Repeat |
+| --- | ---: | ---: |
+| Resource preparation across frames | 2.167 s | 0.397 s |
+| Time inside the 27 dependency loads | 1.255 s | 0.023 s |
+| Reef setup to input binding | 1.823 s | 1.537 s |
+| Input binding to observed controls, including first draw | 2.428 s | 0.523 s |
+| Choose Dive to movement and turn | 8.269 s | 3.531 s |
+| Largest gap during departure | 4432 ms | 2091 ms |
+| Return to shop | 2.402 s | 0.202 s |
+
+The prototype took 7.834 s from gear selection to readiness, including 6.491 s
+after walking to the ladder. Retry after an injected missing file took 4.353 s.
+These times exclude water entry. The first preparation averaged 17.3 FPS
+with 165.4 ms p95. Of 22 gaps above 100 ms, three exceeded 200 ms. Start with
+`reef.gd` (360 ms), final layout and first draw (292 ms, four WebGL links)
+and turtle setup (248 ms). Keep those off the path for casual visitors.
+Target at least 30 FPS while moving before starting S5.
+
+Both paths preserved the seeded catch, pet and dive count. The original
+dives saw a scripted friend. The deck check verified daylight to night,
+37 launch sectors, retry, cancellation, release and sailing away. The final
+HUD ordering change to avoid drawing before the submarine exists passed on
+desktop only. From the project root run
+`godot --headless --path . --script res://game/scuba/test_reef_preparation.gd`
+for the isolated lifecycle check.
+
 ## D3 · One shared Reef
 
 The connected preview has one Dive button. The shop shows the time until

@@ -5,7 +5,8 @@ signal arrived
 var homeward := false
 var night:=false
 
-const REEF := "res://game/scuba/reef.tscn"
+const RESOURCES := preload("res://game/scuba/reef_resources.gd")
+const REEF := RESOURCES.SCENE
 const BOAT := preload("res://game/beach_art/charter_boats/island-reef-dive-boat.glb")
 const ISLANDS := preload("res://game/scuba/reef_kit/dive-islands.glb")
 const SEA := preload("res://game/scuba/crossing.gdshader")
@@ -23,15 +24,7 @@ const MIN_VISIBLE := 5.0
 const LOAD_ON_FRAME := .35
 # The web export runs on one thread. Warm the reef's heaviest dependencies
 # one per frame while the boat is moving, then load the small scene wrapper.
-const REEF_PARTS := [
-	"reef_kit/reef-sand.glb", "reef_kit/reef-wreck.glb", "reef_layout.tscn",
-	"reef_art.gd", "reef_rings.gd", "reef_treasures.gd", "reef_geysers.gd",
-	"reef_cargo.gd", "cargo_guide.gd", "turtle_rescue.gd", "return_boat.gd",
-	"reef_wildlife.gd", "coral_kingdom.gd", "current_valley.gd", "shark_canyon.gd",
-	"crystal_caverns.gd", "sunken_city.gd", "manta_nursery.gd", "the_deep.gd",
-	"night_dive.gd", "sub_visit.gd", "falling_cargo.gd", "stolen_equipment.gd",
-	"reef_sonar.gd", "photo_finder.gd", "diver_presentation.gd", "reef.gd",
-]
+const REEF_PARTS := RESOURCES.REEF_PARTS
 var _parts: Array[Resource] = []
 
 var _boat: Node3D

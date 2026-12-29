@@ -36,7 +36,7 @@ func build(scene: Node3D, cove: Vector3) -> void:
 	home = cove
 	name = "TurtleInlet"
 	clock = fmod(Time.get_unix_time_from_system(),3600.0)
-	_make_garden()
+	if not scene.get("preparing"): _make_garden(0,9)
 	_make_channel()
 	_make_grass()
 	shark = reef.art._asset(reef.art.FISH+"Shark.glb",Vector3(43,-3,52),4.0,1.4)
@@ -58,8 +58,14 @@ func build(scene: Node3D, cove: Vector3) -> void:
 	for b in _bubbles: b.hide()
 	_tick_hazards(0)
 
-func _make_garden() -> void:
-	for i in 9:
+func advance_garden() -> bool:
+	_make_garden(jellies.size(),3)
+	if jellies.size()<9: return false
+	_tick_hazards(0.)
+	return true
+
+func _make_garden(start: int,count: int) -> void:
+	for i in range(start,start+count):
 		var jelly := Node3D.new()
 		add_child(jelly)
 		var bell := Shape.new()

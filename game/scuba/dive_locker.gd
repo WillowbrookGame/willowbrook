@@ -380,6 +380,7 @@ func _reply(op: String,ok: bool,message: String) -> void:
 	_pending=""
 	if _deck_host and ok:
 		_deck_host.close_modal()
+		_deck_host.prepare_dive()
 		return
 	_data=LOGBOOK.read(_profile,_account)
 	_refresh()

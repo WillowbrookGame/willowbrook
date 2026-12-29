@@ -63,13 +63,13 @@ func _input(event: InputEvent) -> void:
 		JOY_BUTTON_X: _first(v,PRIMARY)
 		JOY_BUTTON_A:
 			if v.walking or v._on_key(): _first(v,["guideRide","airRide","ride","use","board"])
-		JOY_BUTTON_Y: _first(v,["invite","swap","stay"])
+		JOY_BUTTON_Y: _first(v,["checkDive","invite","swap","stay"])
 		JOY_BUTTON_RIGHT_SHOULDER: _first(v,["hints"])
 		JOY_BUTTON_B:
 			if v.deck_mode!="":
 				v.close_modal()
 				return
-			if _first(v,["cancel","exit"]): return
+			if _first(v,["cancelDive","cancel","exit"]): return
 			for key in RESCUE:
 				if v.buttons.has(key):
 					rescue = key
@@ -141,6 +141,8 @@ func pressed(key: String) -> bool:
 func caption(key: String,title: String,flying: bool,on_foot: bool) -> String:
 	match key:
 		"tow","home","rescue": return "Hold B" if hold else ("B  Tow (hold)" if key=="tow" else "Hold B  Rescue")
+		"cancelDive": return "B  Cancel dive"
+		"checkDive": return "Y  "+title.trim_prefix("R    ")
 		"cancel": return "B  Cancel docking"
 		"exit": return "B  Walk away"
 		"invite": return "Y  Seat" if title.begins_with("Invite") else "Y  Close seat"

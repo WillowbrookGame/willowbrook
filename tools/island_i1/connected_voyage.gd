@@ -10,6 +10,11 @@ var locker_ready := false
 const LANDING_FRAMES := 12
 var locker_wait := LANDING_FRAMES
 var deck_mode := ""
+var dive_prep
+var _deck_files
+var _prefetched:=false
+var entry_requested := false
+var entry_checked := false
 var swimmer := Vector3.ZERO
 var paddle_yaw := 0.
 var _sky_light
@@ -62,8 +67,21 @@ func _process(dt: float) -> void:
 	_apply_sea_light()
 	super._process(dt)
 	if not state.has("deck") or not state.deck.introduced or failure:
-		if deck_locker: drop_locker()
+		if deck_locker or dive_prep or _deck_files: drop_locker()
 		return
+	if dive_prep:
+		if not stops.reef.safe or state.aboard:
+			cancel_dive()
+		elif not locker:
+			dive_prep.advance(self,_avatar(state.player))
+			if entry_requested and dive_prep.ready:
+				request_dive()
+	if locker_ready and not dive_prep and deck_mode=="" and stops.reef.safe:
+		if not _prefetched:
+			_prefetched=true
+			_deck_files=load("res://game/scuba/reef_preparation.gd").new()
+		elif _deck_files:
+			_deck_files.advance(self,"")
 	if locker_ready or not stops.reef.safe: return
 	# Space the steps out on the deck. Leave docking and other ports alone.
 	if locker_wait>0:
@@ -87,7 +105,42 @@ func _open_locker() -> void:
 	controller.reset()
 	locker.open_deck()
 
+# Only the server-confirmed locker action starts a new job. A saved suit,
+# walking past the locker or seeing another diver never counts as intent.
+func prepare_dive() -> void:
+	if not _on_platform(): return
+	cancel_dive()
+	_prefetched=true
+	dive_prep=_deck_files if _deck_files and not _deck_files.failed else load("res://game/scuba/reef_preparation.gd").new()
+	_deck_files=null
+	dive_prep.prefetch_only=false
+
+func _on_platform() -> bool:
+	return account.admitted and state.has("deck") and state.deck.introduced and not state.aboard and stops.reef.safe and failure.is_empty()
+
+func cancel_dive() -> void:
+	if dive_prep: dive_prep.close()
+	dive_prep=null
+	entry_requested=false
+	entry_checked=false
+
+# S4 verifies readiness only. S5 will use the same guard for the handoff.
+func request_dive() -> bool:
+	if not dive_prep or not _on_platform() or deck_mode!="" or dive_prep.failed: return false
+	entry_requested=true
+	if not dive_prep.ready: return false
+	for row in state.riders:
+		if row.id==state.player and row.get("suit","")==account.dive_style.look and not row.has("rest"):
+			entry_checked=dive_prep.check_entry()
+			entry_requested=false
+			return entry_checked
+	return false
+
 func drop_locker() -> void:
+	cancel_dive()
+	if _deck_files: _deck_files.close()
+	_deck_files=null
+	_prefetched=false
 	if deck_locker: deck_locker.queue_free()
 	locker=null
 	deck_locker=null
@@ -141,6 +194,9 @@ func exit_terminal() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if staging: return
+	if event.is_pressed() and not event.is_echo() and event.keycode==KEY_R and buttons.has("checkDive"):
+		_action("checkDive")
+		return
 	if event.is_pressed() and not event.is_echo() and event.keycode==KEY_E and buttons.has("use") and state.has("deck"):
 		_action("use")
 		return
@@ -148,12 +204,22 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if deck_mode!="":
 			close_modal()
 			return
+		if dive_prep:
+			cancel_dive()
+			return
 		if not in_activity: exit_terminal()
 		return
 	super._unhandled_key_input(event)
 
 func _action(key: String) -> void:
 	if staging or locker: return
+	if key=="cancelDive":
+		cancel_dive()
+		return
+	if key=="checkDive":
+		if dive_prep and dive_prep.failed: prepare_dive()
+		else: request_dive()
+		return
 	if key=="use" and state.has("deck"):
 		touched.clear()
 		if deck_mode!="": close_modal()
@@ -208,6 +274,17 @@ func _panel() -> void:
 		return
 	super._panel()
 	if state.has("deck") and not failure and stops.reef.safe:
+		if dive_prep:
+			var message := "Preparing Reef…"
+			if dive_prep.failed: message="Reef unavailable"
+			elif entry_checked: message="Dive check passed"
+			elif dive_prep.ready: message="Reef ready"
+			elif entry_requested: message="Waiting for Reef…"
+			_card(Rect2(434,20,412,65),INK)
+			_text(434,60,message,21,MINT,412)
+			if dive_prep.failed or (not entry_checked and not entry_requested):
+				_button("checkDive","R    Retry" if dive_prep.failed else "R    Check dive",434,94,200,58,MINT)
+			_button("cancelDive","Cancel dive",646,94,200,58)
 		var label := _station()
 		if label: _button("use","E    "+label,459,598,362,76,MINT)
 	if not state.is_empty() and not failure and state.port=="home" and not state.aboard and not _flying():

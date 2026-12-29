@@ -12,13 +12,15 @@ const REEF_RINGS=preload("res://game/scuba/reef_rings.gd")
 const REEF_GEYSERS=preload("res://game/scuba/reef_geysers.gd")
 const CARGO = preload("res://game/scuba/reef_cargo.gd")
 const CARGO_GUIDE = preload("res://game/scuba/cargo_guide.gd")
-var cargo := CARGO.new()
+var cargo: CARGO
 const RETURN_BOAT := preload("res://game/scuba/return_boat.gd")
-var boarding := RETURN_BOAT.new()
+var boarding: RETURN_BOAT
 const TURTLE := preload("res://game/scuba/turtle_rescue.gd")
-var rescue := TURTLE.new()
-var wildlife := preload("res://game/scuba/reef_wildlife.gd").new()
-var kingdom := preload("res://game/scuba/coral_kingdom.gd").new()
+var rescue: TURTLE
+const WILDLIFE_TYPE := preload("res://game/scuba/reef_wildlife.gd")
+var wildlife: WILDLIFE_TYPE
+const KINGDOM_TYPE := preload("res://game/scuba/coral_kingdom.gd")
+var kingdom: KINGDOM_TYPE
 const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
 const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
 const FISHING=preload("res://game/fishing_game.gd")
@@ -31,15 +33,24 @@ const NIGHT:=preload("res://game/scuba/night_dive.gd")
 var night: NIGHT
 var reef_event: Dictionary={}
 var encounters:=preload("res://game/scuba/reef_rotation.gd").new()
-var theft:=preload("res://game/scuba/stolen_equipment.gd").new()
-var storm:=preload("res://game/scuba/falling_cargo.gd").new()
-var sub:=preload("res://game/scuba/sub_visit.gd").new()
-var deep:=preload("res://game/scuba/the_deep.gd").new()
-var nursery:=preload("res://game/scuba/manta_nursery.gd").new()
-var city:=preload("res://game/scuba/sunken_city.gd").new()
-var caverns:=preload("res://game/scuba/crystal_caverns.gd").new()
-var canyon:=preload("res://game/scuba/shark_canyon.gd").new()
-var valley := preload("res://game/scuba/current_valley.gd").new()
+const THEFT_TYPE := preload("res://game/scuba/stolen_equipment.gd")
+var theft: THEFT_TYPE
+const STORM_TYPE := preload("res://game/scuba/falling_cargo.gd")
+var storm: STORM_TYPE
+const SUB_TYPE := preload("res://game/scuba/sub_visit.gd")
+var sub: SUB_TYPE
+const DEEP_TYPE := preload("res://game/scuba/the_deep.gd")
+var deep: DEEP_TYPE
+const NURSERY_TYPE := preload("res://game/scuba/manta_nursery.gd")
+var nursery: NURSERY_TYPE
+const CITY_TYPE := preload("res://game/scuba/sunken_city.gd")
+var city: CITY_TYPE
+const CAVERNS_TYPE := preload("res://game/scuba/crystal_caverns.gd")
+var caverns: CAVERNS_TYPE
+const CANYON_TYPE := preload("res://game/scuba/shark_canyon.gd")
+var canyon: CANYON_TYPE
+const VALLEY_TYPE := preload("res://game/scuba/current_valley.gd")
+var valley: VALLEY_TYPE
 const BOUNDS:=preload("res://game/scuba/reef_bounds.gd")
 const EXTENT:=BOUNDS.EXTENT
 const INLET_Z:=BOUNDS.INLET_Z
@@ -57,7 +68,8 @@ var look_stick: Control
 var rise: Button
 var sink: Button
 var back: Button
-var finder := preload("res://game/scuba/photo_finder.gd").new()
+const FINDER_TYPE := preload("res://game/scuba/photo_finder.gd")
+var finder: FINDER_TYPE
 var sonar: SONAR
 var sonar_button: Button
 var photo_button: Button
@@ -100,15 +112,40 @@ var _document: JavaScriptObject
 var _visibility: JavaScriptObject
 var _lock_error: JavaScriptObject
 var _bubbles: AudioStreamPlayer
-var _waves := AudioStreamPlayer.new()
+var _waves: AudioStreamPlayer
 var _vertical_touches: Dictionary={}
 
+# A platform visit constructs the same Reef in a disabled, private viewport.
+# Only activation can own input, play audio or change multiplayer presence.
+var preparing := false
+var deck_character := ""
+var _build_index := 0
+var _steps: Array[Callable] = [_build_sites, _build_diver, _build_sound, _build_camera,
+	_build_wildlife, _build_cargo, _build_rescue, _build_garden, _build_kingdom,
+	_build_valley, _build_canyon, _build_caverns,
+	_build_city, _build_nursery, _build_deep, _build_sub,
+	_build_storm, _build_theft, _build_boarding, _build_night,
+	_build_hud, _build_book]
+
 func _ready() -> void:
+	if preparing: return
 	TRAVEL.prepare("dive")
-	if art.night:
-		_yaw=.34
-		_pitch=.34
+	deck_character=get_tree().get_meta("scuba_avatar","male-a")
+	if get_tree().has_meta("scuba_avatar"): get_tree().remove_meta("scuba_avatar")
 	if get_tree().has_meta("scuba_night"): get_tree().remove_meta("scuba_night")
+	while _build_index<_steps.size(): build_next()
+	art.stream.update(diver.position,true)
+	if OS.has_feature("web"): _prime_water_effects()
+	_activate()
+
+func build_next() -> void:
+	_steps[_build_index].call()
+	_build_index+=1
+
+func next_task() -> String:
+	return str(_steps[_build_index].get_method()) if _build_index<_steps.size() else ""
+
+func _build_sites() -> void:
 	_original_scale = get_viewport().scaling_3d_scale
 	var activities := $ReefArt/ReefLayout/Activities
 	var spawn_marker := activities.get_node("DiverSpawn") as Marker3D
@@ -133,6 +170,9 @@ func _ready() -> void:
 		use_photo_account(browser_account)
 	else:
 		_reef_photos=REEF_PHOTOS.load_discovered(_profile)
+
+func _build_diver() -> void:
+	var character: Variant=deck_character
 	diver=DIVER.new()
 	diver.name="Diver"
 	diver.collision_layer=0
@@ -145,8 +185,6 @@ func _ready() -> void:
 	capsule.height=1.12
 	collision.shape=capsule
 	diver.add_child(collision)
-	var character: Variant=get_tree().get_meta("scuba_avatar","male-a")
-	get_tree().remove_meta("scuba_avatar")
 	avatar=DIVER_VIEW.instantiate(character)
 	avatar.rotation.y=PI # Kenney avatar faces local +Z; the initial swim view looks -Z.
 	diver.add_child(avatar)
@@ -154,25 +192,45 @@ func _ready() -> void:
 	var avatar_animation:=AVATARS.animator(avatar) if swim_player==null else null
 	if avatar_animation!=null and avatar_animation.has_animation("idle"):
 		avatar_animation.play("idle")
+
+func _build_sound() -> void:
 	_bubbles=AudioStreamPlayer.new()
 	_bubbles.name="ScubaBubbles"
-	var bubble_loop:=BUBBLES.duplicate() as AudioStreamMP3
-	bubble_loop.loop=true
-	_bubbles.stream=bubble_loop
+	if preparing:
+		# Reuse the loaded stream rather than decoding a second MP3 on deck.
+		_bubbles.stream=BUBBLES
+		_bubbles.finished.connect(_bubbles.play)
+	else:
+		var bubble_loop:=BUBBLES.duplicate() as AudioStreamMP3
+		bubble_loop.loop=true
+		_bubbles.stream=bubble_loop
 	_bubbles.volume_db=-12.0
 	add_child(_bubbles)
-	_bubbles.play()
+	_waves=AudioStreamPlayer.new()
 	_waves.name = "SurfaceWaves"
 	_waves.stream = preload("res://game/beach_audio/gentle_waves_stereo.wav")
 	add_child(_waves)
+
+func _build_camera() -> void:
 	camera=Camera3D.new()
 	camera.fov=66.0
 	camera.far=72.0
 	camera.set_cull_mask_value(19,false)
 	add_child(camera)
 	camera.make_current()
-	_update_camera(0.0)
-	_build_hud()
+	hud=CanvasLayer.new()
+	add_child(hud)
+
+func refresh_entry_light() -> void:
+	art.update_depth_mood(diver.position.y)
+	if night: night._sync_sites()
+	_yaw=.34 if art.night else 0.
+	_pitch=.34 if art.night else .50
+	_update_camera(0.)
+
+func _activate() -> void:
+	refresh_entry_light()
+	_bubbles.play()
 	if get_tree().has_meta("scuba_arrival"):
 		get_tree().remove_meta("scuba_arrival")
 		var wash := WASH.new()
@@ -217,19 +275,34 @@ func _button(title: String) -> Button:
 	hud.add_child(b)
 	return b
 
-func _build_hud() -> void:
-	hud=CanvasLayer.new()
-	add_child(hud)
+func _build_cargo() -> void:
+	cargo=CARGO.new()
 	cargo.setup(self)
+
+func _build_rescue() -> void:
+	rescue=TURTLE.new()
 	rescue.setup(self,_photo_account)
+
+func _build_garden() -> void:
+	if preparing and not rescue.inlet.advance_garden():
+		_build_index-=1
+
+func _build_kingdom() -> void:
+	kingdom=KINGDOM_TYPE.new()
 	kingdom.setup(self,_photo_account)
+
+func _build_wildlife() -> void:
+	wildlife=WILDLIFE_TYPE.new()
 	wildlife.setup(self)
+
+func _build_hud() -> void:
 	var guide := CARGO_GUIDE.new()
 	guide.cargo = cargo
 	hud.add_child(guide)
 	sonar = SONAR.new()
 	sonar.reef = self
 	hud.add_child(sonar)
+	finder=FINDER_TYPE.new()
 	hud.add_child(finder)
 	finder.setup(self)
 	move_stick=STICK.new()
@@ -284,27 +357,59 @@ func _build_hud() -> void:
 	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_flash.hide()
 	hud.add_child(_flash)
+
+func _build_valley() -> void:
+	valley=VALLEY_TYPE.new()
 	valley.setup(self,$ReefArt/ReefLayout/Activities)
+
+func _build_canyon() -> void:
+	canyon=CANYON_TYPE.new()
 	canyon.setup(self,_photo_account)
+
+func _build_caverns() -> void:
+	caverns=CAVERNS_TYPE.new()
 	caverns.setup(self,_photo_account)
+
+func _build_city() -> void:
+	city=CITY_TYPE.new()
 	city.setup(self,_photo_account)
+
+func _build_nursery() -> void:
+	nursery=NURSERY_TYPE.new()
 	nursery.setup(self,_photo_account)
+
+func _build_deep() -> void:
+	deep=DEEP_TYPE.new()
 	deep.setup(self,_photo_account)
+
+func _build_sub() -> void:
+	sub=SUB_TYPE.new()
 	sub.setup(self,_photo_account)
+
+func _build_storm() -> void:
+	storm=STORM_TYPE.new()
 	storm.setup(self)
+
+func _build_theft() -> void:
+	theft=THEFT_TYPE.new()
 	theft.setup(self)
+
+func _build_boarding() -> void:
+	boarding=RETURN_BOAT.new()
 	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
+
+func _build_night() -> void:
 	if art.polyps:
 		night=NIGHT.new()
 		night.setup(self,_photo_account)
-	art.stream.update(diver.position,true)
-	if OS.has_feature("web"): _prime_water_effects()
+
+func _build_book() -> void:
 	photo_book=PHOTO_BOOK.new()
 	hud.add_child(photo_book)
 	photo_book.closed.connect(close_photo_book)
 	_layout()
 
-func _prime_water_effects() -> void:
+func _prime_water_effects(only:=-1) -> void:
 	# Draw the specialized materials once while the dive is opening.
 	# A tiny offscreen viewport keeps WebGL's first shader compile out of
 	# the swim through the tunnel. This does not load any distant models.
@@ -317,6 +422,7 @@ func _prime_water_effects() -> void:
 	lens.position=Vector3(0,-9,-16)
 	lens.rotation.y=-PI*.55
 	lens.far=72
+	lens.cull_mask=1<<18
 	var effects:=[preload("res://game/scuba/prism_light.gdshader"),preload("res://game/scuba/canyon_garden.gdshader"),
 		preload("res://game/scuba/deep_water.gdshader"),preload("res://game/scuba/octopus.gdshader")]
 	# The first metre of swimming brings the wreck kelp into view. Its
@@ -327,6 +433,7 @@ func _prime_water_effects() -> void:
 		m.shader=effect
 		materials.append(m)
 	for i in materials.size():
+		if only>=0 and only!=i: continue
 		var probe:=MeshInstance3D.new()
 		probe.mesh=QuadMesh.new()
 		probe.material_override=materials[i]
@@ -487,7 +594,7 @@ func can_open_network_menu() -> bool:
 	return swim_controls_active()
 
 func swim_controls_active() -> bool:
-	return not _changing and not _network_modal and not city._returning and not is_book_open() and not boarding.visible and not valley.race.locked()
+	return not preparing and not _changing and not _network_modal and not city._returning and not is_book_open() and not boarding.visible and not valley.race.locked()
 
 func is_book_open() -> bool:
 	return photo_book!=null and photo_book.visible
@@ -628,6 +735,7 @@ func set_zone_modal(open: bool) -> void:
 	if is_instance_valid(diver):diver.velocity=Vector3.ZERO
 
 func _exit_tree() -> void:
+	if preparing: return
 	_release_look()
 	if OS.has_feature("web"):
 		get_viewport().scaling_3d_scale = _original_scale
