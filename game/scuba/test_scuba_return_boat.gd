@@ -167,7 +167,7 @@ func _run() -> void:
 	check(boat.trip.homeward and boat.trip._waves.playing and boat.trip._skip.visible,"Homeward crossing with waves and skip")
 	var rider: Node3D = boat.trip._boat.get_node("Passenger")
 	check(rider.get_meta("avatar_id")==reef.avatar.get_meta("avatar_id") and rider.scene_file_path==reef.avatar.scene_file_path,"Same character and wetsuit ride home")
-	check(reef.AVATARS.animator(rider).current_animation=="idle","Passenger should stand on the return ride")
+	check(reef.avatars_script.animator(rider).current_animation=="idle","Passenger should stand on the return ride")
 	check(rider.find_child("DiveTanks",true,false)==null and rider.find_child("LeftDiveFin",true,false)==null,"Leave swim gear off on deck")
 	for i in 66: await physics_frame
 	await snap("boat-trip")

@@ -199,6 +199,7 @@ func request_dive() -> bool:
 	from_foot=local_pos
 	if not wash_audio:
 		wash_audio=AudioStreamPlayer.new()
+		wash_audio.playback_type=dive_prep.reef._waves.playback_type
 		controller.get_parent().overlay.add_child(wash_audio)
 	wash_audio.stream=dive_prep.reef._waves.stream
 	wash_audio.volume_db=-19
@@ -275,7 +276,6 @@ func water_reply(status: String) -> void:
 		reef.avatar.rotation.y=reef.boarding.ladder.rotation.y
 		reef.preparing=false
 		reef._activate()
-		reef._layout()
 		account._send_pose()
 		_splash()
 		reef._bubbles.volume_db=-30

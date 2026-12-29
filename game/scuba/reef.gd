@@ -202,6 +202,9 @@ func _build_sound() -> void:
 	_bubbles.name="ScubaBubbles"
 	if preparing:
 		# Reuse the loaded stream rather than decoding a second MP3 on deck.
+		# Registering the entire MP3 as a Web Audio sample blocks the
+		# first swim frame. Decode as it plays, as in Wildwater.
+		if OS.has_feature("web"): _bubbles.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
 		_bubbles.stream=BUBBLES
 		_bubbles.finished.connect(_bubbles.play)
 	else:
@@ -211,6 +214,7 @@ func _build_sound() -> void:
 	_bubbles.volume_db=-12.0
 	add_child(_bubbles)
 	_waves=AudioStreamPlayer.new()
+	if platform and OS.has_feature("web"): _waves.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
 	_waves.name = "SurfaceWaves"
 	_waves.stream = preload("res://game/beach_audio/gentle_waves_stereo.wav")
 	add_child(_waves)

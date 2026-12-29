@@ -4,6 +4,18 @@ const JOB := preload("res://game/scuba/reef_preparation.gd")
 const PROFILE := preload("res://game/progression/profile.gd")
 var failures:=0
 
+# Exercise the connected viewport without joining a live charter.
+class Deck extends Node:
+	func mount_reef(view: SubViewport) -> SubViewportContainer:
+		var screen:=SubViewportContainer.new()
+		screen.hide()
+		add_child(screen)
+		screen.add_child(view)
+		return screen
+
+	func align_reef(_reef: Node3D) -> void:
+		pass
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -22,16 +34,19 @@ func run() -> void:
 	broken._pending.push_front("res://game/scuba/missing-test-part.glb")
 	broken.advance(root,"male-a")
 	check(broken.failed and not broken.check_entry() and not broken.view,"Failed request stays closed")
-	for stop in ["_build_rescue","_build_garden","_build_kingdom","_build_hermit","sort materials","ready"]:
+	var deck:=Deck.new()
+	root.add_child(deck)
+	for stop in ["_build_rescue","_build_garden","_build_kingdom","_build_hermit","sort materials","static collisions","ready"]:
 		var job:=JOB.new()
+		var host: Node=deck if stop in ["static collisions","ready"] else root
 		for i in 30:
-			job.advance(root,"male-a")
+			job.advance(host,"male-a")
 		check(not job.view and not job.ready and not job.failed,"Deck files alone cannot start the Reef")
 		job.prefetch_only=false
 		for i in 500:
 			if job.failed or job.task==stop: break
 			check(not job.check_entry(),"Early entry accepted")
-			job.advance(root,"male-a")
+			job.advance(host,"male-a")
 			await process_frame
 		check(not job.failed and job.task==stop,"Preparation stopped before "+stop)
 		if job.reef:
@@ -42,6 +57,11 @@ func run() -> void:
 			if stop=="_build_hermit":
 				check(job.reef.kingdom.hollow.crabs.size()==1,"Hermit placement did not yield")
 			if stop=="ready":
+				var art=job.reef.art
+				for eye_y in [-2.,2.,-2.]:
+					art.update_waterline(job.reef.diver.position,Vector3(0,eye_y,0))
+					check(art._above==(eye_y>0),"Waterline failed to switch")
+					check(not art._coast and not art._east_coast,"Standalone islands in the connected Reef")
 				var school=job.reef.kingdom.school
 				var hollow=job.reef.kingdom.hollow
 				check(school.fish.size()==8 and school._beacons.size()==4,"Incomplete school")
@@ -69,5 +89,5 @@ func run() -> void:
 			await process_frame
 			await process_frame
 			check(not scene.get_ref() and not view.get_ref() and not job.check_entry(),"Cancelled world retained")
-	if not failures: print("PASS deck-only files, failure, retry, mid-build cancel, staged launch, dormant controls and release")
+	if not failures: print("PASS deck-only files, failure, retry, mid-build cancel, staged launch, connected horizon, dormant controls and release")
 	quit(failures)

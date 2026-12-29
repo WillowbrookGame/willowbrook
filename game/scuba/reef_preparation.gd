@@ -4,7 +4,7 @@ const FILES := preload("res://game/scuba/reef_resources.gd")
 const EXTRA := [
 	"reef_bounds.gd", "reef_rotation.gd", "reef_photos.gd", "reef_stream.gd", "reef_sector.gd",
 	"reef_kit/reef-coral-gate.glb", "reef_kit/reef-limestone-wall.glb",
-	"reef_kit/reef-boarding.glb", "reef_kit/dive-islands.glb",
+	"reef_kit/reef-boarding.glb",
 	"turtle_art.gd", "turtle_trail.gd", "turtle_inlet.gd", "coral_school.gd",
 	"hermit_hollow.gd", "shark_encounter.gd", "reef_prizes.gd", "pearl_trail.gd",
 	"diver.gd", "dive_style.gd", "dive_button.gd", "dive_wash.gd",
@@ -26,6 +26,7 @@ var _hud_drawn := false
 var _launch_loaded := false
 var _camera_mask := 0
 var _geometry: Array[Node] = []
+var _solids: Array[Node] = []
 var _batches: Dictionary = {}
 var _groups: Array = []
 var _effect := 0
@@ -39,6 +40,7 @@ func close() -> void:
 	_pending.clear()
 	_groups.clear()
 	_geometry.clear()
+	_solids.clear()
 	_batches.clear()
 	_keep.clear()
 	_scene=null
@@ -95,6 +97,7 @@ func advance(host: Node, character: String) -> void:
 		if host.has_method("mount_reef"):
 			screen=host.mount_reef(view)
 			reef.platform=host
+			reef.get_node("ReefArt").standalone_horizon=false
 		else: host.add_child(view)
 		reef.preparing=true
 		reef.deck_character=character
@@ -125,11 +128,23 @@ func advance(host: Node, character: String) -> void:
 			var status: Error=reef.art.stream.prepare_near(reef.diver.position)
 			if status==OK:
 				_launch_loaded=true
+				if screen: _solids=reef.find_children("*","StaticBody3D",true,false)
 				_geometry=reef.find_children("*","GeometryInstance3D",true,false)
 				break
 			if status!=ERR_BUSY:
 				_fail()
 				return
+			if Time.get_ticks_usec()>=until: break
+		return
+	elif not _solids.is_empty():
+		# Put static shapes into the isolated World3D a few at a time.
+		# Keep scripts, input and dynamic bodies asleep until admission.
+		task="static collisions"
+		var until:=Time.get_ticks_usec()+SLICE_USEC
+		while not _solids.is_empty():
+			var body:=_solids.pop_back() as StaticBody3D
+			if body.process_mode==Node.PROCESS_MODE_INHERIT:
+				body.disable_mode=CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 			if Time.get_ticks_usec()>=until: break
 		return
 	elif not _geometry.is_empty():

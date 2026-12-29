@@ -39,6 +39,54 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## S5 follow-up · Waterline hitches and connected horizon
+
+Keep the gear-up animation and the three entry styles. The connected
+Reef skips the two standalone island backdrops. The independent boat
+ride keeps them. The charter chart and the real islands are unchanged.
+
+One matched sunset route per build on a Lenovo TB361FU. Baseline is
+the saved S5 run at `985fae9`. The follow-up ran once with one Chrome tab,
+a disposable server account and a second simulated diver. Times below
+are milliseconds. Transition is the Godot frame ending at swim activation.
+Early swim is the longest subsequent frame through the first move and turn.
+
+| Entry | Transition before → after | Early swim before → after | Dive to controls before → after | Dive to move and turn before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Ladder | 1092.9 → 338.5 | 368.4 → 223.3 | 2371 → 1593 | 3809 → 2673 |
+| Step | 509.4 → 305.6 | 150.4 → 151.1 | 5060 → 5119 | 5852 → 5916 |
+| Jump | 519.3 → 299.2 | 144.1 → 142.8 | 5028 → 4896 | 5821 → 5723 |
+
+**What changed.** Desktop markers isolated 192 ms in the first bubble
+audio start, 31–33 ms on each Reef activation and two HUD layout passes.
+The Web build now streams the bubbles and waves. Static bodies enter
+the private physics world in batches during preparation. Dynamic bodies,
+scripts and input stay asleep. Binding the account sizes the HUD once.
+The Lenovo measured 0.4–2.1 ms to start bubbles and 1.0–1.2 ms to enable
+the viewport after the change. The older tablet trace lacks operation
+markers, so the amounts saved per change on the tablet are unknown.
+
+**Still open.** The measured handoff code took 87–98 ms, including
+55–58 ms in layout. Another 206–239 ms elapsed before the next Godot
+sample, spanning rendering and the next engine update. Browser frame
+gaps peaked at 233, 200 and 211 ms through the first turn. No shader
+links were captured during the three handoff gaps. Ten followed during
+the first swim, none during repeat swims through the first turn. Profile
+the first full draw and physics update separately before S6. Consider
+preparing the final HUD dimensions earlier. Repeat selection still
+rebuilds the private world for 3.54 and 3.32 s before descent. The
+number of entry frames over 100 ms was unchanged overall at 17.
+
+**Checks.** One automated touch entry and two simulated gamepad entries.
+All three moved, turned and climbed back, then the player changed at the
+locker. No browser errors or unexpected credit. The connected probe found
+neither legacy coast on any entry. Headless tests exercised camera height
+changes in the connected world and the full standalone return. The latter
+needed an obsolete test reference to AVATARS updated to avatars_script.
+No physical controller, audio listening session or extended swim was
+included. This is a short comparison with visibly different frame peaks,
+not a long-run benchmark.
+
 ## S5 · Reef Platform round trips
 
 Keep the S4 gear-up animation. The connected preview follows the equipped

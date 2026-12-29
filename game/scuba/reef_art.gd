@@ -3,7 +3,6 @@ const DEEP:=preload("res://game/scuba/deep_log.gd")
 const WATER = preload("res://game/scuba/sunlit_water.gdshader")
 const SAND = preload("res://game/scuba/sand_light.gdshader")
 const SURFACE := preload("res://game/scuba/reef_surface.gdshader")
-const ISLANDS := preload("res://game/scuba/reef_kit/dive-islands.glb")
 const SECTOR:=preload("res://game/scuba/reef_sector.gd")
 var stream:=preload("res://game/scuba/reef_stream.gd").new()
 var _swimming: Array[Dictionary]=[]
@@ -16,6 +15,7 @@ var _sand:=ShaderMaterial.new()
 var polyps: ShaderMaterial
 var _sea := ShaderMaterial.new()
 var _waterline := MeshInstance3D.new()
+var standalone_horizon := true
 var _coast: Node3D
 var _east_coast: Node3D
 var _above := false
@@ -53,20 +53,24 @@ func _ready() -> void:
 	palette.roughness = .9
 	palette.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var launch := _afloat.get_node("Launch")
-	_coast = ISLANDS.instantiate()
-	_coast.name = "IslandHorizon"
-	_coast.rotation.y = PI
-	_coast.position = Vector3(-12,0,23)
-	_coast.hide()
-	layout.add_child(_coast)
-	_disable_shadows(_coast)
-	_east_coast=ISLANDS.instantiate()
-	_east_coast.name="FarIslands"
-	_east_coast.position=Vector3(84,0,-96)
-	_east_coast.rotation.y=-.44
-	_east_coast.hide()
-	layout.add_child(_east_coast)
-	_disable_shadows(_east_coast)
+	# The standalone boat ride has a fictional coastline. It has no
+	# counterpart on the charter chart, even when the camera surfaces.
+	if standalone_horizon:
+		var islands := load("res://game/scuba/reef_kit/dive-islands.glb") as PackedScene
+		_coast = islands.instantiate()
+		_coast.name = "IslandHorizon"
+		_coast.rotation.y = PI
+		_coast.position = Vector3(-12,0,23)
+		_coast.hide()
+		layout.add_child(_coast)
+		_disable_shadows(_coast)
+		_east_coast=islands.instantiate()
+		_east_coast.name="FarIslands"
+		_east_coast.position=Vector3(84,0,-96)
+		_east_coast.rotation.y=-.44
+		_east_coast.hide()
+		layout.add_child(_east_coast)
+		_disable_shadows(_east_coast)
 	for mesh: MeshInstance3D in layout.find_children("*", "MeshInstance3D", true, false):
 		if not launch.is_ancestor_of(mesh): mesh.material_override = palette
 	var glow := palette.duplicate() as StandardMaterial3D
@@ -145,8 +149,9 @@ func update_waterline(swimmer: Vector3, eye: Vector3) -> void:
 	_sea.set_shader_parameter("swimmer",Vector2(swimmer.x,swimmer.z))
 	if _above != (eye.y > 0):
 		_above = eye.y > 0
-		_coast.visible = _above
-		_east_coast.visible=_above
+		if _coast:
+			_coast.visible = _above
+			_east_coast.visible = _above
 		_sky.set_shader_parameter("above_water",_above)
 		_last_depth = INF
 		update_depth_mood(swimmer.y)
