@@ -95,6 +95,38 @@ After the comparison, feathered 96 base texels at the transition to the
 southern shelf. Headless verification found zero coverage on the shared
 edge and no other base texels changed. No further tablet pass.
 
+### S1 first boarding investigation · 29 December 2026
+
+At `8a5b662`, a disposable Web export instrumented the same charter
+path with the shallow texture enabled and disabled. One first boarding
+per setting on the Lenovo, starting with shallows enabled. One visible Chrome tab,
+1152 × 648 charter viewport, existing device caches and disposable
+server profiles. Both reversed, towed and returned to walking.
+
+| Measurement | Off | On |
+| --- | ---: | ---: |
+| Helm selection to controls | 1.540 s | 1.455 s |
+| Worst Godot frame | 146.0 ms | 190.7 ms |
+| Worst Chrome animation frame gap | 144.5 ms | 188.9 ms |
+| Voyage attachment call | 110.2 ms | 140.2 ms |
+| Seabed load inside attachment | — | 24.1 ms |
+| Six travel script loads | 545.8 ms | 558.9 ms |
+| First water draw frame | 53.0 ms | 34.9 ms |
+| First boat draw frame | 138.0 ms | 70.4 ms |
+
+The **total** increase of 196 ms did not repeat. The attachment frame
+was 44.7 ms longer with shallows, close to the earlier 43.0 ms difference.
+The synchronous 1024 × 1536 texture load accounted for 24.1 ms within
+that frame. A separate 512 × 512 upload after attachment took 28.4 ms
+with shallows. The latter could include queued GPU work. Its cause is
+unresolved. Both runs linked 14 WebGL programs, including two water
+variants. The trace measures browser call durations, not GPU execution.
+
+Keep the artwork. The next focused experiment should put the texture
+load on a separate preparation frame after the player chooses a charter.
+Retain it only while needed, release it on cancellation and measure both
+the worst frame and the full wait. Keep fish shadows out of that check.
+
 ### Follow-up checks
 
 After the platform and shared clock work, S4 should reproduce the
