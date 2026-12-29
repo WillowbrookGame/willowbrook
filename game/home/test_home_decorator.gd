@@ -45,7 +45,7 @@ func drag_touch(from: Vector2, to: Vector2) -> void:
 	root.push_input(up,true)
 
 func projected(room: Node3D, x: float, z: float, height := 0.0) -> Vector2:
-	return room._decorator.camera.unproject_position(room.art.to_global(Vector3(x,height,z)))
+	return room._editor._decorator.camera.unproject_position(room.art.to_global(Vector3(x,height,z)))
 
 func step_frame() -> void:
 	await process_frame
@@ -81,99 +81,105 @@ func run() -> void:
 	await scene_changed
 	var map := current_scene
 	var room: Node3D = map.room
+	if not expect(room._editor==null,"Decorating tools created during entry"): return
+	for path in room.EDITOR_PARTS:
+		if not expect(not ResourceLoader.has_cached(path),"Editor loaded on entry: "+path): return
 	room._home_menu()
+	var editor: Node = room._editor
+	if not expect(is_instance_valid(editor),"Owner could not start decorating"): return
 	await step_frame()
-	if not expect(room._decorator.camera.is_current() and map.zone_modal,"editor camera and modal did not open"): return
+	if not expect(editor._decorator.camera.is_current() and map.zone_modal,"editor camera and modal did not open"): return
 	# Emulate the logical inset measured from a browser voice panel.
 	var view := root.get_visible_rect().size
-	var unobstructed: Rect2 = room._dock.layout(view)
-	var with_voice: Rect2 = room._dock.layout(view,104.0)
+	var unobstructed: Rect2 = editor._dock.layout(view)
+	var with_voice: Rect2 = editor._dock.layout(view,104.0)
 	await step_frame()
-	var toolbar: Rect2 = room._dock.top.get_global_rect()
+	var toolbar: Rect2 = editor._dock.top.get_global_rect()
 	if not expect(toolbar.position.y>=104.0 and with_voice.position.y>=toolbar.end.y and is_equal_approx(with_voice.end.y,unobstructed.end.y),"voice clearance should move the toolbar without shifting the bottom controls"): return
-	if not expect(room._dock.over_bar(toolbar.get_center()),"moved toolbar lost its input exclusion"): return
+	if not expect(editor._dock.over_bar(toolbar.get_center()),"moved toolbar lost its input exclusion"): return
 	room._layout_home_editor(view)
 	await step_frame()
 	var floor_point := projected(room,-2.0,-1.0)
-	var point: Vector3 = room._decorator.point_at(floor_point,0.0)
+	var point: Vector3 = editor._decorator.point_at(floor_point,0.0)
 	if not expect(point.distance_to(Vector3(-2.0,0,-1.0)) < .02,"projection did not round trip: %s" % str(point)): return
-	var from := projected(room,room._edit_at.x,room._edit_at.y,1.15)
-	var to := from + (projected(room,-2.0,-1.0) - projected(room,room._edit_at.x,room._edit_at.y))
+	var from := projected(room,editor._edit_at.x,editor._edit_at.y,1.15)
+	var to := from + (projected(room,-2.0,-1.0) - projected(room,editor._edit_at.x,editor._edit_at.y))
 	drag_mouse(from,to)
-	if not expect(room._edit_at.is_equal_approx(Vector2(-2,-1)),"mouse failed to drag packed preview: %s" % str(room._edit_at)): return
+	if not expect(editor._edit_at.is_equal_approx(Vector2(-2,-1)),"mouse failed to drag packed preview: %s" % str(editor._edit_at)): return
 	if not expect(profile.snapshot().furniture.size()==3,"drag wrote before confirmation"): return
-	var confirm_at: Vector2 = room._edit_apply.get_global_rect().get_center()
+	var confirm_at: Vector2 = editor._edit_apply.get_global_rect().get_center()
 	mouse(MOUSE_BUTTON_LEFT,true,confirm_at)
 	mouse(MOUSE_BUTTON_LEFT,false,confirm_at)
 	await step_frame()
-	if not expect(room.art.decor.get_child_count()==2 and not room._edit_at.is_equal_approx(Vector2(-2,-1)) and not room._edit_apply.disabled,"second placement did not get a clear preview"): return
+	if not expect(room.art.decor.get_child_count()==2 and not editor._edit_at.is_equal_approx(Vector2(-2,-1)) and not editor._edit_apply.disabled,"second placement did not get a clear preview"): return
 	root.size=Vector2i(820,1180)
 	await step_frame()
-	if not expect(room._dock.stage.get_global_rect().position.y > 0.0 and room._dock.stage.get_global_rect().end.y <= root.get_visible_rect().end.y + 1.0,"portrait control dock overflowed"): return
+	if not expect(editor._dock.stage.get_global_rect().position.y > 0.0 and editor._dock.stage.get_global_rect().end.y <= root.get_visible_rect().end.y + 1.0,"portrait control dock overflowed"): return
 	var touch_at := projected(room,2,-1)
 	drag_touch(touch_at,projected(room,2.5,-1.5))
-	if not expect(room._edit_at.is_equal_approx(Vector2(2.5,-1.5)),"touch failed to drag packed preview: %s" % str(room._edit_at)): return
-	room._edit_apply.pressed.emit()
+	if not expect(editor._edit_at.is_equal_approx(Vector2(2.5,-1.5)),"touch failed to drag packed preview: %s" % str(editor._edit_at)): return
+	editor._edit_apply.pressed.emit()
 	await step_frame()
 	if not expect(room.art.decor.get_child_count()==3,"second confirmed placement not saved"): return
 	var placed_at := projected(room,-2,-1,1.15)
 	drag_touch(placed_at,placed_at + (projected(room,-2.5,-2.5) - projected(room,-2,-1)))
-	if not expect(room._edit_piece().has("id") and room._edit_at.is_equal_approx(Vector2(-2.5,-2.5)),"world picking or dragging placed chair failed: %s" % str(room._edit_at)): return
-	room._edit_apply.pressed.emit()
+	if not expect(editor._edit_piece().has("id") and editor._edit_at.is_equal_approx(Vector2(-2.5,-2.5)),"world picking or dragging placed chair failed: %s" % str(editor._edit_at)): return
+	editor._edit_apply.pressed.emit()
 	await step_frame()
 	var moved: Array = profile.snapshot().furniture.filter(func(item: Dictionary): return item.get("x") == -2.5 and item.get("z") == -2.5)
 	if not expect(moved.size()==1,"placed chair move did not persist"): return
 	var books := -1
-	for option in range(room._edit_indices.size()):
-		if room._edit_pieces[room._edit_indices[option]].get("kind") == "books":
+	for option in range(editor._edit_indices.size()):
+		if editor._edit_pieces[editor._edit_indices[option]].get("kind") == "books":
 			books = option
 			break
 	if not expect(books >= 0,"packed books missing"): return
-	room._choose_furniture(books)
-	var origin := projected(room,room._edit_at.x,room._edit_at.y,.27625)
+	editor._choose_furniture(books)
+	var origin := projected(room,editor._edit_at.x,editor._edit_at.y,.27625)
 	drag_touch(origin,projected(room,2.0,1.75,.698906+.27625))
-	if not expect(not room._edit_apply.disabled and room._edit_support().get("surface",{}).get("id") == "top","touch did not snap books onto the table: %s" % room._edit_hint.text): return
-	room._edit_apply.pressed.emit()
+	if not expect(not editor._edit_apply.disabled and editor._edit_support().get("surface",{}).get("id") == "top","touch did not snap books onto the table: %s" % editor._edit_hint.text): return
+	editor._edit_apply.pressed.emit()
 	await step_frame()
 	var stacked: Array = profile.snapshot().furniture.filter(func(item: Dictionary): return item.get("supportId") == "fixture-table" and item.get("surfaceId") == "top")
 	if not expect(stacked.size() == 1 and float(stacked[0].y) > .69,"stacked books did not persist"): return
 	var table_screen := projected(room,2.6,1.75,.698906)
-	var table_choice: String = room._decorator.pick_item(table_screen,room._edit_pieces)
+	var table_choice: String = editor._decorator.pick_item(table_screen,editor._edit_pieces)
 	if not expect(table_choice == "fixture-table","stack must still allow selection of its support"): return
 	var table_option := -1
-	for option in range(room._edit_indices.size()):
-		if room._edit_pieces[room._edit_indices[option]].get("id") == "fixture-table":
+	for option in range(editor._edit_indices.size()):
+		if editor._edit_pieces[editor._edit_indices[option]].get("id") == "fixture-table":
 			table_option = option
 			break
 	if not expect(table_option >= 0,"placed table missing"): return
-	room._choose_furniture(table_option)
-	if not expect(room._edit_apply.disabled,"table with books accepted unsafe move"): return
-	var turn_before: float = room._decorator.yaw
+	editor._choose_furniture(table_option)
+	if not expect(editor._edit_apply.disabled,"table with books accepted unsafe move"): return
+	var turn_before: float = editor._decorator.yaw
 	drag_mouse(projected(room,0,-2),projected(room,0,-2)+Vector2(35,0),MOUSE_BUTTON_RIGHT)
-	if not expect(not is_equal_approx(room._decorator.yaw,turn_before),"camera drag failed"): return
+	if not expect(not is_equal_approx(editor._decorator.yaw,turn_before),"camera drag failed"): return
 	room.close_modal()
 	await step_frame()
 	if not expect(not map.zone_modal and map.camera.is_current() and not room.art.placement_ghost.visible,"close did not restore world camera/input or clear preview"): return
 	room._home_menu()
-	room._workshop_action("unpack")
+	if not expect(editor==room._editor,"Reopening rebuilt the editor"): return
+	editor._workshop_action("unpack")
 	await step_frame()
-	if not expect(room._edit_piece().kind=="wardrobe" and profile.snapshot().roomWorkshop.kit,"missing welcome wardrobe"): return
+	if not expect(editor._edit_piece().kind=="wardrobe" and profile.snapshot().roomWorkshop.kit,"missing welcome wardrobe"): return
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_X
 	pad.pressed = true
 	root.push_input(pad,true)
-	if not expect(room._edit_turn==1,"controller rotate failed"): return
+	if not expect(editor._edit_turn==1,"controller rotate failed"): return
 	var edge := PLACEMENT.snap_inside(Vector2(-6,-5),"wardrobe",1)
 	if not expect(edge.is_equal_approx(Vector2(-5.45,-4.0)),"rotated flush failed"): return
-	room._edit_at = edge
-	room._apply_furniture_edit()
+	editor._edit_at = edge
+	editor._apply_furniture_edit()
 	await step_frame()
-	room._tab_changed("Wallpaper")
-	room._select_paper("starglow")
+	editor._tab_changed("Wallpaper")
+	editor._select_paper("starglow")
 	if not expect(profile.snapshot().roomWorkshop.walls[0]=="linen","preview saved without confirmation"): return
-	if not expect(room._edit_apply.disabled and room._edit_hint.text.contains("General Store"),"Home preview should point to the store"): return
-	room._workshop_action("paperBuy")
-	room._edit_apply.pressed.emit()
+	if not expect(editor._edit_apply.disabled and editor._edit_hint.text.contains("General Store"),"Home preview should point to the store"): return
+	editor._workshop_action("paperBuy")
+	editor._edit_apply.pressed.emit()
 	if not expect(profile.snapshot().stars==12 and not "starglow" in profile.snapshot().roomWorkshop.owned,"Home preview unlocked a paid design"): return
 	room.close_modal()
 	map.player.position = Vector3(0,.04,4.35)
@@ -214,13 +220,14 @@ func run() -> void:
 	map = current_scene
 	room = map.room
 	room._home_menu()
-	room._tab_changed("Wallpaper")
-	room._select_paper("starglow")
-	if not expect(not room._edit_apply.disabled,"Purchased design did not unlock at home"): return
-	room._edit_apply.pressed.emit()
+	editor = room._editor
+	editor._tab_changed("Wallpaper")
+	editor._select_paper("starglow")
+	if not expect(not editor._edit_apply.disabled,"Purchased design did not unlock at home"): return
+	editor._edit_apply.pressed.emit()
 	await step_frame()
 	if not expect(profile.snapshot().stars==4 and profile.snapshot().roomWorkshop.walls[0]=="starglow","failed to apply owned paper"): return
-	room._select_paper("petal")
+	editor._select_paper("petal")
 	room.close_modal()
 	await step_frame()
 	if not expect(room.art.get_node("Layout/Room1/BackWall").material_override.get_shader_parameter("paper")==4,"unsaved preview survived close"): return

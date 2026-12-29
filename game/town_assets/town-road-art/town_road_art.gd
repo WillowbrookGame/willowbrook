@@ -30,16 +30,12 @@ static func install(roads: Node3D) -> void:
 	art.name = "TownRoadArt"
 	var estate := CHUNKS.instantiate() as Node3D
 	var bank := BANK.instantiate() as Node3D
-	var palette := StandardMaterial3D.new()
-	palette.vertex_color_use_as_albedo = true
-	palette.roughness = 0.94
-	for batch: MeshInstance3D in estate.find_children("*", "MeshInstance3D", true, false):
-		batch.material_override = palette
+	apply_palette(estate)
 	estate.name = "RoadChunks"
 	art.add_child(estate)
 	art.add_child(bank)
 	bank.position = Vector3(-48, 0, -36)
-	for mesh: MeshInstance3D in art.find_children("*", "MeshInstance3D", true, false):
+	for mesh: MeshInstance3D in bank.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	roads.add_child(art)
 	for tile in originals:
@@ -52,3 +48,12 @@ static func set_neighborhood_lane_visible(roads: Node3D, lane_visible: bool) -> 
 		replacement.visible = not lane_visible
 	if original != null:
 		original.visible = replacement == null and not lane_visible
+
+
+static func apply_palette(estate: Node3D) -> void:
+	var palette := StandardMaterial3D.new()
+	palette.vertex_color_use_as_albedo = true
+	palette.roughness = 0.94
+	for batch: MeshInstance3D in estate.find_children("*", "MeshInstance3D", true, false):
+		batch.material_override = palette
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

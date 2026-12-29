@@ -4,8 +4,7 @@ const NEIGHBORHOOD_NAMES := preload("res://game/home/neighborhood/neighborhood_n
 const VEHICLES := preload("res://game/vehicles/town_vehicles.gd")
 const HOME_LOT := preload("res://game/progression/home_lot.gd")
 const YARDS := preload("res://game/progression/yard_visuals.gd")
-const FACADES := preload("res://game/town_layout.gd").HOME_FACADES
-const HOUSE_PAINT := preload("res://game/home/house_paint.gd")
+const LOT_FACADE := preload("res://game/home/neighborhood/lot_facade.gd")
 var _block_id := 0
 var _lots := {}
 var _exterior_state: Array = []
@@ -61,57 +60,11 @@ func sync_neighborhood_lots(rows: Array) -> void:
 	for row: Dictionary in rows:
 		var slot := int(row.lot)
 		if not _lots.has(slot): continue
-		_set_facade(_lots[slot], row.variant, str(row.get("paint","default")))
+		LOT_FACADE.apply(_lots[slot], row.variant, str(row.get("paint","default")))
 		var flags := row.duplicate()
 		flags["plot"] = slot
 		yard_rows.append(flags)
 	_yards.update_rows(yard_rows)
-
-func _set_facade(lot: Node3D, variant: String, paint: String) -> void:
-	if not FACADES.has(variant): return
-	if lot.get_meta("variant","starter") == variant:
-		var existing := lot.get_node_or_null("StarterExterior" if variant == "starter" else "UpgradedFacade") as Node3D
-		if existing != null: HOUSE_PAINT.apply_to(existing, paint)
-		return
-	var current := lot.get_node_or_null("UpgradedFacade")
-	if current != null:
-		lot.remove_child(current)
-		current.queue_free()
-	var starter: Node3D = lot.get_node("StarterExterior")
-	var collider: CollisionShape3D = lot.get_node("HouseWalls/Shape")
-	var box := collider.shape.duplicate() as BoxShape3D
-	var walls: StaticBody3D = collider.get_parent()
-	lot.set_meta("variant",variant)
-	starter.visible = variant=="starter"
-	if starter.visible:
-		box.size = Vector3(6.9,3.2,6.8)
-		walls.position = Vector3(0,1.6,-0.54)
-		collider.shape = box
-		HOUSE_PAINT.apply_to(starter, paint)
-		return
-	var info: Array = FACADES[variant]
-	var desired: Vector3 = info[1]
-	var model := (load(info[0]) as PackedScene).instantiate() as Node3D
-	model.name = "UpgradedFacade"
-	model.rotation.y = float(info[2])
-	lot.add_child(model)
-	var bounds := AABB()
-	var found := false
-	for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
-		var local: Transform3D = lot.global_transform.affine_inverse()*mesh.global_transform
-		var part := local*mesh.get_aabb()
-		bounds = bounds.merge(part) if found else part
-		found = true
-	if not found or minf(bounds.size.x,minf(bounds.size.y,bounds.size.z)) < 0.001: return
-	var center := Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
-	var scale_factor := desired / bounds.size
-	var front: float = lot.get_node("Door").position.z-0.35
-	var shifted := Vector3(0,0,front-desired.z*0.5)
-	model.transform = Transform3D(model.transform.basis.scaled(scale_factor),shifted-center*scale_factor)
-	box.size = Vector3(desired.x-0.25,3.2,desired.z-0.4)
-	walls.position = shifted+Vector3(0,1.6,0)
-	collider.shape = box
-	HOUSE_PAINT.apply_to(model, paint)
 
 func _setup_zone(hud: CanvasLayer) -> void:
 	# Keep the named location apparent once the shared title has been built.

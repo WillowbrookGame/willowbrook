@@ -2,8 +2,7 @@ extends "res://game/firefly/crossing.gd"
 ## Stream the real forest behind the Town gate. No second map, camera or player.
 const WOODS_PATH := "res://game/firefly/valley.tscn"
 # Keep the script and its shared dependencies resident across trail visits.
-var _woods_script: Script
-var _valley_script: Script
+var _scripts: Script
 var _trail_state: int
 var _firs := []
 var world
@@ -26,8 +25,7 @@ var _path: Node3D
 
 func setup(town: Node3D, gate: Node3D, backdrop: Node3D, env: Environment, sun: DirectionalLight3D) -> void:
 	super.setup(town,gate,backdrop,env,sun)
-	_woods_script = load("res://game/firefly/woods.gd")
-	_valley_script = load("res://game/firefly/valley.gd")
+	_scripts = load("res://game/firefly/connected_scripts.gd")
 	_prepare_firs()
 	_town_floor = town.get_node("TownLayout/TownScenery/Ground")
 	_old_mesh = _town_floor.mesh

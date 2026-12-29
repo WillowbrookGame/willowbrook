@@ -3,7 +3,7 @@ extends Node3D
 ## the original Dive Shop coordinates for the network and display cases.
 const DOOR := Vector3(.85,0,3.63)
 const ROOM := Vector3(-1.35,.04,-1.45)
-const OPEN_TIME := .38
+const MOTION := preload("res://game/interiors/walk_door.gd")
 const LOAD_STEPS := [
 	"res://game/scuba/shop_art/walk-in-interior.glb",
 	"res://game/avatars/neighbors/dive-master.glb",
@@ -55,7 +55,7 @@ var opening := false
 var swing := 0.
 var _outward := false
 var failed := false
-var _loading := false
+var _latch_seconds := 0.
 
 
 func setup(host, building: Node3D, art: Node3D) -> void:
@@ -95,22 +95,25 @@ func _wall(body: StaticBody3D, a: float, b: float, c: float, d: float) -> Collis
 
 func _process(_delta: float) -> void:
 	if inside or failed or town.changing: return
-	var distance := to_local(town.player.global_position).distance_to(DOOR)
-	if distance>26. and swing==0. and not opening:
-		if shop:
+	if shop:
+		if not opening and swing==0. and _offset().length()>26.:
 			shop.queue_free()
 			shop = null
-		pieces.clear()
-		_loading = false
 		return
-	if shop or (distance>22.5 and not _loading): return
-	_loading = true
+	# The visible shell and gate are enough for a walk past the shop.
+	# Only retain shared assets after the player requests entry.
+	if not opening: return
+	while pieces.size()<LOAD_STEPS.size():
+		var path: String = LOAD_STEPS[pieces.size()]
+		if not ResourceLoader.has_cached(path): break
+		var cached := ResourceLoader.get_cached_ref(path)
+		if not cached: break
+		pieces.append(cached)
 	if pieces.size()<LOAD_STEPS.size():
 		var part := load(LOAD_STEPS[pieces.size()])
 		if not part:
 			failed = true
-			opening = false
-			pieces.clear()
+			_cancel_loading()
 			return
 		pieces.append(part)
 		return
@@ -154,14 +157,31 @@ func interact() -> void:
 		return
 	if town.fishing_ui.game.equipped: town.fishing_ui.put_away()
 	_outward = inside
+	_latch_seconds = 0.
 	opening = true
+
+
+func _cancel_loading() -> void:
+	pieces.clear()
+	opening = false
+	swing = 0.
+	hinge.rotation.y = 0.
+
+
+func guide_camera(arm: Vector3) -> Vector3:
+	return MOTION.guide_camera(arm,town.look_shoulder,_offset().z,_outward)
 
 
 func _physics_process(delta: float) -> void:
 	if not opening and swing==0. and not inside: return
 	var p := _offset()
 	if not shop:
-		if not near_door(): opening = false
+		if not near_door():
+			_cancel_loading()
+			return
+		_latch_seconds += delta
+		swing = MOTION.latch_amount(pieces.size(),LOAD_STEPS.size())
+		hinge.rotation.y = smoothstep(0.,1.,swing)*PI*.5
 		return
 	if not inside and p.z<-.76 and absf(p.x)<1.05 and p.y<2.2:
 		_cross(true)
@@ -170,11 +190,15 @@ func _physics_process(delta: float) -> void:
 	var crossed := inside!=_outward
 	var in_path := absf(p.x)<1.36 and p.z> -1.15 and p.z<.56
 	var in_sweep := absf(p.x)<1.33 and absf(p.z)<2.22
+	# Leave the physical gap clear until the shoulder camera follows.
+	if crossed and not town.first_person and p.length()<4.:
+		var eye := to_local(town.camera.global_position)-DOOR
+		in_sweep = in_sweep or (eye.z>-.76 if inside else eye.z<.18)
 	if opening and not in_path and not in_sweep and (crossed or not near_door()):
 		opening = false
 	elif not opening and swing>0. and in_path:
 		opening = true
-	swing = move_toward(swing,1. if opening else 0.,delta/OPEN_TIME)
+	swing = MOTION.advance(swing,opening,not _outward and not inside,_latch_seconds,delta)
 	hinge.rotation.y = smoothstep(0.,1.,swing)*PI*.5*(-1. if _outward else 1.)
 	gate.disabled = swing>.82
 

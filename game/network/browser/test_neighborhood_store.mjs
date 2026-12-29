@@ -47,7 +47,14 @@ try{
   assert.equal(store.state.homes.length,14);
   assert.equal(players[i].mortgage.homeId,i);
  }
+ const beforeMaple=structuredClone(store.state.homes);
+ await mkdir(file+'.tmp');
+ assert.match(claim(store,players[14]),/Nothing was changed/);
+ assert.deepEqual(store.state.homes,beforeMaple);
+ assert.equal(players[14].mortgage,null);
+ await rm(file+'.tmp',{recursive:true});
  assert.equal(claim(store,players[14]),null);
+ assert.deepEqual(store.state.homes.slice(0,14),beforeMaple);
  assert.equal(store.state.homes.length,22);
  assert.deepEqual(store.state.homes[14].address,{zone:'neighborhood',block:1,lot:0});
  assert.deepEqual(store.state.homes.slice(0,6),legacy);

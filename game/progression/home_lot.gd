@@ -129,6 +129,11 @@ func _message(text: String) -> void:
 	_notice_seconds = 4.0
 
 
+func set_street_markers(markers: Dictionary) -> void:
+	_markers = markers
+	_refresh()
+
+
 func _own_plot(state: Dictionary) -> int:
 	var home: Variant = state.get("home")
 	if not home is Dictionary:

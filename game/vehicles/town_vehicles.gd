@@ -611,8 +611,13 @@ func _build_parking_button(hud: CanvasLayer) -> void:
 	_town_action.custom_minimum_size=Vector2(138,44)
 	_town_action.focus_mode=Control.FOCUS_NONE
 	hud.add_child(_town_action)
-	_town_action.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT,Control.PRESET_MODE_MINSIZE,16)
-	_town_action.position.y-=111
+	# The button starts hidden and gets its label later. Reserve its rectangle
+	# above Jump even if the first layout happens before the font is ready.
+	_town_action.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_town_action.offset_left = -185
+	_town_action.offset_right = -16
+	_town_action.offset_top = -184
+	_town_action.offset_bottom = -136
 	_town_action.hide()
 	_town_action.pressed.connect(func(): _shared_action("park" if is_driving() else "recall",{"destination":"home"}))
 

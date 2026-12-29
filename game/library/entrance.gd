@@ -166,9 +166,7 @@ func _cancel_loading() -> void:
 # Ease the shoulder in through the physical gap. Keep the usual camera
 # collision sweep and let the arm expand again once clear of the jamb.
 func guide_camera(arm: Vector3) -> Vector3:
-	var depth := -_offset().z if not outward else _offset().z
-	var amount := smoothstep(-.5,1.8,depth)*(1.-smoothstep(2.6,5.,depth))
-	return arm.lerp(Vector3(town.look_shoulder*.2,.2,2.4),amount)
+	return MOTION.guide_camera(arm,town.look_shoulder,_offset().z,outward)
 
 
 func _in_sweep(p: Vector3) -> bool:

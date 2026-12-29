@@ -41,6 +41,8 @@ func _label(node: Label,color: Color) -> void:
 	node.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 
 func open(room: Node,layout: Dictionary,limits: Dictionary) -> void:
+	var staged := OS.has_feature("web") and room.has_meta("connected_room")
+	if staged: hide()
 	_room=room
 	_guest=limits.is_empty()
 	_limits=limits
@@ -52,14 +54,23 @@ func open(room: Node,layout: Dictionary,limits: Dictionary) -> void:
 	sea.fill=GradientTexture2D.FILL_RADIAL
 	sea.fill_from=Vector2(.28,.38)
 	sea.fill_to=Vector2(1,1)
-	sea.width=256
-	sea.height=256
+	sea.width=64 if staged else 256
+	sea.height=sea.width
 	backdrop.texture=sea
 	backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(_stage)
 	TANK.install_view(_stage,tank)
+	if staged:
+		# Match the physical tank's shader variants without adding haze or
+		# altering the panel's ambient color, sun or transparent background.
+		var env: Environment = room.get_world_3d().environment
+		var preview := tank.get_viewport().get_camera_3d().environment
+		preview.sky = env.sky
+		preview.reflected_light_source = env.reflected_light_source
+		preview.fog_enabled = env.fog_enabled
+		preview.fog_density = 0.0
 	_label(_heading,Color.WHITE)
 	_label(_info,UI.FOAM)
 	_heading.text="Reef aquarium" if _guest else "My reef aquarium"
@@ -93,7 +104,15 @@ func open(room: Node,layout: Dictionary,limits: Dictionary) -> void:
 				_button(b,"",_step.bind(i,side))
 		_close.move_to_front()
 	resized.connect(_layout)
-	accept_layout(layout)
+	if staged:
+		# Keep viewport creation and the first layout in separate frames.
+		# A visitor can receive a newer committed layout during this wait.
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree() or is_queued_for_deletion(): return
+		await get_tree().process_frame
+		if not is_inside_tree() or is_queued_for_deletion(): return
+	if _original.is_empty(): accept_layout(layout)
+	show()
 	if _guest: _close.grab_focus()
 	else: _tabs[0].grab_focus()
 
@@ -172,9 +191,11 @@ func _refresh(message: String="") -> void:
 
 func _place(node: Control,x: float,y: float,w: float,h: float,fs:=16,primary:=false) -> void:
 	if node is Button:
+		node.begin_bulk_theme_override()
 		UI.button(node,_s,primary)
 		node.add_theme_color_override("font_disabled_color",Color("#6995a7"))
 		node.add_theme_stylebox_override("disabled",UI.box(Color("#12374d"),roundi(14*_s)))
+		node.end_bulk_theme_override()
 	if node is Label or node is Button: node.add_theme_font_size_override("font_size",roundi(fs*_s))
 	node.position=Vector2(x,y)*_s
 	node.size=Vector2(w,h)*_s

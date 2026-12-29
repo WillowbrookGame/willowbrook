@@ -15,6 +15,10 @@ hides with the front wall in the decorator's cutaway view.
 
 Saved furniture, pets, placement previews and guest state are created in play. Do not put any player's furnishing or save into these scenes.
 
+The door prepares the shell, saved decorations and aquarium. Keep the toolbar, decorator camera and [furniture editor](furniture_editor.gd) out of the door resource queue and out of room preloads. On the first owner request, [the room](room.gd) loads those scripts in stages on Web. Closing the panel cancels pending setup. Reopening reuses the tools for the lifetime of this room. The scripts still ship in the Web pack.
+
+Visitors can see the saved layout without creating the editor. Placement, inventory and wallpaper changes continue through the room’s existing server commands. Test the first guest opening, the owner's first **Decorate your home**, and reopening separately when profiling.
+
 After importing the project:
 
 ```sh

@@ -2,6 +2,7 @@ extends Node
 ## Visual residency only. Every slot is a leaf GLB with no gameplay or physics.
 const VISUAL := preload("res://game/town_visual.gd")
 const DISTANCE := "res://game/town_distance.res"
+const WALK_LIBRARY := "res://game/library/exterior_art/walk-in-library.glb"
 const ENTER := 34.0
 const LEAVE := 43.0
 const START := 30.0
@@ -39,7 +40,7 @@ static func install(layout: Node3D, scenery: Node3D, baked: bool) -> void:
 		layout.add_child(stream)
 	for slot in scenery.find_children("*","Node3D",true,false):
 		if not slot is VISUAL: continue
-		if stream == null or not stream.models.has(slot.model_path):
+		if stream == null or slot.model_path == WALK_LIBRARY or not stream.models.has(slot.model_path):
 			slot.load_detail()
 		else:
 			stream.register(slot)
@@ -67,7 +68,7 @@ func link_trim(model: Node3D) -> void:
 	site.far.mesh = models[model.scene_file_path]
 	site.far.material_override = paint
 	for piece: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
-		if piece.name not in ["HousePaint", "little-nursery - Window mint"]:
+		if piece.name not in ["HousePaint", "little-nursery - Window mint", "DoorLeaf"]:
 			site.pieces.append(piece)
 			piece.hide()
 	if model.name == "CommunityGarden":
@@ -78,6 +79,14 @@ func link_trim(model: Node3D) -> void:
 	site.center = site.far.global_transform * site.far.get_aabb().get_center()
 	sites.append(site)
 	previous = Vector3.INF
+
+
+# A new server-side house tier replaces this model and all its trim nodes.
+func unlink_trim(model: Node3D) -> void:
+	for site in sites:
+		if not site.slot and site.far.get_parent() == model:
+			sites.erase(site)
+			return
 
 
 func _show_detail(site: Site) -> void:

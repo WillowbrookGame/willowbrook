@@ -14,11 +14,20 @@ const CREAM := Color("fff1d3")
 const GLASS := Color("91bcc1")
 var hinge: Node3D
 var screen: MeshInstance3D
+var aperture := Vector2(WIDTH,HEIGHT)
+var _clip := .016
 var _lever: Node3D
 var _light: StandardMaterial3D
 var stop: CollisionShape3D
 var _paint := {}
 var _cube := BoxMesh.new()
+
+
+# Physical entrances share the same shoulder path and normal camera sweep.
+static func guide_camera(arm: Vector3, shoulder: float, local_z: float, outward: bool) -> Vector3:
+	var depth := local_z if outward else -local_z
+	var amount := smoothstep(-.5,1.8,depth)*(1.-smoothstep(2.6,5.,depth))
+	return arm.lerp(Vector3(shoulder*.2,.2,2.4),amount)
 
 
 static func latch_amount(done: int, total: int) -> float:
@@ -50,7 +59,54 @@ func _block(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
 	parent.add_child(part)
 
 
-func setup(color: Color, depth: float, latch := false) -> void:
+# House doors already have a casing and a finished leaf. Mount the
+# imported meshes on the hinge without changing their closed transform.
+func setup_home(model: Node3D, outside: bool) -> void:
+	var leaf: MeshInstance3D = model.get_node("FrontDoor")
+	var bounds: AABB = global_transform.affine_inverse() * leaf.global_transform * leaf.get_aabb()
+	# Place the portal just behind the panel and ahead of the solid wall.
+	position += basis * Vector3(bounds.get_center().x,0,bounds.position.z-.004)
+	_setup_gate(bounds.size.x,bounds.size.y,bounds.position.y)
+	_light = StandardMaterial3D.new()
+	_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_light.albedo_color = Color("ffdfa1")
+	hinge = Node3D.new()
+	# Keep the hinge under the art so the editor cutaway and streamed
+	# exteriors still control visibility. Never rotate the porch trim.
+	model.add_child(hinge)
+	hinge.global_transform = global_transform.translated_local(Vector3(-bounds.size.x*.5,0,.065))
+	leaf.reparent(hinge)
+	if not outside:
+		# The matching interior model already has separate glass and knob meshes.
+		model.get_node("Glazing").reparent(hinge)
+		model.get_node("DoorHardware").reparent(hinge)
+	if outside:
+		_clip = .22 # Clear clapboards and the back of the exterior casing.
+		_recess(model.get_parent().get_node("HouseWalls"))
+
+
+# The block collider includes the stoop. Recess only the doorway and
+# leave both sides solid. The six starter houses share a BoxShape3D.
+func _recess(wall: StaticBody3D) -> void:
+	var center := wall.get_child(0) as CollisionShape3D
+	var size: Vector3 = center.shape.size
+	var front := size.z*.5
+	var depth := front-wall.to_local(global_position).z+.5
+	var passage := aperture.x+.34
+	var wing := (size.x-passage)*.5
+	center.shape = center.shape.duplicate()
+	center.shape.size = Vector3(size.x,size.y,size.z-depth)
+	center.position.z = -depth*.5
+	for side in [-1,1]:
+		var col := CollisionShape3D.new()
+		col.shape = BoxShape3D.new()
+		col.shape.size = Vector3(wing,size.y,depth)
+		col.position = Vector3(side*(passage+wing)*.5,0,front-depth*.5)
+		wall.add_child(col)
+
+
+func _setup_gate(width: float, height: float, bottom: float) -> StaticBody3D:
+	aperture = Vector2(width,height)
 	var frame := StaticBody3D.new()
 	frame.collision_layer = 3
 	add_child(frame)
@@ -59,6 +115,19 @@ func setup(color: Color, depth: float, latch := false) -> void:
 	stop.shape.size = Vector3(WIDTH,HEIGHT,.1)
 	stop.position.y = HEIGHT*.5
 	frame.add_child(stop)
+	screen = MeshInstance3D.new()
+	screen.position.y = bottom+height*.5
+	screen.mesh = QuadMesh.new()
+	screen.mesh.size = Vector2(width+.012,height+.012)
+	screen.layers = VIEW_LAYER
+	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	screen.hide()
+	add_child(screen)
+	return frame
+
+
+func setup(color: Color, depth: float, latch := false) -> void:
+	var frame := _setup_gate(WIDTH,HEIGHT,0.)
 	for side in [-1,1]:
 		var x: float = side*(WIDTH*.5+.074)
 		_block(self,Vector3(x,1.34,-depth*.5),Vector3(.16,HEIGHT,depth+.14),color)
@@ -94,14 +163,6 @@ func setup(color: Color, depth: float, latch := false) -> void:
 		_light.albedo_color = Color("ffdfa1")
 	else:
 		_block(hinge,Vector3(1.804,1.116,.115),Vector3(.065,.35,.09),BRASS)
-	screen = MeshInstance3D.new()
-	screen.position.y = HEIGHT*.5
-	screen.mesh = QuadMesh.new()
-	screen.mesh.size = Vector2(WIDTH+.012,HEIGHT+.012)
-	screen.layers = VIEW_LAYER
-	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	screen.hide()
-	add_child(screen)
 
 
 # Only a narrow seam opens before the live view is ready. Cover the
@@ -112,9 +173,13 @@ func unlatch(amount: float) -> void:
 	swing(amount)
 
 
-func swing(amount: float) -> void:
+func handle(amount: float) -> void:
 	if _lever:
 		_lever.rotation.z = .41*smoothstep(0.,.12,amount)*(1.-smoothstep(.2,.46,amount))
+
+
+func swing(amount: float) -> void:
+	handle(amount)
 	hinge.rotation.y = -smoothstep(0.,1.,amount)*PI*.49
 	stop.disabled = amount>.82
 
@@ -125,5 +190,5 @@ func project(view: Camera3D, eye: Vector3, other: Node3D) -> bool:
 	var local := to_local(eye)
 	if local.z < .025 or local.z > 10.: return false
 	view.global_transform = other.global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3(-local.x,local.y,-local.z))
-	view.set_frustum(HEIGHT,Vector2(-local.x,HEIGHT*.5-local.y),local.z+.016,local.z+64.)
+	view.set_frustum(other.aperture.y,Vector2(-local.x,other.screen.position.y-local.y),local.z+other._clip,local.z+64.)
 	return true

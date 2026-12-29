@@ -11,6 +11,8 @@ const BANK_ELEVATOR := preload("res://game/skyhill/bank_elevator_timetable.gd")
 const HOUSE_PAINT_IDS := ["default","sage","sky","peach","butter","slate"]
 const PET_CATALOG := preload("res://game/pets/catalog.gd")
 const SKATE_PRESENCE := preload("res://game/skatepark/skate_presence.gd")
+# Keep the outer seat and dismount margin in sync with the street survey.
+const WEST_STREET_LIMIT := preload("res://game/home/neighborhood/street_layout.gd").WEST_LIMIT
 const ZONES := ["town","beach","arcade","bank","vet","salon","store","cafe","library","city_hall","dive_shop","reef","skatepark","woods","museum","airfield","rapids","snowbell","neighborhood",SKYHILL.ZONE,"balloon_climb","private"]
 
 
@@ -205,8 +207,8 @@ static func _pose(v: Variant) -> bool:
 			return false
 	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
-	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else 240.0)
-	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),-max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
+	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else (256.0 if v.zone=="neighborhood" else 240.0))
+	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),WEST_STREET_LIMIT if v.zone=="neighborhood" else -max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
@@ -333,6 +335,7 @@ static func _papers(v: Variant, limit: int) -> bool:
 	return _rows(v,limit,func(k): return k is String and k in ["linen","brook","orchard","honey","starglow","petal"])
 
 static func _home_scene(v: Variant) -> bool:
+	if v is Dictionary and v.has("plot") and not _whole(v.plot,0,109): return false
 	if not v is Dictionary or v.get("variant") not in ["starter","cottage","family"] or not v.get("owner") is bool: return false
 	if not _rows(v.get("visitors"),MAX_BROWSER_CONNECTIONS-1,func(row):
 		return row is Dictionary and _whole(row.get("id"),1,2147483647) and _text(row.get("alias"),32) and _text(row.get("character"),16) and WEAR.valid(row.get("style","-----")) and _num(row.get("x"),-6,30) and _num(row.get("y"),-.2,4.3) and _num(row.get("z"),-5,5) and _num(row.get("yaw"),-3.142,3.142) and row.get("moving") is bool and row.get("grounded") is bool): return false
@@ -620,7 +623,7 @@ static func _vehicle_seat(v: Variant) -> bool:
 
 
 static func _vehicle_row(v: Variant) -> bool:
-	return v is Dictionary and _text(v.get("id"),16) and v.get("kind") in ["car","scooter"] and _whole(v.get("tier"),0,2) and _num(v.get("x"),-256,256) and _num(v.get("z"),-256,256) and _num(v.get("yaw"),-3.2,3.2) and _num(v.get("speed"),-4,10) and _nullable_num(v.get("driver"),1,9007199254740991.0) and _nullable_num(v.get("passenger"),1,9007199254740991.0) and v.get("canDrive") is bool
+	return v is Dictionary and _text(v.get("id"),16) and v.get("kind") in ["car","scooter"] and _whole(v.get("tier"),0,2) and _num(v.get("x"),WEST_STREET_LIMIT,256) and _num(v.get("z"),-256,256) and _num(v.get("yaw"),-3.2,3.2) and _num(v.get("speed"),-4,10) and _nullable_num(v.get("driver"),1,9007199254740991.0) and _nullable_num(v.get("passenger"),1,9007199254740991.0) and v.get("canDrive") is bool
 
 
 static func _home_exteriors(v: Variant) -> bool:
@@ -783,7 +786,7 @@ static func valid(message: Variant) -> bool:
 			var exit: Variant = m.get("exit")
 			var travel: Variant = m.get("travel")
 			var travel_ok: bool = travel == null or (m.get("ok")==true and travel is Dictionary and travel.get("zone") in ["town","neighborhood"] and _num(travel.get("x"),-85,85) and _num(travel.get("z"),-45,45) and _num(travel.get("yaw"),-3.2,3.2) and (travel.zone=="town" or _whole(travel.get("housingBlock"),0,12)))
-			return travel_ok and m.get("ok") is bool and _text(m.get("text"),160) and (exit==null or (exit is Dictionary and _num(exit.get("x"),-256,256) and _num(exit.get("z"),-256,256)))
+			return travel_ok and m.get("ok") is bool and _text(m.get("text"),160) and (exit==null or (exit is Dictionary and _num(exit.get("x"),WEST_STREET_LIMIT,256) and _num(exit.get("z"),-256,256)))
 		"hideSeekInvite":
 			return _text(m.get("id"),16) and m.id.length() == 16 and _text(m.get("host"),32) and (not m.has("remainingMs") or _whole(m.remainingMs,0,60000))
 		"hideSeekInviteClosed":
@@ -819,6 +822,32 @@ static func valid(message: Variant) -> bool:
 				if wheel.has("saveFailed") and not wheel.saveFailed is bool: return false
 				if not _rows(wheel.get("slots"),4,func(v): return _whole(v,-1,wheel.self) and (v<=0 or v==wheel.self)) or wheel.slots.size()!=4: return false
 				if wheel.slots.count(wheel.self)>1: return false
+			if m.has("mapleLots") and (not m.has("cedarLots") or not _whole(m.get("housingBlocks"),2,13)): return false
+			if m.has("fourStreets"):
+				if m.fourStreets!=true or not m.has("cedarLots") or not _whole(m.get("housingBlocks"),1,13): return false
+				if m.has("mapleLots")!=(m.housingBlocks>=2) or m.has("fernLots")!=(m.housingBlocks>=3) or m.has("birchLots")!=(m.housingBlocks>=4): return false
+			elif m.has("fernLots") or m.has("birchLots"): return false
+			if m.has("nearbyStreets") and not m.has("fourStreets"): return false
+			if m.has("cedarLots"):
+				if m.get("zone") not in ["town","neighborhood"]: return false
+				var last := 1 if m.has("mapleLots") else 0
+				var blocks: Array = [m.cedarLots]
+				for key in ["mapleLots","fernLots","birchLots"]:
+					if m.has(key): blocks.append(m[key])
+				if m.has("fourStreets"): last = 3
+				if m.has("nearbyStreets"):
+					last = maxi(3,int(m.housingBlocks)-1)
+					if not m.nearbyStreets is Array or not _whole(m.get("housingBlock",0),0,last): return false
+					var here := int(m.get("housingBlock",0))
+					var count := maxi(0,mini(last+1,here+2)-maxi(4,here-1))
+					if m.nearbyStreets.size()!=count: return false
+					blocks.append_array(m.nearbyStreets)
+				if m.zone=="neighborhood" and not _whole(m.get("housingBlock"),0,last): return false
+				for lots in blocks:
+					if not _rows(lots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("occupied") is bool and r.get("variant") in ["starter","cottage","family"] and house_paint_id(r.get("paint"))): return false
+					if lots.size()!=8: return false
+					for slot in 8:
+						if lots[slot].lot!=slot: return false
 			if m.get("zone")=="neighborhood":
 				if not _whole(m.get("housingBlock"),0,12): return false
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false

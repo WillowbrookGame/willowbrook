@@ -28,9 +28,9 @@ async function connect(user){
 }
 async function enterOwner(p,plot,x,z){
  await p.move('town',x,z);
- const n=p.mark();p.send({type:'progress',action:'housing',operation:'enter',plot});
+ const n=p.mark();p.send({type:'progress',action:'housing',operation:'enter',plot,requestId:'qa-home-owner'});
  const r=await p.get(m=>m.type==='progress'&&m.action==='housing'&&m.operation==='enter',n);
- assert.equal(r.ok,true);
+ assert.equal(r.requestId,'qa-home-owner');assert.equal(r.ok,true);
  await p.move('town',x,z); // A normal pose can arrive while the home scene is loading.
  return p.move('private');
 }
@@ -79,15 +79,22 @@ try{
   assert.deepEqual(saved.furniture.workshop.walls,['linen','linen','linen']);
  }
  await g.move('town',0,3);
- assert.equal((await g.act('enter',{plot:0})).ok,false);
+ const deniedDoor=await g.act('enter',{plot:0,requestId:'qa-denied'});
+ assert.equal(deniedDoor.requestId,'qa-denied');
+ assert.equal(deniedDoor.ok,false);
  await g.move('town',-51,-19,false);
  assert.equal((await g.act('enter',{plot:0})).ok,false);
  await g.move('town',-51,-19);
- assert.equal((await g.act('enter',{plot:0})).ok,true);
+ const firstDoor=await g.act('enter',{plot:0,requestId:'qa-cancel'});
+ assert.equal(firstDoor.requestId,'qa-cancel');assert.equal(firstDoor.ok,true);
+ await g.act('leave');
+ const secondDoor=await g.act('enter',{plot:0,requestId:'qa-retry'});
+ assert.equal(secondDoor.requestId,'qa-retry');assert.equal(secondDoor.ok,true);
  // A slow first indoor frame can outlast the outdoor position freshness check.
  await wait(2500);
  const guest=await g.move('private');
  assert.equal(guest.homeScene.owner,false);
+ assert.equal(guest.homeScene.plot,0);
  assert.deepEqual(guest.homeScene.decor,[{id:'decor-0',kind:'scavengerTrophy',room:0,x:2,z:0,y:0,rotation:0}]);
  assert.deepEqual(guest.players,[]);
  assert.deepEqual(guest.homeScene.petSpecies,['cat','cat','dog']);
@@ -117,6 +124,7 @@ try{
  assert.equal(guestView.homeScene.visitors[0].z,2);
  const otherView=await n.get(m=>m.homeScene?.owner);
  assert.deepEqual(otherView.homeScene.visitors,[]);
+ assert.equal(otherView.homeScene.plot,1);
  assert.ok(!Object.hasOwn(otherView.homeScene,'petSpecies'));
  assert.ok(otherView.presence.every(x=>!x.place.includes('Home')&&!Object.hasOwn(x,'plot')));
  // Browser-facing path: only committed room changes reach the guest.
@@ -180,6 +188,13 @@ try{
  assert.deepEqual((await visit(g2,0,-51,-19)).homeScene.petSpecies,['cat','cat','dog']);
  assert.equal((await g2.act('leave')).ok,true);
  assert.equal((await g2.move('town',-51,-17)).homeScene,undefined);
+ // Both are starter houses. Neither the first home's decor nor its pets should carry over.
+ const next=(await visit(g2,1,-51,5)).homeScene;
+ assert.equal(next.plot,1);
+ assert.deepEqual(next.decor,[]);
+ assert.deepEqual(next.petSpecies,['tiger']);
+ assert.deepEqual(next.walls,['linen','linen','linen']);
+ assert.equal((await g2.act('leave')).ok,true);
  await stop();
  store=makeStore(file);
  assert.equal(store.state.homes[0].locked,false);

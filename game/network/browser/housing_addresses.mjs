@@ -44,4 +44,4 @@ export function resolveTownHome(store,id){
 }
 
 export const atHomeZone=(pose,address)=>pose?.zone===address.zone&&
- (address.zone!=='neighborhood'||pose.housingBlock===address.block);
+ (address.zone!=='neighborhood'||(pose.housingBlock===address.block&&pose.residential!==false));

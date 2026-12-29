@@ -32,6 +32,27 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	var physics := layout.find_children("*","CollisionObject3D",true,false)
+	var skyline := preload("res://game/town_skyline.gd").new()
+	var shops := layout.scenery.get_node("ShopsAndLots")
+	var quay := layout.get_node("FerryLanding")
+	quay.hide()
+	skyline.update(layout,true,-130.)
+	if layout.has_meta("walk_library"):
+		check(skyline.proxy!=null and not shops.visible, "Use the western skyline")
+		check(layout.scenery.get_node("StarterHomes").visible, "Keep homes and paint live")
+		check(layout.find_children("*","CollisionObject3D",true,false)==physics, "Keep original collision")
+		skyline.update(layout,true,-122.)
+		check(not shops.visible, "Hold skyline in the transition band")
+		skyline.update(layout,true,-115.)
+		check(shops.visible and not quay.visible, "Restore only previously visible groups")
+		skyline.update(layout,true,-122.)
+		check(shops.visible, "Keep original scenery in the transition band")
+		skyline.update(layout,true,-170.)
+		skyline.update(layout,false,-170.)
+		check(shops.visible and not skyline.proxy.visible, "Restore after leaving the route")
+	else:
+		check(shops.visible and not skyline.proxy, "Keep full scenery without the walk-in Library")
+	quay.show()
 	var visited := {}
 	var first_count := -1
 	for lap in 2:
@@ -69,7 +90,27 @@ func run() -> void:
 		var count := layout.find_children("*","MeshInstance3D",true,false).size()
 		if lap == 0: first_count = count
 		check(count == first_count, "Growing mesh count")
-	check(visited.size() == 52, "Check all 52 visual placements")
+	var expected := 51 if "--library-stream" in OS.get_cmdline_user_args() else 52
+	check(visited.size() == expected, "Check all streamed placements")
+	var registered := stream.sites.size()
+	for tier in ["family", "cottage", "family", "starter"]:
+		layout.set_home_exteriors([{"plot":0,"variant":tier,"paint":"sage"}])
+		var shell := layout.home_facade(0)
+		var siding := shell.find_child("HousePaint", true, false) as MeshInstance3D
+		check(siding.visible and siding.get_surface_override_material(0)!=null, "Live painted siding")
+		check(stream.sites.size() == registered + (0 if tier=="starter" else 1), "Release retired trim")
+		var model := shell.get_child(0)
+		var door := model.get_node("FrontDoor") as MeshInstance3D
+		var shape := shell.get_node("HouseWalls").get_child(0)
+		for near in [true,false,true]:
+			camera.position = layout.HOME_DOORS[0] if near else Vector3(0,20,200)
+			for step in stream.sites.size()+1: stream._process(0)
+			check(door.visible==near, "Switch original door with the facade")
+			check(siding.visible and shape==shell.get_node("HouseWalls").get_child(0), "Keep paint and collision")
+			await process_frame
+	camera.position = Vector3(0,20,200)
+	for step in stream.sites.size()+1: stream._process(0)
+	check(stream.loads == stream.releases, "Balanced after facade changes")
 	if not failures: print("PASS Town stream sites ", stream.sites.size(), " loads ", stream.loads, " releases ", stream.releases)
 	layout.free()
 	camera.free()

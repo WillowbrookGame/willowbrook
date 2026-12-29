@@ -45,6 +45,7 @@ var skydive: Node3D
 var _flight_queued := false
 
 var interiors
+var cedar
 var library_link
 var air_link
 var ferry_link
@@ -76,6 +77,10 @@ func _ready() -> void:
 		interiors = load("res://game/interiors/town_interiors.gd").new()
 		add_child(interiors)
 		interiors.setup(self)
+		if interiors.home and "--cedar-grove" in OS.get_cmdline_user_args():
+			cedar = load("res://game/home/neighborhood/cedar_grove.gd").new()
+			add_child(cedar)
+			cedar.setup(self,interiors.home)
 	var stream_air := "--airfield-stream" in OS.get_cmdline_user_args()
 	if stream_air:
 		air_link = load("res://game/airfield/link.gd").new()
@@ -113,6 +118,7 @@ func _sync_town_home_exteriors() -> void:
 	if rows != _home_exterior_rows:
 		_home_exterior_rows = rows.duplicate(true)
 		town_layout.set_home_exteriors(rows)
+		if interiors and interiors.home: interiors.home.bind_facades()
 
 func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 	TOWN_WEATHER.dress_sky(env, sun)
@@ -236,6 +242,14 @@ func _detail_range(prop: Node, distance: float) -> void:
 		mesh.visibility_range_end_margin = 2.0
 
 
+func cedar_enabled() -> bool:
+	return cedar!=null and cedar.account.neighborhood_available() and cedar.account.home_visits_available()
+
+
+func neighborhood_block_id() -> int:
+	return cedar.current if cedar else 0
+
+
 func _neighborhood_gate_block() -> int:
 	var account := _pets_account()
 	if account == null or account.neighborhood_count() <= 0: return -1
@@ -276,10 +290,12 @@ func _try_vehicle_route() -> bool:
 
 
 func _near_neighborhood_gate() -> bool:
+	if cedar and cedar.known and cedar.all_connected(): return false
 	return $NeighborhoodLane.visible and _near_at($NeighborhoodLane.global_position,3.0)
 
 
 func _vehicle_route_prompt() -> String:
+	if cedar and cedar.known and cedar.all_connected(): return ""
 	if not $NeighborhoodLane.visible or vehicles == null or not vehicles.can_travel_map(): return ""
 	var car: Vector3 = vehicles.driven.position
 	return "Drive to the neighborhood" if car.x <= -74.6 and absf(car.z+12.0) <= 2.65 else ""
@@ -566,7 +582,8 @@ func _route_gamepad(event: InputEvent) -> void:
 
 func current_zone_id() -> String:
 	if _at_field(): return "airfield"
-	if indoor: return room_id
+	if indoor: return super.current_zone_id()
+	if cedar and cedar.inside(): return "neighborhood"
 	return "beach" if _at_island_pier() else super.current_zone_id()
 
 
@@ -684,6 +701,16 @@ func _tick_zone(delta: float) -> void:
 		town_skating.step(delta)
 	if town_progress != null:
 		town_progress.present_garden(delta)
+
+func set_zone_modal(open: bool) -> void:
+	super.set_zone_modal(open)
+	# The walk-in home owns a separate canvas. Keep Town's sticks and
+	# quest buttons off the aquarium and furniture controls.
+	if room_id=="home" and interiors and interiors.inside and room:
+		$WorldHUD.visible = not (open and room.is_modal_open())
+		# Town progression stops ticking indoors. Refresh its browser buttons now.
+		if town_progress: town_progress._sync_marker()
+
 
 func _update_zone_controls(blocked: bool) -> void:
 	if town_skating != null:
@@ -887,6 +914,10 @@ func _town_room_at() -> Dictionary:
 	if player.global_position.y > 2.0 or flight_deck.on_roof(player.global_position):
 		return {}
 	var target := super._town_room_at()
+	if cedar and cedar.inside(): target = cedar.target()
+	if target.get("id")=="home":
+		if not _linked_home(target): return target
+		if target.plot!=interiors.home.plot: return {}
 	if interiors and interiors.frames.has(target.get("id","")):
 		target.prompt = interiors.prompt(target.id)
 		if target.prompt.is_empty(): return {}
@@ -896,14 +927,30 @@ func _town_room_at() -> Dictionary:
 	return target
 
 
+func _linked_home(target: Dictionary) -> bool:
+	if not interiors or not interiors.home or target.get("id")!="home": return false
+	var plot := int(target.get("plot",-1))
+	return plot>=0 and plot<interiors.home.doors.size() and _pets_account().home_visits_available()
+
+
+func visit_ejected() -> void:
+	if interiors and interiors.home and interiors.id=="home" and interiors.home.guest:
+		interiors.home.cancel("This home is no longer open to visitors.")
+		return
+	super.visit_ejected()
+
+
 func _enter_room(target: Dictionary) -> void:
+	if _linked_home(target):
+		interiors.home.begin(target.plot,target.get("guest",false))
+		return
 	if library_link and not library_link.failed and target.id == "library":
 		library_link.open()
 	else:
 		super._enter_room(target)
 
 func _enter_room_confirmed(target: Dictionary) -> void:
-	if interiors and interiors.frames.has(target.id):
+	if target.id!="home" and interiors and interiors.frames.has(target.id):
 		interiors.open(target.id)
 	else:
 		super._enter_room_confirmed(target)
@@ -921,6 +968,8 @@ func _update_walking_camera(delta := 0.0, check_collision := false) -> void:
 
 
 func _walking_arm(arm: Vector3) -> Vector3:
+	if _at_island_pier() and ferry_link.coast.dive_shop.swing>.82:
+		return ferry_link.coast.dive_shop.guide_camera(arm)
 	if library_link and library_link.swing>.82:
 		return library_link.guide_camera(arm)
 	return arm
