@@ -79,6 +79,8 @@ var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
 var _pending_skate := {}
 var island_enabled := false
+const WORLD_CLOCK = preload("res://game/network/browser/world_clock.gd")
+var world_clock: WORLD_CLOCK
 var island_resume := false
 var island_link: Node
 var activities := preload("res://game/network/browser/activity_saves.gd").new()
@@ -436,6 +438,7 @@ func _sign_out() -> void:
 	_web_leave("Signed out. Sign in to play.")
 	
 func _web_leave(message: String) -> void:
+	world_clock = null
 	island_enabled = false
 	island_resume = false
 	if is_instance_valid(island_link): island_link.cancel()
@@ -563,6 +566,7 @@ func _forget_local_world() -> void:
 	tree.change_scene_to_file(TOWN_SCENE)
 
 func _schedule_reconnect() -> void:
+	world_clock = null
 	cargo_state = {}
 	_retire_current_web()
 	_auth.clear()
@@ -603,6 +607,15 @@ func _transport_lost(code: int) -> void:
 	else:
 		_web_leave("Local multiplayer unavailable. Try signing in again.")
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED] and world_clock != null:
+		world_clock.refresh()
+
+
+func world_time() -> Dictionary:
+	return world_clock.snapshot() if world_clock != null and admitted else {}
+
+
 func _process(delta: float) -> void:
 	_poll_retired_web()
 	if _web != null:
@@ -621,6 +634,8 @@ func _process(delta: float) -> void:
 						_auth.clear()
 				_poll_browser_messages()
 	var now := Time.get_ticks_msec()
+	if admitted and world_clock != null:
+		world_clock.poll(now, _send_packet)
 	if _town_entry_deadline > 0 and _town_entry_ready(now, Engine.get_frames_drawn()):
 		_town_entry_deadline = 0
 		_sync_gate()
@@ -673,6 +688,10 @@ func _process(delta: float) -> void:
 		_garden_feedback("The garden didn't respond. Try again.")
 
 func _on_web_message(message: Dictionary) -> void:
+	if message.type == "worldClock":
+		if admitted and world_clock != null:
+			world_clock.receive(message, Time.get_ticks_msec())
+		return
 	if message.type=="islandTravel":
 		if admitted and island_enabled and message.status=="introduction":
 			dive_introduction.emit(message.ok)
@@ -738,6 +757,7 @@ func _on_web_message(message: Dictionary) -> void:
 			_flight_gear = []
 			_has_flight_shop = false
 			_flight_purchase_until = 0
+			world_clock = WORLD_CLOCK.new(message.worldClock, Time.get_ticks_msec()) if message.has("worldClock") else null
 			island_enabled = message.get("islandTravel")==true and "--island-travel" in OS.get_cmdline_user_args()
 			island_resume = island_enabled and message.get("islandResume")==true
 			_hide_enabled = message.get("hideSeekEnabled") == true

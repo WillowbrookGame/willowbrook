@@ -146,7 +146,7 @@ function cleanPose(m,homes=null){
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,reefRandom,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],islandTravel=null,chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
+export async function startLocalServer({source,reefRandom,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],islandTravel=null,worldClock=null,chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -517,6 +517,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
       catch{deny('The local account store could not recover your progress.');return;}
       p.profile=result.profile;p.session=result.session;p.housePaint=m.housePaint===true&&typeof accounts.setHomePaint==='function';vehicleWorld.sync(p);p.chatAvailable=chat.available(p);p.voiceAvailable=voice.available(p);
       send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,
+       ...(worldClock?{worldClock:worldClock()}:{}),
        ...(travel?{islandTravel:true,islandResume:travel.recovery(p)}:{}),climbStart:p.profile.climbStart,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
       if(m.type==='resume'){paintball?.resume(p,now);void matches?.resume(p,now);}
       else{paintball?.forgetAccount(p.profile.id);matches?.forgetAccount(p.profile.id);}
@@ -531,6 +532,13 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     while(names.has(alias.toLowerCase()))alias=base.slice(0,15)+' '+i++;
     p.profile={id:++next,username:alias};
     send(ws,{type:'welcome',id:p.profile.id,alias,chatEnabled:false,campKey:camping.guest(p,m.campKey)});world();return;
+   }
+   if(m.type==='worldClock'){
+    if(accounts && worldClock && Number.isSafeInteger(m.seq) && m.seq>0 && m.seq<=2147483647 && now>=(p.clockAfter??0)){
+     p.clockAfter=now+250;
+     send(ws,{type:'worldClock',seq:m.seq,worldClock:worldClock()});
+    }
+    return;
    }
    if(accounts&&m.type==='voice'){voice.handle(p,m);return;}
    if(accounts&&m.type==='logout'){

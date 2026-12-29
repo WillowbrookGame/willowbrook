@@ -39,6 +39,60 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## D1 · Shared server clock
+
+The connected preview defaults to the host's local civil day. Sunrise runs
+from 06:00 to 07:00, day until 18:00, sunset until 19:00 and night until
+06:00. These are provisional local times. The schedule follows the calendar
+through daylight saving changes. It needs no saved epoch or external service.
+
+Use the I9 preview command below. Append `--clock=fast` for the 36-minute
+test day (3 minutes of sunrise, 18 of day, 3 of sunset, 12 of night) or
+`--clock=off` to disable D1. The ordinary host stays unchanged. Run
+`node tools/island_i1/test_connected_clock.mjs` from the checkout root.
+
+The host sends the current interval and the following boundary on welcome
+and in response to a periodic time check. Clients use monotonic ticks,
+compensate for round-trip delay and ease small adjustments. The HUD shows
+the phase and time remaining along the Town-to-beach route. The original
+optional Town weather display has priority if enabled. D2 will handle
+lighting. D3 needs a short-visit policy before restricting activities.
+Quests, fishing timers, player saves and existing dive choices stay separate.
+
+For a later installer, let a parent choose one reference city on the host.
+Use its coordinates and IANA time zone to supply a solar schedule in
+`connected_clock.mjs`. Keep city details server-side and weather optional.
+The phase boundaries on the wire remain UTC milliseconds.
+
+### D1 checks
+
+On base `3f9729d` plus D1, one TB361FU pass per setting used the same
+instrumented Web pack, a single Chrome tab, separate local origins, a
+desktop protocol peer and disposable profiles. The probe positioned the
+player at the landing and used the normal ferry interaction.
+
+| Lenovo | Clock off | Server local |
+| --- | ---: | ---: |
+| Navigation to Town admission | 30.29 s | 34.01 s |
+| PCK resource duration | 18.89 s | 22.06 s |
+| Ferry to grounded beach arrival | 12.45 s | 12.46 s |
+| Ferry FPS / p95 | 51.49 / 30.9 ms | 51.27 / 30.8 ms |
+| Godot frames over 100 ms | 125.7, 102.1 ms | 129.0, 112.8 ms |
+| Coast video memory | 191.02 MiB | 191.32 MiB |
+
+Most of the startup difference tracked pack resource timing. Recheck with
+more samples before attributing a startup cost. Both runs hit long frames
+at about 5.2 seconds (+6 resources) and landing (+58 nodes). The enabled
+run also had a browser-only 111.1 ms gap at 3.39 seconds. No Lenovo frame
+reached 200 ms after admission. Keep these in the D2 comparison.
+
+All 44 tablet samples and 24 peer observations agreed on the daytime
+interval. A separate desktop accelerated check crossed sunrise after an
+actual tab suspension and reconnect, with 43 matching browser samples.
+Track the 548 ms desktop frame around reconnect and screenshot capture
+separately. Isolated socket checks covered a simulated empty ten minutes,
+restart, late join, disabled mode and unchanged profiles.
+
 ## S3 · Share the deck
 
 In the connected preview, talk to the Dive Master in the Dive Shop once,

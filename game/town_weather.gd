@@ -49,6 +49,21 @@ var _default_sun: float
 var _view := ""
 var _tint_blend := 0.0
 var _last_palette := Vector2.INF
+var _clock_refresh := 0
+
+func _show_clock() -> void:
+	# Reuse the unused badge on the D1 route without changing the lighting.
+	var ticks := Time.get_ticks_msec()
+	if ticks < _clock_refresh: return
+	_clock_refresh = ticks + 250
+	var clock: Dictionary = _session.world_time() if _session.has_method("world_time") else {}
+	if clock.is_empty():
+		_badge.hide()
+		return
+	var minutes := ceili((clock.endMs - clock.serverMs) / 60000.0)
+	var left := "%dh %02dm" % [floori(minutes / 60.0), minutes % 60] if minutes >= 60 else "%dm" % minutes
+	_badge.text = "%s · %s in %s" % [clock.phase, clock.next, left]
+	_badge.show()
 
 func setup(env: Environment, sun: DirectionalLight3D, player: Node3D, badge: Label, session: Node) -> void:
 	_env = env
@@ -78,6 +93,7 @@ func _process(delta: float) -> void:
 		_trail_hold = 0.0 if available else maxf(0.0,_trail_hold-delta)
 		if _trail_hold > 0.0: return
 	if not available and _view.is_empty() and _tint_blend <= 0.0:
+		_show_clock()
 		return
 	_tint_blend = move_toward(_tint_blend,1.0 if available else 0.0,minf(delta,0.25)*0.75) if available else 0.0
 	if not available:

@@ -144,6 +144,14 @@ static func _whole(v: Variant, low: float, high: float) -> bool:
 	return _num(v,low,high) and floorf(float(v)) == float(v)
 
 
+static func _clock(v: Variant) -> bool:
+	if not v is Dictionary or v.get("phase") not in ["Sunrise", "Day", "Sunset", "Night"]:
+		return false
+	for field in ["serverMs", "startMs", "endMs", "nextEndMs"]:
+		if not _whole(v.get(field), 0, 9007199254740991.0): return false
+	return v.startMs <= v.serverMs and v.serverMs < v.endMs and v.endMs < v.nextEndMs
+
+
 static func _text(v: Variant, maximum: int) -> bool:
 	return v is String and v.length() <= maximum
 
@@ -766,6 +774,8 @@ static func valid(message: Variant) -> bool:
 		"balloonStars":
 			return m.get("ok") is bool and _whole(m.get("earned"),0,50) and _whole(m.get("stars"),0,9007199254740991.0)
 		"rapids": return _rapids(m)
+		"worldClock":
+			return _whole(m.get("seq"),1,2147483647) and _clock(m.get("worldClock"))
 		"islandTravel":
 			if m.get("status")=="introduction": return m.get("ok") is bool
 			if m.get("status")=="denied": return true
@@ -795,6 +805,7 @@ static func valid(message: Variant) -> bool:
 			return s.get("pets") is Dictionary and s.get("aboard") is bool and s.get("ashore") is bool
 		"rally": return _rally(m)
 		"welcome":
+			if m.has("worldClock") and not _clock(m.worldClock): return false
 			if m.has("campKey") and not _text(m.campKey,32): return false
 			if not _whole(m.get("id"),1,2147483647) or not _text(m.get("alias"),32) or m.alias.is_empty() or (m.has("character") and not _text(m.character,16)):
 				return false
