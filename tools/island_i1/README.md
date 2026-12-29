@@ -153,6 +153,51 @@ Track the 149.3 and 145.2 ms launch frames separately. Both occurred
 with visibility off. The first included WebGL shader checks. The second
 is unattributed. S5 entry remains open. Keep the five-trip run for S7.
 
+## S6b.1 · Animated swimmer
+
+The connected preview uses the multiplayer diver model, fitted with
+the public character and equipped look verified by the host. A single
+256 × 256 transparent viewport renders the idle or swim animation.
+The result is projected onto the surface with the S6b fade and hull
+occlusion. The water remains opaque. No second Reef or save is created.
+The last model stays in memory for reuse while the voyage is alive.
+Out of sight, its animation and render target stop. A different character
+or kit replaces it. This trial covers one swimmer without a mount.
+
+Add `&reef-traffic=flat` for the S6b silhouette or `&reef-traffic=0` to
+disable both surface and overhead views. A host without appearance
+fields also gets the silhouette.
+
+One desktop route and one Lenovo TB361FU Chrome run with all other tabs
+closed, from 11dd207. A scripted second account supplied the moving
+diver at sunset. The matched east and west legs used the temporary
+swimmer first and the animated rig second. The window showed the
+animated kit first, so both sailing passes used a warmed voyage.
+
+| Lenovo | FPS | p95 | Worst | Swimmer JSON |
+| --- | ---: | ---: | ---: | ---: |
+| Temporary, both directions | 43.74 | 39.2 ms | 48.6 ms | 12,577 B |
+| Animated, both directions | 42.21 | 38.7 ms | 73.2 ms | 19,104 B |
+| Temporary in sight | 43.24 | 39.8 ms | 48.6 ms | |
+| Animated in sight | 40.93 | 36.8 ms | 73.2 ms | |
+
+Keep one animated diver for the preview. The tank, fins and swim clips
+were visible through the window. Median draw calls near the swimmer
+increased by 13 on each heading. Video memory rose from 202.66 to
+209.60 MiB across first appearance and peaked at 225.63 MiB on both
+legs with the model retained. Check first sight at sea separately.
+The first visible window frame took 103.1 ms. A later 90.9 ms frame
+included shader checks. The 234.7 ms admission frame preceded the
+swimmer, and 148.0 and 136.2 ms launch frames occurred with the rig
+paused. Keep these logged. The westbound no-capture peak was 48.9 ms
+animated. Climb, depth fade, range exits, disconnect and tow passed.
+No full Reef was loaded. This check does not establish the cost of
+transparent water, rideable creatures or multiple visible rigs.
+
+Desktop browser frames were recovered in batches after recording
+stalled. The separate desktop wire log was lost. Byte counts above
+use the complete tablet recording and exclude transport overhead.
+
 **Next, S6c.** Add a short wake and depth-dependent engine sound to the
 diver's view. Compare sailing and swimming separately and check idle,
 disconnection and range cleanup before expanding to more boats.

@@ -20,6 +20,7 @@ var wash_audio: AudioStreamPlayer
 var waiting_water := 0
 var overhead: CharterView
 var traffic_enabled := true
+var animated_swimmer := true
 var watching_swimmer := false
 var below: SwimmerView
 var exit_op := ""
@@ -51,7 +52,10 @@ func _read_routes() -> Dictionary:
 
 func _ready() -> void:
 	super._ready()
-	traffic_enabled = not OS.has_feature("web") or JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic') !== '0'",true)
+	if OS.has_feature("web"):
+		var traffic=JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic')",true)
+		traffic_enabled = traffic!="0"
+		animated_swimmer = traffic!="flat"
 	look_stick.camera_control = true
 	for stick in [move_stick,look_stick]:
 		layer.add_child(stick)
@@ -447,7 +451,7 @@ func _update_swimmer(dt: float) -> void:
 	var watching: bool = traffic_enabled and not state.is_empty() and not failure and (state.aboard or deck_mode=="window")
 	if watching!=watching_swimmer:
 		watching_swimmer=watching
-		_send({"op":"watchSwimmer","enabled":watching})
+		_send({"op":"watchSwimmer","enabled":watching,"animated":animated_swimmer})
 	if not watching or not state.has("swimmer"):
 		if below: below.clear()
 		return
@@ -857,10 +861,12 @@ class CharterView extends Node3D:
 		var reef=get_parent()
 		visible=reef.caverns.current<0 and reef.diver.position.distance_squared_to(position)<32.*32.
 
-# A single colored silhouette sits on the opaque water. Normal depth
-# testing lets the deck, window frame and boat occlude it. No Reef scene,
-# extra camera, collision body or per-pixel work across the whole ocean.
+# Project just the animated character onto the opaque water. The same
+# plane placement and fade are used for the fallback silhouette. The
+# hull and platform hide both naturally, without rendering a second Reef.
 class SwimmerView extends MeshInstance3D:
+	var portrait: DiverPortrait
+	var silhouette: ArrayMesh
 	var paint:=StandardMaterial3D.new()
 	var swimmer_id:=0
 	var last_tick:=-1
@@ -899,6 +905,7 @@ class SwimmerView extends MeshInstance3D:
 		arrays[Mesh.ARRAY_COLOR]=colors
 		var shape:=ArrayMesh.new()
 		shape.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		silhouette=shape
 		mesh=shape
 		vertices.clear()
 		colors.clear()
@@ -912,6 +919,19 @@ class SwimmerView extends MeshInstance3D:
 	func clear() -> void:
 		hide()
 		swimmer_id=0
+		if portrait: portrait.pause()
+
+	func draw_diver(row: Dictionary) -> void:
+		if not portrait:
+			portrait=DiverPortrait.new()
+			add_child(portrait)
+			portrait.setup()
+		portrait.show_pose(row.character,row.diveLook,row.moving)
+		if mesh==silhouette:
+			mesh=portrait.plane
+			scale=Vector3.ONE
+			paint.vertex_color_use_as_albedo=false
+			paint.albedo_texture=portrait.get_texture()
 
 	func follow(row: Dictionary,tick: int,dt: float,eye: Vector3,focus: Vector3,water: float,moon: float) -> void:
 		var now:=Time.get_ticks_msec()
@@ -933,7 +953,65 @@ class SwimmerView extends MeshInstance3D:
 		var fade: float=(1.-smoothstep(1.5,8.,row.depth))*(1.-smoothstep(10.,24.,position.distance_to(focus)))
 		var strength:=clarity*fade*(.93-.34*moon)
 		visible=strength>.015
-		if not visible: return
+		if not visible:
+			if portrait: portrait.pause()
+			return
 		paint.albedo_color=Color(.82,.97,1.,strength)
+		if row.has("character"):
+			draw_diver(row)
+			return
+		if mesh!=silhouette:
+			portrait.pause()
+			paint.albedo_texture=null
+			paint.vertex_color_use_as_albedo=true
+			mesh=silhouette
 		var kick:=sin(now*.009)*.045 if row.moving else 0.
 		scale=Vector3(1.,1.,1.+kick)
+
+# The multiplayer rig owns its animation, wearable sockets and materials.
+# Retain one rig for repeat passes and stop all work while out of sight.
+class DiverPortrait extends SubViewport:
+	const DIVER=preload("res://game/scuba/diver_presentation.gd")
+	const SPAN:=3.4
+	var plane:=PlaneMesh.new()
+	var model: Node3D
+	var animation: AnimationPlayer
+
+	func setup() -> void:
+		world_3d=World3D.new()
+		transparent_bg=true
+		size=Vector2i(256,256)
+		render_target_update_mode=SubViewport.UPDATE_DISABLED
+		plane.size=Vector2.ONE*SPAN
+		var camera:=Camera3D.new()
+		camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+		camera.size=SPAN
+		camera.position=Vector3(0,5,0)
+		camera.rotation.x=-PI*.5
+		camera.environment=Environment.new()
+		camera.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+		camera.environment.ambient_light_color=Color("d4f4ff")
+		camera.environment.ambient_light_energy=.76
+		add_child(camera)
+		var sun:=DirectionalLight3D.new()
+		sun.rotation_degrees=Vector3(-58,-32,0)
+		sun.light_energy=1.1
+		add_child(sun)
+
+	func pause() -> void:
+		if render_target_update_mode==SubViewport.UPDATE_DISABLED: return
+		render_target_update_mode=SubViewport.UPDATE_DISABLED
+		process_mode=Node.PROCESS_MODE_DISABLED
+
+	func show_pose(character: String,look: String,moving: bool) -> void:
+		if render_target_update_mode==SubViewport.UPDATE_DISABLED:
+			process_mode=Node.PROCESS_MODE_INHERIT
+			render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		if not model or model.get_meta("avatar_id")!=character or model.get_meta("dive_look")!=look:
+			if model:
+				remove_child(model)
+				model.queue_free()
+			model=DIVER.instantiate(character)
+			add_child(model)
+			animation=DIVER.fit(model,look)
+		DIVER.animate(animation,moving)

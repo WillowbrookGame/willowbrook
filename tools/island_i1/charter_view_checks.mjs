@@ -40,7 +40,7 @@ console.log('PASS two headings, chart, nearest boat, depth, range, zone, passeng
 const now=5000;
 const observer={x:cx,z:cz+18};
 const swimmer={...diver,updated:now,yaw:Math.PI/2+sea.chart.reef[2]*Math.PI/180,moving:true};
-const trip={id:6,online:true,diving:true};
+const trip={id:6,online:true,diving:true,avatar:"female-b",suit:"11001"};
 const view=(pose={},session={},at=observer)=>nearestSwimmer(sea,[[{...swimmer,...pose},{...trip,...session}]],at,now);
 const visible=view();
 assert.deepEqual(Object.keys(visible).sort(),['depth','id','moving','x','yaw','z']);
@@ -63,3 +63,8 @@ const cavern=town(-31,-120);
 assert.equal(view({x:-31,z:-120,y:-11.5},{},cavern),null);
 assert.equal(view({x:-31,z:-120,y:-2},{},cavern).id,trip.id);
 console.log('PASS swimmer placement, heading, selection, range, stale pose, deck, depth, cavern, disconnect and fields');
+
+const rig=nearestSwimmer(sea,[[swimmer,trip]],observer,now,true);
+assert.deepEqual(rig,{...visible,character:'female-b',diveLook:'11001'});
+assert.equal(nearestSwimmer(sea,[[swimmer,{...trip,diving:false}]],observer,now,true),null);
+console.log('PASS animated view adds only the public character and equipped dive look');

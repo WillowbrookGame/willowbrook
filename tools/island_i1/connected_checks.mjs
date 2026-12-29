@@ -254,6 +254,12 @@ try{
     const below=(await watch(true)).state.swimmer;
     assert.equal(below.id,returned.player);
     assert.equal(below.depth,.75);
+    assert(!('character' in below) && !('diveLook' in below));
+    const kit=(await b.travel('watchSwimmer',{enabled:true,animated:true},
+      v=>onlyObserver(v) && v.swimmer?.character)).state.swimmer;
+    assert.equal(kit.character,returned.riders.find(r=>r.id===below.id).character);
+    assert.equal(kit.diveLook,store().diveStyle.look);
+    console.log('PASS surface appearance agrees with the deck character and server dive log');
     await watch(false);
     await a.move('reef',-7,22);
     await watch(true);

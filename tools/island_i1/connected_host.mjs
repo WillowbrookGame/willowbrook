@@ -34,7 +34,7 @@ export function nearestCharter(sea,boats,p){
 // Reverse of the overhead view. Use the same chart origin, not the
 // middle of the Reef. The highest cavern ceiling is -11.5 m (RIBS);
 // stop well above it, even when a boat is directly over a chamber.
-export function nearestSwimmer(sea,active,origin,now){
+export function nearestSwimmer(sea,active,origin,now,animated=false){
   const [ox,oz,deg]=sea.chart.reef;
   const angle=deg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
   let best=null,range=26;
@@ -47,6 +47,11 @@ export function nearestSwimmer(sea,active,origin,now){
     best={id:q.id,x:Math.round(x*100)/100,z:Math.round(z*100)/100,
       depth:Math.round(Math.max(0,-p.y)*100)/100,yaw:Math.round((p.yaw-angle)*1000)/1000,
       moving:p.moving};
+    // Match the character and equipped kit already verified on deck.
+    if(animated && q.avatar && q.suit){
+      best.character=q.avatar;
+      best.diveLook=q.suit;
+    }
   }
   return best;
 }
@@ -226,7 +231,7 @@ export function islandTravel(stage){
         const window=onDeck(q) && !q.rest && closeTo(q,[.9,21],3.4);
         const origin=q.boat?state.boat:window?pane:null;
         if(origin){
-          const swimmer=nearestSwimmer(w.sea,active,origin,Date.now());
+          const swimmer=nearestSwimmer(w.sea,active,origin,Date.now(),q.animatedView);
           if(swimmer)state.swimmer=swimmer;
         }
       }
@@ -272,6 +277,7 @@ export function islandTravel(stage){
       }
       if(m.op==='watchSwimmer'){
         q.watchSwimmer=m.enabled===true;
+        q.animatedView=q.watchSwimmer && m.animated===true;
         return;
       }
       if(m.op==='surface'||m.op==='recoverDiver')return reply(p,{status:'dry'});
