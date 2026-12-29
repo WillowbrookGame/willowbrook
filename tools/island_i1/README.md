@@ -39,6 +39,83 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## S5 · Reef Platform round trips
+
+Keep the S4 gear-up animation. The connected preview follows the equipped
+character down the ladder, off the side or off the board. Cycle entries with
+R or Y at the ladder. Dive with E or X. The underwater view reuses the
+platform meshes and the original Reef, including the shared clock and
+server account. The old Dive Shop route stays available.
+
+Use **Ladder** to get sonar guidance. A second request after staying within
+about 1.5 m for just over three seconds offers **I'm stuck**. Confirm to
+return to the deck. This tests lack of progress, not physical entrapment.
+The server checks proximity or the stationary request before releasing the
+diver. Quick dips earn no credit. Change clothes at the locker.
+
+One Lenovo TB361FU Chrome tab, one sunset route with a second socket,
+a cancelled descent, then three short swims and a change back into clothes.
+The ladder used automated touch. Step and jump used simulated gamepad input.
+All three reached the same Reef, moved, turned and climbed back. Zero
+captured browser errors. Each prior private world was freed after climbing.
+All returns had 3,335 nodes and zero orphan nodes at the sampled frame.
+
+| Entry | Swim active | Moved and turned | Confirm to deck | Peak entry frame |
+| --- | ---: | ---: | ---: | ---: |
+| Ladder | 2.37 s | 3.81 s | 1.33 s | 1,093 ms |
+| Step | 5.06 s | 5.85 s | 1.37 s | 509 ms |
+| Jump | 5.03 s | 5.82 s | 1.38 s | 519 ms |
+
+Times start with Dive. The first Reef was prepared during gear-up. Repeat
+selections include 3.31 and 3.26 s rebuilding the private world. Movement
+and turn include the probe's input delays. Gear to walk was 6.88 s and
+gear to ladder was 7.85 s. Gear to first turn was 13.85 s including the
+intentional cancellation, clock switch and screenshot waits.
+
+**Hold for performance before S6.** The first handoff coincided with a
+989 ms browser frame gap. No shader links were recorded in that long
+interval. Nine links followed during initial swimming, with 368 and 349 ms
+Godot frames. Check viewport resizing, layout, account binding and the
+first full Reef draw separately before attributing the delay to shaders.
+Check the 402 ms first HUD draw and 14 gear frames over 100 ms too.
+Repeat climbs peaked below 100 ms. First climb peaked at 106 ms.
+The view into the ladder can include a canopy post at the right edge.
+
+Run the connected host checks against the staged project for paired
+returns, a repeated receipt, a qualifying trip, blocked entry, a distant
+climb, stationary rescue and disconnect recovery. These passed locally.
+Still verify a physical controller, live cargo and race invitations across
+a clock change, item reconciliation and longer memory behavior. The short
+route used a fixed sunset and disposable accounts. No production saves.
+
+## S4 follow-up · Keep the deck animation
+
+The accepted version at `9f475cd` supersedes the earlier S4 holds below.
+The locker starts a skippable gear check after the server confirms the
+outfit. Skipping releases movement while preparation continues. Cancelling
+releases the private world and keeps the server-confirmed outfit.
+
+One Lenovo TB361FU pass per version, archived Coral Kingdom and gear-up.
+These are short single-tab observations. Town controls changed between them.
+
+| Measure | Coral Kingdom | Gear up |
+| --- | ---: | ---: |
+| Longest controller frame | 196.5 ms | 149.7 ms |
+| Longest interface frame | 193.3 ms | 110.9 ms |
+| Longest material frame | 180.2 ms | 151.1 ms |
+| Preparation frames over 100 ms | 12 | 10 |
+| Walk to ladder | 15.62 FPS | 47.16 FPS |
+| Walk p95 / peak | 106.8 / 106.8 ms | 35.7 / 38.0 ms |
+| Gear selection to ladder check | 6.12 s | 7.49 s |
+
+The animation covered the full preparation on this run. It delayed the walk
+until 6.50 s after selection. Investigate the material frame with four shader
+links, controller compilation, canyon setup (141 ms) and interface layout.
+There were separate 185 and 134 ms frames boarding and leaving. Reported
+video memory at readiness rose from 227 to 235 MiB. Recheck memory over
+repeated trips in S7. Raw results are under `outputs/S4-gear-up` in the
+local testing workspace.
+
 ## S4 · Coral Kingdom on deck
 
 Keep the change. The longest Coral Kingdom frame fell from 191.0 to

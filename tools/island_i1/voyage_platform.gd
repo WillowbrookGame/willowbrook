@@ -101,6 +101,10 @@ func detail(world,n: Node3D,c: Vector3,deck: Dictionary) -> Array:
 		for k in 3: beam(p+Vector3(-.62,2.36-k*.11,0),Vector3(.04,.05,.51),DARK)
 		beam(p+Vector3(-.64,1.41,.28),Vector3(.12,.34,.095),CREAM)
 		beam(p+Vector3(-.62,1.92,0),Vector3(.03,.16,.33),CREAM)
+	# A short springboard in the right-hand opening, clear of both rails.
+	beam(c+Vector3(1.55,.45,7.43),Vector3(.86,.25,1.15),DARK)
+	beam(c+Vector3(1.55,.58,7.97),Vector3(.94,.14,2.4),TEAL)
+	for i in 3: beam(c+Vector3(1.55,.657,8.99-.17*i),Vector3(.88,.018,.065),CREAM)
 	# A short lane of floating ropes marks the shallow swim area.
 	var pool: Array = deck.pool
 	var width: float = pool[2]+.62

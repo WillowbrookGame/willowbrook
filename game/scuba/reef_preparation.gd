@@ -14,6 +14,7 @@ var prefetch_only := true
 var _pending: Array[String] = []
 var _keep: Array[Resource] = []
 var _scene: PackedScene
+var screen: SubViewportContainer
 var view: SubViewport
 var reef: Node3D
 var failed := false
@@ -44,7 +45,9 @@ func close() -> void:
 	reef=null
 	if is_instance_valid(view):
 		view.render_target_update_mode=SubViewport.UPDATE_DISABLED
-		view.queue_free()
+		if is_instance_valid(screen): screen.queue_free()
+		else: view.queue_free()
+	screen=null
 	view=null
 
 func _fail() -> void:
@@ -89,7 +92,10 @@ func advance(host: Node, character: String) -> void:
 		view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		view.gui_disable_input=true
 		view.process_mode=Node.PROCESS_MODE_DISABLED
-		host.add_child(view)
+		if host.has_method("mount_reef"):
+			screen=host.mount_reef(view)
+			reef.platform=host
+		else: host.add_child(view)
 		reef.preparing=true
 		reef.deck_character=character
 		view.add_child(reef)
@@ -102,6 +108,7 @@ func advance(host: Node, character: String) -> void:
 		if task=="_build_camera":
 			_camera_mask=reef.camera.cull_mask
 			reef.camera.cull_mask=0
+			if screen: host.align_reef(reef)
 		else:
 			return
 	elif not _hud_drawn:
@@ -115,7 +122,7 @@ func advance(host: Node, character: String) -> void:
 		reef.hud.hide()
 		var until:=Time.get_ticks_usec()+SLICE_USEC
 		while true:
-			var status: Error=reef.art.stream.prepare_near(reef.spawn_position)
+			var status: Error=reef.art.stream.prepare_near(reef.diver.position)
 			if status==OK:
 				_launch_loaded=true
 				_geometry=reef.find_children("*","GeometryInstance3D",true,false)

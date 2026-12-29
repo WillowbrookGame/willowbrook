@@ -6,6 +6,7 @@ const PIER := Vector3(37.5,.65,-8.5)
 var town
 var net
 var active := false
+var underwater := false
 var waiting := 0
 var overlay: CanvasLayer
 var voyage
@@ -58,6 +59,8 @@ func open(resume := false) -> void:
 func receive(packet: Dictionary) -> void:
 	waiting = 0
 	match packet.status:
+		"wet","dry","tooFar","blocked":
+			if voyage: voyage.water_reply(packet.status)
 		"denied":
 			if active: cancel()
 		"exit":
@@ -249,7 +252,7 @@ func rally_packet(message: Dictionary) -> void:
 
 func _process(_dt: float) -> void:
 	if not net: return
-	if active: controller.sample()
+	if active and not underwater: controller.sample()
 	if waiting and Time.get_ticks_msec()>waiting: waiting = 0
 	if not net.admitted:
 		if active and not disconnected:
@@ -257,6 +260,7 @@ func _process(_dt: float) -> void:
 			if desk or not voyage:
 				cancel()
 				return
+			if underwater: voyage.land(true)
 			voyage.process_mode = PROCESS_MODE_DISABLED
 			# Rejoin at the safe berth with the server's saved outfit.
 			voyage.drop_locker()
@@ -301,6 +305,9 @@ func _process(_dt: float) -> void:
 		_prepare_departure()
 		return
 	if not voyage: return
+	if underwater:
+		voyage.swim_tick()
+		return
 	var s: Dictionary = voyage.state
 	if s.is_empty(): return
 	# Time-slice the opposite terminal while heading home. No cross-map
@@ -371,6 +378,7 @@ func _land(terminal: String) -> void:
 	net._send_pose()
 
 func cancel() -> void:
+	if underwater and voyage: voyage.land(true)
 	waiting = 0
 	if not active: return
 	var ferry = town.ferry_link

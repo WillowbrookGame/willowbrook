@@ -3,6 +3,7 @@ render_mode world_vertex_coords, cull_disabled, unshaded, fog_disabled, depth_dr
 
 // One moving waterline. The launch, ladder, buoy and diver all cross this plane.
 uniform vec2 launch;
+uniform bool platform=false;
 uniform vec2 starboard;
 uniform vec2 swimmer;
 uniform float depth_t;
@@ -31,7 +32,7 @@ void fragment() {
 	float beam = 1.74 - 1.5*smoothstep(1.8,5.0,local.y);
 	float hull = max(abs(local.x)-beam,abs(local.y)-4.74);
 	float buoy = length(local-vec2(-3.42,-5.13))-.66;
-	float edge = min(abs(hull),abs(buoy));
+	float edge = platform ? abs(length(local+vec2(0.,8.))-7.92) : min(abs(hull),abs(buoy));
 	float foam = (1.0-smoothstep(.045,.27,edge+.07*wave))*(.65+.35*chop);
 	if (CAMERA_POSITION_WORLD.y > 0.0) {
 		vec3 ocean = mix(vec3(.02,.44,.68),vec3(.02,.82,.81),near+.06*swell);

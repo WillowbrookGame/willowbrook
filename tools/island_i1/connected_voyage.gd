@@ -15,7 +15,15 @@ var dive_prep
 var _deck_files
 var _prefetched:=false
 var entry_requested := false
-var entry_checked := false
+var crossing_time := 0.
+var wash_audio: AudioStreamPlayer
+var waiting_water := 0
+var exit_op := ""
+var entry_choice := 0
+const ENTRIES := ["Ladder","Step in","Jump"]
+
+var from_foot := Vector3.ZERO
+var landing := Vector3.ZERO
 var swimmer := Vector3.ZERO
 var paddle_yaw := 0.
 const Stick := preload("res://game/movement_thumbstick.gd")
@@ -84,6 +92,7 @@ func _connect_harbor(_port: int) -> void:
 func _process(dt: float) -> void:
 	_apply_sea_light()
 	super._process(dt)
+	if deck_mode in ["descend","climb"]: _cross_step(dt)
 	var mode := ""
 	if _on_key() and not failure and stops[state.port].safe and deck_mode in ["","swim"]:
 		mode = "swim" if _swimming() else "walk"
@@ -102,6 +111,7 @@ func _process(dt: float) -> void:
 			dive_prep.advance(self,_avatar(state.player))
 			if gear_up and (dive_prep.failed or gear_up.advance(self)):
 				_end_gear_up()
+			if entry_requested and (not _at_ladder() or dive_prep.failed): entry_requested=false
 			if entry_requested and dive_prep.ready:
 				request_dive()
 	if locker_ready and not dive_prep and deck_mode=="" and stops.reef.safe:
@@ -155,23 +165,218 @@ func _on_platform() -> bool:
 	return account.admitted and state.has("deck") and state.deck.introduced and not state.aboard and stops.reef.safe and failure.is_empty()
 
 func cancel_dive() -> void:
+	if wash_audio:
+		wash_audio.queue_free()
+		wash_audio=null
 	_end_gear_up()
 	if dive_prep: dive_prep.close()
 	dive_prep=null
 	entry_requested=false
-	entry_checked=false
+	waiting_water=0
 
-# S4 verifies readiness only. S5 will use the same guard for the handoff.
+func _wearing() -> bool:
+	for row in state.riders:
+		if row.id==state.player:
+			return row.has("suit") and row.suit==account.dive_style.look and not row.has("rest")
+	return false
+
+func _at_ladder() -> bool:
+	return ((local_pos-at(stops.reef.d.deck.ladder))*XZ).length()<2.2
+
 func request_dive() -> bool:
-	if not dive_prep or not _on_platform() or deck_mode!="" or dive_prep.failed: return false
+	if not _on_platform() or deck_mode!="" or not _at_ladder() or not _wearing():
+		entry_requested=false
+		return false
+	if not dive_prep: prepare_dive(false)
+	if dive_prep.failed: return false
 	entry_requested=true
 	if not dive_prep.ready: return false
-	for row in state.riders:
-		if row.id==state.player and row.get("suit","")==account.dive_style.look and not row.has("rest"):
-			entry_checked=dive_prep.check_entry()
-			entry_requested=false
-			return entry_checked
-	return false
+	entry_requested=false
+	if not dive_prep.check_entry(): return false
+	deck_mode="descend"
+	touched.clear()
+	crossing_time=0.
+	from_foot=local_pos
+	if not wash_audio:
+		wash_audio=AudioStreamPlayer.new()
+		controller.get_parent().overlay.add_child(wash_audio)
+	wash_audio.stream=dive_prep.reef._waves.stream
+	wash_audio.volume_db=-19
+	wash_audio.play()
+	_reset_sticks()
+	return true
+
+func mount_reef(view: SubViewport) -> SubViewportContainer:
+	# Mount once. Reparenting a live Reef would run its exit handlers.
+	var screen := SubViewportContainer.new()
+	screen.size_flags_horizontal=Control.SIZE_FILL
+	screen.size_flags_vertical=Control.SIZE_FILL
+	screen.hide()
+	get_viewport().get_parent().get_parent().add_child(screen)
+	screen.add_child(view)
+	return screen
+
+func align_reef(reef) -> void:
+	# The chart pins the platform rim to the old launch origin. The old
+	# boat's ladder was offset from it. Use the real deck meshes in both views.
+	var launch: Node3D=reef.get_node("ReefArt/ReefLayout/Activities/ReturnBoat")
+	launch.rotation=Vector3.ZERO
+	launch.get_node("Afloat").hide()
+	for shape in launch.get_node("Solid").get_children(): shape.disabled=true
+	var ladder: Marker3D=launch.get_node("Ladder")
+	ladder.position=Vector3.ZERO
+	ladder.rotation.y=deg_to_rad(chart.reef[2])
+	reef.art._sea.set_shader_parameter("platform",true)
+	var dock:=Node3D.new()
+	ladder.add_child(dock)
+	dock.position=Vector3(0,.16,-29)
+	var root: Node3D=stops.reef.root
+	for mesh in root.find_children("*","MultiMeshInstance3D",true,false):
+		var copy:=MultiMeshInstance3D.new()
+		copy.multimesh=mesh.multimesh
+		copy.material_override=mesh.material_override
+		copy.transform=root.global_transform.affine_inverse()*mesh.global_transform
+		dock.add_child(copy)
+	var floor_body:=StaticBody3D.new()
+	var collision:=CollisionShape3D.new()
+	var disk:=CylinderShape3D.new()
+	disk.radius=7.92
+	disk.height=.62
+	collision.shape=disk
+	floor_body.position=Vector3(0,.05,21)
+	floor_body.add_child(collision)
+	dock.add_child(floor_body)
+	reef.diver.position=ladder.to_global(Vector3(0,-1.72,1.14))
+
+func _water_request(op: String) -> void:
+	waiting_water=Time.get_ticks_msec()+1800
+	_send({"op":op})
+
+func water_reply(status: String) -> void:
+	if status=="wet" and deck_mode=="descend":
+		waiting_water=0
+		var link=controller.get_parent()
+		var reef=dive_prep.reef
+		link.underwater=true
+		deck_mode="diving"
+		controller.reset()
+		account.park_deck_binding()
+		get_viewport().gui_disable_input=true
+		get_viewport().render_target_update_mode=SubViewport.UPDATE_DISABLED
+		get_viewport().get_parent().hide()
+		process_mode=PROCESS_MODE_DISABLED
+		dive_prep.screen.stretch=true
+		dive_prep.screen.show()
+		dive_prep.view.size_2d_override=Vector2i.ZERO
+		dive_prep.view.gui_disable_input=false
+		dive_prep.view.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
+		dive_prep.view.process_mode=PROCESS_MODE_INHERIT
+		reef.diver.position=reef.boarding.ladder.to_global(_entry_point())
+		reef.avatar.rotation.y=reef.boarding.ladder.rotation.y
+		reef.preparing=false
+		reef._activate()
+		reef._layout()
+		account._send_pose()
+		_splash()
+		reef._bubbles.volume_db=-30
+		var fade: Tween=reef.create_tween()
+		fade.tween_property(wash_audio,"volume_db",-45.,.55)
+		fade.chain().tween_callback(wash_audio.stop)
+		fade=reef.create_tween()
+		fade.tween_property(reef._bubbles,"volume_db",-12.,.55)
+	elif status=="blocked" and deck_mode=="descend":
+		waiting_water=0
+		deck_mode=""
+		cancel_dive()
+	elif status=="dry" and deck_mode=="diving":
+		land(false)
+	elif status=="tooFar" and deck_mode=="diving":
+		waiting_water=0
+		dive_prep.reef.boarding._last_help=0
+		dive_prep.reef._changing=false
+		dive_prep.reef.hud.show()
+		dive_prep.reef.sonar.enabled=true
+
+func _entry_point() -> Vector3:
+	match entry_choice:
+		1: return Vector3(-1.59,-1.86,1.12)
+		2: return Vector3(1.55,-2.45,3.15)
+	return Vector3(0,-1.72,1.14)
+
+func _splash() -> void:
+	var splash: Control=load("res://game/scuba/platform_splash.gd").new()
+	controller.get_parent().overlay.add_child(splash)
+	splash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func climb(stuck: bool) -> void:
+	if deck_mode!="diving" or waiting_water: return
+	exit_op="recoverDiver" if stuck else "surface"
+	account._send_pose()
+	_water_request(exit_op)
+
+func swim_tick() -> void:
+	if waiting_water and Time.get_ticks_msec()>=waiting_water: _water_request(exit_op)
+
+func land(disconnected: bool) -> void:
+	var reef=dive_prep.reef
+	if reef.theft.recovered_gear: get_tree().set_meta("scuba_shop_return","gear")
+	reef._reset_input()
+	reef._bubbles.stop()
+	reef._waves.stop()
+	reef._presence=null
+	dive_prep.view.process_mode=PROCESS_MODE_DISABLED
+	dive_prep.screen.hide()
+	account.resume_deck_binding()
+	cancel_dive()
+	controller.get_parent().underwater=false
+	controller.reset()
+	get_viewport().gui_disable_input=false
+	get_viewport().get_parent().show()
+	get_viewport().render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
+	process_mode=PROCESS_MODE_INHERIT
+	deck_mode="" if disconnected else "climb"
+	if not disconnected: _splash()
+	crossing_time=0.
+	landing=Vector3(.64 if int(state.player)%2 else -.64,.36,27.)
+	local_pos=landing
+	heading=PI
+	_view_yaw=PI
+	_view_pitch=-.26
+
+func _cross_step(dt: float) -> void:
+	var down:=deck_mode=="descend"
+	crossing_time+=minf(dt,.08)
+	var t:=minf(crossing_time/1.25,1.)
+	var u:=t if down else 1.-t
+	var way:=entry_choice if down else 0
+	var edge:=Vector3(0,.36,29.38)
+	if way==1: edge=Vector3(-1.59,.36,28.95)
+	if way==2: edge=Vector3(1.55,.65,29.84)
+	var start:=from_foot if down else landing
+	var foot:=start.lerp(edge,smoothstep(0.,.55,u))
+	var fall:=clampf((u-.55)/.45,0.,1.)
+	if way==0:
+		foot.y-=1.8*smoothstep(.48,1.,u)
+		foot.z+=.52*fall
+	else:
+		foot.z+=(2.31 if way==2 else 1.17)*fall
+		foot.y+=(2.7 if way==2 else .25)*fall-(4.8 if way==2 else 2.1)*fall*fall
+	var actor: Node3D=figures.get(state.player)
+	if actor:
+		actor.position=stops.reef.root.position+foot
+		actor.rotation.y=(PI*smoothstep(.23,.55,u) if way==0 else 0.) if down else PI
+		# A companion waits on dry timbers throughout the crossing.
+		var pet:=actor.get_child(1) as Node3D
+		pet.global_position=stops.reef.root.position+start+Vector3(-.86,0,-.4)
+		if t>=1.: pet.position=Vector3(.66,0,-.4)
+	var eye: Vector3=stops.reef.root.position+Vector3(3.8+edge.x,1.65,31.8)
+	var focus: Vector3=stops.reef.root.position+foot+Vector3.UP*.86
+	var shot:=Transform3D(Basis.IDENTITY,eye).looking_at(focus)
+	camera.global_transform=camera.global_transform.interpolate_with(shot,smoothstep(0.,.38,u))
+	if t<1.: return
+	if down:
+		if Time.get_ticks_msec()>=waiting_water: _water_request("descend")
+	else: deck_mode=""
 
 func drop_locker() -> void:
 	cancel_dive()
@@ -313,6 +518,11 @@ func _action(key: String) -> void:
 		return
 	if key=="checkDive":
 		if dive_prep and dive_prep.failed: prepare_dive(false)
+		elif _at_ladder() and _wearing():
+			entry_choice=(entry_choice+1)%ENTRIES.size()
+		elif _station()=="Dive locker" and _wearing():
+			cancel_dive()
+			_send({"op":"change"})
 		else: request_dive()
 		return
 	if key=="use" and state.has("deck"):
@@ -356,6 +566,9 @@ func _panel() -> void:
 	if deck_mode!="" and not failure and deck_mode!="swim":
 		buttons.clear()
 		if locker: return
+		if deck_mode in ["descend","climb"]:
+			if deck_mode=="descend" and not waiting_water: _button("use","E    Stay on deck",483,605,314,67)
+			return
 		if gear_up:
 			_button("use","E    Skip",1030,622,214,70)
 			_button("cancelDive","Cancel dive",28,622,214,70)
@@ -377,15 +590,18 @@ func _panel() -> void:
 		if dive_prep:
 			var message := "Preparing Reef…"
 			if dive_prep.failed: message="Reef unavailable"
-			elif entry_checked: message="Dive check passed"
-			elif dive_prep.ready: message="Reef ready"
+			elif dive_prep.ready: message="Dive at the ladder"
 			elif entry_requested: message="Waiting for Reef…"
 			_card(Rect2(434,20,412,65),INK)
 			_text(434,60,message,21,MINT,412)
-			if dive_prep.failed or (not entry_checked and not entry_requested):
-				_button("checkDive","R    Retry" if dive_prep.failed else "R    Check dive",434,94,200,58,MINT)
+			if dive_prep.failed:
+				_button("checkDive","R    Retry",434,94,200,58,MINT)
 			_button("cancelDive","Cancel dive",646,94,200,58)
 		var label := _station()
+		if label=="Dive locker" and _wearing() and (not dive_prep or not dive_prep.failed):
+			_button("checkDive","R    Change clothes",459,499,362,72)
+		if label=="Dive" and (not dive_prep or not dive_prep.failed):
+			_button("checkDive","R    Entry   •   "+ENTRIES[entry_choice],459,499,362,72)
 		if label: _button("use","E    "+label,459,598,362,76,MINT)
 	if not state.is_empty() and not failure and state.port=="home" and not state.aboard and not _flying():
 		_button("exit","Walk away",835,24,192,62)
@@ -406,7 +622,7 @@ func _seat() -> int:
 func _station() -> String:
 	var deck: Dictionary = stops.reef.d.deck
 	if deck_mode=="swim": return "Climb ladder"
-	if ((local_pos-at(deck.ladder))*XZ).length()<2.2: return "Surface swim"
+	if _at_ladder(): return "Dive" if _wearing() else "Surface swim"
 	if ((local_pos-at(deck.locker))*XZ).length()<2.45: return "Dive locker"
 	if _seat()>=0: return "Sit in the shade"
 	if absf(local_pos.x-.9)<2.22 and absf(local_pos.z-21)<2.45: return "Look through glass"
@@ -414,6 +630,7 @@ func _station() -> String:
 
 func _visit(label: String) -> void:
 	match label:
+		"Dive": request_dive()
 		"Look through glass": deck_mode = "window"
 		"Sit in the shade": _send({"op":"sit","seat":_seat()})
 		"Surface swim": _send({"op":"swim"})
@@ -424,6 +641,10 @@ func _visit(label: String) -> void:
 			_open_locker()
 
 func close_modal() -> void:
+	if deck_mode=="climb" or (deck_mode=="descend" and waiting_water): return
+	if deck_mode=="descend" and wash_audio: wash_audio.stop()
+	if deck_mode=="descend" and figures.has(state.player):
+		figures[state.player].get_child(1).position=Vector3(.66,0,-.4)
 	if gear_up:
 		cancel_dive()
 		return
@@ -439,6 +660,7 @@ func close_modal() -> void:
 	deck_mode = ""
 
 func _controls() -> void:
+	if deck_mode in ["climb","diving"]: return
 	if deck_mode=="swim":
 		if state.tick-walking_tick>=3:
 			walking_tick = state.tick
@@ -470,6 +692,7 @@ func _visitor_pose(row: Dictionary) -> Variant:
 # so screen-right points toward -X before the first camera turn.
 func _advance_visitor(dt: float) -> bool:
 	_local_stride = 0.
+	if deck_mode in ["descend","climb"]: return true
 	if not focused or deck_mode not in ["","swim"]: return false
 	var move := _touch_move
 	var look := _touch_look

@@ -43,14 +43,14 @@ async function connect(i){
   const welcome=await request({type:'login',...seedAccounts[i]},v=>v.type==='welcome');
   const travel=async(op,payload={},match=()=>true)=>request({type:'islandTravel',op,...payload},
     v=>v.type==='islandTravel' && match(v.state,v.status));
-  const move=(zone,x,z)=>request({type:'move',zone,x,y:.6,z,yaw:0,moving:false,grounded:true},v=>v.type==='world'&&v.zone===zone);
+  const move=(zone,x,z)=>request({type:'move',zone,x,y:zone==='reef' ? -.75 : .6,z,yaw:0,moving:false,grounded:true},v=>v.type==='world'&&v.zone===zone);
   async function close(){
     const ended=once(s,'close');s.close();await ended;sessions.delete(s);await sleep(60);
   }
   const quest=(operation,revision)=>request({type:'progress',action:'neighborQuest',route:'librarian',
     operation,revision,requestId:'book_step_'+revision},v=>v.type==='progress'&&v.action==='neighborQuest');
   const wear=look=>request({type:'islandTravel',op:'wear',look},v=>v.type==='progress'&&v.action==='diveStyle');
-  return {welcome,travel,move,close,quest,wear};
+  return {welcome,travel,move,close,quest,wear,send:m=>s.send(JSON.stringify(m))};
 }
 try{
   let a=await connect(0);
@@ -218,6 +218,52 @@ try{
     await server.close();
     assert.deepEqual(store().diveStyle,{dives:0,look:'00000'});
     assert.deepEqual(JSON.parse(readFileSync(accountFile)).profiles.test_rider.diveStyle,{dives:5,look:'10001'});
+    // Use fresh connections, not a second account session for the same diver.
+    const saved=JSON.parse(readFileSync(accountFile));
+    for(const user of seedAccounts){
+      const p=saved.profiles[user.username];
+      p.islandPort='reef';
+      p.diveIntroduction=true;
+      p.platformGear=true;
+    }
+    writeFileSync(accountFile,JSON.stringify(saved));
+    server=await launch();
+    a=await connect(0);
+    b=await connect(1);
+    const ack=(c,op,status)=>c.travel(op,{},(_,event)=>event===status);
+    await Promise.all([resume(a),resume(b)]);
+    await ack(a,'descend','blocked');
+    await Promise.all([a,b].map(c=>walk(c,0,27)));
+    await Promise.all([a,b].map(c=>ack(c,'descend','wet')));
+    await Promise.all([a,b].map(c=>c.move('reef',-7,22)));
+    // Walk a synthetic 64 m track within the existing speed rules.
+    for(let i=1;i<=32;i++)await a.move('reef',-7+2*Math.min(i,32-i),22);
+    await Promise.all([a,b].map(c=>ack(c,'surface','dry')));
+    await ack(a,'surface','dry'); // A lost acknowledgement must not log twice.
+    assert.equal(store().diveStyle.dives,1);
+    assert.equal(JSON.parse(readFileSync(accountFile)).profiles.test_rider.diveStyle.dives,5);
+    const returned=(await a.travel('idle',{},v=>v.riders.length===2)).state;
+    assert.notEqual(returned.riders[0].foot.x,returned.riders[1].foot.x);
+    await ack(a,'descend','wet');
+    await a.move('reef',12,5);
+    await ack(a,'surface','tooFar');
+    await ack(a,'recoverDiver','tooFar');
+    await a.move('reef',12,5);
+    a.send({type:'islandTravel',op:'guide'});
+    await sleep(3230);
+    await a.move('reef',12,5);
+    await ack(a,'recoverDiver','dry');
+    await ack(a,'descend','wet');
+    await a.move('reef',12,5);
+    assert(!(await b.travel('idle')).state.riders.some(r=>r.id===returned.player));
+    await a.close();
+    a=await connect(0);
+    assert.equal((await resume(a)).state.port,'reef');
+    assert.equal(store().diveStyle.dives,1);
+    await a.close();
+    await b.close();
+    await server.close();
+    console.log('PASS paired divers, independent credit, repeated receipt, ladder proximity and disconnect recovery');
     console.log('PASS shared seating, bounded swim with and without gear, no dive credit, independent departure and rescue, veteran look preserved');
   }
   server=await launch(false);

@@ -119,6 +119,7 @@ var _vertical_touches: Dictionary={}
 
 # A platform visit constructs the same Reef in a disabled, private viewport.
 # Only activation can own input, play audio or change multiplayer presence.
+var platform: Node
 var preparing := false
 var deck_character := ""
 var _build_index := 0
@@ -192,7 +193,7 @@ func _build_diver() -> void:
 	avatar.rotation.y=PI # Kenney avatar faces local +Z; the initial swim view looks -Z.
 	diver.add_child(avatar)
 	swim_player=DIVER_VIEW.fit(avatar,LOGBOOK.read(_profile,_photo_account).look)
-	var avatar_animation: AnimationPlayer =avatars_script.animator(avatar) if swim_player==null else null
+	var avatar_animation: AnimationPlayer = avatars_script.animator(avatar) if swim_player==null else null
 	if avatar_animation!=null and avatar_animation.has_animation("idle"):
 		avatar_animation.play("idle")
 
@@ -227,14 +228,14 @@ func _build_camera() -> void:
 func refresh_entry_light() -> void:
 	art.update_depth_mood(diver.position.y)
 	if night: night._sync_sites()
-	_yaw=.34 if art.night else 0.
+	_yaw=boarding.ladder.rotation.y+PI if platform else (.34 if art.night else 0.)
 	_pitch=.34 if art.night else .50
 	_update_camera(0.)
 
 func _activate() -> void:
 	refresh_entry_light()
 	_bubbles.play()
-	if get_tree().has_meta("scuba_arrival"):
+	if not platform and get_tree().has_meta("scuba_arrival"):
 		get_tree().remove_meta("scuba_arrival")
 		var wash = wash_script.new()
 		hud.add_child(wash)
@@ -325,7 +326,7 @@ func _build_hud() -> void:
 	look_stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	rise=_button("Up")
 	sink=_button("Down")
-	back=_button("Dive shop")
+	back=_button("Ladder" if platform else "Dive shop")
 	sonar_button=_button("Sonar")
 	sonar_button.pressed.connect(_toggle_sonar)
 	photo_button=_button("Photo")
@@ -921,6 +922,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.keycode==KEY_ESCAPE:_release_look()
 			return
 		if event.keycode==KEY_ESCAPE:_reset_input()
+		elif platform and event.keycode==KEY_H: return_to_shop()
 		elif (event.physical_keycode==KEY_T or event.keycode==KEY_T) and valley.race.available():
 			valley.race.open()
 			get_viewport().set_input_as_handled()
@@ -1012,6 +1014,7 @@ func _directional_input() -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
+	if platform and _changing: return
 	if _flash_time>0.0:
 		_flash_time=maxf(0.0,_flash_time-delta)
 		if _flash!=null:
@@ -1281,6 +1284,13 @@ func _update_camera(dt: float) -> void:
 			var pass_under: float = (1-smoothstep(3.6,7.1,range_xz))*kingdom.wide
 			submerged = lerpf(submerged,minf(submerged,-2.55),pass_under)
 	destination.y = lerpf(submerged,clampf(destination.y,1.6,3.4),surfacing)
+	if platform:
+		# Keep the first orbit below the deck and rungs. Blend back into the
+		# normal swim camera as the diver clears the platform.
+		var local_eye: Vector3=boarding.ladder.to_local(destination)
+		var edge:=1.-smoothstep(0.,2.,local_eye.z)
+		if edge>0. and absf(local_eye.x)<8. and local_eye.z> -16.:
+			destination.y=lerpf(destination.y,minf(destination.y,diver.position.y-.32),edge)
 	var at := destination if dt <= 0.0 else camera.position.lerp(destination, 1.0-exp(-13.0*dt))
 	# Check the smoothed path too, so orbiting beside the arch can't cut through a post.
 	if dt > 0.0:
@@ -1315,7 +1325,7 @@ func set_dive_distance(meters: float) -> void:
 	if back==null or int(old)==int(_distance): return
 	back.set_progress(_distance/goal)
 	if _distance==goal and not treasure_banner.visible:
-		treasure_banner.text="Dive ready! Return to the shop to log it."
+		treasure_banner.text="Dive ready! Climb the ladder to log it." if platform else "Dive ready! Return to the shop to log it."
 		treasure_banner.add_theme_color_override("font_color",UI.GOLD)
 		_banner_time=3.
 		treasure_banner.show()
@@ -1344,6 +1354,12 @@ func _log_return() -> bool:
 
 func return_to_shop() -> void:
 	if not swim_controls_active():return
+	if platform:
+		if boarding.in_reach(): boarding.offer()
+		else:
+			sonar.enabled=true
+			boarding.guide()
+		return
 	_changing=true
 	_reset_input()
 	finish_return()

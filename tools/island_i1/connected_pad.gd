@@ -32,7 +32,7 @@ func reset() -> void:
 
 func _input(event: InputEvent) -> void:
 	var host = get_parent()
-	if not host.active: return
+	if not host.active or host.underwater: return
 	if event is InputEventScreenTouch or event is InputEventKey:
 		show_pad = false
 		return

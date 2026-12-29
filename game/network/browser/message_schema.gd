@@ -780,6 +780,7 @@ static func valid(message: Variant) -> bool:
 		"worldClock":
 			return _whole(m.get("seq"),1,2147483647) and _clock(m.get("worldClock"))
 		"islandTravel":
+			if m.get("status") in ["wet","dry","blocked","tooFar"]: return true
 			if m.get("status")=="introduction": return m.get("ok") is bool
 			if m.get("status")=="denied": return true
 			if m.get("status")=="exit": return m.get("terminal") in ["airfield","beach"]

@@ -14,6 +14,7 @@ var stay := Button.new()
 var embark := Button.new()
 var trip: CROSSING
 var _touch := false
+var _help_since := 0
 
 func setup(scene: Node3D, target: Marker3D) -> void:
 	reef = scene
@@ -68,22 +69,57 @@ func layout(s: float, area: Vector2, touch: bool) -> void:
 
 func _labels() -> void:
 	var pad: bool = reef._pad_hint and not _touch
+	if reef.get("platform"):
+		board.text = ("X   " if pad else ("" if _touch else "E   "))+"Climb ladder"
+		embark.text = ("A   " if pad else "")+("I'm stuck" if _help_since else "Climb up")
+		stay.text = ("B   " if pad else "")+"Keep swimming"
+		return
 	board.text = ("X   " if pad else ("" if _touch else "E   "))+"Board boat"
 	embark.text = ("A   " if pad else ("" if _touch else "Enter   "))+"Ride back"
 	stay.text = ("B   " if pad else ("" if _touch else "Esc   "))+"Keep swimming"
 
 func in_reach() -> bool:
 	var offset := ladder.to_local(reef.diver.global_position)
+	if reef.get("platform"): return offset.z>-.4 and offset.y>=-1.5 and Vector2(offset.x,offset.z).length()<=REACH
 	# Stay on the water side of the steps. Swimming below the hull is safe.
 	return offset.z <= .38 and offset.y >= -1.5 and Vector2(offset.x,offset.z).length() <= REACH
 
 func update_prompt() -> void:
+	if _last_help and reef.diver.position.distance_to(_help_origin)>=1.4: _last_help=0
 	board.visible = reef.swim_controls_active() and not reef.nursery.riding and not reef.valley.riding and in_reach()
+
+# Guidance is the first answer. A second request after trying to swim
+# exposes a separate confirmed stuck-player fallback, never a shop teleport.
+var _help_origin := Vector3.ZERO
+var _last_help := 0
+func guide() -> void:
+	var now := Time.get_ticks_msec()
+	if not _last_help or now-_last_help>30000 or now-_last_help<3200:
+		if not _last_help or now-_last_help>30000:
+			_last_help=now
+			_help_origin=reef.diver.position
+			reef.platform._send({"op":"guide"})
+		reef.treasure_banner.text="Follow Ladder on sonar. Stuck? Stay still for 3s, then ask again."
+		reef.treasure_banner.show()
+		reef._banner_time=3.
+		return
+	_help_since=now
+	reef._reset_input()
+	reef.diver.velocity=Vector3.ZERO
+	heading.text="Stuck underwater?"
+	message.text="Return to the platform for help?"
+	_labels()
+	reef.hud.hide()
+	show()
 
 func offer() -> void:
 	if not reef.swim_controls_active() or not in_reach(): return
 	reef._reset_input()
 	reef.diver.velocity = Vector3.ZERO
+	if reef.get("platform"):
+		_help_since=0
+		heading.text="Climb onto the platform?"
+		_labels()
 	message.text = reef.dive_status()
 	reef.hud.hide()
 	board.hide()
@@ -92,19 +128,24 @@ func offer() -> void:
 func cancel() -> void:
 	if not visible or reef._changing: return
 	hide()
+	_help_since=0
 	reef.hud.show()
 	reef._reset_input()
 	update_prompt()
 
 func confirm() -> void:
 	if not visible or reef._changing: return
-	if not in_reach():
+	if not _help_since and not in_reach():
 		cancel()
 		return
 	reef._changing = true
 	reef._reset_input()
 	if reef.cargo.towing and reef.cargo._online:
 		reef._presence.cargo_action("release",int(reef.cargo.state.round))
+	if reef.get("platform"):
+		hide()
+		reef.platform.climb(_help_since!=0)
+		return
 	shade.hide()
 	reef._bubbles.stop()
 	reef._waves.stop()

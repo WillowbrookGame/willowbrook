@@ -10,7 +10,7 @@ const idle=(w,q)=>!q.boat && !w.seat(q);
 const near=(p,x,z)=>p.grounded && !p.vehicleSeat && Math.abs(p.y)<2 && Math.hypot(p.x-x,p.z-z)<=4;
 
 export function islandTravel(stage){
-  return ({accounts,pets,character,admitted,send,fishing,rally,progress})=>{
+  return ({accounts,pets,character,admitted,send,fishing,rally,progress,logDive})=>{
     const w=new Crossing(loadSea(stage,true));
     const deck=w.sea.ports.get('reef')?.deck;
     const onDeck=q=>deck && q.online && q.port==='reef' && idle(w,q);
@@ -89,9 +89,30 @@ export function islandTravel(stage){
       const port=p.profile.islandPort;
       return port==='snow'||w.sea.ports.has(port);
     }
+    // Keep the charter checkpoint while the ordinary Reef peer is active.
+    // The surveyed launch is the ladder lip in Reef coordinates.
+    function surface(p,m){
+      const q=active.get(p);
+      if(!q?.diving)return false;
+      const near=p.zone==='reef' && p.y>=-2.35 && Math.hypot(p.x+6.8,p.z-22.4)<3.55;
+      const help=q.ladderHelp;
+      const stranded=m.op==='recoverDiver' && help && Date.now()-help.start>=3000 &&
+        Date.now()-help.start<=32000 && Math.hypot(p.x-help.x,p.y-help.y,p.z-help.z)<1.5;
+      if(!near && !stranded){
+        reply(p,{status:'tooFar'});
+        return false;
+      }
+      logDive(p);
+      q.diving=false;
+      q.foot={...q.foot,x:q.id%2 ? .64 : -.64,z:27,yaw:Math.PI};
+      reply(p,{status:'dry'});
+      return true;
+    }
     function leave(p){
       const q=active.get(p);
       if(!q)return;
+      if(q.diving)logDive(p);
+      q.diving=false;
       checkpoint(q);
       q.rest=null;
       active.delete(p);
@@ -133,6 +154,11 @@ export function islandTravel(stage){
     function publish(p,q){
       if(!admitted(p)){leave(p);return;}
       checkpoint(q);
+      if(q.diving){
+        const h=q.ladderHelp;
+        if(h && Math.hypot(p.x-h.x,p.y-h.y,p.z-h.z)>=1.5)q.ladderHelp=null;
+        return;
+      }
       const here=q.port==='snow' && idle(w,q);
       if(p.zone==='snowbell' && !here)rally.leave(p);
       p.zone=here?'snowbell':'private';
@@ -143,6 +169,7 @@ export function islandTravel(stage){
       // and all progress use the normal account activity protocol.
       state.garage={};
       state.pets={activeId:q.profile.pets.activeId,owned:q.profile.pets.owned.filter(x=>x.id===q.profile.pets.activeId)};
+      state.riders=state.riders.filter(row=>!byId.get(row.id)?.diving);
       for(const row of state.riders){
         const rider=byId.get(row.id);
         row.character=rider?.avatar??'male-a';
@@ -167,6 +194,24 @@ export function islandTravel(stage){
       }
       const q=active.get(p);
       if(!q)return;
+      if(q.diving){
+        if(m.op==='guide' && p.zone==='reef')q.ladderHelp={start:Date.now(),x:p.x,y:p.y,z:p.z};
+        if(m.op==='descend')reply(p,{status:'wet'});
+        return;
+      }
+      if(m.op==='surface'||m.op==='recoverDiver')return reply(p,{status:'dry'});
+      if(m.op==='descend'){
+        if(!onDeck(q)||q.rest||!q.suit||!p.profile.platformGear||!p.profile.diveIntroduction||
+           q.suit!==diveStyle(p.profile)?.look||!closeTo(q,deck.ladder,2.45))
+          return reply(p,{status:'blocked'});
+        q.ladderHelp=null;
+        q.diving=true;
+        return reply(p,{status:'wet'});
+      }
+      if(m.op==='change'){
+        if(onDeck(q)&&!q.rest&&closeTo(q,deck.locker,2.6)&&save(p.profile,{platformGear:false}))q.suit='';
+        return;
+      }
       if(m.op==='wear')return equip(p,q,m.look);
       if(onDeck(q)){
         if(m.op==='home')q.rest=null;
@@ -192,6 +237,6 @@ export function islandTravel(stage){
       while(acc>=1000/60){w.advance();acc-=1000/60;}
       for(const [p,q] of active)publish(p,q);
     },40);
-    return {handle,leave,recovery,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
+    return {handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
   };
 }

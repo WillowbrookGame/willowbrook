@@ -1156,7 +1156,7 @@ func rally_send(action: String, cmd := 10) -> void:
 
 
 func _send_pose() -> void:
-	if is_instance_valid(island_link) and island_link.active: return
+	if is_instance_valid(island_link) and island_link.active and zone!="reef": return
 	super._send_pose()
 	if home_visits_available() and zone.begins_with("home:") and is_instance_valid(_player) and _player.is_inside_tree():
 		var location := _trail.to_local(_player.global_position) if _trail else _player.global_position
@@ -1823,6 +1823,25 @@ func set_zone_book_open(host: Node3D, open: bool) -> void:
 	if _family_chat != null:
 		_family_chat.setOccluded(open)
 
+
+var _deck_binding := {}
+
+func park_deck_binding() -> void:
+	if not _deck_binding.is_empty(): return
+	for field in ["zone","_trail","_bound","_player","_ghost_root","_zone_menu_button","_panel","_summary","_star_badge","_garden_notice","_hunt_view"]:
+		_deck_binding[field] = get(field)
+	for ghost in _ghosts.values():
+		if is_instance_valid(ghost.node): ghost.node.queue_free()
+	_ghosts.clear()
+	_hunt_view = null
+
+func resume_deck_binding() -> void:
+	if _deck_binding.is_empty(): return
+	suspend_zone()
+	for field in _deck_binding: set(field,_deck_binding[field])
+	_deck_binding.clear()
+	_refresh_menu()
+	_position_family_chat.call_deferred()
 
 func suspend_zone() -> void:
 	if zone in ["reef",SKYHILL.ZONE] and _family_chat != null:

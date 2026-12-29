@@ -330,7 +330,13 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
   describe:p=>({alias:p.profile.username,character:accounts?character(p.profile):'male-a',...(accounts?wearing(p.profile):{})})
  });
  // This optional adapter is injected only by the isolated island host.
- const travel=accounts && islandTravel ? islandTravel({accounts,pets,character,admitted,send,fishing,rally,progress}) : null;
+ const travel=accounts && islandTravel ? islandTravel({accounts,pets,character,admitted,send,fishing,rally,progress,
+  logDive(p){
+   if(p.zone!=='reef'||!p.diveTrip||p.diveTrip.logged)return;
+   const now=Date.now();
+   const result=styleRequest(accounts,p,{type:'progress',action:'diveStyle',operation:'return'},now);
+   if(p.ws.readyState===1)send(p.ws,{type:'progress',action:'diveStyle',operation:'return',...result,...progress(p,now)});
+  }}) : null;
  const paintballRewards=accounts?createPaintballRewards(accounts):null;
  const homeVisits=accounts&&enableHomeVisits===true?createHomeVisits({store:accounts,admitted,send:(p,m)=>send(p.ws,m),furnitureCatalog:(await load('public/furniture-catalog.js')).furnitureCatalog,character,homePetSpecies:p=>p?pets.homePetSpecies(p):[]}):null;
  // Explicit local-only opt-in. An absent or unhealthy worker keeps the arena on its solo route.
@@ -548,9 +554,20 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,now,{revoke:true});matches?.disconnect(p,now,{revoke:true});rapids.leave(p);mailDash?.leave(p);p.profile=null;p.session=null;ws.close(1000,'Signed out');world();return;
    }
    if(matches?.active(p)&&!['paintballLobby','paintballMatch','chat','hideSeek'].includes(m.type))return;
-   if(travel && m.type==='islandTravel'){travel.handle(p,m);return;}
+   const swimming=travel?.diving?.(p);
+   if(swimming && m.type==='islandTravel' && ['surface','recoverDiver'].includes(m.op)){
+    if(!travel.surface(p,m))return;
+    // Run the usual zone departure cleanup, including cargo, race and events.
+    m={type:'move',zone:'private',x:0,y:0,z:0,yaw:0,moving:false,grounded:true};
+   }else if(travel && m.type==='islandTravel'){travel.handle(p,m);return;}
+   else if(swimming){
+    if(m.type==='move' ? m.zone!=='reef' :
+       m.type==='progress' ? !['nursery','coralRescue','subVisit','moonBloom','deepVisit','mantaRescue',
+          'turnSeal','turnMirror','canyonVisit','turtleRescue','reefSurvey','reefPhotos'].includes(m.action) :
+       !['chat','reefCargo','reefRace','liftBag','gearPlay'].includes(m.type))return;
+   }
    // An active traveler cannot also walk, fish or claim work at the old terminal.
-   if(travel?.active(p) && !['rally','chat'].includes(m.type) &&
+   else if(travel?.active(p) && !['rally','chat'].includes(m.type) &&
       !(m.type==='progress' && m.action==='activitySave'))return;
    if(m.type==='hideSeek'&&hideSeek){
     const action=['join','start','tag','leave','state','accept','decline'].includes(m.action)?m.action:'invalid';
