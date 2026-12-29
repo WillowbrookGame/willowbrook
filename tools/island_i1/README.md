@@ -10,6 +10,60 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## O2 · Clear water over the Reef
+
+Add `&clear-water=1` to the connected island preview to try the clear
+patch aboard a charter or at the platform window. Remove it to use the
+baked surface. Keep the existing traffic settings. This is a surface
+experiment only. Boat physics, underwater controls, progress and host
+admission stay unchanged.
+
+Near O1 stop A, a small transparent plane fills a matching hole in the
+opaque ocean. It uses the same wave phase, sunset tint and baked atlas.
+The central area fades down the baked terrain and shadow schools as the
+live bed appears. At grazing angles and by 20 m the old surface takes
+over. Nine existing sand, rock and coral mesh pieces load one per frame.
+The boat view uses 12 visual fish in one mesh. The platform window shows
+only the floor and six fish behind the diver to keep the glass unobstructed. The equipped diver moves
+between the portrait viewport and the main world, with one rig active.
+The clear patch unloads after leaving the area. Other Reef sectors and
+open ocean remain baked. No full Reef scene is required.
+
+One local Lenovo TB361FU pass per setting from f62a4cd, Chrome 159,
+same instrumented pack, sunset, three disposable peers, one browser tab.
+Each run used the platform window first, reversed out, crossed the
+shallows twice at up to 14.5 m/s with a moving diver, stopped, swapped
+the helm and sailed away. Two screenshots on the east pass, none west.
+The first window includes shader setup. This short pair cannot measure
+long-term memory growth or run-to-run variation.
+
+| View | Baked FPS | Clear FPS | Baked p95 | Clear p95 | Worst baked / clear |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Both crossings | 42.42 | 37.7 | 37.6 ms | 41.3 ms | 46.1 / 68.5 ms |
+| West without screenshots | 42.74 | 37.34 | 36.8 ms | 41.8 ms | 43.5 / 68.5 ms |
+| Above 13.5 m/s | 40.55 | 37.17 | 35.6 ms | 40.7 ms | 43.6 / 59.2 ms |
+| Leaving berth in reverse | 39.58 | 33.62 | 43.3 ms | 48.8 ms | 137.2 / 134.7 ms |
+| Captain at rest | 40.77 | 36.95 | 38.0 ms | 42.6 ms | 45.9 / 50.4 ms |
+| Passenger at rest | 43.54 | 40.3 | 39.4 ms | 39.6 ms | 54.0 / 40.3 ms |
+| Sail away | 42.14 | 40.45 | 36.6 ms | 40.9 ms | 52.6 / 52.6 ms |
+| First window approach | 47.52 | 39.0 | 34.4 ms | 86.8 ms | 89.0 / 111.1 ms |
+
+Keep the clear patch optional and proceed to O3. Sailing stayed above 37 FPS on average across the passes, but the clear view cost 11% and turning slowed more. Try trimming the nearby geometry before making it the default.
+
+The captain and passenger could see the equipped diver beside the hull. The screenshots show no obvious square seam, double swimmer or glare hiding the boat. The first rock on the Shell Cove rim obscured the diver through the platform glass on the first run. The revised window draws sand and a small school behind the diver. Sailing and diving retain the rock.
+
+Baked frames of 100 ms or longer included admitted 202.3 ms, invite 158.3 ms, launch 137.2 ms.
+Clear frames of 100 ms or longer included admitted 211.5 ms, window 111.1 ms, invite 104.6 ms, launch 134.7 ms.
+The Shell Cove rim rock at Reef (−2.2, 30) is solid. The scripted
+peer could report a position inside that rock. This trial verifies
+visibility only. Verify the reachable swim path before making the
+glass a meeting point. The short final window retest recorded a 133.1 ms worst opening
+frame and 39.4 ms p95. Only the window was retested.
+Godot video memory peaked at 223.41 MiB on the clear
+crossings and measured 219.71 MiB after departure. The
+probe confirmed all pieces and the fish school released. Keep the
+original surface as the rollback and proceed to O3 independently.
+
 ## I10 status and remaining work
 
 The five mixed Lenovo trips at `257325f` preceded the polish and controller

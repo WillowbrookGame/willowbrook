@@ -23,6 +23,7 @@ var traffic_enabled := true
 var animated_swimmer := true
 var watching_swimmer := false
 var below: SwimmerView
+var shallows: RefCounted
 var exit_op := ""
 var entry_choice := 0
 const ENTRIES := ["Ladder","Step in","Jump"]
@@ -56,6 +57,8 @@ func _ready() -> void:
 		var traffic=JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic')",true)
 		traffic_enabled = traffic!="0"
 		animated_swimmer = traffic!="flat"
+		if JavaScriptBridge.eval("new URLSearchParams(location.search).get('clear-water')==='1'",true):
+			shallows = preload("res://connected_shallows.gd").new()
 	look_stick.camera_control = true
 	for stick in [move_stick,look_stick]:
 		layer.add_child(stick)
@@ -101,6 +104,8 @@ func _connect_harbor(_port: int) -> void:
 func _process(dt: float) -> void:
 	_apply_sea_light()
 	super._process(dt)
+	if shallows:
+		shallows.update(self,dt)
 	_update_swimmer(dt)
 	if deck_mode in ["descend","climb"]: _cross_step(dt)
 	var mode := ""
@@ -460,6 +465,7 @@ func _update_swimmer(dt: float) -> void:
 		add_child(below)
 		below.setup()
 	var focus: Vector3=boat.position if state.aboard else stops.reef.root.position+Vector3(.9,0,21)
+	below.water_view = shallows
 	below.follow(state.swimmer,state.tick,dt,camera.global_position,focus,SEA,_sea_weights.x if _sky_light else 0.)
 
 func _send(m: Dictionary) -> void:
@@ -861,11 +867,12 @@ class CharterView extends Node3D:
 		var reef=get_parent()
 		visible=reef.caverns.current<0 and reef.diver.position.distance_squared_to(position)<32.*32.
 
-# Project just the animated character onto the opaque water. The same
-# plane placement and fade are used for the fallback silhouette. The
-# hull and platform hide both naturally, without rendering a second Reef.
+# The clear patch borrows the equipped rig. Outside it the existing
+# portrait projects onto opaque water. Never draw both at once.
 class SwimmerView extends MeshInstance3D:
 	var portrait: DiverPortrait
+	var water_view: RefCounted
+	var submerged: Node3D
 	var silhouette: ArrayMesh
 	var paint:=StandardMaterial3D.new()
 	var swimmer_id:=0
@@ -920,13 +927,23 @@ class SwimmerView extends MeshInstance3D:
 		hide()
 		swimmer_id=0
 		if portrait: portrait.pause()
+		if submerged: submerged.process_mode=Node.PROCESS_MODE_DISABLED
 
-	func draw_diver(row: Dictionary) -> void:
+	func draw_diver(row: Dictionary,live: bool) -> void:
 		if not portrait:
 			portrait=DiverPortrait.new()
 			add_child(portrait)
 			portrait.setup()
-		portrait.show_pose(row.character,row.diveLook,row.moving)
+		if live:
+			if not submerged:
+				submerged=Node3D.new()
+				add_child(submerged)
+			submerged.position.y=-maxf(.72,row.depth)-.018
+			submerged.process_mode=Node.PROCESS_MODE_INHERIT
+			layers=0
+		else:
+			layers=1
+		portrait.show_pose(row.character,row.diveLook,row.moving,submerged if live else null)
 		if mesh==silhouette:
 			mesh=portrait.plane
 			scale=Vector3.ONE
@@ -954,14 +971,18 @@ class SwimmerView extends MeshInstance3D:
 		var strength:=clarity*fade*(.93-.34*moon)
 		visible=strength>.015
 		if not visible:
+			if submerged: submerged.process_mode=Node.PROCESS_MODE_DISABLED
 			if portrait: portrait.pause()
 			return
 		paint.albedo_color=Color(.82,.97,1.,strength)
 		if row.has("character"):
-			draw_diver(row)
+			draw_diver(row,water_view!=null and water_view.covers(position))
 			return
 		if mesh!=silhouette:
+			layers=1
 			portrait.pause()
+			if submerged and portrait.model.get_parent()==submerged:
+				portrait.model.reparent(portrait,false)
 			paint.albedo_texture=null
 			paint.vertex_color_use_as_albedo=true
 			mesh=silhouette
@@ -1003,15 +1024,20 @@ class DiverPortrait extends SubViewport:
 		render_target_update_mode=SubViewport.UPDATE_DISABLED
 		process_mode=Node.PROCESS_MODE_DISABLED
 
-	func show_pose(character: String,look: String,moving: bool) -> void:
-		if render_target_update_mode==SubViewport.UPDATE_DISABLED:
+	func show_pose(character: String,look: String,moving: bool,live: Node3D=null) -> void:
+		var host: Node=live if live else self
+		if live:
+			pause()
+		elif render_target_update_mode==SubViewport.UPDATE_DISABLED:
 			process_mode=Node.PROCESS_MODE_INHERIT
 			render_target_update_mode=SubViewport.UPDATE_ALWAYS
 		if not model or model.get_meta("avatar_id")!=character or model.get_meta("dive_look")!=look:
 			if model:
-				remove_child(model)
+				model.get_parent().remove_child(model)
 				model.queue_free()
 			model=DIVER.instantiate(character)
-			add_child(model)
+			host.add_child(model)
 			animation=DIVER.fit(model,look)
+		elif model.get_parent()!=host:
+			model.reparent(host,false)
 		DIVER.animate(animation,moving)

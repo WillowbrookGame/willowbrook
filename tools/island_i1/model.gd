@@ -120,17 +120,27 @@ func _environment() -> void:
 	var surface := PlaneMesh.new()
 	surface.size = Vector2(5000,5000)
 	ocean = mesh(self,surface,Vector3(-200,SEA,440),Color("228ba4"))
+	ocean.material_override = water_material()
+
+func water_material(clear_patch:=false) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
 	# Only the voyage stage includes the offline bake. Keep the survey and
-	# original helm usable without it. No transparent pass or extra camera.
+	# original helm usable without it. The normal ocean stays opaque.
 	var shallows := ResourceLoader.exists("res://voyage_shallows.res")
 	var fish := shallows and ResourceLoader.exists("res://voyage_fish.res")
 	var defines := "#define SHALLOWS\n" if shallows else ""
 	if fish: defines += "#define FISH_SHADOWS\n"
+	if clear_patch: defines += "#define CLEAR_PATCH\n"
 	mat.shader.code = defines + """
 shader_type spatial;
 render_mode unshaded;
+#ifdef CLEAR_PATCH
+uniform vec2 center;
+uniform vec2 origin;
+uniform vec2 axis;
+uniform float opening;
+#endif
 uniform vec3 sea_tint = vec3(1.0);
 #ifdef SHALLOWS
 uniform sampler2D seabed : filter_linear_mipmap, repeat_disable;
@@ -157,6 +167,16 @@ void fragment(){
 	vec4 bed=texture(seabed,uv/vec2(1024.,1536.));
 	float overhead=abs(CAMERA_POSITION_WORLD.y-p.y)/max(distance(p,CAMERA_POSITION_WORLD),.01);
 	float clarity=fade*smoothstep(.06,.51,overhead);
+	#ifdef CLEAR_PATCH
+	// One moving square shares the outer shader right up to its edges.
+	// Fade back to the bake before a shallow viewing ray misses the sand.
+	vec2 local=vec2(dot(q-origin,axis),dot(q-origin,vec2(-axis.y,axis.x)));
+	float coast=smoothstep(-53.,-39.,local.x)*(1.-smoothstep(14.,26.,local.x));
+	coast*=smoothstep(-8.,6.,local.y)*(1.-smoothstep(47.,60.,local.y));
+	float live=opening*coast*(1.-smoothstep(10.,20.,distance(q,center)))*smoothstep(.27,.61,overhead);
+	ALPHA=1.-live*(.73-.22*ripple);
+	clarity*=1.-live;
+	#endif
 	base+=clarity*(bed.rgb*(1.+light*.35)-base*bed.a);
 	#ifdef FISH_SHADOWS
 	// World-space schools below the glints. Match the lanes in bake_fish.gd.
@@ -176,7 +196,7 @@ void fragment(){
 }"""
 	if shallows: mat.set_shader_parameter("seabed",load("res://voyage_shallows.res"))
 	if fish: mat.set_shader_parameter("schools",load("res://voyage_fish.res"))
-	ocean.material_override = mat
+	return mat
 
 func _palm(parent: Node3D,p: Vector3) -> void:
 	cone(parent,p,.27,.15,5,PIER)
