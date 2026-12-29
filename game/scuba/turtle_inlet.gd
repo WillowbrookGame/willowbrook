@@ -26,23 +26,22 @@ var family: Array[Node3D] = []
 var home: Vector3
 var _guests: Array[Vector3] = []
 var _spray: Array[Node3D] = []
-var _grass := Node3D.new()
+var _grass: Node3D
 var _bubbles: Array[Node3D] = []
 var _party := 0.0
 var _wave := 0.0
 
-func build(scene: Node3D, cove: Vector3) -> void:
+func build(scene: Node3D, cove: Vector3, pebble: Node3D) -> void:
 	reef = scene
 	home = cove
 	name = "TurtleInlet"
 	clock = fmod(Time.get_unix_time_from_system(),3600.0)
-	if not scene.get("preparing"): _make_garden(0,9)
 	_make_channel()
-	_make_grass()
 	shark = reef.art._asset(reef.art.FISH+"Shark.glb",Vector3(43,-3,52),4.0,1.4)
 	shark.name = "CovePatrol"
 	for i in 3:
 		var sibling := ART.new()
+		sibling.copy_from(pebble)
 		add_child(sibling)
 		sibling.scale = Vector3.ONE*[.69,1.13,.56][i]
 		sibling.hide()
@@ -56,7 +55,6 @@ func build(scene: Node3D, cove: Vector3) -> void:
 		add_child(copy)
 		_bubbles.append(copy)
 	for b in _bubbles: b.hide()
-	_tick_hazards(0)
 
 func advance_garden() -> bool:
 	_make_garden(jellies.size(),3)
@@ -119,7 +117,8 @@ func _make_channel() -> void:
 			signs.tube([p-Vector3(.44,-.21,0),p,p+Vector3(.44,.21,0)],.057,GOLD)
 	signs.build(self,"Shelter",.4)
 
-func _make_grass() -> void:
+func make_grass() -> void:
+	_grass = Node3D.new()
 	add_child(_grass)
 	for i in GRASS.size():
 		var fronds := Shape.new()

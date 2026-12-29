@@ -8,7 +8,7 @@ const EXTRA := [
 	"turtle_art.gd", "turtle_trail.gd", "turtle_inlet.gd", "coral_school.gd",
 	"hermit_hollow.gd", "shark_encounter.gd", "reef_prizes.gd", "pearl_trail.gd",
 	"diver.gd", "dive_style.gd", "dive_button.gd", "dive_wash.gd",
-	"../photo_book_ui.gd", "../beach_audio/gentle_waves_stereo.wav", "audio/scuba-bubbles.mp3",
+	"../fishing_game.gd", "../photo_book_ui.gd", "../beach_audio/gentle_waves_stereo.wav", "audio/scuba-bubbles.mp3",
 ]
 var prefetch_only := true
 var _pending: Array[String] = []
@@ -19,7 +19,12 @@ var reef: Node3D
 var failed := false
 var ready := false
 var task := ""
-var _drawn := false
+# Never render the entire private world on every sector read.
+const SLICE_USEC := 4000
+var _launch_loaded := false
+var _camera_mask := 0
+var _geometry: Array[Node] = []
+var _batches: Dictionary = {}
 var _groups: Array = []
 var _effect := 0
 
@@ -31,6 +36,8 @@ func close() -> void:
 	ready=false
 	_pending.clear()
 	_groups.clear()
+	_geometry.clear()
+	_batches.clear()
 	_keep.clear()
 	_scene=null
 	reef=null
@@ -89,9 +96,33 @@ func advance(host: Node, character: String) -> void:
 	task=reef.next_task()
 	if task:
 		reef.build_next()
-		if reef.next_task(): return
-		reef.refresh_entry_light()
-		_split_first_draw()
+		# Compile the sky without geometry or the HUD, then draw the HUD
+		# alone after layout. Both use the final private camera and world.
+		if task=="_build_camera":
+			_camera_mask=reef.camera.cull_mask
+			reef.camera.cull_mask=0
+		elif reef.next_task():
+			return
+		else:
+			reef.refresh_entry_light()
+	elif not _launch_loaded:
+		task="launch sectors"
+		var until:=Time.get_ticks_usec()+SLICE_USEC
+		while true:
+			var status: Error=reef.art.stream.prepare_near(reef.spawn_position)
+			if status==OK:
+				_launch_loaded=true
+				_geometry=reef.find_children("*","GeometryInstance3D",true,false)
+				break
+			if status!=ERR_BUSY:
+				_fail()
+				return
+			if Time.get_ticks_usec()>=until: break
+		return
+	elif not _geometry.is_empty():
+		task="sort materials"
+		_group_slice()
+		return
 	elif not _groups.is_empty():
 		task="materials"
 		for item in _groups.pop_back():
@@ -100,42 +131,43 @@ func advance(host: Node, character: String) -> void:
 		task="water effect "+str(_effect)
 		reef._prime_water_effects(_effect)
 		_effect+=1
-	elif not _drawn:
-		task="launch sectors"
-		var status: Error=reef.art.stream.prepare_near(reef.spawn_position)
-		if status==OK:
-			_drawn=true
-			_keep.clear()
-		elif status!=ERR_BUSY:
-			_fail()
-			return
+		# Each effect draws its own tiny viewport.
+		return
 	else:
 		task="ready"
+		_keep.clear()
 		ready=true
 		return
-	if reef.camera:
-		view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
-# Reveal one material group per offscreen draw before adding nearby sectors.
-# Never unhide art that was intentionally hidden by a mission or by depth.
-func _split_first_draw() -> void:
-	var groups: Dictionary={}
-	for item: GeometryInstance3D in reef.find_children("*","GeometryInstance3D",true,false):
-		if not item.is_visible_in_tree(): continue
-		var material: Material=item.material_override
-		if not material and item is MeshInstance3D and item.mesh and item.mesh.get_surface_count()>0:
-			material=item.get_active_material(0)
-		# Procedural scenery often creates hundreds of color-only copies.
-		var key: Variant=material
-		if material is StandardMaterial3D:
-			key=[material.shading_mode,material.transparency,material.vertex_color_use_as_albedo,
-				material.albedo_texture!=null,material.emission_enabled,material.cull_mode]
-		elif material is ShaderMaterial:
-			key=material.shader
-		if not groups.has(key): groups[key]=[]
-		groups[key].append(item)
-		item.hide()
-	_groups=groups.values()
+# Work in small batches, including launch scenery. Only restore art that
+# was visible before sorting. A mission may already have hidden an object.
+func _group_slice() -> void:
+	var until:=Time.get_ticks_usec()+SLICE_USEC
+	while not _geometry.is_empty():
+		var item: GeometryInstance3D=_geometry.pop_back()
+		if item.is_visible_in_tree():
+			var key:=_material_key(item)
+			if not _batches.has(key): _batches[key]=[]
+			_batches[key].append(item)
+			item.hide()
+		if Time.get_ticks_usec()>=until: break
+	if _geometry.is_empty():
+		_groups=_batches.values()
+		_batches.clear()
+		reef.camera.cull_mask=_camera_mask
+
+func _material_key(item: GeometryInstance3D) -> Array:
+	var material: Material=item.material_override
+	if not material and item is MeshInstance3D and item.mesh and item.mesh.get_surface_count()>0:
+		material=item.get_active_material(0)
+	var instanced:=item is MultiMeshInstance3D
+	if material is StandardMaterial3D:
+		return [instanced,material.shading_mode,material.transparency,material.vertex_color_use_as_albedo,
+			material.albedo_texture!=null,material.emission_enabled,material.cull_mode,
+			material.disable_fog,material.normal_enabled,material.distance_fade_mode]
+	if material is ShaderMaterial: return [instanced,material.shader]
+	return [instanced,material]
 
 func check_entry() -> bool:
 	if not ready or failed or not is_instance_valid(reef): return false

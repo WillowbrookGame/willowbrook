@@ -10,17 +10,29 @@ const DIVER=preload("res://game/scuba/diver.gd")
 const REEF_TREASURES=preload("res://game/scuba/reef_treasures.gd")
 const REEF_RINGS=preload("res://game/scuba/reef_rings.gd")
 const REEF_GEYSERS=preload("res://game/scuba/reef_geysers.gd")
-const CARGO = preload("res://game/scuba/reef_cargo.gd")
 const CARGO_GUIDE = preload("res://game/scuba/cargo_guide.gd")
-var cargo: CARGO
-const RETURN_BOAT := preload("res://game/scuba/return_boat.gd")
-var boarding: RETURN_BOAT
-const TURTLE := preload("res://game/scuba/turtle_rescue.gd")
-var rescue: TURTLE
-const WILDLIFE_TYPE := preload("res://game/scuba/reef_wildlife.gd")
-var wildlife: WILDLIFE_TYPE
-const KINGDOM_TYPE := preload("res://game/scuba/coral_kingdom.gd")
-var kingdom: KINGDOM_TYPE
+# The scene retains these dependencies for both entry paths. Keep them out
+# of the controller's preload graph so Web can compile each activity once.
+@export_storage var cargo_script: Script
+@export_storage var boarding_script: Script
+@export_storage var rescue_script: Script
+@export_storage var wildlife_script: Script
+@export_storage var kingdom_script: Script
+@export_storage var night_script: Script
+@export_storage var theft_script: Script
+@export_storage var storm_script: Script
+@export_storage var sub_script: Script
+@export_storage var deep_script: Script
+@export_storage var nursery_script: Script
+@export_storage var city_script: Script
+@export_storage var caverns_script: Script
+@export_storage var canyon_script: Script
+@export_storage var valley_script: Script
+var cargo: Node3D
+var boarding: CanvasLayer
+var rescue: Node3D
+var wildlife: Node3D
+var kingdom: Node3D
 const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
 const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
 const FISHING=preload("res://game/fishing_game.gd")
@@ -29,28 +41,18 @@ const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
 const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
-const NIGHT:=preload("res://game/scuba/night_dive.gd")
-var night: NIGHT
+var night: Node3D
 var reef_event: Dictionary={}
 var encounters:=preload("res://game/scuba/reef_rotation.gd").new()
-const THEFT_TYPE := preload("res://game/scuba/stolen_equipment.gd")
-var theft: THEFT_TYPE
-const STORM_TYPE := preload("res://game/scuba/falling_cargo.gd")
-var storm: STORM_TYPE
-const SUB_TYPE := preload("res://game/scuba/sub_visit.gd")
-var sub: SUB_TYPE
-const DEEP_TYPE := preload("res://game/scuba/the_deep.gd")
-var deep: DEEP_TYPE
-const NURSERY_TYPE := preload("res://game/scuba/manta_nursery.gd")
-var nursery: NURSERY_TYPE
-const CITY_TYPE := preload("res://game/scuba/sunken_city.gd")
-var city: CITY_TYPE
-const CAVERNS_TYPE := preload("res://game/scuba/crystal_caverns.gd")
-var caverns: CAVERNS_TYPE
-const CANYON_TYPE := preload("res://game/scuba/shark_canyon.gd")
-var canyon: CANYON_TYPE
-const VALLEY_TYPE := preload("res://game/scuba/current_valley.gd")
-var valley: VALLEY_TYPE
+var theft: Node3D
+var storm: Node3D
+var sub: Node3D
+var deep: Node3D
+var nursery: Node3D
+var city: Node3D
+var caverns: Node3D
+var canyon: Node3D
+var valley: Node3D
 const BOUNDS:=preload("res://game/scuba/reef_bounds.gd")
 const EXTENT:=BOUNDS.EXTENT
 const INLET_Z:=BOUNDS.INLET_Z
@@ -276,23 +278,22 @@ func _button(title: String) -> Button:
 	return b
 
 func _build_cargo() -> void:
-	cargo=CARGO.new()
+	cargo=cargo_script.new()
 	cargo.setup(self)
 
 func _build_rescue() -> void:
-	rescue=TURTLE.new()
-	rescue.setup(self,_photo_account)
+	rescue=rescue_script.new()
+	rescue.begin(self)
 
 func _build_garden() -> void:
-	if preparing and not rescue.inlet.advance_garden():
-		_build_index-=1
+	if not rescue.advance_setup(_photo_account): _build_index-=1
 
 func _build_kingdom() -> void:
-	kingdom=KINGDOM_TYPE.new()
+	kingdom=kingdom_script.new()
 	kingdom.setup(self,_photo_account)
 
 func _build_wildlife() -> void:
-	wildlife=WILDLIFE_TYPE.new()
+	wildlife=wildlife_script.new()
 	wildlife.setup(self)
 
 func _build_hud() -> void:
@@ -359,48 +360,48 @@ func _build_hud() -> void:
 	hud.add_child(_flash)
 
 func _build_valley() -> void:
-	valley=VALLEY_TYPE.new()
+	valley=valley_script.new()
 	valley.setup(self,$ReefArt/ReefLayout/Activities)
 
 func _build_canyon() -> void:
-	canyon=CANYON_TYPE.new()
+	canyon=canyon_script.new()
 	canyon.setup(self,_photo_account)
 
 func _build_caverns() -> void:
-	caverns=CAVERNS_TYPE.new()
+	caverns=caverns_script.new()
 	caverns.setup(self,_photo_account)
 
 func _build_city() -> void:
-	city=CITY_TYPE.new()
+	city=city_script.new()
 	city.setup(self,_photo_account)
 
 func _build_nursery() -> void:
-	nursery=NURSERY_TYPE.new()
+	nursery=nursery_script.new()
 	nursery.setup(self,_photo_account)
 
 func _build_deep() -> void:
-	deep=DEEP_TYPE.new()
+	deep=deep_script.new()
 	deep.setup(self,_photo_account)
 
 func _build_sub() -> void:
-	sub=SUB_TYPE.new()
+	sub=sub_script.new()
 	sub.setup(self,_photo_account)
 
 func _build_storm() -> void:
-	storm=STORM_TYPE.new()
+	storm=storm_script.new()
 	storm.setup(self)
 
 func _build_theft() -> void:
-	theft=THEFT_TYPE.new()
+	theft=theft_script.new()
 	theft.setup(self)
 
 func _build_boarding() -> void:
-	boarding=RETURN_BOAT.new()
+	boarding=boarding_script.new()
 	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
 
 func _build_night() -> void:
 	if art.polyps:
-		night=NIGHT.new()
+		night=night_script.new()
 		night.setup(self,_photo_account)
 
 func _build_book() -> void:
@@ -1079,12 +1080,12 @@ func _physics_process(delta: float) -> void:
 	if nursery.inside or nursery.riding: goal=nursery.status()
 	if deep.inside: goal=deep.status()
 	if night!=null:
-		var bloom:=night.status()
+		var bloom: String = night.status()
 		if not bloom.is_empty(): goal=bloom
 	if sub.inside: goal=sub.status()
-	var salvage:=storm.status()
+	var salvage: String = storm.status()
 	if not salvage.is_empty(): goal=salvage
-	var missing:=theft.status()
+	var missing: String = theft.status()
 	if not missing.is_empty(): goal=missing
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
@@ -1096,7 +1097,7 @@ func _physics_process(delta: float) -> void:
 			parts.append("Rings %d / %d" % [counts.y, rings.total_count()])
 		activity_counts.text = goal if not goal.is_empty() else "  ·  ".join(parts)
 		activity_counts.reset_size()
-	var meter := kingdom.meter if kingdom.meter.visible else rescue.meter
+	var meter: Control = kingdom.meter if kingdom.meter.visible else rescue.meter
 	if kingdom.meter.visible: rescue.meter.hide()
 	if cargo.encounter.meter.visible:
 		meter.hide()
@@ -1159,7 +1160,7 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		target = wildlife.pace(target)
 		if kingdom.school.active and not kingdom.school.startled and not kingdom.school.split and not kingdom.school.settling:
 			# Full keyboard input can pace the school. Leave lateral movement free.
-			var offset := kingdom.school.center-diver.position
+			var offset: Vector3 = kingdom.school.center-diver.position
 			var toward := offset.normalized()
 			var pace := clampf(3.82+(offset.length()-3.55)*1.25,2.5,SPEED)
 			target -= toward*maxf(target.dot(toward)-pace,0.0)
@@ -1219,10 +1220,10 @@ func _update_camera(dt: float) -> void:
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
 	if rescue.is_inside_tree(): rescue.frame_target(dt,_yaw)
-	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset + kingdom.view_offset
+	var pivot: Vector3 = diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset + kingdom.view_offset
 	# See the whole loop while circling the coral. Pull back for two swimmers.
 	var frame_shrine:=maxf(city.framing,nursery.framing)
-	var circle := rescue.circle_view
+	var circle: float = rescue.circle_view
 	var wide := maxf(rescue.wide_view,kingdom.wide)
 	if night!=null: wide=maxf(wide,night.wide)
 	# Rock walls occlude the distant water in the chambers. Keep the full
@@ -1248,10 +1249,10 @@ func _update_camera(dt: float) -> void:
 		wide=1
 		rush=smoothstep(5,16,diver.velocity.length())
 	camera.fov = 66+circle*(26+11*narrow)+wide*4+8*rush
-	var destination := pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
+	var destination: Vector3 = pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
 	var focus:=pivot
 	if theft.framing>.001:
-		var offset:=theft.shoulder*lerpf(1.85,.88,narrow)
+		var offset: float = theft.shoulder*lerpf(1.85,.88,narrow)
 		destination+=Vector3(offset,.08,-1.16).rotated(Vector3.UP,_yaw)*theft.framing
 		focus+=Vector3(offset*.63,-.53,-.8).rotated(Vector3.UP,_yaw)*theft.framing
 	if frame_shrine>.001:
@@ -1259,7 +1260,7 @@ func _update_camera(dt: float) -> void:
 		destination+=Vector3(1.02,-.22,-2.68).rotated(Vector3.UP,_yaw)*frame_shrine
 		focus+=Vector3(-3.1+1.6*narrow,-.38,-3.2).rotated(Vector3.UP,_yaw)*frame_shrine
 	if city.reveal>.001:
-		var altar:=city.LOG.site(3)
+		var altar: Vector3 = city.LOG.site(3)
 		destination=destination.lerp(altar+Vector3(-3,4.9,21),city.reveal)
 		focus=focus.lerp(altar+Vector3(-2.5,4.1,-1),city.reveal)
 	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
@@ -1268,7 +1269,7 @@ func _update_camera(dt: float) -> void:
 	if kingdom.wide>.01:
 		for gate in [kingdom.school.path[0],kingdom.school.path[2]]:
 			var range_xz := Vector2(destination.x-gate.x,destination.z-gate.z).length()
-			var pass_under := (1-smoothstep(3.6,7.1,range_xz))*kingdom.wide
+			var pass_under: float = (1-smoothstep(3.6,7.1,range_xz))*kingdom.wide
 			submerged = lerpf(submerged,minf(submerged,-2.55),pass_under)
 	destination.y = lerpf(submerged,clampf(destination.y,1.6,3.4),surfacing)
 	var at := destination if dt <= 0.0 else camera.position.lerp(destination, 1.0-exp(-13.0*dt))

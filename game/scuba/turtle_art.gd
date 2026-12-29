@@ -71,7 +71,21 @@ class Shape:
 		parent.add_child(result)
 		return result
 
+# The family shares Pebble's finished geometry, never the animated transforms.
+func copy_from(pebble: Node3D) -> void:
+	for fin in pebble.fins:
+		var part := fin.duplicate() as MeshInstance3D
+		add_child(part)
+		fins.append(part)
+	add_child(pebble.get_node("HoneycombShell").duplicate())
+	head.position = pebble.head.position
+	add_child(head)
+	head.add_child(pebble.head.get_node("Pebble").duplicate())
+	eyes = pebble.eyes.duplicate() as MeshInstance3D
+	head.add_child(eyes)
+
 func _ready() -> void:
+	if eyes: return
 	var body := Shape.new()
 	body.oval(Vector3(0,-.06,0),Vector3(.62,.25,.78),BELLY,16)
 	body.oval(Vector3(0,.02,0),Vector3(.72,.13,.87),RIM,20)

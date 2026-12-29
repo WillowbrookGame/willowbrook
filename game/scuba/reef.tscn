@@ -1,12 +1,42 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://game/scuba/reef.gd" id="1"]
 
 [ext_resource type="Script" path="res://game/scuba/reef_art.gd" id="2_art"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_layout.tscn" id="3_layout"]
+[ext_resource type="Script" path="res://game/scuba/reef_cargo.gd" id="activity_cargo"]
+[ext_resource type="Script" path="res://game/scuba/return_boat.gd" id="activity_boarding"]
+[ext_resource type="Script" path="res://game/scuba/turtle_rescue.gd" id="activity_rescue"]
+[ext_resource type="Script" path="res://game/scuba/reef_wildlife.gd" id="activity_wildlife"]
+[ext_resource type="Script" path="res://game/scuba/coral_kingdom.gd" id="activity_kingdom"]
+[ext_resource type="Script" path="res://game/scuba/night_dive.gd" id="activity_night"]
+[ext_resource type="Script" path="res://game/scuba/stolen_equipment.gd" id="activity_theft"]
+[ext_resource type="Script" path="res://game/scuba/falling_cargo.gd" id="activity_storm"]
+[ext_resource type="Script" path="res://game/scuba/sub_visit.gd" id="activity_sub"]
+[ext_resource type="Script" path="res://game/scuba/the_deep.gd" id="activity_deep"]
+[ext_resource type="Script" path="res://game/scuba/manta_nursery.gd" id="activity_nursery"]
+[ext_resource type="Script" path="res://game/scuba/sunken_city.gd" id="activity_city"]
+[ext_resource type="Script" path="res://game/scuba/crystal_caverns.gd" id="activity_caverns"]
+[ext_resource type="Script" path="res://game/scuba/shark_canyon.gd" id="activity_canyon"]
+[ext_resource type="Script" path="res://game/scuba/current_valley.gd" id="activity_valley"]
 
 [node name="WillowbrookReef" type="Node3D"]
 script = ExtResource("1")
+cargo_script = ExtResource("activity_cargo")
+boarding_script = ExtResource("activity_boarding")
+rescue_script = ExtResource("activity_rescue")
+wildlife_script = ExtResource("activity_wildlife")
+kingdom_script = ExtResource("activity_kingdom")
+night_script = ExtResource("activity_night")
+theft_script = ExtResource("activity_theft")
+storm_script = ExtResource("activity_storm")
+sub_script = ExtResource("activity_sub")
+deep_script = ExtResource("activity_deep")
+nursery_script = ExtResource("activity_nursery")
+city_script = ExtResource("activity_city")
+caverns_script = ExtResource("activity_caverns")
+canyon_script = ExtResource("activity_canyon")
+valley_script = ExtResource("activity_valley")
 
 [node name="ReefArt" type="Node3D" parent="."]
 script = ExtResource("2_art")

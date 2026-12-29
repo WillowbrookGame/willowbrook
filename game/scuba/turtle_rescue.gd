@@ -15,8 +15,8 @@ const REST := 1.36
 const TURN := TAU-.16
 var reef: Node3D
 var pebble := ART.new()
-var trail := TRAIL.new()
-var inlet := INLET.new()
+var trail: TRAIL
+var inlet: INLET
 var escort := ESCORT.new()
 var button := Button.new()
 var meter := HINT.new()
@@ -49,7 +49,9 @@ var _miss := 0.0
 var _victory := 0.0
 var _cool := 0.0
 
-func setup(scene: Node3D, account: Node) -> void:
+var _setup_step := 0
+
+func begin(scene: Node3D) -> void:
 	reef = scene
 	name = "TurtleRescue"
 	reef.add_child(self)
@@ -58,17 +60,34 @@ func setup(scene: Node3D, account: Node) -> void:
 		points.append(Vector3(at[0],at[1],at[2]))
 	pebble.name = "Pebble"
 	add_child(pebble)
-	add_child(trail)
-	# Scenery, the tide and the patrol remain active on a free dive.
-	reef.add_child(inlet)
-	inlet.build(reef,points[SAFE])
-	trail.build(points,inlet)
 	reef.hud.add_child(meter)
 	button.name = "TurtleAction"
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(interact)
 	button.hide()
 	reef.hud.add_child(button)
+
+# Each stage owns its nodes immediately so cancellation can free the entire tree.
+func advance_setup(account: Node) -> bool:
+	_setup_step += 1
+	match _setup_step:
+		1:
+			inlet = INLET.new()
+			reef.add_child(inlet)
+			inlet.build(reef,points[SAFE],pebble)
+		2:
+			inlet.make_grass()
+		3:
+			trail = TRAIL.new()
+			add_child(trail)
+			trail.build(points,inlet)
+		_:
+			if not inlet.advance_garden(): return false
+			_bind_account(account)
+			return true
+	return false
+
+func _bind_account(account: Node) -> void:
 	_account = account
 	if _account!=null:
 		_account.turtle_reply.connect(_reply)

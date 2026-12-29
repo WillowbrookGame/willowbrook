@@ -39,6 +39,46 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## S4 follow-up · Shorter deck preparation · hold before S5
+
+One new Lenovo TB361FU run with one Chrome tab, compared with the archived
+S4 deck run. The earlier measurement predates the HUD order correction in
+929fcc5. Same on-demand Web engine, fixed noon start, platform route and
+disposable server fixture. These numbers end at readiness on deck.
+
+| Metric | S4 | Follow-up |
+| --- | ---: | ---: |
+| Gear to ready | 7.834 s | 6.110 s |
+| Wait after reaching ladder | 6.491 s | 4.872 s |
+| Retry after simulated failure | 4.353 s | 3.217 s |
+| First preparation FPS / p95 | 17.32 / 165.4 ms | 18.23 / 137.2 ms |
+| Walk to ladder FPS | 14.43 | 15.45 |
+| Gaps over 100 ms / at least 200 ms | 22 / 3 | 14 / 0 |
+| Controller load frame | 359.7 ms | 196.8 ms |
+| Camera and HUD peak | 292.2 ms | 178.8 ms |
+| Material reveal peak | 196.8 ms | 183.2 ms |
+| Turtle setup peak including garden | 247.9 ms | 110.7 ms |
+| Peak reported video allocation | 221.0 MiB | 222.1 MiB |
+
+Keep activity scripts as scene resources. Splitting the controller into
+inherited scripts made desktop loading worse. The scene keeps the activity
+references after the original shop releases its staging array. Draw sky and
+HUD separately, gather launch sectors before revealing materials, and prime
+effects in their own viewports. Pebble's family shares geometry while each
+turtle keeps its own pose. No geography or server changes.
+
+Preparation still misses 30 FPS. Investigate the controller, Coral Kingdom
+(191 ms), materials and HUD next. Consider staging distant activities later.
+If the remaining wait needs cover, animate the character fitting the suit
+and tanks in view of friends on deck, like ferry boarding. Leave cancel
+available and keep readiness independent of animation timing.
+
+The tablet verified 37 launch sectors, retry, night refresh, release and
+departure. Away from preparation, admission peaked at 636 ms and sailing
+away at 144 ms. Desktop verified both original dives and returns, turtle
+rescue, night progression and cancellation. The native gameplay tests
+still report two MP3 objects at shutdown. The Web runs reported no errors.
+
 ## S4 · Prepare the Reef on deck · performance hold
 
 The connected preview keeps the existing shop trip playable. After an
