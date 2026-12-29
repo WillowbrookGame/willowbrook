@@ -23,6 +23,10 @@ var fans: Array[Node3D] = []
 var train: Node3D
 var airship: Node3D
 var rail := Transform3D.IDENTITY
+# Set only by the connected Snowbell preview. Standalone rally stays unchanged.
+var village_viaduct := false
+var village_rail := Vector3.ZERO
+var cable_z := -42.0
 var clock := 0.0
 var sky_id := 0
 var light_phase := -1
@@ -238,11 +242,14 @@ func _airport() -> void:
 	# A red carpet leads off the runway and through the checkered gate.
 	var line := (GATE-Vector3(4,0,10)).normalized()
 	m.xf = Transform3D(Basis.looking_at(line),GATE)
-	m.box(Vector3(0,.025,6.7),Vector3(4.9,.026,18),P.RED)
-	for j in 17:
+	# End the carpet at the sidewalk, outside the wing and runway envelope.
+	var center_z := 4.25 if village_viaduct else 6.7
+	var length := 13.1 if village_viaduct else 18.
+	m.box(Vector3(0,.025,center_z),Vector3(4.9,.026,length),P.RED)
+	for j in (12 if village_viaduct else 17):
 		m.box(Vector3(0,.042,j-1.3),Vector3(3.92,.004,.08),BERRY)
 	for side in [-1,1]:
-		for j in range(0,16,4):
+		for j in range(0,12 if village_viaduct else 16,4):
 			var post := Vector3(2.52*side,0,j+.58)
 			if j==4: continue
 			m.cone(post,1.03,.091,.069,EDGE,8)
@@ -261,10 +268,10 @@ func _airport() -> void:
 		m.bar(Vector3(side*9.77,0,0),Vector3(side*9.77,4.83,0),.13,EDGE)
 		m.ball(Vector3(side*9.77,4.91,0),Vector3.ONE*.21,P.GOLD)
 
-	for i in range(2,15,3):
+	for i in range(2,11 if village_viaduct else 15,3):
 		_chevron(Vector3(0,.043,i),P.GOLD,.8)
 	for side: int in [-1,1]:
-		m.box(Vector3(side*2.17,.031,6.7),Vector3(.18,.016,18),CREAM)
+		m.box(Vector3(side*2.17,.031,center_z),Vector3(.18,.016,length),CREAM)
 		m.box(Vector3(side*2.68,1.86,0),Vector3(.63,3.72,.68),BLUE)
 		for i in 6:
 			m.box(Vector3(side*2.68,.26+i*.57,0),Vector3(.67,.27,.73),P.SNOW)
@@ -280,7 +287,7 @@ func _airport() -> void:
 		m.box(Vector3(-3.04+.32*i,4.46,.36),Vector3(.32,.31,.13),P.SNOW if i%2 else P.INK)
 	var banner := _label(m.xf*Vector3(0,3.78,.36),"SNOWBELL",.79,m.xf.basis.get_euler().y)
 	banner.modulate = P.GOLD
-	for i in range(0,14,2):
+	for i in range(0,6 if village_viaduct else 14,2):
 		_pine(Vector3(-5.3,0,i),rng.randf_range(3,5.6))
 	m.xf = Transform3D.IDENTITY
 	# Doors are on the walking plane. Keep the approach clear of the runway.
@@ -320,13 +327,15 @@ func _airport() -> void:
 	_snowman(Vector3(10,0,-6),1.38)
 	_round_block(Vector3(10,0,-6),2.08,5.8)
 	for j in 7:
-		_pine(Vector3(-22.9,0,-30+j*9),rng.randf_range(4,9))
-	# Scenic chairlift between the mountain and the village, well above
-	# the runway. Cabin returns along the other side of the same cable.
+		var height := rng.randf_range(4,9)
+		# The west footpath runs past Trophy Hall to the bakery.
+		if village_viaduct and j==3: continue
+		_pine(Vector3(-22.9,0,-30+j*9),height)
+	# The connected island puts the lift beyond the runway, over the park.
 	for side in [-1,1]:
-		m.bar(Vector3(-58,26,-42+side*1.6),Vector3(54,24,-42+side*1.6),.137,EDGE)
-		m.bar(Vector3(56*side,-3,-42),Vector3(56*side,25-side,-42),.91,EDGE)
-		m.box(Vector3(56*side,25-side,-42),Vector3(4.6,.43,4.6),P.GOLD)
+		m.bar(Vector3(-58,26,cable_z+side*1.6),Vector3(54,24,cable_z+side*1.6),.137,EDGE)
+		m.bar(Vector3(56*side,-3,cable_z),Vector3(56*side,25-side,cable_z),.91,EDGE)
+		m.box(Vector3(56*side,25-side,cable_z),Vector3(4.6,.43,4.6),P.GOLD)
 	_flush("Snowbell Field")
 	for j in 6:
 		m.bar(Vector3.ZERO,Vector3.DOWN*1.65,.12,P.INK)
@@ -384,7 +393,7 @@ func _cottage(p: Vector3,yaw: float) -> void:
 func _strip(a: Transform3D,b: Transform3D,x: float,y: float,u: float,v: float,c: Color) -> void:
 	m.quad(a*Vector3(x,y,0),a*Vector3(u,v,0),b*Vector3(u,v,0),b*Vector3(x,y,0),c)
 
-func _circuit() -> void:
+func _circuit(first_frame := 0, stop_frame := 2147483647) -> void:
 	var count := course.frames.size()
 	var id := course.id
 	var winter := id==Course.SNOW
@@ -393,7 +402,8 @@ func _circuit() -> void:
 	var shoulder: Color = [P.SNOW,Color("#ffdb8d"),Color("#e58950"),Color("#6544b5")][id]
 	var light: Color = [P.MINT,Color("#fff379"),Color("#fdffac"),Color("#26fcff")][id]
 	var wall: Color = [BLUE,Color("#16aea6"),Color("#974046"),Color("#362762")][id]
-	for i in range(0,count,3):
+	# Sea arrivals can schedule complete batches of 60 frames on separate ticks.
+	for i in range(first_frame,mini(count,stop_frame),3):
 		var a := course.frames[i]
 		var b := course.frames[mini(i+3,count)%count]
 		var progress := float(i)/count
@@ -443,7 +453,10 @@ func _circuit() -> void:
 				# The inside shoulder of the starting straight borders the
 				# walkable apron. Its own lodges and trees fill that space.
 				if winter and side<0 and a.origin.x>25 and absf(a.origin.z)<41: continue
-				var point := Vector3(10.6*side,-.62,0)
+				# Leave clearance behind the rail for the chase camera, even
+				# when a bank tilts the top of a fir back toward the road.
+				var setback := 1.7 if village_viaduct and winter else 0.
+				var point := Vector3((10.6+setback)*side,-.62,0)
 				if not winter:
 					scenery.roadside(m,id,i,side,bridge)
 				elif bridge:
@@ -451,11 +464,11 @@ func _circuit() -> void:
 					m.ball(Vector3(7.68*side,3.75,0),Vector3.ONE*.49,P.GOLD,6)
 				elif i%54==0 and (side==1 or progress>.08 and progress<.93):
 					var lodge := Festival.put(landscape,"Workshop" if i%108 else "Clock")
-					lodge.transform = a*Transform3D(Basis(Vector3.UP,-side*PI*.5),Vector3(12.4*side,-.59,0))
+					lodge.transform = a*Transform3D(Basis(Vector3.UP,-side*PI*.5),Vector3((12.4+setback)*side,-.59,0))
 					lodge.visibility_range_end = 131
 				elif i%27==0:
 					var fir := Festival.put(landscape,"Spruce")
-					fir.transform = a.translated_local(Vector3(11.5*side,-.6,0))
+					fir.transform = a.translated_local(Vector3((11.5+setback)*side,-.6,0))
 					fir.visibility_range_end = 119
 				elif i%45==0:
 					_snowman(point,1.35)
@@ -473,6 +486,7 @@ func _circuit() -> void:
 			else: scenery.arch(m,id,i)
 		m.xf = Transform3D.IDENTITY
 		if i%60==57 or i+3>=count: _flush("Track",193)
+	if stop_frame<count: return
 	m.xf = course.frame(0)
 	for x in range(-14,14):
 		for j in range(-2,2):
@@ -685,11 +699,17 @@ func _festival() -> void:
 		train = Festival.put(landscape,"Express")
 		rail = course.frame(start+46).rotated_local(Vector3.UP,PI*.5)
 		rail = rail.translated_local(Vector3.UP*(10.6 if course.id==Course.SNOW else 17.5))
+		if village_viaduct and course.id==Course.SNOW:
+			rail = Transform3D(Basis.IDENTITY,village_rail)
 		m.xf = rail
 		m.box(Vector3(0,-.59,0),Vector3(4.34,1.14,96),EDGE)
 		for side in [-1,1]:
 			m.box(Vector3(side*1.18,0,0),Vector3(.22,.18,96),P.GOLD)
 			for j in [22,40]:
+				# Cantilever both ends clear of the western footpath.
+				if village_viaduct and course.id==Course.SNOW and j==40:
+					m.bar(Vector3(0,-7,side*22),Vector3(0,-1,side*40),.81,EDGE)
+					continue
 				m.box(Vector3(0,-14,side*j),Vector3(3.1,26.94,3.1),BLUE)
 		for j in range(-45,46,3):
 			m.box(Vector3(0,-.48,j),Vector3(4.47,.26,1.54),P.MINT if j%2 else P.RED)
@@ -712,7 +732,7 @@ func animate(delta: float) -> void:
 		for j in gondolas.size():
 			var t := fposmod(clock*.034+j/3.0,2)
 			var x := 112.0*(1-absf(t-1)) - 56
-			gondolas[j].position = Vector3(x,25-x/56,-42+(1.6 if t<1 else -1.6))
+			gondolas[j].position = Vector3(x,25-x/56,cable_z+(1.6 if t<1 else -1.6))
 			gondolas[j].rotation.z = .06*sin(clock*1.4+j)
 	airship.position = Vector3(65,36+3*sin(clock*.46),0).rotated(Vector3.UP,clock*.096)
 	airship.rotation.y = clock*.096

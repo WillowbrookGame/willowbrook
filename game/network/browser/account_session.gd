@@ -78,6 +78,9 @@ var _skate_account_id := 0
 var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
 var _pending_skate := {}
+var island_enabled := false
+var island_resume := false
+var island_link: Node
 var activities := preload("res://game/network/browser/activity_saves.gd").new()
 var _saving_since := 0
 var _save_notice := ""
@@ -432,6 +435,9 @@ func _sign_out() -> void:
 	_web_leave("Signed out. Sign in to play.")
 	
 func _web_leave(message: String) -> void:
+	island_enabled = false
+	island_resume = false
+	if is_instance_valid(island_link): island_link.cancel()
 	if _family_voice != null:
 		_family_voice.setAvailable(false)
 	_skate_account_id = 0
@@ -666,6 +672,12 @@ func _process(delta: float) -> void:
 		_garden_feedback("The garden didn't respond. Try again.")
 
 func _on_web_message(message: Dictionary) -> void:
+	if message.type=="islandTravel":
+		if admitted and island_enabled and is_instance_valid(island_link): island_link.receive(message)
+		return
+	if message.type=="rally" and is_instance_valid(island_link) and island_link.active:
+		island_link.rally_packet(message)
+		return
 	if message.type=="rapids" and admitted and message.has("stars"):
 		_set_star_balance(int(message.stars))
 	if message.type=="mailDash":
@@ -722,6 +734,8 @@ func _on_web_message(message: Dictionary) -> void:
 			_flight_gear = []
 			_has_flight_shop = false
 			_flight_purchase_until = 0
+			island_enabled = message.get("islandTravel")==true and "--island-travel" in OS.get_cmdline_user_args()
+			island_resume = island_enabled and message.get("islandResume")==true
 			_hide_enabled = message.get("hideSeekEnabled") == true
 			_home_visits = message.get("homeVisits") == true
 			_neighborhoods_enabled = message.get("neighborhoodsEnabled") == true
@@ -1104,7 +1118,14 @@ func cafe_command(operation: String, shift: String, details: Dictionary = {}) ->
 	return _send_packet(packet)
 
 
+func rally_send(action: String, cmd := 10) -> void:
+	if admitted and is_instance_valid(island_link) and island_link.active:
+		_send_packet({"type":"rally","action":action,"cmd":cmd})
+	else: super.rally_send(action,cmd)
+
+
 func _send_pose() -> void:
+	if is_instance_valid(island_link) and island_link.active: return
 	super._send_pose()
 	if home_visits_available() and zone.begins_with("home:") and is_instance_valid(_player) and _player.is_inside_tree():
 		var location := _trail.to_local(_player.global_position) if _trail else _player.global_position
@@ -2190,6 +2211,7 @@ func neighbor_quests_completed() -> bool:
 	return flags.has("gardener") and flags.has("librarian")
 
 func activity_hud_allowed() -> bool:
+	if is_instance_valid(island_link) and island_link.active: return false
 	if get_tree().has_meta("balloon_dive") or (zone=="town" and is_instance_valid(_bound) and _bound.get("skydive")!=null): return false
 	return admitted or _reconnect_attempt>=0
 

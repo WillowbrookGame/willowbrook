@@ -49,6 +49,7 @@ var cedar
 var library_link
 var air_link
 var ferry_link
+var island_link
 
 
 func _at_field() -> bool:
@@ -86,6 +87,10 @@ func _ready() -> void:
 		air_link = load("res://game/airfield/link.gd").new()
 		add_child(air_link)
 		air_link.setup(self)
+	if stream_air and enabled and OS.has_feature("web") and "--island-travel" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://connected_link.gd"):
+		island_link = load("res://connected_link.gd").new()
+		add_child(island_link)
+		island_link.setup(self)
 	if _full_trail and get_tree().has_meta("valley_return"):
 		get_tree().remove_meta("valley_return")
 		crossing.call("return_to_landing")
@@ -745,6 +750,9 @@ func _shop_controls() -> bool:
 
 
 func _interact() -> void:
+	if island_link and island_link.prompt()!="":
+		island_link.open()
+		return
 	if interiors and interiors.inside:
 		if interiors.near_exit() and _interaction_text()!="Tag":
 			if not _world_input_blocked(): interiors.open(room_id)
@@ -976,6 +984,9 @@ func _walking_arm(arm: Vector3) -> Vector3:
 
 
 func _normal_interaction_text() -> String:
+	if island_link:
+		var terminal: String = island_link.prompt()
+		if terminal!="": return terminal
 	if interiors and interiors.inside:
 		if _world_input_blocked(): return ""
 		if interiors.near_exit(): return interiors.prompt(room_id)

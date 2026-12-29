@@ -12,8 +12,8 @@ var _roster: Array = []
 var _interval := 0
 var _focus_slot := 0
 var _podium := false
-var course := Race.Course.new()
-var art := Art.new()
+var course: Race.Course
+var art: Art
 var display := Display.new()
 var fx := Effects.new()
 var plane: Node3D
@@ -21,6 +21,7 @@ var prop: Node3D
 var session: Node
 var race: Race
 var karts: Array[Kart] = []
+var reuse_practice_preview := false
 var elapsed := 0.0
 var _use := false
 var _spin := false
@@ -37,6 +38,11 @@ var _last_seed := -1
 var music := preload("res://game/snowbell/music.gd").new()
 var _gate_ready := true
 var _selected := 0
+
+# The connected island already has a built course. Standalone creates its own.
+func _init(existing_art: Art = null) -> void:
+	art = existing_art if existing_art else Art.new()
+	course = existing_art.course if existing_art else Race.Course.new()
 
 func current_zone_id() -> String:
 	return "snowbell"
@@ -174,7 +180,9 @@ func _garage() -> void:
 	_set_track(_selected)
 	var kart := Kart.new()
 	add_child(kart)
-	kart.build(0,_local().character,_local().style,true,club.kit)
+	var driver := _local()
+	kart.build(0,driver.character,driver.style,true,club.kit)
+	if reuse_practice_preview: kart.set_meta("preview_driver",driver)
 	kart.transform = course.frame(-9)
 	karts.append(kart)
 	_showcase()
@@ -229,6 +237,14 @@ func _clear_grid() -> void:
 	fx.stop_kart()
 
 func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
+	# Only a fresh winter showroom kart can go straight to the practice grid.
+	# A retry, different driver/kit, other track or multiplayer always rebuilds.
+	var preview: Kart
+	if reuse_practice_preview and practice and not shared and slot==0 and course.id==Race.Course.SNOW \
+			and display.mode=="menu" and karts.size()==1 and people.size()==1 \
+			and karts[0].get_meta("preview_driver",{})==people[0]:
+		preview = karts.pop_back()
+		preview.remove_meta("preview_driver")
 	_clear_grid()
 	_mode("race")
 	if club.round_id==0:
@@ -258,9 +274,11 @@ func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
 	display.me = slot
 	art.atmosphere(race.sky)
 	for d in race.grid:
-		var kart := Kart.new()
-		add_child(kart)
-		kart.build(d.slot,d.character,d.style,course.id==Race.Course.SNOW,d.kit)
+		var kart := preview if d.slot==0 else null
+		if not kart:
+			kart = Kart.new()
+			add_child(kart)
+			kart.build(d.slot,d.character,d.style,course.id==Race.Course.SNOW,d.kit)
 		if not d.bot and d.slot!=slot:
 			var label := Label3D.new()
 			label.text = d.name.left(16)

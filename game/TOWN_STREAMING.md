@@ -79,6 +79,8 @@ Opening gaps cover the accepted request through full swing. Passable means the t
 
 The [browser launch settings](../README.md#browser-launch-and-rollback) now enable the connected routes by default. Use matching client and server revisions. Open `/?classic=1` to compare the previous travel routes without editing accounts or site data. A source merge does not update the running game.
 
+The [island travel preview](../tools/island_i1/README.md#i10-status-and-remaining-work) remains opt-in. Its charter pier, Lantern Key, Sky Pilot and connected Snowbell routes need a staged client and matching host. The standard Web game still uses the existing travel activities.
+
 ### Before a release
 
 - Verify the [Web template](../browser-preview/shader-experiment/README.md) on the build machine. Without the local template, the build keeps the connected map but falls back to eager compilation. Check both links on the actual packaged build.
@@ -92,4 +94,4 @@ The [browser launch settings](../README.md#browser-launch-and-rollback) now enab
 - Keep the current startup tradeoff for now. Follow the [Airfield comparison](airfield/README.md) to distinguish transfer time from engine and Town preparation, and preserve the smooth gate crossing.
 - The six Town houses and growing neighborhoods remain opt-in. Follow the [housing checks](home/NEIGHBORHOODS.md#h5-integration-and-remaining-work) before changing defaults or player limits. Keep the land opposite each residential junction available for future attractions.
 - Recheck the first Dive Shop door wait. Loading on interaction reduced the worst approach frame from 144.4 to 33.4 ms in the paired Lenovo run. The wait to walk through rose from 0.30 to 1.75 s. Measure that wait separately from entering the Reef.
-- For the Scuba pass, reproduce the Reef entry glitch on the current activity transition first. Record first and repeat entry to usable controls, first-turn frame gaps, retained memory and return to the correct Island location. Verify the server's catch inventory, pet and multiplayer state before choosing a streaming design. Air Mail Dash, flights and raft rides also retain activity transitions.
+- For [S1](../tools/island_i1/README.md#s1-follows-island-travel), reproduce the Reef entry glitch on the current activity transition first. Record first and repeat entry to usable controls, first-turn frame gaps, retained memory and return to the correct Island location. Verify the server's catch inventory, pet and multiplayer state before choosing a streaming design. Air Mail Dash, flights and raft rides also retain activity transitions.

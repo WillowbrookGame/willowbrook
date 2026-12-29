@@ -1,0 +1,622 @@
+# Island travel by sea and air
+
+For the full game, start with the [connected preview](#i9---connected-game-preview).
+The earlier milestones below describe standalone test scenes. The normal
+Web export ignores this directory. The connected preview needs the staged
+client, the matching local host and `?island-travel=1`. The standard game
+keeps the current activity routes. Travel recovery and progress belong
+to the server. Use disposable accounts for the preview.
+
+## I10 status and remaining work
+
+The five mixed Lenovo trips at `257325f` preceded the polish and controller
+changes. The later checks covered two sailing loops at `4264018` and focused
+boarding at `b74aaf7`. No single run covered all routes on the final revision.
+
+- **First boarding** on the Lenovo peaked at 157.1 ms in
+  Godot and 155.6 ms in Chrome, down from 250.7 and 244.4 ms. Selection
+  to controls took 1.569 s. Repeat on the final build with a passenger,
+  check cancellation, and watch the first draw when steering away.
+  Investigate frames above 100 ms and review any at or above 200 ms.
+- Reported **video memory** rose from 191.23 MiB
+  to 211.25 MiB after one return and settled at 211.19 MiB after two.
+  No tracked crossing nodes survived. Check longer sessions across ship,
+  plane and race transitions. Seven long frames on the second return
+  followed the recorder's polling interval. Collect incremental samples
+  before attributing those stalls to the game.
+- Keep the **Snowbell race interface** out of the walking approach.
+  Profile first kart interaction and solo grid setup independently.
+  The earlier Lenovo check recorded 378.5 and 685.2 ms frames respectively.
+  The extra race-start wait is accepted for now. Check a manual shortcut
+  lap, jump landings and the wake during tight turns.
+- The physical **Xbox controller** reconnected at rest, and a
+  passenger took and returned the helm. Test controller loss under power
+  and a network interruption during shared docking. Verify crew recovery,
+  safe ports, pets, licenses and server progress on both clients.
+- Before activation, decide how the **standard export and host** will
+  include the staged resources and travel adapter. Check classic routes,
+  guided rides, fishing, the multiplayer rally and a mixed journey with
+  entry disabled again. Keep the existing fallback and verify recovery
+  with a disposable server store before changing defaults.
+
+## S1 follows island travel
+
+Reproduce the intermittent Reef entry stall on the current dive first.
+Measure the Dive Shop door, ride, scene initialization, usable controls
+and first turn separately on first and repeat dives. Compare memory
+after returning and verify the catch inventory, pet, other player and
+return point. Then test nearby boat silhouettes and depth-faded engine
+sound with the effect on and off. Hide boats in caverns and at distance.
+Keep divers and boats non-colliding and test surfacing and sharing the
+ladder before choosing a streaming design.
+
+## I1 · Snowbell geography survey
+
+Desktop only. Run the survey in an empty folder outside the checkout. It creates a standalone
+Godot project without Willowbrook autoloads, networking, account data or progress writes.
+The game's root project ignores this tool directory. No generated meshes or Godot imports
+belong in the checkout.
+
+## Reproduce
+
+Use Python 3 with NumPy and the Godot 4.7.2 console executable on PATH as godot.
+From the repository root, choose an empty scratch folder in place of ../i1-survey.
+
+```sh
+python tools/island_i1/stage.py ../i1-survey
+cd ../i1-survey
+godot --headless --import
+godot --headless --script res://survey.gd
+python trial.py
+godot --headless -- --test
+godot --audio-driver Dummy -- --profile
+godot --audio-driver Dummy -- --capture
+godot
+```
+
+The last command replays the charter. Left and right change traces, up and down change playback speed,
+Space pauses and Escape exits. The viewer follows prescribed paths. Helm controls, docking on foot,
+passengers, rescue and shared network state belong to later milestones.
+
+## Which coordinates to use
+
+Keep the two original scene transforms in geography.json. X is east and Z south. Convert the map angles
+to negative Godot Y rotations. The runway is the Snowbell origin. The selected reef center is the
+transformed point (58, −81) in local XZ. The boundary belongs to surface boats only.
+Town water is at −0.16 m. Translate Snowbell by +4.34 m and the reef by −0.16 m vertically.
+Only procedural survey meshes and a charter pier, ferry and two existing boat models appear.
+The underlying game scenes and course are unchanged.
+
+The two excluded backdrops are zero-based peaks 1 and 2, skipped after the original random sequence.
+The candidate dock center is (−35, −136) in Snowbell XZ, outside the circuit. Its short approach deck is
+a marker. The connection to the plaza still needs design. The ferry crosses without blocking traffic.
+The real blocked-off flight lesson, the race and the dive scene never run in this project.
+
+## Reading the results
+
+* inputs.json records source hashes and checkout HEAD. survey.json holds transforms, measured hull bounds,
+  the original course frame samples and the submarine track. Original scene constants in model.gd,
+  survey.gd and trial.py describe main 16baa78. Review those proxies if any inputs change.
+* results.json and the CSVs record conservative distances on linear segments sampled at most 0.4 m apart.
+  The open-water test wraps the hull in a circle, subtracts 0.2 m for interpolation and checks the straight
+  berth against a box. The first two attempted turns were discarded. Use the third, turning farther inside.
+* physics.json reports Godot Jolt overlap tests with the scaled offshore hull bounding box against fixed
+  geometry, plus a camera ray at every pose. No dynamic simulation of speed, buoyancy or player input.
+  A clear ray does not guarantee an unobstructed field of view. Sea-level obstacles still need real art checks.
+* profile.json records four accelerated legs of 90 frames, after ten warm-up frames. Frame intervals use
+  frame_post_draw. The regional build counter measures synchronous construction, excluding the first draw.
+  Screenshots from --capture use a separate run. Restart in an empty staging directory for cold imports.
+* Boat speeds are trial assumptions. The repeated stunt time integrates the current speed law in isolation
+  at 120 Hz. The peak-speed constant gives an optimistic lower bound only. Takeoff, turns and docking add time.
+
+## I2 · Take the helm
+
+Complete staging through trial.py above, then run from the checkout root with Node 24 on PATH.
+Replace GODOT_EXE with the path to the console executable. Use a fresh scratch directory for
+each revision. The original survey remains the default scene.
+
+```sh
+node tools/island_i1/test_helm.mjs ../i1-survey
+python tools/island_i1/play.py ../i1-survey GODOT_EXE
+python tools/island_i1/play.py ../i1-survey GODOT_EXE --pair --smoke
+python tools/island_i1/play.py ../i1-survey GODOT_EXE --channel
+node game/network/browser/test_fishing_progress_preview.mjs game/network/browser/standalone-runtime
+```
+
+The launcher starts a temporary loopback host and stops it on exit. It uses no accounts.
+Use --pair alone to play with a second window at the pier. Each captain starts on the
+charter pier. Press E to board, hold S to reverse into open water, Space to brake, A/D to
+turn and W to go ahead. The small chart points north.
+Return to the water 11–25 m south of the berth, within 10 m either side, slow below 2 m/s
+and press E for dock assist. T calls a tow. F at the pier tests the berth cast or retrieves
+the line. Esc closes the client. The screen controls also accept simultaneous touches.
+
+Only the host advances the world. The client displays its poses, boundary response and
+fishing state. The other charter streams out at 50 m and returns within 39 m. The ferry
+is a visual crossing on the survey path. Boats, swimmers and the underwater launch are
+outside the solid obstacle list. Test the real ladder, oxygen, divers, game ferry and
+reconnect behavior again when connecting these systems. Only one crew can hold this helm.
+The provisional I4 design lends one charter per crew, with an optional passenger.
+Only launch and docking use a shared berth. Snowbell landing belongs to I3.
+
+The deterministic tests drive discrete controls from local fixture positions and write
+trials.json and helm.csv. The paired smoke test presses the client's touch regions and
+writes captain.csv and angler.csv. The channel test starts at the pier and drives through
+the ferry lane using live input messages. Its channel.csv includes ferry distance.
+Use consecutive usec values for desktop frame intervals. Screenshot readbacks can stall
+these traces. Add --timing to a trial for a separate CSV without screenshot readbacks.
+No browser, tablet performance or live save conclusions follow from them.
+
+## I3 · Snowbell village by sea
+
+Use a separate empty scratch directory outside the checkout and the same Godot version.
+The staged project starts at the charter pier and imports the tracked game assets without
+the normal login or profile autoloads. The host creates an in-memory test family with a
+fox, garage settings, badges, records and medals. Nothing survives stopping the host.
+The ordinary game still starts in Town with the existing guided flight.
+
+From the checkout root, with GODOT_EXE replaced by the absolute console executable path,
+run these steps. Use the scratch directory as the working directory for trial.py.
+
+```sh
+python tools/island_i1/stage_voyage.py ../voyage
+GODOT_EXE --headless --path ../voyage --import
+GODOT_EXE --headless --path ../voyage --script res://survey.gd
+cd ../voyage
+python trial.py
+cd -
+node tools/island_i1/voyage_checks.mjs ../voyage
+GODOT_EXE --headless --fixed-fps 60 --path ../voyage res://voyage_sweep.tscn
+python tools/island_i1/play.py ../voyage GODOT_EXE --voyage
+```
+
+Look for the opening between the snowy peaks and brake before the dock.
+Press E below 2 m/s when Dock appears. Walk with W/S, turn with A/D and use E at
+the gate, practice school, garage, trophy hall or pier. The side streets loop back
+to the main path. The new village buildings are exterior scenery. Leave an activity
+to return to the plaza. Back the boat out before turning around for Willowbrook.
+
+Add --roundtrip to drive the normal trial or --roundtrip --fault to hold the
+landing until retry. Add --timing to skip native screenshots. A shortened native
+test uses --voyage --roundtrip --headless --pier --quick-walk. It starts at the
+Snowbell dock and ends before the return crossing. The regular trial logs the
+round trip in voyage_frames.json. Column order is phase, microsecond timestamp,
+frame interval in microseconds, host tick, load stage, Snowbell and home readiness,
+boat X, Z, speed, node count, static and video memory in bytes, then optional
+player X, Y, Z and route index. Web builds can report zero for static memory.
+
+For the browser test, export the staged Web Preview pack as index.pck into a
+scratch folder with the matching index.js, index.wasm and audio worklets.
+Install Python websockets 15 in the testing environment. Use
+`python tools/island_i1/voyage_web.py ../voyage WEB_FOLDER RUN.ndjson`.
+The HTTP and socket listeners bind only to 127.0.0.1 on ports 18343 and 18344.
+Open http://127.0.0.1:18343/ locally. On an authorized Android device reverse
+those two ports for the trial. Use /?trial for timings or /?trial&fault for
+recovery. Creating RUN.stop next to the log shuts the listeners down.
+
+The handoff keeps the rally, garage and Cup controllers separate from the
+village. The real account service, passenger seats, multiplayer race lobby,
+reconnect and the full Town walk to the charter pier are outside this fixture.
+The host checks boat position, speed and ownership. The client checks collision
+and reports port readiness. Move walking and boarding proximity checks to the
+shared server before using this flow with real players.
+
+## I4 · Shared charters (optional Web prototype)
+
+Use the I3 staging and import steps above with `--fleet` appended to
+`stage_voyage.py ../voyage`. Run `node tools/island_i1/voyage_fleet_checks.mjs ../voyage`
+after generating the route data. Export that staged project with Web Preview.
+Launch `python tools/island_i1/voyage_web.py ../voyage WEB_FOLDER RUN.ndjson --fleet`.
+Use the same loopback URL in two independent tabs or profiles. For the automated
+pair open `/?mate` first and `/?lead` second. Both should log pass. Each trace
+row ends with the client role. The script steers through the existing I3 route,
+exercises the same touch buttons as the player, closes and reopens sockets and
+deliberately withholds the passenger's landing acknowledgement for 1.2 seconds.
+The checks for a simultaneous second boat, takeover, leases, cancellation and
+save deduplication also run without rendering in voyage_fleet_checks.mjs.
+
+At either pier, take a free charter and use Invite rider while stationary.
+The second player can join the open seat or wait for a separate charter.
+Reverse to depart. Pass helm stops the boat and exchanges control. When the
+captain disappears the passenger can take the helm or tow independently to
+their last safe port. Rescue home works from Snowbell even with a busy pier.
+Each seat has a 15-second reconnect window. Taking over releases the former
+captain to shore. The berth clears after 16 metres or a 25-second lease.
+Docking waits for fresh landing reports from every rider. Cancel docking or
+request a tow if a rider cannot finish loading.
+
+Only the server holds the temporary profiles, ports, boats and seats. The tab
+keeps an opaque resume key in sessionStorage if available. Restarting the local
+host discards the test data. Full accounts, persistent saves across restarts,
+multiplayer racing, boat-to-boat collisions and the full Town connection are
+outside this fixture. The host checks embarkation distance and bounds reported
+travel on foot. The local Godot client still resolves ground and walls.
+
+### First pier frame on the Lenovo
+
+The I4 trace at 8e6061d recorded 347.6 ms after the first home snapshot.
+A short instrumented reproduction measured 308.4 ms, including 103.5 ms
+setting up three players and pets, 45.8 ms drawing controls and 131.5 ms
+between render callbacks. Six WebGL programs linked in that render window.
+
+Start the camera at the pier, prepare chart and helm lettering while joining,
+and spread new bystanders over frames. At initial pier entry, draw the local
+rig one frame after creation. Occupied seats always take priority. Keep
+checking the first two intervals together when changing this path.
+
+With one Chrome tab on the TB361FU, one departure per variant, the worst
+interval went from 308.4 to 203.8 to 132.4 ms. The following interval took
+111.1 ms. Navigation to the first controls draw was 9.03 s before and 8.95 s
+after. The character draw finished at 9.06 s. Some rendering moved into
+engine startup. Recheck the two adjacent pauses during integrated travel.
+
+## I5 - Bay flight (optional Web prototype)
+
+Follow the I3 staging, import, survey and route steps above in a new folder.
+Append `--bay` to both `stage_voyage.py` and `voyage_web.py` commands. Use the
+same custom Web template as the charter. Run the offline checks with
+`node tools/island_i1/voyage_bay_checks.mjs ../voyage`. The test covers both
+circuits with each seat count, stale readiness, clearance, pilot permissions,
+turnback, disconnect and recovery. Each local host has one Courier.
+
+Open the root URL in a new profile for manual play. The first disposable
+server profile has the existing three Air Mail stamps. Other profiles have
+none. Choose Fly the bay, optionally invite a rider at the field, then Take
+off. A guest can accept from a separate profile. A third player can watch
+the plane from the field. The host checks stamps, seats, readiness and input,
+then advances one pose for all viewers at 60 Hz. Only an opaque ticket lives
+in the tab. Reloading recovers the profile while the local host is alive.
+The trial never reads or writes real accounts.
+
+Use the touch controls or A/D to turn, W/S to climb and descend, Space to
+boost, H to look back and E for boarding, launch or landing. Flight starts
+northbound. Follow the home hint to the north side of the runway, turn south
+below 48 m and select Land at home. Line up within 14 m of the centerline
+64 to 125 m north of the field center. Both clients must report a solid
+runway. Return now recovers a rider or ends a pilot's trip. Pilot loss sends
+both seats home. A new pilot request can use the aircraft again.
+
+For Web timings, open `/?loops` first, then `/?watch` and `/?guest&mate` in
+two independent browser profiles before the first landing. The trial sends
+flight inputs through the normal control protocol and taps the touch targets.
+The second circuit reverses direction with a guest. For the boosted Snowbell
+flyover use `/?fast` on a fresh host. Count the elapsed time from snow_ready
+to strip_crossing as the conservative margin to the 47.5 m radius. The
+aircraft stays high. I6 will need a separate descent and exit-path check.
+The trial uses the shared geography, batched aerial proxies and the Town
+distance meshes. Gameplay interiors and the Reef remain unloaded.
+
+On the TB361FU, a single Chrome tab ran the two circuits at 61.9 FPS each
+from takeoff through rollout. The 95th percentiles were 27.2 and 27.1 ms.
+Worst frames were 89.1 and 39.9 ms. Peak reported video memory was 39.1 MiB.
+The desktop flyover gave 18.31 s of margin after the strip collision checks.
+The tablet run used the refined storefronts and braking. The final export
+also fixes the degree glyph. There is no matching flight route in the I4
+parent. Full Town integration, production profiles and Snowbell landing
+are outside this prototype.
+
+## I6 mixed travel to Snowbell
+
+Use the I3 disposable Web setup with `--cross` on both commands. Run the
+survey, chart and import steps as for the earlier builds. Use a fresh folder.
+
+```
+python tools/island_i1/stage_voyage.py ../voyage --cross
+# After the geography and Web export steps
+node tools/island_i1/voyage_cross_checks.mjs ../voyage
+python tools/island_i1/voyage_web.py ../voyage WEB_FOLDER RUN.ndjson --cross
+```
+
+At the field, use Ask Sky Pilot for a guided flight or Charter pier to
+start by sea. The first disposable profile also has the Air Mail license.
+Choose Fly the plane to pilot, invite an optional second player, then take off.
+A second browser can accept at the same port without a license. Use the
+touch controls or A/D, W/S and Space. Hints point at the approach. Fly
+north of the mountain opening, then turn toward the twin gold lights.
+Aim down the runway from 265 to 380 m out, within 46 m of center and
+68 to 116 m high. Choose Land at Snowbell for assistance or keep flying
+to go around. Approach home from the north as in I5. Landing requires
+fresh ground checks from everyone aboard. Return now cancels to the
+departure port. A passenger can reconnect during the seat grace period.
+Pilot loss returns the crew to safety. The pilot and the pier in the village
+let you switch transport for the way back. A shortcut connects the two
+home terminals in this fixture.
+
+Use `/?airfirst` and `/?seafirst` on separate fresh hosts for scripted
+round trips. Each trial walks to the kart gate, drives an accelerated
+solo race with the race simulation's own AI, changes vehicles, returns,
+disconnects and confirms one improved garage record on the server. Only
+the session ticket is stored in the tab. These are temporary server
+profiles, lost when the loopback process stops. No production menus,
+accounts, lesson routes or save formats change.
+
+One Lenovo TB361FU pass with a single Chrome tab measured 61.1 FPS in
+flight, 65.1 walking and 53.4 sailing back. No travel frame exceeded
+71.8 ms. The first solo race start took a 535.4 ms frame when the script
+opened the menu and immediately requested the five-kart grid. Investigate
+this before I7. The earlier I3 practice test only spawned one kart.
+The tablet pass predates the camera and label adjustment, offset blimp,
+late chairlift go-around guard and separate grid timing markers.
+
+## I7 / Optional dock-only islands
+
+Use the I3 disposable Web setup, passing `--islands` to both
+`stage_voyage.py` and `voyage_web.py`. Run the survey, route generation
+and import steps as before. The `--cross` fixture still loads the I6
+chart with no extra stops. Nothing is enabled in the live game.
+
+```sh
+node tools/island_i1/test_helm.mjs ../voyage --islands
+node tools/island_i1/voyage_islands_checks.mjs ../voyage
+```
+
+Choose Charter pier, take the helm and reverse clear. Head southeast
+for the striped lighthouse at (94,453). Approach its pier from the north
+and brake within 19 m of (94,409). Dock when the button appears. Walk
+down the jetty with your pet. Return to the end to board again or use
+Rescue home. A second player can join an open seat at either end.
+
+`voyage_ports.json` holds the extended eastern rim and small island
+descriptions in Town metres. Each needs a unique ID, center, radius,
+north-side dock, local arrival, distant shape, colors, boat access and
+home fallback. The simple template uses a flat disc and a pier pointing
+north. Only the existing major fields support landing. Check against
+the ocean limits, Reef and shipping routes before adding another stop.
+The host can retire a stop with `Fleet.retire(id)`. This is a server
+method only. Re-export matching client and server data when editing
+the registry. Removing the optional switch returns to the original chart.
+
+For a short fresh-host trip use `/?keytrip`. The driver first approaches
+Snowbell, then changes course. It checks unloading and reconnects at
+home. For five trips use `/?circuit` and open `/?guest&mate` in a second
+browser profile when the fifth start event appears. The two visits to
+the key use different outbound routes. Two guided flights follow. The
+crew then sails to Snowbell, walks to the field and flies back. These
+diagnostics use the ordinary input and socket paths with temporary
+server profiles. The separate Node test uses seeded server fixtures for
+late readiness, route retirement and replay of an existing quest receipt.
+
+### I7 follow-up log
+
+The single-tab TB361FU visit averaged 49.4 FPS, p95 29.1 ms. Review the
+104.4 ms frame at 6.788 s as the home pier appeared before boarding.
+At 33.263 s the Snowbell approach reached 59.2 ms. At 36.604 to
+36.739 s the festival setup produced 63.7, 70.9 and 63.7 ms frames
+near Town coordinates (-146,449). The key dock was ready 16.42 s
+before docking. Its approach, landing and walk had no 100 ms frames.
+The 900.1 ms interruption at the end was a deliberate socket reconnect.
+The earlier solo race startup remains a separate accepted delay.
+
+Desktop used a 2.5x host clock for functional and memory checks. Both
+key returns settled at 310 nodes and 38.42 MiB reported video memory.
+Both solo flights settled at 297 nodes and 37.79 MiB. The shared flight
+left one camera, both players, no boats and no island detail. Desktop
+timings are not a Lenovo performance comparison. The initial desktop
+lead had a pier-visibility bug that hid the boat offshore. The passenger
+and Lenovo used the corrected build.
+
+## I8 / Snowbell and Moonrise Park
+
+Use the I7 staging and host switches with the updated scripts. The Web
+preview retains the I7 window title. Choose the guided ride or land the
+Courier manually. From the Sky Pilot, follow the path south around the end
+of the strip. Follow the lights to the pond and the two underpasses to
+the far cabins. Take the western lane north through the village for the
+charter. The train is on the west side and the chairlift crosses the park.
+The village and cabins are scenery pending future attractions.
+
+The server and renderer share voyage_basin.json. The land polygon leaves
+a cutout for the low marina and its ramp. Collision for the walk and the
+track banks is ready before touchdown. Park details load on final or when
+a walker approaches and unload beyond the park radius. A visible idle
+hull represents availability at the local dock. The server creates a
+crew boat only on boarding. If the pier is occupied, show the crew's
+boat and offer an invitation or wait for the berth to clear.
+
+Run voyage_checks.mjs, voyage_cross_checks.mjs, voyage_fleet_checks.mjs
+and voyage_islands_checks.mjs with the staged project as the argument.
+Use /?parktrip on a fresh --islands host for a solo flight, walk past the
+rally gate, park circuit, charter return and reconnect. It checks the
+unoccupied boat is visible in the camera before boarding and that no
+garage changes were written. It uses a temporary server profile.
+
+One TB361FU visit with Chrome at one tab covered 494 m on foot. The flight
+averaged 61.0 FPS, walking 67.1 FPS and boating 46.2 FPS. Investigate the
+110.7 ms first approach frame at 43.055 s. Terrain took 83.2 ms, followed
+by 72.5 ms for slopes and track barriers. Split these tasks before
+changing the park art. The longest walking frame was 39.8 ms.
+The earlier solo race start and home pier hitches remain follow-ups.
+
+## I9 - Connected game preview
+
+Use a new, empty scratch directory outside the checkout. Follow the I3 steps
+through trial.py with --connected passed to stage_voyage.py. This restores
+the real Town start scene, Web shell and account autoloads. Build from the
+scratch project's browser-preview/build.ps1 with matching Godot templates
+and a separate empty Web output directory. From the checkout root run
+
+```sh
+node tools/island_i1/connected_checks.mjs ../voyage
+node tools/island_i1/connected_preview.mjs ../voyage ../voyage-web
+```
+
+Open the printed loopback URL with the temporary accounts shown in the
+console. Each launch uses a fresh local server store. The Sky Pilot stands
+by the Airfield runway. Ask for a guided ride or complete the three Air Mail
+courses for manual flight. Take the ferry and walk to the offshore end of
+the charter pier for the boat. Walk away to use normal fishing. Omit the
+island-travel query or launch the standard host to test fallback play.
+
+The preview uses one authenticated /play connection. The normal account
+store owns the last safe port, license, pet, quests and garage. A short
+disconnect may restore a charter seat. Restarting the host with the same
+test store restores a safe dock abroad instead of a moving vehicle.
+The map stays resident and paused during the trip, with a separate 3D
+viewport for the crossing. There is no home terminal transfer button.
+See [I10 status and remaining work](#i10-status-and-remaining-work)
+for the later measurements and remaining checks.
+
+The polish pass replaced the separate wake marks with a continuous trail.
+Check that benches and trees stay clear of corners and the space beside
+the player for a companion. Preserve park landmarks.
+Drive the full Snowbell circuit, including shortcuts, with the race camera.
+Move trees and other scenery out of the driving line and keep sightlines
+clear on bends and landings. Check both the visible mesh and collision.
+Keep intentional race obstacles, rails, pickups and timing gates intact.
+
+
+### I9 Sky Pilot follow-up
+
+The home Airfield now displays a small departure panel as soon as the
+signed-in server confirms access. Choosing a ride starts preparation.
+Walk away cancels before the seat request. The hidden viewport draws
+sky, distant terrain and the runway on separate frames. Only request a
+seat after the home strip has passed its existing floor checks. Server
+license, invitation, passenger, takeoff and rescue rules stay in effect.
+Reconnecting aboard or recovering at an away port still opens travel directly.
+
+One TB361FU Chrome tab measured 112 ms to first choices and 68 ms on
+reopening, previously 1,415 and 312 ms on f13dc73. The first flight took
+1,219 ms from observed selection to Take off. The progress bar measures
+completed preparation steps, not elapsed time. Five preparation frames
+exceeded 100 ms, up to 131.7 ms, while loading scripts and attaching the
+scene. Takeoff through initial steering averaged 58.5 FPS with 27.3 ms
+p95 and 34.6 ms worst. A canceled second preparation returned to the
+Airfield. No frame over 200 ms in this short Lenovo check.
+
+The first guided arrival on 1d245c5 showed a 161.9 ms desktop hitch.
+On the TB361FU the festival script took 516.3 ms in a 587.6 ms frame.
+
+### I9 Snowbell race split
+
+The walkable festival now builds its own player, pet, camera and course.
+At the first kart, workshop, practice or trophy interaction, show a
+preparation panel and load the HUD, effects, music and race controller
+on separate frames. The controller borrows the island art, driver and
+session. It stays available for the rest of that island visit. The
+standalone race still creates its own course by default.
+
+One guided flight per build on the same Lenovo with one Chrome tab
+reduced the peak from 587.6 to 129.7 ms. The remaining peak included
+102.7 ms building the island art. The final walk peaked at 39.0 ms.
+The first gate interaction took 815 ms to reach a drawn Solo button.
+The controller load used 332.9 ms of a 378.5 ms frame. A separate
+685.2 ms frame included 608 ms setting up the five-kart solo grid.
+The previous guided baseline stopped at landing, so only the flight
+has a direct comparison.
+
+The test used normal simulation through the countdown and initial drive,
+then accelerated the remaining laps. The disposable server stored the
+lap record and the player returned to the plaza with the pet. The
+standalone Snowbell regression suite passed. Keep race entry, charter
+departure, multiplayer and repeated-trip memory on the I10 checklist.
+
+### I10 charter pier follow-up
+
+Show the charter panel on the walking beach. Take the helm or accept a
+current invitation to start staged preparation. Keep Walk away available
+until requesting the seat. Recheck the invitation or berth during loading
+and require a safe pier before sending the request.
+
+One TB361FU tab took 47-76 ms to show the choices. The earlier full
+opening took 318-320 ms after other trips. The endpoints differ. The new
+wait from selection to usable controls was 1,424 ms first and 530-563 ms
+on repeats. Preparation peaked at 192.7 ms first and 133.4 ms on repeats.
+Desktop first preparation still exceeded 200 ms for captain and guest.
+
+Three short departures with tow home and one mid-load cancellation left
+no tracked travel instances or orphan nodes. Idle resources rose by ten
+on first use. Reported idle video memory went from 191.14 to 206.81 MiB,
+level over the last return and cancel. Recheck on longer mixed routes.
+
+### Island polish
+
+The connected preview draws the charted Snowbell peaks from the walking
+beach. Keep Strand, Pennants and Shade. The four offshore cove sectors
+and old Gannet Point model conflict with navigable water. The chart stays
+available, but the route buoys, toggle and H shortcut are gone. The
+two tapered foam ribbons use one mesh and at most 22 stern samples.
+
+Begin borrowing static beach meshes and materials within 175 m of the
+island center. Keep the proxy until the last slice and drop the detailed
+view beyond 225 m. Neither fishing logic nor collisions move to the boat.
+The charter pier keeps its own shell, hull and floor checks. For a visual
+check, look southwest from the pier, reverse out, turn, sail to Snowbell
+and come home. Circle the shore or reverse the approach to check the swap.
+
+Walk the marina path and park loop both ways with a pet. Check the pond
+benches, lamps, signs and spruce clearance. The two northeast peaks keep
+their tidal shelves while their upper slopes clear the track. The race
+moves to world zero, so hide Town, the airfield, ferry and beach for the
+same interval. Check the shortcut, return to the plaza and board again.
+
+One TB361FU Chrome tab completed the sailing loop. The menu appeared in
+67 ms, then selection to controls took 1,724 ms. The 259.4 ms peak at
+preparation step 11 needs review against the previous 192.7 ms peak.
+The second large frame was 194.7 ms when the detailed shore was ready.
+Outbound averaged 44.3 FPS with 35.3 ms p95. Festival setup coincided
+with 118.9 and 148.2 ms frames. Return averaged 44.9 FPS with 34.4 ms
+p95 and 82.7 ms worst. The shore was detailed 128 m from the pier.
+No tracked travel nodes survived. Check the roughly 20 MiB retained
+video memory on a longer run. Desktop exercised the race with accelerated
+simulation, the park and both directions around the island. Check the
+tight-turn wake and a manual lap with the shortcut on the next playtest.
+
+### Connected gamepad controls
+
+Use X at the charter pier or Sky Pilot. Move focus with the D-pad or
+left stick. A or X accepts the focused choice. B walks away before a seat
+request. Release the stick and triggers after changing control contexts.
+
+* Steer with the left stick or D-pad. RT goes ahead, LT reverses, and A
+  brakes. Reverse clear of the dock before turning. X docks when offered.
+* Y opens or closes an invitation or passes the helm. X joins an offered
+  ride or takes control if the captain leaves. B cancels pending docking.
+  Hold B for a second for the displayed tow or rescue.
+* Walk Snowbell with the left stick and look with the right. X interacts.
+  At the snowy runway, X selects manual flight when licensed and A asks
+  for a guided ride. At Lantern Key, steer and walk as on the touch pad.
+* X launches or accepts assisted touchdown when available. RT climbs,
+  LT descends, A boosts and RB toggles flight hints.
+* The rally owns controller input from its menu until return to the plaza.
+  Use A to confirm and RT for gas. Touch and keyboard remain available.
+
+Isolated desktop Chrome checks simulated a standard browser controller.
+They covered the departure menu, cancellation, invitation, docking,
+steering, reverse, throttle, brake, short B, held B, Snowbell walking,
+camera, kart menu and gas, and the licensed takeoff roll.
+
+### I10 charter follow-up at 44dbf74
+
+The Lenovo playtester reported improved steering with the Xbox controller.
+The stick now gives proportional steering. Hull, seats and wake share the
+same interpolated pose. The server still controls navigation and docking.
+The runway approach no longer collides with two removed mountains. Aim for
+the marina between the visible rocks, brake with A and press X to dock.
+
+Desktop Chrome sailed from Lantern Key to Snowbell with a simulated pad.
+The avatar walked before boarding and stayed idle in all 8,559 onboard
+samples across the crossing and pier checks. The host checks cover four
+approaches that continue right up to the solid edge before requesting
+docking. The earlier five Lenovo round trips were on 257325f.
+
+At 4264018 the Lenovo passed the helm exchange and physical Xbox reconnect
+at rest. Two sailing loops settled at 211.25 and 211.19 MiB of reported
+video memory. The first boarding frame peaked at 250.7 ms in Godot.
+
+### I10 first boarding
+
+Keep the desk visible while drawing sky, water, boats and then the pier
+with its visitors. Skip the distant beach until needed offshore. Check
+that the camera mask is restored and the detailed beach and rider are
+visible at handoff. The pilot desk keeps its previous sequence.
+
+A short one-tab Lenovo check with water separated peaked at 193.8 ms
+in Godot and 200.0 ms in Chrome. With the pier visitors staged too, a
+fresh session peaked at 157.1 ms and 155.6 ms respectively. Selection to
+controls took 1.569 s against 1.664 s previously. Reverse and tow passed.
+These were first launches in separate sessions with device caches intact.
+Only desktop repeated the final version and cancelled during preparation.
+Retain first boarding on the regression list. Keep the prototype opt-in.
+S1 starts with fresh first and repeat Reef entry timings before testing
+nearby boat silhouettes from underwater.
