@@ -182,6 +182,12 @@ func _open_dialogue() -> void:
 	var session := REEF_PHOTOS.browser_session(get_tree())
 	if session and session.get("island_enabled"):
 		talk.text="Dive Master\nHave you seen the dive platform?"
+		session.dive_introduction.connect(func(ok: bool):
+			if is_instance_valid(talk):
+				talk.text="Dive Master\nTry the lockers on the dive platform!\nSwim by the ladder and watch for boats." if ok else "Dive Master\nCome closer and talk to me again\nto unlock the platform lockers."
+		,CONNECT_ONE_SHOT)
+		session._send_pose()
+		session._send_packet({"type":"islandTravel","op":"introduction"})
 	talk.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	talk.add_theme_font_size_override("font_size",22)
 	box.add_child(talk)

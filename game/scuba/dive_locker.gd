@@ -12,6 +12,7 @@ var _data: Dictionary
 var _category:=0
 var _tier:=0
 var _pending:=""
+var _deck_host: Node
 var _wait:=0.
 var _spin:=0.
 
@@ -30,7 +31,8 @@ var _water:=Panel.new()
 var _clock:=0.
 var _strip:=Control.new()
 
-func display(shop: Node,profile: RefCounted,account: Node,character: String,unlock:=0) -> void:
+func display(shop: Node,profile: RefCounted,account: Node,character: String,unlock:=0,deck:=false) -> void:
+	if deck: _deck_host=shop
 	_profile=profile
 	_account=account
 	_character=character
@@ -44,7 +46,7 @@ func display(shop: Node,profile: RefCounted,account: Node,character: String,unlo
 	veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(_card)
 	_title.text="Dive locker"
-	_close.text="Done"
+	_close.text="Cancel" if deck else "Done"
 	_close.pressed.connect(shop.close_modal)
 	_card.add_child(_water)
 	_water.mouse_default_cursor_shape=Control.CURSOR_DRAG
@@ -167,7 +169,7 @@ func _refresh() -> void:
 	var req: Array=RULES.data.unlock[_category]
 	for i in 3:
 		var tag:="    •    Dive %d"%int(req[i]) if dives<req[i] else ""
-		if _category<5 and _selected()==i: tag="    •    Equipped"
+		if _category<5 and _selected()==i: tag="    •    Selected" if _deck_host else "    •    Equipped"
 		_options[i].text=RULES.data.names[_category][i]+tag
 	_equip.disabled=true
 	if not _pending.is_empty(): _equip.text="Saving…"
@@ -175,15 +177,24 @@ func _refresh() -> void:
 		var left:=int(req[_tier])-dives
 		_equip.text="%d more dive%s to unlock"%[left,"" if left==1 else "s"]
 	elif _category==5: _equip.text="Choose Light at your home tank"
+	elif _deck_host:
+		_equip.text="Put on gear"
+		_equip.disabled=false
 	elif _selected()==_tier: _equip.text="Equipped"
 	else:
 		_equip.text="Equip "+RULES.data.names[_category][_tier]
 		_equip.disabled=false
 	_hint.text="Explore %d m, then return to the shop."%int(RULES.data.meters) if dives<12 else "All 12 rewards unlocked!"
+	if _deck_host:
+		_close.disabled=not _pending.is_empty()
+		_hint.text="Try on your gear. Cancel keeps your saved look."
 	_layout()
 
 func _preview(tier: int) -> void:
 	_tier=tier
+	# LOGBOOK.read returns a private copy. Only commit the whole outfit on confirmation.
+	if _deck_host and _category<5 and RULES.data.unlock[_category][tier]<=_data.dives:
+		_data.look=_choice()
 	if is_instance_valid(_subject): _subject.free()
 	if _category==5:
 		var tank:=TANK.new()
@@ -233,14 +244,21 @@ func _save() -> void:
 	_wait=5.
 	_pending=_choice()
 	_refresh()
-	if _account==null:
+	if _deck_host:
+		if not _account._send_packet({"type":"islandTravel","op":"wear","look":_pending}):
+			_reply("equip",false,"Reconnect to save your look.")
+	elif _account==null:
 		_reply("equip",LOGBOOK.save(_profile,_pending),"")
 	elif not _account.save_dive_style(_pending):
 		_reply("equip",false,"Reconnect to save your look.")
 
 func _reply(op: String,ok: bool,message: String) -> void:
 	if op!="equip": return
+	if _deck_host and _pending.is_empty(): return
 	_pending=""
+	if _deck_host and ok:
+		_deck_host.close_modal()
+		return
 	_data=LOGBOOK.read(_profile,_account)
 	_refresh()
 	if not ok: _hint.text=message if not message.is_empty() else "Couldn't save. Try again."

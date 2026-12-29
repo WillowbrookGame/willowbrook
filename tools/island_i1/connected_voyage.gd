@@ -5,6 +5,10 @@ var latest := {}
 var staging := false
 var left_terminal := false
 var exiting := false
+var locker: Control
+var deck_mode := ""
+var swimmer := Vector3.ZERO
+var paddle_yaw := 0.
 
 func _mainland() -> void:
 	if not staging: super._mainland()
@@ -20,6 +24,18 @@ func _receive() -> void:
 	state = latest
 	latest = {}
 	super._receive()
+	if not state.has("deck"):
+		deck_mode = ""
+	elif failure.is_empty():
+		for row in state.riders:
+			if row.id!=state.player: continue
+			if row.has("rest"):
+				if row.rest.kind=="swim" and deck_mode!="swim":
+					swimmer = Vector3(row.rest.x,0,row.rest.z)
+					paddle_yaw = row.rest.yaw
+				deck_mode = row.rest.kind
+			elif deck_mode in ["swim","sit"]: deck_mode = ""
+			break
 	if state.port!="home" or state.aboard or _flying():
 		left_terminal = true
 	elif left_terminal and not exiting:
@@ -44,17 +60,32 @@ func exit_terminal() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if staging: return
+	if event.is_pressed() and not event.is_echo() and event.keycode==KEY_E and buttons.has("use") and state.has("deck"):
+		_action("use")
+		return
 	if event.is_pressed() and event.keycode==KEY_ESCAPE:
+		if deck_mode!="":
+			close_modal()
+			return
 		if not in_activity: exit_terminal()
 		return
 	super._unhandled_key_input(event)
 
 func _action(key: String) -> void:
-	if staging: return
+	if staging or locker: return
+	if key=="use" and state.has("deck"):
+		touched.clear()
+		if deck_mode!="": close_modal()
+		else: _visit(_station())
+		return
 	if key=="exit": exit_terminal()
 	elif key not in ["cast","transfer"] and not exiting: super._action(key)
 
 func _down(key: String) -> bool:
+	if deck_mode!="": return false
+	return _held(key)
+
+func _held(key: String) -> bool:
 	return super._down(key) or (not in_activity and controller.pressed(key))
 
 func _rudder() -> float:
@@ -79,9 +110,123 @@ func _button(key: String,title: String,x: int,y: int,w: int,h: int,tint := INK) 
 	super._button(key,title,x,y,w,h,tint)
 
 func _panel() -> void:
+	if deck_mode!="" and not failure and deck_mode!="swim":
+		buttons.clear()
+		if locker: return
+		if deck_mode=="locked":
+			_card(Rect2(295,236,690,164),INK)
+			_text(340,282,"Dive locker",25,MINT)
+			_text(340,325,"Talk to the Dive Master in the Dive Shop to unlock gear.",21)
+			_text(340,364,"You can still swim by the ladder or call a charter at the pier.",20)
+		_button("use","E    "+{"sit":"Stand up","window":"Back to deck","locked":"Keep exploring"}[deck_mode],459,598,362,76,MINT)
+		return
 	super._panel()
+	if state.has("deck") and not failure and stops.reef.safe:
+		var label := _station()
+		if label: _button("use","E    "+label,459,598,362,76,MINT)
 	if not state.is_empty() and not failure and state.port=="home" and not state.aboard and not _flying():
 		_button("exit","Walk away",835,24,192,62)
+
+func _swimming() -> bool:
+	return deck_mode=="swim"
+
+func _seat() -> int:
+	var seats: Array = stops.reef.d.deck.benches
+	for i in seats.size():
+		if ((local_pos-at(seats[i]))*XZ).length()>2.1: continue
+		var taken := false
+		for row in state.riders:
+			if row.get("rest",{}).get("seat",-1)==i: taken = true
+		if not taken: return i
+	return -1
+
+func _station() -> String:
+	var deck: Dictionary = stops.reef.d.deck
+	if deck_mode=="swim": return "Climb ladder"
+	if ((local_pos-at(deck.ladder))*XZ).length()<2.2: return "Surface swim"
+	if ((local_pos-at(deck.locker))*XZ).length()<2.45: return "Dive locker"
+	if _seat()>=0: return "Sit in the shade"
+	if absf(local_pos.x-.9)<2.22 and absf(local_pos.z-21)<2.45: return "Look through glass"
+	return ""
+
+func _visit(label: String) -> void:
+	match label:
+		"Look through glass": deck_mode = "window"
+		"Sit in the shade": _send({"op":"sit","seat":_seat()})
+		"Surface swim": _send({"op":"swim"})
+		"Dive locker":
+			if not state.deck.introduced:
+				deck_mode = "locked"
+				return
+			deck_mode = "locker"
+			locker = load("res://game/scuba/dive_locker.gd").new()
+			controller.get_parent().overlay.add_child(locker)
+			controller.reset()
+			locker.display(self,null,account,_avatar(state.player),0,true)
+
+func close_modal() -> void:
+	touched.clear()
+	if deck_mode in ["sit","swim"]:
+		_send({"op":"stand"})
+		return
+	if locker:
+		if not locker._pending.is_empty(): return
+		locker.queue_free()
+		locker = null
+		controller.reset()
+	deck_mode = ""
+
+func _controls() -> void:
+	if deck_mode=="swim":
+		if state.tick-walking_tick>=3:
+			walking_tick = state.tick
+			_send({"op":"paddle","x":swimmer.x,"z":swimmer.z,"yaw":wrapf(paddle_yaw,-PI,PI)})
+	elif deck_mode!="sit": super._controls()
+
+func _visitor_pose(row: Dictionary) -> Variant:
+	if row.port!="reef" or not row.has("rest") or not stops.reef.safe: return super._visitor_pose(row)
+	var p: Vector3
+	var angle := PI*.5
+	if row.rest.kind=="sit":
+		# The land sit clip drops the hip almost to the rig origin.
+		p = at(stops.reef.d.deck.benches[int(row.rest.seat)],.92)+Vector3.RIGHT*.18
+	else:
+		p = swimmer if row.id==state.player else Vector3(row.rest.x,0,row.rest.z)
+		angle = paddle_yaw if row.id==state.player else row.rest.yaw
+		# The crawl rotates the torso forward, lowering the head by .46 m.
+		# Follow the clip blend, including for spectators.
+		var stroke: bool = row.rest.get("moving",false) and state.tick-row.rest.tick<8
+		var level := -.57 if stroke else -1.03
+		if figures.has(row.id):
+			var actor: Node3D = figures[row.id]
+			level = move_toward(actor.get_meta("waterline",level),level,get_process_delta_time()*2.6)
+			actor.set_meta("waterline",level)
+		p.y = level+.04*sin(state.tick*.06)
+	return Transform3D(Basis(Vector3.UP,angle),stops.reef.root.position+p)
+
+func _draw_crew() -> void:
+	super._draw_crew()
+	if not state.has("deck") or not stops.reef.safe: return
+	var root: Vector3 = stops.reef.root.position
+	if deck_mode=="window":
+		if figures.has(state.player): figures[state.player].hide()
+		var pane := root+Vector3(.9,0,21)
+		camera.look_at_from_position(pane+Vector3(0,3.85,-.48),pane)
+	elif deck_mode=="sit":
+		camera.look_at_from_position(root+Vector3(.1,2.35,19.94),root+Vector3(-4,1.29,21))
+	elif deck_mode=="swim":
+		var dt := minf(get_process_delta_time(),.06)
+		paddle_yaw += (int(_held("port"))-int(_held("starboard")))*dt*2.
+		var dir := Vector3(sin(paddle_yaw),0,cos(paddle_yaw))
+		swimmer += dir*(int(_held("ahead"))-int(_held("reverse")))*dt*2.6
+		var pool: Array = stops.reef.d.deck.pool
+		swimmer.x = clampf(swimmer.x,pool[0]-pool[2],pool[0]+pool[2])
+		swimmer.z = clampf(swimmer.z,pool[1]-pool[3],pool[1]+pool[3])
+		camera.look_at_from_position(root+swimmer-dir*4.3+Vector3.UP*3.9,root+swimmer+dir*.48)
+	elif local_pos.z>14:
+		var focus := root+local_pos
+		var dir := Vector3(sin(heading),0,cos(heading))
+		camera.look_at_from_position(focus-dir*4.3+Vector3.UP*2.52,focus+Vector3.UP*1.07)
 
 # The ferry strip belongs to the paused walking world. Only borrow its art.
 var shore_view

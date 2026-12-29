@@ -60,7 +60,7 @@ func _detail(stop: Dictionary) -> void:
 	var length: float = d.center[1]-d.dock[1]
 	var c := Vector3(0,0,length)
 	if d.shape=="platform":
-		obstacles[d.id] = Platform.new().detail(self,n,c)
+		obstacles[d.id] = Platform.new().detail(self,n,c,d.deck)
 		stop.check = Engine.get_physics_frames()+2
 		_note("build_"+d.id)
 		return
@@ -241,6 +241,9 @@ func _dock_label() -> String:
 	if stops.has(state.assist): return "Docking at "+stops[state.assist].d.name
 	return super._dock_label()
 
+func _swimming() -> bool:
+	return false
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e.is_pressed() and not e.is_echo() and e.keycode==KEY_Y and buttons.has("stay"):
 		_action("stay")
@@ -260,6 +263,7 @@ func _panel() -> void:
 	var label := "Boat landing"
 	if stop.d.shape=="platform":
 		label = "Return to the pier for a charter" if local_pos.z>=9.6 else ("Berth in use" if state.busy else "Charter landing")
+		if _swimming(): label = "Swim inside the ropes"
 	_text(40,88,label if stop.safe else "Checking the pier...",18)
 	_button("home","Rescue home",995,26,240,66)
 	if not stop.safe: return
@@ -268,5 +272,5 @@ func _panel() -> void:
 		elif not state.busy: _button("board","E    Call charter" if stop.d.shape=="platform" else "E    Board charter",475,598,310,76,MINT)
 	_button("port","A   Left",24,606,133,86)
 	_button("starboard","D   Right",168,606,133,86)
-	_button("ahead","W   Walk",1102,509,154,86,MINT)
+	_button("ahead","W   Swim" if _swimming() else "W   Walk",1102,509,154,86,MINT)
 	_button("reverse","S   Back",1102,606,154,86)

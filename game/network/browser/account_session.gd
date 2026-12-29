@@ -89,6 +89,7 @@ var reef_race := {}
 var coral_rescues := 0
 var coral_prizes: Dictionary = {}
 signal dive_style_result(operation: String,ok: bool,message: String)
+signal dive_introduction(ok: bool)
 var dive_style: Dictionary={}
 var gear_log:=0
 var storm_log:=0
@@ -673,6 +674,9 @@ func _process(delta: float) -> void:
 
 func _on_web_message(message: Dictionary) -> void:
 	if message.type=="islandTravel":
+		if admitted and island_enabled and message.status=="introduction":
+			dive_introduction.emit(message.ok)
+			return
 		if admitted and island_enabled and is_instance_valid(island_link): island_link.receive(message)
 		return
 	if message.type=="rally" and is_instance_valid(island_link) and island_link.active:

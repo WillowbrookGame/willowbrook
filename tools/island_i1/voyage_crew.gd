@@ -142,9 +142,27 @@ func _figure(row: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
 	var model := Avatars.instantiate_player(_avatar(row.id))
+	if row.has("suit"):
+		# The matching dive mesh has the same skeleton paths, no backpack
+		# and no land animation player. Borrow the walker's clips.
+		var diver := Avatars.instantiate_player(_avatar(row.id),Avatars.Activity.DIVE)
+		var walker := Avatars.animator(model)
+		if diver.find_child("Walker-mesh",true,false) and walker.get_parent()==model:
+			model.remove_child(walker)
+			diver.add_child(walker)
+			model.free()
+			model = diver
+		else: diver.free()
 	root.add_child(model)
 	model.rotation.y = PI
 	model.scale = Vector3.ONE*2.5
+	if row.has("suit"):
+		var look = load("res://game/scuba/dive_look.gd")
+		look.suit(model,row.suit)
+		look.accessories(model,row.suit,.18)
+		var tank = load("res://game/scuba/rigs/reef-twin-tank.glb").instantiate()
+		look.SWIM.attach_wearable(model,tank,"torso",Transform3D(Basis(Vector3.UP,PI),Vector3(0,.138,-.078)))
+		root.set_meta("suit",row.suit)
 	var anim := Avatars.animator(model)
 	anim.play("idle")
 	var pet := Pets.make(row.pet) if row.pet else Node3D.new()
@@ -197,6 +215,9 @@ func _draw_crew() -> void:
 			if not home_safe: continue
 			pose = Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(-42+float(int(row.id)%5)*1.65,.24,152))
 		seen[row.id] = true
+		if figures.has(row.id) and figures[row.id].get_meta("suit","")!=row.get("suit",""):
+			figures[row.id].queue_free()
+			figures.erase(row.id)
 		if not figures.has(row.id):
 			if not can_add and row.id!=state.player and not (state.aboard and row.boat==state.craft):
 				continue
@@ -213,6 +234,15 @@ func _draw_crew() -> void:
 		# Lantern Key reuses the walking rig when boarding either seat.
 		var walking_here: bool = not row.boat and row.port not in ["home","snow"] and row.get("moving",false)
 		var clip := "walk" if walking_here else "idle"
+		if row.has("rest"):
+			if row.rest.kind=="sit": clip = "sit"
+			else:
+				var swim = load("res://game/scuba/animation/swim_animation.gd")
+				if not actor.has_meta("swim"):
+					swim.bind(actor.get_child(0))
+					actor.set_meta("swim",true)
+				clip = swim.STROKE if state.tick-row.rest.tick<8 and row.rest.get("moving",false) else swim.AQUATIC_IDLE
+		actor.get_child(1).visible = not row.has("rest") or row.rest.kind!="swim"
 		if actor.get_meta("clip","idle")!=clip:
 			Avatars.animator(actor.get_child(0)).play(clip,0. if row.boat else .18)
 			actor.set_meta("clip",clip)

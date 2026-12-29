@@ -39,6 +39,63 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## S3 · Share the deck
+
+In the connected preview, talk to the Dive Master in the Dive Shop once,
+even with a saved dive log. The server checks a recent shop pose near the
+counter before recording the conversation. The shop keeps its original
+dives, rewards, aquarium and gear menu. There is still no waypoint.
+
+Use the action button (E, A or X) near the glass, a free bench, the
+lockers or the south ladder. The window looks directly through the
+deck at the moving S1 shallows. The shaded seats are shared. Anyone
+can swim inside the ropes and climb back out without a dive or a
+reward. Use the north pier to leave independently. The existing
+rescue action also works from the water.
+
+Preview an outfit in the existing locker. Cancel discards the draft.
+**Put on gear** saves the complete look only after the host verifies
+the introduction, on-foot position at the locker and earned tiers.
+Restart returns a geared player to the safe deck landing. Boarding
+puts the equipment away and preserves the saved look and dive count.
+The seat and swimming position are temporary. The server stores all
+progress. No save migration or browser storage is required.
+
+Run `node tools/island_i1/connected_checks.mjs <stage>` against a
+disposable connected stage. The two-client check includes a new and
+a returning account, denied changes, a host restart, seat contention,
+surface swimming, independent boarding and rescue. The clock experiment
+comes next. Full platform dives and live diver silhouettes remain S4
+and S6 respectively.
+
+### S3 · Lenovo check
+
+One TB361FU trip on 29 December 2026 with a single Chrome tab, local
+server and disposable account. The route used automated steering and
+button input. It started with the introduction complete and five dives.
+The driver cancelled one preview, saved Tiger reef and Sunburst together,
+swam to the ropes, returned to the ladder and called a new charter in
+133 ms. Tow returned to the platform. Rescue restored beach movement.
+The account still had five dives and the saved look. The Reef scene and
+script were absent from Godot's resource cache at the post-tow check.
+
+| Segment | FPS | p95 | Longest frame |
+| --- | ---: | ---: | ---: |
+| Approach | 46.4 | 33.3 ms | 36.6 ms |
+| Dock alongside in 4.60 s | 48.0 | 36.7 ms | 73.2 ms |
+| Turn and walk to stations | 48.3 | 32.8 ms | 42.5 ms |
+| Window and shaded seating | 54.5 | 24.7 ms | 45.3 ms |
+| Surface swim and ladder | 50.7 | 32.4 ms | 47.0 ms |
+
+Follow up on the locker before underwater entry. Opening had a 392.3 ms
+frame. The first changed preview had a 450.5 ms frame during the screenshot
+window and another at 110.3 ms. Reopening and changing two items in one
+scripted step took a 363.0 ms frame. Saving to visible gear took 298 ms
+including a 221.2 ms frame. Separate preview creation, first draw and
+capture cost in a focused check. The ferry also had one 133.1 ms frame.
+First boarding took 1.637 s with eight gaps above 100 ms, worst 181.4 ms.
+Keep that previously tracked issue separate. No further tablet runs.
+
 ## S2 · Discover the Reef Platform
 
 The Dive Master mentions the platform only in the connected travel

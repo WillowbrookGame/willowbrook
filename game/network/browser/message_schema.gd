@@ -767,6 +767,7 @@ static func valid(message: Variant) -> bool:
 			return m.get("ok") is bool and _whole(m.get("earned"),0,50) and _whole(m.get("stars"),0,9007199254740991.0)
 		"rapids": return _rapids(m)
 		"islandTravel":
+			if m.get("status")=="introduction": return m.get("ok") is bool
 			if m.get("status")=="denied": return true
 			if m.get("status")=="exit": return m.get("terminal") in ["airfield","beach"]
 			var s: Variant = m.get("state")
@@ -780,6 +781,17 @@ static func valid(message: Variant) -> bool:
 			for row in s.riders:
 				if not row is Dictionary or not _whole(row.get("id"),1,2147483647) or not row.get("foot") is Dictionary: return false
 				if not _text(row.get("character"),16) or not _text(row.get("pet"),40): return false
+				if row.has("suit") and not DIVE_LOG.allowed(row.suit): return false
+				if row.has("rest"):
+					var rest: Variant = row.rest
+					if not rest is Dictionary: return false
+					match rest.get("kind"):
+						"sit":
+							if not _whole(rest.get("seat"),0,1): return false
+						"swim":
+							for key in ["x","z","yaw"]:
+								if not _num(rest.get(key),-5000,5000): return false
+						_: return false
 			return s.get("pets") is Dictionary and s.get("aboard") is bool and s.get("ashore") is bool
 		"rally": return _rally(m)
 		"welcome":

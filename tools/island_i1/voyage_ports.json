@@ -10,6 +10,7 @@
     {
       "id":"reef", "name":"Reef Platform", "shape":"platform",
       "center":[-28.89608,266.44363], "radius":8, "dock":[-28.89608,245.44363],
+      "deck":{"locker":[4.8,22.3],"benches":[[-4.25,19.6],[-4.25,22.4]],"ladder":[0,28],"pool":[0,32,3.3,2.3]},
       "berth":[-5.3,8.5], "spawn":[-1,7.5], "transport":["boat"], "fallback":"home"
     }
   ]

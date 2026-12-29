@@ -2,6 +2,7 @@
 // second login, browser ticket, or a client-supplied profile or player ID.
 import {Crossing} from './voyage_cross.mjs';
 import {loadSea} from './helm_world.mjs';
+import {diveStyle} from '../../game/network/browser/dive_styles.mjs';
 
 const allowed=new Set(['strip','ready','board','ride','invite','swap','take','tow','cancel','dock',
   'fly','guideRide','airRide','launch','touchdown','rescue','home','walk','input','stay']);
@@ -9,8 +10,54 @@ const idle=(w,q)=>!q.boat && !w.seat(q);
 const near=(p,x,z)=>p.grounded && !p.vehicleSeat && Math.abs(p.y)<2 && Math.hypot(p.x-x,p.z-z)<=4;
 
 export function islandTravel(stage){
-  return ({accounts,pets,character,admitted,send,fishing,rally})=>{
+  return ({accounts,pets,character,admitted,send,fishing,rally,progress})=>{
     const w=new Crossing(loadSea(stage,true));
+    const deck=w.sea.ports.get('reef')?.deck;
+    const onDeck=q=>deck && q.online && q.port==='reef' && idle(w,q);
+    const closeTo=(q,[x,z],radius)=>Math.hypot(q.foot.x-x,q.foot.z-z)<=radius;
+    function save(profile,patch){
+      const old={...profile};
+      Object.assign(profile,patch);
+      try{accounts.save();return true;}
+      catch{
+        for(const key in patch){
+          if(Object.hasOwn(old,key))profile[key]=old[key];
+          else delete profile[key];
+        }
+        return false;
+      }
+    }
+    function equip(p,q,look){
+      const result=(ok,text)=>send(p.ws,{type:'progress',action:'diveStyle',operation:'equip',ok,text,...progress(p)});
+      if(!onDeck(q)||q.rest||!closeTo(q,deck.locker,2.6))return result(false,'Stand by the platform lockers.');
+      if(!p.profile.diveIntroduction)return result(false,'Talk to the Dive Master in the Dive Shop first.');
+      const style=diveStyle(p.profile);
+      if(!style||typeof look!=='string'||!diveStyle({diveStyle:{...style,look}}))
+        return result(false,'Finish more dives to unlock that look.');
+      if((!p.profile.platformGear || style.look!==look) &&
+        !save(p.profile,{diveStyle:{...style,look},platformGear:true}))
+        return result(false,'Could not save your gear. Try again.');
+      q.suit=look;
+      result(true,'Gear ready.');
+    }
+    // The dry foot stays at the ladder or bench for a safe return.
+    // Surface swimming never enters the reef zone or accrues dive credit.
+    function visit(q,m){
+      if(m.op==='stand'){q.rest=null;return;}
+      if(q.rest){
+        if(q.rest.kind!=='swim'||m.op!=='paddle'||![m.x,m.z,m.yaw].every(Number.isFinite))return;
+        const [x,z,rx,rz]=deck.pool, last=q.rest;
+        if(Math.abs(m.x-x)>rx || Math.abs(m.z-z)>rz || w.tick<=last.tick ||
+          Math.hypot(m.x-last.x,m.z-last.z)>Math.min(2,(w.tick-last.tick)*.09+.12))return;
+        q.rest={kind:'swim',x:m.x,z:m.z,yaw:m.yaw,tick:w.tick,moving:Math.hypot(m.x-last.x,m.z-last.z)>.01};
+      }else if(m.op==='swim'&&closeTo(q,deck.ladder,2.35)){
+        const [x,z,,rz]=deck.pool;
+        q.rest={kind:'swim',x,z:z-rz,yaw:0,tick:w.tick};
+      }else if(m.op==='sit'&&Number.isInteger(m.seat)&&deck.benches[m.seat]&&closeTo(q,deck.benches[m.seat],2.25)){
+        for(const other of active.values())if(other.rest?.seat===m.seat)return;
+        q.rest={kind:'sit',seat:m.seat};
+      }
+    }
     const active=new Map(), keys=new Map();
     // Use the ordinary atomic account save. The safe port is a server-only
     // field. Seats and moving vehicles are deliberately process-local.
@@ -19,11 +66,16 @@ export function islandTravel(stage){
       if(!profile || profile.id!==q.account)return;
       const loc=q.port==='home'?(q.field?'field':'pier'):q.port;
       const prior=profile.islandPort;
-      if(prior===loc || w.tick<(q.retryTick??0))return;
+      if(!onDeck(q))q.suit='';
+      const gear=!!q.suit;
+      if((prior===loc && !!profile.platformGear===gear) || w.tick<(q.retryTick??0))return;
+      const before=profile.platformGear;
       try{
         profile.islandPort=loc;
+        if(!gear)delete profile.platformGear;
         accounts.save();
       }catch{
+        if(before)profile.platformGear=before;
         if(prior===undefined)delete profile.islandPort;
         else profile.islandPort=prior;
         q.retryTick=w.tick+120;
@@ -41,6 +93,7 @@ export function islandTravel(stage){
       const q=active.get(p);
       if(!q)return;
       checkpoint(q);
+      q.rest=null;
       active.delete(p);
       rally.leave(p);
       w.leave(q);
@@ -70,6 +123,7 @@ export function islandTravel(stage){
         q.port=p.profile.islandPort;q.field=false;q.foot=w.spawn(q);
       }
       if(!away)q.field=field;
+      q.suit=onDeck(q)&&p.profile.diveIntroduction&&p.profile.platformGear?diveStyle(p.profile)?.look:'';
       fishing.close(p);
       active.set(p,q);
       p.zone='private';
@@ -84,6 +138,7 @@ export function islandTravel(stage){
       p.zone=here?'snowbell':'private';
       if(here)Object.assign(p,q.foot,{grounded:true,updated:Date.now()});
       const state=w.view(q);
+      if(onDeck(q))state.deck={introduced:!!p.profile.diveIntroduction};
       // Only the current player's companion goes to the walker. The garage
       // and all progress use the normal account activity protocol.
       state.garage={};
@@ -91,17 +146,32 @@ export function islandTravel(stage){
       for(const row of state.riders){
         const rider=byId.get(row.id);
         row.character=rider?.avatar??'male-a';
+        if(rider && onDeck(rider)){
+          if(rider.suit)row.suit=rider.suit;
+          if(rider.rest)row.rest=rider.rest;
+        }
       }
       reply(p,{status:'active',state});
     }
     const byId=new Map();
     function handle(p,m){
+      if(!admitted(p))return;
+      if(m.op==='introduction'){
+        const here=deck && !active.has(p) && p.zone==='dive_shop' && Date.now()-p.updated<2500 &&
+          p.z> -1.66 && p.z<1.5 && near(p,-2.35,-3.29);
+        return reply(p,{status:'introduction',ok:!!here && (!!p.profile.diveIntroduction||save(p.profile,{diveIntroduction:true}))});
+      }
       if(m.op==='open'||m.op==='resume'){
         open(p,m.op==='resume');
         return;
       }
       const q=active.get(p);
       if(!q)return;
+      if(m.op==='wear')return equip(p,q,m.look);
+      if(onDeck(q)){
+        if(m.op==='home')q.rest=null;
+        else if(q.rest||['sit','swim','stand','paddle'].includes(m.op))return visit(q,m);
+      }
       if(m.op==='exit'){
         if(q.port!=='home'||!idle(w,q))return;
         const terminal=q.field?'airfield':'beach';

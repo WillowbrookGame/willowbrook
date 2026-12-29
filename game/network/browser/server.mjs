@@ -330,7 +330,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
   describe:p=>({alias:p.profile.username,character:accounts?character(p.profile):'male-a',...(accounts?wearing(p.profile):{})})
  });
  // This optional adapter is injected only by the isolated island host.
- const travel=accounts && islandTravel ? islandTravel({accounts,pets,character,admitted,send,fishing,rally}) : null;
+ const travel=accounts && islandTravel ? islandTravel({accounts,pets,character,admitted,send,fishing,rally,progress}) : null;
  const paintballRewards=accounts?createPaintballRewards(accounts):null;
  const homeVisits=accounts&&enableHomeVisits===true?createHomeVisits({store:accounts,admitted,send:(p,m)=>send(p.ws,m),furnitureCatalog:(await load('public/furniture-catalog.js')).furnitureCatalog,character,homePetSpecies:p=>p?pets.homePetSpecies(p):[]}):null;
  // Explicit local-only opt-in. An absent or unhealthy worker keeps the arena on its solo route.

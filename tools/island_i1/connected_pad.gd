@@ -51,6 +51,9 @@ func _input(event: InputEvent) -> void:
 		return
 	var v = host.voyage
 	if not v or v.failure or v.exiting or v.state.is_empty(): return
+	if v.locker:
+		menu.handle(v.locker,event,down and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_X],v.close_modal)
+		return
 	if v.in_activity:
 		if v.rally and v.rally.activity and not v.rally.pending:
 			v.rally.activity._input(event)
@@ -63,6 +66,9 @@ func _input(event: InputEvent) -> void:
 		JOY_BUTTON_Y: _first(v,["invite","swap","stay"])
 		JOY_BUTTON_RIGHT_SHOULDER: _first(v,["hints"])
 		JOY_BUTTON_B:
+			if v.deck_mode!="":
+				v.close_modal()
+				return
 			if _first(v,["cancel","exit"]): return
 			for key in RESCUE:
 				if v.buttons.has(key):
@@ -89,7 +95,7 @@ func sample() -> void:
 		device = pad.device
 		show_pad = device>=0
 	if device<0: return
-	if host.desk or host.disconnected or not host.net.admitted or host.town._gamepad_blurred or not v or v.failure or v.in_activity or v.state.is_empty():
+	if host.desk or host.disconnected or not host.net.admitted or host.town._gamepad_blurred or not v or v.locker or v.failure or v.in_activity or v.state.is_empty():
 		if context!="": reset()
 		return
 	if device not in Input.get_connected_joypads() or (pad._web_movement!=null and not pad._web_movement.padConnected(device)):
