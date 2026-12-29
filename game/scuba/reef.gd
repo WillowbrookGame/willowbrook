@@ -123,7 +123,8 @@ var preparing := false
 var deck_character := ""
 var _build_index := 0
 var _steps: Array[Callable] = [_build_sites, _build_diver, _build_sound, _build_camera,
-	_build_wildlife, _build_cargo, _build_rescue, _build_garden, _build_kingdom,
+	_build_wildlife, _build_cargo, _build_rescue, _build_garden,
+	_build_kingdom, _build_kingdom_route, _build_kingdom_crown, _build_hermit,
 	_build_valley, _build_canyon, _build_caverns,
 	_build_city, _build_nursery, _build_deep, _build_sub,
 	_build_storm, _build_theft, _build_boarding, _build_night,
@@ -290,7 +291,16 @@ func _build_garden() -> void:
 
 func _build_kingdom() -> void:
 	kingdom=kingdom_script.new()
-	kingdom.setup(self,_photo_account)
+	kingdom.begin(self)
+
+func _build_kingdom_route() -> void:
+	kingdom.school.build_route()
+
+func _build_kingdom_crown() -> void:
+	kingdom.school.build_crown()
+
+func _build_hermit() -> void:
+	if not kingdom.add_hermit(_photo_account): _build_index-=1
 
 func _build_wildlife() -> void:
 	wildlife=wildlife_script.new()

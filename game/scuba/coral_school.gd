@@ -34,14 +34,26 @@ func setup(reef: Node3D) -> void:
 	var first := _point(data.gates[0])
 	var second := _point(data.gates[1])
 	path.assign([first,Vector3(first.x,first.y,second.z),second,_point(data.home)])
+	var model := load(reef.art.FISH+"YellowTang.glb") as PackedScene
 	for i in 8:
-		var tang: Node3D = reef.art._asset(reef.art.FISH+"YellowTang.glb",start,1.18+.14*sin(i*2),TAU*i/8)
+		var tang: Node3D = reef.art._spawn(model,start,1.18+.14*sin(i*2),TAU*i/8)
 		tang.reparent(self)
 		tang.name = "Sunfin%d" % i
 		fish.append(tang)
+
+func build_route() -> void:
+	# The second arch and circle have the same pearls as the first pair.
 	for i in path.size():
+		if i>=2:
+			var copy := _beacons[i-2].duplicate() as Node3D
+			copy.name = "Pearls%d" % i
+			copy.position = path[i]
+			if i==2: copy.rotation.y = PI/2
+			add_child(copy)
+			_beacons.append(copy)
+			continue
 		var arch := Shape.new()
-		if i in [0,2]:
+		if i==0:
 			for j in 19:
 				var a := j*PI/18
 				var p := Vector3(3.42*cos(a),-2.59+4.32*sin(a),0)
@@ -52,7 +64,6 @@ func setup(reef: Node3D) -> void:
 				arch.oval(Vector3(cos(a)*2.6,-2.56,sin(a)*2.6),Vector3.ONE*.12,Color("#ffdf70"),7)
 		var lights := arch.build(self,"Pearls%d" % i,1.1)
 		lights.position = path[i]
-		if i==2: lights.rotation.y = PI/2
 		_beacons.append(lights)
 	var hoop := Shape.new()
 	for j in 22:
@@ -64,6 +75,8 @@ func setup(reef: Node3D) -> void:
 		var p := Vector3(-23.5-fmod(j*1.79,5.4),-5.6+fmod(j*.67,3.75),48+sin(j*1.78)*2.2)
 		surge.tube([p,p+Vector3.BACK*1.17],.029,Color("#94ffff"),.1)
 	_stream = surge.build(self,"Crosscurrent",.6)
+
+func build_crown() -> void:
 	# A flowering anemone at the centre of the crown.
 	var nest := Shape.new()
 	for i in 48:
@@ -74,7 +87,6 @@ func setup(reef: Node3D) -> void:
 		nest.tube([foot,foot.lerp(tip,.55)+radial*.19,tip],.148,Color("#ef5593") if i%2 else Color("#ff9167"),.54)
 		nest.oval(tip,Vector3.ONE*.138,Color("#fff19e"),7)
 	nest.build(self,"CrownAnemone",.25).position = path.back()+Vector3.DOWN*2.82
-	reset(false)
 
 func reset(done: bool) -> void:
 	housed = done

@@ -18,21 +18,25 @@ var _tell := 0.0
 var _round := -1
 var _retry_delay := 0.0
 
-func setup() -> void:
-	for i in 3:
-		var p: Array = DATA.data.crabs[i]
-		var crab := CRAB.new()
-		add_child(crab)
-		crab.name = NAMES[i]
-		crab.position = Vector3(p[0],p[1],p[2])
-		crab.rotation.y = PI
-		crab.scale = Vector3.ONE*(.99+.108*i)
-		crab.build(i)
-		crabs.append(crab)
-		var item := CRAB.shell(self,i)
-		item.scale = Vector3.ONE*.78
-		item.material_override.emission_enabled = false
-		shells.append(item)
+func add_next() -> bool:
+	var i := crabs.size()
+	var p: Array = DATA.data.crabs[i]
+	var crab := CRAB.new()
+	add_child(crab)
+	crab.name = NAMES[i]
+	crab.position = Vector3(p[0],p[1],p[2])
+	crab.rotation.y = PI
+	crab.scale = Vector3.ONE*(.99+.108*i)
+	crab.build(i,crabs[0] if i>0 else null)
+	crabs.append(crab)
+	# A hidden find shares the shell mesh, never its glowing material.
+	var item := crab.home.duplicate() as MeshInstance3D
+	add_child(item)
+	item.material_override = item.material_override.duplicate()
+	item.scale = Vector3.ONE*.78
+	item.material_override.emission_enabled = false
+	shells.append(item)
+	return crabs.size()==NAMES.size()
 
 func _deal(server_spots: Array) -> void:
 	var choices := server_spots.duplicate()

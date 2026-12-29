@@ -39,6 +39,44 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## S4 · Coral Kingdom on deck
+
+Keep the change. The longest Coral Kingdom frame fell from 191.0 to
+47.8 ms. The six frames together took 196.0 ms. The deck stayed responsive
+through that work, with essentially the same total wait at the ladder.
+
+| Lenovo TB361FU | 9aa761a | Staged |
+| --- | ---: | ---: |
+| Coral Kingdom peak, first preparation | 191.0 ms | 47.8 ms |
+| Coral Kingdom peak, retry | 151.4 ms | 34.2 ms |
+| Time inside Kingdom setup calls, first | 143.5 ms | 83.1 ms |
+| Gear selection to deck readiness | 6.110 s | 6.120 s |
+| Wait after reaching the ladder | 4.872 s | 4.857 s |
+| Retry to ready | 3.217 s | 3.237 s |
+| First preparation FPS / p95 | 18.23 / 137.2 ms | 19.14 / 122.8 ms |
+| Preparation frames over 100 ms | 14 | 12 |
+| Walk to ladder FPS | 15.45 | 15.62 |
+| Reported video memory at gear selection | 200.28 MiB | 206.37 MiB |
+| Reported video memory at readiness | 222.05 MiB | 227.16 MiB |
+
+Build the eight tangs, course and crown in separate steps, then place one
+hermit per frame. Reuse the matching arch, crab and shell meshes. The loose
+shells retain separate materials so they do not glow. Restore progress only
+after all three crabs exist. The original shop still runs the steps together.
+
+One new single-tab run against the archived run on the same Lenovo, using
+Chrome 159, the same Web engine, noon start, platform route and local
+disposable accounts. The retry followed an injected missing resource.
+Both attempts produced all 37 launch sectors, eight fish, four markers,
+three crabs and three shells. Cancellation, refreshed lighting and release
+passed. Desktop tests also covered mid-build cancellation, herding, shell
+delivery, rewards and saved progress. This measures readiness on deck.
+Swimming from the platform is still S5.
+
+Hold before S5. The main controller (196.5 ms), HUD (193.3 ms) and material
+draws (180.2 ms) still interrupt movement. Aim for 30 FPS while moving.
+A single comparison cannot establish a sustained FPS or memory change.
+
 ## S4 follow-up · Shorter deck preparation · hold before S5
 
 One new Lenovo TB361FU run with one Chrome tab, compared with the archived

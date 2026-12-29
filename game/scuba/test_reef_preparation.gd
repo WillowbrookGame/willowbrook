@@ -22,7 +22,7 @@ func run() -> void:
 	broken._pending.push_front("res://game/scuba/missing-test-part.glb")
 	broken.advance(root,"male-a")
 	check(broken.failed and not broken.check_entry() and not broken.view,"Failed request stays closed")
-	for stop in ["_build_rescue","_build_garden","sort materials","ready"]:
+	for stop in ["_build_rescue","_build_garden","_build_kingdom","_build_hermit","sort materials","ready"]:
 		var job:=JOB.new()
 		for i in 30:
 			job.advance(root,"male-a")
@@ -39,7 +39,22 @@ func run() -> void:
 			var view: WeakRef=weakref(job.view)
 			check(not job.reef.can_process() and not job.reef.swim_controls_active(),"Dormant simulation")
 			check(not job.reef._bubbles.playing and not job.reef._presence,"No audio or zone binding")
+			if stop=="_build_hermit":
+				check(job.reef.kingdom.hollow.crabs.size()==1,"Hermit placement did not yield")
 			if stop=="ready":
+				var school=job.reef.kingdom.school
+				var hollow=job.reef.kingdom.hollow
+				check(school.fish.size()==8 and school._beacons.size()==4,"Incomplete school")
+				check(school._beacons[0].mesh==school._beacons[2].mesh,"Arch geometry not reused")
+				check(hollow.crabs.size()==3 and hollow.stands.size()==3,"Missing hermits")
+				for i in hollow.crabs.size():
+					var crab=hollow.crabs[i]
+					var item=hollow.shells[i]
+					check(item.mesh==crab.home.mesh and item.mesh==crab.preview.get_node("Shell").mesh,"Shell mesh")
+					check(crab.home.material_override.emission_enabled and not item.material_override.emission_enabled,"Shell glow")
+					check(item.visible and not crab.home.visible and not crab.preview.visible,"Initial shell state")
+					if i>0:
+						check(crab.eyes!=hollow.crabs[0].eyes and crab.eyes.mesh==hollow.crabs[0].eyes.mesh,"Independent crab animation")
 				var count: int=job.reef.art.stream.stats().active
 				job.reef.art.stream.update(job.reef.spawn_position,true)
 				check(job.check_entry() and count>0 and count==job.reef.art.stream.stats().active,"Near sectors missing")
