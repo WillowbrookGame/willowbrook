@@ -39,6 +39,52 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## S5 diagnosis and S6 preparation
+
+**Defer the swim control optimization.** One Lenovo TB361FU route on
+`1e0f9a7` recorded three full layouts per entry. The first ran in
+`reef.gd` on account binding with a 2 × 2 viewport. The size change
+then supplied 1152 × 648. During the first physics tick, the manta
+nursery changed its remembered mode from -1 to idle and requested another
+layout. No WebGL program links occurred inside the measured handoff.
+
+| Entry | Transition | Bind | Resize | Nursery |
+| --- | ---: | ---: | ---: | ---: |
+| Ladder | 333.1 ms | 56.8 ms | 65.9 ms | 54.5 ms |
+| Step | 353.9 ms | 76.9 ms | 73.7 ms | 78.0 ms |
+| Jump | 305.5 ms | 58.4 ms | 52.3 ms | 53.4 ms |
+
+Aim for one layout at the final size before swim input begins. Initialize
+the nursery's actual control state before that pass. Preserve later
+orientation, viewport, controller and activity changes. Verify the first
+manta ride and multiplayer controls. The two potentially redundant passes
+cost 111–155 ms together. Savings and a transition below 200 ms remain
+untested. Repeat selection reached controls in 4.93 and 4.96 s, including
+3.28 and 3.36 s rebuilding the world. Keep freeing each Reef on climb.
+
+**S6a proposal.** Review the existing entry spikes against the 200 ms
+threshold before implementing shared visibility. Start with one real
+charter and one diver on separate disposable accounts. Test both headings
+on desktop with a switch that can restore the current S1 and S5 behavior.
+
+- In `connected_host.mjs`, `publish` returns early for a diver and filters
+  diving riders off the deck. Preserve both rules. Send a separate,
+  bounded nearby view through the existing session. Use the host's
+  accepted poses and transient IDs. Include only position, depth, heading
+  and motion as needed. Clear stale views on exit, disconnect and timeout.
+  Keep account data, saves and physics out of the visual representation.
+- Reuse `survey.gd` and `bake_shallows.gd` for coordinate conversion.
+  Check the ladder at Reef (-6.8, 22.4) and Town (-28.90, 274.44). A
+  stationary hull there fails the host shore test. Use Town X -58.90 to
+  1.10 along Z 284.44. The midpoint maps to Reef (-13.23, 14.74).
+  Static hull checks passed in both directions at 0.5 m intervals.
+  Verify actual steering, alignment and harmless surfacing there.
+- Prove the hull first. Then show a swimmer from the boat and deck
+  window. Add wake and depth-dependent sound last. Check caves, sunset
+  and stale actors. Compare matched effects-off and effects-on passes
+  with a desktop partner and one Lenovo tab. Separate S5 entry costs
+  from crossing frames. Keep the five-trip integration run for S7.
+
 ## S5 follow-up · Waterline hitches and connected horizon
 
 Keep the gear-up animation and the three entry styles. The connected
@@ -66,14 +112,13 @@ The Lenovo measured 0.4–2.1 ms to start bubbles and 1.0–1.2 ms to enable
 the viewport after the change. The older tablet trace lacks operation
 markers, so the amounts saved per change on the tablet are unknown.
 
-**Still open.** The measured handoff code took 87–98 ms, including
+**Earlier measurements.** The measured handoff code took 87–98 ms, including
 55–58 ms in layout. Another 206–239 ms elapsed before the next Godot
 sample, spanning rendering and the next engine update. Browser frame
 gaps peaked at 233, 200 and 211 ms through the first turn. No shader
 links were captured during the three handoff gaps. Ten followed during
-the first swim, none during repeat swims through the first turn. Profile
-the first full draw and physics update separately before S6. Consider
-preparing the final HUD dimensions earlier. Repeat selection still
+the first swim, none during repeat swims through the first turn. The later
+diagnosis above accounts for two additional layout passes. Repeat selection still
 rebuilds the private world for 3.54 and 3.32 s before descent. The
 number of entry frames over 100 ms was unchanged overall at 17.
 
@@ -120,7 +165,7 @@ and turn include the probe's input delays. Gear to walk was 6.88 s and
 gear to ladder was 7.85 s. Gear to first turn was 13.85 s including the
 intentional cancellation, clock switch and screenshot waits.
 
-**Hold for performance before S6.** The first handoff coincided with a
+**Original S5 performance hold at 985fae9.** The first handoff coincided with a
 989 ms browser frame gap. No shader links were recorded in that long
 interval. Nine links followed during initial swimming, with 368 and 349 ms
 Godot frames. Check viewport resizing, layout, account binding and the
