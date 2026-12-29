@@ -19,6 +19,9 @@ var crossing_time := 0.
 var wash_audio: AudioStreamPlayer
 var waiting_water := 0
 var overhead: CharterView
+var traffic_enabled := true
+var watching_swimmer := false
+var below: SwimmerView
 var exit_op := ""
 var entry_choice := 0
 const ENTRIES := ["Ladder","Step in","Jump"]
@@ -48,6 +51,7 @@ func _read_routes() -> Dictionary:
 
 func _ready() -> void:
 	super._ready()
+	traffic_enabled = not OS.has_feature("web") or JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic') !== '0'",true)
 	look_stick.camera_control = true
 	for stick in [move_stick,look_stick]:
 		layer.add_child(stick)
@@ -93,6 +97,7 @@ func _connect_harbor(_port: int) -> void:
 func _process(dt: float) -> void:
 	_apply_sea_light()
 	super._process(dt)
+	_update_swimmer(dt)
 	if deck_mode in ["descend","climb"]: _cross_step(dt)
 	var mode := ""
 	if _on_key() and not failure and stops[state.port].safe and deck_mode in ["","swim"]:
@@ -278,7 +283,7 @@ func water_reply(status: String) -> void:
 		reef.preparing=false
 		reef._activate()
 		account._send_pose()
-		if not OS.has_feature("web") or JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic') !== '0'",true):
+		if traffic_enabled:
 			_send({"op":"watchCharter","enabled":true})
 		_splash()
 		reef._bubbles.volume_db=-30
@@ -437,6 +442,21 @@ func _receive() -> void:
 		left_terminal = true
 	elif left_terminal and not exiting:
 		exit_terminal()
+
+func _update_swimmer(dt: float) -> void:
+	var watching: bool = traffic_enabled and not state.is_empty() and not failure and (state.aboard or deck_mode=="window")
+	if watching!=watching_swimmer:
+		watching_swimmer=watching
+		_send({"op":"watchSwimmer","enabled":watching})
+	if not watching or not state.has("swimmer"):
+		if below: below.clear()
+		return
+	if not below:
+		below=SwimmerView.new()
+		add_child(below)
+		below.setup()
+	var focus: Vector3=boat.position if state.aboard else stops.reef.root.position+Vector3(.9,0,21)
+	below.follow(state.swimmer,state.tick,dt,camera.global_position,focus,SEA,_sea_weights.x if _sky_light else 0.)
 
 func _send(m: Dictionary) -> void:
 	if not account.admitted or m.op in ["idle","transfer","garage","cast"]: return
@@ -836,3 +856,84 @@ class CharterView extends Node3D:
 		rotation.y=lerp_angle(a.yaw,b.yaw,t)
 		var reef=get_parent()
 		visible=reef.caverns.current<0 and reef.diver.position.distance_squared_to(position)<32.*32.
+
+# A single colored silhouette sits on the opaque water. Normal depth
+# testing lets the deck, window frame and boat occlude it. No Reef scene,
+# extra camera, collision body or per-pixel work across the whole ocean.
+class SwimmerView extends MeshInstance3D:
+	var paint:=StandardMaterial3D.new()
+	var swimmer_id:=0
+	var last_tick:=-1
+	var seen_ms:=0
+	var vertices:=PackedVector3Array()
+	var colors:=PackedColorArray()
+
+	func patch(points: Array, color: Color, side:=1.) -> void:
+		for i in range(1,points.size()-1):
+			for j in [0,i,i+1]:
+				vertices.append(Vector3(side*points[j][0],0,points[j][1]))
+				colors.append(color)
+
+	func setup() -> void:
+		hide()
+		var suit:=Color("073347")
+		var trim:=Color("ffd657")
+		var glass:=Color("77eff0")
+		# Fins, wetsuit, mask and tank. The head points toward local +Z.
+		for side in [-1.,1.]:
+			patch([[.02,-.19],[.19,-.15],[.24,-.7],[.11,-.73]],suit,side)
+			patch([[.1,-.65],[.23,-.62],[.36,-1.07],[.12,-1.12]],trim,side)
+			patch([[.14,-.86],[.27,-.84],[.28,-.89],[.15,-.91]],suit,side)
+			patch([[.13,.32],[.49,.14],[.45,.02],[.12,.15]],suit,side)
+			patch([[.38,.09],[.49,.02],[.65,.34],[.54,.39]],suit,side)
+			patch([[.52,.34],[.64,.3],[.7,.45],[.59,.5]],trim,side)
+		patch([[-.18,-.32],[.18,-.32],[.29,.24],[.18,.4],[-.18,.4],[-.29,.24]],suit)
+		patch([[-.14,.34],[.14,.34],[.23,.45],[.23,.63],[.12,.76],[-.12,.76],[-.23,.63],[-.23,.45]],suit)
+		patch([[-.21,.58],[.21,.58],[.17,.69],[-.17,.69]],glass)
+		patch([[-.12,-.22],[.12,-.22],[.12,.22],[.07,.29],[-.07,.29],[-.12,.22]],trim)
+		for z in [-.14,.12]:
+			patch([[-.13,z],[.13,z],[.13,z+.053],[-.13,z+.053]],suit)
+		var arrays:=[]
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX]=vertices
+		arrays[Mesh.ARRAY_COLOR]=colors
+		var shape:=ArrayMesh.new()
+		shape.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		mesh=shape
+		vertices.clear()
+		colors.clear()
+		paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.vertex_color_use_as_albedo=true
+		paint.cull_mode=BaseMaterial3D.CULL_DISABLED
+		paint.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		material_override=paint
+		cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	func clear() -> void:
+		hide()
+		swimmer_id=0
+
+	func follow(row: Dictionary,tick: int,dt: float,eye: Vector3,focus: Vector3,water: float,moon: float) -> void:
+		var now:=Time.get_ticks_msec()
+		if tick!=last_tick:
+			seen_ms=now
+			last_tick=tick
+		if now-seen_ms>600:
+			clear()
+			return
+		var goal:=Vector3(row.x,water+.018,row.z)
+		var blend:=1.-exp(-dt*18.)
+		if swimmer_id!=int(row.id) or position.distance_squared_to(goal)>9.:
+			blend=1.
+		swimmer_id=int(row.id)
+		position=position.lerp(goal,blend)
+		rotation.y=lerp_angle(rotation.y,row.yaw,blend)
+		var ray:=eye-position
+		var clarity:=smoothstep(.06,.51,absf(ray.y)/maxf(.01,ray.length()))
+		var fade: float=(1.-smoothstep(1.5,8.,row.depth))*(1.-smoothstep(10.,24.,position.distance_to(focus)))
+		var strength:=clarity*fade*(.93-.34*moon)
+		visible=strength>.015
+		if not visible: return
+		paint.albedo_color=Color(.82,.97,1.,strength)
+		var kick:=sin(now*.009)*.045 if row.moving else 0.
+		scale=Vector3(1.,1.,1.+kick)

@@ -244,6 +244,25 @@ try{
     assert.equal(JSON.parse(readFileSync(accountFile)).profiles.test_rider.diveStyle.dives,5);
     const returned=(await a.travel('idle',{},v=>v.riders.length===2)).state;
     assert.notEqual(returned.riders[0].foot.x,returned.riders[1].foot.x);
+    // Switch the same player from the window to a deck rider and back.
+    await walk(b,.9,21);
+    await ack(a,'descend','wet');
+    await a.move('reef',-7,22);
+    const onlyObserver=v=>v.riders.length===1 && v.riders[0].id===v.player;
+    assert(!(await b.travel('idle',{},onlyObserver)).state.swimmer);
+    const watch=enabled=>b.travel('watchSwimmer',{enabled},v=>onlyObserver(v) && !!v.swimmer===enabled);
+    const below=(await watch(true)).state.swimmer;
+    assert.equal(below.id,returned.player);
+    assert.equal(below.depth,.75);
+    await watch(false);
+    await a.move('reef',-7,22);
+    await watch(true);
+    await ack(a,'surface','dry');
+    const back=(await b.travel('idle',{},v=>v.riders.length===2)).state;
+    assert(!back.swimmer && back.riders.some(r=>r.id===below.id));
+    await b.travel('watchSwimmer',{enabled:false});
+    console.log('PASS observation window opt-in, off, re-enable and atomic climb to deck');
+
     await ack(a,'descend','wet');
     await a.move('reef',12,5);
     await ack(a,'surface','tooFar');

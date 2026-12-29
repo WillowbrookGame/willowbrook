@@ -1,6 +1,6 @@
 // Pure chart and visibility checks. No sessions or account data.
 import assert from 'node:assert/strict';
-import {nearestCharter} from './connected_host.mjs';
+import {nearestCharter,nearestSwimmer} from './connected_host.mjs';
 import {loadSea} from './helm_world.mjs';
 
 const sea=loadSea(process.argv[2],true);
@@ -34,3 +34,32 @@ west.rider.online=false;
 east.captain.online=false;
 assert.equal(one(diver),null);
 console.log('PASS two headings, chart, nearest boat, depth, range, zone, passenger, disconnect and field allowlist');
+
+// Keep the surface representation independent of the rider roster and
+// snapshot only a fresh, admitted dive. Test with the real charter chart.
+const now=5000;
+const observer={x:cx,z:cz+18};
+const swimmer={...diver,updated:now,yaw:Math.PI/2+sea.chart.reef[2]*Math.PI/180,moving:true};
+const trip={id:6,online:true,diving:true};
+const view=(pose={},session={},at=observer)=>nearestSwimmer(sea,[[{...swimmer,...pose},{...trip,...session}]],at,now);
+const visible=view();
+assert.deepEqual(Object.keys(visible).sort(),['depth','id','moving','x','yaw','z']);
+assert.equal(visible.id,trip.id);
+assert.equal(visible.depth,5);
+assert(Math.hypot(visible.x-cx,visible.z-cz-18)<.01);
+assert(Math.abs(visible.yaw-Math.PI/2)<.001);
+assert.equal(view({zone:'private'}),null);
+assert.equal(view({updated:now-651}),null);
+assert.equal(view({},{online:false}),null);
+assert.equal(view({},{diving:false}),null);
+assert.equal(view({}, {}, {x:cx+30,z:cz+18}),null);
+assert.equal(view({y:-8}),null);
+assert.equal(view({y:-.35}).depth,.35);
+assert.equal(nearestSwimmer(sea,[[{...swimmer,x:swimmer.x+3},{...trip,id:8}],[swimmer,trip]],observer,now).id,trip.id);
+const [ox,oz,degrees]=sea.chart.reef;
+const angle=degrees*Math.PI/180;
+const town=(x,z)=>({x:ox+Math.cos(angle)*x-Math.sin(angle)*z,z:oz+Math.sin(angle)*x+Math.cos(angle)*z});
+const cavern=town(-31,-120);
+assert.equal(view({x:-31,z:-120,y:-11.5},{},cavern),null);
+assert.equal(view({x:-31,z:-120,y:-2},{},cavern).id,trip.id);
+console.log('PASS swimmer placement, heading, selection, range, stale pose, deck, depth, cavern, disconnect and fields');

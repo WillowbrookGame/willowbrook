@@ -793,6 +793,10 @@ static func valid(message: Variant) -> bool:
 			if m.get("status")!="active" or not s is Dictionary or not s.get("air") is Dictionary: return false
 			if not _whole(s.get("tick"),0,9007199254740991.0) or not _text(s.get("port"),32): return false
 			if not s.get("ships") is Array or not s.get("riders") is Array or s.ships.size()>64 or s.riders.size()>64: return false
+			if s.has("swimmer"):
+				var diver: Variant=s.swimmer
+				if not diver is Dictionary or not _whole(diver.get("id"),1,2147483647) or not diver.get("moving") is bool: return false
+				if not _num(diver.get("x"),-5000,5000) or not _num(diver.get("z"),-5000,5000) or not _num(diver.get("yaw"),-11,11) or not _num(diver.get("depth"),0,8): return false
 			for vehicle in [s.get("boat"),s.air.get("plane")]+s.ships:
 				if not vehicle is Dictionary: return false
 				for key in ["x","z","speed","yaw"]:

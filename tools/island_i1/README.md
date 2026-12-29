@@ -105,10 +105,57 @@ with a 95.4 ms WebGL program query. The tablet still recorded a 351.6 ms
 entry and 154.3 ms initial swim before the captain joined, with visibility
 off. Keep the S5 follow-up open. No release decision from this run.
 
-**Next, S6b.** Show one swimmer from the charter and platform window.
-Check depth, caves, sunset, disconnect, simultaneous positions and
-duplicate cleanup. Leave wake and engine sound for S6c, then measure
-sailing and swimming separately. Keep the five returns for S7.
+## S6b · One swimmer seen from the surface
+
+A charter occupant or an observer using the platform window can see a
+single diver. The observer subscribes through the existing travel session.
+The server sends the nearest fresh, shallow, connected diver within 26 m
+in the same snapshot as the rider roster. On climb the roster replaces
+the silhouette. A stale pose expires after 650 ms and a stalled observer
+hides the mesh after 600 ms. The switch `&reef-traffic=0` disables both
+S6 views in the connected preview.
+
+The temporary swimmer uses the same mask, tank and fins for everyone.
+Only the transient ID, location, heading, motion and depth cross between
+views. The flat mesh follows the actual position and fades with distance,
+depth, viewing angle and moonlight. The water is opaque. Deck and hull
+geometry cover the swimmer. It fades out by 8 m, above the highest
+Crystal Caverns ceiling at 11.5 m depth. Revisit that rule if shallow
+caves are added. A future polish pass could match earned gear colors.
+
+**Measured from bc57b7e plus S6b.** One desktop route and one Lenovo
+TB361FU Chrome route with no other tabs. A second disposable account
+sent scripted poses at sunset. The tablet observed the window, climb,
+re-entry, boarding, two-way passes, stationary charter, disconnect and
+tow. No observer loaded the full Reef. The depth cutoff was exercised
+with a synthetic deep pose. Host checks cover the cavern and the atomic
+handoff between swimmer and rider. No duplicate or lingering swimmer
+was seen. The stopped boat had no lingering wake.
+
+| Lenovo segment | FPS | p95 | Worst | Peak video MiB | Added swimmer JSON |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hidden, both directions | 43.61 | 38.5 ms | 47.5 ms | 218.61 | 0 B |
+| Enabled, both directions | 42.83 | 38.2 ms | 70.8 ms | 218.61 | 12,400 B |
+| Visible frames within those passes | 43.36 | 38.0 ms | 45.3 ms | 218.61 | — |
+| Shallow window sample | 51.99 | 26.3 ms | 47.7 ms | 202.58 | — |
+
+Near the diver the median rose by one draw in each direction. The
+70.8 ms frame was during the turn before the swimmer appeared. Both
+eastbound passes included a screenshot. The westbound peaks without
+capture were 47.5 ms hidden and 41.9 ms enabled. The fixed swimmer
+aligned within 1 cm. On the moving approach to the window the estimated
+delay from pose send to sampled display was 117–182 ms. The view cleared
+about 120 ms after the disconnect request. This was a scripted partner,
+with no second rendered screen. One short run cannot establish long-term
+memory behavior or the combined cost of two rendered clients.
+
+Track the 149.3 and 145.2 ms launch frames separately. Both occurred
+with visibility off. The first included WebGL shader checks. The second
+is unattributed. S5 entry remains open. Keep the five-trip run for S7.
+
+**Next, S6c.** Add a short wake and depth-dependent engine sound to the
+diver's view. Compare sailing and swimming separately and check idle,
+disconnection and range cleanup before expanding to more boats.
 
 ## S5 follow-up · Waterline hitches and connected horizon
 

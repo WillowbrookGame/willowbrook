@@ -31,10 +31,32 @@ export function nearestCharter(sea,boats,p){
   return best;
 }
 
+// Reverse of the overhead view. Use the same chart origin, not the
+// middle of the Reef. The highest cavern ceiling is -11.5 m (RIBS);
+// stop well above it, even when a boat is directly over a chamber.
+export function nearestSwimmer(sea,active,origin,now){
+  const [ox,oz,deg]=sea.chart.reef;
+  const angle=deg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  let best=null,range=26;
+  for(const [p,q] of active){
+    if(!q.online || !q.diving || p.zone!=='reef' || now-p.updated>650 || p.y<=-8)continue;
+    const x=ox+c*p.x-s*p.z,z=oz+s*p.x+c*p.z;
+    const gap=Math.hypot(x-origin.x,z-origin.z);
+    if(gap>=range)continue;
+    range=gap;
+    best={id:q.id,x:Math.round(x*100)/100,z:Math.round(z*100)/100,
+      depth:Math.round(Math.max(0,-p.y)*100)/100,yaw:Math.round((p.yaw-angle)*1000)/1000,
+      moving:p.moving};
+  }
+  return best;
+}
+
 export function islandTravel(stage){
   return ({accounts,pets,character,admitted,send,fishing,rally,progress,logDive})=>{
     const w=new Crossing(loadSea(stage,true));
-    const deck=w.sea.ports.get('reef')?.deck;
+    const platform=w.sea.ports.get('reef');
+    const deck=platform?.deck;
+    const pane=deck && {x:platform.dock[0]+.9,z:platform.dock[1]+21};
     const onDeck=q=>deck && q.online && q.port==='reef' && idle(w,q);
     const closeTo=(q,[x,z],radius)=>Math.hypot(q.foot.x-x,q.foot.z-z)<=radius;
     function save(profile,patch){
@@ -127,6 +149,7 @@ export function islandTravel(stage){
       logDive(p);
       q.diving=false;
       q.watch=null;
+      q.watchSwimmer=false;
       q.foot={...q.foot,x:q.id%2 ? .64 : -.64,z:27,yaw:Math.PI};
       reply(p,{status:'dry'});
       return true;
@@ -137,6 +160,7 @@ export function islandTravel(stage){
       if(q.diving)logDive(p);
       q.diving=false;
       q.watch=null;
+      q.watchSwimmer=false;
       checkpoint(q);
       q.rest=null;
       active.delete(p);
@@ -196,6 +220,16 @@ export function islandTravel(stage){
       p.zone=here?'snowbell':'private';
       if(here)Object.assign(p,q.foot,{grounded:true,updated:Date.now()});
       const state=w.view(q);
+      // Share a single snapshot with the deck roster. A climb cannot
+      // leave an underwater copy behind in a separate message stream.
+      if(q.watchSwimmer){
+        const window=onDeck(q) && !q.rest && closeTo(q,[.9,21],3.4);
+        const origin=q.boat?state.boat:window?pane:null;
+        if(origin){
+          const swimmer=nearestSwimmer(w.sea,active,origin,Date.now());
+          if(swimmer)state.swimmer=swimmer;
+        }
+      }
       if(onDeck(q))state.deck={introduced:!!p.profile.diveIntroduction};
       // Only the current player's companion goes to the walker. The garage
       // and all progress use the normal account activity protocol.
@@ -236,12 +270,17 @@ export function islandTravel(stage){
         if(m.op==='descend')reply(p,{status:'wet'});
         return;
       }
+      if(m.op==='watchSwimmer'){
+        q.watchSwimmer=m.enabled===true;
+        return;
+      }
       if(m.op==='surface'||m.op==='recoverDiver')return reply(p,{status:'dry'});
       if(m.op==='descend'){
         if(!onDeck(q)||q.rest||!q.suit||!p.profile.platformGear||!p.profile.diveIntroduction||
            q.suit!==diveStyle(p.profile)?.look||!closeTo(q,deck.ladder,2.45))
           return reply(p,{status:'blocked'});
         q.ladderHelp=null;
+        q.watchSwimmer=false;
         q.diving=true;
         return reply(p,{status:'wet'});
       }
