@@ -7,6 +7,9 @@ client, the matching local host and `?island-travel=1`. The standard game
 keeps the current activity routes. Travel recovery and progress belong
 to the server. Use disposable accounts for the preview.
 
+See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
+coverage, exit risks and instructions for generating the offline chart.
+
 ## I10 status and remaining work
 
 The five mixed Lenovo trips at `257325f` preceded the polish and controller
