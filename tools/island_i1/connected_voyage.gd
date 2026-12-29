@@ -1,8 +1,15 @@
 extends "res://voyage_islands.gd"
 ## The signed-in Web session owns transport, recovery and progress.
 var latest := {}
+var staging := false
 var left_terminal := false
 var exiting := false
+
+func _mainland() -> void:
+	if not staging: super._mainland()
+
+func build_mainland() -> void:
+	super._mainland()
 
 func _connect_harbor(_port: int) -> void:
 	pass
@@ -35,12 +42,14 @@ func exit_terminal() -> void:
 	_send({"op":"exit"})
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if staging: return
 	if event.is_pressed() and event.keycode==KEY_ESCAPE:
 		if not in_activity: exit_terminal()
 		return
 	super._unhandled_key_input(event)
 
 func _action(key: String) -> void:
+	if staging: return
 	if key=="exit": exit_terminal()
 	elif key not in ["cast","transfer"] and not exiting: super._action(key)
 

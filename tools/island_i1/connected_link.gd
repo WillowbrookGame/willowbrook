@@ -17,6 +17,18 @@ var returning := ""
 var building_coast := false
 var building_field := false
 var disconnected := false
+const Desk := preload("res://connected_desk.gd")
+const FLIGHT_SCRIPTS := ["helm","voyage","voyage_crew","voyage_cross","voyage_islands","connected_voyage"]
+var desk: Desk
+var snapshot := {}
+var choice := ""
+var invitation := 0
+var prep := 0
+var boarding := 0
+var resources := []
+var view: SubViewport
+var normal_mask := 0
+const LAST_STEP := 7
 
 func setup(host) -> void:
 	town = host
@@ -45,16 +57,16 @@ func receive(packet: Dictionary) -> void:
 		"denied":
 			if active: cancel()
 		"exit":
-			if active: returning = packet.terminal
+			if desk or not voyage: cancel()
+			elif active: returning = packet.terminal
 		"active":
+			snapshot = packet.state
 			if not active: _mount()
-			if voyage: voyage.latest = packet.state
+			if voyage: voyage.latest = snapshot
+			if desk: _refresh_desk()
 
 func _mount() -> void:
-	var scene = load("res://connected_voyage.gd")
-	if not scene:
-		net._send_packet({"type":"islandTravel","op":"exit"})
-		return
+	active = true
 	mode = town.process_mode
 	last_mouse = Input.mouse_mode
 	town._reset_input_context()
@@ -63,8 +75,18 @@ func _mount() -> void:
 			hidden_layers.append(layer)
 			layer.hide()
 	town.process_mode = PROCESS_MODE_DISABLED
-	town.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if town.town_progress: town.town_progress._sync_marker()
+	if town._at_field() and snapshot.port=="home" and snapshot.field and not snapshot.air.pilot and not snapshot.air.rider:
+		desk = Desk.new()
+		desk.picked.connect(_pick)
+		add_child(desk)
+		return
+	town.hide()
+	_viewport()
+	_attach(load("res://connected_voyage.gd"))
+
+func _viewport() -> void:
 	overlay = CanvasLayer.new()
 	overlay.layer = 38
 	add_child(overlay)
@@ -81,17 +103,100 @@ func _mount() -> void:
 	screen.size_flags_horizontal = Control.SIZE_FILL
 	screen.size_flags_vertical = Control.SIZE_FILL
 	fit.add_child(screen)
-	var view := SubViewport.new()
+	view = SubViewport.new()
 	view.own_world_3d = true
 	view.size_2d_override = Vector2i(1280,720)
 	view.size_2d_override_stretch = true
 	screen.add_child(view)
+	if desk:
+		overlay.hide()
+		view.gui_disable_input = true
+		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func _attach(scene) -> void:
+	if not scene:
+		net._send_packet({"type":"islandTravel","op":"exit"})
+		return
 	voyage = scene.new()
+	voyage.staging = desk!=null
 	voyage.set_meta("connected",true)
 	voyage.account = net
-	active = true
-	if town.town_progress: town.town_progress._sync_marker()
+	voyage.latest = snapshot
 	view.add_child(voyage)
+
+func _refresh_desk() -> void:
+	desk.refresh(snapshot.air,choice!="",minf(1.,float(prep)/(FLIGHT_SCRIPTS.size()+LAST_STEP)),boarding!=0)
+
+func _pick(key: String) -> void:
+	if not desk or desk.leaving or boarding: return
+	if key=="exit":
+		desk.leaving = net._send_packet({"type":"islandTravel","op":"exit"})
+	elif choice=="" and desk.choices[key].visible:
+		choice = key
+		invitation = snapshot.air.flight
+	_refresh_desk()
+
+func _prepare_plane() -> void:
+	if desk.leaving or choice=="": return
+	if snapshot.air.pilot or snapshot.air.rider:
+		desk.queue_free()
+		desk = null
+		town.hide()
+		voyage.staging = false
+		view.gui_disable_input = false
+		overlay.show()
+		view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+		_reset_prep()
+		return
+	if boarding:
+		# A competing pilot may have acquired the seat between snapshots.
+		if Time.get_ticks_msec()>boarding:
+			boarding = 0
+			_pick("exit")
+		return
+	if (choice=="airRide" and (not snapshot.air.invite or snapshot.air.flight!=invitation)) or (choice!="airRide" and snapshot.air.busy):
+		_pick("exit")
+		return
+	# Paint the choice first. Keep each script reference until the derived
+	# class has loaded, so loading its parent cannot undo an earlier slice.
+	if prep==0:
+		_viewport()
+	elif prep<=FLIGHT_SCRIPTS.size():
+		var script = load("res://"+FLIGHT_SCRIPTS[prep-1]+".gd")
+		if not script or not script.can_instantiate():
+			_pick("exit")
+			return
+		resources.append(script)
+	else:
+		match prep-FLIGHT_SCRIPTS.size():
+			# Start with sky only, then draw distant terrain and runway
+			# separately. Keep the departure desk visible over these draws.
+			1:
+				_attach(resources.back())
+				normal_mask = voyage.camera.cull_mask
+				voyage.camera.cull_mask = 0
+				voyage.ground.hide()
+			2:
+				view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			3: voyage.build_mainland()
+			4: voyage.camera.cull_mask = normal_mask
+			5: voyage.ground.show()
+			6: pass # Let the last draw finish before reserving the plane.
+			_:
+				# The same runway raycasts and server-side reservation rules
+				# apply to a manual pilot, guided ride and passenger.
+				if voyage.strip!="home": return
+				voyage._send({"op":"strip","port":"home"})
+				voyage._send({"op":choice})
+				boarding = Time.get_ticks_msec()+3000
+	prep += 1
+	_refresh_desk()
+
+func _reset_prep() -> void:
+	choice = ""
+	boarding = 0
+	prep = 0
+	resources.clear()
 
 func rally_packet(message: Dictionary) -> void:
 	if voyage and voyage.in_activity: voyage.rally.rally_packet(message)
@@ -102,6 +207,9 @@ func _process(_dt: float) -> void:
 	if not net.admitted:
 		if active and not disconnected:
 			disconnected = true
+			if desk or not voyage:
+				cancel()
+				return
 			voyage.process_mode = PROCESS_MODE_DISABLED
 			voyage.touched.clear()
 			voyage.failure = "Reconnecting..."
@@ -112,7 +220,7 @@ func _process(_dt: float) -> void:
 		net.island_resume = false
 		disconnected = false
 		waiting = 0
-		if active: voyage.process_mode = PROCESS_MODE_INHERIT
+		if voyage: voyage.process_mode = PROCESS_MODE_INHERIT
 		open(true)
 		return
 	if not active:
@@ -122,6 +230,7 @@ func _process(_dt: float) -> void:
 			pilot.position = AIR
 			pilot.scale = Vector3.ONE*2.5
 			pilot.rotation.y = PI
+			load("res://game/avatars/catalog.gd").animator(pilot).play("idle")
 			var sign_ := Label3D.new()
 			sign_.text = "Sky Pilot"
 			sign_.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -130,6 +239,10 @@ func _process(_dt: float) -> void:
 			sign_.visibility_range_end = 30
 			pilot.add_child(sign_)
 		return
+	if desk:
+		_prepare_plane()
+		return
+	if not voyage: return
 	var s: Dictionary = voyage.state
 	if s.is_empty(): return
 	# Time-slice the opposite terminal while heading home. No cross-map
@@ -215,7 +328,13 @@ func cancel() -> void:
 	disconnected = false
 	active = false
 	voyage = null
-	overlay.queue_free()
+	if desk: desk.queue_free()
+	desk = null
+	snapshot = {}
+	_reset_prep()
+	if overlay: overlay.queue_free()
+	overlay = null
+	view = null
 	town.process_mode = mode
 	town.show()
 	for layer in hidden_layers:

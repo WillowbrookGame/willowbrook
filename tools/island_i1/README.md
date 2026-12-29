@@ -408,3 +408,29 @@ After the route checks, revisit the wake and Snowbell paths. Replace the
 22 separate wake marks with a low-cost continuous trail if the boat budget
 holds. Move benches and trees clear of the route, including corners and
 the space beside the player for a companion. Preserve park landmarks.
+
+
+### I9 Sky Pilot follow-up
+
+The home Airfield now displays a small departure panel as soon as the
+signed-in server confirms access. Choosing a ride starts preparation.
+Walk away cancels before the seat request. The hidden viewport draws
+sky, distant terrain and the runway on separate frames. Only request a
+seat after the home strip has passed its existing floor checks. Server
+license, invitation, passenger, takeoff and rescue rules stay in effect.
+The pier and reconnect paths still use the travel world directly.
+
+One TB361FU Chrome tab measured 112 ms to first choices and 68 ms on
+reopening, previously 1,415 and 312 ms on f13dc73. The first flight took
+1,219 ms from observed selection to Take off. The progress bar measures
+completed preparation steps, not elapsed time. Five preparation frames
+exceeded 100 ms, up to 131.7 ms, while loading scripts and attaching the
+scene. Takeoff through initial steering averaged 58.5 FPS with 27.3 ms
+p95 and 34.6 ms worst. A canceled second preparation returned to the
+Airfield. No frame over 200 ms in this short Lenovo check.
+
+The Snowbell festival script now loads at village build step 3. The
+desktop guided arrival reached the plaza but included a 161.9 ms frame
+on approach. Check this on the Lenovo before signing off I10. Keep the
+earlier charter departure and repeat memory checks open. The short
+tablet run covered the Airfield only.

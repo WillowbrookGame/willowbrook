@@ -1,7 +1,6 @@
 extends "res://voyage_crew.gd"
 ## I6 shares one camera rig, port session and Snowbell village across both routes.
 const Aerial := preload("res://voyage_bay_art.gd")
-const CrossTrial := preload("res://voyage_cross_trial.gd")
 const FIELD := Aerial.FIELD
 const AIR := "res://game/airfield/"
 const DESK := Vector3(8,0,6)
@@ -15,7 +14,7 @@ var report_at := -100
 var strip := ""
 var hints := true
 var aboard_air := false
-var airborne_test: CrossTrial
+var airborne_test
 
 func _mainland() -> void:
 	Aerial.new().mainland(self)
@@ -57,7 +56,7 @@ func _ready() -> void:
 	if OS.has_feature("web") and not account:
 		var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
 		if "airfirst" in args or "seafirst" in args or "parktrip" in args:
-			airborne_test = CrossTrial.new()
+			airborne_test = load("res://voyage_cross_trial.gd").new()
 			airborne_test.setup(self,args)
 			trial = airborne_test
 
@@ -143,7 +142,7 @@ func _note(what: String) -> void:
 		rally.player.position = Vector3(state.spawn,.08,5)
 		rally.player.velocity = Vector3.ZERO
 		# Face the checkered arch on arrival, clear of the pilot label.
-		var toward: Vector3 = Festival.Art.GATE-rally.player.position
+		var toward: Vector3 = rally.Art.GATE-rally.player.position
 		rally.look = atan2(toward.x,toward.z)
 		rally.player.rotation.y = rally.look+PI
 		rally.walk_view()

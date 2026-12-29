@@ -1,6 +1,5 @@
 extends "res://voyage.gd"
 ## Browser-only shared charter fixture. Use voyage_web.py --fleet.
-const CrewTrial := preload("res://voyage_crew_trial.gd")
 const Avatars := preload("res://game/avatars/catalog.gd")
 const Pets := preload("res://game/pets/catalog.gd")
 var account: Node
@@ -11,7 +10,7 @@ var resume_at := 0
 var sent_at := -1000
 var figures := {}
 var ships := {}
-var crew_test: CrewTrial
+var crew_test
 var last_craft := 0
 var last_helm := false
 
@@ -40,7 +39,7 @@ func _ready() -> void:
 	ticket = str(JavaScriptBridge.eval("(()=>{try{return sessionStorage.getItem('"+tab_key+"')||''}catch{return ''}})()",true))
 	var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
 	if "lead" in args or "mate" in args:
-		crew_test = CrewTrial.new()
+		crew_test = load("res://voyage_crew_trial.gd").new()
 		crew_test.setup(self,args)
 		trial = crew_test
 
@@ -107,7 +106,7 @@ func _controls() -> void:
 		_send({"op":"ready","port":safe})
 		sent_at = state.tick
 	elif walking and state.ashore and not in_activity and state.tick-sent_at>=5:
-		var p := rally.player.position
+		var p: Vector3 = rally.player.position
 		_send({"op":"walk","x":p.x,"y":p.y,"z":p.z,"yaw":rally.player.rotation.y})
 		sent_at = state.tick
 	if crew_test:

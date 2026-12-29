@@ -1,6 +1,5 @@
 extends "res://voyage_cross.gd"
 ## Optional I7 fixture. The same north-facing landing works for each small key.
-const Circuit := preload("res://voyage_circuit.gd")
 var stops := {}
 var local_pos := Vector3.ZERO
 var heading := 0.
@@ -44,7 +43,7 @@ func _ready() -> void:
 		var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
 		if "circuit" in args or "keytrip" in args or "guest" in args:
 			crew_test = null  # The guest tab also uses the shared trace role.
-			airborne_test = Circuit.new()
+			airborne_test = load("res://voyage_circuit.gd").new()
 			airborne_test.setup(self,args)
 			trial = airborne_test
 

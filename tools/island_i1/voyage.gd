@@ -1,11 +1,9 @@
 extends "res://helm.gd"
 ## Optional sea entry. No login, old scene changes, or local profiles.
 const Village := preload("res://voyage_village.gd")
-const Festival := preload("res://voyage_festival.gd")
-const Trial := preload("res://voyage_trial.gd")
 var town: Village
-var rally: Festival
-var trial: Trial
+var rally
+var trial
 var proxy: Node3D
 var flakes: Node3D
 var ws := WebSocketPeer.new()
@@ -41,7 +39,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		args = PackedStringArray(str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&"))
 	if not has_meta("connected") and "trial" in args:
-		trial = Trial.new()
+		trial = load("res://voyage_trial.gd").new()
 		trial.setup(self,args)
 	fault = not has_meta("connected") and "fault" in args
 
@@ -112,7 +110,7 @@ func _step_build() -> void:
 			if flakes.get_child_count()<3: return
 		3:
 			_note("festival_begin")
-			rally = Festival.new()
+			rally = load("res://voyage_festival.gd").new()
 			_note("festival_constructed")
 			details.add_child(rally)
 			_note("festival_attached")
@@ -243,11 +241,11 @@ func _return_to_plaza() -> void:
 	_note("plaza")
 
 func prompt() -> String:
-	var p := rally.player.position
+	var p: Vector3 = rally.player.position
 	if p.distance_to(Village.PIER)<4.3: return "Board charter"
 	for key in ["Race karts","Practice","Garage","Trophy hall"]:
-		var spot: Vector3 = {"Race karts":Festival.Art.GATE,"Practice":Festival.Art.SCHOOL,
-			"Garage":Festival.Art.SHOP,"Trophy hall":Festival.Art.CUPS}[key]
+		var spot: Vector3 = {"Race karts":rally.Art.GATE,"Practice":rally.Art.SCHOOL,
+			"Garage":rally.Art.SHOP,"Trophy hall":rally.Art.CUPS}[key]
 		if p.distance_to(spot)<4.1: return key
 	return ""
 
@@ -315,10 +313,10 @@ func _panel() -> void:
 	buttons.clear()
 	if in_activity: return
 	_card(Rect2(22,22,314,80),INK)
-	var p := rally.player.position
+	var p: Vector3 = rally.player.position
 	var area := "MOONRISE PARK" if p.z>52 else ("MARINA" if p.z< -95 else "VILLAGE")
 	_text(42,51,"SNOWBELL   /   "+area,15,MINT)
-	_text(42,83,"Rally %d m    Pier %d m" % [p.distance_to(Festival.Art.GATE),p.distance_to(Village.PIER)],19)
+	_text(42,83,"Rally %d m    Pier %d m" % [p.distance_to(rally.Art.GATE),p.distance_to(Village.PIER)],19)
 	_button("port","A   Left",24,606,133,86)
 	_button("starboard","D   Right",168,606,133,86)
 	_button("ahead","W   Walk",1102,509,154,86,MINT)
