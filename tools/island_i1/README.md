@@ -91,7 +91,7 @@ Night sailing averaged 39.96 FPS with a 41.1 ms p95 and a 128.5 ms turn
 frame. The final approach peaked at 43.7 ms, docking at 56.5 ms and deck
 walking at 40.1 ms. The full Reef stays separate.
 
-### Hold before D3 · First charter draw
+### D2 · Original first charter draw
 
 Two Godot frames exceeded the 200 ms review threshold during first
 boarding at night. Chrome recorded two 222.2 ms gaps. The extra off run
@@ -110,9 +110,49 @@ These are whole frames at preparation counters 8, 11, 12 and 14.
 Draw counts match across all three captures. Both 200 ms frames occur
 after resource count stabilizes. The clock was steady at night. The
 data do not separate shader compilation, GPU work and cache order.
-Keep the lighting and investigate the first water, boat and coast draws
-before expanding to D3. Compare the same boarding route in reverse order
-and check the charter sky and reflection settings with a WebGL trace.
+
+### Before D3 · First boarding trace, 29 December 2026
+
+At `af7fefe`, a temporary instrumented export ran twice on the TB361FU.
+One visible Chrome tab, disposable local profiles, same pack and route
+through the ferry to a 1152 × 648 charter view. Clock off first, then
+steady 22:00 with blue moonlight and warm windows. No phase jumps or
+screenshots during boarding. Existing browser and driver caches stayed
+in place. Both runs reached a safe boat with helm controls available.
+
+| First boarding, ms | Off | Night |
+| --- | ---: | ---: |
+| Selection to controls | 1390.9 | 1431.1 |
+| Attach frame | 180.4 | 203.8 |
+| First sky frame | 68.0 | 28.6 |
+| Water | 28.5 | 31.0 |
+| Boat layers, 123 draws | 74.5 | 79.5 |
+| Detailed beach, 304 draws | 75.4 | 76.5 |
+| Largest Chrome animation gap | 177.8 | 200.0 |
+
+The two 227 ms frames did not repeat. Each draw group linked four
+programs with identical vertex and fragment source hashes across settings.
+The off path linked four more programs on the sky frame. The lit path
+uses the Town sky with reflections disabled. It linked none on that frame.
+At night, departure setup took 1.5 and 1.4 ms on the boat and beach
+frames. Rendering took 70.8 and 69.1 ms, including 33.3 and 30.1 ms in
+WebGL compile and link status checks.
+
+A fresh desktop Chrome profile hit those same shader groups. Link status
+checks alone took 163.5 of 200.1 ms and 129.1 of 166.0 ms. This supports
+a first-use shader or driver wait as a possible cause. The original
+Lenovo capture lacked WebGL timings, and the new pair shares device caches.
+Neither establishes the original cause or a permanent fix.
+
+Keep D2 lighting. **Attachment still needs follow-up.** The 203.8 ms
+night frame included 150.3 ms attaching the scene, then a separate
+29.0 ms texture upload call before drawing. Sky assignment and tint
+inside attachment took 0.3 ms combined. There were no program links
+on that frame. The earlier S1 trace also found an upload after attachment.
+Identify the texture and split that work across preparation frames
+before changing the artwork. Keep measuring total wait and cancellation.
+The local D2-boarding data bundle contains the raw traces, hashes,
+frame breakdowns, screenshots and probe sources.
 
 ## D1 · Shared server clock
 
