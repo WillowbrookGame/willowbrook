@@ -39,9 +39,33 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
-## S1 follows island travel
+## S1 · Visible shallows
 
-Reproduce the intermittent Reef entry stall on the current dive first.
+The opt-in voyage stage includes a single mipmapped seabed texture.
+The existing opaque ocean shader samples it in Town coordinates, with
+less detail at grazing angles and a slight distortion from the waves.
+Only the charter world uses this material. No dive session, extra camera,
+underwater physics, live fish, platform, clock or changes to saves.
+
+The northern portion of the texture projects the shallow Reef's sand,
+bay rocks, shoals and garden meshes at three pixels per metre. The
+southern portion uses 0.75 pixels per metre for larger coastal shelves.
+The boundary is in deep water at Town Z 368. The island aprons are
+visual estimates from the coast, Key radius and Snowbell survey. They
+do not affect the server's steering limits or mark safe docking spots.
+
+To rebuild after changing the geography, use an imported voyage stage
+containing the I1 survey and routes. Run Godot 4.7.2 headlessly with
+`--path <stage> --script <absolute-path-to-tools/island_i1/bake_shallows.gd>`.
+Copy the resulting `voyage_shallows.res` from the stage back here. Keep
+the texture dimensions and transforms in sync with `model.gd`. Removing
+the texture from a disposable stage before export selects the original
+ocean shader. The I1 survey and I2 helm remain usable without the bake.
+
+### Follow-up checks
+
+After the platform and shared clock work, S4 should reproduce the
+intermittent Reef entry stall on the original dive.
 Measure the Dive Shop door, ride, scene initialization, usable controls
 and first turn separately on first and repeat dives. Compare memory
 after returning and verify the catch inventory, pet, other player and
@@ -618,5 +642,5 @@ controls took 1.569 s against 1.664 s previously. Reverse and tow passed.
 These were first launches in separate sessions with device caches intact.
 Only desktop repeated the final version and cancelled during preparation.
 Retain first boarding on the regression list. Keep the prototype opt-in.
-S1 starts with fresh first and repeat Reef entry timings before testing
-nearby boat silhouettes from underwater.
+S1 tests visible shallows from ordinary charters. First and repeat Reef
+entry timings move to S4 and underwater boat silhouettes to S6.

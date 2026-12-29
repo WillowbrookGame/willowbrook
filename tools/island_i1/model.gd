@@ -117,9 +117,15 @@ func _environment() -> void:
 	ocean = mesh(self,surface,Vector3(-200,SEA,440),Color("228ba4"))
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
-	mat.shader.code = """
+	# Only the voyage stage includes the offline bake. Keep the survey and
+	# original helm usable without it. No transparent pass or extra camera.
+	var shallows := ResourceLoader.exists("res://voyage_shallows.res")
+	mat.shader.code = ("#define SHALLOWS\n" if shallows else "") + """
 shader_type spatial;
 render_mode unshaded;
+#ifdef SHALLOWS
+uniform sampler2D seabed : filter_linear_mipmap, repeat_disable;
+#endif
 varying vec3 p;
 void vertex(){p=(MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;}
 void fragment(){
@@ -130,11 +136,23 @@ void fragment(){
 	float ripple=smoothstep(1.76,2.42,wave)*fade;
 	float light=0.06*(sin(q.y*.41+sin(q.x*.17)+t)+sin(q.x*.27-t))+ripple*.55;
 	vec3 base=mix(vec3(.023,.24,.38),vec3(.03,.58,.62),fade*.85+light);
+	#ifdef SHALLOWS
+	// Match bake_shallows.gd. A band of deep water separates the two
+	// scales. The outer texels are empty for clamp-to-edge sampling.
+	vec2 wobble=vec2(wave*.047,light*.43);
+	vec2 uv=q.y<368. ? (q+vec2(184.,-48.)+wobble)*3.
+		: (q+vec2(640.,-368.)+wobble)*.75+vec2(0.,960.);
+	vec4 bed=texture(seabed,uv/vec2(1024.,1536.));
+	float overhead=abs(CAMERA_POSITION_WORLD.y-p.y)/max(distance(p,CAMERA_POSITION_WORLD),.01);
+	float clarity=fade*smoothstep(.06,.51,overhead);
+	base+=clarity*(bed.rgb*(1.+light*.35)-base*bed.a);
+	#endif
 	ALBEDO=base+vec3(.45,.31,.2)*ripple;
 	#ifdef CURRENT_RENDERER
 	if(OUTPUT_IS_SRGB) ALBEDO=pow(ALBEDO, vec3(.4545));
 	#endif
 }"""
+	if shallows: mat.set_shader_parameter("seabed",load("res://voyage_shallows.res"))
 	ocean.material_override = mat
 
 func _palm(parent: Node3D,p: Vector3) -> void:
