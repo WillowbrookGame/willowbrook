@@ -30,7 +30,7 @@ var boarding := 0
 var resources := []
 var view: SubViewport
 var normal_mask := 0
-const LAST_STEP := 7
+const LAST_STEP := 8
 const WATER_LAYER := 20
 
 func setup(host) -> void:
@@ -175,7 +175,7 @@ func _prepare_departure() -> void:
 			boarding = 0
 			_pick("exit")
 		return
-	if desk.pier and voyage and prep>TRAVEL_SCRIPTS.size()+2:
+	if desk.pier and voyage and prep>TRAVEL_SCRIPTS.size()+3:
 		voyage.stream_beach(town.ferry_link)
 	if not _choice_available():
 		_pick("exit")
@@ -203,22 +203,25 @@ func _prepare_departure() -> void:
 					voyage.island.hide()
 					voyage.offshore.hide()
 			2:
+				# Let the two 3D labels upload their glyphs before the first sky draw.
+				voyage.add_pilot_signs()
+			3:
 				view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-			3: voyage.build_mainland()
-			4:
+			4: voyage.build_mainland()
+			5:
 				if desk.pier:
 					# Give the ocean shader a frame before drawing the boats.
 					voyage.ocean.set_layer_mask_value(WATER_LAYER,true)
 					voyage.camera.set_cull_mask_value(WATER_LAYER,true)
 				else:
 					voyage.camera.cull_mask = normal_mask
-			5:
+			6:
 				if desk.pier:
 					voyage.ocean.set_layer_mask_value(WATER_LAYER,false)
 					voyage.camera.cull_mask = normal_mask
 				else:
 					voyage.ground.show()
-			6:
+			7:
 				if desk.pier:
 					voyage.island.show()
 					voyage.ground.show()

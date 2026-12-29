@@ -2,7 +2,6 @@ extends "res://voyage_islands.gd"
 ## The signed-in Web session owns transport, recovery and progress.
 var controller
 var latest := {}
-var staging := false
 var left_terminal := false
 var exiting := false
 var locker: Control
@@ -17,6 +16,9 @@ var _sky_light
 var _sea_weights := Vector3.INF
 var _sea_haze := Color("cae7fa")
 var _snow_haze := Color("d9edff")
+
+func _read_routes() -> Dictionary:
+	return read("connected_routes")
 
 func _ready() -> void:
 	super._ready()

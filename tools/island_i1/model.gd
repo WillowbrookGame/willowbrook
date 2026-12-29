@@ -11,7 +11,7 @@ const ICE := Color("8dc6e9")
 const XZ := Vector3(1,0,1)
 var chart = read("geography")
 var survey = read("survey")
-var routes = read("routes")
+var routes = _read_routes()
 var island: Node3D
 var pier_art: Node3D
 var offshore := Node3D.new()
@@ -31,6 +31,9 @@ var ocean: MeshInstance3D
 
 static func read(id: String):
 	return JSON.parse_string(FileAccess.get_file_as_string("res://"+id+".json"))
+
+func _read_routes() -> Dictionary:
+	return read("routes")
 
 static func at(p: Array, y := 0.) -> Vector3:
 	return Vector3(p[0],y,p[1])

@@ -10,6 +10,10 @@ import {selectRuntime} from '../../game/network/browser/runtime_source.mjs';
 import {islandTravel} from './connected_host.mjs';
 
 const stage=resolve(process.argv[2]);
+const {paths,...chart}=JSON.parse(readFileSync(join(stage,'routes.json'),'utf8'));
+assert.ok(paths.outbound.length && paths.return.length);
+assert.deepEqual(JSON.parse(readFileSync(join(stage,'connected_routes.json'),'utf8')),chart);
+console.log('PASS client chart matches full host geometry without replay paths');
 const accountsDir=mkdtempSync(join(tmpdir(),'island-checks-'));
 const seedAccounts=['pilot','rider'].map(username=>({username:'test_'+username,password:crypto.randomUUID()}));
 const {WebSocket}=(await selectRuntime()).webSockets();

@@ -42,6 +42,10 @@ for name in ['town_distance.res','home/neighborhood/street_layout.gd','snowbell/
              'network/browser/activity_saves.mjs']:
     meta['sha256']['game/'+name]=hashlib.sha256((GAME/name).read_bytes()).hexdigest()
 if '--connected' in sys.argv:
+    # Keep routes.json in the stage for the host and replays, outside the Web pack.
+    preset = target/'export_presets.cfg'
+    filters = preset.read_text()
+    preset.write_text(filters.replace('exclude_filter="', 'exclude_filter="routes.json,', 1))
     # Ordinary Web export, kept outside the checkout. Do not copy account
     # stores, an editor profile, untracked files or the server runtime.
     names = subprocess.check_output(

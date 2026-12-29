@@ -198,6 +198,40 @@ peak frame and cancellation, and check that the stall has not moved to
 the airfield or Snowbell. No gameplay changes were made in this trace.
 The local D2-attachment bundle includes the probes, raw data and timings.
 
+### Before D3 · Compact route chart and staged Sky Pilot signs
+
+Keep both changes. One new first boarding on the Lenovo TB361FU used
+the same 22:00 ferry-to-helm route as the attachment trace at `3a08a3f`.
+Both ran with one visible Chrome tab, disposable local accounts, existing
+caches and a 1152 × 648 charter view. Lighting and sign styling are unchanged.
+
+| First boarding, ms | Previous trace | Compact chart and staged signs |
+| --- | ---: | ---: |
+| Selection to controls | 1386.0 | 1386.6 |
+| Route read and parse | 25.2 | 0.3 |
+| Attach call | 147.8 | 128.2 |
+| Attach frame, also the worst frame | 199.1 | 172.2 |
+| Sign frame | Included in attachment | 30.8 |
+| Largest Chrome animation gap | 200.0 | 166.7 |
+| First boat draw | 87.0 | 78.1 |
+| First detailed beach draw | 75.6 | 76.6 |
+
+The peak fell 26.9 ms. The full wait was effectively unchanged. Both
+captures had five Godot frames above 100 ms. The nine 512 × 512 glyph
+uploads moved to the sign frame. No individual one took longer than
+0.2 ms there. During attachment a WebGL `getParameter` call took 27.5 ms
+instead of the earlier 5.1 ms. Queued work may be surfacing at a different
+call. Keep this and the earlier first-draw spikes on the watch list.
+One paired comparison cannot establish a cold-cache guarantee.
+
+The connected Web pack shrank from 100,597,116 to 99,075,112 bytes
+in the instrumented builds. The chart is 383 bytes. The full replay file
+remained byte-identical. The desktop probe cancelled between attachment
+and signs, returned to walking with no retained voyage nodes, then boarded
+successfully. Native checks verified one original label at each gate in
+both staged and direct entry. The connected host checks passed. No new
+Lenovo flight or Snowbell trip was run. Local traces are in D2-compact.
+
 ## D1 · Shared server clock
 
 The connected preview defaults to the host's local civil day. Sunrise runs
@@ -1006,7 +1040,10 @@ The earlier solo race start and home pier hitches remain follow-ups.
 
 Use a new, empty scratch directory outside the checkout. Follow the I3 steps
 through trial.py with --connected passed to stage_voyage.py. This restores
-the real Town start scene, Web shell and account autoloads. Build from the
+the real Town start scene, Web shell and account autoloads. Run the current
+`trial.py` to generate both the full `routes.json` for the host and replays
+and the matching `connected_routes.json` for the client. The connected Web
+preset excludes the full file. Build from the
 scratch project's browser-preview/build.ps1 with matching Godot templates
 and a separate empty Web output directory. From the checkout root run
 

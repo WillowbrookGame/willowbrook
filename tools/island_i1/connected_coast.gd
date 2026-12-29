@@ -7,7 +7,7 @@ var finished := false
 
 static func skyline(coast: Node3D) -> MeshInstance3D:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://survey.json"))
-	var routes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://routes.json"))
+	var routes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://connected_routes.json"))
 	var chart: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://geography.json"))
 	var basin: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://voyage_basin.json"))
 	var paint := Paint.new()
