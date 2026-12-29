@@ -11,7 +11,7 @@ const GREEN := Color("8dc87a")
 var m := Paint.new()
 
 func strip(a: Vector3,b: Vector3,w: float,c: Color) -> void:
-	m.box((a+b)*.5,Vector3(w,.04,a.distance_to(b)+.26),c,Basis.looking_at(b-a))
+	m.box((a+b)*.5,Vector3(w,.04,a.distance_to(b)+w*.3),c,Basis.looking_at(b-a))
 
 func cottage(p: Vector3,i: int) -> void:
 	m.box(p+Vector3.UP*2.25,Vector3(10,4.5,7),Color("ffebbb"))
@@ -79,9 +79,6 @@ func mainland(parent: Node3D) -> void:
 		if absf(p.x+38)<8: continue
 		m.cone(p-Vector3.UP*3,2.96,20,14,Color("77b975"),9)
 		tree(p,7+i%5)
-	for i in 12:
-		var p := Vector3(-97-i*41,-3,23+54*sin(i*1.2))
-		m.cone(p,2.97,30,24,GREEN,10)
 	for i in 4: street(i)
 	woods()
 	m.put(parent,"Town from above")
@@ -91,6 +88,11 @@ func street(i: int) -> void:
 	var o := Layout.ORIGIN+Layout.STEP*i
 	var side := 1 if i%2 else -1
 	m.box(o+Vector3(0,-1,side*34),Vector3(135,1.99,131),GREEN)
+	# Attach the low shoreline to each street's actual bank.
+	for j in 6:
+		var bank := o+Vector3(j*21-53,-3,-side*(28+4*sin(i+j)))
+		m.cone(bank,2.97,20,17,GREEN,10)
+		tree(bank+Vector3.UP*3,6+j%4)
 	var prev := o+Vector3(67,.045,0)
 	for j in range(1,29):
 		var x := 67.-134.*j/28.
@@ -110,7 +112,9 @@ func street(i: int) -> void:
 		for x in [-32,-15,15,32]:
 			if i==0: cottage(center+Vector3(x,0,k*26),absi(x+k))
 			tree(center+Vector3(x+6,0,k*29),7)
-	if i==3: m.cone(prev,.12,11,11,ROAD,16)
+	if i==3:
+		m.cone(prev-Vector3.UP*3,2.93,21,17,GREEN,12)
+		m.cone(prev,.12,11,11,ROAD,16)
 
 func woods() -> void:
 	m.box(Vector3(156,-1,-12),Vector3(153,1.98,88),Color("5aa162"))
