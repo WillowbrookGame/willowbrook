@@ -31,6 +31,7 @@ var resources := []
 var view: SubViewport
 var normal_mask := 0
 const LAST_STEP := 7
+const WATER_LAYER := 20
 
 func setup(host) -> void:
 	town = host
@@ -191,19 +192,36 @@ func _prepare_departure() -> void:
 		resources.append(script)
 	else:
 		match prep-TRAVEL_SCRIPTS.size():
-			# Start with sky only, then draw distant terrain and runway
-			# separately. Keep the departure desk visible over these draws.
+			# Draw offscreen behind the desk. At the pier the real beach is
+			# already streaming, so skip drawing its distant stand-in.
 			1:
 				_attach(resources.back())
 				normal_mask = voyage.camera.cull_mask
 				voyage.camera.cull_mask = 0
 				voyage.ground.hide()
+				if desk.pier:
+					voyage.island.hide()
+					voyage.offshore.hide()
 			2:
 				view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 			3: voyage.build_mainland()
-			4: voyage.camera.cull_mask = normal_mask
-			5: voyage.ground.show()
-			6: pass # Let the last draw finish before reserving a seat.
+			4:
+				if desk.pier:
+					# Give the ocean shader a frame before drawing the boats.
+					voyage.ocean.set_layer_mask_value(WATER_LAYER,true)
+					voyage.camera.set_cull_mask_value(WATER_LAYER,true)
+				else:
+					voyage.camera.cull_mask = normal_mask
+			5:
+				if desk.pier:
+					voyage.ocean.set_layer_mask_value(WATER_LAYER,false)
+					voyage.camera.cull_mask = normal_mask
+				else:
+					voyage.ground.show()
+			6:
+				if desk.pier:
+					voyage.island.show()
+					voyage.ground.show()
 			_:
 				# Do not reserve a seat before the correct landing is safe.
 				if desk.pier:

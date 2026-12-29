@@ -203,9 +203,10 @@ func _draw_crew() -> void:
 			figures[row.id] = _figure(row)
 			can_add = false
 		var actor: Node3D = figures[row.id]
-		# Split cold rig creation and first skinned draw across adjacent frames
-		# on initial pier entry only. Never hide seats or delay input.
-		actor.visible = not (first_arrival and not row.boat and row.port=="home")
+		# Draw people standing on the pier with the pier, after the hulls.
+		# Seats remain visible regardless of shore staging.
+		var on_pier: bool = not row.boat and row.port=="home"
+		actor.visible = not on_pier or (island.visible and not first_arrival)
 		actor.global_transform = pose
 		# Reused crew models face along +Z on foot and when riding.
 		actor.get_child(0).rotation.y = 0. if row.boat or row.port not in ["home","snow"] else PI

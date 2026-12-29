@@ -26,6 +26,7 @@ var cube := BoxMesh.new()
 var cones := {}
 var builds := []
 var daylight: Environment
+var ocean: MeshInstance3D
 
 static func read(id: String):
 	return JSON.parse_string(FileAccess.get_file_as_string("res://"+id+".json"))
@@ -113,7 +114,7 @@ func _environment() -> void:
 	sun.light_energy = 1.05
 	var surface := PlaneMesh.new()
 	surface.size = Vector2(5000,5000)
-	var ocean := mesh(self,surface,Vector3(-200,SEA,440),Color("228ba4"))
+	ocean = mesh(self,surface,Vector3(-200,SEA,440),Color("228ba4"))
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
 	mat.shader.code = """

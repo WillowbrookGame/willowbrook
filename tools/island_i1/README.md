@@ -549,8 +549,23 @@ samples across the crossing and pier checks. The host checks cover four
 approaches that continue right up to the solid edge before requesting
 docking. The earlier five Lenovo round trips were on 257325f.
 
-Before closing I10, review the first boarding hitch and retained video
-memory on the current branch. Include physical controller disconnect and
-passenger handoff in the next crew check. Keep the prototype opt-in.
+At 4264018 the Lenovo passed the helm exchange and physical Xbox reconnect
+at rest. Two sailing loops settled at 211.25 and 211.19 MiB of reported
+video memory. The first boarding frame peaked at 250.7 ms in Godot.
+
+### I10 first boarding
+
+Keep the desk visible while drawing sky, water, boats and then the pier
+with its visitors. Skip the distant beach until needed offshore. Check
+that the camera mask is restored and the detailed beach and rider are
+visible at handoff. The pilot desk keeps its previous sequence.
+
+A short one-tab Lenovo check with water separated peaked at 193.8 ms
+in Godot and 200.0 ms in Chrome. With the pier visitors staged too, a
+fresh session peaked at 157.1 ms and 155.6 ms respectively. Selection to
+controls took 1.569 s against 1.664 s previously. Reverse and tow passed.
+These were first launches in separate sessions with device caches intact.
+Only desktop repeated the final version and cancelled during preparation.
+Retain first boarding on the regression list. Keep the prototype opt-in.
 S1 starts with fresh first and repeat Reef entry timings before testing
 nearby boat silhouettes from underwater.
