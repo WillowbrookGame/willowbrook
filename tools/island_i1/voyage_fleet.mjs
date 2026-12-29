@@ -4,7 +4,7 @@ import {saveActivity} from '../../game/network/browser/activity_saves.mjs';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const GRACE=60*15, LEASE=60*25;
-const foot=(id=0)=>({x:-35+(id?(id%2?.68:-.68):0),y:-4.04,z:-135,yaw:Math.PI});
+const foot=(id=0)=>({x:-39.4+(id?(id%2?.58:-.58):0),y:-4.04,z:-145,yaw:Math.PI});
 
 // One process for a local family trial. A reconnect key identifies a temporary
 // server profile, never a boat or a seat. No real accounts are attached.
@@ -13,7 +13,7 @@ export class Fleet {
     this.sea=sea;
     this.pier=new Voyage(sea);
     this.ports={home:{...this.pier.boat},snow:{...this.pier.pier,yaw:this.pier.yaw,speed:0}};
-    for(const [id,{x,z,yaw}] of sea.ports??[])this.ports[id]={x,z,yaw,speed:0};
+    for(const [id,d] of sea.ports??[])this.ports[id]=d.mooring;
     this.tick=0;
     this.players=new Map();
     this.boats=new Set();
@@ -24,7 +24,7 @@ export class Fleet {
   }
   spawn(p){
     const d=this.sea.ports?.get(p.port);
-    return d?{x:d.spawn[0]+(p.id%2?.6:-.6),z:d.spawn[1],y:.36,yaw:d.shape==='platform'?Math.PI:0}:foot(p.id);
+    return d?{x:d.spawn[0]+(p.id%2?.6:-.6),z:d.spawn[1],y:.36,yaw:d.shape==='platform'?4.25:0}:foot(p.id);
   }
   // Administrative removal only. Never exposed as a socket command.
   retire(id){

@@ -192,7 +192,8 @@ func _draw_crew() -> void:
 		var root: Node3D = stops[row.port].root
 		if not root.visible: continue
 		active[row.id] = true
-		if not leaving.has(row.id): leaving[row.id] = Platform.sail_away(self,root)
+		if not leaving.has(row.id):
+			leaving[row.id] = Platform.sail_away(self,root,at(stops[row.port].d.berth))
 		Platform.animate(leaving[row.id],(state.tick-row.start)/60.)
 	for id in leaving.keys():
 		if active.has(id): continue

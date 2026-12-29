@@ -128,10 +128,10 @@ restore(a);
 send(r,'tow');
 assert.equal(r.port,'snow');
 send(other,'walk',{x:1,y:0,z:1,yaw:1});
-assert.equal(other.foot.z,-135);
+assert.equal(other.foot.z,-145);
 for(let i=1;i<=10;i++){
   step(5);
-  send(other,'walk',{x:-35,y:-4.04,z:-135+.64*i,yaw:0});
+  send(other,'walk',{x:-39.4,y:-4.04,z:-145+.64*i,yaw:0});
 }
 send(other,'board');
 assert.equal(other.boat,null);

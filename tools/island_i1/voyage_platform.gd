@@ -68,7 +68,7 @@ func detail(world,n: Node3D,c: Vector3) -> Array:
 		var width := 2*sqrt(63.-pow(absf(i)*.5+.24,2))
 		beam(c+Vector3(0,.365,i*.5),Vector3(width,.02,.47),Color("d89357") if i%3 else Color("e3a96d"))
 	for side in [-1,1]:
-		for z in [5.5,9,12.5]:
+		for z in ([5.5,12.5] if side<0 else [5.5,9,12.5]):
 			beam(Vector3(side*2.37,.32,z),Vector3(.33,1.82,.33),DARK)
 			beam(Vector3(side*2.37,1.26,z),Vector3(.38,.18,.38),CREAM)
 		beam(Vector3(side*2.44,.17,9),Vector3(.24,.43,6),TEAL)
@@ -93,7 +93,7 @@ func detail(world,n: Node3D,c: Vector3) -> Array:
 
 # This hull is never a seat or an obstacle. Only its visual lifetime is
 # synchronized, so clients entering range partway through see the same exit.
-static func sail_away(world,root: Node3D) -> Dictionary:
+static func sail_away(world,root: Node3D,berth: Vector3) -> Dictionary:
 	var hull: Node3D = world.prop(root,"island-offshore-charter",Vector3.ZERO,1.9)
 	var colors := {}
 	for part: MeshInstance3D in hull.find_children("*","MeshInstance3D",true,false):
@@ -104,10 +104,13 @@ static func sail_away(world,root: Node3D) -> Dictionary:
 				colors[m] = m.duplicate()
 				colors[m].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			part.set_surface_override_material(i,colors[m])
-	return {"hull":hull,"colors":colors.values()}
+	return {"hull":hull,"colors":colors.values(),"berth":berth}
 
 static func animate(exit: Dictionary,t: float) -> void:
-	var run := maxf(0.,t-2.3)
-	exit.hull.position = Vector3(run*run*1.36,-.646,-minf(t*5.,11.5)-run*5.)
-	exit.hull.rotation.y = smoothstep(1.5,3.5,t)*2.35
+	# Pause alongside for the handoff. Reverse straight past the last post
+	# before swinging the bow around to head out to sea.
+	var run := maxf(0.,t-4.)
+	var back := maxf(0.,t-.75)
+	exit.hull.position = exit.berth+Vector3(run*run*1.8,-.646,-back*5.)
+	exit.hull.rotation.y = smoothstep(3.4,5.3,t)*2.35
 	for paint in exit.colors: paint.albedo_color.a = 1.-smoothstep(5.,8.,t)

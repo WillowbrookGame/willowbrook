@@ -100,7 +100,7 @@ assert(!w.reserved);
 cmd(pilot,'board');
 assert(!pilot.boat);
 for(const p of [pilot,guest]){
-  for(const [x,z] of [[8,5],[8,23],[15,45],[0,57],[-20,46],[-32,14],[-30,-35],[-25,-80],[-35,-96],[-35,-135]]){
+  for(const [x,z] of [[8,5],[8,23],[15,45],[0,57],[-20,46],[-32,14],[-30,-35],[-25,-80],[-35,-96],[-35,-136],[-39.4,-136],[-39.4,-145]]){
     const start=p.foot,n=Math.ceil(Math.hypot(start.x-x,start.z-z)/6);
     for(let i=1;i<=n;i++){
       for(let j=0;j<60;j++)w.advance();

@@ -67,7 +67,45 @@ stage. The fixtures cover an overshoot, docking from the side, two crews,
 passenger choice, captain loss, cancellation, evacuation, reconnect,
 restart and a fresh charter while the empty one is still leaving.
 
-### S2 Lenovo check · 29 December 2026
+### S2 · Dock alongside
+
+Use the beach charter as the reference. At the Reef Platform and Lantern
+Key, `dock` remains the fixed jetty origin, `berth` is the boat center
+relative to it and `spawn` is the walker's position on the planks.
+The server uses the same berth for assisted arrival, launch, occupied
+seats and pier reservations. The Reef departure pauses in that spot
+and backs clear before turning. The ladder and Reef have not moved.
+
+Snowbell keeps the existing heading and mooring. A 10 m timber walkway
+along the west side connects to the marina. Its walking floor, boundaries
+and collision checks use `finger` in `voyage_basin.json`. A longer
+walkway on the other side crossed the recorded marina reversal and
+return route. The west landing preserves both routes.
+
+Run `node voyage_docking_checks.mjs <stage>` in addition to the checks
+above. It checks hull orientation, overlap along the jetty and clearance,
+then runs 294 legal starting poses through assisted arrival and at least
+18 m of reverse travel. All three changes leave roughly 0.41 m between
+the surveyed hull envelope and the planks.
+
+One solo Lenovo pass on 29 December 2026 with one Chrome tab. The
+driver steered from the beach to the platform. The local fixture skipped
+the next two open-water transits, placing the charter outside each pier.
+Normal server docking, reboarding and reverse controls ran at each stop.
+
+| Landing | Dock to deck | Dock FPS | p95 | Longest frame |
+| --- | ---: | ---: | ---: | ---: |
+| Reef Platform | 4.757 s | 49.4 | 35.5 ms | 55.6 ms |
+| Lantern Key | 5.013 s | 47.3 | 36.4 ms | 41.2 ms |
+| Snowbell | 4.234 s | 43.5 | 37.6 ms | 53.3 ms |
+
+No docking or reverse exit exceeded 100 ms. The longer platform maneuver
+includes pulling alongside. The previous 181 ms gap did not recur on
+this pass. Keep monitoring it. The first boarding peak was 189.1 ms.
+Other long frames occurred during the ferry (127.8 ms) and the test
+jump to Snowbell (153.6 and 117.1 ms). Tow and rescue both passed.
+
+### S2 Lenovo check before side docking · 29 December 2026
 
 One solo connected run with one visible Chrome tab on a TB361FU. An
 automated driver used the normal touch controls and the 1152 × 648

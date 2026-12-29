@@ -124,7 +124,7 @@ try{
     a=await connect(0);
     assert(a.welcome.islandResume);
     const deck=(await a.travel('resume',{},v=>v.port==='reef')).state;
-    assert(!deck.aboard && deck.riders.find(r=>r.id===deck.player).foot.z===6.5);
+    assert(!deck.aboard && deck.riders.find(r=>r.id===deck.player).foot.z===7.5);
     const fresh=(await a.travel('board',{},v=>v.helm)).state;
     await a.travel('tow',{boat:fresh.craft},v=>v.port==='reef'&&!v.aboard);
     await a.travel('home',{},v=>v.port==='home');
