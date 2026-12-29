@@ -9,6 +9,7 @@ var menu := Menu.new()
 var show_pad := false
 var stick := Vector2.ZERO
 var turn := 0.
+var look := Vector2.ZERO
 var throttle := 0.
 var brake := false
 var context := ""
@@ -20,6 +21,7 @@ var device := -1
 func reset() -> void:
 	stick = Vector2.ZERO
 	turn = 0.
+	look = Vector2.ZERO
 	brake = false
 	throttle = 0.
 	hold = 0
@@ -102,7 +104,8 @@ func sample() -> void:
 		reset()
 		show_pad = false
 		return
-	var mode := "flight" if v._flying() else ("walk" if v.walking or v._on_key() else ("helm" if v.state.helm else "passenger"))
+	var mode := "flight" if v._flying() else ("walk" if v.walking else ("helm" if v.state.helm else "passenger"))
+	if v._on_key() and not v._flying(): mode = "visitor"
 	if mode!=context:
 		reset()
 		context = mode
@@ -111,12 +114,17 @@ func sample() -> void:
 		int(_button(JOY_BUTTON_DPAD_DOWN))-int(_button(JOY_BUTTON_DPAD_UP)))
 	var left := (Pad._deadzone(axes)+hat).limit_length()
 	var right := Pad._deadzone(Vector2(Input.get_joy_axis(device,JOY_AXIS_RIGHT_X),0)).x
+	# Only visitors use both axes. Preserve the helm's horizontal dead zone.
+	var orbit := Vector2.ZERO
+	if mode=="visitor":
+		orbit = Pad._deadzone(Vector2(Input.get_joy_axis(device,JOY_AXIS_RIGHT_X),Input.get_joy_axis(device,JOY_AXIS_RIGHT_Y)))
 	var gas := Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)-Input.get_joy_axis(device,JOY_AXIS_TRIGGER_LEFT)
 	if not ready_for_motion:
-		ready_for_motion = left.length()<.1 and absf(right)<.1 and absf(gas)<.25 and not _button(JOY_BUTTON_A)
+		ready_for_motion = left.length()<.1 and orbit.length()<.1 and absf(right)<.1 and absf(gas)<.25 and not _button(JOY_BUTTON_A)
 	if ready_for_motion:
 		stick = left
 		turn = right
+		look = orbit
 		throttle = gas
 		brake = _button(JOY_BUTTON_A)
 	if hold:

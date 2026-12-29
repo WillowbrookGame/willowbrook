@@ -187,12 +187,16 @@ func _visitor_pose(row: Dictionary) -> Variant:
 	return Transform3D(Basis(Vector3.UP,angle),stops[row.port].root.position+p)
 
 func _advance_visitor(dt: float) -> bool:
-	var stop: Dictionary = stops[state.port]
-	var root: Node3D = stop.root
 	var dir := Vector3(sin(heading),0,cos(heading))
 	var previous := local_pos
 	heading += (int(_down("port"))-int(_down("starboard")))*dt*2.
-	var p := local_pos+dir*(int(_down("ahead"))-int(_down("reverse")))*dt*6.
+	_step_on_key(dir*(int(_down("ahead"))-int(_down("reverse")))*dt*6.)
+	return not local_pos.is_equal_approx(previous)
+
+func _step_on_key(step: Vector3) -> void:
+	var stop: Dictionary = stops[state.port]
+	var root: Node3D = stop.root
+	var p := local_pos+step
 	var center := at(stop.d.center)-root.position
 	var margin := 1.2 if stop.d.shape=="platform" else 3.
 	if _floor_ok(root.position+p) and ((absf(p.x)<=2 and p.z>=5.5 and p.z<=center.z) or ((p-center)*XZ).length()<stop.d.radius-margin):
@@ -201,7 +205,6 @@ func _advance_visitor(dt: float) -> bool:
 				p = local_pos
 				break
 		local_pos = p
-	return not local_pos.is_equal_approx(previous)
 
 func _draw_crew() -> void:
 	# Move before choosing the pose, animation and camera for this frame.
@@ -226,11 +229,14 @@ func _draw_crew() -> void:
 	var stop: Dictionary = stops[state.port]
 	boat.visible = not state.busy and stop.d.shape!="platform"
 	var root: Node3D = stop.root
-	var dir := Vector3(sin(heading),0,cos(heading))
 	if not stop.safe:
 		camera.look_at_from_position(root.position+Vector3(8,9,-12),root.position+Vector3(0,1,24))
 		return
-	var focus: Vector3 = root.position+local_pos
+	_visitor_camera(root.position)
+
+func _visitor_camera(origin: Vector3) -> void:
+	var dir := Vector3(sin(heading),0,cos(heading))
+	var focus: Vector3 = origin+local_pos
 	camera.look_at_from_position(focus-dir*6.4+Vector3.UP*3.5,focus+Vector3.UP*1.28)
 
 func _map() -> void:
@@ -282,6 +288,9 @@ func _panel() -> void:
 	if local_pos.z<9.6:
 		if state.invite: _button("ride","Join charter",475,598,310,76,MINT)
 		elif not state.busy: _button("board","E    Call charter" if stop.d.shape=="platform" else "E    Board charter",475,598,310,76,MINT)
+	_visitor_buttons()
+
+func _visitor_buttons() -> void:
 	_button("port","A   Left",24,606,133,86)
 	_button("starboard","D   Right",168,606,133,86)
 	_button("ahead","W   Swim" if _swimming() else "W   Walk",1102,509,154,86,MINT)

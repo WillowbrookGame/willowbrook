@@ -17,6 +17,17 @@ var entry_requested := false
 var entry_checked := false
 var swimmer := Vector3.ZERO
 var paddle_yaw := 0.
+const Stick := preload("res://game/movement_thumbstick.gd")
+var move_stick := Stick.new()
+var look_stick := Stick.new()
+var _move_id := -1
+var _look_id := -1
+var _touch_move := Vector2.ZERO
+var _touch_look := Vector2.ZERO
+var _view_yaw := 0.
+var _view_pitch := -.17
+var _controls_mode := ""
+var _drag_view := false
 var _sky_light
 var _sea_weights := Vector3.INF
 var _sea_haze := Color("cae7fa")
@@ -27,6 +38,12 @@ func _read_routes() -> Dictionary:
 
 func _ready() -> void:
 	super._ready()
+	look_stick.camera_control = true
+	for stick in [move_stick,look_stick]:
+		layer.add_child(stick)
+		stick.size = Vector2(156,156)
+		stick.position = Vector2(1100 if stick==look_stick else 24,540)
+		stick.hide()
 	if account and "world_light" in account and account.world_light.active:
 		_sky_light = account.world_light
 		var sky := ShaderMaterial.new()
@@ -66,6 +83,14 @@ func _connect_harbor(_port: int) -> void:
 func _process(dt: float) -> void:
 	_apply_sea_light()
 	super._process(dt)
+	var mode := ""
+	if _on_key() and not failure and stops[state.port].safe and deck_mode in ["","swim"]:
+		mode = "swim" if _swimming() else "walk"
+	if mode!=_controls_mode:
+		_reset_sticks()
+		_controls_mode = mode
+		move_stick.visible = mode!=""
+		look_stick.visible = mode!=""
 	if not state.has("deck") or not state.deck.introduced or failure:
 		if deck_locker or dive_prep or _deck_files: drop_locker()
 		return
@@ -155,9 +180,14 @@ func _prepared_suit(row: Dictionary) -> ArrayMesh:
 
 func _receive() -> void:
 	if latest.is_empty(): return
+	var old_port := visiting
 	state = latest
 	latest = {}
 	super._receive()
+	if visiting!=old_port or failure:
+		_reset_sticks()
+		_view_yaw = 0.
+		_view_pitch = -.17
 	if not state.has("deck"):
 		deck_mode = ""
 	elif failure.is_empty():
@@ -191,6 +221,59 @@ func exit_terminal() -> void:
 	if exiting or state.is_empty() or state.port!="home" or state.aboard or _flying(): return
 	exiting = true
 	_send({"op":"exit"})
+
+func _visitor_buttons() -> void:
+	# Move and Look are the same analog controls as in Town.
+	pass
+
+func _reset_sticks() -> void:
+	_move_id = -1
+	_look_id = -1
+	_touch_move = Vector2.ZERO
+	_touch_look = Vector2.ZERO
+	_drag_view = false
+	move_stick.recenter()
+	look_stick.recenter()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT: _reset_sticks()
+
+func _orbit(delta: Vector2) -> void:
+	_view_yaw = wrapf(_view_yaw-delta.x,-PI,PI)
+	_view_pitch = clampf(_view_pitch-delta.y,-1.05,.65)
+
+func _input(event: InputEvent) -> void:
+	if _controls_mode=="" or not _on_key() or deck_mode not in ["","swim"]:
+		super._input(event)
+		return
+	if event.device==InputEvent.DEVICE_ID_EMULATION: return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
+		_drag_view = event.pressed
+		return
+	if event is InputEventMouseMotion and _drag_view:
+		_orbit(event.screen_relative*.003)
+		return
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		var id: int = event.index
+		if event is InputEventScreenTouch:
+			if id==_move_id:
+				move_stick.recenter()
+				_move_id=-1
+				_touch_move=Vector2.ZERO
+			if id==_look_id:
+				look_stick.recenter()
+				_look_id=-1
+				_touch_look=Vector2.ZERO
+			if event.pressed and not event.canceled:
+				if _move_id<0 and move_stick.contains_point(event.position): _move_id=id
+				elif _look_id<0 and look_stick.contains_point(event.position): _look_id=id
+		if id==_move_id:
+			_touch_move=move_stick.aim_at(event.position)
+			return
+		if id==_look_id:
+			_touch_look=look_stick.aim_at(event.position)
+			return
+	super._input(event)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if staging: return
@@ -363,35 +446,52 @@ func _visitor_pose(row: Dictionary) -> Variant:
 		p.y = level+.04*sin(state.tick*.06)
 	return Transform3D(Basis(Vector3.UP,angle),stops.reef.root.position+p)
 
+# Walk and paddle relative to the view. The dock opens toward +Z,
+# so screen-right points toward -X before the first camera turn.
 func _advance_visitor(dt: float) -> bool:
-	if deck_mode=="": return super._advance_visitor(dt)
-	if deck_mode!="swim": return false
-	var previous := swimmer
-	paddle_yaw += (int(_held("port"))-int(_held("starboard")))*dt*2.
-	var dir := Vector3(sin(paddle_yaw),0,cos(paddle_yaw))
-	swimmer += dir*(int(_held("ahead"))-int(_held("reverse")))*dt*2.6
-	var pool: Array = stops.reef.d.deck.pool
-	swimmer.x = clampf(swimmer.x,pool[0]-pool[2],pool[0]+pool[2])
-	swimmer.z = clampf(swimmer.z,pool[1]-pool[3],pool[1]+pool[3])
-	return not swimmer.is_equal_approx(previous)
+	_local_stride = 0.
+	if not focused or deck_mode not in ["","swim"]: return false
+	var move := _touch_move
+	var look := _touch_look
+	if controller.context=="visitor":
+		move += controller.stick
+		look += controller.look
+	move.x += int(super._down("starboard"))-int(super._down("port"))
+	move.y += int(super._down("reverse"))-int(super._down("ahead"))
+	move = move.limit_length()
+	_orbit(look.limit_length()*Vector2(2.15,1.38)*dt)
+	var dir := Vector3(-move.x,0,-move.y).rotated(Vector3.UP,_view_yaw)
+	if _swimming():
+		var previous := swimmer
+		swimmer += dir*dt*2.6
+		var pool: Array = stops.reef.d.deck.pool
+		swimmer.x = clampf(swimmer.x,pool[0]-pool[2],pool[0]+pool[2])
+		swimmer.z = clampf(swimmer.z,pool[1]-pool[3],pool[1]+pool[3])
+		if swimmer.is_equal_approx(previous): return false
+		var delta := swimmer-previous
+		paddle_yaw = rotate_toward(paddle_yaw,atan2(delta.x,delta.z),dt*12.)
+		return true
+	var before := local_pos
+	_step_on_key(dir*dt*6.)
+	if before.is_equal_approx(local_pos): return false
+	heading = rotate_toward(heading,atan2(dir.x,dir.z),dt*18.)
+	_local_stride = move.length()*6.
+	return true
 
-func _draw_crew() -> void:
-	super._draw_crew()
-	if not state.has("deck") or not stops.reef.safe: return
-	var root: Vector3 = stops.reef.root.position
+func _visitor_camera(origin: Vector3) -> void:
 	if deck_mode=="window":
 		if figures.has(state.player): figures[state.player].hide()
-		var pane := root+Vector3(.9,0,21)
+		var pane := origin+Vector3(.9,0,21)
 		camera.look_at_from_position(pane+Vector3(0,3.85,-.48),pane)
 	elif deck_mode=="sit":
-		camera.look_at_from_position(root+Vector3(.1,2.35,19.94),root+Vector3(-4,1.29,21))
-	elif deck_mode=="swim":
-		var dir := Vector3(sin(paddle_yaw),0,cos(paddle_yaw))
-		camera.look_at_from_position(root+swimmer-dir*4.3+Vector3.UP*3.9,root+swimmer+dir*.48)
-	elif local_pos.z>14:
-		var focus := root+local_pos
-		var dir := Vector3(sin(heading),0,cos(heading))
-		camera.look_at_from_position(focus-dir*4.3+Vector3.UP*2.52,focus+Vector3.UP*1.07)
+		camera.look_at_from_position(origin+Vector3(.1,2.35,19.94),origin+Vector3(-4,1.29,21))
+	else:
+		var pivot := origin+(swimmer+Vector3.UP*.55 if _swimming() else local_pos+Vector3.UP*1.48)
+		var yaw := Basis(Vector3.UP,_view_yaw+PI)
+		var boom := yaw*Basis(Vector3.RIGHT,clampf(_view_pitch,-.48,.14))
+		var eye := pivot+boom*Vector3(.7,.3,3.85)
+		eye.y = maxf(eye.y,origin.y+.45)
+		camera.global_transform = Transform3D(yaw*Basis(Vector3.RIGHT,_view_pitch),eye)
 
 # The ferry strip belongs to the paused walking world. Only borrow its art.
 var shore_view

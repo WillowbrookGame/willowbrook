@@ -10,6 +10,7 @@ var resume_at := 0
 var sent_at := -1000
 var figures := {}
 var _local_visitor_moving := false
+var _local_stride := 0.
 var ships := {}
 var crew_test
 var last_craft := 0
@@ -169,6 +170,7 @@ func _figure(row: Dictionary) -> Node3D:
 		root.set_meta("suit",row.suit)
 	var anim := Avatars.animator(model)
 	anim.play("idle")
+	root.set_meta("animator",anim)
 	var pet := Pets.make(row.pet) if row.pet else Node3D.new()
 	root.add_child(pet)
 	pet.position = Vector3(.72,0,-.4)
@@ -246,6 +248,11 @@ func _draw_crew() -> void:
 		# Lantern Key reuses the walking rig when boarding either seat.
 		var walking_here: bool = not row.boat and row.port not in ["home","snow"] and not row.has("rest") and _visitor_moving(row)
 		var clip := "walk" if walking_here else "idle"
+		var anim: AnimationPlayer = actor.get_meta("animator")
+		if walking_here and row.id==state.player and _local_stride>0.:
+			var model := actor.get_child(0) as Node3D
+			if model.has_node("TrailWalker") and anim.has_animation("sprint"):
+				clip = Avatars.GROUND_MOTION.prepare(model,anim,clip,Vector3.FORWARD*_local_stride,get_process_delta_time())
 		if row.has("rest"):
 			if row.rest.kind=="sit": clip = "sit"
 			else:
@@ -257,9 +264,10 @@ func _draw_crew() -> void:
 		actor.get_child(1).visible = not row.has("rest") or row.rest.kind!="swim"
 		if actor.get_meta("clip","idle")!=clip:
 			var blend := 0. if row.boat else .18
-			if row.id==state.player and clip=="idle" and actor.get_meta("clip","")=="walk":
+			if clip not in ["walk","sprint"]: anim.speed_scale=1.
+			if row.id==state.player and clip=="idle" and actor.get_meta("clip","") in ["walk","sprint"]:
 				blend = .07
-			Avatars.animator(actor.get_child(0)).play(clip,blend)
+			anim.play(clip,blend)
 			actor.set_meta("clip",clip)
 		actor.get_child(1).position.x = -.66 if row.seat==1 else .66
 	first_arrival = false
