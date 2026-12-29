@@ -1,0 +1,15 @@
+config_version=5
+
+[application]
+config/name="Willowbrook I1 Survey"
+run/main_scene="res://ocean.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+[physics]
+3d/physics_engine="Jolt Physics"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.65,0.84,0.94,1)
