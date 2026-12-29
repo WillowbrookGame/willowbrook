@@ -179,10 +179,10 @@ func side_lanes() -> void:
 	road([Vector2(-44,-65),Vector2(-38,-56),Vector2(-30,-49),Vector2(-17,-45),Vector2(-11,-33),Vector2(-11,-25)],1.5)
 	road([Vector2(-29,-3),Vector2(-20,1),Vector2(-15,1)],1.45)
 	# Timber signs at the forks point down each actual connecting path.
-	waymark(Vector3(11,0,27),PI,"PARK  /  PIER")
-	waymark(Vector3(1,0,53),PI,"PIER  >")
-	waymark(Vector3(-24,0,47),PI,"PARK  /  RALLY")
-	waymark(Vector3(-34,0,-33),PI,"RALLY")
+	waymark(Vector3(6,0,28),PI,"PARK  /  PIER")
+	waymark(Vector3(1,0,51),PI,"PIER  >")
+	waymark(Vector3(-26,0,45),PI,"PARK  /  RALLY")
+	waymark(Vector3(-36,0,-33),PI,"RALLY")
 	waymark(Vector3(-32,0,-67),0,"MARINA")
 
 func waymark(at: Vector3,yaw: float,title: String) -> void:
@@ -258,7 +258,7 @@ func chalet(x: float,z: float,yaw: float,index: int,title := "") -> void:
 	m.xf = Transform3D.IDENTITY
 
 func harbor() -> void:
-	chalet(-49,-119,.83,1,"HARBOR")
+	chalet(-49,-120,.83,1,"HARBOR")
 	chalet(-48,-72,.34,4)
 	chalet(-35,-74,.1,0,"COCOA")
 
@@ -297,14 +297,14 @@ func square() -> void:
 	m.ball(center+Vector3.UP*10.9,Vector3.ONE*.69,Paint.GOLD,6)
 
 func lamps() -> void:
-	for pair in [[-43,-121],[-35,-117],[-45,-102],[-37,-93],[-23,-87],[-30,-81],[-21,-72],
-			[-25,-62],[-33,-53],[-25,-46],[-34,-36],[-28,-19],[-32,0],[-28,14],[-30,34],
-			[-16,45],[-9,58],[8,59],[19,46],[17,32],[11,23]]:
+	for pair in [[-43,-121],[-33,-117],[-45,-102],[-38,-93],[-22,-87],[-30,-81],[-20,-72],
+			[-26,-59],[-34,-57],[-24,-44],[-34,-36],[-28,-19],[-34,0],[-28,14],[-31,34],
+			[-16,45],[-9,60],[8,60],[19,46],[18,32],[13,23]]:
 		lamp(point(Vector2(pair[0],pair[1])))
 
 func trees() -> void:
-	for pair in [[-51,-111],[-23,-121],[-19,-119],[-50,-92],[-46,-88],[-42,-80],[-18,-88],
-			[-53,-77],[-54,-58],[-54,-41],[-48,-38],[-36,-31],[-25,-38],[-19,-31],[-10,-49]]:
+	for pair in [[-53,-91],[-23,-121],[-19,-119],[-49,-92],[-46,-88],[-42,-80],[-19,-84],
+			[-53,-77],[-54,-54],[-54,-41],[-48,-38],[-36,-31],[-24,-38],[-19,-31],[-10,-49]]:
 		var p := point(Vector2(pair[0],pair[1]))
 		Festival.put(self,"Spruce",p,0,.84)
 		block(p+Vector3.UP*2,Vector3(2.36,4.5,2.36))
@@ -376,14 +376,14 @@ func pond() -> void:
 	for i in 18:
 		var v := c+Vector3(sin(i*2.4)*10,.025,cos(i*1.6)*6)
 		m.bar(v,v+Vector3(1+i%3,0,-.6),.035,Color("c9f3ff"))
-	# A pair of painted benches on the path.
-	for x in [-30,-17]:
+	# Leave the bend clear for walkers and pets. Both seats face the pond.
+	for x in [-23,-14]:
 		for side in [-1,1]:
-			m.box(Vector3(x+side,.34,60),Vector3(.2,.68,.6),WOOD)
-		m.box(Vector3(x,.68,60),Vector3(2.72,.16,.76),Color("d38b55"))
-		m.box(Vector3(x,1.09,59.68),Vector3(2.72,.59,.15),Color("b45a41"))
-		m.box(Vector3(x,1.43,59.68),Vector3(2.81,.13,.23),SNOW)
-		block(Vector3(x,.7,60),Vector3(2.72,1.4,.76))
+			m.box(Vector3(x+side,.34,61),Vector3(.2,.68,.6),WOOD)
+		m.box(Vector3(x,.68,61),Vector3(2.72,.16,.76),Color("d38b55"))
+		m.box(Vector3(x,1.09,60.68),Vector3(2.72,.59,.15),Color("b45a41"))
+		m.box(Vector3(x,1.43,60.68),Vector3(2.81,.13,.23),SNOW)
+		block(Vector3(x,.7,61),Vector3(2.72,1.4,.76))
 
 func cabins() -> void:
 	chalet(-25,125,-.25,2,"MOONRISE")
@@ -391,9 +391,9 @@ func cabins() -> void:
 	chalet(-58,117,.29,0)
 
 func groves(group: int) -> void:
-	var points := [[-46,71],[-39,64],[-48,83],[-34,87],[-29,91],[9,78],[14,73],
-		[9,66],[27,62],[23,80],[26,85],[-53,58],[-48,51],[-41,44],[-38,34],
-		[-29,117],[-20,117],[-47,121],[-42,130],[-38,140],[-31,145],[-3,146],
+	var points := [[-50,71],[-43,62],[-50,83],[-34,87],[-29,91],[9,78],[14,73],
+		[10,66],[27,62],[23,80],[26,85],[-53,58],[-48,51],[-41,44],[-38,34],
+		[-29,117],[-23,115],[-47,121],[-46,133],[-38,140],[-31,145],[-3,146],
 		[4,142],[18,134],[27,135],[42,121],[50,125],[53,120],[-66,116],[-69,121]]
 	for i in range(group,points.size(),2):
 		var base := Vector3(points[i][0],0,points[i][1])
@@ -406,7 +406,7 @@ func groves(group: int) -> void:
 		block(base+Vector3.UP*2,Vector3(1.45,4,1.45))
 
 func furniture() -> void:
-	for pair in [[-37,69],[-40,83],[-22,93],[-14,90],[-21,113],[-31,115],
+	for pair in [[-36,70],[-38,83],[-22,93],[-11,93],[-21,113],[-31,115],
 			[-35,123],[-23,135],[-9,134],[3,129],[4,82],[16,62]]:
 		lamp(Vector3(pair[0],0,pair[1]))
 	for j in 2:

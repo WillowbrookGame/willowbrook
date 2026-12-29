@@ -14,6 +14,7 @@ var survey = read("survey")
 var routes = read("routes")
 var island: Node3D
 var pier_art: Node3D
+var offshore := Node3D.new()
 var inshore: Node3D
 var snow: Node3D
 var ridge: Node3D
@@ -161,6 +162,7 @@ func _mainland() -> void:
 func _beach() -> void:
 	island = Node3D.new()
 	add_child(island)
+	island.add_child(offshore)
 	var shore := PackedVector2Array()
 	for p in read("coast"):
 		shore.append(Vector2(p[0],p[1]))
@@ -176,17 +178,17 @@ func _beach() -> void:
 		for v in [a,b,b+out,a,b+out,a+out]:
 			st.set_normal(Vector3.UP)
 			st.add_vertex(v)
-	var beach := mesh(island,st.commit(),Vector3.ZERO,Color("ffe09a"))
+	var beach := mesh(offshore,st.commit(),Vector3.ZERO,Color("ffe09a"))
 	beach.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for key in routes.fixed:
 		if key in ["charter","charter_end","side"]: continue
 		var f: Array = routes.fixed[key]
-		box(island,at(f,.03),Vector3(f[2],.45,f[3]),PIER)
+		box(offshore,at(f,.03),Vector3(f[2],.45,f[3]),PIER)
 	for p in [[-51,119],[-42,136],[-16,107],[14,125],[35,121],[46,122],[-21,134],[31,136]]:
-		_palm(island,at(p))
+		_palm(offshore,at(p))
 	for p in [[18,135],[3,113],[-14,131]]:
-		box(island,at(p,2),Vector3(8,4,6),Color("f7dd81"))
-		box(island,at(p,4.2),Vector3(9,.8,7),ROOF)
+		box(offshore,at(p,2),Vector3(8,4,6),Color("f7dd81"))
+		box(offshore,at(p,4.2),Vector3(9,.8,7),ROOF)
 	pier_art = Node3D.new()
 	island.add_child(pier_art)
 	prop(pier_art,"deep-sea-charters",Vector3(-37,-.72,140),1,PI)
@@ -204,6 +206,8 @@ func _mountains(parent: Node3D, close: bool) -> void:
 		var p := at(f,-6)
 		var r: float = f[2]
 		var h: float = f[3]
+		if f.size()>4:
+			cone(parent,p,f[4],f[4]*.95,5.65,ICE)
 		cone(parent,p,r,r*.56,h*.69,Color("5977aa") if close else Color("6886a8"))
 		cone(parent,p+Vector3.UP*h*.68,r*.59,r*.12,h*.32,WHITE if close else Color("bfd5e7"))
 		if close:

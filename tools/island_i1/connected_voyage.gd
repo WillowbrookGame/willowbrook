@@ -57,3 +57,30 @@ func _panel() -> void:
 	super._panel()
 	if not state.is_empty() and not failure and state.port=="home" and not state.aboard and not _flying():
 		_button("exit","Walk away",835,24,192,62)
+
+# The ferry strip belongs to the paused walking world. Only borrow its art.
+var shore_view
+func stream_beach(ferry_link) -> void:
+	var distance := Vector2(boat.position.x+5.,boat.position.z-122.).length()
+	if distance>225.:
+		if shore_view:
+			shore_view.queue_free()
+			shore_view = null
+			offshore.show()
+		return
+	if not shore_view and distance<175.:
+		shore_view = load("res://connected_coast.gd").new()
+		add_child(shore_view)
+		shore_view.begin(ferry_link)
+	if shore_view and not shore_view.finished:
+		shore_view.advance()
+		if shore_view.finished:
+			offshore.hide()
+			shore_view.show()
+
+func _travel_scenery(enabled: bool) -> void:
+	super._travel_scenery(enabled)
+	if shore_view: shore_view.visible = enabled and shore_view.finished
+
+func beach_ready() -> bool:
+	return shore_view!=null and shore_view.finished

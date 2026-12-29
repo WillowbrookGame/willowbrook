@@ -21,7 +21,7 @@ const PIER_TEXT := [
 	["E Take the helm  F Cast at berth",20],
 	["Deep Sea Charters Snowbell 0123456789 m/s",21],
 	["Snowbell",12],
-	["Buoys on Tow home A Left D Right Brake W Ahead S Reverse",20],
+	["Tow home A Left D Right Brake W Ahead S Reverse",20],
 ]
 var pier_text_step := 0
 var first_arrival := true

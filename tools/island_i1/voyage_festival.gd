@@ -1,5 +1,6 @@
 extends Node3D
 ## Snowbell stays walkable without loading the race scene or its interface.
+signal entering_activity
 signal returned
 signal garage_save(data: Dictionary)
 const PLAYER := preload("res://game/player.gd")
@@ -194,6 +195,7 @@ func _process(_dt: float) -> void:
 	var action := pending
 	pending = ""
 	set_process(false)
+	entering_activity.emit()
 	anchor = transform
 	top_level = true
 	global_transform = Transform3D.IDENTITY

@@ -7,5 +7,7 @@
   ],
   "marina": [-56,-16,-125,-80],
   "rail": [-118,20,19],
-  "liftZ": 72
+  "liftZ": 72,
+  "peakRadii": {"33": 21, "35": 29},
+  "runwayOmissions": [0,36]
 }

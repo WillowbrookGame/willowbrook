@@ -16,14 +16,33 @@ var hints := true
 var aboard_air := false
 var airborne_test
 
+var town_backdrop: Node3D
+
 func _mainland() -> void:
-	Aerial.new().mainland(self)
+	# A canceled staging pass can exit before this step.
+	town_backdrop = Node3D.new()
+	add_child(town_backdrop)
+	Aerial.new().mainland(town_backdrop)
+
+# The festival moves to world zero for its local race camera. The aerial
+# model of Town and its airport occupy those same coordinates.
+func _travel_scenery(enabled: bool) -> void:
+	super._travel_scenery(enabled)
+	town_backdrop.visible = enabled
+	ground.visible = enabled
 
 func _ready() -> void:
 	if tab_key=="i4-key": tab_key = "i6-key"
 	# Clear the north approach in the aerial backdrop. The I1 chart, all
 	# boat exclusions, the bridge, village and track keep their positions.
-	routes.omit.append_array([0.,36.])
+	var basin: Dictionary = read("voyage_basin")
+	routes.omit.append_array(basin.runwayOmissions)
+	# Pull the two rock faces clear of the northeast racing line. Keep
+	# their low tidal shelves over the original boat exclusions.
+	for id in basin.peakRadii:
+		var peak: Array = survey.peaks[int(id)]
+		peak.append(peak[2])
+		peak[2] = basin.peakRadii[id]
 	super._ready()
 	ground = Node3D.new()
 	add_child(ground)
@@ -52,7 +71,6 @@ func _ready() -> void:
 	camera.look_at_from_position(FIELD+Vector3(9,4,39),FIELD+Vector3(2,1,29))
 	courier.position = FIELD+Vector3(0,.04,32)
 	courier.rotation.y = PI
-	guide.hide()
 	if OS.has_feature("web") and not account:
 		var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
 		if "airfirst" in args or "seafirst" in args or "parktrip" in args:
@@ -180,7 +198,6 @@ func _draw_crew() -> void:
 		wake.hide()
 		line.hide()
 		bobber.hide()
-	guide.visible = state.aboard and guide.get_meta("guide",true)
 	# Move the blimp orbit to the west of the protected runway corridor.
 	if shore_safe and not in_activity:
 		rally.art.airship.position.x = -94.+65.*cos(rally.art.clock*.096)
@@ -215,8 +232,6 @@ func _action(key: String) -> void:
 	if key=="hints": hints = not hints
 	elif key in ["fly","guideRide","airRide","launch","touchdown","rescue","transfer"]:
 		_send({"op":key})
-	elif key=="guide" and state.aboard:
-		guide.set_meta("guide",not guide.get_meta("guide",true))
 	else: super._action(key)
 
 func _desk() -> void:

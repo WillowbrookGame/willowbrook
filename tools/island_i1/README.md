@@ -74,7 +74,7 @@ node game/network/browser/test_fishing_progress_preview.mjs game/network/browser
 The launcher starts a temporary loopback host and stops it on exit. It uses no accounts.
 Use --pair alone to play with a second window at the pier. Each captain starts on the
 charter pier. Press E to board, hold S to reverse into open water, Space to brake, A/D to
-turn and W to go ahead. H toggles the optional guide buoys. The small chart points north.
+turn and W to go ahead. The small chart points north.
 Return to the water 11–25 m south of the berth, within 10 m either side, slow below 2 m/s
 and press E for dock assist. T calls a tow. F at the pier tests the berth cast or retrieves
 the line. Esc closes the client. The screen controls also accept simultaneous touches.
@@ -118,7 +118,7 @@ GODOT_EXE --headless --fixed-fps 60 --path ../voyage res://voyage_sweep.tscn
 python tools/island_i1/play.py ../voyage GODOT_EXE --voyage
 ```
 
-Follow the buoys through the break in the mountains and brake before the dock.
+Look for the opening between the snowy peaks and brake before the dock.
 Press E below 2 m/s when Dock appears. Walk with W/S, turn with A/D and use E at
 the gate, practice school, garage, trophy hall or pier. The side streets loop back
 to the main path. The new village buildings are exterior scenery. Leave an activity
@@ -478,10 +478,35 @@ no tracked travel instances or orphan nodes. Idle resources rose by ten
 on first use. Reported idle video memory went from 191.14 to 206.81 MiB,
 level over the last return and cancel. Recheck on longer mixed routes.
 
-For polish, remove route buoys and show Snowbell's peaks from the normal
-beach at their charted bearing. Check the Gannet Point sightline before
-boarding and after returning. Replace the voyage's flat beach and box
-shops with the actual textured Willowbrook shore as the boat approaches,
-before docking. Stage visuals only, reuse resident assets and keep the
-distant model until ready. Check circling, retreat and re-entry for pops,
-hitches and retained memory. Keep the tow and rescue actions.
+### Island polish
+
+The connected preview draws the charted Snowbell peaks from the walking
+beach. Keep Strand, Pennants and Shade. The four offshore cove sectors
+and old Gannet Point model conflict with navigable water. The chart stays
+available, but the route buoys, toggle and H shortcut are gone. The
+two tapered foam ribbons use one mesh and at most 22 stern samples.
+
+Begin borrowing static beach meshes and materials within 175 m of the
+island center. Keep the proxy until the last slice and drop the detailed
+view beyond 225 m. Neither fishing logic nor collisions move to the boat.
+The charter pier keeps its own shell, hull and floor checks. For a visual
+check, look southwest from the pier, reverse out, turn, sail to Snowbell
+and come home. Circle the shore or reverse the approach to check the swap.
+
+Walk the marina path and park loop both ways with a pet. Check the pond
+benches, lamps, signs and spruce clearance. The two northeast peaks keep
+their tidal shelves while their upper slopes clear the track. The race
+moves to world zero, so hide Town, the airfield, ferry and beach for the
+same interval. Check the shortcut, return to the plaza and board again.
+
+One TB361FU Chrome tab completed the sailing loop. The menu appeared in
+67 ms, then selection to controls took 1,724 ms. The 259.4 ms peak at
+preparation step 11 needs review against the previous 192.7 ms peak.
+The second large frame was 194.7 ms when the detailed shore was ready.
+Outbound averaged 44.3 FPS with 35.3 ms p95. Festival setup coincided
+with 118.9 and 148.2 ms frames. Return averaged 44.9 FPS with 34.4 ms
+p95 and 82.7 ms worst. The shore was detailed 128 m from the pier.
+No tracked travel nodes survived. Check the roughly 20 MiB retained
+video memory on a longer run. Desktop exercised the race with accelerated
+simulation, the park and both directions around the island. Check the
+tight-turn wake and a manual lap with the shortcut on the next playtest.

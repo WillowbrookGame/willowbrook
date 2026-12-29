@@ -115,6 +115,7 @@ func _step_build() -> void:
 			details.add_child(rally)
 			_note("festival_attached")
 			rally.garage_save.connect(func(data): _send({"op":"garage","value":data}))
+			rally.entering_activity.connect(_enter_activity)
 			rally.returned.connect(_return_to_plaza)
 		4:
 			rally.advance()
@@ -221,7 +222,6 @@ func _process(dt: float) -> void:
 			# Start the park on final so the pond is already there on landing.
 			town.stream_park(Vector3.ZERO)
 		if active!=town.park_ready: _note("park_ready" if town.park_ready else "park_drop")
-	if in_activity and rally and rally.pending=="" and town.visible: town.hide()
 	if walking and not in_activity:
 		if trial: trial.walk(dt)
 		else:
@@ -234,9 +234,17 @@ func _controls() -> void:
 	elif not state.ashore: super._controls()
 	else: _send({"op":"idle"})
 
+func _enter_activity() -> void:
+	town.hide()
+	_travel_scenery(false)
+
+func _travel_scenery(enabled: bool) -> void:
+	island.visible = enabled
+	ferry.visible = enabled
+
 func _return_to_plaza() -> void:
 	in_activity = false
-	guide.visible = guide.get_meta("guide",true)
+	_travel_scenery(true)
 	town.show()
 	ridge.visible = not details
 	_note("plaza")
@@ -267,8 +275,6 @@ func _action(key: String) -> void:
 			_send({"op":"board"})
 			return
 		in_activity = true
-		guide.set_meta("guide",guide.visible)
-		guide.hide()
 		touched.clear()
 		rally.open_activity(action)
 		_note("activity")

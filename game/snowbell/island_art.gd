@@ -327,7 +327,10 @@ func _airport() -> void:
 	_snowman(Vector3(10,0,-6),1.38)
 	_round_block(Vector3(10,0,-6),2.08,5.8)
 	for j in 7:
-		_pine(Vector3(-22.9,0,-30+j*9),rng.randf_range(4,9))
+		var height := rng.randf_range(4,9)
+		# The west footpath runs past Trophy Hall to the bakery.
+		if village_viaduct and j==3: continue
+		_pine(Vector3(-22.9,0,-30+j*9),height)
 	# The connected island puts the lift beyond the runway, over the park.
 	for side in [-1,1]:
 		m.bar(Vector3(-58,26,cable_z+side*1.6),Vector3(54,24,cable_z+side*1.6),.137,EDGE)
@@ -450,7 +453,10 @@ func _circuit(first_frame := 0, stop_frame := 2147483647) -> void:
 				# The inside shoulder of the starting straight borders the
 				# walkable apron. Its own lodges and trees fill that space.
 				if winter and side<0 and a.origin.x>25 and absf(a.origin.z)<41: continue
-				var point := Vector3(10.6*side,-.62,0)
+				# Leave clearance behind the rail for the chase camera, even
+				# when a bank tilts the top of a fir back toward the road.
+				var setback := 1.7 if village_viaduct and winter else 0.
+				var point := Vector3((10.6+setback)*side,-.62,0)
 				if not winter:
 					scenery.roadside(m,id,i,side,bridge)
 				elif bridge:
@@ -458,11 +464,11 @@ func _circuit(first_frame := 0, stop_frame := 2147483647) -> void:
 					m.ball(Vector3(7.68*side,3.75,0),Vector3.ONE*.49,P.GOLD,6)
 				elif i%54==0 and (side==1 or progress>.08 and progress<.93):
 					var lodge := Festival.put(landscape,"Workshop" if i%108 else "Clock")
-					lodge.transform = a*Transform3D(Basis(Vector3.UP,-side*PI*.5),Vector3(12.4*side,-.59,0))
+					lodge.transform = a*Transform3D(Basis(Vector3.UP,-side*PI*.5),Vector3((12.4+setback)*side,-.59,0))
 					lodge.visibility_range_end = 131
 				elif i%27==0:
 					var fir := Festival.put(landscape,"Spruce")
-					fir.transform = a.translated_local(Vector3(11.5*side,-.6,0))
+					fir.transform = a.translated_local(Vector3((11.5+setback)*side,-.6,0))
 					fir.visibility_range_end = 119
 				elif i%45==0:
 					_snowman(point,1.35)

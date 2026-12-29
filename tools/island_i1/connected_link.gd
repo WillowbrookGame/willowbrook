@@ -15,6 +15,7 @@ var last_mouse := Input.MOUSE_MODE_VISIBLE
 var pilot: Node3D
 var returning := ""
 var building_coast := false
+var horizon: MeshInstance3D
 var building_field := false
 var disconnected := false
 const Desk := preload("res://connected_desk.gd")
@@ -166,6 +167,8 @@ func _prepare_departure() -> void:
 			boarding = 0
 			_pick("exit")
 		return
+	if desk.pier and voyage and prep>TRAVEL_SCRIPTS.size()+2:
+		voyage.stream_beach(town.ferry_link)
 	if not _choice_available():
 		_pick("exit")
 		return
@@ -193,11 +196,11 @@ func _prepare_departure() -> void:
 			3: voyage.build_mainland()
 			4: voyage.camera.cull_mask = normal_mask
 			5: voyage.ground.show()
-			6: pass # Let the last draw finish before reserving the plane.
+			6: pass # Let the last draw finish before reserving a seat.
 			_:
 				# Do not reserve a seat before the correct landing is safe.
 				if desk.pier:
-					if not voyage.home_safe: return
+					if not voyage.home_safe or not voyage.beach_ready(): return
 					voyage._send({"op":choice,"boat":invitation})
 				else:
 					if voyage.strip!="home": return
@@ -239,6 +242,14 @@ func _process(_dt: float) -> void:
 		open(true)
 		return
 	if not active:
+		var crossing = town.ferry_link
+		if crossing and crossing.coast and crossing.stage>14:
+			if not is_instance_valid(horizon):
+				horizon = load("res://connected_coast.gd").skyline(crossing.coast)
+			# Scale about the eye so Town fog and clipping do not erase distant peaks.
+			var eye: Vector3 = town.camera.global_position
+			eye.y = -.16
+			horizon.global_position = eye.lerp(horizon.get_meta("origin"),horizon.scale.x)
 		if town._at_field() and not is_instance_valid(pilot):
 			pilot = load("res://game/avatars/catalog.gd").instantiate_player("female-a")
 			town.air_link.field.add_child(pilot)
@@ -278,6 +289,8 @@ func _process(_dt: float) -> void:
 		if ferry.stage<=ferry.LAST_STAGE and not ferry._failed: ferry._prepare(true)
 	if building_field and not air._ready_to_walk and not air.failed:
 		air._advance()
+	if ferry.coast and ferry.stage>ferry.LAST_STAGE and s.aboard:
+		voyage.stream_beach(ferry)
 	if returning=="": return
 	if returning=="airfield" and not air._ready_to_walk and not air.failed: return
 	if returning=="beach" and not ferry.on_island and ferry.stage<=ferry.LAST_STAGE and not ferry._failed: return

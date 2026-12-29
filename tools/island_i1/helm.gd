@@ -4,7 +4,7 @@ const HOME := Vector3(-48,0,151)
 const INK := Color("103646ed")
 const MINT := Color("89efd1")
 const GOLD := Color("ffdb82")
-const KEYS := {"board":KEY_E,"dock":KEY_E,"cast":KEY_F,"tow":KEY_T,"guide":KEY_H}
+const KEYS := {"board":KEY_E,"dock":KEY_E,"cast":KEY_F,"tow":KEY_T}
 const MOTION := {"port":KEY_A,"starboard":KEY_D,"ahead":KEY_W,"reverse":KEY_S,"stop":KEY_SPACE}
 var link := StreamPeerTCP.new()
 var buffer := ""
@@ -13,10 +13,12 @@ var touched := {}
 var buttons := {}
 var layer := Control.new()
 var font := ThemeDB.fallback_font
-var guide := Node3D.new()
 var bobber: MeshInstance3D
 var line: MeshInstance3D
-var wake := Node3D.new()
+var wake := MeshInstance3D.new()
+var foam := ImmediateMesh.new()
+var trail := PackedVector3Array()
+var last_stern := Vector3.INF
 var follow := PI
 var last_tick := -1
 var focused := true
@@ -30,7 +32,6 @@ var step := 0
 var began := 0
 var log_file: FileAccess
 var failure := ""
-var markers := PackedVector2Array()
 
 func _ready() -> void:
 	var port := 0
@@ -48,21 +49,14 @@ func _ready() -> void:
 	camera.far = 2500
 	camera.near = .12
 	camera.fov = 61
-	add_child(guide)
+	var paint_ := StandardMaterial3D.new()
+	paint_.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint_.vertex_color_use_as_albedo = true
+	paint_.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wake.mesh = foam
+	wake.material_override = paint_
+	wake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(wake)
-	for side in [-1,1]:
-		for i in 11:
-			var stripe := box(wake,Vector3(side*(2.+i*.32),0,-4.-i),Vector3(.23,.04,.68),Color("a3e6e4"))
-			stripe.rotation.y = -.34*side
-	var along := 63.
-	for point in routes.paths.outbound:
-		if point[2]<along: continue
-		along += 62.
-		var base := at(point,SEA)
-		cone(guide,base,.54,.38,1.25,ROOF)
-		cone(guide,base+Vector3.UP*.71,.4,.32,.22,WHITE)
-		cone(guide,base+Vector3.UP*1.08,.31,.08,.58,GOLD)
-		markers.append(_map_point(point))
 	bobber = cone(self,HOME,.21,.13,.6,ROOF)
 	line = box(self,Vector3(-45.25,.46,151.75),Vector3(.035,.035,5.8),WHITE)
 	line.look_at(Vector3(-48,0,151))
@@ -110,8 +104,7 @@ func _input(e: InputEvent) -> void:
 			return
 
 func _action(key: String) -> void:
-	if key=="guide": guide.visible = not guide.visible
-	else: _send({"op":key})
+	_send({"op":key})
 
 func _down(key: String) -> bool:
 	return touched.values().has(key) or (focused and Input.is_physical_key_pressed(MOTION[key]))
@@ -134,6 +127,60 @@ func _receive() -> void:
 		if cut>=0:
 			state = JSON.parse_string(buffer.left(cut).get_slice("\n",buffer.left(cut).count("\n")))
 			buffer = buffer.substr(cut+1)
+# Sample the stern in world space. Both ribbons share one opaque surface.
+# Only rebuild on a new pose, with a bounded history even at low speed.
+func _wake(b: Dictionary,riding: bool) -> void:
+	if not riding or b.speed<=2.:
+		wake.hide()
+		trail.clear()
+		last_stern = Vector3.INF
+		return
+	var forward := Vector3(sin(b.yaw),0,cos(b.yaw))
+	var stern := Vector3(b.x,SEA+.051,b.z)-forward*3.25
+	if last_stern==stern: return
+	if last_stern.distance_squared_to(stern)>25.: trail.clear()
+	last_stern = stern
+	if trail.is_empty() or trail[0].distance_squared_to(stern)>.49:
+		trail.insert(0,stern)
+		if trail.size()>22: trail.resize(22)
+	if trail.size()<2: return
+	foam.clear_surfaces()
+	foam.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var length := clampf(b.speed*.96,3.,14.)
+	var prev := stern
+	var prev_axis := Vector3.UP.cross(forward)
+	var run := 0.
+	var previous := 0.
+	for i in range(1,trail.size()):
+		var sample := trail[i]
+		var step := sample.distance_to(prev)
+		if step<.01: continue
+		var axis := Vector3.UP.cross((prev-sample)/step)
+		if axis.dot(prev_axis)<.1:
+			if i==1: axis = prev_axis
+			else: break
+		var next := prev.lerp(sample,minf(1.,(length-run)/step))
+		run += step
+		var t := minf(1.,run/length)
+		for side: float in [-1.,1.]:
+			var a := prev+prev_axis*side*(1.28+previous*length*.29)
+			var b_ := next+axis*side*(1.28+t*length*.29)
+			var w := prev_axis*side*.42*(1.-previous)
+			var u := axis*side*.42*(1.-t)
+			_foam_strip(a-w,a,b_-u,b_,Color("52c8ce"),Color("f1ffff"))
+			_foam_strip(a,a+w*.54,b_,b_+u*.54,Color("f1ffff"),Color("93e2e5"))
+		if t>=1.: break
+		previous = t
+		prev = next
+		prev_axis = axis
+	foam.surface_end()
+	wake.show()
+
+func _foam_strip(a: Vector3,b: Vector3,c: Vector3,d: Vector3,inner: Color,outer: Color) -> void:
+	for p in [a,b,c,c,b,d]:
+		foam.surface_set_color(inner if p==a or p==c else outer)
+		foam.surface_add_vertex(p)
+
 func _process(dt: float) -> void:
 	layer.queue_redraw()
 	_receive()
@@ -164,10 +211,7 @@ func _process(dt: float) -> void:
 	boat.visible = (boat.position-p).length()<210
 	line.visible = state.cast
 	bobber.visible = state.cast
-	wake.visible = b.speed>2 and boat.visible
-	wake.position = Vector3(b.x,SEA+.04,b.z)
-	wake.rotation.y = b.yaw
-	wake.scale.z = maxf(.5,b.speed/14.5)
+	_wake(b,riding)
 	if riding:
 		follow = lerp_angle(follow,b.yaw,1.-exp(-dt*7))
 		var dir := Vector3(sin(follow),0,cos(follow))
@@ -218,8 +262,6 @@ func _map() -> void:
 	layer.draw_circle(_map_point(chart.snow),31,ICE)
 	layer.draw_circle(_map_point(chart.snow),22,Color("edfaff"))
 	layer.draw_rect(Rect2(1197,45,22,7),GOLD)
-	if guide.visible:
-		for pt in markers: layer.draw_circle(pt,1.65,GOLD)
 	var pos := _map_point([state.boat.x,state.boat.z]) if state.get("aboard",state.helm) else _map_point([-48,151])
 	var dir := Vector2(sin(state.boat.yaw),cos(state.boat.yaw))
 	layer.draw_circle(pos,5,INK)
@@ -253,7 +295,6 @@ func _panel() -> void:
 		elif state.warning: msg = "Open ocean ahead. Turn back toward the islands."
 		elif state.near and not state.ready: msg = "Brake to dock at the pier."
 		elif dist<9 and not msg: msg = "Hold Reverse to back out of the berth."
-		_button("guide","Buoys   "+("on" if guide.visible else "off"),939,23,131,51)
 		_button("tow","Tow back" if state.get("port","home")!="home" else "Tow home",939,84,131,51)
 		if not state.assist:
 			_button("port","A   Left",24,606,133,86)
