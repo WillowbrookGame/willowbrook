@@ -197,3 +197,48 @@ interval went from 308.4 to 203.8 to 132.4 ms. The following interval took
 111.1 ms. Navigation to the first controls draw was 9.03 s before and 8.95 s
 after. The character draw finished at 9.06 s. Some rendering moved into
 engine startup. Recheck the two adjacent pauses during integrated travel.
+
+## I5 - Bay flight (optional Web prototype)
+
+Follow the I3 staging, import, survey and route steps above in a new folder.
+Append `--bay` to both `stage_voyage.py` and `voyage_web.py` commands. Use the
+same custom Web template as the charter. Run the offline checks with
+`node tools/island_i1/voyage_bay_checks.mjs ../voyage`. The test covers both
+circuits with each seat count, stale readiness, clearance, pilot permissions,
+turnback, disconnect and recovery. Each local host has one Courier.
+
+Open the root URL in a new profile for manual play. The first disposable
+server profile has the existing three Air Mail stamps. Other profiles have
+none. Choose Fly the bay, optionally invite a rider at the field, then Take
+off. A guest can accept from a separate profile. A third player can watch
+the plane from the field. The host checks stamps, seats, readiness and input,
+then advances one pose for all viewers at 60 Hz. Only an opaque ticket lives
+in the tab. Reloading recovers the profile while the local host is alive.
+The trial never reads or writes real accounts.
+
+Use the touch controls or A/D to turn, W/S to climb and descend, Space to
+boost, H to look back and E for boarding, launch or landing. Flight starts
+northbound. Follow the home hint to the north side of the runway, turn south
+below 48 m and select Land at home. Line up within 14 m of the centerline
+64 to 125 m north of the field center. Both clients must report a solid
+runway. Return now recovers a rider or ends a pilot's trip. Pilot loss sends
+both seats home. A new pilot request can use the aircraft again.
+
+For Web timings, open `/?loops` first, then `/?watch` and `/?guest&mate` in
+two independent browser profiles before the first landing. The trial sends
+flight inputs through the normal control protocol and taps the touch targets.
+The second circuit reverses direction with a guest. For the boosted Snowbell
+flyover use `/?fast` on a fresh host. Count the elapsed time from snow_ready
+to strip_crossing as the conservative margin to the 47.5 m radius. The
+aircraft stays high. I6 will need a separate descent and exit-path check.
+The trial uses the shared geography, batched aerial proxies and the Town
+distance meshes. Gameplay interiors and the Reef remain unloaded.
+
+On the TB361FU, a single Chrome tab ran the two circuits at 61.9 FPS each
+from takeoff through rollout. The 95th percentiles were 27.2 and 27.1 ms.
+Worst frames were 89.1 and 39.9 ms. Peak reported video memory was 39.1 MiB.
+The desktop flyover gave 18.31 s of margin after the strip collision checks.
+The tablet run used the refined storefronts and braking. The final export
+also fixes the degree glyph. There is no matching flight route in the I4
+parent. Full Town integration, production profiles and Snowbell landing
+are outside this prototype.

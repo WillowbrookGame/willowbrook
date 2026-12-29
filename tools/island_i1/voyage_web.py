@@ -17,6 +17,7 @@ parser.add_argument('log', type=Path)
 parser.add_argument('--port',type=int,default=18343)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--pier',action='store_true')
+mode.add_argument('--bay',action='store_true')
 mode.add_argument('--fleet',action='store_true')
 args=parser.parse_args()
 local='127.0.0.1'
@@ -25,18 +26,18 @@ lock=threading.Lock()
 def record(data,role):
     with lock, args.log.open('a',encoding='utf8') as out:
         row=[time.time(),data]
-        if args.fleet: row.append(role)
+        if args.fleet or args.bay: row.append(role)
         out.write(json.dumps(row,separators=(',',':'))+'\n')
 
 files={'index.js':'application/javascript','index.wasm':'application/wasm','index.pck':'application/octet-stream',
        'index.audio.worklet.js':'application/javascript','index.audio.position.worklet.js':'application/javascript'}
 page=b"""<!doctype html><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no">
 <style>body{margin:0;background:#103646;color:white;font:20px system-ui}canvas{position:absolute;inset:0;touch-action:none}p{position:absolute;top:37%;width:100%;text-align:center}</style>
-<canvas id="canvas"></canvas><p id="load">Preparing Willowbrook Island...</p><script src="/index.js"></script>
+<canvas id="canvas"></canvas><p id="load">Preparing Willowbrook...</p><script src="/index.js"></script>
 <script>
 window.WillowbrookMovement={padConnected:i=>!!navigator.getGamepads?.()[i]?.connected};
 const label=document.getElementById('load');
-window.sample=s=>fetch('/trace',{method:'POST',headers:{'X-Role':new URLSearchParams(location.search).has('mate')?'mate':'lead'},body:s}).catch(()=>{});
+window.sample=s=>fetch('/trace',{method:'POST',headers:{'X-Role':new URLSearchParams(location.search).has('watch')?'watch':new URLSearchParams(location.search).has('mate')?'mate':'lead'},body:s}).catch(()=>{});
 const report=(s)=>{sample(JSON.stringify(['message',performance.now(),String(s).slice(0,600)]))};
 window.onerror=report;
 const engine=new Engine({executable:"index",canvas:document.getElementById('canvas'),args:["--","--willowbrook-lazy-scene"],
@@ -100,7 +101,7 @@ def connect(ws):
             except OSError:
                 pass
 
-host=subprocess.Popen(['node',Path(__file__).with_name('host.mjs'),args.stage,'--fleet' if args.fleet else '--voyage']+(['--pier'] if args.pier else []),stdout=subprocess.PIPE,text=True)
+host=subprocess.Popen(['node',Path(__file__).with_name('host.mjs'),args.stage,'--bay' if args.bay else '--fleet' if args.fleet else '--voyage']+(['--pier'] if args.pier else []),stdout=subprocess.PIPE,text=True)
 try:
     port=int(host.stdout.readline())
     with serve(connect,local,args.port+1,origins=[origin],max_size=512,compression=None) as ws:

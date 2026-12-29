@@ -23,8 +23,8 @@ for name in names:
         dest.parent.mkdir(exist_ok=True,parents=True)
         shutil.copy2(src,dest)
 proj = target/'project.godot'
-scene = 'voyage_crew.tscn' if '--fleet' in sys.argv else 'voyage.tscn'
-proj.write_text(proj.read_text().replace('ocean.tscn',scene).replace('I1 Survey','I3 Village')+
+scene = 'voyage_bay.tscn' if '--bay' in sys.argv else 'voyage_crew.tscn' if '--fleet' in sys.argv else 'voyage.tscn'
+proj.write_text(proj.read_text().replace('ocean.tscn',scene).replace('I1 Survey','I5 Bay' if '--bay' in sys.argv else 'I3 Village')+
                 '\ndriver/depth_prepass/enable.web=false\nshading/overrides/force_vertex_shading.web=true\n')
 meta = json.loads((target/'inputs.json').read_text())
 for src in HERE.glob('voyage*'):
@@ -36,7 +36,9 @@ for src in HERE.glob('voyage*'):
 for name in ['stage_voyage.py','host.mjs','play.py']:
     src=HERE/name
     meta['sha256'][src.relative_to(root).as_posix()]=hashlib.sha256(src.read_bytes()).hexdigest()
-for name in ['snowbell/island_art.gd','snowbell/island.gd','snowbell/race.gd','snowbell/club.gd',
+for name in ['town_distance.res','home/neighborhood/street_layout.gd','snowbell/shapes.gd',
+             'airfield/strip.glb','airfield/hangar.glb','airfield/tower.glb','airfield/propeller.glb',
+             'airfield/courier_0.glb','airfield/pilot_license.gd','snowbell/island_art.gd','snowbell/island.gd','snowbell/race.gd','snowbell/club.gd',
              'network/browser/activity_saves.mjs']:
     meta['sha256']['game/'+name]=hashlib.sha256((GAME/name).read_bytes()).hexdigest()
 (target/'inputs.json').write_text(json.dumps(meta,indent=2))
