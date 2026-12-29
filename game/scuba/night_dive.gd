@@ -48,9 +48,9 @@ func setup(scene: Node3D,session: Node) -> void:
 	reef.add_child(self)
 	if account!=null and account.has_signal("bloom_reply"): account.bloom_reply.connect(_reply)
 	mask=_read()
-	add_child(lights)
-	lights.setup(reef)
 	_shared=account!=null and account.get("world_clock")!=null
+	add_child(lights)
+	lights.setup(reef,_shared)
 	_sync_sites()
 	var stream: RefCounted=reef.art.stream
 	groups.resize(4)

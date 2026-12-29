@@ -68,8 +68,32 @@ through dawn and daytime. The diver earned five Stars once during sunrise.
   P95 was 48.2 ms with 120, 155 and 131 ms stalls. Peak reported video
   allocation was 201.63 MiB. This is a short scripted check.
 - Forced night and noon changes had 134 and 247 ms gaps. No 100 ms gap
-  occurred during the sunrise change. Recheck the noon gap with a continuous
-  transition before expanding the route. Profile entry separately for S4.
+  occurred during the sunrise change. See the follow-up below. Profile entry
+  separately for S4.
+
+### D3 · Diver lamp at sunrise
+
+The first removal of the diver's point light at the end of sunrise triggered
+four WebGL program links. Delaying removal of that light alone moved the stall
+with it. With the shared clock, the lamp now follows the diver and fades to
+zero energy while the beacon and other night effects hide.
+
+One paired TB361FU check against `ea60cf2` used a single Chrome tab per run,
+a scripted friend and a storm at Moonbell. The last six seconds of sunrise
+ran at normal speed. Two nine-second laps used the touch motion vector.
+
+| Godot measurement | Original | Zero energy |
+| --- | ---: | ---: |
+| Peak at end of sunrise | 217.1 ms | 48.2 ms |
+| New programs at transition | 4 | 0 |
+| Swimming FPS / p95 | 32.66 / 40.3 ms | 31.55 / 41.0 ms |
+| First lap peak | 51.0 ms | 116.5 ms |
+| Second lap peak | 56.6 ms | 46.2 ms |
+
+Two first-lap program links had shader lengths and defines matching the
+original no-omni variants. Track the 116.5 ms first-use frame and check
+daytime speed on a longer route during S4. One pair cannot establish a
+steady FPS cost. The second lap had no new program links.
 
 ## D2 · Blue moonlight and warm windows
 

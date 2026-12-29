@@ -69,7 +69,7 @@ func _plant(_asset: Resource,p: Vector3,index: int) -> Node3D:
 	_ambient.add_child(cluster)
 	return cluster
 
-func setup(scene: Node3D) -> void:
+func setup(scene: Node3D,shared_clock: bool) -> void:
 	reef=scene
 	add_child(_ambient)
 	flecks=_batch(840,true)
@@ -93,7 +93,13 @@ func setup(scene: Node3D) -> void:
 	_lamp.light_energy=1.32
 	_lamp.omni_range=7.5
 	_lamp.shadow_enabled=false
-	_ambient.add_child(_lamp)
+	# Hiding the diver's light at dawn compiles new Web shader variants.
+	# Let it follow the diver even while night effects sleep at zero energy.
+	if shared_clock:
+		_lamp.position=Vector3.UP*.93
+		reef.diver.add_child(_lamp)
+	else:
+		_ambient.add_child(_lamp)
 	_beacon.light_color=GOLD
 	_beacon.light_energy=3.65
 	_beacon.omni_range=9
@@ -130,7 +136,8 @@ func _wake(p: Vector3) -> void:
 
 func begin(dt: float,t: float,p: Vector3) -> void:
 	_age+=dt
-	_lamp.position=p+Vector3.UP*.93
+	if _lamp.get_parent()==_ambient:
+		_lamp.position=p+Vector3.UP*.93
 	reef.art.polyps.set_shader_parameter("diver",p)
 	reef.art.polyps.set_shader_parameter("tide",t)
 	glow.mesh.material.set_shader_parameter("clock",t)
