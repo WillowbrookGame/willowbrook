@@ -13,6 +13,24 @@ var anchor: Transform3D
 var look := 0.
 var travel := Vector2.ZERO
 
+# Warm the race HUD's largest glyphs a few at a time after the pier is safe.
+# Use the HUD viewport's font scale so the race can use the same glyph atlas.
+const RACE_TEXT := [
+	["Hold GAS",23,9], [" on 1 for",23,9], [" a boost!",23,9],
+	["Practice",17,6], ["Hold a",16,6], [" turn +",16,6], [" drift",16,6],
+	["3",75,0], ["21",75,0], ["1st",40,0], ["‹›",46,0], ["GO",68,14], ["!",68,14],
+]
+var text_step := 0
+
+func prepare_race_text(panel: Control) -> void:
+	if text_step>=RACE_TEXT.size(): return
+	var part: Array = RACE_TEXT[text_step]
+	text_step += 1
+	var outside := Vector2(-1024,-256)
+	if part[2]:
+		panel.draw_string_outline(display.font,outside,part[0],HORIZONTAL_ALIGNMENT_LEFT,-1,part[1],part[2])
+	panel.draw_string(display.font,outside,part[0],HORIZONTAL_ALIGNMENT_LEFT,-1,part[1])
+
 func skate_profile_id() -> int:
 	return 1
 
@@ -25,6 +43,7 @@ func submit(_session: Node,_key: String,data: Dictionary) -> bool:
 
 func _ready() -> void:
 	# Hold this scene inert until the exit path is ready.
+	reuse_practice_preview = true
 	_old_scale = get_viewport().scaling_3d_scale
 	add_child(art)
 	art.course = course

@@ -437,6 +437,7 @@ func _run() -> void:
 	_button(JOY_BUTTON_DPAD_RIGHT)
 	_button(JOY_BUTTON_A)
 	_check(w.display.mode=="walk" and w.player.is_physics_processing() and w.art.terminal.visible and w.plane.visible,"Leave restores the airport and walking")
+	_test_practice_preview(w)
 	_test_series_scene(w)
 	w.player.held.up = true
 	for i in 270:
@@ -455,6 +456,30 @@ func _run() -> void:
 	for i in 6: await process_frame
 	print("SNOWBELL_PASSED" if failures==0 else "SNOWBELL_FAILED")
 	quit(0 if failures==0 else 1)
+
+func _test_practice_preview(w: Node) -> void:
+	var track: int = w._selected
+	var kit: int = w.club.kit
+	w.reuse_practice_preview = true
+	w._selected = Race.Course.SNOW
+	w._garage()
+	var preview: Node = w.karts[0]
+	w._command("practice")
+	_check(w.karts.size()==1 and w.karts[0]==preview,"Snow practice keeps the showroom kart")
+	w._garage()
+	preview = w.karts[0]
+	w.club.kit = (kit+1)%81
+	w._command("practice")
+	_check(w.karts[0]!=preview and w.race.grid[0].kit==w.club.kit,"A changed kit replaces the preview")
+	w.club.kit = kit
+	w._garage()
+	preview = w.karts[0]
+	w._command("next")
+	w._command("practice")
+	_check(w.karts[0]!=preview,"Other courses build their own kart effects")
+	w._back()
+	w._selected = track
+	w.reuse_practice_preview = false
 
 func _test_series_scene(w: Node) -> void:
 	w._garage()

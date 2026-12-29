@@ -22,6 +22,8 @@ var in_activity := false
 var last_home := false
 var pier_body: StaticBody3D
 var last_slice := 0
+var jobs: Array[Callable] = []
+var snow_rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	super._ready()
@@ -76,16 +78,16 @@ func _note(what: String) -> void:
 func _snowfall() -> void:
 	# Reuse the village's vertex colours. Three repeating layers drift over
 	# one another without a new particle shader or an emitter warm-up.
-	flakes = Node3D.new()
-	details.add_child(flakes)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 164
-	for j in 3:
-		var paint_ := Village.Paint.new()
-		for i in 86:
-			var p := Vector3(rng.randf_range(-13,13),rng.randf_range(-6,6),rng.randf_range(-13,13))
-			for y in [-12,0,12]: paint_.box(p+Vector3.UP*y,Vector3.ONE*(.034+j*.009),WHITE)
-		paint_.put(flakes,"Snow")
+	if not flakes:
+		flakes = Node3D.new()
+		details.add_child(flakes)
+		snow_rng.seed = 164
+	var j := flakes.get_child_count()
+	var paint_ := Village.Paint.new()
+	for i in 86:
+		var p := Vector3(snow_rng.randf_range(-13,13),snow_rng.randf_range(-6,6),snow_rng.randf_range(-13,13))
+		for y in [-12,0,12]: paint_.box(p+Vector3.UP*y,Vector3.ONE*(.034+j*.009),WHITE)
+	paint_.put(flakes,"Snow")
 
 func _step_build() -> void:
 	if retry or Time.get_ticks_msec()<delay_until: return
@@ -98,11 +100,15 @@ func _step_build() -> void:
 		0:
 			town = Village.new()
 			details.add_child(town)
-			town.terrain()
-		1: town.cottages()
-		2: town.square()
-		3: _snowfall()
-		4:
+			jobs = town.jobs()
+		1:
+			var task: Callable = jobs.pop_front()
+			task.call()
+			if not jobs.is_empty(): return
+		2:
+			_snowfall()
+			if flakes.get_child_count()<3: return
+		3:
 			_note("festival_begin")
 			rally = Festival.new()
 			_note("festival_constructed")
@@ -110,12 +116,12 @@ func _step_build() -> void:
 			_note("festival_attached")
 			rally.garage_save.connect(func(data): _send({"op":"garage","value":data}))
 			rally.returned.connect(_return_to_plaza)
-		5:
+		4:
 			rally.advance()
 			if not rally.prepared: return
 			proxy.hide()
 			survey_tick = Engine.get_physics_frames()+2
-		6:
+		5:
 			if Engine.get_physics_frames()<survey_tick: return
 			if not _safe_path():
 				retry = true
@@ -152,6 +158,7 @@ func prepare(p: Vector3,force := false) -> void:
 		home_safe = true
 		_note("home_ready")
 	if stage>=0 and (not details or d>267.):
+		jobs.clear()
 		for node in [town,rally,flakes]:
 			if is_instance_valid(node) and not node.is_queued_for_deletion(): node.queue_free()
 		if is_instance_valid(proxy): proxy.show()
@@ -169,6 +176,7 @@ func prepare(p: Vector3,force := false) -> void:
 	if stage>=0 and not shore_safe:
 		var before := Time.get_ticks_usec()
 		var slice := str(stage)+("/"+str(rally.stage) if rally else "")
+		if stage==1: slice += "/"+str(jobs.front().get_method())
 		_step_build()
 		if trial and not retry:
 			print("Slice ",slice," cpu ",(Time.get_ticks_usec()-before)*.001," interval ",(before-last_slice)*.001)
@@ -179,7 +187,7 @@ func prepare(p: Vector3,force := false) -> void:
 	if is_instance_valid(flakes):
 		var around: Vector3 = rally.player.global_position if walking else p
 		var seconds := Time.get_ticks_msec()*.001
-		for j in 3:
+		for j in flakes.get_child_count():
 			var part := flakes.get_child(j) as Node3D
 			part.visible = not in_activity and mix_>(j+1)*.22
 			var t := seconds*(1.25+.27*j)
@@ -275,6 +283,8 @@ func _navigation_label(dist: int) -> String:
 	return "Snowbell  %d m" % roundi(((boat.position-target)*XZ).length())
 
 func _panel() -> void:
+	if shore_safe and not in_activity:
+		rally.prepare_race_text(layer)
 	if not walking or failure:
 		super._panel()
 		if state.is_empty() or failure or not state.helm: return

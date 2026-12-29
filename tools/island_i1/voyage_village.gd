@@ -78,8 +78,10 @@ func road(controls: Array,width: float,main := false) -> void:
 		prev = v
 		cross_axis = side
 
-func terrain() -> void:
+func _ready() -> void:
 	add_child(solids)
+
+func terrain() -> void:
 	# Leave 4.6 m of headroom under the bridge before starting the climb.
 	block(PIER+Vector3(0,-.3,-1),Vector3(22,.6,4))
 	block(Vector3(-35,-4.34,-128),Vector3(4,.6,13))
@@ -103,11 +105,14 @@ func terrain() -> void:
 		block(Vector3(side*24.3,1,0),Vector3(.4,3,69))
 	block(Vector3(0,1,34.3),Vector3(49,3,.4))
 	block(Vector3(-35,-3.,-138),Vector3(22,3,.2))
+
+func main_lane() -> void:
 	road(ROAD,2.15,true)
+
+func side_lanes() -> void:
 	road([Vector2(-54,-60),Vector2(-33,-62),Vector2(-16,-68),Vector2(0,-65),Vector2(17,-60)],1.6)
 	road([Vector2(-38,-66),Vector2(-34,-53),Vector2(-21,-46),Vector2(-3,-48),Vector2(18,-53)],1.7)
 	road([Vector2(-19,-68),Vector2(-20,-55),Vector2(-21,-46)],1.5)
-	batch("Snow lanes")
 
 func rail(a: Vector3,b: Vector3) -> void:
 	var diff := b-a
@@ -166,17 +171,20 @@ func chalet(x: float,z: float,yaw: float,index: int,title := "") -> void:
 		add_child(signboard)
 	m.xf = Transform3D.IDENTITY
 
-func cottages() -> void:
+func harbor() -> void:
 	chalet(-49,-119,.83,1,"HARBOR")
 	chalet(-48,-72,.34,4)
 	chalet(-35,-74,.1,0,"COCOA")
+
+func hillside() -> void:
 	chalet(-48,-51,PI*.72,2)
 	chalet(-33,-40,PI,1)
 	chalet(-15,-40,PI,3,"LODGE")
+
+func bakery() -> void:
 	chalet(12,-42,PI*1.14,0)
 	chalet(13,-73,-.4,3)
 	chalet(15,-61,-PI*.5,2,"BAKERY")
-	batch("Harbor and hill cottages")
 
 func lamp(v: Vector3) -> void:
 	m.cone(v,3.12,.11,.075,Paint.INK,7)
@@ -202,14 +210,20 @@ func square() -> void:
 			var a := TAU*i/18
 			m.ball(p+Vector3(cos(a)*r,.22,sin(a)*r),Vector3.ONE*.163,[Paint.RED,WINDOW,Paint.MINT][i%3],6)
 	m.ball(center+Vector3.UP*10.9,Vector3.ONE*.69,Paint.GOLD,6)
+
+func lamps() -> void:
 	for pair in [[-43,-121],[-35,-117],[-45,-102],[-37,-93],[-23,-87],[-30,-81],[-14,-74],
 			[-8,-63],[5,-64],[-3,-53],[4,-46],[-8,-39],[-32,-58],[-25,-52],[-41,-65]]:
 		lamp(point(Vector2(pair[0],pair[1])))
+
+func trees() -> void:
 	for pair in [[-51,-111],[-23,-121],[-19,-119],[-50,-92],[-46,-88],[-42,-80],[-18,-88],
 			[-53,-77],[-54,-58],[-54,-41],[-41,-40],[-26,-40],[-13,-77],[4,-75],[20,-69],[19,-47],[5,-38]]:
 		var p := point(Vector2(pair[0],pair[1]))
 		Festival.put(self,"Spruce",p,0,.84)
 		block(p+Vector3.UP*2,Vector3(2.36,4.5,2.36))
+
+func garlands() -> void:
 	for z in [-78,-62,-46]:
 		var x: float = -24. if z==-78 else 0.
 		for side in [-1,1]:
@@ -219,4 +233,9 @@ func square() -> void:
 			var b := Vector3(x-4.8+j*.6,5.8-sin(PI*(j+1)/18)*1.15,z)
 			m.bar(a,b,.036,Paint.INK)
 			m.ball(a-Vector3.UP*.15,Vector3.ONE*.15,[WINDOW,Paint.RED,Paint.MINT][j%3],6)
-	batch("Lantern square")
+
+# Keep the same three final meshes, with construction and upload on separate frames.
+func jobs() -> Array[Callable]:
+	return [terrain, main_lane, side_lanes, batch.bind("Snow lanes"),
+		harbor, hillside, bakery, batch.bind("Harbor and hill cottages"),
+		square, lamps, trees, garlands, batch.bind("Lantern square")]

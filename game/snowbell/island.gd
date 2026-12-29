@@ -21,6 +21,7 @@ var prop: Node3D
 var session: Node
 var race: Race
 var karts: Array[Kart] = []
+var reuse_practice_preview := false
 var elapsed := 0.0
 var _use := false
 var _spin := false
@@ -174,7 +175,9 @@ func _garage() -> void:
 	_set_track(_selected)
 	var kart := Kart.new()
 	add_child(kart)
-	kart.build(0,_local().character,_local().style,true,club.kit)
+	var driver := _local()
+	kart.build(0,driver.character,driver.style,true,club.kit)
+	if reuse_practice_preview: kart.set_meta("preview_driver",driver)
 	kart.transform = course.frame(-9)
 	karts.append(kart)
 	_showcase()
@@ -229,6 +232,14 @@ func _clear_grid() -> void:
 	fx.stop_kart()
 
 func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
+	# Only a fresh winter showroom kart can go straight to the practice grid.
+	# A retry, different driver/kit, other track or multiplayer always rebuilds.
+	var preview: Kart
+	if reuse_practice_preview and practice and not shared and slot==0 and course.id==Race.Course.SNOW \
+			and display.mode=="menu" and karts.size()==1 and people.size()==1 \
+			and karts[0].get_meta("preview_driver",{})==people[0]:
+		preview = karts.pop_back()
+		preview.remove_meta("preview_driver")
 	_clear_grid()
 	_mode("race")
 	if club.round_id==0:
@@ -258,9 +269,11 @@ func _start(people: Array, race_seed: int, slot: int, shared: bool) -> void:
 	display.me = slot
 	art.atmosphere(race.sky)
 	for d in race.grid:
-		var kart := Kart.new()
-		add_child(kart)
-		kart.build(d.slot,d.character,d.style,course.id==Race.Course.SNOW,d.kit)
+		var kart := preview if d.slot==0 else null
+		if not kart:
+			kart = Kart.new()
+			add_child(kart)
+			kart.build(d.slot,d.character,d.style,course.id==Race.Course.SNOW,d.kit)
 		if not d.bot and d.slot!=slot:
 			var label := Label3D.new()
 			label.text = d.name.left(16)
