@@ -533,5 +533,24 @@ request. Release the stick and triggers after changing control contexts.
 Isolated desktop Chrome checks simulated a standard browser controller.
 They covered the departure menu, cancellation, invitation, docking,
 steering, reverse, throttle, brake, short B, held B, Snowbell walking,
-camera, kart menu and gas, and the licensed takeoff roll. Check a real
-gamepad on the Lenovo, including disconnect and passenger handoff.
+camera, kart menu and gas, and the licensed takeoff roll.
+
+### I10 charter follow-up at 44dbf74
+
+The Lenovo playtester reported improved steering with the Xbox controller.
+The stick now gives proportional steering. Hull, seats and wake share the
+same interpolated pose. The server still controls navigation and docking.
+The runway approach no longer collides with two removed mountains. Aim for
+the marina between the visible rocks, brake with A and press X to dock.
+
+Desktop Chrome sailed from Lantern Key to Snowbell with a simulated pad.
+The avatar walked before boarding and stayed idle in all 8,559 onboard
+samples across the crossing and pier checks. The host checks cover four
+approaches that continue right up to the solid edge before requesting
+docking. The earlier five Lenovo round trips were on 257325f.
+
+Before closing I10, review the first boarding hitch and retained video
+memory on the current branch. Include physical controller disconnect and
+passenger handoff in the next crew check. Keep the prototype opt-in.
+S1 starts with fresh first and repeat Reef entry timings before testing
+nearby boat silhouettes from underwater.
