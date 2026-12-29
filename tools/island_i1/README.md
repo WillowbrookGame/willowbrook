@@ -510,3 +510,28 @@ No tracked travel nodes survived. Check the roughly 20 MiB retained
 video memory on a longer run. Desktop exercised the race with accelerated
 simulation, the park and both directions around the island. Check the
 tight-turn wake and a manual lap with the shortcut on the next playtest.
+
+### Connected gamepad controls
+
+Use X at the charter pier or Sky Pilot. Move focus with the D-pad or
+left stick. A or X accepts the focused choice. B walks away before a seat
+request. Release the stick and triggers after changing control contexts.
+
+* Steer with the left stick or D-pad. RT goes ahead, LT reverses, and A
+  brakes. Reverse clear of the dock before turning. X docks when offered.
+* Y opens or closes an invitation or passes the helm. X joins an offered
+  ride or takes control if the captain leaves. B cancels pending docking.
+  Hold B for a second for the displayed tow or rescue.
+* Walk Snowbell with the left stick and look with the right. X interacts.
+  At the snowy runway, X selects manual flight when licensed and A asks
+  for a guided ride. At Lantern Key, steer and walk as on the touch pad.
+* X launches or accepts assisted touchdown when available. RT climbs,
+  LT descends, A boosts and RB toggles flight hints.
+* The rally owns controller input from its menu until return to the plaza.
+  Use A to confirm and RT for gas. Touch and keyboard remain available.
+
+Isolated desktop Chrome checks simulated a standard browser controller.
+They covered the departure menu, cancellation, invitation, docking,
+steering, reverse, throttle, brake, short B, held B, Snowbell walking,
+camera, kart menu and gas, and the licensed takeoff roll. Check a real
+gamepad on the Lenovo, including disconnect and passenger handoff.

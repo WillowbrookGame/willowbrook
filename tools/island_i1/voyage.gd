@@ -225,9 +225,12 @@ func _process(dt: float) -> void:
 	if walking and not in_activity:
 		if trial: trial.walk(dt)
 		else:
-			rally.look += (int(_down("port"))-int(_down("starboard")))*dt*2.
-			rally.travel = Vector2(0,int(_down("ahead"))-int(_down("reverse")))
+			_walk_input(dt)
 	if trial: trial.frame(dt)
+
+func _walk_input(dt: float) -> void:
+	rally.look += (int(_down("port"))-int(_down("starboard")))*dt*2.
+	rally.travel = Vector2(0,int(_down("ahead"))-int(_down("reverse")))
 
 func _controls() -> void:
 	if trial: trial.sail()

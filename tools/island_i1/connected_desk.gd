@@ -66,6 +66,13 @@ func _button(key: String,caption: String,color: String) -> void:
 		b.add_theme_stylebox_override(style,box)
 	for suffix in ["","_hover","_pressed","_focus","_hover_pressed"]:
 		b.add_theme_color_override("font"+suffix+"_color",Color("103646"))
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.border_color = Color.WHITE
+	focus.set_border_width_all(4)
+	focus.set_corner_radius_all(15)
+	focus.set_expand_margin_all(4)
+	b.add_theme_stylebox_override("focus",focus)
 	b.pressed.connect(func(): picked.emit(key))
 	choices[key] = b
 	row.add_child(b)

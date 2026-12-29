@@ -21,6 +21,7 @@ var disconnected := false
 const Desk := preload("res://connected_desk.gd")
 const TRAVEL_SCRIPTS := ["helm","voyage","voyage_crew","voyage_cross","voyage_islands","connected_voyage"]
 var desk: Desk
+var controller := preload("res://connected_pad.gd").new()
 var snapshot := {}
 var choice := ""
 var invitation := 0
@@ -35,6 +36,7 @@ func setup(host) -> void:
 	town = host
 	net = get_node("/root/WillowbrookBrowserSession")
 	net.island_link = self
+	add_child(controller)
 	process_mode = PROCESS_MODE_ALWAYS
 
 func prompt() -> String:
@@ -68,6 +70,7 @@ func receive(packet: Dictionary) -> void:
 
 func _mount() -> void:
 	active = true
+	controller.reset()
 	mode = town.process_mode
 	last_mouse = Input.mouse_mode
 	town._reset_input_context()
@@ -87,6 +90,7 @@ func _mount() -> void:
 		desk.pier = pier
 		desk.picked.connect(_pick)
 		add_child(desk)
+		move_child(controller,-1)
 		return
 	town.hide()
 	_viewport()
@@ -114,6 +118,7 @@ func _viewport() -> void:
 	view.size_2d_override = Vector2i(1280,720)
 	view.size_2d_override_stretch = true
 	screen.add_child(view)
+	move_child(controller,-1)
 	if desk:
 		overlay.hide()
 		view.gui_disable_input = true
@@ -127,11 +132,13 @@ func _attach(scene) -> void:
 	voyage.staging = desk!=null
 	voyage.set_meta("connected",true)
 	voyage.account = net
+	voyage.controller = controller
 	voyage.latest = snapshot
 	view.add_child(voyage)
 
 func _refresh_desk() -> void:
 	desk.refresh(snapshot,choice!="",minf(1.,float(prep)/(TRAVEL_SCRIPTS.size()+LAST_STEP)),boarding!=0)
+	if choice=="" and town._gamepad.device>=0: controller.menu.focus_first(desk.row)
 
 func _pick(key: String) -> void:
 	if not desk or desk.leaving or boarding: return
@@ -221,6 +228,7 @@ func rally_packet(message: Dictionary) -> void:
 
 func _process(_dt: float) -> void:
 	if not net: return
+	if active: controller.sample()
 	if waiting and Time.get_ticks_msec()>waiting: waiting = 0
 	if not net.admitted:
 		if active and not disconnected:
@@ -355,6 +363,7 @@ func cancel() -> void:
 	returning = ""
 	disconnected = false
 	active = false
+	controller.reset()
 	voyage = null
 	if desk: desk.queue_free()
 	desk = null

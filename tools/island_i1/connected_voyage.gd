@@ -1,5 +1,6 @@
 extends "res://voyage_islands.gd"
 ## The signed-in Web session owns transport, recovery and progress.
+var controller
 var latest := {}
 var staging := false
 var left_terminal := false
@@ -52,6 +53,19 @@ func _action(key: String) -> void:
 	if staging: return
 	if key=="exit": exit_terminal()
 	elif key not in ["cast","transfer"] and not exiting: super._action(key)
+
+func _down(key: String) -> bool:
+	return super._down(key) or (not in_activity and controller.pressed(key))
+
+func _walk_input(dt: float) -> void:
+	super._walk_input(dt)
+	if controller.stick!=Vector2.ZERO or controller.turn!=0.:
+		rally.look -= controller.turn*dt*2.5
+		rally.travel = -controller.stick
+
+func _button(key: String,title: String,x: int,y: int,w: int,h: int,tint := INK) -> void:
+	if controller.show_pad: title = controller.caption(key,title,_flying(),walking or _on_key())
+	super._button(key,title,x,y,w,h,tint)
 
 func _panel() -> void:
 	super._panel()
