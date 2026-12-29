@@ -4,6 +4,7 @@ const CrewTrial := preload("res://voyage_crew_trial.gd")
 const Avatars := preload("res://game/avatars/catalog.gd")
 const Pets := preload("res://game/pets/catalog.gd")
 var ticket := ""
+var tab_key := "i4-key"
 var greeted := false
 var resume_at := 0
 var sent_at := -1000
@@ -34,7 +35,7 @@ func _ready() -> void:
 	line.hide()
 	bobber.hide()
 	# Only an opaque key for this tab. All port, profile and seat data lives on the host.
-	ticket = str(JavaScriptBridge.eval("(()=>{try{return sessionStorage.getItem('i4-key')||''}catch{return ''}})()",true))
+	ticket = str(JavaScriptBridge.eval("(()=>{try{return sessionStorage.getItem('"+tab_key+"')||''}catch{return ''}})()",true))
 	var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
 	if "lead" in args or "mate" in args:
 		crew_test = CrewTrial.new()
@@ -66,7 +67,7 @@ func _receive() -> void:
 	if state.is_empty(): return
 	if state.ticket!=ticket:
 		ticket = state.ticket
-		JavaScriptBridge.eval("try{sessionStorage.setItem('i4-key',"+JSON.stringify(ticket)+")}catch{}",true)
+		JavaScriptBridge.eval("try{sessionStorage.setItem('"+tab_key+"',"+JSON.stringify(ticket)+")}catch{}",true)
 	if failure:
 		failure = ""
 		last_tick = -1

@@ -12,6 +12,7 @@ var done := false
 var saw_entry := false
 var pet_id := 0
 var original := {}
+var timeout_ms := 196000
 var began := 0
 var retrying := false
 var progress := 0
@@ -51,6 +52,9 @@ func finish(ok: bool) -> void:
 	mark("pass" if ok else "fail_"+phase)
 	if not OS.has_feature("web"): client.get_tree().quit(0 if ok else 1)
 
+func extra_frame(_row: Array) -> void:
+	pass
+
 func frame(_dt: float) -> void:
 	if done: return
 	var now := Time.get_ticks_usec()
@@ -61,11 +65,12 @@ func frame(_dt: float) -> void:
 		var p: Vector3 = client.rally.player.position
 		row.append_array([p.x,p.y,p.z,index])
 	last = now
+	extra_frame(row)
 	frames.append(row)
 	if OS.has_feature("web") and frames.size()>=45:
 		JavaScriptBridge.get_interface("window").sample(JSON.stringify(frames))
 		frames.clear()
-	if Time.get_ticks_msec()-began>196000: finish(false)
+	if Time.get_ticks_msec()-began>timeout_ms: finish(false)
 	if phase=="practice":
 		if client.rally.display.mode=="menu":
 			client.rally._command("practice")

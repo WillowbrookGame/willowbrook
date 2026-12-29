@@ -242,3 +242,46 @@ The tablet run used the refined storefronts and braking. The final export
 also fixes the degree glyph. There is no matching flight route in the I4
 parent. Full Town integration, production profiles and Snowbell landing
 are outside this prototype.
+
+## I6 mixed travel to Snowbell
+
+Use the I3 disposable Web setup with `--cross` on both commands. Run the
+survey, chart and import steps as for the earlier builds. Use a fresh folder.
+
+```
+python tools/island_i1/stage_voyage.py ../voyage --cross
+# After the geography and Web export steps
+node tools/island_i1/voyage_cross_checks.mjs ../voyage
+python tools/island_i1/voyage_web.py ../voyage WEB_FOLDER RUN.ndjson --cross
+```
+
+At the field, use Ask Sky Pilot for a guided flight or Charter pier to
+start by sea. The first disposable profile also has the Air Mail license.
+Choose Fly the plane to pilot, invite an optional second player, then take off.
+A second browser can accept at the same port without a license. Use the
+touch controls or A/D, W/S and Space. Hints point at the approach. Fly
+north of the mountain opening, then turn toward the twin gold lights.
+Aim down the runway from 265 to 380 m out, within 46 m of center and
+68 to 116 m high. Choose Land at Snowbell for assistance or keep flying
+to go around. Approach home from the north as in I5. Landing requires
+fresh ground checks from everyone aboard. Return now cancels to the
+departure port. A passenger can reconnect during the seat grace period.
+Pilot loss returns the crew to safety. The pilot and the pier in the village
+let you switch transport for the way back. A shortcut connects the two
+home terminals in this fixture.
+
+Use `/?airfirst` and `/?seafirst` on separate fresh hosts for scripted
+round trips. Each trial walks to the kart gate, drives an accelerated
+solo race with the race simulation's own AI, changes vehicles, returns,
+disconnects and confirms one improved garage record on the server. Only
+the session ticket is stored in the tab. These are temporary server
+profiles, lost when the loopback process stops. No production menus,
+accounts, lesson routes or save formats change.
+
+One Lenovo TB361FU pass with a single Chrome tab measured 61.1 FPS in
+flight, 65.1 walking and 53.4 sailing back. No travel frame exceeded
+71.8 ms. The first solo race start took a 535.4 ms frame when the script
+opened the menu and immediately requested the five-kart grid. Investigate
+this before I7. The earlier I3 practice test only spawned one kart.
+The tablet pass predates the camera and label adjustment, offset blimp,
+late chairlift go-around guard and separate grid timing markers.

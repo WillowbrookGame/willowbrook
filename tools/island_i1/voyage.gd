@@ -144,8 +144,11 @@ func _safe_path() -> bool:
 		if not _floor_ok(snow.to_global(Village.point(p))): return false
 	return true
 
+func _shore_distance(p: Vector3) -> float:
+	return ((p-target)*XZ).length()
+
 func prepare(p: Vector3,force := false) -> void:
-	var d := ((p-target)*XZ).length()
+	var d := _shore_distance(p)
 	var home := ((p-HOME)*XZ).length()
 	super.prepare(p,force)
 	var enter_home := home<210.
