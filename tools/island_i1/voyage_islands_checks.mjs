@@ -51,7 +51,8 @@ assert(sea.blocked({...w.pier.world(-87,-157),yaw:0})); // real mountain
 assert(base.blocked({...w.pier.world(0,-214),yaw:0})); // original I1 chart
 console.log('PASS analog rudder validation, clear channel, close-in docking and solid land');
 
-// Keep the whole mapped surface navigable, including the diver spawn.
+// Only the physical platform and its pier can interrupt the Reef surface.
+const deck=sea.ports.get('reef');
 const [ox,oz,angle]=sea.chart.reef, cos=Math.cos(angle*Math.PI/180), sin=Math.sin(angle*Math.PI/180);
 function point(x,z){return {x:ox+x*cos-z*sin,z:oz+x*sin+z*cos,yaw:0,speed:0}}
 const bounds=[[-58,58,-78,72],[58,116,-108,24],[-116,0,-234,-78]];
@@ -62,13 +63,18 @@ let samples=0,margin=Infinity;
 for(const [left,right,top,bottom] of bounds){
   for(let x=left;x<=right;x+=2)for(let z=top;z<=bottom;z+=2){
     const b=point(x,z);
-    assert(!sea.blocked(b),'blocked water '+[x,z]);
+    if(sea.blocked(b)){
+      assert(deck && sea.blocked(b)==='shore' &&
+        (Math.hypot(b.x-deck.x,b.z-deck.center[1])<deck.radius+5.5 ||
+         sea.overlaps(b,[deck.x,deck.z+13,5,16])),'blocked water '+[x,z]);
+    }
     margin=Math.min(margin,sea.edge(b).gap);
     samples++;
   }
 }
 assert(margin>0);
-for(const b of [point(0,14.6),point(-6.8,22.4)])assert(!sea.blocked(b));
+assert(!sea.blocked(point(0,14.6)));
+assert.equal(!!sea.blocked(point(-6.8,22.4)),!!deck);
 console.log('PASS five Reef zones at 2m spacing, samples',samples,'min boundary clearance',margin);
 
 // The same memory-only profile backs the charter, license and quest receipts.
@@ -137,7 +143,7 @@ console.log('PASS no plane or garage on dock-only island, pier proximity, indepe
 w.leave(p);
 w.retire(d.id);
 assert.equal(w.join(p.key),p);
-assert(p.port==='home' && !w.boats.size && !w.berths.size && !w.view(p).stops);
+assert(p.port==='home' && !w.boats.size && !w.berths.size && !w.view(p).stops?.includes(d.id));
 assert.deepEqual(p.profile,before);
 assert.equal(quest(3).earned,3);
 w.leave(p);assert.equal(w.join(p.key),p);

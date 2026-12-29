@@ -39,6 +39,61 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## S2 · Discover the Reef Platform
+
+The Dive Master mentions the platform only in the connected travel
+preview. There is no waypoint or minimap pin. Watch for the striped
+shelter and dive flag from a charter. The existing Reef and Snowbell
+placements stay fixed. The deck center is at (−28.896, 266.444) in Town
+metres, 71 m from the nearest outbound route sample. The swimming ladder
+on its south side matches the surveyed return launch. The north berth
+keeps arrivals and departing boats away from the ladder.
+
+Slow below 2 m/s at the end of the jetty and use Dock. A passenger can
+choose **Stay and take helm** (Y) on approach or during docking. The
+default is to go ashore together. Both clients must report a checked
+landing. A remaining rider takes the real charter under the existing
+launch lease. Once empty, the server frees the berth immediately. Nearby
+clients show an eight-second departure that has no seats or collisions.
+Call a fresh charter from the pier, tow to the last safe port or use
+Rescue home. The server checkpoints the port, never the moving hull.
+The shelter and ladder mark space for later work. Use the shop for actual
+dives until the deck activities and water transition are ready.
+
+From this directory run Node with `voyage_platform_checks.mjs <stage>`,
+`voyage_islands_checks.mjs <stage>`, `voyage_fleet_checks.mjs <stage>`
+and `connected_checks.mjs <stage>` against an updated connected preview
+stage. The fixtures cover an overshoot, docking from the side, two crews,
+passenger choice, captain loss, cancellation, evacuation, reconnect,
+restart and a fresh charter while the empty one is still leaving.
+
+### S2 Lenovo check · 29 December 2026
+
+One solo connected run with one visible Chrome tab on a TB361FU. An
+automated driver used the normal touch controls and the 1152 × 648
+voyage view. The host moved the boat. The driver knew where to steer,
+so human discovery and a live two-device arrival still need a playtest.
+Desktop server checks used temporary profiles and simulated crews.
+
+| Section | FPS | p95 | Worst frame |
+| --- | ---: | ---: | ---: |
+| Reverse and line up | 39.0 | 38.8 ms | 116.0 ms |
+| Approach and brake | 46.4 | 34.3 ms | 38.9 ms |
+| Dock and step ashore | 46.7 | 36.7 ms | 181.2 ms |
+| Turn and walk on deck | 52.5 | 31.6 ms | 37.6 ms |
+| Reverse away on a fresh charter | 45.8 | 35.5 ms | 39.6 ms |
+
+The helm took 1.604 s with a 194.3 ms attachment frame. Assisted docking
+took 3.619 s from 9.7 m out. The 181.2 ms gap coincided with the camera
+turning back toward the beach and the empty charter appearing. Draw
+calls rose from 142 to 283 and resources from 3423 to 3455. The landing
+floor was already verified during approach. Separate these costs before
+attributing the hitch. Also track the 116 ms first turn and 134.7 ms
+ferry gap. None reached 200 ms. The replacement charter took 104 ms to
+hand over controls. Tow returned to the deck, rescue restored the beach
+walker and the server recorded the pier. No live Reef scene or script
+was cached at the end of the voyage.
+
 ## S1 · Visible shallows
 
 The opt-in voyage stage includes a single mipmapped seabed texture.

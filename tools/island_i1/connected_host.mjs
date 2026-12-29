@@ -4,7 +4,7 @@ import {Crossing} from './voyage_cross.mjs';
 import {loadSea} from './helm_world.mjs';
 
 const allowed=new Set(['strip','ready','board','ride','invite','swap','take','tow','cancel','dock',
-  'fly','guideRide','airRide','launch','touchdown','rescue','home','walk','input']);
+  'fly','guideRide','airRide','launch','touchdown','rescue','home','walk','input','stay']);
 const idle=(w,q)=>!q.boat && !w.seat(q);
 const near=(p,x,z)=>p.grounded && !p.vehicleSeat && Math.abs(p.y)<2 && Math.hypot(p.x-x,p.z-z)<=4;
 

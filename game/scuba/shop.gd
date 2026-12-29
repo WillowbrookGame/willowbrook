@@ -179,6 +179,9 @@ func _open_dialogue() -> void:
 	var talk := Label.new()
 	talk.theme_type_variation = &"MenuTitle"
 	talk.text="Dive Master\nReady to explore the reef?"
+	var session := REEF_PHOTOS.browser_session(get_tree())
+	if session and session.get("island_enabled"):
+		talk.text="Dive Master\nHave you seen the dive platform?"
 	talk.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	talk.add_theme_font_size_override("font_size",22)
 	box.add_child(talk)

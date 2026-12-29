@@ -58,7 +58,8 @@ export class Voyage extends Harbor {
   }
   get dockPort() {
     for(const d of this.sea.ports?.values()??[]){
-      if(Math.abs(this.boat.x-d.x)<=9 && this.boat.z>=d.z-19 && this.boat.z<=d.z)return d.id;
+      const edge=d.z+(d.shape==='platform'?2.7:0);
+      if(Math.abs(this.boat.x-d.x)<=9 && this.boat.z>=d.z-19 && this.boat.z<=edge)return d.id;
     }
     return this.arrival?'snow':'home';
   }
@@ -132,15 +133,22 @@ export class Voyage extends Harbor {
     const speed=extra?3:Math.min(6,3+d*.16);
     const t=Math.min(1,dt*speed/Math.max(d,.001));
     const turn=angle((extra?.yaw??this.yaw)-b.yaw);
-    const next={x:b.x+t*(pier.x-b.x),z:b.z+t*(pier.z-b.z),
+    // A broadside or nose touching the platform has no turning room.
+    // Slide clear of the timber first, then align before moving in.
+    const aligning=extra?.shape==='platform' && Math.abs(turn)>.03;
+    const next=aligning?{x:b.x,z:b.z,yaw:b.yaw}:{x:b.x+t*(pier.x-b.x),z:b.z+t*(pier.z-b.z),
       yaw:b.yaw+approach(0,turn,dt*1.5)};
+    if(aligning){
+      if(b.z>extra.z-1)next.z-=speed*dt;
+      else next.yaw+=approach(0,turn,dt*1.5);
+    }
     if (this.sea.blocked(next)) {
       this.assist=null;
       this.tell(this.captain,'Back into open water to realign.');
       return;
     }
     Object.assign(b,next);
-    if (!backing && t===1 && Math.abs(turn)<.03) this.unload(this.assist);
+    if (!backing && t===1 && Math.abs(turn)<=.03) this.unload(this.assist);
   }
   view(p) {
     return {...super.view(p),ashore:p===this.captain && this.ashore,arrival:this.arrival,dockPort:this.dockPort,

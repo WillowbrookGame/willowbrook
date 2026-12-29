@@ -60,7 +60,7 @@ func _input(event: InputEvent) -> void:
 		JOY_BUTTON_X: _first(v,PRIMARY)
 		JOY_BUTTON_A:
 			if v.walking or v._on_key(): _first(v,["guideRide","airRide","ride","use","board"])
-		JOY_BUTTON_Y: _first(v,["invite","swap"])
+		JOY_BUTTON_Y: _first(v,["invite","swap","stay"])
 		JOY_BUTTON_RIGHT_SHOULDER: _first(v,["hints"])
 		JOY_BUTTON_B:
 			if _first(v,["cancel","exit"]): return
@@ -139,6 +139,7 @@ func caption(key: String,title: String,flying: bool,on_foot: bool) -> String:
 		"exit": return "B  Walk away"
 		"invite": return "Y  Seat" if title.begins_with("Invite") else "Y  Close seat"
 		"swap": return "Y  Pass helm"
+		"stay": return "Y  "+title
 		"guideRide": return "A  Ask Sky Pilot"
 		"hints": return "RB  "+title
 		"stop": return "A  Boost" if flying else "A  Brake"

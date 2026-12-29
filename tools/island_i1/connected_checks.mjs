@@ -116,6 +116,23 @@ try{
   assert.equal(store().islandPort,'pier');
   await server.close();
   console.log('PASS restart at Snowbell dock without vehicle, rescue to pier, server checkpoint');
+  if(JSON.parse(readFileSync(join(stage,'voyage_ports.json'))).islands.some(d=>d.shape==='platform')){
+    const copy=JSON.parse(readFileSync(accountFile));
+    copy.profiles.test_pilot.islandPort='reef';
+    writeFileSync(accountFile,JSON.stringify(copy));
+    server=await launch();
+    a=await connect(0);
+    assert(a.welcome.islandResume);
+    const deck=(await a.travel('resume',{},v=>v.port==='reef')).state;
+    assert(!deck.aboard && deck.riders.find(r=>r.id===deck.player).foot.z===6.5);
+    const fresh=(await a.travel('board',{},v=>v.helm)).state;
+    await a.travel('tow',{boat:fresh.craft},v=>v.port==='reef'&&!v.aboard);
+    await a.travel('home',{},v=>v.port==='home');
+    await a.close();
+    await server.close();
+    assert.equal(store().islandPort,'pier');
+    console.log('PASS restart on Reef Platform, fresh charter, tow to deck and rescue to pier');
+  }
   server=await launch(false);
   a=await connect(0);
   assert.equal(a.welcome.islandTravel,undefined);
