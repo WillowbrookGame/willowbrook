@@ -1,4 +1,56 @@
-# I1 · Snowbell geography survey
+# Island travel by sea and air
+
+For the full game, start with the [connected preview](#i9---connected-game-preview).
+The earlier milestones below describe standalone test scenes. The normal
+Web export ignores this directory. The connected preview needs the staged
+client, the matching local host and `?island-travel=1`. The standard game
+keeps the current activity routes. Travel recovery and progress belong
+to the server. Use disposable accounts for the preview.
+
+## I10 status and remaining work
+
+The five mixed Lenovo trips at `257325f` preceded the polish and controller
+changes. The later checks covered two sailing loops at `4264018` and focused
+boarding at `b74aaf7`. No single run covered all routes on the final revision.
+
+- **First boarding** on the Lenovo peaked at 157.1 ms in
+  Godot and 155.6 ms in Chrome, down from 250.7 and 244.4 ms. Selection
+  to controls took 1.569 s. Repeat on the final build with a passenger,
+  check cancellation, and watch the first draw when steering away.
+  Investigate frames above 100 ms and review any at or above 200 ms.
+- Reported **video memory** rose from 191.23 MiB
+  to 211.25 MiB after one return and settled at 211.19 MiB after two.
+  No tracked crossing nodes survived. Check longer sessions across ship,
+  plane and race transitions. Seven long frames on the second return
+  followed the recorder's polling interval. Collect incremental samples
+  before attributing those stalls to the game.
+- Keep the **Snowbell race interface** out of the walking approach.
+  Profile first kart interaction and solo grid setup independently.
+  The earlier Lenovo check recorded 378.5 and 685.2 ms frames respectively.
+  The extra race-start wait is accepted for now. Check a manual shortcut
+  lap, jump landings and the wake during tight turns.
+- The physical **Xbox controller** reconnected at rest, and a
+  passenger took and returned the helm. Test controller loss under power
+  and a network interruption during shared docking. Verify crew recovery,
+  safe ports, pets, licenses and server progress on both clients.
+- Before activation, decide how the **standard export and host** will
+  include the staged resources and travel adapter. Check classic routes,
+  guided rides, fishing, the multiplayer rally and a mixed journey with
+  entry disabled again. Keep the existing fallback and verify recovery
+  with a disposable server store before changing defaults.
+
+## S1 follows island travel
+
+Reproduce the intermittent Reef entry stall on the current dive first.
+Measure the Dive Shop door, ride, scene initialization, usable controls
+and first turn separately on first and repeat dives. Compare memory
+after returning and verify the catch inventory, pet, other player and
+return point. Then test nearby boat silhouettes and depth-faded engine
+sound with the effect on and off. Hide boats in caverns and at distance.
+Keep divers and boats non-colliding and test surfacing and sharing the
+ladder before choosing a streaming design.
+
+## I1 · Snowbell geography survey
 
 Desktop only. Run the survey in an empty folder outside the checkout. It creates a standalone
 Godot project without Willowbrook autoloads, networking, account data or progress writes.
@@ -401,13 +453,12 @@ disconnect may restore a charter seat. Restarting the host with the same
 test store restores a safe dock abroad instead of a moving vehicle.
 The map stays resident and paused during the trip, with a separate 3D
 viewport for the crossing. There is no home terminal transfer button.
-Budget for the first opening and retained memory before I10. Check both
-directions, the social rally and five returns with a second player.
+See [I10 status and remaining work](#i10-status-and-remaining-work)
+for the later measurements and remaining checks.
 
-After the route checks, revisit the wake and Snowbell paths. Replace the
-22 separate wake marks with a low-cost continuous trail if the boat budget
-holds. Move benches and trees clear of the route, including corners and
-the space beside the player for a companion. Preserve park landmarks.
+The polish pass replaced the separate wake marks with a continuous trail.
+Check that benches and trees stay clear of corners and the space beside
+the player for a companion. Preserve park landmarks.
 Drive the full Snowbell circuit, including shortcuts, with the race camera.
 Move trees and other scenery out of the driving line and keep sightlines
 clear on bends and landings. Check both the visible mesh and collision.

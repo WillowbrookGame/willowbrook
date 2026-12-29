@@ -50,6 +50,7 @@ For activities that award Stars, explore host-verified daily challenges and one-
 
 ## Browser performance
 
+- [ ] Recheck [island travel](tools/island_i1/README.md#i10-status-and-remaining-work) before enabling the connected routes in the standard game. Track first boarding, graphics memory, crew recovery and first race entry. Start [S1](tools/island_i1/README.md#s1-follows-island-travel) with a fresh Reef entry measurement.
 - [ ] Follow up on the remaining Scuba turn pauses, intermittent first-swim stall and crowded dive cues. Recheck Town startup, Woods and Island turns, the cargo route and Balloon Climb saves using the [updated Lenovo results and checklist](browser-preview/LENOVO_PLAYTEST.md).
 - [ ] Add cache revalidation for public game assets. Keep account and Parent Desk responses uncached. Test repeat loads and confirm an upgrade fetches the new bundle.
 - [ ] Convert the beach wave loop to Ogg, preserve asset credits, check the loop in-browser, and measure the difference in the exported pack and browser download. [Issue #13](https://github.com/WillowbrookGame/willowbrook/issues/13)
