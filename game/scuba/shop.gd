@@ -203,10 +203,24 @@ func _open_dialogue() -> void:
 	moon.text="Night dive"
 	moon.pressed.connect(_start_trip.bind(true))
 	trips.add_child(moon)
+	if session and session.get("world_clock"):
+		# The connected clock owns the sky. Keep the original choices when disabled.
+		start.text="Dive"
+		moon.hide()
+		var notice:=Label.new()
+		notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(notice)
+		var timer:=Timer.new()
+		timer.wait_time=1.
+		notice.add_child(timer)
+		timer.timeout.connect(_jelly_notice.bind(session,notice))
+		_jelly_notice(session,notice)
+		timer.start()
 	for choice: Button in [start,moon]:
 		choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	start.focus_neighbor_right=start.get_path_to(moon)
-	moon.focus_neighbor_left=moon.get_path_to(start)
+	if moon.visible:
+		start.focus_neighbor_right=start.get_path_to(moon)
+		moon.focus_neighbor_left=moon.get_path_to(start)
 	var missions := Button.new()
 	missions.text="Photo missions & aquarium"
 	missions.pressed.connect(open_aquarium)
@@ -407,6 +421,18 @@ func open_photo_book(account_override: Node = null) -> void:
 	_book.configure_tabs(tabs)
 	_book.open("reef")
 
+func _jelly_notice(session: Node,notice: Label) -> void:
+	var now: Dictionary=session.world_time()
+	if now.get("phase")=="Night":
+		notice.text="Moon jellies are out!"
+	elif session.moon_starts:
+		notice.text="Finish your moon jelly circle"
+	elif now.get("nightMs",0)>now.get("serverMs",0):
+		var minutes:=ceili((now.nightMs-now.serverMs)/60000.0)
+		notice.text="Moon jellies in %dh %02dm"%[floori(minutes/60.),minutes%60] if minutes>=60 else "Moon jellies in %dm"%minutes
+	else:
+		notice.text="Moon jellies at night"
+
 func _start_trip(night:=false) -> void:
 	if is_instance_valid(_trip): return
 	_panel.queue_free()
@@ -414,7 +440,8 @@ func _start_trip(night:=false) -> void:
 	if _host.get("ferry_link") != null:
 		get_tree().set_meta("connected_dive_shop",true)
 	_trip=TRIP.new()
-	_trip.night=night
+	var session:=REEF_PHOTOS.browser_session(get_tree())
+	_trip.night=session.world_light.weights.x>=.5 if session and session.get("world_clock") else night
 	_trip.set_passenger(_host.arena_avatar)
 	_trip.look=LOGBOOK.read(REEF_PHOTOS.resolve_profile(get_tree()),REEF_PHOTOS.browser_session(get_tree())).look
 	_hud.add_child(_trip)

@@ -99,6 +99,7 @@ var storm_log:=0
 var sub_log:=0
 signal sub_reply(ok: bool)
 var night_log := 0
+var moon_starts := 0
 var deep_log := 0
 var nursery_log := 0
 signal bloom_reply(ok: bool)
@@ -462,6 +463,7 @@ func _web_leave(message: String) -> void:
 	storm_log=0
 	sub_log=0
 	night_log = 0
+	moon_starts = 0
 	deep_log = 0
 	nursery_log = 0
 	city_log = 0
@@ -741,6 +743,7 @@ func _on_web_message(message: Dictionary) -> void:
 			storm_log=0
 			sub_log=0
 			night_log = 0
+			moon_starts = 0
 			deep_log = 0
 			nursery_log = 0
 			city_log = 0
@@ -1555,6 +1558,7 @@ func _update_progress(data: Dictionary) -> void:
 	if data.has("stormLog"): storm_log=int(data.stormLog)
 	if data.has("subLog"): sub_log=int(data.subLog)
 	if data.has("nightLog"): night_log=int(data.nightLog)
+	if data.has("moonStarts"): moon_starts=int(data.moonStarts)
 	if data.has("deepLog"): deep_log=int(data.deepLog)
 	if data.has("nurseryLog"): nursery_log=int(data.nurseryLog)
 	if data.has("cityLog"): city_log=int(data.cityLog)

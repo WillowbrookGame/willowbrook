@@ -149,6 +149,7 @@ static func _clock(v: Variant) -> bool:
 		return false
 	for field in ["serverMs", "startMs", "endMs", "nextEndMs"]:
 		if not _whole(v.get(field), 0, 9007199254740991.0): return false
+	if v.has("nightMs") and not _whole(v.nightMs,0,9007199254740991.0): return false
 	return v.startMs <= v.serverMs and v.serverMs < v.endMs and v.endMs < v.nextEndMs
 
 
@@ -587,6 +588,8 @@ static func _progress(v: Variant) -> bool:
 			if not _whole(v.get("liftStars"),6,13) or not _whole(v.get("prize"),0,3): return false
 	if v is Dictionary and (v.has("subLog") or v.get("action")=="subVisit"):
 		if not _whole(v.get("subLog"),0,15): return false
+	if v is Dictionary and (v.has("moonStarts") or v.get("action")=="moonStart"):
+		if not _whole(v.get("moonStarts"),0,15): return false
 	if v is Dictionary and (v.has("nightLog") or v.get("action")=="moonBloom"):
 		if not _whole(v.get("nightLog"),0,15): return false
 	if v is Dictionary and (v.has("deepLog") or v.get("action")=="deepVisit"):
@@ -914,7 +917,7 @@ static func valid(message: Variant) -> bool:
 					and _whole(choice.get("price"),0,9007199254740991.0) and _whole(choice.get("revision"),0,9007199254740991.0)))
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","gearPlay","liftBag","subVisit","moonBloom","deepVisit","mantaRescue","turnSeal","turnMirror","canyonVisit","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
+			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","gearPlay","liftBag","subVisit","moonStart","moonBloom","deepVisit","mantaRescue","turnSeal","turnMirror","canyonVisit","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"voice":

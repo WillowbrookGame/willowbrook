@@ -23,6 +23,6 @@ export function worldClock(mode='local') {
   return (serverMs=Date.now())=>{
     const bounds = schedule(serverMs);
     const i = bounds.findIndex(t=>t>serverMs)-1;
-    return {serverMs,phase:phases[i],startMs:bounds[i],endMs:bounds[i+1],nextEndMs:bounds[i+2]};
+    return {serverMs,nightMs:bounds[3],phase:phases[i],startMs:bounds[i],endMs:bounds[i+1],nextEndMs:bounds[i+2]};
   };
 }

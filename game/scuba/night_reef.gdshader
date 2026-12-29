@@ -4,6 +4,7 @@ render_mode unshaded,cull_disabled;
 // existing coral. A slow band of light rolls across neighbouring colonies.
 uniform vec3 diver;
 uniform float tide;
+uniform float moonlight=1.;
 uniform vec3 celebration;
 uniform float radius = -20.;
 varying vec3 glow;
@@ -27,5 +28,5 @@ void vertex(){
 }
 
 void fragment(){
-	ALBEDO=rock+glow;
+	ALBEDO=mix(COLOR.rgb,rock+glow,moonlight);
 }

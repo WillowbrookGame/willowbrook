@@ -205,7 +205,7 @@ func network_presence_motion() -> Vector2:
 
 
 func night_dive() -> bool:
-	return night!=null
+	return art.night
 
 func network_scooter() -> String:
 	return "manta" if nursery.riding else "echo" if canyon.ride.riding else valley.state()
@@ -294,7 +294,7 @@ func _build_hud() -> void:
 	storm.setup(self)
 	theft.setup(self)
 	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
-	if art.night:
+	if art.polyps:
 		night=NIGHT.new()
 		night.setup(self,_photo_account)
 	art.stream.update(diver.position,true)

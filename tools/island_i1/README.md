@@ -39,6 +39,38 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## D3 · One shared Reef
+
+The connected preview has one Dive button. The shop shows the time until
+night or reminds a returning diver about an unfinished moon jelly circle.
+The server opens new circles only at Night. After a diver swims 0.2 radians
+around a colony the server saves eligibility for that colony privately.
+The diver can finish after sunrise while the sky brightens for everyone.
+Reconnects preserve eligibility but require a fresh lap. Completion clears
+the pending site and saves the reward together. Use `--clock=off` to restore
+the original trip choices. The platform entry change is still ahead.
+
+Run `node game/network/browser/test_reef_night.mjs` from the project root.
+Coverage includes daytime claims, a friend arriving near dawn, a restart,
+daytime completion, duplicate credit and the original clock-off rules.
+Separate local checks covered clock schedules, invitations, cargo, races,
+photos, rescue and the native dive. A fresh desktop noon visit showed a
+seven-hour wait with ordinary swimming available.
+
+One TB361FU Web run used one visible Chrome tab, disposable accounts, a
+scripted second client and time jumps on the test host. The Reef and diver
+instances survived sunset through noon. A friend joined at night and stayed
+through dawn and daytime. The diver earned five Stars once during sunrise.
+
+- Existing shop Dive to controls with Skip took 10.17 s, including a 6.35 s
+  gap. Scripted relocation to the colony then had 224, 299 and 330 ms gaps.
+- Completing the circle with a friend averaged 29.96 FPS over 205 intervals.
+  P95 was 48.2 ms with 120, 155 and 131 ms stalls. Peak reported video
+  allocation was 201.63 MiB. This is a short scripted check.
+- Forced night and noon changes had 134 and 247 ms gaps. No 100 ms gap
+  occurred during the sunrise change. Recheck the noon gap with a continuous
+  transition before expanding the route. Profile entry separately for S4.
+
 ## D2 · Blue moonlight and warm windows
 
 The D1 clock now drives the Town sky, fog, ambient color and directional

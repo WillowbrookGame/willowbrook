@@ -67,5 +67,5 @@ func snapshot(ticks := Time.get_ticks_msec()) -> Dictionary:
 		i = (i + 1) % PHASES.size()
 	if now >= end:
 		return {}
-	return {"serverMs":now, "phase":PHASES[i], "startMs":start, "endMs":end,
+	return {"serverMs":now, "nightMs":int(_window.get("nightMs",0)), "phase":PHASES[i], "startMs":start, "endMs":end,
 		"next":PHASES[(i + 1) % PHASES.size()]}

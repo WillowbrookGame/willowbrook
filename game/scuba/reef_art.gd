@@ -8,6 +8,11 @@ const SECTOR:=preload("res://game/scuba/reef_sector.gd")
 var stream:=preload("res://game/scuba/reef_stream.gd").new()
 var _swimming: Array[Dictionary]=[]
 var night:=false
+var moonlight:=0.0
+var _light
+var _day_sun: Color
+var _day_ambient: Color
+var _sand:=ShaderMaterial.new()
 var polyps: ShaderMaterial
 var _sea := ShaderMaterial.new()
 var _waterline := MeshInstance3D.new()
@@ -33,8 +38,12 @@ var _fish_tick := 0.0
 const BW:=.76
 
 func _ready() -> void:
-	night=get_tree().get_meta("scuba_night",false)
-	if night:
+	var session:=preload("res://game/scuba/reef_photos.gd").browser_session(get_tree())
+	if session and session.world_clock:
+		_light=session.world_light
+	night=get_tree().get_meta("scuba_night",false) if not _light else _light.weights.x>=.5
+	moonlight=1.0 if night else 0.0
+	if night or _light:
 		polyps=ShaderMaterial.new()
 		polyps.shader=preload("res://game/scuba/night_reef.gdshader")
 	var layout := $ReefLayout as Node3D
@@ -65,32 +74,29 @@ func _ready() -> void:
 	for sector in layout.find_children("*","Node3D",true,false):
 		if sector is SECTOR:
 			var plants:=sector.name in [&"ReefGardensArt",&"Shoals",&"KingdomGardens",&"SanctuaryGardens"]
-			sector.register(stream,self,polyps if night and plants else (glow if sector.glow else palette))
-	var sand := ShaderMaterial.new()
-	sand.shader = SAND
-	sand.set_shader_parameter("night",night)
+			sector.register(stream,self,polyps if polyps and plants else (glow if sector.glow else palette))
+	_sand.shader = SAND
 	for mesh: MeshInstance3D in layout.get_node("Seabed").find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = sand
+		mesh.material_override = _sand
 	var world_env := layout.get_node_or_null("UnderwaterEnvironment") as WorldEnvironment
 	if world_env != null and world_env.environment != null:
 		_env = world_env.environment.duplicate() as Environment
 		_sky = ShaderMaterial.new()
-		_sky.shader = preload("res://game/scuba/moonlit_water.gdshader") if night else WATER
+		_sky.shader = WATER
 		_env.sky = Sky.new()
 		_env.sky.sky_material = _sky
 		_env.background_mode = Environment.BG_SKY
 		_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 		world_env.environment = _env
 	_sun = layout.get_node_or_null("Sunlight") as DirectionalLight3D
-	if night:
-		_sun.light_color=Color("#93c3ff")
-		_env.ambient_light_color=Color("#95aeff")
+	_day_sun=_sun.light_color
+	_day_ambient=_env.ambient_light_color
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(160,160)
 	plane.subdivide_width = 79
 	plane.subdivide_depth = 79
 	_sea.shader = SURFACE
-	_sea.set_shader_parameter("night",night)
+	_set_light(_light.weights.x if _light else moonlight)
 	_waterline.name = "Waterline"
 	_waterline.mesh = plane
 	_waterline.material_override = _sea
@@ -115,6 +121,17 @@ func _ready() -> void:
 			else: _fish.append(item)
 		var area:=Rect2(Vector2(origin.x,origin.z),Vector2.ZERO).grow(radius)
 		stream.add("Fish/"+marker.name,area,_enter_lane.bind(lane),FISH+species+".glb",stream.LIFE,_exit_lane.bind(lane))
+
+func _set_light(weight: float) -> void:
+	moonlight=weight
+	night=weight>=.5
+	_sun.light_color=_day_sun.lerp(Color("#93c3ff"),weight)
+	_env.ambient_light_color=_day_ambient.lerp(Color("#95aeff"),weight)
+	_sky.set_shader_parameter("moonlight",weight)
+	_sea.set_shader_parameter("night",weight)
+	_sand.set_shader_parameter("night",weight)
+	if polyps: polyps.set_shader_parameter("moonlight",weight)
+	_last_depth=INF
 
 func _exit_tree() -> void:
 	stream.close()
@@ -144,12 +161,13 @@ func weather(strength: float) -> void:
 	_last_depth=INF
 
 func update_depth_mood(diver_y: float) -> void:
+	if _light and moonlight!=_light.weights.x: _set_light(_light.weights.x)
 	if absf(diver_y - _last_depth) < .08:
 		return
 	_last_depth = diver_y
 	_base_mood(diver_y)
 	if storm>0.0:
-		_env.fog_light_color=_env.fog_light_color.lerp(Color("#233958") if not night else Color("#131b40"),.72*storm)
+		_env.fog_light_color=_env.fog_light_color.lerp(Color("#233958").lerp(Color("#131b40"),moonlight),.72*storm)
 		_env.fog_density+=.006*storm
 		_sun.light_energy*=1.-.46*storm
 		_env.ambient_light_energy*=1.-.12*storm
@@ -157,29 +175,20 @@ func update_depth_mood(diver_y: float) -> void:
 func _base_mood(diver_y: float) -> void:
 	var depth_t := clampf((-diver_y - 3.0) / 13.0, 0.0, 1.0)
 	_sea.set_shader_parameter("depth_t",depth_t)
-	if night:
-		var abyss:=smoothstep(21,54,-diver_y)
-		_env.background_color=Color("#081943").lerp(Color("#080c2c"),depth_t).lerp(Color("#0c0620"),abyss)
-		_env.fog_light_color=Color("#102353").lerp(Color("#101b48"),depth_t).lerp(Color("#150e35"),abyss)
-		_env.fog_density=.006 if _above else .039
-		_sky.set_shader_parameter("horizon",_env.background_color)
-		_sky.set_shader_parameter("surface",Color("#0b678a").lerp(Color("#17305b"),depth_t))
-		_env.ambient_light_energy=.44 if _above else lerpf(.48,.30,depth_t)
-		_sun.light_energy=.55 if _above else lerpf(.51,.25,depth_t)
-		return
-	if _env != null:
-		var trench:=smoothstep(28,52,-diver_y)
-		_env.background_color = SHALLOW_BG.lerp(DEEP_BG, depth_t).lerp(Color("#090d32"),trench)
-		_env.fog_light_color = SHALLOW_FOG.lerp(DEEP_FOG, depth_t).lerp(Color("#142454"),trench)
-		_sky.set_shader_parameter("horizon", _env.background_color)
-		_sky.set_shader_parameter("surface", Color("#8dfff4").lerp(Color("#097eb4"), depth_t))
-		_env.ambient_light_energy = lerpf(0.78, 0.54, depth_t)
-		_env.fog_density = .004 if _above else .032
-		if _above:
-			_env.ambient_light_energy = .58
-			_env.fog_light_color = Color("#b4efff")
-	if _sun != null:
-		_sun.light_energy = .87 if _above else lerpf(1.22, 0.72, depth_t)
+	var abyss:=smoothstep(21,54,-diver_y)
+	var trench:=smoothstep(28,52,-diver_y)
+	var day_bg:=SHALLOW_BG.lerp(DEEP_BG, depth_t).lerp(Color("#090d32"),trench)
+	var night_bg:=Color("#081943").lerp(Color("#080c2c"),depth_t).lerp(Color("#0c0620"),abyss)
+	var day_fog:=Color("#b4efff") if _above else SHALLOW_FOG.lerp(DEEP_FOG,depth_t).lerp(Color("#142454"),trench)
+	var night_fog:=Color("#102353").lerp(Color("#101b48"),depth_t).lerp(Color("#150e35"),abyss)
+	_env.background_color=day_bg.lerp(night_bg,moonlight)
+	_env.fog_light_color=day_fog.lerp(night_fog,moonlight)
+	_env.fog_density=lerpf(.004,.006,moonlight) if _above else lerpf(.032,.039,moonlight)
+	_sky.set_shader_parameter("horizon",_env.background_color)
+	var surface:=Color("#8dfff4").lerp(Color("#097eb4"),depth_t)
+	_sky.set_shader_parameter("surface",surface.lerp(Color("#0b678a").lerp(Color("#17305b"),depth_t),moonlight))
+	_env.ambient_light_energy=lerpf(.58,.44,moonlight) if _above else lerpf(lerpf(.78,.54,depth_t),lerpf(.48,.30,depth_t),moonlight)
+	_sun.light_energy=lerpf(.87,.55,moonlight) if _above else lerpf(lerpf(1.22,.72,depth_t),lerpf(.51,.25,depth_t),moonlight)
 
 func floor_at(at: Vector3) -> float:
 	# The camera may swing outside the diver's bounds at the far wall.
