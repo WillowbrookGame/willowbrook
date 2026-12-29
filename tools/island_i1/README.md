@@ -96,6 +96,46 @@ capture cost in a focused check. The ferry also had one 133.1 ms frame.
 First boarding took 1.637 s with eight gaps above 100 ms, worst 181.4 ms.
 Keep that previously tracked issue separate. No further tablet runs.
 
+### S3 · Locker follow-up before D1
+
+One instrumented TB361FU session at `0c67586`, one Chrome tab, local
+checkpoint on the platform, no screenshots. Separate each button press
+by at least one second. Start with five dives and outfit `00001`. Try
+Tiger reef, switch back to stock, repeat Tiger reef and cancel. Reopen,
+select Tiger reef and Sunburst fins and equip. The saved outfit was
+`11001` with the same five dives. Timing probes stayed in a disposable
+export. These are individual samples with instrumentation overhead.
+
+| Action | Longest frame | Handler | WebGL programs linked |
+| --- | ---: | ---: | ---: |
+| First opening | 425.3 ms | 351.1 ms | 5 |
+| First Tiger reef preview | 158.5 ms | 102.7 ms | 1 |
+| Repeat Tiger reef preview | 125.5 ms | 86.4 ms | 0 |
+| Reopen | 137.3 ms | 118.7 ms | 0 |
+| Switch tabs without changing gear | 111.9 ms | 75.0 ms | 0 |
+| Equip and redraw on deck | 141.4 ms | 38.6 ms | 2 |
+
+The first script load and its dependencies took 171.4 ms. Viewport
+setup took 33.3 ms, creating controls through initial layout took
+64.8 ms and preview setup took 77.4 ms. The following frame took
+116.7 ms with 106.6 ms between draw signals. The earlier 450.5 ms
+sample mixed opening, a suit change and a capture window. Its exact
+breakdown remains unknown.
+
+The repeat suit handler rebuilt and posed a diver in 50.5 ms and
+refreshed the menu in 34.0 ms. Within the rebuild, `suit()`
+in `game/scuba/dive_look.gd` spent 18.8 ms reading mesh arrays.
+Holding the model resource reduced its load to 0–0.2 ms but the held
+preview and tab changes still hit 107–119 ms. The equip reply arrived
+by 98.4 ms. The later 141.4 ms frame included 37.3 ms building the
+deck avatar and 92.5 ms drawing. Draw intervals include CPU time
+and driver waits. Link counts do not establish shader compile time.
+
+For the next experiment, stage locker setup without blocking docking, reuse
+the preview rig and prepared patterned mesh, and update changed controls
+without rebuilding the layout. Keep the account confirmation and check
+that the first equipped draw and platform approach stay smooth.
+
 ## S2 · Discover the Reef Platform
 
 The Dive Master mentions the platform only in the connected travel
