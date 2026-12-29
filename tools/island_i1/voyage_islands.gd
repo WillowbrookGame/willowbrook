@@ -176,7 +176,7 @@ func _visitor_pose(row: Dictionary) -> Variant:
 func _draw_crew() -> void:
 	super._draw_crew()
 	if not _on_key(): return
-	boat.hide()
+	boat.visible = not state.busy
 	var stop: Dictionary = stops[state.port]
 	var root: Node3D = stop.root
 	var dir := Vector3(sin(heading),0,cos(heading))

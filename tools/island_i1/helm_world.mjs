@@ -10,7 +10,7 @@ const approach = (a,b,d)=>a+clamp(b-a,-d,d);
 const angle = a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 // Nearest point on the closed shoreline. Use parity for concave corners.
-function polygon(points) {
+export function polygon(points) {
   const edges = points.map(([x,z],i)=>{
     const [u,v] = points[(i+1)%points.length];
     const dx=u-x, dz=v-z;

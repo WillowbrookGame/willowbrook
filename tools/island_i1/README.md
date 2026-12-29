@@ -342,3 +342,38 @@ left one camera, both players, no boats and no island detail. Desktop
 timings are not a Lenovo performance comparison. The initial desktop
 lead had a pier-visibility bug that hid the boat offshore. The passenger
 and Lenovo used the corrected build.
+
+## I8 / Snowbell and Moonrise Park
+
+Use the I7 staging and host switches with the updated scripts. The Web
+preview retains the I7 window title. Choose the guided ride or land the
+Courier manually. From the Sky Pilot, follow the path south around the end
+of the strip. Follow the lights to the pond and the two underpasses to
+the far cabins. Take the western lane north through the village for the
+charter. The train is on the west side and the chairlift crosses the park.
+The village and cabins are scenery pending future attractions.
+
+The server and renderer share voyage_basin.json. The land polygon leaves
+a cutout for the low marina and its ramp. Collision for the walk and the
+track banks is ready before touchdown. Park details load on final or when
+a walker approaches and unload beyond the park radius. A visible idle
+hull represents availability at the local dock. The server creates a
+crew boat only on boarding. If the pier is occupied, show the crew's
+boat and offer an invitation or wait for the berth to clear.
+
+Run voyage_checks.mjs, voyage_cross_checks.mjs, voyage_fleet_checks.mjs
+and voyage_islands_checks.mjs with the staged project as the argument.
+Use /?parktrip on a fresh --islands host for a solo flight, walk past the
+rally gate, park circuit, charter return and reconnect. It checks the
+unoccupied boat is visible in the camera before boarding and that no
+garage changes were written. It uses a temporary server profile.
+
+One TB361FU visit with Chrome at one tab covered 494 m on foot. The flight
+averaged 61.0 FPS, walking 67.1 FPS and boating 46.2 FPS. Investigate the
+110.7 ms first approach frame at 43.055 s. Terrain took 83.2 ms, followed
+by 72.5 ms for slopes and track barriers. Split these tasks before
+changing the park art. The longest walking frame was 39.8 ms.
+The earlier solo race start and home pier hitches remain follow-ups.
+
+I9 connects the preview to the real game and replaces the home transfer
+shortcut. I10 checks the combined routes before S1 revisits Reef entry.

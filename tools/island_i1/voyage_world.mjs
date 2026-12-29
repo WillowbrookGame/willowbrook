@@ -1,4 +1,5 @@
-import {Harbor,dt} from './helm_world.mjs';
+import {readFileSync} from 'node:fs';
+import {Harbor,dt,polygon} from './helm_world.mjs';
 import {saveActivity} from '../../game/network/browser/activity_saves.mjs';
 
 const approach=(a,b,max)=>a+Math.max(-max,Math.min(max,b-a));
@@ -9,12 +10,25 @@ const copy=()=>({
     badges:3,records:[72.4,0,94.1,0],cups:2,medals:[1,1,0]}}
 });
 
-// Preserve the I1 chart. Only add the new village bank inside the existing circuit.
+// The renderer and the host use the same concave shore, including the cut
+// for the low quayside. All positions here are Snowbell-local metres.
+const basin=JSON.parse(readFileSync(new URL('./voyage_basin.json',import.meta.url)));
+const shore=polygon(basin.rim);
+const [left,right,front,top]=basin.marina;
+export function onSnow({x,y,z}) {
+  if (x>=left && x<=right && z>=front && z<=top)
+    return Math.abs(y+4.04*Math.min(1,(top-z)/16))<.65;
+  if ((Math.abs(x+35)<=2 && z>=-134 && z<=front) ||
+      (Math.abs(x+35)<=11 && z>=-138 && z<=-134)) return Math.abs(y+4.04)<.65;
+  return Math.abs(y)<.65 && shore({x,z}).gap>=-.01;
+}
+
 export class Voyage extends Harbor {
   constructor(sea) {
     super({...sea,blocked:p=>{
       const q=this.local(p);
-      if (q.x>-68 && q.x<32 && q.z>-131 && q.z<-33) return 'village';
+      if (Math.abs(q.x)<185 && Math.abs(q.z)<175 &&
+          (shore(q).gap>=-5.5 || (q.x>left-6 && q.x<right+6 && q.z>front-6 && q.z<top))) return 'village';
       return sea.blocked(p);
     }});
     const [x,z,deg]=sea.chart.snow;

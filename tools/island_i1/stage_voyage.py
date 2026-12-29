@@ -31,7 +31,7 @@ for src in HERE.glob('voyage*'):
     if not src.is_file():
         continue
     meta['sha256'][src.relative_to(root).as_posix()] = hashlib.sha256(src.read_bytes()).hexdigest()
-    if src.suffix in {'.gd','.tscn'} or src.name=='voyage_ports.json':
+    if src.suffix in {'.gd','.tscn'} or src.name in {'voyage_ports.json','voyage_basin.json'}:
         shutil.copy2(src,target/src.name)
 for name in ['stage_voyage.py','host.mjs','play.py']:
     src=HERE/name

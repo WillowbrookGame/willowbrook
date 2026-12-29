@@ -8,11 +8,15 @@ var pet := ""
 var verified := false
 var exit_route := []
 var overflight := false
+var park_trip := false
+var walked := {}
+var inspect_at := 0
 
 func setup(game,args: PackedStringArray) -> void:
 	super.setup(game,args)
 	timeout_ms = 260000
-	by_air = "airfirst" in args
+	park_trip = "parktrip" in args
+	by_air = park_trip or "airfirst" in args
 
 func mark(label: String) -> void:
 	if label=="resumed": verified = true
@@ -20,6 +24,7 @@ func mark(label: String) -> void:
 	var b: Dictionary = s.air.plane
 	var row := [label,Time.get_ticks_msec(),s.tick,s.port,s.visits,s.writes,s.air.phase,b.x,b.y,b.z,client.strip]
 	if s.ashore and client.walking: row.append(client.rally.player.position)
+	if park_trip: row.append([client.boat.visible,s.busy,s.craft,s.boat.x,s.boat.z,client.ships.size()])
 	if label in ["field","saved","confirmed"]: row.append([s.garage.records,s.pets.activeId])
 	JavaScriptBridge.get_interface("window").sample(JSON.stringify(row))
 
@@ -98,29 +103,42 @@ func frame(dt: float) -> void:
 			mark("saved")
 			original = s.garage.duplicate(true)
 			r._command("leave")
-			exit_route = [Vector3(8,0,6),Vector3(3,0,6)]
-			if by_air:
-				exit_route.append_array([Vector3(3,0,-16),Vector3(-7,0,-24)])
-				var road: PackedVector3Array = client.town.path.duplicate()
-				road.reverse()
-				exit_route.append_array(road)
+			exit_route = [Vector3(8,0,6)]
+			if by_air: back_to_port()
 			index = 0
 			change("exit")
 	if phase=="exit" and s.helm:
+		if park_trip and (not client.boat.visible or not s.craft): return finish(false)
 		index = 0
 		change("returning")
 	if s.port=="home" and not s.aboard and not a.pilot and phase in ["mooring","final"]:
-		if s.visits!=2 or s.writes!=1 or s.garage!=original or s.field==by_air: return finish(false)
+		if s.visits!=2 or s.writes!=(0 if park_trip else 1) or s.garage!=original or s.field==by_air: return finish(false)
 		change("rejoin")
 		client.ws.close()
 	if phase=="rejoin" and Time.get_ticks_msec()-mark_tick>1500:
 		mark("confirmed")
-		return finish(verified and s.port=="home" and s.writes==1 and s.garage==original and s.visits==2 and not s.craft and not a.busy)
+		return finish(verified and s.port=="home" and s.writes==(0 if park_trip else 1) and s.garage==original and s.visits==2 and not s.craft and not a.busy)
 	super.frame(dt)
 
 func extra_frame(row: Array) -> void:
 	var b: Dictionary = client.state.air.plane
 	row.append_array([b.x,b.y,b.z,b.yaw,b.speed,client.state.writes])
+	if park_trip:
+		row.append_array([client.boat.visible,client.state.craft,client.town!=null and client.town.park_ready])
+
+func back_to_port() -> void:
+	var road: Array = Array(client.town.path)
+	road.reverse()
+	if park_trip:
+		var junction := 0
+		var rejoin := 0
+		var loop: Array = []
+		for v in client.Village.PARK: loop.append(client.Village.point(v))
+		for i in road.size():
+			if road[i].distance_to(loop.front())<road[junction].distance_to(loop.front()): junction = i
+			if road[i].distance_to(loop.back())<road[rejoin].distance_to(loop.back()): rejoin = i
+		road = road.slice(0,junction)+loop+road.slice(rejoin+1)
+	exit_route.append_array(road)
 
 func walk(dt: float) -> void:
 	if done:return
@@ -140,11 +158,35 @@ func walk(dt: float) -> void:
 	if p.y< -4.7:return finish(false)
 	if phase=="to_gate" and client.prompt()=="Race karts":
 		r.travel = Vector2.ZERO
-		client._action("use")
-		change("race")
+		if park_trip:
+			exit_route = [Vector3(12,0,2),Vector3(8,0,6)]
+			back_to_port()
+			index = 0
+			change("exit")
+		else:
+			client._action("use")
+			change("race")
 		return
+	if park_trip and phase=="exit":
+		if absf(p.x)<5.5 and absf(p.z)<47.5: return finish(false)
+		for spot in ["pond","bridge","cabins","village"]:
+			if walked.has(spot): continue
+			var target: Vector2 = {"pond":Vector2(2,76),"bridge":Vector2(-17,93),
+				"cabins":Vector2(-22,139),"village":Vector2(-30,-35)}[spot]
+			if Vector2(p.x,p.z).distance_to(target)<3.:
+				if not client.town.park_ready: return finish(false)
+				walked[spot] = true
+				mark(spot)
 	if phase=="exit" and by_air and client.prompt()=="Board charter":
 		r.travel = Vector2.ZERO
+		if park_trip:
+			if not inspect_at:
+				inspect_at = Time.get_ticks_msec()
+				mark("free_charter")
+			if Time.get_ticks_msec()-inspect_at<1700: return
+			var ship: Node3D = client.boat
+			if walked.size()!=4 or not ship.is_visible_in_tree() or client.state.busy or client.state.craft or client.ships.size(): return finish(false)
+			if not r.camera.is_position_in_frustum(ship.global_position+Vector3.UP*2): return finish(false)
 		tap("use")
 		return
 	if phase=="exit" and not by_air and client.state.air.gate:

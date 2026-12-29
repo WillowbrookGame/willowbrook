@@ -51,6 +51,9 @@ func _ready() -> void:
 	art.add_child(art.terminal)
 	art.terminal.add_child(art.clouds)
 	art.village_viaduct = true
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://voyage_basin.json"))
+	art.village_rail = Vector3(layout.rail[0],layout.rail[1],layout.rail[2])
+	art.cable_z = layout.liftZ
 	art.landscape = art.terminal
 	art.rng.seed = 783091
 	art.env = rally_environment

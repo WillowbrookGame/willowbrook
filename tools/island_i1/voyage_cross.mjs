@@ -5,7 +5,7 @@ const clamp=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>clamp(t)**2*(3-2*clamp(t));
 const angle=t=>Math.atan2(Math.sin(t),Math.cos(t));
 const deck=4.34;
-const apron=id=>({x:4+(id%2)*1.5,y:0,z:5,yaw:Math.PI});
+const apron=id=>({x:7+(id%2)*1.5,y:0,z:5,yaw:Math.PI});
 const north={x:field.x,z:field.z-110};
 
 export class Crossing extends Fleet {
@@ -30,7 +30,7 @@ export class Crossing extends Fleet {
   }
   seat(p){return p===this.air.pilot||p===this.air.rider}
   atGate(p){
-    return p.port==='home'?p.field:p.port==='snow' && Math.hypot(p.foot.x-5,p.foot.z-6)<5;
+    return p.port==='home'?p.field:p.port==='snow' && Math.hypot(p.foot.x-8,p.foot.z-6)<5;
   }
   releaseAir(dest){
     for(const p of [this.air.pilot,this.air.rider]){
@@ -190,14 +190,13 @@ export class Crossing extends Fleet {
     if(a.phase==='climb'||a.phase==='escape'){
       const out=a.phase==='climb', start=out?{x:0,z:4,y:deck+.04}:a.escape;
       const d=out?(seconds<3?3*seconds**2:18*seconds-27):seconds*15;
-      // A late wave-off must still pass under the chairlift. Follow the
-      // verified line to the far side of its cables before pitching up.
-      const under=!out && start.z>=-140?Math.max(0,-32-start.z):0;
-      const h=out?Math.max(0,d-12)*.405:-.39*Math.min(under,d)+Math.max(0,d-under)*10/15;
+      // The lift is now beyond the far threshold. Climb immediately on
+      // a wave-off, even if the wheels are already down.
+      const h=out?Math.max(0,d-12)*.405:d*10/15;
       const blend=smooth(d/48);
       Object.assign(b,this.pier.world(start.x*(1-blend),start.z+(out?-d:d)),{
         yaw:this.pier.yaw+(out?0:Math.PI),y:Math.min(Math.max(98,start.y),start.y+h),
-        pitch:d<under?-.29:.32*smooth((h+under*.39)/6)*(1-smooth((start.y+h-88)/10)),bank:0,speed:out?Math.min(18,seconds*6):15});
+        pitch:.32*smooth(h/6)*(1-smooth((start.y+h-88)/10)),bank:0,speed:out?Math.min(18,seconds*6):15});
       if(b.y>=98){a.phase='fly';a.level=36}
       return;
     }

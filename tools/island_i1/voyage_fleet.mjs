@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {Voyage} from './voyage_world.mjs';
+import {Voyage,onSnow} from './voyage_world.mjs';
 import {saveActivity} from '../../game/network/browser/activity_saves.mjs';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -145,8 +145,7 @@ export class Fleet {
   walk(p,m) {
     // The client resolves terrain. Bound travel on the server and require
     // proximity to the marina even when returning from the activity.
-    if (![m.x,m.y,m.z,m.yaw].every(Number.isFinite) || m.x< -61 || m.x>25 ||
-        m.z< -138 || m.z>35 || m.y< -5 || m.y>4) return;
+    if (![m.x,m.y,m.z,m.yaw].every(Number.isFinite) || !onSnow(m)) return;
     if (distance(p.foot,m)>Math.min(10,(this.tick-p.moved)*.16+.12)) return;
     if (this.tick===p.moved) return;
     p.foot={x:m.x,y:m.y,z:m.z,yaw:m.yaw};
@@ -276,7 +275,7 @@ export class Fleet {
     return {...s.view(b?s.captain:p),tick:this.tick,boat,port:p.port,ashore:!b && p.port==='snow',
       ...(this.sea.ports?.size?{stops:[...this.sea.ports.keys()]}:{}),
       helm:b?.captain===p,aboard:!!b,craft:b?.id??0,player:p.id,
-      open:!!b?.open,invite:held?.open?held.id:0,busy:!!held,spawn:p.foot.x,
+      open:!!b?.open,invite:held?.open?held.id:0,busy:!!held || [...this.boats].some(q=>distance(q.sim.boat,this.ports[p.port])<12),spawn:p.foot.x,
       passenger:!!b?.rider?.online,adrift:!!b && !b.captain?.online,
       canInvite:!!b?.launch && !b.rider && distance(boat,this.ports[b.lease])<1 && Math.abs(boat.speed)<.1,
       pending:b?.pending??'',waiting:!!b?.pending && !s.assist,

@@ -4,7 +4,7 @@ const Aerial := preload("res://voyage_bay_art.gd")
 const CrossTrial := preload("res://voyage_cross_trial.gd")
 const FIELD := Aerial.FIELD
 const AIR := "res://game/airfield/"
-const DESK := Vector3(5,0,6)
+const DESK := Vector3(8,0,6)
 var courier: Node3D
 var rotor: Node3D
 var ground: Node3D
@@ -56,7 +56,7 @@ func _ready() -> void:
 	guide.hide()
 	if OS.has_feature("web"):
 		var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
-		if "airfirst" in args or "seafirst" in args:
+		if "airfirst" in args or "seafirst" in args or "parktrip" in args:
 			airborne_test = CrossTrial.new()
 			airborne_test.setup(self,args)
 			trial = airborne_test
@@ -117,7 +117,7 @@ func _runway(node: Node3D) -> bool:
 
 func _safe_path() -> bool:
 	if not super._safe_path() or not _runway(snow): return false
-	for point in [DESK,Vector3(4,0,5),Vector3(5.5,0,5),Vector3(3,0,0),Vector3(8,0,6)]:
+	for point in [DESK,Vector3(7,0,5),Vector3(8.5,0,5),Vector3(0,0,0)]:
 		if not _floor_ok(snow.to_global(point)): return false
 	return true
 
@@ -171,7 +171,9 @@ func _draw_crew() -> void:
 		camera.fov = 61
 	if not flying and not _field_view():
 		super._draw_crew()
-		boat.visible = boat.visible and (state.aboard or pier_art.visible)
+		# The shared hull is also the free charter at the current port.
+		# An occupied berth shows only its real crew's boat.
+		boat.visible = boat.visible and (state.aboard or walking or pier_art.visible)
 	else:
 		for id in figures: figures[id].queue_free()
 		figures.clear()

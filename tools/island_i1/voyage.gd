@@ -99,6 +99,8 @@ func _step_build() -> void:
 	match stage:
 		0:
 			town = Village.new()
+			town.survey = survey
+			town.omit = routes.omit
 			details.add_child(town)
 			jobs = town.jobs()
 		1:
@@ -213,6 +215,14 @@ func _process(dt: float) -> void:
 			_note("board_return")
 		walking = state.ashore
 		touched.clear()
+	if shore_safe and not in_activity and (walking or state.has("air")):
+		var active := town.park_ready
+		if walking:
+			town.stream_park(rally.player.position)
+		elif state.air.phase=="descent" and (state.air.pilot or state.air.rider):
+			# Start the park on final so the pond is already there on landing.
+			town.stream_park(Vector3.ZERO)
+		if active!=town.park_ready: _note("park_ready" if town.park_ready else "park_drop")
 	if walking and not in_activity:
 		if trial: trial.walk(dt)
 		else:
@@ -254,6 +264,7 @@ func _action(key: String) -> void:
 		var action := prompt()
 		if action=="": return
 		if action=="Board charter":
+			if state.get("busy",false): return
 			_send({"op":"board"})
 			return
 		in_activity = true
@@ -304,13 +315,14 @@ func _panel() -> void:
 	buttons.clear()
 	if in_activity: return
 	_card(Rect2(22,22,314,80),INK)
-	_text(42,51,"SNOWBELL   /   VILLAGE",15,MINT)
 	var p := rally.player.position
-	var distance := roundi(p.distance_to(Festival.Art.GATE))
-	_text(42,83,"Rally gate   ·   %d m" % distance,21)
+	var area := "MOONRISE PARK" if p.z>52 else ("MARINA" if p.z< -95 else "VILLAGE")
+	_text(42,51,"SNOWBELL   /   "+area,15,MINT)
+	_text(42,83,"Rally %d m    Pier %d m" % [p.distance_to(Festival.Art.GATE),p.distance_to(Village.PIER)],19)
 	_button("port","A   Left",24,606,133,86)
 	_button("starboard","D   Right",168,606,133,86)
 	_button("ahead","W   Walk",1102,509,154,86,MINT)
 	_button("reverse","S   Back",1102,606,154,86)
 	var title := prompt()
+	if title=="Board charter" and state.get("busy",false): return
 	if title: _button("use","E    "+title,518,604,244,69,GOLD)

@@ -152,7 +152,7 @@ func _draw_crew() -> void:
 		var pose := Transform3D(Basis(Vector3.UP,ship.yaw),at_sea)
 		if ship.id==state.craft:
 			poses[ship.id] = pose
-		elif at_sea.distance_to(camera.position)<175 and not in_activity:
+		elif not in_activity and at_sea.distance_to(get_viewport().get_camera_3d().global_position)<175:
 			poses[ship.id] = pose
 			if not ships.has(ship.id): ships[ship.id] = prop(self,"island-offshore-charter",at_sea,1.9)
 			var hull: Node3D = ships[ship.id]
@@ -255,6 +255,7 @@ func _panel() -> void:
 		if state.ashore:
 			_button("home","Rescue home",889,26,174,61)
 			if not walking or prompt()!="Board charter": return
+			if state.busy: buttons.erase("use")
 		if state.invite:
 			_button("ride","Join charter %d" % int(state.invite),465,490,350,78,MINT)
 		elif state.busy:

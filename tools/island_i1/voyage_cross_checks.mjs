@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {onSnow} from './voyage_world.mjs';
 import {Crossing} from './voyage_cross.mjs';
 import {loadSea} from './helm_world.mjs';
 import {readFileSync} from 'node:fs';
@@ -6,6 +7,7 @@ import {join} from 'node:path';
 
 const sea=loadSea(process.argv[2]);
 const survey=JSON.parse(readFileSync(join(process.argv[2],'survey.json')));
+const layout=JSON.parse(readFileSync(new URL('./voyage_basin.json',import.meta.url)));
 const w=new Crossing(sea), pilot=w.join(), guest=w.join(), observer=w.join();
 function cmd(p,op,extra={}){w.command(p,{op,flight:w.flight,...extra})}
 function ready(p,port=p.port){cmd(p,'strip',{port})}
@@ -17,12 +19,13 @@ function service(){
     ready(p,Math.hypot(b.x+321,b.z-771)<405?'snow':'home');
   }
 }
-let minCable=Infinity,minBridge=Infinity,minPeak=Infinity,minVillage=Infinity;
+let minRail=Infinity,minCable=Infinity,minBridge=Infinity,minPeak=Infinity,minVillage=Infinity;
 function clearance(){
   const b=w.air.plane,q=w.pier.local(b);
   const height=b.y-4.34;
-  // Lowest cabin floor near the centerline is just above 20 m.
-  if(Math.abs(q.z+42)<5)minCable=Math.min(minCable,20-height-3);
+  // The entire aircraft must clear the highest lift support on a late escape.
+  if(Math.abs(q.z-layout.liftZ)<6)minCable=Math.min(minCable,height-27);
+  if(Math.abs(q.z-layout.rail[2])<62)minRail=Math.min(minRail,Math.abs(q.x-layout.rail[0])-10);
   for(const [i,[x,z,r,h]] of survey.peaks.entries()){
     if([0,1,2,36].includes(i))continue;
     minPeak=Math.min(minPeak,Math.hypot(q.x-x,q.z-z)-r-6);
@@ -97,13 +100,22 @@ assert(!w.reserved);
 cmd(pilot,'board');
 assert(!pilot.boat);
 for(const p of [pilot,guest]){
-  for(let i=0;i<=20;i++){
-    for(let j=0;j<60;j++)w.advance();
-    cmd(p,'walk',{x:5-2*i,z:5-7*i,y:-4.04*i/20,yaw:0});
+  for(const [x,z] of [[8,5],[8,23],[15,45],[0,57],[-20,46],[-32,14],[-30,-35],[-25,-80],[-35,-96],[-35,-135]]){
+    const start=p.foot,n=Math.ceil(Math.hypot(start.x-x,start.z-z)/6);
+    for(let i=1;i<=n;i++){
+      for(let j=0;j<60;j++)w.advance();
+      const v=start.z+(z-start.z)*i/n;
+      cmd(p,'walk',{x:start.x+(x-start.x)*i/n,z:v,y:-4.04*Math.max(0,Math.min(1,(-80-v)/16)),yaw:0});
+    }
   }
 }
+assert.equal(w.view(guest).busy,false);
+assert.deepEqual(w.view(guest).boat,w.ports.snow);
 cmd(pilot,'board');
 assert(pilot.boat);
+assert(w.view(guest).busy && w.view(guest).ships.length===1);
+cmd(pilot,'invite',{boat:pilot.boat.id});
+assert.equal(w.view(guest).invite,pilot.boat.id);
 cmd(guest,'board');
 assert(!guest.boat);
 assert.match(w.view(guest).notice,/Pier in use/);
@@ -111,7 +123,16 @@ cmd(guest,'home');
 assert.equal(guest.port,'home');
 cmd(pilot,'tow',{boat:pilot.boat.id});
 assert(!pilot.boat && !w.boats.size && !w.berths.size && !w.air.pilot);
-console.log('PASS full pier refusal, independent rescue and release');
+assert(!w.view(pilot).busy && !w.view(pilot).ships.length);
+console.log('PASS free charter, occupied berth, invitation, independent rescue and release');
+for(const [x,z] of [[-121,42],[110,76],[-22,139],[-19,102],[1,78]]){
+  assert(onSnow({x,y:0,z}));
+  assert(w.pier.sea.blocked(w.pier.world(x,z)));
+}
+for(const [x,y,z] of [[0,0,170],[-35,0,-110],[-35,-4.04,-141],[183,0,0]]){
+  assert(!onSnow({x,y,z}));
+}
+console.log('PASS park, outer basin, viaduct, shoreline and low marina bounds');
 cmd(pilot,'home');
 if(!pilot.field)cmd(pilot,'transfer');
 // Sample lateral limits and both ends of the accepted approach window.
@@ -140,7 +161,7 @@ for(const z of [-160,-130,-63,-45,-37,-29,-2]){
   cmd(pilot,'rescue');
   assert(!w.air.pilot && pilot.port==='home');
 }
-console.log('PASS seven late wave-offs, cabin gap over 3 m aircraft (m)',minCable);
-assert(minCable>0);
+console.log('PASS seven late wave-offs, vertical lift and lateral rail clearance (m)',minCable,minRail);
+assert(minCable>4 && minCable<Infinity && minRail>10 && minRail<Infinity);
 assert(minBridge>4 && minVillage>2 && minPeak>4);
 console.log('Bridge and village vertical, peaks horizontal after 6 m buffer (m)', {minBridge,minVillage,minPeak});
