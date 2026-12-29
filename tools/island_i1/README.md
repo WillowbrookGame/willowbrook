@@ -127,6 +127,48 @@ load on a separate preparation frame after the player chooses a charter.
 Retain it only while needed, release it on cancellation and measure both
 the worst frame and the full wait. Keep fish shadows out of that check.
 
+### S1 · Passing fish
+
+The voyage water shader moves schools in both directions over the
+visible seabed. A repeating 32 m square holds eight groups of silhouettes
+in four lanes. The lanes drift at different speeds. Waves distort the
+shadows and surface glints cover them. Depth and viewing angle fade them
+out with the shallows. They are local scenery with no wildlife simulation,
+collision, network traffic or save state.
+
+To regenerate the 512 × 512 single-channel mask, run Godot 4.7.2 with
+`--headless --path <scratch-project> --script <absolute-path-to-tools/island_i1/bake_fish.gd>`.
+Copy `voyage_fish.res` back here. The seeded bake needs no game imports.
+Keep the lane width, tile scale and directions in sync with `model.gd`.
+For static shallows, omit only `voyage_fish.res` from the staged project
+before export. The boarding investigation above remains open.
+
+One matched Lenovo TB361FU pass per build on 29 December 2026. Static
+shallows at `f97b3b1` first, then fish. Each run had one visible Chrome
+tab, a temporary local account and a 1152 × 648 charter viewport. Both
+boarded, reversed over 20 m, towed home and resumed walking. Between
+reverse and tow the captain camera replayed five matched legs while the
+server held the charter offshore. No passenger or free steering check.
+
+| Measurement | Static | Fish |
+| --- | ---: | ---: |
+| Navigation to Town admission including sign-in | 27.72 s | 28.78 s |
+| Helm selection to controls | 1.543 s | 1.687 s |
+| Longest boarding frame | 181.5 ms | 187.9 ms |
+| Sailing FPS / p95 | 45.17 / 34.9 ms | 44.03 / 36.4 ms |
+| Reef crossing FPS / p95 | 48.25 / 32.7 ms | 46.94 / 33.5 ms |
+| Reef median draw calls | 82 | 82 |
+| Video memory at controls | 217.7 MiB | 218.1 MiB |
+| Snowbell frames above 100 ms | 148.7, 114.1 | 150.9, 124.2 |
+
+Keep the shadows for the prototype. No other sailing legs had a frame
+over 100 ms. The two Snowbell gaps followed a jump to the marina in
+both runs. Neither run loaded the live Reef scene or script. The pack
+grew by 10,088 bytes. First boarding took 144 ms longer in this pair.
+The two largest increases were at preparation steps 12 and 14, with
+only 6.4 ms added at attachment. A single pair cannot establish cause.
+Track this with the earlier first-use issue.
+
 ### Follow-up checks
 
 After the platform and shared clock work, S4 should reproduce the

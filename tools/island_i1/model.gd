@@ -120,11 +120,17 @@ func _environment() -> void:
 	# Only the voyage stage includes the offline bake. Keep the survey and
 	# original helm usable without it. No transparent pass or extra camera.
 	var shallows := ResourceLoader.exists("res://voyage_shallows.res")
-	mat.shader.code = ("#define SHALLOWS\n" if shallows else "") + """
+	var fish := shallows and ResourceLoader.exists("res://voyage_fish.res")
+	var defines := "#define SHALLOWS\n" if shallows else ""
+	if fish: defines += "#define FISH_SHADOWS\n"
+	mat.shader.code = defines + """
 shader_type spatial;
 render_mode unshaded;
 #ifdef SHALLOWS
 uniform sampler2D seabed : filter_linear_mipmap, repeat_disable;
+#ifdef FISH_SHADOWS
+uniform sampler2D schools : filter_linear_mipmap, repeat_enable;
+#endif
 #endif
 varying vec3 p;
 void vertex(){p=(MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;}
@@ -146,6 +152,16 @@ void fragment(){
 	float overhead=abs(CAMERA_POSITION_WORLD.y-p.y)/max(distance(p,CAMERA_POSITION_WORLD),.01);
 	float clarity=fade*smoothstep(.06,.51,overhead);
 	base+=clarity*(bed.rgb*(1.+light*.35)-base*bed.a);
+	#ifdef FISH_SHADOWS
+	// World-space schools below the glints. Match the lanes in bake_fish.gd.
+	vec2 swim=mat2(vec2(.8,-.6),vec2(.6,.8))*(q+wobble*.65);
+	swim.y+=.82*sin(swim.x*.34+TIME*.67)+.042*sin(swim.x*4.1-TIME*6.);
+	float lane=mod(floor(swim.y/8.),4.);
+	float speed=(1.-2.*mod(lane,2.))*(.8+lane*.08);
+	swim.x-=TIME*speed;
+	float shadow=texture(schools,swim/32.).r;
+	base=mix(base,vec3(.005,.058,.095),.72*shadow*clarity*smoothstep(.15,.64,bed.a));
+	#endif
 	#endif
 	ALBEDO=base+vec3(.45,.31,.2)*ripple;
 	#ifdef CURRENT_RENDERER
@@ -153,6 +169,7 @@ void fragment(){
 	#endif
 }"""
 	if shallows: mat.set_shader_parameter("seabed",load("res://voyage_shallows.res"))
+	if fish: mat.set_shader_parameter("schools",load("res://voyage_fish.res"))
 	ocean.material_override = mat
 
 func _palm(parent: Node3D,p: Vector3) -> void:
