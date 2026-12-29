@@ -2,22 +2,24 @@ import {createServer} from 'node:net';
 import {Harbor,loadSea,dt} from './helm_world.mjs';
 
 // Desktop transport only. No HTTP endpoints, accounts or shared game process.
-const World=process.argv.includes('--voyage')?(await import('./voyage_world.mjs')).Voyage:Harbor;
+const fleet=process.argv.includes('--fleet');
+const World=fleet?(await import('./voyage_fleet.mjs')).Fleet:
+  process.argv.includes('--voyage')?(await import('./voyage_world.mjs')).Voyage:Harbor;
 const harbor=new World(loadSea(process.argv[2]));
 const peers=new Map();
 const server=createServer(socket=>{
-  const p=harbor.join();
+  let p=fleet?null:harbor.join();
   if (process.argv.includes('--pier') && harbor.unload) {
     harbor.command(p,{op:'board'});
     harbor.unload();
   }
-  peers.set(socket,p);
+  if (p) peers.set(socket,p);
   socket.setNoDelay(true);
   socket.setTimeout(6000,()=>socket.destroy());
   socket.on('error',()=>socket.destroy());
   socket.on('close',()=>{
     peers.delete(socket);
-    harbor.leave(p);
+    if (p) harbor.leave(p);
   });
   let data='';
   socket.on('data',bytes=>{
@@ -28,7 +30,12 @@ const server=createServer(socket=>{
       let message;
       try { message=JSON.parse(data.slice(0,end)); }
       catch { return socket.destroy(); }
-      harbor.command(p,message);
+      if (!p) {
+        if (message?.op!=='hello') return socket.destroy();
+        p=harbor.join(message.key);
+        if (!p) return socket.destroy();
+        peers.set(socket,p);
+      } else harbor.command(p,message);
       data=data.slice(end+1);
     }
     if (data.length>512) socket.destroy();
@@ -47,6 +54,8 @@ setInterval(()=>{
   }
   for (const [socket,p] of peers) {
     if (!socket.writable || socket.writableLength>8192) continue;
-    socket.write(JSON.stringify(harbor.view(p))+'\n');
+    const snapshot=harbor.view(p);
+    if (fleet) snapshot.ticket=p.key;
+    socket.write(JSON.stringify(snapshot)+'\n');
   }
 },5);

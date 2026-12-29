@@ -148,3 +148,34 @@ reconnect and the full Town walk to the charter pier are outside this fixture.
 The host checks boat position, speed and ownership. The client checks collision
 and reports port readiness. Move walking and boarding proximity checks to the
 shared server before using this flow with real players.
+
+## I4 · Shared charters (optional Web prototype)
+
+Use the I3 staging and import steps above with `--fleet` appended to
+`stage_voyage.py ../voyage`. Run `node tools/island_i1/voyage_fleet_checks.mjs ../voyage`
+after generating the route data. Export that staged project with Web Preview.
+Launch `python tools/island_i1/voyage_web.py ../voyage WEB_FOLDER RUN.ndjson --fleet`.
+Use the same loopback URL in two independent tabs or profiles. For the automated
+pair open `/?mate` first and `/?lead` second. Both should log pass. Each trace
+row ends with the client role. The script steers through the existing I3 route,
+exercises the same touch buttons as the player, closes and reopens sockets and
+deliberately withholds the passenger's landing acknowledgement for 1.2 seconds.
+The checks for a simultaneous second boat, takeover, leases, cancellation and
+save deduplication also run without rendering in voyage_fleet_checks.mjs.
+
+At either pier, take a free charter and use Invite rider while stationary.
+The second player can join the open seat or wait for a separate charter.
+Reverse to depart. Pass helm stops the boat and exchanges control. When the
+captain disappears the passenger can take the helm or tow independently to
+their last safe port. Rescue home works from Snowbell even with a busy pier.
+Each seat has a 15-second reconnect window. Taking over releases the former
+captain to shore. The berth clears after 16 metres or a 25-second lease.
+Docking waits for fresh landing reports from every rider. Cancel docking or
+request a tow if a rider cannot finish loading.
+
+Only the server holds the temporary profiles, ports, boats and seats. The tab
+keeps an opaque resume key in sessionStorage if available. Restarting the local
+host discards the test data. Full accounts, persistent saves across restarts,
+multiplayer racing, boat-to-boat collisions and the full Town connection are
+outside this fixture. The host checks embarkation distance and bounds reported
+travel on foot. The local Godot client still resolves ground and walls.

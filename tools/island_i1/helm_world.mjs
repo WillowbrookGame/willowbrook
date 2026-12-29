@@ -89,9 +89,10 @@ export class Harbor {
     // No accounts or persistence. Only the in-memory pier cast is exposed.
     this.fishing=createPreviewFishing({save(){throw Error('No saves in the harbor');}},{
       clock:()=>this.now,
-      offshoreHull:p=>sea.overlaps(this.boat,[-5-p.x,144-p.z,.25,.25])
+      offshoreHull:p=>this.blocksCast([-5-p.x,144-p.z,.25,.25])
     });
   }
+  blocksCast(rect) {return this.sea.overlaps(this.boat,rect);}
   get now() {return this.tick*1000*dt;}
   reset() {
     this.boat={...berth};

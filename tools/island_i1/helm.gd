@@ -147,7 +147,8 @@ func _process(dt: float) -> void:
 	var b: Dictionary = state.boat
 	boat.position = Vector3(b.x,-.646,b.z)
 	boat.rotation.y = b.yaw
-	var p := boat.position if state.helm else HOME
+	var riding: bool = state.get("aboard",state.helm)
+	var p := boat.position if riding or state.get("ashore",false) else HOME
 	prepare(p)
 	var pier_distance := ((p-HOME)*XZ).length()
 	if pier_distance>50 and inshore:
@@ -157,7 +158,7 @@ func _process(dt: float) -> void:
 		_moor_inshore()
 	_ferry(.5-.5*cos(state.tick/60.*.31))
 	var ferry_m := ((boat.position-ferry.position)*XZ).length()
-	var fade: bool = state.helm and ferry_m<13.
+	var fade: bool = riding and ferry_m<13.
 	ferry_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if fade else BaseMaterial3D.TRANSPARENCY_DISABLED
 	ferry_paint.albedo_color.a = .13+.87*smoothstep(6.,13.,ferry_m) if fade else 1.
 	boat.visible = (boat.position-p).length()<210
@@ -167,7 +168,7 @@ func _process(dt: float) -> void:
 	wake.position = Vector3(b.x,SEA+.04,b.z)
 	wake.rotation.y = b.yaw
 	wake.scale.z = maxf(.5,b.speed/14.5)
-	if state.helm:
+	if riding:
 		follow = lerp_angle(follow,b.yaw,1.-exp(-dt*7))
 		var dir := Vector3(sin(follow),0,cos(follow))
 		var high := 10. if b.speed<0 or state.near else 6.7
@@ -216,7 +217,7 @@ func _map() -> void:
 	layer.draw_rect(Rect2(1197,45,22,7),GOLD)
 	if guide.visible:
 		for pt in markers: layer.draw_circle(pt,1.65,GOLD)
-	var pos := _map_point([state.boat.x,state.boat.z]) if state.helm else _map_point([-48,151])
+	var pos := _map_point([state.boat.x,state.boat.z]) if state.get("aboard",state.helm) else _map_point([-48,151])
 	var dir := Vector2(sin(state.boat.yaw),cos(state.boat.yaw))
 	layer.draw_circle(pos,5,INK)
 	layer.draw_circle(pos,3.4,MINT)

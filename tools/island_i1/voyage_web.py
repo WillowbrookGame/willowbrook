@@ -8,20 +8,25 @@ import subprocess
 import threading
 import time
 from websockets.sync.server import serve
+from websockets.exceptions import ConnectionClosed
 
 parser = argparse.ArgumentParser()
 parser.add_argument('stage', type=Path)
 parser.add_argument('web', type=Path)
 parser.add_argument('log', type=Path)
 parser.add_argument('--port',type=int,default=18343)
-parser.add_argument('--pier',action='store_true')
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--pier',action='store_true')
+mode.add_argument('--fleet',action='store_true')
 args=parser.parse_args()
 local='127.0.0.1'
 origin=f'http://{local}:{args.port}'
 lock=threading.Lock()
-def record(data):
+def record(data,role):
     with lock, args.log.open('a',encoding='utf8') as out:
-        out.write(json.dumps([time.time(),data],separators=(',',':'))+'\n')
+        row=[time.time(),data]
+        if args.fleet: row.append(role)
+        out.write(json.dumps(row,separators=(',',':'))+'\n')
 
 files={'index.js':'application/javascript','index.wasm':'application/wasm','index.pck':'application/octet-stream',
        'index.audio.worklet.js':'application/javascript','index.audio.position.worklet.js':'application/javascript'}
@@ -31,7 +36,7 @@ page=b"""<!doctype html><meta name=viewport content="width=device-width,initial-
 <script>
 window.WillowbrookMovement={padConnected:i=>!!navigator.getGamepads?.()[i]?.connected};
 const label=document.getElementById('load');
-window.sample=s=>fetch('/trace',{method:'POST',body:s}).catch(()=>{});
+window.sample=s=>fetch('/trace',{method:'POST',headers:{'X-Role':new URLSearchParams(location.search).has('mate')?'mate':'lead'},body:s}).catch(()=>{});
 const report=(s)=>{sample(JSON.stringify(['message',performance.now(),String(s).slice(0,600)]))};
 window.onerror=report;
 const engine=new Engine({executable:"index",canvas:document.getElementById('canvas'),args:["--","--willowbrook-lazy-scene"],
@@ -62,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path!='/trace' or self.headers.get('Origin')!=origin or not 0<size<100000:
             return self.send_error(400)
         data=json.loads(self.rfile.read(size))
-        record(data)
+        record(data,self.headers.get('X-Role','lead'))
         self.send_response(204)
         self.end_headers()
     def log_message(self,*a):
@@ -78,7 +83,7 @@ def connect(ws):
                 with stream.makefile() as lines:
                     for line in lines:
                         ws.send(line.strip())
-            except (OSError,ConnectionError,RuntimeError):
+            except (OSError,RuntimeError,ConnectionClosed):
                 pass
             finally:
                 ws.close()
@@ -87,10 +92,15 @@ def connect(ws):
             for message in ws:
                 if not isinstance(message,str) or '\n' in message: break
                 stream.sendall(message.encode()+b'\n')
+        except (OSError,ConnectionClosed):
+            pass
         finally:
-            stream.shutdown(socket.SHUT_RDWR)
+            try:
+                stream.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
 
-host=subprocess.Popen(['node',Path(__file__).with_name('host.mjs'),args.stage,'--voyage']+(['--pier'] if args.pier else []),stdout=subprocess.PIPE,text=True)
+host=subprocess.Popen(['node',Path(__file__).with_name('host.mjs'),args.stage,'--fleet' if args.fleet else '--voyage']+(['--pier'] if args.pier else []),stdout=subprocess.PIPE,text=True)
 try:
     port=int(host.stdout.readline())
     with serve(connect,local,args.port+1,origins=[origin],max_size=512,compression=None) as ws:

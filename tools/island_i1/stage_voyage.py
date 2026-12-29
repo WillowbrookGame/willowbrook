@@ -23,7 +23,8 @@ for name in names:
         dest.parent.mkdir(exist_ok=True,parents=True)
         shutil.copy2(src,dest)
 proj = target/'project.godot'
-proj.write_text(proj.read_text().replace('ocean.tscn','voyage.tscn').replace('I1 Survey','I3 Village')+
+scene = 'voyage_crew.tscn' if '--fleet' in sys.argv else 'voyage.tscn'
+proj.write_text(proj.read_text().replace('ocean.tscn',scene).replace('I1 Survey','I3 Village')+
                 '\ndriver/depth_prepass/enable.web=false\nshading/overrides/force_vertex_shading.web=true\n')
 meta = json.loads((target/'inputs.json').read_text())
 for src in HERE.glob('voyage*'):

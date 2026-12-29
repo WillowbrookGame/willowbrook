@@ -6,6 +6,7 @@ var activities = self
 var saved := {}
 var prepared := false
 var visiting := false
+var visitor_avatar := AVATAR_CATALOG.DEFAULT
 var build_frame := 0
 var stage := 0
 var rally_environment := Environment.new()
@@ -110,7 +111,7 @@ func advance() -> void:
 			body.shape = shape
 			body.position.y = .79
 			player.add_child(body)
-			_apply_player_avatar(AVATAR_CATALOG.DEFAULT)
+			_apply_player_avatar(visitor_avatar)
 			player.hide()
 			outdoor_pets = PET_ACTORS.new()
 			add_child(outdoor_pets)
