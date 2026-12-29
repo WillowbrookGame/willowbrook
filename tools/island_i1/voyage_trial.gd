@@ -75,16 +75,17 @@ func record_frame(_dt: float) -> void:
 		frames.clear()
 	if Time.get_ticks_msec()-began>timeout_ms: finish(false)
 	if phase=="practice":
-		if client.rally.display.mode=="menu":
-			client.rally._command("practice")
-		elif client.rally.race and client.rally.race.tick>30:
+		if not client.rally.activity: return
+		if client.rally.activity.display.mode=="menu":
+			client.rally.activity._command("practice")
+		elif client.rally.activity.race and client.rally.activity.race.tick>30:
 			if not saw_entry:
 				saw_entry = true
 				mark("kart")
-			elif client.rally.race.tick>70:
-				client.rally._command("exit")
-				client.rally._command("leave")
-				if client.in_activity or client.rally.display.mode!="walk": return finish(false)
+			elif client.rally.activity.race.tick>70:
+				client.rally.activity._command("exit")
+				client.rally.activity._command("leave")
+				if client.in_activity or client.rally.activity.display.mode!="walk": return finish(false)
 				index = goal.size()-2
 				change("back")
 	if phase=="home" and Time.get_ticks_msec()-mark_tick>600:

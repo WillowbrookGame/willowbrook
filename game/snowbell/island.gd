@@ -12,8 +12,8 @@ var _roster: Array = []
 var _interval := 0
 var _focus_slot := 0
 var _podium := false
-var course := Race.Course.new()
-var art := Art.new()
+var course: Race.Course
+var art: Art
 var display := Display.new()
 var fx := Effects.new()
 var plane: Node3D
@@ -38,6 +38,11 @@ var _last_seed := -1
 var music := preload("res://game/snowbell/music.gd").new()
 var _gate_ready := true
 var _selected := 0
+
+# The connected island already has a built course. Standalone creates its own.
+func _init(existing_art: Art = null) -> void:
+	art = existing_art if existing_art else Art.new()
+	course = existing_art.course if existing_art else Race.Course.new()
 
 func current_zone_id() -> String:
 	return "snowbell"

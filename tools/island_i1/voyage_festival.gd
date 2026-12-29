@@ -1,14 +1,37 @@
-extends "res://game/snowbell/island.gd"
-## Keep the same rally, HUD, Club, garage and Cup. Replace just the flight and account shell.
+extends Node3D
+## Snowbell stays walkable without loading the race scene or its interface.
 signal returned
 signal garage_save(data: Dictionary)
+const PLAYER := preload("res://game/player.gd")
+const PET_ACTORS := preload("res://game/pets/actors.gd")
+const AVATAR_CATALOG := preload("res://game/avatars/catalog.gd")
+var player: CharacterBody3D
+var outdoor_pets: Node3D
+var arena_avatar: Node3D
+var arena_animation: AnimationPlayer
+var camera: Camera3D
+var session: Node
+var club := preload("res://game/snowbell/club.gd").new()
+var course := preload("res://game/snowbell/course.gd").new()
+var Art: GDScript
+var art
+var activity
+var pending := ""
+var warming := 0
+var resources: Array[Resource] = []
+const RACE_SCRIPTS := [
+	"res://game/snowbell/hud.gd",
+	"res://game/snowbell/sound.gd",
+	"res://game/snowbell/music.gd",
+	"res://voyage_race.gd",
+]
 var activities = self
 var saved := {}
 var prepared := false
 var visiting := false
 var visitor_avatar := AVATAR_CATALOG.DEFAULT
 var build_frame := 0
-var stage := 0
+var stage := -1
 var rally_environment := Environment.new()
 var anchor: Transform3D
 var look := 0.
@@ -29,8 +52,8 @@ func prepare_race_text(panel: Control) -> void:
 	text_step += 1
 	var outside := Vector2(-1024,-256)
 	if part[2]:
-		panel.draw_string_outline(display.font,outside,part[0],HORIZONTAL_ALIGNMENT_LEFT,-1,part[1],part[2])
-	panel.draw_string(display.font,outside,part[0],HORIZONTAL_ALIGNMENT_LEFT,-1,part[1])
+		panel.draw_string_outline(ThemeDB.fallback_font,outside,part[0],HORIZONTAL_ALIGNMENT_LEFT,-1,part[1],part[2])
+	panel.draw_string(ThemeDB.fallback_font,outside,part[0],HORIZONTAL_ALIGNMENT_LEFT,-1,part[1])
 
 func skate_profile_id() -> int:
 	return 1
@@ -43,9 +66,15 @@ func submit(_session: Node,_key: String,data: Dictionary) -> bool:
 	return true
 
 func _ready() -> void:
-	# Hold this scene inert until the exit path is ready.
-	reuse_practice_preview = true
-	_old_scale = get_viewport().scaling_3d_scale
+	set_process(false)
+	camera = Camera3D.new()
+	camera.far = 1500
+	add_child(camera)
+	camera.current = false
+
+func _build_art() -> void:
+	Art = load("res://game/snowbell/island_art.gd")
+	art = Art.new()
 	add_child(art)
 	art.course = course
 	art.add_child(art.terminal)
@@ -61,31 +90,10 @@ func _ready() -> void:
 	rally_environment.sky.sky_material = art.sky_colors
 	rally_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	rally_environment.ambient_light_energy = .85
-	plane = Node3D.new()
-	add_child(plane)
-	display.club = club
-	display.track = course
-	display.mode = "walk"
-	display.visible = false
-	display.touch = OS.has_feature("web") or DisplayServer.is_touchscreen_available()
-	var overlay := CanvasLayer.new()
-	overlay.layer = 8
-	add_child(overlay)
-	overlay.add_child(display)
-	# Effects owns several unattached child nodes until its first _ready.
-	# Adopt them immediately so a U-turn halfway through the build frees them.
-	add_child(fx)
-	camera = Camera3D.new()
-	camera.far = 1500
-	add_child(camera)
-	camera.current = false
-
-func _exit_tree() -> void:
-	if is_instance_valid(music) and not music.get_parent(): music.free()
-	super._exit_tree()
 
 func advance() -> void:
 	match stage:
+		-1: _build_art()
 		0:
 			art.m.box(Vector3(0,-.42,0),Vector3(50,.81,70),Color("edf6ff"))
 			art._airport()
@@ -101,8 +109,7 @@ func advance() -> void:
 			if build_frame<course.frames.size(): return
 		3: art._festival()
 		4: art._prizes()
-		5: add_child(music)
-		6:
+		5:
 			player = PLAYER.new()
 			add_child(player)
 			player.set_physics_process(false)
@@ -114,7 +121,7 @@ func advance() -> void:
 			body.shape = shape
 			body.position.y = .79
 			player.add_child(body)
-			_apply_player_avatar(visitor_avatar)
+			_dress_visitor()
 			player.hide()
 			outdoor_pets = PET_ACTORS.new()
 			add_child(outdoor_pets)
@@ -143,62 +150,74 @@ func sail() -> void:
 	player.hide()
 	outdoor_pets.hide()
 
-func _mode(next: String) -> void:
-	# The original race cameras expect an unrotated course. Switch coordinates only
-	# while the activity owns the screen, then restore the same village and pet.
-	if next!="walk" and display.mode=="walk":
-		anchor = transform
-		top_level = true
-		global_transform = Transform3D.IDENTITY
-		camera.environment = rally_environment
-		player.hide()
-		outdoor_pets.hide()
-	display.mode = next
-	display.panel_time = 0
-	display.quit_prompt = false
-	display.choice = 0
-	display.message = ""
-	display.boxes.clear()
-	_reset_zone_inputs()
-	elapsed = 0
-	display.visible = next!="walk"
-	if next=="walk":
-		top_level = false
-		transform = anchor
-		camera.environment = null
-		player.position = Vector3(12,.1,2)
-		player.velocity = Vector3.ZERO
-		player.show()
-		outdoor_pets.show()
-		look = PI
-		travel = Vector2.ZERO
-		art.home_label.hide()
-		walk_view()
-		returned.emit()
+func _dress_visitor() -> void:
+	var style := "-----"
+	if session and session.has_method("wardrobe_command"):
+		style = str(session.wardrobe.get("style","-----"))
+	arena_avatar = AVATAR_CATALOG.instantiate_player(visitor_avatar,AVATAR_CATALOG.Activity.LAND,style)
+	player.add_child(arena_avatar)
+	arena_avatar.rotation.y = PI
+	arena_avatar.scale = Vector3.ONE*2.5
+	arena_animation = AVATAR_CATALOG.animator(arena_avatar)
+	for clip in ["idle","walk","fall"]:
+		if arena_animation.has_animation(clip):
+			arena_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	arena_animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	arena_animation.play("idle")
 
-func _join() -> void:
-	if session:
-		super._join()
-		return
-	display.message = "Friends races are available in the full game."
-
-func _input(event: InputEvent) -> void:
-	if visiting and display.mode!="walk": super._input(event)
+func open_activity(action: String) -> void:
+	if pending!="" or not visiting: return
+	pending = action
+	travel = Vector2.ZERO
+	# Allow the progress panel to draw before the first synchronous Web load.
+	warming = Engine.get_process_frames()+1
+	set_process(true)
 
 func _process(_dt: float) -> void:
-	pass
+	if pending=="" or Engine.get_process_frames()<warming: return
+	if not activity:
+		# Hold references until the race script takes ownership of its dependencies.
+		if resources.size()<RACE_SCRIPTS.size():
+			var script = load(RACE_SCRIPTS[resources.size()])
+			if not script:
+				resources.clear()
+				pending = ""
+				set_process(false)
+				returned.emit()
+				return
+			resources.append(script)
+			return
+		activity = resources.back().new(art)
+		add_child(activity)
+		resources.clear()
+		return
+	var action := pending
+	pending = ""
+	set_process(false)
+	anchor = transform
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	camera.environment = rally_environment
+	player.hide()
+	outdoor_pets.hide()
+	activity.open(action)
 
-func _unhandled_input(_event: InputEvent) -> void:
-	pass
-
-func _unhandled_key_input(_event: InputEvent) -> void:
-	pass
+func close_activity() -> void:
+	top_level = false
+	transform = anchor
+	camera.environment = null
+	player.position = Vector3(12,.1,2)
+	player.velocity = Vector3.ZERO
+	player.show()
+	outdoor_pets.show()
+	look = PI
+	travel = Vector2.ZERO
+	art.home_label.hide()
+	walk_view()
+	returned.emit()
 
 func _physics_process(dt: float) -> void:
-	if not prepared: return
-	if display.mode!="walk":
-		super._physics_process(dt)
-		return
+	if not prepared or (activity and activity.display.mode!="walk"): return
 	art.animate(dt)
 	if not visiting: return
 	var dir := Vector3(travel.x,0,travel.y).rotated(Vector3.UP,look)

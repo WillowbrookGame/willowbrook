@@ -221,6 +221,7 @@ func _process(dt: float) -> void:
 			# Start the park on final so the pond is already there on landing.
 			town.stream_park(Vector3.ZERO)
 		if active!=town.park_ready: _note("park_ready" if town.park_ready else "park_drop")
+	if in_activity and rally and rally.pending=="" and town.visible: town.hide()
 	if walking and not in_activity:
 		if trial: trial.walk(dt)
 		else:
@@ -258,7 +259,7 @@ func _action(key: String) -> void:
 		var safe := shore_safe if state.arrival else home_safe
 		if safe: _send({"op":"dock","safe":"snow" if state.arrival else "home"})
 		return
-	if key=="use" and walking:
+	if key=="use" and walking and not in_activity:
 		var action := prompt()
 		if action=="": return
 		if action=="Board charter":
@@ -268,14 +269,8 @@ func _action(key: String) -> void:
 		in_activity = true
 		guide.set_meta("guide",guide.visible)
 		guide.hide()
-		town.hide()
 		touched.clear()
-		rally.travel = Vector2.ZERO
-		if action=="Practice": rally._start_practice()
-		else:
-			rally._garage()
-			if action=="Garage": rally._mode("workshop")
-			if action=="Trophy hall": rally._mode("hall")
+		rally.open_activity(action)
 		_note("activity")
 		return
 	super._action(key)
@@ -311,7 +306,11 @@ func _panel() -> void:
 		if retry: _button("retry","R    Retry landing",527,558,226,69,GOLD)
 		return
 	buttons.clear()
-	if in_activity: return
+	if in_activity:
+		if rally.pending!="":
+			_card(Rect2(450,580,380,72),INK)
+			_text(450,625,"Getting karts ready...",22,WHITE,380)
+		return
 	_card(Rect2(22,22,314,80),INK)
 	var p: Vector3 = rally.player.position
 	var area := "MOONRISE PARK" if p.z>52 else ("MARINA" if p.z< -95 else "VILLAGE")

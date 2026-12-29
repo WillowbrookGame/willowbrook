@@ -199,7 +199,7 @@ func _reset_prep() -> void:
 	resources.clear()
 
 func rally_packet(message: Dictionary) -> void:
-	if voyage and voyage.in_activity: voyage.rally.rally_packet(message)
+	if voyage and voyage.in_activity and voyage.rally.activity: voyage.rally.activity.rally_packet(message)
 
 func _process(_dt: float) -> void:
 	if not net: return

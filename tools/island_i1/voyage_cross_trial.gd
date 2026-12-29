@@ -85,7 +85,8 @@ func frame(dt: float) -> void:
 	if s.ashore and client.walking and phase in ["descent","landing"]:
 		change("arrived")
 	if phase=="race":
-		var r = client.rally
+		var r = client.rally.activity
+		if not r: return
 		if r.display.mode=="menu":
 			# Keep menu creation and grid setup on separately measured frames.
 			if Time.get_ticks_msec()-mark_tick>700:

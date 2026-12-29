@@ -408,6 +408,10 @@ After the route checks, revisit the wake and Snowbell paths. Replace the
 22 separate wake marks with a low-cost continuous trail if the boat budget
 holds. Move benches and trees clear of the route, including corners and
 the space beside the player for a companion. Preserve park landmarks.
+Drive the full Snowbell circuit, including shortcuts, with the race camera.
+Move trees and other scenery out of the driving line and keep sightlines
+clear on bends and landings. Check both the visible mesh and collision.
+Keep intentional race obstacles, rails, pickups and timing gates intact.
 
 
 ### I9 Sky Pilot follow-up
@@ -429,8 +433,29 @@ scene. Takeoff through initial steering averaged 58.5 FPS with 27.3 ms
 p95 and 34.6 ms worst. A canceled second preparation returned to the
 Airfield. No frame over 200 ms in this short Lenovo check.
 
-The Snowbell festival script now loads at village build step 3. The
-desktop guided arrival reached the plaza but included a 161.9 ms frame
-on approach. Check this on the Lenovo before signing off I10. Keep the
-earlier charter departure and repeat memory checks open. The short
-tablet run covered the Airfield only.
+The first guided arrival on 1d245c5 showed a 161.9 ms desktop hitch.
+On the TB361FU the festival script took 516.3 ms in a 587.6 ms frame.
+
+### I9 Snowbell race split
+
+The walkable festival now builds its own player, pet, camera and course.
+At the first kart, workshop, practice or trophy interaction, show a
+preparation panel and load the HUD, effects, music and race controller
+on separate frames. The controller borrows the island art, driver and
+session. It stays available for the rest of that island visit. The
+standalone race still creates its own course by default.
+
+One guided flight per build on the same Lenovo with one Chrome tab
+reduced the peak from 587.6 to 129.7 ms. The remaining peak included
+102.7 ms building the island art. The final walk peaked at 39.0 ms.
+The first gate interaction took 815 ms to reach a drawn Solo button.
+The controller load used 332.9 ms of a 378.5 ms frame. A separate
+685.2 ms frame included 608 ms setting up the five-kart solo grid.
+The previous guided baseline stopped at landing, so only the flight
+has a direct comparison.
+
+The test used normal simulation through the countdown and initial drive,
+then accelerated the remaining laps. The disposable server stored the
+lap record and the player returned to the plaza with the pet. The
+standalone Snowbell regression suite passed. Keep race entry, charter
+departure, multiplayer and repeated-trip memory on the I10 checklist.
