@@ -179,3 +179,21 @@ host discards the test data. Full accounts, persistent saves across restarts,
 multiplayer racing, boat-to-boat collisions and the full Town connection are
 outside this fixture. The host checks embarkation distance and bounds reported
 travel on foot. The local Godot client still resolves ground and walls.
+
+### First pier frame on the Lenovo
+
+The I4 trace at 8e6061d recorded 347.6 ms after the first home snapshot.
+A short instrumented reproduction measured 308.4 ms, including 103.5 ms
+setting up three players and pets, 45.8 ms drawing controls and 131.5 ms
+between render callbacks. Six WebGL programs linked in that render window.
+
+Start the camera at the pier, prepare chart and helm lettering while joining,
+and spread new bystanders over frames. At initial pier entry, draw the local
+rig one frame after creation. Occupied seats always take priority. Keep
+checking the first two intervals together when changing this path.
+
+With one Chrome tab on the TB361FU, one departure per variant, the worst
+interval went from 308.4 to 203.8 to 132.4 ms. The following interval took
+111.1 ms. Navigation to the first controls draw was 9.03 s before and 8.95 s
+after. The character draw finished at 9.06 s. Some rendering moved into
+engine startup. Recheck the two adjacent pauses during integrated travel.

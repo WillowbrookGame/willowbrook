@@ -13,9 +13,26 @@ var crew_test: CrewTrial
 var last_craft := 0
 var last_helm := false
 
+# Use spare joining frames for the same font sizes as the chart and helm.
+# If the server answers early, draw the real controls immediately.
+const PIER_TEXT := [
+	["WILLOWBROOK   /   CHARTER N",15],
+	["E Take the helm  F Cast at berth",20],
+	["Deep Sea Charters Snowbell 0123456789 m/s",21],
+	["Snowbell",12],
+	["Buoys on Tow home A Left D Right Brake W Ahead S Reverse",20],
+]
+var pier_text_step := 0
+var first_arrival := true
+
 func _ready() -> void:
 	super._ready()
 	if not OS.has_feature("web"): return
+	# Start at the actual mooring instead of rendering from world zero until hello.
+	_pier_view()
+	wake.hide()
+	line.hide()
+	bobber.hide()
 	# Only an opaque key for this tab. All port, profile and seat data lives on the host.
 	ticket = str(JavaScriptBridge.eval("(()=>{try{return sessionStorage.getItem('i4-key')||''}catch{return ''}})()",true))
 	var args := str(JavaScriptBridge.eval("location.search.slice(1)",true)).split("&")
@@ -138,6 +155,9 @@ func _draw_crew() -> void:
 		if not poses.has(id) or id==state.craft:
 			ships[id].queue_free()
 			ships.erase(id)
+	# Reserve the first build for our own avatar. Keep seats synchronous on
+	# boarding or reconnect. Admit one new bystander per subsequent frame.
+	var can_add := figures.has(state.player) or walking
 	for row in state.riders:
 		if in_activity: break
 		var pose: Transform3D
@@ -153,11 +173,18 @@ func _draw_crew() -> void:
 			if not home_safe: continue
 			pose = Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(-42+float(int(row.id)%5)*1.65,.24,152))
 		seen[row.id] = true
-		if not figures.has(row.id): figures[row.id] = _figure(row)
+		if not figures.has(row.id):
+			if not can_add and row.id!=state.player and not (state.aboard and row.boat==state.craft):
+				continue
+			figures[row.id] = _figure(row)
+			can_add = false
 		var actor: Node3D = figures[row.id]
-		actor.visible = true
+		# Split cold rig creation and first skinned draw across adjacent frames
+		# on initial pier entry only. Never hide seats or delay input.
+		actor.visible = not (first_arrival and not row.boat and row.port=="home")
 		actor.global_transform = pose
 		actor.get_child(1).position.x = -.66 if row.seat==1 else .66
+	first_arrival = false
 	for id in figures.keys():
 		if not seen.has(id):
 			figures[id].queue_free()
@@ -179,6 +206,10 @@ func _panel() -> void:
 		buttons.clear()
 		_card(Rect2(24,24,390,68),INK)
 		_text(42,66,failure if failure else "Joining the charter pier...")
+		if not failure and pier_text_step<PIER_TEXT.size():
+			var part: Array = PIER_TEXT[pier_text_step]
+			pier_text_step += 1
+			layer.draw_string(font,Vector2(-1024,-256),part[0],HORIZONTAL_ALIGNMENT_LEFT,-1,part[1])
 		return
 	if state.aboard and not state.helm:
 		buttons.clear()

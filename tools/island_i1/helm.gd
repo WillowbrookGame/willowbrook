@@ -176,11 +176,14 @@ func _process(dt: float) -> void:
 		camera.look_at_from_position(p-dir*15+Vector3.UP*high,p+dir*6+Vector3.UP*1.3)
 	else:
 		follow = PI
-		camera.look_at_from_position(Vector3(-54,9,164),Vector3(-41,1,149))
+		_pier_view()
 	if smoke or channel_run:
 		log_file.store_csv_line(PackedStringArray([Time.get_ticks_usec(),dt*1000,state.tick,b.x,b.z,b.yaw,b.speed,
 			state.helm,state.cast,state.gap,boat.visible,pier_art.visible,inshore!=null,step,ferry_m]))
 		if smoke: _trial()
+
+func _pier_view() -> void:
+	camera.look_at_from_position(Vector3(-54,9,164),Vector3(-41,1,149))
 
 func _controls() -> void:
 	_send({"op":"input","throttle":int(_down("ahead"))-int(_down("reverse")),
