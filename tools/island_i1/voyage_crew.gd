@@ -138,6 +138,9 @@ func _avatar(id: int) -> String:
 		return account._character
 	return "male-a" if id%2 else "female-a"
 
+func _prepared_suit(_row: Dictionary) -> ArrayMesh:
+	return null
+
 func _figure(row: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
@@ -158,7 +161,7 @@ func _figure(row: Dictionary) -> Node3D:
 	model.scale = Vector3.ONE*2.5
 	if row.has("suit"):
 		var look = load("res://game/scuba/dive_look.gd")
-		look.suit(model,row.suit)
+		look.suit(model,row.suit,_prepared_suit(row))
 		look.accessories(model,row.suit,.18)
 		var tank = load("res://game/scuba/rigs/reef-twin-tank.glb").instantiate()
 		look.SWIM.attach_wearable(model,tank,"torso",Transform3D(Basis(Vector3.UP,PI),Vector3(0,.138,-.078)))

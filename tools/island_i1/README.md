@@ -131,10 +131,51 @@ by 98.4 ms. The later 141.4 ms frame included 37.3 ms building the
 deck avatar and 92.5 ms drawing. Draw intervals include CPU time
 and driver waits. Link counts do not establish shader compile time.
 
-For the next experiment, stage locker setup without blocking docking, reuse
-the preview rig and prepared patterned mesh, and update changed controls
-without rebuilding the layout. Keep the account confirmation and check
-that the first equipped draw and platform approach stay smooth.
+### S3 · Staged locker and reusable diver
+
+After the server confirms the player is on deck and has met the Dive
+Master, wait 12 frames and prepare the locker in steps four frames apart.
+The preview draws individual warm-up frames out of sight. Opening early
+shows a cancellable preparation message. Closing disables processing and
+rendering. Reopening reads the server-backed outfit again. Leaving the
+deck or losing the connection drops the entire locker.
+
+Keep one preview diver and one prepared patterned mesh per locker. Change
+only the relevant gear and control styles. The confirmed deck figure can
+reuse the same geometry for the same character. The shop shares the
+preview changes. Aquarium art loads on demand. No server rules changed.
+
+One new Lenovo TB361FU trip on 29 December 2026, compared with the
+previous instrumented run above. Same platform checkpoint, one Chrome
+tab, disposable account and spaced button actions. No screenshot capture.
+These are worst frame gaps in each action window, in milliseconds.
+
+| Action | Before | After |
+| --- | ---: | ---: |
+| First opening | 425.3 | 79.2 |
+| First Tiger reef preview | 158.5 | 36.4 |
+| Repeat Tiger reef preview | 125.5 | 53.1 |
+| Reopen | 137.3 | 55.5 |
+| Fins tab | 111.9 | 47.4 |
+| Choose fins | 98.5 | 37.5 |
+| Confirm and show gear | 141.4 | 128.1 |
+
+Across ten matched actions, frames over 100 ms fell from eight to one.
+GPU buffer reads in those windows fell from 36 to zero. The mesh now
+needs six reads once during preparation. Walking averaged 51.4 FPS with
+a 33.9 ms p95 and 40.5 ms maximum. Renderer memory while waiting by
+the locker rose from 197.9 to 201.8 MiB. Peak readings were 210.7 and
+209.6 MiB respectively. These samples do not measure long-term memory.
+
+Keep the changes. Log the 104.5 ms frame while fitting and first drawing
+the gear during preparation, and the 128.1 ms frame after confirmation
+including 97.0 ms between draw signals. Preparation spanned 957 ms and
+finished before interaction. The 649 ms checkpoint restore preceded
+locker work, similar to 651 ms before. This route excludes docking.
+First Aquarium selection timing and physical controller use remain
+unmeasured. Desktop checks covered all tiers, portrait sizing, reusing
+the preview and restoring stock gear. The Lenovo verified cancel, save,
+locked preview, reopen, unchanged dive count and disabled hidden drawing.
 
 ## S2 · Discover the Reef Platform
 

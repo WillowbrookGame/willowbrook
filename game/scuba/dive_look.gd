@@ -3,20 +3,23 @@ extends "res://game/scuba/reef_mesh.gd"
 const SWIM:=preload("res://game/scuba/animation/swim_animation.gd")
 const PATTERN:=preload("res://game/scuba/dive_pattern.gdshader")
 
-static func suit(avatar: Node3D,look: String) -> void:
+static func patterned_mesh(original: Mesh) -> ArrayMesh:
+	var data:=original.surface_get_arrays(0)
+	var cloth:=PackedVector2Array()
+	for p: Vector3 in data[Mesh.ARRAY_VERTEX]: cloth.append(Vector2(p.x,p.y))
+	data[Mesh.ARRAY_TEX_UV2]=cloth
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	return mesh
+
+static func suit(avatar: Node3D,look: String,prepared: ArrayMesh=null) -> void:
 	avatar.set_meta("dive_look",look)
 	if look[0]=="0": return
 	var body:=avatar.find_child("Walker-mesh",true,false) as MeshInstance3D
 	if body==null: return
 	var base:=body.get_active_material(0) as StandardMaterial3D
 	if base==null: return
-	var data:=body.mesh.surface_get_arrays(0)
-	var cloth:=PackedVector2Array()
-	for p: Vector3 in data[Mesh.ARRAY_VERTEX]: cloth.append(Vector2(p.x,p.y))
-	data[Mesh.ARRAY_TEX_UV2]=cloth
-	var mesh:=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
-	body.mesh=mesh
+	body.mesh=prepared if prepared!=null else patterned_mesh(body.mesh)
 	var mat:=ShaderMaterial.new()
 	mat.shader=PATTERN
 	mat.set_shader_parameter("palette",base.albedo_texture)
@@ -24,15 +27,27 @@ static func suit(avatar: Node3D,look: String) -> void:
 	body.material_override=mat
 
 static func accessories(avatar: Node3D,look: String,depth: float) -> void:
+	fins(avatar,look)
+	mask_for(avatar,look,depth)
+
+static func fins(avatar: Node3D,look: String) -> void:
+	var mat: ShaderMaterial
 	if look[1]!="0":
-		var mat:=ShaderMaterial.new()
+		mat=ShaderMaterial.new()
 		mat.shader=PATTERN
 		mat.set_shader_parameter("fins",true)
 		mat.set_shader_parameter("aurora",look[1]=="2")
-		for fin: MeshInstance3D in avatar.find_children("LagoonFin","MeshInstance3D",true,false):
-			fin.material_override=mat
+	for fin: MeshInstance3D in avatar.find_children("LagoonFin","MeshInstance3D",true,false):
+		fin.material_override=mat
+
+static func mask_for(avatar: Node3D,look: String,depth: float) -> void:
+	var mask:=avatar.find_child("DiveMask",true,false) as MeshInstance3D
+	if mask:
+		mask.visible=look[4]!="0"
+		if mask.visible: mask.mesh=new()._visor(look[4]=="2")
+		return
 	if look[4]=="0": return
-	var mask:=MeshInstance3D.new()
+	mask=MeshInstance3D.new()
 	mask.name="DiveMask"
 	mask.mesh=new()._visor(look[4]=="2")
 	SWIM.attach_wearable(avatar,mask,"head",Transform3D(Basis.IDENTITY,Vector3(0,.488,depth+.017)))

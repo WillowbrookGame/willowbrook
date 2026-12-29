@@ -256,9 +256,7 @@ func _process(_dt: float) -> void:
 				return
 			voyage.process_mode = PROCESS_MODE_DISABLED
 			# Rejoin at the safe berth with the server's saved outfit.
-			if voyage.locker:
-				voyage.locker.queue_free()
-				voyage.locker = null
+			voyage.drop_locker()
 			voyage.deck_mode = ""
 			voyage.touched.clear()
 			voyage.failure = "Reconnecting..."

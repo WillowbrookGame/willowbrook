@@ -33,11 +33,7 @@ static func fit(avatar: Node3D,look: String="00000") -> AnimationPlayer:
 	var mouth:=REGULATOR.instantiate() as Node3D
 	mouth.name="MouthRegulator"
 	# Fit each face plane, including the walker's smaller chin.
-	var id := str(avatar.get_meta("avatar_id",""))
-	var mouth_depth := float({"knight":.216,"male-b":.194,"male-g":.194,
-		"male-c":.175,"male-e":.166}.get(id,.159))
-	if avatar.has_meta("player_look"):
-		mouth_depth = .139
+	var mouth_depth := mask_depth(avatar)
 	LOOK.accessories(avatar,look,mouth_depth)
 	SWIM.attach_wearable(avatar,mouth,"head",Transform3D(Basis.IDENTITY,Vector3(0,.413,mouth_depth)))
 	if is_instance_valid(tank) and is_instance_valid(mouth):
@@ -53,6 +49,11 @@ static func fit(avatar: Node3D,look: String="00000") -> AnimationPlayer:
 	for mesh: Node in avatar.find_children("*","GeometryInstance3D",true,false):
 		(mesh as GeometryInstance3D).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return swim
+
+static func mask_depth(avatar: Node3D) -> float:
+	if avatar.has_meta("player_look"): return .139
+	return float({"knight":.216,"male-b":.194,"male-g":.194,
+		"male-c":.175,"male-e":.166}.get(avatar.get_meta("avatar_id",""),.159))
 
 
 static func ride(avatar: Node3D, swim: AnimationPlayer, moving: bool, state: String) -> void:

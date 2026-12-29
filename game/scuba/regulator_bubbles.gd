@@ -50,6 +50,16 @@ func setup(mouth: Node3D,trail:=0) -> void:
 	_rng.randomize()
 	_phase = -_rng.randf_range(.07, .72)
 
+func change_trail(trail: int) -> void:
+	_trail=trail
+	var film:=multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	film.set_shader_parameter("trail",trail)
+	_pulse=0.
+	_phase=0.
+	_puff=0
+	_ttl.fill(0.)
+	multimesh.visible_instance_count=0
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(_mouth) or not is_visible_in_tree(): return
 	# Don't play catch-up bursts after a tab has been in the background.

@@ -6,6 +6,10 @@ var staging := false
 var left_terminal := false
 var exiting := false
 var locker: Control
+var deck_locker: Control
+var locker_ready := false
+const LANDING_FRAMES := 12
+var locker_wait := LANDING_FRAMES
 var deck_mode := ""
 var swimmer := Vector3.ZERO
 var paddle_yaw := 0.
@@ -18,6 +22,47 @@ func build_mainland() -> void:
 
 func _connect_harbor(_port: int) -> void:
 	pass
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	if not state.has("deck") or not state.deck.introduced or failure:
+		if deck_locker: drop_locker()
+		return
+	if locker_ready or not stops.reef.safe: return
+	# Space the steps out on the deck. Leave docking and other ports alone.
+	if locker_wait>0:
+		locker_wait-=1
+		return
+	locker_wait=3
+	if not deck_locker:
+		deck_locker=load("res://game/scuba/dive_locker.gd").new()
+		controller.get_parent().overlay.add_child(deck_locker)
+		deck_locker.display(self,null,account,_avatar(state.player),0,true)
+	elif deck_locker.prepare_next():
+		locker_ready=true
+		if deck_mode=="preparing": _open_locker()
+
+func _open_locker() -> void:
+	if not locker_ready:
+		deck_mode="preparing"
+		return
+	deck_mode="locker"
+	locker=deck_locker
+	controller.reset()
+	locker.open_deck()
+
+func drop_locker() -> void:
+	if deck_locker: deck_locker.queue_free()
+	locker=null
+	deck_locker=null
+	locker_ready=false
+	locker_wait=LANDING_FRAMES
+	if deck_mode in ["locker","preparing"]: deck_mode=""
+
+func _prepared_suit(row: Dictionary) -> ArrayMesh:
+	if deck_locker and row.id==state.player:
+		return deck_locker.prepared_mesh(_avatar(row.id))
+	return null
 
 func _receive() -> void:
 	if latest.is_empty(): return
@@ -113,6 +158,11 @@ func _panel() -> void:
 	if deck_mode!="" and not failure and deck_mode!="swim":
 		buttons.clear()
 		if locker: return
+		if deck_mode=="preparing":
+			_card(Rect2(430,285,420,96),INK)
+			_text(484,343,"Getting your gear ready…",23,MINT)
+			_button("use","E    Cancel",459,598,362,76,MINT)
+			return
 		if deck_mode=="locked":
 			_card(Rect2(295,236,690,164),INK)
 			_text(340,282,"Dive locker",25,MINT)
@@ -158,11 +208,7 @@ func _visit(label: String) -> void:
 			if not state.deck.introduced:
 				deck_mode = "locked"
 				return
-			deck_mode = "locker"
-			locker = load("res://game/scuba/dive_locker.gd").new()
-			controller.get_parent().overlay.add_child(locker)
-			controller.reset()
-			locker.display(self,null,account,_avatar(state.player),0,true)
+			_open_locker()
 
 func close_modal() -> void:
 	touched.clear()
@@ -171,7 +217,7 @@ func close_modal() -> void:
 		return
 	if locker:
 		if not locker._pending.is_empty(): return
-		locker.queue_free()
+		locker.dismiss()
 		locker = null
 		controller.reset()
 	deck_mode = ""
