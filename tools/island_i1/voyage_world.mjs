@@ -64,7 +64,9 @@ export class Voyage extends Harbor {
   }
   get arrival() {
     const {x,z}=this.local(this.boat);
-    return Math.abs(x+35)<=11 && z>=-164 && z<=-144;
+    // Include the last fraction of a metre at the pier's collision face.
+    // Allow a wide, clear approach across the mouth of the marina.
+    return x>=-47 && x<=4 && z>=-174 && z<=-130;
   }
   get ready() {
     return super.ready || (!this.assist && this.dockPort!=='home' && Math.abs(this.boat.speed)<2);
@@ -79,7 +81,7 @@ export class Voyage extends Harbor {
       if (this.ashore) {
         if (m.op==='board') {
           this.ashore=false;
-          this.tell(p,'Reverse out, then turn toward the buoys.');
+          this.tell(p,'Reverse out, then turn toward open water.');
         } else if (m.op==='garage') {
           const result=saveActivity({save:()=>this.writes++},p.profile,{type:'progress',
             action:'activitySave',requestId:'voyage_001',section:'snowbell',operation:'update',value:m.value});
@@ -121,9 +123,14 @@ export class Voyage extends Harbor {
       return;
     }
     const b=this.boat;
-    const pier=extra??this.pier;
+    // A boat alongside the pier must first clear its corners. Keep the
+    // whole manoeuvre on the water, with collision checks on every tick.
+    const local=extra?null:this.local(b);
+    const backing=local && local.z>-144.99 && Math.abs(local.x+35)>.01;
+    const pier=extra??(backing?this.world(local.x,-145):this.pier);
     const d=Math.hypot(pier.x-b.x,pier.z-b.z);
-    const t=Math.min(1,dt*3/Math.max(d,.001));
+    const speed=extra?3:Math.min(6,3+d*.16);
+    const t=Math.min(1,dt*speed/Math.max(d,.001));
     const turn=angle((extra?.yaw??this.yaw)-b.yaw);
     const next={x:b.x+t*(pier.x-b.x),z:b.z+t*(pier.z-b.z),
       yaw:b.yaw+approach(0,turn,dt*1.5)};
@@ -133,7 +140,7 @@ export class Voyage extends Harbor {
       return;
     }
     Object.assign(b,next);
-    if (t===1 && Math.abs(turn)<.03) this.unload(this.assist);
+    if (!backing && t===1 && Math.abs(turn)<.03) this.unload(this.assist);
   }
   view(p) {
     return {...super.view(p),ashore:p===this.captain && this.ashore,arrival:this.arrival,dockPort:this.dockPort,

@@ -163,7 +163,8 @@ func _draw_crew() -> void:
 		var at_sea := Vector3(ship.x,-.646,ship.z)
 		var pose := Transform3D(Basis(Vector3.UP,ship.yaw),at_sea)
 		if ship.id==state.craft:
-			poses[ship.id] = pose
+			# Seat transforms are in metres. Do not inherit the hull art scale.
+			poses[ship.id] = Transform3D(Basis(Vector3.UP,boat.rotation.y),boat.position)
 		elif not in_activity and at_sea.distance_to(get_viewport().get_camera_3d().global_position)<175:
 			poses[ship.id] = pose
 			if not ships.has(ship.id): ships[ship.id] = prop(self,"island-offshore-charter",at_sea,1.9)
@@ -208,10 +209,12 @@ func _draw_crew() -> void:
 		actor.global_transform = pose
 		# Reused crew models face along +Z on foot and when riding.
 		actor.get_child(0).rotation.y = 0. if row.boat or row.port not in ["home","snow"] else PI
-		if row.port not in ["home","snow"] and not row.boat:
-			var anim := Avatars.animator(actor.get_child(0))
-			var clip := "walk" if row.get("moving",false) else "idle"
-			if anim.current_animation!=clip: anim.play(clip,.18)
+		# Lantern Key reuses the walking rig when boarding either seat.
+		var walking_here: bool = not row.boat and row.port not in ["home","snow"] and row.get("moving",false)
+		var clip := "walk" if walking_here else "idle"
+		if actor.get_meta("clip","idle")!=clip:
+			Avatars.animator(actor.get_child(0)).play(clip,0. if row.boat else .18)
+			actor.set_meta("clip",clip)
 		actor.get_child(1).position.x = -.66 if row.seat==1 else .66
 	first_arrival = false
 	for id in figures.keys():

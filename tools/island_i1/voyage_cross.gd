@@ -33,8 +33,7 @@ func _travel_scenery(enabled: bool) -> void:
 
 func _ready() -> void:
 	if tab_key=="i4-key": tab_key = "i6-key"
-	# Clear the north approach in the aerial backdrop. The I1 chart, all
-	# boat exclusions, the bridge, village and track keep their positions.
+	# Share the clear north approach with the host's boat collision chart.
 	var basin: Dictionary = read("voyage_basin")
 	routes.omit.append_array(basin.runwayOmissions)
 	# Pull the two rock faces clear of the northeast racing line. Keep

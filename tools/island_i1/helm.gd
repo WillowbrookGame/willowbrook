@@ -20,6 +20,9 @@ var foam := ImmediateMesh.new()
 var trail := PackedVector3Array()
 var last_stern := Vector3.INF
 var follow := PI
+var hull_samples: Array[Dictionary] = []
+var display_tick := 0.
+var display_craft := -1
 var last_tick := -1
 var focused := true
 var smoke := false
@@ -135,8 +138,8 @@ func _wake(b: Dictionary,riding: bool) -> void:
 		trail.clear()
 		last_stern = Vector3.INF
 		return
-	var forward := Vector3(sin(b.yaw),0,cos(b.yaw))
-	var stern := Vector3(b.x,SEA+.051,b.z)-forward*3.25
+	var forward := Vector3(sin(boat.rotation.y),0,cos(boat.rotation.y))
+	var stern := Vector3(boat.position.x,SEA+.051,boat.position.z)-forward*3.25
 	if last_stern==stern: return
 	if last_stern.distance_squared_to(stern)>25.: trail.clear()
 	last_stern = stern
@@ -181,6 +184,29 @@ func _foam_strip(a: Vector3,b: Vector3,c: Vector3,d: Vector3,inner: Color,outer:
 		foam.surface_set_color(inner if p==a or p==c else outer)
 		foam.surface_add_vertex(p)
 
+# Render between 25 Hz harbor snapshots on a short delayed clock. Never
+# predict through a shore or use the display position for docking or input.
+func _place_hull(dt: float,riding: bool) -> void:
+	var id := int(state.get("craft",1)) if riding else 0
+	var b: Dictionary = state.boat
+	var pos := Vector3(b.x,-.646,b.z)
+	var tick := float(state.tick)
+	if id==0 or display_craft!=id or tick-display_tick>15. or tick<display_tick or boat.position.distance_squared_to(pos)>25.:
+		hull_samples.clear()
+		display_craft = id
+		display_tick = tick-4.
+	if hull_samples.is_empty() or tick>hull_samples.back().tick:
+		hull_samples.append({"tick":tick,"pos":pos,"yaw":b.yaw})
+	# Correct clock drift gradually, without reacting to each packet arrival.
+	display_tick = minf(tick,display_tick+dt*clampf(60.+(tick-display_tick-5.)*1.5,54.,66.))
+	while hull_samples.size()>1 and hull_samples[1].tick<=display_tick:
+		hull_samples.pop_front()
+	var a := hull_samples[0]
+	var next := hull_samples[1] if hull_samples.size()>1 else a
+	var weight := clampf((display_tick-a.tick)/maxf(1.,next.tick-a.tick),0.,1.)
+	boat.position = (a.pos as Vector3).lerp(next.pos,weight)
+	boat.rotation.y = lerp_angle(a.yaw,next.yaw,weight)
+
 func _process(dt: float) -> void:
 	layer.queue_redraw()
 	_receive()
@@ -192,9 +218,8 @@ func _process(dt: float) -> void:
 			_controls()
 		last_tick = state.tick
 	var b: Dictionary = state.boat
-	boat.position = Vector3(b.x,-.646,b.z)
-	boat.rotation.y = b.yaw
 	var riding: bool = state.get("aboard",state.helm)
+	_place_hull(dt,riding)
 	var p := boat.position if riding or state.get("ashore",false) else HOME
 	prepare(p)
 	var pier_distance := ((p-HOME)*XZ).length()
@@ -213,7 +238,7 @@ func _process(dt: float) -> void:
 	bobber.visible = state.cast
 	_wake(b,riding)
 	if riding:
-		follow = lerp_angle(follow,b.yaw,1.-exp(-dt*7))
+		follow = lerp_angle(follow,boat.rotation.y,1.-exp(-dt*7))
 		var dir := Vector3(sin(follow),0,cos(follow))
 		var high := 10. if b.speed<0 or state.near else 6.7
 		high += 6.*(1.-smoothstep(9.,29.,ferry_m))
@@ -229,9 +254,12 @@ func _process(dt: float) -> void:
 func _pier_view() -> void:
 	camera.look_at_from_position(Vector3(-54,9,164),Vector3(-41,1,149))
 
+func _rudder() -> float:
+	return int(_down("port"))-int(_down("starboard"))
+
 func _controls() -> void:
 	_send({"op":"input","throttle":int(_down("ahead"))-int(_down("reverse")),
-		"steer":int(_down("port"))-int(_down("starboard")),"brake":_down("stop") or (not focused and not smoke)})
+		"steer":_rudder(),"brake":_down("stop") or (not focused and not smoke)})
 
 func _card(rect: Rect2, color: Color) -> void:
 	var style := StyleBoxFlat.new()
@@ -262,8 +290,8 @@ func _map() -> void:
 	layer.draw_circle(_map_point(chart.snow),31,ICE)
 	layer.draw_circle(_map_point(chart.snow),22,Color("edfaff"))
 	layer.draw_rect(Rect2(1197,45,22,7),GOLD)
-	var pos := _map_point([state.boat.x,state.boat.z]) if state.get("aboard",state.helm) else _map_point([-48,151])
-	var dir := Vector2(sin(state.boat.yaw),cos(state.boat.yaw))
+	var pos := _map_point([boat.position.x,boat.position.z]) if state.get("aboard",state.helm) else _map_point([-48,151])
+	var dir := Vector2(sin(boat.rotation.y),cos(boat.rotation.y))
 	layer.draw_circle(pos,5,INK)
 	layer.draw_circle(pos,3.4,MINT)
 	if state.helm: layer.draw_line(pos,pos+dir*11,MINT,2.4,true)
@@ -291,6 +319,8 @@ func _panel() -> void:
 	var msg: String = state.notice
 	if state.helm:
 		if state.assist: msg = _dock_label()
+		elif state.get("arrival",false) and not msg and b.speed>=0.:
+			msg = "Snowbell Marina" if state.ready else "Brake to dock at Snowbell."
 		elif state.obstacle: msg = "Shallow water! Reverse or turn away."
 		elif state.warning: msg = "Open ocean ahead. Turn back toward the islands."
 		elif state.near and not state.ready: msg = "Brake to dock at the pier."

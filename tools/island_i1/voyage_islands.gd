@@ -208,7 +208,7 @@ func _navigation_label(dist: int) -> String:
 		if s.root.visible:
 			var m: float = ((boat.position-s.root.position)*XZ).length()
 			if m<190 and state.port!=s.d.id: return "%s %d m" % [s.d.name,m]
-	if stops.has(state.port): return "Pier %d m" % dist
+	if stops.has(state.port) and dist<((boat.position-target)*XZ).length(): return "Pier %d m" % dist
 	return super._navigation_label(dist)
 
 func _dock_label() -> String:

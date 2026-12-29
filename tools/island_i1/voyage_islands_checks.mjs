@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {Voyage} from './voyage_world.mjs';
 import {Crossing} from './voyage_cross.mjs';
 import {loadSea} from './helm_world.mjs';
 import {createPreviewNeighborQuests} from '../../game/network/browser/neighbor_quest_preview.mjs';
@@ -21,6 +22,34 @@ assert(sea.blocked({x:d.center[0],z:d.center[1],yaw:0}));
 assert(!sea.blocked(d));
 assert.equal(d.transport.join(','),'boat');
 console.log('PASS fixed poses, extra eastern water, solid island and clear berth');
+
+// Sail by sight, deliberately coasting right up to the solid edge. The
+// original surveyed path alone misses the invisible runway obstacles.
+for (const [start,aim] of [
+  [{x:-48,z:174},[0,0]], [{x:d.x,z:d.z-21},[-35,-145]],
+  [w.pier.world(0,-300),[0,0]], [w.pier.world(0,-300),[-12,-150]]
+]) {
+  const sim=new Voyage(sea), captain=sim.join();
+  sim.command(captain,{op:'board'});
+  const goal=sim.world(...aim);
+  Object.assign(sim.boat,start,{yaw:Math.atan2(goal.x-start.x,goal.z-start.z)});
+  const drive=steer=>sim.command(captain,{op:'input',throttle:1,steer,brake:false});
+  drive(.25);
+  for(const bad of [Infinity,NaN,'0',1.01,-1.01])drive(bad);
+  assert.equal(sim.input.steer,.25);
+  for(let i=0;i<3000&&!sim.obstacle;i++){drive(0);sim.advance();}
+  assert(['marina','village'].includes(sim.obstacle),sim.obstacle);
+  assert(sim.ready && sim.dockPort==='snow');
+  sim.command(captain,{op:'dock',safe:'snow'});
+  for(let i=0;i<900&&!sim.ashore;i++){
+    sim.advance();
+    assert(!sim.sea.blocked(sim.boat));
+  }
+  assert(sim.ashore && captain.port==='snow');
+}
+assert(sea.blocked({...w.pier.world(-87,-157),yaw:0})); // real mountain
+assert(base.blocked({...w.pier.world(0,-214),yaw:0})); // original I1 chart
+console.log('PASS analog rudder validation, clear channel, close-in docking and solid land');
 
 // Keep the whole mapped surface navigable, including the diver spawn.
 const [ox,oz,angle]=sea.chart.reef, cos=Math.cos(angle*Math.PI/180), sin=Math.sin(angle*Math.PI/180);

@@ -30,7 +30,7 @@ export function polygon(points) {
   };
 }
 
-export function loadSea(folder,extended=false) {
+export function loadSea(folder,extended=false,runway=extended) {
   const read=name=>JSON.parse(readFileSync(join(folder,name+'.json'),'utf8'));
   const chart=read('geography'), survey=read('survey'), routes=read('routes');
   // Keep the I1 chart intact when the optional routes are disabled.
@@ -54,7 +54,14 @@ export function loadSea(folder,extended=false) {
   const shore=polygon(read('coast')), boundary=polygon(chart.limit);
   const [cx,cz,degrees]=chart.snow;
   const c=Math.cos(degrees*Math.PI/180), s=Math.sin(degrees*Math.PI/180);
-  const rocks=[[0,0,69],...survey.peaks.filter((_,i)=>!routes.omit.includes(i)),
+  // Match the rendered channel. The two reduced peaks still have visible
+  // shelves, so only the peaks actually removed for the runway disappear.
+  const omit=new Set(routes.omit);
+  if (runway) {
+    const basin=JSON.parse(readFileSync(new URL('./voyage_basin.json',import.meta.url)));
+    for(const id of basin.runwayOmissions) omit.add(id);
+  }
+  const rocks=[[0,0,69],...survey.peaks.filter((_,i)=>!omit.has(i)),
     ...survey.floes,...survey.supports.map(([x,,z])=>[x,z,2.2])];
   for (const [[x,,z],[u,,v],w] of survey.track)
     rocks.push([(x+u)/2,(z+v)/2,w+Math.hypot(x-u,z-v)/2+.4]);
@@ -149,7 +156,7 @@ export class Harbor {
     if (!this.guests.has(p) || !m || typeof m!=='object') return;
     if (m.op==='input') {
       if (p!==this.captain || this.assist || ![-1,0,1].includes(m.throttle)
-          || ![-1,0,1].includes(m.steer) || typeof m.brake!=='boolean') return;
+          || !Number.isFinite(m.steer) || Math.abs(m.steer)>1 || typeof m.brake!=='boolean') return;
       this.input={...m,tick:this.tick};
       return;
     }

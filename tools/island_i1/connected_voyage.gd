@@ -57,6 +57,17 @@ func _action(key: String) -> void:
 func _down(key: String) -> bool:
 	return super._down(key) or (not in_activity and controller.pressed(key))
 
+func _rudder() -> float:
+	var left := super._down("port")
+	var right := super._down("starboard")
+	if left or right: return int(left)-int(right)
+	if in_activity or controller.context!="helm": return 0.
+	# Both axes already have a dead zone. Keep fine corrections near centre
+	# without sacrificing the D-pad or full-lock turning rate.
+	var x: float = controller.stick.x
+	if absf(controller.turn)>absf(x): x = controller.turn
+	return -x*(.55+.45*absf(x))
+
 func _walk_input(dt: float) -> void:
 	super._walk_input(dt)
 	if controller.stick!=Vector2.ZERO or controller.turn!=0.:
