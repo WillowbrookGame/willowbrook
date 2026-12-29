@@ -39,6 +39,81 @@ boarding at `b74aaf7`. No single run covered all routes on the final revision.
   entry disabled again. Keep the existing fallback and verify recovery
   with a disposable server store before changing defaults.
 
+## D2 · Blue moonlight and warm windows
+
+The D1 clock now drives the Town sky, fog, ambient color and directional
+light, the Woods trail and fireflies, island sand and trees, charter water,
+deck and lighthouse. The Town light reaches the streamed runway and live
+doorway views. Night uses the existing lighting rig with shadows off.
+Window glow uses material overrides on named glass surfaces. Single-palette
+art, distant building proxies and street furniture do not have separate
+glowing panes. Existing interiors keep their own lighting.
+
+Start the connected preview as in D1. Use `--clock=off` to disable both
+the clock and its outdoor lighting. The screenshot time offsets belong to
+the disposable test host only. The server still defaults to its local day.
+Dive selection, wildlife eligibility, camping progress and saves are unchanged.
+
+For the curve regression, copy `test_world_light.gd` into the root of a
+connected stage and run Godot there with
+`--headless --script res://test_world_light.gd`. The check covers both
+hour-long fades at 100 ms resolution, the exact endpoints, sand tint,
+window isolation, released references and the daylight fallback.
+
+### D2 Lenovo comparison
+
+On top of `99c9cd1`, two one-tab TB361FU runs used the same Web pack,
+separate local origins and disposable test accounts. The host started the
+enabled route at 18:20 and ran at normal speed through the start of the
+window fade. The probe positioned the player at the pier, then used the
+real ferry interaction. Each setting has one sample.
+
+| Lenovo | Clock off | Sunset |
+| --- | ---: | ---: |
+| Navigation to Town admission | 31.48 s | 30.93 s |
+| Pack resource duration | 19.57 s | 19.22 s |
+| Interaction to grounded beach | 12.46 s | 12.45 s |
+| Ferry FPS / p95 | 51.62 / 29.5 ms | 51.64 / 30.6 ms |
+| Longest ferry frame | 129.9 ms | 136.4 ms |
+| Godot ferry frames over 100 ms | 3 | 2 |
+| Coast video memory | 191.00 MiB | 191.25 MiB |
+| Chrome PSS at coast | 1510 MiB | 1523 MiB |
+
+The recurring crossing and landing gaps remain. The sunset run also
+had a 196.1 ms frame at the scripted move to the ferry landing. The
+first lamp sample above zero occurred before that move. Keep an eye on
+this transition. The single pair cannot establish a load-time improvement.
+
+Desktop checks covered the four café views, both sides of the open door,
+the runway and the Woods. After the timed crossing, the Lenovo captured
+the same four phases from the beach and through the platform glass.
+Night sailing averaged 39.96 FPS with a 41.1 ms p95 and a 128.5 ms turn
+frame. The final approach peaked at 43.7 ms, docking at 56.5 ms and deck
+walking at 40.1 ms. The full Reef stays separate.
+
+### Hold before D3 · First charter draw
+
+Two Godot frames exceeded the 200 ms review threshold during first
+boarding at night. Chrome recorded two 222.2 ms gaps. The extra off run
+extended the control through the helm and stopped there. It used the same
+game code, with a shorter probe and no four-phase screenshot sequence.
+
+| First boarding | Clock off, last run | Night | Earlier S3 |
+| --- | ---: | ---: | ---: |
+| Selection to controls | 1363 ms | 1894 ms | 1636 ms |
+| Voyage attached | 184.4 ms | 191.6 ms | 181.4 ms |
+| Water visible | 29.8 ms | 125.9 ms | 42.6 ms |
+| Boat layers visible | 70.2 ms | 226.6 ms | 116.1 ms |
+| Detailed beach, first frame at 304 draws | 72.8 ms | 227.3 ms | 88.3 ms |
+
+These are whole frames at preparation counters 8, 11, 12 and 14.
+Draw counts match across all three captures. Both 200 ms frames occur
+after resource count stabilizes. The clock was steady at night. The
+data do not separate shader compilation, GPU work and cache order.
+Keep the lighting and investigate the first water, boat and coast draws
+before expanding to D3. Compare the same boarding route in reverse order
+and check the charter sky and reflection settings with a WebGL trace.
+
 ## D1 · Shared server clock
 
 The connected preview defaults to the host's local civil day. Sunrise runs

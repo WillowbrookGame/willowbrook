@@ -83,13 +83,24 @@ func _process(_delta: float) -> void:
 	var amount := smoothstep(0.,LENGTH,depth) if inside else 0.
 	# Keep a long sightline near the gate. Fog covers distant Town detail.
 	_town.camera.far = lerpf(_town_far,minf(46.,_town_far),amount)
-	_blend(amount)
+	var weather = _town.get("outdoor_weather")
+	var shared: bool = weather != null and weather.shared_sky()
+	if not shared: _blend(amount)
+	if amount>0:
+		if not _brook.playing: _brook.play()
+		_brook.volume_db = lerpf(-26.,-9.,amount)-minf(10.,absf(world.local_walker().z-preload("res://game/firefly/valley_layout.gd").channel(world.local_walker().x))*.7)
 	_env.fog_density = lerpf(_fog.x,_dusk.fog_density,amount)
+	if shared:
+		# Use the same sky all the way to camp. The camping activity can
+		# continue its own timer without replacing the shared daylight.
+		weather.paint_outdoors(amount,world.forest)
+		_env.fog_sky_affect = lerpf(_fog.y,.16,amount)
+		if amount==0 and _brook.playing: _brook.stop()
+		return
 	_sun.light_energy = lerpf(_energy,_light.light_energy,amount)
 	_env.ambient_light_energy = lerpf(_ambient_energy,_dusk.ambient_light_energy,amount)
 	if amount>0:
 		_env.fog_light_color = _fog_color.lerp(_dusk.fog_light_color,amount)
-		_brook.volume_db = lerpf(-26.,-9.,amount)-minf(10.,absf(world.local_walker().z-preload("res://game/firefly/valley_layout.gd").channel(world.local_walker().x))*.7)
 	# Keep Town's sky through the gate, then use the camp day/night cycle.
 	if amount>=1. and not _woods_sky:
 		_woods_sky = true
@@ -240,9 +251,15 @@ func _cross(entering: bool) -> void:
 
 func _release() -> void:
 	if stage==Step.READY:
-		_blend(0.)
-		_sun.light_energy = _energy
-		_env.ambient_light_energy = _ambient_energy
+		var weather = _town.get("outdoor_weather")
+		if weather and weather.shared_sky():
+			weather.paint_outdoors(0.)
+			_env.fog_density = _fog.x
+			_env.fog_sky_affect = _fog.y
+		else:
+			_blend(0.)
+			_sun.light_energy = _energy
+			_env.ambient_light_energy = _ambient_energy
 		_town.camera.far = _town_far
 		_town.player.trail_boundary = Callable()
 		_backdrop.show()

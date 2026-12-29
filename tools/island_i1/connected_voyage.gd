@@ -13,6 +13,39 @@ var locker_wait := LANDING_FRAMES
 var deck_mode := ""
 var swimmer := Vector3.ZERO
 var paddle_yaw := 0.
+var _sky_light
+var _sea_weights := Vector3.INF
+var _sea_haze := Color("cae7fa")
+var _snow_haze := Color("d9edff")
+
+func _ready() -> void:
+	super._ready()
+	if account and "world_light" in account and account.world_light.active:
+		_sky_light = account.world_light
+		var sky := ShaderMaterial.new()
+		sky.shader = preload("res://game/town_assets/jubilee/festival_sky.gdshader")
+		daylight.sky.sky_material = sky
+		daylight.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+		_apply_sea_light()
+
+func sea_haze(snow_mix: float) -> Color:
+	return _sea_haze.lerp(_snow_haze,snow_mix)
+
+func _apply_sea_light() -> void:
+	if not _sky_light or _sky_light.weights == _sea_weights: return
+	_sea_weights = _sky_light.weights
+	var sky := daylight.sky.sky_material as ShaderMaterial
+	sky.set_shader_parameter("horizon",_sky_light.color(Color("d9f2fa"),Color("648cd5"),Color("ff9764"),Color("ffcb9c")))
+	sky.set_shader_parameter("zenith",_sky_light.color(Color("3b92d9"),Color("102454"),Color("764898"),Color("727cd7")))
+	sky.set_shader_parameter("moonlight",_sea_weights.x)
+	daylight.ambient_light_color = _sky_light.color(Color("dbe8ff"),Color("87adff"),Color("dbb9ef"),Color("c5c8ff"))
+	sea_sun.light_color = _sky_light.color(Color.WHITE,Color("92bcff"),Color("ffac68"),Color("ffcc9e"))
+	sea_sun.light_energy = 1.05*(1.-.54*_sea_weights.x)
+	_sea_haze = _sky_light.color(Color("cae7fa"),Color("405d9d"),Color("e59689"),Color("e5b4af"))
+	_snow_haze = _sky_light.color(Color("d9edff"),Color("668aca"),Color("f0acad"),Color("edcbd0"))
+	daylight.fog_light_color = _sea_haze
+	var tint: Color = _sky_light.color(Color.WHITE,Color("284786"),Color("ff9469"),Color("e3a3a9"))
+	ocean.material_override.set_shader_parameter("sea_tint",Vector3(tint.r,tint.g,tint.b))
 
 func _mainland() -> void:
 	if not staging: super._mainland()
@@ -24,6 +57,7 @@ func _connect_harbor(_port: int) -> void:
 	pass
 
 func _process(dt: float) -> void:
+	_apply_sea_light()
 	super._process(dt)
 	if not state.has("deck") or not state.deck.introduced or failure:
 		if deck_locker: drop_locker()

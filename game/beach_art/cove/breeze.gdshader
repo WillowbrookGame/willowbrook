@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
 uniform mat4 coast_inverse = mat4(1.0);
+uniform vec3 sky_tint = vec3(1.0);
 
 // Bake the daylight per vertex, with a little blue air between the islands.
 void vertex() {
@@ -18,5 +19,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	ALBEDO = COLOR.rgb * sky_tint;
 }

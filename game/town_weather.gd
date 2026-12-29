@@ -50,6 +50,37 @@ var _view := ""
 var _tint_blend := 0.0
 var _last_palette := Vector2.INF
 var _clock_refresh := 0
+var _light
+var _day_sun: Color
+var _last_weights := Vector3.INF
+var _last_forest := -1.0
+var _bay: StandardMaterial3D
+
+func shared_sky() -> bool:
+	return _light != null and _light.active
+
+func paint_outdoors(woods: float, forest = null) -> void:
+	var w: Vector3 = _light.weights
+	if w == _last_weights and woods == _last_forest: return
+	_last_weights = w
+	_last_forest = woods
+	var sky := _env.sky.sky_material as ShaderMaterial
+	var horizon: Color = _light.color(Color("fff5e0"),Color("648cd5"),Color("ff9764"),Color("ffcb9c"))
+	var zenith: Color = _light.color(Color("2798ee"),Color("102454"),Color("764898"),Color("727cd7"))
+	var haze := horizon.lerp(zenith,.35)
+	sky.set_shader_parameter("horizon",horizon.lerp(Color("be8fca").lerp(Color("465da3"),w.x),woods*.7))
+	sky.set_shader_parameter("zenith",zenith.lerp(Color("443f86").lerp(Color("182451"),w.x),woods*.7))
+	sky.set_shader_parameter("moonlight",w.x)
+	_env.fog_light_color = haze.lerp(Color("786fae").lerp(Color("384f96"),w.x),woods)
+	_env.fog_light_energy = lerpf(.89,.74,w.x)
+	_env.ambient_light_color = _light.color(Color("e5edff"),Color("87adff"),Color("dbb9ef"),Color("c5c8ff")).lerp(Color("acbaff"),woods*.35)
+	_env.ambient_light_energy = lerpf(_default_ambient,.63,woods) * (1.0-.12*w.x)
+	_sun.light_color = _light.color(_day_sun,Color("92bcff"),Color("ffac68"),Color("ffcc9e")).lerp(Color("b6a3fc"),woods*.34)
+	_sun.light_energy = lerpf(_default_sun,.56,woods) * (1.0-.54*w.x)
+	if _bay:
+		_bay.albedo_color = _light.color(Color.WHITE,Color("567bcd"),Color("f2ac93"),Color("eabacf"))
+	if forest and forest.glow.shader:
+		forest.glow.set_shader_parameter("firefly_light",lerpf(.27,1.35,_light.lamps))
 
 func _show_clock() -> void:
 	# Reuse the unused badge on the D1 route without changing the lighting.
@@ -74,11 +105,25 @@ func setup(env: Environment, sun: DirectionalLight3D, player: Node3D, badge: Lab
 	_default_sky = env.background_color
 	_default_ambient = env.ambient_light_energy
 	_default_sun = sun.light_energy
+	_day_sun = sun.light_color
+	if "world_light" in session:
+		_light = session.world_light
+		var water := get_parent().get_node_or_null("TownLayout/TownScenery/Waterfront/TownBayWater") as MeshInstance3D
+		if water: _bay = water.material_override as StandardMaterial3D
+		if shared_sky(): paint_outdoors(0.)
 	_badge.hide()
 
 func _process(delta: float) -> void:
 	if _session == null or not _session.has_method("outdoor_environment"):
 		return
+	if shared_sky():
+		if _last_forest <= 0.: paint_outdoors(0.)
+		if _session.get("zone") == "woods": _badge.hide()
+		else: _show_clock()
+		return
+	if _last_forest >= 0.:
+		paint_outdoors(0.)
+		_last_forest = -1.
 	# The attached Woods entrance borrows this sky. Keep the last Town palette
 	# while the server sends Woods snapshots, then resume on the first Town one.
 	if _session.get("zone") == "woods":

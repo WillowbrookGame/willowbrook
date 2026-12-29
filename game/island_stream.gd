@@ -63,9 +63,12 @@ func prepare(step: int) -> bool:
 		8:
 			var scenery := part("Cove")
 			if not scenery: return false
+			var net := get_node_or_null("/root/WillowbrookBrowserSession")
 			for piece: MeshInstance3D in scenery.find_children("*","MeshInstance3D",true,false):
 				if piece.material_override is ShaderMaterial:
 					piece.material_override.set_shader_parameter("coast_inverse",global_transform.affine_inverse())
+					if net and "world_light" in net and net.world_light.active:
+						net.world_light.tint_coast(piece.material_override)
 		9:
 			if not part("Horizon"): return false
 		10:

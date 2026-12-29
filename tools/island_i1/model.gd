@@ -26,6 +26,7 @@ var cube := BoxMesh.new()
 var cones := {}
 var builds := []
 var daylight: Environment
+var sea_sun: DirectionalLight3D
 var ocean: MeshInstance3D
 
 static func read(id: String):
@@ -109,6 +110,7 @@ func _environment() -> void:
 	env.environment = daylight
 	add_child(env)
 	var sun := DirectionalLight3D.new()
+	sea_sun = sun
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-49,-36,0)
 	sun.light_energy = 1.05
@@ -126,6 +128,7 @@ func _environment() -> void:
 	mat.shader.code = defines + """
 shader_type spatial;
 render_mode unshaded;
+uniform vec3 sea_tint = vec3(1.0);
 #ifdef SHALLOWS
 uniform sampler2D seabed : filter_linear_mipmap, repeat_disable;
 #ifdef FISH_SHADOWS
@@ -163,7 +166,7 @@ void fragment(){
 	base=mix(base,vec3(.005,.058,.095),.72*shadow*clarity*smoothstep(.15,.64,bed.a));
 	#endif
 	#endif
-	ALBEDO=base+vec3(.45,.31,.2)*ripple;
+	ALBEDO=base*sea_tint+vec3(.45,.31,.2)*ripple;
 	#ifdef CURRENT_RENDERER
 	if(OUTPUT_IS_SRGB) ALBEDO=pow(ALBEDO, vec3(.4545));
 	#endif

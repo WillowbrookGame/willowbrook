@@ -41,7 +41,9 @@ func _ready() -> void:
 			for j in 5:
 				cone(root,base+Vector3.UP*(2+3*j),3-j*.3,2.7-j*.3,3,WHITE if j%2==0 else trim,14)
 			cone(root,base+Vector3.UP*17,2.4,2.4,.55,INK)
-			cone(root,base+Vector3.UP*17.55,1.56,1.56,2.6,GOLD)
+			var lamp := cone(root,base+Vector3.UP*17.55,1.56,1.56,2.6,GOLD)
+			if account and "world_light" in account and account.world_light.active:
+				lamp.material_override = account.world_light.lamp(lamp.material_override)
 			cone(root,base+Vector3.UP*20.15,2.45,.12,2.1,trim)
 
 	if OS.has_feature("web") and not account:

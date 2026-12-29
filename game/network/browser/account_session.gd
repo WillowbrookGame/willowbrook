@@ -81,6 +81,7 @@ var _pending_skate := {}
 var island_enabled := false
 const WORLD_CLOCK = preload("res://game/network/browser/world_clock.gd")
 var world_clock: WORLD_CLOCK
+var world_light := preload("res://game/network/browser/world_light.gd").new()
 var island_resume := false
 var island_link: Node
 var activities := preload("res://game/network/browser/activity_saves.gd").new()
@@ -439,6 +440,7 @@ func _sign_out() -> void:
 	
 func _web_leave(message: String) -> void:
 	world_clock = null
+	world_light.update(null,Time.get_ticks_msec(),true)
 	island_enabled = false
 	island_resume = false
 	if is_instance_valid(island_link): island_link.cancel()
@@ -636,6 +638,7 @@ func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if admitted and world_clock != null:
 		world_clock.poll(now, _send_packet)
+		world_light.update(world_clock,now)
 	if _town_entry_deadline > 0 and _town_entry_ready(now, Engine.get_frames_drawn()):
 		_town_entry_deadline = 0
 		_sync_gate()
@@ -758,6 +761,7 @@ func _on_web_message(message: Dictionary) -> void:
 			_has_flight_shop = false
 			_flight_purchase_until = 0
 			world_clock = WORLD_CLOCK.new(message.worldClock, Time.get_ticks_msec()) if message.has("worldClock") else null
+			world_light.update(world_clock,Time.get_ticks_msec(),true)
 			island_enabled = message.get("islandTravel")==true and "--island-travel" in OS.get_cmdline_user_args()
 			island_resume = island_enabled and message.get("islandResume")==true
 			_hide_enabled = message.get("hideSeekEnabled") == true

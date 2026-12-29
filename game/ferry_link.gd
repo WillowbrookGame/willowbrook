@@ -108,7 +108,11 @@ func _prepare(resuming := false) -> void:
 				if not beach:
 					_failed = true
 					return
-				strip.add_child(beach.instantiate())
+				var sand := beach.instantiate()
+				strip.add_child(sand)
+				var net := get_node_or_null("/root/WillowbrookBrowserSession")
+				if net and "world_light" in net and net.world_light.active:
+					net.world_light.tint_coast(sand.get_node("Sand").material_override)
 			2:
 				island = Dock.new()
 				strip.add_child(island)

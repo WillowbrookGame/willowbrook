@@ -63,6 +63,9 @@ func register(slot: VISUAL) -> void:
 # and interactive parts. Only the fixed trim changes with distance.
 func link_trim(model: Node3D) -> void:
 	if not model or not models.has(model.scene_file_path): return
+	if model.scene_file_path.get_file().begins_with("house-"):
+		var net := get_node_or_null("/root/WillowbrookBrowserSession")
+		if net and "world_light" in net: net.world_light.windows(model)
 	var site := Site.new()
 	site.far = MeshInstance3D.new()
 	site.far.mesh = models[model.scene_file_path]

@@ -71,6 +71,7 @@ var _last_enter_layout := Vector2.ZERO
 var beach_scenery: Node3D
 const TOWN_WEATHER = preload("res://game/town_weather.gd")
 var _weather_badge: Label
+var outdoor_weather: TOWN_WEATHER
 var _activity_weather_y := 64.0
 var beach_activities: RefCounted
 var fishing_ui: Node3D
@@ -209,6 +210,7 @@ func _ready() -> void:
 		if profile!=null: profile.changed.connect(_refresh_outdoor_pets)
 	if current_zone_id() in ["town","neighborhood"] and OS.has_feature("web") and session != null:
 		var weather := TOWN_WEATHER.new()
+		outdoor_weather = weather
 		add_child(weather)
 		weather.setup(sky.environment,sun,player,_weather_badge,session)
 	var account := _pets_account()
