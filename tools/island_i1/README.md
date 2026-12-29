@@ -62,6 +62,39 @@ the texture dimensions and transforms in sync with `model.gd`. Removing
 the texture from a disposable stage before export selects the original
 ocean shader. The I1 survey and I2 helm remain usable without the bake.
 
+### S1 comparison · 29 December 2026
+
+One Chrome tab on Lenovo TB361FU. One run per build, with caches intact
+and a temporary local account. Both used the same Web template, route
+probe and 1152 × 648 charter viewport. Boarding, reverse and tow used
+the real controls. The five timed sailing legs replayed matched display
+poses while the server held the captain offshore. Screenshot pauses are
+separate. Passenger and free-steering checks remain open.
+
+| Measurement | c5e116d | 540416d |
+| --- | ---: | ---: |
+| Navigation to Town admission, including sign-in | 28.83 s | 25.86 s |
+| Take the helm to controls | 1.478 s | 1.674 s |
+| Longest boarding frame | 143.6 ms | 186.6 ms |
+| Five sailing legs | 45.46 FPS | 45.08 FPS |
+| Sailing p95 | 35.1 ms | 35.2 ms |
+| Reef turn peak | 38.9 ms | 37.4 ms |
+| Snowbell approach peak | 148.4 ms | 151.5 ms |
+| Video memory at boarding | 209.8 MiB | 217.8 MiB |
+| Video memory after tow | 211.23 MiB | 211.25 MiB |
+
+Keep the static version for review. The two sailing frames over 100 ms
+in each build came on the Snowbell leg at the same point in scenery
+preparation. Neither build loaded the Reef scene or script. The first
+boarding peak falls in the frame that attaches the voyage and loads
+the texture. Profile that work separately before adding animated fish.
+Single runs cannot establish a startup improvement or isolate the
+196 ms boarding difference. The test pack grew by 2,109,052 bytes.
+
+After the comparison, feathered 96 base texels at the transition to the
+southern shelf. Headless verification found zero coverage on the shared
+edge and no other base texels changed. No further tablet pass.
+
 ### Follow-up checks
 
 After the platform and shared clock work, S4 should reproduce the

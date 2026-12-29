@@ -119,7 +119,8 @@ func project(mesh: Mesh, transform: Transform3D, sand: bool) -> void:
 					c = Color(.32,.82,.61)*(.96+.07*noise.get_noise_2d(x*5,y*5))
 				else:
 					c = Color(.014,.135,.17)+c*Color(.76,.68,.64)
-				tint(x,y,c,weight)
+				# Fade the last faint deep rocks before the atlas scale changes.
+				tint(x,y,c,weight*smoothstep(0.,6.,float(SPLIT-1-y)))
 
 func _initialize() -> void:
 	chart = read("geography")
