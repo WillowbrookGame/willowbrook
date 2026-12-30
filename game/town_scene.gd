@@ -513,7 +513,7 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
-	if island_link and island_link.shore and island_link.shore.vertical_touch(event):
+	if island_link and island_link.shore and island_link.shore.handle_input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if indoor and room_id=="museum" and room.bugs.pack.input(event):

@@ -51,7 +51,17 @@ Run `node tools/island_i1/ocean_mission_checks.mjs STAGE` for the ladder, dive a
 
 30 Dec 2026 · One Lenovo TB361FU Chrome tab and a desktop partner completed the night round trip. The server credited two qualifying dives to the climber and one to the partner. The outbound swim averaged 43.2 FPS and the long return toward Town averaged 26.8 FPS. The window view held 53.6 FPS. Investigate the first platform frame (167.4 ms) and final ladder approach (118.6 ms). Neither ladder animation crossed 100 ms. The separate forced beach setup peaked at 468.3 ms.
 
-Keep the flag off by default. Revisit the Town-facing swim later. Follow up on forced beach setup, natural arrival, larger groups, shared missions, dawn and live reconnect. Charter docking belongs to W4.
+### W3 cooperative gear hunt
+
+The equipped corridor continues south to Town z = 317.44 m. During the server’s gear visit, follow Pockets in the Sunbeam Shallows beyond the ladder. Watch her paws and repeat the sequence using the on-screen buttons, Q/E or B/X. Players can split a call. Follow the bubble and use Catch gear, E or X when close enough. The server keeps the existing item order, contributor rules, three finds and prize case.
+
+The shared client stays in Town. It estimates event time from the latest server Reef clock and transforms the approved swimmer into Reef metres. Within 46 m of the event centre it attaches the hunt. Beyond 58 m or on leaving the water it frees the otter, gear and controls. The next sighting uses the current server slot. A catch sends a swim pose before the play request. Only the server may update Stars and the equipment log. Normal play retains the event rotation, so Pockets is not always there.
+
+Run the Godot scripts `game/scuba/test_shared_hunt.gd` and `game/scuba/test_scuba_gear.gd` in a prepared stage, plus `node game/network/browser/test_reef_gear.mjs` for the existing server checks. For a two-client test, select the gear slot with the existing test server random source, start both divers at the beach and take one paw each. Check the same catch reward on both accounts, swim out of range and back, then walk ashore.
+
+30 Dec 2026 · One Chrome tab on the Lenovo TB361FU and a desktop partner split the call. Each received one dive slate, 6 Stars and one credited dive on shore. The 183 call and chase frames averaged 45.4 FPS with a 32.7 ms p95. Two consecutive approach frames took 138.4 and 100.3 ms. The otter reappeared on a 111.9 ms frame. Investigate script loading and procedural mesh creation separately before closing W3.
+
+Keep the flag off by default. Revisit the Town-facing swim later. Follow up on forced beach setup, natural arrival, larger groups, dawn, live reconnect and the other standalone activities. Charter docking belongs to W4.
 
 Run `godot --headless --script res://game/scuba/test_shared_reef.gd` in the imported project to check placement, collision, lighting inputs, wildlife movement, eviction and camera continuity. Check the original route with `godot --headless --fixed-fps 60 --script res://game/scuba/test_scuba_stream.gd`.
 

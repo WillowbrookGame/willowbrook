@@ -415,6 +415,7 @@ func _on_web_message(m: Dictionary) -> void:
 				var link = _bound.get("island_link") if is_instance_valid(_bound) else null
 				if link and is_instance_valid(link.shore):
 					link.shore.append_visitors(visible,m.shorePlayers,_trail)
+					link.shore.observe_mission(m)
 			_receive_local(visible,m.get("presence",[]))
 		"campError":
 			if admitted and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("camp_notice"):

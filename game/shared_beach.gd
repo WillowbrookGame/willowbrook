@@ -14,6 +14,9 @@ var field
 var region: Node3D
 var reef
 var platform
+var hunt
+var mission := {}
+var mission_at := 0
 var use_platform: Button
 var reef_script: Script
 var reef_sand: PackedScene
@@ -125,12 +128,20 @@ func _button(text: String, offset: float) -> Button:
 	b.offset_bottom = offset+60.
 	return b
 
-func vertical_touch(event: InputEvent) -> bool:
-	if not equipped or not body.shore_step.is_valid() or not event is InputEventScreenTouch: return false
+func mission_input(event: InputEvent) -> bool:
+	if not hunt or phase!="swim" or town._world_input_blocked(): return false
+	return hunt.command(event)
+
+func handle_input(event: InputEvent) -> bool:
+	if not equipped or not body.shore_step.is_valid(): return false
+	if not event is InputEventScreenTouch: return mission_input(event)
 	if fingers.has(event.index):
 		if not event.pressed or event.canceled: fingers.erase(event.index)
 		return true
 	if event.pressed:
+		if mission_input(event):
+			fingers[event.index]=0
+			return true
 		if use_platform.is_visible_in_tree() and use_platform.get_global_rect().has_point(event.position):
 			fingers[event.index]=0
 			interact()
@@ -221,6 +232,7 @@ func tick(_dt: float) -> void:
 	elif reef:
 		# Leave a frame between mounting the sand and building the first rock.
 		reef.follow(point,maxf(0.,link._bay_moon),_dt)
+		_update_mission(_dt)
 	if stage < 0 or (not ready_for_entry() and not region.visible): return
 	if not region.visible:
 		bay.hide()
@@ -284,6 +296,35 @@ func append_visitors(visible: Array, visitors: Array, beach: Node3D) -> void:
 			"surfaceHeight":SEA,"waterMode":("surface" if surface else "diver") if wet else "",
 			"seaScooter":peer.get("seaScooter",""),"position":p,"yaw":yaw,
 			"moving":peer.moving,"grounded":peer.grounded})
+
+# The browser stays in Town while its approved server pose is in the Reef.
+# Keep the latest event snapshot independently of the streamed actor.
+func observe_mission(packet: Dictionary) -> void:
+	if not equipped or phase!="swim" or packet.get("zone")!="reef": return
+	var slot: Dictionary=packet.get("reefEvent",{})
+	if slot.get("id")!="gear":
+		mission={}
+		return
+	mission=slot
+	mission_at=Time.get_ticks_msec()-int(packet.reefElapsedMs)
+
+func _update_mission(dt: float) -> void:
+	var here: Vector3=reef.to_local(point)
+	var center: Array=preload("res://game/network/browser/reef_events.json").data.gear.center
+	var gap:=here.distance_to(Vector3(center[0],center[1],center[2]))
+	if phase!="swim" or mission.is_empty() or gap>58.:
+		if hunt:
+			hunt.queue_free()
+			hunt=null
+		if phase!="swim": mission={}
+		return
+	if not hunt and gap<46.:
+		hunt=load("res://game/scuba/shared_hunt.gd").new()
+		reef.add_child(hunt)
+		hunt.attach(self)
+		return
+	if hunt:
+		hunt.follow(dt,here,mission,(Time.get_ticks_msec()-mission_at)*.001)
 
 # The chart frame and camera stay mounted throughout the ladder trip.
 func _stream_platform() -> void:
@@ -514,7 +555,7 @@ func advance(dt: float, motion: Vector2) -> void:
 	if phase == "swim":
 		last_input = dir
 		var goal := point+(dir*speed*(.48 if equipped and wading else 1.) + Vector3.UP*vertical*.72*speed).limit_length(speed)*dt
-		var limit_z := offshore.z+47. if reef_trial and equipped else 171.
+		var limit_z := offshore.z+72. if reef_trial and equipped else 171.
 		goal.x = clampf(goal.x,-52.,12.)
 		goal.z = clampf(goal.z,136.,limit_z)
 		status.text = "Beach trial · turn toward shore" if goal.z >= limit_z-1. or goal.x <= -51. or goal.x >= 11. else ""
@@ -602,6 +643,10 @@ func _present(dt: float, moving: bool) -> void:
 	var pivot := body.global_position + Vector3.UP*tween_height
 	var basis := Basis(Vector3.UP,town.look_yaw)
 	var boom: Vector3 = town.camera_arm
+	if hunt and phase=="swim" and not town.first_person:
+		# Blend to a shoulder position, leaving the usual camera sweep intact.
+		boom.x=lerpf(boom.x,2.15*hunt.shoulder,hunt.framing)
+		boom.y+=.68*hunt.framing
 	var arm: Vector3 = basis*Basis(Vector3.RIGHT,clampf(town.look_pitch,-.68,.58))*boom
 	var eye := pivot+arm
 	if town.first_person:
@@ -628,6 +673,8 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
+	mission={}
+	hunt=null
 	if platform:
 		platform.queue_free()
 		platform=null

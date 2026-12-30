@@ -59,7 +59,7 @@ func setup(scene: Node3D,session: Node) -> void:
 	_halo.material_override=shine
 	add_child(_turn_sound)
 	if DisplayServer.get_name()!="headless":
-		_turn_sound.stream=_click()
+		_turn_sound.stream=preload("res://game/scuba/glass_tap.gd").make()
 		_turn_sound.volume_db=-12
 	reef.hud.add_child(panel)
 	for b in [left,right]:
@@ -132,20 +132,6 @@ func lift(p: Vector3) -> float:
 	if p.z> -150: return 0
 	var distance:=Vector2(p.x-EXIT.x,p.z-EXIT.z).length()
 	return 6.8*(1.0-smoothstep(1.25,2.3,distance))
-
-func _click() -> AudioStreamWAV:
-	# A short glass tap, with the higher partial fading first.
-	var sound:=AudioStreamWAV.new()
-	sound.format=AudioStreamWAV.FORMAT_16_BITS
-	sound.mix_rate=22050
-	var bytes:=PackedByteArray()
-	bytes.resize(2*9261)
-	for i in 9261:
-		var t:=float(i)/sound.mix_rate
-		var v:=sin(TAU*705*t)*exp(-13*t)+.38*sin(TAU*1907*t)*exp(-32*t)
-		bytes.encode_s16(2*i,roundi(v*16400*smoothstep(0,.004,t)))
-	sound.data=bytes
-	return sound
 
 func layout(s: float,area: Vector2,touch: bool,row: float) -> void:
 	_touch=touch
