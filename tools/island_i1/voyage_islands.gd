@@ -109,7 +109,9 @@ func _on_key() -> bool:
 	return not state.is_empty() and not state.aboard and stops.has(state.port)
 
 func prepare(p: Vector3,force := false) -> void:
-	if _on_key(): p = stops[state.port].root.position
+	if _on_key():
+		p = stops[state.port].root.position
+		if _swimming() and state.get("openOcean",false): p+=get("swimmer")
 	if _flying():
 		var plane: Dictionary = state.air.plane
 		p = Vector3(plane.x,plane.y,plane.z)
@@ -122,6 +124,8 @@ func prepare(p: Vector3,force := false) -> void:
 		root.visible = id in state.get("stops",[]) and not in_activity
 		var dist := ((root.position-p)*XZ).length()
 		var platform: bool = stop.d.shape=="platform"
+		# The platform is the surface controller's stable reference frame.
+		if platform and ((_on_key() and state.port=="reef") or (state.get("openOcean",false) and state.aboard and state.get("jump",0))): dist=0.
 		if stop.near and (dist>(95 if platform else 185) or not root.visible):
 			stop.near.queue_free()
 			stop.near = null
@@ -277,11 +281,14 @@ func _panel() -> void:
 	buttons.clear()
 	var stop: Dictionary = stops[state.port]
 	_card(Rect2(20,20,332,85),INK)
-	_text(40,55,stop.d.name,22,MINT)
+	_text(40,55,"Open Ocean" if _swimming() and state.get("openOcean",false) else stop.d.name,22,MINT)
 	var label := "Boat landing"
 	if stop.d.shape=="platform":
 		label = "Return to the pier for a charter" if local_pos.z>=9.6 else ("Berth in use" if state.busy else "Charter landing")
-		if _swimming(): label = "Surface swim" if state.get("ocean",false) else "Swim inside the ropes"
+		if _swimming() and state.get("openOcean",false):
+			var nearby:String=state.get("rescue",{}).get("name","")
+			label="Swimming  ·  "+nearby
+		elif _swimming(): label = "Surface swim" if state.get("ocean",false) else "Swim inside the ropes"
 	_text(40,88,label if stop.safe else "Checking the pier...",18)
 	if not (_swimming() and state.get("ocean",false)): _button("home","Rescue home",995,26,240,66)
 	if not stop.safe: return

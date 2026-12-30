@@ -12,6 +12,7 @@ var locker_wait := LANDING_FRAMES
 var deck_mode := ""
 var gear_up
 var dive_prep
+var chart_field
 var ocean_crossing := false
 # Immutable assets only, released when leaving the platform.
 var _swim_files := {}
@@ -63,6 +64,10 @@ func _read_routes() -> Dictionary:
 
 func _ready() -> void:
 	super._ready()
+	if account and account.open_ocean:
+		chart_field=load("res://ocean_field.gd").new()
+		chart_field.setup(_swim_files)
+		chart_field.ladders(self)
 	if OS.has_feature("web"):
 		var traffic=JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic')",true)
 		traffic_enabled = traffic!="0"
@@ -267,7 +272,14 @@ func mount_reef(view: SubViewport) -> SubViewportContainer:
 	return screen
 
 func align_reef(reef) -> void:
-	if ocean_crossing:
+	if chart_field:
+		var field=load("res://ocean_field.gd").new()
+		field.setup(_swim_files)
+		field.start(reef.art,reef.art._sand,false)
+		field.scenery(self,reef.art)
+		reef.art.shelf=field
+		load("res://game/scuba/ocean_shelf.gd").new().mount(reef.art,_swim_files,field)
+	elif ocean_crossing:
 		reef.art.shelf=load("res://game/scuba/ocean_shelf.gd").new()
 		reef.art.shelf.mount(reef.art,_swim_files)
 	# The chart pins the platform rim to the old launch origin. The old
@@ -670,6 +682,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _action(key: String) -> void:
 	if staging or locker or not splash_request.is_empty(): return
+	if key=="jump" and state.get("ladder",false):
+		_send({"op":"ladder"})
+		return
 	if key=="jump":
 		_enter_water("jump",int(state.get("jump",0)))
 		return
@@ -747,6 +762,8 @@ func _panel() -> void:
 		_button("use","E    "+{"sit":"Stand up","window":"Back to deck","locked":"Keep exploring"}[deck_mode],459,598,362,76,MINT)
 		return
 	super._panel()
+	if state.get("ladder",false) and not failure and not in_activity:
+		_button("jump","J    Swim",836,390,248,74,MINT)
 	if state.get("jump",0) and not failure and stops.reef.safe and splash_request.is_empty():
 		var title := "Jump in"
 		if _wearing() and (not dive_prep or not dive_prep.ready): title="Jump in • surface"
@@ -884,7 +901,10 @@ func _advance_visitor(dt: float) -> bool:
 		if on_rescue(): return false
 		var previous := swimmer
 		swimmer += dir*dt*2.6
-		if state.get("ocean",false):
+		if chart_field:
+			var origin:Vector3=stops.reef.root.position
+			swimmer=chart_field.move(previous+origin,swimmer+origin)-origin
+		elif state.get("ocean",false):
 			swimmer.x=clampf(swimmer.x,-16.,84.)
 			swimmer.z=clampf(swimmer.z,4.,50.)
 			var center:=Vector3(0,0,21)
@@ -935,6 +955,7 @@ func _visitor_camera(origin: Vector3) -> void:
 				arm*=lerpf(limit,1.,smoothstep(0.,1.25,roof))
 		var eye := pivot+arm
 		eye.y = maxf(eye.y,origin.y+.45)
+		if chart_field and _swimming(): eye=chart_field.clip_town_eye(pivot,eye)
 		camera.global_transform = Transform3D(yaw*Basis(Vector3.RIGHT,pitch),eye)
 		if gear_up:
 			var focus := origin+local_pos+Vector3.UP*.83
@@ -944,7 +965,8 @@ func _visitor_camera(origin: Vector3) -> void:
 # The ferry strip belongs to the paused walking world. Only borrow its art.
 var shore_view
 func stream_beach(ferry_link) -> void:
-	var distance := Vector2(boat.position.x+5.,boat.position.z-122.).length()
+	var eye:Vector3=stops.reef.root.position+swimmer if _swimming() else boat.position
+	var distance := Vector2(eye.x+5.,eye.z-122.).length()
 	if distance>225.:
 		if shore_view:
 			shore_view.queue_free()

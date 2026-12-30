@@ -93,6 +93,7 @@ var coral_rescues := 0
 var coral_prizes: Dictionary = {}
 signal dive_style_result(operation: String,ok: bool,message: String)
 signal dive_introduction(ok: bool)
+var open_ocean := false
 var ocean_entry := false
 var wearing_dive_gear := false
 var dive_style: Dictionary={}
@@ -460,6 +461,7 @@ func _web_leave(message: String) -> void:
 	reef_race = {}
 	coral_prizes = {}
 	coral_rescues = 0
+	open_ocean=false
 	ocean_entry=false
 	wearing_dive_gear=false
 	dive_style.clear()
@@ -742,6 +744,7 @@ func _on_web_message(message: Dictionary) -> void:
 			reef_race = {}
 			coral_prizes = {}
 			coral_rescues = 0
+			open_ocean=false
 			ocean_entry=false
 			wearing_dive_gear=false
 			dive_style.clear()
@@ -1561,6 +1564,7 @@ func _update_progress(data: Dictionary) -> void:
 	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
 	if data.has("diveStyle"):
 		ocean_entry=data.get("oceanEntry",false)
+		open_ocean=ocean_entry and data.get("openOcean",false)
 		wearing_dive_gear=ocean_entry and data.get("wearingDiveGear",false)
 		dive_style={"dives":int(data.diveStyle.dives),"look":data.diveStyle.look}
 	if data.has("gearLog"): gear_log=int(data.gearLog)

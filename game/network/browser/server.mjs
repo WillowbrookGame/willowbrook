@@ -114,7 +114,9 @@ function cleanSkate(zone, value){
 }
 // Match the shared Town/Skyhill upper presence bound in the Godot clients.
 const elevatedPresenceMaxY=88;
-function cleanPose(m,homes=null){
+function cleanPose(m,homes=null,ocean=null){
+ const offshore=ocean&&m.zone==="reef";
+ if(offshore&&!ocean.pose(m))return null;
  if(m.zone==='neighborhood'){
   const block=m.housingBlock;
   const publicStreet=homes&&m.cedarLane===true&&m.mapleLane===true&&m.fourStreets===true&&
@@ -136,11 +138,11 @@ function cleanPose(m,homes=null){
   if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>40||m.z<0||m.z>48||m.y<0||m.y>(m.dive==='fall'?901:120)||Math.abs(m.yaw)>Math.PI*2)return null;
   return {zone:'town',x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:true,grounded:false,rest:'',dive:m.dive,glide:null,skate:null};
  }
- if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:m.zone==='reef'?reefMinimum(m.x,m.z):-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
+ if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||m.y<(skyhill?-4:offshore?-61:m.zone==='reef'?reefMinimum(m.x,m.z):-10)||m.y>((skyhill||m.zone==='town')?elevatedPresenceMaxY:25)||Math.abs(m.yaw)>Math.PI*2)return null;
  // Match the Godot flight presence contract; never forward glide in other zones.
  const glide=(skyhill||m.zone==='town'&&m.grounded===false)&&Array.isArray(m.glide)&&m.glide.length===2&&m.glide.every(Number.isFinite)&&Math.abs(m.glide[0])<=.7&&Math.abs(m.glide[1])<=1.6?m.glide:null;
  // Skyhill pilots can use the extra turnaround airspace, including cloud drift.
- const maxXZ=skyhill&&glide?300:240;
+ const maxXZ=offshore?1200:skyhill&&glide?300:240;
  if(Math.abs(m.x)>maxXZ||Math.abs(m.z)>maxXZ)return null;
  const maySit=skyhill?!glide&&m.grounded===true&&Math.abs(m.x)<=6.25&&m.y>=23&&m.y<=24.2&&m.z>=10.5&&m.z<=21.5:Math.abs(m.y)<1.5&&['bank','vet','salon','store','cafe','library'].includes(m.zone);
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
@@ -204,7 +206,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
  const classes=accounts?createPreviewClasses(accounts,{...worldStore,workReward:(job,classes)=>job==="park"?parkReward(classes):worldStore.workReward(job,classes)}):null;
  const yards=accounts?createPreviewYards({store:accounts,rules:await load('public/yard-upgrades.js')}):null;
- const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),flightGear:flightGear.snapshot(p.profile),flightLicenses:flightGear.licenses(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),reefSurvey:surveySnapshot(p.profile),diveStyle:diveStyle(p.profile),...(travel?.oceanEntry?{oceanEntry:true,wearingDiveGear:!!(p.profile.diveIntroduction&&p.profile.platformGear)}:{}),reefRace:raceRecord(p.profile),canyonLog:canyonLog(p.profile),prismLog:prismLog(p.profile),cityLog:cityLog(p.profile),nurseryLog:nurseryLog(p.profile),deepLog:deepLog(p.profile),gearLog:gearLog(p.profile),stormLog:stormLog(p.profile),subLog:subLog(p.profile),nightLog:nightLog(p.profile),...(worldClock?{moonStarts:moonStarts(p.profile)}:{}),turtleStep:turtleStep(p.profile),coralRescues:coralRescues(p.profile),coralPrizes:coralPrizes(p),airMail:p.profile.airMail??0,activitySaves:activitySnapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
+ const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),flightGear:flightGear.snapshot(p.profile),flightLicenses:flightGear.licenses(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),reefSurvey:surveySnapshot(p.profile),diveStyle:diveStyle(p.profile),...(travel?.oceanEntry?{oceanEntry:true,openOcean:!!travel.chart,wearingDiveGear:!!(p.profile.diveIntroduction&&p.profile.platformGear)}:{}),reefRace:raceRecord(p.profile),canyonLog:canyonLog(p.profile),prismLog:prismLog(p.profile),cityLog:cityLog(p.profile),nurseryLog:nurseryLog(p.profile),deepLog:deepLog(p.profile),gearLog:gearLog(p.profile),stormLog:stormLog(p.profile),subLog:subLog(p.profile),nightLog:nightLog(p.profile),...(worldClock?{moonStarts:moonStarts(p.profile)}:{}),turtleStep:turtleStep(p.profile),coralRescues:coralRescues(p.profile),coralPrizes:coralPrizes(p),airMail:p.profile.airMail??0,activitySaves:activitySnapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
@@ -389,7 +391,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
   const publicRows=new Map(),vehicleRows=new Map();
   const townYards=yards&&all.some(p=>p.zone==='town')?yards.town():null;
   function publicPlayer(p){
-   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(accounts&&p.zone==='reef'?{diveLook:diveStyle(p.profile)?.look??'00000'}:{}),...(p.seaScooter&&p.zone==='reef'?{seaScooter:p.seaScooter}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
+   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(travel?.chart&&travel.diving(p)&&p.zone==='reef'?{openOcean:true}:{}),...(accounts&&p.zone==='reef'?{diveLook:diveStyle(p.profile)?.look??'00000'}:{}),...(p.seaScooter&&p.zone==='reef'?{seaScooter:p.seaScooter}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
    return publicRows.get(p);
   }
   for(const q of all){
@@ -976,7 +978,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
      return;
     }
     if(now-p.updated<30&&p.zone===m.zone)return;
-    const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null);if(!pose)return;
+    const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null,swimming?travel.chart:null);if(!pose)return;
     // Cosmetic only. Clear previous gear even when an older client omits it.
     pose.cedarLane=enableNeighborhoods&&m.cedarLane===true;
     pose.mapleLane=pose.cedarLane&&m.mapleLane===true;

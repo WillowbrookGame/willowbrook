@@ -9,7 +9,8 @@ const still=b=>!b.lease&&!b.pending&&!b.sim.assist&&!b.sim.ashore&&Math.abs(b.si
 const labels={home:'Beach pier',snow:'Snowbell',reef:'Reef Platform',lantern:'Lantern Key'};
 
 export class OceanPickup {
-  constructor(w,active){
+  constructor(w,active,chart=null){
+    this.chart=chart;
     this.w=w;
     this.active=active;
     this.deck=w.sea.ports.get('reef');
@@ -132,10 +133,17 @@ export class OceanPickup {
   // the charter berth. Never reserve, steal or obstruct a fleet lease.
   landing(port,pos){
     if(port==='reef')return point(this.deck,pos.x<this.deck.x?-5:5,33);
+    if(this.chart){
+      const d=this.chart.point(port);
+      if(port==='home')return point(d,0,4);
+      if(port==='lantern')return point(d,0,-4);
+      if(port==='snow')return point(d,3,-4);
+    }
     return this.w.ports[port];
   }
   safe(p,q){
     const {w}=this;
+    if(this.chart&&!this.chart.water(p.x,p.z))return false;
     if(!Number.isFinite(p.x)||!Number.isFinite(p.z)||w.sea.edge({...p,speed:0}).gap<0)return false;
     if(gap(p,this.deck)<60){
       if(gap(p,point(this.deck,0,21))<10.1||
@@ -157,7 +165,16 @@ export class OceanPickup {
     return true;
   }
   dispatch(q,pos,port){
-    const dock=this.landing(port,pos);
+    let dock=this.landing(port,pos);
+    // In open water the tender approaches from outside the immediate
+    // camera area. Return to the named port along a clear leg or offer
+    // the existing explicit fallback if the coast blocks the trip.
+    if(this.chart&&gap(pos,dock)>30){
+      const a=bearing(pos,dock);
+      const near=point(pos,Math.sin(a)*18,Math.cos(a)*18);
+      if(!this.clear(near,dock,q))return {phase:'blocked',port};
+      dock=near;
+    }
     // Pick an approach that leaves a short swim alongside the hull.
     // Never path through the platform to reach someone on its far side.
     const side=pos.x<this.deck.x?-1:1;
@@ -198,6 +215,12 @@ export class OceanPickup {
   board(q,p,m){
     const pos=this.swimmer(q,p);
     if(!pos||!q.ticket||m.ticket!==q.ticket)return false;
+    if(m.action==='land'&&this.chart){
+      const dest=this.chart.exit(pos);
+      if(!dest||dest.port!==m.dock)return false;
+      this.chart.landing(q,dest,this);
+      return true;
+    }
     if(m.action==='join'&&this.validInvite(q,pos)&&m.invite===q.invited.id){
       const b=q.invited.boat;
       q.boat=b;
@@ -217,6 +240,10 @@ export class OceanPickup {
     q.invited=null;
     q.ticket=++this.serial;
     r.phase='riding';
+    if(this.chart){
+      const end=this.landing(r.port,pos);
+      if(gap(end,r.path[0])>18)r.path.unshift(end);
+    }
     r.index=r.path.length-2;
     r.last=this.w.tick;
     this.seat(q,r);
@@ -235,7 +262,7 @@ export class OceanPickup {
     }
     if(r.phase==='waiting'&&this.safe(r.boat,q))return;
     const end=r.path[r.index];
-    const dist=gap(r.boat,end), travel=Math.min(dist,(tick-r.last)*.078);
+    const dist=gap(r.boat,end), travel=Math.min(dist,(tick-r.last)*(r.phase==="riding"&&dist>12?.21:.078));
     r.last=tick;
     const yaw=bearing(r.boat,end);
     const next=point(r.boat,Math.sin(yaw)*travel,Math.cos(yaw)*travel);
@@ -270,6 +297,11 @@ export class OceanPickup {
     }
     if(pos){
       info.ladder=Math.round(gap(pos,this.ladder));
+      if(this.chart){
+        info.exit=this.chart.exit(pos);
+        info.edge=this.chart.water(pos.x,pos.z)===2;
+        info.shore=Math.round(gap(pos,this.chart.point(dock)));
+      }
       if(this.validInvite(q,pos))info.invite=q.invited.id;
     }
     return info;

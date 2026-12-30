@@ -10,6 +10,34 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## O6 · Connected ocean preview
+
+Start from the O5 stage with clear water. Copy `ocean_field.gd` and
+`ocean_grid.json` from this directory to the project root, including the
+JSON in the Web pack. The host reads the same grid from the stage.
+Use `islandTravel(stage,{oceanEntry:true,openOcean:true})` with
+`?island-travel=1&ocean-crossing=1&clear-water=1`. Omit openOcean on
+the host to return to the previous strip. Keep movingJumps separate.
+
+* Walk toward open sand on Willowbrook Island to enter the water.
+  Choose **Walk onto beach** near clear sand or **Climb** at a ladder
+  (touch, G or L3). Snowbell and Lantern Key have steep banks and
+  dock entries. Stay clear of buildings and piers when wading.
+* The host checks the water mask, safe coast exits, diver poses and
+  last dry landing. No new activity or save file is attached to a tile.
+  A stopped boat needs clear water beside it. Move inward at the outer
+  edge if neither side is clear. Moving jumps remain a local trial.
+* The grid stores one-metre navigation and two-metre height samples in
+  the existing Town and Reef frames respectively. Leave the nine Reef
+  sheets in place. The renderer budgets 9 surface or 25 underwater
+  slots of 32 m each, including slots reserved for original art.
+* After geometry changes run `node bake_ocean.mjs STAGE ocean_grid.json`
+  here, stage that output, then run `node ocean_audit.mjs STAGE` and
+  `node ocean_chart_checks.mjs STAGE`. Run Godot headless against the
+  stage with `--script res://test_ocean_field.gd` after copying the test
+  there. The audit samples metre centres and eight boat headings. It
+  does not establish clearance for every continuous hull orientation.
+
 ## O5 · Independent pickup on the Reef trial strip
 
 Use the O4 preview below with clear water enabled. Include

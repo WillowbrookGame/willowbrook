@@ -79,8 +79,12 @@ func _act(what: String) -> void:
 	if not data or not visible: return
 	confirm=""
 	var m:={"op":"pickup","ticket":data.ticket,"action":what,"dock":data.dock}
-	if what=="join": m.invite=data.get("invite",0)
-	if host.underwater and what in ["join","board","recover"]: host.voyage.pickup_exit(m)
+	if what=="join" and data.has("exit"):
+		what="land"
+		m.action=what
+		m.dock=data.exit.port
+	elif what=="join": m.invite=data.get("invite",0)
+	if host.underwater and what in ["join","board","recover","land"]: host.voyage.pickup_exit(m)
 	else: host.voyage._send(m)
 
 func _process(dt: float) -> void:
@@ -107,10 +111,14 @@ func _process(dt: float) -> void:
 	var note:=""
 	action=""
 	var phase:String=data.get("phase","")
+	if not wet and v.state.get("ladder",false): return
 	if guest:
 		title="Invite swimmer"
 	elif data:
 		note="Platform ladder  ·  %d m"%data.get("ladder",0)
+		if data.has("shore"):
+			note="%s  ·  %d m"%[data.name,data.shore]
+			if data.get("edge",false): note="Ocean edge • Turn back    "+note
 		match phase:
 			"idle":
 				action="call"
@@ -131,7 +139,8 @@ func _process(dt: float) -> void:
 	primary.visible=title!=""
 	primary.text="K / R3   "+title
 	cancel.visible=confirm!="" or phase in ["coming","waiting","blocked","missed"]
-	join.visible=confirm=="" and data.has("invite")
+	join.visible=confirm=="" and (data.has("invite") or data.has("exit"))
+	join.text="G / L3   "+(data.exit.label if data.has("exit") else "Join charter")
 	var width:float=0.
 	var row:=[primary,cancel,join]
 	for b in row:

@@ -66,18 +66,18 @@ static func _bed() -> ArrayMesh:
 	bed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	return bed
 
-func mount(art: Node3D, cache: Dictionary) -> void:
-	if not cache.has("sand"): cache.sand=_bed()
+func mount(art: Node3D, cache: Dictionary, field=null) -> void:
+	if not field and not cache.has("sand"): cache.sand=_bed()
 	var bed := MeshInstance3D.new()
 	bed.name="OceanShelf"
-	bed.mesh=cache.sand
+	if not field: bed.mesh=cache.sand
 	bed.material_override=art._sand
 	bed.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	art.add_child(bed)
 	for x in range(WEST,int(JOIN),TILE):
 		for z in range(NORTH,NORTH+4*TILE,TILE):
 			var area := Rect2(x,z,TILE,TILE)
-			art.stream.add("Shelf/%d/%d"%[x,z],area,_garden.bind(bed,area),"",DETAIL)
+			art.stream.add("Shelf/%d/%d"%[x,z],area,_garden.bind(bed,area,field),"",DETAIL)
 	# Reuse the Reef's swimming animation, lifecycle and material. Keep
 	# this little shoal local and separate from the mission fish roster.
 	var lane: Array[Dictionary]=[]
@@ -87,7 +87,7 @@ func mount(art: Node3D, cache: Dictionary) -> void:
 	art.stream.add("ShelfFish",Rect2(-87,58,8,8),art._enter_lane.bind(lane),
 		art.FISH+"BlueTang.glb",Vector3(28,33,42),art._exit_lane.bind(lane))
 
-func _garden(_asset: Resource, bed: MeshInstance3D, area: Rect2) -> Node3D:
+func _garden(_asset: Resource, bed: MeshInstance3D, area: Rect2, field=null) -> Node3D:
 	# One batch of solid stones per patch. Grass is decorative.
 	# Positions are stable across eviction and independent of mission RNG.
 	var rng := RandomNumberGenerator.new()
@@ -97,14 +97,14 @@ func _garden(_asset: Resource, bed: MeshInstance3D, area: Rect2) -> Node3D:
 	var grass := PARTS.new()
 	var center := area.get_center()+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
 	var at := Vector3(center.x,0,center.y)
-	at.y=floor_y(at)-.35
+	at.y=(field.floor_y(at) if field else floor_y(at))-.35
 	var size := rng.randf_range(.55,1.35)
 	var angle := rng.randf_range(0,TAU)
 	var slate := Color("435e78").lerp(Color("527f87"),rng.randf())
 	for i in rng.randi_range(3,6):
 		var axis := Vector3(cos(angle+i*2.4),0,sin(angle+i*2.4))
 		var base := at+axis*i*.88*size
-		base.y=floor_y(base)-.58
+		base.y=(field.floor_y(base) if field else floor_y(base))-.58
 		var height := .5+size*(1.95 if i==0 else rng.randf_range(.4,1.15))
 		var top := base+axis*.35+Vector3.UP*height
 		var r := height*rng.randf_range(.72,1.1)
@@ -112,7 +112,7 @@ func _garden(_asset: Resource, bed: MeshInstance3D, area: Rect2) -> Node3D:
 		stone._stem(top,top+Vector3.UP*.17,r*.57,r*.41,Color("83a5a7"),7)
 		for j in 5:
 			var root := base+axis*(r+.36)+Vector3(-axis.z,0,axis.x)*(j-2)*.22
-			root.y=floor_y(root)-.18
+			root.y=(field.floor_y(root) if field else floor_y(root))-.18
 			var tip := root+Vector3(rng.randf_range(-.54,.54),rng.randf_range(.75,2.25),.19)
 			var leaf := Color("36a891") if j%2 else Color("78d2a8")
 			var mid := root.lerp(tip,.48)+axis*.19

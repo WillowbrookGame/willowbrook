@@ -12,14 +12,16 @@ export function reefPoint(sea,x,z){
   return {x:c*dx+s*dz,z:c*dz-s*dx};
 }
 
-export function exitSide(w,q,moving){
+export function exitSide(w,q,moving,chart=null){
   const b=q.boat;
   if(!b || b.lease || b.pending || b.sim.assist || b.sim.ashore)return null;
   const d=w.sea.ports.get('reef'), {x,z,yaw,speed}=b.sim.boat;
   if(!moving && Math.abs(speed)>.1)return null;
   // Stay in the surveyed open water south of the ladder, within swimming
   // distance of a known exit. Check the full outward step and forward drift.
-  if(Math.hypot(x-d.x,z-d.z-39)>13)return null;
+  const trial=Math.hypot(x-d.x,z-d.z-39)<=13;
+  if(!trial&&(!chart||Math.abs(speed)>.1))return null;
+  if(chart&&!chart.water(x,z))return null;
   const input=b.sim.input;
   const turn=input && b.sim.tick-input.tick<=18 ? input.steer*(1.55-.035*Math.abs(speed)):0;
   for(const side of b.captain===q?[-1,1]:[1,-1]){
@@ -29,8 +31,14 @@ export function exitSide(w,q,moving){
       const dt=t*.18, heading=yaw+turn*dt;
       const px=x-d.x+Math.cos(heading)*width+Math.sin(yaw+turn*dt*.5)*speed*dt;
       const pz=z-d.z-Math.sin(heading)*width+Math.cos(yaw+turn*dt*.5)*speed*dt;
-      if(!swimWater(px,pz) || pz<30 || pz>49 ||
-          Math.hypot(px,pz-29)<2){point=null;break;}
+      if(chart){
+        const local=reefPoint(w.sea,px,pz);
+        if(!chart.allowed(px,pz)||chart.floor(local.x,local.z)>-1.3||
+            Math.hypot(px,pz-29)<2||[...w.boats].some(other=>other!==b&&
+              Math.hypot(px+d.x-other.sim.boat.x,pz+d.z-other.sim.boat.z)<5)){
+          point=null;break;
+        }
+      }else if(!swimWater(px,pz)||pz<30||pz>49||Math.hypot(px,pz-29)<2){point=null;break;}
       point={x:px,z:pz,yaw:Math.atan2(Math.sin(heading),Math.cos(heading)),speed,side};
     }
     if(point)return point;

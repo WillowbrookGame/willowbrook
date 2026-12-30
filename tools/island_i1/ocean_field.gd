@@ -1,0 +1,195 @@
+extends RefCounted
+## O6 uses exactly one chart in both viewports. The compact samples are
+## resident so neither the swimmer nor camera can outrun the tile renderer.
+const SIZE:=32
+const N:=17
+var cfg:Dictionary
+var mask:PackedByteArray
+var bed:PackedByteArray
+var original:PackedByteArray
+var frame:Transform3D
+var layers:={}
+var mount_root:Node3D
+var material:Material
+var cursor:=Vector2i(-9999,-9999)
+var queue:Array[Vector2i]=[]
+var home:=false
+var count:=0
+var drops:=0
+
+func setup(cache:Dictionary) -> void:
+	if not cache.has("ocean_grid"):
+		var file:=load("res://ocean_grid.json") as JSON
+		var d:Dictionary=file.data.duplicate()
+		for k in ["hw","hh","hx","hz","nw","nh","nx","nz"]: d[k]=int(d[k])
+		for k in ["mask","original","bed"]:
+			var length:int=d.nw*d.nh if k=="mask" else d.hw*d.hh*(2 if k=="bed" else 1)
+			d[k]=Marshalls.base64_to_raw(d[k]).decompress(length,FileAccess.COMPRESSION_DEFLATE)
+			assert(d[k].size()==length)
+		cache.ocean_grid=d
+	cfg=cache.ocean_grid
+	mask=cfg.mask
+	bed=cfg.bed
+	original=cfg.original
+	frame=Transform3D(Basis(Vector3.UP,-deg_to_rad(cfg.reef[2])),Vector3(cfg.reef[0],-.16,cfg.reef[1]))
+
+func water(p:Vector3) -> int:
+	var i:int=roundi(p.x)-cfg.nx
+	var j:int=roundi(p.z)-cfg.nz
+	if i<0 or j<0 or i>=cfg.nw or j>=cfg.nh: return 0
+	return mask[j*cfg.nw+i]
+
+func move(before:Vector3,goal:Vector3) -> Vector3:
+	if water(goal): return goal
+	if water(Vector3(before.x,goal.y,goal.z)): return Vector3(before.x,goal.y,goal.z)
+	if water(Vector3(goal.x,goal.y,before.z)): return Vector3(goal.x,goal.y,before.z)
+	return Vector3(before.x,goal.y,before.z)
+
+func limit(before:Vector3,goal:Vector3) -> Vector3:
+	if water(frame*goal): return goal
+	return frame.affine_inverse()*move(frame*before,frame*goal)
+
+func _index(x:int,z:int) -> int:
+	return ((z-cfg.hz)>>1)*cfg.hw+((x-cfg.hx)>>1)
+
+func old(p:Vector3) -> bool:
+	return original[_index(floori(p.x),floori(p.z))]!=0
+
+func floor_y(p:Vector3) -> float:
+	var x:=floori(p.x*.5)*2
+	var z:=floori(p.z*.5)*2
+	var k:=_index(x,z)
+	var u:=(p.x-x)*.5
+	var v:=(p.z-z)*.5
+	var stride:int=cfg.hw
+	var middle:int=k+(1 if u>v else stride)
+	return .01*(bed.decode_s16(2*k)*(1.-maxf(u,v))+bed.decode_s16(2*middle)*absf(u-v)+bed.decode_s16(2*(k+stride+1))*minf(u,v))
+
+func start(root:Node3D,mat:Material,top:bool) -> void:
+	mount_root=root
+	material=mat
+	home=top
+
+func _tile(key:Vector2i) -> void:
+	count+=1
+	var verts:=PackedVector3Array()
+	var colors:=PackedColorArray()
+	var normals:=PackedVector3Array()
+	var indices:=PackedInt32Array()
+	for j in N:
+		for i in N:
+			var x:=key.x*SIZE+i*2
+			var z:=key.y*SIZE+j*2
+			var k:=_index(x,z)
+			var y:=.01*bed.decode_s16(2*k)
+			verts.append(Vector3(x,y-.055,z))
+			var tone:=Color("ead19a").lerp(Color("619292"),smoothstep(3.,18.,-y))
+			var slope:=Vector3(bed.decode_s16(2*(k-1))-bed.decode_s16(2*(k+1)),400.,bed.decode_s16(2*(k-cfg.hw))-bed.decode_s16(2*(k+cfg.hw))).normalized()
+			if slope.y<.9: tone=tone.lerp(Color("657b88"),.68)
+			colors.append(tone.lightened(.035*(1.+sin(x*2.16+z*3.77))).srgb_to_linear())
+			normals.append(slope)
+			if i==N-1 or j==N-1 or (original[k] and (not home or (x>=-64 and x<128 and z>=-84 and z<108))): continue
+			var a:=j*N+i
+			indices.append_array(PackedInt32Array([a,a+1,a+N+1,a,a+N+1,a+N]))
+	if not indices:
+		layers[key]=null
+		return
+	var arrays:=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=verts
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_COLOR]=colors
+	arrays[Mesh.ARRAY_INDEX]=indices
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var tile:=MeshInstance3D.new()
+	tile.mesh=mesh
+	tile.material_override=material
+	tile.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layers[key]=tile
+	mount_root.add_child(tile)
+
+func follow(at:Vector3) -> void:
+	var focus:=Vector2i(floori(at.x/SIZE),floori(at.z/SIZE))
+	if focus!=cursor:
+		cursor=focus
+		queue.clear()
+		var radius:=1 if home else 2
+		for key:Vector2i in layers.keys():
+			if absi(key.x-focus.x)<=radius and absi(key.y-focus.y)<=radius: continue
+			if layers[key]: layers[key].queue_free()
+			layers.erase(key)
+			drops+=1
+		for j in range(-radius,radius+1):
+			for i in range(-radius,radius+1):
+				var target:=focus+Vector2i(i,j)
+				if not layers.has(target): queue.append(target)
+		queue.sort_custom(func(a,b): return a.distance_squared_to(focus)<b.distance_squared_to(focus))
+		if not layers.has(focus): _tile(queue.pop_front())
+	if not queue.is_empty(): _tile(queue.pop_front())
+
+func clip_eye(diver:Vector3,eye:Vector3) -> Vector3:
+	var p:=eye
+	if not water(frame*eye):
+		for j in range(1,9):
+			p=eye.lerp(diver,j*.11)
+			if water(frame*p): break
+	p.y=maxf(p.y,floor_y(p)+.36)
+	return p
+
+func clip_town_eye(pivot:Vector3,eye:Vector3) -> Vector3:
+	if water(eye): return eye
+	for j in range(1,8):
+		var p:=eye.lerp(pivot,j*.11)
+		if water(p): return p+Vector3.UP*.28
+	return pivot+Vector3.UP*.6
+
+func ladders(v,parent:Node3D=null) -> void:
+	if not parent: parent=v
+	for id in ["home","snow","lantern"]:
+		var xy:Array=cfg.ladders[id]
+		var rail:=Node3D.new()
+		parent.add_child(rail)
+		rail.position=Vector3(xy[0],0,xy[1])
+		rail.rotation.y=-deg_to_rad(35.) if id=="snow" else (0. if id=="lantern" else PI)
+		for side in [-.58,.58]:
+			v.box(rail,Vector3(side,-.15,1.36),Vector3(.11,2.94,.11),Color("f8b84e"))
+			v.box(rail,Vector3(side,1.27,1.7),Vector3(.11,.11,.8),Color("f8b84e"))
+		for j in 5:
+			v.box(rail,Vector3(0,.28-.4*j,1.36),Vector3(1.23,.1,.19),Color("fdf0ca"))
+		for mesh in rail.get_children(): mesh.visibility_range_end=76.
+
+func scenery(v,art:Node3D) -> void:
+	# Borrow the existing far views. The town, rally and charter simulations
+	# stay asleep while the diver owns the camera.
+	var island:=Node3D.new()
+	art.add_child(island)
+	island.transform=frame.affine_inverse()
+	ladders(v,island)
+	# Near docks are normally built by the walking simulation. Keep their
+	# silhouettes at the same height so the exit is visible from below.
+	var docks:=Node3D.new()
+	island.add_child(docks)
+	v.box(docks,Vector3(94,.23,422.5),Vector3(5,.26,17),Color("b57845"))
+	for z in range(414,431,4):
+		for side in [-1,1]:
+			v.box(docks,Vector3(94+side*2.32,-.48,z+.25),Vector3(.32,3.6,.32),Color("835336"))
+	var snow:=Node3D.new()
+	docks.add_child(snow)
+	snow.position=Vector3(cfg.snow[0],4.34,cfg.snow[1])
+	snow.rotation.y=-deg_to_rad(cfg.snow[2])
+	v.box(snow,Vector3(-39.4,-4.17,-143),Vector3(3.2,.26,10),Color("b57845"))
+	v.box(snow,Vector3(-35,-4.34,-136),Vector3(22,.6,4),Color("b57845"))
+	v.box(snow,Vector3(-35,-4.34,-128),Vector3(4,.6,13),Color("b57845"))
+	for mesh:MeshInstance3D in docks.find_children("*","MeshInstance3D",true,false):
+		mesh.visibility_range_end=100.
+	for source in [v.offshore,v.ridge,v.stops.lantern.root]:
+		for mesh:MeshInstance3D in source.find_children("*","MeshInstance3D",true,false):
+			if not mesh.mesh: continue
+			var item:=MeshInstance3D.new()
+			item.mesh=mesh.mesh
+			item.material_override=mesh.material_override
+			item.transform=mesh.global_transform
+			item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			item.visibility_range_end=125.
+			island.add_child(item)

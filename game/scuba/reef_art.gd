@@ -148,6 +148,9 @@ func update_waterline(swimmer: Vector3, eye: Vector3) -> void:
 	_waterline.position = Vector3(snappedf(eye.x,2),0,snappedf(eye.z,2))
 	if shelf:
 		var blend := smoothstep(54.,90.,-swimmer.x)*smoothstep(8.,28.,swimmer.z)
+		if shelf.has_method("follow"):
+			shelf.follow(swimmer)
+			blend=move_toward(_offshore,0. if shelf.old(swimmer) else 1.,get_process_delta_time()*.8)
 		if absf(blend-_offshore)>.015:
 			_offshore=blend
 			_last_depth=INF
@@ -209,6 +212,7 @@ func _base_mood(diver_y: float) -> void:
 
 func floor_at(at: Vector3) -> float:
 	# The camera may swing outside the diver's bounds at the far wall.
+	if shelf and shelf.has_method("follow"): return shelf.floor_y(at)
 	if shelf and at.x<shelf.JOIN and at.z>=shelf.NORTH: return shelf.floor_y(at)
 	if at.x>0 and at.z<=-108: return DEEP.bed(at)
 	return -6.4 - clampf(8.0-at.z,0.0,22.0)*.5 - clampf(-30.0-at.z,0.0,30.0)*.42
@@ -216,8 +220,9 @@ func floor_at(at: Vector3) -> float:
 func landmark(at: Vector3) -> String:
 	if preload("res://game/scuba/reef_events.gd").inside(at): return "Lantern Sound"
 	if DEEP.inside(at): return "The Deep"
+	if shelf and shelf.has_method("follow") and not shelf.old(at): return "Open Ocean"
 	if at.z< -177 and at.x<=0: return "Manta Nursery"
-	if shelf and at.x< -58 and at.z>=shelf.MIN_Z: return "Open Shelf"
+	if shelf and not shelf.has_method("follow") and at.x< -58 and at.z>=shelf.MIN_Z: return "Open Shelf"
 	if at.x< -58 or at.z< -154 or (at.x< -47 and at.z< -81): return "Sunken City"
 	if at.x<=0 and at.z< -78: return "Crystal Caverns"
 	if at.x>=58 and at.z< -52: return "Shark Canyon"

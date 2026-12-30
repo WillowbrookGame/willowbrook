@@ -18,6 +18,7 @@ var school: MeshInstance3D
 var center: Vector2
 var opening := 0.
 var pieces: Array[MeshInstance3D]=[]
+var field
 var disabled := false
 var hold := 0.
 
@@ -183,6 +184,7 @@ func update(v,dt: float) -> void:
 		return
 	var anchor:=pier+Vector3(0,0,39)
 	var distance:=p.distance_to(anchor)
+	if v.chart_field: distance=0.
 	if not root:
 		if distance>ENTER: return
 		_begin(v)
@@ -202,6 +204,13 @@ func update(v,dt: float) -> void:
 	if not school:
 		school=_fish()
 		return
+	if v.chart_field:
+		if not field or field.mount_root!=root:
+			field=v.chart_field
+			field.layers.clear()
+			field.cursor=Vector2i(-9999,-9999)
+			field.start(root,bed,true)
+		field.follow(root.to_local(p))
 	var tint=v.ocean.material_override.get_shader_parameter("sea_tint")
 	if tint!=null:
 		water.set_shader_parameter("sea_tint",tint)
@@ -213,7 +222,7 @@ func update(v,dt: float) -> void:
 	center=Vector2(p.x,p.z)
 	if v.state.aboard: center+=dir*clampf(v.state.boat.speed*.26,-2.,4.)
 	opening=move_toward(opening,1.-smoothstep(54.,73.,distance),dt*3.5)
-	water.set_shader_parameter("opening",opening)
+	water.set_shader_parameter("opening",opening+(2. if v.chart_field else 0.))
 	water.set_shader_parameter("center",center)
 	v.ocean.position=Vector3(center.x,v.SEA,center.y)
 	v.ocean.mesh=ring

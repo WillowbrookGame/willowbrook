@@ -1,0 +1,67 @@
+// Local O6 crossing checks. node ocean_chart_checks.mjs STAGE
+import assert from 'node:assert/strict';
+import {Crossing} from './voyage_cross.mjs';
+import {islandTravel} from './connected_host.mjs';
+let w,q,last,dives=0;
+const join=Crossing.prototype.join;
+Crossing.prototype.join=function(key){w=this;q=join.call(w,key);return q;};
+const profile={id:1,username:'guest',islandPort:'pier',diveIntroduction:true,diveStyle:{dives:8,look:'11001'}};
+const host=islandTravel(process.argv[2],{oceanEntry:true,openOcean:true})({
+ accounts:{state:{profiles:{guest:profile}},save(){}},pets:{companion:()=>null},character:()=>'female-b',
+ admitted:()=>true,send:(_,m)=>last=m,fishing:{close(){},visual:()=>({})},rally:{leave(){}},progress:()=>({}),logDive:()=>dives++
+});
+const p={profile,zone:'beach',x:-11,z:4};
+const cmd=(op,extra={})=>host.handle(p,{op,...extra});
+const g=host.chart;
+try{
+ cmd('open',{surf:true});
+ assert(q.rest&&q.ticket&&!q.diving&&last.state.rescue.exit.walk);
+ const start=q.rest;
+ cmd('pickup',{action:'land',ticket:q.ticket,dock:'snow'});
+ assert(q.rest===start);
+ cmd('pickup',{action:'land',ticket:q.ticket,dock:'home'});
+ cmd('exit');
+ assert(last.walk&&last.terminal==='beach'&&!dives);
+ console.log('PASS beach wade, rejected remote climb and return to same shoreline');
+ p.zone='beach';cmd('open',{surf:true});
+ const go=(x,z)=>{
+   while(true){
+     const dx=x-q.rest.x-g.deck.x,dz=z-q.rest.z-g.deck.z;
+     const d=Math.hypot(dx,dz);
+     if(d<.01)break;
+     w.tick+=17;
+     const before=q.rest,r=Math.min(1,1.25/d);
+     cmd('paddle',{x:before.x+dx*r,z:before.z+dz*r,yaw:0});
+     assert.notEqual(q.rest,before,'land at '+JSON.stringify(before));
+   }
+ };
+ for(const a of [[22,183],[-69,261],[-156,417],[-248,570],[-267,587]])go(...a);
+ assert.equal(g.water(-267,587),4);
+ assert(!g.exit({x:-267,z:587}));
+ go(-268,587);
+ const before=q.rest;
+ w.tick+=30;
+ cmd('paddle',{x:q.rest.x-1,z:q.rest.z,yaw:0});
+ assert.equal(q.rest,before);
+ for(const a of [[-254,605],[-263,622],[-269,623],g.ladders.snow])go(...a);
+ cmd('pickup',{action:'land',ticket:q.ticket,dock:'snow'});
+ assert(!q.rest&&q.port==='snow'&&profile.islandPort==='snow'&&!dives);
+ console.log('PASS complete paddle route, solid cliff, missed dock, Snowbell ladder and zero dive credit');
+ cmd('ladder');
+ assert(q.rest&&q.port==='reef'&&q.lastDry==='snow');
+ host.leave(p);
+ assert(profile.islandPort==='snow');
+ cmd('resume');
+ assert(!q.rest&&q.port==='snow');
+ console.log('PASS ladder departure and dry Snowbell reconnect');
+ for(const [name,[x,z]] of Object.entries(g.ladders)){
+   const u=(x-g.reef[0])*g.c+(z-g.reef[1])*g.s,v=(z-g.reef[1])*g.c-(x-g.reef[0])*g.s;
+   assert(g.pose({x:u,z:v,y:-.42}),name);
+   assert(!g.pose({x:u,z:v,y:g.floor(u,v)-1}));
+ }
+ assert(!g.pose({x:1200,z:0,y:-1})&&!g.pose({x:NaN,z:0,y:-1}));
+ console.log('PASS extended water pose at all four ladders, below-bed and outside positions denied');
+}finally{
+ host.close();
+ Crossing.prototype.join=join;
+}

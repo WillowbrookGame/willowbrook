@@ -1316,6 +1316,8 @@ func _update_camera(dt: float) -> void:
 		var wall := get_world_3d().direct_space_state.intersect_ray(query)
 		if not wall.is_empty():
 			at = wall.position - pivot.direction_to(wall.position) * .15
+	if art.shelf and art.shelf.has_method("follow"):
+		at=art.shelf.clip_eye(diver.position,at)
 	camera.position = at
 	art.update_waterline(diver.global_position,camera.global_position)
 	if surfacing > 0 or _waves.playing:

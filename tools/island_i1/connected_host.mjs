@@ -1,5 +1,6 @@
 // Optional local Web preview. Travel uses the admitted /play peer, never a
 // second login, browser ticket, or a client-supplied profile or player ID.
+import {OceanChart} from './ocean_chart.mjs';
 import {OceanPickup} from './ocean_pickup.mjs';
 import {exitSide, pierExit, swimWater, reefPoint, leaveSeat, available, reboard} from './ocean_entry.mjs';
 import {Crossing} from './voyage_cross.mjs';
@@ -58,9 +59,10 @@ export function nearestSwimmer(sea,active,origin,now,animated=false){
   return best;
 }
 
-export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
+export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean=false}={}){
   return ({accounts,pets,character,admitted,send,fishing,rally,progress,logDive})=>{
     const w=new Crossing(loadSea(stage,true));
+    const chart=openOcean&&oceanEntry?new OceanChart(stage,w.sea):null;
     const platform=w.sea.ports.get('reef');
     const deck=platform?.deck;
     const pane=deck && {x:platform.dock[0]+.9,z:platform.dock[1]+21};
@@ -126,7 +128,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
       if(q.rest){
         if(q.rest.kind!=='swim'||m.op!=='paddle'||![m.x,m.z,m.yaw].every(Number.isFinite))return;
         const [x,z,rx,rz]=deck.pool, last=q.rest;
-        if((oceanEntry ? !swimWater(m.x,m.z) || Math.abs(m.yaw)>Math.PI+.01 : Math.abs(m.x-x)>rx || Math.abs(m.z-z)>rz) || w.tick<=last.tick ||
+        if((chart ? !chart.allowed(m.x,m.z,last) || Math.abs(m.yaw)>Math.PI+.01 : oceanEntry ? !swimWater(m.x,m.z) || Math.abs(m.yaw)>Math.PI+.01 : Math.abs(m.x-x)>rx || Math.abs(m.z-z)>rz) || w.tick<=last.tick ||
           Math.hypot(m.x-last.x,m.z-last.z)>Math.min(2,(w.tick-last.tick)*.09+.12))return;
         q.rest={kind:'swim',x:m.x,z:m.z,yaw:m.yaw,tick:w.tick,moving:Math.hypot(m.x-last.x,m.z-last.z)>.01};
       }else if(m.op==='swim'&&closeTo(q,deck.ladder,2.35)){
@@ -142,7 +144,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
       }
     }
     const active=new Map(), keys=new Map();
-    const rescue=oceanEntry?new OceanPickup(w,active):null;
+    const rescue=oceanEntry?new OceanPickup(w,active,chart):null;
     // Use the ordinary atomic account save. The safe port is a server-only
     // field. Seats and moving vehicles are deliberately process-local.
     function checkpoint(q){
@@ -220,13 +222,15 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
       w.leave(q);
     }
     function reply(p,extra){send(p.ws,{type:'islandTravel',...extra});}
-    function open(p,resume){
+    function open(p,resume,surf=false){
       if(active.has(p))return;
       const id=p.profile.id;
       const field=p.zone==='airfield' && near(p,4,30);
       const pier=p.zone==='beach' && near(p,37.5,-8.5) && !fishing.visual(p).cast;
       const away=recovery(p);
-      if(p.vehicleSeat || (!away && (!field && !pier || resume)))
+      const sand=surf&&chart&&!away&&p.zone==='beach'&&!fishing.visual(p).cast&&chart.fromSand(p);
+      if(surf&&!sand)return reply(p,{status:'denied'});
+      if(p.vehicleSeat || (!sand && !away && (!field && !pier || resume)))
         return reply(p,{status:'denied'});
       const q=w.join(keys.get(id));
       if(!q)return reply(p,{status:'denied'});
@@ -249,6 +253,10 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
       fishing.close(p);
       active.set(p,q);
       p.zone='private';
+      if(sand){
+        q.field=false;
+        return enterWater(p,q,{x:sand.x-platform.x,z:sand.z-platform.z,yaw:Math.atan2(sand.x+5+p.x,sand.z-144+p.z),speed:0},true);
+      }
       checkpoint(q);
       publish(p,q);
     }
@@ -283,6 +291,10 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
       const state=w.view(q);
       if(oceanEntry){
         state.ocean=true;
+        if(chart){
+          state.openOcean=true;
+          if(!q.boat&&!q.rest&&chart.launch(q))state.ladder=true;
+        }
         if(q.ticket){
           state.rescue=rescue.view(q,p);
           state.departed=rescue.warn(q);
@@ -291,7 +303,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
           const guest=rescue.candidate(q.boat);
           if(guest)state.guest=guest.id;
         }
-        if(q.boat)state.jump=exitSide(w,q,movingJumps)?.side??0;
+        if(q.boat)state.jump=exitSide(w,q,movingJumps,chart)?.side??0;
         if(q.rest?.kind==='swim' && available(w,q)){
           const b=q.anchor.sim.boat;
           state.boardNear=Math.hypot(b.x-platform.x-q.rest.x,b.z-platform.z-q.rest.z)<5;
@@ -332,13 +344,18 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
         return reply(p,{status:'introduction',ok:!!here && (!!p.profile.diveIntroduction||save(p.profile,{diveIntroduction:true}))});
       }
       if(m.op==='open'||m.op==='resume'){
-        open(p,m.op==='resume');
+        open(p,m.op==='resume',m.op==='open'&&m.surf===true);
         return;
       }
       const q=active.get(p);
       if(!q)return;
       if(rescue){
         if(q.rest?.ride)return;
+        if(chart&&m.op==='ladder'&&!q.boat&&!q.rest&&!q.diving&&!w.seat(q)){
+          const pos=chart.launch(q);
+          if(!pos)return reply(p,{status:'blocked'});
+          return enterWater(p,q,{x:pos.x-platform.x,z:pos.z-platform.z,yaw:Math.PI,speed:0},true);
+        }
         if(m.op==='inviteSwimmer')return rescue.invite(q,m);
         if(m.op==='pickup'){
           if(['call','cancel'].includes(m.action))rescue.command(q,p,m);
@@ -366,7 +383,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
         if(m.op==='jump'||m.op==='slip'){
           if(q.rest?.kind==='swim')return publish(p,q);
           const point=m.op==='jump'?
-            (q.boat && m.boat===q.boat.id && exitSide(w,q,movingJumps)):
+            (q.boat && m.boat===q.boat.id && exitSide(w,q,movingJumps,chart)):
             (onDeck(q) && !q.rest && pierExit(q,m.side));
           if(!point || (point.side && m.side!==point.side))return reply(p,{status:'blocked'});
           if(m.op==='slip' && [...w.boats].some(b=>Math.hypot(b.sim.boat.x-platform.x-point.x,b.sim.boat.z-platform.z-point.z)<4))
@@ -409,8 +426,10 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
       if(m.op==='exit'){
         if(q.port!=='home'||!idle(w,q))return;
         const terminal=q.field?'airfield':'beach';
+        const walk=q.walkOut;
+        q.walkOut=null;
         leave(p);
-        reply(p,{status:'exit',terminal});
+        reply(p,{status:'exit',terminal,...(walk?{walk}:{})});
         return;
       }
       if(!allowed.has(m.op))return;
@@ -427,6 +446,6 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
       rescue?.expire();
       for(const [p,q] of active)publish(p,q);
     },40);
-    return {oceanEntry,handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
+    return {oceanEntry,chart,handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
   };
 }

@@ -28,6 +28,7 @@ var arena_movement := false
 var jump_enabled := false
 var jump_buffer := 0.0
 var _ground_grace := 0.0
+var shore_motion:=Vector3.ZERO
 var trail_boundary := Callable()
 var flight_horizontal := Callable()
 var flight_step := Callable()
@@ -94,6 +95,7 @@ func _physics_process(delta: float) -> void:
 	if flight_step.is_valid():
 		vertical = flight_step.call(delta,vertical)
 	if flight_horizontal.is_valid(): horizontal = flight_horizontal.call(motion,horizontal)
+	shore_motion=horizontal
 	velocity = Vector3(horizontal.x, vertical, horizontal.z)
 	var previous := position
 	move_and_slide()

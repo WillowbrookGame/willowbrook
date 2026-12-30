@@ -16,6 +16,9 @@ var mode := 0
 var last_mouse := Input.MOUSE_MODE_VISIBLE
 var pilot: Node3D
 var returning := ""
+var walk_out: Array=[]
+var coast_check
+var surf_after:=0
 var building_coast := false
 var horizon: MeshInstance3D
 var building_field := false
@@ -72,7 +75,9 @@ func receive(packet: Dictionary) -> void:
 			if active: cancel()
 		"exit":
 			if desk or not voyage: cancel()
-			elif active: returning = packet.terminal
+			elif active:
+				returning = packet.terminal
+				walk_out=packet.get("walk",[])
 		"active":
 			snapshot = packet.state
 			if not active: _mount()
@@ -289,6 +294,8 @@ func _process(_dt: float) -> void:
 		open(true)
 		return
 	if not active:
+		if net.open_ocean and town._at_island_pier() and not town._world_input_blocked():
+			_enter_surf()
 		var crossing = town.ferry_link
 		if crossing and crossing.coast and crossing.stage>14:
 			if not is_instance_valid(horizon):
@@ -324,7 +331,7 @@ func _process(_dt: float) -> void:
 	# Time-slice the opposite terminal while heading home. No cross-map
 	# shortcut is exposed to the player. Cancelled trips retain the origin.
 	if s.port!="home":
-		if s.aboard and not town._at_island_pier(): building_coast = true
+		if (s.aboard or (voyage._swimming() and (voyage.stops.reef.root.position+voyage.swimmer).z<225)) and not town._at_island_pier(): building_coast = true
 		if voyage._flying() and not town._at_field(): building_field = true
 	if returning=="beach" and not town._at_island_pier(): building_coast = true
 	if returning=="airfield" and not town._at_field(): building_field = true
@@ -339,12 +346,27 @@ func _process(_dt: float) -> void:
 		if ferry.stage<=ferry.LAST_STAGE and not ferry._failed: ferry._prepare(true)
 	if building_field and not air._ready_to_walk and not air.failed:
 		air._advance()
-	if ferry.coast and ferry.stage>ferry.LAST_STAGE and s.aboard:
+	if ferry.coast and ferry.stage>ferry.LAST_STAGE and (s.aboard or voyage._swimming()):
 		voyage.stream_beach(ferry)
 	if returning=="": return
 	if returning=="airfield" and not air._ready_to_walk and not air.failed: return
 	if returning=="beach" and not ferry.on_island and ferry.stage<=ferry.LAST_STAGE and not ferry._failed: return
 	_land(returning)
+
+func _enter_surf() -> void:
+	if waiting or Time.get_ticks_msec()<surf_after: return
+	if not coast_check:
+		coast_check=load("res://ocean_field.gd").new()
+		coast_check.setup({})
+	var motion:Vector3=town.player.shore_motion
+	if motion.length_squared()<.09: return
+	var pos:Vector3=town.player.global_position
+	var dir:=motion.normalized()
+	if coast_check.water(pos+dir*2.15)!=3 or coast_check.water(pos-dir*1.4)!=0: return
+	if not town.ferry_link.on_island or town.changing: return
+	net._send_pose()
+	surf_after=Time.get_ticks_msec()+750
+	if net._send_packet({"type":"islandTravel","op":"open","surf":true}): waiting=Time.get_ticks_msec()+6000
 
 func _land(terminal: String) -> void:
 	var air = town.air_link
@@ -380,7 +402,12 @@ func _land(terminal: String) -> void:
 			net.cross_ferry(town,ferry)
 			ferry.coast.enter()
 			ferry.dest = null
-		town.player.global_position = ferry.to_global(PIER+Vector3(-1,.15,0))
+		var at:=PIER+Vector3(-1,.15,0)
+		if walk_out.size()==2:
+			at=Vector3(walk_out[0],.48,walk_out[1])
+			walk_out=[]
+			surf_after=Time.get_ticks_msec()+1200
+		town.player.global_position = ferry.to_global(at)
 	if town.backpack: town.backpack.launcher.hide()
 	town.player.velocity = Vector3.ZERO
 	town.player.reset_physics_interpolation()

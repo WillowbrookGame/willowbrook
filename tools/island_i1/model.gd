@@ -173,7 +173,8 @@ void fragment(){
 	vec2 local=vec2(dot(q-origin,axis),dot(q-origin,vec2(-axis.y,axis.x)));
 	float coast=smoothstep(-53.,-39.,local.x)*(1.-smoothstep(14.,26.,local.x));
 	coast*=smoothstep(-8.,6.,local.y)*(1.-smoothstep(47.,60.,local.y));
-	float live=opening*coast*(1.-smoothstep(10.,20.,distance(q,center)))*smoothstep(.27,.61,overhead);
+	if(opening>1.5) coast=1.;
+	float live=min(opening,1.)*coast*(1.-smoothstep(10.,20.,distance(q,center)))*smoothstep(.27,.61,overhead);
 	ALPHA=1.-live*(.73-.22*ripple);
 	clarity*=1.-live;
 	#endif
