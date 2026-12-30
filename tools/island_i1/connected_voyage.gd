@@ -12,6 +12,9 @@ var locker_wait := LANDING_FRAMES
 var deck_mode := ""
 var gear_up
 var dive_prep
+var ocean_crossing := false
+# Immutable assets only, released when leaving the platform.
+var _swim_files := {}
 var _deck_files
 var _prefetched:=false
 var entry_requested := false
@@ -56,6 +59,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		var traffic=JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic')",true)
 		traffic_enabled = traffic!="0"
+		ocean_crossing = JavaScriptBridge.eval("new URLSearchParams(location.search).get('ocean-crossing')==='1'",true)
 		animated_swimmer = traffic!="flat"
 		if JavaScriptBridge.eval("new URLSearchParams(location.search).get('clear-water')==='1'",true):
 			shallows = preload("res://connected_shallows.gd").new()
@@ -166,6 +170,7 @@ func prepare_dive(animate := true) -> void:
 	_prefetched=true
 	dive_prep=_deck_files if _deck_files and not _deck_files.failed else load("res://game/scuba/reef_preparation.gd").new()
 	_deck_files=null
+	dive_prep.reuse_template=ocean_crossing
 	dive_prep.prefetch_only=false
 	if animate:
 		deck_mode = "gear"
@@ -228,11 +233,17 @@ func mount_reef(view: SubViewport) -> SubViewportContainer:
 	screen.size_flags_horizontal=Control.SIZE_FILL
 	screen.size_flags_vertical=Control.SIZE_FILL
 	screen.hide()
+	# Prepare controls for the same physical rectangle as the deck, even
+	# while drawing small shader previews. Avoid binding at 2 x 2.
+	view.size_2d_override=get_viewport().size
 	get_viewport().get_parent().get_parent().add_child(screen)
 	screen.add_child(view)
 	return screen
 
 func align_reef(reef) -> void:
+	if ocean_crossing:
+		reef.art.shelf=load("res://game/scuba/ocean_shelf.gd").new()
+		reef.art.shelf.mount(reef.art,_swim_files)
 	# The chart pins the platform rim to the old launch origin. The old
 	# boat's ladder was offset from it. Use the real deck meshes in both views.
 	var launch: Node3D=reef.get_node("ReefArt/ReefLayout/Activities/ReturnBoat")
@@ -281,6 +292,7 @@ func water_reply(status: String) -> void:
 		get_viewport().render_target_update_mode=SubViewport.UPDATE_DISABLED
 		get_viewport().get_parent().hide()
 		process_mode=PROCESS_MODE_DISABLED
+		dive_prep.screen.size=get_viewport().size
 		dive_prep.screen.stretch=true
 		dive_prep.screen.show()
 		dive_prep.view.size_2d_override=Vector2i.ZERO
@@ -408,8 +420,15 @@ func _cross_step(dt: float) -> void:
 		if Time.get_ticks_msec()>=waiting_water: _water_request("descend")
 	else: deck_mode=""
 
+func get_dive_template() -> PackedScene:
+	return _swim_files.get("scene")
+
+func keep_dive_template(scene: PackedScene) -> void:
+	_swim_files.scene=scene
+
 func drop_locker() -> void:
 	cancel_dive()
+	_swim_files.clear()
 	if _deck_files: _deck_files.close()
 	_deck_files=null
 	_prefetched=false

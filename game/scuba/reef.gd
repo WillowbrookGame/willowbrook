@@ -251,8 +251,9 @@ func _activate() -> void:
 	storm.bind(_presence)
 	if is_instance_valid(_presence) and _presence.has_method("bind_zone"):
 		_presence.bind_zone("reef",self,diver,hud)
-		_layout()
-	get_viewport().size_changed.connect(_layout)
+		if not platform: _layout()
+		else: _fit_entry()
+	get_viewport().size_changed.connect(_fit_entry)
 	get_window().focus_exited.connect(_on_focus_lost)
 	get_window().focus_entered.connect(func(): _pad_blurred = false)
 	Input.joy_connection_changed.connect(_controller_changed)
@@ -476,12 +477,24 @@ func _label_style(label: Label, font_size: int, s: float) -> void:
 	label.reset_size()
 
 
+# The hidden deck viewport prepares at the final logical size. Suppress
+# only duplicate resize notifications. Activity and input updates always run.
+var _laid_out := Vector2.ZERO
+var _window_size := Vector2i.ZERO
+
+func _fit_entry() -> void:
+	var size := get_viewport().get_visible_rect().size
+	if size.x<=2 or size.y<=2: return
+	if size!=_laid_out or get_window().size!=_window_size: _layout()
+
 func _layout(force_touch := false) -> void:
 	var screen_size := get_viewport().get_visible_rect().size
 	var touch_ui := force_touch or FIT.touch_available()
 	var wanted := FIT.touch_scale(get_viewport()) if touch_ui else FIT.physical_scale(get_viewport())
 	var s := minf(wanted, minf(screen_size.x/335.0,screen_size.y/318.0))
 	if s <= 0.0: return
+	_laid_out=screen_size
+	_window_size=get_window().size
 	# Retina tablets can draw several times as many pixels as their CSS size.
 	# Keep text at native resolution and scale only the underwater 3D pass.
 	if OS.has_feature("web") and touch_ui:
@@ -1190,7 +1203,7 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	var accel := 18.0 if target.length_squared()>.03 else 26.0
 	diver.velocity=diver.velocity.move_toward(target,(49.0 if nursery.riding or valley.riding or canyon.ride.riding or canyon.patrol.push.length_squared()>.05 else accel)*dt)
 	diver.move_and_slide()
-	var at:=BOUNDS.limit(before,diver.position)
+	var at: Vector3=art.shelf.limit(before,diver.position) if art.shelf else BOUNDS.limit(before,diver.position)
 	var floor_y:float=art.floor_at(at)
 	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=floor_y+.9 and diver.velocity.y<0.0):
 		diver.velocity.y=0.0

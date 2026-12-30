@@ -10,6 +10,8 @@ const EXTRA := [
 	"diver.gd", "dive_style.gd", "dive_button.gd", "dive_wash.gd",
 	"../fishing_game.gd", "../photo_book_ui.gd", "../beach_audio/gentle_waves_stereo.wav", "audio/scuba-bubbles.mp3",
 ]
+# Optional deck-scoped cache. Packed resources have no live scene state.
+var reuse_template := false
 var prefetch_only := true
 var _pending: Array[String] = []
 var _keep: Array[Resource] = []
@@ -74,6 +76,7 @@ func advance(host: Node, character: String) -> void:
 		_keep.append(part)
 		return
 	if prefetch_only: return
+	if not _scene and reuse_template: _scene=host.get_dive_template()
 	if not _scene:
 		task="reef.tscn"
 		_scene=load(FILES.SCENE) as PackedScene
@@ -163,6 +166,7 @@ func advance(host: Node, character: String) -> void:
 		return
 	else:
 		task="ready"
+		if reuse_template: host.keep_dive_template(_scene)
 		reef.hud.show()
 		_keep.clear()
 		ready=true

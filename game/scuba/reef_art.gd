@@ -15,6 +15,9 @@ var _sand:=ShaderMaterial.new()
 var polyps: ShaderMaterial
 var _sea := ShaderMaterial.new()
 var _waterline := MeshInstance3D.new()
+# Assigned only by the connected crossing preview.
+var shelf: RefCounted
+var _offshore := 0.0
 var standalone_horizon := true
 var _coast: Node3D
 var _east_coast: Node3D
@@ -143,6 +146,12 @@ func _exit_tree() -> void:
 func update_waterline(swimmer: Vector3, eye: Vector3) -> void:
 	# Recenter in whole grid steps so the waves remain anchored in world space.
 	_waterline.position = Vector3(snappedf(eye.x,2),0,snappedf(eye.z,2))
+	if shelf:
+		var blend := smoothstep(54.,90.,-swimmer.x)*smoothstep(8.,28.,swimmer.z)
+		if absf(blend-_offshore)>.015:
+			_offshore=blend
+			_last_depth=INF
+			update_depth_mood(swimmer.y)
 	var boat := _afloat.get_parent_node_3d()
 	_sea.set_shader_parameter("launch",Vector2(boat.global_position.x,boat.global_position.z))
 	_sea.set_shader_parameter("starboard",Vector2(boat.global_basis.x.x,boat.global_basis.x.z))
@@ -190,6 +199,9 @@ func _base_mood(diver_y: float) -> void:
 	_env.fog_light_color=day_fog.lerp(night_fog,moonlight)
 	_env.fog_density=lerpf(.004,.006,moonlight) if _above else lerpf(.032,.039,moonlight)
 	_sky.set_shader_parameter("horizon",_env.background_color)
+	if shelf and not _above:
+		_env.fog_density+=_offshore*(.004+.009*depth_t)
+		_env.fog_light_color=_env.fog_light_color.lerp(Color("176591").lerp(Color("102658"),moonlight),.34*_offshore)
 	var surface:=Color("#8dfff4").lerp(Color("#097eb4"),depth_t)
 	_sky.set_shader_parameter("surface",surface.lerp(Color("#0b678a").lerp(Color("#17305b"),depth_t),moonlight))
 	_env.ambient_light_energy=lerpf(.58,.44,moonlight) if _above else lerpf(lerpf(.78,.54,depth_t),lerpf(.48,.30,depth_t),moonlight)
@@ -197,6 +209,7 @@ func _base_mood(diver_y: float) -> void:
 
 func floor_at(at: Vector3) -> float:
 	# The camera may swing outside the diver's bounds at the far wall.
+	if shelf and at.x<shelf.JOIN and at.z>=shelf.NORTH: return shelf.floor_y(at)
 	if at.x>0 and at.z<=-108: return DEEP.bed(at)
 	return -6.4 - clampf(8.0-at.z,0.0,22.0)*.5 - clampf(-30.0-at.z,0.0,30.0)*.42
 
@@ -204,6 +217,7 @@ func landmark(at: Vector3) -> String:
 	if preload("res://game/scuba/reef_events.gd").inside(at): return "Lantern Sound"
 	if DEEP.inside(at): return "The Deep"
 	if at.z< -177 and at.x<=0: return "Manta Nursery"
+	if shelf and at.x< -58 and at.z>=shelf.MIN_Z: return "Open Shelf"
 	if at.x< -58 or at.z< -154 or (at.x< -47 and at.z< -81): return "Sunken City"
 	if at.x<=0 and at.z< -78: return "Crystal Caverns"
 	if at.x>=58 and at.z< -52: return "Shark Canyon"

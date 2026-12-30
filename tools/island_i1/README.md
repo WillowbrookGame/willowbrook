@@ -10,6 +10,78 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## O3 · Open Shelf crossing
+
+Use `?island-travel=1&ocean-crossing=1` on a staged connected preview.
+Remove the second flag for the original platform-only Reef boundary.
+The optional clear-water experiment is independent. No charter jumps,
+ordinary ocean swimming, new rewards or server changes in this phase.
+
+From the platform ladder swim via O1 station A to B. Stay shallow over
+the Coral Kingdom ridge (about 1.1 m deep on the direct line) or pass
+between the towers near Reef Z 32.75 at 3 m depth. The rock is solid.
+The open strip runs along Reef X −58 down to −144 and Z 28 to 72.
+It is a trial area with outer limits. The original movement and sand
+edges at −58 and −64 are now passable. The city objective stays in
+the actual city arm.
+
+The shelf uses a single 1,440-triangle safety mesh. Both camera and
+swimmer use the same piecewise planar heights with the original sand
+clearance. This finite strip remains resident throughout the dive.
+Twenty 24 m detail sectors use the existing Reef streamer, with rock
+and grass at 42 m, release at 58 m. A local Blue Tang shoal follows at
+28 m and releases at 42 m. No second floor or world handoff. Nearby
+sand stays clear and the depth haze increases offshore. Retain only the
+shelf mesh and packed Reef template between dives on the same deck.
+Climbing frees the actual world. Leaving the platform clears the cache.
+The hidden viewport lays out the HUD at the deck size. Subsequent
+resizes, controller changes and activity updates still trigger layout.
+
+### Focused check · 29 December 2026
+
+One physical TB361FU pass, Chrome 159, one tab, local disposable account,
+sunset, instrumented Web export. Automated touch and controller inputs,
+five captures, then one step-in repeat. The desktop preflight also passed.
+Use the Godot headless script `res://game/scuba/test_ocean_shelf.gd` at
+`--fixed-fps 60` for a 3 m swim with detail withheld, failed tile and
+recovery, floor triangle checks, portrait layout and resource release.
+
+The Lenovo swimmer crossed the old movement limit and sand edge both ways, reached approximately 16 m twice, surfaced twice and returned to the ladder. The route averaged 40.4 FPS with a 37.6 ms p95. The worst frame near the old edge was 44.3 ms. The repeat dive took 4.59 s from selection to controls.
+
+| Lenovo interval | Frames | FPS | p95 | Worst | ≥100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Swim including turns and captures | 2462 | 40.4 | 37.6 ms | 131.0 ms | 3 |
+| Both directions from X −55 to −68 | 262 | 41.26 | 32.7 ms | 44.3 ms | 0 |
+| Beyond original sand | 1469 | 44.74 | 29.4 ms | 116.5 ms | 1 |
+
+At most 16 of 20 detail sectors were loaded together, with
+2 remaining near A on return. The whole stream registered
+52 releases. Godot video memory peaked at 246.43 MiB
+on the swim. The two post-climb readings were 217.8 and
+217.8 MiB. This short check cannot establish long-run stability.
+
+| Timing in ms | S5 diagnosis 1e0f9a7 | O3 |
+| --- | ---: | ---: |
+| First gear choice to ready | 5842 | 6186 |
+| Ladder choice to controls after preparation | 1581 | 1454 |
+| Repeat choice to ready | 3244 | 3184 |
+| Repeat choice to controls | 4925 | 4595 |
+| Activation frame, first / repeat | 333.1 / 353.9 | 136.5 / 105.0 |
+
+Both entries prepared the HUD at 1152 × 648. No extra layout appeared at
+activation. The controller hint change still triggered a layout after
+admission. Two route gaps (104 and 131 ms) came on the first move toward
+A, the latter overlapping that layout. The 116.5 ms gap offshore at Reef
+(−82.19, −8.81, 64.48) had no change in residency counts. Cause unknown.
+First preparation was 344 ms longer than the archived sample. Repeat
+preparation still constructs fresh gameplay nodes. Keep both under review.
+
+Use the older S5 trace for context only. Different route and peer setup.
+The comparison includes animation and preparation on repeat. The new
+test does not recreate S5's full multiplayer or jump sequence. Leave the
+charter and shore rules for O3A and later. Check the waterline over
+the shallow crest and review recorded frame gaps before expanding.
+
 ## O2 · Clear water over the Reef
 
 Add `&clear-water=1` to the connected island preview to try the clear
