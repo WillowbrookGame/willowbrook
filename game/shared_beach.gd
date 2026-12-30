@@ -6,6 +6,13 @@ const Water = preload("res://connected_shallows.gd")
 const Coast = preload("res://connected_coast.gd")
 const SEA := -.16
 const SPEED := 5.6
+# Metres south of the island origin. Keep the fishing pier live out to its tip.
+const BEACH_FAR := 38.
+const BEACH_NEAR := 30.
+const BEACH_MESH := "res://game/ferry_art/SwimBeach.res"
+var distant_beach: MeshInstance3D
+var beach_details: Array[Node3D] = []
+var hidden_details: Array[Node3D] = []
 var link
 var town
 var net
@@ -163,6 +170,7 @@ func _prepare() -> void:
 			Coast.sea_sand(dry_mesh)
 			fog = town.shared_world.sky.environment.duplicate()
 		3:
+			_prepare_beach_view()
 			panel = CanvasLayer.new()
 			panel.layer = 5
 			add_child(panel)
@@ -189,6 +197,51 @@ func _prepare() -> void:
 					return
 				if clip: town.arena_animation.play(clip)
 	stage += 1
+
+
+func _prepare_beach_view() -> void:
+	var ferry = town.ferry_link
+	if not ResourceLoader.exists(BEACH_MESH): return
+	var mesh := load(BEACH_MESH) as ArrayMesh
+	if not mesh or mesh.get_surface_count()!=1: return
+	# Keep the live sand, cove, fishing pier, hulls and collision. The
+	# seabirds and small signs are omitted from the distant view.
+	for path in ["FerryPier","Shoreline","IslandPromenade"]:
+		var group: Node3D = ferry.strip.get_node_or_null(path)
+		if not group: return
+		beach_details.append(group)
+	for path in ["IslandCharter","IslandServices","IslandHorizon/BeachSeabirds"]:
+		var group: Node3D = ferry.coast.get_node_or_null(path)
+		if not group: return
+		beach_details.append(group)
+	# The dock's small wayfinding pieces sit behind the island. The boat stays live.
+	for child in ferry.island.get_children():
+		if child is Node3D and child!=ferry.island._boat:
+			beach_details.append(child)
+	distant_beach = MeshInstance3D.new()
+	distant_beach.name = "BeachFromSea"
+	distant_beach.hide()
+	distant_beach.mesh = mesh
+	distant_beach.material_override = ferry.distant.mesh.surface_get_material(0)
+	distant_beach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ferry.strip.add_child(distant_beach)
+
+
+func _beach_view(south: float) -> void:
+	if not is_instance_valid(distant_beach): return
+	if distant_beach.visible:
+		if south > BEACH_NEAR: return
+		distant_beach.hide()
+		for group in hidden_details:
+			if is_instance_valid(group): group.show()
+		hidden_details.clear()
+	elif south >= BEACH_FAR:
+		for group in beach_details:
+			if is_instance_valid(group) and group.visible:
+				group.hide()
+				hidden_details.append(group)
+		distant_beach.show()
+
 
 # The Web loader is synchronous. Read the script, sand and rest of the layout
 # on different frames of the equipped swim. Keep the sand referenced until
@@ -221,6 +274,7 @@ func tick(_dt: float) -> void:
 		if net._web: net._web.close()
 		return
 	var p := body.global_position
+	if busy(): _beach_view(-town.ferry_link.to_local(p).z)
 	field.follow(field.frame.affine_inverse()*p)
 	if reef_trial and equipped and busy():
 		_stream_platform()
@@ -261,6 +315,7 @@ func tick(_dt: float) -> void:
 
 func release() -> void:
 	if busy(): cancel()
+	if is_instance_valid(distant_beach): distant_beach.queue_free()
 	if is_instance_valid(bay): bay.show()
 	if is_instance_valid(filler): filler.show()
 	for item in [region,ring,pane]:
@@ -673,6 +728,7 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
+	_beach_view(0.)
 	mission={}
 	hunt=null
 	if platform:
@@ -705,6 +761,7 @@ func _restore() -> void:
 	timeout = 0
 
 func cancel() -> void:
+	_beach_view(0.)
 	if body.shore_step.is_valid():
 		body.global_position = start
 		_restore()
