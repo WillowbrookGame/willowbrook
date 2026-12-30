@@ -70,10 +70,12 @@ func _bind_profile() -> void:
 	if OS.has_feature("web"):
 		_browser_scope = _account_scope()
 	model = BAG.new(BAG.for_world(get_tree(),host.profile))
-	launcher.visible = _available() and not (host.has_method("_in_forest") and host._in_forest())
+	# A reconnect can refresh the profile while the ferry's beach HUD owns this space.
+	var on_island: bool = host.has_method("_at_island_pier") and host._at_island_pier()
+	launcher.visible = _available() and not on_island and not (host.has_method("_in_forest") and host._in_forest())
 	if not launcher.visible:
 		close()
-	else:
+	if model.profile != null:
 		model.profile.changed.connect(_refresh)
 	_refresh()
 

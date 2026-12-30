@@ -47,6 +47,14 @@ func run() -> void:
 	var town := current_scene
 	var backpack = town.backpack
 	check(town.profile.get_stars() == 27 and backpack.model.snapshot().items.is_empty(),"Existing profile preserves wallet and opens with empty backpack")
+	# Simulate the account refresh on either side of the ferry crossing.
+	var ferry = town.ferry_link
+	town.ferry_link = {"on_island": true}
+	backpack._bind_profile()
+	check(not backpack.launcher.visible,"Reconnecting at the beach leaves room for Fish Book")
+	town.ferry_link = ferry
+	backpack._bind_profile()
+	check(backpack.launcher.visible,"Backpack is available again in Town")
 	var tap_zone: Vector2 = backpack.launcher.get_global_rect().get_center()
 	for down: bool in [true,false]:
 		var event := InputEventScreenTouch.new()

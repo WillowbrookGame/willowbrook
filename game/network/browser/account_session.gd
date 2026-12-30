@@ -31,6 +31,7 @@ signal furniture_snapshot_changed
 signal furniture_result(ok: bool, message: String)
 signal flight_gear_result(ok: bool, message: String)
 signal flight_gear_changed
+signal star_balance_changed(balance: int)
 var _flight_gear: Array = []
 const FLIGHT_PROGRESS := preload("res://game/skyhill/license_progress.gd")
 const FLIGHT_COURSES := {"skyhill":3,"jetpack":6}
@@ -1652,9 +1653,12 @@ func _update_progress(data: Dictionary) -> void:
 		_garden_until = float(Time.get_ticks_msec()) + remaining_ms
 
 func _set_star_balance(value: int) -> void:
+	var previous := _stars
 	_stars = maxi(0,value)
 	if is_instance_valid(_star_badge):
 		_star_badge.text = "Stars: %s" % _stars if _save_notice.is_empty() else _save_notice
+	if previous != _stars:
+		star_balance_changed.emit(_stars)
 
 func garden_approach() -> bool:
 	if not admitted or zone != "town" or not is_instance_valid(_player) or not _player.is_inside_tree():

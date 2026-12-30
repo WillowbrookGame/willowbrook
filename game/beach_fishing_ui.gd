@@ -163,6 +163,13 @@ func use_fishing_account(account: Node) -> void:
 	_account = account
 	game.population.clear()
 	_account.fishing_reply.connect(_on_fishing_reply)
+	# Shared Reef rewards arrive even when swimming pauses the fishing tick.
+	if _account.has_signal("star_balance_changed"):
+		_account.star_balance_changed.connect(_on_star_balance_changed)
+
+func _on_star_balance_changed(balance: int) -> void:
+	game.stars = balance
+	_update_stats()
 
 func _ask_fishing(operation: String, fields: Dictionary = {}) -> bool:
 	if not _fishing_pending.is_empty():
