@@ -54,6 +54,9 @@ func analog_motion() -> Vector2:
 func _hide_seek_digital_held() -> bool:
 	return Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D) or Input.is_action_pressed("ui_left") or Input.is_action_pressed("ui_right") or Input.is_action_pressed("ui_up") or Input.is_action_pressed("ui_down")
 
+# A confirmed near-shore swim keeps this same body and its input sources.
+var shore_step: Callable
+
 func finish_beach_step(goal:Vector3) -> void:
 	_sand_goal=goal
 	_sand_time=.65
@@ -83,6 +86,11 @@ func _physics_process(delta: float) -> void:
 	motion = motion.limit_length()
 	var horizontal := Vector3(motion.x, 0, motion.y).rotated(Vector3.UP, rotation.y) * (ARENA_WALK_SPEED if arena_movement else WORLD_WALK_SPEED*world_walk_scale)
 	active = motion.length_squared() > 0.0
+	if shore_step.is_valid():
+		jump_buffer = 0.
+		_ground_grace = 0.
+		shore_step.call(delta, motion)
+		return
 	if _sand_time>0.:
 		_sand_time-=delta
 		var step:=(_sand_goal-global_position)*Vector3(1,0,1)

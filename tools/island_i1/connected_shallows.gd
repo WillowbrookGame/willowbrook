@@ -27,10 +27,11 @@ static func enabled() -> bool:
 
 # Opaque beyond the local pane. Both passes sample the same chart and
 # waves in Reef metres. Keep the far surface flat and skip distant glints.
-static func surface(pose:Array, clear_patch:=false, bay:=false) -> ShaderMaterial:
+static func surface(pose:Array, clear_patch:=false, bay:=false, two_sided:=false) -> ShaderMaterial:
 	var mat:=ShaderMaterial.new()
 	var flags:=""
 	if clear_patch: flags+="#define PANE\n"
+	if two_sided: flags+="#define BOTH_SIDES\n"
 	if bay: flags+="#define BAY\n"
 	var charted:=not bay and ResourceLoader.exists("res://voyage_shallows.res")
 	var fish:=charted and ResourceLoader.exists("res://voyage_fish.res")
@@ -39,7 +40,11 @@ static func surface(pose:Array, clear_patch:=false, bay:=false) -> ShaderMateria
 	mat.shader=Shader.new()
 	mat.shader.code=flags+"""
 shader_type spatial;
+#ifdef BOTH_SIDES
+render_mode world_vertex_coords, unshaded, fog_disabled, cull_disabled;
+#else
 render_mode world_vertex_coords, unshaded, fog_disabled;
+#endif
 #include "res://game/scuba/reef_swell.gdshaderinc"
 uniform vec2 origin;
 uniform vec2 axis;
@@ -80,6 +85,9 @@ void fragment(){
 #ifdef PANE
 	live=min(opening,1.)*reef_window(length(q-center),overhead);
 	ALPHA=1.-live*(.73-.22*glint);
+#ifdef BOTH_SIDES
+	if (!FRONT_FACING) ALPHA = mix(.23,.95,smoothstep(7.,20.,length(q-center)));
+#endif
 #endif
 #ifdef BED
 	float clarity=(1.-live)*(1.-smoothstep(32.,145.,dist))*smoothstep(.06,.51,overhead);

@@ -14,6 +14,31 @@ const p={profile,zone:'beach',x:-11,z:4};
 const cmd=(op,extra={})=>host.handle(p,{op,...extra});
 const g=host.chart;
 try{
+ // W2. Rejected entry cannot create a ticket. Losing transport while
+ // wading or diving restores only the dry berth and previously saved gear.
+ p.z=20;
+ cmd('open',{surf:true});
+ assert.equal(last.status,'denied');
+ assert(!host.active(p));
+ for(const equipped of [false,true]){
+   profile.platformGear=equipped;
+   Object.assign(p,{zone:'beach',x:43.38093,z:3.5});
+   cmd('open',{surf:true});
+   assert(q.rest?.kind==='swim'&&q.ticket);
+   if(equipped){
+     cmd('submerge');
+     assert.equal(last.status,'wet');
+     assert(host.diveTicket(p));
+     assert(host.accepts(p,last.entry,Date.now()));
+   }
+   host.leave(p);
+   assert.equal(profile.islandPort,'pier');
+   assert.equal(!!profile.platformGear,equipped);
+   assert(!host.active(p)&&!host.diving(p)&&!host.recovery(p)&&!dives);
+ }
+ delete profile.platformGear;
+ Object.assign(p,{zone:'beach',x:-11,z:4});
+ console.log('PASS inland rejection, wet disconnect with and without gear, dry re-entry and no unearned dive');
  cmd('open',{surf:true});
  assert(q.rest&&q.ticket&&!q.diving&&last.state.rescue.exit.walk);
  const start=q.rest;

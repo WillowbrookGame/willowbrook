@@ -32,6 +32,8 @@ func reset() -> void:
 
 func _input(event: InputEvent) -> void:
 	var host = get_parent()
+	# The shared beach keeps Town in charge of both sticks.
+	if host.shore and host.shore.busy(): return
 	if host.active and host.pickup_ui and host.pickup_ui.handle(event):
 		get_viewport().set_input_as_handled()
 		return

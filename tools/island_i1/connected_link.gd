@@ -20,6 +20,7 @@ var walk_out: Array=[]
 var beach_step:=false
 var beach_from:=Vector3.ZERO
 var beach_yaw:=0.
+var shore
 var coast_check
 var surf_after:=0
 var building_coast := false
@@ -58,12 +59,13 @@ func prompt() -> String:
 	return ""
 
 func open(resume := false) -> void:
-	if waiting or (not resume and prompt().is_empty()): return
+	if waiting or (shore and shore.busy()) or (not resume and prompt().is_empty()): return
 	net._send_pose()
 	if net._send_packet({"type":"islandTravel","op":"resume" if resume else "open"}):
 		waiting = Time.get_ticks_msec()+6000
 
 func receive(packet: Dictionary) -> void:
+	if shore and shore.receive(packet): return
 	if packet.status=="overhead":
 		if underwater and voyage:
 			voyage.dive_info=packet.get("rescue") if packet.get("rescue") else {}
@@ -313,6 +315,10 @@ func _update_bay() -> void:
 
 func _process(_dt: float) -> void:
 	if not net: return
+	if shore and shore.busy():
+		if not net.admitted: shore.cancel()
+		else: shore.tick(_dt)
+		return
 	if active and not underwater: controller.sample()
 	if waiting and Time.get_ticks_msec()>waiting: waiting = 0
 	if not net.admitted:
@@ -340,12 +346,23 @@ func _process(_dt: float) -> void:
 		open(true)
 		return
 	if not active:
+		if net.open_ocean and town.shared_world and _bay:
+			var pos: Vector3 = town.player.global_position
+			if town._at_island_pier() and pos.z > 120. and pos.x < 28.:
+				if not shore:
+					shore = load("res://game/shared_beach.gd").new()
+					add_child(shore)
+					shore.setup(self)
+				shore.tick(_dt)
+			elif shore:
+				shore.release()
+				shore = null
 		if net.open_ocean and town._at_island_pier() and not town._world_input_blocked():
 			_enter_surf()
 		var crossing = town.ferry_link
 		if crossing and crossing.coast and crossing.stage>14:
 			if not is_instance_valid(horizon):
-				horizon = load("res://connected_coast.gd").skyline(crossing.coast)
+				horizon = load("res://connected_coast.gd").skyline(crossing.coast,town.shared_world!=null)
 			# Scale about the eye so Town fog and clipping do not erase distant peaks.
 			var eye: Vector3 = town.camera.global_position
 			eye.y = -.16
@@ -412,6 +429,9 @@ func _enter_surf() -> void:
 	var dir:=motion.normalized()
 	if coast_check.water(pos+dir*2.15)!=3 or coast_check.water(pos-dir*1.4)!=0: return
 	if not town.ferry_link.on_island or town.changing: return
+	if shore and shore.covers(pos,dir):
+		if shore.ready_for_entry(): shore.request()
+		return
 	net._send_pose()
 	surf_after=Time.get_ticks_msec()+750
 	if net._send_packet({"type":"islandTravel","op":"open","surf":true}): waiting=Time.get_ticks_msec()+6000
@@ -473,6 +493,9 @@ func _land(terminal: String) -> void:
 	net._send_pose()
 
 func cancel() -> void:
+	if shore and shore.busy():
+		shore.cancel()
+		return
 	if underwater and voyage: voyage.land(true)
 	waiting = 0
 	if not active: return

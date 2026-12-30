@@ -323,6 +323,7 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return town_flight != null and town_flight.controls(event)
 
 func _world_primary_action() -> bool:
+	if player.shore_step.is_valid(): return true
 	if fishing_ui != null and not _beach_is_sliding():
 		fishing_ui.click(camera)
 		return true
@@ -584,6 +585,8 @@ func _physics_process(delta: float) -> void:
 	var look_motion := (_touches.look_motion + controller_look).limit_length()
 	if not _world_input_blocked() and not look_motion.is_zero_approx():
 		_turn_arena_view(look_motion*Vector2(TOUCH_YAW_RATE,TOUCH_PITCH_RATE),delta)
+	# The shore driver owns the lens and animation, after normal Town look.
+	if player.shore_step.is_valid(): return
 	if not guest_variant.is_empty() and not changing and Time.get_ticks_msec() > _guest_scene_deadline:
 		visit_ejected()
 		return

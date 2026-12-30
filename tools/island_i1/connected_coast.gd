@@ -5,7 +5,7 @@ const BACKDROPS := [&"North",&"South",&"East",&"West"]
 var queue: Array[Node] = []
 var finished := false
 
-static func skyline(coast: Node3D) -> MeshInstance3D:
+static func skyline(coast: Node3D, split_sea := false) -> MeshInstance3D:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://survey.json"))
 	var routes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://connected_routes.json"))
 	var chart: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://geography.json"))
@@ -21,9 +21,13 @@ static func skyline(coast: Node3D) -> MeshInstance3D:
 		paint.cone(p+Vector3.UP*h*.68,h*.32,radius*.59,radius*.12,Color("e3f4ff"),8)
 	# The Town water tile ends before the mountains. Continue the sea
 	# below the tile so the foot of the ridge meets water at every angle.
-	paint.quad(Vector3(-1900,-5.4,-1900),Vector3(1900,-5.4,-1900),
+	# Separate the old horizon filler only for a shared bay. At its
+	# miniature scale it would otherwise draw through a swimmer's torso.
+	var filler := Paint.new() if split_sea else paint
+	filler.quad(Vector3(-1900,-5.4,-1900),Vector3(1900,-5.4,-1900),
 		Vector3(1900,-5.4,1900),Vector3(-1900,-5.4,1900),Color("71b7cb"))
 	var peaks := paint.put(coast,"Snowbell")
+	if split_sea: filler.put(peaks,"HorizonWater")
 	peaks.top_level = true
 	peaks.scale = Vector3.ONE*.35
 	peaks.rotation.y = -deg_to_rad(chart.snow[2])

@@ -513,6 +513,9 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
+	if island_link and island_link.shore and island_link.shore.vertical_touch(event):
+		get_viewport().set_input_as_handled()
+		return
 	if indoor and room_id=="museum" and room.bugs.pack.input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -771,6 +774,7 @@ func _shop_controls() -> bool:
 
 
 func _interact() -> void:
+	if player.shore_step.is_valid(): return
 	if island_link and island_link.prompt()!="":
 		island_link.open()
 		return
@@ -814,6 +818,7 @@ func _zone_blocks_world() -> bool:
 	return town_skating != null and town_skating.wipeout.active()
 
 func _request_world_jump() -> void:
+	if player.shore_step.is_valid(): return
 	if _at_field():
 		air_link.field._request_world_jump()
 		return
@@ -829,6 +834,7 @@ func _request_world_jump() -> void:
 	super._request_world_jump()
 
 func _zone_jump_active() -> bool:
+	if player.shore_step.is_valid(): return false
 	if _in_forest(): return _forest()._zone_jump_active()
 	if is_instance_valid(park_benches) and park_benches.seated: return false
 	if is_instance_valid(mowing) and mowing.pushing: return false
@@ -1005,6 +1011,7 @@ func _walking_arm(arm: Vector3) -> Vector3:
 
 
 func _normal_interaction_text() -> String:
+	if player.shore_step.is_valid(): return ""
 	if island_link:
 		var terminal: String = island_link.prompt()
 		if terminal!="": return terminal

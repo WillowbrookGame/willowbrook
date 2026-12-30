@@ -1,0 +1,483 @@
+extends Node
+## Opt-in shared view for the south beach. Travel still owns the ticket,
+## the dry destination and any dive credit. No local progress is stored.
+const Swim = preload("res://game/scuba/animation/swim_animation.gd")
+const Water = preload("res://connected_shallows.gd")
+const Coast = preload("res://connected_coast.gd")
+const SEA := -.16
+const SPEED := 5.6
+var link
+var town
+var net
+var body: CharacterBody3D
+var field
+var region: Node3D
+var bay: MeshInstance3D
+var sand: MeshInstance3D
+var dry_mesh: Mesh
+var pane: MeshInstance3D
+var ring: MeshInstance3D
+var filler: MeshInstance3D
+var clear: ShaderMaterial
+var bed: ShaderMaterial
+var panel: CanvasLayer
+var up: Button
+var down: Button
+var status: Label
+var fog: Environment
+var before_fog: Environment
+var fog_blend := 0.
+var stage := 0
+var phase := ""
+var equipped := false
+var wading := false
+var start := Vector3.ZERO
+var point := Vector3.ZERO
+var fingers := {}
+var shore_goal := Vector3.ZERO
+var restore_mask := 0
+var restore_layer := 0
+var ticket := 0
+var offshore := Vector3.ZERO
+var rescue := {}
+var timeout := 0
+var next_packet := 0
+var stroke := false
+var moon := -1.
+var tween_height := 1.48
+var last_input := Vector3.ZERO
+var occluded := {}
+var boat_bounds := {}
+
+func setup(owner_link) -> void:
+	link = owner_link
+	town = link.town
+	net = link.net
+	body = town.player
+	bay = town.get_node("TownLayout/TownScenery/Waterfront/TownBayWater")
+	sand = town.ferry_link.strip.get_node("IslandSand/Sand")
+	dry_mesh = sand.mesh
+	if not link.coast_check:
+		link.coast_check = load("res://ocean_field.gd").new()
+		link.coast_check.setup({})
+	field = load("res://ocean_field.gd").new()
+	field.setup({"ocean_grid":link.coast_check.cfg})
+	var at: Array = field.cfg.ladders.reef
+	offshore = Vector3(at[0],0,at[1]-29.)
+	region = town.shared_world.mount_region(&"BeachWater",field.frame)
+	region.hide()
+	bed = ShaderMaterial.new()
+	bed.shader = Shader.new()
+	bed.shader.code = """
+shader_type spatial;
+render_mode unshaded;
+uniform float night = 0.;
+varying vec3 local;
+void vertex(){ local = VERTEX; }
+void fragment(){
+	float depth = smoothstep(.4,12.,-local.y);
+	float bars = sin(local.x*1.74+sin(local.z*1.5+TIME*.5));
+	float light = .95+.047*bars+.05*sin(local.z*3.1+local.x);
+	vec3 sand = mix(COLOR.rgb*light,vec3(.035,.39,.51),.09+.79*depth);
+	sand *= mix(vec3(1.),vec3(.18,.36,.66),night);
+	ALBEDO = OUTPUT_IS_SRGB ? pow(sand,vec3(.4545)) : sand;
+}"""
+	field.start(region,bed,true)
+
+func _surface(clear_patch: bool) -> MeshInstance3D:
+	var item := MeshInstance3D.new()
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if clear_patch:
+		var plane := PlaneMesh.new()
+		plane.size = Vector2.ONE*Water.HALF*2.
+		plane.subdivide_width = 20
+		plane.subdivide_depth = 20
+		item.mesh = plane
+		clear = Water.surface(field.cfg.reef,true,true,true)
+		clear.set_shader_parameter("opening",1.)
+		item.material_override = clear
+	else:
+		item.mesh = Water.new()._ring()
+		item.material_override = link._bay
+	town.shared_world.add_child(item)
+	item.hide()
+	return item
+
+func _button(text: String, offset: float) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size",23)
+	panel.add_child(b)
+	b.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	b.offset_left = -147.
+	b.offset_right = -23.
+	b.offset_top = offset
+	b.offset_bottom = offset+60.
+	return b
+
+func vertical_touch(event: InputEvent) -> bool:
+	if not equipped or not body.shore_step.is_valid() or not event is InputEventScreenTouch: return false
+	if fingers.has(event.index):
+		if not event.pressed or event.canceled: fingers.erase(event.index)
+		return true
+	if event.pressed:
+		for button in [up,down]:
+			if button.is_visible_in_tree() and button.get_global_rect().has_point(event.position):
+				fingers[event.index] = 1 if button==up else -1
+				return true
+	return false
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT: fingers.clear()
+
+func _prepare() -> void:
+	match stage:
+		0: ring = _surface(false)
+		1: pane = _surface(true)
+		2:
+			Coast.sea_sand(dry_mesh)
+			fog = town.shared_world.sky.environment.duplicate()
+		3:
+			panel = CanvasLayer.new()
+			panel.layer = 5
+			add_child(panel)
+			panel.hide()
+			up = _button("Up", -77.)
+			down = _button("Down", -9.)
+			status = Label.new()
+			panel.add_child(status)
+			status.set_anchors_preset(Control.PRESET_CENTER_TOP)
+			status.offset_left = -160
+			status.offset_top = 60
+			status.add_theme_font_size_override("font_size",22)
+			status.add_theme_color_override("font_outline_color",Color.BLACK)
+			status.add_theme_constant_override("outline_size",5)
+		4:
+			if not town.arena_animation.has_animation(Swim.STROKE):
+				var clip: StringName = town.arena_animation.current_animation
+				if not Swim.bind(town.arena_avatar):
+					stage = -1
+					return
+				if clip: town.arena_animation.play(clip)
+	stage += 1
+
+func tick(_dt: float) -> void:
+	if stage < 0: return
+	if stage < 5: _prepare()
+	if timeout and Time.get_ticks_msec() > timeout:
+		# Only the host knows whether an in-flight change committed.
+		# Resume from its last safe checkpoint on a lost acknowledgment.
+		timeout = 0
+		if net._web: net._web.close()
+		return
+	var p := body.global_position
+	field.follow(field.frame.affine_inverse()*p)
+	if stage < 0 or (not ready_for_entry() and not region.visible): return
+	if not region.visible:
+		bay.hide()
+		region.show()
+		ring.show()
+		pane.show()
+	if is_instance_valid(link.horizon):
+		if not is_instance_valid(filler):
+			filler = link.horizon.get_node_or_null("HorizonWater")
+			if filler: filler.hide()
+		# Keep the distant island anchored while the beach owns the input.
+		if busy():
+			var eye: Vector3 = town.camera.global_position
+			eye.y = SEA
+			link.horizon.global_position = eye.lerp(link.horizon.get_meta("origin"),link.horizon.scale.x)
+	var center := Vector3(p.x,SEA,p.z)
+	ring.global_position = center
+	pane.global_position = center
+	clear.set_shader_parameter("center",Vector2(p.x,p.z))
+	if moon != link._bay_moon:
+		moon = link._bay_moon
+		clear.set_shader_parameter("night",maxf(moon,0.))
+		bed.set_shader_parameter("night",maxf(0.,moon))
+	if busy() and net.world_light.active:
+		link._update_bay()
+
+func release() -> void:
+	if busy(): cancel()
+	if is_instance_valid(bay): bay.show()
+	if is_instance_valid(filler): filler.show()
+	for item in [region,ring,pane]:
+		if is_instance_valid(item): item.queue_free()
+	queue_free()
+
+func ready_for_entry() -> bool:
+	return stage == 5 and (region.visible or field.queue.is_empty())
+
+func covers(p: Vector3, dir: Vector3) -> bool:
+	return stage >= 0 and p.x > -51. and p.x < 11. and p.z > 137. and dir.z > .5
+
+func busy() -> bool:
+	return phase != ""
+
+func _send(op: String, data := {}) -> bool:
+	data.type = "islandTravel"
+	data.op = op
+	return net._send_packet(data)
+
+func _wait(next: String) -> void:
+	phase = next
+	timeout = Time.get_ticks_msec()+6000
+
+func request() -> void:
+	if busy() or not net.admitted: return
+	start = body.global_position
+	net._send_pose()
+	if _send("open",{"surf":true}):
+		_wait("request")
+		link.surf_after = Time.get_ticks_msec()+750
+
+func _take_body() -> void:
+	link.active = true
+	restore_mask = body.collision_mask
+	restore_layer = body.collision_layer
+	body.collision_mask = 0
+	body.collision_layer = 0
+	body.shore_step = advance
+	body.velocity = Vector3.ZERO
+	before_fog = town.camera.environment
+	sand.mesh = Coast.sea_sand(dry_mesh)
+	tween_height = 1.48
+	wading = true
+	panel.show()
+	up.visible = equipped
+	down.visible = equipped
+	if is_instance_valid(town.outdoor_pets): town.outdoor_pets.hide()
+	timeout = 0
+	next_packet = 0
+	phase = "enter"
+
+func receive(m: Dictionary) -> bool:
+	if not busy(): return false
+	match m.status:
+		"denied":
+			cancel()
+		"active":
+			var s: Dictionary = m.state
+			if s.port == "home" and phase == "land":
+				if _send("exit"): _wait("exit")
+				return true
+			if phase == "exit" or phase == "walk": return true
+			rescue = s.get("rescue",{})
+			for row in s.riders:
+				if row.id != s.player or not row.has("rest") or row.rest.kind != "swim": continue
+				var actual := offshore + Vector3(row.rest.x,SEA,row.rest.z)
+				if phase == "request":
+					point = actual
+					equipped = row.has("suit") and not str(row.suit).is_empty()
+					ticket = int(rescue.get("ticket",0))
+					if equipped:
+						if _send("submerge"): _wait("suit")
+					else: _take_body()
+				elif phase == "swim" and point.distance_to(actual)>1.6:
+					point = actual
+				break
+		"wet":
+			if phase == "suit":
+				point = field.frame * Vector3(m.entry.x,0.,m.entry.z)
+				_take_body()
+				_send("watchCharter",{"enabled":true})
+				_pose()
+		"overhead":
+			if phase in ["enter","swim","land"]:
+				rescue = m.get("rescue",{}) if m.get("rescue") else {}
+		"dry":
+			if phase == "land" and _send("exit"): _wait("exit")
+		"tooFar":
+			if phase == "land":
+				phase = "swim"
+				timeout = 0
+				rescue = {}
+		"blocked":
+			if phase == "suit":
+				# A rejected suit still has a server-confirmed surface ticket.
+				equipped = false
+				_take_body()
+			else: cancel()
+		"exit":
+			if phase == "exit":
+				var dry: Array = m.get("walk",[])
+				shore_goal = town.ferry_link.to_global(Vector3(dry[0],0.,dry[1])) if dry.size()==2 else start
+				phase = "walk"
+				timeout = 0
+				up.hide()
+				down.hide()
+	return true
+
+func _pose() -> void:
+	var yaw: float = atan2(last_input.x,last_input.z) if last_input.length_squared()>.01 else town.look_yaw+PI
+	if equipped:
+		var local: Vector3 = field.frame.affine_inverse()*point
+		net._send_packet({"type":"move","zone":"reef","x":local.x,"y":local.y,"z":local.z,
+			"yaw":wrapf(yaw-field.frame.basis.get_euler().y,-PI,PI),"moving":stroke,
+			"grounded":false,"stroke":stroke})
+	else:
+		_send("paddle",{"x":point.x-offshore.x,"z":point.z-offshore.z,"yaw":wrapf(yaw,-PI,PI)})
+	next_packet = Time.get_ticks_msec()+70
+
+func _land(dir: Vector3, early := false) -> void:
+	var dest: Dictionary = rescue.get("exit",{})
+	if not dest.has("walk") or dest.port!="home" or (not early and not wading): return
+	var goal: Vector3 = town.ferry_link.to_global(Vector3(dest.walk[0],0.,dest.walk[1]))
+	var offset := (goal-point)*Vector3(1,0,1)
+	if dir.dot(offset.normalized())<.16 or (not early and offset.length()>3.45 and field.water(point+offset.normalized()*.68)): return
+	_pose()
+	if _send("surface" if equipped else "pickup",{"ticket":ticket,"action":"land","dock":"home"}):
+		_wait("land")
+
+func advance(dt: float, motion: Vector2) -> void:
+	var dir := Vector3(motion.x,0,motion.y).rotated(Vector3.UP,town.look_yaw)
+	body.shore_motion = dir
+	if town._world_input_blocked(): dir = Vector3.ZERO
+	var before := body.global_position
+	var speed := SPEED if equipped else 2.6
+	var local: Vector3 = field.frame.affine_inverse()*point
+	var floor_y: float = field.floor_y(local)
+	var vertical := 0.
+	if equipped and not wading and not town._world_input_blocked():
+		vertical = float(Input.is_physical_key_pressed(KEY_SPACE) or 1 in fingers.values() or up.button_pressed or town._gamepad.jump_held())
+		vertical -= float(Input.is_physical_key_pressed(KEY_SHIFT) or -1 in fingers.values() or down.button_pressed or town._gamepad.primary_held)
+	if phase=="enter" and Time.get_ticks_msec()>=next_packet: _pose()
+	if phase=="enter" and dir.z<-.18 and rescue.get("exit",{}).has("walk"):
+		# Reversing on the lip can return directly on this same ticket.
+		_land(dir,true)
+	if phase == "swim":
+		last_input = dir
+		var goal := point+(dir*speed*(.48 if equipped and wading else 1.) + Vector3.UP*vertical*.72*speed).limit_length(speed)*dt
+		# The opt-in test covers only this stretch of coast. Keep deep
+		# travel and the Reef on their original route until W3.
+		goal.x = clampf(goal.x,-52.,12.)
+		goal.z = clampf(goal.z,136.,171.)
+		status.text = "Beach trial · turn toward shore" if goal.z >= 170. or goal.x <= -51. or goal.x >= 11. else ""
+		point = field.move(point,goal)
+		local = field.frame.affine_inverse()*point
+		floor_y = field.floor_y(local)
+		point.y = clampf(point.y,SEA+minf(0.,floor_y+.48),SEA)
+		wading = field.water(point)==3 and floor_y > (-1.28 if wading else -1.13)
+		if wading: point.y = SEA
+		stroke = not wading and (dir.length_squared()>.01 or vertical!=0.)
+		if Time.get_ticks_msec()>=next_packet: _pose()
+		_land(dir)
+	var target := shore_goal if phase=="walk" else point
+	var crossing := phase=="enter" or phase=="walk" or phase=="land" or phase=="exit"
+	if crossing:
+		# The server returns a legal position beyond the sand collider.
+		# Follow the grade under the feet, never the depth at that far end.
+		var under: float = field.floor_y(field.frame.affine_inverse()*before)
+		wading = under > -1.13 or phase=="walk"
+		target.y = clampf(SEA+under,-.89,0.)
+		stroke = not wading and dir.length_squared()>.01
+	else:
+		target.y = SEA+floor_y if wading else maxf(SEA+floor_y,point.y-(.41 if stroke else .87))
+	var stride := (target-before)*Vector3(1,0,1)
+	var pace := speed
+	if phase=="enter": pace = clampf(dir.z*6.,0.,4.2)
+	if phase=="walk": pace = 3.6
+	if phase in ["land","exit"]: pace = 0.
+	var step := stride.limit_length(dt*pace)
+	var moving := step.length_squared()>.0000001
+	body.global_position = before+step+Vector3.UP*(move_toward(before.y,target.y,dt*4.3)-before.y)
+	body.velocity = (body.global_position-before)/dt
+	body.active = moving
+	if phase=="enter" and stride.length()<.08:
+		phase = "swim"
+		wading = field.water(point)==3 and floor_y > -1.13
+	_present(dt,moving)
+	if phase=="walk" and stride.length()<.08:
+		body.global_position = shore_goal
+		_restore()
+		net._send_pose()
+
+# A walkable hull collider omits the windows and cabin. Use the actual
+# streamed boat art to cut away only the prop between this lens and swimmer.
+func _sightline(pivot: Vector3, eye: Vector3) -> void:
+	for boat in town.ferry_link.coast._boats:
+		if not is_instance_valid(boat): continue
+		var id: int = boat.get_instance_id()
+		if not boat_bounds.has(id):
+			var box := AABB()
+			for mesh in boat.find_children("*","MeshInstance3D",true,false):
+				var frame: Transform3D = boat.global_transform.affine_inverse()*mesh.global_transform
+				box = box.merge(frame*mesh.get_aabb())
+			boat_bounds[id] = box.grow(.14)
+		var bounds: AABB = boat_bounds[id]
+		var blocked := bounds.intersects_segment(boat.to_local(pivot),boat.to_local(eye)) != null
+		if blocked and boat.visible:
+			occluded[id] = boat
+			boat.hide()
+		elif not blocked and occluded.erase(id):
+			boat.show()
+
+func _present(dt: float, moving: bool) -> void:
+	var avatar: Node3D = town.arena_avatar
+	var anim: AnimationPlayer = town.arena_animation
+	var clip: StringName = ("walk" if moving else "idle") if wading else (Swim.STROKE if stroke else Swim.AQUATIC_IDLE)
+	if anim.current_animation != clip: anim.play(clip,.16)
+	anim.speed_scale = 1.
+	anim.advance(dt)
+	if moving:
+		var yaw := atan2(body.velocity.x,body.velocity.z)
+		avatar.rotation.y = lerp_angle(avatar.rotation.y,yaw-body.rotation.y,1.-exp(-14.*dt))
+	var camera: Camera3D = town.camera
+	tween_height = lerpf(tween_height,1.48 if wading else .92,1.-exp(-7.*dt))
+	var pivot := body.global_position + Vector3.UP*tween_height
+	var basis := Basis(Vector3.UP,town.look_yaw)
+	var boom: Vector3 = town.camera_arm
+	var arm: Vector3 = basis*Basis(Vector3.RIGHT,clampf(town.look_pitch,-.68,.58))*boom
+	var eye := pivot+arm
+	if town.first_person:
+		eye = pivot
+	else:
+		var allowed: float = town._camera_clear_distance(pivot,arm)
+		town.camera_distance = move_toward(town.camera_distance,allowed,dt*9.)
+		eye = pivot+arm.normalized()*minf(allowed,town.camera_distance)
+	avatar.visible = not town.first_person and eye.distance_to(pivot)>1.
+	var local: Vector3 = field.frame.affine_inverse()*eye
+	eye.y = maxf(eye.y,SEA+field.floor_y(local)+.22)
+	_sightline(pivot,eye)
+	camera.global_transform = Transform3D(basis*Basis(Vector3.RIGHT,town.look_pitch),eye)
+	var depth := SEA-eye.y
+	fog_blend = lerpf(fog_blend,smoothstep(-.04,.35,depth),1.-exp(-10.*dt))
+	if fog_blend>.005:
+		fog.fog_enabled = true
+		fog.fog_light_color = Color(.16,.65,.74).lerp(Color(.08,.29,.42),maxf(moon,0.))
+		fog.fog_density = fog_blend*(.008+.09*smoothstep(.45,4.5,depth))
+		fog.fog_sky_affect = fog_blend
+		camera.environment = fog
+	else: camera.environment = before_fog
+
+func _restore() -> void:
+	for boat in occluded.values():
+		if is_instance_valid(boat): boat.show()
+	occluded.clear()
+	boat_bounds.clear()
+	body.shore_step = Callable()
+	body.collision_layer = restore_layer
+	body.collision_mask = restore_mask
+	body.velocity = Vector3.ZERO
+	town.camera.environment = before_fog
+	town.arena_avatar.rotation.y = PI
+	town.arena_avatar.show()
+	sand.mesh = dry_mesh
+	panel.hide()
+	fingers.clear()
+	status.text = ""
+	fog_blend = 0.
+	stroke = false
+	link.active = false
+	link.surf_after = Time.get_ticks_msec()+450
+	phase = ""
+	timeout = 0
+
+func cancel() -> void:
+	if body.shore_step.is_valid():
+		body.global_position = start
+		_restore()
+	phase = ""
+	timeout = 0
