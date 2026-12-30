@@ -12,6 +12,8 @@ var net
 var body: CharacterBody3D
 var field
 var region: Node3D
+var reef
+var reef_trial := "--shared-reef" in OS.get_cmdline_user_args()
 var bay: MeshInstance3D
 var sand: MeshInstance3D
 var dry_mesh: Mesh
@@ -173,6 +175,13 @@ func tick(_dt: float) -> void:
 		return
 	var p := body.global_position
 	field.follow(field.frame.affine_inverse()*p)
+	if reef_trial and equipped and phase == "swim" and not reef and point.z >= 154.:
+		reef = load("res://game/scuba/shared_reef.gd").new()
+		reef.name = "SharedReef"
+		region.add_child(reef)
+	elif reef:
+		# Leave a frame between mounting the sand and building the first rock.
+		reef.follow(point,maxf(0.,link._bay_moon),_dt)
 	if stage < 0 or (not ready_for_entry() and not region.visible): return
 	if not region.visible:
 		bay.hide()
@@ -350,12 +359,14 @@ func advance(dt: float, motion: Vector2) -> void:
 	if phase == "swim":
 		last_input = dir
 		var goal := point+(dir*speed*(.48 if equipped and wading else 1.) + Vector3.UP*vertical*.72*speed).limit_length(speed)*dt
-		# The opt-in test covers only this stretch of coast. Keep deep
-		# travel and the Reef on their original route until W3.
+		# The opt-in W3 swim reaches the Sanctuary from the south beach.
+		# Stop before the platform, which still belongs to the boat route.
+		var limit_z := 251. if reef_trial and equipped else 171.
 		goal.x = clampf(goal.x,-52.,12.)
-		goal.z = clampf(goal.z,136.,171.)
-		status.text = "Beach trial · turn toward shore" if goal.z >= 170. or goal.x <= -51. or goal.x >= 11. else ""
-		point = field.move(point,goal)
+		goal.z = clampf(goal.z,136.,limit_z)
+		status.text = "Beach trial · turn toward shore" if goal.z >= limit_z-1. or goal.x <= -51. or goal.x >= 11. else ""
+		goal = field.move(point,goal)
+		point = reef.limit(point,goal) if reef else goal
 		local = field.frame.affine_inverse()*point
 		floor_y = field.floor_y(local)
 		point.y = clampf(point.y,SEA+minf(0.,floor_y+.48),SEA)
@@ -453,6 +464,9 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
+	if reef:
+		reef.queue_free()
+		reef = null
 	for boat in occluded.values():
 		if is_instance_valid(boat): boat.show()
 	occluded.clear()

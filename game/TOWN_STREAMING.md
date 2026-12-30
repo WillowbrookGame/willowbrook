@@ -21,6 +21,12 @@ The opt-in W2 beach uses a second opaque mesh, `town_ocean_skyline.res`. The bak
 
 The island link owns this view independently of the smaller beach water patch. While on the island, the camera activates the mesh beyond Town Z 96 m. Full scenery returns below Z 86 m during the return ferry ride. Leaving the island releases the proxy. Use the camera because the player body stays at the pier during the crossing. The western view uses its own cache. A missing cache, missing scenery group or disabled streaming feature keeps the full view. Rebuild both resources when the landscape changes. The southern bake also uses the nursery and Village Green art swaps. Inspect the west swim and the pier swim facing Town, then check the return to full detail.
 
+### W3 shared Reef trial
+
+Use `?shared-world=1&island-travel=1&ocean-crossing=1&clear-water=1&shared-reef=1` on the streamed Town build. With gear on, swim south from the beach at x = 6 m. The existing sand and sector anchors mount in the beach's chart frame at z = 154 m. Streaming starts the next tick. Rocks use physics layer 20 for the swim sweep. The original Reef keeps its default collision layer. Walking ashore releases the Reef. Omit `shared-reef` for the W2 beach.
+
+This first corridor ends at z = 251 m before the platform. Only static terrain sectors participate. The pilot still reads the original layout resource and discards its other branches before tree entry. The rest of the Reef, wildlife, missions and multiplayer require separate integration. Run `godot --headless --script res://game/scuba/test_shared_reef.gd` in the imported project to check placement, collision, lighting inputs, eviction and camera continuity.
+
 ## Rebuild and verify
 
 Use the same Godot version as the project. After changing a model, run the bake in the imported project, check for errors, then commit the rebuilt resource with the model. The bake preserves model coordinates and normals, combines opaque colors, and omits small garden faces. For selected buildings the offline bake also removes small triangles with no exposed sample from 26 directions. Check the distant facades from both sides after rebaking, especially recessed details. Runtime roof collision continues to use the existing roof cache. Missing distance or roof caches fall back to full art.

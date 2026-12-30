@@ -6,6 +6,7 @@ const KIT:="res://game/scuba/reef_kit/"
 @export var pieces: Dictionary={}
 @export var solid:=false
 @export var glow:=false
+var rock_layer := 1
 
 func _ready() -> void:
 	if not Engine.is_editor_hint(): return
@@ -39,6 +40,7 @@ func _mount(asset: Resource,material: Material) -> Node3D:
 		if asset is PackedScene: mesh.material_override=material
 		if solid:
 			var body:=StaticBody3D.new()
+			body.collision_layer = rock_layer
 			var collider:=CollisionShape3D.new()
 			var shell:=mesh.mesh.create_trimesh_shape()
 			shell.backface_collision=true
