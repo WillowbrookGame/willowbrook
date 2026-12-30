@@ -518,6 +518,16 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
       return {...chart.town(x,z),wet:true,suit:q.suit,surface:{x,z,y:0,
         yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),moving:!!at.moving}};
     }
-    return {oceanEntry,chart,shorePoint,diveTicket,accepts,handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
+    // A seated player may see nearby swimmers. Seats themselves are drawn
+    // only from the fleet snapshot, never as duplicate walking ghosts.
+    function shoreEye(p,now){
+      const q=active.get(p);
+      if(chart && q?.online && q.boat){
+        const {x,z}=q.boat.sim.boat;
+        return {x,z,wet:true};
+      }
+      return shorePoint(p,now);
+    }
+    return {oceanEntry,chart,shoreEye,shorePoint,diveTicket,accepts,handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
   };
 }

@@ -28,6 +28,9 @@ func check():
 	var two={"id":8,"x":-35.,"z":284.,"yaw":1.18}
 	var three={"id":9,"x":-9.,"z":284.,"yaw":2.24}
 	var packet={"ships":[one,two,three],"riders":[{"boat":7,"seat":1,"character":"female-b","suit":"00000"},{"boat":7,"seat":2,"character":"male-a"}],"tick":21}
+	# Web snapshots deserialize seat numbers as floats.
+	packet.riders=JSON.parse_string(JSON.stringify(packet.riders))
+	assert(typeof(packet.riders[0].seat)==TYPE_FLOAT)
 	a._surface_traffic(packet)
 	await process_frame
 	await process_frame
@@ -42,6 +45,19 @@ func check():
 	a._surface_traffic(packet)
 	assert(first==a.charters[7] and other==a.charters[8])
 	assert(a.charters[7].seats.size()==2)
+	# Keep our boat when another is closer. The Town body owns
+	# the local seat, while the passenger still belongs to the hull.
+	packet.aboard=true
+	packet.player=4
+	packet.craft=7
+	packet.riders[0].id=4
+	packet.riders[1].id=5
+	a.body.position.x=-32.
+	packet.tick+=6
+	a._surface_traffic(packet)
+	assert(first==a.charters[7] and first.seats.size()==1 and first.seats.has(2))
+	assert(a.charters.size()==2 and a.charters.has(8))
+	packet.aboard=false
 	packet.ships=[three,two]
 	packet.tick+=6
 	a._surface_traffic(packet)
@@ -70,7 +86,7 @@ func check():
 	a._traffic(0,[])
 	assert(moored.visible)
 	passed=true
-	print("PASS deck transform, yaw, two seats, changing nearest, two-slot reuse, stale seat removal range exit, depth cutoff and moored hull restoration")
+	print("PASS network seats, local captain exclusion, deck transform, yaw, two seats, changing nearest, two-slot reuse, stale seat removal range exit, depth cutoff and moored hull restoration")
 	a.queue_free()
 	await process_frame
 	quit()

@@ -134,6 +134,13 @@ func _mount() -> void:
 	_viewport()
 	_attach(load("res://connected_voyage.gd"))
 
+# The outer island routes and locker still use the established voyage.
+# Retain the same server ticket, seats and berth across this boundary.
+func resume_voyage(state: Dictionary) -> void:
+	shore._restore()
+	snapshot=state
+	_mount()
+
 func _viewport() -> void:
 	overlay = CanvasLayer.new()
 	overlay.layer = 38
@@ -200,6 +207,35 @@ func _choice_available() -> bool:
 
 func _prepare_departure() -> void:
 	if desk.leaving or choice=="": return
+	if desk.pier and shore and shore.reef_trial and shore.stage>=0:
+		if snapshot.aboard:
+			desk.queue_free()
+			desk=null
+			_reset_prep()
+			town.process_mode=mode
+			for layer in hidden_layers:
+				if is_instance_valid(layer): layer.show()
+			hidden_layers.clear()
+			Input.mouse_mode=last_mouse
+			town._reset_input_context()
+			controller.reset()
+			shore.board_at_pier(snapshot)
+			return
+		if boarding:
+			if Time.get_ticks_msec()>boarding:
+				boarding=0
+				_pick("exit")
+			return
+		if not _choice_available():
+			_pick("exit")
+			return
+		if not shore.ready_for_entry():
+			shore.tick(0.)
+			return
+		if net._send_packet({"type":"islandTravel","op":choice,"boat":invitation}):
+			boarding=Time.get_ticks_msec()+3000
+			_refresh_desk()
+		return
 	if snapshot.aboard or snapshot.air.pilot or snapshot.air.rider:
 		desk.queue_free()
 		desk = null

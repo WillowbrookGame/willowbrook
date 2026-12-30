@@ -64,6 +64,7 @@ var tween_height := 1.48
 var last_input := Vector3.ZERO
 var occluded := {}
 var boat_bounds := {}
+var helm
 var charters := {}
 var idle_hulls: Array = []
 var berth_prop: Node3D
@@ -143,7 +144,9 @@ func mission_input(event: InputEvent) -> bool:
 	return hunt.command(event)
 
 func handle_input(event: InputEvent) -> bool:
-	if not equipped or not body.shore_step.is_valid(): return false
+	if not body.shore_step.is_valid(): return false
+	if helm and helm.handle(event): return true
+	if not equipped and not helm: return false
 	if not event is InputEventScreenTouch: return mission_input(event)
 	if fingers.has(event.index):
 		if not event.pressed or event.canceled: fingers.erase(event.index)
@@ -279,7 +282,8 @@ func tick(_dt: float) -> void:
 	var p := body.global_position
 	if busy(): _beach_view(-town.ferry_link.to_local(p).z)
 	field.follow(field.frame.affine_inverse()*p)
-	if reef_trial and equipped and busy():
+	if reef_trial and (equipped or helm) and busy():
+		if helm: helm.refresh()
 		_stream_platform()
 		var action := _prompt()
 		use_platform.visible = not action.is_empty()
@@ -387,6 +391,8 @@ func _update_mission(dt: float) -> void:
 # The chart frame and camera stay mounted throughout the ladder trip.
 func _stream_platform() -> void:
 	var gap := body.global_position.distance_to(offshore+Vector3.BACK*21.)
+	# Rescue may return a crew to the Reef from beyond the streaming radius.
+	if phase=="disembark" and helm and helm.state.port=="reef": gap=0.
 	if not platform and gap<85.:
 		platform=load("res://game/scuba/shared_platform.gd").new()
 		platform.name="SharedPlatform"
@@ -402,18 +408,40 @@ func _stream_platform() -> void:
 	elif platform and gap<45. and not platform.detail_ready:
 		platform.add_detail()
 
+func prepare_helm() -> void:
+	if helm: return
+	helm=load("res://game/scuba/shared_helm.gd").new()
+	add_child(helm)
+	helm.setup(self)
+
+func board_at_pier(state: Dictionary) -> void:
+	prepare_helm()
+	start=body.global_position
+	equipped=net.wearing_dive_gear
+	_take_body()
+	helm.receive(state)
+
 func _prompt() -> String:
-	if not platform or not equipped: return ""
+	if helm:
+		var label: String=helm.prompt()
+		if label or phase=="helm": return label
+		if phase=="deck" and platform and not platform.looking and platform.foot.distance_to(platform.at(platform.port.deck.locker))<2.4:
+			return "Dive locker"
+	if not platform: return ""
 	if phase=="swim" and platform.can_climb(point): return "Climb ladder"
 	if phase=="deck":
 		if platform.looking: return "Look up"
-		if platform.near_ladder(): return "Dive again"
+		if equipped and platform.near_ladder(): return "Dive again"
 		if platform.near_window(): return "Look through glass"
 	return ""
 
 func interact() -> void:
 	if town._world_input_blocked() or _prompt().is_empty(): return
-	if phase=="swim":
+	if helm and (phase=="helm" or (helm.at_berth() and helm.prompt())):
+		helm.interact()
+	elif _prompt()=="Dive locker":
+		link.resume_voyage(helm.state)
+	elif phase=="swim":
 		_pose()
 		if _send("surface"): _wait("climbing")
 	elif platform.near_ladder():
@@ -491,15 +519,19 @@ func _surface_traffic(state: Dictionary) -> void:
 	var frame: Transform3D = field.frame.affine_inverse()
 	for boat in state.ships:
 		var at := Vector3(boat.x,SEA,boat.z)
-		var gap := body.global_position.distance_to(at)
+		var own: bool=state.get("aboard",false) and boat.id==state.craft
+		var gap := -1. if own else body.global_position.distance_to(at)
 		if gap>=36.: continue
 		var pos := frame*at
 		var row := {"id":boat.id,"x":pos.x,"z":pos.z,
 			"yaw":boat.yaw+frame.basis.get_euler().y,"gap":gap,"seats":[]}
 		if gap<22.:
 			for rider in state.riders:
-				if rider.boat!=boat.id or rider.seat not in [1,2]: continue
-				var person := {"seat":rider.seat,"character":rider.character}
+				# JSON gives us floats. Array membership checks the type as well.
+				var seat := int(rider.seat)
+				if rider.boat!=boat.id or seat not in [1,2]: continue
+				if own and rider.id==state.player: continue
+				var person := {"seat":seat,"character":rider.character}
 				if rider.has("suit"): person.suit=rider.suit
 				row.seats.append(person)
 		ships.append(row)
@@ -547,6 +579,13 @@ func receive(m: Dictionary) -> bool:
 			cancel()
 		"active":
 			var s: Dictionary = m.state
+			if reef_trial and s.port=="reef" and phase in ["landing","up_ladder","deck"]: prepare_helm()
+			if helm:
+				if s.aboard and (s.boat.z>334. or s.boat.x< -120. or s.boat.x>100. or s.boat.z<107.):
+					link.resume_voyage(s)
+					return true
+				helm.receive(s)
+				if phase in ["helm","disembark"]: return true
 			if reef_trial and not s.aboard and (phase in ["up_ladder","deck","diving","landing"] or (not equipped and phase=="swim")):
 				_surface_traffic(s)
 			if phase=="landing" and s.port=="reef":
@@ -620,7 +659,11 @@ func receive(m: Dictionary) -> bool:
 				_take_body()
 			else: cancel()
 		"exit":
-			if phase == "exit":
+			if phase=="disembark" and helm:
+				timeout=0
+				helm.home_confirmed=true
+				helm.elapsed=0.
+			elif phase == "exit":
 				var dry: Array = m.get("walk",[])
 				shore_goal = town.ferry_link.to_global(Vector3(dry[0],0.,dry[1])) if dry.size()==2 else start
 				phase = "walk"
@@ -655,6 +698,9 @@ func _land(dir: Vector3, early := false) -> void:
 		_wait("land")
 
 func advance(dt: float, motion: Vector2) -> void:
+	if helm and phase in ["helm","disembark"]:
+		helm.advance(dt,motion)
+		return
 	var dir := Vector3(motion.x,0,motion.y).rotated(Vector3.UP,town.look_yaw)
 	body.shore_motion = dir
 	if town._world_input_blocked(): dir = Vector3.ZERO
@@ -794,6 +840,12 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
+	if helm:
+		helm.reset_controls()
+		helm.queue_free()
+		helm=null
+		link.snapshot={}
+		use_platform.hide()
 	_traffic(0,[])
 	for hull in idle_hulls: hull.queue_free()
 	idle_hulls.clear()

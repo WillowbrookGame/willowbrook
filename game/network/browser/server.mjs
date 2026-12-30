@@ -410,7 +410,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
    // Supplement the normal beach roster only for opt-in viewers. The
    // receiver is still in Town's scene while its server zone changes.
    let shorePlayers;
-   const eye=q.sharedReef && travel?.shorePoint?.(q,now);
+   const eye=q.sharedReef && (travel?.shoreEye ?? travel?.shorePoint)?.(q,now);
    if(eye){
     shorePlayers=[];
     for(const p of all){
