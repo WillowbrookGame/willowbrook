@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, unshaded, fog_disabled, depth_draw_never;
 
+#include "res://game/scuba/reef_swell.gdshaderinc"
+
+uniform bool open_sea = false;
 // One moving waterline. The launch, ladder, buoy and diver all cross this plane.
 uniform vec2 launch;
 uniform bool platform=false;
@@ -12,8 +15,7 @@ uniform float storm=0.;
 varying vec3 sea;
 
 void vertex() {
-	VERTEX.y += 0.042*sin(1.4*VERTEX.z + 0.75*VERTEX.x + TIME*1.8)
-		+ 0.025*cos(1.1*VERTEX.x - VERTEX.z - TIME*1.4);
+	VERTEX.y += reef_height(VERTEX.xz,TIME);
 	VERTEX.y += storm*.15*sin(VERTEX.z*1.1+VERTEX.x*.48+TIME*2.2);
 	sea = VERTEX;
 }
@@ -23,10 +25,11 @@ void fragment() {
 	vec3 view = normalize(CAMERA_POSITION_WORLD - sea);
 	float dist = distance(p,CAMERA_POSITION_WORLD.xz);
 	float near = 1.0 - smoothstep(12.0,42.0,dist);
-	float swell = sin(p.x*.72 + p.y*.55 + TIME*1.8);
-	float wave = sin(p.y*4.4 + 2.45*swell + TIME);
-	float chop = sin(p.x*3.6 + 2.6*sin(p.y*2.8 - TIME) - 1.21*TIME);
-	float sparkle = smoothstep(1.51,1.97,wave+chop)*near;
+	vec3 waves = reef_waves(p,TIME);
+	float swell = waves.x;
+	float wave = waves.y;
+	float chop = waves.z;
+	float sparkle = reef_glint(waves,near);
 	vec2 rel = p - launch;
 	vec2 local = vec2(dot(rel,starboard),dot(rel,vec2(-starboard.y,starboard.x)));
 	float beam = 1.74 - 1.5*smoothstep(1.8,5.0,local.y);
@@ -35,21 +38,16 @@ void fragment() {
 	float edge = platform ? abs(length(local+vec2(0.,8.))-7.92) : min(abs(hull),abs(buoy));
 	float foam = (1.0-smoothstep(.045,.27,edge+.07*wave))*(.65+.35*chop);
 	if (CAMERA_POSITION_WORLD.y > 0.0) {
-		vec3 ocean = mix(vec3(.02,.44,.68),vec3(.02,.82,.81),near+.06*swell);
-		ocean += .032*near*(wave+chop);
-		if(night>0.){
-			vec3 dusk=mix(vec3(.07,.08,.22),vec3(.008,.15,.28),near);
-			dusk+=vec3(.035,.062,.11)*near*(wave+chop)*.45;
-			dusk+=vec3(.05,.59,.57)*exp(-length(p-swimmer)*.91);
-			dusk+=vec3(.06,.44,.42)*foam;
-			ocean=mix(ocean,dusk,night);
-		}
-		ocean=mix(ocean,ocean*vec3(.56,.52,.67)+vec3(.015,.025,.045),storm);
+		float radius = length(p-swimmer);
+		float glow = night>0. ? exp(-radius*.91) : 0.;
+		vec3 ocean = reef_color(waves,near,night,glow,foam,storm);
 		foam=max(foam,storm*near*smoothstep(1.43,1.95,wave+chop));
 		ALBEDO = mix(ocean,vec3(.91,1.,1.),max(foam,.86*sparkle));
-		float close = 1.0-smoothstep(.45,2.3,length(p-swimmer));
+		float close = 1.0-smoothstep(.45,2.3,radius);
 		float clear = 1.-smoothstep(5.,9.,dist);
-		ALPHA = min(1.,1.-clear*(.08+.47*close)+foam+.18*sparkle);
+		float through = clear*(.08+.47*close);
+		if (open_sea) through=max(through,reef_window(radius,abs(view.y))*(.73-.22*sparkle));
+		ALPHA = min(1.,1.-through+foam+.18*sparkle);
 	} else {
 		// At shallow sight angles the underside reflects water. Looking straight
 		// up gives a brighter window, with the hull silhouetted against it.

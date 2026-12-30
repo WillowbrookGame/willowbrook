@@ -22,6 +22,94 @@ var field
 var disabled := false
 var hold := 0.
 
+static func enabled() -> bool:
+	return OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(location.search).get('scuba-water')!=='0'",true)
+
+# Opaque beyond the local pane. Both passes sample the same chart and
+# waves in Reef metres. Keep the far surface flat and skip distant glints.
+static func surface(pose:Array, clear_patch:=false, bay:=false) -> ShaderMaterial:
+	var mat:=ShaderMaterial.new()
+	var flags:=""
+	if clear_patch: flags+="#define PANE\n"
+	if bay: flags+="#define BAY\n"
+	var charted:=not bay and ResourceLoader.exists("res://voyage_shallows.res")
+	var fish:=charted and ResourceLoader.exists("res://voyage_fish.res")
+	if charted: flags+="#define BED\n"
+	if fish: flags+="#define SCHOOLS\n"
+	mat.shader=Shader.new()
+	mat.shader.code=flags+"""
+shader_type spatial;
+render_mode world_vertex_coords, unshaded, fog_disabled;
+#include "res://game/scuba/reef_swell.gdshaderinc"
+uniform vec2 origin;
+uniform vec2 axis;
+uniform float night=0.;
+uniform vec3 sea_tint=vec3(1.);
+#ifdef PANE
+uniform float opening;
+uniform vec2 center;
+#endif
+#ifdef BED
+uniform sampler2D seabed : filter_linear_mipmap, repeat_disable;
+#ifdef SCHOOLS
+uniform sampler2D schools : filter_linear_mipmap, repeat_enable;
+#endif
+#endif
+varying vec3 point;
+vec2 reef_local(vec2 q){
+	vec2 v=q-origin;
+	return vec2(dot(v,axis),dot(v,vec2(-axis.y,axis.x)));
+}
+void vertex(){
+#ifdef PANE
+	vec2 edge=abs(VERTEX.xz-center);
+	VERTEX.y+=reef_height(reef_local(VERTEX.xz),TIME)*(1.-smoothstep(17.,20.9,max(edge.x,edge.y)));
+#endif
+	point=VERTEX;
+}
+void fragment(){
+	vec2 q=point.xz;
+	float dist=distance(q,CAMERA_POSITION_WORLD.xz);
+	float detail=1.-smoothstep(12.,42.,dist);
+	vec3 waves=vec3(0.);
+	if(dist<42.) waves=reef_waves(reef_local(q),TIME);
+	float glint=reef_glint(waves,detail);
+	vec3 base=reef_color(waves,detail,night,0.,0.,0.);
+	float overhead=abs(CAMERA_POSITION_WORLD.y-point.y)/max(.01,distance(point,CAMERA_POSITION_WORLD));
+	float live=0.;
+#ifdef PANE
+	live=min(opening,1.)*reef_window(length(q-center),overhead);
+	ALPHA=1.-live*(.73-.22*glint);
+#endif
+#ifdef BED
+	float clarity=(1.-live)*(1.-smoothstep(32.,145.,dist))*smoothstep(.06,.51,overhead);
+	if(clarity>.001){
+		vec2 wobble=waves.yz*.06;
+		vec2 uv=q.y<368. ? (q+vec2(184.,-48.)+wobble)*3. : (q+vec2(640.,-368.)+wobble)*.75+vec2(0.,960.);
+		vec4 bed=texture(seabed,uv/vec2(1024.,1536.));
+		base+=clarity*(bed.rgb*sea_tint-base*bed.a);
+#ifdef SCHOOLS
+		vec2 swim=mat2(vec2(.8,-.6),vec2(.6,.8))*(q+wobble*.65);
+		swim.y+=.82*sin(swim.x*.34+TIME*.67)+.042*sin(swim.x*4.1-TIME*6.);
+		float lane=mod(floor(swim.y/8.),4.);
+		swim.x-=TIME*(1.-2.*mod(lane,2.))*(.8+lane*.08);
+		float shadow=texture(schools,swim/32.).r;
+		base=mix(base,vec3(.005,.058,.095),.72*shadow*clarity*smoothstep(.15,.64,bed.a));
+#endif
+	}
+#endif
+#ifdef BAY
+	// The baked mesh carries a darker band underneath the ferry pier.
+	base*=mix(vec3(1.),COLOR.rgb,.18*detail);
+#endif
+	ALBEDO=mix(base,vec3(.91,1.,1.),.86*glint);
+}"""
+	mat.set_shader_parameter("axis",Vector2.from_angle(deg_to_rad(pose[2])))
+	mat.set_shader_parameter("origin",Vector2(pose[0],pose[1]))
+	if charted: mat.set_shader_parameter("seabed",load("res://voyage_shallows.res"))
+	if fish: mat.set_shader_parameter("schools",load("res://voyage_fish.res"))
+	return mat
+
 func _ring() -> ArrayMesh:
 	# A square hole keeps the large opaque pass out of the transparent patch.
 	var vertices:=PackedVector3Array()
@@ -53,6 +141,9 @@ func _begin(v) -> void:
 	pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2.ONE*HALF*2.
+	if v.reef_water:
+		plane.subdivide_width=20
+		plane.subdivide_depth=20
 	pane.mesh=plane
 	water=v.water_material(true)
 	water.set_shader_parameter("axis",Vector2.from_angle(-root.rotation.y))
@@ -211,6 +302,7 @@ func update(v,dt: float) -> void:
 			field.cursor=Vector2i(-9999,-9999)
 			field.start(root,bed,true)
 		field.follow(root.to_local(p))
+	if v.reef_water: water.set_shader_parameter("night",v.ocean.material_override.get_shader_parameter("night"))
 	var tint=v.ocean.material_override.get_shader_parameter("sea_tint")
 	if tint!=null:
 		water.set_shader_parameter("sea_tint",tint)

@@ -277,6 +277,25 @@ func _prepare_coast(ferry) -> void:
 		ferry._shore = ferry.to_global(PIER)
 	if ferry.stage<=ferry.LAST_STAGE and not ferry._failed: ferry._prepare(true)
 
+# Town, the ferry and the beach share one existing bay mesh. Its legacy
+# scrolling material remains the fallback for sessions without open ocean.
+var _bay: ShaderMaterial
+var _bay_moon := -1.
+var _bay_checked := false
+
+func _update_bay() -> void:
+	if not _bay_checked:
+		_bay_checked=true
+		var water:=town.get_node_or_null("TownLayout/TownScenery/Waterfront/TownBayWater") as MeshInstance3D
+		var look:=preload("res://connected_shallows.gd")
+		if water and look.enabled():
+			var geography:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://geography.json"))
+			_bay=look.surface(geography.reef,false,true)
+			water.material_override=_bay
+	if _bay and net.world_light.active and _bay_moon!=net.world_light.weights.x:
+		_bay_moon=net.world_light.weights.x
+		_bay.set_shader_parameter("night",_bay_moon)
+
 func _process(_dt: float) -> void:
 	if not net: return
 	if active and not underwater: controller.sample()
@@ -297,6 +316,7 @@ func _process(_dt: float) -> void:
 			voyage.layer.queue_redraw()
 		return
 	if not net.island_enabled: return
+	if net.open_ocean and not active: _update_bay()
 	if disconnected or net.island_resume:
 		net.island_resume = false
 		disconnected = false

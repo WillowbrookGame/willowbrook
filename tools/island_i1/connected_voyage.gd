@@ -62,7 +62,14 @@ var _snow_haze := Color("d9edff")
 func _read_routes() -> Dictionary:
 	return read("connected_routes")
 
+var reef_water := false
+
+func water_material(clear_patch:=false) -> ShaderMaterial:
+	if reef_water: return preload("res://connected_shallows.gd").surface(chart.reef,clear_patch)
+	return super.water_material(clear_patch)
+
 func _ready() -> void:
+	reef_water = account and account.open_ocean and preload("res://connected_shallows.gd").enabled()
 	super._ready()
 	if account and account.open_ocean:
 		chart_field=load("res://ocean_field.gd").new()
@@ -106,6 +113,7 @@ func _apply_sea_light() -> void:
 	_snow_haze = _sky_light.color(Color("d9edff"),Color("668aca"),Color("f0acad"),Color("edcbd0"))
 	daylight.fog_light_color = _sea_haze
 	var tint: Color = _sky_light.color(Color.WHITE,Color("284786"),Color("ff9469"),Color("e3a3a9"))
+	if reef_water: ocean.material_override.set_shader_parameter("night",_sea_weights.x)
 	ocean.material_override.set_shader_parameter("sea_tint",Vector3(tint.r,tint.g,tint.b))
 
 func _mainland() -> void:
@@ -292,6 +300,7 @@ func align_reef(reef) -> void:
 	ladder.position=Vector3.ZERO
 	ladder.rotation.y=deg_to_rad(chart.reef[2])
 	reef.art._sea.set_shader_parameter("platform",true)
+	reef.art._sea.set_shader_parameter("open_sea",reef_water)
 	var dock:=Node3D.new()
 	ladder.add_child(dock)
 	dock.position=Vector3(0,.16,-29)

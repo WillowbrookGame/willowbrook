@@ -10,6 +10,27 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## Shared ocean surface before O8
+
+Use the same O7 preview host and
+`?island-travel=1&ocean-crossing=1&clear-water=1`. Add `&scuba-water=0`
+to compare the previous look without turning off clear water. Include
+`game/scuba/reef_swell.gdshaderinc` alongside `reef_surface.gdshader`
+when staging the preview. The include supplies the shared wave pattern,
+glints, day and night colors and viewing angle in Reef coordinates.
+
+Town, the ferry and the beach retain their existing opaque bay mesh.
+The sailing view keeps the baked shallows and fish shadows beyond a
+42 m-wide moving mesh. Its clear region fades from 10 to 20 m, with
+wave displacement tapered at the edge. Boats, the platform and ordinary
+swimmers can use this without preparing a dive. Equipped swimmers keep
+the original view below the surface and get the wider window above it.
+
+Check the same platform walk, swim, charter, jump and descent with clear
+water in both builds. Compare movement separately from boarding, suit
+preparation and first water entry. Include a daylight look at the ferry
+and beach piers. The sky and fog can still change on camera handoff.
+
 ## Diver shoreline · O7 follow-up
 
 Keep the O7 clear-water flags. The full waterfront uses the boat's existing
