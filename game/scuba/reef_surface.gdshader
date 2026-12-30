@@ -3,6 +3,8 @@ render_mode world_vertex_coords, cull_disabled, unshaded, fog_disabled, depth_dr
 
 #include "res://game/scuba/reef_swell.gdshaderinc"
 
+uniform vec4 charter = vec4(0.);
+uniform float wash = 0.;
 uniform bool open_sea = false;
 // One moving waterline. The launch, ladder, buoy and diver all cross this plane.
 uniform vec2 launch;
@@ -37,6 +39,16 @@ void fragment() {
 	float buoy = length(local-vec2(-3.42,-5.13))-.66;
 	float edge = platform ? abs(length(local+vec2(0.,8.))-7.92) : min(abs(hull),abs(buoy));
 	float foam = (1.0-smoothstep(.045,.27,edge+.07*wave))*(.65+.35*chop);
+	// Reuse the existing waves and foam on both faces of the water.
+	if (wash > 0.) {
+		vec2 offset = p - charter.xy;
+		float aft = -dot(offset, charter.zw) - 3.25;
+		float side = abs(dot(offset, vec2(charter.w, -charter.z)));
+		float ridge = abs(side - 1.28 - .29*aft + .13*wave);
+		float trail = smoothstep(0.,.65,aft)*(1.-smoothstep(1.,8.,aft));
+		float froth = 1.-smoothstep(.06,.53,ridge);
+		foam = max(foam, wash*trail*froth*(.62+.25*chop));
+	}
 	if (CAMERA_POSITION_WORLD.y > 0.0) {
 		float radius = length(p-swimmer);
 		float glow = night>0. ? exp(-radius*.91) : 0.;

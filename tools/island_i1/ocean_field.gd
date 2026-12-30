@@ -51,9 +51,24 @@ func move(before:Vector3,goal:Vector3) -> Vector3:
 	if water(Vector3(goal.x,goal.y,before.z)): return Vector3(goal.x,goal.y,before.z)
 	return Vector3(before.x,goal.y,before.z)
 
+# The survey blocks the floating disk for surface navigation. Its bottom
+# has open water, including the observation pane. Keep the adjoining
+# jetty solid and leave the ladder cells open all the way to the air.
+func _under_deck(town:Vector3) -> bool:
+	var ladder:Array=cfg.ladders.reef
+	var x:=town.x-float(ladder[0])
+	var z:=town.z-float(ladder[1])+8.
+	return x*x+z*z<8.5*8.5
+
 func limit(before:Vector3,goal:Vector3) -> Vector3:
-	if water(frame*goal): return goal
-	return frame.affine_inverse()*move(frame*before,frame*goal)
+	var town:=frame*goal
+	if water(town): return goal
+	if _under_deck(town) and (goal.y<=-1.4 or before.y<=-1.4):
+		goal.y=minf(goal.y,-1.4)
+		return goal
+	var slide:=move(frame*before,town)
+	if not water(slide) and _under_deck(slide): return before
+	return frame.affine_inverse()*slide
 
 func _index(x:int,z:int) -> int:
 	return ((z-cfg.hz)>>1)*cfg.hw+((x-cfg.hx)>>1)

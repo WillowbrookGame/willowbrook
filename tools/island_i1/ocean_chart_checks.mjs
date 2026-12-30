@@ -54,6 +54,17 @@ try{
  cmd('resume');
  assert(!q.rest&&q.port==='snow');
  console.log('PASS ladder departure and dry Snowbell reconnect');
+ // A diver can pass below the glass. Surface swimmers cannot cut through
+ // the deck, and neither the seabed nor the jetty becomes permeable.
+ const [lx,lz]=g.ladders.reef;
+ for(const [dx,dz] of [[.9,-8],[0,-3],[0,-11],[6,-8],[0,-19]]){
+   const x=lx+dx,z=lz+dz;
+   const u=(x-g.reef[0])*g.c+(z-g.reef[1])*g.s,v=(z-g.reef[1])*g.c-(x-g.reef[0])*g.s;
+   assert(!g.water(x,z)&&!g.pose({x:u,z:v,y:-.4}));
+   assert.equal(!!g.pose({x:u,z:v,y:-1.4}),dz!==-19);
+   assert(!g.pose({x:u,z:v,y:g.floor(u,v)-1}));
+ }
+ console.log('PASS dive under observation glass, ceiling, floor, surface and jetty');
  for(const [name,[x,z]] of Object.entries(g.ladders)){
    const u=(x-g.reef[0])*g.c+(z-g.reef[1])*g.s,v=(z-g.reef[1])*g.c-(x-g.reef[0])*g.s;
    assert(g.pose({x:u,z:v,y:-.42}),name);

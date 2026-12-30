@@ -10,6 +10,63 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## O8 · Passing charters and platform pets
+
+Use the O7 ocean preview with transparent water. Stage the updated
+connected voyage, voyage crew, ocean field, Reef art and surface shader.
+Use the matching ocean chart on the local preview host. Keep the normal
+traffic subscription on. Add `&charter-effects=0` to remove only the
+overhead wash and hum while preserving the boat and reboarding.
+
+The diver takes the velocity along the heading from the interpolated
+hull segment. The short wake uses existing foam on both sides of the
+surface. One looping motor follows the same envelope. Both fade from
+2 to 10 m of depth and from 5 to 26 m horizontally. No new messages,
+body, camera, save data or downloaded audio. A stationary, hidden,
+stale or replaced boat goes quiet. Pets on the deck follow in world
+space and use the existing Town gait clips. Seats and swimming reset
+the follow position.
+
+The O6 surface mask also blocked divers from reaching the observation
+window. Below the floating disk, divers can now swim through with a
+1.4 m ceiling. The server validates depth and seabed. The surface mask
+still controls walking, paddling and rescue. Keep the disk centered
+8 m north of the chart ladder if changing the platform.
+
+Run these checks against the staged project.
+
+- `node tools/island_i1/charter_view_checks.mjs STAGE`
+- `node tools/island_i1/ocean_chart_checks.mjs STAGE`
+- Copy `test_charter_wash.gd` to the stage and run
+  `godot --headless --path STAGE --script res://test_charter_wash.gd`.
+  Expect the PASS line and no assertions.
+
+One instrumented Lenovo TB361FU run with one Chrome tab, disposable
+accounts and a scripted desktop Chrome captain compared eastbound day
+and westbound dusk with the same diver near Town (-28.9, 284.44).
+The effects switch was off first, then on. The same shader ran in both.
+The host jumped between noon and sunset at turns. The diver refreshed
+immediately. The captain's regular clock poll lagged those forced jumps.
+Use the separate paired desktop recording to check synchronized light.
+
+| Lenovo diver | FPS | p95 ms | Worst ms | Frames over 100 ms |
+|---|---:|---:|---:|---:|
+| Effects off | 44.0 | 28.4 | 136.4 | 1 |
+| Effects on | 44.9 | 27.1 | 35.6 | 0 |
+
+Keep one nearby hull. No speedup claim from this short sample. The fox
+resumed run, walk and idle after the swim. Audio playback and clearance
+were instrumented. Speaker loudness still needs a listening check.
+Before O9, review the two surfacing gaps of 209.4 and 206.9 ms with
+the boat stopped and both effects silent. The trace includes first
+uses of WebGL programs and shader status waits. Gear setup reached
+193.6 ms and early swimming reached 199.2 ms. Track repeat memory
+and recovery in O9. The crossing comparison predates the separate
+glass clearance fix. A focused dusk swim on the Lenovo reached the
+pane, rose to the ceiling and swam out at 41.7 FPS. Two early swim
+frames of 208.2 and 202.1 ms preceded the window. Investigate these
+and the surfacing frames before expanding the effects.
+
 ## Wading before O8
 
 Use the O7 connected preview and stage the current player, Reef,

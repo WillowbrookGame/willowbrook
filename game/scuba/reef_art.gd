@@ -143,6 +143,10 @@ func _set_light(weight: float) -> void:
 func _exit_tree() -> void:
 	stream.close()
 
+func charter_wake(at: Vector3, yaw: float, strength: float) -> void:
+	_sea.set_shader_parameter("charter",Vector4(at.x,at.z,sin(yaw),cos(yaw)))
+	_sea.set_shader_parameter("wash",strength)
+
 func update_waterline(swimmer: Vector3, eye: Vector3) -> void:
 	# Recenter in whole grid steps so the waves remain anchored in world space.
 	_waterline.position = Vector3(snappedf(eye.x,2),0,snappedf(eye.z,2))

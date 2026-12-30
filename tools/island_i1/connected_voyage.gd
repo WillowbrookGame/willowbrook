@@ -24,6 +24,7 @@ var wash_audio: AudioStreamPlayer
 var waiting_water := 0
 var overhead: CharterView
 var traffic_enabled := true
+var charter_effects := true
 var animated_swimmer := true
 var watching_swimmer := false
 var below: SwimmerView
@@ -79,6 +80,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		var traffic=JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic')",true)
 		traffic_enabled = traffic!="0"
+		charter_effects = traffic_enabled and JavaScriptBridge.eval("new URLSearchParams(location.search).get('charter-effects')!=='0'",true)
 		ocean_crossing = JavaScriptBridge.eval("new URLSearchParams(location.search).get('ocean-crossing')==='1'",true)
 		animated_swimmer = traffic!="flat"
 		if JavaScriptBridge.eval("new URLSearchParams(location.search).get('clear-water')==='1'",true):
@@ -449,10 +451,12 @@ func receive_charter(tick: int, hull: Variant) -> void:
 		overhead=CharterView.new()
 		dive_prep.reef.add_child(overhead)
 		overhead.setup(boat)
+	overhead.effects_enabled=charter_effects
 	overhead.push(tick,hull)
 
 func land(disconnected: bool) -> void:
 	# The view belongs to the retiring Reef, never the saved deck.
+	if overhead: overhead.clear()
 	overhead=null
 	dive_info={}
 	dive_departed=false
@@ -1033,6 +1037,54 @@ class CharterView extends Node3D:
 	var craft:=0
 	var display_tick:=0.
 	var last_ms:=0
+	var effects_enabled:=true
+	var strength:=0.
+	var motor: AudioStreamPlayer
+
+	# A quiet, band-limited outboard loop. Whole cycles meet at the seam.
+	# Allocate only for a moving boat within earshot.
+	func _make_motor() -> void:
+		var sound:=AudioStreamWAV.new()
+		sound.format=AudioStreamWAV.FORMAT_16_BITS
+		sound.mix_rate=8000
+		sound.loop_mode=AudioStreamWAV.LOOP_FORWARD
+		sound.loop_end=2000
+		var pcm:=PackedByteArray()
+		pcm.resize(sound.loop_end*2)
+		for i in sound.loop_end:
+			var t:=TAU*i/sound.loop_end
+			var rev:=t*24.+.17*sin(t*3.)
+			var hum:=.36*sin(rev)+.24*sin(2.*rev)+.13*sin(3.*rev)+.06*sin(5.*rev)
+			pcm.encode_s16(i*2,roundi(32767.*hum*(.85+.15*sin(t*7.))))
+		sound.data=pcm
+		motor=AudioStreamPlayer.new()
+		motor.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
+		motor.stream=sound
+		add_child(motor)
+
+	func _quiet() -> void:
+		if strength>0.:
+			strength=0.
+			get_parent().art.charter_wake(Vector3.ZERO,0.,0.)
+		if motor and motor.playing: motor.stop()
+
+	func _effects(reef, speed: float, dt: float) -> void:
+		if not effects_enabled or not visible or speed<.45:
+			_quiet()
+			return
+		var offset: Vector3=reef.diver.position-position
+		var shallow:=1.-smoothstep(2.,10.,-reef.diver.position.y)
+		var near:=1.-smoothstep(5.,26.,Vector2(offset.x,offset.z).length())
+		var gain:=near*shallow*smoothstep(.45,8.,speed)
+		if gain<.005:
+			_quiet()
+			return
+		strength=move_toward(strength,gain,dt*4.)
+		reef.art.charter_wake(position,rotation.y,strength)
+		if not motor: _make_motor()
+		motor.volume_db=-21.+linear_to_db(strength)
+		motor.pitch_scale=.78+.35*smoothstep(0.,15.,speed)
+		if not motor.playing: motor.play()
 
 	func setup(source: Node3D) -> void:
 		hide()
@@ -1046,6 +1098,7 @@ class CharterView extends Node3D:
 			add_child(copy)
 
 	func clear() -> void:
+		_quiet()
 		hide()
 		craft=0
 		samples.clear()
@@ -1079,6 +1132,14 @@ class CharterView extends Node3D:
 		rotation.y=lerp_angle(a.yaw,b.yaw,t)
 		var reef=get_parent()
 		visible=reef.caverns.current<0 and reef.diver.position.distance_squared_to(position)<32.*32.
+		# Same timestamped segment as the displayed hull. No engine for a
+		# stalled feed, a replacement craft or a mooring correction.
+		var speed:=0.
+		if b.tick>a.tick:
+			var velocity: Vector3=(b.pos-a.pos)*(60./(b.tick-a.tick))
+			if velocity.length_squared()<25.*25.:
+				speed=absf(velocity.dot(Vector3(sin(rotation.y),0,cos(rotation.y))))
+		_effects(reef,speed,dt)
 
 # The clear patch borrows the equipped rig. Outside it the existing
 # portrait projects onto opaque water. Never draw both at once.

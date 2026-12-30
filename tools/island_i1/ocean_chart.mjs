@@ -35,7 +35,12 @@ export class OceanChart {
   }
   pose(m){
     const {x,z}=this.town(m.x,m.z);
-    return [x,z,m.y].every(Number.isFinite)&&this.water(x,z)&&m.y>=Math.min(-.55,this.floor(m.x,m.z)-.15)&&m.y<=1.5;
+    if(![x,z,m.y].every(Number.isFinite))return false;
+    // Match ocean_field.limit in Reef height coordinates. Leave the surface
+    // mask closed to paddlers, pickups and launches above the diver.
+    const [lx,lz]=this.ladders.reef;
+    const under=m.y<=-1.39 && Math.hypot(x-lx,z-lz+8)<8.51;
+    return (this.water(x,z)||under)&&m.y>=Math.min(-.55,this.floor(m.x,m.z)-.15)&&m.y<=1.5;
   }
   // Point to a real part of the sand rim. Choose a dry point just inland
   // along the same normal so exiting cannot throw the walker back in.

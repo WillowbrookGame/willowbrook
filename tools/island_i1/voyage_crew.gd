@@ -175,6 +175,43 @@ func _visitor_moving(row: Dictionary) -> bool:
 		return row.rest.get("moving",false) and state.tick-row.rest.tick<8
 	return row.get("moving",false)
 
+# Keep a short lead in world space so turning in place does not orbit
+# the pet around the player. Reset across seats, swims and teleports.
+func _deck_pet(pet: Node3D, row: Dictionary) -> void:
+	if not pet.has_meta("species"): return
+	if row.boat or row.port!="reef" or row.has("rest"):
+		if pet.has_meta("foot"):
+			pet.remove_meta("foot")
+			pet.remove_meta("origin")
+			pet.remove_meta("goal")
+			pet.remove_meta("face")
+			pet.rotation.y=0.
+			Pets.animate(pet,0.)
+		return
+	var dt:=clampf(get_process_delta_time(),.001,.1)
+	var origin:=pet.get_parent_node_3d().global_position
+	var travel:=origin-Vector3(pet.get_meta("origin",origin))
+	pet.set_meta("origin",origin)
+	var goal:=pet.global_position
+	if travel.length_squared()<.000001 and pet.has_meta("goal"):
+		goal=pet.get_meta("goal")
+	pet.set_meta("goal",goal)
+	var foot: Vector3=pet.get_meta("foot",goal)
+	var delta:=goal-foot
+	if delta.length_squared()>9.:
+		foot=goal
+		delta=Vector3.ZERO
+	var step:=delta*(1.-exp(-14.*dt))
+	foot+=step
+	pet.global_position=foot
+	pet.set_meta("foot",foot)
+	var pace:=step.length()/dt
+	var yaw: float=pet.get_meta("face",pet.global_rotation.y)
+	if pace>.12: yaw=lerp_angle(yaw,atan2(step.x,step.z),1.-exp(-12.*dt))
+	pet.global_rotation.y=yaw
+	pet.set_meta("face",yaw)
+	Pets.animate(pet,pace)
+
 func _draw_crew() -> void:
 	boat.visible = not in_activity and (state.aboard or not state.busy)
 	var seen := {}
@@ -259,7 +296,9 @@ func _draw_crew() -> void:
 				blend = .07
 			anim.play(clip,blend)
 			actor.set_meta("clip",clip)
-		actor.get_child(1).position.x = -.66 if row.seat==1 else .66
+		var pet:=actor.get_child(1) as Node3D
+		pet.position=Vector3(-.66 if row.seat==1 else .66,0,-.4)
+		_deck_pet(pet,row)
 	first_arrival = false
 	for id in figures.keys():
 		if not seen.has(id):
