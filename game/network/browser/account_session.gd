@@ -569,7 +569,7 @@ func _forget_local_world() -> void:
 	var trip := tree.root.get_node_or_null(TRAVEL.LAYER)
 	if trip: trip.dismiss()
 	for key in ["balloon_arrival","balloon_return","balloon_dive","balloon_pins","willowbrook_profile",
-			"mail_runner","dash_return",
+			"mail_runner","dash_return","airfield_dash",TRAVEL.ACTIVITY_RETURN,
 			"room_destination","room_plot","town_room_return","paintball_town_return","paintball_online",
 			"neighborhood_block","neighborhood_town_return","neighborhood_resume_at_door"]:
 		if tree.has_meta(key):

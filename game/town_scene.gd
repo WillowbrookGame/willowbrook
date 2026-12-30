@@ -82,7 +82,45 @@ func show_pilot(remote: Dictionary, pos: Vector3, delta: float) -> bool:
 	return _at_field() and air_link.field.show_pilot(remote,pos,delta)
 
 
+# Only fixed walk-up activities can resume a pose. Boats, flights, rooms
+# and missions continue to use their own validated arrivals.
+func activity_departure(path: String) -> Dictionary:
+	if not shared_world or indoor or not player.is_on_floor(): return {}
+	if vehicles and (vehicles.is_driving() or vehicles.vehicle_sitting()): return {}
+	if town_skating and town_skating.riding: return {}
+	var marker: StringName
+	match path:
+		"res://game/balloon_climb/climb.tscn" when _at_balloon(): marker = &"balloon_return"
+		"res://game/mail_dash/dash.tscn" when _near_dash(): marker = &"dash_return"
+		ARENA when _near_door(): marker = &"paintball_town_return"
+		SKATE_QUEST.PARK when skate_town and skate_town._target()==0: marker = SKATE_QUEST.RETURN
+		_: return {}
+	return {"marker":marker,"position":player.global_position,"field":_at_field(),
+		"yaw":look_yaw,"pitch":look_pitch,"shoulder":look_shoulder,"first":first_person,
+		"third_pitch":_third_person_pitch}
+
+
+func _resume_activity(back: Dictionary) -> void:
+	if back.is_empty() or not shared_world or back.field!=_at_field(): return
+	# The normal marker has already selected a safe landing and loaded the
+	# correct region. Discard obsolete positions if the entrance moved.
+	var pos: Vector3 = back.position
+	if not pos.is_finite() or pos.distance_to(player.global_position)>5.: return
+	player.global_position = pos
+	player.reset_physics_interpolation()
+	first_person = back.first
+	look_pitch = back.pitch
+	_third_person_pitch = back.third_pitch
+	look_shoulder = back.shoulder
+	restore_walking_camera(back.yaw)
+
+
 func _ready() -> void:
+	# Consume even on a redirect (for example a skydive from the balloon).
+	var tree := get_tree()
+	var back: Dictionary = tree.get_meta(TRAVEL.ACTIVITY_RETURN,{})
+	if tree.has_meta(TRAVEL.ACTIVITY_RETURN): tree.remove_meta(TRAVEL.ACTIVITY_RETURN)
+	if not back.is_empty() and not tree.has_meta(back.marker): back = {}
 	super._ready()
 	var enabled := "--ferry-stream" in OS.get_cmdline_user_args()
 	if enabled:
@@ -121,6 +159,7 @@ func _ready() -> void:
 		skyhill_trail = load("res://game/skyhill/shared_trail.gd").new()
 		shared_world.add_child(skyhill_trail)
 		skyhill_trail.setup(self)
+	_resume_activity(back)
 	if _full_trail and get_tree().has_meta("valley_return"):
 		get_tree().remove_meta("valley_return")
 		crossing.call("return_to_landing")

@@ -21,6 +21,7 @@ const ROUTES := {
 	"res://game/balloon_climb/climb.tscn":["town","Balloon Climb"],
 }
 const LAYER := "WillowbrookTravel"
+const ACTIVITY_RETURN := &"willowbrook_activity_return"
 var _web: JavaScriptObject
 var _interior: Resource
 var _worker: Thread
@@ -78,6 +79,19 @@ static func preview(tree: SceneTree, key: String, title: String) -> CanvasLayer:
 
 
 static func change(tree: SceneTree, path: String, interior := "") -> Error:
+	# Capture before the old scene leaves the tree, but commit the one-shot
+	# walking pose only if the swap succeeded. No player or scene references.
+	var origin := tree.current_scene
+	var back: Dictionary = {}
+	if origin and origin.has_method("activity_departure"):
+		back = origin.activity_departure(path)
+	var result := await _swap(tree,path,interior)
+	if result==OK and not back.is_empty():
+		tree.set_meta(ACTIVITY_RETURN,back)
+	return result
+
+
+static func _swap(tree: SceneTree, path: String, interior: String) -> Error:
 	var origin := tree.current_scene
 	var cover := tree.root.get_node_or_null(LAYER)
 	# A redirect can occur in scene_changed, before the first draw. Only

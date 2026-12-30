@@ -11,7 +11,7 @@ func _ready() -> void:
 	stage.size = Vector2i(360,456)
 	stage.transparent_bg = true
 	stage.own_world_3d = true
-	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	stage.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(stage)
 	var image := TextureRect.new()
 	image.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
