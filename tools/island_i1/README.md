@@ -48,6 +48,29 @@ The short wet sample includes controller activation and instrumentation.
 Measure before retaining a warm scene. Recheck the pier camera, physical
 pad and two live crew members during O5. Keep moving jumps gated.
 
+### Clear water from the platform and while swimming
+
+Add `&clear-water=1` to the connected O4 preview. The same nine shallow
+meshes stay resident from deck to surface swim, ladder and window. The
+patch follows the swimmer independently of the dry checkpoint. Visibility
+still fades at grazing angles and outside the shallow bay. While using
+clear water, the camera lifts over the pier and shortens its reach under
+the striped shelter. Omit the flag for the original water and framing.
+
+One Lenovo TB361FU run on 29 Dec 2026, with a single Chrome tab, compared
+with the saved O4 swim at fe21dc0. Both follow the same four moving legs.
+The tablet stopped for screenshots outside the timed legs.
+
+| Surface swim | Seconds | FPS | p95 frame | Worst | Frames ≥100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier O4 baked | 13.50 | 47.18 | 39.0 ms | 46.9 ms | 0 |
+| Clear | 13.51 | 42.62 | 40.6 ms | 54.6 ms | 0 |
+
+The clear run kept one patch instance through the route and never prepared
+or loaded the Reef scene. Two frames ≥100 ms occurred during admission
+(727 and 106 ms). This short comparison includes the framing changes and
+ordinary run variation. Keep the opt-in control for further comparisons.
+
 ## O3 · Open Shelf crossing
 
 Use `?island-travel=1&ocean-crossing=1` on a staged connected preview.
@@ -122,8 +145,8 @@ the shallow crest and review recorded frame gaps before expanding.
 
 ## O2 · Clear water over the Reef
 
-Add `&clear-water=1` to the connected island preview to try the clear
-patch aboard a charter or at the platform window. Remove it to use the
+O2 introduced `&clear-water=1` aboard a charter and at the platform
+window. See O4 above for the expanded coverage. Remove it to use the
 baked surface. Keep the existing traffic settings. This is a surface
 experiment only. Boat physics, underwater controls, progress and host
 admission stay unchanged.

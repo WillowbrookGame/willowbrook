@@ -1,5 +1,5 @@
 extends RefCounted
-## O2. A single camera looks through the water in the existing shallow bay.
+## One clear patch for the charter, platform and surface swimmer.
 ## No Reef scene, dive state, actors, saves or second environment.
 const KIT := "res://game/scuba/reef_kit/reef-"
 const PARTS := ["sand","bay-3","shoals-3","kingdom","kingdom-gardens-1",
@@ -164,11 +164,24 @@ func covers(p: Vector3) -> bool:
 
 func update(v,dt: float) -> void:
 	if disabled: return
-	if v.state.is_empty() or v.failure or not (v.state.aboard or v.deck_mode=="window"):
+	if v.state.is_empty() or v.failure or not v.stops.has("reef"):
 		release(v)
 		return
-	var p: Vector3=v.boat.position if v.state.aboard else v.stops.reef.root.position+Vector3(.9,0,21)
-	var anchor: Vector3=v.stops.reef.root.position+Vector3(0,0,39)
+	# The host supplies deck only for visitors at the Reef Platform.
+	# Keep one set of meshes through the walk, splash and climb. The dry
+	# checkpoint stays on the deck while the swimmer moves independently.
+	var pier: Vector3=v.stops.reef.root.position
+	var p: Vector3
+	if v.state.aboard:
+		p=v.boat.position
+	elif v.deck_mode=="window":
+		p=pier+Vector3(.9,0,21)
+	elif v.state.has("deck") and v.stops.reef.safe:
+		p=pier+(v.swimmer if v._swimming() else v.local_pos)
+	else:
+		release(v)
+		return
+	var anchor:=pier+Vector3(0,0,39)
 	var distance:=p.distance_to(anchor)
 	if not root:
 		if distance>ENTER: return

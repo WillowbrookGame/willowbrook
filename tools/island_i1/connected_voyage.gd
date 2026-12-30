@@ -894,10 +894,24 @@ func _visitor_camera(origin: Vector3) -> void:
 	else:
 		var pivot := origin+(swimmer+Vector3.UP*.55 if _swimming() else local_pos+Vector3.UP*1.48)
 		var yaw := Basis(Vector3.UP,_view_yaw+PI)
-		var boom := yaw*Basis(Vector3.RIGHT,clampf(_view_pitch,-.48,.14))
-		var eye := pivot+boom*Vector3(.7,.3,3.85)
+		var pitch := _view_pitch
+		var arm := yaw*Basis(Vector3.RIGHT,clampf(pitch,-.48,.14))*Vector3(.7,.3,3.85)
+		if shallows and state.has("deck") and deck_mode in ["","swim"]:
+			var eye_local := pivot-origin+arm
+			if _swimming():
+				# Lift over the pier on splashdown, then ease back to free look.
+				var pier := maxf(absf(eye_local.x)-2.5,absf(eye_local.z-9.25)-4.25)
+				var lift := 1.-smoothstep(0.,1.6,pier)
+				pitch-=.41*lift*smoothstep(-1.05,-.17,pitch)
+				arm=yaw*Basis(Vector3.RIGHT,clampf(pitch,-.58,.14))*Vector3(.7,.3,3.85)
+			else:
+				# Keep the lens under the striped shelter when looking down.
+				var roof := maxf(absf(eye_local.x+3.2)-2.8,absf(eye_local.z-21.)-3.85)
+				var limit := clampf((2.88-(pivot.y-origin.y))/maxf(arm.y,.01),0.,1.)
+				arm*=lerpf(limit,1.,smoothstep(0.,1.25,roof))
+		var eye := pivot+arm
 		eye.y = maxf(eye.y,origin.y+.45)
-		camera.global_transform = Transform3D(yaw*Basis(Vector3.RIGHT,_view_pitch),eye)
+		camera.global_transform = Transform3D(yaw*Basis(Vector3.RIGHT,pitch),eye)
 		if gear_up:
 			var focus := origin+local_pos+Vector3.UP*.83
 			var shot := Transform3D(yaw,focus+yaw*Vector3(0,.32,2.68)).looking_at(focus)
