@@ -62,6 +62,7 @@ func _run() -> void:
 	walker.held.clear()
 	for i in 30: await physics_frame
 	_check(town.current_zone_id()=="town" and link.swing==0. and not link.hud.visible,"Leave on foot")
+	_check(not link.room.visible and not link.room.can_process(),"Closed Library is dormant")
 	_check(town.player==walker and town.camera==camera and not town.changing,"Preserve the walker and camera")
 	walker.position = Vector3(-16,.1,9)
 	var old = weakref(link.room)

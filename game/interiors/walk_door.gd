@@ -167,9 +167,13 @@ func setup(color: Color, depth: float, latch := false) -> void:
 
 # Only a narrow seam opens before the live view is ready. Cover the
 # original painted facade behind it and keep the threshold solid.
-func unlatch(amount: float) -> void:
+func cover(lit: bool) -> void:
 	screen.material_override = _light
-	screen.visible = amount > 0.
+	screen.visible = lit
+
+
+func unlatch(amount: float) -> void:
+	cover(amount > 0.)
 	swing(amount)
 
 

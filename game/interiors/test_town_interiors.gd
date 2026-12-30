@@ -24,6 +24,8 @@ func _run() -> void:
 	var walker = town.player
 	var camera = town.camera
 	var outside = walker.get_parent()
+	var previous_room: WeakRef
+	var previous_space: WeakRef
 	for i in 24: await physics_frame
 	_check(link.room==null,"Do not prepare a room at spawn")
 	for key in link.NAMES:
@@ -31,6 +33,8 @@ func _run() -> void:
 		walker.global_position = frame.to_global(Vector3(0,.06,1.45))
 		town.restore_walking_camera(frame.rotation.y)
 		for i in 30: await physics_frame
+		if previous_room:
+			_check(not previous_room.get_ref() and not previous_space.get_ref(),"Retire previous room and collision before "+key)
 		_check(link.id==key and link.space==null and link._paths.is_empty(),"No work on approach to "+key)
 		if key=="museum":
 			_check(ResourceLoader.has_cached("res://game/firefly/bugs/lobby.gd"),"Shared lobby script prepared")
@@ -89,6 +93,12 @@ func _run() -> void:
 				_check(link.swing>0. and not frame.stop.disabled,"Latch holds at "+key)
 			for i in (90 if enter else 30): await physics_frame
 			_check(link.swing==1. and link._source().screen.visible,"Open view at "+key)
+			var view : WeakRef = weakref(link._view)
+			var window : WeakRef = weakref(link._window)
+			_check(link._window.world_3d==town.get_world_3d() and link._window.render_target_update_mode==SubViewport.UPDATE_WHEN_VISIBLE,"Only project visible door in shared world "+key)
+			_check(root.get_camera_3d()==camera,"Retain main lens "+key)
+			if town.shared_world:
+				_check(town.shared_world.stream_eye().is_equal_approx(camera.global_position),"Preview cannot steer stream "+key)
 			_check(camera.global_position.distance_to(before)<.08 and town.arena_avatar.visible,"Hold view while opening "+key)
 			walker.touch_motion = Vector2.UP
 			for i in 32:
@@ -101,8 +111,13 @@ func _run() -> void:
 			_check(link.inside==enter and link.hud.visible==enter,"Room UI at "+key)
 			_check(walker.get_parent()==(link.space if enter else outside),"Room coordinates at "+key)
 			_check(walker==town.player and camera==town.camera and walker.is_on_floor(),"Continuity at "+key)
+			_check(not link._window and not link._glass and not window.get_ref() and not view.get_ref(),"Release viewport and lens at "+key)
+			_check(not frame.screen.material_override and not link.inner.screen.material_override and not frame.screen.visible and not link.inner.screen.visible,"No stale doorway texture at "+key)
+			_check(link.space.visible==enter,"No closed room drawn from outside "+key)
 			_check(link.swing==0. and not frame.stop.disabled,"Close behind player at "+key)
 			if failures: break
+		previous_room = weakref(link.room)
+		previous_space = weakref(link.space)
 		print(key," checked")
 		if failures: break
 	walker.position = Vector3(0,.04,2)
