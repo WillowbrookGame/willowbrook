@@ -24,7 +24,18 @@ func _ready() -> void:
 	add_child(reserve)
 	reserve.build_preview()
 	add_child(water)
-	water.setup(_sky,camera)
+	var gradient: ShaderMaterial
+	if OS.has_feature("web"):
+		# Hiding Town also hides its sun. Keep the same shader variants with a
+		# local, shadowless sun and a private copy of Town's gradient sky.
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = Vector3(-62,-35,0)
+		add_child(sun)
+		_sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		TOWN_WEATHER.dress_sky(_sky,sun)
+		sun.light_energy = .16
+		gradient = _sky.sky.sky_material as ShaderMaterial
+	water.setup(_sky,camera,gradient)
 	water.hide()
 	add_child(fx)
 	add_child(waves)
