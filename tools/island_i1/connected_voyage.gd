@@ -82,9 +82,9 @@ func _ready() -> void:
 		var traffic=JavaScriptBridge.eval("new URLSearchParams(location.search).get('reef-traffic')",true)
 		traffic_enabled = traffic!="0"
 		charter_effects = traffic_enabled and JavaScriptBridge.eval("new URLSearchParams(location.search).get('charter-effects')!=='0'",true)
-		ocean_crossing = JavaScriptBridge.eval("new URLSearchParams(location.search).get('ocean-crossing')==='1'",true)
+		ocean_crossing = JavaScriptBridge.eval("new URLSearchParams(location.search).get('ocean-crossing')!=='0'",true)
 		animated_swimmer = traffic!="flat"
-		if JavaScriptBridge.eval("new URLSearchParams(location.search).get('clear-water')==='1'",true):
+		if JavaScriptBridge.eval("new URLSearchParams(location.search).get('clear-water')!=='0'",true):
 			shallows = preload("res://connected_shallows.gd").new()
 	look_stick.camera_control = true
 	for stick in [move_stick,look_stick]:

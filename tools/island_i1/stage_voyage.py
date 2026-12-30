@@ -58,8 +58,12 @@ if '--connected' in sys.argv:
         dest = target/name
         dest.parent.mkdir(exist_ok=True,parents=True)
         shutil.copy2(src,dest)
-    for src in [*HERE.glob('connected*'), HERE/'shared_flight.gd', HERE/'flight_controls.gd']:
+    # These files are resolved at the project root by the shared beach
+    # and rescue scripts. A clean stage must work without a prior ocean build.
+    ocean = ['ocean_field.gd', 'ocean_grid.json', 'ocean_pickup.gd']
+    for src in [*HERE.glob('connected*'), HERE/'shared_flight.gd', HERE/'flight_controls.gd',
+                *(HERE/name for name in ocean)]:
         meta['sha256'][src.relative_to(root).as_posix()] = hashlib.sha256(src.read_bytes()).hexdigest()
-        if src.suffix=='.gd':
+        if src.suffix == '.gd' or src.name in ocean:
             shutil.copy2(src,target/src.name)
 (target/'inputs.json').write_text(json.dumps(meta,indent=2))

@@ -3,7 +3,7 @@
 For the full game, start with the [connected preview](#i9---connected-game-preview).
 The earlier milestones below describe standalone test scenes. The normal
 Web export ignores this directory. The connected preview needs the staged
-client, the matching local host and `?island-travel=1`. The standard game
+client and matching local host. The standard game
 keeps the current activity routes. Travel recovery and progress belong
 to the server. Use disposable accounts for the preview.
 
@@ -1956,8 +1956,18 @@ Open the printed loopback URL with the temporary accounts shown in the
 console. Each launch uses a fresh local server store. The Sky Pilot stands
 by the Airfield runway. Ask for a guided ride or complete the three Air Mail
 courses for manual flight. Take the ferry and walk to the offshore end of
-the charter pier for the boat. Walk away to use normal fishing. Omit the
-island-travel query or launch the standard host to test fallback play.
+the charter pier for the boat. Walk away to use normal fishing. The W9 connected preview opens the shared world at the plain URL.
+It enables the shared Reef, transparent water, residential streets and
+interiors. The host enables open ocean, surveyed jumps and home visits.
+The original Dive Shop option remains available.
+
+For rollback, finish any dive, settle rewards, leave the crew and return to
+Town. Reload the same origin with `?shared-world=0` alone to restore the
+earlier streamed Town defaults. Remove the query to switch back. Keep the
+same host running to retain disposable progress. The switch changes the
+client route and leaves server capabilities available for other players.
+The separate `?classic=1` option bypasses streaming entirely. This is a
+local preview procedure. The stock package does not stage the island files.
 
 The preview uses one authenticated /play connection. The normal account
 store owns the last safe port, license, pet, quests and garage. A short

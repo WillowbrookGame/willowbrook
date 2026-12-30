@@ -244,13 +244,17 @@ function willowbrookLaunchArgs(search) {
 	for (const flag of ['town-stream', 'ferry-stream', 'airfield-stream', 'library-stream', 'interiors-stream']) {
 		if (options.get(flag) !== '0') args.push('--' + flag);
 	}
-	if (options.get('home-door') === '1' && args.includes('--interiors-stream')) args.push('--home-door');
-	if (options.get('cedar') === '1' && args.includes('--home-door')) args.push('--cedar-grove');
-	if (options.get('maple') === '1' && args.includes('--cedar-grove')) args.push('--maple-hollow');
+	// A single opt-out restores the previous streamed Town defaults. Explicit
+	// component overrides remain available for older diagnostic bookmarks.
+	const shared = args.includes('--town-stream') && options.get('shared-world') !== '0';
+	const enabled = key => options.has(key) ? options.get(key) === '1' : shared;
+	if (enabled('home-door') && args.includes('--interiors-stream')) args.push('--home-door');
+	if (enabled('cedar') && args.includes('--home-door')) args.push('--cedar-grove');
+	if (enabled('maple') && args.includes('--cedar-grove')) args.push('--maple-hollow');
 	if (lazyTemplate && options.get('lazy-scene') !== '0') args.push('--willowbrook-lazy-scene');
-	if (options.get('island-travel') === '1' && args.includes('--airfield-stream') && args.includes('--ferry-stream')) args.push('--island-travel');
-	if (options.get('shared-world') === '1' && args.includes('--town-stream')) args.push('--shared-world');
-	if (options.get('shared-reef') === '1' && args.includes('--shared-world') && args.includes('--island-travel')) args.push('--shared-reef');
+	if (enabled('island-travel') && args.includes('--airfield-stream') && args.includes('--ferry-stream')) args.push('--island-travel');
+	if (shared) args.push('--shared-world');
+	if (shared && enabled('shared-reef') && args.includes('--island-travel')) args.push('--shared-reef');
 	return args;
 }
 const worldArgs = willowbrookLaunchArgs(location.search);
