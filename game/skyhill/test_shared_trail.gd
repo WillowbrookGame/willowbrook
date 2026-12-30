@@ -84,6 +84,9 @@ func run() -> void:
 		push_error("Cable missed Academy")
 		quit(1)
 		return
+	check(route.park==park and not park.is_visible_in_tree() and not park.hud.visible and not park.can_process(),"Park sleeps during private lesson")
+	check(not park.walker.can_process() and route.session.zone.is_empty(),"Walker disabled and presence suspended")
+	check(not park._academy_ride.active,"Outbound cabin reset")
 	# The native in-memory override does not persist across school instances.
 	route.academy.glider.licensed = true
 	route.academy._dismiss()
@@ -95,7 +98,27 @@ func run() -> void:
 	if not route.park:
 		quit(1)
 		return
-	check(route.park._near_academy(),"Return stop")
+	check(route.park==park and park.is_visible_in_tree() and park.hud.visible and park.can_process(),"Resume same park")
+	check(route.park._near_academy() and park.walker.is_on_floor(),"Return stop")
+	park._touch_seen = true
+	park._refresh_deck_hud()
+	await wait_frames(4)
+	check(park._look_control.visible and park.action.visible and park._look_control.get_global_rect().end.x+10 <= park.action.get_global_rect().position.x,"Room between Look and Ride")
+	check(park.find_children("DeckVisitors*","CanvasLayer",false,false).size()==1 and route.session.zone=="skyhill","Only one public session")
+	# Catch stale cabin, duplicate menus and stuck control state on a second visit.
+	park._visit_academy()
+	await wait_frames(235)
+	if not route.academy:
+		push_error("Repeat visit failed")
+		quit(1)
+		return
+	route.academy.glider.licensed = true
+	route.academy._dismiss()
+	route.academy._go_back()
+	await wait_frames(235)
+	verify()
+	check(route.park==park and park._near_academy() and park.walker.is_on_floor(),"Repeat return to same park")
+	check(park.find_children("DeckVisitors*","CanvasLayer",false,false).size()==1 and route.session.zone=="skyhill","No duplicate menus")
 	route.park._return_to_town()
 	await wait_frames(15)
 	verify()

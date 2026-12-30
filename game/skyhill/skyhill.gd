@@ -112,6 +112,7 @@ var _cue: AudioStreamPlayer
 var _elapsed := 0.0
 var _town_visit := false
 var _presence: Node
+var _visitor_hud: CanvasLayer
 var _avatar_id := AVATARS.DEFAULT
 var _style := "-----"
 var _network_modal := false
@@ -196,11 +197,7 @@ func begin_visit(arrival: Dictionary, returning: bool) -> void:
 	_setup_fly_in()
 	if returning:
 		if not shared_route: get_tree().remove_meta(ACADEMY_RETURN)
-		walker.global_position = walker.get_parent().to_global(ACADEMY_STOP + Vector3(1.25,.04,-.48))
-		_camera_pose(1.0)
-		walker.reset_physics_interpolation()
-		camera.reset_physics_interpolation()
-		ACADEMY_RIDE.reveal(self)
+		_arrive_at_station()
 	elif OS.has_feature("web") and not _town_visit:
 		# Only a fresh standalone visit can deep-link to the Academy. Let
 		# the return cable car dock here even with the same query string.
@@ -209,7 +206,7 @@ func begin_visit(arrival: Dictionary, returning: bool) -> void:
 	if _town_visit:
 		_presence = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 		if is_instance_valid(_presence):
-			_presence.bind_zone(PRESENCE.ZONE, self, walker, hud, shared_route.frame if shared_route else null)
+			_bind_visitors()
 			# Keep guidance below the multiplayer, wallet, and family-chat controls.
 			$HUD/Top.offset_top = 120.0
 
@@ -223,6 +220,51 @@ func begin_visit(arrival: Dictionary, returning: bool) -> void:
 
 # The baked groves carry the distant silhouettes. Reserve the detailed models
 # for pilots close enough to see individual branches, petals and park furniture.
+func _bind_visitors() -> void:
+	# Session controls belong to one connection to the public deck. Retire
+	# them with its peers when the player enters private practice.
+	if not shared_route:
+		_presence.bind_zone(PRESENCE.ZONE,self,walker,hud)
+		return
+	_visitor_hud = CanvasLayer.new()
+	_visitor_hud.name = "DeckVisitors"
+	add_child(_visitor_hud)
+	_presence.bind_zone(PRESENCE.ZONE,self,walker,_visitor_hud,shared_route.frame)
+
+func pause_for_academy() -> void:
+	_release_walk_look()
+	_clear_stick()
+	_pad.suspend()
+	_flight_keys.clear()
+	_academy_ride.cancel()
+	_cue.stop()
+	goals.silence()
+	atmosphere.set_suspended(true)
+	_presence.suspend_zone_for(self)
+	_visitor_hud.queue_free()
+	_visitor_hud = null
+	hud.hide()
+	hide()
+	# Inherited CollisionObject3Ds leave the physics space while disabled.
+	process_mode = Node.PROCESS_MODE_DISABLED
+
+func resume_from_academy() -> void:
+	_crossing_academy = false
+	# The player may have qualified for their own kit during this visit.
+	if not _own_pack: _setup_personal_pack()
+	_bind_visitors()
+	_on_deck()
+	_arrive_at_station()
+	_update_suspension()
+
+func _arrive_at_station() -> void:
+	walker.global_position = walker.get_parent().to_global(ACADEMY_STOP + Vector3(1.25,.04,-.48))
+	walker.velocity = Vector3.ZERO
+	_camera_pose(1.0)
+	walker.reset_physics_interpolation()
+	camera.reset_physics_interpolation()
+	ACADEMY_RIDE.reveal(self)
+
 func _limit_distant_detail() -> void:
 	for group: Node3D in [$Scenery, $Scenery/Woodland, $Scenery/EastBasin/PineGroves]:
 		for item in group.get_children():
@@ -303,7 +345,7 @@ func _update_suspension() -> void:
 	if not is_node_ready() or (shared_route and not _license):
 		return
 	var unavailable := _app_unfocused or _tab_hidden
-	atmosphere.set_suspended(unavailable or _paused)
+	atmosphere.set_suspended(unavailable or _paused or process_mode == Node.PROCESS_MODE_DISABLED)
 	if unavailable:
 		_release_walk_look()
 		_pack_hold = false
@@ -442,6 +484,8 @@ func _setup_walk_camera() -> void:
 	_look_control.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_look_control.hide()
 	get_viewport().size_changed.connect(_fit_walk_look)
+	action.resized.connect(_fit_walk_look)
+	town_return.resized.connect(_fit_walk_look)
 	_fit_walk_look()
 
 func _fit_walk_look() -> void:
@@ -450,8 +494,10 @@ func _fit_walk_look() -> void:
 	# The look stick owns touches before the action buttons. Leave a clear
 	# column for Launch, Stand up, Ride back up, Town and flight gear.
 	var extent := _look_control.size.x
-	if width >= walk_stick.offset_right + extent + 232.0:
-		_look_control.position.x = width - 214.0 - extent
+	var column := maxf(201.,maxf(action.size.x-action.offset_right,town_return.size.x-town_return.offset_right))
+	var left := width - column - 16. - extent
+	if left >= walk_stick.offset_right + 16.:
+		_look_control.position.x = left
 	else:
 		_look_control.position.y -= 244.0 if is_instance_valid(_kit_button) else 128.0
 

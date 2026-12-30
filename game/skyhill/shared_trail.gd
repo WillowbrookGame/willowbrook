@@ -27,7 +27,12 @@ func setup(host) -> void:
 	frame = town.shared_world.mount_region(&"SkyhillRegion",Transform3D(Basis.IDENTITY,Ridge.ORIGIN))
 	frame.process_mode = Node.PROCESS_MODE_PAUSABLE
 	# Replace the old decorative dead end and the two ridges crossing the hike.
-	town.get_node("TownLayout/SkyhillTrailhead/TrailScenery").hide()
+	var entrance: Node3D = town.get_node("TownLayout/SkyhillTrailhead")
+	entrance.get_node("TrailScenery").hide()
+	# Keep both posts out of the camera's path on the hike and shortcut.
+	# The prompt is reachable from either the path or the sign.
+	entrance.get_node("Sign").position.x = -3.7
+	entrance.get_node("InteractPoint").position.x = -1.65
 	for id in ["Skyline02","Skyline03"]:
 		town.get_node("TownLayout/TownScenery/Hills/"+id).hide()
 
@@ -154,7 +159,10 @@ func _activate_park(from_school: bool) -> void:
 	park.show()
 	park.process_mode = Node.PROCESS_MODE_INHERIT
 	park.hud.show()
-	park.begin_visit(_arrival(),from_school)
+	if from_school:
+		park.resume_from_academy()
+	else:
+		park.begin_visit(_arrival(),false)
 	_returning = false
 
 func leave(shortcut_exit: bool) -> void:
@@ -214,19 +222,13 @@ func to_academy(fly_in: bool) -> void:
 	academy.visit.cable_car = not fly_in
 	for key in ["WorldEnvironment","Sun"]: academy.get_node(key).free()
 	academy.position = frame.to_local(dock)-academy.STATION
-	park.free()
-	park = null
+	park.pause_for_academy()
 	ridge.hide()
 	town.camera.h_offset = 0.
 	town.camera.near = .05
 	frame.add_child(academy)
 
 func from_academy() -> void:
-	_prepare_park()
-	if not park:
-		academy.ride.cancel()
-		academy.mode = academy.Mode.WALK
-		return
 	academy.free()
 	academy = null
 	ridge.show()
