@@ -783,7 +783,13 @@ def bank(x,z,w,d,h,colors,full=True):
 for i,z in enumerate(range(30,79,6)):
     for x in [-2.2,60.5]:
         # A gap at +42 links the two gardens. Move that buttress to the far shore.
-        bank(-60.5 if x<0 and z==42 else x,z,5.1,5.0,R.uniform(4.1,6.7),[lavender,cool,yellow][i%3],i%2==1)
+        height=R.uniform(4.1,6.7)
+        if x<0 and z==30:
+            # Clear the swim lane below the platform glass (−2.35, 29.11).
+            # Keep the height draw above so the remaining banks stay fixed.
+            bank(-5.7,32,5.1,5.0,1.5,lavender,False)
+            continue
+        bank(-60.5 if x<0 and z==42 else x,z,5.1,5.0,height,[lavender,cool,yellow][i%3],i%2==1)
 for i,x in enumerate(range(4,60,7)):
     bank(x,74.6,5.7,5.1,R.uniform(4.3,6.7),cool,i%2==0)
 for i,x in enumerate(range(-58,-2,7)):

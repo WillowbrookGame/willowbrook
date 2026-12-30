@@ -49,6 +49,8 @@ func coast() -> void:
 	var beach: Array = read("coast")
 	for i in beach.size(): bank(point(beach[i-1]),point(beach[i]))
 	for island in read("voyage_ports").islands:
+		# A floating deck has no shoreline. Keep the Reef visible below it.
+		if island.shape=="platform": continue
 		var center := point(island.center)
 		bank(center,center,island.radius)
 	var survey: Dictionary = read("survey")

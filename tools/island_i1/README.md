@@ -23,11 +23,13 @@ opaque ocean. It uses the same wave phase, sunset tint and baked atlas.
 The central area fades down the baked terrain and shadow schools as the
 live bed appears. At grazing angles and by 20 m the old surface takes
 over. Nine existing sand, rock and coral mesh pieces load one per frame.
-The boat view uses 12 visual fish in one mesh. The platform window shows
-only the floor and six fish behind the diver to keep the glass unobstructed. The equipped diver moves
+The boat and the platform window use the same nine pieces and 12 visual
+fish in one mesh. The equipped diver moves
 between the portrait viewport and the main world, with one rig active.
 The clear patch unloads after leaving the area. Other Reef sectors and
 open ocean remain baked. No full Reef scene is required.
+
+### Original surface comparison before the rock moved
 
 One local Lenovo TB361FU pass per setting from f62a4cd, Chrome 159,
 same instrumented pack, sunset, three disposable peers, one browser tab.
@@ -50,19 +52,43 @@ long-term memory growth or run-to-run variation.
 
 Keep the clear patch optional and proceed to O3. Sailing stayed above 37 FPS on average across the passes, but the clear view cost 11% and turning slowed more. Try trimming the nearby geometry before making it the default.
 
-The captain and passenger could see the equipped diver beside the hull. The screenshots show no obvious square seam, double swimmer or glare hiding the boat. The first rock on the Shell Cove rim obscured the diver through the platform glass on the first run. The revised window draws sand and a small school behind the diver. Sailing and diving retain the rock.
+The captain and passenger could see the equipped diver beside the hull. The screenshots show no obvious square seam, double swimmer or glare hiding the boat. The first rock on the Shell Cove rim obscured the diver through the platform glass on the first run. For the initial retest the window drew only sand and a small school behind the diver.
 
 Baked frames of 100 ms or longer included admitted 202.3 ms, invite 158.3 ms, launch 137.2 ms.
 Clear frames of 100 ms or longer included admitted 211.5 ms, window 111.1 ms, invite 104.6 ms, launch 134.7 ms.
-The Shell Cove rim rock at Reef (−2.2, 30) is solid. The scripted
-peer could report a position inside that rock. This trial verifies
-visibility only. Verify the reachable swim path before making the
-glass a meeting point. The short final window retest recorded a 133.1 ms worst opening
+That scripted peer could report a position inside solid rock, so this
+comparison only checked visibility. The short cutaway retest recorded a 133.1 ms worst opening
 frame and 39.4 ms p95. Only the window was retested.
 Godot video memory peaked at 223.41 MiB on the clear
 crossings and measured 219.71 MiB after departure. The
 probe confirmed all pieces and the fish school released. Keep the
 original surface as the rollback and proceed to O3 independently.
+
+### Before O3 · Swim under the glass
+
+Moved the first Shell Cove rim bank from Reef (−2.2, 30) to (−5.7, 32).
+Its top is now 4.90 m below the surface, previously 0.67 m. Preserve the
+random draw in the generator to keep the rest of the Sanctuary fixed.
+The sector builds collision from the visible mesh. All four garden meshes
+matched the originals byte for byte. Rebake the distant water from the
+new Sanctuary and skip floating platforms when drawing coastlines.
+The glass now uses the boat's full patch with no camera cutaway.
+
+One automated swim on the physical Lenovo TB361FU, Chrome 159, one tab,
+clear water enabled, sunset. A desktop player watched through the glass.
+Both used the same local instrumented build based on f5ea4ad. The diver
+equipped gear, entered at the ladder, swam past the pane and back and
+returned to the deck. The observer saw the equipped diver with all nine
+pieces loaded. At 1.72 m depth the diver came within 1.1 cm of the pane
+center outbound and 5.7 cm inbound. Zero collision frames on the crossing.
+One slide contact on ascent after clearing the pane did not block return.
+
+The crossing including screenshot pauses took 4.96 s over 148 frames,
+29.87 FPS, p95 43.8 ms, worst 109.0 ms on approach. Outside that interval
+the largest gaps were 750.1 ms at admission, 158.4 ms equipping, 357.7 ms
+entering the water, 122.0 ms starting to swim and 101.5 ms returning.
+This checks reachability and visibility. It does not repeat the sailing
+comparison or establish the cause of the frame gaps. Keep clear water opt-in.
 
 ## I10 status and remaining work
 

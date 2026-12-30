@@ -20,7 +20,6 @@ var opening := 0.
 var pieces: Array[MeshInstance3D]=[]
 var disabled := false
 var hold := 0.
-var window := false
 
 func _ring() -> ArrayMesh:
 	# A square hole keeps the large opaque pass out of the transparent patch.
@@ -41,7 +40,6 @@ func _ring() -> ArrayMesh:
 	return result
 
 func _begin(v) -> void:
-	window=v.deck_mode=="window"
 	old_mesh=v.ocean.mesh
 	old_center=v.ocean.position
 	var pose: Array=v.chart.reef
@@ -114,13 +112,9 @@ func _fish() -> MeshInstance3D:
 	var body:=[Vector3(.43,0,0),Vector3(0,.18,0),Vector3(0,0,.115),
 		Vector3(0,-.18,0),Vector3(0,0,-.115),Vector3(-.34,0,0),
 		Vector3(-.54,.17,0),Vector3(-.54,-.17,0)]
-	for i in (6 if window else 12):
+	for i in 12:
 		var anchor:=Vector3(-10.+float(i%4)*1.1,-1.6-.23*(i%3),20.+floori(i/4)*1.04)
-		if window:
-			# Fish pass behind the observer's subject, below the bottom of the fins.
-			anchor=Vector3(-5.+float(i%3)*1.15,-3.75-.25*(i%3),28.4+floori(i/3)*1.08)
-		elif i>5:
-			anchor+=Vector3(-6.,-.55,-8.)
+		if i>5: anchor+=Vector3(-6.,-.55,-8.)
 		for j in [0,1,2,0,2,3,0,3,4,0,4,1,5,2,1,5,3,2,5,4,3,5,1,4,5,6,7]:
 			geo.set_color(Color("ff9f26") if j>=5 else [Color("ffe253"),Color("6cdcff"),Color("ff724a")][i%3])
 			geo.set_uv(Vector2(i,body[j].x))
@@ -176,8 +170,6 @@ func update(v,dt: float) -> void:
 	var p: Vector3=v.boat.position if v.state.aboard else v.stops.reef.root.position+Vector3(.9,0,21)
 	var anchor: Vector3=v.stops.reef.root.position+Vector3(0,0,39)
 	var distance:=p.distance_to(anchor)
-	if root and window!=(v.deck_mode=="window"):
-		release(v)
 	if not root:
 		if distance>ENTER: return
 		_begin(v)
@@ -189,9 +181,7 @@ func update(v,dt: float) -> void:
 			return
 	else:
 		hold=0.
-	# The viewing glass looks into a Sanctuary rock rising to -0.67 m.
-	# Give only that camera a cutaway. Retain the true rock for sailing and diving.
-	if pieces.size()<(1 if window else PARTS.size()):
+	if pieces.size()<PARTS.size():
 		if not _piece():
 			disabled=true
 			release(v)
