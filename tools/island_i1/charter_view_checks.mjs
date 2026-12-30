@@ -36,6 +36,8 @@ assert.equal(seats(),undefined);
 west.sim.boat.x-=24;
 west.rider.online=false;
 assert.equal(seats().length,1);
+assert.equal(nearestCharter(sea,[east,west],diver,true,west.id).id,east.id);
+assert.equal(nearestCharter(sea,[west],diver,true,west.id),null);
 west.captain.online=false;
 assert.equal(one(diver).id,east.id);
 west.rider={online:true};

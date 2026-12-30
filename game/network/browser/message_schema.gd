@@ -763,6 +763,16 @@ static func _rally(m: Dictionary) -> bool:
 			return true
 	return false
 
+static func _overhead_hull(hull: Variant) -> bool:
+	if hull is Dictionary and hull.has("seats"):
+		if not hull.seats is Array or hull.seats.size()>2: return false
+		var used := {}
+		for seat in hull.seats:
+			if not seat is Dictionary or not _whole(seat.get("seat"),1,2) or used.has(seat.seat): return false
+			if not _text(seat.get("character"),16) or (seat.has("suit") and not DIVE_LOG.allowed(seat.suit)): return false
+			used[seat.seat]=true
+	return hull is Dictionary and _whole(hull.get("id"),1,2147483647) and _num(hull.get("x"),-5000,5000) and _num(hull.get("z"),-5000,5000) and _num(hull.get("yaw"),-10,10)
+
 static func valid(message: Variant) -> bool:
 	if not message is Dictionary or not message.get("type") is String:
 		return false
@@ -792,15 +802,9 @@ static func valid(message: Variant) -> bool:
 			if m.get("status")=="overhead":
 				if not _whole(m.get("tick"),0,9007199254740991.0) or not m.has("hull"): return false
 				var hull: Variant=m.hull
-				if hull==null: return true
-				if hull is Dictionary and hull.has("seats"):
-					if not hull.seats is Array or hull.seats.size()>2: return false
-					var used := {}
-					for seat in hull.seats:
-						if not seat is Dictionary or not _whole(seat.get("seat"),1,2) or used.has(seat.seat): return false
-						if not _text(seat.get("character"),16) or (seat.has("suit") and not DIVE_LOG.allowed(seat.suit)): return false
-						used[seat.seat]=true
-				return hull is Dictionary and _whole(hull.get("id"),1,2147483647) and _num(hull.get("x"),-5000,5000) and _num(hull.get("z"),-5000,5000) and _num(hull.get("yaw"),-10,10)
+				if hull==null: return not m.has("second")
+				if not _overhead_hull(hull): return false
+				return not m.has("second") or (_overhead_hull(m.second) and m.second.id!=hull.id)
 			if m.get("status")=="wet" and m.get("entry")!=null:
 				var entry: Variant=m.entry
 				return entry is Dictionary and _num(entry.get("x"),-5000,5000) and _num(entry.get("z"),-5000,5000) and _num(entry.get("yaw"),-10,10) and _num(entry.get("speed"),-20,20)

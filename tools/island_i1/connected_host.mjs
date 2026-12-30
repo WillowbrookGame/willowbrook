@@ -13,14 +13,16 @@ const idle=(w,q)=>!q.boat && !w.seat(q);
 const near=(p,x,z)=>p.grounded && !p.vehicleSeat && Math.abs(p.y)<2 && Math.hypot(p.x-x,p.z-z)<=4;
 
 // Inverse of bake_shallows.gd's placement on the Town chart. Only the
-// nearest occupied charter crosses the zone boundary, in Reef coordinates.
-export function nearestCharter(sea,boats,p,showCrew=false){
+// nearest occupied charter crosses by default. Shared views can request a
+// second distinct hull, without sending the whole fleet or a player list.
+export function nearestCharter(sea,boats,p,showCrew=false,exclude=0){
   if(p.zone!=='reef'||p.y < -20)return null;
   const [ox,oz,deg]=sea.chart.reef;
   const angle=deg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
   const tx=ox+c*p.x-s*p.z, tz=oz+s*p.x+c*p.z;
   let best=null,nearest,range=36;
   for(const crew of boats){
+    if(crew.id===exclude)continue;
     if(!crew.captain?.online && !crew.rider?.online)continue;
     const b=crew.sim.boat;
     const gap=Math.hypot(b.x-tx,b.z-tz);
@@ -295,7 +297,10 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
             if(Math.hypot(p.x-local.x,p.z-local.z)<36 && p.y>=-20)
               hull={...local,id:q.anchor.id,yaw:b.yaw+w.sea.chart.reef[2]*Math.PI/180,own:true};
           }
+          const second=q.watch.crew && hull && w.boats.size>1 ?
+            nearestCharter(w.sea,w.boats,p,true,hull.id) : null;
           if(rescue || hull || q.watch.seen)reply(p,{status:'overhead',tick:w.tick,hull,
+            ...(second?{second}:{}),
             ...(rescue?{rescue:rescue.view(q,p),departed:rescue.warn(q)}:{})});
           q.watch.seen=!!hull;
           q.watch.next=w.tick+6;

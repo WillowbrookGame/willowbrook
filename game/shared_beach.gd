@@ -64,7 +64,9 @@ var tween_height := 1.48
 var last_input := Vector3.ZERO
 var occluded := {}
 var boat_bounds := {}
-var charter
+var charters := {}
+var idle_hulls: Array = []
+var berth_prop: Node3D
 
 func setup(owner_link) -> void:
 	link = owner_link
@@ -482,6 +484,62 @@ func _take_body() -> void:
 	next_packet = 0
 	phase = "enter"
 
+# Active packets use Town metres. Reuse the same two display hulls on
+# the platform and while swimming without a dive ticket.
+func _surface_traffic(state: Dictionary) -> void:
+	var ships := []
+	var frame: Transform3D = field.frame.affine_inverse()
+	for boat in state.ships:
+		var at := Vector3(boat.x,SEA,boat.z)
+		var gap := body.global_position.distance_to(at)
+		if gap>=36.: continue
+		var pos := frame*at
+		var row := {"id":boat.id,"x":pos.x,"z":pos.z,
+			"yaw":boat.yaw+frame.basis.get_euler().y,"gap":gap,"seats":[]}
+		if gap<22.:
+			for rider in state.riders:
+				if rider.boat!=boat.id or rider.seat not in [1,2]: continue
+				var person := {"seat":rider.seat,"character":rider.character}
+				if rider.has("suit"): person.suit=rider.suit
+				row.seats.append(person)
+		ships.append(row)
+	ships.sort_custom(func(a,b): return a.gap<b.gap)
+	_traffic(state.tick,ships.slice(0,2))
+
+# Match by server craft ID even when two boats trade places. Drop stale
+# seats and effects before reusing a slot. Never create a third display hull.
+func _traffic(tick: int, ships: Array) -> void:
+	var incoming := {}
+	for row in ships: incoming[int(row.id)]=row
+	for id in charters.keys():
+		if incoming.has(id): continue
+		var old = charters[id]
+		old.clear()
+		idle_hulls.append(old)
+		charters.erase(id)
+	var occupied := false
+	for id in incoming:
+		if not charters.has(id):
+			if idle_hulls.is_empty():
+				var hull=load("res://game/scuba/shared_charter.gd").new()
+				region.add_child(hull)
+				hull.mount(self)
+				idle_hulls.append(hull)
+			charters[id]=idle_hulls.pop_back()
+		var hull = charters[id]
+		var row: Dictionary=incoming[id]
+		hull.push(tick,row)
+		var at: Vector3=field.frame*Vector3(row.x,0,row.z)
+		if at.distance_to(Vector3(-48,SEA,151))<12.: occupied=true
+	if occupied:
+		for boat in town.ferry_link.coast._boats:
+			if is_instance_valid(boat) and boat.name==&"Speedboat":
+				berth_prop=boat
+				boat.hide()
+	elif is_instance_valid(berth_prop):
+		if not occluded.has(berth_prop.get_instance_id()): berth_prop.show()
+		berth_prop=null
+
 func receive(m: Dictionary) -> bool:
 	if not busy(): return false
 	match m.status:
@@ -489,6 +547,8 @@ func receive(m: Dictionary) -> bool:
 			cancel()
 		"active":
 			var s: Dictionary = m.state
+			if reef_trial and not s.aboard and (phase in ["up_ladder","deck","diving","landing"] or (not equipped and phase=="swim")):
+				_surface_traffic(s)
 			if phase=="landing" and s.port=="reef":
 				for visitor in s.riders:
 					if visitor.id!=s.player or not visitor.has("foot"): continue
@@ -533,15 +593,12 @@ func receive(m: Dictionary) -> bool:
 		"overhead":
 			if phase in ["enter","swim","land"]:
 				rescue = m.get("rescue",{}) if m.get("rescue") else {}
-				if m.hull:
-					if not charter:
-						charter=load("res://game/scuba/shared_charter.gd").new()
-						region.add_child(charter)
-						charter.mount(self)
-					charter.push(m.tick,m.hull)
-				elif charter and charter.craft: charter.clear()
+				var ships := []
+				if m.hull: ships.append(m.hull)
+				if m.has("second"): ships.append(m.second)
+				_traffic(m.tick,ships)
 		"dry":
-			if charter: charter.clear()
+			_traffic(0,[])
 			if phase=="climbing":
 				_wait("landing")
 				up.hide()
@@ -622,7 +679,7 @@ func advance(dt: float, motion: Vector2) -> void:
 		var limit_z := offshore.z+72. if reef_trial and equipped else 171.
 		goal.x = clampf(goal.x,-52.,12.)
 		goal.z = clampf(goal.z,136.,limit_z)
-		status.text = "Beach trial · turn toward shore" if goal.z >= limit_z-1. or goal.x <= -51. or goal.x >= 11. else ""
+		status.text = "Beach trial Â· turn toward shore" if goal.z >= limit_z-1. or goal.x <= -51. or goal.x >= 11. else ""
 		goal = field.frame*field.limit(local,field.frame.affine_inverse()*goal) if platform else field.move(point,goal)
 		point = reef.limit(point,goal) if reef else goal
 		local = field.frame.affine_inverse()*point
@@ -689,7 +746,7 @@ func _sightline(pivot: Vector3, eye: Vector3) -> void:
 		if blocked and boat.visible:
 			occluded[id] = boat
 			boat.hide()
-		elif not blocked and occluded.erase(id):
+		elif not blocked and occluded.erase(id) and boat!=berth_prop:
 			boat.show()
 
 func _present(dt: float, moving: bool) -> void:
@@ -737,10 +794,9 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
-	if charter:
-		charter.clear()
-		charter.queue_free()
-		charter=null
+	_traffic(0,[])
+	for hull in idle_hulls: hull.queue_free()
+	idle_hulls.clear()
 	_beach_view(0.)
 	mission={}
 	hunt=null

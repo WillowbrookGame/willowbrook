@@ -77,6 +77,7 @@ static func walker_model(model: Node3D,avatars,character: String) -> Node3D:
 	var diver: Node3D = avatars.instantiate_player(character,avatars.Activity.DIVE)
 	var walker: AnimationPlayer = avatars.animator(model)
 	if diver.find_child("Walker-mesh",true,false) and walker.get_parent()==model:
+		walker.owner=null
 		model.remove_child(walker)
 		diver.add_child(walker)
 		model.free()
