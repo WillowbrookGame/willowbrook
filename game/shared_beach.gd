@@ -65,6 +65,9 @@ var last_input := Vector3.ZERO
 var occluded := {}
 var boat_bounds := {}
 var helm
+var gear
+var dive_meter: Label
+var dive_metres := 0
 var charters := {}
 var idle_hulls: Array = []
 var berth_prop: Node3D
@@ -145,6 +148,7 @@ func mission_input(event: InputEvent) -> bool:
 
 func handle_input(event: InputEvent) -> bool:
 	if not body.shore_step.is_valid(): return false
+	if gear and gear.handle(event): return true
 	if helm and helm.handle(event): return true
 	if not equipped and not helm: return false
 	if not event is InputEventScreenTouch: return mission_input(event)
@@ -195,6 +199,15 @@ func _prepare() -> void:
 			status.add_theme_font_size_override("font_size",22)
 			status.add_theme_color_override("font_outline_color",Color.BLACK)
 			status.add_theme_constant_override("outline_size",5)
+			if reef_trial:
+				dive_meter=status.duplicate()
+				panel.add_child(dive_meter)
+				dive_meter.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+				dive_meter.offset_left=-288.
+				dive_meter.offset_right=-24.
+				dive_meter.offset_top=94.
+				dive_meter.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+				dive_meter.hide()
 		4:
 			if not town.arena_animation.has_animation(Swim.STROKE):
 				var clip: StringName = town.arena_animation.current_animation
@@ -283,12 +296,23 @@ func tick(_dt: float) -> void:
 	if busy(): _beach_view(-town.ferry_link.to_local(p).z)
 	field.follow(field.frame.affine_inverse()*p)
 	if reef_trial and (equipped or helm) and busy():
+		dive_meter.visible=equipped and phase=="swim" and not dive_meter.text.is_empty()
 		if helm: helm.refresh()
 		_stream_platform()
+		if phase=="deck" and helm and not gear:
+			gear=load("res://game/scuba/shared_gear.gd").new()
+			add_child(gear)
+			gear.setup(self)
+		if gear:
+			if phase=="deck": gear.tick()
+			elif phase=="helm":
+				gear.release()
+				gear=null
+			else: gear.change.hide()
 		var action := _prompt()
 		use_platform.visible = not action.is_empty()
 		if use_platform.text!=action: use_platform.text=action
-	if reef_trial and equipped and phase == "swim" and not reef and point.z >= 150.:
+	if reef_trial and equipped and (phase=="swim" or (gear and gear.pose)) and not reef and point.z >= 150.:
 		_approach_reef()
 	elif reef:
 		# Leave a frame between mounting the sand and building the first rock.
@@ -363,6 +387,11 @@ func append_visitors(visible: Array, visitors: Array, beach: Node3D) -> void:
 # Keep the latest event snapshot independently of the streamed actor.
 func observe_mission(packet: Dictionary) -> void:
 	if not equipped or phase!="swim" or packet.get("zone")!="reef": return
+	# Match the Reef log. Only the server knows how many metres counted.
+	if dive_meter and packet.has("reefMeters"):
+		var goal := int(preload("res://game/scuba/dive_log.gd").RULES.data.meters)
+		dive_metres=clampi(int(packet.reefMeters),0,goal)
+		dive_meter.text="Ready to log!" if dive_metres==goal else "Dive log   %d / %d m" % [dive_metres,goal]
 	var slot: Dictionary=packet.get("reefEvent",{})
 	if slot.get("id")!="gear":
 		mission={}
@@ -422,16 +451,18 @@ func board_at_pier(state: Dictionary) -> void:
 	helm.receive(state)
 
 func _prompt() -> String:
+	if gear and phase=="deck":
+		if gear.modal() or gear.storing: return ""
+		if gear.pose: return "Finish gearing up"
+		if gear.near(): return "Dive locker"
 	if helm:
 		var label: String=helm.prompt()
 		if label or phase=="helm": return label
-		if phase=="deck" and platform and not platform.looking and platform.foot.distance_to(platform.at(platform.port.deck.locker))<2.4:
-			return "Dive locker"
 	if not platform: return ""
 	if phase=="swim" and platform.can_climb(point): return "Climb ladder"
 	if phase=="deck":
 		if platform.looking: return "Look up"
-		if equipped and platform.near_ladder(): return "Dive again"
+		if equipped and platform.near_ladder(): return "Dive"
 		if platform.near_window(): return "Look through glass"
 	return ""
 
@@ -439,8 +470,8 @@ func interact() -> void:
 	if town._world_input_blocked() or _prompt().is_empty(): return
 	if helm and (phase=="helm" or (helm.at_berth() and helm.prompt())):
 		helm.interact()
-	elif _prompt()=="Dive locker":
-		link.resume_voyage(helm.state)
+	elif gear and gear.pose: gear.finish()
+	elif gear and gear.near(): gear.open()
 	elif phase=="swim":
 		_pose()
 		if _send("surface"): _wait("climbing")
@@ -465,6 +496,7 @@ func _deck_step(dt: float, dir: Vector3) -> void:
 			up.visible=not climbing
 			down.visible=not climbing
 	elif phase=="deck":
+		if gear and (gear.pose or gear.storing): dir=Vector3.ZERO
 		platform.walk(dir,dt)
 		body.global_position=platform.global_position+platform.foot
 		if Time.get_ticks_msec()>=next_packet: _send_foot()
@@ -474,6 +506,7 @@ func _deck_step(dt: float, dir: Vector3) -> void:
 	stroke=false
 	_present(dt,body.active)
 	platform.lens(town.camera,town.arena_avatar,dt)
+	if gear and gear.pose: gear.animate()
 
 func _send(op: String, data := {}) -> bool:
 	data.type = "islandTravel"
@@ -616,6 +649,9 @@ func receive(m: Dictionary) -> bool:
 					point = actual
 				break
 		"wet":
+			if dive_meter:
+				dive_metres=0
+				dive_meter.text=""
 			if phase=="diving":
 				point=platform.launch()
 				rescue={}
@@ -840,6 +876,9 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
+	if gear:
+		gear.release()
+		gear=null
 	if helm:
 		helm.reset_controls()
 		helm.queue_free()
@@ -872,6 +911,9 @@ func _restore() -> void:
 	town.arena_avatar.show()
 	sand.mesh = dry_mesh
 	panel.hide()
+	if dive_meter:
+		dive_meter.hide()
+		dive_meter.text=""
 	fingers.clear()
 	status.text = ""
 	fog_blend = 0.

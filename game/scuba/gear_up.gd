@@ -1,7 +1,8 @@
 extends RefCounted
 ## Local deck choreography. The server owns the outfit throughout.
 ## Pose the existing rig and its actual wearables, with no extra avatar.
-var _actor: Node3D
+var heading := 0.
+var _model: Node3D
 var _rig: Skeleton3D
 var _anim: AnimationPlayer
 var _tank: Node3D
@@ -13,10 +14,12 @@ var _turn_from := 0.
 var _finish := -1.
 var framing := 0.
 
-func _bind(actor: Node3D) -> void:
-	_actor = actor
-	_anim = actor.get_meta("animator")
-	var model := actor.get_child(0)
+func _bind(model: Node3D, animator: AnimationPlayer) -> void:
+	_model = model
+	_anim = animator
+	_rig = null
+	_mask = null
+	_tank = null
 	var rigs := model.find_children("*","Skeleton3D",true,false)
 	if rigs.size()!=1: return
 	_rig = rigs[0]
@@ -50,21 +53,30 @@ func _beat(t: float, a: float, b: float, c: float, d: float) -> float:
 	return smoothstep(a,b,t)*(1.-smoothstep(c,d,t))
 
 func advance(host) -> bool:
+	var actor: Node3D = host.figures.get(host.state.player)
+	if not actor or not actor.has_meta("suit"):
+		return advance_model(null,null,0.,0.,host.dive_prep.ready)
+	var done := advance_model(actor.get_child(0),actor.get_meta("animator"),host.heading,host._view_yaw,host.dive_prep.ready)
+	if not done:
+		host.heading = heading
+		actor.rotation.y = heading
+	return done
+
+# Both walking contexts can use the same choreography on their own rig.
+func advance_model(model: Node3D, animator: AnimationPlayer, yaw: float, view_yaw: float, ready: bool) -> bool:
 	var t := (Time.get_ticks_msec()-_start)*.001
 	# Bound the sequence even on slow hardware. The usual retry and
 	# readiness controls are still available afterwards.
-	if _finish<0. and (host.dive_prep.ready or t>=7.5): _finish = maxf(t,5.15)
+	if _finish<0. and (ready or t>=7.5): _finish = maxf(t,5.15)
 	if _finish>=0. and t>=_finish+.55: return true
-	var actor: Node3D = host.figures.get(host.state.player)
-	if not actor or not actor.has_meta("suit"): return false
-	if actor!=_actor:
-		_bind(actor)
-		_turn_from = host.heading
+	if not model: return false
+	if model!=_model:
+		_bind(model,animator)
+		_turn_from = yaw
 	if not _rig: return true
 	framing = smoothstep(0.,.65,t)
 	if _finish>=0.: framing *= 1.-smoothstep(_finish,_finish+.55,t)
-	host.heading = lerp_angle(_turn_from,host._view_yaw+PI+.46+.79*_beat(t,.65,1.49,1.91,2.58),smoothstep(0.,.75,t))
-	actor.rotation.y = host.heading
+	heading = lerp_angle(_turn_from,view_yaw+PI+.46+.79*_beat(t,.65,1.49,1.91,2.58),smoothstep(0.,.75,t))
 	# Zip up, shrug the tanks into place, lift the mask to the eyes,
 	# check both boots, then look around and give the straps a final tug.
 	var zip := _beat(t,.15,.85,.94,1.32)

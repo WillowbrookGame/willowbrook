@@ -134,7 +134,7 @@ func _mount() -> void:
 	_viewport()
 	_attach(load("res://connected_voyage.gd"))
 
-# The outer island routes and locker still use the established voyage.
+# The outer island routes still use the established voyage.
 # Retain the same server ticket, seats and berth across this boundary.
 func resume_voyage(state: Dictionary) -> void:
 	shore._restore()
