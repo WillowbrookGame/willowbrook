@@ -14,22 +14,28 @@ const near=(p,x,z)=>p.grounded && !p.vehicleSeat && Math.abs(p.y)<2 && Math.hypo
 
 // Inverse of bake_shallows.gd's placement on the Town chart. Only the
 // nearest occupied charter crosses the zone boundary, in Reef coordinates.
-export function nearestCharter(sea,boats,p){
+export function nearestCharter(sea,boats,p,showCrew=false){
   if(p.zone!=='reef'||p.y < -20)return null;
   const [ox,oz,deg]=sea.chart.reef;
   const angle=deg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
   const tx=ox+c*p.x-s*p.z, tz=oz+s*p.x+c*p.z;
-  let best=null,range=36;
+  let best=null,nearest,range=36;
   for(const crew of boats){
     if(!crew.captain?.online && !crew.rider?.online)continue;
     const b=crew.sim.boat;
     const gap=Math.hypot(b.x-tx,b.z-tz);
     if(gap>=range)continue;
     range=gap;
+    nearest=crew;
     const x=b.x-ox,z=b.z-oz;
     // The helm moves along (sin yaw, cos yaw), clockwise from +Z.
     best={id:crew.id,x:Math.round((c*x+s*z)*100)/100,z:Math.round((c*z-s*x)*100)/100,
           yaw:Math.round((b.yaw+angle)*1000)/1000};
+  }
+  // Send only the visible outfit and seat, a little before the reveal.
+  if(showCrew && nearest && range<22 && p.y>-10){
+    best.seats=[nearest.captain,nearest.rider].flatMap((q,i)=>
+      q?.online && q.avatar ? [{seat:i+1,character:q.avatar,...(q.suit?{suit:q.suit}:{})}] : []);
   }
   return best;
 }
@@ -282,7 +288,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
       if(q.diving){
         // A dropped subscription or an empty range sends just one clear.
         if(q.watch && w.tick>=q.watch.next){
-          let hull=q.watch.enabled?nearestCharter(w.sea,w.boats,p):null;
+          let hull=q.watch.enabled?nearestCharter(w.sea,w.boats,p,q.watch.crew):null;
           if(q.watch.enabled && available(w,q) && p.zone==='reef'){
             const b=q.anchor.sim.boat;
             const local=reefPoint(w.sea,b.x-platform.x,b.z-platform.z);
@@ -381,7 +387,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
       if(q.diving){
         if(m.op==='watchCharter' && typeof m.enabled==='boolean'){
           if(!q.watch && m.enabled)q.watch={next:0,seen:false};
-          if(q.watch)q.watch.enabled=m.enabled;
+          if(q.watch){q.watch.enabled=m.enabled;q.watch.crew=m.crew===true;}
           return;
         }
         if(m.op==='guide' && p.zone==='reef')q.ladderHelp={start:Date.now(),x:p.x,y:p.y,z:p.z};

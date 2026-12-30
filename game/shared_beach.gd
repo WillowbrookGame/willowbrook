@@ -64,6 +64,7 @@ var tween_height := 1.48
 var last_input := Vector3.ZERO
 var occluded := {}
 var boat_bounds := {}
+var charter
 
 func setup(owner_link) -> void:
 	link = owner_link
@@ -522,17 +523,25 @@ func receive(m: Dictionary) -> bool:
 				timeout=0
 				platform.begin(body.global_position)
 				phase="down_ladder"
-				_send("watchCharter",{"enabled":true})
+				_send("watchCharter",{"enabled":true,"crew":true})
 				_pose()
 			elif phase == "suit":
 				point = field.frame * Vector3(m.entry.x,0.,m.entry.z)
 				_take_body()
-				_send("watchCharter",{"enabled":true})
+				_send("watchCharter",{"enabled":true,"crew":true})
 				_pose()
 		"overhead":
 			if phase in ["enter","swim","land"]:
 				rescue = m.get("rescue",{}) if m.get("rescue") else {}
+				if m.hull:
+					if not charter:
+						charter=load("res://game/scuba/shared_charter.gd").new()
+						region.add_child(charter)
+						charter.mount(self)
+					charter.push(m.tick,m.hull)
+				elif charter and charter.craft: charter.clear()
 		"dry":
+			if charter: charter.clear()
 			if phase=="climbing":
 				_wait("landing")
 				up.hide()
@@ -728,6 +737,10 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
+	if charter:
+		charter.clear()
+		charter.queue_free()
+		charter=null
 	_beach_view(0.)
 	mission={}
 	hunt=null

@@ -26,6 +26,16 @@ for(const yaw of [Math.PI/2,-Math.PI/2]){
   const x=Math.sin(seen.yaw)*Math.cos(angle)-Math.cos(seen.yaw)*Math.sin(angle);
   assert(Math.abs(x-Math.sign(yaw))<.001);
 }
+Object.assign(west.captain,{avatar:'female-b',suit:'11001',profile:{private:true}});
+west.rider={avatar:'male-a',online:true};
+const seats=()=>nearestCharter(sea,[west],diver,true)?.seats;
+assert.deepEqual(seats(),[{seat:1,character:'female-b',suit:'11001'},{seat:2,character:'male-a'}]);
+assert.equal(nearestCharter(sea,[west],{...diver,y:-12},true).seats,undefined);
+west.sim.boat.x+=24;
+assert.equal(seats(),undefined);
+west.sim.boat.x-=24;
+west.rider.online=false;
+assert.equal(seats().length,1);
 west.captain.online=false;
 assert.equal(one(diver).id,east.id);
 west.rider={online:true};
