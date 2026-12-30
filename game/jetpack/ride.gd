@@ -12,6 +12,8 @@ var cable: MeshInstance3D
 var elapsed := 0.0
 var active := false
 var docked := false
+var seamless := false
+var _reverse := false
 var _fade: ColorRect
 var _look_offset := Vector3.ZERO
 
@@ -21,7 +23,7 @@ func setup(host: Node3D, at: Vector3, drift: Vector3, caption: String, origin_ca
 	var end := at + drift
 	departure = ART.station(host,at,yaw,caption,not existing_deck,drift.y < 0.0,not existing_deck)
 	# The far station is the destination exterior shown before the scene handoff.
-	destination = ART.station(host,end,yaw+PI,origin_caption,true,drift.y > 0.0,existing_deck and drift.y > 0.0)
+	destination = ART.station(host,end,yaw+PI,"TO SKYHILL PARK" if seamless else origin_caption,true,drift.y > 0.0,existing_deck and drift.y > 0.0)
 	cabin = ART.cabin(host,at)
 	cabin.rotation.y = yaw
 	_look_offset = flat.cross(Vector3.UP)*6.0 - flat*3.4 + Vector3.UP*3.5
@@ -30,21 +32,29 @@ func setup(host: Node3D, at: Vector3, drift: Vector3, caption: String, origin_ca
 	var height := Vector3.UP*CABLE_HEIGHT
 	cable = ART.span(host,at+height,end+height,.034,ART.INK)
 
-func begin() -> void:
+func begin(reverse := false) -> void:
+	_reverse = reverse
 	active = true
 	docked = false
 	elapsed = 0.0
-	cabin.position = departure.position
-	_fade = _curtain(cabin.get_parent(),0.0)
+	cabin.position = destination.position if reverse else departure.position
+	if not seamless: _fade = _curtain(cabin.get_parent(),0.0)
 
 func tick(delta: float, camera: Camera3D) -> bool:
 	elapsed += delta
 	docked = elapsed >= SECONDS
-	cabin.position = departure.position.lerp(destination.position,smoothstep(0.0,1.0,elapsed/SECONDS))
+	var t := smoothstep(0.0,1.0,elapsed/SECONDS)
+	cabin.position = departure.position.lerp(destination.position,1.-t if _reverse else t)
 	camera.global_position = cabin.global_position + _look_offset
 	camera.look_at(cabin.global_position + Vector3.UP*1.1)
+	if seamless: return elapsed >= SECONDS + DOCK_PAUSE
 	_fade.color.a = smoothstep(0.0,1.0,(elapsed-SECONDS-DOCK_PAUSE)/FADE_SECONDS)
 	return elapsed >= SECONDS + DOCK_PAUSE + FADE_SECONDS
+
+func dock(upper: bool) -> void:
+	active = false
+	docked = true
+	cabin.position = destination.position if upper else departure.position
 
 func cancel() -> void:
 	active = false

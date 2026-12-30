@@ -88,7 +88,10 @@ func run() -> void:
 		push_error("Cable missed Academy")
 		quit(1)
 		return
-	check(route.park==park and not park.is_visible_in_tree() and not park.hud.visible and not park.can_process(),"Park sleeps during private lesson")
+	check(route.park==park and park.is_visible_in_tree() and not park.walker.visible and not park.hud.visible and not park.can_process(),"Park stays visible while player trains")
+	check(route.academy.ride == park._academy_ride and route.campus.is_visible_in_tree(),"One cable and one visible ridge")
+	check(route.campus.to_global(route.academy.STATION).distance_to(park._academy_ride.destination.global_position)<.01,"Upper station aligned")
+	check(route.academy.get_node_or_null("Grounds")==null and route.academy.get_node_or_null("Summits")==null,"No duplicate scenery")
 	check(not park.walker.can_process() and route.session.zone.is_empty(),"Walker disabled and presence suspended")
 	check(not park._academy_ride.active,"Outbound cabin reset")
 	# The native in-memory override does not persist across school instances.
@@ -143,7 +146,7 @@ func run() -> void:
 				return
 		await wait_frames(10)
 		verify()
-		check(not route.park and route.session.zone=="town","Retire park and restore Town")
+		check(not route.park and not route.campus and not route.line_host and route.session.zone=="town","Retire park and restore Town")
 	if not failures: print("PASS shared Skyhill trail, license gate, cable round trip and return")
 	unload_current_scene()
 	await wait_frames(5)

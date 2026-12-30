@@ -132,7 +132,17 @@ func _ready() -> void:
 			progress.licensed = true
 	_build_world()
 	_build_walker()
-	if visit.get("fly_in",false) and _has_jetpack_license() and _own_pack:
+	if shared_route:
+		# The upper boarding wing meets the campus path. A pilot keeps the
+		# actual landing point, including the far plateau or hangar roof.
+		# Step onto the outer wing so the parked cabin stays out of the
+		# sightline from the follow camera to the instructor.
+		walker.position = STATION + Vector3(-.22,.04,-2.82)
+		if visit.get("fly_in",false) and _has_jetpack_license() and _own_pack:
+			walker.position = visit.feet + Vector3.UP*.03
+		var toward := COACH-walker.position
+		walker.body.rotation.y = atan2(toward.x,toward.z)
+	elif visit.get("fly_in",false) and _has_jetpack_license() and _own_pack:
 		walker.global_position = ride.departure.to_global(Vector3(0,.06,-3.58))
 		var toward := COACH-walker.position
 		walker.body.rotation.y = atan2(toward.x,toward.z)
@@ -154,7 +164,7 @@ func _ready() -> void:
 	_camera(0.0,true)
 	walker.reset_physics_interpolation()
 	camera.reset_physics_interpolation()
-	if visit.get("cable_car",false) or visit.get("fly_in",false):
+	if not shared_route and (visit.get("cable_car",false) or visit.get("fly_in",false)):
 		RIDE.reveal(self)
 	_refresh()
 
@@ -170,13 +180,16 @@ func _process(delta: float) -> void:
 	for rotor: Node3D in _rotors:
 		rotor.rotate_object_local(Vector3.BACK,delta*.53)
 
-func _build_world() -> void:
+func _build_standalone_grounds() -> void:
 	for bounds: Rect2 in [COURSE.MAIN, COURSE.REMOTE]:
 		var p := bounds.get_center()
 		ART.collider(self, Vector3(p.x,-.22,p.y), Vector3(bounds.size.x,.44,bounds.size.y))
 	ART.hangar(self,ROOF.CENTER)
 	ROOF.add_collider(self)
 	ride.setup(self,STATION,Vector3(17,-6,15),"TO SKYHILL PARK","SKYHILL PARK")
+
+func _build_world() -> void:
+	if not shared_route: _build_standalone_grounds()
 	markers = Node3D.new()
 	add_child(markers)
 	add_child(circuit)
@@ -503,6 +516,12 @@ func _physics_process(delta: float) -> void:
 			var previous_stage := course.stage
 			var had_drone := course.collected
 			course.step(delta,steer,burn)
+			# Leave the southeast edge in free flight with a personal pack.
+			# Scored lessons retain their exact bounds and recovery rules.
+			if shared_route and _leaving_campus():
+				walker.position = course.position
+				shared_route.continue_free_flight()
+				return
 			if course.lesson < 0:
 				if circuit.update_flight(course.position,_follow_yaw,course.passed):
 					_sound_star(circuit.count)
@@ -734,7 +753,17 @@ func _thrust_visual(burning: bool) -> void:
 			jet.scale.y = 1.0 + .10*sin(Engine.get_physics_frames()*.91)
 			jet.position.y = .48 - .36*jet.scale.y
 
+func _leaving_campus() -> bool:
+	if course.lesson >= 0 or not course.airborne or course.finished: return false
+	var pos := course.position
+	return pos.y > 0. and (pos.z > COURSE.MAIN.end.y + 2. or pos.x > COURSE.MAIN.end.x + 2.)
+
 func _launch_free() -> void:
+	if shared_route:
+		# Carry the pilot's chosen pack back to the trail via the normal
+		# inventory path, even if they arrived with a wing equipped.
+		var bag := PERSONAL_GEAR.new(PERSONAL_GEAR.for_world(get_tree()))
+		if not bag.choose("jetpack"): return
 	walker.hold_neutral_pose()
 	course.begin(-1,walker.position)
 	_landing_notice = 0.0
@@ -812,7 +841,7 @@ func _award() -> void:
 func _go_back() -> void:
 	_dismiss()
 	mode = Mode.RIDING
-	ride.begin()
+	ride.begin(shared_route != null)
 	_refresh()
 
 func _return_to_park() -> void:

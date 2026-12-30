@@ -1,6 +1,7 @@
 extends Node
 ## The hike uses the Town walker. The schools keep their authored flight
 ## controllers, but borrow the outdoor camera, weather and server connection.
+const Transfer := preload("res://game/skyhill/jetpack_transfer.gd")
 const Ridge := preload("res://game/skyhill/ridge.gd")
 const Link := preload("res://game/skyhill/town_link.gd")
 const ACADEMY := "res://game/jetpack/academy.tscn"
@@ -11,6 +12,8 @@ var frame: Node3D
 var ridge: Node3D
 var park
 var academy
+var campus
+var line_host: Node3D
 var _course: PackedScene
 var _school: PackedScene
 var _visiting := false
@@ -42,13 +45,21 @@ func _prepare_trail() -> void:
 	if ridge: return
 	ridge = Ridge.new()
 	ridge.name = "SkyhillTrail"
+	ridge.process_mode = Node.PROCESS_MODE_PAUSABLE
 	town.shared_world.add_child(ridge)
 
 func _process(_delta: float) -> void:
 	if _visiting:
 		if town.outdoor_weather and town.outdoor_weather.shared_sky():
 			town.outdoor_weather.paint_outdoors(0.)
-		if not academy and ridge: ridge.stream(town.camera.global_position)
+		if not academy and ridge:
+			ridge.stream(town.camera.global_position)
+			var pilot: Vector3 = park.walker.global_position
+			if not _returning and park._pack_flying and pilot.z>64. and absf(pilot.x-DOOR.x)<10. and pilot.y>DOOR.y and town.flight_gear and town.flight_gear.enabled():
+				var flight := Transfer.new()
+				flight.from_park(park)
+				_returning = true
+				_finish_leave.call_deferred(false,flight)
 		return
 	var body: CharacterBody3D = town.player
 	var at := body.global_position
@@ -78,8 +89,15 @@ func _process(_delta: float) -> void:
 		_prepare_park(true)
 	elif at.x>271 and park and not park.visible:
 		park.show()
+	elif at.x>281 and park and not campus:
+		_prepare_campus()
 	elif at.x<224:
 		_release_park()
+	if park and town.flight_gear and town.flight_gear.flying and at.z<62. and absf(at.x-DOOR.x)<10. and at.y>DOOR.y:
+		var flight := Transfer.new()
+		flight.from_town(town)
+		_enter(false,flight)
+		return
 	if park and absf(at.x-DOOR.x)<1.95 and absf(at.y-DOOR.y)<.4 and at.z>DOOR.z-2. and at.z<DOOR.z+.55 and body.is_on_floor() and not town._world_input_blocked():
 		_enter(false)
 
@@ -91,9 +109,14 @@ func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
 	# Enter on foot through the signed path. Keep the old Town boundary elsewhere.
 	if previous.x<=bounds.x and (absf(next.z-52.)>3. or town.vehicles.is_driving() or (town.town_flight and town.town_flight.active())):
 		return Vector3(clampf(next.x,-bounds.x,bounds.x),next.y,clampf(next.z,-bounds.y,bounds.y))
-	if next.x<bounds.x: return next
+	if next.x<bounds.x or not ridge: return next
 	var mid: Vector3 = ridge.closest(next)
-	var offset := ((next-mid)*Vector3(1,0,1)).limit_length(1.87)
+	# A licensed pack has room to bank above the ridge. The corridor
+	# narrows to the trail as the pilot descends to a walking surface.
+	var radius := 1.87
+	if town.flight_gear and town.flight_gear.flying:
+		radius += 7.8*smoothstep(.15,4.5,next.y-mid.y)
+	var offset := ((next-mid)*Vector3(1,0,1)).limit_length(radius)
 	if next.y<mid.y-.65: next.y = mid.y+.08
 	return Vector3(mid.x+offset.x,next.y,mid.z+offset.z)
 
@@ -112,7 +135,29 @@ func _prepare_park(hidden := false) -> void:
 	frame.add_child(park)
 	park.open_trail_gate()
 
+func _prepare_campus() -> void:
+	if campus: return
+	campus = load("res://game/jetpack/shared_campus.gd").new()
+	campus.name = "AcademyRidge"
+	var lower: Vector3 = frame.to_local(park.walker.get_parent().to_global(park.ACADEMY_STOP))
+	campus.position = lower + campus.SPAN - campus.STATION
+	frame.add_child(campus)
+	line_host = Node3D.new()
+	line_host.name = "SkyhillCable"
+	line_host.position = lower
+	frame.add_child(line_host)
+	park._academy_ride.seamless = true
+	park._academy_ride.setup(line_host,Vector3.ZERO,campus.SPAN,"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
+
+func _release_campus() -> void:
+	if not campus: return
+	line_host.free()
+	line_host = null
+	campus.free()
+	campus = null
+
 func _release_park() -> void:
+	_release_campus()
 	if park:
 		park.hide()
 		park.queue_free()
@@ -130,7 +175,8 @@ func shortcut() -> void:
 func _arrival() -> Dictionary:
 	return {"avatar":town.arena_avatar.get_meta("avatar_id",""),"style":town.arena_avatar.get_meta("style","-----"),"town":true}
 
-func _enter(shortcut_entry: bool) -> void:
+func _enter(shortcut_entry: bool, flight: Transfer = null) -> void:
+	_prepare_campus()
 	_visiting = true
 	var lens: Camera3D = town.camera
 	for key in ["fov","near","far","h_offset","v_offset"]:
@@ -148,7 +194,9 @@ func _enter(shortcut_entry: bool) -> void:
 			_hidden.append(child)
 			child.hide()
 	_activate_park(false)
-	if not shortcut_entry:
+	if flight and park._own_pack:
+		flight.to_park(park)
+	elif not shortcut_entry:
 		park.walker.global_position = Vector3(town.player.global_position.x,DOOR.y+.04,DOOR.z-.32)
 		park.walker.reset_physics_interpolation()
 		park._camera_pose(1.)
@@ -161,8 +209,8 @@ func _activate_park(from_school: bool) -> void:
 	park.show()
 	park.process_mode = Node.PROCESS_MODE_INHERIT
 	park.hud.show()
-	if from_school:
-		park.resume_from_academy()
+	if park._license:
+		park.resume_visit(from_school)
 	else:
 		park.begin_visit(_arrival(),false)
 	_returning = false
@@ -172,10 +220,9 @@ func leave(shortcut_exit: bool) -> void:
 	_returning = true
 	_finish_leave.call_deferred(shortcut_exit)
 
-func _finish_leave(shortcut_exit: bool) -> void:
+func _finish_leave(shortcut_exit: bool, flight: Transfer = null) -> void:
 	var feet: Vector3 = park.walker.global_position
-	park.free()
-	park = null
+	park.pause_visit(false)
 	session.resume_deck_binding()
 	town.process_mode = _prior_process
 	for item in _hidden:
@@ -191,7 +238,6 @@ func _finish_leave(shortcut_exit: bool) -> void:
 		_cross(false)
 		_release_park()
 	else:
-		_prepare_park()
 		body.global_position = Vector3(feet.x,DOOR.y+.05,DOOR.z+.9)
 		town.look_yaw = PI
 		body.trail_boundary = constrain
@@ -201,7 +247,8 @@ func _finish_leave(shortcut_exit: bool) -> void:
 	body.reset_physics_interpolation()
 	town._reset_input_context()
 	for key in _camera: town.camera.set(key,_camera[key])
-	town._update_camera(1.)
+	if flight: flight.to_town(town)
+	else: town._update_camera(1.)
 	town.camera.reset_physics_interpolation()
 	_visiting = false
 	_returning = false
@@ -216,22 +263,31 @@ func to_academy(fly_in: bool) -> void:
 		park._academy_ride.cancel()
 		park._on_deck()
 		return
-	var dock: Vector3 = park._academy_ride.destination.global_position
 	academy = _school.instantiate()
 	academy.shared_route = self
 	academy.visit = _arrival()
 	academy.visit.fly_in = fly_in
 	academy.visit.cable_car = not fly_in
-	for key in ["WorldEnvironment","Sun"]: academy.get_node(key).free()
-	academy.position = frame.to_local(dock)-academy.STATION
-	park.pause_for_academy()
-	ridge.hide()
+	academy.visit.feet = campus.to_local(park.walker.global_position)
+	for key in ["WorldEnvironment","Sun","Grounds","Summits"]: academy.get_node(key).free()
+	for rotor in academy.get_node("Turbines").get_children(): rotor.free()
+	academy.position = campus.position
+	academy.ride = park._academy_ride
+	park.pause_visit(true)
 	town.camera.h_offset = 0.
 	town.camera.near = .05
 	frame.add_child(academy)
 
-func from_academy() -> void:
+func continue_free_flight() -> void:
+	if _returning: return
+	_returning = true
+	var flight := Transfer.new()
+	flight.from_school(academy)
+	from_academy.call_deferred(flight)
+
+func from_academy(flight: Transfer = null) -> void:
 	academy.free()
 	academy = null
-	ridge.show()
+	park._academy_ride.dock(false)
 	_activate_park(true)
+	if flight: flight.to_park(park)

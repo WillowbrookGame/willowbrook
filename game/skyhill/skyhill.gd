@@ -193,7 +193,8 @@ func begin_visit(arrival: Dictionary, returning: bool) -> void:
 	if not shared_route: _limit_distant_detail()
 	_on_deck()
 	_setup_personal_pack()
-	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
+	if not shared_route:
+		_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
 	_setup_fly_in()
 	if returning:
 		if not shared_route: get_tree().remove_meta(ACADEMY_RETURN)
@@ -231,12 +232,14 @@ func _bind_visitors() -> void:
 	add_child(_visitor_hud)
 	_presence.bind_zone(PRESENCE.ZONE,self,walker,_visitor_hud,shared_route.frame)
 
-func pause_for_academy() -> void:
+func pause_visit(at_school: bool) -> void:
+	_pack_hold = false
+	_pack_boost_finger = -1
 	_release_walk_look()
 	_clear_stick()
 	_pad.suspend()
 	_flight_keys.clear()
-	_academy_ride.cancel()
+	_academy_ride.dock(at_school)
 	_cue.stop()
 	goals.silence()
 	atmosphere.set_suspended(true)
@@ -244,17 +247,20 @@ func pause_for_academy() -> void:
 	_visitor_hud.queue_free()
 	_visitor_hud = null
 	hud.hide()
-	hide()
+	walker.hide()
 	# Inherited CollisionObject3Ds leave the physics space while disabled.
 	process_mode = Node.PROCESS_MODE_DISABLED
 
-func resume_from_academy() -> void:
+func resume_visit(from_school: bool) -> void:
 	_crossing_academy = false
 	# The player may have qualified for their own kit during this visit.
 	if not _own_pack: _setup_personal_pack()
+	if _own_pack:
+		_pack_selected = PERSONAL_GEAR.for_world(get_tree()).snapshot().backpack.selected == "jetpack"
 	_bind_visitors()
 	_on_deck()
-	_arrive_at_station()
+	_update_personal_pack()
+	if from_school: _arrive_at_station()
 	_update_suspension()
 
 func _arrive_at_station() -> void:
@@ -263,7 +269,7 @@ func _arrive_at_station() -> void:
 	_camera_pose(1.0)
 	walker.reset_physics_interpolation()
 	camera.reset_physics_interpolation()
-	ACADEMY_RIDE.reveal(self)
+	if not shared_route: ACADEMY_RIDE.reveal(self)
 
 func _limit_distant_detail() -> void:
 	for group: Node3D in [$Scenery, $Scenery/Woodland, $Scenery/EastBasin/PineGroves]:
@@ -981,7 +987,11 @@ func _physics_process(delta: float) -> void:
 				if walker.global_position.y < -5.0 or not _inside_flight_boundary(walker.global_position): _begin_valley_return()
 			else:
 				walker.step(delta,_view.movement(walk))
-				if shared_route and walker.position.z>5.95 and absf(walker.position.x)<2.25:
+			if shared_route and not _pack_flying and walker.is_on_floor() and not _crossing_academy:
+				if _own_pack and _license.licensed and shared_route.campus.on_campus(walker.global_position):
+					_enter_academy(true)
+					return
+				if walker.position.z>5.95 and walker.position.z<7. and absf(walker.position.x)<2.25 and absf(walker.position.y)<.4:
 					shared_route.leave(false)
 					return
 		_refresh_deck_hud()
