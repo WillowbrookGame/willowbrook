@@ -27,7 +27,7 @@ Use `?shared-world=1&island-travel=1&ocean-crossing=1&clear-water=1&shared-reef=
 
 On the W3 route, preparation begins at z = 150 m for an equipped swimmer. The script, sand and remaining layout load on separate ticks. Returning to land clears partial preparation. The shelf, Reef sand and coral use three material modes of `shared_floor.gdshader` to reuse one WebGL program. Sand retains moving light patterns with a fixed diffuse tint and clock-driven night colors. The shared and original coral shaders use the same glow calculation.
 
-This first corridor ends at z = 251 m before the platform. The shared and standalone routes use `reef_lanes.gd` for the eight authored schools, two solitary fish and the west shelf shoal. The shared route reads the lane markers before discarding unused branches of the layout. Positions are in Reef metres. The school meshes and Swim animations exist only while their sector is active.
+The equipped swim now extends 18 m beyond the Reef ladder. The shared and standalone routes use `reef_lanes.gd` for the eight authored schools, two solitary fish and the west shelf shoal. The shared route reads the lane markers before discarding unused branches of the layout. Positions are in Reef metres. The school meshes and Swim animations exist only while their sector is active.
 
 Four additional clownfish circle the outer Sanctuary rocks in the shared trial. Their lane loads its asset within 34 m of the lane bounds, starts swimming at 28 m and retires past 42 m. They do not add photo targets or new rewards. The original mission animals, including the whale patrol and turtle rescue, still belong to their respective activities.
 
@@ -41,7 +41,17 @@ The shared Reef flag opts the browser into nearby swimmer poses. Start two playe
 
 30 Dec 2026 · One Lenovo TB361FU and a desktop diver completed the night corridor with a separate observer. Both saved one dive each. The full swim averaged 43.8 FPS offshore, 49.1 near the rocks and 26.9 returning to Town. The initial 344.1 ms wade included 258.3 ms of graphics checks. Using smaller tinted bubbles and Town’s standard instanced shader removed the extra program on both devices. On the Lenovo, the worst wading frame fell from 344.1 to 30.6 ms. The shorter follow-up had no movement frames at or above 100 ms. The forced beach setup still took a 428.3 ms frame. The full swim credited both players once and the short swim credited neither.
 
-Keep the flag off by default. Follow up on the return view, forced beach setup, natural arrival, larger groups, shared missions, the platform ladder, dawn and a repeat dive.
+### Reef Platform in the shared view
+
+With gear on, pass the outer rocks and swim around to the south ladder. Rise within reach and use Climb ladder. Walk toward the centre of the deck and choose Look through glass. Choose Look up or walk away to return to the normal camera. Return to the ladder, choose Dive again and swim back to the beach.
+
+The existing platform silhouette streams within 85 m of the deck centre. Detail follows at 45 m. Both retire beyond 103 m. The ladder uses the existing server landing and descent rules. Only an approved foot pose becomes a nearby deck walker. Use the ticket from the current exit offer after descending again. The first ticket expired when the player climbed out.
+
+Run `node tools/island_i1/ocean_mission_checks.mjs STAGE` for the ladder, dive accounting and mission checks. In two browsers, leave one diver in the water below the window. Check one body and camera per player, one public visitor, two qualifying dives for the climber and one for the partner after both return to shore.
+
+30 Dec 2026 · One Lenovo TB361FU Chrome tab and a desktop partner completed the night round trip. The server credited two qualifying dives to the climber and one to the partner. The outbound swim averaged 43.2 FPS and the long return toward Town averaged 26.8 FPS. The window view held 53.6 FPS. Investigate the first platform frame (167.4 ms) and final ladder approach (118.6 ms). Neither ladder animation crossed 100 ms. The separate forced beach setup peaked at 468.3 ms.
+
+Keep the flag off by default. Revisit the Town-facing swim later. Follow up on forced beach setup, natural arrival, larger groups, shared missions, dawn and live reconnect. Charter docking belongs to W4.
 
 Run `godot --headless --script res://game/scuba/test_shared_reef.gd` in the imported project to check placement, collision, lighting inputs, wildlife movement, eviction and camera continuity. Check the original route with `godot --headless --fixed-fps 60 --script res://game/scuba/test_scuba_stream.gd`.
 

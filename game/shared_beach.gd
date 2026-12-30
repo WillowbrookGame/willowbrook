@@ -13,6 +13,8 @@ var body: CharacterBody3D
 var field
 var region: Node3D
 var reef
+var platform
+var use_platform: Button
 var reef_script: Script
 var reef_sand: PackedScene
 var reef_layout: PackedScene
@@ -42,7 +44,6 @@ var fingers := {}
 var shore_goal := Vector3.ZERO
 var restore_mask := 0
 var restore_layer := 0
-var ticket := 0
 var offshore := Vector3.ZERO
 var rescue := {}
 var timeout := 0
@@ -130,6 +131,10 @@ func vertical_touch(event: InputEvent) -> bool:
 		if not event.pressed or event.canceled: fingers.erase(event.index)
 		return true
 	if event.pressed:
+		if use_platform.is_visible_in_tree() and use_platform.get_global_rect().has_point(event.position):
+			fingers[event.index]=0
+			interact()
+			return true
 		for button in [up,down]:
 			if button.is_visible_in_tree() and button.get_global_rect().has_point(event.position):
 				fingers[event.index] = 1 if button==up else -1
@@ -153,6 +158,10 @@ func _prepare() -> void:
 			panel.hide()
 			up = _button("Up", -77.)
 			down = _button("Down", -9.)
+			use_platform = _button("", -156.)
+			use_platform.offset_left = -259.
+			use_platform.hide()
+			use_platform.pressed.connect(interact)
 			status = Label.new()
 			panel.add_child(status)
 			status.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -202,6 +211,11 @@ func tick(_dt: float) -> void:
 		return
 	var p := body.global_position
 	field.follow(field.frame.affine_inverse()*p)
+	if reef_trial and equipped and busy():
+		_stream_platform()
+		var action := _prompt()
+		use_platform.visible = not action.is_empty()
+		if use_platform.text!=action: use_platform.text=action
 	if reef_trial and equipped and phase == "swim" and not reef and point.z >= 150.:
 		_approach_reef()
 	elif reef:
@@ -271,6 +285,69 @@ func append_visitors(visible: Array, visitors: Array, beach: Node3D) -> void:
 			"seaScooter":peer.get("seaScooter",""),"position":p,"yaw":yaw,
 			"moving":peer.moving,"grounded":peer.grounded})
 
+# The chart frame and camera stay mounted throughout the ladder trip.
+func _stream_platform() -> void:
+	var gap := body.global_position.distance_to(offshore+Vector3.BACK*21.)
+	if not platform and gap<85.:
+		platform=load("res://game/scuba/shared_platform.gd").new()
+		platform.name="SharedPlatform"
+		town.shared_world.add_child(platform)
+		if not platform.setup(offshore+Vector3.BACK*29.):
+			platform.queue_free()
+			platform=null
+			push_error("Platform and ocean chart disagree")
+			return
+	elif platform and gap>103.:
+		platform.queue_free()
+		platform=null
+	elif platform and gap<45. and not platform.detail_ready:
+		platform.add_detail()
+
+func _prompt() -> String:
+	if not platform or not equipped: return ""
+	if phase=="swim" and platform.can_climb(point): return "Climb ladder"
+	if phase=="deck":
+		if platform.looking: return "Look up"
+		if platform.near_ladder(): return "Dive again"
+		if platform.near_window(): return "Look through glass"
+	return ""
+
+func interact() -> void:
+	if town._world_input_blocked() or _prompt().is_empty(): return
+	if phase=="swim":
+		_pose()
+		if _send("surface"): _wait("climbing")
+	elif platform.near_ladder():
+		_send_foot()
+		if _send("descend"): _wait("diving")
+	else:
+		platform.looking=not platform.looking
+
+func _send_foot() -> void:
+	_send("walk",{"x":platform.foot.x,"z":platform.foot.z,"yaw":platform.heading})
+	next_packet=Time.get_ticks_msec()+66
+
+func _deck_step(dt: float, dir: Vector3) -> void:
+	var before := body.global_position
+	if phase in ["up_ladder","down_ladder"]:
+		var climbing := phase=="up_ladder"
+		body.global_position=platform.cross(dt,climbing)
+		if platform.elapsed>=1.:
+			phase="deck" if climbing else "swim"
+			next_packet=0
+			up.visible=not climbing
+			down.visible=not climbing
+	elif phase=="deck":
+		platform.walk(dir,dt)
+		body.global_position=platform.global_position+platform.foot
+		if Time.get_ticks_msec()>=next_packet: _send_foot()
+	body.velocity=(body.global_position-before)/dt
+	body.active=body.velocity.length_squared()>.001
+	wading=phase!="swim"
+	stroke=false
+	_present(dt,body.active)
+	platform.lens(town.camera,town.arena_avatar,dt)
+
 func _send(op: String, data := {}) -> bool:
 	data.type = "islandTravel"
 	data.op = op
@@ -315,6 +392,16 @@ func receive(m: Dictionary) -> bool:
 			cancel()
 		"active":
 			var s: Dictionary = m.state
+			if phase=="landing" and s.port=="reef":
+				for visitor in s.riders:
+					if visitor.id!=s.player or not visitor.has("foot"): continue
+					var pose: Dictionary=visitor.foot
+					platform.foot=Vector3(pose.x,.36,pose.z)
+					platform.heading=pose.yaw
+					platform.begin(body.global_position)
+					timeout=0
+					phase="up_ladder"
+					return true
 			if s.port == "home" and phase == "land":
 				if _send("exit"): _wait("exit")
 				return true
@@ -326,7 +413,6 @@ func receive(m: Dictionary) -> bool:
 				if phase == "request":
 					point = actual
 					equipped = row.has("suit") and not str(row.suit).is_empty()
-					ticket = int(rescue.get("ticket",0))
 					if equipped:
 						if _send("submerge"): _wait("suit")
 					else: _take_body()
@@ -334,7 +420,15 @@ func receive(m: Dictionary) -> bool:
 					point = actual
 				break
 		"wet":
-			if phase == "suit":
+			if phase=="diving":
+				point=platform.launch()
+				rescue={}
+				timeout=0
+				platform.begin(body.global_position)
+				phase="down_ladder"
+				_send("watchCharter",{"enabled":true})
+				_pose()
+			elif phase == "suit":
 				point = field.frame * Vector3(m.entry.x,0.,m.entry.z)
 				_take_body()
 				_send("watchCharter",{"enabled":true})
@@ -343,14 +437,22 @@ func receive(m: Dictionary) -> bool:
 			if phase in ["enter","swim","land"]:
 				rescue = m.get("rescue",{}) if m.get("rescue") else {}
 		"dry":
-			if phase == "land" and _send("exit"): _wait("exit")
+			if phase=="climbing":
+				_wait("landing")
+				up.hide()
+				down.hide()
+				fingers.clear()
+			elif phase == "land" and _send("exit"): _wait("exit")
 		"tooFar":
-			if phase == "land":
+			if phase in ["climbing","land"]:
 				phase = "swim"
 				timeout = 0
 				rescue = {}
 		"blocked":
-			if phase == "suit":
+			if phase=="diving":
+				phase="deck"
+				timeout=0
+			elif phase == "suit":
 				# A rejected suit still has a server-confirmed surface ticket.
 				equipped = false
 				_take_body()
@@ -383,6 +485,9 @@ func _land(dir: Vector3, early := false) -> void:
 	var goal: Vector3 = town.ferry_link.to_global(Vector3(dest.walk[0],0.,dest.walk[1]))
 	var offset := (goal-point)*Vector3(1,0,1)
 	if dir.dot(offset.normalized())<.16 or (not early and offset.length()>3.45 and field.water(point+offset.normalized()*.68)): return
+	# Each descent starts a new trip. Use the ticket paired with this exit.
+	var ticket := int(rescue.get("ticket",0))
+	if not ticket: return
 	_pose()
 	if _send("surface" if equipped else "pickup",{"ticket":ticket,"action":"land","dock":"home"}):
 		_wait("land")
@@ -391,6 +496,9 @@ func advance(dt: float, motion: Vector2) -> void:
 	var dir := Vector3(motion.x,0,motion.y).rotated(Vector3.UP,town.look_yaw)
 	body.shore_motion = dir
 	if town._world_input_blocked(): dir = Vector3.ZERO
+	if phase in ["climbing","landing","up_ladder","deck","diving","down_ladder"]:
+		_deck_step(dt,dir)
+		return
 	var before := body.global_position
 	var speed := SPEED if equipped else 2.6
 	var local: Vector3 = field.frame.affine_inverse()*point
@@ -406,13 +514,11 @@ func advance(dt: float, motion: Vector2) -> void:
 	if phase == "swim":
 		last_input = dir
 		var goal := point+(dir*speed*(.48 if equipped and wading else 1.) + Vector3.UP*vertical*.72*speed).limit_length(speed)*dt
-		# The opt-in W3 swim reaches the Sanctuary from the south beach.
-		# Stop before the platform, which still belongs to the boat route.
-		var limit_z := 251. if reef_trial and equipped else 171.
+		var limit_z := offshore.z+47. if reef_trial and equipped else 171.
 		goal.x = clampf(goal.x,-52.,12.)
 		goal.z = clampf(goal.z,136.,limit_z)
 		status.text = "Beach trial · turn toward shore" if goal.z >= limit_z-1. or goal.x <= -51. or goal.x >= 11. else ""
-		goal = field.move(point,goal)
+		goal = field.frame*field.limit(local,field.frame.affine_inverse()*goal) if platform else field.move(point,goal)
 		point = reef.limit(point,goal) if reef else goal
 		local = field.frame.affine_inverse()*point
 		floor_y = field.floor_y(local)
@@ -488,7 +594,7 @@ func _present(dt: float, moving: bool) -> void:
 	if anim.current_animation != clip: anim.play(clip,.16)
 	anim.speed_scale = 1.
 	anim.advance(dt)
-	if moving:
+	if moving and Vector2(body.velocity.x,body.velocity.z).length_squared()>.001:
 		var yaw := atan2(body.velocity.x,body.velocity.z)
 		avatar.rotation.y = lerp_angle(avatar.rotation.y,yaw-body.rotation.y,1.-exp(-14.*dt))
 	var camera: Camera3D = town.camera
@@ -507,6 +613,8 @@ func _present(dt: float, moving: bool) -> void:
 	avatar.visible = not town.first_person and eye.distance_to(pivot)>1.
 	var local: Vector3 = field.frame.affine_inverse()*eye
 	eye.y = maxf(eye.y,SEA+field.floor_y(local)+.22)
+	if platform and phase=="swim" and point.y<SEA-1. and field._under_deck(eye):
+		eye.y=minf(eye.y,SEA-.65)
 	_sightline(pivot,eye)
 	camera.global_transform = Transform3D(basis*Basis(Vector3.RIGHT,town.look_pitch),eye)
 	var depth := SEA-eye.y
@@ -520,6 +628,9 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
+	if platform:
+		platform.queue_free()
+		platform=null
 	_clear_reef_prep()
 	if reef:
 		reef.queue_free()

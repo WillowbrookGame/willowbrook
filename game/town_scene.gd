@@ -774,7 +774,9 @@ func _shop_controls() -> bool:
 
 
 func _interact() -> void:
-	if player.shore_step.is_valid(): return
+	if player.shore_step.is_valid():
+		if island_link and island_link.shore: island_link.shore.interact()
+		return
 	if island_link and island_link.prompt()!="":
 		island_link.open()
 		return

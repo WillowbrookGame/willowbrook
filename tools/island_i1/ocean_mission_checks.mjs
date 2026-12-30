@@ -79,12 +79,23 @@ try{
  assert(!host.surface(p,{op:'surface'}));
  assert.equal(profile.diveStyle.dives,1);
  assert.equal(returns,1);
+ // The public position switches to one deck walker at the approved landing.
+ p.zone='private';
+ const foot=host.shorePoint(p,clock);
+ const [lx,lz]=host.chart.ladders.reef;
+ assert(foot?.deck && !foot.surface && Math.abs(foot.x-lx)<1 && foot.z===lz-2);
+ assert.equal(host.diveTicket(p),null);
  stand(deck.locker);
+ cmd('descend');
+ assert(!host.diving(p),'only the ladder can start the next dive');
  cmd('change');
  assert(!profile.platformGear&&!q.suit);
  stand(deck.ladder);
  cmd('swim');
  assert(q.rest?.kind==='swim'&&!host.diving(p));
+ const swimmer=host.shorePoint(p,clock);
+ assert(swimmer?.surface && !swimmer.deck && !swimmer.suit);
+ console.log('PASS shared ladder switches to a walker and requires the ladder for re-entry');
  console.log('PASS fresh dive after dry reconnect, one credit, duplicated receipt and exit, ordinary swimming after locker');
  const survey=subject=>surveyRequest(accounts,photos,p,{subject,round:1},clock).ok;
  Object.assign(p,{zone:'dive_shop',updated:clock});

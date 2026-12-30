@@ -417,7 +417,11 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
      if(p===q || (hideSeek&&!hideSeek.visible(q,p)))continue;
      const at=travel.shorePoint(p,now);
      if(!at || (!eye.wet&&!at.wet) || Math.hypot(at.x-eye.x,at.z-eye.z)>48)continue;
-     if(at.surface){
+     if(at.deck){
+      // The shared scene draws the public deck walker in beach coordinates.
+      shorePlayers.push({...publicPlayer(p),zone:'beach',x:-5-at.x,y:.36,z:144-at.z,
+       yaw:Math.atan2(-Math.sin(at.deck.yaw),-Math.cos(at.deck.yaw)),moving:at.deck.moving,grounded:true});
+     }else if(at.surface){
       // Only public avatar data and the server's paddle pose leave this private zone.
       shorePlayers.push({id:p.profile.id,alias:p.profile.username,character:character(p.profile),
        ...wearing(p.profile),zone:'reef',openOcean:true,grounded:false,...at.surface,

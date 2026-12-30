@@ -495,6 +495,10 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
         return {...chart.town(p.x,p.z),wet:true};
       }
       if(p.zone!=='private')return;
+      if(onDeck(q) && !q.diving && !q.rest){
+        const {x,z,yaw}=q.foot;
+        return {x:platform.x+x,z:platform.z+z,wet:true,deck:{yaw,moving:w.tick-q.stride<8}};
+      }
       // Cover the approval round trip before the first accepted Reef move.
       const at=q.diving?q.entry:q.rest?.kind==='swim'?q.rest:null;
       if(!at)return;
