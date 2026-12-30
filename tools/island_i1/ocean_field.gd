@@ -240,17 +240,20 @@ func clip_town_eye(pivot:Vector3,eye:Vector3) -> Vector3:
 func ladders(v,parent:Node3D=null) -> void:
 	if not parent: parent=v
 	for id in ["home","snow","lantern"]:
-		var xy:Array=cfg.ladders[id]
-		var rail:=Node3D.new()
-		parent.add_child(rail)
-		rail.position=Vector3(xy[0],0,xy[1])
-		rail.rotation.y=-deg_to_rad(35.) if id=="snow" else (0. if id=="lantern" else PI)
-		for side in [-.58,.58]:
-			v.box(rail,Vector3(side,-.15,1.36),Vector3(.11,2.94,.11),Color("f8b84e"))
-			v.box(rail,Vector3(side,1.27,1.7),Vector3(.11,.11,.8),Color("f8b84e"))
-		for j in 5:
-			v.box(rail,Vector3(0,.28-.4*j,1.36),Vector3(1.23,.1,.19),Color("fdf0ca"))
-		for mesh in rail.get_children(): mesh.visibility_range_end=76.
+		add_ladder(v,parent,id)
+
+func add_ladder(v,parent: Node3D,id: String,origin:=Vector3.ZERO) -> void:
+	var xy:Array=cfg.ladders[id]
+	var rail:=Node3D.new()
+	parent.add_child(rail)
+	rail.position=Vector3(xy[0],0,xy[1])-origin
+	rail.rotation.y=-deg_to_rad(35.) if id=="snow" else (0. if id=="lantern" else PI)
+	for side in [-.58,.58]:
+		v.box(rail,Vector3(side,-.15,1.36),Vector3(.11,2.94,.11),Color("f8b84e"))
+		v.box(rail,Vector3(side,1.27,1.7),Vector3(.11,.11,.8),Color("f8b84e"))
+	for j in 5:
+		v.box(rail,Vector3(0,.28-.4*j,1.36),Vector3(1.23,.1,.19),Color("fdf0ca"))
+	for mesh in rail.get_children(): mesh.visibility_range_end=76.
 
 # Keep the beach proxy separate from the other islands. The detailed
 # coast uses Town coordinates under this same inverse Reef transform.

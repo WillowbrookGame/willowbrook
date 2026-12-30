@@ -44,11 +44,14 @@ func send(op: String, data: Dictionary={}) -> void:
 	shore._send(op,data)
 
 func at_berth() -> bool:
-	if not shore.platform or shore.phase!="deck": return false
-	var spawn: Array=shore.platform.port.spawn
-	return (shore.platform.foot*XZ).distance_to(Vector3(spawn[0],0,spawn[1]))<3.5
+	if shore.phase not in ["deck","key"]: return false
+	var dock=shore.dock_walk()
+	if not dock: return false
+	var spawn: Array=dock.port.spawn
+	return (dock.foot*XZ).distance_to(Vector3(spawn[0],0,spawn[1]))<3.5
 
 func landing_ready() -> bool:
+	if state.dockPort=="lantern": return shore.lantern and shore.lantern.detail_ready
 	return state.dockPort=="home" or (state.dockPort=="reef" and shore.platform and shore.platform.detail_ready)
 
 func prompt() -> String:
@@ -169,7 +172,7 @@ func _controls(motion: Vector2) -> void:
 	sent=state.tick
 
 func refresh() -> void:
-	if shore.phase=="deck":
+	if shore.phase in ["deck","key"]:
 		shore.status.text="Pier in use" if at_berth() and state.busy and not state.invite else ""
 		return
 	if shore.phase!="helm": return
@@ -184,7 +187,7 @@ func refresh() -> void:
 	action.visible=live and not other.is_empty()
 	action.text=other
 	var hint: String=state.notice
-	if state.pending: hint="Docking…"
+	if state.pending: hint="Dockingâ€¦"
 	elif hold: hint="Hold to return to port"
 	elif not state.helm: hint="Captain disconnected" if state.adrift else "Passenger"
 	elif not ready_input and live: hint="Center controls to start"
@@ -205,6 +208,10 @@ func receive(s: Dictionary) -> void:
 		if shore.phase in ["helm","tender"]:
 			_start_step()
 			shore.phase="disembark"
+			shore.up.hide()
+			shore.down.hide()
+			shore.wading=true
+			shore.stroke=false
 			if s.port=="home":
 				# A swim can lead to a first boarding at the platform.
 				to=shore.town.ferry_link.to_global(Vector3(37.5,.67,-8.5))
@@ -248,19 +255,20 @@ func advance(dt: float, motion: Vector2) -> void:
 	var town=shore.town
 	var camera: Camera3D=town.camera
 	if shore.phase=="disembark":
-		if state.port=="reef":
-			if not shore.platform or not shore.platform.detail_ready:
+		if state.port in ["reef","lantern"]:
+			var dock=shore.lantern if state.port=="lantern" else shore.platform
+			if not dock or not dock.detail_ready:
 				elapsed=0.
 				return
 			for row in state.riders:
 				if row.id==state.player and row.has("foot"):
-					shore.platform.foot=Vector3(row.foot.x,.36,row.foot.z)
-					shore.platform.heading=row.foot.yaw
-					to=shore.platform.global_position+shore.platform.foot
+					dock.foot=Vector3(row.foot.x,.36,row.foot.z)
+					dock.heading=row.foot.yaw
+					to=dock.global_position+dock.foot
 					break
 		elif not home_confirmed: return
 		_step_body(to,blend)
-		town.look_yaw=PI if state.port=="reef" else 0.
+		town.look_yaw=0. if state.port=="home" else PI
 		town.look_pitch=-.23
 		shore.tween_height=1.48
 		shore._present(dt,false)
@@ -270,7 +278,7 @@ func advance(dt: float, motion: Vector2) -> void:
 				shore._restore()
 				shore.net._send_pose()
 			else:
-				shore.phase="deck"
+				shore.phase="key" if state.port=="lantern" else "deck"
 				shore.next_packet=0
 		return
 	var hull=shore.charters.get(int(state.craft))

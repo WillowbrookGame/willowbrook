@@ -507,6 +507,10 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
         return {...chart.town(p.x,p.z),wet:true};
       }
       if(p.zone!=='private')return;
+      if(q.port==='lantern' && !q.diving && !q.rest){
+        const port=w.sea.ports.get(q.port), {x,z,yaw}=q.foot;
+        return {x:port.x+x,z:port.z+z,wet:true,deck:{yaw,moving:w.tick-q.stride<8}};
+      }
       if(onDeck(q) && !q.diving && !q.rest){
         const {x,z,yaw}=q.foot;
         return {x:platform.x+x,z:platform.z+z,wet:true,deck:{yaw,moving:w.tick-q.stride<8}};

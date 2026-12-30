@@ -21,7 +21,7 @@ func attach(driver) -> void:
 	shore=driver
 	setup(shore.link)
 	for port in preload("res://voyage_ports.json").data.islands:
-		if port.id not in ["home","reef"] and port.has("dock"):
+		if port.id not in ["home","reef","lantern"] and port.has("dock"):
 			other_docks.append(Vector2(port.dock[0],port.dock[1]))
 	jump=shore._button("Jump in",-156.)
 	jump.offset_left=-259.
@@ -44,15 +44,28 @@ func _jump_key() -> String:
 	return "%s/%s/%s"%[s.craft,s.jump,s.helm]
 
 func _channel(p: Vector3, margin: float) -> bool:
-	if p.x< -120.+margin or p.x>100.-margin or p.z<118.+margin or p.z>329.-margin: return false
+	if p.z<118.+margin or not shore.shared_water(p,margin): return false
 	# A rescue must finish on a shore already handled by this camera.
 	var here := Vector2(p.x,p.z)
 	var gap := here.distance_to(Vector2(shore.offshore.x,shore.offshore.z))
+	if not shore.key_port.is_empty():
+		gap=minf(gap,here.distance_to(Vector2(shore.key_origin.x,shore.key_origin.z)))
 	for dock in other_docks:
 		if here.distance_to(dock)<=gap+margin*2.: return false
 	return true
 
+func _at_key_ladder() -> bool:
+	return shore.phase=="key" and shore.helm.state.get("ladder",false) and shore.lantern.foot.distance_to(Vector3(0,.36,6))<3.4
+
+func land_key() -> void:
+	if data and data.get("exit",{}).get("port")=="lantern":
+		_transfer({"action":"land","ticket":data.ticket,"dock":"lantern"})
+
 func _jump() -> void:
+	if _at_key_ladder() and not shore.town._world_input_blocked():
+		shore._send_foot()
+		if shore._send("ladder"): shore._wait("key_entry")
+		return
 	var key := _jump_key()
 	if not key or requested>Time.get_ticks_msec() or shore.town._world_input_blocked(): return
 	if key!=armed or Time.get_ticks_msec()>expires:
@@ -105,6 +118,7 @@ func reboard() -> void:
 	if near_boat: _transfer({"reboard":true})
 
 func _start(next: String) -> void:
+	var ladder: bool=shore.phase in ["key_entry","key_suit"]
 	origin=shore.town.camera.global_transform
 	from=shore.body.global_position
 	elapsed=0.
@@ -121,7 +135,7 @@ func _start(next: String) -> void:
 	shore.body.velocity=Vector3.ZERO
 	shore.stroke=false
 	shore.last_input=Vector3.ZERO
-	if next=="splash": shore.town.look_yaw=shore.helm.follow+PI
+	if next=="splash": shore.town.look_yaw=0. if ladder else shore.helm.follow+PI
 	shore.town.look_pitch=-.24
 	near_boat=false
 	armed=""
@@ -162,7 +176,7 @@ func active(s: Dictionary) -> void:
 			if rider.id==s.player and rider.get("rest",{}).get("kind")=="swim":
 				splash(shore.offshore+Vector3(rider.rest.x,shore.SEA,rider.rest.z),false)
 				break
-	elif not info and shore.phase in ["swim","pickup"] and (s.port=="home" or s.has("deck")):
+	elif not info and shore.phase in ["swim","pickup"] and (s.port in ["home","lantern"] or s.has("deck")):
 		# Explicit recovery after a missed or blocked tender.
 		shore.prepare_helm()
 		shore.phase="tender"
@@ -200,6 +214,14 @@ func _process(dt: float) -> void:
 	if key!=armed or Time.get_ticks_msec()>expires: armed=""
 	jump.visible=not key.is_empty() and Time.get_ticks_msec()>=requested
 	jump.text="Confirm jump" if armed else "Jump in"
+	if _at_key_ladder():
+		jump.visible=true
+		jump.text="Swim"
+		jump.offset_top=-78.
+		jump.offset_bottom=-18.
+	else:
+		jump.offset_top=-156.
+		jump.offset_bottom=-96.
 	guest=int(shore.helm.state.get("guest",0)) if shore.phase=="helm" else 0
 	data=shore.rescue if shore.phase in ["swim","pickup","tender"] else {}
 	_update_tender(dt)

@@ -21,6 +21,9 @@ var field
 var region: Node3D
 var reef
 var platform
+var lantern
+var key_port := {}
+var key_origin := Vector3.ZERO
 var hunt
 var mission := {}
 var mission_at := 0
@@ -89,6 +92,11 @@ func setup(owner_link) -> void:
 	field.setup({"ocean_grid":link.coast_check.cfg})
 	var at: Array = field.cfg.ladders.reef
 	offshore = Vector3(at[0],0,at[1]-29.)
+	if reef_trial:
+		for port in preload("res://voyage_ports.json").data.islands:
+			if port.id=="lantern":
+				key_port=port
+				key_origin=Vector3(port.dock[0],0.,port.dock[1])
 	region = town.shared_world.mount_region(&"BeachWater",field.frame)
 	region.hide()
 	bed = ShaderMaterial.new()
@@ -308,6 +316,7 @@ func tick(_dt: float) -> void:
 		dive_meter.visible=equipped and phase=="swim" and not dive_meter.text.is_empty()
 		if helm: helm.refresh()
 		_stream_platform()
+		_stream_key()
 		if phase=="deck" and helm and not gear:
 			gear=load("res://game/scuba/shared_gear.gd").new()
 			add_child(gear)
@@ -321,7 +330,7 @@ func tick(_dt: float) -> void:
 		var action := _prompt()
 		use_platform.visible = not action.is_empty()
 		if use_platform.text!=action: use_platform.text=action
-	if reef_trial and equipped and (phase=="swim" or (gear and gear.pose)) and not reef and point.z >= 150.:
+	if reef_trial and equipped and (phase=="swim" or (gear and gear.pose)) and not reef and point.z >= 150. and point.distance_to(key_origin)>110.:
 		_approach_reef()
 	elif reef:
 		# Leave a frame between mounting the sand and building the first rock.
@@ -455,6 +464,31 @@ func _stream_platform() -> void:
 	elif platform and gap<45. and not platform.detail_ready:
 		platform.add_detail()
 
+# The east side of the bay and the whole Key share this camera.
+# Keep the previous voyage handoff for the outer western islands.
+func shared_water(p: Vector3, margin:=0.) -> bool:
+	if p.x< -120.+margin or p.z<107.+margin: return false
+	if p.x<=100.-margin and p.z<=334.-margin: return true
+	return not key_port.is_empty() and p.x>=-50.+margin and p.x<=235.-margin and p.z<=532.-margin
+
+func _stream_key() -> void:
+	if key_port.is_empty(): return
+	var gap := body.global_position.distance_to(key_origin)
+	if phase=="disembark" and helm and helm.state.port=="lantern": gap=0.
+	if not lantern and gap<235.:
+		lantern=load("res://game/scuba/shared_key.gd").new()
+		lantern.name="LanternKey"
+		town.shared_world.add_child(lantern)
+		lantern.mount(key_port,net)
+	elif lantern and gap>255.:
+		lantern.queue_free()
+		lantern=null
+	elif lantern:
+		lantern.stream(field,gap)
+
+func dock_walk():
+	return lantern if phase=="key" else platform
+
 func prepare_helm() -> void:
 	if helm: return
 	helm=load("res://game/scuba/shared_helm.gd").new()
@@ -469,6 +503,8 @@ func board_at_pier(state: Dictionary) -> void:
 	helm.receive(state)
 
 func _prompt() -> String:
+	if phase=="swim" and rescue.get("exit",{}).get("port")=="lantern" and lantern and lantern.detail_ready:
+		return "Climb ladder"
 	if safety and phase=="swim" and safety.near_boat: return "Board charter"
 	if gear and phase=="deck":
 		if gear.modal() or gear.storing: return ""
@@ -492,6 +528,9 @@ func interact() -> void:
 	elif gear and gear.pose: gear.finish()
 	elif gear and gear.near(): gear.open()
 	elif phase=="swim":
+		if safety and rescue.get("exit",{}).get("port")=="lantern":
+			safety.land_key()
+			return
 		if safety and safety.near_boat:
 			safety.reboard()
 			return
@@ -506,7 +545,8 @@ func interact() -> void:
 		platform.looking=not platform.looking
 
 func _send_foot() -> void:
-	_send("walk",{"x":platform.foot.x,"z":platform.foot.z,"yaw":platform.heading})
+	var dock=dock_walk()
+	_send("walk",{"x":dock.foot.x,"z":dock.foot.z,"yaw":dock.heading})
 	next_packet=Time.get_ticks_msec()+66
 
 func _deck_step(dt: float, dir: Vector3) -> void:
@@ -519,17 +559,19 @@ func _deck_step(dt: float, dir: Vector3) -> void:
 			next_packet=0
 			up.visible=not climbing
 			down.visible=not climbing
-	elif phase=="deck":
+	elif phase in ["deck","key"]:
 		if gear and (gear.pose or gear.storing): dir=Vector3.ZERO
-		platform.walk(dir,dt)
-		body.global_position=platform.global_position+platform.foot
+		var dock=dock_walk()
+		dock.walk(dir,dt)
+		body.global_position=dock.global_position+dock.foot
+		if phase=="key": point=body.global_position
 		if Time.get_ticks_msec()>=next_packet: _send_foot()
 	body.velocity=(body.global_position-before)/dt
 	body.active=body.velocity.length_squared()>.001
 	wading=phase!="swim"
 	stroke=false
 	_present(dt,body.active)
-	platform.lens(town.camera,town.arena_avatar,dt)
+	if phase!="key": platform.lens(town.camera,town.arena_avatar,dt)
 	if gear and gear.pose: gear.animate()
 
 func _send(op: String, data := {}) -> bool:
@@ -596,6 +638,9 @@ func _surface_traffic(state: Dictionary) -> void:
 				if rider.has("suit"): person.suit=rider.suit
 				row.seats.append(person)
 		ships.append(row)
+	if lantern:
+		if state.aboard: lantern.free_berth=false
+		elif state.port=="lantern": lantern.free_berth=not state.busy
 	ships.sort_custom(func(a,b): return a.gap<b.gap)
 	_traffic(state.tick,ships.slice(0,2))
 
@@ -604,6 +649,16 @@ func _surface_traffic(state: Dictionary) -> void:
 func _traffic(tick: int, ships: Array) -> void:
 	var incoming := {}
 	for row in ships: incoming[int(row.id)]=row
+	# The swimmer receives a Reef packet instead of a pier packet. Keep
+	# the same parked model until a real crew needs this berth or slot.
+	if tick>0 and lantern and lantern.detail_ready and lantern.free_berth and incoming.size()<2:
+		var frame: Transform3D=field.frame.affine_inverse()
+		var pos: Vector3=frame*lantern.mooring
+		var free := true
+		for ship in ships:
+			if Vector2(ship.x-pos.x,ship.z-pos.z).length()<12.: free=false
+		if free:
+			incoming[-1]={"id":-1,"x":pos.x,"z":pos.z,"yaw":frame.basis.get_euler().y,"seats":[]}
 	for id in charters.keys():
 		if incoming.has(id): continue
 		var old = charters[id]
@@ -644,12 +699,13 @@ func receive(m: Dictionary) -> bool:
 			if safety: safety.active(s)
 			if phase=="tender" and s.get("rescue",{}).get("phase")=="riding": return true
 			if helm:
-				if s.aboard and (s.boat.z>334. or s.boat.x< -120. or s.boat.x>100. or s.boat.z<107.):
+				if s.aboard and not shared_water(Vector3(s.boat.x,0,s.boat.z)):
 					link.resume_voyage(s)
 					return true
 				helm.receive(s)
+				if phase=="disembark" and s.port=="lantern": _surface_traffic(s)
 				if phase in ["helm","disembark"]: return true
-			if reef_trial and not s.aboard and (phase in ["up_ladder","deck","diving","landing"] or (not equipped and phase=="swim")):
+			if reef_trial and not s.aboard and (phase in ["up_ladder","deck","key","diving","landing"] or (not equipped and phase=="swim")):
 				_surface_traffic(s)
 			if phase=="landing" and s.port=="reef" and not s.has("rescue"):
 				for visitor in s.riders:
@@ -669,7 +725,12 @@ func receive(m: Dictionary) -> bool:
 			for row in s.riders:
 				if row.id != s.player or not row.has("rest") or row.rest.kind != "swim": continue
 				var actual := offshore + Vector3(row.rest.x,SEA,row.rest.z)
-				if phase == "request":
+				if phase=="key_entry":
+					point=actual
+					if equipped and row.get("suit",""):
+						if _send("submerge"): _wait("key_suit")
+					else: safety.splash(actual,false)
+				elif phase == "request":
 					point = actual
 					equipped = row.has("suit") and not str(row.suit).is_empty()
 					if equipped:
@@ -682,7 +743,7 @@ func receive(m: Dictionary) -> bool:
 			if dive_meter:
 				dive_metres=0
 				dive_meter.text=""
-			if safety and phase=="helm" and m.get("entry"):
+			if safety and phase in ["helm","key_suit"] and m.get("entry"):
 				safety.splash(field.frame*Vector3(m.entry.x,0.,m.entry.z),true)
 			elif phase=="diving":
 				point=platform.launch()
@@ -719,6 +780,13 @@ func receive(m: Dictionary) -> bool:
 				timeout = 0
 				rescue = {}
 		"blocked":
+			if phase=="key_entry":
+				phase="key"
+				timeout=0
+				return true
+			if phase=="key_suit":
+				safety.splash(point,false)
+				return true
 			if phase=="helm" and safety:
 				safety.armed=""
 				return true
@@ -779,7 +847,8 @@ func advance(dt: float, motion: Vector2) -> void:
 	var dir := Vector3(motion.x,0,motion.y).rotated(Vector3.UP,town.look_yaw)
 	body.shore_motion = dir
 	if town._world_input_blocked(): dir = Vector3.ZERO
-	if phase in ["climbing","landing","up_ladder","deck","diving","down_ladder"]:
+	if phase in ["key_entry","key_suit"]: return
+	if phase in ["climbing","landing","up_ladder","deck","key","diving","down_ladder"]:
 		_deck_step(dt,dir)
 		return
 	var before := body.global_position
@@ -936,6 +1005,9 @@ func _restore() -> void:
 	_beach_view(0.)
 	mission={}
 	hunt=null
+	if lantern:
+		lantern.queue_free()
+		lantern=null
 	if platform:
 		platform.queue_free()
 		platform=null
