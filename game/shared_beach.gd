@@ -6,7 +6,6 @@ const Water = preload("res://connected_shallows.gd")
 const Coast = preload("res://connected_coast.gd")
 const SEA := -.16
 const SPEED := 5.6
-var skyline := preload("res://game/town_skyline.gd").new()
 var link
 var town
 var net
@@ -134,9 +133,7 @@ func _notification(what: int) -> void:
 
 func _prepare() -> void:
 	match stage:
-		0:
-			skyline.show_ocean(town.get_node("TownLayout"))
-			ring = _surface(false)
+		0: ring = _surface(false)
 		1: pane = _surface(true)
 		2:
 			Coast.sea_sand(dry_mesh)
@@ -204,8 +201,6 @@ func tick(_dt: float) -> void:
 
 func release() -> void:
 	if busy(): cancel()
-	skyline.restore()
-	if skyline.proxy: skyline.proxy.queue_free()
 	if is_instance_valid(bay): bay.show()
 	if is_instance_valid(filler): filler.show()
 	for item in [region,ring,pane]:

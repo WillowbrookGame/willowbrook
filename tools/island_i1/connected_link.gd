@@ -21,6 +21,11 @@ var beach_step:=false
 var beach_from:=Vector3.ZERO
 var beach_yaw:=0.
 var shore
+var skyline
+# Ferry passengers keep the same player position during the ride.
+# The active camera travels past the pier well before the player does.
+const SKYLINE_NEAR := 86.
+const SKYLINE_FAR := 96.
 var coast_check
 var surf_after:=0
 var building_coast := false
@@ -313,6 +318,21 @@ func _update_bay() -> void:
 		_bay_moon=net.world_light.weights.x
 		_bay.set_shader_parameter("night",_bay_moon)
 
+func _island_skyline() -> void:
+	if not town._at_island_pier():
+		if skyline:
+			skyline.restore()
+			if is_instance_valid(skyline.proxy): skyline.proxy.queue_free()
+			skyline = null
+		return
+	var z: float = town.camera.global_position.z
+	if z > SKYLINE_FAR:
+		if not skyline: skyline = load("res://game/town_skyline.gd").new()
+		skyline.show_ocean(town.get_node("TownLayout"))
+	elif skyline and z < SKYLINE_NEAR:
+		skyline.restore()
+
+
 func _process(_dt: float) -> void:
 	if not net: return
 	if shore and shore.busy():
@@ -347,6 +367,7 @@ func _process(_dt: float) -> void:
 		return
 	if not active:
 		if net.open_ocean and town.shared_world and _bay:
+			_island_skyline()
 			var pos: Vector3 = town.player.global_position
 			if town._at_island_pier() and pos.z > 120. and pos.x < 28.:
 				if not shore:
