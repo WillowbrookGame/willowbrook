@@ -8,6 +8,7 @@ var net
 var active := false
 var underwater := false
 var waiting := 0
+var pickup_ui
 var overlay: CanvasLayer
 var voyage
 var hidden_layers := []
@@ -58,7 +59,10 @@ func open(resume := false) -> void:
 
 func receive(packet: Dictionary) -> void:
 	if packet.status=="overhead":
-		if underwater and voyage: voyage.receive_charter(packet.tick,packet.hull)
+		if underwater and voyage:
+			voyage.dive_info=packet.get("rescue") if packet.get("rescue") else {}
+			voyage.dive_departed=packet.get("departed",false)
+			voyage.receive_charter(packet.tick,packet.hull)
 		return
 	waiting = 0
 	match packet.status:
@@ -142,6 +146,10 @@ func _attach(scene) -> void:
 	voyage.controller = controller
 	voyage.latest = snapshot
 	view.add_child(voyage)
+	if snapshot.get("ocean",false):
+		pickup_ui=load("res://ocean_pickup.gd").new()
+		overlay.add_child(pickup_ui)
+		pickup_ui.setup(self)
 
 func _refresh_desk() -> void:
 	desk.refresh(snapshot,choice!="",minf(1.,float(prep)/(TRAVEL_SCRIPTS.size()+LAST_STEP)),boarding!=0)
@@ -399,6 +407,7 @@ func cancel() -> void:
 	disconnected = false
 	active = false
 	controller.reset()
+	pickup_ui = null
 	voyage = null
 	if desk: desk.queue_free()
 	desk = null

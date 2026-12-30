@@ -10,13 +10,61 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## O5 · Independent pickup on the Reef trial strip
+
+Use the O4 preview below with clear water enabled. Include
+`ocean_pickup.gd` in the root of the staged project and keep
+`ocean_pickup.mjs` beside the host. The ordinary game is unchanged.
+The existing host flag `movingJumps:true` remains for controlled testing.
+
+* Use **Call rescue** (K or right stick click) on the surface. Check the
+  dock, confirm, then board deliberately. Cancel with the button, Escape
+  or B. A missed or blocked pickup offers a separate confirmed return.
+  The ladder, original charter and submerged emergency help still work.
+* A passenger can take a stopped charter or tow independently. A swimmer
+  gets a warning when it leaves. Another stopped captain can invite the
+  nearest eligible swimmer within 6 m (K or right stick click). Use **Join
+  charter** (G or left stick click) to accept within ten seconds. An
+  original swimmer's seat takes priority. No automatic boarding.
+* The server owns the route, checks clearance, limits one request per
+  swimmer and invalidates old tickets. The returning tender has no
+  charter lease. A boarding diver exits through the standard Reef cleanup.
+  A disconnect cancels pickup. For 15 seconds a nearby stopped charter
+  can restore a free original crew seat. Otherwise use the dry checkpoint.
+  Restart discards live boats and restores server gear and safe landings.
+* Run `node ocean_pickup_checks.mjs <stage>` and the O4 checks below.
+  These use local fixtures for both jumps, invitation checks, a lost
+  boat, cancellation, timeout, blocked water, dry restart and diver credit.
+
+One Lenovo TB361FU run on 29 Dec 2026 used one Chrome tab, transparent
+water, a charter positioned at A, injected touch and gamepad input and
+a second scripted WebSocket account. The captain jumped at 2.5 m/s.
+The passenger saw zero speed, took the helm and reached 4.92 m/s.
+The swimmer cancelled, recalled, boarded and returned. The geared
+jump used a stationary charter. The tender detoured around the anchor.
+Both returned to the platform ladder. No client errors or lost gear.
+
+| Leg | Confirm to offer | Board to ride | Ride to deck | Ride fps | Ride p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Surface | 758 ms | 37 ms | 837 ms | 39.4 | 48.7 ms |
+| Surfaced diver | 5375 ms | 257 ms | 5044 ms | 36.3 | 67.4 ms |
+
+Short samples include screenshots. Largest frame gaps in ms were 736.5
+on admission, 144.5 launching, 153.2 on first splash, 217.6 during gear
+preparation, 250.9 entering Scuba, 174.2 during the geared approach,
+121.0 accepting and 117.9 returning. Reef preparation ran again on the ride.
+Profile before attributing the approach spike. Check two human players,
+physical controller prompts and wider coastal routes before opening moving
+jumps generally. Inbound boats are shown to the caller. Other nearby deck
+players see occupied tenders. O6 needs routes beyond this surveyed strip.
+
 ## O4 · Ocean entry trial
 
 Use the O3 staged Web project with updated game scripts and
 `islandTravel(stage,{oceanEntry:true})` on the host. Use `?island-travel=1`.
 O4 includes the shelf. Omit the host option for the original lane.
 Only add `movingJumps:true` for controlled tests with a known way back.
-Independent recovery at sea is still O5.
+Use the O5 checks above for independent rescue.
 
 * Walk off a clear side of the platform pier or use the ladder. The posts,
   docked hull, platform and limits of the surveyed strip still matter.

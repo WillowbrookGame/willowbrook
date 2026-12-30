@@ -242,7 +242,8 @@ func _draw_crew() -> void:
 			if model.has_node("TrailWalker") and anim.has_animation("sprint"):
 				clip = Avatars.GROUND_MOTION.prepare(model,anim,clip,Vector3.FORWARD*_local_stride,get_process_delta_time())
 		if row.has("rest"):
-			if row.rest.kind=="sit": clip = "sit"
+			if row.rest.get("ride",false): clip = "idle"
+			elif row.rest.kind=="sit": clip = "sit"
 			else:
 				var swim = load("res://game/scuba/animation/swim_animation.gd")
 				if not actor.has_meta("swim"):

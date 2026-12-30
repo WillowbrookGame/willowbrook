@@ -31,6 +31,9 @@ var splash_request := {}
 var slip_retry := 0
 var boarding_own := false
 var own_hull := false
+var dive_info := {}
+var dive_departed := false
+var pickup_order := {}
 var exit_op := ""
 var entry_choice := 0
 const ENTRIES := ["Ladder","Step in","Jump"]
@@ -135,7 +138,7 @@ func _process(dt: float) -> void:
 	if not state.has("deck") or not state.deck.introduced or failure:
 		if deck_locker or dive_prep or _deck_files: drop_locker()
 		return
-	if _swimming() and state.get("ocean",false) and account.wearing_dive_gear:
+	if _swimming() and state.get("ocean",false) and account.wearing_dive_gear and state.get("rescue",{}).get("phase","idle")=="idle":
 		if not dive_prep: prepare_dive(false)
 		if dive_prep and dive_prep.ready and splash_request.is_empty() and dive_prep.check_entry():
 			_start_wash()
@@ -311,9 +314,16 @@ func _enter_water(op: String,side: int) -> void:
 	waiting_water=Time.get_ticks_msec()+1800
 	_send(splash_request)
 
+func pickup_exit(order: Dictionary) -> void:
+	if deck_mode!="diving" or waiting_water: return
+	pickup_order=order
+	pickup_order.op="surface"
+	dive_prep.reef._changing=true
+	climb(false)
+
 func _water_request(op: String) -> void:
 	waiting_water=Time.get_ticks_msec()+1800
-	_send({"op":op,"reboard":boarding_own and op=="surface"})
+	_send(pickup_order.duplicate() if pickup_order else {"op":op,"reboard":boarding_own and op=="surface"})
 
 func water_reply(status: String,packet: Dictionary) -> void:
 	if status=="blocked" and not splash_request.is_empty():
@@ -357,7 +367,7 @@ func water_reply(status: String,packet: Dictionary) -> void:
 			reef.diver.velocity=Vector3.BACK.rotated(Vector3.UP,reef.avatar.rotation.y)*clampf(point.speed,-3.,3.)
 			reef._update_camera(0.)
 		account._send_pose()
-		if traffic_enabled or point:
+		if traffic_enabled or point or state.get("ocean",false):
 			_send({"op":"watchCharter","enabled":true})
 		_splash()
 		reef._bubbles.volume_db=-30
@@ -372,9 +382,10 @@ func water_reply(status: String,packet: Dictionary) -> void:
 		cancel_dive()
 	elif status=="dry" and deck_mode=="diving":
 		land(false)
-		if packet.get("aboard",false): deck_mode=""
+		if packet.get("aboard",false) or packet.get("pickup",false): deck_mode=""
 	elif status=="tooFar" and deck_mode=="diving":
 		waiting_water=0
+		pickup_order={}
 		dive_prep.reef.boarding._last_help=0
 		dive_prep.reef._changing=false
 		dive_prep.reef.hud.show()
@@ -421,6 +432,10 @@ func receive_charter(tick: int, hull: Variant) -> void:
 func land(disconnected: bool) -> void:
 	# The view belongs to the retiring Reef, never the saved deck.
 	overhead=null
+	dive_info={}
+	dive_departed=false
+	pickup_order={}
+	waiting_water=0
 	var reef=dive_prep.reef
 	if reef.theft.recovered_gear: get_tree().set_meta("scuba_shop_return","gear")
 	reef._reset_input()
@@ -531,13 +546,13 @@ func _receive() -> void:
 						_view_yaw=paddle_yaw
 						touched.clear()
 						_reset_sticks()
-						_splash()
+						if not row.rest.get("ride",false): _splash()
 				elif row.rest.kind=="swim" and state.get("ocean",false):
 					var actual := Vector3(row.rest.x,0,row.rest.z)
-					if swimmer.distance_to(actual)>1.6: swimmer=actual
+					if row.rest.get("ride",false) or swimmer.distance_to(actual)>1.6: swimmer=actual
 				deck_mode = row.rest.kind
 			elif deck_mode in ["swim","sit"]:
-				if _swimming() and state.get("ocean",false): local_pos=Vector3(0,.36,27)
+				if _swimming() and state.get("ocean",false): local_pos=Vector3(row.foot.x,.36,row.foot.z)
 				deck_mode = ""
 			break
 	if state.port!="home" or state.aboard or _flying():
@@ -756,6 +771,9 @@ func _panel() -> void:
 	if not state.is_empty() and not failure and state.port=="home" and not state.aboard and not _flying():
 		_button("exit","Walk away",835,24,192,62)
 
+func on_rescue() -> bool:
+	return state.get("rescue",{}).get("phase","")=="riding"
+
 func _swimming() -> bool:
 	return deck_mode=="swim"
 
@@ -773,6 +791,7 @@ func _station() -> String:
 	var deck: Dictionary = stops.reef.d.deck
 	if deck_mode=="swim":
 		if state.get("boardNear",false): return "Board charter"
+		if on_rescue(): return ""
 		if state.get("ocean",false) and swimmer.distance_to(Vector3(0,0,29))>2.65: return ""
 		return "Climb ladder"
 	if _at_ladder(): return "Dive" if _wearing() else "Surface swim"
@@ -813,6 +832,7 @@ func close_modal() -> void:
 	deck_mode = ""
 
 func _controls() -> void:
+	if on_rescue(): return
 	if deck_mode in ["climb","diving"] or not splash_request.is_empty(): return
 	if deck_mode=="swim":
 		if state.tick-walking_tick>=3:
@@ -824,7 +844,10 @@ func _visitor_pose(row: Dictionary) -> Variant:
 	if row.port!="reef" or not row.has("rest") or not stops.reef.safe: return super._visitor_pose(row)
 	var p: Vector3
 	var angle := PI*.5
-	if row.rest.kind=="sit":
+	if row.rest.get("ride",false):
+		p=Vector3(row.rest.x,.27,row.rest.z)
+		angle=row.rest.yaw
+	elif row.rest.kind=="sit":
 		# The land sit clip drops the hip almost to the rig origin.
 		p = at(stops.reef.d.deck.benches[int(row.rest.seat)],.92)+Vector3.RIGHT*.18
 	else:
@@ -858,6 +881,7 @@ func _advance_visitor(dt: float) -> bool:
 	_orbit(look.limit_length()*Vector2(2.15,1.38)*dt)
 	var dir := Vector3(-move.x,0,-move.y).rotated(Vector3.UP,_view_yaw)
 	if _swimming():
+		if on_rescue(): return false
 		var previous := swimmer
 		swimmer += dir*dt*2.6
 		if state.get("ocean",false):
@@ -892,7 +916,7 @@ func _visitor_camera(origin: Vector3) -> void:
 	elif deck_mode=="sit":
 		camera.look_at_from_position(origin+Vector3(.1,2.35,19.94),origin+Vector3(-4,1.29,21))
 	else:
-		var pivot := origin+(swimmer+Vector3.UP*.55 if _swimming() else local_pos+Vector3.UP*1.48)
+		var pivot := origin+(swimmer+Vector3.UP*(1.46 if on_rescue() else .55) if _swimming() else local_pos+Vector3.UP*1.48)
 		var yaw := Basis(Vector3.UP,_view_yaw+PI)
 		var pitch := _view_pitch
 		var arm := yaw*Basis(Vector3.RIGHT,clampf(pitch,-.48,.14))*Vector3(.7,.3,3.85)

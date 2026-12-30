@@ -91,6 +91,10 @@ try{
   cmd(b,'paddle',{x:start.x+1,z:start.z,yaw:0});
   assert.equal(r.rest.x,start.x+1);
   adapter.leave(b);
+  assert.ok(r.returnSeat && world.boats.size===1);
+  cmd(b,'resume');
+  assert.ok(r.boat===boat);
+  cmd(b,'tow',{boat:id});
   assert.equal(world.boats.size,0);
   p.foot={x:1.9,z:7.5};
   cmd(a,'slip',{side:-1});
