@@ -34,6 +34,9 @@ func run() -> void:
 	var uniforms := original.get_shader_uniform_list().map(func(u): return u.name)
 	for key in ["moonlight","tide","diver","celebration","radius"]:
 		check(uniforms.has(key), "Missing standalone coral uniform "+key)
+	check(reef._fish.size()==33 and reef._visitors.size()==2, "Original wildlife roster")
+	check(reef._swimming.is_empty(), "Rigs loaded before approach")
+	await check_wildlife(reef,frame,far)
 	var home_count := reef.get_child_count()
 	for lap in 2:
 		reef.follow(swimmer,float(lap),.016)
@@ -74,3 +77,53 @@ func run() -> void:
 	town.free()
 	if failures==0: print("PASS shared Reef transforms, light, collision, two evictions and release")
 	quit(failures)
+
+func check_wildlife(reef: Reef, frame: Transform3D, far: Vector3) -> void:
+	var near := frame * Vector3(-4,-3,82)
+	var collision := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = .51
+	collision.shape = ball
+	collision.collision_mask = Reef.ROCK_MASK
+	for lap in 2:
+		for i in 45:
+			reef.follow(near,float(lap),.016)
+			await process_frame
+		check(reef._swimming.size()==4, "Expected one outer school")
+		if reef._swimming.size()!=4: return
+		var first := reef._swimming[0].node as Node3D
+		var before := first.position
+		var clip := first.get_node("AnimationPlayer") as AnimationPlayer
+		var stamp := clip.current_animation_position
+		var blocked := 0
+		for i in 96:
+			reef.follow(near,float(lap),.125)
+			for item in reef._swimming:
+				collision.transform = Transform3D(Basis.IDENTITY,item.node.global_position)
+				if not reef.get_world_3d().direct_space_state.intersect_shape(collision,1).is_empty():
+					blocked += 1
+			await process_frame
+		print("School lap ",lap+1," blocked ",blocked," / 384")
+		check(blocked==0, "Fish path intersects the rocks")
+		check(first.position.distance_to(before)>.1 and clip.current_animation==&"Swim" and clip.current_animation_position!=stamp, "Frozen fish")
+		var weak: WeakRef = weakref(first)
+		reef.follow(far,0.,.016)
+		await process_frame
+		await process_frame
+		check(reef._swimming.is_empty() and not weak.get_ref(), "Fish left behind on eviction")
+	for place in [Vector3(0,-4,10), Vector3(89,-7,-30), Vector3(-83,-6,62)]:
+		# Use the stream's spawn path for these instantaneous long jumps.
+		reef.stream.update(place,true)
+		reef.follow(frame*place,0.,.016)
+		await process_frame
+		if place.x==0:
+			check(reef.stream.active("Fish/Clownfish") and reef.stream.active("Fish/Sunfish"), "Original lanes missing")
+		elif place.x>0:
+			check(reef.stream.active("Fish/ValleyBlue") and not reef.stream.active("Fish/Clownfish"), "Valley handoff")
+		else:
+			check(reef.stream.active("ShelfFish") and reef._swimming.size()==3, "Shelf school")
+		print(place," swimming ",reef._swimming.size())
+	reef.follow(far,0.,.016)
+	await process_frame
+	await process_frame
+	check(reef._swimming.is_empty(), "Wildlife leaked")

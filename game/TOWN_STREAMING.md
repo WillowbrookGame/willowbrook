@@ -27,7 +27,11 @@ Use `?shared-world=1&island-travel=1&ocean-crossing=1&clear-water=1&shared-reef=
 
 On the W3 route, preparation begins at z = 150 m for an equipped swimmer. The script, sand and remaining layout load on separate ticks. Returning to land clears partial preparation. The shelf, Reef sand and coral use three material modes of `shared_floor.gdshader` to reuse one WebGL program. Sand retains moving light patterns with a fixed diffuse tint and clock-driven night colors. The shared and original coral shaders use the same glow calculation.
 
-This first corridor ends at z = 251 m before the platform. Only static terrain sectors participate. The pilot still reads the original layout resource and discards its other branches before tree entry. The rest of the Reef, wildlife, missions and multiplayer require separate integration. Run `godot --headless --script res://game/scuba/test_shared_reef.gd` in the imported project to check placement, collision, lighting inputs, eviction and camera continuity.
+This first corridor ends at z = 251 m before the platform. The shared and standalone routes use `reef_lanes.gd` for the eight authored schools, two solitary fish and the west shelf shoal. The shared route reads the lane markers before discarding unused branches of the layout. Positions are in Reef metres. The school meshes and Swim animations exist only while their sector is active.
+
+Four additional clownfish circle the outer Sanctuary rocks in the shared trial. Their lane loads its asset within 34 m of the lane bounds, starts swimming at 28 m and retires past 42 m. They do not add photo targets or new rewards. The original mission animals, including the whale patrol and turtle rescue, still belong to their respective activities. Multiplayer divers remain separate work.
+
+Run `godot --headless --script res://game/scuba/test_shared_reef.gd` in the imported project to check placement, collision, lighting inputs, wildlife movement, eviction and camera continuity. Check the original route with `godot --headless --fixed-fps 60 --script res://game/scuba/test_scuba_stream.gd`.
 
 ## Rebuild and verify
 

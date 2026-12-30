@@ -78,14 +78,7 @@ func mount(art: Node3D, cache: Dictionary, field=null) -> void:
 		for z in range(NORTH,NORTH+4*TILE,TILE):
 			var area := Rect2(x,z,TILE,TILE)
 			art.stream.add("Shelf/%d/%d"%[x,z],area,_garden.bind(bed,area,field),"",DETAIL)
-	# Reuse the Reef's swimming animation, lifecycle and material. Keep
-	# this little shoal local and separate from the mission fish roster.
-	var lane: Array[Dictionary]=[]
-	for i in 3:
-		lane.append({"node":null,"species":"BlueTang","origin":Vector3(-83,-6.2,62),
-			"radius":3.6,"rate":.38,"size":.85,"visitor":false,"phase":TAU*i/3.})
-	art.stream.add("ShelfFish",Rect2(-87,58,8,8),art._enter_lane.bind(lane),
-		art.FISH+"BlueTang.glb",Vector3(28,33,42),art._exit_lane.bind(lane))
+	art._register_shelf_school()
 
 func _garden(_asset: Resource, bed: MeshInstance3D, area: Rect2, field=null) -> Node3D:
 	# One batch of solid stones per patch. Grass is decorative.

@@ -1,10 +1,9 @@
-extends Node3D
+extends "res://game/scuba/reef_lanes.gd"
 ## First shared Reef slice. This node is a child of the chart frame, in
 ## Reef metres. Town owns the camera, sky, sunlight, water and player.
 const Sector := preload("res://game/scuba/reef_sector.gd")
 const ROCK_MASK := 1 << 19
 const FLOOR := preload("res://game/scuba/shared_floor.gdshader")
-var stream := preload("res://game/scuba/reef_stream.gd").new()
 var coral := ShaderMaterial.new()
 var sand := ShaderMaterial.new()
 var sweep := PhysicsShapeQueryParameters3D.new()
@@ -34,6 +33,9 @@ func _ready() -> void:
 	# sector anchors go live. Never activate a second world or launch boat.
 	var terrain := layout.instantiate() as Node3D
 	layout = null
+	_register_lanes(terrain)
+	_register_shelf_school()
+	_outer_school()
 	for part in terrain.get_children():
 		if part is Sector or part.name in [&"Seabed", &"OuterReef"]: continue
 		part.free()
@@ -48,8 +50,21 @@ func _ready() -> void:
 		var plants := anchor.name in [&"ReefGardensArt", &"Shoals", &"KingdomGardens", &"SanctuaryGardens"]
 		anchor.register(stream,self,coral if plants else (glow if anchor.glow else palette))
 
+# A single small school on the open side of the Sanctuary rocks.
+# Keep it separate from the authored photo and activity roster.
+func _outer_school() -> void:
+	var center := Vector3(-6.6,-3.05,84.8)
+	var lane: Array[Dictionary] = []
+	for i in 4:
+		lane.append({"node":null,"species":"Clownfish","origin":center,
+			"radius":1.65,"rate":.54,"size":.78+.045*i,"visitor":false,"phase":TAU*i/4.})
+	var area := Rect2(Vector2(center.x,center.z),Vector2.ZERO).grow(1.65)
+	stream.add("Fish/OuterSanctuary",area,_enter_lane.bind(lane),
+		FISH+"Clownfish.glb",Vector3(28,34,42),_exit_lane.bind(lane))
+
 func follow(at: Vector3, night: float, dt: float) -> void:
 	stream.update(to_local(at))
+	_advance_lanes(dt)
 	tide += dt
 	coral.set_shader_parameter("diver",at)
 	coral.set_shader_parameter("tide",tide)
