@@ -296,6 +296,7 @@ export class OceanPickup {
       info.ready=r.phase==='waiting'&&gap(pos,b)<=4.8;
     }
     if(pos){
+      if(q.diving && available(this.w,q) && gap(pos,q.anchor.sim.boat)<5)info.reboard=true;
       info.ladder=Math.round(gap(pos,this.ladder));
       if(this.chart){
         info.exit=this.chart.exit(pos);

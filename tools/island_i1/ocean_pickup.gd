@@ -139,6 +139,10 @@ func _process(dt: float) -> void:
 		hide()
 		confirm=""
 		return
+	_draw_offer(v,wet,warning,dt)
+
+# The shared coast supplies its own walk-out and camera driver.
+func _draw_offer(v,wet: bool,warning: bool,dt: float) -> void:
 	if not data or confirm!=_offer(): confirm=""
 	show()
 	var rect:=get_viewport_rect().size
@@ -178,10 +182,10 @@ func _process(dt: float) -> void:
 	primary.text="K / R3   "+title
 	cancel.visible=confirm!="" or phase in ["coming","waiting","blocked","missed"]
 	var sand:bool=data.has("exit") and data.exit.has("walk")
-	if sand: _walk_out(v,wet,dt)
+	if sand and v: _walk_out(v,wet,dt)
 	else: _toward=0.
-	join.visible=not sand and confirm=="" and (data.has("invite") or data.has("exit"))
-	join.text="G / L3   "+(data.exit.label if data.has("exit") else "Join charter")
+	join.visible=not sand and confirm=="" and (data.has("invite") or (v!=null and data.has("exit")))
+	join.text="G / L3   "+(data.exit.label if v and data.has("exit") else "Join charter")
 	var width:float=0.
 	var row:=[primary,cancel,join]
 	for b in row:

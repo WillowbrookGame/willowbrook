@@ -202,7 +202,7 @@ func receive(s: Dictionary) -> void:
 	var was_helm: bool=state.get("helm",false)
 	state=s
 	if not s.aboard:
-		if shore.phase=="helm":
+		if shore.phase in ["helm","tender"]:
 			_start_step()
 			shore.phase="disembark"
 			if s.port=="home":
@@ -214,6 +214,7 @@ func receive(s: Dictionary) -> void:
 		return
 	if shore.phase!="helm":
 		_start_step()
+		home_confirmed=false
 		shore.phase="helm"
 		shore.up.hide()
 		shore.down.hide()

@@ -65,6 +65,7 @@ var last_input := Vector3.ZERO
 var occluded := {}
 var boat_bounds := {}
 var helm
+var safety
 var gear
 var dive_meter: Label
 var dive_metres := 0
@@ -148,9 +149,10 @@ func mission_input(event: InputEvent) -> bool:
 
 func handle_input(event: InputEvent) -> bool:
 	if not body.shore_step.is_valid(): return false
+	if safety and safety.handle(event): return true
 	if gear and gear.handle(event): return true
 	if helm and helm.handle(event): return true
-	if not equipped and not helm: return false
+	if not equipped and not helm and not safety: return false
 	if not event is InputEventScreenTouch: return mission_input(event)
 	if fingers.has(event.index):
 		if not event.pressed or event.canceled: fingers.erase(event.index)
@@ -295,7 +297,7 @@ func tick(_dt: float) -> void:
 	var p := body.global_position
 	if busy(): _beach_view(-town.ferry_link.to_local(p).z)
 	field.follow(field.frame.affine_inverse()*p)
-	if reef_trial and (equipped or helm) and busy():
+	if reef_trial and (equipped or helm or safety) and busy():
 		dive_meter.visible=equipped and phase=="swim" and not dive_meter.text.is_empty()
 		if helm: helm.refresh()
 		_stream_platform()
@@ -366,6 +368,7 @@ func busy() -> bool:
 # Town once, so bring incoming Reef poses into the beach frame first.
 func append_visitors(visible: Array, visitors: Array, beach: Node3D) -> void:
 	var frame: Transform3D = beach.global_transform.affine_inverse()*field.frame
+	if safety: safety.peer_targets.clear()
 	for peer: Dictionary in visitors:
 		var p := Vector3(peer.x,peer.y,peer.z)
 		var wet: bool = peer.zone=="reef"
@@ -375,6 +378,10 @@ func append_visitors(visible: Array, visitors: Array, beach: Node3D) -> void:
 			p = frame*p
 			yaw += frame.basis.get_euler().y
 			if surface: p.y -= .41 if peer.moving else .87
+		if safety and peer.get("tender",false):
+			var hull_pos := beach.to_global(p)
+			hull_pos.y=SEA
+			safety.peer_targets[peer.id]=Transform3D(Basis(Vector3.UP,yaw+beach.global_rotation.y),hull_pos)
 		visible.append({"zone":"beach","id":int(peer.id),"alias":String(peer.alias),
 			"character":peer.get("character","male-a"),"style":peer.get("style","-----"),
 			"wornSuit":peer.get("wornSuit",""),"diveLook":peer.get("diveLook","00000"),
@@ -451,6 +458,7 @@ func board_at_pier(state: Dictionary) -> void:
 	helm.receive(state)
 
 func _prompt() -> String:
+	if safety and phase=="swim" and safety.near_boat: return "Board charter"
 	if gear and phase=="deck":
 		if gear.modal() or gear.storing: return ""
 		if gear.pose: return "Finish gearing up"
@@ -473,8 +481,13 @@ func interact() -> void:
 	elif gear and gear.pose: gear.finish()
 	elif gear and gear.near(): gear.open()
 	elif phase=="swim":
+		if safety and safety.near_boat:
+			safety.reboard()
+			return
 		_pose()
-		if _send("surface"): _wait("climbing")
+		if not equipped:
+			if _send("stand"): _wait("landing")
+		elif _send("surface"): _wait("climbing")
 	elif platform.near_ladder():
 		_send_foot()
 		if _send("descend"): _wait("diving")
@@ -526,6 +539,10 @@ func request() -> void:
 		link.surf_after = Time.get_ticks_msec()+750
 
 func _take_body() -> void:
+	if reef_trial and not safety:
+		safety=load("res://game/scuba/shared_safety.gd").new()
+		panel.add_child(safety)
+		safety.attach(self)
 	link.active = true
 	restore_mask = body.collision_mask
 	restore_layer = body.collision_layer
@@ -612,7 +629,9 @@ func receive(m: Dictionary) -> bool:
 			cancel()
 		"active":
 			var s: Dictionary = m.state
-			if reef_trial and s.port=="reef" and phase in ["landing","up_ladder","deck"]: prepare_helm()
+			if reef_trial and (s.aboard or (s.port=="reef" and phase in ["landing","up_ladder","deck"])): prepare_helm()
+			if safety: safety.active(s)
+			if phase=="tender" and s.get("rescue",{}).get("phase")=="riding": return true
 			if helm:
 				if s.aboard and (s.boat.z>334. or s.boat.x< -120. or s.boat.x>100. or s.boat.z<107.):
 					link.resume_voyage(s)
@@ -621,7 +640,7 @@ func receive(m: Dictionary) -> bool:
 				if phase in ["helm","disembark"]: return true
 			if reef_trial and not s.aboard and (phase in ["up_ladder","deck","diving","landing"] or (not equipped and phase=="swim")):
 				_surface_traffic(s)
-			if phase=="landing" and s.port=="reef":
+			if phase=="landing" and s.port=="reef" and not s.has("rescue"):
 				for visitor in s.riders:
 					if visitor.id!=s.player or not visitor.has("foot"): continue
 					var pose: Dictionary=visitor.foot
@@ -652,7 +671,9 @@ func receive(m: Dictionary) -> bool:
 			if dive_meter:
 				dive_metres=0
 				dive_meter.text=""
-			if phase=="diving":
+			if safety and phase=="helm" and m.get("entry"):
+				safety.splash(field.frame*Vector3(m.entry.x,0.,m.entry.z),true)
+			elif phase=="diving":
 				point=platform.launch()
 				rescue={}
 				timeout=0
@@ -666,8 +687,9 @@ func receive(m: Dictionary) -> bool:
 				_send("watchCharter",{"enabled":true,"crew":true})
 				_pose()
 		"overhead":
-			if phase in ["enter","swim","land"]:
+			if phase in ["enter","swim","splash","land"]:
 				rescue = m.get("rescue",{}) if m.get("rescue") else {}
+				if safety: safety.overhead(m)
 				var ships := []
 				if m.hull: ships.append(m.hull)
 				if m.has("second"): ships.append(m.second)
@@ -681,11 +703,14 @@ func receive(m: Dictionary) -> bool:
 				fingers.clear()
 			elif phase == "land" and _send("exit"): _wait("exit")
 		"tooFar":
-			if phase in ["climbing","land"]:
+			if phase in ["climbing","land","pickup"]:
 				phase = "swim"
 				timeout = 0
 				rescue = {}
 		"blocked":
+			if phase=="helm" and safety:
+				safety.armed=""
+				return true
 			if phase=="diving":
 				phase="deck"
 				timeout=0
@@ -734,6 +759,9 @@ func _land(dir: Vector3, early := false) -> void:
 		_wait("land")
 
 func advance(dt: float, motion: Vector2) -> void:
+	if safety and phase in ["splash","tender"]:
+		safety.advance(dt)
+		return
 	if helm and phase in ["helm","disembark"]:
 		helm.advance(dt,motion)
 		return
@@ -759,9 +787,12 @@ func advance(dt: float, motion: Vector2) -> void:
 		last_input = dir
 		var goal := point+(dir*speed*(.48 if equipped and wading else 1.) + Vector3.UP*vertical*.72*speed).limit_length(speed)*dt
 		var limit_z := offshore.z+72. if reef_trial and equipped else 171.
-		goal.x = clampf(goal.x,-52.,12.)
-		goal.z = clampf(goal.z,136.,limit_z)
-		status.text = "Beach trial Â· turn toward shore" if goal.z >= limit_z-1. or goal.x <= -51. or goal.x >= 11. else ""
+		if safety and safety.in_channel:
+			if not safety._channel(goal,0.): goal=point
+		else:
+			goal.x = clampf(goal.x,-52.,12.)
+			goal.z = clampf(goal.z,136.,limit_z)
+		status.text = "Turn toward shore" if goal.is_equal_approx(point) and dir.length_squared()>.1 else ""
 		goal = field.frame*field.limit(local,field.frame.affine_inverse()*goal) if platform else field.move(point,goal)
 		point = reef.limit(point,goal) if reef else goal
 		local = field.frame.affine_inverse()*point
@@ -876,6 +907,9 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
+	if safety:
+		safety.queue_free()
+		safety=null
 	if gear:
 		gear.release()
 		gear=null

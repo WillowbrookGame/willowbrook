@@ -295,7 +295,8 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
             const b=q.anchor.sim.boat;
             const local=reefPoint(w.sea,b.x-platform.x,b.z-platform.z);
             if(Math.hypot(p.x-local.x,p.z-local.z)<36 && p.y>=-20)
-              hull={...local,id:q.anchor.id,yaw:b.yaw+w.sea.chart.reef[2]*Math.PI/180,own:true};
+              hull={...local,id:q.anchor.id,yaw:b.yaw+w.sea.chart.reef[2]*Math.PI/180,own:true,
+                ...(q.watch.crew&&hull?.id===q.anchor.id&&hull.seats?{seats:hull.seats}:{})};
           }
           const second=q.watch.crew && hull && w.boats.size>1 ?
             nearestCharter(w.sea,w.boats,p,true,hull.id) : null;
@@ -511,6 +512,10 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
         return {x:platform.x+x,z:platform.z+z,wet:true,deck:{yaw,moving:w.tick-q.stride<8}};
       }
       // Cover the approval round trip before the first accepted Reef move.
+      if(q.rest?.ride){
+        const {x,z,yaw}=q.rest;
+        return {x:platform.x+x,z:platform.z+z,wet:true,deck:{yaw,moving:false},tender:true};
+      }
       const at=q.diving?q.entry:q.rest?.kind==='swim'?q.rest:null;
       if(!at)return;
       const {x,z}=q.diving?at:reefPoint(w.sea,at.x,at.z);
