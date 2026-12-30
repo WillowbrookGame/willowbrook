@@ -15,6 +15,12 @@ On the connected streets with Town detail streaming and the walk-in Library, the
 
 Rebuild the skyline after changing the distance meshes, scenery placement or festival trees. The bake samples western views at two heights. Inspect the Maple arch, both ends of the block and the eastbound switch after baking. Without the resource or either streaming feature, the original scenery stays visible.
 
+### Southern skyline from the shared island beach
+
+The opt-in W2 beach uses a second opaque mesh, `town_ocean_skyline.res`. The bake samples 16 views across the south side from just below water to a raised camera. It includes the inland groups, roads and hills. Town's waterfront, ferry and gangway, the island, player homes, balloons and physics stay live. Tiny inland props, distant birds and Town NPCs drop out. Window and other transparent materials on the baked buildings may look different. The mesh uses the Town distance material and adds about 547 KiB of stored data.
+
+The beach owns this view from preparation through wading, diving and walking ashore. Releasing the patch restores the original groups and releases the proxy. The western view uses its own cache. A missing cache, missing scenery group or disabled streaming feature keeps the full view. Rebuild both resources when the landscape changes. The southern bake also uses the nursery and Village Green art swaps. Inspect the west swim and the pier swim facing Town, then check the return to full detail.
+
 ## Rebuild and verify
 
 Use the same Godot version as the project. After changing a model, run the bake in the imported project, check for errors, then commit the rebuilt resource with the model. The bake preserves model coordinates and normals, combines opaque colors, and omits small garden faces. For selected buildings the offline bake also removes small triangles with no exposed sample from 26 directions. Check the distant facades from both sides after rebaking, especially recessed details. Runtime roof collision continues to use the existing roof cache. Missing distance or roof caches fall back to full art.
@@ -22,6 +28,7 @@ Use the same Godot version as the project. After changing a model, run the bake 
 ```sh
 godot --headless --script res://game/bake_town_distance.gd
 godot --headless --script res://game/bake_town_skyline.gd -- --town-stream --library-stream --cedar-grove
+godot --headless --script res://game/bake_town_skyline.gd -- --town-stream --library-stream --cedar-grove --ocean-skyline
 godot --headless --fixed-fps 60 --script res://game/test_town_stream.gd -- --town-stream --library-stream
 godot --headless --fixed-fps 60 --script res://game/test_town_stream.gd -- --town-stream
 godot --headless --fixed-fps 60 --script res://game/test_town_editor.gd -- --town-stream
