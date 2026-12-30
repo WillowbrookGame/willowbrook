@@ -407,7 +407,7 @@ func _island_skyline() -> void:
 	var z: float = town.camera.global_position.z
 	if z > SKYLINE_FAR:
 		if not skyline: skyline = load("res://game/town_skyline.gd").new()
-		skyline.show_ocean(town.get_node("TownLayout"))
+		skyline.show_ocean(town.get_node("TownLayout"), town.cedar)
 	elif skyline and z < SKYLINE_NEAR:
 		skyline.restore()
 

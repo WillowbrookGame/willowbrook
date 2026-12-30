@@ -32,9 +32,13 @@ func update(layout: Node3D, west: bool, x: float) -> void:
 	if proxy: _hide(layout.get_node_or_null("FerryLanding"))
 
 
-func show_ocean(layout: Node3D) -> void:
+func show_ocean(layout: Node3D, residential: Node3D) -> void:
 	if proxy and proxy.visible: return
 	_show_view(layout, ocean_groups(), OCEAN_CACHE, "OceanSkyline")
+	# The west streets can still be resident after leaving via the Airfield.
+	# Hide their common root with the distant scenery. Keep its stream and
+	# per-street visibility intact for the ferry or flight back.
+	if proxy: _hide(residential)
 
 
 func _show_view(layout: Node3D, groups: Array, path: String, label: String) -> void:
@@ -55,7 +59,7 @@ func _show_view(layout: Node3D, groups: Array, path: String, label: String) -> v
 	if not proxy: return
 	for group in groups:
 		_hide(layout.scenery.get_node(group))
-	# Small moving details disappear at this distance. Keep the live homes,
+	# Small moving details disappear at this distance. Keep the starter homes,
 	# sky, vehicles, other players and festival balloons.
 	for detail in ["TownNpcs","TownScenery/TownBirds","TownScenery/TownStreetFurniture"]:
 		_hide(layout.get_node_or_null(detail))
