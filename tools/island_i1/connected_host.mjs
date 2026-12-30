@@ -111,6 +111,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
       }
       q.rest=null;
       q.diving=true;
+      q.diveId=q.ticket; // Pickup offers rotate independently of this dive.
       q.entry={...point,...reefPoint(w.sea,point.x,point.z)};
       reply(p,{status:'wet',entry:q.entry});
     }
@@ -209,7 +210,9 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
     function leave(p){
       const q=active.get(p);
       if(!q)return;
-      if(q.diving)logDive(p);
+      // Disconnect restores the dry checkpoint. It is not a landing.
+      if(q.diving && !chart)logDive(p);
+      if(chart)delete p.diveTrip;
       rescue?.disconnect(q,p);
       q.entry=null;
       q.diving=false;
@@ -409,6 +412,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
         q.watchSwimmer=false;
         rescue?.start(q);
         q.diving=true;
+        q.diveId=q.ticket;
         return reply(p,{status:'wet'});
       }
       if(m.op==='change'){
@@ -446,6 +450,20 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
       rescue?.expire();
       for(const [p,q] of active)publish(p,q);
     },40);
-    return {oceanEntry,chart,handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
+    function diveTicket(p){
+      const q=active.get(p);
+      return q?.diving && q.suit && p.profile.platformGear && p.profile.diveIntroduction ? q.diveId : null;
+    }
+    function accepts(p,pose,now){
+      if(!diveTicket(p))return false;
+      const q=active.get(p);
+      if(p.zone!=='reef'){
+        const start=q.entry??{x:-6.8,z:22.4};
+        return Math.hypot(pose.x-start.x,pose.z-start.z)<6;
+      }
+      // Allow the fastest ride and packet jitter, never a jump to another mission.
+      return Math.hypot(pose.x-p.x,pose.y-p.y,pose.z-p.z)<=3+24*Math.max(0,now-p.updated)/1000;
+    }
+    return {oceanEntry,chart,diveTicket,accepts,handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
   };
 }

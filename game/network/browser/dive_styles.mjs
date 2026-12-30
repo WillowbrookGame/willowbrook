@@ -17,14 +17,22 @@ export function lightLimit(profile){
 
 // Track one continuous reef visit per connection. A pause, a jump between
 // locations or another diver's movement never supplies the missing distance.
-export function observeDive(p,pose,now){
+// Only the host supplies an ocean ticket. Older standalone dives retain
+// their own movement rules. The waterline is at -0.35 in the Reef scene.
+export function observeDive(p,pose,now,ticket=null){
  if(pose.zone!=='reef'){delete p.diveTrip;return;}
- if(p.zone!=='reef'||!p.diveTrip)p.diveTrip={meters:0,logged:false};
+ if(p.zone!=='reef'||!p.diveTrip||p.diveTrip.ticket!==ticket){
+  p.diveTrip={meters:0,logged:false,ticket};
+ }
  else{
+  if(ticket!==null && (!p.profile.platformGear||!p.profile.diveIntroduction||
+     p.y>-.85||pose.y>-.85||pose.stroke!==true||!pose.moving||
+     pose.seaScooter||p.seaScooter||p.aboard))return;
   const dt=(now-p.updated)/1000;
   const distance=Math.hypot(pose.x-p.x,pose.y-p.y,pose.z-p.z);
-  if(dt>0&&dt<=2&&distance<=rules.maxSpeed*dt+1)
-   p.diveTrip.meters=Math.min(rules.meters,p.diveTrip.meters+Math.min(distance,rules.maxSpeed*dt));
+  const speed=ticket===null?rules.maxSpeed:6;
+  if(dt>0&&dt<=2&&distance<=speed*dt+1)
+   p.diveTrip.meters=Math.min(rules.meters,p.diveTrip.meters+Math.min(distance,speed*dt));
  }
 }
 

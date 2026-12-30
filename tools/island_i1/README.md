@@ -10,6 +10,32 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## O7 · Ocean missions and dive credit
+
+Use the O6 switches and chart below with the matching browser and host code.
+The shared clock, cargo, races and personal mission records remain on the server.
+Stock and O4/O5 previews retain their previous movement rules.
+
+* The host starts a dive on equipped entry. A separate identifier survives
+  pickup cancellations, resurfacing and sector changes. A verified exit at
+  shore, ladder, charter or rescue completes the dive once. A disconnect
+  returns to the saved dry checkpoint and discards unfinished distance.
+* The existing 60 m threshold counts active swimming across the chart.
+  Both samples must be at least 0.5 m below the surfaced pose. Idle current,
+  boarding, travel, loading, surface swimming, scooters and animal rides do
+  not count. The client indicates swim input. The server checks the gear,
+  position, elapsed time and speed and never accepts a distance or reward.
+* Existing fish and scenery sectors unload. The turtle, Coral Kingdom and
+  patrol use separate activation areas on that same stream. Their controllers
+  and prepared actors remain in memory to preserve progress and avoid rebuilding
+  on every pass. Keep an active escort, rescue or tow running. The shared
+  wildlife clock advances even when the patrol is asleep.
+* Run `node ocean_mission_checks.mjs STAGE` and
+  `node ocean_peer_checks.mjs STAGE` here with a staged O6 project.
+  The first exercises credit, pickups, checkpoints and repeated receipts.
+  The second uses two local WebSockets and disposable server profiles to check
+  equipped appearance, zone changes, restart and dry access restrictions.
+
 ## O6 · Connected ocean preview
 
 Start from the O5 stage with clear water. Copy `ocean_field.gd` and

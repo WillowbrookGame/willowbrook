@@ -1030,7 +1030,7 @@ func _draw_ghosts(delta: float) -> void:
 		var row: Dictionary = visible_rows[id]
 		var character := AVATAR_CATALOG.sanitize(row.get("character"))
 		var style := str(row.get("style","-----"))
-		if _ghosts.has(id) and (_ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
+		if _ghosts.has(id) and (_ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("wornSuit","")!=row.get("wornSuit","") or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
 		if not _ghosts.has(id):
@@ -1188,6 +1188,11 @@ func _make_visitor_label(root: Node3D, alias: String) -> Label3D:
 
 func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, character: String, style: String) -> void:
 	var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate_player(character,AVATAR_CATALOG.Activity.LAND,style)
+	var suit: String=row.get("wornSuit","")
+	if not suit.is_empty() and zone!="reef":
+		var gear=load("res://game/scuba/dive_look.gd")
+		model=gear.walker_model(model,AVATAR_CATALOG,character)
+		gear.dress(model,suit)
 	root.add_child(model)
 	model.rotation.y = PI
 	model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
@@ -1199,7 +1204,7 @@ func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, characte
 		name_tag.visibility_range_begin_margin=.2
 		model.rotation.y = 0.0 # Reef yaw already describes the +Z-facing avatar.
 		animation = DIVER_VIEW.fit(model,row.get("diveLook","00000"))
-	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"diveLook":row.get("diveLook","00000"),"companion":null,"kind":""}
+	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"diveLook":row.get("diveLook","00000"),"wornSuit":suit,"companion":null,"kind":""}
 
 
 func _set_status(message: String) -> void:

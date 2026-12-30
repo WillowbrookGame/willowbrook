@@ -236,7 +236,61 @@ func refresh_entry_light() -> void:
 	_pitch=.34 if art.night else .50
 	_update_camera(0.)
 
+# The simulator keeps the quest state and signal connections. Only nearby
+# encounters run their controls and actors. A pending rescue or escort stays live.
+var _ocean_areas:=false
+var _stroke:=false
+
+func swimming_for_credit() -> bool:
+	return _ocean_areas and _stroke and swim_controls_active()
+
+func _register_encounters() -> void:
+	if not art.shelf or not art.shelf.has_method("follow"): return
+	_ocean_areas=true
+	var areas:={"Pebble":Rect2(1,6,47,59),"Kingdom":Rect2(-56,17,45,42),"Patrol":Rect2(-25,-76,60,67)}
+	for id in areas:
+		art.stream.add(id,areas[id],_wake.bind(id),"",art.stream.LIFE,_sleep.bind(id))
+		_sleep(id)
+
+func _wake(_asset: Resource,id: String) -> Node3D:
+	_set_encounter(id,true)
+	return null # The sector never owns the persistent mission controller.
+
+func _sleep(id: String) -> void:
+	_set_encounter(id,false)
+
+func _set_encounter(id: String,on: bool) -> void:
+	var actor: Node3D
+	match id:
+		"Pebble":
+			actor=rescue
+			if not on:
+				rescue.button.hide()
+				rescue.meter.hide()
+		"Kingdom":
+			actor=kingdom
+			if not on:
+				kingdom.button.hide()
+				kingdom.meter.hide()
+		"Patrol":
+			actor=wildlife
+			wildlife.shark.visible=on
+			wildlife.shark.process_mode=PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+			if not on:
+				wildlife.meter.hide()
+				wildlife.progress=0.
+				wildlife._pace=false
+	actor.visible=on
+	actor.process_mode=PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+
+func _active_area(id: String,actor: Node3D,pinned: bool) -> bool:
+	if not _ocean_areas: return true
+	var active: bool=pinned or art.stream.active(id)
+	if active==(actor.process_mode==PROCESS_MODE_DISABLED): _set_encounter(id,active)
+	return active
+
 func _activate() -> void:
+	_register_encounters()
 	refresh_entry_light()
 	_bubbles.play()
 	if not platform and get_tree().has_meta("scuba_arrival"):
@@ -1049,11 +1103,14 @@ func _physics_process(delta: float) -> void:
 	art.stream.update(diver.position)
 	valley.race.update(delta)
 	boarding.update_prompt()
+	_stroke=false
 	var blocked := not swim_controls_active()
 	cargo.update(delta,blocked)
-	rescue.update(delta,blocked)
-	kingdom.update(delta,blocked)
-	wildlife.update(delta,blocked)
+	if _active_area("Pebble",rescue,rescue.near_rescue() or rescue._escorting()):
+		rescue.update(delta,blocked)
+	if _active_area("Kingdom",kingdom,kingdom.busy()):
+		kingdom.update(delta,blocked)
+	wildlife.update(delta,blocked,_active_area("Patrol",wildlife,cargo.towing or cargo.tracking))
 	valley.update(delta,blocked)
 	canyon.update(delta,blocked)
 	caverns.update(delta,blocked)
@@ -1082,6 +1139,7 @@ func _physics_process(delta: float) -> void:
 	_look(aim,delta*1.65)
 	var lift:float=float(geysers.updraft_at(diver.position,vertical<-0.1)) if geysers!=null else 0.0
 	if vertical>=0: lift+=caverns.lift(diver.position)+nursery.lift
+	_stroke=(axis.length_squared()>.01 or absf(vertical)>.1) and not (sub.aboard or nursery.riding or canyon.ride.riding or valley.riding)
 	_swim(axis,vertical,delta,lift)
 	art.update_depth_mood(diver.position.y)
 	_update_camera(delta)
@@ -1344,7 +1402,7 @@ func set_dive_distance(meters: float) -> void:
 	if back==null or int(old)==int(_distance): return
 	back.set_progress(_distance/goal)
 	if _distance==goal and not treasure_banner.visible:
-		treasure_banner.text="Dive ready! Climb the ladder to log it." if platform else "Dive ready! Return to the shop to log it."
+		treasure_banner.text="Dive ready! Board a boat or go ashore to log it." if _ocean_areas else "Dive ready! Climb the ladder to log it." if platform else "Dive ready! Return to the shop to log it."
 		treasure_banner.add_theme_color_override("font_color",UI.GOLD)
 		_banner_time=3.
 		treasure_banner.show()

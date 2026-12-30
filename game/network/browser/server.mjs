@@ -391,7 +391,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
   const publicRows=new Map(),vehicleRows=new Map();
   const townYards=yards&&all.some(p=>p.zone==='town')?yards.town():null;
   function publicPlayer(p){
-   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(travel?.chart&&travel.diving(p)&&p.zone==='reef'?{openOcean:true}:{}),...(accounts&&p.zone==='reef'?{diveLook:diveStyle(p.profile)?.look??'00000'}:{}),...(p.seaScooter&&p.zone==='reef'?{seaScooter:p.seaScooter}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
+   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(travel?.chart&&travel.diving(p)&&p.zone==='reef'?{openOcean:true}:{}),...(travel?.chart && p.zone!=='reef' && p.profile.diveIntroduction && p.profile.platformGear && diveStyle(p.profile)?{wornSuit:p.profile.diveStyle?.look??'00000'}:{}),...(accounts&&p.zone==='reef'?{diveLook:diveStyle(p.profile)?.look??'00000'}:{}),...(p.seaScooter&&p.zone==='reef'?{seaScooter:p.seaScooter}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
    return publicRows.get(p);
   }
   for(const q of all){
@@ -887,7 +887,10 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
      return;
     }
     if(m.action==='reefPhotos'){
-     let result;try{result=reefPhotos.apply(p,m);}catch{result={ok:false,text:'Reef photos are unavailable.'};}
+     let result;try{
+      result=travel?.chart&&(!swimming||p.zone!=='reef'||now-p.updated>2500)
+       ? {ok:false,text:'Enter the water to photograph wildlife.'} : reefPhotos.apply(p,m);
+     }catch{result={ok:false,text:'Reef photos are unavailable.'};}
      const {ok,text,...payload}=result;
      send(ws,{type:'progress',action:'reefPhotos',operation:typeof m.operation==='string'?m.operation.slice(0,48):'unknown',
       ...(typeof m.requestId==='string'?{requestId:m.requestId.slice(0,64)}:{}),
@@ -979,6 +982,10 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     }
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null,swimming?travel.chart:null);if(!pose)return;
+    if(travel?.chart&&pose.zone==='reef'){
+     if(!swimming||!travel.accepts(p,pose,now))return;
+     pose.stroke=m.stroke===true;
+    }
     // Cosmetic only. Clear previous gear even when an older client omits it.
     pose.cedarLane=enableNeighborhoods&&m.cedarLane===true;
     pose.mapleLane=pose.cedarLane&&m.mapleLane===true;
@@ -1016,7 +1023,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     if(pose.zone!=='private')mailDash?.leave(p);
     balloonStars?.observe(p,pose,now);
     if(accounts)observeCoral(p,pose);
-    if(accounts&&(pose.zone==='reef'||p.diveTrip))observeDive(p,pose,now);
+    if(accounts&&(pose.zone==='reef'||p.diveTrip))observeDive(p,pose,now,travel?.chart?travel.diveTicket(p):null);
     Object.assign(p,pose,{updated:now,interiorBusiness:pose.zone==='arcade'?'arcade':null});
     if(accounts&&(p.zone==='reef'||p.updraft))trackThermal(p);
     if(accounts&&(p.zone==='reef'||p.service||p.aboard))reefEvents.observe(p,reefEvents.visit(reefStarted,now));

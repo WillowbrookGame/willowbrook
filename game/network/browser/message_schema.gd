@@ -208,6 +208,7 @@ static func _pose(v: Variant) -> bool:
 	if v.has("dive"):
 		if v.zone!="town" or v.get("grounded")!=false or v.dive not in ["fall","chute"] or v.has("vehicleSeat") or v.has("jetpack") or v.has("glide") or v.has("skate") or v.get("rest","")!="": return false
 		if not (_num(v.get("x"),-40,40) and _num(v.get("z"),0,48) and _num(v.get("y"),0,901 if v.dive=="fall" else 120)): return false
+	if v.has("wornSuit") and (v.zone=="reef" or not DIVE_LOG.allowed(v.wornSuit)): return false
 	if v.has("diveLook") and (v.zone!="reef" or not DIVE_LOG.allowed(v.diveLook)): return false
 	if v.has("seaScooter") and (v.zone!="reef" or v.seaScooter not in ["ride","boost","echo","manta"]): return false
 	if v.has("jetpack"):
