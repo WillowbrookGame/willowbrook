@@ -1060,6 +1060,9 @@ func _restore() -> void:
 		if is_instance_valid(boat): boat.show()
 	occluded.clear()
 	boat_bounds.clear()
+	# Shore controls use the camera yaw directly. Town walks in the body's
+	# frame, so hand back the current heading before the next stick input.
+	body.rotation.y = town.look_yaw
 	body.shore_step = Callable()
 	body.collision_layer = restore_layer
 	body.collision_mask = restore_mask
