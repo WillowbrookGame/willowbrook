@@ -105,16 +105,17 @@ func detail(world,n: Node3D,c: Vector3,deck: Dictionary) -> Array:
 	beam(c+Vector3(1.55,.45,7.43),Vector3(.86,.25,1.15),DARK)
 	beam(c+Vector3(1.55,.58,7.97),Vector3(.94,.14,2.4),TEAL)
 	for i in 3: beam(c+Vector3(1.55,.657,8.99-.17*i),Vector3(.88,.018,.065),CREAM)
-	# A short lane of floating ropes marks the shallow swim area.
-	var pool: Array = deck.pool
-	var width: float = pool[2]+.62
-	var end_z: float = pool[1]+pool[3]+.7
-	for side in [-1,1]:
-		beam(Vector3(side*width,-.09,end_z-3.5),Vector3(.055,.065,7.3),CREAM)
-		for k in 6:
-			beam(Vector3(side*width,-.04,end_z-7+k*1.4),Vector3(.28,.24,.44),RED if k%2 else CREAM)
-	beam(Vector3(0,-.09,end_z),Vector3(width*2,.065,.055),CREAM)
-	for k in range(-2,3): beam(Vector3(k*width/3,-.04,end_z),Vector3(.44,.24,.28),CREAM if k%2 else RED)
+	if not world.state.get("ocean",false):
+		# A short lane of floating ropes marks the shallow swim area.
+		var pool: Array = deck.pool
+		var width: float = pool[2]+.62
+		var end_z: float = pool[1]+pool[3]+.7
+		for side in [-1,1]:
+			beam(Vector3(side*width,-.09,end_z-3.5),Vector3(.055,.065,7.3),CREAM)
+			for k in 6:
+				beam(Vector3(side*width,-.04,end_z-7+k*1.4),Vector3(.28,.24,.44),RED if k%2 else CREAM)
+		beam(Vector3(0,-.09,end_z),Vector3(width*2,.065,.055),CREAM)
+		for k in range(-2,3): beam(Vector3(k*width/3,-.04,end_z),Vector3(.44,.24,.28),CREAM if k%2 else RED)
 	for side in [-1,1]:
 		for z in ([5.5,12.5] if side<0 else [5.5,9,12.5]):
 			beam(Vector3(side*2.37,.32,z),Vector3(.33,1.82,.33),DARK)

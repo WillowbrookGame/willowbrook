@@ -263,7 +263,11 @@ func _open_dialogue() -> void:
 	_panel.tree_exited.connect(func():
 		if is_instance_valid(viewport) and viewport.size_changed.is_connected(resize_dialogue):
 			viewport.size_changed.disconnect(resize_dialogue),CONNECT_ONE_SHOT)
-	start.grab_focus()
+	if session and session.get("ocean_entry"):
+		trips.hide()
+		locker.hide()
+		missions.grab_focus()
+	else: start.grab_focus()
 
 func _survey_reply(_subject: String,ok: bool,_text: String) -> void:
 	if ok: _refresh_tank()
@@ -292,6 +296,8 @@ func _announce(number: int) -> void:
 	get_tree().create_timer(10.).timeout.connect(_reward.queue_free,CONNECT_ONE_SHOT)
 
 func open_locker(unlock:=0) -> void:
+	var session := REEF_PHOTOS.browser_session(get_tree())
+	if session and session.get("ocean_entry"): return
 	if is_instance_valid(_reward): _reward.queue_free()
 	if is_instance_valid(_panel): _panel.queue_free()
 	_host.set_zone_modal(true)

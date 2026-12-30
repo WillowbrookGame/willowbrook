@@ -14,6 +14,7 @@ var stay := Button.new()
 var embark := Button.new()
 var trip: CROSSING
 var _touch := false
+var _charter := false
 var _help_since := 0
 
 func setup(scene: Node3D, target: Marker3D) -> void:
@@ -70,21 +71,28 @@ func layout(s: float, area: Vector2, touch: bool) -> void:
 func _labels() -> void:
 	var pad: bool = reef._pad_hint and not _touch
 	if reef.get("platform"):
-		board.text = ("X   " if pad else ("" if _touch else "E   "))+"Climb ladder"
-		embark.text = ("A   " if pad else "")+("I'm stuck" if _help_since else "Climb up")
+		board.text = ("X   " if pad else ("" if _touch else "E   "))+("Board charter" if _charter else "Climb ladder")
+		embark.text = ("A   " if pad else "")+("I'm stuck" if _help_since else ("Board charter" if _charter else "Climb up"))
 		stay.text = ("B   " if pad else "")+"Keep swimming"
 		return
 	board.text = ("X   " if pad else ("" if _touch else "E   "))+"Board boat"
 	embark.text = ("A   " if pad else ("" if _touch else "Enter   "))+"Ride back"
 	stay.text = ("B   " if pad else ("" if _touch else "Esc   "))+"Keep swimming"
 
+func _at_charter() -> bool:
+	return reef.get("platform") and reef.platform.has_method("near_charter") and reef.platform.near_charter()
+
 func in_reach() -> bool:
+	if _at_charter(): return true
 	var offset := ladder.to_local(reef.diver.global_position)
 	if reef.get("platform"): return offset.z>-.4 and offset.y>=-1.5 and Vector2(offset.x,offset.z).length()<=REACH
 	# Stay on the water side of the steps. Swimming below the hull is safe.
 	return offset.z <= .38 and offset.y >= -1.5 and Vector2(offset.x,offset.z).length() <= REACH
 
 func update_prompt() -> void:
+	if reef.swim_controls_active() and _charter!=_at_charter():
+		_charter=not _charter
+		_labels()
 	if _last_help and reef.diver.position.distance_to(_help_origin)>=1.4: _last_help=0
 	board.visible = reef.swim_controls_active() and not reef.nursery.riding and not reef.valley.riding and in_reach()
 
@@ -118,7 +126,7 @@ func offer() -> void:
 	reef.diver.velocity = Vector3.ZERO
 	if reef.get("platform"):
 		_help_since=0
-		heading.text="Climb onto the platform?"
+		heading.text="Board your charter?" if _charter else "Climb onto the platform?"
 		_labels()
 	message.text = reef.dive_status()
 	reef.hud.hide()
@@ -135,7 +143,7 @@ func cancel() -> void:
 
 func confirm() -> void:
 	if not visible or reef._changing: return
-	if not _help_since and not in_reach():
+	if not _help_since and (not in_reach() or _charter!=_at_charter()):
 		cancel()
 		return
 	reef._changing = true
@@ -144,7 +152,8 @@ func confirm() -> void:
 		reef._presence.cargo_action("release",int(reef.cargo.state.round))
 	if reef.get("platform"):
 		hide()
-		reef.platform.climb(_help_since!=0)
+		if _charter and not _help_since: reef.platform.climb(false,true)
+		else: reef.platform.climb(_help_since!=0)
 		return
 	shade.hide()
 	reef._bubbles.stop()

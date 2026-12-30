@@ -93,6 +93,8 @@ var coral_rescues := 0
 var coral_prizes: Dictionary = {}
 signal dive_style_result(operation: String,ok: bool,message: String)
 signal dive_introduction(ok: bool)
+var ocean_entry := false
+var wearing_dive_gear := false
 var dive_style: Dictionary={}
 var gear_log:=0
 var storm_log:=0
@@ -458,6 +460,8 @@ func _web_leave(message: String) -> void:
 	reef_race = {}
 	coral_prizes = {}
 	coral_rescues = 0
+	ocean_entry=false
+	wearing_dive_gear=false
 	dive_style.clear()
 	gear_log=0
 	storm_log=0
@@ -738,6 +742,8 @@ func _on_web_message(message: Dictionary) -> void:
 			reef_race = {}
 			coral_prizes = {}
 			coral_rescues = 0
+			ocean_entry=false
+			wearing_dive_gear=false
 			dive_style.clear()
 			gear_log=0
 			storm_log=0
@@ -1553,7 +1559,10 @@ func _update_progress(data: Dictionary) -> void:
 		var raw: Dictionary = data.coralPrizes
 		coral_prizes = {"wins":raw.wins.map(func(n): return int(n)),"bag":int(raw.bag),"spots":raw.spots.map(func(n): return int(n))}
 	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
-	if data.has("diveStyle"): dive_style={"dives":int(data.diveStyle.dives),"look":data.diveStyle.look}
+	if data.has("diveStyle"):
+		ocean_entry=data.get("oceanEntry",false)
+		wearing_dive_gear=ocean_entry and data.get("wearingDiveGear",false)
+		dive_style={"dives":int(data.diveStyle.dives),"look":data.diveStyle.look}
 	if data.has("gearLog"): gear_log=int(data.gearLog)
 	if data.has("stormLog"): storm_log=int(data.stormLog)
 	if data.has("subLog"): sub_log=int(data.subLog)

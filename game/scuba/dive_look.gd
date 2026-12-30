@@ -69,3 +69,23 @@ func _visor(prism: bool) -> ArrayMesh:
 		_box(at+Vector3(.061*side,.003,-.064),Vector3(.019,.026,.129),ink)
 		_box(at+Vector3(.061*side,.003,-.023),Vector3(.024,.033,.023),rim)
 	return _mesh()
+
+# Reuse land clips on the matching dive rig while walking or riding.
+static func walker_model(model: Node3D,avatars,character: String) -> Node3D:
+	# The matching dive mesh has the same skeleton paths, no backpack
+	# and no land animation player. Borrow the walker's clips.
+	var diver: Node3D = avatars.instantiate_player(character,avatars.Activity.DIVE)
+	var walker: AnimationPlayer = avatars.animator(model)
+	if diver.find_child("Walker-mesh",true,false) and walker.get_parent()==model:
+		model.remove_child(walker)
+		diver.add_child(walker)
+		model.free()
+		model = diver
+	else: diver.free()
+	return model
+
+static func dress(model: Node3D,pattern: String,prepared: ArrayMesh=null) -> void:
+	suit(model,pattern,prepared)
+	accessories(model,pattern,.18)
+	var tank = load("res://game/scuba/rigs/reef-twin-tank.glb").instantiate()
+	SWIM.attach_wearable(model,tank,"torso",Transform3D(Basis(Vector3.UP,PI),Vector3(0,.138,-.078)))

@@ -386,20 +386,27 @@ func _apply_player_avatar(character: Variant) -> void:
 	var id := AVATAR_CATALOG.sanitize(character)
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
 	var style := "-----"
+	var dive_look := ""
 	if OS.has_feature("web") and account != null and account.has_method("wardrobe_command"):
+		if account.get("wearing_dive_gear"): dive_look=account.dive_style.get("look","")
 		style = str(account.wardrobe.get("style","-----"))
 	elif not OS.has_feature("web") and profile != null:
 		style = str(profile.snapshot().get("wardrobe",{}).get("style","-----"))
 	if is_instance_valid(arena_avatar):
-		if arena_avatar.get_meta("avatar_id","") == id and arena_avatar.get_meta("style","-----") == style:
+		if arena_avatar.get_meta("avatar_id","") == id and arena_avatar.get_meta("style","-----") == style and arena_avatar.get_meta("dive_look","")==dive_look:
 			return
 		player.remove_child(arena_avatar)
 		arena_avatar.queue_free()
 	arena_avatar = AVATAR_CATALOG.instantiate_player(id,AVATAR_CATALOG.Activity.LAND,style)
+	if dive_look:
+		var gear=load("res://game/scuba/dive_look.gd")
+		arena_avatar=gear.walker_model(arena_avatar,AVATAR_CATALOG,id)
 	arena_avatar.name = "ArenaAvatar"
 	player.add_child(arena_avatar)
 	arena_avatar.rotation.y = PI
 	arena_avatar.scale = Vector3.ONE * (2.9 if arena or beach else 2.5)
+	if dive_look:
+		load("res://game/scuba/dive_look.gd").dress(arena_avatar,dive_look)
 	arena_animation = AVATAR_CATALOG.animator(arena_avatar)
 	for clip in ["idle", "walk", "fall"]:
 		if arena_animation.has_animation(clip):

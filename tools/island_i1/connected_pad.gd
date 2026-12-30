@@ -66,9 +66,10 @@ func _input(event: InputEvent) -> void:
 		JOY_BUTTON_A:
 			if v.walking or v._on_key(): _first(v,["guideRide","airRide","ride","use","board"])
 		JOY_BUTTON_Y: _first(v,["checkDive","invite","swap","stay"])
+		JOY_BUTTON_LEFT_SHOULDER: _first(v,["jump"])
 		JOY_BUTTON_RIGHT_SHOULDER: _first(v,["hints"])
 		JOY_BUTTON_B:
-			if v.deck_mode!="":
+			if v.deck_mode!="" and not (v._swimming() and v.state.get("ocean",false)):
 				v.close_modal()
 				return
 			if _first(v,["cancelDive","cancel","exit"]): return
@@ -149,6 +150,7 @@ func pressed(key: String) -> bool:
 func caption(key: String,title: String,flying: bool,on_foot: bool) -> String:
 	match key:
 		"tow","home","rescue": return "Hold B" if hold else ("B  Tow (hold)" if key=="tow" else "Hold B  Rescue")
+		"jump": return "LB  "+title.trim_prefix("J    ")
 		"cancelDive": return "B  Cancel dive"
 		"checkDive": return "Y  "+title.trim_prefix("R    ")
 		"cancel": return "B  Cancel docking"

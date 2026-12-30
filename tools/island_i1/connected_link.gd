@@ -63,7 +63,7 @@ func receive(packet: Dictionary) -> void:
 	waiting = 0
 	match packet.status:
 		"wet","dry","tooFar","blocked":
-			if voyage: voyage.water_reply(packet.status)
+			if voyage: voyage.water_reply(packet.status,packet)
 		"denied":
 			if active: cancel()
 		"exit":
@@ -408,6 +408,7 @@ func cancel() -> void:
 	overlay = null
 	view = null
 	town.process_mode = mode
+	if net.ocean_entry: town._apply_player_avatar(net.player_avatar_id())
 	town.show()
 	for layer in hidden_layers:
 		if is_instance_valid(layer): layer.show()

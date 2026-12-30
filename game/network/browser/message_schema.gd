@@ -785,6 +785,9 @@ static func valid(message: Variant) -> bool:
 				var hull: Variant=m.hull
 				if hull==null: return true
 				return hull is Dictionary and _whole(hull.get("id"),1,2147483647) and _num(hull.get("x"),-5000,5000) and _num(hull.get("z"),-5000,5000) and _num(hull.get("yaw"),-10,10)
+			if m.get("status")=="wet" and m.get("entry")!=null:
+				var entry: Variant=m.entry
+				return entry is Dictionary and _num(entry.get("x"),-5000,5000) and _num(entry.get("z"),-5000,5000) and _num(entry.get("yaw"),-10,10) and _num(entry.get("speed"),-20,20)
 			if m.get("status") in ["wet","dry","blocked","tooFar"]: return true
 			if m.get("status")=="introduction": return m.get("ok") is bool
 			if m.get("status")=="denied": return true

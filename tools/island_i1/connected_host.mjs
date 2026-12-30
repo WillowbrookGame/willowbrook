@@ -1,5 +1,6 @@
 // Optional local Web preview. Travel uses the admitted /play peer, never a
 // second login, browser ticket, or a client-supplied profile or player ID.
+import {exitSide, pierExit, swimWater, reefPoint, leaveSeat, forgetSeat, available, reboard} from './ocean_entry.mjs';
 import {Crossing} from './voyage_cross.mjs';
 import {loadSea} from './helm_world.mjs';
 import {diveStyle} from '../../game/network/browser/dive_styles.mjs';
@@ -56,7 +57,7 @@ export function nearestSwimmer(sea,active,origin,now,animated=false){
   return best;
 }
 
-export function islandTravel(stage){
+export function islandTravel(stage,{oceanEntry=false,movingJumps=false}={}){
   return ({accounts,pets,character,admitted,send,fishing,rally,progress,logDive})=>{
     const w=new Crossing(loadSea(stage,true));
     const platform=w.sea.ports.get('reef');
@@ -89,17 +90,48 @@ export function islandTravel(stage){
       q.suit=look;
       result(true,'Gear ready.');
     }
-    // The dry foot stays at the ladder or bench for a safe return.
-    // Surface swimming never enters the reef zone or accrues dive credit.
+    // Keep a dry checkpoint. Surface swimming never accrues dive credit.
+    function enterWater(p,q,point,afloat=false){
+      const geared=!!q.suit;
+      if(geared && (!p.profile.diveIntroduction||!p.profile.platformGear||q.suit!==diveStyle(p.profile)?.look))
+        return reply(p,{status:'blocked'});
+      if(q.boat)leaveSeat(w,q);
+      q.port='reef';
+      q.field=false;
+      q.foot={x:0,z:27,y:.36,yaw:Math.PI};
+      q.ladderHelp=null;
+      q.watchSwimmer=false;
+      if(!geared||afloat){
+        q.rest={kind:'swim',...point,tick:w.tick,moving:false};
+        return publish(p,q);
+      }
+      q.rest=null;
+      q.diving=true;
+      q.entry={...point,...reefPoint(w.sea,point.x,point.z)};
+      reply(p,{status:'wet',entry:q.entry});
+    }
+    const closeSwim=(q,r)=>Math.hypot(q.rest.x,q.rest.z-29)<=r;
     function visit(q,m){
-      if(m.op==='stand'){q.rest=null;return;}
+      if(m.op==='stand'){
+        if(oceanEntry && q.rest?.kind==='swim'){
+          if(!closeSwim(q,3))return;
+          forgetSeat(w,q);
+          q.foot={x:0,z:27,y:.36,yaw:Math.PI};
+        }
+        q.rest=null;
+        return;
+      }
       if(q.rest){
         if(q.rest.kind!=='swim'||m.op!=='paddle'||![m.x,m.z,m.yaw].every(Number.isFinite))return;
         const [x,z,rx,rz]=deck.pool, last=q.rest;
-        if(Math.abs(m.x-x)>rx || Math.abs(m.z-z)>rz || w.tick<=last.tick ||
+        if((oceanEntry ? !swimWater(m.x,m.z) || Math.abs(m.yaw)>Math.PI+.01 : Math.abs(m.x-x)>rx || Math.abs(m.z-z)>rz) || w.tick<=last.tick ||
           Math.hypot(m.x-last.x,m.z-last.z)>Math.min(2,(w.tick-last.tick)*.09+.12))return;
         q.rest={kind:'swim',x:m.x,z:m.z,yaw:m.yaw,tick:w.tick,moving:Math.hypot(m.x-last.x,m.z-last.z)>.01};
       }else if(m.op==='swim'&&closeTo(q,deck.ladder,2.35)){
+        if(oceanEntry){
+          if(!q.suit)q.rest={kind:'swim',x:0,z:30,yaw:0,tick:w.tick};
+          return;
+        }
         const [x,z,,rz]=deck.pool;
         q.rest={kind:'swim',x,z:z-rz,yaw:0,tick:w.tick};
       }else if(m.op==='sit'&&Number.isInteger(m.seat)&&deck.benches[m.seat]&&closeTo(q,deck.benches[m.seat],2.25)){
@@ -115,7 +147,7 @@ export function islandTravel(stage){
       if(!profile || profile.id!==q.account)return;
       const loc=q.port==='home'?(q.field?'field':'pier'):q.port;
       const prior=profile.islandPort;
-      if(!onDeck(q))q.suit='';
+      if(!oceanEntry&&!onDeck(q))q.suit='';
       const gear=!!q.suit;
       if((prior===loc && !!profile.platformGear===gear) || w.tick<(q.retryTick??0))return;
       const before=profile.platformGear;
@@ -147,22 +179,27 @@ export function islandTravel(stage){
       const help=q.ladderHelp;
       const stranded=m.op==='recoverDiver' && help && Date.now()-help.start>=3000 &&
         Date.now()-help.start<=32000 && Math.hypot(p.x-help.x,p.y-help.y,p.z-help.z)<1.5;
-      if(!near && !stranded){
+      const aboard=oceanEntry && m.reboard===true && reboard(w,q,p);
+      if(!aboard && (!near || m.reboard===true) && !stranded){
         reply(p,{status:'tooFar'});
         return false;
       }
       logDive(p);
+      forgetSeat(w,q);
+      q.entry=null;
       q.diving=false;
       q.watch=null;
       q.watchSwimmer=false;
       q.foot={...q.foot,x:q.id%2 ? .64 : -.64,z:27,yaw:Math.PI};
-      reply(p,{status:'dry'});
+      reply(p,{status:'dry',aboard:!!aboard});
       return true;
     }
     function leave(p){
       const q=active.get(p);
       if(!q)return;
       if(q.diving)logDive(p);
+      forgetSeat(w,q);
+      q.entry=null;
       q.diving=false;
       q.watch=null;
       q.watchSwimmer=false;
@@ -197,7 +234,7 @@ export function islandTravel(stage){
         q.port=p.profile.islandPort;q.field=false;q.foot=w.spawn(q);
       }
       if(!away)q.field=field;
-      q.suit=onDeck(q)&&p.profile.diveIntroduction&&p.profile.platformGear?diveStyle(p.profile)?.look:'';
+      q.suit=(oceanEntry||onDeck(q))&&p.profile.diveIntroduction&&p.profile.platformGear?diveStyle(p.profile)?.look:'';
       fishing.close(p);
       active.set(p,q);
       p.zone='private';
@@ -210,7 +247,13 @@ export function islandTravel(stage){
       if(q.diving){
         // A dropped subscription or an empty range sends just one clear.
         if(q.watch && w.tick>=q.watch.next){
-          const hull=q.watch.enabled?nearestCharter(w.sea,w.boats,p):null;
+          let hull=q.watch.enabled?nearestCharter(w.sea,w.boats,p):null;
+          if(q.watch.enabled && available(w,q) && p.zone==='reef'){
+            const b=q.anchor.sim.boat;
+            const local=reefPoint(w.sea,b.x-platform.x,b.z-platform.z);
+            if(Math.hypot(p.x-local.x,p.z-local.z)<36 && p.y>=-20)
+              hull={...local,id:q.anchor.id,yaw:b.yaw+w.sea.chart.reef[2]*Math.PI/180,own:true};
+          }
           if(hull || q.watch.seen)reply(p,{status:'overhead',tick:w.tick,hull});
           q.watch.seen=!!hull;
           q.watch.next=w.tick+6;
@@ -225,6 +268,14 @@ export function islandTravel(stage){
       p.zone=here?'snowbell':'private';
       if(here)Object.assign(p,q.foot,{grounded:true,updated:Date.now()});
       const state=w.view(q);
+      if(oceanEntry){
+        state.ocean=true;
+        if(q.boat)state.jump=exitSide(w,q,movingJumps)?.side??0;
+        if(q.rest?.kind==='swim' && available(w,q)){
+          const b=q.anchor.sim.boat;
+          state.boardNear=Math.hypot(b.x-platform.x-q.rest.x,b.z-platform.z-q.rest.z)<5;
+        }
+      }
       // Share a single snapshot with the deck roster. A climb cannot
       // leave an underwater copy behind in a separate message stream.
       if(q.watchSwimmer){
@@ -244,7 +295,7 @@ export function islandTravel(stage){
       for(const row of state.riders){
         const rider=byId.get(row.id);
         row.character=rider?.avatar??'male-a';
-        if(rider && onDeck(rider)){
+        if(rider && (oceanEntry || onDeck(rider))){
           if(rider.suit)row.suit=rider.suit;
           if(rider.rest)row.rest=rider.rest;
         }
@@ -272,7 +323,7 @@ export function islandTravel(stage){
           return;
         }
         if(m.op==='guide' && p.zone==='reef')q.ladderHelp={start:Date.now(),x:p.x,y:p.y,z:p.z};
-        if(m.op==='descend')reply(p,{status:'wet'});
+        if(['descend','jump','slip','submerge'].includes(m.op))reply(p,{status:'wet',entry:q.entry});
         return;
       }
       if(m.op==='watchSwimmer'){
@@ -280,7 +331,28 @@ export function islandTravel(stage){
         q.animatedView=q.watchSwimmer && m.animated===true;
         return;
       }
-      if(m.op==='surface'||m.op==='recoverDiver')return reply(p,{status:'dry'});
+      if(m.op==='surface'||m.op==='recoverDiver')return reply(p,{status:'dry',aboard:!!q.boat});
+      if(oceanEntry){
+        if(m.op==='jump'||m.op==='slip'){
+          if(q.rest?.kind==='swim')return publish(p,q);
+          const point=m.op==='jump'?
+            (q.boat && m.boat===q.boat.id && exitSide(w,q,movingJumps)):
+            (onDeck(q) && !q.rest && pierExit(q,m.side));
+          if(!point || (point.side && m.side!==point.side))return reply(p,{status:'blocked'});
+          if(m.op==='slip' && [...w.boats].some(b=>Math.hypot(b.sim.boat.x-platform.x-point.x,b.sim.boat.z-platform.z-point.z)<4))
+            return reply(p,{status:'blocked'});
+          return enterWater(p,q,point,m.float===true);
+        }
+        if(m.op==='submerge' && q.rest?.kind==='swim' && q.suit){
+          const {x,z,yaw}=q.rest;
+          return enterWater(p,q,{x,z,yaw,speed:0});
+        }
+        if(m.op==='reboard' && q.rest?.kind==='swim'){
+          reboard(w,q,p);
+          return publish(p,q);
+        }
+        if(m.op==='home' && q.rest?.kind==='swim')forgetSeat(w,q);
+      }
       if(m.op==='descend'){
         if(!onDeck(q)||q.rest||!q.suit||!p.profile.platformGear||!p.profile.diveIntroduction||
            q.suit!==diveStyle(p.profile)?.look||!closeTo(q,deck.ladder,2.45))
@@ -291,7 +363,10 @@ export function islandTravel(stage){
         return reply(p,{status:'wet'});
       }
       if(m.op==='change'){
-        if(onDeck(q)&&!q.rest&&closeTo(q,deck.locker,2.6)&&save(p.profile,{platformGear:false}))q.suit='';
+        if(onDeck(q)&&!q.rest&&closeTo(q,deck.locker,2.6)&&save(p.profile,{platformGear:false})){
+          q.suit='';
+          if(oceanEntry)send(p.ws,{type:'progress',action:'diveStyle',operation:'equip',ok:true,text:'Gear stored.',...progress(p)});
+        }
         return;
       }
       if(m.op==='wear')return equip(p,q,m.look);
@@ -319,6 +394,6 @@ export function islandTravel(stage){
       while(acc>=1000/60){w.advance();acc-=1000/60;}
       for(const [p,q] of active)publish(p,q);
     },40);
-    return {handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
+    return {oceanEntry,handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
   };
 }

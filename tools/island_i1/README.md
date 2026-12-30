@@ -10,6 +10,44 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## O4 · Ocean entry trial
+
+Use the O3 staged Web project with updated game scripts and
+`islandTravel(stage,{oceanEntry:true})` on the host. Use `?island-travel=1`.
+O4 includes the shelf. Omit the host option for the original lane.
+Only add `movingJumps:true` for controlled tests with a known way back.
+Independent recovery at sea is still O5.
+
+* Walk off a clear side of the platform pier or use the ladder. The posts,
+  docked hull, platform and limits of the surveyed strip still matter.
+  Ungeared swimmers paddle on the surface with Town controls. No ropes.
+* After the Dive Master introduction only the platform locker changes gear.
+  Server gear persists through travel and walking. Wearing gear starts
+  Scuba in the water when preparation succeeds. If the Reef is late or
+  unavailable, surface controls and pickup stay live.
+* Within 13 m of the trial station south of the ladder, use Jump in, J or
+  LB. A still brakes at the helm. The host checks the projected path.
+  A captain jumping stops the boat. A passenger can leave it moving.
+  Approach your own slow charter and use X or E. In Scuba confirm with A
+  or cancel with B. Surface pickup is direct.
+* Run `node ocean_entry_checks.mjs <stage>` for the local host fixtures.
+  Use `connected_checks.mjs` with the same argument for the original route.
+
+One single-tab Lenovo TB361FU Web run on 29 Dec 2026 used a test charter
+positioned at A after normal boarding, touch and an injected gamepad.
+The ordinary swim averaged 47.2 fps over 13.5 s, p95 39.0 ms, worst
+46.9 ms. The prepared jump reached Scuba in 169 ms. Cancel and reboard
+worked. An immediate LB repeat turning at 3.75 m/s used surface fallback
+and returned to the same boat before preparation finished. The desktop
+turn reached Scuba. Host fixtures covered both seats.
+
+Keep investigating the 758 ms admission frame, gear-up frames to 150 ms,
+two initial wet frames at 150 and 144 ms, and repeat preparation after
+pickup. The second job became ready 4.10 s after the first reboard.
+The short wet sample includes controller activation and instrumentation.
+Measure before retaining a warm scene. Recheck the pier camera, physical
+pad and two live crew members during O5. Keep moving jumps gated.
+
 ## O3 · Open Shelf crossing
 
 Use `?island-travel=1&ocean-crossing=1` on a staged connected preview.

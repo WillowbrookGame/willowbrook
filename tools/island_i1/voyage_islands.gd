@@ -281,11 +281,11 @@ func _panel() -> void:
 	var label := "Boat landing"
 	if stop.d.shape=="platform":
 		label = "Return to the pier for a charter" if local_pos.z>=9.6 else ("Berth in use" if state.busy else "Charter landing")
-		if _swimming(): label = "Swim inside the ropes"
+		if _swimming(): label = "Surface swim" if state.get("ocean",false) else "Swim inside the ropes"
 	_text(40,88,label if stop.safe else "Checking the pier...",18)
 	_button("home","Rescue home",995,26,240,66)
 	if not stop.safe: return
-	if local_pos.z<9.6:
+	if local_pos.z<9.6 and not _swimming():
 		if state.invite: _button("ride","Join charter",475,598,310,76,MINT)
 		elif not state.busy: _button("board","E    Call charter" if stop.d.shape=="platform" else "E    Board charter",475,598,310,76,MINT)
 	_visitor_buttons()
