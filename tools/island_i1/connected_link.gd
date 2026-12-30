@@ -420,7 +420,11 @@ func _process(_dt: float) -> void:
 		return
 	if shore and shore.busy():
 		if not net.admitted: shore.cancel()
-		else: shore.tick(_dt)
+		else:
+			# A flight can land directly on Snowbell, skipping the ferry
+			# frames that normally select the distant Town scenery.
+			_island_skyline()
+			shore.tick(_dt)
 		return
 	if active and not underwater: controller.sample()
 	if waiting and Time.get_ticks_msec()>waiting: waiting = 0

@@ -127,6 +127,9 @@ func _prepare() -> void:
 	stage+=1
 
 func _start_view() -> void:
+	# Flight owns its aerial landmarks. The real Town must be ready again
+	# when we descend to the home runway.
+	if link.skyline: link.skyline.restore()
 	root.show()
 	hud.show()
 	town.arena_avatar.hide()
