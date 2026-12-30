@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Willowbrook • Ocean survey</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5ee;color:#153747;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1250px;margin:auto;padding:30px 4%}h1,h2,h3,p{margin:0 0 10px}h1{font:600 clamp(36px,5vw,56px)/1.1 Georgia;letter-spacing:-1.5px}
+h2{font:600 26px/1.15 Georgia}h3,.eyebrow{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:1.6px;color:#166a62}
+nav,.controls,.links{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}button{cursor:pointer;color:inherit;border:1px solid #b2c9c4;background:transparent;font:600 14px system-ui;border-radius:30px;padding:8px 15px}
+button:hover,button[aria-pressed=true]{background:#164b55;color:white}section{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:24px;margin:20px 0}
+canvas{display:block;width:100%;height:535px;border-radius:16px;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+aside{align-self:start}aside p{margin:0 0 14px}a{color:#11615e;font-weight:650}label{font-size:13px;padding:3px 8px 3px 0;cursor:pointer}
+input{vertical-align:middle;accent-color:#12635e}#legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;margin:14px 0 18px}i{display:inline-block;vertical-align:middle;width:13px;height:13px;margin-right:7px;border-radius:3px}
+#coords,small{font:12px/1.6 ui-monospace,monospace}#coords{display:block;min-height:24px;margin-top:7px}
+article{border-top:1px solid #b5cac4;padding:22px 0 10px}.table{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+td,th{padding:6px 12px;border-bottom:1px solid #cfdbd7;white-space:nowrap}th{font-size:12px;color:#12635e}
+@media(max-width:850px){section{grid-template-columns:1fr;gap:10px}canvas{height:460px}main{padding:18px 4%}#legend{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body><main>
+<p class="eyebrow">Willowbrook &nbsp; / &nbsp; Scuba &nbsp; / &nbsp; O1 field survey</p>
+<h1>Across the Reef edge</h1>
+<p>Start south of the ladder. Swim east from A to B, then follow the same sandy slope back to your boat.</p>
+<nav id="views" aria-label="Chart views"></nav>
+<section>
+<div>
+<canvas id="map" aria-label="Town chart of the proposed dive, islands and existing underwater terrain"></canvas>
+<output id="coords">Drag to pan · Scroll to zoom · Move over the chart for coordinates</output>
+<div class="controls" id="controls"></div>
+</div>
+<aside>
+<h3 id="kicker"></h3><h2 id="title"></h2><p id="note"></p>
+<div id="legend"></div>
+<h3>Ocean floor decision</h3>
+<p>Gently rolling sand and rock with occasional shelves. Use medium depth offshore, adjustable by area. Keep the Reef and its deep basin in place.</p>
+<small>Town metres · North up · Sea Y −0.16<br>Static survey only · No new playable water</small>
+</aside>
+</section>
+<article>
+<h2>Where the bottom changes</h2>
+<p id="area"></p>
+<p>At a proposed depth of 3 m, swim over the 6.4 m shelf. Cross the old movement limit, then the last sand mesh 7.83 m later. Start the new slope at the existing edge height. Check both directions for gaps, duplicate surfaces and camera jumps. The last 14.62 m to B would be new ground.</p>
+<p>Use A and B as separate anchor trials. Swim back to the stationary charter on each pass. From A, follow the ladder marker 10 m north for a platform return. From B, the dashed route leads to a near-shore stop 12 m off the beach. The last swim and walk ashore still need entry rules.</p>
+<div class="table"><table><thead><tr><th>Station</th><th>Town X, Z</th><th>Reef X, Z</th><th>Swim bounds</th><th>Floor</th><th>Legal headings / 8</th><th>Both sides clear</th></tr></thead><tbody id="stations"></tbody></table></div>
+</article>
+<article>
+<h2>Where boarding needs a guard</h2>
+<p id="guard"></p>
+<p>Use the clear side and reserve docked boats for dock interactions. If both sides are reserved, stay aboard and ask the captain to move clear of the ropes. Recheck before reboarding. The dots flag potential conflicts. Gameplay testing comes later.</p>
+<p>The light coastal band represents a nominal 32 m fade. Actual shallows vary with noise. Sand and ice outlines include conservative shelf footprints. The dashed gold outlines show each floor sheet, including seams between existing sheets. The chart shows the entire Reef as a protected activity area.</p>
+<p>Each sampled exit uses a 1 m margin at 3.6 m perpendicular to the hull center. Minus and plus in the CSV follow the vector (cos yaw, −sin yaw). The test covers static surface footprints. It cannot establish underwater headroom, moving traffic, turn paths or a playable return. Disconnected grid cells need separate checks.</p>
+<div class="links"><a href="survey.json" download>Full chart data</a> · <a href="sides.csv" download>Ocean exceptions</a> · <a href="pier-detail.csv" download>Dock detail</a></div>
+</article>
+</main>
+<script>
+const d=/*SURVEY*/null;
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('en-US'), xy=p=>p.map(v=>v.toFixed(2)).join(', ');
+const st=Object.fromEntries(d.stops.map(s=>[s.name,s.town]));
+const names=['Ladder','A · first stop','Swim limit','Sand edge','B · second stop','Near shore','Beach','Lantern Key','Snowbell','Open sea','East limit'];
+$('stations').innerHTML=d.stops.map((s,i)=>'<tr>'+[names[i],xy(s.town),xy(s.local),s.swim?'Inside':'Outside',s.floor?'Existing':'New area',s.headings.length,s.twoSides.length].map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('');
+const {stats:t,dense:f,grid:g}=d;
+$('area').textContent=fmt(t.stops)+' one-metre cells allowed a boat at one or more of eight headings. '+fmt(t.reef)+' fall within the existing swim bounds, '+fmt(t.skirt)+' sit above existing floor beyond those bounds and '+fmt(t.plain)+' need plain seabed. Preserve the '+t.reefBlocked+' additional swim cells that exclude the hull.';
+$('guard').textContent='Of '+fmt(t.headings)+' allowed poses, '+fmt(t.one)+' had one reserved exit and '+t.neither+' had both reserved. A second sweep at 25 cm and 15° intervals found '+f.neither+' double conflicts among '+fmt(f.poses)+' legal poses near piers and ropes. All double conflicts were at the swim lane.';
+const views=[
+ ['Crossing',9,278,144,94,'Two edges, one swim','A to B is 80.90 m. The old swim limit is 58.45 m east of A. The sand continues to 66.28 m. Keep the boat at A on the first pass.'],
+ ['Whole ocean',-182,599,1100,1170,'One connected chart','Keep every activity inside the five teal regions in its original local frame. The ochre line follows the existing floor meshes. Blue water beyond those meshes needs a new bed.'],
+ ['Platform',-29,269,47,50,'Leave on the open side','Facing east at A, use the south side. Pink marks stops with both exits in the rope buffer. The black posts, ladder and glass opening stay in place.'],
+ ['Beach',0,133,206,147,'A route back to shore','The old sand skirt extends under the charter pier end. Blend into the real beach contour. The ferry and fishing piers keep their own approach lanes.'],
+ ['Snowbell',-321,765,615,583,'Protect the inlet','Preserve the concave quay, narrow finger, ice and mountain shelves. Pink dots mark isolated cells beside the inlet and farther east.'],
+ ['Lantern Key',134,450,405,244,'Check the east extension','The island dock and the outer stop fit the helm checks. Both exceed the current Reef network coordinate range.'],
+ ['Caverns',-133,343,395,330,'Keep the cave roof','Violet marks the chamber footprint. The highest roof reaches 11.5 m below the surface. The dotted track to the north is the Kestrel route.']
+];
+const colors={'Open bed':'#347695','Reef reserve':'#12847f','Old floor':'#f2b465','Shallow band':'#7ecec5','Land / ice':'#e1dda8','Hull excluded':'#204667','Cave roof':'#c3a6ff','Review':'#ff7181'};
+$('legend').innerHTML=Object.entries(colors).map(([k,v])=>'<span><i style="background:'+v+'"></i>'+k+'</span>').join('');
+const canvas=$('map'),ctx=canvas.getContext('2d'), raster=document.createElement('canvas');
+raster.width=g.width;raster.height=g.height;
+const mask=atob(d.mask),rc=raster.getContext('2d'),pixels=rc.createImageData(g.width,g.height);
+for(let i=0;i<mask.length;i++)if(mask.charCodeAt(i))pixels.data.set([52,118,149,255],4*i);
+rc.putImageData(pixels,0,0);
+let view=0,x,z,scale,W,H,drag;
+const layers=['Boat access','Shallows','Floor edges','Activity areas','Routes','Review'];
+layers.forEach((name,i)=>{
+ const el=document.createElement('label');
+ el.innerHTML='<input type="checkbox" checked id="layer'+i+'">'+name;
+ $('controls').append(el);el.onchange=draw;
+});
+const on=i=>$('layer'+i).checked;
+function choose(i){
+ view=i;
+ const [label,cx,cz,w,h,title,note]=views[i];
+ x=cx;z=cz;scale=Math.min(W/w,H/h);
+ $('title').textContent=title;$('note').textContent=note;$('kicker').textContent='0'+(i+1)+' / '+label;
+ [...$('views').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ draw();
+}
+views.forEach(([name],i)=>{
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>choose(i);$('views').append(b);
+});
+function resize(){
+ W=canvas.clientWidth;H=canvas.clientHeight;
+ canvas.width=W*2;canvas.height=H*2;ctx.setTransform(2,0,0,2,0,0);choose(view);
+}
+const screen=([a,b])=>[(a-x)*scale+W/2,(b-z)*scale+H/2];
+function line(points,color,w=1,fill='',dash=[]){
+ ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...screen(p)):ctx.moveTo(...screen(p)));
+ if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
+ if(color){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);}
+}
+function circle(p,r,fill,stroke='',w=1){
+ ctx.beginPath();ctx.arc(...screen(p),r*scale,0,Math.PI*2);
+ ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke();}
+}
+function label(p,name,dx=0,dy=0){
+ const [a,b]=screen(p);
+ ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.lineWidth=3.8;
+ ctx.strokeStyle='#103049';ctx.fillStyle='white';
+ ctx.strokeText(name,a+dx,b+dy);ctx.fillText(name,a+dx,b+dy);
+}
+function draw(){
+ ctx.lineJoin='round';ctx.lineCap='round';ctx.fillStyle='#e3eeeb';ctx.fillRect(0,0,W,H);
+ line(d.chart.limit,'#163f54',1.2,on(0)?'#204667':'#347695');
+ if(on(0)){
+   ctx.imageSmoothingEnabled=false;
+   ctx.drawImage(raster,...screen([g.x0,g.z0]),g.width*scale,g.height*scale);
+ }
+ if(on(1)){
+   ctx.save();ctx.clip();ctx.globalAlpha=.32;
+   for(const p of [d.land.beach,d.land.snow])line([...p,p[0]],'#7ecec5',64*scale);
+   for(const c of d.circles)circle(c,c[2]+32,'#7ecec5');
+   ctx.restore();
+ }
+ if(on(3)){
+   for(const p of d.zones)line(p,'#a6f2df',1.3,'#12847fca');
+   line(d.roof,'#f7e5ff',1,'#c3a6ff');
+   line(d.wreck,'#d7bffe',2,'',[3,4]);
+ }
+ if(on(2))for(const p of d.skirts)line([...p,p[0]],'#ffbf6e',1.6,'',[6,4]);
+ line([[-800,-200],[-800,59.8],[800,59.8],[800,-200]],'#fffada',1,'#e1dda8');
+ for(const p of Object.values(d.land))line(p,'#fffada',1,'#e1dda8');
+ for(const c of d.circles.slice(0,-2))circle(c,c[2],'#e1dda8','#fffada',.8);
+ const key=d.circles.at(-2);
+ circle(key,key[2],'#9acdc7');
+ const ring=Array.from({length:24},(_,j)=>[key[0]+23.434*Math.sin(j*Math.PI/12),key[1]+23.434*Math.cos(j*Math.PI/12)]);
+ line(ring,'#fffada',1,'#e1dda8');
+ for(const p of Object.values(d.docks))line(p,'#fff2c9',.7,'#ac794e');
+ circle(d.deck,8,'#d8ab77','#fffada',1);
+ line(d.pool,'#fbfcfc',1.6,'#1f57793d',[3,4]);
+ if(scale>2){
+   for(const p of d.posts)circle(p,p[2],'#0b2833');
+   const [a,b]=d.deck;
+   line([[a-.7,b-1.75],[a+2.5,b-1.75],[a+2.5,b+1.75],[a-.7,b+1.75]],'#1f5262',1,'#7ecec5');
+ }
+ if(on(5)){
+   for(const p of d.isolated)circle(p,Math.max(1.6/scale,.5),'#ff7181');
+   for(const p of d.both)circle(p,Math.max(.8/scale,.135),'#ff7181');
+ }
+ if(on(4)){
+   for(const p of [d.lines.shore,d.lines.approach,d.lines.return])line(p,'#f6f4df',2,'',[5,5]);
+   line(d.lines.cross,'#14394a',5);line(d.lines.cross,'#ffe071',3);
+   for(const [k,p] of Object.entries(st)){
+     if(view===1&&['ladder','seam','edge','beach','sand'].includes(k))continue;
+     circle(p,4/scale,'#ffe071','#173648',1.5);
+   }
+ }
+ if(view===0&&on(4)){
+   label(st.A,'A',-14,6);label(st.B,'B',15,5);label(d.deck,'Platform',0,-8*scale-8);
+   label(st.edge,'Swim limit',-12,-15);label(st.seam,'Sand edge',12,23);
+ }else if(view===2){
+   label(st.ladder,'Ladder',36,0);label(st.A,'A',-14,5);label(d.deck,'Glass',0,-32);
+   label(d.pool[2],'Ropes',34,0);
+ }else if(view===3){
+   label([0,123],'Willowbrook Island');label(st.beach,'Near shore',0,21);label([-40,156],'Charter',0,16);
+ }else if(view===6){
+   label(d.roof[9],'Caverns',0,22);label(d.wreck[0],'Kestrel',0,-12);
+ }else{
+   label(d.chart.snow,'Snowbell');label([94,453],'Lantern Key',0,view===1?24:5);
+   if(view===1){label([0,35],'Town');label([0,120],'Willowbrook Island',0,-17);label([-150,315],'Reef');label(st.open,'Open sea',0,20);}
+   if(view===4)label(st.snow,'Inlet',0,-13);
+   if(view===5)label(st.outer,'Limit',-16,-14);
+ }
+ const metres=[.5,1,2,5,10,20,50,100,200,500].filter(n=>n*scale<112).pop()||.5;
+ ctx.fillStyle='#103049e0';ctx.fillRect(12,H-42,metres*scale+24,34);
+ ctx.fillStyle='white';ctx.font='bold 11px system-ui';ctx.fillText(metres+' m',24+metres*scale/2,H-25);
+ ctx.fillRect(24,H-19,metres*scale,2);
+ ctx.fillStyle='#103049';ctx.fillRect(W-40,12,28,43);ctx.fillStyle='white';ctx.fillText('▲',W-26,29);ctx.fillText('N',W-26,45);
+}
+canvas.onpointerdown=e=>{drag=[e.offsetX,e.offsetY,x,z];canvas.setPointerCapture(e.pointerId);};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onpointermove=e=>{
+ if(drag){x=drag[2]-(e.offsetX-drag[0])/scale;z=drag[3]-(e.offsetY-drag[1])/scale;draw();}
+ const a=x+(e.offsetX-W/2)/scale,b=z+(e.offsetY-H/2)/scale;
+ const i=Math.floor(a)-g.x0,j=Math.floor(b)-g.z0;
+ const m=i>=0&&j>=0&&i<g.width&&j<g.height?mask.charCodeAt(i+j*g.width):0;
+ $('coords').textContent='Town ('+xy([a,b])+') · '+m.toString(2).replaceAll('0','').length+'/8 headings at nearest cell center';
+};
+canvas.onwheel=e=>{
+ e.preventDefault();const old=scale;scale=Math.max(.18,Math.min(50,scale*Math.exp(-e.deltaY*.0015)));
+ x+=(e.offsetX-W/2)*(1/old-1/scale);z+=(e.offsetY-H/2)*(1/old-1/scale);draw();
+};
+window.onresize=resize;resize();
+const requested=Number(location.hash.slice(1));
+if(views[requested])choose(requested);
+</script></body></html>

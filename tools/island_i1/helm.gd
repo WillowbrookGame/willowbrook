@@ -319,6 +319,8 @@ func _panel() -> void:
 	var msg: String = state.notice
 	if state.helm:
 		if state.assist: msg = _dock_label()
+		elif state.get("platform",false) and not msg:
+			msg = "Reef Platform" if state.ready else "Brake to dock at the platform."
 		elif state.get("arrival",false) and not msg and b.speed>=0.:
 			msg = "Snowbell Marina" if state.ready else "Brake to dock at Snowbell."
 		elif state.obstacle: msg = "Shallow water! Reverse or turn away."

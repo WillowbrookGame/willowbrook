@@ -10,6 +10,7 @@ const DEEP := ["087abe","007d94","203380","1662ac","1b3983","0887c2"]
 const LIME := ["48fbd7","75efc6","a77bff","50eadb","1defc2","79fff1"]
 var water := ShaderMaterial.new()
 var sky := ProceduralSkyMaterial.new()
+var _river_sky: ShaderMaterial
 var environment: Environment
 var game: River
 var blocks := {}
@@ -27,21 +28,24 @@ var birds: Array[Node3D] = []
 var _phase := 0.
 var _offset := 0.
 
-func setup(env: Environment, camera: Camera3D) -> void:
+func setup(env: Environment, camera: Camera3D, gradient: ShaderMaterial = null) -> void:
 	view = camera
 	environment = env
-	var dome := Sky.new()
-	dome.radiance_size = Sky.RADIANCE_SIZE_64
-	dome.sky_material = sky
-	env.sky = dome
-	env.background_mode = Environment.BG_SKY
 	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 31
-	env.fog_depth_end = 142
-	env.fog_density = .97
+	_river_sky = gradient
+	if _river_sky:
+		env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	else:
+		var dome := Sky.new()
+		dome.radiance_size = Sky.RADIANCE_SIZE_64
+		dome.sky_material = sky
+		env.sky = dome
+		env.background_mode = Environment.BG_SKY
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_depth_begin = 31
+		env.fog_density = .97
 	env.fog_sky_affect = 0
-	env.ambient_light_energy = .91
+	env.ambient_light_energy = .78 if _river_sky else .91
 	view.far = 178
 	water.shader = preload("res://game/rapids/river.gdshader")
 	lighting(0)
@@ -68,13 +72,19 @@ func setup(env: Environment, camera: Camera3D) -> void:
 func lighting(idx: int) -> void:
 	if idx==region: return
 	region = idx
-	sky.sky_top_color = Color(SKY[idx])
-	sky.sky_horizon_color = Color(HAZE[idx])
-	sky.ground_horizon_color = Color(HAZE[idx])
-	sky.ground_bottom_color = Color(SKY[idx])
-	sky.sky_curve = .29
 	environment.fog_light_color = Color(HAZE[idx])
-	environment.fog_depth_end = 94 if idx in [2,4] else 142
+	var short_view := idx in [2,4]
+	if _river_sky:
+		_river_sky.set_shader_parameter("zenith",Color(SKY[idx]))
+		_river_sky.set_shader_parameter("horizon",Color(HAZE[idx]))
+		environment.fog_density = .004 if short_view else .002
+	else:
+		sky.sky_top_color = Color(SKY[idx])
+		sky.sky_horizon_color = Color(HAZE[idx])
+		sky.ground_horizon_color = Color(HAZE[idx])
+		sky.ground_bottom_color = Color(SKY[idx])
+		sky.sky_curve = .29
+		environment.fog_depth_end = 94 if short_view else 142
 	water.set_shader_parameter("deep",Color(DEEP[idx]))
 	water.set_shader_parameter("shallows",Color(LIME[idx]))
 	if Fleet.paint: Fleet.paint.set_shader_parameter("twilight",[0.,.12,.48,.12,.63,0.][idx])

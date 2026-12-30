@@ -29,6 +29,7 @@ const RACE_SCRIPTS := [
 var activities = self
 var saved := {}
 var prepared := false
+var scenery_only := false
 var visiting := false
 var visitor_avatar := AVATAR_CATALOG.DEFAULT
 var build_frame := 0
@@ -68,6 +69,7 @@ func submit(_session: Node,_key: String,data: Dictionary) -> bool:
 
 func _ready() -> void:
 	set_process(false)
+	if scenery_only: return
 	camera = Camera3D.new()
 	camera.far = 1500
 	add_child(camera)
@@ -111,6 +113,10 @@ func advance() -> void:
 		3: art._festival()
 		4: art._prizes()
 		5:
+			if scenery_only:
+				prepared=true
+				stage+=1
+				return
 			player = PLAYER.new()
 			add_child(player)
 			player.set_physics_process(false)

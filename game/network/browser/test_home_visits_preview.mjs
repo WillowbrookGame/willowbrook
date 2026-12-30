@@ -176,7 +176,7 @@ try{
  await g.get(m=>m.type==='world'&&m.zone==='private'&&!m.homeScene,ejectAt);
  await stop();
  await start(true);
- const g2=await connect(users[1]);await g2.move('town',-51,-19);
+ let g2=await connect(users[1]);await g2.move('town',-51,-19);
  assert.equal((await g2.act('enter',{plot:0})).ok,false);
  const o2=await connect(users[0]);await enterOwner(o2,0,-51,-19);
  assert.equal(o2.welcome.progress.furniture.workshop.walls[0],'brook');
@@ -185,6 +185,13 @@ try{
  assert(!o2.welcome.progress.furniture.stock.some(f=>f.kind==='aquarium'));
  const unlocked=await o2.act('lock',{locked:false});assert.equal(unlocked.ok,true);assert.equal(unlocked.locked,false);
  o2.ws.close();await wait(150);
+ assert.deepEqual((await visit(g2,0,-51,-19)).homeScene.petSpecies,['cat','cat','dog']);
+ // A dropped guest must get a fresh grant, even when the same home is open.
+ const disconnected=new Promise(resolve=>g2.ws.once('close',resolve));
+ g2.ws.close();await disconnected;
+ g2=await connect(users[1]);
+ assert.equal((await g2.move('town',-51,-19)).homeScene,undefined);
+ assert.equal((await g2.move('private')).homeScene,undefined);
  assert.deepEqual((await visit(g2,0,-51,-19)).homeScene.petSpecies,['cat','cat','dog']);
  assert.equal((await g2.act('leave')).ok,true);
  assert.equal((await g2.move('town',-51,-17)).homeScene,undefined);
@@ -204,5 +211,5 @@ try{
  await start(true);
  const g3=await connect(users[1]);await g3.move('town',-51,-19);
  assert.equal((await g3.act('enter',{plot:0})).ok,false);
- console.log('PASS Home Visits real disposable sockets: opt-in, admission, range/on-foot, lock persists across restart, ejection, offline owner distinction, visitor actions blocked, aquarium collection, packing, persistence, exact décor & same-house pose only, leave, disabled homeowner deny.');
+ console.log('PASS Home Visits real disposable sockets: opt-in, admission, range/on-foot, lock persists across restart, ejection, offline owner distinction, fresh guest grant after reconnect, visitor actions blocked, aquarium collection, packing, persistence, exact décor & same-house pose only, leave, disabled homeowner deny.');
 }finally{await stop();await rm(data,{recursive:true,force:true});}

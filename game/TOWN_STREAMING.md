@@ -15,6 +15,56 @@ On the connected streets with Town detail streaming and the walk-in Library, the
 
 Rebuild the skyline after changing the distance meshes, scenery placement or festival trees. The bake samples western views at two heights. Inspect the Maple arch, both ends of the block and the eastbound switch after baking. Without the resource or either streaming feature, the original scenery stays visible.
 
+### Southern skyline from the shared island beach
+
+The opt-in W2 beach uses a second opaque mesh, `town_ocean_skyline.res`. The bake samples 16 views across the south side from just below water to a raised camera. It includes the inland groups, roads and hills. Town's waterfront, ferry and gangway, the island, player homes, balloons and physics stay live. Tiny inland props, distant birds and Town NPCs drop out. Window and other transparent materials on the baked buildings may look different. The mesh uses the Town distance material and adds about 547 KiB of stored data.
+
+The island link owns this view independently of the smaller beach water patch. While on the island, the camera activates the mesh beyond Town Z 96 m. Full scenery returns below Z 86 m during the return ferry ride. Leaving the island releases the proxy. Use the camera because the player body stays at the pier during the crossing. The western view uses its own cache. A missing cache, missing scenery group or disabled streaming feature keeps the full view. Rebuild both resources when the landscape changes. The southern bake also uses the nursery and Village Green art swaps. Inspect the west swim and the pier swim facing Town, then check the return to full detail.
+
+### W3 shared Reef trial
+
+Use `?shared-world=1&island-travel=1&ocean-crossing=1&clear-water=1&shared-reef=1` on the streamed Town build. With gear on, swim south from the beach at x = 6 m. The existing sand and sector anchors mount in the beach's chart frame at z = 154 m. Streaming starts the next tick. Rocks use physics layer 20 for the swim sweep. The original Reef keeps its default collision layer. Walking ashore releases the Reef. Omit `shared-reef` for the W2 beach.
+
+On the W3 route, preparation begins at z = 150 m for an equipped swimmer. The script, sand and remaining layout load on separate ticks. Returning to land clears partial preparation. The shelf, Reef sand and coral use three material modes of `shared_floor.gdshader` to reuse one WebGL program. Sand retains moving light patterns with a fixed diffuse tint and clock-driven night colors. The shared and original coral shaders use the same glow calculation.
+
+The equipped swim now extends 18 m beyond the Reef ladder. The shared and standalone routes use `reef_lanes.gd` for the eight authored schools, two solitary fish and the west shelf shoal. The shared route reads the lane markers before discarding unused branches of the layout. Positions are in Reef metres. The school meshes and Swim animations exist only while their sector is active.
+
+Four additional clownfish circle the outer Sanctuary rocks in the shared trial. Their lane loads its asset within 34 m of the lane bounds, starts swimming at 28 m and retires past 42 m. They do not add photo targets or new rewards. The original mission animals, including the whale patrol and turtle rescue, still belong to their respective activities.
+
+### Nearby swimmers on the W3 beach
+
+The shared Reef flag opts the browser into nearby swimmer poses. Start two players with the flags above, walk south off the beach with different suits and return at different times. Check a dry observer, a surface swimmer and two divers. The lobby, ticket, pickup and progress protocols keep their original roles.
+
+- The host maps agreed beach, paddle and open-ocean positions into Town metres for a 48 m horizontal range check. It sends public beach or Reef poses only when at least one person is wet. The landing keeps the approved waterline pose for up to 350 ms while the first wading step arrives. No server-side zone, position or credit is inferred from this display pose.
+- The client uses the existing visitor ID and converts the poses once into the shared scene. Retire the old visual before changing rigs. Build at most one new swimmer per frame. Keep outfits and motion nearby. Drop bubbles at 12 m, hide labels at 16 m and animate skeletons at 10 Hz beyond 20 m. The shared visitor uses smaller tinted bubbles with a standard instanced material. The standalone diver retains the original film effect.
+- Run `node tools/island_i1/ocean_peer_checks.mjs STAGE` with the prepared open-ocean stage. It starts its own temporary server. Check public and private fields, range, opt-in, gear, disconnect and reconnect.
+
+30 Dec 2026 · One Lenovo TB361FU and a desktop diver completed the night corridor with a separate observer. Both saved one dive each. The full swim averaged 43.8 FPS offshore, 49.1 near the rocks and 26.9 returning to Town. The initial 344.1 ms wade included 258.3 ms of graphics checks. Using smaller tinted bubbles and Town’s standard instanced shader removed the extra program on both devices. On the Lenovo, the worst wading frame fell from 344.1 to 30.6 ms. The shorter follow-up had no movement frames at or above 100 ms. The forced beach setup still took a 428.3 ms frame. The full swim credited both players once and the short swim credited neither.
+
+### Reef Platform in the shared view
+
+With gear on, pass the outer rocks and swim around to the south ladder. Rise within reach and use Climb ladder. Walk toward the centre of the deck and choose Look through glass. Choose Look up or walk away to return to the normal camera. Return to the ladder, choose Dive again and swim back to the beach.
+
+The existing platform silhouette streams within 85 m of the deck centre. Detail follows at 45 m. Both retire beyond 103 m. The ladder uses the existing server landing and descent rules. Only an approved foot pose becomes a nearby deck walker. Use the ticket from the current exit offer after descending again. The first ticket expired when the player climbed out.
+
+Run `node tools/island_i1/ocean_mission_checks.mjs STAGE` for the ladder, dive accounting and mission checks. In two browsers, leave one diver in the water below the window. Check one body and camera per player, one public visitor, two qualifying dives for the climber and one for the partner after both return to shore.
+
+30 Dec 2026 · One Lenovo TB361FU Chrome tab and a desktop partner completed the night round trip. The server credited two qualifying dives to the climber and one to the partner. The outbound swim averaged 43.2 FPS and the long return toward Town averaged 26.8 FPS. The window view held 53.6 FPS. Investigate the first platform frame (167.4 ms) and final ladder approach (118.6 ms). Neither ladder animation crossed 100 ms. The separate forced beach setup peaked at 468.3 ms.
+
+### W3 cooperative gear hunt
+
+The equipped corridor continues south to Town z = 317.44 m. During the server’s gear visit, follow Pockets in the Sunbeam Shallows beyond the ladder. Watch her paws and repeat the sequence using the on-screen buttons, Q/E or B/X. Players can split a call. Follow the bubble and use Catch gear, E or X when close enough. The server keeps the existing item order, contributor rules, three finds and prize case.
+
+The shared client stays in Town. It estimates event time from the latest server Reef clock and transforms the approved swimmer into Reef metres. Within 46 m of the event centre it attaches the hunt. Beyond 58 m or on leaving the water it frees the otter, gear and controls. The next sighting uses the current server slot. A catch sends a swim pose before the play request. Only the server may update Stars and the equipment log. Normal play retains the event rotation, so Pockets is not always there.
+
+Run the Godot scripts `game/scuba/test_shared_hunt.gd` and `game/scuba/test_scuba_gear.gd` in a prepared stage, plus `node game/network/browser/test_reef_gear.mjs` for the existing server checks. For a two-client test, select the gear slot with the existing test server random source, start both divers at the beach and take one paw each. Check the same catch reward on both accounts, swim out of range and back, then walk ashore.
+
+30 Dec 2026 · One Chrome tab on the Lenovo TB361FU and a desktop partner split the call. Each received one dive slate, 6 Stars and one credited dive on shore. The 183 call and chase frames averaged 45.4 FPS with a 32.7 ms p95. Two consecutive approach frames took 138.4 and 100.3 ms. The otter reappeared on a 111.9 ms frame. Investigate script loading and procedural mesh creation separately before closing W3.
+
+Keep the flag off by default. Revisit the Town-facing swim later. Follow up on forced beach setup, natural arrival, larger groups, dawn, live reconnect and the other standalone activities. Charter docking belongs to W4.
+
+Run `godot --headless --script res://game/scuba/test_shared_reef.gd` in the imported project to check placement, collision, lighting inputs, wildlife movement, eviction and camera continuity. Check the original route with `godot --headless --fixed-fps 60 --script res://game/scuba/test_scuba_stream.gd`.
+
 ## Rebuild and verify
 
 Use the same Godot version as the project. After changing a model, run the bake in the imported project, check for errors, then commit the rebuilt resource with the model. The bake preserves model coordinates and normals, combines opaque colors, and omits small garden faces. For selected buildings the offline bake also removes small triangles with no exposed sample from 26 directions. Check the distant facades from both sides after rebaking, especially recessed details. Runtime roof collision continues to use the existing roof cache. Missing distance or roof caches fall back to full art.
@@ -22,6 +72,7 @@ Use the same Godot version as the project. After changing a model, run the bake 
 ```sh
 godot --headless --script res://game/bake_town_distance.gd
 godot --headless --script res://game/bake_town_skyline.gd -- --town-stream --library-stream --cedar-grove
+godot --headless --script res://game/bake_town_skyline.gd -- --town-stream --library-stream --cedar-grove --ocean-skyline
 godot --headless --fixed-fps 60 --script res://game/test_town_stream.gd -- --town-stream --library-stream
 godot --headless --fixed-fps 60 --script res://game/test_town_stream.gd -- --town-stream
 godot --headless --fixed-fps 60 --script res://game/test_town_editor.gd -- --town-stream
@@ -79,7 +130,7 @@ Opening gaps cover the accepted request through full swing. Passable means the t
 
 The [browser launch settings](../README.md#browser-launch-and-rollback) now enable the connected routes by default. Use matching client and server revisions. Open `/?classic=1` to compare the previous travel routes without editing accounts or site data. A source merge does not update the running game.
 
-The [island travel preview](../tools/island_i1/README.md#i10-status-and-remaining-work) remains opt-in. Its charter pier, Lantern Key, Sky Pilot and connected Snowbell routes need a staged client and matching host. The standard Web game still uses the existing travel activities.
+The [W9 connected preview](../tools/island_i1/W9-integration.md) defaults to the shared world. Its charter pier, Lantern Key, Sky Pilot and connected Snowbell routes need a staged client and matching host. The standard Web game still uses the existing travel activities.
 
 ### Before a release
 

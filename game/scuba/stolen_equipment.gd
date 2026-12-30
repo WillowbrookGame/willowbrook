@@ -57,9 +57,15 @@ func _release() -> void:
 	for part in pieces: part.queue_free()
 	pieces.clear()
 
+func _chime(pitch: float) -> void:
+	reef.nursery._chime(pitch)
+
+func _banner(text: String) -> void:
+	reef.city._banner(text)
+
 func _reward(stars: int,prize: int) -> void:
 	if stars==0:
-		reef.city._banner("Couldn’t save gear   ·   Try again")
+		_banner("Couldn’t save gear   ·   Try again")
 		return
 	recovered_gear=true
 	var mask:=_mask()
@@ -69,8 +75,8 @@ func _reward(stars: int,prize: int) -> void:
 	elif mask==GAME.FULL: detail="All 15 collected!"
 	elif (mask^collection)&(1<<GAME.TROPHY): detail="Pockets trophy unlocked"
 	collection=mask
-	reef.city._banner(title+"   ·   +%d Stars\n"%stars+detail)
-	reef.nursery._chime(1.82 if GAME.rare(prize) else 1.42)
+	_banner(title+"   ·   +%d Stars\n"%stars+detail)
+	_chime(1.82 if GAME.rare(prize) else 1.42)
 
 func _mask() -> int:
 	if is_instance_valid(reef._photo_account): return int(reef._photo_account.get("gear_log"))
@@ -91,8 +97,11 @@ func status() -> String:
 	if not (active or reef.sonar.enabled and _free()): return ""
 	return "Gear %d/3   ·   %ds"%[found,event.remaining]
 
+func _can_play() -> bool:
+	return _free() and reef.swim_controls_active()
+
 func act(side: int) -> void:
-	if not active or cooldown>0 or not _free() or not reef.swim_controls_active(): return
+	if not active or cooldown>0 or not _can_play(): return
 	var move:=side
 	if state.flying:
 		if side!=1 or not _catchable(): return
@@ -101,8 +110,11 @@ func act(side: int) -> void:
 		if not _answerable(): return
 		if int(state.pattern[state.step])!=side:
 			miss=state.turn
-			reef.nursery._chime(.64)
+			_chime(.64)
 	cooldown=.25
+	_play(move)
+
+func _play(move: int) -> void:
 	if is_instance_valid(session) and session.admitted:
 		session.gear_play(cycle,found,state.turn,state.step,move)
 	elif not OS.has_feature("web") and reef._photo_account==null:
@@ -118,7 +130,7 @@ func _catchable() -> bool:
 func _answerable() -> bool:
 	return not state.listen and not state.waiting and state.turn!=miss and distance<GAME.TABLE.data.gear.reach-.48
 
-func _show_meter() -> void:
+func _show_meter(pad: bool) -> void:
 	var cfg: Dictionary=GAME.TABLE.data.gear
 	var mode:="watch"
 	var label:=""
@@ -152,11 +164,11 @@ func _show_meter() -> void:
 		else:
 			mode="closer"
 			label="Swim closer to answer"
-	meter.display(label,cues,pulse,bar,mode,reef._pad_hint,GAME.rare(id))
-	if pulse>=0 and previous_cue!=pulse: reef.nursery._chime(.87+.28*int(state.pattern[pulse]))
+	meter.display(label,cues,pulse,bar,mode,pad,GAME.rare(id))
+	if pulse>=0 and previous_cue!=pulse: _chime(.87+.28*int(state.pattern[pulse]))
 	previous_cue=pulse
 
-func _pose(t: float,p: Vector3,at: Vector3) -> void:
+func _pose(t: float,p: Vector3,at: Vector3,eye: Vector3) -> void:
 	var g: Dictionary=event.gear
 	var dir:=at.direction_to(GAME.position_at(g.seed,t+.04))
 	pockets.position=at
@@ -171,20 +183,38 @@ func _pose(t: float,p: Vector3,at: Vector3) -> void:
 	if state.flying:
 		bubble.show()
 		bubble.position=state.point
-		var view:=bubble.position.direction_to(reef.camera.position)
+		var view:=bubble.global_position.direction_to(eye)
 		var up:=Vector3.UP if absf(view.y)<.99 else Vector3.RIGHT
 		if view.is_zero_approx(): return
-		bubble.look_at(reef.camera.position,up)
+		bubble.look_at(eye,up)
 		bubble.rotate_object_local(Vector3.FORWARD,t*.8)
 		gear.position=state.point
-		gear.look_at(reef.camera.position,up,true)
+		gear.look_at(eye,up,true)
 		gear.rotate_object_local(Vector3.UP,sin(t*3)*.46)
 		gear.scale=Vector3.ONE*1.14
 	else:
-		gear.transform=pockets.pose_root.global_transform*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.78),Vector3(0,-.30,.624))
+		gear.transform=pockets.transform*pockets.pose_root.transform*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.78),Vector3(0,-.30,.624))
 
 func update(dt: float,blocked: bool) -> void:
-	event=reef.reef_event
+	_advance(dt,blocked,reef.reef_event,reef.diver.position,reef.camera.global_position,reef._pad_hint,reef.sonar.enabled)
+
+func _announce() -> void:
+	if not reef.treasure_banner.visible:
+		announced=true
+		_banner("Pockets took our gear!   ·   Check Sonar")
+
+func _focus(p: Vector3) -> void:
+	if active: reef.cargo.button.hide()
+	# Move to one shoulder when looking toward Pockets. Keep the yaw
+	# and swim heading under player control throughout the chase.
+	var local: Vector3=(state.point-p).rotated(Vector3.UP,-reef._yaw)
+	if framing<.01: shoulder=-1. if local.x<0 else 1.
+	_frame_target=(1.-smoothstep(6.,10.,distance))*smoothstep(-1.5,1.6,-local.z)
+
+# All movement and interaction tests use Reef metres. Only the billboard
+# orientation needs the camera's absolute position in the enclosing world.
+func _advance(dt: float,blocked: bool,slot: Dictionary,p: Vector3,eye: Vector3,pad: bool,sonar: bool) -> void:
+	event=slot
 	var show_meter:=false
 	framing=move_toward(framing,_frame_target,dt*2.15)
 	_frame_target=0.
@@ -200,7 +230,6 @@ func update(dt: float,blocked: bool) -> void:
 	var g: Dictionary=event.gear
 	var t: float=event.time
 	var cfg: Dictionary=GAME.TABLE.data.gear
-	var p: Vector3=reef.diver.position
 	var at:=GAME.position_at(g.seed,t)
 	if cycle!=event.cycle:
 		cycle=event.cycle
@@ -224,21 +253,14 @@ func update(dt: float,blocked: bool) -> void:
 		if not state.flying and not state.waiting and state.part<state.pattern.length()*cfg.beat:
 			pulse=floori(state.part/cfg.beat)
 		var free:=not blocked and _free()
-		if free and not announced and t>2 and range_to_otter<58 and not reef.treasure_banner.visible:
-			announced=true
-			reef.city._banner("Pockets took our gear!   ·   Check Sonar")
-		var near: bool=distance<(22 if state.flying else (11.5 if reef.sonar.enabled else 8.6))
+		if free and not announced and t>2 and range_to_otter<58: _announce()
+		var near: bool=distance<(22 if state.flying else (11.5 if sonar else 8.6))
 		if free and near:
-			active=distance<8.6
-			if active: reef.cargo.button.hide()
 			show_meter=true
-			# Move to one shoulder when looking toward Pockets. Keep the yaw
-			# and swim heading under player control throughout the chase.
-			var local: Vector3=(state.point-p).rotated(Vector3.UP,-reef._yaw)
-			if framing<.01: shoulder=-1. if local.x<0 else 1.
-			_frame_target=(1.-smoothstep(6.,10.,distance))*smoothstep(-1.5,1.6,-local.z)
-			_show_meter()
-			if not before.is_empty() and not before.flying and state.flying: reef.nursery._chime(1.5)
-			elif not state.flying and state.step>before.get("step",0): reef.nursery._chime(1.+.1*state.step)
+			active=distance<8.6
+			_focus(p)
+			_show_meter(pad)
+			if not before.is_empty() and not before.flying and state.flying: _chime(1.5)
+			elif not state.flying and state.step>before.get("step",0): _chime(1.+.1*state.step)
 	meter.visible=show_meter
-	if pockets!=null: _pose(t,p,at)
+	if pockets!=null: _pose(t,p,at,eye)

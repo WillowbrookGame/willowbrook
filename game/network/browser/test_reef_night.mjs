@@ -57,6 +57,7 @@ async function login(seed){
   if(m.type==='welcome')state.progress=m.progress;
   if(m.type==='world')state.world=m;
   if(m.type==='progress'&&m.action==='moonBloom')state.progress=m;
+  if(m.type==='progress'&&m.action==='moonStart')state.started=m.moonStarts;
  });
  await once(ws,'open');
  state.send({type:'login',...seed});
@@ -113,4 +114,46 @@ try{
  assert.equal(a.progress.stars,30);
  assert.equal(a.progress.nightLog,15);
  console.log('PASS night circles both ways, mixed dives, invalid moves, failed save, four rewards, visitor shelf and two restarts');
+ await close();
+ // Keep the same accounts through a clock change and server restart.
+ let phase='Day';
+ const connected={...options,worldClock:()=>({phase,serverMs:1000,startMs:0,endMs:2000,nextEndMs:3000})};
+ server=await startLocalServer(connected);
+ b=await login(seeds[1]);
+ await b.circle(0,true);
+ await b.act(0,false);
+ assert.equal(b.progress.moonStarts,0,'client cannot request a night sky');
+ assert.equal(b.progress.stars,0);
+ phase='Night';
+ b.pose(0,0,false);
+ await wait(120);
+ b.pose(0,.4,false);
+ await until(()=>b.started===1);
+ a=await login(seeds[0]);
+ a.pose(0,0,false);
+ await until(()=>b.world?.players.some(p=>p.alias===seeds[0].username));
+ phase='Sunrise';
+ await b.circle(1,true);
+ await b.act(1,false);
+ assert.equal(b.progress.moonStarts,1);
+ assert(b.world.players.some(p=>p.alias===seeds[0].username));
+ await close();
+ phase='Day';
+ server=await startLocalServer(connected);
+ b=await login(seeds[1]);
+ assert.equal(b.progress.moonStarts,1);
+ await b.act(0,false); // Eligibility survives, a completed lap is still required.
+ await b.circle(0,false);
+ await b.act(0);
+ assert.equal(b.progress.moonStarts,0);
+ assert.equal(b.progress.stars,5);
+ phase='Night';
+ await b.circle(0,true);
+ await b.act(0,false,0);
+ assert.equal(b.progress.stars,5);
+ await close();
+ server=await startLocalServer(connected);
+ b=await login(seeds[1]);
+ assert.deepEqual([b.progress.nightLog,b.progress.moonStarts,b.progress.stars],[1,0,5]);
+ console.log('PASS night-only starts, dawn friend, locked second site, restart and daytime finish, no duplicate Stars');
 }finally{await close();}

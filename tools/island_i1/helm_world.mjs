@@ -45,7 +45,10 @@ export function loadSea(folder,extended=false,runway=extended) {
         def.fallback!=='home'||!def.transport.includes('boat')||x!==def.center[0]||
         z>def.center[1]-def.radius-12||def.spawn[1]<5||def.spawn[1]>8||Math.abs(def.spawn[0])>1)
         throw Error('Invalid island or north pier: '+def.id);
-      ports.set(def.id,{...def,x,z,yaw:0,speed:0});
+      // Keep the pier origin fixed for walkers. The hull lies parallel to
+      // the west edge with its stern pointing back out to open water.
+      const [dx,dz]=def.berth;
+      ports.set(def.id,{...def,x,z,yaw:0,speed:0,mooring:{x:x+dx,z:z+dz,yaw:0,speed:0}});
     }
   }
   const width=Math.max(-survey.hull_min[0],survey.hull_max[0]);
@@ -57,8 +60,8 @@ export function loadSea(folder,extended=false,runway=extended) {
   // Match the rendered channel. The two reduced peaks still have visible
   // shelves, so only the peaks actually removed for the runway disappear.
   const omit=new Set(routes.omit);
+  const basin=JSON.parse(readFileSync(new URL('./voyage_basin.json',import.meta.url)));
   if (runway) {
-    const basin=JSON.parse(readFileSync(new URL('./voyage_basin.json',import.meta.url)));
     for(const id of basin.runwayOmissions) omit.add(id);
   }
   const rocks=[[0,0,69],...survey.peaks.filter((_,i)=>!omit.has(i)),
@@ -86,6 +89,7 @@ export function loadSea(folder,extended=false,runway=extended) {
     }
     if (Math.hypot(p.x-cx,p.z-cz)<320) {
       const x=(p.x-cx)*c+(p.z-cz)*s,z=(p.z-cz)*c-(p.x-cx)*s;
+      if(overlaps({x,z,yaw:(p.yaw??0)+degrees*Math.PI/180},basin.finger))return 'marina';
       if (rocks.some(([u,v,r])=>(u-x)**2+(v-z)**2<=(radius+r)**2)) return 'ice';
       for (const [u,v,w,d] of [routes.marina,[-35,-128,4,13]])
         if (Math.abs(u-x)<radius+w/2 && Math.abs(v-z)<radius+d/2) return 'marina';
@@ -102,7 +106,7 @@ export function loadSea(folder,extended=false,runway=extended) {
     e.warning=e.gap<e.warn && (narrow<.99 || outward>.3 || e.gap<2);
     return e;
   }
-  for(const d of ports.values())if(blocked(d)||edge(d).gap<20)throw Error('Unsafe dock: '+d.id);
+  for(const d of ports.values())if(blocked(d.mooring)||edge(d.mooring).gap<20)throw Error('Unsafe dock: '+d.id);
   return {chart,edge,blocked,overlaps,routes,ports};
 }
 

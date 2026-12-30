@@ -186,7 +186,7 @@ func prepare(p: Vector3,force := false) -> void:
 			print("Slice ",slice," cpu ",(Time.get_ticks_usec()-before)*.001," interval ",(before-last_slice)*.001)
 		last_slice = before
 	var mix_ := 1.-smoothstep(55.,300.,d)
-	daylight.fog_light_color = Color("cae7fa").lerp(Color("d9edff"),mix_)
+	daylight.fog_light_color = sea_haze(mix_)
 	daylight.fog_depth_end = lerpf(1150.,355.,mix_)
 	if is_instance_valid(flakes):
 		var around: Vector3 = rally.player.global_position if walking else p
@@ -196,6 +196,9 @@ func prepare(p: Vector3,force := false) -> void:
 			part.visible = not in_activity and mix_>(j+1)*.22
 			var t := seconds*(1.25+.27*j)
 			part.global_position = around+Vector3(sin(t)*.72,7.-fposmod(t,12.),cos(t)*.42)
+
+func sea_haze(snow_mix: float) -> Color:
+	return Color("cae7fa").lerp(Color("d9edff"),snow_mix)
 
 func _process(dt: float) -> void:
 	super._process(dt)

@@ -33,6 +33,8 @@ var _pack_button: Button
 var _kit_button: Button
 var _academy_pad: Marker3D
 var _crossing_academy := false
+const TERRAIN := preload("res://game/skyhill/personal_terrain.gd")
+var _terrain: TERRAIN
 const PERSONAL_GROUND := PACK_ART.SKYHILL_PERSONAL_GROUND
 const PERSONAL_MASK := 1|4|PERSONAL_GROUND|PACK_ART.WALK_GUARD
 ## Skyhill flight school. Can run from Town or as a standalone playtest.
@@ -86,7 +88,8 @@ const TOUCH_HINT := "Drag to steer. Up dives, down climbs."
 @onready var _progress_color := goal_status.get_theme_color("font_color")
 @onready var flight_boundary: CollisionShape3D = $Course/FlightBounds/HorizontalBounds
 @onready var glider: Node3D = $Glider
-@onready var camera: Camera3D = $Camera3D
+var shared_route
+@onready var camera: Camera3D = shared_route.town.camera if shared_route else $Camera3D
 @onready var hud: CanvasLayer = $HUD
 @onready var guide: PanelContainer = $HUD/WaterfallGuide
 @onready var guide_label: Label = $HUD/WaterfallGuide/Caption
@@ -111,6 +114,7 @@ var _cue: AudioStreamPlayer
 var _elapsed := 0.0
 var _town_visit := false
 var _presence: Node
+var _visitor_hud: CanvasLayer
 var _avatar_id := AVATARS.DEFAULT
 var _style := "-----"
 var _network_modal := false
@@ -143,10 +147,26 @@ var _briefed := false
 var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
+func open_trail_gate() -> void:
+	var barrier := $Scenery/Overlook/WalkingCollision/BackEdge
+	barrier.shape = barrier.shape.duplicate()
+	barrier.shape.size.x = 4.0
+	barrier.position.x = -4.2
+	var other := barrier.duplicate()
+	other.position.x = 4.2
+	barrier.get_parent().add_child(other)
+
 func _ready() -> void:
+	if shared_route:
+		_limit_distant_detail()
+		if PERSONAL_GEAR.owns(get_tree(),"hang_glider") or PERSONAL_GEAR.owns(get_tree(),"jetpack"):
+			_queue_personal_ground()
+		return
 	TOWN_LINK.TRAVEL.prepare("town")
 	TOWN_LINK.TRAVEL.prepare("academy")
-	var arrival := TOWN_LINK.take_arrival(get_tree())
+	begin_visit(TOWN_LINK.take_arrival(get_tree()),get_tree().has_meta(ACADEMY_RETURN))
+
+func begin_visit(arrival: Dictionary, returning: bool) -> void:
 	_town_visit = not arrival.is_empty()
 	_avatar_id = arrival.get("avatar", AVATARS.DEFAULT)
 	# The standalone web playtest has no Town account. Only accept a roster name.
@@ -174,18 +194,15 @@ func _ready() -> void:
 	_pole_query.collision_mask = POLE_MASK
 	_camera_rig.setup(camera,walker,COURSE_MASK|PERSONAL_GROUND)
 	_setup_walk_camera()
-	_limit_distant_detail()
+	if not shared_route: _limit_distant_detail()
 	_on_deck()
 	_setup_personal_pack()
-	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
+	if not shared_route:
+		_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
 	_setup_fly_in()
-	if get_tree().has_meta(ACADEMY_RETURN):
-		get_tree().remove_meta(ACADEMY_RETURN)
-		walker.global_position = walker.get_parent().to_global(ACADEMY_STOP + Vector3(1.25,.04,-.48))
-		_camera_pose(1.0)
-		walker.reset_physics_interpolation()
-		camera.reset_physics_interpolation()
-		ACADEMY_RIDE.reveal(self)
+	if returning:
+		if not shared_route: get_tree().remove_meta(ACADEMY_RETURN)
+		_arrive_at_station()
 	elif OS.has_feature("web") and not _town_visit:
 		# Only a fresh standalone visit can deep-link to the Academy. Let
 		# the return cable car dock here even with the same query string.
@@ -194,7 +211,7 @@ func _ready() -> void:
 	if _town_visit:
 		_presence = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 		if is_instance_valid(_presence):
-			_presence.bind_zone(PRESENCE.ZONE, self, walker, hud)
+			_bind_visitors()
 			# Keep guidance below the multiplayer, wallet, and family-chat controls.
 			$HUD/Top.offset_top = 120.0
 
@@ -208,6 +225,58 @@ func _ready() -> void:
 
 # The baked groves carry the distant silhouettes. Reserve the detailed models
 # for pilots close enough to see individual branches, petals and park furniture.
+func _bind_visitors() -> void:
+	# Session controls belong to one connection to the public deck. Retire
+	# them with its peers when the player enters private practice.
+	if not shared_route:
+		_presence.bind_zone(PRESENCE.ZONE,self,walker,hud)
+		return
+	_visitor_hud = CanvasLayer.new()
+	_visitor_hud.name = "DeckVisitors"
+	add_child(_visitor_hud)
+	_presence.bind_zone(PRESENCE.ZONE,self,walker,_visitor_hud,shared_route.frame)
+
+func pause_visit(at_school: bool) -> void:
+	if _terrain: _terrain.set_active_layer(0)
+	_pack_hold = false
+	_pack_boost_finger = -1
+	_release_walk_look()
+	_clear_stick()
+	_pad.suspend()
+	_flight_keys.clear()
+	_academy_ride.dock(at_school)
+	_cue.stop()
+	goals.silence()
+	atmosphere.set_suspended(true)
+	_presence.suspend_zone_for(self)
+	_visitor_hud.queue_free()
+	_visitor_hud = null
+	hud.hide()
+	walker.hide()
+	# Inherited CollisionObject3Ds leave the physics space while disabled.
+	process_mode = Node.PROCESS_MODE_DISABLED
+
+func resume_visit(from_school: bool) -> void:
+	if _terrain: _terrain.set_active_layer(PERSONAL_GROUND)
+	_crossing_academy = false
+	# The player may have qualified for their own kit during this visit.
+	if not _own_pack: _setup_personal_pack()
+	if _own_pack:
+		_pack_selected = PERSONAL_GEAR.for_world(get_tree()).snapshot().backpack.selected == "jetpack"
+	_bind_visitors()
+	_on_deck()
+	_update_personal_pack()
+	if from_school: _arrive_at_station()
+	_update_suspension()
+
+func _arrive_at_station() -> void:
+	walker.global_position = walker.get_parent().to_global(ACADEMY_STOP + Vector3(1.25,.04,-.48))
+	walker.velocity = Vector3.ZERO
+	_camera_pose(1.0)
+	walker.reset_physics_interpolation()
+	camera.reset_physics_interpolation()
+	if not shared_route: ACADEMY_RIDE.reveal(self)
+
 func _limit_distant_detail() -> void:
 	for group: Node3D in [$Scenery, $Scenery/Woodland, $Scenery/EastBasin/PineGroves]:
 		for item in group.get_children():
@@ -239,10 +308,10 @@ func network_skyhill_pose() -> Dictionary:
 	if state == State.DECK:
 		var seated: bool = walker.is_seated()
 		var motion := walker.get_real_velocity()
-		return {"position":walker.global_position,"yaw":walker.body.global_rotation.y,
+		return {"position":to_local(walker.global_position),"yaw":walker.body.global_rotation.y,
 			"moving":not seated and not _network_modal and not _app_unfocused and not _tab_hidden and Vector2(motion.x,motion.z).length_squared() > .0225,
 			"grounded":seated or walker.is_on_floor(),"rest":"sit" if seated else "","character":_avatar_id,"style":_style}
-	return {"position":glider.global_position,"yaw":glider.rotation.y,
+	return {"position":to_local(glider.global_position),"yaw":glider.rotation.y,
 		"moving":not _paused and not _network_modal and state in [State.FLYING,State.LANDING],
 		"grounded":state != State.FLYING,"glide":[glider.rotation.x,glider.rotation.z],"character":_avatar_id,"style":_style}
 
@@ -285,10 +354,10 @@ func _notification(what: int) -> void:
 		_update_suspension()
 
 func _update_suspension() -> void:
-	if not is_node_ready():
+	if not is_node_ready() or (shared_route and not _license):
 		return
 	var unavailable := _app_unfocused or _tab_hidden
-	atmosphere.set_suspended(unavailable or _paused)
+	atmosphere.set_suspended(unavailable or _paused or process_mode == Node.PROCESS_MODE_DISABLED)
 	if unavailable:
 		_release_walk_look()
 		_pack_hold = false
@@ -427,6 +496,8 @@ func _setup_walk_camera() -> void:
 	_look_control.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_look_control.hide()
 	get_viewport().size_changed.connect(_fit_walk_look)
+	action.resized.connect(_fit_walk_look)
+	town_return.resized.connect(_fit_walk_look)
 	_fit_walk_look()
 
 func _fit_walk_look() -> void:
@@ -435,8 +506,10 @@ func _fit_walk_look() -> void:
 	# The look stick owns touches before the action buttons. Leave a clear
 	# column for Launch, Stand up, Ride back up, Town and flight gear.
 	var extent := _look_control.size.x
-	if width >= walk_stick.offset_right + extent + 232.0:
-		_look_control.position.x = width - 214.0 - extent
+	var column := maxf(201.,maxf(action.size.x-action.offset_right,town_return.size.x-town_return.offset_right))
+	var left := width - column - 16. - extent
+	if left >= walk_stick.offset_right + 16.:
+		_look_control.position.x = left
 	else:
 		_look_control.position.y -= 244.0 if is_instance_valid(_kit_button) else 128.0
 
@@ -500,27 +573,25 @@ func _setup_fly_in() -> void:
 	_academy_ride.destination.add_child(_academy_pad)
 	_academy_pad.position = Vector3(0,.04,-3.59)
 	PACK_ART.pad(_academy_pad,Vector3.DOWN*.032,.91)
-	if not (_own_pack or _own_glider): return
-	# Derive personal-flight ground from the visible terrain without changing
-	# the collision or precise touchdown planes for the scored training runs.
-	for path in ["ValleyFloor","LaunchBluff","WestCliffs","EastCliffs","ScenicRidge","EastBasin/FarRidge","HillVillage"]:
-		var art: Node3D = get_node("Scenery/"+path)
-		var faces := PackedVector3Array()
-		for mesh: MeshInstance3D in art.find_children("*","MeshInstance3D",true,false):
-			if mesh.mesh == null: continue
-			var to_local := global_transform.affine_inverse()*mesh.global_transform
-			for p in mesh.mesh.get_faces(): faces.append(to_local*p)
-		if faces.is_empty(): continue
-		var body := StaticBody3D.new()
-		body.name = path.get_file()+"PersonalCollision"
-		body.collision_layer = PERSONAL_GROUND
-		body.collision_mask = 0
-		add_child(body)
-		var polygon := ConcavePolygonShape3D.new()
-		polygon.set_faces(faces)
-		var shape := CollisionShape3D.new()
-		shape.shape = polygon
-		body.add_child(shape)
+	if _own_pack or _own_glider:
+		_queue_personal_ground()
+		_terrain.set_active_layer(PERSONAL_GROUND)
+		if not shared_route: finish_personal_ground()
+
+func _queue_personal_ground() -> void:
+	if _terrain: return
+	_terrain = TERRAIN.new()
+	_terrain.name = "PersonalTerrain"
+	_terrain.collect($Scenery)
+	add_child(_terrain)
+
+func prepare_ground_step() -> void:
+	if _terrain and _terrain.pending(): _terrain.advance()
+
+func finish_personal_ground() -> void:
+	# A shortcut or a fast airborne arrival may beat the background work.
+	# Never let the pilot launch or fly over an incomplete surface.
+	while _terrain and _terrain.pending(): _terrain.advance()
 
 func _on_fly_in_pad() -> bool:
 	if not _own_pack or not _license.licensed or not is_instance_valid(_academy_pad) or _pack_flying or not walker.is_on_floor():
@@ -531,6 +602,9 @@ func _on_fly_in_pad() -> bool:
 func _enter_academy(fly_in: bool, preview := false) -> void:
 	if _crossing_academy: return
 	_crossing_academy = true
+	if shared_route:
+		shared_route.to_academy.call_deferred(fly_in)
+		return
 	var tree := get_tree()
 	tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"style":_style,"town":_town_visit,"cable_car":not fly_in and not preview,"fly_in":fly_in,"preview":preview})
 	if await TOWN_LINK.TRAVEL.change(tree,ACADEMY_SCENE) != OK:
@@ -551,6 +625,7 @@ func _visit_academy() -> void:
 		return
 	_release_walk_look()
 	_academy_ride.begin()
+	if shared_route: shared_route.prepare_academy.call_deferred()
 	_flight_keys.clear()
 	_pad.suspend()
 	_clear_stick()
@@ -696,6 +771,9 @@ func _return_to_town() -> void:
 	if state != State.DECK or _pack_flying:
 		return
 	_returning_to_town = true
+	if shared_route:
+		shared_route.leave(true)
+		return
 	var result := await TOWN_LINK.return_to_town(get_tree())
 	if result != OK:
 		_returning_to_town = false
@@ -745,6 +823,7 @@ func _on_deck() -> void:
 
 func _launch(lesson := -1) -> void:
 	if _license.licensed and not _own_glider: return
+	if lesson < 0: finish_personal_ground()
 	$Glider.show()
 	_release_walk_look()
 	_free_roll = false
@@ -911,7 +990,15 @@ func _physics_process(delta: float) -> void:
 			if _personal_walk:
 				walker.personal_walk(delta,_view.movement(walk))
 				if walker.global_position.y < -5.0 or not _inside_flight_boundary(walker.global_position): _begin_valley_return()
-			else: walker.step(delta,_view.movement(walk))
+			else:
+				walker.step(delta,_view.movement(walk))
+			if shared_route and not _pack_flying and walker.is_on_floor() and not _crossing_academy:
+				if _own_pack and _license.licensed and shared_route.campus.on_campus(walker.global_position):
+					_enter_academy(true)
+					return
+				if walker.position.z>5.95 and walker.position.z<7. and absf(walker.position.x)<2.25 and absf(walker.position.y)<.4:
+					shared_route.leave(false)
+					return
 		_refresh_deck_hud()
 		return
 	if state == State.CRASHED:
@@ -1125,6 +1212,7 @@ func _pole_wing_contact(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vec
 func _process(delta: float) -> void:
 	if _paused or _app_unfocused or _tab_hidden:
 		return
+	prepare_ground_step()
 	if _academy_ride.active:
 		var arrived := _academy_ride.tick(delta,camera)
 		if _academy_ride.docked: prompt.text = "Arrived at the Jetpack Academy"
@@ -1342,6 +1430,7 @@ func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 		_update_personal_pack()
 		return false
 	if not _pack_flying:
+		finish_personal_ground()
 		_pack_flying = true
 		_personal_walk = true
 		walker.collision_mask = PERSONAL_MASK

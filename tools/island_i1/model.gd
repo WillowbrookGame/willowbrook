@@ -11,9 +11,10 @@ const ICE := Color("8dc6e9")
 const XZ := Vector3(1,0,1)
 var chart = read("geography")
 var survey = read("survey")
-var routes = read("routes")
+var routes = _read_routes()
 var island: Node3D
 var pier_art: Node3D
+var charter_deck: Node3D
 var offshore := Node3D.new()
 var inshore: Node3D
 var snow: Node3D
@@ -26,10 +27,14 @@ var cube := BoxMesh.new()
 var cones := {}
 var builds := []
 var daylight: Environment
+var sea_sun: DirectionalLight3D
 var ocean: MeshInstance3D
 
 static func read(id: String):
 	return JSON.parse_string(FileAccess.get_file_as_string("res://"+id+".json"))
+
+func _read_routes() -> Dictionary:
+	return read("routes")
 
 static func at(p: Array, y := 0.) -> Vector3:
 	return Vector3(p[0],y,p[1])
@@ -109,17 +114,41 @@ func _environment() -> void:
 	env.environment = daylight
 	add_child(env)
 	var sun := DirectionalLight3D.new()
+	sea_sun = sun
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-49,-36,0)
 	sun.light_energy = 1.05
 	var surface := PlaneMesh.new()
 	surface.size = Vector2(5000,5000)
 	ocean = mesh(self,surface,Vector3(-200,SEA,440),Color("228ba4"))
+	ocean.material_override = water_material()
+
+func water_material(clear_patch:=false) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
-	mat.shader.code = """
+	# Only the voyage stage includes the offline bake. Keep the survey and
+	# original helm usable without it. The normal ocean stays opaque.
+	var shallows := ResourceLoader.exists("res://voyage_shallows.res")
+	var fish := shallows and ResourceLoader.exists("res://voyage_fish.res")
+	var defines := "#define SHALLOWS\n" if shallows else ""
+	if fish: defines += "#define FISH_SHADOWS\n"
+	if clear_patch: defines += "#define CLEAR_PATCH\n"
+	mat.shader.code = defines + """
 shader_type spatial;
 render_mode unshaded;
+#ifdef CLEAR_PATCH
+uniform vec2 center;
+uniform vec2 origin;
+uniform vec2 axis;
+uniform float opening;
+#endif
+uniform vec3 sea_tint = vec3(1.0);
+#ifdef SHALLOWS
+uniform sampler2D seabed : filter_linear_mipmap, repeat_disable;
+#ifdef FISH_SHADOWS
+uniform sampler2D schools : filter_linear_mipmap, repeat_enable;
+#endif
+#endif
 varying vec3 p;
 void vertex(){p=(MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;}
 void fragment(){
@@ -130,12 +159,46 @@ void fragment(){
 	float ripple=smoothstep(1.76,2.42,wave)*fade;
 	float light=0.06*(sin(q.y*.41+sin(q.x*.17)+t)+sin(q.x*.27-t))+ripple*.55;
 	vec3 base=mix(vec3(.023,.24,.38),vec3(.03,.58,.62),fade*.85+light);
-	ALBEDO=base+vec3(.45,.31,.2)*ripple;
+	#ifdef SHALLOWS
+	// Match bake_shallows.gd. A band of deep water separates the two
+	// scales. The outer texels are empty for clamp-to-edge sampling.
+	vec2 wobble=vec2(wave*.047,light*.43);
+	vec2 uv=q.y<368. ? (q+vec2(184.,-48.)+wobble)*3.
+		: (q+vec2(640.,-368.)+wobble)*.75+vec2(0.,960.);
+	vec4 bed=texture(seabed,uv/vec2(1024.,1536.));
+	float overhead=abs(CAMERA_POSITION_WORLD.y-p.y)/max(distance(p,CAMERA_POSITION_WORLD),.01);
+	float clarity=fade*smoothstep(.06,.51,overhead);
+	#ifdef CLEAR_PATCH
+	// One moving square shares the outer shader right up to its edges.
+	// Fade back to the bake before a shallow viewing ray misses the sand.
+	vec2 local=vec2(dot(q-origin,axis),dot(q-origin,vec2(-axis.y,axis.x)));
+	float coast=smoothstep(-53.,-39.,local.x)*(1.-smoothstep(14.,26.,local.x));
+	coast*=smoothstep(-8.,6.,local.y)*(1.-smoothstep(47.,60.,local.y));
+	if(opening>1.5) coast=1.;
+	float live=min(opening,1.)*coast*(1.-smoothstep(10.,20.,distance(q,center)))*smoothstep(.27,.61,overhead);
+	ALPHA=1.-live*(.73-.22*ripple);
+	clarity*=1.-live;
+	#endif
+	base+=clarity*(bed.rgb*(1.+light*.35)-base*bed.a);
+	#ifdef FISH_SHADOWS
+	// World-space schools below the glints. Match the lanes in bake_fish.gd.
+	vec2 swim=mat2(vec2(.8,-.6),vec2(.6,.8))*(q+wobble*.65);
+	swim.y+=.82*sin(swim.x*.34+TIME*.67)+.042*sin(swim.x*4.1-TIME*6.);
+	float lane=mod(floor(swim.y/8.),4.);
+	float speed=(1.-2.*mod(lane,2.))*(.8+lane*.08);
+	swim.x-=TIME*speed;
+	float shadow=texture(schools,swim/32.).r;
+	base=mix(base,vec3(.005,.058,.095),.72*shadow*clarity*smoothstep(.15,.64,bed.a));
+	#endif
+	#endif
+	ALBEDO=base*sea_tint+vec3(.45,.31,.2)*ripple;
 	#ifdef CURRENT_RENDERER
 	if(OUTPUT_IS_SRGB) ALBEDO=pow(ALBEDO, vec3(.4545));
 	#endif
 }"""
-	ocean.material_override = mat
+	if shallows: mat.set_shader_parameter("seabed",load("res://voyage_shallows.res"))
+	if fish: mat.set_shader_parameter("schools",load("res://voyage_fish.res"))
+	return mat
 
 func _palm(parent: Node3D,p: Vector3) -> void:
 	cone(parent,p,.27,.15,5,PIER)
@@ -192,7 +255,7 @@ func _beach() -> void:
 		box(offshore,at(p,4.2),Vector3(9,.8,7),ROOF)
 	pier_art = Node3D.new()
 	island.add_child(pier_art)
-	prop(pier_art,"deep-sea-charters",Vector3(-37,-.72,140),1,PI)
+	charter_deck = prop(pier_art,"deep-sea-charters",Vector3(-37,-.72,140),1,PI)
 	_moor_inshore()
 	ferry = prop(self,"willowbrook-shuttle",Vector3(-.35,.077,65.58))
 	boat = prop(self,"island-offshore-charter",Vector3(-48,-.646,151),1.9,PI)

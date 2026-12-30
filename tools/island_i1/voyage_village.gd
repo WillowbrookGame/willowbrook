@@ -9,7 +9,7 @@ const WINDOW := Color("ffce6b")
 const SHADE := Color("b0d4f0")
 const COLORS := [Color("d5494c"),Color("237993"),Color("eb9251"),Color("328276"),Color("7660a6")]
 const ROOFS := [Color("683655"),Color("254065"),Color("9b423b")]
-const PIER := Vector3(-35,-4.04,-135)
+const PIER := Vector3(-39.4,-4.04,-145)
 # The marina road stays west of the runway, curves around its southern
 # threshold and reaches the apron on the rally side.
 const ROAD := [Vector2(-35,-135),Vector2(-35,-124),Vector2(-40,-114),Vector2(-40,-103),
@@ -130,7 +130,7 @@ func terrain() -> void:
 			block((a+b)*.5,Vector3(.35,12,a.distance_to(b)),Basis.looking_at(b-a))
 		else:
 			rail(a,b)
-	block(PIER+Vector3(0,-.3,-1),Vector3(22,.6,4))
+	block(Vector3(-35,-4.34,-136),Vector3(22,.6,4))
 	block(Vector3(-35,-4.34,-128),Vector3(4,.6,13))
 	floor_strip(-36,40,-125,-96)
 	floor_strip(-36,40,-96,-80)
@@ -143,7 +143,22 @@ func terrain() -> void:
 		block(Vector3(-35+side*6.5,-3.,-134),Vector3(9,3,.18))
 		block(Vector3(side*56,2,layout.liftZ),Vector3(2,5,2))
 		block(Vector3(layout.rail[0],3,layout.rail[2]+22*side),Vector3(3.1,8,3.1))
-	block(Vector3(-35,-3.,-138),Vector3(22,3,.2))
+	# Leave the mouth of the side pontoon open on the crosswalk.
+	var f: Array = layout.finger
+	var left: float = f[0]-f[2]*.5
+	var right: float = f[0]+f[2]*.5
+	var end: float = f[1]-f[3]*.5
+	block(Vector3(f[0],-4.34,f[1]),Vector3(f[2],.6,f[3]))
+	block(Vector3((-46+left)*.5,-3.,-138),Vector3(left+46,3,.2))
+	block(Vector3((right-24)*.5,-3.,-138),Vector3(-24-right,3,.2))
+	for x in [left,right]: block(Vector3(x,-3.,f[1]),Vector3(.16,3,f[3]))
+	block(Vector3(f[0],-3.,end),Vector3(f[2],3,.18))
+	for i in int(f[3]*2):
+		m.box(Vector3(f[0],-4.33,end+.25+.5*i),Vector3(f[2],.58,.48),Color("b57950") if i%3 else Color("ce945e"))
+	for x in [left+.18,right-.18]:
+		for z in [end+.3,-138.4]:
+			m.box(Vector3(x,-4.1,z),Vector3(.31,1.95,.31),WOOD)
+			m.box(Vector3(x,-3.1,z),Vector3(.35,.12,.35),SNOW)
 
 func round_guard(pos: Vector3,r: float) -> void:
 	var c := CollisionShape3D.new()
@@ -172,6 +187,7 @@ func slopes() -> void:
 		block((a+b)*.5,Vector3(w*2,5,a.distance_to(b)+2.),Basis.looking_at(b-a))
 
 func main_lane() -> void:
+	path.append_array(PackedVector3Array([PIER,Vector3(PIER.x,-4.04,-140),Vector3(PIER.x,-4.04,-136)]))
 	road(ROAD,2.15,true)
 
 func side_lanes() -> void:

@@ -10,6 +10,7 @@ var ground: Node3D
 var beacon: Node3D
 var snow_gate: Node3D
 var home_gate: Node3D
+var staging := false
 var report_at := -100
 var strip := ""
 var hints := true
@@ -54,6 +55,7 @@ func _ready() -> void:
 	_slab(ground,10,88)
 	home_gate = _pilot(ground,Vector3(4,.04,30))
 	snow_gate = _pilot(snow,Vector3(8,0,7))
+	if not staging: add_pilot_signs()
 	beacon = Node3D.new()
 	snow.add_child(beacon)
 	for side in [-1,1]:
@@ -87,6 +89,13 @@ func _pilot(parent: Node3D,p: Vector3) -> Node3D:
 	model.rotation.y = PI
 	Avatars.animator(model).play("idle")
 	cone(gate,Vector3.ZERO,1.25,1.25,.04,GOLD,16)
+	return gate
+
+func add_pilot_signs() -> void:
+	_pilot_sign(home_gate)
+	_pilot_sign(snow_gate)
+
+func _pilot_sign(gate: Node3D) -> void:
 	var sign_ := Label3D.new()
 	sign_.text = "Sky Pilot"
 	sign_.font_size = 44
@@ -97,7 +106,6 @@ func _pilot(parent: Node3D,p: Vector3) -> Node3D:
 	sign_.visibility_range_begin = 5
 	sign_.visibility_range_end = 26
 	gate.add_child(sign_)
-	return gate
 
 func _slab(parent: Node3D,w: float,l: float) -> void:
 	var body := StaticBody3D.new()

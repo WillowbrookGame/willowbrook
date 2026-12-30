@@ -3,9 +3,15 @@
   "islands": [
     {
       "id":"lantern", "name":"Lantern Key", "shape":"lighthouse",
-      "center":[94,453], "radius":25, "dock":[94,409], "spawn":[0,6],
+      "center":[94,453], "radius":25, "dock":[94,409], "berth":[-5.3,8.5], "spawn":[-1,7.5],
       "transport":["boat"], "fallback":"home",
       "colors":["ebb978","d8493c","275e59"]
+    },
+    {
+      "id":"reef", "name":"Reef Platform", "shape":"platform",
+      "center":[-28.89608,266.44363], "radius":8, "dock":[-28.89608,245.44363],
+      "deck":{"locker":[4.8,22.3],"benches":[[-4.25,19.6],[-4.25,22.4]],"ladder":[0,28],"pool":[0,32,3.3,2.3]},
+      "berth":[-5.3,8.5], "spawn":[-1,7.5], "transport":["boat"], "fallback":"home"
     }
   ]
 }

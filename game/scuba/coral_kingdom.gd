@@ -33,7 +33,7 @@ var _message := ""
 var _show_hollow := false
 var _show_school := false
 
-func setup(scene: Node3D, account: Node) -> void:
+func begin(scene: Node3D) -> void:
 	name = "CoralKingdom"
 	reef = scene
 	reef.add_child(self)
@@ -41,7 +41,6 @@ func setup(scene: Node3D, account: Node) -> void:
 	add_child(school)
 	school.setup(reef)
 	add_child(hollow)
-	hollow.setup()
 	reef.hud.add_child(meter)
 	reef.hud.add_child(award)
 	award.hide()
@@ -50,11 +49,17 @@ func setup(scene: Node3D, account: Node) -> void:
 	button.pressed.connect(interact)
 	button.hide()
 	reef.hud.add_child(button)
+
+# Bind once, after every crab and shell exists. Until then the inactive
+# viewport owns all of the pieces and can discard them without a reply.
+func add_hermit(account: Node) -> bool:
+	if not hollow.add_next(): return false
 	_account = account
 	if _account!=null:
 		_account.coral_reply.connect(_reply)
 		_restore(_account.coral_rescues)
 	else: _restore(reef._profile.snapshot().get("coral_rescues",0) if reef._profile!=null else 0)
+	return true
 
 func _restore(saved: int) -> void:
 	flags = saved

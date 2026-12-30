@@ -51,9 +51,39 @@ static func shell(parent: Node3D, kind: int) -> MeshInstance3D:
 			form.oval(Vector3(0,-.46,.14),Vector3(.42,.15,.2),GOLD)
 	return form.build(parent,"Shell",.22)
 
-func build(kind: int) -> void:
+func build(kind: int, model: Node3D) -> void:
 	seed_time = 1.7*kind
 	add_child(face)
+	if model:
+		# Same body geometry, independent gaze and waving claws.
+		for claw in model.claws:
+			var copy := claw.duplicate() as Node3D
+			face.add_child(copy)
+			claws.append(copy)
+		face.add_child(model.face.get_node("Hermit").duplicate())
+		eyes = model.eyes.duplicate() as MeshInstance3D
+		face.add_child(eyes)
+	else:
+		_build_body()
+	home = shell(face,kind)
+	home.position = Vector3(0,.59,-.39)
+	home.scale = Vector3.ONE*1.13
+	add_child(preview)
+	var bubbles := Shape.new()
+	bubbles.oval(Vector3(.51,.81,0),Vector3.ONE*.052,Color.WHITE,8)
+	bubbles.oval(Vector3(.62,.99,0),Vector3.ONE*.086,Color.WHITE,8)
+	bubbles.oval(Vector3(.56,1.21,0),Vector3.ONE*.108,Color.WHITE,8)
+	var arc := PackedVector3Array()
+	for i in 33: arc.append(Vector3(.61*cos(TAU*i/32),1.94+.61*sin(TAU*i/32),0))
+	bubbles.tube(arc,.03,Color("#aeffff"))
+	bubbles.build(preview,"Wish",.69)
+	var want := home.duplicate() as MeshInstance3D
+	preview.add_child(want)
+	want.position = Vector3(0,1.94,0)
+	want.scale = Vector3.ONE*.59
+	set_home(false)
+
+func _build_body() -> void:
 	var body := Shape.new()
 	body.oval(Vector3.ZERO,Vector3(.55,.32,.46),ORANGE,14)
 	body.oval(Vector3(0,-.052,.24),Vector3(.43,.239,.285),PEACH,12)
@@ -82,22 +112,6 @@ func build(kind: int) -> void:
 	body.tube([Vector3(-.13,.045,.517),Vector3(0,-.017,.531),Vector3(.13,.045,.517)],.026,BLACK)
 	body.build(face,"Hermit",.19)
 	eyes = gaze.build(face,"Eyes")
-	home = shell(face,kind)
-	home.position = Vector3(0,.59,-.39)
-	home.scale = Vector3.ONE*1.13
-	add_child(preview)
-	var bubbles := Shape.new()
-	bubbles.oval(Vector3(.51,.81,0),Vector3.ONE*.052,Color.WHITE,8)
-	bubbles.oval(Vector3(.62,.99,0),Vector3.ONE*.086,Color.WHITE,8)
-	bubbles.oval(Vector3(.56,1.21,0),Vector3.ONE*.108,Color.WHITE,8)
-	var arc := PackedVector3Array()
-	for i in 33: arc.append(Vector3(.61*cos(TAU*i/32),1.94+.61*sin(TAU*i/32),0))
-	bubbles.tube(arc,.03,Color("#aeffff"))
-	bubbles.build(preview,"Wish",.69)
-	var want := shell(preview,kind)
-	want.position = Vector3(0,1.94,0)
-	want.scale = Vector3.ONE*.59
-	set_home(false)
 
 func set_home(done: bool) -> void:
 	home.visible = done

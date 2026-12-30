@@ -31,5 +31,5 @@ func follow(at: Vector3) -> void:
 		for center: Vector3 in [COURSE.HOME,COURSE.PAD_A,COURSE.PAD_B,COURSE.DISTANT]:
 			if COURSE.flat(at-center).length_squared() < 10.24:
 				height = .109
-	global_position = Vector3(at.x,height,at.z)
+	position = Vector3(at.x,height,at.z)
 	show()

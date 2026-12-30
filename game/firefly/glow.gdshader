@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never, fog_disabled;
 uniform float festival = 0.0;
+uniform float firefly_light = 1.0;
 uniform vec3 wheel = vec3(4., 6.47, -1.2);
 uniform vec3 across = vec3(1.,0.,0.);
 varying vec4 tint;
@@ -47,5 +48,5 @@ void fragment() {
 	float halo = pow(max(0.,1.-d),3.);
 	float core = spark>0. ? 1.-smoothstep(.043,.10,d) : 0.;
 	ALBEDO = tint.rgb*(halo*.63+core)+vec3(.92,.89,.61)*core;
-	ALPHA = tint.a;
+	ALPHA = tint.a * (spark > 0. ? max(firefly_light,festival) : 1.);
 }

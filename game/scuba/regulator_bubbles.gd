@@ -16,6 +16,7 @@ var _birth := PackedVector3Array()
 var _kick := PackedVector3Array()
 var _rng := RandomNumberGenerator.new()
 
+var _surface := INF
 var _trail:=0
 var _pulse:=0.0
 
@@ -49,6 +50,25 @@ func setup(mouth: Node3D,trail:=0) -> void:
 	# Nearby divers should not all exhale on the same frame.
 	_rng.randomize()
 	_phase = -_rng.randf_range(.07, .72)
+
+# Shared beach visitors reuse Town's instanced material. Avoid compiling
+# a dedicated film shader on the first breath, even in knee-deep water.
+func shared_surface(height: float) -> void:
+	_surface = height
+	var glint := StandardMaterial3D.new()
+	glint.albedo_color = [Color("#ace8f7"), Color("#ffad44"), Color("#b4abff")][clampi(_trail,0,2)]
+	glint.roughness = .25
+	material_override = glint
+
+func change_trail(trail: int) -> void:
+	_trail=trail
+	var film:=multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	film.set_shader_parameter("trail",trail)
+	_pulse=0.
+	_phase=0.
+	_puff=0
+	_ttl.fill(0.)
+	multimesh.visible_instance_count=0
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(_mouth) or not is_visible_in_tree(): return
@@ -85,6 +105,9 @@ func _process(delta: float) -> void:
 		var fade := clampf((_ttl[i]-t)/.26,0.0,1.0)
 		var size := _radius[i]*(1.0+.24*t)*fade
 		var p := _position_at(i,t)
+		if is_finite(_surface):
+			if p.y >= _surface: continue
+			size *= .58 * clampf((_surface-p.y)/.15,0.,1.)
 		multimesh.set_instance_transform(count,Transform3D(Basis.from_scale(Vector3.ONE*size),p))
 		count += 1
 	multimesh.visible_instance_count = count

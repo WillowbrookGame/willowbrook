@@ -1,5 +1,5 @@
 extends Node3D
-## Night is a trip choice, never a separate room. The four sites use the
+## Night never creates a separate room. The four sites use the
 ## shared wildlife clock, while each diver lights their own colonies.
 const LOG:=preload("res://game/scuba/night_log.gd")
 const JELLY:=preload("res://game/scuba/moon_jelly.gd")
@@ -21,6 +21,25 @@ var _center:=Vector3.ZERO
 var _retry:=0.0
 var _draw_elapsed:=0.0
 var wide:=0.0
+var _sites:=15
+var _shared:=false
+var _next_check:=0
+
+func _sync_sites() -> void:
+	if not _shared: return
+	var clock: Dictionary=account.world_time()
+	_sites=15 if clock.get("phase")=="Night" else int(account.moon_starts)
+	lights.set_moonlight(reef.art.moonlight)
+	visible=_sites!=0 or reef.art.moonlight>0. or _celebrate>0.
+	if near>=0 and not _available(near):
+		near=-1
+		_orbit=-1
+		arc=0.
+		wide=0.
+
+func _available(i: int) -> bool:
+	return (_sites & (1<<i))!=0
+
 
 func setup(scene: Node3D,session: Node) -> void:
 	name="NightDive"
@@ -29,8 +48,10 @@ func setup(scene: Node3D,session: Node) -> void:
 	reef.add_child(self)
 	if account!=null and account.has_signal("bloom_reply"): account.bloom_reply.connect(_reply)
 	mask=_read()
+	_shared=account!=null and account.get("world_clock")!=null
 	add_child(lights)
-	lights.setup(reef)
+	lights.setup(reef,_shared)
+	_sync_sites()
 	var stream: RefCounted=reef.art.stream
 	groups.resize(4)
 	for i in 4:
@@ -55,6 +76,7 @@ func _spawn(_asset: Resource,i: int) -> Node3D:
 	colony.position=LOG.site(i)
 	groups[i]=colony
 	add_child(colony)
+	colony.visible=_available(i)
 	var bell:=JELLY.new().build(i)
 	for k in 13: _model(colony,bell)
 	return colony
@@ -76,7 +98,7 @@ func _measure(p: Vector3) -> void:
 	near=-1
 	var rules: Dictionary=LOG.RULES.data
 	for i in 4:
-		if mask&(1<<i): continue
+		if mask&(1<<i) or not _available(i): continue
 		var delta:=p-LOG.site(i)
 		if delta.length()>12.5: continue
 		near=i
@@ -122,7 +144,7 @@ func nearest(p: Vector3) -> int:
 	var id:=-1
 	var best:=INF
 	for i in 4:
-		if mask&(1<<i): continue
+		if mask&(1<<i) or not _available(i): continue
 		var d:=LOG.site(i).distance_squared_to(p)
 		if d<best:
 			id=i
@@ -131,6 +153,7 @@ func nearest(p: Vector3) -> int:
 
 func status() -> String:
 	if pending>=0: return "Saving bloom…"
+	if _sites==0: return ""
 	if near>=0 and _swimming():
 		var dy: float=LOG.site(near).y-reef.diver.position.y
 		if absf(dy)>LOG.RULES.data.height: return "Rise to the jelly" if dy>0 else "Dive to the jelly"
@@ -145,6 +168,8 @@ func status() -> String:
 func _colony(i: int,t: float,p: Vector3) -> void:
 	var group:=groups[i]
 	if group==null: return
+	group.visible=_available(i) or (_celebrate>0. and group.position==_center)
+	if not group.visible: return
 	var lit: bool=(mask&(1<<i))!=0
 	var shade: Color=LOG.COLORS[i]
 	var pulse:=.5+.5*cos(t*1.14+i)
@@ -175,6 +200,10 @@ func _colony(i: int,t: float,p: Vector3) -> void:
 			lights.dot(point,1.22 if filled else .79,Color("#ffed89") if filled else Color(shade,.74))
 
 func update(dt: float,blocked: bool) -> void:
+	if _shared and Time.get_ticks_msec()>=_next_check:
+		_next_check=Time.get_ticks_msec()+100
+		_sync_sites()
+	if not visible and pending<0: return
 	_retry=maxf(0,_retry-dt)
 	if pending>=0:
 		_wait-=dt
@@ -205,7 +234,7 @@ func update(dt: float,blocked: bool) -> void:
 			lights.dot(pos,1.35,Color(LOG.COLORS[j%4],minf(.63,_celebrate)*smoothstep(.5,3.6,r)))
 	else: reef.art.polyps.set_shader_parameter("radius",-20)
 	if friend!=null:
-		friend.visible=mask==15 and p.y< -1 and reef.deep.air<0 and not reef.boarding.visible
+		friend.visible=reef.art.night and mask==15 and p.y< -1 and reef.deep.air<0 and not reef.boarding.visible
 		if friend.visible:
 			var target:=p+Vector3(1.57,.71+.25*sin(t*2),.58).rotated(Vector3.UP,reef._yaw)
 			target.y=clampf(target.y,reef.art.floor_at(target)+.75,-.5)

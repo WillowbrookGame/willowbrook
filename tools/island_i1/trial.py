@@ -228,7 +228,10 @@ if __name__=="__main__":
         start = trace[np.linalg.norm(trace[:,:2]-target,axis=1)<threshold][0,2]
         seconds[key+"_lead_at_18_s"] = (trace[-1,2]-start)/18
     assert results["outbound"]["original_peak_gap_m"]<0 and results["outbound"]["over_reef_m"]>0
-    save("routes",{"paths":traces,"fixed":fixed,"marina":dock,"omit":omit,"zones":reef_rects,
-                   "reverse_distance":float(np.linalg.norm(np.diff(reverse,axis=0),axis=1).sum())})
+    route_data = {"fixed":fixed,"marina":dock,"omit":omit,"zones":reef_rects,
+                  "reverse_distance":float(np.linalg.norm(np.diff(reverse,axis=0),axis=1).sum())}
+    save("routes", {"paths":traces, **route_data})
+    # The connected game needs the same geometry but never plays back the survey.
+    Path("connected_routes.json").write_text(json.dumps(route_data, separators=(",", ":"), allow_nan=False))
     save("results",{"routes":results,"hull_radius_m":radius,"reef":audit_reef(),"ideal_time_bounds":seconds})
     assert all(row["minimum_m"]>0 for row in results.values())

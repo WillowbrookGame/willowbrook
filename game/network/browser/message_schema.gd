@@ -144,6 +144,15 @@ static func _whole(v: Variant, low: float, high: float) -> bool:
 	return _num(v,low,high) and floorf(float(v)) == float(v)
 
 
+static func _clock(v: Variant) -> bool:
+	if not v is Dictionary or v.get("phase") not in ["Sunrise", "Day", "Sunset", "Night"]:
+		return false
+	for field in ["serverMs", "startMs", "endMs", "nextEndMs"]:
+		if not _whole(v.get(field), 0, 9007199254740991.0): return false
+	if v.has("nightMs") and not _whole(v.nightMs,0,9007199254740991.0): return false
+	return v.startMs <= v.serverMs and v.serverMs < v.endMs and v.endMs < v.nextEndMs
+
+
 static func _text(v: Variant, maximum: int) -> bool:
 	return v is String and v.length() <= maximum
 
@@ -183,10 +192,18 @@ static func _reef_wins(counts: Variant) -> bool:
 
 
 static func _reef_y(v: Dictionary) -> float:
+	if v.get("openOcean",false)==true: return -61
 	if not _num(v.get("x"),-240,240) or not _num(v.get("z"),-240,240): return -30
 	return preload("res://game/scuba/deep_log.gd").minimum(Vector3(v.x,0,v.z))
 
-static func _pose(v: Variant) -> bool:
+static func _shore_pose(v: Variant) -> bool:
+	if not _pose(v,true): return false
+	if v.zone=="beach": return not v.has("surfaceSwim")
+	if v.zone!="reef" or v.get("openOcean")!=true: return false
+	if v.has("surfaceSwim"): return v.surfaceSwim==true and not v.has("diveLook") and v.y==0
+	return v.has("diveLook")
+
+static func _pose(v: Variant, shore := false) -> bool:
 	if v is Dictionary and v.has("woodsPaddle") and (v.get("zone")!="woods" or not v.woodsPaddle is bool): return false
 	if not v is Dictionary or v.get("zone") not in ZONES:
 		return false
@@ -198,6 +215,7 @@ static func _pose(v: Variant) -> bool:
 	if v.has("dive"):
 		if v.zone!="town" or v.get("grounded")!=false or v.dive not in ["fall","chute"] or v.has("vehicleSeat") or v.has("jetpack") or v.has("glide") or v.has("skate") or v.get("rest","")!="": return false
 		if not (_num(v.get("x"),-40,40) and _num(v.get("z"),0,48) and _num(v.get("y"),0,901 if v.dive=="fall" else 120)): return false
+	if v.has("wornSuit") and (v.zone=="reef" or not DIVE_LOG.allowed(v.wornSuit)): return false
 	if v.has("diveLook") and (v.zone!="reef" or not DIVE_LOG.allowed(v.diveLook)): return false
 	if v.has("seaScooter") and (v.zone!="reef" or v.seaScooter not in ["ride","boost","echo","manta"]): return false
 	if v.has("jetpack"):
@@ -207,7 +225,9 @@ static func _pose(v: Variant) -> bool:
 			return false
 	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
-	var max_xz := SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else (256.0 if v.zone=="neighborhood" else 240.0))
+	var max_xz := 1200. if v.zone=="reef" and v.get("openOcean",false)==true else SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else (256.0 if v.zone=="neighborhood" else 240.0))
+	# Shore visitors are projected into beach space from the entire ocean chart.
+	if shore and v.zone=="beach": max_xz=1200.
 	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),WEST_STREET_LIMIT if v.zone=="neighborhood" else -max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
@@ -579,6 +599,8 @@ static func _progress(v: Variant) -> bool:
 			if not _whole(v.get("liftStars"),6,13) or not _whole(v.get("prize"),0,3): return false
 	if v is Dictionary and (v.has("subLog") or v.get("action")=="subVisit"):
 		if not _whole(v.get("subLog"),0,15): return false
+	if v is Dictionary and (v.has("moonStarts") or v.get("action")=="moonStart"):
+		if not _whole(v.get("moonStarts"),0,15): return false
 	if v is Dictionary and (v.has("nightLog") or v.get("action")=="moonBloom"):
 		if not _whole(v.get("nightLog"),0,15): return false
 	if v is Dictionary and (v.has("deepLog") or v.get("action")=="deepVisit"):
@@ -743,6 +765,16 @@ static func _rally(m: Dictionary) -> bool:
 			return true
 	return false
 
+static func _overhead_hull(hull: Variant) -> bool:
+	if hull is Dictionary and hull.has("seats"):
+		if not hull.seats is Array or hull.seats.size()>2: return false
+		var used := {}
+		for seat in hull.seats:
+			if not seat is Dictionary or not _whole(seat.get("seat"),1,2) or used.has(seat.seat): return false
+			if not _text(seat.get("character"),16) or (seat.has("suit") and not DIVE_LOG.allowed(seat.suit)): return false
+			used[seat.seat]=true
+	return hull is Dictionary and _whole(hull.get("id"),1,2147483647) and _num(hull.get("x"),-5000,5000) and _num(hull.get("z"),-5000,5000) and _num(hull.get("yaw"),-10,10)
+
 static func valid(message: Variant) -> bool:
 	if not message is Dictionary or not message.get("type") is String:
 		return false
@@ -766,13 +798,32 @@ static func valid(message: Variant) -> bool:
 		"balloonStars":
 			return m.get("ok") is bool and _whole(m.get("earned"),0,50) and _whole(m.get("stars"),0,9007199254740991.0)
 		"rapids": return _rapids(m)
+		"worldClock":
+			return _whole(m.get("seq"),1,2147483647) and _clock(m.get("worldClock"))
 		"islandTravel":
+			if m.get("status")=="overhead":
+				if not _whole(m.get("tick"),0,9007199254740991.0) or not m.has("hull"): return false
+				var hull: Variant=m.hull
+				if hull==null: return not m.has("second")
+				if not _overhead_hull(hull): return false
+				return not m.has("second") or (_overhead_hull(m.second) and m.second.id!=hull.id)
+			if m.get("status")=="wet" and m.get("entry")!=null:
+				var entry: Variant=m.entry
+				return entry is Dictionary and _num(entry.get("x"),-5000,5000) and _num(entry.get("z"),-5000,5000) and _num(entry.get("yaw"),-10,10) and _num(entry.get("speed"),-20,20)
+			if m.get("status") in ["wet","dry","blocked","tooFar"]: return true
+			if m.get("status")=="introduction": return m.get("ok") is bool
 			if m.get("status")=="denied": return true
 			if m.get("status")=="exit": return m.get("terminal") in ["airfield","beach"]
 			var s: Variant = m.get("state")
 			if m.get("status")!="active" or not s is Dictionary or not s.get("air") is Dictionary: return false
 			if not _whole(s.get("tick"),0,9007199254740991.0) or not _text(s.get("port"),32): return false
 			if not s.get("ships") is Array or not s.get("riders") is Array or s.ships.size()>64 or s.riders.size()>64: return false
+			if s.has("swimmer"):
+				var diver: Variant=s.swimmer
+				if not diver is Dictionary or not _whole(diver.get("id"),1,2147483647) or not diver.get("moving") is bool: return false
+				if diver.has("character") or diver.has("diveLook"):
+					if not _text(diver.get("character"),16) or not DIVE_LOG.allowed(diver.get("diveLook")): return false
+				if not _num(diver.get("x"),-5000,5000) or not _num(diver.get("z"),-5000,5000) or not _num(diver.get("yaw"),-11,11) or not _num(diver.get("depth"),0,8): return false
 			for vehicle in [s.get("boat"),s.air.get("plane")]+s.ships:
 				if not vehicle is Dictionary: return false
 				for key in ["x","z","speed","yaw"]:
@@ -780,9 +831,21 @@ static func valid(message: Variant) -> bool:
 			for row in s.riders:
 				if not row is Dictionary or not _whole(row.get("id"),1,2147483647) or not row.get("foot") is Dictionary: return false
 				if not _text(row.get("character"),16) or not _text(row.get("pet"),40): return false
+				if row.has("suit") and not DIVE_LOG.allowed(row.suit): return false
+				if row.has("rest"):
+					var rest: Variant = row.rest
+					if not rest is Dictionary: return false
+					match rest.get("kind"):
+						"sit":
+							if not _whole(rest.get("seat"),0,1): return false
+						"swim":
+							for key in ["x","z","yaw"]:
+								if not _num(rest.get(key),-5000,5000): return false
+						_: return false
 			return s.get("pets") is Dictionary and s.get("aboard") is bool and s.get("ashore") is bool
 		"rally": return _rally(m)
 		"welcome":
+			if m.has("worldClock") and not _clock(m.worldClock): return false
 			if m.has("campKey") and not _text(m.campKey,32): return false
 			if not _whole(m.get("id"),1,2147483647) or not _text(m.get("alias"),32) or m.alias.is_empty() or (m.has("character") and not _text(m.character,16)):
 				return false
@@ -868,6 +931,7 @@ static func valid(message: Variant) -> bool:
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false
 			if m.has("yards") and (m.get("zone")!="town" or not _yard_public(m.yards)):
 				return false
+			if m.has("shorePlayers") and (m.get("zone") not in ["beach","reef","private","snowbell"] or not _rows(m.shorePlayers,MAX_BROWSER_CONNECTIONS-1,_shore_pose)): return false
 			return (not m.has("vehicles") or (m.get("zone") in ["town","neighborhood"] and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),MAX_BROWSER_CONNECTIONS-1,_pose) and _rows(m.get("presence"),MAX_BROWSER_CONNECTIONS,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
 		"progress":
 			if m.get("action") == "housing" and m.get("operation") == "paint":
@@ -891,7 +955,7 @@ static func valid(message: Variant) -> bool:
 					and _whole(choice.get("price"),0,9007199254740991.0) and _whole(choice.get("revision"),0,9007199254740991.0)))
 			if m.get("action") == "paintball":
 				return m.get("operation") == "onlineReward" and m.get("ok") is bool and m.ok and _progress(m)
-			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","gearPlay","liftBag","subVisit","moonBloom","deepVisit","mantaRescue","turnSeal","turnMirror","canyonVisit","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
+			return m.get("action") in ["wardrobe","tendGarden","jobs","scavenger","pets","housing","fishing","classes","furniture","neighborQuest","vehicles","yard","reefPhotos","coralRescue","gearPlay","liftBag","subVisit","moonStart","moonBloom","deepVisit","mantaRescue","turnSeal","turnMirror","canyonVisit","turtleRescue","airMail","skateQuest","cafe","vetCare","nursery","starlight","salon","libraryShelf","bankCoins","parkMowing","cityHall"] and (m.get("action")!="vehicles" or (m.get("operation") in ["buy","upgrade","unknown"] and (m.get("requestId")==null or _text(m.requestId,64)))) and (m.get("action")!="classes" or (m.get("operation")=="pay" and (m.get("requestId")==null or _text(m.requestId,64)))) and m.get("ok") is bool and (not m.has("text") or _text(m.text,250)) and (not m.has("error") or _text(m.error,250)) and (not m.has("operation") or _text(m.operation,48)) and _progress(m) and _fish_reply(m) and _neighbor_reply(m) and _reef_photo_reply(m) and _cafe_reply(m) and _vet_care_reply(m) and _nursery_reply(m) and _salon_reply(m) and _library_reply(m) and _bank_coins_reply(m) and _park_mowing_reply(m) and _starlight_reply(m)
 		"scavengerLeaderboard":
 			return _rows(m.get("rows"),50,func(r): return _rank(r,"durationMs"))
 		"voice":

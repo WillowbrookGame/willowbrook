@@ -157,6 +157,11 @@ def valley_landscape():
                     continue
                 slope = max(0, 1 - ((x-crest)/span)**2) * max(0, 1-((z-center)/reach)**2)
                 height = max(height, slope*peak)
+            # The west shoulder meets the Town trail at world X 222-242,
+            # Z 67-89. Keep these four corners below the trail on descent.
+            # The glider and jetpack use this same mesh for landings.
+            if x in (-132, -112) and z in (32, 54):
+                height = min(height, 10.0 + (x + 132) * .08)
             if x == 10 and 15 <= z <= 32:
                 height = 0.0
             row.append((x, 2.5+height, z+63))

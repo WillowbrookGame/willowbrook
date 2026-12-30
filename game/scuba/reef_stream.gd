@@ -106,6 +106,25 @@ func _serve(s: Sector,urgent: bool) -> void:
 		_resident[s.id]=s
 		loads+=1
 
+# Same 40 m collision guarantee as initial entry. Separate reads and builds
+# so no single Web frame has to construct the entire launch area.
+func prepare_near(pos: Vector3) -> Error:
+	var p:=Vector2(pos.x,pos.z)
+	var bucket:=Vector2i((p/BLOCK).floor())
+	for s: Sector in _grid.get(bucket,[]):
+		if s.active: continue
+		s.gap=_distance(p,s.area)
+		if s.gap>minf(s.ranges.y,40.): continue
+		if s.failed: return ERR_CANT_OPEN
+		if s.asset==null and not s.path.is_empty():
+			s.asset=ResourceLoader.load(s.path)
+			if not s.asset: return ERR_CANT_OPEN
+			_resident[s.id]=s
+		else:
+			_serve(s,true)
+		return ERR_BUSY
+	return OK
+
 func update(pos: Vector3,initial:=false) -> void:
 	var p:=Vector2(pos.x,pos.z)
 	if _settled_at.distance_squared_to(p)<.25: return

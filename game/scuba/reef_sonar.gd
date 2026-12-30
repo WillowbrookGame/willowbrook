@@ -39,7 +39,7 @@ func _draw() -> void:
 	if reef.sub.aboard: return
 	if not reef.boarding.in_reach():
 		var home := home_target(from)
-		var name := "Boat" if home.is_equal_approx(reef.boarding.ladder.global_position) else "Exit"
+		var name := ("Ladder" if reef.get("platform") else "Boat") if home.is_equal_approx(reef.boarding.ladder.global_position) else "Exit"
 		tags.append(_mark(home,name,Color("#ffbd99"),area,tags,1.5))
 	if reef.sub.inside: return
 	var salvage: Dictionary=reef.storm.target()

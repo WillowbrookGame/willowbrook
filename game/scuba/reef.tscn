@@ -1,12 +1,62 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://game/scuba/reef.gd" id="1"]
 
 [ext_resource type="Script" path="res://game/scuba/reef_art.gd" id="2_art"]
 [ext_resource type="PackedScene" path="res://game/scuba/reef_layout.tscn" id="3_layout"]
+[ext_resource type="Script" path="res://game/fishing_game.gd" id="part_fishing"]
+[ext_resource type="Script" path="res://game/photo_book_ui.gd" id="part_photo_book"]
+[ext_resource type="Script" path="res://game/scuba/diver_presentation.gd" id="part_diver_view"]
+[ext_resource type="Script" path="res://game/scuba/reef_photos.gd" id="part_reef_photos"]
+[ext_resource type="Script" path="res://game/scuba/reef_geysers.gd" id="part_reef_geysers"]
+[ext_resource type="Script" path="res://game/scuba/reef_treasures.gd" id="part_reef_treasures"]
+[ext_resource type="Script" path="res://game/scuba/cargo_guide.gd" id="part_cargo_guide"]
+[ext_resource type="Script" path="res://game/avatars/catalog.gd" id="part_avatars"]
+[ext_resource type="Script" path="res://game/scuba/diver.gd" id="part_diver"]
+[ext_resource type="Script" path="res://game/scuba/dive_wash.gd" id="part_wash"]
+[ext_resource type="Script" path="res://game/scuba/reef_cargo.gd" id="activity_cargo"]
+[ext_resource type="Script" path="res://game/scuba/return_boat.gd" id="activity_boarding"]
+[ext_resource type="Script" path="res://game/scuba/turtle_rescue.gd" id="activity_rescue"]
+[ext_resource type="Script" path="res://game/scuba/reef_wildlife.gd" id="activity_wildlife"]
+[ext_resource type="Script" path="res://game/scuba/coral_kingdom.gd" id="activity_kingdom"]
+[ext_resource type="Script" path="res://game/scuba/night_dive.gd" id="activity_night"]
+[ext_resource type="Script" path="res://game/scuba/stolen_equipment.gd" id="activity_theft"]
+[ext_resource type="Script" path="res://game/scuba/falling_cargo.gd" id="activity_storm"]
+[ext_resource type="Script" path="res://game/scuba/sub_visit.gd" id="activity_sub"]
+[ext_resource type="Script" path="res://game/scuba/the_deep.gd" id="activity_deep"]
+[ext_resource type="Script" path="res://game/scuba/manta_nursery.gd" id="activity_nursery"]
+[ext_resource type="Script" path="res://game/scuba/sunken_city.gd" id="activity_city"]
+[ext_resource type="Script" path="res://game/scuba/crystal_caverns.gd" id="activity_caverns"]
+[ext_resource type="Script" path="res://game/scuba/shark_canyon.gd" id="activity_canyon"]
+[ext_resource type="Script" path="res://game/scuba/current_valley.gd" id="activity_valley"]
 
 [node name="WillowbrookReef" type="Node3D"]
 script = ExtResource("1")
+fishing_script = ExtResource("part_fishing")
+photo_book_script = ExtResource("part_photo_book")
+DIVER_VIEW = ExtResource("part_diver_view")
+reef_photos_script = ExtResource("part_reef_photos")
+reef_geysers_script = ExtResource("part_reef_geysers")
+reef_treasures_script = ExtResource("part_reef_treasures")
+cargo_guide_script = ExtResource("part_cargo_guide")
+avatars_script = ExtResource("part_avatars")
+diver_script = ExtResource("part_diver")
+wash_script = ExtResource("part_wash")
+cargo_script = ExtResource("activity_cargo")
+boarding_script = ExtResource("activity_boarding")
+rescue_script = ExtResource("activity_rescue")
+wildlife_script = ExtResource("activity_wildlife")
+kingdom_script = ExtResource("activity_kingdom")
+night_script = ExtResource("activity_night")
+theft_script = ExtResource("activity_theft")
+storm_script = ExtResource("activity_storm")
+sub_script = ExtResource("activity_sub")
+deep_script = ExtResource("activity_deep")
+nursery_script = ExtResource("activity_nursery")
+city_script = ExtResource("activity_city")
+caverns_script = ExtResource("activity_caverns")
+canyon_script = ExtResource("activity_canyon")
+valley_script = ExtResource("activity_valley")
 
 [node name="ReefArt" type="Node3D" parent="."]
 script = ExtResource("2_art")

@@ -9,6 +9,8 @@ var greeted := false
 var resume_at := 0
 var sent_at := -1000
 var figures := {}
+var _local_visitor_moving := false
+var _local_stride := 0.
 var ships := {}
 var crew_test
 var last_craft := 0
@@ -138,15 +140,25 @@ func _avatar(id: int) -> String:
 		return account._character
 	return "male-a" if id%2 else "female-a"
 
+func _prepared_suit(_row: Dictionary) -> ArrayMesh:
+	return null
+
 func _figure(row: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
 	var model := Avatars.instantiate_player(_avatar(row.id))
+	if row.has("suit"):
+		model = load("res://game/scuba/dive_look.gd").walker_model(model,Avatars,_avatar(row.id))
 	root.add_child(model)
 	model.rotation.y = PI
 	model.scale = Vector3.ONE*2.5
+	if row.has("suit"):
+		var look = load("res://game/scuba/dive_look.gd")
+		look.dress(model,row.suit,_prepared_suit(row))
+		root.set_meta("suit",row.suit)
 	var anim := Avatars.animator(model)
 	anim.play("idle")
+	root.set_meta("animator",anim)
 	var pet := Pets.make(row.pet) if row.pet else Node3D.new()
 	root.add_child(pet)
 	pet.position = Vector3(.72,0,-.4)
@@ -154,6 +166,51 @@ func _figure(row: Dictionary) -> Node3D:
 
 func _visitor_pose(_row: Dictionary) -> Variant:
 	return null
+
+# The local pose already accounts for obstacles and swim bounds. Only
+# spectators need to infer a stride or stroke from the last network tick.
+func _visitor_moving(row: Dictionary) -> bool:
+	if row.id==state.player: return _local_visitor_moving
+	if row.has("rest"):
+		return row.rest.get("moving",false) and state.tick-row.rest.tick<8
+	return row.get("moving",false)
+
+# Keep a short lead in world space so turning in place does not orbit
+# the pet around the player. Reset across seats, swims and teleports.
+func _deck_pet(pet: Node3D, row: Dictionary) -> void:
+	if not pet.has_meta("species"): return
+	if row.boat or row.port!="reef" or row.has("rest"):
+		if pet.has_meta("foot"):
+			pet.remove_meta("foot")
+			pet.remove_meta("origin")
+			pet.remove_meta("goal")
+			pet.remove_meta("face")
+			pet.rotation.y=0.
+			Pets.animate(pet,0.)
+		return
+	var dt:=clampf(get_process_delta_time(),.001,.1)
+	var origin:=pet.get_parent_node_3d().global_position
+	var travel:=origin-Vector3(pet.get_meta("origin",origin))
+	pet.set_meta("origin",origin)
+	var goal:=pet.global_position
+	if travel.length_squared()<.000001 and pet.has_meta("goal"):
+		goal=pet.get_meta("goal")
+	pet.set_meta("goal",goal)
+	var foot: Vector3=pet.get_meta("foot",goal)
+	var delta:=goal-foot
+	if delta.length_squared()>9.:
+		foot=goal
+		delta=Vector3.ZERO
+	var step:=delta*(1.-exp(-14.*dt))
+	foot+=step
+	pet.global_position=foot
+	pet.set_meta("foot",foot)
+	var pace:=step.length()/dt
+	var yaw: float=pet.get_meta("face",pet.global_rotation.y)
+	if pace>.12: yaw=lerp_angle(yaw,atan2(step.x,step.z),1.-exp(-12.*dt))
+	pet.global_rotation.y=yaw
+	pet.set_meta("face",yaw)
+	Pets.animate(pet,pace)
 
 func _draw_crew() -> void:
 	boat.visible = not in_activity and (state.aboard or not state.busy)
@@ -197,6 +254,9 @@ func _draw_crew() -> void:
 			if not home_safe: continue
 			pose = Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(-42+float(int(row.id)%5)*1.65,.24,152))
 		seen[row.id] = true
+		if figures.has(row.id) and figures[row.id].get_meta("suit","")!=row.get("suit",""):
+			figures[row.id].queue_free()
+			figures.erase(row.id)
 		if not figures.has(row.id):
 			if not can_add and row.id!=state.player and not (state.aboard and row.boat==state.craft):
 				continue
@@ -211,12 +271,34 @@ func _draw_crew() -> void:
 		# Reused crew models face along +Z on foot and when riding.
 		actor.get_child(0).rotation.y = 0. if row.boat or row.port not in ["home","snow"] else PI
 		# Lantern Key reuses the walking rig when boarding either seat.
-		var walking_here: bool = not row.boat and row.port not in ["home","snow"] and row.get("moving",false)
+		var walking_here: bool = not row.boat and row.port not in ["home","snow"] and not row.has("rest") and _visitor_moving(row)
 		var clip := "walk" if walking_here else "idle"
+		var anim: AnimationPlayer = actor.get_meta("animator")
+		if walking_here and row.id==state.player and _local_stride>0.:
+			var model := actor.get_child(0) as Node3D
+			if model.has_node("TrailWalker") and anim.has_animation("sprint"):
+				clip = Avatars.GROUND_MOTION.prepare(model,anim,clip,Vector3.FORWARD*_local_stride,get_process_delta_time())
+		if row.has("rest"):
+			if row.rest.get("ride",false): clip = "idle"
+			elif row.rest.kind=="sit": clip = "sit"
+			elif actor.get_meta("wading",false): clip = "walk" if _visitor_moving(row) else "idle"
+			else:
+				var swim = load("res://game/scuba/animation/swim_animation.gd")
+				if not actor.has_meta("swim"):
+					swim.bind(actor.get_child(0))
+					actor.set_meta("swim",true)
+				clip = swim.STROKE if _visitor_moving(row) else swim.AQUATIC_IDLE
+		actor.get_child(1).visible = not row.has("rest") or row.rest.kind!="swim"
 		if actor.get_meta("clip","idle")!=clip:
-			Avatars.animator(actor.get_child(0)).play(clip,0. if row.boat else .18)
+			var blend := 0. if row.boat else .18
+			if clip not in ["walk","sprint"]: anim.speed_scale=1.
+			if row.id==state.player and clip=="idle" and actor.get_meta("clip","") in ["walk","sprint"]:
+				blend = .07
+			anim.play(clip,blend)
 			actor.set_meta("clip",clip)
-		actor.get_child(1).position.x = -.66 if row.seat==1 else .66
+		var pet:=actor.get_child(1) as Node3D
+		pet.position=Vector3(-.66 if row.seat==1 else .66,0,-.4)
+		_deck_pet(pet,row)
 	first_arrival = false
 	for id in figures.keys():
 		if not seen.has(id):

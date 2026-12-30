@@ -22,29 +22,7 @@ var finds: Dictionary={}
 var backdrop:=ShaderMaterial.new()
 
 static func install_view(stage: SubViewportContainer,tank: Node3D) -> void:
-	stage.stretch=true
-	stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var view := SubViewport.new()
-	view.own_world_3d=true
-	view.transparent_bg=true
-	view.msaa_3d=Viewport.MSAA_2X
-	stage.add_child(view)
-	view.add_child(tank)
-	var cam := Camera3D.new()
-	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
-	cam.keep_aspect=Camera3D.KEEP_WIDTH
-	cam.size=4.31
-	cam.position=Vector3(0,1.4,5)
-	cam.rotation_degrees.x=-2.2
-	cam.environment=Environment.new()
-	cam.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	cam.environment.ambient_light_color=Color("#dcf5ff")
-	cam.environment.ambient_light_energy=.92
-	view.add_child(cam)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-36,-27,0)
-	sun.light_energy=.85
-	view.add_child(sun)
+	preload("res://game/scuba/dive_style.gd").install_view(stage,tank)
 
 func decorate(mask: int) -> void:
 	storm_log=mask

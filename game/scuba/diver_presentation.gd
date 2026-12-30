@@ -33,11 +33,7 @@ static func fit(avatar: Node3D,look: String="00000") -> AnimationPlayer:
 	var mouth:=REGULATOR.instantiate() as Node3D
 	mouth.name="MouthRegulator"
 	# Fit each face plane, including the walker's smaller chin.
-	var id := str(avatar.get_meta("avatar_id",""))
-	var mouth_depth := float({"knight":.216,"male-b":.194,"male-g":.194,
-		"male-c":.175,"male-e":.166}.get(id,.159))
-	if avatar.has_meta("player_look"):
-		mouth_depth = .139
+	var mouth_depth := mask_depth(avatar)
 	LOOK.accessories(avatar,look,mouth_depth)
 	SWIM.attach_wearable(avatar,mouth,"head",Transform3D(Basis.IDENTITY,Vector3(0,.413,mouth_depth)))
 	if is_instance_valid(tank) and is_instance_valid(mouth):
@@ -53,6 +49,11 @@ static func fit(avatar: Node3D,look: String="00000") -> AnimationPlayer:
 	for mesh: Node in avatar.find_children("*","GeometryInstance3D",true,false):
 		(mesh as GeometryInstance3D).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return swim
+
+static func mask_depth(avatar: Node3D) -> float:
+	if avatar.has_meta("player_look"): return .139
+	return float({"knight":.216,"male-b":.194,"male-g":.194,
+		"male-c":.175,"male-e":.166}.get(avatar.get_meta("avatar_id",""),.159))
 
 
 static func ride(avatar: Node3D, swim: AnimationPlayer, moving: bool, state: String) -> void:
@@ -102,6 +103,41 @@ static func ride(avatar: Node3D, swim: AnimationPlayer, moving: bool, state: Str
 	scooter.show()
 	scooter.drive(moving,state=="boost")
 	if swim!=null and swim.current_animation!=SWIM.RIDE: swim.play(SWIM.RIDE,.17)
+
+# Dive rigs have no land clips. Build two short, in-place steps on the
+# existing skeleton on first use, keeping the fins and tank attached.
+static func wade(model: Node3D, player: AnimationPlayer, moving: bool) -> void:
+	if not player: return
+	if not player.has_animation_library("shore"):
+		var skeleton:=model.find_children("*","Skeleton3D",true,false).front() as Skeleton3D
+		var path:=str(player.get_node(player.root_node).get_path_to(skeleton))
+		var library:=AnimationLibrary.new()
+		for clip in ["stand","step"]:
+			var anim:=Animation.new()
+			anim.length=.86
+			anim.loop_mode=Animation.LOOP_LINEAR
+			for joint:String in ["torso","head","leg-left","leg-right","arm-left","arm-right","knee-left","knee-right","ankle-left","ankle-right"]:
+				var bone:=skeleton.find_bone(joint)
+				if bone<0: continue
+				var track:=anim.add_track(Animation.TYPE_ROTATION_3D)
+				anim.track_set_path(track,NodePath(path+":"+joint))
+				var rest:=skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+				var side:=1. if joint.ends_with("left") else -1.
+				for i in 9:
+					var stride:=side*sin(i*PI/4.) if clip=="step" else 0.
+					var bend:=0.
+					var drop:=0.
+					if joint.begins_with("leg"): bend=-.46*stride
+					if joint.begins_with("arm"):
+						drop=-side*1.20
+						bend=.34*stride
+					if joint.begins_with("knee"): bend=.42*maxf(0.,-stride)
+					var pose:=Quaternion(Vector3.RIGHT,bend)*Quaternion(Vector3.BACK,drop)*rest
+					anim.rotation_track_insert_key(track,anim.length*i/8.,pose)
+			library.add_animation(clip,anim)
+		player.add_animation_library("shore",library)
+	var name:=&"shore/step" if moving else &"shore/stand"
+	if player.current_animation!=name: player.play(name,.21)
 
 static func animate(swim: AnimationPlayer, moving: bool) -> void:
 	if swim == null: return

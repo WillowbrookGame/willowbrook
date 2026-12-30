@@ -10,6 +10,8 @@ const THUMB_PATH := "res://game/fish_thumbs/"
 
 class MockAccount extends Node:
 	signal fishing_reply(message: Dictionary)
+	signal star_balance_changed(balance: int)
+	var balance := 0
 	var admitted := true
 	var snapshot_data: Dictionary = {}
 	var last_request_id := ""
@@ -26,7 +28,7 @@ class MockAccount extends Node:
 		return {}
 
 	func saved_stars() -> int:
-		return 0
+		return balance
 
 	func fishing_now() -> float:
 		return server_now
@@ -179,6 +181,9 @@ func _run() -> void:
 		await physics_frame
 		await physics_frame
 		_check(fishing_ui.game.discovered == ["goldfish"], "Beach syncs discovered species from account snapshot")
+		mock.balance = 6
+		mock.star_balance_changed.emit(mock.balance)
+		_check(fishing_ui.stats.text.ends_with("Saved Stars: 6"), "Reef reward refreshes the balance without a fishing tick")
 
 		# Open book, then drop admission -> book closes and clears stale discoveries.
 		fishing_ui.open_photo_book()

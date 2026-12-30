@@ -18,6 +18,7 @@ var _weather_received := 0
 var _weather_kind := ""
 var _woods_complete := false
 var _camp_key := ""
+var _shared_reef := "--shared-reef" in OS.get_cmdline_user_args()
 
 
 func _ready() -> void:
@@ -159,8 +160,12 @@ func _send_pose() -> void:
 		"yaw":wrapf(sample.yaw,-PI,PI),"moving":sample.moving,"grounded":sample.grounded}
 	if public_zone and zone=="reef" and is_instance_valid(_bound) and _bound.has_method("night_dive") and _bound.night_dive():
 		packet.nightDive=true
+	if public_zone and zone=="reef" and is_instance_valid(_bound) and _bound.has_method("swimming_for_credit"):
+		packet.stroke=_bound.swimming_for_credit()
 	if public_zone and zone=="reef" and sample.has("seaScooter"):
 		packet.seaScooter=sample.seaScooter
+	if public_zone and zone=="beach" and _shared_reef and is_instance_valid(_trail):
+		packet.sharedReef = true
 	if public_zone and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("woods_yaw"):
 		if sample.get("river_valley",false): packet.riverValley=true
 		packet.yaw=wrapf(_bound.woods_yaw(),-PI,PI)
@@ -405,7 +410,12 @@ func _on_web_message(m: Dictionary) -> void:
 				var car: Dictionary = car_seats.get(car_id,{})
 				if seat_role not in ["driver","passenger"] or car.get(seat_role)!=row.id:
 					car_id=""
-				visible.append({"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"seaScooter":row.get("seaScooter",""),"diveLook":row.get("diveLook","00000"),"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"jetpack":row.get("jetpack",""),"dive":row.get("dive",""),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+				visible.append({"wornSuit":row.get("wornSuit",""),"woodsPaddle":row.get("woodsPaddle",false),"carRide":car_id,"carSeat":seat_role,"scooterRide":scooter_id,"seaScooter":row.get("seaScooter",""),"diveLook":row.get("diveLook","00000"),"id":int(row.id),"alias":String(row.alias),"zone":zone,"position":pos,"yaw":float(row.yaw),"moving":row.moving==true,"grounded":row.grounded==true,"skate":row.get("skate",{}),"character":AVATAR_CATALOG.sanitize(row.get("character")),"style":row.get("style","-----"),"companionSpecies":row.get("companionSpecies"),"jetpack":row.get("jetpack",""),"dive":row.get("dive",""),"glide":row.get("glide"),"rest":row.get("rest",""),"vehicleSeat":row.get("vehicleSeat") is Dictionary})
+			if _shared_reef and zone=="beach" and is_instance_valid(_trail) and m.has("shorePlayers"):
+				var link = _bound.get("island_link") if is_instance_valid(_bound) else null
+				if link and is_instance_valid(link.shore):
+					link.shore.append_visitors(visible,m.shorePlayers,_trail)
+					link.shore.observe_mission(m)
 			_receive_local(visible,m.get("presence",[]))
 		"campError":
 			if admitted and zone=="woods" and is_instance_valid(_bound) and _bound.has_method("camp_notice"):

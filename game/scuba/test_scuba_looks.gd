@@ -75,10 +75,15 @@ func run() -> void:
 	await snap("menu")
 	shop.open_locker()
 	locker=shop._panel
+	var preview: Node3D=locker._diver
+	var patterned: Mesh=locker._pattern
 	for i in 6:
 		locker._tabs[i].pressed.emit()
 		for tier in [1,2]:
 			locker._options[tier].pressed.emit()
+			check(locker._diver==preview and locker._pattern==patterned,"Reuse diver and suit geometry")
+			check(preview.visible==(i!=5),"Show only the selected subject")
+			if i<5: check(preview.get_meta("dive_look")[i]==str(tier),"Apply preview tier")
 			await frames(32 if i!=2 else 90)
 			check(root.get_visible_rect().encloses(locker._equip.get_global_rect()),"Equip visible")
 			await snap("%d-%d"%[i,tier])
@@ -86,6 +91,13 @@ func run() -> void:
 		else: check(locker._equip.disabled,"Aquarium kept separate")
 	var saved: Dictionary=PROFILE.new(file).snapshot().dive_style
 	check(saved=={"dives":12,"look":"22222"},"All five choices persist after reload")
+	for i in 5:
+		locker._tabs[i].pressed.emit()
+		locker._options[0].pressed.emit()
+		check(locker._subject==preview and preview.get_meta("dive_look")[i]=="0","Preview stock without saving")
+		if i==0 and locker._body: check(locker._body.mesh==locker._stock,"Restore original mesh")
+		if i==4: check(not preview.find_child("DiveMask",true,false).visible,"Remove preview mask")
+	check(PROFILE.new(file).snapshot().dive_style==saved,"Discard stock previews")
 	shop.close_modal()
 	await frames(3)
 	shop._open_dialogue()

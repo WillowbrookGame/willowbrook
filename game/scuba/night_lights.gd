@@ -26,6 +26,9 @@ var _age:=0.0
 var _last:=Vector3.INF
 var _patch: Mesh
 var _lamp:=OmniLight3D.new()
+var _beacon:=OmniLight3D.new()
+var _ambient:=Node3D.new()
+var _weight:=1.0
 var exit_points: Array[Vector3]=[]
 
 func _batch(size: int,drift: bool) -> MultiMesh:
@@ -43,7 +46,8 @@ func _batch(size: int,drift: bool) -> MultiMesh:
 	field.multimesh=mm
 	field.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	field.custom_aabb=AABB(Vector3(-160,-80,-275),Vector3(320,120,380))
-	add_child(field)
+	if drift: _ambient.add_child(field)
+	else: add_child(field)
 	return mm
 
 func _put(mm: MultiMesh,index: int,p: Vector3,d: float,c: Color) -> void:
@@ -62,11 +66,12 @@ func _plant(_asset: Resource,p: Vector3,index: int) -> Node3D:
 	cluster.rotation.y=index*1.67
 	cluster.scale=Vector3.ONE*(.71+.17*(index%5))
 	cluster.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(cluster)
+	_ambient.add_child(cluster)
 	return cluster
 
-func setup(scene: Node3D) -> void:
+func setup(scene: Node3D,shared_clock: bool) -> void:
 	reef=scene
+	add_child(_ambient)
 	flecks=_batch(840,true)
 	glow=_batch(384,false)
 	var rng:=RandomNumberGenerator.new()
@@ -88,13 +93,26 @@ func setup(scene: Node3D) -> void:
 	_lamp.light_energy=1.32
 	_lamp.omni_range=7.5
 	_lamp.shadow_enabled=false
-	add_child(_lamp)
-	var beacon:=OmniLight3D.new()
-	beacon.light_color=GOLD
-	beacon.light_energy=3.65
-	beacon.omni_range=9
-	beacon.position=reef.boarding.ladder.global_position+Vector3.UP*2.6
-	add_child(beacon)
+	# Hiding the diver's light at dawn compiles new Web shader variants.
+	# Let it follow the diver even while night effects sleep at zero energy.
+	if shared_clock:
+		_lamp.position=Vector3.UP*.93
+		reef.diver.add_child(_lamp)
+	else:
+		_ambient.add_child(_lamp)
+	_beacon.light_color=GOLD
+	_beacon.light_energy=3.65
+	_beacon.omni_range=9
+	_beacon.position=reef.boarding.ladder.global_position+Vector3.UP*2.6
+	_ambient.add_child(_beacon)
+
+func set_moonlight(weight: float) -> void:
+	if _weight==weight: return
+	_weight=weight
+	_ambient.visible=weight>0.
+	_lamp.light_energy=1.32*weight
+	_beacon.light_energy=3.65*weight
+	flecks.mesh.material.set_shader_parameter("strength",weight)
 
 func _wake(p: Vector3) -> void:
 	if p.distance_squared_to(_last)>64:
@@ -118,12 +136,14 @@ func _wake(p: Vector3) -> void:
 
 func begin(dt: float,t: float,p: Vector3) -> void:
 	_age+=dt
-	_lamp.position=p+Vector3.UP*.93
+	if _lamp.get_parent()==_ambient:
+		_lamp.position=p+Vector3.UP*.93
 	reef.art.polyps.set_shader_parameter("diver",p)
 	reef.art.polyps.set_shader_parameter("tide",t)
 	glow.mesh.material.set_shader_parameter("clock",t)
 	flecks.mesh.material.set_shader_parameter("clock",t)
 	_count=0
+	if _weight<=0.: return
 	_wake(p)
 	var ladder: Marker3D=reef.boarding.ladder
 	for i in 7:

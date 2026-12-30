@@ -71,6 +71,7 @@ var _last_enter_layout := Vector2.ZERO
 var beach_scenery: Node3D
 const TOWN_WEATHER = preload("res://game/town_weather.gd")
 var _weather_badge: Label
+var outdoor_weather: TOWN_WEATHER
 var _activity_weather_y := 64.0
 var beach_activities: RefCounted
 var fishing_ui: Node3D
@@ -153,8 +154,7 @@ func _ready() -> void:
 	sun.shadow_enabled = not (arena and OS.has_feature("web") and HUD_FIT.touch_available())
 	sun.directional_shadow_max_distance = 30.0
 	if not beach and not indoor:
-		add_child(sky)
-		add_child(sun)
+		_mount_sky(sky, sun)
 	if arena:
 		_build_zone_geometry()
 	elif beach:
@@ -209,6 +209,7 @@ func _ready() -> void:
 		if profile!=null: profile.changed.connect(_refresh_outdoor_pets)
 	if current_zone_id() in ["town","neighborhood"] and OS.has_feature("web") and session != null:
 		var weather := TOWN_WEATHER.new()
+		outdoor_weather = weather
 		add_child(weather)
 		weather.setup(sky.environment,sun,player,_weather_badge,session)
 	var account := _pets_account()
@@ -322,10 +323,21 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return town_flight != null and town_flight.controls(event)
 
 func _world_primary_action() -> bool:
+	if player.shore_step.is_valid(): return true
 	if fishing_ui != null and not _beach_is_sliding():
 		fishing_ui.click(camera)
 		return true
 	return false
+
+
+func _mount_sky(sky: WorldEnvironment, sun: DirectionalLight3D) -> void:
+	add_child(sky)
+	add_child(sun)
+
+
+func _mount_camera(lens: Camera3D) -> void:
+	add_child(lens)
+	lens.make_current()
 
 
 func _build_player() -> void:
@@ -377,27 +389,33 @@ func _build_player() -> void:
 	camera.near = 0.06
 	camera_probe.radius = 0.22
 	camera.size = 20.0
-	add_child(camera)
-	camera.make_current()
+	_mount_camera(camera)
 
 func _apply_player_avatar(character: Variant) -> void:
 	var id := AVATAR_CATALOG.sanitize(character)
 	var account := get_node_or_null("/root/WillowbrookBrowserSession")
 	var style := "-----"
+	var dive_look := ""
 	if OS.has_feature("web") and account != null and account.has_method("wardrobe_command"):
+		if account.get("wearing_dive_gear"): dive_look=account.dive_style.get("look","")
 		style = str(account.wardrobe.get("style","-----"))
 	elif not OS.has_feature("web") and profile != null:
 		style = str(profile.snapshot().get("wardrobe",{}).get("style","-----"))
 	if is_instance_valid(arena_avatar):
-		if arena_avatar.get_meta("avatar_id","") == id and arena_avatar.get_meta("style","-----") == style:
+		if arena_avatar.get_meta("avatar_id","") == id and arena_avatar.get_meta("style","-----") == style and arena_avatar.get_meta("dive_look","")==dive_look:
 			return
 		player.remove_child(arena_avatar)
 		arena_avatar.queue_free()
 	arena_avatar = AVATAR_CATALOG.instantiate_player(id,AVATAR_CATALOG.Activity.LAND,style)
+	if dive_look:
+		var gear=load("res://game/scuba/dive_look.gd")
+		arena_avatar=gear.walker_model(arena_avatar,AVATAR_CATALOG,id)
 	arena_avatar.name = "ArenaAvatar"
 	player.add_child(arena_avatar)
 	arena_avatar.rotation.y = PI
 	arena_avatar.scale = Vector3.ONE * (2.9 if arena or beach else 2.5)
+	if dive_look:
+		load("res://game/scuba/dive_look.gd").dress(arena_avatar,dive_look)
 	arena_animation = AVATAR_CATALOG.animator(arena_avatar)
 	for clip in ["idle", "walk", "fall"]:
 		if arena_animation.has_animation(clip):
@@ -567,6 +585,8 @@ func _physics_process(delta: float) -> void:
 	var look_motion := (_touches.look_motion + controller_look).limit_length()
 	if not _world_input_blocked() and not look_motion.is_zero_approx():
 		_turn_arena_view(look_motion*Vector2(TOUCH_YAW_RATE,TOUCH_PITCH_RATE),delta)
+	# The shore driver owns the lens and animation, after normal Town look.
+	if player.shore_step.is_valid(): return
 	if not guest_variant.is_empty() and not changing and Time.get_ticks_msec() > _guest_scene_deadline:
 		visit_ejected()
 		return

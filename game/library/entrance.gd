@@ -149,6 +149,9 @@ func can_open() -> bool:
 func open() -> void:
 	if not can_open(): return
 	opening = true
+	if room:
+		room.process_mode = Node.PROCESS_MODE_INHERIT
+		room.show()
 	outward = inside
 	_latch_seconds = 0.
 
@@ -206,6 +209,11 @@ func _physics_process(delta: float) -> void:
 	swing = MOTION.advance(swing,opening,not outward and not inside,_latch_seconds,delta)
 	hinge.rotation.y = smoothstep(0.,1.,swing)*PI*.5*(-1. if outward else 1.)
 	gate.disabled = swing>.82
+	if swing==0. and not inside:
+		# The physical room stays nearby for a quick return. The facade
+		# provides the closed view until the next interaction.
+		room.hide()
+		room.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _cross(enter: bool) -> void:

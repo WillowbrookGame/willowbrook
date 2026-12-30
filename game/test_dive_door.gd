@@ -87,8 +87,15 @@ func run() -> void:
 	town._interact()
 	await frames(5)
 	check(door.shop.is_modal_open(),"Open shop choices")
+	# The fallback shop offers the gear preview. Open ocean keeps the
+	# locker on the platform and uses this same self-contained view.
+	door.shop.open_locker()
+	await frames(8)
+	var preview: WeakRef = weakref(door.shop._panel._stage.get_child(0))
+	check(preview.get_ref().get_camera_3d()!=null and root.get_camera_3d()==camera,"Gear preview leaves the outdoor lens current")
 	door.shop.close_modal()
 	await frames(5)
+	check(not preview.get_ref() and root.get_camera_3d()==camera,"Closing gear releases its preview")
 	town.player.global_position=door.shop.to_global(Vector3(2.2,.1,3.2))
 	await frames(8)
 	check(town._interaction_text()=="Open door","Inside door prompt")
@@ -97,6 +104,7 @@ func run() -> void:
 	await walk("down",56)
 	await frames(26)
 	check(not door.inside and net.zone=="beach" and door.swing==0.,"Walk out and close")
+	check(not door.shop.visible and not door.shop.can_process(),"Closed Dive Shop is dormant")
 	check(not town.fishing_ui.actions_suspended and not town.indoor,"Fishing restored")
 	town.player.global_position=link.to_global(link.SPAWN)
 	await frames(12)

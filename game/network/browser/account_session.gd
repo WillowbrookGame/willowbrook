@@ -31,6 +31,7 @@ signal furniture_snapshot_changed
 signal furniture_result(ok: bool, message: String)
 signal flight_gear_result(ok: bool, message: String)
 signal flight_gear_changed
+signal star_balance_changed(balance: int)
 var _flight_gear: Array = []
 const FLIGHT_PROGRESS := preload("res://game/skyhill/license_progress.gd")
 const FLIGHT_COURSES := {"skyhill":3,"jetpack":6}
@@ -79,6 +80,9 @@ var _skate_account_progress: Dictionary = {}
 var _skate_sync_at := 0
 var _pending_skate := {}
 var island_enabled := false
+const WORLD_CLOCK = preload("res://game/network/browser/world_clock.gd")
+var world_clock: WORLD_CLOCK
+var world_light := preload("res://game/network/browser/world_light.gd").new()
 var island_resume := false
 var island_link: Node
 var activities := preload("res://game/network/browser/activity_saves.gd").new()
@@ -89,12 +93,17 @@ var reef_race := {}
 var coral_rescues := 0
 var coral_prizes: Dictionary = {}
 signal dive_style_result(operation: String,ok: bool,message: String)
+signal dive_introduction(ok: bool)
+var open_ocean := false
+var ocean_entry := false
+var wearing_dive_gear := false
 var dive_style: Dictionary={}
 var gear_log:=0
 var storm_log:=0
 var sub_log:=0
 signal sub_reply(ok: bool)
 var night_log := 0
+var moon_starts := 0
 var deep_log := 0
 var nursery_log := 0
 signal bloom_reply(ok: bool)
@@ -435,6 +444,8 @@ func _sign_out() -> void:
 	_web_leave("Signed out. Sign in to play.")
 	
 func _web_leave(message: String) -> void:
+	world_clock = null
+	world_light.update(null,Time.get_ticks_msec(),true)
 	island_enabled = false
 	island_resume = false
 	if is_instance_valid(island_link): island_link.cancel()
@@ -451,11 +462,15 @@ func _web_leave(message: String) -> void:
 	reef_race = {}
 	coral_prizes = {}
 	coral_rescues = 0
+	open_ocean=false
+	ocean_entry=false
+	wearing_dive_gear=false
 	dive_style.clear()
 	gear_log=0
 	storm_log=0
 	sub_log=0
 	night_log = 0
+	moon_starts = 0
 	deep_log = 0
 	nursery_log = 0
 	city_log = 0
@@ -554,7 +569,7 @@ func _forget_local_world() -> void:
 	var trip := tree.root.get_node_or_null(TRAVEL.LAYER)
 	if trip: trip.dismiss()
 	for key in ["balloon_arrival","balloon_return","balloon_dive","balloon_pins","willowbrook_profile",
-			"mail_runner","dash_return",
+			"mail_runner","dash_return","airfield_dash",TRAVEL.ACTIVITY_RETURN,
 			"room_destination","room_plot","town_room_return","paintball_town_return","paintball_online",
 			"neighborhood_block","neighborhood_town_return","neighborhood_resume_at_door"]:
 		if tree.has_meta(key):
@@ -562,6 +577,7 @@ func _forget_local_world() -> void:
 	tree.change_scene_to_file(TOWN_SCENE)
 
 func _schedule_reconnect() -> void:
+	world_clock = null
 	cargo_state = {}
 	_retire_current_web()
 	_auth.clear()
@@ -602,6 +618,15 @@ func _transport_lost(code: int) -> void:
 	else:
 		_web_leave("Local multiplayer unavailable. Try signing in again.")
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED] and world_clock != null:
+		world_clock.refresh()
+
+
+func world_time() -> Dictionary:
+	return world_clock.snapshot() if world_clock != null and admitted else {}
+
+
 func _process(delta: float) -> void:
 	_poll_retired_web()
 	if _web != null:
@@ -620,6 +645,9 @@ func _process(delta: float) -> void:
 						_auth.clear()
 				_poll_browser_messages()
 	var now := Time.get_ticks_msec()
+	if admitted and world_clock != null:
+		world_clock.poll(now, _send_packet)
+		world_light.update(world_clock,now)
 	if _town_entry_deadline > 0 and _town_entry_ready(now, Engine.get_frames_drawn()):
 		_town_entry_deadline = 0
 		_sync_gate()
@@ -672,7 +700,14 @@ func _process(delta: float) -> void:
 		_garden_feedback("The garden didn't respond. Try again.")
 
 func _on_web_message(message: Dictionary) -> void:
+	if message.type == "worldClock":
+		if admitted and world_clock != null:
+			world_clock.receive(message, Time.get_ticks_msec())
+		return
 	if message.type=="islandTravel":
+		if admitted and island_enabled and message.status=="introduction":
+			dive_introduction.emit(message.ok)
+			return
 		if admitted and island_enabled and is_instance_valid(island_link): island_link.receive(message)
 		return
 	if message.type=="rally" and is_instance_valid(island_link) and island_link.active:
@@ -710,11 +745,15 @@ func _on_web_message(message: Dictionary) -> void:
 			reef_race = {}
 			coral_prizes = {}
 			coral_rescues = 0
+			open_ocean=false
+			ocean_entry=false
+			wearing_dive_gear=false
 			dive_style.clear()
 			gear_log=0
 			storm_log=0
 			sub_log=0
 			night_log = 0
+			moon_starts = 0
 			deep_log = 0
 			nursery_log = 0
 			city_log = 0
@@ -734,6 +773,8 @@ func _on_web_message(message: Dictionary) -> void:
 			_flight_gear = []
 			_has_flight_shop = false
 			_flight_purchase_until = 0
+			world_clock = WORLD_CLOCK.new(message.worldClock, Time.get_ticks_msec()) if message.has("worldClock") else null
+			world_light.update(world_clock,Time.get_ticks_msec(),true)
 			island_enabled = message.get("islandTravel")==true and "--island-travel" in OS.get_cmdline_user_args()
 			island_resume = island_enabled and message.get("islandResume")==true
 			_hide_enabled = message.get("hideSeekEnabled") == true
@@ -1125,7 +1166,7 @@ func rally_send(action: String, cmd := 10) -> void:
 
 
 func _send_pose() -> void:
-	if is_instance_valid(island_link) and island_link.active: return
+	if is_instance_valid(island_link) and island_link.active and zone!="reef": return
 	super._send_pose()
 	if home_visits_available() and zone.begins_with("home:") and is_instance_valid(_player) and _player.is_inside_tree():
 		var location := _trail.to_local(_player.global_position) if _trail else _player.global_position
@@ -1522,11 +1563,16 @@ func _update_progress(data: Dictionary) -> void:
 		var raw: Dictionary = data.coralPrizes
 		coral_prizes = {"wins":raw.wins.map(func(n): return int(n)),"bag":int(raw.bag),"spots":raw.spots.map(func(n): return int(n))}
 	if data.has("coralRescues"): coral_rescues = int(data.coralRescues)
-	if data.has("diveStyle"): dive_style={"dives":int(data.diveStyle.dives),"look":data.diveStyle.look}
+	if data.has("diveStyle"):
+		ocean_entry=data.get("oceanEntry",false)
+		open_ocean=ocean_entry and data.get("openOcean",false)
+		wearing_dive_gear=ocean_entry and data.get("wearingDiveGear",false)
+		dive_style={"dives":int(data.diveStyle.dives),"look":data.diveStyle.look}
 	if data.has("gearLog"): gear_log=int(data.gearLog)
 	if data.has("stormLog"): storm_log=int(data.stormLog)
 	if data.has("subLog"): sub_log=int(data.subLog)
 	if data.has("nightLog"): night_log=int(data.nightLog)
+	if data.has("moonStarts"): moon_starts=int(data.moonStarts)
 	if data.has("deepLog"): deep_log=int(data.deepLog)
 	if data.has("nurseryLog"): nursery_log=int(data.nurseryLog)
 	if data.has("cityLog"): city_log=int(data.cityLog)
@@ -1607,9 +1653,12 @@ func _update_progress(data: Dictionary) -> void:
 		_garden_until = float(Time.get_ticks_msec()) + remaining_ms
 
 func _set_star_balance(value: int) -> void:
+	var previous := _stars
 	_stars = maxi(0,value)
 	if is_instance_valid(_star_badge):
 		_star_badge.text = "Stars: %s" % _stars if _save_notice.is_empty() else _save_notice
+	if previous != _stars:
+		star_balance_changed.emit(_stars)
 
 func garden_approach() -> bool:
 	if not admitted or zone != "town" or not is_instance_valid(_player) or not _player.is_inside_tree():
@@ -1791,6 +1840,13 @@ func set_zone_book_open(host: Node3D, open: bool) -> void:
 	if _family_chat != null:
 		_family_chat.setOccluded(open)
 
+
+func _extra_binding_fields() -> Array:
+	return ["_star_badge","_garden_notice","_hunt_view"]
+
+func resume_deck_binding() -> void:
+	super.resume_deck_binding()
+	_position_family_chat.call_deferred()
 
 func suspend_zone() -> void:
 	if zone in ["reef",SKYHILL.ZONE] and _family_chat != null:

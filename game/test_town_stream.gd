@@ -53,6 +53,34 @@ func run() -> void:
 	else:
 		check(shops.visible and not skyline.proxy, "Keep full scenery without the walk-in Library")
 	quay.show()
+	var ocean := preload("res://game/town_skyline.gd").new()
+	var waterfront := layout.scenery.get_node("Waterfront")
+	var roads := layout.scenery.get_node("Roads")
+	var birds := layout.scenery.get_node("TownBirds")
+	birds.hide()
+	var streets := Node3D.new()
+	root.add_child(streets)
+	var inactive := Node3D.new()
+	streets.add_child(inactive)
+	inactive.hide()
+	for turn in 3:
+		streets.visible = turn != 1
+		var residential := streets if turn != 2 else null
+		ocean.show_ocean(layout, residential)
+		ocean.show_ocean(layout, residential)
+		if layout.has_meta("walk_library"):
+			check(ocean.proxy and ocean.proxy.visible and not shops.visible and not roads.visible, "Use the ocean skyline")
+			check(streets.visible == (turn == 2), "Hide only connected residential streets at sea")
+			check(waterfront.visible and quay.visible and layout.scenery.get_node("StarterHomes").visible, "Keep bay, ferry and homes live")
+			check(layout.find_children("*","CollisionObject3D",true,false)==physics, "Preserve physics from the sea")
+		else:
+			check(shops.visible and not ocean.proxy, "Ocean fallback without Library")
+			check(streets.visible == (turn != 1), "Keep residential visibility on fallback")
+		ocean.restore()
+		check(streets.visible == (turn != 1) and not inactive.visible, "Restore residential visibility without revealing inactive streets")
+		check(shops.visible and roads.visible and not birds.visible, "Restore only visible inland groups")
+	streets.free()
+	birds.show()
 	var visited := {}
 	var first_count := -1
 	for lap in 2:

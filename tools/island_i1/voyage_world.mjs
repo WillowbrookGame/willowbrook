@@ -15,10 +15,12 @@ const copy=()=>({
 const basin=JSON.parse(readFileSync(new URL('./voyage_basin.json',import.meta.url)));
 const shore=polygon(basin.rim);
 const [left,right,front,top]=basin.marina;
+const [fx,fz,fw,fl]=basin.finger;
 export function onSnow({x,y,z}) {
   if (x>=left && x<=right && z>=front && z<=top)
     return Math.abs(y+4.04*Math.min(1,(top-z)/16))<.65;
-  if ((Math.abs(x+35)<=2 && z>=-134 && z<=front) ||
+  if ((Math.abs(x-fx)<=fw/2 && Math.abs(z-fz)<=fl/2) ||
+      (Math.abs(x+35)<=2 && z>=-134 && z<=front) ||
       (Math.abs(x+35)<=11 && z>=-138 && z<=-134)) return Math.abs(y+4.04)<.65;
   return Math.abs(y)<.65 && shore({x,z}).gap>=-.01;
 }
@@ -58,7 +60,8 @@ export class Voyage extends Harbor {
   }
   get dockPort() {
     for(const d of this.sea.ports?.values()??[]){
-      if(Math.abs(this.boat.x-d.x)<=9 && this.boat.z>=d.z-19 && this.boat.z<=d.z)return d.id;
+      const edge=d.mooring.z+1;
+      if(Math.abs(this.boat.x-d.x)<=9 && this.boat.z>=d.z-19 && this.boat.z<=edge)return d.id;
     }
     return this.arrival?'snow':'home';
   }
@@ -103,7 +106,7 @@ export class Voyage extends Harbor {
     super.command(p,m);
   }
   unload(port='snow') {
-    const {x,z,yaw}=this.sea.ports?.get(port)??{...this.pier,yaw:this.yaw};
+    const {x,z,yaw}=this.sea.ports?.get(port)?.mooring??{...this.pier,yaw:this.yaw};
     this.boat={x,z,yaw,speed:0};
     this.assist=null;
     this.input=null;
@@ -123,24 +126,32 @@ export class Voyage extends Harbor {
       return;
     }
     const b=this.boat;
-    // A boat alongside the pier must first clear its corners. Keep the
-    // whole manoeuvre on the water, with collision checks on every tick.
-    const local=extra?null:this.local(b);
-    const backing=local && local.z>-144.99 && Math.abs(local.x+35)>.01;
-    const pier=extra??(backing?this.world(local.x,-145):this.pier);
-    const d=Math.hypot(pier.x-b.x,pier.z-b.z);
-    const speed=extra?3:Math.min(6,3+d*.16);
+    // The approach is in pier-local axes, including rotated Snowbell.
+    // Align outside the end of the pier, then ease in parallel. A hull
+    // already touching the pier must back clear before it can rotate.
+    const pos=extra?b:this.local(b);
+    const berth=extra?.mooring??{x:-35,z:-145,yaw:this.yaw};
+    const turn=angle(berth.yaw-b.yaw);
+    const clear=extra?extra.z-1:fz-fl/2-6;
+    const aligned=Math.abs(pos.x-berth.x)<.001 && Math.abs(turn)<.001;
+    let x=berth.x,z=berth.z,yaw=berth.yaw;
+    if(!aligned){
+      z=clear;
+      if(pos.z>clear+.001){x=pos.x;yaw=b.yaw;}
+    }
+    const d=Math.hypot(x-pos.x,z-pos.z);
+    const speed=Math.min(6,3.5+d*.18);
     const t=Math.min(1,dt*speed/Math.max(d,.001));
-    const turn=angle((extra?.yaw??this.yaw)-b.yaw);
-    const next={x:b.x+t*(pier.x-b.x),z:b.z+t*(pier.z-b.z),
-      yaw:b.yaw+approach(0,turn,dt*1.5)};
+    x=pos.x+t*(x-pos.x);
+    z=pos.z+t*(z-pos.z);
+    const next={...(extra?{x,z}:this.world(x,z)),yaw:b.yaw+approach(0,angle(yaw-b.yaw),dt*1.5)};
     if (this.sea.blocked(next)) {
       this.assist=null;
       this.tell(this.captain,'Back into open water to realign.');
       return;
     }
     Object.assign(b,next);
-    if (!backing && t===1 && Math.abs(turn)<.03) this.unload(this.assist);
+    if (aligned && t===1) this.unload(this.assist);
   }
   view(p) {
     return {...super.view(p),ashore:p===this.captain && this.ashore,arrival:this.arrival,dockPort:this.dockPort,

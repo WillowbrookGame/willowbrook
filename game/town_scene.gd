@@ -50,6 +50,28 @@ var library_link
 var air_link
 var ferry_link
 var island_link
+var shared_world
+var skyhill_trail
+
+
+func _mount_sky(sky: WorldEnvironment, sun: DirectionalLight3D) -> void:
+	var stream := get_node_or_null("TownLayout/TownStream")
+	if stream == null or not "--shared-world" in OS.get_cmdline_user_args():
+		super._mount_sky(sky, sun)
+		return
+	shared_world = load("res://game/shared_world.gd").new()
+	shared_world.name = "SharedWorld"
+	add_child(shared_world)
+	shared_world.mount_sky(sky, sun)
+	# The existing stream owns its tick. Doors can still suspend it.
+	stream.focus_source = shared_world.stream_eye
+
+
+func _mount_camera(lens: Camera3D) -> void:
+	if shared_world:
+		shared_world.mount_camera(lens)
+	else:
+		super._mount_camera(lens)
 
 
 func _at_field() -> bool:
@@ -60,12 +82,54 @@ func show_pilot(remote: Dictionary, pos: Vector3, delta: float) -> bool:
 	return _at_field() and air_link.field.show_pilot(remote,pos,delta)
 
 
+# Only fixed walk-up activities can resume a pose. Boats, flights, rooms
+# and missions continue to use their own validated arrivals.
+func activity_departure(path: String) -> Dictionary:
+	if not shared_world or indoor or not player.is_on_floor(): return {}
+	if vehicles and (vehicles.is_driving() or vehicles.vehicle_sitting()): return {}
+	if town_skating and town_skating.riding: return {}
+	var marker: StringName
+	match path:
+		"res://game/balloon_climb/climb.tscn" when _at_balloon(): marker = &"balloon_return"
+		"res://game/mail_dash/dash.tscn" when _near_dash(): marker = &"dash_return"
+		ARENA when _near_door(): marker = &"paintball_town_return"
+		SKATE_QUEST.PARK when skate_town and skate_town._target()==0: marker = SKATE_QUEST.RETURN
+		_: return {}
+	return {"marker":marker,"position":player.global_position,"field":_at_field(),
+		"yaw":look_yaw,"pitch":look_pitch,"shoulder":look_shoulder,"first":first_person,
+		"third_pitch":_third_person_pitch}
+
+
+func _resume_activity(back: Dictionary) -> void:
+	if back.is_empty() or not shared_world or back.field!=_at_field(): return
+	# The normal marker has already selected a safe landing and loaded the
+	# correct region. Discard obsolete positions if the entrance moved.
+	var pos: Vector3 = back.position
+	if not pos.is_finite() or pos.distance_to(player.global_position)>5.: return
+	player.global_position = pos
+	player.reset_physics_interpolation()
+	first_person = back.first
+	look_pitch = back.pitch
+	_third_person_pitch = back.third_pitch
+	look_shoulder = back.shoulder
+	restore_walking_camera(back.yaw)
+
+
 func _ready() -> void:
+	# Consume even on a redirect (for example a skydive from the balloon).
+	var tree := get_tree()
+	var back: Dictionary = tree.get_meta(TRAVEL.ACTIVITY_RETURN,{})
+	if tree.has_meta(TRAVEL.ACTIVITY_RETURN): tree.remove_meta(TRAVEL.ACTIVITY_RETURN)
+	if not back.is_empty() and not tree.has_meta(back.marker): back = {}
 	super._ready()
 	var enabled := "--ferry-stream" in OS.get_cmdline_user_args()
 	if enabled:
 		ferry_link = load("res://game/ferry_link.gd").new()
-		add_child(ferry_link)
+		if shared_world:
+			ferry_link.name = "WillowbrookIsland"
+			shared_world.add_child(ferry_link)
+		else:
+			add_child(ferry_link)
 		ferry_link.setup(self)
 		if get_tree().has_meta("island_ferry_return"):
 			get_tree().remove_meta("island_ferry_return")
@@ -91,6 +155,11 @@ func _ready() -> void:
 		island_link = load("res://connected_link.gd").new()
 		add_child(island_link)
 		island_link.setup(self)
+	if shared_world:
+		skyhill_trail = load("res://game/skyhill/shared_trail.gd").new()
+		shared_world.add_child(skyhill_trail)
+		skyhill_trail.setup(self)
+	_resume_activity(back)
 	if _full_trail and get_tree().has_meta("valley_return"):
 		get_tree().remove_meta("valley_return")
 		crossing.call("return_to_landing")
@@ -492,6 +561,9 @@ func _consume_zone_input(event: InputEvent) -> bool:
 	return super._consume_zone_input(event)
 
 func _input(event: InputEvent) -> void:
+	if island_link and island_link.shore and island_link.shore.handle_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if indoor and room_id=="museum" and room.bugs.pack.input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -750,6 +822,9 @@ func _shop_controls() -> bool:
 
 
 func _interact() -> void:
+	if player.shore_step.is_valid():
+		if island_link and island_link.shore: island_link.shore.interact()
+		return
 	if island_link and island_link.prompt()!="":
 		island_link.open()
 		return
@@ -793,6 +868,7 @@ func _zone_blocks_world() -> bool:
 	return town_skating != null and town_skating.wipeout.active()
 
 func _request_world_jump() -> void:
+	if player.shore_step.is_valid(): return
 	if _at_field():
 		air_link.field._request_world_jump()
 		return
@@ -808,6 +884,7 @@ func _request_world_jump() -> void:
 	super._request_world_jump()
 
 func _zone_jump_active() -> bool:
+	if player.shore_step.is_valid(): return false
 	if _in_forest(): return _forest()._zone_jump_active()
 	if is_instance_valid(park_benches) and park_benches.seated: return false
 	if is_instance_valid(mowing) and mowing.pushing: return false
@@ -984,6 +1061,7 @@ func _walking_arm(arm: Vector3) -> Vector3:
 
 
 func _normal_interaction_text() -> String:
+	if player.shore_step.is_valid(): return ""
 	if island_link:
 		var terminal: String = island_link.prompt()
 		if terminal!="": return terminal
@@ -1029,6 +1107,9 @@ func _try_zone_exit() -> bool:
 
 
 func _visit_skyhill() -> void:
+	if skyhill_trail:
+		skyhill_trail.shortcut()
+		return
 	var session := get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 	var tree := get_tree()
 	changing = true

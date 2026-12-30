@@ -82,7 +82,7 @@ func pose(seconds: float) -> void:
 	_swim(shark,_patrol,clock*3/PERIOD,1.65)
 	_body.set_shader_parameter("phase",fposmod(clock,PERIOD)*TAU*22/PERIOD)
 
-func update(dt: float, blocked: bool) -> void:
+func update(dt: float, blocked: bool, nearby:=true) -> void:
 	var session: Node = _reef._presence
 	var stamp := -1.0
 	if is_instance_valid(session) and session.has_method("reef_seconds"):
@@ -93,6 +93,10 @@ func update(dt: float, blocked: bool) -> void:
 		if not _shared or absf(stamp-next)>.65: next = stamp
 		else: next = lerpf(next,stamp,1.0-exp(-3*dt))
 	_shared = stamp>=0
+	if not nearby:
+		clock=next
+		_cooldown=maxf(_cooldown-dt,0)
+		return
 	var before := shark.transform
 	pose(next)
 	_reef.cargo.encounter.update(dt,blocked,shark,before)

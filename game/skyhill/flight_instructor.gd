@@ -3,7 +3,7 @@ extends RefCounted
 const LICENSE := preload("res://game/skyhill/license_progress.gd")
 const AVATARS := preload("res://game/avatars/catalog.gd")
 var actor: Node3D
-var sign := Label3D.new()
+var sign: Label3D
 var panel: PanelContainer
 var message: Label
 var choices: VBoxContainer
@@ -18,6 +18,7 @@ func setup(overlook: Node3D, hud: CanvasLayer) -> void:
 	if animation != null and animation.has_animation("idle"):
 		animation.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
 		animation.play("idle")
+	sign = Label3D.new()
 	sign.text = "Flight Instructor"
 	sign.position.y = 0.95
 	sign.font_size = 46

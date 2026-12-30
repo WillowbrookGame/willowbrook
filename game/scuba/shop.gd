@@ -179,6 +179,15 @@ func _open_dialogue() -> void:
 	var talk := Label.new()
 	talk.theme_type_variation = &"MenuTitle"
 	talk.text="Dive Master\nReady to explore the reef?"
+	var session := REEF_PHOTOS.browser_session(get_tree())
+	if session and session.get("island_enabled"):
+		talk.text="Dive Master\nHave you seen the dive platform?"
+		session.dive_introduction.connect(func(ok: bool):
+			if is_instance_valid(talk):
+				talk.text="Dive Master\nTry the lockers on the dive platform!\nSwim by the ladder and watch for boats." if ok else "Dive Master\nCome closer and talk to me again\nto unlock the platform lockers."
+		,CONNECT_ONE_SHOT)
+		session._send_pose()
+		session._send_packet({"type":"islandTravel","op":"introduction"})
 	talk.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	talk.add_theme_font_size_override("font_size",22)
 	box.add_child(talk)
@@ -194,10 +203,24 @@ func _open_dialogue() -> void:
 	moon.text="Night dive"
 	moon.pressed.connect(_start_trip.bind(true))
 	trips.add_child(moon)
+	if session and session.get("world_clock"):
+		# The connected clock owns the sky. Keep the original choices when disabled.
+		start.text="Dive"
+		moon.hide()
+		var notice:=Label.new()
+		notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(notice)
+		var timer:=Timer.new()
+		timer.wait_time=1.
+		notice.add_child(timer)
+		timer.timeout.connect(_jelly_notice.bind(session,notice))
+		_jelly_notice(session,notice)
+		timer.start()
 	for choice: Button in [start,moon]:
 		choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	start.focus_neighbor_right=start.get_path_to(moon)
-	moon.focus_neighbor_left=moon.get_path_to(start)
+	if moon.visible:
+		start.focus_neighbor_right=start.get_path_to(moon)
+		moon.focus_neighbor_left=moon.get_path_to(start)
 	var missions := Button.new()
 	missions.text="Photo missions & aquarium"
 	missions.pressed.connect(open_aquarium)
@@ -240,7 +263,11 @@ func _open_dialogue() -> void:
 	_panel.tree_exited.connect(func():
 		if is_instance_valid(viewport) and viewport.size_changed.is_connected(resize_dialogue):
 			viewport.size_changed.disconnect(resize_dialogue),CONNECT_ONE_SHOT)
-	start.grab_focus()
+	if session and session.get("ocean_entry"):
+		trips.hide()
+		locker.hide()
+		missions.grab_focus()
+	else: start.grab_focus()
 
 func _survey_reply(_subject: String,ok: bool,_text: String) -> void:
 	if ok: _refresh_tank()
@@ -269,6 +296,8 @@ func _announce(number: int) -> void:
 	get_tree().create_timer(10.).timeout.connect(_reward.queue_free,CONNECT_ONE_SHOT)
 
 func open_locker(unlock:=0) -> void:
+	var session := REEF_PHOTOS.browser_session(get_tree())
+	if session and session.get("ocean_entry"): return
 	if is_instance_valid(_reward): _reward.queue_free()
 	if is_instance_valid(_panel): _panel.queue_free()
 	_host.set_zone_modal(true)
@@ -398,6 +427,18 @@ func open_photo_book(account_override: Node = null) -> void:
 	_book.configure_tabs(tabs)
 	_book.open("reef")
 
+func _jelly_notice(session: Node,notice: Label) -> void:
+	var now: Dictionary=session.world_time()
+	if now.get("phase")=="Night":
+		notice.text="Moon jellies are out!"
+	elif session.moon_starts:
+		notice.text="Finish your moon jelly circle"
+	elif now.get("nightMs",0)>now.get("serverMs",0):
+		var minutes:=ceili((now.nightMs-now.serverMs)/60000.0)
+		notice.text="Moon jellies in %dh %02dm"%[floori(minutes/60.),minutes%60] if minutes>=60 else "Moon jellies in %dm"%minutes
+	else:
+		notice.text="Moon jellies at night"
+
 func _start_trip(night:=false) -> void:
 	if is_instance_valid(_trip): return
 	_panel.queue_free()
@@ -405,7 +446,8 @@ func _start_trip(night:=false) -> void:
 	if _host.get("ferry_link") != null:
 		get_tree().set_meta("connected_dive_shop",true)
 	_trip=TRIP.new()
-	_trip.night=night
+	var session:=REEF_PHOTOS.browser_session(get_tree())
+	_trip.night=session.world_light.weights.x>=.5 if session and session.get("world_clock") else night
 	_trip.set_passenger(_host.arena_avatar)
 	_trip.look=LOGBOOK.read(REEF_PHOTOS.resolve_profile(get_tree()),REEF_PHOTOS.browser_session(get_tree())).look
 	_hud.add_child(_trip)

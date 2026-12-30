@@ -3,43 +3,56 @@ const TRAVEL := preload("res://game/travel/transition.gd")
 const UI = preload("res://game/scuba/dive_style.gd")
 const DIVE_BUTTON = preload("res://game/scuba/dive_button.gd")
 const SONAR = preload("res://game/scuba/reef_sonar.gd")
-const WASH = preload("res://game/scuba/dive_wash.gd")
-const DIVER_VIEW=preload("res://game/scuba/diver_presentation.gd")
 const BUBBLES=preload("res://game/scuba/audio/scuba-bubbles.mp3")
-const DIVER=preload("res://game/scuba/diver.gd")
-const REEF_TREASURES=preload("res://game/scuba/reef_treasures.gd")
 const REEF_RINGS=preload("res://game/scuba/reef_rings.gd")
-const REEF_GEYSERS=preload("res://game/scuba/reef_geysers.gd")
-const CARGO = preload("res://game/scuba/reef_cargo.gd")
-const CARGO_GUIDE = preload("res://game/scuba/cargo_guide.gd")
-var cargo := CARGO.new()
-const RETURN_BOAT := preload("res://game/scuba/return_boat.gd")
-var boarding := RETURN_BOAT.new()
-const TURTLE := preload("res://game/scuba/turtle_rescue.gd")
-var rescue := TURTLE.new()
-var wildlife := preload("res://game/scuba/reef_wildlife.gd").new()
-var kingdom := preload("res://game/scuba/coral_kingdom.gd").new()
-const REEF_PHOTOS=preload("res://game/scuba/reef_photos.gd")
-const PHOTO_BOOK=preload("res://game/photo_book_ui.gd")
-const FISHING=preload("res://game/fishing_game.gd")
+# The scene retains these dependencies for both entry paths. Keep them out
+# of the controller's preload graph so Web can compile each activity once.
+@export_storage var fishing_script: Script
+@export_storage var photo_book_script: Script
+@export_storage var DIVER_VIEW: Script
+@export_storage var reef_photos_script: Script
+@export_storage var reef_geysers_script: Script
+@export_storage var reef_treasures_script: Script
+@export_storage var cargo_guide_script: Script
+@export_storage var avatars_script: Script
+@export_storage var diver_script: Script
+@export_storage var wash_script: Script
+@export_storage var cargo_script: Script
+@export_storage var boarding_script: Script
+@export_storage var rescue_script: Script
+@export_storage var wildlife_script: Script
+@export_storage var kingdom_script: Script
+@export_storage var night_script: Script
+@export_storage var theft_script: Script
+@export_storage var storm_script: Script
+@export_storage var sub_script: Script
+@export_storage var deep_script: Script
+@export_storage var nursery_script: Script
+@export_storage var city_script: Script
+@export_storage var caverns_script: Script
+@export_storage var canyon_script: Script
+@export_storage var valley_script: Script
+var cargo: Node3D
+var boarding: CanvasLayer
+var rescue: Node3D
+var wildlife: Node3D
+var kingdom: Node3D
 const STICK=preload("res://game/movement_thumbstick.gd")
 const ROUTER=preload("res://game/touch_router.gd")
 const GAMEPAD=preload("res://game/gamepad_state.gd")
-const AVATARS=preload("res://game/avatars/catalog.gd")
 const FIT=preload("res://game/hud_fit.gd")
-const NIGHT:=preload("res://game/scuba/night_dive.gd")
-var night: NIGHT
+var night: Node3D
 var reef_event: Dictionary={}
 var encounters:=preload("res://game/scuba/reef_rotation.gd").new()
-var theft:=preload("res://game/scuba/stolen_equipment.gd").new()
-var storm:=preload("res://game/scuba/falling_cargo.gd").new()
-var sub:=preload("res://game/scuba/sub_visit.gd").new()
-var deep:=preload("res://game/scuba/the_deep.gd").new()
-var nursery:=preload("res://game/scuba/manta_nursery.gd").new()
-var city:=preload("res://game/scuba/sunken_city.gd").new()
-var caverns:=preload("res://game/scuba/crystal_caverns.gd").new()
-var canyon:=preload("res://game/scuba/shark_canyon.gd").new()
-var valley := preload("res://game/scuba/current_valley.gd").new()
+var theft: Node3D
+var storm: Node3D
+var sub: Node3D
+var deep: Node3D
+var nursery: Node3D
+var city: Node3D
+var caverns: Node3D
+var canyon: Node3D
+var valley: Node3D
 const BOUNDS:=preload("res://game/scuba/reef_bounds.gd")
 const EXTENT:=BOUNDS.EXTENT
 const INLET_Z:=BOUNDS.INLET_Z
@@ -57,7 +70,8 @@ var look_stick: Control
 var rise: Button
 var sink: Button
 var back: Button
-var finder := preload("res://game/scuba/photo_finder.gd").new()
+const FINDER_TYPE := preload("res://game/scuba/photo_finder.gd")
+var finder: FINDER_TYPE
 var sonar: SONAR
 var sonar_button: Button
 var photo_button: Button
@@ -100,20 +114,47 @@ var _document: JavaScriptObject
 var _visibility: JavaScriptObject
 var _lock_error: JavaScriptObject
 var _bubbles: AudioStreamPlayer
-var _waves := AudioStreamPlayer.new()
+var _waves: AudioStreamPlayer
 var _vertical_touches: Dictionary={}
 
+# A platform visit constructs the same Reef in a disabled, private viewport.
+# Only activation can own input, play audio or change multiplayer presence.
+var platform: Node
+var preparing := false
+var deck_character := ""
+var _build_index := 0
+var _steps: Array[Callable] = [_build_sites, _build_diver, _build_sound, _build_camera,
+	_build_wildlife, _build_cargo, _build_rescue, _build_garden,
+	_build_kingdom, _build_kingdom_route, _build_kingdom_crown, _build_hermit,
+	_build_valley, _build_canyon, _build_caverns,
+	_build_city, _build_nursery, _build_deep, _build_sub,
+	_build_storm, _build_theft, _build_boarding, _build_night,
+	_build_hud, _build_book, _layout]
+
 func _ready() -> void:
+	if preparing: return
 	TRAVEL.prepare("dive")
-	if art.night:
-		_yaw=.34
-		_pitch=.34
+	deck_character=get_tree().get_meta("scuba_avatar","male-a")
+	if get_tree().has_meta("scuba_avatar"): get_tree().remove_meta("scuba_avatar")
 	if get_tree().has_meta("scuba_night"): get_tree().remove_meta("scuba_night")
+	while _build_index<_steps.size(): build_next()
+	art.stream.update(diver.position,true)
+	if OS.has_feature("web"): _prime_water_effects()
+	_activate()
+
+func build_next() -> void:
+	_steps[_build_index].call()
+	_build_index+=1
+
+func next_task() -> String:
+	return str(_steps[_build_index].get_method()) if _build_index<_steps.size() else ""
+
+func _build_sites() -> void:
 	_original_scale = get_viewport().scaling_3d_scale
 	var activities := $ReefArt/ReefLayout/Activities
 	var spawn_marker := activities.get_node("DiverSpawn") as Marker3D
 	spawn_position=to_local(spawn_marker.global_position)
-	treasures=REEF_TREASURES.new()
+	treasures=reef_treasures_script.new()
 	treasures.name="ReefTreasures"
 	treasures.placements=activities.get_node("TreasurePools")
 	add_child(treasures)
@@ -123,17 +164,20 @@ func _ready() -> void:
 	rings.placements=activities.get_node("MusicalRings")
 	add_child(rings)
 	rings.ring_passed.connect(_on_ring_passed)
-	geysers=REEF_GEYSERS.new()
+	geysers=reef_geysers_script.new()
 	geysers.name="ReefGeysers"
 	geysers.placements=activities.get_node("BubbleGeysers")
 	add_child(geysers)
-	_profile=REEF_PHOTOS.resolve_profile(get_tree())
-	var browser_account := REEF_PHOTOS.browser_session(get_tree())
+	_profile=reef_photos_script.resolve_profile(get_tree())
+	var browser_account: Node = reef_photos_script.browser_session(get_tree())
 	if browser_account != null:
 		use_photo_account(browser_account)
 	else:
-		_reef_photos=REEF_PHOTOS.load_discovered(_profile)
-	diver=DIVER.new()
+		_reef_photos=reef_photos_script.load_discovered(_profile)
+
+func _build_diver() -> void:
+	var character: Variant=deck_character
+	diver=diver_script.new()
 	diver.name="Diver"
 	diver.collision_layer=0
 	diver.collision_mask=1
@@ -145,37 +189,116 @@ func _ready() -> void:
 	capsule.height=1.12
 	collision.shape=capsule
 	diver.add_child(collision)
-	var character: Variant=get_tree().get_meta("scuba_avatar","male-a")
-	get_tree().remove_meta("scuba_avatar")
 	avatar=DIVER_VIEW.instantiate(character)
 	avatar.rotation.y=PI # Kenney avatar faces local +Z; the initial swim view looks -Z.
 	diver.add_child(avatar)
 	swim_player=DIVER_VIEW.fit(avatar,LOGBOOK.read(_profile,_photo_account).look)
-	var avatar_animation:=AVATARS.animator(avatar) if swim_player==null else null
+	var avatar_animation: AnimationPlayer = avatars_script.animator(avatar) if swim_player==null else null
 	if avatar_animation!=null and avatar_animation.has_animation("idle"):
 		avatar_animation.play("idle")
+
+func _build_sound() -> void:
 	_bubbles=AudioStreamPlayer.new()
 	_bubbles.name="ScubaBubbles"
-	var bubble_loop:=BUBBLES.duplicate() as AudioStreamMP3
-	bubble_loop.loop=true
-	_bubbles.stream=bubble_loop
+	if preparing:
+		# Reuse the loaded stream rather than decoding a second MP3 on deck.
+		# Registering the entire MP3 as a Web Audio sample blocks the
+		# first swim frame. Decode as it plays, as in Wildwater.
+		if OS.has_feature("web"): _bubbles.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
+		_bubbles.stream=BUBBLES
+		_bubbles.finished.connect(_bubbles.play)
+	else:
+		var bubble_loop:=BUBBLES.duplicate() as AudioStreamMP3
+		bubble_loop.loop=true
+		_bubbles.stream=bubble_loop
 	_bubbles.volume_db=-12.0
 	add_child(_bubbles)
-	_bubbles.play()
+	_waves=AudioStreamPlayer.new()
+	if platform and OS.has_feature("web"): _waves.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
 	_waves.name = "SurfaceWaves"
 	_waves.stream = preload("res://game/beach_audio/gentle_waves_stereo.wav")
 	add_child(_waves)
+
+func _build_camera() -> void:
 	camera=Camera3D.new()
 	camera.fov=66.0
 	camera.far=72.0
 	camera.set_cull_mask_value(19,false)
 	add_child(camera)
 	camera.make_current()
-	_update_camera(0.0)
-	_build_hud()
-	if get_tree().has_meta("scuba_arrival"):
+	hud=CanvasLayer.new()
+	add_child(hud)
+
+func refresh_entry_light() -> void:
+	art.update_depth_mood(diver.position.y)
+	if night: night._sync_sites()
+	_yaw=boarding.ladder.rotation.y+PI if platform else (.34 if art.night else 0.)
+	_pitch=.34 if art.night else .50
+	_update_camera(0.)
+
+# The simulator keeps the quest state and signal connections. Only nearby
+# encounters run their controls and actors. A pending rescue or escort stays live.
+var _ocean_areas:=false
+var _stroke:=false
+var wading:=false
+var shore_input:=Vector3.ZERO
+var _stand:=0.
+
+func swimming_for_credit() -> bool:
+	return _ocean_areas and not wading and _stroke and swim_controls_active()
+
+func _register_encounters() -> void:
+	if not art.shelf or not art.shelf.has_method("follow"): return
+	_ocean_areas=true
+	var areas:={"Pebble":Rect2(1,6,47,59),"Kingdom":Rect2(-56,17,45,42),"Patrol":Rect2(-25,-76,60,67)}
+	for id in areas:
+		art.stream.add(id,areas[id],_wake.bind(id),"",art.stream.LIFE,_sleep.bind(id))
+		_sleep(id)
+
+func _wake(_asset: Resource,id: String) -> Node3D:
+	_set_encounter(id,true)
+	return null # The sector never owns the persistent mission controller.
+
+func _sleep(id: String) -> void:
+	_set_encounter(id,false)
+
+func _set_encounter(id: String,on: bool) -> void:
+	var actor: Node3D
+	match id:
+		"Pebble":
+			actor=rescue
+			if not on:
+				rescue.button.hide()
+				rescue.meter.hide()
+		"Kingdom":
+			actor=kingdom
+			if not on:
+				kingdom.button.hide()
+				kingdom.meter.hide()
+		"Patrol":
+			actor=wildlife
+			wildlife.shark.visible=on
+			wildlife.shark.process_mode=PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+			if not on:
+				wildlife.meter.hide()
+				wildlife.progress=0.
+				wildlife._pace=false
+	actor.visible=on
+	actor.process_mode=PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+
+func _active_area(id: String,actor: Node3D,pinned: bool) -> bool:
+	if not _ocean_areas: return true
+	var active: bool=pinned or art.stream.active(id)
+	if active==(actor.process_mode==PROCESS_MODE_DISABLED): _set_encounter(id,active)
+	return active
+
+func _activate() -> void:
+	_register_encounters()
+	refresh_entry_light()
+	_bubbles.play()
+	if not platform and get_tree().has_meta("scuba_arrival"):
 		get_tree().remove_meta("scuba_arrival")
-		var wash := WASH.new()
+		var wash = wash_script.new()
 		hud.add_child(wash)
 		wash.surface()
 		_bubbles.volume_db = -32.0
@@ -185,8 +308,9 @@ func _ready() -> void:
 	storm.bind(_presence)
 	if is_instance_valid(_presence) and _presence.has_method("bind_zone"):
 		_presence.bind_zone("reef",self,diver,hud)
-		_layout()
-	get_viewport().size_changed.connect(_layout)
+		if not platform: _layout()
+		else: _fit_entry()
+	get_viewport().size_changed.connect(_fit_entry)
 	get_window().focus_exited.connect(_on_focus_lost)
 	get_window().focus_entered.connect(func(): _pad_blurred = false)
 	Input.joy_connection_changed.connect(_controller_changed)
@@ -205,7 +329,7 @@ func network_presence_motion() -> Vector2:
 
 
 func night_dive() -> bool:
-	return night!=null
+	return art.night
 
 func network_scooter() -> String:
 	return "manta" if nursery.riding else "echo" if canyon.ride.riding else valley.state()
@@ -217,19 +341,42 @@ func _button(title: String) -> Button:
 	hud.add_child(b)
 	return b
 
-func _build_hud() -> void:
-	hud=CanvasLayer.new()
-	add_child(hud)
+func _build_cargo() -> void:
+	cargo=cargo_script.new()
 	cargo.setup(self)
-	rescue.setup(self,_photo_account)
-	kingdom.setup(self,_photo_account)
+
+func _build_rescue() -> void:
+	rescue=rescue_script.new()
+	rescue.begin(self)
+
+func _build_garden() -> void:
+	if not rescue.advance_setup(_photo_account): _build_index-=1
+
+func _build_kingdom() -> void:
+	kingdom=kingdom_script.new()
+	kingdom.begin(self)
+
+func _build_kingdom_route() -> void:
+	kingdom.school.build_route()
+
+func _build_kingdom_crown() -> void:
+	kingdom.school.build_crown()
+
+func _build_hermit() -> void:
+	if not kingdom.add_hermit(_photo_account): _build_index-=1
+
+func _build_wildlife() -> void:
+	wildlife=wildlife_script.new()
 	wildlife.setup(self)
-	var guide := CARGO_GUIDE.new()
+
+func _build_hud() -> void:
+	var guide = cargo_guide_script.new()
 	guide.cargo = cargo
 	hud.add_child(guide)
 	sonar = SONAR.new()
 	sonar.reef = self
 	hud.add_child(sonar)
+	finder=FINDER_TYPE.new()
 	hud.add_child(finder)
 	finder.setup(self)
 	move_stick=STICK.new()
@@ -241,7 +388,7 @@ func _build_hud() -> void:
 	look_stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	rise=_button("Up")
 	sink=_button("Down")
-	back=_button("Dive shop")
+	back=_button("Ladder" if platform else "Dive shop")
 	sonar_button=_button("Sonar")
 	sonar_button.pressed.connect(_toggle_sonar)
 	photo_button=_button("Photo")
@@ -284,27 +431,58 @@ func _build_hud() -> void:
 	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_flash.hide()
 	hud.add_child(_flash)
+
+func _build_valley() -> void:
+	valley=valley_script.new()
 	valley.setup(self,$ReefArt/ReefLayout/Activities)
+
+func _build_canyon() -> void:
+	canyon=canyon_script.new()
 	canyon.setup(self,_photo_account)
+
+func _build_caverns() -> void:
+	caverns=caverns_script.new()
 	caverns.setup(self,_photo_account)
+
+func _build_city() -> void:
+	city=city_script.new()
 	city.setup(self,_photo_account)
+
+func _build_nursery() -> void:
+	nursery=nursery_script.new()
 	nursery.setup(self,_photo_account)
+
+func _build_deep() -> void:
+	deep=deep_script.new()
 	deep.setup(self,_photo_account)
+
+func _build_sub() -> void:
+	sub=sub_script.new()
 	sub.setup(self,_photo_account)
+
+func _build_storm() -> void:
+	storm=storm_script.new()
 	storm.setup(self)
+
+func _build_theft() -> void:
+	theft=theft_script.new()
 	theft.setup(self)
+
+func _build_boarding() -> void:
+	boarding=boarding_script.new()
 	boarding.setup(self,$ReefArt/ReefLayout/Activities/ReturnBoat/Ladder)
-	if art.night:
-		night=NIGHT.new()
+
+func _build_night() -> void:
+	if art.polyps:
+		night=night_script.new()
 		night.setup(self,_photo_account)
-	art.stream.update(diver.position,true)
-	if OS.has_feature("web"): _prime_water_effects()
-	photo_book=PHOTO_BOOK.new()
+
+func _build_book() -> void:
+	photo_book=photo_book_script.new()
 	hud.add_child(photo_book)
 	photo_book.closed.connect(close_photo_book)
-	_layout()
 
-func _prime_water_effects() -> void:
+func _prime_water_effects(only:=-1) -> void:
 	# Draw the specialized materials once while the dive is opening.
 	# A tiny offscreen viewport keeps WebGL's first shader compile out of
 	# the swim through the tunnel. This does not load any distant models.
@@ -317,6 +495,7 @@ func _prime_water_effects() -> void:
 	lens.position=Vector3(0,-9,-16)
 	lens.rotation.y=-PI*.55
 	lens.far=72
+	lens.cull_mask=1<<18
 	var effects:=[preload("res://game/scuba/prism_light.gdshader"),preload("res://game/scuba/canyon_garden.gdshader"),
 		preload("res://game/scuba/deep_water.gdshader"),preload("res://game/scuba/octopus.gdshader")]
 	# The first metre of swimming brings the wreck kelp into view. Its
@@ -327,6 +506,7 @@ func _prime_water_effects() -> void:
 		m.shader=effect
 		materials.append(m)
 	for i in materials.size():
+		if only>=0 and only!=i: continue
 		var probe:=MeshInstance3D.new()
 		probe.mesh=QuadMesh.new()
 		probe.material_override=materials[i]
@@ -354,12 +534,24 @@ func _label_style(label: Label, font_size: int, s: float) -> void:
 	label.reset_size()
 
 
+# The hidden deck viewport prepares at the final logical size. Suppress
+# only duplicate resize notifications. Activity and input updates always run.
+var _laid_out := Vector2.ZERO
+var _window_size := Vector2i.ZERO
+
+func _fit_entry() -> void:
+	var size := get_viewport().get_visible_rect().size
+	if size.x<=2 or size.y<=2: return
+	if size!=_laid_out or get_window().size!=_window_size: _layout()
+
 func _layout(force_touch := false) -> void:
 	var screen_size := get_viewport().get_visible_rect().size
 	var touch_ui := force_touch or FIT.touch_available()
 	var wanted := FIT.touch_scale(get_viewport()) if touch_ui else FIT.physical_scale(get_viewport())
 	var s := minf(wanted, minf(screen_size.x/335.0,screen_size.y/318.0))
 	if s <= 0.0: return
+	_laid_out=screen_size
+	_window_size=get_window().size
 	# Retina tablets can draw several times as many pixels as their CSS size.
 	# Keep text at native resolution and scale only the underwater 3D pass.
 	if OS.has_feature("web") and touch_ui:
@@ -487,7 +679,7 @@ func can_open_network_menu() -> bool:
 	return swim_controls_active()
 
 func swim_controls_active() -> bool:
-	return not _changing and not _network_modal and not city._returning and not is_book_open() and not boarding.visible and not valley.race.locked()
+	return not preparing and not _changing and not _network_modal and not city._returning and not is_book_open() and not boarding.visible and not valley.race.locked()
 
 func is_book_open() -> bool:
 	return photo_book!=null and photo_book.visible
@@ -503,13 +695,13 @@ func use_photo_account(account: Node) -> void:
 	_photo_pending_id = ""
 	if _photo_account != null and _photo_account.has_signal("reef_photos_reply"):
 		_photo_account.reef_photos_reply.connect(_on_reef_photos_reply)
-	_reef_photos = REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
+	_reef_photos = reef_photos_script.load_collection_reef(_profile, _photo_account)
 
 func _on_reef_photos_reply(message: Dictionary) -> void:
 	if _photo_pending_id.is_empty() or String(message.get("requestId", "")) != _photo_pending_id:
 		return
 	_photo_pending_id = ""
-	_reef_photos = REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
+	_reef_photos = reef_photos_script.load_collection_reef(_profile, _photo_account)
 	if not bool(message.get("ok", false)):
 		if treasure_banner != null:
 			treasure_banner.text = String(message.get("error", message.get("text", "Couldn't save your reef photo.")))
@@ -517,9 +709,9 @@ func _on_reef_photos_reply(message: Dictionary) -> void:
 			_banner_time = 2.4
 			treasure_banner.show()
 		return
-	var entry: Dictionary = REEF_PHOTOS.entry_for_id(String(message.get("species", "")))
+	var entry: Dictionary = reef_photos_script.entry_for_id(String(message.get("species", "")))
 	if not entry.is_empty():
-		_show_photo_banner(entry, bool(message.get("newDiscovery", false)), int(message.get("count", _reef_photos.size())), int(message.get("total", REEF_PHOTOS.CATALOG.size())))
+		_show_photo_banner(entry, bool(message.get("newDiscovery", false)), int(message.get("count", _reef_photos.size())), int(message.get("total", reef_photos_script.CATALOG.size())))
 
 func _show_photo_banner(entry: Dictionary, is_new: bool, count: int, total: int) -> void:
 	if treasure_banner == null:
@@ -546,11 +738,11 @@ func open_photo_book() -> void:
 		return
 	_reset_input()
 	if is_instance_valid(diver):diver.velocity=Vector3.ZERO
-	_reef_photos=REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
-	var caught: Array=REEF_PHOTOS.load_collection_fishing(_profile, _photo_account)
+	_reef_photos=reef_photos_script.load_collection_reef(_profile, _photo_account)
+	var caught: Array=reef_photos_script.load_collection_fishing(_profile, _photo_account)
 	var tabs: Array[Dictionary]=[
-		FISHING.book_tab(caught),
-		REEF_PHOTOS.book_tab(_reef_photos),
+		fishing_script.book_tab(caught),
+		reef_photos_script.book_tab(_reef_photos),
 	]
 	photo_book.configure_tabs(tabs)
 	photo_book.open("reef")
@@ -588,17 +780,17 @@ func take_photo() -> Dictionary:
 		return {"ok":false,"text":"Sign in to save reef photos."}
 	var assignment := finder.shoot()
 	if not assignment.is_empty() and not assignment.ok: return assignment
-	REEF_PHOTOS.play_shutter(self)
+	reef_photos_script.play_shutter(self)
 	_flash_time=0.22
 	if _flash!=null:
 		_flash.color=Color(1.0,1.0,1.0,0.42)
 		_flash.show()
 	if not assignment.is_empty(): return assignment
-	_reef_photos=REEF_PHOTOS.load_collection_reef(_profile, _photo_account)
-	var match_entry: Dictionary=REEF_PHOTOS.capture_in_view(camera,art,_reef_photos)
+	_reef_photos=reef_photos_script.load_collection_reef(_profile, _photo_account)
+	var match_entry: Dictionary=reef_photos_script.capture_in_view(camera,art,_reef_photos)
 	if match_entry.is_empty():
 		if treasure_banner!=null:
-			treasure_banner.text="No reef wildlife in frame — swim closer!"
+			treasure_banner.text="No reef wildlife in frame â€” swim closer!"
 			treasure_banner.add_theme_color_override("font_color",Color("#d8f3ff"))
 			_banner_time=2.0
 			treasure_banner.show()
@@ -614,7 +806,7 @@ func take_photo() -> Dictionary:
 			return {"ok":false,"text":"Connection lost."}
 		_photo_pending_id = req_id
 		return {"ok":true,"pending":true,"request_id":req_id,"entry":match_entry}
-	var res: Dictionary=REEF_PHOTOS.record_photo(String(match_entry.id),_profile)
+	var res: Dictionary=reef_photos_script.record_photo(String(match_entry.id),_profile)
 	if not bool(res.get("ok",false)):
 		return res
 	_reef_photos=res.discovered
@@ -628,6 +820,7 @@ func set_zone_modal(open: bool) -> void:
 	if is_instance_valid(diver):diver.velocity=Vector3.ZERO
 
 func _exit_tree() -> void:
+	if preparing: return
 	_release_look()
 	if OS.has_feature("web"):
 		get_viewport().scaling_3d_scale = _original_scale
@@ -803,6 +996,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.keycode==KEY_ESCAPE:_release_look()
 			return
 		if event.keycode==KEY_ESCAPE:_reset_input()
+		elif platform and event.keycode==KEY_H: return_to_shop()
 		elif (event.physical_keycode==KEY_T or event.keycode==KEY_T) and valley.race.available():
 			valley.race.open()
 			get_viewport().set_input_as_handled()
@@ -894,6 +1088,7 @@ func _directional_input() -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
+	if platform and _changing: return
 	if _flash_time>0.0:
 		_flash_time=maxf(0.0,_flash_time-delta)
 		if _flash!=null:
@@ -904,18 +1099,21 @@ func _physics_process(delta: float) -> void:
 			_reef_photos.clear()
 			_photo_pending_id = ""
 			if photo_book != null:
-				var empty_tabs: Array[Dictionary] = [FISHING.book_tab([]), REEF_PHOTOS.book_tab([])]
+				var empty_tabs: Array[Dictionary] = [fishing_script.book_tab([]), reef_photos_script.book_tab([])]
 				photo_book.configure_tabs(empty_tabs)
 				if is_book_open():
 					close_photo_book()
 	art.stream.update(diver.position)
 	valley.race.update(delta)
 	boarding.update_prompt()
+	_stroke=false
 	var blocked := not swim_controls_active()
 	cargo.update(delta,blocked)
-	rescue.update(delta,blocked)
-	kingdom.update(delta,blocked)
-	wildlife.update(delta,blocked)
+	if _active_area("Pebble",rescue,rescue.near_rescue() or rescue._escorting()):
+		rescue.update(delta,blocked)
+	if _active_area("Kingdom",kingdom,kingdom.busy()):
+		kingdom.update(delta,blocked)
+	wildlife.update(delta,blocked,_active_area("Patrol",wildlife,cargo.towing or cargo.tracking))
 	valley.update(delta,blocked)
 	canyon.update(delta,blocked)
 	caverns.update(delta,blocked)
@@ -944,6 +1142,7 @@ func _physics_process(delta: float) -> void:
 	_look(aim,delta*1.65)
 	var lift:float=float(geysers.updraft_at(diver.position,vertical<-0.1)) if geysers!=null else 0.0
 	if vertical>=0: lift+=caverns.lift(diver.position)+nursery.lift
+	_stroke=(axis.length_squared()>.01 or absf(vertical)>.1) and not (sub.aboard or nursery.riding or canyon.ride.riding or valley.riding)
 	_swim(axis,vertical,delta,lift)
 	art.update_depth_mood(diver.position.y)
 	_update_camera(delta)
@@ -956,9 +1155,9 @@ func _physics_process(delta: float) -> void:
 		_banner_time=maxf(0.0,_banner_time-delta)
 		if _banner_time<=0.0 and treasure_banner!=null:
 			treasure_banner.hide()
-	var heading := "%s   ·   %d m" % [art.landmark(diver.position),roundi(-diver.position.y)]
-	if sub.aboard: heading="Kestrel   ·   Bridge"
-	if diver.position.y>0: heading="Above the waves   ·   %d m"%roundi(diver.position.y)
+	var heading := "%s   Â·   %d m" % [art.landmark(diver.position),roundi(-diver.position.y)]
+	if sub.aboard: heading="Kestrel   Â·   Bridge"
+	if diver.position.y>0: heading="Above the waves   Â·   %d m"%roundi(diver.position.y)
 	if depth.text != heading:
 		depth.text = heading
 		depth.reset_size()
@@ -971,12 +1170,12 @@ func _physics_process(delta: float) -> void:
 	if nursery.inside or nursery.riding: goal=nursery.status()
 	if deep.inside: goal=deep.status()
 	if night!=null:
-		var bloom:=night.status()
+		var bloom: String = night.status()
 		if not bloom.is_empty(): goal=bloom
 	if sub.inside: goal=sub.status()
-	var salvage:=storm.status()
+	var salvage: String = storm.status()
 	if not salvage.is_empty(): goal=salvage
-	var missing:=theft.status()
+	var missing: String = theft.status()
 	if not missing.is_empty(): goal=missing
 	if counts != _previous_counts or goal!=_previous_goal:
 		_previous_counts = counts
@@ -986,9 +1185,9 @@ func _physics_process(delta: float) -> void:
 			parts.append("Treasures %d / %d" % [counts.x, treasures.total_count()])
 		if counts.y > 0:
 			parts.append("Rings %d / %d" % [counts.y, rings.total_count()])
-		activity_counts.text = goal if not goal.is_empty() else "  ·  ".join(parts)
+		activity_counts.text = goal if not goal.is_empty() else "  Â·  ".join(parts)
 		activity_counts.reset_size()
-	var meter := kingdom.meter if kingdom.meter.visible else rescue.meter
+	var meter: Control = kingdom.meter if kingdom.meter.visible else rescue.meter
 	if kingdom.meter.visible: rescue.meter.hide()
 	if cargo.encounter.meter.visible:
 		meter.hide()
@@ -1030,6 +1229,13 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		sub.walk(axis,dt)
 		return
 	var local:=Vector3(axis.x,0,axis.y)
+	if _ocean_areas:
+		shore_input=art.shelf.frame.basis*(Basis(Vector3.UP,_yaw)*local)
+		var bed:float=art.shelf.wade_floor(art.shelf.frame*diver.position)
+		wading=bed>(-1.28 if wading else -1.13) and network_scooter().is_empty()
+		_stand=move_toward(_stand,1. if wading else 0.,dt*4.5)
+		local*=lerpf(1.,.43,_stand)
+		if wading: vertical=0.
 	var target := (Basis(Vector3.UP,_yaw)*local + Vector3.UP*vertical*.72).limit_length()*SPEED
 	# Help with depth only while steering through the highlighted hoop.
 	# A manual rise/dive or a vent always wins, even with a partial stick tilt.
@@ -1051,12 +1257,15 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		target = wildlife.pace(target)
 		if kingdom.school.active and not kingdom.school.startled and not kingdom.school.split and not kingdom.school.settling:
 			# Full keyboard input can pace the school. Leave lateral movement free.
-			var offset := kingdom.school.center-diver.position
+			var offset: Vector3 = kingdom.school.center-diver.position
 			var toward := offset.normalized()
 			var pace := clampf(3.82+(offset.length()-3.55)*1.25,2.5,SPEED)
 			target -= toward*maxf(target.dot(toward)-pace,0.0)
 	var before := diver.position
-	DIVER_VIEW.ride(avatar,swim_player,target.length_squared()>.15,network_scooter())
+	if wading:
+		DIVER_VIEW.wade(avatar,swim_player,axis.length_squared()>.01)
+	else:
+		DIVER_VIEW.ride(avatar,swim_player,target.length_squared()>.15,network_scooter())
 	if canyon.ride.riding and canyon.record==63: avatar.get_node("Echo").gild()
 	if canyon.patrol.push.length_squared()>.05: target=canyon.patrol.push
 	target.y+=lift
@@ -1065,11 +1274,17 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	var accel := 18.0 if target.length_squared()>.03 else 26.0
 	diver.velocity=diver.velocity.move_toward(target,(49.0 if nursery.riding or valley.riding or canyon.ride.riding or canyon.patrol.push.length_squared()>.05 else accel)*dt)
 	diver.move_and_slide()
-	var at:=BOUNDS.limit(before,diver.position)
+	var at: Vector3=art.shelf.limit(before,diver.position) if art.shelf else BOUNDS.limit(before,diver.position)
 	var floor_y:float=art.floor_at(at)
-	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=floor_y+.9 and diver.velocity.y<0.0):
+	# In less than 1.25 m of water the old clearance exceeded TOP.
+	# Keep an ordered interval even on a single shallow sample.
+	var low:=minf(floor_y+.9,TOP)
+	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=low and diver.velocity.y<0.0):
 		diver.velocity.y=0.0
-	diver.position=Vector3(at.x,clampf(at.y,floor_y+.9,TOP),at.z)
+	diver.position=Vector3(at.x,clampf(at.y,low,TOP),at.z)
+	if _ocean_areas:
+		var feet:=clampf(floor_y-diver.position.y,-.65,.48)
+		avatar.position.y=lerpf(-.5,feet,_stand)
 	if canyon.ride.jump>0: diver.position.y=canyon.ride.height()
 	if _photo_account==null and not OS.has_feature("web") and _distance<LOGBOOK.RULES.data.meters:
 		var step:=before.distance_to(diver.position)
@@ -1111,15 +1326,15 @@ func _update_camera(dt: float) -> void:
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
 	if rescue.is_inside_tree(): rescue.frame_target(dt,_yaw)
-	var pivot := diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset + kingdom.view_offset
+	var pivot: Vector3 = diver.position + Vector3.UP * (.36+.8*_stand) + cargo.view_offset() + rescue.view_offset + kingdom.view_offset
 	# See the whole loop while circling the coral. Pull back for two swimmers.
 	var frame_shrine:=maxf(city.framing,nursery.framing)
-	var circle := rescue.circle_view
+	var circle: float = rescue.circle_view
 	var wide := maxf(rescue.wide_view,kingdom.wide)
 	if night!=null: wide=maxf(wide,night.wide)
 	# Rock walls occlude the distant water in the chambers. Keep the full
 	# horizon at the surface and draw only the nearby halls on touch screens.
-	if FIT.touch_available(): camera.far=lerpf(72,39,caverns.framing)
+	if FIT.touch_available() and not _ocean_areas: camera.far=lerpf(72,39,caverns.framing)
 	if caverns.framing>.001:
 		var side:=lerpf(1.58,-1.34,narrow)
 		pivot+=Vector3(side,-.42,0).rotated(Vector3.UP,_yaw)*caverns.framing
@@ -1140,10 +1355,10 @@ func _update_camera(dt: float) -> void:
 		wide=1
 		rush=smoothstep(5,16,diver.velocity.length())
 	camera.fov = 66+circle*(26+11*narrow)+wide*4+8*rush
-	var destination := pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
+	var destination: Vector3 = pivot+arm*(5.2+narrow*1.45+2.25*cargo.net_focus+wide*1.82)
 	var focus:=pivot
 	if theft.framing>.001:
-		var offset:=theft.shoulder*lerpf(1.85,.88,narrow)
+		var offset: float = theft.shoulder*lerpf(1.85,.88,narrow)
 		destination+=Vector3(offset,.08,-1.16).rotated(Vector3.UP,_yaw)*theft.framing
 		focus+=Vector3(offset*.63,-.53,-.8).rotated(Vector3.UP,_yaw)*theft.framing
 	if frame_shrine>.001:
@@ -1151,18 +1366,25 @@ func _update_camera(dt: float) -> void:
 		destination+=Vector3(1.02,-.22,-2.68).rotated(Vector3.UP,_yaw)*frame_shrine
 		focus+=Vector3(-3.1+1.6*narrow,-.38,-3.2).rotated(Vector3.UP,_yaw)*frame_shrine
 	if city.reveal>.001:
-		var altar:=city.LOG.site(3)
+		var altar: Vector3 = city.LOG.site(3)
 		destination=destination.lerp(altar+Vector3(-3,4.9,21),city.reveal)
 		focus=focus.lerp(altar+Vector3(-2.5,4.1,-1),city.reveal)
 	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
-	var submerged := clampf(destination.y,art.floor_at(destination)+.38,-.18)
+	var submerged := clampf(destination.y,minf(art.floor_at(destination)+.38,-.18),-.18)
 	# The wide follow camera needs to swim under each lintel with the fish.
 	if kingdom.wide>.01:
 		for gate in [kingdom.school.path[0],kingdom.school.path[2]]:
 			var range_xz := Vector2(destination.x-gate.x,destination.z-gate.z).length()
-			var pass_under := (1-smoothstep(3.6,7.1,range_xz))*kingdom.wide
+			var pass_under: float = (1-smoothstep(3.6,7.1,range_xz))*kingdom.wide
 			submerged = lerpf(submerged,minf(submerged,-2.55),pass_under)
 	destination.y = lerpf(submerged,clampf(destination.y,1.6,3.4),surfacing)
+	if platform:
+		# Keep the first orbit below the deck and rungs. Blend back into the
+		# normal swim camera as the diver clears the platform.
+		var local_eye: Vector3=boarding.ladder.to_local(destination)
+		var edge:=1.-smoothstep(0.,2.,local_eye.z)
+		if edge>0. and absf(local_eye.x)<8. and local_eye.z> -16.:
+			destination.y=lerpf(destination.y,minf(destination.y,diver.position.y-.32),edge)
 	var at := destination if dt <= 0.0 else camera.position.lerp(destination, 1.0-exp(-13.0*dt))
 	# Check the smoothed path too, so orbiting beside the arch can't cut through a post.
 	if dt > 0.0:
@@ -1171,7 +1393,12 @@ func _update_camera(dt: float) -> void:
 		var wall := get_world_3d().direct_space_state.intersect_ray(query)
 		if not wall.is_empty():
 			at = wall.position - pivot.direction_to(wall.position) * .15
+	if art.shelf and art.shelf.has_method("follow"):
+		at=art.shelf.clip_eye(diver.position,at)
 	camera.position = at
+	if _ocean_areas:
+		var normal_far:=lerpf(72,39,caverns.framing) if FIT.touch_available() else 72.
+		camera.far=art.shelf.coast_range(diver.position) if camera.global_position.y>0 else normal_far
 	art.update_waterline(diver.global_position,camera.global_position)
 	if surfacing > 0 or _waves.playing:
 		_bubbles.volume_db = lerpf(-12,-40,surfacing)
@@ -1197,7 +1424,7 @@ func set_dive_distance(meters: float) -> void:
 	if back==null or int(old)==int(_distance): return
 	back.set_progress(_distance/goal)
 	if _distance==goal and not treasure_banner.visible:
-		treasure_banner.text="Dive ready! Return to the shop to log it."
+		treasure_banner.text="Dive ready! Board a boat or go ashore to log it." if _ocean_areas else "Dive ready! Climb the ladder to log it." if platform else "Dive ready! Return to the shop to log it."
 		treasure_banner.add_theme_color_override("font_color",UI.GOLD)
 		_banner_time=3.
 		treasure_banner.show()
@@ -1226,6 +1453,12 @@ func _log_return() -> bool:
 
 func return_to_shop() -> void:
 	if not swim_controls_active():return
+	if platform:
+		if boarding.in_reach(): boarding.offer()
+		else:
+			sonar.enabled=true
+			boarding.guide()
+		return
 	_changing=true
 	_reset_input()
 	finish_return()

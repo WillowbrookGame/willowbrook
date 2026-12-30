@@ -76,7 +76,7 @@ func setup(host: Node3D) -> void:
 
 func _make_window() -> void:
 	_window = SubViewport.new()
-	_window.size = Vector2i(384,536)
+	_window.size = Vector2i(roundi(536*inner.aperture.aspect()),536) if id=="home" else Vector2i(384,536)
 	_window.world_3d = get_world_3d()
 	_window.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_window)
@@ -89,7 +89,25 @@ func _make_window() -> void:
 	_glass.albedo_texture = _window.get_texture()
 
 
+# A preview belongs to one open doorway. Neither leaf may retain the last
+# frame (especially a private room) after the view has been retired.
+func _drop_window() -> void:
+	if not _window: return
+	_window.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	for frame in [inner,frames.get(id)]:
+		if not is_instance_valid(frame): continue
+		frame.screen.hide()
+		frame.screen.material_override = null
+		frame.hinge.show()
+	_glass.albedo_texture = null
+	_window.queue_free()
+	_window = null
+	_view = null
+	_glass = null
+
+
 func _release() -> void:
+	_drop_window()
 	if space: space.queue_free()
 	space = null
 	room = null
@@ -182,10 +200,7 @@ func _step() -> void:
 	else:
 		inner.setup(Color(COLORS.get(id,"25605b")),1.1)
 	room.process_mode = Node.PROCESS_MODE_DISABLED
-	if not _window: _make_window()
-	# Match the projection to the narrower residential leaf. Restore
-	# the public doorway aspect on the next non-residential entrance.
-	_window.size = Vector2i(roundi(536*inner.aperture.aspect()),536) if id=="home" else Vector2i(384,536)
+	_make_window()
 
 
 func close_home() -> void:
@@ -193,7 +208,6 @@ func close_home() -> void:
 	swing = 0.
 	camera_across = false
 	if _stream: _stream.set_process(true)
-	if _window: _window.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	frames.home.unlatch(0.)
 	frames.home.hinge.show()
 	if space: space.hide()
@@ -245,9 +259,15 @@ func _process(_delta: float) -> void:
 	dst.screen.hide()
 	dst.hinge.hide()
 	src.hinge.show()
+	# Once both player and lens are outdoors the visit is over. Never
+	# project the old furnishings back into the street as the leaf closes.
+	if id=="home" and _crossed and not inside and not camera_across:
+		_window.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		src.cover(true)
+		return
 	src.screen.material_override = _glass
 	src.screen.visible = src.project(_view,town.camera.global_position,dst)
-	_window.render_target_update_mode = SubViewport.UPDATE_ONCE if src.screen.visible else SubViewport.UPDATE_DISABLED
+	_window.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if src.screen.visible else SubViewport.UPDATE_DISABLED
 
 
 func _source() -> DOOR:
@@ -309,7 +329,11 @@ func open(key: String) -> void:
 	if yard and (home.variant.is_empty() or not home.deadline or not home._at_door()): return
 	if id=="city_hall" and not inside: _lease = Time.get_ticks_msec()+8000
 	_latch_seconds = 0.
-	if _paths.is_empty(): _prepare(key)
+	if inner:
+		# Reopening a nearby room or leaving from inside.
+		space.show()
+		_make_window()
+	elif _paths.is_empty(): _prepare(key)
 	opening = true
 	_crossed = false
 
@@ -363,10 +387,8 @@ func _physics_process(delta: float) -> void:
 		if id=="home" and not inside:
 			close_home()
 			return
-		_window.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		for frame in [inner,frames[id]]:
-			frame.screen.hide()
-			frame.hinge.show()
+		_drop_window()
+		if not inside: space.hide()
 
 
 func _cross(p: Vector3) -> void:

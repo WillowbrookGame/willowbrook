@@ -156,6 +156,9 @@ func interact() -> void:
 		shop.interact()
 		return
 	if town.fishing_ui.game.equipped: town.fishing_ui.put_away()
+	if shop:
+		shop.process_mode = Node.PROCESS_MODE_INHERIT
+		shop.show()
 	_outward = inside
 	_latch_seconds = 0.
 	opening = true
@@ -201,6 +204,11 @@ func _physics_process(delta: float) -> void:
 	swing = MOTION.advance(swing,opening,not _outward and not inside,_latch_seconds,delta)
 	hinge.rotation.y = smoothstep(0.,1.,swing)*PI*.5*(-1. if _outward else 1.)
 	gate.disabled = swing>.82
+	if swing==0. and not inside:
+		# The physical room stays nearby for a quick return. The facade
+		# provides the closed view until the next interaction.
+		shop.hide()
+		shop.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _cross(enter: bool) -> void:

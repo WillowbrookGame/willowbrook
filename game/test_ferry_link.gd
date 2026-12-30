@@ -1,5 +1,5 @@
 extends SceneTree
-## --headless --fixed-fps 60 --script res://game/test_ferry_link.gd -- --ferry-stream --woods-full --town-stream
+## --headless --fixed-fps 60 --script res://game/test_ferry_link.gd -- --ferry-stream --woods-full --town-stream [--shared-world]
 const POSTCARD := "TownLayout/TownScenery/Waterfront/DistantBeachSnapshot"
 var town
 var link
@@ -33,6 +33,9 @@ func run() -> void:
 	var net = root.get_node("WillowbrookSession")
 	var player = town.player
 	var camera = town.camera
+	var shared := "--shared-world" in OS.get_cmdline_user_args()
+	var shuttle = town._ferry_landing()._boat.get_node("ShuttleArt")
+	if shared: check(link.get_parent()==town.shared_world,"Island mounted under the outdoor world")
 	for i in 6:
 		var home := i%2==1
 		player.global_position = town._ferry_landing().to_global(Vector3(0,.1,.7))
@@ -51,6 +54,10 @@ func run() -> void:
 		print(i," ",net.zone," ",player.global_position," ",link.costs," hold ",link._hold)
 		check(not town.changing and link.on_island!=home and player.is_on_floor(),"Crossing and ground")
 		check(town.camera==camera and player==town.player and not player.movement_locked,"Release")
+		if shared:
+			var vessel = town._ferry_landing()._boat.get_node_or_null("ShuttleArt")
+			check(is_instance_valid(shuttle) and vessel==shuttle and shuttle.is_visible_in_tree(),"Original shuttle at arrival")
+			check(town.find_children("ShuttleArt","Node3D",true,false).size()==1,"No duplicate ferry")
 		check(net.zone==("town" if home else "beach"),"Network zone")
 		var pos: Vector3 = net._presence_sample().position
 		check(pos.distance_to(Vector3(-5,0,55) if home else link.SPAWN)<.25,"Arrival coordinates")

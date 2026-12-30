@@ -22,11 +22,19 @@ var _ramp_shapes: Array[CollisionShape3D] = []
 var _materials := {}
 
 
-func build(destination: String) -> void:
+func build(destination: String, with_shuttle := true) -> void:
 	_boat = Node3D.new()
 	_boat.name = "WillowbrookShuttle"
 	add_child(_boat)
 	_boat.position = DOCK_ORIGIN
+	if with_shuttle: _build_shuttle()
+	# The rail behind the far side of the opening protects the pier edge.
+	_boundary(Vector3(2.78,1.10,4.12),Vector3(.16,2.82,1.32))
+	_build_gangway()
+	_build_wayfinding(destination)
+
+
+func _build_shuttle() -> void:
 	var ferry := SHUTTLE.instantiate() as Node3D
 	ferry.name = "ShuttleArt"
 	var vertex_paint := StandardMaterial3D.new()
@@ -39,10 +47,6 @@ func build(destination: String) -> void:
 		var plate := _block(_boat,Vector3(side*1.17,1.09,.64),Vector3(.085,.29,2.16),TEAL)
 		plate.name = "ShuttleNameplate"
 		_label(_boat,Vector3(side*1.221,1.09,.64),"WILLOWBROOK",.0047,side*PI*.5)
-	# Rail behind the far side of the opening protects the pier edge.
-	_boundary(Vector3(2.78,1.10,4.12),Vector3(.16,2.82,1.32))
-	_build_gangway()
-	_build_wayfinding(destination)
 
 
 func _build_wayfinding(destination: String) -> void:

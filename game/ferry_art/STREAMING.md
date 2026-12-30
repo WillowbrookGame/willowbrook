@@ -51,6 +51,15 @@ or boats run
 the imported project. This stores the original collision surfaces without
 scanning the meshes on the tablet.
 
+The shared swimmer view uses a separate south-facing mesh. After editing
+shops, the charter dock, shoreline decorations, ferry pier or promenade, run
+`godot --headless --path . --script res://game/bake_swim_beach.gd`
+in the imported project and keep `SwimBeach.res` alongside the other assets.
+The mesh takes over 38 m south of the island origin and hands back to the
+original groups at 30 m on the return. Check both directions and cancellation.
+The sand, water, fishing pier, ferry and collision stay live. A missing mesh
+leaves the full scenery visible.
+
 Run `godot --headless --fixed-fps 60 --script res://game/test_ferry_link.gd -- --ferry-stream --woods-full --town-stream`.
 Exercise the original beach and ferry tests without flags. Test the full
 Woods route with both links enabled. For Web, record the first and repeat
