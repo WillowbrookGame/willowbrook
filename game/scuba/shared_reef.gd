@@ -3,21 +3,27 @@ extends Node3D
 ## Reef metres. Town owns the camera, sky, sunlight, water and player.
 const Sector := preload("res://game/scuba/reef_sector.gd")
 const ROCK_MASK := 1 << 19
-const LAYOUT := "res://game/scuba/reef_layout.tscn"
+const FLOOR := preload("res://game/scuba/shared_floor.gdshader")
 var stream := preload("res://game/scuba/reef_stream.gd").new()
 var coral := ShaderMaterial.new()
 var sand := ShaderMaterial.new()
 var sweep := PhysicsShapeQueryParameters3D.new()
+var layout: PackedScene
 var tide := 0.
 var moon := -1.
+
+func _init(source: PackedScene) -> void:
+	layout = source
 
 func _ready() -> void:
 	var sphere := SphereShape3D.new()
 	sphere.radius = .36
 	sweep.shape = sphere
 	sweep.collision_mask = ROCK_MASK
-	sand.shader = preload("res://game/scuba/sand_light.gdshader")
-	coral.shader = preload("res://game/scuba/night_reef.gdshader")
+	sand.shader = FLOOR
+	sand.set_shader_parameter("surface_kind",1)
+	coral.shader = FLOOR
+	coral.set_shader_parameter("surface_kind",2)
 	var palette := StandardMaterial3D.new()
 	palette.vertex_color_use_as_albedo = true
 	palette.roughness = .9
@@ -26,16 +32,17 @@ func _ready() -> void:
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	# Read the authored placements off-tree. Only the original sand and
 	# sector anchors go live. Never activate a second world or launch boat.
-	var layout := (load(LAYOUT) as PackedScene).instantiate() as Node3D
-	for part in layout.get_children():
+	var terrain := layout.instantiate() as Node3D
+	layout = null
+	for part in terrain.get_children():
 		if part is Sector or part.name in [&"Seabed", &"OuterReef"]: continue
 		part.free()
-	add_child(layout)
-	var bed := layout.get_node("Seabed") as Node3D
+	add_child(terrain)
+	var bed := terrain.get_node("Seabed") as Node3D
 	for part: MeshInstance3D in bed.find_children("*","MeshInstance3D",true,false):
 		part.material_override = sand
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for anchor in layout.find_children("*","Node3D",true,false):
+	for anchor in terrain.find_children("*","Node3D",true,false):
 		if not anchor is Sector: continue
 		anchor.rock_layer = ROCK_MASK
 		var plants := anchor.name in [&"ReefGardensArt", &"Shoals", &"KingdomGardens", &"SanctuaryGardens"]

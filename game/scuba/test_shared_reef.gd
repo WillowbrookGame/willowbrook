@@ -19,7 +19,7 @@ func run() -> void:
 	town.mount_camera(camera)
 	var frame := Transform3D(Basis(Vector3.UP,deg_to_rad(140.)),Vector3(-48.5,-.16,287.23))
 	var patch := town.mount_region(&"BeachWater",frame)
-	var reef := Reef.new()
+	var reef := Reef.new(load("res://game/scuba/reef_layout.tscn"))
 	patch.add_child(reef)
 	var swimmer := frame * Vector3(0,-3,55)
 	var far := frame * Vector3(0,-2,325)
@@ -27,6 +27,13 @@ func run() -> void:
 	for kind in ["Camera3D","WorldEnvironment","DirectionalLight3D","SubViewport"]:
 		check(reef.find_children("*",kind,true,false).is_empty(),"Extra "+kind)
 	check(reef.get_node("ReefLayout/Seabed/Slope/Model").global_position.distance_to(frame.origin)<.001,"Sand origin")
+	check(reef.sand.shader == reef.coral.shader and reef.sand.shader == load("res://game/scuba/shared_floor.gdshader"), "Shared program")
+	check(reef.sand.get_shader_parameter("surface_kind")==1 and reef.coral.get_shader_parameter("surface_kind")==2,"Surface modes")
+	check(reef.layout == null,"Retained unused layout assets")
+	var original := preload("res://game/scuba/night_reef.gdshader")
+	var uniforms := original.get_shader_uniform_list().map(func(u): return u.name)
+	for key in ["moonlight","tide","diver","celebration","radius"]:
+		check(uniforms.has(key), "Missing standalone coral uniform "+key)
 	var home_count := reef.get_child_count()
 	for lap in 2:
 		reef.follow(swimmer,float(lap),.016)

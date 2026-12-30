@@ -13,6 +13,9 @@ var body: CharacterBody3D
 var field
 var region: Node3D
 var reef
+var reef_script: Script
+var reef_sand: PackedScene
+var reef_layout: PackedScene
 var reef_trial := "--shared-reef" in OS.get_cmdline_user_args()
 var bay: MeshInstance3D
 var sand: MeshInstance3D
@@ -69,8 +72,11 @@ func setup(owner_link) -> void:
 	region = town.shared_world.mount_region(&"BeachWater",field.frame)
 	region.hide()
 	bed = ShaderMaterial.new()
-	bed.shader = Shader.new()
-	bed.shader.code = """
+	if reef_trial:
+		bed.shader = load("res://game/scuba/shared_floor.gdshader")
+	else:
+		bed.shader = Shader.new()
+		bed.shader.code = """
 shader_type spatial;
 render_mode unshaded;
 uniform float night = 0.;
@@ -164,6 +170,27 @@ func _prepare() -> void:
 				if clip: town.arena_animation.play(clip)
 	stage += 1
 
+# The Web loader is synchronous. Read the script, sand and rest of the layout
+# on different frames of the equipped swim. Keep the sand referenced until
+# the layout takes ownership so its mesh isn't read twice.
+func _approach_reef() -> void:
+	if not reef_script:
+		reef_script = load("res://game/scuba/shared_reef.gd")
+	elif not reef_sand:
+		reef_sand = load("res://game/scuba/reef_kit/reef-sand.glb")
+	elif not reef_layout:
+		reef_layout = load("res://game/scuba/reef_layout.tscn")
+	elif point.z >= 154.:
+		reef = reef_script.new(reef_layout)
+		reef.name = "SharedReef"
+		region.add_child(reef)
+		_clear_reef_prep()
+
+func _clear_reef_prep() -> void:
+	reef_script = null
+	reef_sand = null
+	reef_layout = null
+
 func tick(_dt: float) -> void:
 	if stage < 0: return
 	if stage < 5: _prepare()
@@ -175,10 +202,8 @@ func tick(_dt: float) -> void:
 		return
 	var p := body.global_position
 	field.follow(field.frame.affine_inverse()*p)
-	if reef_trial and equipped and phase == "swim" and not reef and point.z >= 154.:
-		reef = load("res://game/scuba/shared_reef.gd").new()
-		reef.name = "SharedReef"
-		region.add_child(reef)
+	if reef_trial and equipped and phase == "swim" and not reef and point.z >= 150.:
+		_approach_reef()
 	elif reef:
 		# Leave a frame between mounting the sand and building the first rock.
 		reef.follow(point,maxf(0.,link._bay_moon),_dt)
@@ -464,6 +489,7 @@ func _present(dt: float, moving: bool) -> void:
 	else: camera.environment = before_fog
 
 func _restore() -> void:
+	_clear_reef_prep()
 	if reef:
 		reef.queue_free()
 		reef = null

@@ -25,6 +25,8 @@ The island link owns this view independently of the smaller beach water patch. W
 
 Use `?shared-world=1&island-travel=1&ocean-crossing=1&clear-water=1&shared-reef=1` on the streamed Town build. With gear on, swim south from the beach at x = 6 m. The existing sand and sector anchors mount in the beach's chart frame at z = 154 m. Streaming starts the next tick. Rocks use physics layer 20 for the swim sweep. The original Reef keeps its default collision layer. Walking ashore releases the Reef. Omit `shared-reef` for the W2 beach.
 
+On the W3 route, preparation begins at z = 150 m for an equipped swimmer. The script, sand and remaining layout load on separate ticks. Returning to land clears partial preparation. The shelf, Reef sand and coral use three material modes of `shared_floor.gdshader` to reuse one WebGL program. Sand retains moving light patterns with a fixed diffuse tint and clock-driven night colors. The shared and original coral shaders use the same glow calculation.
+
 This first corridor ends at z = 251 m before the platform. Only static terrain sectors participate. The pilot still reads the original layout resource and discards its other branches before tree entry. The rest of the Reef, wildlife, missions and multiplayer require separate integration. Run `godot --headless --script res://game/scuba/test_shared_reef.gd` in the imported project to check placement, collision, lighting inputs, eviction and camera continuity.
 
 ## Rebuild and verify
