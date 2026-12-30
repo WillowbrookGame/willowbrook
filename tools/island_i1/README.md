@@ -1,5 +1,8 @@
 # Island travel by sea and air
 
+The [W9 handoff](W9-integration.md) covers the shared world default in
+the connected preview, rollback, Lenovo results and remaining work.
+
 For the full game, start with the [connected preview](#i9---connected-game-preview).
 The earlier milestones below describe standalone test scenes. The normal
 Web export ignores this directory. The connected preview needs the staged
@@ -10,7 +13,7 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
-See the [W0 shared outdoor foundation](W0-shared-world.md) for the opt-in
+See the [W0 shared outdoor foundation](W0-shared-world.md) for the original opt-in
 Town view, region coordinates, rollback and migration inventory.
 
 ## O8 · Passing charters and platform pets
