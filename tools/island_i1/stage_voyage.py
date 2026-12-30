@@ -58,7 +58,7 @@ if '--connected' in sys.argv:
         dest = target/name
         dest.parent.mkdir(exist_ok=True,parents=True)
         shutil.copy2(src,dest)
-    for src in HERE.glob('connected*'):
+    for src in [*HERE.glob('connected*'), HERE/'shared_flight.gd', HERE/'flight_controls.gd']:
         meta['sha256'][src.relative_to(root).as_posix()] = hashlib.sha256(src.read_bytes()).hexdigest()
         if src.suffix=='.gd':
             shutil.copy2(src,target/src.name)

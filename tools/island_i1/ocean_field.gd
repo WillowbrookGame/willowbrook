@@ -202,6 +202,15 @@ func _tile(key:Vector2i) -> void:
 	layers[key]=tile
 	mount_root.add_child(tile)
 
+# The walker's next follow() rebuilds only the tiles at the arrival point.
+func suspend_tiles() -> void:
+	for tile in layers.values():
+		if tile: tile.queue_free()
+	drops+=layers.size()
+	layers.clear()
+	queue.clear()
+	cursor=Vector2i(-9999,-9999)
+
 func follow(at:Vector3) -> void:
 	var focus:=Vector2i(floori(at.x/SIZE),floori(at.z/SIZE))
 	if focus!=cursor:

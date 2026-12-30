@@ -102,7 +102,7 @@ func refresh(state: Dictionary,preparing: bool,progress: float,sent: bool) -> vo
 	elif preparing: status.text = "Preparing the plane..."
 	elif air.invite: status.text = "A pilot has a seat for you."
 	elif air.busy: status.text = "Plane away. Try the charter pier."
-	elif not air.license: status.text = "Ask for a guided ride to Snowbell."
+	elif not air.license: status.text = "Ask for a guided ride home." if state.port=="snow" else "Ask for a guided ride to Snowbell."
 	else: status.visible = false
 
 func _unhandled_key_input(event: InputEvent) -> void:

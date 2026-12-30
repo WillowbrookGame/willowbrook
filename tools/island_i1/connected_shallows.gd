@@ -27,12 +27,13 @@ static func enabled() -> bool:
 
 # Opaque beyond the local pane. Both passes sample the same chart and
 # waves in Reef metres. Keep the far surface flat and skip distant glints.
-static func surface(pose:Array, clear_patch:=false, bay:=false, two_sided:=false) -> ShaderMaterial:
+static func surface(pose:Array, clear_patch:=false, bay:=false, two_sided:=false, aerial:=false) -> ShaderMaterial:
 	var mat:=ShaderMaterial.new()
 	var flags:=""
 	if clear_patch: flags+="#define PANE\n"
 	if two_sided: flags+="#define BOTH_SIDES\n"
 	if bay: flags+="#define BAY\n"
+	if aerial: flags+="#define AERIAL\n"
 	var charted:=not bay and ResourceLoader.exists("res://voyage_shallows.res")
 	var fish:=charted and ResourceLoader.exists("res://voyage_fish.res")
 	if charted: flags+="#define BED\n"
@@ -40,10 +41,14 @@ static func surface(pose:Array, clear_patch:=false, bay:=false, two_sided:=false
 	mat.shader=Shader.new()
 	mat.shader.code=flags+"""
 shader_type spatial;
+#ifdef AERIAL
+render_mode world_vertex_coords, unshaded;
+#else
 #ifdef BOTH_SIDES
 render_mode world_vertex_coords, unshaded, fog_disabled, cull_disabled;
 #else
 render_mode world_vertex_coords, unshaded, fog_disabled;
+#endif
 #endif
 #include "res://game/scuba/reef_swell.gdshaderinc"
 uniform vec2 origin;

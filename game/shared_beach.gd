@@ -477,15 +477,15 @@ func _stream_platform() -> void:
 func shared_water(p: Vector3, margin:=0.) -> bool:
 	return p.z>=107.+margin and not key_port.is_empty()
 
-func _stream_snow(p: Vector3) -> void:
-	var gap := p.distance_to(snow_origin)
+func _stream_snow(p: Vector3, ahead := Vector3.INF, release_at := 455.) -> void:
+	var gap := minf(p.distance_to(snow_origin),ahead.distance_to(snow_origin))
 	if phase=="disembark" and helm and helm.state.port=="snow": gap=0.
 	if not snow and gap<395.:
 		snow=load("res://game/scuba/shared_snow.gd").new()
 		snow.name="Snowbell"
 		town.shared_world.add_child(snow)
 		snow.mount(self,snow_origin)
-	elif snow and gap>455.:
+	elif snow and gap>release_at:
 		snow.queue_free()
 		snow=null
 	elif snow:
@@ -524,7 +524,10 @@ func board_at_pier(state: Dictionary) -> void:
 	helm.receive(state)
 
 func _prompt() -> String:
-	if phase=="snow" and snow and not helm.at_berth(): return snow.prompt()
+	if phase=="snow" and snow and not helm.at_berth():
+		var prompt: String=snow.prompt()
+		if prompt=="Sky Pilot" and not helm.state.air.gate: return ""
+		return prompt
 	if phase=="swim":
 		var port=rescue.get("exit",{}).get("port")
 		if port=="lantern" and lantern and lantern.detail_ready: return "Climb ladder"
@@ -550,7 +553,10 @@ func interact() -> void:
 	if helm and (phase=="helm" or (helm.at_berth() and helm.prompt())):
 		helm.interact()
 	elif phase=="snow":
-		# Activities retain the existing isolated race and flight controls.
+		if snow.prompt()=="Sky Pilot":
+			link.open_snow_pilot()
+			return
+		# Only the race activities still use the isolated view.
 		_send_foot()
 		link.resume_voyage(helm.state,snow.prompt(),snow.foot)
 	elif gear and gear.pose: gear.finish()

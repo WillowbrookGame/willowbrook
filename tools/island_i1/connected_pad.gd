@@ -56,6 +56,9 @@ func _input(event: InputEvent) -> void:
 		if Menu.accepts(event) or (down and event.button_index==JOY_BUTTON_X):
 			menu.handle(host.desk.row,event,down and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_X],host._pick.bind("exit"))
 		return
+	if host.flight:
+		host.flight.pad_event(event,down)
+		return
 	var v = host.voyage
 	if not v or v.failure or v.exiting or v.state.is_empty(): return
 	if v.locker:

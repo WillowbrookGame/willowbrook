@@ -11,6 +11,7 @@ var waiting := 0
 var pickup_ui
 var overlay: CanvasLayer
 var voyage
+var flight
 var hidden_layers := []
 var mode := 0
 var last_mouse := Input.MOUSE_MODE_VISIBLE
@@ -70,6 +71,14 @@ func open(resume := false) -> void:
 		waiting = Time.get_ticks_msec()+6000
 
 func receive(packet: Dictionary) -> void:
+	if flight:
+		if packet.status=="active":
+			snapshot=packet.state
+			flight.receive(snapshot)
+		elif packet.status=="exit":
+			flight.finish_home()
+		elif packet.status=="denied": flight.abort()
+		return
 	if shore and shore.receive(packet): return
 	if packet.status=="overhead":
 		if underwater and voyage:
@@ -106,7 +115,7 @@ func receive(packet: Dictionary) -> void:
 			if voyage: voyage.latest = snapshot
 			if desk: _refresh_desk()
 
-func _mount() -> void:
+func _pause_walk() -> void:
 	active = true
 	controller.reset()
 	mode = town.process_mode
@@ -119,16 +128,44 @@ func _mount() -> void:
 	town.process_mode = PROCESS_MODE_DISABLED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if town.town_progress: town.town_progress._sync_marker()
+
+func _shared_sky() -> bool:
+	return town.shared_world!=null and net.open_ocean and "--shared-reef" in OS.get_cmdline_user_args()
+
+func _start_sky() -> void:
+	flight=load("res://shared_flight.gd").new()
+	add_child(flight)
+	flight.setup(self)
+
+func open_snow_pilot() -> void:
+	if not shore.helm.state.air.gate or flight: return
+	snapshot=shore.helm.state
+	shore.phase=""
+	_pause_walk()
+	_open_desk(false)
+	_start_sky()
+
+func _open_desk(pier: bool) -> void:
+	desk=Desk.new()
+	desk.pier=pier
+	desk.picked.connect(_pick)
+	add_child(desk)
+	move_child(controller,-1)
+	_refresh_desk()
+
+func _mount(resuming := true) -> void:
+	_pause_walk()
 	# Resume an occupied seat or an away port directly. Only idle home
 	# terminals have a choice to make before building the crossing.
 	var pier: bool = not snapshot.field and town._at_island_pier()
 	var field: bool = snapshot.field and town._at_field()
 	if (pier or field) and snapshot.port=="home" and not snapshot.aboard and not snapshot.air.pilot and not snapshot.air.rider:
-		desk = Desk.new()
-		desk.pier = pier
-		desk.picked.connect(_pick)
-		add_child(desk)
-		move_child(controller,-1)
+		_open_desk(pier)
+		if field and _shared_sky(): _start_sky()
+		return
+	if resuming and _shared_sky() and (snapshot.air.pilot or snapshot.air.rider or (snapshot.port=="snow" and not snapshot.aboard and not snapshot.has("rescue"))):
+		_start_sky()
+		flight.receive(snapshot)
 		return
 	town.hide()
 	_viewport()
@@ -139,7 +176,7 @@ func _mount() -> void:
 func resume_voyage(state: Dictionary, activity:="", foot:=Vector3.ZERO) -> void:
 	shore._restore()
 	snapshot=state
-	_mount()
+	_mount(false)
 	if activity and voyage:
 		voyage.shared_action=activity
 		voyage.shared_foot=foot
@@ -195,6 +232,9 @@ func _refresh_desk() -> void:
 func _pick(key: String) -> void:
 	if not desk or desk.leaving or boarding: return
 	if key=="exit":
+		if flight and snapshot.port=="snow":
+			flight.close_snow_desk()
+			return
 		desk.leaving = net._send_packet({"type":"islandTravel","op":"exit"})
 	elif choice=="" and desk.choices[key].visible:
 		choice = key
@@ -374,6 +414,10 @@ func _island_skyline() -> void:
 
 func _process(_dt: float) -> void:
 	if not net: return
+	if flight:
+		if net.admitted: flight.tick(_dt)
+		else: flight.abort()
+		return
 	if shore and shore.busy():
 		if not net.admitted: shore.cancel()
 		else: shore.tick(_dt)
@@ -499,6 +543,19 @@ func _enter_surf() -> void:
 	surf_after=Time.get_ticks_msec()+750
 	if net._send_packet({"type":"islandTravel","op":"open","surf":true}): waiting=Time.get_ticks_msec()+6000
 
+func _enter_beach(ferry) -> void:
+	if not ferry.on_island:
+		ferry._old_boundary = town.player.trail_boundary
+		ferry._old_mask = town.player.collision_mask
+		town.player.trail_boundary = ferry._limit
+		town.player.collision_mask = 3
+		ferry.on_island = true
+		ferry.berth(true)
+		ferry.island.depart(0.,ferry.sailing)
+		net.cross_ferry(town,ferry)
+		ferry.coast.enter()
+		ferry.dest = null
+
 func _land(terminal: String) -> void:
 	var air = town.air_link
 	var ferry = town.ferry_link
@@ -522,17 +579,7 @@ func _land(terminal: String) -> void:
 		if not air.inside: air._cross(true)
 		town.player.global_position = air.field.to_global(AIR+Vector3(0,.15,2))
 	else:
-		if not ferry.on_island:
-			ferry._old_boundary = town.player.trail_boundary
-			ferry._old_mask = town.player.collision_mask
-			town.player.trail_boundary = ferry._limit
-			town.player.collision_mask = 3
-			ferry.on_island = true
-			ferry.berth(true)
-			ferry.island.depart(0.,ferry.sailing)
-			net.cross_ferry(town,ferry)
-			ferry.coast.enter()
-			ferry.dest = null
+		_enter_beach(ferry)
 		var at:=PIER+Vector3(-1,.15,0)
 		if walk_out.size()==2:
 			at=Vector3(walk_out[0],.48,walk_out[1])
@@ -555,6 +602,9 @@ func _land(terminal: String) -> void:
 	net._send_pose()
 
 func cancel() -> void:
+	if flight:
+		flight.abort()
+		return
 	if shore and shore.busy():
 		shore.cancel()
 		return
@@ -586,8 +636,11 @@ func cancel() -> void:
 	if overlay: overlay.queue_free()
 	overlay = null
 	view = null
+	_resume_walk(true)
+
+func _resume_walk(refresh: bool) -> void:
 	town.process_mode = mode
-	if net.ocean_entry: town._apply_player_avatar(net.player_avatar_id())
+	if refresh and net.ocean_entry: town._apply_player_avatar(net.player_avatar_id())
 	town.show()
 	for layer in hidden_layers:
 		if is_instance_valid(layer): layer.show()

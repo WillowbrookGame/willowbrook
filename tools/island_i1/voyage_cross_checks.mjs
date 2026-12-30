@@ -165,3 +165,45 @@ console.log('PASS seven late wave-offs, vertical lift and lateral rail clearance
 assert(minCable>4 && minCable<Infinity && minRail>10 && minRail<Infinity);
 assert(minBridge>4 && minVillage>2 && minPeak>4);
 console.log('Bridge and village vertical, peaks horizontal after 6 m buffer (m)', {minBridge,minVillage,minPeak});
+
+// Drop the pilot during each committed approach. Recovery must leave the
+// departure gate usable, without crediting a landing or holding the strip.
+for(const destination of ['snow','home']){
+  const route=new Crossing(sea), p=route.join();
+  function send(op, extra={}){
+    route.command(p,{op,flight:route.flight,...extra});
+  }
+  function depart(){
+    send('strip',{port:p.port});
+    send('guideRide');
+    assert.equal(route.air.pilot,p);
+  }
+  function advanceTo(predicate){
+    for(let i=0;i<10000 && !predicate();i++){
+      const b=route.air.plane;
+      send('strip',{port:Math.hypot(b.x+321,b.z-771)<405?'snow':'home'});
+      route.advance();
+    }
+    assert(predicate(),route.air.phase);
+  }
+  if(destination==='home'){
+    depart();
+    advanceTo(()=>!route.seat(p));
+  }
+  const origin=p.port, visits=p.visits;
+  depart();
+  advanceTo(()=>route.air.phase===(destination==='snow'?'descent':'final'));
+  assert.equal(route.reserved,destination);
+  route.leave(p);
+  assert.equal(route.reserved,null);
+  assert.equal(route.join(p.key),p);
+  send('touchdown');
+  assert(!route.seat(p) && route.atGate(p));
+  assert.equal(p.port,origin);
+  assert.equal(p.visits,visits);
+  depart();
+  advanceTo(()=>!route.seat(p));
+  assert.equal(p.port,destination);
+  assert.equal(p.visits,visits+1);
+  console.log('PASS disconnect on approach, recover at',origin,'and land at',destination);
+}
