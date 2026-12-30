@@ -37,6 +37,7 @@ async function connect(seed){
    const m=JSON.parse(raw);
    if(m.type==='welcome')Object.assign(c,{profile:m.progress,id:m.id});
    if(m.type==='world')c.world=m;
+   if(m.type==='islandTravel'&&m.status==='wet')c.entry=m.entry;
    if(m.type==='progress')c.reply=m;
  });
  await once(ws,'open');
@@ -72,4 +73,35 @@ try{
  assert.equal(old.profile.diveStyle.dives,8);
  assert.equal(fresh.profile.diveStyle.dives,0);
  console.log('PASS rejected dry dive and photo, preserved worn gear and fresh profile on restart');
+ // The ordinary player can watch an equipped friend leave the beach.
+ const sand=(client,x,sharedReef=true)=>client.send({type:'move',zone:'beach',x,z:3.5,y:.1,
+   yaw:0,moving:false,grounded:true,sharedReef});
+ const open=client=>client.send({type:'islandTravel',op:'open',surf:true});
+ const visitor=(viewer,peer)=>viewer.world?.shorePlayers?.find(row=>row.id===peer.id);
+ sand(old,-11);
+ sand(fresh,-10,false);
+ await until(()=>old.world?.shorePlayers&&fresh.world?.zone==='beach','dry visitors');
+ assert.equal(old.world.shorePlayers.length,0);
+ assert(!fresh.world.shorePlayers);
+ open(fresh);
+ await until(()=>visitor(old,fresh)?.surfaceSwim,'surface swimmer');
+ const row=visitor(old,fresh);
+ assert(!('diveLook' in row||'diveStyle' in row||'ticket' in row||'pets' in row));
+ assert(!fresh.world.shorePlayers);
+ sand(old,51);
+ await until(()=>old.world.shorePlayers?.length===0,'range limit');
+ sand(old,-11);
+ await until(()=>visitor(old,fresh),'near again');
+ open(old);
+ old.send({type:'islandTravel',op:'submerge'});
+ await until(()=>old.entry,'diver ticket');
+ old.send({type:'move',zone:'reef',x:old.entry.x,z:old.entry.z,y:0,yaw:0,moving:false,grounded:false});
+ await until(()=>old.world.zone==='reef'&&visitor(old,fresh)?.surfaceSwim,'shared water');
+ assert.equal(old.world.shorePlayers.length,1);
+ sockets.shift().terminate();
+ await until(()=>!fresh.world.presence.some(r=>r.alias===seedAccounts[0].username),'departure');
+ const again=await connect(seedAccounts[0]);
+ assert.equal(again.profile.diveStyle.dives,8);
+ assert(again.profile.wearingDiveGear);
+ console.log('PASS shared beach, opt-in, range, swimming and reconnect without credit');
 }finally{await close();}

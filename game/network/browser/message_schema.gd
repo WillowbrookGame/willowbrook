@@ -196,6 +196,13 @@ static func _reef_y(v: Dictionary) -> float:
 	if not _num(v.get("x"),-240,240) or not _num(v.get("z"),-240,240): return -30
 	return preload("res://game/scuba/deep_log.gd").minimum(Vector3(v.x,0,v.z))
 
+static func _shore_pose(v: Variant) -> bool:
+	if not _pose(v): return false
+	if v.zone=="beach": return not v.has("surfaceSwim")
+	if v.zone!="reef" or v.get("openOcean")!=true: return false
+	if v.has("surfaceSwim"): return v.surfaceSwim==true and not v.has("diveLook") and v.y==0
+	return v.has("diveLook")
+
 static func _pose(v: Variant) -> bool:
 	if v is Dictionary and v.has("woodsPaddle") and (v.get("zone")!="woods" or not v.woodsPaddle is bool): return false
 	if not v is Dictionary or v.get("zone") not in ZONES:
@@ -911,6 +918,7 @@ static func valid(message: Variant) -> bool:
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false
 			if m.has("yards") and (m.get("zone")!="town" or not _yard_public(m.yards)):
 				return false
+			if m.has("shorePlayers") and (m.get("zone") not in ["beach","reef","private"] or not _rows(m.shorePlayers,MAX_BROWSER_CONNECTIONS-1,_shore_pose)): return false
 			return (not m.has("vehicles") or (m.get("zone") in ["town","neighborhood"] and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),MAX_BROWSER_CONNECTIONS-1,_pose) and _rows(m.get("presence"),MAX_BROWSER_CONNECTIONS,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
 		"progress":
 			if m.get("action") == "housing" and m.get("operation") == "paint":

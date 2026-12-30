@@ -407,6 +407,24 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
    // Visitors see trophy unlocks only at the Dive Shop. Times and balances stay private.
    if(accounts&&q.zone==='dive_shop')presence=presence.map((row,i)=>all[i]===q?row:
     {...row,reefWins:all[i].profile.coralWins??[0,0,0,0],raceCups:raceRecord(all[i].profile)?.cups??0,canyonPrizes:canyonPrizes(all[i].profile),cityPrizes:cityPrizes(all[i].profile),nurseryPrizes:nurseryPrizes(all[i].profile),deepPrizes:deepPrizes(all[i].profile),gearPrizes:gearLog(all[i].profile),stormPrizes:stormLog(all[i].profile),subPrizes:subLog(all[i].profile),nightPrizes:nightLog(all[i].profile),prismPrizes:[0,1,3,15][prismLog(all[i].profile)>>9]});
+   // Supplement the normal beach roster only for opt-in viewers. The
+   // receiver is still in Town's scene while its server zone changes.
+   let shorePlayers;
+   const eye=q.sharedReef && travel?.shorePoint?.(q,now);
+   if(eye){
+    shorePlayers=[];
+    for(const p of all){
+     if(p===q || (hideSeek&&!hideSeek.visible(q,p)))continue;
+     const at=travel.shorePoint(p,now);
+     if(!at || (!eye.wet&&!at.wet) || Math.hypot(at.x-eye.x,at.z-eye.z)>48)continue;
+     if(at.surface){
+      // Only public avatar data and the server's paddle pose leave this private zone.
+      shorePlayers.push({id:p.profile.id,alias:p.profile.username,character:character(p.profile),
+       ...wearing(p.profile),zone:'reef',openOcean:true,grounded:false,...at.surface,
+       ...(at.suit?{diveLook:at.suit}:{surfaceSwim:true})});
+     }else shorePlayers.push(publicPlayer(p));
+    }
+   }
    const lane=connected(q);
    const players=q.zone==='private'?[]:all.filter(p=>p!==q&&
     ((p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock))||
@@ -416,7 +434,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
    const neighborhoodLots=q.zone==='neighborhood'?accounts.state.homes.filter(h=>h.address?.block===q.housingBlock)
     .map(h=>({lot:h.address.lot,variant:h.variant,...(q.housePaint?{paint:normalizedHousePaint(h.paint)}:{}),fence:h.yardUpgrades?.fence===true,trees:h.yardUpgrades?.trees===true,decor:h.yardUpgrades?.decor===true})):null;
    const bench=makerBarn.view(q,now,players);
-   send(q.ws,{type:'world',zone:q.zone,...(lane?{cedarLots:cedarLots(accounts.state.homes)}:{}),
+   send(q.ws,{type:'world',zone:q.zone,...(shorePlayers?{shorePlayers}:{}),...(lane?{cedarLots:cedarLots(accounts.state.homes)}:{}),
     ...(lane&&q.fourStreets?{fourStreets:true,
      ...(q.growingLane?{nearbyStreets:nearbyStreets(accounts.state.homes,q)}:{}),
      ...(isOpenNeighborhood(accounts.state.homes,2)?{fernLots:cedarLots(accounts.state.homes,2)}:{}),
@@ -987,6 +1005,8 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
      pose.stroke=m.stroke===true;
     }
     // Cosmetic only. Clear previous gear even when an older client omits it.
+    if(pose.zone==='beach')p.sharedReef=!!travel?.chart&&m.sharedReef===true;
+    else if(!travel?.active(p))p.sharedReef=false;
     pose.cedarLane=enableNeighborhoods&&m.cedarLane===true;
     pose.mapleLane=pose.cedarLane&&m.mapleLane===true;
     pose.mapleReady=pose.mapleLane&&m.mapleReady===true;

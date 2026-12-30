@@ -250,6 +250,27 @@ func covers(p: Vector3, dir: Vector3) -> bool:
 func busy() -> bool:
 	return phase != ""
 
+# Keep a single visitor registry. The session converts beach-local rows to
+# Town once, so bring incoming Reef poses into the beach frame first.
+func append_visitors(visible: Array, visitors: Array, beach: Node3D) -> void:
+	var frame: Transform3D = beach.global_transform.affine_inverse()*field.frame
+	for peer: Dictionary in visitors:
+		var p := Vector3(peer.x,peer.y,peer.z)
+		var wet: bool = peer.zone=="reef"
+		var surface: bool = peer.get("surfaceSwim",false)
+		var yaw: float = peer.yaw
+		if wet:
+			p = frame*p
+			yaw += frame.basis.get_euler().y
+			if surface: p.y -= .41 if peer.moving else .87
+		visible.append({"zone":"beach","id":int(peer.id),"alias":String(peer.alias),
+			"character":peer.get("character","male-a"),"style":peer.get("style","-----"),
+			"wornSuit":peer.get("wornSuit",""),"diveLook":peer.get("diveLook","00000"),
+			"companionSpecies":peer.get("companionSpecies") if not wet else null,
+			"surfaceHeight":SEA,"waterMode":("surface" if surface else "diver") if wet else "",
+			"seaScooter":peer.get("seaScooter",""),"position":p,"yaw":yaw,
+			"moving":peer.moving,"grounded":peer.grounded})
+
 func _send(op: String, data := {}) -> bool:
 	data.type = "islandTravel"
 	data.op = op
@@ -339,6 +360,7 @@ func receive(m: Dictionary) -> bool:
 				var dry: Array = m.get("walk",[])
 				shore_goal = town.ferry_link.to_global(Vector3(dry[0],0.,dry[1])) if dry.size()==2 else start
 				phase = "walk"
+				next_packet = 0
 				timeout = 0
 				up.hide()
 				down.hide()
@@ -425,6 +447,15 @@ func advance(dt: float, motion: Vector2) -> void:
 		phase = "swim"
 		wading = field.water(point)==3 and floor_y > -1.13
 	_present(dt,moving)
+	# The server has approved the landing. Publish the actual wading steps
+	# until the regular beach controller takes over at the dry endpoint.
+	if phase=="walk" and Time.get_ticks_msec()>=next_packet:
+		var beach: Node3D = town.ferry_link
+		var at := beach.to_local(body.global_position)
+		var yaw := atan2(stride.x,stride.z)-beach.global_rotation.y
+		net._send_packet({"type":"move","zone":"beach","sharedReef":reef_trial,
+			"x":at.x,"y":at.y,"z":at.z,"yaw":wrapf(yaw,-PI,PI),"moving":moving,"grounded":true})
+		next_packet = Time.get_ticks_msec()+90
 	if phase=="walk" and stride.length()<.08:
 		body.global_position = shore_goal
 		_restore()

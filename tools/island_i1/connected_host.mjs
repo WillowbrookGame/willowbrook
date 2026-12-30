@@ -179,6 +179,18 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
     }
     // Keep the charter checkpoint while the ordinary Reef peer is active.
     // The surveyed launch is the ladder lip in Reef coordinates.
+    // One world tick may fall between a confirmed landing and the first
+    // beach move. Keep only the approved waterline pose during that handoff.
+    const landings=new WeakMap();
+    function board(q,p,m){
+      const at=m.action==='land' && chart && shorePoint(p,Date.now());
+      if(!rescue?.board(q,p,m))return false;
+      if(at && q.walkOut){
+        const surface=at.surface??{x:p.x,z:p.z,y:0,yaw:p.yaw,moving:false};
+        landings.set(p,{...at,surface,suit:q.suit,until:Date.now()+350});
+      }
+      return true;
+    }
     function surface(p,m){
       const q=active.get(p);
       if(!q?.diving)return false;
@@ -187,7 +199,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
       const stranded=m.op==='recoverDiver' && help && Date.now()-help.start>=3000 &&
         Date.now()-help.start<=32000 && Math.hypot(p.x-help.x,p.y-help.y,p.z-help.z)<1.5;
       const pickup=!!m.action;
-      if(pickup && (m.op!=='surface'||!rescue?.board(q,p,m))){
+      if(pickup && (m.op!=='surface'||!board(q,p,m))){
         reply(p,{status:'tooFar'});
         return false;
       }
@@ -362,7 +374,7 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
         if(m.op==='inviteSwimmer')return rescue.invite(q,m);
         if(m.op==='pickup'){
           if(['call','cancel'].includes(m.action))rescue.command(q,p,m);
-          else if(!q.diving)rescue.board(q,p,m);
+          else if(!q.diving)board(q,p,m);
           return publish(p,q);
         }
       }
@@ -464,6 +476,33 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
       // Allow the fastest ride and packet jitter, never a jump to another mission.
       return Math.hypot(pose.x-p.x,pose.y-p.y,pose.z-p.z)<=3+24*Math.max(0,now-p.updated)/1000;
     }
-    return {oceanEntry,chart,diveTicket,accepts,handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
+    // The shared beach is a view of existing server-authorized positions.
+    // Never treat a private room, a passenger or a disconnected seat as a swimmer.
+    function shorePoint(p,now){
+      if(!chart)return;
+      const q=active.get(p);
+      const landing=landings.get(p);
+      if(landing){
+        if(p.zone==='private' && (!q||q.walkOut) && now<landing.until)return landing;
+        landings.delete(p);
+      }
+      if(!q){
+        if(p.zone==='beach' && now-p.updated<1800)return {x:-5-p.x,z:144-p.z};
+        return;
+      }
+      if(!q.online || q.boat)return;
+      if(q.diving && p.zone==='reef' && now-p.updated<1800){
+        return {...chart.town(p.x,p.z),wet:true};
+      }
+      if(p.zone!=='private')return;
+      // Cover the approval round trip before the first accepted Reef move.
+      const at=q.diving?q.entry:q.rest?.kind==='swim'?q.rest:null;
+      if(!at)return;
+      const {x,z}=q.diving?at:reefPoint(w.sea,at.x,at.z);
+      const yaw=at.yaw+chart.reef[2]*Math.PI/180;
+      return {...chart.town(x,z),wet:true,suit:q.suit,surface:{x,z,y:0,
+        yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),moving:!!at.moving}};
+    }
+    return {oceanEntry,chart,shorePoint,diveTicket,accepts,handle,leave,recovery,surface,diving:p=>!!active.get(p)?.diving,active:p=>active.has(p),close(){clearInterval(timer);for(const p of active.keys())leave(p);}};
   };
 }

@@ -29,7 +29,19 @@ On the W3 route, preparation begins at z = 150 m for an equipped swimmer. The sc
 
 This first corridor ends at z = 251 m before the platform. The shared and standalone routes use `reef_lanes.gd` for the eight authored schools, two solitary fish and the west shelf shoal. The shared route reads the lane markers before discarding unused branches of the layout. Positions are in Reef metres. The school meshes and Swim animations exist only while their sector is active.
 
-Four additional clownfish circle the outer Sanctuary rocks in the shared trial. Their lane loads its asset within 34 m of the lane bounds, starts swimming at 28 m and retires past 42 m. They do not add photo targets or new rewards. The original mission animals, including the whale patrol and turtle rescue, still belong to their respective activities. Multiplayer divers remain separate work.
+Four additional clownfish circle the outer Sanctuary rocks in the shared trial. Their lane loads its asset within 34 m of the lane bounds, starts swimming at 28 m and retires past 42 m. They do not add photo targets or new rewards. The original mission animals, including the whale patrol and turtle rescue, still belong to their respective activities.
+
+### Nearby swimmers on the W3 beach
+
+The shared Reef flag opts the browser into nearby swimmer poses. Start two players with the flags above, walk south off the beach with different suits and return at different times. Check a dry observer, a surface swimmer and two divers. The lobby, ticket, pickup and progress protocols keep their original roles.
+
+- The host maps agreed beach, paddle and open-ocean positions into Town metres for a 48 m horizontal range check. It sends public beach or Reef poses only when at least one person is wet. The landing keeps the approved waterline pose for up to 350 ms while the first wading step arrives. No server-side zone, position or credit is inferred from this display pose.
+- The client uses the existing visitor ID and converts the poses once into the shared scene. Retire the old visual before changing rigs. Build at most one new swimmer per frame. Keep outfits and motion nearby. Drop bubbles at 12 m, hide labels at 16 m and animate skeletons at 10 Hz beyond 20 m. The shared visitor uses smaller tinted bubbles with a standard instanced material. The standalone diver retains the original film effect.
+- Run `node tools/island_i1/ocean_peer_checks.mjs STAGE` with the prepared open-ocean stage. It starts its own temporary server. Check public and private fields, range, opt-in, gear, disconnect and reconnect.
+
+30 Dec 2026 · One Lenovo TB361FU and a desktop diver completed the night corridor with a separate observer. Both saved one dive each. The full swim averaged 43.8 FPS offshore, 49.1 near the rocks and 26.9 returning to Town. The initial 344.1 ms wade included 258.3 ms of graphics checks. Using smaller tinted bubbles and Town’s standard instanced shader removed the extra program on both devices. On the Lenovo, the worst wading frame fell from 344.1 to 30.6 ms. The shorter follow-up had no movement frames at or above 100 ms. The forced beach setup still took a 428.3 ms frame. The full swim credited both players once and the short swim credited neither.
+
+Keep the flag off by default. Follow up on the return view, forced beach setup, natural arrival, larger groups, shared missions, the platform ladder, dawn and a repeat dive.
 
 Run `godot --headless --script res://game/scuba/test_shared_reef.gd` in the imported project to check placement, collision, lighting inputs, wildlife movement, eviction and camera continuity. Check the original route with `godot --headless --fixed-fps 60 --script res://game/scuba/test_scuba_stream.gd`.
 

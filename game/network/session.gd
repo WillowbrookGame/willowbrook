@@ -1022,18 +1022,25 @@ func _draw_ghosts(delta: float) -> void:
 		return
 	for id: int in _ghosts.keys():
 		if not visible_rows.has(id):
+			_ghosts[id].node.hide()
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
 	# Spread a group arrival over rendered frames. Keep existing friends moving.
 	var added_climber := false
+	var added_swimmer := false
 	for id: int in visible_rows:
 		var row: Dictionary = visible_rows[id]
 		var character := AVATAR_CATALOG.sanitize(row.get("character"))
 		var style := str(row.get("style","-----"))
-		if _ghosts.has(id) and (_ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("wornSuit","")!=row.get("wornSuit","") or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
+		var water: String = row.get("waterMode","")
+		if _ghosts.has(id) and (_ghosts[id].get("waterMode","") != water or _ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("wornSuit","")!=row.get("wornSuit","") or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
+			_ghosts[id].node.hide()
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
 		if not _ghosts.has(id):
+			if not water.is_empty():
+				if added_swimmer: continue
+				added_swimmer = true
 			if zone=="balloon_climb":
 				if added_climber: continue
 				added_climber = true
@@ -1064,6 +1071,9 @@ func _draw_ghosts(delta: float) -> void:
 		else:
 			ghost.global_position = ghost.global_position.lerp(row.position, 1.0 - exp(-18.0 * delta))
 		ghost.rotation.y = lerp_angle(ghost.rotation.y, row.yaw, 1.0 - exp(-18.0 * delta))
+		if not water.is_empty():
+			_draw_swimmer(_ghosts[id],row,delta)
+			continue
 		if zone == "reef":
 			DIVER_VIEW.ride(_ghosts[id].model, _ghosts[id].animation, bool(row.moving), row.get("seaScooter",""))
 			continue
@@ -1174,6 +1184,18 @@ func _draw_ghosts(delta: float) -> void:
 				SCOOTER_RIDER.present(model,footprint+Vector3(0,0,SCOOTER_RIDER.STAND.z).rotated(Vector3.UP,ghost.rotation.y))
 
 
+# Keep interpolation fluid even when a distant skeleton updates at 10 Hz.
+func _draw_swimmer(view: Dictionary, row: Dictionary, delta: float) -> void:
+	var gap := _player.global_position.distance_to(view.node.global_position)
+	view.tag.visible = gap < 16.
+	if view.breath: view.breath.visible = gap < 12.
+	view.animation_time += delta
+	if gap > 20. and view.animation_time < .1: return
+	var animator: AnimationPlayer = view.animation
+	DIVER_VIEW.ride(view.model,animator,row.moving,row.seaScooter)
+	animator.advance(minf(view.animation_time,.15))
+	view.animation_time = 0.
+
 func _make_visitor_label(root: Node3D, alias: String) -> Label3D:
 	var label := Label3D.new()
 	label.name = "VisitorName"
@@ -1187,24 +1209,34 @@ func _make_visitor_label(root: Node3D, alias: String) -> Label3D:
 
 
 func _make_land_or_reef_visitor(root: Node3D, row: Dictionary, id: int, character: String, style: String) -> void:
-	var model := DIVER_VIEW.instantiate(character) if zone == "reef" else AVATAR_CATALOG.instantiate_player(character,AVATAR_CATALOG.Activity.LAND,style)
+	var water: String = row.get("waterMode","")
+	var diver := zone=="reef" or water=="diver"
+	var model := DIVER_VIEW.instantiate(character) if diver else AVATAR_CATALOG.instantiate_player(character,AVATAR_CATALOG.Activity.LAND,style)
 	var suit: String=row.get("wornSuit","")
-	if not suit.is_empty() and zone!="reef":
+	if not suit.is_empty() and not diver:
 		var gear=load("res://game/scuba/dive_look.gd")
 		model=gear.walker_model(model,AVATAR_CATALOG,character)
-		gear.dress(model,suit)
 	root.add_child(model)
+	# Wearable sockets read the live skeleton's world transform.
+	if not suit.is_empty() and not diver:
+		DIVER_VIEW.LOOK.dress(model,suit)
 	model.rotation.y = PI
 	model.scale = Vector3.ONE * (2.9 if zone == "beach" else 2.5)
 	var name_tag:=_make_visitor_label(root, row.alias)
 	var animation := AVATAR_CATALOG.animator(model)
-	if zone == "reef":
+	if diver or water=="surface":
 		# A diver can swim directly between the follow camera and its owner.
 		name_tag.visibility_range_begin=2.8
 		name_tag.visibility_range_begin_margin=.2
 		model.rotation.y = 0.0 # Reef yaw already describes the +Z-facing avatar.
-		animation = DIVER_VIEW.fit(model,row.get("diveLook","00000"))
+		animation = DIVER_VIEW.fit(model,row.get("diveLook","00000")) if diver else DIVER_VIEW.SWIM.bind(model)
 	_ghosts[id] = {"node":root,"model":model,"animation":animation,"character":character,"style":style,"diveLook":row.get("diveLook","00000"),"wornSuit":suit,"companion":null,"kind":""}
+	if not water.is_empty():
+		if diver and model.has_node("RegulatorBubbles"):
+			model.get_node("RegulatorBubbles").shared_surface(row.surfaceHeight)
+		animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_ghosts[id].merge({"waterMode":water,"animation_time":0.,"tag":name_tag,
+			"breath":model.get_node_or_null("RegulatorBubbles")})
 
 
 func _set_status(message: String) -> void:
