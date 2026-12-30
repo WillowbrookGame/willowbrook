@@ -19,7 +19,7 @@ func mount(swim) -> void:
 	set_process(false)
 
 func _listener() -> Vector3:
-	return get_parent().to_local(shore.body.global_position if shore.phase in ["deck","key","up_ladder","diving"] else shore.point)
+	return get_parent().to_local(shore.body.global_position if shore.phase in ["deck","key","snow","up_ladder","diving"] else shore.point)
 
 func _in_range() -> bool:
 	# The shared water uses the regular depth buffer, including the Reef rocks.

@@ -197,13 +197,13 @@ static func _reef_y(v: Dictionary) -> float:
 	return preload("res://game/scuba/deep_log.gd").minimum(Vector3(v.x,0,v.z))
 
 static func _shore_pose(v: Variant) -> bool:
-	if not _pose(v): return false
+	if not _pose(v,true): return false
 	if v.zone=="beach": return not v.has("surfaceSwim")
 	if v.zone!="reef" or v.get("openOcean")!=true: return false
 	if v.has("surfaceSwim"): return v.surfaceSwim==true and not v.has("diveLook") and v.y==0
 	return v.has("diveLook")
 
-static func _pose(v: Variant) -> bool:
+static func _pose(v: Variant, shore := false) -> bool:
 	if v is Dictionary and v.has("woodsPaddle") and (v.get("zone")!="woods" or not v.woodsPaddle is bool): return false
 	if not v is Dictionary or v.get("zone") not in ZONES:
 		return false
@@ -226,6 +226,8 @@ static func _pose(v: Variant) -> bool:
 	if v.has("glide") and ((not skyhill and (v.zone != "town" or v.get("grounded") != false or v.has("vehicleSeat"))) or v.get("rest","") != "" or not SKYHILL.valid_glide(v.glide)):
 		return false
 	var max_xz := 1200. if v.zone=="reef" and v.get("openOcean",false)==true else SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else (256.0 if v.zone=="neighborhood" else 240.0))
+	# Shore visitors are projected into beach space from the entire ocean chart.
+	if shore and v.zone=="beach": max_xz=1200.
 	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),WEST_STREET_LIMIT if v.zone=="neighborhood" else -max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
@@ -929,7 +931,7 @@ static func valid(message: Variant) -> bool:
 				if m.has("neighborhoodLots") and not _rows(m.neighborhoodLots,8,func(r): return _yard_flags(r) and _whole(r.get("lot"),0,7) and r.get("variant") in ["starter","cottage","family"] and (not r.has("paint") or (r.size()==6 and house_paint_id(r.paint)))): return false
 			if m.has("yards") and (m.get("zone")!="town" or not _yard_public(m.yards)):
 				return false
-			if m.has("shorePlayers") and (m.get("zone") not in ["beach","reef","private"] or not _rows(m.shorePlayers,MAX_BROWSER_CONNECTIONS-1,_shore_pose)): return false
+			if m.has("shorePlayers") and (m.get("zone") not in ["beach","reef","private","snowbell"] or not _rows(m.shorePlayers,MAX_BROWSER_CONNECTIONS-1,_shore_pose)): return false
 			return (not m.has("vehicles") or (m.get("zone") in ["town","neighborhood"] and _vehicle_world(m.vehicles))) and m.get("zone") in ZONES and _rows(m.get("players"),MAX_BROWSER_CONNECTIONS-1,_pose) and _rows(m.get("presence"),MAX_BROWSER_CONNECTIONS,_alias_row) and _fish_world(m) and _hide_seek_state(m.get("hideSeek")) and (not m.has("playground") or (m.zone=="town" and _playground_state(m.playground))) and (not m.has("homeScene") or (m.zone=="private" and _home_scene(m.homeScene))) and (not m.has("homeExteriors") or (m.zone=="town" and _home_exteriors(m.homeExteriors)))
 		"progress":
 			if m.get("action") == "housing" and m.get("operation") == "paint":

@@ -616,9 +616,19 @@ func _send(m: Dictionary) -> void:
 	m.type = "islandTravel"
 	account._send_packet(m)
 
+var shared_action := ""
+var shared_foot := Vector3.ZERO
+
 func _note(what: String) -> void:
 	if what=="festival_constructed": rally.session = account
 	super._note(what)
+	if what=="land" and shared_action and state.ashore:
+		rally.player.position=shared_foot+Vector3.UP*.08
+		rally.walk_view()
+		if shared_action!="Sky Pilot":
+			in_activity=true
+			rally.open_activity(shared_action)
+		shared_action=""
 
 func exit_terminal() -> void:
 	if exiting or state.is_empty() or state.port!="home" or state.aboard or _flying(): return

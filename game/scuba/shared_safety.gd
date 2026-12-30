@@ -39,7 +39,7 @@ func _jump_key() -> String:
 	var s: Dictionary=shore.helm.state
 	if not s.get("jump",0) or s.pending or s.adrift or shore.helm.prompt(): return ""
 	if s.helm and absf(s.boat.speed)>.1: return ""
-	# Until island shores join W4, stay inside the beach and Reef chart.
+	# Keep jumps in surveyed water with a reachable rescue port.
 	if not _channel(Vector3(s.boat.x,0,s.boat.z),5.): return ""
 	return "%s/%s/%s"%[s.craft,s.jump,s.helm]
 
@@ -54,15 +54,17 @@ func _channel(p: Vector3, margin: float) -> bool:
 		if here.distance_to(dock)<=gap+margin*2.: return false
 	return true
 
-func _at_key_ladder() -> bool:
+func _at_island_ladder() -> bool:
+	if shore.phase=="snow": return shore.helm.state.get("ladder",false) and shore.snow.foot.distance_to(shore.snow.PIER)<3.4
 	return shore.phase=="key" and shore.helm.state.get("ladder",false) and shore.lantern.foot.distance_to(Vector3(0,.36,6))<3.4
 
-func land_key() -> void:
-	if data and data.get("exit",{}).get("port")=="lantern":
-		_transfer({"action":"land","ticket":data.ticket,"dock":"lantern"})
+func land_island() -> void:
+	var port=data.get("exit",{}).get("port")
+	if port in ["lantern","snow"]:
+		_transfer({"action":"land","ticket":data.ticket,"dock":port})
 
 func _jump() -> void:
-	if _at_key_ladder() and not shore.town._world_input_blocked():
+	if _at_island_ladder() and not shore.town._world_input_blocked():
 		shore._send_foot()
 		if shore._send("ladder"): shore._wait("key_entry")
 		return
@@ -176,7 +178,7 @@ func active(s: Dictionary) -> void:
 			if rider.id==s.player and rider.get("rest",{}).get("kind")=="swim":
 				splash(shore.offshore+Vector3(rider.rest.x,shore.SEA,rider.rest.z),false)
 				break
-	elif not info and shore.phase in ["swim","pickup"] and (s.port in ["home","lantern"] or s.has("deck")):
+	elif not info and shore.phase in ["swim","pickup"] and (s.port in ["home","lantern","snow"] or s.has("deck")):
 		# Explicit recovery after a missed or blocked tender.
 		shore.prepare_helm()
 		shore.phase="tender"
@@ -214,7 +216,7 @@ func _process(dt: float) -> void:
 	if key!=armed or Time.get_ticks_msec()>expires: armed=""
 	jump.visible=not key.is_empty() and Time.get_ticks_msec()>=requested
 	jump.text="Confirm jump" if armed else "Jump in"
-	if _at_key_ladder():
+	if _at_island_ladder():
 		jump.visible=true
 		jump.text="Swim"
 		jump.offset_top=-78.

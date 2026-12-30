@@ -44,6 +44,7 @@ func send(op: String, data: Dictionary={}) -> void:
 	shore._send(op,data)
 
 func at_berth() -> bool:
+	if shore.phase=="snow": return shore.snow and shore.snow.foot.distance_to(shore.snow.PIER)<3.5
 	if shore.phase not in ["deck","key"]: return false
 	var dock=shore.dock_walk()
 	if not dock: return false
@@ -51,6 +52,7 @@ func at_berth() -> bool:
 	return (dock.foot*XZ).distance_to(Vector3(spawn[0],0,spawn[1]))<3.5
 
 func landing_ready() -> bool:
+	if state.dockPort=="snow": return shore.snow and shore.snow.detail_ready
 	if state.dockPort=="lantern": return shore.lantern and shore.lantern.detail_ready
 	return state.dockPort=="home" or (state.dockPort=="reef" and shore.platform and shore.platform.detail_ready)
 
@@ -172,7 +174,7 @@ func _controls(motion: Vector2) -> void:
 	sent=state.tick
 
 func refresh() -> void:
-	if shore.phase in ["deck","key"]:
+	if shore.phase in ["deck","key","snow"]:
 		shore.status.text="Pier in use" if at_berth() and state.busy and not state.invite else ""
 		return
 	if shore.phase!="helm": return
@@ -255,20 +257,21 @@ func advance(dt: float, motion: Vector2) -> void:
 	var town=shore.town
 	var camera: Camera3D=town.camera
 	if shore.phase=="disembark":
-		if state.port in ["reef","lantern"]:
-			var dock=shore.lantern if state.port=="lantern" else shore.platform
+		if state.port in ["reef","lantern","snow"]:
+			var dock=shore.snow if state.port=="snow" else (shore.lantern if state.port=="lantern" else shore.platform)
 			if not dock or not dock.detail_ready:
 				elapsed=0.
 				return
 			for row in state.riders:
 				if row.id==state.player and row.has("foot"):
-					dock.foot=Vector3(row.foot.x,.36,row.foot.z)
+					dock.foot=Vector3(row.foot.x,row.foot.y,row.foot.z)
 					dock.heading=row.foot.yaw
-					to=dock.global_position+dock.foot
+					to=dock.to_global(dock.foot)
 					break
 		elif not home_confirmed: return
 		_step_body(to,blend)
 		town.look_yaw=0. if state.port=="home" else PI
+		if state.port=="snow": town.look_yaw+=shore.snow.rotation.y
 		town.look_pitch=-.23
 		shore.tween_height=1.48
 		shore._present(dt,false)
@@ -278,7 +281,7 @@ func advance(dt: float, motion: Vector2) -> void:
 				shore._restore()
 				shore.net._send_pose()
 			else:
-				shore.phase="key" if state.port=="lantern" else "deck"
+				shore.phase="snow" if state.port=="snow" else ("key" if state.port=="lantern" else "deck")
 				shore.next_packet=0
 		return
 	var hull=shore.charters.get(int(state.craft))

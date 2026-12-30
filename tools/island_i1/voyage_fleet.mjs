@@ -169,6 +169,7 @@ export class Fleet {
     if (![m.x,m.y,m.z,m.yaw].every(Number.isFinite) || !onSnow(m)) return;
     if (distance(p.foot,m)>Math.min(10,(this.tick-p.moved)*.16+.12)) return;
     if (this.tick===p.moved) return;
+    if(distance(p.foot,m)>.01)p.stride=this.tick;
     p.foot={x:m.x,y:m.y,z:m.z,yaw:m.yaw};
     p.moved=this.tick;
   }

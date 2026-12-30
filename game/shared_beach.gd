@@ -22,6 +22,8 @@ var region: Node3D
 var reef
 var platform
 var lantern
+var snow
+var snow_origin := Vector3.ZERO
 var key_port := {}
 var key_origin := Vector3.ZERO
 var hunt
@@ -93,6 +95,7 @@ func setup(owner_link) -> void:
 	var at: Array = field.cfg.ladders.reef
 	offshore = Vector3(at[0],0,at[1]-29.)
 	if reef_trial:
+		snow_origin=Vector3(field.cfg.snow[0],4.34,field.cfg.snow[1])
 		for port in preload("res://voyage_ports.json").data.islands:
 			if port.id=="lantern":
 				key_port=port
@@ -317,6 +320,7 @@ func tick(_dt: float) -> void:
 		if helm: helm.refresh()
 		_stream_platform()
 		_stream_key()
+		_stream_snow(p)
 		if phase=="deck" and helm and not gear:
 			gear=load("res://game/scuba/shared_gear.gd").new()
 			add_child(gear)
@@ -330,7 +334,7 @@ func tick(_dt: float) -> void:
 		var action := _prompt()
 		use_platform.visible = not action.is_empty()
 		if use_platform.text!=action: use_platform.text=action
-	if reef_trial and equipped and (phase=="swim" or (gear and gear.pose)) and not reef and point.z >= 150. and point.distance_to(key_origin)>110.:
+	if reef_trial and equipped and (phase=="swim" or (gear and gear.pose)) and not reef and point.z >= 150. and point.distance_to(key_origin)>110. and point.distance_to(snow_origin)>340.:
 		_approach_reef()
 	elif reef:
 		# Leave a frame between mounting the sand and building the first rock.
@@ -350,7 +354,11 @@ func tick(_dt: float) -> void:
 		if busy():
 			var eye: Vector3 = town.camera.global_position
 			eye.y = SEA
-			link.horizon.global_position = eye.lerp(link.horizon.get_meta("origin"),link.horizon.scale.x)
+			# Scale around the eye until the distant ridge becomes the real shoreline.
+			var origin: Vector3=link.horizon.get_meta("origin")
+			var factor := lerpf(1.,.35,smoothstep(340.,600.,eye.distance_to(origin)))
+			link.horizon.scale=Vector3.ONE*factor
+			link.horizon.global_position = eye.lerp(origin,factor)
 	var center := Vector3(p.x,SEA,p.z)
 	ring.global_position = center
 	pane.global_position = center
@@ -464,12 +472,24 @@ func _stream_platform() -> void:
 	elif platform and gap<45. and not platform.detail_ready:
 		platform.add_detail()
 
-# The east side of the bay and the whole Key share this camera.
-# Keep the previous voyage handoff for the outer western islands.
+# The host still enforces the surveyed water and coastline. All island
+# destinations south of the beach now have a shared landing.
 func shared_water(p: Vector3, margin:=0.) -> bool:
-	if p.x< -120.+margin or p.z<107.+margin: return false
-	if p.x<=100.-margin and p.z<=334.-margin: return true
-	return not key_port.is_empty() and p.x>=-50.+margin and p.x<=235.-margin and p.z<=532.-margin
+	return p.z>=107.+margin and not key_port.is_empty()
+
+func _stream_snow(p: Vector3) -> void:
+	var gap := p.distance_to(snow_origin)
+	if phase=="disembark" and helm and helm.state.port=="snow": gap=0.
+	if not snow and gap<395.:
+		snow=load("res://game/scuba/shared_snow.gd").new()
+		snow.name="Snowbell"
+		town.shared_world.add_child(snow)
+		snow.mount(self,snow_origin)
+	elif snow and gap>455.:
+		snow.queue_free()
+		snow=null
+	elif snow:
+		snow.stream(p)
 
 func _stream_key() -> void:
 	if key_port.is_empty(): return
@@ -487,6 +507,7 @@ func _stream_key() -> void:
 		lantern.stream(field,gap)
 
 func dock_walk():
+	if phase=="snow": return snow
 	return lantern if phase=="key" else platform
 
 func prepare_helm() -> void:
@@ -503,8 +524,11 @@ func board_at_pier(state: Dictionary) -> void:
 	helm.receive(state)
 
 func _prompt() -> String:
-	if phase=="swim" and rescue.get("exit",{}).get("port")=="lantern" and lantern and lantern.detail_ready:
-		return "Climb ladder"
+	if phase=="snow" and snow and not helm.at_berth(): return snow.prompt()
+	if phase=="swim":
+		var port=rescue.get("exit",{}).get("port")
+		if port=="lantern" and lantern and lantern.detail_ready: return "Climb ladder"
+		if port=="snow" and snow and snow.detail_ready: return "Climb ladder"
 	if safety and phase=="swim" and safety.near_boat: return "Board charter"
 	if gear and phase=="deck":
 		if gear.modal() or gear.storing: return ""
@@ -525,11 +549,15 @@ func interact() -> void:
 	if town._world_input_blocked() or _prompt().is_empty(): return
 	if helm and (phase=="helm" or (helm.at_berth() and helm.prompt())):
 		helm.interact()
+	elif phase=="snow":
+		# Activities retain the existing isolated race and flight controls.
+		_send_foot()
+		link.resume_voyage(helm.state,snow.prompt(),snow.foot)
 	elif gear and gear.pose: gear.finish()
 	elif gear and gear.near(): gear.open()
 	elif phase=="swim":
-		if safety and rescue.get("exit",{}).get("port")=="lantern":
-			safety.land_key()
+		if safety and rescue.get("exit",{}).get("port") in ["lantern","snow"]:
+			safety.land_island()
 			return
 		if safety and safety.near_boat:
 			safety.reboard()
@@ -546,7 +574,7 @@ func interact() -> void:
 
 func _send_foot() -> void:
 	var dock=dock_walk()
-	_send("walk",{"x":dock.foot.x,"z":dock.foot.z,"yaw":dock.heading})
+	_send("walk",{"x":dock.foot.x,"y":dock.foot.y,"z":dock.foot.z,"yaw":dock.heading})
 	next_packet=Time.get_ticks_msec()+66
 
 func _deck_step(dt: float, dir: Vector3) -> void:
@@ -559,6 +587,10 @@ func _deck_step(dt: float, dir: Vector3) -> void:
 			next_packet=0
 			up.visible=not climbing
 			down.visible=not climbing
+	elif phase=="snow":
+		snow.walk(dir,dt)
+		point=body.global_position
+		if Time.get_ticks_msec()>=next_packet: _send_foot()
 	elif phase in ["deck","key"]:
 		if gear and (gear.pose or gear.storing): dir=Vector3.ZERO
 		var dock=dock_walk()
@@ -566,12 +598,12 @@ func _deck_step(dt: float, dir: Vector3) -> void:
 		body.global_position=dock.global_position+dock.foot
 		if phase=="key": point=body.global_position
 		if Time.get_ticks_msec()>=next_packet: _send_foot()
-	body.velocity=(body.global_position-before)/dt
-	body.active=body.velocity.length_squared()>.001
+	if phase!="snow": body.velocity=(body.global_position-before)/dt
+	body.active=Vector2(body.velocity.x,body.velocity.z).length_squared()>.001
 	wading=phase!="swim"
 	stroke=false
 	_present(dt,body.active)
-	if phase!="key": platform.lens(town.camera,town.arena_avatar,dt)
+	if phase not in ["key","snow"]: platform.lens(town.camera,town.arena_avatar,dt)
 	if gear and gear.pose: gear.animate()
 
 func _send(op: String, data := {}) -> bool:
@@ -638,6 +670,9 @@ func _surface_traffic(state: Dictionary) -> void:
 				if rider.has("suit"): person.suit=rider.suit
 				row.seats.append(person)
 		ships.append(row)
+	if snow:
+		if state.aboard: snow.free_berth=false
+		elif state.port=="snow": snow.free_berth=not state.busy
 	if lantern:
 		if state.aboard: lantern.free_berth=false
 		elif state.port=="lantern": lantern.free_berth=not state.busy
@@ -651,14 +686,15 @@ func _traffic(tick: int, ships: Array) -> void:
 	for row in ships: incoming[int(row.id)]=row
 	# The swimmer receives a Reef packet instead of a pier packet. Keep
 	# the same parked model until a real crew needs this berth or slot.
-	if tick>0 and lantern and lantern.detail_ready and lantern.free_berth and incoming.size()<2:
+	var parked=snow if snow and snow.free_berth else lantern
+	if tick>0 and parked and parked.detail_ready and parked.free_berth and incoming.size()<2:
 		var frame: Transform3D=field.frame.affine_inverse()
-		var pos: Vector3=frame*lantern.mooring
+		var pos: Vector3=frame*parked.mooring
 		var free := true
 		for ship in ships:
 			if Vector2(ship.x-pos.x,ship.z-pos.z).length()<12.: free=false
 		if free:
-			incoming[-1]={"id":-1,"x":pos.x,"z":pos.z,"yaw":frame.basis.get_euler().y,"seats":[]}
+			incoming[-1]={"id":-1,"x":pos.x,"z":pos.z,"yaw":frame.basis.get_euler().y+parked.global_rotation.y,"seats":[]}
 	for id in charters.keys():
 		if incoming.has(id): continue
 		var old = charters[id]
@@ -703,9 +739,9 @@ func receive(m: Dictionary) -> bool:
 					link.resume_voyage(s)
 					return true
 				helm.receive(s)
-				if phase=="disembark" and s.port=="lantern": _surface_traffic(s)
+				if phase=="disembark" and s.port in ["lantern","snow"]: _surface_traffic(s)
 				if phase in ["helm","disembark"]: return true
-			if reef_trial and not s.aboard and (phase in ["up_ladder","deck","key","diving","landing"] or (not equipped and phase=="swim")):
+			if reef_trial and not s.aboard and (phase in ["up_ladder","deck","key","snow","diving","landing"] or (not equipped and phase=="swim")):
 				_surface_traffic(s)
 			if phase=="landing" and s.port=="reef" and not s.has("rescue"):
 				for visitor in s.riders:
@@ -781,7 +817,7 @@ func receive(m: Dictionary) -> bool:
 				rescue = {}
 		"blocked":
 			if phase=="key_entry":
-				phase="key"
+				phase="snow" if helm.state.port=="snow" else "key"
 				timeout=0
 				return true
 			if phase=="key_suit":
@@ -848,7 +884,7 @@ func advance(dt: float, motion: Vector2) -> void:
 	body.shore_motion = dir
 	if town._world_input_blocked(): dir = Vector3.ZERO
 	if phase in ["key_entry","key_suit"]: return
-	if phase in ["climbing","landing","up_ladder","deck","key","diving","down_ladder"]:
+	if phase in ["climbing","landing","up_ladder","deck","key","snow","diving","down_ladder"]:
 		_deck_step(dt,dir)
 		return
 	var before := body.global_position
@@ -1005,6 +1041,10 @@ func _restore() -> void:
 	_beach_view(0.)
 	mission={}
 	hunt=null
+	if snow:
+		snow.queue_free()
+		snow=null
+	if is_instance_valid(link.horizon): link.horizon.scale=Vector3.ONE*.35
 	if lantern:
 		lantern.queue_free()
 		lantern=null

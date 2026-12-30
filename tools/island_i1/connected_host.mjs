@@ -506,6 +506,10 @@ export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean
       if(q.diving && p.zone==='reef' && now-p.updated<1800){
         return {...chart.town(p.x,p.z),wet:true};
       }
+      if(p.zone==='snowbell' && q.port==='snow' && !q.rest && !q.diving){
+        const {x,y,z,yaw}=q.foot;
+        return {...w.pier.world(x,z),wet:true,deck:{height:y+4.34,yaw:yaw+w.pier.yaw,moving:w.tick-q.stride<10}};
+      }
       if(p.zone!=='private')return;
       if(q.port==='lantern' && !q.diving && !q.rest){
         const port=w.sea.ports.get(q.port), {x,z,yaw}=q.foot;

@@ -136,10 +136,13 @@ func _mount() -> void:
 
 # The outer island routes still use the established voyage.
 # Retain the same server ticket, seats and berth across this boundary.
-func resume_voyage(state: Dictionary) -> void:
+func resume_voyage(state: Dictionary, activity:="", foot:=Vector3.ZERO) -> void:
 	shore._restore()
 	snapshot=state
 	_mount()
+	if activity and voyage:
+		voyage.shared_action=activity
+		voyage.shared_foot=foot
 
 func _viewport() -> void:
 	overlay = CanvasLayer.new()
