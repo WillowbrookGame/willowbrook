@@ -453,6 +453,11 @@ func land(disconnected: bool) -> void:
 	reef._reset_input()
 	reef._bubbles.stop()
 	reef._waves.stop()
+	# Return the same display nodes before the underwater viewport retires.
+	if shore_view and shore_view.get_parent()!=self:
+		shore_view.reparent(self,false)
+		shore_view.visible=shore_view.finished and island.visible
+		offshore.visible=not shore_view.finished
 	reef._presence=null
 	dive_prep.view.process_mode=PROCESS_MODE_DISABLED
 	dive_prep.screen.hide()
@@ -963,25 +968,40 @@ func _visitor_camera(origin: Vector3) -> void:
 			camera.global_transform = camera.global_transform.interpolate_with(shot,gear_up.framing)
 
 # The ferry strip belongs to the paused walking world. Only borrow its art.
+const BEACH_NEAR:=175.
+const BEACH_FAR:=225.
 var shore_view
+
+func beach_distance(eye:Vector3) -> float:
+	return Vector2(eye.x+5.,eye.z-122.).length()
+
 func stream_beach(ferry_link) -> void:
 	var eye:Vector3=stops.reef.root.position+swimmer if _swimming() else boat.position
-	var distance := Vector2(eye.x+5.,eye.z-122.).length()
-	if distance>225.:
+	update_beach(ferry_link,beach_distance(eye))
+
+func update_beach(ferry_link,distance:float,field=null) -> void:
+	# Only one display copy. All copied transforms are already in Town
+	# space, so keep them local when switching the camera's World3D.
+	var anchor:Node3D=field.coast_root if field else self
+	var proxy:Node3D=field.far_beach if field else offshore
+	if distance>BEACH_FAR:
 		if shore_view:
 			shore_view.queue_free()
-			shore_view = null
+			shore_view=null
 			offshore.show()
+			proxy.show()
 		return
-	if not shore_view and distance<175.:
-		shore_view = load("res://connected_coast.gd").new()
-		add_child(shore_view)
+	if not shore_view:
+		if distance>=BEACH_NEAR or not ferry_link.coast or ferry_link.stage<=ferry_link.LAST_STAGE or ferry_link._failed: return
+		shore_view=load("res://connected_coast.gd").new()
+		anchor.add_child(shore_view)
 		shore_view.begin(ferry_link)
-	if shore_view and not shore_view.finished:
-		shore_view.advance()
-		if shore_view.finished:
-			offshore.hide()
-			shore_view.show()
+	elif shore_view.get_parent()!=anchor:
+		shore_view.reparent(anchor,false)
+	if not shore_view.finished: shore_view.advance()
+	if shore_view.finished:
+		proxy.hide()
+		shore_view.show()
 
 func _travel_scenery(enabled: bool) -> void:
 	super._travel_scenery(enabled)

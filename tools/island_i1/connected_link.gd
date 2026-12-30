@@ -266,6 +266,17 @@ func _reset_prep() -> void:
 func rally_packet(message: Dictionary) -> void:
 	if voyage and voyage.in_activity and voyage.rally.activity: voyage.rally.activity.rally_packet(message)
 
+# The walking world is paused while travelling. Advance at most one
+# ferry preparation stage per rendered frame, even with a Reef camera.
+func _prepare_coast(ferry) -> void:
+	if ferry.on_island: return
+	if not ferry.strip:
+		ferry.stage = 0
+		ferry._failed = false
+		ferry._ready_frame = -1
+		ferry._shore = ferry.to_global(PIER)
+	if ferry.stage<=ferry.LAST_STAGE and not ferry._failed: ferry._prepare(true)
+
 func _process(_dt: float) -> void:
 	if not net: return
 	if active and not underwater: controller.sample()
@@ -325,6 +336,14 @@ func _process(_dt: float) -> void:
 	if not voyage: return
 	if underwater:
 		voyage.swim_tick()
+		if voyage.chart_field and voyage.dive_prep:
+			var reef=voyage.dive_prep.reef
+			var field=reef.art.shelf
+			var distance: float=voyage.beach_distance(field.frame*reef.diver.position)
+			if distance<voyage.BEACH_NEAR:
+				building_coast=true
+				_prepare_coast(town.ferry_link)
+			voyage.update_beach(town.ferry_link,distance,field)
 		return
 	var s: Dictionary = voyage.state
 	if s.is_empty(): return
@@ -337,13 +356,7 @@ func _process(_dt: float) -> void:
 	if returning=="airfield" and not town._at_field(): building_field = true
 	var ferry = town.ferry_link
 	var air = town.air_link
-	if building_coast and not ferry.on_island:
-		if not ferry.strip:
-			ferry.stage = 0
-			ferry._failed = false
-			ferry._ready_frame = -1
-			ferry._shore = ferry.to_global(PIER)
-		if ferry.stage<=ferry.LAST_STAGE and not ferry._failed: ferry._prepare(true)
+	if building_coast: _prepare_coast(ferry)
 	if building_field and not air._ready_to_walk and not air.failed:
 		air._advance()
 	if ferry.coast and ferry.stage>ferry.LAST_STAGE and (s.aboard or voyage._swimming()):

@@ -10,6 +10,23 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## Diver shoreline · O7 follow-up
+
+Keep the O7 clear-water flags. The full waterfront uses the boat's existing
+175 m approach and 225 m release distances from the island centre. Only
+the display meshes move between the camera worlds. Walking, shops and
+fishing remain owned by the ferry strip. In the Reef viewport the beach
+proxy has a separate visibility switch from Snowbell and Lantern Key.
+The diver borrows the static charter deck separately, since the sailing
+view already owns it and the shared coastline omits it.
+
+For a short check, enter from a stopped charter south of the island.
+Swim north, surface and look toward the beach pier from about 47 m.
+Look for the textured shore, shops, palms and complete pier and check
+that the three placeholder roofs disappear. Verify the ladder lands on the
+same pier with the gear still worn. The diver camera can see up to 142 m above the surface
+near the island and retains the shorter underwater range.
+
 ## O7 · Ocean missions and dive credit
 
 Use the O6 switches and chart below with the matching browser and host code.

@@ -14,6 +14,7 @@ var survey = read("survey")
 var routes = _read_routes()
 var island: Node3D
 var pier_art: Node3D
+var charter_deck: Node3D
 var offshore := Node3D.new()
 var inshore: Node3D
 var snow: Node3D
@@ -254,7 +255,7 @@ func _beach() -> void:
 		box(offshore,at(p,4.2),Vector3(9,.8,7),ROOF)
 	pier_art = Node3D.new()
 	island.add_child(pier_art)
-	prop(pier_art,"deep-sea-charters",Vector3(-37,-.72,140),1,PI)
+	charter_deck = prop(pier_art,"deep-sea-charters",Vector3(-37,-.72,140),1,PI)
 	_moor_inshore()
 	ferry = prop(self,"willowbrook-shuttle",Vector3(-.35,.077,65.58))
 	boat = prop(self,"island-offshore-charter",Vector3(-48,-.646,151),1.9,PI)

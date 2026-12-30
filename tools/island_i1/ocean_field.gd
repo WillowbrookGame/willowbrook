@@ -159,12 +159,27 @@ func ladders(v,parent:Node3D=null) -> void:
 			v.box(rail,Vector3(0,.28-.4*j,1.36),Vector3(1.23,.1,.19),Color("fdf0ca"))
 		for mesh in rail.get_children(): mesh.visibility_range_end=76.
 
+# Keep the beach proxy separate from the other islands. The detailed
+# coast uses Town coordinates under this same inverse Reef transform.
+var coast_root:Node3D
+var far_beach:Node3D
+
+func coast_range(at:Vector3) -> float:
+	# From the charter ladder the waterfront extends well beyond the normal
+	# underwater clip distance. Only widen it for a surfaced approach.
+	var eye:=frame*at
+	var distance:=Vector2(eye.x+5.,eye.z-122.).length()
+	return lerpf(142.,72.,smoothstep(105.,155.,distance))
+
 func scenery(v,art:Node3D) -> void:
 	# Borrow the existing far views. The town, rally and charter simulations
 	# stay asleep while the diver owns the camera.
 	var island:=Node3D.new()
 	art.add_child(island)
 	island.transform=frame.affine_inverse()
+	coast_root=island
+	far_beach=Node3D.new()
+	island.add_child(far_beach)
 	ladders(v,island)
 	# Near docks are normally built by the walking simulation. Keep their
 	# silhouettes at the same height so the exit is visible from below.
@@ -183,7 +198,9 @@ func scenery(v,art:Node3D) -> void:
 	v.box(snow,Vector3(-35,-4.34,-128),Vector3(4,.6,13),Color("b57845"))
 	for mesh:MeshInstance3D in docks.find_children("*","MeshInstance3D",true,false):
 		mesh.visibility_range_end=100.
-	for source in [v.offshore,v.ridge,v.stops.lantern.root]:
+	# The coast stream omits the charter pier. Borrow only its static deck,
+	# never the moored boat or the walking collider alongside it.
+	for source in [v.offshore,v.charter_deck,v.ridge,v.stops.lantern.root]:
 		for mesh:MeshInstance3D in source.find_children("*","MeshInstance3D",true,false):
 			if not mesh.mesh: continue
 			var item:=MeshInstance3D.new()
@@ -192,4 +209,5 @@ func scenery(v,art:Node3D) -> void:
 			item.transform=mesh.global_transform
 			item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			item.visibility_range_end=125.
-			island.add_child(item)
+			if source==v.offshore: far_beach.add_child(item)
+			else: island.add_child(item)

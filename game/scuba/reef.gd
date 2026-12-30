@@ -1315,7 +1315,7 @@ func _update_camera(dt: float) -> void:
 	if night!=null: wide=maxf(wide,night.wide)
 	# Rock walls occlude the distant water in the chambers. Keep the full
 	# horizon at the surface and draw only the nearby halls on touch screens.
-	if FIT.touch_available(): camera.far=lerpf(72,39,caverns.framing)
+	if FIT.touch_available() and not _ocean_areas: camera.far=lerpf(72,39,caverns.framing)
 	if caverns.framing>.001:
 		var side:=lerpf(1.58,-1.34,narrow)
 		pivot+=Vector3(side,-.42,0).rotated(Vector3.UP,_yaw)*caverns.framing
@@ -1377,6 +1377,9 @@ func _update_camera(dt: float) -> void:
 	if art.shelf and art.shelf.has_method("follow"):
 		at=art.shelf.clip_eye(diver.position,at)
 	camera.position = at
+	if _ocean_areas:
+		var normal_far:=lerpf(72,39,caverns.framing) if FIT.touch_available() else 72.
+		camera.far=art.shelf.coast_range(diver.position) if camera.global_position.y>0 else normal_far
 	art.update_waterline(diver.global_position,camera.global_position)
 	if surfacing > 0 or _waves.playing:
 		_bubbles.volume_db = lerpf(-12,-40,surfacing)
