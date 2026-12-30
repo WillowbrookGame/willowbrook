@@ -26,6 +26,10 @@ func near() -> bool:
 	var deck=shore.platform
 	return deck.foot.distance_to(deck.at(deck.port.deck.locker))<2.4
 
+func confirmed() -> bool:
+	var deck=shore.platform
+	return near() and shore.helm.in_reach("reef",deck.at(deck.port.deck.locker),2.6)
+
 func modal() -> bool:
 	return opening or (locker and locker.visible)
 
@@ -39,6 +43,7 @@ func open() -> void:
 	shore.link.controller.reset()
 	shore.fingers.clear()
 	message=""
+	until=Time.get_ticks_msec()+5000
 	opening=true
 
 func close_modal() -> void:
@@ -53,7 +58,7 @@ func _note(text: String) -> void:
 	until=Time.get_ticks_msec()+3500
 
 func store_gear() -> void:
-	if not near() or not shore.equipped or modal() or pose or storing: return
+	if not confirmed() or not shore.equipped or modal() or pose or storing: return
 	shore._send_foot()
 	storing=shore._send("change")
 	if storing: _note("Storing gear…")
@@ -88,11 +93,18 @@ func finish() -> void:
 		pose=null
 
 func tick() -> void:
-	change.visible=near() and shore.equipped and not (modal() or storing or pose)
+	change.visible=shore.equipped and confirmed() and not (modal() or storing or pose)
 	if shore.phase!="deck": return
 	if storing and Time.get_ticks_msec()>until:
 		storing=false
 		_note("Check your connection and try again.")
+	if opening and not confirmed():
+		if not near() or Time.get_ticks_msec()>=until:
+			close_modal()
+			_note("Walk to the locker and try again.")
+		else:
+			shore.status.text="Waiting for your position…"
+			return
 	if opening: shore.status.text="Getting your gear ready…"
 	elif message and Time.get_ticks_msec()<until: shore.status.text=message
 	if ready_to_open:

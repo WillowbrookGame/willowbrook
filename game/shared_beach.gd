@@ -541,7 +541,7 @@ func _prompt() -> String:
 	if phase=="swim" and platform.can_climb(point): return "Climb ladder"
 	if phase=="deck":
 		if platform.looking: return "Look up"
-		if equipped and platform.near_ladder(): return "Dive"
+		if equipped and platform.near_ladder() and helm.in_reach("reef",platform.at(platform.port.deck.ladder),2.45): return "Dive"
 		if platform.near_window(): return "Look through glass"
 	return ""
 
@@ -587,16 +587,17 @@ func _deck_step(dt: float, dir: Vector3) -> void:
 			next_packet=0
 			up.visible=not climbing
 			down.visible=not climbing
-	elif phase=="snow":
-		snow.walk(dir,dt)
-		point=body.global_position
-		if Time.get_ticks_msec()>=next_packet: _send_foot()
-	elif phase in ["deck","key"]:
-		if gear and (gear.pose or gear.storing): dir=Vector3.ZERO
+	elif phase in ["deck","key","snow"]:
+		if gear and (gear.modal() or gear.pose or gear.storing): dir=Vector3.ZERO
 		var dock=dock_walk()
+		var start_foot: Vector3=dock.foot
 		dock.walk(dir,dt)
-		body.global_position=dock.global_position+dock.foot
-		if phase=="key": point=body.global_position
+		var port := "snow" if phase=="snow" else ("lantern" if phase=="key" else "reef")
+		var step: Vector3=helm.reconcile_walk(port,start_foot,dock.foot)
+		if phase=="snow" and step!=dock.foot: body.velocity=Vector3.ZERO
+		dock.foot=step
+		body.global_position=dock.to_global(step)
+		if phase!="deck": point=body.global_position
 		if Time.get_ticks_msec()>=next_packet: _send_foot()
 	if phase!="snow": body.velocity=(body.global_position-before)/dt
 	body.active=Vector2(body.velocity.x,body.velocity.z).length_squared()>.001

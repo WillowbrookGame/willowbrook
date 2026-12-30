@@ -22,6 +22,9 @@ var ready_input := false
 var pointer := {}
 var request_until := 0
 var home_confirmed := false
+var confirmed_port := ""
+var confirmed_foot := Vector3.ZERO
+var stalled_tick := -1
 
 func setup(host) -> void:
 	shore=host
@@ -43,6 +46,42 @@ func send(op: String, data: Dictionary={}) -> void:
 	data.boat=state.craft
 	shore._send(op,data)
 
+# Only compare feet in the same pier's local coordinates. Server snapshots
+# already include our own rider, so a lost walk needs no extra round trip.
+func track_foot(s: Dictionary) -> void:
+	var previous := confirmed_port
+	confirmed_port=""
+	if not s.aboard and s.port in ["reef","lantern","snow"]:
+		for rider in s.riders:
+			if rider.id!=s.player or rider.port!=s.port or rider.has("rest") or not rider.has("foot"): continue
+			confirmed_port=s.port
+			var foot := Vector3(rider.foot.x,rider.foot.y,rider.foot.z)
+			if (foot-confirmed_foot)*XZ!=Vector3.ZERO: stalled_tick=-1
+			confirmed_foot=foot
+			break
+	if previous!=confirmed_port: stalled_tick=-1
+
+func in_reach(port: String, target: Vector3, radius: float) -> bool:
+	return confirmed_port==port and ((confirmed_foot-target)*XZ).length()<=radius
+
+# Keep the last valid step inside Fleet's 4 m pier / 10 m snow limits.
+# Continue sending that step at the normal cadence while the host catches up.
+func reconcile_walk(port: String, before: Vector3, step: Vector3) -> Vector3:
+	if confirmed_port!=port: return before
+	var gap := ((step-confirmed_foot)*XZ).length()
+	var limit := 5. if port=="snow" else 2.5
+	if gap<.05:
+		stalled_tick=-1
+	else:
+		var tick := int(state.tick)
+		if stalled_tick<0 or tick<stalled_tick: stalled_tick=tick
+		# Only count fresh simulation ticks, never time spent offline.
+		if tick-stalled_tick>=60 or ((before-confirmed_foot)*XZ).length()>limit:
+			stalled_tick=-1
+			return confirmed_foot
+	if gap>limit: return before
+	return step
+
 func at_berth() -> bool:
 	if shore.phase=="snow": return shore.snow and shore.snow.foot.distance_to(shore.snow.PIER)<3.5
 	if shore.phase not in ["deck","key"]: return false
@@ -58,6 +97,7 @@ func landing_ready() -> bool:
 
 func prompt() -> String:
 	if at_berth():
+		if not in_reach(state.port,shore.dock_walk().foot,.7): return ""
 		if request_until>Time.get_ticks_msec(): return ""
 		if state.invite: return "Join charter"
 		if not state.busy: return "Take the helm"
@@ -206,6 +246,7 @@ func _start_step() -> void:
 func receive(s: Dictionary) -> void:
 	var was_helm: bool=state.get("helm",false)
 	state=s
+	track_foot(s)
 	if not s.aboard:
 		if shore.phase in ["helm","tender"]:
 			_start_step()
