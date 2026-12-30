@@ -54,7 +54,7 @@ func run() -> void:
 		quit(1)
 		return
 	verify()
-	check(not route.park and not route.ridge,"No park at spawn")
+	check(not route.park and not route.ridge and route._approach.is_empty(),"No park at spawn")
 	var trees: MeshInstance3D = town.get_node("BalloonFestival").skyhill_backdrop
 	var treeline := trees.global_transform * trees.get_aabb()
 	var climb: AABB = AABB(route.Ridge.PATH[2],Vector3.ZERO).expand(route.Ridge.PATH[3])
@@ -66,6 +66,12 @@ func run() -> void:
 		if not await walk(point):
 			quit(1)
 			return
+		if point.x==171:
+			check(not route._held.is_empty() and not route._course,"Prepare only dependencies on the climb")
+		if point.x==240:
+			check(route._next_load==route._approach.size() and route._approach.has("res://game/skyhill/skyhill.gd"),"Stage park before ridge")
+		if point.x==258:
+			check(route._held.is_empty() and route._approach.is_empty(),"Release temporary references at park handoff")
 		print("ridge ",town.player.position)
 	await wait_frames(12)
 	if not route._visiting:
@@ -146,6 +152,7 @@ func run() -> void:
 				return
 		await wait_frames(10)
 		verify()
+		check(route._held.is_empty() and route._approach.is_empty(),"No staging on descent")
 		check(not route.park and not route.campus and not route.line_host and route.session.zone=="town","Retire park and restore Town")
 	if not failures: print("PASS shared Skyhill trail, license gate, cable round trip and return")
 	unload_current_scene()

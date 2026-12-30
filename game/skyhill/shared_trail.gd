@@ -15,6 +15,9 @@ var academy
 var campus
 var line_host: Node3D
 var _course: PackedScene
+var _approach := PackedStringArray()
+var _held: Array[Resource] = []
+var _next_load := 0
 var _school: PackedScene
 var _visiting := false
 var _upper := false
@@ -71,6 +74,7 @@ func _process(_delta: float) -> void:
 		if ridge and (at.x<18 or at.z<0 or at.z>110):
 			ridge.queue_free()
 			ridge = null
+		_clear_approach()
 		_release_park()
 		return
 	_prepare_trail()
@@ -82,8 +86,13 @@ func _process(_delta: float) -> void:
 		body.trail_boundary = Callable()
 	if at.x>207 and not _upper: _cross(true)
 	elif at.x<195 and _upper: _cross(false)
+	if at.x<90 and not _approach.is_empty():
+		_clear_approach()
 	if at.x>240 and not _course:
 		_course = load(Link.PARK)
+		_clear_approach()
+	elif not _course and at.x>105 and body.velocity.x>0:
+		_stage_approach(at.x)
 	elif at.x>254 and not park:
 		# Spread resource loading, scene attachment and first draw over the climb.
 		_prepare_park(true)
@@ -123,9 +132,35 @@ func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
 	if next.y<mid.y-.65: next.y = mid.y+.08
 	return Vector3(mid.x+offset.x,next.y,mid.z+offset.z)
 
+# Web loads a scene synchronously. Resolve the park's heavy script preloads
+# first, then its authored dependencies, at most one load per walking frame.
+# The normal scene load still handles shortcuts, fast travel and new content.
+func _stage_approach(x: float) -> void:
+	if _approach.is_empty():
+		for file in ["flight_camera", "personal_terrain", "flight_atmosphere", "flight_goals", "flight_instructor", "license_celebration"]:
+			_approach.append("res://game/skyhill/%s.gd" % file)
+		_approach.append("res://game/jetpack/ride.gd")
+		for dependency in ResourceLoader.get_dependencies(Link.PARK):
+			# Godot may report uid::type::fallback or a plain path.
+			_approach.append(dependency.get_slice("::", dependency.get_slice_count("::") - 1))
+	while _next_load < _approach.size() and x >= 105. + 122. * _next_load / _approach.size():
+		var path := _approach[_next_load]
+		_next_load += 1
+		if path.is_empty() or ResourceLoader.has_cached(path): continue
+		var resource := load(path)
+		if resource: _held.append(resource)
+		break
+
+func _clear_approach() -> void:
+	_held.clear()
+	_approach.clear()
+	_next_load = 0
+
 func _prepare_park(hidden := false) -> void:
 	if park: return
-	if not _course: _course = load(Link.PARK)
+	if not _course:
+		_course = load(Link.PARK)
+		_clear_approach()
 	if not _course: return
 	park = _course.instantiate()
 	park.shared_route = self
