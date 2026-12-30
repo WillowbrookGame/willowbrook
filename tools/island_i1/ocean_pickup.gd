@@ -87,6 +87,44 @@ func _act(what: String) -> void:
 	if host.underwater and what in ["join","board","recover","land"]: host.voyage.pickup_exit(m)
 	else: host.voyage._send(m)
 
+var _retry_at:=0
+var _toward:=0.
+
+# A server offer contains a dry point 2.6 m in from the sand rim. Keep
+# control until the last step and require deliberate movement onto sand.
+func _walk_out(v,wet:bool,dt:float) -> void:
+	if not v.chart_field or not v.beach_ready() or confirm!="" or not visible or (not wet and not v._swimming()):
+		_toward=0.
+		return
+	var goal:Array=data.exit.walk
+	var dry:Vector3=host.town.ferry_link.to_global(Vector3(goal[0],0,goal[1]))
+	var pos:Vector3=v.stops.reef.root.position+v.swimmer
+	var input:Vector3=v.shore_input
+	var yaw:float=v._view_yaw+PI
+	if wet:
+		var reef=v.dive_prep.reef
+		var frame:Transform3D=reef.art.shelf.frame
+		pos=frame*reef.diver.position
+		input=reef.shore_input
+		yaw=reef._yaw+frame.basis.get_euler().y
+		if not reef.wading:
+			_toward=0.
+			return
+	var toward:=(dry-pos)*Vector3(1,0,1)
+	var dir:=toward.normalized()
+	var field=v.chart_field
+	if field.water(pos)!=3 or input.dot(dir)<.22 or (toward.length()>3.45 and field.water(pos+dir*.68)!=0):
+		_toward=0.
+		return
+	_toward+=minf(dt,.05)
+	if _toward<.10 or Time.get_ticks_msec()<_retry_at: return
+	_retry_at=Time.get_ticks_msec()+700
+	_toward=0.
+	host.beach_step=true
+	host.beach_from=pos
+	host.beach_yaw=yaw
+	_act("join")
+
 func _process(dt: float) -> void:
 	if not host or not host.voyage or host.disconnected or host.desk:
 		hide()
@@ -139,7 +177,10 @@ func _process(dt: float) -> void:
 	primary.visible=title!=""
 	primary.text="K / R3   "+title
 	cancel.visible=confirm!="" or phase in ["coming","waiting","blocked","missed"]
-	join.visible=confirm=="" and (data.has("invite") or data.has("exit"))
+	var sand:bool=data.has("exit") and data.exit.has("walk")
+	if sand: _walk_out(v,wet,dt)
+	else: _toward=0.
+	join.visible=not sand and confirm=="" and (data.has("invite") or data.has("exit"))
 	join.text="G / L3   "+(data.exit.label if data.has("exit") else "Join charter")
 	var width:float=0.
 	var row:=[primary,cancel,join]

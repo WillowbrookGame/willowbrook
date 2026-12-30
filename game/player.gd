@@ -29,6 +29,8 @@ var jump_enabled := false
 var jump_buffer := 0.0
 var _ground_grace := 0.0
 var shore_motion:=Vector3.ZERO
+var _sand_goal:=Vector3.ZERO
+var _sand_time:=0.
 var trail_boundary := Callable()
 var flight_horizontal := Callable()
 var flight_step := Callable()
@@ -51,6 +53,10 @@ func analog_motion() -> Vector2:
 
 func _hide_seek_digital_held() -> bool:
 	return Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D) or Input.is_action_pressed("ui_left") or Input.is_action_pressed("ui_right") or Input.is_action_pressed("ui_up") or Input.is_action_pressed("ui_down")
+
+func finish_beach_step(goal:Vector3) -> void:
+	_sand_goal=goal
+	_sand_time=.65
 
 func _physics_process(delta: float) -> void:
 	if hide_seek_locked:
@@ -77,6 +83,14 @@ func _physics_process(delta: float) -> void:
 	motion = motion.limit_length()
 	var horizontal := Vector3(motion.x, 0, motion.y).rotated(Vector3.UP, rotation.y) * (ARENA_WALK_SPEED if arena_movement else WORLD_WALK_SPEED*world_walk_scale)
 	active = motion.length_squared() > 0.0
+	if _sand_time>0.:
+		_sand_time-=delta
+		var step:=(_sand_goal-global_position)*Vector3(1,0,1)
+		if movement_locked or step.length()<.08 or motion.length_squared()>.04:
+			_sand_time=0.
+		else:
+			horizontal=step.limit_length(3.1*delta)/delta
+			active=true
 	var vertical := -2.0
 	if jump_enabled or arena_movement:
 		var grounded := is_on_floor()

@@ -43,6 +43,7 @@ var from_foot := Vector3.ZERO
 var landing := Vector3.ZERO
 var swimmer := Vector3.ZERO
 var paddle_yaw := 0.
+var shore_input:=Vector3.ZERO
 const Stick := preload("res://game/movement_thumbstick.gd")
 var move_stick := Stick.new()
 var look_stick := Stick.new()
@@ -479,7 +480,7 @@ func land(disconnected: bool) -> void:
 	get_viewport().render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
 	process_mode=PROCESS_MODE_INHERIT
 	deck_mode="" if disconnected else "climb"
-	if not disconnected: _splash()
+	if not disconnected and not controller.get_parent().beach_step: _splash()
 	crossing_time=0.
 	landing=Vector3(.64 if int(state.player)%2 else -.64,.36,27.)
 	local_pos=landing
@@ -888,16 +889,21 @@ func _visitor_pose(row: Dictionary) -> Variant:
 		# Follow the clip blend, including for spectators.
 		var stroke := _visitor_moving(row)
 		var level := -.57 if stroke else -1.03
+		var bed:float=chart_field.wade_floor(stops.reef.root.position+p) if chart_field else -100.
+		var wade:=bed> -1.13
+		if wade: level=bed-.16
 		if figures.has(row.id):
 			var actor: Node3D = figures[row.id]
 			level = move_toward(actor.get_meta("waterline",level),level,get_process_delta_time()*2.6)
 			actor.set_meta("waterline",level)
-		p.y = level+.04*sin(state.tick*.06)
+			actor.set_meta("wading",wade)
+		p.y = level if wade else level+.04*sin(state.tick*.06)
 	return Transform3D(Basis(Vector3.UP,angle),stops.reef.root.position+p)
 
 # Walk and paddle relative to the view. The dock opens toward +Z,
 # so screen-right points toward -X before the first camera turn.
 func _advance_visitor(dt: float) -> bool:
+	shore_input=Vector3.ZERO
 	_local_stride = 0.
 	if deck_mode in ["descend","climb"]: return true
 	if not focused or deck_mode not in ["","swim"]: return false
@@ -912,6 +918,7 @@ func _advance_visitor(dt: float) -> bool:
 	_orbit(look.limit_length()*Vector2(2.15,1.38)*dt)
 	var dir := Vector3(-move.x,0,-move.y).rotated(Vector3.UP,_view_yaw)
 	if _swimming():
+		shore_input=dir
 		if on_rescue(): return false
 		var previous := swimmer
 		swimmer += dir*dt*2.6

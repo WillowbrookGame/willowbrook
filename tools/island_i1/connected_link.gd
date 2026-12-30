@@ -17,6 +17,9 @@ var last_mouse := Input.MOUSE_MODE_VISIBLE
 var pilot: Node3D
 var returning := ""
 var walk_out: Array=[]
+var beach_step:=false
+var beach_from:=Vector3.ZERO
+var beach_yaw:=0.
 var coast_check
 var surf_after:=0
 var building_coast := false
@@ -70,17 +73,29 @@ func receive(packet: Dictionary) -> void:
 	waiting = 0
 	match packet.status:
 		"wet","dry","tooFar","blocked":
+			if packet.status=="tooFar": beach_step=false
+			# Stay on the last wading view until the server returns the dry
+			# point. Otherwise the old platform can flash for one packet.
+			if packet.status=="dry" and beach_step and underwater and packet.get("pickup",false):
+				if net._send_packet({"type":"islandTravel","op":"exit"}):
+					voyage.waiting_water=0
+					voyage.exiting=true
+					return
 			if voyage: voyage.water_reply(packet.status,packet)
 		"denied":
 			if active: cancel()
 		"exit":
 			if desk or not voyage: cancel()
 			elif active:
+				if underwater and beach_step: voyage.land(true)
 				returning = packet.terminal
 				walk_out=packet.get("walk",[])
 		"active":
 			snapshot = packet.state
 			if not active: _mount()
+			if voyage and beach_step and snapshot.port=="home" and not snapshot.aboard:
+				if not voyage.exiting: voyage.exiting=net._send_packet({"type":"islandTravel","op":"exit"})
+				if voyage.exiting: return
 			if voyage: voyage.latest = snapshot
 			if desk: _refresh_desk()
 
@@ -405,6 +420,7 @@ func _land(terminal: String) -> void:
 	var air = town.air_link
 	var ferry = town.ferry_link
 	var field := terminal=="airfield"
+	var facing:=0. if field else PI
 	if (field and air.failed) or (not field and ferry._failed):
 		cancel()
 		return
@@ -438,13 +454,21 @@ func _land(terminal: String) -> void:
 		var at:=PIER+Vector3(-1,.15,0)
 		if walk_out.size()==2:
 			at=Vector3(walk_out[0],.48,walk_out[1])
+			if beach_step:
+				facing=beach_yaw
+				var dry:Vector3=ferry.to_global(at)
+				var approach:=(dry-beach_from)*Vector3(1,0,1)
+				# Start on solid sand, then finish the stride using Town collision.
+				if approach.length()<4.5:
+					at=ferry.to_local(dry-approach.normalized()*1.72)
+					town.player.finish_beach_step(dry)
 			walk_out=[]
 			surf_after=Time.get_ticks_msec()+1200
 		town.player.global_position = ferry.to_global(at)
 	if town.backpack: town.backpack.launcher.hide()
 	town.player.velocity = Vector3.ZERO
 	town.player.reset_physics_interpolation()
-	town.restore_walking_camera(0. if field else PI)
+	town.restore_walking_camera(facing)
 	cancel()
 	net._send_pose()
 
@@ -464,6 +488,7 @@ func cancel() -> void:
 	building_field = false
 	building_coast = false
 	returning = ""
+	beach_step=false
 	disconnected = false
 	active = false
 	controller.reset()

@@ -39,6 +39,12 @@ func water(p:Vector3) -> int:
 	if i<0 or j<0 or i>=cfg.nw or j>=cfg.nh: return 0
 	return mask[j*cfg.nw+i]
 
+# Only surveyed beach cells allow a walking stance. The avatar can
+# stand up without pushing the network swimmer above the surface.
+func wade_floor(town:Vector3) -> float:
+	if water(town)!=3: return -100.
+	return floor_y(frame.affine_inverse()*town)
+
 func move(before:Vector3,goal:Vector3) -> Vector3:
 	if water(goal): return goal
 	if water(Vector3(before.x,goal.y,goal.z)): return Vector3(before.x,goal.y,goal.z)
@@ -82,7 +88,9 @@ func _tile(key:Vector2i) -> void:
 			var z:=key.y*SIZE+j*2
 			var k:=_index(x,z)
 			var y:=.01*bed.decode_s16(2*k)
-			verts.append(Vector3(x,y-.055,z))
+			# Positive chart heights are shore barriers, not visible terrain.
+			# Let the actual beach own the dry surface above this tile.
+			verts.append(Vector3(x,minf(y,-.08)-.055,z))
 			var tone:=Color("ead19a").lerp(Color("619292"),smoothstep(3.,18.,-y))
 			var slope:=Vector3(bed.decode_s16(2*(k-1))-bed.decode_s16(2*(k+1)),400.,bed.decode_s16(2*(k-cfg.hw))-bed.decode_s16(2*(k+cfg.hw))).normalized()
 			if slope.y<.9: tone=tone.lerp(Color("657b88"),.68)

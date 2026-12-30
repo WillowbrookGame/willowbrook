@@ -104,6 +104,41 @@ static func ride(avatar: Node3D, swim: AnimationPlayer, moving: bool, state: Str
 	scooter.drive(moving,state=="boost")
 	if swim!=null and swim.current_animation!=SWIM.RIDE: swim.play(SWIM.RIDE,.17)
 
+# Dive rigs have no land clips. Build two short, in-place steps on the
+# existing skeleton on first use, keeping the fins and tank attached.
+static func wade(model: Node3D, player: AnimationPlayer, moving: bool) -> void:
+	if not player: return
+	if not player.has_animation_library("shore"):
+		var skeleton:=model.find_children("*","Skeleton3D",true,false).front() as Skeleton3D
+		var path:=str(player.get_node(player.root_node).get_path_to(skeleton))
+		var library:=AnimationLibrary.new()
+		for clip in ["stand","step"]:
+			var anim:=Animation.new()
+			anim.length=.86
+			anim.loop_mode=Animation.LOOP_LINEAR
+			for joint:String in ["torso","head","leg-left","leg-right","arm-left","arm-right","knee-left","knee-right","ankle-left","ankle-right"]:
+				var bone:=skeleton.find_bone(joint)
+				if bone<0: continue
+				var track:=anim.add_track(Animation.TYPE_ROTATION_3D)
+				anim.track_set_path(track,NodePath(path+":"+joint))
+				var rest:=skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+				var side:=1. if joint.ends_with("left") else -1.
+				for i in 9:
+					var stride:=side*sin(i*PI/4.) if clip=="step" else 0.
+					var bend:=0.
+					var drop:=0.
+					if joint.begins_with("leg"): bend=-.46*stride
+					if joint.begins_with("arm"):
+						drop=-side*1.20
+						bend=.34*stride
+					if joint.begins_with("knee"): bend=.42*maxf(0.,-stride)
+					var pose:=Quaternion(Vector3.RIGHT,bend)*Quaternion(Vector3.BACK,drop)*rest
+					anim.rotation_track_insert_key(track,anim.length*i/8.,pose)
+			library.add_animation(clip,anim)
+		player.add_animation_library("shore",library)
+	var name:=&"shore/step" if moving else &"shore/stand"
+	if player.current_animation!=name: player.play(name,.21)
+
 static func animate(swim: AnimationPlayer, moving: bool) -> void:
 	if swim == null: return
 	var clip:=SWIM.STROKE if moving else SWIM.AQUATIC_IDLE

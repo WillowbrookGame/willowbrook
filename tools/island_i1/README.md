@@ -10,6 +10,22 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+## Wading before O8
+
+Use the O7 connected preview and stage the current player, Reef,
+diver presentation, voyage crew, connected link and voyage, ocean field
+and pickup scripts. Keep clear water on. Only a server-provided sand
+exit with a valid ticket allows an automatic landing. The game uses the
+same exit transaction and dry checkpoint as the previous button.
+The standing rig follows the bottom while the swimming body stays
+at or below the surface. Wading does not earn dive distance.
+
+For a quick check, swim north toward open sand near Town x = -23.
+Stop at waist depth, retreat until the swim animation returns, then
+hold toward the beach. Check that the camera keeps its direction,
+the outfit stays equipped and walking continues on the sand. Repeat
+without gear. Do not expect automatic exits at piers or cliffs.
+
 ## Shared ocean surface before O8
 
 Use the same O7 preview host and
@@ -84,8 +100,9 @@ Use `islandTravel(stage,{oceanEntry:true,openOcean:true})` with
 the host to return to the previous strip. Keep movingJumps separate.
 
 * Walk toward open sand on Willowbrook Island to enter the water.
-  Choose **Walk onto beach** near clear sand or **Climb** at a ladder
-  (touch, G or L3). Snowbell and Lantern Key have steep banks and
+  Keep moving toward dry sand to wade and walk out automatically.
+  Choose **Climb** at a ladder (touch, G or L3).
+  Snowbell and Lantern Key have steep banks and
   dock entries. Stay clear of buildings and piers when wading.
 * The host checks the water mask, safe coast exits, diver poses and
   last dry landing. No new activity or save file is attached to a tile.

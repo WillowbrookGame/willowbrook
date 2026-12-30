@@ -240,9 +240,12 @@ func refresh_entry_light() -> void:
 # encounters run their controls and actors. A pending rescue or escort stays live.
 var _ocean_areas:=false
 var _stroke:=false
+var wading:=false
+var shore_input:=Vector3.ZERO
+var _stand:=0.
 
 func swimming_for_credit() -> bool:
-	return _ocean_areas and _stroke and swim_controls_active()
+	return _ocean_areas and not wading and _stroke and swim_controls_active()
 
 func _register_encounters() -> void:
 	if not art.shelf or not art.shelf.has_method("follow"): return
@@ -1226,6 +1229,13 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 		sub.walk(axis,dt)
 		return
 	var local:=Vector3(axis.x,0,axis.y)
+	if _ocean_areas:
+		shore_input=art.shelf.frame.basis*(Basis(Vector3.UP,_yaw)*local)
+		var bed:float=art.shelf.wade_floor(art.shelf.frame*diver.position)
+		wading=bed>(-1.28 if wading else -1.13) and network_scooter().is_empty()
+		_stand=move_toward(_stand,1. if wading else 0.,dt*4.5)
+		local*=lerpf(1.,.43,_stand)
+		if wading: vertical=0.
 	var target := (Basis(Vector3.UP,_yaw)*local + Vector3.UP*vertical*.72).limit_length()*SPEED
 	# Help with depth only while steering through the highlighted hoop.
 	# A manual rise/dive or a vent always wins, even with a partial stick tilt.
@@ -1252,7 +1262,10 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 			var pace := clampf(3.82+(offset.length()-3.55)*1.25,2.5,SPEED)
 			target -= toward*maxf(target.dot(toward)-pace,0.0)
 	var before := diver.position
-	DIVER_VIEW.ride(avatar,swim_player,target.length_squared()>.15,network_scooter())
+	if wading:
+		DIVER_VIEW.wade(avatar,swim_player,axis.length_squared()>.01)
+	else:
+		DIVER_VIEW.ride(avatar,swim_player,target.length_squared()>.15,network_scooter())
 	if canyon.ride.riding and canyon.record==63: avatar.get_node("Echo").gild()
 	if canyon.patrol.push.length_squared()>.05: target=canyon.patrol.push
 	target.y+=lift
@@ -1263,9 +1276,15 @@ func _swim(axis: Vector2, vertical: float, dt: float, lift: float=0.0) -> void:
 	diver.move_and_slide()
 	var at: Vector3=art.shelf.limit(before,diver.position) if art.shelf else BOUNDS.limit(before,diver.position)
 	var floor_y:float=art.floor_at(at)
-	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=floor_y+.9 and diver.velocity.y<0.0):
+	# In less than 1.25 m of water the old clearance exceeded TOP.
+	# Keep an ordered interval even on a single shallow sample.
+	var low:=minf(floor_y+.9,TOP)
+	if (at.y>=TOP and diver.velocity.y>0.0) or (at.y<=low and diver.velocity.y<0.0):
 		diver.velocity.y=0.0
-	diver.position=Vector3(at.x,clampf(at.y,floor_y+.9,TOP),at.z)
+	diver.position=Vector3(at.x,clampf(at.y,low,TOP),at.z)
+	if _ocean_areas:
+		var feet:=clampf(floor_y-diver.position.y,-.65,.48)
+		avatar.position.y=lerpf(-.5,feet,_stand)
 	if canyon.ride.jump>0: diver.position.y=canyon.ride.height()
 	if _photo_account==null and not OS.has_feature("web") and _distance<LOGBOOK.RULES.data.meters:
 		var step:=before.distance_to(diver.position)
@@ -1307,7 +1326,7 @@ func _update_camera(dt: float) -> void:
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var narrow := clampf((1.1 - aspect) / .55, 0.0, 1.0)
 	if rescue.is_inside_tree(): rescue.frame_target(dt,_yaw)
-	var pivot: Vector3 = diver.position + Vector3.UP * .36 + cargo.view_offset() + rescue.view_offset + kingdom.view_offset
+	var pivot: Vector3 = diver.position + Vector3.UP * (.36+.8*_stand) + cargo.view_offset() + rescue.view_offset + kingdom.view_offset
 	# See the whole loop while circling the coral. Pull back for two swimmers.
 	var frame_shrine:=maxf(city.framing,nursery.framing)
 	var circle: float = rescue.circle_view
@@ -1351,7 +1370,7 @@ func _update_camera(dt: float) -> void:
 		destination=destination.lerp(altar+Vector3(-3,4.9,21),city.reveal)
 		focus=focus.lerp(altar+Vector3(-2.5,4.1,-1),city.reveal)
 	var surfacing := smoothstep(-1.75,-.55,diver.position.y)
-	var submerged := clampf(destination.y,art.floor_at(destination)+.38,-.18)
+	var submerged := clampf(destination.y,minf(art.floor_at(destination)+.38,-.18),-.18)
 	# The wide follow camera needs to swim under each lintel with the fish.
 	if kingdom.wide>.01:
 		for gate in [kingdom.school.path[0],kingdom.school.path[2]]:

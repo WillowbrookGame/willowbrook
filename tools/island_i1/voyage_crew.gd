@@ -244,6 +244,7 @@ func _draw_crew() -> void:
 		if row.has("rest"):
 			if row.rest.get("ride",false): clip = "idle"
 			elif row.rest.kind=="sit": clip = "sit"
+			elif actor.get_meta("wading",false): clip = "walk" if _visitor_moving(row) else "idle"
 			else:
 				var swim = load("res://game/scuba/animation/swim_animation.gd")
 				if not actor.has_meta("swim"):
