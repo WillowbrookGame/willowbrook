@@ -33,6 +33,8 @@ func setup(host) -> void:
 	# The prompt is reachable from either the path or the sign.
 	entrance.get_node("Sign").position.x = -3.7
 	entrance.get_node("InteractPoint").position.x = -1.65
+	# The old eastern treeline stretched across the first climb at x=87.
+	town.get_node("BalloonFestival").skyhill_backdrop.position.z = 24.
 	for id in ["Skyline02","Skyline03"]:
 		town.get_node("TownLayout/TownScenery/Hills/"+id).hide()
 

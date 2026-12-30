@@ -75,7 +75,7 @@ func _foothills() -> void:
 	# The climb follows the forest edge with a view out over the sea.
 	for i in 9:
 		var x := 106.+i*24.
-		var z := 27.+sin(i*1.8)*7.
+		var z := 20.+sin(i*1.8)*7.
 		var h := 18.+i*1.5+sin(i*2.1)*4.
 		m.ball(Vector3(x,-7,z),Vector3(35,h,24),Color("5b9277") if i%2 else Color("74a66a"),12)
 		for j in 4:
@@ -145,13 +145,15 @@ func _build(start: int, end: int, key: String) -> void:
 				var pebble := _edge(i,s*rng.randf_range(1.84,2.24),.03)
 				m.ball(pebble,Vector3(.18,.045,.12),Color("d49e66"),5)
 			if rng.randf()<.38:
-				var tree := _edge(i,s*rng.randf_range(4.3,5.9),-.4)
+				var inset := rng.randf_range(4.3,5.9)
 				var h := rng.randf_range(3.6,7.6)
+				# Keep the widest branch clear of the walking surface on bends.
+				var tree := _edge(i,s*maxf(inset,HALF+.65+h*.29),-.4)
 				m.cone(tree,h*.45,.25,.14,timber,7)
 				for tier in 3:
 					m.cone(tree+Vector3.UP*h*(.18+tier*.2),h*.5,h*(.29-tier*.045),.04,[Color("246c57"),Color("338760"),Color("58a970")][tier],8)
 			else:
-				var rock := _edge(i,s*rng.randf_range(3.,5.5),-.19)
+				var rock := _edge(i,s*rng.randf_range(3.8,5.5),-.19)
 				var size := rng.randf_range(.68,1.45)
 				m.ball(rock,Vector3(.72,.58,.62)*size,Color("81918c") if i%2 else Color("649747"),6)
 				if i%2==0:

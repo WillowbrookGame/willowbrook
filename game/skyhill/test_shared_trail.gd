@@ -55,6 +55,10 @@ func run() -> void:
 		return
 	verify()
 	check(not route.park and not route.ridge,"No park at spawn")
+	var trees: MeshInstance3D = town.get_node("BalloonFestival").skyhill_backdrop
+	var treeline := trees.global_transform * trees.get_aabb()
+	var climb: AABB = AABB(route.Ridge.PATH[2],Vector3.ZERO).expand(route.Ridge.PATH[3])
+	check(not treeline.intersects(climb.grow(route.Ridge.HALF)),"Eastern treeline clears first climb")
 	town.player.position = Vector3(74,.1,42)
 	await wait_frames(8)
 	var path = route.Ridge.PATH
