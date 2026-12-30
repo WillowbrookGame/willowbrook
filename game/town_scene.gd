@@ -86,7 +86,11 @@ func _ready() -> void:
 	var enabled := "--ferry-stream" in OS.get_cmdline_user_args()
 	if enabled:
 		ferry_link = load("res://game/ferry_link.gd").new()
-		add_child(ferry_link)
+		if shared_world:
+			ferry_link.name = "WillowbrookIsland"
+			shared_world.add_child(ferry_link)
+		else:
+			add_child(ferry_link)
 		ferry_link.setup(self)
 		if get_tree().has_meta("island_ferry_return"):
 			get_tree().remove_meta("island_ferry_return")

@@ -32,6 +32,7 @@ var reef_trial := "--shared-reef" in OS.get_cmdline_user_args()
 var bay: MeshInstance3D
 var sand: MeshInstance3D
 var dry_mesh: Mesh
+var opening := 0.
 var pane: MeshInstance3D
 var ring: MeshInstance3D
 var filler: MeshInstance3D
@@ -287,14 +288,20 @@ func _clear_reef_prep() -> void:
 
 func tick(_dt: float) -> void:
 	if stage < 0: return
-	if stage < 5: _prepare()
+	# Start with just the water. The island streamer owns the detail
+	# nodes and the walking animation until the passenger steps ashore.
+	var ferry = town.ferry_link
+	var riding: bool = ferry.ride.landing != null
+	if stage < 2 or (stage < 5 and not riding): _prepare()
 	if timeout and Time.get_ticks_msec() > timeout:
 		# Only the host knows whether an in-flight change committed.
 		# Resume from its last safe checkpoint on a lost acknowledgment.
 		timeout = 0
 		if net._web: net._web.close()
 		return
-	var p := body.global_position
+	# During the crossing only the visible passenger moves. The real
+	# body stays dry at the last confirmed dock until cross_ferry.
+	var p: Vector3 = ferry.ride.foot if riding else body.global_position
 	if busy(): _beach_view(-town.ferry_link.to_local(p).z)
 	field.follow(field.frame.affine_inverse()*p)
 	if reef_trial and (equipped or helm or safety) and busy():
@@ -320,7 +327,7 @@ func tick(_dt: float) -> void:
 		# Leave a frame between mounting the sand and building the first rock.
 		reef.follow(point,maxf(0.,link._bay_moon),_dt)
 		_update_mission(_dt)
-	if stage < 0 or (not ready_for_entry() and not region.visible): return
+	if stage < 2 or (not region.visible and not field.queue.is_empty()): return
 	if not region.visible:
 		bay.hide()
 		region.show()
@@ -339,6 +346,10 @@ func tick(_dt: float) -> void:
 	ring.global_position = center
 	pane.global_position = center
 	clear.set_shader_parameter("center",Vector2(p.x,p.z))
+	# Fade back to the normal Town bay at the inner end of the pier.
+	var goal := smoothstep(55.,61.,p.z) if riding else 1.
+	opening = move_toward(opening,goal,_dt*3.)
+	clear.set_shader_parameter("opening",opening)
 	if moon != link._bay_moon:
 		moon = link._bay_moon
 		clear.set_shader_parameter("night",maxf(moon,0.))

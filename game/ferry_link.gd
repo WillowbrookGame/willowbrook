@@ -117,7 +117,7 @@ func _prepare(resuming := false) -> void:
 				island = Dock.new()
 				strip.add_child(island)
 				island.transform = strip.get_node("FerryPier").transform
-				island.build("Town")
+				island.build("Town",town.shared_world == null)
 				dest = island
 				dest._boat.hide()
 				dest.depart(STOW,sailing)
@@ -264,10 +264,23 @@ func _release() -> void:
 	town.outdoor_pets.show()
 
 
+# Each dock owns a local transform for the ramp and deck. In the shared
+# world only one set of shuttle art travels, even on a non-ferry arrival.
+func berth(at_island: bool) -> void:
+	var home: Dock = town.get_node("TownLayout/FerryLanding")
+	var arrival: Dock = island if at_island else home
+	var other: Dock = home if at_island else island
+	if is_instance_valid(other):
+		if town.shared_world:
+			for part in other._boat.get_children():
+				part.reparent(arrival._boat,false)
+		other._boat.hide()
+	arrival._boat.show()
+
+
 func _complete() -> void:
 	var body: CharacterBody3D = town.player
-	dest._boat.show()
-	origin._boat.hide()
+	berth(not on_island)
 	_release()
 	on_island = not on_island
 	if on_island:

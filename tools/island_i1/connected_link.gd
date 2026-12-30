@@ -355,7 +355,7 @@ func _update_bay() -> void:
 		_bay.set_shader_parameter("night",_bay_moon)
 
 func _island_skyline() -> void:
-	if not town._at_island_pier():
+	if not town._at_island_pier() and not town.ferry_crossing.landing:
 		if skyline:
 			skyline.restore()
 			if is_instance_valid(skyline.proxy): skyline.proxy.queue_free()
@@ -404,8 +404,11 @@ func _process(_dt: float) -> void:
 	if not active:
 		if net.open_ocean and town.shared_world and _bay:
 			_island_skyline()
-			var pos: Vector3 = town.player.global_position
-			if town._at_island_pier() and pos.z > 120. and pos.x < 28.:
+			# The sand becomes available during boarding. Keep this same
+			# ocean through the beach walk and the return to the Town pier.
+			var ferry = town.ferry_link
+			var riding: bool = ferry != null and ferry.ride.landing != null
+			if town._at_island_pier() or (riding and ferry.stage >= 2 and ferry.strip != null):
 				if not shore:
 					shore = load("res://game/shared_beach.gd").new()
 					add_child(shore)
@@ -506,7 +509,7 @@ func _land(terminal: String) -> void:
 		town.player.trail_boundary = ferry._old_boundary
 		town.player.collision_mask = ferry._old_mask
 		ferry.on_island = false
-		town.get_node("TownLayout/FerryLanding")._boat.show()
+		ferry.berth(false)
 		net.cross_ferry(town,null)
 	if not field and air.inside:
 		air._cross(false)
@@ -522,8 +525,7 @@ func _land(terminal: String) -> void:
 			town.player.trail_boundary = ferry._limit
 			town.player.collision_mask = 3
 			ferry.on_island = true
-			ferry.island._boat.show()
-			town.get_node("TownLayout/FerryLanding")._boat.hide()
+			ferry.berth(true)
 			ferry.island.depart(0.,ferry.sailing)
 			net.cross_ferry(town,ferry)
 			ferry.coast.enter()
