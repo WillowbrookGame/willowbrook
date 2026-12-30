@@ -1,0 +1,123 @@
+extends SceneTree
+## --headless --fixed-fps 60 --script res://game/skyhill/test_shared_trail.gd -- --town-stream --shared-world --woods-full
+var town
+var route
+var camera
+var world
+var failures := 0
+
+func _initialize() -> void:
+	set_meta("willowbrook_save_override","")
+	set_meta("fishing_save_override","")
+	run.call_deferred()
+
+func check(ok: bool, msg: String) -> void:
+	if not ok:
+		push_error(msg)
+		failures += 1
+
+func wait_frames(n: int) -> void:
+	for i in n: await physics_frame
+
+func verify() -> void:
+	check(current_scene==town and root.get_camera_3d()==camera,"Town and camera persist")
+	check(root.find_world_3d()==world and world.environment==town.shared_world.sky.environment,"World and sky persist")
+	check(town.find_children("*","WorldEnvironment",true,false).size()==1,"Only one outdoor environment")
+
+func walk(to: Vector3) -> bool:
+	var body = town.player
+	for i in 420:
+		var d: Vector3 = to-body.global_position
+		d.y = 0
+		if d.length()<.52 or route._visiting:
+			body.touch_motion = Vector2.ZERO
+			return true
+		town.look_yaw = atan2(-d.x,-d.z)
+		var move := d.limit_length().rotated(Vector3.UP,-body.rotation.y)
+		body.touch_motion = Vector2(move.x,move.z)
+		await physics_frame
+	for i in body.get_slide_collision_count():
+		var hit = body.get_slide_collision(i)
+		print("blocked ",hit.get_collider().get_path()," n=",hit.get_normal()," v=",body.velocity," lock=",body.movement_locked)
+	push_error("Walk stopped at %s toward %s"%[body.position,to])
+	return false
+
+func run() -> void:
+	town = load("res://game/town.tscn").instantiate()
+	root.add_child(town)
+	current_scene = town
+	await wait_frames(10)
+	route = town.skyhill_trail
+	camera = town.camera
+	world = root.find_world_3d()
+	if not route:
+		quit(1)
+		return
+	verify()
+	check(not route.park and not route.ridge,"No park at spawn")
+	town.player.position = Vector3(74,.1,42)
+	await wait_frames(8)
+	var path = route.Ridge.PATH
+	for point in path:
+		if not await walk(point):
+			quit(1)
+			return
+		print("ridge ",town.player.position)
+	await wait_frames(12)
+	if not route._visiting:
+		push_error("Missed deck")
+		quit(1)
+		return
+	verify()
+	var park = route.park
+	check(park.walker.is_on_floor() and route.session.zone=="skyhill","Landed on overlook")
+	check(park.network_skyhill_pose().position.length()<40,"Local Skyhill presence")
+	park._license.licensed = false
+	park._visit_academy()
+	check(park._instructor.panel.visible and not park._academy_ride.active,"License gate")
+	park._leave_instructor()
+	park._license.licensed = true
+	park._visit_academy()
+	await wait_frames(230)
+	verify()
+	if not route.academy:
+		push_error("Cable missed Academy")
+		quit(1)
+		return
+	# The native in-memory override does not persist across school instances.
+	route.academy.glider.licensed = true
+	route.academy._dismiss()
+	await wait_frames(12)
+	check(route.academy.walker.is_on_floor(),"Academy floor")
+	route.academy._go_back()
+	await wait_frames(228)
+	verify()
+	if not route.park:
+		quit(1)
+		return
+	check(route.park._near_academy(),"Return stop")
+	route.park._return_to_town()
+	await wait_frames(15)
+	verify()
+	check(not route._visiting and route.session.zone=="town" and town.player.is_on_floor(),"Town landing")
+	town._visit_skyhill()
+	await wait_frames(10)
+	verify()
+	route.park.walker.position = Vector3(0,.04,5.84)
+	for i in 40:
+		if not route._visiting: break
+		route.park._flight_keys[KEY_S] = true
+		await physics_frame
+	check(not route._visiting,"Walk out through the deck gate")
+	if not route._visiting:
+		for i in range(path.size()-2,-1,-1):
+			if not await walk(path[i]):
+				quit(1)
+				return
+		await wait_frames(10)
+		verify()
+		check(not route.park and route.session.zone=="town","Retire park and restore Town")
+	if not failures: print("PASS shared Skyhill trail, license gate, cable round trip and return")
+	unload_current_scene()
+	await wait_frames(5)
+	quit(1 if failures else 0)

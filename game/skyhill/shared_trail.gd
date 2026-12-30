@@ -1,0 +1,233 @@
+extends Node
+## The hike uses the Town walker. The schools keep their authored flight
+## controllers, but borrow the outdoor camera, weather and server connection.
+const Ridge := preload("res://game/skyhill/ridge.gd")
+const Link := preload("res://game/skyhill/town_link.gd")
+const ACADEMY := "res://game/jetpack/academy.tscn"
+const DOOR := Ridge.ORIGIN + Vector3(0,23.17,21.5)
+var town
+var session
+var frame: Node3D
+var ridge: Node3D
+var park
+var academy
+var _course: PackedScene
+var _school: PackedScene
+var _visiting := false
+var _upper := false
+var _hidden: Array[Node] = []
+var _camera := {}
+var _prior_process: int
+var _returning := false
+
+func setup(host) -> void:
+	town = host
+	session = get_node("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	frame = town.shared_world.mount_region(&"SkyhillRegion",Transform3D(Basis.IDENTITY,Ridge.ORIGIN))
+	frame.process_mode = Node.PROCESS_MODE_PAUSABLE
+	# Replace the old decorative dead end and the two ridges crossing the hike.
+	town.get_node("TownLayout/SkyhillTrailhead/TrailScenery").hide()
+	for id in ["Skyline02","Skyline03"]:
+		town.get_node("TownLayout/TownScenery/Hills/"+id).hide()
+
+func _prepare_trail() -> void:
+	if ridge: return
+	ridge = Ridge.new()
+	ridge.name = "SkyhillTrail"
+	town.shared_world.add_child(ridge)
+
+func _process(_delta: float) -> void:
+	if _visiting:
+		if town.outdoor_weather and town.outdoor_weather.shared_sky():
+			town.outdoor_weather.paint_outdoors(0.)
+		if not academy and ridge: ridge.stream(town.camera.global_position)
+		return
+	var body: CharacterBody3D = town.player
+	var at := body.global_position
+	var near: bool = at.x>34 and at.z>13 and not town.indoor and not town._in_forest() and not town._at_field() and not town._at_island_pier()
+	if not near or at.z>98:
+		if body.trail_boundary==constrain: body.trail_boundary = Callable()
+		if _upper: _cross(false)
+		if ridge: ridge.hide()
+		if ridge and (at.x<18 or at.z<0 or at.z>110):
+			ridge.queue_free()
+			ridge = null
+		_release_park()
+		return
+	_prepare_trail()
+	ridge.show()
+	ridge.stream(at)
+	if at.x>68 and absf(at.z-51)<10 and not body.trail_boundary.is_valid():
+		body.trail_boundary = constrain
+	elif at.x<75 and body.trail_boundary==constrain:
+		body.trail_boundary = Callable()
+	if at.x>207 and not _upper: _cross(true)
+	elif at.x<195 and _upper: _cross(false)
+	if at.x>240 and not _course:
+		_course = load(Link.PARK)
+	elif at.x>254 and not park:
+		# Spread resource loading, scene attachment and first draw over the climb.
+		_prepare_park(true)
+	elif at.x>271 and park and not park.visible:
+		park.show()
+	elif at.x<224:
+		_release_park()
+	if park and absf(at.x-DOOR.x)<1.95 and absf(at.y-DOOR.y)<.4 and at.z>DOOR.z-2. and at.z<DOOR.z+.55 and body.is_on_floor() and not town._world_input_blocked():
+		_enter(false)
+
+func _cross(upper: bool) -> void:
+	_upper = upper
+	session.cross_skyhill(town,frame if upper else null)
+
+func constrain(previous: Vector3, next: Vector3, bounds: Vector2) -> Vector3:
+	# Enter on foot through the signed path. Keep the old Town boundary elsewhere.
+	if previous.x<=bounds.x and (absf(next.z-52.)>3. or town.vehicles.is_driving() or (town.town_flight and town.town_flight.active())):
+		return Vector3(clampf(next.x,-bounds.x,bounds.x),next.y,clampf(next.z,-bounds.y,bounds.y))
+	if next.x<bounds.x: return next
+	var mid: Vector3 = ridge.closest(next)
+	var offset := ((next-mid)*Vector3(1,0,1)).limit_length(1.87)
+	if next.y<mid.y-.65: next.y = mid.y+.08
+	return Vector3(mid.x+offset.x,next.y,mid.z+offset.z)
+
+func _prepare_park(hidden := false) -> void:
+	if park: return
+	if not _course: _course = load(Link.PARK)
+	if not _course: return
+	park = _course.instantiate()
+	park.shared_route = self
+	park.process_mode = Node.PROCESS_MODE_DISABLED
+	# Neither the alternate sky nor the scene's lens ever enters the tree.
+	for key in ["WorldEnvironment","Sun","Camera3D","Scenery/DeckRail1","Scenery/DeckRail2"]:
+		park.get_node(key).free()
+	park.get_node("HUD").hide()
+	park.visible = not hidden
+	frame.add_child(park)
+	park.open_trail_gate()
+
+func _release_park() -> void:
+	if park:
+		park.hide()
+		park.queue_free()
+		park = null
+	_course = null
+	_school = null
+
+func shortcut() -> void:
+	if _visiting: return
+	_prepare_trail()
+	ridge.show()
+	_prepare_park()
+	if park: _enter(true)
+
+func _arrival() -> Dictionary:
+	return {"avatar":town.arena_avatar.get_meta("avatar_id",""),"style":town.arena_avatar.get_meta("style","-----"),"town":true}
+
+func _enter(shortcut_entry: bool) -> void:
+	_visiting = true
+	var lens: Camera3D = town.camera
+	for key in ["fov","near","far","h_offset","v_offset"]:
+		_camera[key] = lens.get(key)
+	town._reset_input_context()
+	town.player.velocity = Vector3.ZERO
+	town.set_zone_modal(true)
+	if town.town_progress: town.town_progress._sync_marker()
+	session.park_deck_binding()
+	_prior_process = town.process_mode
+	town.process_mode = Node.PROCESS_MODE_DISABLED
+	for child in town.get_children():
+		if child==town.shared_world: continue
+		if (child is Node3D or child is CanvasLayer or child is CanvasItem) and child.visible:
+			_hidden.append(child)
+			child.hide()
+	_activate_park(false)
+	if not shortcut_entry:
+		park.walker.global_position = Vector3(town.player.global_position.x,DOOR.y+.04,DOOR.z-.32)
+		park.walker.reset_physics_interpolation()
+		park._camera_pose(1.)
+	town.camera.reset_physics_interpolation()
+
+func _activate_park(from_school: bool) -> void:
+	town.camera.fov = 71.
+	town.camera.near = .14
+	town.camera.far = 625.
+	park.show()
+	park.process_mode = Node.PROCESS_MODE_INHERIT
+	park.hud.show()
+	park.begin_visit(_arrival(),from_school)
+	_returning = false
+
+func leave(shortcut_exit: bool) -> void:
+	if _returning: return
+	_returning = true
+	_finish_leave.call_deferred(shortcut_exit)
+
+func _finish_leave(shortcut_exit: bool) -> void:
+	var feet: Vector3 = park.walker.global_position
+	park.free()
+	park = null
+	session.resume_deck_binding()
+	town.process_mode = _prior_process
+	for item in _hidden:
+		if is_instance_valid(item): item.show()
+	_hidden.clear()
+	town.set_zone_modal(false)
+	if town.town_progress: town.town_progress._sync_marker()
+	var body: CharacterBody3D = town.player
+	if shortcut_exit:
+		var marker: Marker3D = town.get_node("TownLayout/SkyhillTrailhead/TownReturn")
+		body.global_position = marker.global_position
+		town.look_yaw = marker.global_rotation.y
+		_cross(false)
+		_release_park()
+	else:
+		_prepare_park()
+		body.global_position = Vector3(feet.x,DOOR.y+.05,DOOR.z+.9)
+		town.look_yaw = PI
+		body.trail_boundary = constrain
+		_cross(true)
+	body.rotation.y = town.look_yaw
+	body.velocity = Vector3.ZERO
+	body.reset_physics_interpolation()
+	town._reset_input_context()
+	for key in _camera: town.camera.set(key,_camera[key])
+	town._update_camera(1.)
+	town.camera.reset_physics_interpolation()
+	_visiting = false
+	_returning = false
+
+func prepare_academy() -> void:
+	if not _school: _school = load(ACADEMY)
+
+func to_academy(fly_in: bool) -> void:
+	prepare_academy()
+	if not _school:
+		park._crossing_academy = false
+		park._academy_ride.cancel()
+		park._on_deck()
+		return
+	var dock: Vector3 = park._academy_ride.destination.global_position
+	academy = _school.instantiate()
+	academy.shared_route = self
+	academy.visit = _arrival()
+	academy.visit.fly_in = fly_in
+	academy.visit.cable_car = not fly_in
+	for key in ["WorldEnvironment","Sun"]: academy.get_node(key).free()
+	academy.position = frame.to_local(dock)-academy.STATION
+	park.free()
+	park = null
+	ridge.hide()
+	town.camera.h_offset = 0.
+	town.camera.near = .05
+	frame.add_child(academy)
+
+func from_academy() -> void:
+	_prepare_park()
+	if not park:
+		academy.ride.cancel()
+		academy.mode = academy.Mode.WALK
+		return
+	academy.free()
+	academy = null
+	ridge.show()
+	_activate_park(true)

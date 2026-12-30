@@ -58,6 +58,7 @@ var ride := RIDE.new()
 var coach := INSTRUCTOR.new()
 var celebration := CELEBRATE.new()
 var walker: CharacterBody3D
+var shared_route
 var camera: Camera3D
 var gear: Node3D
 var _left_jet: Node3D
@@ -110,11 +111,11 @@ var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
 func _ready() -> void:
-	LINK.TRAVEL.prepare("skyhill")
+	if not shared_route: LINK.TRAVEL.prepare("skyhill")
 	_own_pack = PERSONAL_GEAR.owns(get_tree(),"jetpack")
 	_own_wing = PERSONAL_GEAR.owns(get_tree(),"hang_glider")
-	visit = get_tree().get_meta(META, {})
-	if get_tree().has_meta(META):
+	if not shared_route: visit = get_tree().get_meta(META, {})
+	if not shared_route and get_tree().has_meta(META):
 		get_tree().remove_meta(META)
 	var online: bool = OS.has_feature("web") and visit.get("town",false)
 	glider = SAVE.for_player(get_tree(), online)
@@ -133,7 +134,7 @@ func _ready() -> void:
 	_build_walker()
 	if visit.get("fly_in",false) and _has_jetpack_license() and _own_pack:
 		walker.global_position = ride.departure.to_global(Vector3(0,.06,-3.58))
-		var toward := COACH-walker.global_position
+		var toward := COACH-walker.position
 		walker.body.rotation.y = atan2(toward.x,toward.z)
 	_build_hud()
 	coach.setup(self,hud)
@@ -234,11 +235,14 @@ func _build_walker() -> void:
 	carried_drone.scale = Vector3.ONE*.55
 	carried_drone.hide()
 	gear.visible = _has_jetpack_license() and _own_pack
-	camera = Camera3D.new()
+	if shared_route:
+		camera = shared_route.town.camera
+	else:
+		camera = Camera3D.new()
+		add_child(camera)
+		camera.make_current()
 	camera.fov = 63.0
 	camera.far = 300.0
-	add_child(camera)
-	camera.make_current()
 
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
@@ -471,7 +475,7 @@ func _physics_process(delta: float) -> void:
 			_return_to_park()
 		return
 	if celebration.active:
-		shadow.follow(walker.global_position)
+		shadow.follow(walker.position)
 		celebration.step(delta,camera)
 		if not celebration.active: _license_dialogue()
 		return
@@ -508,7 +512,7 @@ func _physics_process(delta: float) -> void:
 			elif course.stage > previous_stage or course.collected != had_drone:
 				_sound_star(course.stage)
 			carried_drone.visible = course.collected
-			walker.global_position = course.position
+			walker.position = course.position
 			_turn_pilot(Vector2(course.velocity.x,course.velocity.z),delta)
 			_thrust_visual(course.thrusting)
 			if course.airborne and not course.finished:
@@ -531,7 +535,7 @@ func _physics_process(delta: float) -> void:
 				_clear_controls()
 				_thrust_visual(false)
 	_wing_option = _find_wing_launch() if mode == Mode.WALK and not coach.panel.visible else {}
-	shadow.follow(walker.global_position)
+	shadow.follow(walker.position)
 	_sync_markers()
 	_camera(delta)
 	_refresh()
@@ -542,7 +546,7 @@ func _sound_star(step: int) -> void:
 		_chime.play()
 
 func _near(point: Vector3, distance: float) -> bool:
-	return walker.global_position.distance_to(point) <= distance
+	return walker.position.distance_to(point) <= distance
 
 func _turn_pilot(motion: Vector2, delta: float, walking := false) -> void:
 	if motion.length_squared() < (.0025 if walking else .25):
@@ -554,7 +558,7 @@ func _turn_pilot(motion: Vector2, delta: float, walking := false) -> void:
 	walker.body.rotation.y = rotate_toward(yaw,heading,absf(turn)*delta)
 
 func _camera(delta: float, snap := false) -> void:
-	var feet := walker.global_position
+	var feet := walker.position
 	if snap or feet.distance_squared_to(_camera_anchor) > 64.0:
 		_view.reset(walker.body.rotation.y + PI)
 		_camera_anchor = feet
@@ -570,12 +574,12 @@ func _camera(delta: float, snap := false) -> void:
 		aim += 2.3*smoothstep(0.0,2.0,clearance)*smoothstep(1.0,6.0,-course.velocity.y)
 	_tilt = aim if snap else lerpf(_tilt,aim,1.0-exp(-4.0*delta))
 	boom.y += _tilt
-	var query := PhysicsRayQueryParameters3D.create(pivot,pivot+boom,1,[walker.get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(to_global(pivot),to_global(pivot+boom),1,[walker.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var clear := 1.0 if hit.is_empty() else clampf((pivot.distance_to(hit.position)-.22)/boom.length(),0.0,1.0)
+	var clear := 1.0 if hit.is_empty() else clampf((to_global(pivot).distance_to(hit.position)-.22)/boom.length(),0.0,1.0)
 	_boom_distance = clear if snap or clear < _boom_distance else lerpf(_boom_distance,clear,1.0-exp(-8.0*delta))
 	var view := _view.view_basis() * Basis(Vector3.RIGHT,-atan2(_tilt,FOLLOW_DISTANCE+.68))
-	camera.global_transform = Transform3D(view,pivot+boom*_boom_distance)
+	camera.global_transform = Transform3D(view,to_global(pivot+boom*_boom_distance))
 
 func _interact() -> void:
 	if mode != Mode.WALK or coach.panel.visible or celebration.active:
@@ -611,11 +615,13 @@ func _back() -> void:
 		_go_back()
 
 func _wing_ray(a: Vector3, b: Vector3) -> Dictionary:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1,[walker.get_rid()]))
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(to_global(a),to_global(b),1,[walker.get_rid()]))
+	if not hit.is_empty(): hit.position = to_local(hit.position)
+	return hit
 
 func _find_wing_launch() -> Dictionary:
 	if not _own_wing or not glider.licensed or not walker.is_on_floor(): return {}
-	var feet := walker.global_position
+	var feet := walker.position
 	var facing: Vector3 = walker.body.global_basis.z.slide(Vector3.UP).normalized()
 	var nose := feet+facing*2.4
 	var side := facing.cross(Vector3.UP)*.55
@@ -626,7 +632,7 @@ func _find_wing_launch() -> Dictionary:
 	return {"at":nose+Vector3.UP,"yaw":atan2(-facing.x,-facing.z)}
 
 func _start_wing() -> void:
-	_wing_origin = walker.global_position
+	_wing_origin = walker.position
 	_wing.reset(_wing_option.at,_wing_option.yaw)
 	_wing_view = WING_VIEW.instantiate()
 	add_child(_wing_view)
@@ -654,16 +660,16 @@ func _step_wing(delta: float) -> void:
 	if not _wing_ray(before,next).is_empty():
 		_finish_wing(_wing_origin)
 		return
-	_wing_view.global_position = next
+	_wing_view.position = next
 	_wing_view.rotation = Vector3(_wing.pitch,_wing.heading,_wing.bank)
 	var target := next+Vector3(0,2.6,6.2).rotated(Vector3.UP,_wing.heading)
-	camera.global_position = camera.global_position.lerp(target,1.0-exp(-9.0*delta))
-	camera.look_at(next+Vector3.UP*.7+Vector3.FORWARD.rotated(Vector3.UP,_wing.heading)*3.0)
+	camera.global_position = camera.global_position.lerp(to_global(target),1.0-exp(-9.0*delta))
+	camera.look_at(to_global(next)+Vector3.UP*.7+Vector3.FORWARD.rotated(Vector3.UP,_wing.heading)*3.0)
 
 func _finish_wing(at: Vector3) -> void:
 	_wing_view.queue_free()
 	walker.set_walking(true)
-	walker.global_position = at
+	walker.position = at
 	walker.reset_physics_interpolation()
 	gear.visible = _has_jetpack_license() and _own_pack
 	mode = Mode.WALK
@@ -716,7 +722,7 @@ func _has_jetpack_license() -> bool:
 	return glider.licensed and progress.licensed
 
 func _can_free_launch() -> bool:
-	var feet := walker.global_position
+	var feet := walker.position
 	var roof_y := ROOF.height_at(feet)
 	var on_roof := roof_y > 0.0 and feet.y >= roof_y-.12
 	return _has_jetpack_license() and _own_pack and walker.is_on_floor() and (on_roof or (COURSE.platform(feet) and not HANGAR_FOOTPRINT.has_point(COURSE.flat(feet)) and not _near(STATION,3.5)))
@@ -730,7 +736,7 @@ func _thrust_visual(burning: bool) -> void:
 
 func _launch_free() -> void:
 	walker.hold_neutral_pose()
-	course.begin(-1,walker.global_position)
+	course.begin(-1,walker.position)
 	_landing_notice = 0.0
 	circuit.launch()
 	mode = Mode.FLY
@@ -746,7 +752,7 @@ func _prepare(index: int) -> void:
 	course.begin(index)
 	_landing_notice = 0.0
 	mode = Mode.READY
-	walker.global_position = COURSE.HOME
+	walker.position = COURSE.HOME
 	walker.reset_physics_interpolation()
 	walker.velocity = Vector3.ZERO
 	walker.body.rotation = Vector3(0,PI,0)
@@ -770,7 +776,7 @@ func _after_result() -> void:
 		return
 	walker.body.rotation = Vector3.ZERO
 	walker.set_walking(true)
-	walker.global_position = COACH + Vector3(2,.04,1)
+	walker.position = COACH + Vector3(2,.04,1)
 	walker.reset_physics_interpolation()
 	gear.visible = _has_jetpack_license() and _own_pack
 	carried_drone.hide()
@@ -810,6 +816,9 @@ func _go_back() -> void:
 	_refresh()
 
 func _return_to_park() -> void:
+	if shared_route:
+		shared_route.from_academy.call_deferred()
+		return
 	var tree := get_tree()
 	tree.set_meta(PARK_RETURN,true)
 	var result: Error

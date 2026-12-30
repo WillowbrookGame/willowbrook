@@ -51,6 +51,7 @@ var air_link
 var ferry_link
 var island_link
 var shared_world
+var skyhill_trail
 
 
 func _mount_sky(sky: WorldEnvironment, sun: DirectionalLight3D) -> void:
@@ -116,6 +117,10 @@ func _ready() -> void:
 		island_link = load("res://connected_link.gd").new()
 		add_child(island_link)
 		island_link.setup(self)
+	if shared_world:
+		skyhill_trail = load("res://game/skyhill/shared_trail.gd").new()
+		shared_world.add_child(skyhill_trail)
+		skyhill_trail.setup(self)
 	if _full_trail and get_tree().has_meta("valley_return"):
 		get_tree().remove_meta("valley_return")
 		crossing.call("return_to_landing")
@@ -1063,6 +1068,9 @@ func _try_zone_exit() -> bool:
 
 
 func _visit_skyhill() -> void:
+	if skyhill_trail:
+		skyhill_trail.shortcut()
+		return
 	var session := get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 	var tree := get_tree()
 	changing = true

@@ -89,6 +89,11 @@ func cross_trail(host: Node3D, entrance: Node3D) -> void:
 	_cross_outdoors(entrance,"woods")
 
 
+func cross_skyhill(host: Node3D, region: Node3D) -> void:
+	if _bound != host or zone not in ["town",SKYHILL.ZONE] or region == _trail: return
+	_cross_outdoors(region,SKYHILL.ZONE)
+
+
 func cross_airfield(host: Node3D, entrance: Node3D) -> void:
 	if _bound != host or zone not in ["town","airfield"] or entrance == _trail: return
 	_cross_outdoors(entrance,"airfield")
@@ -105,7 +110,7 @@ func cross_library(host: Node3D, entrance: Node3D) -> void:
 
 
 const PUBLIC_ROOMS := ["cafe","store","salon","vet","bank","city_hall","arcade","museum"]
-const LOCAL_ZONES := ["beach","dive_shop","airfield","library"] + PUBLIC_ROOMS
+const LOCAL_ZONES := [SKYHILL.ZONE,"beach","dive_shop","airfield","library"] + PUBLIC_ROOMS
 
 func cross_public_room(host: Node3D, space: Node3D, destination: String) -> void:
 	if _bound != host or destination not in PUBLIC_ROOMS: return
@@ -129,12 +134,12 @@ func _cross_outdoors(entrance: Node3D, destination: String) -> void:
 	_elapsed = PERIOD
 
 
-func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer) -> void:
+func bind_zone(zone_id: String, host: Node3D, player: CharacterBody3D, hud: CanvasLayer, region: Node3D = null) -> void:
 	if not _valid_zone(zone_id):
 		return
 	if zone == "arcade" and zone_id != "arcade":
 		hockey_leave()
-	_trail = null
+	_trail = region
 	zone = zone_id
 	reef_event={}
 	race_state={}
@@ -214,6 +219,32 @@ func set_zone_book_open(host: Node3D, open: bool) -> void:
 func set_skyhill_controls_available(host: Node3D, available: bool) -> void:
 	if zone == SKYHILL.ZONE and _bound == host and is_instance_valid(_zone_menu_button):
 		_zone_menu_button.visible = available
+
+
+var _deck_binding := {}
+
+func park_deck_binding() -> void:
+	# A disconnected visit may have lost its original Town scene.
+	if not _deck_binding.is_empty():
+		if is_instance_valid(_deck_binding._bound): return
+		_deck_binding.clear()
+	for field in ["zone","_trail","_bound","_player","_ghost_root","_zone_menu_button","_panel","_summary"] + _extra_binding_fields():
+		_deck_binding[field] = get(field)
+	for ghost in _ghosts.values():
+		if is_instance_valid(ghost.node): ghost.node.queue_free()
+	_ghosts.clear()
+	if "_hunt_view" in _deck_binding: set("_hunt_view",null)
+
+func resume_deck_binding() -> void:
+	if _deck_binding.is_empty(): return
+	suspend_zone()
+	for field in _deck_binding: set(field,_deck_binding[field])
+	_deck_binding.clear()
+	_refresh_menu()
+
+
+func _extra_binding_fields() -> Array:
+	return []
 
 
 func suspend_zone_for(host: Node3D) -> void:

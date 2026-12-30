@@ -86,7 +86,8 @@ const TOUCH_HINT := "Drag to steer. Up dives, down climbs."
 @onready var _progress_color := goal_status.get_theme_color("font_color")
 @onready var flight_boundary: CollisionShape3D = $Course/FlightBounds/HorizontalBounds
 @onready var glider: Node3D = $Glider
-@onready var camera: Camera3D = $Camera3D
+var shared_route
+@onready var camera: Camera3D = shared_route.town.camera if shared_route else $Camera3D
 @onready var hud: CanvasLayer = $HUD
 @onready var guide: PanelContainer = $HUD/WaterfallGuide
 @onready var guide_label: Label = $HUD/WaterfallGuide/Caption
@@ -143,10 +144,24 @@ var _briefed := false
 var _document: JavaScriptObject
 var _visibility_callback: JavaScriptObject
 
+func open_trail_gate() -> void:
+	var barrier := $Scenery/Overlook/WalkingCollision/BackEdge
+	barrier.shape = barrier.shape.duplicate()
+	barrier.shape.size.x = 4.0
+	barrier.position.x = -4.2
+	var other := barrier.duplicate()
+	other.position.x = 4.2
+	barrier.get_parent().add_child(other)
+
 func _ready() -> void:
+	if shared_route:
+		_limit_distant_detail()
+		return
 	TOWN_LINK.TRAVEL.prepare("town")
 	TOWN_LINK.TRAVEL.prepare("academy")
-	var arrival := TOWN_LINK.take_arrival(get_tree())
+	begin_visit(TOWN_LINK.take_arrival(get_tree()),get_tree().has_meta(ACADEMY_RETURN))
+
+func begin_visit(arrival: Dictionary, returning: bool) -> void:
 	_town_visit = not arrival.is_empty()
 	_avatar_id = arrival.get("avatar", AVATARS.DEFAULT)
 	# The standalone web playtest has no Town account. Only accept a roster name.
@@ -174,13 +189,13 @@ func _ready() -> void:
 	_pole_query.collision_mask = POLE_MASK
 	_camera_rig.setup(camera,walker,COURSE_MASK|PERSONAL_GROUND)
 	_setup_walk_camera()
-	_limit_distant_detail()
+	if not shared_route: _limit_distant_detail()
 	_on_deck()
 	_setup_personal_pack()
 	_academy_ride.setup(walker.get_parent(),ACADEMY_STOP,Vector3(-17,6,-15),"TO JETPACK ACADEMY","JETPACK ACADEMY",true)
 	_setup_fly_in()
-	if get_tree().has_meta(ACADEMY_RETURN):
-		get_tree().remove_meta(ACADEMY_RETURN)
+	if returning:
+		if not shared_route: get_tree().remove_meta(ACADEMY_RETURN)
 		walker.global_position = walker.get_parent().to_global(ACADEMY_STOP + Vector3(1.25,.04,-.48))
 		_camera_pose(1.0)
 		walker.reset_physics_interpolation()
@@ -194,7 +209,7 @@ func _ready() -> void:
 	if _town_visit:
 		_presence = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 		if is_instance_valid(_presence):
-			_presence.bind_zone(PRESENCE.ZONE, self, walker, hud)
+			_presence.bind_zone(PRESENCE.ZONE, self, walker, hud, shared_route.frame if shared_route else null)
 			# Keep guidance below the multiplayer, wallet, and family-chat controls.
 			$HUD/Top.offset_top = 120.0
 
@@ -239,10 +254,10 @@ func network_skyhill_pose() -> Dictionary:
 	if state == State.DECK:
 		var seated: bool = walker.is_seated()
 		var motion := walker.get_real_velocity()
-		return {"position":walker.global_position,"yaw":walker.body.global_rotation.y,
+		return {"position":to_local(walker.global_position),"yaw":walker.body.global_rotation.y,
 			"moving":not seated and not _network_modal and not _app_unfocused and not _tab_hidden and Vector2(motion.x,motion.z).length_squared() > .0225,
 			"grounded":seated or walker.is_on_floor(),"rest":"sit" if seated else "","character":_avatar_id,"style":_style}
-	return {"position":glider.global_position,"yaw":glider.rotation.y,
+	return {"position":to_local(glider.global_position),"yaw":glider.rotation.y,
 		"moving":not _paused and not _network_modal and state in [State.FLYING,State.LANDING],
 		"grounded":state != State.FLYING,"glide":[glider.rotation.x,glider.rotation.z],"character":_avatar_id,"style":_style}
 
@@ -285,7 +300,7 @@ func _notification(what: int) -> void:
 		_update_suspension()
 
 func _update_suspension() -> void:
-	if not is_node_ready():
+	if not is_node_ready() or (shared_route and not _license):
 		return
 	var unavailable := _app_unfocused or _tab_hidden
 	atmosphere.set_suspended(unavailable or _paused)
@@ -531,6 +546,9 @@ func _on_fly_in_pad() -> bool:
 func _enter_academy(fly_in: bool, preview := false) -> void:
 	if _crossing_academy: return
 	_crossing_academy = true
+	if shared_route:
+		shared_route.to_academy.call_deferred(fly_in)
+		return
 	var tree := get_tree()
 	tree.set_meta(ACADEMY_VISIT,{"avatar":_avatar_id,"style":_style,"town":_town_visit,"cable_car":not fly_in and not preview,"fly_in":fly_in,"preview":preview})
 	if await TOWN_LINK.TRAVEL.change(tree,ACADEMY_SCENE) != OK:
@@ -551,6 +569,7 @@ func _visit_academy() -> void:
 		return
 	_release_walk_look()
 	_academy_ride.begin()
+	if shared_route: shared_route.prepare_academy.call_deferred()
 	_flight_keys.clear()
 	_pad.suspend()
 	_clear_stick()
@@ -696,6 +715,9 @@ func _return_to_town() -> void:
 	if state != State.DECK or _pack_flying:
 		return
 	_returning_to_town = true
+	if shared_route:
+		shared_route.leave(true)
+		return
 	var result := await TOWN_LINK.return_to_town(get_tree())
 	if result != OK:
 		_returning_to_town = false
@@ -911,7 +933,11 @@ func _physics_process(delta: float) -> void:
 			if _personal_walk:
 				walker.personal_walk(delta,_view.movement(walk))
 				if walker.global_position.y < -5.0 or not _inside_flight_boundary(walker.global_position): _begin_valley_return()
-			else: walker.step(delta,_view.movement(walk))
+			else:
+				walker.step(delta,_view.movement(walk))
+				if shared_route and walker.position.z>5.95 and absf(walker.position.x)<2.25:
+					shared_route.leave(false)
+					return
 		_refresh_deck_hud()
 		return
 	if state == State.CRASHED:
