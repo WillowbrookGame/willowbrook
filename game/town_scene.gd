@@ -50,6 +50,27 @@ var library_link
 var air_link
 var ferry_link
 var island_link
+var shared_world
+
+
+func _mount_sky(sky: WorldEnvironment, sun: DirectionalLight3D) -> void:
+	var stream := get_node_or_null("TownLayout/TownStream")
+	if stream == null or not "--shared-world" in OS.get_cmdline_user_args():
+		super._mount_sky(sky, sun)
+		return
+	shared_world = load("res://game/shared_world.gd").new()
+	shared_world.name = "SharedWorld"
+	add_child(shared_world)
+	shared_world.mount_sky(sky, sun)
+	# The existing stream owns its tick. Doors can still suspend it.
+	stream.focus_source = shared_world.stream_eye
+
+
+func _mount_camera(lens: Camera3D) -> void:
+	if shared_world:
+		shared_world.mount_camera(lens)
+	else:
+		super._mount_camera(lens)
 
 
 func _at_field() -> bool:

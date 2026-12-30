@@ -19,6 +19,7 @@ class Site:
 var sites: Array[Site] = []
 var models: Dictionary
 var paint := StandardMaterial3D.new()
+var focus_source: Callable
 var previous := Vector3.INF
 var loads := 0
 var releases := 0
@@ -115,9 +116,14 @@ func refresh_centers() -> void:
 
 
 func _process(_delta: float) -> void:
-	var camera := get_viewport().get_camera_3d()
-	if not camera: return
-	var eye := camera.global_position
+	var eye: Vector3
+	if focus_source.is_valid():
+		eye = focus_source.call()
+		if not eye.is_finite(): return
+	else:
+		var camera := get_viewport().get_camera_3d()
+		if not camera: return
+		eye = camera.global_position
 	if previous.distance_squared_to(eye) < 1.0: return
 	var closest: Site
 	var furthest: Site

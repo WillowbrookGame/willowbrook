@@ -154,8 +154,7 @@ func _ready() -> void:
 	sun.shadow_enabled = not (arena and OS.has_feature("web") and HUD_FIT.touch_available())
 	sun.directional_shadow_max_distance = 30.0
 	if not beach and not indoor:
-		add_child(sky)
-		add_child(sun)
+		_mount_sky(sky, sun)
 	if arena:
 		_build_zone_geometry()
 	elif beach:
@@ -330,6 +329,16 @@ func _world_primary_action() -> bool:
 	return false
 
 
+func _mount_sky(sky: WorldEnvironment, sun: DirectionalLight3D) -> void:
+	add_child(sky)
+	add_child(sun)
+
+
+func _mount_camera(lens: Camera3D) -> void:
+	add_child(lens)
+	lens.make_current()
+
+
 func _build_player() -> void:
 	player = PLAYER.new()
 	player.name = "Player"
@@ -379,8 +388,7 @@ func _build_player() -> void:
 	camera.near = 0.06
 	camera_probe.radius = 0.22
 	camera.size = 20.0
-	add_child(camera)
-	camera.make_current()
+	_mount_camera(camera)
 
 func _apply_player_avatar(character: Variant) -> void:
 	var id := AVATAR_CATALOG.sanitize(character)

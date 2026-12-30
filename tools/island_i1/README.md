@@ -10,6 +10,9 @@ to the server. Use disposable accounts for the preview.
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
 
+See the [W0 shared outdoor foundation](W0-shared-world.md) for the opt-in
+Town view, region coordinates, rollback and migration inventory.
+
 ## O8 · Passing charters and platform pets
 
 Use the O7 ocean preview with transparent water. Stage the updated

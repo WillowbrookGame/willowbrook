@@ -249,6 +249,7 @@ function willowbrookLaunchArgs(search) {
 	if (options.get('maple') === '1' && args.includes('--cedar-grove')) args.push('--maple-hollow');
 	if (lazyTemplate && options.get('lazy-scene') !== '0') args.push('--willowbrook-lazy-scene');
 	if (options.get('island-travel') === '1' && args.includes('--airfield-stream') && args.includes('--ferry-stream')) args.push('--island-travel');
+	if (options.get('shared-world') === '1' && args.includes('--town-stream')) args.push('--shared-world');
 	return args;
 }
 const worldArgs = willowbrookLaunchArgs(location.search);
