@@ -33,6 +33,8 @@ var _pack_button: Button
 var _kit_button: Button
 var _academy_pad: Marker3D
 var _crossing_academy := false
+const TERRAIN := preload("res://game/skyhill/personal_terrain.gd")
+var _terrain: TERRAIN
 const PERSONAL_GROUND := PACK_ART.SKYHILL_PERSONAL_GROUND
 const PERSONAL_MASK := 1|4|PERSONAL_GROUND|PACK_ART.WALK_GUARD
 ## Skyhill flight school. Can run from Town or as a standalone playtest.
@@ -157,6 +159,8 @@ func open_trail_gate() -> void:
 func _ready() -> void:
 	if shared_route:
 		_limit_distant_detail()
+		if PERSONAL_GEAR.owns(get_tree(),"hang_glider") or PERSONAL_GEAR.owns(get_tree(),"jetpack"):
+			_queue_personal_ground()
 		return
 	TOWN_LINK.TRAVEL.prepare("town")
 	TOWN_LINK.TRAVEL.prepare("academy")
@@ -233,6 +237,7 @@ func _bind_visitors() -> void:
 	_presence.bind_zone(PRESENCE.ZONE,self,walker,_visitor_hud,shared_route.frame)
 
 func pause_visit(at_school: bool) -> void:
+	if _terrain: _terrain.set_active_layer(0)
 	_pack_hold = false
 	_pack_boost_finger = -1
 	_release_walk_look()
@@ -252,6 +257,7 @@ func pause_visit(at_school: bool) -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 
 func resume_visit(from_school: bool) -> void:
+	if _terrain: _terrain.set_active_layer(PERSONAL_GROUND)
 	_crossing_academy = false
 	# The player may have qualified for their own kit during this visit.
 	if not _own_pack: _setup_personal_pack()
@@ -567,27 +573,25 @@ func _setup_fly_in() -> void:
 	_academy_ride.destination.add_child(_academy_pad)
 	_academy_pad.position = Vector3(0,.04,-3.59)
 	PACK_ART.pad(_academy_pad,Vector3.DOWN*.032,.91)
-	if not (_own_pack or _own_glider): return
-	# Derive personal-flight ground from the visible terrain without changing
-	# the collision or precise touchdown planes for the scored training runs.
-	for path in ["ValleyFloor","LaunchBluff","WestCliffs","EastCliffs","ScenicRidge","EastBasin/FarRidge","HillVillage"]:
-		var art: Node3D = get_node("Scenery/"+path)
-		var faces := PackedVector3Array()
-		for mesh: MeshInstance3D in art.find_children("*","MeshInstance3D",true,false):
-			if mesh.mesh == null: continue
-			var to_local := global_transform.affine_inverse()*mesh.global_transform
-			for p in mesh.mesh.get_faces(): faces.append(to_local*p)
-		if faces.is_empty(): continue
-		var body := StaticBody3D.new()
-		body.name = path.get_file()+"PersonalCollision"
-		body.collision_layer = PERSONAL_GROUND
-		body.collision_mask = 0
-		add_child(body)
-		var polygon := ConcavePolygonShape3D.new()
-		polygon.set_faces(faces)
-		var shape := CollisionShape3D.new()
-		shape.shape = polygon
-		body.add_child(shape)
+	if _own_pack or _own_glider:
+		_queue_personal_ground()
+		_terrain.set_active_layer(PERSONAL_GROUND)
+		if not shared_route: finish_personal_ground()
+
+func _queue_personal_ground() -> void:
+	if _terrain: return
+	_terrain = TERRAIN.new()
+	_terrain.name = "PersonalTerrain"
+	_terrain.collect($Scenery)
+	add_child(_terrain)
+
+func prepare_ground_step() -> void:
+	if _terrain and _terrain.pending(): _terrain.advance()
+
+func finish_personal_ground() -> void:
+	# A shortcut or a fast airborne arrival may beat the background work.
+	# Never let the pilot launch or fly over an incomplete surface.
+	while _terrain and _terrain.pending(): _terrain.advance()
 
 func _on_fly_in_pad() -> bool:
 	if not _own_pack or not _license.licensed or not is_instance_valid(_academy_pad) or _pack_flying or not walker.is_on_floor():
@@ -819,6 +823,7 @@ func _on_deck() -> void:
 
 func _launch(lesson := -1) -> void:
 	if _license.licensed and not _own_glider: return
+	if lesson < 0: finish_personal_ground()
 	$Glider.show()
 	_release_walk_look()
 	_free_roll = false
@@ -1207,6 +1212,7 @@ func _pole_wing_contact(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vec
 func _process(delta: float) -> void:
 	if _paused or _app_unfocused or _tab_hidden:
 		return
+	prepare_ground_step()
 	if _academy_ride.active:
 		var arrived := _academy_ride.tick(delta,camera)
 		if _academy_ride.docked: prompt.text = "Arrived at the Jetpack Academy"
@@ -1424,6 +1430,7 @@ func _step_personal_pack(delta: float, walk: Vector2) -> bool:
 		_update_personal_pack()
 		return false
 	if not _pack_flying:
+		finish_personal_ground()
 		_pack_flying = true
 		_personal_walk = true
 		walker.collision_mask = PERSONAL_MASK

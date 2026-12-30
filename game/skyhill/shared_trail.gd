@@ -93,6 +93,9 @@ func _process(_delta: float) -> void:
 		_prepare_campus()
 	elif at.x<224:
 		_release_park()
+	elif park:
+		# The parked region cannot process itself until deck entry.
+		park.prepare_ground_step()
 	if park and town.flight_gear and town.flight_gear.flying and at.z<62. and absf(at.x-DOOR.x)<10. and at.y>DOOR.y:
 		var flight := Transfer.new()
 		flight.from_town(town)

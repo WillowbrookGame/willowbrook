@@ -57,6 +57,7 @@ func _apply(body: CharacterBody3D, camera: Camera3D, pad) -> void:
 	pad._a = held
 
 func to_park(park) -> void:
+	park.finish_personal_ground()
 	_apply(park.walker,park.camera,park._pad)
 	park._view.reset(yaw)
 	park._view.aimed = true
