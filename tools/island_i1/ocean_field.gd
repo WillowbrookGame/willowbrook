@@ -3,6 +3,8 @@ extends RefCounted
 ## resident so neither the swimmer nor camera can outrun the tile renderer.
 const SIZE:=32
 const N:=17
+const CAP_CM := -8
+const BED_OFFSET := .055
 var cfg:Dictionary
 var mask:PackedByteArray
 var bed:PackedByteArray
@@ -91,21 +93,79 @@ func start(root:Node3D,mat:Material,top:bool) -> void:
 	material=mat
 	home=top
 
+# Clip the continuous chart plane, rather than lowering just the dry corners.
+# Reuse a cut within a tile. Order the endpoints by grid index so adjacent
+# tiles compute identical vertices even when the shared edge runs backwards.
+class ShoreCut:
+	var heights := PackedInt32Array()
+	var cache := {}
+	var verts := PackedVector3Array()
+	var colors := PackedColorArray()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+
+	func cut(i: int, j: int) -> int:
+		if heights[i] == CAP_CM: return i
+		if heights[j] == CAP_CM: return j
+		var a := mini(i, j)
+		var b := maxi(i, j)
+		var key := a * N * N + b
+		if cache.has(key): return cache[key]
+		var t := float(CAP_CM - heights[a]) / (heights[b] - heights[a])
+		var at := verts[a].lerp(verts[b], t)
+		at.y = CAP_CM * .01 - BED_OFFSET
+		var id := verts.size()
+		cache[key] = id
+		verts.append(at)
+		colors.append(colors[a].lerp(colors[b], t))
+		normals.append(normals[a].lerp(normals[b], t).normalized())
+		return id
+
+	func triangle(a: int, b: int, c: int) -> void:
+		var x := heights[a] - CAP_CM
+		var y := heights[b] - CAP_CM
+		var z := heights[c] - CAP_CM
+		if (x >= 0 and y >= 0 and z >= 0) or (x <= 0 and y <= 0 and z <= 0):
+			indices.append_array(PackedInt32Array([a,b,c]))
+		elif x * y <= 0 and x * z <= 0 and x != 0:
+			split(a, b, c)
+		elif y * z <= 0 and y * x <= 0 and y != 0:
+			split(b, c, a)
+		else:
+			split(c, a, b)
+
+	func split(a: int, b: int, c: int) -> void:
+		# A lies on one side. Preserve winding and skip zero-area pieces
+		# if B or C is already on the cap.
+		var u := cut(a, b)
+		var v := cut(a, c)
+		indices.append_array(PackedInt32Array([a,u,v]))
+		if u != b: indices.append_array(PackedInt32Array([u,b,c]))
+		if v != c: indices.append_array(PackedInt32Array([u,c,v]))
+
+
 func _tile(key:Vector2i) -> void:
 	count+=1
 	var verts:=PackedVector3Array()
 	var colors:=PackedColorArray()
 	var normals:=PackedVector3Array()
 	var indices:=PackedInt32Array()
+	var heights:=PackedInt32Array()
+	var has_land := false
+	var has_sea := false
 	for j in N:
 		for i in N:
 			var x:=key.x*SIZE+i*2
 			var z:=key.y*SIZE+j*2
 			var k:=_index(x,z)
-			var y:=.01*bed.decode_s16(2*k)
+			var cm := bed.decode_s16(2*k)
+			heights.append(cm)
+			has_land = has_land or cm > CAP_CM
+			has_sea = has_sea or cm < CAP_CM
+			var y:=.01*cm
 			# Positive chart heights are shore barriers, not visible terrain.
 			# Let the actual beach own the dry surface above this tile.
-			verts.append(Vector3(x,minf(y,-.08)-.055,z))
+			verts.append(Vector3(x,mini(cm,CAP_CM)*.01-BED_OFFSET,z))
 			var tone:=Color("ead19a").lerp(Color("619292"),smoothstep(3.,18.,-y))
 			var slope:=Vector3(bed.decode_s16(2*(k-1))-bed.decode_s16(2*(k+1)),400.,bed.decode_s16(2*(k-cfg.hw))-bed.decode_s16(2*(k+cfg.hw))).normalized()
 			if slope.y<.9: tone=tone.lerp(Color("657b88"),.68)
@@ -117,6 +177,16 @@ func _tile(key:Vector2i) -> void:
 	if not indices:
 		layers[key]=null
 		return
+	if has_land and has_sea:
+		# Ordinary ocean tiles use the original single pass.
+		var shore := ShoreCut.new()
+		shore.heights = heights
+		shore.verts = verts
+		shore.normals = normals
+		shore.colors = colors
+		for i in range(0, indices.size(), 3):
+			shore.triangle(indices[i], indices[i+1], indices[i+2])
+		indices = shore.indices
 	var arrays:=[]
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=verts
