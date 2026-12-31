@@ -54,6 +54,8 @@ if($Classic -or $SkyhillPark -or $env:WILLOWBROOK_CLASSIC -eq '1'){
   Write-Warning 'Connected Town will use stock eager shaders. See browser-preview/shader-experiment/README.md for the on-demand template.'
  }
 }
+& node (Join-Path $project 'browser-preview/stage-shared-world.mjs') $stage web
+if($LASTEXITCODE){throw 'Shared-world staging failed.'}
 & $exe --headless --path $stage --import
 if($LASTEXITCODE){throw "Godot import failed from $stage."}
 $buildArgs=@{Godot=$exe;Out=$output}

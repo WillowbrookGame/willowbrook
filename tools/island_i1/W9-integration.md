@@ -9,10 +9,9 @@ travel and recurring problems players actually encounter.
 
 ## Launch and recovery
 
-Use the [connected game instructions](README.md#i9---connected-game-preview)
-with matching staged files and host. The plain preview URL selects the shared
-world. The stock package does not stage the island files. Packaging and
-deployment are separate decisions. Keep the original Dive Shop shortcut.
+The original W9 run used the [connected preview](README.md#i9---connected-game-preview).
+For the subsequent account export and host changes, see [shared world packaging](release.md).
+Packaging and deployment are separate decisions. Keep the original Dive Shop shortcut.
 
 Before switching routes, finish any dive, settle rewards, dock, leave the
 crew and return to Town. Reload the same origin with just `?shared-world=0`

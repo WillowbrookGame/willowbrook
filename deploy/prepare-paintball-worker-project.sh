@@ -31,6 +31,7 @@ trap cleanup EXIT
 project="$stage/project"
 mkdir -p -- "$project" "$stage/home"
 cp -a -- "$src/game" "$src/browser-preview" "$src/project.godot" "$src/BUILD-REVISION" "$project/"
+node "$src/browser-preview/stage-shared-world.mjs" "$project" worker
 install -m 0644 -- "$test_src" "$project/game/test_paintball_worker_floor.gd"
 export HOME="$stage/home" XDG_DATA_HOME="$stage/data" XDG_CONFIG_HOME="$stage/config" XDG_CACHE_HOME="$stage/cache"
 cd -- "$stage"

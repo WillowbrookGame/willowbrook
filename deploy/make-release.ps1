@@ -53,6 +53,11 @@ try {
   }
   & (Join-Path $release 'browser-preview/build-account.ps1') -Godot $godotExe -Out $export
   if ($LASTEXITCODE -ne 0) { throw 'Browser export failed.' }
+  $worldCheck = Join-Path $release 'browser-preview/test-shared-world-package.mjs'
+  if ($env:WILLOWBROOK_CLASSIC -ne '1' -and (Test-Path -LiteralPath $worldCheck -PathType Leaf)) {
+    & node $worldCheck $export
+    if ($LASTEXITCODE -ne 0) { throw 'Shared world client and account host check failed.' }
+  }
   foreach ($required in @('index.html','index.pck','index.wasm','LICENSE','LICENSING.md','THIRD_PARTY_ART.md','THIRD_PARTY_BEACH_AUDIO.md','THIRD_PARTY_SCUBA_AUDIO.md','GODOT-NOTICES.txt','web-arcade/vendor/air-hockey/LICENSE.txt','web-arcade/vendor/air-hockey/SOURCE.txt')) {
     if (!(Test-Path -LiteralPath (Join-Path $export $required) -PathType Leaf)) { throw "Web export is missing $required." }
   }
