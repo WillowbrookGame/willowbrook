@@ -3,12 +3,11 @@
 The [W9 handoff](W9-integration.md) covers the shared world default in
 the connected preview, rollback, Lenovo results and remaining work.
 
-For the full game, start with the [connected preview](#i9---connected-game-preview).
-The earlier milestones below describe standalone test scenes. The normal
-Web export ignores this directory. The connected preview needs the staged
-client and matching local host. The standard game
-keeps the current activity routes. Travel recovery and progress belong
-to the server. Use disposable accounts for the preview.
+For the account build, see [shared world packaging](release.md). The normal
+Web and Paintball worker builds stage the required files from this directory.
+The [connected preview](#i9---connected-game-preview) remains a separate
+development harness with disposable accounts. Travel recovery and progress
+belong to the server. Earlier milestones describe their original test setups.
 
 See the [O1 ocean survey](O1-ocean.md) for the proposed Reef crossing,
 coverage, exit risks and instructions for generating the offline chart.
@@ -1970,7 +1969,7 @@ earlier streamed Town defaults. Remove the query to switch back. Keep the
 same host running to retain disposable progress. The switch changes the
 client route and leaves server capabilities available for other players.
 The separate `?classic=1` option bypasses streaming entirely. This is a
-local preview procedure. The stock package does not stage the island files.
+local preview procedure. See [release checks](release.md) for the account package.
 
 The preview uses one authenticated /play connection. The normal account
 store owns the last safe port, license, pet, quests and garage. A short

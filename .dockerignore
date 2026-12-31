@@ -7,7 +7,9 @@
 !game/network/browser/
 !game/network/browser/**
 !tools/
+tools/**
 !tools/island_i1/
+tools/island_i1/**
 !tools/island_i1/release_chart.mjs
 !tools/island_i1/connected_host.mjs
 !tools/island_i1/connected_clock.mjs

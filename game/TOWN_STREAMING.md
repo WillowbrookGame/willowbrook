@@ -130,7 +130,7 @@ Opening gaps cover the accepted request through full swing. Passable means the t
 
 The [browser launch settings](../README.md#browser-launch-and-rollback) now enable the connected routes by default. Use matching client and server revisions. Open `/?classic=1` to compare the previous travel routes without editing accounts or site data. A source merge does not update the running game.
 
-The [W9 connected preview](../tools/island_i1/W9-integration.md) defaults to the shared world. Its charter pier, Lantern Key, Sky Pilot and connected Snowbell routes need a staged client and matching host. The standard Web game still uses the existing travel activities.
+The [shared world account package](../tools/island_i1/release.md) stages the charter pier, Lantern Key, Sky Pilot and connected Snowbell routes for the matching host. See the [W9 gameplay checks](../tools/island_i1/W9-integration.md) for remaining work.
 
 ### Before a release
 

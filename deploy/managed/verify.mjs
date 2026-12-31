@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import assert from 'node:assert/strict';
 import {randomBytes,createHash} from 'node:crypto';
-import {mkdir,writeFile,mkdtemp,rm,stat} from 'node:fs/promises';
+import {mkdir,writeFile,mkdtemp,rm,stat,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {once} from 'node:events';
@@ -83,6 +83,7 @@ export async function verifyService({root,home,origin,app,controls,voiceConfig,e
    }
   }
   phase='player sign-in';
+  const shared=(await readFile(join(web,'index.html'),'utf8')).includes('name="willowbrook-chart"');
   const {startLocalServer}=await load('server');
   const {selectRuntime}=await load('runtime_source');
   const {WebSocket}=(await selectRuntime()).webSockets();
@@ -108,6 +109,8 @@ export async function verifyService({root,home,origin,app,controls,voiceConfig,e
    ws.send(JSON.stringify({type:'login',...player}));
    const game=await hello;
    assert(game.alias===player.username&&game.progress);
+   if(shared)assert(game.islandTravel && game.progress.openOcean && Number.isFinite(game.worldClock?.serverMs),
+    'Shared world export requires travel, ocean and clock services');
    if(voice){
     phase='voice sign-in';
     assert(game.voiceEnabled);
