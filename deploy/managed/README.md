@@ -104,6 +104,13 @@ The optional private `server.env` in the data folder is read on every start. Exi
 Use a protected Ed25519 signing key stored outside all release folders. Keep using the same publisher key for future updates. Never distribute the private key. Key changes require an explicit trust migration.
 
 1. Build a clean `deploy/make-release.ps1` archive from the release commit with `-RequireFamilyVoice` and its verified SDK and media test arguments. This includes the browser SDK even on servers where voice is disabled.
+   For a Linux package that also bundles the matching Paintball worker, stage the verified worker and use
+   `bash deploy/assemble-linux-release.sh --require-voice --compact STAGED_WILLOWBROOK_DIR game.tar.gz`
+   before signing. Compact assembly works on a separate copy, retains identity Web files and the exact worker,
+   and omits only the optional precompressed WASM/PCK variants. The account server still serves dynamic gzip
+   and content validators normally. The 512 MiB managed archive and existing disk-space gates are unchanged;
+   the assembly refuses an oversized result. Leave `--compact` off for a manual deployment that should retain
+   the prepared download sidecars. The portable top-level manifest covers all included files.
 2. Set `WILLOWBROOK_SIGNING_KEY` to the private PEM path. Run `node deploy/managed/publish.mjs game.tar.gz 1 signed "Release notes"`. Use a new output folder and an increasing integer version on every release.
 3. On each target OS, use the matching official Node 24 runtime and license. Run `node deploy/managed/bundle.mjs signed /path/to/node/LICENSE Willowbrook-Windows-x64.zip` on Windows or change the output name to `Willowbrook-Linux-x64.run` on Linux x64. To cross-package Linux, supply the verified Linux Node executable as the fourth argument with its matching license. The bundle includes Node, its license, the launcher, the signed game and the public key.
 4. Publish the platform installers plus the exact files `willowbrook-family.json` and `willowbrook-family.tar.gz` from the signed folder on the latest stable GitHub release of WillowbrookGame/willowbrook. Until these assets are published, online updates are unavailable. Release checks contact GitHub from the server without including account or save data.

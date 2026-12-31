@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// node deploy/managed/test-full-download.mjs BASE.tar.gz CANDIDATE.tar.gz
+// node deploy/managed/test-full-download.mjs BASE.tar.gz CANDIDATE.tar.gz [--compact-candidate]
 // Only use trusted, locally built make-release archives with the verified SDK.
 // Signs temporary local feeds with a disposable key. No external service.
 import assert from 'node:assert/strict';
@@ -11,8 +11,9 @@ import {tmpdir} from 'node:os';
 import {install,manage} from './manager.mjs';
 import {archiveName,manifestName,digest,check,validate} from './releases.mjs';
 
-const [base,candidate]=process.argv.slice(2);
-assert(base&&candidate,'Pass two local archives');
+const [base,candidate,mode]=process.argv.slice(2);
+assert(base&&candidate&&(!mode||mode==='--compact-candidate'),'Pass two local archives and optionally --compact-candidate');
+const compactCandidate=mode==='--compact-candidate';
 const root=await mkdtemp(join(tmpdir(),'wb-full-download-')),home=join(root,'home');
 const {privateKey,publicKey}=generateKeyPairSync('ed25519');
 const key=publicKey.export({type:'spki',format:'pem'});
@@ -55,7 +56,7 @@ async function size(dir){
  }
  return sum;
 }
-async function downloads(pkg,prepared){
+async function downloads(pkg,prepared,compact=false){
  const web=join(pkg.path,'web-export');
  const html=await readFile(join(web,'index.html'),'utf8');
  const {fileSizes}=JSON.parse(html.match(/const GODOT_CONFIG = (.*);/)[1]);
@@ -74,11 +75,14 @@ async function downloads(pkg,prepared){
   const expected=await digest(join(web,name));
   assert.equal(hash.digest('hex'),expected);
   const encoded=response.headers.get('content-length');
+  if(prepared||compact)assert.equal(response.headers.get('etag'),'W/"sha256-'+expected+'"');
   if(prepared){
-   assert.equal(response.headers.get('etag'),'W/"sha256-'+expected+'"');
    assert.equal(encoded,String((await stat(join(web,'.gzip',name+'.gz'))).size));
    assert.equal((await fetch(origin()+'/.gzip/'+name+'.gz')).status,404);
-  }else assert.equal(encoded,null);
+  }else{
+   assert.equal(encoded,null);
+   if(compact)await assert.rejects(stat(join(web,'.gzip',name+'.gz')),{code:'ENOENT'});
+  }
   console.log({name,loaded,encoded});
  }
 }
@@ -91,9 +95,9 @@ try{
  assert.equal(app.status().available,'2');
  await change('install');
  assert.equal(app.status().version,'2',app.status().message);
- await downloads(second,true);
+ await downloads(second,!compactCandidate,compactCandidate);
  const original=await size(first.path),updated=await size(second.path);
- const sidecars=await size(join(second.path,'web-export','.gzip'));
+ const sidecars=compactCandidate?0:await size(join(second.path,'web-export','.gzip'));
  await change('restore');
  assert.equal(app.status().version,'1',app.status().message);
  await downloads(first,false);
