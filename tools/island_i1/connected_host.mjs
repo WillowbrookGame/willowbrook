@@ -67,9 +67,9 @@ export function nearestSwimmer(sea,active,origin,now,animated=false){
   return best;
 }
 
-export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean=false}={}){
+export function islandTravel(stage,{oceanEntry=false,movingJumps=false,openOcean=false,compact=false}={}){
   return ({accounts,pets,character,admitted,send,fishing,rally,progress,logDive})=>{
-    const w=new Crossing(loadSea(stage,true));
+    const w=new Crossing(loadSea(stage,true,true,compact));
     const chart=openOcean&&oceanEntry?new OceanChart(stage,w.sea):null;
     const platform=w.sea.ports.get('reef');
     const deck=platform?.deck;

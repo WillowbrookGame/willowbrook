@@ -167,6 +167,27 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
  const gameTags=new Map();
  const site=webRoot?await realpath(webRoot):null;
  if(site&&(!(await stat(site)).isDirectory()||pathsOverlap(site,runtime.root)))throw new Error('Web root must be a separate static export directory.');
+ // Only a staged account client opts in. Keep old exports, standalone fixtures
+ // and explicitly injected test hosts independent of the island modules.
+ if(site && accountsDir && !islandTravel){
+  const index=join(site,'index.html');
+  const file=await realpath(index).catch(e=>{if(e.code!=='ENOENT')throw e;});
+  if(file && file===index && (await stat(file)).isFile()){
+   const header=Buffer.alloc(1024);
+   const handle=await open(file,'r');
+   try{await handle.read(header,0,header.length,0);}finally{await handle.close();}
+   const html=header.toString('utf8');
+   if(html.includes('name="willowbrook-chart"')){
+    const {chartId}=await import('../../../tools/island_i1/release_chart.mjs');
+    if(!html.includes('<meta name="willowbrook-chart" content="'+chartId()+'">'))
+      throw Error('Shared world chart mismatch. Use the Web export and server from the same release.');
+    const host=await import('../../../tools/island_i1/connected_host.mjs');
+    const clock=await import('../../../tools/island_i1/connected_clock.mjs');
+    islandTravel=host.islandTravel(join(projectRoot,'tools/island_i1'),{oceanEntry:true,movingJumps:true,openOcean:true,compact:true});
+    worldClock??=clock.worldClock();
+   }
+  }
+ }
  if(chatEnabled===true&&!accountsDir)throw Error('Family chat requires preapproved preview accounts.');
  if(accountsDir&&port===24862)throw Error('Use a separate port for the account preview, e.g. 24863.');
  const dataPaths={accountsDir,source:runtime.root,projectRoot,site};

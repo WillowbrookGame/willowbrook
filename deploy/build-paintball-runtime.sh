@@ -27,6 +27,7 @@ install -m 0755 -- "$src/deploy/godot-paintball-stdio" "$work/godot-paintball-st
 chmod 0755 "$work/$engine"
 cp -a -- "$src/game" "$work/project/"
 cp -- "$src/project.godot" "$work/project/"
+node "$src/browser-preview/stage-shared-world.mjs" "$work/project" worker
 cp -- "$src/browser-preview/"{willowbrook-favicon.svg,write-engine-notices.gd} "$work/project/browser-preview/"
 cp -- "$src/"{LICENSE,LICENSING.md,THIRD_PARTY_ART.md,BUILD-REVISION} "$work/"
 cat > "$work/GODOT-SOURCE.txt" <<'NOTICES'

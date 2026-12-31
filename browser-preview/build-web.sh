@@ -106,6 +106,7 @@ run_godot() {
 }
 
 printf 'Importing Willowbrook with Godot %s...\n' "$version"
+node "$project/browser-preview/stage-shared-world.mjs" "$source" web
 run_godot import --import
 printf 'Exporting Web Preview...\n'
 run_godot export --export-release 'Web Preview' "$web/index.html"

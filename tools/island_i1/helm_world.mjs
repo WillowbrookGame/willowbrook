@@ -30,9 +30,9 @@ export function polygon(points) {
   };
 }
 
-export function loadSea(folder,extended=false,runway=extended) {
+export function loadSea(folder,extended=false,runway=extended,compact=false) {
   const read=name=>JSON.parse(readFileSync(join(folder,name+'.json'),'utf8'));
-  const chart=read('geography'), survey=read('survey'), routes=read('routes');
+  const chart=read('geography'), survey=read('survey'), routes=read(compact?'connected_routes':'routes');
   // Keep the I1 chart intact when the optional routes are disabled.
   const ports=new Map();
   if(extended){

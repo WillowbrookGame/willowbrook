@@ -4,6 +4,7 @@ COPY LICENSE LICENSING.md ./
 
 # Only the authored server tree and the external game data resources it reads.
 COPY --chown=node:node game/network/browser/ game/network/browser/
+COPY --chown=node:node tools/island_i1/ tools/island_i1/
 COPY --chown=node:node game/scavenger/spots.json game/scavenger/spots.json
 COPY --chown=node:node game/vehicles/side_driveways.json game/vehicles/side_driveways.json
 COPY --chown=node:node game/park/mow_rules.json game/park/mow_rules.json
