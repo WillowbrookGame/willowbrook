@@ -16,6 +16,7 @@ Each network check starts an ephemeral loopback host with disposable accounts. T
 - **Lesson** uses scripted starts near parts, rails, ramps and characters. Verify all nine landings, certificate, permit, two reconnects, Town grind, wipeout and recovery. The driver restarts the host against the same accounts with the original entrance and verifies the saved board and progress before removing the temporary accounts.
 - **Ride** uses a permitted fixture. A second player joins after mounting, witnesses a wipeout and pickup, waits for reconnection and follows on foot. Expect five meetings, no missed samples and no duplicate walking avatar.
 - **Surface** checks the trail, grass, sand, swim and rescue. The board stays owned and cannot be mounted in the water.
+- **Staging** runs with the Road command using staging.gd. It cancels a park build before and after attaching the hidden layout, checks gradual opening and retirement, then tests an immediate spawn inside the park.
 - **Road** reverses through both gates and follows a continuous out-and-back ride with one camera and rider. The park must retire and reopen.
 
 Check for Done 0 in every client log, including fallback.log. The native pilot requires --mainland-park and the matching host option. Omit both to use the original park. No save conversion is needed. Browser, physical controls, larger layouts and device performance remain M6 work.

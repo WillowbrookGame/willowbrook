@@ -11,7 +11,14 @@ var layer: int
 var mask: int
 var courts: Node3D
 var visit
+# Only publish courts and visit together after art, collision and UI are ready.
+const PARTS := [LAYOUT, ART, VISIT]
+enum Phase { LOAD, INSTANTIATE, ATTACH, DECORATE, SIGNS, OPEN }
 var prepared := []
+var _phase := Phase.LOAD
+var _pending: Node3D
+var _art_step := 0
+var _last_frame := -1
 var roads := {}
 var trails: Dictionary
 const Motion := preload("res://game/skatepark/skate_motion.gd")
@@ -61,41 +68,81 @@ func _physics_process(_dt: float) -> void:
 			courts.free()
 			courts = null
 		return
-	if distance > 245.:
-		prepared.clear()
+	# Keep partially prepared work across small reversals at the stream edge.
+	if distance > 300.:
+		if not prepared.is_empty(): _discard_build()
 		return
-	# One dependency per tick on the approach. Main-thread loading also
-	# works with the single-thread renderer. A direct spawn needs the
-	# full floor before the next movement step.
-	const PARTS := [LAYOUT, ART, VISIT]
-	while prepared.size() < PARTS.size():
-		prepared.append(load(PARTS[prepared.size()]))
-		if distance > 80.: return
-	var scene: PackedScene = prepared[0]
-	var art = prepared[1]
-	var visitor = prepared[2]
+	if distance > 245. and prepared.is_empty(): return
+	# Physics can catch up for several ticks before Web presents another frame.
+	# Direct spawns inside the safety radius still need the floor immediately.
+	var frame := Engine.get_process_frames()
+	if distance > 80. and frame == _last_frame: return
+	_last_frame = frame
+	_build_step()
+	while distance <= 80. and not courts and is_physics_processing():
+		_build_step()
+
+func _exit_tree() -> void:
+	_discard_build()
+
+func _discard_build() -> void:
+	if _pending:
+		_pending.free()
+		_pending = null
+	_reset_build()
+
+func _reset_build() -> void:
 	prepared.clear()
-	if not scene or not art or not visitor:
-		push_error("Cannot load Birch skate park")
-		set_physics_process(false)
-		return
-	courts = Node3D.new()
-	courts.name = "Courts"
-	var layout := scene.instantiate()
-	layout.get_node("Boundary/PreviewPathEnd").free()
-	open_annex(layout.get_node("StreetAnnex/Boundary/West"))
-	courts.add_child(layout)
-	add_child(courts)
-	art.apply(courts,true)
-	directions()
-	var layer_ui := CanvasLayer.new()
-	layer_ui.name = "QuestHUD"
-	layer_ui.layer = 25
-	courts.add_child(layer_ui)
-	visit = visitor.new()
-	courts.add_child(visit)
-	visit.setup(courts,town)
-	patch_floor(false)
+	_phase = Phase.LOAD
+	_art_step = 0
+
+func _build_step() -> void:
+	match _phase:
+		Phase.LOAD:
+			var path: String = PARTS[prepared.size()]
+			var resource := load(path)
+			if not resource:
+				push_error("Cannot load Birch skate park resource " + path)
+				_discard_build()
+				set_physics_process(false)
+				return
+			prepared.append(resource)
+			if prepared.size() == PARTS.size(): _phase = Phase.INSTANTIATE
+		Phase.INSTANTIATE:
+			var scene: PackedScene = prepared[0]
+			_pending = Node3D.new()
+			_pending.name = "Courts"
+			_pending.hide()
+			var layout := scene.instantiate()
+			layout.get_node("Boundary/PreviewPathEnd").free()
+			open_annex(layout.get_node("StreetAnnex/Boundary/West"))
+			_pending.add_child(layout)
+			_phase = Phase.ATTACH
+		Phase.ATTACH:
+			# Paving and sign placement need global transforms.
+			add_child(_pending)
+			_phase = Phase.DECORATE
+		Phase.DECORATE:
+			var art = prepared[1]
+			art.apply_step(_pending,true,_art_step)
+			_art_step += 1
+			if _art_step == art.Step.size(): _phase = Phase.SIGNS
+		Phase.SIGNS:
+			directions(_pending)
+			_phase = Phase.OPEN
+		Phase.OPEN:
+			var layer_ui := CanvasLayer.new()
+			layer_ui.name = "QuestHUD"
+			layer_ui.layer = 25
+			_pending.add_child(layer_ui)
+			visit = prepared[2].new()
+			_pending.add_child(visit)
+			visit.setup(_pending,town)
+			courts = _pending
+			_pending = null
+			_reset_build()
+			patch_floor(false)
+			courts.show()
 
 func patch_floor(enabled: bool) -> void:
 	infill.visible = enabled
@@ -168,17 +215,17 @@ func open_annex(west: StaticBody3D) -> void:
 	west.get_node("Post2").position.z = -14.1
 	west.get_node("Post3").position.z = -10.9
 
-func directions() -> void:
-	sign_post(Vector3(3.6,0,166),0.,"SKATE PARK","BIRCH CROSSING")
-	sign_post(Vector3(-3.5,0,42),0.,"<  LAKE TRAIL","LAKE TRAIL  >")
-	sign_post(Vector3(-60.2,0,-15.4),-PI/2,"WEST STREET","LAKE TRAIL")
+func directions(parent: Node3D) -> void:
+	sign_post(parent,Vector3(3.6,0,166),0.,"SKATE PARK","BIRCH CROSSING")
+	sign_post(parent,Vector3(-3.5,0,42),0.,"<  LAKE TRAIL","LAKE TRAIL  >")
+	sign_post(parent,Vector3(-60.2,0,-15.4),-PI/2,"WEST STREET","LAKE TRAIL")
 	# Mark a pedestrian strip north of the stair run-up. The warmup
 	# turn stays on the flat beside the western end of the practice ramp.
 	for z in [-13.65,-11.35]:
-		box(courts,Vector3(-44.05,.044,z),Vector3(30.9,.004,.09),"#fff0b8")
-	box(courts,Vector3(-27.5,.044,-13.65),Vector3(2.3,.004,.09),"#fff0b8")
-	box(courts,Vector3(-28.6,.047,1.75),Vector3(.09,.004,26.2),"#fff0b8")
-	box(courts,Vector3(-26.4,.047,.6),Vector3(.09,.004,28.5),"#fff0b8")
+		box(parent,Vector3(-44.05,.044,z),Vector3(30.9,.004,.09),"#fff0b8")
+	box(parent,Vector3(-27.5,.044,-13.65),Vector3(2.3,.004,.09),"#fff0b8")
+	box(parent,Vector3(-28.6,.047,1.75),Vector3(.09,.004,26.2),"#fff0b8")
+	box(parent,Vector3(-26.4,.047,.6),Vector3(.09,.004,28.5),"#fff0b8")
 
 func box(parent: Node3D, at: Vector3, size: Vector3, color: String) -> void:
 	var node := MeshInstance3D.new()
@@ -191,11 +238,11 @@ func box(parent: Node3D, at: Vector3, size: Vector3, color: String) -> void:
 	node.position = at
 	parent.add_child(node)
 
-func sign_post(at: Vector3, yaw: float, front: String, back: String) -> void:
+func sign_post(parent: Node3D, at: Vector3, yaw: float, front: String, back: String) -> void:
 	var post := Node3D.new()
 	post.position = at
 	post.rotation.y = yaw
-	courts.add_child(post)
+	parent.add_child(post)
 	box(post,Vector3(0,.9,0),Vector3(.14,1.87,.14),"#86492d")
 	box(post,Vector3(0,1.83,0),Vector3(2.64,.64,.14),"#185457")
 	box(post,Vector3(0,2.17,0),Vector3(2.72,.075,.19),"#f3ac47")

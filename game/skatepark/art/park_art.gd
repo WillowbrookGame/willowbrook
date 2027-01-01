@@ -21,12 +21,23 @@ const INK := Color("#193952")
 const ORANGE := Color("#fc772b")
 const TEAL := Color("#087575")
 
+enum Step { SCENERY, GATE, PAVING, OBSTACLES, FURNITURE, SIGNS }
+
 static func apply(park: Node3D, linked := false) -> void:
+	for step in Step.size():
+		apply_step(park,linked,step)
+
+static func apply_step(park: Node3D, linked: bool, step: int) -> void:
 	var layout := park.get_node("SkateParkLayout")
-	_scenery(layout,linked)
-	_gate(layout.get_node("Arrival"),linked)
-	_paving(layout)
-	_obstacles(layout)
+	match step:
+		Step.SCENERY: _scenery(layout,linked)
+		Step.GATE: _gate(layout.get_node("Arrival"),linked)
+		Step.PAVING: _paving(layout)
+		Step.OBSTACLES: _obstacles(layout)
+		Step.FURNITURE: _furniture(layout)
+		Step.SIGNS: _signs(layout,linked)
+
+static func _furniture(layout: Node) -> void:
 	_place(layout.get_node("Spectators"), SHADE, Vector3(19.5,0,20.2)).scale.y = .9
 	for id in ["PlanterFront","PlanterBack"]:
 		var box := layout.get_node("Landscape/"+id)
@@ -34,9 +45,8 @@ static func apply(park: Node3D, linked := false) -> void:
 		_place(box, PLANTER, Vector3(0,-.27,0))
 	for i in range(1,7):
 		layout.get_node("Landscape/Shrub%d" % i).hide()
-	_signs(layout)
 
-static func _signs(layout: Node) -> void:
+static func _signs(layout: Node, linked: bool) -> void:
 	for id: String in ["Warmup", "StreetLines", "HalfPipeCourt", "PoolCourt"]:
 		var zone := layout.get_node(id)
 		var pool := id == "PoolCourt"
@@ -50,15 +60,15 @@ static func _signs(layout: Node) -> void:
 		post.scale.y = (height - cut) / height
 		post.position.y -= cut * .5
 		face.get_node("Mesh").hide()
-		_wayfinder(face,Vector3.ZERO,label)
+		_wayfinder(face,Vector3.ZERO,label,linked)
 
 	# West Street was a free-floating billboard. Seat its sleeve on the top rail.
 	var west: Label3D = layout.get_node("StreetAnnex/AnnexSign")
 	var rail: MeshInstance3D = layout.get_node("StreetAnnex/Boundary/South/Rail2")
 	var mount := Vector3(rail.to_local(west.global_position).x,rail.get_aabb().end.y + .365,0)
-	_wayfinder(rail,mount,west)
+	_wayfinder(rail,mount,west,linked)
 
-static func _wayfinder(parent: Node3D, at: Vector3, original: Label3D) -> void:
+static func _wayfinder(parent: Node3D, at: Vector3, original: Label3D, linked: bool) -> void:
 	original.hide()
 	var plaque := _place(parent,WAYFINDER,at)
 	plaque.name = "Wayfinder"
@@ -67,7 +77,7 @@ static func _wayfinder(parent: Node3D, at: Vector3, original: Label3D) -> void:
 	var width := ThemeDB.fallback_font.get_string_size(original.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
 	for side in [-1,1]:
 		var yaw := PI if side < 0 else 0.
-		_panel(plaque,SUN,Vector3(-.92*side,0,.078*side),Vector2(.428,.428),yaw)
+		_panel(plaque,SUN,Vector3(-.92*side,0,.078*side),Vector2(.428,.428),linked,yaw)
 		var caption := Label3D.new()
 		caption.name = "Front" if side > 0 else "Back"
 		caption.text = original.text
@@ -94,13 +104,16 @@ static func _mat(color: Color) -> StandardMaterial3D:
 	result.roughness = .9
 	return result
 
-static func _panel(parent: Node, art: Texture2D, at: Vector3, size: Vector2, yaw := 0.0) -> void:
+static func _panel(parent: Node, art: Texture2D, at: Vector3, size: Vector2, linked: bool, yaw := 0.0) -> void:
 	var panel := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = size
 	var mat := _mat(Color.WHITE)
 	mat.albedo_texture = art
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# Match Town's existing opaque and alpha materials on the mainland.
+	# Unique anisotropic variants are freed with the last panel on retirement.
+	if not linked:
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if art != MURAL:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	quad.material = mat
@@ -119,7 +132,7 @@ static func _gate(arrival: Node3D, linked: bool) -> void:
 		bench.get_node(path).hide()
 	var shop := _place(bench,SHOP,Vector3.ZERO)
 	for s in [-1,1]:
-		_panel(shop,SUN,Vector3(0,.51,s*.456),Vector2(.44,.44),PI if s == -1 else 0.)
+		_panel(shop,SUN,Vector3(0,.51,s*.456),Vector2(.44,.44),linked,PI if s == -1 else 0.)
 		var title := Label3D.new()
 		title.text = "BOARD SHOP"
 		title.font_size = 60
@@ -170,8 +183,8 @@ static func _scenery(layout: Node, linked: bool) -> void:
 
 static func _mural(land: Node, at: Vector3, yaw: float, linked: bool) -> void:
 	var frame := _place(land,FRAME,at,yaw)
-	_panel(frame,MURAL,Vector3.ZERO,Vector2(12.04,4.83))
-	if linked: _panel(frame,MURAL,Vector3(0,0,-.265),Vector2(12.04,4.83),PI)
+	_panel(frame,MURAL,Vector3.ZERO,Vector2(12.04,4.83),linked)
+	if linked: _panel(frame,MURAL,Vector3(0,0,-.265),Vector2(12.04,4.83),linked,PI)
 
 # Keep one program for the three painted surfaces. WebGL links multiple
 # lighting and depth variants of every distinct shader on the first draw.
