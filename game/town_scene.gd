@@ -465,6 +465,8 @@ func _town_extra_prompt() -> String:
 	if _near_neighborhood_gate(): return "Visit the neighborhood"
 	if town_skating != null and town_skating.can_recover_board():
 		return "Pick up your skateboard"
+	if mainland and mainland.park and mainland.park.at_counter():
+		return mainland.park.visit.prompt()
 	var skate_prompt := skate_town.prompt() if skate_town != null else ""
 	if not skate_prompt.is_empty():
 		return skate_prompt
@@ -539,6 +541,9 @@ func _town_extra_interact() -> bool:
 		_change_zone("res://game/airfield/airfield.tscn")
 		return true
 	if _near_neighborhood_gate() and _choose_neighborhood(false):
+		return true
+	if mainland and mainland.park and mainland.park.at_counter():
+		if not mainland.park.visit.interact(): town_skating.toggle()
 		return true
 	if skate_town != null and skate_town.interact():
 		return true
@@ -729,7 +734,10 @@ func _physics_process(delta: float) -> void:
 		return
 	# Pilots can clear the waterfront rail and descend beyond the ground mesh.
 	# Keep the ferry and glider in charge while they own the player's motion.
-	if player.is_physics_processing() and not (mainland and mainland.coast and mainland.coast.active) and player.global_position.y < (-2. if mainland else -.5) and not changing:
+	if (player.is_physics_processing() and not changing
+			and player.global_position.y < (-2. if mainland else -.5)
+			and not (mainland and mainland.coast and mainland.coast.active)
+			and not (mainland and mainland.park and mainland.park.in_pool(player.global_position))):
 		_reset_input_context()
 		player.global_position = TOWN_ROUTES.BEACH_RETURN
 		player.velocity = Vector3.ZERO

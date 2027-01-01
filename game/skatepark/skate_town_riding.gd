@@ -319,6 +319,9 @@ func award_permit() -> void:
 	if not QUEST.issue_permit(world):
 		show_notice("Could not save your permit. Talk to Sam again.")
 		return
+	present_reward("Town Skating Permit earned!", PERMIT)
+
+func present_reward(title: String, document: PackedScene) -> void:
 	refresh()
 	_ensure_rider()
 	world.set_zone_modal(true)
@@ -336,10 +339,10 @@ func award_permit() -> void:
 		best = Vector3.UP * 0.55 + behind
 	world.camera.global_position = aim + best
 	world.camera.look_at(aim)
-	reward.start_reward(player, rider, world.arena_avatar, world.camera, hud, "Town Skating Permit earned!", PERMIT)
+	reward.start_reward(player, rider, world.arena_avatar, world.camera, hud, title, document)
 
 func tick_reward(delta: float) -> void:
 	reward.update(delta)
 	if not reward.active:
 		world.set_zone_modal(false)
-		show_notice("Skateboard unlocked in Town. Press T or tap Skateboard.", 4.0)
+		if _has_permit: show_notice("Skateboard unlocked in Town. Press T or tap Skateboard.", 4.0)

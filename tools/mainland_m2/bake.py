@@ -29,7 +29,9 @@ runway = s.box(-72, -340, 18, -90)
 east = s.box(80, -96, 420, 86)
 grade = s.union_all([town, reserve, housing, runway, east])
 # Town retains its notched ground. Keep a separate removable patch where the pool will sit.
-pool = s.box(-526, -220, -492, -188)
+# Inside the 28 x 36 m deck, beyond every lip of the original basin.
+px, pz = park['origin'][:2]
+pool = s.box(px+32, pz-17, px+58, pz+17)
 # Convert the existing Woods river centreline from local coordinates.
 layout = (ROOT/'game/firefly/valley_layout.gd').read_text()
 channel = json.loads(layout.split('const RIVER := ')[1].splitlines()[0])
@@ -238,7 +240,7 @@ def bake():
     assert abs(areas-sum(r.area for r in regions))<1
     info = dict(triangles=len(x), paired_edges=int(sum(counts==2)), area_m2=round(areas,2), peak_m=round(float(y.max()),2),
                 trees=int(sum(props[:,3]!=2)), boulders=int(sum(props[:,3]==2)), fords_m2=round(fords.area,2),
-                districts=districts, pool_start=int((kinds<3).sum()), pool_end=int((kinds<=3).sum()), grid_m=12, water_y=-.16)
+                park_origin=[px,pz], districts=districts, pool_start=int((kinds<3).sum()), pool_end=int((kinds<=3).sum()), grid_m=12, water_y=-.16)
     if ocean:
         info['shelf_start'] = int((kinds<5).sum())
     (OUT/'index.json').write_text(json.dumps(dict(**info,paths=paths,rim=g['rim'],lots=g['lots'])))

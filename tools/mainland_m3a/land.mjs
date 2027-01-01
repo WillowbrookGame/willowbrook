@@ -14,9 +14,20 @@ export function world(p) {
   }
 }
 
-export function mainland(dir){
+export function mainland(dir,{park=false}={}){
   const {at,info}=survey(dir);
   if(!info.districts)throw Error('Expected the district survey');
+  // Cosmetic presence only. Bound the exception to the surveyed courts,
+  // never accept a negative dry pose elsewhere or a swim inside the bowl.
+  function court(m){
+    if(!park||!info.park_origin)return false;
+    const x=m.x-info.park_origin[0],z=m.z-info.park_origin[1];
+    if(x< -59.5||x>65||Math.abs(z)>(x< -35?26:27))return false;
+    const pool=x>=34&&x<=55.5&&Math.abs(z)<=14;
+    const ramp=Math.abs(x-19)<=4.5&&z>=-19&&z<=3||
+      Math.abs(x+19)<=5.5&&z>=-10&&z<=2;
+    return m.y>=(pool?-3.95:-.32)&&(!m.grounded||m.y<=(ramp?3.95:2.6));
+  }
   const shelf=Number.isInteger(info.shelf_start);
   const jetty=(x,z)=>z>54&&z<67&&x> -10.6&&x<4;
   function coastalPose(m){
@@ -72,8 +83,10 @@ export function mainland(dir){
       return ground&&ground.depth<.32&&Math.abs(ground.y-m.y)<.3;
     },
     accepts(m){
-      if(m.zone!=='town'||m.mainland!==true||m.skate||m.dive||m.vehicleSeat||m.rest)return false;
-      if(m.coastDepth!==undefined)return coastalPose(m);
+      if(m.zone!=='town'||m.mainland!==true||m.dive||m.vehicleSeat||m.rest)return false;
+      if(m.coastDepth!==undefined)return !m.skate&&coastalPose(m);
+      if(court(m))return true;
+      if(m.skate)return false;
       const p=at(m.x,m.z);
       if(p?.shelf&&p.depth<=1.28&&!jetty(m.x,m.z))return m.y>=p.y-.32&&(!m.grounded||m.y<=p.y+.65);
       if(!p || p.depth>.04 || m.y<p.y-.32)return false;

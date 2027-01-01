@@ -66,6 +66,7 @@ func _target() -> int:
 
 func prompt() -> String:
 	var part := _target()
+	if part == 0 and world.mainland and world.mainland.park: return "Directions to Skate Park"
 	return "Visit the Skate Park" if part == 0 else ("Pick up " + QUEST.LABELS[part] if part > 0 else "")
 
 func interact() -> bool:
@@ -73,7 +74,10 @@ func interact() -> bool:
 	if part < 0:
 		return false
 	if part == 0:
-		if not world.changing:
+		if world.mainland and world.mainland.park:
+			_notice.text = "West to Birch Crossing, then north to Riley's gate."
+			_status_until = Time.get_ticks_msec() + 5000
+		elif not world.changing:
 			_enter_park()
 	elif QUEST.collect(self, part):
 		var bits: int = QUEST.state(self).parts

@@ -21,10 +21,10 @@ const INK := Color("#193952")
 const ORANGE := Color("#fc772b")
 const TEAL := Color("#087575")
 
-static func apply(park: Node3D) -> void:
+static func apply(park: Node3D, linked := false) -> void:
 	var layout := park.get_node("SkateParkLayout")
-	_scenery(layout)
-	_gate(layout.get_node("Arrival"))
+	_scenery(layout,linked)
+	_gate(layout.get_node("Arrival"),linked)
 	_paving(layout)
 	_obstacles(layout)
 	_place(layout.get_node("Spectators"), SHADE, Vector3(19.5,0,20.2)).scale.y = .9
@@ -110,10 +110,10 @@ static func _panel(parent: Node, art: Texture2D, at: Vector3, size: Vector2, yaw
 	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(panel)
 
-static func _gate(arrival: Node3D) -> void:
+static func _gate(arrival: Node3D, linked: bool) -> void:
 	for path in ["GatePost1/Mesh","GatePost2/Mesh","SignFace/Mesh","OverheadBeam/Mesh","ParkSign"]:
 		arrival.get_node(path).hide()
-	GATE_ART.install(arrival, arrival.get_node("GateInteraction").position - Vector3.UP * .04, 0.0, Vector3.ONE, "BACK TO TOWN")
+	GATE_ART.install(arrival, arrival.get_node("GateInteraction").position - Vector3.UP * .04, 0.0, Vector3.ONE, "BIRCH CROSSING" if linked else "BACK TO TOWN", linked)
 	var bench := arrival.get_node("WorkbenchProp")
 	for path in ["Top","LeftLeg","RightLeg"]:
 		bench.get_node(path).hide()
@@ -131,7 +131,7 @@ static func _gate(arrival: Node3D) -> void:
 		title.rotation.y = PI if s == -1 else 0.
 		shop.add_child(title)
 
-static func _scenery(layout: Node) -> void:
+static func _scenery(layout: Node, linked: bool) -> void:
 	var land := layout.get_node("Landscape")
 	for s in [-1,1]:
 		_place(land,MEADOW,Vector3(s*7.1,0,21.3),PI if s<0 else 0.)
@@ -144,8 +144,9 @@ static func _scenery(layout: Node) -> void:
 	for tile in ["ParkSurface","PoolNorthLawn","PoolSouthLawn","PoolEastLawn"]:
 		layout.get_node("Ground/"+tile+"/Mesh").material_override = grass
 	for tile in ["BackdropGrass","EastBackdropGrass","NorthBackdropGrass","SouthBackdropGrass"]:
-		land.get_node(tile).material_override = grass
-	for item in [HILLS,CLOUDS]:
+		if linked: land.get_node(tile).free()
+		else: land.get_node(tile).material_override = grass
+	for item in ([] if linked else [HILLS,CLOUDS]):
 		var distant := _place(land,item,Vector3.ZERO)
 		for mesh: MeshInstance3D in distant.find_children("*","MeshInstance3D",true,false):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -153,22 +154,24 @@ static func _scenery(layout: Node) -> void:
 				var white := _mat(Color("#fffaf2"))
 				white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				mesh.material_override = white
-	_place(land,TOWER,Vector3(11,0,-42))
+	if not linked: _place(land,TOWER,Vector3(11,0,-42))
 	for s in [-1,1]:
 		for i in range(-3,4):
 			if s == 1 and i == 0: continue
 			var trees := _place(land,GROVE,Vector3(i*20,0,s*(26.8+abs(i)%3)),PI if s == 1 else 0.)
 			trees.scale.y = .76 + .11*posmod(i*s,4)
+		if linked and s == -1: continue
 		for i in range(-1,2):
 			_place(land,GROVE,Vector3(s*65.,0,i*20.),-s*PI/2)
 	# Fence art is kept outside the rideable area.
-	_mural(land,Vector3(0,2.5,-25.5),0.)
-	_mural(land,Vector3(-60.1,2.5,-7),PI/2)
-	_mural(land,Vector3(62.6,2.5,4),-PI/2)
+	_mural(land,Vector3(0,2.5,-25.5),0.,linked)
+	_mural(land,Vector3(-60.1,2.5,3 if linked else -7),PI/2,linked)
+	_mural(land,Vector3(62.6,2.5,4),-PI/2,linked)
 
-static func _mural(land: Node, at: Vector3, yaw: float) -> void:
+static func _mural(land: Node, at: Vector3, yaw: float, linked: bool) -> void:
 	var frame := _place(land,FRAME,at,yaw)
 	_panel(frame,MURAL,Vector3.ZERO,Vector2(12.04,4.83))
+	if linked: _panel(frame,MURAL,Vector3(0,0,-.265),Vector2(12.04,4.83),PI)
 
 # Keep one program for the three painted surfaces. WebGL links multiple
 # lighting and depth variants of every distinct shader on the first draw.

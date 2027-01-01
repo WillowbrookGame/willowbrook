@@ -6,6 +6,7 @@ const ENTER := 136.
 const RETAIN := 186.
 var player: CharacterBody3D
 var coast
+var park
 var cells := {}
 var live := {}
 var queue := []
@@ -63,6 +64,15 @@ func install(town, dir: String, field: Node = null) -> void:
 	stone.albedo_color = Color("#858b81")
 	rock.material = stone
 	var rows := FileAccess.get_file_as_bytes(dir+"/groves.bin").to_float32_array()
+	var linked := coast != null and field.has_meta("park_origin") and "--mainland-park" in OS.get_cmdline_user_args()
+	if linked:
+		# Reuse the streamed mainland trees along the flat approach. Leave
+		# both the lake fork and the road sightline open.
+		var origin: Vector2 = field.get_meta("park_origin")
+		for i in 5:
+			for side in [-1,1]:
+				var at := origin+Vector2(side*(6.5+i%2),66.+20.*i+side*3.)
+				rows.append_array(PackedFloat32Array([at.x,0.,at.y,3.,.85+.1*(i%3)]))
 	for kind in trees: distant(rows,kind)
 	var slots := {1:0,2:0,3:0}
 	for i in range(0,rows.size(),5):
@@ -77,6 +87,10 @@ func install(town, dir: String, field: Node = null) -> void:
 	# The coast and actual obstacles take over from the old Town rectangle.
 	player.world_bounds = Vector2(2080,1300)
 	town.camera.far = 3300.
+	if linked:
+		park = load("res://game/mainland/park.gd").new()
+		add_child(park)
+		park.setup(town,field.get_meta("park_origin"),field.get_node("PoolInfill"),mat)
 
 # The old Frontages batch combines driveway pads and flowers with a
 # decorative wall of hills behind each loop. Keep every triangle inside
@@ -121,6 +135,7 @@ func _sheet(mat: Material, corner: Vector2, end: Vector2) -> void:
 func dry_step(last: Vector3, next: Vector3, _bounds: Vector2) -> Vector3:
 	if next.y>=-.18: return next
 	if RIVER.has_point(Vector2(next.x,next.z)): return next
+	if park and park.in_pool(next): return next
 	if last.y<-.22 and next.y>=last.y: return next
 	var ray := PhysicsRayQueryParameters3D.create(next+Vector3.UP*.26,next-Vector3.UP*.25,1,[player.get_rid()])
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)

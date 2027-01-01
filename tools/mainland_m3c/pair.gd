@@ -188,6 +188,17 @@ func run():
 	town.cedar=load("res://game/home/neighborhood/cedar_grove.gd").new()
 	town.add_child(town.cedar)
 	town.cedar.setup(town,homes)
+	await route()
+	check(checks>0 and samples>0 and missed==0,"Peer checks")
+	print("Done ",failed," checks ",checks," samples ",samples," missed ",missed)
+	limited=false
+	log_file.close()
+	session.leave_session()
+	town.queue_free()
+	await frames(3)
+	quit(int(failed>0))
+
+func route():
 	await leg("arch",Vector2(72,-13),Vector2(84,-10),Vector2(74,-10),"woods")
 	await leg("lane",Vector2(-38.5,-40),Vector2(-37,-53),Vector2(-36,-42),"airfield")
 	await leg("foot",Vector2(76,49),Vector2(88,54),Vector2(77,51),"town",2.)
@@ -200,11 +211,3 @@ func run():
 	await leg("forest",Vector2(238,-14),Vector2(224,-10),Vector2(236,-10),"woods")
 	await leg("ridge",Vector2(193,71),Vector2(208,70),Vector2(195,72),"skyhill",14.)
 	await leg("shore",Vector2(-599,146),Vector2(-601,160),Vector2(-602,148),"town")
-	check(checks>0 and samples>0 and missed==0,"Peer checks")
-	print("Done ",failed," checks ",checks," samples ",samples," missed ",missed)
-	limited=false
-	log_file.close()
-	session.leave_session()
-	town.queue_free()
-	await frames(3)
-	quit(int(failed>0))

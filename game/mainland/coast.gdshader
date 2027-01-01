@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, world_vertex_coords, cull_disabled;
 #include "res://game/scuba/reef_swell.gdshaderinc"
+uniform vec2 dry_pool = vec2(9000.);
 uniform bool bay = false;
 uniform float night = 0.;
 varying vec3 world;
@@ -10,6 +11,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (all(lessThan(abs(world.xz-dry_pool),vec2(14.,18.)))) discard;
 	// The existing bay has a separate owner during a ferry crossing.
 	if (!bay && abs(world.x)<250. && world.z>58.75 && world.z<330.75) discard;
 	vec2 delta = world.xz - vec2(-48.503626,287.23208);

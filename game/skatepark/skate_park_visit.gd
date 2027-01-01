@@ -24,11 +24,16 @@ var _compact_checklist := false
 var _checklist_full := ""
 var _checklist_short := ""
 
-func setup(host: Node3D) -> void:
-	park = host
-	TRAVEL.prepare("town")
+var linked := false
+var quest_hud: CanvasLayer
+
+func setup(host: Node3D, town: Node3D = null) -> void:
+	linked = town != null
+	park = town if linked else host
+	quest_hud = host.get_node("QuestHUD")
+	if not linked: TRAVEL.prepare("town")
 	_setup_checklist_notice()
-	var arrival: Node3D = park.get_node("SkateParkLayout/Arrival")
+	var arrival: Node3D = host.get_node("SkateParkLayout/Arrival")
 	npc = arrival.get_node("GateNPC")
 	bench = arrival.get_node("WorkbenchProp")
 	exit = arrival.get_node("TownReturn")
@@ -67,7 +72,7 @@ func _setup_checklist_notice() -> void:
 	checklist_notice.add_theme_color_override("font_color", Color("#c1ffae"))
 	checklist_notice.add_theme_color_override("font_outline_color", Color("#162523"))
 	checklist_notice.add_theme_constant_override("outline_size", 8)
-	park.get_node("QuestHUD").add_child(checklist_notice)
+	quest_hud.add_child(checklist_notice)
 	checklist_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	checklist_notice.offset_left = 16.0
 	checklist_notice.offset_right = -16.0
@@ -108,7 +113,7 @@ func _target() -> String:
 	var pose: Vector3 = park.player.global_position
 	# The whole arch is an exit, not just a small corner behind the left post.
 	var relative := exit.to_local(pose)
-	if absf(relative.x) <= 3.15 and absf(relative.z) <= 2.75 and absf(relative.y) < 1.15:
+	if not linked and absf(relative.x) <= 3.15 and absf(relative.z) <= 2.75 and absf(relative.y) < 1.15:
 		return "exit"
 	var nearest := ""
 	var distance := 2.25
@@ -160,7 +165,7 @@ func interact() -> bool:
 			if not _status.board.is_empty():
 				if QUEST.claim_board(self):
 					_refresh()
-					celebration.start(park)
+					_celebrate()
 				else:
 					_card("Skate Workbench", "Could not save your pickup. Please try again.")
 			elif not _status.started or _status.parts != QUEST.ALL:
@@ -208,7 +213,7 @@ func _talk_permit() -> void:
 	elif _status.tricks == QUEST.ALL_TRICKS:
 		if QUEST.award_certificate(self):
 			_refresh()
-			celebration.start(park, "Skate Skills Certificate earned!", CERTIFICATE)
+			_celebrate("Skate Skills Certificate earned!", CERTIFICATE)
 		else:
 			_card("Riley", "I couldn't save your certificate. Talk to me again to retry.")
 	elif _status.lesson or QUEST.start_lesson(self):
@@ -216,6 +221,10 @@ func _talk_permit() -> void:
 		_card("Riley", "Want a Town skating permit? Land each trick once here in the park, then come see me for your certificate. A wipeout doesn't count.\n\nStill to land: " + QUEST.missing_tricks(_status.tricks))
 	else:
 		_card("Riley", "I couldn't save your lesson. Talk to me again to retry.")
+
+func _celebrate(title := "Your first skateboard!", document: PackedScene = null) -> void:
+	if linked: park.town_skating.present_reward(title, document)
+	else: celebration.start(park, title, document)
 
 func _go_to_town() -> void:
 	if _transitioning:
@@ -230,7 +239,8 @@ func _go_to_town() -> void:
 		_card("Skate Park", "Town didn't load. Please try again.")
 
 func _open(title: String, popup := false) -> VBoxContainer:
-	park._interact_requested = false
+	if linked: park.set_zone_modal(true)
+	else: park._interact_requested = false
 	park._release_look()
 	park._touches.reset()
 	park.player.movement_locked = true
@@ -239,7 +249,7 @@ func _open(title: String, popup := false) -> VBoxContainer:
 	var shade := ColorRect.new()
 	shade.color = Color("#101c2852") if popup else Color("#101c28ed")
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	park.get_node("QuestHUD").add_child(shade)
+	quest_hud.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay = shade
 	var column := VBoxContainer.new()
@@ -288,6 +298,7 @@ func _close_button(column: Control, title: String) -> Button:
 	return button
 
 func _card(title: String, body: String, town_shortcut := false) -> void:
+	if linked: town_shortcut = false
 	var column := _open(title, true)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -336,6 +347,7 @@ func close() -> void:
 	overlay.queue_free()
 	overlay = null
 	planner = null
-	park._interact_requested = false
+	if linked: park.set_zone_modal(false)
+	else: park._interact_requested = false
 	park.player.held.clear()
 	park.player.movement_locked = false

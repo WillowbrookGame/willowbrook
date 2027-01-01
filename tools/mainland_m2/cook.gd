@@ -8,6 +8,8 @@ func _initialize() -> void:
 	assert(faces.size() == 18 * int(info.triangles))
 	var field := Node3D.new()
 	field.name = "Mainland"
+	if info.has("park_origin"):
+		field.set_meta("park_origin",Vector2(info.park_origin[0],info.park_origin[1]))
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.

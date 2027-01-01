@@ -7,6 +7,7 @@ import {startLocalServer} from '../../game/network/browser/server.mjs';
 import {mainland} from '../mainland_m3a/land.mjs';
 
 const [engine,project,out,label,...only]=process.argv.slice(2);
+const park=only.includes("park");
 const data=join(out,'data');
 const run=join(out,label);
 await mkdir(run,{recursive:true});
@@ -21,7 +22,7 @@ async function player(i){
  await mkdir(home,{recursive:true});
  const video=label.startsWith('render')?['--rendering-method','gl_compatibility','--windowed','--resolution','1024x576','--disable-vsync']:['--headless'];
  const proc=spawn(engine,[...video,'--audio-driver','Dummy','--max-fps','90','--path',project,'--log-file',log,
-  '--script','res://tools/mainland_m3c/pair.gd','--','--town-stream','--shared-world','--airfield-stream','--woods-full','--ferry-stream','--cedar-grove','--maple-hollow',
+  '--script',park?'res://tools/mainland_m4/pair.gd':'res://tools/mainland_m3c/pair.gd','--',...(park?['--mainland-park']:[]),'--town-stream','--shared-world','--airfield-stream','--woods-full','--ferry-stream','--cedar-grove','--maple-hollow',
   '--mainland-dir='+data,'--sync='+sync,'--port='+host.address.port,'--actor='+i,'--only='+only.join(',')],
   {windowsHide:true,env:{...process.env,APPDATA:home,LOCALAPPDATA:home},timeout:235000,stdio:['ignore','pipe','pipe']});
  let raw='';
@@ -33,7 +34,7 @@ async function player(i){
  if(code!==0||/ERROR|SCRIPT|FAIL/.test(result)||!result.includes('Done 0'))process.exitCode=1;
 }
 try{
- host=await startLocalServer({port:0,accountsDir,seedAccounts,mainland:mainland(data),enableHomeVisits:true,enableNeighborhoods:true});
+ host=await startLocalServer({port:0,accountsDir,seedAccounts,mainland:mainland(data,{park}),enableHomeVisits:true,enableNeighborhoods:true});
  await Promise.all([player(0),player(1)]);
 }finally{
  if(host)await host.close();
