@@ -28,8 +28,24 @@ export function mainland(dir){
     const draft=info.water_y-m.y-m.coastDepth;
     return m.y>=bed.y-.04&&draft>=.24&&draft<=1.24;
   }
+  // Only reconnects with the same authenticated session can continue a
+  // coastal swim. Keep the last host-confirmed position briefly in memory.
+  const paused=new Map();
   return {
     shelf,
+    pause(p){
+      if(!shelf||p.coastDepth==null||!p.session||!p.profile)return;
+      const {x,y,z,coastDepth,updated,lastBank,coastTrip,session}=p;
+      const id=p.profile.id;
+      const anchor={x,y,z,coastDepth,updated,lastBank,coastTrip,session};
+      paused.set(id,anchor);
+      setTimeout(()=>{if(paused.get(id)===anchor)paused.delete(id);},30000).unref();
+    },
+    resume(p,session){
+      const anchor=paused.get(p.profile.id);
+      paused.delete(p.profile.id);
+      if(anchor&&anchor.session===session)p.coastResume=anchor;
+    },
     transition(p,m,now){
       const wet=m.coastDepth!==undefined;
       if(!wet&&p.coastDepth==null)return true;

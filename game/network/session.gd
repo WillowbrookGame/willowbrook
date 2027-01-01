@@ -1068,7 +1068,10 @@ func _draw_ghosts(delta: float) -> void:
 		var character := AVATAR_CATALOG.sanitize(row.get("character"))
 		var style := str(row.get("style","-----"))
 		var water: String = row.get("waterMode","")
-		if _ghosts.has(id) and (_ghosts[id].get("waterMode","") != water or _ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("wornSuit","")!=row.get("wornSuit","") or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
+		# A mainland crossing keeps the peer list. Replace the presentation
+		# when changing between the ridge rig and ordinary outdoor avatars.
+		var ridge := zone == SKYHILL.ZONE
+		if _ghosts.has(id) and (_ghosts[id].has("skyhill") != ridge or _ghosts[id].get("waterMode","") != water or _ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("wornSuit","")!=row.get("wornSuit","") or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
 			_ghosts[id].node.hide()
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
@@ -1085,7 +1088,7 @@ func _draw_ghosts(delta: float) -> void:
 			root.rotation.y = row.yaw
 			if zone == SKYHILL.ZONE:
 				var sky_label := _make_visitor_label(root, row.alias)
-				_ghosts[id] = {"node":root,"character":character,"style":style,"skyhill":SKYHILL.make_view(root, character, sky_label, style)}
+				_ghosts[id] = {"node":root,"character":character,"style":style,"wornSuit":row.get("wornSuit",""),"skyhill":SKYHILL.make_view(root, character, sky_label, style)}
 			else:
 				_make_land_or_reef_visitor(root, row, id, character, style)
 		var ghost: Node3D = _ghosts[id].node

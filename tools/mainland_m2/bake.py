@@ -54,8 +54,20 @@ paths = [g['hike'], park['access'], park['apron'], *ridges]
 path = s.union_all([s.LineString(p) for p in paths])
 trail = path.buffer(2, quad_segs=3)
 # Streams on a walking route get short, shallow stone fords.
-fords = path.buffer(3,quad_segs=3).intersection(water)
-dry = coast.difference(water.difference(path.buffer(3,quad_segs=3)))
+crossings = path.buffer(3,quad_segs=3)
+if ocean:
+    # The three river mouths cut the shore walk. Leave the ocean edge
+    # intact and provide short, visible stone crossings a few metres inland.
+    banks = [s.LineString(p) for p in [
+        [(167,103.5),(177,101.4),(187,98.6)],
+        [(32,-655.5),(43,-653.5),(53,-654)],
+        [(-1881,-295),(-1883.6,-284.7),(-1886,-278)]]]
+    stones = s.union_all(banks).buffer(2.7,quad_segs=3)
+    assert coast.contains(stones)
+    crossings = crossings.union(stones)
+    trail = trail.union(s.union_all(banks).buffer(2,quad_segs=3))
+fords = crossings.intersection(water)
+dry = coast.difference(water.difference(crossings))
 assert all(s.Polygon(l).distance(path)>2 for l in g['lakes'])
 shore = coast.difference(water).boundary
 peaks = [(-795,-1040,57,235,176),(-1100,-896,37,169,153),(-557,-808,33,202,195),
@@ -183,6 +195,7 @@ def bake():
     mix([83,143,100],smooth(h/31))
     mix([126,135,134],np.maximum(smooth((h-32)/22),smooth((.97-normals[:,1])/.15)))
     shade[kinds==1] = [220,181,119]
+    if ocean: shade[(kinds==1)&s.contains_xy(stones,x,z)] = [182,177,161]
     shade[kinds==2] = [100,162,153]
     shade[kinds==3] = [148,186,119]
     shade[kinds==4] = [61,122,93]

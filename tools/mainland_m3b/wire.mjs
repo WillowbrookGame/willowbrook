@@ -17,7 +17,7 @@ const file=join(accountsDir,'preview-accounts-v1.json');
 const people=[0,1].map(i=>({username:'coast_qa_'+i,password:'isolated shore trial '+i}));
 const sockets=[],packets=[];
 let host;
-async function login(i){
+async function login(i,session){
  const addr='127.0.0.1:'+host.address.port;
  const ws=new WebSocket('ws://'+addr+'/play',{origin:'http://'+addr});
  sockets.push(ws);
@@ -33,9 +33,9 @@ async function login(i){
   }
   throw Error('Missing '+predicate+' last player '+JSON.stringify(rows.at(-1)?.players));
  }
- send({type:'login',...people[i]});
+ send(session?{type:'resume',session}:{type:'login',...people[i]});
  const welcome=await get(m=>m.type==='welcome');
- return {welcome,rows,get,move(z,d,x=-600-i){
+ return {ws,welcome,rows,get,move(z,d,x=-600-i){
   const wet=d!==undefined;
   send({type:'move',zone:'town',mainland:true,x,z,yaw:0,
     y:wet?-.62-d:at(x,z).y-.01,grounded:!wet,moving:true,
@@ -50,7 +50,8 @@ try{
  Object.assign(store.state.profiles[people[0].username],{platformGear:true,diveIntroduction:true,diveStyle:{look:'10000',dives:8}});
  store.save();
  host=await startLocalServer(opts);
- const a=await login(0),b=await login(1);
+ let a=await login(0);
+ const b=await login(1);
  assert(a.welcome.progress.wearingDiveGear&&!b.welcome.progress.wearingDiveGear);
  async function pair(z,d){
   await wait(110);
@@ -78,6 +79,19 @@ try{
  };
  await lap();
  packets.push(await seen(b,r=>r.coastDepth===1.4));
+ if(process.argv.includes('--resume')){
+  a.ws.terminate();
+  await b.get(m=>m.type==='world'&&m.players.length===0&&m.zone==='town'&&b.rows.at(-1)===m);
+  a=await login(0,a.welcome.session);
+  b.rows.length=0;
+  a.move(166,1.4,-560);
+  await wait(160);
+  assert(!b.rows.some(m=>m.type==='world'&&m.players.length));
+  a.move(166,1.4);
+  await seen(b,r=>r.coastDepth===1.4);
+  assert.equal(a.welcome.progress.diveStyle.dives,8);
+  console.log('PASS rejected distant resume, continued the same underwater trip');
+ }
  await pair(166,0);
  await wait(220);
  assert(!a.rows.some(m=>m.action==='diveStyle'));

@@ -37,6 +37,18 @@ func _side(i: int) -> Vector3:
 func _edge(i: int, width: float, lift := 0.) -> Vector3:
 	return line[i]+_side(i)*width+Vector3.UP*lift
 
+# A short rocky bank leaves room for the shoreline walk below the
+# first bend. Use the same vertices for the render mesh and collision.
+func _coast_cut(i: int, side: float) -> float:
+	if not mainland or side<0.: return 0.
+	return smoothstep(77.,84.,line[i].x)*(1.-smoothstep(110.,135.,line[i].x))
+
+func _verge(i: int, side: float) -> Vector3:
+	return _edge(i,side*lerpf(6.,2.65,_coast_cut(i,side)),-.26)
+
+func _foot(i: int, side: float) -> Vector3:
+	return _edge(i,side*lerpf(13.,3.45,_coast_cut(i,side)),-line[i].y-3.)
+
 func closest(p: Vector3) -> Vector3:
 	var flat := Vector3(1,0,1)
 	var best := INF
@@ -70,10 +82,10 @@ func _ready() -> void:
 		if mainland and i<line.size()-6:
 			# The shoulder and sloping side used to be visual only.
 			for side in [-1.,1.]:
-				var v := _edge(i,side*6.,-.26)
-				var w := _edge(i+1,side*6.,-.26)
-				var foot := _edge(i,side*13.,-line[i].y-3.)
-				var end := _edge(i+1,side*13.,-line[i+1].y-3.)
+				var v := _verge(i,side)
+				var w := _verge(i+1,side)
+				var foot := _foot(i,side)
+				var end := _foot(i+1,side)
 				var p := _edge(i,side*HALF)
 				var q := _edge(i+1,side*HALF)
 				faces.append_array(PackedVector3Array([p,v,w,p,w,q,v,foot,end,v,end,w]))
@@ -151,12 +163,12 @@ func _build(start: int, end: int, key: String) -> void:
 				m.bar(p+Vector3.UP*.49,q+Vector3.UP*.49,.075,Color("ce9052"))
 				m.cone(p+Vector3.UP,.12,.13,.08,gold,6)
 			if bridge: continue
-			var verge := _edge(i,s*6.,-.26)
-			var far := _edge(j,s*6.,-.26)
+			var verge := _verge(i,s)
+			var far := _verge(j,s)
 			m.quad(p,verge,far,q,Color("96c760"),Color("89bc65"))
-			var base := _edge(i,s*13.,-line[i].y-3.)
-			var foot := _edge(j,s*13.,-line[j].y-3.)
-			m.quad(verge,base,foot,far,Color("709a58"),Color("708262"))
+			var base := _foot(i,s)
+			var foot := _foot(j,s)
+			m.quad(verge,base,foot,far,Color("709a58").lerp(Color("828076"),_coast_cut(i,s)),Color("708262"))
 			if i<3: continue
 			if i%15==5 and s>0:
 				var top := p+Vector3.UP*3.4
@@ -166,6 +178,7 @@ func _build(start: int, end: int, key: String) -> void:
 			if i%2:
 				var pebble := _edge(i,s*rng.randf_range(1.84,2.24),.03)
 				m.ball(pebble,Vector3(.18,.045,.12),Color("d49e66"),5)
+			if _coast_cut(i,s)>.025: continue
 			if rng.randf()<.38:
 				var inset := rng.randf_range(4.3,5.9)
 				var h := rng.randf_range(3.6,7.6)

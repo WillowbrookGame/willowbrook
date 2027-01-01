@@ -521,7 +521,7 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
   const p={ws,profile:null,zone:'private',x:0,y:0,z:0,yaw:0,moving:false,grounded:true,seen:Date.now(),updated:0,window:Date.now(),messages:0,alive:true,interiorBusiness:null,interiorHome:null,carId:null};peers.set(ws,p);
   ws.on('error',()=>{});
   ws.on('pong',()=>p.alive=true);
-  ws.on('close',()=>{travel?.leave(p);rapids.leave(p);mailDash?.leave(p);camping.leave(p,Date.now());voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
+  ws.on('close',()=>{if(!p.replaced)mainland?.pause(p);travel?.leave(p);rapids.leave(p);mailDash?.leave(p);camping.leave(p,Date.now());voice.leave(p);bankElevator.release(p);homeVisits?.release(p);playground.release(p);clearArcade(p);clearVehicle(p);fishing?.close(p);paintball?.disconnect(p,Date.now());matches?.disconnect(p,Date.now());peers.delete(ws);world();});
   ws.on('message',data=>{
    const now=Date.now();
    if(now-p.window>=1000){p.window=now;p.messages=0;}
@@ -567,6 +567,7 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
       }
       // One visible avatar per account. A stale tab must not stay visible after a reload.
       for(const previous of peers.values())if(previous!==p&&previous.profile?.id===result.profile.id){
+       if(mainland?.shelf){mainland.pause(previous);previous.replaced=true;}
        travel?.leave(previous);voice.leave(previous);camping.leave(previous,now);clearArcade(previous);clearVehicle(previous);fishing?.close(previous);homeVisits?.release(previous);paintball?.disconnect(previous,now,{revoke:m.type==='login'});matches?.disconnect(previous,now,{revoke:m.type==='login'}); rapids.leave(previous);mailDash?.leave(previous);previous.profile=null;
        send(previous.ws,{type:'denied',error:'This account joined from another window.'});
        previous.ws.close(1008,'Session replaced');
@@ -575,6 +576,7 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
       try{jobs.creditGarden(result.profile);}
       catch{deny('The local account store could not recover your progress.');return;}
       p.profile=result.profile;p.session=result.session;p.housePaint=m.housePaint===true&&typeof accounts.setHomePaint==='function';vehicleWorld.sync(p);p.chatAvailable=chat.available(p);p.voiceAvailable=voice.available(p);
+      if(mainland?.shelf)mainland.resume(p,m.type==='resume'?m.session:null);
       send(ws,{type:'welcome',id:p.profile.id,alias:p.profile.username,character:character(p.profile),session:p.session,
        ...(worldClock?{worldClock:worldClock()}:{}),
        ...(travel?{islandTravel:true,islandResume:travel.recovery(p)}:{}),climbStart:p.profile.climbStart,progress:progress(p,now),chatEnabled:p.chatAvailable,...(p.voiceAvailable?{voiceEnabled:true}:{}),...(hideSeek?{hideSeekEnabled:true}:{}),...(homeVisits?{homeVisits:true}:{}),...(enableNeighborhoods?{neighborhoodsEnabled:true}:{})});
@@ -1036,7 +1038,9 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null,swimming?travel.chart:null,mainland);if(!pose)return;
     pose.mainland=!!mainland&&m.mainland===true&&['town','neighborhood','woods','airfield','skyhill'].includes(pose.zone);
     if(m.coastDepth!==undefined||p.coastDepth!=null){
-     if(!accounts||!mainland?.shelf||!mainland.transition(p,m,now))return;
+     const anchor=p.coastResume;
+     const from=anchor?{...anchor,zone:'town',mainland:true,profile:p.profile}:p;
+     if(!accounts||!mainland?.shelf||!mainland.transition(from,m,now))return;
      pose.coastDepth=m.coastDepth;
      pose.stroke=pose.moving&&m.stroke===true;
     }
@@ -1086,10 +1090,17 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
     if(accounts&&(pose.zone==='reef'||p.diveTrip))observeDive(p,pose,now,travel?.chart?travel.diveTicket(p):null);
     if(mainland?.shelf&&accounts){
      if(pose.coastDepth!=null||p.coastDepth!=null){
+      // Validate the first position against the previous socket but
+      // never credit distance covered while disconnected.
       const result=observeCoast(accounts,p,pose,now);
+      if(p.coastResume){
+       p.lastBank=p.coastResume.lastBank;
+       if(p.coastTrip&&p.coastResume.coastTrip)p.coastTrip=p.coastResume.coastTrip;
+      }
       if(result)send(ws,{type:'progress',action:'diveStyle',operation:'return',...result,...progress(p,now)});
      }else if(!pose.mainland||pose.zone!=='town')delete p.lastBank;
      else if(mainland.bank(pose))p.lastBank={x:pose.x,z:pose.z};
+     delete p.coastResume;
     }
     Object.assign(p,pose,{updated:now,interiorBusiness:pose.zone==='arcade'?'arcade':null});
     if(accounts&&(p.zone==='reef'||p.updraft))trackThermal(p);

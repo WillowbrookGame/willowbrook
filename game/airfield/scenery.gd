@@ -103,6 +103,8 @@ func build(world: Node3D) -> void:
 		_scatter(FLOWERS,point,1.14)
 	for point: Vector3 in [Vector3(-24,0,26),Vector3(-21,0,-2),Vector3(20,0,26),Vector3(22,0,6),Vector3(15,0,-18)]:
 		if field.get("host_town") and point.x==-24: point.x = -27
+		# Leave a clear camera arm through the mainland's west opening.
+		if linked and point.x==-21: point.z = -10
 		_scatter(CHERRY,point,1.45)
 		var trunk := StaticBody3D.new()
 		add_child(trunk)
