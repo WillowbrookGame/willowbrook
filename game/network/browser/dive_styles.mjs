@@ -28,12 +28,35 @@ export function observeDive(p,pose,now,ticket=null){
   if(ticket!==null && (!p.profile.platformGear||!p.profile.diveIntroduction||
      p.y>-.85||pose.y>-.85||pose.stroke!==true||!pose.moving||
      pose.seaScooter||p.seaScooter||p.aboard))return;
-  const dt=(now-p.updated)/1000;
-  const distance=Math.hypot(pose.x-p.x,pose.y-p.y,pose.z-p.z);
-  const speed=ticket===null?rules.maxSpeed:6;
-  if(dt>0&&dt<=2&&distance<=speed*dt+1)
-   p.diveTrip.meters=Math.min(rules.meters,p.diveTrip.meters+Math.min(distance,speed*dt));
+  accumulate(p.diveTrip,p,pose,now,ticket===null?rules.maxSpeed:6,pose.y-p.y);
  }
+}
+
+function accumulate(trip,p,pose,now,speed,vertical){
+ const dt=(now-p.updated)/1000;
+ const distance=Math.hypot(pose.x-p.x,vertical,pose.z-p.z);
+ if(dt>0&&dt<=2&&distance<=speed*dt+1)
+  trip.meters=Math.min(rules.meters,trip.meters+Math.min(distance,speed*dt));
+}
+
+// Mainland swimming stays in Town. Never expose Reef tasks at a projected
+// coordinate, or count the bobbing of the avatar as underwater travel.
+export function observeCoast(store,p,pose,now){
+ const profile=p.profile;
+ if(!profile.diveIntroduction||!profile.platformGear){delete p.coastTrip;return;}
+ if(pose.coastDepth!=null){
+  if(p.coastDepth==null)p.coastTrip={meters:0,logged:false};
+  else if(p.coastTrip&&p.coastDepth>=.85&&pose.coastDepth>=.85&&pose.moving&&pose.stroke)
+   accumulate(p.coastTrip,p,pose,now,6,pose.coastDepth-p.coastDepth);
+  return;
+ }
+ const trip=p.coastTrip;
+ delete p.coastTrip;
+ if(!trip||trip.logged||trip.meters<rules.meters)return;
+ const style=diveStyle(profile);
+ if(!style||!Number.isSafeInteger(style.dives+1))return;
+ style.dives++;
+ return saveStyle(store,profile,style,trip);
 }
 
 export function styleRequest(store,p,m,now){
@@ -54,6 +77,10 @@ export function styleRequest(store,p,m,now){
   if(!allowed(m.look,style.dives))return fail('Finish more dives to unlock that look.');
   style.look=m.look;
  }else return fail('Choose a dive locker option.');
+ return saveStyle(store,profile,style,logging?p.diveTrip:null);
+}
+
+function saveStyle(store,profile,style,trip){
  const old=profile.diveStyle;
  profile.diveStyle=style;
  try{store.save();}
@@ -62,9 +89,9 @@ export function styleRequest(store,p,m,now){
   try{saved=JSON.parse(readFileSync(store.accountFile,'utf8')).profiles[profile.username];}catch{}
   if(saved?.id!==profile.id||saved?.diveStyle?.dives!==style.dives||saved.diveStyle.look!==style.look){
    if(old===undefined)delete profile.diveStyle;else profile.diveStyle=old;
-   return fail('Could not save your dive. Try again.');
+   return {ok:false,text:'Could not save your dive. Try again.'};
   }
  }
- if(logging)p.diveTrip.logged=true;
- return {ok:true,text:logging?'Dive logged.':'Look equipped.'};
+ if(trip)trip.logged=true;
+ return {ok:true,text:trip?'Dive logged.':'Look equipped.'};
 }

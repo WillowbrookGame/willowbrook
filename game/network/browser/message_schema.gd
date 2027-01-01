@@ -228,10 +228,14 @@ static func _pose(v: Variant, shore := false) -> bool:
 	var max_xz := 1200. if v.zone=="reef" and v.get("openOcean",false)==true else SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else (256.0 if v.zone=="neighborhood" else 240.0))
 	# Shore visitors are projected into beach space from the entire ocean chart.
 	if shore and v.zone=="beach": max_xz=1200.
+	if v.has("coastDepth"):
+		if v.get("mainland")!=true or v.get("grounded")!=false or not _num(v.coastDepth,0.,5.): return false
+		if v.coastDepth>0 and not v.has("wornSuit"): return false
+		if v.has("vehicleSeat") or v.has("glide") or v.has("dive") or v.has("jetpack") or v.has("skate"): return false
 	if v.has("mainland"):
 		if v.mainland!=true or v.zone not in ["town","woods","airfield","neighborhood","skyhill"]: return false
 		if v.zone in ["town","neighborhood"]:
-			if not _num(v.get("x"),-2080,720) or not _num(v.get("z"),-1300,410): return false
+			if not _num(v.get("x"),-2080,720) or not _num(v.get("z"),-1312,410): return false
 			max_xz=2080.
 	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),WEST_STREET_LIMIT if v.zone=="neighborhood" and not v.has("mainland") else -max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 

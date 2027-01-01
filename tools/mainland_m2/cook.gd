@@ -14,7 +14,9 @@ func _initialize() -> void:
 	build(field, mat, faces, "Relief", 0, int(info.pool_start))
 	build(field, mat, faces, "PoolInfill", int(info.pool_start), int(info.pool_end))
 	if info.districts:
-		build(field,mat,faces,"Valley",int(info.pool_end),int(info.triangles))
+		build(field,mat,faces,"Valley",int(info.pool_end),int(info.get("shelf_start",info.triangles)))
+	if info.has("shelf_start"):
+		build(field,mat,faces,"Shelf",int(info.shelf_start),int(info.triangles))
 	var packed := PackedScene.new()
 	var err := packed.pack(field)
 	if err == OK: err = ResourceSaver.save(packed,dir+"/mainland.scn")
@@ -44,6 +46,7 @@ func build(field: Node, mat: Material, faces: PackedFloat32Array, label: String,
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var floor_body := StaticBody3D.new()
 	floor_body.name = label
+	if label=="Shelf": floor_body.collision_layer |= 1<<26
 	field.add_child(floor_body)
 	floor_body.owner = field
 	floor_body.add_to_group("mainland_ground",true)

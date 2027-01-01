@@ -5,6 +5,7 @@ const CELL := 64.
 const ENTER := 136.
 const RETAIN := 186.
 var player: CharacterBody3D
+var coast
 var cells := {}
 var live := {}
 var queue := []
@@ -32,12 +33,20 @@ func install(town, dir: String, field: Node = null) -> void:
 	festival.camp_backdrop.hide()
 	festival.skyhill_backdrop.hide()
 	for backdrop in festival.west_backdrops: backdrop.hide()
-	# Leave Town's actual bay, ferry and sky alone. The extended water sits
-	# below it and only meets the survey floor outside the existing quay.
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(.13,.61,.74,.86)
-	mat.roughness = .35
+	# Keep the existing bay mesh and ferry. For the coastal trial the
+	# outer water shader cuts out the bay to avoid drawing it twice.
+	var mat: Material
+	if field.has_node("Shelf"):
+		coast = load("res://game/mainland/coast.gd").new()
+		add_child(coast)
+		mat = ShaderMaterial.new()
+		mat.shader = load("res://game/mainland/coast.gdshader")
+		coast.setup(town,mat)
+	else:
+		mat = StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(.13,.61,.74,.86)
+		mat.roughness = .35
 	if field.has_node("Valley"):
 		# Leave the animated river and the existing ford exposed.
 		_sheet(mat,OUTER.position,Vector2(OUTER.end.x,RIVER.position.y))
@@ -100,7 +109,7 @@ func _sheet(mat: Material, corner: Vector2, end: Vector2) -> void:
 	var center := (corner+end)*.5
 	plane.mesh = PlaneMesh.new()
 	plane.mesh.size = end-corner
-	plane.position = Vector3(center.x,-.163,center.y)
+	plane.position = Vector3(center.x,-.16 if coast else -.163,center.y)
 	plane.material_override = mat
 	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(plane)

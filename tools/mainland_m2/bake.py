@@ -13,7 +13,9 @@ OUT.mkdir(parents=True, exist_ok=True)
 g = json.loads(subprocess.check_output(['node', ROOT/'tools/mainland_m1/survey.mjs', '--geometry']))
 park = g['source']['park']
 coast = s.Polygon(g['rim'])
-districts = '--districts' in sys.argv
+ocean = '--coast' in sys.argv
+districts = ocean or '--districts' in sys.argv
+extent = coast.buffer(36 if ocean else 12, quad_segs=2)
 town = s.box(-150, -130, 81.7 if districts else 150, 59.8)
 # Local X runs south and local Z west. Keep the original ford below the bridge.
 valley = s.box(110.7,-84,230.7,60)
@@ -111,7 +113,10 @@ def triangles(area, step):
     cells = cells[s.intersects(area,cells)]
     parts = s.get_parts(s.intersection(cells,area))
     pieces = s.constrained_delaunay_triangles(parts[s.area(parts)>1e-6])
-    v = s.get_coordinates(s.get_parts(pieces)).reshape(-1,4,2)[:,:3].copy()
+    parts = s.get_parts(pieces)
+    # Discard zero-area collinear triples before decimal rounding can inflate them.
+    if ocean: parts = parts[s.area(parts)>1.e-8]
+    v = s.get_coordinates(parts).reshape(-1,4,2)[:,:3].copy()
     v = np.round(v,4)
     if districts:
         # The north river bank meets a one-metre edge within 2 mm of a
@@ -130,7 +135,7 @@ def triangles(area, step):
 def bake():
     # Split visible surfaces along the exact edges first, then tessellate them on
     # the same grid. The distant shell never goes away when nearby detail retires.
-    outside = coast.buffer(12, quad_segs=2).difference(dry)
+    outside = (coast if ocean else extent).difference(dry)
     land = dry.difference(town)
     regions = [land.difference(trail).difference(pool), land.intersection(trail),
                outside.difference(town),pool]
@@ -140,19 +145,30 @@ def bake():
         regions = [r.difference(hole) for r in regions]
         regions.append(valley)
     v = [triangles(r,12) for r in regions]
+    if ocean:
+        # Node the outer rim at both sides of every river mouth as well.
+        mouths = s.get_coordinates(outside)
+        mouths = mouths[s.distance(s.points(mouths),coast.boundary)<1.e-6]
+        seaward = extent.difference(s.snap(coast,s.multipoints(mouths),1.e-6))
+        regions.append(seaward.difference(town))
+        v.append(triangles(regions[-1],12))
     if districts:
         # Include the extra bank and lattice vertices from the adjoining cells.
-        points = np.concatenate(v[:-1]).reshape(-1,2)
+        points = np.concatenate(v[:4]).reshape(-1,2)
         rim = points[s.distance(s.points(points),valley.boundary)<.00001]
         inner = np.stack(np.meshgrid(110.7+np.arange(1,120),np.arange(-83,60)),axis=-1)
         seeds = s.multipoints(np.vstack((inner.reshape(-1,2),rim)))
         faces = s.get_coordinates(s.delaunay_triangles(seeds)).reshape(-1,4,2)
-        v[-1] = faces[:,:3]
+        v[4] = faces[:,:3]
     kinds = np.repeat(np.arange(len(v)),[len(a) for a in v])
     v = np.concatenate(v)
     points,ix = np.unique(v.reshape(-1,2),axis=0,return_inverse=True)
     ix = ix.reshape(-1,3)
     y,edge,walk,road,rock = field(points)
+    if ocean:
+        # A single sand slope. Keep all shared vertices at the original bank.
+        distance = s.distance(s.points(points), coast)
+        y = np.where(distance>.0001, -.16-.21*distance, y)
     xyz = np.column_stack((points[:,0],y,points[:,1]))[ix]
     normals = np.cross(xyz[:,2]-xyz[:,0],xyz[:,1]-xyz[:,0])
     normals /= np.linalg.norm(normals,axis=1)[:,None]
@@ -170,6 +186,7 @@ def bake():
     shade[kinds==2] = [100,162,153]
     shade[kinds==3] = [148,186,119]
     shade[kinds==4] = [61,122,93]
+    shade[kinds==5] = [221,197,142]
     # Vertex colour follows the bank, avoiding saw teeth along the contour.
     colors = np.repeat(shade[:,None,:],3,axis=1)
     beach = smooth(1-edge[ix]/10)
@@ -185,7 +202,7 @@ def bake():
     edges,counts = np.unique(np.sort(pairs,axis=1),axis=0,return_counts=True)
     assert counts.max()==2
     mid = vertices[edges[counts==1]].mean(axis=1)
-    outer = coast.buffer(12,quad_segs=2).difference(town).boundary
+    outer = extent.difference(town).boundary
     cracks = mid[s.distance(s.points(mid[:,[0,2]]),outer)>.005]
     assert not len(cracks), ('Interior crack',len(cracks),cracks[:6])
     data.tofile(OUT/'ground.bin')
@@ -209,6 +226,8 @@ def bake():
     info = dict(triangles=len(x), paired_edges=int(sum(counts==2)), area_m2=round(areas,2), peak_m=round(float(y.max()),2),
                 trees=int(sum(props[:,3]!=2)), boulders=int(sum(props[:,3]==2)), fords_m2=round(fords.area,2),
                 districts=districts, pool_start=int((kinds<3).sum()), pool_end=int((kinds<=3).sum()), grid_m=12, water_y=-.16)
+    if ocean:
+        info['shelf_start'] = int((kinds<5).sum())
     (OUT/'index.json').write_text(json.dumps(dict(**info,paths=paths,rim=g['rim'],lots=g['lots'])))
     print(json.dumps(info))
 

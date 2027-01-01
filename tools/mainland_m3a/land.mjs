@@ -17,10 +17,49 @@ export function world(p) {
 export function mainland(dir){
   const {at,info}=survey(dir);
   if(!info.districts)throw Error('Expected the district survey');
+  const shelf=Number.isInteger(info.shelf_start);
+  const jetty=(x,z)=>z>54&&z<67&&x> -10.6&&x<4;
+  function coastalPose(m){
+    if(!shelf||!Number.isFinite(m.coastDepth)||m.coastDepth<0||m.grounded!==false||
+       m.glide||m.jetpack||m.seaScooter||jetty(m.x,m.z))return false;
+    const bed=at(m.x,m.z);
+    if(!bed?.shelf||bed.depth<.84||bed.depth>5.9||m.coastDepth>Math.max(0,bed.depth-.92))return false;
+    // The network pose is the body origin. Its draft changes during a stroke.
+    const draft=info.water_y-m.y-m.coastDepth;
+    return m.y>=bed.y-.04&&draft>=.24&&draft<=1.24;
+  }
   return {
+    shelf,
+    transition(p,m,now){
+      const wet=m.coastDepth!==undefined;
+      if(!wet&&p.coastDepth==null)return true;
+      if(!shelf||m.zone!=='town'||!m.mainland||p.zone!=='town'||!p.mainland)return false;
+      if(wet&&(!coastalPose(m)||(m.coastDepth>0&&!(p.profile.diveIntroduction&&p.profile.platformGear))))return false;
+      const dist=Math.hypot(p.x-m.x,p.z-m.z);
+      const dt=Math.min(2,(now-p.updated)/1000);
+      if(!wet){
+        const land=at(m.x,m.z);
+        if(jetty(m.x,m.z)||!land||land.depth>1.12||Math.abs(land.y-m.y)>.4)return false;
+        // A rescue can only return to the verified bank of this swim.
+        if(p.lastBank&&Math.hypot(p.lastBank.x-m.x,p.lastBank.z-m.z)<2.5)return true;
+      }
+      if(dist>2+dt*8)return false;
+      for(let i=1;i<dist;i++){
+        const q=at(p.x+(m.x-p.x)*i/dist,p.z+(m.z-p.z)*i/dist);
+        if(!q||!q.shelf&&wet&&p.coastDepth!=null||q.depth>5.9||jetty(p.x+(m.x-p.x)*i/dist,p.z+(m.z-p.z)*i/dist))return false;
+      }
+      return true;
+    },
+    bank(m){
+      if(!shelf||m.zone!=='town'||!m.grounded||m.y<-.55||m.y>.4||jetty(m.x,m.z))return false;
+      const ground=at(m.x,m.z);
+      return ground&&ground.depth<.32&&Math.abs(ground.y-m.y)<.3;
+    },
     accepts(m){
       if(m.zone!=='town'||m.mainland!==true||m.skate||m.dive||m.vehicleSeat||m.rest)return false;
+      if(m.coastDepth!==undefined)return coastalPose(m);
       const p=at(m.x,m.z);
+      if(p?.shelf&&p.depth<=1.28&&!jetty(m.x,m.z))return m.y>=p.y-.32&&(!m.grounded||m.y<=p.y+.65);
       if(!p || p.depth>.04 || m.y<p.y-.32)return false;
       return !m.grounded || m.y<=p.y+.65;
     },
@@ -38,6 +77,7 @@ export function mainland(dir){
       if(q.zone==='skyhill'){x-=354;z-=35;}
       if(q.zone!=='town'&&q.zone!=='skyhill'&&y>25)return null;
       const row={...publicRow,zone:q.zone,x,y,z,yaw,mainland:true};
+      if(p.coastDepth!=null)row.coastDepth=p.coastDepth;
       if(q.zone!==p.zone&&!(connected(q)&&connected(p))){
         for(const key of ['woodsPaddle','vehicleSeat','dive','jetpack','glide','skate'])delete row[key];
         row.rest='';

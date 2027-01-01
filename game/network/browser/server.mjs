@@ -67,7 +67,7 @@ import {createRapids} from './rapids.mjs';
 import {createRally} from './snowbell.mjs';
 import {createClimbRace} from './balloon_climb.mjs';
 import {coralRescues,coralPrizes,finishCoralRescue,observeCoral} from './reef_kingdom.mjs';
-import {diveStyle,observeDive,styleRequest} from './dive_styles.mjs';
+import {diveStyle,observeDive,observeCoast,styleRequest} from './dive_styles.mjs';
 import {createReefEvents,subLog,stormLog,gearLog} from './reef_events.mjs';
 import {nightLog,moonStarts,trackMoonMission,observeBloom,lightBloom} from './reef_night.mjs';
 import {deepLog,deepPrizes,visitDeep,trackThermal,reefMinimum} from './reef_deep.mjs';
@@ -143,7 +143,7 @@ function cleanPose(m,homes=null,ocean=null,mainland=null){
  const glide=(skyhill||m.zone==='town'&&m.grounded===false)&&Array.isArray(m.glide)&&m.glide.length===2&&m.glide.every(Number.isFinite)&&Math.abs(m.glide[0])<=.7&&Math.abs(m.glide[1])<=1.6?m.glide:null;
  // Skyhill pilots can use the extra turnaround airspace, including cloud drift.
  const maxXZ=offshore?1200:skyhill&&glide?300:240;
- if((Math.abs(m.x)>maxXZ||Math.abs(m.z)>maxXZ)&&!mainland?.accepts(m))return null;
+ if((Math.abs(m.x)>maxXZ||Math.abs(m.z)>maxXZ||m.coastDepth!==undefined)&&!mainland?.accepts(m))return null;
  const maySit=skyhill?!glide&&m.grounded===true&&Math.abs(m.x)<=6.25&&m.y>=23&&m.y<=24.2&&m.z>=10.5&&m.z<=21.5:Math.abs(m.y)<1.5&&['bank','vet','salon','store','cafe','library'].includes(m.zone);
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
@@ -227,7 +227,7 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
  const vehicleWorld=accounts?createVehicleWorld(accounts,()=>[...peers.values()].filter(admitted),p=>!!playground.own(p),vehicleRules.validCarSpot,enableNeighborhoods):null;
  const classes=accounts?createPreviewClasses(accounts,{...worldStore,workReward:(job,classes)=>job==="park"?parkReward(classes):worldStore.workReward(job,classes)}):null;
  const yards=accounts?createPreviewYards({store:accounts,rules:await load('public/yard-upgrades.js')}):null;
- const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),flightGear:flightGear.snapshot(p.profile),flightLicenses:flightGear.licenses(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),reefSurvey:surveySnapshot(p.profile),diveStyle:diveStyle(p.profile),...(travel?.oceanEntry?{oceanEntry:true,openOcean:!!travel.chart,wearingDiveGear:!!(p.profile.diveIntroduction&&p.profile.platformGear)}:{}),reefRace:raceRecord(p.profile),canyonLog:canyonLog(p.profile),prismLog:prismLog(p.profile),cityLog:cityLog(p.profile),nurseryLog:nurseryLog(p.profile),deepLog:deepLog(p.profile),gearLog:gearLog(p.profile),stormLog:stormLog(p.profile),subLog:subLog(p.profile),nightLog:nightLog(p.profile),...(worldClock?{moonStarts:moonStarts(p.profile)}:{}),turtleStep:turtleStep(p.profile),coralRescues:coralRescues(p.profile),coralPrizes:coralPrizes(p),airMail:p.profile.airMail??0,activitySaves:activitySnapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
+ const progress=(p,serverTime=Date.now())=>({parkMowingWork:parkMowing!==null,bankCoinWork:bankCoins!==null,libraryShelving:library!==null,salonStyling:salon!==null,starlightRhythm:starlight!==null,nurseryPotting:nursery!==null,...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),flightGear:flightGear.snapshot(p.profile),flightLicenses:flightGear.licenses(p.profile),vehicleOffer:vehicles.snapshot(p.profile),neighborQuests:neighborQuests.snapshot(p.profile,serverTime),classes:classes.snapshot(p.profile),fishing:fishing.snapshot(p),reefPhotos:reefPhotos.snapshot(p.profile),reefSurvey:surveySnapshot(p.profile),diveStyle:diveStyle(p.profile),...(travel?.oceanEntry||mainland?.shelf?{oceanEntry:true,openOcean:!!travel?.chart,wearingDiveGear:!!(p.profile.diveIntroduction&&p.profile.platformGear)}:{}),reefRace:raceRecord(p.profile),canyonLog:canyonLog(p.profile),prismLog:prismLog(p.profile),cityLog:cityLog(p.profile),nurseryLog:nurseryLog(p.profile),deepLog:deepLog(p.profile),gearLog:gearLog(p.profile),stormLog:stormLog(p.profile),subLog:subLog(p.profile),nightLog:nightLog(p.profile),...(worldClock?{moonStarts:moonStarts(p.profile)}:{}),turtleStep:turtleStep(p.profile),coralRescues:coralRescues(p.profile),coralPrizes:coralPrizes(p),airMail:p.profile.airMail??0,activitySaves:activitySnapshot(p.profile),skateQuest:skate.snapshot(p.profile),...pets.snapshot(p.profile,p.housePaint),wardrobe:wardrobeSnapshot(p.profile),furniture:furniture.snapshot(p.profile),yard:yards.snapshot(p.profile),stars:p.profile.stars,gardenLastTendedAt:p.profile.gardenLastTendedAt,serverTime,jobs:jobs.snapshot(p.profile,serverTime),scavenger:hunt.snapshot(p.profile),scavengerLeaderboard:hunt.leaderboard()});
  function jobReply(p,operation,result,now){
   send(p.ws,{type:'progress',action:'jobs',operation,ok:!result.error,text:result.error??result.text,...progress(p,now),...(result.error?{error:result.error}:{})});
  }
@@ -412,7 +412,7 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
   const publicRows=new Map(),vehicleRows=new Map();
   const townYards=yards&&all.some(p=>p.zone==='town')?yards.town():null;
   function publicPlayer(p){
-   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(travel?.chart&&travel.diving(p)&&p.zone==='reef'?{openOcean:true}:{}),...(travel?.chart && p.zone!=='reef' && p.profile.diveIntroduction && p.profile.platformGear && diveStyle(p.profile)?{wornSuit:p.profile.diveStyle?.look??'00000'}:{}),...(accounts&&p.zone==='reef'?{diveLook:diveStyle(p.profile)?.look??'00000'}:{}),...(p.seaScooter&&p.zone==='reef'?{seaScooter:p.seaScooter}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
+   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(travel?.chart&&travel.diving(p)&&p.zone==='reef'?{openOcean:true}:{}),...((travel?.chart||mainland?.shelf&&p.mainland) && p.zone!=='reef' && p.profile.diveIntroduction && p.profile.platformGear && diveStyle(p.profile)?{wornSuit:p.profile.diveStyle?.look??'00000'}:{}),...(accounts&&p.zone==='reef'?{diveLook:diveStyle(p.profile)?.look??'00000'}:{}),...(p.seaScooter&&p.zone==='reef'?{seaScooter:p.seaScooter}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
    return publicRows.get(p);
   }
   for(const q of all){
@@ -607,6 +607,7 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
     clearArcade(p);clearVehicle(p);fishing?.close(p);homeVisits?.release(p);paintball?.disconnect(p,now,{revoke:true});matches?.disconnect(p,now,{revoke:true});rapids.leave(p);mailDash?.leave(p);p.profile=null;p.session=null;ws.close(1000,'Signed out');world();return;
    }
    if(matches?.active(p)&&!['paintballLobby','paintballMatch','chat','hideSeek'].includes(m.type))return;
+   if(p.coastDepth!=null&&!['move','chat'].includes(m.type))return;
    const swimming=travel?.diving?.(p);
    if(swimming && m.type==='islandTravel' && ['surface','recoverDiver'].includes(m.op)){
     if(!travel.surface(p,m))return;
@@ -1034,6 +1035,11 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
     if(now-p.updated<30&&p.zone===m.zone)return;
     const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null,swimming?travel.chart:null,mainland);if(!pose)return;
     pose.mainland=!!mainland&&m.mainland===true&&['town','neighborhood','woods','airfield','skyhill'].includes(pose.zone);
+    if(m.coastDepth!==undefined||p.coastDepth!=null){
+     if(!accounts||!mainland?.shelf||!mainland.transition(p,m,now))return;
+     pose.coastDepth=m.coastDepth;
+     pose.stroke=pose.moving&&m.stroke===true;
+    }
     if(travel?.chart&&pose.zone==='reef'){
      if(!swimming||!travel.accepts(p,pose,now))return;
      pose.stroke=m.stroke===true;
@@ -1078,6 +1084,13 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
     balloonStars?.observe(p,pose,now);
     if(accounts)observeCoral(p,pose);
     if(accounts&&(pose.zone==='reef'||p.diveTrip))observeDive(p,pose,now,travel?.chart?travel.diveTicket(p):null);
+    if(mainland?.shelf&&accounts){
+     if(pose.coastDepth!=null||p.coastDepth!=null){
+      const result=observeCoast(accounts,p,pose,now);
+      if(result)send(ws,{type:'progress',action:'diveStyle',operation:'return',...result,...progress(p,now)});
+     }else if(!pose.mainland||pose.zone!=='town')delete p.lastBank;
+     else if(mainland.bank(pose))p.lastBank={x:pose.x,z:pose.z};
+    }
     Object.assign(p,pose,{updated:now,interiorBusiness:pose.zone==='arcade'?'arcade':null});
     if(accounts&&(p.zone==='reef'||p.updraft))trackThermal(p);
     if(accounts&&(p.zone==='reef'||p.service||p.aboard))reefEvents.observe(p,reefEvents.visit(reefStarted,now));

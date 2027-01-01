@@ -24,7 +24,7 @@ export function survey(dir) {
       const u=((x-a)*(f-b)-(z-b)*(e-a))/det, v=((z-b)*(c-a)-(x-a)*(d-b))/det;
       if(u>=-1e-6 && v>=-1e-6 && u+v<=1.000001) {
         const y=h+(g-h)*u+(t-h)*v;
-        return {y,depth:Math.max(0,info.water_y-y)};
+        return {y,depth:Math.max(0,info.water_y-y),shelf:k>=info.shelf_start*18};
       }
     }
     return null; // Town or the open sea owns the point.

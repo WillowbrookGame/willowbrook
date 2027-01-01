@@ -333,7 +333,7 @@ func _mount_mainland() -> void:
 		mainland = load("res://game/mainland/terrain.gd").new()
 		shared_world.add_child(mainland)
 		mainland.install(self,folder,field)
-		player.trail_boundary = mainland.dry_step
+		player.trail_boundary = mainland.coast.step if mainland.coast else mainland.dry_step
 		crossing._make_room()
 		return
 
@@ -729,7 +729,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# Pilots can clear the waterfront rail and descend beyond the ground mesh.
 	# Keep the ferry and glider in charge while they own the player's motion.
-	if player.is_physics_processing() and player.global_position.y < (-2. if mainland else -.5) and not changing:
+	if player.is_physics_processing() and not (mainland and mainland.coast and mainland.coast.active) and player.global_position.y < (-2. if mainland else -.5) and not changing:
 		_reset_input_context()
 		player.global_position = TOWN_ROUTES.BEACH_RETURN
 		player.velocity = Vector3.ZERO
