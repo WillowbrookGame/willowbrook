@@ -203,7 +203,7 @@ func _extension(at: Vector3) -> void:
 			street.roads.show()
 			street.block.show()
 		var near := absf(at.x-ORIGIN.x-i*STEP.x)<149.
-		street.block.get_node("Lots").visible = i==current or (near and absf(at.z+12.)<28.)
+		street.block.get_node("Lots").visible = town.mainland!=null or i==current or (near and absf(at.z+12.)<28.)
 
 
 func publish(next: Array) -> void:
@@ -237,7 +237,7 @@ func _process(_delta: float) -> void:
 	var at: Vector3 = town.player.global_position
 	if account.zone not in ["town","neighborhood"]: return
 	if not town.cedar_enabled():
-		if at.x<EDGE: town.player.global_position = Vector3(-75,.05,-12)
+		if not town.mainland and at.x<EDGE: town.player.global_position = Vector3(-75,.05,-12)
 		_release()
 		var hills: Node = town.get_node("TownLayout/TownScenery/Hills")
 		hills.get_node("Skyline06").position.x = -124.
@@ -250,6 +250,9 @@ func _process(_delta: float) -> void:
 		for child in extensions: child.queue_free()
 		extensions.clear()
 		known = false
+		return
+	if town.mainland and not (account.town_vehicle_state().get("self") is Dictionary):
+		_land_crossing(at)
 		return
 	if at.x> -23 or (not inside() and absf(at.z+12)>51):
 		if block or not imports.is_empty() or current>0: _release()
@@ -274,6 +277,22 @@ func _process(_delta: float) -> void:
 			current = next
 			account.cross_block(town)
 	account.cross_cedar(town,at.x<EDGE)
+
+
+# The address frame is narrower than the new countryside. Outside it,
+# publish the actual Town pose rather than squeezing it into a yard.
+func _land_crossing(at: Vector3) -> void:
+	if at.x> -23 or at.x<ORIGIN.x+STEP.x*extensions.size()-194. or absf(at.z+12)>190:
+		account.cross_cedar(town,false)
+		if block or current or not imports.is_empty(): _release()
+		return
+	var old := current
+	current = clampi(floori((at.x-EDGE)/STEP.x),0,extensions.size())
+	_extension(at)
+	var local := street_position(at)
+	var on_street := at.x<EDGE and _ready_at(current) and absf(local.x)<=66 and absf(local.z)<=30 and at.y>=-.8 and at.y<=12.
+	if old!=current and inside() and on_street: account.cross_block(town)
+	account.cross_cedar(town,on_street)
 
 
 func _stream() -> void:
@@ -375,6 +394,7 @@ func _build() -> void:
 	var street := block.get_node("Lots")
 	var all := street.get_children()
 	for slot in ORDER:
+		all[slot].owner = null
 		street.remove_child(all[slot])
 		if rows.is_empty(): all[slot].free()
 		else: pending.append(all[slot])
@@ -382,6 +402,10 @@ func _build() -> void:
 		block.get_node(part).hide()
 	block.get_node("Ground/Grass").position.y = .005
 	add_child(block)
+	if town.mainland:
+		town.mainland.open_street(roads,art)
+		block.get_node("Ground/Grass").hide()
+		block.get_node("Ground/Collision").disabled = true
 	# Keep the horizon behind the playable ground, including views from the car.
 	var lawn := block.get_node("Ground/Grass") as MeshInstance3D
 	lawn.scale = Vector3(2,1,4.25)
@@ -454,13 +478,40 @@ func _install(slot: int, lot: Node3D) -> void:
 # Everyone runs this for their own walker, including on a late stream-in.
 # The wall shape follows the actual facade and the lot's row rotation.
 func _clear_build_site(lot: Node3D) -> void:
-	if town.indoor or account.zone!="neighborhood": return
+	if town.indoor or (account.zone!="neighborhood" and not (town.mainland and account.zone=="town")): return
 	if account.town_vehicle_state().get("self") is Dictionary: return
 	var wall := lot.get_node("HouseWalls/Shape") as CollisionShape3D
 	var half := (wall.shape as BoxShape3D).size*.5
 	var at := wall.to_local(town.player.global_position)
 	if absf(at.x)>half.x+.5 or absf(at.z)>half.z+.5 or at.y>half.y: return
-	town.player.global_position = lot.get_node("SafeExit").global_position
+	var exit: Vector3 = lot.get_node("SafeExit").global_position
+	if town.mainland:
+		# Only displace an overlapping capsule. Try the closest wall first,
+		# rejecting adjacent fences, the mailbox and any other occupied spot.
+		var body: CharacterBody3D = town.player
+		var outside := Vector2(maxf(0.,absf(at.x)-half.x),maxf(0.,absf(at.z)-half.z))
+		for part in body.find_children("*","CollisionShape3D",false,false):
+			if not part.disabled and part.shape is CapsuleShape3D:
+				if outside.length()>=part.shape.radius: return
+				break
+		var options := []
+		for side in [-1.,1.]:
+			options.append(Vector3(side*(half.x+.75),at.y,at.z))
+			options.append(Vector3(at.x,at.y,side*(half.z+.75)))
+		options.sort_custom(func(a,b): return a.distance_squared_to(at)<b.distance_squared_to(at))
+		var space := body.get_world_3d().direct_space_state
+		var clearance := PhysicsShapeQueryParameters3D.new()
+		clearance.shape = BoxShape3D.new()
+		clearance.shape.size = Vector3(1.,1.7,1.)
+		clearance.exclude = [body.get_rid()]
+		for option in options:
+			var point := wall.to_global(option)
+			point.y = .08
+			clearance.transform = Transform3D(Basis.IDENTITY,point+Vector3.UP*.88)
+			if space.intersect_shape(clearance,1).is_empty():
+				exit = point
+				break
+	town.player.global_position = exit
 	town.player.velocity = Vector3.ZERO
 
 

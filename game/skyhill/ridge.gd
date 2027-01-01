@@ -13,6 +13,7 @@ const PATH := [
 	Vector3(354,23.17,60), Vector3(354,23.17,56.3)
 ]
 const HALF := 2.35
+var mainland := false
 var line := PackedVector3Array()
 
 func _init() -> void:
@@ -59,6 +60,23 @@ func _ready() -> void:
 		var c := _edge(i+1,HALF)
 		var d := _edge(i+1,-HALF)
 		faces.append_array(PackedVector3Array([a,d,c,a,c,b]))
+		if mainland:
+			# Only the timber sections drawn by _build are closed.
+			for side in [-1.,1.]:
+				if not _has_rail(i,side): continue
+				var low := _edge(i,HALF*side)
+				var high := _edge(i+1,HALF*side)
+				faces.append_array(PackedVector3Array([low,high,high+Vector3.UP,low,high+Vector3.UP,low+Vector3.UP]))
+		if mainland and i<line.size()-6:
+			# The shoulder and sloping side used to be visual only.
+			for side in [-1.,1.]:
+				var v := _edge(i,side*6.,-.26)
+				var w := _edge(i+1,side*6.,-.26)
+				var foot := _edge(i,side*13.,-line[i].y-3.)
+				var end := _edge(i+1,side*13.,-line[i+1].y-3.)
+				var p := _edge(i,side*HALF)
+				var q := _edge(i+1,side*HALF)
+				faces.append_array(PackedVector3Array([p,v,w,p,w,q,v,foot,end,v,end,w]))
 	var surface := ConcavePolygonShape3D.new()
 	surface.backface_collision = true
 	surface.set_faces(faces)
@@ -68,7 +86,7 @@ func _ready() -> void:
 	shape.shape = surface
 	floor_body.add_child(shape)
 	add_child(floor_body)
-	_foothills()
+	if not mainland: _foothills()
 
 func _foothills() -> void:
 	var m := Paint.new()
@@ -85,7 +103,7 @@ func _foothills() -> void:
 	m.put(self,"Overlook")
 
 func stream(eye: Vector3) -> void:
-	$Overlook.visible = eye.x>82.
+	if not mainland: $Overlook.visible = eye.x>82.
 	# Retire distant batches independently. Build only one per tick.
 	for start in range(0,line.size()-1,8):
 		var end := mini(start+8,line.size()-1)
@@ -97,6 +115,10 @@ func stream(eye: Vector3) -> void:
 		elif not part and dist<106.:
 			_build(start,end,key)
 			return
+
+func _has_rail(i: int, side: float) -> bool:
+	return i>=line.size()-6 or (side>0 and i>4 and i%15<8)
+
 
 func _build(start: int, end: int, key: String) -> void:
 	var m := Paint.new()
@@ -123,7 +145,7 @@ func _build(start: int, end: int, key: String) -> void:
 			var s: float = sign_side
 			var p := _edge(i,s*HALF,y)
 			var q := _edge(j,s*HALF,y)
-			if bridge or (s>0 and i>4 and i%15<8):
+			if _has_rail(i,s):
 				m.bar(p-Vector3.UP*.32,p+Vector3.UP, .14,timber)
 				m.bar(p+Vector3.UP*.86,q+Vector3.UP*.86,.115,timber)
 				m.bar(p+Vector3.UP*.49,q+Vector3.UP*.49,.075,Color("ce9052"))

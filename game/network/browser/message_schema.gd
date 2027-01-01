@@ -228,7 +228,12 @@ static func _pose(v: Variant, shore := false) -> bool:
 	var max_xz := 1200. if v.zone=="reef" and v.get("openOcean",false)==true else SKYHILL.MAX_GLIDE_XZ if skyhill and v.has("glide") else (3210.0 if v.zone=="balloon_climb" else (256.0 if v.zone=="neighborhood" else 240.0))
 	# Shore visitors are projected into beach space from the entire ocean chart.
 	if shore and v.zone=="beach": max_xz=1200.
-	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),WEST_STREET_LIMIT if v.zone=="neighborhood" else -max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
+	if v.has("mainland"):
+		if v.mainland!=true or v.zone not in ["town","woods","airfield","neighborhood","skyhill"]: return false
+		if v.zone in ["town","neighborhood"]:
+			if not _num(v.get("x"),-2080,720) or not _num(v.get("z"),-1300,410): return false
+			max_xz=2080.
+	return _whole(v.get("id"),1,2147483647) and _text(v.get("alias"),32) and _num(v.get("x"),WEST_STREET_LIMIT if v.zone=="neighborhood" and not v.has("mainland") else -max_xz,max_xz) and _num(v.get("y"),SKYHILL.MIN_Y if skyhill else (_reef_y(v) if v.zone == "reef" else -10),901 if v.has("dive") else SKYHILL.MAX_Y if v.zone in ["town", SKYHILL.ZONE] else (920 if v.zone=="balloon_climb" else 25)) and _num(v.get("z"),-max_xz,max_xz) and _num(v.get("yaw"),-7,7) and v.get("grounded") is bool and (not v.has("character") or _text(v.character,16)) and WEAR.valid(v.get("style","-----")) and v.get("moving") is bool and v.get("rest","") in ["","sit"] and (not v.has("vehicleSeat") or _vehicle_seat(v.vehicleSeat)) and (not v.has("skate") or (not v.has("glide") and v.zone in ["town","skatepark"] and SKATE_PRESENCE.valid(v.skate)))
 
 
 static func _marker(v: Variant) -> bool:
@@ -905,6 +910,7 @@ static func valid(message: Variant) -> bool:
 				if m.fourStreets!=true or not m.has("cedarLots") or not _whole(m.get("housingBlocks"),1,13): return false
 				if m.has("mapleLots")!=(m.housingBlocks>=2) or m.has("fernLots")!=(m.housingBlocks>=3) or m.has("birchLots")!=(m.housingBlocks>=4): return false
 			elif m.has("fernLots") or m.has("birchLots"): return false
+			if m.has("landFocus") and not m.has("nearbyStreets"): return false
 			if m.has("nearbyStreets") and not m.has("fourStreets"): return false
 			if m.has("cedarLots"):
 				if m.get("zone") not in ["town","neighborhood"]: return false
@@ -916,7 +922,8 @@ static func valid(message: Variant) -> bool:
 				if m.has("nearbyStreets"):
 					last = maxi(3,int(m.housingBlocks)-1)
 					if not m.nearbyStreets is Array or not _whole(m.get("housingBlock",0),0,last): return false
-					var here := int(m.get("housingBlock",0))
+					if m.has("landFocus") and (m.zone!="town" or not _whole(m.landFocus,0,last)): return false
+					var here := int(m.get("landFocus",m.get("housingBlock",0)))
 					var count := maxi(0,mini(last+1,here+2)-maxi(4,here-1))
 					if m.nearbyStreets.size()!=count: return false
 					blocks.append_array(m.nearbyStreets)

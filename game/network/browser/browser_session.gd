@@ -158,6 +158,8 @@ func _send_pose() -> void:
 	var pos: Vector3 = sample.position
 	var packet := {"type":"move","zone":zone if public_zone else "private","x":pos.x,"y":pos.y,"z":pos.z,
 		"yaw":wrapf(sample.yaw,-PI,PI),"moving":sample.moving,"grounded":sample.grounded}
+	if public_zone and is_instance_valid(_bound) and _bound.has_method("cedar_enabled") and _bound.mainland:
+		packet.mainland = true
 	if public_zone and zone=="reef" and is_instance_valid(_bound) and _bound.has_method("night_dive") and _bound.night_dive():
 		packet.nightDive=true
 	if public_zone and zone=="reef" and is_instance_valid(_bound) and _bound.has_method("swimming_for_credit"):
@@ -347,7 +349,7 @@ func _on_web_message(m: Dictionary) -> void:
 					_bound.cedar.publish_street(2,m.get("fernLots",[]))
 					_bound.cedar.publish_street(3,m.get("birchLots",[]))
 					if m.has("nearbyStreets"):
-						var start := maxi(4,int(m.get("housingBlock",0))-1)
+						var start := maxi(4,int(m.get("landFocus",m.get("housingBlock",0)))-1)
 						_bound.cedar.extend_route(int(m.housingBlocks))
 						for i in m.nearbyStreets.size():
 							_bound.cedar.publish_street(start+i,m.nearbyStreets[i])
@@ -360,6 +362,7 @@ func _on_web_message(m: Dictionary) -> void:
 						zone = m.zone
 						_bound.cedar.current = int(m.get("housingBlock",0))
 					if zone!=m.zone: return
+			if m.zone!=zone and is_instance_valid(_bound) and _bound.get("mainland"): return
 			if zone=="neighborhood" and m.get("zone")=="neighborhood":
 				if not is_instance_valid(_bound) or not _bound.has_method("neighborhood_block_id") or m.get("housingBlock")!=_bound.neighborhood_block_id(): return
 			_world_at = Time.get_ticks_msec()

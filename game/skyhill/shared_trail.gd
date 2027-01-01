@@ -47,6 +47,7 @@ func setup(host) -> void:
 func _prepare_trail() -> void:
 	if ridge: return
 	ridge = Ridge.new()
+	ridge.mainland = town.mainland!=null
 	ridge.name = "SkyhillTrail"
 	ridge.process_mode = Node.PROCESS_MODE_PAUSABLE
 	town.shared_world.add_child(ridge)
@@ -67,7 +68,9 @@ func _process(_delta: float) -> void:
 	var body: CharacterBody3D = town.player
 	var at := body.global_position
 	var near: bool = at.x>34 and at.z>13 and not town.indoor and not town._in_forest() and not town._at_field() and not town._at_island_pier()
-	if not near or at.z>98:
+	if town.mainland:
+		near = at.x>40 and at.x<466 and at.z> -120 and at.z<125 and not town.indoor and not town._at_island_pier()
+	if not near or (not town.mainland and at.z>98):
 		if body.trail_boundary==constrain: body.trail_boundary = Callable()
 		if _upper: _cross(false)
 		if ridge: ridge.hide()
@@ -80,11 +83,14 @@ func _process(_delta: float) -> void:
 	_prepare_trail()
 	ridge.show()
 	ridge.stream(at)
-	if at.x>68 and absf(at.z-51)<10 and not body.trail_boundary.is_valid():
+	if not town.mainland and at.x>68 and absf(at.z-51)<10 and not body.trail_boundary.is_valid():
 		body.trail_boundary = constrain
 	elif at.x<75 and body.trail_boundary==constrain:
 		body.trail_boundary = Callable()
-	if at.x>207 and not _upper: _cross(true)
+	if town.mainland:
+		var on_ridge: bool = at.x>200 and ((at-ridge.closest(at))*Vector3(1,0,1)).length()<13. and not town._in_forest()
+		if on_ridge!=_upper: _cross(on_ridge)
+	elif at.x>207 and not _upper: _cross(true)
 	elif at.x<195 and _upper: _cross(false)
 	if at.x<90 and not _approach.is_empty():
 		_clear_approach()
@@ -278,7 +284,7 @@ func _finish_leave(shortcut_exit: bool, flight: Transfer = null) -> void:
 	else:
 		body.global_position = Vector3(feet.x,DOOR.y+.05,DOOR.z+.9)
 		town.look_yaw = PI
-		body.trail_boundary = constrain
+		if not town.mainland: body.trail_boundary = constrain
 		_cross(true)
 	body.rotation.y = town.look_yaw
 	body.velocity = Vector3.ZERO

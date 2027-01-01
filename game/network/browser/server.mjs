@@ -114,7 +114,7 @@ function cleanSkate(zone, value){
 }
 // Match the shared Town/Skyhill upper presence bound in the Godot clients.
 const elevatedPresenceMaxY=88;
-function cleanPose(m,homes=null,ocean=null){
+function cleanPose(m,homes=null,ocean=null,mainland=null){
  const offshore=ocean&&m.zone==="reef";
  if(offshore&&!ocean.pose(m))return null;
  if(m.zone==='neighborhood'){
@@ -143,12 +143,12 @@ function cleanPose(m,homes=null,ocean=null){
  const glide=(skyhill||m.zone==='town'&&m.grounded===false)&&Array.isArray(m.glide)&&m.glide.length===2&&m.glide.every(Number.isFinite)&&Math.abs(m.glide[0])<=.7&&Math.abs(m.glide[1])<=1.6?m.glide:null;
  // Skyhill pilots can use the extra turnaround airspace, including cloud drift.
  const maxXZ=offshore?1200:skyhill&&glide?300:240;
- if(Math.abs(m.x)>maxXZ||Math.abs(m.z)>maxXZ)return null;
+ if((Math.abs(m.x)>maxXZ||Math.abs(m.z)>maxXZ)&&!mainland?.accepts(m))return null;
  const maySit=skyhill?!glide&&m.grounded===true&&Math.abs(m.x)<=6.25&&m.y>=23&&m.y<=24.2&&m.z>=10.5&&m.z<=21.5:Math.abs(m.y)<1.5&&['bank','vet','salon','store','cafe','library'].includes(m.zone);
  return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
 }
 
-export async function startLocalServer({source,reefRandom,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],islandTravel=null,worldClock=null,chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
+export async function startLocalServer({source,mainland=null,reefRandom,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],islandTravel=null,worldClock=null,chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
  const httpsSite=privateHttpsSite(privateHttpsOrigin);
  if(!Number.isSafeInteger(maxConnections)||maxConnections<1||maxConnections>64)throw Error('The connection limit must be a whole number from 1 to 64.');
  if(enableNeighborhoods&&(!accountsDir||!enableHomeVisits))throw Error('Neighborhoods require local accounts and Home Visits.');
@@ -451,7 +451,15 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
     }
    }
    const lane=connected(q);
-   const players=q.zone==='private'?[]:all.filter(p=>p!==q&&
+   const focus=mainland&&q.mainland&&lane&&q.growingLane&&q.zone==='town'?mainland.focus(q,accounts.state.homes):0;
+   const outdoor=mainland&&q.mainland&&['town','neighborhood','woods','airfield','skyhill'].includes(q.zone);
+   const players=outdoor?all.flatMap(p=>{
+    if(p===q||!bugs.sameRoom(p,q)||(hideSeek&&!hideSeek.visible(q,p)))return [];
+    if(!p.mainland && (p.zone!==q.zone||p.zone==='neighborhood'&&!connected(p)))return [];
+    const row=mainland.nearby(q,p,publicPlayer(p));
+    return row?[row]:[];
+   }):q.zone==='private'?[]:all.filter(p=>p!==q&&
+    !(p.mainland&&p.zone==='town'&&(Math.abs(p.x)>240||Math.abs(p.z)>240))&&
     ((p.zone===q.zone&&bugs.sameRoom(p,q)&&(q.zone!=='neighborhood'||p.housingBlock===q.housingBlock))||
      (acrossLane(q,p)&&!p.glide&&!p.dive&&!p.skate&&!p.jetpack))&&
     (!hideSeek||hideSeek.visible(q,p))).map(p=>lane?{...worldPoint(p,publicPlayer(p)),zone:q.zone}:publicPlayer(p));
@@ -461,7 +469,7 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
    const bench=makerBarn.view(q,now,players);
    send(q.ws,{type:'world',zone:q.zone,...(shorePlayers?{shorePlayers}:{}),...(lane?{cedarLots:cedarLots(accounts.state.homes)}:{}),
     ...(lane&&q.fourStreets?{fourStreets:true,
-     ...(q.growingLane?{nearbyStreets:nearbyStreets(accounts.state.homes,q)}:{}),
+     ...(q.growingLane?{nearbyStreets:nearbyStreets(accounts.state.homes,focus?{zone:'neighborhood',housingBlock:focus}:q),...(focus?{landFocus:focus}:{})}:{}),
      ...(isOpenNeighborhood(accounts.state.homes,2)?{fernLots:cedarLots(accounts.state.homes,2)}:{}),
      ...(isOpenNeighborhood(accounts.state.homes,3)?{birchLots:cedarLots(accounts.state.homes,3)}:{})}:{}),
     ...(lane&&q.mapleLane&&isOpenNeighborhood(accounts.state.homes,1)?{mapleLots:cedarLots(accounts.state.homes,1)}:{}),...(q.zone==='reef'?{reefRace:reefRace.view(q,now),reefCargo:reefCargo.view(q),reefEvent:reefEvents.view(),reefElapsedMs:Math.max(0,now-reefStarted),reefMeters:Math.floor(q.diveTrip?.meters??0)}:{}),...(q.zone==='balloon_climb'?{climbRace:climbRace.view(q,now)}:{}),...(q.zone==='woods'?{wheel:wheel.view(q),camp:camping.view(q,now)}:{}),...(['woods','museum'].includes(q.zone)?{bugs:bugs.view(q,now)}:{}),...(hasCompletedPaddleHunt(q.profile)?{woodsComplete:true}:{}),...(bench?{makerBarn:bench}:{}),...(enableNeighborhoods?{housingBlocks:openNeighborhoodCount(accounts.state.homes)}:{}),...(q.zone==='neighborhood'?{housingBlock:q.housingBlock,neighborhoodLots}:{}),presence,players,...(hideSeek?{hideSeek:hideSeek.view(q)}:{}),...(homeScene?{homeScene}:{}),...(homeExteriors&&q.zone==='town'?{homeExteriors:q.housePaint?homeExteriors:legacyExteriors}:{}),...(townRides&&q.zone==='town'?{playground:{active:townRides,self:playground.own(q)}}:{}),...(q.zone==='town'?{bankElevator:bankElevator.snapshot(q,now)}:{}),...(fishPopulation&&q.zone==='beach'?{serverTime:now,fishPopulation,fishingVisual:fishing.visual(q)}:{}),...(townYards&&q.zone==='town'?{yards:townYards}:{}),chatEnabled:chat.available(q),...(environment&&q.zone==='town'?{environment}:{}),...(vehicleWorld&&['town','neighborhood'].includes(q.zone)?{vehicles:vehicleWorld.view(q,vehicleRows)}:{})});
@@ -1024,7 +1032,8 @@ export async function startLocalServer({source,reefRandom,port=24862,origins=[],
      return;
     }
     if(now-p.updated<30&&p.zone===m.zone)return;
-    const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null,swimming?travel.chart:null);if(!pose)return;
+    const pose=cleanPose(m,enableNeighborhoods?accounts.state.homes:null,swimming?travel.chart:null,mainland);if(!pose)return;
+    pose.mainland=!!mainland&&m.mainland===true&&['town','neighborhood','woods','airfield','skyhill'].includes(pose.zone);
     if(travel?.chart&&pose.zone==='reef'){
      if(!swimming||!travel.accepts(p,pose,now))return;
      pose.stroke=m.stroke===true;

@@ -127,6 +127,10 @@ func cross_dive_shop(host: Node3D, space: Node3D, entering: bool) -> void:
 func _cross_outdoors(entrance: Node3D, destination: String) -> void:
 	_trail = entrance
 	zone = destination if entrance != null else "town"
+	# Mainland rows have already been transformed into the same world.
+	if destination in ["woods","airfield",SKYHILL.ZONE] and is_instance_valid(_bound) and _bound.get("mainland"):
+		_elapsed = PERIOD
+		return
 	rows.clear()
 	for peer: Dictionary in _ghosts.values():
 		peer.node.queue_free()

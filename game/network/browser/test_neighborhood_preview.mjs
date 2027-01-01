@@ -12,6 +12,8 @@ const {WebSocket}=runtime.webSockets();
 const accountsDir=await mkdtemp(join(tmpdir(),'willowbrook-neighborhood-wire-'));
 const users=Array.from({length:39},(_,i)=>({username:'qa_neighborhood_'+i,password:'disposable neighborhood fixture '+i}));
 const opts={source,port:0,accountsDir,enableHomeVisits:true};
+const field=process.env.WILLOWBROOK_TEST_MAINLAND;
+if(field)opts.mainland=(await import('../../../tools/mainland_m3a/land.mjs')).mainland(field);
 let server, sockets=[];
 async function start(extra={}){server=await startLocalServer({...opts,...extra});}
 async function stop(){
@@ -217,6 +219,16 @@ try{
     for(const observer of observers)assert.equal(lotsFor(await watch(observer)),undefined);
    }finally{await unlink(file+'.tmp');}
   }
+  // A walker may already be standing beyond the end cap when the
+  // next address is created. No neighborhood claim or vehicle is needed.
+  async function explorer(){
+   const peer=await connect(users[4]);
+   peer.send({type:'move',zone:'town',x:-723,z:-98,y:0,yaw:0,grounded:true,
+    mainland:true,cedarLane:true,mapleLane:true,fourStreets:true,growingLane:true});
+   return peer;
+  }
+  const walker=field&&block===4?await explorer():null;
+  if(walker)assert.deepEqual((await walker.get(m=>m.landFocus===3)).nearbyStreets,[]);
   const marks=observers.map(p=>p.mark());
   // Race the final vacancy against the next block's first purchase.
   const replies=block===2?[await claim(buyers[1],1)]:await Promise.all(buyers.map(claim));
@@ -232,6 +244,11 @@ try{
    assert.deepEqual(lotsFor(m).map(r=>r.occupied),[true,false,false,false,false,false,false,false]);
    assert(lotsFor(m).every((r,j)=>r.lot===j&&!('owner' in r)&&!('mortgage' in r)));
   }
+  if(walker){
+   const world=await walker.get(m=>m.landFocus===4);
+   assert.deepEqual(lotsFor(world).map(r=>r.occupied),[true,false,false,false,false,false,false,false]);
+   assert.equal(world.zone,'town');
+  }
   const idx=block===2?1:winner;
   await buyers[idx].move('bank');
   assert.equal((await claim(buyers[idx],idx)).mortgage.id,receipt.mortgage.id);
@@ -239,6 +256,12 @@ try{
   assert.equal(disk().homes.length,first+8);
   assert.equal(disk().homes[14].owner,ownerBefore);
   await start({enableNeighborhoods:true});
+  if(walker){
+   const back=await explorer();
+   const view=await back.get(m=>m.landFocus===4);
+   assert.equal(lotsFor(view)[0].occupied,true);
+   console.log('PASS mainland walker at future fifth street before, during and after growth and restart');
+  }
   const reconnect=await connect(users[first-1+idx]);
   assert.equal(reconnect.welcome.progress.home.plot,first);
   const late=await watch(await connect(users[2]),block);

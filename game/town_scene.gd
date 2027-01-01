@@ -46,6 +46,7 @@ var _flight_queued := false
 
 var interiors
 var cedar
+var mainland
 var library_link
 var air_link
 var ferry_link
@@ -148,6 +149,7 @@ func _ready() -> void:
 			cedar.setup(self,interiors.home)
 	var stream_air := "--airfield-stream" in OS.get_cmdline_user_args()
 	if stream_air:
+		if shared_world and _full_trail: _mount_mainland()
 		air_link = load("res://game/airfield/link.gd").new()
 		add_child(air_link)
 		air_link.setup(self)
@@ -314,6 +316,26 @@ func _detail_range(prop: Node, distance: float) -> void:
 	for mesh: GeometryInstance3D in prop.find_children("*", "GeometryInstance3D", true, false):
 		mesh.visibility_range_end = distance
 		mesh.visibility_range_end_margin = 2.0
+
+
+# Only opt into district traversal with a matching local field.
+func _mount_mainland() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--mainland-dir="): continue
+		var folder := arg.trim_prefix("--mainland-dir=")
+		if not FileAccess.file_exists(folder+"/mainland.scn") or not FileAccess.file_exists(folder+"/groves.bin"): return
+		var scene: PackedScene = load(folder+"/mainland.scn")
+		if not scene: return
+		var field := scene.instantiate()
+		if not field.has_node("Valley"):
+			field.free()
+			return
+		mainland = load("res://game/mainland/terrain.gd").new()
+		shared_world.add_child(mainland)
+		mainland.install(self,folder,field)
+		player.trail_boundary = mainland.dry_step
+		crossing._make_room()
+		return
 
 
 func cedar_enabled() -> bool:
@@ -707,7 +729,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# Pilots can clear the waterfront rail and descend beyond the ground mesh.
 	# Keep the ferry and glider in charge while they own the player's motion.
-	if player.is_physics_processing() and player.global_position.y < -0.5 and not changing:
+	if player.is_physics_processing() and player.global_position.y < (-2. if mainland else -.5) and not changing:
 		_reset_input_context()
 		player.global_position = TOWN_ROUTES.BEACH_RETURN
 		player.velocity = Vector3.ZERO

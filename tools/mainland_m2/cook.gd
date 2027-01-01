@@ -12,7 +12,9 @@ func _initialize() -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.
 	build(field, mat, faces, "Relief", 0, int(info.pool_start))
-	build(field, mat, faces, "PoolInfill", int(info.pool_start), int(info.triangles))
+	build(field, mat, faces, "PoolInfill", int(info.pool_start), int(info.pool_end))
+	if info.districts:
+		build(field,mat,faces,"Valley",int(info.pool_end),int(info.triangles))
 	var packed := PackedScene.new()
 	var err := packed.pack(field)
 	if err == OK: err = ResourceSaver.save(packed,dir+"/mainland.scn")

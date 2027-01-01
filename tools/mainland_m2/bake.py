@@ -13,7 +13,14 @@ OUT.mkdir(parents=True, exist_ok=True)
 g = json.loads(subprocess.check_output(['node', ROOT/'tools/mainland_m1/survey.mjs', '--geometry']))
 park = g['source']['park']
 coast = s.Polygon(g['rim'])
-town = s.box(-150, -130, 150, 59.8)
+districts = '--districts' in sys.argv
+town = s.box(-150, -130, 81.7 if districts else 150, 59.8)
+# Local X runs south and local Z west. Keep the original ford below the bridge.
+valley = s.box(110.7,-84,230.7,60)
+if districts:
+    stripes = np.array(json.loads((OUT/'valley.json').read_text())).reshape(5,25,145)
+    assert np.array_equal(stripes[1:,0],stripes[:-1,-1])
+    basin = np.vstack([*(row[:-1] for row in stripes),stripes[-1,-1]])
 reserve = s.box(*park['reserve'])
 housing = s.box(-1840, -112, -80, 88)
 runway = s.box(-72, -340, 18, -90)
@@ -82,6 +89,15 @@ def field(points):
     y = np.where(s.covers(dry,p), y*smooth(edge/56)+bank, -.16-np.minimum(3,edge*.18))
     y = np.maximum(y, -.055-.16*s.distance(p,fords))
     y = np.where((s.distance(p,town)<.01) & (z<=59.801), 0., y)
+    if districts:
+        # Continue each authored edge sample out onto a sloping apron.
+        u = np.clip(230.7-x,0,120)
+        v = np.clip(z+84,0,144)
+        a,b = np.minimum(u.astype(int),119),np.minimum(v.astype(int),143)
+        bank = (basin[a,b]*(1-v+b)+basin[a,b+1]*(v-b))*(1-u+a)
+        bank += (basin[a+1,b]*(1-v+b)+basin[a+1,b+1]*(v-b))*(u-a)
+        blend = (1-smooth(s.distance(p,valley)/16))*smooth(s.distance(p,coast.boundary)/5)
+        y += (bank-.035-y)*blend
     return y, edge, walk, road, rock
 
 
@@ -97,6 +113,13 @@ def triangles(area, step):
     pieces = s.constrained_delaunay_triangles(parts[s.area(parts)>1e-6])
     v = s.get_coordinates(s.get_parts(pieces)).reshape(-1,4,2)[:,:3].copy()
     v = np.round(v,4)
+    if districts:
+        # The north river bank meets a one-metre edge within 2 mm of a
+        # sample. Weld that sliver before constructing the adjoining floor.
+        x,z = v[:,:,0],v[:,:,1]
+        snap = np.round(x-.7)+.7
+        mask = ((z==-84)|(z==60)) & (abs(x-snap)<.002) & (x>110) & (x<231)
+        x[mask] = np.round(snap[mask],4)
     # Godot uses clockwise front faces in world space.
     a,b,c = v.transpose(1,0,2)
     area2 = (b[:,0]-a[:,0])*(c[:,1]-a[:,1])-(b[:,1]-a[:,1])*(c[:,0]-a[:,0])
@@ -111,7 +134,20 @@ def bake():
     land = dry.difference(town)
     regions = [land.difference(trail).difference(pool), land.intersection(trail),
                outside.difference(town),pool]
+    if districts:
+        # Run the 1 m Woods grid into the 12 m mainland at matching vertices.
+        hole = s.segmentize(valley,1)
+        regions = [r.difference(hole) for r in regions]
+        regions.append(valley)
     v = [triangles(r,12) for r in regions]
+    if districts:
+        # Include the extra bank and lattice vertices from the adjoining cells.
+        points = np.concatenate(v[:-1]).reshape(-1,2)
+        rim = points[s.distance(s.points(points),valley.boundary)<.00001]
+        inner = np.stack(np.meshgrid(110.7+np.arange(1,120),np.arange(-83,60)),axis=-1)
+        seeds = s.multipoints(np.vstack((inner.reshape(-1,2),rim)))
+        faces = s.get_coordinates(s.delaunay_triangles(seeds)).reshape(-1,4,2)
+        v[-1] = faces[:,:3]
     kinds = np.repeat(np.arange(len(v)),[len(a) for a in v])
     v = np.concatenate(v)
     points,ix = np.unique(v.reshape(-1,2),axis=0,return_inverse=True)
@@ -133,6 +169,7 @@ def bake():
     shade[kinds==1] = [220,181,119]
     shade[kinds==2] = [100,162,153]
     shade[kinds==3] = [148,186,119]
+    shade[kinds==4] = [61,122,93]
     # Vertex colour follows the bank, avoiding saw teeth along the contour.
     colors = np.repeat(shade[:,None,:],3,axis=1)
     beach = smooth(1-edge[ix]/10)
@@ -149,7 +186,8 @@ def bake():
     assert counts.max()==2
     mid = vertices[edges[counts==1]].mean(axis=1)
     outer = coast.buffer(12,quad_segs=2).difference(town).boundary
-    assert s.distance(s.points(mid[:,[0,2]]),outer).max()<.005, 'Interior crack'
+    cracks = mid[s.distance(s.points(mid[:,[0,2]]),outer)>.005]
+    assert not len(cracks), ('Interior crack',len(cracks),cracks[:6])
     data.tofile(OUT/'ground.bin')
     # Cluster trees outside protected districts. Sample inside faces so there
     # is no second height approximation when a tree streams in.
@@ -170,7 +208,7 @@ def bake():
     assert abs(areas-sum(r.area for r in regions))<1
     info = dict(triangles=len(x), paired_edges=int(sum(counts==2)), area_m2=round(areas,2), peak_m=round(float(y.max()),2),
                 trees=int(sum(props[:,3]!=2)), boulders=int(sum(props[:,3]==2)), fords_m2=round(fords.area,2),
-                pool_start=int((kinds!=3).sum()), grid_m=12, water_y=-.16)
+                districts=districts, pool_start=int((kinds<3).sum()), pool_end=int((kinds<=3).sum()), grid_m=12, water_y=-.16)
     (OUT/'index.json').write_text(json.dumps(dict(**info,paths=paths,rim=g['rim'],lots=g['lots'])))
     print(json.dumps(info))
 

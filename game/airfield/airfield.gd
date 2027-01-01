@@ -108,6 +108,11 @@ func _build_town(env: Environment, sun: DirectionalLight3D) -> void:
 	_install_plane()
 
 
+func show_flight_backdrop(active: bool) -> void:
+	for part in [$Islands,$Ferry,$FlightBackdrop]:
+		part.visible = active
+
+
 func install_scenery() -> void:
 	var scenery = load(SCENERY_PATH).new()
 	add_child(scenery)
@@ -316,6 +321,7 @@ func _launch() -> void:
 		# Free flight can circle 210 m, across Town and the ferry. Isolate
 		# the flight volume while keeping every waypoint field-local.
 		position.y = 1200.
+		if host_town.mainland: show_flight_backdrop(true)
 		camera.far = 580.
 	flight.begin(display.selected,_spots,display.passed)
 	if flight.trip==Flight.RALLY: TRAVEL.prepare("snowbell")
@@ -357,7 +363,8 @@ func _park() -> void:
 	_gates.clear()
 	if host_town:
 		position = _apron
-		camera.far = host_town.air_link.WALK_FAR
+		camera.far = host_town.air_link._previous_far if host_town.mainland else host_town.air_link.WALK_FAR
+		if host_town.mainland: show_flight_backdrop(false)
 	player.global_position = $Field/Plane.global_position + Vector3(-.5,.08,4)
 	player.rotation.y = 0
 	player.set_physics_process(true)
