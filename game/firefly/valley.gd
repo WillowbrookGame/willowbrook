@@ -40,7 +40,24 @@ func prepare(env: Environment, sun: DirectionalLight3D) -> void:
 	glow.set_shader_parameter("across",global_basis.x)
 	water.shader = RIBBON
 
+var open_banks := false
 var installed := 0
+
+# The perimeter used to face an inaccessible backdrop. Keep the spring
+# cliffs and real trees. Drop the large decorative wall and its false trunks.
+func _open_edge(id: String, transforms: PackedFloat32Array) -> PackedFloat32Array:
+	if id!="Rock" and not id.begins_with("Fir"): return transforms
+	var visible := PackedFloat32Array()
+	for i in range(0,transforms.size(),12):
+		var x := transforms[i+3]
+		var z := transforms[i+11]
+		var rim := absf(x)>67. or z< -53. or (z>61. and absf(x)>11.)
+		var spring := x< -54. and absf(z+16.)<9.
+		if rim and not spring:
+			if id=="Rock" and transforms[i+5]>2.: continue
+			if id.begins_with("Fir") and (absf(x)>67. or z< -53.): continue
+		visible.append_array(transforms.slice(i,i+12))
+	return visible
 
 func install_floor() -> bool:
 	var body := StaticBody3D.new()
@@ -68,6 +85,8 @@ func _ground_tile(key: Vector2i) -> void:
 			continue
 		var transforms = data.get_meta(id)
 		if not transforms is PackedFloat32Array: continue
+		if open_banks: transforms = _open_edge(id,transforms)
+		if transforms.is_empty(): continue
 		var source := MultiMesh.new()
 		source.transform_format=MultiMesh.TRANSFORM_3D
 		source.use_custom_data=id=="fly"

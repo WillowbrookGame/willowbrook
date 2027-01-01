@@ -64,7 +64,18 @@ func _make_room() -> void:
 
 func _process(_delta: float) -> void:
 	var p := to_local(_town.player.global_position)
-	if not inside:
+	var open_land: bool = _town.mainland != null
+	if open_land:
+		# Local X follows the river, -Z points away from the Town arch.
+		var point := Vector2(p.x,-p.z)
+		var area := Rect2(-72,LENGTH,144,120)
+		var approach := Rect2(-6,0,12,LENGTH+.1)
+		var distance := minf(point.distance_to(point.clamp(area.position,area.end)),
+			point.distance_to(point.clamp(approach.position,approach.end)))
+		if not inside and distance>(78. if stage!=Step.EMPTY else 56.):
+			if stage!=Step.EMPTY: _release()
+			return
+	elif not inside:
 		if stage == Step.EMPTY and p.length() > START: return
 		if p.length() > RELEASE:
 			_release()
@@ -78,11 +89,19 @@ func _process(_delta: float) -> void:
 		_timings[label] = maxi(cost,_timings.get(label,0))
 		return
 	var depth := -p.z
+	if open_land:
+		var over_valley := absf(p.x)<72 and depth>=LENGTH and depth<=LENGTH+120
+		var connector := depth>=0 and depth<LENGTH and absf(p.x-_bend(depth))<4.
+		var walking: bool = _walking() and not _town.indoor and not _town._at_field() and not _town._at_island_pier()
+		var next: bool = (over_valley or connector) and (walking or inside) and p.y<15.
+		if next!=inside:
+			if next and not world.forest._tasks.has("hunt"): world.forest.prime(world.local_walker())
+			_cross(next)
 	_reveal(depth)
 	world.forest.stream(world.local_walker(),depth)
 	var amount := smoothstep(0.,LENGTH,depth) if inside else 0.
 	# Keep a long sightline near the gate. Fog covers distant Town detail.
-	_town.camera.far = lerpf(_town_far,minf(46.,_town_far),amount)
+	if not open_land: _town.camera.far = lerpf(_town_far,minf(46.,_town_far),amount)
 	var weather = _town.get("outdoor_weather")
 	var shared: bool = weather != null and weather.shared_sky()
 	if not shared: _blend(amount)
@@ -123,6 +142,7 @@ func _advance() -> void:
 		world.hide()
 		add_child(world)
 		world.forest.connected = true
+		world.forest.open_banks = _town.mainland!=null
 		world.forest.get_node("TownGate").hide()
 		_light = DirectionalLight3D.new()
 		_light.hide()
@@ -161,7 +181,7 @@ func _advance() -> void:
 	_brook = world.sound.brook
 	# Remove the part of Town's oversized floor under the ford. Keep the
 	# original west edge and a small overlap at the entrance.
-	_make_room()
+	if not _town.mainland: _make_room()
 	_backdrop.hide()
 	_camp_backdrop.hide()
 	_energy = _sun.light_energy
@@ -169,7 +189,7 @@ func _advance() -> void:
 	_town_far = _town.camera.far
 	_path.show()
 	world.show()
-	_town.player.trail_boundary = constrain
+	if not _town.mainland: _town.player.trail_boundary = constrain
 	_job = "ready"
 	stage = Step.READY
 	_builds += 1
@@ -260,15 +280,16 @@ func _release() -> void:
 			_blend(0.)
 			_sun.light_energy = _energy
 			_env.ambient_light_energy = _ambient_energy
-		_town.camera.far = _town_far
-		_town.player.trail_boundary = Callable()
-		_backdrop.show()
-		_camp_backdrop.show()
-		_town_floor.mesh = _old_mesh
-		for part in _floor_parts:
+		if not _town.mainland:
+			_town.camera.far = _town_far
+			_town.player.trail_boundary = Callable()
+			_backdrop.show()
+			_camp_backdrop.show()
+			_town_floor.mesh = _old_mesh
+		for part in ([] if _town.mainland else _floor_parts):
 			part.shape = _floor_parts[part][0]
 			part.position = _floor_parts[part][1]
-		_floor_parts.clear()
+		if not _town.mainland: _floor_parts.clear()
 		_drops += 1
 	_bands.clear()
 	_next_band = 0

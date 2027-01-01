@@ -46,6 +46,7 @@ var _flight_queued := false
 
 var interiors
 var cedar
+var mainland
 var library_link
 var air_link
 var ferry_link
@@ -148,6 +149,7 @@ func _ready() -> void:
 			cedar.setup(self,interiors.home)
 	var stream_air := "--airfield-stream" in OS.get_cmdline_user_args()
 	if stream_air:
+		if shared_world and _full_trail: _mount_mainland()
 		air_link = load("res://game/airfield/link.gd").new()
 		add_child(air_link)
 		air_link.setup(self)
@@ -316,6 +318,27 @@ func _detail_range(prop: Node, distance: float) -> void:
 		mesh.visibility_range_end_margin = 2.0
 
 
+# Only opt into district traversal with a matching local field.
+func _mount_mainland() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--mainland-dir="): continue
+		var folder := arg.trim_prefix("--mainland-dir=")
+		if not FileAccess.file_exists(folder+"/mainland.scn") or not FileAccess.file_exists(folder+"/groves.bin"): return
+		var scene: PackedScene = load(folder+"/mainland.scn")
+		if not scene: return
+		var field := scene.instantiate()
+		if not field.has_node("Valley"):
+			field.free()
+			return
+		mainland = load("res://game/mainland/terrain.gd").new()
+		shared_world.add_child(mainland)
+		mainland.install(self,folder,field)
+		if mainland.park: town_skating.link_park(mainland.park)
+		player.trail_boundary = mainland.coast.step if mainland.coast else mainland.dry_step
+		crossing._make_room()
+		return
+
+
 func cedar_enabled() -> bool:
 	return cedar!=null and cedar.account.neighborhood_available() and cedar.account.home_visits_available()
 
@@ -443,6 +466,8 @@ func _town_extra_prompt() -> String:
 	if _near_neighborhood_gate(): return "Visit the neighborhood"
 	if town_skating != null and town_skating.can_recover_board():
 		return "Pick up your skateboard"
+	if mainland and mainland.park and mainland.park.at_counter():
+		return mainland.park.visit.prompt()
 	var skate_prompt := skate_town.prompt() if skate_town != null else ""
 	if not skate_prompt.is_empty():
 		return skate_prompt
@@ -517,6 +542,9 @@ func _town_extra_interact() -> bool:
 		_change_zone("res://game/airfield/airfield.tscn")
 		return true
 	if _near_neighborhood_gate() and _choose_neighborhood(false):
+		return true
+	if mainland and mainland.park and mainland.park.at_counter():
+		if not mainland.park.visit.interact(): town_skating.toggle()
 		return true
 	if skate_town != null and skate_town.interact():
 		return true
@@ -646,7 +674,9 @@ func _route_gamepad(event: InputEvent) -> void:
 		elif town_skating.riding:
 			if skate_action == "grind":
 				town_skating.request_grind()
-			elif skate_action != "invert": # No vert features are authored in Town.
+			elif skate_action == "invert":
+				town_skating.request_invert()
+			else:
 				town_skating.motion.skate_pad_action(skate_action)
 		return
 	var action := _gamepad.update(event, _gamepad_blurred, true)
@@ -707,7 +737,10 @@ func _physics_process(delta: float) -> void:
 		return
 	# Pilots can clear the waterfront rail and descend beyond the ground mesh.
 	# Keep the ferry and glider in charge while they own the player's motion.
-	if player.is_physics_processing() and player.global_position.y < -0.5 and not changing:
+	if (player.is_physics_processing() and not changing
+			and player.global_position.y < (-2. if mainland else -.5)
+			and not (mainland and mainland.coast and mainland.coast.active)
+			and not (mainland and mainland.park and mainland.park.in_pool(player.global_position))):
 		_reset_input_context()
 		player.global_position = TOWN_ROUTES.BEACH_RETURN
 		player.velocity = Vector3.ZERO
@@ -893,7 +926,7 @@ func _zone_jump_active() -> bool:
 func network_skate_pose() -> Dictionary:
 	if town_skating == null:
 		return {}
-	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
+	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board, mainland != null and mainland.park != null)
 
 func _setup_zone_player() -> void:
 	if get_tree().has_meta("airfield_dash") and get_tree().has_meta("dash_return"): return

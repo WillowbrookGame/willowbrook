@@ -4,6 +4,8 @@ import {constants, copyFileSync, readFileSync, realpathSync, writeFileSync} from
 import {basename, join, resolve, sep} from 'node:path';
 import {chartFiles, chartId} from '../tools/island_i1/release_chart.mjs';
 
+import {mainlandId, mainlandDir, clientFiles} from '../tools/mainland_m2/release.mjs';
+
 const root = resolve(import.meta.dirname, '..');
 const island = join(root, 'tools/island_i1');
 const scripts = [
@@ -36,7 +38,10 @@ if (mode === 'web') {
   const html = readFileSync(shell, 'utf8');
   if (!html.includes('<head>')) throw Error('Missing game shell head.');
   if (!html.includes('const classicBuild = true;')) {
-    writeFileSync(shell, html.replace('<head>', '<head>\n\t\t<meta name="willowbrook-chart" content="'+id+'">'));
+    const terrain = mainlandId({validateClient:true});
+    for (const file of clientFiles) copy(join(mainlandDir, file));
+    writeFileSync(shell, html.replace('<head>', '<head>\n\t\t<meta name="willowbrook-chart" content="'+id+'">'+
+      '\n\t\t<meta name="willowbrook-mainland" content="'+terrain+'">'));
   }
 }
 console.log('Staged shared world for '+mode+' with chart '+id);

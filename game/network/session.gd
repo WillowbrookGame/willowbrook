@@ -127,6 +127,10 @@ func cross_dive_shop(host: Node3D, space: Node3D, entering: bool) -> void:
 func _cross_outdoors(entrance: Node3D, destination: String) -> void:
 	_trail = entrance
 	zone = destination if entrance != null else "town"
+	# Mainland rows have already been transformed into the same world.
+	if destination in ["woods","airfield",SKYHILL.ZONE] and is_instance_valid(_bound) and _bound.get("mainland"):
+		_elapsed = PERIOD
+		return
 	rows.clear()
 	for peer: Dictionary in _ghosts.values():
 		peer.node.queue_free()
@@ -1017,7 +1021,8 @@ func _presence_motion() -> Vector2:
 
 
 func _presence_skate() -> Dictionary:
-	if zone in ["town","skatepark"] and is_instance_valid(_bound) and _bound.has_method("network_skate_pose"):
+	if zone in ["town","skatepark","neighborhood"] and is_instance_valid(_bound) and _bound.has_method("network_skate_pose"):
+		if zone=="neighborhood" and not (_bound.mainland and _bound.mainland.park): return {}
 		return _bound.network_skate_pose()
 	return {}
 
@@ -1064,7 +1069,10 @@ func _draw_ghosts(delta: float) -> void:
 		var character := AVATAR_CATALOG.sanitize(row.get("character"))
 		var style := str(row.get("style","-----"))
 		var water: String = row.get("waterMode","")
-		if _ghosts.has(id) and (_ghosts[id].get("waterMode","") != water or _ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("wornSuit","")!=row.get("wornSuit","") or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
+		# A mainland crossing keeps the peer list. Replace the presentation
+		# when changing between the ridge rig and ordinary outdoor avatars.
+		var ridge := zone == SKYHILL.ZONE
+		if _ghosts.has(id) and (_ghosts[id].has("skyhill") != ridge or _ghosts[id].get("waterMode","") != water or _ghosts[id].character != character or _ghosts[id].style != style or _ghosts[id].get("wornSuit","")!=row.get("wornSuit","") or _ghosts[id].get("diveLook","00000")!=row.get("diveLook","00000")):
 			_ghosts[id].node.hide()
 			_ghosts[id].node.queue_free()
 			_ghosts.erase(id)
@@ -1081,7 +1089,7 @@ func _draw_ghosts(delta: float) -> void:
 			root.rotation.y = row.yaw
 			if zone == SKYHILL.ZONE:
 				var sky_label := _make_visitor_label(root, row.alias)
-				_ghosts[id] = {"node":root,"character":character,"style":style,"skyhill":SKYHILL.make_view(root, character, sky_label, style)}
+				_ghosts[id] = {"node":root,"character":character,"style":style,"wornSuit":row.get("wornSuit",""),"skyhill":SKYHILL.make_view(root, character, sky_label, style)}
 			else:
 				_make_land_or_reef_visitor(root, row, id, character, style)
 		var ghost: Node3D = _ghosts[id].node
@@ -1117,7 +1125,7 @@ func _draw_ghosts(delta: float) -> void:
 		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("pose_camper") and _bound.pose_camper(id,remote):
 			continue
 		var riding := false
-		if zone in ["town","skatepark"]:
+		if zone in ["town","skatepark","neighborhood"]:
 			var skin_state: Dictionary = row.get("skate",{}) if not town_gliding and not row.get("vehicleSeat",false) else {}
 			riding = SKATE_PRESENCE.draw(remote, skin_state, row.position, delta)
 			remote.model.visible = not riding

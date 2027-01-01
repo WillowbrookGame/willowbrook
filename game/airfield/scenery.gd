@@ -70,8 +70,20 @@ func build(world: Node3D) -> void:
 		for j in 9:
 			var garden := island.transform * Vector3(8+j%3*2,.03,floorf(j/3.0)*2)
 			_scatter(FLOWERS,garden,2.0)
+	# Airborne activities keep their own islands. Ground walkers only see
+	# the apron and the mainland around it.
+	var linked: bool = field.get("host_town")!=null and field.host_town.get("mainland")!=null
+	if linked:
+		var backdrop := Node3D.new()
+		backdrop.name = "FlightBackdrop"
+		field.add_child(backdrop)
+		ocean.reparent(backdrop,false)
+		_waves.reparent(backdrop,false)
+		_flush(backdrop)
+		field.show_flight_backdrop(false)
 	for side in [-1,1]:
 		for j in 24:
+			if linked and j in [11,12]: continue
 			var z := (j-11.5)*3.4
 			_scatter(FENCE,Vector3(side*30.7,0,z),1,PI*.5)
 			_scatter(FIR,Vector3(side*_rng.randf_range(33,37),0,z),_rng.randf_range(.93,1.76))
@@ -81,6 +93,7 @@ func build(world: Node3D) -> void:
 				_scatter(FLOWERS,Vector3(side*27.8,0,z),1.13)
 		for j in range(-8,9):
 			if field.get("host_town") and side==1 and j in [-4,-3]: continue
+			if linked and abs(j)<=1: continue
 			_scatter(FENCE,Vector3(j*3.42,0,side*44.5),1)
 			if abs(j)>2 and not (field.get("host_town") and side==1 and j==-2):
 				_scatter(FIR,Vector3(j*3.8,0,side*48),_rng.randf_range(.93,1.5))
@@ -90,6 +103,8 @@ func build(world: Node3D) -> void:
 		_scatter(FLOWERS,point,1.14)
 	for point: Vector3 in [Vector3(-24,0,26),Vector3(-21,0,-2),Vector3(20,0,26),Vector3(22,0,6),Vector3(15,0,-18)]:
 		if field.get("host_town") and point.x==-24: point.x = -27
+		# Leave a clear camera arm through the mainland's west opening.
+		if linked and point.x==-21: point.z = -10
 		_scatter(CHERRY,point,1.45)
 		var trunk := StaticBody3D.new()
 		add_child(trunk)
@@ -99,6 +114,12 @@ func build(world: Node3D) -> void:
 		shape.shape.radius = .34
 		shape.shape.height = 2.44
 		trunk.add_child(shape)
+	_flush(self)
+	if linked:
+		_install_fences()
+
+
+func _flush(parent: Node3D) -> void:
 	for scene: PackedScene in _placements:
 		var source := scene.instantiate()
 		var mesh: MeshInstance3D = source.find_children("*","MeshInstance3D",true,false)[0]
@@ -112,10 +133,22 @@ func build(world: Node3D) -> void:
 		for i in mm.instance_count:
 			mm.set_instance_transform(i,_placements[scene][i])
 		batch.multimesh = mm
-		add_child(batch)
+		parent.add_child(batch)
 		source.free()
 	_placements.clear()
 
+
+func _install_fences() -> void:
+	var rails := StaticBody3D.new()
+	add_child(rails)
+	for pose in _fence_posts:
+		var fence := CollisionShape3D.new()
+		fence.shape = BoxShape3D.new()
+		fence.shape.size = Vector3(3.39,1.12,.16)
+		fence.transform = pose.translated(Vector3.UP*.56)
+		rails.add_child(fence)
+
+var _fence_posts: Array[Transform3D] = []
 
 # Airfield is now north of Town. The old ocean rings overlap the Green
 # while the field is resident, leaving sails above the ground at y = 0.
@@ -130,7 +163,9 @@ func _boat(point: Vector3, size: float, yaw: float) -> void:
 func _scatter(scene: PackedScene, point: Vector3, size: float, yaw := 0.0, stretch := Vector3.ONE) -> void:
 	if not _placements.has(scene):
 		_placements[scene] = []
-	_placements[scene].append(Transform3D(Basis(Vector3.UP,yaw).scaled(stretch*size),point))
+	var pose := Transform3D(Basis(Vector3.UP,yaw).scaled(stretch*size),point)
+	_placements[scene].append(pose)
+	if scene==FENCE: _fence_posts.append(pose)
 
 
 func _grove(center: Vector3, kind: int, count: int, island: Node3D = null) -> void:

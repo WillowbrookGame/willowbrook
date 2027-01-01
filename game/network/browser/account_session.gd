@@ -139,12 +139,17 @@ func complete_mail_course(route: int) -> void:
 	_send_pose()
 	_send_packet({"type":"progress","action":"airMail","route":route})
 
+func resuming_ride() -> bool:
+	return _reconnect_attempt>=0 or (admitted and _html_gate_open)
+
 func skate_account_progress() -> Dictionary:
-	if not admitted: return {}
+	# A short resume attempt keeps the same rider and queued checklist.
+	# A different account, explicit sign-out or epoch reset still clears it.
+	if not admitted and _reconnect_attempt<0: return {}
 	return _skate_account_progress if _pending_skate.is_empty() else _pending_skate
 
 func queue_skate_progress(next: Dictionary) -> bool:
-	if not admitted or _skate_account_progress.is_empty() or next.is_empty(): return false
+	if (not admitted and _reconnect_attempt<0) or _skate_account_progress.is_empty() or next.is_empty(): return false
 	var merged := SKATE_QUEST.merge_progress(skate_account_progress().progress,next)
 	if merged==SKATE_QUEST._clean(_skate_account_progress.progress): return true
 	_pending_skate = {"epoch":_skate_account_progress.epoch,"progress":merged}

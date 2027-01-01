@@ -68,22 +68,27 @@ func _arena_positions(group: Node3D) -> Array[Vector3]:
 			positions.append(_arena_position(child))
 	return positions
 
-# The imported model batches both doorway stacks with the yard pallets.
-# Move only the indoor stacks back from the walking lane. Use the same mesh
-# for display and collision and leave the glTF resource untouched.
-func _clear_loading_bays() -> void:
-	var pallets := get_node_or_null("WarehouseModel/Yard_Crane_Props/Props/Pallet_Stacks") as MeshInstance3D
-	if pallets == null or pallets.mesh == null:
+# Each imported mesh batches several props. Adjust them once before the
+# client and worker bake their collision from the same visible geometry.
+func _fit_cover(prop: MeshInstance3D, racks: bool) -> void:
+	if prop == null or prop.mesh == null:
 		return
-	var original := pallets.mesh
+	var original := prop.mesh
 	var adjusted := ArrayMesh.new()
-	var local := global_transform.affine_inverse() * pallets.global_transform
+	var local := global_transform.affine_inverse() * prop.global_transform
 	var inverse := local.affine_inverse()
 	for surface in original.get_surface_count():
 		var data := original.surface_get_arrays(surface)
 		var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 		for i in vertices.size():
 			var p := local * vertices[i]
+			if racks:
+				# Both shoulders need a clear line down the center aisle.
+				# Fit each shelf between 2.22 m and the stair edge at 2.65 m.
+				p.z = signf(p.z) * remap(absf(p.z), 1.698, 2.586, 2.22, 2.65)
+				vertices[i] = inverse * p
+				continue
+			# Move only the indoor pallet stacks back from the loading bays.
 			if absf(p.x) > 7.0 or absf(p.z) > 2.5: continue
 			var side := signf(p.x)
 			var center := Vector3(5.8 * side, 0, -0.75 * side)
@@ -92,10 +97,11 @@ func _clear_loading_bays() -> void:
 		data[Mesh.ARRAY_VERTEX] = vertices
 		adjusted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
 		adjusted.surface_set_material(surface, original.surface_get_material(surface))
-	pallets.mesh = adjusted
+	prop.mesh = adjusted
 
 func _ready() -> void:
-	_clear_loading_bays()
+	_fit_cover(get_node_or_null("WarehouseModel/Yard_Crane_Props/Props/Pallet_Stacks"), false)
+	_fit_cover(get_node_or_null("WarehouseModel/Yard_Warehouse/Warehouse/Warehouse_Racks"), true)
 	if warehouse_roof is GeometryInstance3D:
 		roof_meshes.append(warehouse_roof)
 	if warehouse_roof != null:

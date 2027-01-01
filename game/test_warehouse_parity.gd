@@ -2,6 +2,7 @@ extends SceneTree
 
 const AUTHORITY = preload("res://game/network/paintball/match_authority.gd")
 const YARD = preload("res://game/warehouse_yard.gd")
+const SIGHT = preload("res://game/paintball_sight.gd")
 const POCKETS := [Vector2(-10.8,6.35), Vector2(10.8,-6.35), Vector2(-6.3,19.3)]
 # Shared starting gates and patrol lanes. Update deliberately if the map changes.
 const ORIGINAL_SPAWNS := [
@@ -31,7 +32,32 @@ func _ray(world: Node3D, start: Vector3, end: Vector3, mask: int) -> Dictionary:
 	return world.get_world_3d().direct_space_state.intersect_ray(
 		PhysicsRayQueryParameters3D.create(start, end, mask))
 
+func _check_rack_lanes(yard: YARD, label: String) -> bool:
+	# W8 stationary firefight. Reverse the shot and mirror across the forklift
+	# so both racks are tested with the right shoulder closest to the posts.
+	for side in [-1.0, 1.0]:
+		var west := Vector3(-3.59, -0.014, 1.43 * side)
+		var east := Vector3(3.76, -0.014, 1.28 * side)
+		for shooter: Vector3 in [west, east]:
+			var opponent := east if shooter == west else west
+			var delta := opponent - shooter
+			var yaw := atan2(-delta.x, -delta.z) + asin(SIGHT.SHOULDER / delta.length())
+			var shoulder := shooter + Vector3.UP * SIGHT.HEIGHT + Basis(Vector3.UP, yaw).x * SIGHT.SHOULDER
+			var target := opponent + Vector3.UP * 1.04
+			if not _require(_ray(yard, shoulder, target, 1).is_empty()
+					and _ray(yard, shooter + Vector3.UP, target, 1).is_empty(),
+					"%s rack obstructs the center lane from %s" % [label, shooter]):
+				return false
+		# The upright immediately outside the lane still stops paint.
+		var post := Vector3(1.495, 1.35, 2.0 * side)
+		if not _require(_ray(yard, post, post + Vector3.BACK * side * 0.5, 1).get("collider") == yard.get_node("YardCollision"),
+				label + ": missing solid rack post"):
+			return false
+	return true
+
 func _check_yard(yard: YARD, label: String) -> bool:
+	if not _check_rack_lanes(yard, label):
+		return false
 	if not _require(yard.match_spawns.size() == ORIGINAL_SPAWNS.size()
 			and yard.bot_waypoints.size() == ORIGINAL_PATROL.size()
 			and yard.south_lobby.is_equal_approx(Vector3(-1.65,0.04,7.05))

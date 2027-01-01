@@ -255,6 +255,11 @@ function willowbrookLaunchArgs(search) {
 	if (enabled('island-travel') && args.includes('--airfield-stream') && args.includes('--ferry-stream')) args.push('--island-travel');
 	if (shared) args.push('--shared-world');
 	if (shared && enabled('shared-reef') && args.includes('--island-travel')) args.push('--shared-reef');
+	// Keep the old entrance when an approach district is disabled.
+	if (shared && enabled('mainland') && args.includes('--woods-full') &&
+			args.includes('--airfield-stream') && args.includes('--maple-hollow') && args.includes('--ferry-stream')) {
+		args.push('--mainland-dir=res:/', '--mainland-park');
+	}
 	return args;
 }
 const worldArgs = willowbrookLaunchArgs(location.search);

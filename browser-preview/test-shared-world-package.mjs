@@ -6,12 +6,14 @@ import {join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {startLocalServer} from '../game/network/browser/server.mjs';
 import {selectRuntime} from '../game/network/browser/runtime_source.mjs';
+import {mainlandId} from '../tools/mainland_m2/release.mjs';
 import {chartId} from '../tools/island_i1/release_chart.mjs';
 
 if(process.argv.length!==3)throw Error('Pass the Web export directory.');
 const webRoot=resolve(process.argv[2]);
 const html=await readFile(join(webRoot,'index.html'),'utf8');
 assert(html.includes('<meta name="willowbrook-chart" content="'+chartId()+'">'));
+assert(html.includes('<meta name="willowbrook-mainland" content="'+mainlandId()+'">'));
 const {WebSocket}=(await selectRuntime()).webSockets();
 const root=await mkdtemp(join(tmpdir(),'willowbrook-package-'));
 const accountsDir=join(root,'profiles'),alternate=join(root,'other-web');
@@ -45,7 +47,9 @@ async function login(index) {
     m=>m.type==='islandTravel' && ok(m.state,m.status));
   const pier=()=>request({type:'move',zone:'beach',x:37.5,y:.6,z:-8.5,yaw:0,moving:false,grounded:true},
     m=>m.type==='world'&&m.zone==='beach');
-  return {welcome,travel,pier};
+  const park=(x,other)=>request({type:'move',zone:'town',mainland:true,x,y:0,z:-195,yaw:0,moving:false,grounded:true},
+    m=>m.type==='world'&&m.zone==='town'&&m.players.some(p=>p.mainland&&p.x===other&&p.z===-195));
+  return {welcome,travel,pier,park};
 }
 async function stop(){
   for(const p of peers)p.terminate();
@@ -58,6 +62,8 @@ try{
   const other=join(alternate,'index.html');
   await writeFile(other,html.replace(chartId(),'0'.repeat(64)));
   await assert.rejects(startLocalServer({...opts,webRoot:alternate}),/chart mismatch/);
+  await writeFile(other,html.replace(mainlandId(),'0'.repeat(64)));
+  await assert.rejects(startLocalServer({...opts,webRoot:alternate}),/Mainland map mismatch/);
   await writeFile(other,'<html>previous export</html>');
   server=await startLocalServer({...opts,webRoot:alternate});
   const old=(await login(0)).welcome;
@@ -74,6 +80,8 @@ try{
     assert(Number.isFinite(welcome.worldClock.serverMs));
   }
   assert(Math.abs(a.welcome.worldClock.serverMs-b.welcome.worldClock.serverMs)<10000);
+  await Promise.all([a.park(-554,-553), b.park(-553,-554)]);
+  console.log('PASS both players see each other at the connected Skate Park');
   assert.equal((await a.travel('open')).status,'denied');
   for(const peer of [a,b]){await peer.pier();await peer.travel('open');}
   const boat=(await a.travel('board',{},state=>state.helm)).state.craft;

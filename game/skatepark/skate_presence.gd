@@ -18,11 +18,14 @@ static func _range(value: Variant, low: float, high: float) -> bool:
 static func _vec(value: Variant, limit: float) -> bool:
 	return value is Array and value.size() == 3 and _range(value[0], -limit, limit) and _range(value[1], -limit, limit) and _range(value[2], -limit, limit)
 
-static func valid(value: Variant) -> bool:
+static func valid(value: Variant, mainland := false) -> bool:
 	if not value is Dictionary or value.size() > 14 or not _vec(value.get("rot"), PI + 0.000001):
 		return false
 	if value.get("mode") == "dropped":
-		return value.size() == 3 and _vec(value.get("at"), 240.0) and _range(value.at[1], -10.0, 25.0)
+		if value.size()!=3 or not _vec(value.get("at"), 2080.0 if mainland else 240.0): return false
+		if mainland:
+			return _range(value.at[0],-2080,720) and _range(value.at[1],-10,80) and _range(value.at[2],-1312,410)
+		return _range(value.at[1], -10.0, 25.0)
 	if value.get("mode") != "riding" or value.size() != 14 or not _vec(value.get("at"), 3.0) or not _vec(value.get("deck"), PI + 0.000001):
 		return false
 	for key in ["push","air","switched","grind"]:
@@ -33,11 +36,11 @@ static func valid(value: Variant) -> bool:
 		and _range(value.get("weight"),0,1) and _range(value.get("invert"),0,1) \
 		and _range(value.get("speed"),0,40) and _range(value.get("steer"),-1,1) and _range(value.get("balance"),-1,1)
 
-static func capture(player: CharacterBody3D, rider: RIDER, motion: MOTION, riding: bool, dropped: RigidBody3D) -> Dictionary:
+static func capture(player: CharacterBody3D, rider: RIDER, motion: MOTION, riding: bool, dropped: RigidBody3D, mainland := false) -> Dictionary:
 	if is_instance_valid(dropped) and not dropped.is_queued_for_deletion():
 		var data := {"mode":"dropped", "at":_pack(dropped.global_position),
 			"rot":_pack(dropped.global_basis.orthonormalized().get_euler())}
-		return data if valid(data) else {}
+		return data if valid(data, mainland) else {}
 	if not riding or not is_instance_valid(rider):
 		return {}
 	var grind := is_instance_valid(motion.grind.rail)

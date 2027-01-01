@@ -50,7 +50,8 @@ For activities that award Stars, explore host-verified daily challenges and one-
 
 ## Browser performance
 
-- [ ] Follow up on the [W9 shared world checks](tools/island_i1/W9-integration.md) before enabling the connected routes in the standard package. Verify longer sessions, recovery and rollback, then prioritize movement, camera and loading issues using playtest feedback.
+- [ ] Profile first approach and retirement, long sessions, ferry and ridge hitches, controls and Paintball loads using the [M6.1 results and follow-ups](tools/mainland_m5/M6-integration.md).
+- [ ] Follow up on the [W9 shared world checks](tools/island_i1/W9-integration.md). Verify longer sessions, recovery and rollback, then prioritize movement, camera and loading issues using playtest feedback.
 - [ ] Follow up on the remaining Scuba turn pauses, intermittent first-swim stall and crowded dive cues. Recheck Town startup, Woods and Island turns, the cargo route and Balloon Climb saves using the [updated Lenovo results and checklist](browser-preview/LENOVO_PLAYTEST.md).
 - [ ] Add cache revalidation for public game assets. Keep account and Parent Desk responses uncached. Test repeat loads and confirm an upgrade fetches the new bundle.
 - [ ] Convert the beach wave loop to Ogg, preserve asset credits, check the loop in-browser, and measure the difference in the exported pack and browser download. [Issue #13](https://github.com/WillowbrookGame/willowbrook/issues/13)

@@ -62,6 +62,21 @@ func setup(host: Node3D) -> void:
 func _process(_delta: float) -> void:
 	if failed: return
 	var p := to_local(town.player.global_position)
+	if town.mainland:
+		var local := p-ORIGIN
+		var outside := Vector2(maxf(0.,absf(local.x)-32.5),maxf(0.,absf(local.z)-45.5))
+		if not inside and outside.length()>(78. if _step else 56.):
+			if _step: _release()
+			return
+		if not _ready_to_walk:
+			_advance()
+			return
+		if field.airborne(): return
+		var apron := absf(local.x)<31. and absf(local.z)<44.
+		var on_lane := p.z<=0. and p.z>=-LANE.LENGTH and absf(p.x-LANE.centre(-p.z))<2.3
+		var enter: bool = (apron or on_lane) and p.y<5. and (inside or _walking()) and not town.indoor
+		if inside!=enter: _cross(enter)
+		return
 	if not inside:
 		if p.length()>42.:
 			if _step>0: _release()
@@ -101,6 +116,7 @@ func _advance() -> void:
 		field = _cache.back().instantiate()
 		field.host_town = town
 		field.position = ORIGIN
+		if town.mainland: field.position.y = .008
 		add_child(field)
 		_depot.show()
 	else:
@@ -110,7 +126,7 @@ func _advance() -> void:
 
 
 func _enable_path() -> void:
-	if not town.player.trail_boundary.is_valid(): town.player.trail_boundary = constrain
+	if not town.mainland and not town.player.trail_boundary.is_valid(): town.player.trail_boundary = constrain
 
 
 func _walking() -> bool:
@@ -153,13 +169,13 @@ func _cross(entering: bool) -> void:
 		town.backpack.launcher.visible = not entering and town.backpack._available()
 	if entering:
 		_previous_far = town.camera.far
-		town.camera.far = WALK_FAR
+		if not town.mainland: town.camera.far = WALK_FAR
 		field._fit_zone_hud(0,town._touch_layout_scale)
 	else:
 		field._save_visit()
 		field.display.hide()
 		field.recall.hide()
-		town.camera.far = _previous_far
+		if not town.mainland: town.camera.far = _previous_far
 	var session = get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
 	if session: session.cross_airfield(town,field if entering else null)
 
