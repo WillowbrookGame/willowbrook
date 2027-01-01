@@ -10,6 +10,9 @@ Use an imported, isolated copy of the project with Godot 4.7.2, Node 24 and the 
     node tools/mainland_m3b/wire.mjs DATA
     GODOT --headless --fixed-fps 60 --path . --script res://tools/mainland_m3b/check.gd -- --town-stream --shared-world --airfield-stream --woods-full --ferry-stream --mainland-dir=DATA
     node tools/mainland_m3b/replay.mjs DATA
+    GODOT --headless --fixed-fps 60 --path . --script res://game/test_ferry_clearance.gd -- --town-stream --shared-world --airfield-stream --woods-full --ferry-stream --mainland-dir=DATA
+
+Rebake and cook the shelf after berth changes. Use the same data on both sides. The host survey samples the stern and the empty berth below the quay. The final command sweeps the actual ferry hull envelope against the cooked collision mesh. Running without --mainland-dir skips the shelf.
 
 Replace `--headless` on the final Godot command with `--rendering-method gl_compatibility --windowed --resolution 1152x648 --audio-driver Dummy --disable-vsync` to capture views. The native driver loads ordinary Town, starts separate walks on four sides and beside the jetty, changes to a temporary suit for the last four routes, and records physics poses. Replay covers every phase of a 10 Hz position stream. The ring survey checks clearance, the actual collision surface and host movement separately from the shorter in-game swims.
 

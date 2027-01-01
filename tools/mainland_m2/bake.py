@@ -183,6 +183,12 @@ def bake():
         # A single sand slope. Keep all shared vertices at the original bank.
         distance = s.distance(s.points(points), coast)
         y = np.where(distance>.0001, -.16-.21*distance, y)
+        # Town ferry berth. The hull reaches -0.463 m at the quay. Lower
+        # only the shelf vertices under the mooring, tapering back into
+        # the existing slope. Keep the dry bank, pier and swim limits.
+        x,z = points.T
+        berth = (abs(x) <= 2.5) & (z >= town.bounds[3]) & (z <= 63.)
+        y[berth] = np.minimum(y[berth], -1.0)
     xyz = np.column_stack((points[:,0],y,points[:,1]))[ix]
     normals = np.cross(xyz[:,2]-xyz[:,0],xyz[:,1]-xyz[:,0])
     normals /= np.linalg.norm(normals,axis=1)[:,None]

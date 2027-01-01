@@ -30,6 +30,26 @@ func setup(host: Node3D, origin: Vector2, patch: StaticBody3D, water: ShaderMate
 	layer = patch.collision_layer
 	mask = patch.collision_mask
 	water.set_shader_parameter("dry_pool",origin+Vector2(45,0))
+	if OS.has_feature("web") and not get_tree().has_meta("mainland_plaza_shader"):
+		_prepare_surface(town.camera)
+
+# Draw the exact court shader once during Town's covered first frame.
+# Only the program stays resident. The park, its textures and collision
+# still stream at the usual distance, including on a return from Town.
+func _prepare_surface(camera: Camera3D) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://game/skatepark/art/plaza.gdshader")
+	var sample_mesh := QuadMesh.new()
+	sample_mesh.size = Vector2(.012,.012)
+	var sample := MeshInstance3D.new()
+	sample.mesh = sample_mesh
+	sample.material_override = material
+	sample.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sample.position.z = -1.
+	camera.add_child(sample)
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(sample): sample.queue_free()
+	if is_inside_tree(): get_tree().set_meta("mainland_plaza_shader",material.shader)
 
 func _physics_process(_dt: float) -> void:
 	var local := to_local(town.player.global_position)
