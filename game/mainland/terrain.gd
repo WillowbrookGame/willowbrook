@@ -64,7 +64,7 @@ func install(town, dir: String, field: Node = null) -> void:
 	stone.albedo_color = Color("#858b81")
 	rock.material = stone
 	var rows := FileAccess.get_file_as_bytes(dir+"/groves.bin").to_float32_array()
-	var linked := coast != null and field.has_meta("park_origin") and "--mainland-park" in OS.get_cmdline_user_args()
+	var linked := coast != null and field.has_meta("park_origin") and field.has_meta("trails") and "--mainland-park" in OS.get_cmdline_user_args()
 	if linked:
 		# Reuse the streamed mainland trees along the flat approach. Leave
 		# both the lake fork and the road sightline open.

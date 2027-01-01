@@ -333,6 +333,7 @@ func _mount_mainland() -> void:
 		mainland = load("res://game/mainland/terrain.gd").new()
 		shared_world.add_child(mainland)
 		mainland.install(self,folder,field)
+		if mainland.park: town_skating.link_park(mainland.park)
 		player.trail_boundary = mainland.coast.step if mainland.coast else mainland.dry_step
 		crossing._make_room()
 		return
@@ -673,7 +674,9 @@ func _route_gamepad(event: InputEvent) -> void:
 		elif town_skating.riding:
 			if skate_action == "grind":
 				town_skating.request_grind()
-			elif skate_action != "invert": # No vert features are authored in Town.
+			elif skate_action == "invert":
+				town_skating.request_invert()
+			else:
 				town_skating.motion.skate_pad_action(skate_action)
 		return
 	var action := _gamepad.update(event, _gamepad_blurred, true)
@@ -923,7 +926,7 @@ func _zone_jump_active() -> bool:
 func network_skate_pose() -> Dictionary:
 	if town_skating == null:
 		return {}
-	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board)
+	return SKATE_PRESENCE.capture(player, town_skating.rider, town_skating.motion, town_skating.riding, town_skating.dropped_board, mainland != null and mainland.park != null)
 
 func _setup_zone_player() -> void:
 	if get_tree().has_meta("airfield_dash") and get_tree().has_meta("dash_return"): return

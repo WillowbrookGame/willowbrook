@@ -98,12 +98,15 @@ const send=(ws,m)=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.s
 function sameCode(a,b){return typeof a==='string'&&/^[0-9a-f]{12}$/i.test(a)&&timingSafeEqual(Buffer.from(a.toUpperCase()),Buffer.from(b));}
 function cleanAlias(value){return (typeof value==='string'?value.slice(0,32).replace(/[^a-z0-9 _-]/gi,'').trim().slice(0,18):'')||'Player';}
 // Cosmetic only: each peer sends its own board; there is no remote pickup action.
-function cleanSkate(zone, value){
- if(!['town','skatepark'].includes(zone)||!value||typeof value!=='object'||Array.isArray(value))return null;
+function cleanSkate(zone, value, linked=false){
+ if((!['town','skatepark'].includes(zone)&&!(linked&&zone==='neighborhood'))||!value||typeof value!=='object'||Array.isArray(value))return null;
  const within=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
  const vector=(v,min,max)=>Array.isArray(v)&&v.length===3&&v.every(x=>within(x,min,max));
  const rotation=v=>vector(v,-Math.PI-0.000001,Math.PI+0.000001);
- if(value.mode==='dropped'&&vector(value.at,-240,240)&&within(value.at[1],-10,25)&&rotation(value.rot)){
+ if(value.mode==='dropped'&&rotation(value.rot)){
+  if(linked){
+   if(!vector(value.at,-2080,720)||!within(value.at[1],-10,80)||!within(value.at[2],-1312,410))return null;
+  }else if(!vector(value.at,-240,240)||!within(value.at[1],-10,25))return null;
   return {mode:'dropped',at:value.at,rot:value.rot};
  }
  if(value.mode==='riding'&&vector(value.at,-3,3)&&rotation(value.rot)&&rotation(value.deck)&&Number.isInteger(value.trick)&&within(value.trick,0,5)&&within(value.weight,0,1)&&within(value.invert,0,1)&&within(value.speed,0,40)&&within(value.steer,-1,1)&&within(value.balance,-1,1)&&['push','air','switched','grind'].every(k=>typeof value[k]==='boolean')){
@@ -116,6 +119,7 @@ function cleanSkate(zone, value){
 const elevatedPresenceMaxY=88;
 function cleanPose(m,homes=null,ocean=null,mainland=null){
  const offshore=ocean&&m.zone==="reef";
+ const linked=mainland?.park===true&&m.mainland===true;
  if(offshore&&!ocean.pose(m))return null;
  if(m.zone==='neighborhood'){
   const block=m.housingBlock;
@@ -123,7 +127,7 @@ function cleanPose(m,homes=null,ocean=null,mainland=null){
    (publicBlock(block)||m.growingLane===true&&isOpenNeighborhood(homes,block));
   if(!publicStreet&&!isOpenNeighborhood(homes,block))return null;
   if(![m.x,m.y,m.z,m.yaw].every(Number.isFinite)||Math.abs(m.x)>(publicStreet||m.cedarLane===true&&(block===0||block===1&&m.mapleLane===true)?66:44)||Math.abs(m.z)>30||m.y<-.8||m.y>12||Math.abs(m.yaw)>Math.PI*2)return null;
-  return {zone:'neighborhood',housingBlock:block,x:m.x,y:m.y,z:m.z,yaw:m.yaw,grounded:m.grounded===true,moving:m.moving===true,rest:'',glide:null,skate:null};
+  return {zone:'neighborhood',housingBlock:block,x:m.x,y:m.y,z:m.z,yaw:m.yaw,grounded:m.grounded===true,moving:m.moving===true,rest:'',glide:null,skate:linked&&publicStreet?cleanSkate(m.zone,m.skate,true):null};
  }
  if(typeof m.zone!=='string'||!publicZones.has(m.zone)&&m.zone!=='private')return null;
  if(m.zone==='private')return {zone:'private',x:0,y:0,z:0,yaw:0,grounded:true,moving:false,rest:'',glide:null,skate:null};
@@ -145,7 +149,7 @@ function cleanPose(m,homes=null,ocean=null,mainland=null){
  const maxXZ=offshore?1200:skyhill&&glide?300:240;
  if((Math.abs(m.x)>maxXZ||Math.abs(m.z)>maxXZ||m.coastDepth!==undefined)&&!mainland?.accepts(m))return null;
  const maySit=skyhill?!glide&&m.grounded===true&&Math.abs(m.x)<=6.25&&m.y>=23&&m.y<=24.2&&m.z>=10.5&&m.z<=21.5:Math.abs(m.y)<1.5&&['bank','vet','salon','store','cafe','library'].includes(m.zone);
- return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate)};
+ return {zone:m.zone,x:m.x,y:m.y,z:m.z,yaw:m.yaw,moving:m.moving===true,grounded:m.grounded===true,rest:m.rest==='sit'&&m.moving!==true&&maySit?'sit':'',glide,skate:glide?null:cleanSkate(m.zone,m.skate,linked)};
 }
 
 export async function startLocalServer({source,mainland=null,reefRandom,port=24862,origins=[],webRoot=null,gameDigests=null,accountsDir=null,seedAccounts=[],islandTravel=null,worldClock=null,chatEnabled=false,enableWeather=false,enableHomeVisits=false,enableNeighborhoods=false,maxConnections=16,enableHideSeek=false,enablePaintballLobbyTransport=false,paintballWorker=null,parentDeskFile=null,deskClock=Date.now,privateHttpsOrigin=null,voiceConfig=null,updates=null,log=()=>{}}){
@@ -412,7 +416,7 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
   const publicRows=new Map(),vehicleRows=new Map();
   const townYards=yards&&all.some(p=>p.zone==='town')?yards.town():null;
   function publicPlayer(p){
-   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(travel?.chart&&travel.diving(p)&&p.zone==='reef'?{openOcean:true}:{}),...((travel?.chart||mainland?.shelf&&p.mainland) && p.zone!=='reef' && p.profile.diveIntroduction && p.profile.platformGear && diveStyle(p.profile)?{wornSuit:p.profile.diveStyle?.look??'00000'}:{}),...(accounts&&p.zone==='reef'?{diveLook:diveStyle(p.profile)?.look??'00000'}:{}),...(p.seaScooter&&p.zone==='reef'?{seaScooter:p.seaScooter}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat?{skate:p.skate}:{}),rest:p.rest??''});
+   if(!publicRows.has(p))publicRows.set(p,{id:p.profile.id,alias:p.profile.username,...(accounts?{character:character(p.profile),...wearing(p.profile),companionSpecies:pets.companion(p.profile)}:{}),...(p.zone==='woods'&&wheel.hasPaddle(p)?{woodsPaddle:true}:{}),...(fishing&&p.zone==='beach'?{fishingEquipped:fishing.visual(p).equipped,fishingCast:fishing.visual(p).cast}:{}),zone:p.zone,x:p.x,y:p.y,z:p.z,yaw:p.yaw,moving:p.moving,grounded:p.grounded,...(p.vehicleSeat?{vehicleSeat:p.vehicleSeat}:{}),...(p.dive&&p.zone==='town'&&!p.grounded&&!p.vehicleSeat?{dive:p.dive}:{}),...(travel?.chart&&travel.diving(p)&&p.zone==='reef'?{openOcean:true}:{}),...((travel?.chart||mainland?.shelf&&p.mainland) && p.zone!=='reef' && p.profile.diveIntroduction && p.profile.platformGear && diveStyle(p.profile)?{wornSuit:p.profile.diveStyle?.look??'00000'}:{}),...(accounts&&p.zone==='reef'?{diveLook:diveStyle(p.profile)?.look??'00000'}:{}),...(p.seaScooter&&p.zone==='reef'?{seaScooter:p.seaScooter}:{}),...(p.jetpack&&p.zone==='town'&&!p.vehicleSeat?{jetpack:p.jetpack}:{}),...(p.glide&&!p.vehicleSeat&&(p.zone==='skyhill'||p.zone==='town')?{glide:p.glide}:{}),...(p.skate&&!p.vehicleSeat&&!(p.mainland&&mainland?.park)?{skate:p.skate}:{}),rest:p.rest??''});
    return publicRows.get(p);
   }
   for(const q of all){

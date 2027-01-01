@@ -1,6 +1,13 @@
 extends "res://tools/mainland_m3a/check.gd"
 # Only the browser's transport setup and tab session storage need a desktop substitute.
 class Client extends "res://game/network/browser/account_session.gd":
+	func _web_leave(message: String) -> void:
+		print("Session ended ",message)
+		super._web_leave(message)
+	func _transport_lost(code: int) -> void:
+		print("Transport ",code," ",_web.get_close_reason() if _web and _web.get_ready_state()==WebSocketPeer.STATE_CLOSED else "")
+		super._transport_lost(code)
+
 	var token := ""
 	var port: String
 	func _read_token() -> String: return token
@@ -155,13 +162,16 @@ func leg(tag: String,a: Vector2,b: Vector2,watch: Vector2,expected: String,y:=.1
 	await barrier(tag+"-done")
 
 func run():
+	await run_pair()
+
+func run_pair():
 	var port: String
 	for arg in flags:
 		if arg.begins_with("--sync="):sync=arg.trim_prefix("--sync=")
 		if arg.begins_with("--actor="):actor=int(arg.trim_prefix("--actor="))
 		if arg.begins_with("--port="):port=arg.trim_prefix("--port=")
 		if arg.begins_with("--only="):only=arg.trim_prefix("--only=")
-	log_file=FileAccess.open(sync.get_base_dir()+"/positions-"+str(actor)+".csv",FileAccess.WRITE)
+	log_file=FileAccess.open(sync.get_base_dir()+("/fallback-" if only=="fallback" else "/positions-")+str(actor)+".csv",FileAccess.WRITE)
 	root.get_node("WillowbrookSession").name="OfflineSession"
 	session=Client.new()
 	session.port=port
@@ -172,6 +182,7 @@ func run():
 	current_scene=town
 	body=town.player
 	lens=town.camera
+	if only=="ride" and actor:await barrier("mounted")
 	session._begin_login({"type":"login","username":"field_qa_"+str(actor),"password":"temporary field pair "+str(actor)})
 	await frames(15)
 	for i in 500:
@@ -189,12 +200,15 @@ func run():
 	town.add_child(town.cedar)
 	town.cedar.setup(town,homes)
 	await route()
-	check(checks>0 and samples>0 and missed==0,"Peer checks")
-	print("Done ",failed," checks ",checks," samples ",samples," missed ",missed)
+	if only in ["lesson","surface","fallback"]:
+		print("Done ",failed," ",only)
+	else:
+		check(checks>0 and samples>0 and missed==0,"Peer checks")
+		print("Done ",failed," checks ",checks," samples ",samples," missed ",missed)
 	limited=false
 	log_file.close()
 	session.leave_session()
-	town.queue_free()
+	if is_instance_valid(town):town.queue_free()
 	await frames(3)
 	quit(int(failed>0))
 

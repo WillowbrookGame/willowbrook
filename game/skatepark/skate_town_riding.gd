@@ -33,6 +33,14 @@ var _notice_timer := 0.0
 var _yaw_pending := 0.0
 var camera_follow := CAMERA.FollowYaw.new()
 var _last_grounded := Vector3.ZERO
+var park
+var _invert: Button
+
+func in_park() -> bool:
+	return park != null and park.inside(player.global_position)
+
+func _permit_reminder() -> void:
+	show_notice("Practice in the park. See Sam for a Town permit." if park else "Ask Sam about a Town skating permit.")
 
 func setup(town: Node3D, layer: CanvasLayer) -> void:
 	world = town
@@ -83,6 +91,14 @@ func setup(town: Node3D, layer: CanvasLayer) -> void:
 	_tricks.hide()
 	refresh()
 
+func link_park(courts: Node3D) -> void:
+	park = courts
+	_invert = Button.new()
+	_invert.text = "Invert"
+	_invert.focus_mode = Control.FOCUS_NONE
+	_invert.pressed.connect(request_invert)
+	_tricks.add_child(_invert)
+
 func _touch_trick(id: int) -> void:
 	if riding and not world._world_input_blocked():
 		if id == 0:
@@ -111,14 +127,24 @@ func refresh() -> void:
 	_has_permit = state.permit
 
 func fit_controls(blocked: bool) -> void:
+	if park and world.mainland.coast.active:
+		_action.hide()
+		_tricks.hide()
+		_notice_timer = 0.
+		_notice.hide()
+		return
 	var touch: bool = world.movement_thumbstick != null and world.movement_thumbstick.visible
 	var driving: bool = world.vehicles != null and world.vehicles.is_driving()
-	_action.visible = _has_board and (touch or _has_permit) and not blocked and not driving
+	_action.visible = _has_board and (touch or _has_permit or in_park()) and not blocked and not driving
 	var action_title := "Step off" if riding else ("Pick up board" if is_instance_valid(dropped_board) else "Skateboard")
 	_action.text = action_title + ("" if touch else " [T]")
 	_tricks.visible = touch and riding and not blocked
 	if _tricks.visible:
 		for button: Button in _tricks.get_children():
+			if button==_invert:
+				button.visible = in_park() and (not motion.trick_air or motion.vert_air)
+				button.disabled = motion.invert.active
+				continue
 			var is_grind := button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS
 			button.visible = is_grind or motion.trick_air
 			button.disabled = is_grind and is_instance_valid(motion.grind.rail)
@@ -126,7 +152,7 @@ func fit_controls(blocked: bool) -> void:
 		world.jump_button.text = "Ollie" if riding else "Jump"
 
 func toggle(from_pad := false) -> void:
-	if world._world_input_blocked():
+	if world._world_input_blocked() or (park and world.mainland.coast.active):
 		return
 	if riding:
 		if player.is_on_floor() and not is_instance_valid(motion.grind.rail):
@@ -135,14 +161,17 @@ func toggle(from_pad := false) -> void:
 	refresh()
 	if not _has_board:
 		return
-	if not _has_permit:
-		show_notice("Ask Sam about a Town skating permit.")
-		return
 	if is_instance_valid(dropped_board):
 		if not try_recover_board():
 			show_notice("Walk to your board to pick it up.")
 		return
+	if not _has_permit and not in_park():
+		_permit_reminder()
+		return
 	if not player.is_on_floor() or not player.is_physics_processing() or (world.vehicles != null and world.vehicles.is_driving()) or (world.playground != null and not world.playground.ride.is_empty()):
+		return
+	if park and park.surface(player) in [MOTION.WATER,MOTION.SAND]:
+		show_notice("Walk to firmer ground to ride.")
 		return
 	_ensure_rider()
 	riding = true
@@ -185,10 +214,17 @@ func key(event: InputEventKey) -> bool:
 	match event.physical_keycode:
 		KEY_SPACE: motion.ollie(event.shift_pressed)
 		KEY_G: request_grind()
+		KEY_H:
+			if not in_park(): return false
+			request_invert()
 		KEY_E: toggle()
 		KEY_Z, KEY_X, KEY_F, KEY_V, KEY_B: motion.request_trick(TRICK_KEYS[event.physical_keycode])
 		_: return false
 	return true
+
+func request_invert() -> void:
+	if riding and in_park() and not world._world_input_blocked():
+		motion.request_invert()
 
 func request_grind() -> void:
 	if riding:
@@ -243,7 +279,12 @@ func _advance_wipeout(delta: float) -> void:
 
 func _return_lost_board() -> void:
 	var pos := dropped_board.global_position
-	if pos.y >= -6 and pos.y <= 10 and absf(pos.x) <= player.world_bounds.x and absf(pos.z) <= player.world_bounds.y:
+	if park and (pos.distance_to(player.global_position)>28. or (pos.y<-.18 and not park.in_pool(pos))):
+		dropped_board.queue_free()
+		dropped_board = null
+		show_notice("Your board is back in your backpack.")
+		return
+	if pos.y >= -6 and pos.y <= (80. if park else 10.) and absf(pos.x) <= player.world_bounds.x and absf(pos.z) <= player.world_bounds.y:
 		return
 	dropped_board.queue_free()
 	dropped_board = LOOSE_BOARD.new()
@@ -263,16 +304,41 @@ func step(delta: float) -> void:
 		return
 	if not riding:
 		return
-	if not _has_permit or world._world_input_blocked():
+	# The login overlay resets input. Freeze the board and its trick state
+	# until the same session returns, without moving behind the overlay.
+	if park and world.zone_modal:
+		var account := get_node_or_null("/root/WillowbrookBrowserSession" if OS.has_feature("web") else "/root/WillowbrookSession")
+		if account and account.has_method("resuming_ride") and account.resuming_ride(): return
+	if not _has_board or world._world_input_blocked():
+		dismount()
+		return
+	if not _has_permit and not in_park() and (player.is_on_floor() or not park):
+		dismount()
+		_permit_reminder()
+		return
+	var footing: int = park.surface(player) if park and player.is_on_floor() else MOTION.FIRM
+	if footing==MOTION.WATER:
 		dismount()
 		return
 	var command: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") + player.analog_motion()
 	for keycode in [[KEY_W,"up",Vector2.UP],[KEY_S,"down",Vector2.DOWN],[KEY_A,"left",Vector2.LEFT],[KEY_D,"right",Vector2.RIGHT]]:
 		if Input.is_physical_key_pressed(keycode[0]) or player.held.has(keycode[1]):
 			command += keycode[2]
-	_yaw_pending += motion.step(player, delta, command.clamp(-Vector2.ONE, Vector2.ONE))
+	_yaw_pending += motion.step(player, delta, command.clamp(-Vector2.ONE, Vector2.ONE), footing)
 	player.position.x = clampf(player.position.x, -player.world_bounds.x, player.world_bounds.x)
 	player.position.z = clampf(player.position.z, -player.world_bounds.y, player.world_bounds.y)
+	if park and not motion.bailed and not motion.trick_air and not is_instance_valid(motion.grind.rail):
+		if player.global_position.y<-.18 and not park.in_pool(player.global_position):
+			dismount()
+			return
+		if player.is_on_floor() and not _has_permit and not in_park():
+			dismount()
+			_permit_reminder()
+			return
+		if footing==MOTION.SAND and absf(motion.rolling_speed())<.05:
+			dismount()
+			show_notice("Soft sand. Walk to firmer ground to ride.")
+			return
 	if player.position.y < -6.0:
 		player.position = _last_grounded
 		dismount()
@@ -301,6 +367,10 @@ func step(delta: float) -> void:
 	rider.present(delta, motion.heading, up, pose_height, motion.rolling_speed() if grounded else 0.0, motion.steer, motion.pushing, not grounded,
 		motion.trick_basis(), motion.trick_air, motion.switch_stance, motion.air_tricks.board_basis(), motion.air_tricks.pose_weight(),
 		motion.air_tricks.active, player.get_real_velocity(), grinding, motion.grind.balance)
+	if motion.invert.active:
+		rider.present_invert(motion.invert.anchor,motion.invert.outward,motion.trick_basis(),motion.invert.pose_weight())
+	if in_park():
+		park.visit.record_landing(motion.landed_ollie,motion.landed_spin_degrees,motion.air_tricks.landed)
 	world.arena_avatar.hide()
 	rider.visible = world.camera_distance >= 1.58
 	if motion.trick_air or grinding:
@@ -309,6 +379,8 @@ func step(delta: float) -> void:
 			show_notice(live, 0.12)
 	elif motion.landed_spin_degrees > 0 or not motion.air_tricks.landed.is_empty():
 		show_notice(motion.trick_label(motion.landed_spin_degrees, motion.air_tricks.landed) + " LANDED!")
+	elif in_park() and motion.landed_ollie:
+		show_notice("Ollie LANDED!")
 
 func show_notice(text: String, duration := 1.7) -> void:
 	_notice.text = text

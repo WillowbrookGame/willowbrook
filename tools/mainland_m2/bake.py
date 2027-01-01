@@ -240,7 +240,9 @@ def bake():
     assert abs(areas-sum(r.area for r in regions))<1
     info = dict(triangles=len(x), paired_edges=int(sum(counts==2)), area_m2=round(areas,2), peak_m=round(float(y.max()),2),
                 trees=int(sum(props[:,3]!=2)), boulders=int(sum(props[:,3]==2)), fords_m2=round(fords.area,2),
-                park_origin=[px,pz], districts=districts, pool_start=int((kinds<3).sum()), pool_end=int((kinds<=3).sum()), grid_m=12, water_y=-.16)
+                park_origin=[px,pz], districts=districts,
+                trail_start=int((kinds<1).sum()), trail_end=int((kinds<2).sum()),
+                pool_start=int((kinds<3).sum()), pool_end=int((kinds<=3).sum()), grid_m=12, water_y=-.16)
     if ocean:
         info['shelf_start'] = int((kinds<5).sum())
     (OUT/'index.json').write_text(json.dumps(dict(**info,paths=paths,rim=g['rim'],lots=g['lots'])))

@@ -18,6 +18,18 @@ func _initialize() -> void:
 	if info.districts:
 		build(field,mat,faces,"Valley",int(info.pool_end),int(info.get("shelf_start",info.triangles)))
 	if info.has("shelf_start"):
+		# Keep Jolt's continuous floor. Index only firm trail triangles
+		# by the same grid as survey.mjs, without ray face IDs.
+		if info.has("trail_start"):
+			var trails := {}
+			for f in range(int(info.trail_start)*18,int(info.trail_end)*18,18):
+				var a := Vector2(faces[f],faces[f+2])
+				var b := Vector2(faces[f+3],faces[f+5])
+				var c := Vector2(faces[f+6],faces[f+8])
+				var cell := Vector2i(((a+b+c)/(3.*float(info.grid_m))).floor())
+				if not trails.has(cell): trails[cell] = PackedVector2Array()
+				trails[cell].append_array(PackedVector2Array([a,b,c]))
+			field.set_meta("trails",trails)
 		build(field,mat,faces,"Shelf",int(info.shelf_start),int(info.triangles))
 	var packed := PackedScene.new()
 	var err := packed.pack(field)

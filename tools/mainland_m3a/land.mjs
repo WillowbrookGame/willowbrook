@@ -17,6 +17,8 @@ export function world(p) {
 export function mainland(dir,{park=false}={}){
   const {at,info}=survey(dir);
   if(!info.districts)throw Error('Expected the district survey');
+  // Older trials have no firm trail index. Match the client fallback.
+  park=park&&!!info.park_origin&&Number.isInteger(info.trail_start)&&info.trail_end>info.trail_start;
   // Cosmetic presence only. Bound the exception to the surveyed courts,
   // never accept a negative dry pose elsewhere or a swim inside the bowl.
   function court(m){
@@ -43,7 +45,7 @@ export function mainland(dir,{park=false}={}){
   // coastal swim. Keep the last host-confirmed position briefly in memory.
   const paused=new Map();
   return {
-    shelf,
+    shelf,park,
     pause(p){
       if(!shelf||p.coastDepth==null||!p.session||!p.profile)return;
       const {x,y,z,coastDepth,updated,lastBank,coastTrip,session}=p;
@@ -86,7 +88,7 @@ export function mainland(dir,{park=false}={}){
       if(m.zone!=='town'||m.mainland!==true||m.dive||m.vehicleSeat||m.rest)return false;
       if(m.coastDepth!==undefined)return !m.skate&&coastalPose(m);
       if(court(m))return true;
-      if(m.skate)return false;
+      if(m.skate&&!park)return false;
       const p=at(m.x,m.z);
       if(p?.shelf&&p.depth<=1.28&&!jetty(m.x,m.z))return m.y>=p.y-.32&&(!m.grounded||m.y<=p.y+.65);
       if(!p || p.depth>.04 || m.y<p.y-.32)return false;
@@ -106,6 +108,13 @@ export function mainland(dir,{park=false}={}){
       if(q.zone==='skyhill'){x-=354;z-=35;}
       if(q.zone!=='town'&&q.zone!=='skyhill'&&y>25)return null;
       const row={...publicRow,zone:q.zone,x,y,z,yaw,mainland:true};
+      // The rider offset is relative, but a loose board stays in world
+      // metres even while the owner's street address changes.
+      if(park&&p.mainland&&p.skate&&!p.vehicleSeat&&!p.jetpack&&!p.glide&&!p.dive&&
+         ['town','neighborhood'].includes(p.zone)&&['town','neighborhood'].includes(q.zone)){
+        const [bx,by,bz]=p.skate.at;
+        if(p.skate.mode==='riding'||Math.hypot(bx-x,by-y,bz-z)<=32)row.skate=p.skate;
+      }
       if(p.coastDepth!=null)row.coastDepth=p.coastDepth;
       if(q.zone!==p.zone&&!(connected(q)&&connected(p))){
         for(const key of ['woodsPaddle','vehicleSeat','dive','jetpack','glide','skate'])delete row[key];

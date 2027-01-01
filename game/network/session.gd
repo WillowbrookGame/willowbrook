@@ -1021,7 +1021,8 @@ func _presence_motion() -> Vector2:
 
 
 func _presence_skate() -> Dictionary:
-	if zone in ["town","skatepark"] and is_instance_valid(_bound) and _bound.has_method("network_skate_pose"):
+	if zone in ["town","skatepark","neighborhood"] and is_instance_valid(_bound) and _bound.has_method("network_skate_pose"):
+		if zone=="neighborhood" and not (_bound.mainland and _bound.mainland.park): return {}
 		return _bound.network_skate_pose()
 	return {}
 
@@ -1124,7 +1125,7 @@ func _draw_ghosts(delta: float) -> void:
 		if zone=="woods" and is_instance_valid(_bound) and _bound.has_method("pose_camper") and _bound.pose_camper(id,remote):
 			continue
 		var riding := false
-		if zone in ["town","skatepark"]:
+		if zone in ["town","skatepark","neighborhood"]:
 			var skin_state: Dictionary = row.get("skate",{}) if not town_gliding and not row.get("vehicleSeat",false) else {}
 			riding = SKATE_PRESENCE.draw(remote, skin_state, row.position, delta)
 			remote.model.visible = not riding

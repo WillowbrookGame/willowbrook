@@ -4,6 +4,7 @@ const INVERT := preload("res://game/skatepark/skate_invert.gd")
 const GRIND := preload("res://game/skatepark/skate_grind.gd")
 const AIR_TRICKS := preload("res://game/skatepark/skate_air_tricks.gd")
 const POOL_RIM := preload("res://game/skatepark/pool/pool_rim.gd")
+enum { FIRM, GRASS, SAND, WATER }
 const MAX_SPEED := 13.0
 const PUSH_ACCEL := 7.7
 const BRAKE_ACCEL := 16.0
@@ -160,7 +161,7 @@ func trick_label(degrees: int, board_tricks: String) -> String:
 	var spin_label := "%d°" % degrees
 	return spin_label if board_tricks.is_empty() else spin_label + " " + board_tricks
 
-func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
+func step(body: CharacterBody3D, delta: float, command: Vector2, footing := FIRM) -> float:
 	var grounded := body.is_on_floor()
 	var old_heading := heading
 	landed_spin_degrees = 0
@@ -309,10 +310,18 @@ func step(body: CharacterBody3D, delta: float, command: Vector2) -> float:
 			ollie_buffer = 0.0
 		var grade_accel := (-11.0 if on_transition else -8.0) * rising if speed > 0.4 or pushing else 0.0
 		var braking := command.y > 0.1
+		# Keep existing air and rail momentum. On soft ground apply rolling
+		# resistance only after contact and allow braking/steering throughout.
+		if footing==GRASS:
+			speed_cap = maxf(4.5,speed-8.*delta)
+		if footing==SAND:
+			pushing = false
+			grade_accel = 0.
+			speed_cap = maxf(0.,speed-11.*delta)
 		# Brake against forward momentum first. A held brake then creeps
 		# backwards on rollable ground without changing the rider's heading.
 		var reverse_target := 0.0
-		if braking and speed <= 0.0 and (not on_transition or normal.y >= 0.82):
+		if footing!=SAND and braking and speed <= 0.0 and (not on_transition or normal.y >= 0.82):
 			reverse_target = REVERSE_MAX * clampf(inverse_lerp(0.1, 1.0, command.y), 0.0, 1.0)
 		var reverse_accel := REVERSE_ACCEL if reverse_target > _reverse_speed else REVERSE_STOP
 		_reverse_speed = move_toward(_reverse_speed, reverse_target, reverse_accel * delta)

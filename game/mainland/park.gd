@@ -12,12 +12,20 @@ var mask: int
 var courts: Node3D
 var visit
 var prepared := []
+var roads := {}
+var trails: Dictionary
+const Motion := preload("res://game/skatepark/skate_motion.gd")
+const Street := preload("res://game/home/neighborhood/cedar_grove.gd")
 
 func setup(host: Node3D, origin: Vector2, patch: StaticBody3D, water: ShaderMaterial) -> void:
 	name = "BirchSkatePark"
 	town = host
 	# Lift the existing grass by 15 mm to clear the continuous terrain.
 	position = Vector3(origin.x,.015,origin.y)
+	trails = patch.get_parent().get_meta("trails",{})
+	for tile in town.get_node("TownLayout/TownScenery/Roads").get_children():
+		if tile.name.begins_with("Road_"):
+			roads[Vector2i(roundi(tile.global_position.x/12.),roundi(tile.global_position.z/12.))] = true
 	infill = patch
 	layer = patch.collision_layer
 	mask = patch.collision_mask
@@ -77,6 +85,47 @@ func patch_floor(enabled: bool) -> void:
 func in_pool(point: Vector3) -> bool:
 	var local := to_local(point)
 	return courts != null and local.y >= -4. and BASIN.has_point(Vector2(local.x,local.z))
+
+# The fence line defines the lesson area, including the open gates.
+func inside(point: Vector3) -> bool:
+	if not courts: return false
+	var local := to_local(point)
+	return local.x>=-59.5 and local.x<=62. and absf(local.z)<=25.
+
+func _street(at: Vector3) -> bool:
+	if roads.has(Vector2i(roundi(at.x/12.),roundi(at.z/12.))): return true
+	if not town.cedar or at.x>Street.EDGE+2.: return false
+	var index := clampi(roundi((at.x-Street.ORIGIN.x)/Street.STEP.x),0,town.cedar.extensions.size())
+	var local := at-Street.ORIGIN-Street.STEP*index
+	if absf(local.x)>71.: return false
+	var x := Street.address_x(local.x)
+	if absf(local.z-Street.street_z(x,0.,index%2==1))<=6.: return true
+	var side := 1. if index%2 else -1.
+	if absf(local.x-Street.SPUR)<=6. and local.z*side>=-9. and local.z*side<=Street.LOOP: return true
+	# Residential loops and sidewalks surround the grass median.
+	var along := absf(local.x-Street.SPUR)
+	var across := absf(local.z-side*Street.LOOP)
+	return along<=60. and across<=24. and (along>=46. or across>=12.)
+
+func surface(body: CharacterBody3D) -> int:
+	var at := body.global_position
+	if inside(at): return Motion.FIRM
+	if at.y<-.18: return Motion.WATER
+	if _street(at): return Motion.FIRM
+	var p := Vector2(at.x,at.z)
+	var cell := Vector2i((p/12.).floor())
+	if trails.has(cell):
+		var points: PackedVector2Array = trails[cell]
+		for i in range(0,points.size(),3):
+			# Same positive winding as the baked floor, including shared edges.
+			var a := points[i]
+			var b := points[i+1]
+			var c := points[i+2]
+			if (b-a).cross(p-a)>=-.001 and (c-b).cross(p-b)>=-.001 and (a-c).cross(p-c)>=-.001: return Motion.FIRM
+	# The surveyed beach tapers from grade down to -0.16 m. Test
+	# after the trails so a crossing over a low bank stays rideable.
+	if at.y<-.055: return Motion.SAND
+	return Motion.GRASS
 
 func at_counter() -> bool:
 	return visit != null and not town.town_skating.riding and visit._target() != ""
