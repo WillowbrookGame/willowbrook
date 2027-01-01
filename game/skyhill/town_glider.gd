@@ -275,6 +275,10 @@ func advance(delta: float) -> void:
 			_step_air(delta)
 		State.LANDING:
 			var stopped: bool = flight.advance_runout(delta)
+			if _terrain_runout:
+				var floor_hit := _floor_below(flight.position + Vector3.UP)
+				if _is_terrain(floor_hit):
+					flight.position.y = floor_hit.position.y + CLEARANCE
 			_place()
 			if stopped:
 				_finish(flight.position - Vector3.UP * (CLEARANCE - .04))
@@ -308,6 +312,13 @@ func _step_roll() -> void:
 		state = State.FLYING
 		_info.text = FLIGHT_HINT
 
+# Elevated grass is a valid landing surface. Roofs and other props still
+# follow the original Town altitude check, even beside a hillside.
+var _terrain_runout := false
+
+func _is_terrain(hit: Dictionary) -> bool:
+	return not hit.is_empty() and hit.collider.is_in_group(&"mainland_ground")
+
 func _floor_below(point: Vector3) -> Dictionary:
 	return _ray(point + Vector3.UP * .08, Vector3(point.x, -3.5, point.z))
 
@@ -337,7 +348,7 @@ func _step_air(delta: float) -> void:
 	var before: Vector3 = flight.position
 	var control := _axes()
 	var floor_hit := _floor_below(before)
-	var floor_y: float = floor_hit.position.y if not floor_hit.is_empty() and floor_hit.normal.y > .72 and floor_hit.position.y < 1.5 else -5.0
+	var floor_y: float = floor_hit.position.y if not floor_hit.is_empty() and floor_hit.normal.y > .72 and (floor_hit.position.y < 1.5 or _is_terrain(floor_hit)) else -5.0
 	var climb_room := 1.0 - smoothstep(_launch_origin.y, _launch_origin.y + 5.8, before.y)
 	var field := _strongest_thermal(before)
 	var lift := field.weight_at(before) if field != null else 0.0
@@ -378,13 +389,13 @@ func _step_air(delta: float) -> void:
 		if guard.intersects_segment(before, next) != null:
 			_crash("Watch out for the rooftops!")
 			return
-	var below := _floor_below(next) if next.y < 3.6 else {}
+	var below := _floor_below(next) if next.y < 3.6 or _is_terrain(floor_hit) else {}
 	if not below.is_empty() and next.y <= below.position.y + CLEARANCE and next.y < before.y:
 		# The extra room is for flight only; don't leave a walking player outside Town.
 		if absf(next.x) >= extents.x or absf(next.z) >= extents.y:
 			_begin_return(true)
 			return
-		if below.normal.y < .72 or below.position.y > 1.5 or FLIGHT.classify_touchdown(-flight.climb, flight.pitch, flight.bank) != FLIGHT.Touchdown.CLEAN:
+		if below.normal.y < .72 or (below.position.y > 1.5 and not _is_terrain(below)) or FLIGHT.classify_touchdown(-flight.climb, flight.pitch, flight.bank) != FLIGHT.Touchdown.CLEAN:
 			_crash("Bumpy landing! Heading back to your launch spot.")
 			return
 		var contact := Vector3(next.x, below.position.y + CLEARANCE, next.z)
@@ -392,6 +403,7 @@ func _step_air(delta: float) -> void:
 		var obstruction := _ray(contact, contact + forward * distance)
 		if not obstruction.is_empty():
 			distance = maxf(0.0, contact.distance_to(obstruction.position) - .75)
+		_terrain_runout = _is_terrain(below)
 		flight.begin_runout(contact, distance)
 		state = State.LANDING
 		_edge.label.hide()
