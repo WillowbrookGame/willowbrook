@@ -189,6 +189,15 @@ export async function startLocalServer({source,mainland=null,reefRandom,port=248
     const clock=await import('../../../tools/island_i1/connected_clock.mjs');
     islandTravel=host.islandTravel(join(projectRoot,'tools/island_i1'),{oceanEntry:true,movingJumps:true,openOcean:true,compact:true});
     worldClock??=clock.worldClock();
+    // Older shared-world exports have no mainland map. Never expand their pose bounds.
+    if(html.includes('name="willowbrook-mainland"')){
+      const {mainlandId,mainlandDir}=await import('../../../tools/mainland_m2/release.mjs');
+      if(!html.includes('<meta name="willowbrook-mainland" content="'+mainlandId()+'">'))
+        throw Error('Mainland map mismatch. Use the Web export and server from the same release.');
+      const land=await import('../../../tools/mainland_m3a/land.mjs');
+      mainland??=land.mainland(mainlandDir,{park:true});
+      if(!mainland.park||!mainland.shelf)throw Error('Incomplete mainland survey.');
+    }
    }
   }
  }
